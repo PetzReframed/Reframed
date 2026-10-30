@@ -1,0 +1,129 @@
+[
+  {
+    "container": "Toyz/Yellow Cat Dancer.toy",
+    "size": 122556,
+    "sha256": "d64a1caab0a99d1b8f209ec84c6eb620bb6cae2d96b6a01955e5307ac0b328be",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "DANC_Y1",
+        "language": "1033",
+        "offset": 25896,
+        "size": 9899,
+        "sha256": "b20678d0a1203c6953b3e3cc928b3ecbff4c2060dd57ba25c63b1893549e5654"
+      },
+      {
+        "type": "SPR",
+        "name": "DANC_Y1_AWAY",
+        "language": "1033",
+        "offset": 35800,
+        "size": 4735,
+        "sha256": "3ddbf1e2c94fded8cc0e6f7c7e99afb4d7bf33385f0a9540f3dd792584051077"
+      },
+      {
+        "type": "SPR",
+        "name": "PPOM_Y1",
+        "language": "1033",
+        "offset": 40536,
+        "size": 2100,
+        "sha256": "d18946be532cc583adee6768b43bd4c1fd30d0a32629fadd59d42784da56f8f8"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_DANC_Y1",
+        "language": "1033",
+        "offset": 42640,
+        "size": 42,
+        "sha256": "acb75ed48fbd1aece69cab9db7dd6b5768b28bb42cf2b241f179a8f5a58ca3a6"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_PPOM_Y1",
+        "language": "1033",
+        "offset": 42688,
+        "size": 42,
+        "sha256": "d2515d8aa18f5551e8553f80a34c3dd141e4172c0b7f35756ca91b3fa7f2a2c4"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_DANC_Y1",
+        "language": "1033",
+        "offset": 42736,
+        "size": 146,
+        "sha256": "91da4d0e13310bfcab1117917f95e7c83d72e3137d11827761bfdc1dde8288f7"
+      },
+      {
+        "type": "WAV",
+        "name": "TDANCER3_A",
+        "language": "1033",
+        "offset": 42888,
+        "size": 4810,
+        "sha256": "dd934b1a2b87a7ed46a4db5a2a885d01f00b77bc6ab33bf1c6173c0b67542ffd"
+      },
+      {
+        "type": "WAV",
+        "name": "TDANCER3_B",
+        "language": "1033",
+        "offset": 47704,
+        "size": 5672,
+        "sha256": "c17bdc22fb1e806ae5bc033cc03e9dc822bbd35787bf879d0d74f31be5806699"
+      },
+      {
+        "type": "WAV",
+        "name": "TDANCER3_C",
+        "language": "1033",
+        "offset": 53376,
+        "size": 3456,
+        "sha256": "789c32e7310debc875dda4779e33fa12bce510f927a230d3d49731a5e3f13146"
+      },
+      {
+        "type": "WAV",
+        "name": "TDANCER3_D",
+        "language": "1033",
+        "offset": 56832,
+        "size": 4810,
+        "sha256": "8c93f3b2367d64f298481309409d547155605eae8d4905be1738adc4bf48fef1"
+      },
+      {
+        "type": "WAV",
+        "name": "TDANCER3_E",
+        "language": "1033",
+        "offset": 61648,
+        "size": 5672,
+        "sha256": "9f90ed9e08d38b852010cf3e92ec528943a85a1fe40a27acaa978c43237ec857"
+      },
+      {
+        "type": "WAV",
+        "name": "TDANCER3_F",
+        "language": "1033",
+        "offset": 67320,
+        "size": 3456,
+        "sha256": "f3ebedcbcaabf9db0d69b50597d67a218e17e9b484b48c24cb2170e067cce4b8"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 70776,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 70856,
+        "size": 114,
+        "sha256": "69e7d5be338acdfdfa5626c67234d2f482edb46f09eeee4af81befb6616b196f"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 25744,
+        "size": 148,
+        "sha256": "7c43f7317dbe3f76b5db0a5cd2db946d8bceb12d15f0d305555854dd57e04961"
+      }
+    ]
+  }
+]

@@ -1,4 +1,6 @@
 import {createNativeSnowball} from './native-snowball.js';
+import {createNativeSurprise} from './native-surprise.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {createNativeKitchenProp} from './native-kitchen-props.js';
 import {nativeKitchenPropKind,nativeScenePropModule} from './native-kitchen-prop-tables.js';
@@ -99,7 +101,7 @@ export function createNativeToySceneMembership(world){
   const s=actor.execution;
   if(world.invokeNativeToyAlpoRemoved===undefined)baseScene(actor,scene,false);else if(!nil(s.field3c2c.fieldc))call('invokeNativeToyAlpoRemoved',actor,scene,first,second);
   if(nil(s.field3c24)||!s.flag3666)return;
-  const invoke=(slot,...args)=>{const table=s.field0;if(slot===0x18c&&(isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x1a0&&world.invokeNativeToySceneVirtual===undefined&&(isNativePictureFrameTable(table)||['jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','xmastree','xmasbox','xmasornament','xmaslight','bugbarn','legacyroach','medicine','dogbed','carpet','plane','easterbasket','easteregg','menorah','wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','pillow','post','clock','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return createNativeAlpoGrabbed(world).invoke(actor,table,slot);if(slot===0x21c&&world.invokeNativeToySceneVirtual===undefined&&(isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s.field3c2c.fieldc;return call('invokeNativeToySceneVirtual',actor,table,slot,...args);};
+  const invoke=(slot,...args)=>{const table=s.field0;if(slot===0x18c&&(isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x1a0&&world.invokeNativeToySceneVirtual===undefined&&(isNativePictureFrameTable(table)||['vacuum','jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','xmastree','xmasbox','xmasornament','xmaslight','bugbarn','legacyroach','medicine','dogbed','skateboard','carpet','plane','surprise','surpriselid','bubblemaker','bubble','redcar','easterbasket','easteregg','menorah','wwfind','flute','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','pillow','post','clock','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly','danc','ppom'].includes(nativeFamilyRoomToyKind(table))||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return createNativeAlpoGrabbed(world).invoke(actor,table,slot);if(slot===0x21c&&world.invokeNativeToySceneVirtual===undefined&&(isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s.field3c2c.fieldc;return call('invokeNativeToySceneVirtual',actor,table,slot,...args);};
   if(invoke(0x18c,4)!==-1||invoke(0x18c,5)!==-1)return;
   let grabbed=false;
   if(!nil(invoke(0x21c))){
@@ -130,7 +132,8 @@ export function createNativeToySceneMembership(world){
    const grabbed=(physical()&255)?'GrabbedA':'MountedA';
    return removed(actor,scene,grabbed,resting);
   }
-  if(kind==='pillow'||kind==='post'||kind==='bask'){ //Sprite_Bask +200 4a07b0 is the same Case take-out prefix
+  if(kind==='surprise')return createNativeSurprise(world,createNativeToyUpdateVirtuals(world)).removed(actor,scene,(a,sc,f,r)=>removed(a,sc,f,r)); //Sprite_Pres 4a13c0: state-chosen names
+  if(kind==='pillow'||kind==='post'||kind==='bask'||kind==='surpriselid'){ //Sprite_Bask +200 4a07b0 is the same Case take-out prefix (Sprite_PLid imports it)
    if(!isNativeFamilyRoomToyPlainRemoval(s.field0)&&!nil(s.field3c38)){
     const ref=world.getPetStartupCaseReference===undefined?createNativePetStartupWorldReferences(world).caseReference():call('getPetStartupCaseReference');
     const match=scene===(nil(ref.fieldc)?null:ref.fieldc.host);
@@ -141,7 +144,7 @@ export function createNativeToySceneMembership(world){
      s.flag3666=0;
     }
    }
-  }else if(!['jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','xmastree','xmasbox','xmasornament','xmaslight','bugbarn','legacyroach','medicine','dogbed','carpet','plane','easterbasket','easteregg','menorah','wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','brush','tbox','snkb','glmp','shel','clot','treat','food','crumb','spra','mist','musicbox','wcan','bfly'].includes(kind))throw new Error('Native Family Room removal requires a canonical toy.'); //Sprite_TBox, Sprite_Trea, Sprite_Food and Sprite_Crum keep ToySprite 4ebe10 like the brush
+  }else if(!['vacuum','jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','xmastree','xmasbox','xmasornament','xmaslight','bugbarn','legacyroach','medicine','dogbed','skateboard','carpet','plane','surprise','surpriselid','bubblemaker','bubble','redcar','easterbasket','easteregg','menorah','wwfind','flute','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','brush','tbox','snkb','glmp','shel','clot','treat','food','crumb','spra','mist','musicbox','wcan','bfly','ppom'].includes(kind))throw new Error('Native Family Room removal requires a canonical toy.'); //Sprite_TBox, Sprite_Trea, Sprite_Food and Sprite_Crum keep ToySprite 4ebe10 like the brush
   return removed(actor,scene,first,second);
  }
  return {added,removed,removedBall,removedFamily,refresh,invokeGeometry,baseScene};

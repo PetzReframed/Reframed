@@ -25,7 +25,7 @@ import {NATIVE_SPECIAL_AREA_TABLES} from '../web/native-special-area-constructio
 import {createBrowserOptionCheckpoint} from '../web/browser-option-checkpoint.js';
 
 const ansi=s=>new TextEncoder().encode(s+'\0');
-function fixture({checkpoint=false}={}){
+function fixture({checkpoint=false,buttonDown}={}){
  const stored=new Map(),durable={getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,String(v)),removeItem:k=>stored.delete(k)},journal=checkpoint?createBrowserOptionCheckpoint({storage:durable,namespace:'checkpoint'}):null,storage=journal?.storage??durable,heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),platform=createBrowserOptionPlatform({storage,namespace:'checkpoint'}),files=createBrowserOptionFilePlatform({storage,namespace:'checkpoint-files',keysDirectory:'C:\\Petz\\Resource\\Keys'});
  const shell={flag2c:1,flag2d:1,field30:1,field38:'C:\\Petz',flag2da:0,flag2d0:0},ssv={flag10:0},path=new Uint8Array(260);
  const world={...heap.hostServices,...platform.hostServices,...files.hostServices,getShlGlobals:()=>shell,getNativeShellGlobalStorage:()=>({global668a84:ssv}),getNativeHostSaveStackBytes:n=>new Uint8Array(n),getNativeModulePathBuffer:()=>path,nextRandom:()=>0};
@@ -43,7 +43,7 @@ function fixture({checkpoint=false}={}){
  const writer=createNativeOptionWriting(world),write=(name,bytes)=>writer.write(world.global6658d0,name,bytes,bytes.length,3);
  write("Host Family Room's OnceOnly",Uint8Array.of(2,0,0,0));write("Host Unvisited's ListSize",Uint8Array.of(7,0,0,0));write("Window 100's Open",Uint8Array.of(1));
  const read=(name,n)=>{const b=new Uint8Array(n);return options.read(world.global6658d0,name,b,n,3,0)?b:null;};
- return{stored,durable,journal,heap,world,shell,ssv,manager,area,unvisited,parent,nested,extra,last,read,write,platform,files,api:createBrowserWorldCheckpoint(world)};
+ return{stored,durable,journal,heap,world,shell,ssv,manager,area,unvisited,parent,nested,extra,last,read,write,platform,files,api:createBrowserWorldCheckpoint(world,buttonDown?{buttonDown}:undefined)};
 }
 
 test('checkpoint saves real Area and nested actor Hosts in native registry/LKV format without destroying or moving objects',()=>{
@@ -224,3 +224,4 @@ test('frame live checkpoint restores floor and wall Physical through the actual 
  }
  for(const gate of['unsaveable','temporary']){f.s.flag3669=1;f.s.flag366a=gate==='unsaveable'?0:1;f.s.field39a8=gate==='temporary'?0x200:0;f.capture();assert.deepEqual(f.read(key,1),Uint8Array.of(0));}
 });
+test('a native button flag left set after a popup release only blocks capture while that button is physically down',()=>{for(const[flag,id]of[['flag2da',1],['flag2d0',2]]){let held=false;const f=fixture({buttonDown:x=>x===id&&held});f.shell[flag]=1;assert.equal(f.api.capture().captured,true,flag);held=true;const before=[...f.stored];assert.deepEqual(f.api.capture(),{captured:false,reason:'pointer-capture'});assert.deepEqual([...f.stored],before);}});

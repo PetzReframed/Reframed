@@ -45,7 +45,7 @@ export function createNativeLightFrameHost(world){
   if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&(slot===0x28||slot===0x34))return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
   const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
-  if(!pet&&!mouse&&!isNativeSimpleClockTable(table)&&table!==NATIVE_CASE_TABLES.root&&!nativeStarterToyKind(table)&&!nativeAdoptionBallKind(table)&&!['jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','xmastree','xmasbox','xmasornament','xmaslight','bugbarn','legacyroach','legacyglobe','medicine','dogbed','carpet','plane','easterbasket','easteregg','menorah','wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','pillow','post','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))&&!isNativeHauntedBoxTable(table)&&!isNativePictureFrameTable(table))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
+  if(!pet&&!mouse&&!isNativeSimpleClockTable(table)&&table!==NATIVE_CASE_TABLES.root&&!nativeStarterToyKind(table)&&!nativeAdoptionBallKind(table)&&!['jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','xmastree','xmasbox','xmasornament','xmaslight','bugbarn','legacyroach','legacyglobe','vacuum','medicine','dogbed','skateboard','carpet','plane','surprise','surpriselid','bubblemaker','bubble','redcar','easterbasket','easteregg','menorah','wwfind','flute','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','pillow','post','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly','danc','ppom'].includes(nativeFamilyRoomToyKind(table))&&!isNativeHauntedBoxTable(table)&&!isNativePictureFrameTable(table))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
   const s=actor.execution;
   if((pet||mouse)&&slot===0x10)return Number(pet);
   if(pet&&slot===0xe8)return createNativeFrameConstraints(world).invoke(actor,table,slot,...args);
@@ -57,7 +57,7 @@ export function createNativeLightFrameHost(world){
   if(slot===0x18c)return s[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];
   if(slot===0x204&&isNativeGarmentSlot(table,slot))return createNativeGarmentSprite(world).invoke(actor,table,slot,...args); //496cc0 or the host garments' 100013d0
   if(slot===0x204&&nativeFamilyRoomToyKind(table)==='carpet')return point(args[0],{x:151,y:93});
-  if(slot===0x204&&['dogbed','easterbasket','easteregg'].includes(nativeFamilyRoomToyKind(table)))return point(args[0],{x:300,y:300});
+  if(slot===0x204&&['dogbed','easterbasket','easteregg','vacuum'].includes(nativeFamilyRoomToyKind(table)))return point(args[0],{x:300,y:300}); //Vacuum P4+208 11d0 also returns (12c,12c)
   if(slot===0x204&&nativeAdoptionBallKind(table)==='hoop')return point(args[0],{x:192,y:154}); //Sprite_Hoop49c4c0
   if(slot===0x204)return point(args[0],{x:128,y:90});
   if(slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);

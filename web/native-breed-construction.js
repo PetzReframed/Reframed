@@ -1,5 +1,6 @@
 import {nativeKitchenPropKind,nativeKitchenPropHostTable} from './native-kitchen-prop-tables.js';
 import {isNativeKitchenCabinetTable,NATIVE_KITCHEN_CABINET_TABLES} from './native-kitchen-cabinet.js';
+import {nativeSurpriseKind,nativeSurpriseHostTable} from './native-surprise.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeEnchantedBoxTable,isNativeEnchantedBoxHostTable,nativeEnchantedBoxTables} from './native-enchanted-box-construction.js';
@@ -95,7 +96,7 @@ export async function createNativeBreedConstruction(moduleOwner, moduleBytes, me
   function genericHost(actor, host) {
     if(host?.field0===NATIVE_HART_TABLES.host||host?.field0===NATIVE_CURSOR_TABLES.update){embeddedOwner(actor,host);return true;}
     const root = actor?.execution?.field0;
-    const expected = isNativeEnchantedBoxTable(root) ? nativeEnchantedBoxTables(root.module).host : root===NATIVE_MOUSE_SPRITE_TABLES.root ? NATIVE_MOUSE_SPRITE_TABLES.host : nativeFamilyRoomToyKind(root) ? nativeFamilyRoomToyTables(root.module).host : isNativePictureFrameTable(root) ? nativePictureFrameTables(root.module).host : isNativeCaseTable(root) ? NATIVE_CASE_TABLES.host : nativeFamilyRoomBackgroundKind(root) ? nativeFamilyRoomBackgroundTables(root.module,nativeFamilyRoomBackgroundKind(root)).host : isNativeLairTable(root) ? NATIVE_LAIR_TABLES.host : isNativeKitchenCabinetTable(root) ? NATIVE_KITCHEN_CABINET_TABLES.host : nativeKitchenPropKind(root) ? nativeKitchenPropHostTable(root) : nativeAdoptionBackgroundKind(root) ? getNativeAdoptionBackgroundTables(root).host : isNativeAdoptionSpriteTable(root) ? NATIVE_ADOPTION_SPRITE_TABLES.update
+    const expected = isNativeEnchantedBoxTable(root) ? nativeEnchantedBoxTables(root.module).host : root===NATIVE_MOUSE_SPRITE_TABLES.root ? NATIVE_MOUSE_SPRITE_TABLES.host : nativeSurpriseKind(root) ? nativeSurpriseHostTable(root) : nativeFamilyRoomToyKind(root) ? nativeFamilyRoomToyTables(root.module).host : isNativePictureFrameTable(root) ? nativePictureFrameTables(root.module).host : isNativeCaseTable(root) ? NATIVE_CASE_TABLES.host : nativeFamilyRoomBackgroundKind(root) ? nativeFamilyRoomBackgroundTables(root.module,nativeFamilyRoomBackgroundKind(root)).host : isNativeLairTable(root) ? NATIVE_LAIR_TABLES.host : isNativeKitchenCabinetTable(root) ? NATIVE_KITCHEN_CABINET_TABLES.host : nativeKitchenPropKind(root) ? nativeKitchenPropHostTable(root) : nativeAdoptionBackgroundKind(root) ? getNativeAdoptionBackgroundTables(root).host : isNativeAdoptionSpriteTable(root) ? NATIVE_ADOPTION_SPRITE_TABLES.update
       : root === NATIVE_DOOR_TABLES.root ? NATIVE_DOOR_TABLES.update : null;
     if (expected === null) return false;
     embeddedOwner(actor, host);

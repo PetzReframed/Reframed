@@ -1,6 +1,8 @@
 import {createNativeSnowSceneRunAndSlide,nativeSnowRunAndSlideKind} from './native-snow-scene-run-and-slide.js';
 import {createNativeLegacyDogbedBehavior} from './native-legacy-dogbed-behavior.js';
 import {nativeDogbedBehaviorKind} from './native-legacy-dogbed-registration.js';
+import {createNativeLegacySkateboardBehavior} from './native-legacy-skateboard-behavior.js';
+import {nativeSkateboardBehaviorKind} from './native-legacy-skateboard-registration.js';
 import {createNativeSledBehavior} from './native-sled-behavior.js';
 import {nativeSledBehaviorKind} from './native-sled-behavior-registration.js';
 import {createNativeSnowSceneWatchSnowman,isNativeSnowSceneWatchSnowmanTable} from './native-snow-scene-watch-snowman.js';
@@ -287,6 +289,7 @@ export function createNativePetGoalDispatch(world) {
     if(isNativeSnowSceneWatchSnowmanTable(descriptor.field0))return yield* createNativeSnowSceneWatchSnowman(world).executeGoalTask(descriptor,owner,token);
     if(nativeSnowRunAndSlideKind(descriptor.field0)==='goal')return createNativeSnowSceneRunAndSlide(world).executeGoal(descriptor,owner,token);
     if(nativeDogbedBehaviorKind(descriptor.field0)==='goal')return yield* createNativeLegacyDogbedBehavior(world).executeGoalTask(descriptor,owner,token);
+    if(nativeSkateboardBehaviorKind(descriptor.field0)==='goal')return yield* createNativeLegacySkateboardBehavior(world).executeGoalTask(descriptor,owner,token);
     if(nativeSledBehaviorKind(descriptor.field0)==='goal')return yield* createNativeSledBehavior(world).executeGoalTask(descriptor,owner,token);
     if(isNativeSnowSceneActColdTable(descriptor.field0))return createNativeSnowSceneActCold(world).executeGoal(descriptor,owner,token);
     if(isNativeBackYardBehaviorTable(descriptor.field0))return createNativeBackYardBehavior(world).executeGoal(descriptor,owner,token,{ownerVirtual,managerVirtual,patchBackYard:(area,...a)=>createNativeSceneAreaVirtuals(world).invoke(area,area.field0,0x11c,...a)}); //Back Yard GoalDistantDogBarking Execute 10001520
@@ -646,6 +649,7 @@ export function createNativePetGoalDispatch(world) {
     if (descriptor === undefined) throw new Error(`Native plan registry read outside initialized storage: ${mapped}.`);
     if(nativeSnowRunAndSlideKind(descriptor.field0)==='plan')return yield* createNativeSnowSceneRunAndSlide(world).executePlanTask(descriptor,owner,plan);
     if(nativeDogbedBehaviorKind(descriptor.field0)==='plan')return yield* createNativeLegacyDogbedBehavior(world).executePlanTask(descriptor,owner,plan);
+    if(nativeSkateboardBehaviorKind(descriptor.field0)==='plan')return yield* createNativeLegacySkateboardBehavior(world).executePlanTask(descriptor,owner,plan);
     if(nativeSledBehaviorKind(descriptor.field0)==='plan')return yield* createNativeSledBehavior(world).executePlanTask(descriptor,owner,plan);
     if(isNativePlushBehaviorTable(descriptor.field0))return yield* createNativePlushBehavior(world).executePlanTask(descriptor,owner,plan); //Plush module plans
     if(isNativeMusicBoxBehaviorTable(descriptor.field0))return yield* createNativeMusicBoxBehavior(world).executePlanTask(descriptor,owner,plan); //MusicBox_plan 35f0

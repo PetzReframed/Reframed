@@ -130,7 +130,7 @@ export function createNativeKitchenCabinet(world){
    if(slot===0x28)return drawRect(actor);
    if(slot===0x34){const r=drawRect(actor),p=args[0];p.field0=Math.trunc(((r.field8+r.field0)|0)/2)|0;p.field4=Math.trunc(((r.fieldc+r.field4)|0)/2)|0;return p;} //48d490
    if(slot===0x1cc)return; //4098f0 RET
-   if(slot===0x1a8&&(kind==='tbox'||['bowl','food','spra','milk','bone','seed','wcan','bfly'].includes(kind)))return Number(kind==='tbox');
+   if(slot===0x1a8&&(kind==='tbox'||['bowl','food','spra','milk','bone','seed','wcan','bfly','danc','ppom'].includes(kind)))return Number(kind==='tbox');
    if(slot===0x2cc)return createNativeToyCasePlacement(world).away(actor,...args); //4ebbe0
    if(slot===0x2d4)return drawAway(actor,...args); //4ebd50
    if(slot===0x210)return createNativeCaseDropTarget(world).children(actor); //4a8620

@@ -1,5 +1,5 @@
 """Read-only complete Red Toy Car bodies and source-level ownership/behavior contracts."""
-import hashlib,os,struct,unittest
+import hashlib,math,os,struct,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
@@ -55,4 +55,74 @@ class RedToyCarSource(unittest.TestCase):
   self.assertIn('mov edx, dword ptr [eax + 0x2b8]',physics)
   self.assertIn('call dword ptr [ebx + 0xc4]',physics)
 
+ def d(self,a):return struct.unpack('<d',self.pe.get_data(a,8))[0]
+ def table(self,a,n):return list(struct.unpack(f'<{n}I',self.pe.get_data(a,n*4)))
+ def text(self,a):return self.pe.get_data(a-0x10000000,16).split(b'\0')[0].decode()
+ def test_run_update_base_goal_switches_and_ramp_targets(self):
+  body=self.asm(0x1750,4108)
+  self.assertEqual(self.imports[0x100053a0],0x4a7670);self.assertEqual(body[9],'call dword ptr [0x100053a0]')
+  self.assertLess(body.index('call dword ptr [0x100053a0]'),body.index('call dword ptr [eax + 0x21c]'))
+  self.assertEqual([self.d(a) for a in (0x5810,0x5818,0x5468,0x5470,0x5478)],[0,0.5,10,10,20])
+  self.assertEqual(self.table(0x270c,6),[0x100017e7,0x10001881,0x100019d4,0x10001a7f,0x10001930,0x100017e7])
+  self.assertEqual(self.table(0x2724,6),[0x10001b80,0x10001ef5,0x10001ef5,0x10001ef5,0x10001c98,0x10001dfd])
+  self.assertEqual(self.table(0x273c,4),[0x10001d7c,0x10001d93,0x10001daa,0x10001dc1])
+  self.assertEqual(self.table(0x274c,4),[0x10002241,0x10002256,0x1000226b,0x1000227a])
+  # Goals 1-3 call BumpLove (+2f8) while the film plays; goals 0, 4 and 5 only ramp.
+  for a in (0x1886,0x19d9,0x1a84):self.assertRegex(self.asm(a,6)[0],r'call dword ptr \[e[ad]x \+ 0x2f8\]')
+  rev=self.asm(0x19df,0x62);self.assertEqual(rev[:2],['fld qword ptr [0x10005470]','fchs '])
+  # Below the reverse target the original also computes 10+speed and adds it (unreachable).
+  self.assertEqual(self.asm(0x1a41,0xc),['fld qword ptr [0x10005470]','fadd qword ptr [esi + 0x858]'])
+  for name,table in [('Grabbed',0x7144),('Dropped',0x7154),('Resting',0x7164),('Driving',0x7174),('Beeping',0x7184)]:
+   self.assertEqual([self.text(x) for x in self.table(table,4)],[name+d for d in ('SE','SW','NW','NE')])
+  self.assertEqual(self.pe.get_data(0x76cc,96).split(b'\0')[:8],[b'TurningNENW',b'TurningNESE',b'TurningNWSW',b'TurningNWNE',b'TurningSWSE',b'TurningSWNW',b'TurningSENE',b'TurningSESW'])
+  self.assertEqual(self.asm(0x1d7c,0x17),['mov eax, dword ptr [esi + 0x83c]','cmp eax, 1','mov eax, 0x10007720','je 0x10001dd5','mov eax, 0x10007714','jmp 0x10001dd5'])
+  self.assertEqual(self.asm(0x1dde,0x1f),['mov edx, dword ptr [esi + 0x83c]','mov dword ptr [esi + 0x838], edx','mov byte ptr [esi + 0x854], 1','mov byte ptr [esi + 0x86c], 1','jmp 0x10001efc'])
+ def test_run_update_next_goal_turn_target_horn_and_engine(self):
+  nxt=self.asm(0x1f2a,0x14b)
+  self.assertLess(nxt.index('call dword ptr [eax + 0x2fc]'),nxt.index('call dword ptr [edx + 0x2f0]'));self.assertLess(nxt.index('call dword ptr [edx + 0x2f0]'),nxt.index('call dword ptr [0x1000500c]'))
+  self.assertEqual([self.imports[a] for a in (0x10005394,0x10005398,0x1000539c,0x10005354,0x10005380)],[0x4cefd0,0x4eace0,0x4351a0,0x435b00,0x4783f0])
+  turn=self.asm(0x1fd6,0x4e);self.assertEqual(turn[2:6],['and eax, 0x80000001','jns 0x10001fe7','dec eax','or eax, 0xfffffffe']);self.assertIn('push 6',turn);self.assertIn('mov eax, 3',turn)
+  horn=self.asm(0x2075,0x8b);self.assertIn('mov dx, word ptr [edx + 0x112]',horn);self.assertIn('add ecx, 0x13',horn);self.assertIn('cmp dword ptr [esi + 0x844], 0xb',horn);self.assertIn('mov edi, 9',horn);self.assertIn('mov edi, 6',horn);self.assertIn('mov cl, byte ptr [eax + 0x2b]',horn)
+  engine=self.asm(0x2100,0xe7)
+  for x in ['add eax, 0x11','mov dword ptr [esi + 0x878], 0x10','add eax, 0xf','mov dword ptr [esi + 0x878], 0x12','add eax, 0xd','mov byte ptr [esi + 0x876], 1','mov byte ptr [esi + 0x876], 0']:self.assertIn(x,engine)
+ def test_run_update_drive_clip_and_reverse_plan(self):
+  drive=self.asm(0x21e7,0x524)
+  self.assertEqual(drive.count('call 0x100039b4'),4)
+  for x in ['call dword ptr [eax + 0x34]','call dword ptr [edx + 0x4c]','call dword ptr [edx + 0xf0]','call dword ptr [edx + 0x1e0]','call dword ptr [eax + 0xbc]','call dword ptr [eax + 0x2c]','call dword ptr [0x10005354]','push 1']:self.assertIn(x,drive)
+  self.assertLess(drive.index('call dword ptr [edx + 0x4c]'),drive.index('call dword ptr [edx + 0xf0]'))
+  self.assertLess(drive.index('call dword ptr [eax + 0x2c]'),drive.index('mov eax, dword ptr [esi + 0x860]'))
+  self.assertEqual([x for x in drive if x.startswith('mov dword ptr [eax], ') and x not in('mov dword ptr [eax], 0','mov dword ptr [eax], ecx')],['mov dword ptr [eax], 5','mov dword ptr [eax], edx','mov dword ptr [eax], 4'])
+  self.assertIn('mov dword ptr [esi + 0x840], 0xffffffff',drive);self.assertIn('add edx, 0xa',drive);self.assertEqual(drive[-10:-7],['mov eax, dword ptr [ebp]','mov ecx, ebp','call dword ptr [eax + 0x1f8]'])
+ def test_bump_love_cooldown_query_pets_toys_and_plan(self):
+  b=self.asm(0x2d60,1264)
+  self.assertEqual([self.imports[a] for a in (0x100053c4,0x100053bc,0x100053c0,0x100053e0)],[0x40d1b0,0x490bc0,0x4aca60,0x4c0c90])
+  self.assertIn('mov eax, dword ptr [edi + 0x3c98]',b);self.assertIn('mov dword ptr [edi + 0x3c98], 0x14',b)
+  q=b.index('call 0x100036d0');self.assertEqual(b[q-8:q],['push esi','push 8','lea edx, [esp + 0x38]','mov ecx, dword ptr [ecx + 0x10]','push eax','push edx','push ecx','mov byte ptr [esp + 0x6c], 1'])
+  for x in ['add ebp, 0x14','sub ebx, 0x14','add ecx, 0x28','sub eax, 0x14','mov eax, dword ptr [eax + 0x368]','mov ecx, 0x14','call dword ptr [edx + 0x424]','call dword ptr [edx + 0x310]','push 0x1e','push 9','push 0x28','call dword ptr [edx + 0x2b8]','push 0x26','call dword ptr [ebx + 0x790]','call dword ptr [edx + 0x20]','push 8','call dword ptr [edx + 0x18c]','cmp eax, 0x64','call dword ptr [0x100053c0]','fadd st(0), st(0)','push 0x32','push -0x32','fmul qword ptr [0x10005820]','call dword ptr [eax + 0x260]','call dword ptr [edx + 0x29c]','call dword ptr [edx + 0x274]','call dword ptr [0x10005114]','mov byte ptr [edi + 0x3cac]' if False else 'mov al, byte ptr [edi + 0x3cac]']:self.assertIn(x,b,x)
+  self.assertLess(b.index('call dword ptr [edx + 0x29c]'),b.index('call dword ptr [edx + 0x274]'));self.assertLess(b.index('call dword ptr [edx + 0x274]'),b.index('mov eax, dword ptr [edi + 0x3c90]'))
+  self.assertEqual(self.table(0x3240,4),[0x10003011,0x10003023,0x10003035,0x10003047])
+  self.assertEqual([self.d(a) for a in (0x5840,0x5838,0x5830,0x5828,0x5820)],[0.25,0.75,-0.75,-0.25,0.01])
+  for a,c in [(0x3011,0x5840),(0x3023,0x5838),(0x3035,0x5830),(0x3047,0x5828)]:self.assertEqual(self.asm(a,12),['fld qword ptr [0x10007788]',f'fmul qword ptr [0x{0x10000000+c:x}]'])
+  self.assertEqual(self.asm(0x1000,0x16)[:4],['mov eax, dword ptr [0x10005450]','mov ecx, dword ptr [0x10005454]','mov dword ptr [0x10007788], eax','mov dword ptr [0x1000778c], ecx']);self.assertEqual(self.d(0x5450),math.pi)
+  self.assertIn('call dword ptr [0x10005358]',b[b.index('mov dword ptr [esp + 0x58], 0xffffffff'):])
+  rand2=[f'{i.mnemonic} {i.op_str}' for i in self.md.disasm(self.exe.get_data(0x490bc0-0x400000,0x29),0x490bc0)];self.assertEqual(rand2[12:18],['sar eax, 2','cdq ','inc esi','idiv esi','mov eax, edx','add eax, edi'])
+ def test_module_smart_pointer_and_alpo_list_helpers(self):
+  self.assertEqual(self.table(0x584c,4),[0x10003430,0x10003b7e,0x10003490,0x10003420])
+  self.assertEqual(self.pe.get_data(0x3430,0x2f)[:0x23],self.exe.get_data(0x6470,0x23));self.assertEqual(self.asm(0x3420,1),['ret '])
+  helper=self.asm(0x36d0,0x169);self.assertIn('call dword ptr [0x100053e0]',helper);self.assertIn('test al, 0x10',helper)
+  grow=self.asm(0x3630,0x37);self.assertIn('shl eax, 1',grow);self.assertIn('mov dword ptr [esp], 1',grow)
+ def test_new_hold_point_slot_is_unreachable(self):
+  # ToySprite's table ends at +2e8: the module's non-const GetHoldPoint lands in a new +2ec slot, while +3c keeps AlpoSprite 4a8180.
+  self.assertEqual(struct.unpack('<I',self.exe.get_data(0x5ab954+0x2ec-0x400000,4))[0],0)
+  address=struct.unpack('<I',self.pe.get_data(0x54f8+0x3c,4))[0];thunk=self.pe.get_data(address-0x10000000,6)
+  self.assertEqual(self.imports[struct.unpack('<I',thunk[2:])[0]] if thunk[:2]==b'\xff\x25' else address,0x4a8180)
+  self.assertFalse(any('+ 0x2ec]' in x for x in self.asm(0x1000,0x31d2)))
+ def test_user_goal_reads_non_testing_key_state(self):
+  self.assertEqual(self.imports[0x100053ac],0x441800)
+  names={i.address:i.name.decode() for m in self.exe.DIRECTORY_ENTRY_IMPORT for i in m.imports if i.name}
+  body=[f'{i.mnemonic} {i.op_str}' for i in self.md.disasm(self.exe.get_data(0x441800-0x400000,0x39),0x441800)]
+  self.assertEqual(body[3],'test ah, 0x80');self.assertEqual(body[-2:],['pop esi','sete al'] if body[-1]!='ret ' else body[-2:])
+  calls=[names[int(x.split('[')[1].rstrip(']'),16)] for x in body if x.startswith('call dword ptr [0x')]
+  self.assertEqual(calls,['GetAsyncKeyState','GetForegroundWindow','GetWindowThreadProcessId','GetCurrentThreadId'])
+  self.assertEqual([x for x in self.asm(0x3250,62) if x.startswith('push ')],['push esi','push 0x26','push 0x28','push 0x25','push 0x27'])
 if __name__=='__main__':unittest.main()

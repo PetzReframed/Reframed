@@ -21,7 +21,7 @@ import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js'
 // Shell +2d is set by cleanup402b60 immediately before actor destruction; it
 // is zero during normal play. A live checkpoint saves eligible state without
 // consulting or changing that shutdown flag. Reset disables the world/caller.
-export function createBrowserWorldCheckpoint(world){
+export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true}={}){
  const nil=x=>x===null||x===0;
  const fail=detail=>{throw Error(`Browser world checkpoint requires ${detail}.`);};
  const count=(n,capacity)=>{if(!Number.isInteger(n)||n<0||n>capacity)fail('bounded native registry count');return n;};
@@ -36,7 +36,8 @@ export function createBrowserWorldCheckpoint(world){
   const held=world.global66a088===undefined?world.global66a094:world.global66a088.fieldc;
   if(held===undefined)fail('native held-actor reference');
   const cursor=world.global66a338,cs=cursor?.execution;
-  if(shell.flag2da||shell.flag2d0||!nil(held)||(cs&&cs.field3430.field114>0))return{captured:false,reason:'pointer-capture'};
+  // A popup opened by a press can leave the native flag set after release (403e2c); only a held button blocks.
+  if((shell.flag2da&&buttonDown(1))||(shell.flag2d0&&buttonDown(2))||!nil(held)||(cs&&cs.field3430.field114>0))return{captured:false,reason:'pointer-capture'};
   const targets=[],pictures=[],clocks=[],carpets=[],trees=[],lights=[],paints=[],seen=new Map(),temporary=new Set();let areas=0,actors=0,hasTree=false;
   function add(host,kind){
    if(nativeRuntimeMemoryFor(host)!==heap)fail('Host in the application heap');

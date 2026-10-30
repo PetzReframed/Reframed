@@ -4,8 +4,8 @@ import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
 // ToySprite 4eb7d0) with a module-only CSnakeBasket interface at +3c68 (tables
 // 279c, then 245c) and the pop-out countdown at +3c6c (-1). Its own bodies:
 // InitToy +2e4 10001300, SetUsed +274 10001490, Host RunUpdate +8 100013e0.
-// The CSnakeBasket slots (+4 10001380 arms the countdown) have no caller in the
-// executable or the module, so +3c6c stays -1 and the snake stays hidden (+3667).
+// The EXE never calls the CSnakeBasket slots; Flute.toy's LookForNearbySnakeBasket
+// (10001570) does, through __RTDynamicCast, while a held flute overlaps the basket.
 export function createNativeToySnakeBasket(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native Snake Basket requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native Snake Basket requires synchronous ${n}.`);return r;};
  const rand=()=>call('nextRandom')>>2,playback=createNativeFilmstripPlayback(world);
@@ -21,5 +21,10 @@ export function createNativeToySnakeBasket(world){
    else{s.field3c6c=(s.field3c6c-1)|0;if(s.field3c6c<0){s.flag3667=0;playback.selectNamed(s.field3c24,'PopOut');
     const empty='global66acf8' in world?world.global66acf8:call('getNativeNullSprite');createNativeAlpoDestruction(world).notify(9,actor,empty,0);s.field3c6c=-1;}}}
   return child(actor,0x1f8);}
- return{properties,setUsed,runUpdate};
+ // CSnakeBasket +0 10001220: mov al,1.
+ const canCharm=()=>1;
+ // CSnakeBasket +4 10001380 (receiver actor+3c68): once the strip has played
+ // out, an even draw arms +3c6c with 24..33 (a second draw); +3c6c>0 is returned.
+ function charm(actor){const s=actor.execution,stack=s.field3c24.field114;if((stack.field90|0)<=(stack.field98|0)&&rand()%2===0)s.field3c6c=(24+rand()%10)|0;return (s.field3c6c|0)>0?1:0;}
+ return{properties,setUsed,runUpdate,canCharm,charm};
 }

@@ -51,10 +51,12 @@ export const NATIVE_TOY_SOAK_BATCHES={
  fishpair:['Goldfish Bowl','Fish Food'],
  vase:['Marble Vase'],
  legacyglobe:['Snow Globe'],
+ vacuum:['Vacuum'],
  feeder:['Feeder'],
  bugs:['Bug Barn','Roach Motel'],
  medicine:['Medicine Bottle'],
  dogbed:['Dogbed'],
+ skateboard:['Skateboard'],
  easter:['Easter Basket'],
  catnip:['Catnip Plant'],
  carpets:['Blue Carpet','Green Carpet'],
@@ -64,8 +66,14 @@ export const NATIVE_TOY_SOAK_BATCHES={
  xmasornaments:['Xmas Ornament Box'],
  xmaslights:['Xmas Light Box'],
  plane:['Propeller Plane'],
+ redcar:['Red Toy Car'],
+ surprise:['Surprise'],
+ flute:['Flute'],
+ flutebasket:['Flute','Snake Basket'],
  menorah:['Menorah'],
  flowerseeds:['Carnation Seeds','Rose Seeds','Violet Seeds'],
+ exoticseeds:['Exotic Seeds I','Exotic Seeds II'],
+ sunflowerseeds:['Sunflower Seeds'],
  redpillows:['Red Pillow','Red Round Pillow'],
  satinpost:['Satin Pillow','Burlap Scratching Post'],
  framesblue:['Blue Picture Frame','Brown Picture Frame'],
@@ -99,6 +107,7 @@ export const NATIVE_TOY_SOAK_BATCHES={
  autoroll:['Auto-Rolling Ball'],
  food:['Cheese','Beef Treat Box','Hearts Mug','Plate of Leftovers','Blue Dog Food Bowl','Green Cat Food Bowl','Brown Water Bowl'],
  sprays:['Water Spray Bottle','Flea Spray Bottle','Perfume Spray Bottle','Love Potion Bottle'],
+ dancer:['Yellow Cat Dancer'],
 };
 const PAIRS={
  cats:{primaryName:'Pouncer',companionName:'Jeep'},
@@ -128,12 +137,12 @@ async function soak(context,species,batch,updates){
   // Paint's OnceOnly child fill and actual Host destruction must share the same
   // native registry. The minimal startup fixture's independent Map cannot see
   // native RemoveOption during a real Case roundtrip. Use production services.
-  if(batch==='paint'){const options=createNativeApplicationScalarOptions(world);world.readNativeHostOption=(_a,key,cell,size,type,readOnly)=>{assert.equal(size,4);assert.equal(type,3);cell.field0=options.read(world.global6658d0,key,cell.field0,readOnly);};world.writeNativeHostOption=(_a,key,cell,size,type)=>{assert.equal(size,4);assert.equal(type,3);options.write(world.global6658d0,key,cell.field0);};}
+  if(batch==='paint'||batch==='surprise'){const options=createNativeApplicationScalarOptions(world);world.readNativeHostOption=(_a,key,cell,size,type,readOnly)=>{assert.equal(size,4);assert.equal(type,3);cell.field0=options.read(world.global6658d0,key,cell.field0,readOnly);};world.writeNativeHostOption=(_a,key,cell,size,type)=>{assert.equal(size,4);assert.equal(type,3);options.write(world.global6658d0,key,cell.field0);};}
   if(batch==='paint')world.invokeUnknownNativePetEventDispatchVirtual=(actor,table,slot)=>{throw Error(`Unimplemented Paint event receiver ${table?.module?.container??'EXE'}:${(table?.rva??table?.address??0).toString(16)} slot ${slot.toString(16)}`);};
   for(const name of productionStackNames)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
   if(batch==='bugs'&&world.global66a7c0===undefined){const controller=createNativeWorldControllerConstruction(world);controller.initializeStatic(heap.registerStaticStorage(new Uint8Array(12)));controller.construct(heap.registerStaticStorage(new Uint8Array(4)));}
-  for(const name of['LegacySnowGlobe','LegacySnowflake','PaintModule','PaintLifecycle','PaintCan','PaintBrush','JackOLantern','FleaCircus','FishFood','GoldfishBowl','Goldfish','MarbleVase','LegacyFeeder','BugBarn','CatnipPlant','MedicineBottle','XmasTree','XmasDecoration','XmasBox','Dogbed','Carpet','EasterBasket','EasterEgg','SimpleClock','PropellerPlane','Menorah','PetUpdate','DownloadedScripts','PetChildFactory','PetChildRestoration','PetDelivery','Stool','Confetti','Cannon','Balloon','BirdFeeder','WildWestFind','Tumbleweed','DesertTortoise','PictureFrame','PictureFrameBitmap','PictureFrameDraw','PictureFrameDestruction'])world['getNative'+name+'StackBytes']??=(_actor,n)=>new Uint8Array(n).fill(0xa5);
-  for(const name of['LegacyDogbedBehavior','PetSavePreparation','PetRegistryIdentity','PetHistorySnapshot','SnowballGoal','SledBehavior','AreaLedge'])world['getNative'+name+'StackBytes']??=n=>new Uint8Array(n).fill(0xa5);
+  for(const name of['LegacySnowGlobe','LegacySnowflake','LegacyVacuum','PaintModule','PaintLifecycle','PaintCan','PaintBrush','JackOLantern','FleaCircus','FishFood','GoldfishBowl','Goldfish','MarbleVase','LegacyFeeder','BugBarn','CatnipPlant','MedicineBottle','XmasTree','XmasDecoration','XmasBox','Dogbed','Skateboard','Carpet','EasterBasket','EasterEgg','SimpleClock','PropellerPlane','Surprise','RedToyCar','Menorah','PetUpdate','DownloadedScripts','PetChildFactory','PetChildRestoration','PetDelivery','Stool','Confetti','Cannon','Balloon','BirdFeeder','WildWestFind','Tumbleweed','DesertTortoise','PictureFrame','PictureFrameBitmap','PictureFrameDraw','PictureFrameDestruction'])world['getNative'+name+'StackBytes']??=(_actor,n)=>new Uint8Array(n).fill(0xa5);
+  for(const name of['LegacyDogbedBehavior','LegacySkateboardBehavior','PetSavePreparation','PetRegistryIdentity','PetHistorySnapshot','SnowballGoal','SledBehavior','AreaLedge'])world['getNative'+name+'StackBytes']??=n=>new Uint8Array(n).fill(0xa5);
   // Production's Oberon initialization constructs the global banner (66a240); the minimal startup fixture leaves it null.
   if(world.global66a240===null||world.global66a240===undefined){
    world.getNativeBannerSpriteInitializationStackBytes??=(_actor,n)=>new Uint8Array(n).fill(0xa5);
@@ -145,6 +154,7 @@ async function soak(context,species,batch,updates){
   const start=world.nextUnixTime()*1000;let elapsed=0;const now=()=>start+elapsed;
   Object.assign(world,createBrowserSystemTime({now}).hostServices,createBrowserCrtTime(heap,{now}).hostServices);world.getPettingGoalTime=()=>world.nextUnixTime();
   world.timeGetTime=()=>(10000+elapsed)>>>0;
+  world.getAsyncKeyState??=()=>0; // No keyboard input: the Red Toy Car's arrow-key goals stay idle.
   for(const[name,value]of Object.entries(createNativeBallStaticGlobals()))world[name]??=value; // production's static initializer
   world.getNativeStarterToyAssetsScratch??=(_actor,size)=>heap.registerStackStorage(new Uint8Array(size).fill(0xa5));world.getNativeEdibleInitializationScratch??=world.getNativeStarterToyAssetsScratch;
   world.getNativeHostToyInitializationScratch??=(_host,size)=>new Uint8Array(size);world.getNativeHostToyLimit??=()=>-1;
@@ -193,13 +203,16 @@ async function soak(context,species,batch,updates){
   }
   // Each toy goes into the Case on the cursor and comes back out of its new row onto the floor.
   const toys=new Map(),pets=new Map([[first,species==='cats'?'male cat':'male dog'],[second,species==='cats'?'female cat':'female dog']]);
-  let failure=null,ticks=0,contact=null,cannonInteraction=null,chestInteraction=null,coalInteraction=null,birdFeederInteraction=null,easterInteraction=null,paintChild=null;
+  // Flute batches observe through forwarding hooks; the original group and event bodies still run.
+  const fluteObservation=batch==='flute'||batch==='flutebasket'?{groups:[],events:[]}:null;
+  if(fluteObservation){const playback=(await import('../web/native-filmstrip-playback.js')).createNativeFilmstripPlayback(world),alpo=(await import('../web/native-alpo-destruction.js')).createNativeAlpoDestruction(world);world.selectNativeFluteGroup=(film,name)=>{fluteObservation.groups.push({tick:shell.field368,name});return playback.selectNamed(film,name);};world.notifyNativeFluteEvent=(...a)=>{fluteObservation.events.push(a[0]);return alpo.notify(...a);};}
+  let failure=null,ticks=0,contact=null,cannonInteraction=null,chestInteraction=null,coalInteraction=null,birdFeederInteraction=null,easterInteraction=null,paintChild=null,surpriseInteraction=null;
   try{
    for(const[i,name]of names.entries()){
     const made=createNativeHostToyInitialization(world).initialize(owners.area,ansi(name),0,{field0:batch==='cannon'?(i===1?250:450):batch==='chest'?(i===1?850:650):320,field4:400}),[cx,cy]=cell(0);
     assert.ok(made,`${name} is constructed`);
     if(batch==='paint')context.diagnostic(JSON.stringify({paintInitial:{id:made.execution.field3694,children:made.execution.field3430.field114,hostPersist:made.execution.field3430.flag10a,shutdown:shell.flag2d}}));
-    if(batch==='towelcontact'||batch==='chest'||(batch==='cannon'&&i===0)){toys.set(made,name);continue;} // Native host placement only; pickup below uses mouse input.
+    if(batch==='towelcontact'||batch==='chest'||(batch==='cannon'&&i===0)||(batch==='flutebasket'&&i===1)){toys.set(made,name);continue;} // Native host placement only; pickup below uses mouse input.
     if(batch==='flyingbugs'){assert.equal(heap.bytes(made)[0x3667],0);assert.equal(made.execution.field39a8&2,0);toys.set(made,name);continue;} // Native host placement; these flying bugs cannot be grabbed or put in Case.
     createNativeToyUpdateVirtuals(world)(made,made.execution.field0,0x220,cursor,0);mouse(cx,cy,1);await frame();await drop([cx,cy]);
     // Feather/Flag LoadInfo flags lack bit2; Salon and Snowball constructors also disable
@@ -221,6 +234,25 @@ async function soak(context,species,batch,updates){
     await drop(to);
     if(batch==='plane'){assert.equal(toy.execution.flag3669,0,'fast real mouse drag and release launches the Plane');const bytes=heap.bytes(toy),d=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);assert.ok(d.getFloat64(0x3bd0,true)>=20,'native launch computes flying speed');assert.ok(toy.execution.field3c84&&toy.execution.field3c88&&toy.execution.field3c60,'both original direction films and Away film loaded');context.diagnostic('Plane actual mouse throw launched at speed '+d.getFloat64(0x3bd0,true));}
     assert.notEqual(toy.execution.field3c38,cursor,`${name} is dropped`);toys.set(toy,name);
+   }
+   if(batch==='dancer'){
+    // Real mouse only: hold the wand and shake it; the native wire swings the Pom-Pom,
+    // its UsedA film plays, and after release the spring settles it.
+    const wand=[...toys.keys()][0],s=wand.execution,pom=s.field3c68,p=pom.execution,f=(a,o)=>{const b=heap.bytes(a);return new DataView(b.buffer,b.byteOffset,b.length).getFloat64(o,true);};
+    assert.ok(pom&&live(pom),'InitToyHostStuff makes the Pom-Pom');assert.equal(heap.token(p.field3b64),heap.token(s.field3430),'the Pom-Pom lives in the wand Host');assert.equal(s.field3430.field10c,3,'the wand Host is open on the floor');assert.ok(p.field3c24,'original PPom_Y1 film');assert.ok(scene().includes(pom),'InitToy registers the Pom-Pom with Oberon (4cdca0)');
+    const positions=new Set(),frames=new Set(),start=[(s.field140+s.field148)>>1,(s.field144+s.field14c)>>1];
+    mouse(...start,1);await frame();assert.equal(s.field3c38,cursor,'real mouse press picks up the wand');
+    let x=start[0];for(let n=0;n<24;n++){x+=n%8<4?35:-35;mouse(x,start[1],1);await frame();positions.add(`${p.field140},${p.field144}`);frames.add(p.field3c24.field112);}
+    await drop([x,start[1]]);assert.notEqual(s.field3c38,cursor,'real release drops the wand');
+    let settled=null;for(let n=0;n<120&&settled===null;n++){await frame();positions.add(`${p.field140},${p.field144}`);frames.add(p.field3c24.field112);if(f(wand,0x3c88)===0)settled=n;}
+    assert.ok(positions.size>4,'the native wire moves the Pom-Pom draw rectangle');assert.ok(frames.size>1,'original UsedA frames advance');assert.notEqual(settled,null,'the spring settles after release');
+    context.diagnostic(JSON.stringify({dancerSwing:{positions:positions.size,frames:[...frames],settledAfter:settled,hostOpen:s.field3430.field10c,anchor:[f(wand,0x3c98),f(wand,0x3ca0)],pom:[f(wand,0x3c70),f(wand,0x3c78)]}}));
+    // The cursor can also take the Pom-Pom from the open wand Host; pulling it past the wire's reach drags the wand.
+    const pomPoint=[(p.field140+p.field148)>>1,(p.field144+p.field14c)>>1];mouse(...pomPoint,1);await frame();const pomHeld=p.field3c38===cursor,wandBefore=[s.field140,s.field144];let wandMoved=false,afterRelease=null;
+    if(pomHeld){const to=[pomPoint[0]+260,pomPoint[1]-40];await drag(pomPoint,to,10);wandMoved=s.field140!==wandBefore[0]||s.field144!==wandBefore[1];await drop(to);for(let n=0;n<120&&f(wand,0x3c88)!==0;n++)await frame();afterRelease={held:p.field3c38===cursor,dropped:p.field3c48!==null&&p.field3c48!==0,speed:f(wand,0x3c88),pom:[f(wand,0x3c70),f(wand,0x3c78)],host:heap.token(p.field3b64)===heap.token(s.field3430)};}else{mouse(...pomPoint,0);await frame();}
+    context.diagnostic(JSON.stringify({dancerPomGrab:{pomHeld,wandMoved,wandBefore,wandAfter:[s.field140,s.field144],afterRelease}}));
+    assert.ok(pomHeld,'a real press takes the Pom-Pom from the open wand Host');assert.ok(wandMoved,'a held Pom-Pom past the reach drags the wand');assert.deepEqual([afterRelease.held,afterRelease.host,afterRelease.speed],[false,true,0],'released Pom-Pom stays on the wire and settles');
+    toys.set(pom,'Pom-Pom');
    }
    if(batch==='vase'&&process.env.PETZ_VASE_CONTENTS==='1'){
     const vase=[...toys.keys()][0],box=createNativeHostToyInitialization(world).initialize(owners.area,ansi('Daisy Seeds'),0,{field0:850,field4:400});toys.set(box,'Daisy Seeds');
@@ -282,6 +314,32 @@ async function soak(context,species,batch,updates){
      }
      index++;
     }
+   }
+   if(batch==='exoticseeds'||batch==='sunflowerseeds'){
+    // Legacy P4/P3 compatible owners: real extraction and floor drop. The Family Room
+    // floor is outside Area region 2, so the spent legacy timer keeps retesting
+    // without rooting (natural Back Yard planting is browser acceptance). Then the
+    // original initializer restores each plant, SetRush(3) is the Watering Can's
+    // seed call (+2f8), and ordinary world updates grow it to full bloom.
+    const plants=[];let index=0;const exotic=batch==='exoticseeds',stages=exotic?2:5,groups=exotic?['UsedAA','UsedAB','UsedAC','BloomAA','PlantedAA','PlantedAB','PlantedAC']:[...NATIVE_SPRITE_SEED_GROUPS.used,...NATIVE_SPRITE_SEED_GROUPS.planted];
+    for(const box of [...toys.keys()]){
+     const host=box.execution.field3430,children=()=>heap.pointerWords(host.field110).slice(0,host.field114),seed=children().find(a=>nativeFamilyRoomToyKind(a?.execution?.field0)==='seed');
+     assert.ok(seed,'each original legacy box dispenses its own live flower');assert.equal(seed.execution.field0.module,box.execution.field0.module);assert.ok(seed.execution.field3c24&&seed.execution.field3c60,'original converted film and Away film loaded');
+     const s=seed.execution,point=[(s.field140+s.field148)>>1,(s.field144+s.field14c)>>1];assert.equal(s.field3c74,stages);mouse(...point,1);await frame();assert.equal(s.field3c38,cursor,'real press takes the dispensed flower seed');
+     const destination=[700+index*120,420];await drag(point,destination,8);await drop(destination);assert.notEqual(s.field3c38,cursor);assert.equal(s.flag3c68,1);assert.ok(s.field3c84>=896&&s.field3c84<=1007,'legacy drop timer');
+     const replacement=children().find(a=>nativeFamilyRoomToyKind(a?.execution?.field0)==='seed');assert.ok(replacement&&replacement!==seed,'box replaces the taken flower through native download construction');assert.ok(replacement.execution.field3c24);
+     toys.set(seed,toys.get(box)+' dropped flower');plants.push(seed);index++;
+    }
+    let spent=0;for(;spent<1100&&plants.some(p=>p.execution.field3c84!==0);spent++){mouse(20,20,0);await frame();}
+    for(let n=0;n<5;n++){mouse(20,20,0);await frame();}
+    for(const p of plants){const s=p.execution;assert.equal(heap.token(s.field3b64),heap.token(world.global66a820),'dropped flower rests in the Family Room');assert.deepEqual([s.flag3c68,s.flag3c70,s.field3c84],[1,0,0],'outside region2 the spent timer never roots');}
+    const frames=createNativeFilmstripFrames(world),seen=new Map(plants.map(p=>[p,new Set()]));let growth=0;
+    for(const p of plants){const s=p.execution;for(const group of groups)assert.ok(frames.find(s.field3c24,group)>=0,'original group '+group);
+     createNativeFamilyRoomToyInitialization(world).properties(p,s.field0,0,owners.area);assert.deepEqual([s.flag3c68,s.flag3c70,s.field3c78,s.field3c7c,s.field3c80],[0,1,1,exotic?50:80,0]);assert.ok(s.field3c84>=896&&s.field3c84<=1007,'legacy restore timer');
+     assert.equal(createNativeToyUpdateVirtuals(world)(p,s.field0,0x2f8,3),1);assert.ok(s.field3c84<=279,'legacy rushed timer');}
+    for(;growth<400&&plants.some(p=>p.execution.field3c78!==0);growth++){mouse(20,20,0);await frame();for(const p of plants)seen.get(p).add(p.execution.field3c78);}
+    for(const p of plants){const s=p.execution;assert.deepEqual([s.flag3c70,s.field3c78,s.field3c7c,s.flag3667,s.field3b6c],[1,0,100,1,-10000],'watered plant reaches full bloom through ordinary updates');assert.ok(seen.get(p).has(0));}
+    context.diagnostic(JSON.stringify({legacySeedBatch:batch,dropped:plants.length,spentTimerUpdates:spent,refusedOutsideRegion2:true,restoredWateredGrowthUpdates:growth}));
    }
    if(batch==='framesblue'||batch==='framesgreen'){
     let i=0;
@@ -353,6 +411,25 @@ async function soak(context,species,batch,updates){
     assert.equal(live(coal),false,'returned adjective46 Coal is retired by native bag Host14');assert.deepEqual(children(),[replacement]);
     coalInteraction={extracted:true,replenished:true,returnedRetired:true,children:1,inputOnly:true};
    }
+   if(batch==='surprise'){ //Real mouse lifts the lid, takes the Bubble Maker out and lets it blow original bubbles.
+    const present=[...toys.keys()][0],host=present.execution.field3430,kids=()=>heap.pointerWords(host.field110).slice(0,host.field114).filter(Boolean),kind=a=>nativeFamilyRoomToyKind(a.execution.field0),inScene=k=>scene().filter(a=>a&&live(a)&&kind(a)===k);
+    surpriseInteraction={initial:{state:host.field10c,children:kids().map(kind),caseRows:['Surprise','Bubble Maker','Surprise Lid'].map(rowOf)}};
+   }
+   if(batch==='flute'){ //Case retrieval holds the toy without RunClicksGrabbed; a real floor pickup plays it.
+    const flute=[...toys.keys()][0],s=flute.execution,grab=[(s.field140+s.field148)>>1,(s.field144+s.field14c)>>1];mouse(...grab,1);await frame();assert.equal(s.field3c38,cursor,'real mouse picks up the Flute');
+    const to=[grab[0]+60,grab[1]];await drag(grab,to,4);for(let n=0;n<40;n++){mouse(...to,1);await frame();}await drop(to);assert.notEqual(s.field3c38,cursor);
+   }
+   if(batch==='flutebasket'){ //Real mouse carries the Flute over the Snake Basket; its update calls CSnakeBasket +0/+4.
+    const [flute,basket]=[...toys.keys()],b=basket.execution,point=a=>[(a.execution.field140+a.execution.field148)>>1,(a.execution.field144+a.execution.field14c)>>1],seen=fluteObservation;
+    const grab=point(flute);mouse(...grab,1);await frame();assert.equal(flute.execution.field3c38,cursor,'real mouse picks up the Flute');
+    const over=point(basket);await drag(grab,over,8);const arms=[];let last=b.field3c6c,pop=null;
+    for(let n=0;n<300&&!arms.length;n++){mouse(...over,1);await frame();if(b.field3c6c>last)arms.push({update:n,countdown:b.field3c6c});last=b.field3c6c;}
+    assert.ok(arms.length,'a held Flute over the Snake Basket arms its countdown');const tunes=seen.groups.length;
+    const away=[150,420];await drag(over,away,6);await drop(away);
+    for(let n=0;n<120&&!pop;n++){mouse(20,20,0);await frame();if(b.field3c6c>last)arms.push({update:'after',countdown:b.field3c6c});if(last>=0&&b.field3c6c===-1&&b.flag3667===0)pop={update:n};last=b.field3c6c;}
+    assert.ok(pop,'the armed Snake Basket pops out');fluteObservation.basket={arms,pop,tunesWhileHeld:tunes};
+   }
+   if(fluteObservation){assert.ok(fluteObservation.groups.some(g=>g.name==='Playing')&&fluteObservation.events.includes(8),'a real Flute pickup plays a tune and tells the pets');context.diagnostic(JSON.stringify({flute:fluteObservation}));}
    if(batch==='towelcontact'){
     // Allow ordinary entrance to finish. No goals, model colors or holder fields
     // are assigned: the contact is controlled solely through the input prelude.
@@ -379,9 +456,12 @@ async function soak(context,species,batch,updates){
   const goals=new Map(),holds=new Map(),trace=[];let sledMotion=null;
   if(!failure&&batch==='sledmotion')try{const sled=[...toys.keys()][0],bytes=heap.bytes(sled),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);createNativeSled(world).startRiding(sled,1);assert.equal(sled.execution.flag3669,0);sledMotion={selectedByComponent:true,initialSpeed:data.getFloat64(0x3bd0,true),positions:new Set(),frames:new Set(),stoppedAt:null};}catch(error){failure=error;}
   const planeFlight=batch==='plane'&&!failure?{positions:new Set(),frames:new Set(),films:new Set(),pausedUpdates:0,landedAt:null}:null;
+  // Red Toy Car: ordinary updates after the real drop run its own goal list (horn, drive, turn, reverse).
+  const carDrive=batch==='redcar'&&!failure?{positions:new Set(),frames:new Set(),goals:new Set(),groups:new Set(),maxSpeed:0}:null;
   const count=(map,key)=>map.set(key,(map.get(key)??0)+1);
   if(!failure)try{for(;ticks<updates;ticks++){
    await frame();
+   if(carDrive){const car=[...toys.keys()][0],s=car.execution,b=heap.bytes(car),speed=new DataView(b.buffer,b.byteOffset,b.length).getFloat64(0x3c88,true);carDrive.positions.add(`${s.field140},${s.field144}`);carDrive.frames.add(s.field3c24.field112);carDrive.goals.add(s.field3c70);carDrive.groups.add(String.fromCharCode(...s.field3c24.field10).split('\0')[0]);carDrive.maxSpeed=Math.max(carDrive.maxSpeed,Math.abs(speed));}
    if(planeFlight){const s=[...toys.keys()][0].execution;planeFlight.positions.add(`${s.field140},${s.field144}`);planeFlight.frames.add(s.field3c24.field112);planeFlight.films.add(s.field3c24===s.field3c84?'left':'right');if(s.field3c68>=0)planeFlight.pausedUpdates++;if(s.flag3669&&planeFlight.landedAt===null)planeFlight.landedAt=ticks;}
    if(sledMotion){const sled=[...toys.keys()][0],s=sled.execution;sledMotion.positions.add(`${s.field140},${s.field144}`);sledMotion.frames.add(s.field3c24.field112);if(s.flag3669&&sledMotion.stoppedAt===null)sledMotion.stoppedAt=ticks;}
    for(const[a,who]of pets){if(!live(a))continue;const g=a.execution.field3d50?.field14?.[0];if(!g)continue;
@@ -390,6 +470,7 @@ async function soak(context,species,batch,updates){
    if(ticks%500===0)trace.push(`${ticks}:${[...pets].map(([a])=>live(a)?`${a.execution.field3d50?.field14?.[0]?.field4}`:'gone').join(',')}`);
    if(![...pets.keys()].some(live))break;
   }}catch(error){failure=error;}
+  if(!failure&&carDrive)try{assert.ok(carDrive.positions.size>1,'native Red Toy Car driving moves its real draw rectangle');assert.ok(carDrive.frames.size>1,'original Red Toy Car SPR frames advance');assert.ok(carDrive.maxSpeed>0,'native goal ramps the car speed');}catch(error){failure=error;}
   if(!failure&&planeFlight)try{assert.ok(planeFlight.positions.size>1,'native Plane flight moves its real draw rectangle');assert.ok(planeFlight.frames.size>1,'original Plane SPR frames advance');}catch(error){failure=error;}
   if(!failure&&planeFlight)try{
    const plane=[...toys.keys()][0],s=plane.execution;let caught=false;
@@ -429,9 +510,9 @@ async function soak(context,species,batch,updates){
   if(!failure&&batch==='chest')try{const [chest,child]=[...toys.keys()],baseline=heap.stackDiagnostics().frames;createNativeActorRemoval(world).invoke(chest,chest.execution.field0,0x6c,1);for(let n=0;n<5&&(live(chest)||live(child));n++){mouse(20,20,0);await frame();}assert.equal(live(chest),false,'native removal frees Chest owner');assert.equal(live(child),false,'native Host teardown retires contained child');assert.equal(heap.stackDiagnostics().frames,baseline);chestInteraction.nativeRetired=true;}catch(error){failure=error;}
   if(!failure&&batch==='coal')try{const bag=[...toys.keys()][0],host=bag.execution.field3430,child=heap.readPointer(host.field110,0),baseline=heap.stackDiagnostics().frames;createNativeActorRemoval(world).invoke(bag,bag.execution.field0,0x6c,1);for(let n=0;n<5&&(live(bag)||live(child));n++){mouse(20,20,0);await frame();}assert.equal(live(bag),false,'native removal retires Bag owner');assert.equal(live(child),false,'native Host destruction retires replacement Coal');assert.equal(heap.stackDiagnostics().frames,baseline);coalInteraction.nativeRetired=true;}catch(error){failure=error;}
   if(!failure&&sledMotion)try{assert.ok(sledMotion.positions.size>1,'real SmoothPolarOffset changes native geometry');assert.ok(sledMotion.frames.size>1,'original SPR frames advance');assert.notEqual(sledMotion.stoppedAt,null,'ordinary updates stop the selected ride');}catch(error){failure=error;}
-  if(!failure&&(['xmastree','xmasornaments','xmaslights'].includes(batch)||batch==='legacyglobe'||batch==='paint'||batch==='jackolantern'||batch==='fleacircus'||batch==='fishpair'||batch==='vase'||batch==='feeder'||batch==='bugs'||batch==='catnip'||batch==='medicine'||batch==='dogbed'||batch==='carpets'||batch==='easter'||batch==='wicker'||batch==='simpleclocks'||batch==='plane'||batch==='menorah'||batch==='flowerseeds'||batch==='redpillows'||batch==='satinpost'||batch==='framesblue'||batch==='framesgreen'||batch==='snowball'||batch==='sled'||batch==='sledmotion'||batch==='stool'||batch==='tallstool'||batch==='confetti'||batch==='cannon'||batch==='birdfeeder'||batch==='wildwestfinds'||batch==='wildwestfinds2'||batch==='tortoise'||batch==='tumbleweed'))try{const baseline=heap.stackDiagnostics().frames;for(const toy of toys.keys())if(live(toy)){const stoolLedges=(batch==='stool'||batch==='tallstool')?[toy.execution.field3c68,toy.execution.field3c6c]:null,stoolArea=world.global66a820,ledgeCount=stoolLedges?stoolArea.field65c:0;createNativeActorRemoval(world).invoke(toy,toy.execution.field0,0x6c,1);for(let n=0;n<5&&live(toy);n++){mouse(20,20,0);await frame();}assert.equal(live(toy),false,'native removal retires the toy and its original film');if(stoolLedges){assert.equal(stoolArea.field65c,ledgeCount-2,'both Stool ledges leave the actual Area vector');for(const ledge of stoolLedges)assert.throws(()=>heap.bytes(ledge),/freed/,'native membership removal frees each Ledge owner');}}assert.equal(heap.stackDiagnostics().frames,baseline);}catch(error){failure=error;}
+  if(!failure&&(['xmastree','xmasornaments','xmaslights'].includes(batch)||batch==='legacyglobe'||batch==='vacuum'||batch==='paint'||batch==='jackolantern'||batch==='fleacircus'||batch==='fishpair'||batch==='vase'||batch==='feeder'||batch==='bugs'||batch==='catnip'||batch==='medicine'||batch==='dogbed'||batch==='skateboard'||batch==='carpets'||batch==='easter'||batch==='wicker'||batch==='simpleclocks'||batch==='plane'||batch==='redcar'||batch==='menorah'||batch==='flowerseeds'||batch==='exoticseeds'||batch==='sunflowerseeds'||batch==='redpillows'||batch==='satinpost'||batch==='framesblue'||batch==='framesgreen'||batch==='snowball'||batch==='sled'||batch==='sledmotion'||batch==='stool'||batch==='tallstool'||batch==='confetti'||batch==='cannon'||batch==='birdfeeder'||batch==='wildwestfinds'||batch==='wildwestfinds2'||batch==='tortoise'||batch==='tumbleweed'||batch==='dancer'))try{const baseline=heap.stackDiagnostics().frames;for(const toy of toys.keys())if(live(toy)){const stoolLedges=(batch==='stool'||batch==='tallstool')?[toy.execution.field3c68,toy.execution.field3c6c]:null,stoolArea=world.global66a820,ledgeCount=stoolLedges?stoolArea.field65c:0;createNativeActorRemoval(world).invoke(toy,toy.execution.field0,0x6c,1);for(let n=0;n<5&&live(toy);n++){mouse(20,20,0);await frame();}assert.equal(live(toy),false,'native removal retires the toy and its original film');if(stoolLedges){assert.equal(stoolArea.field65c,ledgeCount-2,'both Stool ledges leave the actual Area vector');for(const ledge of stoolLedges)assert.throws(()=>heap.bytes(ledge),/freed/,'native membership removal frees each Ledge owner');}}assert.equal(heap.stackDiagnostics().frames,baseline);}catch(error){failure=error;}
   if(!failure&&paintChild){for(let i=0;i<5&&live(paintChild);i++){mouse(20,20,0);await frame();}assert.equal(live(paintChild),false,'retiring Can also retires its deferred Brush owner');}
-  outcome={species,batch,holdLast,planeFlight:planeFlight?{...planeFlight,positions:planeFlight.positions.size,frames:planeFlight.frames.size,films:[...planeFlight.films]}:null,contact,cannonInteraction,chestInteraction,coalInteraction,birdFeederInteraction,easterInteraction,sledMotion:sledMotion?{...sledMotion,positions:sledMotion.positions.size,frames:sledMotion.frames.size}:null,ticks,failure:failure?String(failure.message).slice(0,400):null,written,missingSounds:[...missingSounds],present:[...pets].filter(([a])=>live(a)).map(([,w])=>w),toysLive:[...toys].filter(([t])=>live(t)).map(([,n])=>n)};
+  outcome={species,batch,holdLast,planeFlight:planeFlight?{...planeFlight,positions:planeFlight.positions.size,frames:planeFlight.frames.size,films:[...planeFlight.films]}:null,carDrive:carDrive?{...carDrive,positions:carDrive.positions.size,frames:carDrive.frames.size,goals:[...carDrive.goals],groups:[...carDrive.groups]}:null,contact,cannonInteraction,chestInteraction,coalInteraction,birdFeederInteraction,easterInteraction,surpriseInteraction,sledMotion:sledMotion?{...sledMotion,positions:sledMotion.positions.size,frames:sledMotion.frames.size}:null,ticks,failure:failure?String(failure.message).slice(0,400):null,written,missingSounds:[...missingSounds],present:[...pets].filter(([a])=>live(a)).map(([,w])=>w),toysLive:[...toys].filter(([t])=>live(t)).map(([,n])=>n)};
   context.diagnostic(JSON.stringify(outcome));context.diagnostic('trace '+trace.join(' '));
   context.diagnostic('goals '+JSON.stringify([...goals].filter(([k])=>[...toys.values()].some(n=>k.includes(n))).sort((a,b)=>b[1]-a[1])));
   context.diagnostic('all goals '+JSON.stringify([...goals].sort((a,b)=>b[1]-a[1]).slice(0,40)));

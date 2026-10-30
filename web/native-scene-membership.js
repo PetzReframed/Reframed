@@ -1,4 +1,6 @@
 import {createNativeLegacySnowGlobe,isNativeLegacySnowGlobeTable} from './native-legacy-snow-globe.js';
+import {createNativeLegacyVacuum} from './native-legacy-vacuum.js';
+import {createNativeLegacySkateboard} from './native-legacy-skateboard.js';
 import {createNativePaintBrush} from './native-paint-brush.js';
 import {createNativePaintCan} from './native-paint-can.js';
 import {createNativeLegacyFeeder,isNativeLegacyFeederTable} from './native-legacy-feeder.js';
@@ -10,12 +12,14 @@ import {createNativeLegacyEasterBasket} from './native-legacy-easter-basket.js';
 import {NATIVE_MINI_GAME_TABLES} from './native-mini-game-tables.js';
 import {createNativeCircusCannon} from './native-circus-cannon.js';
 import {createNativeSpriteStool,NATIVE_STOOL_SLOTS} from './native-sprite-stool.js';
+import {createNativeYellowCatDancer} from './native-yellow-cat-dancer.js';
 import {createNativeCoal,isNativeCoalTable} from './native-coal.js';
 import {createNativeCoalBag,isNativeCoalBagHostTable} from './native-coal-bag.js';
 import {nativeEditorOutlineKind} from './native-editor-outline.js';
 import {createNativeCarrotSeed,isNativeCarrotSeedTable} from './native-carrot-seed.js';
 import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
 import {createNativeSpriteBask} from './native-sprite-bask.js';
+import {createNativeSurprise} from './native-surprise.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {nativeKitchenPropKind,nativeKitchenPropHostKind,nativeScenePropModule} from './native-kitchen-prop-tables.js';
 import {createNativeEnchantedBoxPhases} from './native-enchanted-box-phases.js';
@@ -237,8 +241,11 @@ export function createNativeSceneMembership(world) {
     const basket = nativeFamilyRoomToyHostKind(scene.field0) === 'bask';
     //Sprite_Bask +28 4936d0 / +2c 493700: the basket's +138 follows its children's before the base 4a7e00.
     if (basket && (offset === 0x28 || offset === 0x2c)) { const memory = nativeRuntimeMemoryFor(scene); createNativeSpriteBask(world).extra(createNativeActorStorage(memory, memory.owner(scene)), actor, offset === 0x28 ? 1 : -1); }
+    const surprise=nativeFamilyRoomToyHostKind(scene.field0)==='surprise';
+    //Sprite_Pres +28 4a1270 / +2c 4a1310: the lid closes or opens the present, then +138 follows, before the base 4a7e00.
+    if(surprise&&(offset===0x28||offset===0x2c)){const memory=nativeRuntimeMemoryFor(scene);createNativeSurprise(world,createNativeToyUpdateVirtuals(world)).lidChanged(createNativeActorStorage(memory,memory.owner(scene)),actor,offset===0x28?1:-1);}
     const cannon=nativeFamilyRoomToyHostKind(scene.field0)==='cannon';
-    if ((['paintcan','goldfishbowl','xmastree','xmasbox','xmasornament','xmaslight'].includes(nativeFamilyRoomToyHostKind(scene.field0)) || cannon || nativeFamilyRoomToyHostKind(scene.field0)==='easterbasket' || nativeKitchenPropHostKind(scene.field0)==='circuswagon' || nativeFamilyRoomToyHostKind(scene.field0)==='coalbag' || nativeFamilyRoomToyHostKind(scene.field0)==='chest' || treatBox || basket || vase || isNativeBreedHostVtable(scene.field0) || scene.field0===NATIVE_MOUSE_SPRITE_TABLES.host || scene.field0===NATIVE_CASE_TABLES.host || isNativeKitchenCabinetHostTable(scene.field0) || scene.field0===NATIVE_HART_TABLES.host || scene.field0===NATIVE_LAIR_TABLES.host || [0x5b9e64, 0x5bace4, 0x5ba968].includes(scene.field0?.address)) && [0x28, 0x2c].includes(offset)) { //5ba968: the Salon closet's Host (Sprite_CClo) keeps 4a7e00
+    if ((['paintcan','goldfishbowl','xmastree','xmasbox','xmasornament','xmaslight','danc','surprise'].includes(nativeFamilyRoomToyHostKind(scene.field0)) || cannon || nativeFamilyRoomToyHostKind(scene.field0)==='easterbasket' || nativeKitchenPropHostKind(scene.field0)==='circuswagon' || nativeFamilyRoomToyHostKind(scene.field0)==='coalbag' || nativeFamilyRoomToyHostKind(scene.field0)==='chest' || treatBox || basket || vase || isNativeBreedHostVtable(scene.field0) || scene.field0===NATIVE_MOUSE_SPRITE_TABLES.host || scene.field0===NATIVE_CASE_TABLES.host || isNativeKitchenCabinetHostTable(scene.field0) || scene.field0===NATIVE_HART_TABLES.host || scene.field0===NATIVE_LAIR_TABLES.host || [0x5b9e64, 0x5bace4, 0x5ba968].includes(scene.field0?.address)) && [0x28, 0x2c].includes(offset)) { //5ba968: the Salon closet's Host (Sprite_CClo) keeps 4a7e00
       //4a7e00 adjusts the embedded Host back to its Alpo owner.
       const memory = nativeRuntimeMemoryFor(scene), raw = memory?.owner(scene);
       const owner = raw ? createNativeActorStorage(memory, raw) : null;
@@ -264,7 +271,7 @@ export function createNativeSceneMembership(world) {
       }
       const table = state(owner).field0;
       let result;
-      if (['paintcan','vase','goldfishbowl','xmastree','xmasbox','xmasornament','xmaslight'].includes(nativeFamilyRoomToyKind(table)) || nativeFamilyRoomToyKind(table)==='easterbasket' || nativeFamilyRoomToyKind(table)==='cannon' || nativeKitchenPropKind(table)==='circuswagon' || nativeFamilyRoomToyKind(table)==='coalbag' || nativeFamilyRoomToyKind(table)==='chest' || nativeFamilyRoomToyKind(table)==='tbox' || nativeFamilyRoomToyKind(table)==='bask' || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeBreedVtable(table) || isNativeCaseTable(table) || isNativeLairTable(table) || table===NATIVE_HART_TABLES.root || isNativeAdoptionSpriteTable(table) || isNativeKitchenCabinetTable(table) || table?.address === 0x5bad18 || nativeKitchenPropKind(table)==='salonclosetcase') result=createNativeAlpoDrawPoint(owner, world).dirty(1);
+      if (['paintcan','vase','goldfishbowl','xmastree','xmasbox','xmasornament','xmaslight','surprise'].includes(nativeFamilyRoomToyKind(table)) || nativeFamilyRoomToyKind(table)==='easterbasket' || nativeFamilyRoomToyKind(table)==='cannon' || nativeKitchenPropKind(table)==='circuswagon' || nativeFamilyRoomToyKind(table)==='coalbag' || nativeFamilyRoomToyKind(table)==='chest' || nativeFamilyRoomToyKind(table)==='tbox' || nativeFamilyRoomToyKind(table)==='bask' || nativeFamilyRoomToyKind(table)==='danc' || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeBreedVtable(table) || isNativeCaseTable(table) || isNativeLairTable(table) || table===NATIVE_HART_TABLES.root || isNativeAdoptionSpriteTable(table) || isNativeKitchenCabinetTable(table) || table?.address === 0x5bad18 || nativeKitchenPropKind(table)==='salonclosetcase') result=createNativeAlpoDrawPoint(owner, world).dirty(1);
       else result=call("invokeNativeSceneChildVirtual", owner, table, 0x4c, 1);
       if(cannon&&offset===0x2c)createNativeCircusCannon(world).childPolicy(owner,false);
       return result;
@@ -280,6 +287,7 @@ export function createNativeSceneMembership(world) {
     if(world?.notifyNativeActorSceneMembership===undefined&&state(actor).field0===NATIVE_MINI_GAME_TABLES.root&&[0x1fc,0x200].includes(offset))return createNativeToySceneMembership(world).baseScene(actor,scene,offset===0x1fc); //MiniGame inherits4a7e70/4a7ef0, including its destructor publication.
     if(world?.notifyNativeActorSceneMembership===undefined&&nativeFamilyRoomToyKind(state(actor).field0)==='carpet'&&(offset===0x1fc||offset===0x200))return offset===0x1fc?createNativeSpriteCarpet(world).added(actor,scene):createNativeSpriteCarpet(world).removed(actor,...args);
     if(world?.notifyNativeActorSceneMembership===undefined&&nativeFamilyRoomToyKind(state(actor).field0)==='stol'&&(offset===0x1fc||offset===0x200))return createNativeSpriteStool(world).invoke(actor,state(actor).field0,offset,...args);
+    if(world?.notifyNativeActorSceneMembership===undefined&&nativeFamilyRoomToyKind(state(actor).field0)==='danc'&&(offset===0x1fc||offset===0x200))return createNativeYellowCatDancer(world).invoke(actor,state(actor).field0,offset,...args); //Sprite_Danc 499a70/499b60
     if(world?.notifyNativeActorSceneMembership===undefined&&nativeEditorOutlineKind(state(actor).field0))return createNativeToySceneMembership(world).baseScene(actor,scene,offset===0x1fc);
     if(world?.notifyNativeActorSceneMembership===undefined&&offset===0x200&&isNativeCatnipPlantTable(state(actor).field0))return createNativeCatnipPlant(world).removed(actor,...args);
     if(world?.notifyNativeActorSceneMembership===undefined&&isNativeLegacyFeederTable(state(actor).field0)&&(offset===0x1fc||offset===0x200))return createNativeLegacyFeeder(world).invoke(actor,state(actor).field0,offset,...args); //Original Feeder1850/18f0, explicit P4 +200/+204 to P5 +1fc/+200.
@@ -289,6 +297,8 @@ export function createNativeSceneMembership(world) {
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x200 && isNativeCoalTable(state(actor).field0))return createNativeCoal(world).removed(actor,scene,0);
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x200 && isNativeCarrotSeedTable(state(actor).field0))return createNativeCarrotSeed(world).removed(actor,scene); //Carrot module19d0
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x200 && nativeFamilyRoomToyKind(state(actor).field0)==='seed') return createNativeSpriteSeed(world).removed(actor,scene); //Sprite_Seed 4a26a0
+    if(world?.notifyNativeActorSceneMembership===undefined && offset===0x1fc && nativeFamilyRoomToyKind(state(actor).field0)==='vacuum') return createNativeLegacyVacuum(world).added(actor,scene); //Vacuum P4+200 12c0: ToySprite added, then stop all sounds
+    if(world?.notifyNativeActorSceneMembership===undefined && offset===0x200 && nativeFamilyRoomToyKind(state(actor).field0)==='skateboard') return createNativeLegacySkateboard(world,createNativeToyUpdateVirtuals(world)).removed(actor,...args); //Skateboard P4+204 1bb0: ToySprite removal with direction groups
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x1fc && nativeFamilyRoomToyKind(state(actor).field0)==='musicbox') return createNativeMusicBox(world,createNativeToyUpdateVirtuals(world)).invoke(actor,state(actor).field0,0x1fc,scene); //Music Box 23b0
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x1fc && (nativeFamilyRoomToyKind(state(actor).field0)||isNativePictureFrameTable(state(actor).field0)||nativeStarterToyKind(state(actor).field0)||nativeAdoptionBallKind(state(actor).field0))) return createNativeToySceneMembership(world).added(actor,scene);
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x200 && isNativeTreatBoxModuleSlot(state(actor).field0,0x200)) return createNativeSpriteTreatBox(world).invoke(actor,state(actor).field0,0x200,...args); //Bacon and Spider Snacks module +200

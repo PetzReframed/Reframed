@@ -91,6 +91,7 @@ export function createNativeHostInitialization(actor, world) {
   const shellValue = () => signed(record(call("getScriptCallbackGlobals"), "shell").field278, "shell.field278");
   function setOnceOnly(host, value, explicit, vtable = host.field0) {
     if(world?.setNativeHostOnceOnly===undefined&&nativeFamilyRoomToyHostKind(vtable)==='paintcan')return createNativeFamilyRoomToyPhases(world).invokeHost(actor,vtable,0x1c,value,explicit);
+    if(world?.setNativeHostOnceOnly===undefined&&nativeFamilyRoomToyHostKind(vtable)==='surprise')return createNativeFamilyRoomToyPhases(world).invokeHost(actor,vtable,0x1c,value,explicit); //Surprise Pres_W1 10002480
     if(world?.setNativeHostOnceOnly===undefined&&nativeKitchenPropHostKind(vtable)==='circuswagon')return nativeScenePropModule('circuswagon').factory(world).fillOnce(host,value,explicit);
     if(world?.setNativeHostOnceOnly===undefined){if(isNativeNurseryAreaTable(vtable))return createNativeNurseryLifecycle(world).onceOnly(host,value,explicit);if(isNativeSceneAreaTable(vtable))return createNativeSceneAreaVirtuals(world).invoke(host,vtable,0x1c,value,explicit);if(isNativeFamilyRoomAreaTable(vtable))return createNativeFamilyRoomInitialization(world).onceOnly(host,value,explicit);if(isNativeAdoptionAreaTable(vtable))return createNativeAdoptionAreaInitialization(world).onceOnly(host,value,explicit);if(vtable===NATIVE_DOWNLOAD_AREA_TABLES.root)return;}
     if (world?.setNativeHostOnceOnly === undefined && isNativeEditorAreaTable(vtable)) return; //Editor10010190 RET8

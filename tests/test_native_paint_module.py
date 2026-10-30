@@ -91,4 +91,11 @@ class PaintModuleSource(unittest.TestCase):
    code=self.exe.get_data(a-0x400000,b-a);self.assertEqual(hashlib.sha256(code).hexdigest(),digest);last=list(self.md.disasm(code,a))[-1];self.assertEqual(last.mnemonic,'ret');self.assertEqual(last.address+last.size,b)
   self.assertEqual(self.exe.get_dword_at_rva(0x5b15e8-0x400000+0x2f0),0x49ea00);self.assertEqual(self.exe.get_dword_at_rva(0x5b1218-0x400000+0x2ec),0x49d760)
   self.assertEqual(self.exe.get_data(0x9e709,8),bytes.fromhex('c744244800010000'));self.assertEqual(self.exe.get_data(0x9e734,3),bytes.fromhex('83fe0e'))
+ def test_can_menu_release_keeps_original_right_button_until_next_press(self):
+  # 405b70 sets Shell+554 before TrackPopupMenu. WM_RBUTTONUP 403e2c ignores
+  # a release while +550 or +554 is set, so Application+2d stays 1. The next
+  # WM_RBUTTONDOWN 403de5 reports the missing release and clears it before 402f30.
+  self.assertEqual(self.exe.get_data(0x3e2c,47),bytes.fromhex('e8bf4507008b885005000085c97520e8b04507008a885405000084c975118a462cc6462d0084c07506ff1544755a00'))
+  self.assertEqual(self.exe.get_data(0x3de5,25),bytes.fromhex('8a462d84c0741d68d4ad63006800010000e8f55a000083c408'))
+  self.assertEqual(self.exe.get_data(0x23add4,35),b'... never got WM_RBUTTONUP message\0')
 if __name__=='__main__':unittest.main()

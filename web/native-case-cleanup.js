@@ -11,6 +11,7 @@ import {createNativeCaseSize} from './native-case-size.js';
 import {createNativeActorRemoval} from './native-actor-removal.js';
 import {createNativePetAreaExit} from './native-pet-area-exit.js';
 import {createNativeSpriteSpray} from './native-sprite-spray.js';
+import {createNativeYellowCatDancer} from './native-yellow-cat-dancer.js';
 import {isNativeCaseTable,NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
@@ -78,7 +79,7 @@ export function createNativeCaseCleanup(world){
     if(slot===0x1c4)return s.field3b98; //4206f0
     if(slot===0x18c)return adjective(s,args[0]|0); //4206c0
     if(slot===0x178)return s.flag366a; //420680
-    if(slot===0x6c)return nativeFamilyRoomToyKind(t)==='spra'?createNativeSpriteSpray(world).setDeleted(actor,...args):createNativeActorRemoval(world).removeAlpo(actor,...args); //499cc0 / 4a85e0
+    if(slot===0x6c)return nativeFamilyRoomToyKind(t)==='spra'?createNativeSpriteSpray(world).setDeleted(actor,...args):nativeFamilyRoomToyKind(t)==='danc'?createNativeYellowCatDancer(world).setDeleted(actor,...args):createNativeActorRemoval(world).removeAlpo(actor,...args); //499cc0 / 4a85e0
    }
    if(isPet&&slot===0x918)return createNativePetAreaExit(world).exit(actor); //57e600
   }

@@ -38,6 +38,7 @@ export function createNativeGoalChaseFilter(world){
   if([0x26c,0x10,0x20,0x1c,0x214,0x260,0x264].includes(s))return createNativeGoalTargetTypes(world).invoke(a,t,s,...args);
   if([0x21c,0x100,0x33c,0x340].includes(s))return createNativeSpriteHolderQuery(world).invoke(a,t,s,...args);
   if(s===0x18c)return createNativePetSocialObjects(world).actorVirtual(a,t,s,...args);
+  if(s===0x2ec&&nativeFamilyRoomToyKind(t)==='danc')return a.execution.field3c68; //Sprite_Danc::GetPPom 499240, for playWithSprite's adjective2=11 target
   if(known(t)){
    if(s===0x14||s===0x18){const e=getNativeBreedVtableEvidence(t);if(e)return e.kind==='bunny'||e.kind==='pig'?0:Number(e.name.endsWith('.cat')===(s===0x14));if(t.address===0x5b88c0||t.address===0x5b92d8)return Number((t.address===0x5b88c0)===(s===0x14));}
    if(s===0x958)return createNativePetNearbyTarget(world).invoke(a,t,s,...args);

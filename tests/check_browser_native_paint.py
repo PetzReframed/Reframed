@@ -97,14 +97,34 @@ def run(browser,origin,runtime):
    if after!=before:painted=True;break
   assert painted,{'paintContact':state()};drop(520,440);wait(20)
   result['paintedBalls']=[i for i,(a,b)in enumerate(zip(before,after))if a!=b];assert result['paintedBalls']
+  # Room checkpoints never write pets; the public Save pets runs the original save.
+  page.get_by_role('button',name='Save pets',exact=True).click()
+  poll("()=>[...document.querySelectorAll('[role=status],[role=alert]')].some(e=>!e.hidden&&(/Saved [1-9][0-9]* pets? in this browser\\./.test(e.textContent)||e.getAttribute('role')==='alert'||e.textContent==='No pets are ready to save.'))")
+  status=page.locator('[role=status],[role=alert]').all_text_contents();assert any('Saved 1 pet in this browser.'in t for t in status),status
+  # The original popup loop consumes WM_RBUTTONUP, so Application+2d stays set
+  # until the next WM_RBUTTONDOWN takes 403590's "never got WM_RBUTTONUP" path.
+  # The checkpoint counts it only while the right button is physically down.
+  gate=state()['checkpointGate'];result['staleRightNative']=gate['right'];assert gate['right']==1 and gate['left']==0,gate
+  def checkpointed():
+   s=state();brush,can=[r for r in s['toys']if r['kind']=='paintbrush'][0],[r for r in s['toys']if r['kind']=='paintcan'][0]
+   return any(r['id']==brush['id']and r['rect']==brush['rect']for r in s['areaSaved']or[])and can['hostSaved']==[]
+  for _ in range(40):
+   if checkpointed():break
+   wait(5)
+  assert checkpointed(),{'checkpoint':state()}
   before_refresh=state();print(json.dumps({'stage':'paint-player-use','runtime':runtime,'result':result,'state':before_refresh}),flush=True);page.screenshot(path=str(ROOT/f'local/paint-{runtime}-use.png'))
   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
   if native(page,AREA)!='Family Room':
    current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
   restored=state()
   for row in before_refresh['toys']:
-   match=toy(row['kind'],row['id']);assert match['color']==row['color']and match['inArea']==row['inArea']and match['selector']==row['selector']and not match['held'],{'before':row,'restored':match}
-  swatch(9);result['restored']=restored;result['closed']=close_game();assert hashlib.sha256(source.read_bytes()).hexdigest()==before_source
+   match=toy(row['kind'],row['id']);assert match['color']==row['color']and match['inArea']==row['inArea']and match['selector']==row['selector']and match['rect']==row['rect']and match['hostCount']==row['hostCount']and not match['held'],{'before':row,'restored':match}
+  # Selection recolours only contained brushes; this Brush stays outside the Can.
+  swatch(9);assert toy('paintbrush')['color']==[r for r in before_refresh['toys']if r['kind']=='paintbrush'][0]['color'],state()
+  # Pets return through the Case; the saved file carries the painted appearance.
+  admit_native_case_pet(page,poll);wait(10);pet=state()['pet']
+  assert pet['colors']==before_refresh['pet']['colors']and pet['painted']==before_refresh['pet']['painted'],{'before':before_refresh['pet'],'restored':pet}
+  result['restored']=restored;result['restoredPet']=pet;result['closed']=close_game();assert hashlib.sha256(source.read_bytes()).hexdigest()==before_source
   print(json.dumps({'stage':'paint-accepted','result':result}),flush=True)
  except Exception:
   if 'page'in locals():

@@ -1,0 +1,408 @@
+[
+  {
+    "container": "Toyz/Exotic Seeds I.toy",
+    "size": 450560,
+    "sha256": "e38477c704ea428e6870988d4dce154ce6cae74f38efec9f560dbfdb4640e361",
+    "resources": [
+      {
+        "type": "FLH",
+        "name": "FLOWERBOX_E1",
+        "language": "1033",
+        "offset": 30976,
+        "size": 1092,
+        "sha256": "5047c31057425e1e65e768508178f711576c1ef6e661b0c96f9e9c9579ecb809"
+      },
+      {
+        "type": "FLH",
+        "name": "FLOWERBOX_E1_AWAY",
+        "language": "1033",
+        "offset": 32072,
+        "size": 212,
+        "sha256": "e463a907247373ae6be6dbbe85df3aa992dcf2a502ebc994cb08fc7a20d81eae"
+      },
+      {
+        "type": "FLH",
+        "name": "FLOWER_E1",
+        "language": "1033",
+        "offset": 26264,
+        "size": 4492,
+        "sha256": "87dbdb78e120dfca710e2c727adf4461b00a62aff59e6d4b787a218056d1669e"
+      },
+      {
+        "type": "FLH",
+        "name": "FLOWER_E1_AWAY",
+        "language": "1033",
+        "offset": 30760,
+        "size": 212,
+        "sha256": "e6f32a8c80fd1316c0754683d9d2b626be90e42bb7cdcb463a37ec270d488960"
+      },
+      {
+        "type": "FLM",
+        "name": "FLOWERBOX_E1",
+        "language": "1033",
+        "offset": 304776,
+        "size": 105088,
+        "sha256": "634fc240d7244f32ee90a1df88ff0e28dd6aec7f896fc0cd5831ba3e6612adb6"
+      },
+      {
+        "type": "FLM",
+        "name": "FLOWERBOX_E1_AWAY",
+        "language": "1033",
+        "offset": 409864,
+        "size": 4648,
+        "sha256": "86c24f6f021611771b70b24e642be5af1087e8e0c7dc511e0f5e854403ec6eee"
+      },
+      {
+        "type": "FLM",
+        "name": "FLOWER_E1",
+        "language": "1033",
+        "offset": 32288,
+        "size": 269096,
+        "sha256": "efb2fb9a5ec7c72baf75d9d42c0e34476220133894b540386fea56f14df42963"
+      },
+      {
+        "type": "FLM",
+        "name": "FLOWER_E1_AWAY",
+        "language": "1033",
+        "offset": 301384,
+        "size": 3392,
+        "sha256": "ab03155b884097b8d35b5248a7cf1f543b2892b6e9cf4aad66c35aa63f2a44a6"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_FLOWERBOX_E1",
+        "language": "1033",
+        "offset": 414584,
+        "size": 96,
+        "sha256": "226f14a3e5b4c8a8e902063b10b738c8804d2c72a1645e153c9f9ef97d881175"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_FLOWER_E1",
+        "language": "1033",
+        "offset": 414512,
+        "size": 72,
+        "sha256": "f574f3a92cc3c0582cc8e6e07d3664db31a32c148c1287ed7ed4bc40be762a0a"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_FLOWERBOX_E1",
+        "language": "1033",
+        "offset": 414680,
+        "size": 163,
+        "sha256": "dce86bdbbf0fd1c280a9b9796119fa08aa4941bb1c21c068fd9f7bf328386bc4"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_DROPBOX01",
+        "language": "1033",
+        "offset": 414848,
+        "size": 5904,
+        "sha256": "ab271ab6b80a91f8f1442a419ea1ba74a41ebfeb87d385566e9bd61e038dc102"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_DROPBOX02",
+        "language": "1033",
+        "offset": 420752,
+        "size": 4050,
+        "sha256": "799464b778c82f7c68e16de6735ceb7132e8a8e991fb0c72bd7f5030c2c90689"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_DROPBOX03",
+        "language": "1033",
+        "offset": 424808,
+        "size": 4124,
+        "sha256": "c4d59d1e9aed6c431c7dcaf27c436a4ac24a3594d6e6e029448224d86edaf05e"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_DROPBOX04",
+        "language": "1033",
+        "offset": 428936,
+        "size": 3676,
+        "sha256": "3bb2c3bce7ff49f843bd6e4d43bef864da66038485ffa1443a3905479d84f3a5"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_PICKBOX01",
+        "language": "1033",
+        "offset": 432616,
+        "size": 5300,
+        "sha256": "ca683a8bb73e5ef9168d01b41ff1aef19498553cc6f35a59849e9a68cbc1c979"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_PICKBOX02",
+        "language": "1033",
+        "offset": 437920,
+        "size": 6558,
+        "sha256": "70fd44cc6111706131a55c37ec7cfe81bcfba07c1610eb5af0c76cbc4685de42"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 444480,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 444560,
+        "size": 112,
+        "sha256": "ffb647348a3226f020684e8504daf454dd6c82f2598fc27e78a36aa27ca89f0e"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 26112,
+        "size": 148,
+        "sha256": "1c7e0d6ed386ab0e07d171dc4e23687e5b1ca88688d79597146ebc7ebf997041"
+      },
+      {
+        "type": "SPR",
+        "name": "FLOWERBOX_E1",
+        "language": "1033",
+        "offset": 30976,
+        "size": 90058,
+        "sha256": "3a48a48aa3d4d9e6c96497b79671ce6ce77fabe919b1b15a9ce895ad01426c4d",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "FLOWERBOX_E1_AWAY",
+        "language": "1033",
+        "offset": 32072,
+        "size": 5309,
+        "sha256": "732eff5002a11691189c659a53afa7cfac7450f3a2987afd90302cc1fe48bfea",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "FLOWER_E1",
+        "language": "1033",
+        "offset": 26264,
+        "size": 120559,
+        "sha256": "b80bbeb9a9d85ab9adfc4bd0846d749d247fc67774b123a111202433b67f47fb",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "FLOWER_E1_AWAY",
+        "language": "1033",
+        "offset": 30760,
+        "size": 2224,
+        "sha256": "dfdead2511d993d2086827a752c192d6a4a3fbb265a7d37779bc4e5708ab950a",
+        "conversion": "flh101-flm-to-spr-v1"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Exotic Seeds II.toy",
+    "size": 483328,
+    "sha256": "1163d97f3cd13855fd19b2ac1387842dfb2870bbaf2ad303c0c3fcb3220e7b57",
+    "resources": [
+      {
+        "type": "FLH",
+        "name": "FLOWERBOX_E2",
+        "language": "1033",
+        "offset": 30936,
+        "size": 1092,
+        "sha256": "e2e2c3af6ec29f95659072ceaff42f0b8c9c780f5e26e90dd906ca18b67c5e80"
+      },
+      {
+        "type": "FLH",
+        "name": "FLOWERBOX_E2_AWAY",
+        "language": "1033",
+        "offset": 32032,
+        "size": 212,
+        "sha256": "19201b141a4f5bea7ebff43f4ab36ae9b77bcdc2259e6ac872ed2b281fe67d4f"
+      },
+      {
+        "type": "FLH",
+        "name": "FLOWER_E2",
+        "language": "1033",
+        "offset": 26264,
+        "size": 4452,
+        "sha256": "71c9aeb395fa3324ddf4ac6378e2cae1acd8c40d1fe5f1d6a2be6c9925ece17d"
+      },
+      {
+        "type": "FLH",
+        "name": "FLOWER_E2_AWAY",
+        "language": "1033",
+        "offset": 30720,
+        "size": 212,
+        "sha256": "418b7978b974d0f2ed221a24b385e47ecca88c3edfae3c06d61471c0afadf9d2"
+      },
+      {
+        "type": "FLM",
+        "name": "FLOWERBOX_E2",
+        "language": "1033",
+        "offset": 339120,
+        "size": 102112,
+        "sha256": "c320243097a72e6967b0ec5ec3f17af93bc4e1e800fb6960b8406f1682c7d33b"
+      },
+      {
+        "type": "FLM",
+        "name": "FLOWERBOX_E2_AWAY",
+        "language": "1033",
+        "offset": 441232,
+        "size": 6080,
+        "sha256": "35db6d059f5a69f54775bf19417c105aa766b4821604121eea284f8faf7801c9"
+      },
+      {
+        "type": "FLM",
+        "name": "FLOWER_E2",
+        "language": "1033",
+        "offset": 32248,
+        "size": 301148,
+        "sha256": "c5e40ac2b8356110b4b45f8d35a553f36f0978b39e3658f561826e79a2401fdc"
+      },
+      {
+        "type": "FLM",
+        "name": "FLOWER_E2_AWAY",
+        "language": "1033",
+        "offset": 333400,
+        "size": 5720,
+        "sha256": "fe82fe3042b47741e73ae08a4eee241cc1e00c20512ea4e364fcd0cbfb2e7020"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_FLOWERBOX_E2",
+        "language": "1033",
+        "offset": 447384,
+        "size": 96,
+        "sha256": "226f14a3e5b4c8a8e902063b10b738c8804d2c72a1645e153c9f9ef97d881175"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_FLOWER_E2",
+        "language": "1033",
+        "offset": 447312,
+        "size": 67,
+        "sha256": "510401fd3bc8660414df88927637ca68640f6d36b76af4c3ac5c45155fcfad15"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_FLOWERBOX_E2",
+        "language": "1033",
+        "offset": 447480,
+        "size": 163,
+        "sha256": "7033b6f827622279e0062fe6af18a714adf1619ad5f7dcbe539ca2200987ab5d"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_DROPBOX01",
+        "language": "1033",
+        "offset": 447648,
+        "size": 5904,
+        "sha256": "ab271ab6b80a91f8f1442a419ea1ba74a41ebfeb87d385566e9bd61e038dc102"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_DROPBOX02",
+        "language": "1033",
+        "offset": 453552,
+        "size": 4050,
+        "sha256": "799464b778c82f7c68e16de6735ceb7132e8a8e991fb0c72bd7f5030c2c90689"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_DROPBOX03",
+        "language": "1033",
+        "offset": 457608,
+        "size": 4124,
+        "sha256": "c4d59d1e9aed6c431c7dcaf27c436a4ac24a3594d6e6e029448224d86edaf05e"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_DROPBOX04",
+        "language": "1033",
+        "offset": 461736,
+        "size": 3676,
+        "sha256": "3bb2c3bce7ff49f843bd6e4d43bef864da66038485ffa1443a3905479d84f3a5"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_PICKBOX01",
+        "language": "1033",
+        "offset": 465416,
+        "size": 5300,
+        "sha256": "ca683a8bb73e5ef9168d01b41ff1aef19498553cc6f35a59849e9a68cbc1c979"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_PICKBOX02",
+        "language": "1033",
+        "offset": 470720,
+        "size": 6558,
+        "sha256": "70fd44cc6111706131a55c37ec7cfe81bcfba07c1610eb5af0c76cbc4685de42"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 477280,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 477360,
+        "size": 116,
+        "sha256": "71f7428a4e203da9bb8dbd4f092c981ddc634704005d5f38fd8166670b849fb8"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 26112,
+        "size": 148,
+        "sha256": "f7885999973a8550313588fbb7a8ed854b0f3e5001cca50b7f1b6cea755945e8"
+      },
+      {
+        "type": "SPR",
+        "name": "FLOWERBOX_E2",
+        "language": "1033",
+        "offset": 30936,
+        "size": 92116,
+        "sha256": "f69f22ef64f09174a8c1514d690921cf306fd22f45e51544785f20719e6aa134",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "FLOWERBOX_E2_AWAY",
+        "language": "1033",
+        "offset": 32032,
+        "size": 5477,
+        "sha256": "283517a7e1ad7e6ebb8891577a863d9ba4fe139caedc959ba6b36ca6a74701b8",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "FLOWER_E2",
+        "language": "1033",
+        "offset": 26264,
+        "size": 113669,
+        "sha256": "8ada4c929e897f25a493fd9ed36be1120d7d7a488a5c5d03ecccb921a5260632",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "FLOWER_E2_AWAY",
+        "language": "1033",
+        "offset": 30720,
+        "size": 1971,
+        "sha256": "0a3c31b9475f670b218798afdd6287e2762651a5a0e09f8a03847f7e36bdfc80",
+        "conversion": "flh101-flm-to-spr-v1"
+      }
+    ]
+  }
+]

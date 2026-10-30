@@ -13,5 +13,5 @@ export function createBrowserApplicationInputPlatform({container}){
  function getAsyncKeyState(id){live();if(!Number.isInteger(id)||id<0||id>255)throw Error('Application input requires a virtual key byte.');const result=(down.has(id)?0x8000:0)|(pressed.has(id)?1:0);pressed.delete(id);return(result<<16)>>16;}
  function getCursorPos(output){live();if(cursor===null)return false;if(output instanceof Uint8Array){if(output.length<8)throw Error('Application cursor requires POINT storage.');const d=new DataView(output.buffer,output.byteOffset,8);d.setInt32(0,cursor.x,true);d.setInt32(4,cursor.y,true);}else{output.x=cursor.x;output.y=cursor.y;}return true;}
  function dispose(){if(disposed)return;disposed=true;document.removeEventListener('keydown',keydown);document.removeEventListener('keyup',keyup);document.removeEventListener('pointermove',pointer);document.defaultView.removeEventListener('blur',blur);down.clear();pressed.clear();}
- return{observePointer:pointer,observeButton:button,cursorPosition:()=>cursor===null?null:{...cursor},hostServices:{getAsyncKeyState,getCursorPos},dispose};
+ return{observePointer:pointer,observeButton:button,buttonDown:id=>{live();return down.has(id);},cursorPosition:()=>cursor===null?null:{...cursor},hostServices:{getAsyncKeyState,getCursorPos},dispose};
 }

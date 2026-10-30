@@ -30,6 +30,7 @@ import {createNativeToyPickup} from './native-toy-pickup.js';
 import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
 import {createNativeSoundStartup} from './native-sound-startup.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
+import {NATIVE_LEGACY_EXOTIC_SEEDS} from './native-legacy-exotic-seeds.js';
 
 // Sprite_TBox 4a28b0..4a4f50 (tables 5b46a4/5b4670/5b4660/5b4650) and the
 // Sprite_Trea it dispenses, 4a4870..4a49fb (tables 5b4350/5b431c/5b430c/5b42fc),
@@ -79,11 +80,16 @@ const MODULES=Object.freeze({
  'Toyz/Violet Seeds.toy':{box:seedBox,seed:true,...seedArt('V1'),films:[0x34f0,0x34cc],inner:[15,20]},
  'Toyz/Daisy Seeds.toy':{box:seedBox,seed:true,...seedArt('D1'),films:[0x34f0,0x34cc],inner:[15,20]},
  'Toyz/Tulip Seeds.toy':{box:seedBox,seed:true,...seedArt('T1'),films:[0x34f0,0x34cc],inner:[15,20]},
+ // Exotic Seeds I/II (P4): Sprite_SBox 49e1d0.. equals the P5 bodies under the compatible
+ // layout. Box +2e4 1f70 writes seedBox, +2a8 2070 and +2f0 2290 match; FixRects 1db0 keeps
+ // 15/36 and compares P4's g_Case pointer directly. Flower +2e0 1210 loads the converted
+ // .spr artwork named by its original .flm paths, with module tables 37bc/379c.
+ ...Object.fromEntries(NATIVE_LEGACY_EXOTIC_SEEDS.modules.map(m=>[m.container,{box:seedBox,seed:true,...m.art,films:NATIVE_LEGACY_EXOTIC_SEEDS.films,inner:NATIVE_LEGACY_EXOTIC_SEEDS.inner,directCase:true,legacy:true}])),
  // Flowers.toy's Sprite_BFly_X1 (+2e0 10001440) builds its filmstrip with the module tables 58d0/58ac.
  'Toyz/Flowers.toy':{butterfly:true,films:[0x58d0,0x58ac]},
 });
 export const NATIVE_SPRITE_TREAT_BOX_MODULES=Object.freeze(Object.keys(MODULES).filter(k=>!MODULES[k].seed&&!MODULES[k].butterfly&&!MODULES[k].coal));
-export const NATIVE_SPRITE_SEED_BOX_MODULES=Object.freeze(Object.keys(MODULES).filter(k=>MODULES[k].seed));
+export const NATIVE_SPRITE_SEED_BOX_MODULES=Object.freeze(Object.keys(MODULES).filter(k=>MODULES[k].seed&&!MODULES[k].legacy)); //stock modules; legacy candidates stay explicit
 // Candy Hearts' treat holds its heart (3c68) and banner index (3c6c) before its head.
 export const nativeSpriteTreatHead=module=>module?.container==='Toyz/Candy Hearts.toy'?0x3c70:0x3c68;
 export const NATIVE_SPRITE_TREAT_BOX_SLOTS=Object.freeze([0x1a8,0x2a8,0x2ec,0x2f0]);
@@ -209,7 +215,8 @@ export function createNativeSpriteTreatBox(world,invokeVirtual){
    s.flag3bcc=0; //+23c SetMoved(0)
    const rect=virtual(actor,0x28);s.field3c68=rect.field0;s.field3c70=rect.field8;s.field3c6c=rect.field4;s.field3c74=rect.fieldc;
    const parent=castHost(s.field3b64);for(const n of[16,20,24,28])views.pointers.add(n);
-   const temporary=createNativePetStartupWorldReferences(world).caseReference(views.record(16,16)),inCase=parent===temporary.fieldc;createNativeReferenceLink(world).detach(temporary);
+   let inCase;if(data.directCase){const target=world.global66ab54;inCase=nil(parent)?nil(target):parent===target;} //P4 module: cmp [g_Case+c]
+   else{const temporary=createNativePetStartupWorldReferences(world).caseReference(views.record(16,16));inCase=parent===temporary.fieldc;createNativeReferenceLink(world).detach(temporary);}
    const[caseHeight,height]=data.inner??[20,25];s.field3c74=(s.field3c6c+(inCase?caseHeight:height))|0;
    const listed=[];for(let i=0;i<(vector.field4|0);i++)listed.push(heap.readPointer(vector.field0,i*4));
    for(const child of listed)createNativeAlpoDrawPoint(child,world).setDrawPoint(views.record(32,8),half(s.field3c68+s.field3c70),half(s.field3c6c+s.field3c74));

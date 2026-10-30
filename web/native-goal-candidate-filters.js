@@ -1,6 +1,8 @@
 import {createNativeSnowSceneRunAndSlide,nativeSnowRunAndSlideKind} from './native-snow-scene-run-and-slide.js';
 import {createNativeLegacyDogbedBehavior} from './native-legacy-dogbed-behavior.js';
 import {nativeDogbedBehaviorKind} from './native-legacy-dogbed-registration.js';
+import {createNativeLegacySkateboardBehavior} from './native-legacy-skateboard-behavior.js';
+import {nativeSkateboardBehaviorKind} from './native-legacy-skateboard-registration.js';
 import {createNativeSledBehavior} from './native-sled-behavior.js';
 import {nativeSledBehaviorKind} from './native-sled-behavior-registration.js';
 import {createNativeSnowSceneWatchSnowman,isNativeSnowSceneWatchSnowmanTable} from './native-snow-scene-watch-snowman.js';
@@ -220,6 +222,7 @@ export function createNativeGoalCandidateFilters(world){
   if(slot===0xc&&isNativeSnowSceneWatchSnowmanTable(table))return createNativeSnowSceneWatchSnowman(world).filter(descriptor,...args);
   if(slot===0xc&&nativeSnowRunAndSlideKind(table)==='goal')return createNativeSnowSceneRunAndSlide(world).filter(descriptor,...args);
   if(slot===0xc&&nativeDogbedBehaviorKind(table)==='goal')return createNativeLegacyDogbedBehavior(world).filter(descriptor,...args);
+  if(slot===0xc&&nativeSkateboardBehaviorKind(table)==='goal')return createNativeLegacySkateboardBehavior(world).filter(descriptor,...args);
   if(slot===0xc&&nativeSledBehaviorKind(table)==='goal')return createNativeSledBehavior(world).filter(descriptor,...args);
   if(slot===0xc&&isNativeSnowSceneActColdTable(table))return createNativeSnowSceneActCold(world).filter(descriptor,...args);
   if(slot===0xc&&isNativeBackYardBehaviorTable(table))return createNativeBackYardBehavior(world).filter(descriptor,...args); //Back Yard GoalDistantDogBarking 100011f0

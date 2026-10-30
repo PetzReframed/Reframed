@@ -1,6 +1,7 @@
 import {createNativeMiniGameController} from './native-mini-game-controller.js';
 import {createNativeEditorBackdrop} from './native-editor-backdrop.js';
-import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
+import {nativeKitchenPropKind,nativeScenePropModule} from './native-kitchen-prop-tables.js';
+import {createNativeLegacySnowGlobe,nativeLegacySnowGlobeView} from './native-legacy-snow-globe.js';
 import {createNativeKitchenProp} from './native-kitchen-props.js';
 import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
@@ -75,9 +76,11 @@ export function createNativeAreaActivation(world){
   const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address),toy=isNativeEnchantedBoxTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table);
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
   if(mouse&&slot===0x468&&world.invokeNativeAreaActivationVirtual===undefined){const h=heap(receiver);return createNativeMouseAreaExit(world).exit(createNativeActorStorage(h,h.owner(receiver),'alpo'));}
-  const actor=table===NATIVE_CURSOR_TABLES.root||mouse||table===NATIVE_CASE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||pet||toy||isNativeLairTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||table?.address===0x5bbe20||isNativeUtilitySpriteSubclass(table)||isNativeFootprintTable(table)||['circusprop','circusart','circuspump','circuswagon','snowground','snowlights','snowsmoke','salonclosetcase','hmghost'].includes(nativeKitchenPropKind(table)); //the Haunted Box's Sprite_Ghost stays in its scene (+1b0 4098f0); footprints; the Salon's closet (AlpoSprite bodies) share 4098f0/4b2670/4206c0
+  const actor=table===NATIVE_CURSOR_TABLES.root||mouse||table===NATIVE_CASE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||pet||toy||isNativeLairTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||table?.address===0x5bbe20||isNativeUtilitySpriteSubclass(table)||isNativeFootprintTable(table)||['circusprop','circusart','circuspump','circuswagon','snowground','snowlights','snowsmoke','salonclosetcase','hmghost','legacysnowflake'].includes(nativeKitchenPropKind(table)); //the Haunted Box's Sprite_Ghost stays in its scene (+1b0 4098f0); footprints; the Salon's closet (AlpoSprite bodies) share 4098f0/4b2670/4206c0
   if(actor){
    if(slot===0x1b0&&nativeFamilyRoomToyKind(table)==='musicbox'){const h=heap(receiver),actor=createNativeActorStorage(h,h.owner(receiver),'alpo');return createNativeMusicBox(world,createNativeToyUpdateVirtuals(world)).invoke(actor,table,slot);} //Music Box 1290 stops its song
+   if(slot===0x1b0&&nativeFamilyRoomToyKind(table)==='legacyglobe'){const h=heap(receiver);return createNativeLegacySnowGlobe(world).invoke(nativeLegacySnowGlobeView(h.owner(receiver)),table,slot);} //Snow Globe P4+1b4 1f60 ends weather
+   if(slot===0x1b0&&nativeKitchenPropKind(table)==='legacysnowflake'){const h=heap(receiver);return nativeScenePropModule('legacysnowflake').factory(world).invoke(createNativeActorStorage(h,h.owner(receiver),'alpo'),table,slot);} //snowflake P4+1b4 14c0 removes itself via +6c(1)
    if(slot===0x1b0)return; //4098f0 or Enchanted Box1340 bare RET.
    if(slot===0x10)return Number(pet);
    if(slot===0x1c)return Number(mouse);

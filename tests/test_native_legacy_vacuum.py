@@ -1,4 +1,4 @@
-"""Untouched legacy Vacuum complete bodies, art, and the unresolved character ABI."""
+"""Untouched legacy Vacuum complete bodies, art, routed slots and its mouse branch."""
 import hashlib,struct,unittest
 from pathlib import Path
 import pefile
@@ -36,21 +36,48 @@ class LegacyVacuumSource(unittest.TestCase):
   a=load_project_assets();p=a.pe(a.resource_root/'Toyz/Vacuum.toy')
   expected={'VACUUM_X1':{'DroppedA':10,'GrabbedA':10,'RestingA':1,'Cleaning':20},'VACUUM_X1_AWAY':{'AwayA':5}}
   for name,groups in expected.items():self.assertEqual({k:len(v)for k,v in decode_ui_sprite(legacy_filmstrip_sprite(p.get('FLH',name),p.get('FLM',name))).items()},groups)
- def test_installed_p4_cannot_supply_the_old_character_manager_call(self):
-  path=Path('D:/Others/Petz 4/Petz 4.exe')
-  if not path.exists():self.skipTest('Original P4 executable unavailable')
-  p=pefile.PE(str(path));exports={e.name:e.address for e in p.DIRECTORY_ENTRY_EXPORT.symbols}
-  self.assertEqual(exports[b'??0GoalManager@@QAE@XZ'],0x115120)
-  # Native P4 SetPetManagers stores constructed GoalManager at Pet+3d54.
-  self.assertEqual(p.get_data(0xcd17f,5),bytes.fromhex('e89c7f0400'))
-  self.assertEqual(p.get_data(0xcd188,6),bytes.fromhex('8986543d0000'))
-  # Current GoalToken at manager+24; its reference is at token+8 = manager+2c.
-  self.assertEqual(p.get_data(0x115178,3),bytes.fromhex('8d7524'))
-  self.assertEqual(p.get_data(0x11329a,3),bytes.fromhex('8d5008'))
-  self.assertEqual(p.get_data(0x1132a8,6),bytes.fromhex('c70218945900'))
-  self.assertEqual(self.pe.get_data(0x1409,6),bytes.fromhex('8bb6543d0000'))
-  self.assertEqual(self.pe.get_data(0x1411,9),bytes.fromhex('8b562c8d4e2cff5210'))
-  # +10 is the next RTTI locator, outside this four-slot reference table.
-  self.assertEqual(struct.unpack('<5I',p.get_data(0x199418,20)),(0x4863a0,0x405160,0x48e1b0,0x408530,0x5a5d90))
-  section=next(s for s in p.sections if s.VirtualAddress<=0x1a5d90<s.VirtualAddress+s.Misc_VirtualSize)
-  self.assertFalse(section.Characteristics&0x20000000,'This is data, not an executable method')
+ def test_overlapped_candidates_are_mice_and_the_branch_ends_with_brain_one_set_val(self):
+  # 13a8 tests each scene actor's +1c; the module's own +1c thunk imports GetIsMice@XSprite (ordinal 4563).
+  p=self.pe;imports={i.address:i for d in p.DIRECTORY_ENTRY_IMPORT for i in d.imports};thunk=p.get_dword_at_rva(0x3450+0x1c)-0x10000000;code=p.get_data(thunk,6)
+  self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(imports[struct.unpack('<I',code[2:])[0]].ordinal,4563);self.assertEqual(p.get_data(0x13a8,5),bytes.fromhex('8b11ff521c'))
+  # 13e4..1419: +3d08 slot8, then +3a4(-1,666), then mov esi,[esi+3d54]; ecx=esi+2c; slot+10(100).
+  self.assertEqual(p.get_data(0x13e4,0x36),bytes.fromhex('8b96083d00008d8e083d0000ff520883f80174228b06689a0200006aff8bceff90a40300008bb6543d00006a648b562c8d4e2cff5210'))
+ def test_mouse_3d54_is_the_xbrain_biorhythm_vector_and_slot10_is_set_val(self):
+  # Earlier premise (Pet+3d54 GoalManager) is for pets; GetIsMice admits only MouseSprite.
+  for path,mouse,bio,state,brains,detach in [('D:/Others/Petz 4/Petz 4.exe',0x19aefc,'8d81543d0000c3',0x19ae94,0x18d114,0x3a4),('D:/Others/Petz 5/Petz 5.exe',0x1b7124,'8d814c3d0000c3',0x1b70bc,0x1a95bc,0x3a0)]:
+   if not Path(path).exists():self.skipTest('Original Petz 4/5 executable unavailable')
+   with self.subTest(path=path):
+    e=pefile.PE(path);x={s.name:s.address+0x400000 for s in e.DIRECTORY_ENTRY_EXPORT.symbols if s.name};o={s.name:s.ordinal for s in e.DIRECTORY_ENTRY_EXPORT.symbols if s.name}
+    self.assertEqual((o[b'?GetIsMice@MouseSprite@@UBE_NXZ'],o[b'?GetIsMice@XSprite@@UBE_NXZ']),(4562,4563));self.assertEqual([n for n in x if n.startswith(b'?GetIsMice@')],[b'?GetIsMice@MouseSprite@@UBE_NXZ',b'?GetIsMice@XSprite@@UBE_NXZ'])
+    self.assertEqual(e.get_dword_at_rva(mouse+0x1c),x[b'?GetIsMice@MouseSprite@@UBE_NXZ']);self.assertEqual(e.get_dword_at_rva(mouse+detach),x[b'?DetachSprites@CharacterSprite@@UAEXHH@Z'])
+    self.assertEqual(e.get_dword_at_rva(state+8),x[b'?GetCurState@StateMachine@@UAEHXZ']);self.assertEqual(e.get_data(x[b'?GetCurState@StateMachine@@UAEHXZ']-0x400000,4),bytes.fromhex('8b4104c3'))
+    self.assertEqual(e.get_data(x[b'?GetBiorhythms@MouseSprite@@UAEAAV?$pfvector@VXBrain@@PBD@@XZ']-0x400000,7),bytes.fromhex(bio))
+    self.assertEqual(e.get_dword_at_rva(brains+0x10),x[b'?SetVal@XBrain@@UAEXH@Z']);self.assertEqual(x[b'??_7XBrain@@6B@'],brains+0x400000)
+  # Installed P4 MouseSprite ctor: StateMachine +3d08, four 2c-byte XBrains (b0 bytes) at +3d54, root 59aefc.
+  e=pefile.PE('D:/Others/Petz 4/Petz 4.exe')
+  self.assertEqual(e.get_data(0xc6dbb,6),bytes.fromhex('8d8e083d0000'));self.assertEqual(e.get_data(0xc6dce,11),bytes.fromhex('8dbe543d000068b0000000'));self.assertEqual(e.get_data(0xc6e85,6),bytes.fromhex('c706fcae5900'))
+  x={s.name:s.address+0x400000 for s in e.DIRECTORY_ENTRY_EXPORT.symbols if s.name};self.assertEqual(e.get_data(0xc873a,8),bytes.fromhex('e801a8f8ff83c62c'));self.assertEqual(0x4c873f+struct.unpack('<i',e.get_data(0xc873b,4))[0],x[b'??0XBrain@@QAE@XZ'])
+ def test_every_inherited_slot_is_the_same_named_p5_toysprite_body(self):
+  # Factory/scene/input/drawing routes treat non-module slots as plain P5 ToySprite.
+  paths=[Path('D:/Others/Petz 4/Petz 4.exe'),Path('D:/Others/Petz 5/Petz 5.exe')]
+  if not all(p.exists() for p in paths):self.skipTest('Original Petz 4/5 executables required')
+  p4,p5=(pefile.PE(str(p)) for p in paths);o4={s.ordinal:s.name for s in p4.DIRECTORY_ENTRY_EXPORT.symbols};n5={s.name:s.address+0x400000 for s in p5.DIRECTORY_ENTRY_EXPORT.symbols if s.name}
+  imports={i.address:o4[i.ordinal] for d in self.pe.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.ordinal}
+  for table,size,toy,owned,removed in [(0x3450,0x2f0,0x1ab954,{0:0x11f0,0x19c:0x1460,0x1a0:0x1480,0x1b0:0x14a0,0x200:0x12c0,0x208:0x11d0,0x2ac:0x1870,0x2e8:0x17b0},0x194),(0x341c,0x30,0x1ab920,{4:0x14e0,8:0x12e0},None)]:
+   for slot in range(0,size,4):
+    with self.subTest(table=hex(table),slot=hex(slot)):
+     target=self.pe.get_dword_at_rva(table+slot)-0x10000000
+     if slot in owned:self.assertEqual(target,owned[slot]);continue
+     code=self.pe.get_data(target,6);self.assertEqual(code[:2],b'\xff\x25');name=imports[struct.unpack('<I',code[2:])[0]]
+     if slot==removed:self.assertEqual(name,b'?GetWordConceptIndex@AlpoSprite@@UBE?BW4WordConceptIndex@@XZ');self.assertNotIn(name,n5);continue
+     p5slot=slot if removed is None or slot<removed else slot-4;self.assertEqual(p5.get_dword_at_rva(toy+p5slot),n5[name],name)
+  # Area exit P5 +1b0 is P4 +1b4 AlpoSprite::FixSound, a bare RET in both engines.
+  self.assertEqual(p4.get_data(0x8530,1),b'\xc3');self.assertEqual(p5.get_data(0x98f0,1),b'\xc3');self.assertEqual(n5[b'?FixSound@AlpoSprite@@UAEXXZ'],0x4098f0)
+  # XSoundStopAll reaches the mixer only through a non-null XSound +28 (P4 488250, P5 48c920).
+  for pe,rva,mixer in [(p4,0x88250,0x4306a0),(p5,0x8c920,0x431690)]:self.assertEqual(pe.get_data(rva,8),bytes.fromhex('8b492885c97405e9'));self.assertEqual(rva+0x400000+12+struct.unpack('<i',pe.get_data(rva+8,4))[0],mixer)
+ def test_module_call_sites_name_their_inherited_bases(self):
+  p=self.pe
+  # Added 12c0, dropped 1480, update 12e0, always 14e0, grabbed 1460 (P4 IAT words).
+  for rva,iat in [(0x12c8,0x10003354),(0x12d0,0x10003350),(0x1483,0x10003350),(0x1495,0x10003374),(0x12fe,0x1000336c),(0x14fe,0x10003384),(0x1468,0x10003370)]:self.assertEqual(p.get_data(rva,6),b'\xff\x15'+iat.to_bytes(4,'little'))
+  # Hold 11d0 returns (300,300); GetSprite: selector0 constructs, 1..4 XDownload table3754, >4 null.
+  self.assertEqual(p.get_data(0x11d4,5),bytes.fromhex('b92c010000'));self.assertEqual(struct.unpack('<5I',p.get_data(0x19c0,20)),(0x1000193e,0x10001963,0x10001963,0x10001963,0x10001984));self.assertEqual(p.get_data(0x197c,6),bytes.fromhex('c70654370010'))

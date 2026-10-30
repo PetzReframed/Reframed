@@ -66,7 +66,7 @@ export function createNativeHostSavedObjects(world){
         const owner=heap.owner(live),base=live.byteOffset-heap.bytes(owner).byteOffset;toy(actor,0x2c,createNativeHeapRecordViews(heap,owner).record(base+0x210,16));
         for(let j=0;j<37;j++)toy(actor,0x190,j,ld.getInt32(0x220+j*4,true));
         const receiver=views.record(12,4).field0;toy(actor,0x2d8,0,receiver);
-        const nested=actor.execution.field3430;use('loadNativeHostNestedObjects',h=>{const table=h.field0;if(!inheritedHost(table))return call('invokeNativeHostLoadNestedVirtual',h,table,0xc);return load(h);},nested);parent(receiver,actor);
+        const nested=actor.execution.field3430;use('loadNativeHostNestedObjects',h=>{const table=h.field0;if(nativeFamilyRoomToyHostKind(table)==='danc')return;/*Sprite_Danc LoadToyz 4098f0 RET: InitToyHostStuff makes a fresh Pom-Pom*/if(!inheritedHost(table))return call('invokeNativeHostLoadNestedVirtual',h,table,0xc);return load(h);},nested);parent(receiver,actor);
        }else{
         const first=use('castNativeHostLoadArea',h=>castNativeStartupArea(h,world),views.record(12,4).field0);if(nil(first))continue;
         const live=heap.bytes(vector.field0,offset,0x2b4),ld=new DataView(live.buffer,live.byteOffset,live.length),y=Math.trunc(((ld.getInt32(0x21c,true)+ld.getInt32(0x214,true))|0)/2),x=Math.trunc(((ld.getInt32(0x218,true)+ld.getInt32(0x210,true))|0)/2);point.field0=x;point.field4=y;

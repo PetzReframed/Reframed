@@ -51,15 +51,16 @@ def run(browser,origin,runtime):
    assert all(isinstance(v,int)and 0<=v<134 for v in frames),frames
    return {'frames':sorted(frames)}
   def shake(filename):
-   observed={};frames=set();active=False
-   for i in range(160):
-    move(500+(i%2)*40,300+(i%2)*30,1);wait(1)
-    current=state();row=toy(filename);assert row['held'],row;frames.add(row['frame']);active=active or bool(row['active'])
+   observed={};frames=set();active=False;trail=[]
+   for i in range(16):
+    t=state()['transform'] # direct moves: per-move state/tick polling is slower than the 20-sample shake window
+    for j in range(40):page.mouse.move(t['left']+(500+(j%2)*40)*t['sx'],t['top']+(300+(j%2)*30)*t['sy']);page.wait_for_timeout(60)
+    current=state();row=toy(filename);assert row['held'],row;frames.add(row['frame']);trail.append((current['tick'],row['rect'][0],row['rect'][1],row['historyCount']));active=active or bool(row['active'])
     for particle in current['particles']:
      assert particle['parent']==row['token'],particle
      observed.setdefault(particle['token'],set()).add(particle['frame'])
     if active and len(observed)>=3 and any(len(f)>1 for f in observed.values()):break
-   assert active and observed,{'state':state(),'frames':sorted(frames)}
+   assert active and observed,{'state':state(),'frames':sorted(frames),'trail':trail[:40]}
    return {'active':active,'particleOwners':len(observed),'particleFrames':{str(k):sorted(v)for k,v in observed.items()},'globeFrames':sorted(frames)}
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
