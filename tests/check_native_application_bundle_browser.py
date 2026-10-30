@@ -46,6 +46,7 @@ def main():
                     window.nativeDownloadRegistry=(await import('/native-download-registry.js')).createNativeDownloadRegistry;
                     window.isSnowScene=(await import('/native-snow-scene-construction.js')).isNativeSnowSceneAreaTable;
                     window.isCircus=(await import('/native-circus-area-construction.js')).isNativeCircusAreaTable;
+                    window.isWildWest=(await import('/native-wild-west-area-construction.js')).isNativeWildWestAreaTable;
                 }''')
                 count = page.evaluate('payload.breeds.length')
                 print(f'Loaded {count} breed packets through production transport', flush=True)
@@ -70,6 +71,8 @@ def main():
                         if(!snow||!isSnowScene(snow.field0))throw Error('Original Snow Scene missing from application scene catalog');
                         const circus=nativeAreaLookup(runtime.owners.world).find(runtime.owners.manager,'Circus');
                         if(!circus||!isCircus(circus.field0))throw Error('Original Circus missing from application scene catalog');
+                        const wildWest=nativeAreaLookup(runtime.owners.world).find(runtime.owners.manager,'Wild West');
+                        if(!wildWest||!isWildWest(wildWest.field0))throw Error('Original Wild West missing from application scene catalog');
                         const registry=nativeDownloadRegistry(runtime.owners.world);
                         const flowerToys=['Carnation','Rose','Violet'];
                         for(const name of flowerToys)for(const selector of [0,1]){
@@ -86,7 +89,7 @@ def main():
                             return path.endsWith('\\\\Menorah.toy')&&row.field308===0&&row.field0===11002;
                         });
                         if(!menorah)throw Error('Published legacy Menorah descriptor missing');
-                        const additionalToys=['Art Deco Clock','School Clock','Wicker Basket','Tall Stool','Easter Basket','Easter Egg','Blue Carpet','Green Carpet','Dogbed','Medicine Bottle','Catnip Plant','Bug Barn','Roach Motel','Feeder','Fish Food','Goldfish Bowl','Flea Circus','Propeller Plane',"Jack O'Lantern",'Blue Picture Frame','Brown Picture Frame','Green Picture Frame','Red Picture Frame','Marble Vase','Red Pillow','Red Round Pillow','Satin Pillow','Burlap Scratching Post'];
+                        const additionalToys=['Art Deco Clock','School Clock','Wicker Basket','Tall Stool','Easter Basket','Easter Egg','Blue Carpet','Green Carpet','Dogbed','Medicine Bottle','Catnip Plant','Bug Barn','Roach Motel','Feeder','Fish Food','Goldfish Bowl','Flea Circus','Propeller Plane',"Jack O'Lantern",'Blue Picture Frame','Brown Picture Frame','Green Picture Frame','Red Picture Frame','Marble Vase','Red Pillow','Red Round Pillow','Satin Pillow','Burlap Scratching Post','Snow Globe','Paint Can','Flute','Skateboard','Yellow Cat Dancer','Exotic Seeds I','Exotic Seeds II','Red Toy Car','Sunflower Seeds','Vacuum','Surprise','Longhorn Skull','Arrowhead','Fossil','Rattlesnake Tail','Desert Tortoise','Tumbleweedz','Bird Feeder'];
                         for(const name of additionalToys){
                             const descriptor=registry.find(2,row=>{
                                 const bytes=row.field202,end=bytes.indexOf(0);
@@ -116,7 +119,7 @@ def main():
                         }
                         const shell=runtime.owners.world.getShlGlobals(),canvas=runtime.owners.windows.canvas(shell.field540),pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data,colors=new Set();
                         for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);
-                        return{...runtime.snapshot(),updates:completed,breeds:payload.breeds.length,nurseryRegistered:true,snowSceneRegistered:true,circusRegistered:true,flowerToys,legacyMenorah:true,additionalToys,resourcePackets:Object.keys(payload).length,colors:colors.size};
+                        return{...runtime.snapshot(),updates:completed,breeds:payload.breeds.length,nurseryRegistered:true,snowSceneRegistered:true,circusRegistered:true,wildWestRegistered:true,flowerToys,legacyMenorah:true,additionalToys,resourcePackets:Object.keys(payload).length,colors:colors.size};
                     })().then(result=>{statusResult={done:true,result};},error=>{statusResult={done:true,error:error.message+'\\n'+error.stack};});
                 }''', args.updates)
                 def wait_for(expression, argument=None, timeout=180):
@@ -139,8 +142,8 @@ def main():
                         result = status['result']
                         assert result['phase'] == 2, result
                         assert result['updates'] == args.updates, result
-                        assert result['nurseryRegistered'] and result['snowSceneRegistered'] and result['circusRegistered'], result
-                        assert result['resourcePackets'] == 37 and result['scenes'] == 18, result
+                        assert result['nurseryRegistered'] and result['snowSceneRegistered'] and result['circusRegistered'] and result['wildWestRegistered'], result
+                        assert result['resourcePackets'] == 39 and result['scenes'] == 19, result
                         assert result['stack'] == {'frames': 0, 'bytes': 0}, result
                         assert result['display']['leases'] == 0, result
                         assert result['messages']['timers'] == 0, result

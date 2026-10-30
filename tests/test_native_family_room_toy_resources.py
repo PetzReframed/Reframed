@@ -7,10 +7,10 @@ from petz.legacy_filmstrip import legacy_filmstrip_sprite
 class FamilyRoomToyResourceTests(unittest.TestCase):
     def test_all_original_resource_modules(self):
         assets=load_project_assets();packet=native_family_room_toy_resource_packet(assets)
-        self.assertEqual(len(packet['modules']),107)
-        self.assertEqual(packet['modules'][106]['container'],'Petz 5 Rez.dll')
-        self.assertEqual(sum(len(m['resources']) for m in packet['modules']),1173)
-        self.assertEqual(sum(r['size'] for m in packet['modules'] for r in m['resources']),35362804)
+        self.assertEqual(len(packet['modules']),125)
+        self.assertEqual(packet['modules'][124]['container'],'Petz 5 Rez.dll')
+        self.assertEqual(sum(len(m['resources']) for m in packet['modules']),1514)
+        self.assertEqual(sum(r['size'] for m in packet['modules'] for r in m['resources']),47202356)
         for module in packet['modules']:
             pe=assets.pe(assets.resource_root/module['container'])
             for row in module['resources']:

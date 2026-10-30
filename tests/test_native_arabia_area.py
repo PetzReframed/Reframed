@@ -154,6 +154,10 @@ class ArabiaAreaEvidence(unittest.TestCase):
         for line in ['cmp byte ptr [eax + 0x2da], bl', 'cmp byte ptr [eax + 0x2db], bl', 'call dword ptr [edx + 0x21c]',
                      'mov dword ptr [eax + 0x758], 0x20a9', 'mov dword ptr [eax + 0x758], 0x20aa', 'call 0x593400']:
             self.assertIn(line, exe)
+        # Both notice branches pass frame+12 (the predicate's reused slot) and set words 0 and 2 after the push.
+        notice = ['lea eax, [esp + 0x14]', 'mov ecx, 0x6587e0', 'push eax', 'mov dword ptr [esp + 0x18], 0xf', 'mov dword ptr [esp + 0x20], ebx', 'call 0x406280']
+        starts = [i for i in range(len(exe)) if exe[i:i + len(notice)] == notice]
+        self.assertEqual(len(starts), 2, exe)
 
     def test_temp_alpo_toys_and_gems(self):
         toys = [self.text(self.word(0x6144 + 4 * i)) for i in range(5)]

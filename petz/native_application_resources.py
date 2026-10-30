@@ -29,6 +29,8 @@ from petz.native_application_ui_resources import native_application_ui_sources
 from petz.native_application_splash_resources import native_application_splash_sources
 from petz.native_palette_resources import native_palette_sources
 from petz.assets import AssetError
+from petz.native_wild_west_resources import native_wild_west_resource_packet
+from petz.native_mini_game_resources import native_mini_game_resource_packet
 import base64,os
 
 from petz.native_texture_resources import native_startup_resource_packet
@@ -55,7 +57,7 @@ def breed_flat_clothing_ids(s):
     return ['clothing-' + sha256(name.encode('ascii')).hexdigest()[:16] for name in sorted(names)]
 
 # Bundled scene modules whose host LnZs (Area resources) name the hosts' clothes.
-HOST_SCENES = ('Area/Arabia.env', 'Area/South Seas.env', 'Area/Snow Scene.env', 'Area/Circus.env')
+HOST_SCENES = ('Area/Arabia.env', 'Area/South Seas.env', 'Area/Snow Scene.env', 'Area/Circus.env', 'Area/Wild West.env')
 
 
 def scene_host_clothing_ids(s):
@@ -74,10 +76,10 @@ def application_startup_payload(s, *, fonts, breed_ids=None):
  if not ids or len(set(ids))!=len(ids) or any(k not in s.breeds for k in ids):
   raise AssetError('Application bootstrap requires distinct installed breed IDs')
  p={'breeds':[native_startup_resource_packet(s,k) for k in ids],'case':native_case_toy_resource_packet(s),'family':native_family_room_resource_packet(s),'adoption':native_adoption_resource_packet(s)}
- p['nursery']=native_nursery_resource_packet(s);p['kitchen']=native_kitchen_resource_packet(s);p['arabia']=native_arabia_resource_packet(s);p['backYard']=native_back_yard_resource_packet(s);p['asianTemple']=native_asian_temple_resource_packet(s);p['fantasyCastle']=native_fantasy_castle_resource_packet(s);p['beach']=native_beach_resource_packet(s);p['hauntedMansion']=native_haunted_mansion_resource_packet(s);p['southSeas']=native_south_seas_resource_packet(s);p['snowScene']=native_snow_scene_resource_packet(s);p['circus']=native_circus_resource_packet(s);p['salon']=native_salon_resource_packet(s);p['garments']=native_garment_resource_packet(s);p['enchantedBox']=native_enchanted_box_resource_packet(s)
+ p['nursery']=native_nursery_resource_packet(s);p['kitchen']=native_kitchen_resource_packet(s);p['arabia']=native_arabia_resource_packet(s);p['backYard']=native_back_yard_resource_packet(s);p['asianTemple']=native_asian_temple_resource_packet(s);p['fantasyCastle']=native_fantasy_castle_resource_packet(s);p['beach']=native_beach_resource_packet(s);p['hauntedMansion']=native_haunted_mansion_resource_packet(s);p['southSeas']=native_south_seas_resource_packet(s);p['snowScene']=native_snow_scene_resource_packet(s);p['circus']=native_circus_resource_packet(s);p['salon']=native_salon_resource_packet(s);p['garments']=native_garment_resource_packet(s);p['enchantedBox']=native_enchanted_box_resource_packet(s);p['wildWest']=native_wild_west_resource_packet(s);p['miniGames']=native_mini_game_resource_packet(s)
  p['commands']=[asdict(value) for value in ScriptLibrary(s).specs()]
  p['familyToys']=native_family_room_toy_resource_packet(s);p['adoptionToys']=native_toy_resource_packet(s)
- paths={m['container'] for m in p['case']['modules']};paths.update(['Area/Family Room.env','Area/Adoption Center.env','Area/Editor.env','Area/Kitchen.env','Area/Arabia.env','Area/Back Yard.env','Area/AsianTemple.env','Area/Fantasy Castle.env','Area/Beach.env','Area/Salon.env','Area/Haunted Mansion.env','Area/South Seas.env','Area/Snow Scene.env','Area/Circus.env']);paths.update(m['container'] for key in ['nursery','enchantedBox'] for m in p[key]['modules']);paths.update(s.breeds[k][1].relative_to(s.resource_root).as_posix() for k in ids)
+ paths={m['container'] for m in p['case']['modules']};paths.update(['Area/Family Room.env','Area/Adoption Center.env','Area/Editor.env','Area/Kitchen.env','Area/Arabia.env','Area/Back Yard.env','Area/AsianTemple.env','Area/Fantasy Castle.env','Area/Beach.env','Area/Salon.env','Area/Haunted Mansion.env','Area/South Seas.env','Area/Snow Scene.env','Area/Circus.env','Area/Wild West.env']);paths.update(m['container'] for key in ['nursery','enchantedBox'] for m in p[key]['modules']);paths.update(s.breeds[k][1].relative_to(s.resource_root).as_posix() for k in ids)
  paths.update(m['container'] for key in ['familyToys','adoptionToys'] for m in p[key]['modules'] if m['container'].endswith('.toy'))
  p['sounds']={k:native_sound_resource_packet(s,k) for k in ['common','dog','cat']}
  p['application']=native_state_name_sources(s);p['media']=native_shell_media_sources(s)

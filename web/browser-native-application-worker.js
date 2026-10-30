@@ -48,6 +48,11 @@ const commands={
  soundApply:value=>application.soundOptions.apply(value),
  cheatSnapshot:()=>application.cheatOptions.snapshot(),
  cheatApply:value=>application.cheatOptions.apply(value),
+ // Voice commands (port addition, off by default): one word per update, see native-voice-recognition.js.
+ voiceEnable:value=>application.voiceOptions.enable(value),
+ voiceDisable:()=>application.voiceOptions.disable(),
+ voiceWords:value=>application.voiceOptions.words(value),
+ voiceSnapshot:()=>application.voiceOptions.snapshot(),
  debug:name=>{if(!['status','pause','resume','step','diagnosticsText'].includes(name))throw Error('Unknown debug operation.');return application.debugOptions[name]();},
  close:async id=>{const request=id===null?null:closeRequests.get(id);try{return await application.close(request);}finally{closeRequests.delete(id);}},
  failCloseRequest:(id,error)=>{const request=closeRequests.get(id);closeRequests.delete(id);request.commands.fail(Object.assign(Error(error.m),{name:error.n}));},

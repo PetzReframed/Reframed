@@ -15,7 +15,9 @@ GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
 WEB = os.path.join(os.path.dirname(__file__), '..', 'web')
 SPRITE = open(os.path.join(WEB, 'native-garment-sprite.js'), encoding='utf-8').read()
 FACTORY = open(os.path.join(WEB, 'native-garment-factory.js'), encoding='utf-8').read()
-ROWS = re.findall(r"\{container:\"([^\"]+)\",kind:'(flat|more)'", FACTORY)
+import json
+DESCRIPTORS = {r['container']: r for r in json.loads(FACTORY[FACTORY.index('NATIVE_GARMENT_MODULES=Object.freeze(') + 37:FACTORY.index('.map(r=>Object.freeze(')])}
+ROWS = [(c, r['kind']) for c, r in DESCRIPTORS.items()]
 EXE_BASE, MOD_BASE = 0x400000, 0x10000000
 
 
@@ -66,7 +68,7 @@ class GarmentSpriteEvidence(unittest.TestCase):
     def test_modules(self):
         names = {'GetSprite'}
         flats = [c for c, k in ROWS if k == 'flat']
-        self.assertEqual(len(flats), 9)
+        self.assertEqual(len(flats), 102)
         for container in flats:
             pe, imports = self.module(container)
             exports = {e.name.decode(): e.address + MOD_BASE for e in pe.DIRECTORY_ENTRY_EXPORT.symbols}
@@ -80,13 +82,13 @@ class GarmentSpriteEvidence(unittest.TestCase):
             word = lambda va: pe.get_dword_at_rva(va - MOD_BASE)
             own = {k * 4: self.resolve(pe, imports, word(0x10002478 + 4 * k)) for k in range(0x2e8 // 4)}
             own = {k: v for k, v in own.items() if v != self.dword(0x5ad948 + k)}
-            hold = container in ('Clothes/Jones Pants ArabHost.clo', 'Clothes/Jones Shirt ArabHost.clo', 'Clothes/Sphinx Pants ArabHost.clo')
+            hold = 'hold' in DESCRIPTORS[container]
             self.assertEqual(sorted(own), [0, 0x204, 0x2e4] if hold else [0, 0x2e4], container)
             self.assertEqual(own[0x2e4], ('module', 0x1110), container)
             if hold:
                 body = [f'{i.mnemonic} {i.op_str}' for i in self.md.disasm(pe.get_data(own[0x204][1], 0x10), MOD_BASE + own[0x204][1])]
                 self.assertEqual(body[:5], ['mov eax, dword ptr [esp + 4]', 'mov ecx, 0x32', 'mov edx, ecx', 'mov dword ptr [eax], ecx', 'mov dword ptr [eax + 4], edx'])
-                self.assertIn(f"'{container}':{{six:", SPRITE)
+                self.assertEqual(DESCRIPTORS[container]['hold'], [50, 50], container)
             for name, table, exe in [('host', 0x10002768, 0x5ad914), ('member', 0x10002468, 0x5ad904)]:
                 diffs = [k * 4 for k in range(3 if name == 'member' else 0x30 // 4) if self.resolve(pe, imports, word(table + 4 * k)) != self.dword(exe + 4 * k)]
                 self.assertEqual(diffs, [] if name == 'host' else [0], (container, name))
@@ -100,7 +102,7 @@ class GarmentSpriteEvidence(unittest.TestCase):
             m, o = i.mnemonic, i.op_str
             if m == 'ret': break
             if m == 'mov' and o == f'edi, dword ptr [{hex(rand)}]': continue
-            if m == 'push': stack.append(int(o, 0) if re.match(r'^(0x[0-9a-f]+|\d+)$', o) else reg.get(o))
+            if m == 'push': stack.append(int(o, 0) if re.match(r'^-?(0x[0-9a-f]+|\d+)$', o) else reg.get(o))
             elif m == 'mov' and re.match(r'^e[a-d]x, (0x[0-9a-f]+|\d+)$', o): reg[o[:3]] = int(o.split(', ')[1], 0)
             elif m == 'idiv': reg['edx'] = ('mod', reg[o])
             elif m == 'add' and o.startswith('edx, '): reg['edx'] = ('rand', reg['edx'][1], int(o.split(', ')[1], 0))
@@ -110,9 +112,9 @@ class GarmentSpriteEvidence(unittest.TestCase):
         return rows
 
     def rows(self, container):
-        six = int(re.search(rf"'{re.escape(container)}':\{{six:(\d+)", SPRITE).group(1)) if f"'{container}'" in SPRITE else 2
-        base = re.search(r'const extraRows=six=>(\[.*?\]\]);', SPRITE).group(1).replace('six', str(six))
-        return [list(map(int, r)) for r in re.findall(r'\[(\d+),(\d+),(\d+)\]', base)]
+        d = DESCRIPTORS[container]
+        base = re.search(r'const extraRows=\(six,seven\)=>(\[.*?\]\]);', SPRITE).group(1).replace('six', str(d['six'])).replace('seven', str(d['seven']))
+        return [list(map(int, r)) for r in re.findall(r'\[(-?\d+),(-?\d+),(-?\d+)\]', base)]
 
     def test_init_toy_and_init_clot(self):
         ops = self.code(0x496e40, 0xa5)
@@ -204,39 +206,47 @@ class GarmentSpriteEvidence(unittest.TestCase):
         self.assertIn('call 0x4ec7a0', drop)
 
     def test_more_modules(self):
-        """Each bundled More module's GetSprite stores its own tables (0x3cd4 bytes, the More
-        constructor, XDownload::InitDownload) and overrides only +0 and +2e4, the Pink Bow also +31c
-        (24) and +328 (its +31c); the deleting destructor runs ~ToySprite3D on +0x20 and ~Clot, then
-        ~XSmartObject on +3cc8; selectors 1..4 build the XDownload 247c."""
+        """Each More module's GetSprite stores its own tables (0x3cd4 bytes, the More constructor,
+        XDownload::InitDownload; the Wedding Veil's sit 0x10 lower) and overrides only +0 and +2e4;
+        five also a resting rotation: X +31c (Pink Bow 24, Wedding Veil -16) and Y +320 (Black Cap
+        and White Fedora 32, Blue Baseball Cap -32, Wedding Veil -16), each with its initial +328 or
+        +32c answering it. The deleting destructor runs ~ToySprite3D on +0x20 and ~Clot, then
+        ~XSmartObject on +3cc8; selectors 1..4 build the XDownload (247c, the Veil's 246c)."""
         mores = [c for c, k in ROWS if k == 'more']
-        self.assertEqual(len(mores), 5)
+        self.assertEqual(len(mores), 85)
+        self.assertEqual({c: DESCRIPTORS[c]['rest'] for c in mores if 'rest' in DESCRIPTORS[c]},
+                         {'Clothes/Black Cap.clo': {'y': 32}, 'Clothes/Blue Baseball Cap.clo': {'y': -32}, 'Clothes/Pink Bow.clo': {'x': 24},
+                          'Clothes/Wedding Veil.clo': {'x': -16, 'y': -16}, 'Clothes/White Fedora.clo': {'y': 32}})
+        self.assertEqual([c for c in DESCRIPTORS if 'tables' in DESCRIPTORS[c]], ['Clothes/Wedding Veil.clo'])
         for container in mores:
+            d = DESCRIPTORS[container]
+            t = {k: v + MOD_BASE for k, v in d.get('tables', {'clot': 0x2814, 'download': 0x247c, 'host': 0x27e0, 'root': 0x24a8, 'member': 0x2498, 'head': 0x2488, 'vb': 0x2828, 'hostVb': 0x2820}).items()}
             pe, imports = self.module(container)
             exports = {e.name.decode(): e.address + MOD_BASE for e in pe.DIRECTORY_ENTRY_EXPORT.symbols}
             ops = [f'{i.mnemonic} {i.op_str}' for i in self.md.disasm(pe.get_data(exports['GetSprite'] - MOD_BASE, 0x150), exports['GetSprite'])]
-            for op in ['push 0x3cd4', 'mov dword ptr [esi + 0x150], 0x10002828', 'mov dword ptr [esi + 0x3454], 0x10002820', 'lea eax, [esi + 0x3cc8]',
-                       'mov dword ptr [esi], 0x10002814', 'mov dword ptr [esi + 0x3450], 0x100027e0', 'mov dword ptr [eax], 0x100024a8',
-                       'mov dword ptr [esi + 0x366c], 0x10002498', 'mov dword ptr [edx + esi + 0x150], 0x10002488', 'mov dword ptr [esi], 0x1000247c']:
+            for op in ['push 0x3cd4', f"mov dword ptr [esi + 0x150], {hex(t['vb'])}", f"mov dword ptr [esi + 0x3454], {hex(t['hostVb'])}", 'lea eax, [esi + 0x3cc8]',
+                       f"mov dword ptr [esi], {hex(t['clot'])}", f"mov dword ptr [esi + 0x3450], {hex(t['host'])}", f"mov dword ptr [eax], {hex(t['root'])}",
+                       f"mov dword ptr [esi + 0x366c], {hex(t['member'])}", f"mov dword ptr [edx + esi + 0x150], {hex(t['head'])}", f"mov dword ptr [esi], {hex(t['download'])}"]:
                 self.assertIn(op, ops, container)
             calls = [imports.get(int(m.group(1), 16)) for op in ops for m in [re.match(r'call dword ptr \[(0x[0-9a-f]+)\]$', op)] if m]
             self.assertEqual([c for c in calls if c in (0x496fa0, 0x4635d0)], [0x496fa0, 0x4635d0], container)
             word = lambda va: pe.get_dword_at_rva(va - MOD_BASE)
-            own = {k * 4: self.resolve(pe, imports, word(0x100024a8 + 4 * k)) for k in range(0x334 // 4)}
+            own = {k * 4: self.resolve(pe, imports, word(t['root'] + 4 * k)) for k in range(0x334 // 4)}
             own = {k: v for k, v in own.items() if v != self.dword(0x5adcac + k)}
-            bow = container == 'Clothes/Pink Bow.clo'
-            self.assertEqual(sorted(own), [0, 0x2e4, 0x31c, 0x328] if bow else [0, 0x2e4], container)
+            rest = d.get('rest', {})
+            self.assertEqual(sorted(own), sorted([0, 0x2e4] + ([0x31c, 0x328] if 'x' in rest else []) + ([0x320, 0x32c] if 'y' in rest else [])), container)
             self.assertEqual(own[0x2e4], ('module', 0x1110), container)
             body = lambda rva, n: [f'{i.mnemonic} {i.op_str}'.strip() for i in self.md.disasm(pe.get_data(rva, n), MOD_BASE + rva)]
-            if bow:
-                self.assertEqual(body(own[0x31c][1], 6), ['mov eax, 0x18', 'ret'])
-                self.assertEqual(body(own[0x328][1], 0xb), ['mov eax, dword ptr [ecx]', 'call dword ptr [eax + 0x31c]', 'ret 4'])
-                self.assertIn("'Clothes/Pink Bow.clo':{six:2,rest:24}", SPRITE)
-            for name, table, exe, n in [('host', 0x100027e0, 0x5adc78, 0x30), ('member', 0x10002498, 0x5adc68, 0xc), ('clot', 0x10002814, 0x5adfe4, 0xc)]:
+            for axis, slot, initial in (('x', 0x31c, 0x328), ('y', 0x320, 0x32c)):
+                if axis not in rest: continue
+                self.assertEqual(body(own[slot][1], 6), [f'mov eax, {hex(rest[axis] & 0xffffffff)}', 'ret'], container)
+                self.assertEqual(body(own[initial][1], 0xb), ['mov eax, dword ptr [ecx]', f'call dword ptr [eax + {hex(slot)}]', 'ret 4'], container)
+            for name, table, exe, n in [('host', t['host'], 0x5adc78, 0x30), ('member', t['member'], 0x5adc68, 0xc), ('clot', t['clot'], 0x5adfe4, 0xc)]:
                 diffs = [k * 4 for k in range(n // 4) if self.resolve(pe, imports, word(table + 4 * k)) != self.dword(exe + 4 * k)]
                 self.assertEqual(diffs, [] if name == 'host' else [0], (container, name))
             # The deleting destructor (Clot +0): its body runs ~ToySprite3D on +0x20 and ~Clot, then
             # ~XSmartObject on +3cc8 and PetzDelete.
-            dtor = body(self.resolve(pe, imports, word(0x10002814))[1], 0x30)
+            dtor = body(self.resolve(pe, imports, word(t['clot']))[1], 0x30)
             inner = int(next(o for o in dtor if o.startswith('call 0x')).split()[1], 16)
             parts = body(inner - MOD_BASE, 0x50)
             imported = lambda ops: [imports.get(int(m.group(1), 16)) for op in ops for m in [re.match(r'call dword ptr \[(0x[0-9a-f]+)\]$', op)] if m]

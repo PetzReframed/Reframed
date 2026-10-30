@@ -65,3 +65,41 @@ test('a More module builds Sprite_Clot_More: a ToySprite3D at +0x20 routed as a 
  f.info.field308=2;const aux=f.api.invokeExport(m,f.api.getProcAddress(m,'GetSprite'),f.info,null);assert.equal(aux.field0.rva,0x247c);assert.equal(f.api.castDownload(aux),null);
  assert.equal(NATIVE_GARMENT_EXE_TABLES.more.root.address,0x5adcac);
 });
+
+test('every original module builds its class with its own tables, slots, rotations, hold point and adjectives',async()=>{
+ const {NATIVE_GARMENT_MODULES}=await import('../web/native-garment-factory.js');
+ assert.equal(NATIVE_GARMENT_MODULES.length,187);
+ assert.deepEqual(['flat','more'].map(k=>NATIVE_GARMENT_MODULES.filter(r=>r.kind===k).length),[102,85]);
+ assert.equal(NATIVE_GARMENT_MODULES.filter(r=>r.hold).length,16);assert.equal(NATIVE_GARMENT_MODULES.filter(r=>r.rest).length,5);
+ for(const row of NATIVE_GARMENT_MODULES){
+  const f=fixture(),m={container:row.container,sha256:row.sha256},g=createNativeGarmentSprite(f.world);
+  assert.equal(f.api.getProcAddress({...m,sha256:'0'.repeat(64)},'GetSprite'),null,'only the exact original file');
+  const actor=f.api.invokeExport(m,f.api.getProcAddress(m,'GetSprite'),f.info,null),s=actor.execution,t=s.field0,c=nativeGarmentClot(actor),more=row.kind==='more';
+  assert.equal(f.heap.bytes(f.heap.owner(actor)).length,more?0x3cd4:0x3c94,row.container);
+  const tables=row.tables??(more?{root:0x24a8,host:0x27e0,member:0x2498,head:0x2488,clot:0x2814}:{root:0x2478,host:0x2768,member:0x2468,head:0x2458,clot:0x279c});
+  assert.deepEqual([t.rva,s.field3430.field0.rva,s.field364c.field0.rva,s[more?'field3ca8':'field3c68'].field0.rva,c.base.field0.rva],[tables.root,tables.host,tables.member,tables.head,tables.clot],row.container);
+  assert.equal(more?nativeStarterToyKind(t):nativeFamilyRoomToyKind(t),more?'clotmore':'clot',row.container);
+  const rest=row.rest??{};
+  for(const [slot,owned] of [[0x31c,rest.x!==undefined],[0x328,rest.x!==undefined],[0x320,rest.y!==undefined],[0x32c,rest.y!==undefined],[0x204,!more]])assert.equal(isNativeGarmentSlot(t,slot),owned,`${row.container} +${slot.toString(16)}`);
+  if(rest.x!==undefined)assert.deepEqual([g.invoke(actor,t,0x31c),g.invoke(actor,t,0x328,1)],[rest.x,rest.x]);
+  if(rest.y!==undefined)assert.deepEqual([g.invoke(actor,t,0x320),g.invoke(actor,t,0x32c,1)],[rest.y,rest.y]);
+  if(!more)assert.deepEqual(g.invoke(actor,t,0x204,{}),row.hold?{x:50,y:50}:{x:0x80,y:0x70});
+  g.invoke(actor,t,0x2e4,1,null);assert.deepEqual([6,7].map(i=>s['field'+(0x3ac4+i*4).toString(16)]),[row.six,row.seven],row.container);
+  f.info.field308=1;assert.equal(f.api.invokeExport(m,f.api.getProcAddress(m,'GetSprite'),f.info,null).field0.rva,row.tables?.download??(more?0x247c:0x244c));
+ }
+});
+
+test('the nine earlier-game garments run as Petz 5 owners of their class with their own tables, hold point and adjectives',async()=>{
+ const {NATIVE_LEGACY_GARMENT_MODULES}=await import('../web/native-garment-factory.js');
+ assert.equal(NATIVE_LEGACY_GARMENT_MODULES.length,9);
+ for(const row of NATIVE_LEGACY_GARMENT_MODULES){
+  const f=fixture(),m={container:row.container,sha256:row.sha256},g=createNativeGarmentSprite(f.world),more=row.kind==='more';
+  const actor=f.api.invokeExport(m,f.api.getProcAddress(m,'GetSprite'),f.info,null),s=actor.execution,t=s.field0,c=nativeGarmentClot(actor);
+  assert.equal(f.heap.bytes(f.heap.owner(actor)).length,more?0x3cd4:0x3c94,row.container);
+  assert.deepEqual([t.rva,s.field3430.field0.rva,s.field364c.field0.rva,s[more?'field3ca8':'field3c68'].field0.rva,c.base.field0.rva],[row.tables.root,row.tables.host,row.tables.member,row.tables.head,row.tables.clot],row.container);
+  assert.equal(isNativeGarmentSlot(t,0x204),!more||!!row.hold,row.container);
+  assert.deepEqual(g.invoke(actor,t,0x204,{}),row.hold?{x:300,y:300}:{x:0x80,y:0x70});
+  g.invoke(actor,t,0x2e4,1,null);assert.deepEqual([6,7].map(i=>s['field'+(0x3ac4+i*4).toString(16)]),[row.six,row.seven],row.container);
+  f.info.field308=3;assert.equal(f.api.invokeExport(m,f.api.getProcAddress(m,'GetSprite'),f.info,null).field0.rva,row.tables.download);
+ }
+});

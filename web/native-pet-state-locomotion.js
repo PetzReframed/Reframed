@@ -45,6 +45,7 @@ import {createNativePetStateVirtuals} from './native-pet-state-virtuals.js';
 import {createNativePetRelativePoint} from './native-pet-relative-point.js';
 import {NATIVE_UTILITY_SPRITE_VTABLES} from './native-pet-utility-sprites.js';
 import {randomSample} from './goal-selection.js';
+import {createNativePetHandleCatnipped} from './native-pet-handle-catnipped.js';
 import {createNativePetPickupApproach} from './native-pet-pickup-approach.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
@@ -300,8 +301,8 @@ export function createNativePetStateLocomotion(world){
     if(!turning){
     const trait=nativePetzInfoTraits(s.field4b64.field9b0.field0)[4],traitTable=trait.field0;
     const traitValue=traitTable?.address===0x5a95bc?trait.field4:call('invokeNativePetLocomotionTrait',trait,traitTable,0xc);
-    if((randomSample(()=>call('nextRandom'))>>2)%100<Math.trunc(traitValue/4)&&views.record(0x2c,4).field0===1)fail('525eac attraction selection');
-    if(s.flag3d72===0)createNativePetLocomotionChoice(world).choose(actor,raw,views,oldAction,near,virtual);
+    if((randomSample(()=>call('nextRandom'))>>2)%100<Math.trunc(traitValue/4)&&views.record(0x2c,4).field0===1)yield* createNativePetHandleCatnipped(world).locomoteTask(actor); //525eac, then 52665f
+    else if(s.flag3d72===0)createNativePetLocomotionChoice(world).choose(actor,raw,views,oldAction,near,virtual);
     else{
      createNativeFudgerControls(actor,world).setAimRate(0x1e0,800);
      const energy=virtual(actor,0x72c,actor,8);

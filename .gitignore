@@ -11,6 +11,7 @@ assets/.importing
 assets/native-application/
 assets/native-application-fonts.json
 assets/help/
+assets/voice/
 
 .env
 .env.*

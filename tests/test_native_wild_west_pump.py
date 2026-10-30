@@ -59,3 +59,18 @@ class WildWestPumpSource(unittest.TestCase):
     with self.subTest(root=hex(root),slot=hex(slot)):
      thunk=self.word(root+slot);code=self.pe.get_data(thunk-0x10000000,6);self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]].ordinal],target)
 if __name__=='__main__':unittest.main()
+
+class WildWestPumpHostSave(unittest.TestCase):
+ def test_world_initialization_host_slot_0x10_is_exe_host_savetoyz(self):
+  # 4f21e0 invokes each registry Host's slot 0x10; the native-application world initializer implements it as Host::SaveToyz 4c18d0.
+  root=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+  if not (root/'Resource/Area/Wild West.env').is_file() or not (root/'Petz 5.exe').is_file():raise unittest.SkipTest('Original Petz 5 files required')
+  pe=pefile.PE(str(root/'Resource/Area/Wild West.env'));exe=pefile.PE(str(root/'Petz 5.exe'),fast_load=True);exe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY['IMAGE_DIRECTORY_ENTRY_EXPORT']])
+  imports={i.address:i.ordinal for e in pe.DIRECTORY_ENTRY_IMPORT for i in e.imports}
+  exports={s.ordinal:(exe.OPTIONAL_HEADER.ImageBase+s.address,s.name) for s in exe.DIRECTORY_ENTRY_EXPORT.symbols}
+  for host in [0x9d94,0xa414,0x9a30,0xa0d4]:
+   with self.subTest(host=hex(host)):
+    thunk=struct.unpack('<I',pe.get_data(host+0x10,4))[0]-0x10000000
+    jump=list(Cs(CS_ARCH_X86,CS_MODE_32).disasm(pe.get_data(thunk,6),0x10000000+thunk))[0]
+    self.assertEqual(jump.mnemonic,'jmp')
+    self.assertEqual(exports[imports[int(jump.op_str.split('[')[1].rstrip(']'),16)]],(0x4c18d0,b'?SaveToyz@Host@@UAEX_N@Z'))

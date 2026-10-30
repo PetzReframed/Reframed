@@ -65,6 +65,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   savePets:()=>command('savePets'),
   soundOptions:{snapshot:()=>command('soundSnapshot'),apply:value=>command('soundApply',value)},
   cheatOptions:{snapshot:()=>command('cheatSnapshot'),apply:value=>command('cheatApply',value)},
+  voiceOptions:{enable:value=>command('voiceEnable',value),disable:()=>command('voiceDisable'),words:value=>command('voiceWords',value),snapshot:()=>command('voiceSnapshot')},
   debugOptions:Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>command('debug',name)])),
   close:async(request=null)=>{const closed=await command('close',request?.id??null);if(closed===true){terminated=true;worker.terminate();}return closed;},
   snapshot:()=>latest,

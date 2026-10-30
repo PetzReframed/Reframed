@@ -12,6 +12,7 @@ import {nativeSpriteBowlEatOffset} from './native-sprite-bowl.js';
 import {createNativeSpriteTreatBox} from './native-sprite-treat-box.js';
 import {createNativeActorStorage} from './native-actor-storage.js';
 import {nativeLegacySeedProfile} from './native-legacy-exotic-seeds.js';
+import {nativeLegacySunflowerSeedProfile} from './native-legacy-sunflower-seeds.js';
 
 // Sprite_Seed, EXE 4a1cd0..4a26f9 (tables 5b2ae8/5b2ab4/5b2aa4/5b2a94), the seed
 // a flower Seeds box (Sprite_SBox) hands out. Each module keeps only its
@@ -26,11 +27,13 @@ const BLOOM=pick(USED.map(n=>n.endsWith('A')?n.replace('Used','Bloom'):n)); //64
 // Original asset evidence and compatibility impact are recorded in bug-fixes.md.
 const PLANTED=pick(USED.map(n=>n.replace('Used','Planted')));
 export const NATIVE_SPRITE_SEED_GROUPS=Object.freeze({used:USED,bloom:BLOOM,planted:PLANTED});
-// P5 constants: row stage+variety*6, timers 1280+rand%160 (normal, rooting,
-// drop, restore) and 320+rand%80 (rushed); SetLive clears byte 3669. The
-// Exotic Seeds modules repeat every body with their explicit legacy profile.
-const P5=Object.freeze({width:6,used:USED,bloom:BLOOM,planted:PLANTED,grow:Object.freeze([1280,160]),rush:Object.freeze([320,80]),live3669:true,pot:null});
-const profileOf=table=>nativeLegacySeedProfile(table?.module)??P5;
+// P5 constants: row stage+variety*6, timers 160+rand%1280 (constructor),
+// 1280+rand%160 (rooting, drop, growth, restore) and 320+rand%80 (rushed);
+// SetLive clears byte 3669 and region 2 may carry a custom +2c test. Legacy
+// Exotic (P4 module) and Sunflower (P3 EXE) seeds supply explicit profiles.
+const P5=Object.freeze({width:6,used:USED,bloom:BLOOM,planted:PLANTED,seedTimer:Object.freeze([160,1280]),grow:Object.freeze([1280,160]),rush:Object.freeze([320,80]),live3669:true,pot:null,customRegion:true,matureStill:false});
+const profiles=new WeakMap();
+const profileOf=table=>{const legacy=nativeLegacySeedProfile(table?.module)??nativeLegacySunflowerSeedProfile(table?.module);if(!legacy)return P5;if(!profiles.has(legacy))profiles.set(legacy,Object.freeze({...P5,...legacy}));return profiles.get(legacy);};
 export const NATIVE_SPRITE_SEED_SLOTS=Object.freeze([0x198,0x19c,0x200,0x250,0x254,0x258,0x25c,0x260,0x274,0x2ec,0x2f0,0x2f4,0x2f8]);
 // Module seed +2e4 10001240 (Daisy/Tulip/Rose share bytes; Carnation/Violet add17=5): rows are
 // (adjective, value) then (adjective, base, rand modulus), written only on the first call.
@@ -50,14 +53,14 @@ export function createNativeSpriteSeed(world,invokeVirtual){
  const name=(list,s,p)=>{const value=list[row(s,p)];if(value===undefined)fail(`reached group row ${row(s,p)}`);return value;};
  // C2/V1 lack all three Bloom groups; Carrot fixes its variety to A and lacks BloomAA.
  // Their mature planted stills preserve full growth, as in Tulip's identical Bloom/Planted frames.
- const growthGroup=(s,module,p)=>name(s.field3c78===0&&(module.container==='Toyz/Carnation Seeds.toy'||module.container==='Toyz/Violet Seeds.toy'||module.container==='Toyz/Carrot Seeds.toy')?p.planted:p.bloom,s,p);
+ const growthGroup=(s,module,p)=>name(s.field3c78===0&&(p.matureStill||module.container==='Toyz/Carnation Seeds.toy'||module.container==='Toyz/Violet Seeds.toy'||module.container==='Toyz/Carrot Seeds.toy')?p.planted:p.bloom,s,p);
  const percent=s=>{if(s.field3c74===0)fail('nonfaulting IDIV');return Math.trunc(Math.imul((s.field3c74-s.field3c78)|0,100)/s.field3c74)|0;};
  const seed=actor=>{if(nativeFamilyRoomToyKind(actor.execution.field0)!=='seed')fail('canonical seed module table');return actor.execution;};
  // Constructor tail 4a1d5e..4a1e0e, after the EXE tables: two draws.
- function construct(actor){
+ function construct(actor,module=null){
   const s=actor.execution;s.flag365e=1;s.flag3661=1;s.flag3662=1;s.flag366a=0;s.field366c=4;
   const variety=random();s.flag3c68=1;s.flag3c70=0;s.field3c74=5;s.field3c78=5;s.field3c7c=1;s.field3c80=0;s.field3c6c=variety%3;
-  const timer=random();s.field3c88=10;s.field3c84=(timer%1280)+160;return actor;
+  const timer=random(),[base,mod]=profileOf({module}).seedTimer;s.field3c88=10;s.field3c84=(timer%mod)+base;return actor;
  }
  // Module +2e0 10001110: the seed filmstrip, its away filmstrip and the banner list.
  function resources(actor){
@@ -118,9 +121,9 @@ export function createNativeSpriteSeed(world,invokeVirtual){
  function removed(actor,host){const s=actor.execution,isSeed=!!(s.flag3c68&255);return createNativeToySceneMembership(world).removed(actor,host,isSeed?'GrabbedA':'GrabbedB',isSeed?'RestingA':(s.flag3c70&255)?name(pf(actor).planted,s,pf(actor)):'RestingB');}
  // Region 2 (Area +b0, 4ad510) holds where a seed may root: its custom test (+2c, the
  // Playscene Editor's tiles) or a point inside the bounds and one of its rectangles (4a2c70).
- function plantable(area,point){
+ function plantable(area,point,custom=true){
   const region=createNativeAreaPermissions(world).invoke(area,area.field0,0xb0,2);
-  if(!nil(region.field2c))return Number(call('invokeNativeSeedRegionTest',region.field2c,region.field30,point))&255;
+  if(custom&&!nil(region.field2c))return Number(call('invokeNativeSeedRegionTest',region.field2c,region.field30,point))&255;
   if(point.field0<region.field1c||point.field0>=region.field24||point.field4<region.field20||point.field4>=region.field28)return 0;
   const heap=nativeRuntimeMemoryFor(area);
   for(let i=0;i<(region.field4|0);i++){const b=heap.bytes(region.field0,i*16,16),d=new DataView(b.buffer,b.byteOffset,16);if(point.field0>=d.getInt32(0,true)&&point.field0<d.getInt32(8,true)&&point.field4>=d.getInt32(4,true)&&point.field4<d.getInt32(12,true))return 1;}
@@ -146,7 +149,7 @@ export function createNativeSpriteSeed(world,invokeVirtual){
    s.field3c84=Math.max((s.field3c84-1)|0,0);
    if(s.field3c84===0){
     const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(8));let rooted;
-    try{const point=virtual(actor,0x34,createNativeHeapRecordViews(heap,raw).record(0,8));rooted=plantable(world.global66a820,{field0:point.field0|0,field4:point.field4|0})||pot;heap.releaseStackStorage(raw);}
+    try{const point=virtual(actor,0x34,createNativeHeapRecordViews(heap,raw).record(0,8));rooted=plantable(world.global66a820,{field0:point.field0|0,field4:point.field4|0},p.customRegion)||pot;heap.releaseStackStorage(raw);}
     catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
     if(rooted){virtual(actor,0x2f0);s.field3c78=s.field3c74;s.field3c7c=percent(s);s.field3c80=0;s.field3c84=timer(p.grow);push(s.field3c24,growthGroup(s,module,p));}
    }

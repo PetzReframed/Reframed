@@ -4,7 +4,7 @@ import {createBrowserApplicationMenuPlatform} from '../web/browser-application-m
 import {mountNativeApplicationPage} from '../web/native-application-page.js';
 function dom(view={}){
  const doc={addEventListener(){},removeEventListener(){},defaultView:{addEventListener(){},removeEventListener(){},console:{error(){}},AudioContext:class{constructor(){throw Error('audio unavailable');}},...view},createElement(tag){const e={tag,ownerDocument:doc,style:{},dataset:{},children:[],listeners:{},disabled:false,hidden:false,offsetLeft:0,clientHeight:500,setAttribute(k,v){this[k]=v;},addEventListener(k,f){this.listeners[k]=f;},removeEventListener(k){delete this.listeners[k];},appendChild(child){child.parentElement=this;this.children.push(child);return child;},append(...children){children.forEach(c=>this.appendChild(c));},replaceChildren(...children){this.children=[];this.append(...children);},remove(){const p=this.parentElement;if(p)p.children.splice(p.children.indexOf(this),1);},replaceWith(other){const p=this.parentElement;other.parentElement=p;p.children.splice(p.children.indexOf(this),1,other);},focus(){doc.activeElement=this;},querySelector(){return this.children.find(x=>x.tag==='button'&&!x.disabled);}};return e;}};
- const root=doc.createElement('div');root.parentElement={clientHeight:500};return{doc,root};
+ const root=doc.createElement('div');root.parentElement={clientHeight:500};doc.body=doc.createElement('body');return{doc,root};
 }
 // Every button under an element, including the Run overlay inside the game frame.
 const buttons=e=>(e.children??[]).flatMap(c=>c.tag==='button'?[c,...buttons(c)]:buttons(c));

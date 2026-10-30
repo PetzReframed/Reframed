@@ -14,7 +14,7 @@ import sys
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--batch', choices=('flute', 'flutebasket'), default='flute')
+    parser.add_argument('--batch', choices=('flute', 'flutebasket', 'flutecharm'), default='flute')
     parser.add_argument('--species', choices=('cats', 'dogs', 'both'), default='both')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]

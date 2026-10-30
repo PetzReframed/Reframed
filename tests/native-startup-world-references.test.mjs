@@ -122,3 +122,14 @@ import {castNativeStartupArea} from '../web/native-pet-startup-world-references.
 import {createNativeAdoptionDoor,NATIVE_DOOR_TABLES} from '../web/native-adoption-door.js';
 import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
 test('actual Door and Case embedded Hosts have negative Area RTTI while copied tables remain explicit',()=>{const f=fixture(),door=createNativeAdoptionDoor(f.world).construct(f.world.allocateNativePetConstruction(0x3ca4)),caseActor=createNativeCaseConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x43bc));for(const actor of[door,caseActor])assert.equal(castNativeStartupArea(actor.execution.field3430,f.world),null);assert.throws(()=>castNativeStartupArea({field0:{...NATIVE_DOOR_TABLES.update}},f.world),/unknown Host RTTI/);});
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
+import {createNativeAlpoDrawPoint} from '../web/native-alpo-draw-point.js';
+test('a sprite carried by an actual Mouse clips nothing: MouseSprite Host has negative Area RTTI',()=>{
+ // Mouse +108 -> carried +10c -> +40 SetHold -> Clip4a83a0 casts the carried sprite's +3b64 (the Mouse Host) to Area.
+ const f=fixture(),make=()=>createNativeMouseSpriteConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3dd4)),mouse=make(),carried=make(),c=carried.execution;
+ assert.equal(mouse.execution.field3430.field0,NATIVE_MOUSE_SPRITE_TABLES.host);assert.equal(castNativeStartupArea(mouse.execution.field3430,f.world),null);
+ Object.assign(c,{flag3665:1,field3b64:mouse.execution.field3430,field140:-500,field144:-500,field148:-460,field14c:-440,flag3bcc:0});
+ assert.equal(createNativeAlpoDrawPoint(carried,f.world).clip(),undefined);
+ assert.deepEqual([c.field140,c.field144,c.field148,c.field14c,c.flag3bcc],[-500,-500,-460,-440,0]);
+ c.field3b64={field0:{...NATIVE_MOUSE_SPRITE_TABLES.host}};assert.throws(()=>createNativeAlpoDrawPoint(carried,f.world).clip(),/unknown Host RTTI/);
+});

@@ -18,6 +18,7 @@ import { createNativeShiftSpriteUpdate } from './native-shift-sprite-update.js';
 import { createNativePetCaseZSort } from './native-pet-case-z-sort.js';
 import { createNativePetBiorhythmUpdate } from './native-pet-biorhythm-update.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
+import {createNativePetHandleCatnipped} from './native-pet-handle-catnipped.js';
 
 export function getNativePetUpdateSceneName(world) {
   const scene = world.global66a820, memory = nativeRuntimeMemoryFor(scene);
@@ -170,7 +171,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     if (state().field3ed0 < 0) state().field3ed0 = 0;
     if (byte(state().flag3ed4, "catnip pending") !== 0) {
       state().flag3ed4 = 0;
-      call("handleCatnipped", 0);
+      yield* virtualTask("handleCatnipped", quiet => createNativePetHandleCatnipped(world).handleTask(actor, quiet), 0);
     }
     if (byte(state().flag4916, "input latch") !== 0 && byte(shell().flag2da, "shell.flag2da") === 0) {
       state().flag4916 = 0;
@@ -184,6 +185,9 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
       links.assign(record(state().field4930, "pet linked reference"), null);
     }
     yield* virtualTask("handleEvents", () => createNativePetUpdateEnvironment(world).handleEventsTask(actor));
+    // Port addition (voice option only): Petz 4 handled events 0x34/0x35 here.
+    const voice = world.nativeVoiceRecognition;
+    if (voice) voice.deliver(actor);
     if (signed(state().field4928, "dependent countdown") > 0) {
       state().field4928 = (state().field4928 - 1) | 0;
       if (state().field4928 === 0 && boolean(virtual("carryBaby", () => createNativePetCarryBaby(world).carry(actor)), "carry baby")) {
@@ -192,6 +196,8 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
       }
       return;
     }
+    // Petz 4 RunUpdate 4ce636 called HandleVoiceRecognition (+610) here.
+    if (voice) yield* voice.handleTask(actor);
     virtual("handleMiscEnvironment", () => createNativePetUpdateEnvironment(world).handleMiscEnvironment(actor));
     virtual("handleMiscLayering", () => createNativePetUpdateEnvironment(world).handleMiscLayering(actor));
     virtual('handleSocialAwareness', () => createNativePetSocialAwareness(world).handleSocialAwareness(actor));

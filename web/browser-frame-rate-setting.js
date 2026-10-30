@@ -5,7 +5,7 @@
 import {BROWSER_FRAME_RATES} from './browser-frame-motion.js';
 
 export const BROWSER_FRAME_RATE_KEY='petz-port.frame-rate';
-export function createBrowserFrameRateSetting({storage=null,defaultFps=60}={}){
+export function createBrowserFrameRateSetting({storage=null,defaultFps=20}={}){
  if(!BROWSER_FRAME_RATES.includes(defaultFps))throw RangeError('Default frame rate must be 20, 40 or 60.');
  let stored=null;try{stored=Number(storage?.getItem(BROWSER_FRAME_RATE_KEY));}catch{}
  let fps=BROWSER_FRAME_RATES.includes(stored)?stored:defaultFps;const listeners=new Set();

@@ -134,6 +134,8 @@ def run(browser,origin,args):
   rounds=[]
   for round_index in range(args.max_rounds if args.win else 1):
    if round_index:first=native(page,INSTALL)
+   # 4adb70 posts the original no-pet notice (0x20a9) while the walking pet is still off screen; click only once it is visible.
+   wait(lambda s:s['pet'] and s['pet']['rect'][0]>=0 and s['pet']['rect'][2]<=1024,'pet visible before Gopher click')
    point=native(page,POINT,centre(first['gopher']['rect']));page.mouse.move(point['x'],point['y']);page.mouse.down();ticks(2);page.mouse.up()
    started=wait(lambda s:s['game'] is not None,'actual Gopher click starts controller')
    assert started['controller']['type']==5 and started['controller']['active'],started
@@ -208,7 +210,9 @@ def run(browser,origin,args):
    page.close();page,errors,_,tick=start(context,origin,args.runtime)
    page.on('console',lambda m:errors.append(m.text) if m.type=='error' and not m.location.get('url','').endswith('/favicon.ico') else None)
    fresh_saved=native(page,READ_GAME_SAVED);assert fresh_saved['statistics']==expected,(fresh_saved,expected)
-   if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+   # The saved current room is Wild West, so relaunch resumes there rather than in the Adoption Center.
+   relaunched=native(page,AREA);fresh_start=relaunched
+   if relaunched!='Family Room':travel(page,poll,tick,'global66aacc' if relaunched=='Adoption Center' else 'global66ab54',0x3c90 if relaunched=='Adoption Center' else 0x3ca4,'Family Room')
    _,fresh_admission,_=admit_native_case_pet(page,poll)
    travel(page,poll,tick,'global66ab54',0x3ca4,'Wild West')
    fresh=native(page,OUTCOME_STATE,module);fresh_rows=reward_rows(page,reward['path'],reward['selector']);fresh_case=native(page,CASE)
@@ -216,7 +220,7 @@ def run(browser,origin,args):
    assert len(fresh['prizes'])==len(fresh_rows)==1,(fresh,fresh_rows)
    assert fresh_rows[0]['id']==fresh['prizes'][0]['id'] and fresh['prizes'][0]['film'] and fresh['prizes'][0]['saveable'],(fresh,fresh_rows)
    assert Counter(fresh_case['rows'])==Counter(before_case['rows']),(before_case,fresh_case)
-   persistence.update(freshSaved=fresh_saved,fresh=fresh,freshRows=fresh_rows,freshCase=fresh_case,admission=fresh_admission)
+   persistence.update(freshSaved=fresh_saved,fresh=fresh,freshRows=fresh_rows,freshCase=fresh_case,admission=fresh_admission,relaunchedArea=fresh_start)
    page.screenshot(path=f'local/prairie-dog-{args.runtime}-outcome-reloaded.png')
    persistence['freshClosed']=close(page,poll)
    print(json.dumps({'stage':'prairie-dog-outcome-reloaded',**persistence}),flush=True)

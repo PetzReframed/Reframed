@@ -39,7 +39,10 @@ import {createNativeLnzClothingAttachment} from './native-lnz-clothing-attachmen
 // destructor, +24 GetIsClot, +19c RunClicksDropped 4972c0, +2a8 496f80, +2b0 GetFreeBallToAttachTo
 // 497350 (0, 0), +2d8 InitToy 4971c0 and the module's +2e4; the Pink Bow module also answers +31c
 // (100013d0, 24) and +328 (100013e0, its +31c). Its other slots are ToySprite3D's, routed as the
-// starter toys' (kind 'clotmore').
+// starter toys' (kind 'clotmore'). The module's own bodies come from its descriptor
+// (native-garment-factory.js): GetHoldMagic (hold), the resting X and Y rotations +31c and +320
+// with the initial +328 and +32c answering them (rest.x, rest.y) and the module tables when they
+// differ from the class's usual layout (the Wedding Veil).
 const fixed=address=>Object.freeze({address}),nil=x=>x===null||x===0||x===undefined;
 export const NATIVE_GARMENT_SIZE=Object.freeze({flat:0x3c94,more:0x3cd4});
 export const NATIVE_GARMENT_EXE_TABLES=Object.freeze({clot:fixed(0x5ad8e4),
@@ -54,20 +57,18 @@ export const NATIVE_GARMENT_MODULE_TABLES=Object.freeze({flat:Object.freeze({clo
 const HEAD=Object.freeze({flat:0x3c68,more:0x3ca8});
 // InitToyExtraCode 10001110 (when its first argument is set): SetAdjValue rows [index, base,
 // divisor] in order, a divisor drawing (rand>>2)%divisor+base with the table read before rand.
-// The modules differ only in adjective 6 (5 for the Jones garments and the Sphinx hat, else 2).
-const extraRows=six=>[[2,9,0],[6,six,0],[7,10,0],[8,35,11],[9,35,11],[10,40,0],[11,45,11],[19,55,11],[23,90,11],[25,60,11],[26,20,11],[27,15,11],[35,15,11]];
-const OWN=Object.freeze({'Clothes/Jones Pants ArabHost.clo':{six:5,hold:[50,50]},'Clothes/Jones Shirt ArabHost.clo':{six:5,hold:[50,50]},'Clothes/Sphinx Pants ArabHost.clo':{six:2,hold:[50,50]},
- 'Clothes/Jones Hat ArabHost.clo':{six:5},'Clothes/Jones Knife ArabHost.clo':{six:5},'Clothes/Sphinx Hat ArabHost.clo':{six:5},'Clothes/Pink Bow.clo':{six:2,rest:24}});
+// The modules differ only in adjectives 6 and 7 (the descriptor's six and seven).
+const extraRows=(six,seven)=>[[2,9,0],[6,six,0],[7,seven,0],[8,35,11],[9,35,11],[10,40,0],[11,45,11],[19,55,11],[23,90,11],[25,60,11],[26,20,11],[27,15,11],[35,15,11]];
 const tables=new WeakMap(),garments=new WeakMap(),builders=new WeakMap(),clothesNames=new WeakMap(); //builders: the world that built each garment
 export const isNativeGarmentTable=table=>garments.has(table);
 export const NATIVE_GARMENT_SLOTS=Object.freeze({flat:Object.freeze([0,0x24,0x19c,0x204,0x2a8,0x2d8,0x2e4]),more:Object.freeze([0,0x24,0x19c,0x2a8,0x2b0,0x2d8,0x2e4])});
 export const isNativeGarmentSlot=(table,slot)=>garments.get(table)?.slots.includes(slot)??false;
-export function nativeGarmentTables(module,kind){
- if(kind!=='flat'&&kind!=='more')throw Error(`Native garment ${module?.container} requires a Flat or More class.`);
- if(!tables.has(module)){const r=NATIVE_GARMENT_MODULE_TABLES[kind],at=HEAD[kind],opaque=rva=>Object.freeze({module,rva}),own=OWN[module.container]??{six:2,hold:[0x80,0x70]};
+export function nativeGarmentTables(module,descriptor){
+ const kind=descriptor?.kind;if(kind!=='flat'&&kind!=='more')throw Error(`Native garment ${module?.container} requires a Flat or More class.`);
+ if(!tables.has(module)){const r=descriptor.tables??NATIVE_GARMENT_MODULE_TABLES[kind],at=HEAD[kind],opaque=rva=>Object.freeze({module,rva}),own={six:descriptor.six,seven:descriptor.seven,hold:descriptor.hold??[0x80,0x70],rest:descriptor.rest??{}};
   const t=Object.freeze({clot:opaque(r.clot),host:opaque(r.host),root:opaque(r.root),member:opaque(r.member),head:opaque(r.head),
    vb:Object.freeze({module,rva:r.vb,field0:-0x130,field4:at-0x130}),hostVb:Object.freeze({module,rva:r.hostVb,field0:-4,field4:at-0x3434})});
-  const slots=[...NATIVE_GARMENT_SLOTS[kind],...(own.rest!==undefined?[0x31c,0x328]:[])];
+  const slots=[...NATIVE_GARMENT_SLOTS[kind],...(kind==='more'&&descriptor.hold?[0x204]:[]),...(own.rest.x!==undefined?[0x31c,0x328]:[]),...(own.rest.y!==undefined?[0x320,0x32c]:[])]; //a More module's own GetHoldMagic (the Petz 4 hats')
   tables.set(module,t);garments.set(t.root,{module,kind,slots,...own});
   if(kind==='flat')registerNativeExeFamilyRoomToy({root:t.root,host:t.host,member:t.member},'clot');
   else registerNativeStarterToyTables({root:t.root,host:t.host,member:t.member},'clotmore');}
@@ -93,8 +94,8 @@ export function createNativeGarmentSprite(world){
  // Module GetSprite selector 0 (100012a0): PetzNew(size), the vbtables and the XSmartObject head,
  // the EXE constructor with flag 0 (the Clot vectors, ToySprite 4eb7d0, the Flat tables, +367d,
  // +3688 and +368a cleared), the module tables, then XDownload::InitDownload 4635d0 on the toy.
- function construct(module,kind,info,library){
-  const t=nativeGarmentTables(module,kind),raw=allocate(NATIVE_GARMENT_SIZE[kind]),heap=nativeRuntimeMemoryFor(raw),at=HEAD[kind];
+ function construct(module,descriptor,info,library){
+  const kind=descriptor.kind,t=nativeGarmentTables(module,descriptor),raw=allocate(NATIVE_GARMENT_SIZE[kind]),heap=nativeRuntimeMemoryFor(raw),at=HEAD[kind];
   const actor=createNativeInteriorActorStorage(heap,raw,0x20,NATIVE_GARMENT_SIZE[kind]-0x20,'alpo'),s=actor.execution,views=createNativeHeapRecordViews(heap,actor.backing);
   for(const o of[0x3c60,at,at+4,at+8,...(kind==='more'?[0x3c9c]:[])])views.pointers.add(o);
   const tail=views.record(0x3c60,at-0x3c60),head=views.record(at,12),c=nativeGarmentClot(actor);
@@ -161,7 +162,7 @@ export function createNativeGarmentSprite(world){
  }
  function extra(actor,table,first){
   const g=garments.get(table);if(!(Number(first)&255))return;
-  for(const [index,base,divisor] of extraRows(g.six)){if(!divisor){adjective(actor,index,base);continue;}
+  for(const [index,base,divisor] of extraRows(g.six,g.seven)){if(!divisor){adjective(actor,index,base);continue;}
    const captured=actor.execution.field0,value=call('nextRandom');if(!Number.isInteger(value)||value<0||value>32767)fail('MSVCRT rand');adjective(actor,index,((value>>2)%divisor)+base,captured);}
  }
  // Clot::DropOnPet 496960(x, y): only while the current Area is the Salon. The first pet of the
@@ -220,8 +221,10 @@ export function createNativeGarmentSprite(world){
   if(slot===0x19c)return dropped(actor,...args);
   if(slot===0x204){const out=args[0],[x,y]=garments.get(table).hold;out.x=x;out.y=y;return out;}
   if(slot===0x2b0){const [,,a,b]=args;a.field0=0;b.field0=0;return;} //GetFreeBallToAttachTo 497350
-  if(slot===0x31c)return garments.get(table).rest; //Pink Bow 100013d0
-  if(slot===0x328)return invoke(actor,actor.execution.field0,0x31c); //Pink Bow 100013e0: its +31c
+  if(slot===0x31c)return garments.get(table).rest.x; //e.g. the Pink Bow's 100013d0 (24)
+  if(slot===0x320)return garments.get(table).rest.y; //e.g. the Black Cap's 100013d0 (32)
+  if(slot===0x328)return invoke(actor,actor.execution.field0,0x31c); //its +31c
+  if(slot===0x32c)return invoke(actor,actor.execution.field0,0x320); //its +320
   if(slot===0x2a8)return createNativeAlpoEventSound(world,toy).handle(actor,...args); //496f80 -> 4a8ce0
   if(slot===0x2d8)return initToy(actor,...args);
   if(slot===0x2e4)return extra(actor,table,...args);

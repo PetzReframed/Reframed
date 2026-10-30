@@ -60,6 +60,19 @@ class NativeStartupWorldReferencesTests(unittest.TestCase):
         self.assertEqual([i.op_str for i in instructions if i.mnemonic == 'call'], ['0x4e0950', '0x4e0950', '0x59430c'])
         for address, name in [(0x643c98, b'.?AVArea@@'), (0x63bf30, b'.?AVHost@@')]:
             self.assertEqual(self.read(address + 8, len(name)), name)
+    def test_mouse_host_rtti_excludes_area(self):
+        # A toy a Mouse carries has its +3b64 at the Mouse Host 5b70f0, so Clip4a83a0's Host->Area cast is null.
+        u = lambda a: struct.unpack('<I', self.read(a, 4))[0]
+        locator = u(0x5b70f0 - 4)
+        self.assertEqual((u(locator + 4), u(u(0x5b7124 - 4) + 16)), (0x3430, u(locator + 16)))
+        hierarchy = u(locator + 16); array = u(hierarchy + 12)
+        bases = [struct.unpack('<6I', self.read(u(array + 4 * i), 24)) for i in range(u(hierarchy + 8))]
+        names = [self.read(b[0] + 8, 64).split(bytes([0]))[0] for b in bases]
+        self.assertEqual(names[:3], [b'.?AVMouseSprite@@', b'.?AVCharacterSprite@@', b'.?AVAlpoSprite@@'])
+        self.assertEqual(bases[names.index(b'.?AVHost@@')][:3], (0x63bf30, 2, 0x3430))
+        self.assertNotIn(b'.?AVArea@@', names)
+        # The carried toy's film refresh 4a7f70 then calls that AlpoSprite parent's +1ac(1): MouseSprite FixRects is 4ad580 RET 4.
+        self.assertEqual((u(0x5b7124 + 0x1ac), self.read(0x4ad580, 3).hex()), (0x4ad580, 'c20400'))
 
 if __name__ == '__main__':
     unittest.main()

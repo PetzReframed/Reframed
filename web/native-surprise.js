@@ -23,6 +23,7 @@ import {createNativeWorldFrameActorDrawing} from './native-world-frame-actor-dra
 import {createNativeHostInitialization} from './native-host-initialization.js';
 import {createNativeCaseHostAdd} from './native-case-host-add.js';
 import {createNativeCaseDropTarget} from './native-case-drop-target.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
 import {createNativePersonalityStartup} from './native-personality-startup.js';
 import {castNativeStartupArea} from './native-pet-startup-world-references.js';
@@ -51,8 +52,8 @@ export const NATIVE_SURPRISE_SIZES=Object.freeze(Object.fromEntries(Object.entri
 export const nativeSurpriseKindForSelector=selector=>NATIVE_SURPRISE_KINDS.find(k=>CLASSES[k].selector===selector)??null;
 // Module root/Host overrides each kind routes here (the rest are the EXE parents).
 // Inherited AlpoSprite bodies every kind answers here: GetMoved 420aa0 / SetMoved 420ab0 (+3bcc),
-// SetDirty(region) 420840, SetGrabRect 4209a0 (+3bb0) and GetContainsPet 4a8620.
-const INHERITED=[0x22c,0x238,0x23c,0x44,0x210];
+// SetDirty(region) 420840, SetGrabRect 4209a0 (+3bb0), GetContainsPet 4a8620 and SetVelocity(speed, angle) 4a8b20.
+const INHERITED=[0x22c,0x238,0x23c,0x44,0x210,0x290];
 export const NATIVE_SURPRISE_SLOTS=Object.freeze({
  surprise:Object.freeze([...INHERITED,0x74,0x198,0x19c,0x1a4,0x1a8,0x1ac,0x1cc,0x240,0x244,0x248,0x24c,0x274,0x2a8,0x2cc,0x2e4,0x2e8,0x2ec,0x2f0,0x2f4]),
  surpriselid:Object.freeze([...INHERITED,0x2a8,0x2e0,0x2e4,0x2ec]),
@@ -105,7 +106,7 @@ export function createNativeSurprise(world,dispatch){
  // Selectors 0..2 install the final virtual bases and head before the nonvirtual base
  // constructor (4a0af0, 4a0960 or ToySprite 4eb7d0 with 0); the bubble's own constructor
  // 10001110(1) does that itself, recording its unwind state in its 8-byte frame.
- function construct(raw,module,kind){if(globalThis.process?.env?.SURPRISE_DEBUG)console.error('SURPRISE construct',kind);
+ function construct(raw,module,kind){
   const t=nativeSurpriseTables(module)[kind],a=nativeSurpriseView(raw,kind),s=a.execution,head=s['field'+CLASSES[kind].head.toString(16)];
   const body=mark=>{s.field130=t.vb;s.field3434=t.hostVb;head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;head.field8=head;head.field4=head;head.field0=fixed(0x5a76d0);mark();
    try{createNativeFamilyRoomToyConstruction(world).constructBase(a,0);}catch(e){if(Number.isInteger(e?.nativeCode))createNativeReferenceHeadDestruction(world).destroy(head);throw e;}
@@ -210,12 +211,12 @@ export function createNativeSurprise(world,dispatch){
    rect.field0=(rect.field0+to.field0-from.field0)|0;rect.field4=(rect.field4+to.field4-from.field4)|0;rect.field8=(rect.field0-to.field0+to.field8)|0;rect.fieldc=(rect.field4-to.field4+to.fieldc)|0; //MoveFrameRect 435b30
    createNativeTextureDrawing(world).draw(film,front,destination,rect,rect,0xfd);});}
  // ---- module objects ----
- const download=(a,selector)=>{const h=nativeRuntimeMemoryFor(a),loaded=use('loadNativeHostToyDownload',(t,p,sel)=>createNativeDownloadLoading(world,h).load(t,p,sel),2,PATH,selector);return nil(loaded)?null:call('castNativeHostToyDownload',loaded,'XDownload','ToySprite');}; //DLLNew 463600, __RTDynamicCast(XDownload->ToySprite)
+ const download=(a,selector)=>{const h=nativeRuntimeMemoryFor(a),loaded=use('loadNativeHostToyDownload',(t,p,sel)=>createNativeDownloadLoading(world,h).load(t,p,sel),2,PATH,selector);if(nil(loaded))return null;if(world.castNativeHostToyDownload===undefined){const t=loaded.execution?.field0??loaded.field0;return nativeSurpriseKind(t)?loaded:null;}return call('castNativeHostToyDownload',loaded,'XDownload','ToySprite');}; //DLLNew 463600, __RTDynamicCast(XDownload->ToySprite): only the four ToySprite classes cast
  // Sprite_Pres_W1 +2f4 10002910 NewNewPLid: selector 1.
  const newLid=a=>download(a,1);
  // Host +1c 10002480 RealFillOnce(mode, explicit): the Bubble Maker (selector 2) 50 above,
  // moved inside, then Sprite_Pres::RealFillOnce 4a0d40 (the lid by +2f4, 50 above, inside).
- function fillOnce(a,mode,explicit){if(globalThis.process?.env?.SURPRISE_DEBUG)console.error('SURPRISE fill',mode,explicit);const place=(c,views)=>{v(c,0x2d8,1,0);const p=v(a,0x34,views.record(0,8));p.field4=((p.field4|0)-50)|0;v(c,0x38,views.record(8,8),p.field0|0,p.field4|0);hostInvoke(a,0x14,c,null);};
+ function fillOnce(a,mode,explicit){const place=(c,views)=>{v(c,0x2d8,1,0);const p=v(a,0x34,views.record(0,8));p.field4=((p.field4|0)-50)|0;v(c,0x38,views.record(8,8),p.field0|0,p.field4|0);hostInvoke(a,0x14,c,null);};
   return frame(a,0x10,(h,raw,views)=>{if(!low(explicit)){const c=download(a,2);if(!nil(c))place(c,views);}
    frame(a,0x10,(h2,raw2,inner)=>{if(low(explicit))return;const c=v(a,0x2f4);if(!nil(c))place(c,inner);});});} //Sprite_Pres::RealFillOnce 4a0d40 inside the module frame
  // +2a8 10002520: pickups rand%3, drops surface then 3..4, lid on 7..8, lid off 5..6, insert 9.
@@ -257,10 +258,10 @@ export function createNativeSurprise(world,dispatch){
    v(a,0x190,6,0xb);v(a,0x190,7,0xe);const n8=rand(),t8=s.field0;virtual(a,t8,0x190,8,(Math.imul(s.field3c68,5)+n8%11)|0);
    for(const[i,base,mod]of[[9,10,11],[10,1,5],[0x13,0x37,11],[0x17,0xf,11],[0x19,0x5a,11],[0x1a,0x5a,11],[0x1b,0xf,11]]){const t=s.field0;virtual(a,t,0x190,i,(rand()%mod+base)|0);}
    v(a,0x190,0x24,0x14);}
-  const pets=children(a,views,0,list=>list,world.global66a820,PETZ_MATCH,2); //RealGetAlpoList 10002c60 on g_Oberon+10
+  const pets=children(a,views,0,list=>list,world.global66a820,PETZ_MATCH,2); //RealGetAlpoList 10002c60 on g_Oberon+10; pets answer +2ec with PetSprite::GetPersonality 4cfde0 (+3d44)
   const links=createNativeReferenceLink(world),table=nativeSurpriseTables(s.field0.module).smart;
   for(const pet of pets){const ref=views.record(0x0c,16);for(let i=0;i<16;i+=4)views.pointers.add(0x0c+i);ref.field8=ref;ref.field4=ref;ref.fieldc=null;ref.field0=table;links.assign(ref,a);
-   try{const personality=virtual(pet,pet.execution.field0,0x2ec);use('learnNativeSurpriseBubble',(p,r)=>createNativePersonalityStartup(world).learn(p,r),personality,ref);}finally{if(ref.field4!==ref)links.detach(ref);}}
+   try{const personality=isNativeBreedVtable(pet.execution.field0)?pet.execution.field3d44:virtual(pet,pet.execution.field0,0x2ec);use('learnNativeSurpriseBubble',(p,r)=>createNativePersonalityStartup(world).learn(p,r),personality,ref);}finally{if(ref.field4!==ref)links.detach(ref);}}
  });}
  // Bubble Maker Host +8 10001fb0: whenever its strip runs out it pumps (UsedA) and, below 40
  // bubbles, blows one (selector 3) from 10 left/18 up at speed 7, angle PI + 0.1*(0..2);
@@ -294,6 +295,7 @@ export function createNativeSurprise(world,dispatch){
   if(slot===0x238)return a.execution.flag3bcc;if(slot===0x23c){a.execution.flag3bcc=Number(args[0])&255;return;}if(slot===0x44)return createNativeAlpoDrawPoint(a,world).forwardDirty(slot,...args);
   if(slot===0x22c){const r=args[0];grab(a,r.field0,r.field4,r.field8,r.fieldc);return r;}
   if(slot===0x210)return createNativeCaseDropTarget(world).children(a);
+  if(slot===0x290){const[out,speed,angle]=args;f64(a,0x3bd0,speed);f64(a,0x3bd8,angle);for(const o of[0x3be0,0x3be4,0x3be8,0x3bec])data(a).setInt32(o,0,true);const h=nativeRuntimeMemoryFor(out),b=h.bytes(out),d=new DataView(b.buffer,b.byteOffset,16);d.setFloat64(0,Math.cos(angle)*speed,true);d.setFloat64(8,Math.sin(angle)*speed,true);return out;} //the returned point is unused by the pump
   if(slot===0x2a8)return(k==='surprise'?presFoley:k==='surpriselid'?lidFoley:k==='bubblemaker'?makerFoley:bubbleFoley)(a,...args);
   if(slot===0x2e0)return resources(a);
   if(slot===0x2e4)return properties(a,...args);

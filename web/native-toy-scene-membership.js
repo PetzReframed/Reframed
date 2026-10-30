@@ -17,6 +17,7 @@ import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {NATIVE_UPDATE_INTERFACE_VTABLE} from './native-update-interface-construction.js';
 import {isNativeBreedHostVtable} from './native-breed-construction.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeActorStorage} from './native-actor-storage.js';
 import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
@@ -65,7 +66,7 @@ export function createNativeToySceneMembership(world){
  function invokeGeometry(owner,table,slot,...args){
    const state=owner.execution;
    if(world.invokeNativeToySceneVirtual!==undefined)return call('invokeNativeToySceneVirtual',owner,table,slot,...args);
-   if(slot===0x1ac&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return; //4ad580 RET4
+   if(slot===0x1ac&&(isNativeBreedVtable(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return; //4ad580 RET4 (MouseSprite 5b7124+1ac too: a toy a Mouse carries fixes its parent)
    if(isNativeEnchantedBoxTable(table)||nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)||isNativeFootprintTable(table)||isNativeCaseTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionBackgroundTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||nativeWeatherParticleKind(table)){
     if(slot===0x28)return {field0:state.field140,field4:state.field144,field8:state.field148,fieldc:state.field14c};
     if(slot===0x2c)return createNativeAlpoDrawPoint(owner,world).setDrawRect(...args);

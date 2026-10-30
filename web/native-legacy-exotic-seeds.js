@@ -23,9 +23,10 @@ export const nativeLegacyExoticSeedsModule=module=>NATIVE_LEGACY_EXOTIC_SEEDS.mo
 // Module tables 10005144 (Used), 10005150 (growth) and 1000515c (Planted):
 // one variety, stages 0..2, row variety*3+stage. Every named group exists in
 // both FLOWER_E1/E2 films. Timers 896+rand%112 (normal, rooting, drop and
-// restore) and 224+rand%56 (rushed). SetLive 1b70 never clears byte 3669.
+// restore) and 224+rand%56 (rushed); P4 Sprite_Seed 49d800 drew 112+rand%896
+// before the tail. SetLive 1b70 never clears byte 3669.
 // RunAlways 1600 also roots a seed whose parent is a toy of type 81 or 82.
-const PROFILE=Object.freeze({width:3,used:Object.freeze(['UsedAA','UsedAB','UsedAC']),bloom:Object.freeze(['BloomAA','UsedAB','UsedAC']),planted:Object.freeze(['PlantedAA','PlantedAB','PlantedAC']),grow:Object.freeze([896,112]),rush:Object.freeze([224,56]),live3669:false,pot:Object.freeze([81,82])});
+const PROFILE=Object.freeze({seedTimer:Object.freeze([112,896]),width:3,used:Object.freeze(['UsedAA','UsedAB','UsedAC']),bloom:Object.freeze(['BloomAA','UsedAB','UsedAC']),planted:Object.freeze(['PlantedAA','PlantedAB','PlantedAC']),grow:Object.freeze([896,112]),rush:Object.freeze([224,56]),live3669:false,pot:Object.freeze([81,82])});
 export const NATIVE_LEGACY_EXOTIC_SEED_PROFILE=PROFILE;
 export const nativeLegacySeedProfile=module=>nativeLegacyExoticSeedsModule(module)?PROFILE:null;
 export function createNativeLegacyExoticSeeds(world){

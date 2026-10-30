@@ -57,7 +57,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   }
   function optionsRows(parent,path,anchor){
    if(path!=='menu.options'||!optionsPanels)return;
-   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['debug',61201,'Debug Options...'],['cheat',61202,'Cheat Options...']]){
+   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['debug',61201,'Debug Options...'],['cheat',61202,'Cheat Options...'],['voice',61203,'Voice Commands...']]){
     const key=menuControlKey(path,text),command='command.'+id;
     if(typeof optionsPanels[kind]!=='function'||policy.hidden(key)||policy.hidden(command))continue;
     const allowed=()=>policy.allowed(path)&&policy.allowed(key)&&policy.allowed(command);

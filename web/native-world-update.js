@@ -266,7 +266,11 @@ export function createNativeWorldUpdate(shell, world) {
     updateAdmission();
     createNativePettingCursor(cursor, world).tickPettingCursor(
       object(call("getPettingCursorManager", cursor), "global663238"));
+    // Port addition (voice option only): Petz 4 DoDrawFrame 4ed2bd..4ed32f.
+    const voice = world.nativeVoiceRecognition;
+    if (voice) voice.beginFrame(shell);
     yield* updateWorldTask();
+    if (voice) voice.endFrame();
     if (byte(shell, "flag2c4") !== 0) {
       shell.flag2c4 = 0;
       const cursorManager = object(call("getPettingCursorManager", cursor), "global663238");

@@ -40,7 +40,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  let started=false;
  const helpViewer=createBrowserHelpViewer({container:workspace,load:async()=>{const r=await view.fetch('/api/native-help');if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();}});
  // Options > Frame Rate (port setting): the player's choice, else PETZ_FPS.
- const frameRate=createBrowserFrameRateSetting({storage:view.localStorage,defaultFps:uiConfiguration.fps??60});
+ const frameRate=createBrowserFrameRateSetting({storage:view.localStorage,defaultFps:uiConfiguration.fps??20});
  let phase='idle',application=null,error=null,audio=null,petStorage=null,storagePromise=null,saving=false,importing=false;
  let optionsPanels=null,helpContent=null;
  const picturePicker=createBrowserPicturePicker({container:doc.body});
@@ -49,7 +49,21 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   helpContent??=createBrowserHelpContentViewer({container:viewport,fetchImpl:(...args)=>view.fetch(...args)});
   void helpContent.open(item);
  }
+ // Options > Voice Commands (port addition, off by default). Its modules load
+ // only when the panel opens or the stored option is on (see startVoice).
+ let voice=null,voicePanel=null;
+ async function voiceController(){
+  if(!voice){const [{createBrowserVoiceCommands},{createBrowserVoicePanel}]=await Promise.all([import('./browser-voice-capture.js'),import('./browser-voice-panel.js')]);
+   voice??=createBrowserVoiceCommands({view,application});voicePanel??=createBrowserVoicePanel({container:viewport,voice});}
+  return voice;
+ }
+ const voiceAllowed=()=>availability.allowed('menu.options')&&availability.allowed('menu.options.voice_commands')&&availability.allowed('command.61203');
+ async function startVoice(){
+  if(!voiceAllowed())return;let stored=false;try{stored=JSON.parse(view.localStorage.getItem('petz-port.voice')??'null')?.enabled===true;}catch{}
+  if(stored)await (await voiceController()).enable();
+ }
  function requestOptions(kind){
+  if(kind==='voice'){if(phase==='playing'&&!saving&&!importing&&voiceAllowed())void voiceController().then(()=>voicePanel.open()).catch(reason=>view.console.error(reason));return;}
   if(phase!=='playing'||saving||importing||!['debug','sound','cheat'].includes(kind)||!availability.allowed('menu.options')||!availability.allowed('menu.options.'+kind+'_options')||!availability.allowed('command.'+({sound:61200,debug:61201,cheat:61202}[kind])))return;
   optionsPanels??=createBrowserOptionsPanels({container:viewport,frameRate:availability.hidden('menu.options.frame_rate')?null:{get fps(){return frameRate.fps;},hidden:value=>availability.hidden('command.'+(61000+value)),allowed:value=>availability.allowed('menu.options.frame_rate')&&(value===undefined||availability.allowed('command.'+(61000+value))),set:value=>{if(availability.allowed('menu.options.frame_rate')&&availability.allowed('command.'+(61000+value)))frameRate.set(value);}},
    sound:{snapshot:()=>application.soundOptions.snapshot(),apply:value=>application.soundOptions.apply(value)},
@@ -103,7 +117,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    else{const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:loaderProgress}),storage()]);
     loaderProgress({stage:'prepare'});await painted();application=await createBrowserNativeApplication({uiConfiguration,payload,petStorage,...owners});}
    if(phase==='failed')return;phase='initializing';showProgress('Starting native application…',true);if(application.runtime!=='worker')await painted();if(phase==='failed')return;const initialized=await application.initialize();if(phase==='failed')return;if(initialized!==true)throw Error('Application initialization did not succeed.');
-   application.start();if(phase==='failed')return;phase='playing';started=true;save.hidden=false;closeButton.hidden=false;status.hidden=true;awaitFirstUpdate();
+   application.start();if(phase==='failed')return;phase='playing';started=true;save.hidden=false;closeButton.hidden=false;status.hidden=true;awaitFirstUpdate();void startVoice().catch(reason=>view.console.error(reason));
   }catch(reason){failed(reason);}
  }
  async function savePets(){
@@ -117,7 +131,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!['playing','stopped'].includes(phase)||saving||importing){if(request){const reason=Error('Native Exit requires an available Application close boundary.');try{request.commands.fail(reason);}catch(error){failed(error);}}return false;}
   const previous=phase;phase='closing';controls();
   try{const closed=await application.close(request);if(!closed){phase=previous;return false;}
-   optionsPanels?.close();helpContent?.close();phase='closed';petStorage?.close();await audio.close();status.hidden=false;status.setAttribute('role','status');status.textContent='Game closed.';return true;
+   optionsPanels?.close();helpContent?.close();voicePanel?.close();voice?.dispose();phase='closed';petStorage?.close();await audio.close();status.hidden=false;status.setAttribute('role','status');status.textContent='Game closed.';return true;
   }catch(reason){failed(reason);return false;}
   finally{controls();}
  }

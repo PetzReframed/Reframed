@@ -31,6 +31,7 @@ import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
 import {createNativeSoundStartup} from './native-sound-startup.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {NATIVE_LEGACY_EXOTIC_SEEDS} from './native-legacy-exotic-seeds.js';
+import {NATIVE_LEGACY_SUNFLOWER_SEEDS as sunflower} from './native-legacy-sunflower-seeds.js';
 
 // Sprite_TBox 4a28b0..4a4f50 (tables 5b46a4/5b4670/5b4660/5b4650) and the
 // Sprite_Trea it dispenses, 4a4870..4a49fb (tables 5b4350/5b431c/5b430c/5b42fc),
@@ -85,6 +86,9 @@ const MODULES=Object.freeze({
  // 15/36 and compares P4's g_Case pointer directly. Flower +2e0 1210 loads the converted
  // .spr artwork named by its original .flm paths, with module tables 37bc/379c.
  ...Object.fromEntries(NATIVE_LEGACY_EXOTIC_SEEDS.modules.map(m=>[m.container,{box:seedBox,seed:true,...m.art,films:NATIVE_LEGACY_EXOTIC_SEEDS.films,inner:NATIVE_LEGACY_EXOTIC_SEEDS.inner,directCase:true,legacy:true}])),
+ // Sunflower Seeds (P3): EXE Sprite_SBox 4fc530.. with P5 semantics (inner 15/20; FixRects
+ // 4fc860 compares g_Case directly); module 1390/1490/17b0 and seed art 1150.
+ [sunflower.container]:{box:seedBox,seed:true,...sunflower.art,films:sunflower.films,inner:sunflower.inner,directCase:true,legacy:true},
  // Flowers.toy's Sprite_BFly_X1 (+2e0 10001440) builds its filmstrip with the module tables 58d0/58ac.
  'Toyz/Flowers.toy':{butterfly:true,films:[0x58d0,0x58ac]},
 });

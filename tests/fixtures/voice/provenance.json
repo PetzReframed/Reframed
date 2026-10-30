@@ -1,0 +1,86 @@
+{
+ "generator": "tools/generate_voice_fixtures.mjs",
+ "engine": "@moonshine-ai/moonshine-wasm 0.1.5 TextToSpeech (MIT)",
+ "voices": "Kokoro-82M v1.0 (Apache-2.0, hexgrad/Kokoro-82M) as packaged by Moonshine; English G2P: CMUdict-derived lexicon (BSD-style) and Moonshine OOV model",
+ "assetSource": "https://download.moonshine.ai/tts/",
+ "assets": {
+  "en_us/dict_filtered_heteronyms.tsv": "8fb0fa0e3ce1a74b864f03c06ace015257660fa2116c6157d11061f4e35bb6b7",
+  "en_us/g2p-config.json": "f10e652b28c49edd90a94ceb139b94d2368de5814650d81289fcb985fe1ca0f5",
+  "en_us/oov/model.ort": "ef8d07a0577a07617fabf5282d80d680e4e17ad07a763e7e3748417f94554d94",
+  "en_us/oov/onnx-config.json": "60a7cf2592ae66702f56e4368a8614e72235eef89205de96f4cf6bace96c5692",
+  "kokoro/config.json": "5abb01e2403b072bf03d04fde160443e209d7a0dad49a423be15196b9b43c17f",
+  "kokoro/decoder.model.ort": "1deaf4c42124a9034e325cf6057ebe58f80f429af68401c573c519a3dd7e56bd",
+  "kokoro/decoder.weights.ort": "80272c16d48026641ee0971252be2a3e24ae0bea75a35ad1a822c124cb3a266e",
+  "kokoro/prosody.model.ort": "e4f83bf18d786ab8c9cd2ad21e326021b9d7d5fe776458755e075c8574ff876a",
+  "kokoro/prosody.weights.ort": "7ead0eed0498a6b8f7abebb7c9bc2867293c5d7cbb71d2bdf442b7ba48ae77e7",
+  "kokoro/voices/af_heart.kokorovoice": "908e14de5b4709da55562129164e618f5d135fcc34dac419e0c3de5189b72d2c",
+  "kokoro/voices/am_michael.kokorovoice": "5656ad6770d9cce2bddf6c0d0446569151555a7d284971fe3cd763f4f74f726f"
+ },
+ "format": "16 kHz mono PCM16, 0.5 s silence before and 1 s after the speech",
+ "clips": [
+  {
+   "file": "sit-down.wav",
+   "voice": "kokoro_af_heart",
+   "text": "Sit down.",
+   "sha256": "e625b70439ba76c65401992b81fac08c01484f256dd058a7ea8f0efc7fe9a92e"
+  },
+  {
+   "file": "good-boy.wav",
+   "voice": "kokoro_am_michael",
+   "text": "Good boy!",
+   "sha256": "d8d5afac0c5bf760f1746d9e0f2d0964266dbd3ac0b422057f8cda706fa25f11"
+  },
+  {
+   "file": "no.wav",
+   "voice": "kokoro_am_michael",
+   "text": "No!",
+   "sha256": "1f1466c6dd4da0efdbff7331f3c7194efda6d34a6e0547b36f82000c683afa56"
+  },
+  {
+   "file": "come-here.wav",
+   "voice": "kokoro_af_heart",
+   "text": "Come here.",
+   "sha256": "cdf1fc586647a0cd02f8fd6c9be70f8d22dd752a54d7d0292e1bbe3262794355"
+  },
+  {
+   "file": "roll-over.wav",
+   "voice": "kokoro_af_heart",
+   "text": "Roll over.",
+   "sha256": "1a2a66df6e9b457f655dcdd05cb5f1885532149deead5d0bfe1bccc972e70ae8"
+  },
+  {
+   "file": "get-the-ball.wav",
+   "voice": "kokoro_am_michael",
+   "text": "Get the ball.",
+   "sha256": "c89266b9cb80be13e272e8cea3dc0c5cf890fe229fa0f00acfdc1d481e5f826c"
+  },
+  {
+   "file": "name.wav",
+   "voice": "kokoro_af_heart",
+   "text": "Pouncer!",
+   "sha256": "7e73fa542915814c11aadad9222c51859377486d5aa63607a6a976c6c24d208f"
+  },
+  {
+   "file": "name-sit-down.wav",
+   "voice": "kokoro_am_michael",
+   "text": "Pouncer, sit down.",
+   "sha256": "5b33cd70b92084e9ffe7a02a88309e7eb0029e4d103c97e976e0b8dacd0b57cf"
+  },
+  {
+   "file": "chatter.wav",
+   "voice": "kokoro_af_heart",
+   "text": "The weather is nice today.",
+   "sha256": "1e7f710bfa6688720d163d97b36e3734cb3c143633d610f0bf3cc765006faa4d"
+  },
+  {
+   "file": "silence.wav",
+   "generated": "3 s of digital silence",
+   "sha256": "d303811b8c84619667cd0501342f84ec6cbe69f7aa3856dcf52fabda374c92b8"
+  },
+  {
+   "file": "noise.wav",
+   "generated": "3 s of seeded uniform noise at 0.3 amplitude",
+   "sha256": "f7504577dd40f9c8af1390c5f559f1b1cd9ccc8cc047017e5e94d0eff48e3480"
+  }
+ ]
+}

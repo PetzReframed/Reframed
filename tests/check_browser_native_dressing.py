@@ -12,7 +12,7 @@ mouse input:
    and textured from the garment, and the garment sprite deleted. Then it does the same with a
    Sprite_Clot_More garment (a hat first; 496fa0, its own Clothes model dressed by InitToy
    4971c0): the cat must wear one added row bound to its Ballz.
-2. Save pets, stop, reload the page in the same context, start again and travel back to the
+2. Save pets, reload the page abruptly in the same context, start again and travel back to the
    Salon: the cat must still wear both (the saved descriptor slots, 429e00).
 3. It presses a worn ball of the hat, then of the sweater (the pet input phase 4d2860 ->
    Clothing::RemoveItemFromPet 42a650, its added branch 42a80a for the hat): each comes off and
@@ -27,13 +27,20 @@ check_browser_native_adoption_flow.adopt) until one wears the breed's pink bow (
 Clothing] row of its LnZ), admits her from the Case, travels to the Salon and clicks the bow off:
 the added row is gone and a Pink Bow garment is on the cursor, which the shelves then delete.
 
+5. It closes the game: no native heap, stack or audio owner may remain.
+
+--candidate serves the private every-garment bundle (tests/prepare_native_garment_candidate.py)
+with its module overlays; --flat NAME and --more NAME choose the two garments (module file stems),
+the closet scrolling to them with real presses of its buttons; --pet PATH imports another saved pet
+(a dog, say) in place of the test cat.
+
 --runtime main pins the main-thread runtime (the default is the worker)."""
 import argparse, json, re, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets, ASSET_ROOT
 from petz.server import handler_for, PetzHTTPServer
-from tests.native_application_context import native, stop_application
+from tests.native_application_context import native
 from tests.native_case_admission_browser import admit_native_case_pet
 from tests.check_browser_native_goto import SAVED_PET, PET, AREA, SNAPSHOT, travel
 
@@ -42,10 +49,12 @@ PAGE = "const shell=R.owners.world.getShlGlobals(),client=R.owners.windows.clien
 # The closet's visible cells (5 columns of 3; row = 3*scroll + cell) with each row's module path.
 CLOSET = """async R=>{const {nativeLoadInfoRows}=await import('/native-breed-load-info.js');""" + PAGE + """
  const {world,heap}=R.owners,c=world.global66ab98.execution,text=b=>{const e=b.indexOf(0);return String.fromCharCode(...b.subarray(0,e<0?b.length:e));},rows=nativeLoadInfoRows(c.field3ca4.field0);
- const cells=[];for(let i=0;i<c.field3d00.field4;i++){const row=c.field3cf4*c.field3ccc+i,b=heap.bytes(c.field3d00.field0,i*16,16),d=new DataView(b.buffer,b.byteOffset,16),r=[0,4,8,12].map(o=>d.getInt32(o,true));
-  if(row<0||row>=c.field3ca4.field4)continue;cells.push({cell:i,row,path:text(rows[row].field202),rect:r,point:page((r[0]+r[2])/2,(r[1]+r[3])/2)});}
- const inv=[c.field3cd0.field0,c.field3cd0.field4,c.field3cd0.field8,c.field3cd0.fieldc];
- return{cells,inventory:inv,inventoryPoint:page((inv[0]+inv[2])/2,(inv[1]+inv[3])/2),cooldowns:[...Array(15).keys()].map(i=>new DataView(heap.bytes(c.field3d0c.field0).buffer,heap.bytes(c.field3d0c.field0).byteOffset).getInt32(i*4,true))};}"""
+ // A press counts only inside the shelves' ToysA rectangle (+3cd0) as well as the cell: the outer
+ // columns centre on its edges, so press the part of a cell inside it.
+ const inv=[c.field3cd0.field0,c.field3cd0.field4,c.field3cd0.field8,c.field3cd0.fieldc],cells=[];for(let i=0;i<c.field3d00.field4;i++){const row=c.field3cf4*c.field3ccc+i,b=heap.bytes(c.field3d00.field0,i*16,16),d=new DataView(b.buffer,b.byteOffset,16),r=[0,4,8,12].map(o=>d.getInt32(o,true));
+  if(row<0||row>=c.field3ca4.field4)continue;cells.push({cell:i,row,path:text(rows[row].field202),rect:r,point:page((Math.max(r[0],inv[0])+Math.min(r[2],inv[2]))/2,(r[1]+r[3])/2)});}
+ const button=r=>page((r.field0+r.field8)/2,(r.field4+r.fieldc)/2);
+ return{cells,scroll:c.field3ccc,paths:rows.slice(0,c.field3ca4.field4).map(r=>text(r.field202)),buttons:[button(c.field3c60),button(c.field3c70)],inventory:inv,inventoryPoint:page((inv[0]+inv[2])/2,(inv[1]+inv[3])/2),cooldowns:[...Array(15).keys()].map(i=>new DataView(heap.bytes(c.field3d0c.field0).buffer,heap.bytes(c.field3d0c.field0).byteOffset).getInt32(i*4,true))};}"""
 # The pet (the one with a registry id in 3000..3999, the saved cat 3004): its rectangle, its worn clothing (flat rows: bound, masked balls
 # textured from the garment) and the garments (Clothes modules) the manager holds.
 WORN = """async R=>{const {createNativeLnzClothingConstruction,nativeLnzClothingAllocationView,nativeLnzClothingPointerView}=await import('/native-lnz-clothing-construction.js');""" + PAGE + """
@@ -76,7 +85,52 @@ WORN = """async R=>{const {createNativeLnzClothingConstruction,nativeLnzClothing
 HELD = "R=>{" + PAGE + "const {world,manager}=R.owners,g=manager.actors.slice(0,manager.actorCount).find(a=>{try{return a&&a.execution.field0?.module?.container?.startsWith('Clothes/')&&a.execution.field3c38===world.global66a338;}catch(e){return false;}});if(!g)return null;const s=g.execution;return page(Math.trunc((s.field140+s.field148)/2),Math.trunc((s.field144+s.field14c)/2));}"
 
 
-def run(browser, origin, runtime, screenshot=None):
+# The Case's empty pet slot in page coordinates (as native_case_admission_browser reads it).
+CASE_SLOT = "R=>{const {world,heap,windows}=R.owners,actor=world.global66ab54,s=actor.execution,shell=world.getShlGlobals(),index=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(index===undefined)return null;const b=heap.bytes(actor,0x3c74+index*16,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();return{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight};}"
+
+
+def admit_any(page, poll):
+    """Admit the imported pet, whatever its registry ID: press the Case's empty slot and choose the
+    first enabled pet row (3000..3999) of its menu."""
+    slot = native(page, CASE_SLOT)
+    if not slot: return
+    page.mouse.move(slot['x'], slot['y']); page.mouse.down(); page.wait_for_timeout(150); page.mouse.up()
+    poll("()=>document.querySelector('[data-native-popup=true]')!==null")
+    commands = page.locator('[data-native-popup="true"] [data-command-id]')
+    for i in range(commands.count()):
+        c = commands.nth(i)
+        if 3000 <= int(c.get_attribute('data-command-id') or 0) <= 3999 and c.is_enabled(): c.click(); return
+    page.keyboard.press('Escape')
+
+
+def module_of(path):
+    return path.replace('\\', '/').split('Resource/')[-1]
+
+
+def scroll_to(page, ticks, name):
+    """The closet cell of the garment named name (its module file's stem), scrolling the closet with
+    real presses of its buttons (ButtA left, ButtB right, every fourth update while held) until its
+    column is in view."""
+    closet = native(page, CLOSET)
+    rows = [module_of(path) for path in closet['paths']]
+    assert 'Clothes/' + name + '.clo' in rows, (name, rows)
+    row = rows.index('Clothes/' + name + '.clo')
+    target = max(-3, min(row // 3 - 2, len(rows) // 3 - 1))
+    for _ in range(40):
+        closet = native(page, CLOSET)
+        cell = next((c for c in closet['cells'] if module_of(c['path']) == 'Clothes/' + name + '.clo'), None)
+        if cell: return cell
+        button = closet['buttons'][0 if closet['scroll'] > target else 1]
+        page.mouse.move(button['x'], button['y']); page.mouse.down()
+        for _ in range(400):
+            ticks(1)
+            now = native(page, CLOSET)['scroll']
+            if (now - target) * (closet['scroll'] - target) <= 0: break
+        page.mouse.up(); ticks(2)
+    raise AssertionError({'closet': native(page, CLOSET), 'name': name})
+
+
+def run(browser, origin, runtime, screenshot=None, flat_name=None, more_name=None, pet=SAVED_PET):
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     out = {}
     try:
@@ -102,7 +156,7 @@ def run(browser, origin, runtime, screenshot=None):
             page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
             page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
             if import_pet:
-                page.locator('input[type=file]').set_input_files(SAVED_PET)
+                page.locator('input[type=file]').set_input_files(pet)
                 page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
             page.get_by_role('button', name='Run', exact=True).click()
             intro, until = [], time.monotonic() + 240
@@ -124,10 +178,10 @@ def run(browser, origin, runtime, screenshot=None):
                 travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
             admissions, until = 0, time.monotonic() + 300
             while True:
-                pets = native(page, PET)
+                pets = native(page, PET if pet == SAVED_PET else PET.replace('===3004', '>=3000&&(a.execution.field3694&65535)<4000'))
                 if len(pets) == 1 and pets[0]['inCurrentArea'] and pets[0]['state'] not in (13, 15, 16): break
                 if time.monotonic() > until: raise AssertionError({'pet': pets, 'area': native(page, AREA)})
-                if not pets and admissions < 3: admit_native_case_pet(page, poll); admissions += 1
+                if not pets and admissions < 3: (admit_native_case_pet(page, poll) if pet == SAVED_PET else admit_any(page, poll)); admissions += 1
                 page.wait_for_timeout(200)
             travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Salon')
             ticks(40)
@@ -159,11 +213,13 @@ def run(browser, origin, runtime, screenshot=None):
             ticks(settle); page.mouse.up(); ticks(settle)
 
         def sweater():
+            if flat_name: return scroll_to(page, ticks, flat_name)
             cells = native(page, CLOSET)
             return next(c for c in cells['cells'] if re.search(r'/(Red|Pink|Gray|Orange|Maroon|Plaid) Sweater\.clo$', c['path'].replace('\\', '/')))
 
         def more():
             # A visible Sprite_Clot_More garment, hats first.
+            if more_name: return scroll_to(page, ticks, more_name)
             cells = native(page, CLOSET)['cells']
             for name in ('Sphinx Hat ArabHost', 'Pink Bow', 'Sphinx Beard ArabHost', 'Jones Knife ArabHost'):
                 cell = next((c for c in cells if c['path'].replace('\\', '/').endswith('/' + name + '.clo')), None)
@@ -223,10 +279,9 @@ def run(browser, origin, runtime, screenshot=None):
         added = out['hatted']['pet']['added']
         assert len(added) == 1 and added[0]['bound'] and added[0]['balls'] and added[0]['file'].replace('\\', '/').endswith(hat['path'].replace('\\', '/').split('/')[-1]), out
         assert len(out['hatted']['pet']['flat']) == 1 and all(g['deleted'] for g in out['hatted']['garments']), out
-        # 2. Save, reload and look again.
+        # 2. Save, then refresh the page abruptly (the Application still running) and look again.
         page.get_by_role('button', name='Save pets', exact=True).click()
         poll("()=>[...document.querySelectorAll('[role=status],[role=alert]')].some(e=>!e.hidden&&/Saved [1-9][0-9]* pets? in this browser\\./.test(e.textContent))")
-        stop_application(page)
         start(False)
         out['reloaded'] = native(page, WORN)
         flat = out['reloaded']['pet']['flat']
@@ -235,10 +290,20 @@ def run(browser, origin, runtime, screenshot=None):
         assert len(added) == 1 and added[0]['bound'] and added[0]['file'] == out['hatted']['pet']['added'][0]['file'], out
         # 3. Undress: the hat first (RemoveItemFromPet's added branch 42a80a), then the sweater;
         # each comes off onto the cursor and is thrown back on the shelves.
+        # The press takes the frontmost ball, which can be a sweater ball in front of the hat: then
+        # the sweater comes off first. Either way each press takes off exactly the garment the
+        # cursor then holds.
         shelves = native(page, CLOSET)['inventoryPoint']
+        worn = lambda state: sorted(r['file'] for k in ('flat', 'added') for r in state['pet'][k])
+        before = worn(out['reloaded'])
         out['unhatted'] = undress('added', shelves, 'hat')
-        assert out['hatOff']['pet']['added'] == [] and len(out['unhatted']['pet']['flat']) == 1, out
-        out['undressed'] = undress('flat', shelves, 'sweater')
+        off = [f for f in before if f not in worn(out['hatOff'])]
+        held = [g['module'] for g in out['hatOff']['garments'] if g['held']]
+        assert len(off) == 1 and len(worn(out['hatOff'])) == 1 and held == [module_of(off[0])], out
+        out['undressed'] = undress('added' if out['unhatted']['pet']['added'] else 'flat', shelves, 'sweater')
+        off = [f for f in worn(out['unhatted']) if f not in worn(out['sweaterOff'])]
+        held = [g['module'] for g in out['sweaterOff']['garments'] if g['held']]
+        assert len(off) == 1 and held == [module_of(off[0])], out
         assert out['undressed']['pet']['flat'] == [] and out['undressed']['pet']['added'] == [], out
         assert all(g['deleted'] for g in out['undressed']['garments']), out
         # 4. Take it again, drop it on the floor and run Options > Cleanup.
@@ -264,6 +329,17 @@ def run(browser, origin, runtime, screenshot=None):
         ticks(20)
         out['afterCleanup'] = native(page, WORN)
         assert not [g for g in out['afterCleanup']['garments'] if g['deleted'] == 0], out
+        # 5. Close the game: no native owner may remain.
+        page.get_by_role('button', name='Close game', exact=True).click(); until = time.monotonic() + 180
+        while page.evaluate('entryModule.applicationSession.snapshot().phase') != 'closed':
+            state = page.evaluate(SNAPSHOT)
+            if state['error'] or errors: raise RuntimeError(state['error'] or '\n'.join(errors))
+            alert = page.get_by_role('alertdialog')
+            if alert.count(): alert.get_by_role('button', name='Yes', exact=True).click()
+            assert time.monotonic() < until, 'Close timeout'; page.wait_for_timeout(100)
+        closed = page.evaluate('entryModule.applicationSession.snapshot().application')
+        assert all(v == 0 for v in closed['heap'].values()) and closed['stack'] == {'frames': 0, 'bytes': 0} and closed['audio'] == {'interfaces': 0, 'comInitializations': 0}, closed
+        out['closed'] = closed
         assert not errors, errors
         return out
     finally:
@@ -325,11 +401,23 @@ def main():
     parser.add_argument('--assets-dir', type=Path, default=ASSET_ROOT)
     parser.add_argument('--screenshot', type=Path, help='save a page screenshot of the cat in the sweater and the More garment')
     parser.add_argument('--bow', action='store_true', help='click a breed bow off an adopted Chinchilla Persian')
+    parser.add_argument('--candidate', action='store_true', help='serve the private every-garment bundle (tests/prepare_native_garment_candidate.py)')
+    parser.add_argument('--flat', help='the flat garment to wear (its module file stem; the closet scrolls to it)')
+    parser.add_argument('--more', help='the Sprite_Clot_More garment to wear (its module file stem)')
+    parser.add_argument('--pet', default=SAVED_PET, help='the saved pet to import and dress (default: the saved test male cat)')
     args = parser.parse_args()
-    base = handler_for(load_project_assets(args.assets_dir), application_bundle_root=args.assets_dir / 'native-application', runtime_config={'hidden': [], 'disabled': [], 'skipPregame': args.bow})
+    overlays, bundle = {}, args.assets_dir / 'native-application'
+    if args.candidate:
+        from tests.prepare_native_garment_candidate import DEFAULT_DESTINATION, saved_overlays
+        overlays, bundle = saved_overlays(), DEFAULT_DESTINATION
+    base = handler_for(load_project_assets(args.assets_dir), application_bundle_root=bundle, runtime_config={'hidden': [], 'disabled': [], 'skipPregame': args.bow})
 
     class Handler(base):
         def log_message(self, *a): pass
+
+        def do_GET(self):
+            if self.path in overlays: self.send_data(200, overlays[self.path], 'text/javascript; charset=utf-8'); return
+            super().do_GET()
 
     server = PetzHTTPServer(('127.0.0.1', 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -338,7 +426,7 @@ def main():
             browser = playwright.chromium.launch(channel='msedge', headless=True)
             try:
                 origin = f'http://127.0.0.1:{server.server_port}'
-                print(json.dumps(bow(browser, origin, args.runtime) if args.bow else run(browser, origin, args.runtime, args.screenshot), indent=1))
+                print(json.dumps(bow(browser, origin, args.runtime) if args.bow else run(browser, origin, args.runtime, args.screenshot, args.flat, args.more, args.pet), indent=1))
             finally:
                 browser.close()
     finally:

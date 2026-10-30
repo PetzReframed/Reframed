@@ -15,7 +15,7 @@ from petz.native_font_transport import load_native_font_packet
 FORMAT = 'petz-native-application-v1'
 # Packets whose resource loaders accept transported bytes in place of their
 # canonical base64 `encoded` text (web/native-base64.js).
-BYTE_KEYS = frozenset({'breeds', 'case', 'family', 'adoption', 'nursery', 'kitchen', 'arabia', 'backYard', 'asianTemple', 'fantasyCastle', 'beach', 'salon', 'hauntedMansion', 'southSeas', 'snowScene', 'circus', 'miniGames', 'garments', 'enchantedBox', 'familyToys',
+BYTE_KEYS = frozenset({'breeds', 'case', 'family', 'adoption', 'nursery', 'kitchen', 'arabia', 'backYard', 'asianTemple', 'fantasyCastle', 'beach', 'salon', 'hauntedMansion', 'southSeas', 'snowScene', 'circus', 'miniGames', 'garments', 'enchantedBox', 'wildWest', 'familyToys',
                        'adoptionToys', 'sounds', 'files', 'gotoIcons', 'intro', 'editor', 'suitcase',
                        'mouse', 'clothes'})
 

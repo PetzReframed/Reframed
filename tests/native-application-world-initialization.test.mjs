@@ -12,3 +12,11 @@ test('global actor query consumes live vector backing and count, then saves each
  f.api.initialize(f.controller);const last=f.events.filter(e=>e[0]==='virtual').at(-1),actor=f.heap.readPointer(f.world.global66a85c,0);
  assert.equal(last[1],actor.execution.field3430);assert.equal(last[3],0x10);assert.equal(last[4],1);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+
+test('accepted Host saving compares the AlpoSprite cast by native address, not JavaScript view identity',async()=>{
+ // 4f21e0 calls each registry Host's slot 0x10 (Wild West Pump: Host::SaveToyz 4c18d0). A cast may project a new view of the same allocation.
+ const{createNativeActorStorage}=await import('../web/native-actor-storage.js');
+ for(const same of[true,false]){const f=fixture();f.world.global66a7c4=0;delete f.world.invokeNativeApplicationWorldVirtual;f.world.isNativeSceneActorUnavailable=()=>false;const raw=f.world.allocateNativePetConstruction(0x3c84),other=f.world.allocateNativePetConstruction(0x3c84);f.heap.bytes(raw).fill(0);f.heap.bytes(other).fill(0);const actor=createNativeActorStorage(f.heap,raw);actor.execution.flag1c8=0;f.world.global66a85c=f.world.allocateNativePetConstruction(4);f.heap.writePointer(f.world.global66a85c,0,raw);f.world.global66a860=1;assert.equal(f.heap.readPointer(f.world.global66a85c,0),raw);assert.notEqual(raw,actor);
+  const reached=Object.assign(Error('Host::SaveToyz reached'),{nativeCode:9});f.world.castNativeHost=(a,host,type)=>{assert.equal(type,'AlpoSprite');assert.equal(f.heap.token(a),f.heap.token(raw));return createNativeActorStorage(f.heap,same?raw:other);};f.world.getNativeHostSaveStackBytes=()=>{throw reached;};
+  if(same)assert.throws(()=>f.api.initialize(f.controller),e=>e===reached);else assert.throws(()=>f.api.initialize(f.controller),/canonical actor Host saving/);}
+});

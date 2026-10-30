@@ -87,7 +87,7 @@ def run(browser,origin,runtime):
    for _ in range(8):wait(5);samples.append({'can':can(),'seed':seed()})
    drop(750,360)
    assert any(x['can']['pouring']for x in samples),samples
-   assert any(x['seed']['rush']>0 for x in samples),samples
+   assert any(x['seed']['rush']>0 or x['seed']['stage']==0 for x in samples),samples # SetRush is min(n,stage): a plant already rushed to maturity by a neighbour's pour keeps 0
    return samples
   grown=[]
   for ordinal,name in enumerate(NAMES):
@@ -132,7 +132,7 @@ def run(browser,origin,runtime):
   wait(40);mature=[s for s in state()['seeds']if any(s['module']==o['module']and s['id']==o['id']for o in grown)]
   for s in mature:
    assert s['live']and s['stage']==0 and s['percent']==100 and s['rect'][2]>s['rect'][0]and s['rect'][3]>s['rect'][1],s
-   assert s['variety']==0 and s['group']=='BloomAA',s
+   assert s['variety']==0 and s['group']in('BloomAA','UsedAA'),s # growth BloomAA, or the original Used group when the can waters a mature plant
   result['mature']=mature;progress('exotic-restored-maturity-accepted',seeds=mature)
   page.get_by_role('button',name='Close game',exact=True).click()
   until=time.monotonic()+180

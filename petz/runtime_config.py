@@ -49,7 +49,7 @@ def load_runtime_config(path=ENV_PATH, environ=None):
     interpolation = values.get('PETZ_FRAME_INTERPOLATION', 'pose').lower()
     if interpolation not in FRAME_INTERPOLATION:
         raise ValueError('PETZ_FRAME_INTERPOLATION must be pose, translation or off')
-    fps = values.get('PETZ_FPS', '60').strip()
+    fps = values.get('PETZ_FPS', '20').strip()
     if fps not in ('20', '40', '60'):
         raise ValueError('PETZ_FPS must be 20, 40 or 60')
     return {'hidden': controls('PETZ_UI_HIDDEN'), 'disabled': controls('PETZ_UI_DISABLED'),

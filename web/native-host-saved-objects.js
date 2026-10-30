@@ -23,6 +23,7 @@ import {NATIVE_AREA_TABLES} from './native-area-construction.js';
 import {createNativeSpriteHole} from './native-sprite-hole.js';
 import {createNativeSpriteTreatBox} from './native-sprite-treat-box.js';
 import {createNativeSpriteBask} from './native-sprite-bask.js';
+import {createNativeSurprise} from './native-surprise.js';
 
 // Complete Host::Load4c15d0..4c18ce. A saved row is AlpoInfo0x2b4;
 // the automatic vector owns bytes only, never the restored child actors.
@@ -45,6 +46,7 @@ export function createNativeHostSavedObjects(world){
  function parent(host,actor){const table=host.field0;if(world.invokeNativeHostLoadParentVirtual!==undefined)return call('invokeNativeHostLoadParentVirtual',host,table,0x14,actor,0);if(isNativeKitchenCabinetHostTable(table))return createNativeKitchenCabinet(world).invokeHost(host,table,0x14,actor,0);
   if(isNativeCircusWagonHostTable(table))return createNativeCircusWagonShelves(world).invokeHost(host,table,0x14,actor,0);
   const kind=nativeFamilyRoomToyHostKind(table);if(kind==='paintcan'){const h=nativeRuntimeMemoryFor(host);return createNativePaintCan(world,createNativeToyUpdateVirtuals(world)).moveInside(createNativeActorStorage(h,h.owner(host)),actor,0);}if(kind==='vase'){const h=nativeRuntimeMemoryFor(host);return createNativeMarbleVase(world).moveInside(createNativeActorStorage(h,h.owner(host)),actor,0);}if(kind==='xmasbox'){const h=nativeRuntimeMemoryFor(host);return createNativeXmasBox(world,createNativeToyUpdateVirtuals(world)).moveInside(createNativeActorStorage(h,h.owner(host)),actor,0);}if(kind==='coalbag'){const h=nativeRuntimeMemoryFor(host);return createNativeCoalBag(world).moveInside(createNativeActorStorage(h,h.owner(host)),actor,0);}if(kind==='tbox'||kind==='bask'){const heap=nativeRuntimeMemoryFor(host),owner=createNativeActorStorage(heap,heap.owner(host));return(kind==='tbox'?createNativeSpriteTreatBox(world):createNativeSpriteBask(world)).moveInside(owner,actor,0);}
+  if(kind==='surprise'){const h=nativeRuntimeMemoryFor(host);return createNativeSurprise(world,createNativeToyUpdateVirtuals(world)).moveInside(createNativeActorStorage(h,h.owner(host)),actor,0);} //Sprite_Pres Host+14 4a1050
   // Remaining known Area and toy Host tables inherit4c1c60 (Chest's wrapper is identical).
   if(inheritedHost(table)||castNativeStartupArea(host,world)!==null){createNativeSceneMembership(world).moveToArea(world.global66a810,actor,host,-1);return 1;}fail('restored parent Host +14');
  }

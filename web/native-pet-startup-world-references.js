@@ -14,6 +14,7 @@ import { NATIVE_UPDATE_INTERFACE_VTABLE } from './native-update-interface-constr
 import { NATIVE_CURSOR_TABLES } from './native-cursor-construction.js';
 import {NATIVE_LAIR_TABLES} from './native-family-room-lair.js';
 import {nativeFamilyRoomToyHostKind} from './native-family-room-toy-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js'; // MouseSprite Host 5b70f0: RTTI has Host at +3430 and no Area, so a carried toy's Clip4a83a0 stops.
 
 const fail = name => { throw new Error(`Native startup world references require ${name}.`); };
 const record = value => { if (!value || typeof value !== 'object') fail('live record'); return value; };
@@ -31,7 +32,7 @@ export function castNativeStartupArea(host, world) {
   if (nil(host)) return null;
   const table = record(host).field0;
   if (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib || table === NATIVE_DOWNLOAD_AREA_TABLES.root || isNativeAdoptionAreaTable(table) || (isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))) || isNativeEditorAreaTable(table)) return host;
-  if (isNativeBreedHostVtable(table) || table === NATIVE_UPDATE_INTERFACE_VTABLE || table === NATIVE_CURSOR_TABLES.update || table===NATIVE_DOOR_TABLES.update || table===NATIVE_CASE_TABLES.host || table===NATIVE_LAIR_TABLES.host || table?.address===0x5b000c || table?.address===0x5b9e64) return null; // 0x5b000c: Sprite_Hole Host; 0x5b9e64: Sprite_Adpt Host (the Adoption Door's parent)
+  if (isNativeBreedHostVtable(table) || table === NATIVE_UPDATE_INTERFACE_VTABLE || table === NATIVE_CURSOR_TABLES.update || table===NATIVE_DOOR_TABLES.update || table===NATIVE_CASE_TABLES.host || table===NATIVE_LAIR_TABLES.host || table===NATIVE_MOUSE_SPRITE_TABLES.host || table?.address===0x5b000c || table?.address===0x5b9e64) return null; // 0x5b000c: Sprite_Hole Host; 0x5b9e64: Sprite_Adpt Host (the Adoption Door's parent)
   if (['jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','xmastree','xmasbox','xmasornament','xmaslight','medicine','dogbed','skateboard','carpet','tbox','chest','coalbag','coal','bask','easterbasket','easteregg','danc','surprise','surpriselid','bubblemaker','bubble'].includes(nativeFamilyRoomToyHostKind(table))) return null; // Toy containers, including Sprite_Bask, inherit Host without Area.
   if (isNativeKitchenCabinetHostTable(table) || nativeKitchenPropHostKind(table)) return null; // Kitchen Sprite_Cabn and window/sink Hosts are sprites, not Areas
   if (typeof world.castNativeAreaHost !== 'function') fail('castNativeAreaHost for unknown Host RTTI');

@@ -59,3 +59,10 @@ test('the Hair Ball spawn (action411, event3) reaches the native toy loader',()=
  f.world.loadNativeHostToyDownload=(type,path)=>{throw Error(`load ${type} ${path}`);};
  assert.throws(()=>f.api.execute12(f.actor,0,0),/load 2 \\Resource\\Toyz\\Hair Ball\.toy/);
 });
+
+test('the Hair Ball count query asks each live area candidate +68/+18c through the shared candidate dispatcher',()=>{
+ // 4ca170 calls the candidate's XSprite::GetShouldIBeDeleted (+68) and AlpoSprite::GetAdjValue (+18c); the browser world has no global hook.
+ const f=fixture();f.s.field4b30=411;f.s.field3068=1<<3;const toy=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x3c6c)),rows=f.world.allocateNativePetConstruction(4);toy.execution.field0={address:0x5b88c0};toy.execution.flag1c8=0;toy.execution.field3ae0=17;f.heap.writePointer(rows,0,toy);f.world.global66a820={field110:rows,field114:1};
+ f.world.loadNativeHostToyDownload=(type,path)=>{throw Error(`load ${type} ${path}`);};
+ assert.throws(()=>f.api.execute12(f.actor,0,0),/load 2 \\Resource\\Toyz\\Hair Ball\.toy/);
+});

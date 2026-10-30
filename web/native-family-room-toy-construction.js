@@ -49,6 +49,7 @@ import {createNativeMusicBox} from './native-music-box.js';
 import {createNativeSpriteSeed} from './native-sprite-seed.js';
 import {createNativeCarrotSeed} from './native-carrot-seed.js';
 import {createNativeLegacyExoticSeeds,nativeLegacyExoticSeedsModule} from './native-legacy-exotic-seeds.js';
+import {NATIVE_LEGACY_SUNFLOWER_SEEDS as sunflower} from './native-legacy-sunflower-seeds.js';
 import {createNativeSpriteWateringCan} from './native-sprite-watering-can.js';
 import {createNativeSpriteFlowers} from './native-sprite-flowers.js';
 const fixed=address=>Object.freeze({address}),boxes=new WeakMap(),treats=new WeakMap(),roots=new WeakMap(),hosts=new WeakMap(),banners=new WeakSet(),drinks=new WeakSet();
@@ -189,6 +190,8 @@ const definitions={
  'Toyz/Daisy Seeds.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x38c0,0x388c,0x387c,0x386c],vb:[0x3bbc,0x3bb4],exe:[0x5b2e4c,0x5b2e18,0x5b2e08,0x5b2df8],treat:{kind:'seed',size:0x3c9c,head:0x3c90,tables:[0x355c,0x3528,0x3518,0x3508],vb:[0x3860,0x3858],exe:[0x5b2ae8,0x5b2ab4,0x5b2aa4,0x5b2a94]}},
  // Exotic Seeds I/II GetSprite 10002150 (P4): compatible P5 Sprite_SBox 3c84/head3c78 for the
  // original 3c8c/head3c80 and Sprite_Seed 3c9c/head3c90 for 3ca4/head3c98 (native-legacy-exotic-seeds.js).
+ // Sunflower Seeds GetSprite 10001570 (P3): compatible Sprite_SBox/Sprite_Seed owners (native-legacy-sunflower-seeds.js).
+ [sunflower.container]:{kind:'tbox',size:sunflower.box.size,head:sunflower.box.head,tables:sunflower.box.tables,vb:sunflower.box.vb,exe:[0x5b2e4c,0x5b2e18,0x5b2e08,0x5b2df8],treat:{kind:'seed',size:sunflower.seed.size,head:sunflower.seed.head,tables:sunflower.seed.tables,vb:sunflower.seed.vb,exe:[0x5b2ae8,0x5b2ab4,0x5b2aa4,0x5b2a94]}},
  ...Object.fromEntries(['I','II'].map(n=>[`Toyz/Exotic Seeds ${n}.toy`,{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3838,0x3804,0x37f4,0x37e4],vb:[0x3b38,0x3b30],exe:[0x5b2e4c,0x5b2e18,0x5b2e08,0x5b2df8],treat:{kind:'seed',size:0x3c9c,head:0x3c90,tables:[0x3498,0x3464,0x3454,0x3444],vb:[0x37cc,0x37c4],exe:[0x5b2ae8,0x5b2ab4,0x5b2aa4,0x5b2a94]}}])),
  'Toyz/Tulip Seeds.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x38c0,0x388c,0x387c,0x386c],vb:[0x3bbc,0x3bb4],exe:[0x5b2e4c,0x5b2e18,0x5b2e08,0x5b2df8],treat:{kind:'seed',size:0x3c9c,head:0x3c90,tables:[0x355c,0x3528,0x3518,0x3508],vb:[0x3860,0x3858],exe:[0x5b2ae8,0x5b2ab4,0x5b2aa4,0x5b2a94]}},
  // Watering Can GetSprite 10001300: Sprite_WCan 4a5d30.
@@ -294,7 +297,7 @@ export function createNativeFamilyRoomToyConstruction(world){
   if(d.kind==='shel'){s.flag365c=1;s.flag365e=1;s.flag3660=1;}
   if(d.kind==='brush'||d.kind==='clock'){s.flag365c=1;s.flag365e=1;s.flag3660=1;}
   if(d.kind==='bowl')createNativeSpriteBowl(world).construct(actor);
-  if(d.kind==='seed')createNativeSpriteSeed(world).construct(actor);
+  if(d.kind==='seed')createNativeSpriteSeed(world).construct(actor,module);
   if(d.kind==='wcan')createNativeSpriteWateringCan(world).construct(actor);
   if(d.kind==='tbox')createNativeSpriteTreatBox(world).construct(actor);
   if(d.kind==='treat')createNativeSpriteTreatBox(world).constructTreat(actor);

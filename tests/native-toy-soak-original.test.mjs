@@ -70,6 +70,7 @@ export const NATIVE_TOY_SOAK_BATCHES={
  surprise:['Surprise'],
  flute:['Flute'],
  flutebasket:['Flute','Snake Basket'],
+ flutecharm:['Flute'],
  menorah:['Menorah'],
  flowerseeds:['Carnation Seeds','Rose Seeds','Violet Seeds'],
  exoticseeds:['Exotic Seeds I','Exotic Seeds II'],
@@ -204,8 +205,13 @@ async function soak(context,species,batch,updates){
   // Each toy goes into the Case on the cursor and comes back out of its new row onto the floor.
   const toys=new Map(),pets=new Map([[first,species==='cats'?'male cat':'male dog'],[second,species==='cats'?'female cat':'female dog']]);
   // Flute batches observe through forwarding hooks; the original group and event bodies still run.
-  const fluteObservation=batch==='flute'||batch==='flutebasket'?{groups:[],events:[]}:null;
+  const fluteObservation=batch==='flute'||batch==='flutebasket'||batch==='flutecharm'?{groups:[],events:[]}:null;
   if(fluteObservation){const playback=(await import('../web/native-filmstrip-playback.js')).createNativeFilmstripPlayback(world),alpo=(await import('../web/native-alpo-destruction.js')).createNativeAlpoDestruction(world);world.selectNativeFluteGroup=(film,name)=>{fluteObservation.groups.push({tick:shell.field368,name});return playback.selectNamed(film,name);};world.notifyNativeFluteEvent=(...a)=>{fluteObservation.events.push(a[0]);return alpo.notify(...a);};}
+  // Catnip and Flute batches observe Pet+510 HandleCatnipped through forwarding hooks; the original body still runs.
+  const catnipped=['catnip','flute','flutebasket','flutecharm'].includes(batch)?[]:null;
+  if(catnipped){const {createNativePetHandleCatnipped}=await import('../web/native-pet-handle-catnipped.js'),{createNativePersonalityTraitDescriptor}=await import('../web/native-personality-trait-descriptor.js'),{nativePetzInfoTraits}=await import('../web/native-petz-info-storage.js');let row=null;
+   world.readNativeCatnipAttitude5303e0=(p,i,v)=>{const r=createNativePersonalityTraitDescriptor(world).read(p,i,v);row.attitude=v.field4;return r;};
+   world.handleCatnippedTask=function*(actor,quiet){const s=actor.execution;row={tick:shell.field368,pet:pets.get(actor)??s.field0?.module?.container??'other pet',quiet,catnip:s.field3f34?toys.get(s.field3f34)??'other':null};catnipped.push(row);const goals=()=>s.field3d50.field14.slice(0,3).map(g=>[g.field4,g.field38,g.field28]);row.before=goals();yield* createNativePetHandleCatnipped(world).handleTask(actor,quiet);row.after=goals();row.blink=s.flag3e35;const rows=nativePetzInfoTraits(s.field4b64.field9b0.field0);row.biorhythms=[0,3,4,5].map(i=>rows[i].field4);};}
   let failure=null,ticks=0,contact=null,cannonInteraction=null,chestInteraction=null,coalInteraction=null,birdFeederInteraction=null,easterInteraction=null,paintChild=null,surpriseInteraction=null;
   try{
    for(const[i,name]of names.entries()){
@@ -414,6 +420,20 @@ async function soak(context,species,batch,updates){
    if(batch==='surprise'){ //Real mouse lifts the lid, takes the Bubble Maker out and lets it blow original bubbles.
     const present=[...toys.keys()][0],host=present.execution.field3430,kids=()=>heap.pointerWords(host.field110).slice(0,host.field114).filter(Boolean),kind=a=>nativeFamilyRoomToyKind(a.execution.field0),inScene=k=>scene().filter(a=>a&&live(a)&&kind(a)===k);
     surpriseInteraction={initial:{state:host.field10c,children:kids().map(kind),caseRows:['Surprise','Bubble Maker','Surprise Lid'].map(rowOf)}};
+    assert.equal(host.field10c,0,'the filled present starts closed');assert.deepEqual(kids().map(kind).sort(),['bubblemaker','surpriselid'],'original fill: Bubble Maker, then lid');
+    const groups=[],playback=(await import('../web/native-filmstrip-playback.js')).createNativeFilmstripPlayback(world),owner=new Map();world.selectNativeSurpriseGroup=(film,name)=>{groups.push({tick:shell.field368,who:owner.get(film)??'?',name});return playback.selectNamed(film,name);}; //observes; the original group body runs
+    const point=a=>[(a.execution.field140+a.execution.field148)>>1,(a.execution.field144+a.execution.field14c)>>1],lid=kids().find(a=>kind(a)==='surpriselid'),maker=kids().find(a=>kind(a)==='bubblemaker');
+    owner.set(present.execution.field3c24,'present');owner.set(maker.execution.field3c24,'maker');
+    const lidAt=point(lid);mouse(...lidAt,1);await frame();assert.equal(lid.execution.field3c38,cursor,'clicking the closed present lifts its lid');
+    const lidTo=[lidAt[0]+170,lidAt[1]+70];await drag(lidAt,lidTo,6);await drop(lidTo);assert.equal(host.field10c,3,'removing the lid opens the present');assert.notEqual(lid.execution.field3c38,cursor);
+    const makerAt=point(maker);mouse(...makerAt,1);await frame();assert.equal(maker.execution.field3c38,cursor,'the open present gives up its Bubble Maker');
+    const makerTo=[makerAt[0]-170,makerAt[1]+60];await drag(makerAt,makerTo,6);await drop(makerTo);assert.notEqual(maker.execution.field3c38,cursor);assert.ok(!kids().includes(maker),'the Bubble Maker is on the floor');
+    owner.set(maker.execution.field3c24,'maker');let most=0;const bubbleFrames=new Set(),makerFrames=new Set(),seen=new Set();
+    for(let n=0;n<160;n++){mouse(20,20,0);await frame();const b=inScene('bubble');most=Math.max(most,b.length);for(const x of b){seen.add(x);owner.set(x.execution.field3c24,'bubble');bubbleFrames.add(x.execution.field3c24.field112);}makerFrames.add(maker.execution.field3c24.field112);}
+    const popped=[...seen].filter(x=>!live(x)).length;
+    surpriseInteraction={...surpriseInteraction,lidLifted:true,opened:host.field10c,makerTakenOut:true,bubblesBlown:seen.size,mostAtOnce:most,bubblesRetired:popped,makerFrames:makerFrames.size,bubbleFrames:bubbleFrames.size,groups:[...new Set(groups.map(g=>g.who+':'+g.name))],inputOnly:true};
+    assert.ok(seen.size>0,'the Bubble Maker blows original bubbles');assert.ok(makerFrames.size>1&&bubbleFrames.size>1,'original Bubble Maker and bubble frames advance');
+    delete world.selectNativeSurpriseGroup;
    }
    if(batch==='flute'){ //Case retrieval holds the toy without RunClicksGrabbed; a real floor pickup plays it.
     const flute=[...toys.keys()][0],s=flute.execution,grab=[(s.field140+s.field148)>>1,(s.field144+s.field14c)>>1];mouse(...grab,1);await frame();assert.equal(s.field3c38,cursor,'real mouse picks up the Flute');
@@ -428,6 +448,13 @@ async function soak(context,species,batch,updates){
     const away=[150,420];await drag(over,away,6);await drop(away);
     for(let n=0;n<120&&!pop;n++){mouse(20,20,0);await frame();if(b.field3c6c>last)arms.push({update:'after',countdown:b.field3c6c});if(last>=0&&b.field3c6c===-1&&b.flag3667===0)pop={update:n};last=b.field3c6c;}
     assert.ok(pop,'the armed Snake Basket pops out');fluteObservation.basket={arms,pop,tunesWhileHeld:tunes};
+   }
+   if(batch==='flutecharm'){ //Real pickups beside the male pet: each plays a tune and rolls the original 15% charm (+2b8) for pets within 200.
+    const flute=[...toys.keys()][0],s=flute.execution,point=a=>[(a.execution.field140+a.execution.field148)>>1,(a.execution.field144+a.execution.field14c)>>1];let pickups=0,moved=false;
+    for(let n=0;n<80&&!catnipped.length;n++){const at=point(flute);mouse(...at,1);await frame();
+     if(s.field3c38===cursor){pickups++;const [x,y]=point(first),to=moved?at:[x+(x<320?70:-70),y];if(!moved)await drag(at,to,4);moved=true;await drop(to);}else{mouse(20,20,0);await frame();}
+     for(let i=0;i<3;i++){mouse(20,20,0);await frame();}}
+    assert.ok(catnipped.length,'a real Flute pickup charms a nearby pet');fluteObservation.charm={pickups,tunes:fluteObservation.groups.length};
    }
    if(fluteObservation){assert.ok(fluteObservation.groups.some(g=>g.name==='Playing')&&fluteObservation.events.includes(8),'a real Flute pickup plays a tune and tells the pets');context.diagnostic(JSON.stringify({flute:fluteObservation}));}
    if(batch==='towelcontact'){
@@ -517,6 +544,7 @@ async function soak(context,species,batch,updates){
   context.diagnostic('goals '+JSON.stringify([...goals].filter(([k])=>[...toys.values()].some(n=>k.includes(n))).sort((a,b)=>b[1]-a[1])));
   context.diagnostic('all goals '+JSON.stringify([...goals].sort((a,b)=>b[1]-a[1]).slice(0,40)));
   context.diagnostic('holds '+JSON.stringify([...holds].sort((a,b)=>b[1]-a[1])));
+  if(catnipped)context.diagnostic('catnipped '+JSON.stringify(catnipped));
   if(failure)context.diagnostic(failure.stack.split('\n').slice(0,25).join(' | '));
   return{commitNativeWrite,primaryRetired:!live(first),companionRetired:!live(second)};
  }});

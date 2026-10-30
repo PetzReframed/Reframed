@@ -41,6 +41,11 @@ from petz.native_sound_resources import native_sound_resource_packet
 from petz.native_font_transport import load_native_font_packet
 from petz.native_toy_resources import native_toy_resource_packet
 from petz.native_clothing_resources import native_clothing_catalog, native_clothing_resource_packet
+from petz.native_voice_resources import native_voice_resources
+from petz.voice_engine import PACKAGE as VOICE_PACKAGE, VOICE_ROOT, voice_engine_available, voice_engine_file
+
+# Worker scripts of the voice commands option (see send_data).
+VOICE_WORKER_SCRIPTS = frozenset({"/browser-voice-recognizer-worker.js", "/voice/engine/moonshine.mjs"})
 
 WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
 PET_SAMPLE_ROOT = WEB_ROOT.parent / "local" / "pet-samples"
@@ -431,6 +436,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-paint-lifecycle.js": ("native-paint-lifecycle.js", "text/javascript; charset=utf-8"),
           "/native-legacy-feeder.js": ("native-legacy-feeder.js", "text/javascript; charset=utf-8"),
           "/native-legacy-exotic-seeds.js": ("native-legacy-exotic-seeds.js", "text/javascript; charset=utf-8"),
+          "/native-legacy-sunflower-seeds.js": ("native-legacy-sunflower-seeds.js", "text/javascript; charset=utf-8"),
           "/native-fish-food.js": ("native-fish-food.js", "text/javascript; charset=utf-8"),
           "/native-goldfish-interface.js": ("native-goldfish-interface.js", "text/javascript; charset=utf-8"),
           "/native-goldfish-bowl.js": ("native-goldfish-bowl.js", "text/javascript; charset=utf-8"),
@@ -1369,6 +1375,14 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-cursor-frame.js": ("native-cursor-frame.js", "text/javascript; charset=utf-8"),
           "/native-pet-notices.js": ("native-pet-notices.js", "text/javascript; charset=utf-8"),
           "/native-pet-update.js": ("native-pet-update.js", "text/javascript; charset=utf-8"),
+          "/native-voice-vocabulary.js": ("native-voice-vocabulary.js", "text/javascript; charset=utf-8"),
+          "/native-voice-recognition.js": ("native-voice-recognition.js", "text/javascript; charset=utf-8"),
+          "/browser-voice-game.js": ("browser-voice-game.js", "text/javascript; charset=utf-8"),
+          "/browser-voice-matcher.js": ("browser-voice-matcher.js", "text/javascript; charset=utf-8"),
+          "/browser-voice-capture.js": ("browser-voice-capture.js", "text/javascript; charset=utf-8"),
+          "/browser-voice-capture-worklet.js": ("browser-voice-capture-worklet.js", "text/javascript; charset=utf-8"),
+          "/browser-voice-recognizer-worker.js": ("browser-voice-recognizer-worker.js", "text/javascript; charset=utf-8"),
+          "/browser-voice-panel.js": ("browser-voice-panel.js", "text/javascript; charset=utf-8"),
           "/native-pet-initialization.js": ("native-pet-initialization.js", "text/javascript; charset=utf-8"),
           "/native-pet-startup.js": ("native-pet-startup.js", "text/javascript; charset=utf-8"),
           "/native-pet-lnz-loading.js": ("native-pet-lnz-loading.js", "text/javascript; charset=utf-8"),
@@ -1500,6 +1514,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-pet-state-pickup-sprite.js": ("native-pet-state-pickup-sprite.js", "text/javascript; charset=utf-8"),
           "/native-pet-reinforcement.js": ("native-pet-reinforcement.js", "text/javascript; charset=utf-8"),
           "/native-pet-discipline.js": ("native-pet-discipline.js", "text/javascript; charset=utf-8"),
+          "/native-pet-handle-catnipped.js": ("native-pet-handle-catnipped.js", "text/javascript; charset=utf-8"),
           "/native-personality-reinforcement.js": ("native-personality-reinforcement.js", "text/javascript; charset=utf-8"),
           "/native-pet-goal-notification.js": ("native-pet-goal-notification.js", "text/javascript; charset=utf-8"),
           "/native-pet-goal-pause.js": ("native-pet-goal-pause.js", "text/javascript; charset=utf-8"),
@@ -1671,7 +1686,8 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                 texture_root: Path = TEXTURE_ROOT, pet_sample_root: Path = PET_SAMPLE_ROOT,
                 font_packet_path: Path = ASSET_ROOT / "native-fonts.json",
                 application_bundle_root: Path | None = None, runtime_config: dict | None = None,
-                intro_welcome_path: Path = INTRO_WELCOME_PATH) -> type[BaseHTTPRequestHandler]:
+                intro_welcome_path: Path = INTRO_WELCOME_PATH,
+                voice_root: Path = VOICE_ROOT) -> type[BaseHTTPRequestHandler]:
     application_bundle_root = application_bundle_root or font_packet_path.parent / "native-application"
     help_packet = font_packet_path.parent / HELP_PACKET
     runtime_config = load_runtime_config() if runtime_config is None else runtime_config
@@ -1691,10 +1707,17 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
             # Cross-origin isolation enables SharedArrayBuffer for the worker Application.
             self.send_header("Cross-Origin-Opener-Policy", "same-origin")
             self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+            # The page policy is unchanged. Only the optional voice engine's own
+            # worker scripts (a dedicated worker takes the policy of its script
+            # response) may compile WebAssembly and use the Function constructor
+            # that the engine's Emscripten bindings need.
+            voice_worker = urlsplit(self.path).path in VOICE_WORKER_SCRIPTS
             self.send_header("Content-Security-Policy",
                              "default-src 'self'; img-src 'self' blob:; "
-                             "script-src 'self'; style-src 'self'; object-src 'none'; "
-                             "frame-ancestors 'none'; base-uri 'none'")
+                             + ("script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; " if voice_worker else "script-src 'self'; ")
+                             + "style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+            # Only this origin may ask for the microphone (voice commands, off by default).
+            self.send_header("Permissions-Policy", "microphone=(self)")
             self.end_headers()
             self.wfile.write(body)
 
@@ -1808,6 +1831,21 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     self.send_data(200, (WEB_ROOT / filename).read_bytes(), content_type)
                 elif parsed.path == "/api/health":
                     self.send_json(200, {"status": "ok", "mode": "native-browser"})
+                elif parsed.path == "/api/voice-vocabulary":
+                    # Voice commands (off by default): the player's original resources.
+                    if parsed.query:
+                        raise RequestError("Voice vocabulary requests do not accept query parameters")
+                    self.send_json(200, {"resources": native_voice_resources(store.resource_root)})
+                elif parsed.path == "/api/voice-engine":
+                    self.send_json(200, {"available": voice_engine_available(voice_root),
+                                         "engine": f"{VOICE_PACKAGE['name']} {VOICE_PACKAGE['version']}",
+                                         "model": "tiny-en"})
+                elif parsed.path.startswith("/voice/"):
+                    served = None if parsed.query else voice_engine_file(voice_root, parsed.path)
+                    if served is None:
+                        self.send_json(404, {"error": "Voice engine file not found"})
+                        return
+                    self.send_data(200, served[0].read_bytes(), served[1])
                 elif parsed.path == "/api/catalog":
                     self.send_json(200, store.catalog())
                 elif parsed.path == "/api/ui/toolbox":

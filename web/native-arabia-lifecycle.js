@@ -103,7 +103,7 @@ export function createNativeArabiaLifecycle(world){
    const count=vector.field4;
    if(count!==0&&count<=1){const type=area.fieldae0,live=area.field9d4;if(world.startNativeMiniGame593400!==undefined)call('startNativeMiniGame593400',live,type);else createNativeMiniGameController(world).start(live,type);return finish(1);}
    if(count===0||count>1){const code=count===0?0x20a9:0x20aa;shell().field758=code;
-    if(Number(world.global6587d0)&255){v.pointers.delete(12);v.pointers.delete(20);const notice=v.record(12,20);notice.field0=0xf;notice.field8=0;createNativeApplicationNotice(world).queue(world.global6587e0,notice);return finish(0,count===0);}
+    if(Number(world.global6587d0)&255){const notice=createNativeHeapRecordViews(h,raw).record(12,20);/* 4adcaa reuses the predicate's slot; v caches that 16-byte view. */notice.field0=0xf;notice.field8=0;createNativeApplicationNotice(world).queue(world.global6587e0,notice);return finish(0,count===0);}
     call('postMessageA',shell().field540,0x866,0,code);
    }
    return finish(0,count===0);
