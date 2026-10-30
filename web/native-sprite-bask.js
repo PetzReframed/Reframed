@@ -10,6 +10,7 @@ import {createNativeHostInitialization} from './native-host-initialization.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
+import {createNativeLightFrameHost} from './native-light-frame-host.js';
 import {castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeCaseHostAdd} from './native-case-host-add.js';
@@ -113,12 +114,16 @@ export function createNativeSpriteBask(world,virtual){
    createNativeTextureDrawing(world).draw(film,front,destination,rect,rect,0xfd);});}
  // Nest Bed +2a8 10001360: lifting (0) plays 3 or 4; drops and slides (1, 4) the
  // surface sound (+2ac) then 0..2; the rest are AlpoSprite::PlayFoleySound 4a8ce0.
- function foley(actor,event,flavor){if(event!==0&&event!==1&&event!==4)return createNativeAlpoEventSound(world,virtual).handle(actor,event,flavor);
-  return frame(actor,0x28,(h,raw,views)=>{let index;if(event===0)index=(3+(rand()%2))|0;else{v(actor,0x2ac);index=rand()%3;}return v(actor,0x2a4,views.record(0,20),index,0,100,0,0);});}
+ function foley(actor,event,flavor){return frame(actor,0x28,(h,raw,views)=>{
+  if(event!==0&&event!==1&&event!==4)return createNativeAlpoEventSound(world,virtual).handle(actor,event,flavor);
+  if(event!==0)v(actor,0x2ac);
+  const table=actor.execution.field0,index=event===0?(3+(rand()%2))|0:rand()%3;
+  return virtual(actor,table,0x2a4,views.record(event===0?20:0,20),index,0,100,0,0);
+ });}
  // Nest Bed +2e4 100012e0(first): adjectives 2, 6..10, 19 and 26.
  function properties(actor,first,set){if(!low(first))return;set(2,2);set(6,9);set(7,12);set(8,100);set(9,40);set(10,30);set(0x13,20);set(0x1a,20);}
  function invoke(actor,table,slot,...args){
-  if(slot===0x40)return centre(actor,...args);
+  if(slot===0x40)return table.module.container==='Toyz/Wicker Basket.toy'?createNativeLightFrameHost(world).invoke(actor,table,slot,...args):centre(actor,...args);
   if(slot===0x1a4)return dropTest(actor,...args);
   if(slot===0x1a8||slot===0x240||slot===0x244)return 1; //4cfdb0
   if(slot===0x1ac)return fixRects(actor,...args);

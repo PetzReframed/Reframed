@@ -1,0 +1,139 @@
+[
+  {
+    "container": "Toyz/Feeder.toy",
+    "size": 1740800,
+    "sha256": "8125389f06340a0533c4b4072f9c525ba3d98492e45f0ee0069b963df521e40f",
+    "resources": [
+      {
+        "type": "FLH",
+        "name": "FEEDER_X1",
+        "language": "1033",
+        "offset": 21648,
+        "size": 3332,
+        "sha256": "4846f3b8da084032448cd7cdc69cedbed4418c1f6f1ae13cec3328f2e5c4226b"
+      },
+      {
+        "type": "FLH",
+        "name": "FEEDER_X1_AWAY",
+        "language": "1033",
+        "offset": 24984,
+        "size": 212,
+        "sha256": "09c80b06ccf5150a0783a907e119bd3599f8e3e74cbec39752f73f9f3e274394"
+      },
+      {
+        "type": "FLM",
+        "name": "FEEDER_X1",
+        "language": "1033",
+        "offset": 25200,
+        "size": 1593896,
+        "sha256": "130e5e0f7d9a63023dc1f2677829ac08e27389f5695167002ca8c095e9634a13"
+      },
+      {
+        "type": "FLM",
+        "name": "FEEDER_X1_AWAY",
+        "language": "1033",
+        "offset": 1619096,
+        "size": 8024,
+        "sha256": "111719ff11698a59f26fdb3a5d4abe6dd4a407d28d6ccbff437cb2f590f226c7"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_FEEDER_X1",
+        "language": "1033",
+        "offset": 1627120,
+        "size": 104,
+        "sha256": "e21a55a5ebca6ecadaeb67b293024885cd23a8efedf84f3934d5a5e623dcd475"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_FEEDER_X1",
+        "language": "1033",
+        "offset": 1627224,
+        "size": 126,
+        "sha256": "d71452772d58a85ed0c8a4695178a59f26c41611a894ebb0624d55a420744dcc"
+      },
+      {
+        "type": "WAV",
+        "name": "BOWLDROP",
+        "language": "1033",
+        "offset": 1627352,
+        "size": 5442,
+        "sha256": "b07f9075014734d7fe329648ba07b1b5a5a45fd44561a8958aee13eeac225567"
+      },
+      {
+        "type": "WAV",
+        "name": "FOODFALL1",
+        "language": "1033",
+        "offset": 1632800,
+        "size": 28990,
+        "sha256": "3bf16bb1b52317bbde9cfb26244ce56c8f1ed5cafd947f2ce51f1178f1e3cede"
+      },
+      {
+        "type": "WAV",
+        "name": "FOODFALL2",
+        "language": "1033",
+        "offset": 1661792,
+        "size": 32464,
+        "sha256": "693a6e2d0871f724cd765dea5539603b62a333dfebcdab41637ffc5790f2dcb2"
+      },
+      {
+        "type": "WAV",
+        "name": "FOODFALL3",
+        "language": "1033",
+        "offset": 1694256,
+        "size": 18570,
+        "sha256": "20a3075397a6aa2a3875798c72827908bfbe985b4b7812743422ed9720acc94a"
+      },
+      {
+        "type": "WAV",
+        "name": "FOODFALL4",
+        "language": "1033",
+        "offset": 1712832,
+        "size": 15942,
+        "sha256": "333c6735d70e1e2114ec56ce8abf2de47f16a49f0e547f1a71469bac0cbd90e3"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 1728776,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 1728856,
+        "size": 74,
+        "sha256": "60f2d33061e2339c4f308ab0b758d741e546fb51dc4b6e09460e253c29858c0b"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 21568,
+        "size": 76,
+        "sha256": "a44ff96986cb4fc94a8bf0f04ed058b3b9e86c9bb5cc69c5c709fbff60a620ed"
+      },
+      {
+        "type": "SPR",
+        "name": "FEEDER_X1",
+        "language": "1033",
+        "offset": 21648,
+        "size": 991817,
+        "sha256": "c2b450317aa5402edf14c70b8f0cac9d2fed4cc450a208b3d856a824c290ada3",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "FEEDER_X1_AWAY",
+        "language": "1033",
+        "offset": 24984,
+        "size": 5460,
+        "sha256": "938124d5011af57321ffbe72ac812bac3199b91a51a689028ddd3d624889acf3",
+        "conversion": "flh101-flm-to-spr-v1"
+      }
+    ]
+  }
+]

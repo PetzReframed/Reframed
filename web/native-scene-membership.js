@@ -1,3 +1,12 @@
+import {createNativeLegacySnowGlobe,isNativeLegacySnowGlobeTable} from './native-legacy-snow-globe.js';
+import {createNativePaintBrush} from './native-paint-brush.js';
+import {createNativePaintCan} from './native-paint-can.js';
+import {createNativeLegacyFeeder,isNativeLegacyFeederTable} from './native-legacy-feeder.js';
+import {createNativeMarbleVase} from './native-marble-vase.js';
+import {createNativeCatnipPlant,isNativeCatnipPlantTable} from './native-catnip-plant.js';
+import {createNativeXmasDecoration} from './native-xmas-decoration.js';
+import {createNativeSpriteCarpet} from './native-sprite-carpet.js';
+import {createNativeLegacyEasterBasket} from './native-legacy-easter-basket.js';
 import {NATIVE_MINI_GAME_TABLES} from './native-mini-game-tables.js';
 import {createNativeCircusCannon} from './native-circus-cannon.js';
 import {createNativeSpriteStool,NATIVE_STOOL_SLOTS} from './native-sprite-stool.js';
@@ -196,7 +205,7 @@ export function createNativeSceneMembership(world) {
     put(output, index, 0);
     return { output, index };
   }
-  function sceneNotification(scene, offset, actor) {
+  function sceneNotification(scene, offset, actor, paintBase=false) {
     if (world?.notifyNativeSceneMembership !== undefined) return call("notifyNativeSceneMembership", scene, offset, actor);
     if (scene.field0?.address === 0x5b6930) return; // 4ad580 RET4
     if ([0x5b590c, 0x5b7c54].includes(scene.field0?.address) || isNativeAdoptionAreaTable(scene.field0) || (isNativeFamilyRoomAreaTable(scene.field0)||(isNativeNurseryAreaTable(scene.field0)||isNativeSceneAreaTable(scene.field0))) || isNativeEditorAreaTable(scene.field0)) {
@@ -217,15 +226,19 @@ export function createNativeSceneMembership(world) {
       if(invoke(0x1c4)===1)invoke(0x1c8,0);
       if(invoke(0x18c,14)===1)invoke(0x190,14,0);
     }
+    if(nativeFamilyRoomToyHostKind(scene.field0)==='easterbasket'&&offset===0x2c){const h=nativeRuntimeMemoryFor(scene);return createNativeLegacyEasterBasket(world).removed(createNativeActorStorage(h,h.owner(scene)),actor);}
     if(isNativeCoalBagHostTable(scene.field0)&&offset===0x2c){const h=nativeRuntimeMemoryFor(scene);return createNativeCoalBag(world).removed(createNativeActorStorage(h,h.owner(scene)));}
+    if(!paintBase&&nativeFamilyRoomToyHostKind(scene.field0)==='paintcan'&&(offset===0x28||offset===0x2c)){const h=nativeRuntimeMemoryFor(scene),owner=createNativeActorStorage(h,h.owner(scene)),api=createNativePaintCan(world,createNativeToyUpdateVirtuals(world));return api[offset===0x28?'childAdded':'childRemoved'](owner,actor,()=>sceneNotification(scene,offset,actor,true));}
     const treatBox = nativeFamilyRoomToyHostKind(scene.field0) === 'tbox';
     //Sprite_TBox +2c 4a4d20 refills an emptied box before the base 4a7e00.
     if (treatBox && offset === 0x2c) { const memory = nativeRuntimeMemoryFor(scene); createNativeSpriteTreatBox(world).removed(createNativeActorStorage(memory, memory.owner(scene))); }
+    const vase = nativeFamilyRoomToyHostKind(scene.field0) === 'vase';
+    if(vase&&(offset===0x28||offset===0x2c)){const h=nativeRuntimeMemoryFor(scene),owner=createNativeActorStorage(h,h.owner(scene)),api=createNativeMarbleVase(world);if(offset===0x28)api.childAdded(owner,actor);else api.childRemoved(owner,actor);}
     const basket = nativeFamilyRoomToyHostKind(scene.field0) === 'bask';
     //Sprite_Bask +28 4936d0 / +2c 493700: the basket's +138 follows its children's before the base 4a7e00.
     if (basket && (offset === 0x28 || offset === 0x2c)) { const memory = nativeRuntimeMemoryFor(scene); createNativeSpriteBask(world).extra(createNativeActorStorage(memory, memory.owner(scene)), actor, offset === 0x28 ? 1 : -1); }
     const cannon=nativeFamilyRoomToyHostKind(scene.field0)==='cannon';
-    if ((cannon || nativeKitchenPropHostKind(scene.field0)==='circuswagon' || nativeFamilyRoomToyHostKind(scene.field0)==='coalbag' || nativeFamilyRoomToyHostKind(scene.field0)==='chest' || treatBox || basket || isNativeBreedHostVtable(scene.field0) || scene.field0===NATIVE_MOUSE_SPRITE_TABLES.host || scene.field0===NATIVE_CASE_TABLES.host || isNativeKitchenCabinetHostTable(scene.field0) || scene.field0===NATIVE_HART_TABLES.host || scene.field0===NATIVE_LAIR_TABLES.host || [0x5b9e64, 0x5bace4, 0x5ba968].includes(scene.field0?.address)) && [0x28, 0x2c].includes(offset)) { //5ba968: the Salon closet's Host (Sprite_CClo) keeps 4a7e00
+    if ((['paintcan','goldfishbowl','xmastree','xmasbox','xmasornament','xmaslight'].includes(nativeFamilyRoomToyHostKind(scene.field0)) || cannon || nativeFamilyRoomToyHostKind(scene.field0)==='easterbasket' || nativeKitchenPropHostKind(scene.field0)==='circuswagon' || nativeFamilyRoomToyHostKind(scene.field0)==='coalbag' || nativeFamilyRoomToyHostKind(scene.field0)==='chest' || treatBox || basket || vase || isNativeBreedHostVtable(scene.field0) || scene.field0===NATIVE_MOUSE_SPRITE_TABLES.host || scene.field0===NATIVE_CASE_TABLES.host || isNativeKitchenCabinetHostTable(scene.field0) || scene.field0===NATIVE_HART_TABLES.host || scene.field0===NATIVE_LAIR_TABLES.host || [0x5b9e64, 0x5bace4, 0x5ba968].includes(scene.field0?.address)) && [0x28, 0x2c].includes(offset)) { //5ba968: the Salon closet's Host (Sprite_CClo) keeps 4a7e00
       //4a7e00 adjusts the embedded Host back to its Alpo owner.
       const memory = nativeRuntimeMemoryFor(scene), raw = memory?.owner(scene);
       const owner = raw ? createNativeActorStorage(memory, raw) : null;
@@ -251,7 +264,7 @@ export function createNativeSceneMembership(world) {
       }
       const table = state(owner).field0;
       let result;
-      if (nativeFamilyRoomToyKind(table)==='cannon' || nativeKitchenPropKind(table)==='circuswagon' || nativeFamilyRoomToyKind(table)==='coalbag' || nativeFamilyRoomToyKind(table)==='chest' || nativeFamilyRoomToyKind(table)==='tbox' || nativeFamilyRoomToyKind(table)==='bask' || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeBreedVtable(table) || isNativeCaseTable(table) || isNativeLairTable(table) || table===NATIVE_HART_TABLES.root || isNativeAdoptionSpriteTable(table) || isNativeKitchenCabinetTable(table) || table?.address === 0x5bad18 || nativeKitchenPropKind(table)==='salonclosetcase') result=createNativeAlpoDrawPoint(owner, world).dirty(1);
+      if (['paintcan','vase','goldfishbowl','xmastree','xmasbox','xmasornament','xmaslight'].includes(nativeFamilyRoomToyKind(table)) || nativeFamilyRoomToyKind(table)==='easterbasket' || nativeFamilyRoomToyKind(table)==='cannon' || nativeKitchenPropKind(table)==='circuswagon' || nativeFamilyRoomToyKind(table)==='coalbag' || nativeFamilyRoomToyKind(table)==='chest' || nativeFamilyRoomToyKind(table)==='tbox' || nativeFamilyRoomToyKind(table)==='bask' || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeBreedVtable(table) || isNativeCaseTable(table) || isNativeLairTable(table) || table===NATIVE_HART_TABLES.root || isNativeAdoptionSpriteTable(table) || isNativeKitchenCabinetTable(table) || table?.address === 0x5bad18 || nativeKitchenPropKind(table)==='salonclosetcase') result=createNativeAlpoDrawPoint(owner, world).dirty(1);
       else result=call("invokeNativeSceneChildVirtual", owner, table, 0x4c, 1);
       if(cannon&&offset===0x2c)createNativeCircusCannon(world).childPolicy(owner,false);
       return result;
@@ -259,10 +272,17 @@ export function createNativeSceneMembership(world) {
     call("notifyNativeSceneMembership", scene, offset, actor);
   }
   function actorNotification(actor, offset, scene) {
+    if(world?.notifyNativeActorSceneMembership===undefined&&isNativeLegacySnowGlobeTable(state(actor).field0)&&[0x1fc,0x200].includes(offset))return createNativeLegacySnowGlobe(world).invoke(actor,state(actor).field0,offset,...(offset===0x200?[scene,0,0]:[scene])); //P4 Snow Globe1f10/25e0, own weather/film lifecycle.
     const args = offset === 0x200 ? [scene, 0, 0] : [scene];
+    if(world?.notifyNativeActorSceneMembership===undefined&&offset===0x200&&nativeFamilyRoomToyKind(state(actor).field0)==='paintcan')return createNativePaintCan(world,createNativeToyUpdateVirtuals(world)).removed(actor,...args);
+    if(world?.notifyNativeActorSceneMembership===undefined&&offset===0x1fc&&nativeFamilyRoomToyKind(state(actor).field0)==='paintbrush')return createNativePaintBrush(world,createNativeToyUpdateVirtuals(world)).added(actor,scene);
+    if(world?.notifyNativeActorSceneMembership===undefined&&offset===0x200&&['xmasornament','xmaslight'].includes(nativeFamilyRoomToyKind(state(actor).field0)))return createNativeXmasDecoration(world,createNativeToyUpdateVirtuals(world)).removed(actor,...args);
     if(world?.notifyNativeActorSceneMembership===undefined&&state(actor).field0===NATIVE_MINI_GAME_TABLES.root&&[0x1fc,0x200].includes(offset))return createNativeToySceneMembership(world).baseScene(actor,scene,offset===0x1fc); //MiniGame inherits4a7e70/4a7ef0, including its destructor publication.
+    if(world?.notifyNativeActorSceneMembership===undefined&&nativeFamilyRoomToyKind(state(actor).field0)==='carpet'&&(offset===0x1fc||offset===0x200))return offset===0x1fc?createNativeSpriteCarpet(world).added(actor,scene):createNativeSpriteCarpet(world).removed(actor,...args);
     if(world?.notifyNativeActorSceneMembership===undefined&&nativeFamilyRoomToyKind(state(actor).field0)==='stol'&&(offset===0x1fc||offset===0x200))return createNativeSpriteStool(world).invoke(actor,state(actor).field0,offset,...args);
     if(world?.notifyNativeActorSceneMembership===undefined&&nativeEditorOutlineKind(state(actor).field0))return createNativeToySceneMembership(world).baseScene(actor,scene,offset===0x1fc);
+    if(world?.notifyNativeActorSceneMembership===undefined&&offset===0x200&&isNativeCatnipPlantTable(state(actor).field0))return createNativeCatnipPlant(world).removed(actor,...args);
+    if(world?.notifyNativeActorSceneMembership===undefined&&isNativeLegacyFeederTable(state(actor).field0)&&(offset===0x1fc||offset===0x200))return createNativeLegacyFeeder(world).invoke(actor,state(actor).field0,offset,...args); //Original Feeder1850/18f0, explicit P4 +200/+204 to P5 +1fc/+200.
     if(world?.notifyNativeActorSceneMembership===undefined && nativeFamilyRoomToyKind(state(actor).field0)==='bowl' && (offset===0x1fc||offset===0x200)) return offset===0x1fc ? createNativeSpriteBowl(world).added(actor,scene) : createNativeSpriteBowl(world).removed(actor,scene); //494e90/494f30
     if(world?.notifyNativeActorSceneMembership===undefined && nativeFamilyRoomToyKind(state(actor).field0)==='hotc' && (offset===0x1fc||offset===0x200)) return offset===0x1fc ? createNativeSpriteHotC(world).added(actor,scene) : createNativeSpriteHotC(world).removed(actor,scene); //49c9a0/49ca00
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x1fc && nativeFamilyRoomToyKind(state(actor).field0)==='wcan') return createNativeSpriteWateringCan(world).added(actor,scene); //Sprite_WCan 4a64f0

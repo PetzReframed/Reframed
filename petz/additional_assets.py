@@ -63,7 +63,8 @@ def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT) -> dict:
     """Import an explicit version-1 plan, preserving existing sources and derivatives.
 
     Each files row supplies source, destination, sha256 and provenance. Existing
-    filenames, byte-identical assets and internal load identities are rejected.
+    filenames and byte-identical assets are rejected. Internal identity variants
+    require exact reviewed conflicts, a reason and a separate effective ID.
     The server must be stopped. Failed writes roll back only newly created files.
     """
     root = root.resolve()
@@ -77,6 +78,7 @@ def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT) -> dict:
     files = manifest["files"]
     names = {key.casefold() for key in files}
     hashes = {entry["sha256"] for entry in files.values()}
+    source_hashes = {key: entry["sha256"] for key, entry in files.items()}
     internal, numeric = {}, {}
     effective_ids = {entry["compatibility"]["effectiveId"] for entry in files.values()
                      if "compatibility" in entry and "effectiveId" in entry["compatibility"]}
@@ -84,7 +86,7 @@ def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT) -> dict:
         if key.startswith(("Resource/Clothes/", "Resource/Toyz/")) and key.lower().endswith((".clo", ".toy")):
             identity = load_identity(bundle_path(root / "source", key))
             for record in identity.get("records", [identity]):
-                internal.setdefault(record["internalName"].casefold(), key)
+                internal.setdefault(record["internalName"].casefold(), []).append(key)
                 numeric.setdefault(record["numericId"], key)
     prepared = []
     for row in plan["files"]:
@@ -114,17 +116,25 @@ def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT) -> dict:
         else:
             identity = load_identity(source, checksum)
             records = identity.get("records", [identity])
-            collisions = []
+            collisions, identity_collisions = [], []
             for record in records:
-                if record["internalName"].casefold() in internal:
-                    raise AssetError(f"Conflicting internal asset identity: {key}")
+                for previous in internal.get(record["internalName"].casefold(), []):
+                    identity_collisions.append({"internalName": record["internalName"],
+                                                "conflictsWith": previous,
+                                                "sha256": source_hashes[previous]})
                 if record["numericId"] in numeric:
                     collisions.append({"numericId": record["numericId"], "conflictsWith": numeric[record["numericId"]]})
-                internal[record["internalName"].casefold()] = key
-                numeric.setdefault(record["numericId"], key)
+            reviewed = row.get("internal_identity_conflicts", [])
+            if identity_collisions != reviewed:
+                raise AssetError(f"Conflicting internal asset identity requires exact reviewed conflicts: {key}")
+            variant_reason = row.get("variant_reason")
+            if identity_collisions and (not isinstance(variant_reason, str) or not variant_reason.strip()):
+                raise AssetError("Internal identity variant requires variant_reason")
+            if not identity_collisions and variant_reason is not None:
+                raise AssetError("variant_reason requires internal identity conflicts")
             effective_id = row.get("effective_id")
-            if collisions and effective_id is None:
-                raise AssetError(f"Conflicting numeric asset ID requires effective_id: {key}")
+            if (collisions or identity_collisions) and effective_id is None:
+                raise AssetError(f"Conflicting asset identity requires effective_id: {key}")
             if effective_id is not None:
                 if not isinstance(effective_id, str) or not re.fullmatch(r"[a-z][a-z0-9_-]*:[a-z0-9_-]+", effective_id):
                     raise AssetError("effective_id requires an explicit namespaced identity")
@@ -134,9 +144,16 @@ def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT) -> dict:
                 entry["compatibility"] = {"effectiveId": effective_id,
                                           "originalNumericId": identity["numericId"],
                                           "runtimeSupported": False, "numericConflicts": collisions}
+                if identity_collisions:
+                    entry["compatibility"].update(internalConflicts=identity_collisions,
+                                                  variantReason=variant_reason)
             entry["loadIdentity"] = identity
+            for record in records:
+                internal.setdefault(record["internalName"].casefold(), []).append(key)
+                numeric.setdefault(record["numericId"], key)
         names.add(key.casefold())
         hashes.add(checksum)
+        source_hashes[key] = checksum
         prepared.append((key, target, payload, entry))
     lock = root / ".importing"
     try:

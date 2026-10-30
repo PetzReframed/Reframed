@@ -1,0 +1,48 @@
+"""Build the reviewed legacy Dogbed over the published application inventory."""
+import json
+from contextlib import contextmanager
+from hashlib import sha256
+from pathlib import Path
+from tests import prepare_native_wild_west_candidate as shared
+ROOT=Path(__file__).resolve().parents[1]
+DEFAULT_DESTINATION=ROOT/'local/legacy-dogbed-candidate'
+@contextmanager
+def rows():
+ old=shared.ROW_FILES
+ try:
+  shared.ROW_FILES=[ROOT/'tests/fixtures/legacy-dogbed-candidate/inventory.json']
+  yield
+ finally:shared.ROW_FILES=old
+def module_overlays():
+ saved=DEFAULT_DESTINATION/'test-module-overlays.json'
+ if not saved.exists():raise RuntimeError('Build the Dogbed candidate before running browser acceptance')
+ return {p:b.encode('utf8')for p,b in json.loads(saved.read_text()).items()}
+def prepare(destination=DEFAULT_DESTINATION):
+ from petz.import_assets import load_project_assets
+ from petz.native_font_transport import load_native_font_packet
+ from petz.native_family_room_toy_inventory import INVENTORY
+ from petz.native_application_resources import application_startup_payload
+ import petz.native_family_room_toy_resources as family
+ import petz.native_fixed_resources as fixed
+ from petz.native_application_bundle import export_application_bundle
+ destination=Path(destination).resolve()
+ if destination!=DEFAULT_DESTINATION.resolve():raise ValueError('Use the isolated legacy-dogbed-candidate destination')
+ protected=[ROOT/p for p in ['assets/native-application/manifest.json','assets/source/manifest.json','web/native-family-room-toy-resource-inventory.js','petz/native_family_room_toy_inventory.py']]
+ before={p:sha256(p.read_bytes()).hexdigest()for p in protected}
+ old=list(INVENTORY);packet=family.native_fixed_resource_packet;maximum=fixed.MAX_RESOURCES
+ try:
+  with rows():
+   total,count=shared.family_limits();INVENTORY[:]=shared.all_family_rows()
+  def candidate_packet(*args,**kwargs):
+   kwargs['max_total_bytes']=total
+   return packet(*args,**kwargs)
+  family.native_fixed_resource_packet=candidate_packet;fixed.MAX_RESOURCES=max(maximum,count)
+  payload=application_startup_payload(load_project_assets(),fonts=load_native_font_packet(ROOT/'assets/native-application-fonts.json'))
+  manifest=export_application_bundle(payload,destination)
+  with rows():overlays=shared.module_overlays()
+  (destination/'test-module-overlays.json').write_text(json.dumps({p:b.decode('utf8')for p,b in overlays.items()}))
+  return {'bundle':str(destination),'breeds':len(payload['breeds']),'packets':len(manifest['entries']),'familyModules':len(INVENTORY),'familyResources':count,'familyBytes':total,'manifestSha256':sha256((destination/'manifest.json').read_bytes()).hexdigest()}
+ finally:
+  INVENTORY[:]=old;family.native_fixed_resource_packet=packet;fixed.MAX_RESOURCES=maximum
+  assert before=={p:sha256(p.read_bytes()).hexdigest()for p in protected},'Published files changed'
+if __name__=='__main__':print(json.dumps(prepare()),flush=True)

@@ -28,3 +28,11 @@ test('Kitchen windows and sinks (roots 56b0, 5a2c) inherit Alpo +1bc parent excl
  const module={container:'Area/Kitchen.env'},t=rva=>Object.freeze({module,rva}),row={window:{root:t(0x56b0),host:t(0x567c)},sink:{root:t(0x5a2c),host:t(0x59f8)},film:t(0x59cc)};registerNativeKitchenPropTables(row);
  for(const root of[row.window.root,row.sink.root]){const {actor,world}=fixture(),api=createNativeAlpoDropTargets(world);actor.execution.field0=root;actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};assert.equal(api.invoke(actor,root,0x1bc,actor),0);}
 });
+
+test('remaining Wild West prop roots retain source Alpo exclusion with actual Gopher ownership',async()=>{
+ const [{createNativeWildWestGopher},{nativeWildWestPropTables},{nativeWildWestPosterTables},{nativeWildWestHummingBirdTables}]=await Promise.all([import('../web/native-wild-west-gopher.js'),import('../web/native-wild-west-props.js'),import('../web/native-wild-west-poster.js'),import('../web/native-wild-west-hummingbird.js')]);
+ const module={container:'Area/Wild West.env',sha256:'8b32f3148700a9857a1351760fe33fa1d34d44b1f9f3ec67a3bfc225bac2018c'},heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeWildWestGopherStackBytes:(_a,n)=>new Uint8Array(n),getShlGlobals:()=>({flag2d:1,field2f8:100,field2fc:100}),global66a094:null,global66a810:{field4c:null,field50:0}},gopher=createNativeWildWestGopher(world),actor=gopher.construct(world.allocateNativePetConstruction(0x3c74),module),original=actor.execution.field0,s=actor.execution,api=createNativeAlpoDropTargets(world),props=nativeWildWestPropTables(module);
+ const roots=[original,props.prop.root,props.door.root,nativeWildWestPosterTables(module).root,nativeWildWestHummingBirdTables(module).root];s.field3b64={field0:NATIVE_AREA_TABLES.root};Object.assign(s,{field140:10,field144:20,field148:30,field14c:40});
+ for(const root of roots){s.field0=root;assert.equal(api.invoke(actor,root,0x1bc,actor),0);assert.equal(api.invoke(actor,root,0x1a4,actor),1);assert.throws(()=>api.invoke(actor,{...root},0x1bc,actor),/invokeUnknown/);assert.throws(()=>api.invoke(actor,{...root},0x1a4,actor),/invokeUnknown/);}
+ s.field0=original;s.field3b64=null;gopher.deleteActor(actor);assert.equal(heap.diagnostics().heapAllocations,0);assert.deepEqual(heap.stackDiagnostics(),{frames:0,bytes:0});
+});

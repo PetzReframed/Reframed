@@ -1,0 +1,99 @@
+[
+  {
+    "container": "Toyz/Menorah.toy",
+    "size": 208896,
+    "sha256": "5b4b8c2318f876a63eba741494bc984a1994e039d44943cc1077dfe7bddf1271",
+    "resources": [
+      {
+        "type": "FLH",
+        "name": "HNKA_M1",
+        "language": "1033",
+        "offset": 19728,
+        "size": 1052,
+        "sha256": "ba69f07a9fa5a90f34483d04ef1d84f56f9f5fe7385208d3d9f7bc8dd84c9073"
+      },
+      {
+        "type": "FLH",
+        "name": "HNKA_M1_AWAY",
+        "language": "1033",
+        "offset": 20784,
+        "size": 212,
+        "sha256": "ec338caffefe636a0fc5f7a538e59fc99b74379cfaa448f7bd3c2a8ef680293f"
+      },
+      {
+        "type": "FLM",
+        "name": "HNKA_M1",
+        "language": "1033",
+        "offset": 21000,
+        "size": 175560,
+        "sha256": "c6754538354655b9adc3b007fed8f22bf6e686c417c186f565b1922bc6c22c72"
+      },
+      {
+        "type": "FLM",
+        "name": "HNKA_M1_AWAY",
+        "language": "1033",
+        "offset": 196560,
+        "size": 9680,
+        "sha256": "3f9d0da9d586e98bbe876d4d5470e9cfac175cf65b71c2f79f0e037685965f87"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_HNKA_M1",
+        "language": "1033",
+        "offset": 206240,
+        "size": 84,
+        "sha256": "c6fd695137e29c66ae9f1054087c61f286ae06536475c19acb9ba8975e6b37bc"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_HNKA_M1",
+        "language": "1033",
+        "offset": 206328,
+        "size": 65,
+        "sha256": "dc86826072fcb877be092f18b4979d0e600741f0c04e6993a6f9d52f634c9750"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 206400,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 206480,
+        "size": 74,
+        "sha256": "7c2be096ab2fda670e12e7f007762347bef0d4b87fffb64a3c2d9874e0c9f9c2"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 19648,
+        "size": 76,
+        "sha256": "6a4684f14a6a15063cd76e4bc41f67e6d4aa06e7495dbb21645fa75fe290aa3c"
+      },
+      {
+        "type": "SPR",
+        "name": "HNKA_M1",
+        "language": "1033",
+        "offset": 19728,
+        "size": 109434,
+        "sha256": "343675638b95f4668e460345e35450c140f5a36a80d80f5bce82607eb4d4d32a",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "HNKA_M1_AWAY",
+        "language": "1033",
+        "offset": 20784,
+        "size": 6605,
+        "sha256": "f09e38ae7f8e81e8d06859a9fa76c8cb4283c09f36e7c1dfad5a335ca923d40e",
+        "conversion": "flh101-flm-to-spr-v1"
+      }
+    ]
+  }
+]

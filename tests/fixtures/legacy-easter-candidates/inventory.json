@@ -1,0 +1,436 @@
+[
+  {
+    "container": "Toyz/Easter Basket.toy",
+    "size": 626688,
+    "sha256": "00d9a19cbb441e49e642c6868f09e58de2c9b3f47866eeafb3d83509ac92f639",
+    "resources": [
+      {
+        "type": "FLH",
+        "name": "EBASKET_X1",
+        "language": "1033",
+        "offset": 21280,
+        "size": 1052,
+        "sha256": "311aaa275d85420d95ea9c01e46b2c6a63238de55f6ffc39727656ca2639dcc4"
+      },
+      {
+        "type": "FLH",
+        "name": "EBASKET_X1_AWAY",
+        "language": "1033",
+        "offset": 22336,
+        "size": 212,
+        "sha256": "781faf5c63cd97db67f9a046f464e9b8743e09c18f883eb7f8c4efbe1a293582"
+      },
+      {
+        "type": "FLM",
+        "name": "EBASKET_X1",
+        "language": "1033",
+        "offset": 22552,
+        "size": 586260,
+        "sha256": "dd918477e090c234ceedc28ffc9d620484d5eae6cfa25e257f94aba9c001d96a"
+      },
+      {
+        "type": "FLM",
+        "name": "EBASKET_X1_AWAY",
+        "language": "1033",
+        "offset": 608816,
+        "size": 9924,
+        "sha256": "54efdcceb4fd2fa3c101f62975b4c8de0c05b208479db7d0a024cb9c91e7b46f"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_EBASKET_X1",
+        "language": "1033",
+        "offset": 618744,
+        "size": 100,
+        "sha256": "eee9225bf976da4de822ab11c9e60c94b32919767f26ef8fd98c7d0ac36fc638"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_EBASKET_X1",
+        "language": "1033",
+        "offset": 618848,
+        "size": 59,
+        "sha256": "4c376bcdf08881bc9204957979f58666969f82fdb806c7eaca9a3c598cb0422e"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 618912,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 618992,
+        "size": 104,
+        "sha256": "776d3cf876fb25a053ed4aac41dd307c71e2ae316887240abf706ccf7ebb4ef1"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 21200,
+        "size": 76,
+        "sha256": "97f3e81726d7b2b34fe89077f92738c6524cfccbebc94f2dbe9372c67dc752db"
+      },
+      {
+        "type": "SPR",
+        "name": "EBASKET_X1",
+        "language": "1033",
+        "offset": 21280,
+        "size": 314004,
+        "sha256": "fa2da9e9597c526a6743f3a37bec5874bf98acccf05dedf0d3055574327734cd",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "EBASKET_X1_AWAY",
+        "language": "1033",
+        "offset": 22336,
+        "size": 5990,
+        "sha256": "9ff1c44f6244f88ee7c55a57011507ee5e995a889c217c39372546af40df4b90",
+        "conversion": "flh101-flm-to-spr-v1"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Easter Egg.toy",
+    "size": 1474560,
+    "sha256": "97c15252a6a6a5e171bc58d668e3e2fa6feb2753afbf25a1ef4ed727bf9fc0a3",
+    "resources": [
+      {
+        "type": "FLH",
+        "name": "EEGG_X1",
+        "language": "1033",
+        "offset": 26640,
+        "size": 1052,
+        "sha256": "44fdeece9325d8ed15a86f3fe119858f254d0632848a9eb523a05872a017351e"
+      },
+      {
+        "type": "FLH",
+        "name": "EEGG_X10",
+        "language": "1033",
+        "offset": 36144,
+        "size": 1052,
+        "sha256": "3a41bc4bd23e075a9467521b50e683054425170a23dcd90c82898cdd457211e7"
+      },
+      {
+        "type": "FLH",
+        "name": "EEGG_X2",
+        "language": "1033",
+        "offset": 27696,
+        "size": 1052,
+        "sha256": "fe32f430a41153d0e06826a58b6c6adf97cec858399e4cab0360f2fb300c214c"
+      },
+      {
+        "type": "FLH",
+        "name": "EEGG_X3",
+        "language": "1033",
+        "offset": 28752,
+        "size": 1052,
+        "sha256": "bac6cd2fb9fae8c157be449fe73fb1bc1c80a7a141b9b8d6799ced8efc72f9d8"
+      },
+      {
+        "type": "FLH",
+        "name": "EEGG_X4",
+        "language": "1033",
+        "offset": 29808,
+        "size": 1052,
+        "sha256": "45949be01ac6ebc22ed8331bedd2d2da1d185a986980f71eb8f78bb97ed3fb4d"
+      },
+      {
+        "type": "FLH",
+        "name": "EEGG_X5",
+        "language": "1033",
+        "offset": 30864,
+        "size": 1052,
+        "sha256": "0c779f36e4eb41bc44c0deedf6c07443cdb48516fc4ad50c9c83824a5ffb29e0"
+      },
+      {
+        "type": "FLH",
+        "name": "EEGG_X6",
+        "language": "1033",
+        "offset": 31920,
+        "size": 1052,
+        "sha256": "191db3e89dd0a245ad5092f97109ea0d8817a7a4c9f19f1e14fe8e7b698c6228"
+      },
+      {
+        "type": "FLH",
+        "name": "EEGG_X7",
+        "language": "1033",
+        "offset": 32976,
+        "size": 1052,
+        "sha256": "e9547abc892f92ee39d5b739fbb9d1f8d7f1482396f82c89dbfcf1ce39c302b1"
+      },
+      {
+        "type": "FLH",
+        "name": "EEGG_X8",
+        "language": "1033",
+        "offset": 34032,
+        "size": 1052,
+        "sha256": "66397f191c97f3eefc5c79531f27301a02231e6a66032f67345849881bcf3a05"
+      },
+      {
+        "type": "FLH",
+        "name": "EEGG_X9",
+        "language": "1033",
+        "offset": 35088,
+        "size": 1052,
+        "sha256": "fe0d239492d9e526291b0effd029cbd94070aaa21204e1c45f1f86aef8f6078c"
+      },
+      {
+        "type": "FLM",
+        "name": "EEGG_X1",
+        "language": "1033",
+        "offset": 37200,
+        "size": 136736,
+        "sha256": "5826deaa59d4b042cbe662aabff17d9f0d6f1cd74da09fc8073c4451a0649ebf"
+      },
+      {
+        "type": "FLM",
+        "name": "EEGG_X10",
+        "language": "1033",
+        "offset": 1264296,
+        "size": 136560,
+        "sha256": "23a09ce6b1e6e432604e3c3359403697e9a524810fe68b6789f4f589c90bcc7d"
+      },
+      {
+        "type": "FLM",
+        "name": "EEGG_X2",
+        "language": "1033",
+        "offset": 173936,
+        "size": 136128,
+        "sha256": "ac25f98db50cd8e267eb4d33fa09ed975bfb0db94001b9b6be1b4d7f22215932"
+      },
+      {
+        "type": "FLM",
+        "name": "EEGG_X3",
+        "language": "1033",
+        "offset": 310064,
+        "size": 136044,
+        "sha256": "969eb1e556d7be9e3eb410720ca906c0bea09a51aafe0eb7505b2d92f513e41f"
+      },
+      {
+        "type": "FLM",
+        "name": "EEGG_X4",
+        "language": "1033",
+        "offset": 446112,
+        "size": 136128,
+        "sha256": "535dbf951cfbb192853ecff7f33b1f0bc9587afffb180be8592cd880e27a7d41"
+      },
+      {
+        "type": "FLM",
+        "name": "EEGG_X5",
+        "language": "1033",
+        "offset": 582240,
+        "size": 136216,
+        "sha256": "61633cd2041cf127fd243960f4df88277eb31700acc8c9fcff645fcebcc6c047"
+      },
+      {
+        "type": "FLM",
+        "name": "EEGG_X6",
+        "language": "1033",
+        "offset": 718456,
+        "size": 136696,
+        "sha256": "129ffefd0c4d418275548bb383f6afed3e2fa8287d74a8aa830e55b0590a45da"
+      },
+      {
+        "type": "FLM",
+        "name": "EEGG_X7",
+        "language": "1033",
+        "offset": 855152,
+        "size": 136700,
+        "sha256": "7daf34b203b5ab94d5dd57dee24c7444cd53520fad5c49ad4834d820b10b46fe"
+      },
+      {
+        "type": "FLM",
+        "name": "EEGG_X8",
+        "language": "1033",
+        "offset": 991856,
+        "size": 136216,
+        "sha256": "638584acd8031b0307153c8340da993141e1be347bc2ad15612ccffcb794b9ca"
+      },
+      {
+        "type": "FLM",
+        "name": "EEGG_X9",
+        "language": "1033",
+        "offset": 1128072,
+        "size": 136220,
+        "sha256": "9ebb70c97782c6057a3ddeb699de3e4db08b736a3fe0a7e5e484cffc5e000664"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_EASTER_EGG_X1",
+        "language": "1033",
+        "offset": 1400856,
+        "size": 52,
+        "sha256": "611e5306bf035cb54cb81d3aa943d0ce95424e99e2cf59be21990e7161408020"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_EASTER_EGG_X1",
+        "language": "1033",
+        "offset": 1400912,
+        "size": 129,
+        "sha256": "ab2a7908719af275af57d90240815aa2b54247b985dfb146516adc11b87fa53c"
+      },
+      {
+        "type": "WAV",
+        "name": "EGGBREAK1",
+        "language": "1033",
+        "offset": 1401048,
+        "size": 9696,
+        "sha256": "c4aaa6e3c369018ad481ee53127a238c270eece93c8e99449e59f7b08f6050e3"
+      },
+      {
+        "type": "WAV",
+        "name": "EGGBREAK2",
+        "language": "1033",
+        "offset": 1410744,
+        "size": 12696,
+        "sha256": "bcb0a7cdbfae9ce538c1478af5e9816d289f88372996e201ef54e709e1444462"
+      },
+      {
+        "type": "WAV",
+        "name": "EGGBREAK3",
+        "language": "1033",
+        "offset": 1423440,
+        "size": 10354,
+        "sha256": "71da11286acf2bed4c22720bf287e4e389ff89e7bbaa151fc3120fe5cd8681d9"
+      },
+      {
+        "type": "WAV",
+        "name": "EGGBREAK4",
+        "language": "1033",
+        "offset": 1433800,
+        "size": 10702,
+        "sha256": "75864ed3585a8c75dc6023386bffec3ef855300b9743043919ad6db87225bb54"
+      },
+      {
+        "type": "WAV",
+        "name": "EGGBREAK5",
+        "language": "1033",
+        "offset": 1444504,
+        "size": 18822,
+        "sha256": "4e2f0b81280616520648896b2275e8de0c8ce3f492961f59619b7dadfbd1f376"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 1463328,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 1463408,
+        "size": 98,
+        "sha256": "e30b3ae79ec46d938b48a364baa8f295d13c2a9b51493fdd000e2b066e23b061"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 26560,
+        "size": 76,
+        "sha256": "e048d9e6a4974fedc9a97583aa3adf2b9cc22afb73bfe3370e8d8d7bd72cd8e7"
+      },
+      {
+        "type": "SPR",
+        "name": "EEGG_X1",
+        "language": "1033",
+        "offset": 26640,
+        "size": 34284,
+        "sha256": "c0587186f7202f39d7edcd0c958ca546edd10bccc29cf00ec07d652ba23b738e",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "EEGG_X10",
+        "language": "1033",
+        "offset": 36144,
+        "size": 34235,
+        "sha256": "ab8d1e7bf71c65d9599fd8e60c6dae4c30be38b28989831b1abb5139893d1bf9",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "EEGG_X2",
+        "language": "1033",
+        "offset": 27696,
+        "size": 34182,
+        "sha256": "36153acc7edb17c928026d68d5c602b83027cb8e756d30734223ee7a60aaae7c",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "EEGG_X3",
+        "language": "1033",
+        "offset": 28752,
+        "size": 34155,
+        "sha256": "11115da34cef38a1034c856d4236b8861815d881e534ff329444c8d3c9554e55",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "EEGG_X4",
+        "language": "1033",
+        "offset": 29808,
+        "size": 34202,
+        "sha256": "ce3859cdd9f8aceafc4d79a1cea114666b6f5fc1cff611f908915b1d2bafb400",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "EEGG_X5",
+        "language": "1033",
+        "offset": 30864,
+        "size": 34216,
+        "sha256": "186165d81a4c75e8d54b7cade8a9408da353f7a1f9d5367e43f5ffaf6acd6905",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "EEGG_X6",
+        "language": "1033",
+        "offset": 31920,
+        "size": 34252,
+        "sha256": "9de22d87ae042743865e38e63aca4bf40c7cdea668411e91377824c5c3c62bcf",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "EEGG_X7",
+        "language": "1033",
+        "offset": 32976,
+        "size": 34247,
+        "sha256": "2df7bc6a60fd3a4a80f650420f04c2fb5e443844473cd34d8ec506c68d35af1d",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "EEGG_X8",
+        "language": "1033",
+        "offset": 34032,
+        "size": 34190,
+        "sha256": "c7a2866a8079e3e17aea7b970f7aec6667c5c04a6eb1416a894136a27fd87597",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "EEGG_X9",
+        "language": "1033",
+        "offset": 35088,
+        "size": 34186,
+        "sha256": "d71605c53715de86e7ce478be6753962839dfcc51549b0d9c94b47ab3bc6770d",
+        "conversion": "flh101-flm-to-spr-v1"
+      }
+    ]
+  }
+]

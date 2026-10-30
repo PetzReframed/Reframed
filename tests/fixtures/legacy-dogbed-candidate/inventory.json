@@ -1,0 +1,139 @@
+[
+  {
+    "container": "Toyz/Dogbed.toy",
+    "size": 770048,
+    "sha256": "1dbd4854e90debee9b8e0b899f2334ea66e94ab73f0476503538552b179e1ecc",
+    "resources": [
+      {
+        "type": "FLH",
+        "name": "DOGBED_X1",
+        "language": "1033",
+        "offset": 29888,
+        "size": 1492,
+        "sha256": "b9af4b63d6496d9195858f26433c960fc0e7d356adeae3fccc640ec7ae3e46ed"
+      },
+      {
+        "type": "FLH",
+        "name": "DOGBED_X1_AWAY",
+        "language": "1033",
+        "offset": 31384,
+        "size": 212,
+        "sha256": "38b5f621afd44bcbc2d542bf68ef04d510d0c56aa741440ccd4e725bcc91c7a9"
+      },
+      {
+        "type": "FLM",
+        "name": "DOGBED_X1",
+        "language": "1033",
+        "offset": 31600,
+        "size": 701328,
+        "sha256": "148f647393f7353e105ade53bbbcbdf2ba00910ffe0c68e89c0205807ae3c437"
+      },
+      {
+        "type": "FLM",
+        "name": "DOGBED_X1_AWAY",
+        "language": "1033",
+        "offset": 732928,
+        "size": 3656,
+        "sha256": "34ccc1693bcc9d6191fa86eeff7d93ebbc71c03af9cbe3ccac26a7bfad166fea"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_DOGBED_X1",
+        "language": "1033",
+        "offset": 736584,
+        "size": 52,
+        "sha256": "2ce5a34c72bf935610f4db34df29f05af751a19a442f662d19f1fe24e5dcdcb1"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_DOGBED_X1",
+        "language": "1033",
+        "offset": 736640,
+        "size": 147,
+        "sha256": "66e43e83b9d60432a713043212c869310eea9b1ddaa145c8828386c59a415cf3"
+      },
+      {
+        "type": "WAV",
+        "name": "FO_DROPWIKR01",
+        "language": "1033",
+        "offset": 736792,
+        "size": 2716,
+        "sha256": "d6cda9880cb3c5ddcff4f782a0150d10d051b4930a1b495b6a92d8ab24a93f79"
+      },
+      {
+        "type": "WAV",
+        "name": "FO_DROPWIKR02",
+        "language": "1033",
+        "offset": 739512,
+        "size": 5056,
+        "sha256": "093c546c47b886ad1fab2b8b4c7327dc976a10acb74f6f8986f84578cc89fbbf"
+      },
+      {
+        "type": "WAV",
+        "name": "FO_DROPWIKR03",
+        "language": "1033",
+        "offset": 744568,
+        "size": 4084,
+        "sha256": "24ba415f07af760678ce42d9c526dcc484dace9d767cec8550862468786dc672"
+      },
+      {
+        "type": "WAV",
+        "name": "FO_PICKWIKR01",
+        "language": "1033",
+        "offset": 748656,
+        "size": 6414,
+        "sha256": "d1f661cf6b7c672858239b706f08c8b8578459d089647bf54cce678e36a0d51d"
+      },
+      {
+        "type": "WAV",
+        "name": "FO_PICKWIKR02",
+        "language": "1033",
+        "offset": 755072,
+        "size": 8068,
+        "sha256": "6f44d152b4c3eaed3a7be1e88372cdce618db57bae2978a17320782f1f85d9f5"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 763144,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 763224,
+        "size": 74,
+        "sha256": "ac31ea570ded0cd057e0eab11ba319ce34f491c05447ca8fa53837b78516c086"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 29808,
+        "size": 76,
+        "sha256": "618d2d2b6e26ce6676245634ed35aabbb857c2f22a63ca5a4371dfe1ee5dd2ba"
+      },
+      {
+        "type": "SPR",
+        "name": "DOGBED_X1",
+        "language": "1033",
+        "offset": 29888,
+        "size": 783613,
+        "sha256": "e89b1a90ed0eb1780cd5826dd0eff60adcafdcb8051367fb358b1ae787c35b4a",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "DOGBED_X1_AWAY",
+        "language": "1033",
+        "offset": 31384,
+        "size": 4131,
+        "sha256": "8071a23674c3e3dbb021523c79dba77c17644909190d649d646721b9653314aa",
+        "conversion": "flh101-flm-to-spr-v1"
+      }
+    ]
+  }
+]

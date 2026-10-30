@@ -1,0 +1,256 @@
+[
+  {
+    "container": "Toyz/Fish Food.toy",
+    "size": 261632,
+    "sha256": "bd2d5166de2f48f9a14548c839ae5fcd142378f2aff70700a5de52a1c0b0c29d",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "FOOD_F1",
+        "language": "1033",
+        "offset": 25744,
+        "size": 65912,
+        "sha256": "455214e451a2dcc1cdbd562e2865db28f937c216d9afb59aed2fc0500af3057f"
+      },
+      {
+        "type": "SPR",
+        "name": "FOOD_F1_AWAY",
+        "language": "1033",
+        "offset": 91656,
+        "size": 3373,
+        "sha256": "0e74b1cceb241117fb1e00ef3e2067a2707747e180c279b0a170b18f54e6eb04"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_FOOD_F1",
+        "language": "1033",
+        "offset": 95032,
+        "size": 42,
+        "sha256": "d0e82c5c4c364b004a63570ef2a2a70f70d7a916c4586c948c79d52b781b4393"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_FOOD_F1",
+        "language": "1033",
+        "offset": 95080,
+        "size": 193,
+        "sha256": "06da3406164a90fd24fca9cb2a31a032dd641fe7d2f7fa3a5352bb6ef65020dd"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_GOLDFISHFOOD-DROP01",
+        "language": "1033",
+        "offset": 95280,
+        "size": 12862,
+        "sha256": "aa27987fa94f9953dc0c572a38111d41497d4ec58a3a506cf39d72281d4c696e"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_GOLDFISHFOOD-PICK01",
+        "language": "1033",
+        "offset": 108144,
+        "size": 13052,
+        "sha256": "2776d25765870674be9a6cae8af88bc20a727d2db8e9a71e55c940bbfa045520"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_GOLDFISHFOOD-SHAKE01",
+        "language": "1033",
+        "offset": 121200,
+        "size": 32724,
+        "sha256": "c946c9a0754663f53f89c90c28539f6713e87504927162f4c2b157db98d03383"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_GOLDFISHFOOD-SHAKE02",
+        "language": "1033",
+        "offset": 153928,
+        "size": 30632,
+        "sha256": "ec30dd335e7361343846cafba27bc1524206886087085b3a12ce7394a0cdbe6e"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_GOLDFISHFOOD-SHAKE03",
+        "language": "1033",
+        "offset": 184560,
+        "size": 29936,
+        "sha256": "4c2b5c43886ee22f7e38dccbe51e958420ea3d90854101350be2b9a0b5ed15e9"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 214496,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 214576,
+        "size": 82,
+        "sha256": "47d2fdf213316de2d149cd63aeb899148e585e53071019ac7a5c4b01cbe14cec"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 25664,
+        "size": 76,
+        "sha256": "a922627586e8a8b59d0bae30aad3d7a4a28f839e4ea7afa35f9b84b09f929a39"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Goldfish Bowl.toy",
+    "size": 682336,
+    "sha256": "6329fbc954685646569655b549eb2e8d9c585c01306a701f521c58be06a6646f",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "FISH_G1",
+        "language": "1033",
+        "offset": 30424,
+        "size": 195186,
+        "sha256": "afdf19412b0b0108410dad82a52cfa45ed6f2077d636af5c2c596cce24cf3097"
+      },
+      {
+        "type": "SPR",
+        "name": "FISH_G1_AWAY",
+        "language": "1033",
+        "offset": 225616,
+        "size": 6604,
+        "sha256": "820df456db41c4c14a8a01213ed65ff30f6ba879006a3a9632d59eb6df15b564"
+      },
+      {
+        "type": "SPR",
+        "name": "FSHL_G1",
+        "language": "1033",
+        "offset": 232224,
+        "size": 39413,
+        "sha256": "1c2d50f5d11aa88aacf8ac016adda550669e858c9fb41ca560254cb44736d14e"
+      },
+      {
+        "type": "SPR",
+        "name": "FSHR_G1",
+        "language": "1033",
+        "offset": 271640,
+        "size": 39323,
+        "sha256": "b2f2ffbc16f2869c425c9c4f2af9114c96528beb1d4966ca29bd05bbca2a3968"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_FISH_G1",
+        "language": "1033",
+        "offset": 310968,
+        "size": 42,
+        "sha256": "b5243a20aea32f3c5c8bf2ac2ee60ef3cae9681241ace4db9489bdf1d6f4c7a2"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_FISH_G1",
+        "language": "1033",
+        "offset": 311016,
+        "size": 312,
+        "sha256": "b28a33b996a8b25d887adc6ed0b2499eb269e4001c1dad3f789add8ab5778119"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_GOLDFISHBOWL-DROP01",
+        "language": "1033",
+        "offset": 311328,
+        "size": 40596,
+        "sha256": "0a5c0d49b237032b217a48abf4a711de7927ea65b84b40c8bf3867bb39cedcc2"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_GOLDFISHBOWL-DROP02",
+        "language": "1033",
+        "offset": 351928,
+        "size": 44458,
+        "sha256": "ef4930e8fca7fba418ca1b23fbb50630237d070299bec83a45590747321b3129"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_GOLDFISHBOWL-PICK01",
+        "language": "1033",
+        "offset": 396392,
+        "size": 36734,
+        "sha256": "dff76d6ad027234c7fd4527e07b0b5b7279b18a38a6a6259cf9a70cfacab87b2"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_GOLDFISHBOWL-PICK02",
+        "language": "1033",
+        "offset": 433128,
+        "size": 45136,
+        "sha256": "ac5f6fa5f22b12797fbc448f5554a18b88932e608296f16a6d93b766f17750ce"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_GOLDFISHBOWL-SPLASH01",
+        "language": "1033",
+        "offset": 478264,
+        "size": 27754,
+        "sha256": "dd7f3a557b615d5cf9e5411c6482d9ecd413b944c798d4830c10a3a15dd7d1b4"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_GOLDFISHBOWL-SPLASH02",
+        "language": "1033",
+        "offset": 506024,
+        "size": 32018,
+        "sha256": "810915ddff417ff9ea2166e42f41ab35409901e31e2a67f5c0676aaa53d64588"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_GOLDFISHBOWL-SPLASH03",
+        "language": "1033",
+        "offset": 538048,
+        "size": 34150,
+        "sha256": "8769345d8e972fbb0c57df57ea1c984cc81c40599f1e89df3d0e68f6f2a9f369"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_GOLDFISHBOWL-SPLASH04",
+        "language": "1033",
+        "offset": 572200,
+        "size": 27756,
+        "sha256": "1802913256089069b0168418a0169429e76cb791b9dd33860df02d5b354cd7bf"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_GOLDFISHBOWL-SPLASH05",
+        "language": "1033",
+        "offset": 599960,
+        "size": 29886,
+        "sha256": "41c66c746092da78579467b587ed41ee8079c57ec459b77e8a29bb8a946447ab"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 629848,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 629928,
+        "size": 98,
+        "sha256": "d4a97f58fab0fffadf967b1e7634b8a86da6624a2e819f91dda3f4154beaacd4"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 30272,
+        "size": 148,
+        "sha256": "ccd586359f3142ed8c3462b7778ced66a4baaf93f4c8d2186cfe423f80ad293a"
+      }
+    ]
+  }
+]

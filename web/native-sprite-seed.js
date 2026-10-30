@@ -12,7 +12,7 @@ import {nativeSpriteBowlEatOffset} from './native-sprite-bowl.js';
 import {createNativeSpriteTreatBox} from './native-sprite-treat-box.js';
 
 // Sprite_Seed, EXE 4a1cd0..4a26f9 (tables 5b2ae8/5b2ab4/5b2aa4/5b2a94), the seed
-// a Daisy or Tulip Seeds box (Sprite_SBox) hands out. Each module keeps only its
+// a flower Seeds box (Sprite_SBox) hands out. Each module keeps only its
 // destructor, +2e0 resources and +2e4 adjectives (10001110, 10001240).
 // Fields: byte3c68 still a seed, 3c6c variety (0..2), byte3c70 live (rooted),
 // 3c74 stage count (5), 3c78 stage (5 sprout .. 0 full bloom), 3c7c grown
@@ -20,11 +20,12 @@ import {createNativeSpriteTreatBox} from './native-sprite-treat-box.js';
 const pick=list=>Object.freeze(list); //18 rows each: stage + variety * 6
 const USED=pick('ABC'.split('').flatMap(v=>'ABCDEF'.split('').map(s=>`Used${v}${s}`))); //646a4c
 const BLOOM=pick(USED.map(n=>n.endsWith('A')?n.replace('Used','Bloom'):n)); //646a94: stage 0 is BloomxA
-// 646adc: variety A's stages 4 and 5 name PlantedDE and PlantedDF, which no seed filmstrip has.
-const PLANTED=pick(USED.map(n=>n.replace('Used','Planted')).map((n,i)=>i===4?'PlantedDE':i===5?'PlantedDF':n));
+// Correct original646adc's two missing variety-A names: PlantedDE/DF -> PlantedAE/AF.
+// Original asset evidence and compatibility impact are recorded in bug-fixes.md.
+const PLANTED=pick(USED.map(n=>n.replace('Used','Planted')));
 export const NATIVE_SPRITE_SEED_GROUPS=Object.freeze({used:USED,bloom:BLOOM,planted:PLANTED});
 export const NATIVE_SPRITE_SEED_SLOTS=Object.freeze([0x198,0x19c,0x200,0x250,0x254,0x258,0x25c,0x260,0x274,0x2ec,0x2f0,0x2f4,0x2f8]);
-// Module seed +2e4 10001240 (Daisy and Tulip Seeds share the bytes): rows are
+// Module seed +2e4 10001240 (Daisy/Tulip/Rose share bytes; Carnation/Violet add17=5): rows are
 // (adjective, value) then (adjective, base, rand modulus), written only on the first call.
 const ADJECTIVES=Object.freeze([[2,31],[6,3],[7,27],[8,10,11],[9,10,11],[10,28,11],[11,25,11],[12,1],[26,15,11],[28,100]]);
 const nil=value=>value===null||value===0||value===undefined;
@@ -38,6 +39,9 @@ export function createNativeSpriteSeed(world,invokeVirtual){
  const push=(film,name)=>world.selectNativeToyFilmstrip4351a0===undefined?createNativeFilmstripPlayback(world).selectNamed(film,name):call('selectNativeToyFilmstrip4351a0',film,name); //PushGroup 4351a0
  const row=s=>(s.field3c78+Math.imul(s.field3c6c,6))|0;
  const name=(list,s)=>{const value=list[row(s)];if(value===undefined)fail(`reached group row ${row(s)}`);return value;};
+ // C2/V1 lack all three Bloom groups; Carrot fixes its variety to A and lacks BloomAA.
+ // Their mature planted stills preserve full growth, as in Tulip's identical Bloom/Planted frames.
+ const growthGroup=(s,module)=>name(s.field3c78===0&&(module.container==='Toyz/Carnation Seeds.toy'||module.container==='Toyz/Violet Seeds.toy'||module.container==='Toyz/Carrot Seeds.toy')?PLANTED:BLOOM,s);
  const percent=s=>{if(s.field3c74===0)fail('nonfaulting IDIV');return Math.trunc(Math.imul((s.field3c74-s.field3c78)|0,100)/s.field3c74)|0;};
  const seed=actor=>{if(nativeFamilyRoomToyKind(actor.execution.field0)!=='seed')fail('canonical seed module table');return actor.execution;};
  // Constructor tail 4a1d5e..4a1e0e, after the EXE tables: two draws.
@@ -53,12 +57,21 @@ export function createNativeSpriteSeed(world,invokeVirtual){
  }
  // Module +2e4 10001240, then Sprite_Seed::InitToyExtraCode 4a1f00: a seed that is not
  // new (a restored one) comes back live at stage 1 (80 percent grown).
- function adjectives(actor,first,host){
-  const s=seed(actor);
-  if((Number(first)&255)!==0)for(const r of ADJECTIVES)s[`field${(0x3ac4+Math.imul(r[0],4)).toString(16)}`]=(r.length===2?r[1]:r[1]+(random()%r[2]))|0; //+190 4206d0
-  if((Number(first)&255)!==0)return;
+ function adjectives(actor,first,host,table=actor.execution.field0){
+  if(nativeFamilyRoomToyKind(table)!=='seed')fail('canonical seed module table');
+  const s=actor.execution,initial=Number(first)&255,extra=table.module.container==='Toyz/Carnation Seeds.toy'||table.module.container==='Toyz/Violet Seeds.toy';
+  if(initial!==0){
+   for(const r of ADJECTIVES.slice(0,3))virtual(actor,0x190,r[0],r[1]);
+   const rand=world.nextRandom;if(typeof rand!=='function')fail('MSVCRT rand');
+   for(const r of ADJECTIVES.slice(3)){
+    if(r.length===2)virtual(actor,0x190,r[0],r[1]);
+    else{const captured=s.field0,value=rand.call(world);if(!Number.isInteger(value)||value<0||value>32767)fail('MSVCRT rand');dispatch(actor,captured,0x190,r[0],r[1]+((value>>2)%r[2]));}
+    if(r[0]===12&&extra)virtual(actor,0x190,17,5);
+   }
+   return; // Imported Sprite_Seed4a1f00 returns immediately for a new seed.
+  }
   virtual(actor,0x2f0);s.field3c78=1;s.field3c80=0;s.field3c7c=Math.trunc(((Math.imul(s.field3c74,100)-100)|0)/s.field3c74)|0;
-  s.field3c84=(random()%160)+1280;push(s.field3c24,name(BLOOM,s));
+  s.field3c84=(random()%160)+1280;push(s.field3c24,growthGroup(s,table.module));
  }
  // SetLive 4a24c0 and SetDead 4a2520.
  function setLive(actor){const s=actor.execution;s.flag3661=0;s.flag3662=0;s.flag365c=1;s.flag365d=1;s.flag365e=1;s.flag3660=1;s.flag366a=1;s.flag3665=0;s.flag3667=0;s.field366c=5;s.flag3c68=0;s.flag3c70=1;s.flag3669=0;}
@@ -109,14 +122,14 @@ export function createNativeSpriteSeed(world,invokeVirtual){
  // plant counts down and grows a stage per timer (fast while rushed), and only a full
  // bloom can be grabbed. A plant not being held sorts at depth -10000.
  function afterHistory(actor){
-  const s=seed(actor),held=()=>virtual(actor,0x21c);
+  const s=seed(actor),module=s.field0.module,held=()=>virtual(actor,0x21c);
   if((s.flag3c68&255)&&!nil(s.field3b64)&&!nil(castNativeStartupArea(s.field3b64,world))&&nil(held())){
    s.field3c84=Math.max((s.field3c84-1)|0,0);
    if(s.field3c84===0){
     const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(8));let rooted;
     try{const point=virtual(actor,0x34,createNativeHeapRecordViews(heap,raw).record(0,8));rooted=plantable(world.global66a820,{field0:point.field0|0,field4:point.field4|0});heap.releaseStackStorage(raw);}
     catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
-    if(rooted){virtual(actor,0x2f0);s.field3c78=s.field3c74;s.field3c7c=percent(s);s.field3c80=0;s.field3c84=(random()%160)+1280;push(s.field3c24,name(BLOOM,s));}
+    if(rooted){virtual(actor,0x2f0);s.field3c78=s.field3c74;s.field3c7c=percent(s);s.field3c80=0;s.field3c84=(random()%160)+1280;push(s.field3c24,growthGroup(s,module));}
    }
   }
   if(s.flag3c70&255){
@@ -124,7 +137,7 @@ export function createNativeSpriteSeed(world,invokeVirtual){
    if(s.field3c78!==0&&s.field3c84===0){
     s.field3c78=Math.max((s.field3c78-1)|0,0);s.field3c7c=percent(s);
     s.field3c84=delay(s.field3c80);s.field3c80=Math.max((s.field3c80-1)|0,0);
-    push(s.field3c24,name(BLOOM,s));
+    push(s.field3c24,growthGroup(s,module));
    }
    s.flag3667=Number(s.field3c78===0); //+218 SetGrabable 420950
   }

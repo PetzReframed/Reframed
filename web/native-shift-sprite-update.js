@@ -19,7 +19,7 @@ export function createNativeShiftSpriteUpdate(world) {
       // Every ball, chew, disc, doll and Plush module, the EdibleSprite modules (Milk Bottle, Bone, Stick, Tug Toy)
       // and the Auto-Rolling Ball import the same bodies too (the dolls' +40 is their own, reached through +10c).
       // MouseSprite keeps these exact inherited ScriptSprite/Alpo virtual bodies too.
-      if (table!==NATIVE_MOUSE_SPRITE_TABLES.root && !pet && !['wwfind','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table)) && !nativeAdoptionBallKind(table) && !['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))) fail('invokeNativeShiftSpriteUpdateVirtual');
+      if (table!==NATIVE_MOUSE_SPRITE_TABLES.root && !pet && !['carpet','paintcan','paintbrush','easterbasket','easteregg','menorah','wwfind','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table)) && !nativeAdoptionBallKind(table) && !['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))) fail('invokeNativeShiftSpriteUpdateVirtual');
       const geometry=createNativeLightFrameHost(world);
       if(slot===0x3c){const p=geometry.invoke(actor,table,slot,{});Object.assign(args[0],{field0:p.x,field4:p.y});return args[0];}
       //47f510..47f527 forwards the captured x/y through live +40, using argument storage as POINT output.

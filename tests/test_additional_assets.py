@@ -39,6 +39,8 @@ class AdditionalAssetsTests(unittest.TestCase):
 
     def identity(self, path, expected_sha256=None):
         name = path.stem
+        if name in ('Older variant', 'Another variant', 'Third variant'):
+            name = 'Original'
         return {'internalName': 'Sprite_' + name, 'displayName': name,
                 'numericId': 1 if name in ('Original', 'Collision') else 2, 'category': 3}
 
@@ -100,6 +102,76 @@ class AdditionalAssetsTests(unittest.TestCase):
         self.assertEqual(entry['compatibility'], {'effectiveId': 'downloaded:collision',
                          'originalNumericId': 1, 'runtimeSupported': False, 'numericConflicts': [{'numericId': 1, 'conflictsWith': self.existing}]})
         self.assertEqual((self.source / row['destination']).read_bytes(), b'Collision')
+
+    def variant(self, **extra):
+        return self.row('Original', destination='Resource/Toyz/Older variant.toy',
+                        effective_id='legacy:original',
+                        internal_identity_conflicts=[{'internalName': 'Sprite_Original',
+                            'conflictsWith': self.existing, 'sha256': digest(b'original')}],
+                        variant_reason='Earlier artwork and update interval differ.', **extra)
+
+    def test_reviewed_internal_variant_preserves_both_sources_and_identity(self):
+        row = self.variant()
+        result = self.run_plan(row)
+        entry = result['files'][row['destination']]
+        self.assertEqual(entry['loadIdentity']['internalName'], 'Sprite_Original')
+        self.assertEqual(entry['compatibility']['internalConflicts'], row['internal_identity_conflicts'])
+        self.assertEqual(entry['compatibility']['variantReason'], row['variant_reason'])
+        self.assertEqual(entry['compatibility']['effectiveId'], 'legacy:original')
+        self.assertFalse(entry['compatibility']['runtimeSupported'])
+        self.assertEqual((self.source / self.existing).read_bytes(), b'original')
+        self.assertEqual((self.source / row['destination']).read_bytes(), b'Original')
+        self.assertEqual(result['files'][self.existing], self.manifest['files'][self.existing])
+
+    def test_internal_variant_needs_exact_review_and_separate_identity(self):
+        for change in ({'internal_identity_conflicts': []},
+                       {'internal_identity_conflicts': [{'internalName': 'Sprite_Original',
+                           'conflictsWith': self.existing, 'sha256': '0' * 64}]},
+                       {'internal_identity_conflicts': [{'internalName': 'Sprite_Original',
+                           'conflictsWith': 'Resource/Toyz/Other.toy', 'sha256': digest(b'original')}]},
+                       {'variant_reason': ''}, {'effective_id': None}):
+            with self.subTest(change=change), self.assertRaises(AssetError):
+                self.run_plan({**self.variant(), **change})
+            self.assert_unchanged()
+            self.assertFalse((self.source / 'Resource/Toyz/Older variant.toy').exists())
+
+    def test_variant_review_cannot_import_identical_bytes(self):
+        row = self.variant()
+        Path(row['source']).write_bytes(b'original')
+        row['sha256'] = digest(b'original')
+        with self.assertRaisesRegex(AssetError, 'Duplicate additional asset bytes'):
+            self.run_plan(row)
+        self.assert_unchanged()
+
+    def test_reviews_include_every_existing_variant_and_earlier_plan_row(self):
+        first = self.variant()
+        second = {**first, 'destination': 'Resource/Toyz/Another variant.toy',
+                  'effective_id': 'legacy:another', 'sha256': digest(b'Another')}
+        second_source = self.base / 'another' / 'Original.toy'
+        second_source.parent.mkdir()
+        second_source.write_bytes(b'Another')
+        second['source'] = str(second_source)
+        with self.assertRaisesRegex(AssetError, 'exact reviewed conflicts'):
+            self.run_plan(first, second)
+        self.assert_unchanged()
+        second['internal_identity_conflicts'] = [*first['internal_identity_conflicts'],
+            {'internalName': 'Sprite_Original', 'conflictsWith': first['destination'],
+             'sha256': first['sha256']}]
+        result = self.run_plan(first, second)
+        self.assertEqual(result['files'][second['destination']]['compatibility']['internalConflicts'],
+                         second['internal_identity_conflicts'])
+        third = {**second, 'destination': 'Resource/Toyz/Third variant.toy',
+                 'effective_id': 'legacy:third', 'sha256': digest(b'Third')}
+        second_source.write_bytes(b'Third')
+        with self.assertRaisesRegex(AssetError, 'exact reviewed conflicts'):
+            self.run_plan(third)
+        third['internal_identity_conflicts'] = [*second['internal_identity_conflicts'],
+            {'internalName': 'Sprite_Original', 'conflictsWith': second['destination'],
+             'sha256': second['sha256']}]
+        # The manifest is sorted on publication; reviews follow that same order.
+        third['internal_identity_conflicts'].sort(key=lambda conflict: conflict['conflictsWith'])
+        result = self.run_plan(third)
+        self.assertFalse(result['files'][third['destination']]['compatibility']['runtimeSupported'])
 
     def test_write_failure_rolls_back_only_new_files(self):
         row = self.row()

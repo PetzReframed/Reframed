@@ -1,3 +1,7 @@
+import {createNativePaintCan} from './native-paint-can.js';
+import {createNativeMarbleVase} from './native-marble-vase.js';
+import {createNativeXmasBox} from './native-xmas-box.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeCoalBag} from './native-coal-bag.js';
 import {createNativeCircusWagonShelves,isNativeCircusWagonHostTable} from './native-circus-wagon-shelves.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -40,7 +44,7 @@ export function createNativeHostSavedObjects(world){
  function toy(actor,slot,...args){const table=actor.execution.field0;if(world.invokeNativeHostLoadToyVirtual!==undefined)return call('invokeNativeHostLoadToyVirtual',actor,table,slot,...args);if(!known(table))fail('known restored ToySprite virtual');if(slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args);return createNativeAdoptionStarterToyInitialization(world).invoke(actor,table,slot,...args);}
  function parent(host,actor){const table=host.field0;if(world.invokeNativeHostLoadParentVirtual!==undefined)return call('invokeNativeHostLoadParentVirtual',host,table,0x14,actor,0);if(isNativeKitchenCabinetHostTable(table))return createNativeKitchenCabinet(world).invokeHost(host,table,0x14,actor,0);
   if(isNativeCircusWagonHostTable(table))return createNativeCircusWagonShelves(world).invokeHost(host,table,0x14,actor,0);
-  const kind=nativeFamilyRoomToyHostKind(table);if(kind==='coalbag'){const h=nativeRuntimeMemoryFor(host);return createNativeCoalBag(world).moveInside(createNativeActorStorage(h,h.owner(host)),actor,0);}if(kind==='tbox'||kind==='bask'){const heap=nativeRuntimeMemoryFor(host),owner=createNativeActorStorage(heap,heap.owner(host));return(kind==='tbox'?createNativeSpriteTreatBox(world):createNativeSpriteBask(world)).moveInside(owner,actor,0);}
+  const kind=nativeFamilyRoomToyHostKind(table);if(kind==='paintcan'){const h=nativeRuntimeMemoryFor(host);return createNativePaintCan(world,createNativeToyUpdateVirtuals(world)).moveInside(createNativeActorStorage(h,h.owner(host)),actor,0);}if(kind==='vase'){const h=nativeRuntimeMemoryFor(host);return createNativeMarbleVase(world).moveInside(createNativeActorStorage(h,h.owner(host)),actor,0);}if(kind==='xmasbox'){const h=nativeRuntimeMemoryFor(host);return createNativeXmasBox(world,createNativeToyUpdateVirtuals(world)).moveInside(createNativeActorStorage(h,h.owner(host)),actor,0);}if(kind==='coalbag'){const h=nativeRuntimeMemoryFor(host);return createNativeCoalBag(world).moveInside(createNativeActorStorage(h,h.owner(host)),actor,0);}if(kind==='tbox'||kind==='bask'){const heap=nativeRuntimeMemoryFor(host),owner=createNativeActorStorage(heap,heap.owner(host));return(kind==='tbox'?createNativeSpriteTreatBox(world):createNativeSpriteBask(world)).moveInside(owner,actor,0);}
   // Remaining known Area and toy Host tables inherit4c1c60 (Chest's wrapper is identical).
   if(inheritedHost(table)||castNativeStartupArea(host,world)!==null){createNativeSceneMembership(world).moveToArea(world.global66a810,actor,host,-1);return 1;}fail('restored parent Host +14');
  }

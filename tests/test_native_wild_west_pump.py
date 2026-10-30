@@ -50,4 +50,12 @@ class WildWestPumpSource(unittest.TestCase):
    imported=imports[struct.unpack('<I',code[2:])[0]]
    self.assertEqual(exports[imported.ordinal],0x4b2670)
   self.assertEqual(exe.get_data(0xb2670,3),bytes.fromhex('32c0c3'))
+ def test_all_nine_required_west_roots_import_exact_alpo_drop_targets_and_geometry(self):
+  exe=pefile.PE(str(self.path.parents[2]/'Petz 5.exe'))
+  exports={x.ordinal:exe.OPTIONAL_HEADER.ImageBase+x.address for x in exe.DIRECTORY_ENTRY_EXPORT.symbols}
+  imports={x.address:x for dll in self.pe.DIRECTORY_ENTRY_IMPORT for x in dll.imports}
+  for root in [0x9dc8,0xa448,0x9a64,0xa108,0x96e8,0xa788,0xaac8,0xb170,0xae2c]:
+   for slot,target in [(0x28,0x420c10),(0x34,0x48d490),(0x1a4,0x4a7890),(0x1bc,0x4a7bb0)]:
+    with self.subTest(root=hex(root),slot=hex(slot)):
+     thunk=self.word(root+slot);code=self.pe.get_data(thunk-0x10000000,6);self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]].ordinal],target)
 if __name__=='__main__':unittest.main()

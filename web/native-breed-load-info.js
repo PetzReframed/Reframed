@@ -52,7 +52,7 @@ export function nativeLoadInfoRows(value){
   const result=Array.from({length:bytes.length/SIZE},(_,index)=>nativeLoadInfoStorage(heap.bytes(value,index*SIZE,SIZE)));
   Object.defineProperty(result,'backing',{value:bytes});heap.bindView(result,value);rowsCache.set(value,result);return result;
 }
-export function createNativeBreedLoadInfo(world,explicitHeap=null){
+export function createNativeBreedLoadInfo(world,explicitHeap=null,adaptRecordId=null){
   const call=(name,...args)=>{
     if(typeof world?.[name]!=='function')fail(name);const result=world[name](...args);
     if(result?.then)fail(`synchronous ${name}`);return result;
@@ -116,6 +116,9 @@ export function createNativeBreedLoadInfo(world,explicitHeap=null){
       const resource=backing(raw.lock(memory,false,false)),data=new DataView(resource.buffer,resource.byteOffset,resource.length);
       const count=data.getInt32(0,true);if(count<1||memory.field8!==((Math.imul(count,72)+4)|0))return done(false);
       info.field0=data.getInt16(0x44,true);
+      // Explicit compatibility callers adapt a descriptor ID before the native
+      // duplicate check. The default original parser and source bytes are unchanged.
+      if(adaptRecordId!==null)info.field0=adaptRecordId(module,0,resource.subarray(4,36),info.field0);
       const pathname=string(ansi(path)),slash=pathname.lastIndexOf('\\');
       let basename=slash>=0&&slash+1<pathname.length?pathname.slice(slash+1):pathname;
       const dot=basename.lastIndexOf('.');if(dot>=0)basename=basename.slice(0,dot);
@@ -133,7 +136,8 @@ export function createNativeBreedLoadInfo(world,explicitHeap=null){
       append(vector,info,heap);
       for(let index=1;index<data.getInt32(0,true);index++){
         const offset=4+index*72;
-        variant(info,resource.subarray(offset+32),data.getInt32(offset+64,true),data.getInt32(offset+68,true));
+        const originalId=data.getInt32(offset+64,true),id=adaptRecordId===null?originalId:adaptRecordId(module,index,resource.subarray(offset,offset+32),originalId);
+        variant(info,resource.subarray(offset+32),id,data.getInt32(offset+68,true));
         append(vector,info,heap);
       }
       raw.unlock(memory);return done(true);

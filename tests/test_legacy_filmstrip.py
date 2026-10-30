@@ -48,7 +48,10 @@ class LegacyFilmstripTests(unittest.TestCase):
                 continue
             source = Path(row["sourcePath"])
             if not source.exists():
-                continue
+                folder = "Clothes" if source.suffix.lower() == ".clo" else "Toyz"
+                source = root / "assets/source/Resource" / folder / source.name
+                if not source.exists():
+                    continue
             old = PeFile(source)
             new = PeFile(Path(row["semanticDuplicates"][-1]["sourcePath"]))
             asset_matches = 0
@@ -92,17 +95,14 @@ class LegacyFilmstripTests(unittest.TestCase):
 
     def test_all_audited_unique_download_frames(self):
         root = Path(__file__).resolve().parents[1]
-        audit = root / "local/legacy-asset-compatibility.json"
+        audit = root / "assets/imports/legacy-petz/inventory.json"
         if not audit.exists():
             self.skipTest("Local downloaded-asset audit unavailable")
         count = pairs = 0
-        for row in json.loads(audit.read_text())["assets"]:
-            if row["semanticDuplicates"]:
+        for row in json.loads(audit.read_text())["files"]:
+            if not row['destination'].endswith(('.toy', '.clo')):
                 continue
-            source = Path(row["sourcePath"])
-            if not source.exists():
-                folder = "Clothes" if source.suffix.lower() == ".clo" else "Toyz"
-                source = root / "assets/source/Resource" / folder / source.name
+            source = root / 'assets/source' / row['destination']
             self.assertTrue(source.exists(), str(source))
             pe = PeFile(source)
             for resource in pe.resources:
@@ -112,7 +112,7 @@ class LegacyFilmstripTests(unittest.TestCase):
                                                  pe.get("FLM", resource.name))
                 count += len(decoded["frames"])
                 pairs += 1
-        self.assertEqual(count, 1807)
+        self.assertEqual(count, 1834)
         self.assertGreater(pairs, 20)
 
 

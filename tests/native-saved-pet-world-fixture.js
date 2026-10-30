@@ -120,6 +120,7 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   const traits=info.field9b0.field0,beforePublications=publications.length,beforeWorld=shell.field368;
   world.getNativePetGoalSocialFilterStackBytes=n=>new Uint8Array(n).fill(0xa5);
   world.getNativePetPeerReactionStackBytes=n=>new Uint8Array(n).fill(0xa5);
+  world.getNativePetPaintReactionStackBytes=n=>new Uint8Array(n).fill(0xa5);
   world.getNativeFootprintStackBytes=(_actor,n)=>new Uint8Array(n).fill(0xa5);
   world.getNativeEnterDoorStateStackBytes=(_actor,n)=>new Uint8Array(n).fill(0xa5);
   world.getNativeGoToPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);

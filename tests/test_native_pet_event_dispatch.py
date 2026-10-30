@@ -1,6 +1,21 @@
 import unittest,os,hashlib,struct
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'original modules required')
 class PetEventDispatchEvidence(unittest.TestCase):
+ def test_paint_reaction_complete_body_unwind_and_all32_imports(self):
+  from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests
+  NativeBreedStartupValuesTests.setUpClass();audit=NativeBreedStartupValuesTests();e=audit.exe
+  self.assertEqual(hashlib.sha256(e.get_data(0x102880,0x192)).hexdigest(),'39f2229a7eb9a52b0f996b326dbd523b6763510f5d671100d4efee15b28c7d6a')
+  self.assertEqual(struct.unpack('<8I',e.get_data(0x1e16b0,32)),(0x19930520,2,0x5e16d0,0,0,0,0,0))
+  self.assertEqual(list(struct.iter_unpack('<iI',e.get_data(0x1e16d0,16))),[(-1,0x59d370),(-1,0x59d37b)])
+  for a,offset,kind,target in [(0x59d370,0x150,'mov',0x4acbf0),(0x59d37b,0x14c,'lea',0x4d2690)]:
+   code=list(audit.dis.disasm(e.get_data(a-0x400000,11),a));self.assertEqual([(i.mnemonic,i.op_str)for i in code],[(kind,'ecx, '+('dword ptr 'if kind=='mov'else'')+f'[ebp - {hex(offset)}]'),('jmp',hex(target))])
+  asm={i.address:(i.mnemonic,i.op_str)for i in audit.dis.disasm(e.get_data(0x102880,0x192),0x502880)}
+  for address,text in {0x502895:('sub','esp, 0x148'),0x5028a6:('cmp','dword ptr [esi + 0x24], edi'),0x5028b2:('cmp','eax, 0xe'),0x5028b7:('cmp','eax, 0x14'),0x5028c1:('mov','byte ptr [edi + 0x4912], 1'),0x5028fd:('push','0x63'),0x5028ff:('push','0x43'),0x502929:('call','dword ptr [edx + 0x10]'),0x502938:('mov','dword ptr [esp + 0x158], 0xffffffff')}.items():self.assertEqual(asm[address],text)
+  for table in [0x5b7e28,0x5b88c0,0x5b92d8]:self.assertEqual(e.get_dword_at_rva(table+0x7cc-0x400000),0x502880)
+  for row,p,_ in audit.modules():
+   imports={s.address:s.ordinal for d in p.DIRECTORY_ENTRY_IMPORT for s in d.imports};address=p.get_dword_at_rva(row['vtableRva']+0x7cc);code=p.get_data(address-0x10000000,6)
+   with self.subTest(module=row['name']):self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(audit.exports[imports[struct.unpack('<I',code[2:])[0]]][1],0x502880)
+
  def test_burst_reaction_body_unwind_and_all32_imports(self):
   from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests
   NativeBreedStartupValuesTests.setUpClass();audit=NativeBreedStartupValuesTests();e=audit.exe

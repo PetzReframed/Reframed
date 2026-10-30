@@ -13,5 +13,8 @@ COMMON_PICTURE_INVENTORY = {
 
 
 def native_family_room_toy_resource_packet(assets: AssetStore) -> dict:
-    return native_fixed_resource_packet(assets, [*INVENTORY, COMMON_PICTURE_INVENTORY],
-                                        'family-room-toy-resources', 'Family Room toys')
+    inventory = [*INVENTORY, COMMON_PICTURE_INVENTORY]
+    return native_fixed_resource_packet(assets, inventory,
+                                        'family-room-toy-resources', 'Family Room toys',
+                                        max_resources=sum(len(m['resources']) for m in inventory),
+                                        max_total_bytes=sum(r['size'] for m in inventory for r in m['resources']))

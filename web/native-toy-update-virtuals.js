@@ -1,3 +1,27 @@
+import {createNativePaintCan} from './native-paint-can.js';
+import {nativePaintActorView} from './native-paint-lifecycle.js';
+import {createNativePaintModule,NATIVE_PAINT_SLOTS} from './native-paint-module.js';
+import {createNativeLegacySnowGlobe,isNativeLegacySnowGlobeTable,NATIVE_LEGACY_SNOW_GLOBE_SLOTS} from './native-legacy-snow-globe.js';
+import {createNativeJackOLantern,NATIVE_JACK_O_LANTERN_SLOTS,nativeJackOLanternView} from './native-jack-o-lantern.js';
+import {createNativeFleaCircus} from './native-flea-circus.js';
+import {createNativeFishFood,NATIVE_FISH_FOOD_SLOTS} from './native-fish-food.js';
+import {createNativeGoldfishBowl,NATIVE_GOLDFISH_BOWL_SLOTS} from './native-goldfish-bowl.js';
+import {createNativeGoldfish,NATIVE_GOLDFISH_SLOTS} from './native-goldfish.js';
+import {createNativeMarbleVase,NATIVE_MARBLE_VASE_SLOTS} from './native-marble-vase.js';
+import {createNativeLegacyFeeder,isNativeLegacyFeederTable,isNativeLegacyFeederHostTable,NATIVE_LEGACY_FEEDER_SLOTS} from './native-legacy-feeder.js';
+import {createNativeCatnipPlant,isNativeCatnipPlantTable,NATIVE_CATNIP_PLANT_SLOTS} from './native-catnip-plant.js';
+import {createNativeMedicineBottle,NATIVE_MEDICINE_BOTTLE_SLOTS} from './native-medicine-bottle.js';
+import {createNativeXmasTree,NATIVE_XMAS_TREE_SLOTS} from './native-xmas-tree.js';
+import {createNativeXmasBox,NATIVE_XMAS_BOX_SLOTS} from './native-xmas-box.js';
+import {createNativeXmasDecoration,NATIVE_XMAS_DECORATION_SLOTS} from './native-xmas-decoration.js';
+import {createNativeLegacyDogbed,NATIVE_DOGBED_SLOTS} from './native-legacy-dogbed.js';
+import {createNativeSpriteCarpet} from './native-sprite-carpet.js';
+import {createNativeLegacyEasterBasket} from './native-legacy-easter-basket.js';
+import {createNativeLegacyEasterEgg} from './native-legacy-easter-egg.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
+import {createNativeSimpleClock,isNativeSimpleClockTable,NATIVE_SIMPLE_CLOCK_SLOTS} from './native-simple-clock.js';
+import {createNativePropellerPlane} from './native-propeller-plane.js';
+import {createNativeLegacyMenorah} from './native-legacy-menorah.js';
 import {createNativePictureFrameInteractions} from './native-picture-frame-interactions.js';
 import {createNativeWildWestFinds} from './native-wild-west-finds.js';
 import {createNativeTumbleweed} from './native-tumbleweed.js';
@@ -27,7 +51,7 @@ import {createNativeFamilyRoomBackgroundPhases} from './native-family-room-backg
 import {createNativeToyModuleEventSound,isNativeToyModuleEventSoundTable} from './native-toy-module-event-sound.js';
 import {createNativeToyPickup} from './native-toy-pickup.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
-import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -70,6 +94,32 @@ const midpoint=(a,b)=>{const value=(a+b)|0;return ((value-(value>>31))|0)>>1;};
 export function createNativeToyUpdateVirtuals(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native toy update requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native toy update requires synchronous ${name}.`);return result;};
  function virtual(actor,table,slot,...args){
+  if(slot===0x14&&nativeFamilyRoomToyHostKind(table)==='paintcan')return createNativePaintCan(world,virtual).moveInside(nativePaintActorView(nativeRuntimeMemoryFor(actor).owner(actor),'can'),...args);
+  if(slot===0x14&&nativeFamilyRoomToyHostKind(table)==='xmasbox')return createNativeXmasBox(world,virtual).moveInside(actor,...args);
+  const xmasKind=nativeFamilyRoomToyKind(table);
+  if(xmasKind==='xmastree'&&NATIVE_XMAS_TREE_SLOTS.includes(slot))return createNativeXmasTree(world,virtual).invoke(actor,table,slot,...args);
+  if(xmasKind==='xmasbox'&&NATIVE_XMAS_BOX_SLOTS.includes(slot))return createNativeXmasBox(world,virtual).invoke(actor,table,slot,...args);
+  if((xmasKind==='xmasornament'||xmasKind==='xmaslight')&&NATIVE_XMAS_DECORATION_SLOTS.includes(slot))return createNativeXmasDecoration(world,virtual).invoke(actor,table,slot,...args);
+  if(['xmastree','xmasbox','xmasornament','xmaslight'].includes(xmasKind)){
+   const s=actor.execution;
+   if([0x3c,0x40].includes(slot))return createNativeLightFrameHost(world).invoke(actor,table,slot,...args);
+   if([0x190,0x2d8,0x2e0,0x2e4,0x2e8,0x1ac].includes(slot))return createNativeAdoptionStarterToyInitialization(world).invoke(actor,table,slot,...args);
+   if(slot===0x6c)return createNativeActorRemoval(world).invoke(actor,table,slot,...args);
+   if(slot===0x68)return s.flag1c8;
+   if(slot===0x178)return s.flag366a;if(slot===0x170)return s.flag3669;
+   const flag={0x174:'flag3669',0x17c:'flag366a',0x23c:'flag3bcc'}[slot];if(flag)return s[flag]=Number(args[0])&255;
+   if(slot===0x238)return s.flag3bcc;
+   if(slot===0x22c){const r=args[0],out=createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor).record(0x3bb0,16);out.field0=r.field0;out.field8=r.field8;out.field4=r.field4;out.fieldc=r.fieldc;return out;}
+   if(slot===0x2b8){const n=call('nextRandom');return((n>>2)%100)<args[0]?1:0;}
+   if(slot===0x280||slot===0x288){const b=nativeRuntimeMemoryFor(actor).bytes(actor);new DataView(b.buffer,b.byteOffset,b.length).setFloat64(slot===0x280?0x3bd0:0x3bd8,args[0],true);return;}
+   if(slot===0x198)return createNativeToyPickup(world,virtual).pickup(actor,...args);
+   if(slot===0x19c)return createNativeToyPickup(world,virtual).release(actor,...args);
+   if(slot===0x2a8)return createNativeAlpoEventSound(world,virtual).handle(actor,...args);
+   if(slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args);
+  }
+  if(slot===0x20)return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args); //Carpet4987f0 tests each borrowed actor through its verified IsToy body.
+  if(slot===0x214)return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args); //495f40 queries canonical scene candidates through GetGrabbable420940.
+  if(isNativeSimpleClockTable(table)){if(slot===0x170)return actor.execution.flag3669;if(slot===0x174)return actor.execution.flag3669=Number(args[0])&255;if(slot===0x3c||slot===0x40)return createNativeLightFrameHost(world).invoke(actor,table,slot,...args);if(NATIVE_SIMPLE_CLOCK_SLOTS.includes(slot))return createNativeSimpleClock(world,virtual).invoke(actor,table,slot,...args);if(slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args);}
    if(isNativeBirdFeederTable(table)&&NATIVE_BIRD_FEEDER_SLOTS.includes(slot))return createNativeBirdFeeder(world,virtual).invokeFeeder(actor,table,slot,...args);
   if(slot===0x1ac&&nativeKitchenPropKind(table)==='circuswagon')return nativeScenePropModule('circuswagon').factory(world).invoke(actor,table,slot,...args); //Circus10001e30, including nested Host callbacks
   if(slot===0x28&&isNativeFrameRectangleTable(table))return createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor).record(0x140,16); //canonical shared GetDrawRect420c10, including heterogeneous placement candidates
@@ -91,17 +141,36 @@ export function createNativeToyUpdateVirtuals(world){
   }
   if(isNativePictureFrameTable(table)&&(slot===0x194||slot===0x19c)){const api=createNativePictureFrameInteractions(world);return slot===0x194?api.clicked(actor):api.dropped(actor,...args);}
   if(isNativePictureFrameTable(table)&&(slot===0x3c||slot===0x40))return createNativeLightFrameHost(world).invoke(actor,table,slot,...args); //all five modules import Alpo hold4a8180/4a82b0
+  if(nativeFamilyRoomToyKind(table)==='legacyglobe'&&slot===0x1a0)return createNativeAlpoGrabbed(world,virtual).invoke(actor,table,slot); //Original P4 +1a4 named Alpo grabbed, P5 4a7780.
   if(isNativeEnchantedBoxTable(table)&&slot===0x1a0)return createNativeAlpoGrabbed(world,virtual).run(actor);
   if(isNativeEnchantedBoxTable(table)&&slot===0x40)return createNativeEnchantedBoxDrawing(world).setDrawPoint(actor,...args);
-  if(slot===0x6c&&['wwfind','tumbleweed','tortoise','confetti','cannon','balloon'].includes(nativeFamilyRoomToyKind(table)))return createNativeActorRemoval(world).invoke(actor,table,slot,...args); //module import AlpoSprite4a85e0
+  if(slot===0x6c&&['legacyglobe','jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','bugbarn','legacyroach','medicine','dogbed','carpet','plane','easterbasket','easteregg','menorah','wwfind','tumbleweed','tortoise','confetti','cannon','balloon'].includes(nativeFamilyRoomToyKind(table)))return createNativeActorRemoval(world).invoke(actor,table,slot,...args); //module import AlpoSprite4a85e0
   if(slot===0x2d8&&nativeFamilyRoomToyKind(table)==='balloon')return createNativeAdoptionStarterToyInitialization(world).initialize(actor,...args); //all three original color tables inherit InitToy4eb890
   if(nativeFamilyRoomToyKind(table)==='balloon'&&NATIVE_BALLOON_SLOTS.includes(slot))return createNativeBalloon(world,virtual).invoke(actor,table,slot,...args);
   if(nativeFamilyRoomToyKind(table)==='cannon'&&NATIVE_CIRCUS_CANNON_SLOTS.includes(slot))return createNativeCircusCannon(world,virtual).invoke(actor,table,slot,...args);
   if(nativeFamilyRoomToyKind(table)==='confetti'&&NATIVE_CONFETTI_BALL_SLOTS.includes(slot))return createNativeConfettiBall(world,virtual).invoke(actor,table,slot,...args);
-  if(['wwfind','tumbleweed','tortoise'].includes(nativeFamilyRoomToyKind(table))){const kind=nativeFamilyRoomToyKind(table),s=actor.execution;if([0x190,0x2d8,0x2e0,0x2e4,0x1ac].includes(slot))return createNativeAdoptionStarterToyInitialization(world).invoke(actor,table,slot,...args);if(slot===0x2a8&&kind==='wwfind')return createNativeWildWestFinds(world,virtual).foley(actor,...args);if(slot===0x2a8&&kind==='tumbleweed')return createNativeTumbleweed(world,virtual).foley(actor,...args);if(kind==='tortoise'&&slot===0x198)return createNativeDesertTortoise(world,virtual).grabbed(actor,...args);if(kind==='tortoise'&&slot===0x19c)return createNativeDesertTortoise(world,virtual).dropped(actor,...args);if(kind==='tortoise'&&slot===0x264)return 1;if(slot===0x170)return s.flag3669;if(slot===0x174)return s.flag3669=Number(args[0])&255;if(slot===0x2b8){const n=call('nextRandom');return((n>>2)%100)<args[0]?1:0;}if(slot===0x2c8)return createNativeToyClassOverrides(world).smoothPolarOffset(actor,...args);if(slot===0x280||slot===0x288){const b=nativeRuntimeMemoryFor(actor).bytes(actor);new DataView(b.buffer,b.byteOffset,b.length).setFloat64(slot===0x280?0x3bd0:0x3bd8,args[0],true);return;}if(slot===0x27c){const b=nativeRuntimeMemoryFor(actor).bytes(actor);return new DataView(b.buffer,b.byteOffset,b.length).getFloat64(0x3bd0,true);}}
+  if(nativeFamilyRoomToyKind(table)==='jackolantern'&&NATIVE_JACK_O_LANTERN_SLOTS.includes(slot))return createNativeJackOLantern(world,virtual).invoke(actor,table,slot,...args);
+  if(nativeFamilyRoomToyKind(table)==='fleacircus'&&slot===0x2e4)return createNativeFleaCircus(world,virtual).properties(actor,...args);
+  if([0x68,0x178].includes(slot)&&['paintcan','paintbrush'].includes(nativeFamilyRoomToyKind(table)))return actor.execution[slot===0x68?'flag1c8':'flag366a']; //original EXE/module GetSaveable420680, including destructor base publication
+  if(['paintcan','paintbrush'].includes(nativeFamilyRoomToyKind(table))&&NATIVE_PAINT_SLOTS[nativeFamilyRoomToyKind(table)==='paintcan'?'can':'brush'].includes(slot))return createNativePaintModule(world,virtual).invoke(actor,table,slot,...args);
+  if(nativeFamilyRoomToyKind(table)==='fishfood'&&NATIVE_FISH_FOOD_SLOTS.includes(slot))return createNativeFishFood(world,virtual).invoke(actor,table,slot,...args);
+  if(nativeFamilyRoomToyKind(table)==='goldfishbowl'&&NATIVE_GOLDFISH_BOWL_SLOTS.includes(slot))return createNativeGoldfishBowl(world,virtual).invoke(actor,table,slot,...args);
+  if(nativeFamilyRoomToyKind(table)==='goldfish'&&NATIVE_GOLDFISH_SLOTS.includes(slot))return createNativeGoldfish(world,virtual).invoke(actor,table,slot,...args);
+  if(nativeFamilyRoomToyKind(table)==='medicine'&&NATIVE_MEDICINE_BOTTLE_SLOTS.includes(slot))return createNativeMedicineBottle(world,virtual).invoke(actor,table,slot,...args);
+  if(nativeFamilyRoomToyKind(table)==='dogbed'&&NATIVE_DOGBED_SLOTS.includes(slot))return createNativeLegacyDogbed(world,virtual).invoke(actor,table,slot,...args);
+  if(nativeFamilyRoomToyKind(table)==='dogbed'&&(slot===0x164||slot===0x218))return actor.execution[slot===0x164?'flag3665':'flag3667']=Number(args[0])&255;
+  if(nativeFamilyRoomToyKind(table)==='carpet'){const api=createNativeSpriteCarpet(world,virtual);if(slot===0x19c)return api.dropped(actor,...args);if(slot===0x1fc)return api.added(actor,...args);if(slot===0x200)return api.removed(actor,...args);if(slot===0x204)return api.holdPoint(actor,...args);}
+  if(nativeFamilyRoomToyKind(table)==='easterbasket'&&slot===0x1a4)return createNativeLegacyEasterBasket(world,virtual).accepts(actor,...args);
+  if(nativeFamilyRoomToyKind(table)==='easteregg'&&slot===0x1e0)return nativeRuntimeMemoryFor(actor).bytes(actor)[0x3b9e]; //GetIsFalling420790
+  if(nativeFamilyRoomToyKind(table)==='easteregg'&&slot===0x19c)return createNativeLegacyEasterEgg(world,virtual).dropped(actor,...args);
+  if(nativeFamilyRoomToyKind(table)==='easteregg'&&slot===0x2a8)return createNativeLegacyEasterEgg(world,virtual).foley(actor,...args);
+  if(['legacyglobe','jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','bugbarn','legacyroach','medicine','dogbed','carpet','plane','easterbasket','easteregg','menorah','wwfind','tumbleweed','tortoise'].includes(nativeFamilyRoomToyKind(table))){const kind=nativeFamilyRoomToyKind(table),s=actor.execution;if([0x190,0x2d8,0x2e0,0x2e4,0x1ac].includes(slot))return createNativeAdoptionStarterToyInitialization(world).invoke(actor,table,slot,...args);if(kind==='plane'){const plane=createNativePropellerPlane(world,virtual);if(slot===0x2a8)return plane.foley(actor,...args);if(slot===0x198)return plane.grabbed(actor,...args);if(slot===0x19c)return plane.dropped(actor,...args);if(slot===0x164)return s.flag3665=Number(args[0])&255;}if(slot===0x2a8&&kind==='menorah')return createNativeLegacyMenorah(world,virtual).foley(actor,...args);if(slot===0x2a8&&kind==='wwfind')return createNativeWildWestFinds(world,virtual).foley(actor,...args);if(slot===0x2a8&&kind==='tumbleweed')return createNativeTumbleweed(world,virtual).foley(actor,...args);if(kind==='tortoise'&&slot===0x198)return createNativeDesertTortoise(world,virtual).grabbed(actor,...args);if(kind==='tortoise'&&slot===0x19c)return createNativeDesertTortoise(world,virtual).dropped(actor,...args);if(kind==='tortoise'&&slot===0x264)return 1;if(slot===0x170)return s.flag3669;if(slot===0x174)return s.flag3669=Number(args[0])&255;if(slot===0x2b8){const n=call('nextRandom');return((n>>2)%100)<args[0]?1:0;}if(slot===0x2c8)return createNativeToyClassOverrides(world).smoothPolarOffset(actor,...args);if(slot===0x280||slot===0x288){const b=nativeRuntimeMemoryFor(actor).bytes(actor);new DataView(b.buffer,b.byteOffset,b.length).setFloat64(slot===0x280?0x3bd0:0x3bd8,args[0],true);return;}if(slot===0x27c){const b=nativeRuntimeMemoryFor(actor).bytes(actor);return new DataView(b.buffer,b.byteOffset,b.length).getFloat64(0x3bd0,true);}}
   if(nativeFamilyRoomToyKind(table)==='stol'&&NATIVE_STOOL_SLOTS.includes(slot))return createNativeSpriteStool(world,virtual).invoke(actor,table,slot,...args);
   if(nativeFamilyRoomToyKind(table)==='sled'){if(NATIVE_SLED_SLOTS.includes(slot))return createNativeSled(world,virtual).invoke(actor,table,slot,...args);if(slot===0x170)return actor.execution.flag3669;const flag={0x164:'flag3665',0x174:'flag3669',0x218:'flag3667'}[slot];if(flag)return actor.execution[flag]=Number(args[0])&255;if(slot===0x2c8)return createNativeToyClassOverrides(world).smoothPolarOffset(actor,...args);}
   if(nativeFamilyRoomToyKind(table)==='chest'&&slot===0x238)return actor.execution.flag3bcc; //inherited physical-geometry flag getter420aa0
+  if(['paintcan','paintbrush','goldfishbowl','goldfish'].includes(nativeFamilyRoomToyKind(table))){if(slot===0x238)return actor.execution.flag3bcc;if(slot===0x23c){actor.execution.flag3bcc=Number(args[0])&255;return;}if(slot===0x44)return createNativeAlpoDrawPoint(actor,world).forwardDirty(slot,...args);}
+  if(nativeFamilyRoomToyKind(table)==='vase'){if(slot===0x238)return actor.execution.flag3bcc;if(slot===0x23c){actor.execution.flag3bcc=Number(args[0])&255;return;}if(slot===0x44)return createNativeAlpoDrawPoint(actor,world).forwardDirty(slot,...args);}
+  if(nativeFamilyRoomToyKind(table)==='vase'&&NATIVE_MARBLE_VASE_SLOTS.includes(slot))return createNativeMarbleVase(world,virtual).invoke(actor,slot,...args);
   if(nativeFamilyRoomToyKind(table)==='chest'&&NATIVE_TREASURE_CHEST_SLOTS.includes(slot))return createNativeTreasureChest(world,virtual).invoke(actor,table,slot,...args);
   if(slot===0x1a4&&isNativeCoalBagTable(table))return createNativeCoalBag(world,virtual).accepts(actor,args[0]); //Coal Bag1d20 overrides generic Alpo drop response
   if(slot===0x1a4&&nativeFamilyRoomToyKind(table)==='bask')return createNativeSpriteBask(world,virtual).dropTest(actor,...args); //Sprite_Bask GetDropTest 493450
@@ -112,15 +181,21 @@ export function createNativeToyUpdateVirtuals(world){
    if(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||(isNativeEnchantedBoxTable(table)&&[0x18c,0x208,0x220,0x298,0x180,0x194].includes(slot))||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))){
     if(nativeFamilyRoomToyKind(table)==='musicbox'&&NATIVE_MUSIC_BOX_SLOTS.includes(slot))return createNativeMusicBox(world,virtual).invoke(actor,table,slot,...args); //Music Box module bodies
     if(isNativeNightLightTable(table)&&NATIVE_NIGHT_LIGHT_SLOTS.includes(slot))return createNativeToyNightLight(world,virtual).invoke(actor,table,slot,...args); //Cat/Paw Night Light module bodies
-    if((isNativeCoalTable(table)||isNativeCoalBagTable(table))&&slot===0x22c){const out=views.record(0x3bb0,16),r=args[0];out.field0=r.field0;out.field8=r.field8;out.field4=r.field4;out.fieldc=r.fieldc;return out;} //SetGrabRect4209a0
-    if(isNativeCoalBagTable(table)){if(slot===0x238)return s.flag3bcc;if(slot===0x23c){s.flag3bcc=Number(args[0])&255;return;}if(slot===0x190||slot===0x2d8)return createNativeAdoptionStarterToyInitialization(world).invoke(actor,table,slot,...args);}
+    if((isNativeCoalTable(table)||isNativeCoalBagTable(table)||['paintcan','paintbrush','easterbasket','easteregg'].includes(nativeFamilyRoomToyKind(table)))&&slot===0x22c){const out=views.record(0x3bb0,16),r=args[0];out.field0=r.field0;out.field8=r.field8;out.field4=r.field4;out.fieldc=r.fieldc;return out;} //SetGrabRect4209a0
+    if(isNativeCoalBagTable(table)||nativeFamilyRoomToyKind(table)==='easterbasket'){if(slot===0x238)return s.flag3bcc;if(slot===0x23c){s.flag3bcc=Number(args[0])&255;return;}if(slot===0x190||slot===0x2d8)return createNativeAdoptionStarterToyInitialization(world).invoke(actor,table,slot,...args);}
     if(isNativeCoalBagTable(table)&&NATIVE_COAL_BAG_SLOTS.includes(slot))return createNativeCoalBag(world,virtual).invoke(actor,table,slot,...args);
     if(isNativeCoalTable(table)){if(slot===0x15c)return s.flag3662;if(slot===0x6c)return createNativeActorRemoval(world).invoke(actor,table,slot,...args);const api=createNativeCoal(world,virtual);if(slot===0x198)return api.grabbed(actor);if(slot===0x19c)return api.dropped(actor);if(slot===0x200)return api.removed(actor,args[0],args[1]);if([0x190,0x2d8,0x2e0,0x2e4,0x1ac].includes(slot))return createNativeAdoptionStarterToyInitialization(world).invoke(actor,table,slot,...args);}
     if(isNativeCarrotSeedTable(table)||isNativeCoalTable(table)){if(slot===0x170)return s.flag3669;if(slot===0x178)return s.flag366a;const flag={0x148:'flag365d',0x174:'flag3669',0x17c:'flag366a'}[slot];if(flag){s[flag]=Number(args[0])&255;return;}} //EXE4205c0/420660..420690
     if(isNativeCarrotSeedTable(table)&&[0x19c,0x200,0x2fc].includes(slot)){const api=createNativeCarrotSeed(world,virtual);return slot===0x19c?api.dropped(actor,...args):slot===0x200?api.removed(actor,args[0]):api.restored(actor);}
+    if(nativeFamilyRoomToyKind(table)==='seed'){if(slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args);if(slot===0x22c){const out=views.record(0x3bb0,16),r=args[0];out.field0=r.field0;out.field8=r.field8;out.field4=r.field4;out.fieldc=r.fieldc;return out;}if(slot===0x218||slot===0x17c){s[slot===0x218?'flag3667':'flag366a']=Number(args[0])&255;return;}} //inherited Seed placement4a8040/4209a0/420950/420690
+    if(nativeFamilyRoomToyKind(table)==='seed'&&slot===0x190)return createNativeAdoptionStarterToyInitialization(world).invoke(actor,table,slot,...args); //all seed modules inherit SetAdjective4206d0
     if(nativeFamilyRoomToyKind(table)==='seed'&&NATIVE_SPRITE_SEED_SLOTS.includes(slot))return createNativeSpriteSeed(world,virtual).invoke(actor,table,slot,...args); //Sprite_Seed 4a1cd0..4a26f9
     if(nativeFamilyRoomToyKind(table)==='wcan'&&NATIVE_SPRITE_WATERING_CAN_SLOTS.includes(slot))return createNativeSpriteWateringCan(world,virtual).invoke(actor,table,slot,...args); //4a64f0, module 100011c0 and 10001110
     if((nativeFamilyRoomToyKind(table)==='bfly'&&NATIVE_BUTTERFLY_SLOTS.includes(slot))||(isNativeFlowersTable(table)&&NATIVE_FLOWERS_SLOTS.includes(slot)))return createNativeSpriteFlowers(world,virtual).invoke(actor,table,slot,...args); //Flowers module bodies
+    if(isNativeLegacySnowGlobeTable(table)&&NATIVE_LEGACY_SNOW_GLOBE_SLOTS.includes(slot))return createNativeLegacySnowGlobe(world,virtual).invoke(actor,table,slot,...args);
+   if(isNativeLegacyFeederTable(table)&&NATIVE_LEGACY_FEEDER_SLOTS.includes(slot))return createNativeLegacyFeeder(world,virtual).invoke(actor,table,slot,...args);
+    if(isNativeLegacyFeederTable(table)&&slot===0x2b8){const n=call('nextRandom');return((n>>2)%100)<args[0]?1:0;}
+    if(isNativeCatnipPlantTable(table)&&NATIVE_CATNIP_PLANT_SLOTS.includes(slot))return createNativeCatnipPlant(world,virtual).invoke(actor,slot,...args);
     if(nativeFamilyRoomToyKind(table)==='bowl'&&NATIVE_SPRITE_BOWL_SLOTS.includes(slot))return createNativeSpriteBowl(world,virtual).invoke(actor,table,slot,...args);
     if(nativeFamilyRoomToyKind(table)==='hotc'&&NATIVE_SPRITE_HOTC_SLOTS.includes(slot))return createNativeSpriteHotC(world,virtual).invoke(actor,table,slot,...args); //49c860, 49c880, 49c940, 49c8a0, module 10001220 and 10001110
     if(isNativeTreatBoxModuleSlot(table,slot))return createNativeSpriteTreatBox(world,virtual).invoke(actor,table,slot,...args); //Bacon and Spider Snacks module overrides
@@ -137,7 +212,7 @@ export function createNativeToyUpdateVirtuals(world){
     if(slot===0x274&&nativeFamilyRoomToyKind(table)==='snkb')return createNativeToySnakeBasket(world).setUsed(actor); //Snake Basket 10001490
     if(slot===0x274&&nativeFamilyRoomToyKind(table)==='brush')return createNativeToyUse(world,virtual).useBrush(actor,...args);
     if(slot===0x274&&['pillow','post'].includes(nativeFamilyRoomToyKind(table)))return createNativeToyUse(world,virtual).use(actor,...args); //both modules jump to exe export 6290 (SetUsed 4a88f0)
-    if(slot===0x274&&['wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','spra','mist','wcan'].includes(nativeFamilyRoomToyKind(table)))return createNativeToyUse(world,virtual).use(actor,...args); //Sprite_TBox 5b46a4, Sprite_Trea 5b4350, Sprite_Food 5af94c and Sprite_Crum 5af5f8 keep SetUsed 4a88f0
+    if(slot===0x274&&['legacyglobe','jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','bugbarn','legacyroach','medicine','dogbed','carpet','plane','easterbasket','easteregg','menorah','wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','spra','mist','wcan'].includes(nativeFamilyRoomToyKind(table)))return createNativeToyUse(world,virtual).use(actor,...args); //Sprite_TBox 5b46a4, Sprite_Trea 5b4350, Sprite_Food 5af94c and Sprite_Crum 5af5f8 keep SetUsed 4a88f0
     if(slot===0x274&&(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)))return createNativeToyUse(world,virtual).use(actor,...args); //Nursery props import AlpoSprite::SetUsed 4a88f0, exe export 6290
     if(slot===0x198)return createNativeToyPickup(world,virtual).pickup(actor,...args);
     if(slot===0x19c&&nativeFamilyRoomToyKind(table)==='shel'&&nativeSpriteShelDrops(table))return createNativeToyPickup(world,virtual).release(actor,createNativeSpriteShel(world,virtual).dropGroup(actor),args[1]); //Doubloon RunClicksDropped 100011e0
@@ -146,7 +221,7 @@ export function createNativeToyUpdateVirtuals(world){
     if(slot===0x190&&nativeFamilyRoomToyKind(table)==='bfly'){s['field'+(0x3ac4+Math.imul(args[0]|0,4)).toString(16)]=args[1]|0;return args[1]|0;} //Flowers imports AlpoSprite::SetAdjValue4206d0.
     if(slot===0x208)return createNativeAlpoDrawPoint(actor,world).clip();
     if(slot===0x220)return setNativeAlpoHolder(actor,world,...args);
-    if(slot===0x224&&['wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','brush','bowl','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))){
+    if(slot===0x224&&['legacyglobe','jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','bugbarn','legacyroach','medicine','dogbed','carpet','plane','easterbasket','easteregg','menorah','wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','brush','bowl','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))){
      // Alpo AttachedToGrabbing4a88b0..4a88ed: captured holder/hold setters.
      // Brush and Sprite_Bowl both import it; Sprite_HotC keeps it.
      const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(8)),out=createNativeHeapRecordViews(heap,raw).record(0,8);
@@ -157,7 +232,7 @@ export function createNativeToyUpdateVirtuals(world){
     if(slot===0x180)return s.field366c; //4206a0
     if(slot===0x194&&!isNativePictureFrameTable(table))return; //405ce0 RET
    }
-   if(['wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','pillow','post','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))&&(slot===0x3c||slot===0x40))return createNativeLightFrameHost(world).invoke(actor,table,slot,...args);
+   if(['legacyglobe','jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','bugbarn','legacyroach','medicine','dogbed','carpet','plane','easterbasket','easteregg','menorah','wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','pillow','post','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))&&(slot===0x3c||slot===0x40)){const p=createNativeLightFrameHost(world).invoke(actor,table,slot,...args);args[0].field0=p.x;args[0].field4=p.y;return args[0];}
    if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
    if(slot===0x28)return views.record(0x140,16);
    if(slot===0x34){const out=args[0],x=midpoint(s.field148,s.field140),y=midpoint(s.field144,s.field14c);out.field0=x;out.field4=y;return out;}
@@ -177,7 +252,7 @@ export function createNativeToyUpdateVirtuals(world){
     if(slot===0x194)return; //405ce0 RET
     if(slot===0x208)return createNativeAlpoDrawPoint(actor,world).clip(); //4a83a0
    }
-   if(slot===0x2a4&&(nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||['wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','spra'].includes(nativeFamilyRoomToyKind(table))))return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args); //4a8c90; the bottle's module +2a8 plays through it
+   if(slot===0x2a4&&(isNativeLegacyFeederTable(table)||isNativeCatnipPlantTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||['legacyglobe','jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','bugbarn','legacyroach','medicine','dogbed','carpet','plane','easterbasket','easteregg','menorah','wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','spra','bask'].includes(nativeFamilyRoomToyKind(table))))return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args); //4a8c90; the bottle's module +2a8 plays through it
    if(slot===0x2ac&&(nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return createNativeAlpoEventSound(world,virtual).surface(actor); //4a9320
    if(slot===0x2a8&&(nativeStarterToyKind(table)||nativeAdoptionBallKind(table))&&isNativeToyModuleEventSoundTable(table))return createNativeToyModuleEventSound(world,virtual).handle(actor,table,...args); //each module's own +2a8
    if(nativeAdoptionBallKind(table)==='plush'&&NATIVE_TOY_PLUSH_SLOTS.includes(slot))return createNativeToyPlush(world,virtual).invoke(actor,table,slot,...args); //Catz, Dogz and Parrot Plush module bodies

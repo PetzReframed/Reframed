@@ -15,6 +15,7 @@ import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {createNativeSpriteCarpet,nativeCarpetFloatTable} from './native-sprite-carpet.js';
 // Genie Lamp.toy Sprite_GLmp_X1: a ToySprite (constructor 10001110 over
 // ToySprite 4eb7d0) with the rub countdown at +3c68 (-1) and the rubbing flag
 // at byte +3c6c. Its own bodies: InitToy +2e4 100012e0, MagicNearbyToyz +2ec
@@ -115,10 +116,13 @@ export function createNativeToyGenieLamp(world,virtual){
     free(block);block=null;
    }catch(e){if(Number.isInteger(e?.nativeCode)){free(found.field0);free(block);}throw e;}});}
  // FloatCarpets 10001360: every sprite of the Area (Match(0), flags 0) that is a
- // CFloatCarpet gets that interface's +0. Only Blue Carpet.toy and Green
- // Carpet.toy implement CFloatCarpet, and neither is a ported class, so the
- // __RTDynamicCast (AlpoSprite -> CFloatCarpet) answers null for every sprite.
+ // CFloatCarpet gets that interface's +0. Blue/Green Carpet own the canonical
+ // secondary interface at3c68; other recovered toy classes have no such base.
  function floatCarpets(actor){return frame(actor,0x1c,(h,raw,views)=>{for(const n of[0,0xc,0x10,0x14])views.pointers.add(n);
-  const found=hostList(h,views,0,NATIVE_WORLD_OUTPUT_PREDICATE,0,()=>true);free(found.field0);});}
+  const found=hostList(h,views,0,NATIVE_WORLD_OUTPUT_PREDICATE,0,()=>true);let ready=true;try{
+   for(let i=0;i<found.field4;i++){const target=h.readPointer(found.field0,i*4),table=target.execution.field0;if(nativeFamilyRoomToyKind(table)!=='carpet')continue;if(target.execution.field3c68!==nativeCarpetFloatTable(table.module))throw Error('Native Genie Lamp requires canonical CFloatCarpet interface.');createNativeSpriteCarpet(world,virtual).floatCarpet(target);}
+   ready=false;free(found.field0);
+  }catch(e){if(ready&&Number.isInteger(e?.nativeCode))free(found.field0);throw e;}
+ });}
  return{properties,runUpdate,runClicks,rub,magic,floatCarpets,wasClicked};
 }

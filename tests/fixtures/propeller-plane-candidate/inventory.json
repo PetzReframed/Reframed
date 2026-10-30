@@ -1,0 +1,129 @@
+[
+  {
+    "container": "Toyz/Propeller Plane.toy",
+    "size": 1411882,
+    "sha256": "646e6f170f805b65023f2385dd177640db4b1744771a4e9761c0d653d45928d4",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "PLAN_B1",
+        "language": "1033",
+        "offset": 29984,
+        "size": 432447,
+        "sha256": "c2e22fd8f8442565aefeb6083c9c7d65260a9a0564642c2440f005b6ec1dba3c"
+      },
+      {
+        "type": "SPR",
+        "name": "PLAN_B1B",
+        "language": "1033",
+        "offset": 466520,
+        "size": 432465,
+        "sha256": "dc1a178efe752363be9e589bcd3589de9d5e3b16deddf50e5f936608678443f9"
+      },
+      {
+        "type": "SPR",
+        "name": "PLAN_B1_AWAY",
+        "language": "1033",
+        "offset": 462432,
+        "size": 4082,
+        "sha256": "6ac30fd65261ab37199a767ac990e1f1fd55f036f57adba407c8e24c1b60314d"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_PLAN_B1",
+        "language": "1033",
+        "offset": 29936,
+        "size": 42,
+        "sha256": "d2537c61cd86c8e78e0e824228fba2d980d75e1f46ced7bdb1efbf75a350bc85"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_PLAN_B1",
+        "language": "1033",
+        "offset": 898992,
+        "size": 171,
+        "sha256": "d191e60637b010af475628b7995ff3dc39f3b06c96f8f5a48149bc3cbad8b9cf"
+      },
+      {
+        "type": "WAV",
+        "name": "PLANE-BANK01",
+        "language": "1033",
+        "offset": 899168,
+        "size": 49502,
+        "sha256": "a6fd80783e35865507414e3c3b379f207a74e47280b3e3fb42fe6c1a83b4e8a0"
+      },
+      {
+        "type": "WAV",
+        "name": "PLANE-BANK02",
+        "language": "1033",
+        "offset": 948672,
+        "size": 97382,
+        "sha256": "47893ee429e63ce5b17492bae3823606575daa4500aa0f5eb7f9a5c05de8a81f"
+      },
+      {
+        "type": "WAV",
+        "name": "PLANE-FLY01",
+        "language": "1033",
+        "offset": 1046056,
+        "size": 61132,
+        "sha256": "842c942f9a1b45267466f02c890c66ebe635fbf5f431eadbb438a25df9fa56dd"
+      },
+      {
+        "type": "WAV",
+        "name": "PLANE-FLY02",
+        "language": "1033",
+        "offset": 1107192,
+        "size": 31854,
+        "sha256": "2641f25c0206704845603b6292b6b5ddceff8647734c16e5c458c2deb1877baa"
+      },
+      {
+        "type": "WAV",
+        "name": "PLANE-FLY03",
+        "language": "1033",
+        "offset": 1139048,
+        "size": 93596,
+        "sha256": "d940b86f040a6bb37a11e513eab226f8e49b65cdf521bc45c5d80a191cd85f6b"
+      },
+      {
+        "type": "WAV",
+        "name": "PLANE-STOP01",
+        "language": "1033",
+        "offset": 1232648,
+        "size": 64680,
+        "sha256": "d8f93ef1ab59498d4d7c3bfd31144d70477cdc8648014eaaca35807f4d72c6f6"
+      },
+      {
+        "type": "WAV",
+        "name": "PLANE-STOP02",
+        "language": "1033",
+        "offset": 1297328,
+        "size": 61680,
+        "sha256": "c0e9b402b8761156bae99c937d6a7f2aab01b14112bb12eb87abacd5fed9882f"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 1359008,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 1359088,
+        "size": 106,
+        "sha256": "4924850a7accf199f02ca2eb705921af7716b78cc229115bf994a75912fad9c7"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 29856,
+        "size": 76,
+        "sha256": "da8a60290ecc022dd13a0464aeb7bff535fb74c10166790255bc8dafc6f70aab"
+      }
+    ]
+  }
+]

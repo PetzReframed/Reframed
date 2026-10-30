@@ -9,7 +9,7 @@ from pathlib import Path
 from tests import prepare_native_wild_west_candidate as west
 ROOT=Path(__file__).resolve().parents[1]
 DEFAULT_DESTINATION=ROOT/'local/prairie-dog-scene-candidate'
-REWARD_ROWS=[ROOT/'tests/fixtures/picture-frame-candidates/inventory.json',ROOT/'tests/fixtures/pillow-post-candidates/inventory.json']
+REWARD_ROWS=[ROOT/'tests/fixtures/picture-frame-candidates/inventory.json',ROOT/'tests/fixtures/pillow-post-candidates/inventory.json',ROOT/'tests/fixtures/flower-seed-candidates/inventory.json',ROOT/'tests/fixtures/propeller-plane-candidate/inventory.json']
 
 @contextmanager
 def candidate_inventory():

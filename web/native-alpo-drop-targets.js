@@ -1,3 +1,9 @@
+import {createNativePaintCan} from './native-paint-can.js';
+import {createNativeMarbleVase} from './native-marble-vase.js';
+import {createNativeXmasTree} from './native-xmas-tree.js';
+import {createNativeXmasBox} from './native-xmas-box.js';
+import {createNativeXmasDecoration} from './native-xmas-decoration.js';
+import {createNativeLegacyEasterBasket} from './native-legacy-easter-basket.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {createNativeSpriteHole} from './native-sprite-hole.js';
 import {createNativeSpriteTreatBox} from './native-sprite-treat-box.js';
@@ -27,15 +33,21 @@ import {createNativeKitchenProp} from './native-kitchen-props.js';
 export function createNativeAlpoDropTargets(world,childVirtual){
  const nil=v=>v===null||v===0;
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native drop target requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native drop target requires synchronous ${name}.`);return r;};
- const common=table=>isNativeKitchenCabinetTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root||table===NATIVE_HART_TABLES.root||table===NATIVE_CURSOR_TABLES.root||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||table===NATIVE_DOOR_TABLES.root||isNativeCaseTable(table)||isNativeBreedVtable(table)||[0x5b5510,0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativeFootprintTable(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root||nativeWeatherParticleKind(table)!==null||['feederbird','circusprop','circusart','circuspump','circuswagon','snowground','snowlights','snowsmoke','yardleaf','yardprop','salonweather','salondoor','saloncloudy','salontub','salonhandle','salonbubbles','salonsuds','salonhead','salonclosetcase','vaselid','window','sink'].includes(nativeKitchenPropKind(table)); //rain and snow particles (5bcc40, 5bcf94) and the Back Yard leaves and blinds (66d8, 719c) keep 4a7890/4a7bb0; starter, ball, Footprint 5bb078 and MouseSprite 5b7124 tables keep Alpo 4a7bb0/4a7890
+ const common=table=>isNativeKitchenCabinetTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root||table===NATIVE_HART_TABLES.root||table===NATIVE_CURSOR_TABLES.root||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||table===NATIVE_DOOR_TABLES.root||isNativeCaseTable(table)||isNativeBreedVtable(table)||[0x5b5510,0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativeFootprintTable(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root||nativeWeatherParticleKind(table)!==null||['westprop','westdoor','westposter','westgopher','westhummingbird','westpump','westhandle','westtrough','westwater','feederbird','circusprop','circusart','circuspump','circuswagon','snowground','snowlights','snowsmoke','yardleaf','yardprop','salonweather','salondoor','saloncloudy','salontub','salonhandle','salonbubbles','salonsuds','salonhead','salonclosetcase','legacysnowflake','vaselid','window','sink'].includes(nativeKitchenPropKind(table)); //rain and snow particles (5bcc40, 5bcf94) and the Back Yard leaves and blinds (66d8, 719c) keep 4a7890/4a7bb0; starter, ball, Footprint 5bb078 and MouseSprite 5b7124 tables keep Alpo 4a7bb0/4a7890
  function areaCast(host){const heap=nativeRuntimeMemoryFor(host);if(heap&&heap.bytes(host).byteOffset-heap.bytes(heap.owner(host)).byteOffset===0x3430){const owner=createNativeActorStorage(heap,heap.owner(host));return call('castNativeHost',owner,host,'Area');}return castNativeStartupArea(host,world);}
  function parent(host){if(nil(host))return null;const heap=nativeRuntimeMemoryFor(host);if(!heap)throw Error('Native drop target requires shared parent Host.');const actor=createNativeActorStorage(heap,heap.owner(host));return call('castNativeHost',actor,host,'AlpoSprite');}
  function excluded(actor,target){const s=actor.execution,first=s.field3b64;if(!nil(first)&&areaCast(first)!==null)return 0;const second=s.field3b64,owner=nil(second)?null:parent(second);if(owner===target)return 1;const third=s.field3b64,next=nil(third)?null:parent(third);if(nil(next))throw Error('Native drop target reached original null parent virtual1bc.');return invoke(next,next.execution.field0,0x1bc,target);}
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeAlpoDropTargetVirtual!==undefined)return call('invokeNativeAlpoDropTargetVirtual',actor,table,slot,...args);
   if(table===NATIVE_CURSOR_TABLES.root&&slot===0x1a4)return 0;
+  if(slot===0x1a4&&nativeFamilyRoomToyKind(table)==='paintcan')return createNativePaintCan(world,childVirtual).dropTest(actor,args[0]);
+  if(slot===0x1a4&&nativeFamilyRoomToyKind(table)==='vase')return createNativeMarbleVase(world,childVirtual).dropTest(actor,args[0]);
+  if(slot===0x1a4&&nativeFamilyRoomToyKind(table)==='xmastree')return createNativeXmasTree(world,childVirtual).dropTest(actor,args[0]);
+  if(slot===0x1a4&&nativeFamilyRoomToyKind(table)==='xmasbox')return createNativeXmasBox(world,childVirtual).accepts(actor,args[0]);
+  if(slot===0x1a4&&['xmasornament','xmaslight'].includes(nativeFamilyRoomToyKind(table)))return createNativeXmasDecoration(world,childVirtual).dropTest(actor,args[0]);
   if(nativeFamilyRoomToyKind(table)==='pillow'&&slot===0x1a4)return pillowAccept(actor,args[0]);
   if(nativeFamilyRoomToyKind(table)==='hole'&&slot===0x1a4)return createNativeSpriteHole(world).accepts(actor,args[0]); //49bcf0
+  if(nativeFamilyRoomToyKind(table)==='easterbasket'&&slot===0x1a4)return createNativeLegacyEasterBasket(world,childVirtual).accepts(actor,args[0]);
   if(nativeFamilyRoomToyKind(table)==='tbox'&&slot===0x1a4)return createNativeSpriteTreatBox(world,childVirtual).accepts(actor,args[0]); //4a4bb0
   if(nativeKitchenPropKind(table)==='circuswagon'&&slot===0x1a4)return nativeScenePropModule('circuswagon').factory(world).dropTest(actor,args[0]); //Circus10001780, not inherited Alpo geometry
   if(isNativeCaseTable(table)&&slot===0x1a4)return createNativeCaseDropTarget(world).accept(actor,args[0]);

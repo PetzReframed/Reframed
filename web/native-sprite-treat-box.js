@@ -74,6 +74,9 @@ const MODULES=Object.freeze({
  // 4a2a40 (15 high in the Case, 20 elsewhere) differ only in those constants. The
  // module's box +2e4 10001350, +2a8 10001450 and +2f0 100016d0 match the treat
  // boxes' shapes; selector 1 builds the Sprite_Seed (native-sprite-seed.js).
+ 'Toyz/Carnation Seeds.toy':{box:seedBox,seed:true,...seedArt('C2'),films:[0x34f0,0x34cc],inner:[15,20]},
+ 'Toyz/Rose Seeds.toy':{box:seedBox,seed:true,...seedArt('R1'),films:[0x34f0,0x34cc],inner:[15,20]},
+ 'Toyz/Violet Seeds.toy':{box:seedBox,seed:true,...seedArt('V1'),films:[0x34f0,0x34cc],inner:[15,20]},
  'Toyz/Daisy Seeds.toy':{box:seedBox,seed:true,...seedArt('D1'),films:[0x34f0,0x34cc],inner:[15,20]},
  'Toyz/Tulip Seeds.toy':{box:seedBox,seed:true,...seedArt('T1'),films:[0x34f0,0x34cc],inner:[15,20]},
  // Flowers.toy's Sprite_BFly_X1 (+2e0 10001440) builds its filmstrip with the module tables 58d0/58ac.

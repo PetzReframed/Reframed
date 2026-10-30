@@ -7,6 +7,7 @@ Colors still come from the caller's game palette; FLH/FLM has no palette.
 """
 
 from base64 import b64encode
+import struct
 from petz.assets import AssetError, unpack
 
 MAX_FRAMES = 4096
@@ -93,3 +94,73 @@ def legacy_filmstrip_images(header: bytes, pixels: bytes) -> list[dict]:
         result.append({key: frame[key] for key in ("left", "top", "width", "height", "name", "flags")}
                       | {"indices": indices})
     return result
+
+
+def legacy_filmstrip_sprite(header: bytes, pixels: bytes) -> bytes:
+    """Convert supported FLH groups and indexed artwork to native SPR data.
+
+    Petz 4 GetCommentCount (461720) includes the flags&4 terminal frame;
+    PushGroup (4617c0/461840) queues it too. Duplicate terminal artwork must
+    therefore remain. Groups must partition the source frames without overlap.
+
+    This converts animation names, frame order, drawing bounds and pixels only.
+    Keep the original FLH/FLM alongside the result: placement bounds, flags and
+    the legacy playback/actor behavior still require their own runtime adapter.
+    No timing or placement semantics are inferred from the SPR image records.
+    """
+    decoded = decode_legacy_filmstrip(header, pixels)
+    groups, names, current = [], set(), None
+    for frame in decoded['frames']:
+        if frame['flags'] & ~7:
+            raise AssetError('Unsupported legacy frame flags')
+        if current is None:
+            name = frame['name']
+            if not name or name.casefold() in names:
+                raise AssetError('Legacy SPR conversion requires distinct named groups')
+            names.add(name.casefold())
+            current = []
+            groups.append((name, current))
+        elif frame['name']:
+            raise AssetError('Legacy SPR conversion cannot overlap named groups')
+        if not frame['width'] or not frame['height']:
+            raise AssetError('Legacy SPR conversion requires nonempty frame bounds')
+        current.append(frame)
+        if frame['flags'] & 4:
+            current = None
+    if current is not None:
+        raise AssetError('Legacy SPR conversion requires terminated groups')
+
+    sequences, offsets, size = [], [], 0
+    for name, frames in groups:
+        records, payload, raw_size = bytearray(), bytearray(), 0
+        for frame in frames:
+            width, height, stride = frame['width'], frame['height'], frame['stride']
+            runs = bytearray(4)
+            for y in range(height - 1, -1, -1):
+                row = frame['pixels'][y * stride:y * stride + width]
+                start = 0
+                while start < width:
+                    transparent = row[start] == 253
+                    end = start + 1
+                    while end < min(start + 128, width) and (row[end] == 253) == transparent:
+                        end += 1
+                    runs.append(((end - start) & 127) | (128 if transparent else 0))
+                    if not transparent:
+                        runs.extend(row[start:end])
+                    start = end
+            struct.pack_into('<I', runs, 0, len(runs))
+            records.extend(struct.pack('<hhhhHHIII', frame['left'], frame['top'], 0, 0,
+                                       height, width, len(payload), raw_size, 1))
+            payload.extend(runs)
+            raw_size += width * height
+        encoded_name = name.encode('ascii')
+        sequence = (bytes([len(encoded_name)]) + encoded_name + b'\0'
+                    + struct.pack('<II', 8, len(frames)) + records
+                    + struct.pack('<I', len(payload)) + payload)
+        offsets.append(size)
+        sequences.append(sequence)
+        size += len(sequence)
+        if 4 + len(groups) * 4 + size > MAX_BYTES:
+            raise AssetError('Converted legacy SPR exceeds byte budget')
+    return (struct.pack('<I', len(groups)) + struct.pack(f'<{len(offsets)}I', *offsets)
+            + b''.join(sequences))

@@ -1,0 +1,128 @@
+[
+  {
+    "container": "Toyz/Blue Carpet.toy",
+    "sha256": "ecb07b4bbadd306e7abd3aee67d991023d43b312bd9be238d326fc3a710efd68",
+    "size": 795434,
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "CRPT_B1",
+        "language": "1033",
+        "offset": 17088,
+        "size": 730387,
+        "sha256": "50702f86f72b5941d37b78985f6ff54ba4c8036e85059c67a4475dbf79fa9143"
+      },
+      {
+        "type": "SPR",
+        "name": "CRPT_B1_AWAY",
+        "language": "1033",
+        "offset": 747480,
+        "size": 3191,
+        "sha256": "e0fc9f5433973c3ca2b191a0a89560b4156b4fdd1bb2062bba322b3481eca758"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_CRPT_B1",
+        "language": "1033",
+        "offset": 17040,
+        "size": 42,
+        "sha256": "4e2527e5025617a872d0e4ed88cfc493dded3561808914606c29c1d6568fa30f"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_CRPT_B1",
+        "language": "1033",
+        "offset": 750672,
+        "size": 50,
+        "sha256": "eb9876d3fdd1f38e5a03bc63ef7407b6a9bc7b612e12889426117ae3177a2083"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 750728,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 750808,
+        "size": 90,
+        "sha256": "ec0d0b2e75d0dc5ff4511cd30bf8f336e4a9b8d0b758bbba25d4c1ab755db052"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 16960,
+        "size": 76,
+        "sha256": "23db22aa122d58d3c87e505db7dd35b8bafd9a828803e71ce886af7553659095"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Green Carpet.toy",
+    "sha256": "954d30214c63d546fca58dc3b83cf6aef1412e107a613e7254648f6fc896dbf4",
+    "size": 795435,
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "CRPT_G1",
+        "language": "1033",
+        "offset": 17088,
+        "size": 731126,
+        "sha256": "207a43af2452930898f9ffbbe85c374b646c4c82427cb92931b2e16db896cf5a"
+      },
+      {
+        "type": "SPR",
+        "name": "CRPT_G1_AWAY",
+        "language": "1033",
+        "offset": 748216,
+        "size": 3053,
+        "sha256": "98bd16aeeee1a84d2de2c6051deaa4ca674e3464cfe7e407f92418db47df4c53"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_CRPT_G1",
+        "language": "1033",
+        "offset": 17040,
+        "size": 43,
+        "sha256": "32b5b81bab759cff0a37c6f0063a989f0bdd2bbebe1bd51abe2488ec9066f5d9"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_CRPT_B1",
+        "language": "1033",
+        "offset": 751272,
+        "size": 50,
+        "sha256": "203ac04031abb023ac93dd7ae4244b0be9d4eb85230bb0d0cca29b81e4369e8b"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 751328,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 751408,
+        "size": 94,
+        "sha256": "3930a3978f7301424480c51317e4d4fe38b055ec41c2bb45add6b3300f76ca89"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 16960,
+        "size": 76,
+        "sha256": "a51d80fd5979da1c6183ebd22d6320b6adba981d6f56c16fbd9f785fa836ea30"
+      }
+    ]
+  }
+]

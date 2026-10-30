@@ -1,0 +1,89 @@
+"""Legacy animation conversion, checked through the independent SPR decoder."""
+import json
+from pathlib import Path
+import struct
+import unittest
+
+from petz.assets import AssetError, PeFile
+from petz.legacy_filmstrip import (decode_legacy_filmstrip, legacy_filmstrip_images,
+                                 legacy_filmstrip_sprite)
+from petz.ui_assets import decode_ui_sprite
+
+
+def film(rows, width=3, height=2, pixels=None):
+    stride = (width + 3) & ~3
+    if pixels is None:
+        pixels = bytes([1, 253, 2, 99, 3, 4, 5, 99])
+    records = b''.join(struct.pack('<4h4h16sII', -2, 3, width - 2, height + 3,
+                                   0, 0, 600, 600, name.encode(), flags, 0)
+                       for name, flags in rows)
+    assert len(pixels) == stride * height
+    return struct.pack('<I4H', 101, len(rows), width, height, 0) + records, pixels
+
+
+class LegacyFilmstripConversionTests(unittest.TestCase):
+    def test_named_groups_keep_order_bounds_and_duplicate_terminal_frames(self):
+        header, pixels = film([('DroppedA', 2), ('', 4), ('RestingA', 7)])
+        result = decode_ui_sprite(legacy_filmstrip_sprite(header, pixels))
+        self.assertEqual(list(result), ['DroppedA', 'RestingA'])
+        self.assertEqual([len(frames) for frames in result.values()], [2, 1])
+        self.assertEqual(result['DroppedA'][0], result['DroppedA'][1])
+        for frame in [*result['DroppedA'], *result['RestingA']]:
+            self.assertEqual(frame, {'left': -2, 'top': 3, 'width': 3, 'height': 2,
+                                     'indices': [3, 4, 5, 1, None, 2]})
+        # Drawing conversion cannot replace the retained legacy placement rect.
+        self.assertEqual(struct.unpack_from('<4h', header, 20), (0, 0, 600, 600))
+
+    def test_runs_split_at_128_and_rows_preserving_all_opaque_palette_values(self):
+        width = 385
+        bottom = bytes([253] * 128 + [255] * 128 + [0] * 129)
+        top = bytes([1] * 128 + [253] * 128 + [252] * 129)
+        header, pixels = film([('AwayA', 7)], width, 2, bottom + b'xyz' + top + b'xyz')
+        result = decode_ui_sprite(legacy_filmstrip_sprite(header, pixels))['AwayA'][0]
+        self.assertEqual(result['indices'], [None if x == 253 else x for x in top + bottom])
+
+    def test_unrepresentable_groups_fail_instead_of_inventing_animation(self):
+        for rows in [[('', 6)], [('A', 2)], [('A', 2), ('B', 4)],
+                     [('A', 6), ('a', 6)], [('A', 14)]]:
+            with self.subTest(rows=rows), self.assertRaises(AssetError):
+                legacy_filmstrip_sprite(*film(rows))
+
+    def test_all_imported_toy_frames_keep_exact_group_lengths_and_pixels(self):
+        root = Path(__file__).resolve().parents[1]
+        inventory = root / 'assets/imports/legacy-petz/inventory.json'
+        if not inventory.exists():
+            self.skipTest('Local legacy source inventory unavailable')
+        count = toys = groups = 0
+        for row in json.loads(inventory.read_text())['files']:
+            if not row['destination'].endswith('.toy'):
+                continue
+            path = root / 'assets/source' / row['destination']
+            self.assertTrue(path.exists(), str(path))
+            pe = PeFile(path)
+            toys += 1
+            for resource in pe.resources:
+                if resource.kind != 'FLH':
+                    continue
+                with self.subTest(toy=path.name, resource=resource.name):
+                    header, pixels = pe.get('FLH', resource.name), pe.get('FLM', resource.name)
+                    original = decode_legacy_filmstrip(header, pixels)['frames']
+                    images = legacy_filmstrip_images(header, pixels)
+                    converted = decode_ui_sprite(legacy_filmstrip_sprite(header, pixels))
+                    start = 0
+                    for name, frames in converted.items():
+                        self.assertEqual(original[start]['name'], name)
+                        end = next(i for i in range(start, len(original)) if original[i]['flags'] & 4)
+                        self.assertEqual(len(frames), end - start + 1)
+                        for old, new in zip(images[start:end + 1], frames, strict=True):
+                            self.assertEqual(new, {key: old[key] for key in new})
+                        start = end + 1
+                    self.assertEqual(start, len(original))
+                    count += start
+                    groups += len(converted)
+        self.assertGreaterEqual(toys, 12)
+        self.assertGreaterEqual(count, 1658)
+        self.assertGreater(groups, 100)
+
+
+if __name__ == '__main__':
+    unittest.main()

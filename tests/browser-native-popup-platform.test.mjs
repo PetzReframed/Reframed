@@ -28,3 +28,11 @@ test('negative coordinates and a container narrower than the menu minimum remain
  assert.equal(p.style.minWidth,'120px');assert.equal(p.style.maxWidth,'120px');assert.equal(p.style.maxHeight,'100px');assert.equal(p.style.left,'0px');assert.equal(p.style.top,'0px');f.api.cancel();
  assert.deepEqual(f.events,[['window',0x861,0x84a50000,0]]);
 });
+
+test('Paint popup displays all fourteen original ten-shade BGR bands and selects the exact command',()=>{
+ const f=fixture();f.world.global662cd8=Uint8Array.from({length:1024},(_,i)=>i%251);
+ f.rows.splice(0,f.rows.length,...Array.from({length:14},(_,i)=>({id:100+i,text:`Colour ${i+1}`,type:0x100,state:0,children:null,paintColor:i})));
+ f.api.hostServices.showNativeBrowserPopup407cc0({},'paint',0,980,710,0,'window',0);const panel=f.container.children[0];assert.equal(panel.children.length,14);
+ for(let i=0;i<14;i++){const button=panel.children[i],swatch=button.children[0],palette=f.world.global662cd8,at=(i*10+10)*4;assert.equal(button.textContent,`Colour ${i+1}`);assert.equal(button.dataset.paintColor,String(i));assert.equal((swatch.style.background.match(/rgb\(/g)||[]).length,10);assert.ok(swatch.style.background.includes(`rgb(${palette[at+2]}, ${palette[at+1]}, ${palette[at]}) 0% 10%`));assert.ok(swatch.style.background.endsWith('90% 100%)'));}
+ panel.children[13].events.click();assert.deepEqual(f.events,[['window',0x111,113,0]]);assert.equal(f.api.diagnostics().open,false);
+});

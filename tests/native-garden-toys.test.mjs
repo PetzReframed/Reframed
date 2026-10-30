@@ -21,7 +21,7 @@ function fixture(draws=[0]){
 }
 const r=n=>n*4; //(rand>>2) yields n
 test('Daisy and Tulip Seeds build Sprite_SBox boxes (the treat-box slot layout) and Sprite_Seed seeds',()=>{
- assert.deepEqual(NATIVE_SPRITE_SEED_BOX_MODULES,['Toyz/Carrot Seeds.toy','Toyz/Daisy Seeds.toy','Toyz/Tulip Seeds.toy']);
+ assert.deepEqual(NATIVE_SPRITE_SEED_BOX_MODULES,['Toyz/Carrot Seeds.toy','Toyz/Carnation Seeds.toy','Toyz/Rose Seeds.toy','Toyz/Violet Seeds.toy','Toyz/Daisy Seeds.toy','Toyz/Tulip Seeds.toy']);
  assert.ok(!NATIVE_SPRITE_TREAT_BOX_MODULES.some(m=>m.includes('Seeds')));
  for(const container of ['Toyz/Daisy Seeds.toy','Toyz/Tulip Seeds.toy']){
   const f=fixture([r(2),r(1500)]),box=f.construct(container,false,0x3c84);
@@ -34,7 +34,7 @@ test('Daisy and Tulip Seeds build Sprite_SBox boxes (the treat-box slot layout) 
  }
 });
 test('seed adjectives, rooting in region 2 only, rushed growth, eating and picking',()=>{
- const f=fixture([0]),seed=f.construct('Toyz/Daisy Seeds.toy',true,0x3c9c),s=seed.execution,api=createNativeSpriteSeed(f.world,(a,t,slot,...args)=>{if(slot===0x21c)return s.field3c38;if(slot===0x2f0)return api.setLive(a);if(slot===0x2f4)return api.setDead(a);if(slot===0x34){args[0].field0=100;args[0].field4=100;return args[0];}if(slot===0x2a8)return f.pushes.push('foley'+args[0]);});
+ const f=fixture([0]),seed=f.construct('Toyz/Daisy Seeds.toy',true,0x3c9c),s=seed.execution,api=createNativeSpriteSeed(f.world,(a,t,slot,...args)=>{if(slot===0x190){s[`field${(0x3ac4+args[0]*4).toString(16)}`]=args[1];return;}if(slot===0x21c)return s.field3c38;if(slot===0x2f0)return api.setLive(a);if(slot===0x2f4)return api.setDead(a);if(slot===0x34){args[0].field0=100;args[0].field4=100;return args[0];}if(slot===0x2a8)return f.pushes.push('foley'+args[0]);});
  f.rolls.splice(0,f.rolls.length,r(3),r(4),r(5),r(6),r(7));api.adjectives(seed,1,null);
  const adj=i=>s[`field${(0x3ac4+i*4).toString(16)}`];
  assert.deepEqual([adj(2),adj(6),adj(7),adj(8),adj(9),adj(10),adj(11),adj(12),adj(26),adj(28)],[31,3,27,13,14,33,31,1,22,100]);
@@ -51,8 +51,9 @@ test('seed adjectives, rooting in region 2 only, rushed growth, eating and picki
  s.field3c78=1;s.field3c84=1;s.field3c80=0;f.rolls.splice(0,f.rolls.length,r(0));api.afterHistory(seed);assert.deepEqual([s.field3c78,s.field3c7c,s.flag3667],[0,100,1]);assert.equal(f.pushes.at(-1),'BloomAA');
  assert.equal(api.eat(seed),0);assert.deepEqual([s.field3c7c,s.field3c78],[90,0]);
  s.field3c7c=10;assert.equal(api.eat(seed),1);assert.deepEqual([s.field3c7c,s.field3c78],[0,5]);
- // Picking a plant kills it (SetDead) and shows the B groups; variety A stage 4 names PlantedDE.
- assert.deepEqual(NATIVE_SPRITE_SEED_GROUPS.planted.slice(0,6),['PlantedAA','PlantedAB','PlantedAC','PlantedAD','PlantedDE','PlantedDF']);
+ // Correct the original variety-A stage4/5 names to groups present in every seed film.
+ for(const [stage,suffix]of [[4,'AE'],[5,'AF']]){s.field3c78=stage;f.pushes.length=0;api.setUsed(seed);assert.deepEqual(f.pushes,['Used'+suffix,'Planted'+suffix]);}
+ assert.deepEqual(NATIVE_SPRITE_SEED_GROUPS.planted.slice(0,6),['PlantedAA','PlantedAB','PlantedAC','PlantedAD','PlantedAE','PlantedAF']);
 });
 test('the Watering Can: adjectives, foley sounds and the pour on toys, mice and pets',()=>{
  const f=fixture([r(4),r(2),r(8)]),can=f.construct('Toyz/Watering Can.toy',false,0x3c8c),s=can.execution;

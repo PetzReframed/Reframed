@@ -48,14 +48,14 @@ test('Eat takes the bite size, steps UsedA..UsedF by portion and resets the refi
  const water=f.construct('Toyz/Brown Water Bowl.toy'),w=water.execution;assert.equal(api.invoke(water,w.field0,0x254),0);assert.equal(w.field3c6c,100);
 });
 test('size, medicated, used, rush and eat offset follow the recovered bodies',()=>{
- const f=fixture({draws:[0]}),bowl=f.construct('Toyz/Green Cat Food Bowl.toy'),s=bowl.execution,sounds=[],api=createNativeSpriteBowl(f.world,(a,t,slot)=>{sounds.push(slot);return slot===0x34?{field0:0,field4:0}:undefined;});
+ const f=fixture({draws:[0]}),bowl=f.construct('Toyz/Green Cat Food Bowl.toy'),s=bowl.execution,sounds=[],api=createNativeSpriteBowl(f.world,(a,t,slot,...args)=>{sounds.push(slot);if(slot===0x2a8)return api.foley(a,...args);return slot===0x34?{field0:0,field4:0}:undefined;});
  s.field3c6c=0;api.invoke(bowl,s.field0,0x2ec,30);assert.equal(s.field3c6c,30);api.invoke(bowl,s.field0,0x2ec,200);assert.equal(s.field3c6c,100);
  api.invoke(bowl,s.field0,0x2f8,0x101);assert.equal(api.invoke(bowl,s.field0,0x2f4),1);
  f.used.length=0;assert.equal(api.invoke(bowl,s.field0,0x2f0,2),0);assert.equal(f.used.length,0);
  s.flag3c74=1;s.field3c70=3;s.field3c7c=2000;assert.equal(api.invoke(bowl,s.field0,0x2f0,2),2);assert.equal(s.field3c78,2);assert.equal(s.field3c7c,320);assert.equal(f.pushes.at(-1),'UsedD');
  s.field3c7c=5;api.invoke(bowl,s.field0,0x2f0,9);assert.equal(s.field3c78,3);assert.equal(s.field3c7c,5);
  f.world.global66a0c0=1;f.world.invokeNativeAlpoEventSoundAreaVirtual=()=>3;const played=[];f.world.playNativeSpriteBowlSound=(a,out,...args)=>played.push(args);f.pushes.length=0;
- api.invoke(bowl,s.field0,0x274,null);assert.deepEqual(f.pushes,['UsedD','RestingD']);assert.deepEqual(sounds,[0x2ac,0x34]);assert.deepEqual(played,[[0,0,100,0,0]]);
+ api.invoke(bowl,s.field0,0x274,null);assert.deepEqual(f.pushes,['UsedD','RestingD']);assert.deepEqual(sounds,[0x2a8,0x2ac,0x34]);assert.deepEqual(played,[[0,0,100,0,0]]);
  assert.deepEqual(nativeSpriteBowlEatOffset({},100),{field0:-12,field4:-5});assert.deepEqual(nativeSpriteBowlEatOffset({},-7),{field0:1,field4:-5});
  assert.deepEqual(createNativeToyUpdateVirtuals(f.world)(bowl,s.field0,0x258,{},20),{field0:-5,field4:-5});
 });

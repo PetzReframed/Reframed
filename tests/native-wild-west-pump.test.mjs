@@ -46,3 +46,21 @@ test('shared Trough drawing executes captured custom bounds body before inherite
 
 
 test('Pump rejects cloned captured class tables while Drinkable preserves its canonical body after root replacement',()=>{const f=fixture('trough'),table=f.s.field0,drink=nativeWildWestPumpTables(module).drinkable;f.s.field3c24=film();assert.throws(()=>f.api.invoke(f.actor,{...table},0x188),/canonical/);assert.throws(()=>f.api.deleteActor(f.actor,1,{...table}),/canonical/);f.s.field0={};assert.equal(f.api.drinkable(f.s.field3c60,drink,4),1);f.api.drinkable(f.s.field3c60,drink,0,{});assert.equal(f.s.flag3c70,1);assert.equal(f.s.field3c24.field114.words[0],8*12);assert.throws(()=>f.api.drinkable(f.s.field3c60,{...drink},4),/canonical/);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});});
+
+test('all four constructed Pump owners retain inherited parent exclusion and half-open drop geometry',async()=>{
+ const {createNativeAlpoDropTargets}=await import('../web/native-alpo-drop-targets.js'),{NATIVE_AREA_TABLES}=await import('../web/native-area-construction.js');
+ for(const kind of ['pump','handle','trough','water']){
+  const f=fixture(kind),table=f.s.field0,area={field0:NATIVE_AREA_TABLES.root},api=createNativeAlpoDropTargets(f.world);f.s.field3b64=area;
+  Object.assign(f.s,{field140:10,field144:20,field148:30,field14c:40});
+  assert.equal(api.invoke(f.actor,table,0x1bc,f.actor),0);
+  assert.equal(api.invoke(f.actor,table,0x1a4,f.actor),1);
+  f.s.field3b64=null;assert.equal(api.invoke(f.actor,table,0x1a4,f.actor),0);f.s.field3b64=area;
+  const target=f.make('water');Object.assign(target.execution,{field140:30,field144:20,field148:30,field14c:20});f.shell.field2f8=30;f.shell.field2fc=20;
+  assert.equal(api.invoke(f.actor,table,0x1a4,target),0);f.shell.field2f8=29;assert.equal(api.invoke(f.actor,table,0x1a4,target),1);
+  assert.throws(()=>api.invoke(f.actor,{...table},0x1bc,f.actor),/invokeUnknown/);
+  assert.throws(()=>api.invoke(f.actor,{...table},0x1a4,f.actor),/invokeUnknown/);
+  f.s.field0={};assert.equal(api.invoke(f.actor,table,0x1bc,f.actor),0);f.s.field0=table;
+  f.s.field3b64=null;f.heap.bytes(f.actor,0x3696,256).fill(0);f.api.deleteActor(target);f.api.deleteActor(f.actor);
+  assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});assert.equal(f.heap.diagnostics().heapAllocations,0);
+ }
+});

@@ -14,6 +14,7 @@ import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeDirectoryChangeMessages} from './native-directory-change-messages.js';
 import {createNativeApplicationActivation} from './native-application-activation.js';
 import {createNativeWinMenuEvents} from './native-winmenu-events.js';
+import {createNativeApplicationUpdate} from './native-application-update.js';
 //403590..404195, including all jump-table arms. Native helper addresses retain
 // explicit owners; the caller supplies their implementations and the platform.
 // 405340: WM_PAINT adds its rectangle to renderer region +0x14 (primary) or +0x48.
@@ -26,7 +27,16 @@ export function createNativeApplicationMessages(world){
  const nil=x=>x===null||x===0,call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native application messages require ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native application messages require synchronous ${name}.`);return r;},shell=()=>call('getShlGlobals'),options=()=>call('getNativeApplicationGlobals');
  const global=name=>{if(!(name in world))throw Error(`Native application messages require ${name}.`);return world[name];};
  const invoke=(address,...args)=>{if(address===0x406280&&world.nativeApplicationMessage406280===undefined)return createNativeApplicationNotice(world).queue(...args);if(address===0x4046b0&&world.nativeApplicationMessage4046b0===undefined)return createNativeApplicationMenuCommand(world).dispatch(...args);if(address===0x4045c0&&world.nativeApplicationMessage4045c0===undefined)return createNativeApplicationMenuPreparation(world).prepare(...args);if(address===0x4042d0&&world.nativeApplicationMessage4042d0===undefined)return resumeNativeDirectoryWatcher(world,...args);if(address===0x404450&&world.nativeApplicationMessage404450===undefined)return createNativeApplicationActivation(world).activate(...args);if(address===0x404310&&world.nativeApplicationMessage404310===undefined)return createNativeShellTimer(world).dispatch(...args);if(address===0x405340&&world.nativeApplicationMessage405340===undefined)return addNativeApplicationPaintRegion(world,...args);if(address===0x406920&&world.nativeApplicationMessage406920===undefined)return createNativeWinMenuEvents(world).dispatch(...args);return call(`nativeApplicationMessage${address.toString(16)}`,...args);};
- const invokeTask=(address,...args)=>world[`nativeApplicationMessage${address.toString(16)}Task`]===undefined?(address===0x401b40&&world.nativeApplicationMessage401b40===undefined?createNativeWarningMessage(world).warning(...args):invoke(address,...args)):call(`nativeApplicationMessage${address.toString(16)}Task`,...args);
+ const invokeTask=(address,...args)=>{
+  const task=`nativeApplicationMessage${address.toString(16)}Task`;
+  if(world[task]!==undefined)return call(task,...args);
+  if(address===0x402f30&&world.nativeApplicationMessage402f30===undefined){
+   if(world.updateNativeApplication402f30Task!==undefined)return call('updateNativeApplication402f30Task',...args);
+   if(world.updateNativeApplication402f30!==undefined)return call('updateNativeApplication402f30',...args);
+   return createNativeApplicationUpdate(world).updateNativeApplication402f30Task(...args);
+  }
+  return address===0x401b40&&world.nativeApplicationMessage401b40===undefined?createNativeWarningMessage(world).warning(...args):invoke(address,...args);
+ };
  function* dispatchTask(app,hwnd,message,wParam,lParam){
   const heap=nativeRuntimeMemoryFor(app);if(!heap)throw Error('Native application messages require shared Application storage.');
   const bytes=call('getNativeApplicationMessageStackBytes',0x8c);if(!(bytes instanceof Uint8Array)||bytes.length!==0x8c)throw Error('Native application messages require actual0x8c-byte stack storage.');
@@ -56,7 +66,7 @@ export function createNativeApplicationMessages(world){
     case 273:if(invoke(0x4046b0,app,hwnd,wParam&65535,lParam))return 0;break;
     case 275:if(hwnd===shell().field544&&call('isWindowVisible',shell().field540)&&wParam===1003){invoke(0x404310,app);return 0;}break;
     case 279:try{if(invoke(0x4045c0,app,wParam,lParam&65535))return 0;}catch(error){if(!Number.isInteger(error?.nativeCode))throw error;const state=call('getRawMemoryErrorState'),code=state.code;state.code=0;world.global6696c4=code;}break;
-    case 513:case 516:{if(blocked())return 0;const flag=message===513?'flag2c':'flag2d';if(app[flag]){call('nativeApplicationDiagnostic',256,message===513?0x63adf8:0x63add4);app[flag]=0;invoke(0x402f30,app);}app[flag]=1;call('setCapture',hwnd);return 0;}
+    case 513:case 516:{if(blocked())return 0;const flag=message===513?'flag2c':'flag2d';if(app[flag]){call('nativeApplicationDiagnostic',256,message===513?0x63adf8:0x63add4);app[flag]=0;yield* resolveNativeTaskResultTask(invokeTask(0x402f30,app));}app[flag]=1;call('setCapture',hwnd);return 0;}
     case 514:case 517:if(!blocked()){app[message===514?'flag2c':'flag2d']=0;if(!app[message===514?'flag2d':'flag2c'])call('releaseCapture');}return 0;
     case 515:case 518:if(!blocked()){app[message===515?'flag2e':'flag2f']=1;app[message===515?'flag2c':'flag2d']=0;}return 0;
     case 783:{call('nativeApplicationDiagnostic',0x63ad98);const dc=call('getDC',shell().field540);call('selectPalette',dc,global('global6626a8'),0);call('realizePalette',dc);call('releaseDC',shell().field540,dc);return 1;}

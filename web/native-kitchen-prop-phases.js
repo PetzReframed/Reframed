@@ -94,7 +94,8 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
  }
  function* invokeHostTask(actor,table,slot){const kind=nativeKitchenPropHostKind(table);if(!kind)return yield* resolveNativeTaskResultTask(call('invokeUnknownNativeKitchenPropHostPhase',actor,table,slot));actor=owner(actor,kind);
   if(kind==='salonclosetcase'){const closet=createNativeKitchenProp(world,actor.execution.field0);if(slot===0)return closet.runClicks(actor,a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,virtual).runInputPhase());
-   if(slot===4)return yield* closet.runAlwaysTask(actor,function*(a){createNativePetUpdatePhases(a,world,updateScenePhase).runHistoryPhase();});if(slot===8)return yield* closet.runUpdateTask(actor,base);}
+   if(slot===4&&kind==='legacysnowflake')return yield* nativeScenePropModule(kind).factory(world).hostAlwaysTask(actor,a=>createNativePetUpdatePhases(a,world,updateScenePhase).runHistoryPhase());
+  if(slot===4)return yield* closet.runAlwaysTask(actor,function*(a){createNativePetUpdatePhases(a,world,updateScenePhase).runHistoryPhase();});if(slot===8)return yield* closet.runUpdateTask(actor,base);}
   if(slot===0&&kind==='snowground')return createNativeKitchenProp(world,actor.execution.field0).runClicks(actor,a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,virtual).runInputPhase());
   if(slot===0&&kind==='salondoor')return salonDoorClicks(actor);
   if(slot===0&&kind==='circusart')return nativeScenePropModule(kind).factory(world).artClicks(actor); //Circus ArtPart2ae0 has no inherited click call
@@ -136,6 +137,7 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
   if(slot===8&&kind==='ssship'){yield* base(actor);createNativeKitchenProp(world,actor.execution.field0).shipAfterUpdate(actor);return;}
   if(slot===8&&kind==='prairiedoggame'){yield* base(actor);return;} //MG_PrarieDog Host+8 inherits AlpoSprite4a7670; Area dispatches324 separately.
   if(slot===8&&['prairiedogtile','prairiedogcompetitor','prairiedogaway','prairiedoggopher','prairiedoggrid'].includes(kind))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,table,base);
+  if(slot===8&&kind==='legacysnowflake')return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,base);
   if(slot===8&&['westprop','westdoor','westposter','westpump','westhandle','westtrough','westwater','westgopher','westhummingbird','feederbird','minigamesmoke'].includes(kind))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,base,kind);
   if(slot===8&&(kind==='circusprop'||kind==='circusart'))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,base,kind); //Circus LocalCircusProp22a0/ArtPart2c20
   if(slot===8&&(kind==='circuspump'||kind==='circuswagon'))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,base);
@@ -147,7 +149,7 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
  // Root +74 and the shared draw-region slots.
  function invoke(actor,table,slot,...args){const kind=nativeKitchenPropKind(table);if(!kind)return call('invokeUnknownNativeKitchenPropDrawingVirtual',actor,table,slot,...args);actor=owner(actor,kind);const drawing=createNativeToyDrawing(world);
   if(slot===0x74&&['prairiedoggame','prairiedogtile','prairiedogcompetitor','prairiedogaway','prairiedoggopher','prairiedoggrid'].includes(kind))return nativeScenePropModule(kind).factory(world).invoke(actor,table,slot,...args);
-  if(slot===0x74&&['westprop','westdoor','westposter','westpump','westhandle','westtrough','westwater','westgopher','westhummingbird','feederbird','minigamesmoke'].includes(kind))return nativeScenePropModule(kind).factory(world).invoke(actor,table,slot,...args);
+  if(slot===0x74&&['legacysnowflake','westprop','westdoor','westposter','westpump','westhandle','westtrough','westwater','westgopher','westhummingbird','feederbird','minigamesmoke'].includes(kind))return nativeScenePropModule(kind).factory(world).invoke(actor,table,slot,...args);
   if(slot===0x74&&kind==='snowground')return; //4cfdc0 RET16: invisible ground
   if(slot===0x74&&(kind==='circusprop'||kind==='circusart'))return drawing.drawAlpo(actor,...args); //Circus props inherit4ac7e0
   if(slot===0x74&&(kind==='circuspump'||kind==='circuswagon'))return nativeScenePropModule(kind).factory(world).invoke(actor,table,slot,...args);

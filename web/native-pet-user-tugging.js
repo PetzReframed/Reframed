@@ -42,7 +42,7 @@ export function createNativePetUserTugging(world) {
     return value;
   };
   function invoke(actor, table, slot, ...args) {
-    if (slot === 0x224 && ['wwfind','brush','bowl','hotc','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))) return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+    if (slot === 0x224 && ['paintcan','paintbrush','easterbasket','easteregg','menorah','wwfind','brush','bowl','hotc','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))) return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
     if (slot === 0x224 && (nativeStarterToyKind(table) || nativeAdoptionBallKind(table))) return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //4a88b0
     if (known(table)) {
       if (slot === 0x318) return createNativePetRelativePoint(world).relativePoint(actor,...args);
@@ -55,7 +55,7 @@ export function createNativePetUserTugging(world) {
         const targetTable = target.execution.field0;
         if (known(targetTable)) return true;
         if (nativeStarterToyKind(targetTable) || nativeAdoptionBallKind(targetTable)) return false; //starter and ball modules import IsPet 4b2670
-        if (isNativeUtilitySpriteTable(targetTable) || ['wwfind','brush','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','bowl','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(targetTable))) return false; //Brush, Sprite_TBox, Sprite_Trea, Sprite_Food, Sprite_Crum, Sprite_Bowl, Sprite_HotC, Sprite_Spra and Sprite_Mist +10=4b2670
+        if (isNativeUtilitySpriteTable(targetTable) || ['paintcan','paintbrush','easterbasket','easteregg','menorah','wwfind','brush','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','bowl','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(targetTable))) return false; //Brush, Sprite_TBox, Sprite_Trea, Sprite_Food, Sprite_Crum, Sprite_Bowl, Sprite_HotC, Sprite_Spra and Sprite_Mist +10=4b2670
         return call('invokeNativePetUserTuggingVirtual', target, targetTable, 0x10);
       }
       if (slot === 0x240) return false; //4b2670

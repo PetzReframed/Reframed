@@ -6,28 +6,31 @@ remain unchanged. The observer only delegates calls and records native state.
 randomness and the full prize list remain unchanged; unavailable prizes fail
 the acceptance rather than being replaced.
 """
-import hashlib,json,time
+import hashlib,json,time,struct
+from collections import Counter
 from pathlib import Path
 from tests import check_browser_native_wild_west_inventory as inventory
 from tests.check_browser_native_options import start
 from tests.check_browser_native_goto import AREA,PET,SAVED_PET,SNAPSHOT,travel
 from tests.check_browser_native_wild_west_populated import close
-from tests.check_browser_native_carrying import SCRUFF
+from tests.check_browser_native_carrying import ACTOR, PAGE
 from tests.check_browser_native_kitchen_interaction import POINT,centre
 from tests.native_case_admission_browser import admit_native_case_pet
 from tests.native_prairie_dog_player import choose_move
+from tests.check_browser_native_cleanup import CASE
+from tests.check_browser_native_wild_west_optional import COMMITTED
 from tests.native_application_context import native,application_worker
 from tests.prepare_native_prairie_dog_candidate import DEFAULT_DESTINATION,module_overlays
 
 INSTALL="""async(R,C,G)=>{
  const{world:w,heap:h,manager:m}=R.owners,area=w.global66a820,old=w.dispatchWorldSpriteUpdateTask,oldLoad=w.loadNativeHostToyDownload;
  const{createNativeDownloadLoading}=await import('/native-download-loading.js');
- const o=G.prairieObservation={history:[],owned:[],prizes:[],last:null};
+ const o=G.prairieObservation={history:[],owned:[],prizes:[],last:null};let loadDepth=0;
  const pet=()=>m.actors.slice(0,m.actorCount).find(a=>a&&(a.execution.field3694&65535)===3004);
  const rect=s=>[s.field140,s.field144,s.field148,s.field14c];
  const stats=s=>{const b=h.bytes(s.field4b64,0x5bc5c,8),d=new DataView(b.buffer,b.byteOffset,8);return{wins:d.getInt32(0,true),played:d.getInt32(4,true)};};
  // Delegate the identical native download boundary, recording only real prizes.
- w.loadNativeHostToyDownload=function(...args){const winning=area.field9d4?.field4?.execution.field3c6c===7,request=winning?{path:String.fromCharCode(...args[1]).split('\\0')[0],selector:args[2]}:null;if(request)o.prizes.push(request);const actor=oldLoad?oldLoad.apply(this,args):createNativeDownloadLoading(w,h).load(...args);if(request)request.token=actor?h.token(actor):0;return actor;};
+ w.loadNativeHostToyDownload=function(...args){const winning=loadDepth===0&&area.field9d4?.field4?.execution.field3c6c===7,request=winning?{path:String.fromCharCode(...args[1]).split('\\0')[0],selector:args[2]}:null;if(request)o.prizes.push(request);loadDepth++;try{const actor=oldLoad?oldLoad.apply(this,args):createNativeDownloadLoading(w,h).load(...args);if(request)request.token=actor?h.token(actor):0;return actor;}finally{loadDepth--;}};
  o.read=()=>{const controller=area.field9d4,game=controller?.field4,p=pet(),s=p?.execution;let active=null;
   for(const reward of o.prizes)if(reward.token&&!reward.admitted){const a=m.actors.slice(0,m.actorCount).find(a=>a&&h.token(a)===reward.token);if(a&&a.execution.field3c24&&h.token(a.execution.field3b64)===h.token(area))reward.admitted={module:a.execution.field0?.module?.container,rect:rect(a.execution),tick:R.snapshot().tick};}
   if(game){const gs=game.execution;active={token:h.token(game),state:gs.field3c6c,winner:gs.field4318,turn:gs.field4464,board:Array.from({length:9},(_,i)=>gs['field'+(0x431c+4*i).toString(16)]),pickup:gs.flag4480,released:gs.flag4481,selected:gs.field4474,grid:Array.from({length:9},(_,i)=>{const b=h.bytes(game,0x4494+16*i,16),d=new DataView(b.buffer,b.byteOffset,16);return[0,4,8,12].map(o=>d.getInt32(o,true));})};if(!o.owned.length&&gs.field4314&&gs.field4278)o.owned=[game,...Array.from({length:38},(_,i)=>gs['field'+(0x4280+4*i).toString(16)]),gs.field4278];}
@@ -40,8 +43,42 @@ INSTALL="""async(R,C,G)=>{
  return o.read();
 }"""
 READ='(R,C,G)=>G.prairieObservation.read()'
+# Choose a central pixel that the original picker confirms belongs to scruff
+# ball 2; the first edge pixel can move out from under queued real input.
+SCRUFF = """async R=>{const {createNativePettingContact}=await import('/native-petting-contact.js');"""+ACTOR+PAGE+"""
+ if(!a)return null;const s=a.execution,contact=createNativePettingContact(a,world),ball=contact.getModelBall(2),points=[];
+ for(let y=Math.max(0,s.field144);y<Math.min(client.clientHeight,s.field14c);y+=2)for(let x=Math.max(0,s.field140);x<Math.min(client.clientWidth,s.field148);x+=2)
+  if(contact.pickCartesianBall(s.field3080,{x:s.field140,y:s.field144},{x,y})===ball)points.push({x,y});
+ if(!points.length)return{missing:true,ball};const mx=points.reduce((n,p)=>n+p.x,0)/points.length,my=points.reduce((n,p)=>n+p.y,0)/points.length;
+ const point=points.reduce((best,p)=>(p.x-mx)**2+(p.y-my)**2<(best.x-mx)**2+(best.y-my)**2?p:best);return{...page(point.x,point.y),ball};
+}"""
+
+
+READ_GAME_SAVED=r"""async R=>{
+ const [{openBrowserNativePetStorage},{createNativePetSaveDeserialization},{createNativePetSaveInput,nativePetSaveInputHostServices},{constructNativePetzInfo},{createNativePetzInfoDestruction}]=await Promise.all([import('/browser-native-pet-storage.js'),import('/native-pet-save-deserialization.js'),import('/native-pet-save-input.js'),import('/native-petz-info-construction.js'),import('/native-petz-info-destruction.js')]);
+ const{world,heap}=R.owners,store=await openBrowserNativePetStorage();let file;try{file=(await store.loadFiles()).find(f=>f.name==='Pouncer.pet');}finally{store.close();}if(!file)throw Error('No durable Pouncer head');
+ const before=JSON.stringify(heap.diagnostics()),stack=JSON.stringify(heap.stackDiagnostics()),info=constructNativePetzInfo(world.allocateNativePetConstruction(0x5bc88),world),header=world.allocateNativePetConstruction(0x430),input=createNativePetSaveInput(file.bytes),reader=Object.assign(Object.create(world),nativePetSaveInputHostServices);let result;
+ try{if(!createNativePetSaveDeserialization(reader).read(input,header,info,false,new Uint8Array(1),new Uint8Array(1)))throw Error('Native saved read failed');if(input.position!==file.bytes.length)throw Error('Native saved bytes not consumed');const b=heap.bytes(info,0x5bc5c,8),d=new DataView(b.buffer,b.byteOffset,8);result={id:file.id,bytes:file.bytes.length,name:file.name,statistics:{wins:d.getInt32(0,true),played:d.getInt32(4,true)}};}finally{createNativePetzInfoDestruction(world).invoke(info,info.field0,0,1);world.freeNativePetConstruction(header);}
+ if(JSON.stringify(heap.diagnostics())!==before||JSON.stringify(heap.stackDiagnostics())!==stack)throw Error('Fresh native reader retained owners');return result;
+}"""
+OUTCOME_STATE=r"""(R,C,G,module)=>{const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean),pet=all.find(x=>(x.execution.field3694&65535)===3004),stats=p=>{const b=h.bytes(p.execution.field4b64,0x5bc5c,8),d=new DataView(b.buffer,b.byteOffset,8);return{wins:d.getInt32(0,true),played:d.getInt32(4,true)};};return{statistics:pet?stats(pet):null,prizes:all.filter(x=>x.execution.field0?.module?.container===module&&h.token(x.execution.field3b64)===h.token(a)).map(x=>{const s=x.execution;return{id:s.field3694&65535,module,film:!!s.field3c24,rect:[s.field140,s.field144,s.field148,s.field14c],saveable:!!s.flag366a};}),tick:R.snapshot().tick};}"""
+
+def reward_rows(page,path,selector):
+ stored=page.evaluate(COMMITTED)
+ assert stored['generation'] and stored['count'] is not None,stored
+ count=struct.unpack('<i',bytes(stored['count']))[0];raw=bytes(stored['rows'] or [])
+ assert count>=0 and len(raw)==count*0x2b4,(count,len(raw))
+ result=[]
+ for i in range(count):
+  row=raw[i*0x2b4:(i+1)*0x2b4];name=row[:0x104].split(b'\0')[0].decode('latin1');selected=struct.unpack_from('<I',row,0x208)[0]
+  if name.replace('\\','/').lower().endswith(path.replace('\\','/').lower()) and selected==selector:result.append({'path':name,'selector':selected,'id':struct.unpack_from('<H',row,0x20c)[0]})
+ return result
+
+CASE_STATE="""R=>{const{world:w,heap:h}=R.owners,a=w.global66ab54,s=a.execution,b=h.bytes(a,0x3bb0,16),d=new DataView(b.buffer,b.byteOffset,16);return{handle:[0,4,8,12].map(i=>d.getInt32(i,true)),rect:[s.field140,s.field144,s.field148,s.field14c],held:s.field3c38===w.global66a338,holder:!!s.field3c38};}"""
+
 
 def run(browser,origin,args):
+ assert not args.reload_outcome or args.win,'--reload-outcome requires --win'
  assert any(e['key']=='miniGames' for e in json.loads((args.bundle/'manifest.json').read_text())['entries']),'Prairie Dog requires the actual optional MiniGame resource packet'
  original=Path(SAVED_PET).read_bytes();before=hashlib.sha256(original).hexdigest();context=browser.new_context(viewport={'width':1200,'height':900})
  try:
@@ -76,6 +113,22 @@ def run(browser,origin,args):
   _,admission,_=admit_native_case_pet(page,poll)
   travel(page,poll,tick,'global66ab54',0x3ca4,'Wild West')
   pets=native(page,PET);assert len(pets)==1 and pets[0]['inCurrentArea'],pets
+  # Move the real suitcase above the board: it otherwise occludes a wandering
+  # pet's visible scruff while the model-only ball picker still returns it.
+  case_before=native(page,CASE_STATE);case_after=case_before;case_drags=[]
+  for _ in range(3):
+   current=native(page,CASE_STATE);handle=native(page,POINT,centre(current['handle']))
+   page.mouse.move(handle['x'],handle['y']);page.mouse.down();ticks(3)
+   assert native(page,CASE_STATE)['held'],native(page,CASE_STATE)
+   target=native(page,POINT,[12,12]);corner=native(page,POINT,current['rect'][:2])
+   dx,dy=target['x']-corner['x'],target['y']-corner['y']
+   for step in range(1,11):
+    page.mouse.move(handle['x']+dx*step/10,handle['y']+dy*step/10);ticks(2)
+   page.mouse.up();ticks(3);case_after=native(page,CASE_STATE);case_drags.append(case_after)
+   assert not case_after['holder'],case_after
+   if case_after['rect'][3]<375:break
+  assert case_after['rect'][3]<375 and case_after['rect']!=case_before['rect'],(case_before,case_after)
+  print(json.dumps({'stage':'prairie-dog-case-moved','before':case_before,'drags':case_drags,'after':case_after}),flush=True)
   first=native(page,INSTALL);assert first['controller'] and not first['controller']['active'],first
   print(json.dumps({'stage':'prairie-dog-ready','runtime':args.runtime,'admission':admission,'state':first}),flush=True)
   rounds=[]
@@ -93,6 +146,9 @@ def run(browser,origin,args):
     for attempt in range(60):
      point=native(page,SCRUFF)
      if point and not point.get('missing'):
+      case=native(page,CASE_STATE)['rect'];lo=native(page,POINT,case[:2]);hi=native(page,POINT,case[2:])
+      if lo['x']<=point['x']<hi['x'] and lo['y']<=point['y']<hi['y']:
+       away=native(page,POINT,[950,40]);page.mouse.move(away['x'],away['y']);ticks(4);continue
       page.mouse.move(point['x'],point['y']);page.mouse.down(button='right');ticks(2)
       current=read()
       if current['pet'] and current['pet']['held']:grabbed=point;break
@@ -135,9 +191,37 @@ def run(browser,origin,args):
    if not args.win or terminal==7:break
   if args.win:assert any(r['terminal']==7 for r in rounds),{'noNativeWinWithinBound':args.max_rounds,'rounds':rounds}
   page.screenshot(path=f'local/prairie-dog-{args.runtime}-complete.png')
+  persistence=None
+  if args.reload_outcome:
+   assert args.win and rounds[-1]['terminal']==7,'Outcome reload requires an actual winning round'
+   reward=rounds[-1]['prizes'][0];module=rounds[-1]['prizeActor']['module'];expected=rounds[-1]['complete']['pet']['statistics']
+   page.get_by_role('button',name='Save pets',exact=True).click();poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 1 pet in this browser\\.$/.test(e.textContent))")
+   saved=native(page,READ_GAME_SAVED);assert saved['statistics']==expected,(saved,expected)
+   before_outcome=native(page,OUTCOME_STATE,module);before_rows=reward_rows(page,reward['path'],reward['selector']);before_case=native(page,CASE)
+   assert len(before_outcome['prizes'])==len(before_rows)==1,(before_outcome,before_rows)
+   assert before_rows[0]['id']==before_outcome['prizes'][0]['id'] and before_outcome['prizes'][0]['saveable'],(before_outcome,before_rows)
+   persistence={'saved':saved,'before':before_outcome,'beforeRows':before_rows,'beforeCase':before_case}
+   print(json.dumps({'stage':'prairie-dog-outcome-saved',**persistence}),flush=True)
   closed=close(page,poll)
+  assert not errors,errors
+  if args.reload_outcome:
+   page.close();page,errors,_,tick=start(context,origin,args.runtime)
+   page.on('console',lambda m:errors.append(m.text) if m.type=='error' and not m.location.get('url','').endswith('/favicon.ico') else None)
+   fresh_saved=native(page,READ_GAME_SAVED);assert fresh_saved['statistics']==expected,(fresh_saved,expected)
+   if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+   _,fresh_admission,_=admit_native_case_pet(page,poll)
+   travel(page,poll,tick,'global66ab54',0x3ca4,'Wild West')
+   fresh=native(page,OUTCOME_STATE,module);fresh_rows=reward_rows(page,reward['path'],reward['selector']);fresh_case=native(page,CASE)
+   assert fresh['statistics']==expected,(fresh,expected)
+   assert len(fresh['prizes'])==len(fresh_rows)==1,(fresh,fresh_rows)
+   assert fresh_rows[0]['id']==fresh['prizes'][0]['id'] and fresh['prizes'][0]['film'] and fresh['prizes'][0]['saveable'],(fresh,fresh_rows)
+   assert Counter(fresh_case['rows'])==Counter(before_case['rows']),(before_case,fresh_case)
+   persistence.update(freshSaved=fresh_saved,fresh=fresh,freshRows=fresh_rows,freshCase=fresh_case,admission=fresh_admission)
+   page.screenshot(path=f'local/prairie-dog-{args.runtime}-outcome-reloaded.png')
+   persistence['freshClosed']=close(page,poll)
+   print(json.dumps({'stage':'prairie-dog-outcome-reloaded',**persistence}),flush=True)
   assert not errors,errors;assert before==hashlib.sha256(Path(SAVED_PET).read_bytes()).hexdigest()
-  print(json.dumps({'stage':'prairie-dog-accepted','runtime':args.runtime,'winningRequired':args.win,'rounds':rounds,'closed':closed,'originalPetSha256':before}),flush=True)
+  print(json.dumps({'stage':'prairie-dog-accepted','runtime':args.runtime,'winningRequired':args.win,'rounds':rounds,'closed':closed,'persistence':persistence,'originalPetSha256':before}),flush=True)
  except Exception:
   if 'page' in locals():
    try:print(json.dumps({'stage':'prairie-dog-failure','errors':errors,'snapshot':page.evaluate(SNAPSHOT)}),flush=True)
@@ -153,6 +237,7 @@ def configure(parser):
  parser.set_defaults(bundle=DEFAULT_DESTINATION)
  parser.add_argument('--win',action='store_true',help='Play legal board strategy for a bounded actual native win and prize')
  parser.add_argument('--max-rounds',type=int,default=6)
+ parser.add_argument('--reload-outcome',action='store_true',help='Save and reopen the same profile; verify native counters and prize inventory')
 if __name__=='__main__':
  inventory.module_overlays=module_overlays
  inventory.main(run_case=run,configure=configure)

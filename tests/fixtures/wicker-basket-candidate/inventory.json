@@ -1,0 +1,105 @@
+[
+  {
+    "container": "Toyz/Wicker Basket.toy",
+    "size": 927248,
+    "sha256": "75107ff500c637bf03c7632e656cdd8af6ec2d633fed4e17f90b676028e74b9b",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "BASK_X1",
+        "language": "1033",
+        "offset": 17456,
+        "size": 832849,
+        "sha256": "f62914711d1b2737c41bd3e22a05270ff3e6d7276b97afbcda4d613ea331d61e"
+      },
+      {
+        "type": "SPR",
+        "name": "BASK_X1_AWAY",
+        "language": "1033",
+        "offset": 850312,
+        "size": 7110,
+        "sha256": "49af93eae8b40dc0e45ce8c15532ab6af22172b58d9967a969ebac75207b516a"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_BASK_X1",
+        "language": "1033",
+        "offset": 857424,
+        "size": 42,
+        "sha256": "5755f58ffed0ed1faa3ac1970c3871609dde41f176971cea70b117710bb33b83"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_BASK_X1",
+        "language": "1033",
+        "offset": 857472,
+        "size": 145,
+        "sha256": "1292f698bb4eb8d1bc0f677235ca429ab1f56ac489b3b1891829bd1e877bd157"
+      },
+      {
+        "type": "WAV",
+        "name": "FO_DROPWIKR01",
+        "language": "1033",
+        "offset": 857624,
+        "size": 2716,
+        "sha256": "d6cda9880cb3c5ddcff4f782a0150d10d051b4930a1b495b6a92d8ab24a93f79"
+      },
+      {
+        "type": "WAV",
+        "name": "FO_DROPWIKR02",
+        "language": "1033",
+        "offset": 860344,
+        "size": 5056,
+        "sha256": "093c546c47b886ad1fab2b8b4c7327dc976a10acb74f6f8986f84578cc89fbbf"
+      },
+      {
+        "type": "WAV",
+        "name": "FO_DROPWIKR03",
+        "language": "1033",
+        "offset": 865400,
+        "size": 4084,
+        "sha256": "24ba415f07af760678ce42d9c526dcc484dace9d767cec8550862468786dc672"
+      },
+      {
+        "type": "WAV",
+        "name": "FO_PICKWIKR01",
+        "language": "1033",
+        "offset": 869488,
+        "size": 6414,
+        "sha256": "d1f661cf6b7c672858239b706f08c8b8578459d089647bf54cce678e36a0d51d"
+      },
+      {
+        "type": "WAV",
+        "name": "FO_PICKWIKR02",
+        "language": "1033",
+        "offset": 875904,
+        "size": 8068,
+        "sha256": "6f44d152b4c3eaed3a7be1e88372cdce618db57bae2978a17320782f1f85d9f5"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 883976,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 884056,
+        "size": 98,
+        "sha256": "35b5ff2d293f7121d3b9cf75bcb209b35c3fb241cf534b9a9bb107f520ae2dde"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 17376,
+        "size": 76,
+        "sha256": "037a2e03f951ddbcd4a4e945aa0b9f4b3653bcb80ca1d09d9832e7fb7618073d"
+      }
+    ]
+  }
+]

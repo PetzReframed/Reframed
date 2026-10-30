@@ -43,6 +43,7 @@ def main():
                     await import('/native-renderer-margin-initialization.js');
                     window.nativeUpdate=(await import('/native-application-update.js')).createNativeApplicationUpdate;
                     window.nativeAreaLookup=(await import('/native-area-lookup.js')).createNativeAreaLookup;
+                    window.nativeDownloadRegistry=(await import('/native-download-registry.js')).createNativeDownloadRegistry;
                     window.isSnowScene=(await import('/native-snow-scene-construction.js')).isNativeSnowSceneAreaTable;
                     window.isCircus=(await import('/native-circus-area-construction.js')).isNativeCircusAreaTable;
                 }''')
@@ -69,6 +70,39 @@ def main():
                         if(!snow||!isSnowScene(snow.field0))throw Error('Original Snow Scene missing from application scene catalog');
                         const circus=nativeAreaLookup(runtime.owners.world).find(runtime.owners.manager,'Circus');
                         if(!circus||!isCircus(circus.field0))throw Error('Original Circus missing from application scene catalog');
+                        const registry=nativeDownloadRegistry(runtime.owners.world);
+                        const flowerToys=['Carnation','Rose','Violet'];
+                        for(const name of flowerToys)for(const selector of [0,1]){
+                            const descriptor=registry.find(2,row=>{
+                                const bytes=row.field202,end=bytes.indexOf(0);
+                                const path=String.fromCharCode(...bytes.subarray(0,end));
+                                return path.endsWith('\\\\'+name+' Seeds.toy')&&row.field308===selector;
+                            });
+                            if(!descriptor)throw Error('Published flower descriptor missing: '+name+'/'+selector);
+                        }
+                        const menorah=registry.find(2,row=>{
+                            const bytes=row.field202,end=bytes.indexOf(0);
+                            const path=String.fromCharCode(...bytes.subarray(0,end));
+                            return path.endsWith('\\\\Menorah.toy')&&row.field308===0&&row.field0===11002;
+                        });
+                        if(!menorah)throw Error('Published legacy Menorah descriptor missing');
+                        const additionalToys=['Art Deco Clock','School Clock','Wicker Basket','Tall Stool','Easter Basket','Easter Egg','Blue Carpet','Green Carpet','Dogbed','Medicine Bottle','Catnip Plant','Bug Barn','Roach Motel','Feeder','Fish Food','Goldfish Bowl','Flea Circus','Propeller Plane',"Jack O'Lantern",'Blue Picture Frame','Brown Picture Frame','Green Picture Frame','Red Picture Frame','Marble Vase','Red Pillow','Red Round Pillow','Satin Pillow','Burlap Scratching Post'];
+                        for(const name of additionalToys){
+                            const descriptor=registry.find(2,row=>{
+                                const bytes=row.field202,end=bytes.indexOf(0);
+                                const path=String.fromCharCode(...bytes.subarray(0,end));
+                                return path.endsWith('\\\\'+name+'.toy')&&row.field308===0;
+                            });
+                            if(!descriptor)throw Error('Published toy descriptor missing: '+name);
+                            if(name==='Easter Basket'&&descriptor.field0!==10193)throw Error('Original Easter Basket ID changed');
+                            if(name==='Easter Egg'&&descriptor.field0!==10192)throw Error('Original Easter Egg ID changed');
+                            if(name==='Dogbed'&&descriptor.field0!==14000)throw Error('Compatible Dogbed ID changed');
+                            if(name==='Feeder'&&descriptor.field0!==10189)throw Error('Legacy Feeder ID changed');
+                            if(name==='Bug Barn'&&descriptor.field0!==10104)throw Error('Bug Barn ID changed');
+                            if(name==='Roach Motel'&&descriptor.field0!==11000)throw Error('Roach Motel ID changed');
+                            if(name==='Blue Carpet'&&descriptor.field0!==10146)throw Error('Original Blue Carpet ID changed');
+                            if(name==='Green Carpet'&&descriptor.field0!==10147)throw Error('Original Green Carpet ID changed');
+                        }
                         let completed=0;
                         if(updates){
                             const owner=runtime.owners.world,step=nativeUpdate(owner);
@@ -82,7 +116,7 @@ def main():
                         }
                         const shell=runtime.owners.world.getShlGlobals(),canvas=runtime.owners.windows.canvas(shell.field540),pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data,colors=new Set();
                         for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);
-                        return{...runtime.snapshot(),updates:completed,breeds:payload.breeds.length,nurseryRegistered:true,snowSceneRegistered:true,circusRegistered:true,resourcePackets:Object.keys(payload).length,colors:colors.size};
+                        return{...runtime.snapshot(),updates:completed,breeds:payload.breeds.length,nurseryRegistered:true,snowSceneRegistered:true,circusRegistered:true,flowerToys,legacyMenorah:true,additionalToys,resourcePackets:Object.keys(payload).length,colors:colors.size};
                     })().then(result=>{statusResult={done:true,result};},error=>{statusResult={done:true,error:error.message+'\\n'+error.stack};});
                 }''', args.updates)
                 def wait_for(expression, argument=None, timeout=180):

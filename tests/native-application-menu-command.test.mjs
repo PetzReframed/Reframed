@@ -3,9 +3,32 @@ import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeApplicationStorage} from '../web/native-application-construction.js';
 import {createNativeApplicationMenuCommand} from '../web/native-application-menu-command.js';
+import {createNativeShellStorage} from '../web/native-shell-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),app=createNativeApplicationStorage(heap.registerStaticStorage(new Uint8Array(0x48))),target={},world={getNativeApplicationCommandStackBytes:n=>new Uint8Array(n).fill(0xa5),getShlGlobals:()=>({field540:target})};return{heap,app,target,world,api:createNativeApplicationMenuCommand(world)};}
 test('Exit posts close to live Shell HWND, ignores command sender and failed PostMessage result',()=>{const f=fixture(),seen=[];f.world.postMessageA=(...args)=>{seen.push(args);assert.equal(f.heap.stackDiagnostics().frames,1);return 0;};assert.equal(f.api.dispatch(f.app,{sender:true},0x4e23,99),1);assert.deepEqual(seen,[[f.target,16,0,0]]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('Exit resolves PostMessage import after Shell getter and captures target before callback',()=>{const f=fixture(),target={new:true};f.world.postMessageA=()=>assert.fail('old import');f.world.getShlGlobals=()=>{f.world.postMessageA=(h)=>{assert.equal(h,target);f.world.getShlGlobals=()=>assert.fail('extra Shell read');};return{field540:target};};assert.equal(f.api.dispatch(f.app,null,0x4e23,0),1);});
+
+test('Paint menu maps all fourteen commands to captured Can SetColor and clears the freshly read Shell target',()=>{
+ for(let color=0;color<14;color++){
+  const f=fixture(),table={},actor={execution:{field0:table}},first={field510:actor},second={field510:{replacement:true}},seen=[];let reads=0;
+  f.world.getShlGlobals=()=>++reads===1?first:second;
+  f.world.invokeNativeApplicationPaintColorVirtual=(a,t,slot,value)=>{assert.equal(f.heap.stackDiagnostics().frames,1);seen.push([a,t,slot,value]);actor.execution.field0={changed:true};};
+  assert.equal(f.api.dispatch(f.app,null,100+color,0),1);assert.deepEqual(seen,[[actor,table,0x2f0,color]]);assert.equal(reads,2);assert.equal(second.field510,null);assert.equal(first.field510,actor);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+ for(const id of[99,114]){const f=fixture();f.world.getShlGlobals=()=>assert.fail('out-of-range paint command');assert.equal(f.api.dispatch(f.app,null,id,0),0);assert.equal(f.heap.stackDiagnostics().frames,0);}
+});
+test('failed Paint selection retains pending Can and native failures release the command frame',()=>{
+ for(const native of[false,true]){const f=fixture(),actor={execution:{field0:{}}},shell={field510:actor},error=Object.assign(Error('color'),native?{nativeCode:7}:{});let reads=0;
+  f.world.getShlGlobals=()=>{reads++;return shell;};f.world.invokeNativeApplicationPaintColorVirtual=()=>{throw error;};assert.throws(()=>f.api.dispatch(f.app,null,100,0),e=>e===error);assert.equal(shell.field510,actor);assert.equal(reads,1);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);
+ }
+});
+
+test('Paint selection target survives actual Shell pointer storage and clears its native pointer word',()=>{
+ const f=fixture(),shell=createNativeShellStorage(f.heap.registerStaticStorage(new Uint8Array(0x764))),actor=f.heap.registerStaticStorage(new Uint8Array(8)),table={root:true};actor.execution={field0:table};shell.field510=actor;
+ assert.equal(f.heap.readPointer(shell,0x510),actor);assert.equal(new DataView(f.heap.bytes(shell).buffer).getUint32(0x510,true),f.heap.token(actor));
+ f.world.getShlGlobals=()=>shell;f.world.invokeNativeApplicationPaintColorVirtual=(a,t,slot,color)=>{assert.equal(a,actor);assert.equal(t,table);assert.equal(slot,0x2f0);assert.equal(color,13);};
+ assert.equal(f.api.dispatch(f.app,null,113,0),1);assert.equal(shell.field510,null);assert.equal(f.heap.readPointer(shell,0x510),null);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
 test('native failures retire automatic storage, host failures and unrecovered commands remain explicit',()=>{for(const native of[true,false]){const f=fixture(),error=Object.assign(Error('post'),native?{nativeCode:9}:{});f.world.postMessageA=()=>{throw error;};assert.throws(()=>f.api.dispatch(f.app,null,0x4e23,0),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);}const f=fixture();assert.throws(()=>f.api.dispatch(f.app,null,0x4e21,0),/not recovered/);});
 test('Help arms: Help runs DoHelpThing(0); How To Order and Startup Screens run the Intro sequence; About and About Area queue their dialogs',async()=>{
  const {claimNativeTaskContinuation}=await import('../web/native-runtime-continuation.js');

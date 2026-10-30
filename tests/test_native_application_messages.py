@@ -19,6 +19,15 @@ class ApplicationMessageEvidence(unittest.TestCase):
   p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
   self.assertEqual(p.get_data(0x641488-0x400000,8),bytes([255])*8)
 
+ def test_repeated_buttons_clear_then_update_before_recapture(self):
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  # Original left/right recovery invokes the same Application update402f30
+  # used by WM_TIMER. SetCapture is reached only after that update returns.
+  self.assertEqual(p.get_data(0x3d67,25),bytes.fromhex('8bcec6462c00e8bef1ffff8b4d08c6462c0151ff1540755a00'))
+  self.assertEqual(p.get_data(0x3dfe,25),bytes.fromhex('8bcec6462d00e827f1ffff8b5508c6462d0152ff1540755a00'))
+  imports={i.address:i.name for d in p.DIRECTORY_ENTRY_IMPORT for i in d.imports}
+  self.assertEqual(imports[0x5a7540],b'SetCapture')
+
  def test_mouse_host_once_only_virtual(self):
   import struct
   p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))

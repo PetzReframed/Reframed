@@ -95,7 +95,7 @@ export function createNativeResourceModuleRegistry() {
       if (typeof type !== "string") fail("resource type must be a string or WORD ID");
       const kind = type.toUpperCase();
       if ((["2", "5", "6", "10"].includes(kind)) && typeof name === "number") name = String(integer(name, 0, 65535));
-      if (!["BMP", "LNZ", "CLZ", "BHD", "BDT", "SCP", "TXT", "SPR", "SRF", "WAV", "2", "5", "6", "10"].includes(kind)) return null;
+      if (!["BMP", "LNZ", "CLZ", "BHD", "BDT", "SCP", "TXT", "SPR", "FLH", "FLM", "SRF", "WAV", "2", "5", "6", "10"].includes(kind)) return null;
       return row.resources.get(`${kind}:${nameKey(name)}`)?.resource ?? null;
     },
     sizeofResource(module, resource) { return loaded(resourceRecord(module, resource)).length; },
@@ -131,7 +131,7 @@ export function registerNativeResourceModules(registry, entries, {pinned = true}
     const rows = state.records.get(existing).resources;
     for (const {metadata, bytes} of resources) {
       const previous = rows.get(`${metadata.type}:${nameKey(metadata.name)}`);
-      if (previous && ["offset", "size", "sha256", "language"].some(key => previous.resource[key] !== metadata[key])) {
+      if (previous && ["offset", "size", "sha256", "language", "conversion"].some(key => previous.resource[key] !== metadata[key])) {
         fail("module resource identity conflict");
       }
       if (bytes !== null && !(bytes instanceof Uint8Array)) fail("verified resource bytes required");

@@ -1,0 +1,162 @@
+[
+  {
+    "container": "Toyz/Bug Barn.toy",
+    "size": 94027,
+    "sha256": "240e72548e95df60e5af6b7fc99c67152097679aa5ad9fa47dbae80256e19c96",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "BUGS_X1",
+        "language": "1033",
+        "offset": 17088,
+        "size": 25090,
+        "sha256": "8d32947800c892d47e5616e335cf9ff516f62bc4c94c924886143bf2d784d160"
+      },
+      {
+        "type": "SPR",
+        "name": "BUGS_X1_AWAY",
+        "language": "1033",
+        "offset": 42184,
+        "size": 3549,
+        "sha256": "8bfe2e8609fb3ca54a50fc778ecc4173c863a5abf2f5f3108891a81ef1a8aae6"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_BUGS_X1",
+        "language": "1033",
+        "offset": 17040,
+        "size": 42,
+        "sha256": "f1353f8dc422e192d1c617989c92b266401bebf3d0c626b9bc4c338c4a80f6e9"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_BUGS_X1",
+        "language": "1033",
+        "offset": 45736,
+        "size": 61,
+        "sha256": "f780b398cab0a57cc33f72e37ce94f15faaf1d7f6922aeac9d53d9620341daa6"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 45800,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 45880,
+        "size": 78,
+        "sha256": "a5ddeab9200273787f2c069d230ced84c22eb5d01909339b41f0252f47da0a02"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 16960,
+        "size": 76,
+        "sha256": "0d84a0717aef3c09ad3cd8954c7523dafd4ff70dc1855adc6dedee2f396a2232"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Roach Motel.toy",
+    "size": 57344,
+    "sha256": "225e937434c952962f51012946dddd4c29aabbd4258e5c9ca918806d3f9e232b",
+    "resources": [
+      {
+        "type": "FLH",
+        "name": "BUGS_X1",
+        "language": "1033",
+        "offset": 20752,
+        "size": 892,
+        "sha256": "95228c4b4fb870b742ffc3318d729f78a284295eceee6034a6e0dd634587c625"
+      },
+      {
+        "type": "FLH",
+        "name": "BUGS_X1_AWAY",
+        "language": "1033",
+        "offset": 21648,
+        "size": 212,
+        "sha256": "cab3d2f989448146773003d5ed20601d1b7b1c3f22d49c45b64864a2892fac1c"
+      },
+      {
+        "type": "FLM",
+        "name": "BUGS_X1",
+        "language": "1033",
+        "offset": 21864,
+        "size": 29292,
+        "sha256": "b353a299efced5b19f49eb699ef3ab2651597ec247dd670a6843d216c2b439d8"
+      },
+      {
+        "type": "FLM",
+        "name": "BUGS_X1_AWAY",
+        "language": "1033",
+        "offset": 51160,
+        "size": 3772,
+        "sha256": "02e4e8cada903cea7a24b74f9745670a9105b7a841b452dd457d0d1a0d2ba03e"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_BUGS_X1",
+        "language": "1033",
+        "offset": 54936,
+        "size": 106,
+        "sha256": "0550426ec0ec5f2a7494e49d5d1017a21562ec48d872b80cb48b2cf00489da80"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_BUGS_X1",
+        "language": "1033",
+        "offset": 55048,
+        "size": 61,
+        "sha256": "f780b398cab0a57cc33f72e37ce94f15faaf1d7f6922aeac9d53d9620341daa6"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 55112,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 55192,
+        "size": 90,
+        "sha256": "bbd4d2ef9472ee5b230a832be52872ef5ca0f7aa408c59932c2d8f7a2116d4e0"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 20672,
+        "size": 76,
+        "sha256": "bb80b5d97773378619eda4a3e1ee03a672ddd9331fa3e2989d70dbde67265173"
+      },
+      {
+        "type": "SPR",
+        "name": "BUGS_X1",
+        "language": "1033",
+        "offset": 20752,
+        "size": 25106,
+        "sha256": "5a25cca6c9f1274477af61103ea3ff2c73161578f53cf363d0d163c8c3179bbb",
+        "conversion": "flh101-flm-to-spr-v1"
+      },
+      {
+        "type": "SPR",
+        "name": "BUGS_X1_AWAY",
+        "language": "1033",
+        "offset": 21648,
+        "size": 3549,
+        "sha256": "8bfe2e8609fb3ca54a50fc778ecc4173c863a5abf2f5f3108891a81ef1a8aae6",
+        "conversion": "flh101-flm-to-spr-v1"
+      }
+    ]
+  }
+]

@@ -1,0 +1,375 @@
+[
+  {
+    "container": "Toyz/Xmas Tree.toy",
+    "size": 818240,
+    "sha256": "778fe3fc7c5eb6200ee9d965906d5a945f09dc501a51bb04a018c5d6df7f1151",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "XMAS_T1",
+        "language": "1033",
+        "offset": 29960,
+        "size": 445116,
+        "sha256": "c5613661002696cfdbd9e3d6fb893b0133a36be6b5feb6222f74517e241aa201"
+      },
+      {
+        "type": "SPR",
+        "name": "XMAS_T1_AWAY",
+        "language": "1033",
+        "offset": 475080,
+        "size": 3854,
+        "sha256": "5a75451aec4c20ddca511a18a4c23695ae838a1c2b6b8090d0a77390102168ff"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_XMAS_T1",
+        "language": "1033",
+        "offset": 29776,
+        "size": 42,
+        "sha256": "b8cd2707b2892bfd5fc5ff1e5f8752b74d298d5ce0437d03c773dbc1f090ab3f"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_XMAS_T1",
+        "language": "1033",
+        "offset": 29824,
+        "size": 136,
+        "sha256": "6fc913e9ac9bcacae682b7b1216ea1ef05c5ceb7ae96d6f2e8bf91b319584dd5"
+      },
+      {
+        "type": "WAV",
+        "name": "XMAS2",
+        "language": "1033",
+        "offset": 478936,
+        "size": 48044,
+        "sha256": "c00835f4ee0548a9f01b5c4415e0a16996e6cb1336f10bfb96cfcde48e78cf63"
+      },
+      {
+        "type": "WAV",
+        "name": "XMAS3",
+        "language": "1033",
+        "offset": 526984,
+        "size": 33880,
+        "sha256": "c9cf0dc512b545a9e069fe63ab6d60100f7dc3a5978782958527cb613febaa0e"
+      },
+      {
+        "type": "WAV",
+        "name": "XMAS4",
+        "language": "1033",
+        "offset": 560864,
+        "size": 77472,
+        "sha256": "08a51394c8a5b7fdf98bbe3bb02af20feb9236ed7acd96112b7e79219880bc9c"
+      },
+      {
+        "type": "WAV",
+        "name": "XMAS5",
+        "language": "1033",
+        "offset": 638336,
+        "size": 32252,
+        "sha256": "7a45ef996e0b2658e54ec72d9b76bad617c40fdf828461adbf7d543d2c4e3e46"
+      },
+      {
+        "type": "WAV",
+        "name": "XMAS6",
+        "language": "1033",
+        "offset": 670592,
+        "size": 30560,
+        "sha256": "11bb24c6dec75883af3949855975e2ba54d1d5526a362c0bcb1c12ae1062cf25"
+      },
+      {
+        "type": "WAV",
+        "name": "XMAS7",
+        "language": "1033",
+        "offset": 701152,
+        "size": 29204,
+        "sha256": "fca2092af38f3939f67bd05cc2572c6f72884130f517a7af66688457d962fd07"
+      },
+      {
+        "type": "WAV",
+        "name": "XMAS8",
+        "language": "1033",
+        "offset": 730360,
+        "size": 32440,
+        "sha256": "b9fd0b12352c056ea18c72399eb80b70ccec8665698d95216651dffa13ea25b5"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 762800,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 762880,
+        "size": 82,
+        "sha256": "29dba3d07d6d32bf09b4af1407edb8de75ff4f9ee06583088b5a0efefceb42ac"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 29696,
+        "size": 76,
+        "sha256": "22b75f72a72df8bde20547203db099e90ebfcaf5283d139a29da07c6ec260e5d"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Xmas Ornament Box.toy",
+    "size": 206688,
+    "sha256": "7fc3c66d61cc42389b14d792f2cc597ee2b6dd3be9da8977e9f835446d96bb96",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "XMAS_B1",
+        "language": "1033",
+        "offset": 34368,
+        "size": 13521,
+        "sha256": "c3f95727b0fe81deb7889cc20d909612c908b0a0ad04f0eed31b11beb88c78c5"
+      },
+      {
+        "type": "SPR",
+        "name": "XMAS_B2",
+        "language": "1033",
+        "offset": 47896,
+        "size": 13551,
+        "sha256": "02853930936e03add26c6d7d1100352f283ff95c4b62d5db07a3df36f0cc3750"
+      },
+      {
+        "type": "SPR",
+        "name": "XMAS_B3",
+        "language": "1033",
+        "offset": 61448,
+        "size": 13253,
+        "sha256": "ff2a98cc06b22f3310f5c6f2bf963ac6595cd3be91bd6b2d6d728cc44efb0f94"
+      },
+      {
+        "type": "SPR",
+        "name": "XMAS_O1",
+        "language": "1033",
+        "offset": 74704,
+        "size": 45548,
+        "sha256": "a8f30b5e1a5861199c94457e71ac88c7b1a242b69b0748037aedd3cb52a5d945"
+      },
+      {
+        "type": "SPR",
+        "name": "XMAS_O1_AWAY",
+        "language": "1033",
+        "offset": 120256,
+        "size": 5248,
+        "sha256": "e648be356cb857b645848f32c41a924a073dcfefa7010004de50fa9872498ec4"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_XMAS_B1",
+        "language": "1033",
+        "offset": 34088,
+        "size": 42,
+        "sha256": "e78dfe153a73ef4a0f6c4b05612632aa0a1307c1b9dde5484707c1ba92030685"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_XMAS_O1",
+        "language": "1033",
+        "offset": 34136,
+        "size": 42,
+        "sha256": "789e23884889cbc51055e44feb287cf38fda88dc6cafa21b4298947447918273"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_XMAS_B1",
+        "language": "1033",
+        "offset": 34184,
+        "size": 105,
+        "sha256": "f4a76dd6291dd23edf23e308deb33c66c48bcc8cfaf25122ed808739762fee67"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_XMAS_O1",
+        "language": "1033",
+        "offset": 34296,
+        "size": 67,
+        "sha256": "9042961ab7ef06cb6ea1b940b6be699a88ded083ee6c36676c9bc79fa925466d"
+      },
+      {
+        "type": "WAV",
+        "name": "GLASSDROP1",
+        "language": "1033",
+        "offset": 125504,
+        "size": 9924,
+        "sha256": "ec30bee331d8f41dae31dd0d841d3be8a21eeb61a5ea31069aac561e57231e91"
+      },
+      {
+        "type": "WAV",
+        "name": "GLASSDROP2",
+        "language": "1033",
+        "offset": 135432,
+        "size": 4846,
+        "sha256": "c8b5a33d8df5bb1a5a0c0b1e64dc02754516fee9d81a0611e22fa2a8b9db8727"
+      },
+      {
+        "type": "WAV",
+        "name": "GLASSDROP3",
+        "language": "1033",
+        "offset": 140280,
+        "size": 4362,
+        "sha256": "9b1dd3fba1c906c06cbab2f7347b9d95584dcc908ca16f194dd7b2bf26996f60"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 144648,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 144728,
+        "size": 114,
+        "sha256": "42e63566d1ef5a3c9cf5d47c979873ac0e5c7ad6c5ef3d215b352a4332530ba5"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 33936,
+        "size": 148,
+        "sha256": "a2841bf4da6c8b69d40aa30acf141b61afe7c0cf814fc538e96e0b1393715f17"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Xmas Light Box.toy",
+    "size": 178501,
+    "sha256": "4876e7e0221b4435d069f5fc28499119ab27db958d101b082daf24e238e521be",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "XMAS_L1",
+        "language": "1033",
+        "offset": 38432,
+        "size": 9629,
+        "sha256": "46082467e6720bd32a8ea59ead96c1afbdafc7013d9942f74e8b0c45514758c8"
+      },
+      {
+        "type": "SPR",
+        "name": "XMAS_L2",
+        "language": "1033",
+        "offset": 48064,
+        "size": 9518,
+        "sha256": "af0a103033989e673963f08df04447618dac54013bac6e1e0373a951b80c59ed"
+      },
+      {
+        "type": "SPR",
+        "name": "XMAS_L3",
+        "language": "1033",
+        "offset": 57584,
+        "size": 9514,
+        "sha256": "5307dd06d1f1527780b428f1b3756646f7e756cb603dd8e368bca44291be02ec"
+      },
+      {
+        "type": "SPR",
+        "name": "XMAS_L4",
+        "language": "1033",
+        "offset": 67104,
+        "size": 9594,
+        "sha256": "d54e85cff186e3c3702d1b372c36deb54d2efd68aba05389253bdfb767a8f66b"
+      },
+      {
+        "type": "SPR",
+        "name": "XMAS_O2",
+        "language": "1033",
+        "offset": 76704,
+        "size": 26695,
+        "sha256": "539d15002799fd60d7839c3879c02497d396d63415338fececa1ad7db0e2120c"
+      },
+      {
+        "type": "SPR",
+        "name": "XMAS_O2_AWAY",
+        "language": "1033",
+        "offset": 103400,
+        "size": 5661,
+        "sha256": "1afed568b60b0b0036dfb29a31afa4fe2b1ec31c14428bed651e61220b233d20"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_XMAS_L1",
+        "language": "1033",
+        "offset": 38168,
+        "size": 44,
+        "sha256": "cc8fcd4358b335f84350484557fb85b440e47e867116048c562ffd181055689e"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_XMAS_O2",
+        "language": "1033",
+        "offset": 38216,
+        "size": 44,
+        "sha256": "d6297cb870d2d3cb5edf57b6c6139cd3f30d11a8139349c7df3b3ed29ed58295"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_XMAS_L1",
+        "language": "1033",
+        "offset": 38264,
+        "size": 91,
+        "sha256": "3cfe1d5192b2299699732c43819d253a6701f4914a233cf9c576cfcd6f382f7c"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_XMAS_O2",
+        "language": "1033",
+        "offset": 38360,
+        "size": 67,
+        "sha256": "e7e798e94f13bacaa89fc2e7e8024376952c79ffbff1323a1f76bf1cc38beb23"
+      },
+      {
+        "type": "WAV",
+        "name": "BULBBUZZ1",
+        "language": "1033",
+        "offset": 109064,
+        "size": 4678,
+        "sha256": "9b14159730c718c3a899b78800bb476e0f5aec043e9e62b4f0d70f64b6760e49"
+      },
+      {
+        "type": "WAV",
+        "name": "BULBBUZZ2",
+        "language": "1033",
+        "offset": 113744,
+        "size": 4688,
+        "sha256": "e38579476756bc9a03c857b0fa9d700dbaf9daf8ad0bfdf10d3a6da64ac795cb"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 118432,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 118512,
+        "size": 102,
+        "sha256": "b92abe06463575e53cd389c376088829e1d61a7723af61a15b6416fe3cd2c51b"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 38016,
+        "size": 148,
+        "sha256": "d330ce20711dd5eb525ad24fd1a45892f14416e931525af2fa8a6ee71a110433"
+      }
+    ]
+  }
+]

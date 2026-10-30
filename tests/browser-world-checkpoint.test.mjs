@@ -1,3 +1,4 @@
+import {createNativeFamilyRoomToyInitialization} from '../web/native-family-room-toy-initialization.js';
 import {createNativeFamilyRoomPictureFrame} from '../web/native-family-room-picture-frame.js';
 import {createNativeWildWestPoster} from '../web/native-wild-west-poster.js';
 import {nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256} from '../web/native-wild-west-area-construction.js';
@@ -175,7 +176,7 @@ function pictureFixture(kind){
 
 test('picture checkpoint survives abrupt refresh through native option reading without invoking destruction',()=>{
  for(const kind of ['frame','poster']){
-  const f=pictureFixture(kind),before=f.heap.diagnostics(),parent=f.s.field3b64,table=f.s.field0,flag=f.s.flag366a;
+  const f=pictureFixture(kind);f.shell.flag2d=0;const before=f.heap.diagnostics(),parent=f.s.field3b64,table=f.s.field0,flag=f.s.flag366a;
   assert.equal(f.fresh(),null);f.capture();assert.deepEqual(f.fresh(),ansi('C:\\Petz\\Pictures\\first.bmp'),kind);
   f.setPath('');f.capture();assert.deepEqual(f.fresh(),Uint8Array.of(0),'empty filename overwrites prior selection');
   assert.equal(f.s.field3b64,parent);assert.equal(f.s.field0,table);assert.equal(f.s.flag366a,flag);assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);
@@ -183,9 +184,9 @@ test('picture checkpoint survives abrupt refresh through native option reading w
 });
 
 test('ordinary picture eligibility preserves native save flags while Wanted Poster filename always persists',()=>{
- for(const kind of ['frame','poster'])for(const mode of ['discard','unsaveable','temporary']){
+ for(const kind of ['frame','poster'])for(const mode of ['unsaveable','temporary']){
   const f=pictureFixture(kind);f.capture();const previous=f.fresh();
-  if(mode==='discard')f.shell.flag2d=0;if(mode==='unsaveable')f.s.flag366a=0;if(mode==='temporary')f.s.field39a8|=0x200;
+  if(mode==='unsaveable')f.s.flag366a=0;if(mode==='temporary')f.s.field39a8|=0x200;
   f.setPath('second.bmp');f.capture();assert.deepEqual(f.fresh(),kind==='poster'?ansi('second.bmp'):previous,kind+' '+mode);
  }
 });
@@ -196,4 +197,30 @@ test('invalid picture bytes fail preflight and failed publication retains the pr
  f.setPath('second.bmp');f.s.field3696.fill(65);assert.throws(f.capture,/terminated picture/);f.s.field3696.fill(0);f.s.field3696.set(ansi('Picture'));
  const set=f.durable.setItem;f.durable.setItem=()=>{throw Error('quota');};assert.throws(f.capture,/quota/);assert.equal(f.stored.get('checkpoint:world-checkpoint.v1'),before);assert.deepEqual(f.fresh(),previous);
  f.durable.setItem=set;f.capture();assert.deepEqual(f.fresh(),ansi('second.bmp'));assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+// Clock495d00 persists this exact byte only during destruction in the EXE.
+test('active mounted clock checkpoint retains native Physical option and all live owner bytes',()=>{
+ const f=fixture({checkpoint:true}),module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Cuckoo Clock.toy'),actor=createNativeFamilyRoomToyConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3cac),module),s=actor.execution;
+ s.field3696.fill(0);s.field3696.set(ansi('Clock'));s.field3694=-2;s.field39a8=0;s.flag366a=1;s.flag3669=0;s.field3430.flag8=0;
+ const registry=f.world.allocateNativePetConstruction(20);for(let i=0;i<4;i++)f.heap.writePointer(registry,i*4,f.heap.readPointer(f.world.global66a85c,i*4));f.heap.writePointer(registry,16,actor);f.world.global66a85c=registry;f.world.global66a860=5;
+ f.shell.flag2d=0;const key="Clock -2's Physical",before=f.heap.bytes(actor).slice();f.write(key,Uint8Array.of(1));f.journal.transaction(()=>{f.api.capture();f.journal.commit();});assert.deepEqual(f.read(key,1),Uint8Array.of(0));assert.deepEqual(f.heap.bytes(actor),before);
+ s.flag3669=1;f.journal.transaction(()=>{f.api.capture();f.journal.commit();});assert.deepEqual(f.read(key,1),Uint8Array.of(1));
+ const restored=createNativeFamilyRoomToyConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3cac),module);restored.execution.field3696.fill(0);restored.execution.field3696.set(ansi('Clock'));restored.execution.field3694=-2;assert.equal(restored.execution.flag3669,0);f.world.getNativeClockPropertyStackBytes=(_a,n)=>new Uint8Array(n);createNativeFamilyRoomToyInitialization(f.world).clockProperties(restored,0,null);assert.equal(restored.execution.flag3669,1,'fresh native clock properties read the committed floor-state byte');
+ for(const gate of['not-saveable','borrowed']){s.flag3669=0;s.flag366a=gate==='not-saveable'?0:1;s.field39a8=gate==='borrowed'?0x200:0;f.api.capture();assert.deepEqual(f.read(key,1),Uint8Array.of(1),gate);}
+ s.flag366a=1;s.field39a8=0;f.shell.flag2c=0;f.api.capture();assert.deepEqual(f.read(key,1),Uint8Array.of(1),'disabled world does not overwrite the prior checkpoint');
+ assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.platform.diagnostics().openKeys,0);
+});
+
+
+test('frame live checkpoint restores floor and wall Physical through the actual native property reader',()=>{
+ const f=pictureFixture('frame'),key="Picture -2's Physical";f.shell.flag2d=0;f.write(key,Uint8Array.of(0));
+ for(const physical of[1,0]){
+  f.s.flag3669=physical;const before=f.heap.bytes(f.actor).slice();f.capture();assert.deepEqual(f.read(key,1),Uint8Array.of(physical));assert.deepEqual(f.heap.bytes(f.actor),before);
+  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),storage=createBrowserOptionCheckpoint({storage:f.durable,namespace:'checkpoint'}).storage,platform=createBrowserOptionPlatform({storage,namespace:'checkpoint'}),groups=[],world={...heap.hostServices,...platform.hostServices,getNativePictureFrameStackBytes:(_a,n)=>new Uint8Array(n),selectNativePictureFrameSequence:(_film,group)=>groups.push(group),invokeNativePictureFrameVirtual:(_a,_t,slot)=>{assert.equal(slot,0x2ec);}},api=createNativeFamilyRoomPictureFrame(world);
+  world.global6658d0=createNativeOptionStorage(world).initialize(heap.registerStaticStorage(new Uint8Array(0x3000)));
+  const actor=api.construct(world.allocateNativePetConstruction(0x402c),NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY[1]);actor.execution.field3694=-2;actor.execution.field3696.fill(0);actor.execution.field3696.set(ansi('Picture'));api.initializeProperties(actor,0,null);
+  assert.equal(actor.execution.flag3669,physical);assert.deepEqual(groups,physical?[]:['HangingA']);if(!physical)assert.equal(actor.execution.field3b6c,-50000);assert.equal(heap.stackDiagnostics().frames,0);assert.equal(platform.diagnostics().openKeys,0);
+ }
+ for(const gate of['unsaveable','temporary']){f.s.flag3669=1;f.s.flag366a=gate==='unsaveable'?0:1;f.s.field39a8=gate==='temporary'?0x200:0;f.capture();assert.deepEqual(f.read(key,1),Uint8Array.of(0));}
 });

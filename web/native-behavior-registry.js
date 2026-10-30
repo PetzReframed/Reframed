@@ -1,3 +1,4 @@
+import {createNativeDogbedBehaviorRegistration,isNativeDogbedBehaviorTable} from './native-legacy-dogbed-registration.js';
 import {createNativeSledBehaviorRegistration,isNativeSledBehaviorTable} from './native-sled-behavior-registration.js';
 import {createNativeSnowballGoal,isNativeSnowballGoalTable} from './native-snowball-goal.js';
 import {createNativeSnowSceneBehaviorRegistration,isNativeSnowSceneBehaviorTable} from './native-snow-scene-behavior-registration.js';
@@ -159,6 +160,7 @@ export function clearNativeBehaviorRegistries(world) {
       else if (isNativeFamilyRoomBehaviorTable(entry.field0) && world.callNativeBehaviorDescriptorVirtual === undefined) createNativeFamilyRoomBehaviorRegistration(world).invoke(entry, 0, 1);
       else if(isNativePlushBehaviorTable(entry.field0)&&world.callNativeBehaviorDescriptorVirtual===undefined)createNativePlushBehavior(world).invoke(entry,0,1);
       else if(isNativeMusicBoxBehaviorTable(entry.field0)&&world.callNativeBehaviorDescriptorVirtual===undefined)createNativeMusicBoxBehavior(world).invoke(entry,0,1);
+      else if(isNativeDogbedBehaviorTable(entry.field0)&&world.callNativeBehaviorDescriptorVirtual===undefined)createNativeDogbedBehaviorRegistration(world).invoke(entry,0,1);
       else if(isNativeSledBehaviorTable(entry.field0)&&world.callNativeBehaviorDescriptorVirtual===undefined)createNativeSledBehaviorRegistration(world).invoke(entry,0,1);
       else if(isNativeSnowballGoalTable(entry.field0)&&world.callNativeBehaviorDescriptorVirtual===undefined)createNativeSnowballGoal(world).invoke(entry,0,1);
       else if(isNativeSnowSceneBehaviorTable(entry.field0)&&world.callNativeBehaviorDescriptorVirtual===undefined)createNativeSnowSceneBehaviorRegistration(world).invoke(entry,0,1);

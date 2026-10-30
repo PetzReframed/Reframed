@@ -1,0 +1,65 @@
+[
+  {
+    "container": "Toyz/Marble Vase.toy",
+    "size": 118558,
+    "sha256": "89cd5c9a53a6bfe2462c25698f14d140135340a1a3e4707eb58a1c0694024876",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "VASE_M1",
+        "language": "1033",
+        "offset": 25232,
+        "size": 30695,
+        "sha256": "0db8f641cfdba00ef1a8ae3f5bea2d6433d9c05933ce2f456c270a3a64f4857f"
+      },
+      {
+        "type": "SPR",
+        "name": "VASE_M1_AWAY",
+        "language": "1033",
+        "offset": 55928,
+        "size": 10773,
+        "sha256": "7848335ad326f93159c5922384de3be515326ef75301aa813aab4f550dd817f8"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_VASE_M1",
+        "language": "1033",
+        "offset": 66704,
+        "size": 42,
+        "sha256": "ac988ae87185e3d8107962cf85f6607184505ef300830ad298bbb30b25e9f673"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_VASE_M1",
+        "language": "1033",
+        "offset": 66752,
+        "size": 61,
+        "sha256": "48a12a5c9677e2a6fe58df7227622ce3dfb4ba4cccfe615ee8016252154b474a"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 66816,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 66896,
+        "size": 90,
+        "sha256": "f6e25c17a6bd860c9176dccdab1b217c4c65f59bcf62d89ba87a5b66da1592ff"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 25152,
+        "size": 76,
+        "sha256": "ca5edf3475bf2a4d68557189f1faf0e3bfde216fc54b6206f0066f734c01b5e6"
+      }
+    ]
+  }
+]

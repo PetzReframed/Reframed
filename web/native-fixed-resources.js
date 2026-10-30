@@ -2,7 +2,7 @@ import { createNativeResourceModuleRegistry, registerNativeResourceModules } fro
 import { createBorrowedNativeResourceLibrary } from './native-resource-library.js';
 import { decodeNativeBase64, nativeEncodedLength } from './native-base64.js';
 
-export function createFixedNativeResourceProvider({inventory,scope,label,endpoint,maxResourceBytes=4*1024*1024,maxTotalBytes=16*1024*1024}) {
+export function createFixedNativeResourceProvider({inventory,scope,label,endpoint,maxResourceBytes=4*1024*1024,maxTotalBytes=16*1024*1024,maxResources=768}) {
 const fail = message => { throw new Error(`${label}: ${message}.`); };
 function keys(value, names) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== names.length || names.some(k => !Object.hasOwn(value,k))) fail('unexpected payload shape');
@@ -25,10 +25,13 @@ async function fromPayload({payload, moduleRegistry = createNativeResourceModule
     const resources=[];
     for (let j=0;j<expected.resources.length;j++) {
       const source=row.resources[j], metadata=expected.resources[j];
-      keys(source,['type','name','language','offset','size','sha256','encoded']);
+      const converted=Object.hasOwn(metadata,'conversion');
+      keys(source,['type','name','language','offset','size','sha256','encoded',...(converted?['conversion']:[])]);
+      if(converted&&(metadata.conversion!=='flh101-flm-to-spr-v1'||metadata.type!=='SPR'||
+        ['FLH','FLM'].some(type=>expected.resources.filter(r=>r.type===type&&r.name===metadata.name&&r.language===metadata.language&&!Object.hasOwn(r,'conversion')).length!==1)))fail('invalid legacy conversion inventory');
       if (Object.keys(metadata).some(k=>source[k]!==metadata[k])) fail('resource inventory mismatch');
       total+=source.size; count++;
-      if (source.size>maxResourceBytes || total>maxTotalBytes || count>768) fail('resource budget exceeded');
+      if (source.size>maxResourceBytes || total>maxTotalBytes || count>maxResources) fail('resource budget exceeded');
       // A scene packet's startup part leaves the resources its scene entry
       // needs as null; the scene packet supplies them later (registry rows).
       if (source.encoded===null) { resources.push({metadata:Object.freeze({...metadata,container:expected.container}),bytes:null}); continue; }

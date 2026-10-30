@@ -38,7 +38,15 @@ export function createBrowserNativePopupPlatform(world,{resources,container,send
  // Measure after insertion: popups stay inside the native desktop even when
  // the browser is taller, and long lists scroll without compressing their rows.
  function fit(panel,x,y){panel.style.left=`${Math.max(0,Math.min(x,container.clientWidth-panel.offsetWidth))}px`;panel.style.top=`${Math.max(0,Math.min(y,container.clientHeight-panel.offsetHeight))}px`;}
- function rowButton(row){const button=doc.createElement('button');button.type='button';button.setAttribute('role','menuitem');button.textContent=label(row.text);button.disabled=Boolean(row.state&3);Object.assign(button.style,{flexShrink:'0',textAlign:'left',font:'12px Tahoma, sans-serif',padding:'5px 10px'});return button;}
+ function rowButton(row){const button=doc.createElement('button');button.type='button';button.setAttribute('role','menuitem');button.textContent=label(row.text);button.disabled=Boolean(row.state&3);Object.assign(button.style,{flexShrink:'0',textAlign:'left',font:'12px Tahoma, sans-serif',padding:'5px 10px'});
+  if(Number.isInteger(row.paintColor)&&row.paintColor>=0&&row.paintColor<14){
+   //407408..407507 draws all ten original palette shades, not one flat RGB.
+   const palette=world.global662cd8;if(!(palette instanceof Uint8Array)||palette.length<1024)throw Error('Browser paint popup requires the original palette.');
+   const stops=[];for(let shade=0;shade<10;shade++){const at=(row.paintColor*10+10+shade)*4;stops.push(`rgb(${palette[at+2]}, ${palette[at+1]}, ${palette[at]}) ${shade*10}% ${(shade+1)*10}%`);}
+   const swatch=doc.createElement('span');swatch.setAttribute('aria-hidden','true');Object.assign(swatch.style,{display:'inline-block',width:'100px',height:'14px',marginLeft:'10px',verticalAlign:'middle',border:'1px solid ButtonShadow',background:`linear-gradient(to right, ${stops.join(', ')})`});button.appendChild(swatch);button.dataset.paintColor=String(row.paintColor);button.setAttribute('aria-label',row.text);
+  }
+  return button;
+ }
  function show(menu,flags,x,y,reserved,hwnd,rect){
   if(flags!==0||reserved!==0||rect!==0)throw Error('Browser native popup requires recovered zero popup flags.');
   if(active)return 1;

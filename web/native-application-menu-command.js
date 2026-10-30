@@ -8,6 +8,7 @@ import {createNativeCaseCleanup} from './native-case-cleanup.js';
 import {createNativeAboutDialogs} from './native-about-dialogs.js';
 import {createNativeApplicationHelp} from './native-application-help.js';
 import {createNativeApplicationIntroSequence} from './native-application-intro-sequence.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 //4046b0 entry, Exit arms 4049ae..4049d8 (0x4e23 and Go To 0x2b0d), the Go To
 //row range 0x2b5c..13999 (WinMenu::SetAreaByMenuText 409900) and the fixed
 //Go To rows that queue a named scene through 4ceb10. Options > General Options
@@ -26,7 +27,11 @@ export function createNativeApplicationMenuCommand(world){
  function* body(command){
   if(command>27999&&command<29000)throw Error(`Native application command ${command} (DoPetProfileDialog) is not recovered.`);
   if(command>0x2b5b&&command<14000){use('setNativeAreaByMenuText409900',(menu,id)=>createNativeOberonPickArea(world).select(menu,id),world.global658868,command);return 1;}
-  if(command>99&&command<0x72)throw Error(`Native application command ${command} (Case +2f0) is not recovered.`);
+  if(command>99&&command<0x72){ //404733..40477a: Paint Can, captured root +2f0.
+   const actor=call('getShlGlobals').field510,table=actor.execution.field0;
+   use('invokeNativeApplicationPaintColorVirtual',(a,t,slot,color)=>createNativeToyUpdateVirtuals(world)(a,t,slot,color),actor,table,0x2f0,command-100);
+   call('getShlGlobals').field510=null;return 1;
+  }
   if(command===0x4e23||command===0x2b0d){call('postMessageA',call('getShlGlobals').field540,0x10,0,0);return 1;}
   if(command===NATIVE_DESKTOP_COMMAND)return 1; //port limitation: Desktop mode is not available in the browser port (see NATIVE_DESKTOP_COMMAND)
   const area=AREAS[command];

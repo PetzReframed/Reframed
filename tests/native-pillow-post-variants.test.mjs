@@ -37,9 +37,12 @@ test('both scratching posts use actual film hold geometry through the shared toy
   const {heap,world,actor}=fixture(name),s=actor.execution,call=createNativeToyUpdateVirtuals(world);
   const film=createNativeTextureBitmapStorage(world.allocateNativePetConstruction(0x150));film.fieldc=2;film.field11c.field4=100;film.field11c.field0=80;film.field112=0;s.field3c24=film;
   Object.assign(s,{field140:10,field148:110,field144:20,field14c:100});
-  assert.deepEqual(call(actor,s.field0,0x3c,{}),{x:138,y:110});
+  const point={field0:0x5a5a5a5a,field4:0x5a5a5a5a};
+  assert.equal(call(actor,s.field0,0x3c,point),point);
+  assert.deepEqual(point,{x:138,y:110,field0:138,field4:110});
   s.field3c24=null;s.field3310=-1;
-  assert.deepEqual(call(actor,s.field0,0x40,{},200,300),{x:200,y:300});
+  assert.equal(call(actor,s.field0,0x40,point,200,300),point);
+  assert.deepEqual(point,{x:200,y:300,field0:200,field4:300});
   assert.deepEqual([s.field140,s.field144,s.field148,s.field14c],[150,260,250,340]);
   assert.equal(heap.stackDiagnostics().frames,0);
   assert.throws(()=>call(actor,{...s.field0},0x40,{},0,0),/invokeUnknownNativeToyUpdateVirtual/);

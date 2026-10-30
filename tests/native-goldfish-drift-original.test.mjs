@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {register} from 'node:module';
+import {spawnSync} from 'node:child_process';
+register('./fixtures/fish-pair-candidate/loader.mjs',import.meta.url);
+const {createNativeRuntimeMemory}=await import('../web/native-runtime-memory.js');
+const {createNativeFamilyRoomToyFactory}=await import('../web/native-family-room-toy-factory.js');
+const {nativeLoadInfoStorage}=await import('../web/native-breed-load-info.js');
+const {createNativeGoldfish,NATIVE_GOLDFISH}=await import('../web/native-goldfish.js');
+const {createNativeToyUpdateVirtuals}=await import('../web/native-toy-update-virtuals.js');
+const {createNativeActorDeletion}=await import('../web/native-actor-deletion.js');
+const {createNativeApplicationSplashCrt}=await import('../web/native-application-splash-crt.js');
+const {initializeNativeFilmstripCacheLifetime}=await import('../web/native-filmstrip-cache-destruction.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../web/native-family-room-toy-resource-inventory.js');
+
+test('factory Fish with original directional films drifts through canonical hold/draw POINT outputs',()=>{
+ const loaded=spawnSync('.venv/Scripts/python.exe',['-c',"import json,base64;from pathlib import Path;from petz.assets import PeFile;p=PeFile(Path('assets/source/Resource/Toyz/Goldfish Bowl.toy'));print(json.dumps({n:base64.b64encode(p.get('SPR',n)).decode() for n in ['FSHL_G1','FSHR_G1']}))"],{encoding:'utf8',maxBuffer:4*1024*1024});assert.equal(loaded.status,0,loaded.stderr);
+ const resources=Object.fromEntries(Object.entries(JSON.parse(loaded.stdout)).map(([n,b])=>[n,new Uint8Array(Buffer.from(b,'base64'))])),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),exits=[],scratch=[],shell={flag2d:1,flag18:0,field38:'',field518:{},field528:[],field52c:0,field51c:[],field520:0};
+ const world={...heap.hostServices,...createNativeApplicationSplashCrt().hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>shell,resolveReferenceLinkHead:(a,o)=>a.execution['field'+o.toString(16)],registerNativeExitHandler:f=>exits.push(f),getRawMemoryErrorState:()=>({}),updateInitGasGuage(){},nextRandom:()=>0,getNativeFilmstripStackBytes:n=>new Uint8Array(n),getNativeFilmstripCacheDestructionStackBytes:n=>new Uint8Array(n),getNativeGoldfishStackBytes:(_a,n)=>{const b=new Uint8Array(n).fill(0xa5);scratch.push(b);return b;},findResource:(_m,n)=>resources[String(n).toUpperCase()]?{bytes:resources[String(n).toUpperCase()]}:null,sizeofResource:(_m,r)=>r.bytes.length,loadResource:(_m,r)=>r,lockResource:r=>r.bytes,freeResource(){}};
+ initializeNativeFilmstripCacheLifetime(world,heap);
+ const info=nativeLoadInfoStorage(world.allocateNativePetConstruction(0x430));heap.bytes(info).fill(0);info.field308=1;
+ const module=inventory.find(x=>x.container===NATIVE_GOLDFISH.container),fish=createNativeFamilyRoomToyFactory(world,heap).getSprite(module,info,null),s=fish.execution,api=createNativeGoldfish(world),virtual=createNativeToyUpdateVirtuals(world);
+ api.resources(fish,module);Object.assign(s,{field140:300,field144:200,field148:320,field14c:220});
+ const hold=virtual(fish,s.field0,0x3c,{field0:0xa5a5a5a5|0,field4:0xa5a5a5a5|0});assert.equal(hold.field0,hold.x);assert.equal(hold.field4,hold.y);assert.notEqual(hold.field0,0xa5a5a5a5|0);
+ api.setPlayArea(fish,{field0:hold.field0+20,field4:hold.field4+40,field8:hold.field0+120,fieldc:hold.field4+140});
+ api.drift(fish);
+ assert.deepEqual([s.field3c6c,s.field3c70,s.field3c7c],[20,40,20]);assert.deepEqual([s.field140,s.field144,s.field148,s.field14c],[301,202,321,222]);
+ const raw=scratch.at(-1),view=new DataView(raw.buffer);assert.equal(raw.length,24);assert.deepEqual([view.getInt32(8,true),view.getInt32(12,true)],[310,210]);assert.deepEqual([view.getInt32(16,true),view.getInt32(20,true)],[311,212]);
+ api.drift(fish);assert.deepEqual([s.field140,s.field144,s.field148,s.field14c],[302,204,322,224]);assert.equal(heap.stackDiagnostics().frames,0);
+ createNativeActorDeletion(world).invoke(fish,s.field0,0,1);world.freeNativePetConstruction(info);for(const exit of exits)exit();assert.equal(heap.diagnostics().heapAllocations,0);assert.equal(heap.stackDiagnostics().frames,0);
+});

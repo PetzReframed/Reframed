@@ -1,0 +1,81 @@
+[
+  {
+    "container": "Toyz/Medicine Bottle.toy",
+    "size": 159102,
+    "sha256": "1e2c450aa14095b2990e1664b478712d04c6a1c77cf858d7dc7706fa1b6a81c7",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "BOTL_M1",
+        "language": "1033",
+        "offset": 25440,
+        "size": 64001,
+        "sha256": "e5e8860d5c225e599eb6a7a620ff3e1d6102a475580b8164ac96a1aa143ecf03"
+      },
+      {
+        "type": "SPR",
+        "name": "BOTL_M1_AWAY",
+        "language": "1033",
+        "offset": 89448,
+        "size": 3404,
+        "sha256": "d02ea89cd0d5e2c1efdd0ae8ae79e7cac66ab4cf1c62a691ca15ad3f53784061"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_BOTL_M1",
+        "language": "1033",
+        "offset": 25392,
+        "size": 42,
+        "sha256": "4d0f075be7fc9a898c30164420fcadeca1bf8cba62d0ac4a09196cd88a6921ae"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_BOTL_M1",
+        "language": "1033",
+        "offset": 92856,
+        "size": 80,
+        "sha256": "91c29e924f6626beda83fb38be8c571c11e79567b1467613c5bad57fa934e261"
+      },
+      {
+        "type": "WAV",
+        "name": "DROPLET01",
+        "language": "1033",
+        "offset": 92936,
+        "size": 9190,
+        "sha256": "c0a27c7294105c315519b3e206c51c7260989224356cea1f17c8e3095cd7e2cb"
+      },
+      {
+        "type": "WAV",
+        "name": "DROPLET02",
+        "language": "1033",
+        "offset": 102128,
+        "size": 10264,
+        "sha256": "7fcfa987f28b7f76fd32e97c51b93d125088776ad95ec12d98c9ef2c3a0b7191"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 112392,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 112472,
+        "size": 106,
+        "sha256": "c1018e493336fee9ce4b72ca7dc3459ade4a6c1a04d9c9721be83971a5ab2737"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 25312,
+        "size": 76,
+        "sha256": "243b2ff99f6cc830abe02a41cea9167299a188189c8bd8fdad7fa210fc0e752b"
+      }
+    ]
+  }
+]

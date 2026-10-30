@@ -88,7 +88,7 @@ export function createNativeSpriteBowl(world,invokeVirtual){
  function setUsed(actor){ //494c80
   const s=actor.execution;
   if(ready(s.field3c24)){push(s.field3c24,group(USED,s.field3c70));push(s.field3c24,group(RESTING,s.field3c70));}
-  return foley(actor,1,-1);
+  return virtual(actor,0x2a8,1,-1); //494cd4 dispatches the live module Foley override.
  }
  function setRush(actor,count){ //494ce0
   const s=actor.execution;if(!(s.flag3c74&255))return 0;

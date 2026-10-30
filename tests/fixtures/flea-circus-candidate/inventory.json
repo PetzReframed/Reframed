@@ -1,0 +1,89 @@
+[
+  {
+    "container": "Toyz/Flea Circus.toy",
+    "size": 2008522,
+    "sha256": "9b6cdd5b5286f6b8b0a0c3b36ad17a14d4bfaf4e71887a3437dcbd71890af549",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "FLEA_X1",
+        "language": "1033",
+        "offset": 17296,
+        "size": 789668,
+        "sha256": "ccd153bc84de3827bccda28a84cca3b544fda786787c9431a57de6f4445586ce"
+      },
+      {
+        "type": "SPR",
+        "name": "FLEA_X1_AWAY",
+        "language": "1033",
+        "offset": 806968,
+        "size": 2366,
+        "sha256": "7f4314fcfc60069ec626e1f12c6de021481bed40943e64e0f02630ce2f1e2705"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_FLEA_X1",
+        "language": "1033",
+        "offset": 17248,
+        "size": 42,
+        "sha256": "f39d7b143c8424ea7c33c22737dab4cbfaf3f1be1300dcf0a6c0bb5e8407a385"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_FLEA_X1",
+        "language": "1033",
+        "offset": 809336,
+        "size": 86,
+        "sha256": "5664f127e8741f274b258e1f66ee316394ad75023cb2f59927f253a7f67d072b"
+      },
+      {
+        "type": "WAV",
+        "name": "FLEAC1",
+        "language": "1033",
+        "offset": 809424,
+        "size": 266044,
+        "sha256": "960fb0b92fae743f3cb0ba37b67814e40eea345f30d1ecb98ef781a40a225929"
+      },
+      {
+        "type": "WAV",
+        "name": "FLEAC2",
+        "language": "1033",
+        "offset": 1075472,
+        "size": 528004,
+        "sha256": "2918b170d680582aeba9244df1bdd38ea384e008f45659e3b97e3e99a68b0e6f"
+      },
+      {
+        "type": "WAV",
+        "name": "FLEAC3",
+        "language": "1033",
+        "offset": 1603480,
+        "size": 355004,
+        "sha256": "28357e3e7153f4d02db9869f6a502053865728f24f93305de39bc8a4aa58f739"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 1958488,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 1958568,
+        "size": 90,
+        "sha256": "2b30505ac1c82d8b34ae58f0a7f9d0e17b4720e0d9f3c96427cf4cb549dc7137"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 17168,
+        "size": 76,
+        "sha256": "3172c73655b484b159c50739be67460022dc5ea2303ae55bc24ffb593f725192"
+      }
+    ]
+  }
+]
