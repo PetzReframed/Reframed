@@ -33,16 +33,20 @@ test('pet names: fuzzy, non-dictionary and sounds-like spellings',()=>{
  assert.deepEqual(ids('Scrappy, sit'),[1000,id('sit')]);
  assert.deepEqual(ids('scrappie sit down'),[1000,id('sit down')]);
  assert.deepEqual(ids('Zorbics'),[1001]);
+ assert.deepEqual(createBrowserVoiceMatcher({names:[{id:1000,text:'Jeep'}]}).match('Jeeb').ids,[1000],'voiced and voiceless stops fold');
  assert.deepEqual(ids('shivon come'),[1002,id('come')]);
  assert.deepEqual(ids('Siobhan'),[1002]);
 });
-test('rejection of unrelated speech',()=>{
+test('unrelated speech is a general sound (-2), as Petz 4 reported an unknown firm word',()=>{
  for(const chatter of ['what a lovely day today','the weather is nice','turn the television off please','I am going to the shop'])
-  assert.deepEqual(ids(chatter),[],chatter);
- assert.deepEqual(ids(''),[]);
+  assert.deepEqual(ids(chatter),[-2],chatter);
+ assert.deepEqual(matcher.match('the weather is nice').matches.map(m=>m.kind),['unknown']);
+ assert.deepEqual(ids(''),[],'no speech, no word');assert.deepEqual(ids(' … '),[]);
+ assert.deepEqual(ids('the weather sit'),[id('sit')],'only a wholly unmatched utterance is a general sound');
+ assert.deepEqual(createBrowserVoiceMatcher({words},{unknownWord:null}).match('the weather').ids,[]);
 });
 test('at most four words per utterance and validated ids',()=>{
  assert.equal(ids('sit sit sit sit sit sit').length,4);
  assert.throws(()=>createBrowserVoiceMatcher({words:[{id:'x',text:'sit'}]}),TypeError);
- assert.deepEqual(createBrowserVoiceMatcher({words},{wordThreshold:1}).match('set').ids,[],'threshold is configurable');
+ assert.deepEqual(createBrowserVoiceMatcher({words},{wordThreshold:1}).match('set').ids,[-2],'threshold is configurable');
 });

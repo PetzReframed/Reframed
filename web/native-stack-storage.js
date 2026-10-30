@@ -3,9 +3,13 @@ import { nativeRuntimeMemoryFor, nativeRuntimeSpan } from "./native-runtime-memo
 // Explicit Stack48d4d0 storage, never selected by the platform allocator.
 // Native pointers remain in +08/+30 tables and +9c; numeric Array views let
 // instruction consumers read/write the same allocated DWORD bytes.
-const stacks = new WeakSet(), wordViews = new WeakMap();
+const stacks = new WeakSet(), wordViews = new WeakMap(), baseViews = new WeakMap(), viewBases = new WeakMap();
 export const NATIVE_STACK_VTABLE = Object.freeze({ address: 0x5ab464 });
 export function nativeStackWords(allocation) {
+  // The view of a live base allocation, while the heap's methods are its own:
+  // the owner, freed and alignment checks below would pass and return it.
+  const known = baseViews.get(allocation);
+  if (known !== undefined && !known.base.life.freed && known.base.direct()) return known.view;
   const heap = nativeRuntimeMemoryFor(allocation);
   if (!heap) return allocation;
   const bytes = heap.bytes(allocation);
@@ -22,8 +26,15 @@ export function nativeStackWords(allocation) {
     set: value => { if (base?.direct()) { base.access(); base.data.setInt32(i * 4, value, true); return; } const raw = heap.bytes(bytes, i * 4, 4); new DataView(raw.buffer, raw.byteOffset, 4).setInt32(0, value, true); },
   });
   heap.bindView(view, heap.owner(allocation)); wordViews.set(allocation, view);
+  if (base !== null && allocation === bytes) baseViews.set(allocation, { view, base });
+  if (base !== null) viewBases.set(view, base);
   return view;
 }
+
+// For a view built above over a base allocation, its span: while base.direct()
+// is true, view[i] is base.access() then base.data.getInt32(i * 4, true), so a
+// hot reader may do that without the element accessor. Null for other values.
+export function nativeStackWordsSpan(view) { return viewBases.get(view) ?? null; }
 
 export function nativeStackStorage(allocation) {
   const heap = nativeRuntimeMemoryFor(allocation);

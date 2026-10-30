@@ -42,7 +42,7 @@ from petz.native_font_transport import load_native_font_packet
 from petz.native_toy_resources import native_toy_resource_packet
 from petz.native_clothing_resources import native_clothing_catalog, native_clothing_resource_packet
 from petz.native_voice_resources import native_voice_resources
-from petz.voice_engine import PACKAGE as VOICE_PACKAGE, VOICE_ROOT, voice_engine_available, voice_engine_file
+from petz.voice_engine import MODEL_NAME as VOICE_MODEL_NAME, PACKAGE as VOICE_PACKAGE, VOICE_ROOT, voice_engine_available, voice_engine_file
 
 # Worker scripts of the voice commands option (see send_data).
 VOICE_WORKER_SCRIPTS = frozenset({"/browser-voice-recognizer-worker.js", "/voice/engine/moonshine.mjs"})
@@ -1687,7 +1687,9 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                 font_packet_path: Path = ASSET_ROOT / "native-fonts.json",
                 application_bundle_root: Path | None = None, runtime_config: dict | None = None,
                 intro_welcome_path: Path = INTRO_WELCOME_PATH,
-                voice_root: Path = VOICE_ROOT) -> type[BaseHTTPRequestHandler]:
+                voice_root: Path = VOICE_ROOT, web_root: Path = WEB_ROOT) -> type[BaseHTTPRequestHandler]:
+    # web_root serves the STATIC game modules: web/ (checked source, the default
+    # here and in tests) or the release build of tools/build_release.py.
     application_bundle_root = application_bundle_root or font_packet_path.parent / "native-application"
     help_packet = font_packet_path.parent / HELP_PACKET
     runtime_config = load_runtime_config() if runtime_config is None else runtime_config
@@ -1828,7 +1830,7 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     self.send_data(200, path.read_bytes(), "text/markdown; charset=utf-8")
                 elif parsed.path in STATIC:
                     filename, content_type = STATIC[parsed.path]
-                    self.send_data(200, (WEB_ROOT / filename).read_bytes(), content_type)
+                    self.send_data(200, (web_root / filename).read_bytes(), content_type)
                 elif parsed.path == "/api/health":
                     self.send_json(200, {"status": "ok", "mode": "native-browser"})
                 elif parsed.path == "/api/voice-vocabulary":
@@ -1839,7 +1841,7 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                 elif parsed.path == "/api/voice-engine":
                     self.send_json(200, {"available": voice_engine_available(voice_root),
                                          "engine": f"{VOICE_PACKAGE['name']} {VOICE_PACKAGE['version']}",
-                                         "model": "tiny-en"})
+                                         "model": VOICE_MODEL_NAME})
                 elif parsed.path.startswith("/voice/"):
                     served = None if parsed.query else voice_engine_file(voice_root, parsed.path)
                     if served is None:
@@ -2189,18 +2191,30 @@ def main() -> None:
     source.add_argument("--game-dir", type=Path, help="Explicit research mode: read an original installation")
     source.add_argument("--assets-dir", type=Path, default=ASSET_ROOT, help="Self-contained project assets (default)")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--release", action="store_true",
+                        help="Serve the release build of web/ (tools/build_release.py) instead of the checked source")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    web_root = WEB_ROOT
+    if args.release:
+        # The release build is a generated copy of web/ (tools/build_release.py),
+        # rebuilt here whenever web/ or the build tool changed.
+        from tools.build_release import BuildError, ensure_built
+        try:
+            web_root = ensure_built()
+        except BuildError as exc:
+            LOG.warning("Release build failed, serving the checked source: %s", exc)
     try:
         store = AssetStore(args.game_dir) if args.game_dir else load_project_assets(args.assets_dir)
         audio_root = AUDIO_ROOT if args.game_dir else args.assets_dir / "audio"
         texture_root = TEXTURE_ROOT if args.game_dir else args.assets_dir / "textures"
         font_packet_path = (ASSET_ROOT if args.game_dir else args.assets_dir) / "native-fonts.json"
         server = PetzHTTPServer(("127.0.0.1", args.port), handler_for(store, audio_root, texture_root,
-                                                                 font_packet_path=font_packet_path))
+                                                                 font_packet_path=font_packet_path, web_root=web_root))
     except (OSError, AssetError, ValueError) as exc:
         parser.exit(1, f"Cannot start Petz server: {exc}\n")
     LOG.info("Assets: %s (%s)", store.root, "original-install research mode" if args.game_dir else "project-local")
+    LOG.info("Modules: %s", "checked source (web/)" if web_root == WEB_ROOT else f"release build ({web_root})")
     LOG.info("Open http://127.0.0.1:%s in Edge.", args.port)
     try:
         server.serve_forever()

@@ -22,7 +22,10 @@ const plain=value=>{const p=Object.getPrototypeOf(value);return p===Object.proto
 export function createBrowserRemoteWorkerObjects({call,canvasFactory=null}){
  const proxies=new Map(),handleOf=new WeakMap(),functions=new Map(),functionIds=new WeakMap(),pending=[],methodMarker={};
  let nextFunction=1,flushScheduled=false;
- const released=typeof FinalizationRegistry==='function'?new FinalizationRegistry(id=>{const ref=proxies.get(id);if(ref&&!ref.deref()){proxies.delete(id);pending.push({d:id});schedule();}}):null;
+ // A release carries how many copies of the handle this side received, so the page keeps an object
+ // it sent again meanwhile (the new copy then builds a fresh proxy here).
+ const received=new Map();
+ const released=typeof FinalizationRegistry==='function'?new FinalizationRegistry(id=>{const ref=proxies.get(id);if(ref&&!ref.deref()){proxies.delete(id);pending.push({d:id,n:received.get(id)??0});received.delete(id);schedule();}}):null;
  function schedule(){if(!flushScheduled){flushScheduled=true;queueMicrotask(flush);}}
  function flush(){flushScheduled=false;if(pending.length)call({o:pending.splice(0)});}
  function request(q){const message={q};if(pending.length)message.o=pending.splice(0);return decode(call(message));}
@@ -46,7 +49,7 @@ export function createBrowserRemoteWorkerObjects({call,canvasFactory=null}){
    case 't':return decodeTyped(value);
    case 'o':{const out={};for(const [k,v] of Object.entries(value.v))out[k]=decode(v);return out;}
    case 'w':{const fn=functions.get(value.i);if(!fn)throw Error('Unknown worker function handle.');return fn;}
-   case 'h':return proxy(value.i,value);
+   case 'h':received.set(value.i,(received.get(value.i)??0)+1);return proxy(value.i,value);
    case 'm':return methodMarker;
   }
   throw TypeError('Malformed remote value.');
@@ -96,7 +99,7 @@ export function createBrowserRemoteWorkerObjects({call,canvasFactory=null}){
 // preventDefault applies; pointer movement and non-cancelable events do not.
 const ASYNC_EVENTS=new Set(['pointermove','pointerrawupdate','mousemove']);
 export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent,eventTimeoutMilliseconds=250,onEventTimeout=()=>{}}){
- const objects=new Map(),ids=new WeakMap(),stubs=new Map();let nextId=1,sequence=0,asyncError=null;
+ const objects=new Map(),ids=new WeakMap(),stubs=new Map(),sent=new Map();let nextId=1,sequence=0,asyncError=null;
  function register(value){let id=ids.get(value);if(id===undefined){id=nextId++;ids.set(value,id);objects.set(id,value);}return id;}
  function object(id){if(!objects.has(id))throw Error('Released or unknown page object handle.');return objects.get(id);}
  function encode(value){
@@ -107,7 +110,7 @@ export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent
   if(value.__workerFunction!==undefined)return {[MARK]:'w',i:value.__workerFunction};
   if(ArrayBuffer.isView(value)&&typedArrays[value.constructor.name]===value.constructor)return encodeTyped(value);
   if(typeof DOMRectReadOnly==='function'&&value instanceof DOMRectReadOnly){const {x,y,width,height,top,right,bottom,left}=value;return {[MARK]:'o',v:{x,y,width,height,top,right,bottom,left}};}
-  const info={[MARK]:'h',i:register(value)};
+  const info={[MARK]:'h',i:register(value)};sent.set(info.i,(sent.get(info.i)??0)+1);
   if(typeof value==='function')info.f=1;
   else if(typeof HTMLCanvasElement==='function'&&value instanceof HTMLCanvasElement)info.c=1;
   return info;
@@ -143,7 +146,7 @@ export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent
  function apply(op){
   if(op.s!==undefined){object(op.s)[op.k]=decode(op.v);return;}
   if(op.x!==undefined){delete object(op.x)[op.k];return;}
-  if(op.d!==undefined){const value=objects.get(op.d);objects.delete(op.d);if(value!==undefined&&ids.get(value)===op.d)ids.delete(value);}
+  if(op.d!==undefined){const n=sent.get(op.d)??0;if(op.n!==undefined&&n>op.n){sent.set(op.d,n-op.n);return;}sent.delete(op.d);const value=objects.get(op.d);objects.delete(op.d);if(value!==undefined&&ids.get(value)===op.d)ids.delete(value);}
  }
  function handle(message){
   if(message.o)for(const op of message.o){try{apply(op);}catch(error){asyncError??=error;}}

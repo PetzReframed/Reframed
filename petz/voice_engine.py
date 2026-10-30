@@ -1,7 +1,9 @@
 """Pinned speech engine for the off-by-default voice commands.
 
 Moonshine Voice for the Web (@moonshine-ai/moonshine-wasm 0.1.5, MIT code) and
-the Moonshine Tiny English model (MIT weights), checked 2026-10-30. The files are
+the Moonshine Base English model (MIT weights per the pinned LICENSE),
+checked 2026-10-30. Base replaced Tiny after a fixture comparison (owner
+decision 2026-10-30; local/voice/voice-followup-report.md). The files are
 large, so they are downloaded at image build by tools/fetch-voice-engine.py and
 verified by SHA-256; they are never committed. The server serves only the files
 listed here, from assets/voice/, and only when the download completed.
@@ -34,10 +36,11 @@ ENGINE_FILES = ("index.js", "agent-flow.js", "asset-downloader.js", "embedding-m
                 "microphone-transcriber.js", "module.js", "stream.js", "stt-worker-host.js", "stt-worker-protocol.js",
                 "stt-worker.js", "text-to-speech.js", "transcriber.js", "tts-worker-host.js", "tts-worker-protocol.js",
                 "tts-worker.js", "types.js", "voice-clone.js", "moonshine.mjs", "moonshine.wasm")
-MODEL_BASE = "https://download.moonshine.ai/model/tiny-en/quantized/tiny-en/"
+MODEL_NAME = "base-en"
+MODEL_BASE = "https://download.moonshine.ai/model/base-en/quantized/base-en/"
 MODEL_FILES = {
-    "encoder_model.ort": ("94e90a4654fc45cdfedb77c4c08e1739f48862998e58fada384b25118134f221", 13281600),
-    "decoder_model_merged.ort": ("cf524c4862d36e9e5ab032eddc73637efd822d70e868ac575cf1a46e1e4708a0", 30412256),
+    "encoder_model.ort": ("7c66495948d0d08ec1af454cd4b5514862ae6511e94712a60e6d83eaec8dc8cf", 31326816),
+    "decoder_model_merged.ort": ("d9d7b333af34bc552580576ddcf248a1c6c839e0d3b43b09afb9376ed009899d", 109424400),
     "tokenizer.bin": ("6884b35fd6377d4c4d32336a0bc152f36b64d1e45b6503683cdc238250a8472d", 249974),
 }
 CONTENT_TYPES = {".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
@@ -49,8 +52,8 @@ def voice_engine_file(root: Path, path: str) -> tuple[Path, str] | None:
     parts = path.split("/")
     if len(parts) == 4 and parts[:3] == ["", "voice", "engine"] and parts[3] in ENGINE_FILES:
         target = root / "engine" / parts[3]
-    elif len(parts) == 5 and parts[:4] == ["", "voice", "model", "tiny-en"] and parts[4] in MODEL_FILES:
-        target = root / "model" / "tiny-en" / parts[4]
+    elif len(parts) == 5 and parts[:4] == ["", "voice", "model", MODEL_NAME] and parts[4] in MODEL_FILES:
+        target = root / "model" / MODEL_NAME / parts[4]
     else:
         return None
     if not (root / "engine" / "LICENSE").is_file():
@@ -60,7 +63,7 @@ def voice_engine_file(root: Path, path: str) -> tuple[Path, str] | None:
 
 def voice_engine_available(root: Path = VOICE_ROOT) -> bool:
     return all((root / "engine" / name).is_file() for name in (*ENGINE_FILES, "LICENSE")) and all(
-        (root / "model" / "tiny-en" / name).is_file() for name in MODEL_FILES)
+        (root / "model" / MODEL_NAME / name).is_file() for name in MODEL_FILES)
 
 
 def _download(url: str) -> bytes:
@@ -95,7 +98,7 @@ def fetch_voice_engine(root: Path = VOICE_ROOT, download=_download, log=print) -
     _write(root / "engine" / "LICENSE", _verified(download(LICENSE["url"]), LICENSE["sha256"], "LICENSE"))
     log(f"{PACKAGE['name']} {PACKAGE['version']} -> {root / 'engine'}")
     for name, (digest, size) in MODEL_FILES.items():
-        target = root / "model" / "tiny-en" / name
+        target = root / "model" / MODEL_NAME / name
         if target.is_file() and target.stat().st_size == size and hashlib.sha256(target.read_bytes()).hexdigest() == digest:
             continue
         _write(target, _verified(download(MODEL_BASE + name), digest, name))

@@ -148,9 +148,27 @@ import {decodeNativeBase64} from './native-base64.js';
 // Production composition of one native Application/Oberon and its browser owners.
 // The payload is preloaded data; this module performs no asset network requests.
 // stop() stops its timer; close() awaits native confirmation, durable saves and cleanup.
+// Port pacing. A zero-delay wake is a MessageChannel task: nested setTimeout
+// calls are clamped to at least 4 ms, which every late update would pay
+// (https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers).
+// The 50 ms world timer is periodic like a USER timer (see
+// browser-message-platform.js periodic): a late delivery does not delay the
+// following expiries, and expiries missed during a stall collapse into one
+// message, so the world never fast-forwards. On the main thread an update does
+// not start while the previous update's frame is still unshown: it waits for
+// the presenter's next animation frame, so every published frame is presented.
+// A hidden page has no animation frames and does not wait (PRESENT_WAIT bounds
+// the wait should a visible page's frames stop). The refresh checkpoint runs only when the next message is not due
+// within its last measured cost, or after CHECKPOINT_MAX_AGE without one; it
+// writes no native state, so this changes only how old a refresh copy can be.
+const PRESENT_WAIT=1000,CHECKPOINT_MAX_AGE=1000;
+const zeroDelay=(()=>{let channel=null,next=0;const due=new Map();
+ const receive=({data})=>{const fn=due.get(data);if(!fn)return;due.delete(data);if(!due.size)channel.port1.unref?.();fn();};
+ return{schedule(fn){if(!channel){channel=new MessageChannel();channel.port1.onmessage=receive;}const id=`zero-delay:${++next}`;due.set(id,fn);channel.port1.ref?.();channel.port2.postMessage(id);return id;},
+  cancel(id){if(due.delete(id)&&!due.size)channel.port1.unref?.();}};})();
 export async function createBrowserNativeApplication({payload,container,optionStorage,audioContext,filesystem,petStorage,
  onCloseRequest,onFailure,onImportRequest=null,onPictureRequest=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,helpMenu=null,framePresenter=null,frameRate=null,uiConfiguration={},viewport=()=>({left:0,top:0,right:1024,bottom:768}),storageNamespace='petz-native.application.v1',
- automaticBytes=n=>new Uint8Array(n),unixMilliseconds=()=>Date.now(),monotonicMilliseconds=()=>performance.now(),scheduleTimeout=(fn,ms)=>setTimeout(fn,ms),cancelTimeout=id=>clearTimeout(id)}={}){
+ automaticBytes=n=>new Uint8Array(n),unixMilliseconds=()=>Date.now(),monotonicMilliseconds=()=>performance.now(),scheduleTimeout=(fn,ms)=>ms>0?setTimeout(fn,ms):zeroDelay.schedule(fn),cancelTimeout=id=>typeof id==='string'?zeroDelay.cancel(id):clearTimeout(id)}={}){
  if(!payload||!container?.ownerDocument||!optionStorage?.getItem||!audioContext||typeof viewport!=='function')throw Error('Native application requires preloaded resources, DOM container, option storage and caller-owned AudioContext.');
  const optionCheckpoint=createBrowserOptionCheckpoint({storage:optionStorage,namespace:storageNamespace});optionStorage=optionCheckpoint.storage;
  let checkpointWorld=null;
@@ -178,7 +196,10 @@ Object.assign(world,createNativeBallStaticGlobals());
 world.global641488=heap.registerStaticStorage(new Uint8Array(8).fill(255));
 for(const address of [0x668a48,0x668a4c,0x668a50,0x668a54])world[`global${address.toString(16)}`]=0; // Original PE zero-fill.
 const input=createBrowserApplicationInputPlatform({container});
-const icons=await createNativeApplicationIconResources({module:mainModule,payload:payload.icon}),ui=await createNativeApplicationUiResources({module:mainModule,payload:payload.ui,memory:heap}),cursor=createBrowserCursorPlatform(container),placement=createBrowserWindowPlatform(heap),messages=createBrowserMessagePlatform(heap,{now:monotonicMilliseconds,schedule:(fn,ms)=>scheduleTimeout(()=>{fn();try{checkpointWorld?.();}catch(error){applicationFailure(error);}},ms),cancel:cancelTimeout,getCursorPosition:()=>input.cursorPosition()??{x:0,y:0}});
+const icons=await createNativeApplicationIconResources({module:mainModule,payload:payload.icon}),ui=await createNativeApplicationUiResources({module:mainModule,payload:payload.ui,memory:heap}),cursor=createBrowserCursorPlatform(container),placement=createBrowserWindowPlatform(heap),messages=createBrowserMessagePlatform(heap,{now:monotonicMilliseconds,schedule:(fn,ms)=>scheduleTimeout(()=>afterPresentation(()=>{fn();try{idleCheckpoint();}catch(error){applicationFailure(error);}}),ms),cancel:cancelTimeout,getCursorPosition:()=>input.cursorPosition()??{x:0,y:0},periodic:true});
+let checkpointCost=0,checkpointAt=-Infinity;
+function afterPresentation(run){if(!presenter.unshown?.()||document.visibilityState==='hidden')return run();let done=false;const go=()=>{if(done)return;done=true;scheduleTimeout(run,0);};presenter.afterPresent(go);setTimeout(go,PRESENT_WAIT);}
+function idleCheckpoint(){if(!checkpointWorld)return;const at=monotonicMilliseconds();if(messages.untilDue()<checkpointCost&&at-checkpointAt<CHECKPOINT_MAX_AGE)return;checkpointAt=at;const started=performance.now(),result=checkpointWorld();if(result?.captured)checkpointCost=performance.now()-started;}
 // The alternate clothing-case pointer is in the original zero-filled .data tail.
 world.global66ab98=null;
 world.global66ab54=null;world.getPettingScene=()=>world.global66ab54;
@@ -332,5 +353,5 @@ const cheatOptions=createBrowserCheatOptions({runtimeSnapshot:snapshot,isBusy:de
 // its modules load on the first enable).
 let voiceGame=null;const voiceModule=()=>voiceGame??=import('./browser-voice-game.js').then(m=>m.createBrowserVoiceGame(world,{pets}));
 const voiceOptions=Object.freeze({enable:value=>voiceModule().then(v=>v.enable(value)),disable:()=>voiceGame?voiceModule().then(v=>v.disable()):{enabled:false,words:[],names:[]},words:value=>voiceGame?voiceModule().then(v=>v.words(value)):false,snapshot:()=>voiceGame?voiceModule().then(v=>v.snapshot()):{enabled:false,words:[],names:[]}});
-return Object.freeze({initialize,start,stop,savePet,savePets,close,snapshot,diagnostics,debugOptions,soundOptions,cheatOptions,voiceOptions,owners:Object.freeze({world,heap,application:app,manager,filesystem:fs,messages,windows,surface,input,clientInput,audio,soundOutput,mixerGlobals,desktopWindow:hwnd,desktopCanvas:canvas})});
+return Object.freeze({initialize,start,stop,savePet,savePets,close,snapshot,diagnostics,presentation:()=>presenter.stats?.()??null,debugOptions,soundOptions,cheatOptions,voiceOptions,owners:Object.freeze({world,heap,application:app,manager,filesystem:fs,messages,windows,surface,input,clientInput,audio,soundOutput,mixerGlobals,desktopWindow:hwnd,desktopCanvas:canvas})});
 }

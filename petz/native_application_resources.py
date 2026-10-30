@@ -32,6 +32,7 @@ from petz.assets import AssetError
 from petz.native_wild_west_resources import native_wild_west_resource_packet
 from petz.native_mini_game_resources import native_mini_game_resource_packet
 import base64,os
+from pathlib import Path
 
 from petz.native_texture_resources import native_startup_resource_packet
 from petz.native_case_toy_resources import native_case_toy_resource_packet
@@ -91,6 +92,8 @@ def application_startup_payload(s, *, fonts, breed_ids=None):
    relative=directory+'/'+entry.name
    if relative in paths:p['files'].append({'path':'C:/Petz/Resource/'+relative,'encoded':base64.b64encode((s.resource_root/relative).read_bytes()).decode()})
  p['files'].extend({'path':'C:/Petz/Resource/'+row['relativePath'],'encoded':row['encoded']} for row in native_enchanted_box_file_sources(s))
+ # The Elf and Winter garments name loose \Resource\Downloaded_Textures bitmaps.
+ p['files'].extend({'path':'C:/Petz/Resource/Downloaded_Textures/'+e.name,'encoded':base64.b64encode(Path(e.path).read_bytes()).decode()} for e in sorted(os.scandir(s.resource_root/'Downloaded_Textures'),key=lambda e:e.name) if e.name.lower().endswith('.bmp'))
  # General Options (40b0b0) lists the wallpapers matching \Resource\Wallpaper\logo.bmp.
  for name in ['TranslationKit.txt','TranslationKitUnicode.txt','Wallpaper/Logo.bmp']:
   p['files'].append({'path':'C:/Petz/Resource/'+name,'encoded':base64.b64encode((s.resource_root/name).read_bytes()).decode()})

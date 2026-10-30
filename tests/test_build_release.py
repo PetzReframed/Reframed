@@ -1,0 +1,102 @@
+"""Release build (tools/build_release.py): structure, staleness and serving.
+
+Behaviour equivalence is the lockstep gate's job (tests/check_release_lockstep.py);
+these tests check that the build applies to the current source, fails loudly
+when its source snippets change, and that the server serves the copy it built.
+"""
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools import build_release
+from tools.build_release import BuildError, build, build_current, field_names
+
+ROOT = Path(__file__).resolve().parent.parent
+NODE = Path(r"C:\Users\Dvir.FITOUSSI\AppData\Roaming\Elgato\StreamDeck\NodeJS\20.20.2\node.exe")
+
+
+class ReleaseBuildTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.directory = tempfile.TemporaryDirectory(prefix="petz-release-test-")
+        cls.out = Path(cls.directory.name) / "web-release"
+        cls.manifest = build(out=cls.out)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.directory.cleanup()
+
+    def test_copies_every_source_file_and_changes_only_transformed_ones(self):
+        sources = sorted(p.relative_to(build_release.WEB_ROOT).as_posix() for p in build_release.WEB_ROOT.rglob("*")
+                         if p.is_file() and "__pycache__" not in p.parts)
+        built = sorted(p.relative_to(self.out).as_posix() for p in self.out.rglob("*") if p.is_file())
+        self.assertEqual(built, sorted([*sources, build_release.MANIFEST]))
+        self.assertEqual(self.manifest["changed"], ["native-actor-storage.js"])
+        for name in sources:
+            if name not in self.manifest["changed"]:
+                self.assertEqual((self.out / name).read_bytes(), (build_release.WEB_ROOT / name).read_bytes(), name)
+
+    def test_generated_accessors_cover_canonical_source_names_once(self):
+        text = (self.out / "native-actor-storage.js").read_text(encoding="utf-8")
+        rows = re.findall(r'^\["((?:field|flag)[0-9a-f]+)",\{relative:(\d+),flag:(true|false),', text, re.M)
+        names = field_names({p.name: p.read_text(encoding="utf-8") for p in build_release.WEB_ROOT.glob("*.js")})
+        self.assertEqual([(n, int(r), f == "true") for n, r, f in rows], names)
+        for name, relative, flag in names:
+            self.assertEqual(name, ("flag" if flag else "field") + format(relative, "x"))
+        self.assertEqual(len(re.findall(r'^\{name:"(?:field|flag)[0-9a-f]+",index:\d+,target:"field[0-9a-f]+"', text, re.M)), 59 * 46)
+
+    @unittest.skipUnless(NODE.exists(), "Node required")
+    def test_built_module_parses(self):
+        result = subprocess.run([str(NODE), "--input-type=module", "-e",
+                                 f"await import({(self.out / 'native-actor-storage.js').as_uri()!r});"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_staleness_follows_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            web = Path(directory) / "web"
+            shutil.copytree(build_release.WEB_ROOT, web, ignore=shutil.ignore_patterns("__pycache__"))
+            out = Path(directory) / "out"
+            build(web, out)
+            self.assertTrue(build_current(web, out))
+            (web / "app.js").write_text((web / "app.js").read_text(encoding="utf-8") + "\n", encoding="utf-8")
+            self.assertFalse(build_current(web, out))
+
+    def test_changed_source_snippet_fails_the_build(self):
+        with tempfile.TemporaryDirectory() as directory:
+            web = Path(directory) / "web"
+            shutil.copytree(build_release.WEB_ROOT, web, ignore=shutil.ignore_patterns("__pycache__"))
+            storage = web / "native-actor-storage.js"
+            storage.write_text(storage.read_text(encoding="utf-8").replace("get() { const s = stateOf(this);", "get() { const s=stateOf(this);"), encoding="utf-8")
+            with self.assertRaises(BuildError):
+                build(web, Path(directory) / "out")
+            self.assertFalse((Path(directory) / "out").exists())
+
+    def test_server_serves_the_given_module_root(self):
+        import threading
+        from unittest.mock import patch
+        from urllib.request import urlopen
+        from petz.server import PetzHTTPServer, handler_for
+        from tests.test_server import TestStore
+        with (patch("petz.server.ScriptLibrary"), patch("petz.server.SoundLibrary"), patch("petz.server.TextureLibrary"),
+              patch("petz.server.ToolboxAssets"), patch("petz.server.CursorAssets")):
+            servers = {root: PetzHTTPServer(("127.0.0.1", 0), handler_for(TestStore(), **({} if root is None else {"web_root": root})))
+                       for root in (None, self.out)}
+        try:
+            for server in servers.values():
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+            for root, expected in ((None, build_release.WEB_ROOT), (self.out, self.out)):
+                url = f"http://127.0.0.1:{servers[root].server_port}/native-actor-storage.js"
+                with urlopen(url) as response:
+                    self.assertEqual(response.read(), (expected / "native-actor-storage.js").read_bytes())
+                    self.assertEqual(response.headers["Cross-Origin-Embedder-Policy"], "require-corp")
+        finally:
+            for server in servers.values():
+                server.shutdown()
+                server.server_close()
+
+if __name__ == "__main__":
+    unittest.main()

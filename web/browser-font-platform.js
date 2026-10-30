@@ -17,6 +17,9 @@ export function createBrowserFontPlatform({surface,payload}={}){
  function font(dc){const f=handles.get(state(dc).font);if(!f?.data)fail('selected converted font');return f.data;}
  const bytes=p=>nativeRuntimeMemoryFor(p)?.bytes(p)??(p instanceof Uint8Array?p:fail('ANSI byte storage'));
  function text(p,count){const b=bytes(p);if(count===-1){count=b.indexOf(0);if(count<0)fail('terminated ANSI text');}if(!Number.isInteger(count)||count<0||count>b.length)fail('bounded ANSI count');return b.subarray(0,count);}
+ // Each glyph's coverage as transfer-table row offsets (level index * 65536), made on first draw.
+ const levelRows=new WeakMap();
+ function glyphLevels(g){let l=levelRows.get(g);if(!l){l=new Int32Array(g.mask.length);for(let i=0;i<l.length;i++)l[i]=levelIndex.get(g.mask[i])*65536;levelRows.set(g,l);}return l;}
  const extent=(f,t)=>t.length?t.reduce((n,c)=>n+f.glyphs[c].advance,0):0;
  function createFontA(height,width,angle,orientation,weight,italic,underline,strike,charset,out,clip,quality,pitch,face){
   if(width!==0||angle!==0||orientation!==0||![400,700].includes(weight)||underline||strike||charset||out||clip||quality||pitch)fail('recovered CreateFont selectors');
@@ -37,11 +40,22 @@ export function createBrowserFontPlatform({surface,payload}={}){
   const lines=[[]];for(let i=0;i<input.length;i++){const c=input[i];if(c===13){if(input[i+1]===10)i++;lines.push([]);}else if(c===10)lines.push([]);else if(c===38){if(input[i+1]===38){lines.at(-1).push(38);i++;}else fail('converted mnemonic underline rendering');}else lines.at(-1).push(c);}
   if(flags&32&&lines.length!==1)fail('single-line splash without embedded line breaks');
   if(flags&1024){rect.field8=rect.field0+extent(f,lines[0]);rect.fieldc=rect.field4+f.height;return f.height;}
-  const target=surface.textTarget(dc),fg=[s.color&255,(s.color>>>8)&255,(s.color>>>16)&255],bg=[s.background&255,(s.background>>>8)&255,(s.background>>>16)&255];
+  const target=surface.textTarget(dc),raw=target.raw??null,fg=[s.color&255,(s.color>>>8)&255,(s.color>>>16)&255],bg=[s.background&255,(s.background>>>8)&255,(s.background>>>16)&255];
   const left=rect.field0,clipTop=rect.field4,right=rect.field8,bottom=rect.fieldc;
   const inside=(x,y)=>x>=0&&y>=0&&x<target.width&&y<target.height&&x>=left&&x<right&&y>=clipTop&&y<bottom;
   for(let line=0;line<lines.length;line++){
    const chars=lines[line],width=extent(f,chars),top=rect.field4+line*f.height+((flags&4)?Math.trunc((rect.fieldc-rect.field4-f.height)/2):0);let x=(flags&2)?rect.field8-width-f.overhang:(flags&1)?rect.field0+Math.trunc((rect.field8-rect.field0-width-f.overhang)/2):rect.field0;
+   if(raw){
+    // Owned pixel bytes: the same reads, transfer lookups and stores as read/write below.
+    const p=raw.bytes,R=raw.r,G=raw.g,B=raw.b,alpha=raw.alpha;
+    if(s.mode===2)for(let yy=top;yy<top+f.height;yy++)for(let xx=x;xx<x+width;xx++)if(inside(xx,yy)){const o=raw.at(xx,yy);p[o+R]=bg[0];p[o+G]=bg[1];p[o+B]=bg[2];if(alpha)p[o+3]=255;}
+    const f0=fg[0]*256,f1=fg[1]*256,f2=fg[2]*256;
+    for(const c of chars){const g=f.glyphs[c],l=glyphLevels(g);for(let row=0;row<g.height;row++)for(let col=0;col<g.width;col++){
+     const xx=x+g.x+col,yy=top+g.y+row;if(!inside(xx,yy))continue;const o=raw.at(xx,yy),at=(row*g.width+col)*3;
+     const r=transfer[l[at]+f0+p[o+R]],gr=transfer[l[at+1]+f1+p[o+G]],b=transfer[l[at+2]+f2+p[o+B]];p[o+R]=r;p[o+G]=gr;p[o+B]=b;if(alpha)p[o+3]=255;
+    }x+=g.advance;}
+    continue;
+   }
    if(s.mode===2)for(let yy=top;yy<top+f.height;yy++)for(let xx=x;xx<x+width;xx++)if(inside(xx,yy))target.write(xx,yy,bg);
    for(const c of chars){const g=f.glyphs[c];for(let row=0;row<g.height;row++)for(let col=0;col<g.width;col++){
     const xx=x+g.x+col,yy=top+g.y+row;if(!inside(xx,yy))continue;const old=target.read(xx,yy),at=(row*g.width+col)*3,rgb=old.map((v,channel)=>transfer[levelIndex.get(g.mask[at+channel])*65536+fg[channel]*256+v]);target.write(xx,yy,rgb);

@@ -1,6 +1,7 @@
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeSpriteDirt} from './native-sprite-dirt.js';
+import {createNativeGarmentSprite,isNativeGarmentSlot,nativeGarmentKind} from './native-garment-sprite.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
@@ -68,6 +69,8 @@ export function createNativePetStateAction(world){
   const invoke=(owner,table,slot,...args)=>{if(world.invokeNativePetActionStateVirtual!==undefined)return call('invokeNativePetActionStateVirtual',owner,table,slot,...args);
    if(owner!==actor){
     if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(owner,table,slot,...args);
+    if(isNativeGarmentSlot(table,slot))return createNativeGarmentSprite(world).invoke(owner,table,slot,...args); //a held garment's own +2a8 (Sprite_Clot_Flat/More module)
+    if(slot===0x274&&nativeGarmentKind(table))return createNativeToyUse(world,(a,t,s,...rest)=>s===0x220?setNativeAlpoHolder(a,world,...rest):call('invokeUnknownNativePetActionStateVirtual',a,t,s,...rest)).use(owner,...args); //every garment's +274 is AlpoSprite::SetUsed 4a88f0 (Petz 4 ordinal 6290 at +278, Petz 3 SetUsed at +270)
     if([0x2a8,0x274].includes(slot)&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)))return createNativeFamilyRoomToyPhases(world).virtual(owner,table,slot,...args);
     if([0x2a8,0x274].includes(slot)&&isNativeCaseTable(table))return createNativeCasePhases(world).root(owner,table,slot,...args);
     if(slot===0x2a8&&(isNativeUtilitySpriteTable(table)||table?.address===0x5bbe20)){ //Sprite_Util keeps PlayFoleySound 4a8ce0 (with GetAdjValue 4206c0 and 4a9320)

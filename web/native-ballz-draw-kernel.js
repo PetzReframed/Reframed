@@ -531,7 +531,10 @@ function prepareSpans(K,surface,P,size,O,outAt,S,stack,Out){
  // The module's 0x14 output record and its plain field projections.
  let output;const out=()=>output??=createNativeHeapRecordViews(memory,stack).record(0x14,16);
  const record=(v,length,pointers=[])=>{const m=nativeRuntimeMemoryFor(v);if(!m)C.fail('actual shared storage');const owner=m.owner(v),offset=m.bytes(v).byteOffset-owner.byteOffset,views=createNativeHeapRecordViews(m,owner);for(const p of pointers)views.pointers.add(offset+p);return views.record(offset,length);};
- const textureVirtual=(texture,slot,...args)=>world.invokeNativeTextureSurfaceVirtual===undefined?textureInvoke(K,texture,record(texture,4,[0]).field0,slot,...args):callIn(C,world,'invokeNativeTextureSurfaceVirtual',texture,record(texture,4,[0]).field0,slot,...args);
+ // The texture's +0 table pointer, as record(texture,4,[0]).field0 reads it (a
+ // texture with a span reads the same word; the projection is not kept).
+ const table=texture=>{const T=recordSpan(K,texture,4);return T?spanPointer(T,0):record(texture,4,[0]).field0;};
+ const textureVirtual=(texture,slot,...args)=>world.invokeNativeTextureSurfaceVirtual===undefined?textureInvoke(K,texture,table(texture),slot,...args):callIn(C,world,'invokeNativeTextureSurfaceVirtual',texture,table(texture),slot,...args);
  const read=(texture,slot)=>{
   if(world.invokeNativeTextureSurfaceVirtual===undefined){
    const T=recordSpan(K,texture,4);

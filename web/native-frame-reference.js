@@ -1,5 +1,5 @@
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
-import { createNativeHeapRecordViews, tryCopyNativeHeapRecordDwords } from './native-actor-storage.js';
+import { createNativeHeapRecordViews, tryCopyNativeHeapRecordDwords, tryEqualNativeHeapRecordDwords } from './native-actor-storage.js';
 import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE } from "./native-reference-link.js";
 import { createNativeRetainedVector, nativeBallStateCapacity } from './native-retained-vector.js';
 
@@ -149,6 +149,9 @@ function frameWorld(memory, world) {
 export function nativeBallStatesEqualRaw(left, leftOffset, right, rightOffset) {
   object(left, "left memory"); object(right, "right memory");
   offset(leftOffset); offset(rightOffset);
+  // Plain shared records: the same 57 signed words, read without accessors.
+  const equal = tryEqualNativeHeapRecordDwords(left, leftOffset, right, rightOffset, 57);
+  if (equal !== null) return equal;
   for (let i = 0; i < 0xe4; i += 4) {
     if (read(left, leftOffset + i) !== read(right, rightOffset + i)) return false;
   }

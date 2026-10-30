@@ -46,6 +46,14 @@ import {nativeVoiceWordConcept,nativeVoiceDictionaryHasConcept,NATIVE_VOICE_NAME
 //   GetSpriteHoldingSprite1 +33c (Petz 4 +2bc/+414/+894/+838/+18c/+264/+340).
 //   Bug fix (owner decision): every toy word searched for adjective 2 == 26
 //   (shells). The port searches the named toy's class instead; see TOY_CLASSES.
+// PORT EXTENSION (holdCommandsAfterName, off unless the caller asks): Petz 4
+// drops a command spoken in the same breath as a pet's name, because the name's
+// reactToSound clears +139 before the command is handled. With the extension, a
+// command that followed a name in the same utterance (one queueWords call) is
+// held, unhandled, by the pet that has the voice focus while its active goal
+// has +139 clear, for at most NATIVE_VOICE_NAME_HOLD_UPDATES; then the native
+// path handles it (and still drops it if +139 is clear). Other pets and every
+// other token follow the native path unchanged.
 // Port-owned state: the per-pet token lists, noise flags and the voice focus
 // (Petz 4 globals 638a1c/638a28; its timestamp 638a2c is never read). None of
 // it is saved. Tests may route GoalManager slots through
@@ -62,8 +70,9 @@ export const NATIVE_VOICE_TRICK_ACTIONS=Object.freeze({sit:27,rolloverA:552,roll
 // toy search; the fix gives chewMan its toy search as well.
 export const NATIVE_VOICE_TOY_CLASSES=Object.freeze({19:1,20:29,21:18,22:34,23:5,24:6,25:7,26:9,27:26});
 export const NATIVE_VOICE_SHELL_CLASS=26;
+export const NATIVE_VOICE_NAME_HOLD_UPDATES=300;
 const EVENT_WORD=0x35,EVENT_SOUND=0x34;
-export function createNativeVoiceRecognition(world,{dictionary,adoptedName}){
+export function createNativeVoiceRecognition(world,{dictionary,adoptedName,holdCommandsAfterName=false}){
  if(!dictionary||typeof adoptedName!=='function')throw TypeError('Native voice recognition requires a dictionary and adopted names.');
  const fail=name=>{throw new Error(`Native voice recognition requires ${name}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const value=world[name](...args);if(value?.then)fail(`synchronous ${name}`);return value;};
@@ -73,29 +82,30 @@ export function createNativeVoiceRecognition(world,{dictionary,adoptedName}){
  const cursor=()=>'global66a338' in world?world.global66a338:call('getNativeCursorSprite4ba5a0');
  const draw=()=>randomSample(()=>call('nextRandom'))>>2;
  const pending=[],pets=new WeakMap();
- let level=0,heard=-1,lastSound=0,frameEvent=null,serial=0,shell=null,focus=null,lastWord=null,lastConcept=null;
+ let level=0,heard=-1,heardAfterName=false,lastSound=0,frameEvent=null,serial=0,shell=null,focus=null,lastWord=null,lastConcept=null;
  const petState=actor=>{let s=pets.get(actor);if(!s){s={tokens:[],noise:false,delivered:0};pets.set(actor,s);}return s;};
  const live=actor=>{try{return !nil(actor)&&Boolean(nativeRuntimeMemoryFor(actor)?.bytes(actor,0,4));}catch{return false;}};
  const frameCounter=()=>{const value=(shell??call('getScriptCallbackGlobals')).field368;if(!Number.isInteger(value))fail('ShlGlobals frame counter +368');return value;};
  // Page input: recognized base-list indices and adopted-name ids (1000+i), and
  // the 0..10 microphone level (SmGetAudioLevel).
  function queueWords(ids,micLevel){
-  for(const id of ids??[]){if(!Number.isInteger(id)||id<-2||id>=NATIVE_VOICE_NAME_LIMIT+1000)throw TypeError('Voice word ids must be integers.');pending.push(id);}
+  let named=false;
+  for(const id of ids??[]){if(!Number.isInteger(id)||id<-2||id>=NATIVE_VOICE_NAME_LIMIT+1000)throw TypeError('Voice word ids must be integers.');const name=id>=1000;pending.push({id,afterName:named&&!name});if(name)named=true;}
   if(pending.length>16)pending.splice(0,pending.length-16);
   if(micLevel!==undefined){if(!Number.isInteger(micLevel)||micLevel<0||micLevel>10)throw TypeError('Voice level must be 0..10.');level=micLevel;}
  }
  function beginFrame(liveShell){
   shell=liveShell;frameEvent=null;
-  if(heard===-1&&pending.length)heard=pending.shift();
+  if(heard===-1&&pending.length){const next=pending.shift();heard=next.id;heardAfterName=next.afterName;}
   if(heard!==-1){frameEvent=EVENT_WORD;serial++;lastWord=heard;}
   else if(level>=3&&frameCounter()>lastSound+0x1c){frameEvent=EVENT_SOUND;serial++;lastSound=frameCounter();}
  }
- function endFrame(){heard=-1;frameEvent=null;}
+ function endFrame(){heard=-1;heardAfterName=false;frameEvent=null;}
  function deliver(actor){
   if(frameEvent===null)return;const s=actor.execution,state=petState(actor);
   if(state.delivered===serial)return;state.delivered=serial;
   if((s.field3ee4|0)!==0||low(s.flag3e0c)||low(s.flag3ea1))return;
-  if(frameEvent===EVENT_WORD)state.tokens.unshift({word:heard,frame:frameCounter(),handled:false});
+  if(frameEvent===EVENT_WORD)state.tokens.unshift({word:heard,frame:frameCounter(),handled:false,afterName:heardAfterName});
   else state.noise=true;
  }
  // GoalToken(id, 100, first, second, a, b, c) through GoalManager +10; the
@@ -196,6 +206,8 @@ export function createNativeVoiceRecognition(world,{dictionary,adoptedName}){
    const token=tokens[i];
    if(Math.trunc((now-token.frame)/20)>=20&&i>=3){tokens.splice(i,1);continue;}
    if(token.handled)continue;
+   // PORT EXTENSION: see holdCommandsAfterName above.
+   if(holdCommandsAfterName&&token.afterName&&focus===actor&&now-token.frame<NATIVE_VOICE_NAME_HOLD_UPDATES&&!low(manager(actor,0xc).flag139))continue;
    const name=token.word>=1000?nativeRuntimeMemoryFor(actor).bytes(actor,0x3696,256):null,concept=nativeVoiceWordConcept(dictionary,token.word,name,adoptedName);
    yield* reactTask(actor,concept);token.handled=true;handled=true;
   }

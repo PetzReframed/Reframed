@@ -12,7 +12,25 @@
 // Global handle/lock behavior follows the platform contract:
 // https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalalloc
 // https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalunlock
-const registered = new WeakMap(), buffers = new WeakMap();
+const buffers = new WeakMap(), registeredFallback = new WeakMap();
+// The registration of a value (its allocation record) is a private field on
+// the value, as BufferAllocations does for buffers below. As WeakMap entries,
+// the thousands of registrations per update were ephemerons that each
+// mark-compact traced to a fixpoint (pauses of 0.24 to 1.8 s in a 700-update
+// browser run). A value that cannot take the field keeps a WeakMap entry.
+class RegisteredTarget { constructor(value) { return value; } }
+class Registered extends RegisteredTarget {
+  #record;
+  constructor(value, record) { super(value); this.#record = record; }
+  static get(value) { return (typeof value === 'object' ? value !== null : typeof value === 'function') && #record in value ? value.#record : registeredFallback.get(value); }
+  static has(value) { return Registered.get(value) !== undefined; }
+  static set(value, record) {
+    if (#record in value) value.#record = record;
+    else if (registeredFallback.has(value)) registeredFallback.set(value, record);
+    else try { new Registered(value, record); } catch { registeredFallback.set(value, record); }
+  }
+}
+const registered = Registered;
 // The allocations registered over an ArrayBuffer are kept in a private field
 // on the buffer, which every automatic frame's fresh buffer would otherwise
 // add to the WeakMap. Buffers that are not extensible keep a WeakMap entry.
@@ -80,6 +98,18 @@ export function nativeRuntimePointerWordsAreDirect(memory) {
   const internal = viewBases.get(memory);
   return internal !== undefined && memory.bytes === internal.bytes && memory.pointerWords === internal.pointerWords
     && memory.readPointer === internal.readPointer && memory.writePointer === internal.writePointer;
+}
+// Pointer slots of a live, DWORD-aligned base allocation of a heap whose byte
+// and pointer methods are its own: count is pointerWordCount(storage), and
+// read(offset) is readPointer(storage, offset) for an in-range slot offset.
+// Null otherwise, including freed storage, so callers keep their checked path
+// and its failures. Nothing between this call and read() may run other code.
+export function nativeRuntimePointerSlots(storage) {
+  const record = object(storage) ? registered.get(storage) : undefined;
+  if (record === undefined || storage !== record.raw || record.freed || storage.byteOffset % 4) return null;
+  const memory = record.memory, internal = record.internal;
+  if (memory.bytes !== internal.bytes || memory.pointerWords !== internal.pointerWords || memory.readPointer !== internal.readPointer || memory.writePointer !== internal.writePointer) return null;
+  return record.slots ??= { memory, count: Math.floor(storage.length / 4), read: offset => internal.resolvePointer(baseDataView(record).getUint32(offset, true)) };
 }
 // A fixed-length byte view has one equivalent DataView. Callers still obtain
 // the bytes through their checked access first, so freed storage still fails.
@@ -294,10 +324,15 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
     if (nil(value)) return 0;
     if (typeof value === 'number') return uint(value);
     if (!object(value)) fail('explicit pointer reference');
-    const allocation = locate(value);
+    // locate(value) starts with these two lookups, which have no side
+    // effects; when one hits, checked(value) would locate the same record.
+    const direct = registered.get(value) ?? NativeRuntimeView.owner(value), allocation = direct ?? locate(value);
     let pointerOffset;
     if (allocation) {
-      checked(value);
+      if (direct) {
+        if (allocation.memory !== memory) fail('owned allocation');
+        if (allocation.freed) fail('allocation that has not been freed');
+      } else checked(value);
       const source = ArrayBuffer.isView(value) ? value : value.backing;
       pointerOffset = ArrayBuffer.isView(source) ? source.byteOffset - allocation.raw.byteOffset : 0;
       if (allocation.pointerTokens?.has(pointerOffset)) return allocation.pointerTokens.get(pointerOffset);

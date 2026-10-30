@@ -11,15 +11,31 @@
 // frame's pet poses (composeBrowserFramePoses) when they arrive in time.
 // Phases follow the selected frame rate (20, 40 or 60) by elapsed time, so the
 // cadence is the same on any display refresh rate.
+// stats() counts frames: a frame is what one task (one native update) wrote to
+// a canvas. It is presented when an animation frame draws it and skipped when a
+// newer frame replaces it first. intervals holds the time between successive
+// presented frames of a canvas (the last 4096). unshown() is whether a frame
+// waits for presentation; afterPresent(fn) calls fn after the next animation
+// frame's presentation (inside that callback).
 import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from './browser-frame-motion.js';
 export function createBrowserFramePresenter(view){
  if(typeof view?.requestAnimationFrame!=='function'||typeof view.cancelAnimationFrame!=='function')throw TypeError('Frame presenter requires requestAnimationFrame.');
  const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60;
+ const counts={published:0,presented:0,skipped:0},intervals=[],shownAt=new Map(),marked=new Set(),waiters=[];
+ function published(key,unshown){
+  if(marked.has(key))return;
+  if(!marked.size)queueMicrotask(()=>marked.clear());
+  marked.add(key);counts.published++;if(unshown)counts.skipped++;
+ }
+ function shown(key,time){
+  counts.presented++;const last=shownAt.get(key);shownAt.set(key,time);
+  if(last!==undefined){if(intervals.length>=4096)intervals.shift();intervals.push(time-last);}
+ }
  function present(time){
   frame=0;
-  for(const backing of pending)draw(visibles.get(backing),backing);
+  for(const backing of pending){draw(visibles.get(backing),backing);shown(backing,time);}
   pending.clear();
-  for(const [visible,source] of submitted){draw(visible,source);source.close?.();}
+  for(const [visible,source] of submitted){draw(visible,source);source.close?.();shown(visible,time);}
   submitted.clear();
   for(const [visible,m] of motions){
    const t=(time-m.arrival)/m.interval,phase=browserFramePhase(t,fps),context=visible.getContext('2d');
@@ -31,6 +47,7 @@ export function createBrowserFramePresenter(view){
    if(t>=1)motions.delete(visible);
   }
   if(motions.size)schedule();
+  for(const fn of waiters.splice(0))fn();
  }
  function draw(visible,source){
   if(visible.width!==source.width)visible.width=source.width;
@@ -40,14 +57,14 @@ export function createBrowserFramePresenter(view){
  function schedule(){if(!frame)frame=view.requestAnimationFrame(present);}
  function invalidate(backing){
   if(!visibles.has(backing))return;
-  pending.add(backing);schedule();
+  published(backing,pending.has(backing));pending.add(backing);schedule();
  }
  return Object.freeze({
   bind(backing,visible){if(visibles.has(backing))throw Error('Frame presenter backing is already bound.');visibles.set(backing,visible);invalidate(backing);},
   unbind(backing){visibles.delete(backing);pending.delete(backing);if(!pending.size&&!submitted.size&&!motions.size&&frame){view.cancelAnimationFrame(frame);frame=0;}},
   invalidate,
   submit(visible,source,motion=null,frame=0){
-   const prior=submitted.get(visible);if(prior&&prior!==source)prior.close?.();submitted.set(visible,source);
+   const prior=submitted.get(visible);published(visible,prior!==undefined);if(prior&&prior!==source)prior.close?.();submitted.set(visible,source);
    const arrival=view.performance.now(),last=arrivals.get(visible);arrivals.set(visible,arrival);
    motions.set(visible,{motion,poses:null,posesShown:null,phase:null,frame,arrival,interval:Math.min(250,Math.max(16,last===undefined?50:arrival-last))});
    schedule();
@@ -55,5 +72,8 @@ export function createBrowserFramePresenter(view){
   submitPoses(visible,poses){const m=motions.get(visible);if(m&&m.frame===poses.frame){m.poses=poses;schedule();}},
   setFrameRate(value){browserFramePhases(value);fps=value;},
   pending:()=>pending.size+submitted.size+motions.size,
+  stats:()=>({...counts,intervals:intervals.slice()}),
+  unshown:()=>pending.size+submitted.size>0,
+  afterPresent(fn){waiters.push(fn);schedule();},
  });
 }

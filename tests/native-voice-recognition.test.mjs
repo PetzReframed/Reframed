@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeVoiceRecognition,NATIVE_VOICE_TOY_CLASSES,NATIVE_VOICE_GOALS,NATIVE_VOICE_PLANS} from '../web/native-voice-recognition.js';
+import {createNativeVoiceRecognition,NATIVE_VOICE_TOY_CLASSES,NATIVE_VOICE_GOALS,NATIVE_VOICE_PLANS,NATIVE_VOICE_NAME_HOLD_UPDATES} from '../web/native-voice-recognition.js';
 import {createNativeVoiceDictionary,parseNativeVoiceVocabulary,nativeVoiceResourceText,NATIVE_VOICE_CONCEPTS as C} from '../web/native-voice-vocabulary.js';
 import {runNativeSynchronousTask} from '../web/native-runtime-continuation.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -12,7 +12,7 @@ const vocabulary=['sit','rollover','playDead','hold','speak','up','down','hide',
 function dictionary(){const d=createNativeVoiceDictionary();parseNativeVoiceVocabulary(d,nativeVoiceResourceText(Uint8Array.from(vocabulary.map(c=>`eWordConceptIndex_${c} "${c}" ""`).join('\n'),c=>c.charCodeAt(0))));return d;}
 const word=concept=>vocabulary.indexOf(concept);
 const linked=o=>{const head={};head.field4=head;head.field8=head;return Object.assign(o,{field130:{field4:0},head});};
-function fixture({names=['Alpha','Beta'],random=[]}={}){
+function fixture({names=['Alpha','Beta'],random=[],hold=false}={}){
  const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={field368:1000},goals=[],calls=[],E=linked({empty:true}),cursor=linked({cursor:true}),draws=[...random];
  const pet=name=>{const actor=createNativeActorStorage(h,h.hostServices.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution;s.field0={address:0x5b88c0};s.field3d50={field0:{address:0x5bf1ec},active:{flag139:1}};s.flag3ea0=1;s.field3e04=40;
   const drama=h.hostServices.allocateNativePetConstruction(96);s.field4bc0={field0:drama,field4:3,field8:3};h.bytes(actor,0x3696,16).set(Uint8Array.from(name+'\0',c=>c.charCodeAt(0)));return actor;};
@@ -21,7 +21,7 @@ function fixture({names=['Alpha','Beta'],random=[]}={}){
   invokeNativeVoiceManagerVirtual:(actor,m,t,slot,...args)=>{if(slot===0xc)return m.active;if(slot===0x34){calls.push(['clear',names[pets.indexOf(actor)],...args]);return;}const g=args[0];goals.push([names[pets.indexOf(actor)],g.field4,label(g.field8.fieldc),label(g.field18.fieldc),g.field28,g.field2c,g.field30,g.field38]);},
   invokeNativeVoiceVirtual:(sprite,t,slot,...args)=>{calls.push([label(sprite.execution?(names[pets.indexOf(sprite)]??sprite):sprite),slot,...args.map(a=>a?.field0?.address===undefined?a:'match')]);const handler=world.virtuals[slot];if(!handler)throw Error('virtual '+slot.toString(16));return handler(sprite,...args);},
   virtuals:{}};
- const voice=createNativeVoiceRecognition(world,{dictionary:dictionary(),adoptedName:i=>names[i]?Uint8Array.from(names[i]+'\0',c=>c.charCodeAt(0)):null});
+ const voice=createNativeVoiceRecognition(world,{dictionary:dictionary(),holdCommandsAfterName:hold,adoptedName:i=>names[i]?Uint8Array.from(names[i]+'\0',c=>c.charCodeAt(0)):null});
  const frame=(updatePets=pets)=>{shell.field368++;voice.beginFrame(shell);for(const p of updatePets){voice.deliver(p);runNativeSynchronousTask(voice.handleTask(p));}voice.endFrame();};
  return{h,shell,pets,world,voice,goals,calls,frame,E,cursor,react:(p,concept)=>runNativeSynchronousTask(voice.reactTask(p,concept))};
 }
@@ -108,3 +108,33 @@ test('unrecognized and empty concepts add nothing',()=>{
  f.react(f.pets[0],C.generalSound);assert.deepEqual(f.goals,[['Alpha',75,'E','E',400,0,0,100]]);
 });
 test('word ids are validated',()=>{const f=fixture();assert.throws(()=>f.voice.queueWords([1.5]),TypeError);assert.throws(()=>f.voice.queueWords([],11),TypeError);});
+// "<name>, sit" in one utterance. The name's reactToSound clears +139 (here the
+// hooked AddGoal does it), so Petz 4 drops the sit; the labelled port extension
+// holds it for the focused pet until +139 is set again.
+function breath(hold){
+ const f=fixture({hold}),add=f.world.invokeNativeVoiceManagerVirtual;
+ f.world.invokeNativeVoiceManagerVirtual=(actor,m,t,slot,...args)=>{const r=add(actor,m,t,slot,...args);if(slot===0x10&&args[0].field4===75)m.active.flag139=0;return r;};
+ f.voice.queueWords([1001,word('sit')]);f.frame();f.frame();return f;
+}
+test('native path: a command in the same breath as a name is dropped while the pet reacts',()=>{
+ const f=breath(false);assert.deepEqual(f.goals.map(g=>[g[0],g[4]]),[['Alpha',400],['Beta',400]]);
+ assert.deepEqual(f.voice.inspect(f.pets[1]).tokens.map(t=>[t.word,t.handled,t.afterName]),[[word('sit'),true,true],[1001,true,false]]);
+ f.pets[1].execution.field3d50.active.flag139=1;f.frame();assert.equal(f.goals.length,2,'the dropped command does not come back');
+});
+test('PORT EXTENSION: the focused pet keeps the command until it can be interrupted',()=>{
+ const f=breath(true);assert.equal(f.goals.length,2);
+ assert.deepEqual(f.voice.inspect(f.pets[1]).tokens.map(t=>t.handled),[false,true],'held by the focused pet');
+ assert.equal(f.voice.inspect(f.pets[0]).tokens[0].handled,true,'other pets take the native path');
+ for(let i=0;i<20;i++)f.frame();assert.equal(f.goals.length,2);
+ f.pets[1].execution.field3d50.active.flag139=1;f.frame();
+ assert.deepEqual(f.goals.slice(2),[['Beta',75,'E','E',27,0,0,100]]);assert.equal(f.voice.inspect(f.pets[1]).tokens[0].handled,true);
+ // Only words after a name in the same utterance are held.
+ const g=fixture({hold:true});g.voice.queueWords([word('sit')]);g.frame();assert.equal(g.voice.inspect(g.pets[0]).tokens[0].afterName,false);
+});
+test('PORT EXTENSION: a held command falls back to the native path after the hold limit',()=>{
+ const f=breath(true);for(let i=0;i<NATIVE_VOICE_NAME_HOLD_UPDATES;i++)f.frame();
+ assert.equal(f.voice.inspect(f.pets[1]).tokens[0].handled,true);assert.equal(f.goals.length,2,'still dropped: +139 stayed clear');
+});
+test('a general sound (-2) reacts like Petz 4 generalSound',()=>{
+ const f=fixture({names:['Alpha']});f.voice.queueWords([-2]);f.frame();assert.deepEqual(f.goals,[['Alpha',75,'E','E',400,0,0,100]]);
+});

@@ -6,7 +6,8 @@ from petz.native_fixed_resources import native_fixed_resource_packet
 
 
 def native_garment_resource_packet(assets: AssetStore) -> dict:
-    # The largest resource is 71908 bytes; the fourteen modules' closure is 696636 bytes and the
-    # Clothes model from Petz 5 Rez.dll 3640 more.
+    # The largest resource is 94747 bytes; the 196 modules' closure (187 original and nine
+    # imported earlier-game garments) and the Clothes model from Petz 5 Rez.dll total 7692742 bytes in 1648 resources.
     return native_fixed_resource_packet(assets, INVENTORY + REZ_INVENTORY, 'garment-resources', 'Garments',
-                                        max_resource_bytes=71908, max_total_bytes=700276)
+                                        max_resource_bytes=94747, max_total_bytes=7692742,
+                                        max_resources=1648)

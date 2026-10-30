@@ -191,3 +191,24 @@ test('State1 events 8 and 9 reach each held toy kind\'s own +2a8 and +274 bodies
   assert.equal(f.heap.stackDiagnostics().frames,0);
  }
 });
+
+// A pet's held garment (a dropped Flat or More garment, stock or earlier-game) gets the same event 8/9
+// calls: the garment module's +2a8 (foley through the shared event sound) and its class +18c/+274.
+test('State1 events 8 and 9 reach a held garment\'s own +2a8, stock and earlier-game',async()=>{
+ const {createNativeGarmentFactory,NATIVE_GARMENT_MODULES,NATIVE_LEGACY_GARMENT_MODULES}=await import('../web/native-garment-factory.js');
+ const {nativeLoadInfoStorage}=await import('../web/native-breed-load-info.js');
+ const rows=[NATIVE_GARMENT_MODULES.find(r=>r.kind==='flat'),NATIVE_GARMENT_MODULES.find(r=>r.kind==='more'),NATIVE_LEGACY_GARMENT_MODULES.find(r=>r.container==='Clothes/Elf Hat.clo')];
+ for(const row of rows){
+  const f=targetFixture(),w=f.world,sounds=[];
+  Object.assign(w,{nextRandom:()=>0,nextUnixTime:()=>123,getNativeNullSprite:()=>null,getShlGlobals:()=>({flag2d:1}),global66a094:null,global66a810:{field4c:null,field50:0},global66a820:{field0:{address:0x7100}},global66a338:{execution:{}},global66a088:constructNativeSpriteReference({}),
+   registerNativeExitHandler:()=>0,invokeNativeAlpoEventSoundAreaVirtual:()=>0,playNativeAlpoGlobalSound:(_a,_r,id)=>sounds.push(id),
+   getNativeAlpoEventSoundStackBytes:(_a,size)=>new Uint8Array(size).fill(0xa5),getNativeFamilyRoomPhaseStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)});
+  createNativeAlpoEventSound(w).initialize(w.allocateNativePetConstruction(0x194));w.global66a0c0=1;
+  const head={field0:NATIVE_REFERENCE_LINK_BASE_VTABLE};head.field4=head;head.field8=head;f.actor.field130={field4:0};w.resolveReferenceLinkHead=()=>head;
+  const info=nativeLoadInfoStorage(w.allocateNativePetConstruction(0x430));info.field308=0;info.field0=15001;
+  const api=createNativeGarmentFactory(w,f.heap),m={container:row.container,sha256:row.sha256},garment=api.invokeExport(m,api.getProcAddress(m,'GetSprite'),info,null);
+  f.s.field4b1c=garment;f.s.field3068=(1<<8)|(1<<9);
+  assert.doesNotThrow(()=>f.api.execute(f.actor,0,0),row.container);
+  assert.equal(f.heap.stackDiagnostics().frames,0,row.container);
+ }
+});

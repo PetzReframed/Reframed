@@ -7,7 +7,7 @@
 export const BROWSER_VOICE_STORAGE_KEY='petz-port.voice';
 export function readBrowserVoicePreference(storage){try{const value=JSON.parse(storage?.getItem(BROWSER_VOICE_STORAGE_KEY)??'null');return value?.version===1&&value.enabled===true;}catch{return false;}}
 export function createBrowserVoiceCommands({view,application,storage=view.localStorage}){
- const listeners=new Set(),state={enabled:false,engine:'unknown',progress:null,mic:'off',level:0,transcript:'',matches:[],words:[],names:[],focus:null,practice:null,error:''};
+ const listeners=new Set(),state={enabled:false,engine:'unknown',progress:null,mic:'off',level:0,transcript:'',matches:[],milliseconds:null,words:[],names:[],focus:null,practice:null,error:''};
  let worker=null,ready=null,stream=null,context=null,node=null,loud=false,namesTimer=0,disposed=false;
  const emit=()=>{for(const listener of listeners)try{listener(snapshot());}catch(error){view.console.error(error);}};
  const set=values=>{Object.assign(state,values);emit();};
@@ -17,7 +17,7 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
  const persist=enabled=>{try{storage.setItem(BROWSER_VOICE_STORAGE_KEY,JSON.stringify({version:1,enabled}));}catch{}};
  async function json(path){const response=await view.fetch(path);if(!response.ok)throw Error(`${path}: HTTP ${response.status}`);return response.json();}
  async function refreshGame(){const value=await game('snapshot');set({words:value.words,names:value.names,focus:value.focus??null});worker?.postMessage({type:'vocabulary',words:value.words,names:value.names});return value;}
- function startWorker(){
+ function startWorker(model){
   worker=new view.Worker('/browser-voice-recognizer-worker.js',{type:'module',name:'petz-voice'});
   ready=new Promise((resolve,reject)=>{
    worker.onmessage=({data})=>{
@@ -28,7 +28,7 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
    };
    worker.onerror=event=>{set({engine:'error',error:'Voice engine failed to start: '+(event.message||'unknown error')});reject(Error(event.message));};
   });
-  ready.catch(()=>{});worker.postMessage({type:'load'});
+  ready.catch(()=>{});worker.postMessage({type:'load',model});
  }
  async function enable(){
   if(state.enabled||disposed)return snapshot();set({error:'',engine:'loading',progress:0});
@@ -37,7 +37,7 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
    if(!engine.available){set({engine:'missing',error:'The speech engine is not installed on this server (run python -m tools.fetch_voice_engine).'});return snapshot();}
    const {resources}=await json('/api/voice-vocabulary');
    await game('enable',{resources});
-   startWorker();await refreshGame();set({enabled:true});persist(true);
+   startWorker(engine.model);await refreshGame();set({enabled:true});persist(true);
   }catch(error){set({engine:state.engine==='loading'?'error':state.engine,error:String(error?.message??error)});}
   return snapshot();
  }
@@ -77,8 +77,8 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
  // Practice never reaches the pets.
  function pick(){const words=state.words;return words.length?words[Math.floor(Math.random()*words.length)]:null;}
  function practice(on){set({practice:on&&state.enabled?{target:pick(),tries:0,message:''}:null});return snapshot();}
- function result({transcript,ids,matches}){
-  set({transcript,matches});
+ function result({transcript,ids,matches,milliseconds}){
+  set({transcript,matches,milliseconds});
   const p=state.practice;
   if(p){const tries=p.tries+1,heard=matches.map(m=>m.text).join(', ')||'nothing';
    set({practice:ids.includes(p.target?.id)?{target:pick(),tries:0,message:`Try ${tries}: Recognized ${heard}!`}:{...p,tries,message:`Try ${tries}: Recognized ${heard}.`}});return;}

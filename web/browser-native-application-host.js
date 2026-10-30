@@ -69,5 +69,6 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   debugOptions:Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>command('debug',name)])),
   close:async(request=null)=>{const closed=await command('close',request?.id??null);if(closed===true){terminated=true;worker.terminate();}return closed;},
   snapshot:()=>latest,
+  presentation:()=>bridge.presenter.stats(),
  });
 }

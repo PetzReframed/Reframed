@@ -62,7 +62,7 @@ import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
   NATIVE_REFERENCE_LINK_BASE_VTABLE } from "./native-reference-link.js";
 import { NATIVE_ALPO_CONSTRUCTION_VTABLES } from "./native-alpo-construction.js";
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
-import { nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect } from "./native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect, nativeRuntimePointerSlots } from "./native-runtime-memory.js";
 import { createNativeSpriteBowl } from "./native-sprite-bowl.js";
 import { createNativeSpriteSeed } from "./native-sprite-seed.js";
 import { createNativeSpriteWateringCan } from "./native-sprite-watering-can.js";
@@ -127,17 +127,29 @@ const directSlot = (memory, storage, index) => {
   if (!Number.isInteger(index) || index < 0 || index >= count) fail("allocated pointer slot");
   return index * 4;
 };
+// A live base allocation's slots (nativeRuntimePointerSlots) give the same
+// count, reads and failures as directSlot and readPointer with fewer lookups.
+const fastSlot = (slots, index) => {
+  if (!Number.isInteger(index) || index < 0 || index >= slots.count) fail("allocated pointer slot");
+  return index * 4;
+};
 const slot = (storage, index) => {
+  const slots = nativeRuntimePointerSlots(storage);
+  if (slots) { fastSlot(slots, index); return index; }
   const memory = directMemory(storage);
   if (memory) { directSlot(memory, storage, index); return index; }
   return wordSlot(pointers(storage), index);
 };
 const at = (storage, index) => {
+  const slots = nativeRuntimePointerSlots(storage);
+  if (slots) return slots.read(fastSlot(slots, index));
   const memory = directMemory(storage);
   if (memory) return memory.readPointer(storage, directSlot(memory, storage, index));
   const words = pointers(storage); return words[wordSlot(words, index)];
 };
 const put = (storage, index, value) => {
+  const slots = nativeRuntimePointerSlots(storage);
+  if (slots) { slots.memory.writePointer(storage, fastSlot(slots, index), value); return; }
   const memory = directMemory(storage);
   if (memory) { memory.writePointer(storage, directSlot(memory, storage, index), value); return; }
   const words = pointers(storage); words[wordSlot(words, index)] = value;

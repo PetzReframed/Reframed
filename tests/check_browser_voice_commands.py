@@ -10,6 +10,7 @@ Isolated browser profile and an ephemeral server.
 """
 import argparse
 import json
+import re
 from pathlib import Path
 import threading
 
@@ -26,7 +27,7 @@ COUNT_MIC = "(()=>{window.__voiceMic=0;const d=navigator.mediaDevices;if(!d)retu
 VOICE = "async R=>({installed:Boolean(R.owners.world.nativeVoiceRecognition),snapshot:await R.voiceOptions.snapshot()})"
 
 
-def run(browser, origin, runtime):
+def run(browser, origin, runtime, expect='sit down'):
     context = browser.new_context(viewport={'width': 1200, 'height': 900}, permissions=['microphone'])
     context.add_init_script(COUNT_MIC)
     result = {'runtime': runtime}
@@ -47,10 +48,23 @@ def run(browser, origin, runtime):
         state = native(page, VOICE)
         assert state['installed'] and len(state['snapshot']['words']) == 130, state
         panel.get_by_role('button', name='Mic On', exact=True).click()
-        poll("()=>/Heard .*sit/i.test(document.querySelector('[data-browser-options=voice]').textContent)", timeout=120)
+        poll("()=>/Heard /.test(document.querySelector('[data-browser-options=voice]').textContent)", timeout=120)
         assert page.evaluate('window.__voiceMic') == 1
         result['heard'] = panel.locator('p').filter(has_text='Heard').inner_text()
-        sit = next(w['id'] for w in state['snapshot']['words'] if w['concept'] == 'sit' and w['text'] == 'sit down')
+        sit = -2 if expect == 'general' else next(w['id'] for w in state['snapshot']['words'] if w['text'] == expect)
+        # Transcription time of each looped utterance, as the panel reports it.
+        latencies, seen = [], ''
+        for _ in range(600):
+            if len(latencies) >= 5:
+                break
+            text = panel.locator('p').filter(has_text='Heard').inner_text()
+            if text != seen:
+                seen = text
+                match = re.search(r'\((\d+\.\d+) s\)$', text)
+                if match:
+                    latencies.append(float(match.group(1)))
+            page.wait_for_timeout(100)
+        result['latencySeconds'] = latencies
         # The looped clip reaches the game worker as base-list word ids, one per update.
         for _ in range(600):
             voice = native(page, VOICE)['snapshot']
@@ -78,6 +92,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', choices=['main', 'worker'], default='worker')
     parser.add_argument('--fixture', type=Path, default=FIXTURE)
+    parser.add_argument('--expect', default='sit down', help="vocabulary text the clip should reach the game as, or 'general' for -2")
     args = parser.parse_args()
     if not voice_engine_available():
         raise SystemExit('Voice engine not installed: run python -m tools.fetch_voice_engine')
@@ -94,7 +109,7 @@ def main():
                 '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream',
                 f'--use-file-for-fake-audio-capture={args.fixture.resolve()}', '--autoplay-policy=no-user-gesture-required'])
             try:
-                run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime)
+                run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, args.expect)
             finally:
                 browser.close()
     finally:

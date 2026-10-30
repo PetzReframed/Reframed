@@ -34,8 +34,15 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
  let column=0,palette=null,runs=0,end=null,width=null;
  const read=()=>{if(sourceOffset<0||sourceOffset>=source.length)fail(ACCESS);return source[sourceOffset++];};
  const put=value=>{if(destinationOffset<0||destinationOffset>=destination.length)fail(ACCESS);destination[destinationOffset]=value;destinationOffset=(destinationOffset+1)|0;};
+ let entries=null;
  const writeIndex=index=>{
-  if(palette===null||palette===undefined){palette=views.palette();end=null;width=null;}
+  if(palette===null||palette===undefined){palette=views.palette();entries=palette instanceof Uint8Array?palette:null;end=null;width=null;}
+  // A whole in-bounds pixel: the three checked stores below, without their checks.
+  const at=index*4;
+  if(entries!==null&&at>=0&&at+2<entries.length&&destinationOffset>=0&&destinationOffset+2<destination.length){
+   destination[destinationOffset]=entries[at];destination[destinationOffset+1]=entries[at+1];destination[destinationOffset+2]=entries[at+2];
+   destinationOffset=(destinationOffset+3)|0;return;
+  }
   for(let component=0;component<3;component++){
    const at=index*4+component;
    if(!(palette instanceof Uint8Array)||at<0||at>=palette.length)fail(ACCESS);

@@ -31,7 +31,7 @@ export function createBrowserVoicePanel({container,voice}){
    practice.textContent=s.practice?'Stop practice':'Practice';
    meterText.textContent='='.repeat(s.level)+'-'.repeat(10-s.level);level.value=s.level;
    status.textContent=!s.enabled?(s.engine==='loading'?'Starting voice commands…':'Voice commands are off.'):s.engine==='loading'?`Loading the speech engine${s.progress!=null?` (${Math.round(s.progress*100)}%)`:''}…`:s.engine!=='ready'?'The speech engine is not available.':s.mic==='on'?`Listening.${s.focus?` Voice focus: ${s.focus}.`:''}`:s.mic==='starting'?'Opening the microphone…':'Microphone off. Press Mic On to start listening.';
-   heard.textContent=s.transcript?`Heard “${s.transcript}”${s.matches.length?' → '+s.matches.map(m=>m.text).join(', '):' (no command)'}`:'';
+   heard.textContent=s.transcript?`Heard “${s.transcript}”${s.matches.length?' → '+s.matches.map(m=>m.text).join(', '):' (no command)'}${s.milliseconds!=null?` (${(s.milliseconds/1000).toFixed(2)} s)`:''}`:'';
    practiceText.textContent=s.practice?`Try speaking the word: ${s.practice.target?.text??'(none)'}${s.practice.message?'\n'+s.practice.message:''}`:'';practiceText.style.whiteSpace='pre-wrap';
    error.textContent=s.error;
   }

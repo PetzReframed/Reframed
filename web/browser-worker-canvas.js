@@ -31,19 +31,28 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{}}){
    });
    return state.context;
   }
-  const canvas=new Proxy(mirror,{
-   get(target,k,receiver){
+  // The proxy's target is a local object and every other trap forwards to the
+  // mirror. With the mirror itself as target, each read here (width and height
+  // too) made the engine check the target's own property descriptor: a
+  // synchronous page call per blit.
+  const canvas=new Proxy({},{
+   get(_target,k,receiver){
     if(k===WORKER_CANVAS)return state;
     if(k==='width'||k==='height')return offscreen[k];
     if(k==='getContext')return context;
     if(k===REMOTE_ATTACH)return ()=>{state.attached=true;};
-    const value=Reflect.get(target,k,receiver);
+    const value=Reflect.get(mirror,k,receiver);
     return value;
    },
-   set(target,k,value,receiver){
+   set(_target,k,value,receiver){
     if(k==='width'||k==='height'){offscreen[k]=value;dirty();return true;}
-    return Reflect.set(target,k,value,receiver);
+    return Reflect.set(mirror,k,value,receiver);
    },
+   has:(_target,k)=>Reflect.has(mirror,k),
+   ownKeys:()=>Reflect.ownKeys(mirror),
+   getOwnPropertyDescriptor:(_target,k)=>Reflect.getOwnPropertyDescriptor(mirror,k),
+   defineProperty:(_target,k,descriptor)=>Reflect.defineProperty(mirror,k,descriptor),
+   deleteProperty:(_target,k)=>Reflect.deleteProperty(mirror,k),
   });
   state.canvas=canvas;return canvas;
  }

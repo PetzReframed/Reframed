@@ -191,6 +191,25 @@ class LegacyGarmentEvidence(unittest.TestCase):
         self.assertEqual(sorted(files - named), ['cottongreydark.bmp'])
         self.assertEqual(len(named), 4)
 
+    def test_set_used_slot(self):
+        # A held garment's event 8 calls Petz 5 +274: every stock module imports AlpoSprite::SetUsed
+        # (export 6290, 4a88f0), the Petz 4 modules ordinal 6290 at their +278 and the Petz 3 modules
+        # ?SetUsed@AlpoSprite at their +270 (web/native-pet-state-action.js routes all of them there).
+        def imported(path, rva, slot):
+            pe = pefile.PE(path); base = pe.OPTIONAL_HEADER.ImageBase
+            va = struct.unpack('<I', pe.get_data(rva + slot, 4))[0]; code = pe.get_data(va - base, 6)
+            self.assertEqual(code[:2], b'\xff\x25', path)
+            iat = struct.unpack('<I', code[2:6])[0]
+            return next((i.ordinal, i.name.decode() if i.name else None) for d in pe.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.address == iat)
+        exports = {e.ordinal: e.address + EXE for e in pefile.PE(os.path.join(GAME, 'Petz 5.exe')).DIRECTORY_ENTRY_EXPORT.symbols}
+        self.assertEqual(exports[6290], 0x4a88f0)
+        for row in STOCK:
+            root = row.get('tables', {}).get('root', {'flat': 0x2478, 'more': 0x24a8}[row['kind']])
+            self.assertEqual(imported(os.path.join(GAME, 'Resource', *row['container'].split('/')), root, 0x274), (6290, None), row['container'])
+        for row in LEGACY:
+            got = imported(os.path.join(ROOT, 'assets', 'source', 'Resource', *row['container'].split('/')), row['tables']['root'], 0x278 if row['legacy'] == 'Petz 4.exe' else 0x270)
+            self.assertEqual(got, (6290, None) if row['legacy'] == 'Petz 4.exe' else (None, '?SetUsed@AlpoSprite@@UAEXPAV1@@Z'), row['container'])
+
 
 if __name__ == '__main__':
     unittest.main()

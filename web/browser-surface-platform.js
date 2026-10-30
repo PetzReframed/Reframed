@@ -284,9 +284,9 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
  function validateTextContext(dc){if(!contexts.has(dc))unsupported('text without an owned context');if(contexts.get(dc).display)displayFor(dc);return true;}
  function textTarget(dc){
   validateTextContext(dc);const display=contexts.get(dc).display;
-  if(display){const context=display.context,{width,height}=displaySize(display);if(typeof context.getImageData!=='function')unsupported('text display without Canvas readback');const image=context.getImageData(0,0,width,height);return {width,height,read(x,y){const p=(y*width+x)*4;return Array.from(image.data.subarray(p,p+3));},write(x,y,rgb){const p=(y*width+x)*4;image.data.set([...rgb,255],p);},commit(){context.putImageData(image,0,0);onDisplayWrite(context.canvas);}};}
+  if(display){const context=display.context,{width,height}=displaySize(display);if(typeof context.getImageData!=='function')unsupported('text display without Canvas readback');const image=context.getImageData(0,0,width,height);return {width,height,read(x,y){const p=(y*width+x)*4;return Array.from(image.data.subarray(p,p+3));},write(x,y,rgb){const p=(y*width+x)*4;image.data.set([...rgb,255],p);},raw:{bytes:image.data,at:(x,y)=>(y*width+x)*4,r:0,g:1,b:2,alpha:true},commit(){context.putImageData(image,0,0);onDisplayWrite(context.canvas);}};}
   const b=bitmap(drawingContext(dc).bitmap);if(b.bitsPerPixel!==24)unsupported('font rasterization on indexed surfaces');const pixels=bytes(b.pixels),offset=(x,y)=>(b.topDown?y:b.height-1-y)*b.stride+x*3;
-  return {width:b.width,height:b.height,read(x,y){const p=offset(x,y);return [pixels[p+2],pixels[p+1],pixels[p]];},write(x,y,rgb){const p=offset(x,y);pixels[p]=rgb[2];pixels[p+1]=rgb[1];pixels[p+2]=rgb[0];},commit(){}};
+  return {width:b.width,height:b.height,read(x,y){const p=offset(x,y);return [pixels[p+2],pixels[p+1],pixels[p]];},write(x,y,rgb){const p=offset(x,y);pixels[p]=rgb[2];pixels[p+1]=rgb[1];pixels[p+2]=rgb[0];},raw:{bytes:pixels,at:offset,r:2,g:1,b:0,alpha:false},commit(){}};
  }
  function describeBitmap(handle){const b=bitmap(handle);return Object.freeze({width:b.width,height:b.height,bitsPerPixel:b.bitsPerPixel,stride:b.stride,topDown:b.topDown,kind:b.kind,paletteEntries:(b.palette?.length??0)/4});}
  function bitmapPixels(handle){return bytes(bitmap(handle).pixels);}

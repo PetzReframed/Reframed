@@ -74,7 +74,7 @@ class VoiceServerTests(unittest.TestCase):
             self.assertEqual(json.load(response)['available'], False)
         with self.fetch('/voice/engine/transcriber.js') as response:
             self.assertEqual(response.status, 404)
-        engine, model = self.voice / 'engine', self.voice / 'model' / 'tiny-en'
+        engine, model = self.voice / 'engine', self.voice / 'model' / 'base-en'
         engine.mkdir(parents=True)
         model.mkdir(parents=True)
         for name in (*voice_engine.ENGINE_FILES, 'LICENSE'):
@@ -83,16 +83,16 @@ class VoiceServerTests(unittest.TestCase):
             (model / name).write_bytes(b'model')
         try:
             with self.fetch('/api/voice-engine') as response:
-                self.assertEqual(json.load(response), {'available': True, 'engine': '@moonshine-ai/moonshine-wasm 0.1.5', 'model': 'tiny-en'})
+                self.assertEqual(json.load(response), {'available': True, 'engine': '@moonshine-ai/moonshine-wasm 0.1.5', 'model': 'base-en'})
             for path, kind in [('/voice/engine/transcriber.js', 'text/javascript; charset=utf-8'),
                                ('/voice/engine/moonshine.mjs', 'text/javascript; charset=utf-8'),
                                ('/voice/engine/moonshine.wasm', 'application/wasm'),
-                               ('/voice/model/tiny-en/encoder_model.ort', 'application/octet-stream')]:
+                               ('/voice/model/base-en/encoder_model.ort', 'application/octet-stream')]:
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, 200)
                     self.assertEqual(response.headers['Content-Type'], kind)
-            for path in ['/voice/engine/LICENSE', '/voice/engine/index.js.map', '/voice/engine/../model/tiny-en/tokenizer.bin',
-                         '/voice/model/base-en/tokenizer.bin', '/voice/engine/transcriber.js?x=1', '/voice/']:
+            for path in ['/voice/engine/LICENSE', '/voice/engine/index.js.map', '/voice/engine/../model/base-en/tokenizer.bin', '/voice/model/tiny-en/tokenizer.bin',
+                         '/voice/model/small-en/tokenizer.bin', '/voice/engine/transcriber.js?x=1', '/voice/']:
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, 404)
         finally:
@@ -142,8 +142,8 @@ class FetchScriptTests(unittest.TestCase):
     def test_pins_are_the_reviewed_release(self):
         self.assertEqual(voice_engine.PACKAGE['version'], '0.1.5')
         self.assertTrue(voice_engine.PACKAGE['url'].startswith('https://registry.npmjs.org/'))
-        self.assertTrue(voice_engine.MODEL_BASE.startswith('https://download.moonshine.ai/model/tiny-en/'))
-        self.assertEqual(sum(size for _, size in voice_engine.MODEL_FILES.values()), 43943830)
+        self.assertTrue(voice_engine.MODEL_BASE.startswith('https://download.moonshine.ai/model/base-en/'))
+        self.assertEqual(sum(size for _, size in voice_engine.MODEL_FILES.values()), 141001190)
 
 
 if __name__ == '__main__':

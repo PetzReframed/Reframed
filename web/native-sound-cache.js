@@ -64,11 +64,16 @@ export function createNativeSoundCache(actor, world) {
     if (byte > 255) fail("a byte-string name");
     return byte;
   };
+  // The shared source name stays live per byte. The cache slot's name is read
+  // once, at the first byte: its getter rebuilt the whole string from the
+  // slot's heap bytes on every read, and only the source read runs in between.
   const sameName = (name, slot) => {
+    let cached;
     for (let index = 0; ; index += 1) {
       // Native strcmp reads the shared source byte before the cache byte.
       const byte = byteAt(name.value, index);
-      if (byte !== byteAt(slot.field0, index)) return false;
+      if (index === 0) cached = slot.field0;
+      if (byte !== byteAt(cached, index)) return false;
       if (byte === 0) return true;
     }
   };

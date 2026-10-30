@@ -182,6 +182,9 @@ def run(browser, origin, runtime, screenshot=None, flat_name=None, more_name=Non
                 if len(pets) == 1 and pets[0]['inCurrentArea'] and pets[0]['state'] not in (13, 15, 16): break
                 if time.monotonic() > until: raise AssertionError({'pet': pets, 'area': native(page, AREA)})
                 if not pets and admissions < 3: (admit_native_case_pet(page, poll) if pet == SAVED_PET else admit_any(page, poll)); admissions += 1
+                # A dog may go out through the Door to another room: follow it there.
+                if len(pets) == 1 and isinstance(pets[0]['host'], str) and pets[0]['host'] not in ('actor', native(page, AREA)) and pets[0]['state'] not in (13, 15, 16):
+                    travel(page, poll, tick, 'global66ab54', 0x3ca4, pets[0]['host']); until = time.monotonic() + 300
                 page.wait_for_timeout(200)
             travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Salon')
             ticks(40)
@@ -215,7 +218,8 @@ def run(browser, origin, runtime, screenshot=None, flat_name=None, more_name=Non
         def sweater():
             if flat_name: return scroll_to(page, ticks, flat_name)
             cells = native(page, CLOSET)
-            return next(c for c in cells['cells'] if re.search(r'/(Red|Pink|Gray|Orange|Maroon|Plaid) Sweater\.clo$', c['path'].replace('\\', '/')))
+            # The closet lists every garment, so the sweater may be on a later page: scroll to Gray Sweater.
+            return next((c for c in cells['cells'] if re.search(r'/(Red|Pink|Gray|Orange|Maroon|Plaid) Sweater\.clo$', c['path'].replace('\\', '/'))), None) or scroll_to(page, ticks, 'Gray Sweater')
 
         def more():
             # A visible Sprite_Clot_More garment, hats first.
@@ -224,7 +228,7 @@ def run(browser, origin, runtime, screenshot=None, flat_name=None, more_name=Non
             for name in ('Sphinx Hat ArabHost', 'Pink Bow', 'Sphinx Beard ArabHost', 'Jones Knife ArabHost'):
                 cell = next((c for c in cells if c['path'].replace('\\', '/').endswith('/' + name + '.clo')), None)
                 if cell: return cell
-            raise AssertionError(cells)
+            return scroll_to(page, ticks, 'Sphinx Hat ArabHost')
 
         def undress(rows, shelves, which):
             # Press a worn ball (read again before each press: the cat moves) until a garment is on

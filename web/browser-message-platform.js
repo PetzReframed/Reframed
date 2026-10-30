@@ -6,6 +6,14 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 // Uses browser tasks, not RAF or accumulated simulation steps. Timer messages
 // are synthesized only when the posted queue is empty, and overdue periods
 // collapse into one delivery. An already synthesized message survives KillTimer.
+// periodic (port option): a USER timer expires on its own fixed schedule (SetTimer
+// time plus whole intervals; win32k reloads the countdown when it expires, not
+// when WM_TIMER is retrieved). At most one WM_TIMER is pending, so expiries that
+// pass while the thread is busy collapse into one, and the next message is due
+// at the first expiry after the delivery. A late delivery therefore does not
+// delay later ones, and a stall never produces a burst of catch-up messages.
+// Without it each next deadline is the delivery time plus the interval.
+// untilDue() is the time until the next message is due (0 when one is queued).
 // https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-timer
 // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-settimer
 // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-killtimer
@@ -13,10 +21,11 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 // Supports owned windows, NULL TIMERPROC and unfiltered and original startup keyboard/mouse PeekMessage ranges.
 // Input/sent/paint messages and modal pumps require their own recovered owners.
 export function createBrowserMessagePlatform(memory, {
- now=()=>performance.now(), schedule=(fn,ms)=>setTimeout(fn,ms), cancel=id=>clearTimeout(id), getCursorPosition,
+ now=()=>performance.now(), schedule=(fn,ms)=>setTimeout(fn,ms), cancel=id=>clearTimeout(id), getCursorPosition, periodic=false,
 }={}) {
  const fail=detail=>{throw new Error(`Browser message adapter requires ${detail}.`);};
  if(!memory?.token||![now,schedule,cancel,getCursorPosition].every(x=>typeof x==='function'))fail('native memory, clock, scheduler and cursor provider');
+ if(typeof periodic!=='boolean')fail('a boolean periodic timer option');
  const windows=new Map(),queue=[],encoded=new WeakMap();let wake=null,epoch=0,disposed=false,dispatching=false,faulted=false,fault,suspended=false,pendingQuit=null,quitExitCode=null,pendingClose=null,activeClose=null,closePeek=false,pendingTask=null,activeTask=null;
  const uint=value=>{if(!Number.isInteger(value)||value<0||value>0xffffffff)fail('unsigned DWORD');return value;};
  const signed=value=>{if(!Number.isInteger(value)||value< -0x80000000||value>0x7fffffff)fail('signed screen coordinate');return value;};
@@ -26,10 +35,14 @@ export function createBrowserMessagePlatform(memory, {
  function cancelWake(){epoch++;if(wake!==null){cancel(wake);wake=null;}}
  function arm(){
   cancelWake();if(disposed||faulted||dispatching||suspended||quitExitCode!==null)return;
-  let delay=pendingTask||pendingClose||queue.length||pendingQuit!==null?0:Infinity;
-  if(delay!==0){const time=clock();for(const window of windows.values())for(const timer of window.timers.values())delay=Math.min(delay,Math.max(0,timer.deadline-time));}
+  const delay=untilDue();
   if(delay===Infinity)return;
   const generation=epoch;wake=schedule(()=>{if(generation!==epoch||disposed||faulted)return;wake=null;pump();},delay);
+ }
+ function untilDue(){
+  let delay=pendingTask||pendingClose||queue.length||pendingQuit!==null?0:Infinity;
+  if(delay!==0){const time=clock();for(const window of windows.values())for(const timer of window.timers.values())delay=Math.min(delay,Math.max(0,timer.deadline-time));}
+  return delay;
  }
  function message(hwnd,id,wParam,lParam){
   const point=getCursorPosition();
@@ -43,7 +56,7 @@ export function createBrowserMessagePlatform(memory, {
   for(const [handle,window]of windows)for(const timer of window.timers.values())if(timer.deadline<=time&&(!selected||timer.deadline<selected.deadline)){selected=timer;hwnd=handle;}
   if(!selected)return null;
   const result=message(hwnd,0x113,selected.id,0);
-  selected.deadline=time+selected.interval;queue.push(result);return result;
+  selected.deadline=periodic?selected.deadline+selected.interval*(Math.floor((time-selected.deadline)/selected.interval)+1):time+selected.interval;queue.push(result);return result;
  }
  function pump(){
   live();if(dispatching)fail('nonreentrant message delivery');
@@ -107,5 +120,5 @@ export function createBrowserMessagePlatform(memory, {
  function retireNativeTaskContinuation(request){if(disposed)return;if(activeTask!==request||closePeek||nativeTaskContinuationPending(request))fail('completed owned native task');activeTask=null;}
  function dispose(){if(disposed)return;disposed=true;cancelWake();windows.clear();queue.length=0;pendingClose=activeClose=pendingTask=activeTask=null;}
  const diagnostics=()=>({windows:windows.size,timers:[...windows.values()].reduce((n,w)=>n+w.timers.size,0),queued:queue.length,scheduled:wake!==null,faulted});
- return {deferNativeTaskContinuation,claimNativeTaskContinuation,runNativeTaskContinuation,retireNativeTaskContinuation,ownsWindow:hwnd=>windows.has(hwnd),createWindow,destroyWindow,suspend,deferCloseContinuation,pendingCloseContinuation,claimCloseContinuation,runCloseContinuation,retireCloseContinuation,dispose,diagnostics,quitStatus:()=>({pending:pendingQuit,exitCode:quitExitCode}),hostServices:{setTimer,killTimer,postMessageA,postQuitMessage,peekMessageA}};
+ return {deferNativeTaskContinuation,claimNativeTaskContinuation,runNativeTaskContinuation,retireNativeTaskContinuation,ownsWindow:hwnd=>windows.has(hwnd),untilDue,createWindow,destroyWindow,suspend,deferCloseContinuation,pendingCloseContinuation,claimCloseContinuation,runCloseContinuation,retireCloseContinuation,dispose,diagnostics,quitStatus:()=>({pending:pendingQuit,exitCode:quitExitCode}),hostServices:{setTimer,killTimer,postMessageA,postQuitMessage,peekMessageA}};
 }

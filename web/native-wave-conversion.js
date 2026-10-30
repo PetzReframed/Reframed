@@ -11,7 +11,8 @@ export function createNativeWaveConversion(world){
  const fault=()=>{const e=Error('Native wave conversion access violation.');e.nativeCode=0xc0000005;throw e;};
  const bytes=(p,n)=>{const heap=nativeRuntimeMemoryFor(p);if(!heap)fault();const b=heap.bytes(p);if(n!==undefined&&n>b.length)fault();return n===undefined?b:b.subarray(0,n);};
  const word=(p,o)=>{const b=bytes(p,o+2);return new DataView(b.buffer,b.byteOffset,b.length).getUint16(o,true);};
- const copy=(d,s,n)=>{const source=bytes(s,n),dest=bytes(d,n);let i=0;for(;i+4<=n;i+=4)dest.set(Uint8Array.from(source.subarray(i,i+4)),i);for(;i<n;i++)dest[i]=source[i];};
+ // Both ranges are already checked; without overlap one copy equals the DWORD-then-byte loop.
+ const copy=(d,s,n)=>{const source=bytes(s,n),dest=bytes(d,n);if(source.buffer!==dest.buffer||source.byteOffset+n<=dest.byteOffset||dest.byteOffset+n<=source.byteOffset){dest.set(source);return;}let i=0;for(;i+4<=n;i+=4)dest.set(Uint8Array.from(source.subarray(i,i+4)),i);for(;i<n;i++)dest[i]=source[i];};
  const alloc=n=>{const p=call('allocateNativePetConstruction',Math.max(n>>>0,1));bytes(p,Math.max(n>>>0,1)).fill(0);return p;};
  const free=p=>call('freeNativePetConstruction',p);
  const error=line=>{const e=new NativeSoundNameError(`ACM wave conversion failed at line${line.toString(16)}.`);e.sourceLine=line;e.sourceAddress=0x63e2f4;throw e;};

@@ -8,6 +8,13 @@ const trig = angle => {
   return [rounded(Math.cos(radians) * 256), rounded(Math.sin(radians) * 256)];
 };
 export { trig as nativeAngleTrig };
+// trig() of every integer angle from -128 through 128, computed by trig() itself
+// (Float64Array keeps a -0 result). Other angles use trig().
+const TRIG_COS = new Float64Array(257), TRIG_SIN = new Float64Array(257);
+for (let angle = -128; angle <= 128; angle++) { const [c, s] = trig(angle); TRIG_COS[angle + 128] = c; TRIG_SIN[angle + 128] = s; }
+const tabled = angle => Number.isInteger(angle) && angle >= -128 && angle <= 128;
+const cosOf = angle => tabled(angle) ? TRIG_COS[angle + 128] : trig(angle)[0];
+const sinOf = angle => tabled(angle) ? TRIG_SIN[angle + 128] : trig(angle)[1];
 
 export function rotateRawPoint(point, rotation) {
   if (!integerVector(rotation, -128, 127)) {
@@ -34,27 +41,22 @@ export function rotateNativeAddedOffset(offset, rotation) {
 }
 
 function rotateRawVector(point, rotation) {
-  // RotateBallPoint passes bytes 7, 8, 6 to the XZ, XY, YZ stages.
-  let [x, y, z] = point;
-  let c, s;
-  if (rotation[1] !== 0) {
-    [c, s] = trig(rotation[1]);
-    [x, z] = [(c * x + s * z) >> 8, (c * z - s * x) >> 8];
-  }
-  if (rotation[2] !== 0) {
-    [c, s] = trig(rotation[2]);
-    [x, y] = [(c * x + s * y) >> 8, (c * y - s * x) >> 8];
-  }
-  if (rotation[0] !== 0) {
-    [c, s] = trig(rotation[0]);
-    [y, z] = [(c * y + s * z) >> 8, (c * z - s * y) >> 8];
-  }
+  return rotateRaw(point[0], point[1], point[2], rotation[0], rotation[1], rotation[2]);
+}
+// RotateBallPoint passes bytes 7, 8, 6 to the XZ, XY, YZ stages. The same
+// arithmetic as the array form, on scalars (tests/texture-orientation-reference.js).
+function rotateRaw(x, y, z, r0, r1, r2) {
+  let c, s, t;
+  if (r1 !== 0) { c = cosOf(r1); s = sinOf(r1); t = (c * x + s * z) >> 8; z = (c * z - s * x) >> 8; x = t; }
+  if (r2 !== 0) { c = cosOf(r2); s = sinOf(r2); t = (c * x + s * y) >> 8; y = (c * y - s * x) >> 8; x = t; }
+  if (r0 !== 0) { c = cosOf(r0); s = sinOf(r0); t = (c * y + s * z) >> 8; z = (c * z - s * y) >> 8; y = t; }
   return [x, y, z];
 }
 
 function integerVector(value, low, high) {
-  return Array.isArray(value) && value.length === 3 &&
-    [0, 1, 2].every(index => Number.isInteger(value[index]) && value[index] >= low && value[index] <= high);
+  if (!Array.isArray(value) || value.length !== 3) return false;
+  for (let index = 0; index < 3; index++) if (!(Number.isInteger(value[index]) && value[index] >= low && value[index] <= high)) return false;
+  return true;
 }
 
 function validActorRotation(rotation) {
@@ -89,8 +91,8 @@ export function rotateNativeActorPoint(point, rotation) {
     throw new Error("Actor rotation requires signed 32-bit XYZ and explicit yaw, pitch, roll and resolved tilt from -128 through 128.");
   }
   // Native fields +0x40/+0x48/+0x44/+0x4c use XZ, XY, YZ, then a separate YZ stage.
-  const rotated = rotateRawVector(point, [rotation.roll, rotation.yaw, rotation.pitch]);
-  return rotateRawVector(rotated, [rotation.tilt, 0, 0]);
+  const rotated = rotateRaw(point[0], point[1], point[2], rotation.roll, rotation.yaw, rotation.pitch);
+  return rotateRaw(rotated[0], rotated[1], rotated[2], rotation.tilt, 0, 0);
 }
 
 function validCoordinateTransform(transform) {
@@ -125,25 +127,22 @@ export function rotateHeadPoint(point, rotation, pivot = null) {
       (pivot !== null && !integerVector(pivot, -32768, 32767))) {
     throw new Error("Head rotation requires signed 32-bit XYZ, three angles from -128 through 128 and an optional signed 16-bit pivot.");
   }
-  let [x, y, z] = point.map((value, axis) => (value - (pivot?.[axis] ?? 0)) | 0);
-  let c, s;
+  let x = (point[0] - (pivot?.[0] ?? 0)) | 0, y = (point[1] - (pivot?.[1] ?? 0)) | 0, z = (point[2] - (pivot?.[2] ?? 0)) | 0;
+  let c, s, t;
   // DoHeadRotation uses XY, YZ, XZ, unlike the raw animation rotation order.
   if (rotation[2] !== 0) {
-    [c, s] = trig(rotation[2]);
-    [x, y] = [(Math.imul(c, x) + Math.imul(s, y)) >> 8,
-      (Math.imul(c, y) - Math.imul(s, x)) >> 8];
+    c = cosOf(rotation[2]); s = sinOf(rotation[2]);
+    t = (Math.imul(c, x) + Math.imul(s, y)) >> 8; y = (Math.imul(c, y) - Math.imul(s, x)) >> 8; x = t;
   }
   if (rotation[1] !== 0) {
-    [c, s] = trig(rotation[1]);
-    [y, z] = [(Math.imul(c, y) + Math.imul(s, z)) >> 8,
-      (Math.imul(c, z) - Math.imul(s, y)) >> 8];
+    c = cosOf(rotation[1]); s = sinOf(rotation[1]);
+    t = (Math.imul(c, y) + Math.imul(s, z)) >> 8; z = (Math.imul(c, z) - Math.imul(s, y)) >> 8; y = t;
   }
   if (rotation[0] !== 0) {
-    [c, s] = trig(rotation[0]);
-    [x, z] = [(Math.imul(c, x) + Math.imul(s, z)) >> 8,
-      (Math.imul(c, z) - Math.imul(s, x)) >> 8];
+    c = cosOf(rotation[0]); s = sinOf(rotation[0]);
+    t = (Math.imul(c, x) + Math.imul(s, z)) >> 8; z = (Math.imul(c, z) - Math.imul(s, x)) >> 8; x = t;
   }
-  return [x, y, z].map((value, axis) => (value + (pivot?.[axis] ?? 0)) | 0);
+  return [(x + (pivot?.[0] ?? 0)) | 0, (y + (pivot?.[1] ?? 0)) | 0, (z + (pivot?.[2] ?? 0)) | 0];
 }
 
 export function rotationBasis(rotation, headRotation = null, actorRotation = null) {

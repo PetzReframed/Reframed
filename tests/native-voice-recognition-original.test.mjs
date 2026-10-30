@@ -18,10 +18,10 @@ function originalResources(context){
 const productionStackNames=[...readFileSync(new URL('../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 function installStacks(world){for(const name of [...productionStackNames,'PetMatePoint','PetColorRestore','SpriteColorRemap','HostLoad'])world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);}
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)<0?b.length:b.indexOf(0)));
-function install(world,petRegistry,resources){
+function install(world,petRegistry,resources,options={}){
  installStacks(world);
  const dictionary=buildNativeVoiceDictionary(resources),words=nativeVoiceBaseWords(dictionary);
- const voice=createNativeVoiceRecognition(world,{dictionary,adoptedName:i=>petRegistry.descriptorRows()[i]?.field2??null});
+ const voice=createNativeVoiceRecognition(world,{dictionary,adoptedName:i=>petRegistry.descriptorRows()[i]?.field2??null,...options});
  world.nativeVoiceRecognition=voice;
  const first=concept=>words.find(w=>w.concept===NATIVE_VOICE_CONCEPTS[concept]).index;
  const nameId=actor=>1000+petRegistry.descriptorRows().findIndex(row=>text(row.field2)===text(actor.execution.field4b64.field5bbb4.field8));
@@ -63,6 +63,22 @@ test('voice: saved cats hear a name, take focus, and only the focused cat obeys 
   for(let n=0;n<20;n++)update.update();assert.deepEqual(heap.stackDiagnostics(),baseline,'no stack storage left behind');
   delete world.nativeVoiceRecognition;
   return{commitNativeWrite:async()=>{}};
+ }});
+});
+
+test('voice PORT EXTENSION: "<name>, sit" in one breath reaches the focused cat once it can be interrupted',async context=>{
+ const resources=originalResources(context);if(!resources)return;
+ await runSavedPetWorldOriginal(true,context,{tickCount:10,companionName:'Jeep',afterLiveTicks:async({world,heap,actor,companionActor,shell,petRegistry})=>{
+  const {voice,first,nameId}=install(world,petRegistry,resources,{holdCommandsAfterName:true}),update=createNativeWorldUpdate(shell,world),pets=[actor,companionActor],baseline=heap.stackDiagnostics();
+  untilInterruptible(update,pets);voice.queueWords([nameId(companionActor),first('sit')]);update.update();update.update();
+  assert.equal(voice.focus,companionActor);assert.deepEqual(voice.inspect(companionActor).tokens.map(t=>t.handled),[false,true],'sit is held while the cat reacts to its name');
+  assert.equal(voice.inspect(actor).tokens[0].handled,true,'the other cat takes the native path');
+  let n=0;while(!goals(companionActor).some(([id,a])=>id===75&&a===27)&&n<400){update.update();n++;}
+  context.diagnostic(`held sit reached the focused cat after ${n} more updates`);
+  assert.ok(goals(companionActor).some(([id,a])=>id===75&&a===27),'the held sit reacts once +139 is set');
+  assert.ok(!goals(actor).some(([id,a])=>id===75&&a===27));
+  for(let i=0;i<10;i++)update.update();assert.deepEqual(heap.stackDiagnostics(),baseline);
+  delete world.nativeVoiceRecognition;return{commitNativeWrite:async()=>{}};
  }});
 });
 

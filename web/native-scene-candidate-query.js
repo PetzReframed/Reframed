@@ -20,7 +20,7 @@ import {isNativeLairTable} from './native-family-room-lair.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
-import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeRuntimePointerSlots} from './native-runtime-memory.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 
@@ -40,8 +40,9 @@ export function createNativeSceneCandidateQuery(world){
  const signed=v=>{if(!Number.isInteger(v))throw new Error('Native scene candidates requires signed count/flags.');return v|0;};
  // Single DWORD accesses need no whole-vector accessor array. The heap still
  // validates the live owner, alignment and exact view bounds on every access.
- const at=(raw,index)=>{const heap=nativeRuntimeMemoryFor(raw);return heap?heap.readPointer(raw,index*4):raw[index];};
- const put=(raw,index,value)=>{const heap=nativeRuntimeMemoryFor(raw);if(heap)heap.writePointer(raw,index*4,value);else raw[index]=value;};
+ // An in-range slot of a live base allocation reads through its pointer slots.
+ const at=(raw,index)=>{const slots=nativeRuntimePointerSlots(raw);if(slots&&Number.isInteger(index)&&index>=0&&index<slots.count)return slots.read(index*4);const heap=nativeRuntimeMemoryFor(raw);return heap?heap.readPointer(raw,index*4):raw[index];};
+ const put=(raw,index,value)=>{const slots=nativeRuntimePointerSlots(raw);if(slots&&Number.isInteger(index)&&index>=0&&index<slots.count){slots.memory.writePointer(raw,index*4,value);return;}const heap=nativeRuntimeMemoryFor(raw);if(heap)heap.writePointer(raw,index*4,value);else raw[index]=value;};
  function allocate(size){const raw=call('allocateNativePetConstruction',Math.max(size>>>0,1));if(!nil(raw)){nativeRuntimeMemoryFor(raw).bytes(raw).fill(0);return raw;}
   const s=call('getRawMemoryErrorState');s.parameter=String(size|0);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native scene candidate allocation failed.'),{nativeCode:s.code,parameter:s.parameter});}
  function reserve(vector,capacity){

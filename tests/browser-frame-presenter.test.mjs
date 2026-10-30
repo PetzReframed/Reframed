@@ -28,3 +28,19 @@ test('unbound and unknown backings are never presented',()=>{
  assert.throws(()=>{presenter.bind(backing,visible);presenter.bind(backing,visible);},/already bound/);
  assert.throws(()=>createBrowserFramePresenter({}),/requestAnimationFrame/);
 });
+
+test('frame accounting counts one frame per task, presented or skipped, and present intervals',async()=>{
+ const frames=[];let next=1;
+ const view={performance:{now:()=>0},requestAnimationFrame:callback=>{frames.push({id:next,callback});return next++;},cancelAnimationFrame:id=>{const i=frames.findIndex(f=>f.id===id);if(i>=0)frames.splice(i,1);}};
+ const canvas=()=>{const context={drawImage(){},globalCompositeOperation:'source-over'};return{width:4,height:4,getContext:()=>context};};
+ const run=time=>{for(const f of frames.splice(0))f.callback(time);};
+ const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+ const presenter=createBrowserFramePresenter(view),backing=canvas(),visible=canvas();
+ presenter.bind(backing,visible);await tick();run(0);                       // frame 1 shown at 0
+ presenter.invalidate(backing);presenter.invalidate(backing);await tick();   // frame 2: two blits, one task
+ assert.equal(presenter.unshown(),true);run(50);assert.equal(presenter.unshown(),false);
+ presenter.invalidate(backing);await tick();presenter.invalidate(backing);await tick(); // frames 3 and 4 before one animation frame
+ let after=0;presenter.afterPresent(()=>after++);assert.equal(after,0);run(100);assert.equal(after,1);
+ const submittedTo=canvas();presenter.submit(submittedTo,{close(){}});await tick();presenter.submit(submittedTo,{close(){}});await tick();run(150);
+ assert.deepEqual(presenter.stats(),{published:6,presented:4,skipped:2,intervals:[50,50]});
+});

@@ -1,5 +1,5 @@
 import { nativeScriptActionRecords } from "./native-script-action-storage.js";
-import { nativeStackWords } from "./native-stack-storage.js";
+import { nativeStackWords, nativeStackWordsSpan } from "./native-stack-storage.js";
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 
 // Original Petz 5.exe SHA-256:
@@ -39,7 +39,9 @@ export function createNativeActionTransitions(actor, world) {
     throw new Error("Native action transitions require actor.execution.");
   }
   const state = actor.execution;
-  const graph = (name, field) => nativeRuntimeMemoryFor(actor)
+  // An actor's heap never changes, so it is looked up once, not per cell.
+  let runtime;
+  const graph = (name, field) => (runtime ??= nativeRuntimeMemoryFor(actor) !== null)
     ? nativeStackWords(state[field]) : actor.stackReset?.neutralGraph?.[name];
   const fail = message => { throw new Error(`Native action transitions ${message}.`); };
   const integer = (value, name, low = -2147483648, high = 2147483647) => {
@@ -54,7 +56,13 @@ export function createNativeActionTransitions(actor, world) {
   const cell = (table, index, name) => {
     words(table, name);
     if (index < 0 || index >= table.length) fail(`exceed ${name} physical bounds`);
-    return integer(table[index], `${name}[${index}]`);
+    // integer(), with the cell's name built only for its failure message. A
+    // runtime word view's cell is read as its accessor would read it.
+    const span = nativeStackWordsSpan(table);
+    let value;
+    if (span !== null && span.direct()) { span.access(); value = span.data.getInt32(index * 4, true); } else value = table[index];
+    if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) fail(`require signed ${name}[${index}]`);
+    return value;
   };
   // 00481f00 returns a cell address; callers dereference it immediately. The
   // fifth-hop inlined comparison retains its first +33ec load for both lookups.

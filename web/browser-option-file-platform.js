@@ -21,7 +21,9 @@ export function createBrowserOptionFilePlatform({storage,namespace,keysDirectory
   fseek(h,offset,origin){if(!known(h))return delegate('fseek',h,offset,origin);const f=handle(h);if(!f||!Number.isInteger(offset)||![0,1,2].includes(origin))return -1;const n=(origin===0?0:origin===1?f.position:f.bytes.length)+offset;if(n<0||n>0x1000000)return -1;f.position=n;return 0;},
   ftell(h){if(!known(h))return delegate('ftell',h);return handle(h)?.position??-1;},
   fgetc(h){if(!known(h))return delegate('fgetc',h);const f=handle(h);if(!f||f.mode!=='rb'||f.position>=f.bytes.length)return -1;return f.bytes[f.position++];},
-  fclose(h){if(!known(h))return delegate('fclose',h);const f=handle(h);if(!f)return -1;f.closed=true;live.delete(h);if(f.mode==='wb')try{storage.setItem(key(f.path),JSON.stringify([...f.bytes]));}catch(e){if(quota(e))return -1;throw e;}return 0;},
+  // The stored text is JSON.stringify([...f.bytes]); joining the Uint8Array gives
+  // the same text without the intermediate array.
+  fclose(h){if(!known(h))return delegate('fclose',h);const f=handle(h);if(!f)return -1;f.closed=true;live.delete(h);if(f.mode==='wb')try{storage.setItem(key(f.path),'['+f.bytes.join(',')+']');}catch(e){if(quota(e))return -1;throw e;}return 0;},
  };
  return{hostServices:api,ownsPath,ownsHandle:h=>handles.has(h),diagnostics:()=>({openFiles:live.size})};
 }

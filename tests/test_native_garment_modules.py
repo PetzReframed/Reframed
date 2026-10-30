@@ -34,7 +34,11 @@ class GarmentModuleEvidence(unittest.TestCase):
     def test_rows_cover_every_installed_module_and_the_inventory(self):
         self.assertEqual([r[0] for r in ROWS], ['Clothes/' + n for n in sorted(os.listdir(os.path.join(GAME, 'Resource', 'Clothes')))])
         self.assertEqual(len(ROWS), 187)
-        rows = {d['container']: d['sha256'] for d in DESCRIPTORS}
+        # The published inventory also carries the nine imported earlier-game garments.
+        start = FACTORY.index('NATIVE_LEGACY_GARMENT_MODULES=Object.freeze(') + len('NATIVE_LEGACY_GARMENT_MODULES=Object.freeze(')
+        legacy = json.loads(FACTORY[start:FACTORY.index('.map(r=>Object.freeze(', start)])
+        rows = {d['container']: d['sha256'] for d in DESCRIPTORS + legacy}
+        self.assertEqual([m['container'] for m in INVENTORY], [d['container'] for d in DESCRIPTORS + legacy])
         for m in INVENTORY: self.assertEqual(rows.get(m['container']), m['sha256'], m['container'])
 
     def test_modules(self):

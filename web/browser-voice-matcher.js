@@ -3,8 +3,11 @@
 // the original vocabulary, 1000 + i for adopted pet names). Pure and
 // project-owned: normalized text, a small Metaphone-style phonetic key (written
 // for this project from the published rules) and edit distance, with a
-// rejection threshold so unrelated speech produces no word. Words are taken
-// left to right, longest phrase first, and each spoken word is used once.
+// rejection threshold. Words are taken left to right, longest phrase first,
+// and each spoken word is used once. Speech that matches no word at all is
+// Petz 4's unknown firm word: id -2 (generalSound, 4b6750), so pets react to
+// the sound. An empty transcript gives no id; loud audio without words reaches
+// the pets as the separate level-based sound event.
 const NUMBERS=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
 export function normalizeVoiceText(text){
  return String(text??'').normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/['’]/g,'')
@@ -21,7 +24,8 @@ export function voicePhoneticKey(word){
   if(c===p&&c!=='C')continue;
   if(vowel(c)){if(i===0)out+='A';continue;}
   switch(c){
-   case 'B':if(!(p==='M'&&i===w.length-1))out+='B';break;
+   // B folds into P (as D into T): recognizers often confuse the voiced pair.
+   case 'B':if(!(p==='M'&&i===w.length-1))out+='P';break;
    case 'C':if(n==='I'&&n2==='A'||n==='H')out+='X';else if('IEY'.includes(n)&&n)out+='S';else if(!(p==='S'&&'IEY'.includes(n)&&n))out+='K';break;
    case 'D':out+=n==='G'&&'EIY'.includes(n2)&&n2?'J':'T';break;
    case 'G':if(n==='H'&&!(i+2>=w.length||vowel(n2)))break;if(n==='N'&&(i+2===w.length||w.slice(i+1)==='NED'))break;out+=('IEY'.includes(n)&&n&&p!=='G')?'J':'K';break;
@@ -53,9 +57,10 @@ export function voiceMatchScore(spoken,entry){
  if(a.letters===b.letters)return 1;
  return 0.4*similarity(a.letters,b.letters)+0.6*similarity(a.key,b.key);
 }
-export const BROWSER_VOICE_MATCH_DEFAULTS=Object.freeze({wordThreshold:0.82,nameThreshold:0.75,maximumWords:4});
+export const BROWSER_VOICE_UNKNOWN_WORD=-2;
+export const BROWSER_VOICE_MATCH_DEFAULTS=Object.freeze({wordThreshold:0.82,nameThreshold:0.75,maximumWords:4,unknownWord:BROWSER_VOICE_UNKNOWN_WORD});
 export function createBrowserVoiceMatcher({words=[],names=[]}={},options={}){
- const {wordThreshold,nameThreshold,maximumWords}={...BROWSER_VOICE_MATCH_DEFAULTS,...options};
+ const {wordThreshold,nameThreshold,maximumWords,unknownWord}={...BROWSER_VOICE_MATCH_DEFAULTS,...options};
  const entries=[];
  for(const w of words){if(!Number.isInteger(w?.id))throw TypeError('Voice words need integer ids.');const p=phrase(w.text);if(p.words.length)entries.push({...p,id:w.id,text:w.text,kind:'word'});}
  for(const n of names){if(!Number.isInteger(n?.id))throw TypeError('Voice names need integer ids.');for(const spelling of [n.text,...(n.soundsLike??[])]){const p=phrase(spelling);if(p.words.length)entries.push({...p,id:n.id,text:n.text,kind:'name'});}}
@@ -76,6 +81,7 @@ export function createBrowserVoiceMatcher({words=[],names=[]}={},options={}){
    }
    if(best){found.push(best);i+=best.span;}else i++;
   }
+  if(!found.length&&spoken.length&&unknownWord!==null)return{ids:[unknownWord],matches:[{id:unknownWord,text:'(general sound)',kind:'unknown',heard:spoken.join(' '),score:0,span:spoken.length}]};
   return{ids:found.map(f=>f.id),matches:found};
  }
  return Object.freeze({match,entries:entries.length});

@@ -87,7 +87,7 @@ test('the texture sprite run kernel matches the checked run decoder over seeded 
 
 // A run ending exactly one byte beyond the destination must fail on that
 // byte, preserving every earlier store and leaving the surface locked.
-function finalByteScene(mode,short,checked){
+function finalByteScene(mode,short,checked,paletteLength=8){
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  if(checked){const bytes=memory.bytes;memory.bytes=function(...args){return bytes.apply(this,args);};}
  const world={...memory.hostServices},alloc=n=>world.allocateNativePetConstruction(n),width=130,stride=(width+1)*3;
@@ -97,7 +97,7 @@ function finalByteScene(mode,short,checked){
  d.setUint16(8,1,true);d.setUint16(10,width,true);d.setUint32(20,mode,true);
  const raw=alloc(0x20),records=createNativeHeapRecordViews(memory,raw);records.pointers.add(8);records.pointers.add(0x18);
  const sprite=records.record(0,0x20);sprite.field8=source;sprite.field18=rawDescriptors;sprite.field1c=1;
- const destination=new Uint8Array(stride+width*3-Number(short)).fill(9),palette=new Uint8Array(8);palette.set([12,24,36,0],4);
+ const destination=new Uint8Array(stride+width*3-Number(short)).fill(9),palette=new Uint8Array(paletteLength);palette.set([12,24,36,0].slice(0,paletteLength-4),4);
  const events=[],views={lock(){events.push('lock');return destination;},stride:()=>stride,
   origin:(_s,out)=>Object.assign(out,{field0:0,field4:0}),rectangle:(_s,out)=>Object.assign(out,{field0:0,field4:0,field8:width+1,fieldc:2}),
   bitDepth:()=>24,palette(){events.push('palette');return palette;},unlock(){events.push('unlock');}};
@@ -119,5 +119,16 @@ test('the texture sprite kernel fails at the exact final destination byte with t
    for(let i=f.stride;i<f.destination.length;i++)assert.equal(f.destination[i],triple[(i-f.stride)%3]);
   }
   assert.deepEqual(a.destination,b.destination);assert.deepEqual(a.events,b.events);
+ }
+});
+
+// A palette that ends inside the drawn entry fails on its first missing
+// component, after the earlier components' stores (index 1 of 5 or 6 bytes).
+test('the texture sprite kernel fails on a palette entry cut short with the checked store prefix',()=>{
+ for(const mode of[1,4])for(const length of[5,6]){
+  const a=finalByteScene(mode,false,false,length),b=finalByteScene(mode,false,true,length);
+  for(const f of[a,b])assert.throws(f.draw,/in-bounds encoded or pixel access/);
+  assert.deepEqual(a.destination,b.destination);assert.deepEqual(a.events,b.events);
+  assert.deepEqual([...a.destination.subarray(a.stride,a.stride+3)],length===5?[12,9,9]:[12,24,9]);
  }
 });

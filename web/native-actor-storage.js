@@ -310,34 +310,49 @@ export function tryWriteNativeHeapRecordScalars(value, names, values) {
 // any intervening callback. No pointer read, token conversion or write is skipped.
 const copyRangeNames=new Map();
 function copyNames(start,count){const id=`${start}:${count}`;let names=copyRangeNames.get(id);if(!names){names=Array.from({length:count},(_,i)=>key(start+i*4));if(copyRangeNames.size<32)copyRangeNames.set(id,names);}return names;}
-export function tryCopyNativeHeapRecordDwords(destination,destinationOffset,source,sourceOffset,count){
+function dwordRuns(destination,destinationOffset,source,sourceOffset,count){
   const d=recordState(destination),s=recordState(source);
-  if(!d||!s||!d.pureAccess||!s.pureAccess||d.memory!==s.memory||!Number.isSafeInteger(count)||count<=0||!Number.isSafeInteger(destinationOffset)||!Number.isSafeInteger(sourceOffset)||destinationOffset<0||sourceOffset<0||destinationOffset%4||sourceOffset%4)return false;
-  if(Object.getOwnPropertyDescriptor(Set.prototype,'has')?.value!==originalSetHas)return false;
-  if(Object.getOwnPropertyDescriptor(originalDataViewPrototype,'getInt32')?.value!==originalDwordRead||Object.getOwnPropertyDescriptor(originalDataViewPrototype,'setInt32')?.value!==originalDwordWrite)return false;
-  for(const info of[s,d])if(Object.getPrototypeOf(info.pointers)!==Set.prototype||Object.hasOwn(info.pointers,'has')||Object.getPrototypeOf(info.data)!==originalDataViewPrototype||Object.hasOwn(info.data,'getInt32')||Object.hasOwn(info.data,'setInt32'))return false;
+  if(!d||!s||!d.pureAccess||!s.pureAccess||d.memory!==s.memory||!Number.isSafeInteger(count)||count<=0||!Number.isSafeInteger(destinationOffset)||!Number.isSafeInteger(sourceOffset)||destinationOffset<0||sourceOffset<0||destinationOffset%4||sourceOffset%4)return null;
+  if(Object.getOwnPropertyDescriptor(Set.prototype,'has')?.value!==originalSetHas)return null;
+  if(Object.getOwnPropertyDescriptor(originalDataViewPrototype,'getInt32')?.value!==originalDwordRead||Object.getOwnPropertyDescriptor(originalDataViewPrototype,'setInt32')?.value!==originalDwordWrite)return null;
+  for(const info of[s,d])if(Object.getPrototypeOf(info.pointers)!==Set.prototype||Object.hasOwn(info.pointers,'has')||Object.getPrototypeOf(info.data)!==originalDataViewPrototype||Object.hasOwn(info.data,'getInt32')||Object.hasOwn(info.data,'setInt32'))return null;
   const size=count*4;
-  if(!Number.isSafeInteger(size)||destinationOffset+size>d.layout.length||sourceOffset+size>s.layout.length)return false;
+  if(!Number.isSafeInteger(size)||destinationOffset+size>d.layout.length||sourceOffset+size>s.layout.length)return null;
   for(const [info,value,start]of[[s,source,sourceOffset],[d,destination,destinationOffset]]){
-    for(let i=0;i<info.layout.narrow.length;i++){const relative=info.layout.narrow[i];if(relative>=start&&relative<start+size)return false;}
+    for(let i=0;i<info.layout.narrow.length;i++){const relative=info.layout.narrow[i];if(relative>=start&&relative<start+size)return null;}
     const names=copyNames(start,count);
     for(let i=0;i<count;i++){
       const relative=start+i*4;
-      if(!directName(value,names[i])||originalSetHas.call(info.pointers,info.offset+relative))return false;
+      if(!directName(value,names[i])||originalSetHas.call(info.pointers,info.offset+relative))return null;
     }
   }
   const from=s.offset+sourceOffset,to=d.offset+destinationOffset;
   try{
     const sourceAddress=dataViewOffset.call(s.data)+from,destinationAddress=dataViewOffset.call(d.data)+to;
-    if(dataViewBuffer.call(s.data)===dataViewBuffer.call(d.data)&&sourceAddress!==destinationAddress&&sourceAddress<destinationAddress+size&&destinationAddress<sourceAddress+size)return false;
+    if(dataViewBuffer.call(s.data)===dataViewBuffer.call(d.data)&&sourceAddress!==destinationAddress&&sourceAddress<destinationAddress+size&&destinationAddress<sourceAddress+size)return null;
     // Base allocations have stable storage; mutable alias-backed records are
     // excluded. Access closures still enforce heap/automatic-frame lifetime.
     for(const info of[s,d]){
       const live=info.access();
-      if(live!==info.backing)return false;
+      if(live!==info.backing)return null;
     }
-  }catch{return false;}
-  for(let i=0;i<size;i+=4)originalDwordWrite.call(d.data,to+i,originalDwordRead.call(s.data,from+i,true),true);
+  }catch{return null;}
+  return [s.data,from,d.data,to,size];
+}
+export function tryCopyNativeHeapRecordDwords(destination,destinationOffset,source,sourceOffset,count){
+  const runs=dwordRuns(destination,destinationOffset,source,sourceOffset,count);if(!runs)return false;
+  const [from,start,to,end,size]=runs;
+  for(let i=0;i<size;i+=4)originalDwordWrite.call(to,end+i,originalDwordRead.call(from,start+i,true),true);
+  return true;
+}
+// The comparison counterpart (BallState::operator== style, first unequal DWORD
+// stops it) for records eligible for the copy above: true or false, or null
+// (nothing read) when they are not eligible. Eligible DWORDs read through the
+// record are exactly these signed words, and reading has no other effect.
+export function tryEqualNativeHeapRecordDwords(left,leftOffset,right,rightOffset,count){
+  const runs=dwordRuns(left,leftOffset,right,rightOffset,count);if(!runs)return null;
+  const [r,rightStart,l,leftStart,size]=runs;
+  for(let i=0;i<size;i+=4)if(originalDwordRead.call(l,leftStart+i,true)!==originalDwordRead.call(r,rightStart+i,true))return false;
   return true;
 }
 

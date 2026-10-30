@@ -73,6 +73,48 @@
    "sha256": "1e7f710bfa6688720d163d97b36e3734cb3c143633d610f0bf3cc765006faa4d"
   },
   {
+   "file": "sit.wav",
+   "voice": "kokoro_af_heart",
+   "text": "Sit.",
+   "sha256": "f80cb240be47dc4734c0d3f5faf14b863ed876cc37b67acafbdce4330a1a879b"
+  },
+  {
+   "file": "hold.wav",
+   "voice": "kokoro_am_michael",
+   "text": "Hold.",
+   "sha256": "28af284021dabc003a6fb8ce008a98c25003938480fc29c8ff6c217f9dfad8d6"
+  },
+  {
+   "file": "speak.wav",
+   "voice": "kokoro_af_heart",
+   "text": "Speak!",
+   "sha256": "282a390e187444f5c7cad976972f020f7b18cd78924e681141a5456619d48a02"
+  },
+  {
+   "file": "beg.wav",
+   "voice": "kokoro_am_michael",
+   "text": "Beg.",
+   "sha256": "c08f277e1fa027cf45f0cf942cdd2a052dd39f1ffe7433d1c9bd6c23aa1a64ce"
+  },
+  {
+   "file": "stay.wav",
+   "voice": "kokoro_af_heart",
+   "text": "Stay.",
+   "sha256": "bae4f907a1bac570fe95a0cb0a8715965b93d5b6aa4a25be809908d503ca18fc"
+  },
+  {
+   "file": "name-jeep.wav",
+   "voice": "kokoro_am_michael",
+   "text": "Jeep!",
+   "sha256": "8fd3a7ec5445473932f446cec457669d0dabf4df7614a77252a8061786dab4a9"
+  },
+  {
+   "file": "name-jeep-sit.wav",
+   "voice": "kokoro_af_heart",
+   "text": "Jeep, sit.",
+   "sha256": "2171d013e9695a11fdec6f605de4b44788835746039011da375a24f02c11a2a3"
+  },
+  {
    "file": "silence.wav",
    "generated": "3 s of digital silence",
    "sha256": "d303811b8c84619667cd0501342f84ec6cbe69f7aa3856dcf52fabda374c92b8"

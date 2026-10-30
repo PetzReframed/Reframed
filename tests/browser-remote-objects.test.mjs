@@ -60,3 +60,12 @@ test('a known method is called again without re-reading the property',()=>{
  assert.equal(r.f(),7);assert.equal(reads,2,'first use: property read plus call');
  assert.equal(r.f(),7);assert.equal(reads,3,'later uses: the call only');
 });
+
+test('a late release keeps a page object the page sent again before the release arrived',()=>{
+ const page=createBrowserRemotePageObjects({nested:()=>null,isServing:()=>false,post:()=>{},awaitEvent:()=>true}),target={id:'canvas'};
+ const first=page.encode(target),again=page.encode(target);assert.equal(first.i,again.i,'one handle per page object');
+ // The worker released its proxy after receiving the first copy; the second was still in flight.
+ page.handle({o:[{d:first.i,n:1}]});assert.equal(page.object(first.i),target,'the in-flight copy keeps the object');
+ page.handle({o:[{d:first.i,n:1}]});assert.throws(()=>page.object(first.i),/Released or unknown page object handle/,'the last release frees it');
+ const fresh=page.encode(target);assert.notEqual(fresh.i,first.i,'a freed object gets a new handle');
+});

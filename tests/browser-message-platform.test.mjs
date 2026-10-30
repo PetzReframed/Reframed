@@ -4,9 +4,9 @@ import {createBrowserMessagePlatform} from '../web/browser-message-platform.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeShellTimer} from '../web/native-shell-timer.js';
 
-function fixture(){
+function fixture(options={}){
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),jobs=new Map(),received=[];let time=0,next=0,point={x:-23,y:47};
- const platform=createBrowserMessagePlatform(memory,{now:()=>time,getCursorPosition:()=>point,schedule:(fn,delay)=>{const id=++next;jobs.set(id,{fn,at:time+delay});return id;},cancel:id=>jobs.delete(id)});
+ const platform=createBrowserMessagePlatform(memory,{now:()=>time,getCursorPosition:()=>point,schedule:(fn,delay)=>{const id=++next;jobs.set(id,{fn,at:time+delay});return id;},cancel:id=>jobs.delete(id),...options});
  const hwnd=platform.createWindow(msg=>received.push(msg)),host=platform.hostServices;
  const run=()=>{const job=[...jobs.entries()].sort((a,b)=>a[1].at-b[1].at)[0];assert.ok(job,'scheduled task');assert.ok(job[1].at<=time,'task is due');jobs.delete(job[0]);job[1].fn();};
  return {memory,platform,hwnd,host,jobs,received,run,advance:ms=>{time+=ms;},position:value=>{point=value;}};
@@ -86,3 +86,16 @@ test('automatic pump consumes WM_QUIT without dispatching a window procedure or 
 
 test('Exit task runs after synchronous WndProc and holds later messages behind exclusive continuation',()=>{const f=fixture(),order=[],request={},raw=new Uint8Array(28);let resume;const closeWindow=f.platform.createWindow(()=>{order.push('wndproc');assert.equal(f.platform.deferCloseContinuation(request,()=>{order.push('close');resume=f.platform.suspend();}),true);assert.equal(f.platform.deferCloseContinuation(request,()=>assert.fail('duplicate')),false);order.push('returned');});f.host.postMessageA(closeWindow,0x111,0,0);f.host.postMessageA(f.hwnd,0x201,0,0);f.run();assert.deepEqual(order,['wndproc','returned']);f.run();assert.deepEqual(order,['wndproc','returned','close']);assert.equal(f.received.length,0);assert.throws(()=>f.host.peekMessageA(raw,null,0,0,0),/save boundary/);assert.throws(()=>f.platform.runCloseContinuation({},()=>{}),/owned close continuation/);f.platform.runCloseContinuation(request,()=>assert.equal(f.host.peekMessageA(raw,null,0,0,0),true));assert.throws(()=>f.host.peekMessageA(raw,null,0,0,0),/save boundary/);f.platform.retireCloseContinuation(request);resume();f.run();assert.equal(f.received[0].message,0x201);});
 test('public close can claim an already queued Exit without starting duplicate work',()=>{const f=fixture(),request={};f.platform.deferCloseContinuation(request,()=>assert.fail('already claimed'));assert.equal(f.platform.pendingCloseContinuation(),request);f.platform.claimCloseContinuation(request);const resume=f.platform.suspend();f.platform.runCloseContinuation(request,()=>{});f.platform.retireCloseContinuation(request);resume();assert.equal(f.jobs.size,0);assert.equal(f.platform.pendingCloseContinuation(),null);});
+
+test('periodic timer keeps its fixed 50 ms schedule and collapses missed expiries into one message',()=>{
+ const f=fixture({periodic:true});f.host.setTimer(f.hwnd,1003,50,null);assert.equal(f.platform.untilDue(),50);
+ f.advance(53);f.run();assert.equal([...f.jobs.values()][0].at,100); // a late delivery does not move later deadlines
+ f.advance(77);assert.equal(f.platform.untilDue(),0);f.run();assert.equal([...f.jobs.values()][0].at,150); // 130: the 100 expiry
+ f.advance(20);f.run();assert.equal(f.received.length,3);assert.equal(f.platform.untilDue(),50);
+ f.advance(1000);f.run();assert.equal(f.received.length,4);assert.equal(f.platform.untilDue(),50); // 1150: expiries 200..1150 are one message; next 1200
+ f.advance(49);assert.equal(f.platform.untilDue(),1);f.advance(1);f.run();assert.equal(f.received.length,5);assert.equal(f.platform.untilDue(),50);
+ f.advance(50);f.run();assert.equal(f.platform.untilDue(),50); // delivered exactly on an expiry: next is one interval later
+ assert.deepEqual(f.received.map(m=>m.message),Array(6).fill(0x113));
+ f.host.postMessageA(f.hwnd,0x867,0,0);assert.equal(f.platform.untilDue(),0);f.run();
+ f.host.killTimer(f.hwnd,1003);assert.equal(f.platform.untilDue(),Infinity);assert.throws(()=>fixture({periodic:1}),/periodic timer option/);f.platform.dispose();
+});

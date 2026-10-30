@@ -17,7 +17,8 @@ export function createBrowserVoiceGame(world,{pets}){
   if(!Array.isArray(resources)||!resources.length)throw TypeError('Voice commands need the original vocabulary resources.');
   const bytes=resources.map(r=>{if(typeof r?.bytes!=='string')throw TypeError('Voice vocabulary resources must be base64 text.');const text=atob(r.bytes);return Uint8Array.from(text,c=>c.charCodeAt(0));});
   const dictionary=buildNativeVoiceDictionary(bytes);summary=nativeVoiceVocabularySummary(dictionary);
-  voice=createNativeVoiceRecognition(world,{dictionary,adoptedName:i=>rows()[i]?.field2??null});
+  // PORT EXTENSION on (owner decision 2026-10-30): keep a command said with a name.
+  voice=createNativeVoiceRecognition(world,{dictionary,adoptedName:i=>rows()[i]?.field2??null,holdCommandsAfterName:true});
   world.nativeVoiceRecognition=voice;return snapshot();
  }
  function disable(){if(world.nativeVoiceRecognition===voice)delete world.nativeVoiceRecognition;voice=null;return snapshot();}
