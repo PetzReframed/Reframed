@@ -19,7 +19,7 @@ import {createNativeToyUse} from './native-toy-use.js';
 // PlayFoleySound 100011e0 that only forwards to 4a8ce0. Statics 669990 = pi and 6699a0 = 2 pi
 // (initializers 4973d0 and 4973f0 copy 5ae008 and 5ae018).
 export const NATIVE_SPRITE_CRAB_SLOTS=Object.freeze([0x264,0x274,0x2e0]);
-const ANY=Object.freeze({address:0x5a79b8}); //Match vtable
+const ANY=Object.freeze({address:0x5a79b8}); //Match vtable; read back from the frame it may be another object of this address, so it is matched by address
 const half=x=>((x-(x>>31))|0)>>1;
 export function createNativeSpriteCrab(world,virtual){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native Sprite_Crab requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native Sprite_Crab requires synchronous ${n}.`);return r;};
@@ -62,7 +62,7 @@ export function createNativeSpriteCrab(world,virtual){
   // rectangle overlaps the crab's sends it into its shell, and it still takes this tick's step.
   // The cursor inside its rectangle does the same and ends the tick.
   const base=createNativeSceneCandidateQuery(world),match=views.record(0x24,16);match.field0=ANY;match.fieldc=0;
-  createNativeSceneCandidateQuery(new Proxy(world,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return(f,t,slot,a)=>{if(t!==ANY)return call('invokeNativeSceneCandidatePredicate',f,t,slot,a);if(slot===0x14)return 1;if(nil(a)||(Number(base.invokeActor(a,0x68))&255))return null;return a;};const x=o[k];return typeof x==='function'?x.bind(world):x;}})).query(world.global66a820,list,match,0);
+  createNativeSceneCandidateQuery(new Proxy(world,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return(f,t,slot,a)=>{if(t?.address!==ANY.address)return call('invokeNativeSceneCandidatePredicate',f,t,slot,a);if(slot===0x14)return 1;if(nil(a)||(Number(base.invokeActor(a,0x68))&255))return null;return a;};const x=o[k];return typeof x==='function'?x.bind(world):x;}})).query(world.global66a820,list,match,0);
   let touched=false;
   for(let i=0;i<(list.field4|0);i++){const sprite=h.readPointer(list.field0,i*4);
    if(!(Number(createNativeGoalTargetTypes(world).invoke(sprite,sprite.execution.field0,0x10))&255))continue;

@@ -102,7 +102,7 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False):
                     if status.get('error'):
                         raise RuntimeError(status['error'])
                     assert status['result']['phase']==2,status
-                    assert status['result']['resourcePackets']==40 and status['result']['scenes']==19,status
+                    assert status['result']['resourcePackets']==43 and status['result']['scenes']==19,status
                     assert status['result']['snowSceneRegistered'] and status['result']['circusRegistered'],status
                     assert status['result']['updates']==update_count,status
                     assert len(status['result']['updateDurationsMilliseconds'])==update_count,status

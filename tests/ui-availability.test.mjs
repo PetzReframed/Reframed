@@ -35,9 +35,15 @@ test('enabled command dispatches original ID and native-disabled command cannot 
 // Run lives in an overlay inside the game frame; the page has no title or Import pet button.
 test('page restrictions guard public toolbar methods before audio or file I/O',async()=>{
  const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:{hidden:['toolbar.import_pet'],disabled:['toolbar.start','toolbar.save_pets','toolbar.close_game']}}),controls=buttons(root);
- assert.deepEqual(controls.map(x=>x.textContent),['Save pets','Close game','Copy error report','Run']);assert.equal(controls.find(x=>x.textContent==='Copy error report').parentElement.hidden,true);assert.equal(root.children[0].children.some(x=>x.tag==='h1'),false);
+ assert.deepEqual(controls.map(x=>x.textContent),['Save pets','Close game','Back up','Restore','Copy error report','Run']);assert.equal(controls.find(x=>x.textContent==='Copy error report').parentElement.hidden,true);assert.equal(root.children[0].children.some(x=>x.tag==='h1'),false);
  const run=controls.find(x=>x.textContent==='Run');assert.equal(run.disabled,true);assert.equal(run.hidden,false);assert.equal(run.parentElement.style.position,'absolute');assert.equal(run.parentElement.style.display,'flex');
  await session.start();await session.importPet({arrayBuffer(){assert.fail('restricted file read');}});await session.savePets();assert.equal(await session.close(),false);assert.equal(session.snapshot().phase,'idle');
+});
+test('Back up and Restore follow toolbar.back_up, toolbar.restore and toolbar; both are available before Run',()=>{
+ const state=config=>{const {root}=dom();mountNativeApplicationPage(root,{uiConfiguration:config});return buttons(root).filter(x=>['Back up','Restore'].includes(x.textContent)).map(x=>[x.textContent,x.dataset.uiControl,x.hidden,x.disabled]);};
+ assert.deepEqual(state({}),[['Back up','toolbar.back_up',false,false],['Restore','toolbar.restore',false,false]]);
+ assert.deepEqual(state({disabled:['toolbar.back_up'],hidden:['toolbar.restore']}),[['Back up','toolbar.back_up',false,true],['Restore','toolbar.restore',true,true]]);
+ assert.deepEqual(state({hidden:['toolbar']}).map(x=>x[2]),[true,true]);
 });
 test('the import menu keys and the toolbar.import_pet alias all restrict page import',async()=>{
  for(const config of [{hidden:['command.61100']},{disabled:['menu.file.import_from.petz_5_pet_pet']},{disabled:['toolbar.import_pet']},{disabled:['toolbar']},{hidden:['menu.file']}]){

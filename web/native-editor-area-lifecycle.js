@@ -16,6 +16,7 @@ import {createNativePetUtilitySprites} from './native-pet-utility-sprites.js';
 import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
 import {createNativeAreaActivation} from './native-area-activation.js';
 import {createNativeAreaRestoredPets} from './native-area-restored-pets.js';
+import {createNativeEditorOpen} from './native-editor-open.js';
 
 // Editor DistributeMice1000f030..1000f15d uses the first Lair for every
 // screened mouse. Its borrowed snapshot and Match occupy the actual0x1c frame.
@@ -70,7 +71,7 @@ export function createNativeEditorAreaLifecycle(world){
     use('updateNativeEditorSelection10011680',a=>createNativeEditorObjectState(world).selection(a),area);use('restoreNativeEditorObjectState1000c980',a=>createNativeEditorObjectState(world).restore(a),area);
     use('showNativeEditorPage1000ff00',(a,page)=>createNativeEditorPage(world).show(a,page),area,area.fielddd4);use('updateNativeEditorBackdrop1000f300',(a,force)=>createNativeEditorBackdrop(world).update(a,force),area,1);
    }else{
-    call('loadNativeEditorScene100101a0',area,0);use('updateNativeEditorBackdrop1000f300',(a,force)=>createNativeEditorBackdrop(world).update(a,force),area,1);use('restoreNativeEditorObjectState1000c980',a=>createNativeEditorObjectState(world).restore(a),area);
+    use('loadNativeEditorScene100101a0',(a,flag)=>createNativeEditorOpen(world).open(a,flag),area,0);use('updateNativeEditorBackdrop1000f300',(a,force)=>createNativeEditorBackdrop(world).update(a,force),area,1);use('restoreNativeEditorObjectState1000c980',a=>createNativeEditorObjectState(world).restore(a),area);
    }
    virtual(heap.readPointer(area,0xcf0),0x300);heap.releaseStackStorage(frame);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(!nil(unpublished))call('freeNativePetConstruction',unpublished);heap.releaseStackStorage(frame);}throw error;}

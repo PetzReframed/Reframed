@@ -5,6 +5,7 @@ import {createNativeAlpoConstruction} from './native-alpo-construction.js';
 import {createNativeAlpoInitialization} from './native-alpo-initialization.js';
 import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
+import {createNativeAlpoPhysics,spurtNativeAlpoFromShelf} from './native-alpo-physics.js';
 import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
 import {createNativeReferenceHeadDestruction} from './native-reference-head-destruction.js';
 import {createNativeBreedLoadInfo} from './native-breed-load-info.js';
@@ -236,7 +237,7 @@ export function createNativeKitchenCabinet(world){
   if(as.field3674!==-1&&low(child(alpo,0x1a8))){slot=nearest(i=>{const c=rows(i);return!nil(c)&&child(c,0x18c,2)===as.field3674;});if(slot!==-1)hostVirtual(as.field3430,0x14,rows(slot),0);}
   if(slot===-1)slot=nearest(i=>nil(rows(i)));
   if(slot===-1){ //"ShelfSprite::MoveAlpoInside() - No available spot" (4098f0 is RET)
-   if(!nil(source)&&low(createNativeSceneCandidateQuery(world).invokeActor(source,0x240)))call('invokeUnknownNativeKitchenCabinetChildVirtual',alpo,as.field0,0x1f0,0x1e,((random()%256)-0x80)|0); //SpurtFromShelf 4a9950
+   if(!nil(source)&&low(createNativeSceneCandidateQuery(world).invokeActor(source,0x240)))spurt(alpo,as.field0,0x1e,((random()%256)-0x80)|0); //the toy's vtable is read before rand
    return 0;}
   use('moveNativeAlpoToHost4cdf00',(m,a,hst,i)=>createNativeSceneMembership(world).moveToArea(m,a,hst,i),world.global66a810,alpo,s.field3430,slot); //Oberon::MoveAlpoToHost 4cdf00
   if(!nil(source)){use('notifyNativeKitchenCabinetEvent4cefd0',(...a)=>createNativeAlpoDestruction(world).notify(...a),1,alpo,source,0);if(low(s.flag3ca4))invoke(actor,s.field0,0x2a4,ints(raw,0x10,20),(random()%2+7)|0,0,100,0,0);}
@@ -244,6 +245,8 @@ export function createNativeKitchenCabinet(world){
   const z=(div(slot,s.field3c90)-s.field3c94+5)|0;child(alpo,0x2cc,z,ints(s.field3ca8,slot*16,16),ints(s.field3cb4,slot*8,8));child(alpo,0x1cc);
   return 1;
  });}));}
+ // +1f0 of the refused toy: every toy root imports SpurtFromShelf 4a9950 (ordinal 6351).
+ function spurt(alpo,table,speed,angle){if(!toyKind(table))return call('invokeUnknownNativeKitchenCabinetChildVirtual',alpo,table,0x1f0,speed,angle);spurtNativeAlpoFromShelf(alpo,speed,angle,(a,t,slot,arg)=>world.invokeNativeKitchenCabinetPhysics===undefined?createNativeAlpoPhysics(world).invoke(a,t,slot,arg):call('invokeNativeKitchenCabinetPhysics',a,t,slot,arg));}
  function hostVirtual(host,slot,...args){const t=host.field0;if(isNativeKitchenCabinetHostTable(t)&&slot===0x14)return moveInside(host,...args);return call('invokeNativeKitchenCabinetHostVirtual',host,t,slot,...args);}
  // Host::InitFillToyz 4c09c0 (Host +24): a toy by name into one fixed cell.
  function fillToy(host,name,selector,slot){const actor=view(host);if(!nil(nativeRuntimeMemoryFor(host.field110)?.readPointer(host.field110,slot*4)))return null;return scratch(actor,0x104,(h,raw)=>{

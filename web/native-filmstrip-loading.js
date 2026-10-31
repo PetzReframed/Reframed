@@ -11,7 +11,10 @@ import { createNativeSpriteLoading } from './native-sprite-loading.js';
 // Filmstrip434c40, shared SPR parse4346d0 and process registry4345d0/4d6840.
 // Cache keys are exact case-sensitive ANSI paths, independent of libraries.
 // Successful entries own copied Sprite data; XMemory is unlocked and destroyed.
-const registries = new WeakMap();
+// The registry is process global662120: it is published as a non-enumerable
+// property, so wrappers of the initialized world (each breed module's
+// registerStartupProvider Proxy, Object.create adapters) reach the same cache.
+const processCache = Symbol('Filmstrip process cache662120');
 const nil = value => value === null || value === 0;
 const fail = name => { throw new Error(`Native filmstrip loading requires ${name}.`); };
 function call(world, name, ...args) {
@@ -57,7 +60,7 @@ function append(world, vector, value) {
   vector.field4 = (index + 1) | 0; entries[index] = null; entries[index] = value;
 }
 export function initializeNativeFilmstripCache(world, memory) {
-  if (registries.has(world)) fail('one process cache initialization');
+  if (world[processCache] !== undefined) fail('one process cache initialization');
   const raw = memory.registerStaticStorage(new Uint8Array(12));
   const cache = vector(memory, raw, 0);
   cache.field0 = null; cache.field4 = 0; cache.field8 = 0;
@@ -66,10 +69,10 @@ export function initializeNativeFilmstripCache(world, memory) {
     if (Object.hasOwn(world, name)) fail(`unclaimed ${name}`);
     Object.defineProperty(world, name, { enumerable: true, get: () => cache[field], set: value => { cache[field] = value; } });
   }
-  registries.set(world, cache); return cache;
+  Object.defineProperty(world, processCache, { value: cache }); return cache;
 }
 export function getNativeFilmstripCache(world) {
-  const cache = registries.get(world); if (!cache) fail('explicit process cache initialization'); return cache;
+  const cache = world[processCache]; if (!cache) fail('explicit process cache initialization'); return cache;
 }
 function ansi(value) {
   if (typeof value === 'string') {

@@ -1,4 +1,4 @@
-import {nativeRuntimeMemoryFor,nativeRuntimeSpan} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeSpan,nativeRuntimeByteDataView} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativeGenomeValues,nativeGenomeValueAt,createNativeGenomeStartup} from './native-genome-startup.js';
 import {getNativeGoalRegistry} from './native-behavior-registry.js';
@@ -10,7 +10,9 @@ export function createNativePersonalityWillingness(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native personality willingness requires ${name}.`);const value=world[name](...args);if(value?.then)throw Error(`Native personality willingness requires synchronous ${name}.`);return value;};
  const nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0;
  const pointer=(owner,offset)=>{const heap=nativeRuntimeMemoryFor(owner);return heap?heap.readPointer(owner,offset):owner[`field${offset.toString(16)}`];};
- const scalar=(owner,offset,word=false)=>{const heap=nativeRuntimeMemoryFor(owner);if(!heap)return owner[`field${offset.toString(16)}`];const b=heap.bytes(owner),v=new DataView(b.buffer,b.byteOffset,b.byteLength);return word?v.getUint16(offset,true):v.getInt32(offset,true);};
+ // A DataView over the owning heap's bytes(owner), reused per allocation or
+ // registered view instead of one per read.
+ const scalar=(owner,offset,word=false)=>{const v=nativeRuntimeByteDataView(owner);if(v===null)return owner[`field${offset.toString(16)}`];return word?v.getUint16(offset,true):v.getInt32(offset,true);};
  const at=(raw,index,stride)=>{const heap=nativeRuntimeMemoryFor(raw);if(!heap)return raw[index];return createNativeHeapRecordViews(heap,raw).record(index*stride,stride);};
  const integerAt=(raw,index)=>scalar(raw,index*4);
  // The span of a live base allocation of a heap whose methods are its own, or

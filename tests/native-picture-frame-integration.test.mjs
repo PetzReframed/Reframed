@@ -3,6 +3,7 @@ import {createNativeBreedLoadInfo,nativeLoadInfoRows} from '../web/native-breed-
 import {createNativeAdoptionStarterToyInitialization} from '../web/native-adoption-starter-toy-initialization.js';
 import {createNativeOptionStorage} from '../web/native-option-storage.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
+import {loadNativeFamilyRoomToyPacket} from './native-family-room-toy-packet.js';
 import {runAlley} from './native-lnz-heap.test.mjs';
 import {createNativeFamilyRoomToyResourcesFromPayload} from '../web/native-family-room-toy-resources.js';
 import {createNativeFamilyRoomToyConstruction} from '../web/native-family-room-toy-construction.js';
@@ -13,7 +14,7 @@ import {createNativeTextureBitmap} from '../web/native-texture-bitmap.js';
 import {createNativeFamilyRoomToyPhases} from '../web/native-family-room-toy-phases.js';
 import {createNativeAlpoDrawPoint} from '../web/native-alpo-draw-point.js';
 import {createNativeFamilyRoomPictureFrame} from '../web/native-family-room-picture-frame.js';
-const r=spawnSync('.venv/Scripts/python.exe',['-c','import json;from petz.import_assets import load_project_assets;from petz.native_family_room_toy_resources import native_family_room_toy_resource_packet;print(json.dumps(native_family_room_toy_resource_packet(load_project_assets())))'],{encoding:'utf8',maxBuffer:64*1024*1024});assert.equal(r.status,0,r.stderr);const payload=JSON.parse(r.stdout);
+const payload=loadNativeFamilyRoomToyPacket();
 test('original PictureFrame completes descriptor assets settings and fallback bitmap through InitToy',async context=>{
  await runAlley(context,'active',true,async({world,heap,provider,libraries})=>{
   const resources=await createNativeFamilyRoomToyResourcesFromPayload({payload,moduleRegistry:provider.moduleRegistry}),automatic=[];world.getNativeStarterToyAssetsScratch=(_actor,n)=>{const raw=heap.registerStackStorage(new Uint8Array(n).fill(0xa5));automatic.push(raw);return raw;};world.getNativePictureFrameStackBytes=(_actor,n)=>new Uint8Array(n).fill(0xa5);world.getNativePictureFrameBitmapStackBytes=(_actor,n)=>new Uint8Array(n).fill(0xa5);

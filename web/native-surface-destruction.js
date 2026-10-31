@@ -2,6 +2,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeRawMemory} from './native-raw-memory.js';
 import {createNativeMemoryDestruction} from './native-memory-destruction.js';
+import {isNativeEditorDrawPortTable} from './native-editor-area-construction.js';
 
 // Surface464250/464290 and GDI owner43d890. Both normal and native-exception
 // cleanup destroy the eight vectors in reverse construction order. Deleting
@@ -45,8 +46,9 @@ export function createNativeSurfaceDestruction(world){
    releasePlatform(s);vectors();s.field0={address:0x5a8a84};
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(vectorsPending)vectors();s.field0={address:0x5a8a84};}throw error;}
  }
+ // The Editor.env XDrawPort subclass +0 is1000c710: ~XDrawPort464290, then PetzDelete.
  function invokeVirtual(value,table,slot,flags){
-  if(table?.address!==0x5aa34c||slot!==0)return call('invokeUnknownNativeRendererSurfaceVirtual',value,table,slot,flags);
+  if((table?.address!==0x5aa34c&&!isNativeEditorDrawPortTable(table))||slot!==0)return call('invokeUnknownNativeRendererSurfaceVirtual',value,table,slot,flags);
   destroy(value);if(flags&1)call('freeNativePetConstruction',value);return value;
  }
  return{destroy,invoke:invokeVirtual,hostServices:{invokeNativeRendererSurfaceVirtual:invokeVirtual}};

@@ -12,6 +12,14 @@ import {createNativeSnowSceneResourcesFromPayload} from '../web/native-snow-scen
 import {createNativeSnowSceneInitialization} from '../web/native-snow-scene-initialization.js';
 import {createNativeHauntedMansionResourcesFromPayload} from '../web/native-haunted-mansion-resources.js';
 import {createNativeHauntedMansionInitialization} from '../web/native-haunted-mansion-initialization.js';
+import {createNativeBeachResourcesFromPayload} from '../web/native-beach-resources.js';
+import {createNativeBeachInitialization} from '../web/native-beach-initialization.js';
+import {createNativeSouthSeasResourcesFromPayload} from '../web/native-south-seas-resources.js';
+import {createNativeSouthSeasInitialization} from '../web/native-south-seas-initialization.js';
+import {createNativeSalonResourcesFromPayload} from '../web/native-salon-resources.js';
+import {createNativeSalonInitialization} from '../web/native-salon-initialization.js';
+import {createNativeCircusResourcesFromPayload} from '../web/native-circus-resources.js';
+import {createNativeCircusAreaInitialization} from '../web/native-circus-area-initialization.js';
 import {createNativeFamilyRoomToyResourcesFromPayload} from '../web/native-family-room-toy-resources.js';
 import {createNativeFamilyRoomToyFactory} from '../web/native-family-room-toy-factory.js';
 import {createNativeFamilyRoomToyModulePlatform,createNativeStarterToyModulePlatform} from '../web/native-starter-toy-module-platform.js';
@@ -32,6 +40,10 @@ const SCENES={
  backYard:{name:'Back Yard',packet:'native_back_yard_resources import native_back_yard_resource_packet as packet',resources:createNativeBackYardResourcesFromPayload,initialization:createNativeBackYardInitialization},
  snowScene:{name:'Snow Scene',packet:'native_snow_scene_resources import native_snow_scene_resource_packet as packet',resources:createNativeSnowSceneResourcesFromPayload,initialization:createNativeSnowSceneInitialization},
  hauntedMansion:{name:'Haunted Mansion',packet:'native_haunted_mansion_resources import native_haunted_mansion_resource_packet as packet',resources:createNativeHauntedMansionResourcesFromPayload,initialization:createNativeHauntedMansionInitialization},
+ beach:{name:'Beach',packet:'native_beach_resources import native_beach_resource_packet as packet',resources:createNativeBeachResourcesFromPayload,initialization:createNativeBeachInitialization},
+ southSeas:{name:'South Seas',packet:'native_south_seas_resources import native_south_seas_resource_packet as packet',resources:createNativeSouthSeasResourcesFromPayload,initialization:createNativeSouthSeasInitialization},
+ salon:{name:'Salon',packet:'native_salon_resources import native_salon_resource_packet as packet',resources:createNativeSalonResourcesFromPayload,initialization:createNativeSalonInitialization},
+ circus:{name:'Circus',packet:'native_circus_resources import native_circus_resource_packet as packet',resources:createNativeCircusResourcesFromPayload,initialization:createNativeCircusAreaInitialization},
 };
 const productionStackNames=[...new Set([...readFileSync(new URL('../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/world\.getNative(\w+)StackBytes=/g)].map(m=>m[1]))];
 const ansi=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));

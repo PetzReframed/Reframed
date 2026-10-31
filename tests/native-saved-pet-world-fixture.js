@@ -35,7 +35,38 @@ import {createNativeBannerGlobals} from '../web/native-banner-globals.js';
 
 import {createBrowserPerformanceCounter} from '../web/browser-system-time.js';
 import {createBrowserUuidPlatform} from '../web/browser-uuid-platform.js';
-export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat,assert,digest,audio,tickCount=55,createDisplayContext=null,createWindowHandle=null,writable=false,inspectSavedBytes=null,afterLiveTicks=null,beforeCompanionAdmission=null,familyMode=1,launchDay=null,companion=null,observeAllocation=null,petName='Pouncer',definitionPath='\\Resource\\Catz\\B+W Shorthair.cat'}){
+import {readFileSync} from 'node:fs';
+import {createNativeMouseResourcesFromPayload} from '../web/native-mouse-resources.js';
+import {createNativeWorldControllerConstruction} from '../web/native-world-controller-construction.js';
+import {createNativeApplicationWorldInitialization} from '../web/native-application-world-initialization.js';
+import {createNativeBannerSpriteConstruction} from '../web/native-banner-sprite-construction.js';
+import {createNativeAlpoIdAllocation} from '../web/native-alpo-id-allocation.js';
+
+// Opt-in (mice): the end of production startup before any pet is admitted.
+// Oberon (4ccac0) builds the global banner (4b3d10/4b3f10); then world
+// initialization (4f21e0) builds the world controller's five MouseSprites (two
+// Mice, three Cockroaches; 4cab10/4cb110, IDs 1000+10i) into the current Area,
+// the Family Room, and activates their state machines (+20(1)) through its own
+// body. Oberon itself, the behavior registry (50bc70) and the Host-saving
+// enumeration (4c9720) stay the fixture's own startup.
+async function installStartupMice({world,heap,provider,source}){
+ await createNativeMouseResourcesFromPayload({payload:source.mouse,moduleRegistry:provider.moduleRegistry});
+ // Production's automatic-stack providers (each takes its size last).
+ const application=readFileSync(new URL('../web/browser-native-application.js',import.meta.url),'utf8');
+ for(const name of new Set([...[...application.matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1))),...[...application.matchAll(/getNative(\w+)StackBytes[=:]/g)].map(m=>m[1])]))world[`getNative${name}StackBytes`]??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
+ world.getNativeApplicationWorldStackBytes??=n=>new Uint8Array(n).fill(0xa5);
+ if(world.global66a240===null||world.global66a240===undefined){const raw=world.allocateNativePetConstruction(0x3ec4);heap.bytes(raw).fill(0);const banners=createNativeBannerSpriteConstruction(world);world.global66a240=banners.construct(raw,1);banners.initialize(world.global66a240,createNativeAlpoIdAllocation(null,world).getUniqueId(1000));}
+ const controllers=createNativeWorldControllerConstruction(world),controller=heap.registerStaticStorage(new Uint8Array(4));
+ if(world.global66a7c0===undefined)controllers.initializeStatic(heap.registerStaticStorage(new Uint8Array(12)));controllers.construct(controller);
+ const own=['50bc70','4ccac0','4c9720'];for(const address of own)world[`nativeApplicationInitialize${address}`]=()=>{};
+ try{createNativeApplicationWorldInitialization(world).initialize(controller);}finally{for(const address of own)delete world[`nativeApplicationInitialize${address}`];}
+ // The Family Room fixture also routes Area virtuals through the Adoption lifecycle
+ // (invokeNativeAreaActivationVirtual), which production does not install. With
+ // Mice the production routes are needed: RealExitArea (4af3c0) sends each Mouse
+ // to ResetMouse (+468), and Area entry's mouse distribution (4af9b0) to Lair Host +14.
+ delete world.invokeNativeAreaActivationVirtual;
+}
+export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat,assert,digest,audio,tickCount=55,createDisplayContext=null,createWindowHandle=null,writable=false,inspectSavedBytes=null,afterLiveTicks=null,beforeCompanionAdmission=null,familyMode=1,launchDay=null,companion=null,observeAllocation=null,mice=false,petName='Pouncer',definitionPath='\\Resource\\Catz\\B+W Shorthair.cat'}){
  const publications=[],original=savedBytes.slice();let result;
  await runNativeFamilyRoomFixture({source,inputs:source,assert,digest,mode:familyMode,installAudioPlatform:audio.install,observeAllocation,createWindowHandle,createDisplayContext:publish=>{const display=createDisplayContext??(observe=>({canvas:{width:640,height:480},createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData:observe}));return display((image,x,y)=>{publications.push({visible:image.data.some((v,i)=>i%4!==3&&v!==0),x,y});publish(image);});},afterEnter:async({world,heap,provider,libraries,shell,petRegistry,names,actor:alley,area,surface,scratchFrames})=>{
   // Caller-owned getNative*Scratch frames (for example Nursery installation) end with the outer fixture.
@@ -98,6 +129,7 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
    createNativeWorldUpdate(shell,world).updateAdmission();
    assert.equal(shell.field348,0);assert.ok(shell.field370>=40&&shell.field370<=180);
   };
+  if(mice)await installStartupMice({world,heap,provider,source});
   admit();
   const registry=world.global66a810,actors=heap.pointerWords(registry.field4c).slice(0,registry.field50),loaded=actors.find(a=>a?.execution?.field0===factory.tables.root&&a.execution.field4b64===info);
   assert.ok(loaded);assert.equal(loaded.execution.flag490e,writable?0:1);assert.equal(loaded.execution.field39a8&0x200,writable?0:0x200);assert.equal(info.field5bb88,genome);assert.equal(info.field5bbb4,ancestry);assert.equal(info.field5bb7c,relationships);assert.equal(info.field5bb80,attitudes);assert.deepEqual(heap.bytes(ancestry,0x1c,16),guid);

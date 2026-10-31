@@ -16,6 +16,7 @@ import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-run
 // RunUpdate 10001890; sink RunClicks is AlpoSprite 4a7070 and RunUpdate
 // 10001ed0; +4 is AlpoSprite::RunAlways 4a7500 for both. Root +74: window
 // 100019f0 forwards to AlpoSprite::Draw 4ac7e0; sink Draw 100022a0.
+const KNIGHT_CHILDREN=['knightarm','knightarmhead','knighthead','knightblue','knightrock','knightpaper','knightscissor','knightred','knightscoreboard'];
 export function createNativeKitchenPropPhases(world,updateScenePhase){
  const call=(name,...args)=>{const fn=world[name];if(typeof fn!=='function')throw Error(`Native Kitchen prop phases require ${name}.`);const result=fn.call(world,...args);if(result?.then)throw Error(`Native Kitchen prop phases require synchronous ${name}.`);return result;};
  const frames=createNativeFilmstripFrames(world),playback=createNativeFilmstripPlayback(world),nil=x=>x===null||x===0;
@@ -104,6 +105,8 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
   if(slot===0&&kind==='westposter')return nativeScenePropModule(kind).factory(world).clicks(actor);
   if(slot===0&&kind==='westdoor')return nativeScenePropModule(kind).factory(world).doorClicks(actor,a=>world.runNativeKitchenPropBaseInput!==undefined?call('runNativeKitchenPropBaseInput',a,updateScenePhase):createNativeAlpoUpdatePhases(a,world,updateScenePhase,virtual).runInputPhase());
   if(slot===0&&kind==='circuspump')return nativeScenePropModule(kind).factory(world).clicks(actor);
+  if(slot===0&&(kind==='knightrock'||kind==='knightpaper'||kind==='knightscissor'))return nativeScenePropModule(kind).factory(world).clicks(actor,a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,virtual).runInputPhase()); //Mr Knight 58c830/58cb80/58cef0
+  if(slot===0&&(kind==='ocbutton'||kind==='ocselector'))return nativeScenePropModule(kind).factory(world).clicks(actor,a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,virtual).runInputPhase()); //obstacle course 585080/585650
   if(slot===0)return kind==='window'?windowClicks(actor):createNativeAlpoUpdatePhases(actor,world,updateScenePhase,virtual).runInputPhase();
   if(slot===4)return createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();
   if(slot===8&&kind==='snowground'){yield* base(actor);return;} //EXE Sprite_Snow Host+8 inherits Alpo Update
@@ -138,6 +141,12 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
   if(slot===8&&kind==='prairiedoggame'){yield* base(actor);return;} //MG_PrarieDog Host+8 inherits AlpoSprite4a7670; Area dispatches324 separately.
   if(slot===8&&['prairiedogtile','prairiedogcompetitor','prairiedogaway','prairiedoggopher','prairiedoggrid'].includes(kind))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,table,base);
   if(slot===8&&kind==='scarabcrunchgame'){yield* base(actor);return;} //MG_ScarabCrunchy Host+8 inherits AlpoSprite4a7670; Area dispatches324 separately.
+  if(slot===8&&kind==='bonezgame'){yield* base(actor);return;} //MG_MrBonez Host+8 inherits AlpoSprite4a7670; Area dispatches324 separately.
+  if(slot===8&&['bonezbonez','boneztile','boneznote'].includes(kind))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,table,base); //native-mini-game-mr-bonez-children.js
+  if(slot===8&&kind==='knightgame'){yield* base(actor);return;} //MG_MrKnight Host+8 inherits AlpoSprite4a7670; Area dispatches324 separately.
+  if(slot===8&&KNIGHT_CHILDREN.includes(kind))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,table,base); //native-mini-game-mr-knight-children.js 58bd00
+  if(slot===8&&kind==='ocgame'){yield* base(actor);return;} //MG_ObstacleCourse Host+8 inherits AlpoSprite4a7670; Area dispatches324 separately.
+  if(slot===8&&kind.startsWith('oc'))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,table,base); //native-mini-game-obstacle-course-children.js
   if(slot===8&&['scarabcobra','scarabscarab','scarabbutton','scarabbackground','scarabdisplay','scarabsmoke','scarabvase'].includes(kind))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,table,base); //native-mini-game-scarab-crunch-children.js
   if(slot===8&&kind==='legacysnowflake')return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,base);
   if(slot===8&&['westprop','westdoor','westposter','westpump','westhandle','westtrough','westwater','westgopher','westhummingbird','feederbird','minigamesmoke'].includes(kind))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,base,kind);
@@ -150,7 +159,8 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
  const invokeHost=(...args)=>runNativeSynchronousTask(invokeHostTask(...args));
  // Root +74 and the shared draw-region slots.
  function invoke(actor,table,slot,...args){const kind=nativeKitchenPropKind(table);if(!kind)return call('invokeUnknownNativeKitchenPropDrawingVirtual',actor,table,slot,...args);actor=owner(actor,kind);const drawing=createNativeToyDrawing(world);
-  if(slot===0x74&&['prairiedoggame','prairiedogtile','prairiedogcompetitor','prairiedogaway','prairiedoggopher','prairiedoggrid','scarabcrunchgame','scarabcobra','scarabscarab','scarabbutton','scarabbackground','scarabdisplay','scarabsmoke','scarabvase'].includes(kind))return nativeScenePropModule(kind).factory(world).invoke(actor,table,slot,...args);
+  if(slot===0x74&&['prairiedoggame','prairiedogtile','prairiedogcompetitor','prairiedogaway','prairiedoggopher','prairiedoggrid','scarabcrunchgame','scarabcobra','scarabscarab','scarabbutton','scarabbackground','scarabdisplay','scarabsmoke','scarabvase','bonezgame','bonezbonez','boneztile','boneznote','knightgame',...KNIGHT_CHILDREN].includes(kind))return nativeScenePropModule(kind).factory(world).invoke(actor,table,slot,...args);
+  if(slot===0x74&&kind.startsWith('oc'))return nativeScenePropModule(kind).factory(world).invoke(actor,table,slot,...args); //obstacle course game and children
   if(slot===0x74&&['legacysnowflake','westprop','westdoor','westposter','westpump','westhandle','westtrough','westwater','westgopher','westhummingbird','feederbird','minigamesmoke'].includes(kind))return nativeScenePropModule(kind).factory(world).invoke(actor,table,slot,...args);
   if(slot===0x74&&kind==='snowground')return; //4cfdc0 RET16: invisible ground
   if(slot===0x74&&(kind==='circusprop'||kind==='circusart'))return drawing.drawAlpo(actor,...args); //Circus props inherit4ac7e0

@@ -28,6 +28,19 @@ const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isAr
 // A backup names each file by its game-relative path; only one Resource\Area
 // component is accepted, so no entry can leave the playscene folder.
 function backupName(path){const name=typeof path==='string'&&path.startsWith(PREFIX)?path.slice(PREFIX.length):null;try{filename(name);}catch{throw Error('Playscene backup paths must be Resource\\Area\\<name>.env.');}return name;}
+// Checks a backup's playscene entries and their bytes before anything is
+// written; also used by the player backup (browser-player-backup.js).
+export async function browserPlaysceneBackupEntries(list,files){
+ if(!Array.isArray(list))throw Error('Playscene backup has missing or malformed entries.');
+ const entries=[],keys=new Set();
+ for(const entry of list){
+  if(!exactKeys(entry,['id','path','size','ctime','mtime'])||!hash(entry.id)||!files.has(entry.id))throw Error('Playscene backup has missing or malformed entries.');
+  const name=backupName(entry.path),key=filename(name),bytes=files.get(entry.id);if(keys.has(key))throw Error('Playscene backup has duplicate filenames.');keys.add(key);
+  if(bytes.length!==entry.size)throw Error('Playscene backup size mismatch.');playscene(bytes);if(await digest(bytes)!==entry.id)throw Error('Playscene backup checksum mismatch.');
+  entries.push({key,name,id:entry.id,bytes:bytes.slice(),stat:timestamps(entry)});
+ }
+ return entries;
+}
 export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_DATABASE,indexedDB=globalThis.indexedDB}={}){
  if(!indexedDB||typeof name!=='string'||!name)throw Error('Playscene storage requires IndexedDB and a database name.');
  const db=await new Promise((resolve,reject)=>{const request=indexedDB.open(name,1);let failed=false;
@@ -70,21 +83,19 @@ export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_
   if(closed)throw Error('Playscene storage is closed.');
   const {decodeFileBackup}=await import('./browser-file-backup.js'),{manifest,files}=await decodeFileBackup(file);
   if(!exactKeys(manifest,['format','version','playscenes'])||manifest.format!==BROWSER_PLAYSCENE_BACKUP_FORMAT||manifest.version!==BROWSER_PLAYSCENE_BACKUP_VERSION||!Array.isArray(manifest.playscenes))throw Error('Unsupported or malformed playscene backup manifest.');
-  const entries=[],keys=new Set(),used=new Set();
-  for(const entry of manifest.playscenes){
-   if(!exactKeys(entry,['id','path','size','ctime','mtime'])||!hash(entry.id)||!files.has(entry.id))throw Error('Playscene backup has missing or malformed entries.');
-   const name=backupName(entry.path),key=filename(name),bytes=files.get(entry.id);if(keys.has(key))throw Error('Playscene backup has duplicate filenames.');keys.add(key);used.add(entry.id);
-   if(bytes.length!==entry.size)throw Error('Playscene backup size mismatch.');playscene(bytes);if(await digest(bytes)!==entry.id)throw Error('Playscene backup checksum mismatch.');
-   entries.push({key,name,id:entry.id,bytes:bytes.slice(),stat:timestamps(entry)});
-  }
-  if(used.size!==files.size)throw Error('Playscene backup has extra file entries.');
+  const entries=await browserPlaysceneBackupEntries(manifest.playscenes,files);
+  if(new Set(entries.map(e=>e.id)).size!==files.size)throw Error('Playscene backup has extra file entries.');
+  return restoreFiles(entries);
+ }
+ // Adds every checked entry whose name is not stored yet, in one transaction.
+ function restoreFiles(entries){
   return transaction('readwrite',(store,done,observe)=>{let index=0,imported=0,duplicates=0,kept=0;
    const next=()=>{if(index===entries.length){done({imported,duplicates,kept,total:entries.length});return;}const entry=entries[index++];
     observe(store.index('key').get(entry.key),previous=>{if(previous===undefined){store.put(entry);imported++;}else if(record(previous).id===entry.id)duplicates++;else kept++;next();});};
    next();
   });
  }
- return{loadFiles,commit,exportBackup,restoreBackup,close};
+ return{loadFiles,commit,exportBackup,restoreBackup,restoreFiles,close};
 }
 // Startup restore and the Editor's ofstream close. Stored playscenes enter the
 // virtual Resource\Area folder before native startup, after the shipped

@@ -19,6 +19,9 @@ const buffers = new WeakMap(), registeredFallback = new WeakMap();
 // mark-compact traced to a fixpoint (pauses of 0.24 to 1.8 s in a 700-update
 // browser run). A value that cannot take the field keeps a WeakMap entry.
 class RegisteredTarget { constructor(value) { return value; } }
+// Set once a value is registered in registeredFallback; until then a lookup
+// there finds nothing, so it is skipped.
+let registeredFallbackUsed = false;
 // A registered value also has a slot for the DataView nativeByteDataView
 // keeps for it and one for its attachments (nativeRuntimeAttachments),
 // declared with the record so every registered value takes the same fields.
@@ -28,12 +31,12 @@ class Registered extends RegisteredTarget {
   static data(value) { return typeof value === 'object' && value !== null && #data in value ? value.#data : undefined; }
   static setData(value, data) { if (!(#data in value)) return false; value.#data = data; return true; }
   static attachments(value) { return (typeof value === 'object' ? value !== null : typeof value === 'function') && #attached in value ? value.#attached ??= Object.create(null) : null; }
-  static get(value) { return (typeof value === 'object' ? value !== null : typeof value === 'function') && #record in value ? value.#record : registeredFallback.get(value); }
+  static get(value) { return (typeof value === 'object' ? value !== null : typeof value === 'function') && #record in value ? value.#record : registeredFallbackUsed ? registeredFallback.get(value) : undefined; }
   static has(value) { return Registered.get(value) !== undefined; }
   static set(value, record) {
     if (#record in value) value.#record = record;
     else if (registeredFallback.has(value)) registeredFallback.set(value, record);
-    else try { new Registered(value, record); } catch { registeredFallback.set(value, record); }
+    else try { new Registered(value, record); } catch { registeredFallbackUsed = true; registeredFallback.set(value, record); }
   }
 }
 const registered = Registered;

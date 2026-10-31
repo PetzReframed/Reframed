@@ -1,4 +1,4 @@
-import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor, nativeRuntimeSpan} from './native-runtime-memory.js';
 import {createNativeActorStorage, createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeScriptSpriteConstruction, NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES as T} from './native-script-sprite-construction.js';
 import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
@@ -72,6 +72,20 @@ export function createNativeScriptSpriteClone(world) {
   const links = createNativeReferenceLink(scoped), retained = createNativeRetainedVector(scoped);
   function read(raw, offset) { const b = memory(raw).bytes(raw, offset, 4); return new DataView(b.buffer, b.byteOffset, 4).getInt32(0, true); }
   function write(raw, offset, value) { const b = memory(raw).bytes(raw, offset, 4); new DataView(b.buffer, b.byteOffset, 4).setInt32(0, value, true); }
+  // copy()'s 0xba9-DWORD loop as one block copy, when both values are live,
+  // read through their heaps' own byte access (nativeRuntimeSpan), hold every
+  // DWORD the loop reads or writes, and the two ranges do not overlap. The
+  // loop calls nothing else and none of its accesses could fail, and a
+  // forward copy between separate ranges stores the same bytes. Otherwise
+  // false, and the loop runs with its checks and failure order.
+  function copyBlock(destination, source) {
+    const to = nativeRuntimeSpan(destination), from = nativeRuntimeSpan(source), end = 0x1cc + 0xba9 * 4;
+    if (to === null || from === null || to.length < end || from.length < end) return false;
+    const target = to.bytes.byteOffset + to.offset + 0x1cc, start = from.bytes.byteOffset + from.offset + 0x1cc;
+    if (to.bytes.buffer === from.bytes.buffer && target < start + 0xba9 * 4 && start < target + 0xba9 * 4) return false;
+    to.bytes.set(from.bytes.subarray(from.offset + 0x1cc, from.offset + end), to.offset + 0x1cc);
+    return true;
+  }
   function copyRows(destination, source, count, width) {
     for (let i = 0; i < count; i++) for (const part of width === 16 ? [0, 8, 4, 12] : [0]) {
       const value = read(source, i * width + part); write(destination, i * width + part, value);
@@ -128,7 +142,7 @@ export function createNativeScriptSpriteClone(world) {
     memory(destination); memory(source);
     copySprite(destination, source);
     // REP MOVSD is a forward DWORD copy, including overlapping backing.
-    for (let i = 0; i < 0xba9; i++) write(destination, 0x1cc + i * 4, read(source, 0x1cc + i * 4));
+    if (!copyBlock(destination, source)) for (let i = 0; i < 0xba9; i++) write(destination, 0x1cc + i * 4, read(source, 0x1cc + i * 4));
     const d = destination.execution, s = source.execution;
     assignBallz(d.field3074, s.field3080);
     copyNativeBallStateRaw(d, 0x3084, s, 0x3084, scoped);

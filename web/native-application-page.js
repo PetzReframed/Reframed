@@ -18,6 +18,12 @@ import {createBrowserPicturePicker} from './browser-picture-picker.js';
 // transport events, then startup phases) replaces it until the first update.
 // File > Import From > Petz 5 Pet (.pet)... asks this page to pick the file.
 // WinHelpA (Help > Help... and the dialogs' Help buttons) asks this page to show its help viewer.
+// Back up and Restore (port additions) move every stored pet and Editor
+// playscene through one ZIP (browser-player-backup.js, loaded on first use).
+// The original reads its pet and playscene folders only at startup, and a
+// running game's own later saves would conflict with restored names, so
+// Restore runs only while no game runs: before Run, or after Close game.
+const BACKUP_PHASES=['idle','playing','stopped','closed'],RESTORE_PHASES=['idle','closed'];
 export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=null}={}){
  const availability=createUiAvailability(uiConfiguration);
  const doc=root.ownerDocument,view=doc.defaultView;if(!doc||!view)throw Error('Game page requires a DOM owner.');
@@ -25,6 +31,9 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  fileInput.type='file';fileInput.accept='.pet';fileInput.hidden=true;
  closeButton.type='button';closeButton.textContent='Close game';closeButton.hidden=true;
  save.type='button';save.textContent='Save pets';save.hidden=true;
+ const backUp=doc.createElement('button'),restore=doc.createElement('button');
+ backUp.type='button';backUp.textContent='Back up';backUp.title='Download one file with every pet and playscene saved in this browser.';
+ restore.type='button';restore.textContent='Restore';restore.title='Add the pets and playscenes of a backup file; stored ones with the same name are kept. Available before Run or after Close game.';
  start.type='button';start.textContent='Run';progress.setAttribute('role','status');progress.setAttribute('aria-live','polite');progress.hidden=true;status.textContent='Development build. Gameplay is incomplete. Use Save pets to keep changes in this browser.';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  // Native scene maps and backdrop coordinates cover1024x768. Keep that logical
  // desktop fixed; the outer viewport scrolls when the browser is narrower.
@@ -36,7 +45,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const errorPanel=doc.createElement('section'),copyError=doc.createElement('button'),copyStatus=doc.createElement('span'),errorDetails=doc.createElement('details'),errorSummary=doc.createElement('summary'),errorText=doc.createElement('textarea');
  errorPanel.hidden=true;errorPanel.setAttribute('aria-label','Game error report');copyError.type='button';copyError.textContent='Copy error report';copyStatus.setAttribute('role','status');copyStatus.style.marginLeft='8px';errorSummary.textContent='Error details';errorText.readOnly=true;errorText.rows=10;errorText.setAttribute('aria-label','Error report');Object.assign(errorText.style,{width:'100%',boxSizing:'border-box',font:'12px monospace'});errorPanel.style.marginBottom='12px';errorText.addEventListener('click',()=>errorText.select());errorDetails.append(errorSummary,errorText);errorPanel.append(copyError,copyStatus,errorDetails);
  copyError.addEventListener('click',async()=>{try{if(typeof view.navigator.clipboard?.writeText!=='function')throw Error('Clipboard unavailable');await view.navigator.clipboard.writeText(errorText.value);copyStatus.textContent='Copied.';}catch{errorDetails.open=true;errorText.focus();errorText.select();copyStatus.textContent='Press Ctrl+C to copy the selected report.';}});
- page.append(save,closeButton,fileInput,status,errorPanel,viewport);root.replaceChildren(page);
+ page.append(save,closeButton,backUp,restore,fileInput,status,errorPanel,viewport);root.replaceChildren(page);
  let started=false;
  const helpViewer=createBrowserHelpViewer({container:workspace,load:async()=>{const r=await view.fetch('/api/native-help');if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();}});
  // Options > Frame Rate (port setting): the player's choice, else PETZ_FPS.
@@ -85,6 +94,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   availability.apply(start,'toolbar.start',{hidden:phase!=='idle',disabled:phase!=='idle'||importing});
   availability.apply(save,'toolbar.save_pets',{hidden:!started,disabled:phase!=='playing'||saving||importing});
   availability.apply(closeButton,'toolbar.close_game',{hidden:!started,disabled:!['playing','stopped'].includes(phase)||saving||importing});
+  availability.apply(backUp,'toolbar.back_up',{disabled:!BACKUP_PHASES.includes(phase)||saving||importing});
+  availability.apply(restore,'toolbar.restore',{disabled:!RESTORE_PHASES.includes(phase)||saving||importing});
   overlay.style.display=start.hidden&&progress.hidden?'none':'flex';
  }
  // Startup phases sit at the bottom of the game area so the original splash
@@ -141,7 +152,34 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   catch(reason){status.hidden=false;status.setAttribute('role','alert');status.textContent=reason.message.includes('conflicts')?'A pet with that filename is already stored. Import a different filename to keep both.':'This pet could not be imported. Existing pets are unchanged.';return false;}
   finally{importing=false;controls();fileInput.value='';}
  }
+ // Each transfer opens its own store connections: before Run and after Close
+ // game the page holds none. importing also blocks Run, saving and closing.
+ async function playerBackup(work){
+  importing=true;controls();let pets=null,playscenes=null;
+  try{const [backup,scenes]=await Promise.all([import('./browser-player-backup.js'),import('./browser-native-playscene-storage.js')]);pets=await openBrowserNativePetStorage();playscenes=await scenes.openBrowserNativePlaysceneStorage();return await work(backup,{pets,playscenes});}
+  finally{pets?.close();playscenes?.close();importing=false;controls();}
+ }
+ const count=(n,word)=>`${n} ${word}${n===1?'':'s'}`,report=(text,role='status')=>{status.hidden=false;status.setAttribute('role',role);status.textContent=text;};
+ async function backUpPlayer(){
+  if(!availability.allowed('toolbar.back_up')||importing||saving||!BACKUP_PHASES.includes(phase))return false;
+  try{return await playerBackup(async(backup,stores)=>{const result=await backup.exportBrowserPlayerBackup(stores);
+   if(!result.pets&&!result.playscenes){report('There are no saved pets or playscenes to back up.');return false;}
+   const url=view.URL.createObjectURL(result.file),link=doc.createElement('a');link.href=url;link.download=result.file.name;link.click();view.setTimeout(()=>view.URL.revokeObjectURL(url),60000);
+   report(`Backed up ${count(result.pets,'pet')} and ${count(result.playscenes,'playscene')}.${['playing','stopped'].includes(phase)?' Pets are included as last saved.':''} Keep the file outside this browser.`);return true;});}
+  catch(reason){report('The backup could not be made: '+reason.message,'alert');view.console.error(reason);return false;}
+ }
+ async function restorePlayer(file){
+  if(!availability.allowed('toolbar.restore')||importing||saving||!RESTORE_PHASES.includes(phase))return false;
+  try{const result=await playerBackup((backup,stores)=>backup.restoreBrowserPlayerBackup({...stores,file})),kept=result.pets.total-result.pets.imported+result.playscenes.total-result.playscenes.imported;
+   report(`Restored ${count(result.pets.imported,'pet')} and ${count(result.playscenes.imported,'playscene')}.${kept?` ${count(kept,'item')} already stored under the same name ${kept===1?'was':'were'} kept.`:''} ${phase==='idle'?'Run the game to make them available.':'Reload this page to make them available.'}`);return result;}
+  catch(reason){report(`This backup could not be restored: ${reason.message} Stored pets and playscenes were not replaced.`,'alert');view.console.error(reason);return false;}
+ }
+ function requestRestore(){
+  if(!availability.allowed('toolbar.restore')||importing||saving||!RESTORE_PHASES.includes(phase))return;
+  const picker=doc.createElement('input');picker.type='file';picker.accept='.zip,application/zip';picker.addEventListener('change',()=>{if(picker.files[0])void restorePlayer(picker.files[0]);});picker.click();
+ }
  fileInput.addEventListener('change',()=>{if(fileInput.files[0])void importPet(fileInput.files[0]);});
+ backUp.addEventListener('pointerdown',event=>event.preventDefault());backUp.addEventListener('click',backUpPlayer);restore.addEventListener('click',requestRestore);
  save.addEventListener('pointerdown',event=>event.preventDefault());save.addEventListener('click',savePets);
  closeButton.addEventListener('pointerdown',event=>event.preventDefault());closeButton.addEventListener('click',()=>closeGame());
  start.addEventListener('click',launch);

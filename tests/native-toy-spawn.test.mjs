@@ -29,10 +29,12 @@ test('Fish Bone, Hair Ball, Stick, Driftwood, Tug Toy and the standard balls spa
  Object.assign(world,platform.hostServices,factory.hostServices);
  const automatic=[];const scratch=(_actor,size)=>{const raw=heap.registerStackStorage(new Uint8Array(size).fill(0xa5));automatic.push(raw);return raw;};
  world.getNativeStarterToyAssetsScratch=scratch;world.getNativeEdibleInitializationScratch=scratch;
- const registry=createNativeDownloadRegistry(world,heap),spawner=createNativeToySpawn(world,heap);
+ // Pets spawn Fish Bone, Hair Ball (States 1/12) and Stick (switchSprite) with their breed module's registerStartupProvider Proxy world.
+ const registry=createNativeDownloadRegistry(world,heap),toySpawner=createNativeToySpawn(world,heap),petSpawner=createNativeToySpawn(new Proxy(world,{get:(target,name,receiver)=>Reflect.get(target,name,receiver)}),heap);
  for(const module of toys.modules.filter(m=>['Toyz/Fish Bone.toy','Toyz/Hair Ball.toy','Toyz/Stick.toy','Toyz/Driftwood.toy','Toyz/Tug Toy.toy','Toyz/Tennis Ball.toy','Toyz/Jingle Ball.toy','Toyz/Soccer Ball.toy','Toyz/Rubber Duo Ball.toy','Toyz/Red And Yellow Circus Ball.toy','Toyz/Striped Circus Ball.toy'].includes(m.container))){
   const path=`\\Resource\\${module.container.replaceAll('/','\\')}`,library=libraries.clone(createBorrowedNativeResourceLibrary([module]));
   registry.getToyLoadInfo(module,path,library);
+  const spawner=['Toyz/Fish Bone.toy','Toyz/Hair Ball.toy','Toyz/Stick.toy'].includes(module.container)?petSpawner:toySpawner;
   const before=platform.diagnostics().outstandingModules,toy=spawner.spawn(path),s=toy.execution,table=s.field0;
   assert.equal(table.module,module);assert.equal(platform.diagnostics().outstandingModules,before+1);
   const samples=[],random=world.nextRandom;world.nextRandom=(...args)=>{const value=random.apply(world,args);samples.push(value);return value;};

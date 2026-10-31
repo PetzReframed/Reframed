@@ -5,12 +5,20 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeActorStorage} from '../web/native-actor-storage.js';
 import {createNativePetStateLocomotion} from '../web/native-pet-state-locomotion.js';
-import {nativeFamilyRoomToyTables} from '../web/native-family-room-toy-construction.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
+import {existsSync} from 'node:fs';
+import {GAME,originalGetSpeed,familyToyRoots,familyToyRows} from './native-family-toy-get-speed.js';
 
 test('canonical Family toys expose their stored binary64 speed to locomotion',()=>{
- const f=fixture(),bytes=f.heap.bytes(f.actor,0x3bd0,8),data=new DataView(bytes.buffer,bytes.byteOffset,8);
- for(const row of NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.filter(x=>!x.container.includes('Picture Frame'))){const table=nativeFamilyRoomToyTables({container:row.container,sha256:row.sha256}).root;for(const speed of [-25.5,0,50,Infinity,NaN]){data.setFloat64(0,speed,true);assert.equal(f.api.invoke(f.actor,table,0x27c),speed);}assert.throws(()=>f.api.invoke(f.actor,{...table},0x27c),/invokeUnknownNativePetLocomotionVirtual/);}
+ const f=fixture(),bytes=f.heap.bytes(f.actor,0x3bd0,8),data=new DataView(bytes.buffer,bytes.byteOffset,8);let checked=0;
+ for(const row of familyToyRows)for(const table of familyToyRoots(row)){const original=originalGetSpeed(row,table.rva);if(original!==null&&original!=='inherited')continue;checked++;for(const speed of [-25.5,-0,0,50,Infinity,NaN]){data.setFloat64(0,speed,true);assert.ok(Object.is(f.api.invoke(f.actor,table,0x27c),speed),`${row.container} 0x${table.rva.toString(16)}`);}assert.throws(()=>f.api.invoke(f.actor,{...table},0x27c),/invokeUnknownNativePetLocomotionVirtual/);}
+ assert.ok(checked>=familyToyRows.length);
+});
+
+test('Family toys with their own module GetSpeed answer its constant to locomotion, not the stored speed',()=>{
+ const f=fixture(),bytes=f.heap.bytes(f.actor,0x3bd0,8),data=new DataView(bytes.buffer,bytes.byteOffset,8),own=[];
+ for(const row of familyToyRows)for(const table of familyToyRoots(row)){const original=originalGetSpeed(row,table.rva);if(original===null||original==='inherited')continue;own.push([row.container,table.rva,original]);for(const speed of [-25.5,0,50,NaN]){data.setFloat64(0,speed,true);assert.equal(f.api.invoke(f.actor,table,0x27c),original,`${row.container} 0x${table.rva.toString(16)}`);}}
+ if(existsSync(`${GAME}/Resource/Toyz/Surprise.toy`))assert.deepEqual(own,[['Toyz/Flowers.toy',0x5580,1],['Toyz/Red Toy Car.toy',0x54f8,10],['Toyz/Surprise.toy',0x4598,1]]); //Sprite_BFly 100012b0, Red Toy Car 100012a0, Sprite_Bubl 10001230
 });
 
 test('completed follow-up choice preserves the table captured before the breed getter',()=>{
@@ -359,3 +367,15 @@ test('dog Case selection uses direct ball10, four inset edges and strict60-perce
  for(const[values,want]of[[{},true],[{x:19},false],[{x:80},false],[{y:19},false],[{y:80},false],[{angle:75},false],[{angle:-76,roll:236},true],[{roll:240},false]]){const f=dogCaseFixture(values),before=f.heap.diagnostics();f.api.execute(f.actor,0,0);assert.deepEqual(f.goals,want?[[57,99,464,0,0]]:[]);assert.equal(f.s.field3dc0,want?62:20);assert.equal(f.box.execution.field43b0.field4,f.box.execution.field43b0);assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);}
 });
 test('dog Case goal publication suspends with original token/reference owners, then native failure retires all',()=>{for(const failure of[false,true]){const f=dogCaseFixture(),before=f.heap.diagnostics(),base=f.world.callNativePetManagerVirtual,error={nativeCode:9};f.world.callNativePetManagerVirtual=function*(...args){base(...args);assert.notEqual(f.box.execution.field43b0.field4,f.box.execution.field43b0);yield{kind:'test'};if(failure)throw error;};const task=f.api.executeTask(f.actor,0,0);assert.equal(task.next().done,false);assert.equal(f.heap.stackDiagnostics().frames,1);if(failure)assert.throws(()=>task.next(),e=>e===error);else assert.equal(task.next().done,true);assert.equal(f.box.execution.field43b0.field4,f.box.execution.field43b0);assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);}});
+// 5267c3..5267f4: with the same random follow-up gates, action20 (0x14) and trait8 below 25
+// becomes PickFrom3(0x17, 0x18, 0x18) (490a30: (rand>>2) % 3 picks the first, second or third)
+// and the body goes on to 5267fa; no state change.
+test('locomotion random follow-up turns action20 of a young pet into PickFrom3(0x17,0x18,0x18)',()=>{
+ for(const[pick,want]of[[0,0x17],[1,0x18],[2,0x18]]){
+  const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual,states=[],rolls=[396,396,0,pick*4];Object.assign(f.actor,{kind:'pet',id:1,guidHex:'0'.repeat(32)});Object.assign(f.s,{field3dd4:f.actor,flag3d72:1,flag3d75:1,field302c:105,field3e20:3,field3d80:0});f.s.field4b64={field9b0:{field0:Array.from({length:9},()=>({field0:{address:0x5a95bc},field4:0}))}};
+  f.s.field3dc0=20;f.world.getShell=()=>({flag2b:1,field30:{},field2ac:{left:0,top:0,right:100,bottom:100}});f.world.nextRandom=()=>rolls.shift()??396;f.world.petStateMachineNewState=(a,n)=>states.push(n);
+  let picked=null;f.world.invokeNativePetLocomotionStateVirtual=(a,t,slot,...args)=>{if(slot===0x414)return 1;if(slot===0x53c)return 1;if(slot===0x4a0){args[0].field0=1;return 0;}if(slot===0x328){Object.assign(args[0],{field0:10,field4:10,field8:20,fieldc:20});return args[0];}if(slot===0x8b4)return args[0]+100;if(slot===0x72c)return 24;if(slot===0x350&&picked===null)picked=f.s.field3dc0;return base(a,t,slot,...args);};
+  try{f.api.execute(f.actor,0,0);}catch(e){if(picked===null)throw e;}
+  assert.equal(picked,want,'the action is picked before the body goes on (5267fa, then +350)');assert.deepEqual(states,[]);
+ }
+});

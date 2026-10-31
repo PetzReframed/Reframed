@@ -6,10 +6,11 @@ import {createNativeMenuStrings} from './native-menu-strings.js';
 import {nativeMemoryStorage} from './native-memory-storage.js';
 import {createNativeRawMemory,NATIVE_RAW_MEMORY_VTABLE} from './native-raw-memory.js';
 import {createNativeOptionStorage} from './native-option-storage.js';
+import {createNativeEditorOpen} from './native-editor-open.js';
 
 // Reset10014cd0 and its ClearObjects10014f00 dependency. Restore1000cba0
-// completes the absent/nonpositive saved-size branch. Positive-size stream
-// ownership/deserialization1000cc1e..ccdb remains an explicit boundary.
+// completes the absent/nonpositive saved-size branch; the positive-size
+// stream branch1000cc1e..ccdb is in Editor open.
 export function createNativeEditorAreaState(world){
  const nil=x=>x===null||x===0,fail=n=>{throw Error(`Native Editor state requires ${n}.`);},captured=(fn,name,...a)=>{if(typeof fn!=='function')fail(name);const r=fn.call(world,...a);if(r?.then)fail(`synchronous ${name}`);return r;},call=(n,...a)=>captured(world[n],n,...a);
  const bytes=p=>nativeRuntimeMemoryFor(p)?.bytes(p)??p;
@@ -37,7 +38,7 @@ export function createNativeEditorAreaState(world){
  function restore(area){return automatic(area,0x16c,(h,raw)=>{const module=area.field0.module,b=h.bytes(raw),d=new DataView(b.buffer,b.byteOffset,b.length),v=views(area),name=h.bytes(raw,0,256),size=h.bytes(raw,0x164,4);name[0]=call('getNativeEditorModuleStaticBytes',module,0x24f50,1)[0];name.fill(0,1);d.setInt32(0x164,0,true);
   const read=world.readNativeEditorStateData477e40??((...args)=>createNativeOptionStorage(world).read(...args)),key=rva=>call('readNativeEditorModulePointer',module,rva);
   captured(read,'captured GetInstData',world.global6658d0,key(0x24158),size,4,3,0);reset(area);
-  if(d.getInt32(0x164,true)>0)call('restoreNativeEditorSavedStream1000cc1e',area,d.getInt32(0x164,true),read);
+  if(d.getInt32(0x164,true)>0){if(world.restoreNativeEditorSavedStream1000cc1e===undefined)createNativeEditorOpen(world).restoreStream(area,d.getInt32(0x164,true),read);else call('restoreNativeEditorSavedStream1000cc1e',area,d.getInt32(0x164,true),read);}
   // GetInstCString478100 uses the current GetInstData import, unlike EBX.
   const current=world.readNativeEditorStateData477e40??((...args)=>createNativeOptionStorage(world).read(...args));captured(current,'GetInstCString',world.global6658d0,key(0x24164),name,256,1,0);
   if(world.assignNativeEditorStateString4911d0===undefined)strings.assignText(string(v,0xdbc),name);else call('assignNativeEditorStateString4911d0',string(v,0xdbc),name);

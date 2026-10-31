@@ -91,6 +91,7 @@ export function createNativePetStateLocomotion(world){
   if(slot===0x328)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
   if(slot===0x370&&known(table))return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args); //AmIOverlappingWithSprite1 4b5fd0
   if(slot===0x27c){//AlpoSprite::GetSpeed 420b50 (fld [ecx+3bd0]): every breed, every scene module's Alpo class (lairs, props, cabinets)
+   const own=nativeFamilyRoomToyKind(table);if(own==='bfly'||own==='bubble')return 1;if(own==='redcar')return 10; //own module GetSpeed, fld [k]; ret: Flowers Sprite_BFly 100012b0 (1.0 at 100058a0), Surprise Sprite_Bubl 10001230 (1.0 at 100048a0), Red Toy Car 100012a0 (10.0 at 10005808)
    const bytes=nativeRuntimeMemoryFor(actor).bytes(actor,0x3bd0,8);return new DataView(bytes.buffer,bytes.byteOffset,8).getFloat64(0,true);}
   if([0x53c,0x56c,0x37c,0x8b4,0x414,0x480,0x72c,0x550,0x540,0x18c,0x31c,0x374,0x564,0x568,0x570,0x54c].includes(slot))return world.invokeNativePetLocomotionVirtual===undefined?createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args):call('invokeNativePetLocomotionVirtual',actor,table,slot,...args);
   if(slot===0x26c){const target=args[0];if(nil(target))return 0;const captured=target.execution.field0;if(known(captured))return 1;if(isNativeUtilitySpriteTable(captured))return 0;return call('invokeUnknownNativePetLocomotionVirtual',target,captured,0x10);}
@@ -324,7 +325,7 @@ export function createNativePetStateLocomotion(world){
      if((randomSample(()=>call('nextRandom'))>>2)%100<threshold){
       if([5,8,9,10].some(id=>oldAction===virtual(actor,0x8b4,id))){
        if((virtual(actor,0x18c,1)!==0||shell().field30!==0)&&views.record(0x2c,4).field0===1){
-        if(s.field3dc0===20&&virtual(actor,0x72c,actor,8)<25)fail('5267ec alternate action random choice');
+        if(s.field3dc0===20&&virtual(actor,0x72c,actor,8)<25)s.field3dc0=[0x17,0x18,0x18][(randomSample(()=>call('nextRandom'))>>2)%3]; //5267e6..5267f4 PickFrom3(0x17,0x18,0x18) 490a30, then on to 5267fa
         else if(s.field3dc0===19){(yield* resolveNativeTaskResultTask(createNativePetState(actor,world).newStateTask(7)));heap.releaseStackStorage(raw);return;}
        }
       }

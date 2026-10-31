@@ -12,6 +12,7 @@ import {invokeNativeFramePublicationVirtual} from './native-surface-virtuals.js'
 import {createNativeEditorBackdrop} from './native-editor-backdrop.js';
 import {createNativeSmartMessageBox} from './native-smart-message-box.js';
 import {createNativeEditorSave} from './native-editor-save.js';
+import {createNativeEditorOpen} from './native-editor-open.js';
 import {createNativeOptionWriting} from './native-option-writing.js';
 import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
 import {createNativeMenuStrings} from './native-menu-strings.js';
@@ -93,7 +94,7 @@ export function createNativeEditorDialog(world){
  const saveTask=area=>world.finishNativeEditorWizard10010550!==undefined?call('finishNativeEditorWizard10010550',area):createNativeEditorSave(world).saveTask(area);
  function* previousTask(area){let next=area.fielddd4;if(next!==0){if(next===20&&!area.flagce4&&(yield* resolveNativeTaskResultTask(message(ptr(area,0xf60),0x1f54,0x1f55,0x34)))===7)return;const advanced=staticBytes(area,0x24ed4,1)[0],page=area.fielddd4;if(advanced){if(page===11)next=4;}else if(page===16)next=11;if(next===page)next=(page-1)|0;}createNativeEditorPage(world).show(area,next);}
  function* commandTask(area,hwnd,wParam,lParam){
-  const id=wParam&65535;if(!nil(lParam)&&id===0x563){if(area.fieldf2c===0){area.fieldf2c=1;call('selectNativeEditorScene1000fc80',area,hwnd,wParam,lParam);area.fieldf2c=(area.fieldf2c-1)|0;}return;}
+  const id=wParam&65535;if(!nil(lParam)&&id===0x563){if(area.fieldf2c===0){area.fieldf2c=1;if(world.selectNativeEditorScene1000fc80===undefined)createNativeEditorOpen(world).select(area);else call('selectNativeEditorScene1000fc80',area,hwnd,wParam,lParam);area.fieldf2c=(area.fieldf2c-1)|0;}return;}
   if(!nil(lParam)&&id===0x560){const old=area.fieldcec,selected=call('sendDlgItemMessageA',hwnd,0x560,0x147,0,0);area.fieldcec=selected;if(selected!==old){if(world.updateNativeEditorBackdrop1000f300===undefined)createNativeEditorBackdrop(world).update(area,1);else call('updateNativeEditorBackdrop1000f300',area,1);}return;}
   if(!nil(lParam)&&id===0x2710){yield* previousTask(area);return;}
   if(!nil(lParam)&&id===0x2711){const page=area.fielddd4;if(page===20){if((yield* resolveNativeTaskResultTask(saveTask(area)))&255)createNativeEditorPage(world).show(area,0);return;}const advanced=staticBytes(area,0x24ed4,1)[0];let next=page;if(advanced){if(page===4)next=11;}else if(page===11)next=16;if(next===page)next=(page+1)|0;createNativeEditorPage(world).show(area,next);return;}

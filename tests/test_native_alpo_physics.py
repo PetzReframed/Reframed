@@ -75,3 +75,22 @@ class AlpoPhysicsEvidence(unittest.TestCase):
   values={0x5b5470:math.pi,0x5b5480:math.pi*2,0x5b54b0:6.5,0x5b5830:70.,0x5b5838:12.,0x5b5840:2.7,0x5b5848:0.97,0x5b5850:0.05,0x5b5858:0.7,0x5b5860:13.,0x5b5868:1/700,0x5b5870:0.15,0x5b5878:-0.15,0x5b5880:2.,0x5b5888:-2.7,0x5b5890:0.006,0x5b5898:1/2.7,0x5b58a0:15.,0x5b58a8:0.6,0x5b58b0:0.001,0x5b58b8:20.}
   for address,value in values.items():self.assertEqual(struct.unpack('<d',e.get_data(address-0x400000,8))[0],value)
   self.assertEqual(struct.unpack('<f',e.get_data(0x1a9590,4))[0],0.)
+
+ def test_still_toy_beyond_screen_is_tossed_back(self):
+  # DoDefaultPhysics 4ac387..4ac595: unless +3664, a toy whose grab rectangle (+228)
+  # lies beyond the screen ([esp+68] left, [esp+70] right, [esp+74] bottom, which
+  # the On-screen Tips banner shortens by 35) and whose speed is exactly 0 is tossed
+  # back: speed (1.0-friction)*70+2 towards a random point, and a top below the
+  # screen bottom is set to it (4ac56d), in rolling mode 1. A ridden Sled that
+  # stops below the screen bottom comes back up this way.
+  e=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'));code=e.get_data(0x4ac387-0x400000,0x4ac595-0x4ac387)
+  self.assertEqual(sha256(code).hexdigest(),'dc9444720c873c8bc428244c6bcfecb447aba48055b11f32e03325e9917922fc')
+  at=lambda a,n:code[a-0x4ac387:a-0x4ac387+n].hex()
+  self.assertEqual(at(0x4ac387,14),'8a866436000084c00f8500020000') # +3664 skips
+  self.assertEqual(at(0x4ac399,6),'ff9228020000') # GetGrabRect
+  self.assertEqual(at(0x4ac3b3,24),'8b7c24683bc77e103b4c24707d0a3b5424740f8cca010000') # right<=left, left>=right, else top<bottom skips
+  self.assertEqual(at(0x4ac3cb,12),'dd86d03b0000dc1d78955a00') # speed == 0.0
+  self.assertEqual(at(0x4ac4fb,31),'dd0540955a00dca42414010000dc0d30585b00dc0580585b00dd96d03b0000') # (1.0-friction)*70+2
+  self.assertEqual(at(0x4ac56d,22),'8b4c24188b4424743bc87e122bc103c8894c24188b4c') # top>bottom: move to bottom
+  self.assertEqual(at(0x4ac58b,10),'c786103c000001000000') # +3c10 = 1
+  self.assertEqual([struct.unpack('<d',e.get_data(a-0x400000,8))[0] for a in(0x5a9540,0x5a9578,0x5b5830,0x5b5880)],[1.,0.,70.,2.])

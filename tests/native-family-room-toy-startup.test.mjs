@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
+import {loadNativeFamilyRoomToyPacket} from './native-family-room-toy-packet.js';
 import {runAlley} from './native-lnz-heap.test.mjs';
 import {createNativeFamilyRoomToyResourcesFromPayload} from '../web/native-family-room-toy-resources.js';
 import {createNativeFamilyRoomToyModulePlatform} from '../web/native-starter-toy-module-platform.js';
@@ -12,9 +11,7 @@ import {createBorrowedNativeResourceLibrary} from '../web/native-resource-librar
 import {createNativeAdoptionStarterToyInitialization} from '../web/native-adoption-starter-toy-initialization.js';
 
 test('original Family Room Pillow pair, Post and Brush complete descriptor loading and full InitToy',context=>runAlley(context,true,true,async({world,heap,provider,libraries,shell})=>{
- const root=fileURLToPath(new URL('..',import.meta.url));
- const packet=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_family_room_toy_resources import native_family_room_toy_resource_packet;print(json.dumps(native_family_room_toy_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024});assert.equal(packet.status,0,packet.stderr);
- const toys=await createNativeFamilyRoomToyResourcesFromPayload({payload:JSON.parse(packet.stdout),moduleRegistry:provider.moduleRegistry});
+ const toys=await createNativeFamilyRoomToyResourcesFromPayload({payload:loadNativeFamilyRoomToyPacket(),moduleRegistry:provider.moduleRegistry});
  // The shared registry is already routed alongside the actual EXE resources.
  world.global66a348=null;world.global66a34c=0;world.global66a350=0;
  const base=Buffer.from(shell.field38.subarray(0,shell.field38.indexOf(0))).toString('latin1');

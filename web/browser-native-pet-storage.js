@@ -1,4 +1,5 @@
 import {openBrowserFileLibrary} from './browser-file-library.js';
+import {inspectPetAppearance} from './pet-save.js';
 // Immutable, SHA-verified native PET bytes live in the existing file library.
 // Native-owned blob storage is separate from the prototype library, whose
 // explicit Delete action must not invalidate active native filename heads.
@@ -14,6 +15,25 @@ const moveError=(message,win32Error)=>Object.assign(Error(message),{win32Error})
 const headKey=(directory,name)=>directory==='Adopted Petz'?filename(name):directory.toLowerCase()+'/'+filename(name);
 function location(path){if(typeof path!=='string'||!path.toLowerCase().startsWith(ROOT.toLowerCase()))throw Error('Native pet move requires its bounded storage path.');const parts=path.slice(ROOT.length).split('\\'),directory=DIRECTORIES.find(d=>d.toLowerCase()===parts[0]?.toLowerCase());if(parts.length!==2||!directory||[...parts[1]].some(c=>c.charCodeAt(0)>255))throw Error('Native pet move requires its bounded storage path.');const name=new TextDecoder('windows-1252').decode(Uint8Array.from(parts[1],c=>c.charCodeAt(0)));return{directory,name,key:headKey(directory,name)};}
 function record(row){const directory=row?.directory??'Adopted Petz';if(!row||!DIRECTORIES.includes(directory)||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||headKey(directory,row.name)!==row.key||!hash(row.id))throw Error('Invalid native pet storage head.');return{ordinal:row.ordinal,key:row.key,directory,name:row.name,id:row.id,stat:timestamps(row.stat),path:ROOT+directory+'\\'+nativeName(row.name)};}
+const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
+// Player backup (browser-player-backup.js): each pet is named by its path below
+// C:\Petz, one stored folder and one filename component, so no entry can leave
+// the pet folders. Every entry and its bytes are checked before anything is written.
+export async function browserNativePetBackupEntries(list,files){
+ if(!Array.isArray(list))throw Error('Pet backup has missing or malformed entries.');
+ const entries=[],keys=new Set();
+ for(const entry of list){
+  if(!exactKeys(entry,['id','path','size','ctime','mtime'])||!hash(entry.id)||!files.has(entry.id))throw Error('Pet backup has missing or malformed entries.');
+  const parts=typeof entry.path==='string'?entry.path.split('\\'):[],directory=DIRECTORIES.find(d=>d===parts[0]);let key;
+  try{if(parts.length!==2||!directory)throw Error();key=headKey(directory,parts[1]);}catch{throw Error('Pet backup paths must be <pet folder>\\<name>.pet.');}
+  if(keys.has(key))throw Error('Pet backup has duplicate filenames.');keys.add(key);
+  const bytes=files.get(entry.id);if(bytes.length!==entry.size)throw Error('Pet backup size mismatch.');if(await digest(bytes)!==entry.id)throw Error('Pet backup checksum mismatch.');
+  try{inspectPetAppearance(bytes);}catch(error){throw Error('Pet backup holds a file that is not a saved pet: '+error.message);}
+  entries.push({key,directory,name:parts[1],id:entry.id,bytes,stat:timestamps(entry)});
+ }
+ return entries;
+}
 export async function openBrowserNativePetStorage({library,name='petz-native.pet-heads.v1'}={}){
  if(!globalThis.indexedDB||typeof name!=='string'||!name)throw Error('Native pet storage requires IndexedDB and a database name.');
  const owned=!library;library??=await openBrowserFileLibrary({name:name+'.blobs'});let db;
@@ -51,5 +71,17 @@ export async function openBrowserNativePetStorage({library,name='petz-native.pet
    observe(store.index('key').get(to.key),destination=>{if(destination!==undefined)throw moveError('Native pet move destination already exists.',183);const next={ordinal:old.ordinal,key:to.key,directory:to.directory,name:to.name,id:old.id,stat:old.stat};observe(store.put(next),()=>done(record(next)));});
   }));
  }
- return{loadFiles,commit,remove,move,close};
+ // Player-backup restore of checked entries: the bytes enter the library first,
+ // then one head transaction adds every name not stored yet. A stored name is
+ // kept, whatever its content.
+ async function restoreFiles(entries){
+  if(closed)throw Error('Native pet storage is closed.');
+  for(const entry of entries)if((await library.importFile(new File([entry.bytes],entry.name))).entry.id!==entry.id)throw Error('Pet backup content identity mismatch.');
+  return transaction('readwrite',(store,done,observe)=>{let index=0,imported=0,duplicates=0,kept=0;
+   const next=()=>{if(index===entries.length){done({imported,duplicates,kept,total:entries.length});return;}const {key,directory,name,id,stat}=entries[index++];
+    observe(store.index('key').get(key),previous=>{if(previous===undefined){store.put({key,directory,name,id,stat});imported++;}else if(record(previous).id===id)duplicates++;else kept++;next();});};
+   next();
+  });
+ }
+ return{loadFiles,commit,remove,move,restoreFiles,close};
 }

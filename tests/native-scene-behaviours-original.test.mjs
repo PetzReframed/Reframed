@@ -8,6 +8,7 @@ import {isNativeFlowersTable} from '../web/native-sprite-flowers.js';
 import {nativePetEventRow} from '../web/native-pet-event-insertion.js';
 import {createNativePetLocomotionVirtuals} from '../web/native-pet-locomotion-virtuals.js';
 import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
+import {createNativeOberonInitialization} from '../web/native-oberon-initialization.js';
 
 const label=a=>{const t=a.execution.field0;return t?.module?.container?`${t.module.container}:${(t.rva??0).toString(16)}`:`EXE:${Number(t?.address??0).toString(16)}`;};
 
@@ -173,13 +174,166 @@ test('Snow Scene: a cat rides the Sled after the player drops it near him',conte
  }
  const screen=world.getShlGlobals().field2ac,offScreen=r=>r.right<screen.left||r.left>screen.right;
  const jumps=ride.filter(e=>Math.abs(e.after.x-e.before.centre.x)>40||Math.abs(e.after.y-e.before.centre.y)>40);
- context.diagnostic(JSON.stringify({entered,left,steps:ride.length,positions:new Set(ride.map(e=>`${e.after.x},${e.after.y}`)).size,maxSpeed:Math.max(...ride.map(e=>e.speed)),jumps:jumps.map(e=>({t:e.t,from:e.before.centre,to:e.after,around:ride.filter(x=>Math.abs(x.t-e.t)<=4).map(x=>`${x.t}:${x.rect.left},${x.rect.top},${x.rect.right},${x.rect.bottom}:${x.speed.toFixed(1)}:${x.state}:${x.riding}`)})),last:ride.at(-1)}));
+ context.diagnostic(JSON.stringify({entered,left,steps:ride.length,positions:new Set(ride.map(e=>`${e.after.x},${e.after.y}`)).size,maxSpeed:Math.max(...ride.map(e=>e.speed)),jumps:jumps.map(e=>({t:e.t,from:e.before.centre,to:e.after,around:ride.filter(x=>Math.abs(x.t-e.t)<=4).map(x=>`${x.t}:${x.rect.left},${x.rect.top},${x.rect.right},${x.rect.bottom}:${x.speed.toFixed(1)}:${x.state}:${x.riding}`)})),last:ride.at(-1),screen}));
  assert.notEqual(entered,null,'the cat jumps on the Sled (its riding state)');
  assert.ok(ride.some(e=>e.speed>=10),'the Sled is launched');
  assert.ok(new Set(ride.map(e=>`${e.after.x},${e.after.y}`)).size>10,'and slides');
- // Sprite_Sled_X1 move wraps a Sled that left the screen to the other edge. (Once,
- // after the riding speed fell below 2, the observed Sled was also set back 76 pixels
- // up to the height it was dropped at, with the dropped speed; not yet explained.)
+ // Sprite_Sled_X1 move wraps a Sled that left the screen to the other edge.
  assert.ok(jumps.filter(e=>Math.abs(e.after.x-e.before.centre.x)>40).every(e=>offScreen(e.before.rect)),'it re-enters from the other edge only after leaving the screen');
+ // Alpo DoDefaultPhysics 4ac387..4ac58b: once rolling stops a toy (speed below 1 gives
+ // 0) whose grab rectangle is below the screen bottom (less 35 with On-screen Tips),
+ // the toy is tossed back at (1-friction)*70+2 with its top set to that bottom. The
+ // riding angle drifts down, so a Sled can stop below the bottom and come back up.
+ const bottom=screen.bottom-(world.getShlGlobals().flag3f1?35:0),toss=(1-(100-sled.execution.field3aec)*0.01)*70+2;
+ const recovered=e=>{const i=ride.indexOf(e);return i>0&&ride[i-1].speed<1&&e.before.rect.top>=bottom&&e.rect.top===bottom&&e.speed===toss;};
+ assert.ok(jumps.filter(e=>Math.abs(e.after.y-e.before.centre.y)>40).every(recovered),'a vertical jump is only the toss back from below the screen bottom');
  assert.ok(left,'the ride ends');assert.ok(speed()<10,'with the Sled below speed 10');
+}));
+
+// ---- The Beach ----
+// Every toy the Beach loads by name: InitTempAlpo's crab, shells and fill toys, the first fill's
+// Green Flying Disk and the wave's wash-up list.
+const BEACH_TOYS=['Beach Ball','Fish Bone','Stick','Hermit Crab','Green Shell','Purple Shell','Red Shell','White Shell','Green Flying Disk','Red Boomerang','Driftwood','Plate of Leftovers','Catz Plush','Dogz Plush'];
+const f64=(heap,a,o)=>{const b=heap.bytes(a);return new DataView(b.buffer,b.byteOffset,b.length).getFloat64(o,true);};
+const i32=(heap,a,o)=>{const b=heap.bytes(a);return new DataView(b.buffer,b.byteOffset,b.length).getInt32(o,true);};
+async function toBeach(owners){
+ const {world,heap,step}=owners;
+ const scene=await installOriginalScene(owners,'beach',{toys:BEACH_TOYS});
+ // Every LnZ load (a 3D toy such as the Fish Bone or Stick) reseeds the CRT from GetTickCount/17
+ // (native-lnz-sections.js); the fixture's tick count is a constant, so it follows the simulated
+ // clock here, as production's getTickCount follows the page clock.
+ world.getNativeLnzSectionTickCount=()=>owners.now()>>>0;
+ const m=world.global66a810,contents=()=>heap.pointerWords(m.field4c).slice(0,m.field50).filter(a=>a&&a.execution.field3b64===scene.room);
+ const go=(name,until)=>{createNativeOberonInitialization(world).request(m,ansiName(name));for(let n=0;n<10&&!until();n++)step(`go${name}${n}`,{x:100,y:100},false);};
+ const visit=()=>{go('Beach',()=>m.field4.fieldc===scene.room);assert.equal(m.field4.fieldc,scene.room,'Go To enters the Beach');assert.equal(owners.actor.execution.field3b64,scene.room,'the pet comes along');};
+ const leave=()=>go('Family Room',()=>m.field4.fieldc!==scene.room);
+ return {...scene,contents,visit,leave};
+}
+const container=a=>a?.execution?.field0?.module?.container;
+const pets=list=>list.filter(a=>isNativeBreedVtable(a.execution.field0));
+const overlap=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;
+
+// Beach InitTempAlpo 10002da0 loads the Hermit Crab behind a 30% draw on each visit. Sprite_Crab
+// RunUpdate 497890: a resting crab counts its wait down and walks out at 0 (1000..1199 ticks, CrabA);
+// while walking it lists the Area's sprites (Match 5a79b8) and a pet whose rectangle overlaps its
+// own sends it into its shell (300..2299 ticks, HideA). Setup: Go To the Beach, and back to the
+// Family Room and the Beach again until a visit draws the crab; then ordinary updates with the
+// cursor off the screen. Synthetic: none beyond the travel fixture.
+test('Beach: a walking Hermit Crab goes into its shell when a pet walks into it',context=>observePlayerInteraction(context,async owners=>{
+ const {heap,step}=owners,beach=await toBeach(owners);
+ let crab=null,visits=0;
+ for(;visits<12&&!crab;visits++){if(visits)beach.leave();beach.visit();crab=beach.contents().find(a=>container(a)==='Toyz/Hermit Crab.toy');}
+ assert.ok(crab,'a visit draws the Hermit Crab');
+ const walking=()=>heap.bytes(crab)[0x3c6c],start=i32(heap,crab,0x3c68);
+ let walked=null,hid=null;const path=new Set();
+ for(let tick=0;tick<start+1300&&!hid;tick++){
+  const was=walking();step(`crab${tick}`,{x:900,y:100},false);
+  if(!was&&walking()&&!walked)walked={tick,wait:i32(heap,crab,0x3c68)};
+  if(walked&&walking())path.add(JSON.stringify(centre(crab)));
+  if(walked&&was&&!walking())hid={tick,wait:i32(heap,crab,0x3c68),pets:pets(beach.contents()).filter(p=>overlap(box(p),box(crab))).length};
+ }
+ context.diagnostic(JSON.stringify({visits,start,walked,steps:path.size,hid}));
+ assert.ok(walked,'the crab walks out');assert.ok(walked.tick>=start-1&&walked.tick<=start+1,'when its wait runs out');
+ assert.ok(walked.wait>=1000&&walked.wait<=1199,'for 1000..1199 ticks');
+ assert.ok(path.size>3,'and moves');
+ assert.ok(hid,'it goes into its shell');assert.ok(hid.pets>0,'because a pet overlaps it');
+ assert.ok(hid.wait>=300&&hid.wait<=2299,'and rests 300..2299 ticks');
+}));
+
+// Red Boomerang (Sprite_Toss_B1) RunClicksDropped 10001790: a release at or above the resting speed
+// 30 throws it. m = min(trunc((|last mouse step| - 30) / 25), 7) + 1; the crossing count is min(m, 4),
+// the turn (12 - m) x 0.01 a tick (sign by an odd draw) and the speed m + 20, with event 5 to the
+// pets. Host RunUpdate 100013f0 turns it each tick; each time its heading crosses the thrown heading
+// the count drops, and at 0 it lands: DroppedA/RestingA and the resting speed, then ordinary
+// friction. In flight, more than 100 pixels past a screen edge it comes back at the opposite edge.
+// Synthetic: the Red Boomerang is placed on the sand by name (Host toy initialization), as a Case
+// row would place it (the wave washes one up on about one crest in several thousand). Everything else is mouse
+// input: a press, six carried steps and a 153-pixel release step.
+test('Beach: a thrown Red Boomerang circles back over the throw point and lands',context=>observePlayerInteraction(context,async owners=>{
+ const {world,heap,actor,step,shell}=owners,beach=await toBeach(owners);beach.visit();
+ for(let i=0;i<30;i++)step(`land${i}`,{x:900,y:100},false);
+ const boom=createNativeHostToyInitialization(world).initialize(beach.room,ansiName('Red Boomerang'),0,{field0:500,field4:600});
+ assert.equal(container(boom),'Toyz/Red Boomerang.toy');
+ for(let i=0;i<5;i++)step(`rest${i}`,{x:900,y:100},false);
+ const kase=beach.contents().find(a=>a.execution.field0===NATIVE_CASE_TABLES.root);
+ let point=freePoint(boom,beach.contents().filter(a=>container(a)?.startsWith('Toyz/')||isNativeBreedVtable(a.execution.field0)).concat(kase?[kase]:[]));assert.ok(point,'part of the boomerang is free to press');
+ step('grab',point,true);assert.equal(boom.execution.field3c38,world.global66a338,'a press picks the boomerang up');
+ for(let t=0;t<6;t++){point={x:point.x-40,y:point.y-10};step(`carry${t}`,point,true);}
+ const release={x:point.x-150,y:point.y-30},m=Math.min(Math.trunc((Math.trunc(Math.hypot(150,30))-30)/25),7)+1;
+ shell.flag2db=1;step('throw',release,false);shell.flag2db=0;
+ const at=()=>({count:i32(heap,boom,0x3c68),landed:heap.bytes(boom)[0x3c80],resting:heap.bytes(boom)[0x3669],speed:f64(heap,boom,0x3bd0)});
+ const thrown={...at(),turn:f64(heap,boom,0x3c78),centre:centre(boom)};
+ assert.equal(thrown.resting,0,'the release throws it');assert.equal(thrown.count,Math.min(m,4));assert.equal(thrown.speed,m+20);
+ assert.ok(Math.abs(Math.abs(thrown.turn)-(12-m)*0.01)<1e-12,'turning (12 - m)/100 a tick');
+ const screen=world.getShlGlobals().field2ac,off=r=>r.right<screen.left||r.left>screen.right||r.bottom<screen.top||r.top>screen.bottom;
+ const crossings=[],jumps=[];let landed=null,stopped=null,prev={box:box(boom),centre:centre(boom),count:thrown.count},investigated=null;
+ for(let t=0;t<900&&!stopped;t++){
+  step(`fly${t}`,{x:900,y:100},false);const now=at(),c=centre(boom);
+  if(now.count<prev.count)crossings.push({t,at:c});
+  if(!landed&&(Math.abs(c.x-prev.centre.x)>60||Math.abs(c.y-prev.centre.y)>60))jumps.push({t,before:prev.box,after:box(boom)});
+  if(!landed&&now.landed)landed={t,...now,at:c};
+  if(landed&&now.resting&&now.speed===0)stopped={t,at:c};
+  const goal=actor.execution.field3d50.field14.find(g=>g.field4===47&&Object.values(g).some(v=>v&&typeof v==='object'&&v.fieldc===boom));if(goal&&!investigated)investigated={t,priority:goal.field38};
+  prev={box:box(boom),centre:c,count:now.count};
+ }
+ context.diagnostic(JSON.stringify({m,thrown,crossings,jumps:jumps.length,landed,stopped,investigated}));
+ assert.equal(crossings.length,thrown.count,'each crossing of the thrown heading drops the count');
+ for(const x of crossings)assert.ok(Math.hypot(x.at.x-thrown.centre.x,x.at.y-thrown.centre.y)<120,'and comes back near the throw point');
+ assert.ok(jumps.every(j=>off(j.before)),'it re-enters at the opposite edge only after leaving the screen');
+ assert.ok(landed&&landed.count===0&&landed.t===crossings.at(-1).t,'it lands at the last crossing');
+ assert.ok(stopped,'and slides to rest');
+ assert.ok(investigated,'the thrown boomerang draws the pet (goal 47 on it)');
+}));
+
+// ---- South Seas ----
+const SOUTH_SEAS_TOYS=['Purple Feather','Red Feather','Blue Feather','DoubloonA','DoubloonB','DoubloonC','Coconut','Pirate Flag','Pirate Skull','Parrot Plush','Treasure Chest','Mosquito','Beetle','Blue Butterfly','Red Butterfly','Green Message Bottle','Clear Message Bottle','Brown Message Bottle','Ruby','Diamond','Emerald','Sapphire'];
+// Goals of `pet` holding `sprite` in one of their references.
+const goalsOn=(pet,sprite)=>pet.execution.field3d50.field14.filter(g=>g.field4>0&&Object.values(g).some(v=>v&&typeof v==='object'&&v.fieldc===sprite)).map(g=>g.field4);
+// South Seas InitTempAlpo 10001b00 loads one of 18 themed toys per visit ((rand>>2)%18; the
+// Treasure Chest is row 10). The Chest (Sprite_Tcst_X1) has adjectives 2 = 63, 8 = 100. A toy the
+// player drops sends event 3 to every pet (ToySprite::RunClicksDropped 4ebb50); a free pet
+// investigates it (goal 47) and may choose to play with it (goal 70 PlaySprite, 546230), which
+// moves it about. Setup: Go To the South Seas and back until a visit draws the Chest; then the
+// player waits 200 updates, then presses the Chest, carries it beside the cat and releases it, up
+// to eight times (every 200 updates while the cat has no goal on it), closing the Case first if it
+// covers the Chest.
+// Synthetic: the General Options "No Host Characters in Scene" box is ticked (the fixture installs
+// no host breed). The South Seas sound list names env_ocean08.wav, which the module does not ship
+// (see the quirk); production records the not-found sound as a diagnostic, and so does this test
+// (the audio fixture would throw).
+test('South Seas: a cat plays with the Treasure Chest after the player drops it beside him',context=>observePlayerInteraction(context,async owners=>{
+ const {world,heap,actor,step,shell}=owners;
+ shell.flag3f0=1;const scene=await installOriginalScene(owners,'southSeas',{toys:SOUTH_SEAS_TOYS});
+ world.getNativeLnzSectionTickCount=()=>owners.now()>>>0;
+ const missing=new Set(),report=world.reportSoundPlaybackError;world.reportSoundPlaybackError=(a,code,detail)=>{if(code!=='sound-file-not-found')return report(a,code,detail);missing.add(String(detail?.filename));};
+ const m=world.global66a810,contents=()=>heap.pointerWords(m.field4c).slice(0,m.field50).filter(a=>a&&a.execution.field3b64===scene.room);
+ const go=(name,until)=>{createNativeOberonInitialization(world).request(m,ansiName(name));for(let n=0;n<10&&!until();n++)step(`go${name}${n}`,{x:100,y:100},false);};
+ let chest=null,visits=0;
+ for(;visits<40&&!chest;visits++){if(visits)go('Family Room',()=>m.field4.fieldc!==scene.room);go('South Seas',()=>m.field4.fieldc===scene.room);assert.equal(m.field4.fieldc,scene.room,'Go To enters the South Seas');chest=contents().find(a=>container(a)==='Toyz/Treasure Chest.toy');}
+ assert.ok(chest,'a visit draws the Treasure Chest');
+ const kase=contents().find(a=>a.execution.field0===NATIVE_CASE_TABLES.root),cursor=world.global66a338;
+ const drops=[];let investigated=null,played=null,pushed=null,last=null,still=0;
+ function drop(n){
+  const cover=contents().filter(a=>a!==chest&&(container(a)?.startsWith('Toyz/')||isNativeBreedVtable(a.execution.field0))).concat(kase?[kase]:[]);
+  let point=freePoint(chest,cover);if(!point&&kase?.execution.field3c60){closeCase(owners,kase);point=freePoint(chest,cover);}
+  assert.ok(point,'part of the Chest is free to press');
+  step(`grab${n}`,point,true);assert.equal(chest.execution.field3c38,cursor,'a press picks the Chest up');
+  const p=box(actor),want={x:Math.min(560,Math.max(120,p.right+90)),y:Math.min(450,Math.max(330,p.bottom))};
+  for(let t=0;t<40;t++){const c=centre(chest);point={x:point.x+Math.max(-15,Math.min(15,want.x-c.x)),y:point.y+Math.max(-15,Math.min(15,want.y-c.y))};step(`carry${n}_${t}`,point,true);}
+  for(let t=0;t<5;t++)step(`hold${n}_${t}`,point,true);
+  shell.flag2db=1;step(`drop${n}`,point,false);shell.flag2db=0;drops.push(centre(chest));
+ }
+ for(let tick=0;tick<2400&&!pushed;tick++){
+  const dropping=tick%200===30&&tick>200&&drops.length<8&&!goalsOn(actor,chest).length;if(dropping){drop(drops.length);last=null;}
+  step(`chest${tick}`,{x:900,y:100},false);
+  for(const p of pets(contents())){const g=goalsOn(p,chest);
+   if(!investigated&&g.includes(47))investigated={tick,drops:drops.length};
+   if(!played&&g.includes(70))played={tick,drops:drops.length,pet:p===actor?'saved':'other'};
+   if(played&&!pushed&&g.includes(70)&&last&&still>=10&&chest.execution.field3c38!==cursor&&(last.x!==centre(chest).x||last.y!==centre(chest).y))pushed={tick,from:last,to:centre(chest)};}
+  const c=centre(chest);still=last&&last.x===c.x&&last.y===c.y?still+1:0;last=c;
+ }
+ context.diagnostic(JSON.stringify({visits,drops,investigated,played,pushed,missing:[...missing]}));
+ assert.ok(investigated,'a dropped Chest draws a pet to investigate it (goal 47)');
+ assert.ok(played,'a pet chooses to play with the Chest (goal 70, PlaySprite)');
+ assert.ok(pushed,'and moves it, at rest before, while playing with the cursor away');
 }));

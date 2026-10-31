@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
+import {loadNativeFamilyRoomToyPacket} from './native-family-room-toy-packet.js';
 import {readFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
 import {runAdoptionAreaEntry} from './native-adoption-area-entry.test.mjs';
 import {createNativeFamilyRoomToyResourcesFromPayload} from '../web/native-family-room-toy-resources.js';
 import {createNativeFamilyRoomToyFactory} from '../web/native-family-room-toy-factory.js';
@@ -20,8 +19,7 @@ import {createNativeDownloadLoading} from '../web/native-download-loading.js';
 import {nativeStackStorage} from '../web/native-stack-storage.js';
 
 test('original Adoption timed butterfly admits real selector1 resource after controlled timer gate',context=>runAdoptionAreaEntry(context,false,0,async({world,heap,provider,libraries,shell,area})=>{
- const root=fileURLToPath(new URL('..',import.meta.url)),packet=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_family_room_toy_resources import native_family_room_toy_resource_packet;print(json.dumps(native_family_room_toy_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:32*1024*1024});assert.equal(packet.status,0,packet.stderr);
- const toys=await createNativeFamilyRoomToyResourcesFromPayload({payload:JSON.parse(packet.stdout),moduleRegistry:provider.moduleRegistry}),factory=createNativeFamilyRoomToyFactory(world,heap),resourceRoot=Buffer.from(shell.field38.subarray(0,shell.field38.indexOf(0))).toString('latin1')+'\\Resource',platform=createNativeFamilyRoomToyModulePlatform({provider:toys,factory,resourceRoot});
+ const toys=await createNativeFamilyRoomToyResourcesFromPayload({payload:loadNativeFamilyRoomToyPacket(),moduleRegistry:provider.moduleRegistry}),factory=createNativeFamilyRoomToyFactory(world,heap),resourceRoot=Buffer.from(shell.field38.subarray(0,shell.field38.indexOf(0))).toString('latin1')+'\\Resource',platform=createNativeFamilyRoomToyModulePlatform({provider:toys,factory,resourceRoot});
  for(const name of['loadLibraryA','loadLibraryExA']){const prior=world[name];world[name]=(path,...args)=>platform.handlesPath(path)?platform.hostServices[name](path,...args):prior.call(world,path,...args);}
  for(const name of['freeLibrary','getProcAddress','invokeNativeDownloadExport']){const prior=world[name];world[name]=(module,...args)=>platform.owns(module)?platform.hostServices[name](module,...args):prior.call(world,module,...args);}
  world.castNativeHostToyDownload=factory.castDownload;

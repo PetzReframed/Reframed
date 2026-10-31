@@ -37,6 +37,7 @@ import {createNativeToySpawn} from './native-toy-spawn.js';
 import {createNativeFamilyRoomToyInitialization} from './native-family-room-toy-initialization.js';
 import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.js';
 import {createNativeOberonInitialization} from './native-oberon-initialization.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 // Case Host history4e4e80..4e4fc2 and run4e2020..4e2083.
 // Input4e17a0 includes native inventory/button interaction. Reached platform
 // dialogs, download casts and manager command consumers remain explicit.
@@ -47,7 +48,8 @@ export function createNativeCasePhases(world,updateScenePhase){
  function root(actor,table,slot,...args){
   if(world.invokeNativeCasePhaseVirtual!==undefined)return call('invokeNativeCasePhaseVirtual',actor,table,slot,...args);
   if(slot===0x13c&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return actor.execution.flag3e0c;
-  if(slot===0x298&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  //State13/State26/Case::Used push the toy they hold; every Family Room, starter, ball and Enchanted/Haunted Box root keeps SetVelocity4a89e0.
+  if(slot===0x298&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativeEnchantedBoxTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   if(slot===0x1bc||slot===0x1a4)return createNativeAlpoDropTargets(world,inventoryVirtual).invoke(actor,table,slot,...args);
   if(table===NATIVE_CASE_TABLES.root){
    const s=actor.execution;
@@ -75,6 +77,7 @@ export function createNativeCasePhases(world,updateScenePhase){
    if(slot===0x48)return createNativeAlpoDrawPoint(actor,world).forwardDirty(slot,...args);
    if(slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);
   }
+  if(world.invokeUnknownNativeCasePhaseVirtual===undefined)throw Error(`Native Case phases require invokeUnknownNativeCasePhaseVirtual for +${(slot>>>0).toString(16)} on table ${table?.module?`${table.module.container} rva ${(table.rva>>>0).toString(16)}`:`EXE ${((table?.address??0)>>>0).toString(16)}`}.`);
   return call('invokeUnknownNativeCasePhaseVirtual',actor,table,slot,...args);
  }
 

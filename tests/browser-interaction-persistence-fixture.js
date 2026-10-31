@@ -40,12 +40,13 @@ function history(h,info){
   out[tagName(i32(h,row,0))]={times:Array.from({length:i32(h,row,12)},(_,k)=>i32(h,tp,k*4)),values:Array.from({length:i32(h,row,24)},(_,k)=>i32(h,vp,k*4))};}
  return out;
 }
-// The saved fields this check follows. PetzInfo +30/+44 (GotPlayedWith 520630) and
-// +40 (HandleDisciplined 57aa70) are written by the base writer; the nine
-// biorhythm values (+9b0) are the saved traits.
+// The saved fields this check follows. PetzInfo +30/+44 (GotPlayedWith 520630),
+// +38 (the meal time, PetJustAteSomething 4fe890) and +40 (HandleDisciplined
+// 57aa70) are written by the base writer; the nine biorhythm values (+9b0) are
+// the saved traits.
 export function persistentState(R,info){
  const h=nativeRuntimeMemoryFor(info);check(h,'shared PetzInfo');
- return{times:{played:i32(h,info,0x30),disciplined:i32(h,info,0x40),playedDay:i32(h,info,0x44)},synced:i32(h,info,0x48),biorhythms:nativePetzInfoTraits(h.readPointer(info,0x9b0)).map(t=>t.field4),relations:relations(h,info),history:history(h,info)};
+ return{times:{played:i32(h,info,0x30),fed:i32(h,info,0x38),disciplined:i32(h,info,0x40),playedDay:i32(h,info,0x44)},synced:i32(h,info,0x48),biorhythms:nativePetzInfoTraits(h.readPointer(info,0x9b0)).map(t=>t.field4),relations:relations(h,info),history:history(h,info)};
 }
 // Exact serialized sections through the native save writers.
 export function persistentBytes(R,info){
@@ -60,14 +61,16 @@ function diff(before,after,biorhythms){
  for(const k of Object.keys(after.times))if(after.times[k]!==before.times[k])out.push({field:'times.'+k,before:before.times[k],after:after.times[k]});
  for(const k of new Set([...Object.keys(before.relations),...Object.keys(after.relations)]))if(after.relations[k]!==before.relations[k])out.push({field:'relations.'+k,before:before.relations[k]??null,after:after.relations[k]??null});
  for(const k of new Set([...Object.keys(before.history),...Object.keys(after.history)])){const b=before.history[k],a=after.history[k];if(JSON.stringify(a)!==JSON.stringify(b))out.push({field:'history.'+k,before:b??null,after:a??null});}
- if(biorhythms)after.biorhythms.forEach((v,i)=>{if(v!==before.biorhythms[i])out.push({field:'biorhythms.'+i,before:before.biorhythms[i],after:v});});
+ after.biorhythms.forEach((v,i)=>{if((biorhythms||i===1)&&v!==before.biorhythms[i])out.push({field:'biorhythms.'+i,before:before.biorhythms[i],after:v});});
  return out;
 }
 // Journal: before and after each of the cat's own updates (phase 8) the followed
 // fields and the game clock (time(), a pure read on the page) are read; a change is recorded with the update's queued events, state,
 // goals and the label of the interaction under way. Changes between two of its
 // updates are recorded as outside. Biorhythms drift on their own, so their
-// changes are recorded only for updates that handle a cursor event or record history.
+// changes are recorded only for updates that handle a cursor event or record history;
+// fullness (biorhythm 1) is recorded whenever it changes, so that a meal's rise can be
+// followed to the save.
 // first is the state before the cat's first update after installation.
 export function installInteractionJournal(R,G){
  const {world,manager,heap}=R.owners,journal=[],original=world.dispatchWorldSpriteUpdateTask;let last=null,updates=0;

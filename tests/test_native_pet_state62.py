@@ -29,3 +29,22 @@ class State62Evidence(unittest.TestCase):
   for a,operand in [(0x4a8a5d,'dword ptr [ecx], edx'),(0x4a8a67,'dword ptr [ecx + 4], edx'),(0x4a8a6e,'dword ptr [ecx + 8], edx'),(0x4a8a75,'dword ptr [ecx + 0xc], edx')]:self.assertEqual(c[a],('mov',operand))
   body=self.code(0x578bb0,0x579923)
   for a,operand in [(0x5792ae,'eax, [esp + 0xf0]'),(0x579372,'eax, [esp + 0xcc]'),(0x579463,'edx, [esp + 0x100]'),(0x579561,'edx, [esp + 0xe0]')]:self.assertEqual(body[a],('lea',operand))
+
+ def test_contact_sends_toy_slots_to_the_swat_target_itself(self):
+  # 579438..5794dc: +298 (not pinned, not held), +1f0(0x1e, rand>>2 mod 256 - 0x80) on the captured root
+  # when held, then +274(this) and +2a8(1,-1) all go to the +4b1c target, never through the Case.
+  c=self.code(0x579438,0x5794dc)
+  for a,i in {0x579455:('mov','ecx, dword ptr [esi + 0x4b1c]'),0x57946b:('call','dword ptr [eax + 0x298]'),0x579477:('mov','edi, dword ptr [esi + 0x4b1c]'),0x57947d:('mov','ebp, dword ptr [edi]'),0x579488:('and','eax, 0x800000ff'),0x579496:('sub','eax, 0x80'),0x57949e:('push','0x1e'),0x5794a0:('call','dword ptr [ebp + 0x1f0]'),0x5794a6:('mov','ecx, dword ptr [esi + 0x4b1c]'),0x5794af:('call','dword ptr [eax + 0x274]'),0x5794d6:('call','dword ptr [eax + 0x2a8]')}.items():self.assertEqual(c[a],i)
+
+ def test_spurt_from_shelf_and_gold_hoop_target_slots(self):
+  # AlpoSprite::SpurtFromShelf 4a9950: captured root, fild speed/angle into +3bd0/+3bd8, root +2c0(1), ret 8.
+  self.assertEqual([f'{m} {o}'.strip() for m,o in self.code(0x4a9950,0x4a9971).values()],['fild dword ptr [esp + 4]','mov eax, dword ptr [ecx]','push 1','fstp qword ptr [ecx + 0x3bd0]','fild dword ptr [esp + 0xc]','fstp qword ptr [ecx + 0x3bd8]','call dword ptr [eax + 0x2c0]','ret 8'])
+  self.p.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY['IMAGE_DIRECTORY_ENTRY_EXPORT']]);exports={e.ordinal:e.address+0x400000 for e in self.p.DIRECTORY_ENTRY_EXPORT.symbols}
+  hoop=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Resource'/'Toyz'/'Gold Hoop.toy'));base=hoop.OPTIONAL_HEADER.ImageBase
+  self.assertEqual(hashlib.sha256(bytes(hoop.__data__)).hexdigest(),'f47698019676ca3c92ed688b5bade72fd863879c0dceeeb7b3bab586134b31a4')
+  ordinals={i.address:i.ordinal for d in hoop.DIRECTORY_ENTRY_IMPORT for i in d.imports}
+  def body(slot):
+   thunk=struct.unpack('<I',hoop.get_data(0x2490+slot,4))[0]-base;code=hoop.get_data(thunk,6);self.assertEqual(code[:2],b'\xff\x25')
+   return exports[ordinals[struct.unpack('<I',code[2:6])[0]]]
+  # Sprite_Hoop_G1 root 2490 imports SetVelocity, SpurtFromShelf, SetUsed and PlayFoleySound unchanged.
+  self.assertEqual({hex(s):hex(body(s)) for s in (0x298,0x1f0,0x274,0x2a8)},{'0x298':'0x4a89e0','0x1f0':'0x4a9950','0x274':'0x4a88f0','0x2a8':'0x4a8ce0'})

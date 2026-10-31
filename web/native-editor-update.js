@@ -15,6 +15,10 @@ export function createNativeEditorUpdate(world,updateScenePhase){
  const global=n=>world[n]===undefined?fail(n):world[n];
  function allocate(n){const p=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(p)){bytes(p).fill(0);return p;}const e=call('getRawMemoryErrorState');e.parameter=String(n>>>0);e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native Editor vector allocation failed'),{nativeCode:e.code});}
  function invoke(p,t,slot,...args){if(world.invokeNativeEditorUpdateVirtual!==undefined)return call('invokeNativeEditorUpdateVirtual',p,t,slot,...args);if(slot===0)return createNativeActorDeletion(world).invoke(p,t,slot,...args);if(slot===0x2c)return createNativeAlpoDrawPoint(actor(p),world).setDrawRect(...args);if(nativeEditorOutlineKind(t))return createNativeEditorOutline(world).invoke(actor(p),t,slot,...args);return call('invokeUnknownNativeEditorUpdateVirtual',p,t,slot,...args);}
+ // __RTDynamicCast(AlpoSprite -> Sprite_Interaction). Only Editor.env defines
+ // Sprite_Interaction (constructor10009190, unported); its Sprite_Outline and
+ // Sprite_Horizon and every class from another module or the exe are not one.
+ function interaction(sprite){const t=table(sprite);if(world.castNativeEditorInteraction===undefined&&(t?.module?.container!=='Area/Editor.env'||nativeEditorOutlineKind(t)))return null;return call('castNativeEditorInteraction',sprite,0,0x100247a8,0x10024b08,0);}
  function activate(object){set(object,0x3c98,101);const host=world.getNativeEditorObjectHostName4a6de0===undefined?ptr(object,0x3b64):call('getNativeEditorObjectHostName4a6de0',object);if(!nil(host)){set(object,0x3c84,-1);set(object,0x3c98,101);}else{const root=table(object);set(object,0x3c84,1);set(object,0x3c94,-1);invoke(object,root,0x2e0);invoke(object,table(object),0x2c,createNativeHeapRecordViews(heap(object),object).record(0x3c60,16));}call('updateNativeEditorObject10009e70',object);}
  function* runTask(area){if(!isNativeEditorAreaTable(area.field0))fail('canonical Editor table');const h=heap(area),supplied=call('getNativeEditorUpdateStackBytes',area,12);if(!(supplied instanceof Uint8Array)||supplied.length!==12)fail('actual12-byte automatic storage');const raw=h.registerStackStorage(supplied),v=createNativeHeapRecordViews(h,raw);v.pointers.add(0);v.pointers.add(8);const local=v.record(0,12);local.field8=area;let getShell=world.getShlGlobals;const shell=()=>captured(getShell,'captured GetShlGlobals');
   try{
@@ -23,7 +27,7 @@ export function createNativeEditorUpdate(world,updateScenePhase){
    shell();const pointOwner=shell(),point=bytes(pointOwner,0x2f8,8);local.field0=point;
    if(shell().flag2da&&!shell().flag2db&&nil(global('global66a088').fieldc)){
     const stopped=global('global66a098').fieldc;
-    if(nil(stopped)||!nil(call('castNativeEditorInteraction',stopped,0,0x100247a8,0x10024b08,0))){
+    if(nil(stopped)||!nil(interaction(stopped))){
      for(let i=0;i<get(area,0xd34);i++){
       const interaction=ptr(ptr(area,0xd30),i*4),p=data(point),root=table(interaction);
       if(invoke(interaction,root,0x2e8,p.getInt32(0,true),p.getInt32(4,true))&255){

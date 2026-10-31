@@ -74,3 +74,17 @@ test('phase64 notifies the goal target with the null sprite, then +54; other pla
  const g=fixture({phase:59});run(g);assert.deepEqual(g.events,[['m',0x58]]);
  const h=fixture({phase:59});h.plan.field4=9;run(h);assert.deepEqual(h.events,[]);
 });
+// A real Gold Hoop resting in the Case is a ball root: its own SetVelocity4a89e0 and SetUsed4a88f0 answer
+// the bounce (the Case keeps its own router); before, only Family Room toys did and the hoop reached the unknown hook.
+test('phase60 during Goal46 bounces a starter or ball toy held by the Case through its own toy bodies',async()=>{
+ const {createNativeAdoptionBallConstruction}=await import('../web/native-adoption-ball-construction.js'),{NATIVE_TOY_RESOURCE_INVENTORY}=await import('../web/native-toy-resource-inventory.js'),{constructNativeSpriteReference}=await import('../web/native-reference-link.js');
+ const foley=[],f=fixture({phase:60,randoms:[0,0,0,4*10,4*5,4*1,4*3,4*2,4*0]}),host={name:'case host'},module=NATIVE_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Gold Hoop.toy');
+ const hoop=createNativeAdoptionBallConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3c74),'hoop',module);hoop.execution.field3b64=host;
+ const actorHead={};actorHead.field4=actorHead;actorHead.field8=actorHead;f.actor.field130={field4:0};
+ const heads=f.world.resolveReferenceLinkHead;Object.assign(f.world,{resolveReferenceLinkHead:t=>t===f.actor?actorHead:heads(t),global66a338:{name:'cursor'},global66a088:constructNativeSpriteReference({}),castNativeHost:(a,h)=>h===host?f.caseSprite:null,addNativeBounceOffShelfToCurrent4cdec0:()=>{},invokeNativeBounceOffShelfReferenceVirtual:()=>{},global66a0c0:0,global669f40:f.world.allocateNativePetConstruction(0x130),getNativeAlpoEventSoundStackBytes:(a,n)=>new Uint8Array(n),loadNativeAlpoGlobalSound:()=>{foley.push(hoop);return 0;}});
+ delete f.world.invokeNativeBounceOffShelfSpriteVirtual;f.world.invokeNativeCasePhaseVirtual=(a,t,slot,...args)=>{assert.equal(a,f.caseSprite);f.events.push(['sprite','Case',slot]);return slot===0x28?{field0:0,field4:0,field8:0,fieldc:0}:undefined;};
+ f.world.invokeNativeBounceOffShelfVirtual=(a,t,slot,...args)=>{if(slot===0x384){const[,,vector]=args,storage=f.heap.hostServices.allocateNativePetConstruction(16);f.heap.hostServices.freeNativePetConstruction(vector.field0);vector.field0=storage;vector.field4=1;f.heap.writePointer(storage,0,{address:0x1234});f.heap.writePointer(storage,12,hoop);return 1;}return 0;};
+ run(f);
+ const b=f.heap.bytes(hoop),speed=new DataView(b.buffer,b.byteOffset,b.byteLength).getFloat64(0x3bd0,true);assert.equal(speed,Math.hypot(35,-47));
+ assert.equal(hoop.execution.field3c4c.fieldc,f.actor,'SetUsed4a88f0 without a UsedA film records the bouncing pet');assert.equal(foley.length,1,'speed of at least 30 reaches the hoop PlayFoleySound4a8ce0 (global sounds not loaded here)');
+});

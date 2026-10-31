@@ -17,9 +17,9 @@ runtime; native state is read where the Application runs (native(page, ...)).
 file), starts through the original Intro, admits the cat from the Case into the
 Family Room with real input, then travels to the Adoption Center and back,
 reporting where the cat is hosted after each move."""
-import argparse, json, threading, time
+import argparse, json, struct, threading, time
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
+from petz.import_assets import ASSET_ROOT, load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.native_application_context import native, wait_native
 from tests.native_case_admission_browser import admit_native_case_pet
@@ -42,6 +42,62 @@ BUTTON = """(R,C,G,[global,offset,avoid])=>{const {world,heap,windows}=R.owners,
  return{x:r.left+(l+rt)/2*r.width/client.clientWidth,y:r.top+(t+bt)/2*r.height/client.clientHeight,rect:[l,t,rt,bt]};}"""
 SLOTS = "R=>{const s=R.owners.world.global66aacc.execution;return[s.field3ce4.fieldc!==null,s.field3cf4.fieldc!==null];}"
 ROWS = "()=>[...document.querySelectorAll('[data-native-track-popup] [role=menuitem]')].map(e=>({text:e.textContent,disabled:e.disabled,id:e.dataset.commandId??null}))"
+# The scene catalog the Application loaded (LoadInfo 4c9090 rows at 66a578: name +102, flags +314)
+# and the shell fields 408db0 sizes the Go To quotas from (+2a8 - +2a0).
+CATALOG = """async R=>{const {nativeLoadInfoRows}=await import('/native-breed-load-info.js'),{nativeRuntimeMemoryFor}=await import('/native-runtime-memory.js'),w=R.owners.world,s=w.getShlGlobals(),rows=nativeLoadInfoRows(w.global66a578);
+ const t=x=>{const b=nativeRuntimeMemoryFor(x)?.bytes(x)??x;return String.fromCharCode(...b.subarray(0,b.indexOf(0)));};
+ return{height:s.field2a8-s.field2a0,scenes:Array.from({length:w.global66a57c},(_,i)=>[t(rows[i].field102),rows[i].field314])};}"""
+
+
+def published_scenes():
+    """[name, LoadInfo flags] of every Area .env in the published bundle's files packet:
+    STRINGTABLE 1001 names the scene and RCDATA 1003 +0x48 holds its flags (4c9090)."""
+    import pefile
+    root = ASSET_ROOT / 'native-application'
+    manifest = json.loads((root / 'manifest.json').read_text())
+    entry = next(e for e in manifest['entries'] if e['key'] == 'files')
+    files = [f for f in json.loads((root / entry['file']).read_text()) if f['path'].startswith('C:/Petz/Resource/Area/') and f['path'].lower().endswith('.env')]
+    scenes = []
+    with open(root / manifest['bytes']['file'], 'rb') as blob:
+        for f in files:
+            offset, size = f['encoded']['$nativeBytes']; blob.seek(offset)
+            pe = pefile.PE(data=blob.read(size)); found = {}
+            for kind in pe.DIRECTORY_ENTRY_RESOURCE.entries:
+                for e in kind.directory.entries:
+                    d = e.directory.entries[0].data.struct; raw = pe.get_data(d.OffsetToData, d.Size)
+                    if kind.id == 6 and e.id == 1001 // 16 + 1:
+                        for _ in range(1001 % 16): raw = raw[2 + 2 * struct.unpack_from('<H', raw)[0]:]
+                        found['name'] = raw[2:2 + 2 * struct.unpack_from('<H', raw)[0]].decode('utf-16le')
+                    elif kind.id == 10 and e.id == 1003:
+                        found['flags'] = struct.unpack_from('<i', raw, 0x48)[0]
+            scenes.append([found['name'], found['flags']])
+    return scenes
+
+
+def expected_goto_rows(scenes, height):
+    """The rows 408db0 builds from menu resource 122 and the loaded scene catalog.
+
+    A scene is listed unless its Area is needed (GetIsNeeded 4afc40: Area +53c bit 2,
+    the LoadInfo flags; Family Room is exempt), flagged +314 0x20, or the Nursery.
+    Home scenes (no 0x40) follow Adoption Center as 0x2b5c+n and travel scenes
+    (0x40) follow the separator as 0x2cec+n, both in catalog order, within quotas of
+    (height-350)/30 rows split in halves. An overflowing group would end in a
+    "Home Scenes..."/"Travel Scenes..." row; that branch is not modeled, so it fails."""
+    listed = [(n, f) for n, f in scenes if not (f & 4 and n != 'Family Room') and not f & 0x20 and n.lower() != 'nursery']
+    available = (height - 350) // 30; half_home = available // 2; half_travel = available - half_home
+    home = sum(1 for _, f in listed if not f & 0x40); travel = len(listed) - home; over_home = over_travel = False
+    if home <= half_home:
+        if travel > available - home: travel, over_travel = available - home, True
+    elif travel <= half_travel:
+        if home > available - travel: home, over_home = available - travel, True
+    else: home, travel, over_home, over_travel = half_home, half_travel, True, True
+    homes, travels, insert_home, insert_travel = [], [], 1, 2
+    for name, flags in listed:
+        if flags & 0x40:
+            if travel: travels.append([name, str(insert_travel + 0x2cec)]); travel -= 1; insert_travel += 1
+        elif home: homes.append([name, str(insert_home + 0x2b5c)]); home -= 1; insert_home += 1; insert_travel += 1
+    assert not (over_home or over_travel), {'height': height, 'available': available, 'listed': listed}
+    return [['Adoption Center', '11000']] + homes + travels + [['Editor', '11003'], ['Custom Scenes', None], ['Desktop', '11019'], ['www.petz.com', '11020'], ['Petz Publisher', '11022'], ['Exit', '11021']]
 
 
 def press(page, poll, tick, global_name, offset, avoid=None):
@@ -148,9 +204,12 @@ def run(browser, origin, runtime, with_pet=False):
         out['slotPetsAfter'] = native(page, SLOTS)
         assert out['slotPetsAfter'] == [False, False], out   # KillPetz 4de2b0 on Adoption Center exit
         first = out['toFamilyRoom']['rows']
-        # Scene packets are optional, so the bundle decides which of the later scenes are listed.
-        optional = {'Beach', 'Fantasy Castle', 'Salon', 'AsianTemple', 'Haunted Mansion', 'South Seas'}
-        assert [r['text'] for r in first if r['text'] not in optional] == ['Adoption Center', 'Back Yard', 'Family Room', 'Kitchen', 'Arabia', 'Editor', 'Custom Scenes', 'Desktop', 'www.petz.com', 'Petz Publisher', 'Exit'], first
+        # The bundle publishes the scene packets, so its Area files decide which scenes are listed:
+        # the loaded catalog must be exactly the published one, and the rows what 408db0 builds from it.
+        catalog = native(page, CATALOG)
+        out['catalog'] = catalog
+        assert sorted(map(tuple, catalog['scenes'])) == sorted(map(tuple, published_scenes())), catalog
+        assert [[r['text'], r['id']] for r in first] == expected_goto_rows(catalog['scenes'], catalog['height']), first
         assert first[0]['disabled'] and not first[1]['disabled'], first
         # Port limitation: Desktop mode is not available in the browser port, so its row stays disabled.
         assert [r['disabled'] for r in first if r['text'] == 'Desktop'] == [True], first

@@ -123,3 +123,16 @@ test('Flowers: a butterfly at the end of its lifetime flutters off while still o
   assert.deepEqual(calls,[expected],'Alpo +6c (4a85e0) marks it for deletion only off screen');
  }
 });
+// Butterfly RunUpdate 10001dcf: a landing candidate must answer +27c (call [eax+27c]) as 0.
+// The Red Toy Car's module GetSpeed 100012a0 answers 10.0 whatever its stored +3bd0 speed is.
+test('Flowers: a butterfly skips a resting Red Toy Car because its module GetSpeed is 10, but lands on a resting toy',()=>{
+ for(const [container,size,expected] of [['Toyz/Red Toy Car.toy',0x3cbc,null],['Toyz/White Pillow.toy',0x3c74,'target']]){
+  const g=fixture([r(1),r(900),r(300)]),bfly=g.construct('Toyz/Flowers.toy',true,0x3cbc),b=bfly.execution;b.field3320=null;b.field3c80=0;b.field3c24.field114={field90:1,field98:0};
+  g.world.getNativeRedToyCarStackBytes=(_a,n)=>new Uint8Array(n);const target=g.construct(container,false,size);
+  const bytes=g.heap.bytes(target,0x3bd0,8);new DataView(bytes.buffer,bytes.byteOffset,8).setFloat64(0,0,true);
+  g.world.global66a810={field4:{fieldc:{field110:[target],field114:1,flag109:0}},field4c:null,field50:0};
+  const api=createNativeSpriteFlowers(g.world,(a,t,slot,index)=>{if(slot===0x18c)return 0;if(slot===0x2f0)return;});
+  api.butterflyUpdate(bfly,()=>{});
+  assert.equal(b.field3c84.fieldc===target?'target':b.field3c84.fieldc,expected,container);
+ }
+});

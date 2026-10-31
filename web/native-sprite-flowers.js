@@ -29,7 +29,7 @@ import {createNativePetStartupWorldReferences} from './native-pet-startup-world-
 import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides} from './native-scene-area-virtuals.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
-import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {nativeFamilyRoomToyKind,nativeFamilyRoomToyModuleSpeed} from './native-family-room-toy-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 
@@ -191,7 +191,7 @@ export function createNativeSpriteFlowers(world,invokeVirtual){
  function liftOff(actor){const s=actor.execution;s.field3b6c=20000;s.field3c80=(random()%70)+70;f64(actor,0x3c98,0);s.flag3ca0=0;playback.reset(s.field3c24,0);push(s.field3c24,FLY[random()%2]);}
  const drift=module=>{if(!shared.has(module))shared.set(module,{tick:0,speed:0,angle:0});return shared.get(module);};
  const holdPoint=(target,out)=>createNativeLightFrameHost(world).invoke(target,target.execution.field0,0x3c,out); //AlpoSprite::GetHoldPoint 4a8180 for every class
- const speedOf=t=>t.execution.field0?.module&&nativeFamilyRoomToyKind(t.execution.field0)==='bfly'?1:f64(t,0x3bd0); //+27c: 420b50, the butterfly's 100012b0
+ const speedOf=t=>nativeFamilyRoomToyModuleSpeed(t.execution.field0)??f64(t,0x3bd0); //+27c: 420b50, or the module constant of a butterfly 100012b0, bubble 10001230 or Red Toy Car 100012a0
  // Host RunUpdate 10001860.
  function butterflyUpdate(actor,base){
   const s=actor.execution;base(actor);

@@ -67,3 +67,16 @@ test('Case pickup and release emit exact current/previous-holder events without 
  delete f.world.notifyNativeCasePickup4cefd0;f.world.global66a85c=null;f.world.global66a860=0;
  const before=f.heap.diagnostics();f.api.root(f.actor,NATIVE_CASE_TABLES.root,0x198,0);f.api.root(f.actor,NATIVE_CASE_TABLES.root,0x19c,0,0);assert.deepEqual(f.heap.diagnostics(),before);
 });
+// State13/State26/Case::Used send +298 to the receiver they hold: a starter or ball toy root answers
+// AlpoSprite::SetVelocity4a89e0 (no module overrides it). An unknown receiver names its slot and table.
+test('Case phase router answers +298 for starter and ball toy roots and names unknown slots',async()=>{
+ const {createNativeAdoptionBallConstruction}=await import('../web/native-adoption-ball-construction.js'),{NATIVE_TOY_RESOURCE_INVENTORY}=await import('../web/native-toy-resource-inventory.js');
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},api=createNativeCasePhases(world),module=NATIVE_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Gold Hoop.toy');
+ const hoop=createNativeAdoptionBallConstruction(world).construct(world.allocateNativePetConstruction(0x3c74),'hoop',module),out={};
+ assert.equal(api.root(hoop,hoop.execution.field0,0x298,out,6,8),out);const b=heap.bytes(hoop);assert.equal(new DataView(b.buffer,b.byteOffset,b.byteLength).getFloat64(0x3bd0,true),10);
+ // Enchanted Box 65a8 and Haunted Box 696c also import SetVelocity4a89e0 at +298.
+ const {nativeEnchantedBoxTables}=await import('../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../web/native-enchanted-box-resource-inventory.js');
+ for(const row of NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY){const box=world.allocateNativePetConstruction(0x3c00),o={};box.execution={field0:nativeEnchantedBoxTables(row).root};assert.equal(api.root(box,box.execution.field0,0x298,o,0,-7),o);const d=heap.bytes(box);assert.equal(new DataView(d.buffer,d.byteOffset,d.byteLength).getFloat64(0x3bd0,true),7,row.container);}
+ assert.throws(()=>api.root(hoop,hoop.execution.field0,0x2bc),{message:'Native Case phases require invokeUnknownNativeCasePhaseVirtual for +2bc on table Toyz/Gold Hoop.toy rva 2490.'});
+ assert.throws(()=>api.root({execution:{}},{address:0x5b64c8},0x274),{message:'Native Case phases require invokeUnknownNativeCasePhaseVirtual for +274 on table EXE 5b64c8.'});
+});

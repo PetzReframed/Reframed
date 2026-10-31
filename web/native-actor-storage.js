@@ -166,9 +166,14 @@ const fieldAccessor = (property, relative) => ({ configurable: true, enumerable:
     else s.data.setInt32(absolute, value, true);
   },
 });
+// Every name defineAccessor has given an accessor. Nothing deletes a field
+// accessor from the links, so each of these names is found on the chain of
+// every record prototype.
+const definedNames = new Set();
 function defineAccessor(property, relative, flag) {
   if (fieldLinkSize >= FIELDS_PER_LINK && fieldLink < fieldLinks.length - 1) { fieldLink++; fieldLinkSize = 0; }
   fieldLinkSize++;
+  definedNames.add(property);
   Object.defineProperty(fieldLinks[fieldLink], property, flag ? byteAccessor(property, relative) : fieldAccessor(property, relative));
 }
 // Names inherited from Object.prototype keep their ordinary meaning, as they
@@ -324,13 +329,22 @@ const directName = (value, name) => {
   const prototype = prototypeOf(value);
   return prototype === recordPrototype || (prototype === fudgerAliasPrototype && !fudgerAliasNames.has(name));
 };
+// The names a names array held when tryWriteNativeHeapRecordScalars first
+// stored through it, with field() of each. A name read later is parsed again
+// unless it is that same string, so a changed element only loses the reuse.
+const parsedNameLists = new WeakMap();
+const parsedField = (parsed, i, name) => i < parsed.names.length && parsed.names[i] === name ? parsed.fields[i] : field(name);
 export function nativeHeapRecordHasDirectFields(value, names, scalar = false) {
   const info = recordState(value); if (!info) return false;
   // directName(value, name) for each name, with the prototype read once.
   const prototype = prototypeOf(value), plain = prototype === recordPrototype;
   if (!plain && prototype !== fudgerAliasPrototype) { for (const name of names) return false; return true; }
+  // A names array tryWriteNativeHeapRecordScalars has stored through keeps
+  // the parse of each name, reused while the same name is at the same step.
+  const list = parsedNameLists.get(names);
+  let step = 0;
   for (const name of names) {
-    const parsed = field(name);
+    const parsed = list !== undefined ? parsedField(list, step++, name) : field(name);
     if (!parsed || ownProperty(value, name) || name in fallbackTarget || (!plain && fudgerAliasNames.has(name))) return false;
     const [relative, flag] = parsed;
     if (relative + (kindOf(info.layout, relative, flag) & 7) > info.layout.length || (scalar && info.pointers.has(info.offset + relative))) return false;
@@ -350,9 +364,16 @@ export function tryWriteNativeHeapRecordScalars(value, names, values) {
   s.access();
   // write() with a number into a slot that is not a pointer slot: the check
   // above excluded pointer slots and nothing here adds one.
+  // Every name is direct: not own, not inherited from Object.prototype and,
+  // past the record's prototype, only on the field links, so a name that
+  // defineAccessor has defined is in value without walking the chain.
+  let list = parsedNameLists.get(names);
+  const first = list === undefined;
+  if (first) { list = { names: [], fields: [] }; parsedNameLists.set(names, list); }
   for (let i = 0; i < names.length; i++) {
-    const name = names[i], parsed = field(name), relative = parsed[0], flag = parsed[1];
-    if (!(name in value)) defineAccessor(name, relative, flag);
+    const name = names[i], parsed = first ? field(name) : parsedField(list, i, name), relative = parsed[0], flag = parsed[1];
+    if (first) { list.names.push(name); list.fields.push(parsed); }
+    if (!definedNames.has(name) && !(name in value)) defineAccessor(name, relative, flag);
     const kind = kindOf(s.layout, relative, flag), absolute = s.offset + relative;
     if (kind === BYTE) s.data.setUint8(absolute, values[i]);
     else if (kind === WORD) s.data.setInt16(absolute, values[i], true);

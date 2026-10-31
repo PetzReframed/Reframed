@@ -1,6 +1,6 @@
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {isNativeFrameRectangleTable} from './native-frame-point-virtuals.js';
-import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {nativeFamilyRoomToyModuleSpeed} from './native-family-room-toy-construction.js';
 import {runNativeSynchronousTask,runNativeTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativeActorRecordViews} from './native-actor-storage.js';
@@ -39,7 +39,7 @@ export function createNativeSnowball(world,dispatch,goalBodies){
    if(slot===0x28)return createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor).record(0x140,16); //420c10
    if(slot===0x170)return actor.execution.flag3669; //420660
    if(slot===0x27c||slot===0x284){
-    if(slot===0x27c&&nativeFamilyRoomToyKind(table)==='bfly')return 1; //Flowers100012b0
+    if(slot===0x27c){const own=nativeFamilyRoomToyModuleSpeed(table);if(own!==undefined)return own;} //Flowers100012b0, Surprise bubble10001230, Red Toy Car100012a0
     const b=nativeRuntimeMemoryFor(actor).bytes(actor,slot===0x27c?0x3bd0:0x3bd8,8);
     return new DataView(b.buffer,b.byteOffset,8).getFloat64(0,true); //420b50 /420b70
    }

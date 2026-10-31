@@ -31,7 +31,7 @@ import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativeCasePhases} from './native-case-phases.js';
 import {isNativeCaseTable} from './native-case-construction.js';
-import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {nativeFamilyRoomToyKind,nativeFamilyRoomToyModuleSpeed} from './native-family-room-toy-construction.js';
 import {nativeAdoptionBackgroundKind} from './native-adoption-background-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
@@ -42,6 +42,10 @@ import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 // The predicates read only registries that never remove a table, so the set
 // is shared by every instance instead of rebuilt per call.
 const knownAlpoTables=new WeakSet();
+// AlpoSprite::SpurtFromShelf4a9950..4a996e (ret 8): the receiver's vtable is read first, the int
+// speed and angle are stored as doubles at +3bd0/+3bd8, then that table's +2c0 DoDefaultPhysics(1)
+// runs through the caller's dispatch.
+export function spurtNativeAlpoFromShelf(actor,speed,angle,physics){const captured=actor.execution.field0,b=nativeRuntimeMemoryFor(actor).bytes(actor),d=new DataView(b.buffer,b.byteOffset,b.byteLength);d.setFloat64(0x3bd0,speed|0,true);d.setFloat64(0x3bd8,angle|0,true);physics(actor,captured,0x2c0,1);}
 export function createNativeAlpoPhysics(world){
  const additionalAlpo=t=>isNativeFootprintTable(t)||nativeWeatherParticleKind(t)||t===NATIVE_HART_TABLES.root||t===NATIVE_DOOR_TABLES.root||isNativeUtilitySpriteTable(t);
  // Actor/table loads and explicit virtual overrides remain live on every call.
@@ -87,7 +91,7 @@ export function createNativeAlpoPhysics(world){
    if(slot===0x28)return actorRect(actor);
    if(slot===0x18c)return actor.execution['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)];
    if(slot===0x30)return child(actor,table,0x28);
-   if(slot===0x27c){const b=nativeRuntimeMemoryFor(actor).bytes(actor);return new DataView(b.buffer,b.byteOffset,b.length).getFloat64(0x3bd0,true);}
+   if(slot===0x27c){const own=nativeFamilyRoomToyModuleSpeed(table);if(own!==undefined)return own;const b=nativeRuntimeMemoryFor(actor).bytes(actor);return new DataView(b.buffer,b.byteOffset,b.length).getFloat64(0x3bd0,true);} //420b50; butterfly, bubble and Red Toy Car module GetSpeed constants
    if(slot===0x2c0)return run(actor,...args);if(slot===0x2bc)return area(world.global66a820,0xa4,actor);
    if(slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args);
    if(slot===0x1b4)return order(actor,...args);

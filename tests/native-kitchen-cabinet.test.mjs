@@ -6,6 +6,8 @@ import {NATIVE_KITCHEN_MODULE_SHA256} from '../web/native-kitchen-construction.j
 import {createNativeKitchenCabinet,nativeKitchenCabinetTables,isNativeKitchenCabinetTable,isNativeKitchenCabinetHostTable,NATIVE_KITCHEN_CABINET_TABLES} from '../web/native-kitchen-cabinet.js';
 import {initializeNativeFilmstripCache} from '../web/native-filmstrip-loading.js';
 import {NATIVE_KITCHEN_RESOURCE_INVENTORY} from '../web/native-kitchen-resource-inventory.js';
+import {createNativeAdoptionBallConstruction} from '../web/native-adoption-ball-construction.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../web/native-toy-resource-inventory.js';
 // Sprite_Cabn 4df240..4e0811 as Kitchen.env 10002dd0 builds its cabinets.
 // Initialization reads the original Kitchen_CabinetA filmstrip (DoorA, ToyzA,
 // OpenA, ShutA) from the imported Kitchen.env.
@@ -133,4 +135,16 @@ test('MoveAlpoInside captures child center before predicate callbacks enumerate 
  f.world.invokeNativeKitchenCabinetChildVirtual=(a,t,slot,...args)=>{if(a===existing&&slot===0x68){enumerated=true;[toy.x,toy.y]=center(0);}return dispatch(a,t,slot,...args);};
  f.world.moveNativeAlpoToHost4cdf00=(_m,_a,_h,slot)=>moves.push(slot);
  assert.equal(api.moveInside(s.field3430,toy,0),1);assert.equal(enumerated,true);assert.deepEqual(moves,[4]);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+// "ShelfSprite::MoveAlpoInside() - No available spot": a basket-like source (+240) makes the refused toy
+// SpurtFromShelf4a9950 out (+1f0, ordinal 6351 in every toy module). The toy's vtable is read before rand.
+test('a full cabinet spurts a refused real toy through the shared SpurtFromShelf body',()=>{
+ const f=fixture(),{api,s}=built(f,0),seen=[],physics=[];childVirtuals(f,seen);for(let i=0;i<s.field3c98;i++)f.heap.writePointer(s.field3430.field110,i*4,toyFixture(f,'bowl',0,0));
+ const module=NATIVE_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Gold Hoop.toy'),hoop=createNativeAdoptionBallConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3c74),'hoop',module),root=hoop.execution.field0;
+ Object.assign(hoop,{x:0,y:0});hoop.execution.field3670=-1;hoop.execution.field3674=-1;
+ const basket={execution:{field0:Object.freeze({address:0x5abcd0})}};
+ f.world.invokeNativeKitchenCabinetPhysics=(a,captured,slot,arg)=>{const b=f.heap.bytes(a),d=new DataView(b.buffer,b.byteOffset,b.byteLength);physics.push([a,captured,slot,arg,d.getFloat64(0x3bd0,true),d.getFloat64(0x3bd8,true)]);};
+ f.randoms.push(1020);assert.equal(api.moveInside(s.field3430,hoop,basket),0);
+ assert.deepEqual(physics,[[hoop,root,0x2c0,1,30,127]]);assert.equal(seen.some(e=>e[1]===0x1f0),false);assert.equal(f.heap.stackDiagnostics().frames,0);
 });

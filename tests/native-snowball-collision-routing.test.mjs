@@ -62,3 +62,13 @@ test('actual Flowers butterfly keeps constant speed1 while reading its inherited
  f.motion(butterfly,100,Math.PI);assert.equal(f.api.collision(f.ball),butterfly,'inherited angle yields relative17');
  assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+
+test('actual Red Toy Car target answers its module GetSpeed10 (100012a0) to Collision 10001c16, not its stored speed',()=>{
+ const f=fixture(),module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(x=>x.container==='Toyz/Red Toy Car.toy');f.world.getNativeRedToyCarStackBytes=(_a,n)=>new Uint8Array(n);
+ const car=createNativeFamilyRoomToyConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3cbc),module),s=car.execution;
+ f.rect(car,[0,0,20,20]);s.flag3669=1;s.field3b28=69;s.field3ae4=41;
+ f.motion(f.ball,16,0);f.motion(car,100,0);f.setCandidates([car]);
+ assert.equal(f.api.collision(f.ball),null,'actual speed10 yields relative6; raw100 would falsely collide');
+ f.motion(car,100,Math.PI);assert.equal(f.api.collision(f.ball),car,'inherited angle yields relative26');
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});

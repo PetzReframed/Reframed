@@ -32,6 +32,9 @@ from petz.assets import AssetError
 from petz.native_wild_west_resources import native_wild_west_resource_packet
 from petz.native_mini_game_resources import native_mini_game_resource_packet
 from petz.native_scarab_crunch_resources import native_scarab_crunch_resource_packet
+from petz.native_mr_bonez_resources import native_mr_bonez_resource_packet
+from petz.native_mr_knight_resources import native_mr_knight_resource_packet
+from petz.native_obstacle_course_resources import native_obstacle_course_resource_packet
 import base64,os
 from pathlib import Path
 
@@ -78,7 +81,7 @@ def application_startup_payload(s, *, fonts, breed_ids=None):
  if not ids or len(set(ids))!=len(ids) or any(k not in s.breeds for k in ids):
   raise AssetError('Application bootstrap requires distinct installed breed IDs')
  p={'breeds':[native_startup_resource_packet(s,k) for k in ids],'case':native_case_toy_resource_packet(s),'family':native_family_room_resource_packet(s),'adoption':native_adoption_resource_packet(s)}
- p['nursery']=native_nursery_resource_packet(s);p['kitchen']=native_kitchen_resource_packet(s);p['arabia']=native_arabia_resource_packet(s);p['backYard']=native_back_yard_resource_packet(s);p['asianTemple']=native_asian_temple_resource_packet(s);p['fantasyCastle']=native_fantasy_castle_resource_packet(s);p['beach']=native_beach_resource_packet(s);p['hauntedMansion']=native_haunted_mansion_resource_packet(s);p['southSeas']=native_south_seas_resource_packet(s);p['snowScene']=native_snow_scene_resource_packet(s);p['circus']=native_circus_resource_packet(s);p['salon']=native_salon_resource_packet(s);p['garments']=native_garment_resource_packet(s);p['enchantedBox']=native_enchanted_box_resource_packet(s);p['wildWest']=native_wild_west_resource_packet(s);p['miniGames']=native_mini_game_resource_packet(s);p['scarabCrunch']=native_scarab_crunch_resource_packet(s)
+ p['nursery']=native_nursery_resource_packet(s);p['kitchen']=native_kitchen_resource_packet(s);p['arabia']=native_arabia_resource_packet(s);p['backYard']=native_back_yard_resource_packet(s);p['asianTemple']=native_asian_temple_resource_packet(s);p['fantasyCastle']=native_fantasy_castle_resource_packet(s);p['beach']=native_beach_resource_packet(s);p['hauntedMansion']=native_haunted_mansion_resource_packet(s);p['southSeas']=native_south_seas_resource_packet(s);p['snowScene']=native_snow_scene_resource_packet(s);p['circus']=native_circus_resource_packet(s);p['salon']=native_salon_resource_packet(s);p['garments']=native_garment_resource_packet(s);p['enchantedBox']=native_enchanted_box_resource_packet(s);p['wildWest']=native_wild_west_resource_packet(s);p['miniGames']=native_mini_game_resource_packet(s);p['scarabCrunch']=native_scarab_crunch_resource_packet(s);p['mrBonez']=native_mr_bonez_resource_packet(s);p['mrKnight']=native_mr_knight_resource_packet(s);p['obstacleCourse']=native_obstacle_course_resource_packet(s)
  p['commands']=[asdict(value) for value in ScriptLibrary(s).specs()]
  p['familyToys']=native_family_room_toy_resource_packet(s);p['adoptionToys']=native_toy_resource_packet(s)
  paths={m['container'] for m in p['case']['modules']};paths.update(['Area/Family Room.env','Area/Adoption Center.env','Area/Editor.env','Area/Kitchen.env','Area/Arabia.env','Area/Back Yard.env','Area/AsianTemple.env','Area/Fantasy Castle.env','Area/Beach.env','Area/Salon.env','Area/Haunted Mansion.env','Area/South Seas.env','Area/Snow Scene.env','Area/Circus.env','Area/Wild West.env']);paths.update(m['container'] for key in ['nursery','enchantedBox'] for m in p[key]['modules']);paths.update(s.breeds[k][1].relative_to(s.resource_root).as_posix() for k in ids)

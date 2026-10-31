@@ -1,11 +1,12 @@
 import {createNativeAreaActivation} from '../web/native-area-activation.js';
+import {createNativeSurfaceDestruction} from '../web/native-surface-destruction.js';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {createNativeAreaStorage} from '../web/native-area-construction.js';
-import {nativeEditorAreaTables} from '../web/native-editor-area-construction.js';
+import {nativeEditorAreaTables,isNativeEditorDrawPortTable} from '../web/native-editor-area-construction.js';
 import {createNativeEditorGlobals} from '../web/native-editor-globals.js';
 import {createNativeEditorBackdrop} from '../web/native-editor-backdrop.js';
 import {createNativeEditorBitmap} from '../web/native-editor-bitmap.js';
@@ -40,3 +41,6 @@ test('memory LoadBMP native DIB failure preserves caller lock rather than invent
 test('bitmap throwing error keeps original490050 long-parameter overflow explicit',()=>{const input=bmp();new DataView(input.buffer).setUint16(0,0,true);const f=fixture(input),name=Buffer.from('x'.repeat(1023)+'\0');f.world.loadNativeEditorBitmapValidationMemory=memory=>createNativeMemoryLoading(f.world).load(memory,Buffer.from('Source.bmp\0'),'rb',0,1);assert.throws(()=>createNativeEditorBitmap(f.world).check(f.area,name,0,1),e=>e.nativeCode===undefined&&/original490050 overflow/.test(e.message));assert.equal(f.error.parameter,'');assert.equal(f.error.code,0);assert.equal(f.heap.stackDiagnostics().frames,1);assert.equal(f.heap.diagnostics().globalLocks,0);assert.equal(f.events.some(e=>e[0]==='diagnostic'),false);});
 
 test('Editor entry +9c invokes actual backdrop update with force0 and retains injected override',()=>{const f=fixture(),stop=Error('after backdrop before movement');for(const o of[0x694,0x9bc,0x9bd,0x9d8])f.heap.bytes(f.area,o,1)[0]=0;f.world.global66a338={};f.world.global66a810={};f.world.moveNativeActorToArea=()=>{throw stop;};assert.throws(()=>createNativeAreaActivation(f.world).enter(f.area),e=>e===stop);assert.equal(f.shell.field274,2);assert.equal(f.renderer.flag10,1);assert.equal(text(f.heap.bytes(f.area,0x6aa,256)),'Backdrop.bmp');assert.equal(f.heap.stackDiagnostics().frames,0);let args;f.world.updateNativeEditorBackdrop1000f300=(...a)=>{args=a;throw stop;};assert.throws(()=>createNativeAreaActivation(f.world).enter(f.area),e=>e===stop);assert.deepEqual(args,[f.area,0]);});
+test('the next scene retires the Editor draw-port backdrop through the surface virtual (+0 is1000c710)',()=>{const f=fixture(),{api,area,heap,world,renderer,gdi}=f,baseline=heap.diagnostics().heapAllocations;api.update(area,1);const old=renderer.field4,table=heap.readPointer(old,0);assert.equal(isNativeEditorDrawPortTable(table),true);
+ // World backdrop clear (48df40) dispatches slot0 with flags1 on whatever surface the renderer holds.
+ assert.equal(createNativeSurfaceDestruction(world).invoke(old,table,0,1),old);assert.equal(gdi.diagnostics().ownedBitmaps,0);assert.equal(heap.diagnostics().heapAllocations,baseline);assert.throws(()=>createNativeSurfaceDestruction(world).invoke(old,table,4,0),/invokeUnknownNativeRendererSurfaceVirtual/);});

@@ -119,6 +119,37 @@ class GardenToyEvidence(unittest.TestCase):
   self.assertEqual(self.u32(0x5b7e28+0x7dc),0x503b40)
   self.assertEqual(self.code(0x503ecb,4).hex(),'6a646a5c')
   self.assertEqual(self.code(0x503d35,4).hex(),'6a636a18')
+ def test_watering_can_pet_branch_keeps_the_pour_rectangle(self):
+  # Ghidra's 4a5ed0 names the pour rectangle iStack_5c..iStack_50 and then writes the
+  # pet-behind-Case intersection into iStack_54..iStack_48, as if the later overlap tests
+  # used it. Its stack depth is 8 bytes off after the indirect +1b8 call (callee-popped
+  # thiscall, two arguments). The bytes keep them apart: the pour rectangle is
+  # [esp+2c..38] (written 4a5f6e..4a5fac, read again by the pet's overlap test at
+  # 4a6265..4a6285), the intersection [esp+3c..48], and nothing in the pet branch
+  # (4a60c5..4a62ac) stores to or takes the address of [esp+2c..3b].
+  from capstone import Cs,CS_ARCH_X86,CS_MODE_32
+  from capstone.x86 import X86_OP_MEM,X86_REG_ESP
+  md=Cs(CS_ARCH_X86,CS_MODE_32);md.detail=True
+  ins={i.address:i for i in md.disasm(self.code(0x4a5ed0,0x61d),0x4a5ed0)}
+  def esp_slot(i):
+   for op in i.operands:
+    if op.type==X86_OP_MEM and op.mem.base==X86_REG_ESP:return op.mem.disp
+  pour={0x4a5f8c:0x2c,0x4a5fac:0x30,0x4a5fa4:0x34,0x4a5f7c:0x38}
+  for address,slot in pour.items():self.assertEqual((ins[address].mnemonic,esp_slot(ins[address])),('mov',slot),hex(address))
+  self.assertEqual([esp_slot(ins[a]) for a in (0x4a6265,0x4a6270,0x4a627b,0x4a6285)],[0x2c,0x30,0x34,0x38])
+  self.assertEqual(self.code(0x4a62ac,4).hex(),'8b5c242c')  #ebx = pour left again
+  self.assertEqual(self.code(0x4a600c,4).hex(),'8b742434')  #esi = pour right, each later sprite
+  depth,touched=0,[]
+  for address in sorted(a for a in ins if 0x4a60c5<=a<0x4a62ac):
+   i=ins[address];slot=esp_slot(i)
+   if slot is not None and (i.mnemonic=='lea' or (i.mnemonic=='mov' and i.operands[0].type==X86_OP_MEM)):touched.append((address,slot-depth))
+   if i.mnemonic=='push':depth+=4
+   elif i.mnemonic=='add' and i.op_str.startswith('esp'):depth-=i.operands[1].imm
+   elif address==0x4a60f0:depth-=8  #call [edx+1b8](case, 1), callee-popped
+   elif address==0x4a62a6:depth-=12  #call [edx+790](14, can, holder), callee-popped
+  self.assertEqual(depth,0)
+  self.assertFalse([t for t in touched if 0x2c<=t[1]<0x3c],touched)
+  self.assertEqual([s for a,s in touched if a in (0x4a614c,0x4a6153,0x4a615a,0x4a6166)],[0x3c,0x40,0x44,0x48])
  def test_port_gaps_the_garden_reached(self):
   # Pet +77c EmotionAnger and Pet +7c8 EventOverDisciplined (bodies pinned above).
   self.assertEqual((self.u32(0x5b7e28+0x77c),self.u32(0x5b7e28+0x7c8)),(0x535640,0x5026e0))

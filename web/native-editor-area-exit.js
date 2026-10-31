@@ -5,10 +5,11 @@ import {createNativeEditorAreaDestruction} from './native-editor-area-destructio
 import {createNativeOptionWriting} from './native-option-writing.js';
 import {createNativeDownloadAreaSound} from './native-download-area-sound.js';
 import {createNativeAreaActivation} from './native-area-activation.js';
+import {createNativeEditorOpen} from './native-editor-open.js';
 
 // KillTempAlpo1000c730..1000c88f and inherited DownloadArea exit4b0d50.
-// Custom mode22 and non-advanced cleanup have complete defaults. Advanced
-// scene serialization1000ca80/1000cd50 remains an explicit child boundary.
+// Custom mode22, non-advanced cleanup and the state save1000ca80 (Editor open)
+// have complete defaults.
 export function createNativeEditorAreaExit(world){
  const nil=x=>x===null||x===0,fail=n=>{throw Error(`Native Editor exit requires ${n}.`);};
  const captured=(fn,name,...a)=>{if(typeof fn!=='function')fail(name);const r=fn.call(world,...a);if(r?.then)fail(`synchronous ${name}`);return r;},call=(n,...a)=>captured(world[n],n,...a),use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a);
@@ -40,7 +41,7 @@ export function createNativeEditorAreaExit(world){
     const menu=get(area,0xf64,true);if(!nil(menu)){call('destroyMenu',menu);h.writePointer(area,0xf64,null);}
     let key,value;
     if(!area.flagf44){key=call('readNativeEditorModulePointer',module,0x24164);value=call('getNativeEditorModuleStaticBytes',module,0x24f50,1);}
-    else{call('saveNativeEditorState1000ca80',area);value=get(area,0xdbc,true);key=call('readNativeEditorModulePointer',module,0x24164);}
+    else{use('saveNativeEditorState1000ca80',a=>createNativeEditorOpen(world).saveState(a),area);value=get(area,0xdbc,true);key=call('readNativeEditorModulePointer',module,0x24164);}
     use('writeNativeEditorExitString478120',(owner,name,text)=>createNativeOptionWriting(world).write(owner,name,text,length(text),1),world.global6658d0,key,value);
    }
    const enable=world.enableNativeEditorSurfaceHiColor4696f0??enableHiColor;

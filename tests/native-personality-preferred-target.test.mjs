@@ -15,3 +15,7 @@ import {NATIVE_WEATHER_PARTICLE_TABLES} from '../web/native-weather-particles.js
 // The 52fe20 cast is __RTDynamicCast to AlpoSprite: a snowflake (Sprite_SnowFlake 5bcf94 :
 // Sprite_WeatherParticle : AlpoSprite) found by its remembered identity is a candidate, not a cast failure.
 test('weather particles cast to AlpoSprite and can be the preferred target',()=>{const f=fixture();f.b.execution.field0=NATIVE_WEATHER_PARTICLE_TABLES.snow.root;assert.equal(f.run(),f.b);});
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
+// MouseSprite (5b7124 : CharacterSprite : AlpoSprite) casts too: a pet that remembers a
+// Family Room Mouse finds it by identity (reached by the saved cat with the startup Mice).
+test('a Mouse casts to AlpoSprite and can be the preferred target',()=>{const f=fixture();f.b.execution.field0=NATIVE_MOUSE_SPRITE_TABLES.root;assert.equal(f.run(),f.b);});

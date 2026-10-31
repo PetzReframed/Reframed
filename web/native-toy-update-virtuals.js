@@ -100,6 +100,7 @@ const midpoint=(a,b)=>{const value=(a+b)|0;return ((value-(value>>31))|0)>>1;};
 export function createNativeToyUpdateVirtuals(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native toy update requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native toy update requires synchronous ${name}.`);return result;};
  function virtual(actor,table,slot,...args){
+  if(nativeKitchenPropKind(table)?.startsWith('oc'))return nativeScenePropModule(nativeKitchenPropKind(table)).factory(world).invoke(actor,table,slot,...args); //obstacle course children answer their inherited AlpoSprite virtuals
   if(slot===0x14&&nativeFamilyRoomToyHostKind(table)==='paintcan')return createNativePaintCan(world,virtual).moveInside(nativePaintActorView(nativeRuntimeMemoryFor(actor).owner(actor),'can'),...args);
   if(slot===0x14&&nativeFamilyRoomToyHostKind(table)==='xmasbox')return createNativeXmasBox(world,virtual).moveInside(actor,...args);
   const xmasKind=nativeFamilyRoomToyKind(table);
@@ -144,6 +145,11 @@ export function createNativeToyUpdateVirtuals(world){
     try{virtual(actor,s.field0,0x220,world.global66a338,0);const shell=call('getShlGlobals');virtual(actor,s.field0,0x40,out,shell.field2f8,shell.field2fc);}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
     heap.releaseStackStorage(raw);return;
    }
+  }
+  if(isNativeEnchantedBoxTable(table)){
+   if(slot===0x274)return; //both boxes' own +274 (10002300/10002860) is ret 4
+   if(slot===0x2a8)return createNativeAlpoEventSound(world,virtual).handle(actor,...args); //Enchanted Box imports PlayFoleySound 4a8ce0 (ordinal 5666)
+   if(slot===0x2ac)return createNativeAlpoEventSound(world,virtual).surface(actor); //and PlaySurfaceContactSound 4a9320 (ordinal 5678)
   }
   if(isNativePictureFrameTable(table)&&(slot===0x194||slot===0x19c)){const api=createNativePictureFrameInteractions(world);return slot===0x194?api.clicked(actor):api.dropped(actor,...args);}
   if(isNativePictureFrameTable(table)&&(slot===0x3c||slot===0x40))return createNativeLightFrameHost(world).invoke(actor,table,slot,...args); //all five modules import Alpo hold4a8180/4a82b0

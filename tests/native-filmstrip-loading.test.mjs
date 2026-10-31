@@ -58,6 +58,18 @@ test('cache path comparison is case-sensitive and null paths retain an unloaded 
   f.api.load(first, 'Icon.spr'); f.api.load(f.construct(), 'icon.spr');
   assert.equal(getNativeFilmstripCache(f.world).field4, 2);
 });
+test('process cache662120 is reached through a breed module scoped world and adapters of the initialized world', () => {
+  // registerStartupProvider gives every breed module a Proxy of the world; pet
+  // states (State1/State12 Hair Ball, switchSprite Bone/Stick) spawn toys with it.
+  const f = fixture(packet()), scoped = new Proxy(f.world, { get: (target, name, receiver) => Reflect.get(target, name, receiver) });
+  const first = f.construct(), second = f.construct();
+  assert.equal(createNativeFilmstripLoading(scoped).load(first, 'Toyz\\Ball.spr'), true);
+  assert.equal(getNativeFilmstripCache(scoped), getNativeFilmstripCache(f.world));
+  assert.equal(createNativeFilmstripLoading(Object.create(f.world)).load(second, 'Toyz\\Ball.spr'), true);
+  assert.equal(second.field148, first.field148); assert.equal(first.field148.field0, 2); assert.equal(f.events.length, 1);
+  assert.throws(() => initializeNativeFilmstripCache(scoped, f.memory), /one process/);
+  assert.throws(() => getNativeFilmstripCache(new Proxy({}, {})), /explicit process cache initialization/);
+});
 test('native allocation unwind destroys XMemory and stack; ordinary host errors retain the reached prefix', () => {
   for (const native of [false, true]) {
     const f = fixture(packet()), strip = f.construct(), allocator = f.world.allocateNativePetConstruction;

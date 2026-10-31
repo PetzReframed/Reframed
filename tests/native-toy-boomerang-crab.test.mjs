@@ -146,3 +146,19 @@ test('Sprite_Crab RunUpdate 497890: resting, walking out, the cursor hides it, t
  const u=behavior('Hermit Crab','crab',0x3c8c,{rolls:[0,0]});u.data().setUint8(0x3c6c,1);u.api.virtual(u.actor,u.s.field0,0x274,{});
  assert.deepEqual(u.events,[['rand'],['rand'],['reset',0],['select','HideA']]);assert.equal(u.s.field3c68,300);
 });
+// The walking crab lists the Area's sprites with a Match (5a79b8) built in its own frame. The
+// heap gives a table pointer back as the first object stored for that address, so another
+// module's Match table may come back: the crab's own Match +0c must still answer. Here the Area
+// holds a second crab (not a pet), so the walking crab takes its step.
+test('Sprite_Crab RunUpdate 497890: the Area listing answers the Match by its address',()=>{
+ const f=behavior('Hermit Crab','crab',0x3c8c,{rolls:[0,4*4,4*2,4*1],film:{field90:1,field98:0}});const d=f.data();
+ d.setUint8(0x3c6c,1);d.setUint8(0x3c6e,0);f.s.field3c68=40;d.setFloat64(0x3c70,0.5,true);
+ const other=createNativeAdoptionBallConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3c8c),'crab',f.module),early=f.world.allocateNativePetConstruction(4);f.events.length=0;
+ f.heap.writePointer(early,0,Object.freeze({address:0x5a79b8}));
+ const slots=f.world.allocateNativePetConstruction(4);f.heap.writePointer(slots,0,other);
+ Object.assign(f.area,{field114:1,field110:slots,field10c:0,flag109:0});
+ f.world.invokeNativeSceneCandidateActorVirtual=(_a,_t,slot)=>slot===0x68?0:assert.fail(`slot ${slot}`);
+ f.api.runUpdate(f.actor,'crab');
+ assert.deepEqual(f.events,[['alpo'],['rand'],['rand'],['rand'],['polar',0.7,0.1],['virtual',0x1f8]]);
+ assert.equal(d.getUint8(0x3c6c),1,'a sprite that is not a pet leaves it walking');
+});

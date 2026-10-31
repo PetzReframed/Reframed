@@ -1,4 +1,4 @@
-import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeByteDataView} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
 export const NATIVE_ADJECTIVE_PREDICATE_TABLE=Object.freeze({address:0x5b1554});
@@ -10,7 +10,9 @@ export function createNativeAdjectivePredicate(world){
  const fail=n=>{throw new Error(`Native adjective predicate requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const v=world[n](...a);if(v?.then)fail(`synchronous ${n}`);return v;};
  const nil=v=>v===null||v===0,links=createNativeReferenceLink(world);
- const data=p=>{const h=nativeRuntimeMemoryFor(p),b=h?.bytes(p);if(!b)fail('actual shared vector bytes');return new DataView(b.buffer,b.byteOffset,b.length);};
+ // A DataView over the owning heap's bytes(p); the heap's own byte access
+ // reuses one per allocation instead of a new view per DWORD.
+ const data=p=>nativeRuntimeByteDataView(p)??fail('actual shared vector bytes');
  function alloc(size){const p=call('allocateNativePetConstruction',Math.max(size>>>0,1));if(nil(p)){const e=call('getRawMemoryErrorState');e.parameter=String(size|0);e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native adjective allocation failure.'),{nativeCode:e.code});}nativeRuntimeMemoryFor(p).bytes(p).fill(0);return p;}
  const free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
  function construct(raw,mode=0){const heap=nativeRuntimeMemoryFor(raw);if(!heap||heap.bytes(raw).length<0x34)fail('shared0x34 record');const owner=heap.owner(raw),offset=heap.bytes(raw).byteOffset-heap.bytes(owner).byteOffset,views=createNativeHeapRecordViews(heap,owner);for(const o of [0,4,8,16,28,40])views.pointers.add(offset+o);const projected=views.record(offset,0x34),r=heap.resolvePointer(heap.token(projected));r.field8=r;r.field4=r;r.field0={address:0x5b1574};r.fieldc=mode;let stage=-1;

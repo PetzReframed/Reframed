@@ -1,14 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
+import {loadNativeFamilyRoomToyPacket} from './native-family-room-toy-packet.js';
 import {createNativeFamilyRoomToyResourcesFromPayload as create} from '../web/native-family-room-toy-resources.js';
 import {createFixedNativeResourceProvider} from '../web/native-fixed-resources.js';
 import {NATIVE_FAMILY_ROOM_TOY_COMMON_RESOURCE_INVENTORY as common} from '../web/native-family-room-toy-resource-inventory.js';
 import {createNativeResourceModuleRegistry} from '../web/native-texture-resources.js';
-const root=fileURLToPath(new URL('..',import.meta.url));
-const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_family_room_toy_resources import native_family_room_toy_resource_packet;print(json.dumps(native_family_room_toy_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:64*1024*1024});
-assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdout);
+const payload=loadNativeFamilyRoomToyPacket();
 test('Family Room toys original bytes share canonical module and leases across repeated provider loads',async()=>{
  const moduleRegistry=createNativeResourceModuleRegistry(),first=await create({payload,moduleRegistry});
  assert.equal(first.diagnostics().sourceBytes,47202356);assert.equal(first.diagnostics().resources,1514);

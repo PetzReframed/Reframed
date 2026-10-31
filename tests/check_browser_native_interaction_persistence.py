@@ -2,20 +2,24 @@
 
 The saved test male cat is imported into fresh browser storage, started through the
 original Intro and admitted through the Case, as in the carrying, calling, spraying
-and hand-feeding checks. Real page input then feeds him a treat by hand, carries
-him, calls him, pets him with the hand, brushes him with the Family Room brush and
-sprays him with the Water Spray Bottle.
+and hand-feeding checks. Real page input then carries him, calls him, pets him with
+the hand, brushes him with the Family Room brush, sprays him with the Water Spray
+Bottle and feeds him a treat by hand.
 
 The saved PetzInfo fields are read before and after each of his updates
 (tests/browser-interaction-persistence-fixture.js): the relationship table
 (+5bb7c), the VeterinaryHistory samples (+5bb78), the interaction times +30/+44
-and +40, and the nine biorhythms. Each interaction must make its original
+and +40, the meal time +38, and the nine biorhythms. Each interaction must make its original
 change (see verify): carrying none of its own (only a cursor-wiggle Event 4
 records play), calling, petting, brushing, spraying and the treat offer record
 play, petting and brushing strengthen and spraying weakens associations, and
-eating, when the cat eats the treat within 2,400 updates, records TREA and
-raises fullness. Every recorded change of a saved field
-must continue from the previous value. Then the game is paused, Save pets runs
+the cat must eat the treat within 2,400 updates: the meal raises fullness and
+stamps +38 in one update (PetJustAteSomething 4fe890). A TREA sample comes only
+from PlanEatCapturedSprite (558c10) phase 4, when the treat is on the mouth ball as
+the plan starts; a treat eaten through StatePickUpSprite (4fcc20) records none.
+Every recorded change of a saved field
+must continue from the previous value; fullness is followed to the durable file,
+which Save pets writes right after the meal. Then the game is paused, Save pets runs
 the game's own save, and the durable file is read back through fresh native
 owners: it must equal the live pet exactly. The page is reloaded without
 reimport and the cat comes back; his relationship table, history and times as
@@ -52,6 +56,7 @@ FIX = '/tests/browser-interaction-persistence-fixture.js'
 FILENAME = 'Pouncer.pet'
 PETTING = (0x34, 0x35, 0x36, 0x37)
 CURSOR = 'relations.100/20000'
+FULLNESS = 'biorhythms.1'
 
 STATE = """async R=>{const {createNativePetRelativePoint}=await import('/native-pet-relative-point.js'),{createNativePetStateLocomotion}=await import('/native-pet-state-locomotion.js'),{createNativePetSocialAwareness}=await import('/native-pet-social-awareness.js');""" + ACTOR + PAGE + """
  if(!a)return null;const s=a.execution,p=createNativePetRelativePoint(world).relativePoint(a,{},a),d=createNativePetStateLocomotion(world).invoke(a,s.field0,0x908),c=world.global66ab54.execution,r=createNativePetSocialAwareness(world).invoke(a,s.field0,0x328,{},a);
@@ -181,9 +186,7 @@ def run(browser, origin, runtime):
         out['startTick'] = tick()
         print(json.dumps({'stage': 'ready', 'startTick': out['startTick'], 'relations': out['initial']['relations'], 'times': out['initial']['times']}), flush=True)
 
-        # 1. Hand-feeding: a treat from a Beef Treat Box, held before the cat, released beside him.
-        # It comes first, as in the hand-feeding check: placed after carrying and calling,
-        # the cat dropped his eat goal without eating in three runs.
+        # The default Case has no treat box: Cheat Options adds the supported toys to it.
         feed = lambda: native(page, FEED_STATE)
         menu(page, '^Cheat Options')
         panel = page.locator('[data-browser-options="cheat"]')
@@ -220,6 +223,214 @@ def run(browser, origin, runtime):
             assert row, {'case': native(page, NAV, name)}
             return row
 
+        # 1. Carrying: right press on the scruff, carry, release away from the Door.
+        # The label covers the presses and the carry only: between presses the cat goes
+        # about his own goals, which can add a row for a toy he notices.
+        free()
+        for attempt in range(80):
+            point = native(page, SCRUFF)
+            if point and not point.get('missing'):
+                page.mouse.move(point['x'], point['y'])
+                label(page, 'carry')
+                page.mouse.down(button='right')
+                ticks(2)
+                state = pet()
+                if state['state'] == 9 and state['held']:
+                    break
+                page.mouse.up(button='right')
+                label(page, 'idle')
+            ticks(3)
+        else:
+            raise AssertionError({'grab': pet()})
+        target = {'x': min(900, point['x'] + 250), 'y': max(160, point['y'] - 200)}
+        for step in range(1, 21):
+            page.mouse.move(point['x'] + (target['x'] - point['x']) * step / 20, point['y'] + (target['y'] - point['y']) * step / 20)
+            ticks(1)
+        assert pet()['state'] == 9 and not native(page, DOOR)['near'], pet()
+        page.mouse.up(button='right')
+        for _ in range(300):
+            ticks(1)
+            if pet()['state'] not in (9, 10):
+                break
+        label(page, 'idle')
+        page.mouse.move(5, 5)
+        ticks(5)
+        out['carry'] = {'entries': entries('carry'), 'after': pet()}
+        assert out['carry']['after']['state'] not in (9, 10, 13), out['carry']
+        print(json.dumps({'stage': 'carried', **out['carry']}), flush=True)
+
+        # 2. Calling: a left double-click on the floor away from the cat.
+        out['call'] = None
+        for attempt in range(6):
+            label(page, 'idle')
+            state = free()
+            position, bounds, case = state['position'], state['rect'], state['caseRect']
+            y = min(state['height'] - 25, max(25, bounds[3] - 10))
+            spots = []
+            for delta in (250, -250, 320, -320):
+                x = position['x'] + delta
+                if not 40 < x < state['width'] - 40:
+                    continue
+                py = max(y, native(page, FLOOR, [x, y]) + 10)
+                if py < state['height'] - 10 and not (case[0] - 15 <= x <= case[2] + 15 and case[1] - 15 <= py <= case[3] + 15):
+                    spots.append({'x': x, 'y': py})
+            if not spots:
+                continue
+            spot = spots[attempt % len(spots)]
+            point = native(page, POINT, [spot['x'], spot['y']])
+            page.mouse.move(point['x'], point['y'])
+            ticks(2)
+            label(page, 'call')
+            page.mouse.dblclick(point['x'], point['y'], delay=100)
+            ticks(20)
+            label(page, 'idle')
+            calls = [e for e in entries('call') if any(v['id'] == 0x2f and v['second'] == 'cursor' for v in e['events'])]
+            if calls:
+                out['call'] = {'spot': spot, 'entries': entries('call')}
+                break
+        assert out['call'], nat(page, JOURNAL)
+        print(json.dumps({'stage': 'called', **out['call']}), flush=True)
+        page.mouse.move(5, 5)
+
+        # 3. Petting with the hand: held-button strokes across the cat's middle.
+        # Each start of petting rewards (HandleRewarded 57a750, +3 here); stop after the
+        # first reward so that the cursor row stays below its clamp of 100 for brushing.
+        def stroke(name, limit=160):
+            page.mouse.down()
+            entered = None
+            for n in range(limit):
+                state = pet()
+                r = state['projected']
+                move((r[0] + r[2]) / 2 + (6 if n % 2 else -6), (r[1] + r[3]) / 2)
+                ticks(1)
+                if entered is None and pet()['state'] in PETTING:
+                    entered = n
+                if entered is not None and (n - entered >= 60 or any(changed(e, CURSOR) for e in entries(name))):
+                    break
+            page.mouse.up()
+            page.mouse.move(5, 5)
+            for _ in range(400):
+                ticks(1)
+                if pet()['state'] not in PETTING:
+                    break
+            label(page, 'idle')
+            return entered
+
+        for attempt in range(4):
+            state = free()
+            r = state['projected']
+            move((r[0] + r[2]) / 2, (r[1] + r[3]) / 2)
+            ticks(3)
+            label(page, 'pet')
+            entered = stroke('pet')
+            if entered is not None and any(changed(e, CURSOR) for e in entries('pet')):
+                break
+        out['pet'] = {'entered': entered, 'entries': entries('pet')}
+        print(json.dumps({'stage': 'petted', **out['pet']}), flush=True)
+
+        # 4. Brushing: take the Family Room brush with a press and stroke with it held.
+        # A press picks the brush up and a release drops it: take it and stroke in one hold.
+        for attempt in range(4):
+            brush = nat(page, BRUSH)
+            assert brush, 'Family Room brush'
+            free()
+            move(*centre(brush['rect']))
+            ticks(2)
+            label(page, 'brush')
+            page.mouse.down()
+            ticks(3)
+            if not nat(page, BRUSH)['held']:
+                page.mouse.up()
+                label(page, 'idle')
+                ticks(10)
+                continue
+            entered = None
+            for n in range(200):
+                state = pet()
+                r = state['projected']
+                move((r[0] + r[2]) / 2 + (6 if n % 2 else -6), (r[1] + r[3]) / 2, steps=2)
+                ticks(1)
+                if entered is None and pet()['state'] in PETTING:
+                    entered = n
+                if entered is not None and (n - entered >= 60 or any(changed(e, f"relations.{brush['id']}/20000") for e in entries('brush'))):
+                    break
+            page.mouse.up()
+            page.mouse.move(5, 5)
+            for _ in range(400):
+                ticks(1)
+                if pet()['state'] not in PETTING:
+                    break
+            label(page, 'idle')
+            if entered is not None and any(changed(e, f"relations.{brush['id']}/20000") for e in entries('brush')):
+                break
+        out['brush'] = {'id': brush['id'], 'entered': entered, 'entries': entries('brush')}
+        print(json.dumps({'stage': 'brushed', **out['brush']}), flush=True)
+
+        # 5. Spraying: the Water Spray Bottle from the Case, released beside the cat.
+        state = pet()
+        if state['caseSize'] != 1:
+            button = native(page, BUTTON, ['global66ab54', 0x3cc4])
+            page.mouse.move(button['x'], button['y'])
+            page.mouse.down()
+            ticks(2)
+            page.mouse.up()
+            ticks(10)
+        row = case_row('Water Spray Bottle.toy')
+        hit = None
+        for attempt in range(5):
+            free()
+            # Retake the released bottle from the floor; when the cat holds it or it went
+            # back into the Case, take a fresh one from the Case row, as the Node spray rig does.
+            bottle = nat(page, SPRAY) if attempt else None
+            if bottle:
+                spot = {'x': (bottle['rect'][0] + bottle['rect'][2]) / 2, 'y': (bottle['rect'][1] + bottle['rect'][3]) / 2}
+            else:
+                row = case_row('Water Spray Bottle.toy')
+                spot = {'x': row['x'], 'y': row['y']}
+            move(spot['x'], spot['y'])
+            ticks(2)
+            page.mouse.down()
+            ticks(3)
+            if not (nat(page, SPRAY) or {}).get('held'):
+                # The press missed the bottle; release and try again.
+                page.mouse.up()
+                ticks(10)
+                continue
+            for _ in range(40):
+                state, bottle = pet(), nat(page, SPRAY)
+                if not (bottle and bottle['held']):
+                    break
+                r, b = state['rect'], bottle['rect']
+                want = {'x': min(state['width'] - 35, max(r[2] + 40, state['caseRect'][2] + 45)), 'y': (r[1] + r[3]) / 2}
+                spot = {'x': max(10, min(state['width'] - 10, spot['x'] + max(-40, min(40, want['x'] - (b[0] + b[2]) / 2)))),
+                        'y': max(10, min(state['height'] - 10, spot['y'] + max(-40, min(40, want['y'] - (b[1] + b[3]) / 2))))}
+                move(spot['x'], spot['y'])
+                ticks(1)
+            if not (nat(page, SPRAY) or {}).get('held'):
+                # The cat took the bottle from the hand; try again with a free one.
+                page.mouse.up()
+                ticks(10)
+                continue
+            ticks(4)
+            label(page, 'spray')
+            page.mouse.up()
+            for _ in range(40):
+                ticks(3)
+                hit = next((e for e in entries('spray') if any(v['id'] == 14 and v['second'] == 'cursor' for v in e['events'])), None)
+                if hit:
+                    break
+            page.mouse.move(5, 5)
+            ticks(10)
+            label(page, 'idle')
+            if hit:
+                break
+        out['spray'] = {'hit': hit, 'entries': entries('spray')}
+        assert hit, out['spray']
+        print(json.dumps({'stage': 'sprayed', **out['spray']}), flush=True)
+
+        # 6. Hand-feeding: a treat from a Beef Treat Box, held before the cat, released beside him.
+        # It comes last so that Save pets follows the meal: fullness is a biorhythm that falls
+        # with the wall clock, so after the other interactions the rise was gone by the save.
         name = BOX.split('/')[-1]
         row = case_row(name)
         # Drop the box on the floor as far from the cat as the room allows, clear of the
@@ -296,211 +507,17 @@ def run(browser, origin, runtime):
             if any(any(v['id'] in (2, 3) and v['second'] == 'cursor' for v in e['events']) and changed(e, 'times.played') for e in entries('feed')):
                 break
             ticks(20)
-        # As in the hand-feeding check, allow 2,400 of his updates for eating.
+        # As in the hand-feeding check, allow 2,400 of his updates for eating. A meal is the
+        # PetzInfo +38 stamp of PetJustAteSomething (4fe890); a TREA sample is recorded only
+        # by PlanEatCapturedSprite (558c10) phase 4, not when StatePickUpSprite (4fcc20) eats it.
         released, eaten, deadline = nat(page, JOURNAL)['updates'], None, time.monotonic() + 1200
         while eaten is None and time.monotonic() < deadline and nat(page, JOURNAL)['updates'] < released + 2400:
             ticks(10)
-            eaten = next((e for e in entries('feed') if changed(e, 'history.TREA')), None)
+            eaten = next((e for e in entries('feed') if changed(e, 'times.fed')), None)
         page.mouse.move(5, 5)
         label(page, 'idle')
         out['feed'] = {'entries': entries('feed'), 'eaten': eaten}
         print(json.dumps({'stage': 'fed', **out['feed']}), flush=True)
-
-        # 2. Carrying: right press on the scruff, carry, release away from the Door.
-        free()
-        label(page, 'carry')
-        for attempt in range(80):
-            point = native(page, SCRUFF)
-            if point and not point.get('missing'):
-                page.mouse.move(point['x'], point['y'])
-                page.mouse.down(button='right')
-                ticks(2)
-                state = pet()
-                if state['state'] == 9 and state['held']:
-                    break
-                page.mouse.up(button='right')
-            ticks(3)
-        else:
-            raise AssertionError({'grab': pet()})
-        target = {'x': min(900, point['x'] + 250), 'y': max(160, point['y'] - 200)}
-        for step in range(1, 21):
-            page.mouse.move(point['x'] + (target['x'] - point['x']) * step / 20, point['y'] + (target['y'] - point['y']) * step / 20)
-            ticks(1)
-        assert pet()['state'] == 9 and not native(page, DOOR)['near'], pet()
-        page.mouse.up(button='right')
-        for _ in range(300):
-            ticks(1)
-            if pet()['state'] not in (9, 10):
-                break
-        page.mouse.move(5, 5)
-        ticks(5)
-        out['carry'] = {'entries': entries('carry'), 'after': pet()}
-        assert out['carry']['after']['state'] not in (9, 10, 13), out['carry']
-        print(json.dumps({'stage': 'carried', **out['carry']}), flush=True)
-
-        # 3. Calling: a left double-click on the floor away from the cat.
-        out['call'] = None
-        for attempt in range(6):
-            label(page, 'idle')
-            state = free()
-            position, bounds, case = state['position'], state['rect'], state['caseRect']
-            y = min(state['height'] - 25, max(25, bounds[3] - 10))
-            spots = []
-            for delta in (250, -250, 320, -320):
-                x = position['x'] + delta
-                if not 40 < x < state['width'] - 40:
-                    continue
-                py = max(y, native(page, FLOOR, [x, y]) + 10)
-                if py < state['height'] - 10 and not (case[0] - 15 <= x <= case[2] + 15 and case[1] - 15 <= py <= case[3] + 15):
-                    spots.append({'x': x, 'y': py})
-            if not spots:
-                continue
-            spot = spots[attempt % len(spots)]
-            point = native(page, POINT, [spot['x'], spot['y']])
-            page.mouse.move(point['x'], point['y'])
-            ticks(2)
-            label(page, 'call')
-            page.mouse.dblclick(point['x'], point['y'], delay=100)
-            ticks(20)
-            label(page, 'idle')
-            calls = [e for e in entries('call') if any(v['id'] == 0x2f and v['second'] == 'cursor' for v in e['events'])]
-            if calls:
-                out['call'] = {'spot': spot, 'entries': entries('call')}
-                break
-        assert out['call'], nat(page, JOURNAL)
-        print(json.dumps({'stage': 'called', **out['call']}), flush=True)
-        page.mouse.move(5, 5)
-
-        # 4. Petting with the hand: held-button strokes across the cat's middle.
-        # Each start of petting rewards (HandleRewarded 57a750, +3 here); stop after the
-        # first reward so that the cursor row stays below its clamp of 100 for brushing.
-        def stroke(name, limit=160):
-            page.mouse.down()
-            entered = None
-            for n in range(limit):
-                state = pet()
-                r = state['projected']
-                move((r[0] + r[2]) / 2 + (6 if n % 2 else -6), (r[1] + r[3]) / 2)
-                ticks(1)
-                if entered is None and pet()['state'] in PETTING:
-                    entered = n
-                if entered is not None and (n - entered >= 60 or any(changed(e, CURSOR) for e in entries(name))):
-                    break
-            page.mouse.up()
-            page.mouse.move(5, 5)
-            for _ in range(400):
-                ticks(1)
-                if pet()['state'] not in PETTING:
-                    break
-            label(page, 'idle')
-            return entered
-
-        for attempt in range(4):
-            state = free()
-            r = state['projected']
-            move((r[0] + r[2]) / 2, (r[1] + r[3]) / 2)
-            ticks(3)
-            label(page, 'pet')
-            entered = stroke('pet')
-            if entered is not None and any(changed(e, CURSOR) for e in entries('pet')):
-                break
-        out['pet'] = {'entered': entered, 'entries': entries('pet')}
-        print(json.dumps({'stage': 'petted', **out['pet']}), flush=True)
-
-        # 5. Brushing: take the Family Room brush with a press and stroke with it held.
-        # A press picks the brush up and a release drops it: take it and stroke in one hold.
-        for attempt in range(4):
-            brush = nat(page, BRUSH)
-            assert brush, 'Family Room brush'
-            free()
-            move(*centre(brush['rect']))
-            ticks(2)
-            label(page, 'brush')
-            page.mouse.down()
-            ticks(3)
-            if not nat(page, BRUSH)['held']:
-                page.mouse.up()
-                label(page, 'idle')
-                ticks(10)
-                continue
-            entered = None
-            for n in range(200):
-                state = pet()
-                r = state['projected']
-                move((r[0] + r[2]) / 2 + (6 if n % 2 else -6), (r[1] + r[3]) / 2, steps=2)
-                ticks(1)
-                if entered is None and pet()['state'] in PETTING:
-                    entered = n
-                if entered is not None and (n - entered >= 60 or any(changed(e, f"relations.{brush['id']}/20000") for e in entries('brush'))):
-                    break
-            page.mouse.up()
-            page.mouse.move(5, 5)
-            for _ in range(400):
-                ticks(1)
-                if pet()['state'] not in PETTING:
-                    break
-            label(page, 'idle')
-            if entered is not None and any(changed(e, f"relations.{brush['id']}/20000") for e in entries('brush')):
-                break
-        out['brush'] = {'id': brush['id'], 'entered': entered, 'entries': entries('brush')}
-        print(json.dumps({'stage': 'brushed', **out['brush']}), flush=True)
-
-        # 6. Spraying: the Water Spray Bottle from the Case, released beside the cat.
-        state = pet()
-        if state['caseSize'] != 1:
-            button = native(page, BUTTON, ['global66ab54', 0x3cc4])
-            page.mouse.move(button['x'], button['y'])
-            page.mouse.down()
-            ticks(2)
-            page.mouse.up()
-            ticks(10)
-        row = case_row('Water Spray Bottle.toy')
-        hit = None
-        for attempt in range(5):
-            free()
-            # Retake the released bottle from the floor; when the cat holds it or it went
-            # back into the Case, take a fresh one from the Case row, as the Node spray rig does.
-            bottle = nat(page, SPRAY) if attempt else None
-            if bottle:
-                spot = {'x': (bottle['rect'][0] + bottle['rect'][2]) / 2, 'y': (bottle['rect'][1] + bottle['rect'][3]) / 2}
-            else:
-                row = case_row('Water Spray Bottle.toy')
-                spot = {'x': row['x'], 'y': row['y']}
-            move(spot['x'], spot['y'])
-            page.mouse.down()
-            ticks(3)
-            assert (nat(page, SPRAY) or {}).get('held'), nat(page, SPRAY)
-            for _ in range(40):
-                state, bottle = pet(), nat(page, SPRAY)
-                if not (bottle and bottle['held']):
-                    break
-                r, b = state['rect'], bottle['rect']
-                want = {'x': min(state['width'] - 35, max(r[2] + 40, state['caseRect'][2] + 45)), 'y': (r[1] + r[3]) / 2}
-                spot = {'x': max(10, min(state['width'] - 10, spot['x'] + max(-40, min(40, want['x'] - (b[0] + b[2]) / 2)))),
-                        'y': max(10, min(state['height'] - 10, spot['y'] + max(-40, min(40, want['y'] - (b[1] + b[3]) / 2))))}
-                move(spot['x'], spot['y'])
-                ticks(1)
-            if not (nat(page, SPRAY) or {}).get('held'):
-                # The cat took the bottle from the hand; try again with a free one.
-                page.mouse.up()
-                ticks(10)
-                continue
-            ticks(4)
-            label(page, 'spray')
-            page.mouse.up()
-            for _ in range(40):
-                ticks(3)
-                hit = next((e for e in entries('spray') if any(v['id'] == 14 and v['second'] == 'cursor' for v in e['events'])), None)
-                if hit:
-                    break
-            page.mouse.move(5, 5)
-            ticks(10)
-            label(page, 'idle')
-            if hit:
-                break
-        out['spray'] = {'hit': hit, 'entries': entries('spray')}
-        assert hit, out['spray']
-        print(json.dumps({'stage': 'sprayed', **out['spray']}), flush=True)
 
         # Pause, save through Save pets, and read the durable file back.
         page.evaluate('async()=>{await entryModule.applicationSession.runtime.debugOptions.pause();}')
@@ -576,22 +593,25 @@ def verify(out):
 
     def lookup(state, field):
         kind, key = field.split('.', 1)
-        return state[kind].get(key) if kind in ('relations', 'history') else state[kind][key]
+        return state[kind].get(key) if kind in ('relations', 'history') else state[kind][int(key)] if kind == 'biorhythms' else state[kind][key]
 
     # Every recorded change of a saved field continues from the previous value,
-    # and the last one is the value in the reloaded pet.
+    # and the last one is the value in the reloaded pet. Fullness is followed to the
+    # durable file only: it is a biorhythm, and loading moves biorhythms with the clock.
     values = {}
     for entry in out['journal']:
         entry['playBefore'] = values.get('history.PLAY', lookup(out['initial'], 'history.PLAY'))
         entry['playedBefore'] = values.get('times.played', lookup(out['initial'], 'times.played'))
+        entry['discBefore'] = values.get('history.DISC', lookup(out['initial'], 'history.DISC'))
         for c in entry['changes']:
-            if c['field'].startswith('biorhythms.'):
+            if c['field'].startswith('biorhythms.') and c['field'] != FULLNESS:
                 continue
             previous = values.get(c['field'], lookup(out['initial'], c['field']))
             assert c['before'] == previous, {'discontinuous': c, 'previous': previous, 'entry': entry}
             values[c['field']] = c['after']
     for field, value in values.items():
-        assert lookup(final, field) == value, {'field': field, 'recorded': value, 'reloaded': lookup(final, field)}
+        state = out['saved']['state'] if field == FULLNESS else final
+        assert lookup(state, field) == value, {'field': field, 'recorded': value, 'reloaded': lookup(state, field)}
     result['followedFields'] = sorted(values)
 
     def find(entries, predicate, label):
@@ -648,28 +668,39 @@ def verify(out):
     b, c = change(brush, key), change(brush, CURSOR)
     assert (b['after'] or 0) > (b['before'] or 0) and c and (c['after'] or 0) > (c['before'] or 0), brush
     result['brush'] = {'brush': [b['before'], b['after']], 'cursor': [c['before'], c['after']], **played(brush, 'brush')}
-    # Spraying: HandleDisciplined 57aa70 weakens the (bottle, cursor) token and records DISC;
-    # the event's cursor source also records play.
+    # Spraying: HandleDisciplined 57aa70 weakens the (bottle, cursor) token and records DISC,
+    # which 4ee5a0 adds only when the last DISC sample is more than 60 seconds old (the cat
+    # can spray himself with a bottle he took first); the event's cursor source also records play.
     hit = next(e for e in out['journal'] if e['update'] == out['spray']['hit']['update'] and not e.get('outside'))
     bottle = next(v['first'] for v in hit['events'] if v['id'] == 14 and v['second'] == 'cursor')
     c, b = change(hit, CURSOR), change(hit, f'relations.{bottle}/20000')
     assert c and b and (c['after'] or 0) < (c['before'] or 0) and (b['after'] or 0) < (b['before'] or 0), hit
-    assert change(hit, 'history.DISC'), hit
-    result['spray'] = {'bottle': bottle, 'cursor': [c['before'], c['after']], 'bottleRow': [b['before'], b['after']], 'disc': change(hit, 'history.DISC')['after'], **played(hit, 'spray')}
-    # Hand-feeding: the held treat's events record play; eating records TREA and raises fullness.
+    disc, before = change(hit, 'history.DISC'), hit['discBefore']
+    last = before['times'][-1] if before and before['times'] else None
+    if last is None or hit['clock'][0] - last > 60:
+        assert disc and hit['clock'][0] <= disc['after']['times'][-1] <= hit['clock'][1], {'spray': hit, 'discBefore': before}
+    elif hit['clock'][1] - last <= 60:
+        assert disc is None, {'spray': hit, 'discBefore': before}
+    result['spray'] = {'bottle': bottle, 'cursor': [c['before'], c['after']], 'bottleRow': [b['before'], b['after']], 'disc': disc['after'] if disc else None, **played(hit, 'spray')}
+    # Hand-feeding: the held treat's events record play; eating stamps the meal time and raises fullness.
     offer = find(out['feed']['entries'], lambda e: any(v['id'] in (2, 3) and v['second'] == 'cursor' for v in e['events']) and change(e, 'times.played'), 'feed offer')
     result['feedOffer'] = played(offer, 'feed')
-    # Eating is the cat's own eat goal (PlanEatCapturedSprite 558c10), not part of the
-    # offer; he does not always eat within the window. When he does, the TREA sample
-    # (4ee5a0) and the fullness rise (+67c) must be in the same update, and the TREA
-    # field is followed to the reloaded pet above.
+    # Eating is the cat's own eat goal (23), not part of the offer. IngestSprite (4fe750)
+    # calls PetJustAteSomething (4fe890), which raises fullness and stamps PetzInfo +38
+    # with time() in the same update; both are followed above (+38 to the reloaded pet).
+    # A TREA sample (4ee5a0) comes only from PlanEatCapturedSprite (558c10) phase 4, taken
+    # when the captured treat is on ball +e8(3) (+3310) as the plan starts. Otherwise its
+    # phase 0 picks the treat up with the ingest flag (+4b88) and StatePickUpSprite (4fcc20)
+    # eats it with no history; after a pounce the treat is on another ball.
     eaten = out['feed']['eaten']
-    if eaten:
-        full = change(eaten, 'biorhythms.1')
-        assert full and full['after'] > full['before'], eaten
-        result['feedEaten'] = {'fullness': [full['before'], full['after']], 'trea': change(eaten, 'history.TREA')['after']}
-    else:
-        result['feedEaten'] = None
+    assert eaten, out['feed']
+    full, fed, trea = change(eaten, FULLNESS), change(eaten, 'times.fed'), change(eaten, 'history.TREA')
+    assert full and full['after'] > full['before'], eaten
+    assert fed and eaten['clock'][0] <= fed['after'] <= eaten['clock'][1], eaten
+    # Save pets follows the meal, so the durable file still holds the rise.
+    assert lookup(out['saved']['state'], FULLNESS) > full['before'], {'saved': out['saved']['state'], 'eaten': eaten}
+    result['feedEaten'] = {'fullness': [full['before'], full['after']], 'saved': lookup(out['saved']['state'], FULLNESS),
+                           'reloaded': lookup(final, FULLNESS), 'fed': fed['after'], 'trea': trea['after'] if trea else None}
     return result
 
 

@@ -1,8 +1,14 @@
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
-import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {createNativeToyUpdateVirtuals,setNativeAlpoVelocity} from './native-toy-update-virtuals.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {createNativeAlpoPhysics,spurtNativeAlpoFromShelf} from './native-alpo-physics.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {isNativeCircusWagonTable} from './native-circus-wagon-shelves.js';
+import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 import {createNativeCursorMove} from './native-cursor-move.js';
 import {isNativeBreedStateVtable} from './native-breed-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -32,7 +38,13 @@ export function createNativePetState62(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native state62 requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native state62 requires synchronous ${n}.`);return r;},fallback=createNativePetState13(world);
  function invoke(a,t,slot,...args){
   if(world.invokeNativeState62Virtual!==undefined)return call('invokeNativeState62Virtual',a,t,slot,...args);
-  if([0x298,0x274,0x2a8].includes(slot)&&(nativeFamilyRoomToyKind(t)||isNativePictureFrameTable(t)))return createNativeToyUpdateVirtuals(world)(a,t,slot,...args);
+  //The swat target, its container and a held toy receive their own toy bodies (the Gold Hoop is a ball root).
+  if([0x298,0x274,0x2a8].includes(slot)&&toy(t))return createNativeToyUpdateVirtuals(world)(a,t,slot,...args);
+  if(slot===0x1f0&&toy(t))return spurt(a,...args);
+  //A toy's Circus Wagon (Circus.env 6650) or Kitchen cabinet (EXE 5ba224, Kitchen.env 61c0) imports SetVelocity4a89e0
+  //(ordinal 6307) and SetUsed4a88f0 (ordinal 6290); the cabinet's SetUsed reaches its own +2a8 4e0530 (ordinal 5669).
+  if(slot===0x298&&container(t))return setNativeAlpoVelocity(a,...args);
+  if(slot===0x274&&container(t))return createNativeToyUpdateVirtuals(world)(a,t,slot,...args);
   if(slot===0x260||slot===0x270)return createNativeGoalTargetTypes(world).invoke(a,t,slot,...args);
   if(known(t)){
    if(slot===0x330)return createNativePetTargetMotion(world).invoke(a,t,slot,...args);
@@ -44,6 +56,9 @@ export function createNativePetState62(world){
   }
   return fallback.invoke(a,t,slot,...args);
  }
+ const toy=t=>nativeFamilyRoomToyKind(t)||isNativePictureFrameTable(t)||nativeStarterToyKind(t)||nativeAdoptionBallKind(t)||isNativeEnchantedBoxTable(t),container=t=>isNativeCircusWagonTable(t)||isNativeKitchenCabinetTable(t);
+ //AlpoSprite::SpurtFromShelf4a9950, +1f0 of every Family Room, starter, ball and Enchanted/Haunted Box root.
+ function spurt(a,speed,angle){spurtNativeAlpoFromShelf(a,speed,angle,(x,captured,slot,arg)=>{if(world.invokeNativeState62Physics===undefined)createNativeAlpoPhysics(world).invoke(x,captured,slot,arg);else call('invokeNativeState62Physics',x,captured,slot,arg);});}
  function* executeTask(input,enter,exit){
   const actor=known(input?.execution?.field0)?input:call('castNativeGoalCandidateOwnerToPet',input,0,0x649510,0x6477a0,1),heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeState62StackBytes',288);
   if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==288)throw Error('Native state62 requires shared actor and288 automatic bytes.');
