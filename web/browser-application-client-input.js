@@ -4,14 +4,30 @@
 // https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-keydown
 // KeyboardEvent.code maps to the contained PC keyboard's Set-1 scan code;
 // browsers do not expose the physical host keyboard's OEM scan code.
-const scans={Escape:1,Minus:12,Equal:13,Backspace:14,Tab:15,BracketLeft:26,BracketRight:27,Enter:28,ControlLeft:29,Semicolon:39,Quote:40,Backquote:41,ShiftLeft:42,Backslash:43,Comma:51,Period:52,Slash:53,ShiftRight:54,NumpadMultiply:55,AltLeft:56,Space:57,CapsLock:58,NumLock:69,ScrollLock:70,Numpad7:71,Numpad8:72,Numpad9:73,NumpadSubtract:74,Numpad4:75,Numpad5:76,Numpad6:77,NumpadAdd:78,Numpad1:79,Numpad2:80,Numpad3:81,Numpad0:82,NumpadDecimal:83,IntlBackslash:86,F11:87,F12:88};
-for(const [keys,start]of [['1234567890',2],['QWERTYUIOP',16],['ASDFGHJKL',30],['ZXCVBNM',44]])for(let i=0;i<keys.length;i++)scans[(/\d/.test(keys[i])?'Digit':'Key')+keys[i]]=start+i;
-for(let i=1;i<=10;i++)scans['F'+i]=58+i;
-const extended={ControlRight:29,AltRight:56,NumpadEnter:28,NumpadDivide:53,Home:71,ArrowUp:72,PageUp:73,ArrowLeft:75,ArrowRight:77,End:79,ArrowDown:80,PageDown:81,Insert:82,Delete:83,MetaLeft:91,MetaRight:92,ContextMenu:93};
+// [scan, VK]: scan|0x100 is the lParam extended bit (E0 prefix). VKs are the
+// Windows US layout's (kbdus.dll scan tables); a writing-system key takes the
+// browser's layout VK (keyCode) and falls back to the US one, or is not
+// delivered when the US layout maps its scan code to no key. Numpad digits and
+// the decimal key carry their NumLock-off VK third.
+export const BROWSER_PC_KEYS={Escape:[1,0x1b],Minus:[12,0xbd],Equal:[13,0xbb],Backspace:[14,8],Tab:[15,9],BracketLeft:[26,0xdb],BracketRight:[27,0xdd],Enter:[28,13],ControlLeft:[29,0x11],Semicolon:[39,0xba],Quote:[40,0xde],Backquote:[41,0xc0],ShiftLeft:[42,0x10],Backslash:[43,0xdc],Comma:[51,0xbc],Period:[52,0xbe],Slash:[53,0xbf],ShiftRight:[54,0x10],NumpadMultiply:[55,0x6a],AltLeft:[56,0x12],Space:[57,0x20],CapsLock:[58,0x14],
+ NumLock:[0x145,0x90],ScrollLock:[70,0x91],Pause:[69,0x13],PrintScreen:[0x137,0x2c],Numpad7:[71,0x67,0x24],Numpad8:[72,0x68,0x26],Numpad9:[73,0x69,0x21],NumpadSubtract:[74,0x6d],Numpad4:[75,0x64,0x25],Numpad5:[76,0x65,0x0c],Numpad6:[77,0x66,0x27],NumpadAdd:[78,0x6b],Numpad1:[79,0x61,0x23],Numpad2:[80,0x62,0x28],Numpad3:[81,0x63,0x22],Numpad0:[82,0x60,0x2d],NumpadDecimal:[83,0x6e,0x2e],
+ IntlBackslash:[86,0xe2],F11:[87,0x7a],F12:[88,0x7b],NumpadEqual:[0x59,0x0c],F24:[0x76,0x87],KanaMode:[0x70,0],Lang2:[0x71,0xe9],Lang1:[0x72,0],IntlRo:[0x73,0xc1],Lang4:[0x77,0],Lang3:[0x78,0],Convert:[0x79,0],NonConvert:[0x7b,0xeb],IntlYen:[0x7d,0],NumpadComma:[0x7e,0xc2],
+ ControlRight:[0x11d,0x11],AltRight:[0x138,0x12],NumpadEnter:[0x11c,13],NumpadDivide:[0x135,0x6f],Home:[0x147,0x24],ArrowUp:[0x148,0x26],PageUp:[0x149,0x21],ArrowLeft:[0x14b,0x25],ArrowRight:[0x14d,0x27],End:[0x14f,0x23],ArrowDown:[0x150,0x28],PageDown:[0x151,0x22],Insert:[0x152,0x2d],Delete:[0x153,0x2e],MetaLeft:[0x15b,0x5b],MetaRight:[0x15c,0x5c],ContextMenu:[0x15d,0x5d],Sleep:[0x15f,0x5f],
+ MediaTrackPrevious:[0x110,0xb1],MediaTrackNext:[0x119,0xb0],AudioVolumeMute:[0x120,0xad],LaunchApp2:[0x121,0xb7],MediaPlayPause:[0x122,0xb3],MediaStop:[0x124,0xb2],AudioVolumeDown:[0x12e,0xae],AudioVolumeUp:[0x130,0xaf],BrowserHome:[0x132,0xac],BrowserSearch:[0x165,0xaa],BrowserFavorites:[0x166,0xab],BrowserRefresh:[0x167,0xa8],BrowserStop:[0x168,0xa9],BrowserForward:[0x169,0xa7],BrowserBack:[0x16a,0xa6],LaunchApp1:[0x16b,0xb6],LaunchMail:[0x16c,0xb4],MediaSelect:[0x16d,0xb5]};
+for(const [keys,start]of [['1234567890',2],['QWERTYUIOP',16],['ASDFGHJKL',30],['ZXCVBNM',44]])for(let i=0;i<keys.length;i++)BROWSER_PC_KEYS[(/\d/.test(keys[i])?'Digit':'Key')+keys[i]]=[start+i,keys.charCodeAt(i)];
+for(let i=1;i<=10;i++)BROWSER_PC_KEYS['F'+i]=[58+i,0x6f+i];
+for(let i=13;i<=23;i++)BROWSER_PC_KEYS['F'+i]=[0x57+i,0x6f+i];
+Object.freeze(BROWSER_PC_KEYS);
+// UI Events code values Windows never posts to a window: keys handled inside
+// the keyboard (Fn), by the power manager, or with no PC scan code or VK.
+// Any other unlisted code ("Unidentified", vendor keys) is not delivered either.
+export const BROWSER_DROPPED_KEY_CODES=Object.freeze(['Fn','FnLock','Help','Eject','Power','WakeUp','Lang5','Hyper','Super','Turbo','Abort','Resume','Suspend','Again','Copy','Cut','Find','Open','Paste','Props','Select','Undo','Hiragana','Katakana','NumpadBackspace','NumpadClear','NumpadClearEntry','NumpadHash','NumpadMemoryAdd','NumpadMemoryClear','NumpadMemoryRecall','NumpadMemoryStore','NumpadMemorySubtract','NumpadParenLeft','NumpadParenRight','NumpadStar','Unidentified']);
+const layout=new Set(['Backquote','Backslash','BracketLeft','BracketRight','Comma','Equal','IntlBackslash','IntlRo','IntlYen','Minus','Period','Quote','Semicolon','Slash','KanaMode','Lang1','Lang2','Lang3','Lang4','Convert','NonConvert']);
+for(const code of Object.keys(BROWSER_PC_KEYS))if(/^(Key|Digit)/.test(code))layout.add(code);
 export function createBrowserApplicationClientInput({container,messagePlatform,inputPlatform,sendMessage}){
  const doc=container?.ownerDocument,fail=n=>{throw Error(`Browser application client input requires ${n}.`);};
  if(!doc?.addEventListener||!messagePlatform?.hostServices?.postMessageA||!inputPlatform?.observePointer||typeof sendMessage!=='function')fail('DOM container, message/input owners and synchronous window procedure');
- const windows=new Map(),keys=new Set(),listeners=[];let capture=null,pointerId=null,pointerButtons=0,disposed=false,active=false,suspended=false;
+ const windows=new Map(),keys=new Set(),listeners=[];let capture=null,pointerId=null,pointerButtons=0,disposed=false,active=false,suspended=false,altAlone=false;
  const live=()=>{if(disposed)fail('live input owner');};
  const send=(hwnd,message,wParam,lParam)=>{if(suspended){post(hwnd,message,wParam,lParam);return 0;}const r=sendMessage(hwnd,message,wParam,lParam);if(r?.then)fail('synchronous capture notification');return r;};
  const editable=e=>e?.closest?.('input,textarea,select,button,[contenteditable=true]');
@@ -38,13 +54,27 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
   }
   post(hwnd,id,mask(e),lp);e.preventDefault();
  }
+ // Message choice follows Windows: Alt (without Ctrl) or F10 makes WM_SYSKEY*;
+ // Alt released with no other system key since its press is WM_SYSKEYUP,
+ // otherwise WM_KEYUP. Bit 29 is set while an Alt key is held. Print Screen's
+ // press is taken by the system screen-capture hotkey; only its release posts.
  function keyboard(e){live();const hwnd=hit(doc.activeElement);if(hwnd===null||editable(e.target)||e.isComposing)return;
-  const code=e.code,scan=extended[code]??scans[code];if(scan===undefined)fail(`implemented PC key ${code}`);
-  const vk=e.keyCode;if(!Number.isInteger(vk)||vk<1||vk>255)fail('browser virtual key byte');
-  const up=e.type==='keyup',previous=up||e.repeat||keys.has(code),alt=e.altKey||code==='AltLeft'||code==='AltRight';
-  if(up)keys.delete(code);else keys.add(code);
-  const lp=(1|(scan<<16)|(extended[code]!==undefined?1<<24:0)|(alt?1<<29:0)|(previous?1<<30:0)|(up?0x80000000:0))|0;
-  post(hwnd,(alt?0x104:0x100)+(up?1:0),vk,lp);e.preventDefault();
+  const code=e.code,row=Object.hasOwn(BROWSER_PC_KEYS,code)?BROWSER_PC_KEYS[code]:null,up=e.type==='keyup';if(!row||code==='PrintScreen'&&!up)return;
+  const alts=()=>keys.has('AltLeft')||keys.has('AltRight'),isAlt=code==='AltLeft'||code==='AltRight',isCtrl=code==='ControlLeft'||code==='ControlRight',altKey=!isAlt&&e.altKey;
+  const altBefore=alts()||altKey,ctrlBefore=keys.has('ControlLeft')||keys.has('ControlRight')||!isCtrl&&e.ctrlKey;
+  let [scan,vk]=row;
+  if(row.length===3)vk=e.key?.length===1?vk:row[2];
+  else if(layout.has(code))vk=Number.isInteger(e.keyCode)&&e.keyCode>0&&e.keyCode<256?e.keyCode:vk;
+  else if(code==='Pause'&&ctrlBefore)[scan,vk]=[0x146,3];
+  else if(code==='PrintScreen'&&altBefore)scan=0x54;
+  if(!vk)return;
+  const previous=up||e.repeat||keys.has(code);if(up)keys.delete(code);else keys.add(code);
+  const altAfter=alts()||altKey;let system;
+  if(vk===0x79){system=true;altAlone=false;}
+  else if(isAlt){if(up){system=altBefore&&altAlone;altAlone=false;}else if((system=!ctrlBefore))altAlone=true;}
+  else if((system=altBefore&&!ctrlBefore))altAlone=false;
+  const lp=(1|((scan&255)<<16)|(scan&0x100?1<<24:0)|(altAfter?1<<29:0)|(previous?1<<30:0)|(up?0x80000000:0))|0;
+  post(hwnd,(system?0x104:0x100)+(up?1:0),vk,lp);e.preventDefault();
  }
  function activate(next){if(active===next)return;active=next;for(const hwnd of windows.keys())send(hwnd,0x1c,next?1:0,0);}
  function listen(owner,name,fn){owner.addEventListener(name,fn);listeners.push([owner,name,fn]);}
@@ -58,7 +88,7 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  listen(doc,'focusin',e=>{if(container.contains?.(e.target))activate(true);});
  listen(doc,'focusout',e=>{if(e.relatedTarget&&!container.contains?.(e.relatedTarget))activate(false);});
  listen(doc.defaultView,'focus',()=>{if(container.contains?.(doc.activeElement))activate(true);});
- listen(doc.defaultView,'blur',()=>{activate(false);keys.clear();pointerButtons=0;changeCapture(null);pointerId=null;});
+ listen(doc.defaultView,'blur',()=>{activate(false);keys.clear();altAlone=false;pointerButtons=0;changeCapture(null);pointerId=null;});
  function suspend(){live();if(suspended)fail('exclusive asynchronous input suspension');suspended=true;let released=false;return()=>{if(released)return;released=true;suspended=false;};}
  function dispose(){if(disposed)return;changeCapture(null);for(const [owner,name,fn]of listeners)owner.removeEventListener(name,fn);windows.clear();keys.clear();disposed=true;}
  return{bindWindow,unbindWindow,suspend,dispose,hostServices:{setCapture,releaseCapture,getCapture:()=>{live();return capture;}},diagnostics:()=>({windows:windows.size,captured:capture!==null,active,disposed})};

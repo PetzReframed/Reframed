@@ -35,14 +35,15 @@ class SceneDropSlotEvidence(unittest.TestCase):
 
     # The static audit (local/prop-drop-audit): AsianTemple's monkey, weather and day-to-cloudy, the
     # Fantasy Castle's knight, arm, armor and spell book, the Haunted Mansion's eight props, the
-    # Nursery window and mobile and the Haunted Box ghost import both AlpoSprite bodies too.
+    # Nursery window and mobile, the Haunted Box ghost and the Enchanted and Haunted Boxes import both AlpoSprite bodies too.
     def test_audited_module_roots(self):
         want = {0x1a4: ('?GetDropTest@AlpoSprite@@UBE?AW4EDrop@@ABV1@@Z', 0x4a7890), 0x1bc: ('?GetIsInside@AlpoSprite@@UBE_NABV1@@Z', 0x4a7bb0)}
         rows = [('AsianTemple.env', r) for r in (0x45f0, 0x496c, 0x4cb0)] + [('Fantasy Castle.env', r) for r in (0x4600, 0x4978, 0x4cc0, 0x500c)]
         rows += [('Haunted Mansion.env', r) for r in (0x5600, 0x5974, 0x5cb8, 0x6004, 0x6348, 0x668c, 0x69d0, 0x6d14)] + [('Nursery.env', r) for r in (0x4650, 0x49c4)]
         for name, root in rows:
             self.assertEqual(self.slots(name, root), want, (name, hex(root)))
-        self.assertEqual(self.slots('Haunted Box.toy', 0x65f8, self.area.parent / 'Toyz'), want)
+        for name, root in [('Haunted Box.toy', 0x65f8), ('Haunted Box.toy', 0x696c), ('Enchanted Box.toy', 0x65a8)]:
+            self.assertEqual(self.slots(name, root, self.area.parent / 'Toyz'), want, (name, hex(root)))
 
     # Every mini-game host and child table in the EXE keeps both AlpoSprite bodies.
     def test_mini_game_roots(self):
@@ -54,6 +55,16 @@ class SceneDropSlotEvidence(unittest.TestCase):
         for root in roots:
             got = [struct.unpack('<I', self.exe.get_data(root - base + slot, 4))[0] for slot in (0x1a4, 0x1bc)]
             self.assertEqual(got, [0x4a7890, 0x4a7bb0], hex(root))
+
+    # The Adoption Center: a toy released there asks every Area candidate, among them the
+    # module's Sprite_Adpt (5e34), BigBoardManager (5638) and LostFoundBoardManager (59a8);
+    # the EXE Sprite_Adpt 5b9e98 keeps both AlpoSprite bodies as well.
+    def test_adoption_center_roots(self):
+        want = {0x1a4: ('?GetDropTest@AlpoSprite@@UBE?AW4EDrop@@ABV1@@Z', 0x4a7890), 0x1bc: ('?GetIsInside@AlpoSprite@@UBE_NABV1@@Z', 0x4a7bb0)}
+        for root in (0x5e34, 0x5638, 0x59a8):
+            self.assertEqual(self.slots('Adoption Center.env', root), want, hex(root))
+        base = self.exe.OPTIONAL_HEADER.ImageBase
+        self.assertEqual([struct.unpack('<I', self.exe.get_data(0x5b9e98 - base + slot, 4))[0] for slot in (0x1a4, 0x1bc)], [0x4a7890, 0x4a7bb0])
 
 
 if __name__ == '__main__':

@@ -32,7 +32,7 @@ export const nativeNightLightName=module=>LIGHTS[module?.container]?.name;
 export const NATIVE_NIGHT_LIGHT_SLOTS=Object.freeze([0x40,0x170,0x174,0x198,0x19c,0x2a8,0x2ec]);
 const OUTLET=13; //Area +b0(0xd): the region the light must sit in (the Family Room's and Kitchen's wall outlet)
 const SLOW=1.0; //double 10003800: the drop needs speed (+3bd0) <= 1.0
-const ANY=Object.freeze({address:0x5a79b8}); //Match(0) 40d1b0: ScreenAlpo 4c9350, +14 40d200 accepts
+const ANY=Object.freeze({address:0x5a79b8}); //Match(0) 40d1b0: ScreenAlpo 4c9350, +14 40d200 accepts; read back from the frame it may be another object of this address (the drop-target search writes the world output predicate first), so it is matched by address
 export function createNativeToyNightLight(world,virtual){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native night light requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native night light requires synchronous ${n}.`);return r;},nil=x=>x===null||x===0||x===undefined,low=x=>(Number(x)&255)!==0;
  const v=(actor,slot,...args)=>virtual(actor,actor.execution.field0,slot,...args);
@@ -80,7 +80,7 @@ export function createNativeToyNightLight(world,virtual){
  function areaSprites(h,views){for(const n of[0xc,0x18])views.pointers.add(n);const vector=views.record(0xc,12),match=views.record(0x18,16);
   vector.field0=call('allocateNativePetConstruction',0);vector.field4=0;vector.field8=0;match.field0=ANY;match.field4=match;match.field8=match;match.fieldc=0;
   const base=createNativeSceneCandidateQuery(world);
-  const test=(filter,table,slot,candidate,...rest)=>{if(table!==ANY)return call('invokeNativeSceneCandidatePredicate',filter,table,slot,candidate,...rest);if(slot===0x14)return 1;if(nil(candidate)||low(base.invokeActor(candidate,0x68)))return null;return filter.fieldc===2?null:candidate;};
+  const test=(filter,table,slot,candidate,...rest)=>{if(table?.address!==ANY.address)return call('invokeNativeSceneCandidatePredicate',filter,table,slot,candidate,...rest);if(slot===0x14)return 1;if(nil(candidate)||low(base.invokeActor(candidate,0x68)))return null;return filter.fieldc===2?null:candidate;};
   const query=createNativeSceneCandidateQuery(new Proxy(world,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return test;const x=o[k];return typeof x==='function'?x.bind(world):x;}}));
   try{if(world.enumerateNativeNightLightSprites41b990!==undefined)call('enumerateNativeNightLightSprites41b990',world.global66a820,vector,match,0);else query.query(world.global66a820,vector,match,0);}
   catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',vector.field0);throw e;}

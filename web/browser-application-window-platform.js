@@ -38,7 +38,7 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
   }
   const maximizeRectangle=main?v=>{const raw=memory.registerStackStorage(new Uint8Array(40)),d=new DataView(raw.buffer,raw.byteOffset,40);for(const [offset,value]of[[8,v.right-v.left],[12,v.bottom-v.top],[16,v.left],[20,v.top],[32,v.right-v.left],[36,v.bottom-v.top]])d.setInt32(offset,value,true);try{send(hwnd,36,0,raw);const left=d.getInt32(16,true),top=d.getInt32(20,true),result={left,top,right:left+d.getInt32(8,true),bottom:top+d.getInt32(12,true)};memory.releaseStackStorage(raw);return result;}catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(raw);throw error;}}:undefined;
   windowPlatform.bindWindow(hwnd,{maximizeRectangle,resized:(kind,width,height)=>send(hwnd,5,kind,((height&65535)<<16)|(width&65535)),element,rect:{left:x,top:y,right:x+width,bottom:y+height},viewport,repaint:()=>send(hwnd,15,0,0),visible:false,clientInsets:()=>w.insets});
-  if(surface){if(typeof surface.bindWindow!=='function'||typeof surface.unbindWindow!=='function')fail('owned window surface');const visible=container.ownerDocument.createElement('canvas'),canvas=presenter?container.ownerDocument.createElement('canvas'):visible;canvas.width=Math.max(1,width-w.insets.left-w.insets.right);canvas.height=Math.max(1,height-w.insets.top-w.insets.bottom);Object.assign(visible.style,{display:'block',width:'100%',height:'100%'});w.client.appendChild(visible);surface.bindWindow(hwnd,canvas);w.canvas=canvas;presenter?.bind(canvas,visible);}
+  if(surface){if(typeof surface.bindWindow!=='function'||typeof surface.unbindWindow!=='function')fail('owned window surface');const visible=container.ownerDocument.createElement('canvas'),canvas=presenter?container.ownerDocument.createElement('canvas'):visible;canvas.width=Math.max(1,width-w.insets.left-w.insets.right);canvas.height=Math.max(1,height-w.insets.top-w.insets.bottom);Object.assign(visible.style,{display:'block',width:'100%',height:'100%',cursor:'inherit'});w.client.appendChild(visible);surface.bindWindow(hwnd,canvas);w.canvas=canvas;presenter?.bind(canvas,visible);}
   if(main)clientInput?.bindWindow(hwnd,{client:w.client,classStyle:registered.style});
   const raw=memory.registerStackStorage(new Uint8Array(64+title.length+1)),d=new DataView(raw.buffer,raw.byteOffset,raw.byteLength),text=memory.bytes(raw,64,title.length+1);text.set(Uint8Array.from(title,c=>c.charCodeAt(0)));
   for(const [at,p]of [[0,param],[4,instance],[8,menu],[12,parent],[36,text],[40,registered.nameBytes]])memory.writePointer(raw,at,p);
@@ -59,7 +59,9 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
   if(message===12){w.title=string(lParam);if(w.caption)w.caption.textContent=w.title;w.element.setAttribute('aria-label',w.title);return 1;}
   if(message===0x112){const command=wParam&0xfff0;if(command===0xf060){send(hwnd,16,0,0);return 0;}if(![0xf020,0xf030,0xf120].includes(command))fail('implemented system command');const show=command===0xf020?2:command===0xf030?3:9;windowPlatform.hostServices.showWindow(hwnd,show);return 0;}
   // WM_INITMENUPOPUP notification is already handled by native4045c0.
-  if([1,2,3,5,0x82,0x117,0x200,0x215].includes(message))return 0;fail(`recovered default handling for message ${message}`);
+  // WM_SYSKEYDOWN/UP (Alt, F10): Windows' keyboard menu mode and Alt+F4 close
+  // are not modeled; the page menu bar owns menus.
+  if([1,2,3,5,0x82,0x104,0x105,0x117,0x200,0x215].includes(message))return 0;fail(`recovered default handling for message ${message}`);
  }
  function beginPaint(hwnd,raw){
   const w=windows.get(hwnd);if(!w?.canvas||!surface?.hostServices?.getDC||nativeRuntimeMemoryFor(raw)!==memory||memory.bytes(raw).length<64||paints.has(memory.token(raw)))fail('live window surface and distinct shared PAINTSTRUCT');

@@ -58,4 +58,42 @@ class NativeCaseInventoryTests(unittest.TestCase):
   for bases in classes:
    self.assertIn('.?AVToySprite@@',bases);self.assertIn('.?AVXDownload@@',bases);self.assertNotIn('.?AVSprite_Seed@@',bases)
 
+
+ def test_a_toy_without_an_away_strip_faults_when_it_leaves_the_case(self):
+  # Report RF-B39B78D8, an original-game crash. Pressing a row adds the new toy to the
+  # Case Host (Oberon::MoveAlpoToHost 4cdf00, the cell index), then to the room (4cdec0).
+  self.assertEqual(self.read(0x4e1a93,0x2a),bytes.fromhex('8b7424188d85d0cbfffff7d81bc05623c5b910a866005053e850c4feff6aff53b910a86600e803c4feff'))
+  # ToySprite::Added 4ebdb0 runs +1f8, AlpoSprite 4a7f70 casts the Host to AlpoSprite
+  # and calls its +1ac(1): the Case FixRects 4e26c0, which asks each Case child +2cc.
+  self.assertEqual(self.read(0x4ebe01,6),bytes.fromhex('ff90f8010000'))
+  self.assertEqual(self.read(0x4a801b,10),bytes.fromhex('6a018bc8ff92ac010000'))
+  self.assertEqual(self.read(0x4e2a0d,6),bytes.fromhex('ff93cc020000'))
+  # +2cc 4ebbe0 passes +3c60 to GetCommentIndex 435010, which reads [this+148] unguarded.
+  self.assertEqual(self.read(0x4ebbf0,16),bytes.fromhex('8b8e603c00006838656400e81094f4ff'))
+  self.assertEqual(self.read(0x435010,14),bytes.fromhex('538b5c24085556578bb948010000'))
+  # The ToySprite constructor stores 0 at +3c60; ToySprite::InitToyResources 4eb900 loads
+  # the "%s%s\%s_Away.spr" strip (640b18) there, Sprite_Crab's 497730 does not.
+  self.assertEqual(self.read(0x4eb872,10),bytes.fromhex('c786603c000000000000'))
+  self.assertEqual(self.read(0x640b18,17),b'%s%s\%s_Away.spr\0')
+  away=struct.pack('<I',0x640b18)
+  self.assertIn(b'\x68'+away,self.read(0x4eb900,462));self.assertNotIn(away,self.read(0x497730,338));self.assertNotIn(bytes.fromhex('603c0000'),self.read(0x497730,338))
+  word=lambda a:struct.unpack('<I',self.read(a,4))[0]
+  self.assertEqual([word(0x5ae078+o) for o in(0x2cc,0x2e0)],[0x4ebbe0,0x497730])
+  # Hermit Crab.toy (Sprite_Crab_H1) imports both, and its LoadInfo flags (3) carry bit 2,
+  # which Case Host +14 (4e2560) requires to take a toy.
+  raw=(self.root/'Resource'/'Toyz/Hermit Crab.toy').read_bytes();self.assertEqual(hashlib.sha256(raw).hexdigest(),'208c85066e37a744b97ef75ae6a62f3f402fe0558e0c2181ebf1e7633e4994e6')
+  pe=pefile.PE(data=raw);image=pe.OPTIONAL_HEADER.ImageBase;r=lambda a:struct.unpack('<I',pe.get_data(a,4))[0]
+  col=r(0x249c-4)-image;self.assertEqual(pe.get_data(r(col+12)-image+8,20),b'.?AVSprite_Crab_H1@@')
+  exports={e.ordinal:0x400000+e.address for e in self.exe.DIRECTORY_ENTRY_EXPORT.symbols};imports={i.address:i.ordinal for d in pe.DIRECTORY_ENTRY_IMPORT for i in d.imports}
+  def target(slot):
+   code=pe.get_data(r(0x249c+slot)-image,6);self.assertEqual(code[:2],b'\xff\x25');return exports[imports[struct.unpack('<I',code[2:])[0]]]
+  self.assertEqual([target(0x2cc),target(0x2e0)],[0x4ebbe0,0x497730])
+  self.assertNotIn(b'_Away',raw)
+  rc=pe.DIRECTORY_ENTRY_RESOURCE;data=None
+  for kind in rc.entries:
+   if kind.id==10:
+    for entry in kind.directory.entries:
+     if entry.id==1003:leaf=entry.directory.entries[0].data.struct;data=pe.get_data(leaf.OffsetToData,leaf.Size)
+  self.assertEqual(struct.unpack_from('<i',data,0)[0],1);self.assertEqual(struct.unpack_from('<i',data,0x48)[0],3)
+
 if __name__=='__main__':unittest.main()

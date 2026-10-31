@@ -107,3 +107,11 @@ test('configuration accepts an absent or boolean pre-game skip and rejects other
  assert.equal((await load({hidden:[],disabled:[]})).skipPregame,undefined);
  await assert.rejects(load({hidden:[],disabled:[],skipPregame:'true'}),/pre-game skip/);
 });
+// Port keys: Go To rows (browser-native-popup-platform.js) and the General Options FPS / TPS overlay switch.
+test('Go To website rows and the FPS / TPS overlay switch have label keys under their containers',()=>{
+ assert.equal(menuControlKey('goto','www.petz.com'),'goto.www_petz_com');assert.equal(menuControlKey('goto','Petz Publisher'),'goto.petz_publisher');assert.equal(menuControlKey('menu.options','General Options...'),'menu.options.general_options');
+ const p=createUiAvailability({hidden:['goto.www_petz_com','goto.petz_publisher'],disabled:['menu.options.general_options']});
+ assert.equal(p.hidden('goto.www_petz_com'),true);assert.equal(p.hidden('goto.petz_publisher'),true);assert.equal(p.hidden('goto.exit'),false);assert.equal(p.hidden('menu.web'),false);
+ assert.equal(p.allowed('menu.options.general_options.fps_overlay'),false);assert.equal(p.hidden('menu.options.general_options.fps_overlay'),false);
+ const all=createUiAvailability({hidden:['goto','menu.options']});assert.equal(all.hidden('goto.www_petz_com'),true);assert.equal(all.hidden('menu.options.general_options.fps_overlay'),true);
+});

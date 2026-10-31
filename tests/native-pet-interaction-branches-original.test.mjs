@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {observePlayerInteraction,relationsOf,relationshipBytesOf} from './native-player-interaction-fixture.js';
+import {observePlayerInteraction,relationsOf,relationshipBytesOf,PETTING} from './native-player-interaction-fixture.js';
 import {createNativePettingContact} from '../web/native-petting-contact.js';
 import {createNativePetState9} from '../web/native-pet-state9.js';
 import {createNativePetState10} from '../web/native-pet-state10.js';
@@ -201,6 +201,30 @@ test('StateDropped drops a cat released over a Wicker Basket into it (State 17)'
  assert.ok(entered.type>=1&&entered.type<=3,'+4ac gives a basket type');
  assert.equal(states[1]?.state,40,'the completed drop script hands the pet to the basket state');
  assert.ok(states[1].goals.includes('45/100'),'with goal 45 at priority 100');
+}));
+
+// Petting a pet in a basket (report RF-0BCED3B1): HandlePetting (51eb60) casts
+// the pet's Host +3b64 to AlpoSprite (51ed79, __RTDynamicCast Host 63bf30 ->
+// AlpoSprite 63bfb0). In the Wicker Basket that is the basket, whose +8
+// (GetIsAlpo 4cfdb0) and +240 (Sprite_Bask IsBasketLike 4cfdb0) answer true, so
+// a stroke resets the stack (+84(0, 5)), sets +4a7c and returns; StatePetting is
+// not entered and the basket state (40) answers the petting through +3b8/+3b0.
+test('petting a cat lying in a Wicker Basket defers to the basket state (+4a7c)',context=>observePlayerInteraction(context,async owners=>{
+ const {world,actor,s,step,rect}=owners,c=carrying(owners),relative=()=>createNativePetRelativePoint(world).relativePoint(actor,{},actor);
+ const basket=await placeToy(owners,'Wicker Basket',{x:450,y:420});
+ for(let tick=0;tick<20;tick++)step(`land${tick}`,{x:100,y:100},{});
+ const box=()=>c.st10.invoke(actor,s.field0,0x328,{},basket),inside=()=>{const p=relative(),r=box();return p.field0>=r.field0&&p.field0<r.field8&&p.field4>=r.field4-50&&p.field4<r.fieldc-50;};
+ const from=c.grab('grab');let point=from;
+ for(let tick=0;tick<120&&!inside();tick++){const p=relative(),r=box(),want={x:(r.field0+r.field8)>>1,y:((r.field4+r.fieldc)>>1)-50};point=c.carry(`over${tick}`,point,{x:point.x+Math.max(-12,Math.min(12,want.x-p.field0)),y:point.y+Math.max(-12,Math.min(12,want.y-p.field4))});}
+ step('drop',point,{});
+ c.follow('in',point,200,()=>actor.stateMachine.field4===40);
+ assert.equal(actor.stateMachine.field4,40,'the cat lies in the basket (State 40)');
+ assert.equal(s.field3b64,basket.execution.field3430,'its Host is the basket Host');
+ let deferred=-1;const states=new Set();
+ for(let tick=0;tick<30&&actor.stateMachine.field4===40;tick++){const r=rect();step(`stroke${tick}`,{x:((r.left+r.right)>>1)+(tick%2?6:-6),y:(r.top+r.bottom)>>1},true);states.add(actor.stateMachine.field4);if(deferred<0&&s.flag4a7c===1)deferred=tick;}
+ context.diagnostic(JSON.stringify({deferred,states:[...states],flag:s.flag4a7c}));
+ assert.ok(deferred>=0,'a stroke on the basketed cat sets +4a7c');
+ assert.ok(!PETTING.includes(actor.stateMachine.field4)&&!states.has(0x34),'StatePetting is not entered from the basket');
 }));
 
 const DOG={primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};

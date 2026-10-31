@@ -30,7 +30,7 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{}}){
  return {buffer,roots:ids,presenter};
 }
 
-export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onProgress=()=>{},onImportRequest=null,onPictureRequest=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,helpMenu=null,viewport,frameRate=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
+export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onProgress=()=>{},onImportRequest=null,onPictureRequest=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
  const view=container?.ownerDocument?.defaultView;
  if(!view||!browserNativeApplicationWorkerAvailable(view))throw Error('Worker Application requires a cross-origin isolated page with module workers and OffscreenCanvas.');
  if(!optionStorage?.getItem||!audioContext||typeof viewport!=='function')throw Error('Worker Application requires option storage, a caller-owned AudioContext and a viewport.');
@@ -44,6 +44,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
    case 'result':{const pending=results.get(data.i);results.delete(data.i);if(!pending)break;if(data.e)pending.reject(error(data.e));else pending.resolve(data.v);break;}
    case 'failure':fail(error(data.e));break;
    case 'frameRate':frameRate?.set(data.v);break;
+   case 'rateOverlay':rateOverlay?.set(data.v);break;
    case 'progress':onProgress(data.v);break;
    case 'importPet':onImportRequest?.();break;
    case 'pictureRequest':{void Promise.resolve().then(()=>onPictureRequest(data.v)).then(bytes=>worker.postMessage({k:'pictureResult',i:data.i,v:bytes}),reason=>worker.postMessage({k:'pictureResult',i:data.i,e:{m:String(reason?.message??reason),n:reason?.name??'Error'}}));break;}
@@ -59,7 +60,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   if(terminated)return Promise.reject(Error('Worker Application has ended.'));
   const i=nextCommand++;return new Promise((resolve,reject)=>{results.set(i,{resolve,reject});worker.postMessage({k:'command',i,name,args});});
  }
- await command('create',{buffer:bridge.buffer,roots:bridge.roots,uiConfiguration,storageNamespace,helpMenu,frameRate:frameRate?.fps??uiConfiguration.fps??60});
+ await command('create',{buffer:bridge.buffer,roots:bridge.roots,uiConfiguration,storageNamespace,helpMenu,frameRate:frameRate?.fps??uiConfiguration.fps??60,rateOverlay:rateOverlay?.enabled===true});
  return Object.freeze({
   runtime:'worker',
   initialize:()=>command('initialize'),
@@ -73,5 +74,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   close:async(request=null)=>{const closed=await command('close',request?.id??null);if(closed===true){terminated=true;worker.terminate();}return closed;},
   snapshot:()=>latest,
   presentation:()=>bridge.presenter.stats(),
+  // FPS / TPS overlay: presented frames here, native updates from the snapshot the worker already posts every 50 ms.
+  rateCounters:()=>({frames:bridge.presenter.frames(),ticks:latest.tick??null}),
  });
 }

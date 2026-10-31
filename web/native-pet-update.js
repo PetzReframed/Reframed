@@ -102,8 +102,11 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
   const data = () => record(state().field4b64, "pet data");
   const shell = () => record(call("getScriptCallbackGlobals"), "shell");
   const links = createNativeReferenceLink(world);
-  const petting = createNativePetting(actor, world);
-  const goals = createNativePettingCleanup(actor, world);
+  // Built on first use: building them reads and changes nothing, and the
+  // Alpo updates of toys, footprints and the mouse never use them.
+  let pettingModule, goalsModule;
+  const petting = () => pettingModule ??= createNativePetting(actor, world);
+  const goals = () => goalsModule ??= createNativePettingCleanup(actor, world);
   const sceneIs = expected => {
     const value = world.getPetUpdateSceneName === undefined ? getNativePetUpdateSceneName(world) : call("getPetUpdateSceneName");
     if (typeof value !== "string") fail("ANSI scene name");
@@ -202,12 +205,12 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     virtual("handleMiscLayering", () => createNativePetUpdateEnvironment(world).handleMiscLayering(actor));
     virtual('handleSocialAwareness', () => createNativePetSocialAwareness(world).handleSocialAwareness(actor));
     yield* virtualTask('handleUserTugging', () => createNativePetUserTugging(world).handleUserTuggingTask(actor));
-    yield* virtualTask("handlePetting", petting.handlePettingTask);
+    yield* virtualTask("handlePetting", petting().handlePettingTask);
     yield* virtualTask('handleBiorhythms', () => createNativePetBiorhythmUpdate(world).handleBiorhythmsTask(actor));
     yield* virtualTask("handleEvents", () => createNativePetUpdateEnvironment(world).handleEventsTask(actor));
     yield* virtualTask("updatePetEmotions", manager => createNativePetEmotions(actor, world).updateEmotionsTask(manager),
       record(state().field3d54, "emotion manager"));
-    yield* virtualTask("updatePetGoals", goals.updateGoalsTask, record(state().field3d50, "goal manager"));
+    yield* virtualTask("updatePetGoals", goals().updateGoalsTask, record(state().field3d50, "goal manager"));
     yield* virtualTask("updatePetGlobalState", machine => createNativePetState(actor, world).updateGlobalStateTask(machine),
       record(state().field3d48, "global state machine"));
     yield* virtualTask("updatePetState", () => createNativePetState(actor, world).updateStateTask());
@@ -223,7 +226,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
         const current = signed(record(actor?.stateMachine, "state machine").field4, "current state");
         const enabled = current !== 0x18 && current !== 0x1b;
         const ball = signed(state().field3310, "attachment ball");
-        const mapped = petting.getModelBall(3);
+        const mapped = petting().getModelBall(3);
         call("updatePetCarriedSprite", target, enabled, ball === mapped, byte(state().flag496c, "flag496c"));
       }
     }

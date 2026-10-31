@@ -23,7 +23,9 @@ export function createNativeToyCasePlacement(world){
   return world.invokeUnknownNativeToyCasePlacementVirtual(actor,table,slot,...args);
  }
  //4ebbe0: 435010 returns the matched row's WORD in AX; only that word reaches +2d0.
- function away(actor,offset,cell,point){return place(actor,(frames.find(actor.execution.field3c60,'AwayA')+offset)<<16>>16,cell,point);}
+ //Original-game fix: with no away strip (+3c60 0, Sprite_Crab 497730 loads none) 435010
+ //reads [0+148] and the game faults; such a toy is left unplaced (bug-fixes.md).
+ function away(actor,offset,cell,point){const film=actor.execution.field3c60;if(film===null||film===0)return;return place(actor,(frames.find(actor.execution.field3c60,'AwayA')+offset)<<16>>16,cell,point);}
  //4ebc20
  function place(actor,index,cell,point){
   const s=actor.execution,r=frames.rectangle(s.field3c60,{},index),rect={field0:r.field0,field4:r.field4,field8:r.field8,fieldc:r.fieldc};

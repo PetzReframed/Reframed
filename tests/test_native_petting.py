@@ -275,3 +275,86 @@ class NativePettingEvidenceTests(unittest.TestCase):
         self.assertEqual(struct.unpack("<I", module.data[slot:slot + 4])[0], 0x100012D0)
         offset = module.rva_offset(0x1356, 14)
         self.assertEqual(module.data[offset:offset + 14], bytes.fromhex("8b066a646a128bceff9090010000"))
+
+    def test_attachment_cast_and_attachment_class_bodies(self):
+        # Report RF-0BCED3B1: HandlePetting 51ed60..51edbb casts Host +3b64 to
+        # AlpoSprite (__RTDynamicCast Host 63bf30 -> AlpoSprite 63bfb0), then asks +8 and
+        # +240; both true resets the stack (+84(0, 5)) and sets +4a7c.
+        import pefile
+        root = Path(os.environ["PETZ_GAME_DIR"])
+        self.assertEqual(self.read(0x51ED60, 0x5B), bytes.fromhex(
+            "8b85643b000085c0741b6a0068b0bf63006830bf63006a0050e88e55070083c4148bf0eb0233f6"
+            "8a44241184c0754685f674428b068bceff500884c074378b168bceff924002000084c07429"
+            "8b45006a056a008bcdff9084000000"))
+        self.assertEqual(self.read(0x63BF38, 11), b".?AVHost@@\0")
+        self.assertEqual(self.read(0x63BFB8, 17), b".?AVAlpoSprite@@\0")
+        exe = pefile.PE(data=self.pe.data)
+        rtti = {i.address: i.name for d in exe.DIRECTORY_ENTRY_IMPORT for i in d.imports}
+        self.assertEqual(self.read(0x59430C, 2), b"\xff\x25")
+        self.assertEqual(rtti[self.uint(0x59430E)], b"__RTDynamicCast")
+        exports = {e.ordinal: (0x400000 + e.address, e.name) for e in exe.DIRECTORY_ENTRY_EXPORT.symbols}
+        named = {name: address for address, name in exports.values()}
+        self.assertEqual(named[b"?GetIsAlpo@AlpoSprite@@UBE_NXZ"], 0x4CFDB0)
+        self.assertEqual(named[b"?IsBasketLike@Sprite_Bask@@UAE_NXZ"], 0x4CFDB0)
+        self.assertEqual(named[b"?IsBasketLike@Sprite_Pres@@UAE_NXZ"], 0x4A0BE0)
+        self.assertEqual(named[b"?IsBasketLike@AlpoSprite@@UAE_NXZ"], 0x4B2670)
+        self.assertEqual(self.read(0x4CFDB0, 3), bytes.fromhex("b001c3"))
+        self.assertEqual(self.read(0x4B2670, 3), bytes.fromhex("32c0c3"))
+        # Sprite_Pres +240: open (+353c) and its Host +3b64 casts to Area (643c98).
+        self.assertEqual(self.read(0x4A0BE0, 0x38), bytes.fromhex(
+            "8b813c35000085c0742b8b81643b000085c074216a0068983c64006830bf63006a0050e804370f00"
+            "83c41485c07406b801000000c333c0c3"))
+        self.assertEqual(self.read(0x643CA0, 11), b".?AVArea@@\0")
+        # Census of every EXE class with an AlpoSprite base: +8 is always 4cfdb0; +240
+        # is 4cfdb0 for Sprite_Bask, 4a0be0 for Sprite_Pres and 4b2670 otherwise.
+        # Garments keep their AlpoSprite at +20 (tables 5ad948/5adcac).
+        def name(td):
+            data = self.read(td + 8, 64)
+            return data[:data.index(0)]
+        seen = {}
+        for section in exe.sections:
+            data, base = section.get_data(), 0x400000 + section.VirtualAddress
+            for at in range(0, len(data) - 8, 4):
+                col = struct.unpack_from("<I", data, at)[0]
+                if not 0x5C0000 <= col < 0x5E0000 or self.uint(col) != 0:
+                    continue
+                td, chd = self.uint(col + 12), self.uint(col + 16)
+                if not 0x630000 <= td < 0x660000 or not 0x5C0000 <= chd < 0x5E0000:
+                    continue
+                count, array = self.uint(chd + 8), self.uint(chd + 12)
+                if count > 64 or not 0x5C0000 <= array < 0x5E0000:
+                    continue
+                bases = [name(self.uint(self.uint(array + 4 * i))) for i in range(count)]
+                if b".?AVAlpoSprite@@" not in bases or self.uint(col + 4) not in (0, 0x20):
+                    continue
+                table = base + at + 4
+                if self.uint(col + 4) == 0x20 or not name(td).startswith(b".?AVSprite_Clot"):
+                    seen[table] = (name(td), self.uint(table + 8), self.uint(table + 0x240))
+        self.assertGreater(len(seen), 100)
+        for table, (cls, alpo, basket) in seen.items():
+            self.assertEqual(alpo, 0x4CFDB0, (hex(table), cls))
+            want = {b".?AVSprite_Bask@@": 0x4CFDB0, b".?AVSprite_Pres@@": 0x4A0BE0}.get(cls, 0x4B2670)
+            self.assertEqual(basket, want, (hex(table), cls))
+        for table in (0x5ABCD0, 0x5B2768, 0x5B64C8, 0x5B7E28, 0x5B88C0, 0x5B92D8, 0x5BA5C8, 0x5AD948, 0x5ADCAC):
+            self.assertIn(table, seen)
+        # The basket modules and the Surprise import those bodies at their roots.
+        for filename, digest, table, cls, basket in [
+                ("Toyz/Wicker Basket.toy", "75107ff500c637bf03c7632e656cdd8af6ec2d633fed4e17f90b676028e74b9b", 0x24AC, b".?AVSprite_Bask_X1@@", 0x4CFDB0),
+                ("Toyz/Nest Bed.toy", "9379a5cd016294efdd16cf2ecf2893bb0196c3c980f500bd493c1a53a3fa4261", 0x24FC, b".?AVSprite_Bask_N1@@", 0x4CFDB0),
+                ("Toyz/Surprise.toy", "f9a3097ae4f4747ca0bb1c30559f6a35ab7d679332f08921b3c918cf07d2b426", 0x5038, b".?AVSprite_Pres_W1@@", 0x4A0BE0)]:
+            raw = (root / "Resource" / filename).read_bytes()
+            if digest:
+                self.assertEqual(sha256(raw).hexdigest(), digest)
+            pe = pefile.PE(data=raw)
+            image = pe.OPTIONAL_HEADER.ImageBase
+            word = lambda rva: struct.unpack("<I", pe.get_data(rva, 4))[0]
+            col = word(table - 4) - image
+            td = word(col + 12) - image
+            self.assertEqual(pe.get_data(td + 8, len(cls) + 1), cls + b"\0")
+            imports = {i.address: i.ordinal for d in pe.DIRECTORY_ENTRY_IMPORT for i in d.imports}
+            def target(slot):
+                code = pe.get_data(word(table + slot) - image, 6)
+                self.assertEqual(code[:2], b"\xff\x25")
+                return exports[imports[struct.unpack("<I", code[2:])[0]]][0]
+            self.assertEqual(target(8), 0x4CFDB0, filename)
+            self.assertEqual(target(0x240), basket, filename)

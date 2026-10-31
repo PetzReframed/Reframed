@@ -17,6 +17,8 @@ import {createNativeOptionWriting} from './native-option-writing.js';
 import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
 import {createNativeMenuStrings} from './native-menu-strings.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
+import {createNativeEditorObjects} from './native-editor-objects.js';
+import {createNativeEditorAreaState} from './native-editor-area-state.js';
 
 export const NATIVE_EDITOR_DIALOG=Object.freeze({address:0x10017010});
 // Complete17010 wrapper and message routing of15c30. Page0/1/9/10/19/20
@@ -104,6 +106,12 @@ export function createNativeEditorDialog(world){
   // event 0x36 (Empty, cursor sprite, 0). 10001810 is the verified diagnostic RET.
   if(!nil(lParam)&&id===0x4d2){const checked=world.isDlgButtonChecked;area.flagc8c=Number(captured(checked,'captured IsDlgButtonChecked',hwnd,0x4d2)!==0);if(captured(checked,'captured IsDlgButtonChecked',hwnd,0x4d2)!==0){const cursor='global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0'),empty='global66acf8'in world?world.global66acf8:call('getNativeNullSprite');if(world.notifyNativeEditorEvent4cefd0===undefined)createNativeAlpoDestruction(world).notify(0x36,empty,cursor,0);else call('notifyNativeEditorEvent4cefd0',0x36,empty,cursor,0);}return;}
   if(!nil(lParam)&&id===0x4e6){area.flagc8d=Number(call('isDlgButtonChecked',hwnd,0x4e6)!==0);return;}
+  // 1683e New Area: page 12 builds Sprite_Surface_Below (100041f0, not
+  // recovered), any other page Sprite_Surface_Above; 16733 Remove All is
+  // 10014f00 with a zero flag.
+  if(!nil(lParam)&&id===0x4ea){if(area.fielddd4===12)call('constructNativeEditorBelowArea100041f0',area);else createNativeEditorObjects(world).newArea(area);return;}
+  if(!nil(lParam)&&id===0x4d4){createNativeEditorAreaState(world).clearObjects(area,0);return;}
+  if(nil(lParam)&&createNativeEditorObjects(world).command(area,id))return;
   if(nil(lParam)){
    // 15eb8: Goto page menu; leaving an unsaved page 20 asks first. The
    // following >0x4e6e switch has no row for these ids.
@@ -126,7 +134,9 @@ export function createNativeEditorDialog(world){
    case 0x114:call('scrollNativeEditorHorizontal10016aea',area,hwnd,wParam,lParam);break;
    case 0x115:call('scrollNativeEditorVertical10016bcf',area,hwnd,wParam,lParam);break;
    case 0x116:{const check=world.checkMenuItem;captured(check,'captured CheckMenuItem',wParam,staticBytes(area,0x24ed4,1)[0]?0x4e54:0x4e55,8);captured(check,'captured CheckMenuItem',wParam,staticBytes(area,0x24ed4,1)[0]?0x4e55:0x4e54,0);break;}
-   case 0x11f:call('selectNativeEditorMenu10016c5f',area,hwnd,wParam,lParam,raw);break;
+   // 16c5f WM_MENUSELECT: five rows show a description (100159c0, not
+   // recovered); every other id, including the closing 0xffff, only closes it.
+   case 0x11f:if([0x4e6c,0x4e8b,0x4eea,0x4eeb,0x4ef0].includes(wParam&65535))call('describeNativeEditorMenuRow100159c0',area,hwnd,wParam,lParam,raw);else closePopup(area,raw);break;
    case 0x212:call('getShlGlobals').flag554=0;closePopup(area,raw);break;
   }
   return 0;

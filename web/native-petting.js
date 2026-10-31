@@ -22,6 +22,8 @@ import { createNativePettingContact } from "./native-petting-contact.js";
 import { nativeRoundedPointDistance } from "./native-sprite-kinematics.js";
 import { createNativePettingCursor } from "./native-petting-cursor.js";
 import { createNativePettingCleanup, clearNativePettingFuzz } from "./native-petting-cleanup.js";
+import { createNativeSceneCandidateQuery } from "./native-scene-candidate-query.js";
+import { createNativeSurprise, nativeSurpriseKind } from "./native-surprise.js";
 
 // Read-only original Petz 5.exe: 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // WhichRegionBeingPet 4d5b20 (tables 4d5bfc/4d5c60), PetRegionSwitch 4d5da0,
@@ -60,6 +62,9 @@ import { createNativePettingCleanup, clearNativePettingFuzz } from "./native-pet
 // the original bit descriptor, including its native source-update behavior.
 // castPettingAttachment, pettingAttachmentIsActive, pettingAttachmentAllowsRelease
 // own RTTI/+8/+240 on field3b64. They are not inferred from JS object presence.
+// Defaults: castNativeHost(Host->AlpoSprite, descriptors 63bf30/63bfb0), +8
+// GetIsAlpo 4cfdb0 (true in every table), +240 IsBasketLike (Sprite_Bask
+// 4cfdb0 true; Sprite_Pres 4a0be0; every other class 4b2670 false).
 // pettingAlignmentRequest(-1,666) binds +3a0: the original held-sprite drop,
 // despite the legacy callback name. Cleanup defaults to the recovered
 // +5e4/GoalManager implementation in native-petting-cleanup.js.
@@ -178,6 +183,13 @@ export function createNativePetting(actor, world) {
       if (name === 'beginPettingInteraction') return createNativePetCursorInteraction(world).invoke(actor, actor.execution.field0, 0x7ec);
       if (name === 'readPettingTraitDescriptor') return createNativePersonalityTraitDescriptor(world).read(...args);
       if (name === 'castPettingAttachment' && (args[0].field0 === NATIVE_AREA_TABLES.root || args[0].field0 === NATIVE_AREA_TABLES.crib || (isNativeFamilyRoomAreaTable(args[0].field0)||(isNativeNurseryAreaTable(args[0].field0)||isNativeSceneAreaTable(args[0].field0))||isNativeAdoptionAreaTable(args[0].field0)))) return null; // 51ed79 dynamic_cast<AlpoSprite*>(Host): no Area class has an AlpoSprite base
+      if (name === 'castPettingAttachment' && world.castNativeHost !== undefined) return call('castNativeHost', args[0], 'AlpoSprite'); // 51ed79 dynamic_cast<AlpoSprite*>(Host) of a toy, pet or cursor Host
+      if (name === 'pettingAttachmentIsActive') return 1; // +8 GetIsAlpo 4cfdb0 (mov al,1): no AlpoSprite table overrides it
+      if (name === 'pettingAttachmentAllowsRelease') { // +240 IsBasketLike: Sprite_Bask 4cfdb0, Sprite_Pres 4a0be0, else AlpoSprite 4b2670
+        const table = args[0].execution.field0;
+        if (nativeSurpriseKind(table) === 'surprise') return createNativeSurprise(world).basketLike(args[0]);
+        return createNativeSceneCandidateQuery(world).invokeActor(args[0], 0x240);
+      }
       if (name === 'queryPettingGoal') return Number(createNativeGoalManagerQueries(world).invoke(args[0], args[0].field0, 8, ...args.slice(1)) !== null);
       if (name === 'getPettingHeldType') return createNativePetSocialObjects(world).actorVirtual(args[0], args[0].execution.field0, 0x18c, args[1]);
     }

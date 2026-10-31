@@ -148,3 +148,26 @@ test('a full cabinet spurts a refused real toy through the shared SpurtFromShelf
  f.randoms.push(1020);assert.equal(api.moveInside(s.field3430,hoop,basket),0);
  assert.deepEqual(physics,[[hoop,root,0x2c0,1,30,127]]);assert.equal(seen.some(e=>e[1]===0x1f0),false);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+
+// MoveAlpoInside 4dfc00 ends with the placed toy's +1cc. The fill toys import the RET 4098f0, but
+// Sprite_Bask (Wicker Basket, Nest Bed) has PutStuffInShelf 493560 there: with its Host on (+8) it
+// lists its own children (GetHostList 4c0c90, Match, flags 0) and moves each into the Case or the Area.
+// A basket is caseable (Sprite_Bask 4931e0 sets +365d) and holds no pet here, so an open cabinet
+// takes it (GetDropTest 4dfa90 answers 2). The cabinet's own strip stands in for the basket's AwayA.
+test('a basket placed in a cabinet cell runs its +1cc PutStuffInShelf 493560 on its own children',async()=>{
+ const [{nativeFamilyRoomToyTables},{NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY},{createNativeActorStorage}]=await Promise.all([import('../web/native-family-room-toy-construction.js'),import('../web/native-family-room-toy-resource-inventory.js'),import('../web/native-actor-storage.js')]);
+ const f=fixture(),{api,actor,s}=built(f,0),moves=[],listed=[];s.field353c=2;
+ f.world.moveNativeAlpoToHost4cdf00=(_m,a,host,slot)=>{moves.push(slot);f.heap.writePointer(host.field110,slot*4,a);};
+ f.world.getNativeSpriteBaskStackBytes=(_a,n)=>new Uint8Array(n);f.world.enumerateNativeSpriteBaskChildren4c0c90=(host,_v,_p,flags)=>listed.push([host,flags]);
+ f.world.invokeNativeToyCasePlacementVirtual=()=>{};
+ const cells=ints(f.heap,s.field3ca8,0,36);
+ for(const container of['Toyz/Wicker Basket.toy','Toyz/Nest Bed.toy']){
+  const row=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container===container),basket=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x3c84),'alpo'),b=basket.execution;
+  Object.assign(b,{field0:nativeFamilyRoomToyTables({container,sha256:row.sha256}).root,flag365d:1,field3670:-1,field3674:-1,field3c60:s.field3c24});b.field3430.flag8=1;b.field3430.field114=0;
+  const d=new DataView(f.heap.bytes(basket).buffer,f.heap.bytes(basket).byteOffset,0x150);[cells[16],cells[17],cells[18],cells[19]].forEach((v,i)=>d.setInt32(0x140+i*4,v,true));
+  assert.equal(api.dropTest(actor,basket),2,container);
+  assert.equal(api.moveInside(s.field3430,basket,null),1,container);
+  assert.deepEqual(listed.at(-1),[b.field3430,0],container);
+ }
+ assert.equal(moves.length,2);assert.equal(listed.length,2);assert.equal(f.heap.stackDiagnostics().frames,0);
+});

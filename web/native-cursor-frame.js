@@ -109,12 +109,18 @@ export async function loadOriginalCursorFrames({
 // CSS delivers decoded original images; IDC_ARROW uses the browser system arrow.
 // "auto" is mandatory CSS syntax, not a substitute resource: decode is required
 // before use, and dimensions are within Edge's native custom-cursor limits.
-export function createBrowserCursorFrameHost({ element, resources, getMainWindow }) {
-  if (!element?.style || !(resources instanceof Map) || typeof getMainWindow !== "function") {
-    throw new Error("Browser cursor delivery requires an element, loaded resources and main-window reader");
+// The cursor goes on the main window's client element (clientElement(main), the
+// HWND at main +540): SetClassLong(GCL_HCURSOR) makes it the class cursor that
+// DefWindowProc's WM_SETCURSOR shows on every move over the client area, so CSS
+// on that element shows it whenever the pointer is over the game, pressed or not.
+export function createBrowserCursorFrameHost({ clientElement, resources, getMainWindow }) {
+  if (typeof clientElement !== "function" || !(resources instanceof Map) || typeof getMainWindow !== "function") {
+    throw new Error("Browser cursor delivery requires a client-element reader, loaded resources and main-window reader");
   }
   const arrow=Object.freeze({systemId:32512,cursor:'default'}),wait=Object.freeze({systemId:32514,cursor:'wait'}); //IDC_ARROW, IDC_WAIT (the closet's LoadClotData shows the hourglass)
-  const apply = resource => {
+  const apply = (main, resource) => {
+    const element = clientElement(main);
+    if (!element?.style) throw new Error("Browser cursor delivery requires the main window client element");
     if(resource===arrow||resource===wait){element.style.cursor=resource.cursor;if(element.style.cursor!==resource.cursor)throw new Error('Browser rejected system cursor');return;}
     if (!resource || resources.get(resource.groupId) !== resource || !resource.image?.complete ||
         resource.image.naturalWidth !== 32 || resource.image.naturalHeight !== 32) {
@@ -135,8 +141,8 @@ export function createBrowserCursorFrameHost({ element, resources, getMainWindow
       if(id===32514)return wait;
       throw new Error(`Unsupported Win32 system cursor resource ${id}`);
     },
-    setCursorWindowClass(_actor, _main, resource) { apply(resource); },
-    setCursorWindowHandle(_actor, _main, resource) { apply(resource); },
+    setCursorWindowClass(_actor, main, resource) { apply(main, resource); },
+    setCursorWindowHandle(_actor, main, resource) { apply(main, resource); },
     refreshCursorScreenPosition() {
       throw new Error("Unsupported native mode-5 GetCursorPos/SetCursorPos refresh: browsers cannot warp the OS pointer");
     },

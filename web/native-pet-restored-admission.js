@@ -9,6 +9,7 @@ import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {NATIVE_AREA_TABLES} from './native-area-construction.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 // Pet91c57e710..57e7ce; haul948580430..5804b7; DownloadArea+bc4afd20.
 // The reused8-byte automatic point is initialized by948 before reusing it as
 // shell-left/top input. Native division traps retain completed owner stores.
@@ -28,7 +29,7 @@ export function createNativePetRestoredAdmission(world){
  }
  function floor(area,table,point){
   if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib)return 0;
-  if(table!==NATIVE_DOWNLOAD_AREA_TABLES.root&&!isNativeAdoptionAreaTable(table)&&!(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))))return call('invokeUnknownNativeRestoredAreaVirtual',area,table,0xbc,point);
+  if(table!==NATIVE_DOWNLOAD_AREA_TABLES.root&&!isNativeAdoptionAreaTable(table)&&!(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))||isNativeEditorAreaTable(table)))return call('invokeUnknownNativeRestoredAreaVirtual',area,table,0xbc,point);
   const map=area.fieldc28;let x=point.field0;const y=point.field4;void y;
   const first=shell(),left=scalar(first,0x2ac);if(x<=left)x=scalar(first,0x2ac);const right=scalar(first,0x2b4);if(x>=right)x=scalar(first,0x2b4);
   if(x===scalar(shell(),0x2b4))x=(x-1)|0;shell();

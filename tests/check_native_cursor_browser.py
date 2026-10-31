@@ -60,7 +60,7 @@ def main():
               const main = {field274:0,flag28:1,flag29:0,flag2b:0,
                 field2ac:{left:0,top:0,right:320,bottom:200},field2f8:10,field2fc:10,field53c:null};
               const manager = {field4:0,field120:-1};
-              const host = api.createBrowserCursorFrameHost({element,resources,getMainWindow:()=>main});
+              const host = api.createBrowserCursorFrameHost({clientElement:()=>element,resources,getMainWindow:()=>main});
               const native = api.createNativeCursorFrame({},host);
               const applied = [], pixels = [];
               const scratch = document.createElement('canvas'); scratch.width=32; scratch.height=32;

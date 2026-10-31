@@ -4,6 +4,8 @@ import {openBrowserNativePetStorage} from './browser-native-pet-storage.js';
 import {nativeUnixTime} from './browser-system-time.js';
 import {loadNativeApplicationPayload} from './native-application-loader.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
+import {createBrowserRateOverlaySetting,createBrowserRateOverlay} from './browser-rate-overlay.js';
+import {BROWSER_FPS_OVERLAY_CONTROL} from './browser-general-options-extension.js';
 import {browserImportPetKeys} from './browser-application-menu-platform.js';
 import {createBrowserHelpViewer} from './browser-help-viewer.js';
 import {createBrowserHelpContentViewer} from './browser-help-content.js';
@@ -50,6 +52,11 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const helpViewer=createBrowserHelpViewer({container:workspace,load:async()=>{const r=await view.fetch('/api/native-help');if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();}});
  // Options > Frame Rate (port setting): the player's choice, else PETZ_FPS.
  const frameRate=createBrowserFrameRateSetting({storage:view.localStorage,defaultFps:uiConfiguration.fps??20});
+ // Options > General Options > FPS / TPS overlay (port setting, off by default): shown over the game area while a game runs.
+ const RATE_OVERLAY=BROWSER_FPS_OVERLAY_CONTROL,rateOverlaySetting=createBrowserRateOverlaySetting({storage:view.localStorage});
+ const rateOverlay=createBrowserRateOverlay({container:viewport,counters:()=>application.rateCounters()});
+ const syncRateOverlay=()=>{if(['playing','stopped'].includes(phase)&&rateOverlaySetting.enabled&&!availability.hidden(RATE_OVERLAY)&&typeof application?.rateCounters==='function')rateOverlay.start();else rateOverlay.stop();};
+ rateOverlaySetting.subscribe(syncRateOverlay);
  let phase='idle',application=null,error=null,audio=null,petStorage=null,playsceneStorage=null,storagePromise=null,saving=false,importing=false;
  let optionsPanels=null,helpContent=null;
  const picturePicker=createBrowserPicturePicker({container:doc.body});
@@ -74,7 +81,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  function requestOptions(kind){
   if(kind==='voice'){if(phase==='playing'&&!saving&&!importing&&voiceAllowed())void voiceController().then(()=>voicePanel.open()).catch(reason=>view.console.error(reason));return;}
   if(phase!=='playing'||saving||importing||!['debug','sound','cheat'].includes(kind)||!availability.allowed('menu.options')||!availability.allowed('menu.options.'+kind+'_options')||!availability.allowed('command.'+({sound:61200,debug:61201,cheat:61202}[kind])))return;
-  optionsPanels??=createBrowserOptionsPanels({container:viewport,frameRate:availability.hidden('menu.options.frame_rate')?null:{get fps(){return frameRate.fps;},hidden:value=>availability.hidden('command.'+(61000+value)),allowed:value=>availability.allowed('menu.options.frame_rate')&&(value===undefined||availability.allowed('command.'+(61000+value))),set:value=>{if(availability.allowed('menu.options.frame_rate')&&availability.allowed('command.'+(61000+value)))frameRate.set(value);}},
+  optionsPanels??=createBrowserOptionsPanels({container:viewport,
    sound:{snapshot:()=>application.soundOptions.snapshot(),apply:value=>application.soundOptions.apply(value)},
    cheats:{snapshot:()=>application.cheatOptions.snapshot(),apply:value=>application.cheatOptions.apply(value)},
    debug:Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>application.debugOptions[name]()])),
@@ -96,7 +103,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   availability.apply(closeButton,'toolbar.close_game',{hidden:!started,disabled:!['playing','stopped'].includes(phase)||saving||importing});
   availability.apply(backUp,'toolbar.back_up',{disabled:!BACKUP_PHASES.includes(phase)||saving||importing});
   availability.apply(restore,'toolbar.restore',{disabled:!RESTORE_PHASES.includes(phase)||saving||importing});
-  overlay.style.display=start.hidden&&progress.hidden?'none':'flex';
+  overlay.style.display=start.hidden&&progress.hidden?'none':'flex';syncRateOverlay();
  }
  // Startup phases sit at the bottom of the game area so the original splash
  // and Intro pages stay visible; resource loading is shown centred.
@@ -122,7 +129,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!availability.allowed('toolbar.start')||phase!=='idle'||importing)return;phase='loading';start.disabled=true;showProgress('Loading game files…');
   try{
    audio=new view.AudioContext();if(automatic===true){const resume=()=>{if(audio.state==='suspended')void audio.resume();};for(const type of ['pointerdown','keydown'])view.addEventListener(type,resume,{once:true,capture:true});}else await audio.resume();
-   const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:view.localStorage,audioContext:audio,frameRate,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onPictureRequest:intent=>picturePicker.open(intent),onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
+   const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:view.localStorage,audioContext:audio,frameRate,rateOverlay:rateOverlaySetting,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onPictureRequest:intent=>picturePicker.open(intent),onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)){await storage();application=await host.createBrowserNativeApplicationWorker({uiConfiguration,...owners});}
    else{const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:loaderProgress}),storage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()).then(value=>playsceneStorage=value)]);

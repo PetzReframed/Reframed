@@ -225,3 +225,30 @@ test('Auto-Rolling Ball comes out of the Case and rolls by itself in the Family 
  for(let r=0;r<3;r++)assert.ok(Math.abs(Math.hypot(m[r*3],m[r*3+1],m[r*3+2])-1)<1e-6,'the orientation stays orthonormal');
  assert.ok(scene().includes(ball));
 }}));
+
+// A Hermit Crab in the Case (report RF-B39B78D8). Sprite_Crab's InitToyResources
+// (497730) loads no _Away strip, so +3c60 keeps the ToySprite constructor's 0
+// (4eb872), yet its LoadInfo flags (3) let Case Host +14 (4e2560) take it. Pressing
+// its row adds the crab to the Case Host first; ToySprite::Added (4ebdb0) refreshes
+// (4a7f70) and the Case FixRects (4e26c0) asks every Case child for +2cc
+// (4ebbe0), whose GetCommentIndex (435010) reads the missing strip's +148: the
+// original's access violation. The port skips the away placement of a toy with
+// no away strip (bug-fixes.md), and the crab comes out on the cursor.
+test('a Hermit Crab put into the Case comes back out of its row onto the cursor',context=>runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,afterLiveTicks:async live=>{
+ const {world,heap,libraries,area}=live,{scene,cursor,frame,mouse,registry,starters,s,cell,press,rows}=await caseWorld(live);
+ // The crab is a ball-module class; route its download cast to the starter factory as production does.
+ {const starterFactory=createNativeStarterToyFactory(world,heap),prior=world.castNativeHostToyDownload;world.castNativeHostToyDownload=(value,...rest)=>nativeAdoptionBallKind(value?.execution?.field0)?starterFactory.castDownload(value,...rest):prior(value,...rest);}
+ for(const module of starters.modules.filter(m=>m.container==='Toyz/Hermit Crab.toy')){const path=toyPath(module.container);if(!registry.findPath(2,path,0))registry.getToyLoadInfo(module,path,libraries.clone(createBorrowedNativeResourceLibrary([module])));}
+ const crab=createNativeHostToyInitialization(world).initialize(area,ansi('Hermit Crab'),0,{field0:320,field4:400});
+ assert.equal(nativeAdoptionBallKind(crab.execution.field0),'crab');assert.equal(crab.execution.field3c60,null,'Sprite_Crab has no away strip');
+ assert.equal(crab.execution.field39a8&2,2,'its LoadInfo lets the Case take it');
+ createNativeToyUpdateVirtuals(world)(crab,crab.execution.field0,0x220,cursor,0);
+ const count=s.field3dcc,[x,y]=cell(0);mouse(x,y,1,0);frame();mouse(x,y,0,1);frame();mouse(x,y,0,0);frame();
+ assert.ok(!scene().includes(crab),'the crab goes into the Case');assert.equal(rows().at(-1),'\\Resource\\Toyz\\Hermit Crab.toy');assert.equal(s.field3dcc,count+1);
+ const row=count-Math.imul(s.field3dfc,s.field3de4);assert.ok(row>=0&&row<s.field3e10,'its new row is visible');
+ const back=press(row,'Toyz/Hermit Crab.toy');
+ assert.ok(back,'pressing the Hermit Crab row adds a crab');assert.equal(back.execution.field3c38,cursor,'the crab comes out on the cursor');
+ assert.equal(back.execution.field3c60,null);assert.notEqual(back.execution.field3b64,s.field3430,'it leaves the Case Host for the room');
+ mouse(480,400,1,0);frame();mouse(480,400,0,1);frame();mouse(480,400,0,0);for(let i=0;i<5;i++)frame();
+ assert.ok(scene().includes(back),'the crab dropped in the room stays there');assert.notEqual(back.execution.field3c38,cursor);
+}}));

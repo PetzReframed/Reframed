@@ -32,3 +32,11 @@ test('Case placement clamps the rectangle to the cell, right edge first',()=>{
  // 30 wide in a 20 wide cell: the right clamp puts it at -10..20, then the left clamp at 0..30.
  assert.deepEqual(f.calls[0],[0x2c,rect(0,10,30,20)]);
 });
+
+// Sprite_Crab (Hermit Crab) loads no away strip (497730), so +3c60 stays 0. The
+// original's 4ebbe0 then reads [0+148] in GetCommentIndex 435010 and faults; the
+// port leaves the toy unplaced instead (bug-fixes.md).
+test('Case +2cc leaves a toy with no away strip unplaced',()=>{
+ for(const film of[null,0]){const f=fixture([[0,0,10,10]]);f.actor.execution.field3c60=film;
+  assert.equal(f.api.away(f.actor,0,rect(0,0,20,20),{field0:0,field4:0}),undefined);assert.deepEqual(f.calls,[]);}
+});

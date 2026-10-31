@@ -14,7 +14,7 @@ import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeCaseOptions} from './native-case-options.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
-import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from './native-family-room-toy-construction.js';
 import {createNativeToySpawn} from './native-toy-spawn.js';
 import {createNativeSpriteSpray} from './native-sprite-spray.js';
 import {createNativeYellowCatDancer} from './native-yellow-cat-dancer.js';
@@ -111,8 +111,12 @@ export function createNativeCaseHostAdd(world){
   if(!nil(second))child(toyActor,0x2a8,1,-1);
   return 1;
  }
+ // Port fix (bug-fixes.md): the gate refuses the Surprise lid (LoadInfo flags 1), so a lid
+ // left out of its present stayed in the room for good, even through Cleanup. A lid that is
+ // not on a present is admitted without a row: the present's own row brings a new lid back.
+ const strayLid=s=>nativeFamilyRoomToyKind(s.field0)==='surpriselid'&&nativeFamilyRoomToyHostKind(s.field3b64?.field0)!=='surprise';
  function add(host,toyActor,second){
-  if(!(toyActor.execution.field39a8&2)||!low(child(toyActor,0x20)))return 0;
+  if(!(toyActor.execution.field39a8&2)&&!strayLid(toyActor.execution)||!low(child(toyActor,0x20)))return 0;
   return admit(host,toyActor,second);
  }
  return{add,admit,addToList,addLoadInfo};

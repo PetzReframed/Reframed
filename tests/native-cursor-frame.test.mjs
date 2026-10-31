@@ -137,20 +137,44 @@ test("missing reached services/resources fail, and no applied frame is recorded 
 test("browser adapter accepts only its decoded resources and rejects native-only services", () => {
   const image = { complete: true, naturalWidth: 32, naturalHeight: 32 };
   const resource = { groupId: 1000, hotspotX: 4, hotspotY: 3, image, url: "http://localhost/0.png" };
-  const element = { style: { cursor: "" } };
+  const element = { style: { cursor: "" } }, main = { field540: 7 };
   const host = createBrowserCursorFrameHost({
-    element, resources: new Map([[1000, resource]]), getMainWindow: () => ({}),
+    clientElement: window => window === main ? element : null, resources: new Map([[1000, resource]]), getMainWindow: () => main,
   });
-  host.setCursorWindowClass(null, null, resource);
+  host.setCursorWindowClass(null, main, resource);
   assert.equal(element.style.cursor, 'url("http://localhost/0.png") 4 3, auto');
-  assert.throws(() => host.setCursorWindowHandle(null, null, { ...resource }), /not decoded/);
+  assert.throws(() => host.setCursorWindowHandle(null, main, { ...resource }), /not decoded/);
   assert.throws(() => host.loadOriginalCursorResource(null, 1008), /Missing original cursor group/);
   assert.throws(() => host.loadSystemCursorResource(null, 32644), /Unsupported Win32/);
   // IDC_WAIT (the clothes closet's LoadClotData, JumpCutToCursor(-99)) is the browser wait cursor.
-  const wait=host.loadSystemCursorResource(null,32514);host.setCursorWindowClass(null,null,wait);assert.equal(element.style.cursor,'wait');
-  const arrow=host.loadSystemCursorResource(null,32512);host.setCursorWindowClass(null,null,arrow);assert.equal(element.style.cursor,'default');
-  assert.throws(()=>host.setCursorWindowHandle(null,null,{...arrow}),/not decoded/);
+  const wait=host.loadSystemCursorResource(null,32514);host.setCursorWindowClass(null,main,wait);assert.equal(element.style.cursor,'wait');
+  const arrow=host.loadSystemCursorResource(null,32512);host.setCursorWindowClass(null,main,arrow);assert.equal(element.style.cursor,'default');
+  assert.throws(()=>host.setCursorWindowHandle(null,main,{...arrow}),/not decoded/);
   assert.throws(() => host.refreshCursorScreenPosition(), /cannot warp/);
+});
+
+// 45f310 SetClassLong(GCL_HCURSOR) on the main window (Shell +540) and its
+// SetCursor: the class cursor DefWindowProc shows over the client area, so the
+// CSS cursor belongs to that window's client element, not the page container.
+test("browser adapter puts the class cursor on the main window client element only", () => {
+  const image = { complete: true, naturalWidth: 32, naturalHeight: 32 };
+  const hand = { groupId: 1000, hotspotX: 12, hotspotY: 12, image, url: "blob:hand" };
+  const client = { style: { cursor: "" } }, container = { style: { cursor: "default" } };
+  const main = { field540: 7 }, asked = [];
+  const host = createBrowserCursorFrameHost({
+    clientElement: window => { asked.push(window.field540); return client; },
+    resources: new Map([[1000, hand]]), getMainWindow: () => main,
+  });
+  host.setCursorWindowClass(null, main, hand);
+  assert.equal(client.style.cursor, 'url("blob:hand") 12 12, auto');
+  client.style.cursor = "";
+  host.setCursorWindowHandle(null, main, hand);
+  assert.equal(client.style.cursor, 'url("blob:hand") 12 12, auto');
+  assert.equal(container.style.cursor, "default");
+  assert.deepEqual(asked, [7, 7]);
+  const missing = createBrowserCursorFrameHost({ clientElement: () => null, resources: new Map([[1000, hand]]), getMainWindow: () => main });
+  assert.throws(() => missing.setCursorWindowClass(null, main, hand), /client element/);
+  assert.throws(() => createBrowserCursorFrameHost({ element: client, resources: new Map(), getMainWindow: () => main }), /client-element reader/);
 });
 
 test("resource loader fails explicit HTTP and provenance errors", async () => {

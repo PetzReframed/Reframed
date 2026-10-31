@@ -1,6 +1,7 @@
 // Browser-owned settings panels; native General Options remains a separate dialog.
+// Presentation FPS is in General Options (browser-general-options-extension.js).
 import {BROWSER_SOUND_CHANNELS} from './browser-sound-options.js';
-export function createBrowserOptionsPanels({container,debug,sound,cheats,reset,frameRate,onError}={}){
+export function createBrowserOptionsPanels({container,debug,sound,cheats,reset,onError}={}){
  if(!container?.ownerDocument)throw TypeError('Options panels require a DOM container.');
  const doc=container.ownerDocument;let active=null,disposed=false;
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
@@ -66,12 +67,6 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,reset,f
    for(const [label,method,gate]of [['Pause','pause','canPause'],['Resume','resume','canResume'],['Step one tick','step','canStep']])actions.appendChild(button(p,label,async()=>{await debug[method]();if(active===p)await refresh();},()=>Boolean(p.status?.[gate])));
    actions.appendChild(button(p,'Refresh diagnostics',refresh));
    actions.appendChild(button(p,'Copy diagnostics',async()=>{const text=String(await debug.diagnosticsText());if(active!==p)return;diagnostics.value=text;try{const clipboard=doc.defaultView?.navigator?.clipboard;if(!clipboard?.writeText)throw Error('Clipboard unavailable');await clipboard.writeText(text);if(active===p)summary.textContent='Diagnostics copied.';}catch{if(active!==p)return;diagnostics.focus();diagnostics.select();summary.textContent='Diagnostics selected. Press Ctrl+C to copy.';}}));
-   if(frameRate){
-    const allowed=n=>frameRate.allowed===undefined||Boolean(frameRate.allowed(n)),label=node('label','Presentation FPS '),fps=node('select');fps.style.font='inherit';fps.setAttribute('aria-label','Presentation FPS');
-    for(const n of[20,40,60]){if(frameRate.hidden?.(n))continue;const option=node('option',String(n));option.value=String(n);option.disabled=!allowed(n);fps.appendChild(option);}fps.value=String(frameRate.fps);label.appendChild(fps);p.body.appendChild(label);
-    p.controls.push({element:fps,allowed:()=>{for(const option of fps.children)option.disabled=!allowed(Number(option.value));return allowed();}});
-    fps.addEventListener('change',()=>{const n=Number(fps.value);if(fps.disabled||frameRate.hidden?.(n)||!allowed()||!allowed(n)){fps.value=String(frameRate.fps);return;}void run(p,async()=>{await frameRate.set(n);if(active===p)fps.value=String(frameRate.fps);});});
-   }
    p.body.appendChild(diagnostics);
    const resetLabel=node('label','Reset game '),scope=node('select');scope.setAttribute('aria-label','Reset scope');scope.style.maxWidth='100%';scope.style.font='inherit';
    for(const [value,text]of [['','Choose what to reset'],['rooms','Reset rooms and settings; keep adopted pets'],['all','Reset rooms and settings; delete all saved and imported pets']]){const option=node('option',text);option.value=value;scope.appendChild(option);}scope.value='';resetLabel.appendChild(scope);p.body.appendChild(resetLabel);p.controls.push({element:scope,allowed:()=>true});scope.addEventListener('change',()=>enabled(p));

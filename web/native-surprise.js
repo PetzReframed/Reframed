@@ -147,10 +147,11 @@ export function createNativeSurprise(world,dispatch){
  // 4a0c20 / 4a0c50: the centre 20 pixels lower, or unchanged.
  function point(a,out,drop){const p=childPoint(a);out.field0=p.x;out.field4=(p.y+drop)|0;return out;}
  // FixRects 4a14b0(force): carry children with a move, rebuild the band (+3c68) when moved or
- // forced, SetRects each toy child, dirty each child, then the lower-body rectangle +3bb0.
+ // forced, then force becomes 1 (4a15c6 stores 1 in the argument, read back at 4a1676), so
+ // SetRects(child, force) aligns every toy child after a move; dirty each child, then +3bb0.
  function fixRects(a,force){const s=a.execution;return frame(a,0x34,(h,raw,views)=>children(a,views,0,list=>{
   if(low(v(a,0x238))&&(s.field3ba4|0)!==0&&list.length>0)for(const c of list){const r=createNativeHeapRecordViews(h,s.field3ba0).record(0,16),px=half(r.field0+r.field8),py=half(r.field4+r.fieldc),o=childPoint(a),q=childPoint(c);createNativeAlpoDrawPoint(c,world).setDrawPoint(views.record(0x20,8),(q.x+o.x-px)|0,(q.y+o.y-py)|0);} //439320 per child
-  if(low(v(a,0x238))||low(force)){v(a,0x23c,0);const r=v(a,0x28);s.field3c68=r.field0;s.field3c70=r.field8;s.field3c6c=r.field4;s.field3c74=r.fieldc;
+  if(low(v(a,0x238))||low(force)){force=1;v(a,0x23c,0);const r=v(a,0x28);s.field3c68=r.field0;s.field3c70=r.field8;s.field3c6c=r.field4;s.field3c74=r.fieldc;
    if(insideSprite(a))s.field3c74=(s.field3c6c+10)|0;else{const top=s.field3c6c;s.field3c74=(top+(state(a)!==0?30:45))|0;s.field3c6c=(top-10)|0;}}
   for(const c of list){if(isToy(c))setRects(a,c,force);createNativeAlpoDrawPoint(a,world).forwardDirty(0x48,childRect(c),0);const mh=nativeRuntimeMemoryFor(c),base=mh.bytes(c).byteOffset-mh.bytes(mh.owner(c)).byteOffset;createNativeAlpoDrawPoint(a,world).forwardDirty(0x44,createNativeHeapRecordViews(mh,mh.owner(c)).record(base+0x160,0x34),0);}
   const clip=createNativeHeapRecordViews(h,h.owner(a)).record(0x3bb0,16),r=v(a,0x28);clip.field0=r.field0;clip.field8=r.field8;clip.field4=r.field4;clip.fieldc=r.fieldc;clip.field4=s.field3c74;}));}

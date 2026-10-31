@@ -16,11 +16,13 @@
 // newer frame replaces it first. intervals holds the time between successive
 // presented frames of a canvas (the last 4096). unshown() is whether a frame
 // waits for presentation; afterPresent(fn) calls fn after the next animation
-// frame's presentation (inside that callback).
+// frame's presentation (inside that callback). frames() counts the animation
+// frames that showed something new, a published frame or a new in-between
+// phase (the FPS / TPS overlay reads it; one increment per such frame).
 import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from './browser-frame-motion.js';
 export function createBrowserFramePresenter(view){
  if(typeof view?.requestAnimationFrame!=='function'||typeof view.cancelAnimationFrame!=='function')throw TypeError('Frame presenter requires requestAnimationFrame.');
- const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60;
+ const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60,frames=0;
  const counts={published:0,presented:0,skipped:0},intervals=[],shownAt=new Map(),marked=new Set(),waiters=[];
  function published(key,unshown){
   if(marked.has(key))return;
@@ -32,7 +34,7 @@ export function createBrowserFramePresenter(view){
   if(last!==undefined){if(intervals.length>=4096)intervals.shift();intervals.push(time-last);}
  }
  function present(time){
-  frame=0;
+  frame=0;let shownNew=pending.size+submitted.size>0;
   for(const backing of pending){draw(visibles.get(backing),backing);shown(backing,time);}
   pending.clear();
   for(const [visible,source] of submitted){draw(visible,source);source.close?.();shown(visible,time);}
@@ -40,12 +42,13 @@ export function createBrowserFramePresenter(view){
   for(const [visible,m] of motions){
    const t=(time-m.arrival)/m.interval,phase=browserFramePhase(t,fps),context=visible.getContext('2d');
    if(phase!==m.phase||m.posesShown!==m.poses){
-    m.phase=phase;m.posesShown=m.poses;
+    m.phase=phase;m.posesShown=m.poses;shownNew=true;
     if(m.motion){const {patch,base}=m.motion;context.putImageData(new view.ImageData(composeBrowserFrameMotion(patch,base,phase),patch.width,patch.height),patch.x,patch.y);}
     if(m.poses){const p=m.poses;context.putImageData(new view.ImageData(composeBrowserFramePoses(p,phase),p.width,p.height),p.x,p.y);}
    }
    if(t>=1)motions.delete(visible);
   }
+  if(shownNew)frames++;
   if(motions.size)schedule();
   for(const fn of waiters.splice(0))fn();
  }
@@ -73,6 +76,7 @@ export function createBrowserFramePresenter(view){
   setFrameRate(value){browserFramePhases(value);fps=value;},
   pending:()=>pending.size+submitted.size+motions.size,
   stats:()=>({...counts,intervals:intervals.slice()}),
+  frames:()=>frames,
   unshown:()=>pending.size+submitted.size>0,
   afterPresent(fn){waiters.push(fn);schedule();},
  });

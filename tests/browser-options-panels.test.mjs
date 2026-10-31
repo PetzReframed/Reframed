@@ -13,16 +13,15 @@ function dom(){
   focus(){doc.activeElement=this;},select(){this.selected=true;},querySelectorAll(selector){const tags=selector.split(','),out=[];const visit=n=>{for(const c of n.children){if(tags.includes(c.tag))out.push(c);visit(c);}};visit(this);return out;}});
  doc.root=doc.createElement('main');const prior=doc.createElement('button');doc.root.appendChild(prior);prior.focus();return{doc,container:doc.root,prior};
 }
-function fixture({frameRate:overrideFrameRate}={}){
+function fixture(){
  const f=dom(),calls=[];let running=true,tick=5,settings={volume:72,...categoryDefaults,muted:false,soundEffects:true,areaSounds:true,onlyWhenActive:false};
  const status=()=>({ready:true,running,paused:!running,canPause:running,canResume:!running,canStep:!running,runtime:{tick}});
  const debug={status:async()=>status(),pause:async()=>{calls.push('pause');running=false;},resume:async()=>{calls.push('resume');running=true;},step:async()=>{calls.push('step');tick++;},diagnosticsText:async()=>JSON.stringify(status())};
  const cheats={snapshot:async()=>({ready:true,pets:[],inventory:{}}),apply:async value=>{calls.push(['cheat',value]);return cheats.snapshot();}};
  const sound={snapshot:async()=>({...settings}),apply:async value=>{calls.push(['apply',value]);settings={...value};return{...settings};}};
- const frameRate={fps:20,set:async fps=>{calls.push(['fps',fps]);frameRate.fps=fps;}};
- const api=createBrowserOptionsPanels({container:f.container,debug,sound,cheats,frameRate:overrideFrameRate===undefined?frameRate:overrideFrameRate,reset:async scope=>calls.push(['reset',scope]),onError:error=>calls.push(['error',error.message])});
+ const api=createBrowserOptionsPanels({container:f.container,debug,sound,cheats,reset:async scope=>calls.push(['reset',scope]),onError:error=>calls.push(['error',error.message])});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea')??[],button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
- return{...f,api,calls,debug,sound,cheats,frameRate,overlay,all,button,input};
+ return{...f,api,calls,debug,sound,cheats,overlay,all,button,input};
 }
 
 test('Sound reads live settings, Cancel discards all category edits, and Apply alone writes independent volumes and flags',async()=>{
@@ -37,11 +36,11 @@ test('every category has a distinct labeled range, percentage feedback and Apply
  assert.deepEqual(f.calls,[]);f.button('Apply').fire('click');await settle();assert.deepEqual(f.calls[0],['apply',{volume:72,...values,muted:false,soundEffects:true,areaSounds:true,onlyWhenActive:false}]);f.api.close();await f.api.open('sound');for(const {key,label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).value,String(values[key]));f.api.dispose();
 });
 
-test('Debug uses service gates, real actions and presentation FPS without resuming on close',async()=>{
+test('Debug uses service gates and real actions without resuming on close; presentation FPS is in General Options',async()=>{
  const f=fixture();await f.api.open('debug');assert.equal(f.button('Pause').disabled,false);assert.equal(f.button('Resume').disabled,true);assert.equal(f.button('Step one tick').disabled,true);
  f.button('Pause').fire('click');await settle();assert.equal(f.button('Pause').disabled,true);assert.equal(f.button('Step one tick').disabled,false);
  f.button('Step one tick').fire('click');await settle();assert.match(f.input('Diagnostics').value,/"tick":6/);
- f.input('Presentation FPS').value='60';f.input('Presentation FPS').fire('change');await settle();f.api.close();assert.deepEqual(f.calls,['pause','step',['fps',60]]);
+ assert.equal(f.input('Presentation FPS'),undefined);f.api.close();assert.deepEqual(f.calls,['pause','step']);
  await f.api.open('debug');f.button('Resume').fire('click');await settle();assert.equal(f.button('Step one tick').disabled,true);assert.equal(f.calls.at(-1),'resume');f.api.dispose();
 });
 
@@ -67,16 +66,6 @@ test('Failures stay local, failed Sound read cannot Apply, and denied clipboard 
 test('Escape restores focus and Tab is contained without sending gameplay events',async()=>{
  const f=fixture();await f.api.open('sound');const panel=f.overlay(),dialog=panel.children.find(e=>e.getAttribute('role')==='dialog'),first=f.all()[0],last=f.all().at(-1);last.focus();const tab=panel.fire('keydown',{key:'Tab'});assert.equal(tab.prevented,true);assert.equal(tab.stopped,true);assert.equal(f.doc.activeElement,first);
  first.focus();panel.fire('keydown',{key:'Tab',shiftKey:true});assert.equal(f.doc.activeElement,last);const pointer=panel.fire('pointerdown');assert.equal(pointer.stopped,true);panel.fire('keydown',{key:'Escape'});assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);assert.deepEqual(f.calls,[]);f.api.dispose();
-});
-
-
-test('Debug cannot bypass hidden or disabled presentation FPS policy',async()=>{
- const hidden=fixture({frameRate:null});await hidden.api.open('debug');assert.equal(hidden.input('Presentation FPS'),undefined);hidden.api.dispose();
- const hiddenItem=fixture({frameRate:{fps:20,hidden:n=>n===40,set:()=>assert.fail('hidden selection')}});await hiddenItem.api.open('debug');const hiddenFps=hiddenItem.input('Presentation FPS');assert.equal(hiddenFps.children.some(o=>o.value==='40'),false);hiddenFps.value='40';hiddenFps.fire('change');await settle();assert.equal(hiddenFps.value,'20');hiddenItem.api.dispose();
- const changes=[];let containerAllowed=false;const service={fps:20,allowed:n=>n===undefined?containerAllowed:n!==60,set:n=>{changes.push(n);service.fps=n;}};
- const f=fixture({frameRate:service});await f.api.open('debug');const fps=f.input('Presentation FPS');assert.equal(fps.disabled,true);fps.value='40';fps.fire('change');await settle();assert.deepEqual(changes,[]);
- containerAllowed=true;f.button('Refresh diagnostics').fire('click');await settle();assert.equal(fps.disabled,false);assert.equal(fps.children.find(o=>o.value==='60').disabled,true);
- fps.value='60';fps.fire('change');await settle();assert.deepEqual(changes,[]);assert.equal(fps.value,'20');fps.value='40';fps.fire('change');await settle();assert.deepEqual(changes,[40]);f.api.dispose();
 });
 
 

@@ -88,3 +88,22 @@ test('an obstacle course child answers +1a4 for a dropped toy through the toy\'s
  Object.assign(toy.execution,{field140:100,field148:120});assert.equal(dispatch(button,T.root,0x1a4,toy),0);
  assert.deepEqual(heap.stackDiagnostics(),{frames:0,bytes:0});
 });
+test('the Enchanted Box and the Haunted Box (roots 65a8, 696c) inherit Alpo +1bc/+1a4',async()=>{
+ // Browser real-input drop in the Haunted Mansion: a dropped toy asked the Haunted Box's +1bc.
+ const [{nativeEnchantedBoxTables},{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}]=await Promise.all([import('../web/native-enchanted-box-construction.js'),import('../web/native-enchanted-box-resource-inventory.js')]);
+ for(const container of['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy']){const row=NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY.find(r=>r.container===container);assertAlpoDropSlots(nativeEnchantedBoxTables({container,sha256:row.sha256}).root,container);}
+});
+test('the Adoption Center\'s Sprite_Adpt (EXE 5b9e98, ENV 5e34) and its board managers (ENV 5638, 59a8) inherit Alpo +1bc/+1a4',async()=>{
+ // Browser real-input drop in the Adoption Center: a released Rubber Star Ball asked the
+ // BigBoardManager's +1bc. Each root keeps GetIsInside 4a7bb0 and GetDropTest 4a7890.
+ const [{createNativeAdoptionBackgroundConstruction},{constructNativeAdoptionEnvironmentSprite,NATIVE_ADOPTION_SPRITE_TABLES}]=await Promise.all([import('../web/native-adoption-background-construction.js'),import('../web/native-adoption-sprite-construction.js')]);
+ const {heap,world}=fixture(),alloc=n=>world.allocateNativePetConstruction(n),module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'};
+ const rows=[['Sprite_Adpt EXE',NATIVE_ADOPTION_SPRITE_TABLES.root],['Sprite_Adpt ENV',constructNativeAdoptionEnvironmentSprite(heap,alloc(0x3d2c),world,module).execution.field0]];
+ for(const kind of['post','background'])rows.push([kind,createNativeAdoptionBackgroundConstruction(world).construct(alloc(0x3c84),module,kind).execution.field0]);
+ assert.deepEqual(rows.slice(1).map(([,t])=>t.rva),[0x5e34,0x5638,0x59a8]);
+ // The dropped sprite is a separate actor (the real one is a toy) whose +34 GetDrawPoint 48d490 is
+ // routed; the board managers are never dropped, so only their +28 GetDrawRect is asked.
+ for(const[label,root]of rows){const {actor,api}=auditFixture(root),dropped=fixture().actor;Object.assign(dropped.execution,{field0:NATIVE_ADOPTION_SPRITE_TABLES.root,field140:10,field144:20,field148:30,field14c:40});
+  assert.equal(api.invoke(actor,root,0x1bc,dropped),0,`${label} +1bc`);assert.equal(api.invoke(actor,root,0x1a4,dropped),1,`${label} +1a4`);
+  assert.throws(()=>api.invoke(actor,{...root},0x1bc,dropped),/invokeUnknown/,`${label} forged +1bc`);}
+});

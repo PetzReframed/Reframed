@@ -894,20 +894,25 @@ function clipped(K,surface,pen,P){
 // with its global vector read through world (as its accessors do) and the
 // fuzz vector through a span of the fuzz storage.
 const SCAN=checked('Native line scanlines',p=>{const m=nativeRuntimeMemoryFor(p);if(!m)SCAN.fail('actual shared storage');return m.bytes(p);});
+// The world's scanline vector (global663488 pointer, +48c count, +490
+// capacity) read through world as its accessors read it, and one edge visit.
+const scanGlobal=(world,C,n)=>{if(world[n]===undefined)C.fail(n);return world[n];};
+const scanVector=(world,C)=>({get field0(){return scanGlobal(world,C,'global663488');},set field0(x){world.global663488=x;},get field4(){return scanGlobal(world,C,'global66348c');},set field4(x){world.global66348c=x;},get field8(){return scanGlobal(world,C,'global663490');},set field8(x){world.global663490=x;}});
+const visitEdge=(d,x,y)=>{if(x<d.getInt32(y*8,true))d.setInt32(y*8,x,true);if(x>d.getInt32(y*8+4,true))d.setInt32(y*8+4,x,true);};
 function raster(K,Q,base){
- const {world,memory}=K,C=SCAN,get=o=>spanInt(Q,base+o),scan=K.scan??=createNativeLineScanlines(world);
- const global=n=>{if(world[n]===undefined)C.fail(n);return world[n];};
- const v={get field0(){return global('global663488');},set field0(x){world.global663488=x;},get field4(){return global('global66348c');},set field4(x){world.global66348c=x;},get field8(){return global('global663490');},set field8(x){world.global663490=x;}};
- if(v.field4<get(0x2c)){const wanted=Math.max(get(0x2c),v.field4*2|0);scan.reserve(v,wanted,8);if(wanted>v.field4)C.bytes(v.field0).fill(0,v.field4*8,wanted*8);v.field4=wanted;}
- const once=read=>{let view=null;return ()=>view??=C.data(read());},cleared=once(()=>v.field0);
- for(let y=get(0x2c)-1;y>=0;y--){cleared().setInt32(y*8,32767,true);cleared().setInt32(y*8+4,-32768,true);}
- world.global665620=get(0x2c);
- const edges=once(()=>v.field0),visit=(x,y)=>{const d=edges();if(x<d.getInt32(y*8,true))d.setInt32(y*8,x,true);if(x>d.getInt32(y*8+4,true))d.setInt32(y*8+4,x,true);};
- for(let j=3;j>=0;j--){const other=j>0?j-1:3;let x=get(CX[j]),y=get(CY[j]);const tx=get(CX[other]),ty=get(CY[other]),dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;visit(x,y);
-  if(dx>dy){let error=dy-dx/2;while(x!==tx){if(error>=0){y+=sy;error-=dx;}x+=sx;error+=dy;visit(x,y);}}
-  else{let error=dx-dy/2;while(y!==ty){if(error>=0){x+=sx;error-=dy;}y+=sy;error+=dx;visit(x,y);}}
+ // Up to the fuzz test this makes no closures: the reads, stores and their
+ // order are those of the accessor object and once() readers below.
+ const {world}=K,C=SCAN,scan=K.scan??=createNativeLineScanlines(world);
+ if(scanGlobal(world,C,'global66348c')<spanInt(Q,base+0x2c)){const v=scanVector(world,C),wanted=Math.max(spanInt(Q,base+0x2c),v.field4*2|0);scan.reserve(v,wanted,8);if(wanted>v.field4)C.bytes(v.field0).fill(0,v.field4*8,wanted*8);v.field4=wanted;}
+ let cleared=null,edges=null;
+ for(let y=spanInt(Q,base+0x2c)-1;y>=0;y--){(cleared??=C.data(scanGlobal(world,C,'global663488'))).setInt32(y*8,32767,true);cleared.setInt32(y*8+4,-32768,true);}
+ world.global665620=spanInt(Q,base+0x2c);
+ for(let j=3;j>=0;j--){const other=j>0?j-1:3;let x=spanInt(Q,base+CX[j]),y=spanInt(Q,base+CY[j]);const tx=spanInt(Q,base+CX[other]),ty=spanInt(Q,base+CY[other]),dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;visitEdge(edges??=C.data(scanGlobal(world,C,'global663488')),x,y);
+  if(dx>dy){let error=dy-dx/2;while(x!==tx){if(error>=0){y+=sy;error-=dx;}x+=sx;error+=dy;visitEdge(edges,x,y);}}
+  else{let error=dx-dy/2;while(y!==ty){if(error>=0){x+=sx;error-=dy;}y+=sy;error+=dx;visitEdge(edges,x,y);}}
  }
- const fuzz=get(0x30);if(fuzz<=0)return;
+ const fuzz=spanInt(Q,base+0x30);if(fuzz<=0)return;
+ const get=o=>spanInt(Q,base+o),global=n=>scanGlobal(world,C,n),v=scanVector(world,C),once=read=>{let view=null;return ()=>view??=C.data(read());};
  // vector(global6634a0,fuzz*12): its 12-byte projection (pointer +0, count +4).
  const storage=global('global6634a0'),at=fuzz*12;
  const projection=()=>{const m=nativeRuntimeMemoryFor(storage);if(!m)C.fail('actual shared storage');const owner=m.owner(storage);return nativePlainHeapRecord(m,owner,m.bytes(storage).byteOffset-owner.byteOffset+at,12,[0]);};

@@ -99,7 +99,9 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
   const resource = (owner, name) => pointer(object(owner[name], name).fieldc, `${name}.fieldc`);
   const currentScene = () => resource(object(world.global66a810, "global66a810"), "field4");
   const links = createNativeReferenceLink(world);
-  const contact = createNativePettingContact(actor, world);
+  // Built on first use; building it reads and changes nothing.
+  let contactModule;
+  const contact = () => contactModule ??= createNativePettingContact(actor, world);
   const rectFields = ["left", "top", "right", "bottom"];
   const midpoint = (a, b) => Math.trunc(((a + b) | 0) / 2);
   function rect(target) {
@@ -215,7 +217,7 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
     if (!inside({ get x() { return liveShell.field2f8; }, get y() { return liveShell.field2fc; } }, bounds)) return;
     const resources = object(state().field3080, "Ballz");
     const origin = { x: oldRect.left, y: oldRect.top };
-    const ball = salon ? expandedBall(resources, origin, mouse, 10) : contact.pickCartesianBall(resources, origin, mouse);
+    const ball = salon ? expandedBall(resources, origin, mouse, 10) : contact().pickCartesianBall(resources, origin, mouse);
     if (ball < 0) return;
     const attachment = pointer(state().field3b64, "attachment");
     if (attachment !== null && castAttachment(attachment) !== null) {
@@ -262,7 +264,7 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
     const numerator = Math.imul(size, 150), denominator = integer(data.field12d10, "pet scale");
     if (denominator === 0 || (numerator === -0x80000000 && denominator === -1)) fail("nonfaulting signed size division");
     const extent = Math.trunc(numerator / denominator);
-    const mapped = integer(virtual("getModelBall", contact.getModelBall, 2), "model ball");
+    const mapped = integer(virtual("getModelBall", contact().getModelBall, 2), "model ball");
     const center = ballPoint(capturedResources, rect(actor), mapped);
     const half = midpoint(0, extent);
     const focus = { left: (center.x - half) | 0, top: (center.y - half) | 0 };

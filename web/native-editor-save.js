@@ -15,6 +15,7 @@ import {createNativeWorldCursor} from './native-world-cursor.js';
 import {createNativeAreaLookup} from './native-area-lookup.js';
 import {createNativeAreaDirectoryRefresh} from './native-area-directory-refresh.js';
 import {createNativeGotoMenu} from './native-goto-menu.js';
+import {createNativeEditorObjects} from './native-editor-objects.js';
 
 // Editor.env save10010550..10010dd6 with its two typed catches (100108b5,
 // 10010cf4), scene stream1000cd50..1000d5da, header1000d670..1000d829,
@@ -73,9 +74,9 @@ export function createNativeEditorSave(world){
    streamObject(out,h,h.readPointer(area,0xcf0),0x2dc);
    const each=(o,body)=>{out.write(int32(get(area,o+4)),4);for(let i=0;i<get(area,o+4);i++)body(h.readPointer(h.readPointer(area,o),i*4));};
    each(0xcf4,p=>streamObject(out,h,p,0x2dc));each(0xd00,p=>streamObject(out,h,p,0x2dc));
-   // Surface-area (+3cc0..+3cd0) and mousehole (+3cc0/+3cc1) rows have no
-   // recovered object owner yet.
-   each(0xd0c,p=>call('streamNativeEditorAreaRow1000cee4',area,p,out));each(0xd18,p=>call('streamNativeEditorMouseholeRow1000cf75',area,p,out));
+   // Below-horizon area rows (+3cc0..+3cd0, 1000cee4) have no recovered
+   // owner yet; above-horizon rows (1000cf75) write +3cc0 and +3cc1 first.
+   each(0xd0c,p=>call('streamNativeEditorAreaRow1000cee4',area,p,out));each(0xd18,p=>{createNativeEditorObjects(world).saveAbove(p,out);streamObject(out,h,p,0x2dc);});
    each(0xd30,p=>streamObject(out,h,p,0x318,flag));each(0xd24,p=>streamObject(out,h,p,0x31c,flag));
    for(let g=0;g<4;g++)streamVector(out,area,0xd44+g*12);
    out.write(bytes(area).subarray(0xd74,0xd84),16);

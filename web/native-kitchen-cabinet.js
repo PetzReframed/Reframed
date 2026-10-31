@@ -22,6 +22,7 @@ import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import {createNativeWorldFrameOutput,NATIVE_WORLD_OUTPUT_PREDICATE} from './native-world-frame-output.js';
 import {createNativeToyCasePlacement} from './native-toy-case-placement.js';
+import {createNativeSpriteBask} from './native-sprite-bask.js';
 import {createNativeToyDrawing} from './native-toy-drawing.js';
 import {createNativeTextureDrawing} from './native-texture-drawing.js';
 import {createNativeTextureBitmapStorage} from './native-texture-bitmap.js';
@@ -56,6 +57,19 @@ const fixed=address=>Object.freeze({address});
 export const NATIVE_KITCHEN_CABINET_TABLES=Object.freeze({root:fixed(0x5ba224),host:fixed(0x5ba1f0),member:fixed(0x5ba1e0),head:fixed(0x5ba1d0),
  vb:Object.freeze({address:0x5ba50c,field0:-0x130,field4:0x3b98}),hostVb:Object.freeze({address:0x5ba504,field0:-4,field4:0x894})});
 const LINK_HEAD=fixed(0x5a76d0),TOYZ_MATCH=fixed(0x5b696c);
+// Original-game fix (bug-fixes.md): Draw 4e05b0 paints the whole open-cabinet
+// frame (DoorA: interior and open door in one picture), then each stored toy's
+// away frame over it, and the sprite blit 43a970 does not clip. The cells come
+// from the rectangular ToyzA, which in cabinets C, D and E reaches under the
+// slanted open door, so a toy beside the door was drawn in front of it. Per
+// ToyzA row: the door's inner-edge pixel in the DoorA art (the transparent seam
+// in D and E, the black outline in B and C; A's door stays outside its ToyzA
+// rows), relative to the cabinet's draw rect, as [door on the left, first row,
+// then [x, rows] runs], by cabinet index +3cc0. A stored toy's pixels from that
+// edge outward are not drawn.
+const DOOR_EDGES=[null,[1,7,[36,15],[37,26],[38,26],[39,26],[40,26],[41,5]],[0,10,[138,26],[137,33],[136,33],[135,30]],
+ [1,7,[17,1],[18,1],[19,1],[20,2],[21,1],[22,1],[23,1],[24,1],[25,1],[26,1],[27,1],[26,23],[25,22],[24,23],[23,23],[22,22]],
+ [0,8,[121,10],[120,10],[119,11],[118,10],[117,10],[116,11],[115,10],[114,10],[113,11],[112,10],[111,10],[110,10]]];
 const match=()=>NATIVE_WORLD_OUTPUT_PREDICATE; //Match(0) 5a79b8: ScreenAlpo 4c9350, +14 40d200 accepts; read lazily across the import cycle
 const roots=new WeakSet([NATIVE_KITCHEN_CABINET_TABLES.root]),cache=new WeakMap(),projected=new WeakSet();
 export const isNativeKitchenCabinetTable=t=>roots.has(t);
@@ -130,7 +144,7 @@ export function createNativeKitchenCabinet(world){
    if(slot===0x18c)return s['field'+(0x3ac4+args[0]*4).toString(16)]; //4206c0
    if(slot===0x28)return drawRect(actor);
    if(slot===0x34){const r=drawRect(actor),p=args[0];p.field0=Math.trunc(((r.field8+r.field0)|0)/2)|0;p.field4=Math.trunc(((r.fieldc+r.field4)|0)/2)|0;return p;} //48d490
-   if(slot===0x1cc)return; //4098f0 RET
+   if(slot===0x1cc){if(kind==='bask')return createNativeSpriteBask(world).putStuffInShelf(actor);return;} //Sprite_Bask PutStuffInShelf 493560; the other toys 4098f0 RET
    if(slot===0x1a8&&(kind==='tbox'||['bowl','food','spra','milk','bone','seed','wcan','bfly','danc','ppom'].includes(kind)))return Number(kind==='tbox');
    if(slot===0x2cc)return createNativeToyCasePlacement(world).away(actor,...args); //4ebbe0
    if(slot===0x2d4)return drawAway(actor,...args); //4ebd50
@@ -191,8 +205,16 @@ export function createNativeKitchenCabinet(world){
  function draw(actor,clip,bounds,destination,flags){actor=view(actor);const s=actor.execution;return withVector(actor,vector=>{
   if(s.field353c!==2)return;
   use('drawNativeKitchenCabinetAlpo4ac7e0',(...a)=>createNativeToyDrawing(world).drawAlpo(...a),actor,clip,bounds,destination,flags); //AlpoSprite::Draw 4ac7e0
-  list(actor,TOYZ_MATCH,vector,rows=>{for(let i=0;i<s.field3c98;i++){const toy=rows(i);if(!nil(toy))child(toy,0x2d4,destination);}});
+  list(actor,TOYZ_MATCH,vector,rows=>{for(let i=0;i<s.field3c98;i++){const toy=rows(i);if(nil(toy))continue;const spans=doorSpans(actor,toy);if(spans)drawBehindDoor(spans,destination,()=>child(toy,0x2d4,destination));else child(toy,0x2d4,destination);}});
  });}
+ // Original-game fix: the y,x0,x1 spans of a stored toy's draw rect on the door side of DOOR_EDGES, or null.
+ function doorSpans(actor,toy){const e=DOOR_EDGES[actor.execution.field3cc0];if(!e)return null;const c=drawRect(actor),t=drawRect(toy),out=[];let y=(c.field4+e[1])|0;
+  for(let k=2;k<e.length;k++){const edge=(c.field0+e[k][0])|0;for(let n=0;n<e[k][1];n++,y++){if(y<t.field4||y>=t.fieldc)continue;const x0=e[0]?t.field0:Math.max(t.field0,edge),x1=e[0]?Math.min(t.field8,(edge+1)|0):t.field8;if(x0<x1)out.push(y,x0,x1);}}
+  return out.length?out:null;}
+ // The destination bytes of those spans, addressed as the sprite blit 43a970 addresses them, are kept across the toy's draw.
+ function drawBehindDoor(spans,destination,paint){const v=createNativeTextureDrawing(world),o=v.origin(destination,{}),b=v.rectangle(destination,{}),height=(b.fieldc-b.field4)|0,width=(b.field8-b.field0)|0,stride=v.stride(destination),depth=v.bitDepth(destination),kept=[];
+  let pixels=v.lock(destination);for(let i=0;i<spans.length;i+=3){const row=(height-o.field4-spans[i]-1)|0,x0=Math.max((o.field0+spans[i+1])|0,0),x1=Math.min((o.field0+spans[i+2])|0,width);if(row<0||row>=height||x0>=x1)continue;const at=row*stride+Math.trunc(depth*x0/8);kept.push(at,pixels.slice(at,row*stride+Math.trunc(depth*x1/8)));}v.unlock(destination);
+  paint();pixels=v.lock(destination);for(let i=0;i<kept.length;i+=2)pixels.set(kept[i+1],kept[i]);v.unlock(destination);}
  // GetDropTest 4dfa90: 2 drops into an open cabinet's toy rect, 1 accepts as a
  // scene sprite, 0 rejects.
  function dropTest(actor,toy){actor=view(actor);const s=actor.execution;return scratch(actor,16,(h,raw)=>{

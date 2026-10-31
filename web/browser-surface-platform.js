@@ -290,6 +290,15 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
  }
  function describeBitmap(handle){const b=bitmap(handle);return Object.freeze({width:b.width,height:b.height,bitsPerPixel:b.bitsPerPixel,stride:b.stride,topDown:b.topDown,kind:b.kind,paletteEntries:(b.palette?.length??0)/4});}
  function bitmapPixels(handle){return bytes(bitmap(handle).pixels);}
+ // Presentation readback (browser popup menus draw the original menu bitmaps):
+ // top-down RGBA of a 1-, 8- or 24-bit owned bitmap, without a device context.
+ function bitmapRgba(handle){
+  const b=bitmap(handle),source=bytes(b.pixels),out=new Uint8ClampedArray(b.width*b.height*4);
+  for(let y=0;y<b.height;y++){const row=(b.topDown?y:b.height-1-y)*b.stride;for(let x=0;x<b.width;x++){const to=(y*b.width+x)*4;let at,colors=b.palette;
+   if(b.bitsPerPixel===24){at=row+x*3;colors=source;}else at=(b.bitsPerPixel===1?(source[row+(x>>3)]>>(7-(x&7)))&1:source[row+x])*4;
+   out[to]=colors[at+2];out[to+1]=colors[at+1];out[to+2]=colors[at];out[to+3]=255;}}
+  return{width:b.width,height:b.height,data:out};
+ }
  //Explicit modern palette update; RGBQUAD entries, not a simulated DC API.
  function setBitmapPalette(handle,start,entries){
   const b=bitmap(handle);if(b.bitsPerPixel!==8)unsupported('palettes on direct-color bitmaps');
@@ -314,7 +323,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   }
   context.putImageData(image,x,y);return image;
  }
- return {isTextContextActive:dc=>contexts.has(dc)&&(!contexts.get(dc).display||contexts.get(dc).display.leases>0),validateTextContext,textTarget,createDisplayContext,createMemoryContext,bindWindow,unbindWindow,setDesktopWindow,describeBitmap,bitmapPixels,setBitmapPalette,bitmapForSurface,present,
+ return {isTextContextActive:dc=>contexts.has(dc)&&(!contexts.get(dc).display||contexts.get(dc).display.leases>0),validateTextContext,textTarget,createDisplayContext,createMemoryContext,bindWindow,unbindWindow,setDesktopWindow,describeBitmap,bitmapPixels,bitmapRgba,setBitmapPalette,bitmapForSurface,present,
   displayDiagnostics:()=>({windows:windows.size,leases:[...windows.values(),...(desktopDC?[desktopDC]:[])].reduce((n,dc)=>n+contexts.get(dc).display.leases,0)}),
   diagnostics:()=>({ownedBitmaps,ownedBytes}),hostServices:{fillRect,bitBlt:(dc,x,y,w,h,source,sx,sy,operation)=>stretchBlt(dc,x,y,w,h,source,sx,sy,w,h,operation,true),createBitmap,getObjectA,getDIBits,createDIBSection,createDIBitmap,createCompatibleBitmap,createCompatibleDC,createIC,deleteDC,getDC,releaseDC,getDeviceCaps,deleteObject,selectObject,createSolidBrush,getStockObject,rectangle,stretchBlt,getLastError:()=>lastError}};
 }

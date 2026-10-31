@@ -3,6 +3,7 @@ import {createNativePetUpdate} from './native-pet-update.js';
 import {nativeSurpriseKind,nativeSurpriseHostTable} from './native-surprise.js';
 import {nativeWeatherParticleKind,NATIVE_WEATHER_PARTICLE_TABLES} from './native-weather-particles.js';
 import {nativeEditorOutlineKind,nativeEditorOutlineTables} from './native-editor-outline.js';
+import {createNativeEditorObjects} from './native-editor-objects.js';
 import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
@@ -148,6 +149,9 @@ const signed = value => {
 export function createNativeSharedWorldRouting(world, memory, { moduleRegistry = createNativeResourceModuleRegistry() } = {}) {
   const factories = new Map(), roots = new Map(), hosts = new Map(), actors = new WeakMap(), hostOwners = new WeakMap();
   const sharedOperations=new Map();
+  // One world update serves the hosts below: building it reads and changes
+  // nothing, and it keeps no state between calls.
+  let worldUpdateModule;const worldUpdate=()=>worldUpdateModule??=createNativeWorldUpdate(null,world);
   const libraries = new WeakMap(), externalModules = new Map(), externalLeases = new Map();
   const knownServices = new Set([...actorServices, ...specialServices, ...pointServices, ...sharedKernelServices]);
   const own = value => { if (nativeRuntimeMemoryFor(value) !== memory) fail('receiver in this world heap'); return value; };
@@ -223,44 +227,44 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
       own(actor); own(host);
       // Sprite_Util Host5bbdec and Snow GoalUtil Host8944 retain Alpo input/history/update.
       if(capturedTable===NATIVE_UTILITY_SPRITE_VTABLES.update||isNativeSnowSceneGoalUtilityHostTable(capturedTable)){
-        embeddedOwner(actor,host);const base=createNativeWorldUpdate(null,world),phase=(receiver,n)=>n===8?base.updateScenePhaseTask(receiver,n):base.updateScenePhase(receiver,n);
+        embeddedOwner(actor,host);const base=worldUpdate(),phase=(receiver,n)=>n===8?base.updateScenePhaseTask(receiver,n):base.updateScenePhase(receiver,n);
         if(slot===0)return createNativeAlpoUpdatePhases(actor,world,phase,createNativeToyUpdateVirtuals(world)).runInputPhase();
         if(slot===4)return createNativePetUpdatePhases(actor,world,phase).runHistoryPhase();
         if(slot===8)return yield*createNativePetUpdate(actor,world,phase).runAlpoUpdateTask();
         return fail('Utility update phase0/4/8');
       }
       if(capturedTable===NATIVE_MOUSE_SPRITE_TABLES.host){
-        embeddedOwner(actor,host);const base=createNativeWorldUpdate(null,world).updateScenePhase;
+        embeddedOwner(actor,host);const base=worldUpdate().updateScenePhase;
         if(slot===0)return createNativeMouseInput(world,base).run(actor);
         if(slot===4)return createNativePetUpdatePhases(actor,world,base).runHistoryPhase();
         if(slot===8)return createNativeMouseUpdate(world,base).run(actor);
         return fail('Mouse update phase0/4/8');
       }
-      if(capturedTable===NATIVE_FOOTPRINT_TABLES.host){embeddedOwner(actor,host);return createNativeFootprint(world,createNativeWorldUpdate(null,world).updateScenePhase).phase(actor,capturedTable,slot);}
+      if(capturedTable===NATIVE_FOOTPRINT_TABLES.host){embeddedOwner(actor,host);return createNativeFootprint(world,worldUpdate().updateScenePhase).phase(actor,capturedTable,slot);}
       if(capturedTable===NATIVE_BANNER_SPRITE_TABLES.host){
         embeddedOwner(actor,host);
-        return createNativeBannerPhases(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
+        return createNativeBannerPhases(world,worldUpdate().updateScenePhase).invoke(actor,capturedTable,slot);
       }
       if(nativeWeatherUpdateHostKind(capturedTable)){
         embeddedOwner(actor,host);
-        return createNativeWeatherUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
+        return createNativeWeatherUpdate(world,worldUpdate().updateScenePhase).invoke(actor,capturedTable,slot);
       }
       if(capturedTable===NATIVE_CURSOR_TABLES.update){
         embeddedOwner(actor,host);
-        return createNativeCursorUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
+        return createNativeCursorUpdate(world,worldUpdate().updateScenePhase).invoke(actor,capturedTable,slot);
       }
       if(capturedTable===NATIVE_DOOR_TABLES.update){
         embeddedOwner(actor,host);
-        return createNativeDoorUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
+        return createNativeDoorUpdate(world,worldUpdate().updateScenePhase).invoke(actor,capturedTable,slot);
       }
       if(capturedTable===NATIVE_ADOPTION_SPRITE_TABLES.update){
         embeddedOwner(actor,host);
-        return createNativeAdoptionSpriteUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
+        return createNativeAdoptionSpriteUpdate(world,worldUpdate().updateScenePhase).invoke(actor,capturedTable,slot);
       }
       const edibleKind=nativeStarterToyHostKind(capturedTable);
       if(edibleKind){
         embeddedOwner(actor,host);
-        const base=createNativeWorldUpdate(null,world).updateScenePhase;
+        const base=worldUpdate().updateScenePhase;
         if(slot===8&&edibleKind==='autoroll')return createNativeAutoRollingBall(world,createNativeToyUpdateVirtuals(world)).runUpdate(actor,base); //module Host +8 100014f0
         if(slot===8&&edibleKind==='dirt')return createNativeSpriteDirt(world).runUpdate(actor);
         if(slot===8){const update=createNativeMilkUpdate(world,base);return edibleKind==='milk'?update.run(actor):update.runEdible(actor);}
@@ -269,33 +273,43 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
       }
       if(nativeAdoptionBallHostKind(capturedTable)){
         embeddedOwner(actor,host);
-        if(nativeAdoptionBallHostKind(capturedTable)==='snwb'){const base=createNativeWorldUpdate(null,world),phase=(r,s)=>s===8?base.updateScenePhaseTask(r,s):base.updateScenePhase(r,s);return yield* createNativeAdoptionBallUpdate(world,phase).invokeTask(actor,capturedTable,slot);}
-        return createNativeAdoptionBallUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
+        if(nativeAdoptionBallHostKind(capturedTable)==='snwb'){const base=worldUpdate(),phase=(r,s)=>s===8?base.updateScenePhaseTask(r,s):base.updateScenePhase(r,s);return yield* createNativeAdoptionBallUpdate(world,phase).invokeTask(actor,capturedTable,slot);}
+        return createNativeAdoptionBallUpdate(world,worldUpdate().updateScenePhase).invoke(actor,capturedTable,slot);
       }
       if(capturedTable===NATIVE_CASE_TABLES.host){
         embeddedOwner(actor,host);
-        return createNativeCasePhases(world,createNativeWorldUpdate(null,world).updateScenePhase).invokeHost(actor,capturedTable,slot);
+        return createNativeCasePhases(world,worldUpdate().updateScenePhase).invokeHost(actor,capturedTable,slot);
       }
       if(capturedTable===NATIVE_LAIR_TABLES.host){
         embeddedOwner(actor,host);
-        return createNativeLairPhases(world,createNativeWorldUpdate(null,world).updateScenePhase).invokeHost(actor,capturedTable,slot);
+        return createNativeLairPhases(world,worldUpdate().updateScenePhase).invokeHost(actor,capturedTable,slot);
       }
-      if(isNativeEnchantedBoxHostTable(capturedTable)){embeddedOwner(actor,host);const base=createNativeWorldUpdate(null,world),phase=(receiver,phaseSlot)=>phaseSlot===8?base.updateScenePhaseTask(receiver,phaseSlot):base.updateScenePhase(receiver,phaseSlot);if(slot===0)return yield* createNativeEnchantedBoxInput(world,phase).runClicksTask(actor);if(slot===4)return createNativePetUpdatePhases(actor,world,phase).runHistoryPhase();if(slot===8)return yield* createNativeEnchantedBoxPhases(world,phase).updateTask(actor);return fail('Enchanted Box unrecovered Host phase');}
-      if(isNativeKitchenCabinetHostTable(capturedTable)){embeddedOwner(actor,host);const base=createNativeWorldUpdate(null,world),phase=(receiver,phaseSlot)=>phaseSlot===8?base.updateScenePhaseTask(receiver,phaseSlot):base.updateScenePhase(receiver,phaseSlot);return yield* createNativeKitchenCabinet(world).hostTask(actor,capturedTable,slot,phase);} //Sprite_Cabn Host 5ba1f0: 4df870/4a7500/4dfa60
-      if(nativeKitchenPropHostKind(capturedTable)){embeddedOwner(actor,host);const base=createNativeWorldUpdate(null,world),phase=(receiver,phaseSlot)=>phaseSlot===8?base.updateScenePhaseTask(receiver,phaseSlot):base.updateScenePhase(receiver,phaseSlot);return yield* createNativeKitchenPropPhases(world,phase).invokeHostTask(actor,capturedTable,slot);}
-      if(nativeNurseryPropHostKind(capturedTable)){embeddedOwner(actor,host);const base=createNativeWorldUpdate(null,world),phase=(receiver,phaseSlot)=>phaseSlot===8?base.updateScenePhaseTask(receiver,phaseSlot):base.updateScenePhase(receiver,phaseSlot);return yield* createNativeNurseryPropPhases(world,phase).invokeHostTask(actor,capturedTable,slot);}
+      if(isNativeEnchantedBoxHostTable(capturedTable)){embeddedOwner(actor,host);const base=worldUpdate(),phase=(receiver,phaseSlot)=>phaseSlot===8?base.updateScenePhaseTask(receiver,phaseSlot):base.updateScenePhase(receiver,phaseSlot);if(slot===0)return yield* createNativeEnchantedBoxInput(world,phase).runClicksTask(actor);if(slot===4)return createNativePetUpdatePhases(actor,world,phase).runHistoryPhase();if(slot===8)return yield* createNativeEnchantedBoxPhases(world,phase).updateTask(actor);return fail('Enchanted Box unrecovered Host phase');}
+      if(isNativeKitchenCabinetHostTable(capturedTable)){embeddedOwner(actor,host);const base=worldUpdate(),phase=(receiver,phaseSlot)=>phaseSlot===8?base.updateScenePhaseTask(receiver,phaseSlot):base.updateScenePhase(receiver,phaseSlot);return yield* createNativeKitchenCabinet(world).hostTask(actor,capturedTable,slot,phase);} //Sprite_Cabn Host 5ba1f0: 4df870/4a7500/4dfa60
+      if(nativeKitchenPropHostKind(capturedTable)){embeddedOwner(actor,host);const base=worldUpdate(),phase=(receiver,phaseSlot)=>phaseSlot===8?base.updateScenePhaseTask(receiver,phaseSlot):base.updateScenePhase(receiver,phaseSlot);return yield* createNativeKitchenPropPhases(world,phase).invokeHostTask(actor,capturedTable,slot);}
+      if(nativeNurseryPropHostKind(capturedTable)){embeddedOwner(actor,host);const base=worldUpdate(),phase=(receiver,phaseSlot)=>phaseSlot===8?base.updateScenePhaseTask(receiver,phaseSlot):base.updateScenePhase(receiver,phaseSlot);return yield* createNativeNurseryPropPhases(world,phase).invokeHostTask(actor,capturedTable,slot);}
       if(nativeFamilyRoomToyHostKind(capturedTable)||isNativePictureFrameHostTable(capturedTable)){
         embeddedOwner(actor,host);
-        if(['jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','xmaslight','medicine','dogbed','skateboard','vacuum','carpet','plane','redcar','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled'].includes(nativeFamilyRoomToyHostKind(capturedTable))||(nativeFamilyRoomToyHostKind(capturedTable)==='clock'&&capturedTable.module.container==='Toyz/Bird Feeder.toy')){const base=createNativeWorldUpdate(null,world),phase=(receiver,n)=>n===8?base.updateScenePhaseTask(receiver,n):base.updateScenePhase(receiver,n);return yield*createNativeFamilyRoomToyPhases(world,phase).invokeHostTask(actor,capturedTable,slot);}
-        return createNativeFamilyRoomToyPhases(world,createNativeWorldUpdate(null,world).updateScenePhase).invokeHost(actor,capturedTable,slot);
+        if(['jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','xmaslight','medicine','dogbed','skateboard','vacuum','carpet','plane','redcar','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled'].includes(nativeFamilyRoomToyHostKind(capturedTable))||(nativeFamilyRoomToyHostKind(capturedTable)==='clock'&&capturedTable.module.container==='Toyz/Bird Feeder.toy')){const base=worldUpdate(),phase=(receiver,n)=>n===8?base.updateScenePhaseTask(receiver,n):base.updateScenePhase(receiver,n);return yield*createNativeFamilyRoomToyPhases(world,phase).invokeHostTask(actor,capturedTable,slot);}
+        return createNativeFamilyRoomToyPhases(world,worldUpdate().updateScenePhase).invokeHost(actor,capturedTable,slot);
       }
       if(isNativeFamilyRoomBackgroundHostTable(capturedTable)){
         embeddedOwner(actor,host);
-        return createNativeFamilyRoomBackgroundPhases(world,createNativeWorldUpdate(null,world).updateScenePhase).invokeHost(actor,capturedTable,slot);
+        return createNativeFamilyRoomBackgroundPhases(world,worldUpdate().updateScenePhase).invokeHost(actor,capturedTable,slot);
       }
       if(nativeAdoptionBackgroundHostKind(capturedTable)){
         embeddedOwner(actor,host);
-        return createNativeAdoptionBackgroundUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
+        return createNativeAdoptionBackgroundUpdate(world,worldUpdate().updateScenePhase).invoke(actor,capturedTable,slot);
+      }
+      // Editor outlines' Host 1d91c/1dcac/1e3ac: RunClicks 100025a0,
+      // AlpoSprite::RunAlways, RunUpdate 10003210 (RET).
+      const editorKind = nativeEditorOutlineKind(actor.execution.field0);
+      if (editorKind && capturedTable === nativeEditorOutlineTables(actor.execution.field0.module)[editorKind].host) {
+        embeddedOwner(actor, host);
+        if (slot === 0) return createNativeEditorObjects(world).runClicks(actor);
+        if (slot === 4) return createNativePetUpdatePhases(actor, world, createNativeWorldUpdate(null, world).updateScenePhase).runHistoryPhase();
+        if (slot === 8) return;
+        fail('Editor outline Host phase0/4/8');
       }
       if (hostOwners.get(host) !== actor || actor.execution.field3430 !== host) fail(`registered native update owner (root ${actor.execution.field0?.module?.container??'EXE'}:${(actor.execution.field0?.rva??actor.execution.field0?.address??0).toString(16)}, host ${(capturedTable?.rva??capturedTable?.address??0).toString(16)}, phase ${slot}, id ${actor.execution.field3694})`);
       const factory = hosts.get(capturedTable);

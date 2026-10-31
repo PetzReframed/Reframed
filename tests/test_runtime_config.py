@@ -23,6 +23,14 @@ class RuntimeConfigTests(unittest.TestCase):
  def test_player_backup_toolbar_controls(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=toolbar.back_up\nPETZ_UI_DISABLED=toolbar.restore')['hidden'],['toolbar.back_up'])
   self.assertEqual(self.load('PETZ_UI_DISABLED=toolbar.restore')['disabled'],['toolbar.restore'])
+ def test_go_to_website_rows_and_general_options_overlay_control(self):
+  # Port keys: Go To rows by label (goto.<label>) or command, and the FPS / TPS overlay switch in General Options.
+  config=self.load('PETZ_UI_HIDDEN=goto.www_petz_com,goto.petz_publisher\nPETZ_UI_DISABLED=menu.options.general_options.fps_overlay,goto')
+  self.assertEqual(config['hidden'],['goto.www_petz_com','goto.petz_publisher'])
+  self.assertEqual(config['disabled'],['menu.options.general_options.fps_overlay','goto'])
+  self.assertEqual(self.load('PETZ_UI_HIDDEN=command.11020,command.11022')['hidden'],['command.11020','command.11022'])
+  for text in ['PETZ_UI_HIDDEN=goto.','PETZ_UI_HIDDEN=goto.WWW','PETZ_UI_HIDDEN=gotox']:
+   with self.subTest(text=text),self.assertRaises(ValueError):self.load(text)
  def test_process_environment_overrides_file_including_empty_value(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=menu.web',{'PETZ_UI_HIDDEN':'','PETZ_UI_DISABLED':'window.close'})['hidden'],[])
  def test_only_public_allowlisted_settings_are_exported(self):

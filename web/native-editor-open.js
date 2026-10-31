@@ -12,6 +12,7 @@ import {createNativeLnzAggregateReading} from './native-lnz-aggregate-reading.js
 import {createNativeOptionWriting} from './native-option-writing.js';
 import {createNativePetSaveInput} from './native-pet-save-input.js';
 import {nativeMemoryStorage} from './native-memory-storage.js';
+import {createNativeEditorObjects} from './native-editor-objects.js';
 
 // Editor.env opening a playscene and the wizard state kept between entries:
 // scene selection1000fc80..1000fd5f, open100101a0..10010427 with its typed
@@ -19,8 +20,8 @@ import {nativeMemoryStorage} from './native-memory-storage.js';
 // branch of Restore1000cc1e..1000ccdb with its typed catch1000cc6f, and the
 // exit save1000ca80..1000cb98. The header is1000d830 (menu icon), the vector
 // resize is10018110, Reset is10014cd0 (Area state), the Horizon's StreamIn
-// 100013d0 is in the Outline owner. Object rows (no recovered object classes)
-// and "more" sound files (1000e16d, only reached by flag0 files with sounds)
+// 100013d0 is in the Outline owner. Sprite_Surface_Above rows (+d18) are read by
+// native-editor-objects.js; the other object rows and "more" sound files (1000e16d, only reached by flag0 files with sounds)
 // remain explicit boundaries.
 export function createNativeEditorOpen(world){
  const nil=x=>x===null||x===0||x===undefined,fail=n=>{throw Error(`Native Editor open requires ${n}.`);};
@@ -47,7 +48,7 @@ export function createNativeEditorOpen(world){
  // state) stops after +d74; flag0 also reads the bitmap and sound files.
  function read(area,input,flag){
   const h=memory(area),f=frame(area,0x34),b=h.bytes(f),d=new DataView(b.buffer,b.byteOffset,0x34),fv=createNativeHeapRecordViews(h,f);fv.pointers.add(4);const temp=fv.record(4,4);let tempLive=false;
-  const rd=(out,n)=>captured(scoped.readNativePetSaveStream,'readNativePetSaveStream',input,out,n),at=(o,n)=>h.bytes(area,o,n),int=o=>d.getInt32(o,true);
+  const rd=(out,n)=>captured(scoped.readNativePetSaveStream,'readNativePetSaveStream',input,out,n),rd2=(_i,out,n)=>rd(out,n),objects=createNativeEditorObjects(scoped),at=(o,n)=>h.bytes(area,o,n),int=o=>d.getInt32(o,true);
   try{
    d.setInt32(0x30,flag,true);area.flagf44=0;
    use('readNativeEditorSavedHeader1000d830',(r,i)=>createNativeEditorMenuIcon(scoped).header(r,i,null),at(0xca0,0x38),input);
@@ -58,7 +59,7 @@ export function createNativeEditorOpen(world){
    for(const [o,n]of[[0xc80,1],[0xc81,1],[0xcec,4]])rd(at(o,n),n);
    const horizon=actor(h,h.readPointer(area,0xcf0)),table=horizon.execution.field0;if(nativeEditorOutlineKind(table))outline.invoke(horizon,table,0x2e0,input);else call('invokeNativeEditorStreamVirtual',horizon,table,0x2e0,input);
    // Each count starts at -1 in the reused argument slot: a failed read is a mismatch.
-   for(const [o,line]of OBJECTS){d.setInt32(0x2c,-1,true);rd(b.subarray(0x2c,0x30),4);for(let i=0;i<int(0x2c);i++)call('readNativeEditorSceneObject1000d910',area,input,o,flag);if(int(0x2c)!==slot(area,o).field4)error9(line);}
+   for(const [o,line]of OBJECTS){d.setInt32(0x2c,-1,true);rd(b.subarray(0x2c,0x30),4);for(let i=0;i<int(0x2c);i++){if(o===0xd18)objects.readAbove(area,input,rd2);else call('readNativeEditorSceneObject1000d910',area,input,o,flag);}if(int(0x2c)!==slot(area,o).field4)error9(line);}
    for(let g=0;g<4;g++)vector(0xd44+g*12);
    rd(at(0xd74,16),16);
    if(!(b[0x30]&255)){

@@ -135,5 +135,19 @@ class KitchenCabinetEvidence(unittest.TestCase):
             self.assertEqual(self.resolve(toy, 0x10000000 + root, 0x1a8), 0x4cfdb0 if 'Treat Box' in name else 0x4b2670, name)
 
 
+    # MoveAlpoInside ends with the placed toy's +1cc (after +2cc). A Sprite_Bask (Wicker Basket,
+    # Nest Bed) has PutStuffInShelf 493560 there, and the cabinet's GetDropTest admits it: its
+    # +144 GetCaseable reads +365d, which Sprite_Bask 4931e0 sets, and +210 is GetContainsPet.
+    def test_basket_in_a_cabinet_cell_runs_put_stuff_in_shelf(self):
+        move = [l for l in self.text(0x4dfc00, 1338).splitlines() if 'call dword ptr' in l]
+        at = move.index('call dword ptr [ebx + 0x2cc]')
+        self.assertEqual(move[at + 1], 'call dword ptr [eax + 0x1cc]')
+        self.assertIn('mov byte ptr [esi + 0x365d], 1', self.text(0x4931e0, 0xc0))
+        for name, root in [('Wicker Basket', 0x24ac), ('Nest Bed', 0x24fc)]:
+            toy = pefile.PE(os.path.join(GAME, 'Resource', 'Toyz', name + '.toy'))
+            got = {slot: self.resolve(toy, 0x10000000 + root, slot) for slot in (0x144, 0x1cc, 0x210)}
+            self.assertEqual(got, {0x144: 0x4205b0, 0x1cc: 0x493560, 0x210: 0x4a8620}, name)
+        self.assertEqual(self.word(self.exe, 0x5abcd0 + 0x1cc), 0x493560)
+
 if __name__ == '__main__':
     unittest.main()

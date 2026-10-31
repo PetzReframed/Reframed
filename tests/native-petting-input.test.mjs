@@ -687,3 +687,29 @@ test("a slot pet hosted by the Adoption Center Area casts to no AlpoSprite and s
   assert.equal(f.actor.stateMachine.field4, 0x34);
   assert.equal(f.calls.some(row => JSON.stringify(row) === '["reset",0,5]'), false);
 });
+import { nativeSurpriseTables, NATIVE_SURPRISE_CONTAINER, NATIVE_SURPRISE_SHA256 } from "../web/native-surprise.js";
+import { NATIVE_AREA_TABLES as AREA_TABLES } from "../web/native-area-construction.js";
+// 51ed79 casts Host +3b64 to AlpoSprite through the world's castNativeHost; +8 is
+// GetIsAlpo 4cfdb0 (true for every class) and +240 IsBasketLike: Sprite_Bask
+// 4cfdb0, Sprite_Pres 4a0be0 (open and lying in an Area), every other class 4b2670.
+test("a pet hosted by a basket, an open Surprise, a pet or the cursor casts and asks +240 through the class bodies", () => {
+  const surprise = nativeSurpriseTables({ container: NATIVE_SURPRISE_CONTAINER, sha256: NATIVE_SURPRISE_SHA256 }).surprise.root;
+  const area = { field0: AREA_TABLES.root };
+  const cases = [
+    ["Sprite_Bask", { execution: { field0: { address: 0x5abcd0 } } }, true],
+    ["open Surprise in an Area", { execution: { field0: surprise, field3430: { field10c: 3 }, field3b64: area } }, true],
+    ["closed Surprise", { execution: { field0: surprise, field3430: { field10c: 0 }, field3b64: area } }, false],
+    ["PetSprite", { execution: { field0: { address: 0x5b7e28 } } }, false],
+    ["CursorSprite", { execution: { field0: { address: 0x5b64c8 } } }, false],
+  ];
+  for (const [label, owner, release] of cases) {
+    const f = fixture(), host = { field0: { address: 0x7777 } }, casts = [];
+    f.actor.execution.field3b64 = host;
+    f.world.castNativeHost = (actor, value, type) => { casts.push([actor, value, type]); return owner; };
+    f.petting.handlePetting();
+    assert.deepEqual(casts, [[f.actor, host, "AlpoSprite"]], label);
+    assert.equal(f.actor.execution.flag4a7c, release ? 1 : 0, label);
+    assert.equal(f.calls.some(row => JSON.stringify(row) === '["reset",0,5]'), release, label);
+    assert.equal(f.actor.stateMachine.field4, release ? 0 : 0x34, label);
+  }
+});

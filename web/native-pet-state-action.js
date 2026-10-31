@@ -1,6 +1,7 @@
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeSpriteDirt} from './native-sprite-dirt.js';
+import {createNativeActorRemoval} from './native-actor-removal.js';
 import {createNativeGarmentSprite,isNativeGarmentSlot,nativeGarmentKind} from './native-garment-sprite.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
@@ -82,6 +83,7 @@ export function createNativePetStateAction(world){
     if([0x280,0x288].includes(slot)&&(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))))return createNativePetPickupAttachment(world).invoke(owner,table,slot,...args); //AlpoSprite::SetSpeed 420b60 / SetAngle 420b80
     if([0x2a8,0x274].includes(slot)&&(nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))))return createNativeToyUpdateVirtuals(world)(owner,table,slot,...args); //each module's +2a8 (or PlayFoleySound 4a8ce0) and +274 (SetUsed 4a88f0, Sprite_Chew 495aa0 or the Plush body)
     if(slot===0x10)return createNativeGoalTargetTypes(world).invoke(owner,table,slot,...args);
+    if(slot===0x6c&&nativeStarterToyKind(table)==='dirt')return createNativeActorRemoval(world).invoke(owner,table,slot,...args); //exit 5042df: the dug Sprite_Dirt (+4acc); its table 5aeec0 holds AlpoSprite::SetShouldIBeDeleted 4a85e0
     if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)){
      if(slot===0x84)return world.resetStack===undefined?createNativeStackReset(owner,world).resetStack(...args):call('resetStack',owner,...args);
      if(slot===0xbc)return createNativeStoredActions(owner,world).suppressNextAutoTransition();

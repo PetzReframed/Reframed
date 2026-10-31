@@ -29,6 +29,8 @@ import { createNativePetDrawing } from './native-pet-drawing.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import {createNativeKitchenCabinet,isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
+import {nativeEditorOutlineKind} from './native-editor-outline.js';
+import {createNativeEditorObjects} from './native-editor-objects.js';
 
 //48f780..48f99d: union current bounds with dirty-region bounds, clip each draw,
 //then invoke the live actor's completion virtual. Pixel/actor virtuals are real
@@ -50,7 +52,7 @@ export function createNativeWorldFrameActorDrawing(world) {
     return views.record(offset, length);
   }
   const virtual = (receiver, table, slot, ...args) => world.invokeNativeFramePublicationVirtual === undefined && (slot === 0x74 || slot === 0x50)
-    ? (isNativeFootprintTable(table)?createNativeFootprint(world):table===NATIVE_HART_TABLES.root?createNativeHartDrawing(world):table===NATIVE_BANNER_SPRITE_TABLES.root?createNativeBannerDrawing(world):isNativeCaseTable(table)?createNativeCaseDrawing(world):isNativeLairTable(table)?createNativeLairPhases(world):nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)?createNativeFamilyRoomToyPhases(world):nativeFamilyRoomBackgroundKind(table)?createNativeFamilyRoomBackgroundPhases(world):nativeAdoptionBackgroundKind(table)?createNativeAdoptionBackgroundDrawing(world):isNativeAdoptionSpriteTable(table)?createNativeAdoptionSpriteDrawing(world):table===NATIVE_DOOR_TABLES.root?createNativeAdoptionDoorDrawing(world):table===NATIVE_CURSOR_TABLES.root?createNativeCursorDrawing(world):nativeWeatherParticleKind(table)?createNativeWeatherParticleDrawing(world):isNativeKitchenCabinetTable(table)?createNativeKitchenCabinet(world):nativeKitchenPropKind(table)?createNativeKitchenPropPhases(world):isNativeToyDrawingTable(table)?createNativeToyDrawing(world):createNativePetDrawing(world)).invoke(receiver, table, slot, ...args)
+    ? (nativeEditorOutlineKind(table)?createNativeEditorObjects(world):isNativeFootprintTable(table)?createNativeFootprint(world):table===NATIVE_HART_TABLES.root?createNativeHartDrawing(world):table===NATIVE_BANNER_SPRITE_TABLES.root?createNativeBannerDrawing(world):isNativeCaseTable(table)?createNativeCaseDrawing(world):isNativeLairTable(table)?createNativeLairPhases(world):nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)?createNativeFamilyRoomToyPhases(world):nativeFamilyRoomBackgroundKind(table)?createNativeFamilyRoomBackgroundPhases(world):nativeAdoptionBackgroundKind(table)?createNativeAdoptionBackgroundDrawing(world):isNativeAdoptionSpriteTable(table)?createNativeAdoptionSpriteDrawing(world):table===NATIVE_DOOR_TABLES.root?createNativeAdoptionDoorDrawing(world):table===NATIVE_CURSOR_TABLES.root?createNativeCursorDrawing(world):nativeWeatherParticleKind(table)?createNativeWeatherParticleDrawing(world):isNativeKitchenCabinetTable(table)?createNativeKitchenCabinet(world):nativeKitchenPropKind(table)?createNativeKitchenPropPhases(world):isNativeToyDrawingTable(table)?createNativeToyDrawing(world):createNativePetDrawing(world)).invoke(receiver, table, slot, ...args)
     : call('invokeNativeFramePublicationVirtual', receiver, table, slot, ...args);
   function count(region) {
     const delegate = region.field2c;

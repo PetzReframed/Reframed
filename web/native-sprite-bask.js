@@ -65,12 +65,13 @@ export function createNativeSpriteBask(world,virtual){
   if(!inside(p.x|0,p.y|0)){const shell=call('getShlGlobals');if(!inside(shell.field2f8|0,shell.field2fc|0))return 0;}
   if(!hostArea(s))return 0;
   return low(target.execution.flag365c)&&low(v(actor,0x1a8))?2:1;}
- // FixRects 493730(force).
+ // FixRects 493730(force): when moved or forced, force becomes 1 (493842 stores
+ // 1 in the argument, read back at 4938d4), so every toy child is SetRects(child, 1) after a move.
  function fixRects(actor,force){const s=actor.execution;return frame(actor,0x34,(h,raw,views)=>children(actor,views,0,list=>{
   if(low(v(actor,0x238))&&(s.field3ba4|0)!==0&&list.length>0){ //moved: carry the children along by the centre's travel since the last history rectangle (439320)
    const r=createNativeHeapRecordViews(h,s.field3ba0).record(0,16),px=half(r.field0+r.field8),py=half(r.field4+r.fieldc),c=point(actor),dx=(c.x-px)|0,dy=(c.y-py)|0;
    for(const child of list){const p=childPoint(child),x=(p.x+dx)|0,y=(p.y+dy)|0;createNativeAlpoDrawPoint(child,world).setDrawPoint(views.record(0x20,8),x,y);}}
-  if(low(v(actor,0x238))||low(force)){v(actor,0x23c,0);const r=v(actor,0x28);s.field3c68=r.field0;s.field3c70=r.field8;s.field3c6c=r.field4;s.field3c74=r.fieldc;
+  if(low(v(actor,0x238))||low(force)){force=1;v(actor,0x23c,0);const r=v(actor,0x28);s.field3c68=r.field0;s.field3c70=r.field8;s.field3c6c=r.field4;s.field3c74=r.fieldc;
    if(insideSprite(actor))s.field3c74=s.field3c6c;else{s.field3c6c=(s.field3c6c+0x37)|0;s.field3c74=(s.field3c6c+0x28)|0;}}
   for(const child of list){if(low(childIsToy(child)))setRects(actor,child,force);
    createNativeAlpoDrawPoint(actor,world).forwardDirty(0x48,childRect(child),0);

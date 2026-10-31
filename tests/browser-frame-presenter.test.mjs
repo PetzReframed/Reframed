@@ -44,3 +44,18 @@ test('frame accounting counts one frame per task, presented or skipped, and pres
  const submittedTo=canvas();presenter.submit(submittedTo,{close(){}});await tick();presenter.submit(submittedTo,{close(){}});await tick();run(150);
  assert.deepEqual(presenter.stats(),{published:6,presented:4,skipped:2,intervals:[50,50]});
 });
+
+test('frames() counts animation frames that show a published frame or a new in-between phase',()=>{
+ const frames=[];let next=1,now=0;
+ const view={performance:{now:()=>now},requestAnimationFrame:callback=>{frames.push({id:next,callback});return next++;},cancelAnimationFrame:id=>{const i=frames.findIndex(f=>f.id===id);if(i>=0)frames.splice(i,1);}};
+ const canvas=()=>{const context={drawImage(){},globalCompositeOperation:'source-over'};return{width:4,height:4,getContext:()=>context};};
+ const run=time=>{for(const f of frames.splice(0))f.callback(time);};
+ const presenter=createBrowserFramePresenter(view),one=canvas(),two=canvas(),visibleOne=canvas(),visibleTwo=canvas();
+ presenter.bind(one,visibleOne);presenter.bind(two,visibleTwo);run(0);assert.equal(presenter.frames(),1,'two canvases in one animation frame are one frame');
+ presenter.afterPresent(()=>{});run(10);assert.equal(presenter.frames(),1,'an animation frame with nothing new is not counted');
+ for(const [fps,expected] of [[20,1],[40,2],[60,3]]){
+  presenter.setFrameRate(fps);const before=presenter.frames(),visible=canvas();now=1000*fps;presenter.submit(visible,{close(){}});
+  for(let time=now;frames.length;time+=17)run(time);
+  assert.equal(presenter.frames()-before,expected,`${fps} FPS shows ${expected} frames per update`);
+ }
+});

@@ -102,3 +102,13 @@ test('SetHoldPoint centres the draw rectangle on the point and FixRects follows 
  // Not moved and not forced: nothing.
  const still=createNativeToyNightLight(f.world,(a,t,slot)=>slot===0x238?0:assert.fail('no other call'));f.s.field3c68=1;still.fixRects(f.light,0);assert.equal(f.s.field3c68,1);
 });
+
+test('the drop query matches its Match table by address after the drop-target search used the same table',async()=>{
+ // Browser real-input drop: the drop-target search (4a7070) writes the world output predicate
+ // (Match 5a79b8) into the heap first, so the light's Match record reads back that object.
+ const {NATIVE_WORLD_OUTPUT_PREDICATE}=await import('../web/native-world-frame-output.js');
+ const f=fixture(),slot=f.world.allocateNativePetConstruction(4);f.heap.writePointer(slot,0,NATIVE_WORLD_OUTPUT_PREDICATE);
+ const list=f.world.allocateNativePetConstruction(4);f.heap.writePointer(list,0,f.light);Object.assign(f.world.global66a820,{field110:list,field114:1,flag109:0,field10c:0});
+ f.api.dropped(f.light,null,null);
+ assert.deepEqual(f.stacked(),['MountedA','HangingA','catlighton']);
+});
