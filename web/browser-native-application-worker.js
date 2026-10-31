@@ -19,9 +19,9 @@ async function create({buffer,roots,uiConfiguration,storageNamespace,helpMenu,fr
  const {container,optionStorage,audioContext,viewport}=bridge;
  // The menu changes the frame rate here; the page persists it and presents with it.
  frameRate=createBrowserFrameRateSetting({defaultFps:fps});frameRate.subscribe(value=>post({k:'frameRate',v:value}));
- const [{createBrowserNativeApplication},payload,petStorage]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:progress=>post({k:'progress',v:progress})}),openBrowserNativePetStorage()]);
+ const [{createBrowserNativeApplication},payload,petStorage,playsceneStorage]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:progress=>post({k:'progress',v:progress})}),openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
- application=await createBrowserNativeApplication({uiConfiguration,helpMenu,payload,container,optionStorage,audioContext,petStorage,storageNamespace,frameRate,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation}),
+ application=await createBrowserNativeApplication({uiConfiguration,helpMenu,payload,container,optionStorage,audioContext,petStorage,playsceneStorage,storageNamespace,frameRate,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation}),
   viewport:()=>viewport(),
   onFailure:error=>{publishSnapshot();post({k:'failure',e:failure(error)});},
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},

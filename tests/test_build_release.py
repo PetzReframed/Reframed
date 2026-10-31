@@ -70,7 +70,7 @@ class ReleaseBuildTest(unittest.TestCase):
             web = Path(directory) / "web"
             shutil.copytree(build_release.WEB_ROOT, web, ignore=shutil.ignore_patterns("__pycache__"))
             storage = web / "native-actor-storage.js"
-            storage.write_text(storage.read_text(encoding="utf-8").replace("get() { const s = stateOf(this);", "get() { const s=stateOf(this);"), encoding="utf-8")
+            storage.write_text(storage.read_text(encoding="utf-8").replace("flag ? byteAccessor(property, relative) : fieldAccessor(property, relative)", "flag ? byteAccessor(property,relative) : fieldAccessor(property, relative)"), encoding="utf-8")
             with self.assertRaises(BuildError):
                 build(web, Path(directory) / "out")
             self.assertFalse((Path(directory) / "out").exists())

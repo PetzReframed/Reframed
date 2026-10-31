@@ -10,14 +10,25 @@ import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativeTextureBitmap,createNativeTextureBitmapStorage} from './native-texture-bitmap.js';
 import {invokeNativeFramePublicationVirtual} from './native-surface-virtuals.js';
 import {createNativeEditorBackdrop} from './native-editor-backdrop.js';
+import {createNativeSmartMessageBox} from './native-smart-message-box.js';
+import {createNativeEditorSave} from './native-editor-save.js';
+import {createNativeOptionWriting} from './native-option-writing.js';
+import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
+import {createNativeMenuStrings} from './native-menu-strings.js';
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 
 export const NATIVE_EDITOR_DIALOG=Object.freeze({address:0x10017010});
-// Complete17010 wrapper and message routing of15c30. Page0/1 initialization11780
-// and the icon/absent-preview paint136e0 path have native defaults. Unrecovered
-// command/page/image children remain explicit synchronous boundaries.
+// Complete17010 wrapper and message routing of15c30. Page0/1/9/10/19/20
+// initialization11780 and the icon/absent-preview paint136e0 path have native
+// defaults. WM_COMMAND reaches Prev/Next, Save10010550, the Advanced checkbox
+// and menu, the Goto page menu and the Rollable/Growable checkboxes natively.
+// SmartMessageBox401df0 is a yielded intent: procedureAsync resolves it for
+// buttons; synchronous menu dispatch reports the continuation explicitly.
+// Unrecovered command/page/image children remain explicit boundaries.
 export function createNativeEditorDialog(world){
  const nil=x=>x===null||x===0,fail=n=>{throw Error(`Native Editor dialog requires ${n}.`);},captured=(fn,n,...a)=>{if(typeof fn!=='function')fail(n);const r=fn.call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;},call=(n,...a)=>captured(world[n],n,...a),heap=()=>call('getNativeRuntimeMemory');
  const global=n=>world[n]===undefined?fail(n):world[n],memory=a=>nativeRuntimeMemoryFor(a)??fail('shared Editor owner'),ptr=(a,o)=>memory(a).readPointer(a,o),module=a=>a.field0.module;
+ const slot=(a,o)=>{const v=createNativeHeapRecordViews(memory(a),a);v.pointers.add(o);return v.record(o,4);};
  const staticBytes=(a,r,n)=>call('getNativeEditorModuleStaticBytes',module(a),r,n),staticPointer=(a,r)=>memory(a).readPointer(staticBytes(a,r,4),0),staticInt=(a,r)=>{const b=staticBytes(a,r,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};
  function automatic(area,name,n,body){const h=area?memory(area):heap(),bytes=call(name,area,n);if(!(bytes instanceof Uint8Array)||bytes.length!==n)fail('exact automatic bytes');const raw=h.registerStackStorage(bytes);try{const r=body(h,raw);h.releaseStackStorage(raw);return r;}catch(e){if(Number.isInteger(e?.nativeCode))h.releaseStackStorage(raw);throw e;}}
  function removePreview(area){const old=ptr(area,0xd3c);if(!nil(old)){const table=old.execution?.field0??old.field0??memory(area).readPointer(old,0);if(world.invokeNativeEditorDialogVirtual!==undefined)call('invokeNativeEditorDialogVirtual',old,table,0,1);else createNativeActorDeletion(world).invoke(old,table,0,1);memory(area).writePointer(area,0xd3c,null);}}
@@ -31,6 +42,11 @@ export function createNativeEditorDialog(world){
    // These table entries jump directly to the original shared return.
    if((page>>>0)>20||[2,3,4,12,13,14,15,17].includes(page))return;
    if(page===1){const path=ptr(area,0xce8);if(h.bytes(path)[0]!==0)call('setDlgItemTextA',hwnd,0x55e,path);const send=world.sendDlgItemMessageA;for(let i=0;i<9;i++)captured(send,'captured SendDlgItemMessageA',hwnd,0x560,0x143,0,h.readPointer(ptr(area,0xfbc),i*4));captured(send,'captured SendDlgItemMessageA',hwnd,0x560,0x14e,area.fieldcec,0);return;}
+   // 11aa7/11acb: captured CheckDlgButton; 11c12: SetDlgItemTextA captured
+   // once for both page-19 fields; 11c5f: page 20's live name.
+   if(page===9||page===10){if(page===9){captured(check,'captured CheckDlgButton',hwnd,0x4d2,Number(area.flagc8c===1));if(area.fielddd4!==11)return;}captured(check,'captured CheckDlgButton',hwnd,0x4e6,Number(area.flagc8d===1));return;}
+   if(page===19){const set=world.setDlgItemTextA;captured(set,'captured SetDlgItemTextA',hwnd,0x4f5,ptr(area,0xca8));const author=slot(area,0xcac);if(h.bytes(author.field0)[0]===0)createNativeMenuStrings(world).assignText(author,call('getShlGlobals').field240);captured(set,'captured SetDlgItemTextA',hwnd,0x4bb,author.field0);return;}
+   if(page===20)return call('setDlgItemTextA',hwnd,0x4f5,ptr(area,0xdbc));
    if(page!==0)return call('initializeNativeEditorPageChild10011780',area,page,hwnd,wParam,lParam);
    area.fieldf2c=0;local.field0=-1;call('sendDlgItemMessageA',hwnd,0x563,0x143,0,ptr(area,0xfac));
    const catalog=global('global66a360'),files=createNativeOberonAreaLoading(world),count=()=>{const b=h.bytes(catalog,8,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};let selected=false;
@@ -70,22 +86,41 @@ export function createNativeEditorDialog(world){
   if(!nil(staticPointer(area,0x24eb0))){const window=staticPointer(area,0x24ee8);if(hwnd===window){const child=call('getDlgItem',window,staticInt(area,0x24ec0)),procedure=staticPointer(area,0x24eb0);call('setWindowLongA',child,-4,procedure);h.writePointer(staticBytes(area,0x24eb0,4),0,null);}}
  }
  function closePopup(area,raw){const h=memory(area),popup=ptr(area,0xf58);if(nil(popup))return;const rect=h.bytes(raw,24,16),point=h.bytes(raw,16,8);call('getWindowRect',popup,rect);call('getCursorPos',point);if((call('getAsyncKeyState',1)<<16>>16)<0){const p=new DataView(point.buffer,point.byteOffset,8);if(call('ptInRect',rect,p.getInt32(0,true),p.getInt32(4,true)))return;}call('destroyWindow',ptr(area,0xf58));h.writePointer(area,0xf58,null);}
- function previous(area){let next=area.fielddd4;if(next!==0){if(next===20&&!area.flagce4&&call('confirmNativeEditorPrevious401df0',ptr(area,0xf60),0x1f54,0x1f55,0x34)===7)return;const advanced=staticBytes(area,0x24ed4,1)[0],page=area.fielddd4;if(advanced){if(page===11)next=4;}else if(page===16)next=11;if(next===page)next=(page-1)|0;}createNativeEditorPage(world).show(area,next);}
- function command(area,hwnd,wParam,lParam){
+ function* automaticTask(area,name,n,body){const h=area?memory(area):heap(),bytes=call(name,area,n);if(!(bytes instanceof Uint8Array)||bytes.length!==n)fail('exact automatic bytes');const raw=h.registerStackStorage(bytes);try{const r=yield* body(h,raw);h.releaseStackStorage(raw);return r;}catch(e){if(Number.isInteger(e?.nativeCode))h.releaseStackStorage(raw);throw e;}}
+ const message=(...a)=>world.confirmNativeEditorPrevious401df0!==undefined?call('confirmNativeEditorPrevious401df0',...a):createNativeSmartMessageBox(world).showTask(...a);
+ // SetInstData477ab0(g_DataFile,"Playscene Editor Advanced",&10024ed4,1,3).
+ function storeAdvanced(area){const key=call('readNativeEditorModulePointer',module(area),0x24154),value=staticBytes(area,0x24ed4,1);if(world.writeNativeShellOption477ab0===undefined)createNativeOptionWriting(world).write(world.global6658d0,key,value,1,3);else call('writeNativeShellOption477ab0',world.global6658d0,key,value,1,3);}
+ const saveTask=area=>world.finishNativeEditorWizard10010550!==undefined?call('finishNativeEditorWizard10010550',area):createNativeEditorSave(world).saveTask(area);
+ function* previousTask(area){let next=area.fielddd4;if(next!==0){if(next===20&&!area.flagce4&&(yield* resolveNativeTaskResultTask(message(ptr(area,0xf60),0x1f54,0x1f55,0x34)))===7)return;const advanced=staticBytes(area,0x24ed4,1)[0],page=area.fielddd4;if(advanced){if(page===11)next=4;}else if(page===16)next=11;if(next===page)next=(page-1)|0;}createNativeEditorPage(world).show(area,next);}
+ function* commandTask(area,hwnd,wParam,lParam){
   const id=wParam&65535;if(!nil(lParam)&&id===0x563){if(area.fieldf2c===0){area.fieldf2c=1;call('selectNativeEditorScene1000fc80',area,hwnd,wParam,lParam);area.fieldf2c=(area.fieldf2c-1)|0;}return;}
   if(!nil(lParam)&&id===0x560){const old=area.fieldcec,selected=call('sendDlgItemMessageA',hwnd,0x560,0x147,0,0);area.fieldcec=selected;if(selected!==old){if(world.updateNativeEditorBackdrop1000f300===undefined)createNativeEditorBackdrop(world).update(area,1);else call('updateNativeEditorBackdrop1000f300',area,1);}return;}
-  if(!nil(lParam)&&id===0x2710){previous(area);return;}
-  if(!nil(lParam)&&id===0x2711){const page=area.fielddd4;if(page===20){if(call('finishNativeEditorWizard10010550',area)&255)createNativeEditorPage(world).show(area,0);return;}const advanced=staticBytes(area,0x24ed4,1)[0];let next=page;if(advanced){if(page===4)next=11;}else if(page===11)next=16;if(next===page)next=(page+1)|0;createNativeEditorPage(world).show(area,next);return;}
+  if(!nil(lParam)&&id===0x2710){yield* previousTask(area);return;}
+  if(!nil(lParam)&&id===0x2711){const page=area.fielddd4;if(page===20){if((yield* resolveNativeTaskResultTask(saveTask(area)))&255)createNativeEditorPage(world).show(area,0);return;}const advanced=staticBytes(area,0x24ed4,1)[0];let next=page;if(advanced){if(page===4)next=11;}else if(page===11)next=16;if(next===page)next=(page+1)|0;createNativeEditorPage(world).show(area,next);return;}
+  // 16952: Advanced checkbox writes 10024ed4 then shares the SetInstData tail.
+  if(!nil(lParam)&&id===0x4f6){staticBytes(area,0x24ed4,1)[0]=Number(call('isDlgButtonChecked',hwnd,0x4f6)!==0);storeAdvanced(area);return;}
+  // 166b6: IsDlgButtonChecked is captured for both reads; a checked box pushes
+  // event 0x36 (Empty, cursor sprite, 0). 10001810 is the verified diagnostic RET.
+  if(!nil(lParam)&&id===0x4d2){const checked=world.isDlgButtonChecked;area.flagc8c=Number(captured(checked,'captured IsDlgButtonChecked',hwnd,0x4d2)!==0);if(captured(checked,'captured IsDlgButtonChecked',hwnd,0x4d2)!==0){const cursor='global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0'),empty='global66acf8'in world?world.global66acf8:call('getNativeNullSprite');if(world.notifyNativeEditorEvent4cefd0===undefined)createNativeAlpoDestruction(world).notify(0x36,empty,cursor,0);else call('notifyNativeEditorEvent4cefd0',0x36,empty,cursor,0);}return;}
+  if(!nil(lParam)&&id===0x4e6){area.flagc8d=Number(call('isDlgButtonChecked',hwnd,0x4e6)!==0);return;}
+  if(nil(lParam)){
+   // 15eb8: Goto page menu; leaving an unsaved page 20 asks first. The
+   // following >0x4e6e switch has no row for these ids.
+   if(id>=0x53fc&&id<0x5411){if(area.fielddd4!==20||area.flagce4||(yield* resolveNativeTaskResultTask(message(ptr(area,0xf60),0x1f54,0x1f55,0x34)))===6)createNativeEditorPage(world).show(area,id-0x53fc);return;}
+   // 16004/16059: Advanced On/Off; 1604d: Save.
+   if(id===0x4e54||id===0x4e55){const on=id===0x4e54?1:0;staticBytes(area,0x24ed4,1)[0]=on;call('checkDlgButton',hwnd,0x4f6,on);storeAdvanced(area);return;}
+   if(id===0x4e56){yield* resolveNativeTaskResultTask(saveTask(area));return;}
+  }
   // The remaining original WM_COMMAND tree includes file loading, object
   // constructors and confirmation dialogs. It must not become successful UI.
   return call('dispatchNativeEditorCommand10015d81',area,hwnd,wParam,lParam);
  }
- function dispatch(area,hwnd,message,wParam,lParam){return automatic(area,'getNativeEditorDialogDispatchStackBytes',40,(h,raw)=>{
+ function* dispatchTask(area,hwnd,message,wParam,lParam){return yield* automaticTask(area,'getNativeEditorDialogDispatchStackBytes',40,function*(h,raw){
   switch(message>>>0){
    case 2:destroyed(area,hwnd);break;
    case 15:paint(area,hwnd,wParam,lParam);break;
    case 0x110:initialize(area,hwnd,wParam,lParam);break;
-   case 0x111:command(area,hwnd,wParam,lParam);break;
+   case 0x111:yield* commandTask(area,hwnd,wParam,lParam);break;
    case 0x112:case 0x215:break; //10001810 is the verified diagnostic RET.
    case 0x114:call('scrollNativeEditorHorizontal10016aea',area,hwnd,wParam,lParam);break;
    case 0x115:call('scrollNativeEditorVertical10016bcf',area,hwnd,wParam,lParam);break;
@@ -95,6 +130,9 @@ export function createNativeEditorDialog(world){
   }
   return 0;
  });}
- function procedure(hwnd,message,wParam,lParam){return automatic(null,'getNativeEditorDialogStackBytes',4,()=>{try{const candidate=global('global66a800'),area=isNativeEditorAreaTable(candidate?.field0)?candidate:call('castNativeEditorDialogArea',candidate,0,0x10024698,0x100246b0,0);return dispatch(area,hwnd,message,wParam,lParam);}catch(error){if(!Number.isInteger(error?.nativeCode))throw error;const application=global('global6587c0'),code=global('global6696c0');application.field14=code;call('postQuitMessage',0);return 0;}});}
- return{procedure,dispatch,initialize,paint,previous};
+ function* procedureTask(hwnd,message,wParam,lParam){return yield* automaticTask(null,'getNativeEditorDialogStackBytes',4,function*(){try{const candidate=global('global66a800'),area=isNativeEditorAreaTable(candidate?.field0)?candidate:call('castNativeEditorDialogArea',candidate,0,0x10024698,0x100246b0,0);return yield* dispatchTask(area,hwnd,message,wParam,lParam);}catch(error){if(!Number.isInteger(error?.nativeCode))throw error;const application=global('global6587c0'),code=global('global6696c0');application.field14=code;call('postQuitMessage',0);return 0;}});}
+ // Button commands may cross MessageBox; the browser dialog owner awaits them.
+ async function procedureAsync(...args){const task=procedureTask(...args);let step=task.next();while(!step.done){if(step.value?.kind!=='message-box'||typeof world.resolveNativeMessageBox!=='function')fail('MessageBox continuation owner');let answer;try{answer=await world.resolveNativeMessageBox(step.value);}catch(error){step=task.throw(error);continue;}step=task.next(answer);}return step.value;}
+ const procedure=(...a)=>runNativeSynchronousTask(procedureTask(...a)),dispatch=(...a)=>runNativeSynchronousTask(dispatchTask(...a)),previous=area=>runNativeSynchronousTask(previousTask(area));
+ return{procedure,procedureTask,procedureAsync,dispatch,initialize,paint,previous};
 }

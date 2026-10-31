@@ -43,6 +43,21 @@ async function sha256(bytes) {
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
     byte => byte.toString(16).padStart(2, "0")).join("");
 }
+// Breed packets share transported species and common resource arrays. The
+// first verified decoded copy of each is kept: while the array still equals
+// it and the same digest is expected, it is neither decoded nor hashed again.
+const verifiedTransported = new WeakMap();
+function sameBytes(a, b) {
+  if (a.length !== b.length) return false;
+  let i = 0;
+  if (a.byteOffset % 4 === 0 && b.byteOffset % 4 === 0) {
+    const n = a.length >> 2, x = new Uint32Array(a.buffer, a.byteOffset, n), y = new Uint32Array(b.buffer, b.byteOffset, n);
+    for (; i < n; i++) if (x[i] !== y[i]) return false;
+    i = n << 2;
+  }
+  for (; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
 
 // Validate without synthesizing a BMP file header around original DIB bytes.
 export function validateNativeResourceBitmap(bytes) {
@@ -332,10 +347,17 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
   const resourceRecords = new Map();
   for (const job of jobs) {
     signal?.throwIfAborted();
-    const bytes = decodeNativeBase64(job.encoded, job.length);
+    // A transported array equal to its verified copy, for the same digest, is
+    // read through that copy (registered bytes are only ever read or sliced).
+    const transported = job.encoded instanceof Uint8Array, known = transported ? verifiedTransported.get(job.encoded) : undefined;
+    const reuse = known !== undefined && known.sha256 === job.sha256 && job.encoded.length === job.length && sameBytes(known.bytes, job.encoded);
+    const bytes = reuse ? known.bytes : decodeNativeBase64(job.encoded, job.length);
     if (bytes === "shape" || bytes === "size") fail("invalid bounded base64");
     if (bytes === "noncanonical") fail("noncanonical base64 or size mismatch");
-    if (await sha256(bytes) !== job.sha256) fail("resource SHA-256 mismatch");
+    if (!reuse) {
+      if (await sha256(bytes) !== job.sha256) fail("resource SHA-256 mismatch");
+      if (transported) verifiedTransported.set(job.encoded, { sha256: job.sha256, bytes });
+    }
     signal?.throwIfAborted();
     if (job.metadata.type === "BMP") validateNativeResourceBitmap(bytes);
     else if (job.metadata.type === "LNZ") job.lnz = lnzInventory(bytes);

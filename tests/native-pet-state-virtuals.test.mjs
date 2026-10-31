@@ -105,3 +105,40 @@ test('shelf state-machine branch depends on actual target1c result rather than I
  f.world.invokeUnknownNativeStateTargetVirtual=(receiver,slot)=>{assert.equal(receiver,target);assert.equal(slot,0x1c);return 0x101;};
  assert.equal(f.api.invoke(f.actor,table,0x348,target),true);target.stateMachine.field4=3;assert.equal(f.api.invoke(f.actor,table,0x348,target),false);
 });
+
+// Pet +68c EyeTrackSprite1 (4f4270): +dc(1, target, 0, 2500, 1). Locomotion entry calls it for a
+// pet carrying a sprite (+3ef4), such as a mother carrying her newborn.
+test('Pet +68c EyeTrackSprite1 sets the gaze on its target instead of leaving the slot unknown',()=>{
+  const f=fixture(),unknown=[];f.world.invokeUnknownNativePetStateVirtual=(_a,_t,slot)=>{unknown.push(slot);};
+  f.actor.execution.field3240=0;f.actor.execution.field3040=7;
+  try{f.api.invoke(f.actor,table,0x68c,{id:'target'});}catch{}
+  assert.deepEqual(unknown.filter(slot=>slot===0x68c),[]);
+  assert.equal(f.actor.execution.field3240,1,'SetGaze (+dc) runs');
+  assert.equal(f.actor.execution.field303c,7);
+});
+
+
+// A missing route must name its slot and table: the production page reports only the message.
+test('unrouted Pet slot without the unknown hook names the slot and captured table',()=>{
+  const f=fixture();
+  assert.throws(()=>f.api.invoke(f.actor,table,0x123),/invokeUnknownNativePetStateVirtual.*\+123.*5b7e28/);
+});
+
+// Pet +3b8 is 4b74d0 EyesNormal only for Pet/Cat/Dog and three breeds; 29 breed modules
+// override it. The captured breed table selects its friendly-expression body.
+test('breed +3b8 runs each captured module override, not the base EyesNormal',{skip:!process.env.PETZ_GAME_DIR},async()=>{
+  const {createNativeBreedStartupValues}=await import('../web/native-breed-startup-values.js');
+  const {createNativeActorStorage}=await import('../web/native-actor-storage.js');
+  const {NATIVE_BREED_FRIENDLY_EVIDENCE}=await import('../web/native-breed-friendly-expression.js');
+  const {readFileSync}=await import('node:fs'),{join}=await import('node:path'),offsets=['0x6e8','0x630','0x858','0x7a0'];
+  for(const row of NATIVE_BREED_FRIENDLY_EVIDENCE){
+    const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');
+    const binding=await createNativeBreedStartupValues({},readFileSync(join(process.env.PETZ_GAME_DIR,'Resource',row.name.endsWith('.cat')?'Catz':'Dogz',row.name)),world);
+    actor.execution.field0=binding.vtable;for(const key of offsets)actor.fudgers[key].field0=0;
+    const samples=[0,4,8,12];let draws=0,tail=0;world.nextRandom=()=>{draws++;return samples.shift();};
+    world.invokeNativeBreedFriendlyVirtual=(_a,_t,slot)=>{tail++;assert.equal(slot,0x730);};
+    createNativePetStateVirtuals(world).invoke(actor,binding.vtable,0x3b8);
+    assert.deepEqual(offsets.map(k=>actor.fudgers[k].field10),row.aims??[20,21,7,8],row.name);
+    assert.equal(draws,row.aims?0:4,row.name);assert.equal(tail,row.name==='Alley Cat.cat'?1:0,row.name);
+  }
+});

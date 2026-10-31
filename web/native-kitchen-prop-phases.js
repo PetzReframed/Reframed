@@ -137,6 +137,8 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
   if(slot===8&&kind==='ssship'){yield* base(actor);createNativeKitchenProp(world,actor.execution.field0).shipAfterUpdate(actor);return;}
   if(slot===8&&kind==='prairiedoggame'){yield* base(actor);return;} //MG_PrarieDog Host+8 inherits AlpoSprite4a7670; Area dispatches324 separately.
   if(slot===8&&['prairiedogtile','prairiedogcompetitor','prairiedogaway','prairiedoggopher','prairiedoggrid'].includes(kind))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,table,base);
+  if(slot===8&&kind==='scarabcrunchgame'){yield* base(actor);return;} //MG_ScarabCrunchy Host+8 inherits AlpoSprite4a7670; Area dispatches324 separately.
+  if(slot===8&&['scarabcobra','scarabscarab','scarabbutton','scarabbackground','scarabdisplay','scarabsmoke','scarabvase'].includes(kind))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,table,base); //native-mini-game-scarab-crunch-children.js
   if(slot===8&&kind==='legacysnowflake')return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,base);
   if(slot===8&&['westprop','westdoor','westposter','westpump','westhandle','westtrough','westwater','westgopher','westhummingbird','feederbird','minigamesmoke'].includes(kind))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,base,kind);
   if(slot===8&&(kind==='circusprop'||kind==='circusart'))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,base,kind); //Circus LocalCircusProp22a0/ArtPart2c20
@@ -148,7 +150,7 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
  const invokeHost=(...args)=>runNativeSynchronousTask(invokeHostTask(...args));
  // Root +74 and the shared draw-region slots.
  function invoke(actor,table,slot,...args){const kind=nativeKitchenPropKind(table);if(!kind)return call('invokeUnknownNativeKitchenPropDrawingVirtual',actor,table,slot,...args);actor=owner(actor,kind);const drawing=createNativeToyDrawing(world);
-  if(slot===0x74&&['prairiedoggame','prairiedogtile','prairiedogcompetitor','prairiedogaway','prairiedoggopher','prairiedoggrid'].includes(kind))return nativeScenePropModule(kind).factory(world).invoke(actor,table,slot,...args);
+  if(slot===0x74&&['prairiedoggame','prairiedogtile','prairiedogcompetitor','prairiedogaway','prairiedoggopher','prairiedoggrid','scarabcrunchgame','scarabcobra','scarabscarab','scarabbutton','scarabbackground','scarabdisplay','scarabsmoke','scarabvase'].includes(kind))return nativeScenePropModule(kind).factory(world).invoke(actor,table,slot,...args);
   if(slot===0x74&&['legacysnowflake','westprop','westdoor','westposter','westpump','westhandle','westtrough','westwater','westgopher','westhummingbird','feederbird','minigamesmoke'].includes(kind))return nativeScenePropModule(kind).factory(world).invoke(actor,table,slot,...args);
   if(slot===0x74&&kind==='snowground')return; //4cfdc0 RET16: invisible ground
   if(slot===0x74&&(kind==='circusprop'||kind==='circusart'))return drawing.drawAlpo(actor,...args); //Circus props inherit4ac7e0

@@ -37,9 +37,14 @@ export function createNativeSoundMixerStorage(raw) {
   for (const [at, size] of [[4, 96], [0x6c, 24]]) Object.defineProperty(raw, key(at), {
     enumerable: true, get: () => heap.bytes(raw, at, size),
   });
-  for (const at of [0x98, 0x198]) Object.defineProperty(raw, key(at), {
-    enumerable: true, get: () => heap.pointerWords(heap.bytes(raw, at, 256)),
-  });
+  // Each read still checks the live allocation (heap.bytes); the pointer
+  // array over those 64 fixed slots reads and writes the heap and is built once.
+  for (const at of [0x98, 0x198]) {
+    let words = null;
+    Object.defineProperty(raw, key(at), {
+      enumerable: true, get: () => { const bytes = heap.bytes(raw, at, 256); return words ??= heap.pointerWords(bytes); },
+    });
+  }
   prepared.add(raw);
   return raw;
 }

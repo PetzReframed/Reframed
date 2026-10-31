@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {observePlayerInteraction,relationsOf} from './native-player-interaction-fixture.js';
+import {observePlayerInteraction,relationsOf,relationshipBytesOf} from './native-player-interaction-fixture.js';
 import {createNativePettingContact} from '../web/native-petting-contact.js';
 import {createNativePetState9} from '../web/native-pet-state9.js';
 import {createNativePetState10} from '../web/native-pet-state10.js';
@@ -15,6 +15,11 @@ import {createNativeHostToyInitialization} from '../web/native-host-toy-initiali
 import {nativeFamilyRoomToyKind} from '../web/native-family-room-toy-construction.js';
 import {createNativeTraitMapping} from '../web/native-trait-mapping.js';
 import {createNativePetLocomotionVirtuals} from '../web/native-pet-locomotion-virtuals.js';
+import {createNativePetSocialAwareness} from '../web/native-pet-social-awareness.js';
+import {NATIVE_DOOR_TABLES} from '../web/native-adoption-door.js';
+import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
+import {isNativeBreedVtable} from '../web/native-breed-startup-values.js';
+import {createNativePetPeerRelationshipUpdate} from '../web/native-pet-peer-relationship-update.js';
 
 // A point over the topmost projected ball among `balls` (native picker 457d00), or null.
 function pointOver(world,actor,rect,balls){
@@ -278,8 +283,70 @@ test('the Love Potion romance step runs Pet +59c after its two rolls pass',conte
   assert.ok(reached,'a hit passes the 40% and 35% rolls and runs Pet +59c');
   assert.ok(reached.draws.some(d=>d<40)&&reached.draws.some(d=>d<35),'both romance rolls pass in that mist update');
   assert.ok(rig.romance.some(r=>r.learned.length>0),'an earlier passing 40% roll lets a sprayed cat learn the first listed pet (+764)');
-  // In the recorded run Pet +59c stopped at one of its gates: no energy or fullness became 80.
+  // With the room's third cat listed first, Pet +59c stops at its second +760 test (see the next test): no energy or fullness becomes 80.
   const changed=[...reached.after].filter(([p,v])=>v[0]!==reached.before.get(p)[0]||v[1]!==reached.before.get(p)[1]);
   context.diagnostic(JSON.stringify({mated:changed.map(([p,v])=>[name(p),v.slice(0,2)])}));
  }finally{rig.restore();}
+},{launchDay:LAUNCH_DAY,familyMode:2,companionName:'Jeep'}));
+
+// Which +59c gate the run above stops at: Pet +420 (GetOtherPetSprites 4b8d30)
+// lists the current Area's pets, and the startup fixture's young female Alley
+// Cat comes first. The test male cat knows her (+760 GetSpriteRelationship
+// 5751e0: Personality DoIKnowOfSprite), but she does not know him, so +59c
+// returns at its second +760 test; she is also below breedable age (+48c,
+// 4db340: age 30). In a real two-cat session the pair is alone: here the Alley
+// Cat is put away first, carried by the scruff to the Door and released
+// (StateDropped's State 13), and the test male cat is then sprayed until a hit
+// passes both romance rolls. Pet +59c(companion, 1) (ModifyCourtshipStage
+// 52a630) then passes every gate: both know each other, same species, opposite
+// sex, both at breedable age, neither loyal to an earlier mate (+574), both
+// fertile (+578), neither a parent (+594), mutual horniness (+58c: breeding
+// drive 77 + 77 capped at 100 for +2b8) and at least GetCourtshipRate (+598:
+// 1 when both breeding drives exceed 50) minutes since PetzInfo +5bbd0. It
+// writes the pair's temporary affinity on both Personalities and sets energy
+// and fullness (biorhythms 0 and 1) of both cats to 80.
+test('the Love Potion romance passes every Pet +59c gate when the cats are alone',context=>observePlayerInteraction(context,async owners=>{
+ const {world,heap,actor,companionActor,step,info}=owners,m=world.global66a810;
+ const pets=()=>heap.pointerWords(m.field4c).slice(0,m.field50).filter(a=>isNativeBreedVtable(a?.execution?.field0)&&a.execution.field3b64===world.global66a820);
+ const other=pets().find(a=>a!==actor&&a!==companionActor);assert.ok(other,'the Family Room holds a third cat');
+ const rectOf=a=>()=>{const r=createNativePetSocialAwareness(world).invoke(a,a.execution.field0,0x328,{},a);return{left:r.field0,top:r.field4,right:r.field8,bottom:r.fieldc};};
+ // The Door (Sprite_Door root 5bad18), found by its table so that no door-selection draw is spent.
+ const doors=heap.pointerWords(m.field4c).slice(0,m.field50).filter(a=>a?.execution?.field0===NATIVE_DOOR_TABLES.root).map(a=>{const d=a.execution;return{x:(d.field3c68+d.field3c70)>>1,y:(d.field3c6c+d.field3c74)>>1,host:d.field3b64?.field0===NATIVE_CASE_TABLES.host?'case':String(d.field3b64?.field0?.address)};});
+ context.diagnostic('doors '+JSON.stringify(doors));const door=doors.find(d=>d.host==='case');
+ const c=carrying({...owners,actor:other,s:other.execution,rect:rectOf(other)}),relative=a=>{const p=createNativePetRelativePoint(world).relativePoint(a,{},a);return{x:p.field0,y:p.field4};};
+ let point=c.grab('away');
+ for(let tick=0;tick<150;tick++){const p=relative(other),dx=door.x-p.x,dy=door.y-p.y;if(Math.hypot(dx,dy)<20)break;point=c.carry(`toDoor${tick}`,point,{x:point.x+Math.max(-12,Math.min(12,dx)),y:point.y+Math.max(-12,Math.min(12,dy))});}
+ step('putAway',point,{});
+ assert.equal(other.stateMachine.field4,13,'released by the Door, the third cat goes out through it (State 13)');
+ for(let tick=0;tick<400&&pets().includes(other);tick++)step(`leaving${tick}`,{x:20,y:20},{});
+ assert.deepEqual(pets().sort((a,b)=>(a===actor)-(b===actor)),[companionActor,actor],'only the pair is left in the Family Room');
+ const name=p=>p===actor?'test':p===companionActor?'companion':'other';
+ const before=[actor,companionActor].map(p=>relationshipBytesOf(world,p.execution.field4b64)),relationsBefore=[actor,companionActor].map(p=>relationsOf(heap,p.execution.field4b64));
+ // Every +59c child result, recorded around the default bodies (no result is changed).
+ const gates=[],defaultChild=createNativePetPeerRelationshipUpdate(world).child;let gate=null;
+ world.invokeNativePeerRelationshipUpdateVirtual=function(a,t,slot,...args){
+  const self=world.invokeNativePeerRelationshipUpdateVirtual;delete world.invokeNativePeerRelationshipUpdateVirtual;
+  let r;try{r=defaultChild(a,t,slot,...args);}finally{world.invokeNativePeerRelationshipUpdateVirtual=self;}
+  if(gate&&gate.steps.length<40)gate.steps.push(`${name(a)}+${slot.toString(16)}${args[0]?.execution?'('+name(args[0])+')':''}=${slot===0x760?args[1].flag4:typeof r==='object'?'ref':r}`);
+  return r;};
+ const rig=await sprayRig(owners,'Love Potion Bottle'),frame=world.getNativePetPeerRelationshipUpdateStackBytes;
+ // Each +59c call takes its 112-byte frame first: a new gate record starts there.
+ world.getNativePetPeerRelationshipUpdateStackBytes=function(pet,...rest){gate={who:name(pet),time:world.nextUnixTime(null),courtship:pet.execution.field4b64.field5bbd0,steps:[]};gates.push(gate);return frame.call(this,pet,...rest);};
+ try{
+  const mated=()=>rig.romance.some(r=>r.updates.length>0&&[actor,companionActor].every(p=>r.after.get(p)[0]===80&&r.after.get(p)[1]===80));
+  rig.spray('love',mated,40);
+  const romance=rig.romance.map(r=>({updates:r.updates.map(name),learned:r.learned.map(name),draws:r.draws,before:[...r.before].map(([p,v])=>[name(p),v.slice(0,2),v[6]]),after:[...r.after].map(([p,v])=>[name(p),v.slice(0,2),v[6]])}));
+  const after=[actor,companionActor].map(p=>relationshipBytesOf(world,p.execution.field4b64));
+  const relationsAfter=[actor,companionActor].map(p=>relationsOf(heap,p.execution.field4b64)),changes=relationsAfter.map((r,i)=>Object.keys({...r,...relationsBefore[i]}).filter(k=>r[k]!==relationsBefore[i][k]).map(k=>`${k}:${relationsBefore[i][k]}->${r[k]}`));
+  context.diagnostic(JSON.stringify({gates:gates.filter(g=>g.steps.length),changes}));
+  context.diagnostic(JSON.stringify({romance,courtship:[actor,companionActor].map(p=>p.execution.field4b64.field5bbd0),savedRelationshipsChanged:after.map((b,i)=>b.length!==before[i].length||b.some((x,j)=>x!==before[i][j]))}));
+  const reached=rig.romance.find(r=>r.updates.length>0&&[actor,companionActor].every(p=>r.after.get(p)[0]===80));
+  assert.ok(reached,'a romance passes every +59c gate: energy and fullness of both cats become 80');
+  assert.ok([actor,companionActor].every(p=>reached.after.get(p)[1]===80));
+  assert.ok(reached.draws.some(d=>d<40)&&reached.draws.some(d=>d<35),'after both romance rolls pass');
+  // The passing call reads every gate and ends with the four trait setters (+730: energy and fullness of both).
+  const passed=gates.find(g=>g.steps.filter(x=>/\+730\(/.test(x)).length>=4&&g.steps.some(x=>/\+598\(/.test(x)));
+  assert.ok(passed,'one +59c call passes every gate');
+  for(const slot of['760','48c','574','578','58c','594','590','598'])assert.ok(passed.steps.some(x=>x.includes(`+${slot}`)),`+${slot} is read`);
+ }finally{world.getNativePetPeerRelationshipUpdateStackBytes=frame;rig.restore();delete world.invokeNativePeerRelationshipUpdateVirtual;}
 },{launchDay:LAUNCH_DAY,familyMode:2,companionName:'Jeep'}));

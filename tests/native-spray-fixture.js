@@ -72,7 +72,9 @@ export async function sprayRig(owners,name,{inCase=false}={}){
  const placed=createNativeHostToyInitialization(world).initialize(area,ansi(name),0,{field0:480,field4:380});
  assert.equal(nativeFamilyRoomToyKind(placed.execution.field0),'spra');assert.ok(scene().includes(placed),`${name} is placed in the Family Room`);
  for(let i=0;i<20;i++)step(`land${i}`,{x:100,y:100},false);
+ // A pet passing over the bottle can take the press; release and press again.
  const count=kase.field3dcc;point=centre(placed);step('pick',point,true);
+ for(let i=0;i<40&&placed.execution.field3c38!==cursor;i++){step(`pickUp${i}`,point,false);step(`pick${i}`,point=centre(placed),true);}
  assert.equal(placed.execution.field3c38,cursor,`${name} is picked up with a press`);
  const target=cell(0);for(let i=1;i<=8;i++){point={x:point.x+Math.trunc((target.x-point.x)/(9-i)),y:point.y+Math.trunc((target.y-point.y)/(9-i))};step(`toCase${i}`,point,true);}
  shell.flag2db=1;step('store',target,false);shell.flag2db=0;step('stored',target,false);

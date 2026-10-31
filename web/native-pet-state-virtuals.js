@@ -6,7 +6,7 @@ import { createNativePetStartupWorldReferences } from './native-pet-startup-worl
 import { createNativeReferenceLink } from './native-reference-link.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 import { isNativeBreedStateVtable } from './native-breed-construction.js';
-import { isNativeBreedVtable } from './native-breed-startup-values.js';
+import { isNativeBreedVtable, getNativeBreedVtableEvidence } from './native-breed-startup-values.js';
 import { NATIVE_UTILITY_SPRITE_VTABLES } from './native-pet-utility-sprites.js';
 import { createNativeFudgerSetup } from './native-fudger-setup.js';
 import { createNativeFudgerControls } from './native-fudger-controls.js';
@@ -18,6 +18,7 @@ import { createNativeGoalTargetTypes } from './native-goal-target-types.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeActorStorage } from './native-actor-storage.js';
 import {createNativeTraitMapping} from './native-trait-mapping.js';
+import {createNativeBreedFriendlyExpression} from './native-breed-friendly-expression.js';
 
 // Captured native Pet vtable slots reached by state3. Receiver fields are read
 // live, but dispatch never rereads the already captured virtual table.
@@ -29,8 +30,13 @@ export function createNativePetStateVirtuals(world) {
     return result;
   };
   const known = table => isNativeBreedVtable(table) || [0x5b7e28, 0x5b88c0, 0x5b92d8].includes(table?.address);
+  // A missing route names its slot and captured table; page errors carry no stack.
+  const unknown = (owner, table, slot, args) => {
+    if (typeof world?.invokeUnknownNativePetStateVirtual !== 'function') throw new Error(`Native pet state virtuals require invokeUnknownNativePetStateVirtual for Pet +${(slot >>> 0).toString(16)} on table ${getNativeBreedVtableEvidence(table)?.name ?? `${table?.module ? 'module rva ' : ''}${((table?.address ?? table?.rva ?? 0) >>> 0).toString(16)}`}.`);
+    return call('invokeUnknownNativePetStateVirtual', owner, table, slot, ...args);
+  };
   function invoke(owner, table, slot, ...args) {
-    if (!known(table)&&!(table===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x348,0x350].includes(slot))) return call('invokeUnknownNativePetStateVirtual', owner, table, slot, ...args);
+    if (!known(table)&&!(table===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x348,0x350].includes(slot))) return unknown(owner, table, slot, args);
     const s = owner.execution;
     switch (slot) {
       case 0x410: return createNativeTraitMapping(owner,world).map(...args);
@@ -56,6 +62,8 @@ export function createNativePetStateVirtuals(world) {
         return;
       }
       case 0x3b8: case 0x3bc: case 0x3c0: case 0x3cc: {
+        // 29 of the 32 breed tables override +3b8 (EyesNormal 4b74d0) with their own body.
+        if(slot===0x3b8&&isNativeBreedVtable(table))return createNativeBreedFriendlyExpression(world).invoke(owner,table,slot);
         const controls=createNativeFudgerControls(owner,world),eye=slot===0x3b8?20:slot===0x3bc?100:slot===0x3cc?65:0;
         controls.setAimTarget(0x6e8,eye);controls.setAimTarget(0x630,eye);
         if(slot===0x3b8||slot===0x3cc){const slant=slot===0x3b8?10:20;controls.setAimTarget(0x858,slant);controls.setAimTarget(0x7a0,slant);}
@@ -97,6 +105,7 @@ export function createNativePetStateVirtuals(world) {
       }
       case 0x350: return createNativePetStartupWorldReferences(world).shelfHere();
       case 0xdc: return createNativePetStateGaze(owner, world).setGaze(...args);
+      case 0x68c: return invoke(owner, s.field0, 0xdc, 1, args[0], 0, 2500, 1); //4f4270, EyeTrackSprite1
       case 0x3ac: { //4b7480, LookForward
         invoke(owner,s.field0,0xdc,0,null,0,2500,0);
         const controls=createNativeFudgerControls(owner,world);
@@ -116,7 +125,7 @@ export function createNativePetStateVirtuals(world) {
         Object.defineProperty(alias, 'value', { get: () => output.field0, set: value => { output.field0 = value; } });
         return createNativeFrameUpdate(owner, world).popPetScript(alias);
       }
-      default: return call('invokeUnknownNativePetStateVirtual', owner, table, slot, ...args);
+      default: return unknown(owner, table, slot, args);
     }
   }
   function target(owner, slot, ...args) {

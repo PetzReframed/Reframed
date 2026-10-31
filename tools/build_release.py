@@ -12,12 +12,12 @@ the build fails instead of emitting a partially transformed copy.
 
 Passes (see release_passes below):
 
-record-accessors  native-actor-storage.js. Every record field accessor was a
-    closure made by one function literal, so all of them shared one feedback
-    vector: the receiver's state lookup saw every record shape in the program
-    and was megamorphic. The release copy gives each canonical field name that
-    appears in web/ its own getter and setter literal, containing the bodies
-    of stateOf, access and read/write with the offset and flag as constants
+record-accessors  native-actor-storage.js. Every record field accessor is a
+    closure made by one of two function literals (byte names and the rest),
+    so they share a feedback vector: the receiver's state lookup sees every
+    record shape in the program and is megamorphic. The release copy gives
+    each canonical field name that appears in web/ its own getter and setter
+    literal, with the same body and the offset and flag as constants
     (flag names are bytes, so their width needs no layout lookup). Every check
     stays: receiver state, owner lifetime, layout width and range, live
     pointer-slot membership and pointer promotion, in the source order.
@@ -107,15 +107,7 @@ def accessor_table(names: list[tuple[str, int, bool]]) -> str:
             "const RELEASE_FIELD_ACCESSORS = new Map([\n" + ",\n".join(rows) + "]);\n")
 
 
-# read()'s pointer branch as a function of its own, called by the generated getters.
-READ_POINTER = """  if (s.pointers.has(absolute)) {
-    // Base allocation of an unmodified heap: the access check already
-    // established a live owner; misaligned or out-of-range words and replaced
-    // readPointer methods take the heap's public path.
-    const base = s.base;
-    if (base && s.memory.readPointer === base.readPointer && !(absolute & 3) && !(typedOffset.call(s.backing) & 3) && absolute + 4 <= typedLength.call(s.backing)) return base.resolvePointer(s.data.getUint32(absolute, true));
-    return s.memory.readPointer(s.backing, absolute);
-  }"""
+# The source's pointer-slot read, which the generated getters call.
 READ_POINTER_SLOT = """function readPointerSlot(s, absolute) {
   const base = s.base;
   if (base && s.memory.readPointer === base.readPointer && !(absolute & 3) && !(typedOffset.call(s.backing) & 3) && absolute + 4 <= typedLength.call(s.backing)) return base.resolvePointer(s.data.getUint32(absolute, true));
@@ -124,8 +116,7 @@ READ_POINTER_SLOT = """function readPointerSlot(s, absolute) {
 """
 
 
-DEFINE_ACCESSOR = """  Object.defineProperty(fieldLinks[fieldLink], property, { configurable: true, enumerable: false,
-    get() { const s = stateOf(this); return read(s, relative, access(s, property, relative, flag)); },"""
+DEFINE_ACCESSOR = """  Object.defineProperty(fieldLinks[fieldLink], property, flag ? byteAccessor(property, relative) : fieldAccessor(property, relative));"""
 DEFINE_ACCESSOR_RELEASE = """  const generated = RELEASE_FIELD_ACCESSORS.get(property);
   if (generated !== undefined && generated.relative === relative && generated.flag === flag) {
     Object.defineProperty(fieldLinks[fieldLink], property, { configurable: true, enumerable: false, get: generated.get, set: generated.set });
@@ -166,9 +157,9 @@ def pass_record_accessors(files: dict[str, str]) -> None:
     where = "native-actor-storage.js"
     text = files[where]
     text = replace_once(text, DEFINE_ACCESSOR, DEFINE_ACCESSOR_RELEASE, where)
-    text = replace_once(text, DEFINE_ACCESSOR_HEAD, accessor_table(field_names(files)) + READ_POINTER_SLOT + DEFINE_ACCESSOR_HEAD, where)
-    if text.count(READ_POINTER) != 1:
-        raise BuildError(f"{where}: read() pointer branch changed; update READ_POINTER")
+    if text.count(READ_POINTER_SLOT) != 1:
+        raise BuildError(f"{where}: readPointerSlot changed; update READ_POINTER_SLOT")
+    text = replace_once(text, DEFINE_ACCESSOR_HEAD, accessor_table(field_names(files)) + DEFINE_ACCESSOR_HEAD, where)
     files[where] = text
 
 

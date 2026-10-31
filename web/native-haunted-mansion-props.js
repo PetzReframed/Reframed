@@ -186,6 +186,7 @@ export function createNativeHauntedMansionProps(world){
   if(slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args);
   if(slot===0x28)return {field0:s.field140,field4:s.field144,field8:s.field148,fieldc:s.field14c};
   if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
+  if(slot===0x34){const out=args[0];out.field0=(((s.field148+s.field140)|0)/2)|0;out.field4=(((s.field14c+s.field144)|0)/2)|0;return out;} //XSprite::GetDrawPoint 48d490 (every class's +34 thunk 10004766): AlpoSprite physics asks it of a prop off the screen
   // The hands and the clock keep AlpoSprite's defaults (+3665..+366a all 1), so the input phase asks these.
   if(slot===0x21c)return s.field3c38;
   if(slot===0x1d0)return !nil(s.field3c38)&&nil(s.field3c48)?1:0;

@@ -53,13 +53,14 @@ export function createNativeArabiaVaseLid(world){
  function scratch(actor,n,body){const h=nativeRuntimeMemoryFor(actor),b=call('getNativeArabiaVaseLidStackBytes',actor,n);if(!(b instanceof Uint8Array)||b.length!==n)fail(`${n} automatic bytes`);const raw=h.registerStackStorage(b);try{const result=body(h,raw);h.releaseStackStorage(raw);return result;}catch(e){if(Number.isInteger(e?.nativeCode))h.releaseStackStorage(raw);throw e;}}
  function localWorld(){return new Proxy(world,{get(target,key){if(Reflect.get(target,key)!==undefined)return Reflect.get(target,key);if(key==='isAlpoInitializationPet')return()=>false;if(key==='getAlpoInitializationId')return()=>0xd1;if(key==='invokeNativeToySceneVirtual')return(a,t,slot,...args)=>invoke(a,t,slot,...args);return undefined;}});}
  // Arabia 100012e0 inline: EXE ctor 58b2b0(argument, virtualBase 1), then the module tables.
+ // MG_ScarabCrunchy 5926a0 constructs plain EXE lids (module null: no module tables).
  function construct(raw,module,argument){
-  const t=nativeArabiaVaseLidTables(module),e=NATIVE_STATIC_VASE_LID_TABLES,actor=nativeArabiaVaseLidView(raw),s=actor.execution,head=s.field3c68;
+  const t=module===null?null:nativeArabiaVaseLidTables(module),e=NATIVE_STATIC_VASE_LID_TABLES,actor=nativeArabiaVaseLidView(raw),s=actor.execution,head=s.field3c68;
   s.field130=e.vb;s.field3434=e.hostVb;head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;head.field8=head;head.field4=head;head.field0=NATIVE_ALPO_CONSTRUCTION_VTABLES.linkHead;
   try{createNativeAlpoConstruction(actor,world).construct(0);}catch(error){if(Number.isInteger(error?.nativeCode))createNativeReferenceHeadDestruction(world).destroy(head);throw error;}
   s.field0=e.root;s.field3430.field0=e.host;s.field364c.field0=e.sound;head.field0=e.head;
   s.field3c64=argument|0;s.flag3c60=1;for(const o of[0x3665,0x3667,0x3668,0x3669])s['flag'+o.toString(16)]=0;
-  s.field0=t.root;s.field364c.field0=t.sound;head.field0=t.head;return actor;
+  if(t){s.field0=t.root;s.field364c.field0=t.sound;head.field0=t.head;}return actor;
  }
  // Init 58b410(id, library): clone the library, InitAlpoSprite(LoadInfo(id,"Static VaseLids"),4),
  // load VaseLids.spr, Oberon::AddAlpo, Oberon::MoveAlpoToHere, +3b6c=-50000, +3b78=1.
@@ -69,11 +70,12 @@ export function createNativeArabiaVaseLid(world){
   const allocation=allocate(0x150);let strip;try{strip=use('constructNativePetz5Filmstrip',(r,l)=>films.construct(r,l),allocation,s.field4);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',allocation);throw e;}
   s.field3c24=strip;films.load(strip,'\\Art\\Sprites\\Area\\Arabia\\VaseLids.spr');
   use('registerNativeArabiaVaseLid',a=>createNativePetUtilitySprites(a,world).register(a),actor); //Oberon::AddAlpo 4cdca0
-  createNativeSceneMembership(world).addToCurrent(world.global66a810,actor,-1); //Oberon::MoveAlpoToHere 4cdec0
+  use('moveNativeArabiaVaseLidHere',a=>createNativeSceneMembership(world).addToCurrent(world.global66a810,a,-1),actor); //Oberon::MoveAlpoToHere 4cdec0
   s.field3b6c=-50000;s.flag3b78=1;});}
  // PlayAnim 58b500(i): dirty the old rect, reset the strip, push the lid's pop group, take its bounds.
  function playAnim(actor,index){actor=lid(actor);return scratch(actor,0x10,(h,raw)=>{const s=actor.execution,table=s.field0;
-  invoke(actor,table,0x48,invoke(actor,table,0x28),1); //GetDrawRect, then SetDirty(rect,1)playback.reset(s.field3c24,0);const name=NATIVE_VASE_LID_GROUPS[index];
+  invoke(actor,table,0x48,invoke(actor,table,0x28),1); //GetDrawRect, then SetDirty(rect,1)
+  playback.reset(s.field3c24,0);const name=NATIVE_VASE_LID_GROUPS[index];
   playback.selectNamed(s.field3c24,name);const rect=frames.namedRectangle(s.field3c24,createNativeHeapRecordViews(h,raw).record(0,16),name);invoke(actor,table,0x2c,rect);invoke(actor,table,0x1f8);});}
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeArabiaVaseLidVirtual!==undefined)return call('invokeNativeArabiaVaseLidVirtual',actor,table,slot,...args);

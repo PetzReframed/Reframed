@@ -79,7 +79,7 @@ export function createNativePetState9(world){
  const command7=controller=>world.commandNativeState9Device7===undefined?createNativeDeviceControl(world).command7(controller):call('commandNativeState9Device7',controller);
  const diameter=(a,ball)=>{const s=a.execution,resource=s.field3080;return world.getNativeState9BallDiameter===undefined?(Math.imul((word(resource,0x9218+Math.imul(ball,4))+word(resource,0x188+Math.imul(ball,4)))|0,s.field31f4)>>8):call('getNativeState9BallDiameter',a,resource,0x31b8,ball);};
  // The +3694 id search over the shared pet list 66a85c/66a860.
- function petById(id){const list=world.global66a85c??[],count=world.global66a860??list.length;for(let i=0;i<count;i++){const p=list[i];if(p&&((p.execution.field3694<<16)>>16)===id)return p;}return null;}
+ function petById(id){const storage=world.global66a85c??[],list=nativeRuntimeMemoryFor(storage)?.pointerWords(storage)??storage,count=world.global66a860??list.length;for(let i=0;i<count;i++){const p=list[i];if(p&&((p.execution.field3694<<16)>>16)===id)return p;}return null;}
  const motherDiffers=(a,mother)=>{const t=a.execution.field3ef4;return (nil(mother)?null:mother)!==(nil(t)?null:t);};
  function addCursorEmotion(a,id){
   const s=a.execution,heap=nativeRuntimeMemoryFor(a),raw=heap.registerStackStorage(new Uint8Array(0x50)),views=createNativeHeapRecordViews(heap,raw),links=createNativeReferenceLink(world);

@@ -1,0 +1,79 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeEditorAreaConstruction} from '../web/native-editor-area-construction.js';
+import {createNativeEditorGlobals} from '../web/native-editor-globals.js';
+import {createNativeEditorOutline} from '../web/native-editor-outline.js';
+import {createNativeEditorSave,NATIVE_EDITOR_SIGNATURE} from '../web/native-editor-save.js';
+import {createNativeEditorMenuIcon} from '../web/native-editor-menu-icon.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {createNativeMenuStrings} from '../web/native-menu-strings.js';
+import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';
+import {createNativePetSaveInput} from '../web/native-pet-save-input.js';
+import {NATIVE_RUNTIME_AREA_SIGNATURE} from '../web/native-runtime-area-file-filter.js';
+
+// Real constructed Editor Area (verified Editor.env identity and tables), real
+// Horizon outline, browser filesystem ifstream/ofstream and the recovered
+// saved-header reader1000d830 that Go To icons use to read the file back.
+const module={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'};
+const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>Buffer.from(b).toString('latin1').split('\0')[0];
+// Exact Petz 5.exe RT_STRING texts, pinned by test_native_editor_save.py.
+const STRINGS={0x1f44:'You must give your playscene a name before you can save it',0x1f45:'Name Your Playscene',0x1f46:"The name '%s' is already taken.  Do you want to overwrite this file?",0x1f47:'Duplicate Name',0x1f4c:"Your playscene '%s' has been saved.  \n\r\n\rTo use your new playscene, select it from the 'Go To' menu on the upper left corner of the supply shelf",0x1f4d:'Playscene Saved',0x204b:"Editing Playscene:  '%s'"};
+function fixture(){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),shell={field518:{},flag18:0,flag2d:1,flag2e:1,flag2b:0,field38:ansi('C:\\Petz'),field240:Uint8Array.from(Buffer.from('Player\0'.padEnd(50,'\0'),'latin1'))};
+ const fs=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Petz\\Resource','C:\\Petz\\Resource\\Area'],currentDirectory:'C:\\Petz'}),events=[],handles=new Map();let nextHandle=1;
+ const world={...heap.hostServices,...createNativeEditorGlobals(heap,module).hostServices,...fs.hostServices,updateInitGasGuage(){},getShlGlobals:()=>shell,getScriptCallbackGlobals:()=>({field4fc:3}),getNativeAreaConstructionScratch:()=>new Uint8Array(0x34),getNativeEditorConstructionStackBytes:()=>new Uint8Array(0x214),getNativeEditorStringLoadStackBytes:n=>new Uint8Array(n),readNativeEditorOption(){},global66a810:{field4c:null,field50:0},global66a094:null,global66a0c8:{field0:0,field4:0,field8:0,fieldc:0},global663238:{},global66a360:{},global658868:{},global6696c0:0,global6696c4:0,global6587d0:0};
+ Object.assign(world,{getNativeRuntimeMemory:()=>heap,getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}}),getNativeApplicationGlobals:()=>world.dialogs??=({field34:0}),
+  loadStringA:(_m,id,out,n)=>{const s=STRINGS[id]??'';out.set(ansi(s).subarray(0,n));return s.length;},
+  getNativeEditorSaveStackBytes:(_a,n)=>new Uint8Array(n).fill(0x7d),getNativeEditorStreamStackBytes:(_a,n)=>new Uint8Array(n).fill(0x7d),getNativeSmartMessageBoxStackBytes:(_a,n)=>new Uint8Array(n).fill(0x7d),getNativeEditorPageStackBytes:(_a,n)=>new Uint8Array(n).fill(0x7d),getNativePetSaveStackBytes:n=>new Uint8Array(n),getNativeEditorMenuIconStackBytes:n=>new Uint8Array(n),
+  globalAlloc:(_f,n)=>{const h={n};handles.set(h,new Uint8Array(n));events.push(['alloc',n]);return h;},globalLock:h=>handles.get(h),globalUnlock:()=>1,globalFree:h=>{handles.delete(h);events.push(['free']);},getLastError:()=>0,
+  resetNativeAlpoInputCursor:(_m,type,flag)=>events.push(['cursor',type,flag]),findNativeArea4ced30:()=>null,
+  loadNativeEditorCustomScene1000bdc0:(m,name)=>{assert.equal(m,module);events.push(['custom',text(heap.bytes(name))]);},findNativeUserAreas4bb1b0:list=>{assert.equal(list,world.global66a360);events.push(['find']);},buildNativeOberonGotoMenu408db0:menu=>{assert.equal(menu,world.global658868);events.push(['goto']);},
+  setWindowTextA:(hwnd,s)=>events.push(['title',text(heap.bytes(s))]),nextRandom:()=>{events.push(['rand']);return 3;},getTickCount:()=>5,readNativePetSaveStream:(i,o,n)=>i.read(o,n)});
+ const area=createNativeEditorAreaConstruction(world).construct(world.allocateNativePetConstruction(0x102c),module),hwnd={};heap.writePointer(area,0xf60,hwnd);
+ const raw=world.allocateNativePetConstruction(0x3ccc);heap.writePointer(area,0xcf0,raw);createNativeEditorOutline(world).construct(raw,module,area);
+ const views=createNativeHeapRecordViews(heap,area),slot=o=>{views.pointers.add(o);return views.record(o,4);};
+ return{heap,world,area,fs,events,hwnd,raw,slot,shell,api:createNativeEditorSave(world)};
+}
+function expected(f,name,id){const out=[],int=n=>{const b=Buffer.alloc(4);b.writeInt32LE(n);out.push(...b);},str=s=>{int(s.length);out.push(...Buffer.from(s,'latin1'));},byte=o=>out.push(f.heap.bytes(f.area)[o]),dword=o=>out.push(...f.heap.bytes(f.area).subarray(o,o+4));
+ out.push(0,0,0,5);str(NATIVE_EDITOR_SIGNATURE);byte(0xca4);str('');str('Player');out.push(0);str('');str(name);int(id);
+ byte(0xce4);str('');str('');dword(0xc84);dword(0xc88);byte(0xc8c);byte(0xc8d);dword(0xc90);int(0);byte(0xc80);byte(0xc81);dword(0xcec);
+ const s=createNativeActorStorage(f.heap,f.raw,'alpo').execution;int(s.field3c68);for(let i=0;i<s.field3c68*8;i++)out.push(f.heap.bytes(s.field3c64)[i]);out.push(Number(s.flag3cb4)&255);
+ for(let i=0;i<6;i++)int(0);for(let i=0;i<4;i++)int(0);out.push(...f.heap.bytes(f.area).subarray(0xd74,0xd84));out.push(0);str('done');return Uint8Array.from(out);}
+function drive(task,answers){const intents=[];let step=task.next();while(!step.done){intents.push(step.value);step=task.next(answers.shift());}return{intents,result:step.value};}
+
+test('module signature, file name parts and invalid set are the original Editor.env data',()=>{assert.equal(NATIVE_EDITOR_SIGNATURE,NATIVE_RUNTIME_AREA_SIGNATURE);const f=fixture();assert.equal(text(f.heap.bytes(f.heap.readPointer(f.area,0xfb0))),'\\/:*?"<>|');});
+
+test('empty scene stream is byte-exact, draws its id once and leaves allocations balanced',()=>{const f=fixture();createNativeMenuStrings(f.world).assignText(f.slot(0xdbc),ansi('Test'));const before=f.heap.diagnostics().heapAllocations,out=f.api.outputStream();f.api.stream(f.area,out,0);
+ const id=Math.imul(Math.imul(3,3),5);assert.deepEqual(Array.from(f.heap.bytes(out.storage).subarray(0,out.length)),Array.from(expected(f,'Test',id)));assert.equal(f.events.filter(e=>e[0]==='rand').length,2);
+ // The author default is the only owned change; the stream storage is the caller's.
+ out.release();assert.equal(f.heap.diagnostics().heapAllocations,before);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ const again=f.api.outputStream();f.api.stream(f.area,again,0);assert.equal(f.events.filter(e=>e[0]==='rand').length,2);again.release();});
+
+test('saved header reads back through the recovered1000d830 reader and stream signature check',()=>{const f=fixture();createNativeMenuStrings(f.world).assignText(f.slot(0xdbc),ansi('Garden Path'));f.heap.bytes(f.area)[0xca4]=1;createNativeMenuStrings(f.world).assignText(f.slot(0xca8),ansi('A sunny lawn'));const out=f.api.outputStream();f.api.stream(f.area,out,0);const bytes=f.heap.bytes(out.storage).slice(0,out.length);out.release();
+ const icon=createNativeEditorMenuIcon(f.world);f.world.getNativeEditorMenuIconStackBytes=n=>new Uint8Array(n);assert.equal(icon.valid(f.heap,createNativePetSaveInput(bytes)),true);
+ const record=f.world.allocateNativePetConstruction(0x38);f.heap.bytes(record).fill(0);const v=createNativeHeapRecordViews(f.heap,record);for(const o of[0,8,12,16])v.pointers.add(o);for(const o of[0,8,12,16])createNativeMenuStrings(f.world).assignText(v.record(o,4),ansi(''));
+ icon.header(record,createNativePetSaveInput(bytes),null);const r=o=>text(f.heap.bytes(f.heap.readPointer(record,o)));
+ assert.equal(f.heap.bytes(record)[4],1);assert.equal(r(12),'Player');assert.equal(r(8),'A sunny lawn');assert.equal(r(16),'Garden Path');assert.equal(new DataView(f.heap.bytes(record).buffer,f.heap.bytes(record).byteOffset).getInt32(0x34,true),45);});
+
+test('final-page Save writes the playscene file, registers it and reports the original messages',()=>{const f=fixture();f.area.fielddd4=20;f.world.readNativeEditorDialogString491360=(out,hwnd,id)=>{assert.equal(hwnd,f.hwnd);assert.equal(id,0x4f5);createNativeMenuStrings(f.world).assignText(out,ansi('My Scene'));};
+ const before=f.heap.diagnostics().heapAllocations,{intents,result}=drive(f.api.saveTask(f.area),[1]);assert.equal(result,1);
+ assert.deepEqual(intents.map(i=>[i.kind,text(i.title),text(i.message),i.flags,i.parent]),[['message-box','Playscene Saved',STRINGS[0x1f4c].replace('%s','My Scene'),0x2000,null]]);
+ const file=f.fs.hostServices.constructNativePetSaveFileInput(ansi('C:\\Petz\\Resource\\Area\\My Scene.env'),0xa1,f.fs.hostServices.getNativePetSaveFileOpenProtection(),1);assert.notEqual(file.fileDescriptor,-1);
+ f.area.flagce4=0;const want=expected(f,'My Scene',45);f.area.flagce4=1;const got=new Uint8Array(want.length+1);file.read(got,want.length+1);assert.deepEqual(Array.from(got.subarray(0,want.length)),Array.from(want));assert.equal(file.failed,true);
+ assert.deepEqual(f.events.filter(e=>!['alloc','free','rand'].includes(e[0])),[['cursor',-0x63,0],['custom','My Scene'],['find'],['goto'],['title',"Editing Playscene:  'My Scene'"],['cursor',0,0]]);
+ assert.deepEqual(f.events.filter(e=>e[0]==='alloc'),[['alloc',50000]]);assert.equal(f.events.filter(e=>e[0]==='free').length,1);
+ assert.equal(f.area.flagce4,1);assert.equal(f.world.dialogs.field34,1);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ // Name and author replace the Area's empty CStrings; the stream copy is released (bug-fix record).
+ assert.equal(f.heap.diagnostics().heapAllocations,before);});
+
+test('empty final-page name stops at the original warning before any file work',()=>{const f=fixture();f.area.fielddd4=20;f.world.readNativeEditorDialogString491360=()=>{};const {intents,result}=drive(f.api.saveTask(f.area),[1]);assert.equal(result,0);assert.deepEqual(intents.map(i=>[text(i.message),i.flags]),[[STRINGS[0x1f44],0x2030]]);assert.deepEqual(f.events,[]);assert.equal(f.fs.fileExists('C:\\Petz\\Resource\\Area\\.env'),false);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});});
+
+test('a different saved id asks before overwriting; No leaves the existing file untouched',()=>{const f=fixture();f.area.fielddd4=20;f.world.readNativeEditorDialogString491360=(out)=>createNativeMenuStrings(f.world).assignText(out,ansi('Beach Day'));assert.equal(drive(f.api.saveTask(f.area),[1]).result,1);
+ const path='C:\\Petz\\Resource\\Area\\Beach Day.env',first=f.fs.hostServices.constructNativePetSaveFileInput(ansi(path),0xa1,f.fs.hostServices.getNativePetSaveFileOpenProtection(),1),size=f.events.length;void first;
+ new DataView(f.heap.bytes(f.area).buffer,f.heap.bytes(f.area).byteOffset).setInt32(0xcd4,99,true);f.area.flagc8c=1;
+ const {intents,result}=drive(f.api.saveTask(f.area),[7]);assert.equal(result,0);assert.deepEqual(intents.map(i=>[text(i.message),i.flags]),[[STRINGS[0x1f46].replace('%s','Beach Day'),0x2004]]);
+ assert.deepEqual(f.events.slice(size).filter(e=>!['alloc','free'].includes(e[0])),[['cursor',-0x63,0],['cursor',0,0]]);
+ const again=drive(f.api.saveTask(f.area),[6,1]);assert.equal(again.result,1);assert.deepEqual(again.intents.map(i=>text(i.message)),[STRINGS[0x1f46],STRINGS[0x1f4c]].map(x=>x.replace('%s','Beach Day')));assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});});
+
+test('object rows without a recovered StreamOut owner stay explicit boundaries',()=>{const f=fixture();createNativeMenuStrings(f.world).assignText(f.slot(0xdbc),ansi('X'));const h=f.heap,list=f.world.allocateNativePetConstruction(4);h.writePointer(list,0,{});h.writePointer(f.area,0xd0c,list);new DataView(h.bytes(f.area).buffer,h.bytes(f.area).byteOffset).setInt32(0xd10,1,true);
+ const out=f.api.outputStream();assert.throws(()=>f.api.stream(f.area,out,0),/streamNativeEditorAreaRow1000cee4/);});

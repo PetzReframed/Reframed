@@ -183,6 +183,9 @@ class HauntedMansionAreaEvidence(unittest.TestCase):
         self.assertEqual(self.resolve(0x6ce0, 8), 0x4a7670)  # the clock's Host keeps AlpoSprite::RunUpdate
         for kind in ['clock', 'pendulum', 'eyes', 'bat']:  # Draw stays AlpoSprite::Draw
             self.assertEqual(self.resolve(CLASSES[kind][0], 0x74), 0x4ac7e0, kind)
+        for kind, (root, *_rest) in CLASSES.items():  # +34 is XSprite::GetDrawPoint (thunk 10004766); physics asks it of an off-screen prop
+            self.assertEqual(self.word(root + 0x34), 0x10004766, kind)
+            self.assertEqual(self.resolve(root, 0x34), 0x48d490, kind)
         inits = {0x2970: ('HauntedClockMinuteHand', 'HauntedClock_MinuteHand.spr', 'minutehandanim', '0xffff63c0', ['mov eax, 0x55', 'mov ecx, 0x32f']),
                  0x25c0: ('HauntedClockHourHand', 'HauntedClock_HourHand.spr', '1still', '0xffff63c0', []),
                  0x2140: ('HauntedClockPendulum', 'HauntedClock_Pendulum.spr', 'pendulumstill', '0xffff63c0', ['mov eax, 0xc3', 'mov ecx, 0x326']),

@@ -182,3 +182,12 @@ test('Pet+544 528820 clamps an offscreen pet point inside the 50-pixel inset and
  r=run({field0:600,field4:100,field8:700,fieldc:200},0x100);assert.deepEqual([r.result,r.calls],[1,[0x328,0x47c,0x318]]);
  r=run({field0:600,field4:100,field8:700,fieldc:200},1);assert.deepEqual([r.result,r.calls,r.out],[0,[0x328,0x47c],{field0:-1,field4:-1}]);
 });
+
+// DoLocomoteHeadTracking 5299e0 (529a3f): a pet carrying a sprite (+3ef4) calls +68c(0), a NULL
+// target, so SetGaze takes its clearing branch.
+test('head tracking for a carrying pet passes a NULL target to +68c',()=>{
+ const f=fixture();f.actor.execution.field3ef4={};const original=f.world.invokeUnknownNativePetLocomotionVirtual;
+ f.world.invokeUnknownNativePetLocomotionVirtual=(a,t,s,...args)=>s===0x414?50:original(a,t,s,...args);
+ f.api.invoke(f.actor,table,0x56c,301);
+ assert.deepEqual(f.events.at(-1),[0x68c,null]);
+});

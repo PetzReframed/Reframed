@@ -1,0 +1,106 @@
+import {nativeUnixTime} from './browser-system-time.js';
+import {NATIVE_RUNTIME_AREA_SIGNATURE} from './native-runtime-area-file-filter.js';
+// Browser-saved Editor playscenes (C:\Petz\Resource\Area\<name>.env), kept
+// apart from the native pet store. Each record holds one file's current bytes,
+// SHA-256 content ID and signed 32-bit file times; ordinals keep the order the
+// virtual directory lists them in. A commit replaces a record only while it
+// still names the content its writer started from, so two tabs cannot silently
+// overwrite each other's newer copy; a failed or conflicting commit keeps the
+// prior record. The ZIP backup uses the file library's container
+// (browser-file-backup.js), loaded only when a backup is made or restored.
+export const BROWSER_PLAYSCENE_DATABASE='petz-native.playscenes.v1';
+export const BROWSER_PLAYSCENE_DIRECTORY='C:\\Petz\\Resource\\Area';
+export const BROWSER_PLAYSCENE_MAX_BYTES=64*1024*1024;
+export const BROWSER_PLAYSCENE_BACKUP_FORMAT='petz-playscenes',BROWSER_PLAYSCENE_BACKUP_VERSION=1;
+const STORE='files',PREFIX='Resource\\Area\\';
+const ansi=new Map(Array.from({length:256},(_,n)=>[new TextDecoder('windows-1252').decode(Uint8Array.of(n)),n]));
+const nativeName=name=>Array.from(name,c=>String.fromCharCode(ansi.get(c))).join('');
+const hash=id=>typeof id==='string'&&/^[0-9a-f]{64}$/.test(id);
+const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+function filename(name){if(typeof name!=='string'||name.length>240||!/^.+\.env$/i.test(name)||/[\x00-\x1f\\/:*?"<>|]/.test(name)||[...name].some(c=>!ansi.has(c)))throw Error('Playscene storage requires a bounded ANSI .env filename.');return name.toLowerCase();}
+function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw Error('Playscene storage requires explicit signed32-bit file times.');return{mtime:stat.mtime,ctime:stat.ctime};}
+// UserAreaFindFiles::Accept 4bb290 lists a file as a playscene only when it
+// begins with 0x05000000 and the Playscene Editor signature string.
+function playscene(bytes){const sig=NATIVE_RUNTIME_AREA_SIGNATURE;if(!(bytes instanceof Uint8Array)||bytes.length<8+sig.length||bytes.length>BROWSER_PLAYSCENE_MAX_BYTES)throw Error('Playscene storage requires a saved Editor playscene of at most 64 MiB.');const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);if(d.getUint32(0,true)!==0x05000000||d.getInt32(4,true)!==sig.length||[...sig].some((c,i)=>bytes[8+i]!==c.charCodeAt(0)))throw Error('Playscene storage requires a saved Editor playscene.');}
+function record(row){if(!row||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||filename(row.name)!==row.key||!hash(row.id))throw Error('Invalid playscene storage record.');return{ordinal:row.ordinal,key:row.key,name:row.name,id:row.id,stat:timestamps(row.stat),path:BROWSER_PLAYSCENE_DIRECTORY+'\\'+nativeName(row.name)};}
+async function verified(row){const entry=record(row);playscene(row.bytes);if(await digest(row.bytes)!==entry.id)throw Error('Stored playscene checksum mismatch.');return{...entry,bytes:row.bytes.slice()};}
+const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
+// A backup names each file by its game-relative path; only one Resource\Area
+// component is accepted, so no entry can leave the playscene folder.
+function backupName(path){const name=typeof path==='string'&&path.startsWith(PREFIX)?path.slice(PREFIX.length):null;try{filename(name);}catch{throw Error('Playscene backup paths must be Resource\\Area\\<name>.env.');}return name;}
+export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_DATABASE,indexedDB=globalThis.indexedDB}={}){
+ if(!indexedDB||typeof name!=='string'||!name)throw Error('Playscene storage requires IndexedDB and a database name.');
+ const db=await new Promise((resolve,reject)=>{const request=indexedDB.open(name,1);let failed=false;
+  const fail=e=>{failed=true;reject(e);};request.onblocked=()=>fail(Error('Playscene storage is blocked by another tab.'));request.onerror=()=>fail(request.error);
+  request.onupgradeneeded=()=>{if(failed){request.transaction.abort();return;}request.result.createObjectStore(STORE,{keyPath:'ordinal',autoIncrement:true}).createIndex('key','key',{unique:true});};
+  request.onsuccess=()=>{if(failed)request.result.close();else resolve(request.result);};
+ });
+ let closed=false;const active=new Set();
+ function transaction(mode,work){if(closed)return Promise.reject(Error('Playscene storage is closed.'));return new Promise((resolve,reject)=>{
+  let tx;try{tx=db.transaction(STORE,mode);}catch(e){reject(e);return;}active.add(tx);let result,failure;
+  const abort=e=>{failure=e;try{tx.abort();}catch(cause){if(cause.name!=='InvalidStateError')throw cause;}};
+  const observe=(request,fn)=>{request.onsuccess=()=>{try{fn(request.result);}catch(e){abort(e);}};};
+  tx.oncomplete=()=>{active.delete(tx);resolve(result);};tx.onabort=()=>{active.delete(tx);reject(failure??tx.error??Error('Playscene storage transaction aborted.'));};tx.onerror=()=>{};
+  try{work(tx.objectStore(STORE),v=>{result=v;},observe);}catch(e){abort(e);}
+ });}
+ function close(){if(closed)return;closed=true;for(const tx of active){try{tx.abort();}catch(e){if(e.name!=='InvalidStateError')throw e;}}db.close();}
+ db.onversionchange=close;
+ const rows=()=>transaction('readonly',(store,done,observe)=>observe(store.getAll(),done));
+ async function loadFiles(){return Promise.all((await rows()).map(verified));}
+ async function commit({name,bytes,stat,expectedId}){
+  if(closed)throw Error('Playscene storage is closed.');
+  const key=filename(name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Playscene commit requires its expected prior content ID.');playscene(bytes);
+  const owned=bytes.slice(),id=await digest(owned);
+  return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),previous=>{
+   const old=previous===undefined?null:record(previous);if((old?.id??null)!==expectedId)throw Error('Playscene save conflicts with a newer browser copy.');
+   const next={key,name,id,bytes:owned,stat:times};if(old)next.ordinal=old.ordinal;
+   observe(store.put(next),ordinal=>done(record({...next,ordinal})));
+  }));
+ }
+ async function exportBackup(){
+  const [{encodeFileBackup},files]=await Promise.all([import('./browser-file-backup.js'),loadFiles()]),contents=new Map();
+  for(const file of files)contents.set(file.id,file.bytes);
+  const manifest={format:BROWSER_PLAYSCENE_BACKUP_FORMAT,version:BROWSER_PLAYSCENE_BACKUP_VERSION,playscenes:files.map(f=>({id:f.id,path:PREFIX+f.name,size:f.bytes.length,ctime:f.stat.ctime,mtime:f.stat.mtime}))};
+  const zip=encodeFileBackup(manifest,[...contents].map(([id,bytes])=>({id,bytes})));
+  return new File([zip],'petz-playscenes.zip',{type:'application/zip',lastModified:0});
+ }
+ // Restore validates the whole archive first, then adds every new filename in
+ // one transaction. A stored file with the same name and other content is kept.
+ async function restoreBackup(file){
+  if(closed)throw Error('Playscene storage is closed.');
+  const {decodeFileBackup}=await import('./browser-file-backup.js'),{manifest,files}=await decodeFileBackup(file);
+  if(!exactKeys(manifest,['format','version','playscenes'])||manifest.format!==BROWSER_PLAYSCENE_BACKUP_FORMAT||manifest.version!==BROWSER_PLAYSCENE_BACKUP_VERSION||!Array.isArray(manifest.playscenes))throw Error('Unsupported or malformed playscene backup manifest.');
+  const entries=[],keys=new Set(),used=new Set();
+  for(const entry of manifest.playscenes){
+   if(!exactKeys(entry,['id','path','size','ctime','mtime'])||!hash(entry.id)||!files.has(entry.id))throw Error('Playscene backup has missing or malformed entries.');
+   const name=backupName(entry.path),key=filename(name),bytes=files.get(entry.id);if(keys.has(key))throw Error('Playscene backup has duplicate filenames.');keys.add(key);used.add(entry.id);
+   if(bytes.length!==entry.size)throw Error('Playscene backup size mismatch.');playscene(bytes);if(await digest(bytes)!==entry.id)throw Error('Playscene backup checksum mismatch.');
+   entries.push({key,name,id:entry.id,bytes:bytes.slice(),stat:timestamps(entry)});
+  }
+  if(used.size!==files.size)throw Error('Playscene backup has extra file entries.');
+  return transaction('readwrite',(store,done,observe)=>{let index=0,imported=0,duplicates=0,kept=0;
+   const next=()=>{if(index===entries.length){done({imported,duplicates,kept,total:entries.length});return;}const entry=entries[index++];
+    observe(store.index('key').get(entry.key),previous=>{if(previous===undefined){store.put(entry);imported++;}else if(record(previous).id===entry.id)duplicates++;else kept++;next();});};
+   next();
+  });
+ }
+ return{loadFiles,commit,exportBackup,restoreBackup,close};
+}
+// Startup restore and the Editor's ofstream close. Stored playscenes enter the
+// virtual Resource\Area folder before native startup, after the shipped
+// modules. A shipped module is never replaced: the Editor's save refuses to
+// overwrite a file without a playscene header (10010550, answer 7). Closing a
+// binary ofstream on Resource\Area\<name>.env commits its bytes; commits run in
+// close order and settled() resolves once they have completed.
+export async function createBrowserNativePlayscenePersistence({store,filesystem,now=Date.now,onFailure=null}){
+ const heads=new Map();
+ for(const file of await store.loadFiles()){if(filesystem.fileExists(file.path))continue;if(!filesystem.directoryExists(BROWSER_PLAYSCENE_DIRECTORY)&&!filesystem.createDirectory(BROWSER_PLAYSCENE_DIRECTORY))throw Error('Playscene restore requires its folder.');filesystem.mountFile(file);heads.set(file.key,file);}
+ const pattern=/^C:\\Petz\\Resource\\Area\\([^\\]+\.env)$/i;let queue=Promise.resolve(),failure=null;
+ function closed({path,bytes}){const match=pattern.exec(path);if(!match)return;
+  const name=new TextDecoder('windows-1252').decode(Uint8Array.from(match[1],c=>c.charCodeAt(0))),key=name.toLowerCase(),seconds=nativeUnixTime(now());
+  queue=queue.then(async()=>{if(failure)return;const prior=heads.get(key);heads.set(key,await store.commit({name,bytes,stat:{ctime:prior?.stat.ctime??seconds,mtime:seconds},expectedId:prior?.id??null}));})
+   .catch(error=>{failure=error;if(typeof onFailure==='function')onFailure(error);});
+ }
+ async function settled(){await queue;if(failure)throw failure;}
+ return{closed,settled};
+}

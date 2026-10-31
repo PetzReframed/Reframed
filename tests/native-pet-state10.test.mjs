@@ -34,7 +34,7 @@ function fixture({returns={},draws=[],shell:shellFields={}}={}){
    if(slot===0x72c)return 50;
    if(slot===0x3e4)return returns.door??0;
    return returns[slot]??0;}};
- return{actor,s,world,events,states,api:createNativePetState10(world)};
+ return{actor,s,world,events,states,heap,api:createNativePetState10(world)};
 }
 
 test('a pet dropped by the Door goes out through it (State 13)',()=>{
@@ -69,4 +69,42 @@ test('exit restores the drop fields',()=>{
  const f=fixture();f.s.field3e80=100;f.s.flag4915=1;
  f.api.execute(f.actor,0,1);
  assert.equal(f.s.field3e80,0);assert.equal(f.s.flag4915,0);assert.equal(f.s.field3b6c,0x32);assert.ok(f.events.some(e=>e[0]===0x600));
+});
+
+// 509108: a mother (+4900 GetDependentID) outside the Nursery finds her newborn
+// in the shared pet list 66a85c/66a860 (4d32b0); the list is native pointer storage.
+test('a mother dropped away from her newborn outside the Nursery looks it up in the native pet list and goes to it (goal 34)',()=>{
+ const f=fixture();
+ const newborn=createNativeActorStorage(f.heap,f.heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');newborn.execution.field0={address:0x5b7e28};newborn.execution.field3694=55;newborn.field130={field4:0};
+ const empty=createNativeActorStorage(f.heap,f.heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');empty.field130={field4:0};f.world.global66acf8=empty;
+ const owned=new Map([newborn,empty].map(a=>{const h={};h.field4=h;h.field8=h;return[a,h];})),heads=f.world.resolveReferenceLinkHead;f.world.resolveReferenceLinkHead=(a,...rest)=>owned.get(a)??heads(a,...rest);
+ const registry=f.heap.hostServices.allocateNativePetConstruction(8);f.heap.writePointer(registry,0,newborn);f.heap.writePointer(registry,4,f.actor);
+ f.world.global66a85c=registry;f.world.global66a860=2;f.s.field4900=55;f.s.field3ef4=null;
+ const added=[];f.world.invokeNativeState10ManagerVirtual=(a,m,t,slot,...args)=>{if(slot===0x10)added.push([a===f.actor?'mother':'other',args[0].field4,args[0].field38,args[0].field8.fieldc===empty?'Empty':'other',args[0].field18.fieldc===newborn?'newborn':'other']);return slot===0xc?m.field14[0]:undefined;};
+ let calls=0;const base=f.world.invokeNativeState10Virtual;f.world.invokeNativeState10Virtual=(a,t,slot,...args)=>{if(slot===0x318){calls++;const out=args[0];out.field0=args[1]===newborn?600:200;out.field4=300;return out;}return base(a,t,slot,...args);};
+ f.api.execute(f.actor,1,0);
+ assert.ok(calls>=2,'the distance compares the newborn and the mother');
+ // GoalToken 51a460 takes (first, second): 509537..509560 builds the newborn's reference first,
+ // which is the second target, then EmptySprite as the first.
+ assert.deepEqual(added,[['mother',34,99,'Empty','newborn']]);
+});
+
+// 509346: by the Door, the mother looks at the player (Pet +3b0, CharacterSprite::LookAtUser 4b7420)
+// before her goals 25 and 10; StateDropped's default dispatch reaches the ported body.
+test('StateDropped routes Pet +3b0 to LookAtUser (4b7420)',()=>{
+ const f=fixture();delete f.world.invokeNativeState10Virtual;const looks=[];
+ f.world.invokeNativePetStateVirtual=undefined;
+ const s=f.s;s.field31f8=7;s.field3240=0;s.field3230=5;
+ f.world.invokeUnknownNativeBounceDockVirtual=(a,t,slot)=>{throw Error(`unrouted 0x${slot.toString(16)}`);};
+ try{f.api.invoke(f.actor,s.field0,0x3b0);}catch(error){looks.push(error.message);}
+ assert.deepEqual(looks.filter(m=>m.startsWith('unrouted')),[],'+3b0 has a default body');
+ assert.equal(s.field3240,2);assert.equal(s.field3230,0);
+});
+
+// A dropped newborn's update (50a2b9) asks Pet +364 (CharacterSprite::IsSpriteAboveHorizon1 4b5e80)
+// about itself; a null sprite answers false at once.
+test('StateDropped routes Pet +364 to IsSpriteAboveHorizon1 (4b5e80)',()=>{
+ const f=fixture();delete f.world.invokeNativeState10Virtual;
+ f.world.invokeUnknownNativeBounceDockVirtual=(a,t,slot)=>{throw Error(`unrouted 0x${slot.toString(16)}`);};
+ assert.equal(f.api.invoke(f.actor,f.s.field0,0x364,null),0);
 });

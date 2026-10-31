@@ -128,6 +128,74 @@ class NativePetInteractionBranchEvidenceTests(unittest.TestCase):
         for item in [("cmp", "dword ptr [esi + 0x2c], 0x64"), ("push", "0x1f4"), ("call", "dword ptr [eax + 0x18c]")]:
             self.assertIn(item, shame)
 
+    def test_state_dropped_host_and_mother_outcomes(self):
+        # 508ff1: a host pet (+930) by the Door (+3e4) moves the utility sprite (+4aec +38) to
+        # GetAnyOffEdgePoint (+984), clears goals (+34(-1,0)), pauses +3a0(5,0x29a), sets +4b8a
+        # and adds goal 34 at 99 toward the utility sprite with +28 = +3e04.
+        host = self.body(0x508FF1, 0x509108)
+        for item in [("call", "dword ptr [edx + 0x930]"), ("call", "dword ptr [eax + 0x3e4]"), ("call", "dword ptr [edx + 0x984]"),
+                     ("mov", "ecx, dword ptr [ebp + 0x4aec]"), ("call", "dword ptr [eax + 0x38]"), ("push", "0x29a"), ("push", "5"),
+                     ("mov", "byte ptr [ebp + 0x4b8a], 1"), ("mov", "eax, dword ptr [ebp + 0x3e04]")]:
+            self.assertIn(item, host)
+        self.assertEqual(self.goals(host), [("0x22", "0x63")])
+        # 509108..5095cb: a mother (+4900 GetDependentID set) outside the Nursery. By the Door and not
+        # carrying her newborn (+3ef4): banner row 19, the newborn's goal 68 when +480 GetIsInfant,
+        # her goals 25 at 99 and 10 at 100; away from the Door, more than twice her width (+3e04)
+        # from it (rounded 45b320 distance), goal 34 at 99.
+        mother = self.body(0x509108, 0x5095CB)
+        for item in [("cmp", "word ptr [ebp + 0x4900], di"), ("push", "0x63b2b0"), ("mov", "ecx, dword ptr [ebp + 0x3ef4]"),
+                     ("add", "esi, 0x2ac0"), ("call", "dword ptr [eax + 0x480]"), ("call", "dword ptr [edx + 0x3b0]"),
+                     ("call", "0x45b320"), ("shl", "ecx, 1")]:
+            self.assertIn(item, mother)
+        self.assertEqual(self.goals(mother), [("0x44", "0x63"), ("0x19", "0x63"), ("0xa", "0x64"), ("0x22", "0x63")])
+        # Each of her goals builds the newborn's reference (4d32b0) before EmptySprite's (4eace0): the
+        # reference built first is GoalToken's later (second) target, so the newborn is the second target.
+        calls = [op for name, op in mother if name == "call" and op in ("0x4d32b0", "0x4eace0", "0x51a460")]
+        self.assertEqual(calls, ["0x4eace0", "0x4eace0", "0x51a460", "0x4d32b0", "0x4eace0", "0x51a460",
+                                 "0x4d32b0", "0x4eace0", "0x51a460", "0x4d32b0", "0x4eace0", "0x51a460"])
+        carrying = self.body(0x50996F, 0x509AE2)
+        self.assertEqual([op for name, op in carrying if name == "call" and op in ("0x4d32b0", "0x4eace0", "0x51a460")],
+                         ["0x4d32b0", "0x4eace0", "0x51a460"])
+        self.assertEqual(self.goals(carrying), [("0xa", "0x63")])
+        # PlanGoToSprite 55bf63: a host with +4b8a wholly off screen is handed to the scene's
+        # SetHostCharacterInfo (+f8), removed (+6c(1)) and message 0x85d is posted.
+        leave = self.body(0x55BF63, 0x55BF90)
+        for item in [("mov", "ecx, dword ptr [0x66a820]"), ("call", "dword ptr [eax + 0xf8]"), ("push", "1"),
+                     ("call", "dword ptr [edx + 0x6c]"), ("push", "0x84a50000")]:
+            self.assertIn(item, leave)
+
+    def test_move_petz_null_row_reads_previous_scene(self):
+        # Area::MovePetz 4af810: a null s_PetzList row (a pet that left after HidePetz, such as the
+        # father departing on Nursery entry) compares g_Oberon +30 (66a840, the previous scene
+        # reference +24 target) with "Nursery" and discards the result.
+        body = self.body(0x4AF86F, 0x4AF884)
+        self.assertEqual(body[:4], [("mov", "eax, dword ptr [0x66a840]"), ("push", "0x63b2b0"), ("add", "eax, 0x32a"), ("push", "eax")])
+        self.assertEqual(body[4:], [("call", "ebx"), ("add", "esp, 8")])
+        self.assertIn(("mov", "ecx, 0x66a810"), self.body(0x4AF850, 0x4AF86F))
+
+    def test_love_potion_romance_gates(self):
+        # GetSpriteRelationship 5751e0: the known flag (+4) is Personality (+3d44) DoIKnowOfSprite.
+        self.assertIn(("mov", "ecx, dword ptr [esi + 0x3d44]"), self.body(0x5751E0, 0x575240))
+        # GetOtherPetSprites 4b8d30 lists the current Area's (66a820) pets with PetzMatch.
+        others = self.body(0x4B8D30, 0x4B8E40)
+        for item in [("mov", "dword ptr [esp + 0x20], 0x5a76e0"), ("mov", "eax, dword ptr [0x66a820]"), ("call", "0x41b990")]:
+            self.assertIn(item, others)
+        # MutualHorniness 52a2d0: both breeding drives (+72c(pet, 6)); false when neither is above
+        # 20, otherwise +2b8 with their sum capped at 100.
+        horny = self.body(0x52A2D0, 0x52A331)
+        for item in [("push", "6"), ("cmp", "edi, 0x14"), ("cmp", "eax, 0x14"), ("mov", "dword ptr [esp + 0x10], 0x64"), ("call", "dword ptr [edx + 0x2b8]")]:
+            self.assertIn(item, horny)
+        # GetCourtshipRate 52a540: 1 for free love (+580), destiny (+57c) or both breeding drives above 50.
+        rate = self.body(0x52A540, 0x52A5B8)
+        for item in [("call", "dword ptr [eax + 0x580]"), ("call", "dword ptr [edx + 0x57c]"), ("cmp", "edi, 0x32"), ("cmp", "eax, 0x32")]:
+            self.assertIn(item, rate)
+        # ModifyCourtshipStage (+59c) and its gate slots in the Pet tables.
+        for table in PET_TABLES:
+            for slot, target in ((0x59C, 0x52A630), (0x760, 0x5751E0), (0x764, 0x575400), (0x48C, 0x4CFE40), (0x574, 0x52A000), (0x578, 0x52A0D0),
+                                 (0x57C, 0x52A110), (0x580, 0x52A210), (0x588, 0x52A290), (0x58C, 0x52A2D0), (0x590, 0x52A470), (0x594, 0x52A4F0),
+                                 (0x598, 0x52A540), (0x420, 0x4B8D30)):
+                self.assertEqual(self.dword(table + slot), target, hex(slot))
+
     def test_handle_disciplined_callers_pass_false(self):
         # Every call [reg+0x8ac] in the executable (no breed or toy module calls it):
         # EventAphrodisiac, EventDisciplineToy and EventWateringCan, each pushing

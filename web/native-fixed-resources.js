@@ -16,7 +16,7 @@ async function fromPayload({payload, moduleRegistry = createNativeResourceModule
   payload = structuredClone(payload);
   keys(payload,['version','scope','modules']);
   if (payload.version !== 1 || payload.scope !== scope || !Array.isArray(payload.modules) || payload.modules.length !== inventory.length) fail('exact inventory required');
-  const entries = [];
+  const entries = [], claimed = new Set();
   let total = 0, count = 0;
   for (let i=0;i<inventory.length;i++) {
     const expected=inventory[i], row=payload.modules[i];
@@ -36,7 +36,11 @@ async function fromPayload({payload, moduleRegistry = createNativeResourceModule
       // needs as null; the scene packet supplies them later (registry rows).
       if (source.encoded===null) { resources.push({metadata:Object.freeze({...metadata,container:expected.container}),bytes:null}); continue; }
       if (nativeEncodedLength(source.encoded)!==4*Math.ceil(source.size/3)) fail('invalid bounded base64');
-      const bytes=decodeNativeBase64(source.encoded,source.size);
+      // Transported bytes in the clone above are already a private copy:
+      // the first use of each exact-size array is the decoded copy itself.
+      const own=source.encoded instanceof Uint8Array&&!claimed.has(source.encoded)&&source.encoded.byteOffset===0&&source.encoded.buffer.byteLength===source.encoded.length;
+      if(own)claimed.add(source.encoded);
+      const bytes=own?(source.encoded.length===source.size?source.encoded:'size'):decodeNativeBase64(source.encoded,source.size);
       if (bytes==='shape') fail('invalid bounded base64');
       if (typeof bytes==='string') fail('noncanonical base64');
       if (await digest(bytes)!==metadata.sha256) fail('resource SHA-256 mismatch');

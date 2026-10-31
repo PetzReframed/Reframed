@@ -9,6 +9,6 @@ class PetTargetMotionEvidence(unittest.TestCase):
   self.assertEqual(p.get_data(0x20b50,7).hex(),'dd81d03b0000c3')
   for table in[0x5b7e28,0x5b88c0,0x5b92d8]:
    for s,a in[(0x324,0x4b5390),(0x330,0x4b5710),(0x358,0x4b5b60)]:self.assertEqual(struct.unpack('<I',p.get_data(table+s-0x400000,4))[0],a)
-  for table in[0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8]:self.assertEqual(struct.unpack('<I',p.get_data(table+0x27c-0x400000,4))[0],0x420b50)
+  for table in[0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5b7124]:self.assertEqual(struct.unpack('<I',p.get_data(table+0x27c-0x400000,4))[0],0x420b50)
   for name,table in[('Milk Bottle',0x24dc),('Bone',0x24cc),('Yarn Ball',0x34a0),('Rubber Star Ball',0x249c)]:
    module=pefile.PE(str(root/'Resource/Toyz'/f'{name}.toy'));imports={s.address:s.ordinal for d in module.DIRECTORY_ENTRY_IMPORT for s in d.imports};pointer=struct.unpack('<I',module.get_data(table+0x27c,4))[0];code=module.get_data(pointer-0x10000000,6);self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]]],0x420b50)

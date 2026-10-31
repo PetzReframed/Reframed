@@ -41,7 +41,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const helpViewer=createBrowserHelpViewer({container:workspace,load:async()=>{const r=await view.fetch('/api/native-help');if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();}});
  // Options > Frame Rate (port setting): the player's choice, else PETZ_FPS.
  const frameRate=createBrowserFrameRateSetting({storage:view.localStorage,defaultFps:uiConfiguration.fps??20});
- let phase='idle',application=null,error=null,audio=null,petStorage=null,storagePromise=null,saving=false,importing=false;
+ let phase='idle',application=null,error=null,audio=null,petStorage=null,playsceneStorage=null,storagePromise=null,saving=false,importing=false;
  let optionsPanels=null,helpContent=null;
  const picturePicker=createBrowserPicturePicker({container:doc.body});
  function requestHelpContent(item){
@@ -114,8 +114,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:view.localStorage,audioContext:audio,frameRate,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onPictureRequest:intent=>picturePicker.open(intent),onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)){await storage();application=await host.createBrowserNativeApplicationWorker({uiConfiguration,...owners});}
-   else{const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:loaderProgress}),storage()]);
-    loaderProgress({stage:'prepare'});await painted();application=await createBrowserNativeApplication({uiConfiguration,payload,petStorage,...owners});}
+   else{const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:loaderProgress}),storage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()).then(value=>playsceneStorage=value)]);
+    loaderProgress({stage:'prepare'});await painted();application=await createBrowserNativeApplication({uiConfiguration,payload,petStorage,playsceneStorage,...owners});}
    if(phase==='failed')return;phase='initializing';showProgress('Starting native application…',true);if(application.runtime!=='worker')await painted();if(phase==='failed')return;const initialized=await application.initialize();if(phase==='failed')return;if(initialized!==true)throw Error('Application initialization did not succeed.');
    application.start();if(phase==='failed')return;phase='playing';started=true;save.hidden=false;closeButton.hidden=false;status.hidden=true;awaitFirstUpdate();void startVoice().catch(reason=>view.console.error(reason));
   }catch(reason){failed(reason);}
@@ -131,7 +131,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!['playing','stopped'].includes(phase)||saving||importing){if(request){const reason=Error('Native Exit requires an available Application close boundary.');try{request.commands.fail(reason);}catch(error){failed(error);}}return false;}
   const previous=phase;phase='closing';controls();
   try{const closed=await application.close(request);if(!closed){phase=previous;return false;}
-   optionsPanels?.close();helpContent?.close();voicePanel?.close();voice?.dispose();phase='closed';petStorage?.close();await audio.close();status.hidden=false;status.setAttribute('role','status');status.textContent='Game closed.';return true;
+   optionsPanels?.close();helpContent?.close();voicePanel?.close();voice?.dispose();phase='closed';petStorage?.close();playsceneStorage?.close();await audio.close();status.hidden=false;status.setAttribute('role','status');status.textContent='Game closed.';return true;
   }catch(reason){failed(reason);return false;}
   finally{controls();}
  }

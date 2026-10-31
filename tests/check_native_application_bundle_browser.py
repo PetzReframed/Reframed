@@ -143,7 +143,7 @@ def main():
                         assert result['phase'] == 2, result
                         assert result['updates'] == args.updates, result
                         assert result['nurseryRegistered'] and result['snowSceneRegistered'] and result['circusRegistered'] and result['wildWestRegistered'], result
-                        assert result['resourcePackets'] == 39 and result['scenes'] == 19, result
+                        assert result['resourcePackets'] == 40 and result['scenes'] == 19, result
                         assert result['stack'] == {'frames': 0, 'bytes': 0}, result
                         assert result['display']['leases'] == 0, result
                         assert result['messages']['timers'] == 0, result

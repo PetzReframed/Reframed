@@ -366,8 +366,9 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
     registered.set(view, record);
     return view;
   }
-  function bytes(value, offset = 0, length) {
-    const record = checked(value);
+  function bytes(value, offset = 0, length) { return checkedBytes(checked(value), value, offset, length); }
+  // bytes(value, offset, length) once checked(value) has returned record.
+  function checkedBytes(record, value, offset, length) {
     // The registered base already establishes its buffer and exact bounds.
     // Retain checked() on every access so a freed base never becomes usable.
     if (value === record.raw && offset === 0 && length === undefined) return record.raw;
@@ -469,13 +470,15 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
     uint(offset);
     // A live base allocation of this heap is its own checked byte view.
     const record = registered.get(value), base = record !== undefined && value === record.raw && record.memory === memory && !record.freed;
-    const raw = base ? value : bytes(value);
+    // bytes(value), keeping the allocation checked(value) found: it holds raw,
+    // and any allocation holding raw reads the same bytes as locate(raw).
+    const owner = base ? record : checked(value), raw = base ? value : checkedBytes(owner, value, 0, undefined);
     if (offset % 4 || typedOffset.call(raw) % 4) fail('DWORD-aligned pointer access');
     if (offset + 4 > typedLength.call(raw)) fail('in-bounds pointer access');
     wordShift = 0;
     if (base) return baseDataView(record);
-    const owner = locate(raw), storage = owner?.raw;
-    if (storage && typedBuffer.call(storage) === typedBuffer.call(raw) && typedOffset.call(raw) >= typedOffset.call(storage) && typedOffset.call(raw) + typedBytes.call(raw) <= typedOffset.call(storage) + typedBytes.call(storage)) {
+    const storage = owner.raw;
+    if (typedBuffer.call(storage) === typedBuffer.call(raw) && typedOffset.call(raw) >= typedOffset.call(storage) && typedOffset.call(raw) + typedBytes.call(raw) <= typedOffset.call(storage) + typedBytes.call(storage)) {
       wordShift = typedOffset.call(raw) - typedOffset.call(storage);
       return baseDataView(owner);
     }

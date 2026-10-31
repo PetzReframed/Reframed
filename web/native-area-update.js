@@ -1,5 +1,6 @@
 import {isNativePrairieDogTable} from './native-mini-game-prairie-dog-storage.js';
 import {createNativePrairieDogInitialization} from './native-mini-game-prairie-dog-initialization.js';
+import {createNativeScarabCrunch,isNativeScarabCrunchTable} from './native-mini-game-scarab-crunch.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
@@ -44,6 +45,7 @@ export function createNativeAreaUpdate(world, updateScenePhase) {
   const invoke = (actor, slot, ...args) => {
     const table=actor.execution.field0;
     if(world.invokeNativeAreaUpdateVirtual===undefined&&isNativePrairieDogTable(table)&&slot===0x324)return createNativePrairieDogInitialization(world).invoke(actor,table,slot,...args);
+    if(world.invokeNativeAreaUpdateVirtual===undefined&&isNativeScarabCrunchTable(table)&&slot===0x324)return createNativeScarabCrunch(world).invoke(actor,table,slot,...args);
     if(world.invokeNativeAreaUpdateVirtual===undefined&&table===NATIVE_BANNER_SPRITE_TABLES.root&&slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);
     if(world.invokeNativeAreaUpdateVirtual===undefined&&isNativeLairTable(table)&&slot===0x2dc)return createNativeFamilyRoomLair(world).invoke(actor,table,slot,...args); //Sprite_Lair::FixFrame 49cf70
     return call('invokeNativeAreaUpdateVirtual',actor,table,slot,...args);

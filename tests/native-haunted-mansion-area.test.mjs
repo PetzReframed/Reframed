@@ -74,3 +74,11 @@ test('Bat Start picks a direction and height and MrBonez SetVisible writes +3c68
  const clk=props.make(f.module,'hmclock');for(const k of['field3c60','field3c64','field3c68','field3c6c'])assert.equal(clk.execution[k],null);
  assert.equal(props.invoke(clk,clk.execution.field0,0x188),0xd1);
 });
+test('Every mansion prop answers +34 with XSprite::GetDrawPoint (48d490): the draw rectangle centre',()=>{
+ // AlpoSprite physics (RecoverOffscreen) asks +34 of a hand that lies off a small screen.
+ const f=fixture(),props=createNativeHauntedMansionProps(f.world);
+ for(const kind of['hmclock','hmminute','hmhour','hmpendulum','hmdrawer','hmeyes','hmbat','hmbonez']){
+  const prop=props.make(f.module,kind),s=prop.execution;[s.field140,s.field144,s.field148,s.field14c]=[830,105,841,-144];
+  const out={field0:0,field4:0};assert.equal(props.invoke(prop,s.field0,0x34,out),out,kind);assert.deepEqual([out.field0,out.field4],[835,-19],kind);
+ }
+});

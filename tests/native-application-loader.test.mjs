@@ -77,7 +77,7 @@ test('Snow Scene packet is verified when present while older bundles remain vali
  f.bodies.set('/bundle/'+entry.file,Buffer.alloc(body.length));await assert.rejects(loadNativeApplicationPayload(f.options),/checksum mismatch: snowScene/);
 });
 
-for(const [key,scope,container] of [['circus','circus-startup-resources','Area/Circus.env'],['wildWest','wild-west-startup-resources','Area/Wild West.env'],['miniGames','mini-game-common-resources','Petz 5 Rez.dll']])test(`optional ${key} packet retains checksum and unique-key enforcement without admitting arbitrary new packets`,async()=>{
+for(const [key,scope,container] of [['circus','circus-startup-resources','Area/Circus.env'],['wildWest','wild-west-startup-resources','Area/Wild West.env'],['miniGames','mini-game-common-resources','Petz 5 Rez.dll'],['scarabCrunch','scarab-crunch-resources','Petz 5 Rez.dll']])test(`optional ${key} packet retains checksum and unique-key enforcement without admitting arbitrary new packets`,async()=>{
  const f=setup(),body=Buffer.from(JSON.stringify({scope,modules:[{container}]})),sha256=createHash('sha256').update(body).digest('hex'),entry={key,file:sha256+'.json',sha256,size:body.length};
  f.entries.push(entry);f.bodies.set('/bundle/'+entry.file,body);assert.deepEqual((await loadNativeApplicationPayload(f.options))[key],JSON.parse(body));
  f.entries.push({...entry});f.requests.length=0;await assert.rejects(loadNativeApplicationPayload(f.options),/Invalid native application resource entry/);assert.deepEqual(f.requests,['/bundle/manifest.json']);f.entries.pop();

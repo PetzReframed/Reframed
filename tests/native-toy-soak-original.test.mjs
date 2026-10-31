@@ -109,6 +109,8 @@ export const NATIVE_TOY_SOAK_BATCHES={
  food:['Cheese','Beef Treat Box','Hearts Mug','Plate of Leftovers','Blue Dog Food Bowl','Green Cat Food Bowl','Brown Water Bowl'],
  sprays:['Water Spray Bottle','Flea Spray Bottle','Perfume Spray Bottle','Love Potion Bottle'],
  dancer:['Yellow Cat Dancer'],
+ // Haunted Mansion hourly names with no other original-resource session (family variants of tested modules).
+ hourlyvariants:['Bone Treat Box','Candy Hearts','Cotton Candy Treat Box','Healthy Treat Box','Popcorn Treat Box','Stars Mug','Striped Mug','Red Boomerang'],
 };
 const PAIRS={
  cats:{primaryName:'Pouncer',companionName:'Jeep'},

@@ -4,7 +4,7 @@ import {createNativePetSaveInput} from './native-pet-save-input.js';
 // caller's recorded directory order; Windows does not promise lexical order.
 // Default filebuf::openprot is420 from the inspected x86 MSVCIRT export;
 // callers can explicitly supply another runtime profile.
-export function createBrowserRuntimeFilesystem({files,directories=[],currentDirectory,openProtection=0x1a4}){
+export function createBrowserRuntimeFilesystem({files,directories=[],currentDirectory,openProtection=0x1a4,onOutputClose=null}){
  const fail=n=>{throw Error(`Browser runtime filesystem requires ${n}.`);},text=x=>{if(typeof x==='string')return x.split('\0')[0];if(!(x instanceof Uint8Array)||x.indexOf(0)<0)fail('terminated ANSI path');return String.fromCharCode(...x.subarray(0,x.indexOf(0)));};
  const normalize=x=>{const original=text(x).replaceAll('/','\\'),s=/^[a-z]:\\$/i.test(original)?original:original.replace(/\\+$/,'');if(!/^[a-z]:\\/i.test(s)||s.split('\\').some(p=>p==='.'||p==='..')||[...s].some(c=>c.charCodeAt(0)>255))fail('absolute bounded ANSI namespace path');return s;},key=x=>normalize(x).toLowerCase();
  const mounted=new Map(),folders=new Map(),children=new Map(),listeners=new Set();let lastError=0;
@@ -36,6 +36,18 @@ export function createBrowserRuntimeFilesystem({files,directories=[],currentDire
  function fileMoveError(source,target){const from=key(source),to=normalize(target);if(!mounted.has(from)){if(folders.has(from))fail('file-only MoveFileA');return 2;}if(mounted.has(key(to))||folders.has(key(to)))return 183;return folders.has(key(to.slice(0,to.lastIndexOf('\\'))))?0:3;}
  function moveFile(source,target,committedStat){const error=fileMoveError(source,target);if(error){lastError=error;return 0;}const from=normalize(source),to=normalize(target),a=key(from),b=key(to),record=mounted.get(a),parent=to.slice(0,to.lastIndexOf('\\'));const oldRows=children.get(key(from.slice(0,from.lastIndexOf('\\')))),next={...record,name:to.slice(to.lastIndexOf('\\')+1),stat:committedStat?{...committedStat}:record.stat};oldRows.splice(oldRows.indexOf(record),1);mounted.delete(a);crt.removeFile(from);mounted.set(b,next);children.get(key(parent)).push(next);crt.mountFile({path:to,bytes:next.bytes});notify(from,'file','remove');notify(to,'file','add');return 1;}
  Object.assign(hostServices,{getLastError:()=>lastError,setLastError:value=>{lastError=value>>>0;},statNativeFileMode,deleteFileA:removeFile,moveFileA:moveFile,createDirectoryA:(path,security)=>{if(security!==null&&security!==0)fail('NULL directory security');return createDirectory(path);}});
+ // MSVCIRT binary ofstream(path,0x82,openprot): the open truncates or creates
+ // the file and close publishes its bytes, each with a change notification.
+ // A missing directory or deferred file opens with descriptor -1. Bytes stay in
+ // this session's namespace; onOutputClose receives each closed file's path and
+ // bytes for durable storage (browser-native-playscene-storage.js).
+ const outputs=new WeakMap();
+ Object.assign(hostServices,{
+  constructNativeEditorFileOutput(path,mode,protection,virtual){if(mode!==0x82||protection!==openProtection||virtual!==1)fail('recovered binary ofstream ABI');const display=normalize(path),k=key(display),parent=display.slice(0,display.lastIndexOf('\\'));const wrapper=Object.create(null);const open=folders.has(key(parent))&&!folders.has(k)&&!deferred.has(k);Object.defineProperty(wrapper,'fileDescriptor',{value:open?nextDescriptor++:-1});outputs.set(wrapper,{path:display,chunks:[],closed:!open});if(open){const previous=mounted.get(k);mountFile({path:display,bytes:new Uint8Array(0),stat:previous?.stat??null});}return wrapper;},
+  writeNativeEditorFileOutput(output,bytes,count){const state=outputs.get(output);if(!state||state.closed)fail('live owned output stream');if(!(bytes instanceof Uint8Array)||!Number.isInteger(count)||count<0||count>bytes.length)fail('bounded ostream write');state.chunks.push(bytes.slice(0,count));},
+  closeNativeEditorFileOutput(output){const state=outputs.get(output);if(!state)fail('owned output stream');if(state.closed)return;state.closed=true;const size=state.chunks.reduce((n,c)=>n+c.length,0),data=new Uint8Array(size);let at=0;for(const c of state.chunks){data.set(c,at);at+=c.length;}mountFile({path:state.path,bytes:data,stat:mounted.get(key(state.path))?.stat??null});if(onOutputClose)onOutputClose({path:state.path,bytes:data});},
+  destroyNativeEditorFileOutput(output){hostServices.closeNativeEditorFileOutput(output);outputs.delete(output);}
+ });
  // Measured local Windows FormatMessageA file-operation errors only. The
  // native caller supplies FORMAT_MESSAGE_FROM_SYSTEM and default-language400.
  function formatMessageA(flags,source,code,language,out,capacity,args){

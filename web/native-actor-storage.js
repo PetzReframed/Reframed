@@ -89,18 +89,19 @@ function kindOf(layout, relative, flag) {
   if (layout.kinds) return relative < layout.length ? layout.kinds[relative] : BYTE;
   return layout.bytes.has(relative) ? BYTE : layout.words.has(relative) ? WORD : layout.unsigned.has(relative) ? UNSIGNED : DWORD;
 }
+// Base allocation of an unmodified heap: the access check already
+// established a live owner; misaligned or out-of-range words and replaced
+// readPointer methods take the heap's public path.
+function readPointerSlot(s, absolute) {
+  const base = s.base;
+  if (base && s.memory.readPointer === base.readPointer && !(absolute & 3) && !(typedOffset.call(s.backing) & 3) && absolute + 4 <= typedLength.call(s.backing)) return base.resolvePointer(s.data.getUint32(absolute, true));
+  return s.memory.readPointer(s.backing, absolute);
+}
 function read(s, relative, kind) {
   const absolute = s.offset + relative;
   if (kind === BYTE) return s.data.getUint8(absolute);
   if (kind === WORD) return s.data.getInt16(absolute, true);
-  if (s.pointers.has(absolute)) {
-    // Base allocation of an unmodified heap: the access check already
-    // established a live owner; misaligned or out-of-range words and replaced
-    // readPointer methods take the heap's public path.
-    const base = s.base;
-    if (base && s.memory.readPointer === base.readPointer && !(absolute & 3) && !(typedOffset.call(s.backing) & 3) && absolute + 4 <= typedLength.call(s.backing)) return base.resolvePointer(s.data.getUint32(absolute, true));
-    return s.memory.readPointer(s.backing, absolute);
-  }
+  if (s.pointers.has(absolute)) return readPointerSlot(s, absolute);
   return kind === UNSIGNED ? s.data.getUint32(absolute, true) : s.data.getInt32(absolute, true);
 }
 function write(s, relative, kind, value) {
@@ -121,13 +122,54 @@ function access(s, property, relative, flag) {
   if (relative + (kind & 7) > s.layout.length) fail(`allocated ${String(property)} backing`);
   return kind;
 }
+// stateOf, access and read/write written out in each accessor, in that
+// order, with byte (flag) names in their own literals.
+const byteAccessor = (property, relative) => ({ configurable: true, enumerable: false,
+  get() {
+    let s; if (typeof this === "object" && this !== null) s = this[STATE];
+    if (s === undefined) return fail("native heap record receiver");
+    const life = s.life; if (life === null || life.freed) s.access();
+    if (relative + 1 > s.layout.length) fail(`allocated ${property} backing`);
+    return s.data.getUint8(s.offset + relative);
+  },
+  set(value) {
+    let s; if (typeof this === "object" && this !== null) s = this[STATE];
+    if (s === undefined) return fail("native heap record receiver");
+    const life = s.life; if (life === null || life.freed) s.access();
+    if (relative + 1 > s.layout.length) fail(`allocated ${property} backing`);
+    s.data.setUint8(s.offset + relative, value);
+  },
+});
+const fieldAccessor = (property, relative) => ({ configurable: true, enumerable: false,
+  get() {
+    let s; if (typeof this === "object" && this !== null) s = this[STATE];
+    if (s === undefined) return fail("native heap record receiver");
+    const life = s.life; if (life === null || life.freed) s.access();
+    const layout = s.layout, kind = layout.kinds ? (relative < layout.length ? layout.kinds[relative] : BYTE) : kindOf(layout, relative, false);
+    if (relative + (kind & 7) > layout.length) fail(`allocated ${property} backing`);
+    const absolute = s.offset + relative;
+    if (kind === BYTE) return s.data.getUint8(absolute);
+    if (kind === WORD) return s.data.getInt16(absolute, true);
+    if (s.pointers.has(absolute)) return readPointerSlot(s, absolute);
+    return kind === UNSIGNED ? s.data.getUint32(absolute, true) : s.data.getInt32(absolute, true);
+  },
+  set(value) {
+    let s; if (typeof this === "object" && this !== null) s = this[STATE];
+    if (s === undefined) return fail("native heap record receiver");
+    const life = s.life; if (life === null || life.freed) s.access();
+    const layout = s.layout, kind = layout.kinds ? (relative < layout.length ? layout.kinds[relative] : BYTE) : kindOf(layout, relative, false);
+    if (relative + (kind & 7) > layout.length) fail(`allocated ${property} backing`);
+    const absolute = s.offset + relative;
+    if (kind === BYTE) s.data.setUint8(absolute, value);
+    else if (kind === WORD) s.data.setInt16(absolute, value, true);
+    else if (value === null || typeof value === "object" || s.pointers.has(absolute)) { s.pointers.add(absolute); s.memory.writePointer(s.backing, absolute, value); }
+    else s.data.setInt32(absolute, value, true);
+  },
+});
 function defineAccessor(property, relative, flag) {
   if (fieldLinkSize >= FIELDS_PER_LINK && fieldLink < fieldLinks.length - 1) { fieldLink++; fieldLinkSize = 0; }
   fieldLinkSize++;
-  Object.defineProperty(fieldLinks[fieldLink], property, { configurable: true, enumerable: false,
-    get() { const s = stateOf(this); return read(s, relative, access(s, property, relative, flag)); },
-    set(value) { const s = stateOf(this); write(s, relative, access(s, property, relative, flag), value); },
-  });
+  Object.defineProperty(fieldLinks[fieldLink], property, flag ? byteAccessor(property, relative) : fieldAccessor(property, relative));
 }
 // Names inherited from Object.prototype keep their ordinary meaning, as they
 // did on the former Proxy target.

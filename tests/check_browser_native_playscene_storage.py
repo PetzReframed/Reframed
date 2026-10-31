@@ -1,0 +1,93 @@
+"""Durable browser playscenes (Resource\\Area\\*.env) and their ZIP backup against real IndexedDB.
+
+Checks exact bytes and file times after reopening, versioned commits, a conflicting
+and an injected quota failure that keep the prior record, compare-and-swap across
+two connections, filename and content validation, the virtual-folder restore, and
+the ZIP backup: export, restore into an empty store, duplicate and same-name
+handling, and rejection of path traversal, other folders, malformed manifests,
+wrong sizes and checksum mismatches. It also times the startup restore (open,
+load and mount) with an empty store and with five stored playscenes.
+"""
+import json
+import re
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+ROOT=Path(__file__).parents[1];ORIGIN='http://127.0.0.1:49341'
+SCRIPT=r"""async()=>{
+ const {openBrowserNativePlaysceneStorage,createBrowserNativePlayscenePersistence}=await import('/browser-native-playscene-storage.js'),{encodeFileBackup,decodeFileBackup}=await import('/browser-file-backup.js'),{createBrowserRuntimeFilesystem}=await import('/browser-runtime-filesystem.js');
+ const id=crypto.randomUUID(),name='playscene-test-'+id,check=(v,n)=>{if(!v)throw Error(n);},equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+ const reject=async(f,text)=>{try{await f();}catch(e){check(e.message.includes(text),text+' / '+e.message);return e;}throw Error('Expected failure: '+text);};
+ const sig='Playscene Editor (c) 2002 Ubi Soft Inc.',scene=tail=>{const b=new Uint8Array(8+sig.length+tail.length),d=new DataView(b.buffer);b.set([0,0,0,5]);d.setInt32(4,sig.length,true);for(let i=0;i<sig.length;i++)b[8+i]=sig.charCodeAt(i);b.set(tail,8+sig.length);return b;};
+ const first=scene([1,2,3]),second=scene([1,2,4]),third=scene([9]);
+ let store=await openBrowserNativePlaysceneStorage({name});check((await store.loadFiles()).length===0,'initial empty');
+ const old=await store.commit({name:'Browser Garden.env',bytes:first,stat:{ctime:100,mtime:101},expectedId:null});check(old.path==='C:\\Petz\\Resource\\Area\\Browser Garden.env'&&old.key==='browser garden.env','native path and key');
+ const saved=await store.commit({name:'Browser Garden.env',bytes:second,stat:{ctime:100,mtime:202},expectedId:old.id});check(saved.id!==old.id&&saved.ordinal===old.ordinal,'new content ID keeps its ordinal');
+ await reject(()=>store.commit({name:'browser garden.env',bytes:third,stat:{ctime:100,mtime:303},expectedId:old.id}),'conflicts');
+ await reject(()=>store.commit({name:'Fresh.env',bytes:third,stat:{ctime:1,mtime:1},expectedId:old.id}),'conflicts');
+ const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...a){if(this.transaction.db.name===name)throw new DOMException('Injected quota failure','QuotaExceededError');return put.apply(this,a);};
+ let quota;try{quota=await reject(()=>store.commit({name:'Browser Garden.env',bytes:third,stat:{ctime:100,mtime:303},expectedId:saved.id}),'quota');}finally{IDBObjectStore.prototype.put=put;}check(quota.name==='QuotaExceededError','quota error name');
+ check((await store.loadFiles())[0].id===saved.id,'failed commit keeps prior');
+ for(const bad of['../Escape.env','Area\\Escape.env','C:Escape.env','Escape.pet','.env','Tab\t.env','\u0100.env','x'.repeat(237)+'.env'])await reject(()=>store.commit({name:bad,bytes:first,stat:{ctime:1,mtime:1},expectedId:null}),'filename');
+ await reject(()=>store.commit({name:'Dll.env',bytes:Uint8Array.of(77,90,0,0,0,0,0,0),stat:{ctime:1,mtime:1},expectedId:null}),'Editor playscene');
+ const wrong=first.slice();wrong[10]^=1;await reject(()=>store.commit({name:'Wrong.env',bytes:wrong,stat:{ctime:1,mtime:1},expectedId:null}),'Editor playscene');
+ await reject(()=>store.commit({name:'Late.env',bytes:first,stat:{ctime:1,mtime:2**31},expectedId:null}),'signed32');
+ const euro=await store.commit({name:'\u20ac Park.env',bytes:third,stat:{ctime:-7,mtime:5},expectedId:null});check(euro.path.charCodeAt(22)===0x80,'Windows-1252 native filename');
+ store.close();await reject(()=>store.commit({name:'Closed.env',bytes:first,stat:{ctime:1,mtime:1},expectedId:null}),'closed');
+ store=await openBrowserNativePlaysceneStorage({name});const reopened=await store.loadFiles();
+ check(reopened.length===2&&reopened[0].name==='Browser Garden.env'&&equal(reopened[0].bytes,second)&&reopened[0].stat.ctime===100&&reopened[0].stat.mtime===202&&reopened[1].stat.ctime===-7,'reopened exact bytes, order and times');
+ const other=await openBrowserNativePlaysceneStorage({name}),race=await Promise.allSettled([store.commit({name:'Browser Garden.env',bytes:first,stat:{ctime:100,mtime:404},expectedId:saved.id}),other.commit({name:'Browser Garden.env',bytes:third,stat:{ctime:100,mtime:405},expectedId:saved.id})]);
+ check(race.filter(r=>r.status==='fulfilled').length===1&&race.filter(r=>r.status==='rejected'&&r.reason.message.includes('conflicts')).length===1,'compare and swap across connections');other.close();
+ // Startup restore into the virtual folder, after the shipped modules; a shipped name is never replaced.
+ const fs=createBrowserRuntimeFilesystem({files:[{path:'C:\\Petz\\Resource\\Area\\Kitchen.env',bytes:Uint8Array.of(77,90)}],directories:['C:\\Petz'],currentDirectory:'C:\\Petz'});
+ await store.commit({name:'Kitchen.env',bytes:first,stat:{ctime:1,mtime:1},expectedId:null});await createBrowserNativePlayscenePersistence({store,filesystem:fs});
+ const out=new Uint8Array(320),h=fs.hostServices,names=[],search=h.findFirstFileA('C:\\Petz\\Resource\\Area\\*.env',out),text=()=>String.fromCharCode(...out.subarray(44,out.indexOf(0,44)));names.push(text());while(h.findNextFileA(search,out))names.push(text());h.findClose(search);
+ check(JSON.stringify(names)===JSON.stringify(['Kitchen.env','Browser Garden.env','\x80 Park.env']),'restored scan order '+JSON.stringify(names));
+ const input=h.constructNativePetSaveFileInput(Uint8Array.from('C:\\Petz\\Resource\\Area\\Kitchen.env\0',c=>c.charCodeAt(0)),0xa1,0x1a4,1);check(equal(input.copyOriginal(),Uint8Array.of(77,90)),'shipped module kept');h.destroyNativePetSaveFileInput(input);
+ // ZIP backup: export, restore into an empty store, then a second restore.
+ const before=await store.loadFiles(),archive=await store.exportBackup(),again=await store.exportBackup();
+ check(archive.name==='petz-playscenes.zip'&&archive.type==='application/zip'&&equal(new Uint8Array(await archive.arrayBuffer()),new Uint8Array(await again.arrayBuffer())),'deterministic playscene archive');
+ const {manifest,files}=await decodeFileBackup(archive);check(manifest.format==='petz-playscenes'&&manifest.version===1&&manifest.playscenes.length===3&&manifest.playscenes[0].path==='Resource\\Area\\Browser Garden.env'&&files.size===2,'manifest '+JSON.stringify(manifest));
+ const target=await openBrowserNativePlaysceneStorage({name:name+'-restore'});check(JSON.stringify(await target.restoreBackup(archive))===JSON.stringify({imported:3,duplicates:0,kept:0,total:3}),'restored into empty store');
+ const restored=await target.loadFiles();check(restored.length===3&&restored.every((f,i)=>f.name===before[i].name&&f.id===before[i].id&&equal(f.bytes,before[i].bytes)&&f.stat.ctime===before[i].stat.ctime&&f.stat.mtime===before[i].stat.mtime),'restored exact names, bytes, order and times');
+ check(JSON.stringify(await target.restoreBackup(archive))===JSON.stringify({imported:0,duplicates:3,kept:0,total:3}),'second restore is all duplicates');
+ const changed=(await target.loadFiles())[0];await target.commit({name:changed.name,bytes:scene([7,7]),stat:{ctime:1,mtime:2},expectedId:changed.id});
+ check(JSON.stringify(await target.restoreBackup(archive))===JSON.stringify({imported:0,duplicates:2,kept:1,total:3}),'a stored same-name playscene is kept');check(equal((await target.loadFiles())[0].bytes,scene([7,7])),'kept bytes unchanged');
+ // Shared-content playscenes share one archive member.
+ const shared=await openBrowserNativePlaysceneStorage({name:name+'-shared'});await shared.commit({name:'A.env',bytes:first,stat:{ctime:1,mtime:1},expectedId:null});await shared.commit({name:'B.env',bytes:first,stat:{ctime:1,mtime:1},expectedId:null});
+ const sharedZip=await decodeFileBackup(await shared.exportBackup());check(sharedZip.files.size===1&&sharedZip.manifest.playscenes.length===2,'shared content stored once');
+ // Malformed archives are rejected whole and change nothing.
+ const entry=manifest.playscenes[0],bytes=files.get(entry.id),zip=(m,f)=>encodeFileBackup(m,[...f].map(([id,b])=>({id,bytes:b}))),one=(e,b=bytes)=>zip({format:'petz-playscenes',version:1,playscenes:[e]},new Map([[e.id,b]]));
+ const empty=await openBrowserNativePlaysceneStorage({name:name+'-empty'});
+ for(const path of['Resource\\Area\\..\\Escape.env','Resource\\Area\\Sub\\Escape.env','Resource/Area/Escape.env','..\\Resource\\Area\\Escape.env','C:\\Petz\\Resource\\Area\\Escape.env','Resource\\Toyz\\Escape.env','resource\\area\\Escape.env','Resource\\Area\\Escape.pet','Resource\\Area\\'])await reject(()=>empty.restoreBackup(one({...entry,path})),'Resource\\Area');
+ await reject(()=>empty.restoreBackup(one({...entry,size:entry.size+1})),'size mismatch');
+ const corrupt=bytes.slice();corrupt[corrupt.length-1]^=1;await reject(()=>empty.restoreBackup(one(entry,corrupt)),'checksum mismatch');
+ await reject(()=>empty.restoreBackup(one({...entry,extra:1})),'malformed entries');
+ await reject(()=>empty.restoreBackup(zip({format:'petz-file-library',version:1,playscenes:[entry]},new Map([[entry.id,bytes]]))),'manifest');
+ await reject(()=>empty.restoreBackup(zip({format:'petz-playscenes',version:2,playscenes:[entry]},new Map([[entry.id,bytes]]))),'manifest');
+ await reject(()=>empty.restoreBackup(zip({format:'petz-playscenes',version:1,playscenes:[entry,{...entry,path:'Resource\\Area\\BROWSER GARDEN.env'}]},new Map([[entry.id,bytes]]))),'duplicate filenames');
+ const extraId=manifest.playscenes.find(e=>e.id!==entry.id).id;await reject(()=>empty.restoreBackup(zip({format:'petz-playscenes',version:1,playscenes:[entry]},new Map([[entry.id,bytes],[extraId,files.get(extraId)]]))),'extra file');
+ const mz=Uint8Array.of(77,90,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0),mzId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',mz)),x=>x.toString(16).padStart(2,'0')).join('');
+ await reject(()=>empty.restoreBackup(one({...entry,id:mzId,size:mz.length},mz)),'Editor playscene');
+ check((await empty.loadFiles()).length===0,'rejected restores change nothing');
+ // Startup restore cost: open, load and mount with an empty store and with five playscenes.
+ const timing=async db=>{const samples=[];for(let i=0;i<7;i++){const fsys=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Petz\\Resource\\Area'],currentDirectory:'C:\\Petz'}),t=performance.now(),s=await openBrowserNativePlaysceneStorage({name:db});await createBrowserNativePlayscenePersistence({store:s,filesystem:fsys});samples.push(performance.now()-t);s.close();}samples.sort((a,b)=>a-b);return{median:samples[3],max:samples[6]};};
+ const five=await openBrowserNativePlaysceneStorage({name:name+'-five'});for(let i=0;i<5;i++)await five.commit({name:`Scene ${i}.env`,bytes:scene(new Uint8Array(200).fill(i)),stat:{ctime:1,mtime:1},expectedId:null});five.close();
+ const emptyTiming=await timing(name+'-timing-empty'),fiveTiming=await timing(name+'-five');
+ for(const s of[store,target,shared,empty])s.close();
+ for(const db of['','-restore','-shared','-empty','-five','-timing-empty'])indexedDB.deleteDatabase(name+db);
+ return{exactBytes:true,conflictRollback:true,quotaRollback:true,crossConnectionCAS:true,validation:true,restoreOrder:names,shippedKept:true,backupRoundTrip:true,backupDuplicates:true,backupKeepsExisting:true,backupRejectsTraversal:true,timing:{empty:emptyTiming,five:fiveTiming}};
+}"""
+def main():
+ def route(request):
+  path=request.request.url.removeprefix(ORIGIN).split('?',1)[0]
+  if path=='/':request.fulfill(content_type='text/html',body='<body>Playscene storage regression</body>')
+  elif re.fullmatch(r'/(?:vendor/)?[a-z0-9-]+\.js',path) and (ROOT/'web'/path[1:]).is_file():request.fulfill(content_type='text/javascript',body=(ROOT/'web'/path[1:]).read_text('utf-8'))
+  else:request.fulfill(status=404,body='No resource')
+ with sync_playwright() as p:
+  browser=p.chromium.launch(channel='msedge',headless=True)
+  try:
+   page=browser.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('console',lambda m:errors.append(m.text) if m.type=='error' else None);page.route(ORIGIN+'/**',route);page.goto(ORIGIN)
+   result=page.evaluate(SCRIPT);assert not errors,errors
+   print(json.dumps(result),flush=True)
+  finally:browser.close()
+if __name__=='__main__':main()

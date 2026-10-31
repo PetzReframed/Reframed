@@ -199,6 +199,10 @@ export function createNativeMemoryLoading(world) {
         const destinationPointer = memoryOps.lock(memory, 0, 0);
         const source = data(call("lockResource", handle)), destination = data(destinationPointer);
         let i = 0;
+        // In bounds and in separate buffers, the DWORD copy below is one block copy.
+        if (size <= source.length && size <= destination.length && source.buffer !== destination.buffer) {
+          destination.set(source.subarray(0, size)); i = size;
+        }
         for (; i + 4 <= size; i += 4) {
           const word = [0, 1, 2, 3].map(j => source[cell(source, i + j)]);
           for (let j = 0; j < 4; j++) destination[cell(destination, i + j)] = word[j];
@@ -207,11 +211,16 @@ export function createNativeMemoryLoading(world) {
       } else {
         const source = data(call("lockResource", handle));
         let length = (size + 1) | 0;
-        for (let i = 0; i < size; i++) if (source[cell(source, i)] === 13) length = (length - 1) | 0;
+        // The same loops without per-byte bounds checks when every index is in bounds.
+        const inSource = size <= source.length;
+        if (inSource) { for (let i = 0; i < size; i++) if (source[i] === 13) length = (length - 1) | 0; }
+        else for (let i = 0; i < size; i++) if (source[cell(source, i)] === 13) length = (length - 1) | 0;
         allocate(memory, length, (flags & 0xfffffffe) >>> 0);
         const destination = data(memoryOps.lock(memory, 0, 0));
         let out = 0;
-        for (let i = 0; i < size; i++) {
+        if (inSource && length <= destination.length) {
+          for (let i = 0; i < size; i++) { const value = source[i]; if (value !== 13) destination[out++] = value; }
+        } else for (let i = 0; i < size; i++) {
           const value = source[cell(source, i)];
           if (value !== 13) destination[cell(destination, out++)] = value;
         }

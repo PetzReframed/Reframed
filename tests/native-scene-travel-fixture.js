@@ -10,6 +10,8 @@ import {createNativeBackYardResourcesFromPayload} from '../web/native-back-yard-
 import {createNativeBackYardInitialization} from '../web/native-back-yard-initialization.js';
 import {createNativeSnowSceneResourcesFromPayload} from '../web/native-snow-scene-resources.js';
 import {createNativeSnowSceneInitialization} from '../web/native-snow-scene-initialization.js';
+import {createNativeHauntedMansionResourcesFromPayload} from '../web/native-haunted-mansion-resources.js';
+import {createNativeHauntedMansionInitialization} from '../web/native-haunted-mansion-initialization.js';
 import {createNativeFamilyRoomToyResourcesFromPayload} from '../web/native-family-room-toy-resources.js';
 import {createNativeFamilyRoomToyFactory} from '../web/native-family-room-toy-factory.js';
 import {createNativeFamilyRoomToyModulePlatform,createNativeStarterToyModulePlatform} from '../web/native-starter-toy-module-platform.js';
@@ -29,6 +31,7 @@ import {createBorrowedNativeResourceLibrary} from '../web/native-resource-librar
 const SCENES={
  backYard:{name:'Back Yard',packet:'native_back_yard_resources import native_back_yard_resource_packet as packet',resources:createNativeBackYardResourcesFromPayload,initialization:createNativeBackYardInitialization},
  snowScene:{name:'Snow Scene',packet:'native_snow_scene_resources import native_snow_scene_resource_packet as packet',resources:createNativeSnowSceneResourcesFromPayload,initialization:createNativeSnowSceneInitialization},
+ hauntedMansion:{name:'Haunted Mansion',packet:'native_haunted_mansion_resources import native_haunted_mansion_resource_packet as packet',resources:createNativeHauntedMansionResourcesFromPayload,initialization:createNativeHauntedMansionInitialization},
 };
 const productionStackNames=[...new Set([...readFileSync(new URL('../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/world\.getNative(\w+)StackBytes=/g)].map(m=>m[1]))];
 const ansi=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));

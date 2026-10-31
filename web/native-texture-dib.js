@@ -48,6 +48,35 @@ const bounded = count => {
   if (count > 1048576) fail("bounded native row traversal");
   return count;
 };
+const disjoint = (a, b, end) => a.buffer !== b.buffer || a.byteOffset + end <= b.byteOffset || b.byteOffset + b.length <= a.byteOffset;
+// convert's 8- and 24-bit pixel loop with its per-byte bounds checks hoisted:
+// the same bytes, taken only when every read and write is in bounds and the
+// output does not overlap the input. Palette reads keep the loop's order.
+function convertInBounds(output, input, palette, oldBits, bits, rows, width, sourceStride, targetStride, key) {
+  if (rows === 0 || width === 0 || rows > 1048576 || !(output instanceof Uint8Array) || !(input instanceof Uint8Array)) return false;
+  const inputEnd = (rows - 1) * sourceStride + width * (oldBits >>> 3), outputEnd = (rows - 1) * targetStride + width * (bits >>> 3);
+  if (inputEnd > input.length || outputEnd > output.length || !disjoint(output, input, outputEnd)) return false;
+  if (oldBits === 8 && (!(palette instanceof Uint8Array) || palette.length < 1024)) return false;
+  for (let y = 0; y < rows; y++) {
+    let from = y * sourceStride, to = y * targetStride;
+    for (let x = 0; x < width; x++) {
+      if (oldBits === 8) {
+        const index = input[from++] * 4;
+        output[to] = palette[index]; output[to + 1] = palette[index + 1]; output[to + 2] = palette[index + 2];
+        if (bits === 32) output[to + 3] = index === 253 * 4 ? 0 : 255;
+      } else {
+        const blue = input[from], green = input[from + 1], red = input[from + 2]; from += 3;
+        output[to] = blue; output[to + 1] = green; output[to + 2] = red;
+        if (bits === 32) {
+          const color = blue | (green << 8) | (red << 16);
+          output[to + 3] = color === 0 || (key !== null && color === (key & 0xffffff)) ? 0 : 255;
+        }
+      }
+      to += bits >>> 3;
+    }
+  }
+  return true;
+}
 
 export function nativeDibPaletteSize(header) {
   const core = read(header, 0, 4) === 12;
@@ -87,6 +116,8 @@ export function createNativeTextureDib(world) {
     }
     if (oldBits === bits) {
       copy(output, 0, input, 0, Math.imul(rows, sourceStride) >>> 0);
+    } else if ((oldBits === 8 || oldBits === 24) && convertInBounds(output, input, palette, oldBits, bits, rows, width, sourceStride, targetStride, key)) {
+      // Converted above.
     } else if ([8, 16, 24, 32].includes(oldBits)) {
       for (let y = 0; y < bounded(rows); y++) {
         for (let x = 0; x < width; x++) {

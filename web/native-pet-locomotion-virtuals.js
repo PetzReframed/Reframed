@@ -71,7 +71,7 @@ export function createNativePetLocomotionVirtuals(world) {
   function look(field,selected){const asleep=low(child(actor,0x348,selected)),mode=asleep?1:s.field3da4,table=s.field0;return invoke(actor,table,0xdc,1,s[field],mode,2500,0);}
   if(!nil(target))return look('field3de4',target);
   if(trait>50&&duration>300)return child(actor,0x758);
-  if(!nil(s.field3ef4))return child(actor,0x68c,0);
+  if(!nil(s.field3ef4))return child(actor,0x68c,null); //529a3f: +68c(0), a NULL target
   if(s.field3d84===4)return child(actor,0x3ac);
   const nullSprite=call('getNativeNullSprite');
   if(s.field3dd4!==nullSprite){

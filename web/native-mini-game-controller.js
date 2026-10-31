@@ -3,9 +3,10 @@ import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeActorDeletion} from './native-actor-deletion.js';
 import {createNativePrairieDogInitialization} from './native-mini-game-prairie-dog-initialization.js';
 import {isNativePrairieDogTable} from './native-mini-game-prairie-dog-storage.js';
+import {createNativeScarabCrunch,isNativeScarabCrunchTable} from './native-mini-game-scarab-crunch.js';
 
 // MiniGameController5933b0/5933d0/593400/593570. Concrete game factories
-// other than the recovered Prairie Dog remain explicit dependencies.
+// other than the recovered Prairie Dog and Scarab Crunch remain explicit dependencies.
 export const NATIVE_MINI_GAME_FACTORIES=Object.freeze({
  1:Object.freeze({name:'MG_ObstacleCourse',size:0x42ac,address:0x58fae0}),
  3:Object.freeze({name:'MG_MrBonez',size:0x42ec,address:0x58d820}),
@@ -34,6 +35,7 @@ export function createNativeMiniGameController(world,{invokeVirtual=null}={}){
   if(world.invokeNativeMiniGameControllerVirtual!==undefined)return call('invokeNativeMiniGameControllerVirtual',actor,table,slot,...args);
   if(slot===0)return createNativeActorDeletion(world).invoke(actor,table,slot,...args);
   if(world.invokeNativeMiniGameInitializeVirtual===undefined&&isNativePrairieDogTable(table))return createNativePrairieDogInitialization(world).invoke(actor,table,slot,...args);
+  if(world.invokeNativeMiniGameInitializeVirtual===undefined&&isNativeScarabCrunchTable(table))return createNativeScarabCrunch(world).invoke(actor,table,slot,...args);
   return call('invokeNativeMiniGameInitializeVirtual',actor,table,slot,...args);
  }
  function retire(controller,stop){const c=nativeMiniGameControllerView(controller),child=c.field4;if(stop)c.flag14=0;if(!nil(child)){invoke(child,0,1);c.field4=null;c.field4=null;}}
@@ -48,7 +50,7 @@ export function createNativeMiniGameController(world,{invokeVirtual=null}={}){
    if(definition){
     const allocation=call('allocateNativePetConstruction',definition.size);pending.field0=allocation;constructing=true;
     const factory=`constructNativeMiniGame${definition.address.toString(16)}`;
-    const game=nil(allocation)?null:selected===5&&world[factory]===undefined?createNativePrairieDogInitialization(world).construct(allocation,c,c.field0,1):call(factory,allocation,c,c.field0,1);
+    const game=nil(allocation)?null:selected===5&&world[factory]===undefined?createNativePrairieDogInitialization(world).construct(allocation,c,c.field0,1):selected===4&&world[factory]===undefined?createNativeScarabCrunch(world).construct(allocation,c,c.field0,1):call(factory,allocation,c,c.field0,1);
     constructing=false;c.field4=game;
    }
    // The original default switch arm also initializes the existing receiver.

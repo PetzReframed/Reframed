@@ -7,7 +7,7 @@ import {createNativePetActionMapping} from './native-pet-action-mapping.js';
 import {createNativePetPickupAttachment} from './native-pet-pickup-attachment.js';
 import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
 import {createNativeSpriteHolderQuery} from './native-sprite-holder-query.js';
-import {createNativeCasePhases} from './native-case-phases.js';
+import {createNativeFamilyRoomBackgroundPhases} from './native-family-room-background-phases.js';
 import {createNativePetStateEnterDoor} from './native-pet-state-enter-door.js';
 import {createNativePetBasketHelpers} from './native-pet-basket-helpers.js';
 import {randomSample} from './goal-selection.js';
@@ -26,7 +26,7 @@ export function createNativePetStateDropSprite(world){
    if(slot===0x100)return createNativeSpriteHolderQuery(world).child(actor,table,slot,...args);
    if(slot===0x738||slot===0x18c)return createNativePetPickupAttachment(world).invoke(actor,table,slot,...args);
    if(slot===0x3a0)return createNativeScriptSpriteAttachment(world).invoke(actor,table,slot,...args);
-   if(slot===0x2a4)return createNativeCasePhases(world).root(actor,table,slot,...args);
+   if(slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args); //4a8c90 AlpoSprite::PlaySoundIndex
   }
   return call('invokeUnknownNativeDropSpriteStateVirtual',actor,table,slot,...args);
  }

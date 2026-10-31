@@ -84,3 +84,15 @@ test('a flagged completed script adds a cursor emotion through the emotion manag
  const tail=f.events.filter(e=>e[0]==='own'&&[0x820,0x3c8,0x8b8].includes(e[1])).map(e=>e[1]);assert.deepEqual(tail.slice(-3),[0x820,0x3c8,0x8b8]);
  assert.deepEqual([f.s.field3e80,f.s.field4b8c,f.s.flag4911],[0,0,0]);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+
+// 508534..: a held mother (+4900 GetDependentID) not carrying her newborn looks
+// it up in the shared pet list 66a85c/66a860 (native pointer storage); more than
+// twice her width away she plays +820(0x15) and 0x79.
+test('a held mother far from her newborn finds it in the native pet list and plays 0x79',()=>{
+ const f=fixture({returns:{status:1}}),newborn=f.holder;
+ const registry=f.heap.hostServices.allocateNativePetConstruction(8);f.heap.writePointer(registry,0,newborn);f.heap.writePointer(registry,4,f.actor);
+ f.world.global66a85c=registry;f.world.global66a860=2;f.s.field4900=55;f.s.field3e04=40;
+ const base=f.world.invokeNativeState9Virtual;f.world.invokeNativeState9Virtual=(a,t,slot,...args)=>{if(slot===0x318){const out=args[0];out.field0=args[1]===newborn?600:0;out.field4=0;return out;}return base(a,t,slot,...args);};
+ f.api.execute(f.actor,0,0);
+ assert.deepEqual(f.events.filter(e=>e[0]==='own'&&(e[1]===0x820||e[1]===0x8b8)).map(e=>e.slice(1)),[[0x820,0x15],[0x8b8,0x79]]);
+});

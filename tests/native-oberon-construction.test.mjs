@@ -51,6 +51,17 @@ test('global66a820 and registry aliases share canonical bytes and never create a
   f.manager.field50=2;assert.equal(f.world.global66a860,2);
   f.ops.destroy(f.manager);
 });
+// 66a840 is g_Oberon +30: the previous-scene reference (+24) target that the
+// scene change assigns before entry. MovePetz (4af810, 4af86f) reads it for a
+// null s_PetzList row (its _stricmp with "Nursery" is discarded).
+test('global66a840 aliases the previous-scene reference target (Oberon +24 fieldc, native +30)', () => {
+  const f = fixture(); f.ops.construct(f.manager);
+  const scene = {}; f.manager.field24.fieldc = scene;
+  assert.equal(f.world.global66a840, scene);
+  assert.equal(f.heap.readPointer(f.raw, 0x30), scene);
+  f.heap.writePointer(f.raw, 0x30, null); assert.equal(f.world.global66a840, null);
+  f.ops.destroy(f.manager);
+});
 test('native constructor exception unwinds only completed vectors; host failure retains reached allocations', () => {
   for (const native of [false, true]) {
     const f = fixture(), allocate = f.world.allocateNativePetConstruction;

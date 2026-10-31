@@ -88,6 +88,11 @@ export function bindNativeOberonGlobals(world, manager) {
     get: () => world.global66a810.field4.fieldc,
     set: value => { world.global66a810.field4.fieldc = value; },
   });
+  // 66a840: g_Oberon +30, the previous-scene reference (+24) target (MovePetz 4af86f reads it).
+  Object.defineProperty(world, 'global66a840', { configurable: true, enumerable: true,
+    get: () => world.global66a810.field24.fieldc,
+    set: value => { world.global66a810.field24.fieldc = value; },
+  });
   for(const [global,field] of [['global66a85c','field4c'],['global66a860','field50'],['global66a864','field54']])Object.defineProperty(world,global,{configurable:true,enumerable:true,get:()=>world.global66a810[field],set:value=>{world.global66a810[field]=value;}});
   return manager;
 }

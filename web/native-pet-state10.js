@@ -26,6 +26,7 @@ import {randomSample} from './goal-selection.js';
 import {createNativeAdjectivePredicate} from './native-adjective-predicate.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
+import {createNativePetStateVirtuals} from './native-pet-state-virtuals.js';
 
 // State10 StateDropped (descriptor 5be178, execute 508f30..50a638): a pet the
 // player let go of (State 9 releases into it) falls, lands and picks its next
@@ -54,8 +55,9 @@ export function createNativePetState10(world){
   if(known(t)){
    if(slot===0x354)return createNativePetCasePosition(world).test(a,...args);
    if(slot===0x930)return a.execution.flag3e14; //4cfe90
+   if(slot===0x3b0)return createNativePetStateVirtuals(world).invoke(a,t,slot,...args); //4b7420 CharacterSprite::LookAtUser
    if(slot===0x984)return createNativePetBiorhythmPosition(world).invoke(a,t,slot,...args); //5817b0
-   if(slot===0x480||slot===0x37c||slot===0x374)return createNativePetLocomotionVirtuals(world).invoke(a,t,slot,...args);
+   if(slot===0x480||slot===0x37c||slot===0x374||slot===0x364)return createNativePetLocomotionVirtuals(world).invoke(a,t,slot,...args); //+364 4b5e80 IsSpriteAboveHorizon1
    if(slot===0x138){const info=a.execution.field4b64,heap=nativeRuntimeMemoryFor(info);return heap?heap.bytes(info,0x5bbb2,1)[0]:info.flag5bbb2;} //4cfe10 -> PetzInfo 4db360
    if(slot===0x4ac||slot===0x72c||slot===0x8c0)return createNativePetBasketHelpers(world).invoke(a,t,slot,...args);
    if(slot===0x40c)return createNativePlanBatchJ(world).ownerVirtual(a,t,slot,...args);
@@ -69,6 +71,8 @@ export function createNativePetState10(world){
  }
  const v=(a,slot,...args)=>invoke(a,a.execution.field0,slot,...args);
  const manager=(a,slot,...args)=>{const m=a.execution.field3d50,t=m.field0;if(world.invokeNativeState10ManagerVirtual!==undefined)return call('invokeNativeState10ManagerVirtual',a,m,t,slot,...args);if(t?.address===0x5bf1ec){if(slot===0x34)return createNativePetAreaExit(world).invoke(a,m,t,slot,...args);if(slot===0xc)return createNativeGoalManagerQueries(world).invoke(m,t,slot,...args);}return call('callNativePetManagerVirtual',m,slot,...args);};
+ // GoalToken 51a460(id, priority, first, second, +28, +2c, +30): the caller builds the second
+ // target's reference first (higher on the stack); the mother's goals target Empty, then her newborn.
  function* addGoalTask(a,id,priority,first,second,v28,v2c,v30){
   const heap=nativeRuntimeMemoryFor(a),raw=heap.registerStackStorage(new Uint8Array(0x160)),views=createNativeHeapRecordViews(heap,raw),notifications=createNativePetGoalNotification(world);
   for(let n=0;n<32;n+=4)views.pointers.add(n);
@@ -86,7 +90,7 @@ export function createNativePetState10(world){
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(token&&owned)notifications.destroyGoal(token);for(let i=active.length-1;i>=0;i--)links.destroy(active[i],0);heap.releaseStackStorage(raw);}throw error;}
  }
  // 4d32b0: the pet whose +3694 word matches, from the shared pet list 66a85c/66a860.
- function petById(id){const list=world.global66a85c??[],count=world.global66a860??list.length;for(let i=0;i<count;i++){const p=list[i];if(p&&((p.execution.field3694<<16)>>16)===id)return p;}return null;}
+ function petById(id){const storage=world.global66a85c??[],list=nativeRuntimeMemoryFor(storage)?.pointerWords(storage)??storage,count=world.global66a860??list.length;for(let i=0;i<count;i++){const p=list[i];if(p&&((p.execution.field3694<<16)>>16)===id)return p;}return null;}
  const motherId=a=>(a.execution.field4900<<16)>>16;
  const same=(x,y)=>(nil(x)?null:x)===(nil(y)?null:y);
  function banner(row){const storage=world.global66a240.execution.field3650;if(world.global647d28===undefined)throw Error('Native dropped state requires global647d28 banner storage.');nativeRuntimeMemoryFor(world.global647d28).bytes(world.global647d28,0,576).set(nativeRuntimeMemoryFor(storage).bytes(storage,row*576,576));}
@@ -198,12 +202,12 @@ export function createNativePetState10(world){
       const mother=petById(motherId(a));
       if(low(v(mother,0x480))){manager(mother,0x34,-1,0);v(mother,0x3a0,-1,0x29a);yield* addGoalTask(mother,68,99,empty(),empty(),5,-1,-1);}
       manager(a,0x34,-1,0);v(a,0x3b0);
-      yield* addGoalTask(a,25,99,petById(motherId(a)),empty(),-1,-1,-1);
-      yield* addGoalTask(a,10,100,petById(motherId(a)),empty(),0,1,-1);
+      yield* addGoalTask(a,25,99,empty(),petById(motherId(a)),-1,-1,-1);
+      yield* addGoalTask(a,10,100,empty(),petById(motherId(a)),0,1,-1);
      }
     }else{
      const mother=petById(motherId(a)),p=v(a,0x318,{},mother),q=v(a,0x318,{},a);
-     if(nativeRoundedPointDistance({x:q.field0,y:q.field4},{x:p.field0,y:p.field4})>((s.field3e04<<1)|0))yield* addGoalTask(a,34,99,petById(motherId(a)),empty(),-1,-1,-1);
+     if(nativeRoundedPointDistance({x:q.field0,y:q.field4},{x:p.field0,y:p.field4})>((s.field3e04<<1)|0))yield* addGoalTask(a,34,99,empty(),petById(motherId(a)),-1,-1,-1);
     }
    }
    // 5095cb: a pet that has run away, dropped by the Door.
@@ -226,7 +230,7 @@ export function createNativePetState10(world){
    const ledge=s.field4968;
    if(!nil(ledge)&&ledge.fieldc<=ledge.field14&&ledge.field10<=ledge.field18&&!low(v(a,0x47c))&&motherId(a)===-1&&low(ledge.flag29)){addOccupant(ledge,a);return yield* newStateTask(a,49);}
    // 50996f: a dependant dropped with its mother.
-   if(motherId(a)!==-1&&same(petById(motherId(a)),s.field3ef4)){manager(a,0x34,-1,0);yield* addGoalTask(a,10,99,petById(motherId(a)),empty(),1,-1,-1);}
+   if(motherId(a)!==-1&&same(petById(motherId(a)),s.field3ef4)){manager(a,0x34,-1,0);yield* addGoalTask(a,10,99,empty(),petById(motherId(a)),1,-1,-1);}
    // 509ae2: the landing from the mouse speed and the height above the floor.
    const sh=shell(),speed=nativeRoundedPointDistance({x:sword(sh,0x2f8),y:sword(sh,0x2fc)},{x:sword(sh,0x300),y:sword(sh,0x304)});
    let wall=false,queued=true;
