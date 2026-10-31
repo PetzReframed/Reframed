@@ -27,12 +27,23 @@ export function createNativeRegionAdd(world) {
     const value = world[name].call(world, ...args);
     if (value?.then) fail(`synchronous ${name}`); return value;
   };
-  const views = new WeakMap();
+  // One record-view set per owner for this instance's lifetime. Most
+  // instances serve one add: the first owners' sets are held in a short list,
+  // later owners' in a WeakMap made on demand.
+  const recent = [];
+  let views = null;
+  function viewsOf(owner, memory) {
+    for (let i = 0; i < recent.length; i += 2) if (recent[i] === owner) return recent[i + 1];
+    let view = views?.get(owner);
+    if (!view) {
+      view = createNativeHeapRecordViews(memory, owner);
+      if (recent.length < 8) recent.push(owner, view); else (views ??= new WeakMap()).set(owner, view);
+    }
+    return view;
+  }
   function record(owner, offset, length) {
     const memory = nativeRuntimeMemoryFor(owner); if (!memory) fail('shared heap storage');
-    let view = views.get(owner);
-    if (!view) { view = createNativeHeapRecordViews(memory, owner); views.set(owner, view); }
-    return view.record(offset, length);
+    return viewsOf(owner, memory).record(offset, length);
   }
   const rectangle = (allocation, index) => record(allocation, Math.imul(index, 16), 16);
   const bytes = allocation => nativeRuntimeMemoryFor(allocation).bytes(allocation);
@@ -80,6 +91,10 @@ export function createNativeRegionAdd(world) {
     target.field10 = (target.field10 - 1) | 0;
     if (index < target.field10) bytes(target.fieldc).copyWithin(index * 4, (index + 1) * 4, target.field10 * 4 + 4);
   }
+  function stackViews(stack) {
+    const memory = nativeRuntimeMemoryFor(stack); if (!memory) fail('shared heap storage');
+    return createNativeHeapRecordViews(memory, stack);
+  }
   function screenArea() {
     const shell = call('getShell');
     return Math.imul((shell.field294 - shell.field28c) | 0, (shell.field290 - shell.field288) | 0);
@@ -88,7 +103,8 @@ export function createNativeRegionAdd(world) {
     const memory = nativeRuntimeMemoryFor(target); if (!memory) fail('actual region receiver');
     const scratch = call('getNativeRegionAddStackBytes', 0x54);
     if (!(scratch instanceof Uint8Array) || scratch.length !== 0x54) fail('actual84-byte scratch');
-    const stack = memory.registerStackStorage(scratch), r = record(stack, 0x24, 16), overlap = record(stack, 0x34, 16);
+    // A registered frame is a new owner each call, so its views are not kept.
+    const stack = memory.registerStackStorage(scratch), frame = stackViews(stack), r = frame.record(0x24, 16), overlap = frame.record(0x34, 16);
     try {
       copy(r, source);
       if (r.field0 > r.field8) [r.field0, r.field8] = [r.field8, r.field0];

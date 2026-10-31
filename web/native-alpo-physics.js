@@ -38,15 +38,21 @@ import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.j
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 // Complete Alpo::DoPhysics4a9ac0..4ac658. Original slot2bc4a9400 delegates
 // to current Area+a4; Area4ad4f0 forwards force0 through the actor's slot2c0.
+// Positive immutable table identities retain their verified Alpo inheritance.
+// The predicates read only registries that never remove a table, so the set
+// is shared by every instance instead of rebuilt per call.
+const knownAlpoTables=new WeakSet();
 export function createNativeAlpoPhysics(world){
  const additionalAlpo=t=>isNativeFootprintTable(t)||nativeWeatherParticleKind(t)||t===NATIVE_HART_TABLES.root||t===NATIVE_DOOR_TABLES.root||isNativeUtilitySpriteTable(t);
- // Positive immutable table identities retain their verified Alpo inheritance.
  // Actor/table loads and explicit virtual overrides remain live on every call.
- const knownAlpoTables=new WeakSet();
- const rectangleViews=new WeakMap(),rectangleFields=['field0','field4','field8','fieldc'];
- function actorRect(actor){const heap=nativeRuntimeMemoryFor(actor),backing=heap.bytes(actor),cached=rectangleViews.get(actor);
+ // Most instances live for one call and see one actor: its rectangle entry is
+ // held here, and further actors' entries go to a WeakMap made on demand.
+ let rectangleActor=null,rectangleView=null,rectangleViews=null;const rectangleFields=['field0','field4','field8','fieldc'];
+ function actorRect(actor){const heap=nativeRuntimeMemoryFor(actor),backing=heap.bytes(actor),cached=actor===rectangleActor?rectangleView:rectangleViews?.get(actor);
   if(cached&&cached.heap===heap&&cached.backing.buffer===backing.buffer&&cached.backing.byteOffset===backing.byteOffset&&cached.backing.length===backing.length&&nativeHeapRecordHasDirectFields(cached.rect,rectangleFields,true))return cached.rect;
-  const rect=createNativeHeapRecordViews(heap,actor).record(0x140,16);rectangleViews.set(actor,{heap,backing,rect});return rect;
+  const rect=createNativeHeapRecordViews(heap,actor).record(0x140,16),entry={heap,backing,rect};
+  if(rectangleActor===null||actor===rectangleActor){rectangleActor=actor;rectangleView=entry;}else(rectangleViews??=new WeakMap()).set(actor,entry);
+  return rect;
  }
 
  const inheritedAlpo=t=>{if(t&&knownAlpoTables.has(t))return true;const known=(nativeNurseryPropKind(t)||nativeKitchenPropKind(t)||isNativeKitchenCabinetTable(t))||isNativeEnchantedBoxTable(t)||additionalAlpo(t)||t===NATIVE_MOUSE_SPRITE_TABLES.root||t===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionSpriteTable(t)||nativeAdoptionBackgroundKind(t)||nativeAdoptionBallKind(t)||nativeStarterToyKind(t)||nativeFamilyRoomToyKind(t)||isNativePictureFrameTable(t)||nativeFamilyRoomBackgroundKind(t)||isNativeLairTable(t)||isNativeBreedVtable(t)||isNativeCaseTable(t);if(known&&Object.isFrozen(t))knownAlpoTables.add(t);return known;};

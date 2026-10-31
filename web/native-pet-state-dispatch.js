@@ -64,6 +64,8 @@ import {createNativePetState26} from './native-pet-state26.js';
 import {createNativePetState59} from './native-pet-state59.js';
 import {createNativePetState9} from './native-pet-state9.js';
 import {createNativePetState10} from './native-pet-state10.js';
+import {createNativePetDroppedStates} from './native-pet-dropped-states.js';
+import {createNativePetStateLeanOnLedge} from './native-pet-state-lean-on-ledge.js';
 import {createNativePetTugEndStates} from './native-pet-state-tug-ends.js';
 import {createNativePetState46} from './native-pet-state46.js';
 import {createNativePetState64} from './native-pet-state64.js';
@@ -186,6 +188,8 @@ export function createNativePetStateDispatch(world) {
     if(descriptor.field0?.address===0x5bf784)return yield* executeStateTask(createNativePetState59(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5be168)return yield* executeStateTask(createNativePetState9(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5be178)return yield* executeStateTask(createNativePetState10(world),'execute',owner,enter,exit);
+    if(descriptor.field0?.address===0x5bf324)return yield* executeStateTask(createNativePetDroppedStates(world),'ledge',owner,enter,exit);
+    if(descriptor.field0?.address===0x5bddec)return yield* executeStateTask(createNativePetDroppedStates(world),'basket',owner,enter,exit);
     if(descriptor.field0?.address===0x5bf7a4)return yield* executeStateTask(createNativePetTugEndStates(world),'execute56',owner,enter,exit);
     if(descriptor.field0?.address===0x5bf774)return yield* executeStateTask(createNativePetTugEndStates(world),'execute58',owner,enter,exit);
     if(descriptor.field0?.address===0x5bf794)return yield* executeStateTask(createNativePetTugEndStates(world),'execute60',owner,enter,exit);
@@ -195,6 +199,7 @@ export function createNativePetStateDispatch(world) {
     if(descriptor.field0?.address===0x5bf6b4)return yield* executeStateTask(createNativePetState67(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5bf6c4)return yield* executeStateTask(createNativePetState67(world),'execute68',owner,enter,exit); //State68 5787b0
     if(descriptor.field0?.address===0x5bdfdc)return yield* executeStateTask(createNativePetState28(world),'execute',owner,enter,exit);
+    if(descriptor.field0?.address===0x5bdfec)return yield* executeStateTask(createNativePetStateLeanOnLedge(world),'execute',owner,enter,exit); //State29 4fdaa0
     if(descriptor.field0?.address===0x5bdf7c)return yield* executeStateTask(createNativePetState20(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5bdfbc)return yield* executeStateTask(createNativePetState26(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5bf2e4)return yield* executeStateTask(createNativePetState45(world),'execute',owner,enter,exit);

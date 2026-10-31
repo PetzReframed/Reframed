@@ -56,6 +56,14 @@ test('safety gates preserve ordering, captured mouse identity and state33 except
  controls.kind=1;for(const state of [1,2]){controls.state=state;assert.equal(f.api.safe(f.actor,target,7,30),0);}controls.state=0;controls.container=1;assert.equal(f.api.safe(f.actor,target,7,30),257);
 });
 
+test('the state of a Pet target comes from its own state machine +4 without a host hook (4b6b46 +3d00 +8 = 45b580)',()=>{
+ const f=fixture(),target=candidate(null),cursor={};f.world.global66a338=cursor;let kind=1;
+ f.world.invokeNativePickupAttachmentVirtual=(a,t,slot,...args)=>{if(slot===0x32c||slot===0x18c||slot===0x358||slot===0x21c)return 0;if(slot===0x270)return kind;if(slot===0x10)return 1;if(slot===0x390)return 257;assert.fail(slot.toString(16));};
+ for(const address of [0x5b7dc0,0x5b8858,0x5b9270]){for(const [state,expected] of [[1,0],[2,0],[0,257],[3,257]]){target.execution.field3d00={field0:{address},field4:state};assert.equal(f.api.safe(f.actor,target,7,30),expected);}}
+ target.execution.field3d00={field0:{address:12},field4:1};assert.throws(()=>f.api.safe(f.actor,target,7,30),/invokeNativePickupAttachmentStateVirtual/);
+ kind=0;assert.equal(f.api.safe(f.actor,target,7,30),257);
+});
+
 function attachmentFixture(){
  const f=fixture(),target=candidate(null),calls=[],control={restricted:0,deniedTrait:0,locked:0,enabled:1,shelf:0,targetShelf:0,ownerShelf:0,kind:0,state:0,adaptable:0,pet:0,prop:0};
  f.world.global66a338={};f.world.global66a810={};target.execution.field3d00={field0:{address:12}};

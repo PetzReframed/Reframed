@@ -89,6 +89,7 @@ export function createNativePetStateLocomotion(world){
   if(slot===0x3e0&&known(table))return createNativePetSleepTogetherGeometry(world).invoke(actor,table,slot,...args);
   if(slot===0x55c)return createNativePetPickupApproach(world).approach(actor);
   if(slot===0x328)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
+  if(slot===0x370&&known(table))return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args); //AmIOverlappingWithSprite1 4b5fd0
   if(slot===0x27c){//AlpoSprite::GetSpeed 420b50 (fld [ecx+3bd0]): every breed, every scene module's Alpo class (lairs, props, cabinets)
    const bytes=nativeRuntimeMemoryFor(actor).bytes(actor,0x3bd0,8);return new DataView(bytes.buffer,bytes.byteOffset,8).getFloat64(0,true);}
   if([0x53c,0x56c,0x37c,0x8b4,0x414,0x480,0x72c,0x550,0x540,0x18c,0x31c,0x374,0x564,0x568,0x570,0x54c].includes(slot))return world.invokeNativePetLocomotionVirtual===undefined?createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args):call('invokeNativePetLocomotionVirtual',actor,table,slot,...args);

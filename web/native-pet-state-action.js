@@ -87,6 +87,8 @@ export function createNativePetStateAction(world){
      if(slot===0xbc)return createNativeStoredActions(owner,world).suppressNextAutoTransition();
      if(slot===0x8b8)return createNativePetActionMapping(world).invoke(owner,table,slot,...args);
      if(slot===0x47c)return createNativePetGoalPause(world).child(owner,table,slot,...args); //GetIsNewborn 4cfdf0
+     if(slot===0x2a8)return; //PetSprite::PlayFoleySound 519180 (export 5668) is RET 8
+     if(slot===0x274)return createNativeToyUse(world,(a,t,s,...rest)=>s===0x220?setNativeAlpoHolder(a,world,...rest):s===0x2a8&&t===table?undefined:call('invokeUnknownNativePetActionStateVirtual',a,t,s,...rest)).use(owner,...args); //AlpoSprite::SetUsed 4a88f0 (export 6290): +220 SetGrabbing 4a86e0, +2a8 PlayFoleySound 519180
     }
     if(world.invokeUnknownNativePetActionStateVirtual===undefined)fail(`invokeUnknownNativePetActionStateVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
     return call('invokeUnknownNativePetActionStateVirtual',owner,table,slot,...args);

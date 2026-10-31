@@ -10,7 +10,6 @@ import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import {createNativeWorldFrameOutput,NATIVE_WORLD_OUTPUT_PREDICATE} from './native-world-frame-output.js';
 import {createNativeAdjectivePredicate} from './native-adjective-predicate.js';
-import {createNativeGoalGiftFilter} from './native-goal-gift-filter.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {createNativeLightFrameHost} from './native-light-frame-host.js';
@@ -142,7 +141,7 @@ export function createNativeSpriteFlowers(world,invokeVirtual){
  }
  function butterflies(actor,area){
   return frame(actor,0x34,(h,raw)=>{const predicates=createNativeAdjectivePredicate(world),predicate=predicates.construct(h.bytes(raw,0,0x34),0);
-   try{predicates.append(predicate,2,0,3);const proxy=Object.create(world);proxy.invokeNativeSceneCandidatePredicate=(p,t,s,...a)=>createNativeAdjectivePredicate(proxy).invoke(p,t,s,...a);proxy.invokeNativeAdjectivePredicateActorVirtual=(a,t,s,...args)=>createNativeGoalGiftFilter(world).child(a,t,s,...args);
+   try{predicates.append(predicate,2,0,3);const proxy=Object.create(world);proxy.invokeNativeSceneCandidatePredicate=(p,t,s,...a)=>createNativeAdjectivePredicate(proxy).invoke(p,t,s,...a);proxy.invokeNativeAdjectivePredicateActorVirtual=(a,t,s,...args)=>createNativePetSocialObjects(world).actorVirtual(a,t,s,...args); //AdjMatch asks every scene sprite +68 (XSprite::GetShouldIBeDeleted) and +18c
     return createNativeSceneCandidateQuery(proxy).count(area,predicate,0);}finally{predicates.destroy(predicate);}}); //Host::GetHostSize 4c13d0
  }
  function spawn(flower){
@@ -232,7 +231,7 @@ export function createNativeSpriteFlowers(world,invokeVirtual){
    }
   }else{
    clear(link);if(s.flag3ca0&255)virtual(actor,0x2f4);
-   const screen=shell(),r=drawRect(actor),sr={field0:screen.field2ac,field4:screen.field2b0,field8:screen.field2b4,fieldc:screen.field2b8};
+   const screen=shell(),r=drawRect(actor),a=screen.field2ac,sr={field0:a.field0??a.left??a,field4:a.field4??a.top??screen.field2b0,field8:a.field8??a.right??screen.field2b4,fieldc:a.fieldc??a.bottom??screen.field2b8}; //g_Shl +2ac RECT (named left..bottom in the Shell record)
    if(overlap(r,sr))virtual(actor,0x2f0);else createNativeActorRemoval(world).removeAlpo(actor,1); //+6c 4a85e0
   }
   for(const t of hostList(actor,TOYZ_MATCH,0x10))if(adjective(t,2)===28&&overlap(drawRect(t),drawRect(actor)))virtual(actor,0x2f4); //a spray mist scares it off

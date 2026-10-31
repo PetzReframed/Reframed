@@ -15,6 +15,7 @@ import { createNativePetIdentityInfo, NATIVE_EMPTY_IDENTITY_TEXT } from './nativ
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import {createNativeGoalInsertion} from './native-goal-insertion.js';
 import {NATIVE_GOAL_MANAGER_VTABLE} from './native-pet-managers.js';
+import {createNativePetSocialAwareness} from './native-pet-social-awareness.js';
 
 // Original PE SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Whole bodies/root slots pinned in test_native_pet_update_environment.py.
@@ -39,6 +40,7 @@ export function createNativePetUpdateEnvironment(world) {
       if(slot===0x94)return createNativeStackScheduling(actor,world).getLayeredFramesRemaining(...args);
       if(slot===0x820)return createNativePetAlertActions(world).invoke(actor,table,slot,...args);
       if(slot===0x2b8)return Number((randomSample(()=>call('nextRandom'))>>2)%100<args[0]);
+      if(slot===0x370)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args); //AmIOverlappingWithSprite1 4b5fd0
     }
     if(slot===0x4f0&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return updateBlink(actor);
     if(slot===0x350||slot===0x310)return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);

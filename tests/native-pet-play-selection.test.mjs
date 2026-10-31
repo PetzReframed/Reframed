@@ -15,3 +15,16 @@ test('native predicate child failure unwinds actual vector references and stack'
 test('84c native dispatch failure releases three predicate vectors',()=>{const f=fixture();f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s)=>{if(s===0x2b8)return 0;throw{nativeCode:12};};assert.throws(()=>f.api.select(f.owner),e=>e.nativeCode===12);balanced(f);});
 
 test('84c and83c compose actual adjective filtering with owned candidate copy-back',()=>{const f=fixture(),original=f.world.invokeNativeGoalCandidateOwnerVirtual;delete f.world.filterNativePetPlayCandidates4c9520;for(const [a,value]of[[f.a,6],[f.b,7]]){a.execution.field0={address:0x5b88c0};a.execution.field3ac4=value;a.execution.flag1c8=0;}let chances=0;f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,...args)=>{if(s===0x83c)return f.api.selectFrom(a,...args);if(s===0x2b8)return Number(++chances===1);return original(a,t,s,...args);};assert.equal(f.api.select(f.owner),f.a);assert.equal(chances,2);balanced(f);});
+// FindBuryToy (Pet +844, 571e50..57239c), reached by the bury goal filter with no
+// supplied target: each branch's adjective triplets, rolls and answer.
+test('844 FindBuryToy builds its adjective matches by roll and picks between the two kinds',()=>{
+ const read=(f,p)=>{const r=ptr=>Array.from(new Int32Array(f.heap.bytes(ptr).buffer,f.heap.bytes(ptr).byteOffset,p.field14));return r(p.field10).map((a,i)=>[a,r(p.field1c)[i],r(p.field28)[i]]);};
+ const run=(rolls,found)=>{const f=fixture(),seen=[],calls=[];f.world.invokeNativeGoalCandidateOwnerVirtual=(actor,table,slot,...args)=>{if(slot===0x2b8){calls.push(args[0]);return rolls.shift();}assert.equal(slot,0x83c);assert.equal(args[1],0);assert.equal(args[0].fieldc,0);const terms=read(f,args[0]);seen.push(terms);return found(terms);};const result=f.api.invoke(f.owner,f.owner.execution.field0,0x844);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});return{result,seen,calls,f};};
+ {const r=run([1],()=>'chew');assert.equal(r.result,'chew');assert.deepEqual(r.seen,[[[8,2,99]]]);assert.deepEqual(r.calls,[50]);}
+ const A=[[2,0,29]],B=[[2,0,4]],rest=[[8,2,99],[15,2,0],[16,2,0],[18,2,0],[30,2,0]];
+ {const r=run([0,1,1],t=>t[0][2]===29?'a':t[0][2]===4?'b':null);assert.equal(r.result,'a');assert.deepEqual(r.seen,[A,B]);assert.deepEqual(r.calls,[50,75,50]);}
+ {const r=run([0,1,0],t=>t[0][2]===29?'a':t[0][2]===4?'b':null);assert.equal(r.result,'b');}
+ {const r=run([0,1],t=>t[0][2]===4?'b':null);assert.equal(r.result,'b');assert.deepEqual(r.calls,[50,75]);}
+ {const r=run([0,0],t=>t[0][2]===29?'a':t.length===5?'other':null);assert.equal(r.result,'other');assert.deepEqual(r.seen,[A,B,rest]);}
+ {const r=run([0],()=>null);assert.equal(r.result,null);assert.deepEqual(r.seen,[A,B,rest]);assert.deepEqual(r.calls,[50]);}
+});

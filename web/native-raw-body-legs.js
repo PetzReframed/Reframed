@@ -1,3 +1,4 @@
+import { nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only PeFile + Capstone verified [entry,end), including RET:
@@ -60,6 +61,15 @@ const length = v => Math.trunc(Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]
 const scale = (v, numerator, denominator) => denominator === 0 ? v :
   v.map(value => short(Math.trunc(Math.imul(value, numerator) / denominator)));
 
+// A frame built by createNativeRawFrameStorage, for in-range ball and axis:
+// points[ball][axis] is the Int16 at 14 + ball * 10 + axis * 2, which the
+// ball's alias row would read and write; reached directly, no alias row is
+// built. Other frames and indexes keep the checked path and its failures.
+const rawPoint = (frame, ball, axis) => {
+  const data = nativeRawFrameStorageData(frame);
+  return data !== null && Number.isInteger(ball) && ball >= 0 && ball < data.ballCount && Number.isInteger(axis) && axis >= 0 && axis < 3 ? data.data : null;
+};
+
 export function createNativeRawBodyLegs(actor, world) {
   const fail = message => { throw new Error(`Native raw body/legs ${message}.`); };
   const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
@@ -88,9 +98,14 @@ export function createNativeRawBodyLegs(actor, world) {
     return result;
   };
   const point = (frame, ball) => item(object(frame, "frame").points, ball, "points");
-  const read = (frame, ball, axis) =>
-    integer(item(point(frame, ball), axis, "coordinate"), "signed-short coordinate", -32768, 32767);
+  const read = (frame, ball, axis) => {
+    const data = rawPoint(frame, ball, axis);
+    if (data !== null) return data.getInt16(14 + ball * 10 + axis * 2, true);
+    return integer(item(point(frame, ball), axis, "coordinate"), "signed-short coordinate", -32768, 32767);
+  };
   const write = (frame, ball, axis, value) => {
+    const data = rawPoint(frame, ball, axis);
+    if (data !== null) { data.setInt16(14 + ball * 10 + axis * 2, short(value), true); return; }
     indexed(point(frame, ball), axis, "coordinate")[axis] = short(value);
   };
   const difference = (frame, a, b) => [0, 1, 2].map(axis => short(read(frame, a, axis) - read(frame, b, axis)));

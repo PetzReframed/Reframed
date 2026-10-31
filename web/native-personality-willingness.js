@@ -1,6 +1,6 @@
-import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeSpan} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
-import {nativeGenomeValues,createNativeGenomeStartup} from './native-genome-startup.js';
+import {nativeGenomeValues,nativeGenomeValueAt,createNativeGenomeStartup} from './native-genome-startup.js';
 import {getNativeGoalRegistry} from './native-behavior-registry.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {createNativeDataValueComparison} from './native-data-value-comparison.js';
@@ -13,23 +13,31 @@ export function createNativePersonalityWillingness(world){
  const scalar=(owner,offset,word=false)=>{const heap=nativeRuntimeMemoryFor(owner);if(!heap)return owner[`field${offset.toString(16)}`];const b=heap.bytes(owner),v=new DataView(b.buffer,b.byteOffset,b.byteLength);return word?v.getUint16(offset,true):v.getInt32(offset,true);};
  const at=(raw,index,stride)=>{const heap=nativeRuntimeMemoryFor(raw);if(!heap)return raw[index];return createNativeHeapRecordViews(heap,raw).record(index*stride,stride);};
  const integerAt=(raw,index)=>scalar(raw,index*4);
+ // The span of a live base allocation of a heap whose methods are its own, or
+ // null (a freed allocation has none, so it takes the record path and its
+ // failure). at(rows,i,36) is then a fresh record over rows' bytes i*36..+36:
+ // its bytes() are that range and its scalars read it; a callback may free it,
+ // so a read after one repeats the freed check.
+ const identitySpan=raw=>{const span=raw!==null&&typeof raw==='object'?nativeRuntimeSpan(raw):null;return span!==null&&span.bytes===raw&&span.direct()?span:null;};
  const nullSprite=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));
  const divide=(value,divisor)=>{if(divisor===0||(value===-2147483648&&divisor===-1))throw Object.assign(Error('Native willingness integer divide fault.'),{nativeCode:0xc0000094});return Math.trunc(value/divisor)|0;};
  function compare(attitudes,other){ //5323d0; non-wildcard DataValue material remains explicit.
-  let total=0,weights=0,count=0;
+  // The comparison keeps no state between calls, so one serves the loop.
+  let total=0,weights=0,count=0,comparison=null;
   for(let i=0;i<scalar(attitudes,8);i++){
-   let row=nativeGenomeValues(pointer(attitudes,4),32)[i];if(row.fieldc===0||row.field4===-1)continue;
-   let opposite=nativeGenomeValues(pointer(other,4),32)[i];if(opposite.field4===-1)continue;
-   opposite=nativeGenomeValues(pointer(other,4),32)[i];
-   row=nativeGenomeValues(pointer(attitudes,4),32)[i];
-   const score=world.compareNativePersonalityDataValue4be290===undefined?createNativeDataValueComparison(world).compare(row,opposite):call('compareNativePersonalityDataValue4be290',row,opposite);
-   row=nativeGenomeValues(pointer(attitudes,4),32)[i];const weight=row.fieldc===0?0:row.flag10===2?(row.fieldc-divide(Math.imul(row.fieldc,score),100))|0:divide(Math.imul(row.fieldc,score),100);
+   let row=nativeGenomeValueAt(pointer(attitudes,4),32,i);if(row.fieldc===0||row.field4===-1)continue;
+   let opposite=nativeGenomeValueAt(pointer(other,4),32,i);if(opposite.field4===-1)continue;
+   opposite=nativeGenomeValueAt(pointer(other,4),32,i);
+   row=nativeGenomeValueAt(pointer(attitudes,4),32,i);
+   const score=world.compareNativePersonalityDataValue4be290===undefined?(comparison??=createNativeDataValueComparison(world)).compare(row,opposite):call('compareNativePersonalityDataValue4be290',row,opposite);
+   row=nativeGenomeValueAt(pointer(attitudes,4),32,i);const weight=row.fieldc===0?0:row.flag10===2?(row.fieldc-divide(Math.imul(row.fieldc,score),100))|0:divide(Math.imul(row.fieldc,score),100);
    weights=(weights+weight)|0;total=(total+Math.imul(weight,score))|0;count++;
   }
   return count>0&&weights>0?divide(total,weights):50; //static5b684c.
  }
  function classId(token){const id=token.field4;if(id===-1)return 20000;const registry=world.getNativeGoalRegistry===undefined?getNativeGoalRegistry(world):call('getNativeGoalRegistry');const descriptor=id>=0&&id<registry.field4?registry.field0[id]:null;if(nil(descriptor)||descriptor===undefined)throw Object.assign(Error('Native willingness goal descriptor access violation.'),{nativeCode:0xc0000005});return descriptor.field28&65535;}
- function targetVirtual(target,slot,...args){const table=target.execution.field0;if(world.invokeNativeWillingnessTargetVirtual!==undefined)return call('invokeNativeWillingnessTargetVirtual',target,table,slot,...args);return createNativeGoalTargetTypes(world).invoke(target,table,slot,...args);}
+ const types=createNativeGoalTargetTypes(world);
+ function targetVirtual(target,slot,...args){const table=target.execution.field0;if(world.invokeNativeWillingnessTargetVirtual!==undefined)return call('invokeNativeWillingnessTargetVirtual',target,table,slot,...args);return types.invoke(target,table,slot,...args);}
  function adjustment(manager,token,time){ //5318a0..531b18.
   time.field0=0;
   const target=token.field14;
@@ -37,7 +45,9 @@ export function createNativePersonalityWillingness(world){
    let guid;if(low(targetVirtual(target,0x26c,target))){const liveTarget=token.field14,heap=nativeRuntimeMemoryFor(liveTarget.execution);guid=heap?heap.bytes(liveTarget.execution).subarray(0x39b4,0x39c4):liveTarget.execution.field39b4;}else guid=new Uint8Array(16);
    const id=targetVirtual(token.field14,0x188)&65535,count=scalar(manager,0x10),copy=new Uint8Array(guid);
    if(count<=0)return 0;let index=0;
-   for(;index<count;index++){const row=at(pointer(manager,0xc),index,36),heap=nativeRuntimeMemoryFor(row),bytes=heap?heap.bytes(row).subarray(16,32):row.field10;if(call('uuidEqual',copy,bytes,{})!==0&&scalar(row,32,true)===id)break;}
+   for(;index<count;index++){const rows=pointer(manager,0xc),span=identitySpan(rows),offset=Math.imul(index,36);
+    if(span!==null&&offset+36<=span.length){if(call('uuidEqual',copy,rows.subarray(offset+16,offset+32),{})!==0){if(span.life.freed)span.access();if(span.data.getUint16(offset+32,true)===id)break;}continue;}
+    const row=at(rows,index,36),heap=nativeRuntimeMemoryFor(row),bytes=heap?heap.bytes(row).subarray(16,32):row.field10;if(call('uuidEqual',copy,bytes,{})!==0&&scalar(row,32,true)===id)break;}
    if(index===count)return 0;
    const goal=classId(token),n=scalar(manager,0x1c);if(n<=0)return 0;const categories=pointer(manager,0x18);let category=0;
    while(category<n&&scalar(at(categories,category,20),16,true)!==goal)category++;

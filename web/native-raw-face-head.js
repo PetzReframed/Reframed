@@ -1,3 +1,4 @@
+import { nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // PeFile/Capstone read-only verification, whole bodies including RET:
@@ -43,6 +44,16 @@ const FACE = {
   cat: { from: 29, to: 37, targets: [37, 40, 7, 31, 30, 55, 56, 4, 5, 57, 58, 59, 60, 61, 62, 65, 65] },
   dog: { from: 53, to: 55, targets: [55, 56, 51, 39, 15, 63, 64, 17, 41, 65, 65] },
 };
+
+// A frame built by createNativeRawFrameStorage, for in-range balls:
+// points[ball][axis] is the Int16 at 14 + ball * 10 + axis * 2, which the
+// ball's alias row would read and write; reached directly, no alias row is
+// built. Other frames and indexes keep the checked path and its failures.
+const rawPoints = (frame, a, b = a) => {
+  const data = nativeRawFrameStorageData(frame);
+  return data !== null && Number.isInteger(a) && a >= 0 && a < data.ballCount && Number.isInteger(b) && b >= 0 && b < data.ballCount ? data.data : null;
+};
+const at = (ball, axis) => 14 + ball * 10 + axis * 2;
 
 export function createNativeRawFaceHead(actor, world) {
   const fail = message => { throw new Error(`Native raw face/head ${message}.`); };
@@ -105,6 +116,15 @@ export function createNativeRawFaceHead(actor, world) {
             const p = params(owner(node));
             const area = integer(item(p.field74, ball, "field74"), "body area");
             if (item(HEAD_FLAGS, area, "head flags") !== 0) {
+              const anchor = species === "cat" ? 24 : 52, data = rawPoints(object(frame, "frame"), anchor, ball);
+              if (data !== null) {
+                for (let axis = 0; axis < 3; axis++) {
+                  const origin = data.getInt16(at(anchor, axis), true);
+                  data.setInt16(at(ball, axis), short(origin + Math.trunc(Math.imul(data.getInt16(at(ball, axis), true) - origin, factor) / 100)), true);
+                }
+                ball++;
+                continue;
+              }
               const points = object(frame, "frame").points;
               for (let axis = 0; axis < 3; axis++) {
                 const origin = coordinate(item(points, species === "cat" ? 24 : 52, "points"), axis);
@@ -113,6 +133,15 @@ export function createNativeRawFaceHead(actor, world) {
               }
             }
             ball++;
+          }
+        } else if (rawPoints(object(frame, "frame"), 0, 65) !== null) {
+          // Every face ball (at most 65) is in range.
+          const data = rawPoints(frame, 0, 65), rule = FACE[species], vector = [];
+          for (let axis = 0; axis < 3; axis++) vector.push(short(data.getInt16(at(rule.from, axis), true) - data.getInt16(at(rule.to, axis), true)));
+          const length = Math.trunc(Math.sqrt(vector[0] * vector[0] + vector[1] * vector[1] + vector[2] * vector[2]));
+          const delta = length === 0 ? vector : vector.map(value => short(Math.trunc(Math.imul(value, factor) / length)));
+          for (const ball of rule.targets) {
+            for (let axis = 0; axis < 3; axis++) data.setInt16(at(ball, axis), short(data.getInt16(at(ball, axis), true) + delta[axis]), true);
           }
         } else {
           const points = object(frame, "frame").points, rule = FACE[species], vector = [];

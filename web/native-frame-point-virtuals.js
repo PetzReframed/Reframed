@@ -39,7 +39,10 @@ export function createNativeFramePointVirtuals(world) {
     return value;
   };
   const known = knownFrameTable;
-  const rectangles = new WeakMap();
+  // One live RECT view per execution record, as long as this instance lives.
+  // Most instances serve one call: the first record's view is held here and
+  // later records' views go to a WeakMap made on demand.
+  let firstState = null, firstRect = null, rectangles = null;
   function invoke(actor, table, slot, ...args) {
     if (!known(table) && !(slot===0x28&&(isNativeAlpoDrawPointTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root)) && !(slot===0x34&&(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||isNativeCaseTable(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeLairTable(table)))) { //Lair +34 is the shared 48d490
       if (typeof world?.invokeUnknownNativeFramePointVirtual !== 'function') fail(`invokeUnknownNativeFramePointVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
@@ -49,12 +52,13 @@ export function createNativeFramePointVirtuals(world) {
     }
     const s=state(actor);
     if (slot===0x28) {
-      if(rectangles.has(s))return rectangles.get(s);
+      if(s===firstState)return firstRect;
+      if(rectangles?.has(s))return rectangles.get(s);
       const rect={};
       for(const [name,field] of [['left','field140'],['top','field144'],['right','field148'],['bottom','field14c']]) {
         Object.defineProperty(rect,name,{enumerable:true,get:()=>s[field],set:value=>{s[field]=value;}});
       }
-      rectangles.set(s,rect);
+      if(firstState===null&&(typeof s==='object'||typeof s==='function')){firstState=s;firstRect=rect;}else(rectangles??=new WeakMap()).set(s,rect);
       return rect;
     }
     if (slot===0x34) {

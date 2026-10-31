@@ -1,3 +1,4 @@
+import { nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only PeFile/Capstone verified bodies [entry,end), including RET:
@@ -41,6 +42,16 @@ const FEET_PAIRS = {
     [36, 44], [36, 45], [36, 46], [12, 20], [12, 21], [12, 22]],
 };
 
+// A frame built by createNativeRawFrameStorage, for in-range balls:
+// points[ball][axis] is the Int16 at 14 + ball * 10 + axis * 2, which the
+// ball's alias row would read and write; reached directly, no alias row is
+// built. Other frames and indexes keep the checked path and its failures.
+const rawPoints = (frame, a, b = a) => {
+  const data = nativeRawFrameStorageData(frame);
+  return data !== null && Number.isInteger(a) && a >= 0 && a < data.ballCount && Number.isInteger(b) && b >= 0 && b < data.ballCount ? data.data : null;
+};
+const at = (ball, axis) => 14 + ball * 10 + axis * 2;
+
 export function createNativeRawEarsFeet(actor, world) {
   const fail = message => { throw new Error(`Native raw ears/feet ${message}.`); };
   const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
@@ -74,6 +85,13 @@ export function createNativeRawEarsFeet(actor, world) {
     short(origin + Math.trunc(Math.imul(target - origin, percent) / 100));
 
   function inline(frame, anchor, target, percent, targetFirst) {
+    const data = rawPoints(frame, anchor, target);
+    if (data !== null) {
+      for (let axis = 0; axis < 3; axis++) {
+        data.setInt16(at(target, axis), project(data.getInt16(at(anchor, axis), true), data.getInt16(at(target, axis), true), percent), true);
+      }
+      return;
+    }
     for (let axis = 0; axis < 3; axis++) {
       let to, value, origin;
       // Feet's first X load precedes its anchor load; all remaining inline
@@ -94,6 +112,13 @@ export function createNativeRawEarsFeet(actor, world) {
   function helper(frame, anchor, target, percent) {
     // 45e6c0 retains both point addresses, not copied XYZ values. Unlike
     // extension helpers, this helper never narrows the coordinate difference.
+    const data = rawPoints(frame, anchor, target);
+    if (data !== null) {
+      for (let axis = 0; axis < 3; axis++) {
+        data.setInt16(at(target, axis), project(data.getInt16(at(anchor, axis), true), data.getInt16(at(target, axis), true), percent), true);
+      }
+      return;
+    }
     const from = item(frame.points, anchor, "points");
     const x = coordinate(from, 0);
     const to = item(frame.points, target, "points");

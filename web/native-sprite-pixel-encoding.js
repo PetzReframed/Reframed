@@ -1,12 +1,17 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 // XSprite43b420..43b67f. Runs never cross a frame row; black opaque pixels
 // are transparent, like every pixel whose alpha is not255.
+// fail, bytes and copy do not depend on the world, so one closure of each
+// serves every instance: per-instance closures made the shared optimized code
+// of encode and copy deoptimize on each new instance (wrong call target and
+// copy's byte tail, about 100 times per 150 updates).
+const fail=s=>{throw Error(`Native sprite pixel encoding requires ${s}.`);};
+const bytes=p=>{const h=nativeRuntimeMemoryFor(p),b=h?h.bytes(p):p;if(!(b instanceof Uint8Array))fail('live byte backing');return b;};
+function copy(to,offset,from,count){const a=bytes(to),b=bytes(from),x=new DataView(a.buffer,a.byteOffset,a.byteLength),y=new DataView(b.buffer,b.byteOffset,b.byteLength);let i=0;for(;i+4<=count;i+=4)x.setUint32(offset+i,y.getUint32(i,true),true);for(;i<count;i++){if(offset+i>=a.length||i>=b.length)fail('copy bounds');a[offset+i]=b[i];}}
 export function createNativeSpritePixelEncoding(world){
- const fail=s=>{throw Error(`Native sprite pixel encoding requires ${s}.`);},nil=x=>x===null||x===0;
+ const nil=x=>x===null||x===0;
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
- const bytes=p=>{const h=nativeRuntimeMemoryFor(p),b=h?h.bytes(p):p;if(!(b instanceof Uint8Array))fail('live byte backing');return b;};
  const allocate=n=>{const p=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(nil(p)){call('reportNativeSpriteAllocationFailure',n>>>0);fail('nonreturning PetzNew failure');}bytes(p).fill(0);return p;};
- function copy(to,offset,from,count){const a=bytes(to),b=bytes(from),x=new DataView(a.buffer,a.byteOffset,a.byteLength),y=new DataView(b.buffer,b.byteOffset,b.byteLength);let i=0;for(;i+4<=count;i+=4)x.setUint32(offset+i,y.getUint32(i,true),true);for(;i<count;i++){if(offset+i>=a.length||i>=b.length)fail('copy bounds');a[offset+i]=b[i];}}
  function encode(sprite,frame,dib,rect){
   sprite.field0=32;
   const f=bytes(frame),fv=new DataView(f.buffer,f.byteOffset,f.byteLength),allocationHeight=fv.getUint16(8,true),allocationWidth=fv.getUint16(10,true),temporary=allocate(Math.imul(Math.imul(allocationHeight,allocationWidth),64)),out=bytes(temporary),od=new DataView(out.buffer,out.byteOffset,out.byteLength);

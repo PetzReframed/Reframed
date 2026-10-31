@@ -5,6 +5,11 @@
 // later read observes them. Values cross by handle (objects, functions) or by
 // copy (primitives, plain objects, arrays, typed arrays, DOMRect). Anything
 // else fails explicitly.
+//
+// Each side releases what the other sent once its own copy is collected: the
+// worker its page-object proxies, the page its worker-function stubs. A
+// release carries how many copies the releasing side received, and the sender
+// keeps a handle it sent again meanwhile.
 
 const MARK='$';
 // A worker object passed to the page may observe it (worker canvases record
@@ -16,11 +21,15 @@ const typedArrays={Uint8Array,Uint8ClampedArray,Int8Array,Uint16Array,Int16Array
 function encodeTyped(value){const bytes=new Uint8Array(value.buffer,value.byteOffset,value.byteLength);let text='';for(let i=0;i<bytes.length;i+=0x8000)text+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return {[MARK]:'t',c:value.constructor.name,d:btoa(text)};}
 function decodeTyped(value){const type=typedArrays[value.c];if(!type)throw TypeError(`Unsupported remote typed array ${value.c}.`);const text=atob(value.d),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);return new type(bytes.buffer);}
 const plain=value=>{const p=Object.getPrototypeOf(value);return p===Object.prototype||p===null;};
+// A page array marked here crosses to the worker by copy (each item encoded)
+// instead of by handle, so one call can return several page objects.
+const copies=new WeakSet();
+export function browserRemoteCopy(array){if(!Array.isArray(array))throw TypeError('Only arrays cross by copy.');copies.add(array);return array;}
 
 // ---------------------------------------------------------------- worker side
 // call(request) performs one synchronous page call and returns its decoded value.
 export function createBrowserRemoteWorkerObjects({call,canvasFactory=null}){
- const proxies=new Map(),handleOf=new WeakMap(),functions=new Map(),functionIds=new WeakMap(),pending=[],methodMarker={};
+ const proxies=new Map(),handleOf=new WeakMap(),functions=new Map(),functionIds=new WeakMap(),functionsSent=new Map(),pending=[],methodMarker={};
  let nextFunction=1,flushScheduled=false;
  // A release carries how many copies of the handle this side received, so the page keeps an object
  // it sent again meanwhile (the new copy then builds a fresh proxy here).
@@ -34,7 +43,8 @@ export function createBrowserRemoteWorkerObjects({call,canvasFactory=null}){
   if(value===null||typeof value==='string'||typeof value==='boolean')return value;
   if(typeof value==='number')return encodeNumber(value);
   const handle=handleOf.get(value);if(handle!==undefined){value[REMOTE_ATTACH]?.();return {[MARK]:'h',i:handle};}
-  if(typeof value==='function'){let id=functionIds.get(value);if(id===undefined){id=nextFunction++;functionIds.set(value,id);functions.set(id,value);}return {[MARK]:'w',i:id};}
+  // A function keeps its id; a released one is held again when sent again.
+  if(typeof value==='function'){let id=functionIds.get(value);if(id===undefined){id=nextFunction++;functionIds.set(value,id);}functions.set(id,value);functionsSent.set(id,(functionsSent.get(id)??0)+1);return {[MARK]:'w',i:id};}
   if(ArrayBuffer.isView(value)&&typedArrays[value.constructor.name]===value.constructor)return encodeTyped(value);
   if(Array.isArray(value))return value.map(encode);
   if(typeof value==='object'&&plain(value)){const out={};for(const [k,v] of Object.entries(value))out[k]=encode(v);return {[MARK]:'o',v:out};}
@@ -86,8 +96,13 @@ export function createBrowserRemoteWorkerObjects({call,canvasFactory=null}){
    getOwnPropertyDescriptor(_t,k){return typeof k==='symbol'?undefined:{configurable:true,enumerable:true,writable:true,value:this.get(_t,k)};},
   });
  }
- // Page-initiated calls: worker functions, invoked nested or after posting.
+ // The page collected its stub after receiving n copies of the function;
+ // copies sent since then keep it.
+ function releaseFunction(id,n){const sent=functionsSent.get(id)??0;if(sent>n){functionsSent.set(id,sent-n);return;}functionsSent.delete(id);functions.delete(id);}
+ // Page-initiated calls: worker functions, invoked nested or after posting,
+ // and posted function releases ({w, r: copies received}).
  function invoke(message){
+  if(message.r!==undefined){releaseFunction(message.w,message.r);return null;}
   const fn=functions.get(message.w);if(!fn)throw Error('Unknown worker function handle.');
   return encode(fn.apply(decode(message.t),decode(message.g)));
  }
@@ -99,7 +114,12 @@ export function createBrowserRemoteWorkerObjects({call,canvasFactory=null}){
 // preventDefault applies; pointer movement and non-cancelable events do not.
 const ASYNC_EVENTS=new Set(['pointermove','pointerrawupdate','mousemove']);
 export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent,eventTimeoutMilliseconds=250,onEventTimeout=()=>{}}){
- const objects=new Map(),ids=new WeakMap(),stubs=new Map(),sent=new Map();let nextId=1,sequence=0,asyncError=null;
+ const objects=new Map(),ids=new WeakMap(),stubs=new Map(),sent=new Map(),stubsReceived=new Map();let nextId=1,sequence=0,asyncError=null;
+ // A stub is held weakly when the page can observe its collection; the
+ // worker then drops its function unless it sent it again meanwhile (the new
+ // copy builds a fresh stub here).
+ const weak=typeof FinalizationRegistry==='function'&&typeof WeakRef==='function';
+ const collected=weak?new FinalizationRegistry(id=>{const ref=stubs.get(id);if(ref&&!ref.deref()){stubs.delete(id);const n=stubsReceived.get(id)??0;stubsReceived.delete(id);post({w:id,r:n});}}):null;
  function register(value){let id=ids.get(value);if(id===undefined){id=nextId++;ids.set(value,id);objects.set(id,value);}return id;}
  function object(id){if(!objects.has(id))throw Error('Released or unknown page object handle.');return objects.get(id);}
  function encode(value){
@@ -109,6 +129,7 @@ export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent
   if(typeof value==='bigint')throw TypeError('BigInt cannot cross to the worker.');
   if(value.__workerFunction!==undefined)return {[MARK]:'w',i:value.__workerFunction};
   if(ArrayBuffer.isView(value)&&typedArrays[value.constructor.name]===value.constructor)return encodeTyped(value);
+  if(copies.has(value))return value.map(encode);
   if(typeof DOMRectReadOnly==='function'&&value instanceof DOMRectReadOnly){const {x,y,width,height,top,right,bottom,left}=value;return {[MARK]:'o',v:{x,y,width,height,top,right,bottom,left}};}
   const info={[MARK]:'h',i:register(value)};sent.set(info.i,(sent.get(info.i)??0)+1);
   if(typeof value==='function')info.f=1;
@@ -129,7 +150,8 @@ export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent
   throw TypeError('Malformed remote value.');
  }
  function stub(id){
-  let fn=stubs.get(id);if(fn)return fn;
+  if(weak)stubsReceived.set(id,(stubsReceived.get(id)??0)+1);
+  let fn=weak?stubs.get(id)?.deref():stubs.get(id);if(fn)return fn;
   fn=function(...args){
    const message={w:id,t:encode(this===globalThis?undefined:this),g:args.map(encode)};
    if(isServing())return decode(nested(message));
@@ -141,7 +163,9 @@ export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent
    }
    post(message);return undefined;
   };
-  Object.defineProperty(fn,'__workerFunction',{value:id});stubs.set(id,fn);return fn;
+  Object.defineProperty(fn,'__workerFunction',{value:id});
+  if(weak){stubs.set(id,new WeakRef(fn));collected.register(fn,id);}else stubs.set(id,fn);
+  return fn;
  }
  function apply(op){
   if(op.s!==undefined){object(op.s)[op.k]=decode(op.v);return;}

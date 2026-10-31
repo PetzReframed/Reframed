@@ -127,6 +127,8 @@ export function createNativePetSocialAwareness(world) {
     if (known(captured)) {
       if (slot === 0x384 && world.invokeNativePetSocialVirtual === undefined) return createNativePetSocialObjects(world).query(actor,...args);
       if (slot === 0x328) return relativeRectangle(actor, ...args);
+      // +370 AmIOverlappingWithSprite1 4b5fd0: the own +28 RECT strictly overlaps the target's +328 RECT, both read after +328.
+      if (slot === 0x370) { const own = invoke(actor, captured, 0x28), other = relativeRectangle(actor, {}, args[0]); return Number((other.field0 | 0) < (own.field8 | 0) && (other.field4 | 0) < (own.fieldc | 0) && (other.field8 | 0) > (own.field0 | 0) && (other.fieldc | 0) > (own.field4 | 0)); }
       if (slot === 0x18c) return s[key(0x3ac4 + args[0] * 4)];
       if (slot === 0x608) return timestamp(actor, args[0]);
       if (slot === 0x60c) return timestamp(actor, args[0], args[1], true);

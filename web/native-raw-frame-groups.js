@@ -5,7 +5,7 @@ import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from './native-raw-me
 import { createNativeMemoryLoading } from './native-memory-loading.js';
 import { createNativeMemoryDestruction } from './native-memory-destruction.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
-import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { nativeRuntimeMemoryFor, nativeRuntimeAttachments } from './native-runtime-memory.js';
 import { createNativeRawFrameStorage } from './native-raw-frame-storage.js';
 
 export const NATIVE_RAW_FRAME_GROUP_VTABLE = 0x5a94b4;
@@ -175,10 +175,24 @@ export function nativeRawFrameDirectoryHeader(backing) {
 }
 
 
+// A header built by a host keeps that host's owner memory and frame cache in
+// private fields; a header that cannot take them uses the host's WeakMaps.
+class HeaderTarget { constructor(header) { return header; } }
+class HostHeader extends HeaderTarget {
+  #host; #owner; #frames = null;
+  constructor(header, host, owner) { super(header); this.#host = host; this.#owner = owner; }
+  static mine(header, host) { return typeof header === 'object' && header !== null && #host in header && header.#host === host; }
+  static owner(header) { return header.#owner; }
+  static frames(header) { return header.#frames; }
+  static setFrames(header, frames) { header.#frames = frames; }
+}
 // Per-world native cache services. Node and memory keys are the original shared
 // heap pointers; no parallel synthetic owner/header/cache state is introduced.
+// The memory's header is an attachment of the memory when it has them
+// (nativeRuntimeAttachments): as WeakMap entries, the headers and their frames
+// were marked in each mark-compact's serial ephemeron fixpoint.
 export function createNativeRawFrameHost(world) {
-  const groups=createNativeRawFrameGroups(world), views=new WeakMap(), owners=new WeakMap(), frames=new WeakMap();
+  const groups=createNativeRawFrameGroups(world), views=new WeakMap(), owners=new WeakMap(), frames=new WeakMap(), host={}, HEADER=Symbol('raw frame header');
   const error=()=>world.getRawMemoryErrorState();
   const generation={
     get lastBdtFileNotFoundBase(){return world.global6631c0;},
@@ -188,11 +202,14 @@ export function createNativeRawFrameHost(world) {
   };
   function header(memory,locked) {
     if(nil(locked))return locked;
-    let prior=views.get(memory);
+    const slot=nativeRuntimeAttachments(memory);
+    let prior=slot?.[HEADER]??views.get(memory);
     if(prior?.backing===locked)return prior;
     prior=memory.field0===NATIVE_RAW_FRAME_GROUP_VTABLE
       ? nativeRawFrameGroupHeader(locked):nativeRawFrameDirectoryHeader(locked);
-    views.set(memory,prior); owners.set(prior,memory); return prior;
+    if(slot)slot[HEADER]=prior;else views.set(memory,prior);
+    try{new HostHeader(prior,host,memory);}catch{owners.set(prior,memory);}
+    return prior;
   }
   const nativeCall=work=>{
     try{return work();}catch(caught){
@@ -218,10 +235,10 @@ export function createNativeRawFrameHost(world) {
     touchRawFrameGroup(_actor,_node,group){return groups.touch(group);},
     getRawModificationHeader(_actor,memory){return header(memory,memory.field4);},
     getRawFramePointer(_actor,groupHeader,offset){
-      const memory=owners.get(groupHeader),node=nodes.get(memory);
+      const mine=HostHeader.mine(groupHeader,host),memory=mine?HostHeader.owner(groupHeader):owners.get(groupHeader),node=nodes.get(memory);
       if(!node)fail("constructed raw group owner");
-      let cached=frames.get(groupHeader);
-      if(!cached){cached=new Map();frames.set(groupHeader,cached);}
+      let cached=mine?HostHeader.frames(groupHeader):frames.get(groupHeader);
+      if(!cached){cached=new Map();if(mine)HostHeader.setFrames(groupHeader,cached);else frames.set(groupHeader,cached);}
       const key=`${offset}:${node.field150}`;
       if(!cached.has(key))cached.set(key,nativeRawFrameGroupPointer(groupHeader,offset,node.field150));
       return cached.get(key);

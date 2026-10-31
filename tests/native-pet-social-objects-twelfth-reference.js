@@ -1,0 +1,73 @@
+import {isNativeUtilitySpriteSubclass} from '../web/native-utility-sprite-tables.js';
+import {nativeKitchenPropKind} from '../web/native-kitchen-prop-tables.js';
+import {isNativeFootprintTable} from '../web/native-footprint.js';
+import {NATIVE_HART_TABLES} from '../web/native-hart-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from '../web/native-banner-sprite-construction.js';
+import {nativeFamilyRoomToyKind} from '../web/native-family-room-toy-construction.js';
+import {isNativePictureFrameTable} from '../web/native-family-room-picture-frame.js';
+import {nativeFamilyRoomBackgroundKind} from '../web/native-family-room-background.js';
+import {isNativeLairTable} from '../web/native-family-room-lair.js';
+import {isNativeCaseTable} from '../web/native-case-construction.js';
+import {isNativeBreedVtable} from '../web/native-breed-startup-values.js';
+import {isNativeAdoptionSpriteTable} from '../web/native-adoption-sprite-construction.js';
+import {nativeAdoptionBackgroundKind} from '../web/native-adoption-background-construction.js';
+import {nativeStarterToyKind} from '../web/native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from '../web/native-adoption-ball-construction.js';
+import {nativeWeatherParticleKind} from '../web/native-weather-particles.js';
+import {nativeWeatherSpriteKind} from '../web/native-weather-sprite-construction.js';
+import {NATIVE_DOOR_TABLES} from '../web/native-adoption-door.js';
+import {nativeRuntimeMemoryFor} from '../web/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {createNativeAdjectivePredicate,NATIVE_ADJECTIVE_PREDICATE_TABLE} from '../web/native-adjective-predicate.js';
+import {createNativeSocialCandidateQuery} from '../web/native-social-candidate-query.js';
+import {createNativeHostChildrenQuery} from '../web/native-host-children-query.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../web/native-reference-link.js';
+import {createNativeWorldFrameOutput} from '../web/native-world-frame-output.js';
+import {NATIVE_PET_SCENE_PREDICATE} from '../web/native-scene-candidate-query.js';
+import {nativeNurseryPropKind} from '../web/native-nursery-prop-construction.js';
+import {isNativeEnchantedBoxTable} from '../web/native-enchanted-box-construction.js';
+import {isNativeKitchenCabinetTable} from '../web/native-kitchen-cabinet.js';
+// Complete Pet3844b6530..4b693a. Compound scene query plus pet Host children.
+// Native exception cleanup owns temporary rows, never the caller output.
+export function createNativePetSocialObjects(world){
+ const fail=n=>{throw new Error(`Native pet social objects requires ${n}.`);};
+ const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const v=world[n](...a);if(v?.then)fail(`synchronous ${n}`);return v;};
+ const nil=v=>v===null||v===0,links=createNativeReferenceLink(world);let predicates;
+ function actorVirtual(actor,table,slot,...args){
+  if(world.invokeNativePetCandidateActorVirtual!==undefined)return call('invokeNativePetCandidateActorVirtual',actor,table,slot,...args);
+  // Nursery props and the Enchanted Box import the same +68/+18c bodies (exe exports 4883 XSprite::GetShouldIBeDeleted, 4111 AlpoSprite::GetAdjValue).
+  const known=(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_MOUSE_SPRITE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||isNativeCaseTable(table)||isNativeBreedVtable(table)||([0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5b9e98].includes(table?.address)||isNativeUtilitySpriteSubclass(table))||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table);
+  if(known){const s=actor.execution??actor;if(slot===0x68)return s.flag1c8;if(slot===0x18c)return s[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];}
+  return call('invokeUnknownNativePetCandidateActorVirtual',actor,table,slot,...args);
+ }
+ const local=new Proxy(world,{get(target,key){if(key==='invokeNativeSceneCandidatePredicate')return (filter,table,slot,...args)=>table===NATIVE_ADJECTIVE_PREDICATE_TABLE?predicates.invoke(filter,table,slot,...args):call(key,filter,table,slot,...args);if(key==='invokeNativeAdjectivePredicateActorVirtual')return actorVirtual;return Reflect.get(target,key);}});
+ predicates=createNativeAdjectivePredicate(local);const vectors=createNativeSocialCandidateQuery(local),hosts=createNativeHostChildrenQuery(local),frames=createNativeWorldFrameOutput(local);
+ function allocate(){const p=call('allocateNativePetConstruction',1);if(nil(p)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native candidate allocation failed.'),{nativeCode:e.code});}nativeRuntimeMemoryFor(p).bytes(p).fill(0);return p;}
+ const free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
+ function query(actor,recursive,parent,output,extra,append){
+  const heap=nativeRuntimeMemoryFor(actor)??nativeRuntimeMemoryFor(output.field0);if(!heap)fail('shared actor/output');const stack=heap.registerStackStorage(new Uint8Array(0x78)),views=createNativeHeapRecordViews(heap,stack);
+  for(const offset of [12,24,36,40,44,48,52,56,60,64])views.pointers.add(offset);
+  const temporary=views.record(12,12),pets=views.record(24,12);let tempReady=false,filter=null,petReady=false,petFilter=null,reference=null;
+  const retireReference=()=>{const value=reference;reference=null;links.destroy(value,0);};
+  const retirePets=()=>{petReady=false;vectors.destroyRows(pets.field0,pets.field4);free(pets.field0);};
+  try{
+   temporary.field0=null;temporary.field4=0;temporary.field8=0;temporary.field0=allocate();tempReady=true;
+   filter=predicates.construct(heap.bytes(stack,0x44,0x34),0);
+   for(const [adjective,op,value]of[[6,0,0],[2,3,16],[2,3,28],...((Number(extra)&255)?[[2,3,33],[8,2,99]]:[])])predicates.append(filter,adjective,op,value);
+   reference=constructNativeSpriteReference(views.record(nil(parent)?36:52,16));
+   vectors.query(nil(parent)?world.global66a820:(parent.execution??parent).field3430,temporary,filter,(Number(recursive)&255)?2:0,reference);retireReference();
+   if(nil(parent)){
+    pets.field0=null;pets.field4=0;pets.field8=0;pets.field0=allocate();petReady=true;
+    petFilter=frames.constructPredicate(views.record(36,16),0);petFilter.field0=NATIVE_PET_SCENE_PREDICATE;reference=constructNativeSpriteReference(views.record(52,16));
+    vectors.petCandidates(world.global66a820,pets,petFilter,0,reference);retireReference();const retiring=petFilter;petFilter=null;frames.destroyPredicate(retiring);
+    for(let i=0;i<pets.field4;i++){const target=vectors.refAt(pets.field0,i).fieldc;hosts.query((target.execution??target).field3430,temporary,filter,0);}
+    retirePets();
+   }
+   if(!(Number(append)&255)){vectors.destroyRows(output.field0,output.field4);output.field4=0;}
+   for(let i=0;i<temporary.field4;i++){const captured=vectors.refAt(temporary.field0,i);if(!nil(captured.fieldc)){const row=vectors.appendNull(output);links.assign(row,captured.fieldc);}}
+   const count=output.field4,retiring=filter;filter=null;predicates.destroy(retiring);tempReady=false;vectors.destroyRows(temporary.field0,temporary.field4);free(temporary.field0);heap.releaseStackStorage(stack);return count;
+  }catch(e){if(Number.isInteger(e?.nativeCode)){if(reference)retireReference();if(petFilter){const retiring=petFilter;petFilter=null;frames.destroyPredicate(retiring);}if(petReady)retirePets();if(filter){const retiring=filter;filter=null;predicates.destroy(retiring);}if(tempReady){vectors.destroyRows(temporary.field0,temporary.field4);free(temporary.field0);}heap.releaseStackStorage(stack);}throw e;}
+ }
+ return {query,actorVirtual};
+}

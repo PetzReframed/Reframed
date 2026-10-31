@@ -12,7 +12,7 @@ import {createNativeSceneMembership} from './native-scene-membership.js';
 const table=address=>Object.freeze({address});
 const tables=(root,host,member,head,vb,hostVb)=>Object.freeze({root:table(root),host:table(host),member:table(member),head:table(head),vb:Object.freeze({address:vb,field0:-0x130,field4:0x3b48}),hostVb:Object.freeze({address:hostVb,field0:-4,field4:0x844})});
 export const NATIVE_WEATHER_PARTICLE_TABLES=Object.freeze({base:tables(0x5bc8ec,0x5bc8b8,0x5bc8a8,0x5bc898,0x5bcbe0,0x5bcbd8),rain:tables(0x5bcc40,0x5bcc0c,0x5bcbfc,0x5bcbec,0x5bcf34,0x5bcf2c),snow:tables(0x5bcf94,0x5bcf60,0x5bcf50,0x5bcf40,0x5bd288,0x5bd280)});
-export const nativeWeatherParticleKind=t=>['rain','snow'].find(k=>NATIVE_WEATHER_PARTICLE_TABLES[k].root===t)??null;
+export const nativeWeatherParticleKind=t=>NATIVE_WEATHER_PARTICLE_TABLES.rain.root===t?'rain':NATIVE_WEATHER_PARTICLE_TABLES.snow.root===t?'snow':null;
 // WeatherParticle4f0140, Rain4f03c0/4f0560, Snow4f0690/4f0830.
 // Automatic LoadInfo bytes are supplied explicitly; published library and
 // Filmstrip ownership survives later failures. Only Filmstrip ctor has EH.

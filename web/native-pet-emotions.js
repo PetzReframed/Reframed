@@ -259,6 +259,8 @@ export function createNativePetEmotions(actor, world) {
       if(world.dispatchPetEmotionBehaviorTask!==undefined)yield* resolveNativeTaskResultTask(invoke('dispatchPetEmotionBehaviorTask',owner,token,...route));
       else if(world.dispatchPetEmotionBehavior===undefined&&route[0]===0x77c&&route[1]===0x535640&&(isNativeBreedVtable(owner?.execution?.field0)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(owner?.execution?.field0?.address)))yield* createNativePetEmotionBehavior(world).execute4Task(owner,token);
       else if(world.dispatchPetEmotionBehavior===undefined&&route[0]===0x784&&route[1]===0x535860&&(isNativeBreedVtable(owner?.execution?.field0)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(owner?.execution?.field0?.address)))yield* createNativePetEmotionBehavior(world).execute5Task(owner,token);
+      else if(world.dispatchPetEmotionBehavior===undefined&&route[0]===0x780&&route[1]===0x535900&&(isNativeBreedVtable(owner?.execution?.field0)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(owner?.execution?.field0?.address)))yield* createNativePetEmotionBehavior(world).execute6Task(owner,token);
+      else if(world.dispatchPetEmotionBehavior===undefined&&route[0]===0x78c&&route[1]===0x536170&&(isNativeBreedVtable(owner?.execution?.field0)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(owner?.execution?.field0?.address)))yield* createNativePetEmotionBehavior(world).execute10Task(owner,token);
       else yield* resolveNativeTaskResultTask(invoke('dispatchPetEmotionBehavior',owner,token,...route));
     }
   }

@@ -22,7 +22,7 @@ import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {createNativeDownloadedScripts} from './native-downloaded-scripts.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
-import {createNativeGoalGiftFilter} from './native-goal-gift-filter.js';
+import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeFamilyRoomToyInitialization} from './native-family-room-toy-initialization.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
@@ -95,7 +95,7 @@ export function createNativeBackYardLifecycle(world){
  function flowers(area,h,raw){
   const predicates=createNativeAdjectivePredicate(world),predicate=predicates.construct(h.bytes(raw,0x20,0x34),0);let count;
   try{predicates.append(predicate,2,0,3); //AdjMatch::Append 49dea0
-   const proxy=Object.create(world);proxy.invokeNativeSceneCandidatePredicate=(p,t,s,...a)=>createNativeAdjectivePredicate(proxy).invoke(p,t,s,...a);proxy.invokeNativeAdjectivePredicateActorVirtual=(a,t,s,...args)=>createNativeGoalGiftFilter(world).child(a,t,s,...args);
+   const proxy=Object.create(world);proxy.invokeNativeSceneCandidatePredicate=(p,t,s,...a)=>createNativeAdjectivePredicate(proxy).invoke(p,t,s,...a);proxy.invokeNativeAdjectivePredicateActorVirtual=(a,t,s,...args)=>createNativePetSocialObjects(world).actorVirtual(a,t,s,...args); //AdjMatch asks every scene sprite +68 (XSprite::GetShouldIBeDeleted) and +18c
    count=createNativeSceneCandidateQuery(proxy).count(world.global66a820,predicate,0);} //Host::GetHostSize 4c13d0
   finally{predicates.destroy(predicate);}
   if(!(count<rand2(2,3)))return;

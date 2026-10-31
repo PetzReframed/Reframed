@@ -11,6 +11,14 @@ const views = new WeakMap();
 const originalSetHas=Set.prototype.has,ownProperty=Object.hasOwn,prototypeOf=Object.getPrototypeOf;
 const originalDataViewPrototype=DataView.prototype,originalDwordRead=DataView.prototype.getInt32,originalDwordWrite=DataView.prototype.setInt32;
 const dataViewBuffer=Object.getOwnPropertyDescriptor(DataView.prototype,'buffer').get,dataViewOffset=Object.getOwnPropertyDescriptor(DataView.prototype,'byteOffset').get;
+// Typed-array byteOffset, length and subarray through the intrinsic
+// %TypedArray%.prototype members, as the property spelling reaches them on any
+// typed array without own properties of these names. Heap allocations carry
+// private fields and so have many hidden classes; the spelled lookups missed
+// these shared functions' inline caches. toStringTag is undefined for every
+// value that is not a typed array, which then keeps the spelled lookups.
+const TYPED_ARRAY=Object.getPrototypeOf(Uint8Array.prototype),typedMember=name=>Object.getOwnPropertyDescriptor(TYPED_ARRAY,name);
+const typedOffset=typedMember('byteOffset').get,typedLength=typedMember('length').get,typedSubarray=typedMember('subarray').value,typedTag=typedMember(Symbol.toStringTag).get;
 // Only the property spelling is invariant. Width, pointer membership, bytes and
 // allocation lifetime remain live on every access.
 const parsedFields = new Map();
@@ -90,7 +98,7 @@ function read(s, relative, kind) {
     // established a live owner; misaligned or out-of-range words and replaced
     // readPointer methods take the heap's public path.
     const base = s.base;
-    if (base && s.memory.readPointer === base.readPointer && !(absolute & 3) && !(s.backing.byteOffset & 3) && absolute + 4 <= s.backing.length) return base.resolvePointer(s.data.getUint32(absolute, true));
+    if (base && s.memory.readPointer === base.readPointer && !(absolute & 3) && !(typedOffset.call(s.backing) & 3) && absolute + 4 <= typedLength.call(s.backing)) return base.resolvePointer(s.data.getUint32(absolute, true));
     return s.memory.readPointer(s.backing, absolute);
   }
   return kind === UNSIGNED ? s.data.getUint32(absolute, true) : s.data.getInt32(absolute, true);
@@ -218,13 +226,13 @@ export function createNativeHeapRecordViews(memory, allocation) {
     } else base.access();
     pureAccess = base.pureAccess;
   }
-  const { access, backing, data } = base;
+  const { access, backing, data } = base, typed = typedTag.call(backing) !== undefined;
   const pointers = new Set(), cache = new Map();
   function record(offset, length, { bytes = [], words = [], unsigned = [], [FUDGER_ALIASES]: fudgerAliases = false } = {}) {
-    if (offset < 0 || length < 0 || offset + length > backing.length) fail("allocated receiver backing");
+    if (offset < 0 || length < 0 || offset + length > (typed ? typedLength.call(backing) : backing.length)) fail("allocated receiver backing");
     if (cache.has(offset)) return cache.get(offset);
     const layout = layoutFor(length, bytes, words, unsigned);
-    const value = createRecord({ layout, offset, access, life: heapBase ? heapBase.life : null, data, backing, memory, pointers, pureAccess, base: heapBase }, backing.subarray(offset, offset + length), fudgerAliases ? FudgerAliasRecord : NativeHeapRecord);
+    const value = createRecord({ layout, offset, access, life: heapBase ? heapBase.life : null, data, backing, memory, pointers, pureAccess, base: heapBase }, typed ? typedSubarray.call(backing, offset, offset + length) : backing.subarray(offset, offset + length), fudgerAliases ? FudgerAliasRecord : NativeHeapRecord);
     cache.set(offset, value);
     if (heapBase && memory.bindView === heapBase.bindView) heapBase.attach(value); else memory.bindView(value, interiorOwners.get(allocation) ?? allocation);
     return value;
@@ -276,9 +284,12 @@ const directName = (value, name) => {
 };
 export function nativeHeapRecordHasDirectFields(value, names, scalar = false) {
   const info = recordState(value); if (!info) return false;
+  // directName(value, name) for each name, with the prototype read once.
+  const prototype = prototypeOf(value), plain = prototype === recordPrototype;
+  if (!plain && prototype !== fudgerAliasPrototype) { for (const name of names) return false; return true; }
   for (const name of names) {
     const parsed = field(name);
-    if (!parsed || !directName(value, name)) return false;
+    if (!parsed || ownProperty(value, name) || name in fallbackTarget || (!plain && fudgerAliasNames.has(name))) return false;
     const [relative, flag] = parsed;
     if (relative + (kindOf(info.layout, relative, flag) & 7) > info.layout.length || (scalar && info.pointers.has(info.offset + relative))) return false;
   }
@@ -295,10 +306,15 @@ export function tryWriteNativeHeapRecordScalars(value, names, values) {
   for (const item of values) if (typeof item !== "number") return false;
   const s = recordState(value);
   s.access();
+  // write() with a number into a slot that is not a pointer slot: the check
+  // above excluded pointer slots and nothing here adds one.
   for (let i = 0; i < names.length; i++) {
-    const [relative, flag] = field(names[i]);
-    if (!(names[i] in value)) defineAccessor(names[i], relative, flag);
-    write(s, relative, kindOf(s.layout, relative, flag), values[i]);
+    const name = names[i], parsed = field(name), relative = parsed[0], flag = parsed[1];
+    if (!(name in value)) defineAccessor(name, relative, flag);
+    const kind = kindOf(s.layout, relative, flag), absolute = s.offset + relative;
+    if (kind === BYTE) s.data.setUint8(absolute, values[i]);
+    else if (kind === WORD) s.data.setInt16(absolute, values[i], true);
+    else s.data.setInt32(absolute, values[i], true);
   }
   return true;
 }

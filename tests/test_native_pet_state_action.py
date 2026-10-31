@@ -63,3 +63,31 @@ class ActionStateEvidence(unittest.TestCase):
   for table in [0x5b7e28,0x5b88c0,0x5b92d8]:
    self.assertEqual([struct.unpack('<I',read(table+slot,4))[0] for slot in (0x47c,0x924,0x84,0xbc,0x8b8)],[0x4cfdf0,0x57f9f0,0x57f980,0x480a60,0x57d400])
   self.assertEqual(read(0x57f9fb,6).hex()+read(0x57fa0f,6).hex(),'ff906c020000'+'ff9220090000') # AmIAChildToYou: +26c(peer), then peer +920(this)
+
+ def test_event8_pet_target_foley_sound_ret8_and_set_used(self):
+  # 5045c7..5045ec: event 8 calls target +2a8(2,-1), then +18c(7) against 12. Every pet table's +2a8 is
+  # PetSprite::PlayFoleySound 519180 (export 5668), whose whole body is RET 8.
+  from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests
+  NativeBreedStartupValuesTests.setUpClass();audit=NativeBreedStartupValuesTests()
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'));read=lambda a,n:p.get_data(a-0x400000,n)
+  # Otherwise 5045ee..5045f7 calls target +274(this): AlpoSprite::SetUsed 4a88f0 (export 6290), whose
+  # no-UsedA branch 4a8956..4a8961 calls +220(0, source), AlpoSprite::SetGrabbing 4a86e0 (export 6152).
+  self.assertEqual(read(0x5045c7,37).hex(),'8b8e1c4b00006aff6a028b01ff90a80200008b8e1c4b00006a078b11ff928c01000083f80c')
+  self.assertEqual(read(0x5045ee,15).hex(),'8b8e1c4b0000568b01ff9074020000')
+  self.assertEqual(read(0x4a8956,17).hex(),'8b4424088b16506a008bceff9220020000')
+  self.assertEqual(read(0x519180,3).hex(),'c20800')
+  self.assertEqual(audit.exports[5668],(b'?PlayFoleySound@PetSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z',0x519180))
+  self.assertEqual(audit.exports[6290],(b'?SetUsed@AlpoSprite@@UAEXPAV1@@Z',0x4a88f0))
+  self.assertEqual(audit.exports[6152],(b'?SetGrabbing@AlpoSprite@@UAEPAV1@PAV1@0@Z',0x4a86e0))
+  slots={0x2a8:0x519180,0x274:0x4a88f0,0x220:0x4a86e0}
+  for table in [0x5b7e28,0x5b88c0,0x5b92d8]:self.assertEqual({slot:struct.unpack('<I',read(table+slot,4))[0] for slot in slots},slots)
+  count=0
+  for row,module,_ in audit.modules():
+   imports={symbol.address:symbol.ordinal for entry in module.DIRECTORY_ENTRY_IMPORT for symbol in entry.imports}
+   for slot,target in slots.items():
+    pointer=struct.unpack('<I',module.get_data(row['vtableRva']+slot,4))[0]
+    code=module.get_data(pointer-module.OPTIONAL_HEADER.ImageBase,6)
+    self.assertEqual(code[:2],bytes.fromhex('ff25'))
+    self.assertEqual(audit.exports[imports[struct.unpack('<I',code[2:])[0]]][1],target,row['name'])
+   count+=1
+  self.assertEqual(count,32)

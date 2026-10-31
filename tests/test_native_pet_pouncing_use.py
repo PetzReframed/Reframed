@@ -5,7 +5,7 @@ class PouncingPetUseEvidence(unittest.TestCase):
   from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests as Audit
   Audit.setUpClass();audit=Audit();read=lambda a,n:audit.exe.get_data(a-0x400000,n);slots={0x274:0x4a88f0,0x220:0x4a86e0,0x2a8:0x519180}
   self.assertEqual(hashlib.sha256(read(0x4a88f0,156)).hexdigest(),'b2c5460660b3233a9de6a9b6e88abf1df9f159b66aa65837c98a914aaf5962db');self.assertEqual(read(0x519180,3),bytes.fromhex('c20800'))
-  for table in [0x5b7e28,0x5b88c0,0x5b92d8]:
+  for table in [0x5b7e28,0x5b88c0,0x5b92d8,0x5b7124]:
    for slot,target in slots.items():self.assertEqual(struct.unpack('<I',read(table+slot,4))[0],target)
   count=0
   for row,p,_ in audit.modules():

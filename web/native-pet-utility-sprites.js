@@ -5,7 +5,7 @@ import { createNativeAlpoIdAllocation } from "./native-alpo-id-allocation.js";
 import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE } from "./native-reference-link.js";
 import { NATIVE_PET_CONSTRUCTION_VTABLES } from "./native-pet-construction.js";
 import { createNativeSceneMembership } from "./native-scene-membership.js";
-import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots } from "./native-runtime-memory.js";
 import { createNativeActorStorage } from "./native-actor-storage.js";
 import { nativeOberonSceneReferences } from "./native-oberon-construction.js";
 
@@ -61,7 +61,13 @@ const slot = (storage, index) => {
   if (!Array.isArray(storage) || index < 0 || index >= storage.length) fail("allocated pointer backing");
   return index;
 };
-const at = (storage, index) => pointers(storage)[slot(storage, index)];
+// A live base allocation's slots read as its pointerWords elements do, with
+// the same count; other storage and indexes keep the checked path.
+const at = (storage, index) => {
+  const slots = nativeRuntimePointerSlots(storage);
+  if (slots !== null && Number.isInteger(index) && index >= 0 && index < slots.count) return slots.read(index * 4);
+  return pointers(storage)[slot(storage, index)];
+};
 const put = (storage, index, value) => { pointers(storage)[slot(storage, index)] = value; };
 const ansi = value => {
   if (value instanceof Uint8Array) {

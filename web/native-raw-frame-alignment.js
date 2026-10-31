@@ -1,3 +1,4 @@
+import { nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 import { nativeBallzDwords } from "./native-ballz-storage.js";
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 // XBallzData::{Catz,Dogz}UpdateAlignmentList; original Petz 5.exe (8679424 bytes)
@@ -41,6 +42,15 @@ import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 // operation order and half-away-from-zero rounding (including zero -> +0).
 // Existing angle helpers are private or use different axes/normalization;
 // no exported equivalent can be reused without changing unrelated modules.
+// A frame built by createNativeRawFrameStorage, for in-range balls:
+// points[ball][axis] is the Int16 at 14 + ball * 10 + axis * 2, which the
+// ball's alias row would read and write; reached directly, no alias row is
+// built. Other frames and indexes keep the checked path and its failures.
+const rawPoints = (frame, a, b = a) => {
+  const data = nativeRawFrameStorageData(frame);
+  return data !== null && Number.isInteger(a) && a >= 0 && a < data.ballCount && Number.isInteger(b) && b >= 0 && b < data.ballCount ? data.data : null;
+};
+
 export function createNativeRawFrameAlignment(actor, world) {
   const fail = message => { throw new Error(`Native raw frame alignment ${message}.`); };
   const integer = (value, name, low, high) => {
@@ -70,8 +80,11 @@ export function createNativeRawFrameAlignment(actor, world) {
   };
   const item = (array, index, name) => indexed(array, index, name)[index];
   const short = (value, name) => integer(value, name, -32768, 32767);
-  const coordinate = (frame, ball, axis) =>
-    short(item(item(frame.points, ball, "points"), axis, `points[${ball}]`), "signed-short coordinate");
+  const coordinate = (frame, ball, axis) => {
+    const data = rawPoints(frame, ball);
+    if (data !== null) return data.getInt16(14 + ball * 10 + axis * 2, true);
+    return short(item(item(frame.points, ball, "points"), axis, `points[${ball}]`), "signed-short coordinate");
+  };
   const round = value => {
     if (value === 0) return 0;
     const whole = Math.trunc(value);

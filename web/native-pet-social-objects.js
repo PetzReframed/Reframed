@@ -30,22 +30,33 @@ import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js'
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 // Complete Pet3844b6530..4b693a. Compound scene query plus pet Host children.
 // Native exception cleanup owns temporary rows, never the caller output.
+// Adjective i is the DWORD at +3ac4+i*4; small indexes reuse their name.
+const adjectiveFields=[];
+const adjectiveField=index=>{const name=()=>`field${(0x3ac4+Math.imul(index,4)).toString(16)}`;return Number.isInteger(index)&&index>=0&&index<64?adjectiveFields[index]??=name():name();};
 export function createNativePetSocialObjects(world){
  const fail=n=>{throw new Error(`Native pet social objects requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const v=world[n](...a);if(v?.then)fail(`synchronous ${n}`);return v;};
- const nil=v=>v===null||v===0,links=createNativeReferenceLink(world);let predicates;
+ // Building these touches nothing on world, so it waits for the first query;
+ // actorVirtual-only callers allocate none of it.
+ const nil=v=>v===null||v===0;let links,predicates,vectors,hosts,frames;
  function actorVirtual(actor,table,slot,...args){
   if(world.invokeNativePetCandidateActorVirtual!==undefined)return call('invokeNativePetCandidateActorVirtual',actor,table,slot,...args);
   // Nursery props and the Enchanted Box import the same +68/+18c bodies (exe exports 4883 XSprite::GetShouldIBeDeleted, 4111 AlpoSprite::GetAdjValue).
-  const known=(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_MOUSE_SPRITE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||isNativeCaseTable(table)||isNativeBreedVtable(table)||([0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5b9e98].includes(table?.address)||isNativeUtilitySpriteSubclass(table))||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table);
-  if(known){const s=actor.execution??actor;if(slot===0x68)return s.flag1c8;if(slot===0x18c)return s[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];}
+  // Each term is total and reads only registries; toys and pets, the usual
+  // tables, are tested first without changing the disjunction.
+  const known=nativeFamilyRoomToyKind(table)||isNativeBreedVtable(table)||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_MOUSE_SPRITE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||isNativeCaseTable(table)||([0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5b9e98].includes(table?.address)||isNativeUtilitySpriteSubclass(table))||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table);
+  if(known){const s=actor.execution??actor;if(slot===0x68)return s.flag1c8;if(slot===0x18c)return s[adjectiveField(args[0])];}
   return call('invokeUnknownNativePetCandidateActorVirtual',actor,table,slot,...args);
  }
- const local=new Proxy(world,{get(target,key){if(key==='invokeNativeSceneCandidatePredicate')return (filter,table,slot,...args)=>table===NATIVE_ADJECTIVE_PREDICATE_TABLE?predicates.invoke(filter,table,slot,...args):call(key,filter,table,slot,...args);if(key==='invokeNativeAdjectivePredicateActorVirtual')return actorVirtual;return Reflect.get(target,key);}});
- predicates=createNativeAdjectivePredicate(local);const vectors=createNativeSocialCandidateQuery(local),hosts=createNativeHostChildrenQuery(local),frames=createNativeWorldFrameOutput(local);
+ function parts(){
+  if(vectors)return;links=createNativeReferenceLink(world);
+  const local=new Proxy(world,{get(target,key){if(key==='invokeNativeSceneCandidatePredicate')return (filter,table,slot,...args)=>table===NATIVE_ADJECTIVE_PREDICATE_TABLE?predicates.invoke(filter,table,slot,...args):call(key,filter,table,slot,...args);if(key==='invokeNativeAdjectivePredicateActorVirtual')return actorVirtual;return Reflect.get(target,key);}});
+  predicates=createNativeAdjectivePredicate(local);vectors=createNativeSocialCandidateQuery(local);hosts=createNativeHostChildrenQuery(local);frames=createNativeWorldFrameOutput(local);
+ }
  function allocate(){const p=call('allocateNativePetConstruction',1);if(nil(p)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native candidate allocation failed.'),{nativeCode:e.code});}nativeRuntimeMemoryFor(p).bytes(p).fill(0);return p;}
  const free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
  function query(actor,recursive,parent,output,extra,append){
+  parts();
   const heap=nativeRuntimeMemoryFor(actor)??nativeRuntimeMemoryFor(output.field0);if(!heap)fail('shared actor/output');const stack=heap.registerStackStorage(new Uint8Array(0x78)),views=createNativeHeapRecordViews(heap,stack);
   for(const offset of [12,24,36,40,44,48,52,56,60,64])views.pointers.add(offset);
   const temporary=views.record(12,12),pets=views.record(24,12);let tempReady=false,filter=null,petReady=false,petFilter=null,reference=null;

@@ -8,6 +8,20 @@ const NOTIFY_IID=[0x83,0x07,0x21,0xb0,0xcd,0x89,0xd0,0x11,0xaf,0x08,0,0xa0,0xc9,
 //Caps advertise software/emulated PCM8/16 mono/stereo and continuous resampling;
 //hardware voice counts stay zero. Pan uses centibel channel attenuation:
 //https://learn.microsoft.com/en-us/previous-versions/windows/desktop/mt708938(v=vs.85)
+//One secondary buffer's playback graph (source -> splitter -> left/right gains
+//-> merger -> destination), built and started in that order; a failed start
+//disconnects what it built. ended(source) runs when the source ends. A worker
+//context supplies BROWSER_SOUND_GRAPH and BROWSER_SOUND_DISCONNECT, which run
+//these same functions on the page in one call each (browser-remote-audio.js).
+export const BROWSER_SOUND_GRAPH=Symbol('browser sound graph'),BROWSER_SOUND_DISCONNECT=Symbol('browser sound disconnect');
+export function startBrowserSoundGraph(context,audio,loop,rate,channels,destination,leftGain,rightGain,offset,ended){
+ const source=context.createBufferSource(),split=context.createChannelSplitter(channels),left=context.createGain(),right=context.createGain(),merge=context.createChannelMerger(2);
+ source.buffer=audio;source.loop=loop;source.playbackRate.value=rate;source.connect(split);split.connect(left,0);split.connect(right,channels===1?0:1);left.connect(merge,0,0);right.connect(merge,0,1);merge.connect(destination);
+ left.gain.value=leftGain;right.gain.value=rightGain;const started=context.currentTime;source.onended=()=>ended(source);
+ try{source.start(0,offset);}catch(e){disconnectBrowserSoundNodes([source,split,left,right,merge]);throw e;}
+ return [source,split,left,right,merge,started];
+}
+export function disconnectBrowserSoundNodes(nodes){for(const node of nodes)node.disconnect();}
 export function createBrowserAudioPlatform(heap,context){
  const fail=what=>{throw Error(`Browser native audio requires ${what}.`);};
  for(const name of ['createBuffer','createBufferSource','createGain','createChannelSplitter','createChannelMerger'])if(typeof context?.[name]!=='function')fail(`AudioContext.${name}`);
@@ -22,13 +36,20 @@ export function createBrowserAudioPlatform(heap,context){
  const format=x=>{const d=data(x),tag=d.getUint16(0,true),channels=d.getUint16(2,true),rate=d.getUint32(4,true),align=d.getUint16(12,true),bits=d.getUint16(14,true);if(tag!==1||![1,2].includes(channels)||![8,16].includes(bits)||align!==channels*(bits/8)||rate<8000||rate>192000)fail('PCM8/16 mono/stereo with valid sample rate and block alignment');return {channels,rate,align,bits};};
  function ready(){if(context.state==='closed')fail('open AudioContext');if(context.state!=='running'&&typeof context.startRendering!=='function')fail('running AudioContext; call resume() from user activation');}
  function current(r){if(!r.playing||r.primary)return r.position;const frames=(context.currentTime-r.started)*r.frequency+r.position;return r.loop?frames%r.frames:Math.min(frames,r.frames);}
- function gains(r){if(!r.nodes)return;const volume=r.volume===-10000?0:10**(r.volume/2000),left=r.pan>0?10**(-r.pan/2000):1,right=r.pan<0?10**(r.pan/2000):1;r.nodes.left.gain.value=volume*left;r.nodes.right.gain.value=volume*right;}
+ const startGraph=context[BROWSER_SOUND_GRAPH]??((...args)=>startBrowserSoundGraph(context,...args)),disconnectNodes=context[BROWSER_SOUND_DISCONNECT]??disconnectBrowserSoundNodes;
+ function levels(r){const volume=r.volume===-10000?0:10**(r.volume/2000),left=r.pan>0?10**(-r.pan/2000):1,right=r.pan<0?10**(r.pan/2000):1;return [volume*left,volume*right];}
+ function gains(r){if(!r.nodes)return;const [left,right]=levels(r);r.nodes.left.gain.value=left;r.nodes.right.gain.value=right;}
  function signal(r){for(const event of r.notifications??[])services.setEvent(event);}
- function disconnect(r){if(!r.nodes)return;for(const node of Object.values(r.nodes))node.disconnect();r.nodes=null;}
- function stop(r,notify=true){if(!r.playing)return;r.position=current(r);r.playing=false;if(r.source){r.source.onended=null;r.source.stop();r.source.disconnect();r.source=null;}disconnect(r);if(notify)signal(r);}
+ // The source (when given) is disconnected first, then the graph's nodes.
+ function disconnect(r,source=null){const nodes=r.nodes?Object.values(r.nodes):[];if(source)nodes.unshift(source);if(nodes.length)disconnectNodes(nodes);r.nodes=null;}
+ function stop(r,notify=true){if(!r.playing)return;r.position=current(r);r.playing=false;if(r.source){const source=r.source;source.onended=null;source.stop();r.source=null;disconnect(r,source);}else disconnect(r);if(notify)signal(r);}
  function release(handle){const r=own(handle);if(--r.refs)return r.refs;live.delete(handle);if(r.kind==='notify'){release(r.buffer);return 0;}if(r.kind==='buffer'){stop(r);if(r.raw)heap.hostServices.freeNativePetConstruction(r.raw);r.raw=null;}if(r.kind==='device'){for(const h of [...live]){const b=objects.get(h);if(b.kind==='buffer'&&b.device===handle&&b.primary){b.refs=1;release(h);}}}return 0;}
  function build(r){if(!r.dirty&&r.audio)return;const f=r.format;if(!f)fail('buffer PCM format');if(r.raw.length%f.align)fail('complete PCM sample frames');const frames=r.raw.length/f.align;if(frames===0)fail('nonempty PCM buffer');const audio=context.createBuffer(f.channels,frames,f.rate),d=data(r.raw);for(let ch=0;ch<f.channels;ch++){const dst=audio.getChannelData(ch);for(let i=0;i<frames;i++){const at=i*f.align+ch*(f.bits/8);dst[i]=f.bits===8?(d.getUint8(at)-128)/128:d.getInt16(at,true)/32768;}}r.audio=audio;r.frames=frames;r.dirty=false;}
- function play(r,reserved,priority,flags){if(reserved!==0||priority!==0||(flags&~1))return INVALID;ready();r.loop=!!(flags&1);if(r.primary){if(!r.loop)return INVALID;r.playing=true;return 0;}if(r.lock)fail('unlocked sound buffer before playback');if(r.playing){r.source.loop=r.loop;return 0;}build(r);if(r.position>=r.frames)r.position=0;const source=context.createBufferSource(),split=context.createChannelSplitter(r.format.channels),left=context.createGain(),right=context.createGain(),merge=context.createChannelMerger(2);source.buffer=r.audio;source.loop=r.loop;source.playbackRate.value=r.frequency/r.format.rate;source.connect(split);split.connect(left,0);split.connect(right,r.format.channels===1?0:1);left.connect(merge,0,0);right.connect(merge,0,1);merge.connect(r.destination??context.destination);r.nodes={split,left,right,merge};gains(r);r.source=source;r.started=context.currentTime;r.playing=true;source.onended=()=>{if(r.source!==source)return;r.source=null;r.playing=false;r.position=0;source.disconnect();disconnect(r);signal(r);};try{source.start(0,r.position/r.format.rate);}catch(e){r.source=null;r.playing=false;source.disconnect();disconnect(r);throw e;}return 0;}
+ function play(r,reserved,priority,flags){if(reserved!==0||priority!==0||(flags&~1))return INVALID;ready();r.loop=!!(flags&1);if(r.primary){if(!r.loop)return INVALID;r.playing=true;return 0;}if(r.lock)fail('unlocked sound buffer before playback');if(r.playing){r.source.loop=r.loop;return 0;}build(r);if(r.position>=r.frames)r.position=0;
+  // One ended handler per buffer: it receives the source that ended.
+  r.ended??=source=>{if(r.source!==source)return;r.source=null;r.playing=false;r.position=0;disconnect(r,source);signal(r);};
+  const [left,right]=levels(r),[source,split,leftNode,rightNode,merge,started]=startGraph(r.audio,r.loop,r.frequency/r.format.rate,r.format.channels,r.destination??context.destination,left,right,r.position/r.format.rate,r.ended);
+  r.nodes={split,left:leftNode,right:rightNode,merge};r.source=source;r.started=started;r.playing=true;return 0;}
  function invoke(handle,captured,slot,...args){const r=own(handle);if(captured!==handle.field0)fail('canonical captured audio interface table');if(slot===4)return ++r.refs;if(slot===8)return release(handle);
   if(r.kind==='notify'){if(slot!==12)fail(`notification virtual${slot}`);const [count,record]=args;if(count!==1||(record.field0>>>0)!==0xffffffff)fail('reached single stop notification');if(!events.has(record.field4))fail('owned notification event');own(r.buffer).notifications=[record.field4];return 0;}
   if(r.kind==='device'){

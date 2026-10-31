@@ -1,12 +1,12 @@
 import { createNativeHeapRecordViews, nativeActorRetainedView } from "./native-actor-storage.js";
-import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimeAttachments } from "./native-runtime-memory.js";
 import { createNativeBallFrameStorage } from "./native-ball-frame-construction.js";
 import { createNativeCartesianRecordStorage } from "./native-cartesian-buffers.js";
 
 // Projections of453920/4542e0 storage only. Decorating the original allocation
 // preserves the constructor's SAME receiver, intrusive links and free identity.
 // Untouched bytes stay supplied allocator bytes; pointers use the shared heap.
-const prepared = new WeakSet(), words = new WeakMap(), decorations = new WeakMap();
+const prepared = new WeakSet(), words = new WeakMap(), decorations = new WeakMap(), WORDS = Symbol("Ballz DWORD view");
 const field = offset => `field${offset.toString(16)}`;
 function decorate(raw, view, names) {
   const memory = nativeRuntimeMemoryFor(raw), getters = new Map();
@@ -68,6 +68,11 @@ export function prepareNativeBallzStorage(memory, allocation) {
 export function nativeBallzDwords(allocation) {
   const memory = nativeRuntimeMemoryFor(allocation);
   if (!memory) return allocation;
+  // Kept as an attachment of the allocation when it has them: as a WeakMap
+  // entry, a vector's element closures were marked in each mark-compact's
+  // serial ephemeron fixpoint.
+  const slot = nativeRuntimeAttachments(allocation), known = slot?.[WORDS];
+  if (known !== undefined) return known;
   if (words.has(allocation)) return words.get(allocation);
   const bytes = memory.bytes(allocation);
   if (bytes.length % 4) throw new Error("Native Ballz storage requires DWORD vector backing.");
@@ -77,7 +82,8 @@ export function nativeBallzDwords(allocation) {
     get() { memory.bytes(allocation); return data.getInt32(index * 4, true); },
     set(value) { memory.bytes(allocation); data.setInt32(index * 4, value, true); },
   });
-  words.set(allocation, result); return result;
+  if (slot) slot[WORDS] = result; else words.set(allocation, result);
+  return result;
 }
 
 export function nativeBallzFrameStorage(allocation) {

@@ -142,15 +142,33 @@ export function createNativeLayeredActions(actor, world) {
     const primary = data().activeStack, depth = read("field2d64");
     const selected = secondaryId(slot);
     const prefix = [0x4000003e, integer(extra, "extra"), slot, 0x40000063];
-    data().activeStack = selected;
-    if (world?.queueStackWords !== undefined) call("queueStackWords", prefix);
-    else queue.queueStackWords(prefix);
-    data().activeStack = primary;
-    state.field2d64 = depth;
     offset = (offset + 1) % 0x40000000;
-    const stack = secondary(slot);
-    if (world?.pushLayeredScript !== undefined) call("pushLayeredScript", words, offset, 0, stack);
-    else queue.pushScript(words, 0, stack, offset);
+    const cursor = state.field2dc0;
+    const push = () => {
+      data().activeStack = selected;
+      if (world?.queueStackWords !== undefined) call("queueStackWords", prefix);
+      else queue.queueStackWords(prefix);
+      data().activeStack = primary;
+      state.field2d64 = depth;
+      const stack = secondary(slot);
+      if (world?.pushLayeredScript !== undefined) call("pushLayeredScript", words, offset, 0, stack);
+      else queue.pushScript(words, 0, stack, offset);
+    };
+    // Bug fix: PushScript 481020 has no capacity check, so a layer pushed every
+    // update (Plan 64 retrying BlendDock on an adjective-8 = 100 target) writes
+    // past its 5,000-word calloc buffer. A full layer is reset as by
+    // ResetLayeredAction 480650 and this action is queued again on its own.
+    try { push(); } catch (error) {
+      let full = false;
+      try { const stack = secondary(slot); full = stack.field90 >= stack.words.length; } catch {}
+      if (!full) throw error;
+      data().activeStack = primary;
+      state.field2d64 = depth;
+      state.field2dc0 = cursor;
+      resetLayeredAction(slot);
+      state[field(0x2d90, slot)] = repeats;
+      push();
+    }
     const referenceField = field(0x2d68, slot);
     if (read(referenceField) < 0) state[referenceField] = 0;
   }

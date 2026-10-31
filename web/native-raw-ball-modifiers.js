@@ -1,4 +1,5 @@
 import { rotateNativeAddedOffset } from "./texture-orientation.js";
+import { nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 import { nativeLnzMoveDefinition, nativeLnzProjectionDefinition } from "./native-lnz-added-storage.js";
 
 // Petz 5.exe SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -31,6 +32,16 @@ import { nativeLnzMoveDefinition, nativeLnzProjectionDefinition } from "./native
 // Points are mutable signed-short XYZ; rotations are signed-byte XYZ.
 // Unreached observations are not required. Unsupported negative array/pointer
 // accesses throw rather than clamping. Failures preserve stores/locks; no finally.
+// A frame built by createNativeRawFrameStorage, for an in-range ball: its
+// points[ball] row is the Int16 triple at 14 + ball * 10 and its rotations
+// row the Int8 triple at 20 + ball * 10, which the alias rows would read and
+// write; reached directly, no alias row is built. Other frames and balls keep
+// the checked path and its failures.
+const rawBall = (frame, ball) => {
+  const data = nativeRawFrameStorageData(frame);
+  return data !== null && Number.isInteger(ball) && ball >= 0 && ball < data.ballCount ? data.data : null;
+};
+
 export function createNativeRawBallModifiers(actor, world) {
   const fail = message => { throw new Error(`Native raw ball modifiers ${message}.`); };
   const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
@@ -93,14 +104,25 @@ export function createNativeRawBallModifiers(actor, world) {
         if (move) {
           const xyz = [integer(row.field4, "move x"), integer(row.field8, "move y"), integer(row.fieldc, "move z")];
           const reference = integer(row.field10, "move reference");
-          const rotation = item(object(frame, "frame").rotations, reference, "rotations");
-          const rx = integer(item(rotation, 0, "rotation"), "rotation byte", -128, 127);
-          const rz = integer(item(rotation, 2, "rotation"), "rotation byte", -128, 127);
-          const ry = integer(item(rotation, 1, "rotation"), "rotation byte", -128, 127);
+          let rx, ry, rz, data = rawBall(frame, reference);
+          if (data !== null) {
+            const at = 20 + reference * 10;
+            rx = data.getInt8(at); rz = data.getInt8(at + 2); ry = data.getInt8(at + 1);
+          } else {
+            const rotation = item(object(frame, "frame").rotations, reference, "rotations");
+            rx = integer(item(rotation, 0, "rotation"), "rotation byte", -128, 127);
+            rz = integer(item(rotation, 2, "rotation"), "rotation byte", -128, 127);
+            ry = integer(item(rotation, 1, "rotation"), "rotation byte", -128, 127);
+          }
           const rotated = rotateNativeAddedOffset(xyz, [rx, ry, rz]);
           const target = integer(row.field0, "move target");
-          const point = item(frame.points, target, "points");
-          for (let axis = 0; axis < 3; axis++) point[axis] = short(coordinate(point, axis) + rotated[axis]);
+          data = rawBall(frame, target);
+          if (data !== null) {
+            for (let axis = 0, at = 14 + target * 10; axis < 3; axis++, at += 2) data.setInt16(at, short(data.getInt16(at, true) + rotated[axis]), true);
+          } else {
+            const point = item(frame.points, target, "points");
+            for (let axis = 0; axis < 3; axis++) point[axis] = short(coordinate(point, axis) + rotated[axis]);
+          }
         } else {
           const anchor = integer(row.field0, "projection anchor");
           const ballCount = integer(node.field150, "field150");
@@ -108,13 +130,23 @@ export function createNativeRawBallModifiers(actor, world) {
             const target = integer(row.field4, "projection target");
             if (target < ballCount) {
               const percent = integer(row.field8, "projection percent");
-              const from = item(object(frame, "frame").points, anchor, "points");
-              const x = coordinate(from, 0);
-              const to = item(frame.points, target, "points");
-              to[0] = short(x + Math.trunc(Math.imul(coordinate(to, 0) - x, percent) / 100));
-              for (let axis = 1; axis < 3; axis++) {
-                const origin = coordinate(from, axis);
-                to[axis] = short(origin + Math.trunc(Math.imul(coordinate(to, axis) - origin, percent) / 100));
+              const data = rawBall(frame, anchor) !== null ? rawBall(frame, target) : null;
+              if (data !== null) {
+                const from = 14 + anchor * 10, to = 14 + target * 10, x = data.getInt16(from, true);
+                data.setInt16(to, short(x + Math.trunc(Math.imul(data.getInt16(to, true) - x, percent) / 100)), true);
+                for (let axis = 1; axis < 3; axis++) {
+                  const origin = data.getInt16(from + axis * 2, true);
+                  data.setInt16(to + axis * 2, short(origin + Math.trunc(Math.imul(data.getInt16(to + axis * 2, true) - origin, percent) / 100)), true);
+                }
+              } else {
+                const from = item(object(frame, "frame").points, anchor, "points");
+                const x = coordinate(from, 0);
+                const to = item(frame.points, target, "points");
+                to[0] = short(x + Math.trunc(Math.imul(coordinate(to, 0) - x, percent) / 100));
+                for (let axis = 1; axis < 3; axis++) {
+                  const origin = coordinate(from, axis);
+                  to[axis] = short(origin + Math.trunc(Math.imul(coordinate(to, axis) - origin, percent) / 100));
+                }
               }
             }
           }

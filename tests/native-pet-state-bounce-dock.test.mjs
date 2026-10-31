@@ -89,3 +89,12 @@ test('non-aligned prediction stops on bit1 or the original100-frame limit and sk
  for(const doneAt of [1,7,101]){const f=fixture(),out={};let pops=0;f.world.captureFrameRequestState=()=>null;f.world.popNativeBounceDockScript=()=>++pops===doneAt?1:2;f.world.invokeNativeBounceDockVirtual=(a,t,slot,...args)=>{f.calls.push([slot,...args]);if(slot===0xf8)return f.write(args[0],[4,5]);};f.api.predict(f.actor,out,6,-1,-1,-32,99,88,-1);assert.equal(pops,Math.min(doneAt,100));assert.deepEqual(out,{field0:4,field4:5});assert.deepEqual(f.calls.slice(0,2),[[0xdc,0,0,0,2500,0],[0x84,0,5]]);assert.equal(f.calls.length,3);}
 });
 test('prediction failure keeps snapshot ownership and prior rotation stores',()=>{const f=fixture(),saved={};f.world.captureFrameRequestState=()=>saved;f.world.invokeNativeBounceDockVirtual=()=>{};f.world.popNativeBounceDockScript=()=>{throw{nativeCode:8};};assert.throws(()=>f.api.predict(f.actor,{},6,-1,-1,50,0,0,-1),e=>e.nativeCode===8);assert.equal(f.s.field32ec,saved);assert.equal(f.s.field31f8,50);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});});
+test('a caught MouseSprite keeps Alpo SetUsed 4a88f0, SetHolder 4a86e0 and the RET8 sound event (5b7124 +274/+220/+2a8)',()=>{
+ const f=fixture();delete f.world.invokeNativeBounceDockVirtual;const unknown=[];
+ f.world.invokeUnknownNativeBounceDockVirtual=(a,t,slot)=>{unknown.push(slot);throw Error('unknown slot');};
+ f.s.field0={address:0x5b7124};f.s.field3c24=null;
+ assert.equal(f.api.invoke(f.actor,f.s.field0,0x2a8,1,-1),undefined);
+ // Toy274 with no filmstrip calls +220 SetHolder(0, user) first; it needs the live cursor globals.
+ assert.throws(()=>f.api.invoke(f.actor,f.s.field0,0x274,f.actor),/toy holder requires live cursor/);
+ assert.throws(()=>f.api.invoke(f.actor,f.s.field0,0x8f8),/unknown slot/);assert.deepEqual(unknown,[0x8f8]);
+});

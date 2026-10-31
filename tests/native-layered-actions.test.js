@@ -334,6 +334,25 @@ export default async function(test, equal, assert) {
       equal(f.execution.field2d68, -1);
     }
   });
+  await test("layered: bug fix, a full layer is reset as by 480650 and the action queued alone (481020 has no capacity check)", () => {
+    for (const used of [62, 59]) {
+      const f = fixture(), s = f.layers[0], words = s.words;
+      s.words.fill(7, 0, used); s.field90 = used;
+      f.execution.field2d68 = 30; f.execution.field326c = 5;
+      f.own.splice(0, f.own.length, 6, RANGE, RAND, 5, 6, 7, END);
+      f.records.normalActions[0] = { field4: 1, field1a: 0, field1c: 0 };
+      f.api.pushLayeredAction(0, 0, 3, 0, 8);
+      same(logical(s), [REF, 8, 0, 5, 6, 7]); assert(s.words === words);
+      same([s.field98, f.execution.field2dc0, f.execution.field2d68, f.execution.field326c], [0, 1, 0, -1]);
+      same([f.execution.field2d90, f.execution.field2d7c, f.execution.field2db8], [3, 0, 0x12345600]);
+      same([f.records.activeStack, f.execution.field2d64], ["main", 2]);
+    }
+    const f = fixture();
+    f.layers[0].field90 = 64;
+    f.own.splice(0, f.own.length, 3, RANGE, 0, 100, END);
+    f.records.normalActions[0] = { field4: 1, field1a: 0, field1c: 0 };
+    fails(() => f.api.pushLayeredAction(0, 0, 1, 0, 8), "backing capacity");
+  });
   await test("layered: reset clears only native fields and one enable byte, retaining backing and stale words", () => {
     for (let slot = 0; slot < 5; slot++) {
       const f = fixture(), s = f.layers[slot], words = s.words, saved = s.savedPositions;

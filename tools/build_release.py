@@ -113,12 +113,12 @@ READ_POINTER = """  if (s.pointers.has(absolute)) {
     // established a live owner; misaligned or out-of-range words and replaced
     // readPointer methods take the heap's public path.
     const base = s.base;
-    if (base && s.memory.readPointer === base.readPointer && !(absolute & 3) && !(s.backing.byteOffset & 3) && absolute + 4 <= s.backing.length) return base.resolvePointer(s.data.getUint32(absolute, true));
+    if (base && s.memory.readPointer === base.readPointer && !(absolute & 3) && !(typedOffset.call(s.backing) & 3) && absolute + 4 <= typedLength.call(s.backing)) return base.resolvePointer(s.data.getUint32(absolute, true));
     return s.memory.readPointer(s.backing, absolute);
   }"""
 READ_POINTER_SLOT = """function readPointerSlot(s, absolute) {
   const base = s.base;
-  if (base && s.memory.readPointer === base.readPointer && !(absolute & 3) && !(s.backing.byteOffset & 3) && absolute + 4 <= s.backing.length) return base.resolvePointer(s.data.getUint32(absolute, true));
+  if (base && s.memory.readPointer === base.readPointer && !(absolute & 3) && !(typedOffset.call(s.backing) & 3) && absolute + 4 <= typedLength.call(s.backing)) return base.resolvePointer(s.data.getUint32(absolute, true));
   return s.memory.readPointer(s.backing, absolute);
 }
 """

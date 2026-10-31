@@ -9,6 +9,7 @@ const {nativeLoadInfoStorage}=await import('../web/native-breed-load-info.js');
 const {createNativeSpriteBask}=await import('../web/native-sprite-bask.js');
 const {createNativeToyUpdateVirtuals}=await import('../web/native-toy-update-virtuals.js');
 const {castNativeStartupArea}=await import('../web/native-pet-startup-world-references.js');
+const {supportsNativeGoalTargetClassQuery,createNativeGoalTargetClassQueries}=await import('../web/native-goal-target-class-queries.js');
 const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../web/native-family-room-toy-resource-inventory.js');
 const module=inventory.find(r=>r.container==='Toyz/Wicker Basket.toy');
 function fixture(){
@@ -26,6 +27,14 @@ test('Wicker Basket uses its own canonical tables, exact owner and four auxiliar
  assert.equal(s.flag365d,1);assert.deepEqual([s.field3c68,s.field3c6c,s.field3c70,s.field3c74],[0,0,0,0]);
  for(let n=1;n<=4;n++){f.info.field308=n;const a=f.factory.getSprite(module,f.info,null);assert.equal(a.field0.rva,0x244c);assert.equal(f.heap.bytes(a).length,8);f.world.freeNativePetConstruction(a);}
  f.info.field308=5;assert.equal(f.factory.getSprite(module,f.info,null),null);f.close();
+});
+// Both Sprite_Bask modules' root tables import EXE 4cfdb0 (return true) at +240
+// and 4b2670 (false) at +1e4, so StateDropped's basket query (predicate 5b63e4)
+// and the basket goal filter find a Wicker Basket or Nest Bed built from its module.
+test('module-built Wicker Basket and Nest Bed answer the +240 basket query true',()=>{
+ const f=fixture(),nest=inventory.find(r=>r.container==='Toyz/Nest Bed.toy'),bed=f.factory.getSprite(nest,f.info,null),queries=createNativeGoalTargetClassQueries(f.world);
+ for(const actor of[f.actor,bed]){const table=actor.execution.field0;assert.ok(supportsNativeGoalTargetClassQuery(table,0x240));assert.equal(queries.invoke(actor,table,0x240),1);assert.equal(queries.invoke(actor,table,0x1e4),0);}
+ createNativeActorDeletion(f.world).invoke(bed,bed.execution.field0,0,1);f.close();
 });
 test('Wicker grab uses inherited hold geometry and marks physical movement, unlike Nest Bed centre-only override',()=>{
  const f=fixture(),s=f.s;Object.assign(s,{field3c24:null,field3b64:null,field3310:-1,flag3665:0,field140:10,field144:20,field148:30,field14c:40});

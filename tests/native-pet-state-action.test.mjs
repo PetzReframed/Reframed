@@ -39,6 +39,18 @@ test('action event9 reaches the original post selector, captures its table befor
  };
  f.api.execute(f.actor,0,0);assert.equal(calls,1);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+test('action event8 on a pet target calls PetSprite::PlayFoleySound (519180, RET 8) as a no-op before the adjective-7 gate',()=>{
+ for(const table of [{address:0x5b7e28},{address:0x5b88c0},{address:0x5b92d8}]){const f=targetFixture(),target=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet');target.execution.field0=table;target.execution.field3ae0=12;
+  f.s.field4b1c=target;f.s.field3068=1<<8;f.world.nextRandom=()=>{throw Error('PlayFoleySound consumes no RNG');};
+  f.api.execute(f.actor,0,0);assert.equal(f.s.field4b1c,target);assert.equal(f.heap.stackDiagnostics().frames,0);}
+});
+test('action event8 on a pet whose adjective 7 is not 12 uses AlpoSprite::SetUsed: SetGrabbing(0, actor) and no Foley sound',()=>{
+ const f=targetFixture(),target=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet'),t=target.execution,head={field0:NATIVE_REFERENCE_LINK_BASE_VTABLE};head.field4=head;head.field8=head;
+ t.field0={address:0x5b88c0};t.field3ae0=16;t.field3c24=0;t.field3b70=7;t.field3b6c=3;for(const at of [0x3c2c,0x3c4c])constructNativeSpriteReference(t['field'+at.toString(16)]);
+ f.actor.field130={field4:0};f.world.global66a338={};f.world.global66a088={fieldc:null};f.world.resolveReferenceLinkHead=(resource,offset)=>{assert.deepEqual([resource,offset],[f.actor,0x130]);return head;};
+ f.s.field4b1c=target;f.s.field3068=1<<8;f.world.nextRandom=()=>{throw Error('no RNG');};
+ f.api.execute(f.actor,0,0);assert.equal(t.field3c2c.fieldc,null);assert.equal(t.field3c4c.fieldc,f.actor);assert.equal(t.field3b6c,7);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
 test('action target dispatch rejects an unknown table instead of applying a toy sound implementation',()=>{
  const f=targetFixture(),target=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x3c74),'alpo');target.execution.field0={address:0x123456};f.s.field4b1c=target;f.s.field3068=1<<9;
  assert.throws(()=>f.api.execute(f.actor,0,0),/slot0x2a8, EXE:0x123456/);

@@ -6,7 +6,8 @@ import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './nat
 const table=address=>Object.freeze({address});
 const make=(root,host,member,head,vb,hostVb,offset)=>Object.freeze({root:table(root),host:table(host),member:table(member),head:table(head),vb:Object.freeze({address:vb,field0:-0x130,field4:offset-0x130}),hostVb:Object.freeze({address:hostVb,field0:-4,field4:offset-0x3434}),offset});
 export const NATIVE_WEATHER_SPRITE_TABLES=Object.freeze({snow:make(0x5bd990,0x5bd95c,0x5bd94c,0x5bd93c,0x5bdc84,0x5bdc7c,0x3c88),rain:make(0x5bd63c,0x5bd608,0x5bd5f8,0x5bd5e8,0x5bd930,0x5bd928,0x3c90)});
-export const nativeWeatherSpriteKind=root=>Object.keys(NATIVE_WEATHER_SPRITE_TABLES).find(k=>NATIVE_WEATHER_SPRITE_TABLES[k].root===root)??null;
+// The first key, in definition order, whose root is this table; no allocation per query.
+export const nativeWeatherSpriteKind=root=>NATIVE_WEATHER_SPRITE_TABLES.snow.root===root?'snow':NATIVE_WEATHER_SPRITE_TABLES.rain.root===root?'rain':null;
 // WeatherMaker base4f0960 then SnowMaker4f11b0/RainMaker4f0c30.
 export function createNativeWeatherSpriteConstruction(world){
  const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native weather sprite requires ${n}.`);return world[n](...args);};

@@ -45,7 +45,10 @@ export function createNativePetStateBounceDock(world){
   if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
   if(nativeFamilyRoomToyKind(table)&&[0x18c,0x274].includes(slot))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   if((nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table)))&&slot===0x274)return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //Plush module bodies 1970/1830/1810, Sprite_Chew 495aa0, otherwise SetUsed 4a88f0
-  if(!known(table))return call('invokeUnknownNativeBounceDockVirtual',actor,table,slot,...args);
+  // MouseSprite 5b7124 keeps Alpo SetUsed 4a88f0, SetHolder 4a86e0 and the RET8 sound event 519180,
+ // reached when State 32's exit uses a caught Mouse.
+ if(table?.address===0x5b7124&&[0x274,0x220,0x2a8].includes(slot))return slot===0x274?createNativeToyUse(world,invoke).use(actor,...args):slot===0x220?setNativeAlpoHolder(actor,world,...args):undefined;
+ if(!known(table))return call('invokeUnknownNativeBounceDockVirtual',actor,table,slot,...args);
   // All32 Pet breed tables inherit Alpo Used4a88f0/SetHolder4a86e0;
   // their sound-event override519180 is RET8, not Alpo's sound dispatcher.
   if(slot===0x274)return createNativeToyUse(world,invoke).use(actor,...args);

@@ -48,6 +48,16 @@ export function nativeGenomeValues(raw, stride = 20) {
     return context.record(Number(name) * stride, stride, { unsigned: stride === 32 ? [0x1c] : [] });
   } });
 }
+// nativeGenomeValues(raw, stride)[index] for a non-negative integer index,
+// without building the Proxy: the same lookups, context and cached record.
+const VALUE_TYPES = { unsigned: [0x1c] }, PLAIN_TYPES = { unsigned: [] };
+export function nativeGenomeValueAt(raw, stride, index) {
+  const heap = nativeRuntimeMemoryFor(raw);
+  if (!heap) return raw[index];
+  let context = views.get(raw);
+  if (!context) { context = createNativeHeapRecordViews(heap, raw); views.set(raw, context); }
+  return context.record(index * stride, stride, stride === 32 ? VALUE_TYPES : PLAIN_TYPES);
+}
 const pointers = raw => nativeRuntimeMemoryFor(raw)?.pointerWords(raw) ?? raw;
 const defaultAllele = value => {
   value.fieldc = 100; value.flag10 = 1; value.flag11 = 0; value.flag12 = 0;

@@ -5,19 +5,35 @@ import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 // field0 is scalar metadata; the object has no vtable. Frames are copied as
 // six DWORDs, with the original vector growth and write-before-copy ordering.
 // Input is the live pointer into an SPR resource, never a decoded substitute.
+// fail, bytes and copy do not depend on the world, so one closure of each
+// serves every instance: per-instance closures made copy's shared optimized
+// code deoptimize at its byte tail on each new instance (about 30 times per
+// 150 updates).
+const fail = detail => { throw new Error(`Native sprite loading requires ${detail}.`); };
+const bytes = value => {
+  const heap = nativeRuntimeMemoryFor(value);
+  const result = heap ? heap.bytes(value) : value;
+  if (!(result instanceof Uint8Array)) fail('live byte backing');
+  return result;
+};
+function copy(target, start, source, offset, count) {
+  const to = bytes(target), from = bytes(source);
+  const d = new DataView(to.buffer, to.byteOffset, to.length);
+  const s = new DataView(from.buffer, from.byteOffset, from.length);
+  let index = 0;
+  // MOVSD loads a whole DWORD before storing, including overlapping inputs.
+  for (; index + 4 <= count; index += 4) d.setUint32(start + index, s.getUint32(offset + index, true), true);
+  for (; index < count; index++) {
+    if (offset + index >= from.length || start + index >= to.length) fail('reached copy byte');
+    to[start + index] = from[offset + index];
+  }
+}
 export function createNativeSpriteLoading(world) {
-  const fail = detail => { throw new Error(`Native sprite loading requires ${detail}.`); };
   const nil = value => value === null || value === 0;
   const call = (name, ...args) => {
     if (typeof world[name] !== 'function') fail(name);
     const result = world[name].call(world, ...args);
     if (result?.then) fail(`synchronous ${name}`);
-    return result;
-  };
-  const bytes = value => {
-    const heap = nativeRuntimeMemoryFor(value);
-    const result = heap ? heap.bytes(value) : value;
-    if (!(result instanceof Uint8Array)) fail('live byte backing');
     return result;
   };
   function allocate(size) {
@@ -30,18 +46,6 @@ export function createNativeSpriteLoading(world) {
     }
     bytes(value).fill(0);
     return value;
-  }
-  function copy(target, start, source, offset, count) {
-    const to = bytes(target), from = bytes(source);
-    const d = new DataView(to.buffer, to.byteOffset, to.length);
-    const s = new DataView(from.buffer, from.byteOffset, from.length);
-    let index = 0;
-    // MOVSD loads a whole DWORD before storing, including overlapping inputs.
-    for (; index + 4 <= count; index += 4) d.setUint32(start + index, s.getUint32(offset + index, true), true);
-    for (; index < count; index++) {
-      if (offset + index >= from.length || start + index >= to.length) fail('reached copy byte');
-      to[start + index] = from[offset + index];
-    }
   }
   function storage(raw) {
     const heap = nativeRuntimeMemoryFor(raw);

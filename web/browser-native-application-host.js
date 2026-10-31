@@ -7,6 +7,7 @@
 import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel,browserRemoteChannelAvailable} from './browser-remote-channel.js';
 import {createBrowserRemotePageObjects} from './browser-remote-objects.js';
 import {createBrowserFramePresenter} from './browser-frame-presenter.js';
+import {createBrowserPageSound} from './browser-remote-audio.js';
 
 export const browserNativeApplicationWorkerAvailable=view=>browserRemoteChannelAvailable(view)&&typeof view.Worker==='function'&&typeof view.OffscreenCanvas==='function';
 
@@ -24,6 +25,8 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{}}){
   else onMessage(data);
  };
  const ids={};for(const [name,value] of Object.entries(roots))if(value!==undefined)ids[name]=objects.register(value);
+ // Sound playback helpers for the worker's AudioContext (browser-remote-audio.js).
+ if(ids.audioContext!==undefined&&ids.audioSound===undefined)ids.audioSound=objects.register(createBrowserPageSound());
  return {buffer,roots:ids,presenter};
 }
 

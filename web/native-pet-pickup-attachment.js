@@ -4,6 +4,7 @@ import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {isNativeBreedStateVtable} from './native-breed-construction.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {createNativePetAreaExit} from './native-pet-area-exit.js';
 import {createNativeSpriteHolderQuery} from './native-sprite-holder-query.js';
@@ -104,10 +105,12 @@ export function createNativePetPickupAttachment(world){
    free();heap.releaseStackStorage(raw);return Number(found);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(filter)frames.destroyPredicate(filter);if(allocated)free();heap.releaseStackStorage(raw);}throw error;}
  }
+ // State machine +8 at +3d00: 45b580 (mov eax,[ecx+4]) in the Pet, breed and Mouse state tables.
+ function currentState(target){const state=target.execution.field3d00,table=state.field0;if(world.invokeNativePickupAttachmentStateVirtual===undefined&&(table===NATIVE_MOUSE_SPRITE_TABLES.state||isNativeBreedStateVtable(table)||[0x5b7dc0,0x5b8858,0x5b9270].includes(table?.address)))return state.field4;return call('invokeNativePickupAttachmentStateVirtual',state,table,8);}
  function safe(actor,target,ball,radius){
   if(low(child(actor,0x32c,target))||child(target,0x18c,8)===100)return 0;
   if(low(child(actor,0x270,target))){
-   const state=target.execution.field3d00,result=call('invokeNativePickupAttachmentStateVirtual',state,state.field0,8);
+   const result=currentState(target);
    if(result===1||result===2)return 0;
   }else{
    let heldByCursor=false;
@@ -133,7 +136,7 @@ export function createNativePetPickupAttachment(world){
   if(nil(target)||low(child(actor,0x358,target))||target===cursor())return;
   if(child(target,0x18c,8)===100||child(target,0x18c,2)===16||!low(child(target,0x214)))return;
   if(low(child(actor,0x350))){const onShelf=Number(child(actor,0x354,target,1))&255;if((Number(child(actor,0x354,actor,1))&255)!==onShelf)return;}
-  if(low(child(actor,0x270,target))){const state=target.execution.field3d00,value=world.invokeNativePickupAttachmentStateVirtual===undefined&&state.field0===NATIVE_MOUSE_SPRITE_TABLES.state?state.field4:call('invokeNativePickupAttachmentStateVirtual',state,state.field0,8);if(value===1||value===2)return;}
+  if(low(child(actor,0x270,target))){const value=currentState(target);if(value===1||value===2)return;}
   child(actor,0x3a0,-1,666);
   const adaptable=child(target,0x18c,5),s=actor.execution;
   if(adaptable===100&&action===-1){

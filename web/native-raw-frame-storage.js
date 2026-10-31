@@ -12,8 +12,57 @@
 //
 // nativeRawFrameStorageData(frame) returns {bytes, data, ballCount} for a frame
 // built here, whose frozen fields read and write exactly those bytes, else null.
-const storages = new WeakMap();
-export function nativeRawFrameStorageData(frame) { return storages.get(frame) ?? null; }
+//
+// Frames stay cached for their group's lifetime (pointer identity), so array
+// elements carry no closures of their own: each element accessor is shared
+// and finds its array's state in a private field. A frame's state is a
+// private field too, not a WeakMap entry.
+class StampTarget { constructor(target) { return target; } }
+class FrameData extends StampTarget {
+  #data;
+  constructor(frame, data) { super(frame); this.#data = data; }
+  static get(value) { return typeof value === "object" && value !== null && #data in value ? value.#data : null; }
+}
+class RowState extends StampTarget {
+  #state;
+  constructor(values, state) { super(values); this.#state = state; }
+  static of(values) { return values.#state; }
+}
+export function nativeRawFrameStorageData(frame) { return FrameData.get(frame); }
+const integer = value => {
+  if (!Number.isSafeInteger(value)) {
+    throw new TypeError("Native raw frame field requires a safe integer Number.");
+  }
+  return value;
+};
+// Element i of a row: the native field at offset + i * stride. Each accessor
+// is kept as its complete property descriptor, so defining an element
+// allocates nothing.
+const elementAccessors = [];
+const elementAccessor = i => elementAccessors[i] ??= {
+  enumerable: true,
+  get() { const s = RowState.of(this); return s.data[s.read](s.offset + i * s.stride, true); },
+  set(value) { const s = RowState.of(this); s.data[s.write](s.offset + i * s.stride, integer(value), true); },
+};
+const readNames = { Int8: "getInt8", Uint8: "getUint8", Int16: "getInt16", Uint16: "getUint16" };
+const writeNames = { Int8: "setInt8", Uint8: "setUint8", Int16: "setInt16", Uint16: "setUint16" };
+// Row i of a table: its alias, created once on first use; a replacement
+// copies a complete row through it.
+const tableAccessors = [];
+const tableAccessor = i => tableAccessors[i] ??= {
+  enumerable: true,
+  get() { const s = RowState.of(this); return s.aliases[i] ??= s.make(i); },
+  set(value) {
+    const s = RowState.of(this);
+    if (s.isPoint ? !(Array.isArray(value) || ArrayBuffer.isView(value)) || value.length !== 3 :
+      !value || typeof value !== "object" || Array.isArray(value) || ArrayBuffer.isView(value)) {
+      throw new TypeError("Native raw frame replacement requires a complete row.");
+    }
+    const captured = s.keys.map(key => integer(value[key]));
+    const alias = s.aliases[i] ??= s.make(i);
+    s.keys.forEach((key, index) => { alias[key] = captured[index]; });
+  },
+};
 export function createNativeRawFrameStorage(bytes, ballCount) {
   if (!(bytes instanceof Uint8Array)) {
     throw new TypeError("Native raw frame storage requires Uint8Array bytes.");
@@ -26,12 +75,6 @@ export function createNativeRawFrameStorage(bytes, ballCount) {
     throw new RangeError("Native raw frame storage requires the fixed frame and trailer count.");
   }
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const integer = value => {
-    if (!Number.isSafeInteger(value)) {
-      throw new TypeError("Native raw frame field requires a safe integer Number.");
-    }
-    return value;
-  };
   const field = (target, key, offset, kind) => {
     const read = `get${kind}`, write = `set${kind}`;
     Object.defineProperty(target, key, {
@@ -41,29 +84,14 @@ export function createNativeRawFrameStorage(bytes, ballCount) {
     });
   };
   const row = (length, offset, stride, kind) => {
-    const values = new Array(length);
-    for (let i = 0; i < length; i++) field(values, i, offset + i * stride, kind);
+    const values = new RowState(new Array(length), { data, offset, stride, read: readNames[kind], write: writeNames[kind] });
+    for (let i = 0; i < length; i++) Object.defineProperty(values, i, elementAccessor(i));
     return Object.freeze(values);
   };
+  // Building an alias reads no bytes; each is created once, on first use.
   const rows = (length, make, keys, isPoint) => {
-    const values = new Array(length);
-    for (let i = 0; i < length; i++) {
-      // Building an alias reads no bytes; each is created once, on first use.
-      let alias = null;
-      Object.defineProperty(values, i, {
-        enumerable: true,
-        get: () => alias ??= make(i),
-        set: value => {
-          if (isPoint ? !(Array.isArray(value) || ArrayBuffer.isView(value)) || value.length !== 3 :
-            !value || typeof value !== "object" || Array.isArray(value) || ArrayBuffer.isView(value)) {
-            throw new TypeError("Native raw frame replacement requires a complete row.");
-          }
-          const captured = keys.map(key => integer(value[key]));
-          alias ??= make(i);
-          keys.forEach((key, index) => { alias[key] = captured[index]; });
-        },
-      });
-    }
+    const values = new RowState(new Array(length), { make, keys, isPoint, aliases: new Array(length) });
+    for (let i = 0; i < length; i++) Object.defineProperty(values, i, tableAccessor(i));
     return Object.freeze(values);
   };
   // Trailer capacity reaches the end of the supplied bytes (a whole BDT group
@@ -88,6 +116,6 @@ export function createNativeRawFrameStorage(bytes, ballCount) {
   field(frame, "fieldc", 12, "Uint16");
   field(frame, "sizeChangeCount", trailer, "Int16");
   Object.defineProperty(frame, "bytes", { value: bytes });
-  storages.set(frame, { bytes, data, ballCount });
+  new FrameData(frame, { bytes, data, ballCount });
   return Object.freeze(frame);
 }

@@ -108,3 +108,18 @@ test('Pet +7c8 EventOverDisciplined stops when the ledge takes the event; emotio
  emotion.execute4(pet,token);
  assert.deepEqual(removed,['first','second']);assert.deepEqual(queries,[[24,'first',null,0]]);assert.deepEqual([token.field28,token.field2c],[1,94]);
 });
+// Butterfly RunUpdate 10001860, end of its lifetime: it flutters while its draw
+// rectangle still overlaps the screen (g_Shl +2ac..+2b8), and is removed (+6c) only
+// once fully off it. Production's Shell record names +2ac's left/top/right/bottom.
+test('Flowers: a butterfly at the end of its lifetime flutters off while still on screen',()=>{
+ for(const [rect,expected] of [[[100,100,150,150],'flutter'],[[1100,100,1150,150],'remove']]){
+  const g=fixture([r(1),r(900),r(300)]),bfly=g.construct('Toyz/Flowers.toy',true,0x3cbc),b=bfly.execution,calls=[];
+  [b.field140,b.field144,b.field148,b.field14c]=rect;b.field3c7c=0;b.field3320=null;b.field3c24.field114={field90:1,field98:0};
+  const shell={flag2c:0,flag2d:1,field30:1,field368:5,field2ac:{left:0,top:0,right:1024,bottom:768},field2b0:0,field2b4:1024,field2b8:768};g.world.getShlGlobals=()=>shell;
+  g.world.global66a810={field4:{fieldc:{field110:null,field114:0,flag109:0}},field4c:null,field50:0};
+  const api=createNativeSpriteFlowers(g.world,(a,t,slot)=>{if(slot===0x2f0)calls.push('flutter');});
+  try{api.butterflyUpdate(bfly,()=>{});}catch(error){calls.push(error.message);}
+  if(b.flag1c8&255)calls.push('remove');
+  assert.deepEqual(calls,[expected],'Alpo +6c (4a85e0) marks it for deletion only off screen');
+ }
+});

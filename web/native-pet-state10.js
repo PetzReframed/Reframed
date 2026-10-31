@@ -311,5 +311,5 @@ export function createNativePetState10(world){
   }
  }
  const execute=(...args)=>runNativeSynchronousTask(executeTask(...args));
- return{execute,executeTask,invoke,basketUnder,pillowUnder,ledgeUnder};
+ return{execute,executeTask,invoke,addGoalTask,basketUnder,pillowUnder,ledgeUnder};
 }

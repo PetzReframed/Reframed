@@ -91,15 +91,21 @@ export function createNativeAlpoIdAllocation(actor, world) {
     if (value !== null && (!value || typeof value !== "object")) fail("allocation or null");
     return value;
   };
+  // pure is set when the predicate only read the actor's fields (a known
+  // table's flag1c8); a callback leaves it clear.
+  let pure = false;
   function unavailable(target) {
+    pure = false;
     const state = record(record(target, "registered actor").execution, "registered actor.execution");
     let value;
     if (world?.isAlpoRegistryActorUnavailable !== undefined) {
       value = call("isAlpoRegistryActorUnavailable", target);
     } else {
       const table = state.field0; //4c935c captures the receiver vtable once
-      if (isNativeEnchantedBoxTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)) || isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table===NATIVE_CURSOR_TABLES.root || table===NATIVE_HART_TABLES.root || table===NATIVE_BANNER_SPRITE_TABLES.root || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeBreedVtable(table) || (isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5b9e98, 0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table))) {
-        value = state.flag1c8;
+      // Every term is total and reads only registries; toys and pets, the
+      // usual tables, are tested first without changing the disjunction.
+      if (nativeFamilyRoomToyKind(table) || isNativeBreedVtable(table) || isNativeEnchantedBoxTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)) || isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table===NATIVE_CURSOR_TABLES.root || table===NATIVE_HART_TABLES.root || table===NATIVE_BANNER_SPRITE_TABLES.root || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeBreedVtable(table) || (isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5b9e98, 0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table))) {
+        value = state.flag1c8; pure = true;
       } else value = call("isAlpoRegistryActorUnavailable", target);
     }
     return typeof value === "boolean" ? value : (integer(value, "unavailable byte", 0, 255) !== 0);
@@ -131,17 +137,27 @@ export function createNativeAlpoIdAllocation(actor, world) {
     const initial = integer(registry.count, "registry count");
     if (initial === 0) return { backing, count };
     if (initial > capacity) reserve(initial);
-    for (let i = 0; i < integer(registry.count, "registry count"); i++) {
+    // The live count and array are re-read at each step, as 4c9720 does. A
+    // step that only reads fields cannot change them, so the values read
+    // before it stand until a callback or an allocation runs.
+    let liveCount = null, liveActors, actorsRead = false;
+    const registryCount = () => liveCount ??= integer(registry.count, "registry count");
+    const registryActors = () => { if (!actorsRead) { liveActors = registry.actors; actorsRead = true; } return liveActors; };
+    const stale = () => { liveCount = null; actorsRead = false; };
+    for (let i = 0; i < registryCount(); i++) {
       bound(i);
-      const target = readSlot(registry.actors, i);
-      if (target === null || target === 0 || unavailable(target)) continue;
+      const target = readSlot(registryActors(), i);
+      if (target === null || target === 0) continue;
+      const skip = unavailable(target);
+      if (!pure) stale();
+      if (skip) continue;
       // The predicate may replace the live array. Capture the post-predicate
       // source slot before reserve; its value is loaded after allocation.
-      const sourceValue = registry.actors, sourceMemory = directMemory(sourceValue);
+      const sourceValue = registryActors(), sourceMemory = directMemory(sourceValue);
       let source, index;
       if (sourceMemory) index = directSlot(sourceMemory, sourceValue, i) / 4;
       else { source = nativeActorPointers(sourceValue); index = slot(source, i); }
-      if (count + 1 > capacity) reserve(Math.max((count + 1) | 0, 1, (capacity * 2) | 0));
+      if (count + 1 > capacity) { reserve(Math.max((count + 1) | 0, 1, (capacity * 2) | 0)); stale(); }
       count = (count + 1) | 0;
       const memory = directMemory(backing);
       if (memory) {
