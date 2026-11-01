@@ -51,6 +51,7 @@ export function createNativeEditorSave(world){
  function streamObject(out,h,p,slot,flag){const a=actor(h,p),table=a.execution.field0;
   if(slot===0x2dc&&nativeEditorOutlineKind(table)){const s=a.execution,n=s.field3c68;out.write(int32(n),4);out.write(nil(s.field3c64)?new Uint8Array(0):bytes(s.field3c64),n<<3);out.write(Uint8Array.of(Number(s.flag3cb4)&255),1);return;} //10001380
   if(slot===0x31c&&nativeEditorOutlineKind(table)==='path')return createNativeEditorObjects(world).streamOutPath(a,out,flag,streamString); //10006320
+  if(slot===0x318&&nativeEditorOutlineKind(table)==='interaction')return createNativeEditorObjects(world).streamOutInteraction(a,out,flag,streamString); //100089d0
   return call('invokeNativeEditorStreamVirtual',p,table,slot,out,flag);}
  const contains=(h,vector,name)=>{const n=vector.field4;for(let i=0;i<n;i++)if(length(h.readPointer(vector.field0,i*4))===length(name)&&bytes(h.readPointer(vector.field0,i*4)).subarray(0,length(name)).every((c,j)=>c===bytes(name)[j]))return true;return false;}; //1000d5e0
  // 1000d670: header record at Area+ca0 (+0 CString, +4 byte, +8 description,
@@ -90,9 +91,10 @@ export function createNativeEditorSave(world){
     const cell=(p,i)=>{const c=createNativeHeapRecordViews(h,p);c.pointers.add(i*4);return c.record(i*4,4);};
     const add=s=>{if(contains(h,list,s))return;strings.constructString(temp,bytes(s));try{if(list.field4+1>list.field8){const old=list.field0,cap=Math.max(list.field8<<1>0?list.field8<<1:1,list.field4+1);list.field8=cap;const next=allocate(cap<<2);list.field0=next;for(let i=0;i<list.field4;i++){h.writePointer(next,i*4,null);text.assignText(cell(next,i),h.readPointer(old,i*4));}for(let i=0;i<list.field4;i++){const q=h.readPointer(old,i*4);if(!nil(q)){call('freeNativePetConstruction',q);h.writePointer(old,i*4,null);}}if(!nil(old))call('freeNativePetConstruction',old);}h.writePointer(list.field0,list.field4*4,null);list.field4++;text.assignText(cell(list.field0,list.field4-1),temp.field0);}finally{free(temp);}};
     for(let g=0;g<4;g++){const o=0xd44+g*12;for(let i=0;i<get(area,o+4);i++)add(h.readPointer(h.readPointer(area,o),i*4));}
-    // 1000d1db: each below-horizon area's contact sounds; 1000d27e (interactions, +d34) is not recovered.
+    // 1000d1db: each below-horizon area's contact sounds (1000d5e0, 10018a80 and operator=); 1000d27e: each
+    // interaction's +3ccc sounds, with the strcmp loop inlined and 10018240 (the same growth and copy).
     for(let j=0;j<get(area,0xd10);j++){const p=h.readPointer(h.readPointer(area,0xd0c),j*4);for(let i=0;i<get(p,0x3cd4);i++)add(h.readPointer(h.readPointer(p,0x3cd0),i*4));}
-    if(get(area,0xd34)>0)call('collectNativeEditorInteractionSounds1000d27e',area,list);
+    for(let j=0;j<get(area,0xd34);j++){const p=h.readPointer(h.readPointer(area,0xd30),j*4);for(let i=0;i<get(p,0x3cd0);i++){const s=h.readPointer(h.readPointer(p,0x3ccc),i*4);if(!contains(h,list,s))add(s);}}
     for(let i=0;i<get(area,0xc98);i++){const s=h.readPointer(h.readPointer(area,0xc94),i*4);if(!contains(h,list,s))add(s);}
     if(list.field4>0)call('streamNativeEditorSoundFiles1000d452',area,out,list,more);
     text.assignText(more,ansi('done'));streamString(out,more.field0);
