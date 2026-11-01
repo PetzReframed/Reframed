@@ -1,4 +1,4 @@
-import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeRuntimePointerSlots} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE,NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE} from './native-reference-link.js';
@@ -75,7 +75,9 @@ export function createNativeSocialCandidateQuery(world){
     const capacity=Math.max((output.field4*2)|0,(output.field4+temporary.field4)|0);
     if(capacity>output.field8)reserve(output,capacity,table);
     for(let index=0;index<temporary.field4;index++){
-     const target=heapFor(temporary.field0).pointerWords(temporary.field0)[index];
+     // A live base allocation's slot reads as its pointerWords element does
+     // (without building that accessor array for each fresh temporary).
+     const words=temporary.field0,slots=nativeRuntimePointerSlots(words),target=slots!==null&&index<slots.count?slots.read(index*4):heapFor(words).pointerWords(words)[index];
      constructReference(reference,table);active=true;links.assign(reference,target);
      const destination=appendNull(output,table);links.assign(destination,reference.fieldc);links.destroy(reference,0);active=false;
     }

@@ -143,6 +143,8 @@ const genericAlpoId = actor => {
     : isNativeAdoptionSpriteTable(table) ? 200 : table === NATIVE_DOOR_TABLES.root ? 204 : null;
 };
 const fail = name => { throw new Error(`Native shared world routing requires ${name}.`); };
+// Family Room toy Host kinds whose update phase runs as a task.
+const TASK_TOY_HOST_KINDS = new Set(['jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','xmaslight','medicine','dogbed','skateboard','vacuum','carpet','plane','redcar','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled']);
 const nil = value => value === null || value === 0;
 const signed = value => {
   if (!Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff) fail('signed DWORD');
@@ -155,6 +157,8 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
   // One world update serves the hosts below: building it reads and changes
   // nothing, and it keeps no state between calls.
   let worldUpdateModule;const worldUpdate=()=>worldUpdateModule??=createNativeWorldUpdate(null,world);
+  // Likewise the frame update virtuals: building them reads and changes nothing.
+  const frameUpdates=createNativeFrameUpdateVirtuals(world);
   const libraries = new WeakMap(), externalModules = new Map(), externalLeases = new Map();
   const knownServices = new Set([...actorServices, ...specialServices, ...pointServices, ...sharedKernelServices]);
   const own = value => { if (nativeRuntimeMemoryFor(value) !== memory) fail('receiver in this world heap'); return value; };
@@ -223,8 +227,8 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
     ...createNativeFrameConstraints(world).hostServices,
     ...createNativeBallzMorphology(world).hostServices,
     ...Object.fromEntries(actorServices.map(name => [name, (actor, ...args) => {if(nonpet(actor)!==null&&sharedOperations.has(name))return sharedOperations.get(name)(actor,...args);return invoke(factoryFor(actor),name,actor,...args);}])),
-    internalUpdateFudger(actor,offset,input){own(actor);return createNativeFrameUpdateVirtuals(world).internalUpdate(actor,offset,input);},
-    updateFrameUpdateFrame(actor){own(actor);return createNativeFrameUpdateVirtuals(world).updateFrame(actor);},
+    internalUpdateFudger(actor,offset,input){own(actor);return frameUpdates.internalUpdate(actor,offset,input);},
+    updateFrameUpdateFrame(actor){own(actor);return frameUpdates.updateFrame(actor);},
     dispatchWorldSpriteUpdate(...args) { return runNativeSynchronousTask(hostServices.dispatchWorldSpriteUpdateTask(...args)); },
     *dispatchWorldSpriteUpdateTask(actor, host, slot, capturedTable = host?.field0) {
       own(actor); own(host);
@@ -295,9 +299,10 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
       if(isNativeKitchenCabinetHostTable(capturedTable)){embeddedOwner(actor,host);const base=worldUpdate(),phase=(receiver,phaseSlot)=>phaseSlot===8?base.updateScenePhaseTask(receiver,phaseSlot):base.updateScenePhase(receiver,phaseSlot);return yield* createNativeKitchenCabinet(world).hostTask(actor,capturedTable,slot,phase);} //Sprite_Cabn Host 5ba1f0: 4df870/4a7500/4dfa60
       if(nativeKitchenPropHostKind(capturedTable)){embeddedOwner(actor,host);const base=worldUpdate(),phase=(receiver,phaseSlot)=>phaseSlot===8?base.updateScenePhaseTask(receiver,phaseSlot):base.updateScenePhase(receiver,phaseSlot);return yield* createNativeKitchenPropPhases(world,phase).invokeHostTask(actor,capturedTable,slot);}
       if(nativeNurseryPropHostKind(capturedTable)){embeddedOwner(actor,host);const base=worldUpdate(),phase=(receiver,phaseSlot)=>phaseSlot===8?base.updateScenePhaseTask(receiver,phaseSlot):base.updateScenePhase(receiver,phaseSlot);return yield* createNativeNurseryPropPhases(world,phase).invokeHostTask(actor,capturedTable,slot);}
-      if(nativeFamilyRoomToyHostKind(capturedTable)||isNativePictureFrameHostTable(capturedTable)){
+      const toyKind=nativeFamilyRoomToyHostKind(capturedTable); //a registry lookup: the same kind at each use below
+      if(toyKind||isNativePictureFrameHostTable(capturedTable)){
         embeddedOwner(actor,host);
-        if(['jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','xmaslight','medicine','dogbed','skateboard','vacuum','carpet','plane','redcar','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled'].includes(nativeFamilyRoomToyHostKind(capturedTable))||(nativeFamilyRoomToyHostKind(capturedTable)==='clock'&&capturedTable.module.container==='Toyz/Bird Feeder.toy')){const base=worldUpdate(),phase=(receiver,n)=>n===8?base.updateScenePhaseTask(receiver,n):base.updateScenePhase(receiver,n);return yield*createNativeFamilyRoomToyPhases(world,phase).invokeHostTask(actor,capturedTable,slot);}
+        if(TASK_TOY_HOST_KINDS.has(toyKind)||(toyKind==='clock'&&capturedTable.module.container==='Toyz/Bird Feeder.toy')){const base=worldUpdate(),phase=(receiver,n)=>n===8?base.updateScenePhaseTask(receiver,n):base.updateScenePhase(receiver,n);return yield*createNativeFamilyRoomToyPhases(world,phase).invokeHostTask(actor,capturedTable,slot);}
         return createNativeFamilyRoomToyPhases(world,worldUpdate().updateScenePhase).invokeHost(actor,capturedTable,slot);
       }
       if(isNativeFamilyRoomBackgroundHostTable(capturedTable)){

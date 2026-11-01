@@ -57,21 +57,38 @@ const pointer = value => {
 };
 const executionStates = new WeakSet();
 
-function fields(target, words, first = 0, pointerOffset = -1) {
-  for (let index = 0; index < words.length; index++) {
-    const offset = first + index * 4;
-    Object.defineProperty(target, `field${offset.toString(16)}`, {
-      enumerable: true,
-      get: () => offset === pointerOffset ? words[index] : words[index] | 0,
-      set: value => { words[index] = value; },
-    });
+// Every state and frame field is an own enumerable accessor over the DWORDs
+// the object was made with (kept under WORDS). The accessor pairs are shared,
+// so each object is defined in one step along one map transition chain; a
+// fresh closure pair per field made every object a dictionary after the first.
+// Only DWORD 57 (state e4, frame f4) is the unsigned retained pointer word.
+const WORDS = Symbol("Cartesian pose DWORDs");
+const wordGetters = [], wordSetters = [];
+for (let index = 0; index < 77; index++) {
+  wordGetters.push(index === 57 ? function () { return this[WORDS][index]; } : function () { return this[WORDS][index] | 0; });
+  wordSetters.push(function (value) { this[WORDS][index] = value; });
+}
+function wordFields(first) {
+  const descriptors = {};
+  for (let index = 0; index < 77; index++) {
+    descriptors[`field${(first + index * 4).toString(16)}`] = { enumerable: true, get: wordGetters[index], set: wordSetters[index] };
   }
+  return descriptors;
+}
+const STATE_FIELDS = wordFields(0), FRAME_FIELDS = wordFields(0x10), BOUNDS_FIELDS = {};
+for (let index = 0; index < 6; index++) {
+  BOUNDS_FIELDS[`field${(index * 2).toString(16)}`] = { enumerable: true,
+    get() { return this.bounds[index]; }, set(value) { this.bounds[index] = value; } };
+}
+function fields(target, words, descriptors) {
+  Object.defineProperty(target, WORDS, { value: words });
+  Object.defineProperties(target, descriptors);
 }
 
 export function createNativeCartesianPoseState(words) {
   if (!(words instanceof Uint32Array) || words.length !== 77) fail("77 explicit state DWORDs");
   const state = { words, bytes: new Uint8Array(words.buffer, words.byteOffset, words.byteLength) };
-  fields(state, words, 0, 0xe4);
+  fields(state, words, STATE_FIELDS);
   return state;
 }
 
@@ -114,7 +131,7 @@ export function createNativeExecutionCartesianPoseState(execution, base, lifecyc
   Object.seal(words); Object.seal(bytes);
   const state = {};
   Object.defineProperties(state, { words: { value: words, enumerable: true }, bytes: { value: bytes, enumerable: true } });
-  fields(state, words, 0, 0xe4);
+  fields(state, words, STATE_FIELDS);
   executionStates.add(state);
   return state;
 }
@@ -129,74 +146,72 @@ export function createNativeCartesianPoseFrame(bytes) {
     bounds: new Int16Array(bytes.buffer, bytes.byteOffset, 6),
     state: createNativeCartesianPoseState(words),
   };
-  for (let index = 0; index < 6; index++) {
-    Object.defineProperty(frame, `field${(index * 2).toString(16)}`, {
-      enumerable: true,
-      get: () => frame.bounds[index],
-      set: value => { frame.bounds[index] = value; },
-    });
+  Object.defineProperties(frame, BOUNDS_FIELDS);
+  fields(frame, words, FRAME_FIELDS);
+  return frame;
+}
+
+// The callback is looked up once per call; the helpers below are shared.
+function call(actor, world, name, ...args) {
+  const callback = world?.[name];
+  if (typeof callback !== "function") fail(name);
+  const result = callback.call(world, actor, ...args);
+  if (result && typeof result.then === "function") fail(`synchronous ${name}`);
+  return result;
+}
+function stateWords(state) {
+  const words = state?.words;
+  if (!(words instanceof Uint32Array && words.length === 77) && !executionStates.has(state)) {
+    fail("77 aliased state DWORDs");
   }
-  fields(frame, words, 0x10, 0xf4);
+  return state.words;
+}
+function slot(node, index) {
+  if (!Number.isInteger(index) || index < 0 || index >= 4) fail("a slot index in 0..3");
+  const frame = object(node.field10cc?.[index], `field10cc[${index}]`);
+  stateWords(frame.state);
   return frame;
 }
 
 export function createNativeCartesianPoseCache(actor, world) {
-  const call = (name, ...args) => {
-    if (typeof world?.[name] !== "function") fail(name);
-    const result = world[name].call(world, actor, ...args);
-    if (result && typeof result.then === "function") fail(`synchronous ${name}`);
-    return result;
-  };
-  const stateWords = state => {
-    if (!executionStates.has(state) && (!(state?.words instanceof Uint32Array) || state.words.length !== 77)) {
-      fail("77 aliased state DWORDs");
-    }
-    return state.words;
-  };
-  const slot = (node, index) => {
-    if (!Number.isInteger(index) || index < 0 || index >= 4) fail("a slot index in 0..3");
-    const frame = object(node.field10cc?.[index], `field10cc[${index}]`);
-    stateWords(frame.state);
-    return frame;
-  };
+  return { get: (nodeKey, state) => getCartesianPose(actor, world, nodeKey, state) };
+}
 
-  function get(nodeKey, state) {
-    const node = object(call("getRawFrameNode", nodeKey), "a live receiver");
-    const count = (signed(node.field150, "field150") + signed(node.field10c0, "field10c0")) | 0;
-    const input = stateWords(state);
-    for (let index = 0; index < 4; index++) {
-      const candidate = slot(node, index);
-      if (candidate.field130 === 0) continue;
-      const saved = candidate.state.words;
-      let word = 0;
-      while (word < 57 && saved[word] === input[word]) word++;
-      if (word !== 57) continue;
-      node.field7b28 = index;
-      const hit = slot(node, index);
-      state.field104 = hit.bounds[0];
-      state.field108 = hit.bounds[1];
-      state.field10c = hit.bounds[3];
-      state.field110 = hit.bounds[4];
-      return slot(node, index);
-    }
-
-    node.field7b2c = (signed(node.field7b2c, "field7b2c") + 1) | 0;
-    if (node.field7b2c >= 4) node.field7b2c = 0;
-    node.field7b28 = node.field7b2c;
-    const frame = slot(node, node.field7b2c);
-    const retained = frame.fieldf4;
-    // Forward MOVSD, deliberately not TypedArray.set's overlap-safe copy.
-    for (let word = 0; word < 77; word++) frame.state.words[word] = input[word];
-    frame.fieldf4 = retained;
-    const source = pointer(state.fielde4);
-    call("copyCartesianPoseRetainedState", pointer(retained), source);
-    const retainedSource = object(call("getCartesianPoseRetainedState", source), "a live retained state");
-    call("linkCartesianPoseRetainedState", retained, retainedSource.field18);
-    frame.field130 = 1;
-    call("computeCartesianPoseGeometry", nodeKey, state, frame, count);
-    call("computeCartesianPoseBounds", nodeKey, state, frame, count);
-    call("releaseCartesianPoseRawFrame", nodeKey, state.field0);
-    return frame;
+function getCartesianPose(actor, world, nodeKey, state) {
+  const node = object(call(actor, world, "getRawFrameNode", nodeKey), "a live receiver");
+  const count = (signed(node.field150, "field150") + signed(node.field10c0, "field10c0")) | 0;
+  const input = stateWords(state);
+  for (let index = 0; index < 4; index++) {
+    const candidate = slot(node, index);
+    if (candidate.field130 === 0) continue;
+    const saved = candidate.state.words;
+    let word = 0;
+    while (word < 57 && saved[word] === input[word]) word++;
+    if (word !== 57) continue;
+    node.field7b28 = index;
+    const hit = slot(node, index);
+    state.field104 = hit.bounds[0];
+    state.field108 = hit.bounds[1];
+    state.field10c = hit.bounds[3];
+    state.field110 = hit.bounds[4];
+    return slot(node, index);
   }
-  return { get };
+
+  node.field7b2c = (signed(node.field7b2c, "field7b2c") + 1) | 0;
+  if (node.field7b2c >= 4) node.field7b2c = 0;
+  node.field7b28 = node.field7b2c;
+  const frame = slot(node, node.field7b2c);
+  const retained = frame.fieldf4;
+  // Forward MOVSD, deliberately not TypedArray.set's overlap-safe copy.
+  for (let word = 0; word < 77; word++) frame.state.words[word] = input[word];
+  frame.fieldf4 = retained;
+  const source = pointer(state.fielde4);
+  call(actor, world, "copyCartesianPoseRetainedState", pointer(retained), source);
+  const retainedSource = object(call(actor, world, "getCartesianPoseRetainedState", source), "a live retained state");
+  call(actor, world, "linkCartesianPoseRetainedState", retained, retainedSource.field18);
+  frame.field130 = 1;
+  call(actor, world, "computeCartesianPoseGeometry", nodeKey, state, frame, count);
+  call(actor, world, "computeCartesianPoseBounds", nodeKey, state, frame, count);
+  call(actor, world, "releaseCartesianPoseRawFrame", nodeKey, state.field0);
+  return frame;
 }

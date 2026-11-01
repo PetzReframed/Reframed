@@ -37,7 +37,7 @@ import { nativeStackWords } from "./native-stack-storage.js";
 import { createNativeStackReset } from "./native-stack-reset.js";
 import { createNativeStackOperands } from "./native-stack-operands.js";
 import { createNativeStackRand } from "./native-stack-rand.js";
-import { createNativeStackCommandStep } from "./native-stack-playback.js";
+import { stepNativeStackCommands } from "./native-stack-playback.js";
 import { createNativeSecondaryPlayback } from "./native-secondary-playback.js";
 import { createNativeFrameReference } from "./native-frame-reference.js";
 import { createNativePrimaryActionCommands } from "./native-primary-action-commands.js";
@@ -114,6 +114,9 @@ export async function createNativeBreedStartupDispatch(moduleOwner, moduleBytes,
     });
     return (sample >> 2) % 100 < signed(percentage);
   });
+  // Building the frame update virtuals reads and changes nothing; each call
+  // reads world itself, so one instance serves every call.
+  const frameUpdates = createNativeFrameUpdateVirtuals(world);
   const hostServices = Object.freeze({
     ...createNativeFramePointVirtuals(world).hostServices,
     ...createNativeBallzAlignment(world).hostServices,
@@ -157,27 +160,25 @@ export async function createNativeBreedStartupDispatch(moduleOwner, moduleBytes,
     }),
     getFrameUpdateDrawRect: sharedBody(actor => {
       //+28/420c10 returns the live RECT at actor+140; PopScript snapshots it.
-      const rect = {};
-      for (const [name, offset] of [["left", 0x140], ["top", 0x144], ["right", 0x148], ["bottom", 0x14c]]) {
-        Object.defineProperty(rect, name, { enumerable: true,
-          get: () => actor.execution[`field${offset.toString(16)}`],
-          set: value => { actor.execution[`field${offset.toString(16)}`] = signed(value); } });
-      }
-      return rect;
+      // Literal accessors (own, enumerable, left/top/right/bottom order, same
+      // live reads and checked stores); only configurable differs.
+      return { get left() { return actor.execution.field140; }, set left(value) { actor.execution.field140 = signed(value); },
+        get top() { return actor.execution.field144; }, set top(value) { actor.execution.field144 = signed(value); },
+        get right() { return actor.execution.field148; }, set right(value) { actor.execution.field148 = signed(value); },
+        get bottom() { return actor.execution.field14c; }, set bottom(value) { actor.execution.field14c = signed(value); } };
     }),
     getGazeDrawRect: sharedBody(actor => createNativeFramePointVirtuals(world).invoke(actor, actor.execution.field0, 0x28)),
     saveStackPlaybackReference: sharedBody((actor, flag) => createNativeFrameReference(actor, world).advanceToNextBallState((Number(flag) & 255) !== 0)),
-    stepStackCommands: sharedBody((actor, context) => createNativeStackCommandStep(actor, world).stepCommands(context)),
+    stepStackCommands: sharedBody((actor, context) => stepNativeStackCommands(actor, world, context)),
     stepSecondaryStackCommands: sharedBody((actor, context) => createNativeSecondaryPlayback(actor, world).stepCommands(context)),
     executePrimaryActionCommand: sharedBody((actor, ...args) => createNativePrimaryActionCommands(actor, world).execute(...args)),
-    updateFrameUpdateFrame: sharedBody(actor => createNativeFrameUpdateVirtuals(world).updateFrame(actor)),
-    internalUpdateFudger: sharedBody((actor, offset, input) => createNativeFrameUpdateVirtuals(world).internalUpdate(actor, offset, input)),
+    updateFrameUpdateFrame: sharedBody(actor => frameUpdates.updateFrame(actor)),
+    internalUpdateFudger: sharedBody((actor, offset, input) => frameUpdates.internalUpdate(actor, offset, input)),
     publishFrameUpdateRect: sharedBody((actor, context) => {
-      const source = {}, rect = context.drawRect;
-      for (const [field, name] of [["field0", "left"], ["field4", "top"], ["field8", "right"], ["fieldc", "bottom"]]) {
-        Object.defineProperty(source, field, { get: () => rect[name] });
-      }
-      return createNativeAlpoDrawPoint(actor, world).setDrawRect(source);
+      // setDrawRect reads each field once, live, between its stores.
+      const rect = context.drawRect;
+      return createNativeAlpoDrawPoint(actor, world).setDrawRect({ get field0() { return rect.left; },
+        get field4() { return rect.top; }, get field8() { return rect.right; }, get fieldc() { return rect.bottom; } });
     }),
     isPetStartupGenomeDog: body(() => Boolean(genome.evidence.dog)),
     isPetStartupGenomeCat: body(() => Boolean(genome.evidence.cat)),

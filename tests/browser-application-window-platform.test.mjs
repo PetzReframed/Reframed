@@ -57,3 +57,13 @@ test('default WM_MOUSEWHEEL acknowledges zero: a top-level window has no parent 
   const count=()=>f.events.filter(e=>e[1]===5).length,before=count();f.window.hostServices.nativeAreaSetWindowPlacement(h,raw);assert.equal(count(),before+1);assert.equal(f.events.filter(e=>e[1]===5).at(-1)[3],(480<<16)|640);
   f.window.hostServices.nativeAreaShowWindow(h,5);assert.equal(count(),before+1);f.window.hostServices.nativeAreaShowWindow(h,2);assert.equal(f.events.filter(e=>e[1]===5).at(-1)[2],1);f.window.hostServices.nativeAreaShowWindow(h,9);assert.equal(f.events.filter(e=>e[1]===5).at(-1)[3],(480<<16)|640);f.platform.hostServices.destroyWindow(h);f.message.dispose();
  });
+
+test('show-state changes send WM_WINDOWPOSCHANGED with the new WINDOWPOS before their WM_SIZE',()=>{
+ const seen=[];let f;f=setup((p,h,m,w,l)=>{if(m===0x47){const b=f.heap.bytes(l,0,28),d=new DataView(b.buffer,b.byteOffset,28);seen.push(['pos',...[8,12,16,20,24].map(o=>d.getInt32(o,true))]);}else if(m===5)seen.push(['size',w]);return p.hostServices.defWindowProcA(h,m,w,l);});
+ createNativeApplicationHiddenWindow(f.world).initialize(f.app);const hwnd=f.app.field3c;seen.length=0;
+ for(const command of [0xf030,0xf030,0xf020,0xf120,0xf120])f.platform.sendMessage(hwnd,0x112,command,0);
+ assert.deepEqual(seen,[['pos',0,0,800,600,0x44],['size',2],['pos',-100,-100,80,80,4],['size',1],['pos',0,0,800,600,4],['size',2],['pos',-100,-100,80,80,4],['size',0]]);
+ f.window.hostServices.setWindowPos(hwnd,0,5,6,0,0,0x15);assert.deepEqual(seen.at(-1),['pos',5,6,80,80,5]);
+ f.window.hostServices.setWindowPos(hwnd,0,5,6,0,0,0x15);assert.equal(seen.length,9);
+ f.platform.hostServices.destroyWindow(hwnd);f.message.dispose();
+});

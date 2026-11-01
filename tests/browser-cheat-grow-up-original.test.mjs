@@ -28,7 +28,9 @@ import {inspectPetAppearance,inspectPetHeader} from '../../Petz5OnlineEditor/web
 // next-day launches of the registry's age step, 4d93d0). Grow up writes only
 // growth; HandleBiorhythms (51e410) rebuilds the size on the next update, and
 // the mother's next restoration (4d1590) makes the kittens independent with
-// notice 0x864 and their own files, as natural growth does.
+// notice 0x864 and their own files, as natural growth does. This is the reload
+// path (the cheat here has no pet storage to bring the family out at once; the
+// instant path is browser-cheat-grow-up-instant-original.test.mjs).
 const pair={primaryName:'Pouncer',companionName:'Jeep'};
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const age=info=>nativePetzInfoTraits(info.field9b0.field0)[8].field4;

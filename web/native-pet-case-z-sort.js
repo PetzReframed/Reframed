@@ -13,7 +13,7 @@ import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 import { createNativePetStartupWorldReferences } from './native-pet-startup-world-references.js';
 import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE } from './native-reference-link.js';
 import { createNativeFramePointVirtuals } from './native-frame-point-virtuals.js';
-import { createNativePettingContact } from './native-petting-contact.js';
+import { nativePettingModelBall } from './native-petting-contact.js';
 import { randomSample } from './goal-selection.js';
 import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {createNativeCaseGeometry} from './native-case-geometry.js';
@@ -22,13 +22,18 @@ import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 // Complete CaseZSort51d9d0..51e1e8 and foot selector51e1f0..51e2ea.
 // Case references are real owning rings. Each temporary has its original
 // normal retirement style; only native exceptions invoke its destructor.
+const KNOWN_ADDRESSES = new Set([0x5b7e28, 0x5b88c0, 0x5b92d8]);
+// +28's RECT as field0/4/8/c getters over the live left/top/right/bottom (read
+// only; callers read each field): a literal, not defineProperties per call.
+const rectFields = rect => ({ get field0() { return rect.left; }, get field4() { return rect.top; },
+  get field8() { return rect.right; }, get fieldc() { return rect.bottom; } });
 export function createNativePetCaseZSort(world) {
   const fail = name => { throw new Error(`Native pet case z-sort requires ${name}.`); };
   const call = (name, ...args) => {
     if (typeof world[name] !== 'function') fail(name);
     const result = world[name](...args); if (result?.then) fail(`synchronous ${name}`); return result;
   };
-  const known = table => isNativeBreedVtable(table) || [0x5b7e28, 0x5b88c0, 0x5b92d8].includes(table?.address);
+  const known = table => isNativeBreedVtable(table) || KNOWN_ADDRESSES.has(table?.address);
   const nil = value => value === null || value === 0;
   const low = value => (Number(value) & 255) !== 0;
   const i32 = value => { if (!Number.isInteger(value)) fail('signed DWORD'); return value | 0; };
@@ -37,7 +42,7 @@ export function createNativePetCaseZSort(world) {
   const rectangle = value => ({ field0: i32(value.field0), field4: i32(value.field4), field8: i32(value.field8), fieldc: i32(value.fieldc) });
   function invoke(actor, table, slot, ...args) {
     if(table===NATIVE_CASE_TABLES.root&&world.invokeNativePetCaseVirtual===undefined){
-      if(slot===0x28){const rect=createNativeFramePointVirtuals(world).invoke(actor,table,slot);return Object.defineProperties({},Object.fromEntries(['left','top','right','bottom'].map((key,index)=>['field'+(index*4).toString(16),{get:()=>rect[key]}])));}
+      if(slot===0x28)return rectFields(createNativeFramePointVirtuals(world).invoke(actor,table,slot));
       if(slot===0x34){const point=createNativeFramePointVirtuals(world).invoke(actor,table,slot);args[0].field0=point.x;args[0].field4=point.y;return args[0];}
       if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
       if(slot===0x1ac)return createNativeCaseGeometry(world).update(actor,...args);
@@ -48,7 +53,7 @@ export function createNativePetCaseZSort(world) {
         if(slot===0x518)return alignToCase(actor,...args);
         if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
         if(slot===0x47c)return createNativePetGoalPause(world).child(actor,table,slot,...args);
-        if([0x480,0x72c,0x18c].includes(slot))return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
+        if(slot===0x480||slot===0x72c||slot===0x18c)return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
         if(slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args);
       }
       if (slot === 0x354) return createNativePetCasePosition(world).test(actor, ...args);
@@ -67,16 +72,12 @@ export function createNativePetCaseZSort(world) {
       }
       if (slot === 0x374 && known(args[0]?.execution?.field0)) return args[0].execution.field32dc;
       if (slot === 0x2b8) return (randomSample(() => call('nextRandom')) >> 2) % 100 < args[0];
-      if (slot === 0xe8) return createNativePettingContact(actor, world).getModelBall(args[0]);
+      if (slot === 0xe8) return nativePettingModelBall(actor, world, args[0]);
       if (slot === 0x34) {
         const value = createNativeFramePointVirtuals(world).invoke(actor, table, slot);
         Object.assign(args[0], { field0: value.x, field4: value.y }); return args[0];
       }
-      if (slot === 0x28) {
-        const value = createNativeFramePointVirtuals(world).invoke(actor, table, slot);
-        return Object.defineProperties({}, Object.fromEntries(['left', 'top', 'right', 'bottom'].map((key, index) =>
-          [`field${(index * 4).toString(16)}`, { get: () => value[key] }])));
-      }
+      if (slot === 0x28) return rectFields(createNativeFramePointVirtuals(world).invoke(actor, table, slot));
     }
     return call('invokeNativePetCaseVirtual', actor, table, slot, ...args);
   }

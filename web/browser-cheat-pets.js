@@ -8,6 +8,11 @@ import {createNativePetSocialPair} from './native-pet-social-pair.js';
 import {createNativePersonalityPairWriting} from './native-personality-pair-writing.js';
 import {nativeGenomeValueAt} from './native-genome-startup.js';
 import {BEHAVIOR_TRAIT_NAMES} from './goal-selection.js';
+import {createNativeActorRemoval} from './native-actor-removal.js';
+import {createNativeWorldSceneChanges} from './native-world-scene-changes.js';
+import {createNativeSavedGuid} from './native-saved-guid.js';
+import {createNativePetPicture} from './native-pet-picture.js';
+import {createNativePetSaveCoordinator} from './native-pet-save-coordinator.js';
 
 // Biorhythms in the saved channel order (save-formats.md); age (8) is Set age.
 export const BROWSER_CHEAT_NEEDS=Object.freeze(['Energy','Fullness','Fatness','Sickness','Catnip effect','Fleas','Breeding drive','Neglect']);
@@ -58,9 +63,10 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
     needs:BROWSER_CHEAT_NEEDS.map((_,i)=>values[i].field4),
     personality:raw?BEHAVIOR_TRAIT_NAMES.map((name,i)=>{const v=nativeGenomeValueAt(raw,32,i);return{name,value:v.field4,categorical:v.flag12!==0};}):[],
     miniGames:BROWSER_CHEAT_MINI_GAMES.map((name,i)=>({name,wins:scores.getInt32(i*8,true),played:scores.getInt32(i*8+4,true)}))};
-   // Grow up: the later stages; a dependent youngster only up to independence.
+   // Grow up: the later stages; a dependent youngster only up to independence
+   // (12 again when it is already that old, which makes it independent now).
    const stage=BROWSER_CHEAT_GROWTH_STAGES.findLastIndex(age=>row.age>=age);row.stage=stageName(stage,row.species);
-   row.growUp=BROWSER_CHEAT_GROWTH_STAGES.map((value,i)=>({value,stage:stageName(i,row.species)})).filter((t,i)=>i>stage&&(!dependent||t.value<=12));
+   row.growUp=BROWSER_CHEAT_GROWTH_STAGES.map((value,i)=>({value,stage:stageName(i,row.species)})).filter((t,i)=>dependent?t.value<=12&&(i>stage||t.value===12):i>stage);
    if(dependent){const mother=descriptors.find(r=>(r.field0&65535)===(s.field4902&65535));if(mother)row.mother=text(mother.field2);}
    if(row.canFinishPregnancy){const elapsed=(clock(actor)-info.field5bb98)|0;row.pregnancy={elapsedSeconds:elapsed,dueSeconds:BROWSER_CHEAT_PREGNANCY_SECONDS};}
    result.push({actor,info,values,row});
@@ -107,7 +113,68 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   if(!(Number(saved)&255))throw Error(nil(mother.info.field5bb90)?`${mother.row.name} could not be made pregnant; her pregnancy could not be saved.`:'The pregnancy was not created.');
   return `${mother.row.name} is now pregnant by ${father.row.name} with ${mother.info.field5bb8c} unborn. The pregnancy has been saved.`;
  }
+ const heapOf=x=>nativeRuntimeMemoryFor(x),same=(a,b)=>!nil(a)&&!nil(b)&&heapOf(a)===heapOf(b)&&heapOf(a).token(a)===heapOf(b).token(b);
+ // Siblings born together keep the GUID that child creation (57eb70) gave the
+ // litter until the next launch registers them (4d96ac): there the duplicate
+ // repair (4d9190) finds the earlier sibling's row first, the file times are
+ // equal (one mother file), so the later sibling gets a new GUID (46cfa0) in its
+ // row and ancestry +1c, and +9bc takes the QueryPerformanceCounter low DWORD.
+ function repairSiblingGuids(mother){
+  const rows=world.global66aa04,seen=[];let repaired=0;
+  for(let i=0;i<4;i++){
+   const child=mother['field'+(0x5bc10+i*16).toString(16)];if(nil(child))continue;
+   const heap=heapOf(child),guid=heap.bytes(child.field5bbb4,0x1c,16),earlier=seen.some(g=>g.every((b,k)=>b===guid[k]));
+   if(earlier){
+    let row=0;for(;row<rows;row++)if(same(heapOf(world.global66aa10).readPointer(world.global66aa10,row*16+12),child))break;
+    if(row===rows)throw Error('A newborn has no registry row.');
+    const counter=heap.registerStackStorage(new Uint8Array(8));
+    try{world.queryPerformanceCounter(heap.bytes(counter,0,8));const identity=heapOf(world.global66aa00).bytes(world.global66aa00,row*0x430+0x320,16);(world.initializeNativeSavedGuid46cfa0??createNativeSavedGuid(world).initialize).call(world,identity);
+     const a=new DataView(identity.buffer,identity.byteOffset,16),b=new DataView(guid.buffer,guid.byteOffset,16);for(let k=0;k<16;k+=4)b.setUint32(k,a.getUint32(k,true),true);heap.bytes(child,0x9bc,4).set(heap.bytes(counter,0,4));}
+    finally{heap.releaseStackStorage(counter);}repaired++;
+   }
+   seen.push(guid.slice());
+  }
+  return repaired;
+ }
+ // The family's Case round trip at once, through the game's own steps: the
+ // Nursery's HidePetz (10002550) gives every pet of the family Pet +6c(1) and
+ // the world's scene changes (4ce070) delete them, saving the mother with her
+ // litter (4d0220); then the Case slot is pressed (Sprite_Case::PickPetz 4e3420
+ // records it in +3dc0) and the pet list's choice posts WM_COMMAND with her ID,
+ // which takes her out of the Case (4ce4b0, 415900, Case +2dc). Her new sprite
+ // (4d0e20, +4bd0 = 0) restores her children on its first update (4d1270,
+ // 4d1590): a child of the Juvenile age is detached, notice 0x864, command
+ // 411770 shows the Growing Up dialog and saves it to its own file.
+ function roundTrip(child,all){
+  const motherId=child.actor.execution.field4902&65535,mother=all.find(x=>(x.actor.execution.field3694&65535)===motherId),box=world.global66ab54,shell=world.getShlGlobals?.();
+  const slot=nil(box)||box===undefined?undefined:[0,1].find(i=>nil(box.execution['field'+(0x3d98+i*16).toString(16)].fieldc));
+  return !mother||typeof drive!=='function'||typeof world.postMessageA!=='function'||slot===undefined||!shell?.flag2c||!shell.field30?null:{motherId,mother,box,shell,slot};
+ }
+ async function independence({motherId,mother,box,shell,slot},all){
+  const repaired=repairSiblingGuids(mother.info);
+  const family=all.filter(x=>x===mother||x.row.dependent&&(x.actor.execution.field4902&65535)===motherId).map(x=>x.actor),removal=createNativeActorRemoval(world);
+  for(const actor of family)removal.invoke(actor,actor.execution.field0,0x6c,1);
+  await drive(createNativeWorldSceneChanges(world).resolveWorldSceneChangesTask(world.global66a810));
+  if(live().some(x=>(x.actor.execution.field3694&65535)===motherId))throw Error(`${mother.row.name}'s family could not be put away.`);
+  box.execution.field3dc0=slot;world.postMessageA(shell.field540,0x111,motherId,0);
+  return{mother:mother.row.name,repaired};
+ }
+ // CreateHeadShot (4d3620, Pet +474) of a pet out in the world, by its own
+ // rule: a pet whose +4900 names a live pet (a mother with her newborn) gets the
+ // combined picture. A pet in the Case has no sprite to render; the game
+ // retakes its picture when it is next taken out and put away (4d0220).
+ async function retake(targets,all){
+  if(typeof drive!=='function')throw Error('Retaking pictures needs the game\'s pet storage, which is not available.');
+  const picture=createNativePetPicture(world),ids=new Set(all.map(x=>x.actor.execution.field3694&65535)),saves=[];
+  for(const x of targets){const partner=x.actor.execution.field4900&65535;if(partner!==65535&&!ids.has(partner))throw Error(`${x.row.name}'s newborn is not out, so the game cannot take the picture.`);}
+  for(const x of targets){picture.capture(x.actor);const owner=x.row.dependent?all.find(m=>(m.actor.execution.field3694&65535)===(x.actor.execution.field4902&65535)):x;if(owner&&!saves.includes(owner))saves.push(owner);}
+  // Saved as Save pets saves them (SaveAnAdoptedPet 4d9d20); a newborn's picture is in its mother's file.
+  const descriptors=pets.descriptorRows();let saved=0;
+  for(const x of saves){const id=x.actor.execution.field3694&65535,descriptor=descriptors.find(row=>(row.field0&65535)===id);if(await drive(createNativePetSaveCoordinator(world).save(descriptor,x.info,1)))saved++;else throw Error(`${x.row.name}'s new picture could not be saved.`);}
+  return `Retook ${targets.length} picture${targets.length===1?'':'s'} and saved ${saved} pet${saved===1?'':'s'}. Pets in the Case get a new picture when they are next taken out and put away.`;
+ }
  function apply({action,petId,partnerId,value,need,trait,game,wins,played,seconds}={}){
+  if(action==='retake-pictures'){const all=live();if(!all.length)throw Error('No pets are out in the game.');return retake(all,all);}
   const all=live(),selected=all.find(x=>x.row.id===petId);
   if(!selected)throw Error('Choose a pet that is currently out in the game.');
   const {actor,info,row}=selected;
@@ -151,11 +218,17 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   // (+8f0, 57da00). A dependent child at the Juvenile age is made independent
   // by the game itself (4d1590, notice 0x864, command 411770, dialog 186 and
   // its own save) when its mother is next restored with her family.
+  if(action==='retake-picture')return retake([selected],all);
   if(action==='grow-up'){
-   if(!row.growUp.length)throw Error(row.dependent?`${row.name} is already old enough to grow up; the game makes it independent when its family next comes out (Save pets, reload the page and take its mother out of the Case).`:`${row.name} is already an adult.`);
+   if(!row.growUp.length)throw Error(`${row.name} is already an adult.`);
    const target=row.growUp.find(t=>t.value===value);if(!target)throw Error(`Choose a later age stage for ${row.name}.`);
-   set(actor,8,value);
-   if(row.dependent&&value>=12)return `${row.name} is now old enough to be independent (growth ${value}). The game makes it independent when ${row.mother??'its mother'}'s family next comes out: use Save pets, reload the page and take ${row.mother??'its mother'} out of the Case if she is not already out; the Growing Up message then appears.`;
+   if(row.age<value)set(actor,8,value);
+   const later=`The game makes it independent when ${row.mother??'its mother'}'s family next comes out: use Save pets, reload the page and take ${row.mother??'its mother'} out of the Case if she is not already out; the Growing Up message then appears.`;
+   if(row.dependent&&value>=12){const plan=roundTrip(selected,all);if(!plan)return `${row.name} is now old enough to be independent (growth ${value}). ${later}`;
+    // Natural growth ages a litter together; the cheat restores the family once all of it is of age.
+    const young=[0,1,2,3].map(i=>plan.mother.info['field'+(0x5bc10+i*16).toString(16)]).filter(c=>!nil(c)&&nativePetzInfoTraits(c.field9b0.field0)[8].field4<12).map(c=>text(c.field5bbb4.field8));
+    if(young.length)return `${row.name} is now old enough to be independent (growth ${value}). Grow up ${young.join(', ')} too: when the whole litter is old enough, ${plan.mother.row.name}'s family comes out again and the game makes them independent.`;
+    return independence(plan,all).then(done=>`${row.name} is now old enough to be independent (growth ${value}). ${done.mother}'s family went back into the Case and ${done.mother} came out again, as when the family next comes out: the game now makes ${row.name} independent and shows the Growing Up message.${done.repaired?` ${done.repaired} newborn${done.repaired===1?'':'s'} of the litter got ${done.repaired===1?'its':'their'} own GUID, as the next launch would give ${done.repaired===1?'it':'them'}.`:''}`);}
    return `${row.name} is now ${/^[AIE]/.test(target.stage)?'an':'a'} ${target.stage.toLowerCase()} (growth ${value}); the game updates its size on its next update.${keep}`;
   }
   if(action==='set-age'){

@@ -28,15 +28,30 @@ const MODEL_BALLS = [
   [-1,24,36,7,49,53,22,23,34,35,37,14,15,27,28,6,2,3,43,55,66,65,67,68,69,70,71,72,73,1000,67],
   [-1,52,54,51,20,45,13,37,12,36,55,8,32,14,38,50,48,49,57,63,66,65,67,68,69,70,71,72,73,1000,67],
 ];
+const fail = name => { throw new Error(`Native petting contact requires ${name}.`); };
+const integer = (value, name, low = -2147483648, high = 2147483647) => {
+  if (!Number.isInteger(value) || value < low || value > high) fail(name);
+  return value;
+};
+// The factory's call() for getModelBall and getAdjValue: neither has a fallback.
+const worldCall = (world, name, ...args) => {
+  const callback = world[name];
+  if (typeof callback !== "function") fail(name);
+  const value = callback.call(world, ...args);
+  if (value && typeof value.then === "function") fail(`synchronous ${name}`);
+  return value;
+};
+// The factory's getModelBall without building the factory (Pet +e8 from the
+// foot selector); species is still read through getAdjValue on every mapping.
+export function nativePettingModelBall(actor, world, ball) {
+  if (world?.getModelBall !== undefined) return integer(worldCall(world, "getModelBall", actor, ball), "model ball");
+  const species = integer(worldCall(world, "getAdjValue", actor, 1), "species");
+  return MODEL_BALLS[species === 0 ? 0 : 1][integer(ball, "universal ball", 0, 30)];
+}
 export function createNativePettingContact(actor, world) {
   const links = createNativeReferenceLink(world);
-  const fail = name => { throw new Error(`Native petting contact requires ${name}.`); };
   const record = (value, name) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) fail(name);
-    return value;
-  };
-  const integer = (value, name, low = -2147483648, high = 2147483647) => {
-    if (!Number.isInteger(value) || value < low || value > high) fail(name);
     return value;
   };
   const item = (array, index, name) => {
@@ -73,11 +88,7 @@ export function createNativePettingContact(actor, world) {
     : (integer(value, name, -2147483648, 4294967295) & 255) !== 0;
   const shell = () => record(call("getScriptCallbackGlobals"), "shell");
   const pointer = (value, name) => value === null ? null : record(value, name);
-  const mapped = ball => {
-    if (world?.getModelBall !== undefined) return integer(call("getModelBall", ball), "model ball");
-    const species = integer(call("getAdjValue", 1), "species");
-    return MODEL_BALLS[species === 0 ? 0 : 1][integer(ball, "universal ball", 0, 30)];
-  };
+  const mapped = ball => nativePettingModelBall(actor, world, ball);
   const point = value => {
     record(value, "point");
     integer(value.x, "point.x"); integer(value.y, "point.y");

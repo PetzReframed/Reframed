@@ -52,6 +52,8 @@ test('grow up writes growth through the native setter, leaves geometry to the ne
  assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:6}),/now an infant \(growth 6\)/);assert.equal(f.values[8].field4,6);
  assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:12}),/independent \(growth 12\).*Jeep's family next comes out.*Save pets/);
  assert.deepEqual([f.values[8].field4,f.info.flag5bbb2,f.actor.execution.field3e44,f.events],[12,1,60,[]],'growth only: dependency, cached growth and geometry stay for the game');
- assert.deepEqual(f.api.snapshot()[0].growUp,[]);assert.throws(()=>f.api.apply({action:'grow-up',petId:f.id(),value:30}),/already old enough.*family next comes out/);
+ assert.deepEqual(f.api.snapshot()[0].growUp.map(t=>t.value),[12],'at 12 a dependent can still be made independent');
+ assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:12}),/Jeep's family next comes out/,'without the game\'s pet storage the family comes out later');assert.equal(f.values[8].field4,12);
+ assert.throws(()=>f.api.apply({action:'grow-up',petId:f.id(),value:30}),/later age stage/);
  f.info.flag5bbb2=0;assert.deepEqual(f.api.snapshot()[0].growUp.map(t=>t.value),[30]);assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:30}),/now an adult \(growth 30\)/);assert.equal(f.values[8].field4,30);
 });

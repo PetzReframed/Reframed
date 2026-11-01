@@ -51,8 +51,8 @@ export function createNativeWorldFrameOutput(world) {
     if (slot === 0x14) return true;
     if (slot !== 0xc) return call('invokeNativeWorldScenePredicate', predicate, capturedTable, slot, ...args);
     const actor = args[0], dormancy = world.nativeWeatherDormancy;
-    // Port addition (Fast weather): a parked weather particle's +68 is its byte +1c8.
-    if (dormancy !== undefined && dormancy.parked(actor)) { if (dormancy.unavailable(actor)) return null; }
+    // Port addition (Fast weather): a weather particle's +68 (parked or falling) is its byte +1c8.
+    if (dormancy !== undefined && world.isNativeSceneActorUnavailable === undefined && dormancy.particle(actor)) { if (dormancy.unavailableByte(actor)) return null; }
     else if (nil(actor) || scenes.isActorUnavailable(actor)) return null;
     const inverse = predicate.fieldc === 2;
     const accepted = invoke(predicate, predicate.field0, 0x14, actor, 0);

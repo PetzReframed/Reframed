@@ -1,4 +1,4 @@
-import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { nativeRuntimeMemoryFor, nativeByteDataView } from './native-runtime-memory.js';
 import { nativeMemoryStorage } from './native-memory-storage.js';
 import { createNativeRawMemory } from './native-raw-memory.js';
 import { createNativeMemoryDestruction } from './native-memory-destruction.js';
@@ -17,7 +17,8 @@ const key = offset => `field${offset.toString(16)}`;
 const installed = new WeakSet();
 function heapFor(raw) { const heap=nativeRuntimeMemoryFor(raw); if(!heap) fail('shared heap backing'); return heap; }
 function bytes(raw) { return heapFor(raw).bytes(raw); }
-function data(raw) { const b=bytes(raw); return new DataView(b.buffer,b.byteOffset,b.length); }
+// The checked bytes' one DataView (nativeByteDataView), not a new one per field read (weather pass).
+function data(raw) { return nativeByteDataView(bytes(raw)); }
 function scalar(raw,offset,width=4) {
  Object.defineProperty(raw,key(offset),{enumerable:true,get:()=>width===1?data(raw).getUint8(offset):data(raw).getInt32(offset,true),
  set:value=>width===1?data(raw).setUint8(offset,value):data(raw).setInt32(offset,value,true)});

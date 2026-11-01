@@ -110,334 +110,352 @@ export const NATIVE_STACK_COMMAND_SCOPE = Object.freeze({
   actionDone: "Downloaded-action residency requires enableResourceLifecycle and completeStackActionResidency.",
 });
 
-export function createNativeStackCommandStep(actor, world) {
-  const fail = message => { throw new Error(`Native stack command step ${message}.`); };
-  const integer = (value, name, low = -2147483648, high = 2147483647) => {
-    if (!Number.isInteger(value) || value < low || value > high) fail(`requires ${name} in ${low}..${high}`);
-    return value;
-  };
-  const record = (value, name) => {
-    if (!value || typeof value !== "object" || Array.isArray(value)) fail(`requires ${name}`);
-    return value;
-  };
-  const state = record(actor?.execution, "actor.execution");
-  const controls = createNativeFudgerControls(actor, {});
-  const read = name => integer(state[name], name);
-  const snapshotAbsent = () => {
-    const value = state.field32ec;
-    return value === null || (typeof value !== "object" && integer(value, "field32ec") === 0);
-  };
-  const byte = name => integer(state[name], name, 0, 255);
-  const data = () => record(actor.stackReset, "actor.stackReset");
-  const active = () => {
-    const records = data(), id = records.activeStack;
-    if (id === null || id === undefined) fail("requires allocated activeStack");
-    return record(resolveNativeStack(records, id), "active stack");
-  };
-  const call = (name, ...args) => {
-    if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)){
-      if(name==="handleStackSoundVerb")return createNativeStackEffects(actor,world).handleSoundVerb(...args);
-      if(name==="skipStackLoop")return createNativeStackEffects(actor,world).skipToEndOfLoop(...args);
-    }
-    if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)){
-      if(name==="executeStackBlock")return createNativeStackBlocks(actor,world,(...operands)=>call('evaluateStackCondition',...operands)).execute(...args);
-      if(name==="pushLayeredStackAction")return createNativeLayeredActions(actor,world).pushLayeredAction(...args);
-      if(name==="evaluateStackCondition"){
-        const table=state.field0;
-        if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address))return createNativeScriptCallbacks(actor,world).handlePetCallbacks(...args);
+// The helpers below are module-level (built once, not per call) and every
+// actor field is spelled at its site. nativeRuntimeMemoryFor(actor) is read
+// once per step: a value's heap never changes once it is located. Each world
+// callback is read once per call; reached callbacks are data properties.
+const fail = message => { throw new Error(`Native stack command step ${message}.`); };
+const integer = (value, name, low = -2147483648, high = 2147483647) => {
+  if (!Number.isInteger(value) || value < low || value > high) fail(`requires ${name} in ${low}..${high}`);
+  return value;
+};
+const record = (value, name) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) fail(`requires ${name}`);
+  return value;
+};
+// Sets over the frozen opcode lists, built on the first step: those modules
+// import this one, so their lists may not be initialized at load.
+let SPATIAL_OPCODES = null, GAZE_OPCODES = null, BLOCK_OPCODES = null, CONTROLLER_OPCODES = null;
+const data = actor => record(actor.stackReset, "actor.stackReset");
+const active = actor => {
+  const records = data(actor), id = records.activeStack;
+  if (id === null || id === undefined) fail("requires allocated activeStack");
+  return record(resolveNativeStack(records, id), "active stack");
+};
+const snapshotAbsent = state => {
+  const value = state.field32ec;
+  return value === null || (typeof value !== "object" && integer(value, "field32ec") === 0);
+};
+function call(actor, world, heap, state, name, ...args) {
+  const callback = world?.[name];
+  if (callback === undefined && heap) {
+    switch (name) {
+      case "handleStackSoundVerb": return createNativeStackEffects(actor, world).handleSoundVerb(...args);
+      case "skipStackLoop": return createNativeStackEffects(actor, world).skipToEndOfLoop(...args);
+      case "executeStackBlock":
+        return createNativeStackBlocks(actor, world, (...operands) => call(actor, world, heap, state, 'evaluateStackCondition', ...operands)).execute(...args);
+      case "pushLayeredStackAction": return createNativeLayeredActions(actor, world).pushLayeredAction(...args);
+      case "evaluateStackCondition": {
+        const table = state.field0;
+        if (isNativeBreedVtable(table) || [0x5b7e28, 0x5b88c0, 0x5b92d8].includes(table?.address)) return createNativeScriptCallbacks(actor, world).handlePetCallbacks(...args);
         fail("requires verified callback virtual for shared actor");
       }
+      // falls through (fail throws)
+      case "restoreStackPlayback": return createNativePlaybackContext(actor, world).popStackList();
+      case "updateRequestedFudgerList": return createNativePlaybackContext(actor, world).updateRequestedFudgerList(...args);
+      case "getStackPlaybackOtherPet":
+      case "notifyStackPlaybackOtherPet": return createNativeScriptSpriteSelection(world).hostServices[name](actor, ...args);
     }
-    if (world?.[name] === undefined && nativeRuntimeMemoryFor(actor) && name === "restoreStackPlayback") return createNativePlaybackContext(actor,world).popStackList();
-    if (world?.[name] === undefined && nativeRuntimeMemoryFor(actor) && name === "updateRequestedFudgerList")
-      return createNativePlaybackContext(actor, world).updateRequestedFudgerList(...args);
-    if (world?.[name] === undefined && nativeRuntimeMemoryFor(actor) && ["getStackPlaybackOtherPet", "notifyStackPlaybackOtherPet"].includes(name))
-      return createNativeScriptSpriteSelection(world).hostServices[name](actor, ...args);
-    if (typeof world?.[name] !== "function") fail(`requires ${name}`);
-    const result = world[name](actor, ...args);
-    if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);
-    return result;
-  };
+  }
+  if (typeof callback !== "function") fail(`requires ${name}`);
+  const result = callback.call(world, actor, ...args);
+  if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);
+  return result;
+}
+const action = (actor, state, index) => {
+  const ordinary = index < integer(state.field33a4, "field33a4");
+  return record(nativeScriptActionRecords(ordinary ? data(actor).normalActions : data(actor).specialActions)?.[
+    ordinary ? index : (index - 100000) | 0], "action record");
+};
+const clearLayer = (state, index) => {
+  integer(index, "layer byte index", 0, 4);
+  if (index === 4) state.flag2dbc = 0;
+  else state.field2db8 = integer(state.field2db8, "field2db8") & ~(255 << (index * 8));
+};
+const callFlag = (context, name, value) => {
+  record(record(context, "frame context").callFlags, "frame context.callFlags")[name] = value;
+};
+const enableLayer = (state, index) => {
+  integer(index, "layer byte index", 0, 4);
+  if (index === 4) state.flag2dbc = 1;
+  else state.field2db8 = (integer(state.field2db8, "field2db8") & ~(255 << (index * 8))) | (1 << (index * 8));
+};
+
+export function createNativeStackCommandStep(actor, world) {
+  const state = record(actor?.execution, "actor.execution");
+  return { stepCommands: (context = null) => stepCommands(actor, world, state, context) };
+}
+// createNativeStackCommandStep(actor, world).stepCommands(context) without the
+// step object; the factory's only work, the actor.execution check, comes first.
+export function stepNativeStackCommands(actor, world, context = null) {
+  return stepCommands(actor, world, record(actor?.execution, "actor.execution"), context);
+}
+
+function stepCommands(actor, world, state, context) {
+  if (SPATIAL_OPCODES === null) {
+    SPATIAL_OPCODES = new Set(NATIVE_SPATIAL_OPCODES); GAZE_OPCODES = new Set(NATIVE_GAZE_OPCODES);
+    BLOCK_OPCODES = new Set(NATIVE_STACK_BLOCK_OPCODES); CONTROLLER_OPCODES = new Set(NATIVE_STACK_CONTROLLER_OPCODES);
+  }
+  const heap = nativeRuntimeMemoryFor(actor);
+  let controls = null; // createNativeFudgerControls reads and writes nothing until used.
   const operand = () => {
-    const stack = active(), cursor = integer(stack.field98, "stack.field98");
+    const stack = active(actor), cursor = integer(stack.field98, "stack.field98");
     const words = stack.words;
     if (!Array.isArray(words)) fail("requires stack.words");
     integer(cursor, "backing word index", 0, words.length - 1);
     const word = integer(words[cursor], "stack word");
-    if (word === 0x4000002f) return integer(call("resolveStackRand", stack), "resolved word");
+    if (word === 0x4000002f) return integer(call(actor, world, heap, state, "resolveStackRand", stack), "resolved word");
     stack.field98 = (cursor + 1) | 0;
     return word;
   };
-  const action = (index = read("field3030")) => {
-    const ordinary = index < read("field33a4");
-    return record(nativeScriptActionRecords(ordinary ? data().normalActions : data().specialActions)?.[
-      ordinary ? index : (index - 100000) | 0], "action record");
-  };
-  const clearLayer = index => {
-    integer(index, "layer byte index", 0, 4);
-    if (index === 4) state.flag2dbc = 0;
-    else state.field2db8 = read("field2db8") & ~(255 << (index * 8));
-  };
-  const callFlag = (context, name, value) => {
-    record(record(context, "frame context").callFlags, "frame context.callFlags")[name] = value;
-  };
-  const enableLayer = index => {
-    integer(index, "layer byte index", 0, 4);
-    if (index === 4) state.flag2dbc = 1;
-    else state.field2db8 = (read("field2db8") & ~(255 << (index * 8))) | (1 << (index * 8));
-  };
-
-  function stepCommands(context = null) {
-    let operations = 0;
-    for (;;) {
-      if (++operations > NATIVE_STACK_COMMAND_SCOPE.instructionLimit) fail("exceeded bounded progress (4096)");
-      const stack = active();
-      if (integer(stack.field98, "stack.field98") >= integer(stack.field90, "stack.field90")) {
-        if (read("field2d64") === 0) {
-          return { kind: "empty", frame: null, continuation: 0x484a86 };
-        }
-        call("restoreStackPlayback");
-        continue;
+  let operations = 0;
+  for (;;) {
+    if (++operations > NATIVE_STACK_COMMAND_SCOPE.instructionLimit) fail("exceeded bounded progress (4096)");
+    const stack = active(actor);
+    if (integer(stack.field98, "stack.field98") >= integer(stack.field90, "stack.field90")) {
+      if (integer(state.field2d64, "field2d64") === 0) {
+        return { kind: "empty", frame: null, continuation: 0x484a86 };
       }
-      const cursor = stack.field98, opcode = operand();
-      if (opcode < 0x40000000) {
-        if (byte("flag2d60") === 0) {
-          state.field31b8 = opcode;
-          return { kind: "frame", frame: opcode, continuation: 0x484a86 };
-        }
-        state.flag2d60 = 0;
-        call("moveStackPlaybackRect", context);
+      call(actor, world, heap, state, "restoreStackPlayback");
+      continue;
+    }
+    const cursor = stack.field98, opcode = operand();
+    if (opcode < 0x40000000) {
+      if (integer(state.flag2d60, "flag2d60", 0, 255) === 0) {
         state.field31b8 = opcode;
-        const difference = integer(call("checkStackPlaybackAlignment", opcode, read("field3084")), "alignment delta");
-        if (difference > 6 || difference < -6) {
-          state.field31f8 = normalizePetzAngle((read("field31f8") + difference) | 0);
-          if ((world?.enableGazeDialog === true || nativeRuntimeMemoryFor(actor)) && context?.callFlags?.lookAtUser === true) {
-            controls.setAimTarget(0x408, (-read("field31f8")) | 0);
-          }
-        }
-        const resources = typeof world?.getStackPlaybackResources === "function"
-          ? call("getStackPlaybackResources") : data().resources;
-        const ball = integer(call("getStackPlaybackGlueBall", -1), "glue ball");
-        call("moveStackPlaybackRectBall", resources, context, ball);
-        call("saveStackPlaybackReference", 0);
-        continue; // An alignment frame does NOT yield.
+        return { kind: "frame", frame: opcode, continuation: 0x484a86 };
       }
-      if(nativeRuntimeMemoryFor(actor)&&NATIVE_SPATIAL_OPCODES.includes(opcode)){
-        const handled=world.executeSpatialCommand===undefined?createNativeSpatialCommands(actor,world).execute(opcode,operand,context):call('executeSpatialCommand',opcode,operand,context);
-        if(handled!==true)fail('requires handled native spatial opcode');
-        if(opcode===0x40000008)return {kind:'frame',frame:read('field31b8'),continuation:0x484a86};
+      state.flag2d60 = 0;
+      call(actor, world, heap, state, "moveStackPlaybackRect", context);
+      state.field31b8 = opcode;
+      const difference = integer(call(actor, world, heap, state, "checkStackPlaybackAlignment", opcode, integer(state.field3084, "field3084")), "alignment delta");
+      if (difference > 6 || difference < -6) {
+        state.field31f8 = normalizePetzAngle((integer(state.field31f8, "field31f8") + difference) | 0);
+        if ((world?.enableGazeDialog === true || heap) && context?.callFlags?.lookAtUser === true) {
+          (controls ??= createNativeFudgerControls(actor, {})).setAimTarget(0x408, (-integer(state.field31f8, "field31f8")) | 0);
+        }
+      }
+      const resources = typeof world?.getStackPlaybackResources === "function"
+        ? call(actor, world, heap, state, "getStackPlaybackResources") : data(actor).resources;
+      const ball = integer(call(actor, world, heap, state, "getStackPlaybackGlueBall", -1), "glue ball");
+      call(actor, world, heap, state, "moveStackPlaybackRectBall", resources, context, ball);
+      call(actor, world, heap, state, "saveStackPlaybackReference", 0);
+      continue; // An alignment frame does NOT yield.
+    }
+    if(heap&&SPATIAL_OPCODES.has(opcode)){
+      const handled=world.executeSpatialCommand===undefined?createNativeSpatialCommands(actor,world).execute(opcode,operand,context):call(actor,world,heap,state,'executeSpatialCommand',opcode,operand,context);
+      if(handled!==true)fail('requires handled native spatial opcode');
+      if(opcode===0x40000008)return {kind:'frame',frame:integer(state.field31b8,'field31b8'),continuation:0x484a86};
+      continue;
+    }
+    if (world?.enableSpatialPlayback === true) {
+      const handled = call(actor, world, heap, state, "executeSpatialCommand", opcode, operand, context);
+      if (typeof handled !== "boolean") fail("requires boolean executeSpatialCommand result");
+      if (handled) {
+        if (opcode === 0x40000008) return { kind: "frame", frame: integer(state.field31b8, "field31b8"), continuation: 0x484a86 };
         continue;
       }
-      if (world?.enableSpatialPlayback === true) {
-        const handled = call("executeSpatialCommand", opcode, operand, context);
-        if (typeof handled !== "boolean") fail("requires boolean executeSpatialCommand result");
-        if (handled) {
-          if (opcode === 0x40000008) return { kind: "frame", frame: read("field31b8"), continuation: 0x484a86 };
-          continue;
+    }
+    if (world?.enableGazeDialog === true) {
+      const handled = call(actor, world, heap, state, "executeGazeDialogCommand", opcode, operand, context);
+      if (typeof handled !== "boolean") fail("requires boolean executeGazeDialogCommand result");
+      if (handled) continue;
+    }
+    if (world?.enablePrimaryActions === true) {
+      if (opcode === 0x40000002) {
+        const id = operand();
+        state.field3030 = id;
+        state.field2f94 = 0;
+        state.flag3014 = Number(integer(nativeScriptActionWord(action(actor, state, id), 0x10), "action.field10", -32768, 32767) === -2);
+        if (integer(action(actor, state, id).field8, "action.field8") !== integer(state.field301e, "field301e")) {
+          state.field302c = integer(action(actor, state, id).field8, "action.field8");
         }
-      }
-      if (world?.enableGazeDialog === true) {
-        const handled = call("executeGazeDialogCommand", opcode, operand, context);
-        if (typeof handled !== "boolean") fail("requires boolean executeGazeDialogCommand result");
-        if (handled) continue;
-      }
-      if (world?.enablePrimaryActions === true) {
-        if (opcode === 0x40000002) {
-          const id = operand();
-          state.field3030 = id;
-          state.field2f94 = 0;
-          state.flag3014 = Number(integer(nativeScriptActionWord(action(id), 0x10), "action.field10", -32768, 32767) === -2);
-          if (integer(action(id).field8, "action.field8") !== read("field301e")) {
-            state.field302c = integer(action(id).field8, "action.field8");
+        if (integer(state.field1d8, "field1d8") === 0) {
+          const role = integer(action(actor, state, id).field16, "action.field16", -32768, 32767);
+          if (role === 0) state.field1d8 = 3;
+          else if (role === 1) state.field1d8 = 4;
+          else if (role === 3) state.field1d8 = 0;
+          else if (role === 2) {
+            const other = record(call(actor, world, heap, state, "getStackPlaybackOtherPet")?.execution, "other.execution");
+            const status = integer(other.field1d8, "other.field1d8");
+            if (status === 3) state.field1d8 = 4;
+            else if (status === 4) state.field1d8 = 3;
+            else if (status === 5) state.field1d8 = 3 + ((randomSample(() => call(actor, world, heap, state, "nextRandom")) >> 2) & 1);
           }
-          if (read("field1d8") === 0) {
-            const role = integer(action(id).field16, "action.field16", -32768, 32767);
-            if (role === 0) state.field1d8 = 3;
-            else if (role === 1) state.field1d8 = 4;
-            else if (role === 3) state.field1d8 = 0;
-            else if (role === 2) {
-              const other = record(call("getStackPlaybackOtherPet")?.execution, "other.execution");
-              const status = integer(other.field1d8, "other.field1d8");
-              if (status === 3) state.field1d8 = 4;
-              else if (status === 4) state.field1d8 = 3;
-              else if (status === 5) state.field1d8 = 3 + ((randomSample(() => call("nextRandom")) >> 2) & 1);
-            }
-          }
-          continue;
         }
-        if (opcode >= 0x40000021 && opcode <= 0x40000026) {
-          for (let index = 0; index < opcode - 0x40000020; index++) operand();
-          continue;
-        }
-        const handled = call("executePrimaryActionCommand", opcode, operand, context);
-        if (typeof handled !== "boolean") fail("requires boolean executePrimaryActionCommand result");
-        if (handled) continue;
+        continue;
       }
-      if (world?.enableActionScheduling === true || nativeRuntimeMemoryFor(actor)) {
-        if (opcode === 0x40000013 || opcode === 0x40000014) {
-          const requested = opcode === 0x40000014 ? operand() : -1;
-          const ball = integer(call("getStackPlaybackGlueBall", requested), "glue ball");
-          record(context, "frame context").glueBall = ball;
-          continue;
-        }
-        if (opcode === 0x4000002a || opcode === 0x4000002b) {
-          const action = operand(), repeats = operand(), slot = operand();
-          const extra = opcode === 0x4000002b ? operand() : -1;
-          call("pushLayeredStackAction", action, -1, repeats, slot, extra);
-          continue;
-        }
-        if (opcode === 0x4000002c || opcode === 0x4000002d) {
-          const type = operand(), accepted = operand(), rejected = operand(), repeats = operand(), slot = operand();
-          const extra = opcode === 0x4000002d ? operand() : -1;
-          const condition = integer(call("evaluateStackCondition", type, 0), "condition result");
-          call("pushLayeredStackAction", condition === 0 ? rejected : accepted, -1, repeats, slot, extra);
-          continue;
-        }
-        if (opcode === 0x4000003e) {
-          const reference = operand(), slot = operand();
-          integer(slot, "secondary slot index", 0, 4);
-          const key = `field${(0x2d68 + slot * 4).toString(16)}`;
-          if (read(key) < 0) fail("cannot set reference on an inactive secondary slot");
-          state[key] = reference;
-          continue;
-        }
-        const block = call("executeStackBlock", opcode, operand, context);
-        if (typeof block !== "boolean") fail("requires boolean executeStackBlock result");
-        if (block) continue;
+      if (opcode >= 0x40000021 && opcode <= 0x40000026) {
+        for (let index = 0; index < opcode - 0x40000020; index++) operand();
+        continue;
       }
-      if (world?.enableExtendedCommands === true || nativeRuntimeMemoryFor(actor)) {
-        switch (opcode) {
-          case 0x40000004:
-            state.field2dc8 = operand();
-            state.field2dcc = operand();
-            state.field2dd0 = operand();
-            callFlag(context, "initializeAlignment", false);
-            state.flag2dc5 = 1;
-            continue;
-          case 0x40000005:
-            if (byte("flag2dc5") !== 0) {
-              callFlag(context, "initializeAlignment", true);
-              state.flag2dc5 = 0;
-            }
-            continue;
-          case 0x4000005d: {
-            const layer = operand();
-            if (layer === -1) {
-              for (let index = 0; index < read("field2d54"); index++) enableLayer(index);
-            } else enableLayer(layer);
-            continue;
-          }
-          case 0x40000062:
-            callFlag(context, "initializeThrow", true);
-            record(actor.fudgers?.["0x350"], "fudger 0x350").field8 = 0;
-            record(actor.fudgers?.["0x298"], "fudger 0x298").field8 = 0;
-            continue;
-        }
+      const handled = call(actor, world, heap, state, "executePrimaryActionCommand", opcode, operand, context);
+      if (typeof handled !== "boolean") fail("requires boolean executePrimaryActionCommand result");
+      if (handled) continue;
+    }
+    if (world?.enableActionScheduling === true || heap) {
+      if (opcode === 0x40000013 || opcode === 0x40000014) {
+        const requested = opcode === 0x40000014 ? operand() : -1;
+        const ball = integer(call(actor, world, heap, state, "getStackPlaybackGlueBall", requested), "glue ball");
+        record(context, "frame context").glueBall = ball;
+        continue;
       }
+      if (opcode === 0x4000002a || opcode === 0x4000002b) {
+        const action = operand(), repeats = operand(), slot = operand();
+        const extra = opcode === 0x4000002b ? operand() : -1;
+        call(actor, world, heap, state, "pushLayeredStackAction", action, -1, repeats, slot, extra);
+        continue;
+      }
+      if (opcode === 0x4000002c || opcode === 0x4000002d) {
+        const type = operand(), accepted = operand(), rejected = operand(), repeats = operand(), slot = operand();
+        const extra = opcode === 0x4000002d ? operand() : -1;
+        const condition = integer(call(actor, world, heap, state, "evaluateStackCondition", type, 0), "condition result");
+        call(actor, world, heap, state, "pushLayeredStackAction", condition === 0 ? rejected : accepted, -1, repeats, slot, extra);
+        continue;
+      }
+      if (opcode === 0x4000003e) {
+        const reference = operand(), slot = operand();
+        integer(slot, "secondary slot index", 0, 4);
+        const key = `field${(0x2d68 + slot * 4).toString(16)}`;
+        if (integer(state[key], key) < 0) fail("cannot set reference on an inactive secondary slot");
+        state[key] = reference;
+        continue;
+      }
+      const block = call(actor, world, heap, state, "executeStackBlock", opcode, operand, context);
+      if (typeof block !== "boolean") fail("requires boolean executeStackBlock result");
+      if (block) continue;
+    }
+    if (world?.enableExtendedCommands === true || heap) {
       switch (opcode) {
-        case 0x40000000:
-        case 0x40000006:
-        case 0x40000020:
-        case 0x40000063:
-          break;
-        case 0x40000001: {
-          if (read("field3030") >= 0) {
-            if (integer(action().fieldc, "action.fieldc") !== read("field301e")) {
-              state.field302c = integer(action().fieldc, "action.fieldc");
-            }
-            if (read("field2d64") === 0) {
-              state.field1d8 = 0;
-              const other = call("getStackPlaybackOtherPet");
-              if (other !== null) {
-                if (integer(record(other?.execution, "other.execution").field1d8, "other.field1d8") === 2) {
-                  call("notifyStackPlaybackOtherPet", other);
-                }
+        case 0x40000004:
+          state.field2dc8 = operand();
+          state.field2dcc = operand();
+          state.field2dd0 = operand();
+          callFlag(context, "initializeAlignment", false);
+          state.flag2dc5 = 1;
+          continue;
+        case 0x40000005:
+          if (integer(state.flag2dc5, "flag2dc5", 0, 255) !== 0) {
+            callFlag(context, "initializeAlignment", true);
+            state.flag2dc5 = 0;
+          }
+          continue;
+        case 0x4000005d: {
+          const layer = operand();
+          if (layer === -1) {
+            for (let index = 0; index < integer(state.field2d54, "field2d54"); index++) enableLayer(state, index);
+          } else enableLayer(state, layer);
+          continue;
+        }
+        case 0x40000062:
+          callFlag(context, "initializeThrow", true);
+          record(actor.fudgers?.["0x350"], "fudger 0x350").field8 = 0;
+          record(actor.fudgers?.["0x298"], "fudger 0x298").field8 = 0;
+          continue;
+      }
+    }
+    switch (opcode) {
+      case 0x40000000:
+      case 0x40000006:
+      case 0x40000020:
+      case 0x40000063:
+        break;
+      case 0x40000001: {
+        if (integer(state.field3030, "field3030") >= 0) {
+          if (integer(action(actor, state, integer(state.field3030, "field3030")).fieldc, "action.fieldc") !== integer(state.field301e, "field301e")) {
+            state.field302c = integer(action(actor, state, integer(state.field3030, "field3030")).fieldc, "action.fieldc");
+          }
+          if (integer(state.field2d64, "field2d64") === 0) {
+            state.field1d8 = 0;
+            const other = call(actor, world, heap, state, "getStackPlaybackOtherPet");
+            if (other !== null) {
+              if (integer(record(other?.execution, "other.execution").field1d8, "other.field1d8") === 2) {
+                call(actor, world, heap, state, "notifyStackPlaybackOtherPet", other);
               }
             }
           }
-          state.flag3014 = 1;
-          state.flag214 = 1;
-          state.field304c = -2;
-          if (byte("flag3389") !== 0 && snapshotAbsent()) {
-            if (world?.enableResourceLifecycle === true) call("completeStackActionResidency");
-            else if (nativeRuntimeMemoryFor(actor)) createNativeDownloadedScripts(world).completeResidency(actor);
-            else fail(`unsupported actionDone residency branch at 0x00482a29 (word ${cursor})`);
-          }
-          state.field3030 = -1;
-          break;
         }
-        case 0x40000009: { //4847f7..48483d; x86 masks shift count to five bits.
-          const bit = operand();
-          state.field3068 = read("field3068") | (1 << bit);
-          break;
+        state.flag3014 = 1;
+        state.flag214 = 1;
+        state.field304c = -2;
+        if (integer(state.flag3389, "flag3389", 0, 255) !== 0 && snapshotAbsent(state)) {
+          if (world?.enableResourceLifecycle === true) call(actor, world, heap, state, "completeStackActionResidency");
+          else if (heap) createNativeDownloadedScripts(world).completeResidency(actor);
+          else fail(`unsupported actionDone residency branch at 0x00482a29 (word ${cursor})`);
         }
-        case 0x40000003:
-          state.flag2d60 = 1;
-          break;
-        case 0x4000000b:
-          call("updateRequestedFudgerList", operand());
-          for (let index = 0; index < 59; index++) {
-            const pointers = data().requestedFudgers;
-            if (!Array.isArray(pointers)) fail("requires stackReset.requestedFudgers");
-            const id = pointers[index];
-            if (id === undefined) fail(`requires requestedFudgers[${index}]`);
-            if (id !== null) record(nativeRuntimeMemoryFor(id) ? id : actor.fudgers?.[id], `fudger ${id}`).field34 = 1;
-          }
-          break;
-        case 0x40000061: { //4844b7..484660, zero-selector tail4837c3..4837f8
-          const selector=operand(),links=createNativeReferenceLink(world);
-          if(selector===0){
-            const previous=state.field3374;
-            if(previous===undefined)fail('requires explicit field3374 pointer');
-            if(previous!==null&&previous!==0){const reference=record(state.field3368,'reference3368');links.detach(reference);reference.fieldc=null;}
-            operand();operand();operand();
-          }else{
-            const target=world.resolveStackPlaybackSprite===undefined
-              ?createNativeScriptSpriteSelection(world).invoke(actor,state.field0,0x118,selector)
-              :call('resolveStackPlaybackSprite',selector);
-            links.assign(record(state.field3368,'reference3368'),target);
-            state.field305c=operand();state.field3060=operand();state.field3064=operand();
-          }
-          break;
-        }
-        case 0x40000032: {
-          const layer = operand();
-          if (layer === -1) {
-            for (let index = 0; index < read("field2d54"); index++) clearLayer(index);
-          } else clearLayer(layer);
-          break;
-        }
-        default:
-          //484905 dispatches unhandled primary verbs to485550. Its complete
-          //43..53 sound range is available on shared actors without a feature flag.
-          if(nativeRuntimeMemoryFor(actor)&&opcode>=0x40000043&&opcode<=0x40000053){
-            if(call('handleStackSoundVerb',opcode,active())!==true)fail('requires handled native sound opcode');
-            break;
-          }
-          if(nativeRuntimeMemoryFor(actor)&&NATIVE_GAZE_OPCODES.includes(opcode)){createNativeGazeCommands(actor,world).execute(opcode,operand,context);break;}
-          //482dfc/482e25 doneTalking: optional operand, then Pet+118(3) peer +a0.
-          if(nativeRuntimeMemoryFor(actor)&&(opcode===0x4000000d||opcode===0x4000000e)){createNativeDialogCoordination(actor,world).execute(opcode,operand,context);break;}
-          if (nativeRuntimeMemoryFor(actor) && NATIVE_STACK_BLOCK_OPCODES.includes(opcode)) {
-            if (world?.executeStackBlock === undefined) createNativeStackBlocks(actor,world).execute(opcode,operand,context);
-            else if (call("executeStackBlock",opcode,operand,context)!==true) fail("requires handled native block opcode");
-            break;
-          }
-          if (nativeRuntimeMemoryFor(actor) && NATIVE_STACK_CONTROLLER_OPCODES.includes(opcode)) {
-            if (world?.executeStackControllerCommand === undefined) createNativeStackControllerCommands(actor,world).execute(opcode,operand);
-            else if (call("executeStackControllerCommand",opcode,operand)!==true) fail("requires handled native controller opcode");
-            break;
-          }
-          if (world?.enableExtendedCommands === true) {
-            const controller = call("executeStackControllerCommand", opcode, operand);
-            if (typeof controller !== "boolean") fail("requires boolean executeStackControllerCommand result");
-            if (controller) break;
-            const sound = call("handleStackSoundVerb", opcode, active());
-            if (typeof sound !== "boolean") fail("requires boolean handleStackSoundVerb result");
-            if (sound) break;
-          }
-          fail(`unsupported reached opcode 0x${opcode.toString(16).padStart(8, "0")} at word ${cursor}; cursor already consumed`);
+        state.field3030 = -1;
+        break;
       }
+      case 0x40000009: { //4847f7..48483d; x86 masks shift count to five bits.
+        const bit = operand();
+        state.field3068 = integer(state.field3068, "field3068") | (1 << bit);
+        break;
+      }
+      case 0x40000003:
+        state.flag2d60 = 1;
+        break;
+      case 0x4000000b:
+        call(actor, world, heap, state, "updateRequestedFudgerList", operand());
+        for (let index = 0; index < 59; index++) {
+          const pointers = data(actor).requestedFudgers;
+          if (!Array.isArray(pointers)) fail("requires stackReset.requestedFudgers");
+          const id = pointers[index];
+          if (id === undefined) fail(`requires requestedFudgers[${index}]`);
+          if (id !== null) record(nativeRuntimeMemoryFor(id) ? id : actor.fudgers?.[id], `fudger ${id}`).field34 = 1;
+        }
+        break;
+      case 0x40000061: { //4844b7..484660, zero-selector tail4837c3..4837f8
+        const selector=operand(),links=createNativeReferenceLink(world);
+        if(selector===0){
+          const previous=state.field3374;
+          if(previous===undefined)fail('requires explicit field3374 pointer');
+          if(previous!==null&&previous!==0){const reference=record(state.field3368,'reference3368');links.detach(reference);reference.fieldc=null;}
+          operand();operand();operand();
+        }else{
+          const target=world.resolveStackPlaybackSprite===undefined
+            ?createNativeScriptSpriteSelection(world).invoke(actor,state.field0,0x118,selector)
+            :call(actor,world,heap,state,'resolveStackPlaybackSprite',selector);
+          links.assign(record(state.field3368,'reference3368'),target);
+          state.field305c=operand();state.field3060=operand();state.field3064=operand();
+        }
+        break;
+      }
+      case 0x40000032: {
+        const layer = operand();
+        if (layer === -1) {
+          for (let index = 0; index < integer(state.field2d54, "field2d54"); index++) clearLayer(state, index);
+        } else clearLayer(state, layer);
+        break;
+      }
+      default:
+        //484905 dispatches unhandled primary verbs to485550. Its complete
+        //43..53 sound range is available on shared actors without a feature flag.
+        if(heap&&opcode>=0x40000043&&opcode<=0x40000053){
+          if(call(actor,world,heap,state,'handleStackSoundVerb',opcode,active(actor))!==true)fail('requires handled native sound opcode');
+          break;
+        }
+        if(heap&&GAZE_OPCODES.has(opcode)){createNativeGazeCommands(actor,world).execute(opcode,operand,context);break;}
+        //482dfc/482e25 doneTalking: optional operand, then Pet+118(3) peer +a0.
+        if(heap&&(opcode===0x4000000d||opcode===0x4000000e)){createNativeDialogCoordination(actor,world).execute(opcode,operand,context);break;}
+        if (heap && BLOCK_OPCODES.has(opcode)) {
+          if (world?.executeStackBlock === undefined) createNativeStackBlocks(actor,world).execute(opcode,operand,context);
+          else if (call(actor,world,heap,state,"executeStackBlock",opcode,operand,context)!==true) fail("requires handled native block opcode");
+          break;
+        }
+        if (heap && CONTROLLER_OPCODES.has(opcode)) {
+          if (world?.executeStackControllerCommand === undefined) createNativeStackControllerCommands(actor,world).execute(opcode,operand);
+          else if (call(actor,world,heap,state,"executeStackControllerCommand",opcode,operand)!==true) fail("requires handled native controller opcode");
+          break;
+        }
+        if (world?.enableExtendedCommands === true) {
+          const controller = call(actor, world, heap, state, "executeStackControllerCommand", opcode, operand);
+          if (typeof controller !== "boolean") fail("requires boolean executeStackControllerCommand result");
+          if (controller) break;
+          const sound = call(actor, world, heap, state, "handleStackSoundVerb", opcode, active(actor));
+          if (typeof sound !== "boolean") fail("requires boolean handleStackSoundVerb result");
+          if (sound) break;
+        }
+        fail(`unsupported reached opcode 0x${opcode.toString(16).padStart(8, "0")} at word ${cursor}; cursor already consumed`);
     }
   }
-  return { stepCommands };
 }

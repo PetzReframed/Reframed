@@ -68,10 +68,10 @@ export function createNativeAlpoPhysics(world){
 
  const inheritedAlpo=t=>{if(t&&knownAlpoTables.has(t))return true;const known=(nativeNurseryPropKind(t)||nativeKitchenPropKind(t)||isNativeKitchenCabinetTable(t))||isNativeEnchantedBoxTable(t)||additionalAlpo(t)||t===NATIVE_MOUSE_SPRITE_TABLES.root||t===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionSpriteTable(t)||nativeAdoptionBackgroundKind(t)||nativeAdoptionBallKind(t)||nativeStarterToyKind(t)||nativeFamilyRoomToyKind(t)||isNativePictureFrameTable(t)||nativeFamilyRoomBackgroundKind(t)||isNativeLairTable(t)||isNativeBreedVtable(t)||isNativeCaseTable(t)||nativeEditorOutlineKind(t);if(known&&Object.isFrozen(t))knownAlpoTables.add(t);return known;};
  const nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0;
- const call=(name,...args)=>{if(typeof world[name]!=='function'){const table=name==='castNativeAlpoPhysicsOrderTarget'?args[0]?.execution?.field0:null;throw Error(`Native Alpo physics requires ${name}${table?` (${table.module?.container??'EXE'}:${table.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table.address).toString(16)})`:''}.`);}const r=world[name](...args);if(r?.then)throw Error(`Native Alpo physics requires synchronous ${name}.`);return r;};
+ const call=(name,...args)=>{const callback=world[name];if(typeof callback!=='function'){const table=name==='castNativeAlpoPhysicsOrderTarget'?args[0]?.execution?.field0:null;throw Error(`Native Alpo physics requires ${name}${table?` (${table.module?.container??'EXE'}:${table.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table.address).toString(16)})`:''}.`);}const r=callback.call(world,...args);if(r?.then)throw Error(`Native Alpo physics requires synchronous ${name}.`);return r;};
  function allocateBytes(n){const raw=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(raw)){nativeRuntimeMemoryFor(raw).bytes(raw).fill(0);return raw;}const error=call('getRawMemoryErrorState');error.parameter=String(n|0);error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native physics allocation failure.'),{nativeCode:error.code});}
  const integer=x=>Number.isFinite(x)&&x>=-(2**63)&&x<2**63?Math.trunc(x)|0:0; // CRT_ftol qword, low EAX
- const midpoint=(a,b)=>Math.trunc(((a+b)|0)/2)|0,copy=(a,b)=>{for(const n of[0,8,4,12])a['field'+n.toString(16)]=b['field'+n.toString(16)];return a;};
+ const midpoint=(a,b)=>Math.trunc(((a+b)|0)/2)|0,copy=(a,b)=>{a.field0=b.field0;a.field8=b.field8;a.field4=b.field4;a.fieldc=b.fieldc;return a;};
  const move=(r,x,y)=>{r.field0=(r.field0+x)|0;r.field8=(r.field8+x)|0;r.field4=(r.field4+y)|0;r.fieldc=(r.fieldc+y)|0;};
  const overlap=(a,b)=>a.field0<b.field8&&a.field4<b.fieldc&&a.field8>b.field0&&a.fieldc>b.field4;
  const empty=r=>!r.field0&&!r.field8&&!r.field4&&!r.fieldc;
@@ -96,7 +96,7 @@ export function createNativeAlpoPhysics(world){
   if(slot===0x2bc&&isNativeAutoRollingBallTable(table))return createNativeAutoRollingBall(world,createNativeToyUpdateVirtuals(world)).doPhysics(actor,a=>area(world.global66a820,0xa4,a)); //module DoPhysics 10001ae0, base 4a9400
   if(inheritedAlpo(table)&&(table!==NATIVE_MOUSE_SPRITE_TABLES.root||slot!==0x2bc)){
    if(slot===0x28)return actorRect(actor);
-   if(slot===0x18c){const at=Math.imul(args[0],4);return at===0?actor.execution.field3ac4:actor.execution[fieldName(0x3ac4+at)];}
+   if(slot===0x18c){const at=Math.imul(args[0],4);return at===0?actor.execution.field3ac4:at===0x28?actor.execution.field3aec:at===0x54?actor.execution.field3b18:at===0x58?actor.execution.field3b1c:at===0x68?actor.execution.field3b2c:actor.execution[fieldName(0x3ac4+at)];} //adjectives 0, 10, 21, 22 and 26 spelled
    if(slot===0x30)return child(actor,table,0x28);
    if(slot===0x27c){const own=nativeFamilyRoomToyModuleSpeed(table);if(own!==undefined)return own;const b=nativeRuntimeMemoryFor(actor).bytes(actor);let d=speedViews.get(b);if(d===undefined){d=new DataView(b.buffer,b.byteOffset,b.length);speedViews.set(b,d);}return d.getFloat64(0x3bd0,true);} //420b50; butterfly, bubble and Red Toy Car module GetSpeed constants
    if(slot===0x2c0)return run(actor,...args);if(slot===0x2bc)return area(world.global66a820,0xa4,actor);
@@ -137,7 +137,7 @@ export function createNativeAlpoPhysics(world){
   const retained=rec(0x5c,12),candidates=rec(0x90,12),rect=rec(0x14,16),initial=rec(0xac,16),screen=rec(0x68,16),bounds=rec(0x104,16),collision=rec(0x3c,16),own=nativeActorRecordViews(heap,actor),physical=own.record(0x3c00,16);
   const links=createNativeReferenceLink(world),refs=createNativePetStartupWorldReferences(world),output=createNativeWorldFrameOutput(world);let activeReference=null,predicateActive=false,candidateLive=false,retainedLive=false;
   const allocate=()=>allocateBytes(0),free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
-  const reference=(offset,body)=>{for(const d of[0,4,8,12])views.pointers.add(offset-12+d);const ref=rec(offset,16);refs.caseReference(ref);activeReference=ref;const result=body(ref.fieldc);activeReference=null;links.destroy(ref,0);return result;};
+  const reference=(offset,body)=>{const pointers=views.pointers,at=offset-12;pointers.add(at);pointers.add(at+4);pointers.add(at+8);pointers.add(at+12);const ref=rec(offset,16);refs.caseReference(ref);activeReference=ref;const result=body(ref.fieldc);activeReference=null;links.destroy(ref,0);return result;};
   const history=index=>createNativeHeapRecordViews(heap,s.field3c18).record(index*16,16);
   const mountedRect=entry=>createNativeHeapRecordViews(heap,entry).record(12,16);
   const c={bounced:false,s,rect,initial,screen,bounds,physical,collision,number,setNumber,copy,move,integer,midpoint,history,force:Number(force)&255,
@@ -149,8 +149,8 @@ export function createNativeAlpoPhysics(world){
    ledges:()=>{area(world.global66a820,0xac,retained,0,1);return Array.from({length:retained.field4},(_,i)=>{const r=createNativeHeapRecordViews(heap,retained.field0);r.pointers.add(i*16+12);const target=r.record(i*16,16).fieldc;return{target,bounds:mountedRect(target)};});},
    perspectiveShift:()=>{const z=number(0x3bf0),scale=z*0.006,center=midpoint(rect.field0,rect.field8),middle=midpoint(screen.field0,screen.field8),x=integer((middle*scale+center)/(scale+1)),y=integer(z*-2.7),dx=(x-(Math.trunc(((physical.field8-physical.field0)|0)/2)|0)-physical.field0)|0;move(physical,dx,y);}
   };
-  const motion=createNativeAlpoPhysicsMotion(c),clearMount=()=>{s.field367c=null;for(const n of[0x3680,0x3684,0x3688,0x368c])s['field'+n.toString(16)]=0;},setPolar=(x,y)=>{setNumber(0x3bd0,Math.sqrt(y*y+x*x));setNumber(0x3bd8,Math.atan2(y,x));};
-  function displacedMount(){if(nil(s.field367c))return;const r=mountedRect(s.field367c),old=own.record(0x3680,16);if([0,4,8,12].every(n=>r['field'+n.toString(16)]===old['field'+n.toString(16)]))return;const next={};copy(next,r);
+  const motion=createNativeAlpoPhysicsMotion(c),clearMount=()=>{s.field367c=null;s.field3680=0;s.field3684=0;s.field3688=0;s.field368c=0;},setPolar=(x,y)=>{setNumber(0x3bd0,Math.sqrt(y*y+x*x));setNumber(0x3bd8,Math.atan2(y,x));};
+  function displacedMount(){if(nil(s.field367c))return;const r=mountedRect(s.field367c),old=own.record(0x3680,16);if(r.field0===old.field0&&r.field4===old.field4&&r.field8===old.field8&&r.fieldc===old.fieldc)return;const next={};copy(next,r);
    if(((next.field8-next.field0)|0)===((old.field8-old.field0)|0)&&((next.fieldc-next.field4)|0)===((old.fieldc-old.field4)|0)){
     const delta=(current,previous)=>{const a=shell(),b=shell(),x=(a['field'+current.toString(16)]-b['field'+previous.toString(16)])|0,y=(a['field'+(current+4).toString(16)]-b['field'+(previous+4).toString(16)])|0;return{x,y};};
     const windowVector=delta(0x308,0x310),windowSpeed=Math.sqrt(windowVector.x*windowVector.x+windowVector.y*windowVector.y),windowAngleVector=delta(0x308,0x310),windowAngle=windowAngleVector.x===0&&windowAngleVector.y===0?0:Math.atan2(windowAngleVector.y,windowAngleVector.x),mouseVector=delta(0x2f8,0x300),mouseSpeed=Math.sqrt(mouseVector.x*mouseVector.x+mouseVector.y*mouseVector.y),mouseAngleVector=delta(0x2f8,0x300),mouseAngle=mouseAngleVector.x===0&&mouseAngleVector.y===0?0:Math.atan2(mouseAngleVector.y,mouseAngleVector.x);
@@ -160,13 +160,14 @@ export function createNativeAlpoPhysics(world){
    }else{const center=midpoint(rect.field0,rect.field8);if(center>=next.field0&&center<=next.field8){move(rect,0,(next.fieldc-old.fieldc)|0);copy(old,next);return;}clearMount();setNumber(0x3bd0,0);s.field3c10=0;setNumber(0x3bd8,c.pi*0.5);}
    c.force=1;
   }
-  // Port addition (Fast weather): a parked weather particle is left out of the
-  // candidates. Its loop step only reads (+1b4 ordinal, +27c speed, adjective 0,
-  // which is 4 or 5) and links and unlinks a Case reference that never selects
-  // it, then goes on to the next candidate (native-weather-dormancy.js).
+  // Port addition (Fast weather): a weather particle, parked or falling, whose
+  // adjective 0 is 4 or 5 is left out of the candidates. Its loop step only
+  // reads (+1b4 ordinal, +27c speed, adjective 0) and links and unlinks a Case
+  // reference that never selects it, then goes on to the next candidate
+  // (native-weather-dormancy.js collisionless).
   function collect(){candidates.field0=allocate();candidates.field4=0;candidates.field8=0;candidateLive=true;for(const d of[0,4,8])views.pointers.add(0x160-12+d);const predicate=rec(0x160,16);output.constructPredicate(predicate);predicate.fieldc=0;predicateActive=true;
-   createNativeSceneCandidateQuery(new Proxy(world,{get(target,name){if(name==='invokeNativeSceneCandidatePredicate')return output.invokePredicate;const value=Reflect.get(target,name,target);return typeof value==='function'?value.bind(world):value;}})).query(world.global66a820,candidates,predicate,0,world.nativeWeatherDormancy?.count?world.nativeWeatherDormancy.parked:null);predicateActive=false;output.destroyPredicate(predicate);
-   for(const n of[0,4,8,12])collision['field'+n.toString(16)]=0;
+   createNativeSceneCandidateQuery(new Proxy(world,{get(target,name){if(name==='invokeNativeSceneCandidatePredicate')return output.invokePredicate;const value=Reflect.get(target,name,target);return typeof value==='function'?value.bind(world):value;}})).query(world.global66a820,candidates,predicate,0,world.nativeWeatherDormancy?.enabled?world.nativeWeatherDormancy.collisionless:null);predicateActive=false;output.destroyPredicate(predicate);
+   collision.field0=0;collision.field4=0;collision.field8=0;collision.fieldc=0;
    if((v(0x18c,0)===4||v(0x18c,0)===5)&&!c.caseMatches(0x190))return;
    for(let i=0;i<candidates.field4;i++){const target=heap.readPointer(candidates.field0,i*4);if(target===actor||target===world.global66a338||!low(v(0x1b4,target,0))||!(peer(target,0x27c)<1))continue;
     if((peer(target,0x18c,0)===4||peer(target,0x18c,0)===5)&&!reference(0x180,selected=>selected===target))continue;if(target===world.global66a094)continue;
@@ -195,7 +196,7 @@ export function createNativeAlpoPhysics(world){
     bounds.field0=(screen.field0-100)|0;bounds.field4=(screen.field4-100)|0;bounds.field8=(screen.field8+100)|0;bounds.fieldc=(screen.fieldc+100)|0;
     const restart=s.field3c10===2?motion.mounted():s.field3c10===0||s.field3c10===3?motion.airborne():s.field3c10===1?motion.rolling():false;
     if(restart){free(candidates.field0);candidates.field0=null;candidateLive=false;continue;}
-    recoverOffscreen();if([0,4,8,12].some(n=>rect['field'+n.toString(16)]!==initial['field'+n.toString(16)]))v(0x2c,rect);free(candidates.field0);candidates.field0=null;candidateLive=false;destroyRetained();heap.releaseStackStorage(raw);return;
+    recoverOffscreen();if(rect.field0!==initial.field0||rect.field4!==initial.field4||rect.field8!==initial.field8||rect.fieldc!==initial.fieldc)v(0x2c,rect);free(candidates.field0);candidates.field0=null;candidateLive=false;destroyRetained();heap.releaseStackStorage(raw);return;
    }
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(activeReference)links.destroy(activeReference,0);if(predicateActive)output.destroyPredicate(rec(0x160,16));if(candidateLive)free(candidates.field0);if(retainedLive)destroyRetained();heap.releaseStackStorage(raw);}throw error;}
  }

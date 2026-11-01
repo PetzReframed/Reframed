@@ -150,13 +150,11 @@ const put = (storage, index, value) => {
   if (memory) { memory.writePointer(storage, directSlot(memory, storage, index), value); return; }
   const words = pointers(storage); words[wordSlot(words, index)] = value;
 };
-function sceneVector(scene) {
-  const vector = {};
-  for (const [field, source] of [["field0", "field110"], ["field4", "field114"], ["field8", "field118"]]) {
-    Object.defineProperty(vector, field, { get: () => scene[source], set: value => { scene[source] = value; } });
-  }
-  return vector;
-}
+// The scene's +110 vector as field0/4/8 over the live fields (only read and
+// stored through): a literal, not three defineProperty calls per add.
+const sceneVector = scene => ({ get field0() { return scene.field110; }, set field0(value) { scene.field110 = value; },
+  get field4() { return scene.field114; }, set field4(value) { scene.field114 = value; },
+  get field8() { return scene.field118; }, set field8(value) { scene.field118 = value; } });
 
 export function createNativeSceneMembership(world) {
   const links = createNativeReferenceLink(world);

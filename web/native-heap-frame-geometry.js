@@ -22,6 +22,28 @@ import { createNativeRawBodyLegs } from './native-raw-body-legs.js';
 import { createNativeRawFaceHead } from './native-raw-face-head.js';
 import { createNativeRawEarsFeet } from './native-raw-ears-feet.js';
 
+// GetCartesianCoordinates' pose stages read +50 as a byte and +68/+6c as
+// signed little-endian WORDs of the state's byte view (the narrowed view's
+// prototype); other byte views keep the DataView construction.
+const NARROWED_FIELDS = {
+  field50: { get() { return this.bytes[0x50]; } },
+  field68: { get() { const b = this.bytes; return ((b[0x68] | b[0x69] << 8) << 16) >> 16; } },
+  field6c: { get() { const b = this.bytes; return ((b[0x6c] | b[0x6d] << 8) << 16) >> 16; } },
+};
+// getFrameGeometryPose's view: points and the bounds' left/top are read live
+// from the cached frame on each access.
+class FrameGeometryPoseBounds {
+  #frame;
+  constructor(frame) { this.#frame = frame; }
+  get left() { return this.#frame.bounds[0]; }
+  get top() { return this.#frame.bounds[1]; }
+}
+class FrameGeometryPose {
+  #frame;
+  constructor(frame) { this.#frame = frame; this.bounds = new FrameGeometryPoseBounds(frame); }
+  get points() { return this.#frame.field544.points; }
+}
+
 // Actual heap composition of GetCartesianCoordinates 4564b0. The cold prefix
 // 4565b8..4566d4 acquires/composes raw data, clears radii, resizes Cartesian
 // records, copies DWORD/DWORD/WORD records and applies species modifications.
@@ -129,21 +151,35 @@ export function createNativeHeapFrameGeometry(world) {
       buffers.clearRadii(frame, count);
       const baseCount = node.field150;
       buffers.resize(frame, Math.max(frame.field548, baseCount));
-      const source = new DataView(raw.bytes.buffer, raw.bytes.byteOffset, raw.bytes.byteLength);
-      const bytes = frame.field544.bytes, destination = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-      for (let ball = 0; ball < baseCount; ball++) {
-        for (const [offset, width] of [[0, 4], [4, 4], [8, 2]]) {
-          const at = ball * 10 + offset;
-          const value = width === 4 ? source.getUint32(14 + at, true) : source.getUint16(14 + at, true);
-          if (width === 4) destination.setUint32(at, value, true); else destination.setUint16(at, value, true);
+      const rawBytes = raw.bytes, bytes = frame.field544.bytes, length = baseCount * 10;
+      // The DWORD, DWORD, WORD little-endian copy of each ball is its 10 bytes:
+      // one copy when both ranges are in bounds and do not overlap.
+      if (rawBytes instanceof Uint8Array && bytes instanceof Uint8Array && Number.isInteger(baseCount) && baseCount > 0 &&
+          14 + length <= rawBytes.length && length <= bytes.length &&
+          (rawBytes.buffer !== bytes.buffer || rawBytes.byteOffset + 14 + length <= bytes.byteOffset ||
+           bytes.byteOffset + length <= rawBytes.byteOffset + 14)) {
+        bytes.set(rawBytes.subarray(14, 14 + length));
+      } else {
+        const source = new DataView(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
+        const destination = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        for (let ball = 0; ball < baseCount; ball++) {
+          const at = ball * 10;
+          destination.setUint32(at, source.getUint32(14 + at, true), true);
+          destination.setUint32(at + 4, source.getUint32(18 + at, true), true);
+          destination.setUint16(at + 8, source.getUint16(22 + at, true), true);
         }
       }
       createNativeSpeciesPoseMods(actor, scoped).apply(node, frame, state);
-      const narrowed = Object.create(state), words = new DataView(state.bytes.buffer, state.bytes.byteOffset, state.bytes.byteLength);
-      Object.defineProperty(narrowed, 'field50', { get: () => state.bytes[0x50] });
-      for (const offset of [0x68, 0x6c]) Object.defineProperty(narrowed, `field${offset.toString(16)}`, {
-        get: () => words.getInt16(offset, true),
-      });
+      let narrowed;
+      if (state.bytes instanceof Uint8Array && state.bytes.length >= 0x6e) narrowed = Object.create(state, NARROWED_FIELDS);
+      else {
+        narrowed = Object.create(state);
+        const words = new DataView(state.bytes.buffer, state.bytes.byteOffset, state.bytes.byteLength);
+        Object.defineProperty(narrowed, 'field50', { get: () => state.bytes[0x50] });
+        for (const offset of [0x68, 0x6c]) Object.defineProperty(narrowed, `field${offset.toString(16)}`, {
+          get: () => words.getInt16(offset, true),
+        });
+      }
       createNativeFramePose(actor, scoped).apply(node, narrowed, frame, raw, count);
       createNativeInitialFrameSizing(actor, scoped).apply(node, narrowed, frame, count);
       createNativeDynamicBallSizes(actor, scoped).apply(node, narrowed, raw, frame.field144);
@@ -167,10 +203,7 @@ export function createNativeHeapFrameGeometry(world) {
     getFrameGeometryPose(actor, node, base) {
       if (base !== 0x3084 && base !== 0x31b8) fail('native actor BallState offset');
       const state = poseState(heap(actor), actor, base);
-      const frame = createNativeCartesianPoseCache(actor, scoped).get(node, state);
-      return { get points() { return frame.field544.points; }, bounds: {
-        get left() { return frame.bounds[0]; }, get top() { return frame.bounds[1]; },
-      } };
+      return new FrameGeometryPose(createNativeCartesianPoseCache(actor, scoped).get(node, state));
     },
     //4552b0 captures both raw leases and the Ballz receiver before alignment.
     //452580 performs the same root lock/group unlock sequence as its inlined
@@ -186,11 +219,16 @@ export function createNativeHeapFrameGeometry(world) {
     extendCatLegs: (actor, ...args) => createNativeCatLegExtensions(actor, scoped).apply(...args),
     extendDogLegs: (actor, ...args) => createNativeDogLegExtensions(actor, scoped).apply(...args),
   };
-  // Preserve one shared callback environment and its live overrides.
+  // Preserve one shared callback environment and its live overrides. A
+  // world function is bound once per function, not on every lookup.
+  const bound = new WeakMap();
   const scoped = new Proxy(world, { get(target, name) {
     if (Object.hasOwn(services, name)) return services[name];
     const value = Reflect.get(target, name, target);
-    return typeof value === 'function' ? value.bind(target) : value;
+    if (typeof value !== 'function') return value;
+    let result = bound.get(value);
+    if (result === undefined) bound.set(value, result = value.bind(target));
+    return result;
   } });
   const links = createNativeReferenceLink(scoped), retainedVector = createNativeRetainedVector(scoped);
   const buffers = createNativeCartesianBuffers(scoped);

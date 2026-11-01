@@ -38,6 +38,10 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  act(flags,'Reverse spay / neuter (cheat)','unspay',()=>applyPet('unspay'),has(row=>row.spayed));
  act(flags,'Award certificate','award-certificate',()=>applyPet('award-certificate'),has(row=>!row.certificate));
  act(flags,'Remove certificate','revoke-certificate',()=>applyPet('revoke-certificate'),has(row=>row.certificate));
+ // CreateHeadShot (4d3620) for pets out in the game; the new pictures are saved.
+ const pictures=line(petSection);
+ act(pictures,'Retake picture','retake-picture',()=>applyPet('retake-picture'),canAct);
+ act(pictures,'Retake all pictures','retake-pictures',async()=>show(await cheats.apply({action:'retake-pictures'})),()=>Boolean(p.status?.ready&&p.status.pets?.length));
  const gameLine=line(petSection),game=combo(gameLine,'Mini-game',has(row=>row.miniGames?.length)),wins=number(gameLine,'Wins',9999,has(row=>row.miniGames?.length)),played=number(gameLine,'Games played',9999,has(row=>row.miniGames?.length));
  act(gameLine,'Set results','set-mini-game',()=>applyPet('set-mini-game',{game:Number(game.value),wins:Number(wins.value),played:Number(played.value)}),()=>has(row=>row.miniGames?.length)()&&valid(wins,9999)&&valid(played,9999)&&Number(wins.value)<=Number(played.value));
  const pregnancy=section('Pregnancy'),pregnancyDetails=add(pregnancy,node('p')),pregnancyLine=line(pregnancy);

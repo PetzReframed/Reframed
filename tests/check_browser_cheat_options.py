@@ -22,6 +22,7 @@ from tests.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.fixture_pets import fixture_pet_path
 from tests.native_application_context import native, application_worker
 from tests.native_case_admission_browser import admit_native_case_pet
+from tests.check_browser_native_pet_portrait import LIVE, STORED, PALETTE4, check_picture
 
 ROOT=Path(__file__).parents[1]
 CHEATS='R=>R.cheatOptions.snapshot()'
@@ -139,10 +140,12 @@ PAIR_FIXTURE='/tests/native-browser-cheat-fixture.js'
 def run_pair(browser,origin,runtime,grow=False):
     """Both saved test cats: needs, personality, mini-game, certificate, spay,
     Love and Make pregnant through the panel; Save pets and a fresh page keep
-    every value; Speed up and Finish, then the ordinary birth. With grow, Grow
-    up takes every newborn to the Juvenile age; Save pets and a fresh page let
-    the game make them independent (dialog 186, their own files), and a
-    kitten admitted from the Case keeps it after another Save pets and page."""
+    every value; Speed up and Finish, then the ordinary birth. With grow,
+    Retake all pictures gives the mother the combined picture and saves it with
+    the newborn pictures; Grow up takes every newborn to the Juvenile age, and
+    the last one brings the family out again at once, so the game makes them
+    independent (dialog 186, their own files, one GUID each); a kitten admitted
+    from the Case keeps it after another Save pets and page."""
     originals={n:fixture_pet_path(n).read_bytes() for n in ('Pouncer','Jeep')}
     context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime};grown_dialogs=[]
     try:
@@ -152,6 +155,10 @@ def run_pair(browser,origin,runtime,grow=False):
             nodes=page.locator('[role=dialog][data-native-dialog-id]')
             if not nodes.count():return
             node=nodes.last;identity=node.get_attribute('data-native-dialog-id')
+            # Answer each dialog once: a native edit control keeps its own text, so filling it again
+            # on the next poll (before the dialog closes) appended a second copy of the name.
+            if node.get_attribute('data-cheat-answered'):return
+            node.evaluate("e=>e.setAttribute('data-cheat-answered','1')")
             if identity=='188':
                 for i,key in enumerate(('1197','1393','1394','1395')):
                     field=node.locator(f'[data-native-control-id="{key}"]')
@@ -279,27 +286,32 @@ def run_pair(browser,origin,runtime,grow=False):
             debug('Pause');kits=[r for r in native(page,CHEATS)['pets'] if r['dependent']]
             assert len(kits)==count and all(r['age']==0 and r['stage']=='Newborn' and r['mother']=='Jeep' for r in kits),kits
             names=[k['name'] for k in kits];cheat=panel()
-            for kit in kits:
+            # Retake all pictures (CreateHeadShot 4d3620): the mother with her live newborn gets the
+            # combined picture, and she is saved with her litter's pictures (4d9d20).
+            act(cheat,'Retake all pictures');message=cheat.locator('[role=status]').first.inner_text()
+            assert f'Retook {count+1} pictures and saved 1 pet.' in message,message
+            pictures={p['name']:p for p in native(page,LIVE)};navy=tuple(native(page,PALETTE4));assert navy==(0x80,0,0),navy
+            check_picture(pictures['Jeep']['dib'],navy,'retaken mother',paired=True)
+            for n in names:check_picture(pictures[n]['dib'],navy,'retaken newborn '+n)
+            stored=native(page,STORED,'Jeep.pet');dib=tuple
+            assert dib(stored['picture'])==dib(pictures['Jeep']['dib']),'the saved mother holds the retaken picture'
+            assert sorted(map(dib,stored['kids']))==sorted(dib(pictures[n]['dib']) for n in names),'her file holds the retaken newborn pictures'
+            print(json.dumps({'stage':'cheat-retake-pictures','runtime':runtime,'message':message}),flush=True)
+            # Grow up every kitten to 12. Once the whole litter is of age the cheat runs the
+            # family's Case round trip at once: the mother's next update restores her children
+            # (4d1590), 0x864 shows the Growing Up dialog 186 and each kitten is saved on its own.
+            for i,kit in enumerate(kits):
                 choose(cheat,'Pet',kit['id']);assert cheat.get_by_role('button',name='Set age',exact=True).is_disabled()
                 choose(cheat,'Grow up to',12);act(cheat,'Grow up');message=cheat.locator('[role=status]').first.inner_text()
                 assert 'old enough to be independent (growth 12)' in message,message
+                assert ("Jeep's family went back into the Case" in message)==(i==len(kits)-1),message
             page.screenshot(path=str(ROOT/f'local/cheat-age-up/{runtime}-grow-up.png'));dismiss(cheat)
-            debug('Resume');resumed=tick();poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',resumed+10,timeout=300)
-            grown=[p for p in nat('(R,C)=>C.inspectCheats(R)')['pets'] if p['name'] in names]
-            # HandleBiorhythms (51e410) rebuilt each size; they stay dependent until the family is restored.
-            assert len(grown)==count and all(p['needs'][8]==12 and p['growth']==12 and p['dependent']==1 for p in grown),grown
-            saved=save(f"f['Jeep.pet']?.children==={count}");assert saved['Jeep.pet']['children']==count and not any(n+'.pet' in saved for n in names),saved
-            print(json.dumps({'stage':'cheat-grow-up-saved','runtime':runtime,'kittens':names}),flush=True)
-            stop();page,errors,poll,tick=reopen();poll("()=>entryModule.applicationSession.snapshot().phase==='playing'&&entryModule.applicationSession.snapshot().application.tick>=20",timeout=300)
-            # The fresh page starts with every pet in the Case: taking the mother out makes her
-            # lifecycle (4d1270) restore her children (4d1590) in the Nursery.
-            if not any(p['name']=='Jeep' for p in nat('(R,C)=>C.inspectCheats(R)')['pets']):
-                if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
-                take_out('Jeep')
+            debug('Resume')
             wait("(R,C,G,names)=>C.durableCheats(R).then(f=>f['Jeep.pet']?.children===0&&names.every(n=>f[n+'.pet']?.dependent===0))",names,timeout=600)
             assert grown_dialogs,'the Growing Up dialog 186'
             files=nat('(R,C)=>C.durableCheats(R)')
             for n in names:assert files[n+'.pet']['needs'][8]==12 and files[n+'.pet']['children']==0,files[n+'.pet']
+            assert len({files[n+'.pet']['guid'] for n in names})==len(names),'every kitten has its own GUID'
             print(json.dumps({'stage':'cheat-grow-up-independent','runtime':runtime,'dialogs':grown_dialogs,'files':{k:{'bytes':v['bytes'],'dependent':v['dependent'],'age':v['needs'][8]} for k,v in files.items()}}),flush=True)
             def kitten_out():
                 if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66ab54',0x3ca4,'Family Room')

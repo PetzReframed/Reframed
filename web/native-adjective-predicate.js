@@ -8,7 +8,7 @@ export const NATIVE_ADJECTIVE_PREDICATE_TABLE=Object.freeze({address:0x5b1554});
 //the heap's canonical receiver identity for its reconstructed self pointers.
 export function createNativeAdjectivePredicate(world){
  const fail=n=>{throw new Error(`Native adjective predicate requires ${n}.`);};
- const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const v=world[n](...a);if(v?.then)fail(`synchronous ${n}`);return v;};
+ const call=(n,...a)=>{const f=world[n];if(typeof f!=='function')fail(n);const v=f.apply(world,a);if(v?.then)fail(`synchronous ${n}`);return v;};
  const nil=v=>v===null||v===0,links=createNativeReferenceLink(world);
  // A DataView over the owning heap's bytes(p); the heap's own byte access
  // reuses one per allocation instead of a new view per DWORD.

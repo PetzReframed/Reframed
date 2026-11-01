@@ -650,6 +650,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-native-pet-storage.js": ("browser-native-pet-storage.js", "text/javascript; charset=utf-8"),
           "/browser-native-pet-persistence.js": ("browser-native-pet-persistence.js", "text/javascript; charset=utf-8"),
           "/browser-native-playscene-storage.js": ("browser-native-playscene-storage.js", "text/javascript; charset=utf-8"),
+          "/browser-native-photo-storage.js": ("browser-native-photo-storage.js", "text/javascript; charset=utf-8"),
           "/browser-player-backup.js": ("browser-player-backup.js", "text/javascript; charset=utf-8"),
           "/browser-native-save-boundary.js": ("browser-native-save-boundary.js", "text/javascript; charset=utf-8"),
           "/browser-native-application.js": ("browser-native-application.js", "text/javascript; charset=utf-8"),

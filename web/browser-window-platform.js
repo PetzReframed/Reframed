@@ -24,11 +24,11 @@ export function createBrowserWindowPlatform(memory){
   const r=current(w),s=w.element.style;s.position='absolute';s.left=`${r.left}px`;s.top=`${r.top}px`;s.width=`${r.right-r.left}px`;s.height=`${r.bottom-r.top}px`;
   s.display=w.visible&&w.showCmd!==2?w.display:'none';w.element.setAttribute?.('aria-hidden',w.visible&&w.showCmd!==2?'false':'true');
  }
- function bindWindow(hwnd,{element,rect,viewport,repaint,visible=true,showCmd=1,maximizeRectangle,resized,clientInsets=()=>({left:0,top:0,right:0,bottom:0})}={}){
+ function bindWindow(hwnd,{element,rect,viewport,repaint,visible=true,showCmd=1,maximizeRectangle,resized,positionChanged,clientInsets=()=>({left:0,top:0,right:0,bottom:0})}={}){
   if(hwnd===null||hwnd===0||hwnd===undefined||windows.has(hwnd))fail('distinct non-NULL window handle');
   if(!element?.style||typeof viewport!=='function'||typeof repaint!=='function'||typeof clientInsets!=='function'||typeof visible!=='boolean'||![1,2,3].includes(showCmd))fail('DOM container, viewport, repaint and initial show state');
   rectangle(sync(viewport));
-  const w={element,viewport,repaint,clientInsets,maximizeRectangle,resized,lastSize:null,maximized:null,normal:rectangle(rect),visible,showCmd,restoreToMaximized:showCmd===3,display:element.style.display==='none'?'':element.style.display??'',dirty:false};
+  const w={element,viewport,repaint,clientInsets,maximizeRectangle,resized,positionChanged,lastSize:null,maximized:null,normal:rectangle(rect),visible,showCmd,restoreToMaximized:showCmd===3,display:element.style.display==='none'?'':element.style.display??'',dirty:false};
   render(w);windows.set(hwnd,w);return hwnd;
  }
  function getWindowPlacement(hwnd,output){
@@ -62,9 +62,19 @@ export function createBrowserWindowPlatform(memory){
  function offsetRect(output,dx,dy){
   dx=i32(dx);dy=i32(dy);const p=geometry(output,['left','top','right','bottom']),coordinates=[0,1,2,3].map(i=>p.get(i));coordinates.forEach((n,i)=>p.set(i,(n+(i%2?dy:dx))|0));return true;
  }
- function showWindow(hwnd,command){
+ // WM_WINDOWPOSCHANGED follows a change of position, size or show state, before
+ // the WM_SIZE that DefWindowProc derives from it. WINDOWPOS flags: NOSIZE 1,
+ // NOMOVE 2, NOZORDER 4, SHOWWINDOW 0x40, HIDEWINDOW 0x80.
+ const placementState=w=>{const r=current(w);return{visible:w.visible,showCmd:w.showCmd,r};};
+ function notifyPosition(w,before){
+  if(!w.positionChanged)return;const after=placementState(w),a=after.r,b=before.r;
+  if(after.visible===before.visible&&after.showCmd===before.showCmd&&a.left===b.left&&a.top===b.top&&a.right===b.right&&a.bottom===b.bottom)return;
+  const flags=4|(a.right-a.left===b.right-b.left&&a.bottom-a.top===b.bottom-b.top?1:0)|(a.left===b.left&&a.top===b.top?2:0)|(after.visible===before.visible?0:after.visible?0x40:0x80);
+  sync(w.positionChanged,{x:a.left,y:a.top,cx:a.right-a.left,cy:a.bottom-a.top,flags});
+ }
+ function showWindow(hwnd,command,before){
   const w=windows.get(hwnd);if(!w)return false;if(![0,1,2,3,5,6,9].includes(command))fail('supported ShowWindow command');
-  const previous=w.visible;
+  const previous=w.visible;before??=placementState(w);
   if((command===3||(command===9&&w.showCmd===2&&w.restoreToMaximized))&&w.maximizeRectangle)w.maximized=rectangle(sync(w.maximizeRectangle,rectangle(sync(w.viewport))));
   if(command===0)w.visible=false;
   else{
@@ -73,7 +83,7 @@ export function createBrowserWindowPlatform(memory){
    else if(command!==5){w.showCmd=command===9?(w.showCmd===2&&w.restoreToMaximized?3:1):command;if(command!==9)w.restoreToMaximized=w.showCmd===3;}
    w.dirty=true;
   }
-  render(w);
+  render(w);notifyPosition(w,before);
   if(w.resized&&command!==0){const r=w.showCmd===2?{width:0,height:0}:client(w),kind=w.showCmd===2?1:w.showCmd===3?2:0,key=`${kind}:${r.width}:${r.height}`;if(key!==w.lastSize){w.lastSize=key;sync(w.resized,kind,r.width,r.height);}}
   return previous;
  }
@@ -97,7 +107,7 @@ export function createBrowserWindowPlatform(memory){
    const width=r.right-r.left,height=r.bottom-r.top,left=Math.max(v.left,Math.min(r.left,v.right-width)),top=Math.max(v.top,Math.min(r.top,v.bottom-height));
    r.left=i32(left);r.right=i32(left+width);r.top=i32(top);r.bottom=i32(top+height);
   }
-  w.normal=r;w.dirty=true;showWindow(hwnd,command);if(command===2&&flags===2)w.restoreToMaximized=true;return true;
+  const before=placementState(w);w.normal=r;w.dirty=true;showWindow(hwnd,command,before);if(command===2&&flags===2)w.restoreToMaximized=true;return true;
  }
  // SetWindowPos with SWP_NOZORDER and only NOSIZE/NOMOVE/NOACTIVATE: the
  // normal rectangle moves or resizes in place; visibility is unchanged.
@@ -105,7 +115,7 @@ export function createBrowserWindowPlatform(memory){
  function setWindowPos(hwnd,_after,x,y,cx,cy,flags){
   const w=windows.get(hwnd);if(!w)return false;if(!(flags&4)||(flags&~0x17))fail('SetWindowPos NOZORDER with NOSIZE/NOMOVE/NOACTIVATE');
   const r=w.normal,left=flags&2?r.left:i32(x),top=flags&2?r.top:i32(y),width=flags&1?r.right-r.left:i32(cx),height=flags&1?r.bottom-r.top:i32(cy);
-  w.normal=rectangle({left,top,right:left+width,bottom:top+height});w.dirty=true;render(w);return true;
+  const before=placementState(w);w.normal=rectangle({left,top,right:left+width,bottom:top+height});w.dirty=true;render(w);notifyPosition(w,before);return true;
  }
  function invalidate(hwnd){const w=windows.get(hwnd);if(!w)return false;w.dirty=true;return true;}
  // The browser repaints the owned canvas as a whole after a nonempty dirty

@@ -1,3 +1,4 @@
+import {NATIVE_DOWNLOAD_AREA_TABLES} from '../web/native-download-area-construction.js';
 import {NATIVE_CURSOR_TABLES} from '../web/native-cursor-construction.js';
 import {createNativeCircusProps} from '../web/native-circus-props.js';
 import {createNativeCircusPump} from '../web/native-circus-pump.js';
@@ -133,4 +134,19 @@ test('native Area distribution transfers Mouse ownership between Lairs without s
  let centers=0;f.world.invokeNativeLairPhaseVirtual=(a,t,slot,out)=>{assert.equal(slot,0x34);centers++;out.field0=(a.execution.field140+a.execution.field148)/2;out.field4=100;return out;};
  const rows=a=>Array.from({length:a.execution.field3430.field114},(_,i)=>f.heap.readPointer(a.execution.field3430.field110,i*4)).filter(Boolean);
  for(const choice of[0,1,1,0]){f.world.nextRandom=()=>choice*4;const before=centers;f.api.distribute(f.area);assert.equal(centers,before+1);assert.equal(mouse.execution.field3b58.fieldc,lairs[choice].execution.field3430);assert.deepEqual(rows(lairs[choice]),[mouse]);assert.deepEqual(rows(lairs[1-choice]),[]);assert.deepEqual([mouse.execution.field140,mouse.execution.field144,mouse.execution.field148,mouse.execution.field14c],[145+choice*200,90,155+choice*200,110]);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});}
+});
+
+test('RealCheckForWindowChanges 4aee50 records maximize/minimize flags and only a restored window rectangle',()=>{
+ const f=fixture(),hwnd={main:true},loc=f.alloc(20);loc.fill(0);f.area.field0=NATIVE_DOWNLOAD_AREA_TABLES.root;
+ Object.assign(f.shell,{field540:hwnd,field29c:0,field2a0:0,field2a4:1024,field2a8:768});let show=1;
+ Object.assign(f.world,{global66a820:f.area,global66a138:0,getNativeAreaSystemMetric:i=>({0x20:2,0x21:2,0xf:22,4:24})[i],nativeAreaGetWindowPlacement:(h,p)=>{assert.equal(h,hwnd);assert.equal(p.field0,44);p.field8=show;return true;}});
+ const pos=f.alloc(28),d=new DataView(pos.buffer,pos.byteOffset,28),state=()=>{const v=new DataView(loc.buffer,loc.byteOffset,20);return[[0,4,8,12].map(o=>v.getInt32(o,true)),loc[16],loc[17]];};
+ const posAt=(x,y,cx,cy)=>[x,y,cx,cy].forEach((n,i)=>d.setInt32(8+i*4,n,true));
+ posAt(10,20,2000,500);assert.equal(f.api.checkWindowChanges(f.area,loc,hwnd,0x47,0,pos),true);assert.deepEqual(state(),[[10,20,1034,520],0,0]);
+ show=3;posAt(0,0,1024,768);assert.equal(f.api.checkWindowChanges(f.area,loc,hwnd,0x47,0,pos),true);assert.deepEqual(state(),[[10,20,1034,520],0,1]);
+ show=1;posAt(30,40,600,400);f.api.checkWindowChanges(f.area,loc,hwnd,0x47,0,pos);assert.deepEqual(state(),[[10,20,1034,520],0,0],'leaving maximize records no rectangle');
+ f.api.checkWindowChanges(f.area,loc,hwnd,0x47,0,pos);assert.deepEqual(state(),[[30,40,630,440],0,0]);
+ show=2;f.world.global66a138=1;assert.equal(f.api.checkWindowChanges(f.area,loc,hwnd,0x47,0,pos),true);assert.deepEqual(state(),[[30,40,630,440],0,0],'s_WMWinPosNoUpdate');
+ f.world.global66a138=0;f.api.checkWindowChanges(f.area,loc,hwnd,0x47,0,pos);assert.deepEqual(state(),[[30,40,630,440],1,0]);
+ assert.equal(f.api.checkWindowChanges(f.area,loc,{},0x47,0,pos),false);assert.equal(f.api.checkWindowChanges(f.area,loc,hwnd,5,0,pos),false);assert.equal(f.heap.stackDiagnostics().frames,0);
 });

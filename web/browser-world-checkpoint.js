@@ -5,10 +5,10 @@ import {createNativeOptionWriting} from './native-option-writing.js';
 import {createNativeOptionStorage} from './native-option-storage.js';
 import {isNativeWildWestAreaTable} from './native-wild-west-area-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeActorStorage} from './native-actor-storage.js';
+import {createNativeActorStorage,nativePlainHeapRecord} from './native-actor-storage.js';
 import {nativeOberonSceneReferences} from './native-oberon-construction.js';
 import {castNativeStartupArea} from './native-pet-startup-world-references.js';
-import {createNativeHostObjectSaving} from './native-host-object-saving.js';
+import {createNativeHostObjectSaving,NATIVE_HOST_SAVE_PROPERTIES} from './native-host-object-saving.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 
 // Browser refresh has no native shutdown. Capture the existing Host::Save
@@ -21,11 +21,30 @@ import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js'
 // Shell +2d is set by cleanup402b60 immediately before actor destruction; it
 // is zero during normal play. A live checkpoint saves eligible state without
 // consulting or changing that shutdown flag. Reset disables the world/caller.
+//
+// Reuse (port addition, checkpoint cost): capture({unchangedStorage:true})
+// promises that option storage holds exactly what the last accept()ed capture
+// left. A Host whose save inputs all equal that capture's would then rewrite
+// only equal bytes, so its save is skipped. The inputs are those
+// Host::Save4c18d0 reads with no host-supplied virtuals (otherwise every Host
+// is saved): its name, its child list with each child's table and +1c8 (the
+// Case toy predicate5b696c), and for each toy that predicate selected its
+// +178 and +39a8 and, when snapshotted, every snapshot field. Equal tables and
+// +1c8 give the same selection: the toy class predicates read registries that
+// only gain tables. A Host is skipped only while no other target can write
+// its ListSize/AlpoInfo value or .lkv file (case-insensitive name after the
+// file-name filtering), so no value it would rewrite can have been replaced.
+// The preflight casts of an unchanged registered actor or Area are not repeated.
 export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true}={}){
  const nil=x=>x===null||x===0;
  const fail=detail=>{throw Error(`Browser world checkpoint requires ${detail}.`);};
  const count=(n,capacity)=>{if(!Number.isInteger(n)||n<0||n>capacity)fail('bounded native registry count');return n;};
- function capture(){
+ const bytes=x=>nativeRuntimeMemoryFor(x)?.bytes(x)??(x instanceof Uint8Array?x:fail('byte backing'));
+ const text=x=>{const b=bytes(x),end=b.indexOf(0);if(end<0)fail('terminated ANSI text');return String.fromCharCode(...b.subarray(0,end));};
+ const original=createNativeHostObjectSaving(world);
+ let accepted=null,proposed=null,reused=0;
+ function capture({unchangedStorage=false}={}){
+  proposed=null;reused=0;
   const shell=world.getShlGlobals();
   if(nil(shell)||!shell.flag2c||!shell.field30||world.getNativeShellGlobalStorage().global668a84.flag10)return{captured:false,reason:'not-ready'};
   const manager=world.global66a810,heap=nativeRuntimeMemoryFor(manager);
@@ -39,6 +58,8 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true}={}){
   // A popup opened by a press can leave the native flag set after release (403e2c); only a held button blocks.
   if((shell.flag2da&&buttonDown(1))||(shell.flag2d0&&buttonDown(2))||!nil(held)||(cs&&cs.field3430.field114>0))return{captured:false,reason:'pointer-capture'};
   const targets=[],pictures=[],clocks=[],carpets=[],trees=[],lights=[],paints=[],seen=new Map(),temporary=new Set();let areas=0,actors=0,hasTree=false;
+  const trusted=world.invokeNativeHostSaveVirtual===undefined&&world.invokeNativeSceneCandidateActorVirtual===undefined&&world.invokeUnknownNativeGoalTargetTypes===undefined;
+  const last=trusted&&unchangedStorage===true&&accepted?.cast===world.castNativeHost?accepted:null,next={cast:world.castNativeHost,areas:new Map(),actors:new Map(),hosts:new Map()};
   function add(host,kind){
    if(nativeRuntimeMemoryFor(host)!==heap)fail('Host in the application heap');
    if(!Number.isInteger(host.flag8))fail('initialized Host flag');
@@ -53,7 +74,8 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true}={}){
    // These registered special Areas use scoped RTTI during native startup;
    // both original tables inherit Host::Save4c18d0 at +10.
    const table=area.field0;
-   if(table!==NATIVE_SPECIAL_AREA_TABLES.screenSaver&&table!==NATIVE_SPECIAL_AREA_TABLES.transitory&&castNativeStartupArea(area,world)!==area)fail('canonical registered Area');
+   if(table!==NATIVE_SPECIAL_AREA_TABLES.screenSaver&&table!==NATIVE_SPECIAL_AREA_TABLES.transitory&&last?.areas.get(area)!==table&&castNativeStartupArea(area,world)!==area)fail('canonical registered Area');
+   next.areas.set(area,table);
    // Native Wild West KillTemp5e40 runs before shutdown Host saving. A live
    // browser checkpoint must not restore those exact ephemeral owners beside
    // the next InitTemp creations. Exported finds and unrelated same-class toys
@@ -73,17 +95,21 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true}={}){
    const pointer=heap.readPointer(registry,i*4);if(nil(pointer))continue;
    const actor=pointer.execution?pointer:createNativeActorStorage(heap,pointer),s=actor.execution;
    if(!nil(cursor)&&s.field3c38===cursor)return{captured:false,reason:'pointer-capture'};
-   const host=s.field3430;
-   const cast=world.castNativeHost(actor,host,'AlpoSprite');
-   if(nativeRuntimeMemoryFor(cast)!==heap||heap.token(cast)!==heap.token(actor))fail('canonical registered actor Host');
+   const host=s.field3430,table=s.field0,hostTable=host.field0,known=last?.actors.get(pointer);
+   if(!(known&&known.actor===actor&&known.s===s&&known.host===host&&known.table===table&&known.hostTable===hostTable)){
+    const cast=world.castNativeHost(actor,host,'AlpoSprite');
+    if(nativeRuntimeMemoryFor(cast)!==heap||heap.token(cast)!==heap.token(actor))fail('canonical registered actor Host');
+   }
+   next.actors.set(pointer,{actor,s,host,table,hostTable});
    add(host,'actor');
-   if(nativeFamilyRoomToyKind(s.field0)==='clock'&&s.flag366a&&!(s.field39a8&0x200)){
+   const kind=nativeFamilyRoomToyKind(table);
+   if(kind==='clock'&&s.flag366a&&!(s.field39a8&0x200)){
     const name=heap.bytes(actor,0x3696,256),end=name.indexOf(0);if(end<0)fail('terminated clock name');
     const key=String.fromCharCode(...name.subarray(0,end))+' '+((s.field3694<<16)>>16)+"'s Physical";
     if(key.length>=256)fail('bounded native clock option key');
     clocks.push({key,bytes:heap.bytes(actor,0x3669,1).slice()});
    }
-   if(nativeFamilyRoomToyKind(s.field0)==='carpet'&&s.flag366a&&!(s.field39a8&0x200)){
+   if(kind==='carpet'&&s.flag366a&&!(s.field39a8&0x200)){
     const name=heap.bytes(actor,0x3696,256),end=name.indexOf(0);if(end<0)fail('terminated carpet name');
     const key=String.fromCharCode(...name.subarray(0,end))+' '+((s.field3694<<16)>>16)+"'s rolled";
     if(key.length>=256)fail('bounded native carpet option key');
@@ -92,25 +118,24 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true}={}){
     const bytes=new Uint8Array(4);new DataView(bytes.buffer).setInt32(0,s.field3c6c===5?1:2,true);
     carpets.push({key,bytes});
    }
-   if(nativeFamilyRoomToyKind(s.field0)==='xmastree'&&s.flag366a&&!(s.field39a8&0x200)){
+   if(kind==='xmastree'&&s.flag366a&&!(s.field39a8&0x200)){
     hasTree=true;const size=count(s.field3c6c,s.field3c70);
     // Original Tree retirement writes only positive lists. Its 24-byte rows
     // include borrowed pointers that LoadState replaces with fresh children.
     if(size)trees.push({size,state:heap.bytes(actor,0x3c75,257).slice(),rows:heap.bytes(s.field3c68,0,size*24).slice()});
    }
-   if(nativeFamilyRoomToyKind(s.field0)==='xmaslight'&&s.flag366a&&!(s.field39a8&0x200)){
+   if(kind==='xmaslight'&&s.flag366a&&!(s.field39a8&0x200)){
     const prefix=`Light ${(s.field3694<<16)>>16}'s `;
     for(const [name,offset,size]of[['HungKey',0x3c6c,1],['ColorKey',0x3c68,4],['PhysicalKey',0x3669,1]])lights.push({key:prefix+name,bytes:heap.bytes(actor,offset,size).slice()});
    }
-   const paintKind=nativeFamilyRoomToyKind(s.field0);
-   if((paintKind==='paintcan'||paintKind==='paintbrush')&&s.flag366a&&!(s.field39a8&0x200)){
+   if((kind==='paintcan'||kind==='paintbrush')&&s.flag366a&&!(s.field39a8&0x200)){
     const name=heap.bytes(actor,0x3696,256),end=name.indexOf(0);if(end<0)fail('terminated Paint name');
     const key=String.fromCharCode(...name.subarray(0,end))+' '+((s.field3694<<16)>>16)+"'s Paint Color";
     if(key.length>=256)fail('bounded native Paint option key');
-    paints.push({key,bytes:heap.bytes(actor,paintKind==='paintcan'?0x3c7c:0x3c6c,4).slice()});
+    paints.push({key,bytes:heap.bytes(actor,kind==='paintcan'?0x3c7c:0x3c6c,4).slice()});
    }
-   const poster=nativeKitchenPropKind(s.field0)==='westposter';
-   if(poster||(isNativePictureFrameTable(s.field0)&&s.flag366a&&!(s.field39a8&0x200))){
+   const poster=nativeKitchenPropKind(table)==='westposter';
+   if(poster||(isNativePictureFrameTable(table)&&s.flag366a&&!(s.field39a8&0x200))){
     const name=heap.bytes(actor,0x3696,256),nameEnd=name.indexOf(0),filename=heap.bytes(actor,0x3c78,260),end=filename.indexOf(0);
     if(nameEnd<0||end<0)fail('terminated picture name and filename');
     const key=String.fromCharCode(...name.subarray(0,nameEnd))+' '+((s.field3694<<16)>>16)+"'s PictFile";
@@ -121,15 +146,41 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true}={}){
   }
   // Preflight every owner before the first write. Native exceptions remain
   // visible to the caller, which must abort its storage transaction.
-  const original=createNativeHostObjectSaving(world);
+  const temporal=actor=>temporary.size>0&&nativeRuntimeMemoryFor(actor)===heap&&temporary.has(heap.token(actor));
   const scoped=temporary.size?Object.create(world):world;
   if(temporary.size)Object.defineProperty(scoped,'invokeNativeHostSaveVirtual',{value:(actor,table,slot,...args)=>{
-   if(slot===0x178&&nativeRuntimeMemoryFor(actor)===heap&&temporary.has(heap.token(actor)))return 0;
+   if(slot===0x178&&temporal(actor))return 0;
    return original.dispatchVirtual(actor,table,slot,...args);
   }});
   const saving=temporary.size?createNativeHostObjectSaving(scoped):original;
   const previousTreeCount=new Uint8Array(4),hadTreeState=createNativeOptionStorage(world).read(world.global6658d0,"Tree 0's OrnamentListSizeKey",previousTreeCount,4,3,0);
-  for(const host of targets)saving.save(host,1);
+  // The save inputs of host in Host::Save's read order (see Reuse above),
+  // for the toys selection holds. With expected: null at the first value
+  // that differs from it.
+  function inputs(host,selection,expected=null){
+   const out=[];let k=0;
+   const put=value=>{if(expected!==null&&expected[k]!==value)return false;out.push(value);k++;return true;};
+   if(!put(text(host.field9)))return null;
+   const n=host.field114;if(!put(n))return null;
+   if(n!==0){const list=host.field110;for(let i=0;i<n;i++){const child=heap.readPointer(list,i*4);if(!put(child))return null;if(!nil(child)){const s=child.execution;if(!put(s.field0)||!put(s.flag1c8))return null;}}}
+   for(const actor of selection){
+    const s=actor.execution,eligible=temporal(actor)?0:s.flag366a,flags=s.field39a8;if(!put(eligible)||!put(flags))return null;
+    if(!(eligible&255)||(flags&0x200))continue;
+    if(!put(text(s.field3896))||!put(text(s.field3696))||!put(s.field399c)||!put(s.field3694))return null;
+    const r=nativePlainHeapRecord(heap,actor,0x140,16);if(!put(r.field0)||!put(r.field8)||!put(r.field4)||!put(r.fieldc))return null;
+    for(const name of NATIVE_HOST_SAVE_PROPERTIES)if(!put(s[name]))return null;
+   }
+   return expected===null||k===expected.length?out:null;
+  }
+  // Targets that may write the same registry value or .lkv file.
+  const writers=new Map(),shared=new Set(),filed=host=>{const name=text(host.field9).replace(/[\\/:*?<>|"]/g,'');return['U'+name.toUpperCase(),'L'+name.toLowerCase()];};
+  if(trusted)for(const host of targets){let keys;try{keys=filed(host);}catch{shared.add(host);continue;}for(const key of keys){const other=writers.get(key);if(other===undefined)writers.set(key,host);else if(other!==host){shared.add(host);shared.add(other);}}}
+  for(const host of targets){
+   const memo=last?.hosts.get(host);
+   if(memo&&!shared.has(host)){let same=null;try{same=inputs(host,memo.selection,memo.inputs);}catch{}if(same!==null){next.hosts.set(host,memo);reused++;continue;}}
+   const selection=[];saving.save(host,1,selection);
+   if(trusted&&!shared.has(host)){let values=null;try{values=inputs(host,selection);}catch{}if(values!==null)next.hosts.set(host,{selection,inputs:values});}
+  }
   const options=createNativeOptionWriting(world);
   for(const picture of pictures){if(picture.physical)options.write(world.global6658d0,picture.physical.key,picture.physical.bytes,1,3);options.write(world.global6658d0,picture.key,picture.bytes,picture.bytes.length,1);}
   for(const clock of clocks)options.write(world.global6658d0,clock.key,clock.bytes,1,3);
@@ -150,7 +201,10 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true}={}){
    // Close starts its native writer at0 instead of appending behind stale data.
    options.write(world.global6658d0,'Tree IDTotal Key',word(-1),4,3);
   }
+  proposed=next;
   return{captured:true,areas,actors};
  }
- return{capture};
+ // The caller's storage transaction committed the last capture.
+ function accept(){if(proposed!==null)accepted=proposed;proposed=null;}
+ return{capture,accept,get reused(){return reused;}};
 }

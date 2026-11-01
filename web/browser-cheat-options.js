@@ -12,6 +12,7 @@ export const BROWSER_CHEAT_CONTROLS=Object.freeze({
  'set-need':'set_need','set-trait':'set_personality','spay':'spay','unspay':'reverse_spay','award-certificate':'award_certificate',
  'revoke-certificate':'revoke_certificate','set-mini-game':'set_mini_game','finish-pregnancy':'finish_pregnancy',
  'speed-up-pregnancy':'speed_up_pregnancy','love':'love','make-pregnant':'make_pregnant',
+ 'retake-picture':'retake_picture','retake-pictures':'retake_pictures',
 });
 export const browserCheatControlKey=action=>'menu.options.cheat_options.'+BROWSER_CHEAT_CONTROLS[action];
 const ARGUMENTS={'set-age':['value'],'grow-up':['value'],'set-need':['need','value'],'set-trait':['trait','value'],'set-mini-game':['game','wins','played'],'speed-up-pregnancy':['seconds'],'love':['partnerId'],'make-pregnant':['partnerId']};
@@ -20,7 +21,7 @@ const ARGUMENTS={'set-age':['value'],'grow-up':['value'],'set-need':['need','val
 export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allowed=()=>true,actionAllowed=()=>true,run,inventory,pets,commit=()=>{}}={}){
  for(const [name,value]of Object.entries({runtimeSnapshot,isBusy,allowed,actionAllowed,run,commit}))if(typeof value!=='function')throw TypeError(`Cheat options requires ${name}.`);
  for(const [name,value]of Object.entries({inventory,pets}))if(typeof value?.snapshot!=='function'||typeof value?.apply!=='function')throw TypeError(`Cheat options requires ${name} controls.`);
- const inventoryActions=new Set(['unlock-toys','unlock-rooms']),petActions=new Set(Object.keys(BROWSER_CHEAT_CONTROLS).filter(action=>!inventoryActions.has(action)));let pending=false;
+ const inventoryActions=new Set(['unlock-toys','unlock-rooms']),allPets=new Set(['retake-pictures']),petActions=new Set(Object.keys(BROWSER_CHEAT_CONTROLS).filter(action=>!inventoryActions.has(action)));let pending=false;
  function ready(){const s=runtimeSnapshot();return s?.state==='initialized'&&s.phase===2;}
  function current(message){
   const active=ready(),result={ready:active,...(!active?{reason:'Start the game before using cheats.'}:{}),inventory:active?inventory.snapshot():null,pets:active?pets.snapshot():[]};
@@ -38,9 +39,9 @@ export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allo
   if(!request||typeof request!=='object'||Array.isArray(request))throw TypeError('Choose a cheat action.');
   const {action}=request,isInventory=inventoryActions.has(action),isPet=petActions.has(action);
   if(!isInventory&&!isPet)throw TypeError('Unknown cheat action.');
-  const keys=isInventory?['action']:['action','petId',...(ARGUMENTS[action]??[])];
+  const keys=isInventory||allPets.has(action)?['action']:['action','petId',...(ARGUMENTS[action]??[])];
   if(Object.keys(request).some(key=>!keys.includes(key)))throw TypeError('Unsupported cheat argument.');
-  if(isPet&&(typeof request.petId!=='string'||!request.petId))throw TypeError('Select a pet first.');
+  if(isPet&&!allPets.has(action)&&(typeof request.petId!=='string'||!request.petId))throw TypeError('Select a pet first.');
   if((action==='set-age'||action==='grow-up')&&(!Number.isFinite(request.value)||!Number.isInteger(request.value)))throw TypeError('Enter a whole-number age / growth value.');
   for(const key of keys.slice(2))if(key==='partnerId'?typeof request.partnerId!=='string'||!request.partnerId:!Number.isInteger(request[key]))throw TypeError(key==='partnerId'?'Select the other pet first.':'Enter whole numbers.');
   // Copy before queuing so changes to the caller's form cannot retarget an action.

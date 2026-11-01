@@ -27,9 +27,9 @@ async function create({buffer,roots,uiConfiguration,storageNamespace,helpMenu,fr
  const voiceFeedback=createBrowserVoiceFeedbackSetting({storage:{getItem:()=>String(feedback!==false),setItem(){}}});voiceFeedback.subscribe(value=>post({k:'voiceFeedback',v:value}));
  // Its fast weather switch (port setting, on by default): the page persists it; the game here applies it.
  const weatherFast=createBrowserWeatherFastSetting({storage:{getItem:()=>String(fast!==false),setItem(){}}});weatherFast.subscribe(value=>post({k:'weatherFast',v:value}));
- const [{createBrowserNativeApplication},payload,petStorage,playsceneStorage]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:progress=>post({k:'progress',v:progress})}),openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage())]);
+ const [{createBrowserNativeApplication},payload,petStorage,playsceneStorage,photoStorage]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:progress=>post({k:'progress',v:progress})}),openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
- application=await createBrowserNativeApplication({uiConfiguration,helpMenu,payload,container,optionStorage,audioContext,petStorage,playsceneStorage,storageNamespace,frameRate,rateOverlay,voiceFeedback,weatherFast,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation}),
+ application=await createBrowserNativeApplication({uiConfiguration,helpMenu,payload,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,storageNamespace,frameRate,rateOverlay,voiceFeedback,weatherFast,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation}),
   viewport:()=>viewport(),
   onFailure:error=>{publishSnapshot();post({k:'failure',e:failure(error)});},
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},

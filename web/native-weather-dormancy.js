@@ -1,4 +1,4 @@
-import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor, nativeByteDataView} from './native-runtime-memory.js';
 import {nativeWeatherParticleKind} from './native-weather-particles.js';
 
 // Port addition (owner-approved deviation, General Options "Fast weather
@@ -115,6 +115,15 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
     row: actor => parked.get(actor)?.row,
     // Scene order's index +3b74 and the ordinal snapshot's +3b94, stored when they change.
     unavailable: actor => parked.get(actor).data.getUint8(0x1c8) !== 0,
+    // A weather particle parked or falling (for hooks outside the weather
+    // modules): its pet, kind, character and basket answers are 0 (its table's
+    // class) and its +68 is its byte +1c8, read here without its record.
+    particle: actor => on && (parked.has(actor) || falling.has(actor)),
+    unavailableByte(actor) { const memory = nativeRuntimeMemoryFor(actor); return memory.bytes(actor)[0x1c8] !== 0; },
+    // Physics collision collection (4a9ac0) passes a weather particle by: it
+    // reads its ordinal, speed and adjective 0 (4 or 5) and links and unlinks
+    // a Case reference that never selects it.
+    collisionless(actor) { if (!on || (!parked.has(actor) && !falling.has(actor))) return false; const memory = nativeRuntimeMemoryFor(actor), b = memory.bytes(actor), a = b.length >= 0x3c84 ? nativeByteDataView(b).getInt32(0x3ac4, true) : -1; return a === 4 || a === 5; },
     place(actor, index) { const d = parked.get(actor).data; if (d.getInt32(0x3b74, true) !== index) d.setInt32(0x3b74, index, true); },
     ordinal(actor, index) { const d = parked.get(actor).data; if (d.getInt32(0x3b94, true) !== index) d.setInt32(0x3b94, index, true); },
     // A publish whose pending region drew (and AfterDrew) every listed actor.

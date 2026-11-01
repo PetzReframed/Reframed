@@ -151,6 +151,27 @@ export function createNativeAreaActivation(world){
    h.releaseStackStorage(raw);
   }catch(e){if(native(e))h.releaseStackStorage(raw);throw e;}
  }
+ //Area::RealCheckForWindowChanges 4aee50..4aefc1 (+6c, from DownloadArea
+ //4b0b60 on WM_WINDOWPOSCHANGED for s_AreaLoc 66a0c8). While 66a138 is set it
+ //only answers true. Otherwise +10/+11 take showCmd 2/3, and a restored window
+ //that was neither before records WINDOWPOS x,y and its +4c-limited cx,cy.
+ //The 4098f0 diagnostic it passes these values to is a release no-op.
+ function checkWindowChanges(area,location,hwnd,message,_wParam,position){
+  if(area!==world.global66a820||hwnd!==shell().field540||message!==0x47)return false;
+  if(!Number.isInteger(world.global66a138))fail('global66a138');if(world.global66a138&255)return true;
+  const h=heap(location),raw=h.registerStackStorage(new Uint8Array(0x34)),v=createNativeHeapRecordViews(h,raw),placement=v.record(8,44),loc=h.bytes(location,0,20),l=new DataView(loc.buffer,loc.byteOffset,20);
+  try{
+   placement.field0=44;call('nativeAreaGetWindowPlacement',hwnd,placement);
+   const show=placement.field8,restored=show===1&&loc[0x10]===0&&loc[0x11]===0;
+   loc[0x10]=Number(show===2);loc[0x11]=Number(show===3);
+   const p=heap(position).bytes(position,0,0x1c),pos=new DataView(p.buffer,p.byteOffset,0x1c),cx=pos.getInt32(0x10,true),cy=pos.getInt32(0x14,true);
+   if(restored&&cx>0&&cy>0){
+    const width=v.record(0,4),height=v.record(4,4);width.field0=cx;height.field0=cy;createNativeAreaInitialization(world).invoke(area,area.field0,0x4c,width,height);
+    const x=pos.getInt32(8,true),y=pos.getInt32(12,true);l.setInt32(0,x,true);l.setInt32(4,y,true);l.setInt32(8,(width.field0+x)|0,true);l.setInt32(12,(height.field0+y)|0,true);
+   }
+   h.releaseStackStorage(raw);return true;
+  }catch(e){if(native(e))h.releaseStackStorage(raw);throw e;}
+ }
  function showWindow(){
   const flags=windowGlobal(0x66a0d8,2);
   const mode=(flags&0xff00)!==0?3:(flags&255)!==0?2:1;
@@ -255,5 +276,5 @@ export function createNativeAreaActivation(world){
    invoke(area,0x80);release(vector.field0);
   }catch(e){if(native(e)){if(predicate!==null)frames.destroyPredicate(predicate);release(vector.field0);}throw e;}
  }
- return {enter,exit,loadBitmaps,finalize,finalizeActor,placeWindow,showWindow,distribute,hostServices:{finalizeNativeAreaScene4ce3a0:finalize,enterNativeArea4aefd0:enter,exitNativeArea4af3c0:exit}};
+ return {enter,exit,loadBitmaps,finalize,finalizeActor,placeWindow,showWindow,checkWindowChanges,distribute,hostServices:{finalizeNativeAreaScene4ce3a0:finalize,enterNativeArea4aefd0:enter,exitNativeArea4af3c0:exit}};
 }
