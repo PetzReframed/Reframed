@@ -1,0 +1,112 @@
+// Reference copy of web/native-world-frame-actor-drawing.js before the outdoor-scene speed pass (2026-11-01); native-outdoor-scenes-fast.test.mjs compares the current module with it.
+import {createNativeKitchenPropPhases} from '../web/native-kitchen-prop-phases.js';
+import {nativeKitchenPropKind} from '../web/native-kitchen-prop-tables.js';
+import {isNativeFootprintTable,createNativeFootprint} from '../web/native-footprint.js';
+import {createNativeHartDrawing} from '../web/native-hart-drawing.js';
+import {NATIVE_HART_TABLES} from '../web/native-hart-construction.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from '../web/native-banner-sprite-construction.js';
+import {createNativeBannerDrawing} from '../web/native-banner-drawing.js';
+import {isNativeCaseTable} from '../web/native-case-construction.js';
+import {createNativeCaseDrawing} from '../web/native-case-drawing.js';
+import {isNativeLairTable} from '../web/native-family-room-lair.js';
+import {createNativeLairPhases} from '../web/native-lair-phases.js';
+import {nativeFamilyRoomToyKind} from '../web/native-family-room-toy-construction.js';
+import {isNativePictureFrameTable} from '../web/native-family-room-picture-frame.js';
+import {createNativeFamilyRoomToyPhases} from '../web/native-family-room-toy-phases.js';
+import {nativeFamilyRoomBackgroundKind} from '../web/native-family-room-background.js';
+import {createNativeFamilyRoomBackgroundPhases} from '../web/native-family-room-background-phases.js';
+import {NATIVE_CURSOR_TABLES} from '../web/native-cursor-construction.js';
+import {createNativeCursorDrawing} from '../web/native-cursor-drawing.js';
+import {nativeWeatherParticleKind} from '../web/native-weather-particles.js';
+import {createNativeWeatherParticleDrawing} from '../web/native-weather-particle-drawing.js';
+import {NATIVE_DOOR_TABLES} from '../web/native-adoption-door.js';
+import {createNativeAdoptionDoorDrawing} from '../web/native-adoption-door-drawing.js';
+import {isNativeAdoptionSpriteTable} from '../web/native-adoption-sprite-construction.js';
+import {createNativeAdoptionSpriteDrawing} from '../web/native-adoption-sprite-drawing.js';
+import {isNativeToyDrawingTable,createNativeToyDrawing} from '../web/native-toy-drawing.js';
+import {nativeAdoptionBackgroundKind} from '../web/native-adoption-background-construction.js';
+import {createNativeAdoptionBackgroundDrawing} from '../web/native-adoption-background-drawing.js';
+import { createNativePetDrawing } from '../web/native-pet-drawing.js';
+import { nativeRuntimeMemoryFor } from '../web/native-runtime-memory.js';
+import { createNativeHeapRecordViews } from '../web/native-actor-storage.js';
+import {createNativeKitchenCabinet,isNativeKitchenCabinetTable} from '../web/native-kitchen-cabinet.js';
+import {nativeEditorOutlineKind} from '../web/native-editor-outline.js';
+import {createNativeEditorObjects} from '../web/native-editor-objects.js';
+
+//48f780..48f99d: union current bounds with dirty-region bounds, clip each draw,
+//then invoke the live actor's completion virtual. Pixel/actor virtuals are real
+//dispatch dependencies; this coordinator does not substitute a rendered actor.
+const nil = value => value === null || value === 0;
+const empty = r => r.field0 === 0 && r.field8 === 0 && r.field4 === 0 && r.fieldc === 0;
+const copy = (a, b) => { a.field0 = b.field0; a.field8 = b.field8; a.field4 = b.field4; a.fieldc = b.fieldc; };
+const equal = (a, b) => a.field0 === b.field0 && a.field4 === b.field4 && a.field8 === b.field8 && a.fieldc === b.fieldc;
+export function createNativeWorldFrameActorDrawing(world) {
+  const fail = name => { throw new Error(`Native world actor drawing requires ${name}.`); };
+  const call = (name, ...args) => {
+    if (typeof world[name] !== 'function') fail(name);
+    const value = world[name].call(world, ...args); if (value?.then) fail(`synchronous ${name}`); return value;
+  };
+  function record(owner, offset, length, pointers = []) {
+    const memory = nativeRuntimeMemoryFor(owner); if (!memory) fail('actual heap storage');
+    const views = createNativeHeapRecordViews(memory, owner);
+    for (const n of pointers) views.pointers.add(offset + n);
+    return views.record(offset, length);
+  }
+  const virtual = (receiver, table, slot, ...args) => world.invokeNativeFramePublicationVirtual === undefined && (slot === 0x74 || slot === 0x50)
+    ? (nativeEditorOutlineKind(table)?createNativeEditorObjects(world):isNativeFootprintTable(table)?createNativeFootprint(world):table===NATIVE_HART_TABLES.root?createNativeHartDrawing(world):table===NATIVE_BANNER_SPRITE_TABLES.root?createNativeBannerDrawing(world):isNativeCaseTable(table)?createNativeCaseDrawing(world):isNativeLairTable(table)?createNativeLairPhases(world):nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)?createNativeFamilyRoomToyPhases(world):nativeFamilyRoomBackgroundKind(table)?createNativeFamilyRoomBackgroundPhases(world):nativeAdoptionBackgroundKind(table)?createNativeAdoptionBackgroundDrawing(world):isNativeAdoptionSpriteTable(table)?createNativeAdoptionSpriteDrawing(world):table===NATIVE_DOOR_TABLES.root?createNativeAdoptionDoorDrawing(world):table===NATIVE_CURSOR_TABLES.root?createNativeCursorDrawing(world):nativeWeatherParticleKind(table)?createNativeWeatherParticleDrawing(world):isNativeKitchenCabinetTable(table)?createNativeKitchenCabinet(world):nativeKitchenPropKind(table)?createNativeKitchenPropPhases(world):isNativeToyDrawingTable(table)?createNativeToyDrawing(world):createNativePetDrawing(world)).invoke(receiver, table, slot, ...args)
+    : call('invokeNativeFramePublicationVirtual', receiver, table, slot, ...args);
+  function count(region) {
+    const delegate = region.field2c;
+    return nil(delegate) ? region.field4 : virtual(delegate, delegate.field0, 8, region.field30);
+  }
+  function at(region, index) {
+    const delegate = region.field2c;
+    return nil(delegate) ? record(region.field0, Math.imul(index, 16), 16) : virtual(delegate, delegate.field0, 0x10, region.field30);
+  }
+  function draw(_renderer, actor, destination, region) {
+    const memory = nativeRuntimeMemoryFor(actor); if (!memory) fail('actual actor backing');
+    const state = record(actor, 0, 0x18c, [0]), bounds = record(actor, 0x140, 16), dirty = record(actor, 0x17c, 16);
+    const scratch = call('getNativeFrameActorDrawingStackBytes', 0x20);
+    if (!(scratch instanceof Uint8Array) || scratch.length !== 0x20) fail('actual32-byte scratch');
+    const stack = memory.registerStackStorage(scratch), combined = record(stack, 0, 16), clipped = record(stack, 16, 16);
+    const paint = clip => virtual(actor, state.field0, 0x74, clip, bounds, destination, 0);
+    try {
+      combined.field0 = combined.field4 = combined.field8 = combined.fieldc = 0;
+      if (!empty(bounds)) copy(combined, bounds);
+      if (!empty(dirty)) {
+        if (empty(combined)) copy(combined, dirty);
+        else {
+          combined.field0 = Math.min(combined.field0, dirty.field0); combined.field4 = Math.min(combined.field4, dirty.field4);
+          combined.field8 = Math.max(combined.field8, dirty.field8); combined.fieldc = Math.max(combined.fieldc, dirty.fieldc);
+        }
+      }
+      // Presentation-only observer (in-between frames): reads pixels and bounds.
+      const motion = world.nativeFrameMotion;
+      motion?.before(actor, destination, combined);
+      if (state.flag13c !== 0) paint(combined);
+      else for (let i = 0; i < count(region); i++) {
+        const r = at(region, i);
+        if (combined.field0 < r.field8 && combined.field4 < r.fieldc && combined.field8 > r.field0 && combined.fieldc > r.field4) {
+          clipped.field0 = Math.max(combined.field0, r.field0); clipped.field4 = Math.max(combined.field4, r.field4);
+          clipped.field8 = Math.min(combined.field8, r.field8); clipped.fieldc = Math.min(combined.fieldc, r.fieldc);
+        } else clipped.field0 = clipped.field4 = clipped.field8 = clipped.fieldc = 0;
+        if (empty(clipped)) continue;
+        if (state.field138 !== 0 || equal(clipped, combined)) { paint(combined); break; }
+        paint(clipped);
+      }
+      motion?.after(actor, destination, combined, bounds);
+      virtual(actor, state.field0, 0x50);
+      memory.releaseStackStorage(stack);
+    } catch (error) {
+      if (Number.isInteger(error?.nativeCode)) memory.releaseStackStorage(stack);
+      throw error;
+    }
+  }
+  // 48d230: +70 draws through +74 with the live +140 rectangle as clip and bounds
+  // (a Host drawing its children, Sprite_Bask Draw 493ac0).
+  function drawChild(actor, destination, flags) {
+    const bounds = record(actor, 0x140, 16), table = record(actor, 0, 4, [0]).field0;
+    return virtual(actor, table, 0x74, bounds, bounds, destination, flags);
+  }
+  return { draw, drawChild, virtual, hostServices: { drawNativeFramePublicationActor: draw } };
+}

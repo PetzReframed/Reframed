@@ -1,7 +1,7 @@
 // Worker side of the page bridge: synchronous proxies of the page roots
 // (container, option storage, viewport, AudioContext), worker canvases and the
 // frame presenter. See browser-native-application-host.js for the page side.
-import {createBrowserRemoteWorkerChannel} from './browser-remote-channel.js';
+import {createBrowserRemoteWorkerChannel,createBrowserRemoteSharedWord} from './browser-remote-channel.js';
 import {createBrowserRemoteWorkerObjects} from './browser-remote-objects.js';
 import {createBrowserWorkerCanvases} from './browser-worker-canvas.js';
 import {createBrowserRemoteAudioContext} from './browser-remote-audio.js';
@@ -22,12 +22,13 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
  let objects=null;
  const channel=createBrowserRemoteWorkerChannel(buffer,{poke:()=>post({k:'poke'}),handle:request=>objects.invoke(request)});
  const canvases=createBrowserWorkerCanvases({send:(canvas,bitmap,motion,frame)=>post({k:'frame',i:objects.handleOf(canvas),b:bitmap,m:motion,f:frame},[bitmap]),sendPoses:(canvas,poses)=>post({k:'poses',i:objects.handleOf(canvas),p:poses})});
- objects=createBrowserRemoteWorkerObjects({call:message=>channel.call(message),canvasFactory:proxy=>canvases.wrap(proxy)});
+ // Queued writes and later() calls left at the end of a task are posted.
+ objects=createBrowserRemoteWorkerObjects({call:message=>channel.call(message),post:message=>channel.post(message),canvasFactory:proxy=>canvases.wrap(proxy)});
  const root=(name,info)=>roots[name]===undefined?undefined:objects.proxy(roots[name],info);
  return {
   objects,
   container:root('container'),optionStorage:roots.optionStorage===undefined?undefined:cachedOptionStorage(root('optionStorage'),roots.view===undefined?null:root('view')),viewport:root('viewport',{f:1}),
-  audioContext:roots.audioContext===undefined?undefined:createBrowserRemoteAudioContext(root('audioContext'),root('audioSound')),
+  audioContext:roots.audioContext===undefined?undefined:createBrowserRemoteAudioContext(root('audioContext'),root('audioSound'),{later:objects.later,state:createBrowserRemoteSharedWord(buffer)}),
   presenter:options=>canvases.presenter(options),
   flush:()=>objects.flush(),
   // A page-dispatched listener or callback runs as one worker task.

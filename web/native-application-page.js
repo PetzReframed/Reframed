@@ -5,10 +5,10 @@ import {nativeUnixTime} from './browser-system-time.js';
 import {loadNativeApplicationPayload} from './native-application-loader.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserRateOverlaySetting,createBrowserRateOverlay} from './browser-rate-overlay.js';
-import {BROWSER_FPS_OVERLAY_CONTROL} from './browser-general-options-extension.js';
+import {BROWSER_FPS_OVERLAY_CONTROL,createBrowserVoiceFeedbackSetting,browserVoiceFeedbackHidden} from './browser-general-options-extension.js';
 import {browserImportPetKeys} from './browser-application-menu-platform.js';
 import {createBrowserHelpViewer} from './browser-help-viewer.js';
-import {createBrowserHelpContentViewer} from './browser-help-content.js';
+import {browserHelpPortTopic,loadBrowserHelpPage} from './browser-help-content.js';
 import {createBrowserOptionsPanels} from './browser-options-panels.js';
 import {resetBrowserGame} from './browser-game-reset.js';
 import {createBrowserPicturePicker} from './browser-picture-picker.js';
@@ -51,8 +51,9 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  copyError.addEventListener('click',async()=>{try{if(typeof view.navigator.clipboard?.writeText!=='function')throw Error('Clipboard unavailable');await view.navigator.clipboard.writeText(errorText.value);copyStatus.textContent='Copied.';}catch{errorDetails.open=true;errorText.focus();errorText.select();copyStatus.textContent='Press Ctrl+C to copy the selected report.';}});
  page.append(viewport,save,closeButton,backUp,restore,fileInput,status,errorPanel);root.replaceChildren(page);
  let started=false;
- const helpViewer=createBrowserHelpViewer({container:workspace,load:async()=>{const r=await view.fetch('/api/native-help');if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();}});
- // Options > Frame Rate (port setting): the player's choice, else PETZ_FPS.
+ // help-menu.json's Help page (help.md) is one more topic of the help window, reread at each opening.
+ const helpPage=helpMenu?.helpPage??null,helpViewer=createBrowserHelpViewer({container:workspace,load:async()=>{const r=await view.fetch('/api/native-help');if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();},portTopic:helpPage&&(async help=>browserHelpPortTopic(await loadBrowserHelpPage(helpPage,(...args)=>view.fetch(...args)).catch(error=>error),help,helpPage))});
+ // Options > General Options > Presentation FPS (port setting): the player's choice, else PETZ_FPS.
  const frameRate=createBrowserFrameRateSetting({storage:view.localStorage,defaultFps:uiConfiguration.fps??20});
  // Options > General Options > FPS / TPS overlay (port setting, off by default): shown over the game area while a game runs.
  const RATE_OVERLAY=BROWSER_FPS_OVERLAY_CONTROL,rateOverlaySetting=createBrowserRateOverlaySetting({storage:view.localStorage});
@@ -60,21 +61,24 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const syncRateOverlay=()=>{if(['playing','stopped'].includes(phase)&&rateOverlaySetting.enabled&&!availability.hidden(RATE_OVERLAY)&&typeof application?.rateCounters==='function')rateOverlay.start();else rateOverlay.stop();};
  rateOverlaySetting.subscribe(syncRateOverlay);
  let phase='idle',application=null,error=null,audio=null,petStorage=null,playsceneStorage=null,storagePromise=null,saving=false,importing=false;
- let optionsPanels=null,helpContent=null;
+ let optionsPanels=null;
  const picturePicker=createBrowserPicturePicker({container:doc.body}),openFilePicker=createBrowserOpenFilePicker({container:doc.body});
  function requestHelpContent(item){
   if(!availability.allowed('menu.help')||!availability.allowed('menu.help.'+item.key)||!availability.allowed('command.'+item.command))return;
-  helpContent??=createBrowserHelpContentViewer({container:viewport,fetchImpl:(...args)=>view.fetch(...args)});
-  void helpContent.open(item);
+  if(item.url)view.open(item.url,'_blank','noopener,noreferrer'); //a url row; the other rows are native actions
  }
  // Options > Voice Commands (port addition, off by default). Its modules load
  // only when the panel opens or the stored option is on (see startVoice).
- // Each heard result sent to the game is shown briefly over the game area.
+ // Each heard result sent to the game is shown briefly over the game area,
+ // unless General Options' voice command feedback switch (port setting, on by
+ // default) is off or hidden; switching it off removes a shown line at once.
  let voice=null,voicePanel=null,voiceFeedback=null;
+ const voiceFeedbackSetting=createBrowserVoiceFeedbackSetting({storage:view.localStorage}),voiceFeedbackShown=()=>voiceFeedbackSetting.enabled&&!browserVoiceFeedbackHidden(availability);
+ voiceFeedbackSetting.subscribe(on=>{if(!on)voiceFeedback?.hide();});
  async function voiceController(){
   if(!voice){const [{createBrowserVoiceCommands},{createBrowserVoicePanel},{createBrowserVoiceFeedback,browserVoiceFeedbackText}]=await Promise.all([import('./browser-voice-capture.js'),import('./browser-voice-panel.js'),import('./browser-voice-feedback.js')]);
    voiceFeedback??=createBrowserVoiceFeedback({container:viewport});
-   voice??=createBrowserVoiceCommands({view,application,onHeard:heard=>voiceFeedback.show(browserVoiceFeedbackText(heard))});voicePanel??=createBrowserVoicePanel({container:viewport,voice});}
+   voice??=createBrowserVoiceCommands({view,application,onHeard:heard=>{if(voiceFeedbackShown())voiceFeedback.show(browserVoiceFeedbackText(heard));}});voicePanel??=createBrowserVoicePanel({container:workspace,voice});}
   return voice;
  }
  const voiceAllowed=()=>availability.allowed('menu.options')&&availability.allowed('menu.options.voice_commands')&&availability.allowed('command.61203');
@@ -85,7 +89,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  function requestOptions(kind){
   if(kind==='voice'){if(phase==='playing'&&!saving&&!importing&&voiceAllowed())void voiceController().then(()=>voicePanel.open()).catch(reason=>view.console.error(reason));return;}
   if(phase!=='playing'||saving||importing||!['debug','sound','cheat'].includes(kind)||!availability.allowed('menu.options')||!availability.allowed('menu.options.'+kind+'_options')||!availability.allowed('command.'+({sound:61200,debug:61201,cheat:61202}[kind])))return;
-  optionsPanels??=createBrowserOptionsPanels({container:viewport,
+  // Options panels open centred in the game area (workspace), as DS_CENTER does for General Options.
+  optionsPanels??=createBrowserOptionsPanels({container:workspace,
    sound:{snapshot:()=>application.soundOptions.snapshot(),apply:value=>application.soundOptions.apply(value)},
    cheats:{snapshot:()=>application.cheatOptions.snapshot(),apply:value=>application.cheatOptions.apply(value)},
    debug:Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>application.debugOptions[name]()])),
@@ -135,7 +140,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!availability.allowed('toolbar.start')||phase!=='idle'||importing)return;phase='loading';start.disabled=true;showProgress('Loading game files…');
   try{
    audio=new view.AudioContext();if(automatic===true){const resume=()=>{if(audio.state==='suspended')void audio.resume();};for(const type of ['pointerdown','keydown'])view.addEventListener(type,resume,{once:true,capture:true});}else await audio.resume();
-   const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:view.localStorage,audioContext:audio,frameRate,rateOverlay:rateOverlaySetting,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
+   const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:view.localStorage,audioContext:audio,frameRate,rateOverlay:rateOverlaySetting,voiceFeedback:voiceFeedbackSetting,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)){await storage();application=await host.createBrowserNativeApplicationWorker({uiConfiguration,...owners});}
    else{const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:loaderProgress}),storage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()).then(value=>playsceneStorage=value)]);
@@ -155,7 +160,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!['playing','stopped'].includes(phase)||saving||importing){if(request){const reason=Error('Native Exit requires an available Application close boundary.');try{request.commands.fail(reason);}catch(error){failed(error);}}return false;}
   const previous=phase;phase='closing';controls();
   try{const closed=await application.close(request);if(!closed){phase=previous;return false;}
-   optionsPanels?.close();helpContent?.close();voicePanel?.close();voice?.dispose();voiceFeedback?.dispose();phase='closed';petStorage?.close();playsceneStorage?.close();await audio.close();status.hidden=false;status.setAttribute('role','status');status.textContent='Game closed.';return true;
+   optionsPanels?.close();voicePanel?.close();voice?.dispose();voiceFeedback?.dispose();phase='closed';petStorage?.close();playsceneStorage?.close();await audio.close();status.hidden=false;status.setAttribute('role','status');status.textContent='Game closed.';return true;
   }catch(reason){failed(reason);return false;}
   finally{controls();}
  }

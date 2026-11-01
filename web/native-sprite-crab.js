@@ -80,6 +80,7 @@ export function createNativeSpriteCrab(world,virtual){
  // for the screen centre. The heading wraps into [-pi, pi], SmoothPolarOffset +2c8 moves it, and
  // a crab whose top lies above the Area's horizon at its centre is moved down onto it (+2c).
  function move(actor,s,d,views){
+  views.pointers.delete(0x24); //the listing's Match is done; its stack bytes now hold a point, which may be negative
   if(s.field3c68===0){hide(actor);return;}
   {const c=(s.field3c68-1)|0;s.field3c68=c>0?c:0;}
   if(d.getUint8(0x3c6d)){if(playedOut(s.field3c24))d.setUint8(0x3c6d,0);if(d.getUint8(0x3c6d))return;}

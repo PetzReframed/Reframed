@@ -15,11 +15,15 @@
 // Paragraph spacing, indents and tab stops are in the file's units (taken as
 // 10 twips: 96/144 px); a tab after a leading bullet picture reaches the first
 // stop, and other tabs are a fixed gap.
+// Port addition: portTopic(help), when given, returns one more topic (the
+// deployment's own help page, browser-help-content.js). Each time the window
+// opens it is reread and listed first in Contents and under its title in the
+// Index; it has no browse sequence.
 const UNIT=96/144,HELP_FILE='petz5.hlp';
-export function createBrowserHelpViewer({container,load}){
+export function createBrowserHelpViewer({container,load,portTopic=null}){
  const doc=container?.ownerDocument;if(!doc||typeof load!=='function')throw Error('Browser help viewer requires a game container and a help loader.');
  const el=(tag,style={},text)=>{const e=doc.createElement(tag);Object.assign(e.style,style);if(text!==undefined)e.textContent=text;return e;};
- let help=null,loading=null,root=null,history=[],current=null,body=null,header=null,topicsPanel=null,buttons={},titleText=null;
+ let help=null,loading=null,root=null,history=[],current=null,body=null,header=null,topicsPanel=null,buttons={},titleText=null,original=null,portIndex=null;
  function build(){
   root=el('section',{position:'absolute',top:'40px',right:'24px',width:'560px',height:'600px',maxWidth:'calc(100% - 48px)',maxHeight:'calc(100% - 60px)',zIndex:'90',display:'flex',flexDirection:'column',background:'ButtonFace',color:'ButtonText',border:'2px solid ButtonShadow',boxShadow:'2px 2px 8px #0006',resize:'both',overflow:'hidden',font:'12px Tahoma, Arial, sans-serif'});
   root.dataset.helpViewer='true';root.setAttribute('role','dialog');root.setAttribute('aria-modal','false');
@@ -119,12 +123,19 @@ export function createBrowserHelpViewer({container,load}){
  function failure(message){if(!root)build();titleText.textContent='Petz 5 Help';root.setAttribute('aria-label','Petz 5 Help');header.style.display='none';topicsPanel.style.display='none';body.replaceChildren(el('p',{},message));for(const b of Object.values(buttons))b.disabled=true;}
  async function open(command){
   help??=await (loading??=Promise.resolve(load()));
+  if(portTopic)await port();
   if(!root)build();
   for(const b of Object.values(buttons))b.disabled=false;
   titleText.textContent=help.title;
   if(command===3||!current){history=[];current=null;show(help.defaultTopic,null,false);}
   if(command===9&&root.dataset.helpOpen!=='true')showTopics('contents');
   root.dataset.helpOpen='true';root.style.display='flex';
+ }
+ async function port(){
+  original??={contents:help.contents,keywords:help.keywords};portIndex??=help.topics.length;
+  const topic=await portTopic(help),keywords=[...original.keywords],at=keywords.findIndex(k=>k.text.localeCompare(topic.title,'en',{sensitivity:'base'})>0);
+  help.topics[portIndex]=topic;help.contents=[{level:1,text:topic.title,topic:portIndex,anchor:null,context:null},...original.contents];
+  keywords.splice(at<0?keywords.length:at,0,{text:topic.title,topics:[portIndex]});help.keywords=keywords;
  }
  function quit(){if(root){root.style.display='none';root.dataset.helpOpen='false';}}
  // WinHelpA's request, as browser-windows-shell-platform.js delivers it.

@@ -79,18 +79,20 @@ def mul_div(value, unit, scale):
     return int((value * unit + scale // 2) // scale)
 
 
-def check_dialog_geometry(page, dialog_id, placed_by_procedure=()):
+def check_dialog_geometry(page, dialog_id, placed_by_procedure=(), banner=0):
     """Assert the shown dialog's classic layout; return a short summary.
 
     placed_by_procedure: True when WM_INITDIALOG resizes the dialog (its client
     area then follows the new window size), or the IDs of controls it moves;
-    those keep the other checks but not the template size or rectangle."""
+    those keep the other checks but not the template size or rectangle.
+    banner: the height of a port box shown between the caption and the client
+    area (browser-intro-dialog-platform.js banner); the window is that much taller."""
     if not os.environ.get('PETZ_GAME_DIR'): return {'skipped': 'PETZ_GAME_DIR names no installation for the template'}
     t, shot = template(dialog_id), page.evaluate(SNAPSHOT, dialog_id)
     style, ex = t['style'], t['ex']
     caption = style & 0xc00000 == 0xc00000
     edge = 2 if ex & 0x200 else 0
-    left, top = 3 + edge, 3 + (19 if caption else 0) + edge
+    left, top = 3 + edge, 3 + (19 if caption else 0) + edge + banner
     width, height = mul_div(t['size'][0], 6, 4), mul_div(t['size'][1], 13, 8)
     o, c = shot['outer'], shot['client']
     problems, resized = [], placed_by_procedure is True

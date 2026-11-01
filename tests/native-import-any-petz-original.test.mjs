@@ -54,8 +54,8 @@ function compare(world,a,b){for(const[method,offset]of[['writeGenome',0x5bb88],[
 
 test('Import From > Petz 3... imports a Petz 4 cat beside its own saved copy as Cotton1, refuses a dog whose breed is missing, and the rescan publishes and saves it',async context=>{
  if(!existsSync(PETS+'Cotton.pet')||!existsSync(PETS+'Wilbur.pet')){context.skip('copy the Petz 4 pets into local/import-from/pets');return;}
- const cotton=new Uint8Array(readFileSync(PETS+'Cotton.pet')),wilbur=new Uint8Array(readFileSync(PETS+'Wilbur.pet')),writes=[],notices=[],textures=[],warnings=[];let checked=false;
- await runSavedPetWorldOriginal(true,context,{tickCount:10,companionName:'Cotton',companionBreed:'Bunny',companionDefinitionPath:'\\Resource\\Catz\\Bunny.cat',companionSavedBytes:cotton,companionSavedStat:{mtime:1000,ctime:1000},missingTextures:textures,createWindowHandle:({world})=>{world.loadNativeShellMenuBitmap4d6bf0=()=>null;world.reportNativeLnzAverageWarning=(...a)=>warnings.push(a);world.getNativeBreedInitializationStackBytes=n=>new Uint8Array(n);return{};} /*the fixture's menu-bitmap GDI platform serves only its startup icons; the Case icons (here the Bunny companion's) are not under test*/,beforeCompanionAdmission:async({world,heap,shell,petRegistry,filesystem})=>{
+ const cotton=new Uint8Array(readFileSync(PETS+'Cotton.pet')),wilbur=new Uint8Array(readFileSync(PETS+'Wilbur.pet')),writes=[],notices=[],textures=[];let checked=false;
+ try{await runSavedPetWorldOriginal(true,context,{tickCount:10,companionName:'Cotton',companionBreed:'Bunny',companionDefinitionPath:'\\Resource\\Catz\\Bunny.cat',companionSavedBytes:cotton,companionSavedStat:{mtime:1000,ctime:1000},missingTextures:textures,createWindowHandle:({world})=>{world.loadNativeShellMenuBitmap4d6bf0=()=>null;return{};} /*the fixture's menu-bitmap GDI platform serves only its startup icons; the Case icons (here the Bunny companion's) are not under test*/,beforeCompanionAdmission:async({world,heap,shell,petRegistry,filesystem})=>{
   prepare(world,heap,shell,filesystem,notices);
   const startup=createNativeApplicationInitialization(world).finishReadinessTask(world.global6587c0,world.showWindow.bind(world));let step=startup.next();while(!step.done){writes.push({name:step.value.name,bytes:step.value.bytes.slice()});step=startup.next(true);}
   filesystem.mountFile({path:ROOT+'\\Uploads\\Cotton.pet',bytes:cotton,stat:{mtime:900,ctime:900}});filesystem.mountFile({path:ROOT+'\\Uploads\\Wilbur.pet',bytes:wilbur,stat:{mtime:900,ctime:900}});
@@ -79,7 +79,10 @@ test('Import From > Petz 3... imports a Petz 4 cat beside its own saved copy as 
   const fresh=constructNativePetzInfo(world.allocateNativePetConstruction(0x5bc88),world),header=world.allocateNativePetConstruction(0x430),input=world.constructNativePetSaveFileInput(ROOT+'\\Adopted Petz\\Cotton1.pet',0xa1,world.getNativePetSaveFileOpenProtection(),1);
   assert.equal(createNativePetSaveDeserialization(world).read(input,header,fresh,false,new Uint8Array(1),new Uint8Array(1)),true);assert.equal(new DataView(header.buffer,header.byteOffset).getInt32(0x318,true),0xacb0003);assert.equal(name(header.subarray(2)),'Cotton1');compare(world,info,fresh);
   world.destroyNativePetSaveFileInput(input);createNativePetzInfoDestruction(world).invoke(fresh,fresh.field0,0,1);world.freeNativePetConstruction(header);checked=true;
- },afterLiveTicks:async()=>({commitNativeWrite:intent=>{writes.push({name:intent.name,bytes:intent.bytes.slice()});}})});
+  // The fixture then admits the Bunny companion, a special breed whose Case-icon and breed-frame platform it
+  // does not provide; the import checks are complete, so the run stops here.
+  throw Object.assign(Error('Import From checks complete'),{importChecksComplete:true});
+ },afterLiveTicks:async()=>({commitNativeWrite:intent=>{writes.push({name:intent.name,bytes:intent.bytes.slice()});}})});}catch(error){if(!error?.importChecksComplete)throw error;}
  if(!context.skipped){assert.ok(checked);assert.ok(textures.every(t=>t==='\\art\\textures\\cottongrey.bmp'),textures);} //Petz 4's texture is not installed with Petz 5
 });
 

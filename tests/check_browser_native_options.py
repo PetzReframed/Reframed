@@ -4,8 +4,9 @@ PETZ_SKIP_PREGAME starts the page in the Adoption Center; the check travels to
 the Family Room through Go To. It opens Options > General Options in the
 original menu bar (WM_COMMAND 0x4e2a -> 4046b0 -> DoGeneralDialog 40a890) and
 requires dialog 128 with its procedure 40b0b0: every check box mirrors its
-ShlGlobals byte, the wallpaper chooser is hidden, the preview frame shows
-bitmap 244 and the world holds still. With real clicks it turns Petz 5 Sounds
+ShlGlobals byte, the wallpaper chooser is hidden, the logo preview frame is
+not shown (port layout; check_browser_classic_panels checks the moved groups)
+and the world holds still. With real clicks it turns Petz 5 Sounds
 On off (which disables its two dependent options), toggles Mouse Holes Closed
 and Weather Effects, chooses Always Night and presses OK. The ShlGlobals bytes,
 the stored options and the Family Room's day/night controller (Area +690,
@@ -50,11 +51,6 @@ DESKTOP = """()=>{"""+EFFECTIVE_STORAGE+r"""for(const[k,value]of values){if(!/:8
  const r=JSON.parse(value),v=r.values.find(v=>v.name==='START IN FULLSCREEN');if(!v)return false;v.bytes=[1];const encoded=JSON.stringify(r);
  if(checkpoint){const row=checkpoint.entries.find(row=>row[0]===k);if(row)row[1]=encoded;else checkpoint.entries.push([k,encoded]);localStorage.setItem(key,JSON.stringify(checkpoint));}
  else localStorage.setItem(k,encoded);return true;}return false;}"""
-# Distinct colours the dialog canvas holds inside a control's rectangle (works for 2D and bitmap canvases).
-PREVIEW = """([dialog,id])=>{const d=document.querySelector(dialog),canvas=d.querySelector('canvas'),node=d.querySelector(`[data-native-control-id="${id}"]`),c=canvas.getBoundingClientRect(),r=node.getBoundingClientRect();
- const copy=document.createElement('canvas');copy.width=canvas.width;copy.height=canvas.height;const g=copy.getContext('2d');g.drawImage(canvas,0,0);
- const x=Math.round((r.left-c.left)*canvas.width/c.width),y=Math.round((r.top-c.top)*canvas.height/c.height),w=Math.round(r.width*canvas.width/c.width),h=Math.round(r.height*canvas.height/c.height);
- const p=g.getImageData(x+3,y+3,Math.max(1,w-6),Math.max(1,h-6)).data,colors=new Set();for(let i=0;i<p.length;i+=4)colors.add((p[i]<<16)|(p[i+1]<<8)|p[i+2]);return colors.size;}"""
 
 
 def control(page, id):
@@ -119,7 +115,9 @@ def run(browser, origin, runtime):
         open_general(page)
         dialog = page.locator(DIALOG)
         out['title'] = dialog.get_attribute('aria-label')
-        out['layout'] = check_dialog_geometry(page, 128)
+        # Port layout: the logo frame 0x405 is hidden and Weather / Day-Night Effects moved up
+        # (browserGeneralOptionsLayout; positions are checked by check_browser_classic_panels).
+        out['layout'] = check_dialog_geometry(page, 128, placed_by_procedure=(0x527, 0x40B, 0x528, 0x4F8, 0x4F9, 0x4FA, 0x4FB, 0x405))
         out['mirrored'] = mirrored(page, before)
         assert all(out['mirrored'].values()), out
         out['hidden'] = {hex(id): control(page, id).is_visible() for id in (0x3FC, 0x3FE, 0x52F)}
@@ -128,8 +126,8 @@ def run(browser, origin, runtime):
         out['desktopModeDisabled'] = control(page, 0x400).is_disabled()
         assert out['desktopModeDisabled'], out
         out['radios'] = {hex(id): checked(page, id) for id in (0x4F8, 0x4F9, 0x4FA, 0x4FB)}
-        out['previewColors'] = page.evaluate(PREVIEW, [DIALOG, 0x405])
-        assert out['previewColors'] > 16, out
+        out['logoShown'] = control(page, 0x405).is_visible()
+        assert not out['logoShown'], out
         out['open'] = native(page, OPTIONS)
         assert out['open']['rows'] == 2 and out['open']['row'] == 1 and out['open']['modal'] == 1, out
         held = tick(); page.wait_for_timeout(1500); out['ticksWhileOpen'] = tick() - held

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserApplicationMenuPlatform} from '../web/browser-application-menu-platform.js';
+import {validateBrowserHelpMenu} from '../web/browser-help-content.js';
 
 function target(){const listeners=new Map();return{listeners,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},fire(type,event={}){for(const fn of [...listeners.get(type)??[]])fn(event);}};}
 function fixture(nativeMenuLoop=false,configuration={}){
@@ -33,11 +34,20 @@ test('Sound, Debug and Cheat panels use page callbacks, close the menu, and hono
  }
 });
 
-test('file-backed Help menu retains stable policy keys when labels change and routes documents separately from native actions',()=>{
- const items=[{key:'help',label:'Edited guide',command:20020,page:'help.md'},{separator:true},{key:'about_area',label:'Room information',command:20025,nativeCommand:20025}];let requests=[];
- const setup=config=>fixture(false,{helpMenu:{version:1,items},uiConfiguration:config,onHelpMenuRequest:item=>requests.push(item)});
- const f=setup({});f.open();let rows=f.panel().children;assert.deepEqual(rows.filter(n=>n.tag==='button').map(n=>n.textContent),['Edited guide','Room information']);rows[0].fire('click');assert.deepEqual(requests,[items[0]]);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,m])=>m===0x111));
+test('file-backed Help menu retains stable policy keys when labels change, runs page rows as their native action and routes links separately',()=>{
+ const menu=validateBrowserHelpMenu({version:1,items:[{key:'help',label:'Edited guide',command:20020,page:'help.md'},{key:'site',label:'Project site',command:61302,url:'https://example.test'},{separator:true},{key:'about_area',label:'Room information',command:20025,nativeCommand:20025}]});let requests=[];
+ const setup=config=>fixture(false,{helpMenu:menu,uiConfiguration:config,onHelpMenuRequest:item=>requests.push(item)});
+ const f=setup({});f.open();let rows=f.panel().children;assert.deepEqual(rows.filter(n=>n.tag==='button').map(n=>n.textContent),['Edited guide','Project site','Room information']);
+ rows[0].fire('click');assert.deepEqual(f.sent.at(-1).slice(1),[0x111,20020,0]);assert.equal(f.panel(),undefined);assert.deepEqual(requests,[]); //the Help page is a topic of the original help window
+ f.open();f.panel().children[1].fire('click');assert.deepEqual(requests,[menu.items[1]]);assert.equal(f.sent.filter(([,m])=>m===0x111).length,1);
  f.open();f.panel().children.at(-1).fire('click');assert.deepEqual(f.sent.at(-1).slice(1),[0x111,20025,0]);
  const hidden=setup({hidden:['menu.help.help']});hidden.open();assert.ok(!hidden.panel().children.some(n=>n.textContent==='Edited guide'));
  const disabled=setup({disabled:['command.20025']});disabled.open();const row=disabled.panel().children.at(-1);assert.equal(row.disabled,true);row.fire('click');assert.ok(!disabled.sent.some(([,m])=>m===0x111));
+});
+
+test('Options has only its own rows: the port Frame Rate submenu is gone (Presentation FPS is in General Options)',async()=>{
+ const menuModule=await import('../web/browser-application-menu-platform.js');assert.equal(menuModule.BROWSER_FRAME_RATE_COMMANDS,undefined);
+ const frameRate={fps:60,set:()=>assert.fail('the menu must not change the frame rate'),subscribe(){}};
+ const f=fixture(false,{frameRate});f.root.children[1].fire('click');const rows=f.panel().children;
+ assert.deepEqual(rows.map(n=>[n.tag,n.textContent]),[['button','Nested']]);assert.ok(!rows.some(n=>n.dataset.uiControl==='menu.options.frame_rate'||n.dataset.portCommand==='frame-rate'));
 });

@@ -122,7 +122,9 @@ export async function createNativeApplicationUiResources({payload,module,memory=
  function update(row,m){const{d,mask}=m;if(mask&1)row.state=d.getUint32(12,true);if(mask&2)row.id=d.getUint32(16,true);if(mask&4){const child=m.ptr(20);if(child!==null&&child!==0)menu(child);row.children=child||null;}if(mask&8){row.checkedBitmap=m.ptr(24);row.uncheckedBitmap=m.ptr(28);}if(mask&32)row.itemData=d.getUint32(32,true);if(mask&16){row.type=d.getUint32(8,true);if(!(row.type&0x900)){const pointer=m.ptr(36);row.text=pointer?ansi(m.heap?m.heap.bytes(pointer):pointer):'';}}row.flags=row.type|row.state|(row.children?16:0);}
  function setMenuItemInfoA(handle,item,byPosition,raw){if(!menus.has(handle))return 0;const row=locate(handle,item,byPosition);if(!row)return 0;update(row,info(raw));return 1;}
  // RemoveMenu: the row leaves the menu; a submenu handle is not destroyed.
- function removeMenu(handle,item,flags){if(!menus.has(handle))return 0;const rows=menu(handle).rows,index=flags&0x400?item:rows.findIndex(row=>row.id===item);if(index<0||index>=rows.length)return 0;rows.splice(index,1);return 1;}
+ // MF_BYCOMMAND also searches the submenus, row by row (the interaction popup 10008690 removes Play Animation Once from Show Bitmap).
+ function removeMenu(handle,item,flags){if(!menus.has(handle))return 0;const rows=menu(handle).rows;if(flags&0x400){if(item<0||item>=rows.length)return 0;rows.splice(item,1);return 1;}
+  for(let i=0;i<rows.length;i++){if(rows[i].id===item){rows.splice(i,1);return 1;}if(rows[i].children&&removeMenu(rows[i].children,item,flags))return 1;}return 0;}
  // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getmenuitemid
  // The command id by position; -1 for a submenu row or a position past the end.
  function getMenuItemID(handle,position){if(!menus.has(handle))return -1;const row=menu(handle).rows[position];return !row||row.children?-1:row.id;}

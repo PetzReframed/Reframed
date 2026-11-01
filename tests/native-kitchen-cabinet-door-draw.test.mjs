@@ -10,7 +10,8 @@ import {createNativeAlpoDrawPoint} from '../web/native-alpo-draw-point.js';
 import {NATIVE_KITCHEN_RESOURCE_INVENTORY} from '../web/native-kitchen-resource-inventory.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
 import {nativeFamilyRoomToyTables} from '../web/native-family-room-toy-construction.js';
-import {nativePictureFrameTables} from '../web/native-family-room-picture-frame.js';
+import {createNativeFamilyRoomPictureFrame} from '../web/native-family-room-picture-frame.js';
+import {createNativePictureFrameBitmap} from '../web/native-picture-frame-bitmap.js';
 // Original-game fix (bug-fixes.md): Sprite_Cabn::Draw 4e05b0 paints the open
 // cabinet's DoorA frame (interior and open door in one picture), then each
 // stored toy's AwayA frame (ToySprite::DrawAwayFrameTo 4ebd50) over it, and the
@@ -30,11 +31,11 @@ const TOYS={'Candy Hearts':'TBOX_H1_AWAY','Green Picture Frame':'PICT_D2_AWAY'},
 for(const [name,away] of Object.entries(TOYS))add(NODE+name+'.toy',row(name),[away]);
 const ints=(heap,p,o,n)=>{const b=heap.bytes(p),d=new DataView(b.buffer,b.byteOffset,b.length);return Array.from({length:n},(_,i)=>d.getInt32(o+i*4,true));};
 function fixture(){
- const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),shell={flag18:0,field38:'',field518:{},field528:[],field52c:0,field51c:[],field520:0};
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),fills=[],shell={flag2d:1,flag18:0,field38:'',field518:{},field528:[],field52c:0,field51c:[],field520:0};
  const world={...heap.hostServices,getNativeKitchenCabinetStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeFilmstripStackBytes:n=>new Uint8Array(n).fill(0xcc),
   mapNativeLoadInfoId:n=>n,getRawMemoryErrorState:()=>({code:0,parameter:'',previousCode:0}),updateInitGasGuage(){},nextRandom:()=>0,
   findResource:(_m,name)=>{const key=String(name).toUpperCase().replace(/^.*\\/,'').replace(/\.SPR$/,'');return resources[key]?{bytes:resources[key]}:null;},sizeofResource:(_,r)=>r.bytes.length,loadResource:(_,r)=>r,lockResource:r=>r.bytes,freeResource(){},
-  global6658d0:{},global66a810:{},global66a088:{fieldc:null},global66a098:{fieldc:null},getShlGlobals:()=>shell,
+  global6658d0:{},global66a810:{field4c:null,field50:0},global66a094:null,global66a088:{fieldc:null},global66a098:{fieldc:null},getShlGlobals:()=>shell,getNativePictureFrameBitmapStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),
   initNativeKitchenCabinetAlpo4a6e00:(a,info)=>{a.execution.field3694=info.field0;},loadNativeKitchenCabinetSounds(){},addNativeKitchenCabinetAlpo4cdca0(){},
   readNativeShellOption477e40:(_o,_n,out)=>new DataView(out.buffer,out.byteOffset,4).setInt32(0,2,true),
   initNativeKitchenCabinetHost4c0790:(host,type,enabled,count)=>{host.flag109=enabled;host.flag8=1;host.field10c=type;host.field114=count;host.field110=world.allocateNativePetConstruction(count*4);heap.bytes(host.field110).fill(0);},
@@ -43,13 +44,23 @@ function fixture(){
  world.drawNativeKitchenCabinetAlpo4ac7e0=(actor,_clip,_bounds,port)=>{const s=actor.execution,r=ints(heap,actor,0x140,4),rect={field0:r[0],field4:r[1],field8:r[2],fieldc:r[3]};createNativeTextureDrawing(world).draw(s.field3c24,(s.field3c24.field112<<16)>>16,port,rect,rect,0xfd);};
  world.invokeNativeToyCasePlacementVirtual=(toy,_t,slot,...a)=>slot===0x2c?createNativeAlpoDrawPoint(toy,world).setDrawRect(...a):undefined;
  const palette=Uint8Array.from({length:1024},(_,i)=>i%4===3?0:(i*37+11)&255);world.getNativeBitmapDibPalette=()=>palette;world.getPaletteEntries=()=>0;world.nativeTextureSpritePalette=palette;
- initializeNativeFilmstripCache(world,heap);return{heap,world};}
+ // Surface fill 43f230 is a GDI FillRect with the palette colour of the index; it paints 0x282828 here.
+ world.fillNativeSurface43f230=(port,r,index)=>{fills.push([r.field0,r.field4,r.field8,r.fieldc,index]);const b=heap.bytes(heap.readPointer(port,0x94));for(let y=Math.max(r.field4,0);y<Math.min(r.fieldc,H);y++)for(let x=Math.max(r.field0,0);x<Math.min(r.field8,W);x++)b.set([0x28,0x28,0x28],(H-y-1)*W*3+x*3);};
+ initializeNativeFilmstripCache(world,heap);return{heap,world,fills};}
 function cabinet(f,letter,index){
  const raw=f.world.allocateNativePetConstruction(0x3cd4);f.heap.bytes(raw).fill(0);const api=createNativeKitchenCabinet(f.world),actor=api.construct(raw,{container:'Area/Kitchen.env',sha256:NATIVE_KITCHEN_MODULE_SHA256});
  api.initialize(actor,5000+index,`Kitchen_Cabinet ${letter}`,index,null,`\\Art\\Sprites\\Area\\Kitchen\\Kitchen_Cabinet${letter}.spr`,2,2,'\\x.txt');actor.execution.field353c=2;return{api,actor,s:actor.execution};}
+// A picture frame is the real Sprite_Pict (0x402c) with a 20x14 picture at +3d7c: its +2d4 4a0080
+// draws the away frame, fills a 33x25 rect centred on it with index 40 (the GDI fill stands in
+// below) and scales the picture into that rect.
+const PICTURE=0x995511;
 function toy(f,name){
+ const module={container:row(name).container,sha256:row(name).sha256};
+ if(name.endsWith('Picture Frame')){const t=createNativeFamilyRoomPictureFrame(f.world).construct(f.world.allocateNativePetConstruction(0x402c),module),s=t.execution,pictures=createNativePictureFrameBitmap(f.world);
+  pictures.createBitmap(s.field3d7c,20,14,24);const p=s.field3d7c.field11c.fieldc;for(let i=0;i<p.length;i+=3)p.set([PICTURE&255,PICTURE>>8&255,PICTURE>>16],i);
+  const films=createNativeFilmstripLoading(f.world),strip=films.construct(f.world.allocateNativePetConstruction(0x150),null);films.load(strip,'\\Art\\Sprites\\Toyz\\'+TOYS[name]+'.spr');s.field3c60=strip;return t;}
  const t=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x3c84),'alpo'),s=t.execution;f.heap.bytes(t).fill(0);
- const module={container:row(name).container,sha256:row(name).sha256};s.field0=(name.endsWith('Picture Frame')?nativePictureFrameTables(module):nativeFamilyRoomToyTables(module)).root;
+ s.field0=nativeFamilyRoomToyTables(module).root;
  const films=createNativeFilmstripLoading(f.world),strip=films.construct(f.world.allocateNativePetConstruction(0x150),null);films.load(strip,'\\Art\\Sprites\\Toyz\\'+TOYS[name]+'.spr');s.field3c60=strip;return t;}
 function surface(f){
  const port=f.world.allocateNativePetConstruction(0xac),v=createNativeHeapRecordViews(f.heap,port);f.heap.bytes(port).fill(0);v.pointers.add(0);v.pointers.add(0x94);const r=v.record(0,0xac);
@@ -75,6 +86,8 @@ for(const [name,label,letter,index,cell,doorLeft] of CASES){
    reached.push(door.length);covered.push(door.filter(([x,y])=>pixel(full.bytes,x,y)!==pixel(empty.bytes,x,y)).length);
    let shown=0;for(let y=full.rect[1];y<full.rect[3];y++)for(let x=full.rect[0];x<full.rect[2];x++)if(pixel(full.bytes,x,y)!==pixel(empty.bytes,x,y))shown++;
    assert.ok(shown>500,`the ${name} is still drawn inside the cabinet (${shown} pixels, offset ${jitter})`);
+   if(name.endsWith('Picture Frame')){const r=full.rect,cx=Math.trunc((r[0]+r[2])/2),cy=Math.trunc((r[1]+r[3])/2),fill=[cx-16,cy-12,cx+17,cy+13,40];assert.deepEqual(full.f.fills,[fill]);
+    let picture=0;for(let y=fill[1];y<fill[3];y++)for(let x=fill[0];x<fill[2];x++)if(pixel(full.bytes,x,y)===PICTURE)picture++;assert.ok(picture>300,`the picture is drawn into its rect (${picture} pixels)`);}
    assert.equal(full.f.heap.stackDiagnostics().frames,0);
   }
   assert.ok(reached.filter(n=>n>0).length>=3,`the ${name}'s rect reaches the door at most offsets (${reached})`);

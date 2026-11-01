@@ -115,11 +115,14 @@ test('exit through KillTempAlpo saves the state with the default1000ca80; custom
  const g=fixture();g.area.fielddd4=22;g.api.saveState(g.area);assert.equal(g.stored.size,0);
 });
 
-test('object rows without recovered classes stay explicit boundaries when read',()=>{
- const f=fixture();save(f,'Rows');const path='C:\\Petz\\Resource\\Area\\Rows.env',input=f.fs.hostServices.constructNativePetSaveFileInput(ansi(path),0xa1,f.fs.hostServices.getNativePetSaveFileOpenProtection(),1),bytes=input.copyOriginal();f.fs.hostServices.destroyNativePetSaveFileInput(input);
- // Six object counts, four sound-name counts, +d74, the bitmap flag and "done" end the file: one +d30
- // (interaction) row; ledges (+cf4), mouseholes (+d00) and both kinds of area (+d0c, +d18) are read.
- new DataView(bytes.buffer).setInt32(bytes.length-(24+16+16+1+8)+16,1,true);
+test('an interaction row (+d30) is rebuilt by 10008190 out of the scene and read by its +314 (10008840)',()=>{
+ const f=fixture();save(f,'Rows');const path='C:\\Petz\\Resource\\Area\\Rows.env',input=f.fs.hostServices.constructNativePetSaveFileInput(ansi(path),0xa1,f.fs.hostServices.getNativePetSaveFileOpenProtection(),1),saved=input.copyOriginal();f.fs.hostServices.destroyNativePetSaveFileInput(input);
+ Object.assign(f.world,{getNativeEditorObjectsStackBytes:(_a,n)=>new Uint8Array(n),mapNativeLoadInfoId:n=>n,global66a098:{fieldc:null},getScriptCallbackGlobals:()=>({field4fc:3,field378:0,flag2b:0}),getAlpoInitializationRegistry:()=>({actors:[],count:0}),global66a85c:null,global66a860:0,global66a810:{field4:{fieldc:null},field34:null,field38:0,field4c:null,field50:0,field54:0}});
+ // Six object counts, four sound-name counts, +d74, the bitmap flag and "done" end the file: one +d30 row after its count.
+ const row=[],int=n=>{const b=Buffer.alloc(4);b.writeInt32LE(n);row.push(...b);};int(5);for(const [x,y]of[[30,40],[130,40],[130,90],[30,90],[30,40]]){int(x);int(y);}row.push(1);int(-2);int(1);int(8);row.push(...Buffer.from('Bell.wav','latin1'));int(1);row.push(0);
+ const at=saved.length-(24+16+16+1+8)+20;new DataView(saved.buffer).setInt32(at-4,1,true);const bytes=Uint8Array.from([...saved.subarray(0,at),...row,...saved.subarray(at)]);
  const out=f.world.constructNativeEditorFileOutput(ansi(path),0x82,f.world.getNativePetSaveFileOpenProtection(),1);f.world.writeNativeEditorFileOutput(out,bytes,bytes.length);f.world.closeNativeEditorFileOutput(out);f.world.destroyNativeEditorFileOutput(out);
- f.set(0xdbc,'Rows');assert.throws(()=>f.api.open(f.area,0),/readNativeEditorSceneObject1000d910/);
+ f.set(0xdbc,'Rows');f.api.open(f.area,0);const h=f.heap,i32=(p,o)=>new DataView(h.bytes(p).buffer,h.bytes(p).byteOffset).getInt32(o,true);assert.equal(i32(f.area,0xd34),1);
+ const o=h.readPointer(h.readPointer(f.area,0xd30),0),pts=h.readPointer(o,0x3c64);assert.equal(h.bytes(o).length,0x3cec);assert.deepEqual(Array.from({length:i32(o,0x3c68)},(_,i)=>[i32(pts,i*8),i32(pts,i*8+4)]),[[30,40],[130,40],[130,90],[30,90],[30,40]]);
+ assert.deepEqual([h.bytes(o)[0x3cb4],i32(o,0x3cd8),i32(o,0x3cd0),i32(o,0x3cc4),h.readPointer(o,0x3cc8)],[1,-2,1,1,null]);assert.equal(text(h.bytes(h.readPointer(h.readPointer(o,0x3ccc),0))),'Bell.wav');
 });

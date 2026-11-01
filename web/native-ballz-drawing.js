@@ -1,12 +1,4 @@
 import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
-import {isNativeBreedVtable} from './native-breed-startup-values.js';
-import {createNativePetDrawing} from './native-pet-drawing.js';
-import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
-import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.js';
-import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
-import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
-import {createNativeToyDrawing} from './native-toy-drawing.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeBallzWhiskers} from './native-ballz-whiskers.js';
 import {createNativeBallzIris} from './native-ballz-iris.js';
 import {createNativeBallzPaint} from './native-ballz-paint.js';
@@ -23,6 +15,7 @@ import {invokeNativeFramePublicationVirtual} from './native-surface-virtuals.js'
 import {createNativeSurfaceBlit} from './native-surface-blit.js';
 import {NATIVE_HEAD_FLAGS} from './native-base-ball-sizes.js';
 import {createNativeBallzDrawKernel,drawNativeBallzKernelLoop} from './native-ballz-draw-kernel.js';
+import {createNativeWorldFrameActorDrawing,isNativeFrameActorTable} from './native-world-frame-actor-drawing.js';
 //459140..459812: complete Ballz drawing coordinator. Inner raster, iris,
 //Recovered line and clipping bodies compose the shared surface and frame owners.
 //Only temporary CONSTRUCTION has native unwind ownership; later draw failures
@@ -37,6 +30,7 @@ export function createNativeBallzDrawing(world){
  const i=(p,o)=>data(p).getInt32(o,true), w=(p,o)=>data(p).getInt16(o,true), b=(p,o)=>data(p).getUint8(o);
  const ptr=(p,o)=>nativeRuntimeMemoryFor(p).readPointer(p,o);
  const set=(p,o,v)=>data(p).setInt32(o,v,true);
+ let frameActors;
  const resource=(state,index)=>{
   const retained=ptr(state,0xe4);if(index>=i(retained,4))return null;
   const rows=ptr(retained,0),heap=nativeRuntimeMemoryFor(rows),owner=heap.owner(rows);
@@ -44,7 +38,10 @@ export function createNativeBallzDrawing(world){
   // Index from that address within the allocation, preserving interior offsets.
   return heap.readPointer(owner,heap.bytes(rows).byteOffset-owner.byteOffset+index*16+12);
  };
- const invoke=(actor,p,slot,...args)=>{const table=ptr(p,0);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0&&table?.address===0x5aa34c)return createNativeSurfaceDestruction(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&['xmastree','xmasbox','xmasornament','xmaslight','paintcan','paintbrush','easterbasket','easteregg','menorah','wwfind','flute','brush','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','bowl','hotc','spra','mist','musicbox','seed','wcan','bfly','danc','ppom'].includes(nativeFamilyRoomToyKind(table)))return createNativeFamilyRoomToyPhases(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&(nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))||table===NATIVE_MOUSE_SPRITE_TABLES.root)){const heap=nativeRuntimeMemoryFor(p),owner=heap.owner(p),rect=createNativeHeapRecordViews(heap,owner).record(heap.bytes(p).byteOffset-heap.bytes(owner).byteOffset+0x140,16);return createNativeToyDrawing(world).invoke(p,table,0x74,rect,rect,...args);}/*a held ball, chew, disc, doll, Plush, EdibleSprite, Auto-Rolling Ball or caught Mouse (5b7124 +70): DrawStacked 48d230, then its +74 (Mouse 4cbdc0)*/if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return createNativePetDrawing(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined)fail('invokeNativeBallzDrawingVirtual for '+(table?.module?.container??'EXE')+' table '+Number(table?.rva??table?.address??0).toString(16)+' slot '+Number(slot).toString(16)+' owner '+nativeRuntimeMemoryFor(p).token(p));return call('invokeNativeBallzDrawingVirtual',actor,p,table,slot,...args);};
+ //XSprite::DrawStacked 48d230 is +70 of every AlpoSprite class in Petz 5.exe and the Resource modules
+ //(a held toy, garment, caught Mouse or carried pet): +74(this+140, this+140, port, flags) through the
+ //sprite +74 dispatch the world frame draws with (tests/test_native_held_sprite_drawing.py).
+ const invoke=(actor,p,slot,...args)=>{const table=ptr(p,0);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0&&table?.address===0x5aa34c)return createNativeSurfaceDestruction(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&isNativeFrameActorTable(table)){const heap=nativeRuntimeMemoryFor(p),owner=heap.owner(p),rect=createNativeHeapRecordViews(heap,owner).record(heap.bytes(p).byteOffset-heap.bytes(owner).byteOffset+0x140,16);return (frameActors??=createNativeWorldFrameActorDrawing(world)).virtual(p,table,0x74,rect,rect,...args);}if(world.invokeNativeBallzDrawingVirtual===undefined)fail('invokeNativeBallzDrawingVirtual for '+(table?.module?.container??'EXE')+' table '+Number(table?.rva??table?.address??0).toString(16)+' slot '+Number(slot).toString(16)+' owner '+nativeRuntimeMemoryFor(p).token(p));return call('invokeNativeBallzDrawingVirtual',actor,p,table,slot,...args);};
  function allocate(n){const p=call('allocateNativePetConstruction',n);if(!nil(p)){bytes(p).fill(0);return p;}const s=call('getRawMemoryErrorState');s.parameter=String(n);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native Ballz drawing allocation failure'),{nativeCode:s.code});}
  const geometry=createNativeHeapFrameGeometry(world).hostServices;
  const scoped=new Proxy(world,{get(t,k){return geometry[k]??Reflect.get(t,k,t);}});

@@ -5,7 +5,7 @@ import {BROWSER_SOUND_CHANNELS} from '../web/browser-sound-options.js';
 const categoryDefaults=Object.fromEntries(BROWSER_SOUND_CHANNELS.map(({key})=>[key,100]));
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function dom(){
- const doc={activeElement:null,defaultView:{navigator:{clipboard:{writeText:async()=>{}}}}};
+ const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{navigator:{clipboard:{writeText:async()=>{}}},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
  doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,checked:false,tabIndex:0,value:'',textContent:'',parentElement:null,
   setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},appendChild(child){child.parentElement=this;this.children.push(child);return child;},remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(c=>c!==this);this.parentElement=null;},
   get isConnected(){return this===doc.root||Boolean(this.parentElement?.isConnected);},addEventListener(type,fn){if(!this.listeners.has(type))this.listeners.set(type,[]);this.listeners.get(type).push(fn);},
@@ -64,7 +64,7 @@ test('Failures stay local, failed Sound read cannot Apply, and denied clipboard 
 });
 
 test('Escape restores focus and Tab is contained without sending gameplay events',async()=>{
- const f=fixture();await f.api.open('sound');const panel=f.overlay(),dialog=panel.children.find(e=>e.getAttribute('role')==='dialog'),first=f.all()[0],last=f.all().at(-1);last.focus();const tab=panel.fire('keydown',{key:'Tab'});assert.equal(tab.prevented,true);assert.equal(tab.stopped,true);assert.equal(f.doc.activeElement,first);
+ const f=fixture();await f.api.open('sound');const panel=f.overlay(),dialog=panel.children.find(e=>e.getAttribute('role')==='dialog'),first=f.all().find(e=>e.tabIndex!==-1),last=f.all().at(-1);last.focus();const tab=panel.fire('keydown',{key:'Tab'});assert.equal(tab.prevented,true);assert.equal(tab.stopped,true);assert.equal(f.doc.activeElement,first);
  first.focus();panel.fire('keydown',{key:'Tab',shiftKey:true});assert.equal(f.doc.activeElement,last);const pointer=panel.fire('pointerdown');assert.equal(pointer.stopped,true);panel.fire('keydown',{key:'Escape'});assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);assert.deepEqual(f.calls,[]);f.api.dispose();
 });
 
@@ -118,4 +118,18 @@ test('Cheat travel unlock is disabled when every supported room is already avail
 test('Cheat inventory readiness disables unlock controls and explains the unavailable native Case',async()=>{
  const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{ready:false,reason:'The native toy Case is not ready.',toys:{available:0,total:0},rooms:{available:17,total:17}}});await f.api.open('cheat');assert.equal(f.button('Unlock supported toys').disabled,true);assert.equal(f.button('Unlock travel rooms').disabled,true);
  const inventory=f.overlay().children[0].children[1].children.find(e=>e.tag==='fieldset');assert.ok(inventory.children.some(e=>e.textContent==='The native toy Case is not ready.'));f.button('Unlock supported toys').fire('click');assert.deepEqual(f.calls,[]);f.api.dispose();
+});
+
+test('every panel is a classic dialog like General Options: frame, caption with close button, dialog font and classic controls',async()=>{
+ for(const kind of ['sound','debug','cheat']){
+  const f=fixture();await f.api.open(kind);const dialog=f.overlay().children.find(e=>e.getAttribute('role')==='dialog'),[caption,body]=dialog.children;
+  assert.equal(dialog.className,'nd-window nd-frame3');assert.equal(dialog.style.padding,'3px');assert.match(dialog.style.font,/^400 11px "MS Sans Serif","Microsoft Sans Serif"/);assert.equal(dialog.style.letterSpacing,'-0.25px');
+  assert.equal(caption.className,'nd-caption nd-has-close');assert.equal(caption.textContent,{sound:'Sound Options',debug:'Debug Options',cheat:'Cheat Options'}[kind]);
+  const close=caption.children[0];assert.equal(close.className,'nd-close');assert.equal(close.tabIndex,-1);assert.equal(close.getAttribute('aria-label'),'Close window');
+  assert.equal(f.overlay().style.background,'transparent');assert.equal(f.overlay().style.position,'absolute','centred in its container, the game area');
+  const all=f.all();assert.ok(all.filter(e=>e.tag==='button'&&e!==close).every(e=>e.className==='nd-push'&&e.style.height==='23px'&&e.style.minWidth==='75px'));
+  assert.ok(all.filter(e=>e.tag==='select').every(e=>e.className==='nd-combo'));assert.ok(all.filter(e=>e.tag==='textarea').every(e=>e.className==='nd-edit nd-sunken nd-scroll'));
+  assert.equal(f.doc.adoptedStyleSheets.length,1,'the shared classic dialog sheet');assert.match(f.doc.adoptedStyleSheets[0].text,/select\.nd-combo/);
+  close.fire('click');assert.equal(f.overlay(),undefined,'the caption close button closes the panel');assert.equal(f.doc.activeElement,f.prior);
+ }
 });

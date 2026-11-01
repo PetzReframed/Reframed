@@ -109,9 +109,11 @@ export function createNativeMrBonez(world){
    if(!(s.flag4281&255)&&idle(s.field42bc)&&!(s.flag4280&255))s.flag4280=1;
    if(idle(s.field42bc)&&(s.flag4280&255))s.flag4281=1;
    if(s.flag4281&255)s.field3c6c=1;return;
-  case 1:{ //58ddc0: a new sequence of round+1 colours (rand>>2)%5, no colour twice in a row
+  case 1:{ //58ddc0: a new sequence of round+1 colours, no colour twice in a row
+   // Intentional fix of an original bug: 58ddf5 and 58de16 divide by 5, so Yellow (tile 5) is
+   // never shown. Both draws here use %6 (the same rand call each), so all six tiles take part.
    const count=(s.field4288+1)|0;s.field4290=0;
-   for(let i=0;i<count;i++){let colour=(random()>>2)%5;if(s.field4290>0)while(colour===at(s,0x428c,s.field4290-1))colour=(random()>>2)%5;push(s,0x428c,colour);}
+   for(let i=0;i<count;i++){let colour=(random()>>2)%6;if(s.field4290>0)while(colour===at(s,0x428c,s.field4290-1))colour=(random()>>2)%6;push(s,0x428c,colour);}
    s.field42d8=0;s.field3c6c=2;s.flag4282=0;return;}
   case 2:return frame(actor,0x10,f=>{ //58df00: each colour lit for +4284 local-clock seconds
    if(s.flag4282&255){s.field3c6c=3;return;}

@@ -115,6 +115,8 @@ export function createNativeEditorDialog(world){
   if(!nil(lParam)&&id===0x4df){createNativeEditorObjects(world).newMousehole(area);return;}
   // 168e9 row 0x4ec: New Path (Sprite_Path 10005820), on any page.
   if(!nil(lParam)&&id===0x4ec){createNativeEditorObjects(world).newPath(area);return;}
+  // 16923 row 0x4f3: New Interaction (Sprite_Interaction 10008190), on any page.
+  if(!nil(lParam)&&id===0x4f3){createNativeEditorObjects(world).newInteraction(area);return;}
   if(!nil(lParam)&&id===0x4d4){createNativeEditorAreaState(world).clearObjects(area,0);return;}
   // 16613 tests only LOWORD: the name/description (0x4f5, table 16f60 row 9)
   // and author (0x4bb) edits' notifications such as EN_CHANGE reach 16e4d.

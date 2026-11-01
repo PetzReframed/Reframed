@@ -2,6 +2,7 @@
 // The default scope preserves pets; all-pets deletion requires the all scope.
 import {BROWSER_FRAME_RATE_KEY} from './browser-frame-rate-setting.js';
 import {BROWSER_RATE_OVERLAY_KEY} from './browser-rate-overlay.js';
+import {BROWSER_VOICE_FEEDBACK_KEY} from './browser-general-options-extension.js';
 export async function resetBrowserGame({scope='rooms',storage,indexedDB=globalThis.indexedDB,close,reload,namespace='petz-native.application.v1'}){
  if(!['rooms','all'].includes(scope))throw Error('Choose what to reset.');
  if(!await close())return false;
@@ -15,7 +16,7 @@ export async function resetBrowserGame({scope='rooms',storage,indexedDB=globalTh
  const keys=[];
  for(let i=0;i<storage.length;i++){
   const key=storage.key(i);
-  if(key?.startsWith(namespace+':')||key?.startsWith(namespace+'-files:')||key===BROWSER_FRAME_RATE_KEY||key===BROWSER_RATE_OVERLAY_KEY)keys.push(key);
+  if(key?.startsWith(namespace+':')||key?.startsWith(namespace+'-files:')||key===BROWSER_FRAME_RATE_KEY||key===BROWSER_RATE_OVERLAY_KEY||key===BROWSER_VOICE_FEEDBACK_KEY)keys.push(key);
  }
  for(const key of keys)storage.removeItem(key);
  reload();return true;

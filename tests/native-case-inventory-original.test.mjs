@@ -24,6 +24,7 @@ import {createNativeModuleUnloading} from '../web/native-module-unloading.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {createNativeBannerSpriteConstruction} from '../web/native-banner-sprite-construction.js';
 import {createNativeAlpoIdAllocation} from '../web/native-alpo-id-allocation.js';
+import {createNativeCaseHostAdd} from '../web/native-case-host-add.js';
 
 const productionStackNames=[...readFileSync(new URL('../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
@@ -232,23 +233,32 @@ test('Auto-Rolling Ball comes out of the Case and rolls by itself in the Family 
 // its row adds the crab to the Case Host first; ToySprite::Added (4ebdb0) refreshes
 // (4a7f70) and the Case FixRects (4e26c0) asks every Case child for +2cc
 // (4ebbe0), whose GetCommentIndex (435010) reads the missing strip's +148: the
-// original's access violation. The port skips the away placement of a toy with
-// no away strip (bug-fixes.md), and the crab comes out on the cursor.
-test('a Hermit Crab put into the Case comes back out of its row onto the cursor',context=>runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,afterLiveTicks:async live=>{
- const {world,heap,libraries,area}=live,{scene,cursor,frame,mouse,registry,starters,s,cell,press,rows}=await caseWorld(live);
+// original's access violation. The port refuses the crab at the Case (bug-fixes.md):
+// dropped on it or handed to Case Host +14 it stays in the room, as a balloon does.
+// A crab row from an older save still comes out onto the cursor.
+test('a Hermit Crab is refused by the Case and an old crab row still comes out onto the cursor',context=>runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,afterLiveTicks:async live=>{
+ const {world,heap,libraries,area}=live,{scene,cursor,frame,mouse,registry,starters,s,cell,press,rows,caseActor}=await caseWorld(live);
  // The crab is a ball-module class; route its download cast to the starter factory as production does.
  {const starterFactory=createNativeStarterToyFactory(world,heap),prior=world.castNativeHostToyDownload;world.castNativeHostToyDownload=(value,...rest)=>nativeAdoptionBallKind(value?.execution?.field0)?starterFactory.castDownload(value,...rest):prior(value,...rest);}
  for(const module of starters.modules.filter(m=>m.container==='Toyz/Hermit Crab.toy')){const path=toyPath(module.container);if(!registry.findPath(2,path,0))registry.getToyLoadInfo(module,path,libraries.clone(createBorrowedNativeResourceLibrary([module])));}
  const crab=createNativeHostToyInitialization(world).initialize(area,ansi('Hermit Crab'),0,{field0:320,field4:400});
  assert.equal(nativeAdoptionBallKind(crab.execution.field0),'crab');assert.equal(crab.execution.field3c60,null,'Sprite_Crab has no away strip');
- assert.equal(crab.execution.field39a8&2,2,'its LoadInfo lets the Case take it');
+ assert.equal(crab.execution.field39a8&2,2,'its LoadInfo flags would let the Case take it');
  createNativeToyUpdateVirtuals(world)(crab,crab.execution.field0,0x220,cursor,0);
  const count=s.field3dcc,[x,y]=cell(0);mouse(x,y,1,0);frame();mouse(x,y,0,1);frame();mouse(x,y,0,0);frame();
- assert.ok(!scene().includes(crab),'the crab goes into the Case');assert.equal(rows().at(-1),'\\Resource\\Toyz\\Hermit Crab.toy');assert.equal(s.field3dcc,count+1);
- const row=count-Math.imul(s.field3dfc,s.field3de4);assert.ok(row>=0&&row<s.field3e10,'its new row is visible');
+ assert.ok(scene().includes(crab),'the crab dropped on the Case stays in the room');assert.notEqual(crab.execution.field3c38,cursor,'it is released');
+ assert.equal(s.field3dcc,count,'no Case row is added');assert.ok(!rows().includes('\\Resource\\Toyz\\Hermit Crab.toy'));
+ assert.equal(createNativeCaseHostAdd(world).add(s.field3430,crab,0),0,'Case Host +14 (Cleanup, baskets, holes) refuses it too');assert.ok(scene().includes(crab));
+ // An older save's crab row (as the Unlock cheat once added it).
+ createNativeCaseHostAdd(world).addToList(caseActor,crab);assert.equal(rows().at(-1),'\\Resource\\Toyz\\Hermit Crab.toy');assert.equal(s.field3dcc,count+1);
+ const row=count-Math.imul(s.field3dfc,s.field3de4);assert.ok(row>=0&&row<s.field3e10,'its row is visible');
  const back=press(row,'Toyz/Hermit Crab.toy');
  assert.ok(back,'pressing the Hermit Crab row adds a crab');assert.equal(back.execution.field3c38,cursor,'the crab comes out on the cursor');
  assert.equal(back.execution.field3c60,null);assert.notEqual(back.execution.field3b64,s.field3430,'it leaves the Case Host for the room');
  mouse(480,400,1,0);frame();mouse(480,400,0,1);frame();mouse(480,400,0,0);for(let i=0;i<5;i++)frame();
  assert.ok(scene().includes(back),'the crab dropped in the room stays there');assert.notEqual(back.execution.field3c38,cursor);
+ // The row's crab cannot go back in either.
+ createNativeToyUpdateVirtuals(world)(back,back.execution.field0,0x220,cursor,0);
+ mouse(x,y,1,0);frame();mouse(x,y,0,1);frame();mouse(x,y,0,0);frame();
+ assert.ok(scene().includes(back),'the crab from the old row is refused too');assert.equal(s.field3dcc,count+1);
 }}));

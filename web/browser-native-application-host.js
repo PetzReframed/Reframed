@@ -4,10 +4,10 @@
 // remote calls. Canvas pixels arrive as bitmaps and are shown by the frame
 // presenter at the next animation frame. snapshot() returns the worker's most
 // recent published snapshot (at most about one update old).
-import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel,browserRemoteChannelAvailable} from './browser-remote-channel.js';
+import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel,browserRemoteChannelAvailable,createBrowserRemoteSharedWord} from './browser-remote-channel.js';
 import {createBrowserRemotePageObjects} from './browser-remote-objects.js';
 import {createBrowserFramePresenter} from './browser-frame-presenter.js';
-import {createBrowserPageSound} from './browser-remote-audio.js';
+import {createBrowserPageSound,mirrorBrowserAudioState} from './browser-remote-audio.js';
 
 export const browserNativeApplicationWorkerAvailable=view=>browserRemoteChannelAvailable(view)&&typeof view.Worker==='function'&&typeof view.OffscreenCanvas==='function';
 
@@ -15,22 +15,27 @@ export const browserNativeApplicationWorkerAvailable=view=>browserRemoteChannelA
 // page objects the worker receives as proxies (connectBrowserWorkerPage);
 // onMessage receives the worker's other messages.
 export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{}}){
- const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFramePresenter(view);let channel=null;
+ const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFramePresenter(view);let channel=null,refreshAudioState=null;
  const objects=createBrowserRemotePageObjects({nested:message=>channel.nested(message),isServing:()=>channel.serving,post:message=>worker.postMessage(message),awaitEvent:(sequence,timeout)=>channel.awaitEvent(sequence,timeout)});
- channel=createBrowserRemotePageChannel(buffer,{handle:message=>objects.handle(message)});
+ // The worker reads the AudioContext state from shared memory; it is refreshed
+ // on statechange and whenever the page serves the worker.
+ channel=createBrowserRemotePageChannel(buffer,{handle:(message,posted)=>{refreshAudioState?.();return objects.handle(message,posted);}});
  worker.onmessage=({data})=>{
-  if(data.k==='poke')channel.serve();
-  else if(data.k==='frame')presenter.submit(objects.object(data.i),data.b,data.m,data.f);
+  if(data.k==='poke'){channel.serve();return;}
+  // A message the worker posted after leaving a posted slot message follows it.
+  channel.drain();
+  if(data.k==='frame')presenter.submit(objects.object(data.i),data.b,data.m,data.f);
   else if(data.k==='poses')presenter.submitPoses(objects.object(data.i),data.p);
   else onMessage(data);
  };
  const ids={};for(const [name,value] of Object.entries(roots))if(value!==undefined)ids[name]=objects.register(value);
  // Sound playback helpers for the worker's AudioContext (browser-remote-audio.js).
  if(ids.audioContext!==undefined&&ids.audioSound===undefined)ids.audioSound=objects.register(createBrowserPageSound());
+ if(ids.audioContext!==undefined)refreshAudioState=mirrorBrowserAudioState(roots.audioContext,createBrowserRemoteSharedWord(buffer));
  return {buffer,roots:ids,presenter};
 }
 
-export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onProgress=()=>{},onImportRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
+export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onProgress=()=>{},onImportRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,voiceFeedback=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
  const view=container?.ownerDocument?.defaultView;
  if(!view||!browserNativeApplicationWorkerAvailable(view))throw Error('Worker Application requires a cross-origin isolated page with module workers and OffscreenCanvas.');
  if(!optionStorage?.getItem||!audioContext||typeof viewport!=='function')throw Error('Worker Application requires option storage, a caller-owned AudioContext and a viewport.');
@@ -45,6 +50,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
    case 'failure':fail(error(data.e));break;
    case 'frameRate':frameRate?.set(data.v);break;
    case 'rateOverlay':rateOverlay?.set(data.v);break;
+   case 'voiceFeedback':voiceFeedback?.set(data.v);break;
    case 'progress':onProgress(data.v);break;
    case 'importPet':onImportRequest?.();break;
    case 'pictureRequest':{void Promise.resolve().then(()=>onPictureRequest(data.v)).then(bytes=>worker.postMessage({k:'pictureResult',i:data.i,v:bytes}),reason=>worker.postMessage({k:'pictureResult',i:data.i,e:{m:String(reason?.message??reason),n:reason?.name??'Error'}}));break;}
@@ -62,7 +68,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   if(terminated)return Promise.reject(Error('Worker Application has ended.'));
   const i=nextCommand++;return new Promise((resolve,reject)=>{results.set(i,{resolve,reject});worker.postMessage({k:'command',i,name,args});});
  }
- await command('create',{buffer:bridge.buffer,roots:bridge.roots,uiConfiguration,storageNamespace,helpMenu,frameRate:frameRate?.fps??uiConfiguration.fps??60,rateOverlay:rateOverlay?.enabled===true});
+ await command('create',{buffer:bridge.buffer,roots:bridge.roots,uiConfiguration,storageNamespace,helpMenu,frameRate:frameRate?.fps??uiConfiguration.fps??60,rateOverlay:rateOverlay?.enabled===true,voiceFeedback:voiceFeedback?.enabled!==false});
  return Object.freeze({
   runtime:'worker',
   initialize:()=>command('initialize'),

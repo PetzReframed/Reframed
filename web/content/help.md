@@ -1,6 +1,6 @@
 # Playing Petz5Reframed
 
-Use the original game menus to adopt pets, visit rooms and play with toys. **Original Petz 5 Help** opens the imported game manual, including its Contents and Index. **About Area** describes the current room.
+Use the original game menus to adopt pets, visit rooms and play with toys. This page belongs to the browser port; the other topics of **Help** are the original game manual, with its Contents and Index. **About Area** describes the current room.
 
 ## Saving your pets
 
@@ -39,4 +39,4 @@ Cancel either confirmation to keep your data. Deletion removes the browser's sav
 
 Copy diagnostics from Debug Options, or use **Copy error report** if an error appears. If browser clipboard access is denied, the text is selected so you can press **Ctrl+C**. Include the action you took and whether you used the main or worker runtime.
 
-See [About this project](about.md) for project information.
+See **Help > About...** for project information.

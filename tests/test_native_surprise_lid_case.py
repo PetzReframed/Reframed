@@ -5,7 +5,8 @@ Case Host +14 (Sprite_Case::MoveAlpoInside 4e2560) requires. Cleanup hands every
 caseable toy to that gate, so it cannot put a lid away either. The lid's own
 cleanup order (3, after the present's 2) is a non-const GetCleanUpOrder at +2ec
 that hides, but does not override, AlpoSprite's const one at +1c4, which
-CleanUpPlaypen calls.
+CleanUpPlaypen calls. The Bubble Maker (Sprite_Bubl_B1) is caseable and
+saveable with the same LoadInfo flags, so it has the same gap.
 """
 import struct,unittest
 from pathlib import Path
@@ -48,4 +49,21 @@ class SurpriseLidCase(unittest.TestCase):
   # Sprite_Pres +1cc PutStuffInShelf 4a10e0 (which keeps the lid) is not on the Case path.
   self.assertEqual(self.u(0x5b2768+0x1cc),0x4a10e0)
   self.assertNotIn('call dword ptr [eax + 0x1cc]',self.asm(0x4e2560,0x160));self.assertNotIn('call dword ptr [edx + 0x1cc]',self.asm(0x4e2560,0x160))
+ def test_bubble_maker_is_caseable_and_saveable(self):
+  # The Bubble Maker (flags 1, as pinned above) has the lid's gap. GetSprite selector 2
+  # publishes Sprite_Bubl_B1 10004980 and sets +365c/+365d/+365e/+3660 to 1 (10002866..1000288b).
+  self.assertEqual(self.toy.get_data(0x10002866-0x10000000,0x27).hex(),'b001c78431300100002c49001088865c36000088865d36000088865e360000888660360000eb48')
+  # AlpoSprite's constructor makes every sprite saveable (4a68f1); the maker keeps it.
+  self.assertEqual(self.exe.get_data(0x4a68f1-0x400000,7).hex(),'c6866a36000001')
+  # Its +144/+178/+1c4 are module thunks to the EXE's AlpoSprite getters, by ordinal.
+  iat={i.address:i.ordinal for d in self.toy.DIRECTORY_ENTRY_IMPORT if d.dll==b'*invalid*' for i in d.imports}
+  exports={s.ordinal:(s.address+0x400000,s.name)for s in self.exe.DIRECTORY_ENTRY_EXPORT.symbols}
+  t=lambda a:struct.unpack('<I',self.toy.get_data(a-0x10000000,4))[0]
+  for slot,thunk,ordinal,target,name,body in((0x144,0x1000343e,4230,0x4205b0,b'?GetCaseable@AlpoSprite@@UBE_NXZ','mov al, byte ptr [ecx + 0x365d]'),
+    (0x178,0x100033f0,4869,0x420680,b'?GetSaveable@AlpoSprite@@UBE_NXZ','mov al, byte ptr [ecx + 0x366a]'),
+    (0x1c4,0x1000337e,4263,0x4206f0,b'?GetCleanUpOrder@AlpoSprite@@UBE?AW4ECleanUpOrder@@XZ','mov eax, dword ptr [ecx + 0x3b98]')):
+   self.assertEqual(t(0x10004980+slot),thunk);self.assertEqual(self.toy.get_data(thunk-0x10000000,2).hex(),'ff25')
+   self.assertEqual(iat[t(thunk+2)],ordinal);self.assertEqual(exports[ordinal],(target,name));self.assertEqual(self.asm(target,7)[0],body)
+  # The Case's drop test (+1a4 4e20f0) asks the same +144, so a dropped maker reaches the gate too.
+  self.assertEqual(self.exe.get_data(0x4e2171-0x400000,6).hex(),'ff9244010000')
 if __name__=='__main__':unittest.main()

@@ -32,6 +32,11 @@ import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js'
 // row, its 260-byte name row and its downloaded Petz5Filmstrip, writes both
 // options back and recomputes the Case scrollbar like Case4e49f0. Bytes after
 // the copied name come from the automatic frame (zero here).
+// Port fix (bug-fixes.md): Sprite_Crab's InitToyResources 497730 loads no away strip, so a
+// Hermit Crab row has no picture and, with the crab in the Case, FixRects' away placement
+// (4ebbe0 -> 435010) faults. The Case refuses it here and in its drop test, as it refuses a
+// toy whose LoadInfo flags lack bit 1; a crab row an older save holds still comes out.
+export const nativeCaseRefusesToy=s=>nativeAdoptionBallKind(s.field0)==='crab';
 export function createNativeCaseHostAdd(world){
  const fail=n=>{throw Error(`Native Case host add requires ${n}.`);},nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0;
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -114,9 +119,11 @@ export function createNativeCaseHostAdd(world){
  // Port fix (bug-fixes.md): the gate refuses the Surprise lid (LoadInfo flags 1), so a lid
  // left out of its present stayed in the room for good, even through Cleanup. A lid that is
  // not on a present is admitted without a row: the present's own row brings a new lid back.
- const strayLid=s=>nativeFamilyRoomToyKind(s.field0)==='surpriselid'&&nativeFamilyRoomToyHostKind(s.field3b64?.field0)!=='surprise';
+ // The Bubble Maker (flags 1, caseable at 10002879) gets the same fix.
+ const stray=s=>{const k=nativeFamilyRoomToyKind(s.field0);return(k==='surpriselid'||k==='bubblemaker')&&nativeFamilyRoomToyHostKind(s.field3b64?.field0)!=='surprise';};
  function add(host,toyActor,second){
-  if(!(toyActor.execution.field39a8&2)&&!strayLid(toyActor.execution)||!low(child(toyActor,0x20)))return 0;
+  if(nativeCaseRefusesToy(toyActor.execution))return 0;
+  if(!(toyActor.execution.field39a8&2)&&!stray(toyActor.execution)||!low(child(toyActor,0x20)))return 0;
   return admit(host,toyActor,second);
  }
  return{add,admit,addToList,addLoadInfo};

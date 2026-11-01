@@ -66,6 +66,7 @@ import {createNativeEdibleToyClicks} from './native-edible-toy-clicks.js';
 import {createNativeAutoRollingBall,isNativeAutoRollingBallTable} from './native-auto-rolling-ball.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
+import {createNativeToyCasePlacement} from './native-toy-case-placement.js';
 import {createNativeSpriteBowl,NATIVE_SPRITE_BOWL_SLOTS} from './native-sprite-bowl.js';
 import {createNativeSpriteTreatBox,NATIVE_SPRITE_TREAT_BOX_SLOTS,isNativeTreatBoxModuleSlot} from './native-sprite-treat-box.js';
 import {createNativeSpriteFood,NATIVE_SPRITE_FOOD_SLOTS} from './native-sprite-food.js';
@@ -133,6 +134,8 @@ export function createNativeToyUpdateVirtuals(world){
   }
    if(isNativeBirdFeederTable(table)&&NATIVE_BIRD_FEEDER_SLOTS.includes(slot))return createNativeBirdFeeder(world,virtual).invokeFeeder(actor,table,slot,...args);
   if(slot===0x1ac&&nativeKitchenPropKind(table)==='circuswagon')return nativeScenePropModule('circuswagon').factory(world).invoke(actor,table,slot,...args); //Circus10001e30, including nested Host callbacks
+  if(slot===0x150&&(nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)))return actor.execution.flag365f; //every toy class keeps AlpoSprite 4205e0 (byte +365f, set on the Paint Brush; tests/test_native_kitchen_cabinet_children.py); a Paint Can's GetDropTest asks the dropped toy
+  if(slot===0x2d0&&(nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)))return createNativeToyCasePlacement(world).place(actor,...args); //every toy class keeps ToySprite MoreAwayFrameTo 4ebc20 (tests/test_native_kitchen_cabinet_children.py); Sprite_PCan 49eee0 reaches it virtually
   if(slot===0x28&&isNativeFrameRectangleTable(table))return createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor).record(0x140,16); //canonical shared GetDrawRect420c10, including heterogeneous placement candidates
 
   if(isNativeGarmentSlot(table,slot))return createNativeGarmentSprite(world).invoke(actor,table,slot,...args); //Sprite_Clot_Flat and its module
@@ -165,7 +168,7 @@ export function createNativeToyUpdateVirtuals(world){
   if(nativeFamilyRoomToyKind(table)==='balloon'&&NATIVE_BALLOON_SLOTS.includes(slot))return createNativeBalloon(world,virtual).invoke(actor,table,slot,...args);
   if(nativeFamilyRoomToyKind(table)==='cannon'&&NATIVE_CIRCUS_CANNON_SLOTS.includes(slot))return createNativeCircusCannon(world,virtual).invoke(actor,table,slot,...args);
   if(nativeFamilyRoomToyKind(table)==='confetti'&&NATIVE_CONFETTI_BALL_SLOTS.includes(slot))return createNativeConfettiBall(world,virtual).invoke(actor,table,slot,...args);
-  if(nativeFamilyRoomToyKind(table)==='jackolantern'&&NATIVE_JACK_O_LANTERN_SLOTS.includes(slot))return createNativeJackOLantern(world,virtual).invoke(actor,table,slot,...args);
+  if(nativeFamilyRoomToyKind(table)==='jackolantern'&&NATIVE_JACK_O_LANTERN_SLOTS.includes(slot))return createNativeJackOLantern(world).invoke(actor,table,slot,...args); //no dispatch: the Jack's own virtual routes pet candidates' +10/+18/+47c/+3a0/+410/+414 to their class bodies and its other calls back through this router
   if(nativeFamilyRoomToyKind(table)==='fleacircus'&&slot===0x2e4)return createNativeFleaCircus(world,virtual).properties(actor,...args);
   if([0x68,0x178].includes(slot)&&['paintcan','paintbrush'].includes(nativeFamilyRoomToyKind(table)))return actor.execution[slot===0x68?'flag1c8':'flag366a']; //original EXE/module GetSaveable420680, including destructor base publication
   if(['paintcan','paintbrush'].includes(nativeFamilyRoomToyKind(table))&&NATIVE_PAINT_SLOTS[nativeFamilyRoomToyKind(table)==='paintcan'?'can':'brush'].includes(slot))return createNativePaintModule(world,virtual).invoke(actor,table,slot,...args);

@@ -53,12 +53,31 @@ test('Cleanup puts away a Surprise lid left in the room after its present went i
  assert.equal(s.field3dcc,rows,'no Case row is added for the lid');assert.deepEqual([...f.registry],before,'Case options are unchanged');
  assert.equal(f.heap.stackDiagnostics().frames,0);f.close();
 });
-test('a dropped stray lid goes into the Case; a lid on its present and a Bubble Maker are still refused',()=>{
+test('a dropped stray lid goes into the Case; a lid on its present is still refused',()=>{
  const f=setup(),s=f.caseActor.execution,rows=s.field3dcc,calls=[],real=f.world;
  f.host(f.lid,f.present.execution.field3430);assert.equal(f.add.add(s.field3430,f.lid,0),0,'a lid on its present stays with it');assert.equal(f.lid.execution.flag1c8,0);
- f.host(f.maker,f.area);assert.equal(f.add.add(s.field3430,f.maker,0),0,'the Bubble Maker keeps the original refusal');assert.equal(f.maker.execution.flag1c8,0);
  f.host(f.lid,f.area);real.invokeNativeCaseHostChildVirtual=(a,t,slot,...args)=>{calls.push([a===f.lid,slot,...args]);return slot===0x20?1:0;};
  const cursor={};assert.equal(f.add.add(s.field3430,f.lid,cursor),1);
+ assert.deepEqual(calls,[[true,0x20],[true,0x6c,1],[true,0x2a8,1,-1]],'the put-away tail of 4e2560: +6c(1), then the drop foley');
+ assert.equal(s.field3dcc,rows);delete real.invokeNativeCaseHostChildVirtual;f.close();
+});
+// The Bubble Maker (Sprite_Bubl_B1, LoadInfo flags 1) has the same gap: GetSprite
+// 10002879 makes it caseable and AlpoSprite 4a68f1 saveable, so Cleanup hands it
+// to the gate, which refuses it, and the unsaveable pass keeps it too.
+test('Cleanup puts away a Bubble Maker taken out of its present, without a Case row',()=>{
+ const f=setup(),s=f.caseActor.execution,rows=s.field3dcc,before=[...f.registry];
+ assert.equal(nativeFamilyRoomToyKind(f.maker.execution.field0),'bubblemaker');assert.equal(f.maker.execution.flag365d,1,'the Bubble Maker is caseable');assert.equal(f.maker.execution.flag366a,1,'and saveable');
+ f.host(f.maker,f.area);f.put(f.area,[f.maker]);
+ f.cleanup.cleanUpPlaypen(f.caseActor,1);
+ assert.equal(f.maker.execution.flag1c8,1,'the stray Bubble Maker is deleted by the Case');
+ assert.equal(s.field3dcc,rows,'no Case row is added for the Bubble Maker');assert.deepEqual([...f.registry],before,'Case options are unchanged');
+ assert.equal(f.heap.stackDiagnostics().frames,0);f.close();
+});
+test('a dropped stray Bubble Maker goes into the Case; one inside its present is still refused',()=>{
+ const f=setup(),s=f.caseActor.execution,rows=s.field3dcc,calls=[],real=f.world;
+ f.host(f.maker,f.present.execution.field3430);assert.equal(f.add.add(s.field3430,f.maker,0),0,'a Bubble Maker in its present stays with it');assert.equal(f.maker.execution.flag1c8,0);
+ f.host(f.maker,f.area);real.invokeNativeCaseHostChildVirtual=(a,t,slot,...args)=>{calls.push([a===f.maker,slot,...args]);return slot===0x20?1:0;};
+ const cursor={};assert.equal(f.add.add(s.field3430,f.maker,cursor),1);
  assert.deepEqual(calls,[[true,0x20],[true,0x6c,1],[true,0x2a8,1,-1]],'the put-away tail of 4e2560: +6c(1), then the drop foley');
  assert.equal(s.field3dcc,rows);delete real.invokeNativeCaseHostChildVirtual;f.close();
 });

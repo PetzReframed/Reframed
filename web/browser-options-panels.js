@@ -1,6 +1,10 @@
 // Browser-owned settings panels; native General Options remains a separate dialog.
 // Presentation FPS is in General Options (browser-general-options-extension.js).
+// Each panel is drawn as a classic dialog like General Options
+// (browser-classic-dialog-style.js): caption, close button, frame, dialog font,
+// group boxes, check boxes, trackbars, combo boxes and push buttons.
 import {BROWSER_SOUND_CHANNELS} from './browser-sound-options.js';
+import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
 export function createBrowserOptionsPanels({container,debug,sound,cheats,reset,onError}={}){
  if(!container?.ownerDocument)throw TypeError('Options panels require a DOM container.');
  const doc=container.ownerDocument;let active=null,disposed=false;
@@ -8,26 +12,23 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,reset,o
  function close(){const p=active;if(!p)return;active=null;p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();}
  function enabled(p){for(const {element,allowed}of p.controls)element.disabled=p.busy||!allowed();p.dialog.setAttribute('aria-busy',String(p.busy));}
  async function run(p,action){if(active!==p||p.busy)return;p.busy=true;p.error.textContent='';enabled(p);try{await action();}catch(error){if(active===p){p.error.textContent=String(error?.message??error);try{onError?.(error);}catch{}}}finally{if(active===p){p.busy=false;enabled(p);}}}
- function button(p,label,action,allowed=()=>true){const b=node('button',label);b.type='button';Object.assign(b.style,{font:'inherit',padding:'4px 12px',minHeight:'28px'});p.controls.push({element:b,allowed});b.addEventListener('click',()=>{if(!b.disabled)void run(p,action);});return b;}
- function input(p,label,type,parent=p.body){const line=node('label'),e=node('input');e.type=type;e.style.font='inherit';e.setAttribute('aria-label',label);Object.assign(line.style,{display:'flex',alignItems:'center',gap:'8px',margin:'8px 0'});if(type==='checkbox'){line.appendChild(e);line.appendChild(node('span',label));}else{line.appendChild(node('span',label));line.appendChild(e);}p.controls.push({element:e,allowed:()=>true});parent.appendChild(line);return e;}
+ function button(p,label,action,allowed=()=>true){const b=classicPushButton(doc,label);p.controls.push({element:b,allowed});b.addEventListener('click',()=>{if(!b.disabled)void run(p,action);});return b;}
+ function input(p,label,type,parent=p.body){const line=node('label'),e=node('input');e.type=type;e.style.font='inherit';if(type==='number'){e.className='nd-edit nd-sunken';e.style.height='21px';}e.setAttribute('aria-label',label);Object.assign(line.style,{display:'flex',alignItems:'center',gap:'4px',margin:'6px 0'});if(type==='checkbox'){line.appendChild(e);line.appendChild(node('span',label));}else{line.appendChild(node('span',label));line.appendChild(e);}p.controls.push({element:e,allowed:()=>true});parent.appendChild(line);return e;}
  function make(kind){
-  const previous=doc.activeElement,overlay=node('div'),dialog=node('section');overlay.dataset.browserOptions=kind;
-  Object.assign(overlay.style,{position:'fixed',inset:'0',zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'#0003'});
-  Object.assign(dialog.style,{boxSizing:'border-box',width:'480px',maxWidth:'100%',maxHeight:'100%',overflow:'auto',border:'2px outset ButtonFace',background:'#d4d0c8',color:'#000',boxShadow:'3px 3px 0 #0005',font:'13px Tahoma, sans-serif'});
-  dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',kind==='debug'?'Debug Options':kind==='cheat'?'Cheat Options':'Sound Options');dialog.tabIndex=-1;
-  const title=node('div',kind==='debug'?'Debug Options':kind==='cheat'?'Cheat Options':'Sound Options');Object.assign(title.style,{background:'#000080',color:'#fff',fontWeight:'bold',padding:'5px 8px'});dialog.appendChild(title);
-  const body=node('div');body.style.padding='12px';dialog.appendChild(body);
+  const previous=doc.activeElement,overlay=node('div'),name=kind==='debug'?'Debug Options':kind==='cheat'?'Cheat Options':'Sound Options',{dialog,body}=classicPortPanel(doc,name,close);overlay.dataset.browserOptions=kind;
+  Object.assign(overlay.style,{position:'absolute',inset:'0',zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
+  dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',name);dialog.tabIndex=-1;
   const error=node('p');error.setAttribute('role','alert');Object.assign(error.style,{color:'#a00000',whiteSpace:'pre-wrap'});
   const p={kind,overlay,dialog,body,error,previous,controls:[],busy:false,status:null};
   for(const type of ['pointerdown','pointerup','pointermove','click','wheel','keyup'])overlay.addEventListener(type,e=>e.stopPropagation());
   overlay.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close();return;}if(e.key==='Tab'){const elements=[...dialog.querySelectorAll('button,input,select,textarea')].filter(x=>!x.disabled&&x.tabIndex!==-1);if(!elements.length){e.preventDefault();dialog.focus();return;}const first=elements[0],last=elements.at(-1);if(e.shiftKey&&(doc.activeElement===first||doc.activeElement===dialog)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(doc.activeElement===last||doc.activeElement===dialog)){e.preventDefault();first.focus();}}});
   overlay.appendChild(dialog);container.appendChild(overlay);active=p;dialog.focus();return p;
  }
- function footer(p,{cancel=false}={}){p.body.appendChild(p.error);const row=node('div');Object.assign(row.style,{display:'flex',justifyContent:'flex-end',gap:'8px',marginTop:'12px'});if(cancel){const b=node('button','Cancel');b.type='button';b.style.font='inherit';b.addEventListener('click',close);row.appendChild(b);}const b=node('button','Close');b.type='button';b.style.font='inherit';b.addEventListener('click',close);row.appendChild(b);p.body.appendChild(row);}
+ function footer(p,{cancel=false}={}){p.body.appendChild(p.error);const row=node('div');Object.assign(row.style,{display:'flex',justifyContent:'flex-end',gap:'6px',marginTop:'10px'});if(cancel){const b=classicPushButton(doc,'Cancel');b.addEventListener('click',close);row.appendChild(b);}const b=classicPushButton(doc,'Close');b.addEventListener('click',close);row.appendChild(b);p.body.appendChild(row);}
  async function open(kind){
   if(disposed)return;if(kind!=='debug'&&kind!=='sound'&&kind!=='cheat')throw TypeError('Unknown browser options panel.');close();const p=make(kind);
   if(kind==='sound'){
-   const levels=node('fieldset');Object.assign(levels.style,{minWidth:'0',margin:'0',padding:'4px 8px'});levels.appendChild(node('legend','Volume levels'));p.body.appendChild(levels);const sliders={};
+   const levels=node('fieldset');levels.appendChild(node('legend','Volume levels'));p.body.appendChild(levels);const sliders={};
    for(const {key,label}of [{key:'volume',label:'Master volume'},...BROWSER_SOUND_CHANNELS]){
     const control=input(p,label,'range',levels),level=node('output');control.min='0';control.max='100';control.step='1';control.style.width='100%';
     Object.assign(control.parentElement.style,{display:'grid',gridTemplateColumns:'minmax(0, 1.2fr) minmax(0, 1fr) 40px'});Object.assign(level.style,{textAlign:'right',fontVariantNumeric:'tabular-nums'});
@@ -39,12 +40,12 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,reset,o
    await run(p,async()=>show(await sound.snapshot()));
   }else if(kind==='cheat'){
    const summary=node('p');summary.setAttribute('role','status');summary.setAttribute('aria-live','polite');p.body.appendChild(summary);
-   const section=label=>{const e=node('fieldset');Object.assign(e.style,{minWidth:'0',margin:'8px 0',padding:'8px'});e.appendChild(node('legend',label));p.body.appendChild(e);return e;};
+   const section=label=>{const e=node('fieldset');e.style.margin='8px 0';e.appendChild(node('legend',label));p.body.appendChild(e);return e;};
    const inventory=section('Toys and rooms'),inventorySummary=node('p'),petSection=section('Pet controls'),petLabel=node('label','Pet '),pet=node('select'),details=node('p');
    inventory.appendChild(inventorySummary);
    for(const [label,action]of [['Unlock supported toys','unlock-toys'],['Unlock travel rooms','unlock-rooms']])inventory.appendChild(button(p,label,async()=>show(await cheats.apply({action})),()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false&&(action!=='unlock-rooms'||p.status.inventory?.rooms?.available!==p.status.inventory?.rooms?.total))));
    petSection.appendChild(node('p','Use Save pets to keep pet changes.'));
-   pet.setAttribute('aria-label','Pet');Object.assign(pet.style,{maxWidth:'100%',font:'inherit'});petLabel.appendChild(pet);petSection.appendChild(petLabel);petSection.appendChild(details);
+   pet.setAttribute('aria-label','Pet');pet.className='nd-combo';pet.style.maxWidth='100%';petLabel.appendChild(pet);petSection.appendChild(petLabel);petSection.appendChild(details);
    const selected=()=>p.status?.pets?.find(row=>String(row.id)===pet.value),canAct=()=>Boolean(p.status?.ready&&selected());
    const applyPet=async(action,value)=>{const row=selected();if(!row)return;const request={action,petId:row.id};if(value!==undefined)request.value=value;show(await cheats.apply(request));};
    const petActions=node('div');Object.assign(petActions.style,{display:'flex',flexWrap:'wrap',gap:'6px'});petSection.appendChild(petActions);
@@ -62,13 +63,13 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,reset,o
    const refresh=async()=>show(await cheats.snapshot());
    p.body.appendChild(button(p,'Refresh',refresh));footer(p);await run(p,refresh);
   }else{
-   const summary=node('p'),actions=node('div'),diagnostics=node('textarea');Object.assign(actions.style,{display:'flex',flexWrap:'wrap',gap:'6px'});diagnostics.readOnly=true;diagnostics.setAttribute('aria-label','Diagnostics');Object.assign(diagnostics.style,{boxSizing:'border-box',width:'100%',height:'170px',marginTop:'10px',font:'12px monospace'});p.body.appendChild(summary);p.body.appendChild(actions);
+   const summary=node('p'),actions=node('div'),diagnostics=node('textarea');Object.assign(actions.style,{display:'flex',flexWrap:'wrap',gap:'6px'});diagnostics.readOnly=true;diagnostics.className='nd-edit nd-sunken nd-scroll';diagnostics.setAttribute('aria-label','Diagnostics');Object.assign(diagnostics.style,{boxSizing:'border-box',width:'100%',height:'170px',marginTop:'10px',font:'12px monospace'});p.body.appendChild(summary);p.body.appendChild(actions);
    const refresh=async()=>{const state=await debug.status(),text=await debug.diagnosticsText();if(active!==p)return;p.status=state;summary.textContent=state.ready?(state.running?'Running':'Paused'):'Not ready';if(state.runtime?.tick!==undefined)summary.textContent+=` — tick ${state.runtime.tick}`;diagnostics.value=String(text);};
    for(const [label,method,gate]of [['Pause','pause','canPause'],['Resume','resume','canResume'],['Step one tick','step','canStep']])actions.appendChild(button(p,label,async()=>{await debug[method]();if(active===p)await refresh();},()=>Boolean(p.status?.[gate])));
    actions.appendChild(button(p,'Refresh diagnostics',refresh));
    actions.appendChild(button(p,'Copy diagnostics',async()=>{const text=String(await debug.diagnosticsText());if(active!==p)return;diagnostics.value=text;try{const clipboard=doc.defaultView?.navigator?.clipboard;if(!clipboard?.writeText)throw Error('Clipboard unavailable');await clipboard.writeText(text);if(active===p)summary.textContent='Diagnostics copied.';}catch{if(active!==p)return;diagnostics.focus();diagnostics.select();summary.textContent='Diagnostics selected. Press Ctrl+C to copy.';}}));
    p.body.appendChild(diagnostics);
-   const resetLabel=node('label','Reset game '),scope=node('select');scope.setAttribute('aria-label','Reset scope');scope.style.maxWidth='100%';scope.style.font='inherit';
+   const resetLabel=node('label','Reset game '),scope=node('select');scope.setAttribute('aria-label','Reset scope');scope.className='nd-combo';scope.style.maxWidth='100%';
    for(const [value,text]of [['','Choose what to reset'],['rooms','Reset rooms and settings; keep adopted pets'],['all','Reset rooms and settings; delete all saved and imported pets']]){const option=node('option',text);option.value=value;scope.appendChild(option);}scope.value='';resetLabel.appendChild(scope);p.body.appendChild(resetLabel);p.controls.push({element:scope,allowed:()=>true});scope.addEventListener('change',()=>enabled(p));
    p.body.appendChild(button(p,'Reset game',async()=>{await reset(scope.value);if(active===p)await refresh();},()=>['rooms','all'].includes(scope.value)));footer(p);await run(p,refresh);
   }

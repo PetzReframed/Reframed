@@ -134,6 +134,17 @@ class MrBonezEvidence(unittest.TestCase):
   win=self.asm(0x58e4b0,321);self.assertIn('call dword ptr [edx + 0x308]',win);self.assertIn('call 0x589620',win);self.assertIn('mov dword ptr [eax + 0x5bc4c], edx',win);self.assertIn('inc dword ptr [eax + 0x5bc50]',win)
   lose=self.asm(0x58e600,326);self.assertNotIn('call dword ptr [edx + 0x308]',lose);self.assertIn('call 0x5895c0',lose);self.assertIn('inc dword ptr [eax + 0x5bc50]',lose)
   stop=self.asm(0x5910d0,45);self.assertIn('mov ecx, dword ptr [eax + 0x21c]',stop);self.assertIn('call dword ptr [edx + 0x2d8]',stop);self.assertIn('call 0x593570',stop)
+ def test_yellow_tile_fix_changes_only_the_draw_modulus(self):
+  # Original bug: 58ddc0 draws both the colour and its no-repeat redraw with rand, sar 2, idiv 5,
+  # so tile 5 (Yellow) is never shown, though tiles, entry (58e000, both tables bounded by 5),
+  # tile Init (5898f0) and the note (4e9490, 4e95c0) all take 0..5.
+  for call,divisor in[(0x58ddef,0x58ddf5),(0x58de10,0x58de16)]:
+   self.assertEqual(self.asm(call,2),['call edi']);self.assertEqual(self.asm(call+2,3),['sar eax, 2']);self.assertEqual(self.asm(call+5,1),['cdq '])
+   self.assertEqual(self.data(divisor,7),bytes.fromhex('b905000000f7f9'))
+  for address,bound in[(0x58e198,'cmp ebx, 5'),(0x58e299,'cmp ebx, 5'),(0x589915,'cmp eax, 5'),(0x4e9603,'cmp eax, 5')]:self.assertEqual(self.asm(address,3),[bound],hex(address))
+  # The port fixes it: both draws are %6, the same one rand call per draw.
+  game=(ROOT/'web/native-mini-game-mr-bonez.js').read_text(encoding='utf-8');case=game[game.index('case 1:'):game.index('case 2:')]
+  self.assertEqual(case.count('(random()>>2)%6'),2);self.assertEqual(case.count('random()'),2);self.assertNotIn('%5',case);self.assertIn('58ddc0',case)
  def test_port_names_its_original_bodies(self):
   game=(ROOT/'web/native-mini-game-mr-bonez.js').read_text(encoding='utf-8');kids=(ROOT/'web/native-mini-game-mr-bonez-children.js').read_text(encoding='utf-8')
   for token in['58d820','58d990','58d9c0','58dae0','58dc40','58dd00','58dd30','58ddc0','58df00','58e000','58e390','58e470','58e4b0','58e600','58e750','58e7b0','5910d0','48fae0','439490']:self.assertIn(token,game)

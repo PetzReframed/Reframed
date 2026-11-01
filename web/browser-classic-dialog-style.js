@@ -19,6 +19,8 @@ const RADIO=['....GGGG....','..GGDDDDGG..','.GDDWWWWLLH.','.GDWWWWWWLH.','GDWWWW
 const DOT=['............','............','............','............','.....XX.....','....XXXX....','....XXXX....','.....XX.....'];
 const UP=['...X...','..XXX..','.XXXXX.','XXXXXXX'],DOWN=[...UP].reverse();
 const mark=(rows,colour)=>pixels(rows,{X:colour});
+// The 16x17 drop-down button of a classic combo box (raised edge, down arrow).
+const comboButton=colour=>`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="17" shape-rendering="crispEdges"><rect width="16" height="17" fill="${DARK}"/><rect width="15" height="16" fill="${FACE}"/><rect x="1" y="1" width="14" height="15" fill="${SHADOW}"/><rect x="1" y="1" width="13" height="14" fill="${HILIGHT}"/><rect x="2" y="2" width="12" height="13" fill="${FACE}"/>${DOWN.map((row,y)=>[...row].map((c,x)=>c==='X'?`<rect x="${4+x}" y="${7+y}" width="1" height="1" fill="${colour}"/>`:'').join('')).join('')}</svg>`;
 const radio=fill=>pixels(RADIO,{G:SHADOW,D:DARK,W:fill,L:FACE,H:HILIGHT});
 // MB_ICONHAND, MB_ICONQUESTION, MB_ICONEXCLAMATION and MB_ICONASTERISK drawn as
 // simple 32x32 pictures; the system icons themselves are not in the assets.
@@ -80,6 +82,23 @@ ${W} .nd-scroll::-webkit-scrollbar-button:single-button:vertical:decrement{backg
 ${W} .nd-scroll::-webkit-scrollbar-button:single-button:vertical:increment{background-image:${image(mark(DOWN,TEXT))}}
 ${W} .nd-scroll::-webkit-scrollbar-button:single-button:active{box-shadow:inset 0 0 0 1px ${SHADOW}}
 ${W} .nd-scrollbar{background:repeating-conic-gradient(${FACE} 0 25%,${HILIGHT} 0 50%) 0 0/2px 2px}
+${W} fieldset{margin:0;padding:4px 8px 6px;min-width:0;border:1px solid;border-color:${SHADOW} ${HILIGHT} ${HILIGHT} ${SHADOW};border-radius:0;box-shadow:inset 1px 1px ${HILIGHT},inset -1px -1px ${SHADOW}}
+${W} legend{margin-left:-2px;padding:0 1px;background:${FACE}}
+${W} input[type=checkbox]{appearance:none;flex:none;box-sizing:border-box;width:13px;height:13px;margin:0;padding:0;border:0;border-radius:0;background:#fff;box-shadow:${SUNKEN};outline:none}
+${W} input[type=checkbox]:checked{background:#fff ${image(mark(CHECK,TEXT))} no-repeat 3px 3px}
+${W} input[type=checkbox]:disabled{background-color:${FACE}}
+${W} input[type=checkbox]:disabled:checked{background-image:${image(mark(CHECK,GRAY))}}
+${W} input[type=checkbox]:focus-visible{outline:1px dotted ${TEXT};outline-offset:1px}
+${W} input[type=range]{appearance:none;height:21px;margin:0;padding:0;background:transparent;outline:none}
+${W} input[type=range]::-webkit-slider-runnable-track{height:4px;background:${FACE};box-shadow:${SUNKEN}}
+${W} input[type=range]::-webkit-slider-thumb{appearance:none;width:11px;height:21px;margin-top:-9px;background:${FACE};box-shadow:${WINDOW}}
+${W} input[type=range]:focus-visible{outline:1px dotted ${TEXT}}
+${W} select.nd-combo{appearance:none;box-sizing:border-box;height:21px;margin:0;padding:2px 20px 2px 3px;border:0;border-radius:0;color:${TEXT};font:inherit;letter-spacing:inherit;outline:none;background:#fff ${image(comboButton(TEXT))} no-repeat right 2px top 2px;box-shadow:${SUNKEN}}
+${W} select.nd-combo:disabled{color:${GRAY};background:${FACE} ${image(comboButton(GRAY))} no-repeat right 2px top 2px}
+${W} select.nd-combo>option{background:#fff;color:${TEXT}}
+${W} meter{appearance:none;height:13px;box-shadow:${SUNKEN};background:#fff}
+${W} meter::-webkit-meter-bar{height:13px;border:0;border-radius:0;background:#fff;box-shadow:${SUNKEN}}
+${W} meter::-webkit-meter-optimum-value,${W} meter::-webkit-meter-suboptimum-value,${W} meter::-webkit-meter-even-less-good-value{background:${SELECTED};border-radius:0}
 dialog${W}{position:fixed;margin:auto;padding:3px;border:0;font:${CLASSIC_MESSAGE_FONT}}
 dialog${W}::backdrop{background:transparent}
 ${W} .nd-msg-body{display:flex;align-items:flex-start;gap:12px;margin:0;padding:11px 18px 0 11px;max-width:600px}
@@ -122,6 +141,20 @@ export function classicDialogFont(font){
  const classic=(face==='ms sans serif'||face==='ms shell dlg')&&f.size===8;
  return{css,classic:classic?{x:6,y:13}:null,spacing:classic?'-0.25px':'normal'};
 }
+// Port settings panels (Options > Sound, Debug and Cheat Options, Voice
+// Commands): the same classic window as the original dialogs, in their font
+// (MS Sans Serif 8), with a 3-pixel frame and an 18-pixel caption with its close
+// button. The caller adds the role, the controls and what Close does.
+export function classicPortPanel(doc,title,close){
+ installClassicDialogStyle(doc);const f=classicDialogFont(),dialog=doc.createElement('section'),caption=doc.createElement('div'),button=doc.createElement('button'),body=doc.createElement('div');
+ dialog.className='nd-window nd-frame3';Object.assign(dialog.style,{position:'relative',display:'flex',flexDirection:'column',width:'480px',maxWidth:'100%',maxHeight:'100%',padding:'3px',font:f.css,letterSpacing:f.spacing,lineHeight:'13px'});
+ caption.className='nd-caption nd-has-close';caption.textContent=title;Object.assign(caption.style,{position:'relative',flex:'none',marginBottom:'1px'});
+ button.type='button';button.className='nd-close';button.tabIndex=-1;button.setAttribute('aria-label','Close window');button.addEventListener('click',close);caption.appendChild(button);
+ body.className='nd-scroll';Object.assign(body.style,{flex:'1 1 auto',minHeight:'0',overflow:'auto',padding:'7px 10px 10px'});
+ dialog.appendChild(caption);dialog.appendChild(body);return{dialog,body};
+}
+// A classic push button of a port panel: at least 75 by 23 pixels.
+export function classicPushButton(doc,text){const b=doc.createElement('button');b.type='button';b.className='nd-push';b.textContent=text;Object.assign(b.style,{height:'23px',minWidth:'75px',padding:'0 8px'});return b;}
 // The text Windows draws for a Button or a Static without SS_NOPREFIX: "&x"
 // marks a mnemonic (its underline is hidden until the keyboard is used) and
 // "&&" draws "&".

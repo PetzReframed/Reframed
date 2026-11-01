@@ -8,10 +8,17 @@
 // Requires cross-origin isolation (SharedArrayBuffer).
 // PAGE_WAITING: the page holds an Atomics.waitAsync on TURN, so the worker's
 // notify wakes it without a posted message and without the page spinning.
-const TURN=0,LENGTH=1,PAGE_ACTIVE=2,EVENT_DONE=3,PAGE_WAITING=4,SLOT_BYTES=1<<24,HEADER=16;
+// A posted message (post) uses the slot without an answer: the worker goes on,
+// and its next use of the slot waits until the page has taken it. The page
+// handles it outside any worker call, so page code it runs cannot call the
+// worker synchronously.
+// SHARED_WORD: one Int32 the page writes for the worker to read without a call
+// (createBrowserRemoteSharedWord).
+const TURN=0,LENGTH=1,PAGE_ACTIVE=2,EVENT_DONE=3,PAGE_WAITING=4,SHARED_WORD=5,SLOT_BYTES=1<<24,HEADER=16;
 const IDLE=0,WORKER=1,PAGE=2;
 export function createBrowserRemoteChannelBuffer(){return new SharedArrayBuffer(HEADER*4+SLOT_BYTES);}
 export function browserRemoteChannelAvailable(scope=globalThis){return scope.crossOriginIsolated===true&&typeof SharedArrayBuffer==='function'&&typeof Atomics?.wait==='function';}
+export function createBrowserRemoteSharedWord(buffer){const control=new Int32Array(buffer,0,HEADER);return {read:()=>Atomics.load(control,SHARED_WORD),write:value=>{Atomics.store(control,SHARED_WORD,value);}};}
 
 function slot(buffer){
  const control=new Int32Array(buffer,0,HEADER),bytes=new Uint8Array(buffer,HEADER*4,SLOT_BYTES),encoder=new TextEncoder(),decoder=new TextDecoder();
@@ -27,7 +34,15 @@ function slot(buffer){
 
 // Worker side. handle(request) serves page-initiated nested calls.
 export function createBrowserRemoteWorkerChannel(buffer,{poke,handle}){
- const {control,write,read}=slot(buffer);
+ const {control,write,read}=slot(buffer);let posted=false,depth=0;
+ function settle(){if(!posted)return;while(Atomics.load(control,TURN)===PAGE)Atomics.wait(control,TURN,PAGE);posted=false;}
+ function send(request){settle();write(request,PAGE);if(Atomics.load(control,PAGE_ACTIVE)===0&&Atomics.load(control,PAGE_WAITING)===0)poke();}
+ function call(request){
+  send(request);
+  let response;depth++;try{response=receive();}finally{depth--;}
+  if(response.r==='x'){const error=Error(response.m);error.name=response.n;throw error;}
+  return response.v;
+ }
  function receive(){
   for(;;){
    Atomics.wait(control,TURN,PAGE);
@@ -39,23 +54,23 @@ export function createBrowserRemoteWorkerChannel(buffer,{poke,handle}){
   }
  }
  return {
-  call(request){
-   write(request,PAGE);
-   if(Atomics.load(control,PAGE_ACTIVE)===0&&Atomics.load(control,PAGE_WAITING)===0)poke();
-   const response=receive();
-   if(response.r==='x'){const error=Error(response.m);error.name=response.n;throw error;}
-   return response.v;
-  },
+  call,
+  // Inside a call (serving a nested page call) the page is waiting for the
+  // slot, so a post is a call.
+  post(request){if(depth){call(request);return;}send({a:request});posted=true;},
   completeEvent(sequence){Atomics.store(control,EVENT_DONE,sequence);Atomics.notify(control,EVENT_DONE);},
  };
 }
 
 // Page side. handle(request) serves worker calls; nested(request) calls the
 // worker synchronously and is valid only while a worker call is being served.
+// handle(request,true) runs a posted message; it returns nothing.
 export function createBrowserRemotePageChannel(buffer,{handle,lingerMilliseconds=0.25,now=()=>performance.now()}){
  const {control,write,read}=slot(buffer);let depth=0;
  function serveOne(){
-  const message=read();depth++;let response;
+  const message=read();
+  if(message.a!==undefined){try{handle(message.a,true);}finally{Atomics.store(control,TURN,IDLE);Atomics.notify(control,TURN);}return;}
+  depth++;let response;
   try{response={r:'v',v:handle(message)};}catch(error){response={r:'x',m:String(error?.message??error),n:error?.name??'Error'};}
   finally{depth--;}
   write(response,WORKER);
@@ -106,5 +121,8 @@ export function createBrowserRemotePageChannel(buffer,{handle,lingerMilliseconds
   wait.value.then(()=>{Atomics.store(control,PAGE_WAITING,0);if(Atomics.load(control,TURN)===PAGE)serve();arm();});
  }
  arm();
- return {serve,nested,awaitEvent,get serving(){return depth>0;}};
+ // Serves what the worker left in the slot, so a posted message is handled
+ // before the worker's later postMessage messages.
+ function drain(){if(Atomics.load(control,TURN)===PAGE)serve();}
+ return {serve,drain,nested,awaitEvent,get serving(){return depth>0;}};
 }

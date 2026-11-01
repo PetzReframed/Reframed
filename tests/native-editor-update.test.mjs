@@ -27,3 +27,8 @@ test('a press over a sprite that is not a Sprite_Interaction skips the hit test 
  f.world.global66a098={fieldc:null};f.api.run(f.area);assert.deepEqual(hits,[0x2e8]);
  f.world.global66a098={fieldc:{execution:{field0:nativeEditorAreaTables(f.module).lair}}};assert.throws(()=>f.api.run(f.area),/castNativeEditorInteraction/);
 });
+test('a press while s_UserStop is a Sprite_Interaction (the grabbed outline) runs the hit test (__RTDynamicCast returns it)',()=>{
+ const f=fixture(),interaction=f.object();f.vector(0xd30,[interaction]);f.shell.flag2da=1;const hits=[];f.world.invokeNativeEditorUpdateVirtual=(p,t,slot)=>{hits.push(slot);return 0;};
+ f.world.global66a098={fieldc:{execution:{field0:nativeEditorOutlineTables(f.module).interaction.root}}};f.api.run(f.area);assert.deepEqual(hits,[0x2e8]);
+ f.world.global66a098={fieldc:{execution:{field0:nativeEditorOutlineTables(f.module).path.root}}};f.api.run(f.area);assert.deepEqual(hits,[0x2e8]);
+});

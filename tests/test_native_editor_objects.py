@@ -762,5 +762,193 @@ class EditorObjectsEvidence(unittest.TestCase):
         self.assertIn(struct.pack('<H', 0x4ec), dialog)
         self.assertIn('Animated Sprite'.encode('utf-16le'), dialog)
 
+    def test_interaction_bodies_and_tables(self):
+        # Sprite_Interaction (page 15, Area +d30): constructor 10008190, deleting destructor 100084a0/100084d0,
+        # InitOutlineMenu 10008690, StreamIn 10008840, StreamOut 100089d0, SetDirty 10008ab0, ProcessOutlineMenu
+        # 10008ae0 (with its jump table), HandleOutlineMenu 10008c10, OKToDrag 10008e50, ShowSprite 10008ec0,
+        # HideSprite 10008fd0; the save's interaction sounds 1000d27e..1000d382, the reader's +d30 row, New Interaction
+        # 16923 and InsertSoundMenus 10017650. The Ghidra cache names these bodies 0x1000 higher.
+        for rva, size, digest in [
+            (0x8190, 0x30d, 'fb39cddcb2d5f81feb491e834c9cfa12ba6868fc345cf1c378c0b17d2e2e93f5'),
+            (0x84a0, 0x2b, '3106fac1e339c5ae5024c834f38ec38e1902f29df6a677fe403e74e61e1229f9'),
+            (0x84d0, 0x1b6, 'd10385799a43e091f89721ec3d33d22d4d36cec2942dbf2e9ed3f27565826b94'),
+            (0x8690, 0x1a1, 'c16c39009030da3e5a70385072471e2d5b71a190d8e6744acf540ee2f588c65a'),
+            (0x8840, 0x181, 'f02d996749aa61b4b38b9522987b2fe04a2a974ab2d761609dfa9df4c6ae193d'),
+            (0x89d0, 0xd8, '429f458cb1f6663736e822022fb5e2a2d54d0cb230eb76c92da4825cd577d80a'),
+            (0x8ab0, 0x29, '16cbb17a6ec781aef0f7083ef5807f0bb663d4e6b4920332c017ecaf5a1c1ff3'),
+            (0x8ae0, 0x128, '36a462a943949461389a7fba2bbde0df8e46fda57191eaffcff66a2dff373d6b'),
+            (0x8c10, 0x177, 'bbd3034c31accf26df2bdf976db25b59e3a6da60962d55656b040d92fb1b1e2b'),
+            (0x8e50, 0x67, '22097d01acfb055efbd3637fbcf8028c6ba36f6e6a181f08f9d90ccd141a3ef9'),
+            (0x8ec0, 0x10c, 'f2d2fb94363126a45bb138e573ffc4c9053bfe1fc2f73d19587081f3df2329a0'),
+            (0x8fd0, 0x5c, 'aa6aa77de192ded45de050172e137f97df17589bfdf1adb55971833a08d48dfd'),
+            (0xd27e, 0x104, 'aad3c37ca1e5c4755f1b2797313bb6fa34f51827e8bb2a22179b0453ba5161d3'),
+            (0xde77, 0x56, 'f8fee07548efdaea23601ad331221d457f33683e4974953a5a18a851645a15c8'),
+            (0x16923, 0x3a, '92994da385f481a4c786ca10bd6c9ea6a7328bf1ba1f1cb12e00f7aa46739f5e'),
+            (0x17650, 0x2c2, 'ca2ceedf6b24f8398b4976945dd3fd29e9620f3f28e4f6ee28b070d8f73a4472')]:
+            self.assertEqual(sha256(self.pe.get_data(rva, size)).hexdigest(), digest, hex(rva))
+        # The table differs from the Outline's in +0, +4c, +2e4, +2ec, +2f0, +2f4, +304 and +308 and adds +314/+318.
+        outline, interaction = 0x1001d950, 0x1001fc14
+        differ = {slot: self.u32(interaction + slot) for slot in range(0, 0x314, 4) if self.u32(interaction + slot) != self.u32(outline + slot)}
+        self.assertEqual(differ, {0: 0x100084a0, 0x4c: 0x10008ab0, 0x2e4: 0x10008c10, 0x2ec: 0x10008ec0, 0x2f0: 0x10008fd0, 0x2f4: 0x10008ae0, 0x304: 0x10008690, 0x308: 0x10008e50})
+        self.assertEqual([self.u32(interaction + s) for s in (0x314, 0x318)], [0x10008840, 0x100089d0])
+        self.assertEqual((self.u32(0x1001fbe0), self.u32(0x1001fbe0 + 8)), (0x100025a0, 0x10003210))
+        self.assertEqual(struct.unpack('<2i', self.pe.get_data(0x1ff38, 8)), (-0x130, 0x3bb0))
+        self.assertEqual(struct.unpack('<2i', self.pe.get_data(0x1ff30, 8)), (-4, 0x8ac))
+        self.assertEqual(self.pe.get_data(0x24218, 12), b'Interaction\0')
+        self.assertEqual(self.pe.get_data(0x24b10, 25), b'.?AVSprite_Interaction@@\0')
+        # Its Sprite_BMP (+3cc8, vtable 1001ff98: +0 100092b0, +2d8 StreamIn 10009660, +2dc StreamOut 10009970, +2e0/+2e4
+        # Show/Hide) has GetClassID 0xd1 (10009250) and is only built by StreamIn and UpdateBMP 10008d90 (Browse).
+        self.assertEqual([self.u32(0x1001ff98 + s) for s in (0, 0x2d8, 0x2dc, 0x2e0, 0x2e4)], [0x100092b0, 0x10009660, 0x10009970, 0x10009270, 0x100092a0])
+        self.assertEqual(self.ins(0x10009250, 5), [('mov', 'ax, 0xd1'), ('ret', '')])
+        callers = [i.address for i in self.md.disasm(self.pe.get_data(0x1000, 0x1a000), 0x10001000) if i.mnemonic == 'call' and i.op_str == '0x10009030']
+        self.assertEqual(callers, [0x10008950, 0x10008dd8, 0x1001425f])
+
+    def test_interaction_constructor_and_destructor(self):
+        ctor = self.ins(0x10008190, 0x30d)
+        for op in [('mov', 'dword ptr [esi + 0x130], 0x1001ff38'), ('mov', 'dword ptr [esi + 0x3434], 0x1001ff30'), ('lea', 'eax, [esi + 0x3ce0]'), ('call', '0x100011f0'),
+                   ('mov', 'dword ptr [esi + 0x3ccc], edi'), ('call', 'dword ptr [0x1001d1b0]'), ('mov', 'dword ptr [esi], 0x1001fc14'), ('mov', 'dword ptr [esi + 0x3430], 0x1001fbe0'),
+                   ('mov', 'dword ptr [esi + 0x364c], 0x1001fbd0'), ('mov', 'dword ptr [edx + esi + 0x130], 0x1001fbc0'), ('mov', 'dword ptr [esi + 0x3cc8], edi'),
+                   ('mov', 'byte ptr [esi + 0x3c61], 1'), ('mov', 'byte ptr [esi + 0x3c62], 1'), ('mov', 'byte ptr [esi + 0x3cc0], 0'), ('mov', 'dword ptr [esi + 0x3cd8], 0xffffffff'),
+                   ('mov', 'dword ptr [esi + 0x3cc4], edi'), ('mov', 'dword ptr [esi + 0x3cb0], 0xcf'), ('mov', 'dword ptr [esi + 0x3cb8], 0xf'), ('mov', 'eax, 0x64'), ('mov', 'eax, 0xc8'),
+                   ('call', '0x10001c80'), ('call', '0x10017cd0'), ('sub', 'eax, 9'), ('add', 'edx, 9'), ('call', 'dword ptr [0x1001d0d8]'), ('push', '0x10024218'), ('push', '0xfa0'),
+                   ('call', 'dword ptr [edi + 0x1f4]'), ('call', 'dword ptr [edi + 0x2fc]'), ('call', 'dword ptr [edi + 0x2c]'), ('call', '0x1000ede0'), ('call', '0x10001990'),
+                   ('call', 'dword ptr [edx + 0x2f8]'), ('call', 'dword ptr [0x1001d504]'), ('call', 'dword ptr [0x1001d4cc]'), ('call', 'dword ptr [0x1001d4d4]'), ('call', '0x100198a0'),
+                   ('ret', '0x10')]:
+            self.assertIn(op, ctor)
+        # The bounds go to AlpoSprite::SetDrawRect (import 1001d0d8) before InitAlpoSprite (+1f4).
+        self.assertLess(ctor.index(('call', 'dword ptr [0x1001d0d8]')), ctor.index(('call', 'dword ptr [edi + 0x1f4]')))
+        full = pefile.PE(str(GAME / 'Resource/Area/Editor.env'))
+        names = {i.address: (i.name.decode() if i.name else i.ordinal) for d in full.DIRECTORY_ENTRY_IMPORT for i in d.imports}
+        exe = {e.ordinal: e.name.decode() for e in self.exe.DIRECTORY_ENTRY_EXPORT.symbols if e.name}
+        self.assertEqual([exe[names[a]] for a in (0x1001d0d8, 0x1001d46c, 0x1001d5c8, 0x1001d514, 0x1001d510)],
+                         ['?SetDrawRect@AlpoSprite@@UAEABU?$XTRect@HJ@@ABU2@@Z', '?SetDirty@AlpoSprite@@UAE_N_N@Z', '?GetInHostName@AlpoSprite@@QBEPBDXZ', '?XSoundStopMine@XSound@@QBEXXZ', '??0mystring@@QAE@PBD@Z'])
+        # Unwind 1001b080: state 0 the virtual base when most derived, 1 100016e0, 2 10004490(+3ccc).
+        fi = 0x10021ca8
+        self.assertEqual((self.u32(fi), self.u32(fi + 4)), (0x19930520, 3))
+        umap = self.u32(fi + 8)
+        self.assertEqual([struct.unpack('<iI', self.pe.get_data(umap + 8 * i - IB, 8)) for i in range(3)], [(-1, 0x1001b040), (0, 0x1001b064), (1, 0x1001b06f)])
+        self.assertEqual(self.ins(0x1001b040, 0xa)[:2], [('mov', 'eax, dword ptr [ebp - 0x45c]'), ('and', 'eax, 1')])
+        self.assertEqual(self.ins(0x1001b06f, 0x11), [('mov', 'ecx, dword ptr [ebp - 0x440]'), ('add', 'ecx, 0x3ccc'), ('jmp', '0x10004490')])
+        # 100084a0: 100084d0, ~XSmartObject(+3ce0), PetzDelete when flagged. 100084d0 deletes +3cc8 through +0, frees each
+        # +3ccc row and the array, then the Outline body: Shell +2d, the rand pair, the points and ~AlpoSprite.
+        self.assertEqual(self.ins(0x100084a0, 0x2b)[1:4], [('mov', 'esi, ecx'), ('call', '0x100084d0'), ('lea', 'ecx, [esi + 0x3ce0]')])
+        dtor = self.ins(0x100084d0, 0x1b6)
+        for op in [('mov', 'ecx, dword ptr [esi + 0x3cc8]'), ('call', 'dword ptr [edx]'), ('mov', 'eax, dword ptr [esi + 0x3cd0]'), ('mov', 'edi, dword ptr [esi + 0x3ccc]'),
+                   ('mov', 'dword ptr [esi], 0x1001d950'), ('mov', 'cl, byte ptr [eax + 0x2d]'), ('call', 'dword ptr [edx + 0x28]'), ('call', 'dword ptr [0x1001d0ac]'),
+                   ('mov', 'eax, dword ptr [esi + 0x3c64]'), ('call', 'dword ptr [0x1001d4b8]')]:
+            self.assertIn(op, dtor)
+        self.assertEqual(sum(1 for op in dtor if op == ('call', 'dword ptr [0x1001d0ac]')), 2)
+
+    def test_interaction_streams_menu_and_rows(self):
+        # StreamIn: 10017ee0, points, +3cb4, +2c(+2fc), +3cd8, the sounds (10018110, mystring::StreamIn), +3cc4, then a byte
+        # read into the istream argument slot; set, PetzNew(0x3cac), Sprite_BMP 10009030(this, 0, 1), its +2d8, and +3c74.
+        rd = self.ins(0x10008840, 0x181)
+        reads = [o for m, o in rd if m == 'lea' and '[esi + 0x3' in o]
+        self.assertEqual(reads, ['ebx, [esi + 0x3c64]', 'ecx, [esi + 0x3cb4]', 'eax, [esi + 0x3cd8]', 'ebx, [esi + 0x3ccc]', 'edx, [esi + 0x3cc4]'])
+        for op in [('call', '0x10017ee0'), ('call', '0x10018110'), ('call', 'dword ptr [0x1001d59c]'), ('lea', 'eax, [esp + 0x48]'), ('push', '0x3cac'), ('call', '0x10009030'),
+                   ('call', 'dword ptr [edx + 0x2d8]'), ('cmp', 'dword ptr [edx + 0x3c74], ebx'), ('ret', '8')]:
+            self.assertIn(op, rd)
+        # StreamOut: the count, points, +3cb4, +3cd8, +3cd0, the sounds, +3cc4, then 0, or 1 and the Sprite_BMP's +2dc.
+        wr = self.ins(0x100089d0, 0xd8)
+        self.assertEqual([o for m, o in wr if m == 'lea' and '[esi + 0x3' in o], ['ebp, [esi + 0x3c68]', 'edx, [esi + 0x3cb4]', 'eax, [esi + 0x3cd8]', 'eax, [esi + 0x3cd0]', 'edx, [esi + 0x3cc4]'])
+        for op in [('call', 'dword ptr [0x1001d5ac]'), ('mov', 'byte ptr [esp + 0x1c], 0'), ('mov', 'byte ptr [esp + 0x1c], 1'), ('call', 'dword ptr [edx + 0x2dc]')]:
+            self.assertIn(op, wr)
+        # InitOutlineMenu: the base popup inlined, 10017650(menu, +3ccc, 0), whose third argument is GetSubMenu's position.
+        menu = self.ins(0x10008690, 0x1a1)
+        at = menu.index(('call', '0x10017650'))
+        self.assertEqual(menu[at - 4:at], [('lea', 'ecx, [esi + 0x3ccc]'), ('push', '0'), ('push', 'ecx'), ('push', 'edi')])
+        sounds = self.ins(0x10017650, 0x2c2)
+        self.assertEqual([sounds[i - 3:i + 1] for i, op in enumerate(sounds) if op == ('call', 'dword ptr [0x1001d764]')][0][0], ('mov', 'ecx, dword ptr [esp + 0x4f8]'))
+        for op in [('mov', 'eax, 0x4e8c'), ('add', 'edx, 0x4e8d'), ('mov', 'dword ptr [esp + 0xc], 0x4e88'), ('mov', 'dword ptr [esp + 0x10], 0x4e89'), ('mov', 'dword ptr [esp + 0x14], 0x4e8f'),
+                   ('mov', 'ecx, dword ptr [esp + eax*4 + 0xc]'), ('cmp', 'dword ptr [eax + 0x3c8c], 2'), ('push', '0x4e8b'), ('push', '0x4e8f'), ('mov', 'dword ptr [esp + 0x1c], 0x2c'),
+                   ('mov', 'dword ptr [esp + 0x30], 4'), ('cmp', 'eax, 0x4e8c'), ('push', '0x401'), ('mov', 'dword ptr [edx + 0xf74], esi'), ('mov', 'byte ptr [eax + 0xf68], 1')]:
+            self.assertIn(op, menu)
+        self.assertEqual([o for m, o in menu if m in ('call', 'mov') and '0x1001d7' in o],
+                         ['dword ptr [0x1001d770]', 'dword ptr [0x1001d768]', 'dword ptr [0x1001d764]', 'ebx, dword ptr [0x1001d784]', 'ebx, dword ptr [0x1001d774]',
+                          'dword ptr [0x1001d77c]', 'dword ptr [0x1001d778]', 'dword ptr [0x1001d780]'])
+        # ProcessOutlineMenu's table for 0x4e87..0x4e8f.
+        table = {0x4e87 + i: self.u32(0x10008be4 + 4 * i) for i in range(9)}
+        self.assertEqual(table, {0x4e87: 0x10008b01, 0x4e88: 0x10008b15, 0x4e89: 0x10008b23, 0x4e8a: 0x10008be0, 0x4e8b: 0x10008be0, 0x4e8c: 0x10008b3f, 0x4e8d: 0x10008b62,
+                                 0x4e8e: 0x10008b81, 0x4e8f: 0x10008b31})
+        proc = self.ins(0x10008ae0, 0x104)
+        for op in [('add', 'eax, 0xffffb179'), ('cmp', 'eax, 8'), ('call', '0x10013cb0'), ('mov', 'dword ptr [esi + 0x3cc4], 0'), ('mov', 'dword ptr [esi + 0x3cc4], 1'),
+                   ('mov', 'dword ptr [esi + 0x3cc4], 2'), ('mov', 'dword ptr [esi + 0x3cd8], 0xffffffff'), ('mov', 'dword ptr [esi + 0x3cd8], 0xfffffffe'), ('call', 'dword ptr [edx + 0x4c]'),
+                   ('mov', 'al, byte ptr [0x10024f20]'), ('push', '0x10007750'), ('push', '0xdd'), ('call', 'dword ptr [0x1001d798]'), ('mov', 'dword ptr [esi + 0x3cd8], eax')]:
+            self.assertIn(op, proc)
+        # HandleOutlineMenu is Sprite_Surface_Below's 10004800 on +3ccc instead of +3cd0.
+        norm = lambda rows: [(m, re.sub(r'0x[0-9a-f]+', 'N', o)) for m, o in rows]
+        self.assertEqual(norm(self.ins(0x10008c10, 0x177)), norm(self.ins(0x10004800, 0x177)))
+        self.assertIn(('lea', 'esi, [edi + 0x3ccc]'), self.ins(0x10008c10, 0x177))
+        # OKToDrag walks Editor +d30 and each Sprite_BMP's +228; ShowSprite and HideSprite are the Outline's
+        # 100014b0/100014e0 around the Sprite_BMP branches; SetDirty is AlpoSprite::SetDirty then the Sprite_BMP's +4c.
+        drag = self.ins(0x10008e50, 0x67)
+        for op in [('add', 'esi, 0xd30'), ('mov', 'ecx, dword ptr [ecx + 0x3cc8]'), ('call', 'dword ptr [edx + 0x228]'), ('xor', 'al, al'), ('mov', 'al, 1'), ('ret', '8')]:
+            self.assertIn(op, drag)
+        show = self.ins(0x10008ec0, 0x10c)
+        self.assertEqual(show[3:10], [('mov', 'ecx, dword ptr [0x1001d4d0]'), ('push', '-1'), ('push', 'esi'), ('call', 'dword ptr [0x1001d4cc]'), ('mov', 'eax, dword ptr [esi]'), ('push', '1'), ('mov', 'ecx, esi')])
+        self.assertIn(('mov', 'dword ptr [esi + 0x3b6c], 0xffff34e0'), show)
+        hide = self.ins(0x10008fd0, 0x5c)
+        self.assertEqual(hide[2:5], [('mov', 'eax, dword ptr [esi + 0x3cc8]'), ('test', 'eax, eax'), ('je', '0x1000901d')])
+        self.assertEqual(hide[-4:], [('push', 'esi'), ('call', 'dword ptr [0x1001d4d4]'), ('pop', 'esi'), ('ret', '')])
+        self.assertEqual(self.ins(0x10008ab0, 0x29)[4:9], [('push', 'eax'), ('call', 'dword ptr [0x1001d46c]'), ('mov', 'ecx, dword ptr [esi + 0x3cc8]'), ('mov', 'bl, al'), ('test', 'ecx, ecx')])
+        # 15c30: New Interaction is 0x4f3 (16923: PetzNew(0x3cec), EH state 5, 10008190(area, +d30, 1, 1)); the >0x4e6e table
+        # sends 0x4e71 to Add / Remove Sounds 1001642e, 0x4e86 to 16474, 0x4e8a to 16594, and 0x4e8b has no row.
+        rows = self.pe.get_data(0x16f60, 8)
+        self.assertEqual(self.u32(0x10016f4c + 4 * rows[0x4f3 - 0x4ec]), 0x10016923)
+        new = self.ins(0x10016923, 0x3a)
+        for op in [('push', '0x3cec'), ('mov', 'dword ptr [esp + 0x40], 5'), ('lea', 'edx, [esi + 0xd30]'), ('call', '0x10008190')]:
+            self.assertIn(op, new)
+        self.assertEqual([o for m, o in new if m == 'push'][1:5], ['1', '1', 'edx', 'esi'])
+        umap = self.u32(0x10022ac8 + 8)
+        self.assertEqual(struct.unpack('<iI', self.pe.get_data(umap + 8 * 5 - IB, 8)), (-1, 0x1001bfb7))
+        self.assertEqual(self.ins(0x1001bfb7, 10)[2], ('call', '0x10017b00'))
+        b = self.pe.get_data(0x16ea4, 0x88)
+        arm = {0x4e6f + i: self.u32(0x10016e88 + 4 * x) for i, x in enumerate(b)}
+        self.assertEqual((arm[0x4e71], arm[0x4e86], arm[0x4e8a], arm[0x4e8b], arm[0x4e85]), (0x1001642e, 0x10016474, 0x10016594, 0x10016e4d, 0x10016e4d))
+        self.assertIn(('push', '0xd0'), self.ins(0x1001642e, 0x46))
+        # 1000d910's +d30 row (PetzNew(0x3cec), EH state 4, 10008190(area, +d30, 0, 1), +314(input, flag)) and 1000cd50's (+318(output, flag)).
+        row = self.ins(0x1000de77, 0x5c)
+        for op in [('push', '0x3cec'), ('mov', 'dword ptr [esp + 0x34], 4'), ('lea', 'ecx, [ebx + 0xd30]'), ('call', '0x10008190'), ('mov', 'ecx, dword ptr [esp + 0x40]'),
+                   ('call', 'dword ptr [edx + 0x314]'), ('cmp', 'eax, dword ptr [ebx + 0xd34]')]:
+            self.assertIn(op, row)
+        self.assertEqual([o for m, o in row if m == 'push'][1:5], ['1', '0', 'ecx', 'ebx'])
+        umap = self.u32(0x10022450 + 8)
+        self.assertEqual(struct.unpack('<iI', self.pe.get_data(umap + 8 * 4 - IB, 8)), (-1, 0x1001ba8c))
+        self.assertEqual(self.ins(0x1001ba8c, 10)[2], ('call', '0x10017b00'))
+        save = self.ins(0x1000cfc9, 0x3f)
+        for op in [('mov', 'eax, dword ptr [ebp + 0xd34]'), ('mov', 'ecx, dword ptr [ebp + 0xd30]'), ('mov', 'eax, dword ptr [esp + 0x70]'), ('call', 'dword ptr [edx + 0x318]')]:
+            self.assertIn(op, save)
+        # 1000d27e: each interaction's +3ccc sounds, an inlined strcmp against the list, mystring(const char*), 10018240, 10019980.
+        sounds = self.ins(0x1000d27e, 0x104)
+        for op in [('mov', 'eax, dword ptr [ecx + 0xd34]'), ('mov', 'eax, dword ptr [ecx + 0xd30]'), ('add', 'esi, 0x3ccc'), ('cmp', 'bl, byte ptr [esi]'), ('call', 'dword ptr [0x1001d510]'),
+                   ('call', '0x10018240'), ('call', '0x10019980')]:
+            self.assertIn(op, sounds)
+        # The Editor update's hit test casts s_UserStop to Sprite_Interaction (RTTI 10024b08 from AlpoSprite 100247a8).
+        self.assertEqual(self.ins(0x1000c0a0, 0xa), [('push', '0x10024b08'), ('push', '0x100247a8')])
+
+    def test_interaction_menu_207_and_dialog_267(self):
+        def resource(kind, name):
+            for t in self.exe.DIRECTORY_ENTRY_RESOURCE.entries:
+                if t.id == kind:
+                    d = next(e for e in t.directory.entries if e.id == name).directory.entries[0].data.struct
+                    return self.exe.get_data(d.OffsetToData, d.Size)
+        data = resource(4, 207)
+        rows, at = [], 4
+        while at < len(data):
+            flags = struct.unpack_from('<H', data, at)[0]; at += 2
+            ident = None if flags & 0x10 else struct.unpack_from('<H', data, at)[0]
+            at += 0 if flags & 0x10 else 2
+            end = data.index(b'\0\0', at)
+            while (end - at) % 2: end = data.index(b'\0\0', end + 1)
+            rows.append((ident, data[at:end].decode('utf-16le'))); at = end + 2
+        self.assertEqual(rows, [(None, 'popup'), (0x4e8a, 'Select This Interaction'), (0, ''), (None, 'Play Sound...'), (0x4e71, 'Add / Remove Sounds ...'), (0, ''), (0, ''),
+                                (0x4e87, 'Load Bitmap...'), (0x4e8b, 'Frame Rate'), (None, 'Show Bitmap'), (0x4e88, 'Toggle on Click'), (0x4e89, 'Show While Clicked'),
+                                (0x4e8f, 'Play Animation Once'), (None, 'Transparent Color'), (0x4e8c, 'None'), (0x4e8d, 'Upper Left Corner'), (0x4e8e, 'Specify...'), (0, ''),
+                                (0x4e86, 'Delete this Interaction')])
+        dialog = resource(5, 267)
+        self.assertIn('New Interaction'.encode('utf-16le'), dialog)
+        self.assertIn(struct.pack('<H', 0x4f3), dialog)
+        self.assertIn('when a user or a Petz interacts with them'.encode('utf-16le'), dialog)
+
 if __name__ == '__main__':
     unittest.main()

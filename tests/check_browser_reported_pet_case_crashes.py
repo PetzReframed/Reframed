@@ -2,15 +2,16 @@
 
 reported-bugs.md (2026-10-31, worker runtime, Family Room):
 - RF-B39B78D8: pressing the Hermit Crab's Case row (the Cheat Options "Unlock
-  supported toys" button lists it) reached the Case geometry's away placement
-  of a toy with no away strip;
+  supported toys" button listed it) reached the Case geometry's away placement
+  of a toy with no away strip. The Case now refuses the crab and Unlock no
+  longer lists it, so the row an older save holds is appended natively first;
 - RF-0BCED3B1: stroking a cat lying in a Wicker Basket reached HandlePetting's
   cast of the pet's Host.
 
 The imported original cat is read only. Real input only: page import, Case
 presses, drags and releases, a right-button scruff carry and left-button
-strokes. Native reads locate the scruff pixels and observe states; no actor,
-flag, timer or RNG result is set. Default worker; --runtime main runs the same
+strokes. Native reads locate the scruff pixels and observe states; apart from
+the older save's crab row, no actor, flag, timer or RNG result is set. Default worker; --runtime main runs the same
 input on the main thread.
 """
 import argparse
@@ -30,6 +31,7 @@ from tests.check_browser_native_options import menu
 from tests.check_browser_native_garden import CASE_ROW, centre
 from tests.check_browser_native_flower_seeds import NAV
 from tests.check_browser_native_carrying import SCRUFF
+from tests.check_browser_native_case_shells_crab import OLD_ROW
 
 ROOT = Path(__file__).parents[1]
 STATE = r"""R=>{const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0;
@@ -173,7 +175,8 @@ def run(browser, origin, runtime):
         assert panel.locator('[role=alert]').inner_text() == ''
         panel.get_by_role('button', name='Close', exact=True).click()
 
-        # RF-B39B78D8: the Hermit Crab's row puts a crab on the cursor; it is dropped on the floor.
+        # RF-B39B78D8: an older save's Hermit Crab row puts a crab on the cursor; it is dropped on the floor.
+        assert native(page, OLD_ROW)
         result['crab'] = from_case('Hermit Crab.toy', 640, 520)
         progress('crab-out-of-case', crab=result['crab'])
 

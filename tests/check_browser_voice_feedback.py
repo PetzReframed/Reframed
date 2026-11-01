@@ -8,30 +8,43 @@ the capture worklet segments it, the recognizer worker and matcher map each
 transcript onto the original Petz 5 vocabulary, and the ids reach the game. The
 check requires the overlay text for a recognized word, a word mapped to its
 concept and speech that matches no word, and that the overlay fades and is
-never part of the native game area. Isolated browser profile, no real engine.
+never part of the native game area. Later segments say "Speak." and "Beg." in
+turn. General Options' voice command feedback switch (port setting, on by
+default) is then switched off while a line shows: the line goes at once, well
+before its own fade, and no line appears while words still reach the game.
+After a reload the switch is still off and no line appears; switched on again,
+lines return. Isolated browser profile, no real engine.
 """
 import argparse
 import json
 from pathlib import Path
 import tempfile
 import threading
+import time
 
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from petz.voice_engine import ENGINE_FILES, MODEL_FILES, MODEL_NAME
-from tests.check_browser_native_options import start, menu
+from tests.check_browser_native_options import start, menu, open_general, control, DIALOG
 from tests.native_application_context import native
 
 ROOT = Path(__file__).parents[1]
 FIXTURE = ROOT / 'tests' / 'fixtures' / 'voice' / 'sit-down.wav'
 SCRIPT = ['Sit.', 'Good boy!', 'xylophone']
+TAIL = ['Speak.', 'Beg.']   # after five empty segments, these alternate for ever
 EXPECTED = ['Heard: “Sit.” → Sit', 'Heard: “Good boy!” → Praise', 'Heard: “xylophone” (no command)']
 TRANSCRIBER = """// Test stand-in for the Moonshine transcriber: scripted text per segment.
-const script=%s;let n=0;
+const script=%s,tail=%s;let n=0;
 export class Transcriber{static async loadFromUrls(_urls,{onProgress}={}){onProgress?.(1);return new Transcriber();}
- transcribe(){return{lines:[{text:n<script.length?script[n++]:''}]};}}
-""" % json.dumps(SCRIPT)
+ transcribe(){const i=n++;return{lines:[{text:i<script.length?script[i]:i<script.length+5?'':tail[(i-script.length-5)%%tail.length]}]};}}
+""" % (json.dumps(SCRIPT), json.dumps(TAIL))
+EXTENSION = DIALOG + ' [data-port-general-options]'
+SWITCH = 'Show voice command feedback'
+# Page-side log of feedback lines: when one is shown (added, or its text replaced) and removed.
+WATCH = """()=>{window.feedbackLog=[];const is=n=>n?.dataset?.voiceFeedback==='true';new MutationObserver(records=>{for(const r of records){
+ for(const n of r.addedNodes)if(is(n))feedbackLog.push(['shown',performance.now()]);if(is(r.target))feedbackLog.push(['shown',performance.now()]);
+ for(const n of r.removedNodes)if(is(n))feedbackLog.push(['removed',performance.now()]);}}).observe(document.body,{subtree:true,childList:true});}"""
 FEEDBACK = "()=>{const e=document.querySelector('[data-voice-feedback]');return e?{text:e.textContent,inGame:Boolean(e.closest('[aria-label=\"Petz game\"]')),canvas:e.tagName==='CANVAS',pointer:e.style.pointerEvents}:null;}"
 VOICE = "async R=>({installed:Boolean(R.owners.world.nativeVoiceRecognition),snapshot:await R.voiceOptions.snapshot()})"
 
@@ -48,6 +61,21 @@ def fake_voice_root(directory: Path) -> Path:
     for name in MODEL_FILES:
         (model / name).write_bytes(b'')
     return directory
+
+
+def off_window(page, seconds=12):
+    """With the switch off, words keep reaching the game but no line is shown."""
+    start_at, words, until = len(page.evaluate('feedbackLog')), [], time.monotonic() + seconds
+    while time.monotonic() < until:
+        word = native(page, VOICE)['snapshot']['lastWord']
+        if not words or words[-1] != word:
+            words.append(word)
+        assert page.evaluate(FEEDBACK) is None
+        page.wait_for_timeout(100)
+    log = page.evaluate('feedbackLog')
+    assert not any(kind == 'shown' for kind, _ in log[start_at:]), log
+    assert len(words) >= 3, words   # several new words reached the game meanwhile
+    return words
 
 
 def run(browser, origin, runtime, out):
@@ -90,6 +118,45 @@ def run(browser, origin, runtime, out):
         # Later segments transcribe to nothing, so the last text fades and the overlay goes.
         poll("()=>!document.querySelector('[data-voice-feedback]')", timeout=30)
         result['faded'] = True
+
+        # Port setting: switching the feedback off in General Options removes a shown line at once.
+        page.evaluate(WATCH)
+        open_general(page)
+        extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)
+        switch = extension.get_by_label(SWITCH, exact=True); assert switch.is_checked()   # on by default
+        poll("()=>{const e=document.querySelector('[data-voice-feedback]');return e!==null&&e.style.opacity==='1';}", timeout=120)
+        switch.uncheck()
+        poll("()=>!document.querySelector('[data-voice-feedback]')", timeout=5)
+        poll("()=>localStorage.getItem('petz-port.voice-feedback')==='false'", timeout=10)
+        log = page.evaluate('feedbackLog')
+        shown = [t for kind, t in log if kind == 'shown'][-1]; removed = [t for kind, t in log if kind == 'removed'][-1]
+        result['hiddenAfterMs'] = round(removed - shown)
+        assert removed - shown < 1500, log   # its own fade would remove it 2000 ms after it was shown
+        control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        result['offWords'] = off_window(page)
+
+        # The choice survives a reload; voice commands stay enabled and the microphone starts off.
+        page.close()
+        page, errors, poll, tick = start(context, origin, runtime)
+        page.evaluate(WATCH)
+        open_general(page)
+        extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)
+        assert not extension.get_by_label(SWITCH, exact=True).is_checked()
+        control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        menu(page, '^Voice Commands')
+        panel = page.locator('[data-browser-options="voice"]'); panel.wait_for(state='visible', timeout=60000)
+        poll("()=>[...document.querySelectorAll('[data-browser-options=voice] button')].find(b=>b.textContent==='Mic On')?.disabled===false", timeout=180)
+        panel.get_by_role('button', name='Mic On', exact=True).click()
+        panel.get_by_role('button', name='Close', exact=True).click()
+        result['reloadedOffWords'] = off_window(page)
+        open_general(page)
+        extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)
+        extension.get_by_label(SWITCH, exact=True).check()
+        poll("()=>localStorage.getItem('petz-port.voice-feedback')==='true'", timeout=10)
+        control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        poll("()=>/^Heard: /.test(document.querySelector('[data-voice-feedback]')?.textContent??'')", timeout=120)
+        result['shownAgain'] = page.evaluate("()=>document.querySelector('[data-voice-feedback]').textContent")
+
         menu(page, '^Voice Commands')
         panel.wait_for(state='visible', timeout=60000)
         panel.get_by_role('button', name='Mic Off', exact=True).click()

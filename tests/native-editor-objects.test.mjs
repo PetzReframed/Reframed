@@ -48,7 +48,7 @@ test('a right press inside a closed area loads its popup into the Editor and the
  Object.assign(f.world,{loadMenuA:(m,id)=>{seen.push(['load',id]);return{id};},getSubMenu:(m,i)=>({sub:m.id}),destroyMenu:m=>seen.push(['destroy',m])});shell.field518='exe';
  Object.assign(shell,{field2f8:150,field2fc:150,flag2d0:1});f.objects.runClicks(f.actor);assert.deepEqual(seen,[['load',0xcd]]);assert.equal(heap.readPointer(editor,0xf74),f.actor);assert.equal(heap.bytes(editor,0xf68,1)[0],1);assert.deepEqual(heap.readPointer(editor,0xf64),{sub:0xcd});
  assert.throws(()=>f.objects.command(editor,0x4e6d),/Sprite_Surface_Above/);heap.writePointer(editor,0xf74,f.actor);assert.equal(f.objects.command(editor,0x4e8a),true);assert.equal(heap.readPointer(editor,0xf74),null);
- heap.writePointer(editor,0xf74,f.actor);assert.equal(f.objects.command(editor,0x4e50),true);assert.equal(s.flag3cac,1);assert.equal(f.objects.command(editor,0x4e71),false);});
+ heap.writePointer(editor,0xf74,f.actor);assert.equal(f.objects.command(editor,0x4e50),true);assert.equal(s.flag3cac,1);assert.equal(f.objects.command(editor,0x4e72),false);});
 test('Draw strokes the dashed outline into a 24-bit port with the original palette and boxes each point',()=>{const f=fixture([[10,10],[40,10],[40,30],[10,30],[10,10]]),surfaces=createNativeWorldRendererSurfaces(f.world),port=surfaces.constructSurface(f.world.allocateNativePetConstruction(0xac));
  surfaces.initializeSurface?.call;port.field14=64;port.field18=48;port.field1c=192;port.field94=f.world.allocateNativePetConstruction(192*48);const palette=new Uint8Array(1024);for(let i=0;i<256;i++)palette.set([i,i+1,i+2,0],i*4);f.world.global662cd8=palette;const fills=[];f.world.fillNativeSurface43f230=(p,r,c)=>fills.push([r.field0,r.field4,r.field8,r.fieldc,c]);
  f.objects.draw(f.actor,null,null,port,0);const px=(x,y)=>Array.from(f.heap.bytes(port.field94).subarray(y*192+x*3,y*192+x*3+3));
@@ -386,3 +386,79 @@ test('deleting a path frees its names and embedded-bitmap array, then runs the O
  createNativeActorDeletion(world).invoke(actor,actor.execution.field0,0,1);for(const p of[name,data,memories,actor])assert.ok(freed.includes(p));assert.equal(f.rand.length,draws+2);assert.equal(heap.stackDiagnostics().frames,0);
  const allocate=world.allocateNativePetConstruction;let raw=null;world.allocateNativePetConstruction=n=>{if(n===0x3d34)return raw=allocate(n);return raw&&n===1?null:allocate(n);};world.getRawMemoryErrorState=()=>({});world.reportRawMemoryDiagnostic=()=>{};
  freed.length=0;assert.throws(()=>f.objects.newPath(editor),e=>e.nativeCode===1);assert.ok(freed.includes(raw));assert.equal(editor.fieldd28,1);assert.equal(heap.stackDiagnostics().frames,0);});
+// Sprite_Interaction (page 15, Area +d30).
+function interactions(){
+ const f=belows(),{heap,world,editor}=f;editor.fielddd4=15;
+ const views=createNativeHeapRecordViews(heap,editor);for(const o of[0xd30,0xf74,0xf64])views.pointers.add(o);
+ editor.fieldd30=world.allocateNativePetConstruction(4);editor.fieldd34=0;editor.fieldd38=1;world.getNativeEditorModuleStaticBytes=()=>Uint8Array.of(0);
+ const i32=(p,o)=>{const b=heap.bytes(p,o,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};
+ const fields=a=>[heap.bytes(a,0x3cc0,1)[0],i32(a,0x3cc4),heap.readPointer(a,0x3cc8),i32(a,0x3cd8),i32(a,0x3cd0)];
+ const names=a=>{const data=heap.readPointer(a,0x3ccc);return Array.from({length:i32(a,0x3cd0)},(_,i)=>f.text(heap.readPointer(data,i*4)));};
+ const list=()=>Array.from({length:editor.fieldd34},(_,i)=>heap.readPointer(editor.fieldd30,i*4)),scene=a=>!!heap.readPointer(a,0x3b64),rect=s=>[s.field140,s.field144,s.field148,s.field14c];
+ const bytes=[];const put=(n,v)=>{const x=new Uint8Array(n);if(n===4)new DataView(x.buffer).setInt32(0,v,true);else x[0]=v;bytes.push(...x);};
+ // A +d30 row: points, +3cb4, +3cd8, the sounds, +3cc4, the Sprite_BMP byte.
+ const row=({points,selected=0,color=-1,sounds=[],mode=0,bitmap=0})=>{bytes.length=0;put(4,points.length);for(const [x,y]of points){put(4,x);put(4,y);}put(1,selected);put(4,color);
+  put(4,sounds.length);for(const t of sounds){put(4,t.length);bytes.push(...[...t].map(c=>c.charCodeAt(0)));}put(4,mode);put(1,bitmap);return{bytes:Uint8Array.from(bytes),at:0};};
+ const rd=(i,out,n)=>world.readNativePetSaveStream(i,out,n);
+ const readStrings=input=>(v,count)=>{const t=createNativeMenuStrings(world);t.ensure(v,count);t.construct(heap.bytes(v.field0,0,count*4),count);v.field4=count;
+  for(let i=0;i<count;i++){const n=new Uint8Array(4);rd(input,n,4);const len=new DataView(n.buffer).getInt32(0,true),p=world.allocateNativePetConstruction(len+1);rd(input,heap.bytes(p).subarray(0,len),len);heap.bytes(p)[len]=0;const cell=heap.bytes(v.field0,i*4,4),old=heap.readPointer(cell,0);if(old)world.freeNativePetConstruction(old);heap.writePointer(cell,0,p);}};
+ const writeString=(out,p)=>{const t=f.text(p),n=new Uint8Array(4);new DataView(n.buffer).setInt32(0,t.length,true);out.write(n,4);out.write(Uint8Array.from([...t].map(c=>c.charCodeAt(0))),t.length);};
+ const read=(spec,flag=1)=>{const input=row(spec);const actor=f.objects.readInteraction(editor,input,flag,readStrings(input));assert.equal(input.at,input.bytes.length);return actor;};
+ const add=(actor,t)=>{const v=createNativeHeapRecordViews(heap,actor);v.pointers.add(0x3ccc);const r=v.record(0x3ccc,12);createNativeMenuStrings(world).ensure(r,r.field4+1);createNativeMenuStrings(world).row(r.field0,r.field4).field0=f.ansi(t);r.field4++;};
+ return{...f,i32,fields,names,list,scene,rect,row,read,readStrings,writeString,add};}
+const BOX=[[10,100],[200,100],[200,300],[10,300],[10,100]];
+test('Sprite_Interaction tables: Outline bodies with its own +0/+4c/+2e4/+2ec/+2f0/+2f4/+304/+308 and +314/+318, virtual base +3ce0 (vbtables 1ff38/1ff30)',()=>{const t=nativeEditorOutlineTables(module);
+ assert.deepEqual([t.interaction.root.rva,t.interaction.host.rva,t.interaction.member.rva,t.interaction.head.rva,t.interaction.vb.rva,t.interaction.vb.field4,t.interaction.hostvb.rva,t.interaction.hostvb.field4],[0x1fc14,0x1fbe0,0x1fbd0,0x1fbc0,0x1ff38,0x3bb0,0x1ff30,0x8ac]);
+ assert.equal(nativeEditorOutlineKind(t.interaction.root),'interaction');assert.equal(nativeEditorOutlineHead('interaction'),0x3ce0);});
+test('New Interaction (16923, 0x4f3) builds a 0x3cec closed area from 100,100,200,200 with menu 207, kind 15 and the 10008190 defaults',()=>{const f=interactions(),{editor,heap}=f,t=nativeEditorOutlineTables(module);
+ const actor=f.objects.newInteraction(editor),s=actor.execution;assert.equal(heap.bytes(actor).length,0x3cec);
+ assert.equal(s.field0,t.interaction.root);assert.equal(s.field3430.field0,t.interaction.host);assert.equal(s.field364c.field0,t.interaction.member);assert.equal(s.field3ce0.field0,t.interaction.head);assert.equal(s.field130,t.interaction.vb);assert.equal(s.field3434,t.interaction.hostvb);
+ assert.deepEqual([s.flag3c60,s.flag3c61,s.flag3c62,s.flag3c63,s.field3cb0,s.field3cb8,s.flag3cb4],[0,1,1,0,0xcf,0xf,1]);assert.deepEqual(f.pts(s),[[100,100],[200,100],[200,200],[100,200],[100,100]]);
+ assert.deepEqual(f.fields(actor),[0,0,null,-1,0]);assert.deepEqual(f.rect(s),[91,91,209,209]);assert.equal(f.rand.length,2); //+2f8(0)'s two draws
+ assert.deepEqual(f.list(),[actor]);assert.equal(heap.stackDiagnostics().frames,0);
+ const second=f.objects.newInteraction(editor);assert.deepEqual(f.pts(second.execution),[[120,120],[220,120],[220,220],[120,220],[120,120]]);assert.deepEqual([s.flag3cb4,second.execution.flag3cb4],[0,1]);assert.deepEqual(f.list(),[actor,second]);});
+test('the +d30 read row and +318 StreamOut round-trip an interaction with its sounds; a saved Sprite_BMP stays an explicit boundary',()=>{const f=interactions(),{editor,heap}=f;
+ const spec={points:BOX,selected:1,color:-2,sounds:['Bell.wav','Moo.wav'],mode:1},input=f.row(spec),expected=input.bytes.slice();
+ const actor=f.objects.readInteraction(editor,input,1,f.readStrings(input)),s=actor.execution;assert.equal(input.at,expected.length);
+ assert.deepEqual(f.pts(s),BOX);assert.equal(s.flag3cb4,1);assert.deepEqual(f.fields(actor),[0,1,null,-2,2]);assert.deepEqual(f.names(actor),['Bell.wav','Moo.wav']);assert.deepEqual(f.rect(s),[1,91,209,309]);
+ assert.deepEqual(f.list(),[actor]);assert.equal(f.rand.length,2); //+2f8(0)
+ const out=[];const sink={write:(x,n)=>out.push(...x.subarray(0,n))};f.objects.streamOutInteraction(actor,sink,0,f.writeString);assert.deepEqual(out,Array.from(expected));
+ out.length=0;f.objects.invoke(actor,s.field0,0x318,sink,1,f.writeString);assert.deepEqual(out,Array.from(expected));
+ const scene=f.read({points:BOX,mode:2,color:0x10203},0);assert.deepEqual(f.fields(scene),[0,2,null,0x10203,0]);assert.equal(heap.stackDiagnostics().frames,0);
+ const saved=f.row({points:BOX,bitmap:1});assert.throws(()=>f.objects.readInteraction(editor,saved,0,f.readStrings(saved)),/Sprite_BMP of a Sprite_Interaction \(construction and StreamIn/);}); //a host contract failure keeps the frame
+test('the interaction popup (10008690, exe menu 207): no sound rows (10017650 gets submenu 0), Show Bitmap and colour checks, Frame Rate and Play Animation Once removed, Transparent Color grayed',async t=>{if(!process.env.PETZ_GAME_DIR)return t.skip('PETZ_GAME_DIR required');
+ const run=spawnSync('.venv/Scripts/python.exe',['-c',"import os,json;from pathlib import Path;from petz.assets import AssetStore;from petz.native_application_ui_resources import native_application_ui_sources;print(json.dumps(native_application_ui_sources(AssetStore(Path(os.environ['PETZ_GAME_DIR'])))))"],{encoding:'utf8',maxBuffer:1<<24});assert.equal(run.status,0,run.stderr);
+ const f=interactions(),{editor,heap,world,shell}=f,ui={},api=await createNativeApplicationUiResources({module:ui,payload:JSON.parse(run.stdout),memory:heap});Object.assign(world,api.hostServices);shell.field518=ui;
+ const rows=m=>api.menuItems(m).map(r=>[r.id??0,r.text,r.flags,...(r.children?[api.menuItems(r.children).map(c=>[c.id??0,c.text,c.flags])]:[])]);
+ world.loadStringA=(_m,id,out)=>{const t={0x2048:'Play',0x2049:'Stop',0x204a:'Remove',0x2041:'NO SOUNDS SELECTED'}[id];out.set([...t].map(c=>c.charCodeAt(0)).concat(0));return t.length;};
+ const actor=f.read({points:BOX,sounds:['Bell.wav']}),s=actor.execution,menu=f.objects.invoke(actor,s.field0,0x304);assert.equal(heap.readPointer(editor,0xf74),actor);assert.equal(heap.bytes(editor,0xf68,1)[0],1);assert.equal(heap.readPointer(editor,0xf64),menu);
+ assert.deepEqual(rows(menu),[[0x4e8a,'Select This Interaction',0],[0,'',0x800],[0,'Play Sound...',0x10,[[0x4e71,'Add / Remove Sounds ...',0],[0,'',0x800]]],[0,'',0x800],[0x4e87,'Load Bitmap...',0],
+  [0,'Show Bitmap',0x10,[[0x4e88,'Toggle on Click',8],[0x4e89,'Show While Clicked',0]]],[0,'Transparent Color',0x11,[[0x4e8c,'None',8],[0x4e8d,'Upper Left Corner',0],[0x4e8e,'Specify...',0]]],[0,'',0x800],[0x4e86,'Delete this Interaction',0]]);
+ s.field3cc4=1;s.field3cd8=0x123456;const again=rows(f.objects.invoke(actor,s.field0,0x304));assert.deepEqual(again[5][3].map(r=>r[2]),[0,8]);assert.deepEqual(again[6][3].map(r=>r[2]),[0,0,8]);
+ s.field3cc4=2;s.field3cd8=-2;const third=rows(f.objects.invoke(actor,s.field0,0x304));assert.deepEqual(third[5][3].map(r=>r[2]),[0,0]);assert.deepEqual(third[6][3].map(r=>r[2]),[0,8,0]); //Play Animation Once is checked before its removal
+ assert.equal(heap.stackDiagnostics().frames,0);});
+test('the interaction rows of 15c30 reach ProcessOutlineMenu (10008ae0) and HandleOutlineMenu (10008c10); Frame Rate has no row; Load Bitmap, Specify..., Add / Remove Sounds, Play and Stop stay explicit',()=>{const f=interactions(),{editor,heap,world}=f;
+ const actor=f.objects.newInteraction(editor),s=actor.execution,cmd=id=>{heap.writePointer(editor,0xf74,actor);return f.objects.command(editor,id,'hwnd',id);};
+ assert.equal(cmd(0x4e89),true);assert.equal(s.field3cc4,1);cmd(0x4e8f);assert.equal(s.field3cc4,2);cmd(0x4e88);assert.equal(s.field3cc4,0);
+ cmd(0x4e8d);assert.equal(s.field3cd8,-2);cmd(0x4e8c);assert.equal(s.field3cd8,-1);
+ const snapshot=f.fields(actor),draws=f.rand.length;for(const id of[0x4e84,0x4e8b])assert.equal(cmd(id),true);assert.deepEqual(f.fields(actor),snapshot);assert.equal(f.rand.length,draws);
+ assert.throws(()=>cmd(0x4e87),/loadNativeEditorPathBitmap10013cb0/);assert.throws(()=>cmd(0x4e8e),/chooseNativeEditorInteractionColor10008b8a/);assert.throws(()=>cmd(0x4e71),/showNativeEditorAddRemoveSounds1001643b/);
+ world.getNativeEditorModuleStaticBytes=()=>Uint8Array.of(1);assert.equal(cmd(0x4e8e),true);assert.equal(cmd(0x4e71),true);assert.deepEqual(f.fields(actor),snapshot);
+ for(const t of['A.wav','B.wav','C.wav'])f.add(actor,t);cmd(0x36b1);assert.deepEqual(f.names(actor),['A.wav','C.wav']);cmd(0x36b5);assert.deepEqual(f.names(actor),['A.wav']);
+ assert.throws(()=>cmd(0x2ee0),/playNativeEditorSound1000ec30/);assert.throws(()=>cmd(0x32c8),/stopNativeEditorSoundsXSoundStopMine/);
+ s.flag3cb4=0;assert.equal(cmd(0x4e8a),true);assert.equal(s.flag3cb4,1);assert.equal(heap.readPointer(editor,0xf74),null);
+ assert.equal(cmd(0x4e86),true);assert.equal(s.flag3cac,1);assert.equal(heap.readPointer(editor,0xf74),null);assert.throws(()=>f.objects.command(editor,0x4e89,'hwnd',0x4e89),/165f4/);});
+test('ShowSprite/HideSprite (+2ec/+2f0) and OKToDrag (+308) match the Outline without a Sprite_BMP; every Sprite_BMP branch is an explicit boundary',()=>{const f=interactions(),{editor,world}=f,outline=createNativeEditorOutline(world);
+ const actor=f.objects.newInteraction(editor),s=actor.execution;outline.invoke(actor,s.field0,0x2f0);
+ s.field3b6c=0;s.flag3b78=0;outline.invoke(actor,s.field0,0x2ec);assert.deepEqual([s.field3b6c,s.flag3b78],[-52000,1]);
+ assert.equal(outline.invoke(actor,s.field0,0x308,150,150),1);
+ s.field3cc8={bitmap:1};
+ for(const [slot,...args]of[[0x2ec],[0x2f0],[0x308,150,150],[0x4c,1],[0x318,{write:()=>{}},1,f.writeString]])assert.throws(()=>outline.invoke(actor,s.field0,slot,...args),/Sprite_BMP of a Sprite_Interaction/);
+ const cmd=id=>{f.heap.writePointer(editor,0xf74,actor);return f.objects.command(editor,id,'hwnd',id);};assert.throws(()=>cmd(0x4e8c),/Sprite_BMP of a Sprite_Interaction \(\+4c, 10008ae0/);assert.equal(s.field3cd8,-1);
+ assert.throws(()=>createNativeActorDeletion(world).invoke(actor,s.field0,0,1),/deleting destructor, 100084d0/);});
+test('deleting an interaction frees its sounds, then runs the Outline destructor body (100084a0/100084d0); New Interaction deletes its allocation when 10008190 throws',()=>{const f=interactions(),{editor,heap,world}=f;
+ const actor=f.read({points:BOX,sounds:['Bell.wav','Moo.wav']}),rows=[0,1].map(i=>heap.readPointer(heap.readPointer(actor,0x3ccc),i*4)),data=heap.readPointer(actor,0x3ccc),points=heap.readPointer(actor,0x3c64);
+ const freed=[],free=world.freeNativePetConstruction;world.freeNativePetConstruction=p=>{freed.push(p);return free(p);};const draws=f.rand.length;
+ createNativeActorDeletion(world).invoke(actor,actor.execution.field0,0,1);for(const p of[...rows,data,points,actor])assert.ok(freed.includes(p));assert.equal(f.rand.length,draws+2);assert.equal(heap.stackDiagnostics().frames,0);
+ const allocate=world.allocateNativePetConstruction;let raw=null;world.allocateNativePetConstruction=n=>{if(n===0x3cec)return raw=allocate(n);return raw&&n===1?null:allocate(n);};world.getRawMemoryErrorState=()=>({});world.reportRawMemoryDiagnostic=()=>{};
+ freed.length=0;assert.throws(()=>f.objects.newInteraction(editor),e=>e.nativeCode===1);assert.ok(freed.includes(raw));assert.equal(editor.fieldd34,1);assert.equal(heap.stackDiagnostics().frames,0);});

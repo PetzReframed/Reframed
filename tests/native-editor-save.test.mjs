@@ -10,6 +10,7 @@ import {createNativeMenuStrings} from '../web/native-menu-strings.js';
 import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';
 import {createNativePetSaveInput} from '../web/native-pet-save-input.js';
 import {NATIVE_RUNTIME_AREA_SIGNATURE} from '../web/native-runtime-area-file-filter.js';
+import {createNativeEditorObjects} from '../web/native-editor-objects.js';
 
 // Real constructed Editor Area (verified Editor.env identity and tables), real
 // Horizon outline, browser filesystem ifstream/ofstream and the recovered
@@ -77,3 +78,13 @@ test('a different saved id asks before overwriting; No leaves the existing file 
 
 test('object rows without a recovered StreamOut owner stay explicit boundaries',()=>{const f=fixture();createNativeMenuStrings(f.world).assignText(f.slot(0xdbc),ansi('X'));const h=f.heap,list=f.world.allocateNativePetConstruction(4);h.writePointer(list,0,{execution:{field0:{}}});h.writePointer(f.area,0xd30,list);new DataView(h.bytes(f.area).buffer,h.bytes(f.area).byteOffset).setInt32(0xd34,1,true);
  const out=f.api.outputStream();assert.throws(()=>f.api.stream(f.area,out,0),/invokeNativeEditorStreamVirtual/);}); //interactions (+d30)
+test('the saved file lists each interaction sound once after the area sounds (1000d27e) and writes the +d30 rows with +318 (100089d0)',()=>{const f=fixture();createNativeMenuStrings(f.world).assignText(f.slot(0xdbc),ansi('Bells'));const h=f.heap,w=f.world;
+ Object.assign(w,{getNativeEditorObjectsStackBytes:(_a,n)=>new Uint8Array(n),mapNativeLoadInfoId:n=>n,global66a098:{fieldc:null},getScriptCallbackGlobals:()=>({field4fc:3,field378:0,flag2b:0}),getAlpoInitializationRegistry:()=>({actors:[],count:0}),global66a85c:null,global66a860:0,global66a810:{field4:{fieldc:null},field34:null,field38:0,field4c:null,field50:0,field54:0}});
+ const row=sounds=>{const b=[],int=n=>{const x=Buffer.alloc(4);x.writeInt32LE(n);b.push(...x);};int(5);for(const [x,y]of[[10,10],[90,10],[90,90],[10,90],[10,10]]){int(x);int(y);}b.push(0);int(-1);int(sounds.length);for(const s of sounds){int(s.length);b.push(...Buffer.from(s,'latin1'));}int(0);b.push(0);return Uint8Array.from(b);};
+ const readStrings=input=>(v,count)=>{const t=createNativeMenuStrings(w);t.ensure(v,count);t.construct(h.bytes(v.field0,0,count*4),count);v.field4=count;for(let i=0;i<count;i++){const n=new Uint8Array(4);input.read(n,4);const len=new DataView(n.buffer).getInt32(0,true),p=w.allocateNativePetConstruction(len+1);input.read(h.bytes(p).subarray(0,len),len);h.bytes(p)[len]=0;const cell=h.bytes(v.field0,i*4,4),old=h.readPointer(cell,0);if(old)w.freeNativePetConstruction(old);h.writePointer(cell,0,p);}};
+ const rows=[row(['Bell.wav','Moo.wav']),row(['Moo.wav','Gong.wav'])];
+ for(const bytes of rows){let at=0;const input={read:(o,n)=>{o.set(bytes.subarray(at,at+n));at+=n;}};createNativeEditorObjects(w).readInteraction(f.area,input,1,readStrings(input));assert.equal(at,bytes.length);}
+ let listed=null;w.streamNativeEditorSoundFiles1000d452=(_a,_out,list)=>{listed=Array.from({length:list.field4},(_,i)=>text(h.bytes(h.readPointer(list.field0,i*4))));};
+ const out=f.api.outputStream();f.api.stream(f.area,out,0);assert.deepEqual(listed,['Bell.wav','Moo.wav','Gong.wav']);
+ const bytes=Array.from(h.bytes(out.storage).subarray(0,out.length)),need=[...rows[0],...rows[1]];out.release();
+ const at=bytes.findIndex((_,i)=>need.every((x,j)=>bytes[i+j]===x));assert.ok(at>0);assert.deepEqual(bytes.slice(at-4,at),[2,0,0,0]);}); //the +d34 count, then both rows

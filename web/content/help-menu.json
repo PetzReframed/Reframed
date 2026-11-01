@@ -1,13 +1,12 @@
 {
   "version": 1,
   "items": [
-    {"key": "help", "label": "Help...", "command": 20020, "page": "help.md"},
-    {"key": "original_help", "label": "Original Petz 5 Help...", "command": 61300, "nativeCommand": 20020},
+    {"key": "help", "label": "Help...", "command": 20020, "nativeCommand": 20020, "page": "help.md"},
+    {"separator": true},
     {"key": "how_to_order", "label": "How To Order...", "command": 20021, "nativeCommand": 20021},
     {"key": "startup_screens", "label": "Startup Screens...", "command": 20022, "nativeCommand": 20022},
     {"separator": true},
     {"key": "about_area", "label": "About Area...", "command": 20025, "nativeCommand": 20025},
-    {"key": "about", "label": "About...", "command": 20024, "page": "about.md"},
-    {"key": "original_about", "label": "Original Petz 5 About...", "command": 61301, "nativeCommand": 20024}
+    {"key": "about", "label": "About...", "command": 20024, "nativeCommand": 20024, "page": "about.md"}
   ]
 }

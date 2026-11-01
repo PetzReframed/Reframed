@@ -77,7 +77,8 @@ export function createBrowserAudioPlatform(heap,context){
   if(slot===0x48){stop(r);return 0;}
   if(slot===0x3c){const v=args[0];if(!Number.isInteger(v)||v< -10000||v>0)return INVALID;r.volume=v;gains(r);return 0;}
   if(slot===0x40){const v=args[0];if(!Number.isInteger(v)||Math.abs(v)>10000)return INVALID;r.pan=v;gains(r);return 0;}
-  if(slot===0x44){const v=args[0]===0?r.format.rate:args[0];if(!Number.isInteger(v)||v<100||v>200000)return INVALID;r.position=current(r);r.started=context.currentTime;r.frequency=v;if(r.source)r.source.playbackRate.value=v/r.format.rate;return 0;}
+  // The start time is read only by a playing secondary buffer (current).
+  if(slot===0x44){const v=args[0]===0?r.format.rate:args[0];if(!Number.isInteger(v)||v<100||v>200000)return INVALID;if(r.playing&&!r.primary){r.position=current(r);r.started=context.currentTime;}r.frequency=v;if(r.source)r.source.playbackRate.value=v/r.format.rate;return 0;}
   fail(`buffer virtual${slot}`);
  }
  const services={

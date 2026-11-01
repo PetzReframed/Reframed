@@ -4,7 +4,9 @@
 // before the next synchronous call or at the end of the worker task, so every
 // later read observes them. Values cross by handle (objects, functions) or by
 // copy (primitives, plain objects, arrays, typed arrays, DOMRect). Anything
-// else fails explicitly.
+// else fails explicitly. A later() method call is queued with the writes; the
+// worker names its result objects (negative handles) in advance. With post,
+// the end-of-task delivery does not wait for the page.
 //
 // Each side releases what the other sent once its own copy is collected: the
 // worker its page-object proxies, the page its worker-function stubs. A
@@ -27,16 +29,17 @@ const copies=new WeakSet();
 export function browserRemoteCopy(array){if(!Array.isArray(array))throw TypeError('Only arrays cross by copy.');copies.add(array);return array;}
 
 // ---------------------------------------------------------------- worker side
-// call(request) performs one synchronous page call and returns its decoded value.
-export function createBrowserRemoteWorkerObjects({call,canvasFactory=null}){
+// call(request) performs one synchronous page call and returns its decoded value;
+// post(request), when given, delivers queued operations without an answer.
+export function createBrowserRemoteWorkerObjects({call,post=null,canvasFactory=null}){
  const proxies=new Map(),handleOf=new WeakMap(),functions=new Map(),functionIds=new WeakMap(),functionsSent=new Map(),pending=[],methodMarker={};
- let nextFunction=1,flushScheduled=false;
+ let nextFunction=1,nextLater=-1,flushScheduled=false;
  // A release carries how many copies of the handle this side received, so the page keeps an object
  // it sent again meanwhile (the new copy then builds a fresh proxy here).
  const received=new Map();
  const released=typeof FinalizationRegistry==='function'?new FinalizationRegistry(id=>{const ref=proxies.get(id);if(ref&&!ref.deref()){proxies.delete(id);pending.push({d:id,n:received.get(id)??0});received.delete(id);schedule();}}):null;
  function schedule(){if(!flushScheduled){flushScheduled=true;queueMicrotask(flush);}}
- function flush(){flushScheduled=false;if(pending.length)call({o:pending.splice(0)});}
+ function flush(){flushScheduled=false;if(pending.length)(post??call)({o:pending.splice(0)});}
  function request(q){const message={q};if(pending.length)message.o=pending.splice(0);return decode(call(message));}
  function encode(value){
   if(value===undefined)return {[MARK]:'u'};
@@ -96,17 +99,31 @@ export function createBrowserRemoteWorkerObjects({call,canvasFactory=null}){
    getOwnPropertyDescriptor(_t,k){return typeof k==='symbol'?undefined:{configurable:true,enumerable:true,writable:true,value:this.get(_t,k)};},
   });
  }
+ // Queues target[k](...args) on the page in order with the property writes.
+ // results 0: no result; 1: the result object; n>1: the n objects of the
+ // resulting array. Each is a new page object, returned here as a proxy.
+ // A page exception is reported like a failed queued write.
+ function later(target,k,args,results=0){
+  const self=handleOf.get(target);if(self===undefined)throw TypeError(`Remote method ${k} requires a page receiver.`);
+  const op={l:self,k,g:args.map(encode)},ids=Array.from({length:results},()=>nextLater--);
+  if(results===1)op.r=ids[0];else if(results>1)op.a=ids;
+  pending.push(op);schedule();
+  const values=ids.map(id=>{received.set(id,1);return proxy(id);});
+  return results===1?values[0]:results>1?values:undefined;
+ }
  // The page collected its stub after receiving n copies of the function;
  // copies sent since then keep it.
  function releaseFunction(id,n){const sent=functionsSent.get(id)??0;if(sent>n){functionsSent.set(id,sent-n);return;}functionsSent.delete(id);functions.delete(id);}
  // Page-initiated calls: worker functions, invoked nested or after posting,
- // and posted function releases ({w, r: copies received}).
+ // posted function releases ({w, r: copies received}) and posted operation
+ // failures ({w: 0, x}).
  function invoke(message){
+  if(message.x!==undefined){const error=Error(message.x.m);error.name=message.x.n;throw error;}
   if(message.r!==undefined){releaseFunction(message.w,message.r);return null;}
   const fn=functions.get(message.w);if(!fn)throw Error('Unknown worker function handle.');
   return encode(fn.apply(decode(message.t),decode(message.g)));
  }
- return {proxy,encode,decode,invoke,flush,handleOf:value=>handleOf.get(value),get pending(){return pending.length;}};
+ return {proxy,encode,decode,invoke,flush,later,handleOf:value=>handleOf.get(value),get pending(){return pending.length;}};
 }
 
 // ------------------------------------------------------------------ page side
@@ -167,13 +184,25 @@ export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent
   if(weak){stubs.set(id,new WeakRef(fn));collected.register(fn,id);}else stubs.set(id,fn);
   return fn;
  }
+ // A later() result is registered under the worker's handle, as sent once.
+ function name(id,value){if(value===null||typeof value!=='object')throw TypeError('A later page call must return page objects.');objects.set(id,value);if(!ids.has(value))ids.set(value,id);sent.set(id,1);}
  function apply(op){
   if(op.s!==undefined){object(op.s)[op.k]=decode(op.v);return;}
+  if(op.l!==undefined){
+   const target=object(op.l),method=target[op.k];if(typeof method!=='function')throw TypeError(`Page object has no method ${op.k}.`);
+   const value=method.apply(target,decode(op.g));
+   if(op.r!==undefined)name(op.r,value);
+   else if(op.a!==undefined){if(!Array.isArray(value)||value.length!==op.a.length)throw TypeError('A later page call must return its objects.');op.a.forEach((id,i)=>name(id,value[i]));}
+   return;
+  }
   if(op.x!==undefined){delete object(op.x)[op.k];return;}
   if(op.d!==undefined){const n=sent.get(op.d)??0;if(op.n!==undefined&&n>op.n){sent.set(op.d,n-op.n);return;}sent.delete(op.d);const value=objects.get(op.d);objects.delete(op.d);if(value!==undefined&&ids.get(value)===op.d)ids.delete(value);}
  }
- function handle(message){
+ // A posted message (posted true) only carries operations. Their failure is
+ // posted back and thrown in a worker task, as a failed end-of-task flush threw.
+ function handle(message,posted=false){
   if(message.o)for(const op of message.o){try{apply(op);}catch(error){asyncError??=error;}}
+  if(posted){if(asyncError){const error=asyncError;asyncError=null;post({w:0,x:{m:String(error?.message??error),n:error?.name??'Error'}});}return null;}
   if(asyncError){const error=asyncError;asyncError=null;throw error;}
   const q=message.q;if(!q)return null;
   // Built-in methods have no prototype; constructors (Image, Event) cross as functions.

@@ -788,9 +788,9 @@ export function createNativeEditorObjects(world){
   // 0x4e71 (the interaction's) reaches the same row through the >0x4e6e table.
   if(id===0x4e6b||id===0x4e71){if(call('getNativeEditorModuleStaticBytes',area.field0.module,0x24f20,1)[0])return true;call('showNativeEditorAddRemoveSounds1001643b',area);return true;}
   // 165f4: the interaction and path rows reach +2f4(hwnd, wParam, 0) of the +f74 outline (base 100014f0 is RETC);
-  // 0x4eea Travel Speed, 0x4eeb Offscreen Pause and every other unlisted id above 0x4e6e have no row (16e4d).
+  // 0x4eea Travel Speed, 0x4eeb Offscreen Pause, 0x4e8b Frame Rate and every other unlisted id above 0x4e6e have no row (16e4d).
   if([0x4e84,0x4e87,0x4e88,0x4e89,0x4e8c,0x4e8d,0x4e8e,0x4e8f,0x4ee8,0x4ee9,0x4eec,0x4eed,0x4eee,0x4eef,0x4ef0,0x4ef1,0x4ef2,0x4ef3,0x4ef4,0x4ef5].includes(id)){if(nil(target()))fail('Editor +f74 outline (165f4 dereferences it)');v(actorOf(target()),0x2f4,hwnd,wParam,0);return true;}
-  if(id===0x4eea||id===0x4eeb)return true;
+  if(id===0x4eea||id===0x4eeb||id===0x4e8b)return true;
   if((id>=0x4e4f&&id<=0x4e51)||id===0x4e86||id===0x4ef6){actorOf(target()).execution.flag3cac=1;h.writePointer(area,0xf74,null);return true;} //16474
   if(id===0x4e8a){const sel=actorOf(target()),s=sel.execution;if(!byte(s.flag3cb4)){const vector=pageVector(s.field3cbc);if(vector===null)fail('Editor page vector (16594 dereferences it)');for(let i=0;i<vector.field4;i++){child(vector,i).execution.flag3cb4=0;v(child(vector,i),0x4c,1);}s.flag3cb4=1;}h.writePointer(area,0xf74,null);return true;}
   return false;}

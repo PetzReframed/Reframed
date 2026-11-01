@@ -1,10 +1,18 @@
-// Editable, page-owned Help content. Native Help/About remain separate actions.
+// Editable Help and About (port addition). web/content/help-menu.json lists the
+// Help menu rows. The page of the Help action (20020, help.md) becomes one
+// extra topic of the original help window (browser-help-viewer.js), drawn like
+// the converted Petz5.hlp topics; the page of the About action (20024,
+// about.md) is a box above the original About Petz 5 dialog (dialog 129).
+// Both pages are reread each time their window opens.
 const PAGE=/^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/,KEY=/^[a-z][a-z0-9_]*$/;
-const NATIVE=new Set([20020,20021,20022,20024,20025]);
+const NATIVE=new Set([20020,20021,20022,20024,20025]),HELP=20020,ABOUT=20024;
 function external(value){if(typeof value!=='string'||!/^https?:\/\//i.test(value))return false;try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}}
+// A row is a separator, a url, or a nativeCommand; a page goes with the Help or
+// About action. A version 1 row with only a page (the former browser panel)
+// keeps working when its command is 20020 or 20024: it becomes that action.
 export function validateBrowserHelpMenu(value){
  if(!value||value.version!==1||!Array.isArray(value.items))throw TypeError('Help menu requires version 1 and an items array.');
- const keys=new Set(),commands=new Set();
+ const keys=new Set(),commands=new Set(),pages=new Map();
  const items=value.items.map((item,index)=>{
   const fail=message=>{throw TypeError(`Help menu item ${index+1}: ${message}`);};
   if(!item||typeof item!=='object'||Array.isArray(item))fail('expected an object.');
@@ -13,74 +21,142 @@ export function validateBrowserHelpMenu(value){
   if(typeof item.key!=='string'||!KEY.test(item.key)||keys.has(item.key))fail('key must be unique lowercase letters, digits and underscores.');
   if(typeof item.label!=='string'||!item.label.trim()||/[\u0000-\u001f\u007f]/.test(item.label))fail('label must be nonempty text.');
   if(!Number.isInteger(item.command)||(!NATIVE.has(item.command)&&(item.command<61300||item.command>61399))||commands.has(item.command))fail('command must be a unique native Help ID or an integer from 61300 to 61399.');
-  if(['page','url','nativeCommand'].filter(k=>Object.hasOwn(item,k)).length!==1)fail('choose exactly one page, url or nativeCommand.');
-  if(Object.hasOwn(item,'page')&&(typeof item.page!=='string'||!PAGE.test(item.page)))fail('page must be a lowercase Markdown basename such as help.md.');
-  if(Object.hasOwn(item,'url')&&!external(item.url))fail('url must be an absolute HTTP or HTTPS address without credentials.');
-  if(Object.hasOwn(item,'nativeCommand')&&!NATIVE.has(item.nativeCommand))fail('unsupported native Help command.');
-  keys.add(item.key);commands.add(item.command);return Object.freeze({...item});
+  const url=Object.hasOwn(item,'url'),page=Object.hasOwn(item,'page');
+  if(url&&(page||Object.hasOwn(item,'nativeCommand')))fail('a url row cannot have a page or nativeCommand.');
+  if(url&&!external(item.url))fail('url must be an absolute HTTP or HTTPS address without credentials.');
+  const native=url?undefined:item.nativeCommand??(page&&(item.command===HELP||item.command===ABOUT)?item.command:undefined);
+  if(!url&&native===undefined)fail(page?'page needs nativeCommand 20020 (Help) or 20024 (About); the separate page panel was removed.':'choose url or nativeCommand.');
+  if(!url&&!NATIVE.has(native))fail('unsupported native Help command.');
+  if(page){
+   if(typeof item.page!=='string'||!PAGE.test(item.page))fail('page must be a lowercase Markdown basename such as help.md.');
+   if(native!==HELP&&native!==ABOUT)fail('page is shown only by the Help (20020) and About (20024) actions.');
+   if(pages.has(native)&&pages.get(native)!==item.page)fail(`only one page can join the ${native===HELP?'Help':'About'} window.`);
+   pages.set(native,item.page);
+  }
+  keys.add(item.key);commands.add(item.command);return Object.freeze(url?{...item}:{...item,nativeCommand:native});
  });
- return Object.freeze({version:1,items:Object.freeze(items)});
+ return Object.freeze({version:1,items:Object.freeze(items),helpPage:pages.get(HELP)??null,aboutPage:pages.get(ABOUT)??null});
 }
 export async function loadBrowserHelpMenu(fetchImpl=globalThis.fetch){
  const response=await fetchImpl('/content/help-menu.json',{cache:'no-store'});
  if(!response.ok)throw Error(`Help menu could not be loaded (HTTP ${response.status}).`);
  return validateBrowserHelpMenu(await response.json());
 }
-
-// Deliberately small Markdown subset: headings, paragraphs, flat lists, fenced
-// code, emphasis, inline code and safe links. HTML is always literal text.
-function renderMarkdown(doc,parent,source,navigate){
- const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
- function inline(target,text){
-  const pattern=/(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*|\[[^\]\n]+\]\([^\s)]+\))/g;let at=0;
-  for(const match of text.matchAll(pattern)){
-   if(match.index>at)target.appendChild(node('span',text.slice(at,match.index)));
-   const token=match[0];let e;
-   if(token[0]==='`')e=node('code',token.slice(1,-1));
-   else if(token.startsWith('**'))e=node('strong',token.slice(2,-2));
-   else if(token[0]==='*')e=node('em',token.slice(1,-1));
-   else{const [,label,url]=/^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);if(PAGE.test(url)||external(url)){e=node('a',label);e.href=PAGE.test(url)?`/content/${url}`:url;if(PAGE.test(url))e.addEventListener('click',event=>{event.preventDefault();void navigate(url,label);});else{e.target='_blank';e.rel='noopener noreferrer';}}else e=node('span',token);}
-   target.appendChild(e);at=match.index+token.length;
-  }
-  if(at<text.length)target.appendChild(node('span',text.slice(at)));
- }
- const lines=String(source).replace(/\r\n?/g,'\n').split('\n');let paragraph=[],list=null;
- const flush=()=>{if(paragraph.length){const p=node('p');inline(p,paragraph.join(' '));parent.appendChild(p);paragraph=[];}};
- for(let i=0;i<lines.length;i++){
-  const line=lines[i];
-  if(/^```/.test(line)){flush();list=null;const code=[];while(++i<lines.length&&!/^```/.test(lines[i]))code.push(lines[i]);const pre=node('pre');pre.appendChild(node('code',code.join('\n')));Object.assign(pre.style,{whiteSpace:'pre-wrap',overflowWrap:'anywhere'});parent.appendChild(pre);continue;}
-  if(!line.trim()){flush();list=null;continue;}
-  const heading=/^(#{1,6})\s+(.+)$/.exec(line),entry=/^\s*(?:([-*])|\d+\.)\s+(.+)$/.exec(line);
-  if(heading){flush();list=null;const h=node(`h${heading[1].length}`);inline(h,heading[2]);parent.appendChild(h);}
-  else if(entry){flush();const tag=entry[1]?'ul':'ol';if(!list||list.tag!==tag){list={tag,element:node(tag)};parent.appendChild(list.element);}const li=node('li');inline(li,entry[2]);list.element.appendChild(li);}
-  else{list=null;paragraph.push(line.trim());}
- }
- flush();
+export async function loadBrowserHelpPage(page,fetchImpl=globalThis.fetch){
+ if(!PAGE.test(page))throw TypeError('Help page must be a lowercase Markdown basename.');
+ const response=await fetchImpl(`/content/${page}`,{cache:'no-store'});
+ if(!response.ok)throw Error(`HTTP ${response.status}`);
+ return response.text();
 }
 
-export function createBrowserHelpContentViewer({container,fetchImpl}){
- const doc=container?.ownerDocument;if(!doc||typeof fetchImpl!=='function')throw TypeError('Help content requires a DOM container and fetch.');
- let active=null,disposed=false;
- const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
- function close(){const p=active;if(!p)return;active=null;p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();}
- async function open(item){
-  if(disposed)return;
-  const checked=validateBrowserHelpMenu({version:1,items:[item]}).items[0];
-  if(checked.url){doc.defaultView.open(checked.url,'_blank','noopener,noreferrer');return;}
-  if(!checked.page)throw TypeError('The content viewer requires a page or URL action.');
-  close();const previous=doc.activeElement,overlay=node('div'),dialog=node('section'),title=node('div',checked.label.replace(/&/g,'')),body=node('div','Loading…'),button=node('button','Close');
-  overlay.dataset.browserHelpContent=checked.key;dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',title.textContent);dialog.setAttribute('aria-busy','true');dialog.tabIndex=-1;
-  Object.assign(overlay.style,{position:'fixed',inset:'0',zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'#0003'});
-  Object.assign(dialog.style,{width:'640px',maxWidth:'100%',maxHeight:'100%',boxSizing:'border-box',display:'flex',flexDirection:'column',border:'2px outset #d4d0c8',borderRadius:'0',background:'#d4d0c8',color:'#000',font:'13px Tahoma, sans-serif',boxShadow:'3px 3px 0 #0005'});
-  Object.assign(title.style,{padding:'5px 8px',background:'#000080',color:'#fff',fontWeight:'bold',flex:'none'});
-  Object.assign(body.style,{padding:'12px 16px',overflow:'auto',minHeight:'0',background:'#fff',color:'#000',overflowWrap:'anywhere'});
-  button.type='button';Object.assign(button.style,{alignSelf:'flex-end',margin:'8px',padding:'4px 18px',border:'2px outset #d4d0c8',borderRadius:'0',background:'#d4d0c8',color:'#000',font:'inherit',flex:'none'});button.addEventListener('click',close);
-  for(const type of ['pointerdown','pointerup','pointermove','click','wheel','keyup'])overlay.addEventListener(type,event=>event.stopPropagation());
-  overlay.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Escape'){event.preventDefault();close();}else if(event.key==='Tab'){const focusable=[...dialog.querySelectorAll('a,button')],first=focusable[0],last=focusable.at(-1);if(event.shiftKey&&(doc.activeElement===first||doc.activeElement===dialog)){event.preventDefault();last.focus();}else if(!event.shiftKey&&(doc.activeElement===last||doc.activeElement===dialog)){event.preventDefault();first.focus();}}});
-  dialog.appendChild(title);dialog.appendChild(body);dialog.appendChild(button);overlay.appendChild(dialog);container.appendChild(overlay);const p={overlay,dialog,body,previous};active=p;button.focus();
-  try{const response=await fetchImpl(`/content/${checked.page}`,{cache:'no-store'});if(!response.ok)throw Error(`HTTP ${response.status}`);const text=await response.text();if(active!==p)return;body.replaceChildren();renderMarkdown(doc,body,text,(page,label)=>open({...checked,page,label}));}
-  catch(error){if(active===p){body.replaceChildren();const message=node('p',`This page could not be loaded (${error?.message??error}).`);message.setAttribute('role','alert');body.appendChild(message);}}
-  finally{if(active===p)dialog.setAttribute('aria-busy','false');}
+// Deliberately small Markdown subset: headings, paragraphs, flat lists, fenced
+// code, bold, emphasis, inline code and links to HTTP/HTTPS addresses. HTML is
+// always literal text; a link to another page shows its text only.
+function inlines(text){
+ const out=[],pattern=/(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*|\[[^\]\n]+\]\([^\s)]+\))/g;let at=0;
+ for(const match of text.matchAll(pattern)){
+  if(match.index>at)out.push({t:'text',text:text.slice(at,match.index)});
+  const token=match[0];
+  if(token[0]==='`')out.push({t:'code',text:token.slice(1,-1)});
+  else if(token.startsWith('**'))out.push({t:'strong',text:token.slice(2,-2)});
+  else if(token[0]==='*')out.push({t:'em',text:token.slice(1,-1)});
+  else{const [,label,url]=/^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);out.push(external(url)?{t:'link',text:label,url}:{t:'text',text:PAGE.test(url)?label:token});}
+  at=match.index+token.length;
  }
- return{open,close,dispose(){close();disposed=true;}};
+ if(at<text.length)out.push({t:'text',text:text.slice(at)});
+ return out;
+}
+// Optional front matter: a first line "---", "key: value" lines, then "---".
+// Only title is read (the About window's caption); it is never shown as text.
+function frontMatter(source){
+ const lines=String(source).replace(/\r\n?/g,'\n').split('\n');if(lines[0]?.trim()!=='---')return{title:null,body:lines};
+ const end=lines.findIndex((l,i)=>i>0&&l.trim()==='---');if(end<0)return{title:null,body:lines};
+ const title=lines.slice(1,end).map(l=>/^title\s*:(.*)$/i.exec(l)?.[1].trim()).find(t=>t!==undefined);
+ return{title:title||null,body:lines.slice(end+1)};
+}
+function blocks(source){
+ const lines=frontMatter(source).body,out=[];let paragraph=[],number=0;
+ const flush=()=>{if(paragraph.length){out.push({type:'paragraph',inlines:inlines(paragraph.join(' '))});paragraph=[];}};
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i];
+  if(/^```/.test(line)){flush();number=0;const code=[];while(++i<lines.length&&!/^```/.test(lines[i]))code.push(lines[i]);out.push({type:'code',text:code.join('\n')});continue;}
+  if(!line.trim()){flush();number=0;continue;}
+  const heading=/^(#{1,6})\s+(.+)$/.exec(line),entry=/^\s*(?:([-*])|\d+\.)\s+(.+)$/.exec(line);
+  if(heading){flush();number=0;out.push({type:'heading',level:heading[1].length,inlines:inlines(heading[2])});}
+  else if(entry){flush();const ordered=!entry[1];number=ordered?(out.at(-1)?.type==='item'&&out.at(-1).ordered?number+1:1):0;out.push({type:'item',ordered,number,inlines:inlines(entry[2])});}
+  else{number=0;paragraph.push(line.trim());}
+ }
+ flush();return out;
+}
+const plain=list=>list.map(x=>x.text).join('');
+// The page's first top-level heading is its title.
+function titled(source){const all=blocks(source),at=all.findIndex(b=>b.type==='heading'&&b.level===1);return at<0?{title:null,rest:all}:{title:plain(all[at].inlines),rest:all.filter((_,i)=>i!==at)};}
+
+// Help: the page as one more topic of the converted help file, with the fonts
+// and paragraph metrics of its own topics: the title as the default topic's
+// non-scrolling heading, paragraphs as its body text, subheadings as its bold
+// subheadings, list entries as its bulleted steps (bullet picture, then a tab
+// to the first stop), and links as its www.petz.com link (JumpHtml macro).
+export function browserHelpPortTopic(source,help,page){
+ const fonts=help.fonts,model=help.topics[help.defaultTopic],text=list=>list.flatMap(p=>p.runs).find(r=>r.t==='text');
+ const titleParagraph=model.nonScroll.find(p=>text([p]))??model.body[0],bodyParagraph=model.body.find(p=>text([p]))??titleParagraph;
+ const bulleted=help.topics.flatMap(t=>t.body).find(p=>p.runs[0]?.t==='image'&&p.runs.some(r=>r.t==='tab'));
+ const metrics=p=>({align:p.align,spaceAbove:p.spaceAbove,spaceBelow:p.spaceBelow,leftIndent:p.leftIndent,rightIndent:p.rightIndent,firstIndent:p.firstIndent,tabs:[...p.tabs]});
+ const heading=text(model.nonScroll)?.font??0,body=text(model.body)?.font??0;
+ const variant=change=>{const want={...fonts[body],...change};let i=fonts.findIndex(f=>Object.keys(want).every(k=>f[k]===want[k]));if(i<0){i=fonts.length;fonts.push(want);}return i;};
+ const fontOf={text:body,code:body,strong:variant({bold:true}),em:variant({italic:true})},link=variant({underline:true,color:'#0000ff'});
+ const runs=(list,base=body)=>list.map(x=>x.t==='link'?{t:'link',kind:'macro',topic:null,macro:`JumpHtml(\`${x.url}')`,runs:[{t:'text',text:x.text,font:link}],anchor:null}:{t:'text',text:x.text,font:x.t==='text'&&base!==body?base:fontOf[x.t]});
+ const paragraph=(p,list)=>({...metrics(p),runs:list});
+ let {title,rest}=typeof source==='string'?titled(source):{title:null,rest:[{type:'paragraph',inlines:[{t:'text',text:`This page could not be loaded (${source?.message??source}).`}]}]};
+ title??=page.replace(/\.md$/,'');
+ const out=rest.map(b=>{
+  if(b.type==='heading')return paragraph(titleParagraph,runs(b.inlines,fontOf.strong));
+  if(b.type==='code')return paragraph(bodyParagraph,[{t:'text',text:b.text,font:body}]);
+  if(b.type==='item'){
+   const mark=b.ordered?{t:'text',text:`${b.number}.`,font:body}:bulleted?{...bulleted.runs[0]}:{t:'text',text:'•',font:body};
+   return paragraph(bulleted??bodyParagraph,[mark,{t:'tab'},...runs(b.inlines)]);
+  }
+  return paragraph(bodyParagraph,runs(b.inlines));
+ });
+ return {title,offset:null,prev:null,next:null,nonScroll:[paragraph(titleParagraph,[{t:'text',text:title,font:heading}])],body:out};
+}
+
+// About: the About Petz 5 window (dialog 129) becomes two classic group boxes,
+// "Petz5 Reframed" with the page in a scrolling white box like the credits list
+// box 0x437 below it, and "Petz5 Original" around that list box. The window is
+// placed by browser-intro-dialog-platform.js banner above the original client
+// area: the boxes line up with list box 0x437 (5,8,278,114 dialog units: 8 and
+// 13 pixels in, 417 wide, 173 tall as whole rows). The "Petz5 Original" frame
+// is drawn over the client's margins, never over a control. The caption is the
+// page's front-matter title (browserAboutTitle). Links open a new browser tab.
+export const BROWSER_ABOUT_TITLE='About Petz5 Reframed';
+export function browserAboutTitle(source){return (typeof source==='string'&&frontMatter(source).title)||BROWSER_ABOUT_TITLE;}
+export function createBrowserAboutBox(doc,source,open=url=>doc.defaultView.open(url,'_blank','noopener,noreferrer')){
+ const node=(tag,style=null,text)=>{const e=doc.createElement(tag);if(style)Object.assign(e.style,style);if(text!==undefined)e.textContent=text;return e;}; //a worker reaches each page object by a synchronous call
+ const group=(title,style)=>{const g=node('div',style),frame=node('span',{pointerEvents:'none'}),label=node('span',null,title);g.className='nd-group';frame.className='nd-frame';label.className='nd-label';g.setAttribute('role','group');g.setAttribute('aria-label',title);g.append(frame,label);return g;};
+ const rest=typeof source==='string'?blocks(source):null,links=[];
+ const box=node('div',{padding:'6px 3px 8px',zIndex:'1'}),ours=group('Petz5 Reframed',{position:'relative',padding:'13px 4px 6px 5px'});
+ const list=node('div',{position:'relative',height:'108px',overflowY:'scroll',boxSizing:'border-box',overflowWrap:'anywhere'}); //8 whole 13-pixel rows, as the list box below
+ list.className='nd-list nd-sunken nd-scroll';box.dataset.portAbout='true';list.dataset.portAboutList='true';
+ const write=(parent,inlines)=>{for(const x of inlines){
+  if(x.t==='link'){
+   const a=node('a',{color:'#0000ff',textDecoration:'underline',cursor:'pointer'},x.text);a.tabIndex=0;a.title=x.url;a.dataset.href=x.url;a.setAttribute('role','link');
+   // No href (no default action, which a worker's listener could not cancel): a click, or Enter on the focused link, opens the tab (noopener, noreferrer).
+   a.addEventListener('click',event=>{event.preventDefault();open(x.url);});a.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();open(x.url);}});
+   links.push(a);parent.append(a);
+  }else parent.append(node(x.t==='strong'?'b':x.t==='em'?'i':'span',null,x.text));
+ }};
+ if(rest===null){const message=node('div',{padding:'0 2px'},`This page could not be loaded (${source?.message??source}).`);message.setAttribute('role','alert');list.append(message);}
+ else rest.forEach((b,i)=>{
+  const line=node('div',{padding:'0 2px',marginTop:!i?'0':b.type==='item'&&rest[i-1].type==='item'?'1px':'5px'});
+  if(b.type==='heading'){line.style.fontWeight='bold';write(line,b.inlines);}
+  else if(b.type==='code'){line.style.whiteSpace='pre-wrap';line.textContent=b.text;}
+  else if(b.type==='item'){Object.assign(line.style,{paddingLeft:'16px',textIndent:'-14px'});line.append(node('span',{display:'inline-block',width:'14px',textIndent:'0'},b.ordered?`${b.number}.`:'•'));write(line,b.inlines);}
+  else write(line,b.inlines);
+  list.append(line);
+ });
+ ours.append(list);box.append(ours);
+ // "Petz5 Original": from 2 pixels above the client to 4 below the list box, 3 pixels in from each side.
+ box.append(group('Petz5 Original',{position:'absolute',left:'3px',right:'3px',top:'calc(100% - 2px)',height:'193px',pointerEvents:'none'}));
+ return {node:box,focusable:links};
 }

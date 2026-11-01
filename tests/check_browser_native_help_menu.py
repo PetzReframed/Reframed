@@ -1,21 +1,28 @@
 """Help menu items on the production page, with real input.
 
 PETZ_SKIP_PREGAME starts the page in the Adoption Center.
-- Help > Original Petz 5 About... (WM_COMMAND 0x4e38 -> 4046b0 -> DoAboutDialog 40bef0) must show
+- The Help menu shows the rows of the original MENU 120 Help popup, with its
+  labels, order and separators (web/content/help-menu.json).
+- Help > About... (WM_COMMAND 0x4e38 -> 4046b0 -> DoAboutDialog 40bef0) must show
   dialog 129: its list box holds the original strings from 1400 on (40bf70's
   loop, which skips a missing id unless it is a multiple of ten), the version
   label reads "Version:  5.00.00" (MakeVersionString 479250 of 0x5000000) and
-  the world holds still until OK.
+  the world holds still until OK. Above the original client area the window
+  shows the port's About page (web/content/about.md) in a group box; the
+  client and its controls keep the template layout below it. With Ctrl and
+  Shift held the version label shows Shell +555 instead.
 - Help > About Area... (0x4e39 -> 40c350) must show dialog 190 with the Adoption
   Center's text (DownloadArea::LoadAreaAboutText 4b09b0: the module's
   About_AdoptionCenter.txt lists string 703), its label and the area icon
   painted into the hidden static 0x4be; then, after Go To the Family Room, the
   Family Room's text (strings 733..735).
-- Help > Original Petz 5 Help... (0x4e34 -> DoHelpThing 40a080 -> WinHelpA HELP_FORCEFILE on
+- Help > Help... (0x4e34 -> DoHelpThing 40a080 -> WinHelpA HELP_FORCEFILE on
   the root's petz5.hlp) must open the page's help viewer with the converted
   Petz5.hlp/Petz5.cnt: the Help Topics contents, a topic, a jump into another
-  topic's middle (Web Menu), Back, >>, the Index and Close. The game keeps
-  running while it is open, as beside WinHelp.
+  topic's middle (Web Menu), Back, >>, the Index and Close. The port's Help
+  page (web/content/help.md) is the first Contents entry and an Index keyword,
+  drawn with the fonts of the original topics. The game keeps running while
+  it is open, as beside WinHelp.
 - Help > How To Order... (0x4e35 -> DoIntroExitDialogs(3, true, false) 419980)
   must show the Intro module's order page; OK ends it. Help > Startup
   Screens... (0x4e36 -> DoIntroExitDialogs(2, true, false)) must walk the
@@ -65,6 +72,35 @@ def exe_strings():
     return table
 
 
+def original_help_menu():
+    """The Help popup of MENU 120 as menu rows: labels without '&', '-' for a separator."""
+    pe = pefile.PE(str(Path(os.environ['PETZ_GAME_DIR']) / 'Petz 5.exe'))
+    kind = next(k for k in pe.DIRECTORY_ENTRY_RESOURCE.entries if k.id == 4)
+    entry = next(e for e in kind.directory.entries if e.id == 120).directory.entries[0].data.struct
+    data, at, rows, popup = pe.get_data(entry.OffsetToData, entry.Size), 4, [], None
+    while at < len(data):
+        flags = int.from_bytes(data[at:at + 2], 'little'); at += 2
+        if not flags & 0x10: at += 2
+        end = at
+        while data[end:end + 2] != bytes(2): end += 2
+        text = data[at:end].decode('utf-16le'); at = end + 2
+        if flags & 0x10: popup = text; continue
+        if popup == '&Help': rows.append(text.replace('&', '') if text else '-')
+    return rows
+
+
+def menu_rows(page, top='Help'):
+    """The open menu's rows as shown: labels, '-' for a separator."""
+    page.get_by_role('menubar').get_by_role('menuitem', name=top, exact=True).click()
+    rows = page.get_by_role('menubar').get_by_role('menu').evaluate("p=>[...p.children].map(n=>n.tagName==='HR'?'-':n.textContent)")
+    page.keyboard.press('Escape')
+    return rows
+
+
+def port_title(name):
+    return (Path(__file__).parents[1] / 'web' / 'content' / name).read_text(encoding='utf-8').splitlines()[0].removeprefix('# ')
+
+
 def about_rows(strings):
     rows, n = [], 0
     while True:
@@ -92,15 +128,42 @@ def viewer_topic(viewer, help, title):
     return viewer.get_attribute('aria-label')
 
 
-def help_viewer(page, tick, help):
-    help_menu(page, r'^Original Petz 5 Help\.\.\.')
+# The computed font of a topic region's first text: family, size, weight and colour.
+FONT = "e=>{const s=getComputedStyle(e.querySelector('span'));return [s.fontFamily,s.fontSize,s.fontWeight,s.color];}"
+
+
+def port_topic(viewer, help, title, text=None):
+    """Open the port's Help page, the first Help Topics Contents entry."""
+    row = viewer.locator('[data-help-topics=true] [role=treeitem]:visible').first
+    assert row.get_attribute('data-help-row') == title, row.get_attribute('data-help-row')
+    row.dblclick()
+    region = lambda name: viewer.locator(f'[data-help-region={name}]')
+    return {'topic': viewer_topic(viewer, help, title), 'header': region('nonScroll').evaluate(FONT), 'body': region('body').evaluate(FONT),
+            'text': region('body').inner_text(), 'bullets': region('body').locator('img').count(), 'previous': viewer.get_by_role('button', name='<<').is_disabled()}
+
+
+def help_viewer(page, tick, help, label=r'^Help\.\.\.$'):
+    help_menu(page, label)
     viewer = page.locator('[data-help-viewer=true]'); viewer.wait_for(state='visible', timeout=60000)
     panel = viewer.locator('[data-help-topics=true]'); panel.wait_for(state='visible', timeout=15000)
-    books = [row['text'] for row in help['contents'] if row['topic'] is None]
+    title = port_title('help.md')
+    books = [title] + [row['text'] for row in help['contents'] if row['topic'] is None]
     out = {'books': panel.locator('[role=treeitem]:visible').evaluate_all('rows=>rows.map(r=>r.dataset.helpRow)'), 'default': viewer.get_attribute('aria-label'),
            'ticksWhileOpen': running(page, tick), 'modal': native(page, MODAL)}
     assert out['books'] == books and out['default'] == f"{help['title']}: {help['topics'][help['defaultTopic']]['title']}", out
     assert out['ticksWhileOpen'] > 0 and out['modal'] == 0, out
+    # The default topic (Welcome) under the panel gives the original heading and text fonts.
+    welcome = {'header': viewer.locator('[data-help-region=nonScroll]').evaluate(FONT), 'body': viewer.locator('[data-help-region=body]').evaluate(FONT)}
+    out['port'] = port_topic(viewer, help, title)
+    assert [out['port']['header'], out['port']['body']] == [welcome['header'], welcome['body']] and 'Debug' in out['port']['text'], (out, welcome)
+    assert out['port']['bullets'] > 0 and out['port']['previous'], out
+    viewer.get_by_role('button', name='Help Topics').click()
+    panel.get_by_role('tab', name='Index').click()
+    panel.get_by_label(re.compile('first few letters')).fill(title)
+    panel.get_by_role('button', name='Display').click()
+    out['portIndex'] = viewer_topic(viewer, help, title)
+    viewer.get_by_role('button', name='Help Topics').click()
+    panel.get_by_role('tab', name='Contents').click()
     panel.locator('[data-help-row="Navigating Petz 5 Using the Menu Bar"]').dblclick()
     panel.locator('[data-help-row="Menu Bar"]').dblclick()
     out['topic'] = viewer_topic(viewer, help, 'Menu Bar')
@@ -135,6 +198,7 @@ def intro_pages(page, tick):
     assert order['title'] == 'How To Order' and order['modal'] == 1 and order['ticksWhileOpen'] == 0, order
     dialog.get_by_role('button', name='OK', exact=True).click(); dialog.wait_for(state='detached', timeout=60000)
     help_menu(page, r'^Startup Screens')
+    intro_dialog(page)  # the first page opens a task after the command (later in a loaded worker)
     pages = []
     while page.locator('[role=dialog][data-native-dialog-id]').count():
         dialog, shown = intro_dialog(page); shown['modal'] = native(page, MODAL); pages.append(shown)
@@ -156,6 +220,37 @@ def intro_pages(page, tick):
 
 def held(page, tick):
     before = tick(); page.wait_for_timeout(1000); return tick() - before
+
+
+# The port's About box (browser-help-content.js createBrowserAboutBox) inside dialog 129.
+BOX = """d=>{const box=d.querySelector('[data-port-about]'),client=d.querySelector('canvas').parentElement,caption=d.querySelector('.nd-caption'),r=e=>e.getBoundingClientRect();
+ return {height:Math.ceil(r(box).height),top:r(box).top-r(caption).bottom,gap:r(client).top-r(box).bottom,label:box.querySelector('.nd-label')?.textContent??null,text:box.innerText,
+  font:getComputedStyle(box).font===getComputedStyle(d).font,group:box.querySelector('.nd-group>.nd-frame')!==null,links:[...box.querySelectorAll('a')].map(a=>[a.href,a.target,a.rel])};}"""
+
+
+def about_box(dialog):
+    out = dialog.evaluate(BOX)
+    # Below the caption line (the client's old top), and the client starts where the box ends.
+    assert out['top'] == 1 and abs(out['gap']) < 1 and out['font'] and out['group'], out
+    assert out['links'] and all(target == '_blank' and set(rel.split()) >= {'noopener', 'noreferrer'} for _, target, rel in out['links']), out
+    return out
+
+
+SHELL_VERSION = "R=>{const w=R.owners.world,b=w.getNativeRuntimeMemory().bytes(w.getShlGlobals(),0x555,256);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));}"
+
+
+def about_build_version(page):
+    """Ctrl and Shift held while About opens: 40bf70 shows Shell +555, the build's version text."""
+    page.keyboard.down('Control'); page.keyboard.down('Shift')
+    try:
+        help_menu(page, r'^About\.\.\.$')
+        dialog = page.locator('[data-native-dialog-id="129"]'); dialog.wait_for(state='visible', timeout=60000)
+    finally:
+        page.keyboard.up('Shift'); page.keyboard.up('Control')
+    out = {'version': dialog.locator('[data-native-control-id="165"]').inner_text(), 'shell': native(page, SHELL_VERSION), 'box': dialog.locator('[data-port-about]').count()}
+    assert out['version'] == f"Version:  {out['shell']}" and out['shell'] and out['box'] == 1, out
+    dialog.locator('[data-native-control-id="1"]').click(); dialog.wait_for(state='detached', timeout=60000)
+    return out
 
 
 def about_area(page, tick, strings, ids, name):
@@ -184,22 +279,28 @@ def run(browser, origin, runtime):
         out = {'runtime': 'worker' if worker else 'main', 'startArea': native(page, AREA)}
         assert out['startArea'] == 'Adoption Center', out
 
+        out['menu'] = menu_rows(page)
+        assert out['menu'] == original_help_menu() == ['Help...', '-', 'How To Order...', 'Startup Screens...', '-', 'About Area...', 'About...'], out
+
         # Help > About...
-        help_menu(page, r'^Original Petz 5 About\.\.\.')
+        help_menu(page, r'^About\.\.\.$')
         dialog = page.locator('[data-native-dialog-id="129"]'); dialog.wait_for(state='visible', timeout=60000)
         rows = about_rows(strings)
         page.wait_for_function("n=>document.querySelectorAll('[data-native-dialog-id=\"129\"] [role=option]').length===n", arg=len(rows), timeout=15000)
         listed = dialog.locator('[role=option]').all_inner_texts()
         version = dialog.locator('[data-native-control-id="165"]').inner_text()
         out['about'] = {'title': dialog.get_attribute('aria-label'), 'rows': len(listed), 'first': listed[:2], 'last': listed[-1], 'version': version,
-                        'modal': native(page, MODAL), 'ticksWhileOpen': held(page, tick), 'layout': check_dialog_geometry(page, 129)}
+                        'modal': native(page, MODAL), 'ticksWhileOpen': held(page, tick), 'box': about_box(dialog)}
+        out['about']['layout'] = check_dialog_geometry(page, 129, banner=out['about']['box']['height'])
         assert listed == rows and version == 'Version:  5.00.00' and out['about']['title'] == 'About Petz 5', out
+        assert out['about']['box']['label'] == port_title('about.md') and 'browser port' in out['about']['box']['text'], out
         assert out['about']['modal'] == 1 and out['about']['ticksWhileOpen'] == 0, out
         dialog.locator('[role=option]').nth(4).click()  # LBN_SELCHANGE reaches 40bf70, which ignores it
         out['about']['selected'] = dialog.locator('[role=option][aria-selected=true]').inner_text()
         dialog.locator('[data-native-control-id="1"]').click(); dialog.wait_for(state='detached', timeout=60000)
         resumed = tick(); page.wait_for_timeout(1000); out['about']['ticksAfter'] = tick() - resumed
         assert out['about']['ticksAfter'] > 0 and native(page, MODAL) == 0, out
+        out['aboutBuild'] = about_build_version(page)
 
         # Help > About Area... in the Adoption Center, then in the Family Room.
         out['aboutAdoption'] = about_area(page, tick, strings, [703], 'Adoption Center')

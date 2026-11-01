@@ -1,16 +1,12 @@
 import {createUiAvailability,menuControlKey} from './ui-availability.js';
 // Keep the original menu graph and indices intact; restrictions affect rendering
 // and dispatch, including commands arriving through native accelerators.
-// Port addition: Options > Frame Rate (commands 61020/61040/61060) selects the
-// presented frame rate through frameRate ({fps, set}); it never reaches the
-// native window procedure and is hidden or disabled like any other command.
-export const BROWSER_FRAME_RATE_COMMANDS=Object.freeze([[61020,'20 (Original)',20],[61040,'40',40],[61060,'60',60]]);
 // Port addition: File > Import From > Petz 5 Pet (.pet)... (command 61100) asks
 // the page to pick a .pet file through importPet(); it never reaches the native
 // window procedure. toolbar.import_pet (the former page button) still restricts it.
 export const BROWSER_IMPORT_PET_COMMAND=Object.freeze({id:61100,text:'Petz 5 Pet (.pet)...',parent:'menu.file.import_from',alias:'toolbar.import_pet'});
 export const browserImportPetKeys=()=>[menuControlKey(BROWSER_IMPORT_PET_COMMAND.parent,BROWSER_IMPORT_PET_COMMAND.text),'command.'+BROWSER_IMPORT_PET_COMMAND.id,BROWSER_IMPORT_PET_COMMAND.alias];
-export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},frameRate=null,importPet=null,optionsPanels=null,helpMenu=null,onHelpMenuRequest=null}={}){
+export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,optionsPanels=null,helpMenu=null,onHelpMenuRequest=null}={}){
  if(!resources?.menuItems||typeof sendMessage!=='function')throw Error('Browser application menu requires owned resources and synchronous dispatch.');
  const policy=createUiAvailability(uiConfiguration),owners=new Map();
  const label=text=>text.replace(/&&/g,'\0').replace(/&/g,'').replace(/\0/g,'&');
@@ -31,18 +27,6 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   const outside=event=>{if(!disposed&&panels.size&&![...panels,...bindings].some(node=>node.contains(event.target)))close();},blur=()=>{if(!disposed&&panels.size)close();};
   doc.addEventListener('pointerdown',outside,true);doc.addEventListener('focusin',outside,true);doc.defaultView.addEventListener('blur',blur);
   function button(item,row){const b=doc.createElement('button');b.type='button';b.textContent=label(item.text);b.dataset.uiControl=row.key;if(!item.children)b.dataset.uiCommand=String(item.id);b.disabled=Boolean(item.flags&3)||!row.allowed;b.setAttribute('role',item.flags&8?'menuitemcheckbox':'menuitem');if(item.flags&8)b.setAttribute('aria-checked','true');Object.assign(b.style,{font:'inherit',color:'inherit',background:'ButtonFace',border:'0',padding:'2px 8px',textAlign:'left'});return b;}
-  function frameRateRows(parent,parentPath,anchor){
-   const key=parentPath+'.frame_rate';if(!frameRate||parentPath!=='menu.options'||policy.hidden(key))return;
-   const commands=BROWSER_FRAME_RATE_COMMANDS.filter(([id])=>!policy.hidden('command.'+id));if(!commands.length)return;
-   parent.appendChild(doc.createElement('hr'));
-   const b=button({text:'Frame Rate',children:true,flags:0,id:0},{key,hidden:false,allowed:policy.allowed(key)});b.setAttribute('aria-haspopup','menu');
-   b.addEventListener('click',()=>{if(b.disabled||!policy.allowed(key))return;const children=doc.createElement('div');children.setAttribute('role','menu');Object.assign(children.style,{display:'flex',flexDirection:'column',paddingLeft:'12px'});
-    for(const [id,text,fps] of commands){const command='command.'+id,current=frameRate.fps===fps,item=button({text:(current?'✓ ':'')+text,flags:0,id},{key:key+'.'+fps,hidden:false,allowed:policy.allowed(command)});
-     item.setAttribute('role','menuitemradio');item.setAttribute('aria-checked',String(current));item.dataset.portCommand='frame-rate';
-     item.addEventListener('click',()=>{if(item.disabled||!policy.allowed(command))return;close();anchor.focus();frameRate.set(fps);});children.appendChild(item);}
-    b.replaceWith(children);});
-   parent.appendChild(b);
-  }
   function helpRows(parent,anchor){
    let separator=false,hasRow=false;
    for(const entry of helpMenu.items){
@@ -87,7 +71,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     }
     importRow(parent,parentPath,anchor);
    }
-   if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path);optionsRows(panel,path,anchor);frameRateRows(panel,path,anchor);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
+   if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path);optionsRows(panel,path,anchor);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
   }
   for(const [index,item]of resources.menuItems(handle).entries()){
    const row=state(item,'menu');if(row.hidden)continue;const b=button(item,row);b.setAttribute('aria-haspopup','menu');

@@ -1,4 +1,3 @@
-import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoConstruction} from './native-alpo-construction.js';
@@ -42,6 +41,17 @@ import {nativeKitchenTables} from './native-kitchen-construction.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativePetDrawing} from './native-pet-drawing.js';
 import {createNativeFrameReference} from './native-frame-reference.js';
+import {nativeFamilyRoomToyHostKind} from './native-family-room-toy-construction.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
+import {createNativeSurprise,nativeSurpriseKind} from './native-surprise.js';
+import {isNativeCatnipPlantTable} from './native-catnip-plant.js';
+import {createNativeSpriteFlowers,isNativeFlowersTable} from './native-sprite-flowers.js';
+import {createNativeEnchantedBoxDrawing} from './native-enchanted-box-drawing.js';
+import {createNativeSpriteTreatBox} from './native-sprite-treat-box.js';
+import {createNativeCoalBag} from './native-coal-bag.js';
+import {createNativeMarbleVase} from './native-marble-vase.js';
+import {createNativePictureFrameBitmap} from './native-picture-frame-bitmap.js';
 
 // EXE Sprite_Cabn (Petz 5.exe 4df240..4e0811) as Kitchen.env builds it:
 // InitTempAlpo 10002dd0 constructs it with virtual base 1 and then stores the
@@ -74,6 +84,24 @@ const match=()=>NATIVE_WORLD_OUTPUT_PREDICATE; //Match(0) 5a79b8: ScreenAlpo 4c9
 const roots=new WeakSet([NATIVE_KITCHEN_CABINET_TABLES.root]),cache=new WeakMap(),projected=new WeakSet();
 export const isNativeKitchenCabinetTable=t=>roots.has(t);
 export const isNativeKitchenCabinetHostTable=t=>t===NATIVE_KITCHEN_CABINET_TABLES.host;
+// A toy's +1a8 GetMoreRoom, +1cc PutStuffInShelf, +2cc MoveAwayFrameTo and +2d4
+// DrawAwayFrameTo by class, over every AlpoSprite class of Petz 5.exe and the
+// Resource modules (tests/test_native_kitchen_cabinet_children.py): 'own' for the
+// classes with their own body, else the inherited body. +1a8: Sprite_Bask, the
+// treat and seed boxes 4cfdb0, Sprite_PCan 49e300, Sprite_Pres 4a0bd0, both Xmas
+// boxes, the Coal Bag and the Marble Vase (each `mov al,1`), else 4b2670 (false).
+// +1cc: Sprite_Bask 493560, Sprite_Pres 4a10e0, the Vase and the Xmas Tree, else
+// 4098f0 (RET). +2cc: Sprite_PCan 49eee0, Sprite_Pres 4a1980, Catnip Plant, Flowers,
+// Enchanted and Haunted Box, else ToySprite 4ebbe0 (the Bacon Treat Box, Scarecrow
+// Ragdoll and Unicorn module copies are 4ebbe0 instruction for instruction).
+// +2d4: Sprite_Pict 4a0080, else ToySprite 4ebd50. (Sprite_Hole, the Bird Feeder
+// bird and the ghost are no toys and never reach a cabinet.)
+export function nativeKitchenCabinetChildBody(t,slot){const k=nativeFamilyRoomToyKind(t),present=nativeSurpriseKind(t)==='surprise';
+ if(slot===0x1a8)return present||['bask','tbox','paintcan','xmasbox','coalbag','vase'].includes(k)?'own':0x4b2670;
+ if(slot===0x1cc)return present||['bask','vase','xmastree'].includes(k)?'own':0x4098f0;
+ if(slot===0x2cc)return present||k==='paintcan'||isNativeCatnipPlantTable(t)||isNativeFlowersTable(t)||isNativeEnchantedBoxTable(t)?'own':0x4ebbe0;
+ if(slot===0x2d4)return isNativePictureFrameTable(t)?0x4a0080:0x4ebd50;
+}
 export function nativeKitchenCabinetTables(module){
  nativeKitchenTables(module);
  if(!cache.has(module)){const t=rva=>Object.freeze({module,rva}),row=Object.freeze({root:t(0x61c0),member:t(0x61b0),head:t(0x61a0)});cache.set(module,row);roots.add(row.root);}
@@ -124,37 +152,50 @@ export function createNativeKitchenCabinet(world){
   s.field0=t.root;s.field364c.field0=t.member;head.field0=t.head;
   return actor;
  }
- // Child toy slots reached from the cabinet. The Kitchen fill toys (bowl, food,
- // spray, treat box, Milk Bottle, Bone) import these ToySprite/AlpoSprite bodies;
- // only Sprite_TBox answers +1a8 true (4cfdb0).
+ // Child slots asked of the cabinet's toys and of a toy (or the Case) dropped on
+ // it. Every AlpoSprite class shares +68 420c90, +144 4205b0, +18c 4206c0, +28
+ // 420c10, +34 48d490 and +210 4a8620; +20 is 4cfdb0 for a toy (else 4b2670). The
+ // class slots follow nativeKitchenCabinetChildBody: own bodies through the shared
+ // toy route (the Case placement's Flowers and Enchanted/Haunted Box +2cc).
  function toyKind(t){return nativeFamilyRoomToyKind(t)??nativeStarterToyKind(t)??nativeAdoptionBallKind(t)??(isNativePictureFrameTable(t)||isNativeEnchantedBoxTable(t)?'other':null);}
  function child(actor,slot,...args){
-  const s=actor.execution,t=s.field0,kind=toyKind(t);
+  const s=actor.execution,t=s.field0;
   if(world.invokeNativeKitchenCabinetChildVirtual!==undefined)return call('invokeNativeKitchenCabinetChildVirtual',actor,t,slot,...args);
-  // Case inherits these three Alpo queries used when a suitcase is released over a cabinet.
-  if(t===NATIVE_CASE_TABLES.root){
-   if(slot===0x34){const r=drawRect(actor),p=args[0];p.field0=Math.trunc(((r.field8+r.field0)|0)/2)|0;p.field4=Math.trunc(((r.fieldc+r.field4)|0)/2)|0;return p;}
-   if(slot===0x144)return s.flag365d;
-   if(slot===0x210)return createNativeCaseDropTarget(world).children(actor);
-  }
-  if(kind){
-   if(slot===0x68)return s.flag1c8; //420c90
-   if(slot===0x20)return 1; //4cfdb0
-   if(slot===0x144)return s.flag365d; //4205b0
-   if(slot===0x18c)return s['field'+(0x3ac4+args[0]*4).toString(16)]; //4206c0
-   if(slot===0x28)return drawRect(actor);
-   if(slot===0x34){const r=drawRect(actor),p=args[0];p.field0=Math.trunc(((r.field8+r.field0)|0)/2)|0;p.field4=Math.trunc(((r.fieldc+r.field4)|0)/2)|0;return p;} //48d490
-   if(slot===0x1cc){if(kind==='bask')return createNativeSpriteBask(world).putStuffInShelf(actor);return;} //Sprite_Bask PutStuffInShelf 493560; the other toys 4098f0 RET
-   if(slot===0x1a8&&(kind==='tbox'||['bowl','food','spra','milk','bone','seed','wcan','bfly','danc','ppom'].includes(kind)))return Number(kind==='tbox');
-   if(slot===0x2cc)return createNativeToyCasePlacement(world).away(actor,...args); //4ebbe0
-   if(slot===0x2d4)return drawAway(actor,...args); //4ebd50
-   if(slot===0x210)return createNativeCaseDropTarget(world).children(actor); //4a8620
+  if(slot===0x68)return s.flag1c8;
+  if(slot===0x144)return s.flag365d;
+  if(slot===0x18c)return s['field'+(0x3ac4+args[0]*4).toString(16)];
+  if(slot===0x28)return drawRect(actor);
+  if(slot===0x34){const r=drawRect(actor),p=args[0];p.field0=Math.trunc(((r.field8+r.field0)|0)/2)|0;p.field4=Math.trunc(((r.fieldc+r.field4)|0)/2)|0;return p;}
+  if(slot===0x210)return createNativeCaseDropTarget(world).children(actor);
+  if(slot===0x20)return toyKind(t)?1:createNativeGoalTargetTypes(world).invoke(actor,t,0x20);
+  if(toyKind(t)&&(slot===0x1a8||slot===0x1cc||slot===0x2cc||slot===0x2d4)){const body=nativeKitchenCabinetChildBody(t,slot);
+   if(body==='own'){
+    if(slot===0x2cc&&isNativeEnchantedBoxTable(t))return createNativeEnchantedBoxDrawing(world).away(actor,...args); //Enchanted Box 10001860, Haunted Box 10001d60
+    if(slot===0x2cc&&isNativeFlowersTable(t))return createNativeSpriteFlowers(world).awayFrame(actor,...args); //Flowers 10002cf0
+    return createNativeToyUpdateVirtuals(world)(actor,t,slot,...args);
+   }
+   if(body===0x4b2670)return 0;
+   if(body===0x4098f0)return;
+   if(body===0x4ebbe0)return createNativeToyCasePlacement(world).away(actor,...args);
+   if(body===0x4a0080)return drawPictureAway(actor,...args);
+   return drawAway(actor,...args); //4ebd50
   }
   return call('invokeUnknownNativeKitchenCabinetChildVirtual',actor,t,slot,...args);
  }
  // ToySprite::DrawAwayFrameTo 4ebd50: the toy's own Petz5Filmstrip (+3c60) frame
  // into its draw rect, clipped to the same rect, colour key 253.
  function drawAway(toy,destination){const r=child(toy,0x28),rect={field0:r.field0,field4:r.field4,field8:r.field8,fieldc:r.fieldc};let film=toy.execution.field3c60;if(film instanceof Uint8Array)film=createNativeTextureBitmapStorage(film);return use('drawNativeKitchenCabinetToy435540',(f,i,d,a,b,k)=>createNativeTextureDrawing(world).draw(f,i,d,a,b,k),film,(film.field112<<16)>>16,destination,rect,rect,0xfd);}
+ // Sprite_Pict::DrawAwayFrameTo 4a0080: the frame's away frame (4ebd50), then a
+ // 33x25 rect centred on its draw rect is filled with index 40 (port +18) and the
+ // picture (+3d7c) drawn scaled into it (DrawBitmapScaled 436820, key -1, no flip).
+ function drawPictureAway(toy,destination){drawAway(toy,destination);return scratch(toy,16,(h,raw)=>{
+  const r=ints(raw,0,16),d=child(toy,0x28),half=v=>Math.trunc(v/2)|0;r.field0=0;r.field4=0;r.field8=0x21;r.fieldc=0x19;
+  const cy=half((r.field4+r.fieldc)|0),dx=(half((d.field8+d.field0)|0)-half((r.field8+r.field0)|0))|0,dy=(half((d.fieldc+d.field4)|0)-cy)|0;
+  r.field0=(r.field0+dx)|0;r.field8=(r.field8+dx)|0;r.field4=(r.field4+dy)|0;r.fieldc=(r.fieldc+dy)|0;
+  let port=destination;if(port.field0===undefined){const v=createNativeHeapRecordViews(nativeRuntimeMemoryFor(destination),destination);v.pointers.add(0);v.pointers.add(0x94);port=v.record(0,0xac);} //the XDrawPort, as the Picture Frame bodies address it
+  const bitmaps=createNativePictureFrameBitmap(world);bitmaps.surfaceVirtual(port,port.field0,0x18,r,0x28);
+  use('drawNativeKitchenCabinetPicture436820',(...a)=>bitmaps.scaled(...a),bitmaps.bitmap(toy,0x3d7c),port,r,-1,0);
+ });}
  // Host::GetHostList 4c0c90 with flags 1 on the fixed-slot cabinet Host: one
  // row per cell, the match result or null. ToyzMatch asks +20; Match(0) accepts.
  function list(actor,matcher,vector,body){const s=actor.execution;return scratch(actor,16,(h,raw)=>{const v=createNativeHeapRecordViews(h,raw);for(const n of[0,4,8])v.pointers.add(n);const p=v.record(0,16),out=createNativeWorldFrameOutput(world);let live=false;
@@ -262,14 +303,24 @@ export function createNativeKitchenCabinet(world){
    if(!nil(source)&&low(createNativeSceneCandidateQuery(world).invokeActor(source,0x240)))spurt(alpo,as.field0,0x1e,((random()%256)-0x80)|0); //the toy's vtable is read before rand
    return 0;}
   use('moveNativeAlpoToHost4cdf00',(m,a,hst,i)=>createNativeSceneMembership(world).moveToArea(m,a,hst,i),world.global66a810,alpo,s.field3430,slot); //Oberon::MoveAlpoToHost 4cdf00
-  if(!nil(source)){use('notifyNativeKitchenCabinetEvent4cefd0',(...a)=>createNativeAlpoDestruction(world).notify(...a),1,alpo,source,0);if(low(s.flag3ca4))invoke(actor,s.field0,0x2a4,ints(raw,0x10,20),(random()%2+7)|0,0,100,0,0);}
+  if(!nil(source)){use('notifyNativeKitchenCabinetEvent4cefd0',(...a)=>createNativeAlpoDestruction(world).notify(...a),1,alpo,source,0);if(low(s.flag3ca4))invoke(actor,s.field0,0x2a4,createNativeHeapRecordViews(h,raw).record(0x10,20),(random()%2+7)|0,0,100,0,0);} //the 20-byte sound handle in the frame (4dff3f lea [esp+2c])
   ints(s.field3cb4,slot*8,4).field0=(random()%6-3)|0;ints(s.field3cb4,slot*8+4,4).field0=-5;
   const z=(div(slot,s.field3c90)-s.field3c94+5)|0;child(alpo,0x2cc,z,ints(s.field3ca8,slot*16,16),ints(s.field3cb4,slot*8,8));child(alpo,0x1cc);
   return 1;
  });}));}
  // +1f0 of the refused toy: every toy root imports SpurtFromShelf 4a9950 (ordinal 6351).
  function spurt(alpo,table,speed,angle){if(!toyKind(table))return call('invokeUnknownNativeKitchenCabinetChildVirtual',alpo,table,0x1f0,speed,angle);spurtNativeAlpoFromShelf(alpo,speed,angle,(a,t,slot,arg)=>world.invokeNativeKitchenCabinetPhysics===undefined?createNativeAlpoPhysics(world).invoke(a,t,slot,arg):call('invokeNativeKitchenCabinetPhysics',a,t,slot,arg));}
- function hostVirtual(host,slot,...args){const t=host.field0;if(isNativeKitchenCabinetHostTable(t)&&slot===0x14)return moveInside(host,...args);return call('invokeNativeKitchenCabinetHostVirtual',host,t,slot,...args);}
+ // Host +14 of a stored toy taking the dropped one, or of the dropped toy taking a
+ // stored one: only a class whose +1a8 can answer true gets here (Sprite_PCan
+ // 49e950, Sprite_Pres 4a1050, the treat boxes 4a4c90 and seed boxes 4a29b0,
+ // Sprite_Bask 493530, the Xmas boxes 10002520/10001ff0, Coal Bag 10001e00,
+ // Marble Vase 10001550), each through its own MoveAlpoInside port.
+ function hostVirtual(host,slot,...args){const t=host.field0;if(isNativeKitchenCabinetHostTable(t)&&slot===0x14)return moveInside(host,...args);
+  const k=slot===0x14?nativeFamilyRoomToyHostKind(t):null;
+  if(k==='paintcan'||k==='xmasbox')return createNativeToyUpdateVirtuals(world)(host,t,slot,...args);
+  if(['surprise','tbox','bask','coalbag','vase'].includes(k)){const h=nativeRuntimeMemoryFor(host),owner=createNativeActorStorage(h,h.owner(host));
+   return(k==='surprise'?createNativeSurprise(world,createNativeToyUpdateVirtuals(world)):k==='tbox'?createNativeSpriteTreatBox(world):k==='bask'?createNativeSpriteBask(world):k==='coalbag'?createNativeCoalBag(world):createNativeMarbleVase(world)).moveInside(owner,...args);}
+  return call('invokeNativeKitchenCabinetHostVirtual',host,t,slot,...args);}
  // Host::InitFillToyz 4c09c0 (Host +24): a toy by name into one fixed cell.
  function fillToy(host,name,selector,slot){const actor=view(host);if(!nil(nativeRuntimeMemoryFor(host.field110)?.readPointer(host.field110,slot*4)))return null;return scratch(actor,0x104,(h,raw)=>{
   const path=ansi(h.bytes(raw,0,0x104),`\\Resource\\Toyz\\${text(name)}.toy`);

@@ -3,7 +3,8 @@ Loading text in the game frame must follow the loader and startup phases and
 be gone once the game plays.
 --skip-pregame serves PETZ_SKIP_PREGAME=true and gives the page no input.
 --worker opens the default worker runtime; otherwise ?runtime=main.
---fps N serves PETZ_FPS=N, then checks Options > Frame Rate and switches it live.
+--fps N serves PETZ_FPS=N (General Options' Presentation FPS is checked by
+check_browser_general_options_port_settings).
 --import-pet imports a temporary copy of a sample pet through the port's
 File > Import From > Petz 5 Pet (.pet)... item and checks the stored copy."""
 import json,shutil,sys,tempfile,threading,time
@@ -58,18 +59,6 @@ def main(skip=False,worker=False,fps=None,import_pet=False,viewport_width=1200,v
     assert app['messages']['timers']==0 and not app['messages']['faulted'],app
     assert intro==['2006','2007'],intro;assert not offline,offline;assert not errors,errors;assert not failures,failures
     assert not any(url.endswith('/simulation-clock.js') for url in requests),requests
-    frame_rate=None
-    if fps:
-     # Port setting: the current rate is checked; another one applies at once and is kept per browser.
-     def rates():
-      page.get_by_role('menubar').get_by_role('menuitem',name='Options',exact=True).click();page.locator('[data-ui-control="menu.options.frame_rate"]').click()
-      return page.locator('[data-port-command="frame-rate"]')
-     items=rates();checked=[items.nth(i).get_attribute('aria-checked') for i in range(items.count())]
-     assert checked==[str(r==fps).lower() for r in (20,40,60)],checked
-     other=20 if fps!=20 else 60;items.nth((20,40,60).index(other)).click()
-     stored=page.evaluate("()=>localStorage.getItem('petz-port.frame-rate')");assert stored==str(other),stored
-     items=rates();assert items.nth((20,40,60).index(other)).get_attribute('aria-checked')=='true';page.keyboard.press('Escape')
-     frame_rate={'default':fps,'switchedTo':other}
     texts=page.evaluate('loadingTexts');phases=[t for t in texts if not t.startswith(('Loading ','Verifying '))]
     assert phases[-3:]==['Preparing game resources…','Starting native application…',f"Building {app['scene']}…"],texts
     assert any(t.startswith('Loading resource data (file ') and ' MB (' in t for t in texts) and any(t.startswith('Verifying resource data') for t in texts),texts
@@ -90,7 +79,7 @@ def main(skip=False,worker=False,fps=None,import_pet=False,viewport_width=1200,v
     if viewport_width>=1056:
      geometry=page.get_by_label('Petz game').evaluate('(e)=>({center:e.getBoundingClientRect().x+e.clientWidth/2,scroll:e.parentElement.scrollWidth,client:e.parentElement.clientWidth})');assert geometry['scroll']==geometry['client'] and abs(geometry['center']-viewport_width/2)<2,geometry
     logical=page.locator('[aria-label="Petz game"]').evaluate('(e)=>({width:e.clientWidth,height:e.clientHeight})');assert logical=={'width':1024,'height':768},logical
-    print(json.dumps({'browserViewport':{'width':viewport_width,'height':viewport_height},'logicalWorkspace':logical,'application':app,'canvas':canvas,'loadingPhases':phases,'loadingTexts':len(texts),'importedPet':imported,'introPages':intro,'offlineRequests':offline,'observedPlayingSeconds':None if playing is None else time.monotonic()-playing,'skipPregame':skip,'frameRate':frame_rate}),flush=True)
+    print(json.dumps({'browserViewport':{'width':viewport_width,'height':viewport_height},'logicalWorkspace':logical,'application':app,'canvas':canvas,'loadingPhases':phases,'loadingTexts':len(texts),'importedPet':imported,'introPages':intro,'offlineRequests':offline,'observedPlayingSeconds':None if playing is None else time.monotonic()-playing,'skipPregame':skip,'servedFps':fps}),flush=True)
    finally:browser.close()
  finally:server.shutdown();server.server_close()
 if __name__=='__main__':

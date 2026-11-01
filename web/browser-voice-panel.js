@@ -2,6 +2,8 @@
 // Petz 4's Voice Rec menu as a browser panel in the style of the other port
 // panels: Enable/Disable, Mic On/Off, the ten-step level meter Petz 4 drew in
 // its menu bar, Practice, and the last words heard (shown, never stored).
+// Drawn as a classic dialog like General Options (browser-classic-dialog-style.js).
+import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
 export function createBrowserVoicePanel({container,voice}){
  if(!container?.ownerDocument||!voice)throw TypeError('Voice panel requires a DOM container and the voice controller.');
  const doc=container.ownerDocument;let active=null;
@@ -9,18 +11,16 @@ export function createBrowserVoicePanel({container,voice}){
  function close(){const p=active;if(!p)return;active=null;p.unsubscribe();p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();}
  function open(){
   close();
-  const previous=doc.activeElement,overlay=node('div'),dialog=node('section'),title=node('div','Voice Commands'),body=node('div');
+  const previous=doc.activeElement,overlay=node('div'),{dialog,body}=classicPortPanel(doc,'Voice Commands',close);
   overlay.dataset.browserOptions='voice';
-  Object.assign(overlay.style,{position:'fixed',inset:'0',zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'#0003'});
-  Object.assign(dialog.style,{boxSizing:'border-box',width:'480px',maxWidth:'100%',maxHeight:'100%',overflow:'auto',border:'2px outset ButtonFace',background:'#d4d0c8',color:'#000',boxShadow:'3px 3px 0 #0005',font:'13px Tahoma, sans-serif'});
+  Object.assign(overlay.style,{position:'absolute',inset:'0',zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label','Voice Commands');dialog.tabIndex=-1;
-  Object.assign(title.style,{background:'#000080',color:'#fff',fontWeight:'bold',padding:'5px 8px'});body.style.padding='12px';dialog.append(title,body);
-  const button=(label,action)=>{const b=node('button',label);b.type='button';Object.assign(b.style,{font:'inherit',padding:'4px 12px',minHeight:'28px'});b.addEventListener('click',()=>{if(!b.disabled)void action();});return b;};
+  const button=(label,action)=>{const b=classicPushButton(doc,label);b.addEventListener('click',()=>{if(!b.disabled)void action();});return b;};
   const intro=node('p','Speak to your pets as in Petz 4: say a pet’s name to get its attention, then a command such as “sit”, “come” or “good”. Audio stays in this browser.');
   const status=node('p'),meter=node('div'),meterText=node('span'),level=node('meter'),heard=node('p'),practiceText=node('p'),error=node('p');
   status.setAttribute('role','status');status.setAttribute('aria-live','polite');error.setAttribute('role','alert');Object.assign(error.style,{color:'#a00000',whiteSpace:'pre-wrap'});
-  level.min=0;level.max=10;level.low=3;level.setAttribute('aria-label','Microphone level');Object.assign(meterText.style,{font:'12px monospace',marginRight:'8px'});meter.append('Level ',meterText,level);
-  const enable=node('label'),check=node('input');check.type='checkbox';check.setAttribute('aria-label','Enable voice commands');enable.append(check,' Enable voice commands');Object.assign(enable.style,{display:'flex',gap:'8px',alignItems:'center'});
+  level.min=0;level.max=10;level.low=3;level.setAttribute('aria-label','Microphone level');level.style.verticalAlign='middle';Object.assign(meterText.style,{font:'12px monospace',marginRight:'8px'});meter.append('Level ',meterText,level);
+  const enable=node('label'),check=node('input');check.type='checkbox';check.setAttribute('aria-label','Enable voice commands');enable.append(check,'Enable voice commands');Object.assign(enable.style,{display:'flex',gap:'4px',alignItems:'center'});
   check.addEventListener('change',()=>void(check.checked?voice.enable():voice.disable()));
   const row=node('div');Object.assign(row.style,{display:'flex',flexWrap:'wrap',gap:'6px',margin:'8px 0'});
   const micOn=button('Mic On',()=>voice.micOn()),micOff=button('Mic Off',()=>voice.micOff()),practice=button('Practice',()=>voice.practice(!voice.snapshot().practice));row.append(micOn,micOff,practice);

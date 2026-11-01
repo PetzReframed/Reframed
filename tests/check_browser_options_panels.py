@@ -120,10 +120,11 @@ def run(browser,origin,runtime):
         # Presentation FPS: the port panel below General Options applies at once.
         open_general(page);page.locator(PORT).get_by_label('Presentation FPS',exact=True).select_option('40')
         poll("()=>localStorage.getItem('petz-port.frame-rate')==='40'");control(page,2).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
+        # Options has no port Frame Rate submenu any more: General Options is the one place to choose.
         page.get_by_role('menubar').get_by_role('menuitem',name='Options',exact=True).click()
-        page.locator('[data-ui-control="menu.options.frame_rate"]').click()
-        forty=page.locator('[data-ui-command="61040"]');forty.wait_for(state='visible')
-        assert forty.get_attribute('aria-checked')=='true'
+        page.get_by_role('menubar').get_by_role('menuitem',name='Cleanup',exact=True).wait_for(state='visible')
+        assert page.locator('[data-ui-control="menu.options.frame_rate"],[data-port-command="frame-rate"]').count()==0
+        assert page.get_by_role('menubar').get_by_role('menuitem',name='Frame Rate',exact=True).count()==0
         page.keyboard.press('Escape')
         open_general(page);assert page.locator(PORT).get_by_label('Presentation FPS',exact=True).input_value()=='40';control(page,2).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
         result['debug']['presentationFps']=40
@@ -149,6 +150,10 @@ def run(browser,origin,runtime):
         sound=panel('sound')
         for _,_,label,value in CHANNELS:assert sound.get_by_label(label,exact=True).input_value()==str(value)
         close(sound)
+        # The Presentation FPS choice survives the reload.
+        open_general(page);result['reloaded']['presentationFps']=page.locator(PORT).get_by_label('Presentation FPS',exact=True).input_value()
+        assert result['reloaded']['presentationFps']=='40' and page.evaluate("()=>localStorage.getItem('petz-port.frame-rate')")=='40',result['reloaded']
+        control(page,2).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
         assert not errors and reloaded['runtime']['stack']=={'frames':0,'bytes':0},errors
 
         print(json.dumps({'stage':'options-panels-accepted','result':result}),flush=True)

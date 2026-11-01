@@ -162,3 +162,18 @@ test('Sprite_Crab RunUpdate 497890: the Area listing answers the Match by its ad
  assert.deepEqual(f.events,[['alpo'],['rand'],['rand'],['rand'],['polar',0.7,0.1],['virtual',0x1f8]]);
  assert.equal(d.getUint8(0x3c6c),1,'a sprite that is not a pet leaves it walking');
 });
+// The walking crab's frame slot 0x24 holds the Match (a table pointer) and, later in the same
+// tick, the crab's centre point. A crab partly past the left edge has a negative centre; the
+// original stores it in the same stack bytes, so the step must not fault.
+test('Sprite_Crab RunUpdate 497890: a walking crab past the left edge takes its step',()=>{
+ const f=behavior('Hermit Crab','crab',0x3c8c,{rolls:[4*4,4*2,4*1],film:{field90:1,field98:0},bounds:[-50,100,10,120]});const d=f.data();
+ d.setUint8(0x3c6c,1);d.setUint8(0x3c6e,0);f.s.field3c68=40;d.setFloat64(0x3c70,0.5,true);
+ f.api.runUpdate(f.actor,'crab');
+ assert.deepEqual(f.events,[['alpo'],['rand'],['rand'],['rand'],['polar',0.7,0.1],['virtual',0x1f8]]);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+ // Wholly off the left edge it heads for the screen centre from its negative draw point.
+ const g=behavior('Hermit Crab','crab',0x3c8c,{rolls:[4*4,4*2,4*1],film:{field90:1,field98:0},bounds:[-90,100,-50,120]});const gd=g.data();
+ gd.setUint8(0x3c6c,1);gd.setUint8(0x3c6e,0);g.s.field3c68=40;gd.setFloat64(0x3c70,0.5,true);
+ g.api.runUpdate(g.actor,'crab');
+ assert.deepEqual(g.events.slice(-2),[['polar',0.7,Number(Math.atan2(240-110,320+70).toFixed(6))],['virtual',0x1f8]]);
+});

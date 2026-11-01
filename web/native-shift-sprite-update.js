@@ -19,9 +19,10 @@ export function createNativeShiftSpriteUpdate(world) {
       // Bowl, treat box and treat tables hold the same exe bodies for +10c/+28/+3c/+40/+44/+48 as the brush.
       // Every ball, chew, disc, doll and Plush module, the EdibleSprite modules (Milk Bottle, Bone, Stick, Tug Toy)
       // and the Auto-Rolling Ball import the same bodies too (the dolls' +40 is their own, reached through +10c).
+      // So does Sprite_Jack_X1 44f0 (a dog's Jack reaction goal can leave it in the pet's mouth).
       // MouseSprite keeps these exact inherited ScriptSprite/Alpo virtual bodies too, and so do the Enchanted and
       // Haunted Box roots (the Enchanted Box's +40 100012a0 is its own, reached through +10c in the light frame host).
-      if (table!==NATIVE_MOUSE_SPRITE_TABLES.root && !pet && !['carpet','paintcan','paintbrush','easterbasket','easteregg','menorah','wwfind','flute','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly','danc','ppom'].includes(nativeFamilyRoomToyKind(table)) && !nativeAdoptionBallKind(table) && !['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table)) && !isNativeEnchantedBoxTable(table)) fail('invokeNativeShiftSpriteUpdateVirtual');
+      if (table!==NATIVE_MOUSE_SPRITE_TABLES.root && !pet && !['jackolantern','carpet','paintcan','paintbrush','easterbasket','easteregg','menorah','wwfind','flute','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly','danc','ppom'].includes(nativeFamilyRoomToyKind(table)) && !nativeAdoptionBallKind(table) && !['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table)) && !isNativeEnchantedBoxTable(table)) fail('invokeNativeShiftSpriteUpdateVirtual');
       const geometry=createNativeLightFrameHost(world);
       if(slot===0x3c){const p=geometry.invoke(actor,table,slot,{});Object.assign(args[0],{field0:p.x,field4:p.y});return args[0];}
       //47f510..47f527 forwards the captured x/y through live +40, using argument storage as POINT output.

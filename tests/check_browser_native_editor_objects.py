@@ -55,9 +55,27 @@ Delete This Path (0x4ef6) on the second path marks it and the Editor update
 deletes it (10005c80). The first is saved (+31c 10006320) and read back by
 1000d910's +d24 row (+318 10005fe0) with the same points and fields; after
 the reload Start Sprite Now clears its +3cf4.
+On Define Interactions (page 15) New Interaction (0x4f3, 16923) builds
+Sprite_Interaction 10008190: a closed five-point area placed from
+100,100,200,200 (10001c80), exe menu 207, kind 15. The real mouse drags a
+corner and then the whole area (s_UserStop is the interaction, so the Editor
+update's hit test runs: no sounds, no Sprite_BMP). A right press inside it
+(away from the Case handle and the mice) shows its popup (InitOutlineMenu
+10008690): Play Sound... holds only Add / Remove Sounds (10017650 is given
+submenu 0, so no sound row is inserted), Frame Rate and Play Animation Once
+are removed and Transparent Color is grayed without a Sprite_BMP. Show Bitmap >
+Show While Clicked and then Toggle on Click set +3cc4 (ProcessOutlineMenu
+10008ae0); after Escape the check sends the removed and grayed rows'
+WM_COMMAND: Play Animation Once sets +3cc4 to 2, Upper Left Corner sets +3cd8
+to -2, and Frame Rate changes nothing. A second New Interaction is placed at
+the original spot; Select This Interaction selects the first and Delete this
+Interaction (0x4e86) deletes the second (100084a0). The first is saved (+318
+100089d0) and read back by 1000d910's +d30 row (+314 10008840).
 --custom-scene then leaves the Editor and enters the saved playscene from Go
-To > Custom Scenes (mode 22, 1000d910 flag 0): the path is rebuilt out of
-the scene, its +314 runs each update, and the scene is left again.
+To > Custom Scenes (mode 22, 1000d910 flag 0): the path and the interaction
+are rebuilt out of the scene, the path's +314 runs each update, a press inside
+the interaction reaches the Editor update's hit test, and the scene is left
+again.
 
   .venv\\Scripts\\python.exe -m tests.check_browser_native_editor_objects --runtime worker
 """
@@ -115,6 +133,14 @@ PATHS="""R=>{const{world,heap}=R.owners,a=world.global66a820,i32=(p,o)=>{const x
    fields:[0x3cc0,0x3cc4,0x3cc8,0x3cd0,0x3cdc,0x3ce4,0x3ce8].map(k=>i32(o,k)).concat([ob[0x3cec]]),start:i32(o,0x3cf4),sign:i32(o,0x3d1c),sprite:heap.readPointer(o,0x3cf0)??0,inScene:scene!==null&&scene!==0});}
  return{page:a.fielddd4,count:n,objects:out,target:heap.readPointer(a,0xf74)===null?null:[...Array(n).keys()].find(j=>heap.readPointer(rows,j*4)===heap.readPointer(a,0xf74))??-2,stack:heap.stackDiagnostics()};}"""
 PATH='Define Paths'
+# Page 15 interactions (+d30): points, flags, the Sprite_Interaction fields (+3cc0 byte, +3cc4, +3cc8, +3cd8, sound count +3cd0).
+INTERACTIONS="""R=>{const{world,heap}=R.owners,a=world.global66a820,i32=(p,o)=>{const x=heap.bytes(p);return new DataView(x.buffer,x.byteOffset,x.length).getInt32(o,true);};
+ const n=i32(a,0xd34),rows=heap.readPointer(a,0xd30),out=[];
+ for(let i=0;i<n;i++){const o=heap.readPointer(rows,i*4),ob=heap.bytes(o),pc=i32(o,0x3c68),pp=heap.readPointer(o,0x3c64),pts=[];for(let k=0;k<pc;k++)pts.push([i32(pp,k*8),i32(pp,k*8+4)]);
+  const scene=heap.readPointer(o,0x3b64);out.push({selected:ob[0x3cb4],deleted:ob[0x3cac],dragging:ob[0x3c70],flags:[ob[0x3c60],ob[0x3c61],ob[0x3c62],ob[0x3c63]],points:pts,menu:i32(o,0x3cb0),kind:i32(o,0x3cb8),size:ob.length,
+   fields:[ob[0x3cc0],i32(o,0x3cc4),heap.readPointer(o,0x3cc8)??0,i32(o,0x3cd8),i32(o,0x3cd0)],bounds:[0x140,0x144,0x148,0x14c].map(k=>i32(o,k)),inScene:scene!==null&&scene!==0});}
+ return{page:a.fielddd4,count:n,objects:out,target:heap.readPointer(a,0xf74)===null?null:[...Array(n).keys()].find(j=>heap.readPointer(rows,j*4)===heap.readPointer(a,0xf74))??-2,stack:heap.stackDiagnostics()};}"""
+INTERACTION='Define Interactions'
 # WM_COMMAND (lParam 0) to the Editor dialog (+f60), as TrackPopupMenu sends a chosen row.
 COMMAND="""(R,C,G,id)=>{const{world,heap,windows}=R.owners,a=world.global66a820,h=heap.readPointer(a,0xf60);if(windows.hostServices.isWindow(h))windows.sendMessage(h,0x111,id,0);else world.sendMessageA(h,0x111,id,0);return true;}"""
 # The open TrackPopupMenu panel: its direct rows and its computed look.
@@ -153,6 +179,24 @@ def run(browser,origin,runtime,custom=False):
   def path_page(d):
    menu(d,'Goto',PATH);d=dialog(266);wait(3);return d
   def paths():return native(page,PATHS)
+  def interaction_page(d):
+   menu(d,'Goto',INTERACTION);d=dialog(267);wait(3);return d
+  def interactions():return native(page,INTERACTIONS)
+  def interaction_popup(px,py,sub,row,stage):
+   to(px,py);page.mouse.down(button='right');wait(3);page.mouse.up(button='right')
+   try:poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
+   except Exception:
+    page.screenshot(path=str(ROOT/f'local/editor-objects/{stage}-popup-failure-{runtime}.png'));print(json.dumps({'stage':stage+'-popup','press':[px,py],'mouse':native(page,MOUSE),'interactions':interactions(),'out':out}),flush=True);raise
+   shape=page.evaluate(TRACK);shape['enabled']=page.evaluate("()=>[...document.querySelectorAll('[data-native-track-popup=true] button')].map(b=>[b.innerText.trim(),!b.disabled])");shape['submenu']=None
+   if sub is not None:
+    page.locator(f'[data-native-track-popup="true"] [data-native-submenu="{sub}"]').click()
+    shape['submenu']=page.evaluate("()=>[...document.querySelector('[data-native-submenu-panel=true]').children].map(e=>[e.tagName,e.innerText.trim()])")
+   if row is None:page.keyboard.press('Escape')
+   elif sub is None:page.locator('[data-native-track-popup="true"] button',has_text=row).first.click()
+   else:page.locator('[data-native-submenu-panel="true"] button',has_text=row).first.click()
+   poll("()=>document.querySelector('[data-native-track-popup=true]')===null");wait(4)
+   assert native(page,MOUSE)['popup']==0,'Shell +554 is cleared when the popup closes'
+   return shape
   def path_popup(px,py,row,stage):
    to(px,py);page.mouse.down(button='right');wait(3);page.mouse.up(button='right')
    try:poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
@@ -369,6 +413,46 @@ def run(browser,origin,runtime,custom=False):
    wait(4)
   assert out['pathDeleted']['count']==1 and out['pathDeleted']['objects'][0]['points']==e['points'] and out['pathDeleted']['stack']=={'frames':0,'bytes':0},out
   savedPaths=paths();page.screenshot(path=str(ROOT/f'local/editor-objects/browser-editor-paths-{runtime}.png'))
+  # Page 15: New Interaction (0x4f3, 16923) builds Sprite_Interaction 10008190 from 100,100,200,200 (10001c80).
+  d=interaction_page(d);out['interactionsEmpty']=interactions();assert out['interactionsEmpty']['page']==15 and out['interactionsEmpty']['count']==0,out
+  d.locator('[data-native-control-id="1267"]').click();wait(4)
+  out['interaction']=interactions();q=out['interaction']['objects']
+  assert out['interaction']['count']==1 and len(q[0]['points'])==5 and q[0]['points'][0]==q[0]['points'][4] and (q[0]['flags'],q[0]['menu'],q[0]['kind'],q[0]['size'],q[0]['selected'])==([0,1,1,0],0xcf,0xf,0x3cec,1) and q[0]['inScene'],out
+  assert q[0]['fields']==[0,0,0,-1,0] and out['interaction']['stack']=={'frames':0,'bytes':0},out
+  (il,it),(ir,_),(_,ib)=q[0]['points'][0],q[0]['points'][1],q[0]['points'][2];assert (ir-il,ib-it)==(100,100),out
+  # Drag the bottom-right corner (an area, not a rectangle: only that point moves), then the whole interaction.
+  drag(ir,ib,ir+40,ib+30);p0=interactions()['objects'][0]['points'];assert p0==[[il,it],[ir,it],[ir+40,ib+30],[il,ib],[il,it]],out
+  drag(il+30,it+40,il+130,it+40);out['interactionMoved']=interactions();g=out['interactionMoved']['objects'][0]
+  assert g['points']==[[x+100,y] for x,y in p0] and (g['dragging'],g['deleted'])==(0,0) and out['interactionMoved']['stack']=={'frames':0,'bytes':0},out
+  cx,cy=il+130,it+40
+  # Its popup (exe menu 207) without a Sprite_BMP: Frame Rate and Play Animation Once removed, Transparent Color grayed.
+  shape=interaction_popup(cx,cy,'Play Sound...',None,'interaction');out['interactionPopup']=shape['rows'];out['interactionEnabled']=shape['enabled'];out['interactionSounds']=shape['submenu']
+  assert out['interactionPopup']==[['BUTTON','Select This Interaction'],['HR',''],['BUTTON','Play Sound...'],['HR',''],['BUTTON','Load Bitmap...'],['BUTTON','Show Bitmap'],['BUTTON','Transparent Color'],['HR',''],['BUTTON','Delete this Interaction']] and shape['look']==out['popupLook'],out
+  assert out['interactionEnabled']==[['Select This Interaction',True],['Play Sound...',True],['Load Bitmap...',True],['Show Bitmap',True],['Transparent Color',False],['Delete this Interaction',True]],out
+  assert out['interactionSounds']==[['BUTTON','Add / Remove Sounds ...'],['HR','']],out
+  # Show Bitmap > Show While Clicked, then Toggle on Click (ProcessOutlineMenu 10008ae0 through 165f4).
+  shape=interaction_popup(cx,cy,'Show Bitmap','Show While Clicked','interaction-show');out['interactionShow']=shape['submenu'];assert interactions()['objects'][0]['fields']==[0,1,0,-1,0],out
+  assert out['interactionShow']==[['BUTTON','Toggle on Click'],['BUTTON','Show While Clicked']],out
+  interaction_popup(cx,cy,'Show Bitmap','Toggle on Click','interaction-toggle');assert interactions()['objects'][0]['fields']==[0,0,0,-1,0],out
+  # Escape keeps +f74; the removed and grayed rows' commands reach +2f4: Play Animation Once, Upper Left Corner; Frame Rate and 0x4e84 do nothing.
+  interaction_popup(cx,cy,None,None,'interaction-commands');assert interactions()['target']==0,out
+  for ident in (0x4e8f,0x4e8d,0x4e8b,0x4e84):native(page,COMMAND,ident)
+  wait(4);out['interactionCommanded']=interactions();c=out['interactionCommanded']['objects'][0]
+  assert c['fields']==[0,2,0,-2,0] and c['points']==g['points'],out
+  # A second New Interaction at the original spot selects itself; Select This Interaction selects the first again.
+  d.locator('[data-native-control-id="1267"]').click();wait(4)
+  out['interactionAdded']=interactions();a=out['interactionAdded']['objects'];assert out['interactionAdded']['count']==2 and (a[0]['selected'],a[1]['selected'])==(0,1) and a[1]['points']==q[0]['points'],out
+  nb=a[1]['bounds'];assert not(nb[0]<=cx+60<nb[2] and nb[1]<=cy<nb[3]),out
+  interaction_popup(cx+60,cy,None,'Select This Interaction','interaction-select')
+  s_=interactions()['objects'];assert (s_[0]['selected'],s_[1]['selected'])==(1,0) and interactions()['target'] is None,out
+  # Delete this Interaction (0x4e86) on the second: the Editor update deletes it (100084a0).
+  interaction_popup(il+20,it+20,None,'Delete this Interaction','interaction-delete')
+  for _ in range(15):
+   out['interactionDeleted']=interactions()
+   if out['interactionDeleted']['count']==1:break
+   wait(4)
+  assert out['interactionDeleted']['count']==1 and out['interactionDeleted']['objects'][0]['points']==g['points'] and out['interactionDeleted']['objects'][0]['fields']==c['fields'] and out['interactionDeleted']['stack']=={'frames':0,'bytes':0},out
+  savedInteractions=interactions();page.screenshot(path=str(ROOT/f'local/editor-objects/browser-editor-interactions-{runtime}.png'))
   # Save the playscene from page 20.
   page.screenshot(path=str(ROOT/f'local/editor-objects/browser-editor-objects-described-{runtime}.png'))
   menu(d,'Goto','Save Your Playscene');d=dialog(272);page.screenshot(path=str(ROOT/f'local/editor-objects/browser-editor-objects-page20-{runtime}.png'))
@@ -422,6 +506,14 @@ def run(browser,origin,runtime,custom=False):
   path_popup(800,168,None,'path-reopened');native(page,COMMAND,0x4ee8);wait(4);assert paths()['objects'][0]['start']==0,out #Start Sprite Now
   wait(20);assert paths()['count']==1 and not errors,errors
   page.screenshot(path=str(ROOT/f'local/editor-objects/browser-editor-paths-reopened-{runtime}.png'))
+  # Page 15 again: 1000d910's +d30 row rebuilt the interaction (+314 10008840).
+  d=interaction_page(d);out['interactionsReopened']=interactions()
+  strip=lambda rows:[{k:v for k,v in x.items() if k not in('selected','inScene')} for x in rows]
+  assert out['interactionsReopened']['count']==1 and strip(out['interactionsReopened']['objects'])==strip(savedInteractions['objects']),out
+  assert out['interactionsReopened']['objects'][0]['inScene'] and out['interactionsReopened']['stack']=={'frames':0,'bytes':0},out
+  shape=interaction_popup(cx,cy,None,None,'interaction-reopened');assert shape['rows']==out['interactionPopup'] and shape['enabled']==out['interactionEnabled'],out
+  wait(20);assert interactions()['count']==1 and not errors,errors
+  page.screenshot(path=str(ROOT/f'local/editor-objects/browser-editor-interactions-reopened-{runtime}.png'))
   page.screenshot(path=str(ROOT/f'local/editor-objects/browser-editor-objects-reopened-{runtime}.png'))
   if custom:
    # Mode 22: leave the Editor, enter the saved playscene from Go To > Custom Scenes, run updates, leave.
@@ -434,6 +526,10 @@ def run(browser,origin,runtime,custom=False):
    out['customPaths']=paths();k=out['customPaths']
    assert k['page']==22 and k['count']==1 and k['objects'][0]['points']==savedPaths['objects'][0]['points'] and not k['objects'][0]['inScene'],out
    wait(60);out['customUpdated']=paths();assert out['customUpdated']['count']==1 and not errors,errors
+   out['customInteractions']=interactions();k=out['customInteractions']
+   assert k['page']==22 and k['count']==1 and strip(k['objects'])==strip(savedInteractions['objects']) and not k['objects'][0]['inScene'],out
+   # A press inside the interaction reaches the Editor update's hit test (1000c030); without sounds or a Sprite_BMP nothing plays.
+   to(cx,cy);page.mouse.down();wait(4);page.mouse.up();wait(20);assert interactions()['count']==1 and not errors,errors
    page.screenshot(path=str(ROOT/f'local/editor-objects/browser-editor-custom-scene-{runtime}.png'))
    out['left']=travel(page,poll,tick,'global66ab54',0x3ca4,'Adoption Center');del out['left']['rows']
    wait(20);assert not errors,errors

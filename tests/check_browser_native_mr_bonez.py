@@ -157,10 +157,21 @@ def run(browser,origin,args):
   # wherever it is), so, like a careful player, lift it off the floor while Mr Bonez shows the colours.
   pick_up();to_corridor()
   entries=[];shot=False;limit=time.monotonic()+900
+  # The Yellow fix (58ddc0 draws %6): what the page shows inside the Yellow tile while it is lit and once it is out.
+  a=native(page,POINT,TILES[5][:2]);b=native(page,POINT,TILES[5][2:]);yellow_clip={'x':a['x'],'y':a['y'],'width':b['x']-a['x'],'height':b['y']-a['y']};yellow={'lit':None,'out':None}
   while time.monotonic()<limit:
    if errors:raise RuntimeError(chr(10).join(errors))
    s=read()
    if s['game'] is None:break
+   # Each picture is taken only when the flag still holds after a short wait, so the frame on screen has drawn it.
+   if s['game']['state']==2 and s['game']['lit'][5] and yellow['lit'] is None:
+    page.wait_for_timeout(250);picture=page.screenshot(clip=yellow_clip);again=read()
+    if again['game'] and again['game']['lit'][5]:yellow['lit']=picture;page.screenshot(path=f'local/mini-game-mrbonez/mr-bonez-{args.runtime}-yellow-lit.png')
+    continue
+   if yellow['lit'] is not None and yellow['out'] is None and not s['game']['lit'][5] and s['game']['state'] in(2,3):
+    page.wait_for_timeout(250);picture=page.screenshot(clip=yellow_clip);again=read()
+    if again['game'] and not again['game']['lit'][5] and again['game']['state'] in(2,3):yellow['out']=picture
+    continue
    if s['game']['state']!=3:page.wait_for_timeout(20);continue
    round_=s['game']['round'];shown=[r['colour'] for r in native(page,'(R,C,G)=>G.bonezObservation.shown') if r['round']==round_]
    k=s['game']['entered']
@@ -182,6 +193,13 @@ def run(browser,origin,args):
   assert len(retired)==10 and all(retired),retired
   assert complete['sleeping']==1,complete
   won=6 in states;lost=7 in states;assert won!=lost,states
+  assert all(0<=r['colour']<6 for r in shown),shown
+  yellow_rounds=sorted({r['round'] for r in shown if r['colour']==5});yellow_entries=[e for e in entries if e['colour']==5]
+  # A round holding Yellow passes 58e390 (state 5) only if the pet stepped on Yellow there: entry must equal the
+  # shown sequence. (The pet can step on it while being lifted to the corridor, so not every step is in entries.)
+  for r in yellow_rounds:assert any(h['game'] and h['game']['round']==r and h['game']['state']==5 for h in history),(r,states,entries)
+  if yellow_rounds:assert yellow['lit'] is not None and yellow['out'] is not None and yellow['lit']!=yellow['out'],'the lit Yellow tile was not drawn'
+  assert yellow_rounds or not args.require_yellow,{'noYellowShown':shown}
   prior=first['pet']['statistics'];after=complete['pet']['statistics']
   assert after['played']==prior['played']+1 and after['wins']==prior['wins']+int(won),(prior,after,states)
   prize=None
@@ -192,7 +210,7 @@ def run(browser,origin,args):
    prize=native(page,"(R,C,G,t)=>{const{manager:m,heap:h,world:w}=R.owners,a=m.actors.slice(0,m.actorCount).find(a=>a&&h.token(a)===t);return a?{token:t,module:a.execution.field0?.module?.container,film:!!a.execution.field3c24,inArea:h.token(a.execution.field3b64)===h.token(w.global66a820)}:null;}",prizes[0]['token'])
    assert prize and prize['film'] and prize['module'].lower()==('Toyz/'+prizes[0]['path'].split('\\')[-1]).lower(),(prizes,prize)
   else:assert not prizes,prizes
-  result={'won':won,'prizeFileMissingInOriginal':missing,'states':states,'shown':shown,'entries':entries,'history':history,'complete':complete,'retiredOwners':len(retired),'prizes':prizes,'prizeActor':prize}
+  result={'won':won,'prizeFileMissingInOriginal':missing,'yellowRounds':yellow_rounds,'yellowEntries':yellow_entries,'states':states,'shown':shown,'entries':entries,'history':history,'complete':complete,'retiredOwners':len(retired),'prizes':prizes,'prizeActor':prize}
   print(json.dumps({'stage':'mr-bonez-round-complete',**result}),flush=True)
   native(page,'(R,C,G)=>G.bonezObservation.restore()')
   page.screenshot(path=f'local/mini-game-mrbonez/mr-bonez-{args.runtime}-complete.png')
@@ -243,6 +261,7 @@ def run(browser,origin,args):
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--bundle',type=Path,default=DEFAULT_DESTINATION)
  parser.add_argument('--require-win',action='store_true',help='Fail unless the placement play reaches the native win and prize');parser.add_argument('--reload-outcome',action='store_true',help='Save, close and relaunch; verify statistics and any prize')
+ parser.add_argument('--require-yellow',action='store_true',help='Fail unless the (time-seeded) game shows the Yellow tile at least once')
  args=parser.parse_args()
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=args.bundle)
  class Handler(base):
