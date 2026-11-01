@@ -24,6 +24,7 @@ import { createNativePettingCursor } from "./native-petting-cursor.js";
 import { createNativePettingCleanup, clearNativePettingFuzz } from "./native-petting-cleanup.js";
 import { createNativeSceneCandidateQuery } from "./native-scene-candidate-query.js";
 import { createNativeSurprise, nativeSurpriseKind } from "./native-surprise.js";
+import { createNativePetILoveYouMom } from "./native-pet-i-love-you-mom.js";
 
 // Read-only original Petz 5.exe: 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // WhichRegionBeingPet 4d5b20 (tables 4d5bfc/4d5c60), PetRegionSwitch 4d5da0,
@@ -512,7 +513,8 @@ export function createNativePetting(actor, world) {
         if (!Number.isInteger(word) || word < -2147483648 || word > 4294967295) fail("fuzz DWORD");
         backup[i] = word >>> 0;
       }
-      if (boolean(call("getIsNewborn"), "getIsNewborn")) call("mapAndPlayPetSound", 34);
+      // 51eee4..51ef00: a newborn (+47c) runs Pet +988 ILoveYouMom(0x22) 581840, not a sound.
+      if (boolean(call("getIsNewborn"), "getIsNewborn")) yield* resolveNativeTaskResultTask(world.iLoveYouMom === undefined ? createNativePetILoveYouMom(world).executeTask(actor, 0x22) : call("iLoveYouMom", 0x22));
       const region = signed(override("whichRegionBeingPet", whichRegionBeingPet), "contact region");
       call("resetStack", 1, 5);
       yield* resolveNativeTaskResultTask(world.petRegionSwitchTask!==undefined?call("petRegionSwitchTask",region):override("petRegionSwitch", petRegionSwitchTask, region));

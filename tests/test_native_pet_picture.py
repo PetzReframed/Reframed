@@ -64,3 +64,13 @@ class PetPictureEvidence(unittest.TestCase):
    address=struct.unpack('<I',p.get_data(row['vtableRva']+0x474,4))[0];code=p.get_data(address-0x10000000,6)
    self.assertEqual(code[:2],b'\xff\x25',row['name']);self.assertEqual(a.exports[imports[struct.unpack('<I',code[2:])[0]]][1],0x4d3620,row['name']);count+=1
   self.assertEqual(count,32)
+
+ def test_snapshot_fill_colour_is_the_ideal_bitmap_colour_table(self):
+  # XFillRect 43f230 (the Snapshot's index-4 background) reads its COLORREF from
+  # 662cd8..662cda: the colour table of XAbstractDraw::theirIdealBitmap 662cb0
+  # (a 40-byte header, then the game palette), not from a separate copy.
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  exports={e.name:p.OPTIONAL_HEADER.ImageBase+e.address for e in p.DIRECTORY_ENTRY_EXPORT.symbols if e.name}
+  self.assertEqual(exports[b'?theirIdealBitmap@XAbstractDraw@@2UtagBIGBITMAPHEADER@@A']+0x28,0x662cd8)
+  code={i.address:(i.mnemonic,i.op_str) for i in capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32).disasm(p.get_data(0x3f23b,0x15),0x43f23b)}
+  self.assertEqual(code[0x43f23b],('mov','cl, byte ptr [eax*4 + 0x662cda]'));self.assertEqual(code[0x43f242],('mov','dl, byte ptr [eax*4 + 0x662cd9]'));self.assertEqual(code[0x43f249],('mov','al, byte ptr [eax*4 + 0x662cd8]'))

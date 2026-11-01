@@ -83,6 +83,8 @@ export function createNativeToySceneMembership(world){
    }
    if(slot===0x1ac&&isNativeLairTable(table))return createNativeLairPhases(world).geometry(owner,...args); //Sprite_Lair FixRects 49ce20 (a pet or Mouse in it gains or loses a child)
    if(slot===0x1ac&&table===NATIVE_HART_TABLES.root)return createNativeHartConstruction(world).updateGeometry(owner,...args); //Sprite_Hart FixRects 4e8b20
+   if(slot===0x28&&table===NATIVE_HART_TABLES.root)return {field0:state.field140,field4:state.field144,field8:state.field148,fieldc:state.field14c}; //420c10 (RunUpdate's 4a7f70)
+   if(slot===0x2c&&table===NATIVE_HART_TABLES.root)return createNativeAlpoDrawPoint(owner,world).setDrawRect(...args); //4a8040
    return call('invokeNativeToySceneVirtual',owner,table,slot,...args);
  }
  function refresh(actor){

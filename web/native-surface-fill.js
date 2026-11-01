@@ -24,7 +24,10 @@ export function createNativeSurfaceFill(world) {
     try {
       const palette = global('global662cb0'), bytes = nativeRuntimeMemoryFor(palette)?.bytes(palette);
       if (!bytes) fail('shared BITMAPINFO palette');
-      const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), offset = (40 + Math.imul(index, 4)) | 0;
+      // 662cb0's colour table (+0x28) is the game palette 662cd8 itself; the port keeps
+      // that table as global662cd8, so its colours are read there when the world has it.
+      const table = world.global662cd8 === undefined ? null : nativeRuntimeMemoryFor(world.global662cd8)?.bytes(world.global662cd8) ?? world.global662cd8;
+      const data = table ? new DataView(table.buffer, table.byteOffset, table.byteLength) : new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), offset = ((table ? 0 : 40) + Math.imul(index, 4)) | 0;
       const red = data.getUint8(offset + 2), green = data.getUint8(offset + 1), blue = data.getUint8(offset);
       let color = red | (green << 8) | (blue << 16);
       if (call('getShell').field298 <= 8) color |= 0x02000000;

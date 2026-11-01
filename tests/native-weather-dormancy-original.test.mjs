@@ -8,7 +8,8 @@ import {nativeWeatherParticleKind} from '../web/native-weather-particles.js';
 
 // Fast weather (port addition, native-weather-dormancy.js) against the original
 // path: the saved test male cat goes to the Back Yard, idles, has rain and snow
-// started and stopped through the weather controller's own bytes and makers,
+// started through the weather controller's own bytes and makers and stopped by
+// switching Weather Effects off,
 // goes back to the Family Room and returns. The same script runs with the
 // switch off and on (switched off and on again once mid-run); every update's
 // published frame hash, random draw count and the hash of every random value
@@ -32,6 +33,16 @@ function script(fast){
   assert.equal(here(),scene.room,'the Back Yard is entered');
   run('idle',40);
   if(dormancy){dormancy.setEnabled(false);run('off',3);dormancy.setEnabled(true);}else run('off',3);
+  // Things in the air (owner report: a toy thrown or dropped, the Case lifted and
+  // dropped): Alpo physics modes 0/3 (in the air, landing). A thrown toy gets an
+  // upward speed (+3bd0, angle +3bd8); a dropped toy and the Case are lifted by
+  // their physical rectangle (+3c00) and let fall.
+  const physical=[];for(let i=here().field114-1;i>=0;i--){const a=heap.readPointer(here().field110,i*4),b=a&&heap.bytes(a);if(b&&b.length>=0x3c84&&b[0x3669]===1&&a.execution.field3c38===null&&a!==world.global66ab54)physical.push(a);}
+  assert.ok(physical.length>=2,'two physical toys in the Back Yard');
+  const fly=(a,{speed=0,angle=0,lift=0})=>{const b=heap.bytes(a),d=new DataView(b.buffer,b.byteOffset,b.length);if(lift)for(const o of [0x3c04,0x3c0c])d.setInt32(o,d.getInt32(o,true)-lift,true);d.setFloat64(0x3bd0,speed,true);d.setFloat64(0x3bd8,angle,true);d.setInt32(0x3c10,0,true);};
+  fly(physical[0],{speed:40,angle:-1.3});run('thrown',20);
+  fly(physical[1],{lift:150});run('dropped',20);
+  const caseBytes=heap.bytes(world.global66ab54);if(caseBytes[0x3669]===1){fly(world.global66ab54,{lift:150});}run('case',30);
   run('settle',12);
   // Rain and snow, as 4f1b80 starts them (+2d8 on each maker, controller bytes +c/+d),
   // with the duration +1c long enough that the controller does not stop them.
@@ -39,10 +50,11 @@ function script(fast){
   const rain=heap.readPointer(controller,4),snow=heap.readPointer(controller,0);
   view.setInt32(0x1c,59,true);bytes[0xc]=1;bytes[0xd]=1;rain.execution.flag3c6c=1;snow.execution.flag3c6c=1;
   run('weather',140);
-  // The stop (+2dc on each maker): the makers and every particle's +3c74 cleared.
-  for(const maker of [rain,snow]){const s=maker.execution;s.flag3c6c=0;for(let i=0;i<s.field3c78;i++)heap.readPointer(s.field3c60,i*4).execution.flag3c74=0;}
-  bytes[0xc]=0;bytes[0xd]=0;
+  // General Options > Weather Effects off (ShlGlobals +4f8): the controller's
+  // update (4f1b80) stops both makers (+2dc) and clears +c/+d.
+  const enabled=heap.bytes(world.getShlGlobals(),0x4f8,1);assert.equal(enabled[0],1);enabled[0]=0;
   run('stopped',150);
+  assert.equal(bytes[0xc]|bytes[0xd],0,'Weather Effects off stopped the weather');enabled[0]=1;
   createNativeOberonInitialization(world).request(world.global66a810,ansi('Family Room'));
   for(let n=0;n<10&&here()===scene.room;n++)step(`out${n}`,{x:100,y:100},false);
   assert.notEqual(here(),scene.room,'the Back Yard is left');
@@ -66,7 +78,7 @@ test('Fast weather leaves frames, random draws and actor state unchanged',()=>{
  for(let i=0;i<off.trace.length;i++)assert.equal(on.trace[i],off.trace[i],`update ${off.trace[i].split(' ')[0]}`);
  assert.equal(on.masked,off.masked,'every live actor byte but pointer tokens');assert.equal(on.actors,off.actors);assert.equal(on.live,320);
  // All 320 idle particles park; falling ones wake; fallen ones park again; a new visit's park too.
- assert.equal(on.parked.idle,320);assert.ok(on.parked.weather<320,'falling particles are awake');assert.ok(on.parked.stopped>on.parked.weather,'fallen rain parks again (snow falls for 490 updates)');assert.equal(on.parked.again,320);
+ assert.equal(on.parked.idle,320);assert.equal(on.parked.thrown,320,'a toy in the air wakes no particle');assert.ok(on.parked.weather<320,'falling particles are awake');assert.ok(on.parked.stopped>on.parked.weather,'fallen rain parks again (snow falls for 490 updates)');assert.equal(on.parked.again,320);
  console.log('parked',JSON.stringify(on.parked));
  assert.ok(Number(off.trace.at(-1).split('/')[2])>Number(off.trace[0].split('/')[2]),'random draws happen');
 });

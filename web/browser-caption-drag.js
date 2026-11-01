@@ -13,7 +13,9 @@
 // https://learn.microsoft.com/en-us/windows/win32/menurc/wm-syscommand (SC_MOVE)
 export function browserCaptionDrag(caption,{area,parts,buttons=[],allowed=()=>true,begin=()=>{},move,end=()=>{}}){
  Object.assign(caption.style,{userSelect:'none',touchAction:'none'});let active=false;
- caption.addEventListener('mousedown',e=>{if(active)e.preventDefault();}); //no focus change or text selection
+ // A cancelled press dispatches no mousedown (no focus change or text selection); in a worker
+ // runtime past its bounded event wait the press is not cancelled in time, so its mousedown is.
+ caption.addEventListener('mousedown',e=>{if(active)e.preventDefault();});
  caption.addEventListener('pointerdown',e=>{
   if(active||e.button!==0||buttons.includes(e.target)||!allowed())return;
   e.preventDefault();e.stopPropagation();active=true;

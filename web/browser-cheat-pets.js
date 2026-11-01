@@ -17,6 +17,13 @@ export const BROWSER_CHEAT_MINI_GAMES=Object.freeze(['Obstacle Course','Mr Bonez
 // 57eb30 makes a pregnancy due two whole days of time() after +5bb98.
 export const BROWSER_CHEAT_PREGNANCY_SECONDS=172800;
 export const BROWSER_CHEAT_PREGNANCY_STEPS=Object.freeze([3600,21600,43200,86400]);
+// PetzInfo age stages of growth (biorhythm 8): Newborn 0-5 (GetIsNewborn
+// 4db1a0), Infant from GetInfantAge 4db1d0 (6), Juvenile from GetJuvenileAge
+// 4db210 (12), Adult from GetAdultAge 4db2b0 (30); the Petz Profile's age word
+// uses the same ranges. Restoring a mother's children (4d1590) makes a
+// dependent child of the Juvenile age independent.
+export const BROWSER_CHEAT_GROWTH_STAGES=Object.freeze([0,6,12,30]);
+const stageName=(i,species)=>['Newborn','Infant',species==='dog'?'Puppy':species==='cat'?'Kitten':'Juvenile','Adult'][i];
 
 // Deliberate player cheats. Preserve native owners and save format: Trait+10
 // (45b590) changes needs/growth, 57da00 rebuilds growth geometry, and 57eb30
@@ -51,6 +58,10 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
     needs:BROWSER_CHEAT_NEEDS.map((_,i)=>values[i].field4),
     personality:raw?BEHAVIOR_TRAIT_NAMES.map((name,i)=>{const v=nativeGenomeValueAt(raw,32,i);return{name,value:v.field4,categorical:v.flag12!==0};}):[],
     miniGames:BROWSER_CHEAT_MINI_GAMES.map((name,i)=>({name,wins:scores.getInt32(i*8,true),played:scores.getInt32(i*8+4,true)}))};
+   // Grow up: the later stages; a dependent youngster only up to independence.
+   const stage=BROWSER_CHEAT_GROWTH_STAGES.findLastIndex(age=>row.age>=age);row.stage=stageName(stage,row.species);
+   row.growUp=BROWSER_CHEAT_GROWTH_STAGES.map((value,i)=>({value,stage:stageName(i,row.species)})).filter((t,i)=>i>stage&&(!dependent||t.value<=12));
+   if(dependent){const mother=descriptors.find(r=>(r.field0&65535)===(s.field4902&65535));if(mother)row.mother=text(mother.field2);}
    if(row.canFinishPregnancy){const elapsed=(clock(actor)-info.field5bb98)|0;row.pregnancy={elapsedSeconds:elapsed,dueSeconds:BROWSER_CHEAT_PREGNANCY_SECONDS};}
    result.push({actor,info,values,row});
   }
@@ -134,8 +145,21 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
    const scores=games(info);scores.setInt32(game*8,wins,true);scores.setInt32(game*8+4,played,true);
    return `${row.name}'s ${BROWSER_CHEAT_MINI_GAMES[game]} results are now ${wins} / ${played}.${keep}`;
   }
+  // Grow up writes growth through the trait setter, as the launch-day aging of
+  // LoadAdoptedPets (4d93d0, +3 or +6 a new day) does. HandleBiorhythms 51e410
+  // sees the new value on the pet's next update and rebuilds its geometry
+  // (+8f0, 57da00). A dependent child at the Juvenile age is made independent
+  // by the game itself (4d1590, notice 0x864, command 411770, dialog 186 and
+  // its own save) when its mother is next restored with her family.
+  if(action==='grow-up'){
+   if(!row.growUp.length)throw Error(row.dependent?`${row.name} is already old enough to grow up; the game makes it independent when its family next comes out (Save pets, reload the page and take its mother out of the Case).`:`${row.name} is already an adult.`);
+   const target=row.growUp.find(t=>t.value===value);if(!target)throw Error(`Choose a later age stage for ${row.name}.`);
+   set(actor,8,value);
+   if(row.dependent&&value>=12)return `${row.name} is now old enough to be independent (growth ${value}). The game makes it independent when ${row.mother??'its mother'}'s family next comes out: use Save pets, reload the page and take ${row.mother??'its mother'} out of the Case if she is not already out; the Growing Up message then appears.`;
+   return `${row.name} is now ${/^[AIE]/.test(target.stage)?'an':'a'} ${target.stage.toLowerCase()} (growth ${value}); the game updates its size on its next update.${keep}`;
+  }
   if(action==='set-age'){
-   if(!row.canSetAge)throw Error('Growth cannot be changed for dependent newborns or pregnant pets.');
+   if(!row.canSetAge)throw Error(row.dependent?`Set age cannot be changed for a dependent youngster: it cannot run the game's growing up. Use Grow up for ${row.name}.`:'Growth cannot be changed for a pregnant pet.');
    if(!Number.isInteger(value)||value<0||value>100)throw Error('Age / growth must be a whole number from 0 to 100.');
    set(actor,8,value);createNativePetLnzGeometry(actor,world).reload();actor.execution.field3e44=value;
    return `${row.name}'s age / growth is now ${value}.${keep}`;

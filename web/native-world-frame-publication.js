@@ -154,6 +154,8 @@ export function createNativeWorldFramePublication(world) {
           if (nil(shell()) || shell().flag2b === 0) {
             world.global6443bc = state.fieldb8;
             call('scaleNativeFramePublicationSurface', state.fieldc, state.fieldb8); //43e770 raw float bits
+            // Port addition: the Case search (browser-case-search.js) is shaded as this frame is.
+            world.nativeCaseSearch?.shade(state.fieldb8);
           }
         }
         for (let i = 0; i < count(pending); i++) {

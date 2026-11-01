@@ -159,3 +159,36 @@ test("original CAT BHD completes actual ScriptSprite initialization and Ballz ca
   assert.equal(pet.stackReset.stackSlots.length, 6); assert.equal(pet.stackReset.secondaryStacks.length, 5);
   assert.equal(f.memory.diagnostics().globalLocks, 2, "frame scratch and ScriptSprite selector stay locked");
 });
+
+// Typed-array push (Ballz drawing): a decorated Ballz, frame or Cartesian accessor and a
+// DWORD vector cell check their allocation's lifetime through its span while
+// the heap's bytes() is its own, instead of calling bytes(). Seeded reads and
+// writes, frees and a replaced bytes() must give the former module's values,
+// bytes, failures and bytes() calls.
+test("decorated accessors and DWORD cells equal the former module's, through frees and a replaced bytes()", async () => {
+  const OLD = await import("./native-ballz-storage-typed-push-reference.js");
+  const NEW = { prepareNativeBallzStorage, nativeBallzDwords, nativeBallzFrameStorage, nativeBallzCartesianStorage };
+  const run = (api, seed) => {
+    let s = seed; const random = () => { s = (Math.imul(s, 1103515245) + 12345) | 0; return (s >>> 8) / 16777216; };
+    const int = (a, b) => a + Math.floor(random() * (b - a + 1)), log = [];
+    const memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n).fill(int(0, 255)) }), alloc = memory.hostServices.allocateNativePetConstruction;
+    const ballz = api.prepareNativeBallzStorage(memory, alloc(0xb220)), frame = api.nativeBallzFrameStorage(alloc(0x550)), cartesian = api.nativeBallzCartesianStorage(alloc(20));
+    const vector = alloc(64), words = api.nativeBallzDwords(vector), names = ["field150", "field10c0", "field9c8", "field78e8", "field184"];
+    const read = f => { try { const v = f(); return typeof v === "object" && v !== null ? (ArrayBuffer.isView(v) ? `view${v.length}` : "object") : v; } catch (error) { return error.message; } };
+    for (let step = 0; step < 300; step++) {
+      const r = random();
+      if (r < 0.02 && !memory.bytes.wrapped) { const bytes = memory.bytes; memory.bytes = (...a) => { log.push("bytes"); return bytes(...a); }; memory.bytes.wrapped = true; }
+      else if (r < 0.03) for (const v of [ballz, frame, vector][int(0, 2)] === ballz ? [ballz] : [frame, vector]) { try { memory.hostServices.freeNativePetConstruction(v); log.push("free"); } catch (error) { log.push(error.message); } }
+      else if (r < 0.35) log.push(read(() => ballz[names[int(0, 3)]]));
+      else if (r < 0.5) log.push(read(() => { ballz[names[int(0, 2)]] = int(-5, 5); return ballz.field150; }));
+      else if (r < 0.6) log.push(read(() => ballz.field9a20[int(0, 20)]));
+      else if (r < 0.7) log.push(read(() => frame.field10), read(() => frame.state));
+      else if (r < 0.75) log.push(read(() => { frame.field10 = int(0, 99); return frame.field10; }));
+      else if (r < 0.8) log.push(read(() => cartesian.points), read(() => cartesian.bytes));
+      else if (r < 0.9) log.push(read(() => words[int(0, 15)]));
+      else log.push(read(() => { words[int(0, 15)] = int(-9, 9); return words[3]; }));
+    }
+    return [log, [...ballz.slice(0, 0x200)], [...frame], [...vector]];
+  };
+  for (let seed = 1; seed <= 200; seed++) assert.deepEqual(run(NEW, seed), run(OLD, seed), `seed ${seed}`);
+});

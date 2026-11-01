@@ -29,7 +29,7 @@ function directRows(source,sourcePixels,destinationPixels,sourceX,firstY,lastY,c
 export class UnsupportedBrowserSurfaceError extends Error {
  constructor(message){super(`Browser surface adapter does not support ${message}.`);this.name='UnsupportedBrowserSurfaceError';}
 }
-export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024,onDisplayWrite=()=>{},lastError={value:0}}={}){
+export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024,onDisplayWrite=()=>{},lastError={value:0},screenWindow=()=>null}={}){
  if(!memory?.hostServices||!Number.isSafeInteger(maxPixelBytes)||maxPixelBytes<1)throw new TypeError('Browser surface adapter requires native memory and a positive byte limit.');
  const bitmaps=new WeakMap(),contexts=new WeakMap(),brushes=new WeakMap(),selectedBitmaps=new WeakMap(),windows=new Map();let ownedBytes=0,ownedBitmaps=0,desktopDC=null;
  const stockBitmap=Object.freeze({kind:'browser-stock-bitmap'}),stockBrush=Object.freeze({kind:'browser-stock-brush'}),stockPen=Object.freeze({kind:'browser-stock-pen'}),nullPen=Object.freeze({kind:'browser-null-pen'});
@@ -239,12 +239,39 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   }
   return true;
  }
+ // A display DC as the source (the photo's screen copy, 440750 through 43e970 with
+ // GetDC(NULL)): the Canvas backing's current pixels, read back as a top-down
+ // 24-bit image. For the desktop DC (the workspace) the windows screenWindow(hwnd)
+ // places ({x,y}: their client's screen origin) are laid over it in binding order.
+ function readDisplay(display){
+  const {width,height}=displaySize(display),pixels=new Uint8Array(width*height*3);
+  const paste=(context,left,top)=>{if(typeof context.getImageData!=='function')unsupported('display copies without Canvas readback');const {width:w,height:h}=context.canvas,rgba=context.getImageData(0,0,w,h).data;
+   for(let y=Math.max(0,-top);y<h&&y+top<height;y++)for(let x=Math.max(0,-left),i=(y*w+x)*4;x<w&&x+left<width;x++,i+=4){const o=((y+top)*width+x+left)*3;pixels[o]=rgba[i+2];pixels[o+1]=rgba[i+1];pixels[o+2]=rgba[i];}};
+  paste(display.context,0,0);
+  if(display.hwnd===null)for(const [hwnd,dc] of windows){const at=screenWindow(hwnd),other=contexts.get(dc)?.display;if(at&&other&&other!==display)paste(other.context,at.x|0,at.y|0);}
+  return{width,height,bitsPerPixel:24,stride:width*3,topDown:true,palette:null,readback:pixels};
+ }
  function stretchBlt(destinationDC,x,y,width,height,sourceDC,sourceX,sourceY,sourceWidth,sourceHeight,operation,clipSource=false){
   const o=contexts.get(destinationDC)?.origin;if(o){x-=o.x;y-=o.y;}
   if(operation!==0xcc0020)unsupported('raster operations other than SRCCOPY');
   if(![x,y,width,height,sourceX,sourceY,sourceWidth,sourceHeight].every(Number.isInteger))throw new TypeError('Bitmap copy requires integer coordinates.');
-  if(width!==sourceWidth||height!==sourceHeight||width<0||height<0)unsupported('scaled or mirrored bitmap copies');
-  const source=bitmap(drawingContext(sourceDC).bitmap),display=contexts.get(destinationDC)?.display?displayFor(destinationDC):null;
+  const scaled=width!==sourceWidth||height!==sourceHeight;
+  if(width<0||height<0||scaled&&(clipSource||width===0||height===0||sourceWidth<=0||sourceHeight<=0))unsupported('scaled or mirrored bitmap copies');
+  let source=contexts.get(sourceDC)?.display?readDisplay(displayFor(sourceDC)):bitmap(drawingContext(sourceDC).bitmap);const display=contexts.get(destinationDC)?.display?displayFor(destinationDC):null;
+  // A shrinking or stretching copy (PaintDIBToDlgItemHANDLE 41a390 mode 1/2, the
+  // Petz Photo preview) samples the nearest source pixel, as COLORONCOLOR does; the
+  // DC's default BLACKONWHITE combining of dropped pixels is not modeled.
+  if(scaled){
+   if(!display&&bitmap(drawingContext(destinationDC).bitmap).bitsPerPixel!==24)unsupported('scaled or mirrored bitmap copies into a palette bitmap');
+   if(sourceX<0||sourceY<0||sourceX+sourceWidth>source.width||sourceY+sourceHeight>source.height)unsupported('out-of-bounds source copies');
+   const from=source.readback??bytes(source.pixels),out=new Uint8Array(width*height*3);
+   for(let dy=0;dy<height;dy++){const sy=sourceY+Math.floor(dy*sourceHeight/height),row=(source.topDown?sy:source.height-1-sy)*source.stride;
+    for(let dx=0;dx<width;dx++){const sx=sourceX+Math.floor(dx*sourceWidth/width),o=(dy*width+dx)*3;
+     if(source.bitsPerPixel===8){const c=from[row+sx]*4;out[o]=source.palette[c];out[o+1]=source.palette[c+1];out[o+2]=source.palette[c+2];}
+     else if(source.bitsPerPixel===24){const i=row+sx*3;out[o]=from[i];out[o+1]=from[i+1];out[o+2]=from[i+2];}
+     else unsupported('scaled copies from this bitmap depth');}}
+   source={width,height,bitsPerPixel:24,stride:width*3,topDown:true,palette:null,readback:out};sourceX=0;sourceY=0;sourceWidth=width;sourceHeight=height;
+  }
   const destination=display?{...displaySize(display),bitsPerPixel:24}:bitmap(drawingContext(destinationDC).bitmap);
   if(source.bitsPerPixel===1||destination.bitsPerPixel===1)unsupported('monochrome DC color mapping');
   if(!clipSource&&(sourceX<0||sourceY<0||sourceX+width>source.width||sourceY+height>source.height))unsupported('out-of-bounds source copies');
@@ -252,7 +279,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   // beyond the available source; checked against actual Windows GDI DIBs.
   const startX=Math.max(0,-x,clipSource?-sourceX:0),startY=Math.max(0,-y,clipSource?-sourceY:0),endX=Math.min(width,destination.width-x,clipSource?source.width-sourceX:width),endY=Math.min(height,destination.height-y,clipSource?source.height-sourceY:height);
   if(startX>=endX||startY>=endY)return true;
-  const sourcePixels=bytes(source.pixels),destinationPixels=display?null:bytes(destination.pixels),samePalette=source.bitsPerPixel===8&&destination.bitsPerPixel===8&&source.palette.length===destination.palette.length&&source.palette.every((v,i)=>i%4===3||v===destination.palette[i]);
+  const sourcePixels=source.readback??bytes(source.pixels),destinationPixels=display?null:bytes(destination.pixels),samePalette=source.bitsPerPixel===8&&destination.bitsPerPixel===8&&source.palette.length===destination.palette.length&&source.palette.every((v,i)=>i%4===3||v===destination.palette[i]);
   const channels=destination.bitsPerPixel/8,rowLength=(endX-startX)*channels;
   //Equal formats read whole source rows. When every row lies inside the
   //source bytes and the destination is the display or another (unshared)

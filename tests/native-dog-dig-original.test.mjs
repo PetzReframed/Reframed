@@ -12,6 +12,7 @@ import {createNativeAreaPermissions} from '../web/native-area-permissions.js';
 import {isNativeHoleTable} from '../web/native-sprite-hole.js';
 import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
 import {createNativePetCasePosition} from '../web/native-pet-case-position.js';
+import {createNativePetContainerSelection} from '../web/native-pet-container-selection.js';
 
 // A dog digs a hole in the Beach sand: Plan 21 (dig, 5bead8) without a buried
 // target picks a point in Area permission 0 and asks the Area's +100
@@ -23,6 +24,18 @@ import {createNativePetCasePosition} from '../web/native-pet-case-position.js';
 // first goal (GoalDigUpSprite 5be290 at 100) is inserted into the dog's
 // manager; ordinary world updates do the rest. The player then drops a toy on
 // the full hole, which buries it (+1a4 2, Host +14 49bdd0).
+// The Beach sand (100,450..900,650) lies mostly below a 640x480 view, so the
+// player then enlarges the window to 1024x768 (Shell +2ac..+2b8, the client
+// rectangle WM_SIZE's 479140 writes; the Node renderer stays 640x480) and the
+// hole is in view. A second GoalDigUpSprite then digs the toy back up:
+// Plan 21 takes the hole through GetHoleToBuryInto (+3f0 4b7f00), digs
+// (action 274), picks the toy out through MyGet1AlpoByAdj(0, hole, -1) (+380
+// 4b61e0) and PickUpSprite4 (+6d0 4f4c10, action 277), and refills the hole
+// (action 275) to 0. In the 640x480 view the walk target is clamped to the
+// view's bottom edge (State 4 525193..525289) while IsLocomotionTargetReached
+// (5285b0) still asks the dog to face the hole within 32; with Plan 21's
+// mode-4 aim rate 100 (526010) a dog that starts beside that edge point
+// circles it.
 const DOG={primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};
 const ansiName=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));
 const BEACH_TOYS=['Beach Ball','Fish Bone','Stick','Hermit Crab','Green Shell','Purple Shell','Red Shell','White Shell','Green Flying Disk','Red Boomerang','Driftwood','Plate of Leftovers','Catz Plush','Dogz Plush'];
@@ -73,6 +86,22 @@ test('Beach: a dog given the dig goal digs a Sprite_Hole in the sand through ord
  shell.flag2db=1;step('drop',point,false);shell.flag2db=0;for(let i=0;i<10;i++)step(`dropped${i}`,{x:900,y:100},false);
  context.diagnostic(JSON.stringify({toy:toy.execution.field0.module.container,at:centre(toy),hole:box(hole),depth:hole.execution.field3ae4,parent:toy.execution.field3b64===hole.execution.field3430?'hole':toy.execution.field3b64===scene.room?'beach':'other'}));
  assert.equal(toy.execution.field3b64,hole.execution.field3430,'the dropped toy is buried in the hole');
+ Object.assign(owners.shell.field2ac,{left:0,top:0,right:1024,bottom:768});
+ assert.equal(createNativePetContainerSelection(world).select(actor),hole,'GetHoleToDigUp (+3f4 4b8110) finds the hole holding the toy');
+ giveDigGoal();
+ const redig=[];let picked=null,refilled=false;last='';
+ for(let i=0;i<Number(process.env.DIG_UPDATES??900);i++){
+  step(`redig${i}`,{x:900,y:100},false);
+  const g=s.field3d50.field14[0],row={goal:g.field4,phase:g.field40.field38,state:s.field3d04,action:s.field4b30,depth:hole.execution.field3ae4,inHole:toy.execution.field3b64===hole.execution.field3430,held:toy.execution.field3c38===actor},key=JSON.stringify(row);
+  if(key!==last){redig.push({i,...row});last=key;}
+  if(picked===null&&!row.inHole)picked={...row,dug:redig.some(r=>r.action===274)};
+  if(picked&&row.depth===0)refilled=true;
+  if(picked&&g.field4!==dig)break;
+ }
+ context.diagnostic(JSON.stringify(redig));
+ assert.ok(picked,'the dog digs the buried toy up');
+ assert.ok(picked.dug&&picked.action===277&&redig.some(r=>!r.inHole&&r.held),`by digging (274) and picking it out of the hole (277) into its mouth: ${JSON.stringify(picked)}`);
+ assert.ok(refilled,'then fills the empty hole back to depth 0 (275)');
  go('Family Room',()=>m.field4.fieldc!==scene.room);assert.notEqual(m.field4.fieldc,scene.room,'the dog leaves the Beach');
  for(let i=0;i<40;i++)step(`home${i}`,{x:100,y:100},false);
  go('Beach',()=>m.field4.fieldc===scene.room);assert.equal(m.field4.fieldc,scene.room,'and comes back');

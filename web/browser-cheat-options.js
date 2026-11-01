@@ -8,13 +8,13 @@ export async function runBrowserCheatOperation(operation,{stackDiagnostics,onFai
 // Each action's control key (PETZ_UI_HIDDEN / PETZ_UI_DISABLED), below
 // menu.options.cheat_options, and the request arguments it takes.
 export const BROWSER_CHEAT_CONTROLS=Object.freeze({
- 'unlock-toys':'unlock_toys','unlock-rooms':'unlock_rooms','satisfy-needs':'satisfy_needs','heal':'heal_pet','set-age':'set_age',
+ 'unlock-toys':'unlock_toys','unlock-rooms':'unlock_rooms','satisfy-needs':'satisfy_needs','heal':'heal_pet','set-age':'set_age','grow-up':'grow_up',
  'set-need':'set_need','set-trait':'set_personality','spay':'spay','unspay':'reverse_spay','award-certificate':'award_certificate',
  'revoke-certificate':'revoke_certificate','set-mini-game':'set_mini_game','finish-pregnancy':'finish_pregnancy',
  'speed-up-pregnancy':'speed_up_pregnancy','love':'love','make-pregnant':'make_pregnant',
 });
 export const browserCheatControlKey=action=>'menu.options.cheat_options.'+BROWSER_CHEAT_CONTROLS[action];
-const ARGUMENTS={'set-age':['value'],'set-need':['need','value'],'set-trait':['trait','value'],'set-mini-game':['game','wins','played'],'speed-up-pregnancy':['seconds'],'love':['partnerId'],'make-pregnant':['partnerId']};
+const ARGUMENTS={'set-age':['value'],'grow-up':['value'],'set-need':['need','value'],'set-trait':['trait','value'],'set-mini-game':['game','wins','played'],'speed-up-pregnancy':['seconds'],'love':['partnerId'],'make-pregnant':['partnerId']};
 // Explicit player actions run at the Application's existing exclusive boundary.
 // Pet mutations remain in memory until the ordinary native save workflow runs.
 export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allowed=()=>true,actionAllowed=()=>true,run,inventory,pets,commit=()=>{}}={}){
@@ -41,7 +41,7 @@ export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allo
   const keys=isInventory?['action']:['action','petId',...(ARGUMENTS[action]??[])];
   if(Object.keys(request).some(key=>!keys.includes(key)))throw TypeError('Unsupported cheat argument.');
   if(isPet&&(typeof request.petId!=='string'||!request.petId))throw TypeError('Select a pet first.');
-  if(action==='set-age'&&(!Number.isFinite(request.value)||!Number.isInteger(request.value)))throw TypeError('Enter a whole-number age / growth value.');
+  if((action==='set-age'||action==='grow-up')&&(!Number.isFinite(request.value)||!Number.isInteger(request.value)))throw TypeError('Enter a whole-number age / growth value.');
   for(const key of keys.slice(2))if(key==='partnerId'?typeof request.partnerId!=='string'||!request.partnerId:!Number.isInteger(request[key]))throw TypeError(key==='partnerId'?'Select the other pet first.':'Enter whole numbers.');
   // Copy before queuing so changes to the caller's form cannot retarget an action.
   return{...request};

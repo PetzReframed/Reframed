@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeSurfaceBrightness} from '../web/native-surface-brightness.js';
+import {createNativeSurfaceBrightness,nativeSurfaceBrightnessIndex,NATIVE_SURFACE_BRIGHTNESS_TRANSFORMS} from '../web/native-surface-brightness.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 const bits=n=>{const d=new DataView(new ArrayBuffer(4));d.setFloat32(0,n,true);return d.getUint32(0,true);};
@@ -12,3 +12,10 @@ test('zero byte count still unlocks; unknown surfaces require actual virtual bac
 test('unlock failure preserves completed byte writes and native unwind retires only automatic storage',()=>{for(const native of[true,false]){const f=fixture(),error=native?{nativeCode:7}:Error('missing unlock');f.world.unlockNativeTexturePixels=()=>{throw error;};assert.throws(()=>f.api.adjust(f.surface,bits(.25)),e=>e===error);assert.equal(f.pixels[0],63);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);}});
 
 test('byte transform lookup is equivalent for every byte at every source level on repeated live content',()=>{const levels=[0,.12,.25,.37,.5,.62,.75,.87,1],shifts=[[],[3],[2],[3,2],[1],[3,1],[2,1],[3,2,1]];for(let level=0;level<9;level++){const f=fixture(Array.from({length:256},(_,i)=>i));f.surface.field18=1;f.surface.field1c=256;for(let pass=0;pass<2;pass++){for(let i=0;i<256;i++)f.pixels[i]=(i+pass*73)&255;const before=[...f.pixels];f.api.adjust(f.surface,bits(levels[level]));assert.deepEqual([...f.pixels],before.map(value=>level===8?value:shifts[level].reduce((sum,shift)=>sum+Math.floor(value/2**shift),0)));}assert.equal(f.heap.stackDiagnostics().frames,0);}});
+test('nativeSurfaceBrightnessIndex picks the level adjust applies (Case search shade)',()=>{
+ for(const level of[0,.06,.12,.185,.3,.37,.5,.56,.62,.7,.75,.81,.87,.93,1,1.2,-1,2,Infinity,NaN]){
+  const b=Number.isNaN(level)?0x7fc00000:bits(level),f=fixture([255,254,129,127,7,1,0,253]),before=[...f.pixels],index=nativeSurfaceBrightnessIndex(b);f.api.adjust(f.surface,b);
+  assert.deepEqual([...f.pixels],index<0?before:before.map(v=>NATIVE_SURFACE_BRIGHTNESS_TRANSFORMS[index][v]),String(level));
+ }
+ assert.equal(nativeSurfaceBrightnessIndex(bits(1)),8);assert.equal(nativeSurfaceBrightnessIndex(bits(.5)),4);
+});

@@ -165,6 +165,26 @@ export function createBrowserIntroDialogPlatform(memory,{container,resourceServi
  function isDlgButtonChecked(hwnd,id){if(!dialogs.has(hwnd))return other('isDlgButtonChecked',[hwnd,id]);return checkbox(hwnd,id).checked;}
  // MapDialogRect converts dialog units with the template font's base units.
  function mapDialogRect(hwnd,raw){const w=dialogs.get(hwnd);if(!w)return other('mapDialogRect',[hwnd,raw]);const b=bytes(raw),d=new DataView(b.buffer,b.byteOffset,16),u=w.units;output(raw,[u.x(d.getInt32(0,true)),u.y(d.getInt32(4,true)),u.x(d.getInt32(8,true)),u.y(d.getInt32(12,true))]);return 1;}
+ // ClientToScreen of a dialog control (GetClientRectGlobal 405370 on the Petz Photo
+ // picture box): the dialog client's screen origin plus the control's position.
+ function clientToScreen(hwnd,point){
+  const c=controls.get(hwnd);if(!c)return other('clientToScreen',[hwnd,point]);
+  const origin={x:0,y:0};if(!windowPlatform.hostServices.clientToScreen(c.dialog.hwnd,origin))return 0;
+  const b=bytes(point);if(b instanceof Uint8Array){const d=new DataView(b.buffer,b.byteOffset,8);d.setInt32(0,(d.getInt32(0,true)+origin.x+c.local.x)|0,true);d.setInt32(4,(d.getInt32(4,true)+origin.y+c.local.y)|0,true);}
+  else{point.x=(point.x+origin.x+c.local.x)|0;point.y=(point.y+origin.y+c.local.y)|0;}
+  return 1;
+ }
+ // InvalidateRect on a dialog (the Petz Photo picture box, 418900, and its
+ // WM_ACTIVATEAPP): with bErase, its WM_ERASEBKGND is DefDlgProc's COLOR_3DFACE
+ // fill, so the dialog canvas is cleared there and the dialog face beneath shows.
+ function invalidateRect(hwnd,rect,erase){
+  const w=dialogs.get(hwnd);if(!w)return other('invalidateRect',[hwnd,rect,erase]);
+  if(erase!==0&&erase!==false){const ctx=w.canvas.getContext('2d');if(rect===null||rect===0)ctx.clearRect(0,0,w.canvas.width,w.canvas.height);else{const b=bytes(rect),d=new DataView(b.buffer,b.byteOffset,16),l=d.getInt32(0,true),t=d.getInt32(4,true);ctx.clearRect(l,t,d.getInt32(8,true)-l,d.getInt32(12,true)-t);}}
+  const result=windowPlatform.hostServices.invalidateRect(hwnd,rect,0);
+  // Windows sends the WM_PAINT once the thread's queue is empty: one UpdateWindow after this task.
+  if(!w.updatePending){w.updatePending=true;doc.defaultView.setTimeout(()=>{w.updatePending=false;if(!dialogs.has(hwnd)||w.ending)return;try{windowPlatform.hostServices.updateWindow(hwnd);}catch(error){finish(w,0,error);}},0);}
+  return result;
+ }
  // SetWindowPos on a dialog or one of its controls; controls keep client coordinates.
  function setWindowPos(hwnd,after,x,y,cx,cy,flags){
   const c=controls.get(hwnd);if(!c&&!dialogs.has(hwnd))return other('setWindowPos',[hwnd,after,x,y,cx,cy,flags]);
@@ -175,6 +195,6 @@ export function createBrowserIntroDialogPlatform(memory,{container,resourceServi
  function beginPaint(hwnd,raw){const w=dialogs.get(hwnd);if(!w)return other('beginPaint',[hwnd,raw]);if(paints.has(raw))fail('distinct paint ownership');const dc=surface.hostServices.getDC(hwnd);memory.bytes(raw).fill(0,0,64);memory.writePointer(raw,0,dc);output(memory.bytes(raw,8,16),[0,0,w.canvas.width,w.canvas.height]);paints.set(raw,{w,dc});w.paintDepth++;return dc;}
  function endPaint(hwnd,raw){const w=dialogs.get(hwnd);if(!w)return other('endPaint',[hwnd,raw]);const p=paints.get(raw);if(p?.w!==w)fail('matching paint owner');surface.hostServices.releaseDC(hwnd,p.dc);paints.delete(raw);w.paintDepth--;return 1;}
  return{sendFinalMessageA,hostServices:{postMessageA,getWindowLongA,setWindowLongA,callWindowProcA,getWindowTextLengthA,messageBeep:()=>1, //browsers expose no system alert sound; the rejected character is still dropped
- dialogBoxParamA,createDialogParamA,destroyWindow:hwnd=>{const w=dialogs.get(hwnd);return w&&!w.modal?finish(w,0):other('destroyWindow',[hwnd]);},isWindow:hwnd=>dialogs.has(hwnd)||controls.has(hwnd)||Boolean(fallback.isWindow?.(hwnd)),endDialog:(hwnd,result)=>{const w=dialogs.get(hwnd);return w?finish(w,result):other('endDialog',[hwnd,result]);},getDlgItem,getDlgItemTextA,getDlgItemInt,setDlgItemTextA:(hwnd,id,text)=>{const c=lookup(hwnd,id);return c?controlMessage(c,12,0,text):dialogs.has(hwnd)?0:other('setDlgItemTextA',[hwnd,id,text]);},sendMessageA,sendDlgItemMessageA:(hwnd,id,m,w,l)=>{const c=lookup(hwnd,id);return c?controlMessage(c,m,w,l):dialogs.has(hwnd)?0:other('sendDlgItemMessageA',[hwnd,id,m,w,l]);},enableWindow,setFocus,showWindow,screenToClient,inflateRect,getWindowRect,moveWindow,beginPaint,endPaint,getClientRect,mapDialogRect,setWindowPos,checkDlgButton,isDlgButtonChecked,setScrollInfo,setWindowTextA:(hwnd,title)=>{const c=controls.get(hwnd);if(c)return controlMessage(c,12,0,title); /*SetWindowTextA on a control sends WM_SETTEXT*/const w=dialogs.get(hwnd);if(!w)return other('setWindowTextA',[hwnd,title]);changeTitle(w,ansi(title));return 1;}},diagnostics:()=>({dialogs:dialogs.size,controls:controls.size,paints:paints.size}),element:hwnd=>dialogs.get(hwnd)?.element??controls.get(hwnd)?.node??null,
+ dialogBoxParamA,createDialogParamA,invalidateRect,clientToScreen,destroyWindow:hwnd=>{const w=dialogs.get(hwnd);return w&&!w.modal?finish(w,0):other('destroyWindow',[hwnd]);},isWindow:hwnd=>dialogs.has(hwnd)||controls.has(hwnd)||Boolean(fallback.isWindow?.(hwnd)),endDialog:(hwnd,result)=>{const w=dialogs.get(hwnd);return w?finish(w,result):other('endDialog',[hwnd,result]);},getDlgItem,getDlgItemTextA,getDlgItemInt,setDlgItemTextA:(hwnd,id,text)=>{const c=lookup(hwnd,id);return c?controlMessage(c,12,0,text):dialogs.has(hwnd)?0:other('setDlgItemTextA',[hwnd,id,text]);},sendMessageA,sendDlgItemMessageA:(hwnd,id,m,w,l)=>{const c=lookup(hwnd,id);return c?controlMessage(c,m,w,l):dialogs.has(hwnd)?0:other('sendDlgItemMessageA',[hwnd,id,m,w,l]);},enableWindow,setFocus,showWindow,screenToClient,inflateRect,getWindowRect,moveWindow,beginPaint,endPaint,getClientRect,mapDialogRect,setWindowPos,checkDlgButton,isDlgButtonChecked,setScrollInfo,setWindowTextA:(hwnd,title)=>{const c=controls.get(hwnd);if(c)return controlMessage(c,12,0,title); /*SetWindowTextA on a control sends WM_SETTEXT*/const w=dialogs.get(hwnd);if(!w)return other('setWindowTextA',[hwnd,title]);changeTitle(w,ansi(title));return 1;}},diagnostics:()=>({dialogs:dialogs.size,controls:controls.size,paints:paints.size}),element:hwnd=>dialogs.get(hwnd)?.element??controls.get(hwnd)?.node??null,
   dialog:hwnd=>{const w=dialogs.get(hwnd);return w?{module:w.module,id:w.id,entry:w.entry}:null;},controlSize:(hwnd,id)=>{const c=lookup(hwnd,id);return c?{width:c.local.width,height:c.local.height}:null;}};
 }

@@ -1,6 +1,7 @@
 import { nativeBallScreenPoint } from "./eyelids.js";
 import { normalizePetzAngle } from "./motion.js";
 import { nativeAngleTrig } from "./texture-orientation.js";
+import { tryEqualNativeHeapRecordDwords } from "./native-actor-storage.js";
 
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -71,8 +72,20 @@ import { nativeAngleTrig } from "./texture-orientation.js";
 // getGazeBallOffset(a, capturedBallz, base, drawRect, ball) reuses the same
 // Cartesian cache reader. makeFocusRectBall additionally reads the live RECT
 // through getFrameGeometryDrawRect(a), before capturing execution.field3080.
+// Speed pass: execution names by absolute offset are formatted once (and kept
+// as property keys), and the BallState comparison walks two fixed name rows;
+// every read, write, its order and its failure are unchanged.
+const CURRENT = 0x31b8, REFERENCE = 0x3084;
+const internal = name => Object.keys({ [name]: 0 })[0];
+const fieldNames = new Map();
+const key = offset => {
+  let name = fieldNames.get(offset);
+  if (name === undefined) fieldNames.set(offset, name = internal(`field${offset.toString(16)}`));
+  return name;
+};
+const CURRENT_ROW = [], REFERENCE_ROW = [];
+for (let offset = 0; offset < 0xe4; offset += 4) { CURRENT_ROW.push(key(CURRENT + offset)); REFERENCE_ROW.push(key(REFERENCE + offset)); }
 export function createNativeFrameGeometry(actor, world) {
-  const CURRENT = 0x31b8, REFERENCE = 0x3084;
   const fail = message => { throw new Error(`Native frame geometry ${message}.`); };
   const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
     if (!Number.isInteger(value) || value < low || value > high) fail(`requires signed ${name}`);
@@ -83,28 +96,34 @@ export function createNativeFrameGeometry(actor, world) {
     return value;
   };
   const execution = () => object(actor?.execution, "actor.execution");
-  const key = offset => `field${offset.toString(16)}`;
-  const read = offset => integer(execution()[key(offset)], key(offset));
+  const word = name => integer(execution()[name], name);
+  const checked = (value, name) => integer(value, name);
+  const read = offset => word(key(offset));
   const write = (offset, value) => { execution()[key(offset)] = value; };
   const byte = offset => read(offset) & 255;
   const writeByte = (offset, value) => write(offset, (read(offset) & ~255) | value);
   const resources = () => object(actor?.stackReset?.resources, "stackReset.resources");
   const target = value => { if (value !== actor) fail("requires the bound actor"); };
   const call = (name, ...args) => {
-    if (typeof world?.[name] !== "function") fail(`requires ${name}`);
-    const result = world[name](actor, ...args);
+    const callback = world?.[name];
+    if (typeof callback !== "function") fail(`requires ${name}`);
+    const result = callback.call(world, actor, ...args);
     if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);
     return result;
   };
   const same = () => {
-    for (let offset = 0; offset < 0xe4; offset += 4) {
-      if (read(CURRENT + offset) !== read(REFERENCE + offset)) return false;
+    // Plain heap records compare the 57 DWORDs directly (null: not eligible).
+    const state = execution(), equal = tryEqualNativeHeapRecordDwords(state, CURRENT, state, REFERENCE, 57);
+    if (equal !== null) return equal;
+    for (let index = 0; index < CURRENT_ROW.length; index++) {
+      if (word(CURRENT_ROW[index]) !== word(REFERENCE_ROW[index])) return false;
     }
     return true;
   };
   const rect = context => {
     const value = object(context?.rect, "context.rect");
-    for (const edge of ["left", "top", "right", "bottom"]) integer(value[edge], `rect.${edge}`);
+    integer(value.left, "rect.left"); integer(value.top, "rect.top");
+    integer(value.right, "rect.right"); integer(value.bottom, "rect.bottom");
     return value;
   };
   const pose = (resource, base) => object(call("getFrameGeometryPose", resource, base), "Cartesian pose");
@@ -143,20 +162,25 @@ export function createNativeFrameGeometry(actor, world) {
     }
     if (same()) return;
     resource ??= resources();
-    const ball = read(CURRENT + 0xa0);
+    // Literal names: CURRENT+a0 = 3258; +40..4c = 31f8..3204; +104..110 =
+    // 32bc..32c8; REFERENCE+40..4c = 30c4..30d0; +50 = 30d4; +104/108 = 3188/318c.
+    const ball = checked(execution().field3258, "field3258");
     if (ball >= 0) return moveBall(resource, context, ball);
     const destination = rect(context);
     pose(resource, CURRENT);
-    const saved = [0x40, 0x44, 0x48, 0x4c].map(offset => read(REFERENCE + offset));
-    for (const offset of [0x40, 0x44, 0x48, 0x4c]) write(REFERENCE + offset, read(CURRENT + offset));
-    writeByte(REFERENCE + 0x50, 1);
+    const saved0 = checked(execution().field30c4, "field30c4"), saved1 = checked(execution().field30c8, "field30c8");
+    const saved2 = checked(execution().field30cc, "field30cc"), saved3 = checked(execution().field30d0, "field30d0");
+    execution().field30c4 = checked(execution().field31f8, "field31f8"); execution().field30c8 = checked(execution().field31fc, "field31fc");
+    execution().field30cc = checked(execution().field3200, "field3200"); execution().field30d0 = checked(execution().field3204, "field3204");
+    execution().field30d4 = (checked(execution().field30d4, "field30d4") & ~255) | 1;
     pose(resource, REFERENCE);
-    destination.left = (destination.left + read(CURRENT + 0x104) - read(REFERENCE + 0x104)) | 0;
-    destination.top = (destination.top + read(CURRENT + 0x108) - read(REFERENCE + 0x108)) | 0;
-    destination.right = (destination.left + read(CURRENT + 0x10c) - read(CURRENT + 0x104)) | 0;
-    destination.bottom = (destination.top + read(CURRENT + 0x110) - read(CURRENT + 0x108)) | 0;
-    for (const [index, offset] of [0x40, 0x44, 0x48, 0x4c].entries()) write(REFERENCE + offset, saved[index]);
-    writeByte(REFERENCE + 0x50, 0);
+    destination.left = (destination.left + checked(execution().field32bc, "field32bc") - checked(execution().field3188, "field3188")) | 0;
+    destination.top = (destination.top + checked(execution().field32c0, "field32c0") - checked(execution().field318c, "field318c")) | 0;
+    destination.right = (destination.left + checked(execution().field32c4, "field32c4") - checked(execution().field32bc, "field32bc")) | 0;
+    destination.bottom = (destination.top + checked(execution().field32c8, "field32c8") - checked(execution().field32c0, "field32c0")) | 0;
+    execution().field30c4 = saved0; execution().field30c8 = saved1;
+    execution().field30cc = saved2; execution().field30d0 = saved3;
+    execution().field30d4 = (checked(execution().field30d4, "field30d4") & ~255) | 0;
   }
 
   function findFrame(head, frame) {

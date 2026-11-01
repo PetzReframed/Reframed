@@ -124,14 +124,14 @@ test('seeded buffer operations make identical page operations and state in every
  assert.ok(totals.worker.end.every(n=>n<=2)&&totals.worker.end.filter(n=>n===2).length<=120,'an ended source costs one page call');
 });
 
-test('a repeated play costs three page calls, its end one and a stop four',()=>{
+test('a repeated play costs two page calls, its end one and a stop four',()=>{
  const script=['play','end','play','end','play','stop','play','end','play','stop'];
  const trips=name=>{const r=runCase(11,name,script);assert.deepEqual(r.steps.map(s=>s.error),script.map(()=>null));return r.trips;};
  const before=trips('reference worker'),after=trips('worker');
  // The first play also copies the samples to a page buffer and reads the
- // helpers' methods. A play is ready()'s two state reads and the graph call;
+ // helpers' methods. A play is ready()'s one state read and the graph call;
  // a stop reads currentTime, reads and calls stop(), then disconnects.
- assert.deepEqual({play:after.play.slice(1),end:after.end.slice(1),stop:after.stop},{play:[3,3,3,3],end:[1,1],stop:[4,4]});
+ assert.deepEqual({play:after.play.slice(1),end:after.end.slice(1),stop:after.stop},{play:[2,2,2,2],end:[1,1],stop:[4,4]});
  assert.deepEqual({play:before.play.slice(1),end:before.end,stop:before.stop},{play:[35,35,35,35],end:[10,10,10],stop:[16,16]});
 });
 

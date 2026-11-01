@@ -1,9 +1,10 @@
 """Family Room ledges and scenery look-at targets, on the production page (RF-7A38D582).
 
-The saved test male cat (--pets one, the default) or the saved test cat pair (--pets pair;
-read-only copies, fresh browser storage) start through the original Intro and are admitted
-from the Case into the Family Room. (A courting pair makes a Heart, Sprite_Hart, whose own
-world update the production routing does not route yet.) The world
+The saved test male cat with the saved test female dog (--pets mixed, the default) or the
+saved test cat pair (--pets cats; read-only copies, fresh browser storage) start through the
+original Intro and are admitted from the Case into the Family Room. (A cat pair can
+conceive, and its Hart announcement, Sprite_Hart, then updates in the room; a cat and a dog
+do not mate.) The world
 then runs --updates world updates with the pets playing on their own: the report counts the
 updates each pet spent bouncing to a dock (State 19), jumping to or from a ledge (47) and on
 a ledge (48), and the objects their scripts looked at (+3384) and aimed at (+3374).
@@ -14,7 +15,7 @@ DayToCloudy), so PopScript 4826c0 asks that actor's +34 GetDrawPoint and +28
 draw rectangle as it did for the Window when the pet left a ledge (the owner's fault at
 tick 416). The check fails on any native fault, and when no update was spent on a ledge.
 
---runtime worker|main|both (default both), --pets one|pair, --updates N (default 3000), --report PATH."""
+--runtime worker|main|both (default both), --pets mixed|cats, --updates N (default 3000), --report PATH."""
 import argparse, json, threading, time
 from collections import Counter
 from pathlib import Path
@@ -68,7 +69,7 @@ def soak(browser, origin, runtime, pets, updates, log):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main', 'both'], default='both')
-    parser.add_argument('--pets', choices=['one', 'pair'], default='one')
+    parser.add_argument('--pets', choices=['mixed', 'cats'], default='mixed')
     parser.add_argument('--updates', type=int, default=3000)
     parser.add_argument('--assets-dir', type=Path, default=ASSET_ROOT)
     parser.add_argument('--report', type=Path)
@@ -88,7 +89,7 @@ def main():
             try:
                 for runtime in (['worker', 'main'] if args.runtime == 'both' else [args.runtime]):
                     log(f'{runtime}: Family Room ledges')
-                    results.append(soak(browser, f'http://127.0.0.1:{server.server_port}', runtime, PAIRS['cats'][:1] if args.pets == 'one' else PAIRS['cats'], args.updates, log))
+                    results.append(soak(browser, f'http://127.0.0.1:{server.server_port}', runtime, PAIRS[args.pets], args.updates, log))
                     if args.report: args.report.write_text(json.dumps(results, indent=1))
                     log(f"  {results[-1]['runtime']}: {'FAULT ' + results[-1]['fault'][:800] if results[-1]['fault'] else 'clean'}, ledge samples {results[-1]['ledgeSamples']}")
             finally:

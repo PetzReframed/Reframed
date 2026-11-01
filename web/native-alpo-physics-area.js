@@ -11,6 +11,8 @@ import {createNativeEditorOutline,nativeEditorOutlineKind} from './native-editor
 export {NATIVE_LEDGE_REFERENCE_TABLE} from './native-reference-link.js';
 // Area GetLedgeList4ae420..4ae589, vector children4b1d10/4b1d80,
 // Area boundaries4aeab0, DownloadArea floor4afda0 and bounce4afe40.
+// The Area tables whose virtuals invoke answers itself (the rest go to invokeNativeAlpoPhysicsAreaVirtual).
+export const isNativeAlpoPhysicsAreaTable=table=>isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)||isNativeAdoptionAreaTable(table)||isNativeEditorAreaTable(table);
 export function createNativeAlpoPhysicsArea(world,actorVirtual){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native physics Area requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native physics Area requires synchronous ${name}.`);return r;};
  const links=createNativeReferenceLink(world),surface=createNativeAreaSurfaceMap(world),nil=p=>p===null||p===0;

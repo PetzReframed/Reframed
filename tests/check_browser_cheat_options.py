@@ -136,12 +136,15 @@ def run(browser,origin,runtime):
 PAIR_FIXTURE='/tests/native-browser-cheat-fixture.js'
 
 
-def run_pair(browser,origin,runtime):
+def run_pair(browser,origin,runtime,grow=False):
     """Both saved test cats: needs, personality, mini-game, certificate, spay,
     Love and Make pregnant through the panel; Save pets and a fresh page keep
-    every value; Speed up and Finish, then the ordinary birth."""
+    every value; Speed up and Finish, then the ordinary birth. With grow, Grow
+    up takes every newborn to the Juvenile age; Save pets and a fresh page let
+    the game make them independent (dialog 186, their own files), and a
+    kitten admitted from the Case keeps it after another Save pets and page."""
     originals={n:fixture_pet_path(n).read_bytes() for n in ('Pouncer','Jeep')}
-    context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime}
+    context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime};grown_dialogs=[]
     try:
         page,errors,poll,tick=start(context,origin,runtime)
         nat=lambda expression,arg=None:native(page,expression,arg,fixtures=PAIR_FIXTURE)
@@ -154,6 +157,9 @@ def run_pair(browser,origin,runtime):
                     field=node.locator(f'[data-native-control-id="{key}"]')
                     if field.count() and field.is_enabled():field.fill(f'CheatKit{i+1}')
                 node.locator('[data-native-control-id="1198"]').fill('CheatFamily');node.locator('[data-native-control-id="1"]').click()
+            elif identity=='186':
+                # Growing Up (411770 / 4112f0): the original OK.
+                grown_dialogs.append(node.inner_text());node.locator('[data-native-control-id="1"]').click()
             elif identity in ('2006','2007'):
                 for key in ('10001','10002'):
                     button=node.locator(f'[data-native-control-id="{key}"]')
@@ -182,11 +188,12 @@ def run_pair(browser,origin,runtime):
             page.get_by_role('button',name='Close game',exact=True).click();alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000);alert.get_by_role('button',name='Yes',exact=True).click();poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=180)
             closed=page.evaluate('entryModule.applicationSession.snapshot().application');assert all(v==0 for v in closed['heap'].values()),closed;assert not errors,errors
         def admit(name):
+            take_out(name);wait('(R,C,G,name)=>C.inspectCheats(R).pets.some(p=>p.name===name)',name)
+        def take_out(name):
             rows=nat('(R,C)=>C.inspectCheats(R)')['rows'];pet=next(r for r in rows if r['name']==name)
             slot=native(page,"""R=>{const{world,heap,windows}=R.owners,a=world.global66ab54,s=a.execution,i=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(i===undefined)throw Error('No empty Case slot');const b=heap.bytes(a,0x3c74+i*16,16),d=new DataView(b.buffer,b.byteOffset,16),c=windows.clientElement(world.getShlGlobals().field540),r=c.getBoundingClientRect();return{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/c.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/c.clientHeight};}""")
             page.mouse.move(slot['x'],slot['y']);page.mouse.down();pressed=tick();poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',pressed+2);page.mouse.up()
             poll("()=>document.querySelector('[data-native-popup=true]')!==null");page.locator(f'[data-native-popup=true] [data-command-id="{pet["id"]}"]').click()
-            wait('(R,C,G,name)=>C.inspectCheats(R).pets.some(p=>p.name===name)',name)
         def enter():
             if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
             admit('Pouncer');admit('Jeep');debug('Pause')
@@ -249,6 +256,60 @@ def run_pair(browser,origin,runtime):
         page.locator('[role=dialog][data-native-dialog-id="188"]').wait_for(state='visible',timeout=120000);settle=time.monotonic()+10
         while time.monotonic()<settle:respond();page.wait_for_timeout(200)
         result['birth']=nat('(R,C)=>C.inspectCheats(R)');print(json.dumps({'stage':'cheat-pair-birth','runtime':runtime,'state':result['birth']}),flush=True)
+        if grow:
+            def reopen():
+                p=context.new_page();errs=[];p.on('pageerror',lambda e:errs.append(getattr(e,'stack',None) or str(e)))
+                p.goto(origin+('/?runtime=main' if runtime=='main' else '/'));p.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+                def p_poll(expression,arg=None,timeout=240):
+                    until=time.monotonic()+timeout
+                    while time.monotonic()<until:
+                        s=p.evaluate(SNAPSHOT)
+                        if s['error'] or errs:raise RuntimeError(s['error'] or '\n'.join(errs))
+                        respond()
+                        if p.evaluate(expression,arg):return
+                        p.wait_for_timeout(50)
+                    raise AssertionError('Timed out waiting for '+expression)
+                return p,errs,p_poll,lambda:p.evaluate(SNAPSHOT)['tick']
+            def save(ready):
+                # The status line may still show an earlier save's text: wait for the durable files instead.
+                page.get_by_role('button',name='Save pets',exact=True).click();wait('(R,C)=>C.durableCheats(R).then(f=>'+ready+')',timeout=300)
+                return nat('(R,C)=>C.durableCheats(R)')
+            def stop():
+                page.evaluate('()=>entryModule.applicationSession.stop()');poll('()=>entryModule.applicationSession.snapshot().application.loop.running===false');page.close()
+            debug('Pause');kits=[r for r in native(page,CHEATS)['pets'] if r['dependent']]
+            assert len(kits)==count and all(r['age']==0 and r['stage']=='Newborn' and r['mother']=='Jeep' for r in kits),kits
+            names=[k['name'] for k in kits];cheat=panel()
+            for kit in kits:
+                choose(cheat,'Pet',kit['id']);assert cheat.get_by_role('button',name='Set age',exact=True).is_disabled()
+                choose(cheat,'Grow up to',12);act(cheat,'Grow up');message=cheat.locator('[role=status]').first.inner_text()
+                assert 'old enough to be independent (growth 12)' in message,message
+            page.screenshot(path=str(ROOT/f'local/cheat-age-up/{runtime}-grow-up.png'));dismiss(cheat)
+            debug('Resume');resumed=tick();poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',resumed+10,timeout=300)
+            grown=[p for p in nat('(R,C)=>C.inspectCheats(R)')['pets'] if p['name'] in names]
+            # HandleBiorhythms (51e410) rebuilt each size; they stay dependent until the family is restored.
+            assert len(grown)==count and all(p['needs'][8]==12 and p['growth']==12 and p['dependent']==1 for p in grown),grown
+            saved=save(f"f['Jeep.pet']?.children==={count}");assert saved['Jeep.pet']['children']==count and not any(n+'.pet' in saved for n in names),saved
+            print(json.dumps({'stage':'cheat-grow-up-saved','runtime':runtime,'kittens':names}),flush=True)
+            stop();page,errors,poll,tick=reopen();poll("()=>entryModule.applicationSession.snapshot().phase==='playing'&&entryModule.applicationSession.snapshot().application.tick>=20",timeout=300)
+            # The fresh page starts with every pet in the Case: taking the mother out makes her
+            # lifecycle (4d1270) restore her children (4d1590) in the Nursery.
+            if not any(p['name']=='Jeep' for p in nat('(R,C)=>C.inspectCheats(R)')['pets']):
+                if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+                take_out('Jeep')
+            wait("(R,C,G,names)=>C.durableCheats(R).then(f=>f['Jeep.pet']?.children===0&&names.every(n=>f[n+'.pet']?.dependent===0))",names,timeout=600)
+            assert grown_dialogs,'the Growing Up dialog 186'
+            files=nat('(R,C)=>C.durableCheats(R)')
+            for n in names:assert files[n+'.pet']['needs'][8]==12 and files[n+'.pet']['children']==0,files[n+'.pet']
+            print(json.dumps({'stage':'cheat-grow-up-independent','runtime':runtime,'dialogs':grown_dialogs,'files':{k:{'bytes':v['bytes'],'dependent':v['dependent'],'age':v['needs'][8]} for k,v in files.items()}}),flush=True)
+            def kitten_out():
+                if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66ab54',0x3ca4,'Family Room')
+                if not any(p['name']==names[0] for p in nat('(R,C)=>C.inspectCheats(R)')['pets']):admit(names[0])
+                kit=live(names[0]);assert kit['dependent']==0 and kit['needs'][8]==12 and kit['motherId']==-1,kit;return kit
+            kit=kitten_out();again=save(f"f[{json.dumps(names[0]+'.pet')}]?.dependent===0")[names[0]+'.pet'];assert again['dependent']==0 and again['needs'][8]==12 and again['guid']==kit['guid'],again
+            stop();page,errors,poll,tick=reopen();poll("()=>entryModule.applicationSession.snapshot().phase==='playing'",timeout=300)
+            fresh_kit=kitten_out();assert fresh_kit['guid']==kit['guid'],fresh_kit
+            result['grown']={'kittens':names,'dialogs':grown_dialogs,'files':{k:v['bytes'] for k,v in files.items()},'kitten':fresh_kit['name']}
+            print(json.dumps({'stage':'cheat-grow-up-accepted','runtime':runtime,'result':result['grown']}),flush=True)
         close_game()
         for name,data in originals.items():assert fixture_pet_path(name).read_bytes()==data,'Original installation file changed'
         print(json.dumps({'stage':'cheat-pair-accepted','runtime':runtime}),flush=True);return result
@@ -261,7 +322,7 @@ def run_pair(browser,origin,runtime):
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--part',choices=['all','pet','pair'],default='all');args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--part',choices=['all','pet','pair','grow'],default='all');args=parser.parse_args()
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
     class Handler(base):
         def log_message(self,*args):pass
@@ -274,7 +335,7 @@ def main():
             browser=p.chromium.launch(channel='msedge',headless=True)
             try:
                 if args.part in ('all','pet'):run(browser,f'http://127.0.0.1:{server.server_port}',args.runtime)
-                if args.part in ('all','pair'):run_pair(browser,f'http://127.0.0.1:{server.server_port}',args.runtime)
+                if args.part in ('all','pair','grow'):run_pair(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,grow=args.part=='grow')
             finally:browser.close()
     finally:server.shutdown();server.server_close()
 

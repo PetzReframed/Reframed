@@ -71,6 +71,14 @@ export function createNativeRawMemory(world) {
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);
     return result;
   };
+  // call(name, value) for the per-lock callbacks, without the argument array:
+  // the same lookups (typeof, then the call through world[name]) and checks.
+  const callOne = (name, value) => {
+    if (typeof world?.[name] !== "function") fail(name);
+    const result = world[name].call(world, value);
+    if (result && typeof result.then === "function") fail(`synchronous ${name}`);
+    return result;
+  };
 
   function construct(memory, libraries = null) {
     memory = nativeMemoryStorage(memory);
@@ -122,7 +130,7 @@ export function createNativeRawMemory(world) {
     const count = (signed(memory.fieldc) + 1) | 0;
     memory.fieldc = count;
     if (count <= 1) {
-      const locked = pointer(call("globalLock", handle));
+      const locked = pointer(callOne("globalLock", handle));
       memory.field4 = locked;
       if (isNull(locked)) {
         call("reportRawMemoryDiagnostic", 0x63e6a0, memory.field8);
@@ -140,7 +148,7 @@ export function createNativeRawMemory(world) {
     if (count - 1 > 0) return;
     const handle = pointer(memory.field18);
     memory.field4 = null;
-    call("globalUnlock", handle);
+    callOne("globalUnlock", handle);
   }
 
   function free(memory) {

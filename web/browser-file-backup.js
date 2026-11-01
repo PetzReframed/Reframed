@@ -27,27 +27,47 @@ function crc32(bytes) {
 function invalid(message) { throw new Error(`Invalid file library backup: ${message}`); }
 
 export function encodeFileBackup(manifest, files) {
-  const metadata = encoder.encode(JSON.stringify(manifest));
-  if (metadata.length > FILE_BACKUP_LIMITS.manifestBytes) invalid("manifest size limit exceeded.");
-  if (files.length > FILE_BACKUP_LIMITS.files) invalid("file count limit exceeded.");
-  const entries = { "manifest.json": metadata };
-  let total = 0;
+  const members = {};
   for (const { id, bytes } of files) {
-    if (!/^[0-9a-f]{64}$/.test(id) || entries[`files/${id}`]) invalid("duplicate or invalid file identity.");
-    total += bytes.length;
-    if (total > FILE_BACKUP_LIMITS.fileBytes) invalid("expanded size limit exceeded.");
-    entries[`files/${id}`] = bytes;
+    if (!/^[0-9a-f]{64}$/.test(id) || members[`files/${id}`]) invalid("duplicate or invalid file identity.");
+    members[`files/${id}`] = bytes;
   }
-  // STORE avoids costly recompression of original packages. Fixed ZIP metadata
-  // makes repeated exports of the same snapshot byte-for-byte deterministic.
-  const overhead = Object.keys(entries).reduce((sum, path) => sum + 76 + path.length * 2, 22);
-  if (total + metadata.length + overhead > FILE_BACKUP_LIMITS.archiveBytes) invalid("archive size limit exceeded.");
-  const bytes = zipSync(entries, { level: 0, mtime: new Date(1980, 0, 1) });
-  if (bytes.length > FILE_BACKUP_LIMITS.archiveBytes) invalid("archive size limit exceeded.");
+  const bytes = encodeBackupArchive("manifest.json", manifest, members);
   return new File([bytes], "petz-file-library.zip", { type: "application/zip", lastModified: 0 });
 }
 
+// The same bounded container with named members ({path: bytes}) and a named
+// manifest; the player backup (browser-player-backup.js) uses it.
+export function encodeBackupArchive(manifestName, manifest, members) {
+  const metadata = encoder.encode(JSON.stringify(manifest));
+  if (metadata.length > FILE_BACKUP_LIMITS.manifestBytes) invalid("manifest size limit exceeded.");
+  const paths = Object.keys(members);
+  if (paths.length > FILE_BACKUP_LIMITS.files) invalid("file count limit exceeded.");
+  const entries = { [manifestName]: metadata };
+  let total = 0;
+  for (const path of paths) {
+    total += members[path].length;
+    if (total > FILE_BACKUP_LIMITS.fileBytes) invalid("expanded size limit exceeded.");
+    entries[path] = members[path];
+  }
+  // STORE avoids costly recompression of original packages. Fixed ZIP metadata
+  // makes repeated exports of the same snapshot byte-for-byte deterministic.
+  const overhead = Object.keys(entries).reduce((sum, path) => sum + 76 + encoder.encode(path).length * 2, 22);
+  if (total + metadata.length + overhead > FILE_BACKUP_LIMITS.archiveBytes) invalid("archive size limit exceeded.");
+  const bytes = zipSync(entries, { level: 0, mtime: new Date(1980, 0, 1) });
+  if (bytes.length > FILE_BACKUP_LIMITS.archiveBytes) invalid("archive size limit exceeded.");
+  return bytes;
+}
+
 export async function decodeFileBackup(file) {
+  const { manifest, members } = await decodeBackupArchive(file, "manifest.json", pathPattern), files = new Map();
+  for (const [path, bytes] of members) files.set(path.slice(6), bytes);
+  return { manifest, files };
+}
+
+// Reads a container whose member paths all match `pattern` (which must accept
+// `manifestName`); returns the parsed manifest and every other member's bytes.
+export async function decodeBackupArchive(file, manifestName, pattern) {
   if (!(file instanceof File)) invalid("restore requires a File.");
   if (file.size < 22 || file.size > FILE_BACKUP_LIMITS.archiveBytes) invalid("archive size limit exceeded or truncated ZIP.");
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -94,10 +114,10 @@ export async function decodeFileBackup(file) {
         (u32(cursor + 38) & 0x10)) invalid("encrypted, non-file, or unsupported ZIP entry.");
     range(cursor + 46, nameLength + extraLength + commentLength, end);
     const path = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength));
-    if (!pathPattern.test(path) || entries.has(path)) invalid("unsafe, unexpected, or duplicate ZIP path.");
-    const limit = path === "manifest.json" ? FILE_BACKUP_LIMITS.manifestBytes : 64 * 1024 * 1024;
+    if (!pattern.test(path) || entries.has(path)) invalid("unsafe, unexpected, or duplicate ZIP path.");
+    const limit = path === manifestName ? FILE_BACKUP_LIMITS.manifestBytes : 64 * 1024 * 1024;
     if (size > limit || (method === 0 && compressed !== size)) invalid("entry size limit or stored size mismatch.");
-    if (path !== "manifest.json") expanded += size;
+    if (path !== manifestName) expanded += size;
     if (expanded > FILE_BACKUP_LIMITS.fileBytes) invalid("expanded size limit exceeded.");
     extras(cursor + 46 + nameLength, extraLength, end);
     range(local, 30, directory);
@@ -124,7 +144,7 @@ export async function decodeFileBackup(file) {
     entries.set(path, { data, compressed, size, method, crc });
     cursor += 46 + nameLength + extraLength + commentLength;
   }
-  if (cursor !== end || !entries.has("manifest.json")) invalid("directory size or manifest mismatch.");
+  if (cursor !== end || !entries.has(manifestName)) invalid("directory size or manifest mismatch.");
   spans.sort((a, b) => a[0] - b[0]);
   let next = 0;
   for (const [start, finish] of spans) {
@@ -160,9 +180,9 @@ export async function decodeFileBackup(file) {
     return output;
   }
   let manifest;
-  try { manifest = JSON.parse(decoder.decode(extract(entries.get("manifest.json")))); }
+  try { manifest = JSON.parse(decoder.decode(extract(entries.get(manifestName)))); }
   catch (cause) { invalid(`manifest could not be read (${cause.message}).`); }
-  const files = new Map();
-  for (const [path, entry] of entries) if (path !== "manifest.json") files.set(path.slice(6), extract(entry));
-  return { manifest, files };
+  const members = new Map();
+  for (const [path, entry] of entries) if (path !== manifestName) members.set(path, extract(entry));
+  return { manifest, members };
 }

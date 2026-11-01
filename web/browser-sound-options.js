@@ -20,6 +20,11 @@ function validate(settings,keys){
  }
 }
 
+// A wrapped context's property: a method is bound to the real context. The
+// bound copy is kept per name while the property still holds the same
+// function, instead of a new bind() on every read (every sound play).
+function boundTo(target,name,bound){const value=Reflect.get(target,name,target);if(typeof value!=='function')return value;let entry=bound.get(name);if(entry?.[0]!==value)bound.set(name,entry=[value,value.bind(target)]);return entry[1];}
+
 // Browser output levels, separate from DirectSound buffer volume
 // and the original sound gates. The context facade also works with the worker's
 // synchronous remote AudioContext: its GainNode remains a real page node.
@@ -34,7 +39,7 @@ export function createBrowserSoundOutput(audioContext,{storage,key='petz-native.
  }
  const gain=audioContext.createGain();gain.gain.value=state.muted?0:state.volume/100;gain.connect(audioContext.destination);
  const channels=new Map(BROWSER_SOUND_CHANNELS.map(({id,key})=>{const node=audioContext.createGain();node.gain.value=state[key]/100;node.connect(gain);return[id,node];}));
- const context=new Proxy(audioContext,{get(target,name){if(name==='destination')return gain;const value=Reflect.get(target,name,target);return typeof value==='function'?value.bind(target):value;}});
+ const context=new Proxy(audioContext,{get(target,name){if(name==='destination')return gain;return boundTo(target,name,bound);}}),bound=new Map();
  const live=()=>{if(disposed)throw Error('Sound output has been disposed.');};
  function setMaster(settings){
   live();validate(settings,OUTPUT_KEYS);const next={...state,...settings};
@@ -89,7 +94,7 @@ export function createBrowserBackgroundMute({view,doc=view?.document,storage=nul
   set(value){value=value===true;if(value===enabled)return;enabled=value;try{storage?.setItem(BROWSER_BACKGROUND_MUTE_KEY,String(value));}catch{}sync();},
   attach(audioContext){
    stage=audioContext.createGain();stage.connect(audioContext.destination);sync();
-   return new Proxy(audioContext,{get(target,name){if(name==='destination')return stage;const value=Reflect.get(target,name,target);return typeof value==='function'?value.bind(target):value;}});
+   const bound=new Map();return new Proxy(audioContext,{get(target,name){if(name==='destination')return stage;return boundTo(target,name,bound);}});
   },
   snapshot(){return{enabled,background:background(),silent:silent(),gain:stage?stage.gain.value:null};},
  });

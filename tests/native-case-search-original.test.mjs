@@ -179,3 +179,11 @@ test('the Case search field is placed above the Case, or below it at the top of 
  assert.deepEqual([r.y,r.styles.map(([,k,v])=>[k,v])],[65,[['top','337px']]],'no room above: 2 pixels below the bounds (402 = 65 + 337)');
  s.field3c60=0;search.input(actor,()=>{});r=records.at(-1);assert.deepEqual([r.hidden,r.seq],[true,3]);
 });
+
+test('the shade follows the level 43e770 applied, reporting only changes (port addition)', () => {
+ const bits = n => { const d = new DataView(new ArrayBuffer(4)); d.setFloat32(0, n, true); return d.getInt32(0, true); }, seen = [];
+ const search = createNativeCaseSearch({}, {shade: index => seen.push(index)});
+ assert.equal(search.level(), 8);
+ search.shade(bits(1)); search.shade(bits(.5)); search.shade(bits(.5)); search.shade(bits(.13)); search.shade(bits(2)); search.shade(bits(1));
+ assert.deepEqual(seen, [4, 1, 8]); assert.equal(search.level(), 8);
+});

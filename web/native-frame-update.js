@@ -80,6 +80,11 @@ export const NATIVE_FRAME_UPDATE_SCOPE = Object.freeze({
   secondaryEntry: 0x484d0e, secondaryContinuation: 0x48513c, end: 0x48535e,
 });
 
+// Speed pass: constant tables are module-level, each callback is looked up
+// once per call, and the Fudger controls (only reached for lookAtUser) are
+// built on first use; their construction reads and writes nothing.
+const REQUEST_METHODS = {processFrameUpdateAlignRequest:'processAlignRequest', initializeFrameUpdateAlignment:'initializeAlignRequest', initializeFrameUpdateThrow:'initializeThrowRequest'};
+const CALL_FLAGS = ["lookAtUser", "initializeAlignment", "initializeThrow"];
 export function createNativeFrameUpdate(actor, world) {
   const fail = message => { throw new Error(`Native frame update ${message}.`); };
   const object = (value, name) => {
@@ -91,31 +96,35 @@ export function createNativeFrameUpdate(actor, world) {
     return value === 0 ? 0 : value;
   };
   const state = object(actor?.execution, "actor.execution");
-  const controls = createNativeFudgerControls(actor, {});
-  const read = name => integer(state[name], name);
-  const byte = name => integer(state[name], name, 0, 255);
-  const pointer = name => {
-    const value = state[name];
+  let fudgerControls = null;
+  const controls = () => fudgerControls ??= createNativeFudgerControls(actor, {});
+  // Fields are read by literal name at each site (one shared keyed load over
+  // the actor record was megamorphic); these check the value already read.
+  const read = (value, name) => integer(value, name);
+  const byte = (value, name) => integer(value, name, 0, 255);
+  const pointer = (value, name) => {
     if (value === undefined) fail(`requires ${name} pointer`);
     return value;
   };
   const present = value => value !== 0 && value !== null;
-  const ballz = () => object(pointer("field3080"), "field3080 Ballz");
+  const ballz = () => object(pointer(state.field3080, "field3080"), "field3080 Ballz");
   const call = (name, ...args) => {
-    if (world?.[name] === undefined && nativeRuntimeMemoryFor(actor)) {
+    const callback = world?.[name];
+    if (callback === undefined && nativeRuntimeMemoryFor(actor)) {
       if(name==='getFrameUpdateFrameCount')return countNativeScriptFrames(actor,world);
       if(name==='updateFrameUpdateSwing'&&(state.field0===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeBreedVtable(state.field0)))return createNativeLightFrameHost(world).hostServices.updateSwing(actor);
-      const methods = {processFrameUpdateAlignRequest:'processAlignRequest', initializeFrameUpdateAlignment:'initializeAlignRequest', initializeFrameUpdateThrow:'initializeThrowRequest'};
+      const methods = REQUEST_METHODS;
       if (methods[name]) return createNativeFrameRequests(actor,world)[methods[name]](args[0].drawRect);
     }
-    if (typeof world?.[name] !== "function") fail(`requires ${name}`);
-    const value = world[name](actor, ...args);
+    if (typeof callback !== "function") fail(`requires ${name}`);
+    const value = callback.call(world, actor, ...args);
     if (value && typeof value.then === "function") fail(`requires synchronous ${name}`);
     return value;
   };
   const rect = value => {
     object(value, "rectangle");
-    for (const key of ["left", "top", "right", "bottom"]) integer(value[key], `rectangle.${key}`);
+    integer(value.left, "rectangle.left"); integer(value.top, "rectangle.top");
+    integer(value.right, "rectangle.right"); integer(value.bottom, "rectangle.bottom");
     return value;
   };
   const point = value => {
@@ -137,15 +146,15 @@ export function createNativeFrameUpdate(actor, world) {
     let status = 0, glueBall = -1;
     const context = { drawRect: { ...rect(call("getFrameUpdateDrawRect")) },
       callFlags: { lookAtUser: false, initializeAlignment: false, initializeThrow: false }, glueBall: -1 };
-    if (byte("flag2d49") === 0) call("saveStackPlaybackReference", 1);
+    if (byte(state.flag2d49, "flag2d49") === 0) call("saveStackPlaybackReference", 1);
     state.flag2d49 = 0;
     state.field3068 = 0;
     state.field306c = 0;
     const core = call("stepStackCommands", context);
-    if (core?.continuation !== 0x484a86 || !["frame", "empty"].includes(core.kind)) {
+    if (core?.continuation !== 0x484a86 || (core.kind !== "frame" && core.kind !== "empty")) {
       fail("requires supported command-core continuation 0x00484a86");
     }
-    for (const key of ["lookAtUser", "initializeAlignment", "initializeThrow"]) {
+    for (const key of CALL_FLAGS) {
       const flag = context.callFlags[key];
       const enabled = nativeRuntimeMemoryFor(actor) ? true : key === "lookAtUser" ? world?.enableGazeDialog : world?.enableDeferredFrameRequests;
       if (flag !== false && (flag !== true || enabled !== true)) {
@@ -154,35 +163,35 @@ export function createNativeFrameUpdate(actor, world) {
     }
     const initializeAlignment = context.callFlags.initializeAlignment, initializeThrow = context.callFlags.initializeThrow;
     glueBall = integer(context.glueBall, "call-local glue ball");
-    state.field2f94 = (read("field2f94") + 1) | 0;
-    state.field3258 = read("field304c");
+    state.field2f94 = (read(state.field2f94, "field2f94") + 1) | 0;
+    state.field3258 = read(state.field304c, "field304c");
     const stack = activeStack();
     if (integer(stack.field90, "stack.field90") <= integer(stack.field98, "stack.field98")) {
       status = 1;
-      state.field3028 = read("field302c");
+      state.field3028 = read(state.field302c, "field302c");
     }
-    if (present(pointer("field3374"))) {
-      call("frameUpdatePointC0", { ...point(call("getFrameUpdateHoldPoint", pointer("field3374"))) });
+    if (present(pointer(state.field3374, "field3374"))) {
+      call("frameUpdatePointC0", { ...point(call("getFrameUpdateHoldPoint", pointer(state.field3374, "field3374"))) });
       const resources = ballz();
       const key = integer(resources.fieldc?.field184?.field874, "Ballz.fieldc.field184.field874");
-      const bounds = { ...rect(call("getFrameUpdateTargetRect", key, read("field305c"), read("field3060"), read("field3064"))) };
-      const target = point(call("getFrameUpdateHoldPoint", pointer("field3374")));
+      const bounds = { ...rect(call("getFrameUpdateTargetRect", key, read(state.field305c, "field305c"), read(state.field3060, "field3060"), read(state.field3064, "field3064"))) };
+      const target = point(call("getFrameUpdateHoldPoint", pointer(state.field3374, "field3374")));
       if (bounds.left <= target.x && target.x < bounds.right && bounds.top <= target.y && target.y < bounds.bottom) {
         status |= 2;
       }
     }
-    if (read("field2f90") !== 0) {
-      state.field3244 = read("field2f8c");
-      state.field3248 = read("field2f90");
+    if (read(state.field2f90, "field2f90") !== 0) {
+      state.field3244 = read(state.field2f8c, "field2f8c");
+      state.field3248 = read(state.field2f90, "field2f90");
     }
-    if (read("field2df4") !== 0 && read("field2df4") === read("field2df0")) {
-      glueBall = integer(call("getStackPlaybackGlueBall", read("field2f88")), "glue ball");
-      state.field2df4 = (read("field2df4") + 1) | 0;
+    if (read(state.field2df4, "field2df4") !== 0 && read(state.field2df4, "field2df4") === read(state.field2df0, "field2df0")) {
+      glueBall = integer(call("getStackPlaybackGlueBall", read(state.field2f88, "field2f88")), "glue ball");
+      state.field2df4 = (read(state.field2df4, "field2df4") + 1) | 0;
       state.field3244 = -1;
       state.field3248 = 0;
     }
-    const blendIndex = read("field2df4");
-    if (blendIndex < read("field2df0")) {
+    const blendIndex = read(state.field2df4, "field2df4");
+    if (blendIndex < read(state.field2df0, "field2df0")) {
       state.field2df4 = (blendIndex + 1) | 0;
       // A negative index aliases unrelated native fields, not this frame array.
       integer(blendIndex, "blend frame index", 0);
@@ -190,55 +199,55 @@ export function createNativeFrameUpdate(actor, world) {
         ? nativeRuntimeMemoryFor(actor) ? actor.stackReset.capturedValues : state.field2df8
         : call("getFrameUpdateBlendFrames");
       state.field3244 = integer(blendFrames?.[blendIndex], "blend frame");
-      if (read("field2df4") === 1) {
+      if (read(state.field2df4, "field2df4") === 1) {
         const resources = ballz();
-        const ball = integer(call("getStackPlaybackGlueBall", read("field2f88")), "glue ball");
-        const offset = point(call("getFrameUpdateRawOffset", resources, read("field31b8"), read("field3244"), ball));
+        const ball = integer(call("getStackPlaybackGlueBall", read(state.field2f88, "field2f88")), "glue ball");
+        const offset = point(call("getFrameUpdateRawOffset", resources, read(state.field31b8, "field31b8"), read(state.field3244, "field3244"), ball));
         state.field324c = offset.x;
         state.field3250 = offset.y;
         state.field3254 = integer(offset.z, "offset.z");
         const count = integer(call("getFrameUpdateFrameCount"), "frame count");
-        state.field2df0 = Math.min(read("field2df0"), count);
+        state.field2df0 = Math.min(read(state.field2df0, "field2df0"), count);
       }
-      const numerator = Math.imul(read("field2df4"), 100), denominator = (read("field2df0") + 1) | 0;
+      const numerator = Math.imul(read(state.field2df4, "field2df4"), 100), denominator = (read(state.field2df0, "field2df0") + 1) | 0;
       if (denominator === 0 || (numerator === -2147483648 && denominator === -1)) fail("native blend IDIV fault at 0x00484c85");
       state.field3248 = Math.trunc(numerator / denominator) | 0;
     }
-    if (present(pointer("field3384"))) {
-      const targetPoint = { ...point(call("getFrameUpdateHoldPoint", pointer("field3384"))) };
-      if (byte("flag3034") !== 0) call("frameUpdatePointC8", targetPoint);
+    if (present(pointer(state.field3384, "field3384"))) {
+      const targetPoint = { ...point(call("getFrameUpdateHoldPoint", pointer(state.field3384, "field3384"))) };
+      if (byte(state.flag3034, "flag3034") !== 0) call("frameUpdatePointC8", targetPoint);
       else {
-        let side = integer(call("frameUpdateCompare58", pointer("field3384")), "comparison +58", 0, 255) !== 0 ? 1 : 0;
-        if (integer(call("frameUpdateCompare54", pointer("field3384")), "comparison +54", 0, 255) !== 0) side = -1;
+        let side = integer(call("frameUpdateCompare58", pointer(state.field3384, "field3384")), "comparison +58", 0, 255) !== 0 ? 1 : 0;
+        if (integer(call("frameUpdateCompare54", pointer(state.field3384, "field3384")), "comparison +54", 0, 255) !== 0) side = -1;
         call("frameUpdatePointC4", targetPoint, side);
       }
     }
-    if (present(pointer("field3364"))) call("updateFrameUpdateSwing");
-    if (read("field2d54") > 0) {
+    if (present(pointer(state.field3364, "field3364"))) call("updateFrameUpdateSwing");
+    if (read(state.field2d54, "field2d54") > 0) {
       const secondary = call("stepSecondaryStackCommands", context);
       if (secondary?.continuation !== 0x48513c) fail("requires secondary continuation 0x0048513c");
-      for (let index = 0; index < read("field2d54"); index++) {
+      for (let index = 0; index < read(state.field2d54, "field2d54"); index++) {
         integer(index, "layer byte index", 0, 4);
-        const enabled = index === 4 ? byte("flag2dbc") : (read("field2db8") >>> (index * 8)) & 255;
+        const enabled = index === 4 ? byte(state.flag2dbc, "flag2dbc") : (read(state.field2db8, "field2db8") >>> (index * 8)) & 255;
         if (index === 4) state.flag3298 = enabled;
-        else state.field3294 = (read("field3294") & ~(255 << (index * 8))) | (enabled << (index * 8));
+        else state.field3294 = (read(state.field3294, "field3294") & ~(255 << (index * 8))) | (enabled << (index * 8));
       }
     }
     call("updateFrameUpdateFrame");
-    const angle = read("field31f8");
-    const alignment = integer(call("getFrameUpdateAlignment", ballz(), read("field31b8")), "alignment");
+    const angle = read(state.field31f8, "field31f8");
+    const alignment = integer(call("getFrameUpdateAlignment", ballz(), read(state.field31b8, "field31b8")), "alignment");
     state.field32dc = normalizePetzAngle((angle - alignment + 64) | 0);
     if (glueBall < 0 || glueBall >= integer(ballz().field150, "Ballz.field150")) {
       call("moveStackPlaybackRect", context);
     } else {
-      const delta = integer(call("checkStackPlaybackAlignment", read("field31b8"), read("field3084")), "alignment delta");
+      const delta = integer(call("checkStackPlaybackAlignment", read(state.field31b8, "field31b8"), read(state.field3084, "field3084")), "alignment delta");
       if (delta > 6 || delta < -6) {
-        state.field31f8 = normalizePetzAngle((read("field31f8") + delta) | 0);
-        if (context.callFlags.lookAtUser) controls.setAimTarget(0x408, (-read("field31f8")) | 0);
+        state.field31f8 = normalizePetzAngle((read(state.field31f8, "field31f8") + delta) | 0);
+        if (context.callFlags.lookAtUser) controls().setAimTarget(0x408, (-read(state.field31f8, "field31f8")) | 0);
       }
       call("moveStackPlaybackRectBall", ballz(), context, glueBall);
     }
-    if (byte("flag2dc4") !== 0) call("processFrameUpdateAlignRequest", context);
+    if (byte(state.flag2dc4, "flag2dc4") !== 0) call("processFrameUpdateAlignRequest", context);
     const dy = translation(0xb38), dx = translation(0xa80), working = rect(context.drawRect);
     working.bottom = (working.bottom + dy) | 0;
     working.left = (working.left + dx) | 0;
@@ -250,7 +259,7 @@ export function createNativeFrameUpdate(actor, world) {
     const snapshot = state.field32ec;
     if (snapshot === null || (typeof snapshot !== "object" && integer(snapshot, "field32ec") === 0)) {
       call("constrainFrameUpdateRect", context);
-      call("contactFrameUpdate", read("field3068"));
+      call("contactFrameUpdate", read(state.field3068, "field3068"));
     }
     call("publishFrameUpdateRect", context);
     if (status & 1) call("queueFrameUpdateAlignment", actor, 0x40000003, 0x40000063);
@@ -264,7 +273,7 @@ export function createNativeFrameUpdate(actor, world) {
   // Boolean return means skipped; the separate output DWORD receives the mask.
   function popPetScript(output) {
     const tick = integer(call("getPetFrameUpdateTick"), "shell.field368");
-    if (read("field3e18") === tick) return true;
+    if (read(state.field3e18, "field3e18") === tick) return true;
     const mask = popScript();
     object(output, "frame result output").value = mask;
     if (!(mask & 1)) state.field3e18 = integer(call("getPetFrameUpdateTick"), "shell.field368");

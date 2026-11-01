@@ -55,6 +55,7 @@ import {nativeStarterToyHostKind,nativeStarterToyKind} from './native-adoption-s
 import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {NATIVE_HART_TABLES} from './native-hart-construction.js';
+import {createNativeHartUpdate} from './native-hart-update.js';
 import {nativeAdoptionBackgroundKind,getNativeAdoptionBackgroundTables,isNativeAdoptionBackgroundHostTable,nativeAdoptionBackgroundHostKind} from './native-adoption-background-construction.js';
 import {createNativeAdoptionBackgroundUpdate} from './native-adoption-background-update.js';
 import {nativeAdoptionBallHostKind,nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
@@ -258,6 +259,10 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
       if(capturedTable===NATIVE_DOOR_TABLES.update){
         embeddedOwner(actor,host);
         return createNativeDoorUpdate(world,worldUpdate().updateScenePhase).invoke(actor,capturedTable,slot);
+      }
+      if(capturedTable===NATIVE_HART_TABLES.host){ //Sprite_Hart Host 5bb3a4: RunClicks 4e8740, RunAlways 4a7500, RunUpdate 4e8a80
+        embeddedOwner(actor,host);
+        return createNativeHartUpdate(world,worldUpdate().updateScenePhase).invoke(actor,capturedTable,slot);
       }
       if(capturedTable===NATIVE_ADOPTION_SPRITE_TABLES.update){
         embeddedOwner(actor,host);

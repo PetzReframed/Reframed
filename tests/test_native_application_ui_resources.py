@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from petz.assets import AssetStore,AssetError
 from petz.native_application_ui_resources import APPLICATION_UI_BUNDLE_FILE,extract_application_ui_resources,decode_application_ui_resources,native_application_ui_sources,_SOURCES
-SIZES=[742, 96, 1648, 238, 570, 1256, 2194, 259606, 766, 1938, 24106, 376, 296, 1172, 562, 773866, 466, 886, 1164, 710, 886, 1190, 1588, 1000, 668, 1154, 720, 724, 666, 998, 1100, 1054, 856, 732, 1432, 1030, 708, 448, 930, 916, 190, 630, 316, 442, 1076, 236, 804, 434, 416, 154, 773866, 104, 120, 486, 554, 626, 9702, 1424, 224, 1100, 172, 486, 696]
+SIZES=[742, 96, 1648, 238, 570, 1256, 2194, 259606, 766, 1938, 24106, 376, 296, 1172, 562, 773866, 466, 886, 1164, 710, 886, 1190, 1588, 1000, 668, 1154, 720, 724, 666, 998, 1100, 1054, 856, 732, 1432, 1030, 708, 448, 930, 916, 190, 630, 316, 442, 1076, 236, 804, 434, 416, 154, 773866, 104, 120, 486, 554, 626, 9702, 1424, 224, 1100, 172, 486, 696, 738, 5418, 578]
 class ApplicationUiTests(unittest.TestCase):
  def test_original_resources_and_portable_bundle(self):
   if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')
@@ -36,7 +36,7 @@ class ApplicationUiTests(unittest.TestCase):
    Path(folder,APPLICATION_UI_BUNDLE_FILE).write_bytes(old)
    packet=native_application_ui_sources(SimpleNamespace(root=Path(folder)))
    self.assertEqual((packet['format'],len(packet['resources'])),('petz-native-application-ui-v2',4))
-  self.assertEqual(native_application_ui_sources(assets)['format'],'petz-native-application-ui-v16')
+  self.assertEqual(native_application_ui_sources(assets)['format'],'petz-native-application-ui-v17')
 
  def test_v3_bundle_remains_exact_eight_resource_packet(self):
   if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')
@@ -126,7 +126,7 @@ class ApplicationUiTests(unittest.TestCase):
  def test_v12_adds_petz_profile_dialogs_and_v11_bundles_still_decode(self):
   if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')
   assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));pe=assets.pe(assets.root/'Petz 5.exe');bundle=extract_application_ui_resources(assets);packet=native_application_ui_sources(assets)
-  self.assertEqual(len(packet['resources']),63)
+  self.assertEqual(len(packet['resources']),66)
   from base64 import b64decode
   self.assertEqual([(r['kind'],r['name']) for r in packet['resources'][41:49]],[('5',n) for n in ['160','161','162','167','172','183','184','185']])
   for row in packet['resources'][41:49]:
@@ -144,7 +144,7 @@ class ApplicationUiTests(unittest.TestCase):
  def test_v13_adds_happy_pet_certificate_and_v12_bundles_still_decode(self):
   if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')
   assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));pe=assets.pe(assets.root/'Petz 5.exe');bundle=extract_application_ui_resources(assets);packet=native_application_ui_sources(assets)
-  self.assertEqual((packet['format'],len(packet['resources'])),('petz-native-application-ui-v16',63))
+  self.assertEqual((packet['format'],len(packet['resources'])),('petz-native-application-ui-v17',66))
   from base64 import b64decode
   self.assertEqual([(r['kind'],r['name'],r['offset'],r['size']) for r in packet['resources'][49:51]],[('5','235',8330216,154),('2','237',7435784,773866)])
   for row in packet['resources'][49:51]:
@@ -160,7 +160,7 @@ class ApplicationUiTests(unittest.TestCase):
  def test_v11_adds_editor_area_menu_205_and_v10_bundles_still_decode(self):
   if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')
   assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));pe=assets.pe(assets.root/'Petz 5.exe');bundle=extract_application_ui_resources(assets);packet=native_application_ui_sources(assets)
-  self.assertEqual(len(packet['resources']),63)
+  self.assertEqual(len(packet['resources']),66)
   row=packet['resources'][40];self.assertEqual((row['kind'],row['name'],row['offset'],row['size']),('4','205',8342472,190))
   from base64 import b64decode
   self.assertEqual(b64decode(row['encoded']),pe.data[8342472:8342472+190])
@@ -174,7 +174,7 @@ class ApplicationUiTests(unittest.TestCase):
  def test_v14_adds_editor_outline_menus_and_v13_bundles_still_decode(self):
   if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')
   assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));pe=assets.pe(assets.root/'Petz 5.exe');bundle=extract_application_ui_resources(assets);packet=native_application_ui_sources(assets)
-  self.assertEqual((packet['format'],len(packet['resources'])),('petz-native-application-ui-v16',63))
+  self.assertEqual((packet['format'],len(packet['resources'])),('petz-native-application-ui-v17',66))
   from base64 import b64decode
   self.assertEqual([(r['kind'],r['name'],r['offset'],r['size']) for r in packet['resources'][51:56]],
                    [('4','200',8342664,104),('4','202',8342768,120),('4','204',8341984,486),('4','207',8343808,554),('4','220',8344368,626)])
@@ -196,7 +196,7 @@ class ApplicationUiTests(unittest.TestCase):
  def test_v15_adds_family_tree_bitmap_and_v14_bundles_still_decode(self):
   if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')
   assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));pe=assets.pe(assets.root/'Petz 5.exe');bundle=extract_application_ui_resources(assets);packet=native_application_ui_sources(assets)
-  self.assertEqual((packet['format'],len(packet['resources'])),('petz-native-application-ui-v16',63))
+  self.assertEqual((packet['format'],len(packet['resources'])),('petz-native-application-ui-v17',66))
   from base64 import b64decode
   row=packet['resources'][56];self.assertEqual((row['kind'],row['name'],row['offset'],row['size']),('2','509',4483608,9702))
   self.assertEqual(b64decode(row['encoded']),pe.data[4483608:4483608+9702])
@@ -210,7 +210,7 @@ class ApplicationUiTests(unittest.TestCase):
  def test_v16_adds_import_from_dialogs_and_v15_bundles_still_decode(self):
   if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')
   assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));pe=assets.pe(assets.root/'Petz 5.exe');bundle=extract_application_ui_resources(assets);packet=native_application_ui_sources(assets)
-  self.assertEqual((packet['format'],len(packet['resources'])),('petz-native-application-ui-v16',63))
+  self.assertEqual((packet['format'],len(packet['resources'])),('petz-native-application-ui-v17',66))
   from base64 import b64decode
   self.assertEqual([(r['kind'],r['name']) for r in packet['resources'][57:63]],[('5',n) for n in ['168','169','171','178','189','192']])
   for row in packet['resources'][57:63]:
@@ -224,3 +224,21 @@ class ApplicationUiTests(unittest.TestCase):
    Path(folder,APPLICATION_UI_BUNDLE_FILE).write_bytes(old)
    packet=native_application_ui_sources(SimpleNamespace(root=Path(folder)))
    self.assertEqual((packet['format'],len(packet['resources'])),('petz-native-application-ui-v15',57))
+
+ def test_v17_adds_petz_photo_dialogs_and_v16_bundles_still_decode(self):
+  if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')
+  assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));pe=assets.pe(assets.root/'Petz 5.exe');bundle=extract_application_ui_resources(assets);packet=native_application_ui_sources(assets)
+  self.assertEqual((packet['format'],len(packet['resources'])),('petz-native-application-ui-v17',66))
+  from base64 import b64decode
+  self.assertEqual([(r['kind'],r['name'],r['offset'],r['size']) for r in packet['resources'][63:66]],[('5','135',8287576,738),('2','234',7430360,5418),('5','225',8329632,578)])
+  for row in packet['resources'][63:66]:
+   original=[r for r in pe.resources if (r.kind,r.name,r.language)==(row['kind'],row['name'],'1033')]
+   self.assertEqual(len(original),1);self.assertEqual(b64decode(row['encoded']),pe.data[row['offset']:row['offset']+row['size']])
+  self.assertIn('Take &Other Petz Photo'.encode('utf-16le'),b64decode(packet['resources'][63]['encoded']))
+  self.assertIn('&Browse For Picture'.encode('utf-16le'),b64decode(packet['resources'][65]['encoded']))
+  old=bundle[:7]+bytes([16])+bundle[8:len(bundle)-sum(r[3] for r in _SOURCES[63:])]
+  self.assertEqual(len(decode_application_ui_resources(old)),63)
+  with tempfile.TemporaryDirectory() as folder:
+   Path(folder,APPLICATION_UI_BUNDLE_FILE).write_bytes(old)
+   packet=native_application_ui_sources(SimpleNamespace(root=Path(folder)))
+   self.assertEqual((packet['format'],len(packet['resources'])),('petz-native-application-ui-v16',63))

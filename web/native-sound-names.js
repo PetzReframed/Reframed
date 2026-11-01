@@ -86,15 +86,28 @@ export function createNativeSoundNames(actor, world) {
     use("lockSoundList", value => raw.lock(resolve(value), 0, 0), memory(receiver), false, false);
     const buffer = { value: undefined };
     const backing = new Uint8Array(260);
-    const read = () => use("readSoundListLine", (value, output, length) => {
-      const result = lines.read(resolve(value), backing, length), end = backing.indexOf(0);
-      output.value = String.fromCharCode(...backing.subarray(0, end < 0 ? backing.length : end));
-      return result;
-    }, memory(receiver), buffer, 260);
+    // Speed pass: until a readSoundListLine override has been handed buffer,
+    // buffer.value is seen only after the reads, so the byte-string of the
+    // actual fgets bytes is made once, from the last read, not per line.
+    let pending = false, exposed = false;
+    const settle = () => {
+      if (!pending) return;
+      const end = backing.indexOf(0);
+      buffer.value = String.fromCharCode(...backing.subarray(0, end < 0 ? backing.length : end));
+      pending = false;
+    };
+    const read = () => {
+      const value = memory(receiver);
+      if (world?.readSoundListLine !== undefined) { settle(); exposed = true; call("readSoundListLine", value, buffer, 260); return; }
+      lines.read(resolve(value), backing, 260);
+      pending = true;
+      if (exposed) settle();
+    };
     read();
     for (let remaining = id + 1; remaining !== 0; remaining--) {
       read();
     }
+    settle();
     if (cString(buffer.value, "line buffer", 260).length === 0) nativeFail("szBuffer is zero length");
     use("unlockSoundList", value => raw.unlock(resolve(value)), memory(receiver));
     const prefixBytes = receiver.field2c;

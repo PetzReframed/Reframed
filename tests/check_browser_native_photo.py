@@ -1,0 +1,218 @@
+"""Petz Photo on the production page: the Case's camera button in the Family Room and the Circus.
+
+An isolated browser profile imports read-only copies of the saved test male cat
+and the saved Siamese female cat, reloads in the Family Room and takes both out
+of the Case with the pointer. Pressing the Case's camera button (Sprite_Case
+button 2, rectangle +3c94) pushes Shell request 5 (4e17a0 case 2), whose
+402fb0 arm sets DlgGlobals +29; the next WM_TIMER (404310) runs DoPhotoDialog
+418900 with DlgGlobals +38. The check requires the modeless Petz Photo dialog
+135 with the photo (65975c, a 24-bit DIB) and its size line (string 0x1b5e),
+then Take Another Photo, Take Other Petz Photo and Take Both Petz Photo, then
+Include Background In Photo, and Save, which writes C:\\Petz\\PetzPix\\petz0.bmp
+and offers its exact bytes as a download. With Auto Save Photos checked, the
+next camera press saves petz1.bmp without a dialog. The same press then runs in
+the Circus. The game keeps running throughout, and General Options shows the two
+photo options as the photo dialog stored them.
+The page runs in its default worker runtime; --runtime main pins the main thread."""
+import argparse
+import json
+import threading
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+from petz.import_assets import load_project_assets
+from petz.server import handler_for, PetzHTTPServer
+from tests.check_browser_native_options import start, open_general, checked
+from tests.check_browser_native_goto import AREA, travel, press
+from tests.native_application_context import native, application_worker, wait_native
+from tests.fixture_pets import fixture_pet_path
+
+ROOT = Path(__file__).parents[1]
+OUT = ROOT / 'local' / 'photo-capture'
+PETS = ['Pouncer', 'Jeep']
+DIALOG = '[data-native-dialog-id="135"]'
+STORED_NAMES = r"""async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return (await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}"""
+IDS = r"""R=>{const {world,heap}=R.owners,rows=[];for(let i=0;i<world.global66aa04;i++){const b=heap.bytes(world.global66aa00,i*0x430,0x102),d=new DataView(b.buffer,b.byteOffset,2);rows.push({name:String.fromCharCode(...b.subarray(2,b.indexOf(0,2))),id:d.getUint16(0,true)});}return rows;}"""
+EMPTY_SLOT = """R=>{const {world,heap,windows}=R.owners,actor=world.global66ab54,s=actor.execution,shell=world.getShlGlobals(),index=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(index===undefined)throw Error('No empty native Case slot');const b=heap.bytes(actor,0x3c74+index*16,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();return{index,x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight};}"""
+OUT_OF_CASE = "(R,C,G,id)=>R.owners.manager.actors.slice(0,R.owners.manager.actorCount).some(a=>a&&(a.execution.field3694&65535)===id&&!(a.execution.field39a8&0x200))"
+# The photo handle 65975c as a BMP file would hold it, the DlgGlobals photo state and the two Shell options.
+PHOTO = r"""R=>{const {world,heap}=R.owners,d=world.getNativeApplicationGlobals(),s=world.getShlGlobals(),h=world.global65975c;let dib=null;
+ if(h!==null&&h!==0){const size=world.globalSize(h),p=world.globalLock(h),b=heap.bytes(p,0,40),v=new DataView(b.buffer,b.byteOffset,40);dib={size,width:v.getInt32(4,true),height:v.getInt32(8,true),bits:v.getUint16(14,true),image:v.getUint32(20,true)};world.globalUnlock(h);}
+ const t=heap.bytes(s,0x2c8,4);return{dib,open:d.flag28,wanted:d.flag29,type:d.field38,window:d.field24!==null&&d.field24!==0,autoSave:heap.bytes(s,0x3e4,1)[0],background:heap.bytes(s,0x3e5,1)[0],target:heap.readPointer(s,0x2c8)?.execution?.field3694&65535};}"""
+FILE = r"""(R,C,G,name)=>{const {world}=R.owners,fs=world,f=fs.fopen('C:\\Petz\\PetzPix\\'+name+'\0','rb\0');if(!f)return null;const out=[];const b=new Uint8Array(4096);let n;while((n=fs.fread(b,1,4096,f))>0)out.push(...b.subarray(0,n));fs.fclose(f);return out;}"""
+TICK = "()=>entryModule.applicationSession.snapshot().application.tick"
+
+
+def admit(page, poll, pet_id):
+    if native(page, OUT_OF_CASE, pet_id): return 'already out'
+    slot = native(page, EMPTY_SLOT)
+    page.mouse.move(slot['x'], slot['y']); page.mouse.down()
+    pressed = page.evaluate(TICK)
+    poll("tick=>entryModule.applicationSession.snapshot().application.tick>=tick+2", pressed)
+    page.mouse.up(); poll("()=>document.querySelector('[data-native-popup=true]')!==null")
+    row = page.locator(f'[data-native-popup="true"] [data-command-id="{pet_id}"]')
+    if not row.is_enabled():
+        page.keyboard.press('Escape'); wait_native(page, OUT_OF_CASE, pet_id); return 'door timer'
+    row.click(); wait_native(page, OUT_OF_CASE, pet_id)
+    return 'Case slot %d' % slot['index']
+
+
+def control(page, id):
+    return page.locator(f'{DIALOG} [data-native-control-id="{id}"]')
+
+
+def size_line(page):
+    return control(page, 0x455).inner_text()
+
+
+def wait_ticks(page, poll, n):
+    poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", page.evaluate(TICK) + n)
+
+
+RECTS = "R=>{const {world,heap}=R.owners,actor=world.global66ab54;return Array.from({length:10},(_,i)=>{const b=heap.bytes(actor,0x3c74+i*16,16),d=new DataView(b.buffer,b.byteOffset,16);return[0,4,8,12].map(o=>d.getInt32(o,true));});}"
+
+
+ENABLED = "R=>{const {world,heap}=R.owners;return [...heap.bytes(world.global66ab54,0x3e30,10)];}"
+
+
+FLAGS = "R=>{const {world,heap}=R.owners,d=world.getNativeApplicationGlobals(),s=world.global66ab54.execution;return{tick:R.owners.world.global6587c0?null:null,f28:d.flag28,f29:d.flag29,f30:d.flag30,f34:d.field34,f38:d.field38,dialog:d.field24,photo:world.global65975c!==0&&world.global65975c!==null&&world.global65975c!==undefined,states:[0,1,2,3].map(i=>s['field'+(0x3d14+i*4).toString(16)]),pressCount:s.field3d3c};}"
+SIZE = "R=>R.owners.world.global66ab54.execution.field3c60"
+
+
+def camera(page, poll, tick, name):
+    """The camera (Sprite_Case button 2, +3c94) is enabled only on the small Case
+    (SetSize 4e2b90 size 2: buttons 2, 4 and 6); button 6 (+3cd4) shrinks the open Case."""
+    if native(page, SIZE) != 2:
+        press(page, poll, tick, 'global66ab54', 0x3cd4)
+        wait_native(page, "R=>R.owners.world.global66ab54.execution.field3c60===2")
+    rects = native(page, RECTS); enabled = native(page, ENABLED)
+    print(json.dumps({'stage': 'case-buttons', 'rects': rects, 'enabled': enabled}), flush=True)
+    assert enabled[2] == 1 and enabled[3] == 0, enabled
+    page.screenshot(path=str(OUT / f'case-{name}.png'))
+    press(page, poll, tick, 'global66ab54', 0x3c94)
+    for _ in range(20):
+        state = native(page, FLAGS); print(json.dumps({'stage': 'camera-pressed', **state}), flush=True)
+        if state['dialog'] or state['photo']: break
+        page.wait_for_timeout(500)
+
+
+def run(browser, origin, runtime):
+    OUT.mkdir(parents=True, exist_ok=True)
+    context = browser.new_context(viewport={'width': 1200, 'height': 900}, accept_downloads=True)
+    out = {'runtime': runtime}
+    page = None; errors = []
+    try:
+        page, errors, poll, tick = start(context, origin, runtime)
+        assert ('worker' if application_worker(page) else 'main') == runtime
+        for index, name in enumerate(PETS):
+            page.locator('input[type=file]').set_input_files({'name': f'{name}.pet', 'mimeType': 'application/octet-stream', 'buffer': fixture_pet_path(name).read_bytes()})
+            want = sorted(f'{n}.pet' for n in PETS[:index + 1])
+            for _ in range(120):
+                if page.evaluate(STORED_NAMES) == want: break
+                page.wait_for_timeout(250)
+            assert page.evaluate(STORED_NAMES) == want, page.evaluate(STORED_NAMES)
+        page.close(); page, errors, poll, tick = start(context, origin, runtime)
+        ids = {row['name']: row['id'] for row in native(page, IDS)}; out['ids'] = ids
+        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        out['admitted'] = [admit(page, poll, ids[name]) for name in PETS]
+        wait_ticks(page, poll, 40)
+
+        # The Case camera: request 5 -> DlgGlobals +29 -> 418900(0) on the next WM_TIMER -> dialog 135.
+        camera(page, poll, tick, 'family-' + runtime)
+        page.locator(DIALOG).wait_for(state='visible', timeout=120000)
+        first = native(page, PHOTO); out['first'] = first
+        assert first['open'] == 1 and first['window'] and first['dib'] and first['dib']['bits'] == 24, out
+        assert first['dib']['size'] == first['dib']['image'] + 0x13c8, out  # 440a60: GlobalAlloc(image + 0x428 + 0xfa0)
+        out['line'] = size_line(page)
+        assert out['line'] == f"Do you want to save this photo?\n  It will take {first['dib']['size'] // 1000}K of disk space.", out
+        out['buttons'] = {hex(i): control(page, i).is_enabled() for i in (0x41c, 0x41d, 0x41e, 0x4f3, 1, 2)}
+        # Two pets: Take Other/Both enabled. Port limitation: Postcards (dialog 225) is not built and stays disabled.
+        assert out['buttons'] == {'0x41c': True, '0x41d': True, '0x41e': True, '0x4f3': False, '0x1': True, '0x2': True}, out
+        page.screenshot(path=str(OUT / f'dialog-{runtime}.png'))
+        wait_ticks(page, poll, 20)  # the game keeps running behind the modeless dialog
+
+        # Take Other Petz Photo: the next pet in adopted order becomes the photographed pet.
+        before = first['target']; control(page, 0x41d).click(); wait_ticks(page, poll, 5)
+        other = native(page, PHOTO); out['other'] = other
+        assert other['target'] != before and other['type'] == 0 and other['dib'], out
+        # Take Both Petz Photo: every pet's draw rectangle; DlgGlobals +38 is 2 afterwards.
+        control(page, 0x41e).click(); wait_ticks(page, poll, 5)
+        both = native(page, PHOTO); out['both'] = both
+        assert both['type'] == 2 and both['dib'] and both['open'] == 1, out
+        # Include Background In Photo, then Take Another Photo: the screen copy (440750).
+        control(page, 0x41f).click(); control(page, 0x41c).click(); wait_ticks(page, poll, 5)
+        background = native(page, PHOTO); out['background'] = background
+        assert background['background'] == 1 and background['type'] == 0 and background['dib'], out
+        out['backgroundLine'] = size_line(page)
+        page.screenshot(path=str(OUT / f'dialog-background-{runtime}.png'))
+
+        # Save: GetSaveFileNameA takes the suggested PetzPix\petz0.bmp; the file is written and downloaded.
+        with page.expect_download(timeout=60000) as info: control(page, 1).click()
+        download = info.value; saved = Path(download.path()).read_bytes(); out['download'] = download.suggested_filename
+        page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        stored = native(page, FILE, 'petz0.bmp')
+        assert download.suggested_filename == 'petz0.bmp' and stored is not None and bytes(stored) == saved, out
+        assert saved[:2] == b'BM' and int.from_bytes(saved[2:6], 'little') == len(saved) == background['dib']['size'] + 14, out
+        assert int.from_bytes(saved[10:14], 'little') == 54, out
+        width, height = int.from_bytes(saved[18:22], 'little'), int.from_bytes(saved[22:26], 'little'); stride = (width * 3 + 3) & ~3
+        out['savedColours'] = len({saved[54 + y * stride + x * 3:57 + y * stride + x * 3] for y in range(height) for x in range(width)})
+        assert out['savedColours'] > 50, out  # the screen around the pet, not a blank copy
+        closed = native(page, PHOTO); out['closed'] = closed
+        assert closed['open'] == 0 and not closed['window'] and closed['dib'] is None, out
+        (OUT / f'petz0-{runtime}.bmp').write_bytes(saved)
+
+        # General Options shows the two photo options as the dialog stored them.
+        open_general(page)
+        out['general'] = {'autoSave': checked(page, 0x3fa), 'background': checked(page, 0x402)}
+        assert out['general'] == {'autoSave': False, 'background': True}, out
+        page.locator('[data-native-dialog-id="128"] [data-native-control-id="2"]').click()
+        page.locator('[data-native-dialog-id="128"]').wait_for(state='detached', timeout=60000)
+
+        # The Circus: the same camera press with Auto Save off opens the dialog again; Cancel closes it.
+        press(page, poll, tick, 'global66ab54', 0x3cd4)  # the open Case again: Go To (button 3) is enabled there
+        wait_native(page, "R=>R.owners.world.global66ab54.execution.field3c60!==2")
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Circus')
+        wait_ticks(page, poll, 60)
+        camera(page, poll, tick, 'circus-' + runtime)
+        page.locator(DIALOG).wait_for(state='visible', timeout=120000)
+        circus = native(page, PHOTO); out['circus'] = circus
+        assert circus['dib'] and circus['open'] == 1, out
+        page.screenshot(path=str(OUT / f'circus-{runtime}.png'))
+        # Auto Save Photos checked in the dialog, then Cancel: the option is stored only by Save.
+        control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        wait_ticks(page, poll, 40)
+        assert not errors, errors
+        print(json.dumps({'stage': 'photo', **out}), flush=True)
+        return out
+    except Exception:
+        try:
+            if page:
+                page.screenshot(path=str(OUT / f'failure-{runtime}.png'))
+                print(json.dumps({'stage': 'photo-failure', 'out': out, 'errors': errors, 'state': page.evaluate("()=>entryModule.applicationSession.snapshot().error?.stack??null")}, default=str), flush=True)
+        except Exception as error:
+            print('Failure diagnostics: ' + str(error), flush=True)
+        raise
+    finally:
+        context.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--runtime', choices=['main', 'worker'], default='worker')
+    args = parser.parse_args()
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
+
+    class Handler(base):
+        def log_message(self, *args): pass
+    server = PetzHTTPServer(('127.0.0.1', 0), Handler); threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(channel='msedge', headless=True)
+            try: run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime)
+            finally: browser.close()
+    finally:
+        server.shutdown(); server.server_close()
+
+
+if __name__ == '__main__':
+    main()

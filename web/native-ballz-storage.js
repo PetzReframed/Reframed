@@ -1,5 +1,5 @@
 import { createNativeHeapRecordViews, nativeActorRetainedView } from "./native-actor-storage.js";
-import { nativeRuntimeMemoryFor, nativeRuntimeAttachments } from "./native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimeAttachments, nativeRuntimeSpan } from "./native-runtime-memory.js";
 import { createNativeBallFrameStorage } from "./native-ball-frame-construction.js";
 import { createNativeCartesianRecordStorage } from "./native-cartesian-buffers.js";
 
@@ -8,14 +8,23 @@ import { createNativeCartesianRecordStorage } from "./native-cartesian-buffers.j
 // Untouched bytes stay supplied allocator bytes; pointers use the shared heap.
 const prepared = new WeakSet(), words = new WeakMap(), decorations = new WeakMap(), WORDS = Symbol("Ballz DWORD view");
 const field = offset => `field${offset.toString(16)}`;
+// memory.bytes(allocation) where only its lifetime check matters. For a base
+// allocation, while the heap's bytes() is the one its span was made under,
+// that is the span's freed check (the same failure); otherwise bytes() itself.
+function lifetimeCheck(memory, allocation) {
+  const span = nativeRuntimeSpan(allocation), own = span !== null && span.bytes === allocation ? memory.bytes : null;
+  if (own === null) return () => { memory.bytes(allocation); };
+  const life = span.life, access = span.access;
+  return () => { if (memory.bytes !== own) memory.bytes(allocation); else if (life.freed) access(); };
+}
 function decorate(raw, view, names) {
-  const memory = nativeRuntimeMemoryFor(raw), getters = new Map();
+  const memory = nativeRuntimeMemoryFor(raw), getters = new Map(), live = lifetimeCheck(memory, raw);
   Object.defineProperty(raw, "backing", { value: view.backing ?? raw, configurable: true });
   for (const name of names) {
     Object.defineProperty(raw, name, {
       configurable: true, enumerable: true,
-      get() { memory.bytes(raw); return view[name]; },
-      set(value) { memory.bytes(raw); view[name] = value; },
+      get() { live(); return view[name]; },
+      set(value) { live(); view[name] = value; },
     });
     getters.set(name, Object.getOwnPropertyDescriptor(raw, name).get);
   }
@@ -76,11 +85,11 @@ export function nativeBallzDwords(allocation) {
   if (words.has(allocation)) return words.get(allocation);
   const bytes = memory.bytes(allocation);
   if (bytes.length % 4) throw new Error("Native Ballz storage requires DWORD vector backing.");
-  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), result = new Array(bytes.length / 4);
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), result = new Array(bytes.length / 4), live = lifetimeCheck(memory, allocation);
   for (let index = 0; index < result.length; index++) Object.defineProperty(result, index, {
     enumerable: true,
-    get() { memory.bytes(allocation); return data.getInt32(index * 4, true); },
-    set(value) { memory.bytes(allocation); data.setInt32(index * 4, value, true); },
+    get() { live(); return data.getInt32(index * 4, true); },
+    set(value) { live(); data.setInt32(index * 4, value, true); },
   });
   if (slot) slot[WORDS] = result; else words.set(allocation, result);
   return result;

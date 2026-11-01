@@ -13,6 +13,7 @@ import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 import { createNativeFramePointVirtuals } from './native-frame-point-virtuals.js';
 import { createNativePettingContact } from './native-petting-contact.js';
 import {createNativeEditorObjects} from './native-editor-objects.js';
+import {isNativeAlpoSpriteTable} from './native-alpo-sprite-tables.js';
 
 // ScriptSprite ConstrainRect485e20..486183 SHA256:
 //15d07d7ce9220e3723b8c9cce54763f6b62b0c184e83d09a845fb00a16ae2aee.
@@ -24,10 +25,16 @@ import {createNativeEditorObjects} from './native-editor-objects.js';
 // slot,...args). Scene bc receives a live point;10c receives(point,dog,kind,flag).
 // Known Area/Crib bc4a5b50 returns0 and10c4cfdc0 is the verified RET16.
 // Ground foot samples use actual actor+140, never the working context.drawRect.
+// Speed pass: slot/address sets and loop tables are module constants (no
+// per-call arrays); each callback is looked up once per call.
+const KNOWN_ADDRESSES=new Set([0x5b7e28,0x5b88c0,0x5b92d8]),MOUSE_ZERO=new Set([0x18,0x60,0x64,0xe8]),TOY_ZERO=new Set([12,0x18,0x5c,0x60,0x64]);
+const MOUSE_SLOTS=new Set([8,12,0x28,0x34,0xe4,0xec,0xf0,0xf8]),TOY_SLOTS=new Set([8,0x28,0x34,0xe4,0xf0]);
+const EXCLUDED_5C=[16,13,10,17,49,43,44,45,46,47,48,65,50],EXCLUDED_64=[40,41,16,13];
+const FEET=[[6,8],[7,16],[8,32],[9,64]],EDGES=[['left','right',true],['top','bottom',true],['right','left',false],['bottom','top',false]];
 export function createNativeFrameConstraints(world) {
  const fail=name=>{throw new Error(`Native frame constraints require ${name}.`);};
- const call=(name,...args)=>{if(typeof world?.[name]!=='function')fail(name);const value=world[name](...args);if(value?.then)fail(`synchronous ${name}`);return value;};
- const known=table=>isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
+ const call=(name,...args)=>{const callback=world?.[name];if(typeof callback!=='function')fail(name);const value=callback.call(world,...args);if(value?.then)fail(`synchronous ${name}`);return value;};
+ const known=table=>isNativeBreedVtable(table)||KNOWN_ADDRESSES.has(table?.address);
  const integer=value=>{if(!Number.isInteger(value)||value< -2147483648||value>4294967295)fail('native integer');return value;};
  const byte=value=>integer(typeof value==='boolean'?Number(value):value)&255;
  const shell=actor=>call('getScriptCallbackGlobals',actor);
@@ -47,7 +54,7 @@ export function createNativeFrameConstraints(world) {
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
   if(mouse){
    if(slot===0x4a4)return createNativeMouseTarget(world).target(actor);
-   if([0x18,0x60,0x64,0xe8].includes(slot))return 0;
+   if(MOUSE_ZERO.has(slot))return 0;
    if(slot===0x5c){ // Mouse4cc420..4cc4b4; independent from Pet57df30.
     const s=actor.execution;
     if(s.field3d04===3){
@@ -59,8 +66,8 @@ export function createNativeFrameConstraints(world) {
    }
   }
   const toy = nativeStarterToyKind(table);
-  if(toy && [12,0x18,0x5c,0x60,0x64].includes(slot))return 0;
-  if(!known(table) && !(mouse&&[8,12,0x28,0x34,0xe4,0xec,0xf0,0xf8].includes(slot)) && !(toy && [8,0x28,0x34,0xe4,0xf0].includes(slot)))return call('invokeUnknownNativeFrameConstraintVirtual',actor,table,slot,...args);
+  if(toy && TOY_ZERO.has(slot))return 0;
+  if(!known(table) && !(mouse&&MOUSE_SLOTS.has(slot)) && !(toy && TOY_SLOTS.has(slot)) && !(slot===0xf8&&isNativeAlpoSpriteTable(table)))return call('invokeUnknownNativeFrameConstraintVirtual',actor,table,slot,...args);
   const s=actor.execution;
   switch(slot){
    case 8:case 12:return 1;
@@ -73,7 +80,7 @@ export function createNativeFrameConstraints(world) {
     const firstShell=shell(actor);
     if(firstShell!==null&&firstShell!==0&&byte(shell(actor).flag2b)!==0)return 0;
     if(byte(s.flag3e0c)!==0)return 0;
-    const excluded=slot===0x5c?[16,13,10,17,49,43,44,45,46,47,48,65,50]:[40,41,16,13];
+    const excluded=slot===0x5c?EXCLUDED_5C:EXCLUDED_64;
     return Number(!excluded.includes(s.field3d04));
    }
    case 0x60:{
@@ -96,7 +103,7 @@ export function createNativeFrameConstraints(world) {
     call('releaseRawFrame',actor,ballz,frame);
     return Number((flags&args[0])!==0);
    }
-   case 0xf8:{
+   case 0xf8:{ //ScriptSprite::GetBallPoint 47f0c0, the +f8 of every AlpoSprite class
     const ballz=s.field3080;
     const rect=points.invoke(actor,s.field0,0x28);
     return call('getGazeBallOffset',actor,ballz,0x31b8,rect,args[0]);
@@ -123,7 +130,7 @@ export function createNativeFrameConstraints(world) {
     if(!force){let bounds=shell(actor).field2ac;force=((r.right-bounds.left)|0)<5;
      if(!force){bounds=shell(actor).field2ac;force=((bounds.right-r.left)|0)<5;}}
     let correction=0;
-    for(const [key,mask] of [[6,8],[7,16],[8,32],[9,64]]){
+    for(const [key,mask] of FEET){
      if(byte(invoke(actor,s.field0,0xec,mask))&&!force)continue;
      const sample=foot(actor,key);point.x=integer(sample.x)|0;const area=scene();point.y=integer(sample.y)|0;
      const ground=integer(sceneVirtual(area,area.field0,0xbc,point));
@@ -133,7 +140,7 @@ export function createNativeFrameConstraints(world) {
    }
   }
   //Each edge gets a fresh Shell; correction fetches it again after the test.
-  for(const [edge,opposite,minimum] of [['left','right',true],['top','bottom',true],['right','left',false],['bottom','top',false]]){
+  for(const [edge,opposite,minimum] of EDGES){
    const bounds=shell(actor).field2ac,coordinate=r[opposite],limit=bounds[edge];
    if(minimum?coordinate>=limit:coordinate<=limit)continue;
    const next=shell(actor).field2ac[edge],other=r[edge],delta=(next-coordinate)|0;

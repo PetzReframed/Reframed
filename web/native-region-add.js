@@ -1,23 +1,14 @@
-import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
-import { createNativeHeapRecordViews } from './native-actor-storage.js';
+import { nativeRuntimeMemoryFor, nativeByteDataView } from './native-runtime-memory.js';
 
 // Complete47b240..47b61e, with rectangle/vector children47b620/47b6b0,
 // 47b740/47b960/47bac0 and4b9240/4efa00. Signed x86 arithmetic is intentional.
 const nil = value => value === null || value === 0;
 const area = r => Math.imul((r.field8 - r.field0) | 0, (r.fieldc - r.field4) | 0);
-const contains = (a, b) => b.field0 >= a.field0 && b.field0 <= a.field8 && b.field4 >= a.field4 && b.field4 <= a.fieldc
-  && b.field8 >= a.field0 && b.field8 <= a.field8 && b.fieldc >= a.field4 && b.fieldc <= a.fieldc;
 const empty = r => r.field0 === 0 && r.field8 === 0 && r.field4 === 0 && r.fieldc === 0;
 const copy = (a, b) => { a.field0 = b.field0; a.field8 = b.field8; a.field4 = b.field4; a.fieldc = b.fieldc; };
 function union(a, b) { //41b260; caller handles47b620's null-rectangle convention
   a.field0 = Math.min(a.field0, b.field0); a.field4 = Math.min(a.field4, b.field4);
   a.field8 = Math.max(a.field8, b.field8); a.fieldc = Math.max(a.fieldc, b.fieldc);
-}
-function intersection(out, a, b) { //47b6b0, touching edges are empty
-  if (a.field0 < b.field8 && a.field4 < b.fieldc && a.field8 > b.field0 && a.fieldc > b.field4) {
-    out.field0 = Math.max(a.field0, b.field0); out.field4 = Math.max(a.field4, b.field4);
-    out.field8 = Math.min(a.field8, b.field8); out.fieldc = Math.min(a.fieldc, b.fieldc);
-  } else out.field0 = out.field4 = out.field8 = out.fieldc = 0;
 }
 
 export function createNativeRegionAdd(world) {
@@ -27,27 +18,11 @@ export function createNativeRegionAdd(world) {
     const value = world[name].call(world, ...args);
     if (value?.then) fail(`synchronous ${name}`); return value;
   };
-  // One record-view set per owner for this instance's lifetime. Most
-  // instances serve one add: the first owners' sets are held in a short list,
-  // later owners' in a WeakMap made on demand.
-  const recent = [];
-  let views = null;
-  function viewsOf(owner, memory) {
-    for (let i = 0; i < recent.length; i += 2) if (recent[i] === owner) return recent[i + 1];
-    let view = views?.get(owner);
-    if (!view) {
-      view = createNativeHeapRecordViews(memory, owner);
-      if (recent.length < 8) recent.push(owner, view); else (views ??= new WeakMap()).set(owner, view);
-    }
-    return view;
-  }
-  function record(owner, offset, length) {
-    const memory = nativeRuntimeMemoryFor(owner); if (!memory) fail('shared heap storage');
-    return viewsOf(owner, memory).record(offset, length);
-  }
-  const rectangle = (allocation, index) => record(allocation, Math.imul(index, 16), 16);
   const bytes = allocation => nativeRuntimeMemoryFor(allocation).bytes(allocation);
-  const dwords = allocation => { const raw = bytes(allocation); return new DataView(raw.buffer, raw.byteOffset, raw.byteLength); };
+  // The checked bytes' one DataView (nativeByteDataView): rectangle rows and
+  // areas are plain signed DWORDs, so reading and writing them there is what
+  // the rectangle records and per-call DataViews did (weather pass).
+  const dwords = allocation => nativeByteDataView(bytes(allocation));
   function allocate(size) {
     const raw = call('allocateNativePetConstruction', Math.max(size >>> 0, 1));
     if (nil(raw)) { call('reportNativeRegionAllocationFailure', size >>> 0); fail('non-returning PetzNew failure'); }
@@ -62,18 +37,19 @@ export function createNativeRegionAdd(world) {
     bytes(raw).fill(0, 0, Math.imul(zeroCount, stride));
     if (stride === 16) {
       const length = target[count];
-      for (let i = 0; i < length; i++) copy(rectangle(target[pointer], i), rectangle(old, i));
+      if (length > 0) bytes(target[pointer]).set(bytes(old).subarray(0, Math.imul(length, 16)));
     } else {
       const length = target[count];
       if (length > 0) bytes(target[pointer]).set(bytes(old).subarray(0, Math.imul(length, 4)));
     }
     if (!nil(old)) call('freeNativePetConstruction', old);
   }
-  function append(target, r) { //47b740+4b9240 and47b960 have identical committed writes
+  function append(target, r) { //47b740+4b9240 and47b960 have identical committed writes; the row is written in place
     const wanted = (target.field4 + 1) | 0;
     if (wanted > target.field8) grow(target, 'field0', 'field4', 'field8', 16, wanted);
     const index = target.field4; target.field4 = (index + 1) | 0;
-    const out = rectangle(target.field0, index); out.field0 = out.field4 = out.field8 = out.fieldc = 0; copy(out, r);
+    const out = dwords(target.field0), at = index * 16;
+    out.setInt32(at, r.field0, true); out.setInt32(at + 4, r.field4, true); out.setInt32(at + 8, r.field8, true); out.setInt32(at + 12, r.fieldc, true);
     const value = area(r), areaWanted = (target.field10 + 1) | 0;
     if (areaWanted > target.field14) grow(target, 'fieldc', 'field10', 'field14', 4, areaWanted);
     const areaIndex = target.field10; target.field10 = (areaIndex + 1) | 0;
@@ -91,10 +67,6 @@ export function createNativeRegionAdd(world) {
     target.field10 = (target.field10 - 1) | 0;
     if (index < target.field10) bytes(target.fieldc).copyWithin(index * 4, (index + 1) * 4, target.field10 * 4 + 4);
   }
-  function stackViews(stack) {
-    const memory = nativeRuntimeMemoryFor(stack); if (!memory) fail('shared heap storage');
-    return createNativeHeapRecordViews(memory, stack);
-  }
   function screenArea() {
     const shell = call('getShell');
     return Math.imul((shell.field294 - shell.field28c) | 0, (shell.field290 - shell.field288) | 0);
@@ -103,10 +75,12 @@ export function createNativeRegionAdd(world) {
     const memory = nativeRuntimeMemoryFor(target); if (!memory) fail('actual region receiver');
     const scratch = call('getNativeRegionAddStackBytes', 0x54);
     if (!(scratch instanceof Uint8Array) || scratch.length !== 0x54) fail('actual84-byte scratch');
-    // A registered frame is a new owner each call, so its views are not kept.
-    const stack = memory.registerStackStorage(scratch), frame = stackViews(stack), r = frame.record(0x24, 16), overlap = frame.record(0x34, 16);
+    // The frame's rectangle (+24) and overlap (+34) are its own scratch, read
+    // by nothing else: they are plain numbers here (signed DWORDs, as stored).
+    const stack = memory.registerStackStorage(scratch);
     try {
-      copy(r, source);
+      const r = { field0: source.field0 | 0, field4: 0, field8: source.field8 | 0, fieldc: 0 };
+      r.field4 = source.field4 | 0; r.fieldc = source.fieldc | 0;
       if (r.field0 > r.field8) [r.field0, r.field8] = [r.field8, r.field0];
       if (r.field4 > r.fieldc) [r.field4, r.fieldc] = [r.fieldc, r.field4];
       if (r.field0 < r.field8 && r.field4 < r.fieldc) {
@@ -114,21 +88,33 @@ export function createNativeRegionAdd(world) {
         if (target.field4 === 0) append(target, r);
         else {
           let best = -1, overlapBest = -1, cost = screenArea(), overlapCost = screenArea(), covered = false;
-          for (let i = 0; i < target.field4; i++) {
-            const existing = rectangle(target.field0, i);
-            if (contains(existing, r)) { covered = true; break; }
-            if (contains(r, existing)) { remove(target, i); i--; continue; }
-            const width = (Math.max(r.field8, existing.field8) - Math.min(r.field0, existing.field0)) | 0;
-            const height = (Math.max(r.fieldc, existing.fieldc) - Math.min(r.field4, existing.field4)) | 0;
-            intersection(overlap, r, existing);
-            const oldArea = dwords(target.fieldc).getInt32(i * 4, true);
-            const extra = (((area(overlap) + Math.imul(width, height)) | 0) - oldArea - addedArea) | 0;
+          // Neither vector moves during the scan (remove shifts in place), so
+          // their DataViews are read once, and the count +4 is only changed
+          // by remove, which this loop follows.
+          const rows = dwords(target.field0), areas = dwords(target.fieldc);
+          const left = r.field0, top = r.field4, right = r.field8, bottom = r.fieldc;
+          let count = target.field4;
+          for (let i = 0; i < count; i++) {
+            const at = i * 16, e0 = rows.getInt32(at, true), e4 = rows.getInt32(at + 4, true), e8 = rows.getInt32(at + 8, true), ec = rows.getInt32(at + 12, true);
+            // contains(existing, r) and contains(r, existing), then 47b6b0's intersection (touching edges are empty).
+            if (left >= e0 && left <= e8 && top >= e4 && top <= ec && right >= e0 && right <= e8 && bottom >= e4 && bottom <= ec) { covered = true; break; }
+            if (e0 >= left && e0 <= right && e4 >= top && e4 <= bottom && e8 >= left && e8 <= right && ec >= top && ec <= bottom) { remove(target, i); count--; i--; continue; }
+            const width = (Math.max(right, e8) - Math.min(left, e0)) | 0;
+            const height = (Math.max(bottom, ec) - Math.min(top, e4)) | 0;
+            let overlapArea = 0, overlapEmpty = true;
+            if (left < e8 && top < ec && right > e0 && bottom > e4) { //47b6b0
+              const o0 = Math.max(left, e0), o4 = Math.max(top, e4), o8 = Math.min(right, e8), oc = Math.min(bottom, ec);
+              overlapArea = Math.imul((o8 - o0) | 0, (oc - o4) | 0); overlapEmpty = o0 === 0 && o8 === 0 && o4 === 0 && oc === 0;
+            }
+            const oldArea = areas.getInt32(i * 4, true);
+            const extra = (((overlapArea + Math.imul(width, height)) | 0) - oldArea - addedArea) | 0;
             if (extra < cost) { best = i; cost = extra; }
-            if (extra < overlapCost && !empty(overlap)) { overlapBest = i; overlapCost = extra; }
+            if (extra < overlapCost && !overlapEmpty) { overlapBest = i; overlapCost = extra; }
           }
           if (!covered) {
             if (best !== -1 && (cost < target.field18 || best === overlapBest || overlapBest !== -1 || target.field4 >= target.field8)) {
-              union(r, rectangle(target.field0, best)); add(target, r);
+              const at = best * 16;
+              union(r, { field0: rows.getInt32(at, true), field4: rows.getInt32(at + 4, true), field8: rows.getInt32(at + 8, true), fieldc: rows.getInt32(at + 12, true) }); add(target, r);
             } else append(target, r);
           }
         }

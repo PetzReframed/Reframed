@@ -30,6 +30,7 @@ import {createNativeStackReset} from './native-stack-reset.js';
 import {createNativeStoredActions} from './native-stored-actions.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {isNativeAlpoSpriteTable} from './native-alpo-sprite-tables.js';
 
 // State19 BounceDock4fbb20..4fc0ad, descriptor5bdf4c; target point4fd460..4fd523.
 // Pending native arguments survive8bc (RET4) and e8 (RET4) and belong to
@@ -50,6 +51,8 @@ export function createNativePetStateBounceDock(world){
  // reached when State 32's exit uses a caught Mouse.
  if(table?.address===0x5b7124&&[0x274,0x220,0x2a8].includes(slot))return slot===0x274?createNativeToyUse(world,invoke).use(actor,...args):slot===0x220?setNativeAlpoHolder(actor,world,...args):undefined;
  if(isNativeEnchantedBoxTable(table)&&slot===0x274)return; //Enchanted Box 10002300 and Haunted Box 10002860 SetUsed: RET 4
+ // targetPoint asks a non-pet target's +f8: ScriptSprite::GetBallPoint 47f0c0 in all 612 AlpoSprite classes.
+ if(slot===0xf8&&!known(table)&&isNativeAlpoSpriteTable(table)){const point=createNativeFrameConstraints(world).invoke(actor,table,slot,args[1]);args[0].field0=point.x;args[0].field4=point.y;return args[0];}
  if(!known(table))return call('invokeUnknownNativeBounceDockVirtual',actor,table,slot,...args);
   // All32 Pet breed tables inherit Alpo Used4a88f0/SetHolder4a86e0;
   // their sound-event override519180 is RET8, not Alpo's sound dispatcher.

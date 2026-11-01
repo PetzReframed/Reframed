@@ -10,9 +10,11 @@ GetWindowRect and ClientToScreen report the new place, and its DOM window box
 is that rectangle), a drag far past each corner leaves the window wholly
 inside the 1024x768 game area touching that corner, keyboard focus stays where
 it was, no mouse event reaches the page below, a press on the caption's close
-button moves nothing, and OK, Cancel or Close still work afterwards. A second
-page without PETZ_SKIP_PREGAME shows the first Intro page, which has no
-caption: pressing at its top edge and dragging moves nothing.
+button moves nothing, and OK, Cancel or Close still work afterwards. A page
+without PETZ_SKIP_PREGAME shows the first Intro page (dialog 2006): its template
+has a caption (without a close button), so it moves the same way. Name Your Pet
+(dialog 163, reached by Pick A Pet, Alley Cat and Adopt Now in a fresh profile)
+has no caption: a press at its top edge and a drag move nothing.
 --runtime main pins the main-thread runtime; the default is the worker runtime.
 """
 import argparse
@@ -41,9 +43,9 @@ HOOK = """R=>{const m=R.owners.messages;if(!m.captionDragMade){const create=m.cr
 # GetWindowRect and ClientToScreen(0,0) of that first window, read as native code reads them.
 NATIVE_RECT = """R=>{const {world,heap,messages}=R.owners,h=messages.captionDragMade[0],raw=heap.registerStackStorage(new Uint8Array(24));
  try{if(!world.getWindowRect(h,raw))return null;const p=heap.bytes(raw,16,8);world.clientToScreen(h,p);const d=new DataView(raw.buffer,raw.byteOffset,24);return{rect:[0,4,8,12].map(o=>d.getInt32(o,true)),client:[d.getInt32(16,true),d.getInt32(20,true)]};}finally{heap.releaseStackStorage(raw);}}"""
-# Mouse events reaching the document while a caption is dragged: the game's input reads mousedown, mouseup
-# and mousemove (none may arrive), and a click may only land on the captured caption itself. Also the focus.
-WATCH = """()=>{window.captionDragMice=[];if(!window.captionDragWatch){window.captionDragWatch=true;for(const t of ['mousedown','mouseup','mousemove','click'])document.addEventListener(t,e=>{if(t!=='click'||!e.target.closest?.('.nd-caption'))window.captionDragMice.push(t+':'+(e.target.className||e.target.tagName));},true);}window.captionDragFocus=document.activeElement;return true;}"""
+# Mouse events while a caption is dragged: no mousedown or mouseup at all (the game's input reads them on the
+# page), no mousemove while the button is down, no click outside the window; and the focused element.
+WATCH = """s=>{window.captionDragMice=[];window.captionDragWindow=s;if(!window.captionDragWatch){window.captionDragWatch=true;document.addEventListener('pointerdown',()=>{window.captionDragDown=true;},true);document.addEventListener('pointerup',()=>{window.captionDragDown=false;},true);for(const t of ['mousedown','mouseup','mousemove','click'])document.addEventListener(t,e=>{if(t==='mousemove'&&!window.captionDragDown||t==='click'&&e.target.closest?.(window.captionDragWindow))return;window.captionDragMice.push(t+':'+(e.target.className||e.target.tagName));},true);}window.captionDragFocus=document.activeElement;return true;}"""
 SEEN = "()=>({mice:window.captionDragMice,focusKept:document.activeElement===window.captionDragFocus})"
 
 
@@ -81,7 +83,7 @@ def check_window(page, selector, caption, name, native_dialog=False, close=None)
         page.mouse.move(b['x'] - 80, b['y'] + 60, steps=4); page.mouse.up(); page.wait_for_timeout(300)
         assert page.evaluate(BOX, selector)['box'] == start_box['box'], (name, 'close button press moved the window')
         assert page.locator(selector).is_visible(), (name, 'a press released off the close button does not close')
-    page.evaluate(WATCH)
+    page.evaluate(WATCH, selector)
     drag(page, caption, 60, 40)
     moved = settle(page, selector, start_box, lambda n: near(n['box'][0], start_box['box'][0] + 60) and near(n['box'][1], start_box['box'][1] + 40))
     out['moved'] = [moved['box'][0] - start_box['box'][0], moved['box'][1] - start_box['box'][1]]
@@ -175,22 +177,54 @@ def run(browser, origin, runtime):
 
 
 def run_intro(browser, origin, runtime):
-    """The first Intro page has no caption (no WS_CAPTION in its template): it does not move."""
+    """The first Intro page (dialog 2006) has a caption without a close button: it moves like the others."""
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
-        intro = page.locator('[data-native-dialog-id]').first
-        intro.wait_for(state='visible', timeout=240000); page.wait_for_timeout(500)
-        selector = f'[data-native-dialog-id="{intro.get_attribute("data-native-dialog-id")}"]'
+        page.get_by_role('button', name='Run', exact=True).click()
+        selector = '[data-native-dialog-id="2006"]'
+        page.locator(selector).wait_for(state='visible', timeout=300000); page.wait_for_timeout(500)
+        assert page.locator(selector + ' .nd-close').count() == 0, 'the Intro page has no close button'
+        out = check_window(page, selector, page.locator(selector + ' > .nd-caption'), f'intro-{runtime}')
+        assert not errors, errors
+        return out
+    finally:
+        context.close()
+
+
+# The page centre of an Adoption Center button rectangle (Adoption area +3c60 + 16 * index).
+ADOPTION_BUTTON = """(R,C,G,i)=>{const {world,heap,windows}=R.owners,a=world.global66aacc,s=world.getShlGlobals(),b=heap.bytes(a,0x3c60+i*16,16),d=new DataView(b.buffer,b.byteOffset,16),c=windows.clientElement(s.field540),r=c.getBoundingClientRect();return{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/c.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/c.clientHeight};}"""
+
+
+def run_name(browser, origin, runtime):
+    """Name Your Pet (dialog 163) has no caption: a press at its top edge and a drag move nothing."""
+    context = browser.new_context(viewport={'width': 1200, 'height': 900})
+    try:
+        page, errors, poll, tick = start(context, origin, runtime)
+
+        def button(index):
+            point = native(page, ADOPTION_BUTTON, index)
+            page.mouse.move(point['x'], point['y']); page.mouse.down()
+            poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 2)
+            page.mouse.up()
+        free = native(page, "R=>{const s=R.owners.world.global66aacc.execution;return[0,1].find(i=>s['field'+(0x3cf0+i*16).toString(16)]===null)??-1;}")
+        assert free >= 0, 'No free Adoption Center slot for Pick A Pet'
+        button(free)  # Pick A Pet, then Alley Cat from the breed menu
+        popup = page.locator('[data-native-popup="true"]'); popup.wait_for(state='visible', timeout=60000)
+        popup.locator('[data-command-id]', has_text='Alley Cat').first.click()
+        poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 40)
+        button(2)  # Adopt Now
+        selector = '[data-native-dialog-id="163"]'
+        page.locator(selector).wait_for(state='visible', timeout=120000); page.wait_for_timeout(500)
+        assert page.locator(selector + ' .nd-caption').count() == 0, 'Name Your Pet has no caption'
         before = page.evaluate(BOX, selector)
-        assert page.locator(selector + ' .nd-caption').count() == 0, 'the Intro page has no caption'
-        b = intro.bounding_box(); page.mouse.move(b['x'] + 40, b['y'] + 4); page.mouse.down()
-        page.mouse.move(b['x'] + 140, b['y'] + 84, steps=5); page.mouse.up(); page.wait_for_timeout(500)
+        b = page.locator(selector).bounding_box(); page.mouse.move(b['x'] + 40, b['y'] + 2); page.mouse.down()
+        page.mouse.move(b['x'] + 140, b['y'] + 82, steps=5); page.mouse.up(); page.wait_for_timeout(500)
         after = page.evaluate(BOX, selector)
         assert after['box'] == before['box'] and after['layout'] == before['layout'], (before, after)
+        page.screenshot(path=str(OUT / f'name-{runtime}.png'))
         assert not errors, errors
         return {'dialog': selector, 'box': after['box']}
     finally:
@@ -218,6 +252,7 @@ def main():
             try:
                 out = run(browser, f'http://127.0.0.1:{servers[0].server_port}', args.runtime)
                 out['intro'] = run_intro(browser, f'http://127.0.0.1:{servers[1].server_port}', args.runtime)
+                out['name'] = run_name(browser, f'http://127.0.0.1:{servers[0].server_port}', args.runtime)
                 (OUT / f'browser-{args.runtime}.json').write_text(json.dumps(out, indent=2), encoding='utf-8')
                 print(json.dumps(out), flush=True)
             finally:

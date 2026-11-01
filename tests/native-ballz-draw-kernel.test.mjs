@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeRuntimeMemory,nativeRuntimeMemoryFor} from '../web/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {createNativeWorldRendererSurfaces} from '../web/native-world-renderer-surfaces.js';
 import {createNativeScreenSurface} from '../web/native-screen-surface.js';
@@ -11,6 +11,7 @@ import {prepareNativeBallzStorage,nativeBallzFrameStorage} from '../web/native-b
 import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../web/native-texture-ownership.js';
 import {createNativeTextureImages,createNativeTextureDataStorage} from '../web/native-texture-images.js';
 import {createNativeRawMemory} from '../web/native-raw-memory.js';
+import {readFileSync} from 'node:fs';
 
 // The Ballz drawing kernel (native-ballz-draw-kernel.js) must equal the
 // checked drawing code it bypasses. Each case draws one seeded Ballz twice on
@@ -22,13 +23,18 @@ import {createNativeRawMemory} from '../web/native-raw-memory.js';
 // injected at the shell, texture lock and stack-provider calls: storage
 // freed, automatic frames released, heap methods replaced and the model's
 // backing moved.
+// The coordinator over the kernel before the typed-array push (Ballz drawing)
+// (native-ballz-draw-kernel-typed-push-reference.js), every other module current.
+const web=new URL('../web/',import.meta.url).href,reference=new URL('./native-ballz-draw-kernel-typed-push-reference.js',import.meta.url).href;
+const {createNativeBallzDrawing:createReferenceBallzDrawing}=await import('data:text/javascript;base64,'+Buffer.from(readFileSync(new URL('../web/native-ballz-drawing.js',import.meta.url),'utf8')
+ .replace(/from '\.\/([^']+)'/g,(_,file)=>`from '${file==='native-ballz-draw-kernel.js'?reference:web+file}'`)).toString('base64'));
 function generator(seed){return ()=>{seed=(seed+0x6d2b79f5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296;};}
 const int=(random,low,high)=>low+Math.floor(random()*(high-low+1));
 const W=96,H=80,BALLS=12,LINES=8;
 function fixture(mode){
  const random=generator(0x5eed),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),platform=createBrowserSurfacePlatform(heap);
  const alloc=n=>heap.hostServices.allocateNativePetConstruction(n),info=alloc(1064);info.fill(0);const header=new DataView(info.buffer,info.byteOffset,info.length);header.setUint32(0,40,true);header.setUint16(12,1,true);
- const stacks=[],calls=[],f={heap,alloc,stacks,calls,inject:null,at:null};
+ const stacks=[],calls=[],f={heap,alloc,stacks,calls,inject:null,at:null,mode,shared:null};
  const world={...heap.hostServices,...platform.hostServices,global662cb0:info,global6626b4:platform.createDisplayContext(),getShlGlobals:()=>null};
  for(const name of ['BallzDrawing','BallzLineDrawing','SurfaceLine','BallzPen','BallzPaint','BallzWhiskers','WhiskerLine','BallzIris','BallzClip','BallzDrawOrder','FilledCircle','ThinCircle','ThickCircle','ClippedCircle','CircleTexture','HighlightCircle','SurfaceBlit'])
   world[`getNative${name}StackBytes`]=n=>{const raw=new Uint8Array(n).fill(0xa5);stacks.push(raw);if(f.at==='stack'&&stacks.length===f.nth)f.fire();return raw;};
@@ -50,7 +56,7 @@ function fixture(mode){
  world.invokeNativeBallzDrawingVirtual=(actor,value,table,slot,destination,part)=>{calls.push(['virtual',table.address,slot,part]);};
  if(mode==='checked'){const bytes=heap.bytes;heap.bytes=(...args)=>bytes(...args);}
  f.fire=()=>{const fault=f.inject;f.inject=null;fault?.(f);};
- Object.assign(f,{world,s,pixels,surface:s,api:createNativeBallzDrawing(world),methods:{bytes:heap.bytes,readPointer:heap.readPointer,writePointer:heap.writePointer},images:createNativeTextureImages(world),raw:createNativeRawMemory(world)});
+ Object.assign(f,{world,s,pixels,surface:s,api:(mode==='reference'?createReferenceBallzDrawing:createNativeBallzDrawing)(world),methods:{bytes:heap.bytes,readPointer:heap.readPointer,writePointer:heap.writePointer},images:createNativeTextureImages(world),raw:createNativeRawMemory(world)});
  return f;
 }
 const record=(f,n,at=0,size=n)=>{const raw=f.alloc(size);raw.fill(0);return createNativeHeapRecordViews(f.heap,raw).record(at,n);};
@@ -125,8 +131,11 @@ const faults={
  bytes:f=>{const bytes=f.heap.bytes;f.heap.bytes=(...args)=>bytes(...args);},readPointer:f=>{const read=f.heap.readPointer;f.heap.readPointer=(...args)=>read(...args);},
  writePointer:f=>{const write=f.heap.writePointer;f.heap.writePointer=(...args)=>write(...args);},
  // Automatic frames released early: the previous one (a line's, under its
- // surface line) or the coordinator's.
- release:f=>{try{f.heap.releaseStackStorage(f.stacks.at(-2));}catch{}},releaseDraw:f=>{try{f.heap.releaseStackStorage(f.stacks[0]);}catch{}},
+ // surface line) or the coordinator's. The kernel keeps a frame nothing else
+ // reaches as the provider's own bytes, which no callback can release, so
+ // both runs release the previous frame only where the kernel run had
+ // registered it (one passed to checked code or a hook).
+ release:f=>{const raw=f.stacks.at(-2);if(f.mode==='kernel')f.shared.release=raw!==undefined&&nativeRuntimeMemoryFor(raw)!==null;if(f.shared.release)try{f.heap.releaseStackStorage(raw);}catch{}},releaseDraw:f=>{try{f.heap.releaseStackStorage(f.stacks[0]);}catch{}},
 };
 function run(f){
  const {heap}=f,live=v=>{try{return [...heap.bytes(v)];}catch(error){return error.message;}};
@@ -137,12 +146,13 @@ function run(f){
  return {outcome,pixels:[...f.pixels],ballz:live(f.ballz),model:(()=>{try{return live(heap.owner(f.model));}catch(error){return error.message;}})(),frame:live(f.frame),points:live(f.points),state:live(f.state),textures,paints:f.paints.map(live),
   stacks:f.stacks.map(raw=>[...raw]),frames:heap.stackDiagnostics(),heap:heap.diagnostics(),draws:f.draws(),calls:f.calls,scan:f.world.global665620,rows:live(f.world.global663488)};
 }
-function compare(name,cases,places){
- const random=generator(name.length*7919),names=Object.keys(faults),pair=['kernel','checked'].map(mode=>fixture(mode));let drawn=0;
+function compare(name,cases,places,modes=['kernel','checked']){
+ const random=generator(name.length*7919),names=Object.keys(faults),pair=modes.map(mode=>fixture(mode));let drawn=0;
  for(let n=0;n<cases;n++){
   // Every fault meets every injection place; a quarter of the cases have none.
   const seed=int(random,1,1e9),fault=n<cases/4?'none':names[n%names.length],at=places[Math.floor(n/names.length)%places.length],nth=int(random,1,12);
-  const states=pair.map(f=>{f.at=null;f.inject=null;f.nullLock=false;scene(f,generator(seed));f.at=fault==='none'?null:at;f.nth=nth;f.shells=0;f.locks=0;f.inject=faults[fault];return run(f);});
+  const shared={};
+  const states=pair.map(f=>{f.shared=shared;f.at=null;f.inject=null;f.nullLock=false;scene(f,generator(seed));f.at=fault==='none'?null:at;f.nth=nth;f.shells=0;f.locks=0;f.inject=faults[fault];return run(f);});
   assert.deepEqual(states[0],states[1],`${name} case ${n} (${fault} at ${at} ${nth})`);
   if(!states[0].outcome.error)drawn++;
  }
@@ -150,4 +160,11 @@ function compare(name,cases,places){
 }
 test('Ballz draws through the kernel equal the checked drawing code, including faults at shell, lock and stack calls',()=>{
  compare('ballz kernel',400,['shell','lock','stack']);
+});
+// Typed-array push (Ballz drawing): kernel frames stay the provider's bytes, spans are
+// kept with their values, base-allocation views are the allocation's own and
+// the line output record over a kernel frame is made where it is passed. The
+// whole draw must equal the former kernel's, faults included.
+test('Ballz draws through the kernel equal the former kernel, including faults at shell, lock and stack calls',()=>{
+ compare('ballz kernel typed push',400,['shell','lock','stack'],['kernel','reference']);
 });

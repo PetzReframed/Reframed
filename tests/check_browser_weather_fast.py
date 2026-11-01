@@ -9,9 +9,14 @@ particle wakes (none parked) and the game keeps running; after a reload it is
 still off and nothing parks; checked again it is stored as true and the
 particles park again. Go To then visits the Back Yard, Beach, Snow Scene and
 South Seas (256 or 320 particles each) and the Family Room (none): in each
-scene every idle particle parks, and no page error occurs. The page runs in its
+scene every idle particle parks. Then, with real mouse input, the Case is
+lifted and dropped in the Beach and a starter toy is dropped and another thrown
+in the Adoption Center: the updates per second over the 4 s after each release
+stay at least half the idle rate measured just before (each falls with Alpo
+physics, which once sent scene order down its live path over every sprite), and
+no page error occurs. The page runs in its
 default worker runtime; --runtime main pins the main-thread runtime."""
-import argparse, json, threading, time
+import argparse, json, sys, threading, time
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
@@ -72,6 +77,49 @@ def go(page, tick, dest):
     page.mouse.move(1150, 880)
 
 
+# The Case's handle (+3bb0), and a physical starter toy (+3669) not held and not the one flung before, as page points.
+CASE = """(R,C,G)=>{const {world,heap,windows}=R.owners,a=G.__flung=world.global66ab54,b=heap.bytes(a),d=new DataView(b.buffer,b.byteOffset,b.length),c=windows.clientElement(world.getShlGlobals().field540),r=c.getBoundingClientRect();
+ const h=[0,4,8,12].map(o=>d.getInt32(0x3bb0+o,true));return{x:r.left+(h[0]+h[2])/2*r.width/c.clientWidth,y:r.top+(h[1]+h[3])/2*r.height/c.clientHeight,mode:d.getInt32(0x3c10,true),held:a.execution.field3c38!==null};}"""
+TOY = """(R,C,G)=>{const {world,heap,windows}=R.owners,area=world.global66a820,c=windows.clientElement(world.getShlGlobals().field540),r=c.getBoundingClientRect();
+ for(let i=area.field114-1;i>=0;i--){const a=heap.readPointer(area.field110,i*4);if(!a)continue;const b=heap.bytes(a);if(b.length<0x3c84||b[0x3669]!==1||a.execution.field3c38!==null||a===G.__flung)continue;const d=new DataView(b.buffer,b.byteOffset,b.length),q=[0x140,0x144,0x148,0x14c].map(o=>d.getInt32(o,true));
+  if(q[2]-q[0]<8||q[3]-q[1]<8||q[1]<60)continue;G.__flung=a;return{x:r.left+(q[0]+q[2])/2*r.width/c.clientWidth,y:r.top+(q[1]+q[3])/2*r.height/c.clientHeight,table:(a.execution.field0?.rva??a.execution.field0?.address??0).toString(16)};}return null;}"""
+
+
+# The flung sprite's Alpo physics mode (+3c10: 0 in the air, 3 landing) and rectangle bottom.
+FLUNG = "(R,C,G)=>{const b=R.owners.heap.bytes(G.__flung),d=new DataView(b.buffer,b.byteOffset,b.length);return[d.getInt32(0x3c10,true),d.getInt32(0x14c,true)];}"
+
+
+def rate(page, tick, ms):
+    t0, k0 = time.monotonic(), tick()
+    low, seen = native(page, STATE)['parked'], []
+    while time.monotonic() - t0 < ms / 1000:
+        page.wait_for_timeout(250); low = min(low, native(page, STATE)['parked']); seen.append(native(page, FLUNG))
+    return round((tick() - k0) / (time.monotonic() - t0), 1), low, seen
+
+
+def fling(page, tick, point, rise, throw):
+    """Real input: press on the point, lift it by rise pixels, release (moving fast when thrown)."""
+    page.mouse.move(point['x'], point['y']); page.mouse.down(); k = tick()
+    while tick() < k + 3: page.wait_for_timeout(30)
+    for step in range(1, 7):
+        page.mouse.move(point['x'] + step * 4, point['y'] - rise * step / 6)
+        if not throw or step < 4:
+            k = tick()
+            while tick() < k + 1: page.wait_for_timeout(20)
+    page.mouse.up(); page.mouse.move(1150, 880)
+
+
+def airborne(page, tick, name, point, rise, throw):
+    """Updates per second with nothing moving, then over the 4 s after the release."""
+    idle, _, before = rate(page, tick, 3000)
+    fling(page, tick, point, rise, throw)
+    after, low, seen = rate(page, tick, 4000)
+    result = {'what': name, 'idleTps': idle, 'afterReleaseTps': after, 'lowestParked': low,
+              'modes': sorted({m for m, _ in seen}), 'bottoms': [before[-1][1], min(b for _, b in seen), seen[-1][1]]}
+    print(json.dumps(result), file=sys.stderr, flush=True)
+    return result
+
+
 def switch(page, poll, on):
     open_general(page)
     extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)
@@ -114,6 +162,23 @@ def run(browser, origin, runtime):
             while tick() < t + 15: dismiss(page); page.wait_for_timeout(100)
             out['scenes'][dest] = settled(page, True)
         assert [out['scenes'][s]['all'] for s in ('Back Yard', 'Beach', 'Snow Scene', 'South Seas', 'Family Room')] == [320, 256, 320, 256, 0], out
+        # Things in the air (owner report): the Case lifted and dropped in the Beach,
+        # a starter toy dropped and one thrown in the Adoption Center. Each falls with
+        # Alpo physics (modes 0/3), which once sent scene order (4c1ce0) down its
+        # live path over all 400 sprites; the update rate must stay near the idle one.
+        out['airborne'] = []
+        go(page, tick, 'Beach'); settled(page, True)
+        # The first lift brings the Case up from the bottom edge, where it stays; the second drops it.
+        out['airborne'].append(airborne(page, tick, 'Case moved up (Beach)', native(page, CASE), 220, False))
+        out['airborne'].append(airborne(page, tick, 'Case lifted and dropped (Beach)', native(page, CASE), 220, False))
+        go(page, tick, 'Adoption Center'); settled(page, True)
+        for name, throw in (('toy dropped (Adoption Center)', False), ('toy thrown (Adoption Center)', True)):
+            toy = native(page, TOY); assert toy, 'a physical starter toy'
+            out['airborne'].append(airborne(page, tick, name, toy, 200, throw))
+            settled(page, True)
+        for a in out['airborne']:
+            assert a['afterReleaseTps'] >= 0.5 * a['idleTps'], out['airborne']
+            assert a['bottoms'][1] < a['bottoms'][0] or set(a['modes']) & {0, 3}, ('it was lifted', a)
         assert not errors, errors
         return out
     finally:

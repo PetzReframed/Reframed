@@ -69,3 +69,9 @@ test('pair cheats refuse pairs the original courtship and Mate never accept, bef
  const none=createBrowserCheatPets(f.world,{pets:{descriptorRows:()=>f.descriptors},manager:f.manager});await assert.rejects(none.apply({action:'make-pregnant',petId:id,partnerId:female.id()}),/pet storage/);
  assert.equal(drives,0);assert.deepEqual(Uint8Array.from(f.heap.bytes(female.info)),before);
 });
+test('grow up names the species stage: kitten for a cat, puppy for a dog',()=>{
+ const f=fixture(),dog=addPet(f,{id:3001,name:'Rex',female:false,age:12,table:0x5b92d8});f.values[8].field4=7;
+ const rows=f.api.snapshot(),cat=rows.find(r=>r.name==='Pouncer'),pup=rows.find(r=>r.name==='Rex');
+ assert.deepEqual([cat.species,cat.stage,cat.growUp.map(t=>t.stage)],['cat','Infant',['Kitten','Adult']]);assert.deepEqual([pup.species,pup.stage,pup.growUp.map(t=>t.stage)],['dog','Puppy',['Adult']]);
+ assert.match(f.api.apply({action:'grow-up',petId:cat.id,value:12}),/now a kitten \(growth 12\)/);assert.equal(f.values[8].field4,12);assert.equal(dog.values[8].field4,12);
+});

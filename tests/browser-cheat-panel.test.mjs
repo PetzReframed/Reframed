@@ -56,3 +56,11 @@ test('PETZ_UI_HIDDEN leaves an action out and PETZ_UI_DISABLED keeps it disabled
  assert.equal(f.button('Make pregnant'),undefined);assert.equal(f.button('Set results'),undefined);assert.equal(f.button('Love').disabled,true);assert.equal(f.button('Heal pet').disabled,true);assert.equal(f.button('Satisfy needs').disabled,false);
  f.button('Love').fire('click');await settle();assert.deepEqual(f.calls,[]);f.api.dispose();
 });
+test('Grow up offers the later stages of the selected pet and refuses an adult',async()=>{
+ const kitten=row('k','Kit',true,{age:0,adult:false,dependent:true,canSetAge:false,stage:'Newborn',mother:'Jeep',growUp:[{value:6,stage:'Infant'},{value:12,stage:'Kitten'}]});
+ const f=fixture([row('a','Pouncer',false,{stage:'Adult',growUp:[]}),kitten]);await f.api.open('cheat');
+ f.choose('Pet','a');assert.deepEqual(f.input('Grow up to').children.map(o=>o.textContent),['Already an adult']);assert.equal(f.button('Grow up').disabled,true);
+ f.choose('Pet','k');assert.deepEqual(f.input('Grow up to').children.map(o=>[o.value,o.textContent]),[['6','Infant (growth 6)'],['12','Kitten (growth 12, independent)']]);assert.equal(f.button('Set age').disabled,true,'Set age refuses a dependent');
+ f.choose('Grow up to','12');assert.equal(f.button('Grow up').disabled,false);f.button('Grow up').fire('click');await settle();assert.deepEqual(f.calls,[{action:'grow-up',petId:'k',value:12}]);f.api.dispose();
+ const hidden=fixture([kitten],{hidden:[key('grow_up')]});await hidden.api.open('cheat');assert.equal(hidden.button('Grow up'),undefined);hidden.api.dispose();
+});

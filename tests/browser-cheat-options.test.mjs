@@ -46,3 +46,8 @@ test('every cheat action has its own control key and exact arguments; a disabled
  for(const request of [{action:'set-need',petId:'p',need:1},{action:'set-need',petId:'p',need:1,value:5,trait:1},{action:'love',petId:'p'},{action:'love',petId:'p',partnerId:''},{action:'speed-up-pregnancy',petId:'p',seconds:'1'},{action:'spay',petId:'p',value:1}])assert.throws(()=>api.apply(request),TypeError);
  const before=f.calls.length;await assert.rejects(api.apply({action:'love',petId:'p',partnerId:'q'}),/disabled/);assert.equal(f.calls.filter(Array.isArray).length,9);assert.ok(f.calls.length>before,'refused inside the exclusive boundary');
 });
+test('Grow up has its own control key and takes exactly a whole-number growth value',async()=>{
+ assert.equal(browserCheatControlKey('grow-up'),'menu.options.cheat_options.grow_up');
+ const f=fixture();await f.api.apply({action:'grow-up',petId:'p',value:12});assert.deepEqual(f.calls.filter(Array.isArray).map(([,r])=>r),[{action:'grow-up',petId:'p',value:12}]);
+ for(const request of [{action:'grow-up',petId:'p'},{action:'grow-up',petId:'p',value:'12'},{action:'grow-up',petId:'p',value:1.5},{action:'grow-up',petId:'p',value:12,need:1}])assert.throws(()=>f.api.apply(request),TypeError);
+});

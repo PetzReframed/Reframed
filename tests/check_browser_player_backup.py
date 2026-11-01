@@ -9,8 +9,9 @@ and a rejected archive changes nothing.
 Page part, in the default worker runtime or with --runtime main:
 1. A fresh profile starts with PETZ_SKIP_PREGAME, imports the saved test male
    cat (a read-only copy) through the page, saves a playscene in the original
-   Editor and presses Back up. The downloaded ZIP must hold the cat's exact
-   installed bytes and the playscene's exact saved bytes.
+   Editor and presses Back up. The downloaded ZIP, read with Python's zipfile,
+   must hold backup.json, Pets/<the cat's file name> with its exact installed
+   bytes and Playscenes/<name>.env with the playscene's exact saved bytes.
 2. A second fresh profile starts the game: Restore is disabled while it runs.
    After Close game, Restore adds both items; a second Restore keeps them.
    After a reload the native filesystem holds the cat's exact bytes, Go To >
@@ -44,7 +45,7 @@ STORES="""async()=>{const [{openBrowserNativePetStorage},{openBrowserNativePlays
 NATIVE_FILE="""(R,C,G,path)=>{const{world}=R.owners,z=s=>Uint8Array.from(s+'\\0',c=>c.charCodeAt(0)),input=world.constructNativePetSaveFileInput(z(path),0xa1,world.getNativePetSaveFileOpenProtection(),1);if(input.fileDescriptor===-1){world.destroyNativePetSaveFileInput(input);return null;}const bytes=Array.from(input.copyOriginal());world.closeNativePetSaveFileInput(input);world.destroyNativePetSaveFileInput(input);return bytes;}"""
 
 STORAGE=r"""async petBytes=>{
- const [{openBrowserNativePetStorage},{openBrowserNativePlaysceneStorage},{exportBrowserPlayerBackup,restoreBrowserPlayerBackup},{decodeFileBackup,encodeFileBackup}]=await Promise.all(['/browser-native-pet-storage.js','/browser-native-playscene-storage.js','/browser-player-backup.js','/browser-file-backup.js'].map(m=>import(m)));
+ const [{openBrowserNativePetStorage},{openBrowserNativePlaysceneStorage},{exportBrowserPlayerBackup,restoreBrowserPlayerBackup},{decodeBackupArchive,encodeBackupArchive}]=await Promise.all(['/browser-native-pet-storage.js','/browser-native-playscene-storage.js','/browser-player-backup.js','/browser-file-backup.js'].map(m=>import(m)));
  const id=crypto.randomUUID(),check=(v,n)=>{if(!v)throw Error(n);},equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),cat=Uint8Array.from(petBytes);
  const sig='Playscene Editor (c) 2002 Ubi Soft Inc.',scene=tail=>{const b=new Uint8Array(8+sig.length+tail.length),d=new DataView(b.buffer);b.set([0,0,0,5]);d.setInt32(4,sig.length,true);for(let i=0;i<sig.length;i++)b[8+i]=sig.charCodeAt(i);b.set(tail,8+sig.length);return b;};
  const open=async suffix=>({pets:await openBrowserNativePetStorage({name:'player-backup-pets-'+id+suffix}),playscenes:await openBrowserNativePlaysceneStorage({name:'player-backup-scenes-'+id+suffix})});
@@ -56,9 +57,12 @@ STORAGE=r"""async petBytes=>{
  await source.pets.move({source:'C:\\Petz\\Adopted Petz\\\x80 Cat.pet',target:'C:\\Petz\\RunAway Petz\\\x80 Cat.pet',expectedId:adopted.id});
  await source.playscenes.commit({name:'Garden.env',bytes:scene([1,2,3]),stat:{ctime:100,mtime:202},expectedId:null});
  await source.playscenes.commit({name:'Park.env',bytes:scene([4]),stat:{ctime:5,mtime:6},expectedId:null});
- const before=await list(source),backup=await exportBrowserPlayerBackup(source),{manifest,files}=await decodeFileBackup(backup.file);
+ const before=await list(source),backup=await exportBrowserPlayerBackup(source),{manifest,members}=await decodeBackupArchive(backup.file,'backup.json',/^/);
  check(before.pets.map(f=>f.path).join()==='C:\\Petz\\Adopted Petz\\Backup Cat.pet,C:\\Petz\\RunAway Petz\\\x80 Cat.pet','source pets '+JSON.stringify(before.pets.map(f=>f.path)));
- check(backup.pets===2&&backup.playscenes===2&&files.size===3&&manifest.pets[1].path==='RunAway Petz\\\u20ac Cat.pet','manifest '+JSON.stringify(manifest));
+ check(backup.pets===2&&backup.playscenes===2&&manifest.pets[1].path==='RunAway Petz\\\u20ac Cat.pet','manifest '+JSON.stringify(manifest));
+ // Each pet and playscene is its own named member holding its exact stored bytes.
+ const names=['Pets/Backup Cat.pet','Pets/RunAway Petz/€ Cat.pet','Playscenes/Garden.env','Playscenes/Park.env'];
+ check([...members.keys()].join('|')===names.join('|')&&[...before.pets,...before.playscenes].every((f,i)=>equal(members.get(names[i]),f.bytes)),'members '+JSON.stringify([...members.keys()]));
  const target=await open('-restore');check(JSON.stringify(await restoreBrowserPlayerBackup({...target,file:backup.file}))===JSON.stringify({pets:{imported:2,duplicates:0,kept:0,total:2},playscenes:{imported:2,duplicates:0,kept:0,total:2}}),'restore into empty stores');
  for(const s of Object.values(target))s.close();const reopened=await open('-restore'),after=await list(reopened);
  check(same(after.pets,before.pets)&&same(after.playscenes,before.playscenes),'reopened exact bytes, folders, order and times');
@@ -70,12 +74,12 @@ STORAGE=r"""async petBytes=>{
  check(equal((await reopened.playscenes.loadFiles())[0].bytes,scene([7])),'kept playscene bytes unchanged');
  // A rejected archive changes nothing: a bad playscene section stops the valid pets too.
  const empty=await open('-empty'),bad=scene([9]);bad[10]^=1;const badId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bad)),x=>x.toString(16).padStart(2,'0')).join('');
- const broken=encodeFileBackup({...manifest,playscenes:[{id:badId,path:'Resource\\Area\\Bad.env',size:bad.length,ctime:1,mtime:1}]},[...[...files].filter(([fid])=>manifest.pets.some(p=>p.id===fid)).map(([fid,bytes])=>({id:fid,bytes})),{id:badId,bytes:bad}]);
+ const broken=new File([encodeBackupArchive('backup.json',{...manifest,playscenes:[{id:badId,path:'Resource\\Area\\Bad.env',size:bad.length,ctime:1,mtime:1}]},{[names[0]]:members.get(names[0]),[names[1]]:members.get(names[1]),'Playscenes/Bad.env':bad})],'broken.zip');
  let message=null;try{await restoreBrowserPlayerBackup({...empty,file:broken});}catch(e){message=e.message;}check(message?.includes('Editor playscene'),'rejected '+message);
  const untouched=await list(empty);check(!untouched.pets.length&&!untouched.playscenes.length,'rejected restore changes nothing');
  for(const s of[source,reopened,empty])for(const store of Object.values(s))store.close();
  for(const suffix of['','-restore','-empty'])for(const db of['player-backup-pets-'+id+suffix,'player-backup-pets-'+id+suffix+'.blobs','player-backup-scenes-'+id+suffix])indexedDB.deleteDatabase(db);
- return{roundTrip:true,folders:before.pets.map(f=>f.path),archiveMembers:files.size,reexportIdentical:true,duplicates:true,kept:true,rejectedUnchanged:message};
+ return{roundTrip:true,folders:before.pets.map(f=>f.path),archiveMembers:[...members.keys()],reexportIdentical:true,duplicates:true,kept:true,rejectedUnchanged:message};
 }"""
 
 
@@ -104,7 +108,7 @@ def restore(page,data):
 
 def archive(data):
  with zipfile.ZipFile(io.BytesIO(data)) as z:
-  manifest=json.loads(z.read('manifest.json'));return manifest,{name[6:]:z.read(name) for name in z.namelist() if name.startswith('files/')}
+  return json.loads(z.read('backup.json')),{name:z.read(name) for name in z.namelist()}
 
 
 def save_playscene(page,poll):
@@ -154,8 +158,9 @@ def page_check(browser,origin,idle_origin,runtime):
   name,data=back_up(page);out['backupStatus']=wait_status(page,'Backed up')
   assert name=='petz-player-backup.zip' and out['backupStatus'].startswith('Backed up 1 pet and 1 playscene.'),out
   manifest,files=archive(data);out['manifest']=manifest
-  assert [p['path'] for p in manifest['pets']]==['Adopted Petz\\'+SAVED_PET.name] and files[manifest['pets'][0]['id']]==cat,manifest
-  assert [p['path'] for p in manifest['playscenes']]==['Resource\\Area\\'+NAME+'.env'] and list(files[manifest['playscenes'][0]['id']])==saved,manifest
+  out['members']=list(files);assert out['members']==['backup.json','Pets/'+SAVED_PET.name,'Playscenes/'+NAME+'.env'],out['members']
+  assert files['Pets/'+SAVED_PET.name]==cat and list(files['Playscenes/'+NAME+'.env'])==saved,'members hold the exact stored bytes'
+  assert [p['path'] for p in manifest['pets']]==['Adopted Petz\\'+SAVED_PET.name] and [p['path'] for p in manifest['playscenes']]==['Resource\\Area\\'+NAME+'.env'],manifest
   assert not errors,errors
  finally:context.close()
  (LOGS/f'player-backup-{runtime}.zip').write_bytes(data)

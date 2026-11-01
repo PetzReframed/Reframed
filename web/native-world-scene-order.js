@@ -2,7 +2,7 @@ import { createNativeWorldFrameOutput } from './native-world-frame-output.js';
 import { createNativeHeapRecordViews, nativeActorStorageExecution, nativeHeapRecordHasDirectFields } from './native-actor-storage.js';
 import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots, nativeByteDataView } from './native-runtime-memory.js';
 import { createNativeFramePointVirtuals, isNativeFrameRectangleTable } from './native-frame-point-virtuals.js';
-import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
+import {createNativeAlpoPhysicsArea,isNativeAlpoPhysicsAreaTable} from './native-alpo-physics-area.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 
 //4c1ce0 sorts a Host's sprite vector; it does not resolve physical collisions.
@@ -83,6 +83,11 @@ export function createNativeWorldSceneOrder(world) {
     const count = vector.field4;
     if (count < 2 || !['number','boolean'].includes(typeof force) || world.invokeNativeWorldSceneOrderVirtual !== undefined) return false;
     const rows = [], dormancy = world.nativeWeatherDormancy;
+    // A sprite in modes 0/3 (in the air or landing) adds 4a9980's ground offset:
+    // the Area's lowest horizon (+c0) under its rectangle, which reads only the
+    // rectangle, +3c0c, the shell's screen and the SurfaceMap, so one read per
+    // row gives what every comparison would (a callback Area keeps the live path).
+    let groundKnown;
     //420c10 returns member+140;4a9980 returns zero without an Area call for
     //modes other than0/3. With direct native scalar fields these comparisons
     //have no writes/callbacks. Unknown receivers and custom aliases stay live.
@@ -96,8 +101,14 @@ export function createNativeWorldSceneOrder(world) {
             !nativeHeapRecordHasDirectFields(s, ['field140','field144','field148','field14c','field3b6c','flag3b78','field3c10'], true)) return false;
         const table = s.field0;
         if (!Object.isFrozen(table) || !accessorFreeFrozen(table) || !isNativeFrameRectangleTable(table)) return false;
-        const mode = s.field3c10; if (mode === 0 || mode === 3) return false;
-        rows.push({actor, left:s.field140, top:s.field144, right:s.field148, bottom:s.field14c, dirty:s.flag3b78, depth:(s.field14c+s.field3b6c)|0});
+        const mode = s.field3c10;
+        let ground = 0;
+        if (mode === 0 || mode === 3) {
+          if (groundKnown === undefined) { const scene = world.global66a820, table = nil(scene) ? null : scene.field0; groundKnown = table !== null && (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib || isNativeAlpoPhysicsAreaTable(table)); }
+          if (!groundKnown) return false;
+          ground = groundOffset(actor);
+        }
+        rows.push({actor, left:s.field140, top:s.field144, right:s.field148, bottom:s.field14c, dirty:s.flag3b78, depth:((s.field14c+ground)+s.field3b6c)|0});
       }
     } catch { return false; } //diagnostics occur at their original live access
     const forced = (Number(force) & 255) !== 0;
@@ -179,7 +190,7 @@ export function createNativeWorldSceneOrder(world) {
         for (; count < vector.field4; count++) {
           put(scene.field110, count, at(vector.field0, count));
           if (dormancy !== undefined && dormancy.parked(at(scene.field110, count))) { dormancy.place(at(scene.field110, count), count); continue; }
-          sort(state(at(scene.field110, count)).field3430, 0);
+          if (dormancy === undefined || !dormancy.hostless(at(scene.field110, count))) sort(state(at(scene.field110, count)).field3430, 0);
           state(at(scene.field110, count)).field3b74 = count;
           state(at(scene.field110, count)).flag3b78 = 0;
         }

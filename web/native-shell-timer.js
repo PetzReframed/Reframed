@@ -5,6 +5,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeWorldUpdate} from './native-world-update.js';
 import {createNativeApplicationUpdate} from './native-application-update.js';
 import {createNativeApplicationCommands,isNativeApplicationCloseContinuation} from './native-application-commands.js';
+import {createNativePhotoDialog} from './native-photo-dialog.js';
 // Original404310..404443 (307 bytes), SHA256
 //54f8d558ba7f502d2dd9024153c07a74d169b263e0a3167f829c77e23907f6f1.
 // Startup40229d and alternate loop402e70 request SetTimer(HWND,1003,50,NULL).
@@ -14,9 +15,9 @@ import {createNativeApplicationCommands,isNativeApplicationCloseContinuation} fr
 // All provider calls synchronous, world as this. Unrecovered reached children
 // remain explicit for other listener tables: dispatchNativeTimerMember
 // (member,capturedTable,0). Canonical Editor listeners execute100011c0 below.
-// applyNativeTimerOption418900(value) is still explicit. The latter
-// is the original photo-capture/file/dialog workflow, not a generic setter.
-// These must execute real bodies.
+// DlgGlobals +29 (the Case camera, Shell request 5, or the space bar) runs
+// DoPhotoDialog 418900(+38) as a task when no photo dialog is open (+28):
+// native-photo-dialog.js; applyNativeTimerOption418900 remains a test override.
 // peekMessageA takes actual caller-supplied28-byte MSG scratch, NULL,0,0,0.
 export function createNativeShellTimer(world){
  const fail=name=>{throw new Error(`Native shell timer requires ${name}.`);};
@@ -38,7 +39,7 @@ export function createNativeShellTimer(world){
    return;
   }
   if(byte(options(),'29')){
-   if(!byte(options(),'28'))call('applyNativeTimerOption418900',read(options(),'field38'));
+   if(!byte(options(),'28')){if(world.applyNativeTimerOption418900!==undefined)call('applyNativeTimerOption418900',read(options(),'field38'));else yield* createNativePhotoDialog(world).photoTask(read(options(),'field38'));}
    if(!byte(shell(),'3e6'))options().flag29=0;
   }
   if(world.updateNativeApplication402f30Task!==undefined)yield* call('updateNativeApplication402f30Task',application);

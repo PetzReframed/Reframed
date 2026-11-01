@@ -71,7 +71,7 @@ export async function runNativeWorldFrameFixture({context,runAlley,assert,loadPa
   const queueViews=createNativeHeapRecordViews(heap,heap.registerStaticStorage(new Uint8Array(12)));queueViews.pointers.add(0);const queue=queueViews.record(0,12);world.getNativeResourceLibraryModuleQueue=()=>queue;world.registerNativeExitHandler=callback=>{exits.push(callback);return 0;};createNativeModuleUnloading(world).initialize();
   const cursor=createNativeWorldCursor(world);Object.assign(world,cursor.hostServices);world.global663238=cursor.constructManager(world.allocateNativePetConstruction(0x13c));cursor.initializeManager(world.global663238);
   world.global663500=createNativeWorldRendererSurfaces(world).constructSurface(world.allocateNativePetConstruction(0xac));world.global668e30=constructNativeWorldRenderer(world.allocateNativePetConstruction(0xbc),world);
-  world.global6626b0=world.getDC(window);world.global662cb0=heap.registerStaticStorage(new Uint8Array(1064));createNativeDisplaySurface(world).initialize(world.global663500);
+  world.global6626b0=world.getDC(window);createNativeDisplaySurface(world).initialize(world.global663500);
   world.global663328=createNativeScreenSurface(world).constructGlobals(heap.registerStaticStorage(new Uint8Array(96)));world.global663530=heap.registerStaticStorage(new Uint8Array(8385));world.global66561c=0;world.global668e20=128;world.global6443bc=0x3f800000;
   createNativeWorldRendererSurfaces(world).initialize(world.global668e30,1,1);
   installNativeWorldFrameScratch(world);
@@ -85,7 +85,7 @@ export async function runNativeWorldFrameFixture({context,runAlley,assert,loadPa
  },0,async({world,heap,shell})=>{
   output=await loadPaletteInputs();
   const resources=await loadNativePaletteResources({fetchImpl:async()=>({ok:true,json:async()=>output.packet})});surface=createBrowserSurfacePlatform(heap);window={kind:'actual-test-canvas-window'};surface.bindWindow(window,createDisplayContext((image,x,y)=>published.push({image,x,y})));surface.setDesktopWindow(window);shell.field540=window;
-  Object.assign(world,surface.hostServices,resources.hostServices,createNativePaletteGlobals());installBrowserPalettePlatform(world,createBrowserPalettePlatform({surface,systemColors:output.colors}));const state=createNativePaletteState(world,world);installNativePaletteServices(world,state);state.ensurePalette();state.initializeTables();assert.equal(world.global6626a8,null);
+  Object.assign(world,surface.hostServices,resources.hostServices,createNativePaletteGlobals());world.global662cb0=heap.registerStaticStorage(new Uint8Array(1064));world.global662cd8=heap.bytes(world.global662cb0,0x28,1024); /*theirIdealBitmap 662cb0: the header, then the palette 662cd8, as browser-native-application.js*/installBrowserPalettePlatform(world,createBrowserPalettePlatform({surface,systemColors:output.colors}));const state=createNativePaletteState(world,world);installNativePaletteServices(world,state);state.ensurePalette();state.initializeTables();assert.equal(world.global6626a8,null);
  });
  return result;
 }

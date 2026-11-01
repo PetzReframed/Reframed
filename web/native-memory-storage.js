@@ -5,6 +5,8 @@ import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 // Legacy explicit record receivers remain unchanged. Pointer tokens and byte
 // copies use the same shared heap as actors, resource libraries and vectors.
 const installed = new WeakSet();
+// Whether nativeMemoryStorage installed its fields on receiver.
+export const nativeMemoryStorageInstalled = receiver => installed.has(receiver);
 export function nativeMemoryStorage(receiver) {
   const heap = nativeRuntimeMemoryFor(receiver);
   if (!heap || installed.has(receiver)) return receiver;

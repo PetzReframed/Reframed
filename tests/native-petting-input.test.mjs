@@ -563,7 +563,7 @@ test("native newborn sound and held-sprite drop request precede region selection
   const f = fixture(); f.actor.execution.field3310 = -1;
   f.world.pettingAlignmentRequest = (_, ...args) => f.calls.push(["alignment", ...args]);
   f.world.getIsNewborn = () => true;
-  f.world.mapAndPlayPetSound = (_, sound) => f.calls.push(["sound", sound]);
+  f.world.iLoveYouMom = (_, goal) => f.calls.push(["sound", goal]);
   f.petting.handlePetting();
   assert(f.calls.some(row => JSON.stringify(row) === '["alignment",-1,666]'));
   assert.deepEqual(f.calls.filter(([name]) => ["sound", "reset", "state"].includes(name)),

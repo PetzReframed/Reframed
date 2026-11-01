@@ -32,7 +32,7 @@ function verify(world,heap,filesystem,filename,bytes,expected,behavior=null){
 
 // Exact emitted family input; only launch calendar time changes. Registry
 // normalization4d93d0 adds3 at young ages, and restoration4d1590 detaches at12.
-export async function evolveNaturalFamily(context,initial,resources,directory,pair,installStacks){
+export async function evolveNaturalFamily(context,initial,resources,directory,pair,installStacks,{observe=true}={}){
  let family=initial;const history=[],independentChildren=[];
  for(let day=1;day<=4;day++){
   const jobs=new Map(),writes=new Map();let messages=null,next=null,summary=null;
@@ -62,8 +62,8 @@ export async function evolveNaturalFamily(context,initial,resources,directory,pa
   history.push(summary);if(day<4){assert.ok(next);family=next;}
  }
  assert.equal(history.at(-1).independent,true);assert.equal(independentChildren.length,initial.children.length);
- for(const child of independentChildren)await observeIndependentNaturalOffspring(context,child,directory,pair,installStacks);
- return history;
+ if(observe)for(const child of independentChildren)await observeIndependentNaturalOffspring(context,child,directory,pair,installStacks);
+ return Object.assign(history,{independentChildren});
 }
 
 // Every source is the exact write emitted on day4 above. Case startup controls

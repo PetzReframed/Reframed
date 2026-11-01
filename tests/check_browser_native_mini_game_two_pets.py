@@ -35,9 +35,9 @@ INSTALL = """(R,C,G,offset)=>{const{world:w,heap:h,manager:m}=R.owners,area=w.gl
  const adopted=()=>m.actors.slice(0,m.actorCount).filter(a=>{try{const id=a.execution.field3694&65535;return a.execution.field4b64&&id>=3000&&id<=3999&&!(a.execution.field39a8&0x200);}catch{return false;}});
  const stats=a=>{const b=h.bytes(a.execution.field4b64,offset,8),d=new DataView(b.buffer,b.byteOffset,8);return[d.getInt32(0,true),d.getInt32(4,true)];};
  o.read=()=>{const c=area.field9d4,g=c?.field4,s=g?.execution,state=g?s.field3c6c:null;if(state!==o.last){o.states.push(state);o.last=state;}
-  let game=null;if(g){game={state,caught:s.field4280?.execution?.field3c7c??null};
+  let game=null;if(g){game={state};
    if(c.field8===3){const tiles=[0,1,2,3,4,5].map(i=>s['field'+(0x42a4+i*4).toString(16)]),lit=tiles.map(t=>t?(t.execution.flag3c64&255):0);lit.forEach((on,i)=>{if(on&&!o.lit[i])o.shown.push({round:s.field4288,colour:i});});o.lit=lit;Object.assign(game,{round:s.field4288,entered:s.field429c});}
-   if(c.field8===4)game.scarabs=[0,1,2,3].map(i=>{const a=s['field'+(0x42a4+i*4).toString(16)];return a&&(a.execution.flag3c64&255)?[a.execution.field140,a.execution.field144,a.execution.field148,a.execution.field14c]:null;});}
+   if(c.field8===4){game.caught=s.field4280?.execution?.field3c7c??null;}if(c.field8===4)game.scarabs=[0,1,2,3].map(i=>{const a=s['field'+(0x42a4+i*4).toString(16)];return a&&(a.execution.flag3c64&255)?[a.execution.field140,a.execution.field144,a.execution.field148,a.execution.field14c]:null;});}
   return{tick:R.snapshot().tick,controller:c?{active:c.flag14&255,type:c.field8}:null,game,
    pets:adopted().map(a=>{const e=a.execution;return{id:e.field3694&65535,inArea:h.token(e.field3b64)===h.token(area),held:e.field3c38===w.global66a338,rect:[e.field140,e.field144,e.field148,e.field14c],results:stats(a)};})};};
  w.dispatchWorldSpriteUpdateTask=function*(...args){const g=area.field9d4?.field4,mine=g&&args[0]&&h.token(g)===h.token(args[0]);if(mine)o.read();const r=yield*old.apply(this,args);if(mine)o.read();return r;};
@@ -47,17 +47,21 @@ READ = '(R,C,G)=>G.twoPetObservation.read()'
 
 def run(browser, origin, game, runtime, log):
     spec = GAMES[game]
+    log(json.dumps({'stage': 'two-pets-session', 'game': game, 'runtime': runtime}))
     session = Session(browser, origin, runtime, ['Pouncer.pet', 'Jeep.pet'], log)
     page = session.page
     try:
         assert session.runtime == runtime, session.runtime
+        log(json.dumps({'stage': 'two-pets-playing', 'tick': session.tick()}))
         session.admit_all(2)
+        log(json.dumps({'stage': 'two-pets-admitted', 'tick': session.tick()}))
         session.go(spec['scene'])
         session.admit_all(2)
+        log(json.dumps({'stage': 'two-pets-arrived', 'scene': spec['scene'], 'tick': session.tick()}))
         read = lambda: (session.check(), native(page, READ))[1]
         def wait(predicate, label, updates=3000):
-            begin = session.tick(); state = None
-            while session.tick() - begin < updates:
+            begin = session.tick(); state = None; until = time.monotonic() + 900
+            while session.tick() - begin < updates and time.monotonic() < until:
                 session.poll('()=>true'); state = read()
                 if predicate(state): return state
                 page.wait_for_timeout(50)

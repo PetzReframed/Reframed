@@ -26,6 +26,8 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  for(const [label,action]of [['Satisfy needs','satisfy-needs'],['Heal pet','heal']])act(basics,label,action,()=>applyPet(action),canAct);
  const ageLine=line(petSection),age=number(ageLine,'Age / growth (0–100)',100,has(row=>row.canSetAge));
  act(ageLine,'Set age','set-age',()=>applyPet('set-age',{value:Number(age.value)}),()=>has(row=>row.canSetAge)()&&valid(age));
+ const growLine=line(petSection),grow=combo(growLine,'Grow up to',has(row=>row.growUp?.length));
+ act(growLine,'Grow up','grow-up',()=>applyPet('grow-up',{value:Number(grow.value)}),has(row=>row.growUp?.some(t=>String(t.value)===grow.value)));
  const needLine=line(petSection),need=combo(needLine,'Need',canAct),needValue=number(needLine,'Need value (0–100)',100,canAct);options(need,NEEDS.map((name,i)=>[i,name]));
  act(needLine,'Set need','set-need',()=>applyPet('set-need',{need:Number(need.value),value:Number(needValue.value)}),()=>canAct()&&valid(needValue));
  const traitLine=line(petSection),trait=combo(traitLine,'Personality trait',has(row=>row.personality?.length)),traitValue=number(traitLine,'Trait value (0–100)',100,()=>Boolean(currentTrait()&&!currentTrait().categorical&&canAct()));
@@ -51,11 +53,12 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  function refill(){
   const row=selected();
   age.value=Number.isFinite(row?.age)?String(row.age):'';
+  options(grow,row?.growUp?.length?row.growUp.map(t=>[t.value,`${t.stage} (growth ${t.value}${row.dependent&&t.value>=12?', independent':''})`]):[['',!row?'Choose a pet first':row.dependent?'Grows up when its family next comes out':'Already an adult']]);
   needValue.value=row?String(row.needs?.[Number(need.value)]??''):'';
   options(trait,(row?.personality??[]).map((t,i)=>[i,t.categorical?`${t.name} (category)`:t.name]));traitValue.value=currentTrait()&&!currentTrait().categorical?String(currentTrait().value):'';
   options(game,(row?.miniGames??[]).map((g,i)=>[i,g.name]));const score=row?.miniGames?.[Number(game.value)];wins.value=score?String(score.wins):'';played.value=score?String(score.played):'';
   options(partner,[['',row?'Choose the other pet':'Choose a pet first'],...(p.status?.pets??[]).filter(other=>row&&other.id!==row.id&&other.species===row.species&&other.female!==row.female).map(other=>[other.id,other.name])]);
-  details.textContent=row?[row.name,[row.species,row.female?'female':row.female===false?'male':null].filter(Boolean).join(' '),Number.isFinite(row.age)?`Age / growth: ${row.age} of 100`:null,row.dependent?'Dependent youngster':null,row.spayed?(row.female?'Spayed':'Neutered'):null,row.certificate?'Happy Pet Certificate':null,row.reason].filter(Boolean).join(' · '):'Choose a pet to change its needs, health, age, personality or pregnancy.';
+  details.textContent=row?[row.name,[row.species,row.female?'female':row.female===false?'male':null].filter(Boolean).join(' '),Number.isFinite(row.age)?`Age / growth: ${row.age} of 100${row.stage?` (${row.stage})`:''}`:null,row.dependent?'Dependent youngster (use Grow up: Set age cannot run the game’s growing up)':null,row.spayed?(row.female?'Spayed':'Neutered'):null,row.certificate?'Happy Pet Certificate':null,row.reason].filter(Boolean).join(' · '):'Choose a pet to change its needs, health, age, personality or pregnancy.';
   if(row?.needs)details.textContent+=' — '+NEEDS.map((name,i)=>`${name} ${row.needs[i]}`).join(', ');
   const time=row?.pregnancy;pregnancyDetails.textContent=!row?'':typeof row.pregnant==='boolean'&&!row.pregnant?'Not pregnant.':time?`Pregnant: ${Math.floor(time.elapsedSeconds/3600)} of ${time.dueSeconds/3600} hours. Speed up never makes it due; Finish does.`:row.pregnant?'Pregnant; the litter is being delivered or is incomplete.':'';
  }

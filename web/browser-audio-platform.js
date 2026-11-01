@@ -34,7 +34,10 @@ export function createBrowserAudioPlatform(heap,context){
  const own=handle=>{const r=objects.get(handle);if(!r||r.refs===0)fail('live owned audio interface');return r;};
  const put=(out,value)=>{if(!out||!('value'in out))fail('mutable native output cell');out.value=value;};
  const format=x=>{const d=data(x),tag=d.getUint16(0,true),channels=d.getUint16(2,true),rate=d.getUint32(4,true),align=d.getUint16(12,true),bits=d.getUint16(14,true);if(tag!==1||![1,2].includes(channels)||![8,16].includes(bits)||align!==channels*(bits/8)||rate<8000||rate>192000)fail('PCM8/16 mono/stereo with valid sample rate and block alignment');return {channels,rate,align,bits};};
- function ready(){if(context.state==='closed')fail('open AudioContext');if(context.state!=='running'&&typeof context.startRendering!=='function')fail('running AudioContext; call resume() from user activation');}
+ // state is read once per call, through the sound output and background-mute
+ // context wrappers. A page AudioContext changes state only between tasks; a
+ // worker reads the page's mirrored state word once instead of twice.
+ function ready(){const state=context.state;if(state==='closed')fail('open AudioContext');if(state!=='running'&&typeof context.startRendering!=='function')fail('running AudioContext; call resume() from user activation');}
  function current(r){if(!r.playing||r.primary)return r.position;const frames=(context.currentTime-r.started)*r.frequency+r.position;return r.loop?frames%r.frames:Math.min(frames,r.frames);}
  const startGraph=context[BROWSER_SOUND_GRAPH]??((...args)=>startBrowserSoundGraph(context,...args)),disconnectNodes=context[BROWSER_SOUND_DISCONNECT]??disconnectBrowserSoundNodes;
  function levels(r){const volume=r.volume===-10000?0:10**(r.volume/2000),left=r.pan>0?10**(-r.pan/2000):1,right=r.pan<0?10**(r.pan/2000):1;return [volume*left,volume*right];}

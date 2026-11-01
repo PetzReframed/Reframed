@@ -11,6 +11,9 @@
 // browser-native-popup-look.js draws them with the original metrics. Opening a popup or submenu sends WM_INITMENUPOPUP; closing sends
 // WM_MENUSELECT(0xffff0000,NULL); a chosen row is posted as WM_COMMAND.
 // Escape closes only the menu: it does not reach an owner dialog as Cancel.
+// The cancel listeners are on the document before the panel is inserted: the worker
+// page can dispatch a key while the worker is still laying out the hidden panel, and
+// Windows' menu loop also reads an Escape queued before the menu appeared.
 // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-trackpopupmenu
 // Port addition: deployment restrictions (PETZ_UI_HIDDEN / PETZ_UI_DISABLED) reach
 // the Go To rows (WinMenu 658868 +5c and its Custom Scenes submenu) as
@@ -87,7 +90,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   const outside=e=>{if(!panel.contains(e.target))finish();},key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish();}};
   active={panel,rows,hwnd,outside,key};
   rows.forEach((row,index)=>{if(row.type&0x800){panel.appendChild(look.separator());return;}const button=rowButton(row);button.dataset.commandId=String(row.id);button.addEventListener('click',()=>finish(index));panel.appendChild(button);});
-  container.appendChild(panel);look.layout(panel);look.reveal(panel);doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);panel.querySelector('button:not(:disabled)')?.focus();return 1;
+  doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);container.appendChild(panel);look.layout(panel);look.reveal(panel);panel.querySelector('button:not(:disabled)')?.focus();return 1;
  }
  function trackPopupMenu(menu,flags,x,y,reserved,hwnd,rect){
   if((flags&~2)!==0||reserved!==0||rect!==0)throw Error('Browser TrackPopupMenu requires the recovered flags (0 or TPM_RIGHTBUTTON), zero reserved word and rectangle.');
@@ -122,7 +125,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   }
   const path=menu===world.global658868?.field5c?'goto':null;fill(panel,rows,path);
   if(path&&!shown){active=null;send(hwnd,0x11f,0xffff0000,0);return 0;}
-  container.appendChild(panel);look.layout(panel);fit(panel,x,y);look.reveal(panel);doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);panel.querySelector('button:not(:disabled)')?.focus();return 1;
+  doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);container.appendChild(panel);look.layout(panel);fit(panel,x,y);look.reveal(panel);panel.querySelector('button:not(:disabled)')?.focus();return 1;
  }
  return{cancel:()=>finish(),diagnostics:()=>({open:active!==null}),hostServices:{showNativeBrowserPopup407cc0:(_owner,...args)=>show(...args),trackPopupMenu}};
 }

@@ -62,7 +62,7 @@ function heap(seed,shared=false){
 // ---- scene order ----
 // A frozen table with an accessor keeps the live comparisons; its address reads are counted.
 let getterReads=0;const PET_TABLE=Object.freeze({address:0x5b7e28}),GETTER_TABLE=Object.freeze({get address(){getterReads++;return 0x5b7e28;}});
-function sortRun(create,seed){
+function sortRun(create,seed,knownArea=false){
  const h=heap(seed),{memory,world,allocate,random}=h,int=(a,b)=>a+Math.floor(random()*(b-a+1));
  world.getNativeWorldSceneOrderScratch=n=>h.stack(n);
  const scenes=[];
@@ -70,13 +70,13 @@ function sortRun(create,seed){
  const n=int(0,40),sorted=random()<0.4,table=random()<0.15?GETTER_TABLE:PET_TABLE;let bottom=int(-50,50);
  const actors=Array.from({length:n},()=>{const a=createNativeActorStorage(memory,allocate(0x4be4),'pet'),s=a.execution;s.field0=table;
   bottom=sorted?bottom+int(0,30):int(-60,200);const left=int(-40,600);s.field140=left;s.field144=bottom-int(0,60);s.field148=left+int(0,80);s.field14c=bottom;
-  s.field3b6c=random()<0.1?[-2147483648,2147483647,-30000][int(0,2)]:sorted?0:int(-20,20);s.flag3b78=random()<0.2?1:0;s.field3c10=random()<0.05?[0,3][int(0,1)]:[1,2][int(0,1)];return a;});
+  s.field3b6c=random()<0.1?[-2147483648,2147483647,-30000][int(0,2)]:sorted?0:int(-20,20);s.flag3b78=random()<0.2?1:0;s.field3c10=random()<(knownArea?0.3:0.05)?[0,3][int(0,1)]:[1,2][int(0,1)];if(knownArea)s.field3c0c=int(-40,20);return a;});
  for(const a of actors)if(random()<0.05){a.execution.field3b88=actors[int(0,n-1)];a.execution.field3b8c=int(0,3);}
  const room=scene(actors);world.global66a820=room;
  // A child Host with its own children, sorted recursively.
  if(n>3&&random()<0.5){const kids=actors.slice(0,2).map(()=>{const a=createNativeActorStorage(memory,allocate(0x4be4),'pet'),s=a.execution;s.field0=PET_TABLE;s.field140=int(0,50);s.field144=0;s.field148=60;s.field14c=int(1,90);s.field3c10=1;return a;});const host=actors[n-1].execution.field3430;host.flag8=1;host.flag109=0;host.field114=2;host.field118=2;host.field110=allocate(8);kids.forEach((k,i)=>memory.writePointer(host.field110,i*4,k));}
  world.invokeNativeWorldSceneOrderVirtual=undefined;delete world.invokeNativeWorldSceneOrderVirtual;
- let groundCalls=0;if(actors.some(a=>[0,3].includes(a.execution.field3c10))){room.field0=Object.freeze({address:0x234567});world.invokeNativeWorldSceneOrderVirtual=(_s,_t,slot,l,r)=>{groundCalls++;return ((l*7+r)&31)-8;};}
+ let groundCalls=0;if(!knownArea&&actors.some(a=>[0,3].includes(a.execution.field3c10))){room.field0=Object.freeze({address:0x234567});world.invokeNativeWorldSceneOrderVirtual=(_s,_t,slot,l,r)=>{groundCalls++;return ((l*7+r)&31)-8;};}
  const order=create(world),log=[];
  for(let pass=0;pass<3;pass++){const force=[0,1,true,false][int(0,3)];log.push(outcome(()=>{order.sort(room,force);return memory.pointerWords(room.field110).slice(0,room.field114).map(a=>actors.indexOf(a));}));
   if(n)actors[int(0,n-1)].execution.field14c+=int(-30,30);}
@@ -85,6 +85,12 @@ function sortRun(create,seed){
 }
 test('scene order: the pure bubble schedule and table check equal the former ones',()=>{
  for(let seed=1;seed<=160;seed++)assert.deepStrictEqual(sortRun(NEW_ORDER,seed),sortRun(OLD_ORDER,seed),'seed '+seed);
+});
+// Fast weather pass: sprites in the air or landing (modes 0/3) in an Area whose
+// +c0 the port answers (here the base Area: horizon 0, offset -+3c0c when positive)
+// take the pure schedule with the ground offset read once per row.
+test('scene order: airborne sprites in a known Area keep the former order',()=>{
+ for(let seed=1;seed<=160;seed++)assert.deepStrictEqual(sortRun(NEW_ORDER,seed,true),sortRun(OLD_ORDER,seed,true),'seed '+seed);
 });
 
 // ---- AfterDraw region retirement ----

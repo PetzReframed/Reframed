@@ -48,12 +48,16 @@ export function createNativeGazeTargets(actor, world) {
   const byte = key => integer(execution()[key], key, 0, 255);
   const write = (key, value) => { execution()[key] = value; };
   const call = (name, ...args) => {
-    if (typeof world?.[name] !== "function") fail(`requires ${name}`);
-    const result = world[name](actor, ...args);
+    const callback = world?.[name];
+    if (typeof callback !== "function") fail(`requires ${name}`);
+    const result = callback.call(world, actor, ...args);
     if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);
     return result;
   };
-  const { setAimTarget } = createNativeFudgerControls(actor, world);
+  // Speed pass: the Fudger controls are built on first use (their construction
+  // reads and writes nothing), and each callback is looked up once per call.
+  let controls = null;
+  const setAimTarget = (offset, target) => (controls ??= createNativeFudgerControls(actor, world)).setAimTarget(offset, target);
   const project = selector => {
     const source = object(call("getGazeDrawRect"), "draw rectangle");
     const rect = {

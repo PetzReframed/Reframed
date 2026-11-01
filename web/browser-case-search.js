@@ -26,14 +26,15 @@
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createUiAvailability} from './ui-availability.js';
+import {nativeSurfaceBrightnessIndex,NATIVE_SURFACE_BRIGHTNESS_TRANSFORMS} from './native-surface-brightness.js';
 
 const latin=new TextDecoder('windows-1252');
 const ansi=bytes=>{const end=bytes.indexOf(0);return latin.decode(end<0?bytes:bytes.subarray(0,end));};
 // The filtered rows of the Case's rows: what drawing, the cell press and the slider use.
 // count and rows replace +3dcc and the row index; row, range and knob replace +3de4, +3e40 and +3e44.
 // range lets the slider reach the last filtered column: ceil(count/+3dfc) - visible columns + 1.
-export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>{}}={}){
- let text='',pending=null,open=false,at=null,source=null,size=-1,seen=false;
+export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>{},shade=()=>{}}={}){
+ let text='',pending=null,open=false,at=null,source=null,size=-1,seen=false,level=8;
  const filtered={rows:[],count:0,row:0,range:1,knob:0};
  // The knob position 4e49f0 gives a row (Case +3e44 = ToyzA left + 5 + (width - 15) * row / range).
  const knobFor=(s,row)=>{const named=createNativeFilmstripFrames(world).namedRectangle(s.field3c24,{},'ToyzA');return(named.field0+5+Math.trunc(Math.imul((named.field8-named.field0-15)|0,row)/filtered.range))|0;};
@@ -64,7 +65,10 @@ export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>
  }
  // End of each world update: a search no open Case ran input for closes (the Case is gone).
  function endUpdate(){if(seen)seen=false;else if(open)close();}
- return{view,input,drawn,endUpdate,close,setText:value=>{pending=String(value);},text:()=>text};
+ // Frame publication: the brightness level (renderer +b8, raw float bits) 43e770 has just applied to
+ // the whole game picture (the Area's day/night backdrop fade, 4ad7c0); the search is shaded alike.
+ function setShade(bits){const index=nativeSurfaceBrightnessIndex(bits);if(index>=0&&index!==level){level=index;shade(index);}}
+ return{view,input,drawn,endUpdate,close,shade:setShade,level:()=>level,setText:value=>{pending=String(value);},text:()=>text};
 }
 // The look: Case buttons. A magnifier button and, once it is pressed, a search
 // field, both in the Case's own button style
@@ -85,7 +89,11 @@ export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>
 // so typing never reaches the game. Escape, the clear button and the magnifier
 // button while the field shows (owner request: it toggles) empty and hide the
 // field and give the keyboard back to the game; an empty field hides when it
-// loses the keyboard.
+// loses the keyboard. They are part of the game picture (owner report, 2026-11-01:
+// the search must not glow over a window that covers the game): their container is
+// at stack level 0 in the game client, over its canvas only, so every window, menu
+// and panel over the game (dialog layers, message boxes, popup and menu bar menus,
+// the help viewer, port panels) is drawn over them and a modal one takes the pointer.
 const ROW=23,BUTTON=20,GAP=2,BLUE='#0b609e',EDGE='1px solid #58c2f3';
 // A white pixel glyph with its shadow one pixel right and down: the box shadows of a
 // 1-pixel span (the page's content policy allows no data: images).
@@ -101,7 +109,7 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
  function build(){
   host=client();if(!host)return false;const doc=host.ownerDocument;
   root=doc.createElement('div');root.dataset.caseSearch='true';root.setAttribute('role','search');
-  Object.assign(root.style,{position:'absolute',zIndex:'10',width:'0',height:'0',pointerEvents:'none'});
+  Object.assign(root.style,{position:'absolute',zIndex:'0',width:'0',height:'0',pointerEvents:'none'});
   button=doc.createElement('button');button.type='button';button.dataset.caseSearchButton='true';button.setAttribute('aria-label','Find a toy in the Case');
   Object.assign(button.style,flat,{top:'0',width:`${BUTTON}px`,height:`${ROW}px`,padding:'0'});policy.apply(button,'case.search');button.appendChild(icon(doc,MAGNIFIER,3,5));
   field=doc.createElement('div');field.dataset.caseSearchField='true';Object.assign(field.style,{position:'absolute',left:'0',top:'0',height:`${ROW}px`,pointerEvents:'none'});
@@ -119,9 +127,28 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   field.appendChild(edit);field.appendChild(icon(doc,MAGNIFIER,4,6));field.appendChild(clear);root.appendChild(field);root.appendChild(button);
   field.hidden=true;root.hidden=true;host.appendChild(root);return true;
  }
+ // The shade: the game picture's brightness level (43e770) on the button and the field, as an SVG
+ // table filter with the same byte transform (v>>3 + v>>2 and so on), so their pixels darken exactly
+ // as the game's do; level 8 (full brightness) is no filter. A filter is made the first time it is used.
+ let svg=null,applied='',placedActor=null,hiddenNow=true;const made=new Set();
+ function filterFor(index){
+  if(index===8)return'';const id=`petz-case-shade-${index}`;
+  if(!made.has(index)){
+   const doc=host.ownerDocument,ns='http://www.w3.org/2000/svg',make=name=>doc.createElementNS(ns,name);
+   if(!svg){svg=make('svg');svg.setAttribute('width','0');svg.setAttribute('height','0');svg.setAttribute('aria-hidden','true');svg.style.position='absolute';root.appendChild(svg);}
+   const filter=make('filter'),transfer=make('feComponentTransfer'),table=Array.from(NATIVE_SURFACE_BRIGHTNESS_TRANSFORMS[index],v=>+(v/255).toFixed(6)).join(' ');
+   filter.setAttribute('id',id);filter.setAttribute('color-interpolation-filters','sRGB');
+   for(const channel of'RGB'){const f=make(`feFunc${channel}`);f.setAttribute('type','discrete');f.setAttribute('tableValues',table);transfer.appendChild(f);}
+   filter.appendChild(transfer);svg.appendChild(filter);made.add(index);
+  }
+  return`url(#${id})`;
+ }
+ function shadeStyles(){const f=filterFor(search.level());if(f===applied)return[];applied=f;return[[button,'filter',f],[field,'filter',f]];}
  const search=createNativeCaseSearch(world,{
   show(){if(!root)build();},
-  hide(){if(!root)return;shown=false;field.hidden=true;edit.value='';overlay({seq:++seq,element:root,x,y,hidden:true,actor:null,styles:[]});},
+  hide(){if(!root)return;shown=false;field.hidden=true;edit.value='';hiddenNow=true;placedActor=null;overlay({seq:++seq,element:root,x,y,hidden:true,actor:null,styles:[]});},
+  // Shown with the frame whose picture has that level, in step with the game's darkening.
+  shade(){if(!root)return;const styles=shadeStyles();if(styles.length)overlay({seq:++seq,element:root,x,y,hidden:hiddenNow,actor:placedActor,styles});},
   // The grid (+3de8..+3df0): the field spans the shelves from 2 pixels left of it to 3 pixels left
   // of its right edge, the button is 4 pixels right of it and 5 pixels above its top. The field is
   // GAP pixels above the Case's bounds (+144), or below them (+14c) when that would leave the client.
@@ -129,6 +156,7 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
    if(!root)return;x=left-2;y=top-5;const w=(right-left-1)|0,at=(upper-ROW-GAP>=0?upper-ROW-GAP:lower+GAP)-y,styles=[];
    if(w!==width){width=w;styles.push([field,'width',`${w}px`],[button,'left',`${w+7}px`]);}
    if(at!==fieldTop){fieldTop=at;styles.push([field,'top',`${at}px`]);}
+   styles.push(...shadeStyles());hiddenNow=false;placedActor=actor;
    overlay({seq:++seq,element:root,x,y,hidden:false,actor,styles});
   },
  });

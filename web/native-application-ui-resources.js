@@ -78,9 +78,13 @@ export const NATIVE_APPLICATION_UI_INVENTORY=Object.freeze([
  {kind:'5',name:'171',offset:8296968,size:1100,sha256:'b07c894f06752a97831c5b8675787122f53ed2c346c71fd5cea2ec9ceb8cfdfe'},
  {kind:'5',name:'178',offset:8299848,size:172,sha256:'a36ef1ef258e2a5900cb7c1b89f757da9dfd7e50e4975812fbd9ac12130c3b41'},
  {kind:'5',name:'189',offset:8278216,size:486,sha256:'8aa6a4ca96aab409f4e15775d505ac6ec8d53afec2590f1844d01728ea3fbd45'},
- {kind:'5',name:'192',offset:8298072,size:696,sha256:'45b0344bed1d215371879b9765766fc71742282d8ed3101c77511607c1e5687b'}
+ {kind:'5',name:'192',offset:8298072,size:696,sha256:'45b0344bed1d215371879b9765766fc71742282d8ed3101c77511607c1e5687b'},
+ // v17: Petz Photo (418900): dialog 135 (417d50), its camera bitmap 234 and the Postcards dialog 225 (417010).
+ {kind:'5',name:'135',offset:8287576,size:738,sha256:'1d269dab06f4c2dbd68be3adb106a046491e377aac928a7f63d2c773b0c64e85'},
+ {kind:'2',name:'234',offset:7430360,size:5418,sha256:'9f6df79c45d15000c8b32fe51885ea75dbe07178c126706fae6af4df9ed16adc'},
+ {kind:'5',name:'225',offset:8329632,size:578,sha256:'95a94ac5d5887cd56b39b8a49b7103d010be159437efa0c46263b83b54100afe'}
 ].map(Object.freeze));
-const UI_FORMAT_COUNTS=Object.freeze({'petz-native-application-ui-v1':3,'petz-native-application-ui-v2':4,'petz-native-application-ui-v3':8,'petz-native-application-ui-v4':9,'petz-native-application-ui-v5':11,'petz-native-application-ui-v6':13,'petz-native-application-ui-v7':14,'petz-native-application-ui-v8':16,'petz-native-application-ui-v9':18,'petz-native-application-ui-v10':40,'petz-native-application-ui-v11':41,'petz-native-application-ui-v12':49,'petz-native-application-ui-v13':51,'petz-native-application-ui-v14':56,'petz-native-application-ui-v15':57,'petz-native-application-ui-v16':63});
+const UI_FORMAT_COUNTS=Object.freeze({'petz-native-application-ui-v1':3,'petz-native-application-ui-v2':4,'petz-native-application-ui-v3':8,'petz-native-application-ui-v4':9,'petz-native-application-ui-v5':11,'petz-native-application-ui-v6':13,'petz-native-application-ui-v7':14,'petz-native-application-ui-v8':16,'petz-native-application-ui-v9':18,'petz-native-application-ui-v10':40,'petz-native-application-ui-v11':41,'petz-native-application-ui-v12':49,'petz-native-application-ui-v13':51,'petz-native-application-ui-v14':56,'petz-native-application-ui-v15':57,'petz-native-application-ui-v16':63,'petz-native-application-ui-v17':66});
 export async function createNativeApplicationUiResources({payload,module,memory=null}){
  const fail=detail=>{throw Error(`Native application UI requires ${detail}.`);};
  if(!module||!UI_FORMAT_COUNTS[payload?.format]||payload.source!=='Petz 5.exe'||payload.sourceSha256!=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'||payload.resources?.length!==UI_FORMAT_COUNTS[payload.format])fail('verified original resources and application module');

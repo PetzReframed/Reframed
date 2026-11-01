@@ -21,7 +21,7 @@ import { isNativeAdoptionSpriteTable } from "./native-adoption-sprite-constructi
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
 import { createNativeScriptStorage } from "./native-script-storage.js";
 import { nativeActorPointers } from "./native-actor-storage.js";
-import { nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect } from "./native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect, nativeRuntimePointerSlots } from "./native-runtime-memory.js";
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 import { nativeEditorOutlineKind } from './native-editor-outline.js';
 
@@ -71,7 +71,38 @@ const directSlot = (memory, value, index) => {
   if (index < 0 || index >= memory.pointerWordCount(value)) fail("allocated pointer/record backing");
   return index * 4;
 };
+// Footstep pass: nativeRuntimePointerSlots(storage) for a live base
+// allocation, or for the heap's own pointerWords(storage) array of the same
+// length (the Oberon registry's actors). That array's index accessors are
+// fixed (non-configurable) and read the heap's readPointer(storage, i * 4),
+// so once it is the heap's cached array its reads are the slots' reads.
+// Null otherwise; callers keep the checked path and its failures. Slots are
+// valid only until other code runs, so each read obtains them again.
+const ownPointerArrays = new WeakSet();
+const fastSlots = value => {
+  if (!Array.isArray(value)) return nativeRuntimePointerSlots(value);
+  const storage = value.backing, slots = nativeRuntimePointerSlots(storage);
+  if (!slots || value.length !== slots.count) return null;
+  if (!ownPointerArrays.has(value)) {
+    if (slots.memory.pointerWords(storage) !== value) return null;
+    ownPointerArrays.add(value);
+  }
+  return slots;
+};
+const fastSlot = (slots, index) => {
+  if (index < 0 || index >= slots.count) fail("allocated pointer/record backing");
+  return index * 4;
+};
+// The snapshot's captured source value, read after allocation as before:
+// through fresh slots when they still hold, else by the captured choice.
+const loadSource = (value, captured, memory, array, index) => {
+  const now = captured && fastSlots(value);
+  if (now) return now.read(index * 4);
+  return memory ? memory.readPointer(value, index * 4) : array[index];
+};
 const readSlot = (value, index) => {
+  const slots = fastSlots(value);
+  if (slots) return slots.read(fastSlot(slots, index));
   const memory = directMemory(value);
   if (memory) return memory.readPointer(value, directSlot(memory, value, index));
   const array = nativeActorPointers(value);
@@ -156,22 +187,34 @@ export function createNativeAlpoIdAllocation(actor, world) {
       if (skip) continue;
       // The predicate may replace the live array. Capture the post-predicate
       // source slot before reserve; its value is loaded after allocation.
-      const sourceValue = registryActors(), sourceMemory = directMemory(sourceValue);
-      let source, index;
-      if (sourceMemory) index = directSlot(sourceMemory, sourceValue, i) / 4;
+      const sourceValue = registryActors(), sourceSlots = fastSlots(sourceValue);
+      let sourceMemory, source, index;
+      // The fast slots make the checks and choices below: a non-array is
+      // its heap's direct storage, an array is its own pointer array.
+      if (sourceSlots) {
+        index = fastSlot(sourceSlots, i) / 4;
+        if (Array.isArray(sourceValue)) { sourceMemory = null; source = sourceValue; } else sourceMemory = sourceSlots.memory;
+      } else if ((sourceMemory = directMemory(sourceValue))) index = directSlot(sourceMemory, sourceValue, i) / 4;
       else { source = nativeActorPointers(sourceValue); index = slot(source, i); }
       if (count + 1 > capacity) { reserve(Math.max((count + 1) | 0, 1, (capacity * 2) | 0)); stale(); }
       count = (count + 1) | 0;
+      const slots = nativeRuntimePointerSlots(backing);
+      if (slots) {
+        const out = fastSlot(slots, count - 1);
+        slots.memory.writePointer(backing, out, 0);
+        slots.memory.writePointer(backing, out, loadSource(sourceValue, sourceSlots, sourceMemory, source, index));
+        continue;
+      }
       const memory = directMemory(backing);
       if (memory) {
         const out = directSlot(memory, backing, count - 1);
         memory.writePointer(backing, out, 0);
-        memory.writePointer(backing, out, sourceMemory ? sourceMemory.readPointer(sourceValue, index * 4) : source[index]);
+        memory.writePointer(backing, out, loadSource(sourceValue, sourceSlots, sourceMemory, source, index));
         continue;
       }
       const destination = nativeActorPointers(backing), out = slot(destination, count - 1);
       destination[out] = 0;
-      destination[out] = sourceMemory ? sourceMemory.readPointer(sourceValue, index * 4) : source[index];
+      destination[out] = loadSource(sourceValue, sourceSlots, sourceMemory, source, index);
     }
     return { backing, count };
     } catch (error) {

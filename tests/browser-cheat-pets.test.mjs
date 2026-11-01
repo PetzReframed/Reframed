@@ -43,3 +43,15 @@ test('nonpregnant or incomplete pregnancy cannot manufacture unborn owners',()=>
 });
 
 test('actual small Alpo and Sprite allocations never access pet-only projections',()=>{const f=fixture();for(const[kind,size]of[['alpo',0x3c6c],['sprite',0x1d8]]){const actor=createNativeActorStorage(f.heap,f.alloc(size),kind);if(kind==='alpo')actor.execution.field3694=100;f.manager.actors.unshift(actor);f.manager.actorCount++;}assert.equal(f.api.snapshot().length,1);f.api.apply({action:'heal',petId:f.id()});assert.equal(f.values[3].field4,0);});
+test('grow up writes growth through the native setter, leaves geometry to the next update and stops a dependent at independence',()=>{
+ const f=fixture();assert.deepEqual([f.api.snapshot()[0].stage,f.api.snapshot()[0].growUp],['Adult',[]]);assert.throws(()=>f.api.apply({action:'grow-up',petId:f.id(),value:30}),/already an adult/);
+ f.descriptors.push({field0:3001,field2:new TextEncoder().encode('Jeep\0')});f.values[8].field4=0;f.info.flag5bbb2=1;f.actor.execution.field4902=3001;
+ const row=f.api.snapshot()[0];assert.deepEqual([row.stage,row.mother,row.canSetAge],['Newborn','Jeep',false]);assert.deepEqual(row.growUp.map(t=>t.value),[6,12],'a dependent grows only to the Juvenile age of 4db210');
+ assert.throws(()=>f.api.apply({action:'set-age',petId:f.id(),value:12}),/cannot be changed for a dependent youngster.*Use Grow up/);
+ for(const value of[0,30,7])assert.throws(()=>f.api.apply({action:'grow-up',petId:f.id(),value}),/later age stage/);assert.equal(f.values[8].field4,0);
+ assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:6}),/now an infant \(growth 6\)/);assert.equal(f.values[8].field4,6);
+ assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:12}),/independent \(growth 12\).*Jeep's family next comes out.*Save pets/);
+ assert.deepEqual([f.values[8].field4,f.info.flag5bbb2,f.actor.execution.field3e44,f.events],[12,1,60,[]],'growth only: dependency, cached growth and geometry stay for the game');
+ assert.deepEqual(f.api.snapshot()[0].growUp,[]);assert.throws(()=>f.api.apply({action:'grow-up',petId:f.id(),value:30}),/already old enough.*family next comes out/);
+ f.info.flag5bbb2=0;assert.deepEqual(f.api.snapshot()[0].growUp.map(t=>t.value),[30]);assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:30}),/now an adult \(growth 30\)/);assert.equal(f.values[8].field4,30);
+});

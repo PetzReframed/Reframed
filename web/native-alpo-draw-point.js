@@ -44,30 +44,47 @@ import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 const fail = name => { throw new Error(`Native Alpo draw point requires ${name}.`); };
 const object = value => { if (!value || typeof value !== 'object') fail('live record'); return value; };
 const nil = value => value === null || value === 0;
-const key = offset => `field${offset.toString(16)}`;
 const integer = value => { if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) fail('signed DWORD'); return value; };
 const midpoint = (a, b) => { const sum = (integer(a) + integer(b)) | 0; return ((sum - (sum >> 31)) | 0) >> 1; };
 const copy = source => ({ field0: integer(source.field0), field8: integer(source.field8),
   field4: integer(source.field4), fieldc: integer(source.fieldc) });
-function write(target, source) { for (const field of ['field0', 'field8', 'field4', 'fieldc']) target[field] = integer(source[field]); }
-export const isNativeAlpoDrawPointTable = table => isNativeMiniGameTable(table) || nativeEditorOutlineKind(table) || isNativeEnchantedBoxTable(table) || isNativeKitchenCabinetTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)) || isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table === NATIVE_HART_TABLES.root || nativeWeatherSpriteKind(table) || nativeWeatherParticleKind(table) || isNativeAdoptionBackgroundTable(table) || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeUtilitySpriteTable(table) || isNativeBreedVtable(table) || isNativeAdoptionSpriteTable(table) || [0x5b5510, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5b64c8, 0x5bad18, 0x5b9e98].includes(table?.address);
+function write(target, source) {
+  target.field0 = integer(source.field0); target.field8 = integer(source.field8);
+  target.field4 = integer(source.field4); target.fieldc = integer(source.fieldc);
+}
+// Speed pass: the three rectangle projections are literal accessor objects over
+// the live fields (own and enumerable, field0/4/8/c in that order), not four
+// defineProperty calls on formatted keys per projection; tables and loops below
+// are module constants, and the breed root (every pet frame) is tested first.
+const DRAW_POINT_ADDRESSES = new Set([0x5b5510, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5b64c8, 0x5bad18, 0x5b9e98]);
+const CLIP_EDGES = [['field8', 'field0', true], ['fieldc', 'field4', true], ['field0', 'field8', false], ['field4', 'fieldc', false]];
+const rectangle140 = s => ({ get field0() { return s.field140; }, set field0(value) { s.field140 = value; },
+  get field4() { return s.field144; }, set field4(value) { s.field144 = value; },
+  get field8() { return s.field148; }, set field8(value) { s.field148 = value; },
+  get fieldc() { return s.field14c; }, set fieldc(value) { s.field14c = value; } });
+const rectangle160 = s => ({ get field0() { return s.field160; }, set field0(value) { s.field160 = value; },
+  get field4() { return s.field164; }, set field4(value) { s.field164 = value; },
+  get field8() { return s.field168; }, set field8(value) { s.field168 = value; },
+  get fieldc() { return s.field16c; }, set fieldc(value) { s.field16c = value; } });
+const rectangle3bb0 = s => ({ get field0() { return s.field3bb0; }, set field0(value) { s.field3bb0 = value; },
+  get field4() { return s.field3bb4; }, set field4(value) { s.field3bb4 = value; },
+  get field8() { return s.field3bb8; }, set field8(value) { s.field3bb8 = value; },
+  get fieldc() { return s.field3bbc; }, set fieldc(value) { s.field3bbc = value; } });
+export const isNativeAlpoDrawPointTable = table => isNativeMiniGameTable(table) || nativeEditorOutlineKind(table) || isNativeEnchantedBoxTable(table) || isNativeKitchenCabinetTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)) || isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table === NATIVE_HART_TABLES.root || nativeWeatherSpriteKind(table) || nativeWeatherParticleKind(table) || isNativeAdoptionBackgroundTable(table) || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeUtilitySpriteTable(table) || isNativeBreedVtable(table) || isNativeAdoptionSpriteTable(table) || DRAW_POINT_ADDRESSES.has(table?.address);
 
-const supported = table=>table===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAlpoDrawPointTable(table);
+const supported = table=>isNativeBreedVtable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAlpoDrawPointTable(table);
 
 export function createNativeAlpoDrawPoint(actor, world) {
   const s = object(actor.execution);
   function call(name, ...args) {
-    if (typeof world[name] !== 'function') fail(name);
-    const result = world[name](...args);
+    const callback = world[name];
+    if (typeof callback !== 'function') fail(name);
+    const result = callback.call(world, ...args);
     if (result?.then) fail(`synchronous ${name}`);
     return result;
   }
   function rectangle(offset) {
-    const result = {};
-    for (let n = 0; n < 16; n += 4) Object.defineProperty(result, key(n), {
-      enumerable: true, get: () => s[key(offset + n)], set: value => { s[key(offset + n)] = value; },
-    });
-    return result;
+    return offset === 0x140 ? rectangle140(s) : offset === 0x3bb0 ? rectangle3bb0(s) : rectangle160(s);
   }
   function virtual(slot, ...args) {
     const table = s.field0;
@@ -192,7 +209,7 @@ export function createNativeAlpoDrawPoint(actor, world) {
     const rect = copy(object(virtual(0x28))), auxiliary = copy(object(virtual(0x228)));
     const oldX = midpoint(rect.field0, rect.field8), oldY = midpoint(rect.field4, rect.fieldc);
     let changed = false;
-    for (const [edge, opposite, high] of [['field8', 'field0', true], ['fieldc', 'field4', true], ['field0', 'field8', false], ['field4', 'fieldc', false]]) {
+    for (const [edge, opposite, high] of CLIP_EDGES) {
       const limit = integer(bounds[edge]);
       if (high ? rect[edge] > limit : rect[edge] < limit) {
         const delta = (limit - rect[edge]) | 0;
@@ -211,7 +228,7 @@ export function createNativeAlpoDrawPoint(actor, world) {
   function setDrawPoint(output, x, y) {
     object(output); integer(x); integer(y);
     s.flag3bcc = 1;
-    for (const offset of [0x3bb0, 0x3bb4, 0x3bb8, 0x3bbc]) s[key(offset)] = 0;
+    s.field3bb0 = 0; s.field3bb4 = 0; s.field3bb8 = 0; s.field3bbc = 0;
     const right = integer(s.field148), left = integer(s.field140), top = integer(s.field144);
     const mx = midpoint(right, left), my = midpoint(integer(s.field14c), top);
     const dx = (x - mx) | 0, dy = (y - my) | 0;
@@ -227,7 +244,7 @@ export function createNativeAlpoDrawPoint(actor, world) {
   function setDrawRect(source) {
     //4a8040: clear auxiliary bounds before reading the potentially aliased input.
     s.flag3bcc = 1;
-    for (const offset of [0x3bb0, 0x3bb4, 0x3bb8, 0x3bbc]) s[key(offset)] = 0;
+    s.field3bb0 = 0; s.field3bb4 = 0; s.field3bb8 = 0; s.field3bbc = 0;
     write(rectangle(0x140), object(source));
     virtual(0x4c, 1); virtual(0x208);
     return rectangle(0x140);

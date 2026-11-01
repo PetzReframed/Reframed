@@ -93,3 +93,13 @@ test('Go To regrouping applies before deployment hiding',()=>{
  assert.deepEqual(view(['goto.adoption_center','goto.back_yard','goto.beach','goto.family_room','goto.kitchen','goto.salon']).slice(0,4),['Arabia','AsianTemple','Circus','Fantasy Castle'],'an emptied home group drops its separator');
  const other=trackFixture({rows:SCENES});other.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0);assert.deepEqual(sceneRows(other).slice(4,6),['Fantasy Castle','Haunted Mansion'],'other popups keep the native order');
 });
+// The worker page can dispatch a key while the worker is still laying out the inserted
+// (hidden) panel; Windows' menu loop reads such a queued Escape. The cancel listeners
+// are on the document before the panel is in it, so the first Escape closes the menu.
+test('Escape listener is registered before the popup panel is inserted',()=>{
+ for(const track of [false,true]){const f=track?trackFixture():fixture(),insert=f.container.appendChild.bind(f.container);let ready=null;
+  f.container.appendChild=x=>{ready??=[typeof f.doc.events.keydown,typeof f.doc.events.pointerdown];insert(x);};
+  if(track)f.api.hostServices.trackPopupMenu('goto',0,0,0,0,'window',0);else f.api.hostServices.showNativeBrowserPopup407cc0({},'menu',0,0,0,0,'window',0);
+  assert.deepEqual(ready,['function','function']);f.doc.events.keydown({key:'Escape',preventDefault(){},stopPropagation(){}});
+  assert.equal(f.api.diagnostics().open,false);assert.equal(f.container.children.length,0);assert.deepEqual(f.doc.events,{});}
+});

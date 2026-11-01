@@ -217,7 +217,7 @@ test('the shared state word follows the page state; a page call refreshes it bef
  assert.equal(c.pair.counter.calls-calls,1,'a state not running reads startRendering from the page');
  c.page.setState('custom');
  const custom=c.pair.counter.calls;assert.throws(()=>c.invoke(b.buffer,0x30,0,0,1),/running AudioContext/);
- assert.equal(c.pair.counter.calls-custom,3,'an unlisted state is read from the page');
+ assert.equal(c.pair.counter.calls-custom,2,'an unlisted state is read from the page (once per ready())');
 });
 
 test('later results keep identity, are released and report their page errors',()=>{

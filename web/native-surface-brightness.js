@@ -6,6 +6,10 @@ import {createNativeTextureDrawing} from './native-texture-drawing.js';
 const levels=[0,.12,.25,.37,.5,.62,.75,.87,1].map(Math.fround);
 // Pure byte transforms have only256 inputs; retain no surface/content state.
 const transforms=[()=>0,v=>v>>>3,v=>v>>>2,v=>(v>>>3)+(v>>>2),v=>v>>>1,v=>(v>>>3)+(v>>>1),v=>(v>>>2)+(v>>>1),v=>(v>>>3)+(v>>>2)+(v>>>1),v=>v].map(transform=>Uint8Array.from({length:256},(_,value)=>transform(value)));
+// The level adjust chooses for raw float bits (the nearest, the first on a tie) and the
+// tables, for the port's Case search shade (browser-case-search.js); -1 leaves the surface.
+export function nativeSurfaceBrightnessIndex(bits){const d=new DataView(new ArrayBuffer(4));d.setInt32(0,bits,true);const level=d.getFloat32(0,true);let minimum=1,selected=-1;for(let i=0;i<levels.length;i++){const distance=Math.abs(level-levels[i]);if(Number.isNaN(distance)||Number.isNaN(minimum)||distance<minimum){minimum=Math.fround(distance);selected=i;}}return selected;}
+export const NATIVE_SURFACE_BRIGHTNESS_TRANSFORMS=transforms;
 export function createNativeSurfaceBrightness(world){
  const fail=n=>{throw Error(`Native surface brightness requires ${n}.`);},call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;},drawing=createNativeTextureDrawing(world);
  function adjust(surface,bits){

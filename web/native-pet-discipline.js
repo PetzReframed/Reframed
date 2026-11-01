@@ -114,6 +114,16 @@ export function createNativePetDiscipline(world){
   if(event.field4===15)return yield* addGoalTask(actor,0x12,99,event.field8.fieldc,event.field18.fieldc,-1,-1,-1);
   if(event.field4===16)return yield* addGoalTask(actor,0x39,99,event.field8.fieldc,event.field18.fieldc,0x17f,1,-1);
  }
+ // EventCamera 501040..50120a (event 48, the photo's PushEventToAllPetz 0x30): a pet
+ // that passes chance v+410(2, 75, 5), or whose trait 9 is above 50 and passes 80%,
+ // and whose current goal is below priority 99, adds goal 24 at 98 with two Empty
+ // sprites, 0x202, 0, -1.
+ function* eventCameraTask(actor,_event,_priority){
+  const keen=child(actor,0x414,actor,9)>0x32;
+  if(!low(child(actor,0x2b8,child(actor,0x410,2,0x4b,5)))){if(!keen)return;if(!low(child(actor,0x2b8,0x50)))return;}
+  if((yield* managerTask(actor,0xc)).field38>0x62)return;
+  yield* addGoalTask(actor,0x18,0x62,empty(),empty(),0x202,0,-1);
+ }
  const record=(actor,text,value)=>{const info=actor.execution.field4b64,history=nativeRuntimeMemoryFor(info).readPointer(info,0x5bb78);if(world.recordNativePetInteractionHistory4ee5a0===undefined)createNativePetInteractionHistory(world).record(history,tag(text),value,60);else call('recordNativePetInteractionHistory4ee5a0',history,tag(text),value,60);};
  // 502430: event 14 only. A bottle with adjective 7 = 26 (Flea Spray) records
  // MFLE with biorhythm 5 (fleas), clears it, raises biorhythm 3 (sickness) by 20
@@ -305,5 +315,5 @@ export function createNativePetDiscipline(world){
   if(known(table)&&slot===0x7c8)return runNativeSynchronousTask(eventOverDisciplinedTask(actor,...args));
   return call('invokeUnknownNativePetDisciplineVirtual',actor,table,slot,...args);
  }
- return{eventClothedTask,eventDisciplineToyTask,eventFleaToyTask,eventScentToyTask,eventWateringCanTask,eventOverDisciplinedTask,handleDisciplined,handleOnLedge,invoke};
+ return{eventCameraTask,eventClothedTask,eventDisciplineToyTask,eventFleaToyTask,eventScentToyTask,eventWateringCanTask,eventOverDisciplinedTask,handleDisciplined,handleOnLedge,invoke};
 }

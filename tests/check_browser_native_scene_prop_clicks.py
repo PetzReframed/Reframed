@@ -129,13 +129,14 @@ def run(browser, origin, runtime, scenes, with_pet=False):
             cases = [c['rect'] for c in state['children'] if c['container'] == 'EXE' and c['rva'] == 0x5ba5c8]
             under = lambda r: any(k[0] <= centre(r)[0] < k[2] and k[1] <= centre(r)[1] < k[3] for k in cases)
             props = [c for c in state['children'] if c['container'] == f'Area/{scene}.env' and on_screen(c['rect']) and not under(c['rect'])]
-            assert props, {'scene': scene, 'children': state['children']}
+            module = native(page, MODULE, f'Area/{scene}.env')
+            # The Beach's clouds and plane can all be off screen; nothing there keeps +3667.
+            assert props or not any(m['grab'] and m['inArea'] for m in module), {'scene': scene, 'module': module, 'children': state['children']}
             presses = []
             for prop in props:
                 if native(page, AREA) != scene: break
                 print(json.dumps({'scene': scene, 'pressing': [prop['container'], prop['rva']], 'rect': prop['rect'], 'grab': prop['grab']}), file=sys.stderr, flush=True)
                 presses.append(press(prop))
-            module = native(page, MODULE, f'Area/{scene}.env')
             # Only a sprite that keeps +3667 is asked anything by the input phase; each such Area sprite was pressed.
             assert all(any(p['grab'] and p['prop'][1] == m['rva'] for p in presses) for m in module if m['grab'] and m['inArea']), {'module': module, 'presses': presses}
             out['scenes'].append({'scene': scene, 'props': len(props), 'module': module, 'presses': presses, 'pets': native(page, PET) if with_pet else None})

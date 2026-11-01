@@ -95,9 +95,13 @@ function scene(seed, kind) {
   return { random, int, chance, log, heap, alloc, d, world, K, destination, pen, texture, stacks, allocations, draws: () => draws, setDraws: v => { draws = v; } };
 }
 const fnv = b => { let h = 0x811c9dc5; for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619); return (h >>> 0).toString(16) + ':' + b.length; };
+// A frame's state after the call: live, or gone (released, or since the
+// typed-array push a kernel frame that was never registered: both refuse access).
+const GONE = new Set(['Native runtime memory requires allocation that has not been freed.', 'Native runtime memory requires owned allocation.']);
 function snapshot(sc) {
   const read = f => { try { return f(); } catch (error) { return error.message; } };
-  return JSON.stringify([sc.draws(), sc.stacks.map(s => fnv(s) + read(() => (sc.heap.bytes(s), 'live'))), sc.allocations.map(fnv),
+  const frame = s => { const state = read(() => (sc.heap.bytes(s), 'live')); return GONE.has(state) ? 'gone' : state; };
+  return JSON.stringify([sc.draws(), sc.stacks.map(s => fnv(s) + frame(s)), sc.allocations.map(fnv),
     read(() => [sc.world.global66348c, sc.world.global663490, sc.world.global665620])]);
 }
 function runSurface(kernel, seed) {

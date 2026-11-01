@@ -1,4 +1,4 @@
-import {nativeRuntimeSpan,nativeRuntimeMemoryFor,nativeRuntimeByteDataView,nativeByteDataView} from './native-runtime-memory.js';
+import {nativeRuntimeSpan,nativeRuntimeMemoryFor,nativeRuntimeByteDataView,nativeByteDataView,nativeRuntimeAttachments,NativeRuntimeView} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {nativeBallzAccessorsIntact} from './native-ballz-storage.js';
 import {NATIVE_HEAD_FLAGS} from './native-base-ball-sizes.js';
@@ -64,6 +64,9 @@ const bodyBytes=C=>p=>nativeRuntimeMemoryFor(p)?.bytes(p)??(p instanceof Uint8Ar
 const THIN=checked('Native thin circle',p=>bodyBytes(THIN)(p),true),THICK=checked('Native thick circle',p=>bodyBytes(THICK)(p));
 // The line modules' world calls: a function, called on world, not a promise.
 const callIn=(C,world,n,...a)=>{if(typeof world[n]!=='function')C.fail(n);const r=world[n](...a);if(r?.then)C.fail(`synchronous ${n}`);return r;};
+// callIn with no argument or one, without the argument array.
+const callIn0=(C,world,n)=>{if(typeof world[n]!=='function')C.fail(n);const r=world[n]();if(r?.then)C.fail(`synchronous ${n}`);return r;};
+const callIn1=(C,world,n,x)=>{if(typeof world[n]!=='function')C.fail(n);const r=world[n](x);if(r?.then)C.fail(`synchronous ${n}`);return r;};
 
 // stack is the coordinator's registered 0x294 automatic bytes.
 export function createNativeBallzDrawKernel(world,memory,ballz,frame,destination,stack){
@@ -76,15 +79,25 @@ export function createNativeBallzDrawKernel(world,memory,ballz,frame,destination
  // The coordinator's XColor at +40 as a record span (pointers +10, +30, +3c).
  const pen={...S,offset:S.offset+0x40,length:0x40};
  return {world,memory,ballz,Z,S,pen,order,active,shade,frame,frameDirect,destination,spans:new Map(),
-  methods:[memory.bytes,memory.createByteAccess,memory.readPointer,memory.writePointer,memory.bindView],lineDrawing:null,surfaceLine:null,scan:null,textures:null};
+  methods:[memory.bytes,memory.createByteAccess,memory.readPointer,memory.writePointer,memory.bindView],owner:memory.owner,lineDrawing:null,surfaceLine:null,scan:null,textures:null};
 }
 // The heap's methods are still the ones the context was made with (which
 // nativeRuntimeSpan found to be its own).
 const intact=K=>{const m=K.memory,a=K.methods;return m.bytes===a[0]&&m.createByteAccess===a[1]&&m.readPointer===a[2]&&m.writePointer===a[3]&&m.bindView===a[4];};
+// The span of a base allocation or a record is also kept for later draws:
+// nativeRuntimeSpan(value) makes an equal span while the value's allocation
+// is live and, for a record, its backing is the one the span holds (a value's
+// owner and range and the heap's own lookups do not change). Otherwise, and
+// for other views, a draw makes it anew at its first use, as before.
+const keptSpans=new WeakMap();
 function spanOf(K,v){
  if(v===null||typeof v!=='object')return null;
  let s=K.spans.get(v);
- if(s===undefined){s=nativeRuntimeSpan(v);if(s!==null&&s.memory!==K.memory)s=null;K.spans.set(v,s);}
+ if(s===undefined){
+  s=keptSpans.get(v);
+  if(s===undefined||s.memory!==K.memory||s.life.freed||(s.backed&&v.backing!==s.held)){s=nativeRuntimeSpan(v);if(s!==null&&s.memory!==K.memory)s=null;if(s!==null&&(s.bytes===v||s.backed))keptSpans.set(v,s);}
+  K.spans.set(v,s);
+ }
  return s;
 }
 // A span for value as the checked code would project it now, or null.
@@ -99,7 +112,76 @@ const fits=(s,v,o,n)=>s!==null&&!s.life.freed&&(!s.backed||v.backing===s.held)&&
 const I=(K,C,v,o)=>{const s=spanOf(K,v);return fits(s,v,o,4)?s.data.getInt32(s.offset+o,true):C.i(v,o);};
 const W=(K,C,v,o)=>{const s=spanOf(K,v);return fits(s,v,o,2)?s.data.getInt16(s.offset+o,true):C.w(v,o);};
 const B=(K,C,v,o)=>{const s=spanOf(K,v);return fits(s,v,o,1)?s.data.getUint8(s.offset+o):C.b(v,o);};
-const P=(K,C,v,o)=>{const s=spanOf(K,v);if(fits(s,v,o,4)){const a=s.offset+o;if(!(a&3)&&!(s.bytes.byteOffset&3))return s.resolvePointer(s.data.getUint32(a,true));}return C.ptr(v,o);};
+// pointerWord: the token word P last read directly (undefined after a checked read).
+let pointerWord;
+const P=(K,C,v,o)=>{const s=spanOf(K,v);if(fits(s,v,o,4)){const a=s.offset+o;if(!(a&3)&&!(s.bytes.byteOffset&3)){const w=s.data.getUint32(a,true);pointerWord=w;return s.resolvePointer(w);}}pointerWord=undefined;return C.ptr(v,o);};
+// C.data(v) for a live heap view while the heap's bytes() is its own: a
+// base allocation's own DataView, or one over the view's bytes (where the
+// checked bytes(v) is the view itself, or a Uint8Array over its same range).
+// Anything else is C.data(v) itself.
+const viewOf=(K,C,v)=>{const s=spanOf(K,v);return s!==null&&!s.backed&&!s.life.freed&&K.memory.bytes===K.methods[0]?(s.bytes===v?s.data:nativeByteDataView(v)):C.data(v);};
+
+// Automatic frames. The checked code registers each provider frame with the
+// heap and releases it on return. A frame nothing else can reach stays the
+// provider's own bytes, under a span marked by FRAME, and is registered only
+// where the checked code lets it escape: a record over it, a pointer write
+// the kernel cannot store as its token, a module, hook or fallback it is
+// passed to, or an exception that leaves it live (the checked code leaves it
+// registered and live; where it releases on a native error, so does this).
+// The provider's bytes must then be fresh, as every provider's new array is:
+// bytes the heap already registered (or that cannot carry its registration)
+// take the checked registration, which fails where it failed. A callback
+// cannot release such a frame early, as it can release a registered one.
+const FRAME=()=>{throw new Error('Native runtime memory requires allocation that has not been freed.');};
+// A frame's bytes read and written as its DataView would (little-endian, the
+// same RangeError outside them) without the ArrayBuffer: a small new array
+// keeps its bytes in the array, and making its buffer cost more than the
+// frame's whole use.
+class FrameBytes{
+ constructor(bytes){this.bytes=bytes;}
+ at(o,n){if(!(o>=0&&o+n<=this.bytes.length))throw new RangeError('Offset is outside the bounds of the DataView');}
+ getUint8(o){this.at(o,1);return this.bytes[o];}
+ setUint8(o,v){this.at(o,1);this.bytes[o]=v;}
+ getInt16(o){this.at(o,2);const b=this.bytes;return (b[o]|b[o+1]<<8)<<16>>16;}
+ getInt32(o){this.at(o,4);const b=this.bytes;return b[o]|b[o+1]<<8|b[o+2]<<16|b[o+3]<<24;}
+ getUint32(o){return this.getInt32(o)>>>0;}
+ setInt32(o,v){this.at(o,4);const b=this.bytes,x=v|0;b[o]=x;b[o+1]=x>>8;b[o+2]=x>>16;b[o+3]=x>>24;}
+ setUint32(o,v){this.setInt32(o,v);}
+}
+function frameSpan(K,raw){
+ if(!intact(K)||nativeRuntimeAttachments(raw)!==null||!Object.isExtensible(raw)){K.memory.registerStackStorage(raw);return nativeRuntimeSpan(raw);}
+ return {memory:K.memory,access:FRAME,life:{freed:false},data:new FrameBytes(raw),bytes:raw,offset:0,length:raw.length,
+  resolvePointer:K.Z?.resolvePointer,direct:K.Z?.direct,backed:false,held:undefined};
+}
+// registerStackStorage(raw) where the checked code registered it: the span
+// then follows the allocation's lifetime. Returns raw.
+function escape(K,F,raw){
+ if(F!==null&&F.access===FRAME&&!F.life.freed){
+  K.memory.registerStackStorage(raw);const b=NativeRuntimeView.base(K.memory,raw);
+  if(b!==null){F.access=b.access;F.life=b.life;}else F.access=()=>K.memory.bytes(raw);
+ }
+ return raw;
+}
+function frameRelease(K,F,raw){if(F.access===FRAME){F.life.freed=true;return;}K.memory.releaseStackStorage(raw);}
+// The frame an exception leaves behind: released for a native error where
+// the checked code releases it then (native), else as the checked code
+// leaves it, registered and live.
+function frameError(K,F,raw,error,native){
+ if(F===null)return;
+ if(native&&Number.isInteger(error?.nativeCode)){if(F.access!==FRAME)K.memory.releaseStackStorage(raw);else if(F.life.freed)FRAME();else F.life.freed=true;}
+ else escape(K,F,raw);
+}
+// writePointer(raw,o,v) into the frame F: null, or a live base allocation
+// whose token word the caller read (writePointer stores that token, and the
+// frame holds no temporaries), is stored as the word.
+function framePointer(K,F,raw,o,v,word){
+ if(F.access===FRAME&&intact(K)){
+  if(v===null||v===0){F.data.setUint32(o,0,true);return;}
+  const s=word===undefined?null:spanOf(K,v);
+  if(s!==null&&s.bytes===v&&!s.life.freed){F.data.setUint32(o,word,true);return;}
+ }
+ K.memory.writePointer(escape(K,F,raw),o,v);
+}
 // Ballz reads: its decorating accessors and direct bytes (a base allocation).
 const zFreed=K=>K.Z.life.freed;
 const zByte=(K,C,o)=>!zFreed(K)&&o>=0&&o<K.Z.length?K.Z.data.getUint8(o):C.b(K.ballz,o);
@@ -162,7 +244,7 @@ export function drawNativeBallzKernelLoop(K,h){
 // 458e30 over the coordinator's line flags (+94) and offset (+1c).
 function lines(K,h,index){
  const {world}=K,C=LINES;
- if(B(K,C,callIn(C,world,'getShell'),5)||zByte(K,C,0x9c8))return;
+ if(B(K,C,callIn0(C,world,'getShell'),5)||zByte(K,C,0x9c8))return;
  const S=K.S,flag=id=>{if(S.life.freed)S.access();return S.data.getUint8(0x94+id);};
  const list=index*40+0x87d4;let cursor=I(K,C,zModel(K),list)-1;
  for(;cursor>=0;cursor--){
@@ -176,40 +258,42 @@ function lines(K,h,index){
 function line(K,h,index){
  const {world,memory,ballz}=K,C=LINES,{destination,frame,offset}=h;
  const model=zModel(K),row=index*40+0x37d4,first=I(K,C,model,row),second=I(K,C,model,row+4),style=I(K,C,model,0x3228);
- const raw=callIn(C,world,'getNativeBallzLineDrawingStackBytes',0x40);
+ const raw=callIn1(C,world,'getNativeBallzLineDrawingStackBytes',0x40);
  if(!(raw instanceof Uint8Array)||raw.length!==0x40)C.fail('explicit64-byte stack');
- const stack=memory.registerStackStorage(raw),Q=nativeRuntimeSpan(stack);
- if(Q===null)return lineDrawing(K).registered(ballz,destination,frame,offset,model,row,first,second,style,memory,stack);
+ const Q=frameSpan(K,raw);
+ if(Q===null)return lineDrawing(K).registered(ballz,destination,frame,offset,model,row,first,second,style,memory,raw);
  // The pen is Q's bytes from +4 (its fields below are pen offsets plus 4):
  // texture pointer slot +14 and flag byte +1c. No closures are made per line.
  const S=K.S;
- spanSetInt(Q,4,style);spanSetInt(Q,8,244);spanSetInt(Q,0xc,244);spanSetInt(Q,0x10,0);memory.writePointer(stack,0x14,null);spanSetInt(Q,0x18,0);spanSetByte(Q,0x1c,0);
+ try{
+ spanSetInt(Q,4,style);spanSetInt(Q,8,244);spanSetInt(Q,0xc,244);spanSetInt(Q,0x10,0);framePointer(K,Q,raw,0x14,null);spanSetInt(Q,0x18,0);spanSetByte(Q,0x1c,0);
  const base=zInt(K,0x150);
- if((first>=base&&zActive(K)[first-base]<=0)||(second>=base&&zActive(K)[second-base]<=0)){memory.releaseStackStorage(stack);return;}
+ if((first>=base&&zActive(K)[first-base]<=0)||(second>=base&&zActive(K)[second-base]<=0)){frameRelease(K,Q,raw);return;}
  const colors=zModel(K);
- if(B(K,C,colors,0x35cc+first)||B(K,C,colors,0x35cc+second)||W(K,C,frame,0x144+first*2)<=0||W(K,C,frame,0x144+second*2)<=0){memory.releaseStackStorage(stack);return;}
+ if(B(K,C,colors,0x35cc+first)||B(K,C,colors,0x35cc+second)||W(K,C,frame,0x144+first*2)<=0||W(K,C,frame,0x144+second*2)<=0){frameRelease(K,Q,raw);return;}
  const points=framePoints(K,C,frame),x=offsetInt(S,0);
  spanSetInt(Q,0x20,(x+W(K,C,points,first*10)-1)|0);const y=offsetInt(S,4);spanSetInt(Q,0x24,(y+W(K,C,points,first*10+2)-1)|0);
  spanSetInt(Q,0x28,(x+W(K,C,points,second*10)-1)|0);spanSetInt(Q,0x2c,(y+W(K,C,points,second*10+2)-1)|0);
- if(spanInt(Q,0x20)===spanInt(Q,0x28)&&spanInt(Q,0x24)===spanInt(Q,0x2c)){memory.releaseStackStorage(stack);return;}
+ if(spanInt(Q,0x20)===spanInt(Q,0x28)&&spanInt(Q,0x24)===spanInt(Q,0x2c)){frameRelease(K,Q,raw);return;}
  const diameter1=Math.min(W(K,C,frame,0x144+first*2)*2-1,127),diameter2=Math.min(W(K,C,frame,0x144+second*2)*2-1,127);
  const width1=Math.trunc(Math.imul(I(K,C,model,row+0xc),diameter1)/100),width2=Math.trunc(Math.imul(I(K,C,model,row+0x10),diameter2)/100);
- if(width1<1&&width2<1){memory.releaseStackStorage(stack);return;}
+ if(width1<1&&width2<1){frameRelease(K,Q,raw);return;}
  spanSetInt(Q,0x30,Math.max(width1,1));spanSetInt(Q,0x34,Math.max(width2,1));
  spanSetInt(Q,8,I(K,C,model,row+0x14));spanSetInt(Q,0xc,I(K,C,model,row+0x18));spanSetInt(Q,0x38,I(K,C,model,row+0x1c));spanSetInt(Q,0x3c,I(K,C,model,row+0x20));
  const color=spanInt(Q,8);
  if(color>=0&&!zByte(K,C,0x78e9+first)&&!zByte(K,C,0x78e9+second))spanSetInt(Q,8,shadeColor(color,Math.trunc(((zShade(K)[second]+zShade(K)[first])|0)/2)));
  else{
   const selected=color===-1?first:second;spanSetInt(Q,8,shadeColor(I(K,C,colors,0xd7d4+selected*4),Math.trunc(((zShade(K)[second]+zShade(K)[first])|0)/2)));
-  const texture=P(K,C,zTextures(K),selected*4);
+  const texture=P(K,C,zTextures(K),selected*4),word=pointerWord;
   if(!(texture===null||texture===0)&&spanInt(Q,8)>=10&&spanInt(Q,8)<150){
-   if(world.recolorNativeBallzLineTexture492360===undefined)recolor(K,texture,spanInt(Q,8));else callIn(C,world,'recolorNativeBallzLineTexture492360',texture,spanInt(Q,8));memory.writePointer(stack,0x14,texture);
+   if(world.recolorNativeBallzLineTexture492360===undefined)recolor(K,texture,spanInt(Q,8));else callIn(C,world,'recolorNativeBallzLineTexture492360',texture,spanInt(Q,8));framePointer(K,Q,raw,0x14,texture,word);
    let value=Math.imul((I(K,C,texture,0x140)+1)|0,10);if(I(K,C,texture,0x120)<0)value=(value-10)|0;
    spanSetInt(Q,0x18,value);spanSetByte(Q,0x1c,Number(I(K,C,texture,0x120)>=0));
-  }else{memory.writePointer(stack,0x14,null);spanSetInt(Q,0x18,0);spanSetByte(Q,0x1c,0);}
+  }else{framePointer(K,Q,raw,0x14,null);spanSetInt(Q,0x18,0);spanSetByte(Q,0x1c,0);}
  }
- spanSetInt(Q,0x10,I(K,C,model,row+8));if(B(K,C,callIn(C,world,'getShell'),4))memory.writePointer(stack,0x14,null);
- if(world.drawNativeSurfaceLine4684a0===undefined)surface(K,destination,stack,Q);else callIn(C,world,'drawNativeSurfaceLine4684a0',destination,penRecord(memory,stack));memory.releaseStackStorage(stack);
+ spanSetInt(Q,0x10,I(K,C,model,row+8));if(B(K,C,callIn0(C,world,'getShell'),4))framePointer(K,Q,raw,0x14,null);
+ if(world.drawNativeSurfaceLine4684a0===undefined)surface(K,destination,raw,Q);else callIn(C,world,'drawNativeSurfaceLine4684a0',destination,penRecord(memory,escape(K,Q,raw)));frameRelease(K,Q,raw);
+ }catch(error){frameError(K,Q,raw,error,false);throw error;}
 }
 // The coordinator's offset record (+1c of its automatic bytes S).
 const offsetInt=(S,o)=>{if(S.life.freed)S.access();return S.data.getInt32(0x1c+o,true);};
@@ -224,14 +308,15 @@ function recolor(K,texture,color){
 // 4684a0 for the line pen at +4 of L, the line's automatic bytes.
 const CX=[0,8,0x10,0x18],CY=[4,0xc,0x14,0x1c];
 function surface(K,destination,lineStack,L){
- const {world,memory}=K,C=SURFACE_LINE,bytes=C.bytes,data=C.data;
- const raw=callIn(C,world,'getNativeSurfaceLineStackBytes',0x94);if(!(raw instanceof Uint8Array)||raw.length!==0x94)C.fail('explicit148-byte stack');
- const stack=memory.registerStackStorage(raw),S=freshSpan(K,destination),Q=nativeRuntimeSpan(stack);
- if(S===null||S.offset+0x1c>S.bytes.length||L.life.freed||!intact(K)||Q===null)return surfaceLine(K).registered(destination,penRecord(memory,lineStack),memory,stack);
+ const {world,memory}=K,C=SURFACE_LINE,bytes=C.bytes;
+ const raw=callIn1(C,world,'getNativeSurfaceLineStackBytes',0x94);if(!(raw instanceof Uint8Array)||raw.length!==0x94)C.fail('explicit148-byte stack');
+ const Q=frameSpan(K,raw),S=freshSpan(K,destination);
+ if(S===null||S.offset+0x1c>S.bytes.length||L.life.freed||!intact(K)||Q===null){escape(K,Q,raw);return surfaceLine(K).registered(destination,penRecord(memory,escape(K,L,lineStack)),memory,raw);}
  // The call's state: L holds the pen from +4, Q the polygon from +34 and S
  // is the surface. Q's record views and the receivers' spans and projections
  // are made at first use, as the closures they replace made them.
- const c={K,destination,stack,Q,views:undefined,surfaceSpan:undefined,textureValue:undefined,textureSpan:undefined,projections:undefined};
+ const c={K,destination,stack:raw,Q,views:undefined,deferred:undefined,surfaceSpan:undefined,textureValue:undefined,textureSpan:undefined,projections:undefined};
+ try{
  spanSetInt(L,4+0xc,Math.max(0,Math.min(7,spanInt(L,4+0xc))));
  spanSetInt(Q,0x34+0,spanInt(L,4+0x1c));spanSetInt(Q,0x34+8,spanInt(L,4+0x1c));spanSetInt(Q,0x34+4,spanInt(L,4+0x20));spanSetInt(Q,0x34+0xc,spanInt(L,4+0x20));spanSetInt(Q,0x34+0x10,spanInt(L,4+0x24));spanSetInt(Q,0x34+0x18,spanInt(L,4+0x24));spanSetInt(Q,0x34+0x14,spanInt(L,4+0x28));spanSetInt(Q,0x34+0x1c,spanInt(L,4+0x28));
  spanSetInt(Q,0x34+0x20,0);spanSetInt(Q,0x34+0x24,0);spanSetInt(Q,0x34+0x28,0);spanSetInt(Q,0x34+0x2c,0);spanSetInt(Q,0x34+0x30,spanInt(L,4+0xc));
@@ -243,19 +328,19 @@ function surface(K,destination,lineStack,L){
  const width=(spanInt(S,0x14)-spanInt(S,0xc))|0,left=(Math.trunc(spanInt(L,4+0xc)/2)-spanInt(S,0xc))|0,bottom=(spanInt(S,0x18)-spanInt(S,0x10)-1)|0,top=(-spanInt(S,0x10))|0;
  for(let j=0;j<4;j++){const x=CX[j],y=CY[j],right=(Math.trunc(spanInt(L,4+0xc)/2)-spanInt(L,4+0xc)+width-1)|0;spanSetInt(Q,0x34+x,Math.max(left,Math.min(right,spanInt(Q,0x34+x))));spanSetInt(Q,0x34+y,Math.max(top,Math.min(bottom,spanInt(Q,0x34+y))));}
  const scan=K.scan??=createNativeLineScanlines(world);
- if(!scan.boundsAt(Q,0x34)){memory.releaseStackStorage(stack);return;}
- const type=spanInt(L,4+0);if(type!==0){if(type===1||type===2)callIn(C,world,'drawNativeSurfacePolygon43f670',destination,lineRecord(c,0x34,0x34),type===2?-1:spanInt(L,4+4),type===2?244:spanInt(L,4+8));memory.releaseStackStorage(stack);return;}
+ if(!scan.boundsAt(Q,0x34)){frameRelease(K,Q,raw);return;}
+ const type=spanInt(L,4+0);if(type!==0){if(type===1||type===2)callIn(C,world,'drawNativeSurfacePolygon43f670',destination,lineRecord(c,0x34,0x34),type===2?-1:spanInt(L,4+4),type===2?244:spanInt(L,4+8));frameRelease(K,Q,raw);return;}
  for(let j=0;j<4;j++){const x=CX[j],y=CY[j];spanSetInt(Q,0x34+x,(spanInt(Q,0x34+x)-spanInt(Q,0x34+0x20))|0);spanSetInt(Q,0x34+y,(spanInt(Q,0x34+y)-spanInt(Q,0x34+0x24))|0);}
  if(!(spanPointer(L,0x14)===null||spanPointer(L,0x14)===0)){
   const width=spanInt(Q,0x34+0x28),r=lineVirtual(c,spanPointer(L,0x14),0xc,0x74);
-  if(width>((lineRect(c,r,0x74,8)-lineRect(c,r,0x74,0))|0)){memory.releaseStackStorage(stack);return;}
+  if(width>((lineRect(c,r,0x74,8)-lineRect(c,r,0x74,0))|0)){frameRelease(K,Q,raw);return;}
   const height=spanInt(Q,0x34+0x2c),r2=lineVirtual(c,spanPointer(L,0x14),0xc,0x74);
-  if(height>((lineRect(c,r2,0x74,0xc)-lineRect(c,r2,0x74,4))|0)){memory.releaseStackStorage(stack);return;}
+  if(height>((lineRect(c,r2,0x74,0xc)-lineRect(c,r2,0x74,4))|0)){frameRelease(K,Q,raw);return;}
  }
  raster(K,Q,0x34);
  let stride=lineVirtual(c,destination,0x10),at=(Math.imul((spanInt(S,0x18)-spanInt(S,0x10)-spanInt(Q,0x34+0x2c)-spanInt(Q,0x34+0x24))|0,stride)+Math.imul((spanInt(Q,0x34+0x20)+spanInt(S,0xc))|0,3))|0;
- const pixels=bytes(lineVirtual(c,destination,4)),fill=lineColor(world,spanInt(L,4+4)),leftColor=spanInt(L,4+8)<0?fill:lineColor(world,spanInt(L,4+8)),rightColor=spanInt(L,4+0x34)<0?fill:lineColor(world,spanInt(L,4+0x34));
- stride=lineVirtual(c,destination,0x10);const rows=data(lineGlobal(world,'global663488','getNativeLineScanlines')),height=spanInt(Q,0x34+0x2c);
+ const pixels=bytes(lineVirtual(c,destination,4)),fill=lineColor(K,spanInt(L,4+4)),leftColor=spanInt(L,4+8)<0?fill:lineColor(K,spanInt(L,4+8)),rightColor=spanInt(L,4+0x34)<0?fill:lineColor(K,spanInt(L,4+0x34));
+ stride=lineVirtual(c,destination,0x10);const rows=viewOf(K,C,lineGlobal(world,'global663488','getNativeLineScanlines')),height=spanInt(Q,0x34+0x2c);
  let paletteOwner,paletteBytes;
  let texture=null,textureStride=0,source=0;const owner=spanPointer(L,0x14);
  if(!(owner===null||owner===0)){
@@ -282,7 +367,8 @@ function surface(K,destination,lineStack,L){
   for(let j=0;j<4;j++){const x=CX[j],y=CY[j];spanSetInt(Q,0x34+x,(spanInt(Q,0x34+x)+spanInt(S,0xc)+spanInt(Q,0x34+0x20))|0);spanSetInt(Q,0x34+y,(spanInt(S,0x18)-((spanInt(Q,0x34+y)+spanInt(S,0x10)+spanInt(Q,0x34+0x24))|0)-1)|0);}
   lineEdge(c,0,3,leftColor);lineEdge(c,1,2,rightColor);
  }
- lineVirtual(c,destination,8);memory.releaseStackStorage(stack);
+ lineVirtual(c,destination,8);frameRelease(K,Q,raw);
+ }catch(error){frameError(K,Q,raw,error,false);throw error;}
 }
 
 // The line surface routine's helpers over its call state c (see surface).
@@ -290,9 +376,9 @@ function surface(K,destination,lineStack,L){
 // direct paths left in Q at its output offset, else the returned record.
 const IN_Q=Object.freeze({}),RECT_FIELDS={0:'field0',4:'field4',8:'field8',0xc:'fieldc'};
 const lineRect=(c,r,at,o)=>r===IN_Q?spanInt(c.Q,at+o):r[RECT_FIELDS[o]];
-const lineRecord=(c,at,n)=>(c.views??=createNativeHeapRecordViews(c.K.memory,c.stack)).record(at,n);
-const lineGlobal=(world,name,service)=>world[name]===undefined?callIn(SURFACE_LINE,world,service):world[name];
-const lineColor=(world,color)=>{const index=color===255?244:color===0?245:color===8?7:color===9?248:color;return SURFACE_LINE.data(lineGlobal(world,'global663388','getNativeBitmapColorMap')).getUint8(index);};
+const lineRecord=(c,at,n)=>(c.views??=createNativeHeapRecordViews(c.K.memory,escape(c.K,c.Q,c.stack))).record(at,n);
+const lineGlobal=(world,name,service)=>world[name]===undefined?callIn0(SURFACE_LINE,world,service):world[name];
+const lineColor=(K,color)=>{const index=color===255?244:color===0?245:color===8?7:color===9?248:color;return viewOf(K,SURFACE_LINE,lineGlobal(K.world,'global663388','getNativeBitmapColorMap')).getUint8(index);};
 // Receivers' 0xa0 spans for this call: the surface and the pen's texture.
 function lineReceiver(c,value){
  const K=c.K;
@@ -315,7 +401,15 @@ function lineDispatch(K,s,value,slot,...args){
 // A +c virtual's output record over Q at `at` is made before the table
 // checks even where the direct texture path does not pass it: a later
 // projection at that offset reuses it, which matters once a callback has
-// replaced the heap's view methods.
+// replaced the heap's view methods. Over a kernel frame, while the heap's
+// methods are their own, making it is unobservable: it is made where it is
+// passed (only property reads run between), so the direct path makes none,
+// and once they are replaced it is made where the checked code first makes it.
+const lineOutput=(c,at)=>{
+ if(c.deferred?.has(at))return;
+ if(c.Q.access===FRAME&&intact(c.K)){(c.deferred??=new Set()).add(at);return;}
+ return lineRecord(c,at,16);
+};
 function lineVirtual(c,value,slot,at){
  const {K,Q}=c,world=K.world;
  const R=lineReceiver(c,value);
@@ -325,7 +419,7 @@ function lineVirtual(c,value,slot,at){
   if(slot===0x10)return spanInt(R,0x1c);if(slot===4)return spanPointer(R,0x94);if(slot===8)return;
   if(slot===0xc){spanSetInt(Q,at,0);spanSetInt(Q,at+4,0);spanSetInt(Q,at+8,spanInt(R,0x14));spanSetInt(Q,at+12,spanInt(R,0x18));return IN_Q;}
  }
- const out=slot===0xc?lineRecord(c,at,16):undefined;
+ const out=slot===0xc?lineOutput(c,at):undefined;
  if(table?.address===0x5ab550){
   if(world.invokeNativeTextureSurfaceVirtual===undefined){
    if((slot===0xc||slot===0x10)&&R.length>=24){
@@ -333,11 +427,11 @@ function lineVirtual(c,value,slot,at){
     if(slot===0x10)return d.getInt32(base+20,true);
     spanSetInt(Q,at,d.getInt32(base+4,true));spanSetInt(Q,at+4,d.getInt32(base+8,true));spanSetInt(Q,at+8,d.getInt32(base+12,true));spanSetInt(Q,at+12,d.getInt32(base+16,true));return IN_Q;
    }
-   return slot===0xc?textureInvoke(K,value,table,slot,out):textureInvoke(K,value,table,slot);
+   return slot===0xc?textureInvoke(K,value,table,slot,out??lineRecord(c,at,16)):textureInvoke(K,value,table,slot);
   }
-  return slot===0xc?callIn(SURFACE_LINE,world,'invokeNativeTextureSurfaceVirtual',value,table,slot,out):callIn(SURFACE_LINE,world,'invokeNativeTextureSurfaceVirtual',value,table,slot);
+  return slot===0xc?callIn(SURFACE_LINE,world,'invokeNativeTextureSurfaceVirtual',value,table,slot,out??lineRecord(c,at,16)):callIn(SURFACE_LINE,world,'invokeNativeTextureSurfaceVirtual',value,table,slot);
  }
- return slot===0xc?callIn(SURFACE_LINE,world,'invokeNativeSurfaceLineVirtual',value,table,slot,out):callIn(SURFACE_LINE,world,'invokeNativeSurfaceLineVirtual',value,table,slot);
+ return slot===0xc?callIn(SURFACE_LINE,world,'invokeNativeSurfaceLineVirtual',value,table,slot,out??lineRecord(c,at,16)):callIn(SURFACE_LINE,world,'invokeNativeSurfaceLineVirtual',value,table,slot);
 }
 // The outline edge from corner a to corner b of Q's polygon.
 function lineEdge(c,a,b,color){
@@ -402,22 +496,22 @@ const THIN_BODY={C:THIN,size:0x30,out:0x1c,name:'getNativeThinCircleStackBytes',
 const THICK_BODY={C:THICK,size:0x4c,out:0x28,name:'getNativeThickCircleStackBytes',bytes:'actual76-byte automatic storage',module:createNativeThickCircle,virtual:'invokeNativeThickCircleVirtual',texture:'invokeNativeThickCircleTextureVirtual'};
 function body(K,surface,pen,P,kind){
  const {world,memory}=K,C=kind.C;
- const raw=callIn(C,world,kind.name,kind.size);if(!(raw instanceof Uint8Array)||raw.length!==kind.size)C.fail(kind.bytes);
- const scratch=memory.registerStackStorage(raw),S=recordSpan(K,surface,0xac),O=nativeRuntimeSpan(scratch);
- if(S===null||P.life.freed||!intact(K)||O===null){const bodies=K.bodies??=new Map();if(!bodies.has(kind))bodies.set(kind,kind.module(world));return bodies.get(kind).registered(surface,recordOf(pen),memory,raw,scratch);}
+ const raw=callIn1(C,world,kind.name,kind.size);if(!(raw instanceof Uint8Array)||raw.length!==kind.size)C.fail(kind.bytes);
+ const O=frameSpan(K,raw),S=recordSpan(K,surface,0xac),scratch=raw;
+ if(S===null||P.life.freed||!intact(K)||O===null){escape(K,O,scratch);const bodies=K.bodies??=new Map();if(!bodies.has(kind))bodies.set(kind,kind.module(world));return bodies.get(kind).registered(surface,recordOf(pen),memory,raw,scratch);}
  try{
   if(kind===FILLED_BODY)filledBody(K,surface,pen,P,S,O,raw,scratch);else if(kind===THIN_BODY)thinBody(K,surface,pen,P,S,O,raw,scratch);else thickBody(K,surface,pen,P,S,O,raw,scratch);
-  memory.releaseStackStorage(scratch);
- }catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(scratch);throw error;}
+  frameRelease(K,O,scratch);
+ }catch(error){frameError(K,O,scratch,error,true);throw error;}
 }
 const mapIndex=index=>index===255?244:index===0?245:index===8?7:index===9?248:index;
-const bodyGlobal=(K,C,name,service)=>K.world[name]===undefined?callIn(C,K.world,service):K.world[name];
+const bodyGlobal=(K,C,name,service)=>K.world[name]===undefined?callIn0(C,K.world,service):K.world[name];
 const plainRecord=(C,raw,length,pointers)=>{const h=nativeRuntimeMemoryFor(raw);if(!h)C.fail(C===FILLED?'actual shared receiver':'shared storage');const owner=h.owner(raw),offset=h.bytes(raw).byteOffset-owner.byteOffset;return nativePlainHeapRecord(h,owner,offset,length,pointers);};
 // The published palette, reacquired when its owner changes (the paint loops make no calls).
 function palettes(K,C){let paletteOwner,paletteBytes;return ()=>{const owner=K.world.global662cd8;if(owner===undefined||owner!==paletteOwner){paletteBytes=C.bytes(bodyGlobal(K,C,'global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;}return paletteBytes;};}
 // The body's texture window (4643d0 into its stride output) and +8 release.
 function bodyTexture(K,surface,pen,P,size,O,scratch,kind){
- return K.world.prepareNativeFilledCircleTexture4643d0===undefined?prepareTexture(K,surface,pen,P,size,O,kind.out,scratch):callIn(kind.C,K.world,'prepareNativeFilledCircleTexture4643d0',surface,recordOf(pen),size,createNativeHeapRecordViews(K.memory,scratch).record(kind.out,4));
+ return K.world.prepareNativeFilledCircleTexture4643d0===undefined?prepareTexture(K,surface,pen,P,size,O,kind.out,scratch):callIn(kind.C,K.world,'prepareNativeFilledCircleTexture4643d0',surface,recordOf(pen),size,createNativeHeapRecordViews(K.memory,escape(K,O,scratch)).record(kind.out,4));
 }
 function releaseTexture(K,C,kind,P){
  const {world}=K,owner=spanPointer(P,0x10),T=recordSpan(K,owner,4),table=T?spanPointer(T,0):plainRecord(C,owner,4,[0]).field0;
@@ -426,7 +520,7 @@ function releaseTexture(K,C,kind,P){
  else textureInvoke(K,owner,table,8);
 }
 function filledBody(K,surface,pen,P,S,O,raw,scratch){
- const {world,memory}=K,C=FILLED,data=C.data,bytes=C.bytes;
+ const {world,memory}=K,C=FILLED,data=v=>viewOf(K,C,v),bytes=C.bytes;
  const virtual=slot=>{const table=spanPointer(S,0);if(table?.address===0x5aa34c){if(slot===0x10)return spanInt(S,0x1c);if(slot===4)return spanPointer(S,0x94);}return callIn(C,world,FILLED_BODY.virtual,surface,table,slot);};
  const size=((spanInt(P,0x28)-spanInt(P,0x20))|0)-1|0;
  const color=data(bodyGlobal(K,C,'global663388','getNativeBitmapColorMap')).getUint8(mapIndex(spanInt(P,4)));
@@ -457,7 +551,7 @@ function filledBody(K,surface,pen,P,S,O,raw,scratch){
  }
 }
 function thinBody(K,surface,pen,P,S,O,raw,scratch){
- const {world,memory}=K,C=THIN,data=C.data,bytes=C.bytes;
+ const {world,memory}=K,C=THIN,data=v=>viewOf(K,C,v),bytes=C.bytes;
  const virtual=slot=>{const table=spanPointer(S,0);if(table?.address===0x5aa34c)return slot===0x10?spanInt(S,0x1c):spanPointer(S,0x94);return callIn(C,world,THIN_BODY.virtual,surface,table,slot);};
  const map=index=>data(bodyGlobal(K,C,'global663388','getNativeBitmapColorMap')).getUint8(mapIndex(index));
  const size=(((spanInt(P,0x28)-spanInt(P,0x20))|0)-1)|0,color=map(spanInt(P,4));raw[0x1c]=color;
@@ -490,7 +584,7 @@ function thinBody(K,surface,pen,P,S,O,raw,scratch){
  }
 }
 function thickBody(K,surface,pen,P,S,O,raw,scratch){
- const {world,memory}=K,C=THICK,data=C.data,bytes=C.bytes,heap=memory;
+ const {world,memory}=K,C=THICK,data=v=>viewOf(K,C,v),bytes=C.bytes,heap=memory;
  const virtual=slot=>{const table=spanPointer(S,0);if(table?.address===0x5aa34c)return slot===0x10?spanInt(S,0x1c):spanPointer(S,0x94);return callIn(C,world,THICK_BODY.virtual,surface,table,slot);};
  const map=index=>data(bodyGlobal(K,C,'global663388','getNativeBitmapColorMap')).getUint8(mapIndex(index));
  const triangle=n=>{const v=Math.imul(n-1,n);return ((v-(v>>31))|0)>>1;};
@@ -543,18 +637,18 @@ function thickBody(K,surface,pen,P,S,O,raw,scratch){
 const FIELDS={0:'field0',4:'field4',8:'field8',0xc:'fieldc'};
 function prepareTexture(K,surface,pen,P,size,O,outAt,scratch){
  const {world,memory}=K,C=TEXTURE;
- const raw=callIn(C,world,'getNativeCircleTextureStackBytes',0x24);if(!(raw instanceof Uint8Array)||raw.length!==0x24)C.fail('actual36-byte automatic storage');
- const stack=memory.registerStackStorage(raw),S=recordSpan(K,surface,0x20),Out=nativeRuntimeSpan(stack);
- if(S===null||P.life.freed||!intact(K)||Out===null)return (K.texture??=createNativeCircleTexture(world)).registered(surface,recordOf(pen),size,createNativeHeapRecordViews(memory,scratch).record(outAt,4),memory,stack);
- try{const result=prepareSpans(K,surface,P,size,O,outAt,S,stack,Out);memory.releaseStackStorage(stack);return result;}
- catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(stack);throw error;}
+ const raw=callIn1(C,world,'getNativeCircleTextureStackBytes',0x24);if(!(raw instanceof Uint8Array)||raw.length!==0x24)C.fail('actual36-byte automatic storage');
+ const Out=frameSpan(K,raw),S=recordSpan(K,surface,0x20),stack=raw;
+ if(S===null||P.life.freed||!intact(K)||Out===null){escape(K,Out,stack);return (K.texture??=createNativeCircleTexture(world)).registered(surface,recordOf(pen),size,createNativeHeapRecordViews(memory,escape(K,O,scratch)).record(outAt,4),memory,stack);}
+ try{const result=prepareSpans(K,surface,P,size,O,outAt,S,stack,Out);frameRelease(K,Out,stack);return result;}
+ catch(error){frameError(K,Out,stack,error,true);throw error;}
 }
 // prepareSpans' helpers over its call state t: the heap context K, the
 // automatic frame and its span Out, the texture virtuals and the module's 0x14
 // output record, made at first use. A +c read's rectangle is read when used:
 // IN_OUT when the direct path left it in Out at +14, else the record.
 const IN_OUT=Object.freeze({}),halfDown=n=>((n-(n>>31))|0)>>1;
-const prepOut=t=>t.output??=createNativeHeapRecordViews(t.K.memory,t.stack).record(0x14,16);
+const prepOut=t=>t.output??=createNativeHeapRecordViews(t.K.memory,escape(t.K,t.Out,t.stack)).record(0x14,16);
 // The module's plain field projections.
 const prepRecord=(v,length,pointers=[])=>{const m=nativeRuntimeMemoryFor(v);if(!m)TEXTURE.fail('actual shared storage');const owner=m.owner(v),offset=m.bytes(v).byteOffset-owner.byteOffset,views=createNativeHeapRecordViews(m,owner);for(const p of pointers)views.pointers.add(offset+p);return views.record(offset,length);};
 // The texture's +0 table pointer, as record(texture,4,[0]).field0 reads it (a
@@ -709,9 +803,12 @@ function penPrepare(K,h,index){
  p.setInt32(at+0x14,band,true);p.setUint8(at+0x18,Number(I(K,C,texture,0x120)>=0));
  if(!B(K,C,zModel(K),0x8e0+index*20)){p.setInt32(at+0x30,0,true);return;}
  const raw=world.getNativeBallzPenStackBytes?.(0x50);if(!(raw instanceof Uint8Array)||raw.length!==0x50)C.fail('getNativeBallzPenStackBytes(0x50)');
- const stack=memory.registerStackStorage(raw),sd=new DataView(raw.buffer,raw.byteOffset,raw.length),points=framePoints(K,C,frame),point=C.data(points),pointOffset=index*10;
+ // The frame is the kernel's own unless a callback replaced the heap's methods.
+ const F=frameSpan(K,raw),sd=F===null?new DataView(raw.buffer,raw.byteOffset,raw.length):F.data;
+ try{
+ const points=framePoints(K,C,frame),point=viewOf(K,C,points),pointOffset=index*10;
  for(let j=0;j<9;j++)sd.setInt32(0x2c+j*4,j%4===0?256:0,true);
- let stateData;const stateWord=o=>(stateData??=C.data(state)).getInt32(o,true);
+ let stateData;const stateWord=o=>(stateData??=viewOf(K,C,state)).getInt32(o,true);
  for(let row=0;row<3;row++){
   let vector=[sd.getInt32(0x2c+row*12,true),sd.getInt32(0x2c+row*12+4,true),sd.getInt32(0x2c+row*12+8,true)];
   vector=rotateNativeAddedOffset(vector,[point.getInt8(pointOffset+6),point.getInt8(pointOffset+7),point.getInt8(pointOffset+8)]);
@@ -720,7 +817,7 @@ function penPrepare(K,h,index){
   vector=rotateNativeActorPoint(vector,{yaw:stateWord(0x40),pitch:stateWord(0x48),roll:stateWord(0x44),tilt:stateWord(0x4c)});
   for(let c=0;c<3;c++)sd.setInt32(0x2c+row*12+c*4,vector[c],true);
  }
- const old=0x10f8+index*52,d=C.data(ballz);
+ const old=0x10f8+index*52,d=viewOf(K,C,ballz);
  //4589d0 computes transpose(previous)*current, wrapping each product/sum.
  for(let r=0;r<3;r++)for(let c=0;c<3;c++){
   let sum=0;for(let k=0;k<3;k++)sum=(sum+Math.imul(d.getInt32(old+k*12+r*4,true),sd.getInt32(0x2c+k*12+c*4,true)))|0;
@@ -731,11 +828,13 @@ function penPrepare(K,h,index){
  const dx=angle(x,z),base=0x10e8+index*52;d.setInt32(base,dx,true);
  const dy=angle(y,z);d.setInt32(base+4,dy,true);d.setInt32(base+8,(d.getInt32(base+8,true)+dx)|0,true);d.setInt32(base+12,(d.getInt32(base+12,true)+dy)|0,true);
  for(let j=0;j<9;j++)d.setInt32(old+j*4,sd.getInt32(0x2c+j*4,true),true);
- const owner=memory.owner(ballz),relative=C.bytes(ballz).byteOffset-C.bytes(owner).byteOffset;
+ // A base Ballz is its own owner, at relative offset 0.
+ const owner=memory.owner(ballz),relative=owner===ballz&&intact(K)?0:C.bytes(ballz).byteOffset-C.bytes(owner).byteOffset;
  let views=angleViews.get(owner);if(!views)angleViews.set(owner,views=new Map());
  const key=relative+base+8;let view=views.get(key);if(!view)views.set(key,view=nativePlainHeapRecord(memory,owner,key,8));
  memory.writePointer(pen,0x30,view);
- memory.releaseStackStorage(stack);
+ if(F===null)memory.releaseStackStorage(raw);else frameRelease(K,F,raw);
+ }catch(error){frameError(K,F,raw,error,false);throw error;}
 }
 
 // 458b70 PaintBall lists for the coordinator's XColor, with 474640 prepare,
@@ -748,8 +847,11 @@ const paintView=(p,o,n,pointers=[])=>{const h=nativeRuntimeMemoryFor(p),owner=h.
 // A projection whose only use is its pointer token, which is per owner and
 // offset: one is made per owner offset and kept.
 const tokenViews=new WeakMap();
-function tokenView(memory,p,o,n){
- const owner=memory.owner(p),at=PAINT.bytes(p).byteOffset-owner.byteOffset+o;
+// For a live view p whose span is R (the heap's methods as the context found
+// them), owner(p) is R's allocation and p starts R.offset into it.
+function tokenView(K,R,p,o,n){
+ const memory=K.memory,fast=R!==null&&!R.backed&&!R.life.freed&&intact(K)&&memory.owner===K.owner;
+ const owner=fast?R.bytes:memory.owner(p),at=fast?R.offset+o:PAINT.bytes(p).byteOffset-owner.byteOffset+o;
  let views=tokenViews.get(owner);if(!views)tokenViews.set(owner,views=new Map());
  let view=views.get(at);if(!view)views.set(at,view=nativePlainHeapRecord(memory,owner,at,n));
  return view;
@@ -758,20 +860,20 @@ const derived=(s,offset,length)=>({...s,offset:s.offset+offset,length});
 const round87=n=>{if(Number.isNaN(n))return -2147483648;if(n===0)return 0;const t=Math.trunc(n),integer=Number.isFinite(t)&&t>=-2147483648&&t<=2147483647?t:-2147483648;return n>0?(integer+Number(!(n-integer<0.5)))|0:(integer-Number(!(integer-n<0.5)))|0;};
 function paint(K,h,index){
  const {world,memory:heap,ballz}=K,C=PAINT,{destination,state,frame,pen:parentPen}=h;
- const raw=callIn(C,world,'getNativeBallzPaintStackBytes',0x30);if(!(raw instanceof Uint8Array)||raw.length!==0x30)C.fail('actual48-byte automatic storage');
- const stack=heap.registerStackStorage(raw),Q=intact(K)?nativeRuntimeSpan(stack):null;
+ const raw=callIn1(C,world,'getNativeBallzPaintStackBytes',0x30);if(!(raw instanceof Uint8Array)||raw.length!==0x30)C.fail('actual48-byte automatic storage');
+ const Q=frameSpan(K,raw),stack=raw;
  if(Q===null)return (K.paintModule??=createNativeBallzPaint(world)).registered(ballz,destination,index,parentPen,state,frame,heap,stack);
  // point: the frame's 12-byte record at +24. A row that starts after the
  // heap's methods were replaced is the checked row.
  const pointGet=o=>spanInt(Q,0x24+o),pointSet=(o,v)=>spanSetInt(Q,0x24+o,v);
- let point;const pointRecord=()=>point??=createNativeHeapRecordViews(heap,stack).record(0x24,12);
+ let point;const pointRecord=()=>point??=createNativeHeapRecordViews(heap,escape(K,Q,stack)).record(0x24,12);
  try{
   const count=I(K,C,zModel(K),0x8e8+index*20),size=(I(K,C,parentPen,0x28)-I(K,C,parentPen,0x20)-1)|0;
   if(size>=4)for(let row=count-1;row>=0;row--){
    if(!intact(K)){(K.paintModule??=createNativeBallzPaint(world)).drawRow(ballz,destination,index,parentPen,state,frame,heap,pointRecord(),row,size);continue;}
    const storage=P(K,C,zModel(K),0x8e4+index*20),bytes=heap.bytes(storage,row*0x90,0x90),R=paintPrepare(K,bytes,size,pointGet,pointSet);
    const pen=derived(R,0x4c,64),penRecord=()=>paintView(bytes,0x4c,64,[0x10,0x30,0x3c]);
-   const p=C.data(framePoints(K,C,frame)),offset=index*10;let vector=rotateNativeAddedOffset([pointGet(0),pointGet(4),pointGet(8)],[p.getInt8(offset+6),p.getInt8(offset+7),p.getInt8(offset+8)]);
+   const p=viewOf(K,C,framePoints(K,C,frame)),offset=index*10;let vector=rotateNativeAddedOffset([pointGet(0),pointGet(4),pointGet(8)],[p.getInt8(offset+6),p.getInt8(offset+7),p.getInt8(offset+8)]);
    pointSet(0,vector[0]);pointSet(4,vector[1]);pointSet(8,vector[2]);
    const category=I(K,C,zModel(K),0x74+index*4),head=NATIVE_HEAD_FLAGS[category];if(head===undefined)C.fail('native head category');
    if(head&&(index<zInt(K,0x150)||zActive(K)[index-zInt(K,0x150)]>0)){vector=rotateHeadPoint(vector,[I(K,C,state,0x54),I(K,C,state,0x58),I(K,C,state,0x5c)]);pointSet(0,vector[0]);pointSet(4,vector[1]);pointSet(8,vector[2]);}
@@ -796,12 +898,12 @@ function paint(K,h,index){
    }
    paintDraw(K,bytes,R,pen,penRecord,destination,pointGet,parentPen);
   }
-  heap.releaseStackStorage(stack);
- }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(stack);throw error;}
+  frameRelease(K,Q,stack);
+ }catch(error){frameError(K,Q,stack,error,true);throw error;}
 }
 // 474640 for the paint row bytes; returns the row's span (checked once, as data(paint)).
 function paintPrepare(K,bytes,size,pointGet,pointSet){
- const C=PAINT,d=C.data(bytes),R=spanOf(K,bytes);
+ const C=PAINT,d=viewOf(K,C,bytes),R=spanOf(K,bytes);
  if(size!==I(K,C,bytes,0x1c)){
   const diameter=Math.trunc(Math.imul(I(K,C,bytes,0x18),size)/100)|0;
   d.setInt32(0x24,diameter,true);d.setInt32(0x6c,0,true);d.setInt32(0x70,0,true);d.setInt32(0x74,(diameter+1)|0,true);d.setInt32(0x78,(diameter+1)|0,true);d.setInt32(0x1c,size,true);
@@ -809,7 +911,7 @@ function paintPrepare(K,bytes,size,pointGet,pointSet){
   const scale=radius/Math.sqrt(vector[0]*vector[0]+vector[1]*vector[1]+vector[2]*vector[2]);
   for(let axis=0;axis<3;axis++)d.setInt32(0x28+axis*4,round87(vector[axis]*scale),true);
  }
- const heap=K.memory;heap.writePointer(bytes,0x7c,tokenView(heap,bytes,0x3c,8));heap.writePointer(bytes,0x5c,null);
+ const heap=K.memory;heap.writePointer(bytes,0x7c,tokenView(K,R,bytes,0x3c,8));heap.writePointer(bytes,0x5c,null);
  pointSet(0,I(K,C,bytes,0x28));pointSet(4,I(K,C,bytes,0x2c));pointSet(8,I(K,C,bytes,0x30));d.setInt32(0x50,I(K,C,bytes,0x38),true);
  return R;
 }
@@ -818,7 +920,7 @@ function paintDraw(K,bytes,R,pen,penRecord,destination,pointGet,parentPen){
  const {world,memory:heap}=K,C=PAINT,half=n=>((n-(n>>31))|0)>>1;
  // view(parentPen,0x20,16): the coordinator's rectangle; then place's data(paint).
  if(K.S.life.freed)K.S.access();
- C.data(bytes);
+ viewOf(K,C,bytes);
  const parent=derived(K.S,0x60,16),rect=derived(R,0x6c,16),ri=o=>spanInt(rect,o),rs=(o,v)=>spanSetInt(rect,o,v),move=(x,y)=>{rs(0,(ri(0)+x)|0);rs(8,(ri(8)+x)|0);rs(4,(ri(4)+y)|0);rs(0xc,(ri(0xc)+y)|0);};
  if(B(K,C,bytes,0x44)){
   if(pointGet(8)>=0)return;
@@ -844,13 +946,14 @@ function paintDraw(K,bytes,R,pen,penRecord,destination,pointGet,parentPen){
 const CLIPPED=checked('Native clipped circle',p=>nativeRuntimeMemoryFor(p)?.bytes(p)??(p instanceof Uint8Array?p:CLIPPED.fail('explicit bytes')));
 function clipped(K,surface,pen,P){
  const {world,memory:heap}=K,C=CLIPPED,record=()=>typeof pen==='function'?pen():pen;
- const raw=callIn(C,world,'getNativeClippedCircleStackBytes',0x60);if(!(raw instanceof Uint8Array)||raw.length!==0x60)C.fail('actual96-byte automatic storage');
- const stack=heap.registerStackStorage(raw),S=recordSpan(K,surface,0xac),Q=nativeRuntimeSpan(stack);
+ const raw=callIn1(C,world,'getNativeClippedCircleStackBytes',0x60);if(!(raw instanceof Uint8Array)||raw.length!==0x60)C.fail('actual96-byte automatic storage');
+ const Q=frameSpan(K,raw),S=recordSpan(K,surface,0xac),stack=raw;
  // The captured parent: the pen's +3c XColor, read before any write.
- const parentValue=S!==null&&!P.life.freed&&intact(K)&&Q!==null?spanPointer(P,0x3c):null,PP=parentValue===null?null:recordSpan(K,parentValue,64);
- if(PP===null)return (K.clippedModule??=createNativeClippedCircle(world)).registered(surface,record(),heap,raw,stack);
- const data=C.data,bytes=C.bytes,pi=o=>spanInt(P,o),si=o=>spanInt(S,o);
- const global=(name,service)=>world[name]===undefined?callIn(C,world,service):world[name];
+ let parentValue,PP;
+ try{parentValue=S!==null&&!P.life.freed&&intact(K)&&Q!==null?spanPointer(P,0x3c):null;PP=parentValue===null?null:recordSpan(K,parentValue,64);}catch(error){frameError(K,Q,stack,error,false);throw error;}
+ if(PP===null){escape(K,Q,stack);return (K.clippedModule??=createNativeClippedCircle(world)).registered(surface,record(),heap,raw,stack);}
+ const data=v=>viewOf(K,C,v),bytes=C.bytes,pi=o=>spanInt(P,o),si=o=>spanInt(S,o);
+ const global=(name,service)=>world[name]===undefined?callIn0(C,world,service):world[name];
  const mapped=n=>data(global('global663388','getNativeBitmapColorMap')).getUint8(n===255?244:n===0?245:n===8?7:n===9?248:n);
  const triangle=n=>{const product=Math.imul(n-1,n);return ((product-(product>>31))|0)>>1;};
  const virtual=slot=>{const table=spanPointer(S,0);if(table?.address===0x5aa34c)return slot===0x10?spanInt(S,0x1c):spanPointer(S,0x94);return callIn(C,world,'invokeNativeClippedCircleVirtual',surface,table,slot);};
@@ -870,7 +973,7 @@ function clipped(K,surface,pen,P){
   let parentIndex=triangle(parentSize);const parent=wordOffsets(captured(0xc),parentSize),live=parentReader(spanPointer(P,0x3c)),inset=Math.max(0,(live(0x1c)-1)|0);
   const left=(live(0x20)+inset)|0,top=(live(0x24)+inset)|0,right=(live(0x28)-inset)|0,bottom=(live(0x2c)-inset)|0;
   const skip=Math.max(0,(top-pi(0x24))|0),end=(size-Math.max(0,(pi(0x2c)-bottom)|0))|0;
-  if(end<=skip||pi(0x20)>=right||pi(0x24)>=bottom||pi(0x28)<=left||pi(0x2c)<=top){heap.releaseStackStorage(stack);return false;}
+  if(end<=skip||pi(0x20)>=right||pi(0x24)>=bottom||pi(0x28)<=left||pi(0x2c)<=top){frameRelease(K,Q,stack);return false;}
   const advance=(live(0x2c)-pi(0x2c)-end+size)|0;
   for(let i=0;i<advance;i++){parentDestination=(parentDestination+Math.imul(parent.data.getInt16(parent.at,true),3))|0;parent.at+=2;parentIndex++;}
   const palette=palettes(K,C),fill=(at,count,index)=>fillNativePaletteSpan(pixelBytes,palette(),at,count,index);
@@ -880,7 +983,7 @@ function clipped(K,surface,pen,P){
    return offset>0?{start:offset,count:Math.min((width-offset)|0,parentWidth)}:{start:0,count:Math.min(width,(parentWidth+offset)|0)};
   };
   if(!nil(spanPointer(P,0x10))){
-   const pointer=world.prepareNativeFilledCircleTexture4643d0===undefined?prepareTexture(K,surface,record,P,size,Q,0x2c,stack):callIn(C,world,'prepareNativeFilledCircleTexture4643d0',surface,record(),size,createNativeHeapRecordViews(heap,stack).record(0x2c,4));
+   const pointer=world.prepareNativeFilledCircleTexture4643d0===undefined?prepareTexture(K,surface,record,P,size,Q,0x2c,stack):callIn(C,world,'prepareNativeFilledCircleTexture4643d0',surface,record(),size,createNativeHeapRecordViews(heap,escape(K,Q,stack)).record(0x2c,4));
    const texture=bytes(pointer);let delta=child.data.getInt16(child.at,true);child.at+=2;let source=delta;destination=(destination+Math.imul(delta,3))|0;
    for(let remaining=size,row=0;remaining>skip;remaining--,row++){
     if(remaining<=end){
@@ -919,8 +1022,8 @@ function clipped(K,surface,pen,P){
     if(outlined&&innerRow){innerIndex++;innerOffset++;}outerOffset++;
    }
   }
-  heap.releaseStackStorage(stack);return true;
- }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(stack);throw error;}
+  frameRelease(K,Q,stack);return true;
+ }catch(error){frameError(K,Q,stack,error,true);throw error;}
 }
 
 // 468470 for the polygon at base of a span: the scanline module's rasterAt

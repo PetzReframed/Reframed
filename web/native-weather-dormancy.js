@@ -33,7 +33,7 @@ const IDLE_UPDATES = 10;
 const BALL_STATE = 0x3084, NEXT_BALL_STATE = 0x31b8, BALL_STATE_DWORDS = 77;
 export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
   let on = enabled === true, draws = 0;
-  const parked = new Map(), idle = new WeakMap();
+  const parked = new Map(), idle = new WeakMap(), falling = new WeakSet();
   const screen = () => {
     const shell = world.getShlGlobals?.(), r = shell?.field2ac;
     if (!r) return null;
@@ -42,39 +42,39 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
   // The fixed point of the skipped passes, read from the particle's bytes.
   function settled(actor) {
     const memory = nativeRuntimeMemoryFor(actor);
-    if (!memory || !nativeWeatherParticleKind(actor.execution?.field0)) return 'r1';
+    if (!memory || !nativeWeatherParticleKind(actor.execution?.field0)) return 'not a particle';
     const bytes = memory.bytes(actor);
-    if (bytes.length < 0x3c84) return 'r2';
+    if (bytes.length < 0x3c84) return 'not a particle';
     const d = new DataView(bytes.buffer, bytes.byteOffset, bytes.length), I = o => d.getInt32(o, true), B = o => bytes[o];
-    if (B(0x3c74) || B(0x3c75)) return 'r3'; // idle
-    if (I(0x3c38) || I(0x3c48) || I(0x3c58)) return 'r4'; // no holder, held or carried reference
-    if (B(0x3667) || B(0x3669) || B(0x3666) !== 1 || B(0x3690) !== 1 || B(0x3b9c)) return 'r5'; // no input, no physics; history flags
-    if (B(0x1c8) || B(0x3b78) || B(0x3b90) || I(0x3b88)) return 'r6'; // available, clean, no relative order
-    if (B(0x3438)) return 'r7'; // its own Host has no children to update or sort
-    const adjective = I(0x3ac4); if (adjective !== 4 && adjective !== 5) return 'r22'; // physics collision collection passes it by
-    const mode = I(0x3c10); if (mode === 0 || mode === 3) return 'r8'; // scene order's ground offset stays out
-    if (B(0x136) || B(0x137) || I(0x138) || B(0x13c)) return 'r9'; // drawn only with a pending region
+    if (B(0x3c74) || B(0x3c75)) return 'falling'; // idle
+    if (I(0x3c38) || I(0x3c48) || I(0x3c58)) return 'held'; // no holder, held or carried reference
+    if (B(0x3667) || B(0x3669) || B(0x3666) !== 1 || B(0x3690) !== 1 || B(0x3b9c)) return 'input, physics or history'; // no input, no physics; history flags
+    if (B(0x1c8) || B(0x3b78) || B(0x3b90) || I(0x3b88)) return 'unavailable, dirty or ordered'; // available, clean, no relative order
+    if (B(0x3438)) return 'child Host'; // its own Host has no children to update or sort
+    const adjective = I(0x3ac4); if (adjective !== 4 && adjective !== 5) return 'adjective'; // physics collision collection passes it by
+    const mode = I(0x3c10); if (mode === 0 || mode === 3) return 'ground offset'; // scene order's ground offset stays out
+    if (B(0x136) || B(0x137) || I(0x138) || B(0x13c)) return 'drawn'; // drawn only with a pending region
     const left = I(0x140), top = I(0x144), right = I(0x148), bottom = I(0x14c);
-    if (left !== I(0x150) || top !== I(0x154) || right !== I(0x158) || bottom !== I(0x15c)) return 'r10';
+    if (left !== I(0x150) || top !== I(0x154) || right !== I(0x158) || bottom !== I(0x15c)) return 'moved';
     // Region retirement (48d000) at its fixed point: empty regions, copies equal.
-    if (I(0x164) || I(0x170) || I(0x198) || I(0x1a4)) return 'r11';
-    for (let o = 0x17c; o <= 0x188; o += 4) if (I(o)) return 'r12';
-    for (let o = 0; o < 0x1c; o += 4) if (I(0x178 + o) !== I(0x1ac + o)) return 'r13';
+    if (I(0x164) || I(0x170) || I(0x198) || I(0x1a4)) return 'regions';
+    for (let o = 0x17c; o <= 0x188; o += 4) if (I(o)) return 'regions';
+    for (let o = 0; o < 0x1c; o += 4) if (I(0x178 + o) !== I(0x1ac + o)) return 'regions';
     // History (4a7500): eight entries, each the current rectangle.
-    if (I(0x3ba4) !== 8) return 'r14';
+    if (I(0x3ba4) !== 8) return 'history';
     const history = actor.execution.field3ba0, ring = history ? memory.bytes(history) : null;
-    if (!ring || ring.length < 128) return 'r15';
+    if (!ring || ring.length < 128) return 'history';
     const h = new DataView(ring.buffer, ring.byteOffset, 128);
-    for (let e = 0; e < 128; e += 16) if (h.getInt32(e, true) !== left || h.getInt32(e + 4, true) !== top || h.getInt32(e + 8, true) !== right || h.getInt32(e + 12, true) !== bottom) return 'r16';
+    for (let e = 0; e < 128; e += 16) if (h.getInt32(e, true) !== left || h.getInt32(e + 4, true) !== top || h.getInt32(e + 8, true) !== right || h.getInt32(e + 12, true) !== bottom) return 'history';
     // AdvanceToNextBallState (47e700) at its fixed point: equal but the counter.
-    if (B(0x2d48) !== 1 || B(0x2d49) !== 1 || I(NEXT_BALL_STATE + 4) !== ((I(BALL_STATE + 4) + 1) | 0)) return 'r17';
+    if (B(0x2d48) !== 1 || B(0x2d49) !== 1 || I(NEXT_BALL_STATE + 4) !== ((I(BALL_STATE + 4) + 1) | 0)) return 'ball state';
     // DWORD 57 is each state's own reference list: both empty, nothing to copy.
-    for (let i = 0; i < BALL_STATE_DWORDS; i++) if (i !== 1 && i !== 57 && I(BALL_STATE + i * 4) !== I(NEXT_BALL_STATE + i * 4)) return 'r18';
-    for (const list of [memory.readPointer(actor, BALL_STATE + 0xe4), memory.readPointer(actor, NEXT_BALL_STATE + 0xe4)]) if (list?.field4 !== 0) return 'r21';
+    for (let i = 0; i < BALL_STATE_DWORDS; i++) if (i !== 1 && i !== 57 && I(BALL_STATE + i * 4) !== I(NEXT_BALL_STATE + i * 4)) return 'ball state';
+    for (const list of [memory.readPointer(actor, BALL_STATE + 0xe4), memory.readPointer(actor, NEXT_BALL_STATE + 0xe4)]) if (list?.field4 !== 0) return 'ball state';
     // Nothing to draw: an empty rectangle, or one off the screen.
     if (left < right && top < bottom) {
-      const r = screen(); if (!r) return 'r19';
-      if (left < r.right && top < r.bottom && right > r.left && bottom > r.top) return 'r20';
+      const r = screen(); if (!r) return 'visible';
+      if (left < r.right && top < r.bottom && right > r.left && bottom > r.top) return 'visible';
     }
     return {data: d, draws, row: {actor, left, top, right, bottom, dirty: 0, depth: (bottom + I(0x3b6c)) | 0}};
   }
@@ -102,11 +102,15 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
       if (n < IDLE_UPDATES) return;
       const entry = settled(actor); if (typeof entry !== 'string') parked.set(actor, entry);
     },
-    active(actor) { idle.delete(actor); },
+    active(actor) { idle.delete(actor); falling.add(actor); },
+    // A weather particle (parked or falling) whose own Host has no children:
+    // scene order's nested sort of that Host (4c1ce0 on an empty Host) changes
+    // nothing but its temporary vector, so it is skipped while the setting is on.
+    hostless(actor) { if (!on || (!parked.has(actor) && !falling.has(actor))) return false; const memory = nativeRuntimeMemoryFor(actor); return memory !== null && memory.bytes(actor)[0x3438] === 0; },
     wake,
     // The particle is destroyed (its maker or Area exits): nothing to restore.
-    forget(actor) { parked.delete(actor); idle.delete(actor); },
-    // Why an idle particle is not parked (a check for tests): a step name, or null.
+    forget(actor) { parked.delete(actor); idle.delete(actor); falling.delete(actor); },
+    // Why an idle particle is not parked (for tests): the failed condition, or null.
     why: actor => { const entry = settled(actor); return typeof entry === 'string' ? entry : null; },
     row: actor => parked.get(actor)?.row,
     // Scene order's index +3b74 and the ordinal snapshot's +3b94, stored when they change.
