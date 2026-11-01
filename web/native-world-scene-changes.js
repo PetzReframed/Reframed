@@ -23,7 +23,7 @@ import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
 import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE, NATIVE_REFERENCE_LINK_BASE_VTABLE } from './native-reference-link.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
-import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots } from './native-runtime-memory.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { createNativeModuleUnloading } from './native-module-unloading.js';
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
@@ -47,7 +47,13 @@ export function createNativeWorldSceneChanges(world) {
   };
   const integer = n => { if(!Number.isInteger(n))fail('signed DWORD');return n|0; };
   const state = actor => actor?.execution ?? fail('nonnull actor execution');
-  const at = (raw,index) => (nativeRuntimeMemoryFor(raw)?.pointerWords(raw) ?? raw)[index];
+  // An in-range slot of a live base allocation reads through the heap's
+  // pointer slots: pointerWords(raw)[index] is readPointer(raw, index * 4).
+  const at = (raw,index) => {
+    const slots = nativeRuntimePointerSlots(raw);
+    if (slots !== null && Number.isInteger(index) && index >= 0 && index < slots.count) return slots.read(index * 4);
+    return (nativeRuntimeMemoryFor(raw)?.pointerWords(raw) ?? raw)[index];
+  };
   const links=createNativeReferenceLink(world);
   function invoke(actor,slot,...args) {
     const s=state(actor),table=s.field0,pet=isNativeBreedVtable(table)||table?.address===0x5b7e28;

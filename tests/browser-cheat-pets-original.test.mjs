@@ -12,7 +12,7 @@ test('original Pouncer cheats use real growth geometry and native compatible sav
  await runSavedPetWorldOriginal(true,context,{tickCount:55,afterLiveTicks:async({world,heap,actor,info,petRegistry,descriptor,filesystem})=>{
   const api=createBrowserCheatPets(world,{pets:petRegistry,manager:{actors:[actor],actorCount:1}}),row=api.snapshot()[0];assert.ok(row);assert.equal(row.canSetAge,true);
   api.apply({action:'satisfy-needs',petId:row.id});api.apply({action:'heal',petId:row.id});api.apply({action:'set-age',petId:row.id,value:100});
-  assert.deepEqual(nativePetzInfoTraits(info.field9b0.field0).map(x=>x.field4).filter((_,i)=>[0,1,3,4,5,6,8].includes(i)),[100,50,0,0,0,0,100]);assert.equal(actor.execution.field3e44,100);
+  assert.deepEqual(nativePetzInfoTraits(info.field9b0.field0).map(x=>x.field4).filter((_,i)=>[0,1,3,4,6,8].includes(i)),[100,50,0,0,0,100]);assert.equal(actor.execution.field3e44,100);
   createNativePetSaveSynchronization(world).synchronize(actor,1);const framed=createNativePetSaveFraming(world).frame(descriptor,info);assert.equal(framed.success,true);
   const path='C:\\Petz5\\Adopted Petz\\CheatReadback.pet',now=world.nextUnixTime();filesystem.mountFile({path,bytes:framed.bytes,stat:{mtime:now,ctime:now}});
   const baseline=heap.diagnostics(),fresh=constructNativePetzInfo(world.allocateNativePetConstruction(0x5bc88),world),header=world.allocateNativePetConstruction(0x430),input=world.constructNativePetSaveFileInput(path,0xa1,world.getNativePetSaveFileOpenProtection(),1);

@@ -70,6 +70,9 @@ export function createNativeApplicationMessages(world){
     case 513:case 516:{if(blocked())return 0;const flag=message===513?'flag2c':'flag2d';if(app[flag]){call('nativeApplicationDiagnostic',256,message===513?0x63adf8:0x63add4);app[flag]=0;yield* resolveNativeTaskResultTask(invokeTask(0x402f30,app));}app[flag]=1;call('setCapture',hwnd);return 0;}
     case 514:case 517:if(!blocked()){app[message===514?'flag2c':'flag2d']=0;if(!app[message===514?'flag2d':'flag2c'])call('releaseCapture');}return 0;
     case 515:case 518:if(!blocked()){app[message===515?'flag2e':'flag2f']=1;app[message===515?'flag2c':'flag2d']=0;}return 0;
+    // Port addition: 403590 has no WM_MOUSEWHEEL case (DefWindowProc). Its
+    // signed delta is kept for the open Case inventory (native-case-phases.js).
+    case 522:world.nativeMouseWheelDelta=((world.nativeMouseWheelDelta|0)+(wParam>>16))|0;break;
     case 783:{call('nativeApplicationDiagnostic',0x63ad98);const dc=call('getDC',shell().field540);call('selectPalette',dc,global('global6626a8'),0);call('realizePalette',dc);call('releaseDC',shell().field540,dc);return 1;}
     case 785:{const thread=call('getWindowThreadProcessId',wParam,0),same=app.field18===thread;shell().flag755=same?1:0;const area=global('global668e30');if(!nil(area))area.flag11=1;break;}
     case 2142:call('nativeApplicationDiagnostic',4,0x63adbc);return 0;

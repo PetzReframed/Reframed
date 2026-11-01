@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {validateBrowserHelpMenu,loadBrowserHelpMenu,loadBrowserHelpPage,browserHelpPortTopic,createBrowserAboutBox} from '../web/browser-help-content.js';
+import {validateBrowserHelpMenu,loadBrowserHelpMenu,loadBrowserHelpPage,browserHelpPortTopic,createBrowserAboutBox,browserAboutTitle,BROWSER_ABOUT_TITLE} from '../web/browser-help-content.js';
 const item={key:'help',label:'Help...',command:20020,nativeCommand:20020,page:'help.md'};
 const config=items=>({version:1,items});
 // The shipped version 1 menu before the pages joined the original windows.
@@ -20,7 +20,8 @@ test('shipped menu is the original Help menu: its rows, order and separators, wi
  // Petz 5.exe MENU 120: &Help... (20020), -, How To &Order... (20021), &Startup Screens... (20022), -, About A&rea... (20025), &About... (20024).
  assert.deepEqual(menu.items.map(x=>x.separator?'-':[x.label,x.command,x.nativeCommand]),[['Help...',20020,20020],'-',['How To Order...',20021,20021],['Startup Screens...',20022,20022],'-',['About Area...',20025,20025],['About...',20024,20024]]);
  assert.equal(menu.helpPage,'help.md');assert.equal(menu.aboutPage,'about.md');
- for(const page of [menu.helpPage,menu.aboutPage])assert.ok((await readFile(new URL(`../web/content/${page}`,import.meta.url),'utf8')).startsWith('# '));
+ const read=async page=>(await readFile(new URL(`../web/content/${page}`,import.meta.url),'utf8')).replace(/\r\n/g,'\n');
+ assert.ok((await read(menu.helpPage)).startsWith('# '));assert.equal(browserAboutTitle(await read(menu.aboutPage)),'About Petz5 Reframed');assert.ok((await read(menu.aboutPage)).startsWith('---\ntitle: About Petz5 Reframed\n---\n'));
  assert.equal(Object.isFrozen(menu.items[0]),true);
 });
 
@@ -83,19 +84,25 @@ test('the Help page is a topic drawn with the help file\'s own fonts, paragraph 
 });
 
 function dom(){
- const doc={};doc.createElement=tag=>({tag,style:{},dataset:{},attributes:{},children:[],textContent:'',className:'',setAttribute(k,v){this.attributes[k]=v;},append(...c){this.children.push(...c);}});
+ const doc={};doc.createElement=tag=>{const e={tag,style:{},dataset:{},attributes:{},children:[],listeners:{},textContent:'',className:'',setAttribute(k,v){this.attributes[k]=v;},append(...c){this.children.push(...c);},addEventListener(type,fn){this.listeners[type]=fn;}};return e;};
  return doc;
 }
 const all=(n,out=[])=>{out.push(n);for(const c of n.children)all(c,out);return out;};
 const words=n=>n.textContent+n.children.map(words).join('');
 
-test('the About page is a classic group box captioned with its title; text stays text and links open a protected tab',()=>{
- const box=createBrowserAboutBox(dom(),'# Port\n\nHello **bold** *it*.\n\n## Part\n\n- [site](https://example.test) and [About](help.md)\n\n<script>alert(1)</script> [bad](javascript:alert)');
- assert.equal(box.dataset.portAbout,'true');const group=box.children[0],nodes=all(box);
- assert.equal(group.className,'nd-group');assert.deepEqual(group.children.slice(0,2).map(n=>[n.className,n.textContent]),[['nd-frame',''],['nd-label','Port']]);assert.equal(group.attributes['aria-label'],'Port');
+test('About: two classic group boxes, the page in a scrolling white list box; front matter titles the window and is not shown',()=>{
+ const opened=[],{node:box,focusable}=createBrowserAboutBox(dom(),'---\ntitle: My About\n---\n# Port\n\nHello **bold** *it*.\n\n## Part\n\n- [site](https://example.test) and [About](help.md)\n\n<script>alert(1)</script> [bad](javascript:alert)',url=>opened.push(url));
+ assert.equal(browserAboutTitle('---\ntitle: My About\n---\nx'),'My About');for(const source of ['---\ntitle:\n---\nx','# x','---\ntitle: x',Error('HTTP 404')])assert.equal(browserAboutTitle(source),BROWSER_ABOUT_TITLE); //blank, missing, unclosed front matter, or no page
+ assert.equal(box.dataset.portAbout,'true');const nodes=all(box),groups=nodes.filter(n=>n.className==='nd-group');
+ assert.deepEqual(groups.map(g=>g.attributes['aria-label']),['Petz5 Reframed','Petz5 Original']);assert.deepEqual(groups.map(g=>g.children.map(c=>c.className)),[['nd-frame','nd-label','nd-list nd-sunken nd-scroll'],['nd-frame','nd-label']]);
+ assert.ok(groups.every(g=>g.children[0].style.pointerEvents==='none')); //the frame never covers the links
+ const list=nodes.find(n=>n.dataset.portAboutList==='true');assert.deepEqual([list.style.height,list.style.overflowY],['108px','scroll']);assert.equal(groups[1].style.pointerEvents,'none');
+ assert.ok(!words(box).includes('title:'));assert.match(words(list),/^PortHello bold it\./);
  assert.ok(!nodes.some(n=>['script','img','iframe'].includes(n.tag)));assert.match(words(box),/<script>alert\(1\)<\/script> \[bad\]\(javascript:alert\)/);
  assert.deepEqual(nodes.filter(n=>n.tag==='b'||n.tag==='i').map(n=>[n.tag,n.textContent]),[['b','bold'],['i','it']]);
- const links=nodes.filter(n=>n.tag==='a');assert.equal(links.length,1);assert.deepEqual([links[0].href,links[0].target,links[0].rel],['https://example.test','_blank','noopener noreferrer']);
- assert.ok(!words(box).includes('Port\nHello'));assert.equal(nodes.filter(n=>n.className==='nd-label').length,1);
- const failed=createBrowserAboutBox(dom(),Error('HTTP 404')),alert=all(failed).find(n=>n.attributes.role==='alert');assert.match(alert.textContent,/could not be loaded \(HTTP 404\)/);
+ const links=nodes.filter(n=>n.tag==='a');assert.deepEqual(focusable,links);assert.equal(links.length,1);
+ assert.deepEqual([links[0].href,links[0].dataset.href,links[0].tabIndex,links[0].attributes.role,links[0].style.cursor],[undefined,'https://example.test',0,'link','pointer']);
+ let prevented=0;links[0].listeners.click({preventDefault:()=>prevented++});links[0].listeners.keydown({key:'Enter',preventDefault:()=>prevented++});links[0].listeners.keydown({key:'a',preventDefault:()=>prevented++});
+ assert.deepEqual(opened,['https://example.test','https://example.test']);assert.equal(prevented,2);
+ const failed=createBrowserAboutBox(dom(),Error('HTTP 404')).node,alert=all(failed).find(n=>n.attributes.role==='alert');assert.match(alert.textContent,/could not be loaded \(HTTP 404\)/);
 });

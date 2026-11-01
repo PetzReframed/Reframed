@@ -1,6 +1,6 @@
 import { createNativeWorldFrameOutput } from './native-world-frame-output.js';
 import { createNativeHeapRecordViews, nativeActorStorageExecution, nativeHeapRecordHasDirectFields } from './native-actor-storage.js';
-import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots, nativeByteDataView } from './native-runtime-memory.js';
 import { createNativeFramePointVirtuals, isNativeFrameRectangleTable } from './native-frame-point-virtuals.js';
 import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
@@ -8,6 +8,14 @@ import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 //4c1ce0 sorts a Host's sprite vector; it does not resolve physical collisions.
 //4c22d0 applies relative ordering,4c2410 moves a pointer,4a9980 computes the
 //ground offset. The historical world-update callback name is retained.
+//A frozen table's own properties can no longer change, so one check that
+//none of them is an accessor holds for good (Object.isFrozen is still read first).
+const accessorFreeTables = new WeakSet();
+function accessorFreeFrozen(table) {
+  if (accessorFreeTables.has(table)) return true;
+  if (Object.values(Object.getOwnPropertyDescriptors(table)).some(d => d.get || d.set)) return false;
+  accessorFreeTables.add(table); return true;
+}
 export function createNativeWorldSceneOrder(world) {
   const fail = name => { throw new Error(`Native world scene order requires ${name}.`); };
   const nil = value => value === null || value === 0;
@@ -19,12 +27,18 @@ export function createNativeWorldSceneOrder(world) {
   const frames = createNativeWorldFrameOutput(world), points = createNativeFramePointVirtuals(world);
   const state = actor => { if (!actor?.execution) fail('actual actor'); return actor.execution; };
   const array = value => nativeRuntimeMemoryFor(value)?.pointerWords(value) ?? value;
+  // An in-range slot of a live base allocation reads through the heap's
+  // pointer slots: pointerWords(value)[index] is readPointer(value, index * 4).
   const at = (value, index) => {
+    const slots = nativeRuntimePointerSlots(value);
+    if (slots !== null && Number.isInteger(index) && index >= 0 && index < slots.count) return slots.read(index * 4);
     const entries = array(value);
     if (!Array.isArray(entries) || index < 0 || index >= entries.length) fail('reached pointer slot');
     return entries[index];
   };
   const put = (value, index, item) => {
+    const slots = nativeRuntimePointerSlots(value);
+    if (slots !== null && Number.isInteger(index) && index >= 0 && index < slots.count) { slots.read(index * 4); slots.memory.writePointer(value, index * 4, item); return; }
     at(value, index); array(value)[index] = item;
   };
   const allocate = size => {
@@ -78,7 +92,7 @@ export function createNativeWorldSceneOrder(world) {
         if (!s || !nativeHeapRecordHasDirectFields(s, ['field0']) ||
             !nativeHeapRecordHasDirectFields(s, ['field140','field144','field148','field14c','field3b6c','flag3b78','field3c10'], true)) return false;
         const table = s.field0;
-        if (!Object.isFrozen(table) || Object.values(Object.getOwnPropertyDescriptors(table)).some(d => d.get || d.set) || !isNativeFrameRectangleTable(table)) return false;
+        if (!Object.isFrozen(table) || !accessorFreeFrozen(table) || !isNativeFrameRectangleTable(table)) return false;
         const mode = s.field3c10; if (mode === 0 || mode === 3) return false;
         rows.push({actor, left:s.field140, top:s.field144, right:s.field148, bottom:s.field14c, dirty:s.flag3b78, depth:(s.field14c+s.field3b6c)|0});
       }
@@ -86,11 +100,17 @@ export function createNativeWorldSceneOrder(world) {
     const forced = (Number(force) & 255) !== 0;
     //Keep the native adjacent comparison schedule: overlap constraints make
     //this comparator nontransitive, so a general-purpose sort is incorrect.
-    for (let pass = 0; pass < count; pass++) for (let i = 1; i < count; i++) {
-      const a = rows[i-1], b = rows[i];
-      if ((forced || a.dirty || b.dirty || !(a.left < b.right && a.top < b.bottom && a.right > b.left && a.bottom > b.top)) && a.depth > b.depth) {
-        rows[i-1] = b; rows[i] = a;
+    //A pass without a swap leaves the rows as they were, so every later pass
+    //would compare the same pairs again and swap nothing.
+    for (let pass = 0; pass < count; pass++) {
+      let swapped = false;
+      for (let i = 1; i < count; i++) {
+        const a = rows[i-1], b = rows[i];
+        if ((forced || a.dirty || b.dirty || !(a.left < b.right && a.top < b.bottom && a.right > b.left && a.bottom > b.top)) && a.depth > b.depth) {
+          rows[i-1] = b; rows[i] = a; swapped = true;
+        }
       }
+      if (!swapped) break;
     }
     for (let i = 0; i < count; i++) put(vector.field0, i, rows[i].actor);
     return true;
@@ -99,14 +119,24 @@ export function createNativeWorldSceneOrder(world) {
     const memory = nativeRuntimeMemoryFor(scene); if (!memory) fail('shared Host backing');
     const scratch = call('getNativeWorldSceneOrderScratch', 0x2c);
     if (!(scratch instanceof Uint8Array) || scratch.length !== 0x2c) fail('actual44-byte scratch');
-    const stack = memory.registerStackStorage(scratch), views = createNativeHeapRecordViews(memory, stack);
-    views.pointers.add(0x10);
-    for (const offset of [0x1c, 0x20, 0x24]) views.pointers.add(offset);
-    const vector = views.record(0x10, 12), predicate = views.record(0x1c, 16);
+    const stack = memory.registerStackStorage(scratch);
+    // The vector at +10 is stored as its record would store it (the DWORDs
+    // +18 and +14 in place, the pointer slot +10 through writePointer) and
+    // read back through readPointer. The record projections are made only
+    // for an enabled Host, the only path that uses them.
+    let vector = null, predicate = null;
+    const project = () => {
+      const views = createNativeHeapRecordViews(memory, stack);
+      views.pointers.add(0x10);
+      for (const offset of [0x1c, 0x20, 0x24]) views.pointers.add(offset);
+      vector = views.record(0x10, 12); predicate = views.record(0x1c, 16);
+    };
+    const data = nativeByteDataView(stack);
     let vectorReady = false, predicateReady = false;
     try {
-      vector.field8 = 0; vector.field0 = null; vector.field4 = 0; vector.field0 = allocate(0); vectorReady = true;
+      data.setInt32(0x18, 0, true); memory.writePointer(stack, 0x10, null); data.setInt32(0x14, 0, true); memory.writePointer(stack, 0x10, allocate(0)); vectorReady = true;
       if (scene.flag8 && !scene.flag109) {
+        project();
         frames.constructPredicate(predicate); predicateReady = true;
         frames.enumerate(scene, vector, predicate, 0);
         predicateReady = false; frames.destroyPredicate(predicate);
@@ -152,11 +182,11 @@ export function createNativeWorldSceneOrder(world) {
         for (let i = scene.field114; i < count; i++) put(scene.field110, i, null);
         scene.field114 = count;
       }
-      vectorReady = false; free(vector.field0); memory.releaseStackStorage(stack);
+      vectorReady = false; free(memory.readPointer(stack, 0x10)); memory.releaseStackStorage(stack);
     } catch (error) {
       if (Number.isInteger(error?.nativeCode)) {
         if (predicateReady) frames.destroyPredicate(predicate);
-        if (vectorReady) free(vector.field0);
+        if (vectorReady) free(memory.readPointer(stack, 0x10));
         memory.releaseStackStorage(stack);
       }
       throw error;

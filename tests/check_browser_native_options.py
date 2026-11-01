@@ -6,9 +6,9 @@ original menu bar (WM_COMMAND 0x4e2a -> 4046b0 -> DoGeneralDialog 40a890) and
 requires dialog 128 with its procedure 40b0b0: every check box mirrors its
 ShlGlobals byte, the wallpaper chooser is hidden, the logo preview frame is
 not shown (port layout; check_browser_classic_panels checks the moved groups)
-and the world holds still. With real clicks it turns Petz 5 Sounds
-On off (which disables its two dependent options), toggles Mouse Holes Closed
-and Weather Effects, chooses Always Night and presses OK. The ShlGlobals bytes,
+and the world holds still. The Sound Effects group (now in Sound Options) is
+hidden and OK leaves its bytes unchanged. With real clicks it toggles Mouse
+Holes Closed and Weather Effects, chooses Always Night and presses OK. The ShlGlobals bytes,
 the stored options and the Family Room's day/night controller (Area +690,
 updated from +4fc by Area::RunUpdate) must follow. Options > Screen Saver
 Options (0x4e2c -> 4b2df0) must end in the original error message, because the
@@ -115,9 +115,10 @@ def run(browser, origin, runtime):
         open_general(page)
         dialog = page.locator(DIALOG)
         out['title'] = dialog.get_attribute('aria-label')
-        # Port layout: the logo frame 0x405 is hidden and Weather / Day-Night Effects moved up
-        # (browserGeneralOptionsLayout; positions are checked by check_browser_classic_panels).
-        out['layout'] = check_dialog_geometry(page, 128, placed_by_procedure=(0x527, 0x40B, 0x528, 0x4F8, 0x4F9, 0x4FA, 0x4FB, 0x405))
+        # Port layout (browserGeneralOptionsLayout): logo and Sound Effects hidden, groups moved
+        # up and the dialog 56 units shorter, so only the size-independent classic checks apply
+        # here; check_browser_classic_panels asserts the places.
+        out['layout'] = check_dialog_geometry(page, 128, placed_by_procedure=True)
         out['mirrored'] = mirrored(page, before)
         assert all(out['mirrored'].values()), out
         out['hidden'] = {hex(id): control(page, id).is_visible() for id in (0x3FC, 0x3FE, 0x52F)}
@@ -133,12 +134,11 @@ def run(browser, origin, runtime):
         held = tick(); page.wait_for_timeout(1500); out['ticksWhileOpen'] = tick() - held
         assert out['ticksWhileOpen'] == 0, out
 
-        # Real clicks: Sounds On off (gates 0x401/0x403), Mouse Holes, Weather, Always Night, OK.
-        sound = checked(page, 0x3F8)
-        control(page, 0x3F8).click()
-        if sound:
-            out['soundGate'] = [control(page, 0x401).is_disabled(), control(page, 0x403).is_disabled()]
-            assert out['soundGate'] == [True, True], out
+        # The Sound Effects group moved to Sound Options (port layout): its boxes are hidden
+        # here, still set from the bytes, so OK leaves +3ec/+3ed/+3ee as they are.
+        out['soundHidden'] = [control(page, i).is_visible() for i in (0x3F8, 0x401, 0x403)]
+        assert out['soundHidden'] == [False, False, False], out
+        # Real clicks: Mouse Holes, Weather, Always Night, OK.
         control(page, 0x3FB).click(); control(page, 0x40B).click(); control(page, 0x4FA).click()
         out['radiosChosen'] = {hex(id): checked(page, id) for id in (0x4F8, 0x4F9, 0x4FA, 0x4FB)}
         assert out['radiosChosen'] == {'0x4f8': False, '0x4f9': False, '0x4fa': True, '0x4fb': False}, out
@@ -147,8 +147,8 @@ def run(browser, origin, runtime):
         wait_ticks(10)
         after = native(page, OPTIONS); out['after'] = after
         flipped = lambda o: after['bytes'][o] == 1 - before['bytes'][o]
-        assert flipped('3ec') and flipped('3ef') and flipped('4f8') and after['mode'] == 3 and after['modal'] == 0, out
-        assert all(after['bytes'][o] == before['bytes'][o] for o in before['bytes'] if o not in ('3ec', '3ef', '4f8')), out
+        assert flipped('3ef') and flipped('4f8') and after['mode'] == 3 and after['modal'] == 0, out
+        assert all(after['bytes'][o] == before['bytes'][o] for o in before['bytes'] if o not in ('3ef', '4f8')), out
         out['stored'] = page.evaluate(STORED)
         if after['controller'] is not None: assert after['controller'] == 5, out
 

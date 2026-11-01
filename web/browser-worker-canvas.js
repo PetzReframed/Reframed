@@ -6,6 +6,7 @@
 const NO_DRAW=new Set(['measureText','getImageData','isPointInPath','isPointInStroke','getTransform','getLineDash','getContextAttributes','createLinearGradient','createRadialGradient','createConicGradient','createPattern','createImageData','save','restore','setTransform','resetTransform','translate','rotate','scale','transform','setLineDash','beginPath','closePath','moveTo','lineTo','rect','arc','arcTo','ellipse','bezierCurveTo','quadraticCurveTo','roundRect','clip']);
 import {REMOTE_ATTACH} from './browser-remote-objects.js';
 import {createBrowserFrameMotionCapture,browserFramePhases} from './browser-frame-motion.js';
+import {browserFramePhaseRate} from './browser-game-speed.js';
 import {createBrowserBallzPoseFrames} from './browser-ballz-pose-frames.js';
 export const WORKER_CANVAS=Symbol('worker canvas');
 export function createBrowserWorkerCanvases({send,sendPoses=()=>{}}){
@@ -72,9 +73,11 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{}}){
   const visibles=new Map(),pending=new Set(),UPDATE=50,SAFETY=6;
   // phases: in-between frames per update for the selected frame rate (none at 20).
   let scheduled=false,capture=null,poses=null,frame=0,idleAt=now(),phases=browserFramePhases(60);
+  // Options > Game Speed: the update interval is 50 ms divided by the speed.
+  let selected=60,speed=1,update=UPDATE;
   function idle(){idleAt=now();setTimeout(idle,2);}
   function plan(busy,backing){
-   const budget=UPDATE-busy-SAFETY,cost=poses.drawCost()??20,actors=poses.drawnActors(),renders=phases.length*cost;
+   const budget=update-busy-SAFETY,cost=poses.drawCost()??20,actors=poses.drawnActors(),renders=phases.length*cost;
    poses.setCapturing(phases.length>0&&budget>=renders);
    const offset=capture?.offset(backing);if(!offset||!phases.length||budget<renders)return [];
    return actors.filter(actor=>poses.continuous(actor)).map(actor=>({actor,current:poses.current(actor)}))
@@ -109,7 +112,7 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{}}){
     const state=backing[WORKER_CANVAS],taken=capture?.take(backing,planned.map(p=>p.area))??null,patch=phases.length?taken:null;
     const motion=patch&&{patch,base:state.offscreen.getContext('2d').getImageData(patch.x,patch.y,patch.width,patch.height).data};
     void snapshot(state,visible,motion,id);
-    if(planned.length){const deadline=now()+(UPDATE-busy-SAFETY);setTimeout(()=>renderPoses(backing,visible,planned,id,deadline),0);}
+    if(planned.length){const deadline=now()+(update-busy-SAFETY);setTimeout(()=>renderPoses(backing,visible,planned,id,deadline),0);}
    }
    pending.clear();
   }
@@ -120,7 +123,8 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{}}){
    invalidate,
    motion(surface){if(interpolation==='off')return undefined;capture=createBrowserFrameMotionCapture({surface});capture.setActive(phases.length>0);return capture;},
    poses(owners){if(interpolation!=='pose')return undefined;poses=createBrowserBallzPoseFrames(owners);poses.setCapturing(false);idle();return poses;},
-   setFrameRate(fps){phases=browserFramePhases(fps);capture?.setActive(phases.length>0);if(!phases.length)poses?.setCapturing(false);},
+   setFrameRate(fps){selected=fps;phases=browserFramePhases(browserFramePhaseRate(selected,speed));capture?.setActive(phases.length>0);if(!phases.length)poses?.setCapturing(false);},
+   setGameSpeed(value){speed=value;update=UPDATE/speed;phases=browserFramePhases(browserFramePhaseRate(selected,speed));capture?.setActive(phases.length>0);if(!phases.length)poses?.setCapturing(false);},
    pending:()=>pending.size,
   });
  }

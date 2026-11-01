@@ -28,7 +28,7 @@ import {createNativeAdoptionBackgroundDrawing} from './native-adoption-backgroun
 import { createNativePetDrawing } from './native-pet-drawing.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
-import { createNativeHeapRecordViews } from './native-actor-storage.js';
+import { createNativeHeapRecordViews, nativePlainHeapRecord } from './native-actor-storage.js';
 import {createNativeKitchenCabinet,isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 import {nativeEditorOutlineKind} from './native-editor-outline.js';
 import {createNativeEditorObjects} from './native-editor-objects.js';
@@ -37,6 +37,8 @@ import {createNativeEditorObjects} from './native-editor-objects.js';
 //then invoke the live actor's completion virtual. Pixel/actor virtuals are real
 //dispatch dependencies; this coordinator does not substitute a rendered actor.
 const nil = value => value === null || value === 0;
+// Frozen, so nativePlainHeapRecord keeps its layout key.
+const STATE_POINTERS = Object.freeze([0]);
 const empty = r => r.field0 === 0 && r.field8 === 0 && r.field4 === 0 && r.fieldc === 0;
 const copy = (a, b) => { a.field0 = b.field0; a.field8 = b.field8; a.field4 = b.field4; a.fieldc = b.fieldc; };
 const equal = (a, b) => a.field0 === b.field0 && a.field4 === b.field4 && a.field8 === b.field8 && a.fieldc === b.fieldc;
@@ -70,13 +72,19 @@ export function createNativeWorldFrameActorDrawing(world) {
     const delegate = region.field2c;
     return nil(delegate) ? region.field4 : virtual(delegate, delegate.field0, 8, region.field30);
   }
+  // A region rectangle is only read here: the fresh projection's record,
+  // reused while it still matches one.
   function at(region, index) {
     const delegate = region.field2c;
-    return nil(delegate) ? record(region.field0, Math.imul(index, 16), 16) : virtual(delegate, delegate.field0, 0x10, region.field30);
+    if (!nil(delegate)) return virtual(delegate, delegate.field0, 0x10, region.field30);
+    const rows = region.field0, memory = nativeRuntimeMemoryFor(rows); if (!memory) fail('actual heap storage');
+    return nativePlainHeapRecord(memory, rows, Math.imul(index, 16), 16);
   }
   function draw(_renderer, actor, destination, region) {
     const memory = nativeRuntimeMemoryFor(actor); if (!memory) fail('actual actor backing');
-    const state = record(actor, 0, 0x18c, [0]), bounds = record(actor, 0x140, 16), dirty = record(actor, 0x17c, 16);
+    // state and dirty are read here only: the fresh projections' records,
+    // reused while they still match one. bounds is passed on to +74.
+    const state = nativePlainHeapRecord(memory, actor, 0, 0x18c, STATE_POINTERS), bounds = record(actor, 0x140, 16), dirty = nativePlainHeapRecord(memory, actor, 0x17c, 16);
     const scratch = call('getNativeFrameActorDrawingStackBytes', 0x20);
     if (!(scratch instanceof Uint8Array) || scratch.length !== 0x20) fail('actual32-byte scratch');
     const stack = memory.registerStackStorage(scratch), combined = record(stack, 0, 16), clipped = record(stack, 16, 16);

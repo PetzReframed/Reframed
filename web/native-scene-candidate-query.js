@@ -21,7 +21,7 @@ import {isNativeLairTable} from './native-family-room-lair.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
-import {nativeRuntimeMemoryFor,nativeRuntimePointerSlots} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeRuntimePointerSlots,nativeByteDataView} from './native-runtime-memory.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 
@@ -77,7 +77,7 @@ export function createNativeSceneCandidateQuery(world){
   if(nil(actor)||(Number(actorVirtual(actor,0x68))&255))return null;
   //predicate table is reloaded AFTER the actor unavailable callback.
   const heap=nativeRuntimeMemoryFor(filter),raw=heap?.bytes(filter);
-  const mode=raw?new DataView(raw.buffer,raw.byteOffset,raw.length).getInt32(12,true):signed(filter.fieldc);
+  const mode=raw?nativeByteDataView(raw).getInt32(12,true):signed(filter.fieldc);
   const invert=mode===2,next=filter.field0;
   const result=next?.address===0x5a76e0?actorVirtual(actor,0x10):next?.address===0x5a799c?actorVirtual(actor,0x1c):next?.address===0x5b1538?actorVirtual(actor,0xc):next?.address===0x5b63e4?actorVirtual(actor,0x240):call('invokeNativeSceneCandidatePredicate',filter,next,0x14,actor,0);
   return ((Number(result)&255)!==0)===!invert?actor:null;

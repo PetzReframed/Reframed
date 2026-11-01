@@ -1,3 +1,4 @@
+import { isNativeFrameActorTable } from './native-world-frame-actor-drawing.js';
 import {createNativeLegacySnowGlobe,isNativeLegacySnowGlobeTable} from './native-legacy-snow-globe.js';
 import {createNativeLegacyVacuum} from './native-legacy-vacuum.js';
 import {createNativeLegacySkateboard} from './native-legacy-skateboard.js';
@@ -230,8 +231,8 @@ export function createNativeSceneMembership(world) {
     if ((scene.field0===NATIVE_CASE_TABLES.host||isNativeKitchenCabinetHostTable(scene.field0)||nativeKitchenPropHostKind(scene.field0)==='circuswagon') && offset===0x28) { //Sprite_Cabn Host +28 is the same 4e3f80
       //Case4e3f80 clears placement mode/adjective before base4a7e00.
       const invoke=(slot,...args)=>{const receiver=state(actor),table=receiver.field0;
-        // Sprite_Door and every built toy module reach the same 4206c0..420700 bodies.
-        if(table?.address===0x5bad18||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table)){if(slot===0x1c4)return receiver.field3b98;if(slot===0x1c8){receiver.field3b98=args[0];return;}if(slot===0x18c)return receiver[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x190){receiver[`field${(0x3ac4+args[0]*4).toString(16)}`]=args[1];return;}}
+        // Sprite_Door and every AlpoSprite class reach the same 4206c0..420700 bodies (tests/test_native_held_sprite_drawing.py).
+        if(table?.address===0x5bad18||isNativeFrameActorTable(table)){if(slot===0x1c4)return receiver.field3b98;if(slot===0x1c8){receiver.field3b98=args[0];return;}if(slot===0x18c)return receiver[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x190){receiver[`field${(0x3ac4+args[0]*4).toString(16)}`]=args[1];return;}}
         return call("invokeNativeSceneChildVirtual",actor,table,slot,...args);
       };
       if(invoke(0x1c4)===1)invoke(0x1c8,0);
@@ -252,7 +253,7 @@ export function createNativeSceneMembership(world) {
     //Sprite_Pres +28 4a1270 / +2c 4a1310: the lid closes or opens the present, then +138 follows, before the base 4a7e00.
     if(surprise&&(offset===0x28||offset===0x2c)){const memory=nativeRuntimeMemoryFor(scene);createNativeSurprise(world,createNativeToyUpdateVirtuals(world)).lidChanged(createNativeActorStorage(memory,memory.owner(scene)),actor,offset===0x28?1:-1);}
     const cannon=nativeFamilyRoomToyHostKind(scene.field0)==='cannon';
-    if ((['paintcan','goldfishbowl','xmastree','xmasbox','xmasornament','xmaslight','danc','surprise'].includes(nativeFamilyRoomToyHostKind(scene.field0)) || cannon || nativeFamilyRoomToyHostKind(scene.field0)==='easterbasket' || nativeKitchenPropHostKind(scene.field0)==='circuswagon' || nativeFamilyRoomToyHostKind(scene.field0)==='coalbag' || nativeFamilyRoomToyHostKind(scene.field0)==='chest' || treatBox || basket || vase || isNativeBreedHostVtable(scene.field0) || scene.field0===NATIVE_MOUSE_SPRITE_TABLES.host || scene.field0===NATIVE_CASE_TABLES.host || isNativeKitchenCabinetHostTable(scene.field0) || scene.field0===NATIVE_HART_TABLES.host || scene.field0===NATIVE_LAIR_TABLES.host || [0x5b9e64, 0x5bace4, 0x5ba968].includes(scene.field0?.address)) && [0x28, 0x2c].includes(offset)) { //5ba968: the Salon closet's Host (Sprite_CClo) keeps 4a7e00
+    if ((['paintcan','goldfishbowl','xmastree','xmasbox','xmasornament','xmaslight','danc','surprise'].includes(nativeFamilyRoomToyHostKind(scene.field0)) || cannon || nativeFamilyRoomToyHostKind(scene.field0)==='easterbasket' || nativeKitchenPropHostKind(scene.field0)==='circuswagon' || nativeFamilyRoomToyHostKind(scene.field0)==='coalbag' || nativeFamilyRoomToyHostKind(scene.field0)==='chest' || nativeFamilyRoomToyHostKind(scene.field0)==='hole' || treatBox || basket || vase || isNativeBreedHostVtable(scene.field0) || scene.field0===NATIVE_MOUSE_SPRITE_TABLES.host || scene.field0===NATIVE_CASE_TABLES.host || isNativeKitchenCabinetHostTable(scene.field0) || scene.field0===NATIVE_HART_TABLES.host || scene.field0===NATIVE_LAIR_TABLES.host || [0x5b9e64, 0x5bace4, 0x5ba968].includes(scene.field0?.address)) && [0x28, 0x2c].includes(offset)) { //5ba968: the Salon closet's Host (Sprite_CClo) keeps 4a7e00
       //4a7e00 adjusts the embedded Host back to its Alpo owner.
       const memory = nativeRuntimeMemoryFor(scene), raw = memory?.owner(scene);
       const owner = raw ? createNativeActorStorage(memory, raw) : null;
@@ -274,7 +275,7 @@ export function createNativeSceneMembership(world) {
       }
       const table = state(owner).field0;
       let result;
-      if (['paintcan','vase','goldfishbowl','xmastree','xmasbox','xmasornament','xmaslight','surprise'].includes(nativeFamilyRoomToyKind(table)) || nativeFamilyRoomToyKind(table)==='easterbasket' || nativeFamilyRoomToyKind(table)==='cannon' || nativeKitchenPropKind(table)==='circuswagon' || nativeFamilyRoomToyKind(table)==='coalbag' || nativeFamilyRoomToyKind(table)==='chest' || nativeFamilyRoomToyKind(table)==='tbox' || nativeFamilyRoomToyKind(table)==='bask' || nativeFamilyRoomToyKind(table)==='danc' || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeBreedVtable(table) || isNativeCaseTable(table) || isNativeLairTable(table) || table===NATIVE_HART_TABLES.root || isNativeAdoptionSpriteTable(table) || isNativeKitchenCabinetTable(table) || table?.address === 0x5bad18 || nativeKitchenPropKind(table)==='salonclosetcase') result=createNativeAlpoDrawPoint(owner, world).dirty(1);
+      if (['paintcan','vase','goldfishbowl','xmastree','xmasbox','xmasornament','xmaslight','surprise'].includes(nativeFamilyRoomToyKind(table)) || nativeFamilyRoomToyKind(table)==='easterbasket' || nativeFamilyRoomToyKind(table)==='cannon' || nativeKitchenPropKind(table)==='circuswagon' || nativeFamilyRoomToyKind(table)==='coalbag' || nativeFamilyRoomToyKind(table)==='chest' || nativeFamilyRoomToyKind(table)==='hole' || nativeFamilyRoomToyKind(table)==='tbox' || nativeFamilyRoomToyKind(table)==='bask' || nativeFamilyRoomToyKind(table)==='danc' || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeBreedVtable(table) || isNativeCaseTable(table) || isNativeLairTable(table) || table===NATIVE_HART_TABLES.root || isNativeAdoptionSpriteTable(table) || isNativeKitchenCabinetTable(table) || table?.address === 0x5bad18 || nativeKitchenPropKind(table)==='salonclosetcase') result=createNativeAlpoDrawPoint(owner, world).dirty(1);
       else result=call("invokeNativeSceneChildVirtual", owner, table, 0x4c, 1);
       if(cannon&&offset===0x2c)createNativeCircusCannon(world).childPolicy(owner,false);
       return result;

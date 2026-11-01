@@ -154,3 +154,13 @@ test('a Paint Can asks a dropped real brush its +150 through the shared toy rout
  assert.equal(v(brush,brush.execution.field0,0x150),1);assert.equal(v(present,present.execution.field0,0x150),0);
  assert.equal(v(can,s.field0,0x1a4,brush),2);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+
+// Found by the browser check: a Coal Bag taken out of the cabinet. A container's Host +28/+2c ends in
+// AlpoSprite 4a7e00, which calls the container's parent's +1ac FixRects(1); the Coal Bag module makes
+// that call through the shared toy route, which must reach Sprite_Cabn FixRects 4e0140.
+test('the shared toy route reaches the cabinet\'s FixRects for a stored container\'s parent call',async()=>{
+ const {createNativeToyUpdateVirtuals}=await import('../web/native-toy-update-virtuals.js');
+ const f=fixture(),present=f.store(f.present(),3);present.execution.field3c60.field112=-1;
+ createNativeToyUpdateVirtuals(f.world)(f.cabinet,f.cabinet.execution.field0,0x1ac,1);
+ assert.equal(present.execution.field3c60.field112,frame(f,present,'AwayA',3));assert.equal(f.heap.stackDiagnostics().frames,0);
+});

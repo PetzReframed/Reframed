@@ -20,6 +20,10 @@ import {copyNativeBallStateRaw} from './native-frame-reference.js';
 import {createNativeLightFrameUpdate} from './native-light-frame-update.js';
 import {isNativeHauntedBoxTable,isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
+import {createNativeToyNightLight,isNativeNightLightTable} from './native-toy-night-light.js';
+import {createNativeBirdFeeder} from './native-bird-feeder.js';
+import {createNativeSpriteBask} from './native-sprite-bask.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeEnchantedBoxDrawing} from './native-enchanted-box-drawing.js';
 const OWN_HOLD=new Set(['Toyz/Cat Night Light.toy','Toyz/Paw Night Light.toy','Toyz/Bird Feeder.toy']);
 // Alpo hold4a8180/4a82b0 and ScriptSprite hold47f110. Verified Milk/Bone,
@@ -49,9 +53,10 @@ export function createNativeLightFrameHost(world){
   const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
   // Every Sprite_Cloc module imports GetHoldPoint 4a8180; the night lights (100011f0) and the Bird Feeder (10001890) own +40.
-  if(slot===0x40&&nativeFamilyRoomToyKind(table)==='clock'&&OWN_HOLD.has(table.module?.container))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
+  if(slot===0x40&&nativeFamilyRoomToyKind(table)==='clock'&&OWN_HOLD.has(table.module?.container)){const toys=createNativeToyUpdateVirtuals(world);return isNativeNightLightTable(table)?createNativeToyNightLight(world,toys).invoke(actor,table,slot,...args):createNativeBirdFeeder(world,toys).invokeFeeder(actor,table,slot,...args);} //Night Light 100011f0, Bird Feeder 10001890
   // Enchanted Box +40 100012a0 (a carried box gets it from +10c 47f510): its own SetHoldPoint.
   if(slot===0x40&&isNativeEnchantedBoxTable(table)&&!isNativeHauntedBoxTable(table))return createNativeEnchantedBoxDrawing(world).setDrawPoint(actor,...args);
+  if(slot===0x40&&nativeFamilyRoomToyKind(table)==='bask'&&table.module?.container==='Toyz/Nest Bed.toy')return createNativeSpriteBask(world,createNativeToyUpdateVirtuals(world)).invoke(actor,table,slot,...args); //Nest Bed 10001560
   // CursorSprite 5b64c8 and Sprite_Hole 5b0040 keep the Alpo bodies routed here: +3c 4a8180, +40 4a82b0,
   // +28 420c10, +34 48d490, +18c 4206c0, +204 420920, +4c 4a7d00 and +208 4a83a0; the Enchanted Box
   // too, except its own +40 100012a0 (a Flowers butterfly asks any target it chose +3c).

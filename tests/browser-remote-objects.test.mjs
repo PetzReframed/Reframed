@@ -69,3 +69,10 @@ test('a late release keeps a page object the page sent again before the release 
  page.handle({o:[{d:first.i,n:1}]});assert.throws(()=>page.object(first.i),/Released or unknown page object handle/,'the last release frees it');
  const fresh=page.encode(target);assert.notEqual(fresh.i,first.i,'a freed object gets a new handle');
 });
+// The game client's wheel listener (WM_MOUSEWHEEL, a port addition) always cancels: the page cancels the wheel and posts it in order without waiting.
+test('a wheel reaching a worker listener is cancelled on the page and posted without waiting',()=>{
+ const {page,posted,awaited}=pair({serving:false});const fn=page.decode({$:'w',i:1});
+ if(typeof Event!=='function')return;
+ const wheel=new Event('wheel',{cancelable:true});fn(wheel);assert.equal(wheel.defaultPrevented,true);assert.equal(awaited.length,0);assert.equal(posted.length,1);
+ const key=new Event('keydown',{cancelable:true});fn(key);assert.equal(key.defaultPrevented,false);assert.equal(awaited.length,1);assert.equal(posted.length,2);
+});

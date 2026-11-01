@@ -14,6 +14,10 @@
 //  - world actor drawing (48f780): reused state, dirty and region records;
 //  - pet history phase: the rectangle with prototype getters;
 //  - Alpo physics: rectangle entries and the +27c speed view across instances;
+//  - scene order: pointer slots read and written through the heap's slots,
+//    and a disabled Host's temporary vector stored without record projections;
+//  - Alpo input (4a7070) and the weather particle update: projections made
+//    only on the paths that use them;
 //  - the weather Host kind without lookup rows.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,7 +36,11 @@ import {createNativePetUpdatePhases as NEW_PHASES} from '../web/native-pet-updat
 import {createNativePetUpdatePhases as OLD_PHASES} from './native-pet-update-phases-outdoor-reference.js';
 import {createNativeAlpoPhysics as NEW_PHYSICS} from '../web/native-alpo-physics.js';
 import {createNativeAlpoPhysics as OLD_PHYSICS} from './native-alpo-physics-outdoor-reference.js';
-import {nativeWeatherUpdateHostKind} from '../web/native-weather-update.js';
+import {nativeWeatherUpdateHostKind,createNativeWeatherUpdate as NEW_WEATHER} from '../web/native-weather-update.js';
+import {createNativeWeatherUpdate as OLD_WEATHER} from './native-weather-update-outdoor-reference.js';
+import {createNativeAlpoUpdatePhases as NEW_INPUT} from '../web/native-alpo-update-phases.js';
+import {createNativeAlpoUpdatePhases as OLD_INPUT} from './native-alpo-update-phases-outdoor-reference.js';
+import {constructNativeSpriteReference} from '../web/native-reference-link.js';
 import {NATIVE_WEATHER_PARTICLE_TABLES} from '../web/native-weather-particles.js';
 import {NATIVE_WEATHER_SPRITE_TABLES} from '../web/native-weather-sprite-construction.js';
 
@@ -72,7 +80,7 @@ function sortRun(create,seed){
  const order=create(world),log=[];
  for(let pass=0;pass<3;pass++){const force=[0,1,true,false][int(0,3)];log.push(outcome(()=>{order.sort(room,force);return memory.pointerWords(room.field110).slice(0,room.field114).map(a=>actors.indexOf(a));}));
   if(n)actors[int(0,n-1)].execution.field14c+=int(-30,30);}
- log.push(actors.map(a=>[a.execution.field3b74,a.execution.flag3b78]),groundCalls,memory.stackDiagnostics(),getterReads);getterReads=0;
+ log.push(actors.map(a=>[a.execution.field3b74,a.execution.flag3b78]),groundCalls,memory.stackDiagnostics(),memory.diagnostics(),getterReads);getterReads=0;
  return {log,bytes:h.dump()};
 }
 test('scene order: the pure bubble schedule and table check equal the former ones',()=>{
@@ -93,7 +101,7 @@ function afterDrawRun(create,seed,shared){
   // Breakers for a reused record: an own field, or a pointer stored into a scalar slot of the cached projection.
   if(random()<0.1){const rec=nativePlainHeapRecord(memory,a.raw,0,0x1c8,[0x160,0x16c,0x18c,0x190,0x194,0x1a0,0x1c0,0x1c4]);Object.defineProperty(rec,'field150',{configurable:true,enumerable:true,writable:true,value:7});}
   if(random()<0.1){const rec=nativePlainHeapRecord(memory,a.raw,0x194,12,[0]);rec.field4=null;rec.field4=int(0,3);}
-  log.push(outcome(()=>drawing.afterDrawRegions(a.raw)));
+  log.push(outcome(()=>drawing.afterDrawRegions(a.raw)),memory.diagnostics());
  }
  return {log,bytes:h.dump()};
 }
@@ -118,7 +126,7 @@ function advanceRun(create,seed,mode){
   if(mode==='suffix'&&random()<0.5)d.setInt32(0x31b8+232+4*int(0,18),int(-9,9),true);
   log.push(outcome(()=>{frames.advanceToNextBallState(random()<0.5);return execution.flag2d48;}));
  }
- log.push(reads,memory.stackDiagnostics());
+ log.push(reads,memory.stackDiagnostics(),memory.diagnostics());
  return {log,bytes:h.dump()};
 }
 test('AdvanceToNextBallState equals the former comparison and copy',()=>{
@@ -161,7 +169,7 @@ function actorDrawRun(create,seed){
   if(random()<0.08){const rec=nativePlainHeapRecord(memory,a,0x17c,16);Object.defineProperty(rec,'field180',{configurable:true,enumerable:true,writable:true,value:3});}
   log.push(outcome(()=>drawing.draw(null,a,destination,regions[int(0,1)])));
  }
- log.push(memory.stackDiagnostics());
+ log.push(memory.stackDiagnostics(),memory.diagnostics());
  return {log,bytes:h.dump()};
 }
 test('world actor drawing equals the former projections',()=>{
@@ -205,4 +213,61 @@ test('weather Host kind equals the former lookup rows',()=>{
  const tables=[...['rain','snow','base'].flatMap(k=>Object.values(NATIVE_WEATHER_PARTICLE_TABLES[k]??{})),...['rain','snow'].flatMap(k=>Object.values(NATIVE_WEATHER_SPRITE_TABLES[k])),{address:NATIVE_WEATHER_PARTICLE_TABLES.rain.host.address},null,undefined,0,{}];
  let found=0;for(const t of tables){assert.equal(nativeWeatherUpdateHostKind(t),former(t));if(former(t))found++;}
  assert.equal(found,4);
+});
+
+// ---- Alpo input phase ----
+function inputRun(create,seed){
+ const h=heap(seed),{memory,world,allocate,random}=h,int=(a,b)=>a+Math.floor(random()*(b-a+1)),events=[];
+ const actor=createNativeActorStorage(memory,allocate(0x4be4),'pet'),s=actor.execution;
+ s.field0={address:0x5b5510};s.field3c38=null;s.field3c58=null;s.flag3667=0;
+ for(const offset of [0x3c3c,0x3c4c])constructNativeSpriteReference(s[`field${offset.toString(16)}`]);
+ const head={};head.field4=head;head.field8=head;world.resolveReferenceLinkHead=()=>head;
+ const kind=int(0,5),cursor={field130:{field4:0}},rectRaw=allocate(16),rect=createNativeHeapRecordViews(memory,rectRaw).record(0,16);
+ Object.assign(rect,{field0:int(0,20),field4:int(0,20),field8:int(20,60),fieldc:int(20,60)});
+ const mouse={field2f8:int(0,70),field2fc:int(0,70),flag2d0:int(0,1),flag2d1:0,flag2da:int(0,1),flag2db:0,field300:int(0,9),field304:int(0,9),field514:0};
+ world.getShlGlobals=()=>mouse;world.global66a088={fieldc:null};world.global66a098={fieldc:null};world.global66a338=kind===3?cursor:{};world.global663238={};world.global66a820=null;
+ world.setNativeAlpoInputCursor=(_m,id)=>events.push(['cursor',id]);world.resetNativeAlpoInputCursor=()=>events.push(['reset']);
+ if(kind===1){const target={field130:{field4:0}};s.field3c58=target;}
+ if(kind>=2)s.flag3667=1;
+ if(kind===3){s.field3c38=cursor;s.field3b64={field114:0,field10c:3};}
+ if(kind===5&&random()<0.5){let n=0;const allocateNative=world.allocateNativePetConstruction;world.allocateNativePetConstruction=size=>++n===1?null:allocateNative(size);world.getRawMemoryErrorState=()=>({});world.reportRawMemoryDiagnostic=(...a)=>events.push(['diag',...a]);}
+ const b=memory.bytes(actor),d=new DataView(b.buffer,b.byteOffset,b.length);
+ world.invokeNativeAlpoInputVirtual=(owner,table,slot,...args)=>{events.push([slot,args.map(x=>x&&typeof x==='object'?('field0' in x?[x.field0,x.field4,x.field8,x.fieldc]:'object'):x)]);
+  if(kind===4&&slot===0x1d0&&random()<0.5)throw Object.assign(Error('child'),random()<0.5?{nativeCode:9}:{});
+  if(slot===0x21c)return kind===3?cursor:null;
+  if(slot===0x28||slot===0x228)return rect;
+  if(slot===0x298){d.setFloat64(0x3bd0,random()*40,true);return;}
+  if(slot===0x1d0||slot===0x1d4)return int(0,1);
+  if(slot===0x18c)return 0;if(slot===0x180)return 2;
+ };
+ world.enumerateNativeAlpoInputDropTargets=(scene,vector,predicate,flags)=>{events.push(['drop',flags,predicate.fieldc,vector.field4]);};
+ const api=create(actor,world,(host,slot)=>{events.push(['base',slot,host===s.field3430]);});
+ const result=outcome(()=>api.runInputPhase());
+ return {result,events,stack:memory.stackDiagnostics(),diag:memory.diagnostics(),bytes:h.dump()};
+}
+test('Alpo input phase equals the former projections',()=>{
+ for(let seed=1;seed<=300;seed++)assert.deepStrictEqual(inputRun(NEW_INPUT,seed),inputRun(OLD_INPUT,seed),'seed '+seed);
+});
+
+// ---- weather particle update ----
+function particleRun(create,seed){
+ const h=heap(seed),{memory,world,allocate,random}=h,int=(a,b)=>a+Math.floor(random()*(b-a+1)),events=[];
+ const raw0=allocate(0x3c84),actor=createNativeActorStorage(memory,raw0,'alpo'),s=actor.execution;s.field0=NATIVE_WEATHER_PARTICLE_TABLES.rain.root;
+ // The particle tail +3c60..+3c77 as Rain/Snow construction (4f03c0) exposes it.
+ const tail=createNativeHeapRecordViews(memory,raw0).record(0x3c60,24);
+ for(let o=0x3c60;o<0x3c78;o+=4){const k=key(o-0x3c60);Object.defineProperty(s,key(o),{configurable:true,get:()=>tail[k],set:x=>{tail[k]=x;}});}
+ for(const o of [0x3c74,0x3c75]){const k=`flag${(o-0x3c60).toString(16)}`;Object.defineProperty(s,`flag${o.toString(16)}`,{configurable:true,get:()=>tail[k],set:x=>{tail[k]=x;}});}
+ world.runNativeWeatherAlpoUpdate=a=>{events.push(['base',a===actor]);if(random()<0.1)throw Object.assign(Error('base'),{nativeCode:3});};
+ world.nextRandom=()=>int(0,32767);world.invokeUnknownNativeWeatherUpdateVirtual=(a,t,slot,...args)=>{events.push(['virtual',slot,args.map(x=>x&&typeof x==='object'?[x.field0,x.field4]:x)]);};
+ const update=create(world,()=>{});const log=[];
+ for(let step=0;step<4;step++){
+  const raw=memory.bytes(actor),d=new DataView(raw.buffer,raw.byteOffset,raw.length);
+  // Inactive particles (+3c75 clear) return after the base update; falling ones are checked up to their first virtual.
+  s.flag3c75=random()<0.3?1:0;s.field3c70=int(0,40);s.field3c68=int(0,40);s.field3c60=int(1,4);s.field3c6c=int(-5,5);
+  log.push(outcome(()=>update.runParticle(actor)),memory.stackDiagnostics(),memory.diagnostics());
+ }
+ return {log,events,bytes:h.dump()};
+}
+test('weather particle update equals the former projection order',()=>{
+ for(let seed=1;seed<=200;seed++)assert.deepStrictEqual(particleRun(NEW_WEATHER,seed),particleRun(OLD_WEATHER,seed),'seed '+seed);
 });

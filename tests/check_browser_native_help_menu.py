@@ -4,12 +4,14 @@ PETZ_SKIP_PREGAME starts the page in the Adoption Center.
 - The Help menu shows the rows of the original MENU 120 Help popup, with its
   labels, order and separators (web/content/help-menu.json).
 - Help > About... (WM_COMMAND 0x4e38 -> 4046b0 -> DoAboutDialog 40bef0) must show
-  dialog 129: its list box holds the original strings from 1400 on (40bf70's
+  dialog 129, captioned with about.md's front-matter title ("About Petz5 Reframed"): its list box holds the original strings from 1400 on (40bf70's
   loop, which skips a missing id unless it is a multiple of ten), the version
   label reads "Version:  5.00.00" (MakeVersionString 479250 of 0x5000000) and
   the world holds still until OK. Above the original client area the window
-  shows the port's About page (web/content/about.md) in a group box; the
-  client and its controls keep the template layout below it. With Ctrl and
+  shows the port's About page (web/content/about.md) in a "Petz5 Reframed"
+  group box, as a scrolling white box like the credits list box, whose links
+  open a new tab on a click or Enter; a "Petz5 Original" group box frames the
+  credits list box. The client and its controls keep the template layout. With Ctrl and
   Shift held the version label shows Shell +555 instead.
 - Help > About Area... (0x4e39 -> 40c350) must show dialog 190 with the Adoption
   Center's text (DownloadArea::LoadAreaAboutText 4b09b0: the module's
@@ -26,15 +28,16 @@ PETZ_SKIP_PREGAME starts the page in the Adoption Center.
 - Help > How To Order... (0x4e35 -> DoIntroExitDialogs(3, true, false) 419980)
   must show the Intro module's order page; OK ends it. Help > Startup
   Screens... (0x4e36 -> DoIntroExitDialogs(2, true, false)) must walk the
-  startup pages with Next to the end. Both hold the world still. The server
-  serves a test intro-welcome.txt (port addition): the Welcome page (2006) must
-  show its paragraphs in its three text Statics, top to bottom.
+  startup pages with Next to the end. Both hold the world still. The Welcome
+  page (2006) must show the paragraphs of web/content/intro-page-1.md (port
+  addition; the original text when it has none) in its three text Statics,
+  top to bottom; tests/check_browser_intro_pages.py covers the page files.
 - Every dialog (129, 190, 2000, 2006, 2007) must have its template's classic
   layout (tests/native_dialog_geometry.py).
 PETZ_GAME_DIR names the original installation whose string table gives the
 expected texts. The page runs in its default worker runtime; --runtime main
 pins the main-thread runtime instead."""
-import argparse, json, os, re, tempfile, threading
+import argparse, json, os, re, threading
 from pathlib import Path
 import pefile
 from playwright.sync_api import sync_playwright
@@ -47,9 +50,11 @@ from tests.check_browser_native_options import start
 from tests.native_dialog_geometry import check_dialog_geometry
 
 MODAL = "R=>R.owners.world.getShlGlobals().field550"
-# intro-welcome.txt as served: lines of a paragraph join; a fourth paragraph has no Static.
-WELCOME = 'Custom first & paragraph\n  continues here.\r\n\r\nCustom second\n\n\nCustom third\n\nNot shown\n'
-WELCOME_SHOWN = ['Custom first & paragraph continues here.', 'Custom second', 'Custom third']
+# The Welcome page's original text as shown, and web/content/intro-page-1.md's paragraphs (null without any).
+WELCOME_SHOWN = ['DAY  NIGHT CYCLES - Spend Day and Night playing with your petz in all the scenes.',
+                 'NEW LITTERZ - Dogz and Catz can now have 1-4 unique Puppyz and Kittenz.',
+                 'MINI GAMES - Now you can play 5 different mini games with your Petz!']
+WELCOME_FILE = "async()=>{const m=await import('/browser-intro-pages.js'),r=await fetch('/content/intro-page-1.md',{cache:'no-store'});return r.ok?m.parseIntroPage(await r.text()).texts:null;}"
 TEXTS = "d=>[...d.querySelectorAll('.nd-static')].filter(e=>e.offsetParent).sort((a,b)=>parseFloat(a.style.top)-parseFloat(b.style.top)||parseFloat(a.style.left)-parseFloat(b.style.left)).map(e=>e.textContent)"
 # Distinct colours of the dialog canvas inside a control's own rectangle (the window platform positions hidden controls too).
 ICON = """id=>{const d=document.querySelector('[data-native-dialog-id="190"]'),canvas=d.querySelector('canvas'),node=d.querySelector(`[data-native-control-id="${id}"]`),px=v=>Number.parseFloat(v)||0;
@@ -132,14 +137,23 @@ def viewer_topic(viewer, help, title):
 FONT = "e=>{const s=getComputedStyle(e.querySelector('span'));return [s.fontFamily,s.fontSize,s.fontWeight,s.color];}"
 
 
+# The classic WinHelp look: two classic windows (topic and Help Topics) with classic close buttons, the
+# Contents and Index tabs, Display / Print... (greyed) / Cancel, the book and page icons loaded (blob: images).
+LOOK = """v=>{const t=v.querySelector('[data-help-topics=true]'),w=[...v.children];return {topics:t.querySelector('.nd-caption span').textContent,windows:w.map(x=>x.className),
+ closes:w.map(x=>x.querySelector('.nd-caption>button').className),tabs:[...t.querySelectorAll('[role=tab]')].map(x=>x.textContent),
+ buttons:[...t.querySelectorAll('.nd-push')].map(x=>x.textContent),printDisabled:[...t.querySelectorAll('.nd-push')][1].disabled,
+ icons:[...t.querySelectorAll('[role=tree] img')].every(i=>i.complete&&i.naturalWidth===16),topic:w[0].querySelector('.nd-caption span').textContent};}"""
+
+
 def port_topic(viewer, help, title, text=None):
-    """Open the port's Help page, the first Help Topics Contents entry."""
-    row = viewer.locator('[data-help-topics=true] [role=treeitem]:visible').first
+    """Open the port's Help page, the first topic of the open "Petz5 Reframed" book in Help Topics Contents."""
+    row = viewer.locator('[data-help-topics=true] [role=treeitem][data-help-row="Petz5 Reframed"] + [role=group] > [role=treeitem]').first
     assert row.get_attribute('data-help-row') == title, row.get_attribute('data-help-row')
     row.dblclick()
     region = lambda name: viewer.locator(f'[data-help-region={name}]')
     return {'topic': viewer_topic(viewer, help, title), 'header': region('nonScroll').evaluate(FONT), 'body': region('body').evaluate(FONT),
-            'text': region('body').inner_text(), 'bullets': region('body').locator('img').count(), 'previous': viewer.get_by_role('button', name='<<').is_disabled()}
+            'text': region('body').inner_text(), 'bullets': region('body').locator('img').count(),
+            'bulletsShown': region('body').locator('img').evaluate_all('i=>i.every(x=>x.complete&&x.naturalWidth>0)'), 'previous': viewer.get_by_role('button', name='<<').is_disabled()}
 
 
 def help_viewer(page, tick, help, label=r'^Help\.\.\.$'):
@@ -147,16 +161,19 @@ def help_viewer(page, tick, help, label=r'^Help\.\.\.$'):
     viewer = page.locator('[data-help-viewer=true]'); viewer.wait_for(state='visible', timeout=60000)
     panel = viewer.locator('[data-help-topics=true]'); panel.wait_for(state='visible', timeout=15000)
     title = port_title('help.md')
-    books = [title] + [row['text'] for row in help['contents'] if row['topic'] is None]
+    books = ['Petz5 Reframed', title, 'Petz5 Original'] + [row['text'] for row in help['contents'] if row['topic'] is None]
     out = {'books': panel.locator('[role=treeitem]:visible').evaluate_all('rows=>rows.map(r=>r.dataset.helpRow)'), 'default': viewer.get_attribute('aria-label'),
            'ticksWhileOpen': running(page, tick), 'modal': native(page, MODAL)}
     assert out['books'] == books and out['default'] == f"{help['title']}: {help['topics'][help['defaultTopic']]['title']}", out
     assert out['ticksWhileOpen'] > 0 and out['modal'] == 0, out
+    out['look'] = viewer.evaluate(LOOK)
+    assert out['look'] == {'topics': f"Help Topics: {help['title']}", 'windows': ['nd-window nd-frame3'] * 2, 'closes': ['nd-close'] * 2, 'tabs': ['Contents', 'Index'],
+                           'buttons': ['Display', 'Print...', 'Cancel'], 'printDisabled': True, 'icons': True, 'topic': help['title']}, out
     # The default topic (Welcome) under the panel gives the original heading and text fonts.
     welcome = {'header': viewer.locator('[data-help-region=nonScroll]').evaluate(FONT), 'body': viewer.locator('[data-help-region=body]').evaluate(FONT)}
     out['port'] = port_topic(viewer, help, title)
     assert [out['port']['header'], out['port']['body']] == [welcome['header'], welcome['body']] and 'Debug' in out['port']['text'], (out, welcome)
-    assert out['port']['bullets'] > 0 and out['port']['previous'], out
+    assert out['port']['bullets'] > 0 and out['port']['bulletsShown'] and out['port']['previous'], out
     viewer.get_by_role('button', name='Help Topics').click()
     panel.get_by_role('tab', name='Index').click()
     panel.get_by_label(re.compile('first few letters')).fill(title)
@@ -204,8 +221,8 @@ def intro_pages(page, tick):
         dialog, shown = intro_dialog(page); shown['modal'] = native(page, MODAL); pages.append(shown)
         shown['layout'] = check_dialog_geometry(page, int(shown['id']))
         if shown['id'] == '2006':
-            shown['texts'] = dialog.evaluate(TEXTS)
-            assert shown['texts'] == WELCOME_SHOWN, shown
+            shown['texts'] = dialog.evaluate(TEXTS); edited = page.evaluate(WELCOME_FILE)
+            assert shown['texts'] == ([(edited + ['', '', ''])[i] for i in range(3)] if edited else WELCOME_SHOWN), shown
         assert len(pages) < 20 and shown['modal'] == 1, pages
         shown['buttons'] = dialog.locator('button[data-native-control-id]').evaluate_all('b=>b.filter(x=>!x.disabled&&x.offsetParent).map(x=>[Number(x.dataset.nativeControlId),x.textContent])')
         # Next (10001), else Finish (10002), else the page's own OK.
@@ -223,16 +240,39 @@ def held(page, tick):
 
 
 # The port's About box (browser-help-content.js createBrowserAboutBox) inside dialog 129.
-BOX = """d=>{const box=d.querySelector('[data-port-about]'),client=d.querySelector('canvas').parentElement,caption=d.querySelector('.nd-caption'),r=e=>e.getBoundingClientRect();
- return {height:Math.ceil(r(box).height),top:r(box).top-r(caption).bottom,gap:r(client).top-r(box).bottom,label:box.querySelector('.nd-label')?.textContent??null,text:box.innerText,
-  font:getComputedStyle(box).font===getComputedStyle(d).font,group:box.querySelector('.nd-group>.nd-frame')!==null,links:[...box.querySelectorAll('a')].map(a=>[a.href,a.target,a.rel])};}"""
+BOX = """d=>{const box=d.querySelector('[data-port-about]'),client=d.querySelector('canvas').parentElement,caption=d.querySelector('.nd-caption'),r=e=>e.getBoundingClientRect(),
+ list=box.querySelector('[data-port-about-list]'),credits=d.querySelector('[data-native-control-id="1079"]'),groups=[...box.querySelectorAll('.nd-group')],ls=getComputedStyle(list),cs=getComputedStyle(credits),
+ original=r(groups[1]),inside=(a,b)=>a.left>=b.left&&a.right<=b.right&&a.top>=b.top&&a.bottom<=b.bottom,others=[...client.querySelectorAll(':scope>[data-native-control-id]')].filter(e=>e!==credits&&e.offsetParent);
+ return {caption:d.getAttribute('aria-label'),height:Math.ceil(r(box).height),top:r(box).top-r(caption).bottom,gap:r(client).top-r(box).bottom,labels:groups.map(g=>g.querySelector('.nd-label').textContent),text:list.innerText,
+  font:getComputedStyle(box).font===getComputedStyle(d).font,
+  list:{classes:list.className,height:r(list).height,scrolls:list.scrollHeight>list.clientHeight,overflow:ls.overflowY,background:ls.backgroundColor,font:ls.font===cs.font,shadow:ls.boxShadow===cs.boxShadow,
+   left:r(list).left-r(credits).left,right:r(list).right-r(credits).right},
+  originalFrame:{around:inside(r(credits),original),clear:others.every(e=>r(e).top>=original.bottom||r(e).bottom<=original.top)},
+  links:[...list.querySelectorAll('[role=link]')].map(a=>[a.textContent,a.dataset.href,getComputedStyle(a).cursor,a.tabIndex])};}"""
 
 
 def about_box(dialog):
     out = dialog.evaluate(BOX)
     # Below the caption line (the client's old top), and the client starts where the box ends.
-    assert out['top'] == 1 and abs(out['gap']) < 1 and out['font'] and out['group'], out
-    assert out['links'] and all(target == '_blank' and set(rel.split()) >= {'noopener', 'noreferrer'} for _, target, rel in out['links']), out
+    assert out['top'] == 1 and abs(out['gap']) < 1 and out['font'] and out['labels'] == ['Petz5 Reframed', 'Petz5 Original'], out
+    # A scrolling white box like the credits list box below it, lined up with it; "Petz5 Original" frames that list box only.
+    assert out['list']['classes'] == 'nd-list nd-sunken nd-scroll' and out['list']['height'] == 108 and out['list']['overflow'] == 'scroll', out
+    assert out['list']['background'] == 'rgb(255, 255, 255)' and out['list']['font'] and out['list']['shadow'] and abs(out['list']['left']) < 1 and abs(out['list']['right']) < 1, out
+    assert out['originalFrame'] == {'around': True, 'clear': True}, out
+    assert all(cursor == 'pointer' and tab == 0 and href.startswith('https://') for _, href, cursor, tab in out['links']), out
+    return out
+
+
+def open_link(page, link, key=False):
+    """A click (or Enter on the focused link) opens the address in a new tab without an opener."""
+    with page.context.expect_page(timeout=30000) as info:
+        if key:
+            link.focus(); page.keyboard.press('Enter')
+        else:
+            link.click(no_wait_after=True)  # the new tab is not this page's navigation
+    popup = info.value; popup.wait_for_load_state()
+    out = [popup.url, popup.evaluate('()=>window.opener===null')]
+    popup.close()
     return out
 
 
@@ -273,6 +313,7 @@ def about_area(page, tick, strings, ids, name):
 def run(browser, origin, runtime):
     strings = exe_strings()
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
+    context.route(re.compile(r'^https://(github\.com|example\.com)/'), lambda r: r.fulfill(body='ok', content_type='text/plain'))  # the About links' tabs, offline
     try:
         page, errors, poll, tick = start(context, origin, runtime)
         worker = any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers)
@@ -292,8 +333,13 @@ def run(browser, origin, runtime):
         out['about'] = {'title': dialog.get_attribute('aria-label'), 'rows': len(listed), 'first': listed[:2], 'last': listed[-1], 'version': version,
                         'modal': native(page, MODAL), 'ticksWhileOpen': held(page, tick), 'box': about_box(dialog)}
         out['about']['layout'] = check_dialog_geometry(page, 129, banner=out['about']['box']['height'])
-        assert listed == rows and version == 'Version:  5.00.00' and out['about']['title'] == 'About Petz 5', out
-        assert out['about']['box']['label'] == port_title('about.md') and 'browser port' in out['about']['box']['text'], out
+        assert listed == rows and version == 'Version:  5.00.00' and out['about']['title'] == 'About Petz5 Reframed', out
+        assert out['about']['box']['list']['scrolls'] and 'browser port' in out['about']['box']['text'], out
+        assert [name for name, *_ in out['about']['box']['links']] == ['Source code', 'Documentation and current limitations'], out
+        links = dialog.locator('[data-port-about] [role=link]')
+        out['about']['clicked'] = open_link(page, links.nth(0)); out['about']['entered'] = open_link(page, links.nth(1), key=True)
+        assert out['about']['clicked'] == [out['about']['box']['links'][0][1], True] and out['about']['entered'] == [out['about']['box']['links'][1][1], True], out
+        assert dialog.is_visible() and native(page, MODAL) == 1, out
         assert out['about']['modal'] == 1 and out['about']['ticksWhileOpen'] == 0, out
         dialog.locator('[role=option]').nth(4).click()  # LBN_SELCHANGE reaches 40bf70, which ignores it
         out['about']['selected'] = dialog.locator('[role=option][aria-selected=true]').inner_text()
@@ -318,9 +364,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     args = parser.parse_args()
-    welcome = Path(tempfile.mkdtemp()) / 'intro-welcome.txt'
-    welcome.write_text(WELCOME, encoding='utf-8')
-    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True}, intro_welcome_path=welcome)
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
 
     class Handler(base):
         def log_message(self, *a): pass

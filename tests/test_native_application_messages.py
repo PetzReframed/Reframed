@@ -45,3 +45,14 @@ class ApplicationMessageEvidence(unittest.TestCase):
   self.assertEqual(p.get_data(0x3f7c,29),bytes.fromhex('81fb0000a5840f85daf6ffff8b451450e87f80010083c404e9c2feffff'))
   # Adopted watcher: UpdateAdoptedPets must return before global owner reload/SetEvent.
   self.assertEqual(p.get_data(0x1c032,26),bytes.fromhex('6878ae6300e8d4040000a1e49765008b480451ff15f0715a00c3'))
+
+ def test_no_mouse_wheel_case(self):
+  # 403590 compares messages above WM_RBUTTONDBLCLK (0x206) only with 0x30f, 0x311, 0x85e and
+  # 0x85f..0x862; WM_MOUSEWHEEL (0x20a) reaches the 403662 DefWindowProcA tail. The port's
+  # wheel scrolling of the Case inventory is an addition (native-case-phases.js).
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  self.assertEqual(p.get_data(0x39bf,30),bytes.fromhex('81ff060200000f87cd0400000f849f04000081ff1f0100000f87f2020000'))
+  self.assertEqual(p.get_data(0x3e98,61),bytes.fromhex('81ff620800000f87700200000f848d01000081ff5f0800000f87e30000000f84c000000081ef0f030000745583ef02742081ef4d0500000f858df7ffff'))
+  self.assertEqual(p.get_data(0x3662,0x29),bytes.fromhex('8b55148b45108b4d0c528b5508505152ff1528755a008b4df464890d000000005f5e5b8be55dc21000'))
+  imports={i.address:i.name for d in p.DIRECTORY_ENTRY_IMPORT for i in d.imports}
+  self.assertEqual(imports[0x5a7528],b'DefWindowProcA')

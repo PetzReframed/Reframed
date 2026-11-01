@@ -85,7 +85,7 @@ export function createNativeCasePhases(world,updateScenePhase){
  // (Sprite_Ball/Chew/Toss/Bowl/TBox/Trea/Cloc/Pill/Post/Brus, ToySprite3D
  // Milk/Bone/Stic/Tugs and the module Sprite_Ball_* leaves) derives from
  // ToySprite and XDownload; only the seed boxes' Sprite_Seed (selector 1) is a Sprite_Seed.
- const builtToy=table=>isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table);
+ const builtToy=table=>isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table)||isNativeEnchantedBoxTable(table); //both boxes' XDownload is their ToySprite (native-enchanted-box-factory.js castDownload)
  function castInventory(value,from,to){
   if(world.castNativeCaseInventoryDownload!==undefined)return call('castNativeCaseInventoryDownload',value,from,to);
   if(value===null||value===0)return null;
@@ -99,6 +99,8 @@ export function createNativeCasePhases(world,updateScenePhase){
   if(nativeStarterToyKind(table)||nativeAdoptionBallKind(table))return createNativeToySpawn(world,nativeRuntimeMemoryFor(actor)).toyVirtual(actor,table,slot,...args);
   if(isNativePictureFrameTable(table))return slot===0x2d8?createNativeAdoptionStarterToyInitialization(world).initialize(actor,...args):createNativeFamilyRoomToyPhases(world,updateScenePhase).virtual(actor,table,slot,...args);
   if(nativeFamilyRoomToyKind(table))return slot===0x2d8?createNativeFamilyRoomToyInitialization(world).invoke(actor,table,slot,...args):createNativeFamilyRoomToyPhases(world,updateScenePhase).virtual(actor,table,slot,...args);
+  //Enchanted and Haunted Box: InitToy 4eb890 (+2d8), SetHolder 4a86e0 (+220) and PlayFoleySound 4a8ce0 (+2a8).
+  if(isNativeEnchantedBoxTable(table))return slot===0x2d8?createNativeAdoptionStarterToyInitialization(world).invoke(actor,table,slot,...args):createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   return root(actor,table,slot,...args);
  }
  function velocity(actor,out,x,y){return setNativeAlpoVelocity(actor,out,x,y);}
@@ -145,6 +147,8 @@ export function createNativeCasePhases(world,updateScenePhase){
   try{
    if(s.field3430.field10c===0){const door=s.field3dc4;if(door!==null&&s.field3c60!==2)use('invokeNativeCaseDoorHostPhase',(a,t,slot)=>createNativeDoorUpdate(world,updateScenePhase).invoke(a,t,slot),door,door.execution.field3430.field0,0);}
    use('runNativeCaseBaseInput',a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,root).runInputPhase(),actor);
+   if(world.nativeCaseSearch)world.nativeCaseSearch.input(actor,live); //port addition: Case name search (browser-case-search.js)
+   if(world.nativeMouseWheelDelta)wheel(actor);
    const capturedBlock=world.global66a094;if(capturedBlock===undefined)throw Error('Native Case phases require global66a094.');const blocked=capturedBlock!==null&&capturedBlock!==0;
    const other=blocked?null:world.global66a0a4;
    if(blocked||(other!==null&&other!==0&&other!==actor)){
@@ -187,10 +191,34 @@ export function createNativeCasePhases(world,updateScenePhase){
    heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(retained)links.destroy(retained,0);heap.releaseStackStorage(raw);}throw error;}
  }
- function scroll(actor){
+ // Port addition (owner request): Petz 5 has no wheel input. Over the open
+ // inventory (its cells +3de8, or the knob's row of the slider track), each
+ // 120-unit WM_MOUSEWHEEL notch moves the scroll row +3de4 one step within the
+ // rows a slider drag reaches: 4e4880 runs at the middle of the track span that
+ // drag maps to that row, so the knob, row and redraw are the drag's own.
+ // Partial notches carry over while the pointer stays there (+Kept); a delta no
+ // Case input takes is dropped at the end of the update (native-world-update.js).
+ function wheel(actor){
+  const s=actor.execution,pending=world.nativeMouseWheelDelta|0,mouse=call('getShlGlobals'),x=mouse.field2f8,y=mouse.field2fc;world.nativeMouseWheelDelta=0;
+  if(s.field3c60!==1)return;
+  const frames=createNativeFilmstripFrames(world),named=frames.namedRectangle(s.field3c24,{},'ToyzA'),frameLeft=frames.rectangle(s.field3c24,{},s.field3c24.field112).field0,delta=(root(actor,s.field0,0x28).field0-frameLeft)|0,start=(delta+named.field0+8)|0,end=(delta+named.field8-12)|0;
+  const at=o=>createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),nativeRuntimeMemoryFor(actor).owner(actor)).record(o,16),grid=at(0x3de8),knob=at(0x3ce4);
+  if(!(x>=grid.field0&&x<grid.field8&&y>=grid.field4&&y<grid.fieldc)&&!(x>start&&x<end&&y>=knob.field4&&y<knob.fieldc))return;
+  const notches=Math.trunc(pending/120);world.nativeMouseWheelDelta=pending-notches*120;if(world.nativeMouseWheelDelta)world.nativeMouseWheelKept=true;
+  const view=world.nativeCaseSearch?world.nativeCaseSearch.view(actor):null,n=view?view.range:s.field3e40,length=(end-start)|0;if(notches===0||length<2)return;
+  const rowAt=px=>Math.trunc(Math.imul((px-start)|0,n)/length)|0,row=view?view.row:s.field3de4,first=rowAt(start+1),last=rowAt(end-1),target=Math.max(first,Math.min(last,(row-notches)|0));
+  if(target===row||(target>row)!==(notches<0))return;
+  let lo=start+1,hi=end-1;
+  if(target>row){while(rowAt(lo)<target)lo++;hi=lo;while(hi+1<end&&rowAt(hi+1)===rowAt(lo))hi++;}
+  else{while(rowAt(hi)>target)hi--;lo=hi;while(lo-1>start&&rowAt(lo-1)===rowAt(hi))lo--;}
+  scroll(actor,(lo+hi)>>1);
+ }
+ function scroll(actor,wheelX){
   const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),scratch=call('getNativeCaseScrollStackBytes',56);
   if(!(scratch instanceof Uint8Array)||scratch.length!==56)throw Error('Native Case phases require 56-byte scroll stack.');
-  const raw=heap.registerStackStorage(scratch),views=createNativeHeapRecordViews(heap,raw),frames=createNativeFilmstripFrames(world),named=views.record(40,16),frame=views.record(24,16),mouse=call('getShlGlobals'),x=mouse.field2f8,y=mouse.field2fc;
+  const raw=heap.registerStackStorage(scratch),views=createNativeHeapRecordViews(heap,raw),frames=createNativeFilmstripFrames(world),named=views.record(40,16),frame=views.record(24,16),mouse=call('getShlGlobals'),x=wheelX??mouse.field2f8,y=mouse.field2fc;
+  // Port addition: with Case search text the slider sets the filtered row and knob (browser-case-search.js).
+  const view=world.nativeCaseSearch?world.nativeCaseSearch.view(actor):null;
   try{
    frames.namedRectangle(s.field3c24,named,'ToyzA');let strip=s.field3c24;let r=frames.rectangle(strip,frame,strip.field112),frameLeft=r.field0;
    r=root(actor,s.field0,0x28);const delta=(r.field0-frameLeft)|0,start=(delta+named.field0+8)|0,end=(delta+named.field8-12)|0;
@@ -200,23 +228,23 @@ export function createNativeCasePhases(world,updateScenePhase){
     rect.field0=(rect.field0+dx)|0;rect.field4=(rect.field4+dy)|0;rect.field8=(rect.field8+dx)|0;rect.fieldc=(rect.fieldc+dy)|0;
     frame.field0=(rect.field0+80)|0;frame.field8=(rect.field8-80)|0;frame.field4=(rect.field4+20)|0;frame.fieldc=(rect.fieldc-20)|0;
     root(actor,s.field0,0x48,frame,1);
-    const dividend=Math.imul((x-start)|0,s.field3e40),divisor=(end-start)|0;if(divisor===0||(dividend===-2147483648&&divisor===-1))throw Error('Native Case scroll IDIV fault.');
+    const dividend=Math.imul((x-start)|0,view?view.range:s.field3e40),divisor=(end-start)|0;if(divisor===0||(dividend===-2147483648&&divisor===-1))throw Error('Native Case scroll IDIV fault.');
     // Native captures the Filmstrip before publishing the selected row.
-    strip=s.field3c24;s.field3de4=Math.trunc(dividend/divisor)|0;
+    strip=s.field3c24;if(view)view.row=Math.trunc(dividend/divisor)|0;else s.field3de4=Math.trunc(dividend/divisor)|0;
     r=frames.rectangle(strip,views.record(8,16),strip.field112);frameLeft=r.field0;r=root(actor,s.field0,0x28);
-    const left=r.field0,table=s.field0;s.field3e44=(x-((left-frameLeft)|0))|0;root(actor,table,0x4c,1);
+    const left=r.field0,table=s.field0;if(view)view.knob=(x-((left-frameLeft)|0))|0;else s.field3e44=(x-((left-frameLeft)|0))|0;root(actor,table,0x4c,1);
    }
    heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
  function selectInventory(actor,x,y,dispatch,_raw){
-  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor);let selected=null,index=0;
+  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),view=world.nativeCaseSearch?world.nativeCaseSearch.view(actor):null;let selected=null,index=0; //port addition: Case search's filtered rows (browser-case-search.js)
   for(;index<s.field3e10;index++){
    const bounds=heap.bytes(s.field3e0c,index*16,16),d=new DataView(bounds.buffer,bounds.byteOffset,16);
    if(x<d.getInt32(0,true)||x>=d.getInt32(8,true)||y<d.getInt32(4,true)||y>=d.getInt32(12,true))continue;
    const timers=heap.bytes(s.field3e24),td=new DataView(timers.buffer,timers.byteOffset,timers.byteLength);if(td.getInt32(index*4,true)!==0)continue;
-   const rowIndex=(Math.imul(s.field3dfc,s.field3de4)+index)|0;if(rowIndex<0||rowIndex>=s.field3dcc)continue;
-   const info=nativeLoadInfoRows(s.field3dc8)[rowIndex],selector=info.field308,path=info.field202;
+   const rowIndex=(Math.imul(s.field3dfc,view?view.row:s.field3de4)+index)|0;if(rowIndex<0||rowIndex>=(view?view.count:s.field3dcc))continue;
+   const info=nativeLoadInfoRows(s.field3dc8)[view?view.rows[rowIndex]:rowIndex],selector=info.field308,path=info.field202;
    const download=use('loadNativeCaseInventoryDownload',(type,p,id)=>createNativeDownloadLoading(world,heap).load(type,p,id),2,path,selector);
    selected=castInventory(download,'XDownload','ToySprite');
    const wearable=castInventory(selected,'ToySprite','Sprite_Seed');if(wearable!==null)wearable.execution.flag3c68=0;
@@ -282,5 +310,5 @@ export function createNativeCasePhases(world,updateScenePhase){
   if(table===NATIVE_CASE_TABLES.host){if(slot===0)return input(actor);if(slot===4)return history(actor);if(slot===8)return run(actor);}
   return call('invokeUnknownNativeCaseHostPhase',actor,table,slot,...args);
  }
- return{invokeHost,input,history,run,root,scroll,velocity,used};
+ return{invokeHost,input,history,run,root,scroll,wheel,velocity,used};
 }

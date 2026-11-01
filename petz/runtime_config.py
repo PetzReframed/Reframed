@@ -4,9 +4,6 @@ import re
 from pathlib import Path
 
 ENV_PATH = Path(__file__).resolve().parent.parent / '.env'
-# Port addition: the Welcome page's (Intro dialog 2006) feature text. Edited by
-# hand and read at every request, so a page reload shows a change.
-INTRO_WELCOME_PATH = Path(__file__).resolve().parent.parent / 'intro-welcome.txt'
 KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_SKIP_PREGAME', 'PETZ_FRAME_INTERPOLATION', 'PETZ_FPS')
 FRAME_INTERPOLATION = ('pose', 'translation', 'off')
 
@@ -38,7 +35,7 @@ def load_runtime_config(path=ENV_PATH, environ=None):
     def controls(key):
         rows = [x.strip() for x in values.get(key, '').split(',') if x.strip()]
         for row in rows:
-            if not re.fullmatch(r'(?:menu(?:\.[a-z0-9_]+)*|goto(?:\.[a-z0-9_]+)*|command\.[0-9]+|toolbar(?:\.(?:start|save_pets|import_pet|close_game|back_up|restore))?|window(?:\.(?:minimize|maximize|close))?)', row):
+            if not re.fullmatch(r'(?:menu(?:\.[a-z0-9_]+)*|goto(?:\.[a-z0-9_]+)*|intro(?:\.how_to_order)?|case(?:\.search)?|command\.[0-9]+|toolbar(?:\.(?:start|save_pets|import_pet|close_game|back_up|restore|loading_indicator))?|window(?:\.(?:minimize|maximize|close))?)', row):
                 raise ValueError(f'{key}: invalid UI control {row!r}')
         return list(dict.fromkeys(rows))
     def boolean(key, default):
@@ -54,12 +51,3 @@ def load_runtime_config(path=ENV_PATH, environ=None):
         raise ValueError('PETZ_FPS must be 20, 40 or 60')
     return {'hidden': controls('PETZ_UI_HIDDEN'), 'disabled': controls('PETZ_UI_DISABLED'),
             'skipPregame': boolean('PETZ_SKIP_PREGAME', 'false'), 'frameInterpolation': interpolation, 'fps': int(fps)}
-
-
-def load_intro_welcome(path=INTRO_WELCOME_PATH):
-    """The Welcome page's replacement text, or None when the file is missing or blank."""
-    try:
-        text = Path(path).read_bytes().decode('utf-8-sig', errors='replace')
-    except FileNotFoundError:
-        return None
-    return text if text.strip() else None

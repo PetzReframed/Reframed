@@ -17,6 +17,8 @@ def main():
     parser.add_argument('--virtual-time',action='store_true')
     # --worker runs the same case in a dedicated worker through the page bridge.
     parser.add_argument('--worker',action='store_true')
+    # --speed runs the whole case at Options > Game Speed 2x or 3x.
+    parser.add_argument('--speed',type=int,default=1,choices=(1,2,3))
     parser.add_argument('--deferred-refresh',action='store_true',help='Synthetic delayed refresh write through the actual browser startup owner')
     arguments=parser.parse_args();update_count=arguments.updates;virtual_time=arguments.virtual_time;worker=arguments.worker
     # The full scene catalog exceeds V8's single-string limit as one JSON
@@ -26,10 +28,10 @@ def main():
         manifest=export_application_bundle(application_startup_payload(),bundle)
         size=sum(entry['size'] for entry in manifest['entries'])+manifest['strings']['size']+manifest.get('bytes',{'size':0})['size']
         print(f"Application bundle: {len(manifest['entries'])} packets, {size} bytes",flush=True)
-        run_startup(update_count,virtual_time,worker,bundle,arguments.deferred_refresh)
+        run_startup(update_count,virtual_time,worker,bundle,arguments.deferred_refresh,arguments.speed)
 
 
-def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False):
+def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,speed=1):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -81,18 +83,18 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False):
                 route.abort()
             page.context.route('**/*',block)
             page.context.set_offline(True)
-            page.evaluate('''([updateCount,virtualTime,worker,deferredRefresh])=>{
+            page.evaluate('''([updateCount,virtualTime,worker,deferredRefresh,speed])=>{
                 window.startupStatus={done:false};
                 if(worker){
                     const bridge=startupBridge({view:window,worker:startupWorker,roots:{container:document.querySelector('#game'),optionStorage:sessionStorage,audioContext:new AudioContext()},
                         onMessage:data=>{if(data.k==='done')startupStatus=data.error?{done:true,error:data.error}:{done:true,result:data.result};}});
-                    startupWorker.postMessage({k:'run',buffer:bridge.buffer,roots:bridge.roots,payload:startupPacket,updateCount,virtualTime,deferredRefresh});
+                    startupWorker.postMessage({k:'run',buffer:bridge.buffer,roots:bridge.roots,payload:startupPacket,updateCount,virtualTime,deferredRefresh,speed});
                     return;
                 }
-                startupModule.runApplicationStartupCase(startupPacket,document.querySelector('#game'),{updateCount,virtualTime,deferredRefresh}).then(
+                startupModule.runApplicationStartupCase(startupPacket,document.querySelector('#game'),{updateCount,virtualTime,deferredRefresh,speed}).then(
                     result=>{startupStatus={done:true,result};},
                     error=>{startupStatus={done:true,error:error.message+'\\n'+error.stack};});
-            }''',[update_count,virtual_time,worker,deferred_refresh])
+            }''',[update_count,virtual_time,worker,deferred_refresh,speed])
             pages=[];warnings=[]
             for step in range(20):
                 # Intro pages carry a native dialog id; the splash window, visible while a worker loads, does not.
@@ -105,6 +107,7 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False):
                     assert status['result']['resourcePackets']==43 and status['result']['scenes']==19,status
                     assert status['result']['snowSceneRegistered'] and status['result']['circusRegistered'],status
                     assert status['result']['updates']==update_count,status
+                    assert status['result']['speed']==speed,status
                     assert len(status['result']['updateDurationsMilliseconds'])==update_count,status
                     assert status['result']['stack']=={'frames':0,'bytes':0},status
                     assert status['result']['display']['leases']==0,status
@@ -121,7 +124,7 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False):
                     assert all(row['ownLnz'] and row['cursor']==0 and row['length']==0 and row['frame']==-2 for row in resets),resets
                     assert not requests,requests
                     print(json.dumps({'application':status['result'],'introPages':pages,'warnings':warnings,'offline':True,'postLoadRequests':requests}),flush=True)
-                    break
+                    return status['result']
                 warning=page.locator('dialog[role=alertdialog][open]')
                 if warning.count():
                     message=warning.last.inner_text()

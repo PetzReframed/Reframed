@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createBrowserOptionsPanels} from '../web/browser-options-panels.js';
+// The Cheat Options panel's groups, per-action control keys and exact requests
+// (browser-cheat-panel.js); the DOM double is the one of browser-options-panels.test.mjs.
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+function dom(){
+ const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{navigator:{clipboard:{writeText:async()=>{}}},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
+ doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,checked:false,tabIndex:0,value:'',textContent:'',parentElement:null,
+  setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},appendChild(child){child.parentElement=this;this.children.push(child);return child;},remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(c=>c!==this);this.parentElement=null;},
+  get isConnected(){return this===doc.root||Boolean(this.parentElement?.isConnected);},addEventListener(type,fn){if(!this.listeners.has(type))this.listeners.set(type,[]);this.listeners.get(type).push(fn);},
+  fire(type,event={}){event.preventDefault??=()=>{event.prevented=true;};event.stopPropagation??=()=>{event.stopped=true;};for(const fn of this.listeners.get(type)??[])fn(event);return event;},
+  focus(){doc.activeElement=this;},select(){this.selected=true;},querySelectorAll(selector){const tags=selector.split(','),out=[];const visit=n=>{for(const c of n.children){if(tags.includes(c.tag))out.push(c);visit(c);}};visit(this);return out;}});
+ doc.root=doc.createElement('main');const prior=doc.createElement('button');doc.root.appendChild(prior);prior.focus();return{doc,container:doc.root,prior};
+}
+const personality=[{name:'Liveliness',value:40,categorical:false},{name:'OffspringSex',value:1,categorical:true}];
+const games=[{name:'Obstacle Course',wins:1,played:2},{name:'Mr Bonez',wins:0,played:0}];
+const row=(id,name,female,extra={})=>({id,name,female,species:'cat',adult:true,spayed:false,pregnant:false,raisingLitter:false,certificate:false,age:40,canSetAge:true,canFinishPregnancy:false,needs:[1,2,3,4,5,6,7,8],personality,miniGames:games,...extra});
+function fixture(rows,{hidden=[],disabled=[]}={}){
+ const f=dom(),calls=[];
+ const cheats={snapshot:async()=>({ready:true,pets:rows,inventory:{}}),apply:async value=>{calls.push(value);return cheats.snapshot();},control:key=>({hidden:hidden.includes(key),allowed:!hidden.includes(key)&&!disabled.includes(key)})};
+ const api=createBrowserOptionsPanels({container:f.container,debug:{},sound:{},cheats,reset:async()=>{}});
+ const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea')??[];
+ const button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
+ const choose=(name,value)=>{input(name).value=value;input(name).fire('change');},type=(name,value)=>{input(name).value=String(value);input(name).fire('input');};
+ const legends=()=>{const out=[];const visit=n=>{for(const c of n.children){if(c.tag==='legend')out.push(c.textContent);visit(c);}};visit(overlay());return out;};
+ return{...f,api,calls,cheats,button,input,choose,type,legends};
+}
+const key=name=>'menu.options.cheat_options.'+name;
+test('Cheat Options groups Toys, Pet, Pregnancy and Pair; pet values fill from the selected pet',async()=>{
+ const f=fixture([row('a','Pouncer',false),row('b','Jeep',true)]);await f.api.open('cheat');assert.deepEqual(f.legends(),['Toys','Pet','Pregnancy','Pair (Love / Pregnant)']);
+ for(const label of ['Set need','Set trait','Spay / neuter','Award certificate','Set results','Speed up pregnancy','Love','Make pregnant'])assert.equal(f.button(label).disabled,true,label);
+ f.choose('Pet','a');assert.equal(f.input('Need value (0–100)').value,'1');f.choose('Need','5');assert.equal(f.input('Need value (0–100)').value,'6');
+ assert.equal(f.input('Trait value (0–100)').value,'40');f.choose('Personality trait','1');assert.equal(f.input('Trait value (0–100)').value,'');assert.equal(f.button('Set trait').disabled,true,'categorical trait');
+ assert.deepEqual([f.input('Wins').value,f.input('Games played').value],['1','2']);assert.deepEqual(f.input('Partner').children.map(o=>o.value),['','b']);f.api.dispose();
+});
+test('each pet and pair action sends its exact request',async()=>{
+ const f=fixture([row('a','Pouncer',false),row('b','Jeep',true,{pregnant:true,canFinishPregnancy:true,canSetAge:false,pregnancy:{elapsedSeconds:3600,dueSeconds:172800}}),row('c','Tom',false,{species:'dog'})]);await f.api.open('cheat');
+ f.choose('Pet','a');assert.deepEqual(f.input('Partner').children.map(o=>o.value),['','b'],'same species, other sex');
+ f.choose('Need','3');f.type('Need value (0–100)',0);f.button('Set need').fire('click');await settle();
+ f.type('Trait value (0–100)',77);f.button('Set trait').fire('click');await settle();
+ f.button('Spay / neuter').fire('click');await settle();f.button('Award certificate').fire('click');await settle();
+ f.choose('Mini-game','1');f.type('Wins',3);f.type('Games played',2);assert.equal(f.button('Set results').disabled,true,'wins above played');f.type('Games played',9);f.button('Set results').fire('click');await settle();
+ f.choose('Partner','b');f.button('Love').fire('click');await settle();assert.equal(f.button('Make pregnant').disabled,true,'mother already pregnant');
+ f.choose('Pet','b');f.choose('Advance by','86400');f.button('Speed up pregnancy').fire('click');await settle();f.button('Finish current pregnancy').fire('click');await settle();
+ assert.deepEqual(f.calls,[{action:'set-need',petId:'a',need:3,value:0},{action:'set-trait',petId:'a',trait:0,value:77},{action:'spay',petId:'a'},{action:'award-certificate',petId:'a'},{action:'set-mini-game',petId:'a',game:1,wins:3,played:9},{action:'love',petId:'a',partnerId:'b'},{action:'speed-up-pregnancy',petId:'b',seconds:86400},{action:'finish-pregnancy',petId:'b'}]);
+ f.api.dispose();
+});
+test('Make pregnant needs an unpregnant mother; Speed up never offers a step that would make the litter due',async()=>{
+ const f=fixture([row('a','Pouncer',false),row('b','Jeep',true),row('d','Mia',true,{pregnant:true,canFinishPregnancy:true,pregnancy:{elapsedSeconds:150000,dueSeconds:172800}})]);await f.api.open('cheat');
+ f.choose('Pet','a');f.choose('Partner','b');f.button('Make pregnant').fire('click');await settle();assert.deepEqual(f.calls.at(-1),{action:'make-pregnant',petId:'a',partnerId:'b'});
+ f.choose('Pet','d');f.choose('Advance by','3600');assert.equal(f.button('Speed up pregnancy').disabled,false);f.choose('Advance by','43200');assert.equal(f.button('Speed up pregnancy').disabled,true);f.api.dispose();
+});
+test('PETZ_UI_HIDDEN leaves an action out and PETZ_UI_DISABLED keeps it disabled',async()=>{
+ const f=fixture([row('a','Pouncer',false),row('b','Jeep',true)],{hidden:[key('make_pregnant'),key('set_mini_game')],disabled:[key('love'),key('heal_pet')]});await f.api.open('cheat');f.choose('Pet','a');f.choose('Partner','b');
+ assert.equal(f.button('Make pregnant'),undefined);assert.equal(f.button('Set results'),undefined);assert.equal(f.button('Love').disabled,true);assert.equal(f.button('Heal pet').disabled,true);assert.equal(f.button('Satisfy needs').disabled,false);
+ f.button('Love').fire('click');await settle();assert.deepEqual(f.calls,[]);f.api.dispose();
+});

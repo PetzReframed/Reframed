@@ -5,6 +5,7 @@
 // group boxes, check boxes, trackbars, combo boxes and push buttons.
 import {BROWSER_SOUND_CHANNELS} from './browser-sound-options.js';
 import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
+import {buildBrowserCheatPanel} from './browser-cheat-panel.js';
 export function createBrowserOptionsPanels({container,debug,sound,cheats,reset,onError}={}){
  if(!container?.ownerDocument)throw TypeError('Options panels require a DOM container.');
  const doc=container.ownerDocument;let active=null,disposed=false;
@@ -34,34 +35,18 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,reset,o
     Object.assign(control.parentElement.style,{display:'grid',gridTemplateColumns:'minmax(0, 1.2fr) minmax(0, 1fr) 40px'});Object.assign(level.style,{textAlign:'right',fontVariantNumeric:'tabular-nums'});
     control.parentElement.appendChild(level);control.addEventListener('input',()=>{level.textContent=`${control.value}%`;});sliders[key]={control,level};
    }
-   const fields={muted:input(p,'Mute','checkbox'),soundEffects:input(p,'Sound effects','checkbox'),areaSounds:input(p,'Area sounds','checkbox'),onlyWhenActive:input(p,'Only sound when active','checkbox')};
-   const show=value=>{if(active!==p)return;p.loaded=true;for(const[key,{control,level}]of Object.entries(sliders)){control.value=String(value[key]);level.textContent=`${value[key]}%`;}for(const [key,e]of Object.entries(fields))e.checked=Boolean(value[key]);};
-   p.body.appendChild(button(p,'Apply',async()=>{const value=Object.fromEntries(Object.entries(sliders).map(([key,{control}])=>[key,Number(control.value)]));for(const [key,e]of Object.entries(fields))value[key]=e.checked;const result=await sound.apply(value);if(active===p)show(result??await sound.snapshot());},()=>Boolean(p.loaded)));footer(p,{cancel:true});
+   // The original Sound Effects options (ShlGlobals +3ec/+3ed/+3ee) are not shown
+   // (owner decision): their stored values stay as they are, and General Options'
+   // hidden boxes write them back unchanged. Port addition in their place:
+   // "Mute when the game is in the background" (browser-sound-options.js
+   // createBrowserBackgroundMute), applied with Apply like the rest of the panel.
+   const fields={muted:input(p,'Mute','checkbox')},background=sound.backgroundMute?input(p,'Mute when the game is in the background','checkbox'):null;
+   if(background)p.controls.find(c=>c.element===background).allowed=()=>sound.backgroundMute.allowed();
+   const show=value=>{if(active!==p)return;p.loaded=true;for(const[key,{control,level}]of Object.entries(sliders)){control.value=String(value[key]);level.textContent=`${value[key]}%`;}for(const [key,e]of Object.entries(fields))e.checked=Boolean(value[key]);if(background)background.checked=sound.backgroundMute.enabled();};
+   p.body.appendChild(button(p,'Apply',async()=>{const value=Object.fromEntries(Object.entries(sliders).map(([key,{control}])=>[key,Number(control.value)]));for(const [key,e]of Object.entries(fields))value[key]=e.checked;if(background&&sound.backgroundMute.allowed())sound.backgroundMute.set(background.checked);const result=await sound.apply(value);if(active===p)show(result??await sound.snapshot());},()=>Boolean(p.loaded)));footer(p,{cancel:true});
    await run(p,async()=>show(await sound.snapshot()));
   }else if(kind==='cheat'){
-   const summary=node('p');summary.setAttribute('role','status');summary.setAttribute('aria-live','polite');p.body.appendChild(summary);
-   const section=label=>{const e=node('fieldset');e.style.margin='8px 0';e.appendChild(node('legend',label));p.body.appendChild(e);return e;};
-   const inventory=section('Toys and rooms'),inventorySummary=node('p'),petSection=section('Pet controls'),petLabel=node('label','Pet '),pet=node('select'),details=node('p');
-   inventory.appendChild(inventorySummary);
-   for(const [label,action]of [['Unlock supported toys','unlock-toys'],['Unlock travel rooms','unlock-rooms']])inventory.appendChild(button(p,label,async()=>show(await cheats.apply({action})),()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false&&(action!=='unlock-rooms'||p.status.inventory?.rooms?.available!==p.status.inventory?.rooms?.total))));
-   petSection.appendChild(node('p','Use Save pets to keep pet changes.'));
-   pet.setAttribute('aria-label','Pet');pet.className='nd-combo';pet.style.maxWidth='100%';petLabel.appendChild(pet);petSection.appendChild(petLabel);petSection.appendChild(details);
-   const selected=()=>p.status?.pets?.find(row=>String(row.id)===pet.value),canAct=()=>Boolean(p.status?.ready&&selected());
-   const applyPet=async(action,value)=>{const row=selected();if(!row)return;const request={action,petId:row.id};if(value!==undefined)request.value=value;show(await cheats.apply(request));};
-   const petActions=node('div');Object.assign(petActions.style,{display:'flex',flexWrap:'wrap',gap:'6px'});petSection.appendChild(petActions);
-   for(const [label,action]of [['Satisfy needs','satisfy-needs'],['Heal pet','heal']])petActions.appendChild(button(p,label,()=>applyPet(action),canAct));
-   const age=input(p,'Age / growth (0\u2013100)','number',petSection);age.min='0';age.max='100';age.step='1';age.style.width='90px';p.controls.at(-1).allowed=()=>canAct()&&Boolean(selected().canSetAge);
-   const validAge=()=>age.value.trim()!==''&&Number.isInteger(Number(age.value))&&Number(age.value)>=0&&Number(age.value)<=100;
-   age.addEventListener('input',()=>enabled(p));petSection.appendChild(button(p,'Set age',()=>applyPet('set-age',Number(age.value)),()=>canAct()&&Boolean(selected().canSetAge)&&validAge()));
-   petSection.appendChild(button(p,'Finish current pregnancy',()=>applyPet('finish-pregnancy'),()=>canAct()&&Boolean(selected().canFinishPregnancy)));
-   const showPet=()=>{const row=selected();age.value=Number.isFinite(row?.age)?String(row.age):'';details.textContent=row?[row.name,Number.isFinite(row.age)?`Age / growth: ${row.age} of 100`:null,row.dependent?'Dependent youngster':null,typeof row.pregnant==='boolean'?(row.pregnant?'Pregnant':'Not pregnant'):null,row.reason].filter(Boolean).join(' \u00b7 '):'Choose a pet to change its needs, health, age or pregnancy.';};
-   p.controls.push({element:pet,allowed:()=>Boolean(p.status?.ready&&p.status.pets?.length)});pet.addEventListener('change',()=>{showPet();enabled(p);});
-   const show=state=>{if(active!==p)return;const previous=pet.value;p.status=state;inventorySummary.textContent=[['Toys',state.inventory?.toys],['Travel rooms',state.inventory?.rooms]].filter(([,value])=>Number.isInteger(value?.available)&&Number.isInteger(value?.total)).map(([label,value])=>`${label}: ${value.available} of ${value.total} available`).join(' \u00b7 ');if(state.inventory?.rooms&&state.inventory.rooms.available===state.inventory.rooms.total)inventorySummary.textContent+=' \u2014 All supported travel rooms are already available.';if(state.inventory?.ready===false&&state.inventory.reason)inventorySummary.textContent=state.inventory.reason;summary.textContent=state.message||(state.ready?'Changes apply immediately.':state.reason||'Cheats are not available right now.');for(const child of [...pet.children])child.remove();
-    const empty=node('option',state.pets?.length?'Choose a pet':'No pets available');empty.value='';pet.appendChild(empty);
-    for(const row of state.pets??[]){const option=node('option',row.name);option.value=String(row.id);pet.appendChild(option);}pet.value=(state.pets??[]).some(row=>String(row.id)===previous)?previous:'';showPet();
-   };
-   const refresh=async()=>show(await cheats.snapshot());
-   p.body.appendChild(button(p,'Refresh',refresh));footer(p);await run(p,refresh);
+   await buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive:()=>active===p,cheats});
   }else{
    const summary=node('p'),actions=node('div'),diagnostics=node('textarea');Object.assign(actions.style,{display:'flex',flexWrap:'wrap',gap:'6px'});diagnostics.readOnly=true;diagnostics.className='nd-edit nd-sunken nd-scroll';diagnostics.setAttribute('aria-label','Diagnostics');Object.assign(diagnostics.style,{boxSizing:'border-box',width:'100%',height:'170px',marginTop:'10px',font:'12px monospace'});p.body.appendChild(summary);p.body.appendChild(actions);
    const refresh=async()=>{const state=await debug.status(),text=await debug.diagnosticsText();if(active!==p)return;p.status=state;summary.textContent=state.ready?(state.running?'Running':'Paused'):'Not ready';if(state.runtime?.tick!==undefined)summary.textContent+=` — tick ${state.runtime.tick}`;diagnostics.value=String(text);};

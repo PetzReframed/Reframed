@@ -71,6 +71,13 @@ test('SetArea translates the requested name and changes pending ownership withou
  assert.equal(f.ops.request(f.manager,'beach'),null);assert.equal(f.other.field14.field4,f.other.field14);assert.equal(f.manager.field14.fieldc,null);assert.equal(f.manager.field4.fieldc,f.fallback);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
+test('SetArea reports each request result to the page loading indicator after the queue is assigned',()=>{
+ const f=fixture(),seen=[];f.ops.assign(f.manager.field4,f.fallback);f.shell.field378=1;f.shell.field380=['STRAND'];f.shell.field374=['Beach'];
+ f.world.nativeSceneRequested=scene=>seen.push([scene,f.manager.field14.fieldc,f.heap.stackDiagnostics().frames]);
+ assert.equal(f.ops.request(f.manager,'strand'),f.other);assert.equal(f.ops.request(f.manager,'beach'),null);
+ assert.deepEqual(seen,[[f.other,f.other,0],[null,null,0]]);
+});
+
 test('SetArea skips holes, captures search count/backing, and reloads the selected pointer from the live vector',()=>{
  const f=fixture(),matching=scene('Beach');f.rows([null,matching]);Object.defineProperty(matching,'field32a',{get(){f.rows([null,f.adoption]);return bytes('Beach');}});
  assert.equal(f.ops.request(f.manager,'Beach'),f.adoption);assert.equal(f.manager.field14.fieldc,f.adoption);f.rows([]);assert.equal(f.ops.request(f.manager,'Beach'),null);assert.equal(f.adoption.field14.field4,f.adoption.field14);assert.equal(f.heap.stackDiagnostics().frames,0);

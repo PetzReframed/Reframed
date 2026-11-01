@@ -9,7 +9,7 @@ RUNTIME="""
 export async function createBrowserNativeApplication(options){
  const fault=()=>Object.assign(Error('Worker transport failure'),{name:'NativeFailure',nativeCode:options.uiConfiguration.testCode});
  return {initialize(){if(options.uiConfiguration.testCommand)throw fault();return true;},
- start(){setTimeout(()=>options.onFailure(fault()),0);},stop(){},close:async()=>true,
+ start(){setTimeout(()=>options.onFailure(fault()),0);},stop(){},close:async()=>true,gameSpeed:{subscribe(){}},
  snapshot:()=>({state:'initialized',scene:'Family Room',tick:7})};
 }
 """
@@ -27,7 +27,9 @@ def main():
    else:status,kind,body=404,'text/plain',b'No test resource'
    self.send_response(status);self.send_header('Content-Type',kind);self.send_header('Content-Length',str(len(body)))
    self.send_header('Cross-Origin-Opener-Policy','same-origin');self.send_header('Cross-Origin-Embedder-Policy','require-corp');self.end_headers();self.wfile.write(body)
- server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
+ # The worker's cold module graph overflows the standard five-connection backlog.
+ class Server(ThreadingHTTPServer):request_queue_size=128
+ server=Server(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  try:
   with sync_playwright() as p:
    browser=p.chromium.launch(channel='msedge',headless=True)

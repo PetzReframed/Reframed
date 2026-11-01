@@ -11,9 +11,9 @@ import {resolveNativeStack} from '../web/native-stack-storage.js';
 // system time is a fixed date plus that clock, so frames do not depend on host speed.
 // optionStorage, audioContext and framePresenter default to this page's own;
 // the worker variant passes its page-bridge proxies and worker presenter.
-export async function runApplicationStartupCase(payload,container,{updateCount=0,virtualTime=false,deferredRefresh=false,optionStorage=globalThis.sessionStorage,audioContext=null,framePresenter=null}={}){
+export async function runApplicationStartupCase(payload,container,{updateCount=0,virtualTime=false,speed=1,deferredRefresh=false,optionStorage=globalThis.sessionStorage,audioContext=null,framePresenter=null}={}){
  if(!Number.isInteger(updateCount)||updateCount<0||updateCount>1000)throw Error('Bounded Application update count required.');
- let virtual=0;const clocks=virtualTime?{monotonicMilliseconds:()=>virtual,unixMilliseconds:()=>Date.UTC(2026,9,26,12)+virtual,scheduleTimeout:(fn,ms)=>{const due=virtual+ms;return setTimeout(()=>{virtual=Math.max(virtual,due);fn();},0);}}:{};
+ let virtual=0;const clocks=virtualTime?{monotonicMilliseconds:()=>virtual,unixMilliseconds:()=>Date.UTC(2026,9,26,12)+(speed===1?virtual:Math.round(virtual*speed)),scheduleTimeout:(fn,ms)=>{const due=virtual+ms;return setTimeout(()=>{virtual=Math.max(virtual,due);fn();},0);}}:{};
  const refresh={calls:0,tails:0,commits:0,pending:null};
  // Synthetic write intent isolates browser startup continuation plumbing; it
  // does not stand in for a converted legacy pet or native deletion coverage.
@@ -24,6 +24,9 @@ export async function runApplicationStartupCase(payload,container,{updateCount=0
   resolve({id:1,key:'refresh-probe.pet',path:'C:\\Petz\\Adopted Petz\\Refresh-Probe.pet',stat:request.stat});
  }catch(error){reject(error);}},0))}:undefined;
  const runtime=await createBrowserNativeApplication({payload,container,optionStorage,petStorage,storageNamespace:'application-startup',audioContext:audioContext??new AudioContext(),framePresenter,...clocks}),{world,heap,application:app,windows,desktopWindow:hwnd,desktopCanvas:canvas}=runtime.owners;
+// Options > Game Speed for the whole run. The calendar clock is an input: virtual time gives it the value it has after the same updates at Normal.
+if(speed!==1)runtime.gameSpeed.choose(speed);
+const random={draws:0,hash:2166136261};{const next=world.nextRandom;world.nextRandom=function(...a){const v=next.apply(this,a);random.draws++;random.hash=Math.imul(random.hash^v,16777619)>>>0;return v;};}
 if(deferredRefresh)world.nativeApplicationInitialize4daf00Task=function*(mark){refresh.calls++;if(mark!==0)throw Error('Startup refresh mark must be zero.');if(!(yield {kind:'write',name:'Refresh-Probe',relativePath:'\\Adopted Petz\\Refresh-Probe.pet',bytes:Uint8Array.of(1,2)}))throw Error('Synthetic startup refresh write failed.');refresh.tails++;};
 const scriptResets=[],resetScriptInitialization=world.resetScriptInitialization;
 world.resetScriptInitialization=(actor)=>{
@@ -48,5 +51,5 @@ const initialDisplay=displaySnapshot(),publication=createNativeWorldFramePublica
 world.publishWorldFrameOutput=vector=>{const result=publication(vector);publications++;return result;};
 const initialTick=world.getShlGlobals().field368;if(updateCount){const loopStarted=performance.now();const applicationUpdate=createNativeApplicationUpdate(world);
 try{await new Promise((resolve,reject)=>{const failed=event=>{clearTimeout(timeout);globalThis.removeEventListener('error',failed);reject(event.error??Error(event.message));};globalThis.addEventListener('error',failed);const timeout=setTimeout(()=>{globalThis.removeEventListener('error',failed);reject(Error('Application timer did not complete'+updateCount+'updates.'));},180000);world.updateNativeApplication402f30Task=function*(owner){try{const began=performance.now();yield* applicationUpdate.updateNativeApplication402f30Task(owner);updateDurationsMilliseconds.push(performance.now()-began);updates++;if(updates===updateCount){runtime.stop();clearTimeout(timeout);globalThis.removeEventListener('error',failed);resolve();}}catch(error){clearTimeout(timeout);globalThis.removeEventListener('error',failed);reject(error);throw error;}};runtime.start();});}catch(error){error.message+=' Application loop owners: '+JSON.stringify({phase:app.fieldc,updates,actorTables:actorTableCensus(),tick:world.getShlGlobals().field368,scene:world.global66a820?.field0?.module?.container??world.global66a820?.field0?.address,actors:world.global66a810.actorCount,stack:heap.stackDiagnostics(),updateDurationsMilliseconds});throw error;}loopElapsedMilliseconds=performance.now()-loopStarted;}
-return{...runtime.snapshot(),resourcePackets:Object.keys(payload).length,snowSceneRegistered:true,circusRegistered:true,deferredRefresh:deferredRefresh?refresh:null,updates,publications,loopElapsedMilliseconds,updateDurationsMilliseconds,initialDisplay,finalDisplay:displaySnapshot(),initialTick,finalTick:world.getShlGlobals().field368,scriptResets,diagnostics:runtime.diagnostics};
+return{...runtime.snapshot(),speed:runtime.gameSpeed.rate,random,resourcePackets:Object.keys(payload).length,snowSceneRegistered:true,circusRegistered:true,deferredRefresh:deferredRefresh?refresh:null,updates,publications,loopElapsedMilliseconds,updateDurationsMilliseconds,initialDisplay,finalDisplay:displaySnapshot(),initialTick,finalTick:world.getShlGlobals().field368,scriptResets,diagnostics:runtime.diagnostics};
 }

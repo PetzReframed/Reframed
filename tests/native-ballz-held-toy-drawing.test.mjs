@@ -56,11 +56,10 @@ test('a pet carrying the Enchanted Box moves it through its own +40 100012a0 fro
  assert.deepEqual([s.field140,s.field144,s.field148,s.field14c],[30,30,50,70]);
 });
 
-// Every holdable class the port constructs (each Family Room toy module and its dispensed treat, mist or
+// Every holdable class the port constructs: each Family Room toy module and its dispensed treat, mist or
 // crumb, picture frame, ball, chew, disc, doll, Plush, bottle, feather, bug, hoop, EdibleSprite, garment,
-// both boxes, the caught Mouse and every pet) drawn held through the production routing. The PE audit of
-// +70/+74 is tests/test_native_held_sprite_drawing.py.
-test('every holdable class the port constructs draws held through DrawStacked and its own +74',async()=>{
+// both boxes, the caught Mouse and every pet. The PE audit is tests/test_native_held_sprite_drawing.py.
+async function holdable(){
  const {readFileSync}=await import('node:fs'),{default:path}=await import('node:path');
  const {nativeLoadInfoStorage}=await import('../web/native-breed-load-info.js'),{createNativeFamilyRoomToyFactory}=await import('../web/native-family-room-toy-factory.js');
  const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:rooms}=await import('../web/native-family-room-toy-resource-inventory.js');
@@ -91,6 +90,10 @@ test('every holdable class the port constructs draws held through DrawStacked an
  for(const address of [0x5b7e28,0x5b88c0,0x5b92d8])pet(address.toString(16),{address});
  for(const e of NATIVE_BREED_STARTUP_EVIDENCE){const folder=e.name.endsWith('.cat')?'Catz':'Dogz',module={container:`${folder}/${e.name}`},bytes=new Uint8Array(readFileSync(path.join(process.env.PETZ_GAME_DIR,'Resource',folder,e.name)));
   const {vtable}=await createNativeBreedStartupValues(module,bytes,w);assert.equal(vtable.rva,e.vtableRva);pet(e.name,vtable);}
+ return{heap,w,held,scripts,hands,createNativeActorStorage};
+}
+test('every holdable class the port constructs draws held through DrawStacked and its own +74',async()=>{
+ const {heap,w,held,scripts}=await holdable();
  const tables=new Set(),failures=[],drew=[],filmless=[];
  for(const [name,a] of held){const s=a.execution;tables.add(s.field0);Object.assign(s,{field140:1,field144:2,field148:3,field14c:4});const before=scripts.length;
   //Sprite_Bask Draw 493ac0 reads its film's group and the Cuckoo Clock's Draw 10001600 its film frame; this fixture loads no film
@@ -101,4 +104,76 @@ test('every holdable class the port constructs draws held through DrawStacked an
  //ScriptSprite::Draw 481bb0 over its own Ballz: the EdibleSprites, the Mouse, every Sprite_Clot_More and every pet
  assert.equal(drew.length,133);assert.equal(drew.filter(n=>n.startsWith('Clothes/')).length,85);
  assert.equal(tables.size,held.length);assert.equal(held.length,431); //417 Petz 5 classes of the audit and 14 Petz 4 toys
+});
+
+// Pet/Mouse ShiftSprite (47f4a0): the carrier's +3c, then the carried child's +10c (47f510 forwards through
+// its +40), and for the held child +28, then the carrier's +48 and +44. A constructed Mouse carries each class
+// (as tests/native-mouse-shift-fixture.js arranges it); every class must move to the hold point.
+test('every holdable class the port constructs is carried through the ShiftSprite update',async()=>{
+ const {heap,w,held}=await holdable();
+ const {createNativeShiftSpriteUpdate}=await import('../web/native-shift-sprite-update.js'),{createNativeTextureBitmapStorage}=await import('../web/native-texture-bitmap.js'),{createNativeMouseSpriteConstruction}=await import('../web/native-mouse-sprite-construction.js');
+ w.getShell=()=>({field288:0,field28c:0,field290:1024,field294:768});
+ const failures=[];
+ for(const [name,child] of held){
+  const carrier=createNativeMouseSpriteConstruction(w).construct(w.allocateNativePetConstruction(0x3dd4)),s=carrier.execution,c=child.execution;
+  const film=createNativeTextureBitmapStorage(w.allocateNativePetConstruction(0x150));film.fieldc=2;film.field11c.field4=100;film.field11c.field0=80;film.field112=0;
+  Object.assign(s,{field330c:child,field3310:0,field3c24:film,field140:10,field144:20,field148:110,field14c:100,field32fc:child});
+  Object.assign(c,{field3310:-1,field140:0,field144:0,field148:40,field14c:60});
+  try{createNativeShiftSpriteUpdate(w).updateShiftSprite(carrier);}catch(e){failures.push(`${name}: ${e.message}`);continue;}
+  if(c.field140===0&&c.field144===0)failures.push(`${name}: not moved`);
+ }
+ assert.deepEqual(failures,[]);
+});
+
+// The player tugging a toy out of a pet's mouth (51e910): the pet asks IsPet (+26c → the held sprite's +10:
+// 4cfdb0 for a pet, 4b2670 for every other class), and on release the held sprite's +224 AttachedToGrabbing
+// 4a88b0 hands it to the cursor (+220) at the mouse point (+40).
+test('every holdable class the port constructs can be tugged out of a pet\'s mouth',async()=>{
+ const {heap,w,held,createNativeActorStorage}=await holdable();
+ const {createNativePetUserTugging}=await import('../web/native-pet-user-tugging.js'),{constructNativeSpriteReference}=await import('../web/native-reference-link.js');
+ w.global66a088=constructNativeSpriteReference({}); //the cursor's interaction reference
+ w.resolveReferenceLinkHead=(a,o)=>a.execution['field'+o.toString(16)];
+ const {constructNativeCursor}=await import('../web/native-cursor-construction.js');w.global66a338=constructNativeCursor(heap,w.allocateNativePetConstruction(0x3cdc),w);
+ const pet=createNativeActorStorage(heap,w.allocateNativePetConstruction(0x4be4),'pet'),petTable={address:0x5b88c0};pet.execution.field0=petTable;
+ const tug=createNativePetUserTugging(w),failures=[];
+ for(const [name,a] of held){const s=a.execution,isPet=!!s.field0.address&&[0x5b7e28,0x5b88c0,0x5b92d8].includes(s.field0.address)||/\.(cat|dog)$/.test(name);
+  try{if(tug.invoke(pet,petTable,0x26c,a)!==isPet)failures.push(`${name}: IsPet`);if(!isPet){Object.assign(s,{field140:0,field144:0,field148:40,field14c:60});tug.invoke(a,s.field0,0x224);if(s.field3c38!==w.global66a338)failures.push(`${name}: not handed to the cursor`);}}
+  catch(e){failures.push(`${name}: ${e.message}`);}}
+ assert.deepEqual(failures,[]);
+});
+
+// The hand dragging a toy (AlpoSprite grabbed update 4a7780, +1a0 of every class): with the grip set it asks
+// the toy's +40 at the mouse point, otherwise its +34 then +38 (SetDrawPoint 4a80a0).
+test('every holdable class the port constructs can be dragged by the hand',async()=>{
+ const {w,held}=await holdable();
+ const {createNativeAlpoGrabbed}=await import('../web/native-alpo-grabbed.js');
+ w.global663238={field120:-1};const failures=[];
+ for(const [name,a] of held.filter(([n])=>!/\.(cat|dog)$|^[0-9a-f]+$/.test(n)))for(const grip of [1,0]){const s=a.execution; //a pet is lifted by its scruff (State 9)
+Object.assign(s,{field140:0,field144:0,field148:40,field14c:60,flag3bac:grip,flag3bc0:0});
+  try{createNativeAlpoGrabbed(w).invoke(a,s.field0,0x1a0);if(grip&&(s.field140+s.field148)>>1!==300&&!/Nest Bed|Wicker Basket|Mouse/.test(name))failures.push(`${name}: not at the mouse point`);}
+  catch(e){failures.push(`${name} ${grip}: ${e.message}`);}}
+ assert.deepEqual(failures,[]);
+});
+
+// Releasing a dragged toy over the open Case (Case +1a4 4e2560 drop test): the toy's +34 midpoint,
+// +144 GetCaseable 4205b0 and +210 4a8620 are the same bodies in every class.
+test('every holdable toy the port constructs can be dropped on the Case',async()=>{
+ const {heap,w,held}=await holdable();
+ const {createNativeCaseConstruction}=await import('../web/native-case-construction.js'),{createNativeCaseDropTarget}=await import('../web/native-case-drop-target.js');
+ const frames=heap.stackDiagnostics().frames,box=createNativeCaseConstruction(w).construct(w.allocateNativePetConstruction(0x43bc)),c=box.execution,api=createNativeCaseDropTarget(w),failures=[];
+ Object.assign(c,{field140:0,field144:0,field148:200,field14c:200,field3de8:0,field3dec:0,field3df0:200,field3df4:200});
+ w.getShlGlobals=()=>({field2f8:500,field2fc:500,flag2c:0,flag2d:1,field30:1});
+ for(const [name,a] of held.filter(([n])=>!/\.(cat|dog)$|^[0-9a-f]+$/.test(n))){const s=a.execution;Object.assign(s,{field140:20,field144:20,field148:40,field14c:40});if(s.field3430)s.field3430.flag8=0;
+  try{api.accept(box,a);}catch(e){failures.push(`${name}: ${e.message}`);}}
+ assert.deepEqual(failures,[]);assert.equal(heap.stackDiagnostics().frames,frames);
+});
+
+// A pet's PickUpSprite plan (562960) clearing its special target asks the target's +0c GetIsChrz through the
+// ssBringProp owner router: CharacterSprite 4cfdb0 (true) for the pets and the Mouse, 4b2670 for every other class.
+test('every holdable class the port constructs answers a pickup plan\'s GetIsChrz',async()=>{
+ const {w,held}=await holdable();
+ const {createNativePlanSSBringProp}=await import('../web/native-plan-ss-bring-prop.js'),plan=createNativePlanSSBringProp(w),failures=[];
+ for(const [name,a] of held){const chrz=/\.(cat|dog)$|^[0-9a-f]+$|^Mouse$/.test(name)?1:0;
+  try{const value=plan.ownerVirtual(a,a.execution.field0,0xc);if(value!==chrz)failures.push(`${name}: ${value}`);}catch(e){failures.push(`${name}: ${e.message}`);}}
+ assert.deepEqual(failures,[]);
 });

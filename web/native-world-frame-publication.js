@@ -1,5 +1,5 @@
 import {createNativeSurfaceBrightness} from './native-surface-brightness.js';
-import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots } from './native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { createNativeRegionAdd } from './native-region-add.js';
 import { createNativeWorldFrameDrawing } from './native-world-frame-drawing.js';
@@ -57,6 +57,10 @@ export function createNativeWorldFramePublication(world) {
   function entry(vector, index) {
     const allocation = vector.field0, memory = nativeRuntimeMemoryFor(allocation);
     if (!memory) fail('actual actor pointer vector');
+    // An in-range slot of a live base allocation: pointerWords(allocation)[index]
+    // is readPointer(allocation, index * 4), read through the heap's pointer slots.
+    const slots = nativeRuntimePointerSlots(allocation);
+    if (slots !== null && Number.isInteger(index) && index >= 0 && index < slots.count) return slots.read(index * 4);
     return memory.pointerWords(allocation)[index];
   }
   const actorRecord = actor => record(actor, 0, 0x1c8);

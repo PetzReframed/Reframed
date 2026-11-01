@@ -1,5 +1,5 @@
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
-import { createNativeHeapRecordViews, tryCopyNativeHeapRecordDwords, tryEqualNativeHeapRecordDwords } from './native-actor-storage.js';
+import { createNativeHeapRecordViews, tryCopyNativeHeapRecordDwords, tryEqualNativeHeapRecordDwords, nativeHeapRecordDwordRuns, equalNativeHeapRecordDwordRuns, copyNativeHeapRecordDwordRuns } from './native-actor-storage.js';
 import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE } from "./native-reference-link.js";
 import { createNativeRetainedVector, nativeBallStateCapacity } from './native-retained-vector.js';
 
@@ -167,7 +167,7 @@ export function clearNativeBallStateRaw(memory, stateOffset, world) {
   for (let i = 0; i < 0x134; i += 4) memory[key(stateOffset + i)] = 0;
   memory[key(stateOffset + 0xe4)] = retained;
   object(retained, "reference list");
-  const count = read(retained, 4), storage = retained.field0;
+  const count = integer(retained.field4, "field4"), storage = retained.field0;
   for (let i = 0; i < (count >>> 0); i++) {
     call(world, "destroyRetainedReference", entry(storage, i), 0);
   }
@@ -177,30 +177,44 @@ export function clearNativeBallStateRaw(memory, stateOffset, world) {
   return memory;
 }
 
-export function copyNativeBallStateRaw(destination, destinationOffset, source, sourceOffset, world) {
+// The reference-list pointer (BallState+e4) by its spelled name for the two
+// ScriptSprite BallStates (+3084, +31b8), any other by its computed name
+// names[57]; the same property either way.
+const getList = (memory, offset, names) => offset === 0x3084 ? memory.field3168 : offset === 0x31b8 ? memory.field329c : memory[names[57]];
+const setList = (memory, offset, names, value) => { if (offset === 0x3084) memory.field3168 = value; else if (offset === 0x31b8) memory.field329c = value; else memory[names[57]] = value; };
+// prefixRuns: nativeHeapRecordDwordRuns of the first 57 DWORDs, established by
+// the caller with nothing in between that could change their eligibility.
+export function copyNativeBallStateRaw(destination, destinationOffset, source, sourceOffset, world, prefixRuns = null) {
   object(destination, "destination memory"); object(source, "source memory");
   offset(destinationOffset); offset(sourceOffset);
   world = frameWorld(destination, world);
   const destinationNames = stateKeys(destinationOffset), sourceNames = stateKeys(sourceOffset);
-  const retained = object(destination[destinationNames[57]], "destination reference list");
-  const copiedPrefix=tryCopyNativeHeapRecordDwords(destination,destinationOffset,source,sourceOffset,57);
+  const retained = object(getList(destination, destinationOffset, destinationNames), "destination reference list");
+  const copiedPrefix=prefixRuns?(copyNativeHeapRecordDwordRuns(prefixRuns),true):tryCopyNativeHeapRecordDwords(destination,destinationOffset,source,sourceOffset,57);
   // Keep the retained pointer's read/token/write on the ordinary live path.
   // Recheck the trailing scalar range after that operation can invoke aliases.
   for (let i = copiedPrefix?57:0; i < 77; i++) {
     if(copiedPrefix&&i===58&&tryCopyNativeHeapRecordDwords(destination,destinationOffset+232,source,sourceOffset+232,19))break;
-    const name = sourceNames[i], value = source[name];
+    const name = sourceNames[i];
+    if (i === 57) {
+      const value = getList(source, sourceOffset, sourceNames);
+      setList(destination, destinationOffset, destinationNames, value === null || (value && typeof value === "object") ? value : integer(value, name));
+      continue;
+    }
+    const value = source[name];
     destination[destinationNames[i]] = value === null || (value && typeof value === "object")
       ? value : integer(value, name);
   }
-  destination[destinationNames[57]] = retained;
+  setList(destination, destinationOffset, destinationNames, retained);
   // The source pointer is loaded AFTER the restore, even for self-assignment.
-  const incoming = object(source[sourceNames[57]], "source reference list");
-  const capacity = read(retained, 8), count = read(incoming, 4);
+  const incoming = object(getList(source, sourceOffset, sourceNames), "source reference list");
+  // read(record, offset) with each name spelled at its access.
+  const capacity = integer(retained.field8, "field8"), count = integer(incoming.field4, "field4");
   if (count > capacity) {
     const next = integer(call(world, "ballStateCapacity", retained, count), "capacity result");
     call(world, "resizeBallStateReferences", retained, next);
   }
-  const previousCount = read(retained, 4);
+  const previousCount = integer(retained.field4, "field4");
   if (previousCount < count) {
     call(world, "constructBallStateReferences", retained, allocation(retained.field0),
       previousCount << 4, (count - previousCount) | 0);
@@ -231,7 +245,7 @@ export function copyNativeBallStateRaw(destination, destinationOffset, source, s
     if (resource !== null) {
       const base = object(resource.field130, "resource.field130");
       const vtable = object(link.field0, "link vtable");
-      const displacement = read(base, 4);
+      const displacement = integer(base.field4, "field4");
       call(world, "linkBallStateResource", link, vtable, resource, (displacement + 0x130) | 0);
     }
   }
@@ -248,15 +262,19 @@ export function createNativeFrameReference(actor, world) {
     },
     invalidateBallState() {
       const execution = object(actor?.execution, "actor.execution");
-      execution.field3234 = (read(execution, 0x3234) + 1) | 0;
+      execution.field3234 = (integer(execution.field3234, "field3234") + 1) | 0;
     },
     advanceToNextBallState(flag) {
       if (typeof flag !== "boolean") fail("boolean advance flag");
       const execution = object(actor?.execution, "actor.execution");
-      execution.flag2d48 = Number(!nativeBallStatesEqualRaw(execution, 0x3084, execution, 0x31b8));
-      copyNativeBallStateRaw(execution, 0x3084, execution, 0x31b8, world);
+      // The comparison's DWORD eligibility serves the copy as well: between
+      // them only the flag byte at +2d48 is written and the retained pointer
+      // at +3168 read, which change no record field, slot or lifetime.
+      const runs = nativeHeapRecordDwordRuns(execution, 0x3084, execution, 0x31b8, 57);
+      execution.flag2d48 = Number(!(runs ? equalNativeHeapRecordDwordRuns(runs) : nativeBallStatesEqualRaw(execution, 0x3084, execution, 0x31b8)));
+      copyNativeBallStateRaw(execution, 0x3084, execution, 0x31b8, world, runs);
       execution.flag2d49 = 1;
-      if (flag) execution.field31bc = (read(execution, 0x31bc) + 1) | 0;
+      if (flag) execution.field31bc = (integer(execution.field31bc, "field31bc") + 1) | 0;
     },
   };
 }

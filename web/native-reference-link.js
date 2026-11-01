@@ -107,7 +107,8 @@ const moduleReleasing = new WeakSet();
 export const registerNativeModuleReleasingReferenceTable = table => { moduleReleasing.add(table); return table; };
 export const isNativeModuleReleasingReferenceTable = table => moduleReleasing.has(table);
 // LnZ5aa4ac shares406470 unlink and4098f0 release; its deleting slot differs.
-const releasing = (vtable, record) => isNativeLedgeReferenceTable(vtable, record) || moduleReleasing.has(vtable) || vtable?.address === 0x5aa4ac || vtable?.address === 0x5b5fec || vtable === NATIVE_SCRIPT_REFERENCE_LINK_VTABLE || vtable === NATIVE_REFERENCE_LINK_VTABLE || vtable === NATIVE_CHARACTER_REFERENCE_LINK_VTABLE ||
+// Pet +4ac0 (the dug Sprite_Dirt, 5b9c78) has 5b5fec's 406470/403300/4929b0/4098f0.
+const releasing = (vtable, record) => isNativeLedgeReferenceTable(vtable, record) || moduleReleasing.has(vtable) || vtable?.address === 0x5aa4ac || vtable?.address === 0x5b5fec || vtable?.address === 0x5b9c78 || vtable === NATIVE_SCRIPT_REFERENCE_LINK_VTABLE || vtable === NATIVE_REFERENCE_LINK_VTABLE || vtable === NATIVE_CHARACTER_REFERENCE_LINK_VTABLE ||
   vtable === NATIVE_SPRITE_REFERENCE_LINK_VTABLE || vtable === NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE ||
   vtable === NATIVE_TEXTURE_REFERENCE_LINK_VTABLE || vtable === NATIVE_TEXTURE_CACHE_LINK_VTABLE ||
   vtable === NATIVE_UTILITY_REFERENCE_LINK_VTABLE || vtable === NATIVE_CASE_REFERENCE_TABLE || vtable === NATIVE_ADOPTION_REFERENCE_TABLE || vtable === NATIVE_WORLD_CONTROLLER_REFERENCE_TABLE ||

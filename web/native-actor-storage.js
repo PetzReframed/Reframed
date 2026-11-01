@@ -301,9 +301,31 @@ function plainShape(cached) {
   return Boolean(backing) && backing.value === cached.backing && backing.writable && backing.enumerable && backing.configurable
     && Object.isExtensible(value) && prototypeOf(value) === recordPrototype;
 }
+// `${length}:${pointers}` kept per frozen pointers array (a caller's
+// constant): used again while the array still converts through the intrinsic
+// toString and join (no @@toPrimitive) and reads the same number at every
+// index, as join would read it; otherwise built by that same expression.
+const arrayToString = Array.prototype.toString, arrayJoin = Array.prototype.join, layoutKeys = new WeakMap();
+function layoutKey(length, pointers) {
+  const memo = Array.isArray(pointers) && Object.isFrozen(pointers) && pointers[Symbol.toPrimitive] === undefined && pointers.toString === arrayToString && pointers.join === arrayJoin;
+  const known = memo ? layoutKeys.get(pointers) : undefined;
+  if (known !== undefined && known.length === length) {
+    const values = known.values, count = pointers.length;
+    let same = count === values.length;
+    for (let i = 0; same && i < count; i++) same = pointers[i] === values[i];
+    if (same) return known.key;
+  }
+  const key = `${length}:${pointers}`;
+  if (memo && typeof length === "number") {
+    const values = new Array(pointers.length);
+    for (let i = 0; i < values.length; i++) { const value = pointers[i]; if (typeof value !== "number") return key; values[i] = value; }
+    layoutKeys.set(pointers, { length, values, key });
+  }
+  return key;
+}
 export function nativePlainHeapRecord(memory, owner, offset, length, pointers = []) {
   let layouts = plainRecords.get(owner)?.get(offset);
-  const layout = pointers.length ? `${length}:${pointers}` : length, cached = layouts?.get(layout);
+  const layout = pointers.length ? layoutKey(length, pointers) : length, cached = layouts?.get(layout);
   if (cached && cached.slots.size === cached.size && plainShape(cached)) return cached.record;
   const views = createNativeHeapRecordViews(memory, owner);
   for (const p of pointers) views.pointers.add(offset + p);
@@ -323,12 +345,10 @@ export function nativeActorStorageExecution(actor) {
   return recordState(execution) ? execution : null;
 }
 // Direct fields are neither own (aliased or embedded) properties, inherited
-// Object.prototype names, nor shadowed through a replaced prototype.
-const directName = (value, name) => {
-  if (ownProperty(value, name) || name in fallbackTarget) return false;
-  const prototype = prototypeOf(value);
-  return prototype === recordPrototype || (prototype === fudgerAliasPrototype && !fudgerAliasNames.has(name));
-};
+// Object.prototype names, nor shadowed through a replaced prototype: a name is
+// direct on value when it is not an own property of value nor in
+// fallbackTarget, and value's prototype is recordPrototype, or
+// fudgerAliasPrototype and the name is not a Fudger alias name.
 // The names a names array held when tryWriteNativeHeapRecordScalars first
 // stored through it, with field() of each. A name read later is parsed again
 // unless it is that same string, so a changed element only loses the reuse.
@@ -336,7 +356,7 @@ const parsedNameLists = new WeakMap();
 const parsedField = (parsed, i, name) => i < parsed.names.length && parsed.names[i] === name ? parsed.fields[i] : field(name);
 export function nativeHeapRecordHasDirectFields(value, names, scalar = false) {
   const info = recordState(value); if (!info) return false;
-  // directName(value, name) for each name, with the prototype read once.
+  // The direct-name test for each name, with the prototype read once.
   const prototype = prototypeOf(value), plain = prototype === recordPrototype;
   if (!plain && prototype !== fudgerAliasPrototype) { for (const name of names) return false; return true; }
   // A names array tryWriteNativeHeapRecordScalars has stored through keeps
@@ -387,8 +407,11 @@ export function tryWriteNativeHeapRecordScalars(value, names, values) {
 // original partial-write/failure order. Pointer slots, custom aliases and shifted
 // overlap retain the full live property implementation; callers recheck after
 // any intervening callback. No pointer read, token conversion or write is skipped.
-const copyRangeNames=new Map();
-function copyNames(start,count){const id=`${start}:${count}`;let names=copyRangeNames.get(id);if(!names){names=Array.from({length:count},(_,i)=>key(start+i*4));if(copyRangeNames.size<32)copyRangeNames.set(id,names);}return names;}
+// The names of count DWORDs from start and whether any of them is a Fudger
+// alias name (fudgerAliasNames never changes): property spelling only,
+// bounded like the former name arrays.
+const copyRanges=new Map();
+function copyRange(start,count){const id=`${start}:${count}`;let range=copyRanges.get(id);if(!range){const names=Array.from({length:count},(_,i)=>key(start+i*4));let fudger=false;for(let i=0;i<count;i++)if(fudgerAliasNames.has(names[i]))fudger=true;range={names,fudger};if(copyRanges.size<32)copyRanges.set(id,range);}return range;}
 function dwordRuns(destination,destinationOffset,source,sourceOffset,count){
   const d=recordState(destination),s=recordState(source);
   if(!d||!s||!d.pureAccess||!s.pureAccess||d.memory!==s.memory||!Number.isSafeInteger(count)||count<=0||!Number.isSafeInteger(destinationOffset)||!Number.isSafeInteger(sourceOffset)||destinationOffset<0||sourceOffset<0||destinationOffset%4||sourceOffset%4)return null;
@@ -399,10 +422,14 @@ function dwordRuns(destination,destinationOffset,source,sourceOffset,count){
   if(!Number.isSafeInteger(size)||destinationOffset+size>d.layout.length||sourceOffset+size>s.layout.length)return null;
   for(const [info,value,start]of[[s,source,sourceOffset],[d,destination,destinationOffset]]){
     for(let i=0;i<info.layout.narrow.length;i++){const relative=info.layout.narrow[i];if(relative>=start&&relative<start+size)return null;}
-    const names=copyNames(start,count);
+    // The direct-name test for each name, with the prototype read once and
+    // the range's Fudger alias test: value is a direct record, an ordinary
+    // object, so no user code runs between these reads.
+    const {names,fudger}=copyRange(start,count),prototype=prototypeOf(value);
+    if(prototype!==recordPrototype&&(prototype!==fudgerAliasPrototype||fudger))return null;
     for(let i=0;i<count;i++){
-      const relative=start+i*4;
-      if(!directName(value,names[i])||originalSetHas.call(info.pointers,info.offset+relative))return null;
+      const relative=start+i*4,name=names[i];
+      if(ownProperty(value,name)||name in fallbackTarget||originalSetHas.call(info.pointers,info.offset+relative))return null;
     }
   }
   const from=s.offset+sourceOffset,to=d.offset+destinationOffset;
@@ -420,8 +447,29 @@ function dwordRuns(destination,destinationOffset,source,sourceOffset,count){
 }
 export function tryCopyNativeHeapRecordDwords(destination,destinationOffset,source,sourceOffset,count){
   const runs=dwordRuns(destination,destinationOffset,source,sourceOffset,count);if(!runs)return false;
-  const [from,start,to,end,size]=runs;
-  for(let i=0;i<size;i+=4)originalDwordWrite.call(to,end+i,originalDwordRead.call(from,start+i,true),true);
+  copyNativeHeapRecordDwordRuns(runs);
+  return true;
+}
+// The eligibility tryCopy/tryEqual establish, for a caller that compares and
+// then copies the same ranges (BallState advance): null, or runs that stay
+// valid while no record of the pair gains an own or aliased field, pointer
+// slot, prototype, layout or lifetime change and the intrinsics stay intact.
+export function nativeHeapRecordDwordRuns(destination,destinationOffset,source,sourceOffset,count){
+  return dwordRuns(destination,destinationOffset,source,sourceOffset,count);
+}
+// dwordRuns excluded partly overlapping ranges of one buffer, so moving the
+// bytes at once stores what the DWORDs copied one after another would.
+const typedCopyWithin=typedMember('copyWithin').value,typedSet=typedMember('set').value,bufferBytes=new WeakMap();
+function wholeBuffer(buffer){let bytes=bufferBytes.get(buffer);if(bytes===undefined){bytes=new Uint8Array(buffer);bufferBytes.set(buffer,bytes);}return bytes;}
+export function copyNativeHeapRecordDwordRuns(runs){
+  const [from,start,to,end,size]=runs,source=dataViewBuffer.call(from),target=dataViewBuffer.call(to),at=dataViewOffset.call(from)+start,into=dataViewOffset.call(to)+end;
+  if(source===target)typedCopyWithin.call(wholeBuffer(target),into,at,at+size);
+  else typedSet.call(wholeBuffer(target),new Uint8Array(source,at,size),into);
+}
+// tryEqual's comparison over runs for (left, right) = (destination, source).
+export function equalNativeHeapRecordDwordRuns(runs){
+  const [r,rightStart,l,leftStart,size]=runs;
+  for(let i=0;i<size;i+=4)if(originalDwordRead.call(l,leftStart+i,true)!==originalDwordRead.call(r,rightStart+i,true))return false;
   return true;
 }
 // The comparison counterpart (BallState::operator== style, first unequal DWORD
@@ -430,9 +478,7 @@ export function tryCopyNativeHeapRecordDwords(destination,destinationOffset,sour
 // record are exactly these signed words, and reading has no other effect.
 export function tryEqualNativeHeapRecordDwords(left,leftOffset,right,rightOffset,count){
   const runs=dwordRuns(left,leftOffset,right,rightOffset,count);if(!runs)return null;
-  const [r,rightStart,l,leftStart,size]=runs;
-  for(let i=0;i<size;i+=4)if(originalDwordRead.call(l,leftStart+i,true)!==originalDwordRead.call(r,rightStart+i,true))return false;
-  return true;
+  return equalNativeHeapRecordDwordRuns(runs);
 }
 
 export function createNativeActorRetainedStorage(memory, allocation) {

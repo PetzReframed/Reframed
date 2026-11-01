@@ -8,10 +8,8 @@ import {createNativePetSocialAwareness} from './native-pet-social-awareness.js';
 import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
 import {createNativePetAlertActions} from './native-pet-alert-actions.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {isNativeFrameActorTable} from './native-world-frame-actor-drawing.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
-import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
-import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
-import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 import { NATIVE_UTILITY_SPRITE_VTABLES } from './native-pet-utility-sprites.js';
@@ -42,8 +40,8 @@ export function createNativePetUserTugging(world) {
     return value;
   };
   function invoke(actor, table, slot, ...args) {
-    if (slot === 0x224 && ['jackolantern','paintcan','paintbrush','easterbasket','easteregg','menorah','wwfind','flute','brush','bowl','hotc','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))) return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
-    if (slot === 0x224 && (nativeStarterToyKind(table) || nativeAdoptionBallKind(table))) return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //4a88b0
+    //AttachedToGrabbing 4a88b0 is +224 of every AlpoSprite class (tests/test_native_held_sprite_drawing.py).
+    if (slot === 0x224 && isNativeFrameActorTable(table) && !known(table)) return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
     if (known(table)) {
       if (slot === 0x318) return createNativePetRelativePoint(world).relativePoint(actor,...args);
       if (slot === 0x328 || slot === 0x18c) return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
@@ -54,8 +52,7 @@ export function createNativePetUserTugging(world) {
         const target = args[0]; if (nil(target)) return false;
         const targetTable = target.execution.field0;
         if (known(targetTable)) return true;
-        if (nativeStarterToyKind(targetTable) || nativeAdoptionBallKind(targetTable)) return false; //starter and ball modules import IsPet 4b2670
-        if (isNativeUtilitySpriteTable(targetTable) || ['jackolantern','paintcan','paintbrush','easterbasket','easteregg','menorah','wwfind','flute','brush','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','bowl','hotc','spra','mist','musicbox','seed','wcan','bfly','danc','ppom'].includes(nativeFamilyRoomToyKind(targetTable))) return false; //Sprite_Jack_X1 44f0 (+10 4b2670, +224 4a88b0), Brush, Sprite_TBox, Sprite_Trea, Sprite_Food, Sprite_Crum, Sprite_Bowl, Sprite_HotC, Sprite_Spra and Sprite_Mist +10=4b2670
+        if (isNativeUtilitySpriteTable(targetTable) || isNativeFrameActorTable(targetTable)) return false; //IsPet 4b2670 in every non-pet AlpoSprite class (the pets' is 4cfdb0)
         return call('invokeNativePetUserTuggingVirtual', target, targetTable, 0x10);
       }
       if (slot === 0x240) return false; //4b2670
@@ -116,5 +113,5 @@ export function createNativePetUserTugging(world) {
     v(0x820, 9);
   }
   const handleUserTugging=(...args)=>runNativeSynchronousTask(handleUserTuggingTask(...args));
-  return { handleUserTugging,handleUserTuggingTask, hostServices: { handleUserTugging,handleUserTuggingTask } };
+  return { handleUserTugging,handleUserTuggingTask,invoke, hostServices: { handleUserTugging,handleUserTuggingTask } };
 }

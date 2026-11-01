@@ -34,7 +34,16 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  const editable=e=>e?.closest?.('input,textarea,select,button,[contenteditable=true]');
  const hit=target=>{for(const [hwnd,w]of windows)if(w.client===target||w.client.contains(target))return hwnd;return null;};
  const post=(hwnd,id,wp,lp)=>{if(!messagePlatform.hostServices.postMessageA(hwnd,id,wp,lp))fail('live message HWND');};
- function bindWindow(hwnd,{client,classStyle}){live();if(windows.has(hwnd)||!messagePlatform.ownsWindow(hwnd)||!client?.addEventListener||!Number.isInteger(classStyle))fail('distinct live HWND and client');client.tabIndex=0;windows.set(hwnd,{client,classStyle});}
+ function bindWindow(hwnd,{client,classStyle}){live();if(windows.has(hwnd)||!messagePlatform.ownsWindow(hwnd)||!client?.addEventListener||!Number.isInteger(classStyle))fail('distinct live HWND and client');client.tabIndex=0;const onWheel=e=>wheel(hwnd,e);client.addEventListener('wheel',onWheel,{passive:false});windows.set(hwnd,{client,classStyle,onWheel});}
+ // Port addition: WM_MOUSEWHEEL for the wheel over the client, which the page
+ // then does not scroll. wParam: signed delta high word (WHEEL_DELTA 120 a
+ // notch, positive away from the user), key state low word; lParam: screen
+ // point. Chromium's wheelDeltaY is that delta; otherwise a notch is 100
+ // pixels or 3 lines. The worker page cancels it too (browser-remote-objects.js).
+ function wheel(hwnd,e){live();e.preventDefault();
+  const legacy=e.wheelDeltaY,mode=e.deltaMode,delta=Math.max(-32768,Math.min(32767,Math.round(Number.isFinite(legacy)&&legacy!==0?legacy:-e.deltaY*(mode===1?40:mode===2?120:1.2))));if(delta===0)return;
+  inputPlatform.observePointer(e);const p=inputPlatform.cursorPosition();post(hwnd,0x20a,((delta&65535)<<16)|mask(e),((p.y&65535)<<16)|(p.x&65535));
+ }
  function changeCapture(next){const old=capture;if(old===next)return old;capture=next;
   const previous=windows.get(old)?.client;if(pointerId!==null&&previous?.hasPointerCapture?.(pointerId))previous.releasePointerCapture(pointerId);
   const client=windows.get(next)?.client;if(pointerId!==null&&pointerButtons&&client)client.setPointerCapture(pointerId);
@@ -42,7 +51,7 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  }
  function setCapture(hwnd){live();if(!windows.has(hwnd))fail('owned capture HWND');return changeCapture(hwnd);}
  function releaseCapture(){live();changeCapture(null);return true;}
- function unbindWindow(hwnd){live();if(capture===hwnd)changeCapture(null);return windows.delete(hwnd);}
+ function unbindWindow(hwnd){live();if(capture===hwnd)changeCapture(null);const w=windows.get(hwnd);w?.client.removeEventListener('wheel',w.onWheel);return windows.delete(hwnd);}
  const mask=e=>(e.buttons&1?1:0)|(e.buttons&2?2:0)|(e.shiftKey?4:0)|(e.ctrlKey?8:0)|(e.buttons&4?16:0)|(e.buttons&8?32:0)|(e.buttons&16?64:0);
  function mouse(e){live();inputPlatform.observePointer(e);pointerButtons=e.buttons;
   if(e.type!=='mousemove')inputPlatform.observeButton(e.button,e.type==='mousedown');
@@ -91,6 +100,6 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  listen(doc.defaultView,'focus',()=>{if(container.contains?.(doc.activeElement))activate(true);});
  listen(doc.defaultView,'blur',()=>{activate(false);keys.clear();altAlone=false;pointerButtons=0;changeCapture(null);pointerId=null;});
  function suspend(){live();if(suspended)fail('exclusive asynchronous input suspension');suspended=true;let released=false;return()=>{if(released)return;released=true;suspended=false;};}
- function dispose(){if(disposed)return;changeCapture(null);for(const [owner,name,fn]of listeners)owner.removeEventListener(name,fn);windows.clear();keys.clear();disposed=true;}
+ function dispose(){if(disposed)return;changeCapture(null);for(const [owner,name,fn]of listeners)owner.removeEventListener(name,fn);for(const w of windows.values())w.client.removeEventListener('wheel',w.onWheel);windows.clear();keys.clear();disposed=true;}
  return{bindWindow,unbindWindow,suspend,dispose,hostServices:{setCapture,releaseCapture,getCapture:()=>{live();return capture;}},diagnostics:()=>({windows:windows.size,captured:capture!==null,active,disposed})};
 }

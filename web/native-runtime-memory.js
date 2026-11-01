@@ -245,6 +245,12 @@ function pureAccess(record, published) {
 // next synthetic token is one bit; any other value is a Set entry. Membership
 // is that of one Set of every released token, which grew by a heap number per
 // release (about 230 per update) for the whole session.
+// references and temporaries are keyed by tokenKey(token), one to one over
+// DWORDs: tokens from 0x80000000 up as small non-negative integers, other
+// values (native addresses) as negative ones. Both stay small integers, where
+// a token itself, from 0x80000000 up, is a boxed number that every lookup
+// hashed and compared through its box.
+const tokenKey = value => value >= 0x80000000 ? value - 0x80000000 : -1 - value;
 function releasedTokenSet(next) {
   let bits = new Uint8Array(0);
   const others = new Set();
@@ -325,7 +331,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     }
     // internal is this heap's viewBases entry, so lookups need not repeat it.
     // Every record declares the slots later code fills, so all share one hidden class.
-    const record = { raw, kind, freed: false, memory, locks: 0, pointerTokens: null, internal,
+    const record = { raw, kind, freed: false, memory, locks: 0, pointerTokens: null, token0: undefined, internal,
       view: undefined, slots: undefined, dataView: undefined, life: undefined, access: undefined, accessPublished: undefined, temporarySlots: undefined, handle: undefined, movable: undefined };
     registered.set(raw, record); siblings.push(record); if (!known) BufferAllocations.set(buffer, siblings);
     if (kind === 'stack') stackFrames.add(record);
@@ -355,14 +361,15 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
   function release(record) {
     record.freed = true; if (record.life) record.life.freed = true; live.delete(record); stackFrames.delete(record);
     const values = record.pointerTokens ? [...record.pointerTokens.values()] : [];
+    if (record.token0 !== undefined) values.push(record.token0);
     if (record.handle && tokens.has(record.handle)) values.push(tokens.get(record.handle));
-    for (const value of values) { references.delete(value); releasedTokens.add(value); }
+    for (const value of values) { references.delete(tokenKey(value)); releasedTokens.add(value); }
     if (record.temporarySlots) { const held = [...record.temporarySlots.values()]; record.temporarySlots = null; for (const value of held) dropTemporary(value); }
   }
   function dropTemporary(value) {
-    const state = temporaries.get(value);
+    const state = temporaries.get(tokenKey(value));
     if (!state || --state.holds > 0 || state.pinned) return;
-    temporaries.delete(value); tokens.delete(references.get(value)); references.delete(value);
+    temporaries.delete(tokenKey(value)); tokens.delete(references.get(tokenKey(value))); references.delete(tokenKey(value));
   }
   function owner(value) { return checked(value).raw; }
   function bindView(view, allocation) {
@@ -405,7 +412,9 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
       if (record.freed) fail('allocation that has not been freed');
       const raw = record.raw;
       let source = value.backing;
-      if (!ArrayBuffer.isView(source)) source = raw;
+      // Without a view backing, bytes(value) is the registered Uint8Array
+      // raw itself, which lies within its own bounds.
+      if (!ArrayBuffer.isView(source)) return raw;
       if (viewBuffer(source) !== typedBuffer.call(raw) || viewOffset(source) < typedOffset.call(raw) || viewOffset(source) + viewBytes(source) > typedOffset.call(raw) + typedBytes.call(raw)) fail('view within owned allocation');
       if (source instanceof Uint8Array) return source;
       const result = new Uint8Array(viewBuffer(source), viewOffset(source), viewBytes(source));
@@ -428,13 +437,14 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
       if (allocation.freed) fail('allocation that has not been freed');
       const source = ArrayBuffer.isView(value) ? value : value.backing;
       pointerOffset = ArrayBuffer.isView(source) ? viewOffset(source) - typedOffset.call(allocation.raw) : 0;
-      // Token maps hold numbers, so get() is undefined exactly when has() is false.
-      const held = allocation.pointerTokens?.get(pointerOffset);
+      // Token maps hold numbers, so get() is undefined exactly when has() is
+      // false. The token of offset 0 is the record's token0, not a map entry.
+      const held = pointerOffset === 0 ? allocation.token0 : allocation.pointerTokens?.get(pointerOffset);
       if (held !== undefined) return held;
     }
     const known = tokens.get(value);
     if (known !== undefined) {
-      const temporary = pin && temporaries.get(known);
+      const temporary = pin && temporaries.get(tokenKey(known));
       if (temporary) temporary.pinned = true;
       return known;
     }
@@ -442,26 +452,26 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     if (Number.isInteger(value.address)) {
       result = uint(value.address);
       if (result === 0) fail('nonzero native reference address');
-      if (releasedTokens.has(result) || (references.has(result) && references.get(result).address !== result)) fail('native address without an opaque token collision');
+      if (releasedTokens.has(result) || (references.has(tokenKey(result)) && references.get(tokenKey(result)).address !== result)) fail('native address without an opaque token collision');
     } else {
-      while ((references.has(nextToken) || releasedTokens.has(nextToken)) && nextToken <= 0xffffffff) nextToken++;
+      while ((references.has(tokenKey(nextToken)) || releasedTokens.has(nextToken)) && nextToken <= 0xffffffff) nextToken++;
       if (nextToken > 0xffffffff) fail('available DWORD pointer token');
       result = nextToken++;
     }
     tokens.set(value, result);
-    if (allocation) (allocation.pointerTokens ??= new Map()).set(pointerOffset, result);
-    if (!references.has(result)) references.set(result, value);
+    if (allocation) { if (pointerOffset === 0) allocation.token0 = result; else (allocation.pointerTokens ??= new Map()).set(pointerOffset, result); }
+    if (!references.has(tokenKey(result))) references.set(tokenKey(result), value);
     // Explicit token() callers may compare or store the value outside tracked
     // slots, so only pointers first written through writePointer are released.
     if (!allocation && !Number.isInteger(value.address) && Object.hasOwn(value, 'field4') && Object.hasOwn(value, 'field8') && Object.hasOwn(value, 'fieldc')) {
-      temporaries.set(result, { holds: 0, pinned: pin });
+      temporaries.set(tokenKey(result), { holds: 0, pinned: pin });
     }
     return result;
   }
   function resolvePointer(value) {
     value = uint(value);
     // A held reference is never also a released token.
-    const known = references.get(value);
+    const known = references.get(tokenKey(value));
     if (known !== undefined) return known;
     if (value === 0) return null;
     if (releasedTokens.has(value)) fail('pointer to an allocation that has not been freed');
@@ -471,7 +481,10 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
   // word(value, offset) returns a DataView holding the slot at offset +
   // wordShift: the allocation's own DataView, shifted by the view's start,
   // when the checked bytes lie in the storage of the allocation they locate to.
-  let wordShift = 0;
+  // wordRecord is the allocation of a live base allocation of this heap (the
+  // record locate(value) returns, which never changes for a registered
+  // value), else undefined.
+  let wordShift = 0, wordRecord;
   function word(value, offset) {
     uint(offset);
     // A live base allocation of this heap is its own checked byte view.
@@ -481,7 +494,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     const owner = base ? record : checked(value), raw = base ? value : checkedBytes(owner, value, 0, undefined);
     if (offset % 4 || typedOffset.call(raw) % 4) fail('DWORD-aligned pointer access');
     if (offset + 4 > typedLength.call(raw)) fail('in-bounds pointer access');
-    wordShift = 0;
+    wordShift = 0; wordRecord = base ? record : undefined;
     if (base) return baseDataView(record);
     const storage = owner.raw;
     if (typedBuffer.call(storage) === typedBuffer.call(raw) && typedOffset.call(raw) >= typedOffset.call(storage) && typedOffset.call(raw) + typedBytes.call(raw) <= typedOffset.call(storage) + typedBytes.call(storage)) {
@@ -497,10 +510,10 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
   }
   function readPointer(value, offset) { const data = word(value, offset); return resolvePointer(data.getUint32(offset + wordShift, true)); }
   function writePointer(value, offset, pointer) {
-    const destination = word(value, offset), at = offset + wordShift, next = pointerToken(pointer, false), previous = destination.getUint32(at, true);
+    const destination = word(value, offset), owner = wordRecord, at = offset + wordShift, next = pointerToken(pointer, false), previous = destination.getUint32(at, true);
     destination.setUint32(at, next, true);
     if (previous === next) return;
-    const record = locate(value), state = temporaries.get(next);
+    const record = owner ?? locate(value), state = temporaries.get(tokenKey(next));
     if (!state && !record.temporarySlots) return;
     // Slots changed by raw byte copies are not tracked; their holds only stay higher.
     const slot = typedOffset.call(bytes(value)) - typedOffset.call(record.raw) + offset, tracked = record.temporarySlots?.get(slot);

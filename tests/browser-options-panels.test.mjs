@@ -24,16 +24,16 @@ function fixture(){
  return{...f,api,calls,debug,sound,cheats,overlay,all,button,input};
 }
 
-test('Sound reads live settings, Cancel discards all category edits, and Apply alone writes independent volumes and flags',async()=>{
- const f=fixture();await f.api.open('sound');assert.equal(f.input('Master volume').value,'72');assert.equal(f.input('Sound effects').checked,true);
+test('Sound reads live settings, Cancel discards all category edits, and Apply alone writes independent volumes and Mute',async()=>{
+ const f=fixture();await f.api.open('sound');assert.equal(f.input('Master volume').value,'72');assert.equal(f.input('Petz 5 Sounds On'),undefined,'the original Sound Effects options are not shown');
  for(const {label}of BROWSER_SOUND_CHANNELS){assert.equal(f.input(label).value,'100');f.input(label).value='0';}f.input('Master volume').value='12';f.input('Mute').checked=true;f.button('Cancel').fire('click');assert.deepEqual(f.calls,[]);assert.equal(f.doc.activeElement,f.prior);
- await f.api.open('sound');assert.equal(f.input('Master volume').value,'72');f.input('Master volume').value='33';f.input('Mute').checked=true;f.input('Area sounds').checked=false;f.input('Only sound when active').checked=true;f.button('Apply').fire('click');await settle();
- assert.deepEqual(f.calls,[['apply',{volume:33,...categoryDefaults,muted:true,soundEffects:true,areaSounds:false,onlyWhenActive:true}]]);f.api.close();await f.api.open('sound');assert.equal(f.input('Master volume').value,'33');for(const {label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).value,'100');f.api.dispose();
+ await f.api.open('sound');assert.equal(f.input('Master volume').value,'72');f.input('Master volume').value='33';f.input('Mute').checked=true;f.button('Apply').fire('click');await settle();
+ assert.deepEqual(f.calls,[['apply',{volume:33,...categoryDefaults,muted:true}]]);f.api.close();await f.api.open('sound');assert.equal(f.input('Master volume').value,'33');for(const {label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).value,'100');f.api.dispose();
 });
 
 test('every category has a distinct labeled range, percentage feedback and Apply mapping',async()=>{
  const f=fixture();await f.api.open('sound');const values={};for(const [index,{key,label}]of BROWSER_SOUND_CHANNELS.entries()){const e=f.input(label),value=index*20;assert.deepEqual([e.type,e.min,e.max,e.step],['range','0','100','1']);e.value=String(value);e.fire('input');assert.equal(e.parentElement.children.at(-1).textContent,`${value}%`);values[key]=value;}
- assert.deepEqual(f.calls,[]);f.button('Apply').fire('click');await settle();assert.deepEqual(f.calls[0],['apply',{volume:72,...values,muted:false,soundEffects:true,areaSounds:true,onlyWhenActive:false}]);f.api.close();await f.api.open('sound');for(const {key,label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).value,String(values[key]));f.api.dispose();
+ assert.deepEqual(f.calls,[]);f.button('Apply').fire('click');await settle();assert.deepEqual(f.calls[0],['apply',{volume:72,...values,muted:false}]);f.api.close();await f.api.open('sound');for(const {key,label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).value,String(values[key]));f.api.dispose();
 });
 
 test('Debug uses service gates and real actions without resuming on close; presentation FPS is in General Options',async()=>{
@@ -132,4 +132,17 @@ test('every panel is a classic dialog like General Options: frame, caption with 
   assert.equal(f.doc.adoptedStyleSheets.length,1,'the shared classic dialog sheet');assert.match(f.doc.adoptedStyleSheets[0].text,/select\.nd-combo/);
   close.fire('click');assert.equal(f.overlay(),undefined,'the caption close button closes the panel');assert.equal(f.doc.activeElement,f.prior);
  }
+});
+
+
+test('Sound Options has Mute when the game is in the background in place of the original Sound Effects options, applied with Apply',async()=>{
+ const f=fixture();let enabled=false,allowed=true;const sets=[];f.sound.backgroundMute={enabled:()=>enabled,set:v=>{sets.push(v);enabled=v;},allowed:()=>allowed};
+ await f.api.open('sound');const box=f.input('Mute when the game is in the background');assert.equal(box.type,'checkbox');assert.equal(box.checked,false,'off by default');
+ for(const label of ['Petz 5 Sounds On','Play Environment Sounds','Play Sound Effects Only if Front Window','Sound effects','Area sounds','Only sound when active'])assert.equal(f.input(label),undefined,label);
+ box.checked=true;f.button('Cancel').fire('click');assert.deepEqual(sets,[],'Cancel discards it');
+ await f.api.open('sound');f.input('Mute when the game is in the background').checked=true;f.button('Apply').fire('click');await settle();assert.deepEqual(sets,[true]);
+ assert.deepEqual(f.calls.at(-1),['apply',{volume:72,...categoryDefaults,muted:false}],'the native sound service gets only volumes and Mute');
+ f.api.close();await f.api.open('sound');assert.equal(f.input('Mute when the game is in the background').checked,true);
+ allowed=false;f.api.close();await f.api.open('sound');const locked=f.input('Mute when the game is in the background');assert.equal(locked.disabled,true);locked.checked=false;f.button('Apply').fire('click');await settle();assert.deepEqual(sets,[true],'a disabled control cannot change');
+ f.sound.backgroundMute=null;f.api.close();await f.api.open('sound');assert.equal(f.input('Mute when the game is in the background'),undefined,'hidden by PETZ_UI_HIDDEN');f.api.dispose();
 });

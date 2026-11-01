@@ -13,3 +13,9 @@ test('browser cancellation releases native capture without inventing a button re
 
 
 test('save suspension queues synchronous capture loss behind posted client input',()=>{const f=setup(),resumeMessages=f.messages.suspend(),resumeInput=f.bridge.suspend();f.event('pointerdown',{pointerType:'mouse',pointerId:9,buttons:1});f.bridge.hostServices.setCapture(f.hwnd);f.event('mousedown',{buttons:1});f.event('pointercancel',{pointerId:9});f.flush();assert.deepEqual(f.sent,[]);assert.deepEqual(f.received,[]);resumeInput();resumeMessages();f.flush();assert.deepEqual(f.received.map(m=>m.message),[0x201,0x215]);f.bridge.dispose();});
+// Port addition: the wheel over the client posts WM_MOUSEWHEEL (signed delta, key state, screen point) and the page does not scroll.
+test('wheel over the client posts WM_MOUSEWHEEL with Windows deltas and key state and keeps the page still',()=>{const f=setup(),wheel=values=>{const e=new Event('wheel',{cancelable:true});Object.assign(e,{clientX:70,clientY:100,buttons:0,shiftKey:false,ctrlKey:false,deltaMode:0,deltaY:0,...values});f.client.dispatchEvent(e);return e;};
+ const events=[wheel({wheelDeltaY:-120,deltaY:100,buttons:1}),wheel({deltaMode:1,deltaY:-3,shiftKey:true}),wheel({deltaY:-50}),wheel({deltaY:0.2}),wheel({ctrlKey:true,wheelDeltaY:120})];f.flush();
+ assert.ok(events.every(e=>e.defaultPrevented));
+ const point=(40<<16)|30;assert.deepEqual(f.received.map(m=>[m.message,m.wParam>>>0,m.lParam]),[[0x20a,0xff880001,point],[0x20a,0x00780004,point],[0x20a,0x003c0000,point],[0x20a,0x00780008,point]]);
+ f.bridge.unbindWindow(f.hwnd);wheel({wheelDeltaY:120});f.flush();assert.equal(f.received.length,4);f.bridge.dispose();});

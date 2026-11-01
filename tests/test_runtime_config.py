@@ -5,8 +5,8 @@ import threading
 import unittest
 from urllib.request import urlopen
 from urllib.error import HTTPError
-from petz.runtime_config import load_intro_welcome, load_runtime_config
-from petz.server import handler_for, PetzHTTPServer
+from petz.runtime_config import load_runtime_config
+from petz.server import WEB_ROOT, handler_for, PetzHTTPServer
 from tests.test_server import TestStore
 
 class RuntimeConfigTests(unittest.TestCase):
@@ -23,6 +23,9 @@ class RuntimeConfigTests(unittest.TestCase):
  def test_player_backup_toolbar_controls(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=toolbar.back_up\nPETZ_UI_DISABLED=toolbar.restore')['hidden'],['toolbar.back_up'])
   self.assertEqual(self.load('PETZ_UI_DISABLED=toolbar.restore')['disabled'],['toolbar.restore'])
+ def test_loading_indicator_control(self):
+  self.assertEqual(self.load('PETZ_UI_HIDDEN=toolbar.loading_indicator')['hidden'],['toolbar.loading_indicator'])
+  with self.assertRaises(ValueError):self.load('PETZ_UI_HIDDEN=toolbar.loading_spinner')
  def test_go_to_website_rows_and_general_options_overlay_control(self):
   # Port keys: Go To rows by label (goto.<label>) or command, and the FPS / TPS overlay switch in General Options.
   config=self.load('PETZ_UI_HIDDEN=goto.www_petz_com,goto.petz_publisher\nPETZ_UI_DISABLED=menu.options.general_options.fps_overlay,goto')
@@ -55,30 +58,45 @@ class RuntimeConfigTests(unittest.TestCase):
   self.assertTrue(self.load('',{'PETZ_SKIP_PREGAME':'true'})['skipPregame'])
  def test_public_endpoint_and_private_env_file(self):
   config=self.load('PETZ_UI_DISABLED=menu.help\nPETZ_SKIP_PREGAME=true')
-  with tempfile.TemporaryDirectory() as directory,PetzHTTPServer(('127.0.0.1',0),handler_for(TestStore(),runtime_config=config,intro_welcome_path=Path(directory)/'missing.txt')) as server:
+  with PetzHTTPServer(('127.0.0.1',0),handler_for(TestStore(),runtime_config=config)) as server:
    thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
    try:
     base=f'http://127.0.0.1:{server.server_port}'
     with urlopen(base+'/api/runtime-config') as response:
-     self.assertEqual(json.load(response),{**config,'introWelcome':None});self.assertEqual(response.headers['Cache-Control'],'no-store')
+     self.assertEqual(json.load(response),config);self.assertEqual(response.headers['Cache-Control'],'no-store')
     with self.assertRaises(HTTPError) as error:urlopen(base+'/.env')
     self.assertEqual(error.exception.code,404)
    finally:server.shutdown();thread.join()
- def test_intro_welcome_text_is_read_at_every_request(self):
-  # Port addition: intro-welcome.txt replaces the Welcome page's feature text;
-  # a missing or blank file sends null (the original text stays).
-  with tempfile.TemporaryDirectory() as directory:
-   path=Path(directory)/'intro-welcome.txt'
-   with PetzHTTPServer(('127.0.0.1',0),handler_for(TestStore(),runtime_config=self.load(''),intro_welcome_path=path)) as server:
-    thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
-    try:
-     read=lambda:json.load(urlopen(f'http://127.0.0.1:{server.server_port}/api/runtime-config'))['introWelcome']
-     self.assertIsNone(read())
-     path.write_bytes(b'\xef\xbb\xbfFirst \xc3\xa9\r\n\r\nSecond\n');self.assertEqual(read(),'First é\r\n\r\nSecond\n')
-     path.write_text('Changed',encoding='utf-8');self.assertEqual(read(),'Changed')
-     path.write_text(' \n\n ',encoding='utf-8');self.assertIsNone(read())
-    finally:server.shutdown();thread.join()
- def test_shipped_intro_welcome_holds_the_original_page_text(self):
-  # The tracked file starts as the text dialog 2006 shows: its three Statics
-  # top to bottom ("DAY & NIGHT" draws "&" as a hidden mnemonic prefix).
-  self.assertEqual(load_intro_welcome().replace('\r\n','\n'),'DAY  NIGHT CYCLES - Spend Day and Night playing with your petz in all the scenes.\n\nNEW LITTERZ - Dogz and Catz can now have 1-4 unique Puppyz and Kittenz.\n\nMINI GAMES - Now you can play 5 different mini games with your Petz!\n')
+ def test_intro_how_to_order_button_control(self):
+  # Port key: the Intro pages' How to Order button (control and command 2000); intro is its container.
+  config=self.load('PETZ_UI_HIDDEN=intro.how_to_order,menu.help.how_to_order\nPETZ_UI_DISABLED=intro,command.2000')
+  self.assertEqual(config['hidden'],['intro.how_to_order','menu.help.how_to_order'])
+  self.assertEqual(config['disabled'],['intro','command.2000'])
+  for text in ['PETZ_UI_HIDDEN=intro.','PETZ_UI_HIDDEN=intro.order','PETZ_UI_DISABLED=intro.how_to_order.x','PETZ_UI_HIDDEN=introx']:
+   with self.subTest(text=text),self.assertRaises(ValueError):self.load(text)
+ def test_case_search_control(self):
+  # Port key: the name search box above the open Case inventory (browser-case-search.js); case is its container.
+  config=self.load('PETZ_UI_HIDDEN=case.search\nPETZ_UI_DISABLED=case')
+  self.assertEqual(config['hidden'],['case.search']);self.assertEqual(config['disabled'],['case'])
+  for text in ['PETZ_UI_HIDDEN=case.','PETZ_UI_HIDDEN=case.find','PETZ_UI_DISABLED=case.search.x','PETZ_UI_HIDDEN=cases']:
+   with self.subTest(text=text),self.assertRaises(ValueError):self.load(text)
+ def test_intro_page_files_are_served_uncached_from_web_content(self):
+  # Port addition: the Intro pages' Markdown (web/content/intro-page-<n>.md) and their
+  # images (web/content/images) are read at every request.
+  with tempfile.TemporaryDirectory() as directory,PetzHTTPServer(('127.0.0.1',0),handler_for(TestStore(),runtime_config=self.load(''),content_images=Path(directory))) as server:
+   thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+   try:
+    base=f'http://127.0.0.1:{server.server_port}/content/'
+    for name in ('intro-page-1.md','intro-page-2.md','intro-page-3.md'):
+     with urlopen(base+name) as response:
+      self.assertEqual(response.read(),(WEB_ROOT/'content'/name).read_bytes());self.assertEqual(response.headers['Cache-Control'],'no-store')
+    for name,kind in (('box.png','image/png'),('My_Box.2.JPG','image/jpeg'),('logo.jpeg','image/jpeg'),('a.gif','image/gif')):
+     (Path(directory)/name).write_bytes(b'first')
+     with urlopen(base+'images/'+name) as response:self.assertEqual((response.read(),response.headers['Content-Type'],response.headers['Cache-Control']),(b'first',kind,'no-store'))
+     (Path(directory)/name).write_bytes(b'edited')
+     with urlopen(base+'images/'+name) as response:self.assertEqual(response.read(),b'edited')
+    (Path(directory)/'note.txt').write_bytes(b'x')
+    for path in ('images/missing.png','images/note.txt','images/../intro-page-1.md','images/%2e%2e/x.png','images/sub/x.png','images/.png'):
+     with self.subTest(path=path),self.assertRaises(HTTPError) as error:urlopen(base+path)
+     self.assertEqual(error.exception.code,404)
+   finally:server.shutdown();thread.join()

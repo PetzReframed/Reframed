@@ -18,7 +18,7 @@ from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.check_browser_native_options import start, menu
 from tests.check_browser_native_cleanup import CASE
-from tests.check_browser_native_goto import AREA, travel
+from tests.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.fixture_pets import fixture_pet_path
 from tests.native_application_context import native, application_worker
 from tests.native_case_admission_browser import admit_native_case_pet
@@ -101,8 +101,8 @@ def run(browser,origin,runtime):
         apply(cheat,'Satisfy needs');needs=native(page,TRAITS)
         for i,value in [(0,100),(1,50),(3,0),(4,0),(6,0)]:assert needs['traits'][i]==value,needs
         for i in [2,5,7,8]:assert needs['traits'][i]==before['traits'][i],(before,needs)
-        apply(cheat,'Heal pet');healed=native(page,TRAITS);assert healed['traits'][5]==0,healed
-        assert [v for i,v in enumerate(healed['traits']) if i!=5]==[v for i,v in enumerate(needs['traits']) if i!=5]
+        apply(cheat,'Heal pet');healed=native(page,TRAITS);assert healed['traits'][3]==0,healed
+        assert [v for i,v in enumerate(healed['traits']) if i!=3]==[v for i,v in enumerate(needs['traits']) if i!=3]
         growth=42 if before['traits'][8]!=42 else 43;cheat.get_by_label(GROWTH,exact=True).fill(str(growth));apply(cheat,'Set age');changed=native(page,TRAITS)
         assert changed['traits'][8]==growth and changed['growth']==growth,changed
         assert changed['tick']==before['tick'],'Paused public actions must not run gameplay ticks'
@@ -133,16 +133,148 @@ def run(browser,origin,runtime):
     finally:context.close()
 
 
+PAIR_FIXTURE='/tests/native-browser-cheat-fixture.js'
+
+
+def run_pair(browser,origin,runtime):
+    """Both saved test cats: needs, personality, mini-game, certificate, spay,
+    Love and Make pregnant through the panel; Save pets and a fresh page keep
+    every value; Speed up and Finish, then the ordinary birth."""
+    originals={n:fixture_pet_path(n).read_bytes() for n in ('Pouncer','Jeep')}
+    context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime}
+    try:
+        page,errors,poll,tick=start(context,origin,runtime)
+        nat=lambda expression,arg=None:native(page,expression,arg,fixtures=PAIR_FIXTURE)
+        def respond():
+            nodes=page.locator('[role=dialog][data-native-dialog-id]')
+            if not nodes.count():return
+            node=nodes.last;identity=node.get_attribute('data-native-dialog-id')
+            if identity=='188':
+                for i,key in enumerate(('1197','1393','1394','1395')):
+                    field=node.locator(f'[data-native-control-id="{key}"]')
+                    if field.count() and field.is_enabled():field.fill(f'CheatKit{i+1}')
+                node.locator('[data-native-control-id="1198"]').fill('CheatFamily');node.locator('[data-native-control-id="1"]').click()
+            elif identity in ('2006','2007'):
+                for key in ('10001','10002'):
+                    button=node.locator(f'[data-native-control-id="{key}"]')
+                    if button.count() and button.is_enabled():button.click();return
+            else:raise AssertionError({'unexpected dialog':identity,'text':node.inner_text()})
+        def wait(expression,arg=None,timeout=240):
+            until=time.monotonic()+timeout;report=time.monotonic()+10
+            while time.monotonic()<until:
+                if errors:raise RuntimeError('\n'.join(errors))
+                respond()
+                if nat(expression,arg):return
+                if time.monotonic()>=report:
+                    s=nat('(R,C)=>C.inspectCheats(R)');report=time.monotonic()+30
+                    print(json.dumps({'stage':'cheat-pair-progress','scene':s['scene'],'tick':page.evaluate(SNAPSHOT)['tick'],'rows':[{k:r[k] for k in ('name','pregnant','children')} for r in s['rows']],'pets':[{k:p[k] for k in ('name','lifecycle')} for p in s['pets']],'actors':s['actors']}),flush=True)
+                page.wait_for_timeout(100)
+            raise AssertionError({'timeout':expression,'state':nat('(R,C)=>C.inspectCheats(R)')})
+        def settled(kind='cheat'):
+            poll("kind=>document.querySelector(`[data-browser-options=${kind}] [role=dialog]`)?.getAttribute('aria-busy')==='false'",kind,timeout=300)
+            alert=page.locator(f'[data-browser-options="{kind}"] [role=alert]').inner_text();assert alert=='',alert
+        def panel(kind='cheat'):
+            menu(page,'^'+kind.title()+' Options');node=page.locator(f'[data-browser-options="{kind}"]');node.wait_for(state='visible',timeout=60000);settled(kind);return node
+        def dismiss(node):node.get_by_role('button',name='Close',exact=True).click();node.wait_for(state='detached')
+        def debug(label):
+            node=panel('debug');node.get_by_role('button',name=label,exact=True).click();settled('debug');dismiss(node)
+        def close_game():
+            page.get_by_role('button',name='Close game',exact=True).click();alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000);alert.get_by_role('button',name='Yes',exact=True).click();poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=180)
+            closed=page.evaluate('entryModule.applicationSession.snapshot().application');assert all(v==0 for v in closed['heap'].values()),closed;assert not errors,errors
+        def admit(name):
+            rows=nat('(R,C)=>C.inspectCheats(R)')['rows'];pet=next(r for r in rows if r['name']==name)
+            slot=native(page,"""R=>{const{world,heap,windows}=R.owners,a=world.global66ab54,s=a.execution,i=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(i===undefined)throw Error('No empty Case slot');const b=heap.bytes(a,0x3c74+i*16,16),d=new DataView(b.buffer,b.byteOffset,16),c=windows.clientElement(world.getShlGlobals().field540),r=c.getBoundingClientRect();return{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/c.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/c.clientHeight};}""")
+            page.mouse.move(slot['x'],slot['y']);page.mouse.down();pressed=tick();poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',pressed+2);page.mouse.up()
+            poll("()=>document.querySelector('[data-native-popup=true]')!==null");page.locator(f'[data-native-popup=true] [data-command-id="{pet["id"]}"]').click()
+            wait('(R,C,G,name)=>C.inspectCheats(R).pets.some(p=>p.name===name)',name)
+        def enter():
+            if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+            admit('Pouncer');admit('Jeep');debug('Pause')
+            state=native(page,CHEATS);assert {r['name'] for r in state['pets']}=={'Pouncer','Jeep'},state
+            return {r['name']:r['id'] for r in state['pets']}
+        def live(name):return next(p for p in nat('(R,C)=>C.inspectCheats(R)')['pets'] if p['name']==name)
+        def act(node,label):node.get_by_role('button',name=label,exact=True).click();settled()
+        def choose(node,label,value):node.get_by_label(label,exact=True).select_option(str(value))
+
+        for name,data in originals.items():
+            page.locator('input[type=file]').set_input_files({'name':name+'.pet','mimeType':'application/octet-stream','buffer':data})
+            page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
+        close_game();page.close();page,errors,poll,tick=start(context,origin,runtime)
+        ids=enter();cheat=panel();before={n:live(n) for n in ('Pouncer','Jeep')}
+        assert before['Jeep']['female'] and not before['Pouncer']['female'] and not before['Jeep']['pregnant'],before
+        choose(cheat,'Pet',ids['Jeep']);choose(cheat,'Partner',ids['Pouncer'])
+        choose(cheat,'Need',3);cheat.get_by_label('Need value (0–100)',exact=True).fill('25');act(cheat,'Set need')
+        trait=77 if before['Jeep']['personality'][0]!=77 else 78
+        choose(cheat,'Personality trait',0);cheat.get_by_label('Trait value (0–100)',exact=True).fill(str(trait));act(cheat,'Set trait')
+        choose(cheat,'Mini-game',1);cheat.get_by_label('Wins',exact=True).fill('2');cheat.get_by_label('Games played',exact=True).fill('5');act(cheat,'Set results')
+        if not before['Jeep']['certificate']:act(cheat,'Award certificate')
+        act(cheat,'Love');loved={n:live(n) for n in ('Pouncer','Jeep')}
+        for a,b in (('Jeep','Pouncer'),('Pouncer','Jeep')):
+            row=next(r for r in loved[a]['affinities'] if r['guid']==loved[b]['guid'])
+            assert row['temporary']==[2,4] and row['selected']==1,(a,row);assert loved[a]['needs'][:2]==[80,80],loved[a]
+        act(cheat,'Make pregnant');assert 'now pregnant' in cheat.locator('[role=status]').first.inner_text()
+        pregnant=live('Jeep');assert pregnant['pregnant'] and 1<=pregnant['offspringCount']<=4,pregnant
+        durable=nat('(R,C)=>C.durableCheats(R)');assert durable['Jeep.pet']['pregnant'] and durable['Jeep.pet']['conceptionTime']==pregnant['conceptionTime'],'Mate saves the mother itself'
+        choose(cheat,'Advance by',86400);act(cheat,'Speed up pregnancy');sped=live('Jeep');assert sped['conceptionTime']==pregnant['conceptionTime']-86400,sped
+        choose(cheat,'Pet',ids['Pouncer']);act(cheat,'Spay / neuter');assert live('Pouncer')['spayed']==1
+        changed={n:live(n) for n in ('Pouncer','Jeep')};j=changed['Jeep']
+        assert j['needs'][3]==25 and j['personality'][0]==trait and j['games'][2:4]==[2,5] and j['certificate']==1,j
+        page.screenshot(path=str(ROOT/f'local/cheat-options-{runtime}-pair.png'));dismiss(cheat)
+        page.get_by_role('button',name='Save pets',exact=True).click();poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 2 pets in this browser\\.$/.test(e.textContent))")
+        saved=nat('(R,C)=>C.durableCheats(R)')
+        for name in ('Pouncer','Jeep'):
+            s=saved[name+'.pet'];c=changed[name]
+            for key in ('needs','personality','games','certificate','spayed','pregnant','offspringCount','conceptionTime'):assert s[key]==c[key],(name,key,s[key],c[key])
+            other=changed['Jeep' if name=='Pouncer' else 'Pouncer']['guid'];assert next(r for r in s['affinities'] if r['guid']==other)['temporary']==[2,4],(name,s['affinities'])
+        result['saved']=saved;print(json.dumps({'stage':'cheat-pair-saved','runtime':runtime,'saved':saved}),flush=True)
+        close_game();page.close();page,errors,poll,tick=start(context,origin,runtime)
+        ids=enter();fresh={n:live(n) for n in ('Pouncer','Jeep')}
+        for name in ('Pouncer','Jeep'):
+            for key in ('needs','personality','games','certificate','spayed','pregnant','offspringCount','conceptionTime'):
+                if key=='needs':continue  # the biorhythms keep running between the save and the fresh admission
+                assert fresh[name][key]==changed[name][key],(name,key,fresh[name][key],changed[name][key])
+        cheat=panel();choose(cheat,'Pet',ids['Pouncer']);act(cheat,'Reverse spay / neuter (cheat)');assert live('Pouncer')['spayed']==0;dismiss(cheat)
+        page.get_by_role('button',name='Save pets',exact=True).click();poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 2 pets in this browser\\.$/.test(e.textContent))")
+        assert nat('(R,C)=>C.durableCheats(R)')['Pouncer.pet']['spayed']==0
+        # Birth with both cats already out in the Family Room (bug-fixes.md "A litter that
+        # becomes due in the room goes to an empty Nursery"): they play for 100 ticks, Finish
+        # makes the litter due, and the resumed game takes the mother into the Nursery, where
+        # her first update delivers the litter.
+        debug('Resume');resumed=tick();poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',resumed+100,timeout=300);debug('Pause')
+        out=nat('(R,C)=>C.inspectCheats(R)');assert out['scene']=='Family Room' and {p['name'] for p in out['pets']}=={'Pouncer','Jeep'} and live('Jeep')['lifecycle']==0,out
+        cheat=panel();choose(cheat,'Pet',ids['Jeep']);act(cheat,'Finish current pregnancy');dismiss(cheat);debug('Resume')
+        count=fresh['Jeep']['offspringCount']
+        wait("(R,C,G,n)=>{const s=C.inspectCheats(R),m=s.rows.find(p=>p.name==='Jeep');return m&&!m.pregnant&&m.children===n&&s.scene==='Nursery'&&s.pets.some(p=>p.name==='Jeep');}",count,timeout=600)
+        # Delivered in the Nursery, the birth certificate (0x863) follows the birth.
+        page.locator('[role=dialog][data-native-dialog-id="188"]').wait_for(state='visible',timeout=120000);settle=time.monotonic()+10
+        while time.monotonic()<settle:respond();page.wait_for_timeout(200)
+        result['birth']=nat('(R,C)=>C.inspectCheats(R)');print(json.dumps({'stage':'cheat-pair-birth','runtime':runtime,'state':result['birth']}),flush=True)
+        close_game()
+        for name,data in originals.items():assert fixture_pet_path(name).read_bytes()==data,'Original installation file changed'
+        print(json.dumps({'stage':'cheat-pair-accepted','runtime':runtime}),flush=True);return result
+    except Exception:
+        try:
+            page.screenshot(path=str(ROOT/f'local/cheat-options-{runtime}-pair-failure.png'));print(json.dumps({'stage':'cheat-pair-failure','state':native(page,'(R,C)=>C.inspectCheats(R)',fixtures=PAIR_FIXTURE),'errors':errors}),flush=True)
+        except Exception as error:print('Failure diagnostics: '+str(error),flush=True)
+        raise
+    finally:context.close()
+
+
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--part',choices=['all','pet','pair'],default='all');args=parser.parse_args()
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
     class Handler(base):
         def log_message(self,*args):pass
+        def do_GET(self):
+            if self.path.split('?')[0]!=PAIR_FIXTURE:return super().do_GET()
+            body=(ROOT/'tests/native-browser-cheat-fixture.js').read_bytes();self.send_response(200);self.send_header('Content-Type','text/javascript; charset=utf-8');self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(body)
     server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
         with sync_playwright() as p:
             browser=p.chromium.launch(channel='msedge',headless=True)
-            try:run(browser,f'http://127.0.0.1:{server.server_port}',args.runtime)
+            try:
+                if args.part in ('all','pet'):run(browser,f'http://127.0.0.1:{server.server_port}',args.runtime)
+                if args.part in ('all','pair'):run_pair(browser,f'http://127.0.0.1:{server.server_port}',args.runtime)
             finally:browser.close()
     finally:server.shutdown();server.server_close()
 

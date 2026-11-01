@@ -79,11 +79,11 @@ def run(browser, origin, hidden_origin, runtime):
         out['gotoDefault'] = goto_rows(page, poll, tick)
         assert '11020' in out['gotoDefault'] and '11022' in out['gotoDefault'], out
 
-        # Options has its original rows and the port's panels, and no Frame Rate submenu.
+        # Options has its original rows, the port's panels and the port Game Speed submenu, and no Frame Rate submenu.
         page.get_by_role('menubar').get_by_role('menuitem', name='Options', exact=True).click()
         page.locator('[role=menubar] [role=menu]').wait_for(state='visible')
         out['optionsRows'] = page.evaluate(OPTIONS_ROWS); page.keyboard.press('Escape')
-        assert out['optionsRows'] == ['General Options...', 'Screen Saver Options...', '-', 'Cleanup', 'Sound Options...', 'Debug Options...', 'Cheat Options...', 'Voice Commands...'], out['optionsRows']
+        assert out['optionsRows'] == ['General Options...', 'Screen Saver Options...', '-', 'Cleanup', 'Sound Options...', 'Debug Options...', 'Cheat Options...', 'Voice Commands...', '-', 'Game Speed'], out['optionsRows']
         assert page.locator('[data-ui-control="menu.options.frame_rate"],[data-port-command="frame-rate"]').count() == 0
 
         # Debug Options no longer holds the FPS select.

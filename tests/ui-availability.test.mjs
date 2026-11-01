@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createUiAvailability,menuControlKey,loadUiConfiguration,guardUiCommands,introWelcomeParagraphs} from '../web/ui-availability.js';
+import {createUiAvailability,menuControlKey,loadUiConfiguration,guardUiCommands} from '../web/ui-availability.js';
 import {createBrowserApplicationMenuPlatform} from '../web/browser-application-menu-platform.js';
 import {mountNativeApplicationPage} from '../web/native-application-page.js';
 function dom(view={}){
@@ -45,6 +45,15 @@ test('Back up and Restore follow toolbar.back_up, toolbar.restore and toolbar; b
  assert.deepEqual(state({disabled:['toolbar.back_up'],hidden:['toolbar.restore']}),[['Back up','toolbar.back_up',false,true],['Restore','toolbar.restore',true,true]]);
  assert.deepEqual(state({hidden:['toolbar']}).map(x=>x[2]),[true,true]);
 });
+// The ring is the loading line's first child: it is seen exactly while the line is, unless its key hides it.
+test('the loading indicator shows with the loading text, hides on failure and follows toolbar.loading_indicator',async()=>{
+ const mount=(config,resume)=>{const {doc,root}=dom({AudioContext:class{resume(){return resume();}}}),session=mountNativeApplicationPage(root,{uiConfiguration:config}),find=e=>e.role==='status'&&e['aria-live']?e:(e.children??[]).map(find).find(Boolean),progress=find(root.children[0].children[0]),[ring,label]=progress.children;return{session,progress,ring,label,seen:()=>!progress.hidden&&!ring.hidden};};
+ const loading=mount({},()=>new Promise(()=>{}));assert.equal(loading.ring.className,'petz-loading-indicator');assert.equal(loading.ring['aria-hidden'],'true');assert.equal(loading.ring.dataset.uiControl,'toolbar.loading_indicator');assert.equal(loading.seen(),false,'nothing loads before Run');
+ void loading.session.start();assert.equal(loading.seen(),true);assert.equal(loading.label.textContent,'Loading game files…');assert.equal(loading.session.snapshot().loading,'Loading game files…');
+ const failing=mount({},()=>Promise.reject(Error('audio blocked')));await failing.session.start();assert.equal(failing.session.snapshot().phase,'failed');assert.equal(failing.seen(),false);assert.equal(failing.session.snapshot().loading,null);
+ for(const hidden of [['toolbar.loading_indicator'],['toolbar']]){const h=mount({hidden},()=>new Promise(()=>{}));void h.session.start();assert.equal(h.ring.hidden,true,String(hidden));assert.equal(h.progress.hidden,hidden[0]==='toolbar'?true:false,'the text stays unless Run itself is hidden');}
+ const disabled=mount({disabled:['toolbar.loading_indicator']},()=>new Promise(()=>{}));void disabled.session.start();assert.equal(disabled.seen(),true,'disabling has no effect on a display-only control');
+});
 test('the import menu keys and the toolbar.import_pet alias all restrict page import',async()=>{
  for(const config of [{hidden:['command.61100']},{disabled:['menu.file.import_from.petz_5_pet_pet']},{disabled:['toolbar.import_pet']},{disabled:['toolbar']},{hidden:['menu.file']}]){
   const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:config});assert.equal(await session.importPet({arrayBuffer(){assert.fail('restricted file read');}}),undefined,JSON.stringify(config));
@@ -72,20 +81,14 @@ test('configuration loads once without caching and fails closed on HTTP or schem
  const config={hidden:[],disabled:[]};assert.equal(await loadUiConfiguration(async(url,opts)=>{assert.equal(url,'/api/runtime-config');assert.equal(opts.cache,'no-store');return{ok:true,json:async()=>config};}),config);
  await assert.rejects(loadUiConfiguration(async()=>({ok:false})),/Cannot load/);await assert.rejects(loadUiConfiguration(async()=>({ok:true,json:async()=>({hidden:'menu'})})),/Invalid/);
 });
-test('intro-welcome.txt text (port addition) is validated and split into paragraphs at blank lines',async()=>{
- for(const introWelcome of [null,'Text'])assert.equal((await loadUiConfiguration(async()=>({ok:true,json:async()=>({introWelcome})}))).introWelcome,introWelcome);
- await assert.rejects(loadUiConfiguration(async()=>({ok:true,json:async()=>({introWelcome:['Text']})})),/Invalid Welcome/);
- assert.deepEqual(introWelcomeParagraphs('DAY  NIGHT - one\r\n\r\nTWO - first line\r\n  second line\n \t\n\n\nTHREE\n'),['DAY  NIGHT - one','TWO - first line second line','THREE']);
- for(const blank of [null,undefined,'',' \n\n\t\n'])assert.equal(introWelcomeParagraphs(blank),null);
-});
 function audioView(){
  const audio={contexts:[],listeners:[]};
- return{audio,view:{addEventListener(type,fn,options){if(type!=='error')audio.listeners.push({type,fn,options});},AudioContext:class{constructor(){this.state='suspended';this.resumed=0;audio.contexts.push(this);}resume(){this.resumed++;this.state='running';return Promise.resolve();}}}};
+ return{audio,view:{addEventListener(type,fn,options){if(type!=='error')audio.listeners.push({type,fn,options});},AudioContext:class{constructor(){this.state='suspended';this.resumed=0;this.destination={};audio.contexts.push(this);}createGain(){return{gain:{value:1},connect(){}};}resume(){this.resumed++;this.state='running';return Promise.resolve();}}}};
 }
 test('PETZ_SKIP_PREGAME unset leaves the page waiting for Run',()=>{
  for(const uiConfiguration of [{},{skipPregame:false}]){
   const {audio,view}=audioView(),{root}=dom(view),session=mountNativeApplicationPage(root,{uiConfiguration});
-  assert.equal(session.snapshot().phase,'idle');assert.equal(audio.contexts.length,0);assert.deepEqual(audio.listeners,[]);
+  assert.equal(session.snapshot().phase,'idle');assert.equal(audio.contexts.length,0);assert.deepEqual(audio.listeners.filter(x=>x.type!=='blur'&&x.type!=='focus'),[],'no audio-resume listeners (blur/focus belong to the Sound Options background mute)');
   const run=buttons(root).find(x=>x.textContent==='Run');assert.equal(run.disabled,false);assert.equal(run.hidden,false);assert.equal(session.snapshot().loading,null);
  }
 });
@@ -93,8 +96,9 @@ test('PETZ_SKIP_PREGAME launches on mount and resumes audio on the first input i
  const {audio,view}=audioView(),{root}=dom(view),session=mountNativeApplicationPage(root,{uiConfiguration:{skipPregame:true}});
  assert.equal(session.snapshot().phase,'loading');assert.equal(audio.contexts.length,1);assert.equal(audio.contexts[0].resumed,0);
  const run=buttons(root).find(x=>x.textContent==='Run');assert.equal(run.disabled,true);assert.equal(run.hidden,true);assert.equal(session.snapshot().loading,'Loading game files…');
- assert.deepEqual(audio.listeners.map(x=>[x.type,x.options]),[['pointerdown',{once:true,capture:true}],['keydown',{once:true,capture:true}]]);
- audio.listeners[0].fn();audio.listeners[1].fn();assert.equal(audio.contexts[0].resumed,1);
+ const resume=audio.listeners.filter(x=>x.type!=='blur'&&x.type!=='focus'); //blur/focus: Sound Options' background mute
+ assert.deepEqual(resume.map(x=>[x.type,x.options]),[['pointerdown',{once:true,capture:true}],['keydown',{once:true,capture:true}]]);
+ resume[0].fn();resume[1].fn();assert.equal(audio.contexts[0].resumed,1);
  await session.start();assert.equal(audio.contexts.length,1);
 });
 test('PETZ_SKIP_PREGAME respects a restricted Run control',()=>{
@@ -114,4 +118,13 @@ test('Go To website rows and the FPS / TPS overlay switch have label keys under 
  assert.equal(p.hidden('goto.www_petz_com'),true);assert.equal(p.hidden('goto.petz_publisher'),true);assert.equal(p.hidden('goto.exit'),false);assert.equal(p.hidden('menu.web'),false);
  assert.equal(p.allowed('menu.options.general_options.fps_overlay'),false);assert.equal(p.hidden('menu.options.general_options.fps_overlay'),false);
  const all=createUiAvailability({hidden:['goto','menu.options']});assert.equal(all.hidden('goto.www_petz_com'),true);assert.equal(all.hidden('menu.options.general_options.fps_overlay'),true);
+});
+// A pet file picked while another pet import runs is imported after it, not dropped. Node has no
+// IndexedDB, so each import ends in the page's existing failure message (resolving false); the
+// second must wait for the first and then run, instead of returning at once with nothing done.
+test('a second pet import waits for the running one, then runs',async()=>{
+ const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:{}}),order=[];
+ const first=session.importPet({name:'a.pet'}).then(r=>order.push(['a',r])),second=session.importPet({name:'b.pet'}).then(r=>order.push(['b',r]));
+ await Promise.all([first,second]);assert.deepEqual(order,[['a',false],['b',false]]);
+ assert.equal(await session.importPet({name:'c.pet'}),false,'the queue is empty again');
 });

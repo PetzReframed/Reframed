@@ -1,3 +1,4 @@
+import {isNativeFrameActorTable} from './native-world-frame-actor-drawing.js';
 import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
@@ -5,12 +6,10 @@ import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeLightFrameHost} from './native-light-frame-host.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
-import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
-import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 // Alpo1a0 4a7780..4a788a; CursorManager45e940..45e96f and400 POINTs5a9640.
 // Starter and ball modules import the same +1a0 and +40 EXE exports as the bowl.
 // Every Pet breed table, like the Mouse, keeps Alpo +1a0/+34/+38/+40 (4a7780/48d490/4a80a0/4a82b0);
@@ -31,6 +30,7 @@ export function createNativeAlpoGrabbed(world,invokeVirtual){
    heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
- function invoke(actor,table,slot){if((table===NATIVE_MOUSE_SPRITE_TABLES.root||table===NATIVE_CASE_TABLES.root||isNativeBreedVtable(table)||['jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','xmastree','xmasbox','xmasornament','xmaslight','bugbarn','legacyroach','legacyglobe','vacuum','medicine','dogbed','skateboard','carpet','plane','surprise','surpriselid','bubblemaker','bubble','redcar','easterbasket','easteregg','menorah','wwfind','flute','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','pillow','post','clock','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly','danc','ppom'].includes(nativeFamilyRoomToyKind(table))||isNativePictureFrameTable(table)||heldToy(table))&&slot===0x1a0)return run(actor);return call('invokeUnknownNativeAlpoGrabbedVirtual',actor,table,slot);}
+ //AlpoSprite grabbed update 4a7780 is +1a0 of every AlpoSprite class (tests/test_native_held_sprite_drawing.py).
+ function invoke(actor,table,slot){if(isNativeFrameActorTable(table)&&slot===0x1a0)return run(actor);return call('invokeUnknownNativeAlpoGrabbedVirtual',actor,table,slot);}
  return{run,invoke,adjust};
 }

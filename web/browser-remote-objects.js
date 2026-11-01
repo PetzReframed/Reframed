@@ -129,7 +129,9 @@ export function createBrowserRemoteWorkerObjects({call,post=null,canvasFactory=n
 // ------------------------------------------------------------------ page side
 // Cancelable page events wait (bounded) for the worker listener so its
 // preventDefault applies; pointer movement and non-cancelable events do not.
-const ASYNC_EVENTS=new Set(['pointermove','pointerrawupdate','mousemove']);
+// The worker's only wheel listener (the game client's WM_MOUSEWHEEL) always
+// cancels, so the page cancels a wheel itself and does not wait.
+const ASYNC_EVENTS=new Set(['pointermove','pointerrawupdate','mousemove','wheel']);
 export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent,eventTimeoutMilliseconds=250,onEventTimeout=()=>{}}){
  const objects=new Map(),ids=new WeakMap(),stubs=new Map(),sent=new Map(),stubsReceived=new Map();let nextId=1,sequence=0,asyncError=null;
  // A stub is held weakly when the page can observe its collection; the
@@ -173,6 +175,7 @@ export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent
    const message={w:id,t:encode(this===globalThis?undefined:this),g:args.map(encode)};
    if(isServing())return decode(nested(message));
    const event=args[0];
+   if(typeof Event==='function'&&event instanceof Event&&event.type==='wheel')event.preventDefault();
    if(typeof Event==='function'&&event instanceof Event&&event.cancelable&&!ASYNC_EVENTS.has(event.type)){
     message.e=++sequence;post(message);
     if(!awaitEvent(message.e,eventTimeoutMilliseconds))onEventTimeout(event);

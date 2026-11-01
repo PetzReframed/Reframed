@@ -1,15 +1,16 @@
-"""A pet carrying a toy in its mouth on the production page, in the Family Room and the Haunted Mansion.
+"""A pet carrying toys in its mouth, and the Enchanted and Haunted Boxes through the Case, on the production page.
 
-Owner report RF-7B753E9C: a pet carrying the Haunted Box stopped the game in the Ballz loop (459140),
-which calls +70 (XSprite::DrawStacked 48d230) on every sprite held in a ball. A pet carrying the
-Enchanted Box also reached its own +40 (100012a0) through +10c (47f510). Fresh browser storage, the
-saved test male cat imported read only, the original Intro and Case admission. Real page input takes
-each toy out of the Case (Cheat Options "Unlock supported toys" first) and releases it in front of the
-cat's head. The check then waits --natural updates for the cat to take it in his mouth (Pet +330c)
-by himself; if he does not, it runs the pickup state's own attach calls (native-pet-state-pickup.js:
-the pet's +394 with his mouth ball +3cb0, then the toy's +274), the only synthetic step, reported per
-toy. The cat must carry the toy for --carry updates while the world draws, with no page, worker or
-runtime error. Default worker; --runtime main runs the same flow on the main thread.
+Owner report RF-7B753E9C: a pet carrying the Haunted Box stopped the game in the Ballz loop (459140).
+Fresh browser storage, the saved test male cat imported read only, the original Intro and Case
+admission, Cheat Options "Unlock supported toys". In the Family Room real page input takes the
+Enchanted Box and the Haunted Box out of the Case, drops each in the room, then drags it back over its
+row and releases it (it must leave the room). Then each toy (both boxes, the Tennis Ball, the Bone; in
+the Haunted Mansion the Haunted Box the scene placed and the Rubber Star Ball) is taken out of the Case
+and released in front of the cat's head. The check waits --natural updates for the cat to take it in
+his mouth (Pet +330c) by himself; if he does not, it runs the pickup state's own attach calls
+(native-pet-state-pickup.js: the pet's +394 with his mouth ball +3cb0, then the toy's +274), the only
+synthetic step, reported per toy. The cat must carry the toy for --carry updates while the world draws,
+with no page, worker or runtime error. Default worker; --runtime main runs the same flow on the main thread.
 
   .venv\\Scripts\\python.exe -m tests.check_browser_native_held_toy_drawing --runtime worker
 """
@@ -27,15 +28,19 @@ from tests.check_browser_native_garden import CASE_ROW, centre
 from tests.check_browser_native_flower_seeds import NAV
 
 ROOT = Path(__file__).parents[1]
-SCENES = {'Family Room': ['Haunted Box', 'Enchanted Box', 'Tennis Ball', 'Bone'],
-          'Haunted Mansion': ['Haunted Box', 'Enchanted Box', 'Rubber Star Ball']}
+# The Haunted Mansion places its own Haunted Box (Area +2e0 'Haunted Box'); the others come out of the Case.
+# The Enchanted and Haunted Boxes cannot come out of the port's Case yet (Case inventory cast and +2d8).
+SCENES = {'Family Room': ['Enchanted Box', 'Haunted Box', 'Tennis Ball', 'Bone'], 'Haunted Mansion': ['Haunted Box', 'Rubber Star Ball']}
+# Each box is first taken out of the Case, dropped in the room, then dragged back over its row and released.
+ROUND_TRIP = ['Enchanted Box', 'Haunted Box']
+SCENE_TOYS = {('Haunted Mansion', 'Haunted Box')}
 CAT = "const {world:w,heap:h,manager:m,windows}=R.owners,cat=m.actors.slice(0,m.actorCount).find(a=>a&&(a.execution.field3694&65535)===3004);"
 VIEW = "const sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),t={left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight};"
 # The cat, the live toys of one module, and the client transform.
 STATE = """(R,C,G,name)=>{""" + CAT + VIEW + """
  const rect=a=>{const s=a.execution;return[s.field140,s.field144,s.field148,s.field14c];},nil=x=>x===null||x===0;
  const toys=m.actors.slice(0,m.actorCount).filter(a=>a&&a.execution?.field0?.module?.container==='Toyz/'+name+'.toy').map(a=>({token:h.token(a),rect:rect(a),held:a.execution.field3c38===w.global66a338,inArea:a.execution.field3b64===w.global66a820}));
- const s=cat?.execution;return{tick:sh.field368,transform:t,toys,cat:cat?{token:h.token(cat),rect:rect(cat),state:s.field3d04,mouth:nil(s.field330c)?0:h.token(s.field330c),ball:s.field3310,inArea:s.field3b58.fieldc===w.global66a820}:null};}"""
+ const s=cat?.execution,cs=w.global66ab54.execution;return{tick:sh.field368,transform:t,toys,case:[cs.field140,cs.field144,cs.field148,cs.field14c],cat:cat?{token:h.token(cat),rect:rect(cat),state:s.field3d04,mouth:nil(s.field330c)?0:h.token(s.field330c),ball:s.field3310,inArea:s.field3b58.fieldc===w.global66a820}:null};}"""
 # Passive per-update watch of the cat's mouth (phase 8 completions only; no state is changed).
 OBSERVE = """(R,C,G)=>{""" + CAT + """
  const original=w.dispatchWorldSpriteUpdateTask;if(G.heldDrawingObservation)return true;const o=G.heldDrawingObservation={updates:0,carried:{}};
@@ -46,8 +51,8 @@ READ = "(R,C,G)=>G.heldDrawingObservation"
 # native-pet-state-pickup.js 4fb9xx: Pet +394(target, mouth ball +3cb0, 0, -1, 0, 1, 0), then the toy's +274(pet).
 ATTACH = """async(R,C,G,token)=>{const {createNativePetPickupAttachment}=await import('/native-pet-pickup-attachment.js'),{createNativeToyUpdateVirtuals}=await import('/native-toy-update-virtuals.js');""" + CAT + """
  const toy=m.actors.slice(0,m.actorCount).find(a=>a&&h.token(a)===token),s=cat.execution;
- createNativePetPickupAttachment(w).invoke(cat,s.field0,0x394,toy,s.field3cb0,0,-1,0,1,0);createNativeToyUpdateVirtuals(w)(toy,toy.execution.field0,0x274,cat);
- return{mouth:s.field330c===toy,ball:s.field3310};}"""
+ createNativePetPickupAttachment(w).invoke(cat,s.field0,0x394,toy,s.field3cb0,0,-1,0,1,0);const mouth=s.field330c===toy;if(mouth)createNativeToyUpdateVirtuals(w)(toy,toy.execution.field0,0x274,cat);
+ const t=toy.execution;return{mouth,ball:s.field3310,mouthBall:s.field3cb0,catState:s.field3d04,toyHeld:!!t.field3c38,toyHolder:t.field3c38?h.token(t.field3c38):0,toyInArea:t.field3b64===w.global66a820};}"""
 
 
 def run(browser, origin, runtime, natural, carry):
@@ -133,20 +138,44 @@ def run(browser, origin, runtime, natural, carry):
             move(row['x'], row['y']); page.mouse.down(); ticks(3)
             held = [t for t in state(name)['toys'] if t['held']]; assert len(held) == 1, state(name); return held[0]['token']
 
+
         for scene, toys in SCENES.items():
             current = native(page, AREA)
             if current != scene:
                 travel(page, poll, tick, 'global66aacc' if current == 'Adoption Center' else 'global66ab54', 0x3c90 if current == 'Adoption Center' else 0x3ca4, scene); ticks(25)
             cat_here(); rows = result['scenes'][scene] = {}
+            for name in (ROUND_TRIP if scene == 'Family Room' else []):
+                token = acquire(name); view = state(name); cl, ct, cr, cb = view['case']
+                move(cr + 160, ct + 40); ticks(4); page.mouse.up(); ticks(20)  # out of the Case, dropped clear of it
+                box = [x for x in state(name)['toys'] if x['token'] == token]; assert box and box[0]['inArea'] and not box[0]['held'], state(name)
+                row = native(page, CASE_ROW, name + '.toy'); assert row, {'row': name}
+                l, t, r, b = box[0]['rect']; x, y = (l + r) // 2, t + (b - t) * 2 // 3; move(x, y); page.mouse.down(); ticks(3)
+                for step in range(1, 9): move(x + (row['x'] - x) * step // 8, y + (row['y'] - y) * step // 8, 2)
+                held = [x for x in state(name)['toys'] if x['token'] == token and x['held']]
+                page.mouse.up(); ticks(20); back = not any(x['token'] == token for x in state(name)['toys'])
+                result.setdefault('roundTrip', {})[name] = {'token': token, 'dragged': bool(held), 'backInCase': back}
+                print(json.dumps({'stage': 'case-round-trip', 'runtime': runtime, 'toy': name, **result['roundTrip'][name]}), flush=True)
+                assert held and back, result['roundTrip'][name]
             for name in toys:
-                token = acquire(name); cat = state(name)['cat']; l, t, r, b = cat['rect']
-                move(max(40, (l + r) // 2), max(40, t + (b - t) // 3)); ticks(4); page.mouse.up(); ticks(6)
+                for shift in (0, 200, 400):  # a release over the open Case puts the toy back in it
+                    if (scene, name) in SCENE_TOYS:  # the scene's own toy stays where the scene placed it
+                        token = [x for x in state(name)['toys'] if x['inArea']][0]['token']; break
+                    token = acquire(name); view = state(name); l, t, r, b = view['cat']['rect']
+                    x, y = (l + r) // 2 + shift, max(40, t + (b - t) // 3); cl, ct, cr, cb = view['case']
+                    if cl - 40 <= x < cr + 40 and ct - 40 <= y < cb + 40: x = cr + 120  # keep the release clear of the Case
+                    move(x, y); ticks(4); page.mouse.up(); ticks(6)
+                    if any(x['token'] == token for x in state(name)['toys']): break
+                assert any(x['token'] == token for x in state(name)['toys']), state(name)
                 row = rows[name] = {'token': token, 'natural': False}
                 for _ in range(max(1, natural // 10)):
                     if state(name)['cat']['mouth'] == token: row['natural'] = True; break
                     ticks(10)
                 if not row['natural']:
-                    ticks(1); row['attach'] = native(page, ATTACH, token); assert row['attach']['mouth'], row
+                    for attempt in range(20):  # +394 refuses a toy still falling or bouncing (its +270 state 1 or 2)
+                        row['attach'] = native(page, ATTACH, token); row['attempts'] = attempt + 1
+                        if row['attach']['mouth']: break
+                        ticks(10)
+                    assert row['attach']['mouth'], {**row, 'state': state(name)}
                 before = (native(page, READ)['carried'].get('Toyz/' + name + '.toy') or {}).get('updates', 0)
                 ticks(carry); observed = native(page, READ)['carried'].get('Toyz/' + name + '.toy') or {}
                 row['carriedUpdates'] = observed.get('updates', 0) - before; row['rects'] = observed.get('rects', [])

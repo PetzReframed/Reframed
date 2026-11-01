@@ -9,7 +9,9 @@ import {createNativePetUpdate} from './native-pet-update.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
 const nil=x=>x===null||x===0;
-export const nativeWeatherUpdateHostKind=t=>['rain','snow'].map(k=>[NATIVE_WEATHER_PARTICLE_TABLES[k].host,'particle']).concat(['rain','snow'].map(k=>[NATIVE_WEATHER_SPRITE_TABLES[k].host,'maker'])).find(([table])=>table===t)?.[1]??null;
+// The rain and snow particle Hosts, then the rain and snow maker Hosts, compared
+// in that order without building the lookup rows on every dispatch.
+export const nativeWeatherUpdateHostKind=t=>t===NATIVE_WEATHER_PARTICLE_TABLES.rain.host||t===NATIVE_WEATHER_PARTICLE_TABLES.snow.host?'particle':t===NATIVE_WEATHER_SPRITE_TABLES.rain.host||t===NATIVE_WEATHER_SPRITE_TABLES.snow.host?'maker':null;
 // WeatherParticle4f02b0 and WeatherMaker4f0bc0 retain live virtual/flag reloads.
 export function createNativeWeatherUpdate(world,updateScenePhase){
  const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native weather update requires ${n}.`);const r=world[n](...args);if(r?.then)throw Error(`Native weather update requires synchronous ${n}.`);return r;};
@@ -29,7 +31,8 @@ export function createNativeWeatherUpdate(world,updateScenePhase){
   if(slot===0x2e8&&nativeWeatherSpriteKind(table)){const count=s.field3c78,backing=s.field3c60,heap=nativeRuntimeMemoryFor(actor);for(let i=0;i<count;i++){const particle=heap.readPointer(backing,i*4);if(!particle.execution.flag3c74)return 1;}return 0;}
  }return call('invokeUnknownNativeWeatherUpdateVirtual',actor,table,slot,...args);}
  function base(actor){if(world.runNativeWeatherAlpoUpdate===undefined)return createNativePetUpdate(actor,world,updateScenePhase).runAlpoUpdate();return call('runNativeWeatherAlpoUpdate',actor);}
- function runParticle(actor){const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(8)),output=createNativeHeapRecordViews(heap,raw).record(0,8);base(actor);const s=actor.execution;if(!s.flag3c75){heap.releaseStackStorage(raw);return;}
+ // The output point's record is projected only for a falling particle (+3c75), the one path that passes it.
+ function runParticle(actor){const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(8));base(actor);const s=actor.execution;if(!s.flag3c75){heap.releaseStackStorage(raw);return;}const output=createNativeHeapRecordViews(heap,raw).record(0,8);
   if(s.field3c70<((s.field3c68+10)|0)){s.field3c70=(s.field3c70+s.field3c60)|0;if(Number(virtual(actor,s.field0,0x2b8,5))&255){const choice=(call('nextRandom')>>2)%2;s.field3c6c=(s.field3c6c+(choice?1:-1))|0;}virtual(actor,s.field0,0x38,output,s.field3c6c,s.field3c70);}
   if(s.field3c70>=((s.field3c68+10)|0)){virtual(actor,s.field0,0x2e8);if(!s.flag3c74)s.flag3c75=0;}virtual(actor,s.field0,0x1f8);heap.releaseStackStorage(raw);
  }

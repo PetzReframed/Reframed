@@ -10,6 +10,7 @@ import {browserImportPetKeys} from './browser-application-menu-platform.js';
 import {createBrowserHelpViewer} from './browser-help-viewer.js';
 import {browserHelpPortTopic,loadBrowserHelpPage} from './browser-help-content.js';
 import {createBrowserOptionsPanels} from './browser-options-panels.js';
+import {createBrowserBackgroundMute,BROWSER_BACKGROUND_MUTE_CONTROL} from './browser-sound-options.js';
 import {resetBrowserGame} from './browser-game-reset.js';
 import {createBrowserPicturePicker} from './browser-picture-picker.js';
 import {createBrowserOpenFilePicker} from './browser-open-file-picker.js';
@@ -45,6 +46,12 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  Object.assign(overlay.style,{position:'absolute',inset:'0',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'16px',pointerEvents:'none',zIndex:'20'});
  Object.assign(start.style,{pointerEvents:'auto',font:'bold 20px Tahoma, sans-serif',padding:'12px 48px',cursor:'pointer'});
  Object.assign(progress.style,{margin:'0',padding:'8px 14px',maxWidth:'90%',background:'#000b',color:'#fff',font:'14px Tahoma, sans-serif',borderRadius:'4px',textAlign:'center'});
+ // Loading indicator (port addition, key toolbar.loading_indicator): a 16 px ring before the loading text, shown and
+ // hidden with it. A CSS transform animation on its own layer turns it on the compositor, so it keeps turning while
+ // the main-thread runtime runs a long step; reduced motion pulses its opacity instead. No script drives it.
+ const spinner=doc.createElement('span'),label=doc.createElement('span');spinner.className='petz-loading-indicator';spinner.setAttribute('aria-hidden','true');availability.apply(spinner,'toolbar.loading_indicator');progress.append(spinner,label);
+ // The page's CSP blocks <style> elements, so the rules are a constructed sheet adopted by the document.
+ if(typeof view.CSSStyleSheet==='function'){const css=new view.CSSStyleSheet();css.replaceSync('.petz-loading-indicator{display:inline-block;box-sizing:border-box;width:16px;height:16px;margin:0 8px 0 0;vertical-align:-3px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;will-change:transform;animation:petz-loading-turn .9s linear infinite}.petz-loading-indicator[hidden]{display:none}@keyframes petz-loading-turn{to{transform:rotate(360deg)}}@keyframes petz-loading-pulse{to{opacity:.3}}@media (prefers-reduced-motion:reduce){.petz-loading-indicator{border-color:#fff;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,css];}
  overlay.append(start,progress);viewport.append(workspace,overlay);
  const errorPanel=doc.createElement('section'),copyError=doc.createElement('button'),copyStatus=doc.createElement('span'),errorDetails=doc.createElement('details'),errorSummary=doc.createElement('summary'),errorText=doc.createElement('textarea');
  errorPanel.hidden=true;errorPanel.setAttribute('aria-label','Game error report');copyError.type='button';copyError.textContent='Copy error report';copyStatus.setAttribute('role','status');copyStatus.style.marginLeft='8px';errorSummary.textContent='Error details';errorText.readOnly=true;errorText.rows=10;errorText.setAttribute('aria-label','Error report');Object.assign(errorText.style,{width:'100%',boxSizing:'border-box',font:'12px monospace'});errorPanel.style.marginTop='12px';errorText.addEventListener('click',()=>errorText.select());errorDetails.append(errorSummary,errorText);errorPanel.append(copyError,copyStatus,errorDetails);
@@ -60,6 +67,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const rateOverlay=createBrowserRateOverlay({container:viewport,counters:()=>application.rateCounters()});
  const syncRateOverlay=()=>{if(['playing','stopped'].includes(phase)&&rateOverlaySetting.enabled&&!availability.hidden(RATE_OVERLAY)&&typeof application?.rateCounters==='function')rateOverlay.start();else rateOverlay.stop();};
  rateOverlaySetting.subscribe(syncRateOverlay);
+ // Sound Options > Mute when the game is in the background (port setting, off by default; hidden key: never mutes).
+ const backgroundMute=createBrowserBackgroundMute({view,doc,storage:view.localStorage,active:()=>!availability.hidden(BROWSER_BACKGROUND_MUTE_CONTROL)});
  let phase='idle',application=null,error=null,audio=null,petStorage=null,playsceneStorage=null,storagePromise=null,saving=false,importing=false;
  let optionsPanels=null;
  const picturePicker=createBrowserPicturePicker({container:doc.body}),openFilePicker=createBrowserOpenFilePicker({container:doc.body});
@@ -91,8 +100,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(phase!=='playing'||saving||importing||!['debug','sound','cheat'].includes(kind)||!availability.allowed('menu.options')||!availability.allowed('menu.options.'+kind+'_options')||!availability.allowed('command.'+({sound:61200,debug:61201,cheat:61202}[kind])))return;
   // Options panels open centred in the game area (workspace), as DS_CENTER does for General Options.
   optionsPanels??=createBrowserOptionsPanels({container:workspace,
-   sound:{snapshot:()=>application.soundOptions.snapshot(),apply:value=>application.soundOptions.apply(value)},
-   cheats:{snapshot:()=>application.cheatOptions.snapshot(),apply:value=>application.cheatOptions.apply(value)},
+   sound:{snapshot:()=>application.soundOptions.snapshot(),apply:value=>application.soundOptions.apply(value),backgroundMute:availability.hidden(BROWSER_BACKGROUND_MUTE_CONTROL)?null:{enabled:()=>backgroundMute.enabled,set:value=>backgroundMute.set(value),allowed:()=>availability.allowed(BROWSER_BACKGROUND_MUTE_CONTROL)}},
+   cheats:{snapshot:()=>application.cheatOptions.snapshot(),apply:value=>application.cheatOptions.apply(value),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)})},
    debug:Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>application.debugOptions[name]()])),
    reset:resetGame});
   void optionsPanels.open(kind);
@@ -116,7 +125,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  }
  // Startup phases sit at the bottom of the game area so the original splash
  // and Intro pages stay visible; resource loading is shown centred.
- function showProgress(text,bottom=false){progress.textContent=text;progress.hidden=false;overlay.style.justifyContent=bottom?'flex-end':'center';controls();}
+ function showProgress(text,bottom=false){label.textContent=text;progress.hidden=false;overlay.style.justifyContent=bottom?'flex-end':'center';controls();}
  function hideProgress(){progress.hidden=true;controls();}
  const megabytes=n=>(n/1048576).toFixed(1),fileLabel=name=>({strings:'resource strings',bytes:'resource data'})[name]??name.replace(/[A-Z]/g,c=>' '+c.toLowerCase());
  function loaderProgress(event){
@@ -125,13 +134,18 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   showProgress(event.stage==='verify'?`Verifying ${fileLabel(event.file)} (file ${count})…`:`Loading ${fileLabel(event.file)} (file ${count}) · ${megabytes(bytes.loaded)} of ${megabytes(bytes.total)} MB (${Math.floor(bytes.loaded*100/bytes.total)}%)`);
  }
  // The first update builds the scene the original chose; progress stays until it has run.
- function awaitFirstUpdate(){
-  const first=application.snapshot(),tick=first?.tick;showProgress(first?.scene?`Building ${first.scene}…`:'Building the first scene…',true);
-  const watch=()=>{const current=application.snapshot();if(phase!=='playing'||typeof tick!=='number'||current?.state==='failed'||current?.tick!==tick)hideProgress();else view.requestAnimationFrame(watch);};watch();
+ // A scene queued while playing (Go To, Adopt Now, the Case; SetArea 4ceb10) is built by the next timer: progress
+ // stays from the request until an update after it has run, the new scene's first frame. Nothing is watched otherwise.
+ let building=0;
+ function awaitUpdate(scene,tick){
+  const own=++building;showProgress(scene?`Building ${scene}…`:'Building the first scene…',true);
+  const watch=()=>{if(own!==building)return;const current=application.snapshot();if(phase!=='playing'||typeof tick!=='number'||current?.state==='failed'||current?.tick!==tick)hideProgress();else view.requestAnimationFrame(watch);};view.requestAnimationFrame(watch);
  }
+ function awaitFirstUpdate(){const first=application.snapshot();awaitUpdate(first?.scene,first?.tick);}
+ function sceneLoad({scene,tick}){if(phase==='playing')awaitUpdate(scene,tick);}
  // On the main thread, let the progress text paint before a long synchronous step.
  const painted=()=>new Promise(resolve=>view.requestAnimationFrame(()=>view.setTimeout(resolve,0)));
- function requestImport(){if(browserImportPetKeys().every(availability.allowed)&&!importing&&!saving&&['idle','playing','stopped'].includes(phase))fileInput.click();}
+ function requestImport(){if(browserImportPetKeys().every(availability.allowed)&&(!importing||importingPet)&&!saving&&['idle','playing','stopped'].includes(phase))fileInput.click();}
  const storage=()=>storagePromise??=(openBrowserNativePetStorage().then(value=>petStorage=value));
  function failed(reason){if(phase==='failed')return;const previous=phase;error=reason;phase='failed';start.disabled=true;save.disabled=true;closeButton.disabled=true;progress.hidden=true;status.hidden=false;status.setAttribute('role','alert');let snapshot=null;try{snapshot=application?.snapshot()??null;}catch{}const report=createBrowserErrorReport(reason,{phase:previous,runtime:application?.runtime??(application?'main':'starting'),snapshot,viewport:{width:view.innerWidth,height:view.innerHeight}});status.textContent=`The game could not continue. Error ${report.code}: ${report.message} Reload this page to try again.`;errorText.value=report.text;copyStatus.textContent='';errorPanel.hidden=false;view.console.error(reason);controls();}
  // Petz Profile Copy: the pet file's exact bytes as a browser download.
@@ -140,7 +154,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!availability.allowed('toolbar.start')||phase!=='idle'||importing)return;phase='loading';start.disabled=true;showProgress('Loading game files…');
   try{
    audio=new view.AudioContext();if(automatic===true){const resume=()=>{if(audio.state==='suspended')void audio.resume();};for(const type of ['pointerdown','keydown'])view.addEventListener(type,resume,{once:true,capture:true});}else await audio.resume();
-   const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:view.localStorage,audioContext:audio,frameRate,rateOverlay:rateOverlaySetting,voiceFeedback:voiceFeedbackSetting,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
+   const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:view.localStorage,audioContext:backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,voiceFeedback:voiceFeedbackSetting,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)){await storage();application=await host.createBrowserNativeApplicationWorker({uiConfiguration,...owners});}
    else{const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:loaderProgress}),storage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()).then(value=>playsceneStorage=value)]);
@@ -164,11 +178,14 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   }catch(reason){failed(reason);return false;}
   finally{controls();}
  }
+ // A pet file picked while another pet import runs waits for it, then imports (port: queued, not dropped).
+ const queuedImports=[];let importingPet=false;
  async function importPet(file){
-  if(!browserImportPetKeys().every(availability.allowed)||importing||saving||!['idle','playing','stopped'].includes(phase))return;importing=true;controls();
+  if(importingPet)return new Promise(resolve=>queuedImports.push([file,resolve]));
+  if(!browserImportPetKeys().every(availability.allowed)||importing||saving||!['idle','playing','stopped'].includes(phase))return;importing=true;importingPet=true;controls();
   try{const owner=await storage(),seconds=nativeUnixTime(Date.now());await owner.commit({name:file.name,bytes:new Uint8Array(await file.arrayBuffer()),stat:{ctime:seconds,mtime:seconds},expectedId:null});status.hidden=false;status.setAttribute('role','status');status.textContent=phase==='idle'?'Pet imported. Run the game to make it available.':'Pet imported. Reload this page to make it available.';return true;}
   catch(reason){status.hidden=false;status.setAttribute('role','alert');status.textContent=reason.message.includes('conflicts')?'A pet with that filename is already stored. Import a different filename to keep both.':'This pet could not be imported. Existing pets are unchanged.';return false;}
-  finally{importing=false;controls();fileInput.value='';}
+  finally{importing=false;importingPet=false;controls();fileInput.value='';const next=queuedImports.shift();if(next)next[1](importPet(next[0]));}
  }
  // Each transfer opens its own store connections: before Run and after Close
  // game the page holds none. importing also blocks Run, saving and closing.
@@ -204,5 +221,5 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  view.addEventListener('error',event=>{if(phase==='playing'){const reason=event.error??Error(event.message);try{application.stop();}catch(stopError){view.console.error(stopError);}finally{failed(reason);}}});
  controls();
  if(uiConfiguration.skipPregame===true)void launch(true);
- return Object.freeze({get runtime(){return application;},start:launch,savePets,importPet,close:closeGame,stop:()=>{if(phase==='playing'){application.stop();phase='stopped';controls();}},snapshot:()=>({phase,error,loading:progress.hidden?null:progress.textContent,application:application?.snapshot()??null})});
+ return Object.freeze({get runtime(){return application;},get backgroundMute(){return backgroundMute.snapshot();},start:launch,savePets,importPet,close:closeGame,stop:()=>{if(phase==='playing'){application.stop();phase='stopped';controls();}},snapshot:()=>({phase,error,loading:progress.hidden?null:label.textContent,application:application?.snapshot()??null})});
 }

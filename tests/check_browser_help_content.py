@@ -10,11 +10,13 @@ defaults. The deployment restrictions use the same runtime-config fields as
   entry. An edited help.md shows on the next opening, safely (HTML is text,
   unsafe links are text, an http link is a JumpHtml link).
 - About... opens the original About Petz 5 dialog with the About page in a box
-  above the original contents; an edited about.md shows on the next opening,
+  above the original contents, captioned with its front-matter title (blank:
+  "About Petz5 Reframed"); an edited about.md shows on the next opening,
   and a missing one shows an error in the box while the dialog still works.
 """
 import argparse
 import json
+import re
 from pathlib import Path
 import shutil
 import tempfile
@@ -24,7 +26,7 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.check_browser_native_options import start
-from tests.check_browser_native_help_menu import help_viewer, converted_help, about_area, exe_strings, menu_rows, original_help_menu, port_topic, about_box, MODAL
+from tests.check_browser_native_help_menu import help_viewer, converted_help, about_area, exe_strings, menu_rows, original_help_menu, port_topic, about_box, open_link, MODAL
 from tests.native_application_context import native, application_worker
 
 ROOT = Path(__file__).parents[1]
@@ -44,7 +46,10 @@ MARKDOWN = '''# Edited browser guide
 - First entry
 - Second entry
 '''
-ABOUT = '''# Edited about box
+ABOUT = '''---
+title: Edited about window
+---
+# Edited about box
 
 Edited **about** text with a [link](https://example.com/about).
 
@@ -62,6 +67,7 @@ def run(browser, origin, runtime, pages):
         {'key': 'hidden_guide', 'label': 'Renamed hidden guide', 'command': 61312, 'url': 'https://example.com/hidden'},
     ])
     context.route('**/content/help-menu.json', lambda r: r.fulfill(json=config))
+    context.route(re.compile(r'^https://(github\.com|example\.com)/'), lambda r: r.fulfill(body='ok', content_type='text/plain'))  # link tabs, offline
     try:
         page, errors, poll, tick = start(context, origin, runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime
@@ -111,13 +117,18 @@ def run(browser, origin, runtime, pages):
             dialog.locator('[data-native-control-id="1"]').click(); dialog.wait_for(state='detached', timeout=60000)
 
         dialog = about(); out['about'] = about_box(dialog); close(dialog)
-        assert out['about']['label'] == 'Petz5Reframed', out
+        assert out['about']['caption'] == 'About Petz5 Reframed', out
         (pages / 'about.md').write_text(ABOUT, encoding='utf-8')
         dialog = about(); out['editedAbout'] = about_box(dialog)
-        assert out['editedAbout']['label'] == 'Edited about box' and 'Edited about text with a link.' in out['editedAbout']['text'], out
+        assert out['editedAbout']['caption'] == 'Edited about window' and out['editedAbout']['text'].startswith('Edited about box\nEdited about text with a link.'), out
+        assert 'title:' not in out['editedAbout']['text'], out
         assert '<script>window.aboutInjected=1</script>' in out['editedAbout']['text'] and page.evaluate('()=>window.aboutInjected??null') is None, out
-        assert out['editedAbout']['links'][0][0] == 'https://example.com/about' and out['editedAbout']['height'] < out['about']['height'], out
+        assert out['editedAbout']['links'] == [['link', 'https://example.com/about', 'pointer', 0]] and not out['editedAbout']['list']['scrolls'], out
+        assert open_link(page, dialog.get_by_role('link', name='link', exact=True)) == ['https://example.com/about', True], out
         close(dialog)
+        (pages / 'about.md').write_text('---\ntitle:\n---\nNo title.', encoding='utf-8')
+        dialog = about(); out['blankTitle'] = dialog.get_attribute('aria-label'); close(dialog)
+        assert out['blankTitle'] == 'About Petz5 Reframed', out
         (pages / 'about.md').unlink()
         dialog = about()
         out['missingAbout'] = dialog.locator('[data-port-about] [role=alert]').inner_text()

@@ -32,18 +32,35 @@ export function createBrowserVoiceFeedbackSetting({storage=null}={}){
 }
 export const browserVoiceFeedbackHidden=policy=>[BROWSER_VOICE_FEEDBACK_CONTROL,'menu.options.voice_commands','command.61203'].some(key=>policy.hidden(key));
 const FPS_CONTROL='menu.options.frame_rate',rateCommand=n=>'command.'+(61000+n);
-// Port layout (owner request): dialog 128 without the Studio Mythos logo. The
-// logo frame (static 0x405, 180,17 76x60 units) is hidden and moved below the
-// client area, where the unchanged WM_PAINT preview (40a910, PaintDIBToDlgItem
-// into 0x405) still draws it but nothing shows. Weather Effects (group 0x527
-// and Enabled 0x40b) and Day-Night Effects (group 0x528 and radios 0x4f8 to
-// 0x4fb) move up 118 units into its place, so Weather Effects starts at y 4 like
-// Supply Case and the 5-unit gap between the groups is kept. OK, Cancel and Help,
-// the dialog size, every control ID, style and text stay as in the template.
+// Port layout (owner requests): dialog 128 without the Studio Mythos logo and
+// without the Sound Effects group (the volumes and Mute in Sound Options cover it).
+// - The logo frame (static 0x405, 180,17 76x60 units) is hidden and moved below
+//   the client area, where the unchanged WM_PAINT preview (40a910,
+//   PaintDIBToDlgItem into 0x405) still draws it but nothing shows.
+// - Weather Effects (group 0x527, Enabled 0x40b) and Day-Night Effects (group
+//   0x528, radios 0x4f8 to 0x4fb) move up 118 units into its place: Weather
+//   Effects starts at y 4 like Supply Case, with the original 5-unit gap.
+// - The Sound Effects group and its check boxes 0x3f8, 0x401 and 0x403 are hidden
+//   but kept: WM_INITDIALOG still sets them from ShlGlobals +3ec/+3ed/+3ee and OK
+//   writes them back unchanged, so the stored values never change here.
+// - Camera Options, Startup and Warnings and Confirmations (with their controls)
+//   move up 56 units into its place, keeping the 4-unit gap between groups; OK,
+//   Cancel and Help move up 56 units too, so Help still ends level with the last
+//   group, and the dialog is 56 units shorter (225 units).
+// Every control ID, style bit other than WS_VISIBLE, and text is unchanged.
 export const BROWSER_GENERAL_OPTIONS_RAISED=Object.freeze([0x527,0x40b,0x528,0x4f8,0x4f9,0x4fa,0x4fb]);
 export const BROWSER_GENERAL_OPTIONS_LOGO=0x405;
+export const BROWSER_GENERAL_OPTIONS_SOUND=Object.freeze([0x3f8,0x401,0x403]);
+const LOWER_LEFT=Object.freeze([0x3fa,0x402,0x3ff,0x400,0x473,1,2,9]),LOWER_LEFT_TEXT=Object.freeze(['Camera Options','Startup','Warnings and Confirmations','Turn All Warnings && Confirmations On']);
 export function browserGeneralOptionsLayout(template){
- return{...template,controls:template.controls.map(c=>BROWSER_GENERAL_OPTIONS_RAISED.includes(c.id)?{...c,y:c.y-118}:c.id===BROWSER_GENERAL_OPTIONS_LOGO?{...c,y:template.height+8,style:(c.style&~0x10000000)>>>0}:c)};
+ const height=template.height-56,unnamed=c=>c.id===0xffff,hide=c=>({...c,style:(c.style&~0x10000000)>>>0});
+ return{...template,height,controls:template.controls.map(c=>{
+  if(BROWSER_GENERAL_OPTIONS_RAISED.includes(c.id))return{...c,y:c.y-118};
+  if(c.id===BROWSER_GENERAL_OPTIONS_LOGO)return{...hide(c),y:height+8};
+  if(BROWSER_GENERAL_OPTIONS_SOUND.includes(c.id)||unnamed(c)&&c.title==='Sound Effects')return hide(c);
+  if(LOWER_LEFT.includes(c.id)||unnamed(c)&&LOWER_LEFT_TEXT.includes(c.title))return{...c,y:c.y-56};
+  return c;
+ })};
 }
 export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,voiceFeedback=null}={}){
  const policy=createUiAvailability(uiConfiguration);

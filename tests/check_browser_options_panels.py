@@ -69,32 +69,59 @@ def run(browser,origin,runtime):
             assert slider.input_value()==str(value);levels[key]=value
             assert slider.locator('..').locator('output').inner_text()==f'{value}%'
         sound.get_by_label('Mute',exact=True).check()
-        for label in ['Sound effects','Area sounds','Only sound when active']:sound.get_by_label(label,exact=True).uncheck()
+        # The original Sound Effects options are not shown (owner decision); their bytes stay as stored.
+        flags=[int(result['initial']['settings'][k]) for k in ('soundEffects','areaSounds','onlyWhenActive')]
+        for label in ['Petz 5 Sounds On','Play Environment Sounds','Play Sound Effects Only if Front Window','Sound effects','Area sounds','Only sound when active']:assert sound.get_by_label(label,exact=True).count()==0,label
         sound.get_by_role('button',name='Apply',exact=True).click();settled('sound')
         applied=native(page,SOUND);result['soundApplied']=applied
-        assert applied['settings']=={'volume':37,**levels,'muted':True,'soundEffects':False,'areaSounds':False,'onlyWhenActive':False},applied
-        assert applied['gain']==0 and applied['flags']==[0,0,0],applied
+        assert applied['settings']=={**result['initial']['settings'],'volume':37,**levels,'muted':True},applied
+        assert applied['gain']==0 and applied['flags']==flags,applied
         for id,_,_,value in CHANNELS:assert abs(applied['channels'][id]-value/100)<1e-6,applied
         sound_image=ROOT/f'local/options-panels-{runtime}-sound.png';page.screenshot(path=str(sound_image));result['soundScreenshot']=str(sound_image)
         close(sound)
 
+        # Port setting: Mute when the game is in the background (off by default) silences the
+        # page's output stage while the window is unfocused or the page hidden; Mute, volumes and
+        # the native sound state are untouched.
+        BG="()=>entryModule.applicationSession.backgroundMute"
+        VIS="v=>{Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>v});document.dispatchEvent(new Event('visibilitychange'));}"
+        assert page.evaluate("()=>localStorage.getItem('petz-port.background-mute')") is None
+        page.evaluate("()=>dispatchEvent(new Event('focus'))")
+        before=native(page,SOUND)
+        page.evaluate("()=>dispatchEvent(new Event('blur'))");off=page.evaluate(BG)
+        assert off['enabled'] is False and off['gain']==1,off
+        page.evaluate("()=>dispatchEvent(new Event('focus'))")
+        sound=panel('sound');box=sound.get_by_label('Mute when the game is in the background',exact=True)
+        assert not box.is_checked();box.check();sound.get_by_role('button',name='Apply',exact=True).click();settled('sound');close(sound)
+        assert page.evaluate("()=>localStorage.getItem('petz-port.background-mute')")=='true'
+        result['backgroundMute']={'front':page.evaluate(BG)}
+        page.evaluate("()=>dispatchEvent(new Event('blur'))");result['backgroundMute']['blur']=page.evaluate(BG)
+        page.evaluate("()=>dispatchEvent(new Event('focus'))");result['backgroundMute']['focus']=page.evaluate(BG)
+        page.evaluate(VIS,'hidden');result['backgroundMute']['hidden']=page.evaluate(BG)
+        page.evaluate(VIS,'visible');result['backgroundMute']['visible']=page.evaluate(BG)
+        assert [result['backgroundMute'][k]['gain'] for k in ('front','blur','focus','hidden','visible')]==[1,0,1,0,1],result['backgroundMute']
+        page.evaluate("()=>dispatchEvent(new Event('blur'))");during=native(page,SOUND);page.evaluate("()=>dispatchEvent(new Event('focus'))")
+        assert {k:during[k] for k in ('settings','gain','channels','flags')}=={k:before[k] for k in ('settings','gain','channels','flags')},(before,during)
+
+        # General Options does not show the group; its hidden boxes are set from the bytes at
+        # WM_INITDIALOG, so OK writes the stored values back unchanged.
         open_general(page)
-        assert not checked(page,0x3f8) and not checked(page,0x401) and not checked(page,0x403)
         startup=control(page,1023)
         assert startup.is_disabled() and not checked(page,1023)
         result['windowsStartup']={'disabled':startup.is_disabled(),'checked':checked(page,1023)}
-        control(page,0x3f8).click();control(page,0x401).click();control(page,1).click()
-        page.locator(DIALOG).wait_for(state='detached',timeout=60000)
+        assert not any(control(page,i).is_visible() for i in (0x3f8,0x401,0x403))
+        assert page.locator(DIALOG).get_by_role('group',name='Sound Effects',exact=True).count()==0
+        control(page,1).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
         poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+10)
+        result['afterGeneralOk']=native(page,SOUND)['flags'];assert result['afterGeneralOk']==flags,result['afterGeneralOk']
         sound=panel('sound')
-        assert sound.get_by_label('Sound effects',exact=True).is_checked() and sound.get_by_label('Area sounds',exact=True).is_checked()
-        assert not sound.get_by_label('Only sound when active',exact=True).is_checked()
+        assert sound.get_by_label('Mute when the game is in the background',exact=True).is_checked()
         assert sound.get_by_label('Master volume',exact=True).input_value()=='37' and sound.get_by_label('Mute',exact=True).is_checked()
         for _,_,label,value in CHANNELS:assert sound.get_by_label(label,exact=True).input_value()==str(value)
         sound.get_by_label('Mute',exact=True).uncheck();sound.get_by_role('button',name='Apply',exact=True).click();settled('sound')
         changed=native(page,SOUND);result['afterGeneral']=changed
-        assert changed['settings']=={'volume':37,**levels,'muted':False,'soundEffects':True,'areaSounds':True,'onlyWhenActive':False},changed
-        assert abs(changed['gain']-.37)<1e-6 and changed['flags']==[1,1,0],changed
+        assert changed['settings']=={**result['initial']['settings'],'volume':37,**levels,'muted':False},changed
+        assert abs(changed['gain']-.37)<1e-6 and changed['flags']==flags,changed
         close(sound)
 
         debug=panel('debug');debug.get_by_role('button',name='Pause',exact=True).click();settled('debug')
@@ -149,6 +176,11 @@ def run(browser,origin,runtime):
         for id,_,_,value in CHANNELS:assert abs(reloaded['channels'][id]-value/100)<1e-6,reloaded
         sound=panel('sound')
         for _,_,label,value in CHANNELS:assert sound.get_by_label(label,exact=True).input_value()==str(value)
+        # The background mute choice survives the reload and still applies.
+        assert sound.get_by_label('Mute when the game is in the background',exact=True).is_checked()
+        page.evaluate("()=>dispatchEvent(new Event('focus'))");page.evaluate("()=>dispatchEvent(new Event('blur'))")
+        result['reloaded']['backgroundMute']=page.evaluate("()=>entryModule.applicationSession.backgroundMute");page.evaluate("()=>dispatchEvent(new Event('focus'))")
+        assert result['reloaded']['backgroundMute']['enabled'] and result['reloaded']['backgroundMute']['gain']==0,result['reloaded']
         close(sound)
         # The Presentation FPS choice survives the reload.
         open_general(page);result['reloaded']['presentationFps']=page.locator(PORT).get_by_label('Presentation FPS',exact=True).input_value()

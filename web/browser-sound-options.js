@@ -67,3 +67,30 @@ export function createBrowserSoundOptions(world,output){
  }
  return{snapshot,apply};
 }
+
+// Port addition (owner request, not an original option): Sound Options' "Mute
+// when the game is in the background", off by default. While on, every game
+// sound is silent while the page is hidden (document.visibilityState) or the
+// browser window has lost focus (blur until focus). It is an extra page gain
+// stage in front of the real AudioContext destination (attach wraps the
+// context so its destination is that stage), after the master and category
+// gains, so native sound state, play positions and the stored Mute and volume
+// preferences are unchanged. The choice is kept per browser under its own key.
+export const BROWSER_BACKGROUND_MUTE_KEY='petz-port.background-mute';
+export const BROWSER_BACKGROUND_MUTE_CONTROL='menu.options.sound_options.background_mute';
+export function createBrowserBackgroundMute({view,doc=view?.document,storage=null,active=()=>true}){
+ if(!doc||typeof view?.addEventListener!=='function')throw TypeError('Background mute requires a page window and document.');
+ let enabled=false,focused=typeof doc.hasFocus==='function'?doc.hasFocus():true,stage=null;try{enabled=storage?.getItem(BROWSER_BACKGROUND_MUTE_KEY)==='true';}catch{}
+ const background=()=>doc.visibilityState==='hidden'||!focused,silent=()=>enabled&&active()&&background();
+ const sync=()=>{if(stage)stage.gain.value=silent()?0:1;};
+ doc.addEventListener('visibilitychange',sync);view.addEventListener('blur',()=>{focused=false;sync();});view.addEventListener('focus',()=>{focused=true;sync();});
+ return Object.freeze({
+  get enabled(){return enabled;},
+  set(value){value=value===true;if(value===enabled)return;enabled=value;try{storage?.setItem(BROWSER_BACKGROUND_MUTE_KEY,String(value));}catch{}sync();},
+  attach(audioContext){
+   stage=audioContext.createGain();stage.connect(audioContext.destination);sync();
+   return new Proxy(audioContext,{get(target,name){if(name==='destination')return stage;const value=Reflect.get(target,name,target);return typeof value==='function'?value.bind(target):value;}});
+  },
+  snapshot(){return{enabled,background:background(),silent:silent(),gain:stage?stage.gain.value:null};},
+ });
+}

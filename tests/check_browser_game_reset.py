@@ -9,6 +9,7 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 from pathlib import Path
 import threading
 import time
@@ -48,7 +49,8 @@ def run(browser,origin,runtime):
     context=browser.new_context(viewport={'width':1200,'height':900})
     original_path=fixture_pet_path('Pouncer')
     original=original_path.read_bytes();encoded=base64.b64encode(original).decode();digest=hashlib.sha256(original).hexdigest()
-    breed_path=original_path.parents[1]/'Resource/Catz/Calico.cat';breed=breed_path.read_bytes();breed_encoded=base64.b64encode(breed).decode()
+    # The breed file comes from the original installation; the pinned pet copies are not inside it.
+    breed_path=Path(os.environ.get('PETZ_GAME_DIR','D:/Others/Petz 5'))/'Resource/Catz/Calico.cat';breed=breed_path.read_bytes();breed_encoded=base64.b64encode(breed).decode()
     try:
         page,errors,poll,tick=start(context,origin,runtime)
         page.on('console',lambda message:print('BROWSER_ERROR '+message.text,flush=True) if message.type=='error' else None)
@@ -92,9 +94,9 @@ def run(browser,origin,runtime):
 
         sound=panel('sound');volume=sound.get_by_label('Master volume',exact=True);volume.focus();volume.press('Home')
         for _ in range(37):volume.press('ArrowRight')
-        sound.get_by_label('Mute',exact=True).check();sound.get_by_label('Sound effects',exact=True).uncheck();sound.get_by_label('Area sounds',exact=True).uncheck()
+        sound.get_by_label('Mute',exact=True).check();sound.get_by_label('Mute when the game is in the background',exact=True).check()
         sound.get_by_role('button',name='Apply',exact=True).click();settled('sound');changed=native(page,SOUND)
-        assert changed['volume']==37 and changed['muted'] and not changed['soundEffects'] and not changed['areaSounds']
+        assert changed['volume']==37 and changed['muted'] and page.evaluate('()=>localStorage.getItem("petz-port.background-mute")')=='true'
         sound.get_by_role('button',name='Close',exact=True).click()
         open_general(page);fps=page.locator(PORT).get_by_label('Presentation FPS',exact=True);default_fps=fps.input_value();chosen_fps='20' if default_fps!='20' else '40';fps.select_option(chosen_fps)
         poll('f=>localStorage.getItem("petz-port.frame-rate")===f',chosen_fps);control(page,2).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
@@ -127,6 +129,7 @@ def run(browser,origin,runtime):
         assert page.evaluate(PETS,retained['importedId'])==pet_before
         for key,value in MARKERS.items():assert page.evaluate('k=>localStorage.getItem(k)',key)==(value if key in ['reset-acceptance-unrelated','petz-native.application.v10:keep'] else None),key
         assert page.evaluate('()=>localStorage.getItem("petz-port.frame-rate")') is None
+        assert page.evaluate('()=>localStorage.getItem("petz-port.background-mute")') is None
         open_general(page);assert page.locator(PORT).get_by_label('Presentation FPS',exact=True).input_value()==default_fps;control(page,2).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
         assert native(page,DEBUG)['running'] and not errors,errors
         print(json.dumps({'stage':'rooms-reset-accepted','runtime':runtime,'freshTick':tick(),'petBytes':len(original)}),flush=True)

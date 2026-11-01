@@ -1,0 +1,80 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {observePlayerInteraction} from './native-player-interaction-fixture.js';
+import {installOriginalScene} from './native-scene-travel-fixture.js';
+import {createNativeOberonInitialization} from '../web/native-oberon-initialization.js';
+import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../web/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../web/native-petting-cleanup.js';
+import {createNativeReferenceLink} from '../web/native-reference-link.js';
+import {createNativeGoalInsertion} from '../web/native-goal-insertion.js';
+import {getNativeGoalRegistry} from '../web/native-behavior-registry.js';
+import {createNativeAreaPermissions} from '../web/native-area-permissions.js';
+import {isNativeHoleTable} from '../web/native-sprite-hole.js';
+import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
+import {createNativePetCasePosition} from '../web/native-pet-case-position.js';
+
+// A dog digs a hole in the Beach sand: Plan 21 (dig, 5bead8) without a buried
+// target picks a point in Area permission 0 and asks the Area's +100
+// (DownloadArea::MakeHoleHere 4b0740). The new Sprite_Hole's Host init
+// (49ba90 -> 4c1150) casts its own Host at +3430 back to the hole (RTTI
+// AlpoSprite), which the shared routing must answer for the EXE Host 5b000c;
+// the move into the Area then runs the hole's inherited ToySprite +200 (4ebe10).
+// Synthetic: the player first closes the Case (its button 5), and only the
+// first goal (GoalDigUpSprite 5be290 at 100) is inserted into the dog's
+// manager; ordinary world updates do the rest. The player then drops a toy on
+// the full hole, which buries it (+1a4 2, Host +14 49bdd0).
+const DOG={primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};
+const ansiName=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));
+const BEACH_TOYS=['Beach Ball','Fish Bone','Stick','Hermit Crab','Green Shell','Purple Shell','Red Shell','White Shell','Green Flying Disk','Red Boomerang','Driftwood','Plate of Leftovers','Catz Plush','Dogz Plush'];
+function closeCase(owners,kase){
+ const {heap,step,shell}=owners,r=new Int32Array(heap.bytes(kase,0x3c74+5*16,16).slice().buffer),button={x:(r[0]+r[2])>>1,y:(r[1]+r[3])>>1};
+ step('close',button,true);shell.flag2db=1;step('closed',button,false);shell.flag2db=0;assert.equal(kase.execution.field3c60,0,'the Case is closed');
+}
+test('Beach: a dog given the dig goal digs a Sprite_Hole in the sand through ordinary updates',context=>observePlayerInteraction(context,async owners=>{
+ const {world,heap,actor,step}=owners,s=actor.execution;
+ const scene=await installOriginalScene(owners,'beach',{toys:BEACH_TOYS});world.getNativeLnzSectionTickCount=()=>owners.now()>>>0;
+ const m=world.global66a810,contents=()=>heap.pointerWords(m.field4c).slice(0,m.field50).filter(a=>a&&a.execution.field3b64===scene.room);
+ const go=(name,until)=>{createNativeOberonInitialization(world).request(m,ansiName(name));for(let n=0;n<10&&!until();n++)step(`go${name}${n}`,{x:100,y:100},false);};
+ go('Beach',()=>m.field4.fieldc===scene.room);assert.equal(m.field4.fieldc,scene.room,'Go To enters the Beach');assert.equal(s.field3b64,scene.room,'the dog comes along');
+ // The open Case covers part of the dig rectangle; a hole dug there is on the shelf
+ // (Pet +354 4b59e0) and BounceDock (4fbb20) then only stands (action 1).
+ closeCase(owners,contents().find(a=>a.execution.field0===NATIVE_CASE_TABLES.root));
+ assert.ok(createNativeAreaPermissions(world).invoke(scene.room,scene.room.field0,0xb0,0).field4>0,'the Beach has dig rectangles (permission 0)');
+ const registry=getNativeGoalRegistry(world),dig=Array.from({length:registry.field4},(_,i)=>i).find(i=>registry.field0[i]?.field0?.address===0x5be290);assert.ok(dig!==undefined,'GoalDigUpSprite is registered');
+ const giveDigGoal=()=>{const notifications=createNativePetGoalNotification(world),links=createNativeReferenceLink(world),raw=world.allocateNativePetConstruction(320),goal=notifications.projectGoal(createNativeHeapRecordViews(heap,raw),0);
+  createNativeGoalTokens(actor,world).constructGoal(goal);goal.field4=dig;goal.field38=100;goal.field28=0;goal.field2c=0;goal.field30=-1;links.assign(goal.field8,world.global66acf8);
+  createNativeGoalInsertion(actor,world).addGoal(s.field3d50,goal);notifications.destroyGoal(goal);world.freeNativePetConstruction(raw);
+  assert.equal(s.field3d50.field14[0].field4,dig,'the dig goal is the top goal');};
+ giveDigGoal();
+ let hole=null,deepest=-1,last='';const journal=[],actions=new Set();
+ for(let i=0;i<Number(process.env.DIG_UPDATES??900);i++){
+  step(`dig${i}`,{x:100,y:100},false);
+  hole??=contents().find(a=>isNativeHoleTable(a.execution.field0))??null;
+  const g=s.field3d50.field14[0],row={goal:g.field4,phase:g.field40.field38,state:s.field3d04,action:s.field4b30,depth:hole?hole.execution.field3ae4:null},key=JSON.stringify(row);
+  if(key!==last){journal.push({i,...row});last=key;}
+  if(hole){deepest=Math.max(deepest,hole.execution.field3ae4|0);actions.add(s.field4b30);}
+  if(hole&&g.field4!==dig)break;
+ }
+ context.diagnostic(JSON.stringify(journal));
+ assert.ok(hole,'the dog makes a hole in the Beach');assert.equal(hole.execution.field3430.field0.address,0x5b000c,'with the Sprite_Hole Host table');
+ assert.equal(createNativePetCasePosition(world).test(actor,hole,1),false,'the hole is not on the closed Case');
+ assert.ok(deepest>0,`and digs it deeper (deepest ${deepest}, actions ${[...actions]})`);
+ // The player drops a toy on the full hole: its +1a4 (49bcf0) answers 2 for a droppable sprite and
+ // Host +14 (49bdd0) centres the toy and clips it to the hole before Host::AddChild.
+ const box=a=>({left:a.execution.field140,top:a.execution.field144,right:a.execution.field148,bottom:a.execution.field14c}),centre=a=>{const b=box(a);return{x:(b.left+b.right)>>1,y:(b.top+b.bottom)>>1};};
+ const inside=(p,b)=>p.x>=b.left&&p.x<b.right&&p.y>=b.top&&p.y<b.bottom,cursor=world.global66a338,{shell}=owners;
+ for(let i=0;i<60&&s.field3d50.field14[0].field4===dig;i++)step(`wait${i}`,{x:900,y:100},false);
+ // A point of the toy that no other sprite in the scene covers (the press takes the topmost).
+ const freePoint=(a,cover)=>{const b=box(a),others=cover.filter(o=>o!==a).map(box);for(let fy=.5;fy<.95;fy+=.1)for(let fx=.1;fx<.95;fx+=.05){const q={x:Math.round(b.left+(b.right-b.left)*fx),y:Math.round(b.top+(b.bottom-b.top)*fy)};if(!others.some(o=>inside(q,o)))return q;}return null;};
+ const cover=contents().filter(a=>a!==hole),toy=cover.find(a=>a.execution.field0?.module?.container?.startsWith('Toyz/')&&(a.execution.flag365e&255)&&a.execution.field3b64===scene.room&&freePoint(a,cover));assert.ok(toy,'a droppable toy lies free on the Beach');
+ let point=freePoint(toy,cover);step('grab',point,true);assert.equal(toy.execution.field3c38,cursor,'a press picks the toy up');
+ const want=centre(hole);for(let i=0;i<60;i++){const c=centre(toy);point={x:point.x+Math.max(-15,Math.min(15,want.x-c.x)),y:point.y+Math.max(-15,Math.min(15,want.y-c.y))};step(`carry${i}`,point,true);}
+ for(let i=0;i<5;i++)step(`hold${i}`,point,true);
+ shell.flag2db=1;step('drop',point,false);shell.flag2db=0;for(let i=0;i<10;i++)step(`dropped${i}`,{x:900,y:100},false);
+ context.diagnostic(JSON.stringify({toy:toy.execution.field0.module.container,at:centre(toy),hole:box(hole),depth:hole.execution.field3ae4,parent:toy.execution.field3b64===hole.execution.field3430?'hole':toy.execution.field3b64===scene.room?'beach':'other'}));
+ assert.equal(toy.execution.field3b64,hole.execution.field3430,'the dropped toy is buried in the hole');
+ go('Family Room',()=>m.field4.fieldc!==scene.room);assert.notEqual(m.field4.fieldc,scene.room,'the dog leaves the Beach');
+ for(let i=0;i<40;i++)step(`home${i}`,{x:100,y:100},false);
+ go('Beach',()=>m.field4.fieldc===scene.room);assert.equal(m.field4.fieldc,scene.room,'and comes back');
+ for(let i=0;i<40;i++)step(`back${i}`,{x:100,y:100},false);
+},DOG));

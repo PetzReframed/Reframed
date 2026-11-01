@@ -105,7 +105,7 @@ test('allocation records share one hidden class whatever their later slots', () 
   const memory = NEW_MEMORY.createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) }), raw = memory.hostServices.allocateNativePetConstruction(16);
   const handle = memory.hostServices.globalAlloc(2, 8), locked = memory.hostServices.globalLock(handle);
   const a = NEW_MEMORY.NativeRuntimeView.owner(NEW_STORAGE.createNativeHeapRecordViews(memory, raw).record(0, 4)), keys = Object.keys(a);
-  assert.deepEqual(keys, ['raw', 'kind', 'freed', 'memory', 'locks', 'pointerTokens', 'internal', 'view', 'slots', 'dataView', 'life', 'access', 'accessPublished', 'temporarySlots', 'handle', 'movable']);
+  assert.deepEqual(keys, ['raw', 'kind', 'freed', 'memory', 'locks', 'pointerTokens', 'token0', 'internal', 'view', 'slots', 'dataView', 'life', 'access', 'accessPublished', 'temporarySlots', 'handle', 'movable']);
   const b = NEW_MEMORY.NativeRuntimeView.owner(NEW_STORAGE.createNativeHeapRecordViews(memory, locked).record(0, 4));
   assert.deepEqual(Object.keys(b), keys);
   assert.equal(b.handle, handle); assert.equal(b.movable, true);

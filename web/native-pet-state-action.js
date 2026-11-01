@@ -1,3 +1,4 @@
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeSpriteDirt} from './native-sprite-dirt.js';
@@ -82,6 +83,7 @@ export function createNativePetStateAction(world){
      const b=nativeRuntimeMemoryFor(owner).bytes(owner);new DataView(b.buffer,b.byteOffset,b.byteLength).setFloat64(slot===0x280?0x3bd0:0x3bd8,args[0],true);return args[0];}
     if([0x280,0x288].includes(slot)&&(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))))return createNativePetPickupAttachment(world).invoke(owner,table,slot,...args); //AlpoSprite::SetSpeed 420b60 / SetAngle 420b80
     if([0x2a8,0x274].includes(slot)&&(nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))))return createNativeToyUpdateVirtuals(world)(owner,table,slot,...args); //each module's +2a8 (or PlayFoleySound 4a8ce0) and +274 (SetUsed 4a88f0, Sprite_Chew 495aa0 or the Plush body)
+    if([0x2a8,0x274].includes(slot)&&isNativeEnchantedBoxTable(table))return createNativeToyUpdateVirtuals(world)(owner,table,slot,...args); //both boxes import PlayFoleySound 4a8ce0; their own +274 (10002300, 10002860) is RET 4
     if(slot===0x10)return createNativeGoalTargetTypes(world).invoke(owner,table,slot,...args);
     if(slot===0x6c&&nativeStarterToyKind(table)==='dirt')return createNativeActorRemoval(world).invoke(owner,table,slot,...args); //exit 5042df: the dug Sprite_Dirt (+4acc); its table 5aeec0 holds AlpoSprite::SetShouldIBeDeleted 4a85e0
     if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)){
@@ -221,7 +223,7 @@ export function createNativePetStateAction(world){
     //the pet's centre, boarded on the Case when the pet is on the shelf; events10/11 dig deeper
     //or fill through the hole's 49c130, then throw dirt from ball 0x14/0x1b (49a0c0/49a110).
     if(nil(s.field4acc)){
-     const area=world.global66a820,centre=v(actor,0x34),dirt=world.invokeNativeActionDirtAreaVirtual!==undefined?call('invokeNativeActionDirtAreaVirtual',area,area.field0,0x104,centre):dirtHere(area,centre);
+     const area=world.global66a820,c=v(actor,0x34),centre={field0:c.x,field4:c.y},dirt=world.invokeNativeActionDirtAreaVirtual!==undefined?call('invokeNativeActionDirtAreaVirtual',area,area.field0,0x104,centre):dirtHere(area,centre);
      createNativeReferenceLink(world).assign(s.field4ac0,nil(dirt)?null:dirt);
      if(!nil(s.field4acc)&&low(v(actor,0x350))){
       for(const n of[0,4,8,12])views.pointers.add(caseAt+n);const temporary=createNativePetStartupWorldReferences(world).caseReference(views.record(caseAt,16)),caseActor=temporary.fieldc,carried=s.field4acc;

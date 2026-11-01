@@ -43,6 +43,8 @@ BUTTON = """(R,C,G,[global,offset,avoid])=>{const {world,heap,windows}=R.owners,
  return{x:r.left+(l+rt)/2*r.width/client.clientWidth,y:r.top+(t+bt)/2*r.height/client.clientHeight,rect:[l,t,rt,bt]};}"""
 SLOTS = "R=>{const s=R.owners.world.global66aacc.execution;return[s.field3ce4.fieldc!==null,s.field3cf4.fieldc!==null];}"
 ROWS = "()=>[...document.querySelectorAll('[data-native-track-popup] [role=menuitem]')].map(e=>({text:e.textContent,disabled:e.disabled,id:e.dataset.commandId??null}))"
+# The popup's row labels split at its separators (<hr>), in DOM order.
+GROUPS = "()=>{const g=[[]];for(const e of document.querySelector('[data-native-track-popup=true]').children){if(e.tagName==='HR')g.push([]);else if(e.getAttribute('role')==='menuitem')g.at(-1).push(e.textContent);}return g;}"
 # The scene catalog the Application loaded (LoadInfo 4c9090 rows at 66a578: name +102, flags +314)
 # and the shell fields 408db0 sizes the Go To quotas from (+2a8 - +2a0).
 CATALOG = """async R=>{const {nativeLoadInfoRows}=await import('/native-breed-load-info.js'),{nativeRuntimeMemoryFor}=await import('/native-runtime-memory.js'),w=R.owners.world,s=w.getShlGlobals(),rows=nativeLoadInfoRows(w.global66a578);
@@ -76,7 +78,13 @@ def published_scenes():
 
 
 def expected_goto_rows(scenes, height):
-    """The rows 408db0 builds from menu resource 122 and the loaded scene catalog.
+    """The presented rows: [Adoption Center] + home group + travel group + the fixed rows."""
+    homes, travels = expected_goto_groups(scenes, height)
+    return homes + travels + [['Editor', '11003'], ['Custom Scenes', None], ['Desktop', '11019'], ['www.petz.com', '11020'], ['Petz Publisher', '11022'], ['Exit', '11021']]
+
+
+def expected_goto_groups(scenes, height):
+    """The first two row groups 408db0 builds from menu resource 122 and the loaded scene catalog.
 
     A scene is listed unless its Area is needed (GetIsNeeded 4afc40: Area +53c bit 2,
     the LoadInfo flags; Family Room is exempt), flagged +314 0x20, or the Nursery.
@@ -98,7 +106,13 @@ def expected_goto_rows(scenes, height):
             if travel: travels.append([name, str(insert_travel + 0x2cec)]); travel -= 1; insert_travel += 1
         elif home: homes.append([name, str(insert_home + 0x2b5c)]); home -= 1; insert_home += 1; insert_travel += 1
     assert not (over_home or over_travel), {'height': height, 'available': available, 'listed': listed}
-    return [['Adoption Center', '11000']] + homes + travels + [['Editor', '11003'], ['Custom Scenes', None], ['Desktop', '11019'], ['www.petz.com', '11020'], ['Petz Publisher', '11022'], ['Exit', '11021']]
+    # Port presentation override (browser-native-popup-platform.js gotoOrder): Fantasy Castle and
+    # Haunted Mansion (home rows, no 0x40) are shown in the travel group in label order, ids unchanged.
+    for row in [r for r in homes if r[0] in ('Fantasy Castle', 'Haunted Mansion')]:
+        homes.remove(row); at = 0
+        while at < len(travels) and travels[at][0].lower() < row[0].lower(): at += 1
+        travels.insert(at, row)
+    return [['Adoption Center', '11000']] + homes, travels
 
 
 def press(page, poll, tick, global_name, offset, avoid=None):
@@ -122,13 +136,13 @@ def arrive(page, poll, tick, destination):
 def travel(page, poll, tick, global_name, offset, destination, avoid=None):
     press(page, poll, tick, global_name, offset, avoid)
     poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
-    rows = page.evaluate(ROWS)
+    rows = page.evaluate(ROWS); groups = page.evaluate(GROUPS)
     held = native(page, "R=>R.owners.world.getShlGlobals().flag554")
     frozen = tick(); page.wait_for_timeout(500); frozen_after = tick()
     page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{destination}")').click()
     poll("()=>document.querySelector('[data-native-track-popup=true]')===null")
     arrive(page, poll, tick, destination)
-    return {'rows': rows, 'shell554WhileOpen': held, 'ticksWhileOpen': frozen_after - frozen,
+    return {'rows': rows, 'groups': groups, 'shell554WhileOpen': held, 'ticksWhileOpen': frozen_after - frozen,
             'area': native(page, AREA), 'shell554After': native(page, "R=>R.owners.world.getShlGlobals().flag554"), 'tick': tick()}
 
 
@@ -196,7 +210,7 @@ def run(browser, origin, runtime, with_pet=False):
             # Adoption Center (+40 false: no MovePetz) is current; MovePetz restores it.
             assert out['petInAdoptionCenter'][0]['host'] == 'Family Room' and not out['petInAdoptionCenter'][0]['inCurrentArea'], out
             assert out['petBackInFamilyRoom'][0]['inCurrentArea'], out
-            for key in ('toAdoptionCenter', 'toFamilyRoom'): out[key].pop('rows')
+            for key in ('toAdoptionCenter', 'toFamilyRoom'): out[key].pop('rows'); out[key].pop('groups')
             assert not errors, errors
             return out
         assert native(page, AREA) == 'Adoption Center'
@@ -211,6 +225,11 @@ def run(browser, origin, runtime, with_pet=False):
         out['catalog'] = catalog
         assert sorted(map(tuple, catalog['scenes'])) == sorted(map(tuple, published_scenes())), catalog
         assert [[r['text'], r['id']] for r in first] == expected_goto_rows(catalog['scenes'], catalog['height']), first
+        groups = out['toFamilyRoom']['groups']
+        assert groups[:2] == [[n for n, _ in g] for g in expected_goto_groups(catalog['scenes'], catalog['height'])], groups
+        # Port presentation override: the two separators 408db0 leaves between the travel group and
+        # Editor are drawn as one line, so no group between separators is empty.
+        assert groups[2][0] == 'Editor' and all(groups), groups
         assert first[0]['disabled'] and not first[1]['disabled'], first
         # Port limitation: Desktop mode is not available in the browser port, so its row stays disabled.
         assert [r['disabled'] for r in first if r['text'] == 'Desktop'] == [True], first
@@ -226,7 +245,7 @@ def run(browser, origin, runtime, with_pet=False):
         press(page, poll, tick, 'global66ab54', 0x3c74)
         arrive(page, poll, tick, 'Adoption Center')
         out['caseSlotButton'] = {'area': native(page, AREA), 'tick': tick()}
-        for key in ('toAdoptionCenter', 'toFamilyRoomAgain'): out[key].pop('rows')
+        for key in ('toAdoptionCenter', 'toFamilyRoomAgain'): out[key].pop('rows'); out[key].pop('groups')
         assert not errors, errors
         return out
     finally:

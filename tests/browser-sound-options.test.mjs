@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserSoundOutput,createBrowserSoundOptions,BROWSER_SOUND_CHANNELS} from '../web/browser-sound-options.js';
+import {createBrowserSoundOutput,createBrowserSoundOptions,createBrowserBackgroundMute,BROWSER_SOUND_CHANNELS,BROWSER_BACKGROUND_MUTE_KEY,BROWSER_BACKGROUND_MUTE_CONTROL} from '../web/browser-sound-options.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeOptionStorage} from '../web/native-option-storage.js';
 import {createNativeOptionWriting} from '../web/native-option-writing.js';
@@ -74,4 +74,21 @@ test('version1 master preferences migrate with every category at full level',()=
 test('sound service applies category levels without changing native flags',()=>{
  const f=fixture(),before=[...f.owner.subarray(0x3ec,0x3ef)];const levels=Object.fromEntries(BROWSER_SOUND_CHANNELS.map(({key},i)=>[key,10+i*10]));
  assert.deepEqual(f.options.apply(levels),{volume:100,muted:false,...levels,soundEffects:true,areaSounds:true,onlyWhenActive:true});assert.deepEqual([...f.owner.subarray(0x3ec,0x3ef)],before);assert.equal(f.platform.diagnostics().openKeys,0);f.output.dispose();
+});
+
+test('Mute when the game is in the background silences a page gain stage while hidden or unfocused, off by default and kept per browser',()=>{
+ const listeners=t=>{const map=new Map();return Object.assign(t,{addEventListener(type,fn){map.set(type,[...(map.get(type)??[]),fn]);},fire(type){for(const fn of map.get(type)??[])fn();}});};
+ const doc=listeners({visibilityState:'visible',hasFocus:()=>true}),view=listeners({document:doc}),rows=storage();
+ const destination={kind:'destination'},ctx={destination,sampleRate:22050,createGain(){return{gain:{value:1},connect(to){this.to=to;}};},createBuffer(){return this;}};
+ assert.equal(BROWSER_BACKGROUND_MUTE_KEY,'petz-port.background-mute');assert.equal(BROWSER_BACKGROUND_MUTE_CONTROL,'menu.options.sound_options.background_mute');
+ const mute=createBrowserBackgroundMute({view,storage:rows}),wrapped=mute.attach(ctx),stage=wrapped.destination;
+ assert.notEqual(stage,destination);assert.equal(stage.to,destination,'the stage feeds the real destination');assert.equal(wrapped.sampleRate,22050);assert.equal(wrapped.createBuffer(),ctx,'methods run on the real context');
+ assert.equal(mute.enabled,false);view.fire('blur');assert.equal(stage.gain.value,1,'off: no change');assert.equal(rows.rows.size,0);view.fire('focus');
+ mute.set(true);assert.equal(rows.rows.get(BROWSER_BACKGROUND_MUTE_KEY),'true');assert.equal(stage.gain.value,1,'in front: audible');
+ view.fire('blur');assert.equal(stage.gain.value,0,'window lost focus');view.fire('focus');assert.equal(stage.gain.value,1);
+ doc.visibilityState='hidden';doc.fire('visibilitychange');assert.equal(stage.gain.value,0,'page hidden');doc.visibilityState='visible';doc.fire('visibilitychange');assert.equal(stage.gain.value,1);
+ view.fire('blur');mute.set(false);assert.equal(stage.gain.value,1,'switching it off restores sound at once');assert.equal(rows.rows.get(BROWSER_BACKGROUND_MUTE_KEY),'false');
+ assert.equal(createBrowserBackgroundMute({view,storage:rows}).enabled,false);rows.setItem(BROWSER_BACKGROUND_MUTE_KEY,'true');assert.equal(createBrowserBackgroundMute({view,storage:rows}).enabled,true,'a new page reads the stored choice');
+ const hidden=createBrowserBackgroundMute({view,storage:rows,active:()=>false}),hiddenStage=hidden.attach(ctx).destination;view.fire('blur');assert.equal(hiddenStage.gain.value,1,'a hidden control never mutes');
+ assert.deepEqual(hidden.snapshot(),{enabled:true,background:true,silent:false,gain:1});
 });

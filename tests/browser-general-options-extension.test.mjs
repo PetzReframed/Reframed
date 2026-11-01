@@ -61,17 +61,30 @@ test('the voice command feedback setting is on until switched off, and is kept p
  const throwing={getItem(){throw Error('denied');},setItem(){throw Error('denied');}},fallback=createBrowserVoiceFeedbackSetting({storage:throwing});assert.equal(fallback.enabled,true);fallback.set(false);assert.equal(fallback.enabled,false);
 });
 
-test('the General Options port layout drops the logo and raises Weather and Day-Night Effects into its place',()=>{
- // Dialog 128's right column as in Petz 5.exe (id, y, height, style); x and width do not change.
- const rows=[[1,225,15,0x50010001],[2,243,15,0x50010000],[9,261,15,0x50010000],[0x405,17,60,0x50000008],[0x52f,4,114,0x50000007],[0x527,122,29,0x50000007],[0x528,156,67,0x50020007],[0x40b,133,12,0x50010003],[0x4f8,166,12,0x50020009],[0x4f9,179,12,0x50020009],[0x4fa,193,12,0x50020009],[0x4fb,206,12,0x50020009],[0x404,14,12,0x50010003]];
- const template=Object.freeze({width:268,height:281,style:0x90c808c0,controls:Object.freeze(rows.map(([id,y,height,style])=>Object.freeze({id,x:171,y,width:93,height,style,title:'t'+id})))});
- const out=browserGeneralOptionsLayout(template),at=id=>out.controls.find(c=>c.id===id);
- assert.equal(out.width,268);assert.equal(out.height,281);assert.equal(out.style,template.style);assert.deepEqual(out.controls.map(c=>c.id),template.controls.map(c=>c.id),'same controls, same order');
+test('the General Options port layout drops the logo and the Sound Effects group and closes up both columns',()=>{
+ // Dialog 128 as in Petz 5.exe (id, title, x, y, width, height, style).
+ const rows=[[1,'OK',171,225,92,15,0x50010001],[2,'Cancel',171,243,92,15,0x50010000],[9,'Help',171,261,92,15,0x50010000],[0x404,'Petz Door &Locked',8,14,76,12,0x50010003],[0x3fb,'&Mouse Holes Closed',8,44,84,12,0x50010003],
+  [0x3f9,'&No Host Characters in Scene',8,57,150,12,0x50010003],[0x3fd,'Show &On-screen Tips',8,87,146,12,0x50010003],[0x3f8,'Petz 5 &Sounds On',8,117,146,12,0x50010003],[0x401,'Play En&vironment Sounds',8,130,152,12,0x50010003],
+  [0x403,'Play Sound &Effects Only if Front Window',8,143,152,12,0x50010003],[0x3fa,'&Auto Save Photos',8,173,76,12,0x50010003],[0x402,'&Include Background In Photos',8,186,142,12,0x50010003],[0x3ff,'Start Petz 5 When &Windows Starts',8,216,145,12,0x50010003],
+  [0x400,'Startup in &Desktop Mode',8,229,146,12,0x50010003],[0x473,'&Reset',8,260,28,13,0x50010000],[0xffff,'Turn All Warnings && Confirmations On',40,263,119,11,0x50020000],[0x3fc,'',180,82,76,17,0x50010000],[0x3fe,'Newspaper',182,104,71,8,0x50020001],
+  [0x405,'',180,17,76,60,0x50000008],[0xffff,'Supply Case',4,4,160,26,0x50000007],[0xffff,'Help',4,77,160,26,0x50000007],[0xffff,'Sound Effects',4,107,160,52,0x50000007],[0x406,'Play Scenes',4,34,160,39,0x50000007],
+  [0xffff,'Camera Options',4,163,160,39,0x50000007],[0xffff,'Startup',4,206,160,39,0x50000007],[0xffff,'Warnings and Confirmations',4,249,160,27,0x50000007],[0x52f,'Playpen Wallpaper',172,4,92,114,0x50000007],
+  [0x527,'W',171,122,93,29,0x50000007],[0x528,'D',171,156,93,67,0x50020007],[0x40b,'Enabled',179,133,78,12,0x50010003],[0x4f8,'Radio1',177,166,75,12,0x50020009],[0x4f9,'Radio1',177,179,75,12,0x50020009],[0x4fa,'Radio1',177,193,75,12,0x50020009],[0x4fb,'Radio1',177,206,75,12,0x50020009]];
+ const template=Object.freeze({width:268,height:281,style:0x90c808c0,controls:Object.freeze(rows.map(([id,title,x,y,width,height,style])=>Object.freeze({id,title,x,y,width,height,style})))});
+ const out=browserGeneralOptionsLayout(template),at=(id,title)=>out.controls.find(c=>c.id===id&&(title===undefined||c.title===title)),shown=c=>Boolean(c.style&0x10000000);
+ assert.equal(out.width,268);assert.equal(out.height,225);assert.equal(out.style,template.style);assert.deepEqual(out.controls.map(c=>[c.id,c.title,c.x,c.width,c.height]),template.controls.map(c=>[c.id,c.title,c.x,c.width,c.height]),'same controls, order, texts and sizes');
+ assert.deepEqual(out.controls.map(c=>c.style&~0x10000000),template.controls.map(c=>c.style&~0x10000000),'only WS_VISIBLE changes');
  assert.deepEqual([0x527,0x40b,0x528,0x4f8,0x4f9,0x4fa,0x4fb].map(id=>at(id).y),[4,15,38,48,61,75,88]);
- assert.equal(at(0x527).y,at(0x52f).y,'Weather Effects takes the top of the former logo group');
- assert.equal(at(0x528).y-(at(0x527).y+at(0x527).height),5,'the gap between the groups is kept');
+ assert.equal(at(0x527).y,at(0xffff,'Supply Case').y,'Weather Effects starts level with Supply Case');
+ for(const c of [at(0x405),at(0x3f8),at(0x401),at(0x403),at(0xffff,'Sound Effects')])assert.equal(shown(c),false,c.title);
+ assert.ok(at(0x405).y>=out.height,'the logo frame lies below the client area');
+ assert.deepEqual(['Camera Options','Startup','Warnings and Confirmations','Turn All Warnings && Confirmations On'].map(t=>at(0xffff,t).y),[107,150,193,207]);
+ assert.deepEqual([0x3fa,0x402,0x3ff,0x400,0x473,1,2,9].map(id=>at(id).y),[117,130,160,173,204,169,187,205]);
+ assert.equal(at(0xffff,'Camera Options').y-(at(0xffff,'Help').y+at(0xffff,'Help').height),4,'the 4-unit gap between groups is kept');
+ assert.equal(at(9).y+at(9).height,at(0xffff,'Warnings and Confirmations').y+at(0xffff,'Warnings and Confirmations').height,'Help ends level with the last group');
+ assert.equal(out.height-(at(9).y+at(9).height),281-276,'the original bottom margin');
  assert.ok(at(0x528).y+at(0x528).height<at(1).y,'Day-Night Effects ends above OK');
- assert.equal(at(0x405).style&0x10000000,0,'the logo frame is hidden');assert.ok(at(0x405).y>=template.height,'and below the client area');
- for(const id of [1,2,9,0x52f,0x404])assert.equal(at(id),template.controls.find(c=>c.id===id),'unchanged');
+ const visible=out.controls.filter(shown);assert.ok(visible.every(c=>c.y+c.height<=out.height),'nothing shown below the client area');
+ for(const id of [0x404,0x3fb,0x3f9,0x3fd,0x406,0x52f,0x3fc,0x3fe])assert.equal(at(id),template.controls.find(c=>c.id===id),'unchanged');
  assert.equal(template.controls.find(c=>c.id===0x527).y,122,'the parsed template is not changed');
 });

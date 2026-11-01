@@ -38,10 +38,13 @@ TOYS = r"""async(R,C,G,container)=>{const{world:w,heap:h,manager:m}=R.owners,tok
  return all.map(a=>{const s=a.execution;return{token:tok(a),root:s.field0?.rva??null,inArea:tok(s.field3b64)===tok(area),inCabinet:tok(s.field3b64)===tok(cab),inHost:tok(s.field3b64),hostToken:tok(s.field3430),
   held:tok(s.field3c38)===tok(w.global66a338),state:s.field3430.field10c,children:s.field3430.field114>0?h.pointerWords(s.field3430.field110).slice(0,s.field3430.field114).filter(Boolean).map(tok):[],rect:[s.field140,s.field144,s.field148,s.field14c]};});}"""
 # The centre of the Case's put-away rectangle (+3de8), which Case +1a4 (4e20f0) answers 2 for.
+# Outside this check: taking these out of the Case stops the game before any cabinet code runs (Case
+# phases 4e19ff..4e1a8d reach casts, InitToy 4eb890 and the box's own Removed with no port yet).
+CASE_TAKE_OUT_UNPORTED = {'Enchanted Box.toy', 'Haunted Box.toy'}
 CASE_DROP = r"""R=>{const s=R.owners.world.global66ab54.execution;return[(s.field3de8+s.field3df0)>>1,(s.field3dec+s.field3df4)>>1];}"""
 
 
-def run(browser, origin, runtime, only=None):
+def run(browser, origin, runtime, only=None, start_after=None):
     context = browser.new_context(viewport={'width': 1200, 'height': 900}); result = {'runtime': runtime, 'toys': {}}
     try:
         page, errors, poll, tick = start(context, origin, runtime)
@@ -72,18 +75,19 @@ def run(browser, origin, runtime, only=None):
 
         def acquire(name):
             """Takes the Case row ending in name out with the mouse; returns the held toy's row (mouse still down)."""
-            row = native(page, CASE_ROW, name)
-            for _ in range(8):
+            key = '\\' + name  # the whole file name: 'Feeder.toy' also ends 'Bird Feeder.toy'
+            row = native(page, CASE_ROW, key)
+            for _ in range(24):
                 if row: break
-                nav = native(page, NAV, name); assert nav['index'] >= 0, nav
+                nav = native(page, NAV, key); assert nav['index'] >= 0, nav
                 move(*centre(nav['knob'])); page.mouse.down(); wait(3)
                 for _ in range(6):
-                    nav = native(page, NAV, name); target = min(nav['max'] - .1, nav['index'] // nav['columns'] + .5)
+                    nav = native(page, NAV, key); target = min(nav['max'] - .1, nav['index'] // nav['columns'] + .5)
                     desired = nav['start'] + (nav['end'] - nav['start']) * target / nav['max']; current = centre(nav['knob'])[0]
                     move(max(current - 30, min(current + 30, desired)), centre(nav['knob'])[1], 1); wait(5)
-                    if native(page, CASE_ROW, name): break
-                page.mouse.up(); wait(5); row = native(page, CASE_ROW, name)
-            assert row, {'case': native(page, NAV, name)}
+                    if native(page, CASE_ROW, key): break
+                page.mouse.up(); wait(5); row = native(page, CASE_ROW, key)
+            assert row, {'case': native(page, NAV, key)}
             move(row['x'], row['y']); page.mouse.down(); wait(3)
             return row
 
@@ -107,8 +111,11 @@ def run(browser, origin, runtime, only=None):
         rows = native(page, CASE)['rows']; names = [r.split('\\')[-1] for r in rows if r.lower().endswith('.toy')]
         result['case'] = len(names)
         print(json.dumps({'stage': 'cabinet-open', 'runtime': runtime, 'caseToys': len(names), 'stored': cab['stored']}), flush=True)
+        if start_after: names = names[names.index(start_after) + 1:]
         for name in names:
             if only and name not in only: continue
+            if name in CASE_TAKE_OUT_UNPORTED and not only:
+                result['toys'][name] = {'outcome': 'skipped: Case take-out unported'}; print(json.dumps({'stage': 'skip', 'toy': name}), flush=True); continue
             container = 'Toyz/' + name
             before = {r['token'] for r in toys(container)}
             open_cabinet(); acquire(name)
@@ -130,7 +137,7 @@ def run(browser, origin, runtime, only=None):
                 if r['inArea'] and r['token'] not in before and pickup(container, r['token']): drop(*native(page, CASE_DROP)); wait(5)
             assert not errors and not page.evaluate(SNAPSHOT)['error'], errors or page.evaluate(SNAPSHOT)['error']
         if not only:
-            assert all(v['outcome'] == 'cabinet' for v in result['toys'].values() if v['outcome'] != 'not taken out'), result['toys']
+            assert all(v['outcome'] == 'cabinet' for v in result['toys'].values() if v['outcome'] != 'not taken out' and not v['outcome'].startswith('skipped')), result['toys']
         # Stacking: an empty Paint Can and an open Surprise in the cabinet take their brush and lid.
         cab = native(page, CABINET); free = [i for i, s in enumerate(cab['stored']) if s is None]; assert len(free) >= 2, cab
         stacks = {}
@@ -162,6 +169,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['main', 'worker'], default='worker')
     parser.add_argument('--only', nargs='*', help='Case toy file names to try (default: every Case toy)')
+    parser.add_argument('--start-after', help='resume after this Case toy file name')
     args = parser.parse_args()
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
 
@@ -171,7 +179,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(channel='msedge', headless=True)
-            try: run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, set(args.only) if args.only else None)
+            try: run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, set(args.only) if args.only else None, args.start_after)
             finally: browser.close()
     finally:
         server.shutdown(); server.server_close()

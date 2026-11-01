@@ -87,3 +87,7 @@ test('rejected continuation queue unwinds native failure and never acknowledges'
 test('tagged rescan warning clears its native flag before dialog and retains frame until choice',()=>{
  for(const [reason,flag,type]of[[1,'flag168',47],[2,'flag169',69],[3,'flag16a',68]]){const f=setup();let request;f.options[flag]=1;f.world.global6696c4=0;f.world.queueNativeApplicationTask=r=>{request=r;};f.world.nativeApplicationMessage401b40Task=function*(id){assert.equal(id,type);assert.equal(f.options[flag],0);assert.equal(yield {kind:'dialog'},1);};assert.equal(f.api.dispatch(f.app,{},2146,0x84a50000,reason),0);assert.equal(f.heap.stackDiagnostics().frames,1);const task=claimNativeTaskContinuation(request);assert.equal(task.next().value.kind,'dialog');assert.deepEqual(task.next(1),{value:0,done:true});assert.equal(f.heap.stackDiagnostics().frames,0);}
 });
+// Port addition: 403590 has no WM_MOUSEWHEEL case; the port keeps its signed delta for the Case inventory and still defaults it.
+test('WM_MOUSEWHEEL adds its signed delta for the Case and goes on to DefWindowProc',()=>{const f=setup(),h={};
+ assert.equal(f.api.dispatch(f.app,h,0x20a,(0xff880000|1)|0,0),17);assert.equal(f.world.nativeMouseWheelDelta,-120);assert.equal(f.api.dispatch(f.app,h,0x20a,0x00280000,0),17);assert.equal(f.world.nativeMouseWheelDelta,-80);
+ assert.deepEqual(f.events.map(e=>e[0]),['filter','default','filter','default']);assert.equal(f.heap.stackDiagnostics().frames,0);});

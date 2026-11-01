@@ -1,3 +1,4 @@
+import {isNativeFrameActorTable} from './native-world-frame-actor-drawing.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeReferenceLink,constructNativeSpriteReference} from './native-reference-link.js';
@@ -9,9 +10,6 @@ import {randomSample} from './goal-selection.js';
 import {createNativeScriptAttachmentCore} from './native-script-attachment-core.js';
 import {createNativePetPickupAttachment} from './native-pet-pickup-attachment.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
-import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
-import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
-import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 // CharacterSprite+3a0,4b6ee0..4b7186. Detach/drop a held sprite; a null
 // held-target getter exits without changing animation, scene, references or RNG.
 // Nonnull held-body47f3a0 retains BallState capacity and detaches both actors.
@@ -21,7 +19,7 @@ export function createNativeScriptSpriteAttachment(world){
  const s=a=>a.execution,links=createNativeReferenceLink(world);
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeScriptSpriteAttachmentVirtual!==undefined)return call('invokeNativeScriptSpriteAttachmentVirtual',actor,table,slot,...args);
-  if(table===NATIVE_MOUSE_SPRITE_TABLES.root||known(table)||nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))){ //every ball, chew, disc, doll, Plush, EdibleSprite and Auto-Rolling Ball module imports the same bodies
+  if(isNativeFrameActorTable(table)){ //+1c, +26c, +270, +280 and +288 are the same bodies in every AlpoSprite class; +10/+20 are the pet's or the toy's (tests/test_native_held_sprite_drawing.py)
    if([0x10,0x1c,0x20,0x26c,0x270].includes(slot))return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);
    if([0x220,0x280,0x288].includes(slot))return createNativePetPickupAttachment(world).invoke(actor,table,slot,...args);
   }

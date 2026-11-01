@@ -136,8 +136,9 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
   if(message===0x112){const command=wParam&0xfff0;if(command===0xf060){send(hwnd,16,0,0);return 0;}if(![0xf020,0xf030,0xf120].includes(command))fail('implemented system command');const show=command===0xf020?2:command===0xf030?3:9;windowPlatform.hostServices.showWindow(hwnd,show);return 0;}
   // WM_INITMENUPOPUP notification is already handled by native4045c0.
   // WM_SYSKEYDOWN/UP (Alt, F10): Windows' keyboard menu mode and Alt+F4 close
-  // are not modeled; the page menu bar owns menus.
-  if([1,2,3,5,0x82,0x104,0x105,0x117,0x200,0x215].includes(message))return 0;fail(`recovered default handling for message ${message}`);
+  // are not modeled; the page menu bar owns menus. WM_MOUSEWHEEL goes to a
+  // parent window; these top-level windows have none.
+  if([1,2,3,5,0x82,0x104,0x105,0x117,0x200,0x20a,0x215].includes(message))return 0;fail(`recovered default handling for message ${message}`);
  }
  function beginPaint(hwnd,raw){
   const w=windows.get(hwnd);if(!w?.canvas||!surface?.hostServices?.getDC||nativeRuntimeMemoryFor(raw)!==memory||memory.bytes(raw).length<64||paints.has(memory.token(raw)))fail('live window surface and distinct shared PAINTSTRUCT');

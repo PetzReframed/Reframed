@@ -93,7 +93,23 @@ def run(browser,origin,args):
     page.wait_for_timeout(50)
    raise AssertionError('Timed out waiting for '+expression)
   def ticks(n):poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n)
-  def read():poll('()=>true');return native(page,READ)
+  # The Yellow fix (58ddc0 draws %6): what the page shows inside the Yellow tile while it is lit and while it is out
+  # (state 2, pet clear of the tile). A picture is kept only when the reads before and after it agree, so the frame on
+  # screen has drawn that state. Every helper reads, so a picture is taken whatever the player is doing.
+  yellow={'lit':None,'out':None,'clip':None,'last':None}
+  def yellow_picture(s):
+   g=s['game'];key=('lit' if g['lit'][5] else 'out') if g and g['state']==2 and s['pet'] and not overlaps(s['pet']['rect'],TILES[5]) else None
+   if key and yellow[key] is None and yellow['last']==key:
+    if yellow['clip'] is None:a=native(page,POINT,TILES[5][:2]);b=native(page,POINT,TILES[5][2:]);yellow['clip']={'x':a['x'],'y':a['y'],'width':b['x']-a['x'],'height':b['y']-a['y']}
+    picture=page.screenshot(clip=yellow['clip']);after=native(page,READ)['game']
+    if after and after['state']==2 and bool(after['lit'][5])==(key=='lit'):
+     yellow[key]=picture
+     if key=='lit':page.screenshot(path=f'local/mini-game-mrbonez/mr-bonez-{args.runtime}-yellow-lit.png')
+   yellow['last']=key
+  def read():
+   poll('()=>true');s=native(page,READ)
+   if s['game']:yellow_picture(s)
+   return s
   def wait(predicate,label,max_ticks=1500):
    begin=tick();until=time.monotonic()+300;state=None
    while time.monotonic()<until:
@@ -157,21 +173,10 @@ def run(browser,origin,args):
   # wherever it is), so, like a careful player, lift it off the floor while Mr Bonez shows the colours.
   pick_up();to_corridor()
   entries=[];shot=False;limit=time.monotonic()+900
-  # The Yellow fix (58ddc0 draws %6): what the page shows inside the Yellow tile while it is lit and once it is out.
-  a=native(page,POINT,TILES[5][:2]);b=native(page,POINT,TILES[5][2:]);yellow_clip={'x':a['x'],'y':a['y'],'width':b['x']-a['x'],'height':b['y']-a['y']};yellow={'lit':None,'out':None}
   while time.monotonic()<limit:
    if errors:raise RuntimeError(chr(10).join(errors))
    s=read()
    if s['game'] is None:break
-   # Each picture is taken only when the flag still holds after a short wait, so the frame on screen has drawn it.
-   if s['game']['state']==2 and s['game']['lit'][5] and yellow['lit'] is None:
-    page.wait_for_timeout(250);picture=page.screenshot(clip=yellow_clip);again=read()
-    if again['game'] and again['game']['lit'][5]:yellow['lit']=picture;page.screenshot(path=f'local/mini-game-mrbonez/mr-bonez-{args.runtime}-yellow-lit.png')
-    continue
-   if yellow['lit'] is not None and yellow['out'] is None and not s['game']['lit'][5] and s['game']['state'] in(2,3):
-    page.wait_for_timeout(250);picture=page.screenshot(clip=yellow_clip);again=read()
-    if again['game'] and not again['game']['lit'][5] and again['game']['state'] in(2,3):yellow['out']=picture
-    continue
    if s['game']['state']!=3:page.wait_for_timeout(20);continue
    round_=s['game']['round'];shown=[r['colour'] for r in native(page,'(R,C,G)=>G.bonezObservation.shown') if r['round']==round_]
    k=s['game']['entered']

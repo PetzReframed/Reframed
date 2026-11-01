@@ -10,7 +10,7 @@ import {createNativeTreasureChest} from './native-treasure-chest.js';
 import {createNativeSpriteBask} from './native-sprite-bask.js';
 import {createNativeSurprise} from './native-surprise.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
-import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeByteDataView} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativeActorPointers} from './native-actor-storage.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {castNativeStartupArea} from './native-pet-startup-world-references.js';
@@ -49,15 +49,21 @@ export function createNativeAlpoUpdatePhases(actor,world,updateScenePhase,invoke
  function runInputPhase(){
   if(!heap)fail('shared actor heap');
   // All28 automatic bytes are initialized before use (vector12,predicate16).
-  const stack=heap.registerStackStorage(new Uint8Array(28)),views=createNativeHeapRecordViews(heap,stack);
-  views.pointers.add(0);const vector=views.record(0,12),predicate=views.record(12,16);
+  // The vector at +0 is stored as its record would store it (the pointer
+  // slot through writePointer, the DWORDs +4 and +8 in place) and read back
+  // through readPointer; the record projections are made only for an input
+  // actor (+3667), the only path that uses them.
+  const stack=heap.registerStackStorage(new Uint8Array(28));
+  let views=null,vector=null,predicate=null;
+  const project=()=>{views=createNativeHeapRecordViews(heap,stack);views.pointers.add(0);vector=views.record(0,12);predicate=views.record(12,16);};
   let allocated=false,predicateLive=false;
-  const cleanup=()=>{if(allocated&&!nil(vector.field0))call('freeNativePetConstruction',vector.field0);heap.releaseStackStorage(stack);};
+  const cleanup=()=>{if(allocated&&!nil(heap.readPointer(stack,0)))call('freeNativePetConstruction',heap.readPointer(stack,0));heap.releaseStackStorage(stack);};
   try{
-   vector.field0=null;vector.field4=0;vector.field8=0;
+   const data=nativeByteDataView(stack);
+   heap.writePointer(stack,0,null);data.setInt32(4,0,true);data.setInt32(8,0,true);
    const raw=call('allocateNativePetConstruction',1);
    if(nil(raw)){const error=call('getRawMemoryErrorState');error.parameter='0';error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native PetzNew failure'),{nativeCode:error.code});}
-   heap.bytes(raw).fill(0);vector.field0=raw;allocated=true;
+   heap.bytes(raw).fill(0);heap.writePointer(stack,0,raw);allocated=true;
    if(typeof updateScenePhase!=='function')fail('native child updateScenePhase');
    const base=updateScenePhase(s.field3430,0);if(base?.then)fail('synchronous child update');
    links.assign(s.field3c3c,s.field3c38);
@@ -66,6 +72,7 @@ export function createNativeAlpoUpdatePhases(actor,world,updateScenePhase,invoke
     if(!nil(s.field3c58)){const ref=s.field3c4c;if(ref.field4!==ref)links.detach(ref);ref.fieldc=null;}
    }
    if(byte(s.flag3667)!==0){
+    project();
     if(nil(virtual(actor,0x21c))&&nil(global('global66a088').fieldc)&&nil(global('global66a098').fieldc)){
      let mouse=shell(),rect=virtual(actor,0x28);
      if(inside(mouse,rect)){
@@ -105,7 +112,7 @@ export function createNativeAlpoUpdatePhases(actor,world,updateScenePhase,invoke
        if(byte(virtual(target,0x1bc,actor))!==0)continue;
        target=nativeActorPointers(vector.field0)[index];const response=virtual(target,0x1a4,actor);
        if(response===1)break;
-       if(response===2){target=nativeActorPointers(vector.field0)[index];const host=target.execution.field3430,table=host.field0,cursor=global('global66a338');if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='paintcan')createNativePaintCan(world,createNativeToyUpdateVirtuals(world)).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='vase')createNativeMarbleVase(world).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='xmasbox')createNativeXmasBox(world,createNativeToyUpdateVirtuals(world)).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='easterbasket')createNativeLegacyEasterBasket(world).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='cannon')createNativeCircusCannon(world).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeKitchenPropHostKind(table)==='circuswagon')createNativeCircusWagonShelves(world).moveInside(host,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='chest')createNativeTreasureChest(world).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='coalbag')createNativeCoalBag(world).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='tbox')createNativeSpriteTreatBox(world).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='bask')createNativeSpriteBask(world).moveInside(target,actor,cursor); /*Sprite_Bask Host+14 493530*/else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='surprise')createNativeSurprise(world,createNativeToyUpdateVirtuals(world)).moveInside(target,actor,cursor); /*Sprite_Pres Host+14 4a1050*/else if(world.invokeNativeAlpoInputHostVirtual===undefined&&table===NATIVE_CASE_TABLES.host)createNativeCaseHostAdd(world).add(host,actor,cursor); /*Case Host+14 4e2560*/else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeKitchenPropHostKind(table)==='salonclosetcase')createNativeKitchenProp(world,target.execution.field0).moveInside(target,actor,cursor); /*Sprite_CClo Host+14 4e6510*/else if(world.invokeNativeAlpoInputHostVirtual===undefined&&isNativeKitchenCabinetHostTable(table))createNativeKitchenCabinet(world).moveInside(host,actor,cursor); /*Sprite_Cabn Host+14 4dfc00*/else call('invokeNativeAlpoInputHostVirtual',host,table,0x14,actor,cursor);break;}
+       if(response===2){target=nativeActorPointers(vector.field0)[index];const host=target.execution.field3430,table=host.field0,cursor=global('global66a338');if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='paintcan')createNativePaintCan(world,createNativeToyUpdateVirtuals(world)).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='vase')createNativeMarbleVase(world).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='xmasbox')createNativeXmasBox(world,createNativeToyUpdateVirtuals(world)).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='easterbasket')createNativeLegacyEasterBasket(world).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='cannon')createNativeCircusCannon(world).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeKitchenPropHostKind(table)==='circuswagon')createNativeCircusWagonShelves(world).moveInside(host,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='chest')createNativeTreasureChest(world).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='coalbag')createNativeCoalBag(world).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='tbox')createNativeSpriteTreatBox(world).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='bask')createNativeSpriteBask(world).moveInside(target,actor,cursor); /*Sprite_Bask Host+14 493530*/else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='surprise')createNativeSurprise(world,createNativeToyUpdateVirtuals(world)).moveInside(target,actor,cursor); /*Sprite_Pres Host+14 4a1050*/else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='hole')createNativeSceneMembership(world).moveToArea(global('global66a810'),actor,host,-1); /*Sprite_Hole Host+14 49bdd0: centre and clip (the membership add), then 4c1c60*/else if(world.invokeNativeAlpoInputHostVirtual===undefined&&table===NATIVE_CASE_TABLES.host)createNativeCaseHostAdd(world).add(host,actor,cursor); /*Case Host+14 4e2560*/else if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeKitchenPropHostKind(table)==='salonclosetcase')createNativeKitchenProp(world,target.execution.field0).moveInside(target,actor,cursor); /*Sprite_CClo Host+14 4e6510*/else if(world.invokeNativeAlpoInputHostVirtual===undefined&&isNativeKitchenCabinetHostTable(table))createNativeKitchenCabinet(world).moveInside(host,actor,cursor); /*Sprite_Cabn Host+14 4dfc00*/else call('invokeNativeAlpoInputHostVirtual',host,table,0x14,actor,cursor);break;}
       }
      }
     }

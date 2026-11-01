@@ -7,6 +7,7 @@ import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import {createNativeDialogCoordination} from './native-dialog-coordination.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 
 //4b6950 selector and4b8f80 suitable peer, with reached4b8d30(-1)
 // candidate collection. Generic Reference5b63b4 and every candidate row own
@@ -36,6 +37,7 @@ export function createNativeScriptSpriteSelection(world){
    if(slot===0x138)return mouse?0:actor.execution.field4b64.flag5bbb2;
    if(slot===0xa0)return createNativeDialogCoordination(actor,world).stopWaitingForOtherPet(...args);
   }
+  if(slot===0x118&&nativeStarterToyKind(table)==='dirt')return null; //Sprite_Dirt 5aeec0+118 keeps AlpoSprite 4a5b50 (xor eax,eax; ret 4)
   return call('invokeNativeScriptSelectionVirtual',actor,table,slot,...args);
  }
  const virtual=(actor,slot,...args)=>invoke(actor,actor.execution.field0,slot,...args);

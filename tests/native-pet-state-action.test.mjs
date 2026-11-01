@@ -122,7 +122,7 @@ test('events10/11 on a hole target take the dirt sprite, dig through 49c130 and 
  f.s.field4b2c=hole;f.s.field3068=(1<<10)|(1<<11);f.world.global66a820=area;f.world.nextRandom=()=>0;
  dirt.execution.field0={address:0x88};dirt.field130={field4:0};constructNativeSpriteReference(f.s.field4ac0);const heads=new Map();f.world.resolveReferenceLinkHead=t=>{if(!heads.has(t)){const h={};h.field4=h;h.field8=h;heads.set(t,h);}return heads.get(t);};
  const base=f.world.invokeNativePetActionStateVirtual;
- f.world.invokeNativePetActionStateVirtual=(a,t,slot,...args)=>{if(a===hole&&slot===0x18c)return 16;if(slot===0x34)return{field0:5,field4:6};if(slot===0x350)return 0;if(slot===0x374)return 10;if(slot===0xe8)return args[0];if(slot===0xf8){args[0].field0=args[1];args[0].field4=-args[1];return args[0];}return base(a,t,slot,...args);};
+ f.world.invokeNativePetActionStateVirtual=(a,t,slot,...args)=>{if(a===hole&&slot===0x18c)return 16;if(slot===0x34)return{x:5,y:6};if(slot===0x350)return 0;if(slot===0x374)return 10;if(slot===0xe8)return args[0];if(slot===0xf8){args[0].field0=args[1];args[0].field4=-args[1];return args[0];}return base(a,t,slot,...args);};
  f.world.invokeNativeActionDirtAreaVirtual=(receiver,table,slot,point)=>{assert.equal(receiver,area);assert.equal(slot,0x104);assert.deepEqual([point.field0,point.field4],[5,6]);return dirt;};
  f.world.invokeNativeHoleVirtual=(a,t,slot,...args)=>{if(slot===0x18c)return depth.value;if(slot===0x190){depth.value=args[1];return;}throw Error('hole slot '+slot);};
  f.world.invokeNativeDirtSpriteVirtual=(a,t,slot,...args)=>{dirtCalls.push([slot,...args.filter(x=>typeof x!=='object')]);return 0;};
@@ -206,6 +206,9 @@ test('State1 events 8 and 9 reach each held toy kind\'s own +2a8 and +274 bodies
 
 // A pet's held garment (a dropped Flat or More garment, stock or earlier-game) gets the same event 8/9
 // calls: the garment module's +2a8 (foley through the shared event sound) and its class +18c/+274.
+// Garments are toys (+20 ToySprite 4cfdb0 in Sprite_Clot_Flat 5ad948 and Sprite_Clot_More 5adcac);
+// one dropped off a pet falls as a toy (RunClicksDropped 496ef0/4972c0 call the ToySprite body),
+// so a pet can pick it up. More: +2a8 496f80, +274 4a88f0 (the modules import both by ordinal).
 test('State1 events 8 and 9 reach a held garment\'s own +2a8, stock and earlier-game',async()=>{
  const {createNativeGarmentFactory,NATIVE_GARMENT_MODULES,NATIVE_LEGACY_GARMENT_MODULES}=await import('../web/native-garment-factory.js');
  const {nativeLoadInfoStorage}=await import('../web/native-breed-load-info.js');
@@ -221,6 +224,7 @@ test('State1 events 8 and 9 reach a held garment\'s own +2a8, stock and earlier-
   const api=createNativeGarmentFactory(w,f.heap),m={container:row.container,sha256:row.sha256},garment=api.invokeExport(m,api.getProcAddress(m,'GetSprite'),info,null);
   f.s.field4b1c=garment;f.s.field3068=(1<<8)|(1<<9);
   assert.doesNotThrow(()=>f.api.execute(f.actor,0,0),row.container);
+  assert.equal(garment.execution.field3c4c.fieldc,f.actor,`${row.container} +274`); //every garment's +274 is AlpoSprite::SetUsed 4a88f0: released with the pet pending
   assert.equal(f.heap.stackDiagnostics().frames,0,row.container);
  }
 });

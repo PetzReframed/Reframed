@@ -39,10 +39,13 @@ async function create({buffer,roots,uiConfiguration,storageNamespace,helpMenu,fr
   onFileDownload:({name,bytes})=>post({k:'fileDownload',v:{name,bytes}}),
   onOptionsRequest:kind=>post({k:'options',v:kind}),
   onHelpMenuRequest:item=>post({k:'helpMenu',v:item}),
+  onSceneLoad:load=>post({k:'sceneLoad',v:load}),
   // WinHelpA (Help > Help...): the page owns the help viewer window.
   onHelpRequest:request=>post({k:'help',v:request})});
  // Same inspection surface as the page's applicationSession.runtime (owners).
  self.nativeApplicationRuntime=application;
+ // Options > Game Speed runs here (the menu is in the worker); the page presenter needs the speed for its in-between phases.
+ application.gameSpeed.subscribe(value=>post({k:'gameSpeed',v:value}));
  snapshotTimer=setInterval(publishSnapshot,50);
 }
 

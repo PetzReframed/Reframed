@@ -55,9 +55,11 @@ export function createNativeFramePointVirtuals(world) {
       if(s===firstState)return firstRect;
       if(rectangles?.has(s))return rectangles.get(s);
       const rect={};
-      for(const [name,field] of [['left','field140'],['top','field144'],['right','field148'],['bottom','field14c']]) {
-        Object.defineProperty(rect,name,{enumerable:true,get:()=>s[field],set:value=>{s[field]=value;}});
-      }
+      // Each edge's accessors spell its field, in the former order.
+      Object.defineProperty(rect,'left',{enumerable:true,get:()=>s.field140,set:value=>{s.field140=value;}});
+      Object.defineProperty(rect,'top',{enumerable:true,get:()=>s.field144,set:value=>{s.field144=value;}});
+      Object.defineProperty(rect,'right',{enumerable:true,get:()=>s.field148,set:value=>{s.field148=value;}});
+      Object.defineProperty(rect,'bottom',{enumerable:true,get:()=>s.field14c,set:value=>{s.field14c=value;}});
       if(firstState===null&&(typeof s==='object'||typeof s==='function')){firstState=s;firstRect=rect;}else(rectangles??=new WeakMap()).set(s,rect);
       return rect;
     }

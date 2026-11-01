@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserCheatOptions,runBrowserCheatOperation} from '../web/browser-cheat-options.js';
+import {createBrowserCheatOptions,runBrowserCheatOperation,BROWSER_CHEAT_CONTROLS,browserCheatControlKey} from '../web/browser-cheat-options.js';
 function fixture(){
  const calls=[],state={state:'initialized',phase:2},rows=[{id:'pet-1',name:'Mittens'}],gates={allowed:true,busy:false};
  const inventory={snapshot:()=>({toys:{available:8,total:110}}),apply:r=>{calls.push(['inventory',r]);return 'Toys unlocked.';}},pets={snapshot:()=>rows,apply:r=>{calls.push(['pet',r]);return 'Pet updated.';}};
@@ -36,4 +36,13 @@ test('retained native failures fail the runtime before releasing the boundary; v
   finally{held=false;events.push('released');}
   assert.deepEqual(events,frames?['failed','released']:['released']);
  }
+});
+test('every cheat action has its own control key and exact arguments; a disabled key refuses inside the boundary',async()=>{
+ assert.equal(browserCheatControlKey('speed-up-pregnancy'),'menu.options.cheat_options.speed_up_pregnancy');assert.equal(browserCheatControlKey('make-pregnant'),'menu.options.cheat_options.make_pregnant');
+ assert.equal(new Set(Object.values(BROWSER_CHEAT_CONTROLS)).size,Object.keys(BROWSER_CHEAT_CONTROLS).length);
+ const f=fixture(),denied=new Set(['love']),api=createBrowserCheatOptions({runtimeSnapshot:()=>f.state,actionAllowed:action=>!denied.has(action),run:op=>f.boundary.run(op),inventory:f.inventory,pets:f.pets});
+ for(const request of [{action:'set-need',petId:'p',need:1,value:5},{action:'set-trait',petId:'p',trait:2,value:5},{action:'set-mini-game',petId:'p',game:0,wins:1,played:2},{action:'speed-up-pregnancy',petId:'p',seconds:3600},{action:'make-pregnant',petId:'p',partnerId:'q'},{action:'spay',petId:'p'},{action:'unspay',petId:'p'},{action:'award-certificate',petId:'p'},{action:'revoke-certificate',petId:'p'}])await api.apply(request);
+ assert.deepEqual(f.calls.filter(Array.isArray).map(([,r])=>r.action),['set-need','set-trait','set-mini-game','speed-up-pregnancy','make-pregnant','spay','unspay','award-certificate','revoke-certificate']);
+ for(const request of [{action:'set-need',petId:'p',need:1},{action:'set-need',petId:'p',need:1,value:5,trait:1},{action:'love',petId:'p'},{action:'love',petId:'p',partnerId:''},{action:'speed-up-pregnancy',petId:'p',seconds:'1'},{action:'spay',petId:'p',value:1}])assert.throws(()=>api.apply(request),TypeError);
+ const before=f.calls.length;await assert.rejects(api.apply({action:'love',petId:'p',partnerId:'q'}),/disabled/);assert.equal(f.calls.filter(Array.isArray).length,9);assert.ok(f.calls.length>before,'refused inside the exclusive boundary');
 });

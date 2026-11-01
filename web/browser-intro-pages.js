@@ -1,0 +1,91 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+// Port addition: editable Intro pages and a deployment key for their How to
+// Order button. web/content/intro-page-<n>.md is Intro page n in the Startup
+// Screens order (Intro string 1013, "2006 2007 2000"): 1 Welcome to Petz 5,
+// 2 the gift page, 3 How To Order. A file may start with front matter ("---",
+// "title: ...", "---"); the title is the dialog caption. A line holding only a
+// Markdown image, ![text](images/<file>.png|.jpg|.jpeg|.gif), replaces the
+// page's next picture (picture control 6000, 6001, ...); the image file is in
+// web/content/images. The other lines are paragraphs separated by blank lines:
+// the lines of one paragraph join with a space, a line ending in "\" ends with
+// a line break instead, and paragraph n goes to the page's n-th text Static.
+// A missing file, a blank title, no paragraphs or no image line keeps the
+// original caption, texts or picture. Text is shown as written (other Markdown
+// is not rendered).
+export const INTRO_PAGES=Object.freeze({1:2006,2:2007,3:2000});
+export const introPageFile=n=>`intro-page-${n}.md`;
+export const INTRO_HOW_TO_ORDER_KEYS=Object.freeze(['intro.how_to_order','command.2000']);
+const HOW_TO_ORDER=2000,WS_VISIBLE=0x10000000,WS_DISABLED=0x08000000;
+const IMAGE_LINE=/^!\[[^\]]*\]\(\s*([^)\s]*)\s*\)$/,IMAGE_PATH=/^images\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:png|jpe?g|gif)$/i;
+export function parseIntroPage(text){
+ let lines=String(text).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n'),title=null;
+ const end=lines[0]?.trim()==='---'?lines.findIndex((line,i)=>i>0&&line.trim()==='---'):-1;
+ if(end>0){
+  for(const line of lines.slice(1,end)){const m=/^\s*title\s*:(.*)$/i.exec(line);if(m){const value=m[1].trim().replace(/^(["'])(.*)\1$/,'$2').trim();title=value||null;}}
+  lines=lines.slice(end+1);
+ }
+ const images=[];lines=lines.filter(line=>{const m=IMAGE_LINE.exec(line.trim());if(m)images.push(m[1]);return!m;});
+ const paragraph=rows=>rows.map((row,i)=>{const t=row.trim(),hard=t.endsWith('\\'),body=hard?t.slice(0,-1).trimEnd():t;return i<rows.length-1?body+(hard?'\n':' '):body;}).join('');
+ const texts=lines.join('\n').split(/\n[ \t]*\n/).map(p=>p.split('\n').filter(line=>line.trim())).filter(rows=>rows.length).map(paragraph);
+ return{title,texts:texts.length?texts:null,images};
+}
+// Decodes an image file to RGBA pixels (the first frame of a GIF).
+export async function decodeIntroPicture(blob){
+ const bitmap=await createImageBitmap(blob);
+ try{const canvas=new OffscreenCanvas(bitmap.width,bitmap.height),g=canvas.getContext('2d');g.drawImage(bitmap,0,0);return{width:bitmap.width,height:bitmap.height,rgba:g.getImageData(0,0,bitmap.width,bitmap.height).data};}
+ finally{bitmap.close();}
+}
+// Reads every page file and its images when the game page loads (no caching),
+// so an edit shows after a reload. An image that is not under images/ or that
+// cannot be fetched or decoded keeps the original picture, with a warning.
+export async function loadIntroPages(fetchImpl=globalThis.fetch,decode=decodeIntroPicture,warn=(...a)=>console.warn(...a)){
+ const pages={};
+ async function picture(name,src){
+  if(!IMAGE_PATH.test(src)){warn(`${name}: ${src} is not an images/ PNG, JPG or GIF file; the original picture stays.`);return null;}
+  try{const response=await fetchImpl('/content/'+src,{cache:'no-store'});if(!response.ok)throw Error(`HTTP ${response.status}`);return await decode(await response.blob());}
+  catch(error){warn(`${name}: cannot show ${src}; the original picture stays.`,error);return null;}
+ }
+ await Promise.all(Object.entries(INTRO_PAGES).map(async([n,dialog])=>{
+  const name=introPageFile(n),response=await fetchImpl('/content/'+name,{cache:'no-store'});if(response.status===404)return;
+  if(!response.ok)throw Error(`Cannot load ${name}.`);
+  const {title,texts,images}=parseIntroPage(await response.text()),pictures=await Promise.all(images.map(src=>picture(name,src)));
+  if(title!==null||texts!==null||pictures.some(Boolean))pages[dialog]={title,texts,pictures};
+ }));
+ return pages;
+}
+// A 24-bit bottom-up DIB of a picture for a box: a larger picture shrinks to
+// fit inside it, keeping its aspect ratio (each pixel averages the pixels it
+// covers); a smaller one keeps its size. Transparency shows the face colour
+// (COLORREF 0x00bbggrr).
+export function introPictureDib({width:pw,height:ph,rgba},boxWidth,boxHeight,face){
+ const scale=Math.min(1,boxWidth/pw,boxHeight/ph),w=Math.max(1,Math.round(pw*scale)),h=Math.max(1,Math.round(ph*scale)),stride=(w*3+3)&~3,out=new Uint8Array(40+stride*h),d=new DataView(out.buffer);
+ d.setUint32(0,40,true);d.setInt32(4,w,true);d.setInt32(8,h,true);d.setUint16(12,1,true);d.setUint16(14,24,true);d.setUint32(20,stride*h,true);
+ const back=[face&255,face>>>8&255,face>>>16&255];
+ for(let y=0;y<h;y++){const y0=Math.floor(y*ph/h),y1=Math.max(y0+1,Math.floor((y+1)*ph/h)),row=40+(h-1-y)*stride;
+  for(let x=0;x<w;x++){const x0=Math.floor(x*pw/w),x1=Math.max(x0+1,Math.floor((x+1)*pw/w));let r=0,g=0,b=0,a=0;
+   for(let sy=y0;sy<y1;sy++)for(let sx=x0;sx<x1;sx++){const i=(sy*pw+sx)*4,alpha=rgba[i+3];r+=rgba[i]*alpha;g+=rgba[i+1]*alpha;b+=rgba[i+2]*alpha;a+=alpha;}
+   const n=(y1-y0)*(x1-x0),cover=a/(n*255),mix=(sum,f)=>Math.round(a?sum/a*cover+f*(1-cover):f),o=row+x*3;
+   out[o]=mix(b,back[2]);out[o+1]=mix(g,back[1]);out[o+2]=mix(r,back[0]);}}
+ return out;
+}
+// Port WM_PAINT drawing (41a390's place) for an Intro page picture with a
+// replacement: the original draw places a DIB of the replacement, centred in
+// the picture control inside its 2-pixel inset; every other call is unchanged.
+export function createIntroPictureDraw(world,{draw,picture,size}){
+ const cache=new WeakMap();
+ return function drawIntroPicture(handle,hwnd,dc,id,fill=0,mode=0){
+  const shown=picture(hwnd,id),box=shown&&size(hwnd,id);if(!box)return draw(handle,hwnd,dc,id,fill,mode);
+  const w=box.width-4,h=box.height-4,face=world.getSysColor(15);let dib=cache.get(shown);
+  if(dib?.w!==w||dib.h!==h||dib.face!==face){dib={w,h,face,bytes:introPictureDib(shown,w,h,face)};cache.set(shown,dib);}
+  const owned=world.globalAlloc(2,dib.bytes.length);if(owned===null||owned===0)return draw(handle,hwnd,dc,id,fill,mode);
+  try{const raw=world.globalLock(owned),target=nativeRuntimeMemoryFor(raw)?.bytes(raw)??raw;if(!(target instanceof Uint8Array)||target.length<dib.bytes.length)throw Error('Intro picture requires its DIB storage.');target.set(dib.bytes);world.globalUnlock(owned);return draw(owned,hwnd,dc,id,fill,mode);}
+  finally{world.globalFree(owned);}
+ };
+}
+// Every Intro page's How to Order button (control 2000, which opens the order
+// page 2000) is created with WS_DISABLED, and hidden also without WS_VISIBLE.
+export function introHowToOrderLayout(template,policy){
+ const hidden=INTRO_HOW_TO_ORDER_KEYS.some(key=>policy.hidden(key)),disabled=!hidden&&INTRO_HOW_TO_ORDER_KEYS.some(key=>!policy.allowed(key));
+ if(!hidden&&!disabled||!template.controls.some(c=>c.id===HOW_TO_ORDER&&c.className?.ordinal===128))return null;
+ return{...template,controls:template.controls.map(c=>c.id===HOW_TO_ORDER&&c.className?.ordinal===128?{...c,style:((hidden?c.style&~WS_VISIBLE:c.style)|WS_DISABLED)>>>0}:c)};
+}

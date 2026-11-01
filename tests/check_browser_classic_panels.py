@@ -4,7 +4,9 @@ PETZ_SKIP_PREGAME starts the page in the Adoption Center. Options > General
 Options opens dialog 128 with the port layout: the Studio Mythos logo (static
 0x405) is not shown and none of its pixels reach the dialog canvas, Weather
 Effects starts level with Supply Case, Day-Night Effects follows with the
-original 5-unit gap and ends above OK, every check box and radio button stays
+original 5-unit gap and ends above OK, the Sound Effects group (moved to Sound
+Options) is not shown and the left column closes up with its 4-unit gaps, Help
+ending level with the last group, every check box and radio button stays
 inside its group, the right-column controls do not overlap and the classic
 geometry check passes for the controls that stay. Sound Options, Debug
 Options, Cheat Options and Voice Commands must then look like that dialog: the
@@ -13,7 +15,9 @@ gradient and font), close button (16 by 14, 5 pixels from the corner), push
 buttons, check boxes and group boxes, with no horizontal overflow and the
 whole window inside the page. Every one of these windows must open centred in
 the game area (its centre within 2 pixels of the 1024x768 workspace's centre,
-the window inside it), and Sound Options must stay centred when the browser
+the window inside it; for General Options the dialog and its attached browser
+settings group together, while the dialog's untransformed window box stays
+where DS_CENTER puts it), and Sound Options must stay centred when the browser
 window is resized and the game area scrolled while it is open. Screenshots of
 the whole game area with each window go to local/options-cleanup.
 --runtime main pins the main-thread runtime; the default is the worker runtime.
@@ -49,6 +53,11 @@ RECT = "e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.right,b.bott
 GAME = '[aria-label="Petz game"]'
 # Offset of a window's centre from the game area's centre (the 1024x768 workspace).
 CENTRE = """s=>{const d=document.querySelector(s).getBoundingClientRect(),g=document.querySelector('[aria-label="Petz game"]').getBoundingClientRect();
+ return[(d.left+d.right)/2-(g.left+g.right)/2,(d.top+d.bottom)/2-(g.top+g.bottom)/2,d.top>=g.top-0.5&&d.bottom<=g.bottom+0.5&&d.left>=g.left-0.5&&d.right<=g.right+0.5];}"""
+
+# The same for General Options together with its attached browser settings group.
+UNIT_CENTRE = """s=>{const a=document.querySelector(s).getBoundingClientRect(),b=document.querySelector(s+' [data-port-general-options]').getBoundingClientRect(),g=document.querySelector('[aria-label="Petz game"]').getBoundingClientRect();
+ const d={left:Math.min(a.left,b.left),top:Math.min(a.top,b.top),right:Math.max(a.right,b.right),bottom:Math.max(a.bottom,b.bottom)};
  return[(d.left+d.right)/2-(g.left+g.right)/2,(d.top+d.bottom)/2-(g.top+g.bottom)/2,d.top>=g.top-0.5&&d.bottom<=g.bottom+0.5&&d.left>=g.left-0.5&&d.right<=g.right+0.5];}"""
 
 
@@ -91,8 +100,12 @@ def compare(name, look, reference):
 
 def general_layout(page, runtime):
     rect = lambda locator: locator.evaluate(RECT)
-    out = {'geometry': check_dialog_geometry(page, 128, placed_by_procedure=RAISED + (0x405,))}
+    # The port layout also changes the dialog height, so only the size-independent
+    # classic checks apply; the places are asserted below.
+    out = {'geometry': check_dialog_geometry(page, 128, placed_by_procedure=True)}
     assert not control(page, 0x405).is_visible(), 'the logo frame is not shown'
+    assert not any(control(page, i).is_visible() for i in (0x3F8, 0x401, 0x403)), 'the Sound Effects boxes are in Sound Options'
+    assert page.locator(DIALOG).get_by_role('group', name='Sound Effects', exact=True).count() == 0
     # 180,17 76x60 dialog units: x*6/4, y*13/8 (rounded as the platform does).
     x, y = round(180 * 6 / 4), round(17 * 13 / 8)
     out['logoPixels'] = page.evaluate(LOGO_PIXELS, [DIALOG, x, y, round(256 * 6 / 4) - x, round(77 * 13 / 8) - y])
@@ -114,6 +127,19 @@ def general_layout(page, runtime):
     overlap = lambda a, b: a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
     assert not any(overlap(a, b) for n, a in enumerate(column) for b in column[n + 1:]), out
     assert all(inside(r, client) for r in column + [supply]), out
+    # Left column: Camera Options, Startup and Warnings and Confirmations closed up
+    # with the original 4-unit gap; Help ends level with the last group.
+    group = lambda name: rect(dialog.get_by_role('group', name=name, exact=True))
+    left = [supply] + [group(n) for n in ('Play Scenes', 'Help', 'Camera Options', 'Startup', 'Warnings and Confirmations')]
+    gap = round(107 * 13 / 8) - round(103 * 13 / 8)
+    out['rects']['left'] = left
+    assert all(left[i + 1][1] - left[i][3] in (gap - 1, gap, gap + 1) for i in range(len(left) - 1)), out
+    out['rects']['help'] = help_
+    assert abs(help_[3] - left[-1][3]) <= 1, out   # the platform rounds each control's own height, so 1 pixel may differ
+    assert not any(overlap(a, b) for n, a in enumerate(left) for b in left[n + 1:]), out
+    assert all(inside(r, client) for r in left), out
+    assert inside(rect(control(page, 0x3FA)), left[3]) and inside(rect(control(page, 0x400)), left[4]) and inside(rect(control(page, 0x473)), left[5]), out
+    assert abs(client[3] - help_[3] - (round(225 * 13 / 8) - round(220 * 13 / 8))) <= 1, out
     return out
 
 
@@ -131,9 +157,15 @@ def run(browser, origin, runtime):
         out['generalOptions'] = general_layout(page, runtime)
         reference = page.evaluate(LOOK, DIALOG)
         out['reference'] = {k: reference[k] for k in ('window', 'caption', 'push', 'box', 'group')}
-        # DS_CENTER: the original dialog window is centred in the game area; the port's
-        # browser settings group hangs below its frame.
-        out['generalOptions']['centre'] = centred(page, DIALOG, 'general')
+        # The dialog and its attached browser settings group are centred together (the
+        # port lifts the drawing by half the group's height; the native window rectangle
+        # stays where DS_CENTER put it).
+        out['generalOptions']['centre'] = page.evaluate(UNIT_CENTRE, DIALOG)
+        dx, dy, inside = out['generalOptions']['centre']
+        assert abs(dx) <= 2 and abs(dy) <= 2 and inside, out['generalOptions']
+        # The window's own layout box (no transform) stays where DS_CENTER put it.
+        out['generalOptions']['windowBox'] = page.evaluate("s=>{const e=document.querySelector(s),p=e.offsetParent;return[e.offsetLeft+e.offsetWidth/2-p.clientWidth/2,e.offsetTop+e.offsetHeight/2-p.clientHeight/2,getComputedStyle(e).transform];}", DIALOG)
+        assert abs(out['generalOptions']['windowBox'][0]) <= 1 and abs(out['generalOptions']['windowBox'][1]) <= 1, out['generalOptions']
         game_shot(page, f'general-options-{runtime}.png')
         # The browser settings group below the dialog is a classic group box like the dialog's own.
         GROUP = "s=>{const e=document.querySelector(s),c=getComputedStyle(e);return Object.fromEntries(['borderTopColor','borderLeftColor','borderRightColor','borderBottomColor','borderTopWidth','boxShadow'].map(k=>[k,c[k]]));}"

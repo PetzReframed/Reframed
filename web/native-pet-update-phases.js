@@ -60,6 +60,15 @@ import { createNativeGarmentSprite, isNativeGarmentTable, NATIVE_GARMENT_ACCESSO
 // Descriptor is the native 46d910 layout: field0 plus 64 and 128 byte buffers
 // field4/field44, initially zero, passed by identity. No simulated successes,
 // initialization of actor/global state, invented RNG, or exception swallowing.
+// The sprite rectangle +140..+14c, each edge read (and checked) when it is
+// read; this module only reads the four edges by name.
+class LiveSpriteRect {
+  constructor(raw, integer) { this.raw = raw; this.integer = integer; }
+  get left() { return this.integer(this.raw.field140, "left"); }
+  get top() { return this.integer(this.raw.field144, "top"); }
+  get right() { return this.integer(this.raw.field148, "right"); }
+  get bottom() { return this.integer(this.raw.field14c, "bottom"); }
+}
 export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
   const fail = name => { throw new Error(`Native pet update phases require ${name}.`); };
   const object = (value, name) => {
@@ -105,11 +114,7 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
   const rectFields = ["left", "top", "right", "bottom"];
   const midpoint = (a, b) => Math.trunc(((a + b) | 0) / 2);
   function rect(target) {
-    return object(virtual("getPettingSpriteRect", owner => {
-      const raw = object(owner.execution, "rectangle execution");
-      return Object.defineProperties({}, Object.fromEntries(rectFields.map((name, index) =>
-        [name, { enumerable: true, get: () => integer(raw[`field${(0x140 + index * 4).toString(16)}`], name) }])));
-    }, target), "rectangle");
+    return object(virtual("getPettingSpriteRect", owner => new LiveSpriteRect(object(owner.execution, "rectangle execution"), integer), target), "rectangle");
   }
   const edge = (value, name) => integer(value[name], `rectangle.${name}`);
   function inside(point, bounds) {
@@ -330,13 +335,14 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
     state().flag3666 = 1;
     state().flag3690 = 1;
     state().flag3b9c = 0;
-    if (read("field3ba4") >= 8) state().field3ba4 = (read("field3ba4") - 1) | 0;
+    // read(name) and edge(bounds, name) with each name spelled at its access.
+    if (integer(state().field3ba4, "field3ba4") >= 8) state().field3ba4 = (integer(state().field3ba4, "field3ba4") - 1) | 0;
     const bounds = rect(actor);
-    const needed = (read("field3ba4") + 1) | 0;
-    if (needed > read("field3ba8")) {
-      growHistory(Math.max(needed, 1, (read("field3ba8") * 2) | 0));
+    const needed = (integer(state().field3ba4, "field3ba4") + 1) | 0;
+    if (needed > integer(state().field3ba8, "field3ba8")) {
+      growHistory(Math.max(needed, 1, (integer(state().field3ba8, "field3ba8") * 2) | 0));
     }
-    const count = (read("field3ba4") + 1) | 0;
+    const count = (integer(state().field3ba4, "field3ba4") + 1) | 0;
     state().field3ba4 = count;
     const storage = state().field3ba0;
     if (((count - 1) | 0) > 0) {
@@ -356,7 +362,10 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
     }
     for (let i = 0; i < 4; i++) historyWrite(storage, i, 0);
     const destination = state().field3ba0;
-    for (const i of [0, 2, 1, 3]) historyWrite(destination, i, edge(bounds, rectFields[i]));
+    historyWrite(destination, 0, integer(bounds.left, "rectangle.left"));
+    historyWrite(destination, 2, integer(bounds.right, "rectangle.right"));
+    historyWrite(destination, 1, integer(bounds.top, "rectangle.top"));
+    historyWrite(destination, 3, integer(bounds.bottom, "rectangle.bottom"));
   }
   return { runInputPhase, runHistoryPhase };
 }

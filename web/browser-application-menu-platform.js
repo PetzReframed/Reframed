@@ -1,4 +1,5 @@
 import {createUiAvailability,menuControlKey} from './ui-availability.js';
+import {BROWSER_GAME_SPEED_MENU} from './browser-game-speed.js';
 // Keep the original menu graph and indices intact; restrictions affect rendering
 // and dispatch, including commands arriving through native accelerators.
 // Port addition: File > Import From > Petz 5 Pet (.pet)... (command 61100) asks
@@ -6,7 +7,7 @@ import {createUiAvailability,menuControlKey} from './ui-availability.js';
 // window procedure. toolbar.import_pet (the former page button) still restricts it.
 export const BROWSER_IMPORT_PET_COMMAND=Object.freeze({id:61100,text:'Petz 5 Pet (.pet)...',parent:'menu.file.import_from',alias:'toolbar.import_pet'});
 export const browserImportPetKeys=()=>[menuControlKey(BROWSER_IMPORT_PET_COMMAND.parent,BROWSER_IMPORT_PET_COMMAND.text),'command.'+BROWSER_IMPORT_PET_COMMAND.id,BROWSER_IMPORT_PET_COMMAND.alias];
-export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,optionsPanels=null,helpMenu=null,onHelpMenuRequest=null}={}){
+export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null}={}){
  if(!resources?.menuItems||typeof sendMessage!=='function')throw Error('Browser application menu requires owned resources and synchronous dispatch.');
  const policy=createUiAvailability(uiConfiguration),owners=new Map();
  const label=text=>text.replace(/&&/g,'\0').replace(/&/g,'').replace(/\0/g,'&');
@@ -49,6 +50,25 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();optionsPanels[kind]();});parent.appendChild(item);
    }
   }
+  // Port addition: Options > Game Speed (browser-game-speed.js). Its radio rows
+  // Pause, Normal, 2x and 3x (commands 61300-61303) never reach the native window
+  // procedure; gameSpeed ({state, choose}) owns them and Pause is the Debug pause.
+  function gameSpeedRows(parent,path,anchor){
+   const {parent:speedParent,text,items}=BROWSER_GAME_SPEED_MENU,key=menuControlKey(speedParent,text);
+   if(!gameSpeed||path!==speedParent||policy.hidden(key))return;
+   const speeds=items.map(item=>({...item,key:menuControlKey(key,item.text),command:'command.'+item.id})).filter(row=>!policy.hidden(row.key)&&!policy.hidden(row.command));if(!speeds.length)return;
+   const allowed=row=>policy.allowed(path)&&policy.allowed(key)&&(!row||policy.allowed(row.key)&&policy.allowed(row.command));
+   const available=(row,s)=>allowed(row)&&(row.speed===0?s.canPause||s.paused:!s.paused||s.canResume);
+   parent.appendChild(doc.createElement('hr'));
+   const b=button({text,children:true,flags:0,id:0},{key,allowed:allowed()});b.setAttribute('aria-haspopup','menu');b.dataset.portCommand='game-speed';
+   b.addEventListener('click',()=>{if(b.disabled||!allowed())return;const children=doc.createElement('div');children.setAttribute('role','menu');Object.assign(children.style,{display:'flex',flexDirection:'column',paddingLeft:'12px'});
+    const now=gameSpeed.state();
+    for(const row of speeds){const current=row.speed===0?now.paused:!now.paused&&now.rate===row.speed,item=button({text:(current?'✓ ':'')+row.text,flags:0,id:row.id},{key:row.key,allowed:available(row,now)});
+     item.setAttribute('role','menuitemradio');item.setAttribute('aria-checked',String(current));item.dataset.portCommand='game-speed';
+     item.addEventListener('click',()=>{if(item.disabled||!available(row,gameSpeed.state()))return;close();anchor.focus();gameSpeed.choose(row.speed);});children.appendChild(item);}
+    b.replaceWith(children);});
+   parent.appendChild(b);
+  }
   function importRow(parent,parentPath,anchor){
    const {id,text,parent:importParent}=BROWSER_IMPORT_PET_COMMAND,keys=browserImportPetKeys();
    if(typeof importPet!=='function'||parentPath!==importParent||keys.some(policy.hidden))return;
@@ -71,7 +91,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     }
     importRow(parent,parentPath,anchor);
    }
-   if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path);optionsRows(panel,path,anchor);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
+   if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
   }
   for(const [index,item]of resources.menuItems(handle).entries()){
    const row=state(item,'menu');if(row.hidden)continue;const b=button(item,row);b.setAttribute('aria-haspopup','menu');

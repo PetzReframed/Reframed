@@ -16,7 +16,7 @@ RUNTIME = """
 import {runMouseShiftFixture} from '/tests/native-mouse-shift-fixture.js';
 export async function createBrowserNativeApplication(){
  let result=null;
- return {initialize(){result=runMouseShiftFixture();return true;},start(){},stop(){},close:async()=>true,
+ return {initialize(){result=runMouseShiftFixture();return true;},start(){},stop(){},close:async()=>true,gameSpeed:{subscribe(){}},
  snapshot:()=>({state:result?'initialized':'prepared',fixture:result,worker:typeof document==='undefined'&&typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope})};
 }
 """
@@ -45,13 +45,16 @@ def main():
     if '/' not in name and (ROOT/'web'/name).is_file():
      body=(ROOT/'web'/name).read_bytes()
      if self.server.old_gate and name=='native-shift-sprite-update.js':
-      gate=b'table!==NATIVE_MOUSE_SPRITE_TABLES.root && '
-      assert body.count(gate)==1,'Expected precise canonical Mouse gate'
-      body=body.replace(gate,b'')
+      # A gate that does not know the Mouse root table (0x5b7124), as before the MouseSprite class was verified.
+      gate=b'if (!isNativeFrameActorTable(table)) fail('
+      assert body.count(gate)==1,'Expected precise canonical AlpoSprite gate'
+      body=body.replace(gate,b'if (table?.address===0x5b7124 || !isNativeFrameActorTable(table)) fail(')
     else:status,kind,body=404,'text/plain',b'No test resource'
    self.send_response(status);self.send_header('Content-Type',kind);self.send_header('Content-Length',str(len(body)))
    self.send_header('Cross-Origin-Opener-Policy','same-origin');self.send_header('Cross-Origin-Embedder-Policy','require-corp');self.end_headers();self.wfile.write(body)
- server=ThreadingHTTPServer(('127.0.0.1',0),Handler);server.old_gate=False
+ # The worker's cold module graph overflows the standard five-connection backlog.
+ class Server(ThreadingHTTPServer):request_queue_size=128
+ server=Server(('127.0.0.1',0),Handler);server.old_gate=False
  threading.Thread(target=server.serve_forever,daemon=True).start()
  try:
   with sync_playwright() as p:

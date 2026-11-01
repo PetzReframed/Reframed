@@ -112,6 +112,20 @@ test("one global tick and cursor pump precede all three reverse actor phases and
     "collisions", "collect", "publish", "resolve"]);
 });
 
+// Port addition: WM_MOUSEWHEEL keeps its delta for Case input (native-case-phases.js wheel).
+// A delta no Case input took (or kept as a partial notch) is dropped at the end of the update.
+test("a wheel delta no Case input keeps is dropped at the end of the update", () => {
+  const f = fixture(0);
+  f.world.nativeMouseWheelDelta = -360; f.runtime.update();
+  assert.equal(f.world.nativeMouseWheelDelta, 0);
+  f.world.nativeMouseWheelDelta = -40; f.world.nativeMouseWheelKept = true; f.runtime.update();
+  assert.equal(f.world.nativeMouseWheelDelta, -40, "a partial notch kept over the inventory stays");
+  assert.equal(f.world.nativeMouseWheelKept, false);
+  f.runtime.update(); assert.equal(f.world.nativeMouseWheelDelta, 0, "and is dropped once no Case keeps it");
+  f.shell.flag29 = 1; f.world.nativeMouseWheelDelta = 120; f.runtime.update();
+  assert.equal(f.world.nativeMouseWheelDelta, 120, "a paused update runs no input and drops nothing");
+});
+
 test("pause still positions the cursor, but does not touch time, queues, actors or reset", () => {
   const f = fixture();
   f.shell.flag29 = 1; f.shell.flag2c4 = 1;

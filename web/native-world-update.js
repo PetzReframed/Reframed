@@ -1,3 +1,5 @@
+import { isNativeFrameActorTable } from './native-world-frame-actor-drawing.js';
+import { setNativeAlpoHolder } from './native-toy-update-virtuals.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {createNativeEditorUpdate} from './native-editor-update.js';
@@ -22,7 +24,7 @@ import { createNativeWorldSceneOrder } from "./native-world-scene-order.js";
 import { createNativeWorldSceneChanges } from "./native-world-scene-changes.js";
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 import { createNativeAreaUpdate } from './native-area-update.js';
-import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots } from "./native-runtime-memory.js";
 import { NATIVE_UPDATE_INTERFACE_VTABLE } from "./native-update-interface-construction.js";
 import { nativeWorldFrameOutputVector, createNativeWorldFrameOutput } from './native-world-frame-output.js';
 import { createNativeWorldFramePublication } from './native-world-frame-publication.js';
@@ -150,26 +152,36 @@ export function createNativeWorldUpdate(shell, world) {
   function* updateScenePhaseTask(receiver, slot) {
     object(receiver, "scene receiver");
     if (![0, 4, 8].includes(slot)) fail("scene slot 0, 4 or 8");
-    if (byte(receiver, "flag8") === 0) return;
-    if (slot === 0 && read(receiver, "field10c") < 1) return;
-    if (slot === 8 && read(receiver, "field10c") !== 3) return;
-    if (read(receiver, "field114") === 0) return;
-    world.global66a678 = (read(world, "global66a678") + 1) | 0;
+    // read/byte with each name spelled at its access (one property cache per
+    // name instead of a computed name across every record shape).
+    if (integer(receiver.flag8, "flag8", 0, 255) === 0) return;
+    if (slot === 0 && integer(receiver.field10c, "field10c") < 1) return;
+    if (slot === 8 && integer(receiver.field10c, "field10c") !== 3) return;
+    if (integer(receiver.field114, "field114") === 0) return;
+    world.global66a678 = (integer(world.global66a678, "global66a678") + 1) | 0;
     // Native reloads the array every iteration, but captures the initial index.
     // There is no finally/depth restoration when a child throws.
-    for (let index = (read(receiver, "field114") - 1) | 0; index >= 0; index--) {
+    for (let index = (integer(receiver.field114, "field114") - 1) | 0; index >= 0; index--) {
       const allocation = receiver.field110;
-      const storage = nativeRuntimeMemoryFor(allocation)?.pointerWords(allocation) ?? allocation;
-      if (!Array.isArray(storage) || !(index in storage)) fail(`scene child ${index}`);
-      const sprite = pointer(storage[index], `scene child ${index}`);
+      // An in-range slot of a live base allocation reads through the heap's
+      // pointer slots: pointerWords(allocation)[index] is readPointer(allocation, index * 4).
+      const slots = nativeRuntimePointerSlots(allocation);
+      let child;
+      if (slots !== null && index < slots.count) child = slots.read(index * 4);
+      else {
+        const storage = nativeRuntimeMemoryFor(allocation)?.pointerWords(allocation) ?? allocation;
+        if (!Array.isArray(storage) || !(index in storage)) fail(`scene child ${index}`);
+        child = storage[index];
+      }
+      const sprite = pointer(child, `scene child ${index}`);
       if (sprite !== null) {
         const childReceiver = object(object(sprite.execution, "sprite.execution").field3430,
           "sprite.execution.field3430");
         yield* dispatchSceneTask(childReceiver, slot, sprite);
-        if (slot === 0 && read(receiver, "field10c") === 1) break;
+        if (slot === 0 && integer(receiver.field10c, "field10c") === 1) break;
       }
     }
-    world.global66a678 = (read(world, "global66a678") - 1) | 0;
+    world.global66a678 = (integer(world.global66a678, "global66a678") - 1) | 0;
   }
 
   const sceneLifecycle=(receiver,slot)=>world.dispatchWorldSceneLifecycle===undefined
@@ -248,7 +260,9 @@ export function createNativeWorldUpdate(shell, world) {
     if (byte(shell, "flag2da") !== 0 || byte(shell, "flag2d0") !== 0) return;
     const held = resource(world, "global66a088");
     if (held !== null) {
-      call("releaseWorldHeldSprite", held, 0, 0);
+      // +220 is SetHolder 4a86e0 in every AlpoSprite class (tests/test_native_held_sprite_drawing.py).
+      if (world.releaseWorldHeldSprite === undefined && isNativeFrameActorTable(held.execution?.field0)) setNativeAlpoHolder(held, world, 0, 0);
+      else call("releaseWorldHeldSprite", held, 0, 0);
       // The virtual may replace or clear the global; never release a snapshot.
       if (resource(world, "global66a088") !== null) {
         links.assign(reference(world, "global66a088"), null);
@@ -270,6 +284,10 @@ export function createNativeWorldUpdate(shell, world) {
     const voice = world.nativeVoiceRecognition;
     if (voice) voice.beginFrame(shell);
     yield* updateWorldTask();
+    // Port addition: a WM_MOUSEWHEEL delta no Case input kept this update is dropped, so a
+    // wheel turned where no Case runs never scrolls one later (native-case-phases.js wheel).
+    if (world.nativeMouseWheelKept) world.nativeMouseWheelKept = false;
+    else if (world.nativeMouseWheelDelta) world.nativeMouseWheelDelta = 0;
     if (voice) voice.endFrame();
     if (byte(shell, "flag2c4") !== 0) {
       shell.flag2c4 = 0;

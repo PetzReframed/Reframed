@@ -18,7 +18,9 @@ def main():
    elif re.fullmatch(r'/(web|tests)/[a-z0-9-]+\.(js|mjs)',path) and (ROOT/path[1:]).is_file():kind,body='text/javascript',(ROOT/path[1:]).read_bytes()
    else:status,kind,body=404,'text/plain',b'Unknown test resource'
    self.send_response(status);self.send_header('Content-Type',kind);self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
- server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
+ # The fixture's cold module graph overflows the standard five-connection backlog.
+ class Server(ThreadingHTTPServer):request_queue_size=128
+ server=Server(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  try:
   with sync_playwright() as p:
    browser=p.chromium.launch(channel='msedge',headless=True)

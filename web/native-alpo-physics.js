@@ -43,6 +43,12 @@ import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 // The predicates read only registries that never remove a table, so the set
 // is shared by every instance instead of rebuilt per call.
 const knownAlpoTables=new WeakSet();
+// Rectangle entries of actors other than an instance's first, and one DataView
+// per checked actor byte array (+27c speed): kept across instances, each entry
+// still validated on every use exactly as an instance's own was.
+const sharedRectangleViews=new WeakMap(),speedViews=new WeakMap();
+// 'field'+offset.toString(16), kept per offset: property spelling only.
+const fieldNames=new Map(),fieldName=offset=>{let name=fieldNames.get(offset);if(name===undefined){name='field'+offset.toString(16);if(fieldNames.size<256)fieldNames.set(offset,name);}return name;};
 // AlpoSprite::SpurtFromShelf4a9950..4a996e (ret 8): the receiver's vtable is read first, the int
 // speed and angle are stored as doubles at +3bd0/+3bd8, then that table's +2c0 DoDefaultPhysics(1)
 // runs through the caller's dispatch.
@@ -52,11 +58,11 @@ export function createNativeAlpoPhysics(world){
  // Actor/table loads and explicit virtual overrides remain live on every call.
  // Most instances live for one call and see one actor: its rectangle entry is
  // held here, and further actors' entries go to a WeakMap made on demand.
- let rectangleActor=null,rectangleView=null,rectangleViews=null;const rectangleFields=['field0','field4','field8','fieldc'];
- function actorRect(actor){const heap=nativeRuntimeMemoryFor(actor),backing=heap.bytes(actor),cached=actor===rectangleActor?rectangleView:rectangleViews?.get(actor);
+ let rectangleActor=null,rectangleView=null;const rectangleViews=sharedRectangleViews,rectangleFields=['field0','field4','field8','fieldc'];
+ function actorRect(actor){const heap=nativeRuntimeMemoryFor(actor),backing=heap.bytes(actor),cached=actor===rectangleActor?rectangleView:rectangleViews.get(actor);
   if(cached&&cached.heap===heap&&cached.backing.buffer===backing.buffer&&cached.backing.byteOffset===backing.byteOffset&&cached.backing.length===backing.length&&nativeHeapRecordHasDirectFields(cached.rect,rectangleFields,true))return cached.rect;
   const rect=createNativeHeapRecordViews(heap,actor).record(0x140,16),entry={heap,backing,rect};
-  if(rectangleActor===null||actor===rectangleActor){rectangleActor=actor;rectangleView=entry;}else(rectangleViews??=new WeakMap()).set(actor,entry);
+  if(rectangleActor===null||actor===rectangleActor){rectangleActor=actor;rectangleView=entry;}else rectangleViews.set(actor,entry);
   return rect;
  }
 
@@ -90,9 +96,9 @@ export function createNativeAlpoPhysics(world){
   if(slot===0x2bc&&isNativeAutoRollingBallTable(table))return createNativeAutoRollingBall(world,createNativeToyUpdateVirtuals(world)).doPhysics(actor,a=>area(world.global66a820,0xa4,a)); //module DoPhysics 10001ae0, base 4a9400
   if(inheritedAlpo(table)&&(table!==NATIVE_MOUSE_SPRITE_TABLES.root||slot!==0x2bc)){
    if(slot===0x28)return actorRect(actor);
-   if(slot===0x18c)return actor.execution['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)];
+   if(slot===0x18c){const at=Math.imul(args[0],4);return at===0?actor.execution.field3ac4:actor.execution[fieldName(0x3ac4+at)];}
    if(slot===0x30)return child(actor,table,0x28);
-   if(slot===0x27c){const own=nativeFamilyRoomToyModuleSpeed(table);if(own!==undefined)return own;const b=nativeRuntimeMemoryFor(actor).bytes(actor);return new DataView(b.buffer,b.byteOffset,b.length).getFloat64(0x3bd0,true);} //420b50; butterfly, bubble and Red Toy Car module GetSpeed constants
+   if(slot===0x27c){const own=nativeFamilyRoomToyModuleSpeed(table);if(own!==undefined)return own;const b=nativeRuntimeMemoryFor(actor).bytes(actor);let d=speedViews.get(b);if(d===undefined){d=new DataView(b.buffer,b.byteOffset,b.length);speedViews.set(b,d);}return d.getFloat64(0x3bd0,true);} //420b50; butterfly, bubble and Red Toy Car module GetSpeed constants
    if(slot===0x2c0)return run(actor,...args);if(slot===0x2bc)return area(world.global66a820,0xa4,actor);
    if(slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args);
    if(slot===0x1b4)return order(actor,...args);

@@ -1,3 +1,19 @@
 {
-    "python.terminal.useEnvFile": true
+    "python.terminal.useEnvFile": true,
+    "python.analysis.exclude": [
+        "**/local/**",
+        "**/assets/**",
+        "**/.venv/**",
+        "**/node_modules/**",
+        "**/__pycache__/**"
+    ],
+    "files.watcherExclude": {
+        "**/local/**": true,
+        "**/assets/**": true,
+        "**/.venv/**": true
+    },
+    "search.exclude": {
+        "**/local/**": true,
+        "**/assets/**": true
+    }
 }

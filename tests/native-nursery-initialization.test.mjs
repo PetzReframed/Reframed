@@ -10,3 +10,22 @@ test('Nursery unknown captured table remains an explicit boundary',()=>{const f=
 test('Nursery pending ledge failure unwinds only its allocation and preserves first published ledge',()=>{for(const failAt of[1,2]){const f=fixture(),area=f.construct(f.world.allocateNativePetConstruction(0xc84)),allocate=f.world.allocateNativePetConstruction,state={};let ones=0;f.world.initializeNativeNurseryDownloadArea=()=>{};f.world.getRawMemoryErrorState=()=>state;f.world.reportRawMemoryDiagnostic=()=>{};f.world.allocateNativePetConstruction=n=>n===1&&++ones===failAt?null:allocate(n);const before=f.heap.diagnostics().heapAllocations;assert.throws(()=>f.api.initialize(area),e=>e.nativeCode===1);assert.equal(area.field65c,failAt-1);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.heap.diagnostics().heapAllocations,before+(failAt===2?2:0));}});
 test('Nursery vector capacity published before allocation and count reloaded after allocation',()=>{const f=fixture(),area=f.construct(f.world.allocateNativePetConstruction(0xc84)),allocate=f.world.allocateNativePetConstruction;f.world.initializeNativeNurseryDownloadArea=()=>{};const observed=[];f.world.allocateNativePetConstruction=function(n){if(n===4||n===8)observed.push([n,area.field65c,area.field660]);return allocate(n);};f.api.initialize(area);assert.deepEqual(observed,[[4,0,1],[8,1,2]]);});
 test('first reserve reloads allocator while ledges and second reserve retain captured allocator',()=>{const f=fixture(),area=f.construct(f.world.allocateNativePetConstruction(0xc84)),allocate=f.world.allocateNativePetConstruction,seen=[];f.world.initializeNativeNurseryDownloadArea=()=>{};const replacement=n=>{seen.push(['new',n]);return allocate(n);};f.world.allocateNativePetConstruction=n=>{seen.push(['old',n]);if(n===48)f.world.allocateNativePetConstruction=replacement;return allocate(n);};f.api.initialize(area);assert.deepEqual(seen,[['old',48],['new',1],['new',4],['old',48],['new',1],['old',8]]);});
+// Area::GetLedgeList 4ae420 over the Nursery's two ledges (Ledge 4ae... ctor with flag28 0, flag29 1):
+// the stored pointers must resolve to the constructed ledge records, so the flag29 pass
+// lists both and the includeAll pass (physics release 4a8bb0) links its temporary SmartPtr.
+test('Nursery ledges resolve to their ledge records for GetLedgeList with and without includeAll',async()=>{
+ const {createNativeAlpoPhysicsArea}=await import('../web/native-alpo-physics-area.js'),{createNativeHeapRecordViews}=await import('../web/native-actor-storage.js');
+ const f=fixture(),area=f.construct(f.world.allocateNativePetConstruction(0xc84));f.world.initializeNativeNurseryDownloadArea=()=>{};f.world.getNativeAlpoPhysicsAreaStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);f.api.initialize(area);
+ const ledges=[0,1].map(i=>f.heap.readPointer(area.field658,i*4));
+ for(const ledge of ledges){assert.ok(!(ledge instanceof Uint8Array),'a ledge resolves to its record, not its raw bytes');assert.equal(ledge.field4,ledge);assert.equal(ledge.field8,ledge);assert.equal(ledge.flag28,0);assert.equal(ledge.flag29,1);}
+ const physics=createNativeAlpoPhysicsArea(f.world);
+ for(const includeAll of[0,1]){
+  const raw=f.world.allocateNativePetConstruction(12),views=createNativeHeapRecordViews(f.heap,raw);views.pointers.add(0);const vector=views.record(0,12);vector.field0=f.world.allocateNativePetConstruction(1);vector.field4=0;vector.field8=0;
+  physics.ledges(area,vector,0,includeAll);assert.equal(vector.field4,2);
+  const rows=Array.from({length:2},(_,i)=>{const v=createNativeHeapRecordViews(f.heap,vector.field0);for(const o of[0,4,8,12])v.pointers.add(i*16+o);return v.record(i*16,16);});
+  assert.deepEqual(rows.map(r=>r.fieldc),ledges);
+  for(const r of rows)physics.destroy(r);for(let i=0;i<2;i++)assert.equal(ledges[i].field4,ledges[i]);
+  f.world.freeNativePetConstruction(vector.field0);f.world.freeNativePetConstruction(raw);
+ }
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});

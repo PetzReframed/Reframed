@@ -50,12 +50,14 @@ CELLS = r"""async R=>{const{nativeLoadInfoRows}=await import('/native-breed-load
 OLD_ROW = r"""async R=>{const{nativeLoadInfoRows}=await import('/native-breed-load-info.js'),{createNativeCaseHostAdd}=await import('/native-case-host-add.js'),{createNativeActorStorage}=await import('/native-actor-storage.js');
  const{world:w,heap:h}=R.owners,v=w.global66ab54,actor=createNativeActorStorage(h,h.owner(v),'alpo'),rows=nativeLoadInfoRows(w.global66a348),text=x=>String.fromCharCode(...x).split('\0')[0].toLowerCase();
  for(let i=0;i<(w.global66a34c|0);i++){const r=rows[i];if(r.field308===0&&text(r.field202).endsWith('\\hermit crab.toy')){createNativeCaseHostAdd(w).addLoadInfo(actor,r);return true;}}return false;}"""
-# Pixels of a cell that differ (any channel by more than 24) from the same position in the
-# empty Hermit Crab cell: the shelves repeat, so an empty cell differs in almost none.
-COMPARE = r"""async([b64,ref])=>{const load=async s=>{const bmp=await createImageBitmap(new Blob([Uint8Array.from(atob(s),ch=>ch.charCodeAt(0))],{type:'image/png'})),c=new OffscreenCanvas(bmp.width,bmp.height),x=c.getContext('2d');x.drawImage(bmp,0,0);return x.getImageData(0,0,bmp.width,bmp.height);};
- const a=await load(b64);if(!ref)return{width:a.width,height:a.height,diff:null};const b=await load(ref);let diff=0;const w=Math.min(a.width,b.width),h=Math.min(a.height,b.height);
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*a.width+x)*4,j=(y*b.width+x)*4;if(Math.max(Math.abs(a.data[i]-b.data[j]),Math.abs(a.data[i+1]-b.data[j+1]),Math.abs(a.data[i+2]-b.data[j+2]))>24)diff++;}
- return{width:a.width,height:a.height,diff};}"""
+# Drawn pixels of a Case cell: the shelf background is made of horizontal bands, so within each
+# pixel row (3-pixel side margins left out for the shelf walls) a pixel more than 24 away in
+# any channel from the row's median colour belongs to a picture. An empty cell gives 0.
+DRAWN = r"""async b64=>{const bmp=await createImageBitmap(new Blob([Uint8Array.from(atob(b64),ch=>ch.charCodeAt(0))],{type:'image/png'})),c=new OffscreenCanvas(bmp.width,bmp.height),x=c.getContext('2d');x.drawImage(bmp,0,0);
+ const{data:d,width:w,height:h}=x.getImageData(0,0,bmp.width,bmp.height);let drawn=0;
+ for(let y=0;y<h;y++){const row=[];for(let i=3;i<w-3;i++)row.push((y*w+i)*4);const med=[0,1,2].map(k=>row.map(o=>d[o+k]).sort((a,b)=>a-b)[row.length>>1]);
+  for(const o of row)if(Math.max(Math.abs(d[o]-med[0]),Math.abs(d[o+1]-med[1]),Math.abs(d[o+2]-med[2]))>24)drawn++;}
+ return{width:w,height:h,drawn};}"""
 
 
 def run(browser, origin, runtime):
@@ -94,6 +96,10 @@ def run(browser, origin, runtime):
         def toys(name):
             return [t for t in state()['toys'] if t['module'] == f'Toyz/{name}.toy']
 
+        def shot(cell):
+            t = state()['transform']; l, top, r, b = cell
+            return page.screenshot(clip={'x': t['left'] + l * t['sx'], 'y': t['top'] + top * t['sy'], 'width': (r - l) * t['sx'], 'height': (b - top) * t['sy']})
+
         def out_of_case(name, x, y):
             before = {t['token'] for t in toys(name)}
             row = case_row(name + '.toy'); move(row['x'], row['y']); page.mouse.down(); wait(3)
@@ -108,26 +114,35 @@ def run(browser, origin, runtime):
             # Pick the toy up from the room and release it over the open inventory grid.
             live = [t for t in state()['toys'] if t['token'] == token]
             assert live and live[0]['inArea'], live
-            for _ in range(5):
+            for _ in range(10):
+                # A walking crab cannot be grabbed; the cursor on it sends it into its shell first.
                 move(*centre(live[0]['rect']), 4); page.mouse.down(); wait(2)
                 live = [t for t in state()['toys'] if t['token'] == token]
                 if live and live[0]['held']:
                     break
-                page.mouse.up(); wait(2)
+                page.mouse.up(); wait(6)
+                live = [t for t in state()['toys'] if t['token'] == token]
             assert live and live[0]['held'], live
             grid = state()['case']['grid']
             move(*centre(grid), 12); wait(2); page.mouse.up(); wait(15)
             return [t for t in state()['toys'] if t['token'] == token]
 
-        def pixels(name, ref, tag):
+        def pixels(name, tag):
             # Scroll the row into view, let any take-out blank timer run out, then read the cell.
             case_row(name + '.toy'); wait(30)
             cell = next(c for c in native(page, CELLS) if c['name'] == name + '.toy')
-            t = state()['transform']; l, top, r, b = cell['cell']
-            png = page.screenshot(clip={'x': t['left'] + l * t['sx'], 'y': t['top'] + top * t['sy'], 'width': (r - l) * t['sx'], 'height': (b - top) * t['sy']})
+            png = shot(cell['cell'])
             (OUT / f'{runtime}-{tag}-{name.replace(" ", "-")}.png').write_bytes(png)
-            b64 = base64.b64encode(png).decode()
-            return {**cell, **page.evaluate(COMPARE, [b64, ref]), 'png': b64}
+            return {**cell, **page.evaluate(DRAWN, base64.b64encode(png).decode())}
+
+        def round_trip(name, x, y, tag):
+            # Out onto the floor, back onto the Case: a shell goes in and its row shows its picture.
+            token = out_of_case(name, x, y)
+            after = onto_case(token)
+            assert not any(t['inArea'] for t in after), {'name': name, 'after': after}
+            cell = pixels(name, tag); progress('shell', tag=tag, name=name, cell=cell)
+            assert cell['frames'] > 0 and cell['drawn'] >= 30, (name, cell)
+            return cell
 
         # The Beach, with its crab draw accepted and a White Shell as its third toy.
         def go(destination):
@@ -135,16 +150,22 @@ def run(browser, origin, runtime):
             travel(page, poll, tick, 'global66aacc' if current == 'Adoption Center' else 'global66ab54', 0x3c90 if current == 'Adoption Center' else 0x3ca4, destination)
         covered = lambda a, b: b[0] <= centre(a)[0] < b[2] and b[1] <= centre(a)[1] < b[3]
         for visit in range(4):
-            # Toys land at random points; one whose centre is under the open Case cannot be picked up, so visit again.
+            # Toys land at random points; a shell whose centre is under the open Case cannot be picked up, so visit again.
             if visit:
                 go('Family Room')
             native(page, "R=>{R.owners.world.acceptNativeBeachCrabDraw=true;R.owners.world.forceNativeBeachThemedToy='White Shell';return true;}")
             go('Beach')
             native(page, "R=>{delete R.owners.world.acceptNativeBeachCrabDraw;delete R.owners.world.forceNativeBeachThemedToy;return true;}")
             wait(20); s = state()
-            if not any(covered(t['rect'], s['case']['rect']) for t in s['toys']):
+            if not any(covered(t['rect'], s['case']['rect']) for t in s['toys'] if t['module'] != f'Toyz/{CRAB}.toy'):
                 break
         result['beachVisits'] = visit + 1
+        # A crab under the Case walks out once its 300..2299-tick rest ends.
+        for _ in range(200):
+            crabs = [t for t in s['toys'] if t['token'] == s['beachCrab']]
+            if not crabs or not covered(crabs[0]['rect'], s['case']['rect']):
+                break
+            wait(25); s = state()
         assert s['case']['open'] == 1, s['case']
         rows0 = s['case']['rows']; crab = s['beachCrab']; shell = [t for t in s['toys'] if t['module'] == 'Toyz/White Shell.toy']
         assert crab and any(t['token'] == crab and t['inArea'] for t in s['toys']), s
@@ -174,27 +195,20 @@ def run(browser, origin, runtime):
         assert CRAB + '.toy' not in rows1, 'Unlock supported toys must not list the Hermit Crab'
 
         # A crab row from a save made before the fix: it still comes out, but cannot go back in.
-        # Its cell stays empty (its row strip has no frames) and is the empty-cell reference.
+        # Its cell shows nothing: its row strip has no frames.
         assert native(page, OLD_ROW)
         rows2 = state()['case']['rows']; assert rows2[-1] == CRAB + '.toy', rows2
         token = out_of_case(CRAB, 700, 600)
         after = onto_case(token)
         assert after and after[0]['inArea'] and not after[0]['held'], after
         assert state()['case']['rows'] == rows2, state()['case']['rows']
-        empty = pixels(CRAB, None, 'before-reload'); ref = empty.pop('png'); assert empty['frames'] == 0, empty
+        empty = pixels(CRAB, 'before-reload'); assert empty['frames'] == 0 and empty['drawn'] < 10, empty
         result['oldRowCrab'] = empty
         progress('old-row-crab-refused', cell=empty)
         page.screenshot(path=str(OUT / f'{runtime}-case.png'))
 
         # Each shell comes out, goes back in, and its row shows its picture.
-        result['shells'] = {}
-        for i, name in enumerate(SHELLS):
-            token = out_of_case(name, 300 + i * 120, 560)
-            after = onto_case(token)
-            assert not any(t['inArea'] for t in after), {'name': name, 'after': after}
-            cell = pixels(name, ref, 'before-reload'); cell.pop('png'); result['shells'][name] = cell
-            progress('shell', name=name, cell=cell)
-            assert cell['frames'] > 0 and cell['diff'] >= 40, (name, cell)
+        result['shells'] = {name: round_trip(name, 300 + i * 120, 560, 'before-reload') for i, name in enumerate(SHELLS)}
         assert state()['case']['rows'].count('White Shell.toy') == 1 and state()['case']['rows'] == rows2
         page.screenshot(path=str(OUT / f'{runtime}-case-shells.png'))
 
@@ -213,14 +227,12 @@ def run(browser, origin, runtime):
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}", timeout=600)
         rows3 = state()['case']['rows']
         assert all(n + '.toy' in rows3 for n in SHELLS) and CRAB + '.toy' in rows3, rows3
-        result['reload'] = {}
-        for i, name in enumerate(SHELLS):
-            cell = pixels(name, ref, 'after-reload'); cell.pop('png'); assert cell['frames'] > 0 and cell['diff'] >= 40, (name, cell)
-            result['reload'][name] = cell
-        cell = pixels(CRAB, ref, 'after-reload'); cell.pop('png'); assert cell['frames'] == 0, cell
-        result['reload'][CRAB] = cell
-        result['reload']['out'] = out_of_case('Green Shell', 360, 560)
-        result['reload']['crab'] = out_of_case(CRAB, 700, 600)
+        result['reloadArea'] = native(page, AREA)
+        if result['reloadArea'] != 'Family Room':
+            go('Family Room')  # away from the Beach's walking crabs, which can cover the Case's scroll knob
+        result['reload'] = {name: round_trip(name, 300 + i * 120, 560, 'after-reload') for i, name in enumerate(SHELLS)}
+        empty = pixels(CRAB, 'after-reload'); assert empty['frames'] == 0 and empty['drawn'] < 10, empty
+        result['reload'][CRAB] = {'cell': empty, 'out': out_of_case(CRAB, 700, 600)}
         page.screenshot(path=str(OUT / f'{runtime}-after-reload.png'))
         wait(20); assert not errors, errors
         print(json.dumps({'stage': 'case-shells-crab-accepted', 'result': result}), flush=True)

@@ -20,9 +20,10 @@
 // frames that showed something new, a published frame or a new in-between
 // phase (the FPS / TPS overlay reads it; one increment per such frame).
 import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from './browser-frame-motion.js';
+import {browserFramePhaseRate} from './browser-game-speed.js';
 export function createBrowserFramePresenter(view){
  if(typeof view?.requestAnimationFrame!=='function'||typeof view.cancelAnimationFrame!=='function')throw TypeError('Frame presenter requires requestAnimationFrame.');
- const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60,frames=0;
+ const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60,frames=0,selected=60,speed=1;
  const counts={published:0,presented:0,skipped:0},intervals=[],shownAt=new Map(),marked=new Set(),waiters=[];
  function published(key,unshown){
   if(marked.has(key))return;
@@ -73,7 +74,9 @@ export function createBrowserFramePresenter(view){
    schedule();
   },
   submitPoses(visible,poses){const m=motions.get(visible);if(m&&m.frame===poses.frame){m.poses=poses;schedule();}},
-  setFrameRate(value){browserFramePhases(value);fps=value;},
+  setFrameRate(value){browserFramePhases(value);selected=value;fps=browserFramePhaseRate(selected,speed);},
+  // Options > Game Speed: updates arrive 2 or 3 times as often, so fewer phases fit between them.
+  setGameSpeed(value){speed=value;fps=browserFramePhaseRate(selected,speed);},
   pending:()=>pending.size+submitted.size+motions.size,
   stats:()=>({...counts,intervals:intervals.slice()}),
   frames:()=>frames,

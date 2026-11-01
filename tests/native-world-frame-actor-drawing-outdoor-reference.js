@@ -27,6 +27,7 @@ import {isNativeToyDrawingTable,createNativeToyDrawing} from '../web/native-toy-
 import {nativeAdoptionBackgroundKind} from '../web/native-adoption-background-construction.js';
 import {createNativeAdoptionBackgroundDrawing} from '../web/native-adoption-background-drawing.js';
 import { createNativePetDrawing } from '../web/native-pet-drawing.js';
+import { isNativeBreedVtable } from '../web/native-breed-startup-values.js';
 import { nativeRuntimeMemoryFor } from '../web/native-runtime-memory.js';
 import { createNativeHeapRecordViews } from '../web/native-actor-storage.js';
 import {createNativeKitchenCabinet,isNativeKitchenCabinetTable} from '../web/native-kitchen-cabinet.js';
@@ -40,6 +41,17 @@ const nil = value => value === null || value === 0;
 const empty = r => r.field0 === 0 && r.field8 === 0 && r.field4 === 0 && r.fieldc === 0;
 const copy = (a, b) => { a.field0 = b.field0; a.field8 = b.field8; a.field4 = b.field4; a.fieldc = b.fieldc; };
 const equal = (a, b) => a.field0 === b.field0 && a.field4 === b.field4 && a.field8 === b.field8 && a.fieldc === b.fieldc;
+// The +74/+50 drawing owner of each verified sprite table; Pet drawing takes the rest.
+export const nativeFrameActorDrawingFactory = table => nativeEditorOutlineKind(table)?createNativeEditorObjects:isNativeFootprintTable(table)?createNativeFootprint:table===NATIVE_HART_TABLES.root?createNativeHartDrawing:table===NATIVE_BANNER_SPRITE_TABLES.root?createNativeBannerDrawing:isNativeCaseTable(table)?createNativeCaseDrawing:isNativeLairTable(table)?createNativeLairPhases:nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)?createNativeFamilyRoomToyPhases:nativeFamilyRoomBackgroundKind(table)?createNativeFamilyRoomBackgroundPhases:nativeAdoptionBackgroundKind(table)?createNativeAdoptionBackgroundDrawing:isNativeAdoptionSpriteTable(table)?createNativeAdoptionSpriteDrawing:table===NATIVE_DOOR_TABLES.root?createNativeAdoptionDoorDrawing:table===NATIVE_CURSOR_TABLES.root?createNativeCursorDrawing:nativeWeatherParticleKind(table)?createNativeWeatherParticleDrawing:isNativeKitchenCabinetTable(table)?createNativeKitchenCabinet:nativeKitchenPropKind(table)?createNativeKitchenPropPhases:isNativeToyDrawingTable(table)?createNativeToyDrawing:null;
+// A verified sprite table (one drawn here, or a pet's), cached per table. Every AlpoSprite class holds
+// DrawStacked 48d230 at +70 and the same +10c/+28/+3c/+44/+48 bodies (tests/test_native_held_sprite_drawing.py).
+const verified = new WeakMap();
+export const isNativeFrameActorTable = table => {
+  if (table === null || typeof table !== 'object') return false;
+  let value = verified.get(table);
+  if (value === undefined) { value = nativeFrameActorDrawingFactory(table) !== null || isNativeBreedVtable(table) || [0x5b7e28, 0x5b88c0, 0x5b92d8].includes(table.address); verified.set(table, value); }
+  return value;
+};
 export function createNativeWorldFrameActorDrawing(world) {
   const fail = name => { throw new Error(`Native world actor drawing requires ${name}.`); };
   const call = (name, ...args) => {
@@ -53,7 +65,7 @@ export function createNativeWorldFrameActorDrawing(world) {
     return views.record(offset, length);
   }
   const virtual = (receiver, table, slot, ...args) => world.invokeNativeFramePublicationVirtual === undefined && (slot === 0x74 || slot === 0x50)
-    ? (nativeEditorOutlineKind(table)?createNativeEditorObjects(world):isNativeFootprintTable(table)?createNativeFootprint(world):table===NATIVE_HART_TABLES.root?createNativeHartDrawing(world):table===NATIVE_BANNER_SPRITE_TABLES.root?createNativeBannerDrawing(world):isNativeCaseTable(table)?createNativeCaseDrawing(world):isNativeLairTable(table)?createNativeLairPhases(world):nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)?createNativeFamilyRoomToyPhases(world):nativeFamilyRoomBackgroundKind(table)?createNativeFamilyRoomBackgroundPhases(world):nativeAdoptionBackgroundKind(table)?createNativeAdoptionBackgroundDrawing(world):isNativeAdoptionSpriteTable(table)?createNativeAdoptionSpriteDrawing(world):table===NATIVE_DOOR_TABLES.root?createNativeAdoptionDoorDrawing(world):table===NATIVE_CURSOR_TABLES.root?createNativeCursorDrawing(world):nativeWeatherParticleKind(table)?createNativeWeatherParticleDrawing(world):isNativeKitchenCabinetTable(table)?createNativeKitchenCabinet(world):nativeKitchenPropKind(table)?createNativeKitchenPropPhases(world):isNativeToyDrawingTable(table)?createNativeToyDrawing(world):createNativePetDrawing(world)).invoke(receiver, table, slot, ...args)
+    ? (nativeFrameActorDrawingFactory(table) ?? createNativePetDrawing)(world).invoke(receiver, table, slot, ...args)
     : call('invokeNativeFramePublicationVirtual', receiver, table, slot, ...args);
   function count(region) {
     const delegate = region.field2c;

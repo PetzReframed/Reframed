@@ -11,7 +11,7 @@ import logging
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from petz.runtime_config import INTRO_WELCOME_PATH, load_intro_welcome, load_runtime_config
+from petz.runtime_config import load_runtime_config
 from petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from petz.audio import AUDIO_ROOT, SoundLibrary
 from petz.import_assets import ASSET_ROOT, load_project_assets
@@ -64,6 +64,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-cheat-options.js": ("browser-cheat-options.js", "text/javascript; charset=utf-8"),
           "/browser-cheat-inventory.js": ("browser-cheat-inventory.js", "text/javascript; charset=utf-8"),
           "/browser-cheat-pets.js": ("browser-cheat-pets.js", "text/javascript; charset=utf-8"),
+          "/browser-cheat-panel.js": ("browser-cheat-panel.js", "text/javascript; charset=utf-8"),
           "/browser-game-reset.js": ("browser-game-reset.js", "text/javascript; charset=utf-8"),
           "/browser-options-panels.js": ("browser-options-panels.js", "text/javascript; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -732,6 +733,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/tests/browser-interaction-persistence-fixture.js": ("../tests/browser-interaction-persistence-fixture.js", "text/javascript; charset=utf-8"),
           "/browser-native-popup-platform.js": ("browser-native-popup-platform.js", "text/javascript; charset=utf-8"),
           "/browser-native-popup-look.js": ("browser-native-popup-look.js", "text/javascript; charset=utf-8"),
+          "/browser-case-search.js": ("browser-case-search.js", "text/javascript; charset=utf-8"),
           "/browser-uuid-platform.js": ("browser-uuid-platform.js", "text/javascript; charset=utf-8"),
           "/native-world-cursor.js": ("native-world-cursor.js", "text/javascript; charset=utf-8"),
           "/native-world-scene-changes.js": ("native-world-scene-changes.js", "text/javascript; charset=utf-8"),
@@ -1168,6 +1170,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-surface-platform.js": ("browser-surface-platform.js", "text/javascript; charset=utf-8"),
           "/browser-frame-presenter.js": ("browser-frame-presenter.js", "text/javascript; charset=utf-8"),
           "/browser-frame-rate-setting.js": ("browser-frame-rate-setting.js", "text/javascript; charset=utf-8"),
+          "/browser-game-speed.js": ("browser-game-speed.js", "text/javascript; charset=utf-8"),
           "/browser-rate-overlay.js": ("browser-rate-overlay.js", "text/javascript; charset=utf-8"),
           "/browser-general-options-extension.js": ("browser-general-options-extension.js", "text/javascript; charset=utf-8"),
           "/native-palette-spans.js": ("native-palette-spans.js", "text/javascript; charset=utf-8"),
@@ -1300,6 +1303,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-intro-bitmap.js": ("native-intro-bitmap.js", "text/javascript; charset=utf-8"),
           "/native-intro-dib-bitmap.js": ("native-intro-dib-bitmap.js", "text/javascript; charset=utf-8"),
           "/browser-intro-dialog-platform.js": ("browser-intro-dialog-platform.js", "text/javascript; charset=utf-8"),
+          "/browser-intro-pages.js": ("browser-intro-pages.js", "text/javascript; charset=utf-8"),
           "/browser-classic-dialog-style.js": ("browser-classic-dialog-style.js", "text/javascript; charset=utf-8"),
           "/native-dialog-template.js": ("native-dialog-template.js", "text/javascript; charset=utf-8"),
           "/native-application-intro-sequence.js": ("native-application-intro-sequence.js", "text/javascript; charset=utf-8"),
@@ -1724,8 +1728,8 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                 texture_root: Path = TEXTURE_ROOT, pet_sample_root: Path = PET_SAMPLE_ROOT,
                 font_packet_path: Path = ASSET_ROOT / "native-fonts.json",
                 application_bundle_root: Path | None = None, runtime_config: dict | None = None,
-                intro_welcome_path: Path = INTRO_WELCOME_PATH,
-                voice_root: Path = VOICE_ROOT, web_root: Path = WEB_ROOT) -> type[BaseHTTPRequestHandler]:
+                voice_root: Path = VOICE_ROOT, web_root: Path = WEB_ROOT,
+                content_images: Path = WEB_ROOT / "content" / "images") -> type[BaseHTTPRequestHandler]:
     # web_root serves the STATIC game modules: web/ (checked source, the default
     # here and in tests) or the release build of tools/build_release.py.
     application_bundle_root = application_bundle_root or font_packet_path.parent / "native-application"
@@ -1854,11 +1858,18 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
             parsed = urlsplit(self.path)
             try:
                 if parsed.path == "/api/runtime-config":
-                    self.send_json(200, {**runtime_config, "introWelcome": load_intro_welcome(intro_welcome_path)})
+                    self.send_json(200, runtime_config)
                 elif parsed.path == "/" and {("runtime", "prototype"), ("view", "workbench")} & {
                         (key, value) for key, values in parse_qs(parsed.query).items() for value in values}:
                     # The game page has no prototype or workbench mode.
                     self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+                elif image := re.fullmatch(r"/content/images/([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(png|jpe?g|gif))", parsed.path, re.I):
+                    # Port addition: pictures of the editable Intro pages (web/content/intro-page-<n>.md).
+                    images = Path(content_images).resolve(); path = (images / image.group(1)).resolve()
+                    if not path.is_relative_to(images) or not path.is_file():
+                        self.send_json(404, {"error": "Image not found"})
+                        return
+                    self.send_data(200, path.read_bytes(), {"png": "image/png", "gif": "image/gif"}.get(image.group(2).lower(), "image/jpeg"))
                 elif re.fullmatch(r"/content/[a-z0-9]+(?:-[a-z0-9]+)*\.md", parsed.path):
                     content_root = (WEB_ROOT / "content").resolve()
                     path = (content_root / parsed.path.rsplit("/", 1)[-1]).resolve()

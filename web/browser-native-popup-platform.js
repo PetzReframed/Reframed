@@ -17,7 +17,7 @@
 // goto.<label> or command.<id>. A hidden row is only left out of the DOM: the
 // native menu, its rows and every command ID are unchanged. One separator goes
 // with each group that hiding empties, so no separator is orphaned, and with
-// nothing hidden every original separator stays.
+// nothing hidden every original separator stays (Go To draws a run of them as one).
 import {createUiAvailability,menuControlKey} from './ui-availability.js';
 import {createBrowserNativePopupLook} from './browser-native-popup-look.js';
 // WinMenu::EndMenu 407ee0 ends with SendMessageA(owner,WM_COMMAND row) or (861,
@@ -49,6 +49,20 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   send(entry.hwnd,0x11f,0xffff0000,0);
   if(entry.exitLoop)send(entry.hwnd,0x212,1,0);
   if(row){if(typeof world.postMessageA!=='function')throw Error('Browser native popup requires postMessageA.');world.postMessageA(entry.hwnd,0x111,row.id,0);}
+ }
+ // Port presentation override (owner request): Fantasy Castle and Haunted Mansion
+ // have LoadInfo flags 0x1 (RCDATA 1003 +0x48, no travel bit 0x40), so 408db0
+ // inserts them with the home scenes after Adoption Center. The browser shows them
+ // in the travel group after the first separator, before the first row there whose
+ // label sorts after theirs (that group is in catalog order, alphabetical). Only the
+ // DOM order changes: the native menu, positions (index), command IDs, states and
+ // goto.* keys are unchanged, and hiding applies to the reordered rows.
+ const TRAVEL_GROUP=new Set(['goto.fantasy_castle','goto.haunted_mansion']);
+ function gotoOrder(items){
+  const order=items.map((row,index)=>({row,index})),first=order.findIndex(e=>e.row.type&0x800);if(first<0)return order;
+  const moved=order.slice(0,first).filter(e=>TRAVEL_GROUP.has(menuControlKey('goto',e.row.text))),rest=order.filter(e=>!moved.includes(e)),key=e=>label(e.row.text).toLowerCase();
+  for(const e of moved){let at=rest.findIndex(x=>x.row.type&0x800)+1;while(at<rest.length&&!(rest[at].row.type&0x800)&&key(rest[at])<key(e))at++;rest.splice(at,0,e);}
+  return rest;
  }
  // kind 'custom' is the 407cc0 window (thick frame), 'track' a Windows popup menu.
  function panelAt(x,y,kind){return look.panel(kind,container,x,y);}
@@ -90,8 +104,10 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   const entry={track:true,panel,hwnd,outside,key,exitLoop};active=entry;let shown=0;
   function fill(parent,items,path){
    let separators=0,emptied=0,groupHidden=false,groupShown=false;
-   const separate=()=>{for(let n=separators-emptied;n>0;n--)parent.appendChild(look.separator());separators=emptied=0;};
-   items.forEach((row,index)=>{
+   // Port presentation override (owner request): the Go To popup shows each run of
+   // consecutive separators (two after the travel group in 408db0's menu) as one line.
+   const separate=()=>{for(let n=path==='goto'?Math.min(1,separators-emptied):separators-emptied;n>0;n--)parent.appendChild(look.separator());separators=emptied=0;};
+   (path==='goto'?gotoOrder(items):items.map((row,index)=>({row,index}))).forEach(({row,index})=>{
     if(row.type&0x800){if(groupHidden&&!groupShown)emptied++;separators++;groupHidden=groupShown=false;return;}
     const control=path&&menuControlKey(path,row.text),command='command.'+row.id;
     if(path&&(policy.hidden(control)||(!row.children&&policy.hidden(command)))){groupHidden=true;return;}

@@ -91,7 +91,7 @@ test('every Sprite_Cloc table routes +3c and +40 to its own or inherited hold bo
   const hold=()=>{const p=virtual(a,table,0x3c,{});return[p.x,p.y];};
   assert.deepEqual(hold(),[138,100],container); //4a8180: draw point plus GetHoldMagic (128,90) less the frame centre
   virtual(a,table,0x40,{},300,200);
-  if(own.includes(container))assert.throws(()=>createNativeLightFrameHost(world).invoke(a,table,0x40,{},300,200),/invokeUnknownNativeLightFrameVirtual/,'the inherited body never replaces a module +40');
+  if(own.includes(container)){Object.assign(s,{field140:10,field144:10,field148:50,field14c:70});createNativeLightFrameHost(world).invoke(a,table,0x40,{},300,200);} //a carried light or feeder (+10c) reaches the module +40 too, never the inherited body
   if(own.includes(container))assert.deepEqual([(s.field140+s.field148)>>1,(s.field144+s.field14c)>>1],[300,200],container);else assert.deepEqual(hold(),[300,200],container);
  }
 });
