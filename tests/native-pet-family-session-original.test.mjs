@@ -79,11 +79,12 @@ a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_pa
  assert.equal(outcome?.failure,null,'no native boundary is reached during the family window');
  // Later launches: each new-day launch ages every registry row (+3 while 12 or less,
  // then +6; 4d93d0 normalization), and the mother's first updates run 4d1590,
- // whose age>=12 branch makes a child independent and posts 0x864.
+ // whose age>=12 branch makes a child independent and posts 0x864. The litter is the
+ // native pregnancy's offspring count (3 for the pinned 2026-11-01 pets, 2 before).
  assert.ok(family,'the mother save carries the litter');const history=[];let independentChildren=[];
  for(let day=1;day<=launches;day++){const next=await relaunchFamily(context,family,resources,day);history.push(next.summary);if(next.summary.independent){independentChildren=next.children;break;}if(!next.family)break;family=next.family;}
  context.diagnostic('launches '+JSON.stringify(history));
- if(launches>=4){assert.deepEqual(history.map(h=>h.ages),[[3,3],[6,6],[9,9],[12,12]]);assert.ok(history.slice(0,3).every(h=>!h.independent&&h.remainingSlots===2));const last=history[3];assert.ok(last.independent,'age-12 children post 0x864');assert.equal(last.remainingSlots,0);assert.equal(last.motherLive,false);assert.equal(independentChildren.length,2);
+ if(launches>=4){const litter=outcome.offspring;assert.deepEqual(history.map(h=>h.ages),[3,6,9,12].map(age=>Array(litter).fill(age)));assert.ok(history.slice(0,3).every(h=>!h.independent&&h.remainingSlots===litter));const last=history[3];assert.ok(last.independent,'age-12 children post 0x864');assert.equal(last.remainingSlots,0);assert.equal(last.motherLive,false);assert.equal(independentChildren.length,litter);
   for(const child of independentChildren)await observeIndependentChild(context,child);
  }
 });

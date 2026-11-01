@@ -12,6 +12,7 @@ import threading
 import tempfile
 import unittest
 from unittest.mock import patch
+from tests.fixture_pets import FIXTURE_PETS
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from urllib.parse import urljoin
@@ -1082,7 +1083,7 @@ class ServerTests(unittest.TestCase):
             text = "\n".join(f"[{name}]\n" + "\n".join(rows) for name, rows in sections.items())
             fixtures.append((key, text, text, None))
         for name, breed in (("Chip.pet", "Scottie"), ("Jester.pet", "Calico")):
-            path = store.root / "Adopted Petz" / name
+            path = FIXTURE_PETS / name
             if not path.exists():
                 continue
             source = path.read_bytes()

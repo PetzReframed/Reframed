@@ -16,6 +16,16 @@ class CasePetAdmissionEvidence(unittest.TestCase):
                          '2f38ab1bbf44912b859a7d1d7c2aa9580e75b9b353d88ce88c2f017214d7f90d')
         self.assertEqual(struct.unpack('<I', read(0x5ba5c8 + 0x2dc, 4))[0], 0x4e37b0)
 
+    # 4e397d: DialogBoxParamA(Shell +518, 167, Shell +540, ImportConfirmDlgProc 4c5980, &record at ebp-34),
+    # whose result 7 (Female) is stored into PetzInfo +5bbb0 right after (4e39b0).
+    def test_sex_prompt_dialog_call(self):
+        exe = pefile.PE(str(Path(os.environ['PETZ_GAME_DIR']) / 'Petz 5.exe'))
+        read = lambda address, size: exe.get_data(address - 0x400000, size)
+        self.assertEqual(read(0x4e3979, 0x2c).hex(), '8d45cc506880594c00e8694af9ff8b88400500005168a7000000e8584af9ff8b901805000052ff15b4755a00')
+        imports = {i.address: i.name for e in exe.DIRECTORY_ENTRY_IMPORT for i in e.imports}
+        self.assertEqual(imports[0x5a75b4], b'DialogBoxParamA')
+        self.assertEqual(read(0x4e39b0, 3), bytes.fromhex('83f807'))
+
     def test_scottie_scalar_delete_complete_body_and_import_chain(self):
         from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests as Audit
         Audit.setUpClass(); audit=Audit()

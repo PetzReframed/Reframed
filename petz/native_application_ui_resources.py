@@ -16,7 +16,13 @@ _HEADER_V6 = b"P5APPUI\x06" + bytes.fromhex(ORIGINAL_SHA256)
 _HEADER_V7 = b"P5APPUI\x07" + bytes.fromhex(ORIGINAL_SHA256)
 _HEADER_V8 = b"P5APPUI\x08" + bytes.fromhex(ORIGINAL_SHA256)
 _HEADER_V9 = b"P5APPUI\x09" + bytes.fromhex(ORIGINAL_SHA256)
-_HEADER = b"P5APPUI\x0a" + bytes.fromhex(ORIGINAL_SHA256)
+_HEADER_V10 = b"P5APPUI\x0a" + bytes.fromhex(ORIGINAL_SHA256)
+_HEADER_V11 = b"P5APPUI\x0b" + bytes.fromhex(ORIGINAL_SHA256)
+_HEADER_V12 = b"P5APPUI\x0c" + bytes.fromhex(ORIGINAL_SHA256)
+_HEADER_V13 = b"P5APPUI\x0d" + bytes.fromhex(ORIGINAL_SHA256)
+_HEADER_V14 = b"P5APPUI\x0e" + bytes.fromhex(ORIGINAL_SHA256)
+_HEADER_V15 = b"P5APPUI\x0f" + bytes.fromhex(ORIGINAL_SHA256)
+_HEADER = b"P5APPUI\x10" + bytes.fromhex(ORIGINAL_SHA256)
 _SOURCES = (
     ("4", "120", 8340728, 742, "85bbf302e7f62a556a326714c2b929e1651af1117c7776993ebcd4c8e19cbcbc", "120"),
     ("9", "125", 8345000, 96, "07da89b739279fc47c43566c8e7c691895cb90938ac89b54966e3afc867d74aa", "125"),
@@ -68,6 +74,40 @@ _SOURCES = (
     ("5", "271", 8324000, 448, "a7209dc293992188f1b6ea8bc77aa2d7d9cb48f5100aa80e8bdbc1eccb958a1f", "271"),
     ("5", "272", 8324448, 930, "c972028f8b9c7f2b1db81c32e0524767f8f0945ef33edd3609308c56dfd2108c", "272"),
     ("4", "206", 8342888, 916, "8feb58d928810cf8c46bb2774dc622fe07b3aa580767e20121cafa3465135733", "206"),
+    # v11: the Editor's above-horizon area popup (Sprite_Surface_Above +304 10015150 loads menu 205).
+    ("4", "205", 8342472, 190, "a152437d94e54d3eec098337a505d564aef53f7ddbbd339836dfc4b74cf8c807", "205"),
+    # v12: Petz Profile 183 (415650/4140d0), its Petz II import confirmation 167 (4c5980), Rename 160 (40fc30),
+    # Return 161/162 (40def0), Spay/Neuter 184/185 (40dbf0) and Help-not-available 172 (40a080/40cb30).
+    ("5", "160", 8292088, 630, "0d56f1eb2c5e820d42beab8e41b6148c22a4b04f6560bc4f0342ee2c838dcb77", "160"),
+    ("5", "161", 8292720, 316, "cebe977e883e3596c476b9aa4a6f9b72364479a63c536d5552cbbfbc6294f55c", "161"),
+    ("5", "162", 8293040, 442, "7f73edb76602f7281d90511b3a0305e5df72d603ef58e73521ea65fb91519bfa", "162"),
+    ("5", "167", 8298768, 1076, "bd3df07f66123a7a0599fced0712d094d099d766309cfa086944918f9507eb63", "167"),
+    ("5", "172", 8287136, 236, "d199b9a1a701054564f9cf1d2c56bedda6b5109ef892f65d9694307890b6935e", "172"),
+    ("5", "183", 8300024, 804, "e8a92b3c1bb098db37806bdb67e27d1dc4ac53a9fa8853df8cea4acdccb20eb6", "183"),
+    ("5", "184", 8301552, 434, "b7f8998cf2760ec741caee9f752e3e118ae591fbc1141b7c471f52b4c01a8035", "184"),
+    ("5", "185", 8301992, 416, "e8bda30d6e377f490552c964af829da2daccd9c88ee718503256f740799d3546", "185"),
+    # v13: the Happy Pet Certificate (40a750, procedure 40a480): dialog 235 and its bitmap 237.
+    ("5", "235", 8330216, 154, "3ca0e3a84c139effcca0cde8cb0c8652d0e688891d99bb31b74e173d627dfd6f", "235"),
+    ("2", "237", 7435784, 773866, "c077503b4622c317395dd8061bf3f369346651dfa11b32530e0d6db7e91fc527", "237"),
+    # v14: the other Editor outline popups (Sprite_Outline +3cb0, loaded by +304 10002340 and its
+    # 10015150-shaped overrides): ledge 200 (10007a80), mousehole 202 (10004980), below-horizon area
+    # 204 (100041f0), interaction 207 (10008190) and path 220 (10005820).
+    ("4", "200", 8342664, 104, "09f356a49c5bd8985a2f1f465b321d9213a2e79926b77a4bd1038acfa4864c0b", "200"),
+    ("4", "202", 8342768, 120, "8dad965fa12ae026687b18def77523e3f6650b6b1fb6ddb47712bd2a69a610b9", "202"),
+    ("4", "204", 8341984, 486, "2f2eff1ab358f370be6a04cd844fcf522d481a79978101294010a2d99529da8c", "204"),
+    ("4", "207", 8343808, 554, "2b8cd6247d8e500cb9d667282afc32a217f3487a8326c406500fde815b905a10", "207"),
+    ("4", "220", 8344368, 626, "39950ff92751c2e32a24f8c0ac75529b44c6b1a1c218f25fad4d7bf39dd134da", "220"),
+    # v15: the Petz Profile's Family Tree window (4137b0 WM_CREATE): bitmap 509, the picture of an ancestor
+    # outside the roster (LoadBitmapWithPalette 43d350).
+    ("2", "509", 4483608, 9702, "56e3bc4014a75d9dfaa5f698ba6803d0e5847ba29227c19d0bfff2b6d61801cc", "509"),
+    # v16: File > Import From (4c4ed0): choice 168 (4c3590), Progress 169 (4c3770), Petz II confirmation 171
+    # (4c5980), wait 178 (4c5d80), user name 189 (410f80) and Petz 3 confirmation 192 (4c5bb0).
+    ("5", "168", 8294920, 1424, "2ce218ea7f3bbf9403ba9124af6dd580ca6da502dca01b7e04f027479e12d175", "168"),
+    ("5", "169", 8296344, 224, "9668b3abdfec2e943f99a6aa01fe8791985610eb5ea0fa242e85d7cb58d07eaf", "169"),
+    ("5", "171", 8296968, 1100, "b07c894f06752a97831c5b8675787122f53ed2c346c71fd5cea2ec9ceb8cfdfe", "171"),
+    ("5", "178", 8299848, 172, "a36ef1ef258e2a5900cb7c1b89f757da9dfd7e50e4975812fbd9ac12130c3b41", "178"),
+    ("5", "189", 8278216, 486, "8aa6a4ca96aab409f4e15775d505ac6ec8d53afec2590f1844d01728ea3fbd45", "189"),
+    ("5", "192", 8298072, 696, "45b0344bed1d215371879b9765766fc71742282d8ed3101c77511607c1e5687b", "192"),
 )
 
 
@@ -75,8 +115,8 @@ def decode_application_ui_resources(data: bytes) -> tuple[bytes, ...]:
     sources = (_SOURCES[:3] if data.startswith(_HEADER_V1) else _SOURCES[:4] if data.startswith(_HEADER_V2)
                else _SOURCES[:8] if data.startswith(_HEADER_V3) else _SOURCES[:9] if data.startswith(_HEADER_V4)
                else _SOURCES[:11] if data.startswith(_HEADER_V5) else _SOURCES[:13] if data.startswith(_HEADER_V6)
-               else _SOURCES[:14] if data.startswith(_HEADER_V7) else _SOURCES[:16] if data.startswith(_HEADER_V8) else _SOURCES[:18] if data.startswith(_HEADER_V9) else _SOURCES)
-    if not data.startswith((_HEADER, _HEADER_V9, _HEADER_V8, _HEADER_V7, _HEADER_V6, _HEADER_V5, _HEADER_V4, _HEADER_V3, _HEADER_V2, _HEADER_V1)) or len(data) != len(_HEADER) + sum(source[3] for source in sources):
+               else _SOURCES[:14] if data.startswith(_HEADER_V7) else _SOURCES[:16] if data.startswith(_HEADER_V8) else _SOURCES[:18] if data.startswith(_HEADER_V9) else _SOURCES[:40] if data.startswith(_HEADER_V10) else _SOURCES[:41] if data.startswith(_HEADER_V11) else _SOURCES[:49] if data.startswith(_HEADER_V12) else _SOURCES[:51] if data.startswith(_HEADER_V13) else _SOURCES[:56] if data.startswith(_HEADER_V14) else _SOURCES[:57] if data.startswith(_HEADER_V15) else _SOURCES)
+    if not data.startswith((_HEADER, _HEADER_V15, _HEADER_V14, _HEADER_V13, _HEADER_V12, _HEADER_V11, _HEADER_V10, _HEADER_V9, _HEADER_V8, _HEADER_V7, _HEADER_V6, _HEADER_V5, _HEADER_V4, _HEADER_V3, _HEADER_V2, _HEADER_V1)) or len(data) != len(_HEADER) + sum(source[3] for source in sources):
         raise AssetError("Invalid application UI bundle header, provenance or length")
     offset = len(_HEADER)
     resources = []
@@ -115,7 +155,7 @@ def native_application_ui_sources(assets: AssetStore) -> dict:
     payloads = decode_application_ui_resources(data)
     return {
         "format": {3: "petz-native-application-ui-v1", 4: "petz-native-application-ui-v2", 8: "petz-native-application-ui-v3", 9: "petz-native-application-ui-v4",
-                   11: "petz-native-application-ui-v5", 13: "petz-native-application-ui-v6", 14: "petz-native-application-ui-v7", 16: "petz-native-application-ui-v8", 18: "petz-native-application-ui-v9"}.get(len(payloads), "petz-native-application-ui-v10"),
+                   11: "petz-native-application-ui-v5", 13: "petz-native-application-ui-v6", 14: "petz-native-application-ui-v7", 16: "petz-native-application-ui-v8", 18: "petz-native-application-ui-v9", 40: "petz-native-application-ui-v10", 41: "petz-native-application-ui-v11", 49: "petz-native-application-ui-v12", 51: "petz-native-application-ui-v13", 56: "petz-native-application-ui-v14", 57: "petz-native-application-ui-v15"}.get(len(payloads), "petz-native-application-ui-v16"),
         "source": "Petz 5.exe",
         "sourceSha256": ORIGINAL_SHA256,
         "resources": [

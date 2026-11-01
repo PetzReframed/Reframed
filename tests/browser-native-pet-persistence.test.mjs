@@ -65,3 +65,32 @@ test('cross-tab collision refreshes destination probes without replacing source 
  assert.equal(await p.save(p.hostServices.moveNativePetFileTask(source,target)),0);assert.equal(fs.getLastError(),183);assert.equal(fs.fileExists(target),true);assert.equal(fs.fileExists(second),true);assert.equal(fs.fileExists(other.path),false);
  assert.equal(await p.save(p.hostServices.moveNativePetFileTask(source,third)),1);assert.equal(calls,2);const input=fs.hostServices.constructNativePetSaveFileInput(third,0xa1,0x1a4,1),bytes=new Uint8Array(1);fs.hostServices.readNativePetSaveStream(input,bytes,1);assert.deepEqual(bytes,prior.bytes);fs.hostServices.destroyNativePetSaveFileInput(input);
 });
+
+test('Petz Profile Copy: save-file and file-copy intents wait for their page owners; the copy task carries normalized paths',async()=>{
+ const fs=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Petz\\Adopted Petz'],currentDirectory:'C:\\Petz'});
+ const p=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[prior]},filesystem:fs});
+ assert.deepEqual([...fs.fileBytes('c:\\petz\\adopted petz\\POUNCER.PET')],[1]);assert.equal(fs.fileBytes('C:\\Petz\\Adopted Petz\\Absent.pet'),null);
+ const seen=[];
+ const result=await p.save((function*(){const path=yield {kind:'save-file',initialFile:'Pouncer.pet'};const copied=yield* p.hostServices.copyNativePetFileTask(Uint8Array.from('C:/Petz/Adopted Petz/Pouncer.pet\0',c=>c.charCodeAt(0)),path,0);return [path,copied];})(),
+  {resolveSaveFile:intent=>{seen.push(intent.kind);return 'C:\\Downloads\\'+intent.initialFile;},resolveFileCopy:async intent=>{seen.push({...intent});return 1;}});
+ assert.deepEqual(result,['C:\\Downloads\\Pouncer.pet',1]);
+ assert.deepEqual(seen,['save-file',{kind:'file-copy',source:'C:\\Petz\\Adopted Petz\\Pouncer.pet',target:'C:\\Downloads\\Pouncer.pet',failIfExists:0}]);
+ await assert.rejects(p.save((function*(){yield {kind:'file-copy'};})()),/page owner/);await assert.rejects(p.save((function*(){yield {kind:'save-file'};})()),/page owner/);
+});
+test('Import From: open-file waits for the page picker; CopyFileA and the Petz II output place session files in Adopted Petz (ERROR_FILE_EXISTS when taken), never durable heads',async()=>{
+ const fs=createBrowserRuntimeFilesystem({files:[{path:'C:\\Uploads\\Cotton.pet',bytes:Uint8Array.of(7,8)}],directories:['C:\\Petz','C:\\Petz\\Adopted Petz','C:\\Uploads'],currentDirectory:'C:\\Petz'});
+ const store={loadFiles:async()=>[prior],commit:async()=>assert.fail('older formats are not durable heads')};
+ const p=await createBrowserNativePetPersistence({store,filesystem:fs,now:()=>50000}),seen=[],ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
+ const result=await p.save((function*(){
+  const path=yield {kind:'open-file',filter:'Petz 3 Files\0*.pet\0\0'};
+  const exists=yield* p.hostServices.copyNativePetFileTask(ansi(path),ansi('C:\\Petz\\Adopted Petz\\Pouncer.pet'),1),existsError=fs.getLastError();
+  const copied=yield* p.hostServices.copyNativePetFileTask(ansi(path),ansi('C:\\Petz\\Adopted Petz\\Cotton.pet'),1);
+  const missing=yield* p.hostServices.copyNativePetFileTask(ansi('C:\\Uploads\\Absent.pet'),ansi('C:\\Petz\\Adopted Petz\\Absent.pet'),1),missingError=fs.getLastError();
+  const written=yield* p.hostServices.writeNativePetFileTask(ansi('C:\\Petz\\Adopted Petz\\Legacy.pet'),Uint8Array.of(9));
+  const outside=yield* p.hostServices.writeNativePetFileTask(ansi('C:\\Petz\\Legacy.pet'),Uint8Array.of(9)),outsideError=fs.getLastError();
+  return[path,exists,existsError,copied,missing,missingError,written,outside,outsideError];
+ })(),{resolveOpenFile:intent=>{seen.push(intent.kind);return 'C:\\Uploads\\Cotton.pet';}});
+ assert.deepEqual(result,['C:\\Uploads\\Cotton.pet',0,0x50,1,0,2,1,0,5]);assert.deepEqual(seen,['open-file']);
+ assert.deepEqual([...fs.fileBytes('C:\\Petz\\Adopted Petz\\Cotton.pet')],[7,8]);assert.deepEqual([...fs.fileBytes('C:\\Petz\\Adopted Petz\\Legacy.pet')],[9]);
+ await assert.rejects(p.save((function*(){yield{kind:'open-file'};})()),/picker owner/);
+});

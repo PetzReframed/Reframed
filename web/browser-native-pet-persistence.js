@@ -8,6 +8,8 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
  const ansi=value=>{if(typeof value==='string')return value.split('\0')[0];if(!(value instanceof Uint8Array)||value.indexOf(0)<0)throw Error('Native file operation requires terminated ANSI paths.');return String.fromCharCode(...value.subarray(0,value.indexOf(0)));};
  function* moveNativePetFileTask(source,target){return yield {kind:'file-move',source:filesystem.normalizePath(ansi(source)),target:filesystem.normalizePath(ansi(target))};}
  function* deleteNativePetFileTask(path){return yield {kind:'file-delete',path:filesystem.normalizePath(ansi(path))};}
+ function* copyNativePetFileTask(source,target,failIfExists){return yield {kind:'file-copy',source:filesystem.normalizePath(ansi(source)),target:filesystem.normalizePath(ansi(target)),failIfExists:failIfExists|0};}
+ function* writeNativePetFileTask(path,bytes){return yield {kind:'file-write',path:filesystem.normalizePath(ansi(path)),bytes:bytes.slice()};}
  const fileFailure=error=>{filesystem.setLastError(Number.isInteger(error?.win32Error)?error.win32Error:error?.name==='QuotaExceededError'?112:5);return 0;};
  // A different tab may have occupied several suffixes since this world's
  // filesystem snapshot. Publish only that committed destination directory so
@@ -16,7 +18,18 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
   const directory=pathKey(target.slice(0,target.lastIndexOf('\\'))),sourceKey=pathKey(source);
   for(const file of await store.loadFiles()){const key=pathKey(file.path);if(key===sourceKey||pathKey(file.path.slice(0,file.path.lastIndexOf('\\')))!==directory)continue;heads.set(key,file);filesystem.mountFile(file);}
  }
- async function save(iterator,{resolveRetry,resolveMessageBox,resolveDialog,resolvePicture}={}){
+ // Import From's CopyFileA and Petz II output (native-import-any-petz.js) place a
+ // Petz 3 (0xacb0002) or Petz II (0x4d3) file in Adopted Petz for the rescan
+ // (41c510) that follows in the same task. The durable store keeps only Petz 5
+ // files, so these bytes stay in this session's namespace; the rescan's SaveAll
+ // commits the converted pet under the same name. An existing file is
+ // ERROR_FILE_EXISTS (0x50) when the copy may not replace it.
+ const adopted='c:\\petz\\adopted petz\\',adoptedName=path=>{if(typeof path!=='string')return null;const key=pathKey(path);return key.startsWith(adopted)&&!key.slice(adopted.length).includes('\\')?path.slice(adopted.length):null;};
+ function placeNew(path,bytes,failIfExists){
+  if(failIfExists&&filesystem.fileExists(path)){filesystem.setLastError(0x50);return 0;}
+  const seconds=nativeUnixTime(now());filesystem.mountFile({path,bytes,stat:{ctime:seconds,mtime:seconds}});return 1;
+ }
+ async function save(iterator,{resolveRetry,resolveMessageBox,resolveDialog,resolvePicture,resolveSaveFile,resolveFileCopy,resolveOpenFile}={}){
   let step=iterator.next(),writeError=null;
   while(!step.done){const intent=step.value;
    if(intent.kind==='write'){
@@ -46,6 +59,18 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
    }else if(intent.kind==='open-picture'){
     if(typeof resolvePicture!=='function')throw Error('Native picture selection requires its picker owner.');
     step=iterator.next(await resolvePicture(intent));
+   }else if(intent.kind==='open-file'){ //GetOpenFileNameA (Import From): the chosen file's browser path, or null
+    if(typeof resolveOpenFile!=='function')throw Error('Native file selection requires its picker owner.');
+    step=iterator.next(await resolveOpenFile(intent));
+   }else if(intent.kind==='file-copy'&&adoptedName(intent.target)!==null){
+    const bytes=filesystem.fileBytes(intent.source);if(!bytes){filesystem.setLastError(2);step=iterator.next(0);continue;}
+    step=iterator.next(placeNew(intent.target,bytes,intent.failIfExists));
+   }else if(intent.kind==='file-write'){
+    if(adoptedName(intent.path)===null){filesystem.setLastError(5);step=iterator.next(0);continue;}
+    step=iterator.next(placeNew(intent.path,intent.bytes,0));
+   }else if(intent.kind==='save-file'||intent.kind==='file-copy'){ //GetSaveFileNameA and CopyFileA (Petz Profile Copy)
+    const resolve=intent.kind==='save-file'?resolveSaveFile:resolveFileCopy;if(typeof resolve!=='function')throw Error('Native file copy requires its page owner.');
+    step=iterator.next(await resolve(intent));
    }else if(intent.kind==='dialog'){
     if(typeof resolveDialog!=='function')throw Error('Native modal dialog requires its dialog owner.');
     step=iterator.next(await resolveDialog(intent));
@@ -53,5 +78,5 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
   }
   return step.value;
  }
- return{save,hostServices:{moveNativePetFileTask,deleteNativePetFileTask}};
+ return{save,hostServices:{moveNativePetFileTask,deleteNativePetFileTask,copyNativePetFileTask,writeNativePetFileTask}};
 }

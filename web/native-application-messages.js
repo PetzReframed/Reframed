@@ -1,5 +1,6 @@
 import {createNativeIndependenceCommand} from './native-independence-command.js';
 import {createNativeBirthCommand} from './native-birth-command.js';
+import {createNativeHappyPetCertificateCommand} from './native-happy-pet-certificate.js';
 import {createNativeWarningMessage} from './native-warning-message.js';
 import {runNativeTask,isNativeTaskContinuation,failNativeTaskContinuation,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeApplicationNotice} from './native-application-notice.js';
@@ -81,7 +82,7 @@ export function createNativeApplicationMessages(world){
      if(lParam===2||lParam===3){options()[lParam===2?'flag169':'flag16a']=0;yield* resolveNativeTaskResultTask(invokeTask(0x401b40,lParam===2?69:68,0x1588,0x15b2,heap.bytes(options(),lParam===2?0x174:0x173),0,0,0,0));return 0;}break;
     case 2147:if((wParam>>>0)===0x84a50000){yield* resolveNativeTaskResultTask(world.nativeApplicationMessage4129f0Task!==undefined?invokeTask(0x4129f0,lParam):world.nativeApplicationMessage4129f0===undefined?createNativeBirthCommand(world).runTask(lParam):invoke(0x4129f0,lParam));return 0;}break;
     case 2148:if((wParam>>>0)===0x84a50000){yield* resolveNativeTaskResultTask(world.nativeApplicationMessage411770Task!==undefined?invokeTask(0x411770,lParam):world.nativeApplicationMessage411770===undefined?createNativeIndependenceCommand(world).runTask(lParam):invoke(0x411770,lParam));return 0;}break;
-    case 2149:if((wParam>>>0)===0x84a50000){invoke(({2147:0x4129f0,2148:0x411770,2149:0x40a750})[message],lParam);return 0;}break;
+    case 2149:if((wParam>>>0)===0x84a50000){yield* resolveNativeTaskResultTask(world.nativeApplicationMessage40a750Task!==undefined?invokeTask(0x40a750,lParam):world.nativeApplicationMessage40a750===undefined?createNativeHappyPetCertificateCommand(world).runTask(lParam):invoke(0x40a750,lParam));return 0;}break;
     case 2150:invoke(0x41b170);return 0;
     case 2151:invoke(0x41b1d0);return 0;
    }

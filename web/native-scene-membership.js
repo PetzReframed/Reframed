@@ -21,7 +21,7 @@ import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
 import {createNativeSpriteBask} from './native-sprite-bask.js';
 import {createNativeSurprise} from './native-surprise.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
-import {nativeKitchenPropKind,nativeKitchenPropHostKind,nativeScenePropModule} from './native-kitchen-prop-tables.js';
+import {nativeKitchenPropKind,nativeKitchenPropHostKind} from './native-kitchen-prop-tables.js';
 import {createNativeEnchantedBoxPhases} from './native-enchanted-box-phases.js';
 import { createNativeSpriteHole } from './native-sprite-hole.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
@@ -29,9 +29,7 @@ import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {isNativeFootprintTable} from './native-footprint.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
-import {NATIVE_AREA_TABLES} from './native-area-construction.js';
-import {NATIVE_DOWNLOAD_AREA_TABLES} from './native-download-area-construction.js';
-import {NATIVE_UPDATE_INTERFACE_VTABLE} from './native-update-interface-construction.js';
+import {castNativeStartupAlpoSprite} from './native-pet-startup-world-references.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {isNativeBreedHostVtable} from './native-breed-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
@@ -39,9 +37,6 @@ import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js'
 import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {isNativeCaseTable,NATIVE_CASE_TABLES} from './native-case-construction.js';
-import {createNativeCaseGeometry} from './native-case-geometry.js';
-import {createNativeAdoptionDoor} from './native-adoption-door.js';
-import {createNativeAdoptionGeometry} from './native-adoption-geometry.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
 import {isNativeLairTable,NATIVE_LAIR_TABLES} from './native-family-room-lair.js';
 import {NATIVE_HART_TABLES} from './native-hart-construction.js';
@@ -70,7 +65,7 @@ import { createNativeSpriteHotC } from "./native-sprite-hotc.js";
 import { createNativeSpriteTreatBox, isNativeTreatBoxModuleSlot } from "./native-sprite-treat-box.js";
 import { createNativeMusicBox } from "./native-music-box.js";
 import { createNativeToyUpdateVirtuals } from "./native-toy-update-virtuals.js";
-import {createNativeKitchenCabinet,isNativeKitchenCabinetTable,isNativeKitchenCabinetHostTable} from './native-kitchen-cabinet.js';
+import {isNativeKitchenCabinetTable,isNativeKitchenCabinetHostTable} from './native-kitchen-cabinet.js';
 
 // 4c1fd0 Add/4c21c0 Remove, 4cda10 ordinals and reached41b990(flags2)
 // ->4c0c90 depth-first enumeration. Original full-body/effect pins in Python.
@@ -265,7 +260,7 @@ export function createNativeSceneMembership(world) {
       if(cannon&&offset===0x28)createNativeCircusCannon(world).childPolicy(owner,true);
       const cast = host => {
         if (nil(host)) return null;
-        if(world.castNativeHost===undefined&&([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root,NATIVE_UPDATE_INTERFACE_VTABLE].includes(host.field0)||isNativeAdoptionAreaTable(host.field0)||(isNativeFamilyRoomAreaTable(host.field0)||(isNativeNurseryAreaTable(host.field0)||isNativeSceneAreaTable(host.field0)))||isNativeEditorAreaTable(host.field0)))return null;
+        if(world.castNativeHost===undefined)return castNativeStartupAlpoSprite(host,unknown=>call("castNativeHost",owner,unknown,"AlpoSprite")); //Host->AlpoSprite by RTTI shape
         const heap = nativeRuntimeMemoryFor(host), allocation = heap?.owner(host);
         const target = allocation && heap.bytes(allocation).length >= 0x3c6c ? createNativeActorStorage(heap, allocation) : owner;
         return call("castNativeHost", target, host, "AlpoSprite");
@@ -273,12 +268,8 @@ export function createNativeSceneMembership(world) {
       if (!nil(cast(state(owner).field3b64))) {
         const parent = cast(state(owner).field3b64);
         const table=state(parent).field0;
-        if(world.invokeNativeSceneChildVirtual===undefined&&isNativeCaseTable(table))createNativeCaseGeometry(world).update(parent,1);
-        else if(world.invokeNativeSceneChildVirtual===undefined&&table?.address===0x5bad18)createNativeAdoptionDoor(world).updateGeometry(parent,1); //Door+1ac 4e7a10
-        else if(world.invokeNativeSceneChildVirtual===undefined&&isNativeAdoptionSpriteTable(table))createNativeAdoptionGeometry(world).update(parent,1); //Sprite_Adpt+1ac 4ddbb0
-        else if(world.invokeNativeSceneChildVirtual===undefined&&isNativeKitchenCabinetTable(table))createNativeKitchenCabinet(world).fixRects(parent,1); //Sprite_Cabn+1ac 4e0140
-        else if(world.invokeNativeSceneChildVirtual===undefined&&nativeKitchenPropKind(table)==='circuswagon')nativeScenePropModule('circuswagon').factory(world).invoke(parent,table,0x1ac,1); //Circus Wagon FixRects10001e30
-        else if(world.invokeNativeSceneChildVirtual===undefined&&isNativeBreedVtable(table)){} //a pet holding the Host keeps Host::AddAlpoExtraCode 4ad580 (RET 4) at +1ac
+        //4a7e00 +1ac(1): the parent's own FixRects by its class (4a7f70's per-class route), else AlpoSprite/ToySprite 4ad580 RET4.
+        if(world.invokeNativeSceneChildVirtual===undefined)createNativeToySceneMembership(world).invokeGeometry(parent,table,0x1ac,1);
         else call("invokeNativeSceneChildVirtual", parent, table, 0x1ac, 1);
       }
       const table = state(owner).field0;

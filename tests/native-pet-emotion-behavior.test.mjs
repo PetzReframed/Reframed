@@ -22,3 +22,17 @@ test('canonical EmotionManager dispatch uses actual goal query without host beha
 });
 
 test('Emotion5 request suspends before live lifetime decrement and never repeats queries',()=>{for(const fail of[false,true]){const f=fixture(90);let queries=0,requests=0;f.world.invokeNativeEmotionBehaviorManagerVirtual=(_o,_m,_t,slot)=>{if(slot===8){queries++;return null;}assert.equal(slot,0x3c);requests++;return(function*(){yield 'durable-save';f.token.field2c=66;if(fail)throw {nativeCode:19};})();};const task=createNativePetEmotions(f.owner,f.world).dispatchEmotionsTask(f.owner,f.token);assert.equal(task.next().value,'durable-save');assert.equal(f.token.field28,1);assert.equal(f.token.field2c,90);assert.equal(queries,2);if(fail)assert.throws(()=>task.next(),e=>e.nativeCode===19);else assert.equal(task.next().done,true);assert.equal(f.token.field2c,fail?66:65);assert.equal(queries,2);assert.equal(requests,1);}});
+
+// EmotionJealous (Pet +788, 535f60): removal above 75 once; only the fresh token queries
+// goal 24 at the first target, and only without one asks +760(first, out, 0).
+test('emotion8 removes above 75 once, queries only at 100 and asks the relationship before its goal',()=>{
+ for(const [lifetime,existing,slots] of [[76,null,[0x30,0x30]],[75,null,[]],[99,null,[0x30,0x30]],[100,{},[0x30,0x30,8]],[100,null,[0x30,0x30,8,0x760]]]){
+  const f=fixture(lifetime),error={nativeCode:5};f.token.field4=8;let relation=null;
+  f.world.invokeNativeEmotionBehaviorManagerVirtual=(o,m,t,s,...a)=>{f.events.push(s);if(s===8)assert.deepEqual(a,[24,f.token.field8.fieldc,null,0]);return s===8?existing:null;};
+  f.world.invokeNativeEmotionBehaviorVirtual=(o,t,s,...a)=>{f.events.push(s);assert.equal(s,0x760);relation=a;throw error;};
+  if(slots.includes(0x760)){assert.throws(()=>createNativePetEmotions(f.owner,f.world).dispatchEmotions(f.owner,f.token),e=>e===error);assert.equal(relation[0],f.token.field8.fieldc);assert.equal(relation[2],0);assert.equal(f.token.field2c,100);}
+  else{createNativePetEmotions(f.owner,f.world).dispatchEmotions(f.owner,f.token);assert.equal(f.token.field2c,lifetime-1);}
+  assert.equal(f.token.field28,1);assert.deepEqual(f.events,slots);
+  const again=f.events.length;f.token.field2c=100;f.world.invokeNativeEmotionBehaviorManagerVirtual=(o,m,t,s)=>{f.events.push(s);return {};};createNativePetEmotions(f.owner,f.world).dispatchEmotions(f.owner,f.token);assert.deepEqual(f.events.slice(again),[8],'started tokens never remove again');
+ }
+});

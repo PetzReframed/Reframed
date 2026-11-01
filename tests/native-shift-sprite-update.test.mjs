@@ -51,3 +51,11 @@ test('constructed Mouse +108 carries another Mouse through native hold geometry 
  assert.deepEqual(result.regions,[[118,80,158,140],[300,400,330,450]]);
  assert.deepEqual(result.stack,{frames:0,bytes:0});assert.match(result.unknownError,/invokeNativeShiftSpriteUpdateVirtual/);
 });
+test('a pet holding the Enchanted or Haunted Box reads its imported GetDrawRect 420c10 (+28)',async()=>{
+  const {nativeEnchantedBoxTables}=await import('../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../web/native-enchanted-box-resource-inventory.js');
+  for(const container of['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy']){
+    const f=fixture(),{sha256}=NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY.find(r=>r.container===container);f.child.execution.field0=nativeEnchantedBoxTables(Object.freeze({container,sha256})).root;f.actor.execution.field0={address:0x5b88c0};f.actor.execution.field32fc=f.child;
+    let reached=null;try{f.ops.updateShiftSprite(f.actor);}catch(e){reached=e;}
+    assert.doesNotMatch(String(reached?.message??''),/invokeNativeShiftSpriteUpdateVirtual/,container);
+  }
+});

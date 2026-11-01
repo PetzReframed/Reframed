@@ -64,7 +64,7 @@ export function createNativePetHandleCatnipped(world){
   let argumentsLive=true,goal=null;
   try{
    links.assign(second,empty());links.assign(first,empty());
-   createNativeGoalTokens(actor,world).constructParameterizedGoal(token,id,99,first,second,a28,a2c,a30);argumentsLive=false;goal=token;
+   argumentsLive=false;createNativeGoalTokens(actor,world).constructParameterizedGoal(token,id,99,first,second,a28,a2c,a30);goal=token; //GoalToken51a460 RET0x34 owns both arguments once entered
    yield* managerTask(actor,0x10,token);
    notifications.destroyGoal(token);goal=null;
    heap.releaseStackStorage(raw);

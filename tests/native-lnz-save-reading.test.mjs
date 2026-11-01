@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {fixturePetPath} from './native-fixture-pets.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -8,7 +9,7 @@ import {createNativeLnzSaveStreamPlatform} from '../web/native-lnz-save-stream-p
 import {createNativeLnzSaveReading} from '../web/native-lnz-save-reading.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,...nativePetSaveInputHostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(0xa5)},info=prepareNativePetzInfoStorage(heap,world.allocateNativePetConstruction(0x5bc88));const platform=createNativeLnzSaveStreamPlatform(world);Object.assign(world,platform.hostServices);return{heap,world,info,platform,api:createNativeLnzSaveReading(world)};}
 test('two actual Pouncer LnZ texts load as owned streams with exact bytes and balanced deletion',()=>{
- const f=fixture(),bytes=new Uint8Array(fs.readFileSync((process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Adopted Petz/Pouncer.pet')),s=createNativePetSaveInput(bytes);s.read(new Uint8Array(0x176e),0x176e);const before=f.heap.diagnostics().heapAllocations;
+ const f=fixture(),bytes=new Uint8Array(fs.readFileSync(fixturePetPath('Pouncer'))),s=createNativePetSaveInput(bytes);s.read(new Uint8Array(0x176e),0x176e);const before=f.heap.diagnostics().heapAllocations;
  for(const lnz of [f.info.field1414.field1e274,f.info.field1414.field3c4e8]){
   const start=s.position,end=bytes.indexOf(0,start);assert.ok(end>=start);f.api.read(lnz,s);assert.equal(s.failed,false);assert.equal(s.position,end+5);assert.equal(lnz.flag4,0);
   if(end>start){assert.deepEqual(f.platform.text(lnz.field8b4).subarray(0,end-start+1),bytes.subarray(start,end+1));assert.equal(new DataView(bytes.buffer).getUint32(end+1,true),0x03bbccaa);}else assert.equal(lnz.field8b4,null);

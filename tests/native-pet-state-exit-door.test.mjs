@@ -76,3 +76,8 @@ test('ordinary peer cleanup splices neighbours without rewriting retired stack t
 test('event sound and completion retain the captured CRT import across both random calls',()=>{
  for(const sound of[true,false]){const f=fixture(),original=f.world.invokeNativeExitDoorStateVirtual;f.shell.field274=1;f.s.flag4b6c=Number(sound);f.s.field3068=sound?1<<7:0;f.door.execution.field3c60=0;f.door.execution.flag3c66=1;let draws=0,playback=0;f.world.nextRandom=()=>{draws++;if(draws===2)f.world.nextRandom=()=>{throw Error('replacement import must not run');};return 0;};f.world.invokeNativeExitDoorStateVirtual=(a,t,slot,...args)=>slot===0x4a0?(args[0].field0=!sound&&++playback===1?1:0,0):slot===0x328?{field0:10,field4:20,field8:100,fieldc:110}:original(a,t,slot,...args);f.run(0);assert.equal(draws,3);if(sound)assert.equal(f.events.find(e=>e[0]===0x2a4)[2],16);else assert.deepEqual(f.events.filter(e=>e[0]===0x8b8).map(e=>e[1]),[139,140]);balanced(f);}
 });
+test('the event-7 Door sound gets the whole 20-byte handle at frame +34 after the 16-byte Case reference there (5067a2)',()=>{
+ const f=fixture(),original=f.world.invokeNativeExitDoorStateVirtual;f.shell.field274=1;f.s.flag4b6c=1;f.s.field3068=1<<7;f.door.execution.field3c60=0;f.door.execution.flag3c66=1;let out=null;
+ f.world.invokeNativeExitDoorStateVirtual=(a,t,slot,...args)=>{if(slot===0x2a4){out=f.heap.bytes(args[0],0,20);out.fill(0x5a);}return slot===0x4a0?(args[0].field0=0,0):slot===0x328?{field0:10,field4:20,field8:100,fieldc:110}:original(a,t,slot,...args);};
+ f.run(0);assert.equal(out.length,20);balanced(f);
+});

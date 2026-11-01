@@ -19,6 +19,13 @@ import {nativeReinforcementGoalDescriptor} from '../web/native-personality-reinf
 // cue PetRegionSwitch (4d5da0) pushes: region 3 -> UAction 190 (cat 584),
 // region 4 -> UAction 193 (cat 308), region 5 -> GetBadPetReaction: cat 108 or UAction 1 (cat 210).
 const CAT_REACTIONS={3:{balls:[16,17,18,19,20,21,22,23,34,35,63,64],actions:[584]},4:{balls:[0,1,41,42,49,50,51,52,53,54],actions:[308]},5:{balls:[43,44,45,46,47,48],actions:[108,210]}};
+// Region 1 and 2 balls of the same tables (cat 4d5bfc, dog 4d5c60), whose strokes cue UActions 175..178.
+const STROKE_BALLS={cat:[8,9,10,11,14,15,24,27,28,57,58,59,60,61,62,4,5,6,7,29,30,31,36,37,38,39,40,55,56],dog:[1,2,3,4,5,6,8,14,17,25,26,27,28,29,30,32,38,41,52,55,15,18,39,42,50,51,53,54,56,63,64]};
+// The player strokes where the pet shows a region 1/2 ball: the middle such point
+// under the native picker, else the middle of the pet's projected rectangle.
+function strokePoint(actor,world,rect,balls){const contact=createNativePettingContact(actor,world),r=rect(),hits=[];
+ for(let y=r.top;y<r.bottom;y+=2)for(let x=r.left;x<r.right;x+=2)if(balls.includes(contact.pickCartesianBall(actor.execution.field3080,{x:r.left,y:r.top},{x,y})))hits.push({x,y});
+ return hits.length?hits[hits.length>>1]:{x:(r.left+r.right)>>1,y:(r.top+r.bottom)>>1};}
 
 // Stroke and release observation; cues are the species' region 1/2 stroke cues
 // (UActions 175..178) and its no-contact cue (UAction 1).
@@ -28,10 +35,10 @@ const strokeObservation=({strokeCues,releaseCue,species})=>async({context,world,
  const relations=()=>relationsOf(heap,info),relationshipBytes=()=>relationshipBytesOf(world,info);
  const before=relations(),beforeBytes=relationshipBytes(),interactionBefore=info.field30;
  assert.ok(!PETTING.includes(actor.stateMachine.field4));
- // Sideways 12-pixel strokes across the middle of the pet's projected rectangle.
+ // Sideways 12-pixel strokes across the pet's region 1/2 balls.
  let enteredAt=-1,fuzzed=false;const contacts=new Set(),frames=new Set(),strokes=Number(process.env.PETZ_PETTING_STROKES??60);
  for(let tick=0;tick<strokes;tick++){
-  const r=rect();step(`stroke${tick}`,{x:((r.left+r.right)>>1)+(tick%2?6:-6),y:(r.top+r.bottom)>>1},true);
+  const p=strokePoint(actor,world,rect,STROKE_BALLS[species]);step(`stroke${tick}`,{x:p.x+(tick%2?6:-6),y:p.y},true);
   if(PETTING.includes(actor.stateMachine.field4)){if(enteredAt<0)enteredAt=tick;contacts.add(s.field4a4c);if(fuzz().some(v=>v!==0))fuzzed=true;frames.add(manager.field11c);}
  }
  const strokeActions=actions.slice(),afterStroke=relations();
@@ -115,7 +122,7 @@ test('original writable Pouncer is brushed with the Family Room brush through re
  const before=relationsOf(heap,info),beforeBytes=relationshipBytesOf(world,info);
  let enteredAt=-1,maxMode=0,fuzzed=false,usedA=0,position=queue().field98;const frames=new Set();
  for(let tick=0;tick<60;tick++){
-  const r=rect();step(`brush${tick}`,{x:((r.left+r.right)>>1)+(tick%2?6:-6),y:(r.top+r.bottom)>>1},true);
+  const p=strokePoint(actor,world,rect,STROKE_BALLS.cat);step(`brush${tick}`,{x:p.x+(tick%2?6:-6),y:p.y},true);
   assert.equal(world.global66a088.fieldc,brush,'the brush stays held');
   frames.add(manager.field11c);
   // Brush RunUpdate (4952d0) pushes UsedA when its queue is exhausted and its rectangle overlaps a pet.

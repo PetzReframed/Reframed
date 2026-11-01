@@ -31,6 +31,9 @@ async function create({buffer,roots,uiConfiguration,storageNamespace,helpMenu,fr
   // File > Import From > Petz 5 Pet (port): the page owns the file picker.
   onImportRequest:()=>post({k:'importPet'}),
   onPictureRequest:intent=>new Promise((resolve,reject)=>{const id=nextPictureRequest++;pictureRequests.set(id,{resolve,reject});post({k:'pictureRequest',i:id,v:intent});}),
+  // Import From's GetOpenFileNameA: the page's file picker answers {name,bytes,mtime} or null.
+  onOpenFileRequest:intent=>new Promise((resolve,reject)=>{const id=nextPictureRequest++;pictureRequests.set(id,{resolve,reject});post({k:'openFileRequest',i:id,v:intent});}),
+  onFileDownload:({name,bytes})=>post({k:'fileDownload',v:{name,bytes}}),
   onOptionsRequest:kind=>post({k:'options',v:kind}),
   onHelpMenuRequest:item=>post({k:'helpMenu',v:item}),
   // WinHelpA (Help > Help...): the page owns the help viewer window.
@@ -62,7 +65,7 @@ const commands={
 };
 
 self.onmessage=async({data})=>{
- if(data.k==='pictureResult'){const pending=pictureRequests.get(data.i);if(!pending)return;pictureRequests.delete(data.i);if(data.e)pending.reject(Object.assign(Error(data.e.m),{name:data.e.n}));else pending.resolve(data.v);return;}
+ if(data.k==='pictureResult'||data.k==='openFileResult'){const pending=pictureRequests.get(data.i);if(!pending)return;pictureRequests.delete(data.i);if(data.e)pending.reject(Object.assign(Error(data.e.m),{name:data.e.n}));else pending.resolve(data.v);return;}
  if(data.w!==undefined){bridge.dispatch(data);return;}
  if(data.k!=='command')return;
  try{const value=await commands[data.name](...data.args);bridge?.flush();publishSnapshot();post({k:'result',i:data.i,v:value===undefined?null:JSON.parse(JSON.stringify(value))});}

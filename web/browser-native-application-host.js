@@ -30,7 +30,7 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{}}){
  return {buffer,roots:ids,presenter};
 }
 
-export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onProgress=()=>{},onImportRequest=null,onPictureRequest=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
+export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onProgress=()=>{},onImportRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
  const view=container?.ownerDocument?.defaultView;
  if(!view||!browserNativeApplicationWorkerAvailable(view))throw Error('Worker Application requires a cross-origin isolated page with module workers and OffscreenCanvas.');
  if(!optionStorage?.getItem||!audioContext||typeof viewport!=='function')throw Error('Worker Application requires option storage, a caller-owned AudioContext and a viewport.');
@@ -48,6 +48,8 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
    case 'progress':onProgress(data.v);break;
    case 'importPet':onImportRequest?.();break;
    case 'pictureRequest':{void Promise.resolve().then(()=>onPictureRequest(data.v)).then(bytes=>worker.postMessage({k:'pictureResult',i:data.i,v:bytes}),reason=>worker.postMessage({k:'pictureResult',i:data.i,e:{m:String(reason?.message??reason),n:reason?.name??'Error'}}));break;}
+   case 'openFileRequest':{void Promise.resolve().then(()=>onOpenFileRequest(data.v)).then(file=>worker.postMessage({k:'openFileResult',i:data.i,v:file}),reason=>worker.postMessage({k:'openFileResult',i:data.i,e:{m:String(reason?.message??reason),n:reason?.name??'Error'}}));break;}
+   case 'fileDownload':onFileDownload?.(data.v);break;
    case 'help':onHelpRequest?.(data.v);break;
    case 'options':onOptionsRequest?.(data.v);break;
    case 'helpMenu':onHelpMenuRequest?.(data.v);break;

@@ -1,0 +1,152 @@
+"""File > Import From > Petz 3... and Petz II... (ImportAnyPetz 4c4ed0) through the page.
+
+An isolated browser profile with no pets opens the original File > Import From
+menu with the pointer. Petz 3... first answers the user name dialog 189 by
+keyboard (a fresh profile has no owner), then Cancel in dialog 168 imports
+nothing, and Manual Search with the page's "Open" file picker cancelled imports
+nothing. Manual Search then picks a read-only copy of a real Petz 4 female cat
+(0xacb0002, the Petz 3 format) from local/import-from/pets, dialog 192 names her
+and OK copies her into Adopted Petz; the arm's rescan (41c510) publishes and
+saves her. Petz II... picks a synthetic Petz II (0x4d3) Calico, dialog 171 takes
+Female and the rescan converts it. Both pets are listed in the Case popup and
+the roster, stored in browser storage, survive Save pets and an abrupt reload
+and are listed again. The page runs in its default worker runtime; --runtime
+main pins the main thread. The server is this check's own, on a free port."""
+import argparse
+import json
+import struct
+import threading
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+from petz.import_assets import load_project_assets
+from petz.server import handler_for, PetzHTTPServer
+from tests.check_browser_native_options import start
+from tests.check_browser_native_goto import AREA, travel
+from tests.native_application_context import native, wait_native, application_worker
+
+ROOT = Path(__file__).parents[1]
+OUT = ROOT / 'local' / 'import-from' / 'browser'
+PETZ4_CAT = ROOT / 'local' / 'import-from' / 'pets' / 'Cotton.pet'
+ROSTER = "R=>{const {world,heap}=R.owners;return Array.from({length:world.global66aa04},(_,i)=>{const b=heap.bytes(world.global66aa00,i*0x430+2,256);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));});}"
+STORED = r"""async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return (await store.loadFiles()).map(f=>({path:f.path,version:new DataView(f.bytes.buffer,f.bytes.byteOffset).getInt32(0x318,true)})).sort((a,b)=>a.path<b.path?-1:1);}finally{store.close();}}"""
+CASE_SLOT = """R=>{const {world,heap,windows}=R.owners,actor=world.global66ab54,shell=world.getShlGlobals(),b=heap.bytes(actor,0x3c74,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();return{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight};}"""
+
+
+def petz2(name='Legacy', pet_id=3010):
+    """A synthetic Petz II (0x4d3) Calico, as the native Petz II conversion tests build it."""
+    b = bytearray(0x84e4)
+    struct.pack_into('<h', b, 0, pet_id); b[2:2 + len(name)] = name.encode(); b[0x102:0x108] = b'Calico'
+    struct.pack_into('<i', b, 0x318, 0x4d3); struct.pack_into('<i', b, 0x324, 12); struct.pack_into('<i', b, 0x344, 90)
+    for o in (0x7c98, 0x7c9c, 0x7ca0, 0x7ca4, 0x7ca8, 0x7cac, 0x7cd0, 0x7cd4, 0x7cd8): struct.pack_into('<i', b, 0x320 + o, 50)
+    struct.pack_into('<H', b, 0x31e, sum(b[0x320:]) & 0xffff); struct.pack_into('<H', b, 0x31c, sum(b[:0x320]) & 0xffff)
+    return bytes(b)
+
+
+def run(browser, origin, runtime):
+    OUT.mkdir(parents=True, exist_ok=True)
+    legacy = OUT / 'Legacy.pet'; legacy.write_bytes(petz2())
+    context = browser.new_context(viewport={'width': 1200, 'height': 900})
+    out = {'runtime': runtime}
+    try:
+        page, errors, poll, tick = start(context, origin, runtime)
+        assert ('worker' if application_worker(page) else 'main') == runtime
+
+        def command(label):
+            page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
+            page.get_by_role('menuitem', name='Import From', exact=True).click()
+            page.get_by_role('menuitem', name=label, exact=True).click()
+
+        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+
+        def dialog(template):
+            box = page.locator(f'[data-native-dialog-id="{template}"]'); box.wait_for(state='visible', timeout=60000); return box
+
+        def button(box, control):
+            box.locator(f'[data-native-control-id="{control}"]').click()
+
+        def closed(box):
+            box.wait_for(state='detached', timeout=60000)
+
+        def choose(path):
+            picker = page.locator('dialog[data-native-open-file="true"]'); picker.wait_for(state='visible', timeout=60000)
+            out.setdefault('picker', {'title': picker.locator('h2').inner_text(), 'accept': picker.locator('input[type=file]').get_attribute('accept')})
+            if path is None: picker.get_by_role('button', name='Cancel', exact=True).click()
+            else:
+                picker.locator('input[type=file]').set_input_files(str(path))
+                picker.get_by_role('button', name='Open', exact=True).wait_for(state='visible'); poll("()=>!document.querySelector('dialog[data-native-open-file] button.nd-push').disabled")
+                picker.get_by_role('button', name='Open', exact=True).click()
+            picker.wait_for(state='detached', timeout=60000)
+
+        # Petz 3...: without an owner name (empty or "unknown") dialog 189 comes first (typed, OK).
+        # (A pet in the scene, such as the Adoption Center's sample pet, would stop at "Put Petz Away";
+        # the Family Room of a profile without pets has none.)
+        command('Petz 3...')
+        page.locator('[data-native-dialog-id="189"],[data-native-dialog-id="168"]').first.wait_for(state='visible', timeout=60000)
+        out['owner'] = native(page, "R=>{const s=R.owners.world.getShlGlobals(),b=R.owners.heap.bytes(s,0x240,256);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));}")
+        if page.locator('[data-native-dialog-id="189"]').count():
+            name = dialog(189); out['userNameDefault'] = name.locator('[data-native-control-id="1211"]').input_value(); name.locator('[data-native-control-id="1211"]').click(); page.keyboard.press('Control+A'); page.keyboard.type('Robin'); button(name, 1); closed(name)
+            out['userNameDialog'] = True
+        choice = dialog(168); out['choiceText'] = choice.locator('[data-native-control-id="1129"]').inner_text()
+        page.screenshot(path=str(OUT / f'choice-{runtime}.png')); button(choice, 2); closed(choice)
+        assert native(page, ROSTER) == [], 'Cancel imports nothing'
+        command('Petz 3...'); choice = dialog(168); button(choice, 1137); closed(choice); choose(None)
+        assert native(page, ROSTER) == [], 'a cancelled picker imports nothing'
+        command('Petz 3...'); choice = dialog(168); button(choice, 1137); closed(choice); choose(PETZ4_CAT)
+        confirm = dialog(192); out['petz3Text'] = confirm.locator('[data-native-control-id="1131"]').inner_text()
+        page.screenshot(path=str(OUT / f'petz3-confirm-{runtime}.png')); button(confirm, 1); closed(confirm)
+        wait_native(page, "R=>R.owners.world.global66aa04===1", timeout=240)
+        # Petz II...: dialog 171 takes Female (0x4b7).
+        command('Petz II...'); choice = dialog(168); button(choice, 1137); closed(choice); choose(legacy)
+        confirm = dialog(171); out['petz2Text'] = confirm.locator('[data-native-control-id="1131"]').inner_text()
+        button(confirm, 1207); page.screenshot(path=str(OUT / f'petz2-confirm-{runtime}.png')); button(confirm, 1); closed(confirm)
+        wait_native(page, "R=>R.owners.world.global66aa04===2", timeout=240)
+        out['roster'] = native(page, ROSTER); assert sorted(out['roster']) == ['Cotton', 'Legacy'], out
+        out['female'] = native(page, "R=>{const {world,heap}=R.owners;return Array.from({length:world.global66aa04},(_,i)=>heap.readPointer(world.global66aa10,i*16+12).flag5bbb0);}")
+        assert out['female'] == [1, 1], out
+        poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 40)
+
+        def case_rows():
+            slot = native(page, CASE_SLOT); page.mouse.move(slot['x'], slot['y']); page.mouse.down()
+            poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 2); page.mouse.up()
+            page.screenshot(path=str(OUT / f'case-press-{runtime}.png')); popup = page.locator('[data-native-popup="true"]'); popup.wait_for(state='visible', timeout=60000)
+            rows = sorted(e.inner_text() for e in popup.locator('[data-command-id]').all())
+            page.screenshot(path=str(OUT / f'case-{runtime}.png')); page.keyboard.press('Escape'); popup.wait_for(state='detached', timeout=60000)
+            return rows
+        out['caseButtons'] = native(page, "R=>{const {world,heap}=R.owners;return [...heap.bytes(world.global66ab54,0x3e30,10)];}")
+        out['stored'] = native(page, STORED)
+        assert [(s['path'], s['version']) for s in out['stored']] == [('C:\\Petz\\Adopted Petz\\Cotton.pet', 0x0acb0003), ('C:\\Petz\\Adopted Petz\\Legacy.pet', 0x0acb0003)], out
+        page.get_by_role('button', name='Save pets', exact=True).click()
+        poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 2 pets in this browser\\.$/.test(e.textContent))")
+        assert not errors, errors
+        page.close(); page, errors, poll, tick = start(context, origin, runtime)  # abrupt reload
+        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        out['reloadedRoster'] = sorted(native(page, ROSTER)); assert out['reloadedRoster'] == ['Cotton', 'Legacy'], out
+        out['reloadedCase'] = case_rows(); assert any('Cotton' in r for r in out['reloadedCase']) and any('Legacy' in r for r in out['reloadedCase']), out
+        assert not errors and not page.evaluate("()=>entryModule.applicationSession.snapshot().error"), errors
+        print(json.dumps(out), flush=True)
+    finally:
+        context.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--runtime', choices=['main', 'worker'], default='worker')
+    args = parser.parse_args()
+    if not PETZ4_CAT.is_file(): raise SystemExit(f'Copy the Petz 4 cat to {PETZ4_CAT} first (read-only source D:\\Others\\Petz 4\\Adopted Petz).')
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
+
+    class Handler(base):
+        def log_message(self, *args): pass
+    server = PetzHTTPServer(('127.0.0.1', 0), Handler); threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(channel='msedge', headless=True)
+            try: run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime)
+            finally: browser.close()
+    finally:
+        server.shutdown(); server.server_close()
+
+
+if __name__ == '__main__':
+    main()

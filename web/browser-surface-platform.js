@@ -16,15 +16,25 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 //https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-selectobject
 //https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-stretchblt
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
+// True when a copy's equal-format rows may be read in place: the destination
+// is the display (null) or bytes of another ordinary ArrayBuffer, and each
+// source row (rowLength bytes from sourceX on rows firstY..lastY) lies inside
+// the source bytes. Row offsets are monotonic, so the end rows bound them.
+function directRows(source,sourcePixels,destinationPixels,sourceX,firstY,lastY,channels,rowLength){
+ const buffer=sourcePixels.buffer;
+ if(!(buffer instanceof ArrayBuffer)||(destinationPixels!==null&&(destinationPixels.buffer===buffer||!(destinationPixels.buffer instanceof ArrayBuffer))))return false;
+ const first=(source.topDown?firstY:source.height-1-firstY)*source.stride+sourceX*channels,last=(source.topDown?lastY:source.height-1-lastY)*source.stride+sourceX*channels;
+ return first>=0&&first+rowLength<=sourcePixels.length&&last>=0&&last+rowLength<=sourcePixels.length;
+}
 export class UnsupportedBrowserSurfaceError extends Error {
  constructor(message){super(`Browser surface adapter does not support ${message}.`);this.name='UnsupportedBrowserSurfaceError';}
 }
-export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024,onDisplayWrite=()=>{}}={}){
+export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024,onDisplayWrite=()=>{},lastError={value:0}}={}){
  if(!memory?.hostServices||!Number.isSafeInteger(maxPixelBytes)||maxPixelBytes<1)throw new TypeError('Browser surface adapter requires native memory and a positive byte limit.');
- const bitmaps=new WeakMap(),contexts=new WeakMap(),brushes=new WeakMap(),selectedBitmaps=new WeakMap(),windows=new Map();let lastError=0,ownedBytes=0,ownedBitmaps=0,desktopDC=null;
+ const bitmaps=new WeakMap(),contexts=new WeakMap(),brushes=new WeakMap(),selectedBitmaps=new WeakMap(),windows=new Map();let ownedBytes=0,ownedBitmaps=0,desktopDC=null;
  const stockBitmap=Object.freeze({kind:'browser-stock-bitmap'}),stockBrush=Object.freeze({kind:'browser-stock-brush'}),stockPen=Object.freeze({kind:'browser-stock-pen'}),nullPen=Object.freeze({kind:'browser-null-pen'});
  const unsupported=x=>{throw new UnsupportedBrowserSurfaceError(x);};
- const invalid=()=>{lastError=87;return null;};
+ const invalid=()=>{lastError.value=87;return null;};
  const nil=x=>x===null||x===0;
  function bytes(p){if(nativeRuntimeMemoryFor(p)!==memory)throw new TypeError('Browser surface adapter requires storage from its native heap.');return memory.bytes(p);}
  function bitmap(handle){const b=handle&&typeof handle==='object'?bitmaps.get(handle):null;if(!b||b.deleted)throw new Error('Browser surface adapter requires a live owned bitmap.');bytes(b.pixels);return b;}
@@ -58,7 +68,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   if(window){desktopDC=createDisplayContext();contexts.get(desktopDC).display={hwnd:null,context:window.context,leases:0,sourceWindow:hwnd};}
  }
  function getDC(hwnd){const dc=nil(hwnd)?desktopDC:windows.get(hwnd);if(!dc)return invalid();contexts.get(dc).display.leases++;return dc;}
- function releaseDC(hwnd,dc){const display=contexts.get(dc)?.display;if(!display||display.hwnd!==(nil(hwnd)?null:hwnd)||display.leases<=0)return 0;display.leases--;return 1;}
+ function releaseDC(hwnd,dc){const display=contexts.get(dc)?.display;if(!display||display.hwnd!==(nil(hwnd)?null:hwnd)||display.leases<=0)return 0;display.leases--;if(!display.leases){const state=contexts.get(dc);if(state.origin||state.at||state.pen!==stockPen){pens.get(state.pen)?.selected.delete(dc);state.origin=null;state.at=null;state.pen=stockPen;}}return 1;}
  function unbindWindow(hwnd){const dc=windows.get(hwnd);if(!dc)return false;if(contexts.get(dc).display.leases)throw new Error('Browser display still has acquired DCs.');if(desktopDC&&contexts.get(desktopDC).display.sourceWindow===hwnd)setDesktopWindow(null);windows.delete(hwnd);contexts.delete(dc);return true;}
  function createIC(driver,device,output,mode){if(driver!=='DISPLAY'||!nil(device)||!nil(output)||!nil(mode))unsupported('information contexts other than DISPLAY');return createContext('browser-information-context');}
  function createCompatibleDC(dc){if(!nil(dc)&&!contexts.has(dc))return invalid();return createMemoryContext();}
@@ -74,10 +84,10 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
  function allocate(width,height,bitsPerPixel,topDown,palette,kind,rowAlignment=4){
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||width>0x7fffffff||height>0x7fffffff)return invalid();
   const stride=Math.ceil(width*bitsPerPixel/(rowAlignment*8))*rowAlignment,size=stride*height;
-  if(!Number.isSafeInteger(size)||size>maxPixelBytes){lastError=8;return null;}
+  if(!Number.isSafeInteger(size)||size>maxPixelBytes){lastError.value=8;return null;}
   let pixels;
-  try{pixels=memory.hostServices.allocateNativePetConstruction(size);}catch(e){if(!(e instanceof RangeError))throw e;lastError=8;return null;}
-  if(nil(pixels)){lastError=8;return null;}
+  try{pixels=memory.hostServices.allocateNativePetConstruction(size);}catch(e){if(!(e instanceof RangeError))throw e;lastError.value=8;return null;}
+  if(nil(pixels)){lastError.value=8;return null;}
   if(bytes(pixels).length!==size){memory.hostServices.freeNativePetConstruction(pixels);throw new Error('Browser surface allocator returned an incorrect storage size.');}
   const handle=Object.freeze({kind:'browser-bitmap'});
   bitmaps.set(handle,{width,height,bitsPerPixel,topDown,stride,palette,pixels,kind,deleted:false});ownedBytes+=size;ownedBitmaps++;return handle;
@@ -142,6 +152,8 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   return handle;
  }
  function deleteObject(handle){
+  const pen=handle&&typeof handle==='object'?pens.get(handle):null;
+  if(pen){if(pen.deleted||pen.selected.size)return false;pen.deleted=true;return true;}
   const brush=handle&&typeof handle==='object'?brushes.get(handle):null;
   if(brush){if(brush.stock)return true;if(brush.deleted||brush.selected.size)return false;brush.deleted=true;return true;}
   const b=handle&&typeof handle==='object'?bitmaps.get(handle):null;
@@ -149,6 +161,8 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   memory.hostServices.freeNativePetConstruction(b.pixels);b.deleted=true;ownedBytes-=b.stride*b.height;ownedBitmaps--;return true;
  }
  function selectObject(dc,handle){
+  const pen=handle&&typeof handle==='object'?pens.get(handle):null;
+  if(pen||((handle===stockPen||handle===nullPen)&&contexts.get(dc)?.display)){const state=contexts.get(dc);if(!state||pen?.deleted)return null;if(state.display)displayFor(dc);const old=state.pen;pens.get(old)?.selected.delete(dc);pen?.selected.add(dc);state.pen=handle;return old;}
   if(contexts.get(dc)?.display){
    displayFor(dc);
    // A display DC cannot select a bitmap. Native43e970 deliberately selects
@@ -178,7 +192,30 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
  }
  const stockFills=new Map();
  function getStockObject(index){if(index===8)return nullPen;if(index!==0&&index!==4)unsupported(`stock object ${index}`);if(!stockFills.has(index)){const h=createSolidBrush(index===0?0xffffff:0);brushes.get(h).stock=true;stockFills.set(index,h);}return stockFills.get(index);}
- function fillRect(dc,input,handle){const brush=brushes.get(handle);if(!brush||brush.deleted)unsupported('FillRect without an owned solid brush');const raw=bytes(input),d=new DataView(raw.buffer,raw.byteOffset,raw.length),target=textTarget(dc),left=Math.max(0,d.getInt32(0,true)),top=Math.max(0,d.getInt32(4,true)),right=Math.min(target.width,d.getInt32(8,true)),bottom=Math.min(target.height,d.getInt32(12,true)),rgb=[brush.color&255,(brush.color>>>8)&255,(brush.color>>>16)&255];for(let y=top;y<bottom;y++)for(let x=left;x<right;x++)target.write(x,y,rgb);target.commit();return 1;}
+ // Window origin (SetWindowOrgEx/GetWindowOrgEx), solid pens and MoveToEx/LineTo, as the Petz Profile's Family
+ // Tree (4137b0/413260/413430) uses them on its window DC. The origin is subtracted by FillRect, BitBlt/StretchBlt,
+ // LineTo and DrawTextA (font platform). A display DC's origin, pen and position reset when its last lease ends
+ // (a common DC, no CS_OWNDC). Axis-aligned segments only, with the pixel footprints measured with Windows 11 GDI
+ // on a 24-bit DIB for each direction: width 1 omits the end point; width 2 covers columns x-1..x (vertical) or rows
+ // y-1 (without the start column) and y (horizontal), ends included; width 3 the end-capped 3-pixel band.
+ const pens=new WeakMap(),origin=dc=>contexts.get(dc)?.origin??null;
+ function setWindowOrgEx(dc,x,y,out){const state=contexts.get(dc);if(!state)return false;if(state.display)displayFor(dc);if(!nil(out))getWindowOrgEx(dc,out);state.origin=x===0&&y===0?null:{x:x|0,y:y|0};return true;}
+ function getWindowOrgEx(dc,out){const state=contexts.get(dc);if(!state)return false;const o=state.origin,b=bytes(out),d=new DataView(b.buffer,b.byteOffset,8);d.setInt32(0,o?.x??0,true);d.setInt32(4,o?.y??0,true);return true;}
+ function createPen(style,width,color){color=Number(color)>>>0;if(style!==0||![1,2,3].includes(width)||((color>>>24)!==0&&(color>>>24)!==2))unsupported('pens other than PS_SOLID widths 1 to 3 with RGB or PALETTERGB colors');const handle=Object.freeze({kind:'browser-solid-pen'});pens.set(handle,{width,color:color&0xffffff,selected:new Set(),deleted:false});return handle;}
+ function moveToEx(dc,x,y,out){const state=contexts.get(dc);if(!state)return false;if(state.display)displayFor(dc);if(!nil(out)){const b=bytes(out),d=new DataView(b.buffer,b.byteOffset,8);d.setInt32(0,state.at?.x??0,true);d.setInt32(4,state.at?.y??0,true);}state.at={x:x|0,y:y|0};return true;}
+ function lineTo(dc,x,y){
+  const state=contexts.get(dc);if(!state)return false;const pen=pens.get(state.pen),from=state.at??{x:0,y:0};state.at={x:x|0,y:y|0};
+  if(state.pen===nullPen)return true;if(!pen)unsupported('LineTo without an owned solid pen');if(from.x!==x&&from.y!==y)unsupported('diagonal lines');
+  const o=origin(dc),ox=o?.x??0,oy=o?.y??0,x0=from.x-ox,y0=from.y-oy,x1=x-ox,y1=y-oy,target=textTarget(dc),rgb=[pen.color&255,(pen.color>>>8)&255,(pen.color>>>16)&255];
+  const fill=(l,t,r,b)=>{for(let py=Math.max(0,t);py<=Math.min(target.height-1,b);py++)for(let px=Math.max(0,l);px<=Math.min(target.width-1,r);px++)target.write(px,py,rgb);};
+  const lo=x0===x1?Math.min(y0,y1):Math.min(x0,x1),hi=x0===x1?Math.max(y0,y1):Math.max(x0,x1),w=pen.width;
+  if(x0===x1&&y0===y1){if(w>1)unsupported('zero-length wide lines');}
+  else if(w===1){if(x0===x1)fill(x0,y1>y0?y0:y1+1,x0,y1>y0?y1-1:y0);else fill(x1>x0?x0:x1+1,y0,x1>x0?x1-1:x0,y0);}
+  else if(w===2){if(x0===x1)fill(x0-1,lo,x0,hi);else{fill(lo,y0,hi,y0);fill(x1>x0?lo+1:lo,y0-1,x1>x0?hi:hi-1,y0-1);}}
+  else if(x0===x1){fill(x0,lo-1,x0,hi+1);fill(x0-1,lo,x0+1,hi);}else{fill(lo-1,y0,hi+1,y0);fill(lo,y0-1,hi,y0+1);}
+  target.commit();return true;
+ }
+ function fillRect(dc,input,handle){const brush=brushes.get(handle);if(!brush||brush.deleted)unsupported('FillRect without an owned solid brush');const raw=bytes(input),d=new DataView(raw.buffer,raw.byteOffset,raw.length),target=textTarget(dc),o=origin(dc),ox=o?.x??0,oy=o?.y??0,left=Math.max(0,d.getInt32(0,true)-ox),top=Math.max(0,d.getInt32(4,true)-oy),right=Math.min(target.width,d.getInt32(8,true)-ox),bottom=Math.min(target.height,d.getInt32(12,true)-oy),rgb=[brush.color&255,(brush.color>>>8)&255,(brush.color>>>16)&255];for(let y=top;y<bottom;y++)for(let x=left;x<right;x++)target.write(x,y,rgb);target.commit();return 1;}
  function rectangle(dc,left,top,right,bottom){
   const state=drawingContext(dc),b=bitmap(state.bitmap),brush=brushes.get(state.brush);
   if(b.bitsPerPixel===1)unsupported('drawing into monochrome bitmaps');
@@ -203,6 +240,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   return true;
  }
  function stretchBlt(destinationDC,x,y,width,height,sourceDC,sourceX,sourceY,sourceWidth,sourceHeight,operation,clipSource=false){
+  const o=contexts.get(destinationDC)?.origin;if(o){x-=o.x;y-=o.y;}
   if(operation!==0xcc0020)unsupported('raster operations other than SRCCOPY');
   if(![x,y,width,height,sourceX,sourceY,sourceWidth,sourceHeight].every(Number.isInteger))throw new TypeError('Bitmap copy requires integer coordinates.');
   if(width!==sourceWidth||height!==sourceHeight||width<0||height<0)unsupported('scaled or mirrored bitmap copies');
@@ -215,9 +253,29 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   const startX=Math.max(0,-x,clipSource?-sourceX:0),startY=Math.max(0,-y,clipSource?-sourceY:0),endX=Math.min(width,destination.width-x,clipSource?source.width-sourceX:width),endY=Math.min(height,destination.height-y,clipSource?source.height-sourceY:height);
   if(startX>=endX||startY>=endY)return true;
   const sourcePixels=bytes(source.pixels),destinationPixels=display?null:bytes(destination.pixels),samePalette=source.bitsPerPixel===8&&destination.bitsPerPixel===8&&source.palette.length===destination.palette.length&&source.palette.every((v,i)=>i%4===3||v===destination.palette[i]);
+  const channels=destination.bitsPerPixel/8,rowLength=(endX-startX)*channels;
+  //Equal formats read whole source rows. When every row lies inside the
+  //source bytes and the destination is the display or another (unshared)
+  //buffer, nothing this call writes can change the source, so the rows are
+  //copied without the staging buffer below.
+  if((samePalette||(source.bitsPerPixel===24&&channels===3))&&directRows(source,sourcePixels,destinationPixels,sourceX+startX,sourceY+startY,sourceY+endY-1,channels,rowLength)){
+   const rowAt=row=>{const sy=sourceY+row;return (source.topDown?sy:source.height-1-sy)*source.stride+(sourceX+startX)*channels;};
+   if(display){
+    const image=display.context.createImageData(endX-startX,endY-startY),rgba=image.data;
+    if(!(rgba instanceof Uint8ClampedArray)||rgba.length!==(endX-startX)*(endY-startY)*4)throw new TypeError('Canvas did not create matching ImageData.');
+    let output=0;
+    if(littleEndian&&rgba.byteOffset%4===0){const words=new Uint32Array(rgba.buffer,rgba.byteOffset,rgba.length>>2);for(let row=startY;row<endY;row++)for(let input=rowAt(row),end=input+rowLength;input<end;input+=3,output++)words[output]=(0xff000000|sourcePixels[input]<<16|sourcePixels[input+1]<<8|sourcePixels[input+2])>>>0;}
+    else for(let row=startY;row<endY;row++)for(let input=rowAt(row),end=input+rowLength;input<end;input+=3,output+=4){rgba[output]=sourcePixels[input+2];rgba[output+1]=sourcePixels[input+1];rgba[output+2]=sourcePixels[input];rgba[output+3]=255;}
+    display.context.putImageData(image,x+startX,y+startY);onDisplayWrite(display.context.canvas,{source:drawingContext(sourceDC).bitmap,x:x+startX,y:y+startY,sourceX:sourceX+startX,sourceY:sourceY+startY,width:endX-startX,height:endY-startY});
+   }else for(let row=startY;row<endY;row++){
+    const dy=y+row,offset=(destination.topDown?dy:destination.height-1-dy)*destination.stride+(x+startX)*channels,input=rowAt(row);
+    destinationPixels.set(sourcePixels.subarray(input,input+rowLength),offset);
+   }
+   return true;
+  }
   //Stage the clipped copy: overlapping rectangles must not consume pixels
   //already written by this call. Padding stays outside the copied pixel rows.
-  const channels=destination.bitsPerPixel/8,rowLength=(endX-startX)*channels,copy=new Uint8Array(rowLength*(endY-startY));
+  const copy=new Uint8Array(rowLength*(endY-startY));
   let output=0;
   if(samePalette||(source.bitsPerPixel===24&&channels===3)){
    // Equal formats copy complete pixel rows; keep the snapshot for overlap.
@@ -323,8 +381,8 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   }
   context.putImageData(image,x,y);return image;
  }
- return {isTextContextActive:dc=>contexts.has(dc)&&(!contexts.get(dc).display||contexts.get(dc).display.leases>0),validateTextContext,textTarget,createDisplayContext,createMemoryContext,bindWindow,unbindWindow,setDesktopWindow,describeBitmap,bitmapPixels,bitmapRgba,setBitmapPalette,bitmapForSurface,present,
+ return {windowOrigin:origin,isTextContextActive:dc=>contexts.has(dc)&&(!contexts.get(dc).display||contexts.get(dc).display.leases>0),validateTextContext,textTarget,createDisplayContext,createMemoryContext,bindWindow,unbindWindow,setDesktopWindow,describeBitmap,bitmapPixels,bitmapRgba,setBitmapPalette,bitmapForSurface,present,
   displayDiagnostics:()=>({windows:windows.size,leases:[...windows.values(),...(desktopDC?[desktopDC]:[])].reduce((n,dc)=>n+contexts.get(dc).display.leases,0)}),
-  diagnostics:()=>({ownedBitmaps,ownedBytes}),hostServices:{fillRect,bitBlt:(dc,x,y,w,h,source,sx,sy,operation)=>stretchBlt(dc,x,y,w,h,source,sx,sy,w,h,operation,true),createBitmap,getObjectA,getDIBits,createDIBSection,createDIBitmap,createCompatibleBitmap,createCompatibleDC,createIC,deleteDC,getDC,releaseDC,getDeviceCaps,deleteObject,selectObject,createSolidBrush,getStockObject,rectangle,stretchBlt,getLastError:()=>lastError}};
+  diagnostics:()=>({ownedBitmaps,ownedBytes}),hostServices:{setWindowOrgEx,getWindowOrgEx,createPen,moveToEx,lineTo,fillRect,bitBlt:(dc,x,y,w,h,source,sx,sy,operation)=>stretchBlt(dc,x,y,w,h,source,sx,sy,w,h,operation,true),createBitmap,getObjectA,getDIBits,createDIBSection,createDIBitmap,createCompatibleBitmap,createCompatibleDC,createIC,deleteDC,getDC,releaseDC,getDeviceCaps,deleteObject,selectObject,createSolidBrush,getStockObject,rectangle,stretchBlt,getLastError:()=>lastError.value}};
 }
 

@@ -8,6 +8,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
+from tests.fixture_pets import fixture_pet_path
 
 def cleanup_preserving_error(operation,label):
  primary=sys.exc_info()[1]
@@ -23,7 +24,7 @@ def save_cpu_profile(session,artifact):
  print('Gameplay CPU profile:',str(artifact),'samples:',len(profile.get('samples',[])),flush=True)
 
 def validate_editor(encoded):
- editor=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--input-type=module','-e',"""import * as p from '../Petz5OnlineEditor/web/pet-save.js';import fs from 'node:fs';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),old=new Uint8Array(fs.readFileSync('D:/Others/Petz 5/Adopted Petz/Pouncer.pet')),a=p.inspectPetHeader(b),o=p.inspectPetHeader(old);for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(a[k],o[k],k);assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);console.log(JSON.stringify({name:a.name,characterId:a.characterId,checksum:true}));"""],input=encoded,text=True,capture_output=True)
+ editor=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--input-type=module','-e',"""import * as p from '../Petz5OnlineEditor/web/pet-save.js';import fs from 'node:fs';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),old=new Uint8Array(fs.readFileSync('"""+fixture_pet_path('Pouncer').as_posix()+"""')),a=p.inspectPetHeader(b),o=p.inspectPetHeader(old);for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(a[k],o[k],k);assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);console.log(JSON.stringify({name:a.name,characterId:a.characterId,checksum:true}));"""],input=encoded,text=True,capture_output=True)
  assert editor.returncode==0,editor.stderr;return json.loads(editor.stdout)
 
 def main(worker=False):
@@ -46,8 +47,8 @@ def main(worker=False):
     page=browser.new_page(viewport={'width':1200,'height':900});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(getattr(e,'stack',str(e))));page.on('console',lambda e:errors.append(e.text) if e.type=='error' and not e.text.startswith('Failed to load resource:') else None);page.on('requestfailed',lambda r:(failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
     response=page.goto(origin+('/' if worker else '/?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
     page.evaluate("async()=>{window.entryModule=await import('/app.js');window.savedPetChecks=await import('/tests/native-application-persistence-fixture.js');}")
-    original=(Path('D:/Others/Petz 5/Adopted Petz/Pouncer.pet')).read_bytes()
-    page.locator('input[type=file]').set_input_files('D:/Others/Petz 5/Adopted Petz/Pouncer.pet')
+    original=fixture_pet_path('Pouncer').read_bytes()
+    page.locator('input[type=file]').set_input_files(str(fixture_pet_path('Pouncer')))
     page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
     page.get_by_role('button',name='Run',exact=True).click();deadline=time.monotonic()+240;intro=[];offline=[];blocked=False;playing=None;result=None;last_phase=None
     def block(route):offline.append(route.request.url);route.abort()
@@ -155,7 +156,7 @@ def main(worker=False):
     assert not any(url.endswith('/simulation-clock.js') for url in requests),requests
     canvas=page.evaluate("()=>{const c=document.querySelector('[role=menubar]').parentElement.querySelector('canvas');const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);return{width:c.width,height:c.height,colors:colors.size};}")
     assert canvas['colors']>1,canvas
-    assert Path('D:/Others/Petz 5/Adopted Petz/Pouncer.pet').read_bytes()==original,'Original Pouncer must remain unchanged'
+    assert fixture_pet_path('Pouncer').read_bytes()==original,'Original Pouncer must remain unchanged'
     Path('local').mkdir(exist_ok=True);page.screenshot(path='local/native-application-persistence.png',full_page=True)
     # A second document in the same context must mount the committed head without import.
     page.context.unroute('**/*',block);page.context.set_offline(False)
@@ -185,7 +186,7 @@ def main(worker=False):
     assert reloaded.pop('encoded')==encoded,'Reload must mount the exact committed PET bytes'
     assert reloaded['id']==persisted['id'] and reloaded['filename']==persisted['filename'],reloaded
     assert not offline and not errors and not failures,(offline,errors,failures)
-    assert Path('D:/Others/Petz 5/Adopted Petz/Pouncer.pet').read_bytes()==original
+    assert fixture_pet_path('Pouncer').read_bytes()==original
     reloaded.update({'admissionPath':reload_route,'caseSlot':reload_slot['index'],'withoutReimport':True})
     print(json.dumps({'application':app,'worldUpdates':app['tick']-tick,'requestedWorldUpdates':live_ticks,'petUpdates':update_evidence,'departures':departures,'registryVacantSlots':registry_vacant_slots,'freedRegistryTail':freed_tail,'persisted':persisted,'pageReload':reloaded,'caseSlot':slot['index'],'admissionPath':admission_path,'canvas':canvas,'introPages':intro,'offlineRequests':offline,'elapsedSinceFirstPlayingSeconds':None if playing is None else time.monotonic()-playing}),flush=True)
    finally:

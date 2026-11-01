@@ -106,3 +106,18 @@ test('carrying replaces both intrusive relationships and restores the original h
 });
 
 test('constructed Mouse pickup uses actual trait, reciprocal references, BallState owner and scene transfer',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeRegionAddStackBytes:n=>new Uint8Array(n),global66ab54:null,global66a810:{field4:{fieldc:null}},global66a820:{field114:0,field110:[]}},make=()=>createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),actor=make(),target=make(),cursor=make(),api=createNativePetPickupAttachment(world);world.global66a338=cursor;world.resolveReferenceLinkHead=(a,o)=>(a.execution??a)['field'+o.toString(16)];target.execution.flag3667=1;for(const value of [1,2]){target.execution.field3d00.field4=value;api.invoke(actor,actor.execution.field0,0x394,target,0,0,0,null,1,0);assert.equal(actor.execution.field32fc,null);assert.equal(target.execution.field3b64,null);}target.execution.field3d00.field4=0;api.invoke(actor,actor.execution.field0,0x394,target,0,0,0,null,1,0);assert.equal(actor.execution.field32fc,target);assert.equal(actor.execution.field330c,target);assert.equal(target.execution.field3320,actor);assert.equal(target.execution.field3b64,actor.execution.field3430);assert.equal(actor.execution.field3430.field114,1);assert.equal(heap.readPointer(actor.execution.field3430.field110,0),target);assert.equal(heap.readPointer(actor.execution.field329c.field0,12),target);const traits=createNativeHeapRecordViews(heap,heap.readPointer(target,0x3d4c));assert.equal(traits.record(44,44).field4,100);assert.equal(heap.stackDiagnostics().frames,0);assert.throws(()=>api.invoke(actor,{...NATIVE_MOUSE_SPRITE_TABLES.root},0x394,target,0,0,0,null,1,0),/invokeUnknown/);});
+test('a pounce onto the Enchanted or Haunted Box reads its adjectives through the imported GetAdjValue 4206c0 (+18c) and its shared Alpo class bodies (+214, +10)',async()=>{
+ const {nativeEnchantedBoxTables}=await import('../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../web/native-enchanted-box-resource-inventory.js');
+ const heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size)}),world={...heap.hostServices},api=createNativePetPickupAttachment(world);
+ for(const container of['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy']){
+  const {sha256}=NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY.find(r=>r.container===container),table=nativeEnchantedBoxTables(Object.freeze({container,sha256})).root;
+  const box=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3cfc),'alpo');box.execution.field0=table;box.execution.field3ae4=100;box.execution.field3ac4=7;
+  assert.equal(api.invoke(box,table,0x18c,8),100,container);assert.equal(api.invoke(box,table,0x18c,0),7,container);
+  box.execution.flag3667=1;assert.equal(api.invoke(box,table,0x214),1,container);assert.equal(api.invoke(box,table,0x10),0,container); //GetGrabable 420940, GetIsPetz 4b2670
+ }
+});
+test('a dog snag-pouncing at the cursor reads CursorSprite 5b64c8 GetAdjValue 4206c0 (+18c) and its Alpo class bodies',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size)}),world={...heap.hostServices},api=createNativePetPickupAttachment(world),table={address:0x5b64c8};
+ const cursor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3c80),'alpo');cursor.execution.field0=table;cursor.execution.field3ae4=40;cursor.execution.flag3667=1;
+ assert.equal(api.invoke(cursor,table,0x18c,8),40);assert.equal(api.invoke(cursor,table,0x214),1);assert.equal(api.invoke(cursor,table,0x10),0);
+});

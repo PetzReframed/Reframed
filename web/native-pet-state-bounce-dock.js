@@ -1,3 +1,4 @@
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -48,6 +49,7 @@ export function createNativePetStateBounceDock(world){
   // MouseSprite 5b7124 keeps Alpo SetUsed 4a88f0, SetHolder 4a86e0 and the RET8 sound event 519180,
  // reached when State 32's exit uses a caught Mouse.
  if(table?.address===0x5b7124&&[0x274,0x220,0x2a8].includes(slot))return slot===0x274?createNativeToyUse(world,invoke).use(actor,...args):slot===0x220?setNativeAlpoHolder(actor,world,...args):undefined;
+ if(isNativeEnchantedBoxTable(table)&&slot===0x274)return; //Enchanted Box 10002300 and Haunted Box 10002860 SetUsed: RET 4
  if(!known(table))return call('invokeUnknownNativeBounceDockVirtual',actor,table,slot,...args);
   // All32 Pet breed tables inherit Alpo Used4a88f0/SetHolder4a86e0;
   // their sound-event override519180 is RET8, not Alpo's sound dispatcher.

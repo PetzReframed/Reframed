@@ -5,7 +5,7 @@ def admit_native_case_pet(page,poll):
  page.mouse.move(slot['x'],slot['y']);page.mouse.down()
  pressed=page.evaluate("()=>entryModule.applicationSession.snapshot().application.tick")
  poll("tick=>entryModule.applicationSession.snapshot().application.tick>=tick+2",pressed)
- page.mouse.up();poll("()=>document.querySelector('[data-native-popup=true]')!==null");popup=page.locator('[data-native-popup="true"]');assert popup.is_visible(),'Native popup must be visible inside its workspace'
+ page.mouse.up();poll("()=>document.querySelector('[data-native-popup=true]')!==null");popup=page.locator('[data-native-popup="true"]');popup.wait_for(state='visible',timeout=60000);assert popup.is_visible(),'Native popup must be visible inside its workspace'
  command=popup.locator('[data-command-id="3004"]')
  if not command.is_enabled():
   existing=native(page,"R=>{const {world,manager}=R.owners,c=world.global66ab54.execution;return{pets:manager.actors.slice(0,manager.actorCount).filter(a=>a&&a.execution.field3694>=3000&&a.execution.field3694<=3999).map(a=>({id:a.execution.field3694,flags:a.execution.field39a8,state:a.execution.field3d04,info:Boolean(a.execution.field4b64)})),slots:[c.field3d98.fieldc?.execution?.field3694??null,c.field3da8.fieldc?.execution?.field3694??null]};}")

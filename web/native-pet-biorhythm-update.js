@@ -15,6 +15,7 @@ import { createNativeTraitMapping } from './native-trait-mapping.js';
 import { createNativeFatnessOffsets } from './native-fatness-offsets.js';
 import { destroyNativeReferenceArray } from './native-reference-link.js';
 import { createNativePetLnzGeometry } from './native-pet-lnz-geometry.js';
+import { createNativePetEventInsertion } from './native-pet-event-insertion.js';
 
 // Pet+4fc51e410..51e910, Trait45b740/45b590 and Personality5304f0.
 // Clock providers are synchronous nextMilliseconds() and nextUnixTime(null).
@@ -99,6 +100,7 @@ export function createNativePetBiorhythmUpdate(world) {
       if(slot===0x2b8)return createNativePetGoalPause(world).child(actor,table,slot,...args);
       if(slot===0x418||slot===0x41c)return; //4b8d20 RET12, all original breeds.
       if(slot===0x420)return createNativeScriptSpriteSelection(world).invoke(actor,table,slot,...args);
+      if(slot===0x790)return createNativePetEventInsertion(world).invoke(actor,table,slot,...args); //PushEvent 4ffd90, all original breeds (event 51 at 51e800).
     }
     return call('invokeNativeBiorhythmVirtual',actor,table,slot,...args);
   }

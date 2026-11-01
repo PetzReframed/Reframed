@@ -76,11 +76,17 @@ test('original writable Pouncer reacts to a Music Box the player takes from the 
   const links=createNativeReferenceLink(world),people=createNativePersonalityStartup(world);links.assign(ref,box);people.learn(s.field3d44,ref);
   assert.equal(people.knows(s.field3d44,ref),true);links.destroy(ref,0);heap.releaseStackStorage(raw);}
  // Click the lid (3c78..3c84): the next update opens it and starts a song.
+ // A pet walking over the box can toggle it first (locomotion's +274 SetUsed), so the
+ // player clicks a shut, settled lid (or the button of an open, silent box) until a song plays.
  const lid=()=>({x:(b.field3c78+b.field3c80)>>1,y:(b.field3c7c+b.field3c84)>>1});
- point=lid();step('lid',point,{left:true});step('lid-up',point,{});
+ const button=()=>({x:(b.field3c88+b.field3c90)>>1,y:(b.field3c8c+b.field3c94)>>1});
  const pets=new Set(),states=new Set(),seen=[],music=goals.field0.indexOf(goal);
  const observe=()=>{for(const x of s.field3d50.field14.filter(x=>x.field4>0)){seen.push(x.field4);if(x.field14===box)pets.add(`${x.field4}/${x.field40.field4}`);}states.add(actor.stateMachine.field4);};
- for(let n=0;n<60&&b.flag3c72===0;n++){step(`open${n}`,{x:point.x,y:point.y-150},{});observe();}
+ for(let n=0;n<60&&!(b.flag3c72!==0&&b.flag3c70===0);n++){
+  if(b.flag3c72===0&&b.flag3c70===0&&world.global66a088.fieldc!==box){point=b.flag3c71!==0?button():lid();step(`lid${n}`,point,{left:true});step(`lid-up${n}`,point,{});}
+  else step(`open${n}`,{x:point.x,y:point.y-150},{});
+  observe();
+ }
  assert.equal(b.flag3c71,1,'the lid opens');assert.equal(b.flag3c72,1,'a song starts');
  const song=text(heap.bytes(b.field3cb4,b.field3ca8<<8,256));
  assert.ok(opened.some(p=>p.toLowerCase()===song.toLowerCase()),'XSoundPlay opens the current Songz file: '+JSON.stringify({song,opened:opened.slice(-3)}));

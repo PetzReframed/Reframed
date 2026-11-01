@@ -1,4 +1,5 @@
 import {createNativePetzInfoWriting} from '../web/native-petz-info-writing.js';
+import {fixturePetPath} from './native-fixture-pets.js';
 import {createNativePetzInfoDestruction} from '../web/native-petz-info-destruction.js';
 import {createNativePetRegistry} from '../web/native-pet-registry.js';
 import {copyNativeLoadInfoBytes} from '../web/native-breed-load-info.js';
@@ -11,7 +12,7 @@ import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../web/na
 import {nativePetSaveOutputHostServices} from '../web/native-pet-save-output.js';
 import {createNativeLnzSaveStreamPlatform} from '../web/native-lnz-save-stream-platform.js';
 import {createNativePetSaveDeserialization} from '../web/native-pet-save-deserialization.js';
-const original=()=>new Uint8Array(fs.readFileSync((process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Adopted Petz/Pouncer.pet'));
+const original=()=>new Uint8Array(fs.readFileSync(fixturePetPath('Pouncer')));
 function bodyEnd(bytes=original()){const position=Buffer.from(bytes).indexOf(Buffer.from('PFMAGICPETZIII\0'));assert.ok(position>0x330,'saved bitmap marker exists');return position;}
 function setup(bytes=original(),constructInfo=true){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),calls=[];
@@ -65,7 +66,7 @@ function installOriginalBitmapPlatform(f){
 }
 test('complete original Pouncer deserialize validates both checksums and owns its actual DIB and bitmap pixels',()=>{
  const bytes=original(),f=setup(bytes),h=f.heap,{surface,arrow,cursor}=installOriginalBitmapPlatform(f);
- const platform=installReadOnlyFilePlatform(f),modified=new Uint8Array(4),path=(process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Adopted Petz/Pouncer.pet';assert.equal(createNativePetSaveFileLoading(f.world).load(path,f.header,f.info,modified,false),true);assert.deepEqual(platform.events,['open','stat','close']);assert.equal(platform.opened.size,0);assert.equal(h.bytes(f.info,4,1)[0],0);const stat=fs.statSync(path);assert.equal(new DataView(modified.buffer).getInt32(0,true),Math.max(Math.floor(stat.mtimeMs/1000),Math.floor(stat.ctimeMs/1000)));assert.deepEqual(new Uint8Array(fs.readFileSync(path)),bytes);assert.equal(cursor(),arrow);
+ const platform=installReadOnlyFilePlatform(f),modified=new Uint8Array(4),path=fixturePetPath('Pouncer');assert.equal(createNativePetSaveFileLoading(f.world).load(path,f.header,f.info,modified,false),true);assert.deepEqual(platform.events,['open','stat','close']);assert.equal(platform.opened.size,0);assert.equal(h.bytes(f.info,4,1)[0],0);const stat=fs.statSync(path);assert.equal(new DataView(modified.buffer).getInt32(0,true),Math.max(Math.floor(stat.mtimeMs/1000),Math.floor(stat.ctimeMs/1000)));assert.deepEqual(new Uint8Array(fs.readFileSync(path)),bytes);assert.equal(cursor(),arrow);
  const bitmap=h.readPointer(f.info,0x1404),dib=h.readPointer(bitmap,4),gdi=h.readPointer(bitmap,0);assert.ok(bitmap&&dib&&gdi);const retained=f.world.globalLock(dib);assert.deepEqual(retained,bytes.subarray((bodyEnd()+19)));f.world.globalUnlock(dib);
  const header=new DataView(bytes.buffer,bytes.byteOffset+(bodyEnd()+19)),width=header.getInt32(4,true),height=Math.abs(header.getInt32(8,true)),pixels=surface.bitmapPixels(gdi);assert.equal(pixels.length,((width*3+3)&~3)*height);assert.ok(pixels.some(v=>v!==0));assert.equal(h.stackDiagnostics().frames,0);assert.equal(h.diagnostics().globalAllocations,1);assert.equal(surface.diagnostics().ownedBitmaps,1);
  const registry=createNativePetRegistry(f.world,h.registerStaticStorage(new Uint8Array(0x1c)));registry.bind();registry.constructDescriptors();registry.constructInfos();copyNativeLoadInfoBytes(registry.appendDescriptor(),f.header,0x430);registry.assignInfo(registry.appendInfo(),f.info);assert.equal(f.world.global66aa04,1);assert.equal(f.world.global66aa14,1);assert.equal(registry.infoRows()[0].fieldc,f.info);assert.equal(f.info.field1408.field4,registry.infoRows()[0]);assert.equal(registry.descriptorRows()[0].field0,new DataView(bytes.buffer,bytes.byteOffset).getInt16(0,true));registry.destroyInfos();registry.destroyDescriptors();assert.equal(f.info.field1408.field4,f.info.field1408);
@@ -80,7 +81,7 @@ function installReadOnlyFilePlatform(f,mapPath=x=>x){
  return{events,opened};
 }
 test('file wrapper header-only read closes the real read-only handle without fstat or clearing info flag4',()=>{
- const f=setup();f.world.getShlGlobals=()=>({field38:new Uint8Array([46,0])});const p=installReadOnlyFilePlatform(f);f.heap.bytes(f.info,4,1)[0]=1;const stamp=new Uint8Array(4).fill(0xa5);assert.equal(createNativePetSaveFileLoading(f.world).load((process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Adopted Petz/Pouncer.pet',f.header,f.info,stamp,true),true);assert.deepEqual(p.events,['open','close']);assert.deepEqual([...stamp],[165,165,165,165]);assert.equal(f.heap.bytes(f.info,4,1)[0],1);assert.equal(f.heap.stackDiagnostics().frames,0);
+ const f=setup();f.world.getShlGlobals=()=>({field38:new Uint8Array([46,0])});const p=installReadOnlyFilePlatform(f);f.heap.bytes(f.info,4,1)[0]=1;const stamp=new Uint8Array(4).fill(0xa5);assert.equal(createNativePetSaveFileLoading(f.world).load(fixturePetPath('Pouncer'),f.header,f.info,stamp,true),true);assert.deepEqual(p.events,['open','close']);assert.deepEqual([...stamp],[165,165,165,165]);assert.equal(f.heap.bytes(f.info,4,1)[0],1);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('file-open failure reports native code6 and destroys the failed stream without reading',()=>{
  const f=setup(),events=[],input={fileDescriptor:-1};f.world.getShlGlobals=()=>({field38:new Uint8Array([46,0])});f.world.getNativeModulePathBuffer=()=>new Uint8Array(1024);f.world.getNativePetSaveFileOpenProtection=()=>420;f.world.constructNativePetSaveFileInput=()=>input;f.world.getNativeShellGlobalStorage=()=>({global668a84:{flag10:0}});f.world.reportNativePetSaveFileError=(...args)=>events.push(args);f.world.destroyNativePetSaveFileInput=x=>{assert.equal(x,input);events.push('destroy');};assert.equal(createNativePetSaveFileLoading(f.world).load('missing.pet',f.header,f.info,null,false),false);assert.deepEqual(events,[[6,'missing.pet',0x1597,0x1598,0x84a50000,1],'destroy']);assert.equal(f.heap.stackDiagnostics().frames,0);
@@ -89,7 +90,7 @@ import {createNativePetRegistryLoading} from '../web/native-pet-registry-loading
 function originalRegistryScan(){
  const originalBytes=original(),f=setup(originalBytes,false),h=f.heap,{surface}=installOriginalBitmapPlatform(f),namespace='C:\\PouncerSnapshot',directory=namespace+'\\Adopted Petz\\';
  const shl={field38:Uint8Array.from(namespace+'\0',x=>x.charCodeAt(0)),field278:2,flag364:0};f.world.getShlGlobals=()=>shl;f.world.getShell=()=>shl;
- const file=installReadOnlyFilePlatform(f,name=>{assert.equal(name,directory+'Pouncer.pet');return(process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Adopted Petz/Pouncer.pet';});
+ const file=installReadOnlyFilePlatform(f,name=>{assert.equal(name,directory+'Pouncer.pet');return fixturePetPath('Pouncer');});
  let cwd=namespace;const text=x=>typeof x==='string'?x:String.fromCharCode(...x.subarray(0,x.indexOf(0))),write=(out,value)=>out.set(Uint8Array.from(value+'\0',x=>x.charCodeAt(0))),search={};let searchLive=false;
  f.world.getCurrentDirectoryA=(n,out)=>{write(out,cwd);return cwd.length;};f.world.setCurrentDirectoryA=path=>{const value=text(path);assert.ok(value===namespace||value===directory);cwd=value;return 1;};
  f.world.findFirstFileA=(pattern,out)=>{assert.equal(text(pattern),'*.pet');assert.equal(cwd,directory);assert.equal(searchLive,false);searchLive=true;out.fill(0);write(out.subarray(44),'Pouncer.pet');return search;};f.world.findNextFileA=handle=>{assert.equal(handle,search);return 0;};f.world.findClose=handle=>{assert.equal(handle,search);assert.equal(searchLive,true);searchLive=false;return 1;};

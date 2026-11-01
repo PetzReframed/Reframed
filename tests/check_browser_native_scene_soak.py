@@ -24,7 +24,7 @@ worker and on the page); after a fault the check starts a fresh session at
 the next scene. The report lists, per scene, the updates run, the actions
 done, the pets' states, top goals and held objects seen, and any fault.
 
---species cats|dogs|both, --scenes (comma-separated, default every built
+--species cats|dogs|mixed (the male cat with the female dog)|both|all, --scenes (comma-separated, default every built
 scene), --runtime worker|main (default worker), --updates N, --report PATH
 (JSON written after every scene)."""
 import argparse, json, re, threading, time, traceback
@@ -37,9 +37,10 @@ from tests.native_application_context import native, application_worker
 from tests.check_browser_native_goto import AREA, SNAPSHOT, ROWS, press, arrive
 from tests.check_browser_native_scene_travel import MINI_GAME
 from tests.check_browser_native_dressing import CLOSET
+from tests.fixture_pets import FIXTURE_PETS
 
-ADOPTED = Path('D:/Others/Petz 5/Adopted Petz')
-PAIRS = {'cats': ['Pouncer.pet', 'Jeep.pet'], 'dogs': ['Chip.pet', 'Lass.pet']}
+ADOPTED = FIXTURE_PETS
+PAIRS = {'cats': ['Pouncer.pet', 'Jeep.pet'], 'dogs': ['Chip.pet', 'Lass.pet'], 'mixed': ['Pouncer.pet', 'Lass.pet']}
 SCENES = ['Family Room', 'Kitchen', 'Back Yard', 'Arabia', 'AsianTemple', 'Fantasy Castle', 'Beach', 'Haunted Mansion', 'Salon']
 # Scene props pressed by the soak (Area link offsets; each press takes the middle of the prop's
 # draw rectangle +140..+14c). Kitchen: the five cabinets, both windows, both tap handles.
@@ -397,7 +398,7 @@ def run_species(browser, origin, runtime, species, scenes, updates, report, log)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    parser.add_argument('--species', choices=['cats', 'dogs', 'both'], default='both')
+    parser.add_argument('--species', choices=['cats', 'dogs', 'mixed', 'both', 'all'], default='both')
     parser.add_argument('--scenes', default=','.join(SCENES))
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--updates', type=int, default=2000)
@@ -421,7 +422,7 @@ def main():
         with sync_playwright() as p:
             browser = p.chromium.launch(channel='msedge', headless=True)
             try:
-                for species in (['cats', 'dogs'] if args.species == 'both' else [args.species]):
+                for species in ({'both': ['cats', 'dogs'], 'all': ['cats', 'dogs', 'mixed']}.get(args.species) or [args.species]):
                     everything += run_species(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, species, scenes, args.updates, report, log)
                     report([])
             finally:

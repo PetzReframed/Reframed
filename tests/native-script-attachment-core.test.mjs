@@ -62,3 +62,10 @@ test('a later attachment reconstructs BallState rows without reading a freed spr
  assert.equal(createNativeScriptAttachmentCore(f.world).attach(f.actor,replacement,0,0,2,6),replacement);
  assert.equal(s.field329c.field4,3);assert.equal(f.heap.readPointer(raw,2*16+12),replacement);assert.equal(f.heap.readPointer(raw,12),null);
 });
+test('the Enchanted and Haunted Box run the imported EndControlSprite 47f3a0 (+104) without a host binding',async()=>{
+ const {nativeEnchantedBoxTables}=await import('../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../web/native-enchanted-box-resource-inventory.js');
+ for(const container of['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy']){
+  const f=fixture(),{sha256}=NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY.find(r=>r.container===container),table=nativeEnchantedBoxTables(Object.freeze({container,sha256})).root;delete f.world.invokeNativeScriptAttachmentCoreVirtual;
+  f.actor.execution.field0=table;assert.equal(f.api.invoke(f.actor,table,0x104),f.api.clear(f.actor),container);
+ }
+});

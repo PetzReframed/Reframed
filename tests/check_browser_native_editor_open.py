@@ -85,10 +85,10 @@ def custom_scene(page,poll,tick,errors,saved,state,screenshot):
  out={}
  press(page,poll,tick,'global66aacc',0x3c90);poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
  page.locator('[data-native-track-popup="true"] [data-native-submenu="Custom Scenes"]').click()
- poll("()=>document.querySelector('[data-native-track-popup=true] [role=menu]')!==null")
- out['customScenes']=page.evaluate("()=>[...document.querySelectorAll('[data-native-track-popup] [role=menu] [role=menuitem]')].map(e=>({text:e.textContent,disabled:e.disabled,id:e.dataset.commandId??null}))")
+ poll("()=>document.querySelector('[data-native-submenu-panel=true]')!==null")
+ out['customScenes']=page.evaluate("()=>[...document.querySelectorAll('[data-native-submenu-panel] [role=menuitem]')].map(e=>({text:e.textContent,disabled:e.disabled,id:e.dataset.commandId??null}))")
  assert {'text':NAME,'disabled':False,'id':str(0x2ee0)} in out['customScenes'],out
- page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{NAME}")').click()
+ page.locator(f'[data-native-submenu-panel] [role=menuitem]:text-is("{NAME}")').click()
  poll("()=>document.querySelector('[data-native-track-popup=true]')===null");arrive(page,poll,tick,NAME)
  out['entered']=native(page,EDITOR);expect_scene(out['entered'])
  assert out['entered']['scene']==NAME and out['entered']['page']==22 and out['entered']['saved']==1 and out['entered']['id']==saved['id'],out

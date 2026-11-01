@@ -9,6 +9,7 @@ import {createNativePetSaveDeserialization} from '../web/native-pet-save-deseria
 import {createNativePetSaveWriting} from '../web/native-pet-save-writing.js';
 import {createNativePetSaveOutput} from '../web/native-pet-save-output.js';
 import {createNativeModuleLoading} from '../web/native-module-loading.js';
+import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../web/native-petz-profile.js';
 const name=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 
 test('original Pouncer foreign rescan imports copied identity, saves the real roster and reloads exact committed native owners',async context=>{
@@ -53,7 +54,7 @@ test('original Calico foreign rescan validates and converts synthetic Petz II in
   const dib=heap.readPointer(heap.readPointer(fresh,0x1404),4),pixels=world.globalLock(dib),picture=new DataView(pixels.buffer,pixels.byteOffset,40);assert.equal(picture.getInt32(4,true),108);assert.equal(picture.getInt32(8,true),80);assert.ok(new Set(pixels.subarray(40)).size>16);world.globalUnlock(dib);world.destroyNativePetSaveFileInput(input);createNativePetzInfoDestruction(world).invoke(fresh,fresh.field0,0,1);world.freeNativePetConstruction(header);assert.deepEqual(heap.diagnostics(),baseline);assert.equal(filesystem.diagnostics().openInputs,0);imported={bytes:saved.length,id:row.field0,guid:Array.from(row.field320)};
   // The companion's later ordinary Case dialog remains platform user input;
   // the newly imported ForeignLegacy is not admitted or live-updated here.
-  world.dialogBoxParamA=(module,id,window,procedure,params)=>{assert.equal(module,shell.field518);assert.equal(id,0xa7);assert.equal(window,shell.field540);assert.equal(procedure,0x4c5980);assert.equal(name(heap.readPointer(params,0)),'Legacy');assert.equal(params[4],0);dialogCalls++;return 7;};
+  world.dialogBoxParamA=(module,id,window,procedure,params)=>{assert.equal(module,shell.field518);assert.equal(id,0xa7);assert.equal(window,shell.field540);assert.equal(procedure,NATIVE_IMPORT_CONFIRM_DIALOG);assert.equal(name(heap.readPointer(params,0)),'Legacy');assert.equal(params[4],0);dialogCalls++;return 7;};
  },afterLiveTicks:async({world,filesystem})=>{assert.ok(imported);assert.equal(dialogCalls,1);return{commitNativeWrite:intent=>commit(filesystem,world,intent)};}});
  assert.ok(imported);console.log('legacy-foreign-rescan',JSON.stringify({...imported,writes:writes.map(x=>({name:x.name,bytes:x.bytes.length}))}));
 });

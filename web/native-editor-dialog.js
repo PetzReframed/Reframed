@@ -106,12 +106,22 @@ export function createNativeEditorDialog(world){
   // event 0x36 (Empty, cursor sprite, 0). 10001810 is the verified diagnostic RET.
   if(!nil(lParam)&&id===0x4d2){const checked=world.isDlgButtonChecked;area.flagc8c=Number(captured(checked,'captured IsDlgButtonChecked',hwnd,0x4d2)!==0);if(captured(checked,'captured IsDlgButtonChecked',hwnd,0x4d2)!==0){const cursor='global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0'),empty='global66acf8'in world?world.global66acf8:call('getNativeNullSprite');if(world.notifyNativeEditorEvent4cefd0===undefined)createNativeAlpoDestruction(world).notify(0x36,empty,cursor,0);else call('notifyNativeEditorEvent4cefd0',0x36,empty,cursor,0);}return;}
   if(!nil(lParam)&&id===0x4e6){area.flagc8d=Number(call('isDlgButtonChecked',hwnd,0x4e6)!==0);return;}
-  // 1683e New Area: page 12 builds Sprite_Surface_Below (100041f0, not
-  // recovered), any other page Sprite_Surface_Above; 16733 Remove All is
-  // 10014f00 with a zero flag.
-  if(!nil(lParam)&&id===0x4ea){if(area.fielddd4===12)call('constructNativeEditorBelowArea100041f0',area);else createNativeEditorObjects(world).newArea(area);return;}
+  // 1683e New Area: page 12 builds Sprite_Surface_Below (100041f0), any
+  // other page Sprite_Surface_Above; 16733 Remove All is 10014f00 with a zero flag.
+  if(!nil(lParam)&&id===0x4ea){if(area.fielddd4===12)createNativeEditorObjects(world).newBelowArea(area);else createNativeEditorObjects(world).newArea(area);return;}
+  // 1001663a (16748): New Ledge 0x4d6, on any page.
+  if(!nil(lParam)&&id===0x4d6){createNativeEditorObjects(world).newLedge(area);return;}
+  // 16789 row 0x4df (167a6): New Mousehole, on any page.
+  if(!nil(lParam)&&id===0x4df){createNativeEditorObjects(world).newMousehole(area);return;}
+  // 168e9 row 0x4ec: New Path (Sprite_Path 10005820), on any page.
+  if(!nil(lParam)&&id===0x4ec){createNativeEditorObjects(world).newPath(area);return;}
   if(!nil(lParam)&&id===0x4d4){createNativeEditorAreaState(world).clearObjects(area,0);return;}
-  if(nil(lParam)&&createNativeEditorObjects(world).command(area,id))return;
+  // 16613 tests only LOWORD: the name/description (0x4f5, table 16f60 row 9)
+  // and author (0x4bb) edits' notifications such as EN_CHANGE reach 16e4d.
+  if(!nil(lParam)&&(id===0x4f5||id===0x4bb))return;
+  if(nil(lParam)&&createNativeEditorObjects(world).command(area,id,hwnd,wParam))return;
+  // 15f50: below 0x3e8 the menu tree has no row (16e4d), e.g. Contact Soundz' 'NO SOUNDS SELECTED' (10).
+  if(nil(lParam)&&id<0x3e8)return;
   if(nil(lParam)){
    // 15eb8: Goto page menu; leaving an unsaved page 20 asks first. The
    // following >0x4e6e switch has no row for these ids.

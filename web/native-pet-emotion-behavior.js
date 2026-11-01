@@ -15,6 +15,7 @@ import {createNativeTraitMapping} from './native-trait-mapping.js';
 import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
 import {createNativePetBiorhythmPosition} from './native-pet-biorhythm-position.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
+import {createNativePetGoalTargetInfo} from './native-pet-goal-target-info.js';
 
 // Emotion4 (EmotionAnger)/Pet+77c, 535640..53583f: the same shape with goal 24.
 // Emotion5/Pet+784,535860..5358fd. Started publication precedes goal
@@ -85,6 +86,7 @@ export function createNativePetEmotionBehavior(world){
   if(slot===0x930)return owner.execution.flag3e14; //AmIHostChar 4cfe90
   if(slot===0x18c)return owner.execution['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)]; //GetAdjective
   if(slot===0x984)return createNativePetBiorhythmPosition(world).invoke(owner,t,slot,...args);
+  if(slot===0x760)return createNativePetGoalTargetInfo(world).invoke(owner,t,slot,...args); //GetSpriteRelationship 5751e0
   return call('invokeUnknownNativeEmotionBehaviorVirtual',owner,t,slot,...args);
  }
  const low=x=>(Number(x)&255)!==0;
@@ -140,5 +142,18 @@ export function createNativePetEmotionBehavior(world){
   }
   token.field2c=(token.field2c-1)|0;
  }
- return{execute4:(...args)=>runNativeSynchronousTask(execute4Task(...args)),execute4Task,execute5:(...args)=>runNativeSynchronousTask(execute5Task(...args)),execute5Task,execute6:(...args)=>runNativeSynchronousTask(execute6Task(...args)),execute6Task,execute10:(...args)=>runNativeSynchronousTask(execute10Task(...args)),execute10Task};
+ // EmotionJealous, Pet +788, 535f60..536163: once, above 75, both targets lose their
+ // goals (+30); on the fresh token (lifetime 100) with no goal 24 aimed at the first
+ // target (+8), GetSpriteRelationship +760(first, out, 0) chooses goal 24 at 98 with
+ // the token's targets, +28 = 0x1f1 + (out+8 != 0), +2c = 1 and +30 = (out+0 == 0).
+ function* execute8Task(owner,token){
+  if(!known(owner?.execution?.field0))throw Error('Native emotion8 requires verified Pet receiver.');
+  if(token.field28===0){token.field28=1;if(token.field2c>0x4b){manager(owner,0x30,token.field8.fieldc,0);manager(owner,0x30,token.field18.fieldc,0);}}
+  if(token.field2c===100&&nil(manager(owner,8,24,token.field8.fieldc,null,0))){
+   const out={};child(owner,0x760,token.field8.fieldc,out,0);
+   yield* addGoalTask(owner,24,98,token.field8.fieldc,token.field18.fieldc,0x1f1+(out.field8!==0?1:0),1,out.field0===0?1:0);
+  }
+  token.field2c=(token.field2c-1)|0;
+ }
+ return{execute4:(...args)=>runNativeSynchronousTask(execute4Task(...args)),execute4Task,execute5:(...args)=>runNativeSynchronousTask(execute5Task(...args)),execute5Task,execute6:(...args)=>runNativeSynchronousTask(execute6Task(...args)),execute6Task,execute8:(...args)=>runNativeSynchronousTask(execute8Task(...args)),execute8Task,execute10:(...args)=>runNativeSynchronousTask(execute10Task(...args)),execute10Task};
 }

@@ -117,8 +117,9 @@ test('exit through KillTempAlpo saves the state with the default1000ca80; custom
 
 test('object rows without recovered classes stay explicit boundaries when read',()=>{
  const f=fixture();save(f,'Rows');const path='C:\\Petz\\Resource\\Area\\Rows.env',input=f.fs.hostServices.constructNativePetSaveFileInput(ansi(path),0xa1,f.fs.hostServices.getNativePetSaveFileOpenProtection(),1),bytes=input.copyOriginal();f.fs.hostServices.destroyNativePetSaveFileInput(input);
- // Six object counts, four sound-name counts, +d74, the bitmap flag and "done" end the file: one object row.
- new DataView(bytes.buffer).setInt32(bytes.length-(24+16+16+1+8),1,true);
+ // Six object counts, four sound-name counts, +d74, the bitmap flag and "done" end the file: one +d30
+ // (interaction) row; ledges (+cf4), mouseholes (+d00) and both kinds of area (+d0c, +d18) are read.
+ new DataView(bytes.buffer).setInt32(bytes.length-(24+16+16+1+8)+16,1,true);
  const out=f.world.constructNativeEditorFileOutput(ansi(path),0x82,f.world.getNativePetSaveFileOpenProtection(),1);f.world.writeNativeEditorFileOutput(out,bytes,bytes.length);f.world.closeNativeEditorFileOutput(out);f.world.destroyNativeEditorFileOutput(out);
  f.set(0xdbc,'Rows');assert.throws(()=>f.api.open(f.area,0),/readNativeEditorSceneObject1000d910/);
 });

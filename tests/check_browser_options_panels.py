@@ -23,6 +23,7 @@ ROOT=Path(__file__).parents[1]
 SOUND="""R=>{const {world,heap,soundOutput}=R.owners,s=world.getShlGlobals();return{settings:R.soundOptions.snapshot(),gain:soundOutput.context.destination.gain.value,channels:Object.fromEntries(['pets','effects','ambience','music','interface','miniGames'].map(id=>[id,soundOutput.destinationFor(id).gain.value])),flags:[0x3ec,0x3ed,0x3ee].map(o=>heap.bytes(s,o,1)[0]),runtime:R.snapshot()};}"""
 CHANNELS=[('pets','petsVolume','Pets volume',11),('effects','effectsVolume','Toys and effects volume',22),('ambience','ambienceVolume','Ambience volume',33),('music','musicVolume','Music volume',44),('interface','interfaceVolume','Interface volume',55),('miniGames','miniGamesVolume','Mini-games volume',66)]
 DEBUG='R=>R.debugOptions.status()'
+PORT=DIALOG+' [data-port-general-options]'
 
 
 def run(browser,origin,runtime):
@@ -103,8 +104,7 @@ def run(browser,origin,runtime):
         debug.get_by_role('button',name='Step one tick',exact=True).click();settled('debug');stepped=native(page,DEBUG)
         assert stepped['paused'] and stepped['runtime']['tick']==paused['runtime']['tick']+1,(paused,stepped)
         page.wait_for_timeout(500);assert native(page,DEBUG)['runtime']['tick']==stepped['runtime']['tick']
-        debug.get_by_label('Presentation FPS',exact=True).select_option('40');settled('debug')
-        assert native(page,DEBUG)['runtime']['tick']==stepped['runtime']['tick']
+        assert debug.get_by_label('Presentation FPS',exact=True).count()==0   # it is in General Options now
         debug_image=ROOT/f'local/options-panels-{runtime}-debug.png';page.screenshot(path=str(debug_image));result['debugScreenshot']=str(debug_image)
         debug.get_by_role('button',name='Copy diagnostics',exact=True).click();settled('debug')
         assert 'Press Ctrl+C to copy' in debug.inner_text()
@@ -117,12 +117,15 @@ def run(browser,origin,runtime):
         poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',stepped['runtime']['tick']+10)
         resumed=native(page,DEBUG);assert resumed['running'] and not resumed['paused'],resumed
         result['debug']['resumedTick']=resumed['runtime']['tick'];close(debug)
+        # Presentation FPS: the port panel below General Options applies at once.
+        open_general(page);page.locator(PORT).get_by_label('Presentation FPS',exact=True).select_option('40')
+        poll("()=>localStorage.getItem('petz-port.frame-rate')==='40'");control(page,2).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
         page.get_by_role('menubar').get_by_role('menuitem',name='Options',exact=True).click()
         page.locator('[data-ui-control="menu.options.frame_rate"]').click()
         forty=page.locator('[data-ui-command="61040"]');forty.wait_for(state='visible')
         assert forty.get_attribute('aria-checked')=='true'
         page.keyboard.press('Escape')
-        debug=panel('debug');assert debug.get_by_label('Presentation FPS',exact=True).input_value()=='40';close(debug)
+        open_general(page);assert page.locator(PORT).get_by_label('Presentation FPS',exact=True).input_value()=='40';control(page,2).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
         result['debug']['presentationFps']=40
         assert not errors,errors
         image=ROOT/f'local/options-panels-{runtime}.png';page.screenshot(path=str(image));result['screenshot']=str(image)

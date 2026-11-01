@@ -1,0 +1,331 @@
+// Reference copy of web/browser-surface-platform.js before the seventeenth speed pass; browser-surface-blit-seventeenth-fast.test.mjs compares the current module with it.
+import {nativeRuntimeMemoryFor} from '../web/native-runtime-memory.js';
+
+//Narrow browser storage/publication adapter, not a GDI emulator.
+//Supported: BITMAPINFOHEADER40, BI_RGB8/24, DIB_RGB_COLORS, owned sections.
+//Compatible bitmaps require this adapter's explicit24-bit display context.
+//https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-createdibsection
+//https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-createcompatiblebitmap
+//https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-bitmapinfoheader
+//https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-rgbquad
+//Storage preserves allocator contents; construction does not fabricate a frame.
+//No implicit canvas resize, blending, scaling or palette realization.
+//The drawing subset below supports owned memory DCs, solid exact-color brushes
+//and NULL_PEN rectangles. GDI Rectangle shrinks by one pixel with NULL_PEN;
+//native43f230 supplies +1 to compensate. No approximate palette matching.
+//https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-rectangle
+//https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-selectobject
+//https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-stretchblt
+const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
+export class UnsupportedBrowserSurfaceError extends Error {
+ constructor(message){super(`Browser surface adapter does not support ${message}.`);this.name='UnsupportedBrowserSurfaceError';}
+}
+export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024,onDisplayWrite=()=>{},lastError={value:0}}={}){
+ if(!memory?.hostServices||!Number.isSafeInteger(maxPixelBytes)||maxPixelBytes<1)throw new TypeError('Browser surface adapter requires native memory and a positive byte limit.');
+ const bitmaps=new WeakMap(),contexts=new WeakMap(),brushes=new WeakMap(),selectedBitmaps=new WeakMap(),windows=new Map();let ownedBytes=0,ownedBitmaps=0,desktopDC=null;
+ const stockBitmap=Object.freeze({kind:'browser-stock-bitmap'}),stockBrush=Object.freeze({kind:'browser-stock-brush'}),stockPen=Object.freeze({kind:'browser-stock-pen'}),nullPen=Object.freeze({kind:'browser-null-pen'});
+ const unsupported=x=>{throw new UnsupportedBrowserSurfaceError(x);};
+ const invalid=()=>{lastError.value=87;return null;};
+ const nil=x=>x===null||x===0;
+ function bytes(p){if(nativeRuntimeMemoryFor(p)!==memory)throw new TypeError('Browser surface adapter requires storage from its native heap.');return memory.bytes(p);}
+ function bitmap(handle){const b=handle&&typeof handle==='object'?bitmaps.get(handle):null;if(!b||b.deleted)throw new Error('Browser surface adapter requires a live owned bitmap.');bytes(b.pixels);return b;}
+ function createContext(kind){const dc=Object.freeze({kind,bitsPerPixel:24});contexts.set(dc,{bitmap:stockBitmap,brush:stockBrush,pen:stockPen});return dc;}
+ function createDisplayContext(){return createContext('browser-display-context');}
+ function createMemoryContext(){return createContext('browser-memory-context');}
+ // A bound display is the game's actual Canvas backing, with explicit DC
+ // leases. Its dimensions are read live; CSS scaling never changes native pixels.
+ function bindWindow(hwnd,canvasOrContext){
+  if(nil(hwnd)||windows.has(hwnd))throw new Error('Browser display requires a distinct non-NULL window.');
+  const context=typeof canvasOrContext?.getContext==='function'?canvasOrContext.getContext('2d'):canvasOrContext;
+  if(typeof context?.createImageData!=='function'||typeof context?.putImageData!=='function'||!context.canvas)throw new TypeError('Browser display requires a Canvas2D context with a canvas.');
+  const dc=createDisplayContext(),display={hwnd,context,leases:0};displaySize(display);
+  contexts.get(dc).display=display;windows.set(hwnd,dc);return dc;
+ }
+ function displaySize(display){
+  const {width,height}=display.context.canvas;
+  if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0)throw new Error('Browser display requires positive integer backing dimensions.');
+  return {width,height};
+ }
+ function displayFor(dc){
+  const display=contexts.get(dc)?.display;
+  if(!display||display.leases<=0)unsupported('display access without an acquired window DC');
+  return display;
+ }
+ function setDesktopWindow(hwnd){
+  if(desktopDC&&contexts.get(desktopDC).display.leases)throw new Error('Browser desktop still has acquired DCs.');
+  const window=nil(hwnd)?null:contexts.get(windows.get(hwnd))?.display;
+  if(!nil(hwnd)&&!window)throw new Error('Browser desktop requires a bound window.');
+  if(desktopDC)contexts.delete(desktopDC);desktopDC=null;
+  if(window){desktopDC=createDisplayContext();contexts.get(desktopDC).display={hwnd:null,context:window.context,leases:0,sourceWindow:hwnd};}
+ }
+ function getDC(hwnd){const dc=nil(hwnd)?desktopDC:windows.get(hwnd);if(!dc)return invalid();contexts.get(dc).display.leases++;return dc;}
+ function releaseDC(hwnd,dc){const display=contexts.get(dc)?.display;if(!display||display.hwnd!==(nil(hwnd)?null:hwnd)||display.leases<=0)return 0;display.leases--;return 1;}
+ function unbindWindow(hwnd){const dc=windows.get(hwnd);if(!dc)return false;if(contexts.get(dc).display.leases)throw new Error('Browser display still has acquired DCs.');if(desktopDC&&contexts.get(desktopDC).display.sourceWindow===hwnd)setDesktopWindow(null);windows.delete(hwnd);contexts.delete(dc);return true;}
+ function createIC(driver,device,output,mode){if(driver!=='DISPLAY'||!nil(device)||!nil(output)||!nil(mode))unsupported('information contexts other than DISPLAY');return createContext('browser-information-context');}
+ function createCompatibleDC(dc){if(!nil(dc)&&!contexts.has(dc))return invalid();return createMemoryContext();}
+ function deleteDC(dc){const state=contexts.get(dc);if(!state||!['browser-memory-context','browser-information-context'].includes(dc.kind))return false;selectedBitmaps.delete(state.bitmap);brushes.get(state.brush)?.selected.delete(dc);contexts.delete(dc);return true;}
+ function getDeviceCaps(dc,index){
+  if(!contexts.has(dc))unsupported('device capabilities without an owned context');
+  if(contexts.get(dc).display)displayFor(dc);
+  if(index===12)return 24;if(index===14)return 1;
+  if(index===8||index===10){const display=contexts.get(desktopDC)?.display;if(!display)unsupported('DISPLAY dimensions without an explicitly bound desktop');const size=displaySize(display);return index===8?size.width:size.height;}
+  unsupported(`device capability ${index}`);
+ }
+ function drawingContext(dc){const state=contexts.get(dc);if(!state||dc.kind!=='browser-memory-context')unsupported('drawing without an owned memory context');return state;}
+ function allocate(width,height,bitsPerPixel,topDown,palette,kind,rowAlignment=4){
+  if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||width>0x7fffffff||height>0x7fffffff)return invalid();
+  const stride=Math.ceil(width*bitsPerPixel/(rowAlignment*8))*rowAlignment,size=stride*height;
+  if(!Number.isSafeInteger(size)||size>maxPixelBytes){lastError.value=8;return null;}
+  let pixels;
+  try{pixels=memory.hostServices.allocateNativePetConstruction(size);}catch(e){if(!(e instanceof RangeError))throw e;lastError.value=8;return null;}
+  if(nil(pixels)){lastError.value=8;return null;}
+  if(bytes(pixels).length!==size){memory.hostServices.freeNativePetConstruction(pixels);throw new Error('Browser surface allocator returned an incorrect storage size.');}
+  const handle=Object.freeze({kind:'browser-bitmap'});
+  bitmaps.set(handle,{width,height,bitsPerPixel,topDown,stride,palette,pixels,kind,deleted:false});ownedBytes+=size;ownedBitmaps++;return handle;
+ }
+ // CreateBitmap preserves monochrome DDB depth and WORD-aligned scanlines.
+ function createBitmap(width,height,planes,bits,pixels){
+  if(planes===1&&bits===24&&nil(pixels))return allocate(width,height,24,false,null,'compatible');
+  if(planes!==1||bits!==1)unsupported('CreateBitmap other than monochrome or empty display24');
+  const stride=Math.ceil(width/16)*2,source=nil(pixels)?null:bytes(pixels);
+  if(source&&source.length<stride*height)return invalid();
+  const handle=allocate(width,height,1,true,new Uint8Array([0,0,0,0,255,255,255,0]),'monochrome',2);
+  if(handle!==null&&source)bytes(bitmap(handle).pixels).set(source.subarray(0,stride*height));return handle;
+ }
+ function createDIBSection(_hdc,info,usage,outBits,section,_offset){
+  bytes(outBits);memory.writePointer(outBits,0,null);
+  if(usage!==0)unsupported('DIB_PAL_COLORS or unknown color usage');
+  if(!nil(section))unsupported('file-mapped DIB sections');
+  const raw=bytes(info);if(raw.length<40)return invalid();const d=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);
+  if(d.getUint32(0,true)!==40)unsupported('headers other than BITMAPINFOHEADER40');
+  const width=d.getInt32(4,true),signedHeight=d.getInt32(8,true),bits=d.getUint16(14,true);
+  if(d.getUint16(12,true)!==1||width<=0||signedHeight===0)return invalid();
+  if(d.getUint32(16,true)!==0)unsupported('compressed or bitfield DIBs');
+  if(bits!==8&&bits!==24)unsupported(`${bits}-bit DIBs`);
+  let palette=null;
+  if(bits===8){const count=d.getUint32(32,true)||256;if(count>256||raw.length<40+count*4)return invalid();palette=raw.slice(40,40+count*4);}
+  const handle=allocate(width,Math.abs(signedHeight),bits,signedHeight<0,palette,'DIB');
+  if(handle!==null)memory.writePointer(outBits,0,bitmap(handle).pixels);return handle;
+ }
+ function createCompatibleBitmap(dc,width,height){
+  if(!dc||!contexts.has(dc)||dc.kind!=='browser-display-context')unsupported('compatible bitmaps without an owned display context');
+  if(width===0||height===0)unsupported('zero-size monochrome compatible bitmaps');
+  //The DDB is modernized to a private bottom-up24-bit storage buffer.
+  return allocate(width,height,24,false,null,'compatible');
+ }
+ // Thumbnail460110 uses CBM_INIT and literal RGB colors. A DDB adopts the
+ // display format, so indexed source pixels are copied into owned24-bit BGR.
+ // https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-createdibitmap
+ function createDIBitmap(dc,header,flags,pixels,info,usage){
+  if(flags!==4||usage!==0)unsupported('CreateDIBitmap without CBM_INIT/DIB_RGB_COLORS');
+  if(!contexts.has(dc)||dc.kind!=='browser-display-context')unsupported('CreateDIBitmap without an owned display context');
+  if(contexts.get(dc).display)displayFor(dc);
+  const head=bytes(header),format=bytes(info),source=bytes(pixels);if(head.length<40||format.length<40)return invalid();
+  const h=new DataView(head.buffer,head.byteOffset,head.length),d=new DataView(format.buffer,format.byteOffset,format.length);
+  if(h.getUint32(0,true)!==40||d.getUint32(0,true)!==40)unsupported('CreateDIBitmap headers other than BITMAPINFOHEADER40');
+  const width=h.getInt32(4,true),height=Math.abs(h.getInt32(8,true)),sourceWidth=d.getInt32(4,true),sourceHeight=d.getInt32(8,true),bits=d.getUint16(14,true);
+  if(width<=0||height===0||d.getUint16(12,true)!==1)return invalid();
+  if(sourceWidth!==width||Math.abs(sourceHeight)!==height)unsupported('CreateDIBitmap with mismatched dimensions');
+  if(d.getUint32(16,true)!==0||![8,24].includes(bits))unsupported('compressed or non8/24-bit CreateDIBitmap sources');
+  const stride=Math.ceil(width*bits/32)*4;if(source.length<stride*height)return invalid();
+  const count=bits===8?(d.getUint32(32,true)||256):0;
+  if(bits===8){
+   if(count>256||format.length<40+count*4)return invalid();
+   for(let row=0;row<height;row++)for(let col=0;col<width;col++)if(source[row*stride+col]>=count)return invalid();
+  }
+  const handle=createCompatibleBitmap(dc,width,height);if(handle===null)return null;
+  const target=bitmap(handle),output=bytes(target.pixels);
+  for(let row=0;row<height;row++)for(let col=0;col<width;col++){
+   const input=(sourceHeight<0?row:height-1-row)*stride+col*(bits/8),destination=(height-1-row)*target.stride+col*3;
+   if(bits===8){const color=40+source[input]*4;output[destination]=format[color];output[destination+1]=format[color+1];output[destination+2]=format[color+2];}
+   else output.set(source.subarray(input,input+3),destination);
+  }
+  return handle;
+ }
+ function deleteObject(handle){
+  const brush=handle&&typeof handle==='object'?brushes.get(handle):null;
+  if(brush){if(brush.stock)return true;if(brush.deleted||brush.selected.size)return false;brush.deleted=true;return true;}
+  const b=handle&&typeof handle==='object'?bitmaps.get(handle):null;
+  if(!b||b.deleted||selectedBitmaps.has(handle))return false;
+  memory.hostServices.freeNativePetConstruction(b.pixels);b.deleted=true;ownedBytes-=b.stride*b.height;ownedBitmaps--;return true;
+ }
+ function selectObject(dc,handle){
+  if(contexts.get(dc)?.display){
+   displayFor(dc);
+   // A display DC cannot select a bitmap. Native43e970 deliberately selects
+   // its display surface's NULL9c and later restores the returned NULL.
+   if(nil(handle)||handle===stockBitmap||bitmaps.has(handle))return null;
+   unsupported('non-bitmap display selection');
+  }
+  const state=drawingContext(dc),b=handle&&typeof handle==='object'?bitmaps.get(handle):null;
+  let key;
+  if(handle===stockBitmap||b){
+   if(b&&(b.deleted||(selectedBitmaps.has(handle)&&selectedBitmaps.get(handle)!==dc)))return null;
+   key='bitmap';
+  }else if(handle===stockBrush||brushes.has(handle)){
+   if(brushes.get(handle)?.deleted)return null;
+   key='brush';
+  }else if(handle===stockPen||handle===nullPen)key='pen';
+  else return null;
+  const old=state[key];
+  if(key==='bitmap'){selectedBitmaps.delete(old);if(b)selectedBitmaps.set(handle,dc);}
+  if(key==='brush'){brushes.get(old)?.selected.delete(dc);brushes.get(handle)?.selected.add(dc);}
+  state[key]=handle;return old;
+ }
+ function createSolidBrush(color){
+  color=Number(color)>>>0;
+  if((color>>>24)!==0&&(color>>>24)!==2)unsupported('palette-index or unknown COLORREF brushes');
+  const handle=Object.freeze({kind:'browser-solid-brush'});brushes.set(handle,{color:color&0xffffff,selected:new Set(),deleted:false});return handle;
+ }
+ const stockFills=new Map();
+ function getStockObject(index){if(index===8)return nullPen;if(index!==0&&index!==4)unsupported(`stock object ${index}`);if(!stockFills.has(index)){const h=createSolidBrush(index===0?0xffffff:0);brushes.get(h).stock=true;stockFills.set(index,h);}return stockFills.get(index);}
+ function fillRect(dc,input,handle){const brush=brushes.get(handle);if(!brush||brush.deleted)unsupported('FillRect without an owned solid brush');const raw=bytes(input),d=new DataView(raw.buffer,raw.byteOffset,raw.length),target=textTarget(dc),left=Math.max(0,d.getInt32(0,true)),top=Math.max(0,d.getInt32(4,true)),right=Math.min(target.width,d.getInt32(8,true)),bottom=Math.min(target.height,d.getInt32(12,true)),rgb=[brush.color&255,(brush.color>>>8)&255,(brush.color>>>16)&255];for(let y=top;y<bottom;y++)for(let x=left;x<right;x++)target.write(x,y,rgb);target.commit();return 1;}
+ function rectangle(dc,left,top,right,bottom){
+  const state=drawingContext(dc),b=bitmap(state.bitmap),brush=brushes.get(state.brush);
+  if(b.bitsPerPixel===1)unsupported('drawing into monochrome bitmaps');
+  if(state.pen!==nullPen)unsupported('rectangle outlines');
+  if(!brush||brush.deleted)unsupported('rectangle without an owned solid brush');
+  if(![left,top,right,bottom].every(Number.isInteger))throw new TypeError('Rectangle requires integer coordinates.');
+  if(right<left||bottom<top)unsupported('reversed rectangles');
+  const red=brush.color&255,green=(brush.color>>>8)&255,blue=(brush.color>>>16)&255;
+  let index=-1;
+  if(b.bitsPerPixel===8){
+   for(let n=0;n<b.palette.length;n+=4)if(b.palette[n]===blue&&b.palette[n+1]===green&&b.palette[n+2]===red){index=n/4;break;}
+   if(index<0)unsupported('brush color absent from the bitmap palette');
+  }
+  const pixels=bytes(b.pixels),x0=Math.max(0,left),y0=Math.max(0,top),x1=Math.min(b.width,right-1),y1=Math.min(b.height,bottom-1);
+  for(let y=y0;y<y1;y++){
+   let offset=(b.topDown?y:b.height-1-y)*b.stride+x0*(b.bitsPerPixel/8);
+   for(let x=x0;x<x1;x++){
+    if(b.bitsPerPixel===8)pixels[offset++]=index;
+    else{pixels[offset++]=blue;pixels[offset++]=green;pixels[offset++]=red;}
+   }
+  }
+  return true;
+ }
+ function stretchBlt(destinationDC,x,y,width,height,sourceDC,sourceX,sourceY,sourceWidth,sourceHeight,operation,clipSource=false){
+  if(operation!==0xcc0020)unsupported('raster operations other than SRCCOPY');
+  if(![x,y,width,height,sourceX,sourceY,sourceWidth,sourceHeight].every(Number.isInteger))throw new TypeError('Bitmap copy requires integer coordinates.');
+  if(width!==sourceWidth||height!==sourceHeight||width<0||height<0)unsupported('scaled or mirrored bitmap copies');
+  const source=bitmap(drawingContext(sourceDC).bitmap),display=contexts.get(destinationDC)?.display?displayFor(destinationDC):null;
+  const destination=display?{...displaySize(display),bitsPerPixel:24}:bitmap(drawingContext(destinationDC).bitmap);
+  if(source.bitsPerPixel===1||destination.bitsPerPixel===1)unsupported('monochrome DC color mapping');
+  if(!clipSource&&(sourceX<0||sourceY<0||sourceX+width>source.width||sourceY+height>source.height))unsupported('out-of-bounds source copies');
+  // SRCCOPY BitBlt clips both bitmap extents, preserving destination pixels
+  // beyond the available source; checked against actual Windows GDI DIBs.
+  const startX=Math.max(0,-x,clipSource?-sourceX:0),startY=Math.max(0,-y,clipSource?-sourceY:0),endX=Math.min(width,destination.width-x,clipSource?source.width-sourceX:width),endY=Math.min(height,destination.height-y,clipSource?source.height-sourceY:height);
+  if(startX>=endX||startY>=endY)return true;
+  const sourcePixels=bytes(source.pixels),destinationPixels=display?null:bytes(destination.pixels),samePalette=source.bitsPerPixel===8&&destination.bitsPerPixel===8&&source.palette.length===destination.palette.length&&source.palette.every((v,i)=>i%4===3||v===destination.palette[i]);
+  //Stage the clipped copy: overlapping rectangles must not consume pixels
+  //already written by this call. Padding stays outside the copied pixel rows.
+  const channels=destination.bitsPerPixel/8,rowLength=(endX-startX)*channels,copy=new Uint8Array(rowLength*(endY-startY));
+  let output=0;
+  if(samePalette||(source.bitsPerPixel===24&&channels===3)){
+   // Equal formats copy complete pixel rows; keep the snapshot for overlap.
+   for(let row=startY;row<endY;row++){
+    const sy=sourceY+row,offset=(source.topDown?sy:source.height-1-sy)*source.stride+(sourceX+startX)*channels;
+    copy.set(sourcePixels.subarray(offset,offset+rowLength),output);output+=rowLength;
+   }
+  }else for(let row=startY;row<endY;row++)for(let col=startX;col<endX;col++){
+   const sx=sourceX+col,sy=sourceY+row,offset=(source.topDown?sy:source.height-1-sy)*source.stride+sx*(source.bitsPerPixel/8);
+   const colorOffset=source.bitsPerPixel===8?sourcePixels[offset]*4:offset,colorBytes=source.bitsPerPixel===8?source.palette:sourcePixels;
+   if(colorOffset+2>=colorBytes.length)throw new RangeError('DIB pixel references an undefined palette entry.');
+   const blue=colorBytes[colorOffset],green=colorBytes[colorOffset+1],red=colorBytes[colorOffset+2];
+   if(channels===3){copy[output++]=blue;copy[output++]=green;copy[output++]=red;}
+   else{
+    let index=-1;for(let n=0;n<destination.palette.length;n+=4)if(destination.palette[n]===blue&&destination.palette[n+1]===green&&destination.palette[n+2]===red){index=n/4;break;}
+    if(index<0)unsupported('copy color absent from the destination palette');copy[output++]=index;
+   }
+  }
+  if(display){
+   const image=display.context.createImageData(endX-startX,endY-startY),rgba=image.data;
+   if(!(rgba instanceof Uint8ClampedArray)||rgba.length!==(endX-startX)*(endY-startY)*4)throw new TypeError('Canvas did not create matching ImageData.');
+   // One opaque RGBA word per BGR pixel on little-endian hosts (the same bytes).
+   if(littleEndian&&rgba.byteOffset%4===0){const words=new Uint32Array(rgba.buffer,rgba.byteOffset,rgba.length>>2);for(let input=0,output=0;input<copy.length;input+=3,output++)words[output]=(0xff000000|copy[input]<<16|copy[input+1]<<8|copy[input+2])>>>0;}
+   else for(let input=0,output=0;input<copy.length;input+=3,output+=4){rgba[output]=copy[input+2];rgba[output+1]=copy[input+1];rgba[output+2]=copy[input];rgba[output+3]=255;}
+   display.context.putImageData(image,x+startX,y+startY);onDisplayWrite(display.context.canvas,{source:drawingContext(sourceDC).bitmap,x:x+startX,y:y+startY,sourceX:sourceX+startX,sourceY:sourceY+startY,width:endX-startX,height:endY-startY});
+  }else for(let row=startY;row<endY;row++){
+    const dy=y+row,offset=(destination.topDown?dy:destination.height-1-dy)*destination.stride+(x+startX)*channels;
+    destinationPixels.set(copy.subarray((row-startY)*rowLength,(row-startY+1)*rowLength),offset);
+   }
+  return true;
+ }
+ // Readback uses the owned bitmap pixels; no synthetic bitmap/DIB handles.
+ function getObjectA(handle,size,output){
+  const b=bitmap(handle);if(nil(output))return 24;
+  if(size!==24)unsupported('GetObjectA sizes other than the native32-bit BITMAP');
+  const out=bytes(output);if(out.length<24)return 0;
+  const d=new DataView(out.buffer,out.byteOffset,24);d.setInt32(0,0,true);d.setInt32(4,b.width,true);d.setInt32(8,b.height,true);d.setInt32(12,b.stride,true);d.setUint16(16,1,true);d.setUint16(18,b.bitsPerPixel,true);
+  d.setUint32(20,b.kind==='DIB'?memory.token(b.pixels):0,true);return 24;
+ }
+ function getDIBits(dc,handle,start,count,output,info,usage){
+  if(!contexts.has(dc))return 0;
+  const b=bitmap(handle),header=bytes(info);if(header.length<40)return 0;
+  const d=new DataView(header.buffer,header.byteOffset,header.length),width=d.getInt32(4,true),height=d.getInt32(8,true),bits=d.getUint16(14,true);
+  if(d.getUint32(0,true)!==40||usage!==0||d.getUint32(16,true)!==0||bits!==24)unsupported('GetDIBits other than40-byte BI_RGB24/DIB_RGB_COLORS');
+  if(width!==b.width||Math.abs(height)!==b.height||d.getUint16(12,true)!==1)return 0;
+  if(!Number.isInteger(start)||!Number.isInteger(count)||start<0||count<0)return 0;
+  const stride=Math.ceil(width*24/32)*4;
+  d.setUint32(20,stride*b.height,true);d.setUint32(32,0,true);d.setUint32(36,0,true);
+  if(nil(output))return 1;
+  const lines=Math.min(count,Math.max(0,b.height-start)),out=bytes(output),source=bytes(b.pixels);
+  if(out.length<stride*lines)return 0;
+  for(let row=0;row<lines;row++){
+   const logical=height<0?b.height-start-lines+row:b.height-1-start-row,sourceRow=b.topDown?logical:b.height-1-logical;
+   for(let x=0;x<width;x++){
+    const from=sourceRow*b.stride+(b.bitsPerPixel===1?(x>>3):x*(b.bitsPerPixel===8?1:3)),to=row*stride+x*3;
+    if(b.bitsPerPixel===24)out.set(source.subarray(from,from+3),to);
+    else{const index=(b.bitsPerPixel===1?(source[from]>>(7-(x&7)))&1:source[from])*4;if(index+2>=b.palette.length)throw new RangeError('GetDIBits references an undefined palette entry.');out.set(b.palette.subarray(index,index+3),to);}
+   }
+   out.fill(0,row*stride+width*3,(row+1)*stride);
+  }
+  return lines;
+ }
+ // Exact-font raster adapter accesses the same owned pixels as native drawing.
+ function validateTextContext(dc){if(!contexts.has(dc))unsupported('text without an owned context');if(contexts.get(dc).display)displayFor(dc);return true;}
+ function textTarget(dc){
+  validateTextContext(dc);const display=contexts.get(dc).display;
+  if(display){const context=display.context,{width,height}=displaySize(display);if(typeof context.getImageData!=='function')unsupported('text display without Canvas readback');const image=context.getImageData(0,0,width,height);return {width,height,read(x,y){const p=(y*width+x)*4;return Array.from(image.data.subarray(p,p+3));},write(x,y,rgb){const p=(y*width+x)*4;image.data.set([...rgb,255],p);},raw:{bytes:image.data,at:(x,y)=>(y*width+x)*4,r:0,g:1,b:2,alpha:true},commit(){context.putImageData(image,0,0);onDisplayWrite(context.canvas);}};}
+  const b=bitmap(drawingContext(dc).bitmap);if(b.bitsPerPixel!==24)unsupported('font rasterization on indexed surfaces');const pixels=bytes(b.pixels),offset=(x,y)=>(b.topDown?y:b.height-1-y)*b.stride+x*3;
+  return {width:b.width,height:b.height,read(x,y){const p=offset(x,y);return [pixels[p+2],pixels[p+1],pixels[p]];},write(x,y,rgb){const p=offset(x,y);pixels[p]=rgb[2];pixels[p+1]=rgb[1];pixels[p+2]=rgb[0];},raw:{bytes:pixels,at:offset,r:2,g:1,b:0,alpha:false},commit(){}};
+ }
+ function describeBitmap(handle){const b=bitmap(handle);return Object.freeze({width:b.width,height:b.height,bitsPerPixel:b.bitsPerPixel,stride:b.stride,topDown:b.topDown,kind:b.kind,paletteEntries:(b.palette?.length??0)/4});}
+ function bitmapPixels(handle){return bytes(bitmap(handle).pixels);}
+ // Presentation readback (browser popup menus draw the original menu bitmaps):
+ // top-down RGBA of a 1-, 8- or 24-bit owned bitmap, without a device context.
+ function bitmapRgba(handle){
+  const b=bitmap(handle),source=bytes(b.pixels),out=new Uint8ClampedArray(b.width*b.height*4);
+  for(let y=0;y<b.height;y++){const row=(b.topDown?y:b.height-1-y)*b.stride;for(let x=0;x<b.width;x++){const to=(y*b.width+x)*4;let at,colors=b.palette;
+   if(b.bitsPerPixel===24){at=row+x*3;colors=source;}else at=(b.bitsPerPixel===1?(source[row+(x>>3)]>>(7-(x&7)))&1:source[row+x])*4;
+   out[to]=colors[at+2];out[to+1]=colors[at+1];out[to+2]=colors[at];out[to+3]=255;}}
+  return{width:b.width,height:b.height,data:out};
+ }
+ //Explicit modern palette update; RGBQUAD entries, not a simulated DC API.
+ function setBitmapPalette(handle,start,entries){
+  const b=bitmap(handle);if(b.bitsPerPixel!==8)unsupported('palettes on direct-color bitmaps');
+  if(!Number.isInteger(start)||start<0||!(entries instanceof Uint8Array)||entries.length%4||start*4+entries.length>b.palette.length)throw new RangeError('Palette update exceeds the existing RGBQUAD table.');
+  b.palette.set(entries,start*4);return entries.length/4;
+ }
+ function bitmapForSurface(surface,secondary=false){bytes(surface);return memory.readPointer(surface,secondary?0xa0:0x9c);}
+ function present(surface,canvasOrContext,{x=0,y=0,secondary=false}={}){
+  if(!Number.isInteger(x)||!Number.isInteger(y))throw new TypeError('Canvas publication requires integer destination coordinates.');
+  const handle=bitmapForSurface(surface,secondary),b=bitmap(handle),pixels=bytes(b.pixels);
+  const context=typeof canvasOrContext?.getContext==='function'?canvasOrContext.getContext('2d'):canvasOrContext;
+  if(typeof context?.createImageData!=='function'||typeof context?.putImageData!=='function')throw new TypeError('Canvas publication requires a Canvas2D context.');
+  const image=context.createImageData(b.width,b.height),rgba=image.data;
+  if(!(rgba instanceof Uint8ClampedArray)||rgba.length!==b.width*b.height*4)throw new TypeError('Canvas did not create matching ImageData.');
+  for(let row=0;row<b.height;row++){
+   let source=(b.topDown?row:b.height-1-row)*b.stride,destination=row*b.width*4;
+   for(let col=0;col<b.width;col++,destination+=4){
+    if(b.bitsPerPixel===24){rgba[destination]=pixels[source+2];rgba[destination+1]=pixels[source+1];rgba[destination+2]=pixels[source];source+=3;}
+    else{const index=(b.bitsPerPixel===1?(pixels[source+(col>>3)]>>(7-(col&7)))&1:pixels[source++])*4;if(index>=b.palette.length)throw new RangeError('DIB pixel references an undefined palette entry.');rgba[destination]=b.palette[index+2];rgba[destination+1]=b.palette[index+1];rgba[destination+2]=b.palette[index];}
+    rgba[destination+3]=255;
+   }
+  }
+  context.putImageData(image,x,y);return image;
+ }
+ return {isTextContextActive:dc=>contexts.has(dc)&&(!contexts.get(dc).display||contexts.get(dc).display.leases>0),validateTextContext,textTarget,createDisplayContext,createMemoryContext,bindWindow,unbindWindow,setDesktopWindow,describeBitmap,bitmapPixels,bitmapRgba,setBitmapPalette,bitmapForSurface,present,
+  displayDiagnostics:()=>({windows:windows.size,leases:[...windows.values(),...(desktopDC?[desktopDC]:[])].reduce((n,dc)=>n+contexts.get(dc).display.leases,0)}),
+  diagnostics:()=>({ownedBitmaps,ownedBytes}),hostServices:{fillRect,bitBlt:(dc,x,y,w,h,source,sx,sy,operation)=>stretchBlt(dc,x,y,w,h,source,sx,sy,w,h,operation,true),createBitmap,getObjectA,getDIBits,createDIBSection,createDIBitmap,createCompatibleBitmap,createCompatibleDC,createIC,deleteDC,getDC,releaseDC,getDeviceCaps,deleteObject,selectObject,createSolidBrush,getStockObject,rectangle,stretchBlt,getLastError:()=>lastError.value}};
+}
+

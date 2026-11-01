@@ -173,7 +173,10 @@ test("browser adapter puts the class cursor on the main window client element on
   assert.equal(container.style.cursor, "default");
   assert.deepEqual(asked, [7, 7]);
   const missing = createBrowserCursorFrameHost({ clientElement: () => null, resources: new Map([[1000, hand]]), getMainWindow: () => main });
-  assert.throws(() => missing.setCursorWindowClass(null, main, hand), /client element/);
+  // Close: the destroyed main window has no client element; delivery is dropped, not an error.
+  missing.setCursorWindowClass(null, main, hand);
+  missing.setCursorWindowHandle(null, main, missing.loadSystemCursorResource(null, 32512));
+  assert.throws(() => missing.setCursorWindowClass(null, main, { ...hand }), /not decoded/);
   assert.throws(() => createBrowserCursorFrameHost({ element: client, resources: new Map(), getMainWindow: () => main }), /client-element reader/);
 });
 

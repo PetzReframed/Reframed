@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
+import {fixturePetPath} from './native-fixture-pets.js';
 import fs from 'node:fs';
 import {createBrowserCrtTime,nativeUnixTime,nativeUnixSeconds} from '../web/browser-system-time.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -108,7 +109,7 @@ test('age and elapsed-day gates continue across 2038-01-19',()=>{
  const old=stamp(utc(2038,0,17));assert.deepEqual(normalize(old,utc(2038,0,18,12)),[10,false]);assert.deepEqual(normalize(old,utc(2038,0,20)),[21,true]);assert.ok(((old+DAY)|0)>0&&stamp(utc(2038,0,20))<0);
 });
 
-const pouncer=(process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Adopted Petz/Pouncer.pet';
+const pouncer=fixturePetPath('Pouncer');
 test('saved-pet away shift at4d8150 uses the wrapped difference for a pet loaded in 2040',{skip:!fs.existsSync(pouncer)},()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),bytes=new Uint8Array(fs.readFileSync(pouncer)),bodyEnd=Buffer.from(bytes).indexOf(Buffer.from('PFMAGICPETZIII ')),now=stamp(utc(2040,2,2,12));let first=null;
  const view=(x,o)=>{const b=heap.bytes(x,o,4);return new DataView(b.buffer,b.byteOffset,4);};

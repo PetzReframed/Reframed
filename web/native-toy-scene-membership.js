@@ -1,27 +1,20 @@
 import {createNativeSnowball} from './native-snowball.js';
 import {createNativeSurprise} from './native-surprise.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
-import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {createNativeKitchenProp} from './native-kitchen-props.js';
 import {nativeKitchenPropKind,nativeScenePropModule} from './native-kitchen-prop-tables.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeSpriteHole} from './native-sprite-hole.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
-import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {isNativeFootprintTable} from './native-footprint.js';
 import {createNativeAlpoGrabbed} from './native-alpo-grabbed.js';
-import {NATIVE_AREA_TABLES} from './native-area-construction.js';
-import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
-import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
-import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
-import {NATIVE_UPDATE_INTERFACE_VTABLE} from './native-update-interface-construction.js';
 import {isNativeBreedHostVtable} from './native-breed-construction.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeActorStorage} from './native-actor-storage.js';
 import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
-import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
+import {createNativePetStartupWorldReferences,castNativeStartupAlpoSprite} from './native-pet-startup-world-references.js';
 import {nativeFamilyRoomToyKind,isNativeFamilyRoomToyPlainRemoval} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {isNativeCaseTable,NATIVE_CASE_TABLES} from './native-case-construction.js';
@@ -39,6 +32,9 @@ import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeWeatherParticleKind} from './native-weather-particles.js';
 import {createNativeToyRagdoll} from './native-toy-ragdoll.js';
 import {createNativeKitchenCabinet,isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
+import {isNativeLairTable} from './native-family-room-lair.js';
+import {createNativeLairPhases} from './native-lair-phases.js';
+import {NATIVE_HART_TABLES,createNativeHartConstruction} from './native-hart-construction.js';
 // ToySprite::Added4ebdb0 follows base4a7e70 then conditionally refreshes its
 // visible Filmstrip. The constructed empty held reference is a real base branch.
 export function createNativeToySceneMembership(world){
@@ -84,6 +80,8 @@ export function createNativeToySceneMembership(world){
     if(slot===0x1ac&&isNativeAdoptionSpriteTable(table))return createNativeAdoptionGeometry(world).update(owner,...args);
     if(slot===0x1ac)return createNativeAdoptionStarterToyInitialization(world).invoke(owner,table,slot,...args);
    }
+   if(slot===0x1ac&&isNativeLairTable(table))return createNativeLairPhases(world).geometry(owner,...args); //Sprite_Lair FixRects 49ce20 (a pet or Mouse in it gains or loses a child)
+   if(slot===0x1ac&&table===NATIVE_HART_TABLES.root)return createNativeHartConstruction(world).updateGeometry(owner,...args); //Sprite_Hart FixRects 4e8b20
    return call('invokeNativeToySceneVirtual',owner,table,slot,...args);
  }
  function refresh(actor){
@@ -93,7 +91,7 @@ export function createNativeToySceneMembership(world){
   const film=s.field3c24;s.flag3690=0;
   if(!nil(film)&&(((world.stepNativeToyFilmstrip435da0===undefined?createNativeFilmstripPlayback(world).step(film,rect):call('stepNativeToyFilmstrip435da0',film,rect))&255)!==0)){
    invoke(actor,0x2c,rect);
-   const cast=()=>{const host=s.field3b64;if(nil(host))return null;if(world.castNativeHost===undefined&&([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root,NATIVE_UPDATE_INTERFACE_VTABLE].includes(host.field0)||isNativeAdoptionAreaTable(host.field0)||(isNativeFamilyRoomAreaTable(host.field0)||(isNativeNurseryAreaTable(host.field0)||isNativeSceneAreaTable(host.field0)))||isNativeEditorAreaTable(host.field0)))return null;let owner=actor;if(isNativeBreedHostVtable(host.field0)||host.field0===NATIVE_CASE_TABLES.host||host.field0===NATIVE_DOOR_TABLES.update){const heap=nativeRuntimeMemoryFor(host);owner=createNativeActorStorage(heap,heap.owner(host));}return call('castNativeHost',owner,host,'AlpoSprite');};
+   const cast=()=>{const host=s.field3b64;if(nil(host))return null;if(world.castNativeHost===undefined)return castNativeStartupAlpoSprite(host,unknown=>call('castNativeHost',actor,unknown,'AlpoSprite'));let owner=actor;if(isNativeBreedHostVtable(host.field0)||host.field0===NATIVE_CASE_TABLES.host||host.field0===NATIVE_DOOR_TABLES.update){const heap=nativeRuntimeMemoryFor(host);owner=createNativeActorStorage(heap,heap.owner(host));}return call('castNativeHost',owner,host,'AlpoSprite');};
    if(!nil(cast()))invoke(cast(),0x1ac,1);
   }
   return invoke(actor,0x1ac,0);

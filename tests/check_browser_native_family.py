@@ -20,13 +20,14 @@ from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.native_application_context import native,application_worker
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
+from tests.fixture_pets import fixture_pet_path
 
 ROOT=Path(__file__).parents[1]
 FIXTURE='/tests/native-browser-family-fixture.js'
 STATE='(R,C)=>C.inspectFamily(R)'
 
 def run(browser,origin,runtime,clock,metadata,independence=False,export_family=False):
- originals={n:hashlib.sha256(Path(f'D:/Others/Petz 5/Adopted Petz/{n}.pet').read_bytes()).hexdigest() for n in ('Jeep','Pouncer')}
+ originals={n:hashlib.sha256(fixture_pet_path(n).read_bytes()).hexdigest() for n in ('Jeep','Pouncer')}
  context=browser.new_context(viewport={'width':1200,'height':900});out={'runtime':runtime,'initial':metadata,'platformUnixMilliseconds':clock[0]}
  try:
   page=context.new_page();errors=[];dialogs=[]
@@ -177,7 +178,7 @@ def run(browser,origin,runtime,clock,metadata,independence=False,export_family=F
    assert first['dependent']==0 and first['age']==12 and first['mother']==-1,out
    assert out['independentReloaded']['stack']=={'frames':0,'bytes':0},out
    print(json.dumps({'stage':'family-independence-persistence','state':out['independentReloaded'],'files':out['independentReloadedFiles']}),flush=True)
-  for n,digest in originals.items():assert hashlib.sha256(Path(f'D:/Others/Petz 5/Adopted Petz/{n}.pet').read_bytes()).hexdigest()==digest
+  for n,digest in originals.items():assert hashlib.sha256(fixture_pet_path(n).read_bytes()).hexdigest()==digest
   out['originalsUnchanged']=True;out['dialogs']=dialogs;return out
  finally:context.close()
 

@@ -75,5 +75,5 @@ test('a different saved id asks before overwriting; No leaves the existing file 
  assert.deepEqual(f.events.slice(size).filter(e=>!['alloc','free'].includes(e[0])),[['cursor',-0x63,0],['cursor',0,0]]);
  const again=drive(f.api.saveTask(f.area),[6,1]);assert.equal(again.result,1);assert.deepEqual(again.intents.map(i=>text(i.message)),[STRINGS[0x1f46],STRINGS[0x1f4c]].map(x=>x.replace('%s','Beach Day')));assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});});
 
-test('object rows without a recovered StreamOut owner stay explicit boundaries',()=>{const f=fixture();createNativeMenuStrings(f.world).assignText(f.slot(0xdbc),ansi('X'));const h=f.heap,list=f.world.allocateNativePetConstruction(4);h.writePointer(list,0,{});h.writePointer(f.area,0xd0c,list);new DataView(h.bytes(f.area).buffer,h.bytes(f.area).byteOffset).setInt32(0xd10,1,true);
- const out=f.api.outputStream();assert.throws(()=>f.api.stream(f.area,out,0),/streamNativeEditorAreaRow1000cee4/);});
+test('object rows without a recovered StreamOut owner stay explicit boundaries',()=>{const f=fixture();createNativeMenuStrings(f.world).assignText(f.slot(0xdbc),ansi('X'));const h=f.heap,list=f.world.allocateNativePetConstruction(4);h.writePointer(list,0,{execution:{field0:{}}});h.writePointer(f.area,0xd30,list);new DataView(h.bytes(f.area).buffer,h.bytes(f.area).byteOffset).setInt32(0xd34,1,true);
+ const out=f.api.outputStream();assert.throws(()=>f.api.stream(f.area,out,0),/invokeNativeEditorStreamVirtual/);}); //interactions (+d30)

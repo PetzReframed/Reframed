@@ -9,7 +9,6 @@ import argparse
 from collections import Counter
 import hashlib
 import json
-import os
 from pathlib import Path
 import threading
 import time
@@ -20,6 +19,7 @@ from petz.server import handler_for, PetzHTTPServer
 from tests.check_browser_native_options import start, menu
 from tests.check_browser_native_cleanup import CASE
 from tests.check_browser_native_goto import AREA, travel
+from tests.fixture_pets import fixture_pet_path
 from tests.native_application_context import native, application_worker
 from tests.native_case_admission_browser import admit_native_case_pet
 
@@ -38,7 +38,7 @@ READ_SAVED=r"""async R=>{
 
 
 def run(browser,origin,runtime):
-    original_path=Path(os.environ.get('PETZ_GAME_DIR','D:/Others/Petz 5'))/'Adopted Petz/Pouncer.pet'
+    original_path=fixture_pet_path('Pouncer')
     original=original_path.read_bytes();digest=hashlib.sha256(original).hexdigest()
     context=browser.new_context(viewport={'width':1200,'height':900})
     result={'runtime':runtime,'originalSha256':digest}

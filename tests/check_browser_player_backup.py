@@ -33,9 +33,10 @@ from tests.native_application_context import native,application_worker
 from tests.native_case_admission_browser import admit_native_case_pet
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.check_browser_native_editor_save import EDITOR,FILE,NAME,session,find_again
+from tests.fixture_pets import fixture_pet_path
 
 ROOT=Path(__file__).parents[1]
-SAVED_PET=Path('D:/Others/Petz 5/Adopted Petz/Pouncer.pet')
+SAVED_PET=fixture_pet_path('Pouncer')
 LOGS=ROOT/'local'/'combined-backup'
 STORES="""async()=>{const [{openBrowserNativePetStorage},{openBrowserNativePlaysceneStorage}]=await Promise.all([import('/browser-native-pet-storage.js'),import('/browser-native-playscene-storage.js')]),pets=await openBrowserNativePetStorage(),scenes=await openBrowserNativePlaysceneStorage();
  try{const row=f=>({path:f.path,name:f.name,id:f.id,stat:f.stat,bytes:Array.from(f.bytes)});return{pets:(await pets.loadFiles()).map(row),playscenes:(await scenes.loadFiles()).map(row)};}finally{pets.close();scenes.close();}}"""

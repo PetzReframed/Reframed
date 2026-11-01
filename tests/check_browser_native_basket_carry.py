@@ -77,7 +77,7 @@ def run(browser,origin,runtime):
    page.mouse.up();wait(3)
   assert one('Wicker Basket')['held'],toys()
   carried=[]
-  for x,y in((560,440),(450,380),(330,420),(260,520)):move(x,y);wait(2);carried.append({'basket':one('Wicker Basket'),'ball':one('Tennis Ball')})
+  for x,y in((560,440),(450,380),(330,400),(420,430)):move(x,y);wait(2);carried.append({'basket':one('Wicker Basket'),'ball':one('Tennis Ball')})
   result['carried']=carried;print(json.dumps({'stage':'carried','runtime':runtime,'carried':carried}),flush=True)
   page.mouse.up();wait(30)
   basket,ball=one('Wicker Basket'),one('Tennis Ball');result['dropped']={'basket':basket,'ball':ball}

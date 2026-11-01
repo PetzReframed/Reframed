@@ -8,6 +8,7 @@ import {createNativePetzInfoDestruction} from '../web/native-petz-info-destructi
 import {createNativePetSaveDeserialization} from '../web/native-pet-save-deserialization.js';
 import {createNativePetSaveWriting} from '../web/native-pet-save-writing.js';
 import {createNativePetSaveOutput} from '../web/native-pet-save-output.js';
+import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../web/native-petz-profile.js';
 
 // Synthetic old input exercises supported conversion execution, not an
 // authentic Petz II phenotype. Genome/portrait/save run with original Calico
@@ -41,7 +42,7 @@ test('original Calico resources refresh a synthetic legacy file through portrait
    world.destroyNativePetSaveFileInput(input);assert.equal(filesystem.diagnostics().openInputs,0);createNativePetzInfoDestruction(world).invoke(fresh,fresh.field0,0,1);world.freeNativePetConstruction(header);assert.deepEqual(heap.diagnostics(),baseline);converted={bytes:bytes.length,guid:Array.from(info.field5bbb4.field1c)};
    // Explicit user response at the original platform dialog boundary. The
    // native Case body performs the sex/status stores and subsequent admission.
-   world.dialogBoxParamA=(module,id,window,procedure,params)=>{assert.equal(module,shell.field518);assert.equal(id,0xa7);assert.equal(window,shell.field540);assert.equal(procedure,0x4c5980);assert.equal(name(heap.readPointer(params,0)),'Legacy');assert.equal(params[4],0);dialogCalls++;return 7;};
+   world.dialogBoxParamA=(module,id,window,procedure,params)=>{assert.equal(module,shell.field518);assert.equal(id,0xa7);assert.equal(window,shell.field540);assert.equal(procedure,NATIVE_IMPORT_CONFIRM_DIALOG);assert.equal(name(heap.readPointer(params,0)),'Legacy');assert.equal(params[4],0);dialogCalls++;return 7;};
   },afterLiveTicks:async({world,filesystem,companionActor,companionHeader})=>{assert.ok(converted);assert.equal(dialogCalls,1);const info=companionActor.execution.field4b64;assert.equal(name(info.field5bbb4.field8),'Legacy');assert.equal(info.flag5bbb0,1);assert.equal(info.field5bbb4.flag31,1);assert.equal(companionHeader.field314&0xc00,0);return{commitNativeWrite:intent=>commit(filesystem,world,intent)};}});
  assert.ok(converted);console.log('legacy-conversion',JSON.stringify({...converted,dialog:{id:0xa7,response:7},writes:writes.map(x=>({name:x.name,bytes:x.bytes.length}))}));
 });

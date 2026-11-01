@@ -12,6 +12,8 @@ import {createNativeRunawayPetCommand} from './native-runaway-pet-command.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 //4ce4b0..4ce6bf: full Oberon message prefilter, using the manager's original
 // embedded active reference and live scene-reference count/backing.
+// A Case row's LoadPetz (+2dc) runs as a task: its Petz II sex prompt (dialog
+// 167) suspends this message, as the runaway check (415900) does.
 export function createNativeApplicationCaseMessages(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native application case messages require ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native application case messages require synchronous ${n}.`);return r;},nil=x=>x===null||x===0;
  const allowCommandTask=command=>createNativeRunawayPetCommand(world).checkTask(command);
@@ -20,7 +22,7 @@ export function createNativeApplicationCaseMessages(world){
   const heap=nativeRuntimeMemoryFor(output);if(!heap)throw Error('Native application case messages require shared LRESULT storage.');
   const bytes=call('getNativeApplicationCaseMessageStackBytes',48);if(!(bytes instanceof Uint8Array)||bytes.length!==48)throw Error('Native application case messages require actual48-byte stack storage.');
   const stack=heap.registerStackStorage(bytes),v=createNativeHeapRecordViews(heap,stack);for(const at of[0,4,8,12])v.pointers.add(at);const reference=v.record(0,16),links=createNativeReferenceLink(world);let held=false;
-  const virtual=(receiver,slot,...args)=>{if(world.dispatchNativeApplicationMessageVirtual===undefined){if([0x48,0x4c,0x60].includes(slot)){const converted=args.map(a=>a instanceof Uint8Array?createNativeHeapRecordViews(heap,heap.owner(a)).record(heap.bytes(a).byteOffset-heap.bytes(heap.owner(a)).byteOffset,4):a);return createNativeAreaInitialization(world).invoke(receiver,receiver.field0,slot,...converted);}if(slot===0x88)return createNativeApplicationAreaMessages(world).invoke(receiver,slot,...args);if(slot===0x2dc&&isNativeCaseTable(receiver.execution?.field0))return createNativeCasePetAdmission(world).admit(receiver,...args);}return call('dispatchNativeApplicationMessageVirtual',receiver,slot,...args);},shell=()=>call('getShlGlobals');
+  const virtual=(receiver,slot,...args)=>{if(world.dispatchNativeApplicationMessageVirtual===undefined){if([0x48,0x4c,0x60].includes(slot)){const converted=args.map(a=>a instanceof Uint8Array?createNativeHeapRecordViews(heap,heap.owner(a)).record(heap.bytes(a).byteOffset-heap.bytes(heap.owner(a)).byteOffset,4):a);return createNativeAreaInitialization(world).invoke(receiver,receiver.field0,slot,...converted);}if(slot===0x88)return createNativeApplicationAreaMessages(world).invoke(receiver,slot,...args);if(slot===0x2dc&&isNativeCaseTable(receiver.execution?.field0))return createNativeCasePetAdmission(world).admitTask(receiver,...args);}return call('dispatchNativeApplicationMessageVirtual',receiver,slot,...args);},shell=()=>call('getShlGlobals');
   function* body(){
    if(message===36){
     call('nativeApplicationDiagnostic',4,0x649938);const s=shell(),rect=heap.bytes(stack,16,16);call('systemParametersInfoA',48,0,rect,0);const d=new DataView(rect.buffer,rect.byteOffset,16),sv=createNativeHeapRecordViews(heap,s),target=sv.record(0x29c,16);for(const at of[0,8,4,12])target[`field${at.toString(16)}`]=d.getInt32(at,true);

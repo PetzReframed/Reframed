@@ -1,3 +1,4 @@
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
 import {nativeKitchenPropKind,nativeKitchenPropHostTable} from './native-kitchen-prop-tables.js';
 import {isNativeKitchenCabinetTable,NATIVE_KITCHEN_CABINET_TABLES} from './native-kitchen-cabinet.js';
@@ -20,7 +21,8 @@ import {createNativePersonalityWillingness} from './native-personality-willingne
 //52fe20..5300c8: remembered WORD identities resolve through the live sprite
 //registry. Highest positive raw affinity wins; equal scores retain the first.
 //The cast is __RTDynamicCast to AlpoSprite: weather particles (Sprite_SnowFlake
-//5bcf94, rain 5bcc40, both Sprite_WeatherParticle : AlpoSprite) qualify too.
+//5bcf94, rain 5bcc40, both Sprite_WeatherParticle : AlpoSprite) qualify too, as do
+//the Enchanted and Haunted Box roots (ToySprite : AlpoSprite).
 export function createNativePersonalityPreferredTarget(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native preferred target requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native preferred target requires synchronous ${n}.`);return r;};
  const nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0,ptr=(o,n)=>{const h=nativeRuntimeMemoryFor(o);return h?h.readPointer(o,n):o[`field${n.toString(16)}`];};
@@ -29,7 +31,7 @@ export function createNativePersonalityPreferredTarget(world){
  // Neither factory keeps state between these calls, so one of each serves.
  const social=createNativePetSocialObjects(world),types=createNativeGoalTargetTypes(world);
  function v(a,slot,...args){const t=a.execution.field0;if(world.invokeNativePersonalityGoalTargetVirtual!==undefined)return call('invokeNativePersonalityGoalTargetVirtual',a,t,slot,...args);if(slot===0x18c)return social.actorVirtual(a,t,slot,...args);return types.invoke(a,t,slot,...args);}
- function cast(target){if(world.castNativePreferredTargetToAlpo!==undefined)return call('castNativePreferredTargetToAlpo',target,0,0x63bfb0,0x63bfb0,0);if(nil(target))return null;const t=target.execution?.field0;if(nativeFamilyRoomToyKind(t)||isNativePictureFrameTable(t)||nativeFamilyRoomBackgroundKind(t)||isNativeLairTable(t)||isNativeKitchenCabinetTable(t)||nativeKitchenPropKind(t)||isNativeCaseTable(t)||isNativeBreedVtable(t)||nativeStarterToyKind(t)||nativeAdoptionBallKind(t)||nativeWeatherParticleKind(t)||([0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5b7124,0x5bbe20,0x5b64c8].includes(t?.address)||isNativeUtilitySpriteSubclass(t)))return target;return call('castNativePreferredTargetToAlpo',target,0,0x63bfb0,0x63bfb0,0);}
+ function cast(target){if(world.castNativePreferredTargetToAlpo!==undefined)return call('castNativePreferredTargetToAlpo',target,0,0x63bfb0,0x63bfb0,0);if(nil(target))return null;const t=target.execution?.field0;if(nativeFamilyRoomToyKind(t)||isNativePictureFrameTable(t)||isNativeEnchantedBoxTable(t)||nativeFamilyRoomBackgroundKind(t)||isNativeLairTable(t)||isNativeKitchenCabinetTable(t)||nativeKitchenPropKind(t)||isNativeCaseTable(t)||isNativeBreedVtable(t)||nativeStarterToyKind(t)||nativeAdoptionBallKind(t)||nativeWeatherParticleKind(t)||([0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5b7124,0x5bbe20,0x5b64c8].includes(t?.address)||isNativeUtilitySpriteSubclass(t)))return target;return call('castNativePreferredTargetToAlpo',target,0,0x63bfb0,0x63bfb0,0);}
  let embedded=false;const registryCount=()=>{const count=world.global66a860;embedded=count===undefined;return embedded?world.global66a85c.field4:count;};
  const registryRaw=()=>{const stored=world.global66a85c;return embedded?stored.field0:stored;};
  const registryAt=i=>{const raw=registryRaw(),h=nativeRuntimeMemoryFor(raw);return h?h.readPointer(raw,Math.imul(i,4)):raw[i];};

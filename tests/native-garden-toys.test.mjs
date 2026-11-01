@@ -136,3 +136,39 @@ test('Flowers: a butterfly skips a resting Red Toy Car because its module GetSpe
   assert.equal(b.field3c84.fieldc===target?'target':b.field3c84.fieldc,expected,container);
  }
 });
+// Butterfly RunUpdate 10001860 picks among the still (+27c 0.0) sprites of the Area that are the
+// cursor (call [100053e0]) or answer +10 GetIsPetz or +20 GetIsToyz, and asks each +18c(2) and
+// +18c(7) (10001e35..10001e7b) for the double weight. Once it has a target it asks its +3c hold
+// point and +28 draw rect every update (10001a8b..10001adc). CursorSprite 5b64c8, Sprite_Hole
+// 5b0040 and the Enchanted and Haunted Boxes hold the shared AlpoSprite bodies there: +27c 420b50,
+// +18c 4206c0, +3c 4a8180, +28 420c10 (tests/test_native_garden_toys.py).
+test('Flowers: a butterfly can choose the cursor, a dug hole or an Enchanted Box, lands on it while it is still and lifts off when it moves',async()=>{
+ const {constructNativeCursor}=await import('../web/native-cursor-construction.js');
+ const {createNativeToyUpdateVirtuals}=await import('../web/native-toy-update-virtuals.js');
+ const {createNativeSpriteHole}=await import('../web/native-sprite-hole.js');
+ const {createNativeEnchantedBoxConstruction}=await import('../web/native-enchanted-box-construction.js');
+ const {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY:boxes}=await import('../web/native-enchanted-box-resource-inventory.js');
+ const targets={cursor:g=>g.world.global66a338,hole:g=>createNativeSpriteHole(g.world).construct(g.world.allocateNativePetConstruction(0x3c8c)),
+  ...Object.fromEntries(boxes.map(row=>[row.container,g=>{g.world.getNativeEnchantedBoxConstructionStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);return createNativeEnchantedBoxConstruction(g.world).construct(g.world.allocateNativePetConstruction(row.container.includes('Haunted')?0x3cec:0x3cfc),row);}])),
+  'White Pillow':g=>g.construct('Toyz/White Pillow.toy',false,0x3c74)};
+ for(const [name,make] of Object.entries(targets)){
+  const g=fixture([r(1),r(900),r(300)]),bfly=g.construct('Toyz/Flowers.toy',true,0x3cbc),b=bfly.execution;b.field3320=null;b.field3c80=0;b.field3c24.field114={field90:1,field98:0};
+  g.world.global66a338=constructNativeCursor(g.heap,g.world.allocateNativePetConstruction(0x3cdc),g.world);
+  const target=make(g),t=target.execution,speed=g.heap.bytes(target,0x3bd0,8);new DataView(speed.buffer,speed.byteOffset,8).setFloat64(0,0,true);
+  // Before its filmstrip is loaded, 4a8180 answers ScriptSprite's draw-rect midpoint.
+  t.field3c24=null;t.field3310=-1;[t.field140,t.field144,t.field148,t.field14c]=[400,300,432,340];
+  g.world.global66a810={field4:{fieldc:{field110:[target],field114:1,flag109:0}},field4c:null,field50:0};
+  // The butterfly's own slots are stubbed; every other sprite's go through the toy dispatch Flowers uses.
+  const calls=[],own=(slot,args)=>{calls.push(slot);if(slot===0x34){args[0].field0=416;args[0].field4=312;return args[0];}},real=createNativeToyUpdateVirtuals(g.world);
+  const api=createNativeSpriteFlowers(g.world,(a,t,slot,...args)=>a===bfly?own(slot,args):real(a,t,slot,...args));
+  g.rolls.splice(0,g.rolls.length,r(20),r(0));api.butterflyUpdate(bfly,()=>{});
+  assert.equal(b.field3c84.fieldc,target,`the still ${name} is the one candidate`);assert.equal(b.field3c80,370);
+  // Its hold point is unchanged since the last update and the butterfly is within 15 of the
+  // top quarter of its draw rect: it lands.
+  b.field3ca8=416;b.field3cac=320;calls.length=0;g.rolls.splice(0,g.rolls.length,r(5),r(1));api.butterflyUpdate(bfly,()=>{});
+  assert.deepEqual([b.flag3ca0,b.field3b6c,b.field3c80,b.field3ca4,b.field3ca8,b.field3cac],[1,0,145,1,416,320],name);assert.deepEqual(calls,[0x34,0x1f8],name);
+  // The target moves: its hold point changes and the resting butterfly lifts off (+2f4).
+  t.field140+=30;t.field148+=30;calls.length=0;api.butterflyUpdate(bfly,()=>{});
+  assert.deepEqual(calls,[0x2f4,0x1f8],name);assert.deepEqual([b.field3c80,b.field3ca8,b.field3cac],[144,446,320],name);
+ }
+});

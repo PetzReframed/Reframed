@@ -50,9 +50,37 @@ export const NATIVE_APPLICATION_UI_INVENTORY=Object.freeze([
  {kind:'5',name:'270',offset:8323288,size:708,sha256:'47d95855bd2b33895312a2f3ea8256d1e6948e55a7fb10897f87dc0ec36d8947'},
  {kind:'5',name:'271',offset:8324000,size:448,sha256:'a7209dc293992188f1b6ea8bc77aa2d7d9cb48f5100aa80e8bdbc1eccb958a1f'},
  {kind:'5',name:'272',offset:8324448,size:930,sha256:'c972028f8b9c7f2b1db81c32e0524767f8f0945ef33edd3609308c56dfd2108c'},
- {kind:'4',name:'206',offset:8342888,size:916,sha256:'8feb58d928810cf8c46bb2774dc622fe07b3aa580767e20121cafa3465135733'}
+ {kind:'4',name:'206',offset:8342888,size:916,sha256:'8feb58d928810cf8c46bb2774dc622fe07b3aa580767e20121cafa3465135733'},
+ {kind:'4',name:'205',offset:8342472,size:190,sha256:'a152437d94e54d3eec098337a505d564aef53f7ddbbd339836dfc4b74cf8c807'},
+ // v12: Petz Profile 183 (415650/4140d0), import confirmation 167 (4c5980), Rename 160, Return 161/162, Spay/Neuter 184/185 and Help-not-available 172.
+ {kind:'5',name:'160',offset:8292088,size:630,sha256:'0d56f1eb2c5e820d42beab8e41b6148c22a4b04f6560bc4f0342ee2c838dcb77'},
+ {kind:'5',name:'161',offset:8292720,size:316,sha256:'cebe977e883e3596c476b9aa4a6f9b72364479a63c536d5552cbbfbc6294f55c'},
+ {kind:'5',name:'162',offset:8293040,size:442,sha256:'7f73edb76602f7281d90511b3a0305e5df72d603ef58e73521ea65fb91519bfa'},
+ {kind:'5',name:'167',offset:8298768,size:1076,sha256:'bd3df07f66123a7a0599fced0712d094d099d766309cfa086944918f9507eb63'},
+ {kind:'5',name:'172',offset:8287136,size:236,sha256:'d199b9a1a701054564f9cf1d2c56bedda6b5109ef892f65d9694307890b6935e'},
+ {kind:'5',name:'183',offset:8300024,size:804,sha256:'e8a92b3c1bb098db37806bdb67e27d1dc4ac53a9fa8853df8cea4acdccb20eb6'},
+ {kind:'5',name:'184',offset:8301552,size:434,sha256:'b7f8998cf2760ec741caee9f752e3e118ae591fbc1141b7c471f52b4c01a8035'},
+ {kind:'5',name:'185',offset:8301992,size:416,sha256:'e8bda30d6e377f490552c964af829da2daccd9c88ee718503256f740799d3546'},
+ // v13: the Happy Pet Certificate (40a750, procedure 40a480): dialog 235 and its bitmap 237.
+ {kind:'5',name:'235',offset:8330216,size:154,sha256:'3ca0e3a84c139effcca0cde8cb0c8652d0e688891d99bb31b74e173d627dfd6f'},
+ {kind:'2',name:'237',offset:7435784,size:773866,sha256:'c077503b4622c317395dd8061bf3f369346651dfa11b32530e0d6db7e91fc527'},
+ // v14: the other Editor outline popups (+3cb0 for +304 10002340): ledge 200, mousehole 202, below-horizon area 204, interaction 207, path 220.
+ {kind:'4',name:'200',offset:8342664,size:104,sha256:'09f356a49c5bd8985a2f1f465b321d9213a2e79926b77a4bd1038acfa4864c0b'},
+ {kind:'4',name:'202',offset:8342768,size:120,sha256:'8dad965fa12ae026687b18def77523e3f6650b6b1fb6ddb47712bd2a69a610b9'},
+ {kind:'4',name:'204',offset:8341984,size:486,sha256:'2f2eff1ab358f370be6a04cd844fcf522d481a79978101294010a2d99529da8c'},
+ {kind:'4',name:'207',offset:8343808,size:554,sha256:'2b8cd6247d8e500cb9d667282afc32a217f3487a8326c406500fde815b905a10'},
+ {kind:'4',name:'220',offset:8344368,size:626,sha256:'39950ff92751c2e32a24f8c0ac75529b44c6b1a1c218f25fad4d7bf39dd134da'},
+ // v15: the Family Tree window's (4137b0) picture of an ancestor outside the roster, bitmap 509.
+ {kind:'2',name:'509',offset:4483608,size:9702,sha256:'56e3bc4014a75d9dfaa5f698ba6803d0e5847ba29227c19d0bfff2b6d61801cc'},
+ // v16: File > Import From (4c4ed0): choice 168, Progress 169, Petz II confirmation 171, wait 178, user name 189 and Petz 3 confirmation 192.
+ {kind:'5',name:'168',offset:8294920,size:1424,sha256:'2ce218ea7f3bbf9403ba9124af6dd580ca6da502dca01b7e04f027479e12d175'},
+ {kind:'5',name:'169',offset:8296344,size:224,sha256:'9668b3abdfec2e943f99a6aa01fe8791985610eb5ea0fa242e85d7cb58d07eaf'},
+ {kind:'5',name:'171',offset:8296968,size:1100,sha256:'b07c894f06752a97831c5b8675787122f53ed2c346c71fd5cea2ec9ceb8cfdfe'},
+ {kind:'5',name:'178',offset:8299848,size:172,sha256:'a36ef1ef258e2a5900cb7c1b89f757da9dfd7e50e4975812fbd9ac12130c3b41'},
+ {kind:'5',name:'189',offset:8278216,size:486,sha256:'8aa6a4ca96aab409f4e15775d505ac6ec8d53afec2590f1844d01728ea3fbd45'},
+ {kind:'5',name:'192',offset:8298072,size:696,sha256:'45b0344bed1d215371879b9765766fc71742282d8ed3101c77511607c1e5687b'}
 ].map(Object.freeze));
-const UI_FORMAT_COUNTS=Object.freeze({'petz-native-application-ui-v1':3,'petz-native-application-ui-v2':4,'petz-native-application-ui-v3':8,'petz-native-application-ui-v4':9,'petz-native-application-ui-v5':11,'petz-native-application-ui-v6':13,'petz-native-application-ui-v7':14,'petz-native-application-ui-v8':16,'petz-native-application-ui-v9':18,'petz-native-application-ui-v10':40});
+const UI_FORMAT_COUNTS=Object.freeze({'petz-native-application-ui-v1':3,'petz-native-application-ui-v2':4,'petz-native-application-ui-v3':8,'petz-native-application-ui-v4':9,'petz-native-application-ui-v5':11,'petz-native-application-ui-v6':13,'petz-native-application-ui-v7':14,'petz-native-application-ui-v8':16,'petz-native-application-ui-v9':18,'petz-native-application-ui-v10':40,'petz-native-application-ui-v11':41,'petz-native-application-ui-v12':49,'petz-native-application-ui-v13':51,'petz-native-application-ui-v14':56,'petz-native-application-ui-v15':57,'petz-native-application-ui-v16':63});
 export async function createNativeApplicationUiResources({payload,module,memory=null}){
  const fail=detail=>{throw Error(`Native application UI requires ${detail}.`);};
  if(!module||!UI_FORMAT_COUNTS[payload?.format]||payload.source!=='Petz 5.exe'||payload.sourceSha256!=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'||payload.resources?.length!==UI_FORMAT_COUNTS[payload.format])fail('verified original resources and application module');
@@ -64,7 +92,7 @@ export async function createNativeApplicationUiResources({payload,module,memory=
   function parse(){const items=[];while(true){const flags=word(),id=flags&16?null:word();let text='',n;while((n=word())!==0)text+=String.fromCharCode(n);items.push({flags:flags&~128,id,text,children:flags&16?parse():null});if(flags&128)return items;}}
   const template=parse();if(position!==menuBytes.length)fail('exact menu resource extent');return template;
  }
- const templates=new Map();for(const id of[120,122,206]){const bytes=resources.get(`4/${id}`);if(bytes)templates.set(id,parseMenu(bytes));}
+ const templates=new Map();for(const id of[120,122,200,202,204,205,206,207,220]){const bytes=resources.get(`4/${id}`);if(bytes)templates.set(id,parseMenu(bytes));}
  const acceleratorBytes=resources.get('9/125'),ad=new DataView(acceleratorBytes.buffer),accelerators=[];for(let at=0;at<acceleratorBytes.length;at+=8){const flags=ad.getUint16(at,true);if(Boolean(flags&128)!==(at+8===acceleratorBytes.length)||ad.getUint16(at+6,true)!==0)fail('complete original accelerator table');accelerators.push(Object.freeze({flags:flags&127,key:ad.getUint16(at+2,true),command:ad.getUint16(at+4,true)}));}
  const menus=new Map();let acceleratorHandle=null;
  const owner=m=>{if(m!==module)fail('original application module');};
@@ -93,6 +121,11 @@ export async function createNativeApplicationUiResources({payload,module,memory=
  }
  function update(row,m){const{d,mask}=m;if(mask&1)row.state=d.getUint32(12,true);if(mask&2)row.id=d.getUint32(16,true);if(mask&4){const child=m.ptr(20);if(child!==null&&child!==0)menu(child);row.children=child||null;}if(mask&8){row.checkedBitmap=m.ptr(24);row.uncheckedBitmap=m.ptr(28);}if(mask&32)row.itemData=d.getUint32(32,true);if(mask&16){row.type=d.getUint32(8,true);if(!(row.type&0x900)){const pointer=m.ptr(36);row.text=pointer?ansi(m.heap?m.heap.bytes(pointer):pointer):'';}}row.flags=row.type|row.state|(row.children?16:0);}
  function setMenuItemInfoA(handle,item,byPosition,raw){if(!menus.has(handle))return 0;const row=locate(handle,item,byPosition);if(!row)return 0;update(row,info(raw));return 1;}
+ // RemoveMenu: the row leaves the menu; a submenu handle is not destroyed.
+ function removeMenu(handle,item,flags){if(!menus.has(handle))return 0;const rows=menu(handle).rows,index=flags&0x400?item:rows.findIndex(row=>row.id===item);if(index<0||index>=rows.length)return 0;rows.splice(index,1);return 1;}
+ // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getmenuitemid
+ // The command id by position; -1 for a submenu row or a position past the end.
+ function getMenuItemID(handle,position){if(!menus.has(handle))return -1;const row=menu(handle).rows[position];return !row||row.children?-1:row.id;}
  function insertMenuItemA(handle,item,byPosition,raw){if(!menus.has(handle))return 0;const rows=menu(handle).rows;let index=byPosition?item:rows.findIndex(row=>row.id===item);if(index<0||index>rows.length)index=rows.length;const row={id:0,text:'',type:0,state:0,flags:0,children:null,checkedBitmap:null,uncheckedBitmap:null,itemData:0};update(row,info(raw));rows.splice(index,0,row);return 1;}
  function createMenu(){return instantiate([]);}
 
@@ -102,7 +135,7 @@ export async function createNativeApplicationUiResources({payload,module,memory=
  for(const row of dialogRows){const handle=Object.freeze({});handles.set(`${row.kind}/${row.name}`,handle);handleKeys.set(handle,`${row.kind}/${row.name}`);}
  const key=h=>handleKeys.get(h)??fail('owned UI resource');
  const resourceSource=Object.freeze({resources:dialogRows,hostServices:{findResource(m,id,type){owner(m);return handles.get(`${type}/${id}`)??null;},sizeofResource(m,h){owner(m);return resources.get(key(h)).length;},loadResource(m,h){owner(m);const lease=Object.freeze({});leases.set(lease,key(h));return lease;},lockResource(lease){const k=leases.get(lease);if(!k)fail('live UI resource lease');if(!memory)fail('shared UI resource memory');if(!locked.has(k))locked.set(k,memory.registerStaticStorage(resources.get(k).slice()));return locked.get(k);},freeResource(lease){if(!leases.delete(lease))fail('live UI resource lease');return true;}}});
- return{module,resourceSource,hostServices:{loadMenuA,getSubMenu,destroyMenu,modifyMenuA,enableMenuItem,checkMenuItem,loadAcceleratorsA,createMenu,createPopupMenu:createMenu,getMenuItemInfoA,setMenuItemInfoA,insertMenuItemA},bindOwnerDrawMenuText,menuItems,acceleratorEntries,resourceBytes,diagnostics:()=>({menus:menus.size})};
+ return{module,resourceSource,hostServices:{loadMenuA,getSubMenu,destroyMenu,modifyMenuA,enableMenuItem,checkMenuItem,loadAcceleratorsA,createMenu,createPopupMenu:createMenu,getMenuItemInfoA,setMenuItemInfoA,insertMenuItemA,removeMenu,getMenuItemID},bindOwnerDrawMenuText,menuItems,acceleratorEntries,resourceBytes,diagnostics:()=>({menus:menus.size})};
 }
 export async function loadNativeApplicationUiResources({module,fetchImpl=globalThis.fetch,signal}={}){const response=await fetchImpl('/api/native-application-ui-sources',{signal});if(!response.ok)throw Error('Native application UI request failed.');return createNativeApplicationUiResources({module,payload:await response.json()});}
 

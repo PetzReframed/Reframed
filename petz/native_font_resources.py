@@ -12,7 +12,7 @@ import unicodedata
 from ctypes import wintypes as w
 
 
-def native_font_resource_packet(sizes=(0, 1, 2, 3), styles=(0, 1, 2, 3), *, splash=False, banner=False):
+def native_font_resource_packet(sizes=(0, 1, 2, 3), styles=(0, 1, 2, 3), *, splash=False, banner=False, system=False):
     if os.name != 'nt':
         raise RuntimeError('Native font conversion requires Windows GDI')
     g = ctypes.WinDLL('gdi32', use_last_error=True)
@@ -29,6 +29,7 @@ def native_font_resource_packet(sizes=(0, 1, 2, 3), styles=(0, 1, 2, 3), *, spla
         'SetBkMode': ([w.HDC,ctypes.c_int],ctypes.c_int),
         'TextOutA': ([w.HDC,ctypes.c_int,ctypes.c_int,ctypes.c_char_p,ctypes.c_int],w.BOOL),
         'GdiFlush': ([],w.BOOL),
+        'GetStockObject': ([ctypes.c_int],w.HGDIOBJ),
     }
     for name,(args,result) in signatures.items():
         fn=getattr(g,name);fn.argtypes=args;fn.restype=result
@@ -52,8 +53,11 @@ def native_font_resource_packet(sizes=(0, 1, 2, 3), styles=(0, 1, 2, 3), *, spla
                 if request not in requests: requests.append(request)
         if splash:
             requests.extend((0,0,height,'MS Sans Serif' if height==-12 else 'SmallFonts',32,True) for height in range(-12,-3))
+        if system:
+            # SYSTEM_FONT (stock object 13), the default font of every DC (the Petz Profile's Family Tree window text).
+            requests.append(('system',0,0,'System',0,False))
         for size,style,height,face,pitch,is_splash in requests:
-            font=g.CreateFontA(height,0,0,0,700 if style&1 else 400,style&2,0,0,0,0,0,0,pitch,face.encode('ascii'))
+            font=g.GetStockObject(13) if size=='system' else g.CreateFontA(height,0,0,0,700 if style&1 else 400,style&2,0,0,0,0,0,0,pitch,face.encode('ascii'))
             if not font: raise ctypes.WinError(ctypes.get_last_error())
             old=g.SelectObject(dc,font);bitmap=None;old_bitmap=None
             try:
@@ -83,11 +87,12 @@ def native_font_resource_packet(sizes=(0, 1, 2, 3), styles=(0, 1, 2, 3), *, spla
                                 mask.extend((r,green,b))
                         glyphs.append({'advance':extent[0],'x':left-pad,'y':top-pad,'width':right-left,'height':bottom-top,'mask':base64.b64encode(mask).decode('ascii')})
                     else: glyphs.append({'advance':extent[0],'x':0,'y':0,'width':0,'height':0,'mask':''})
-                fonts.append({**({'requestedHeight':height,'requestedPitch':pitch,'splash':True} if is_splash else {}),'size':size,'style':style,'requestedFace':face,'selectedFace':name.value.decode('mbcs'),'height':h,'ascent':ascent,'descent':descent,'internalLeading':leading,'externalLeading':external,'overhang':overhang,'glyphs':glyphs})
+                fonts.append({**({'requestedHeight':height,'requestedPitch':pitch,'splash':True} if is_splash else {}),**({'stock':13} if size=='system' else {}),'size':0 if size=='system' else size,'style':style,'requestedFace':face,'selectedFace':name.value.decode('mbcs'),'height':h,'ascent':ascent,'descent':descent,'internalLeading':leading,'externalLeading':external,'overhang':overhang,'glyphs':glyphs})
             finally:
                 if old_bitmap: g.SelectObject(dc,old_bitmap)
                 if bitmap: g.DeleteObject(bitmap)
-                g.SelectObject(dc,old);g.DeleteObject(font)
+                g.SelectObject(dc,old)
+                if size!='system': g.DeleteObject(font)
         blend = _blend_table(g, dc, fonts)
     finally: g.DeleteDC(dc)
     code_page=ctypes.windll.kernel32.GetACP()
@@ -99,7 +104,7 @@ def _blend_table(g, dc, fonts):
     # GDI smooth text uses a device gamma transfer, not linear alpha. Convert
     # that measured channel transfer instead of guessing a gamma exponent.
     levels = sorted({value for font in fonts for glyph in font['glyphs'] for value in base64.b64decode(glyph['mask'])} | {0,255})
-    chosen = next(((font,code) for font in fonts for code,glyph in enumerate(font['glyphs']) if set(levels)<=set(base64.b64decode(glyph['mask']))),None)
+    chosen = next(((font,code) for font in fonts if 'stock' not in font for code,glyph in enumerate(font['glyphs']) if set(levels)<=set(base64.b64decode(glyph['mask']))),None)
     if chosen is None: raise RuntimeError('Font raster requires a multi-glyph transfer stencil')
     info,code=chosen;size=info['size'];index=(1 if -size<=16 else 3) if size<0 else size
     height=info.get('requestedHeight',-size if size<0 else (12,10,15,28)[index]);style=info['style']
@@ -135,11 +140,12 @@ if __name__ == '__main__':
     parser.add_argument('--negative-size',type=int,action='append',default=[],help='Explicit additional negative native size selector (e.g. -18)')
     parser.add_argument('--banner',action='store_true',help='Include native Banner fitting heights 24 through 12, style zero')
     parser.add_argument('--splash',action='store_true',help='Include splash profiles together with gameplay fonts')
+    parser.add_argument('--system',action='store_true',help='Include SYSTEM_FONT, the default DC font')
     parser.add_argument("--splash-only",action="store_true",help="Convert original splash LOGFONT profiles; supply a separate output path")
     args=parser.parse_args()
     if any(n>=0 for n in args.negative_size): parser.error('--negative-size must be negative')
     if args.splash_only and (args.full or args.negative_size or args.banner or args.splash or args.output==Path('assets/native-fonts.json')): parser.error('--splash-only requires a separate --output and no other profile selectors')
-    packet=(native_font_resource_packet(sizes=(),styles=(),splash=True) if args.splash_only else native_font_resource_packet(tuple(dict.fromkeys((0,1,2,3) if args.full else (0,1)))+tuple(args.negative_size),(0,1,2,3) if args.full else (1,),banner=args.banner,splash=args.splash))
+    packet=(native_font_resource_packet(sizes=(),styles=(),splash=True) if args.splash_only else native_font_resource_packet(tuple(dict.fromkeys((0,1,2,3) if args.full else (0,1)))+tuple(args.negative_size),(0,1,2,3) if args.full else (1,),banner=args.banner,splash=args.splash,system=args.system))
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(packet,separators=(',',':')),encoding='utf-8')
     print(f"Converted {len(packet['fonts'])} owned GDI font profiles to {args.output}")

@@ -4,6 +4,7 @@ import {createNativeMouseTarget} from './native-mouse-target.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeDownloadAreaFootstep} from './native-download-area-footstep.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {isNativeAdoptionAreaTable,NATIVE_DOWNLOAD_AREA_TABLES} from './native-download-area-construction.js';
 import { nativeStarterToyKind } from './native-adoption-starter-toy-construction.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
@@ -11,6 +12,7 @@ import { castNativeStartupArea } from './native-pet-startup-world-references.js'
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 import { createNativeFramePointVirtuals } from './native-frame-point-virtuals.js';
 import { createNativePettingContact } from './native-petting-contact.js';
+import {createNativeEditorObjects} from './native-editor-objects.js';
 
 // ScriptSprite ConstrainRect485e20..486183 SHA256:
 //15d07d7ce9220e3723b8c9cce54763f6b62b0c184e83d09a845fb00a16ae2aee.
@@ -35,6 +37,9 @@ export function createNativeFrameConstraints(world) {
  function sceneVirtual(receiver,table,slot,...args){
   if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib){if(slot===0xbc)return 0;if(slot===0x10c)return;}
   if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)))){const api=createNativeDownloadAreaFootstep(world),p=args[0],point={get field0(){return p.x;},get field4(){return p.y;}};if(slot===0x10c)return api.play(receiver,point,...args.slice(1));if(slot===0xbc)return api.invoke(receiver,table,slot,point);}
+  // Editor.env +bc imports DownloadArea::GetHorizonAt 4afd20; its +10c is Area_Editor::PlayFootstep 1000ee80.
+  if(slot===0x10c&&isNativeEditorAreaTable(table)){const p=args[0];return createNativeEditorObjects(world).playFootstep(receiver,{get field0(){return p.x;},get field4(){return p.y;}},...args.slice(1));}
+  if(slot===0xbc&&isNativeEditorAreaTable(table)){const p=args[0];return createNativeDownloadAreaFootstep(world).invoke(receiver,table,slot,{get field0(){return p.x;},get field4(){return p.y;}});}
   if(world.invokeUnknownNativeFrameConstraintVirtual===undefined)throw Error(`Native frame constraints require scene virtual slot0x${slot.toString(16)} (${table?.module?.container??'EXE'}, table0x${Number(table?.rva??table?.address).toString(16)}).`);
   return call('invokeUnknownNativeFrameConstraintVirtual',receiver,table,slot,...args);
  }

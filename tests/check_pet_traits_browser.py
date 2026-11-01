@@ -1,13 +1,14 @@
 """Saved traits, associations and native attitude projections from read-only pet snapshots."""
 
 import json
-from pathlib import Path
 from struct import unpack_from
 
 from playwright.sync_api import expect, sync_playwright
 
+from tests.fixture_pets import FIXTURE_PETS
+
 ROOT = "http://127.0.0.1:8000"
-PET_FILES = Path(r"D:\Others\Petz 5\Adopted Petz")
+PET_FILES = FIXTURE_PETS
 SAVED_GOAL_LABELS = {
     20000: "No specific goal", 20074: "GoalPropUsed", 20016: "GoalChewOnSprite",
     20004: "GoalAffectionToCursor", 20025: "GoalEat", 20034: "GoalGravityGame",

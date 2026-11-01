@@ -11,7 +11,9 @@ export function createNativeEditorGlobals(heap,module){
   [0x2431c,heap.registerStaticStorage(Uint8Array.from('Playscene State\0',c=>c.charCodeAt(0)))],
   [0x243b0,heap.registerStaticStorage(Uint8Array.from('Playscene Editor Advanced\0',c=>c.charCodeAt(0)))],
   [0x24eb0,heap.registerStaticStorage(new Uint8Array(4))],[0x24ec0,heap.registerStaticStorage(new Uint8Array(4))],[0x24ee8,heap.registerStaticStorage(new Uint8Array(4))],
-  [0x24ed4,heap.registerStaticStorage(new Uint8Array(1))],[0x24ed8,heap.registerStaticStorage(new Uint8Array(4))],[0x24f44,heap.registerStaticStorage(new Uint8Array(4))]]);
+  [0x24ed4,heap.registerStaticStorage(new Uint8Array(1))],[0x24ed8,heap.registerStaticStorage(new Uint8Array(4))],[0x24f44,heap.registerStaticStorage(new Uint8Array(4))],
+  // Sprite_Ledge's starting rectangle 24f30: the module's CRT initializer 10007a50 (table 10024024) stores 200,150,270,158.
+  [0x24f30,heap.registerStaticStorage(Uint8Array.of(200,0,0,0,150,0,0,0,0x0e,1,0,0,158,0,0,0))]]);
  for(const [pointer,address,name]of[[0x24158,0x24394,'Playscene Editor State Size'],[0x2415c,0x24378,'Playscene Editor State Data'],[0x24160,0x24364,'Playscene Wiz Page']]){sections.set(pointer,heap.registerStaticStorage(new Uint8Array(4)));sections.set(address,heap.registerStaticStorage(Uint8Array.from(name+'\0',c=>c.charCodeAt(0))));heap.writePointer(sections.get(pointer),0,sections.get(address));}
  heap.writePointer(sections.get(0x24164),0,sections.get(0x2434c));heap.writePointer(sections.get(0x24154),0,sections.get(0x243b0));heap.writePointer(sections.get(0x2416c),0,sections.get(0x2431c));
  function bytes(rva,size){

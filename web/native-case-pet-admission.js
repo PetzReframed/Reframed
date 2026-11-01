@@ -10,6 +10,8 @@ import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './nat
 import {createNativePetzInfoDestruction} from './native-petz-info-destruction.js';
 import {createNativePetDestruction} from './native-pet-destruction.js';
 import {createNativePetActionMapping} from './native-pet-action-mapping.js';
+import {NATIVE_IMPORT_CONFIRM_DIALOG} from './native-petz-profile.js';
+import {runNativeSynchronousTask} from './native-runtime-continuation.js';
 
 const infoTable=NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE;
 // Case+2dc4e37b0..4e3d15. Admission retains the selected Case slot while
@@ -18,6 +20,10 @@ const infoTable=NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE;
 // Unlike the preview coordinator, this path never adds actor flag0x200.
 // Species notices401430 and error formatting4e3bd5/4e3c94 are explicit UI
 // services. Native codes6/70 are handled after deleting the failed actor.
+// A pet still marked for its Petz II sex (LoadInfo +314 & 0xc00) gets dialog
+// 167 (DialogBoxParamA at 4e397d, ImportConfirmDlgProc 4c5980) owned by the
+// main window: a modal step, so admitTask suspends there with its frame and
+// resumes with the result; the synchronous admit fails at that intent.
 export function createNativeCasePetAdmission(world){
  const nil=x=>x===null||x===0,native=e=>Number.isInteger(e?.nativeCode),low=x=>(Number(x)&255)!==0;
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
@@ -39,7 +45,7 @@ export function createNativeCasePetAdmission(world){
   return call('invokeUnknownNativeCasePetAdmissionVirtual',actor,t,slot,...args);
  }
  function assignInfo(ref,target){if(ref.fieldc!==target){if(ref.field4!==ref)links.detach(ref);ref.fieldc=target;if(!nil(target))links.link(ref,target.field1408);}}
- function admit(actor,id,startup,showErrors,_unused){
+ function* admitTask(actor,id,startup,showErrors,_unused){
   const s=actor.execution,h=heap(actor);if(!isNativeCaseTable(s.field0))fail('canonical Case');
   const bytes=call('getNativeCasePetAdmissionStackBytes',0x530);if(!(bytes instanceof Uint8Array)||bytes.length!==0x530)fail('0x530 automatic bytes');
   const raw=h.registerStackStorage(bytes),views=createNativeHeapRecordViews(h,raw),slot=s.field3dc0;
@@ -61,7 +67,7 @@ export function createNativeCasePetAdmission(world){
     if(descriptor.field314&0xc00){
      const sex=at(0x34,8);views.pointers.add(0x508);sex.field0=descriptor.field2;sex.flag4=Number(descriptor.field310===1);
      const app=call('getNativeShellGlobalStorage').global668a88;if(!app)fail('global668a88');app.field34=(app.field34+1)|0;
-     const window=shell().field540,module=shell().field518,result=call('dialogBoxParamA',module,0xa7,window,0x4c5980,span(0x34,8));
+     const window=shell().field540,module=shell().field518,result=yield Object.freeze({kind:'dialog',module,id:0xa7,parent:window,procedure:NATIVE_IMPORT_CONFIRM_DIALOG,param:span(0x34,8)});if(!Number.isInteger(result))fail('DialogBoxParamA integer result');
      info(index).flag5bbb0=Number(result===7);row(index).field314&=~0xc00;const liveInfo=info(index),name=liveInfo.field5bbb4;heap(name).bytes(name,0x31,1)[0]=liveInfo.flag5bbb0;
     }
     descriptor=row(index);
@@ -90,5 +96,6 @@ export function createNativeCasePetAdmission(world){
    return finish(false);
   }catch(e){if(native(e))h.releaseStackStorage(raw);throw e;}
  }
- return{admit};
+ const admit=(...args)=>runNativeSynchronousTask(admitTask(...args));
+ return{admit,admitTask};
 }

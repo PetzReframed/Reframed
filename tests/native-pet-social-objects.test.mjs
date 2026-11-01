@@ -42,3 +42,8 @@ test('Hart announcement answers +68/+18c through the shared Alpo bodies (420c90/
  const hart={execution:{field0:NATIVE_HART_TABLES.root,flag1c8:1,field3acc:7}},api=create({invokeUnknownNativePetCandidateActorVirtual:()=>{throw Error('unrouted Hart');}});
  assert.equal(api.actorVirtual(hart,NATIVE_HART_TABLES.root,0x68),1);assert.equal(api.actorVirtual(hart,NATIVE_HART_TABLES.root,0x18c,2),7);
 });
+test('Editor outlines answer +68/+18c through the shared XSprite/AlpoSprite bodies (Editor.env imports 4883/4111)',async()=>{
+ const {nativeEditorOutlineTables}=await import('../web/native-editor-outline.js'),{createNativePetSocialObjects:create}=await import('../web/native-pet-social-objects.js');
+ const tables=nativeEditorOutlineTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}),api=create({invokeUnknownNativePetCandidateActorVirtual:()=>assert.fail('unknown candidate table')});
+ for(const kind of['outline','horizon','above','mousehole']){const table=tables[kind].root,actor={execution:{field0:table,flag1c8:1,field3acc:7}};assert.equal(api.actorVirtual(actor,table,0x68),1);assert.equal(api.actorVirtual(actor,table,0x18c,2),7);}
+});

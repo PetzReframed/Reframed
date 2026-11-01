@@ -1,3 +1,4 @@
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_VTABLE} from './native-reference-link.js';
@@ -18,7 +19,7 @@ import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.j
 export function createNativeScriptAttachmentCore(world){
  const nil=value=>value===null||value===0,call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native script attachment core requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native script attachment core requires synchronous ${name}.`);return r;};
  const pet=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
- const known=t=>t===NATIVE_MOUSE_SPRITE_TABLES.root||pet(t)||t===T.root||nativeFamilyRoomToyKind(t)||isNativeCaseTable(t)||nativeAdoptionBallKind(t)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(t)); //every ball, chew, disc, doll, Plush, EdibleSprite and Auto-Rolling Ball module imports 47f200/47f3a0/420c10/4207b0
+ const known=t=>t===NATIVE_MOUSE_SPRITE_TABLES.root||pet(t)||t===T.root||nativeFamilyRoomToyKind(t)||isNativeCaseTable(t)||nativeAdoptionBallKind(t)||isNativeEnchantedBoxTable(t)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(t)); //every ball, chew, disc, doll, Plush, EdibleSprite, Auto-Rolling Ball, Enchanted Box and Haunted Box module imports 47f200/47f3a0/420c10/4207b0
  const arrays=new WeakMap();
  // Rows past the live count (or destroyed by a clear) keep stale +c words that
  // may name freed sprites; native reconstructs them before use, so the canonical

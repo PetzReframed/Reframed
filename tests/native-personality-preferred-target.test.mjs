@@ -19,3 +19,9 @@ import {NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-constructio
 // MouseSprite (5b7124 : CharacterSprite : AlpoSprite) casts too: a pet that remembers a
 // Family Room Mouse finds it by identity (reached by the saved cat with the startup Mice).
 test('a Mouse casts to AlpoSprite and can be the preferred target',()=>{const f=fixture();f.b.execution.field0=NATIVE_MOUSE_SPRITE_TABLES.root;assert.equal(f.run(),f.b);});
+// Sprite_EBox (Enchanted Box) and Sprite_HBox_A1 (Haunted Box) are ToySprite : AlpoSprite: a pet that
+// remembers the box by identity finds it (reached on the production page in the Haunted Mansion).
+test('the Enchanted and Haunted Box cast to AlpoSprite and can be the preferred target',async()=>{
+ const {nativeEnchantedBoxTables}=await import('../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../web/native-enchanted-box-resource-inventory.js');
+ for(const container of['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy']){const {sha256}=NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY.find(r=>r.container===container),f=fixture();f.b.execution.field0=nativeEnchantedBoxTables(Object.freeze({container,sha256})).root;assert.equal(f.run(),f.b,container);}
+});

@@ -118,14 +118,18 @@ export function createBrowserCursorFrameHost({ clientElement, resources, getMain
     throw new Error("Browser cursor delivery requires a client-element reader, loaded resources and main-window reader");
   }
   const arrow=Object.freeze({systemId:32512,cursor:'default'}),wait=Object.freeze({systemId:32514,cursor:'wait'}); //IDC_ARROW, IDC_WAIT (the closet's LoadClotData shows the hourglass)
+  // Once Close has destroyed the main window (its client element is gone),
+  // SetClassLong/SetCursor have no window to change, as Win32 calls on a
+  // destroyed HWND fail without effect: ~XCursor's arrow (45eaf0) is dropped.
   const apply = (main, resource) => {
-    const element = clientElement(main);
-    if (!element?.style) throw new Error("Browser cursor delivery requires the main window client element");
-    if(resource===arrow||resource===wait){element.style.cursor=resource.cursor;if(element.style.cursor!==resource.cursor)throw new Error('Browser rejected system cursor');return;}
-    if (!resource || resources.get(resource.groupId) !== resource || !resource.image?.complete ||
-        resource.image.naturalWidth !== 32 || resource.image.naturalHeight !== 32) {
+    const system = resource===arrow||resource===wait;
+    if (!system && (!resource || resources.get(resource.groupId) !== resource || !resource.image?.complete ||
+        resource.image.naturalWidth !== 32 || resource.image.naturalHeight !== 32)) {
       throw new Error("Original cursor resource is missing or not decoded");
     }
+    const element = clientElement(main);
+    if (!element) return;
+    if(system){element.style.cursor=resource.cursor;if(element.style.cursor!==resource.cursor)throw new Error('Browser rejected system cursor');return;}
     element.style.cursor = `url(${JSON.stringify(resource.url)}) ${resource.hotspotX} ${resource.hotspotY}, auto`;
     if (!element.style.cursor.startsWith("url(")) throw new Error("Browser rejected the original cursor image");
   };

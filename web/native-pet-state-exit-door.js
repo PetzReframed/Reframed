@@ -71,7 +71,7 @@ export function createNativePetStateExitDoor(world){
      s.flag4b8a=1;retire(peers.owner);
     }
    }
-   if(event(7)&&shell().field274!==0){const draw=capturedRandom(),index=draw()%100<75?draw()%4+16:draw()%8;invoke(door,d.field0,0x2a4,view(52,20),index,0,100,0,0);}
+   if(event(7)&&shell().field274!==0){const draw=capturedRandom(),index=draw()%100<75?draw()%4+16:draw()%8;invoke(door,d.field0,0x2a4,createNativeHeapRecordViews(heap,raw).record(52,20),index,0,100,0,0);} //5067a2: the 20-byte handle fills frame+34..+48; this frame's views keep the earlier 16-byte record at +34
    if(event(5)){const target=s.field4b2c;if(target===global('global66a338'))v(0x3b0);else v(0xdc,1,target,0,2500,0);}
    if(event(4)&&s.field330c!==s.field4b1c)v(0xdc,1,s.field4b1c,0,2500,0);
    if(s.flag4b6c){const bounds=v(0x328,view(52,16),actor);if(!(bounds.field0<d.field3c70&&bounds.field4<d.field3c74&&bounds.field8>d.field3c68&&bounds.fieldc>d.field3c6c)){links.assign(s.field3b7c,null);s.field3b8c=-1;v(0x3a4);retireReference(r,owner,true);return;}}

@@ -18,7 +18,8 @@ import {createNativeFrameUpdateVirtuals} from './native-frame-update-virtuals.js
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {copyNativeBallStateRaw} from './native-frame-reference.js';
 import {createNativeLightFrameUpdate} from './native-light-frame-update.js';
-import {isNativeHauntedBoxTable} from './native-enchanted-box-construction.js';
+import {isNativeHauntedBoxTable,isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
 const OWN_HOLD=new Set(['Toyz/Cat Night Light.toy','Toyz/Paw Night Light.toy','Toyz/Bird Feeder.toy']);
 // Alpo hold4a8180/4a82b0 and ScriptSprite hold47f110. Verified Milk/Bone,
 // Pillow/Brush and Pet hold children dispatch here; unknown classes remain explicit.
@@ -48,7 +49,10 @@ export function createNativeLightFrameHost(world){
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
   // Every Sprite_Cloc module imports GetHoldPoint 4a8180; the night lights (100011f0) and the Bird Feeder (10001890) own +40.
   if(slot===0x40&&nativeFamilyRoomToyKind(table)==='clock'&&OWN_HOLD.has(table.module?.container))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
-  if(!pet&&!mouse&&!isNativeSimpleClockTable(table)&&table!==NATIVE_CASE_TABLES.root&&!nativeStarterToyKind(table)&&!nativeAdoptionBallKind(table)&&!['jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','xmastree','xmasbox','xmasornament','xmaslight','bugbarn','legacyroach','legacyglobe','vacuum','medicine','dogbed','skateboard','carpet','plane','surprise','surpriselid','bubblemaker','bubble','redcar','easterbasket','easteregg','menorah','wwfind','flute','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','pillow','post','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly','danc','ppom','clock'].includes(nativeFamilyRoomToyKind(table))&&!isNativeHauntedBoxTable(table)&&!isNativePictureFrameTable(table))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
+  // CursorSprite 5b64c8 and Sprite_Hole 5b0040 keep the Alpo bodies routed here: +3c 4a8180, +40 4a82b0,
+  // +28 420c10, +34 48d490, +18c 4206c0, +204 420920, +4c 4a7d00 and +208 4a83a0; the Enchanted Box
+  // too, except its own +40 100012a0 (a Flowers butterfly asks any target it chose +3c).
+  if(!pet&&!mouse&&!isNativeSimpleClockTable(table)&&table!==NATIVE_CASE_TABLES.root&&!nativeStarterToyKind(table)&&!nativeAdoptionBallKind(table)&&!['jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','xmastree','xmasbox','xmasornament','xmaslight','bugbarn','legacyroach','legacyglobe','vacuum','medicine','dogbed','skateboard','carpet','plane','surprise','surpriselid','bubblemaker','bubble','redcar','easterbasket','easteregg','menorah','wwfind','flute','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','pillow','post','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly','danc','ppom','clock'].includes(nativeFamilyRoomToyKind(table))&&!isNativeHauntedBoxTable(table)&&!isNativePictureFrameTable(table)&&table!==NATIVE_CURSOR_TABLES.root&&nativeFamilyRoomToyKind(table)!=='hole'&&!(isNativeEnchantedBoxTable(table)&&slot!==0x40))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
   const s=actor.execution;
   if((pet||mouse)&&slot===0x10)return Number(pet);
   if(pet&&slot===0xe8)return createNativeFrameConstraints(world).invoke(actor,table,slot,...args);

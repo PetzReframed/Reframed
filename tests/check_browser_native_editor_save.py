@@ -80,8 +80,8 @@ def find_again(page,poll,saved):
  tick=lambda:page.evaluate(SNAPSHOT)['tick']
  press(page,poll,tick,'global66aacc',0x3c90);poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
  page.locator('[data-native-track-popup="true"] [data-native-submenu="Custom Scenes"]').click()
- poll("()=>document.querySelector('[data-native-track-popup=true] [role=menu]')!==null")
- custom=page.evaluate("()=>[...document.querySelectorAll('[data-native-track-popup] [role=menu] [role=menuitem]')].map(e=>({text:e.textContent,disabled:e.disabled}))")
+ poll("()=>document.querySelector('[data-native-submenu-panel=true]')!==null")
+ custom=page.evaluate("()=>[...document.querySelectorAll('[data-native-submenu-panel] [role=menuitem]')].map(e=>({text:e.textContent,disabled:e.disabled}))")
  page.locator('[data-native-track-popup="true"] [role=menuitem]:text-is("Editor")').click()
  poll("()=>document.querySelector('[data-native-track-popup=true]')===null");arrive(page,poll,tick,'Editor')
  poll("()=>document.querySelector('[data-native-dialog-id=\"252\"]')!==null")

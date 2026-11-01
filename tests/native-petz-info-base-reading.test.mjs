@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {fixturePetPath} from './native-fixture-pets.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -17,7 +18,7 @@ function fixture(bytes){
  return{heap,world,info,raw,stream,calls,api:createNativePetzInfoBaseReading(world)};
 }
 test('actual Pouncer base reader restores native state/traits/appearance without changing save bytes or untouched padding',()=>{
- const path=(process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Adopted Petz/Pouncer.pet',bytes=new Uint8Array(fs.readFileSync(path)),digest=crypto.createHash('sha256').update(bytes).digest('hex');
+ const path=fixturePetPath('Pouncer'),bytes=new Uint8Array(fs.readFileSync(path)),digest=crypto.createHash('sha256').update(bytes).digest('hex');
  assert.ok(bytes.length>0x330);
  const f=fixture(bytes);f.stream=createNativePetSaveInput(bytes);Object.assign(f.world,nativePetSaveInputHostServices);const header=f.world.allocateNativePetConstruction(0x430);Object.assign(f.world,{global66a598:null,global66a59c:0});createNativeLoadInfoReading(f.world).read(header,f.stream);assert.equal(f.stream.position,0x330);assert.deepEqual(header.subarray(0,0x330),bytes.subarray(0,0x330));f.api.readBase(f.info,f.stream);
  assert.equal(f.stream.failed,false);assert.equal(f.heap.bytes(f.info)[5],0xa5);assert.equal(f.heap.bytes(f.info)[0x20],0xa5);

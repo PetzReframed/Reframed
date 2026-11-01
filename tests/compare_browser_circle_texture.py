@@ -11,6 +11,7 @@ import statistics
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from tests.fixture_pets import fixture_pet_path, fixture_pet_saved_stat
 
 ROOT = Path(__file__).resolve().parents[1]
 CIRCLE = '/web/native-circle-texture.js'
@@ -174,12 +175,12 @@ def main():
     baseline=replace_once(baseline,marker,observation)
     modules[CIRCLE]=replace_once(modules[CIRCLE],marker,observation)
     modules[FIXTURE] = instrument_fixture(modules[FIXTURE])
-    original_path=Path('D:/Others/Petz 5/Adopted Petz/Pouncer.pet')
+    original_path=fixture_pet_path('Pouncer')
     original=original_path.read_bytes()
     store=load_project_assets()
     breed_ids=[k for k,v in store.breeds.items() if v[1].name in ('Alley Cat.cat','Dalmatian.dog') or k=='cat-808277b01299e279']
     payload=application_startup_payload(store,breed_ids=breed_ids,fonts=native_font_resource_packet(splash=True,banner=True))
-    payload['files'].append({'path':'C:/Petz/Adopted Petz/Pouncer.pet','encoded':base64.b64encode(original).decode(),'stat':{'mtime':int(original_path.stat().st_mtime),'ctime':int(original_path.stat().st_ctime)}})
+    payload['files'].append({'path':'C:/Petz/Adopted Petz/Pouncer.pet','encoded':base64.b64encode(original).decode(),'stat':fixture_pet_saved_stat('Pouncer')})
     packet = json.dumps(payload).encode()
     print('Payload bytes:',len(packet),'breed providers:',breed_ids,flush=True)
     source_hash = hashlib.sha256(json.dumps(modules, sort_keys=True).encode()).hexdigest()

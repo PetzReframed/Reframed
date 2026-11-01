@@ -20,7 +20,11 @@ import {createNativePetDrawing} from './native-pet-drawing.js';
 import {createNativeFrameReference} from './native-frame-reference.js';
 const table=address=>Object.freeze({address});
 export const NATIVE_FOOTPRINT_TABLES=Object.freeze({root:table(0x5bb078),host:table(0x5bb044),member:table(0x5bb034),head:table(0x5bb024),vb:Object.freeze({address:0x5bb358,field0:-0x130,field4:0x3b30}),hostVb:Object.freeze({address:0x5bb350,field0:-4,field4:0x82c})});
-export const isNativeFootprintTable=t=>t===NATIVE_FOOTPRINT_TABLES.root;
+// Editor.env's Sprite_Foot subclass (PlayFootstep 1000ee80, tables 2049c/2048c/2047c): every slot
+// but the deleting destructors is an import thunk to Sprite_Foot's, and 1000efd0 has 4eadc0's shape.
+let editorFootprintRoot=Object.freeze({});
+export const registerNativeEditorFootprintRoot=t=>{editorFootprintRoot=t;};
+export const isNativeFootprintTable=t=>t===NATIVE_FOOTPRINT_TABLES.root||t===editorFootprintRoot;
 // FootSprite4e8140/4e8220/4e8360. Its Filmstrip runs once, then the
 // inherited Alpo unavailable flag queues actual world-owned destruction.
 export function createNativeFootprint(world,updateScenePhase){

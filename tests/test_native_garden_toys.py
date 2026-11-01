@@ -210,4 +210,34 @@ class GardenToyEvidence(unittest.TestCase):
   self.assertEqual(self.code(0x100025d4,9,area).hex(),'6a01682c9700106a02')
   self.assertEqual(self.text(0x1000972c,area),'\\Resource\\Toyz\\Flowers.toy')
 
+ def test_butterfly_target_slots(self):
+  # Butterfly RunUpdate 10001860 asks every candidate +27c, then compares it with the cursor
+  # (import 100053e0) before +10/+20, then asks +18c(2) and +18c(7) up to twice each; a chosen
+  # target is asked +3c once and +28 four times per update.
+  fl=self.mods['Flowers']
+  sites={0x10001dcf:'ff907c020000',0x10001ded:'ff15e0530010',0x10001dfb:'ff5210',0x10001e0b:'ff5220',
+   0x10001e28:'6a02',0x10001e35:'ff908c010000',0x10001e44:'6a02',0x10001e4b:'ff928c010000',0x10001e5e:'6a07',0x10001e65:'ff928c010000',0x10001e74:'6a07',0x10001e7b:'ff928c010000',
+   0x10001a8b:'ff503c',0x10001aa5:'ff5028',0x10001ab3:'ff5228',0x10001acd:'ff5228',0x10001adc:'ff5028'}
+  for va,code in sites.items():self.assertEqual(self.code(va,len(code)//2,fl).hex(),code,hex(va))
+  self.exe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY['IMAGE_DIRECTORY_ENTRY_EXPORT']])
+  exports={e.ordinal:(e.address+0x400000,e.name) for e in self.exe.DIRECTORY_ENTRY_EXPORT.symbols}
+  def imported(pe,thunk):
+   pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY['IMAGE_DIRECTORY_ENTRY_IMPORT']])
+   return exports[next(i.ordinal for m in pe.DIRECTORY_ENTRY_IMPORT for i in m.imports if i.address==thunk)]
+  self.assertEqual(imported(fl,0x100053e0),(0x4ba5a0,b'?Get_g_CursorSprite@@YAPAVCursorSprite@@XZ'))
+  # The shared bodies: GetSpeed reads +3bd0, GetAdjValue the DWORD at +3ac4+4i, GetDrawRect is +140.
+  self.assertEqual(self.code(0x420b50,7).hex(),'dd81d03b0000c3');self.assertEqual(self.code(0x4206c0,14).hex(),'8b4424048b8481c43a0000c20400');self.assertEqual(self.code(0x420c10,7).hex(),'8d8140010000c3')
+  shared={0x27c:0x420b50,0x18c:0x4206c0,0x3c:0x4a8180,0x28:0x420c10,0x34:0x48d490,0x204:0x420920,0x4c:0x4a7d00,0x208:0x4a83a0}
+  # CursorSprite 5b64c8 (neither pet nor toy: +10/+20 4b2670) and Sprite_Hole 5b0040 (+20 ToySprite 4cfdb0), both with Alpo +40.
+  for table,toy in ((0x5b64c8,False),(0x5b0040,True)):
+   for slot,target in {**shared,0x40:0x4a82b0,0x10:0x4b2670,0x20:0x4cfdb0 if toy else 0x4b2670}.items():self.assertEqual(self.u32(table+slot),target,(hex(table),hex(slot)))
+  # The Enchanted Box imports the same bodies except its own +40; the Haunted Box keeps Alpo +40.
+  for name,root,own40 in (('Enchanted Box',0x100065a8,0x100012a0),('Haunted Box',0x1000696c,None)):
+   box=pefile.PE(str(self.root/'Resource'/'Toyz'/(name+'.toy')),fast_load=True)
+   for slot,target in {**shared,0x20:0x4cfdb0,0x40:0x4a82b0}.items():
+    entry=self.u32(root+slot,box)
+    if slot==0x40 and own40:self.assertEqual(entry,own40);continue
+    self.assertEqual(self.code(entry,2,box),b'\xff\x25',(name,hex(slot)))
+    self.assertEqual(imported(box,struct.unpack('<I',self.code(entry+2,4,box))[0])[0],target,(name,hex(slot)))
+
 if __name__=='__main__':unittest.main()

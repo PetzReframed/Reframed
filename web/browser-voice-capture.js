@@ -6,7 +6,9 @@
 // Audio is never stored or sent anywhere; only word ids reach the game.
 export const BROWSER_VOICE_STORAGE_KEY='petz-port.voice';
 export function readBrowserVoicePreference(storage){try{const value=JSON.parse(storage?.getItem(BROWSER_VOICE_STORAGE_KEY)??'null');return value?.version===1&&value.enabled===true;}catch{return false;}}
-export function createBrowserVoiceCommands({view,application,storage=view.localStorage}){
+// onHeard({transcript,matches,words}) sees each result sent to the game (the
+// in-game feedback, browser-voice-feedback.js); Practice results are not sent.
+export function createBrowserVoiceCommands({view,application,storage=view.localStorage,onHeard=null}){
  const listeners=new Set(),state={enabled:false,engine:'unknown',progress:null,mic:'off',level:0,transcript:'',matches:[],milliseconds:null,words:[],names:[],focus:null,practice:null,error:''};
  let worker=null,ready=null,stream=null,context=null,node=null,loud=false,namesTimer=0,disposed=false;
  const emit=()=>{for(const listener of listeners)try{listener(snapshot());}catch(error){view.console.error(error);}};
@@ -82,6 +84,7 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
   const p=state.practice;
   if(p){const tries=p.tries+1,heard=matches.map(m=>m.text).join(', ')||'nothing';
    set({practice:ids.includes(p.target?.id)?{target:pick(),tries:0,message:`Try ${tries}: Recognized ${heard}!`}:{...p,tries,message:`Try ${tries}: Recognized ${heard}.`}});return;}
+  if(ids.length)onHeard?.({transcript,matches,words:state.words});
   if(ids.length)void game('words',{ids,level:state.level}).then(()=>refreshGame()).catch(error=>set({error:String(error?.message??error)}));
  }
  const hide=()=>micOff();view.addEventListener('pagehide',hide);

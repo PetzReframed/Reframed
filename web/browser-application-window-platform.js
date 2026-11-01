@@ -5,6 +5,17 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 // browser-owned; client geometry uses its real caption/menu/border insets.
 // With a presenter, native drawing targets an unattached backing canvas and
 // the presenter shows it on the client canvas at the next animation frame.
+// The Petz Profile's Family Tree window (class 4137b0, WS_OVERLAPPEDWINDOW |
+// WS_HSCROLL | WS_VSCROLL, WHITE_BRUSH) is a top-level window above the profile:
+// classic frame and caption (move by the caption, resize from the corner,
+// minimize/maximize/close as WM_SYSCOMMAND), window scroll bars that send
+// WM_HSCROLL/WM_VSCROLL (arrows, page clicks, thumb tracking, SB_ENDSCROLL) and
+// ScrollWindowEx(SW_INVALIDATE), whose exposed pixels are repainted without
+// WM_ERASEBKGND. BeginPaint sends WM_ERASEBKGND only while an erase is pending
+// (creation and every WM_SIZE, CS_HREDRAW | CS_VREDRAW); a 0 result sets fErase.
+// The whole client is repainted; GDI drawing is not clipped to the update region.
+// Port boundary: the frame and scroll-bar metrics (4-pixel frame, 19-pixel caption,
+// 16-pixel bars) and the thumb geometry are classic Windows values, not measured.
 export function createBrowserApplicationWindowPlatform(memory,{container,windowPlatform,messagePlatform,viewport,resolveProcedure,menuPlatform,surface,getSystemColor,clientInput,presenter=null,uiConfiguration={}}={}){
  const fail=detail=>{throw Error(`Browser application window adapter requires ${detail}.`);};
  if(!memory?.bytes||!container?.ownerDocument?.createElement||typeof container.appendChild!=='function'||!windowPlatform?.bindWindow||!messagePlatform?.createWindow||typeof viewport!=='function'||typeof resolveProcedure!=='function')fail('shared memory, DOM game container, window/message owners, viewport and procedure resolver');
@@ -14,7 +25,7 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
  function string(value){if(typeof value==='string')return value;if(nativeRuntimeMemoryFor(value)!==memory)fail('shared ANSI string');const bytes=memory.bytes(value),end=bytes.indexOf(0);if(end<0)fail('terminated ANSI string');return String.fromCharCode(...bytes.subarray(0,end));}
  function registerClassA(row){
   if(nativeRuntimeMemoryFor(row)!==memory)fail('shared40-byte WNDCLASS');const name=string(row.field24),instance=row.field10;
-  if(row.field0!==11||row.field8!==0||row.fieldc!==0||row.field1c!==16||!nil(row.field20)||nil(instance))fail('original application class with no extra bytes or class menu');
+  if(row.field0!==11||row.field8!==0||row.fieldc!==0||(row.field1c!==16&&row.field1c!==surface?.hostServices?.getStockObject(0))||!nil(row.field20)||nil(instance))fail('original application class with no extra bytes or class menu');
   let owner=classes.get(instance);if(owner?.has(name))return 0;const procedure=sync(resolveProcedure,row.field4);if(typeof procedure!=='function')fail('resolved original WndProc');
   if(!owner){owner=new Map();classes.set(instance,owner);}const atom=nextAtom++,nameBytes=memory.registerStaticStorage(Uint8Array.from(name+'\0',c=>c.charCodeAt(0)));
   owner.set(name,{atom,name,nameBytes,instance,procedure,icon:row.field14,cursor:row.field18,background:row.field1c,style:row.field0});return atom;
@@ -24,20 +35,21 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
   if([...windows.values()].some(w=>w.registered===registered))return false;
   owner.delete(name);if(owner.size===0)classes.delete(instance);return true;
  }
- function send(hwnd,msg,wp,lp){const w=windows.get(hwnd);if(!w)fail('live destination window');if(msg===5&&w.canvas&&wp!==1){const width=lp&65535,height=(lp>>>16)&65535;if(width>0&&height>0){if(w.canvas.width!==width)w.canvas.width=width;if(w.canvas.height!==height)w.canvas.height=height;presenter?.invalidate(w.canvas);}}return sync(w.registered.procedure,hwnd,msg,wp,lp);}
+ function send(hwnd,msg,wp,lp){const w=windows.get(hwnd);if(!w)fail('live destination window');if(msg===5&&w.tree)w.erase=true;if(msg===5&&w.canvas&&wp!==1){const width=lp&65535,height=(lp>>>16)&65535;if(width>0&&height>0){if(w.canvas.width!==width)w.canvas.width=width;if(w.canvas.height!==height)w.canvas.height=height;presenter?.invalidate(w.canvas);}}return sync(w.registered.procedure,hwnd,msg,wp,lp);}
  function retire(hwnd){const w=windows.get(hwnd);if(!w)return;clientInput?.unbindWindow(hwnd);if(w.canvas){surface.unbindWindow(hwnd);presenter?.unbind(w.canvas);}windowPlatform.unbindWindow(hwnd);messagePlatform.destroyWindow(hwnd);w.menu?.dispose();w.element.remove();windows.delete(hwnd);}
  function destroyWindow(hwnd){const w=windows.get(hwnd);if(!w||w.destroying)return false;if([...paints.values()].some(p=>p.hwnd===hwnd))fail('destruction after paint ends');w.destroying=true;send(hwnd,2,0,0);if(windows.has(hwnd))send(hwnd,0x82,0,0);retire(hwnd);return true;}
  function createWindowExA(exStyle,className,title,style,x,y,width,height,parent,menu,instance,param){
-  const name=string(className),registered=classes.get(instance)?.get(name);if(!registered)return null;const main=(style>>>0)===0x02cf0000;
-  if(exStyle!==0||(!main&&(style>>>0)!==0x80000000)||!nil(parent)||(!main&&!nil(menu))||![x,y,width,height].every(Number.isInteger)||width<=0||height<=0)fail('original hidden popup or main window creation');if(main&&(!menuPlatform?.attachMenu||nil(menu)))fail('actual imported main menu owner');
+  const name=string(className),registered=classes.get(instance)?.get(name);if(!registered)return null;const main=(style>>>0)===0x02cf0000,tree=(style>>>0)===0xff0000;
+  if(exStyle!==0||(!main&&!tree&&(style>>>0)!==0x80000000)||!nil(parent)||(!main&&!nil(menu))||![x,y,width,height].every(Number.isInteger)||width<=0||height<=0)fail('original hidden popup or main window creation');if(main&&(!menuPlatform?.attachMenu||nil(menu)))fail('actual imported main menu owner');
   title=string(title);const element=container.ownerDocument.createElement('div');element.setAttribute('aria-hidden','true');element.dataset.nativeWindowClass=name;
   let hwnd;hwnd=messagePlatform.createWindow(event=>send(hwnd,event.message,event.wParam,event.lParam));
-  const w={registered,element,destroying:false,title,userData:0,main,client:element,insets:main?{left:2,top:48,right:2,bottom:2}:{left:0,top:0,right:0,bottom:0}};windows.set(hwnd,w);container.appendChild(element);
+  const w={registered,element,destroying:false,title,userData:0,main,tree,erase:tree,client:element,insets:main?{left:2,top:48,right:2,bottom:2}:tree?{left:4,top:23,right:20,bottom:20}:{left:0,top:0,right:0,bottom:0}};windows.set(hwnd,w);container.appendChild(element);
+  if(tree)treeFrame(hwnd,w);
   if(main){const doc=container.ownerDocument,titlebar=doc.createElement('div'),caption=doc.createElement('span'),bar=doc.createElement('div'),client=doc.createElement('div');Object.assign(element.style,{boxSizing:'border-box',border:'2px solid ButtonShadow',background:'ButtonFace',overflow:'hidden'});Object.assign(titlebar.style,{height:'24px',display:'flex',alignItems:'center',background:'ActiveCaption',color:'CaptionText',font:'12px Tahoma, sans-serif'});caption.textContent=title;caption.style.flex='1';titlebar.appendChild(caption);w.caption=caption;
    for(const [label,command]of[['Minimize',0xf020],['Maximize',0xf030],['Close',0xf060]]){const button=doc.createElement('button');button.type='button';button.setAttribute('aria-label',label);policy.apply(button,'window.'+label.toLowerCase());button.textContent=label==='Minimize'?'_':label==='Maximize'?'[]':'x';Object.assign(button.style,{height:'22px',width:'24px',padding:'0'});button.addEventListener('click',()=>{if(policy.allowed('window.'+label.toLowerCase()))send(hwnd,0x112,command,0);});titlebar.appendChild(button);}element.appendChild(titlebar);element.appendChild(bar);w.menu=menuPlatform.attachMenu(menu,bar,hwnd);Object.assign(client.style,{position:'absolute',left:'0px',right:'0px',top:'46px',bottom:'0px',overflow:'hidden'});element.appendChild(client);w.client=client;
   }
   const maximizeRectangle=main?v=>{const raw=memory.registerStackStorage(new Uint8Array(40)),d=new DataView(raw.buffer,raw.byteOffset,40);for(const [offset,value]of[[8,v.right-v.left],[12,v.bottom-v.top],[16,v.left],[20,v.top],[32,v.right-v.left],[36,v.bottom-v.top]])d.setInt32(offset,value,true);try{send(hwnd,36,0,raw);const left=d.getInt32(16,true),top=d.getInt32(20,true),result={left,top,right:left+d.getInt32(8,true),bottom:top+d.getInt32(12,true)};memory.releaseStackStorage(raw);return result;}catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(raw);throw error;}}:undefined;
-  windowPlatform.bindWindow(hwnd,{maximizeRectangle,resized:(kind,width,height)=>send(hwnd,5,kind,((height&65535)<<16)|(width&65535)),element,rect:{left:x,top:y,right:x+width,bottom:y+height},viewport,repaint:()=>send(hwnd,15,0,0),visible:false,clientInsets:()=>w.insets});
+  windowPlatform.bindWindow(hwnd,{maximizeRectangle,resized:(kind,width,height)=>send(hwnd,5,kind,((height&65535)<<16)|(width&65535)),element,rect:{left:x,top:y,right:x+width,bottom:y+height},viewport,repaint:()=>{if(!w.tree||windowPlatform.hostServices.isWindowVisible(hwnd))send(hwnd,15,0,0);},visible:false,clientInsets:()=>w.insets});
   if(surface){if(typeof surface.bindWindow!=='function'||typeof surface.unbindWindow!=='function')fail('owned window surface');const visible=container.ownerDocument.createElement('canvas'),canvas=presenter?container.ownerDocument.createElement('canvas'):visible;canvas.width=Math.max(1,width-w.insets.left-w.insets.right);canvas.height=Math.max(1,height-w.insets.top-w.insets.bottom);Object.assign(visible.style,{display:'block',width:'100%',height:'100%',cursor:'inherit'});w.client.appendChild(visible);surface.bindWindow(hwnd,canvas);w.canvas=canvas;presenter?.bind(canvas,visible);}
   if(main)clientInput?.bindWindow(hwnd,{client:w.client,classStyle:registered.style});
   const raw=memory.registerStackStorage(new Uint8Array(64+title.length+1)),d=new DataView(raw.buffer,raw.byteOffset,raw.byteLength),text=memory.bytes(raw,64,title.length+1);text.set(Uint8Array.from(title,c=>c.charCodeAt(0)));
@@ -52,6 +64,70 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
    const clientWidth=(width-w.insets.left-w.insets.right)|0,clientHeight=(height-w.insets.top-w.insets.bottom)|0;send(hwnd,5,0,((clientHeight&65535)<<16)|(clientWidth&65535));if(!windows.has(hwnd))return complete(null);send(hwnd,3,0,(((y+w.insets.top)&65535)<<16)|((x+w.insets.left)&65535));return complete(windows.has(hwnd)?hwnd:null);
   }catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(raw);throw error;}
  }
+ // Family Tree window chrome (inside the 4-pixel frame): caption 0..18, client from 19 to 16 pixels before the
+ // right and bottom edges, the vertical and horizontal window scroll bars and the size grip in that corner.
+ function treeFrame(hwnd,w){
+  const doc=container.ownerDocument,view=doc.defaultView,box=(parent,css,tag='div')=>{const n=doc.createElement(tag);Object.assign(n.style,{position:'absolute',boxSizing:'border-box',...css});parent.appendChild(n);return n;};
+  const raised={background:'ButtonFace',borderStyle:'solid',borderWidth:'1px',borderColor:'ButtonHighlight ButtonShadow ButtonShadow ButtonHighlight',padding:'0',font:'9px Tahoma, sans-serif',lineHeight:'12px'};
+  Object.assign(w.element.style,{boxSizing:'border-box',borderStyle:'solid',borderWidth:'4px',borderColor:'ButtonHighlight ButtonShadow ButtonShadow ButtonHighlight',background:'ButtonFace',overflow:'hidden',zIndex:'100'});w.element.setAttribute('role','group');w.element.setAttribute('aria-label',w.title);
+  const caption=box(w.element,{left:'0',top:'0',right:'0',height:'18px',display:'flex',alignItems:'center',background:'ActiveCaption',color:'CaptionText',font:'bold 11px Tahoma, sans-serif',paddingLeft:'3px',userSelect:'none',touchAction:'none'}),label=doc.createElement('span');label.textContent=w.title;label.style.flex='1';caption.appendChild(label);w.caption=label;
+  for(const [name,command,face]of[['Minimize',0xf020,'_'],['Maximize',0xf030,'[]'],['Close',0xf060,'x']]){const button=doc.createElement('button');button.type='button';button.tabIndex=-1;button.setAttribute('aria-label',name);button.textContent=face;Object.assign(button.style,{...raised,width:'16px',height:'14px',marginLeft:name==='Close'?'2px':'0',marginRight:name==='Close'?'2px':'0'});button.addEventListener('pointerdown',e=>e.stopPropagation());button.addEventListener('click',()=>{if(windows.has(hwnd))send(hwnd,0x112,command,0);});caption.appendChild(button);}
+  w.client=box(w.element,{left:'0',top:'19px',right:'16px',bottom:'16px',overflow:'hidden',background:'Window'});
+  // Dragging the caption moves the window (WM_MOVE); dragging the grip resizes it (WM_SIZE, then an erased paint).
+  const windowRect=()=>{const raw=memory.registerStackStorage(new Uint8Array(16));try{windowPlatform.hostServices.getWindowRect(hwnd,raw);const d=new DataView(raw.buffer,raw.byteOffset,16);return{left:d.getInt32(0,true),top:d.getInt32(4,true),right:d.getInt32(8,true),bottom:d.getInt32(12,true)};}finally{memory.releaseStackStorage(raw);}};
+  const scale=()=>{const r=w.element.getBoundingClientRect(),n=windowRect();return r.width?(n.right-n.left)/r.width:1;};
+  const fixed=()=>windowPlatform.hostServices.isIconic(hwnd)||windowPlatform.hostServices.isZoomed(hwnd);
+  function drag(handle,apply){handle.addEventListener('pointerdown',e=>{if(e.button!==0||!windows.has(hwnd)||fixed())return;e.preventDefault();handle.setPointerCapture(e.pointerId);const s=scale(),start={x:e.clientX,y:e.clientY},r=windowRect();
+   const move=m=>{if(windows.has(hwnd)&&!fixed())apply(r,Math.round((m.clientX-start.x)*s),Math.round((m.clientY-start.y)*s));},end=()=>{handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',end);handle.removeEventListener('pointercancel',end);};
+   handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',end);});}
+  drag(caption,(r,dx,dy)=>{windowPlatform.hostServices.setWindowPos(hwnd,0,r.left+dx,r.top+dy,0,0,0x15);send(hwnd,3,0,(((r.top+dy+w.insets.top)&65535)<<16)|((r.left+dx+w.insets.left)&65535));});
+  const grip=box(w.element,{right:'0',bottom:'0',width:'16px',height:'16px',cursor:'nwse-resize',touchAction:'none'});
+  drag(grip,(r,dx,dy)=>{const width=Math.max(112,r.right-r.left+dx),height=Math.max(80,r.bottom-r.top+dy);windowPlatform.hostServices.setWindowPos(hwnd,0,0,0,width,height,0x16);
+   send(hwnd,5,0,(((height-w.insets.top-w.insets.bottom)&65535)<<16)|((width-w.insets.left-w.insets.right)&65535));windowPlatform.invalidate(hwnd);windowPlatform.hostServices.updateWindow(hwnd);});
+  w.bars=[0,1].map(bar=>{
+   const node=box(w.element,bar?{right:'0',top:'19px',width:'16px',bottom:'16px',background:'Scrollbar'}:{left:'0',bottom:'0',height:'16px',right:'16px',background:'Scrollbar'}),state={min:0,max:100,page:0,pos:0,offset:0,node};
+   node.setAttribute('role','scrollbar');node.setAttribute('aria-orientation',bar?'vertical':'horizontal');node.dataset.nativeScrollbar=bar?'vertical':'horizontal';
+   const arrow=(face,code,css)=>{const b=box(node,{...raised,...css,width:'16px',height:'16px',textAlign:'center'},'button');b.type='button';b.tabIndex=-1;b.textContent=face;b.dataset.nativeScrollCode=String(code);return b;};
+   state.less=arrow(bar?'▲':'◀',0,{left:'0',top:'0'});state.more=arrow(bar?'▼':'▶',1,bar?{left:'0',bottom:'0'}:{right:'0',top:'0'});
+   state.thumb=box(node,{...raised,[bar?'left':'top']:'0',[bar?'width':'height']:'16px'});state.thumb.dataset.nativeScrollThumb='true';
+   const message=bar?0x115:0x114,fire=(code,pos=0)=>{if(windows.has(hwnd))send(hwnd,message,((pos&65535)<<16)|(code&65535),0);};
+   // An arrow repeats while held (after 400 ms, every 50 ms); every action ends with SB_ENDSCROLL.
+   for(const b of [state.less,state.more]){const code=Number(b.dataset.nativeScrollCode);b.addEventListener('pointerdown',e=>{if(e.button!==0||state.disabled)return;e.preventDefault();b.setPointerCapture(e.pointerId);fire(code);let timer=view.setTimeout(function repeat(){fire(code);timer=view.setTimeout(repeat,50);},400);const end=()=>{view.clearTimeout(timer);b.removeEventListener('pointerup',end);b.removeEventListener('pointercancel',end);fire(8);};b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);});}
+   node.addEventListener('pointerdown',e=>{if(e.button!==0||state.disabled||e.target!==node)return;e.preventDefault();const t=state.thumb.getBoundingClientRect();fire((bar?e.clientY<t.top:e.clientX<t.left)?2:3);fire(8);});
+   state.thumb.addEventListener('pointerdown',e=>{if(e.button!==0||state.disabled)return;e.preventDefault();e.stopPropagation();state.thumb.setPointerCapture(e.pointerId);const s=scale(),start=bar?e.clientY:e.clientX,from=state.offset;let pos=state.pos;
+    const move=m=>{const g=geometry(state,bar,hwnd),at=Math.min(g.room,Math.max(0,from+Math.round(((bar?m.clientY:m.clientX)-start)*s)));pos=g.room?state.min+Math.round(at*(g.range-state.page)/g.room):state.min;fire(5,pos);};
+    const end=()=>{state.thumb.removeEventListener('pointermove',move);state.thumb.removeEventListener('pointerup',end);state.thumb.removeEventListener('pointercancel',end);fire(4,pos);fire(8);};
+    state.thumb.addEventListener('pointermove',move);state.thumb.addEventListener('pointerup',end);state.thumb.addEventListener('pointercancel',end);});
+   return state;
+  });
+ }
+ // Thumb length and travel: the track between the two 16-pixel arrows, the thumb at least 8 pixels long.
+ function geometry(state,bar,hwnd){const c={};windowPlatform.hostServices.getClientRect(hwnd,c);const track=Math.max(0,(bar?c.bottom:c.right)-32),range=state.max-state.min+1,length=range>state.page&&state.page>0?Math.max(8,Math.trunc(track*state.page/range)):track,room=Math.max(0,track-length);return{track,range,length,room};}
+ function renderBar(hwnd,bar){
+  const w=windows.get(hwnd),state=w.bars[bar],g=geometry(state,bar,hwnd);state.disabled=g.range<=state.page||state.max<=state.min;
+  state.offset=state.disabled||g.range-state.page<=0?0:Math.trunc(g.room*(state.pos-state.min)/(g.range-state.page));
+  Object.assign(state.thumb.style,{display:state.disabled?'none':'',[bar?'top':'left']:`${16+state.offset}px`,[bar?'height':'width']:`${g.length}px`});
+  for(const b of [state.less,state.more])b.disabled=state.disabled;
+  state.node.setAttribute('aria-valuemin',String(state.min));state.node.setAttribute('aria-valuemax',String(state.max));state.node.setAttribute('aria-valuenow',String(state.pos));state.node.setAttribute('aria-disabled',String(state.disabled));
+ }
+ // SetScrollInfo/SetScrollPos on SB_HORZ (0) or SB_VERT (1): the page fits the range and the position the last page.
+ function scrollBar(hwnd,bar){const w=windows.get(hwnd);if(!w?.tree||(bar!==0&&bar!==1))fail('the Family Tree window scroll bars');return w.bars[bar];}
+ function clampScroll(state){state.page=Math.max(0,Math.min(state.page,state.max-state.min+1));state.pos=Math.max(state.min,Math.min(state.pos,state.max-Math.max(state.page-1,0)));}
+ function setScrollInfo(hwnd,bar,raw,redraw){
+  const state=scrollBar(hwnd,bar),b=memory.bytes(raw,0,0x1c),d=new DataView(b.buffer,b.byteOffset,0x1c),mask=d.getUint32(4,true);if(d.getUint32(0,true)!==0x1c||(mask&~0x1f))fail('SCROLLINFO with SIF_ALL and SIF_DISABLENOSCROLL bits');
+  if(mask&1){state.min=d.getInt32(8,true);state.max=d.getInt32(12,true);}if(mask&2)state.page=d.getUint32(16,true);if(mask&4)state.pos=d.getInt32(20,true);clampScroll(state);if(redraw)renderBar(hwnd,bar);return state.pos;
+ }
+ function setScrollPos(hwnd,bar,pos,redraw){const state=scrollBar(hwnd,bar),old=state.pos;state.pos=pos|0;clampScroll(state);if(redraw)renderBar(hwnd,bar);return old;}
+ // ScrollWindowEx(hwnd, dx, dy, NULL, clip, NULL, NULL, SW_INVALIDATE): the client pixels inside clip move by
+ // (dx, dy); the uncovered pixels keep their old contents until the queued WM_PAINT, which does not erase.
+ function scrollWindowEx(hwnd,dx,dy,scroll,clip,region,update,flags){
+  const w=windows.get(hwnd);if(!w?.tree||!w.canvas||!nil(scroll)||!nil(region)||!nil(update)||flags!==2||!Number.isInteger(dx)||!Number.isInteger(dy))fail('Family Tree ScrollWindowEx with a clip rectangle and SW_INVALIDATE');
+  const b=memory.bytes(clip,0,16),d=new DataView(b.buffer,b.byteOffset,16),left=Math.max(0,d.getInt32(0,true)),top=Math.max(0,d.getInt32(4,true)),right=Math.min(w.canvas.width,d.getInt32(8,true)),bottom=Math.min(w.canvas.height,d.getInt32(12,true));
+  if(right>left&&bottom>top&&Math.abs(dx)<right-left&&Math.abs(dy)<bottom-top){const context=w.canvas.getContext('2d'),image=context.getImageData(left,top,right-left,bottom-top);context.putImageData(image,left+dx,top+dy,Math.max(0,-dx),Math.max(0,-dy),right-left-Math.abs(dx),bottom-top-Math.abs(dy));presenter?.invalidate(w.canvas);}
+  windowPlatform.invalidate(hwnd);if(!w.paintQueued){w.paintQueued=true;container.ownerDocument.defaultView.setTimeout(()=>{w.paintQueued=false;if(windows.has(hwnd))windowPlatform.hostServices.updateWindow(hwnd);},0);}
+  return 2; //SIMPLEREGION
+ }
+ function setForegroundWindow(hwnd){if(!windows.get(hwnd)?.tree)fail('the Family Tree window for SetForegroundWindow');return windowPlatform.hostServices.bringWindowToTop(hwnd);}
  function defWindowProcA(hwnd,message,wParam,lParam){
   const w=windows.get(hwnd);if(!w)fail('live default-procedure owner');if(message===0x81)return 1;
   if(message===0x83){if(wParam!==0)fail('initial NCCALCSIZE RECT');const b=memory.bytes(lParam,0,16),d=new DataView(b.buffer,b.byteOffset,16);for(const [i,amount]of [[0,w.insets.left],[1,w.insets.top],[2,-w.insets.right],[3,-w.insets.bottom]])d.setInt32(i*4,d.getInt32(i*4,true)+amount,true);return 0;}
@@ -65,12 +141,14 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
  }
  function beginPaint(hwnd,raw){
   const w=windows.get(hwnd);if(!w?.canvas||!surface?.hostServices?.getDC||nativeRuntimeMemoryFor(raw)!==memory||memory.bytes(raw).length<64||paints.has(memory.token(raw)))fail('live window surface and distinct shared PAINTSTRUCT');
-  const dc=surface.hostServices.getDC(hwnd);memory.bytes(raw,0,64).fill(0);memory.writePointer(raw,0,dc);windowPlatform.hostServices.getClientRect(hwnd,memory.bytes(raw,8,16));paints.set(memory.token(raw),{hwnd,dc});send(hwnd,20,dc,0);return dc;
+  const dc=surface.hostServices.getDC(hwnd);memory.bytes(raw,0,64).fill(0);memory.writePointer(raw,0,dc);windowPlatform.hostServices.getClientRect(hwnd,memory.bytes(raw,8,16));paints.set(memory.token(raw),{hwnd,dc});
+  if(!w.tree)send(hwnd,20,dc,0);else if(w.erase){w.erase=false;if(send(hwnd,20,dc,0)===0)new DataView(memory.bytes(raw,4,4).buffer,memory.bytes(raw,4,4).byteOffset,4).setInt32(0,1,true);} //fErase
+  return dc;
  }
  function endPaint(hwnd,raw){const paint=paints.get(memory.token(raw));if(!paint||paint.hwnd!==hwnd)fail('matching paint owner');surface.hostServices.releaseDC(hwnd,paint.dc);paints.delete(memory.token(raw));return true;}
  function systemParametersInfoA(action,parameter,output,flags){if(action!==48||parameter!==0||flags!==0)fail('SPI_GETWORKAREA');const owner=nativeRuntimeMemoryFor(output);if(owner&&owner!==memory)fail('shared RECT owner');const r=sync(viewport),b=owner?memory.bytes(output,0,16):output;if(!(b instanceof Uint8Array)||b.length<16)fail('bounded RECT output');const values=['left','top','right','bottom'].map(key=>r[key]);if(values.some(n=>!Number.isInteger(n)||n<-2147483648||n>2147483647)||values[2]<=values[0]||values[3]<=values[1])fail('positive signed work area');const d=new DataView(b.buffer,b.byteOffset,16);values.forEach((value,i)=>d.setInt32(i*4,value,true));return true;}
  function setWindowLongA(hwnd,index,value){const w=windows.get(hwnd);if(!w)return 0;if(index!==-21||!Number.isInteger(value))fail('GWL_USERDATA DWORD');const old=w.userData;w.userData=value|0;return old;}
  function setWindowTextA(hwnd,text){if(!windows.has(hwnd))return false;return Boolean(send(hwnd,12,0,text));}
  function getSystemMetrics(index){const value={4:24,15:22,32:2,33:2}[index];if(value===undefined)fail('implemented contained-window metric');return value;}
- return{hostServices:{beginPaint,endPaint,getSystemMetrics,registerClassA,unregisterClassA,createWindowExA,destroyWindow,defWindowProcA,setWindowLongA,setWindowTextA,systemParametersInfoA,getForegroundWindow:()=>{const active=container.ownerDocument.activeElement;for(const [hwnd,w]of windows)if(w.element===active||w.element.contains?.(active))return hwnd;return null;},isWindow:hwnd=>windows.has(hwnd)},sendMessage:send,windowElement:hwnd=>windows.get(hwnd)?.element??null,clientElement:hwnd=>windows.get(hwnd)?.client??null,canvas:hwnd=>windows.get(hwnd)?.canvas??null,diagnostics:()=>({classes:[...classes.values()].reduce((n,v)=>n+v.size,0),windows:windows.size})};
+ return{hostServices:{beginPaint,endPaint,getSystemMetrics,registerClassA,unregisterClassA,createWindowExA,destroyWindow,defWindowProcA,setWindowLongA,setWindowTextA,systemParametersInfoA,setScrollInfo,setScrollPos,scrollWindowEx,setForegroundWindow,getForegroundWindow:()=>{const active=container.ownerDocument.activeElement;for(const [hwnd,w]of windows)if(w.element===active||w.element.contains?.(active))return hwnd;return null;},isWindow:hwnd=>windows.has(hwnd)},sendMessage:send,windowElement:hwnd=>windows.get(hwnd)?.element??null,clientElement:hwnd=>windows.get(hwnd)?.client??null,canvas:hwnd=>windows.get(hwnd)?.canvas??null,diagnostics:()=>({classes:[...classes.values()].reduce((n,v)=>n+v.size,0),windows:windows.size})};
 }

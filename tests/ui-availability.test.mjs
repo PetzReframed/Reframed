@@ -32,11 +32,11 @@ test('native command click and accelerator share the same policy, unrelated mess
 test('enabled command dispatches original ID and native-disabled command cannot dispatch',()=>{
  const f=menu();f.root.children[0].listeners.click();const panel=f.root.children.at(-1),disabled=panel.children.find(x=>x.textContent==='Native disabled');disabled.listeners.click();assert.equal(f.sent.length,1);panel.children.find(x=>x.textContent==='Exit').listeners.click();assert.equal(f.sent.at(-1)[1],0x111);assert.equal(f.sent.at(-1)[2],20003);f.binding.dispose();assert.equal(f.root.children.length,0);
 });
-// Run lives in an overlay inside the game frame; the page has no title or Import pet button.
+// Run lives in an overlay inside the game frame, which is the page's first child; the page has no title or Import pet button.
 test('page restrictions guard public toolbar methods before audio or file I/O',async()=>{
  const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:{hidden:['toolbar.import_pet'],disabled:['toolbar.start','toolbar.save_pets','toolbar.close_game']}}),controls=buttons(root);
- assert.deepEqual(controls.map(x=>x.textContent),['Save pets','Close game','Back up','Restore','Copy error report','Run']);assert.equal(controls.find(x=>x.textContent==='Copy error report').parentElement.hidden,true);assert.equal(root.children[0].children.some(x=>x.tag==='h1'),false);
- const run=controls.find(x=>x.textContent==='Run');assert.equal(run.disabled,true);assert.equal(run.hidden,false);assert.equal(run.parentElement.style.position,'absolute');assert.equal(run.parentElement.style.display,'flex');
+ assert.deepEqual(controls.map(x=>x.textContent),['Run','Save pets','Close game','Back up','Restore','Copy error report']);assert.equal(controls.find(x=>x.textContent==='Copy error report').parentElement.hidden,true);assert.equal(root.children[0].children.some(x=>x.tag==='h1'),false);
+ const run=controls.find(x=>x.textContent==='Run');assert.equal(run.disabled,true);assert.equal(run.hidden,false);assert.equal(run.parentElement.style.position,'absolute');assert.equal(run.parentElement.style.display,'flex');assert.equal(root.children[0].children[0],run.parentElement.parentElement,'the game area comes first, the page controls below it');
  await session.start();await session.importPet({arrayBuffer(){assert.fail('restricted file read');}});await session.savePets();assert.equal(await session.close(),false);assert.equal(session.snapshot().phase,'idle');
 });
 test('Back up and Restore follow toolbar.back_up, toolbar.restore and toolbar; both are available before Run',()=>{

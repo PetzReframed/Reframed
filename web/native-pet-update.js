@@ -6,8 +6,9 @@ import {createNativePetCarryBaby} from './native-pet-carry-baby.js';
 import { createNativePetting } from "./native-petting.js";
 import { createNativePettingCleanup } from "./native-petting-cleanup.js";
 import { createNativePetState } from "./native-pet-state.js";
-import { createNativeReferenceLink } from "./native-reference-link.js";
+import { createNativeReferenceLink, constructNativeSpriteReference } from "./native-reference-link.js";
 import { createNativePetLifecycle } from "./native-pet-lifecycle.js";
+import { createNativePetLifecycleServices } from './native-pet-lifecycle-services.js';
 import { createNativePetEmotions } from "./native-pet-emotions.js";
 import { nativePetzInfoTraits } from './native-petz-info-storage.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
@@ -43,6 +44,42 @@ import { castNativePetUpdateAttachment } from './native-pet-startup-world-refere
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {createNativeEdibleToyClicks} from './native-edible-toy-clicks.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {createNativeSpriteDirt} from './native-sprite-dirt.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeGoalTokens} from './native-petting-cleanup.js';
+import {createNativePetGoalNotification} from './native-pet-goal-notification.js';
+import {createNativeGoalInsertion} from './native-goal-insertion.js';
+
+// queuePetUpdateCarryGoal's default, RunUpdate 4d3060..4d315b: GetDependentID 4d32a0
+// (+4900), the roster lookup 4d32b0 (66a860 rows of 66a85c by word +3694, null when
+// absent), the reference 4d3f80 to it built first, then Empty (4eace0, 66acf8);
+// GoalToken 51a460(10, 99, Empty, dependent, 1, -1, -1) at RunUpdate frame +1c
+// (RET 34 consumes both references), GoalManager +10 (AddGoal 51b7c0) and the
+// token's inline destruction. The two references are the outgoing argument area.
+function* queueNativePetUpdateCarryGoalTask(actor,world,frame){
+ const fail=name=>{throw new Error(`Native pet update carry goal requires ${name}.`);};
+ const {heap,views}=frame,word=(owner,offset)=>{const b=heap.bytes(owner,offset,2);return b[0]|b[1]<<8;},id=word(actor,0x4900),count=world.global66a860;
+ let dependent=null;
+ if(!Number.isInteger(count))fail('roster count 66a860');
+ if(count>0){const backing=world.global66a85c;if(backing===undefined)fail('roster 66a85c');for(let i=0;i<count;i++){const candidate=heap.readPointer(backing,i*4);if(word(candidate,0x3694)===id){dependent=candidate;break;}}}
+ const links=createNativeReferenceLink(world),notifications=createNativePetGoalNotification(world),raw=heap.registerStackStorage(new Uint8Array(0x20)),outgoing=createNativeHeapRecordViews(heap,raw);
+ for(let n=0;n<0x20;n+=4)outgoing.pointers.add(n);
+ const token=notifications.projectGoal(views,0x1c),second=constructNativeSpriteReference(outgoing.record(0x10,16));
+ let first=null,owned=[second],goal=null;
+ try{
+  links.assign(second,dependent);
+  const empty=('global66acf8' in world)?world.global66acf8:(typeof world.getNativeNullSprite==='function'?world.getNativeNullSprite():fail('getNativeNullSprite'));
+  first=constructNativeSpriteReference(outgoing.record(0,16));owned=[first,second];links.assign(first,empty);
+  owned=[]; //the constructor owns (and on unwind destroys) both arguments
+  createNativeGoalTokens(actor,world).constructParameterizedGoal(token,10,99,first,second,1,-1,-1);goal=token;
+  const manager=actor.execution.field3d50,table=manager.field0;
+  if(table?.address===0x5bf1ec)yield* createNativeGoalInsertion(actor,world).addGoalTask(manager,token);
+  else if(typeof world.invokeNativePetUpdateCarryGoalManagerVirtual==='function')yield* resolveNativeTaskResultTask(world.invokeNativePetUpdateCarryGoalManagerVirtual(actor,manager,table,0x10,token));
+  else fail('invokeNativePetUpdateCarryGoalManagerVirtual');
+  notifications.destroyGoal(token);goal=null;
+  heap.releaseStackStorage(raw);
+ }catch(error){if(Number.isInteger(error?.nativeCode)){if(goal)notifications.destroyGoal(goal);for(const ref of owned)links.destroy(ref,0);heap.releaseStackStorage(raw);}throw error;}
+}
 
 // PetSprite::RunUpdate [4d2d90,4d3294). Native receiver is pet+3430;
 // this API accepts the owning actor and keeps all offsets relative to that actor.
@@ -56,9 +93,8 @@ import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 // isPetUpdateNoticeQueued -> global6587d0; queuePetUpdateNotice(record) ->406280
 // on global6587e0; postPetUpdateMessage(hwnd,msg,wparam,lparam) -> PostMessageA.
 // getMyAdoptedPetIndex(1) is +8fc. getScriptCallbackGlobals returns live shell.
-// queuePetUpdateCarryGoal(dependentID) owns [4d3060,4d315b): roster lookup,
-// by-value references, GoalToken(10,99,...,1,-1,-1), AddGoal and destruction.
-// It is a real subsystem boundary, not an invented successful goal insertion.
+// queuePetUpdateCarryGoal(dependentID), when supplied, replaces the default
+// [4d3060,4d315b) above (queueNativePetUpdateCarryGoalTask, shared actors only).
 //
 // field4930 and linked actor.execution.field3b7c are live reference records;
 // field3d00 is represented only by actor.stateMachine, not a duplicate snapshot.
@@ -86,11 +122,15 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
   const call = (name, ...args) => {
     if(world[name]===undefined&&['isPetUpdateNoticeQueued','queuePetUpdateNotice','postPetUpdateMessage'].includes(name))return createNativePetNotices(world).hostServices[name](actor,...args);
     if (typeof world?.[name] !== "function") {
+      // 4d2ec0/4d2ee9 call the pet's own v+8fc (GetMyAdoptedPetIndex 57e3b0) with 1, as lifecycle does.
+      if(name==='getMyAdoptedPetIndex'&&world[name]===undefined&&nativeRuntimeMemoryFor(actor))return createNativePetLifecycleServices(world).hostServices.getMyAdoptedPetIndex(actor,...args);
       // Held-sprite +18c is AlpoSprite::GetAdjValue (4206c0) for pets, toys, props and the
       // brush alike; social objects reads the live adjective DWORD and keeps unknown classes explicit.
       if(name==='getPetUpdateTargetAdjective'&&args[0]?.execution)return createNativePetSocialObjects(world).actorVirtual(args[0],args[0].execution.field0,0x18c,args[1]);
       // A carried Milk Bottle, Bone, Stick, Tug Toy or Auto-Rolling Ball is ToySprite3D: its +2f0 is AlignToPet 4ecc30 (call 4d326e).
       if(name==='updatePetCarriedSprite'&&['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(args[0]?.execution?.field0)))return createNativeEdibleToyClicks(world,createNativeToyUpdateVirtuals(world)).alignToPet(args[0],actor,...args.slice(1));
+      // Sprite_Dirt (5aeec0) is adjective 0 = 6 (Init 499fe4) and 5 = 100 (Init3D 4ec391) with the same +2f0; its own slots use its dispatcher.
+      if(name==='updatePetCarriedSprite'&&nativeStarterToyKind(args[0]?.execution?.field0)==='dirt')return createNativeEdibleToyClicks(world,(sprite,_table,slot,...rest)=>createNativeSpriteDirt(world).virtual(sprite,slot,...rest)).alignToPet(args[0],actor,...args.slice(1));
       fail(name);
     }
     const result = world[name](actor, ...args);
@@ -195,7 +235,8 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
       state().field4928 = (state().field4928 - 1) | 0;
       if (state().field4928 === 0 && boolean(virtual("carryBaby", () => createNativePetCarryBaby(world).carry(actor)), "carry baby")) {
         const id = signed(state().field4900, "dependent id");
-        call("queuePetUpdateCarryGoal", (id << 16) >> 16);
+        if (world.queuePetUpdateCarryGoal === undefined && frame) yield* queueNativePetUpdateCarryGoalTask(actor, world, frame);
+        else call("queuePetUpdateCarryGoal", (id << 16) >> 16);
       }
       return;
     }

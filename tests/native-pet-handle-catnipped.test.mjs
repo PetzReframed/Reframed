@@ -65,3 +65,12 @@ test('StatePerformLocomote 525eac: a nonzero attitude-38 state and a 50% roll ca
   else{assert.deepEqual(f.events,[[0x2ec],['attitude'],['catnip',0x2a8,5,-1]]);assert.equal(f.s.field3dc0,0x12f);}
  }
 });
+test('a native fault inside GoalToken 51a460 leaves the arguments to the constructor (RET 0x34) and unwinds once',()=>{
+ for(const fault of [3,4,5,6]){
+  const f=fixture(64),error=Object.assign(Error('native link'),{nativeCode:3}),empty=f.world.global66acf8,resolve=f.world.resolveReferenceLinkHead;let calls=0;
+  f.world.resolveReferenceLinkHead=(...args)=>{if(++calls===fault)throw error;return resolve(...args);};
+  assert.throws(()=>f.run(0),e=>e===error,String(fault));
+  assert.equal(calls,fault);assert.deepEqual(f.goals,[]);assert.equal(f.h.stackDiagnostics().frames,0);
+  assert.equal(empty.head.field4,empty.head);assert.equal(empty.head.field8,empty.head);
+ }
+});

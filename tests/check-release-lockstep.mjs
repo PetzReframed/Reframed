@@ -19,14 +19,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {register} from 'node:module';
 import {spawnSync} from 'node:child_process';
-import {readFileSync,existsSync,statSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
+import {fixturePetPath,fixturePetBytes,fixturePetSavedStat} from './native-fixture-pets.js';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 
 const repo=new URL('..',import.meta.url),root=fileURLToPath(repo);
 const releaseDir=process.env.PETZ_RELEASE_WEB;
 const updates=Number(process.env.PETZ_LOCKSTEP_UPDATES??300),stepMs=100;
-const game=process.env.PETZ_GAME_DIR??'D:/Others/Petz 5',python=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;
+const python=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;
 const primaryName='Pouncer',companionName='Jeep',companionBreed='Siamese';
 
 if(releaseDir)register('./release-lockstep-loader.mjs',import.meta.url,{data:{web:new URL('web/',repo).href,release:pathToFileURL(releaseDir.replace(/[\\/]*$/,'/')).href}});
@@ -68,12 +69,11 @@ function createLockstep(){
 const hashBytes=bytes=>createHash('sha1').update(bytes).digest('hex').slice(0,16);
 async function observe(context,tag,m,source,arrive,summary){
  const allocations=[];
- const original=new Uint8Array(readFileSync(`${game}/Adopted Petz/${primaryName}.pet`)),stat=statSync(`${game}/Adopted Petz/${primaryName}.pet`);
- const companionStat=statSync(`${game}/Adopted Petz/${companionName}.pet`);
- const companion={name:companionName,bytes:new Uint8Array(readFileSync(`${game}/Adopted Petz/${companionName}.pet`)),definitionPath:'\\Resource\\Catz\\Siamese.cat',stat:{mtime:Math.floor(companionStat.mtimeMs/1000),ctime:Math.floor(companionStat.ctimeMs/1000)}};
+ const original=fixturePetBytes(primaryName);
+ const companion={name:companionName,bytes:fixturePetBytes(companionName),definitionPath:'\\Resource\\Catz\\Siamese.cat',stat:fixturePetSavedStat(companionName)};
  const audio=m.audio.createAdoptionAudioFixture(m.audio.createAdoptionTestAudioContext(),source.sounds);
  const writes=[];
- await m.saved.runNativeSavedPetWorldFixture({source,petName:primaryName,savedBytes:original,savedStat:{mtime:Math.floor(stat.mtimeMs/1000),ctime:Math.floor(stat.ctimeMs/1000)},audio,assert,digest:b=>createHash('sha256').update(b).digest('hex'),writable:true,inspectSavedBytes:null,tickCount:1,familyMode:2,
+ await m.saved.runNativeSavedPetWorldFixture({source,petName:primaryName,savedBytes:original,savedStat:fixturePetSavedStat(primaryName),audio,assert,digest:b=>createHash('sha256').update(b).digest('hex'),writable:true,inspectSavedBytes:null,tickCount:1,familyMode:2,
   launchDay:{currentMilliseconds:new Date(2026,9,26,12).getTime(),previousMilliseconds:new Date(2026,9,25,12).getTime()},companion,observeAllocation:raw=>allocations.push(raw),
   afterLiveTicks:async owners=>{
    const{world,heap,shell,filesystem,actor:father,companionActor:mother}=owners,info=mother.execution.field4b64;
@@ -111,7 +111,7 @@ async function observe(context,tag,m,source,arrive,summary){
 
 test('release lockstep: checked source and release build agree update by update',async context=>{
  if(!releaseDir){context.skip('PETZ_RELEASE_WEB names the release build to compare');return;}
- if(!existsSync(python)||!existsSync(`${root}/assets/source/manifest.json`)||!existsSync(`${game}/Adopted Petz/${primaryName}.pet`)){context.skip('Imported originals, saved test pets and project Python required');return;}
+ if(!existsSync(python)||!existsSync(`${root}/assets/source/manifest.json`)||!existsSync(fixturePetPath(primaryName))){context.skip('Imported originals, saved test pets and project Python required');return;}
  const result=spawnSync(python,['-c',`import json;from tests.native_saved_pet_world_inputs import payload;print(json.dumps(payload(companion=${JSON.stringify(companionBreed)})))`],{cwd:root,encoding:'utf8',maxBuffer:1024*1024*1024});assert.equal(result.status,0,result.stderr);
  const [checked,release]=[await modules(''),await modules('?release')];
  const arrive=createLockstep(),summaries={'':{times:[]},'?release':{times:[]}};

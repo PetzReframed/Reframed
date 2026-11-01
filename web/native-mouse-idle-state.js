@@ -59,7 +59,7 @@ export function createNativeMouseIdleState(world){
   }
   if(slot===0x34&&isNativeAlpoDrawPointTable(t)){const p=createNativeFramePointVirtuals(world).invoke(a,t,slot);args[0].field0=p.x;args[0].field4=p.y;return args[0];}
   if(slot===0x38&&isNativeAlpoDrawPointTable(t))return createNativeAlpoDrawPoint(a,world).setDrawPoint(...args);
-  if((isNativeFamilyRoomAreaTable(t)||(isNativeNurseryAreaTable(t)||isNativeSceneAreaTable(t)))&&slot===0xd0)return createNativeMouseTarget(world).hosts();
+  if((isNativeFamilyRoomAreaTable(t)||(isNativeNurseryAreaTable(t)||isNativeSceneAreaTable(t))||isNativeEditorAreaTable(t))&&slot===0xd0)return createNativeMouseTarget(world).hosts(); //Editor +d0: Area::GetLairList 4ad550
   // Editor+e4 imports false4b2670; +e8 is1000b420: live vector count!=0.
   if(isNativeEditorAreaTable(t)){if(slot===0xe4)return 0;if(slot===0xe8){const h=nativeRuntimeMemoryFor(a),b=h.bytes(a,0xd04,4);return Number(new DataView(b.buffer,b.byteOffset,4).getInt32(0,true)!==0);}}
   // Family Room.env+e4 imports false4b2670; +e8 is its true100034e0.

@@ -55,6 +55,7 @@ import {createNativeGoalNaughtyExecution} from './native-goal-naughty-execution.
 import {createNativePlanMaltoScript} from './native-plan-malto-script.js';
 import {createNativeGoalGroomOther} from './native-goal-groom-other.js';
 import {createNativePlanCursorAffection} from './native-plan-cursor-affection.js';
+import {createNativePlanWantAttention} from './native-plan-want-attention.js';
 import {createNativePlanBatEyes} from './native-plan-bat-eyes.js';
 import {createNativePlanInBasket} from './native-plan-in-basket.js';
 import {createNativePlanEmotional} from './native-plan-emotional.js';
@@ -676,6 +677,7 @@ export function createNativePetGoalDispatch(world) {
     if(address(descriptor.field0)===0x5bede8)return yield* executePlanTask(createNativePlanNaughtyMetascript(world),owner,plan);
     if(address(descriptor.field0)===0x5bed68)return yield* executePlanTask(createNativePlanMaltoScript(world),owner,plan);
     if(address(descriptor.field0)===0x5bec08)return yield* executePlanTask(createNativePlanCursorAffection(world),owner,plan);
+    if(address(descriptor.field0)===0x5bec38)return yield* executePlanTask(createNativePlanWantAttention(world),owner,plan); //PlanWantAttention 56d4f0
     if(address(descriptor.field0)===0x5bebe8)return yield* executePlanTask(createNativePlanBatEyes(world),owner,plan);
     if(address(descriptor.field0)===0x5becc8)return yield* executePlanTask(createNativePlanInBasket(world),owner,plan);
     if(address(descriptor.field0)===0x5bea98)return yield* executePlanTask(createNativePlanEmotional(world),owner,plan);

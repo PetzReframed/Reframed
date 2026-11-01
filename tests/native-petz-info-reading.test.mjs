@@ -1,4 +1,5 @@
 import {inspectPetAssociations} from '../../Petz5OnlineEditor/web/pet-save.js';
+import {fixturePetPath} from './native-fixture-pets.js';
 import {createNativePetzInfoWriting} from '../web/native-petz-info-writing.js';
 import {createNativePetSaveWriting} from '../web/native-pet-save-writing.js';
 import {createNativePetSaveOutput,nativePetSaveOutputHostServices} from '../web/native-pet-save-output.js';
@@ -13,8 +14,9 @@ import {createNativeLoadInfoReading} from '../web/native-load-info-reading.js';
 import {createNativeLnzSaveStreamPlatform} from '../web/native-lnz-save-stream-platform.js';
 import {createNativePetzInfoReading} from '../web/native-petz-info-reading.js';
 function fixture(bytes){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,...nativePetSaveInputHostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(0xa5),global66aa28:0xacb0003,global66a598:null,global66a59c:0};const info=constructNativePetzInfo(world.allocateNativePetConstruction(0x5bc88),world);Object.assign(world,createNativeLnzSaveStreamPlatform(world).hostServices);const stream=createNativePetSaveInput(bytes),header=world.allocateNativePetConstruction(0x430);createNativeLoadInfoReading(world).read(header,stream);return{heap,world,info,stream,header,api:createNativePetzInfoReading(world)};}
-const ORIGINAL_SHA='44782e206163b056acf67a2208f2244b37f32abc0dbcc1a910df741aa06fd961';
-const original=()=>{const bytes=new Uint8Array(fs.readFileSync((process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Adopted Petz/Pouncer.pet'));assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),ORIGINAL_SHA,'identified read-only original fixture');return bytes;};
+// Pin 2026-11-01 (local/fixture-pets/2026-11-01/Pouncer.pet, re-saved by the original at 00:59:48); was 44782e2… before that re-save.
+const ORIGINAL_SHA='1b76f91feab36c52fb0dbe0e26184c20f4074c34d1f51e15acd3c2fdd6fe2b5f';
+const original=()=>{const bytes=new Uint8Array(fs.readFileSync(fixturePetPath('Pouncer')));assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),ORIGINAL_SHA,'identified read-only original fixture');return bytes;};
 // Independent editor inspector validates both checksums and parses appearance,
 // descriptors and association vectors. This byte cursor parses the remaining
 // history/genome/identity framing without invoking any native reader or writer.
@@ -33,7 +35,9 @@ function expectedLayout(bytes){
  return{prefixEnd,historyStart,historyEnd,historyCount,historyTypes,genomeEnd,genomeCounts,attitudesStart:inspected.behavior.offset,attitudesEnd:inspected.behavior.endOffset,relationshipsEnd:inspected.associations.endOffset,relationshipCounts:['spriteKeys','goalKeys','values','timestamps','affinities'].map(k=>inspected.associations[k].length),ancestryStart,ancestryEnd,identityEnd,end};
 }
 const expected=expectedLayout(original());
-test('read-only Pouncer fixture identity and independently parsed native framing remain stable',()=>{assert.equal(original().length,59148);assert.deepEqual(expected.genomeCounts,[41,22,25,41,22,25]);assert.deepEqual(expected.relationshipCounts,[15,8,26,26,1]);assert.equal(expected.end,28145);});
+// Pin 2026-11-01 values (were 59148, [15,8,26,26,1] and 28145): the re-save added one
+// sprite key, value, timestamp and affinity for the female cat, stamped 00:47:37 in that session.
+test('read-only Pouncer fixture identity and independently parsed native framing remain stable',()=>{assert.equal(original().length,59259);assert.deepEqual(expected.genomeCounts,[41,22,25,41,22,25]);assert.deepEqual(expected.relationshipCounts,[16,8,27,27,2]);assert.equal(expected.end,28256);});
 test('actual Pouncer sequential native header/base/LnZ prefix reaches history-owner stage and preserves every remaining byte',()=>{const bytes=original(),digest=crypto.createHash('sha256').update(bytes).digest('hex'),f=fixture(bytes);assert.equal(f.api.readPrefix(f.info,f.stream),true);assert.equal(f.stream.position,expected.prefixEnd);assert.equal(f.stream.failed,false);assert.equal(f.heap.stackDiagnostics().frames,0);assert.deepEqual(f.stream.copyRemaining(),bytes.subarray(expected.prefixEnd));assert.equal(crypto.createHash('sha256').update(f.stream.copyOriginal()).digest('hex'),digest);});
 test('corrupt first aggregate marker stops before allocating LnZ streams, keeping already restored base state',()=>{const bytes=original();bytes[0x175d]^=1;const f=fixture(bytes),before=f.heap.diagnostics().heapAllocations;assert.equal(f.api.readPrefix(f.info,f.stream),false);assert.equal(f.stream.position,0x176e);assert.equal(f.stream.failed,true);assert.equal(f.info.field1414.field1e274.field8b4,null);assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('original Pouncer continues from native prefix into its populated PLAY history with actual nested owners',()=>{const f=fixture(original());f.world.nextUnixTime=()=>Math.floor(Date.now()/1000);assert.equal(f.api.readPrefix(f.info,f.stream),true);const flag=f.api.readHistory(f.info,f.stream);assert.equal(flag,0);assert.equal(f.stream.failed,false);const history=f.info.field5bb78,h=f.heap,first=h.readPointer(h.readPointer(history,0),0);assert.equal(new DataView(h.bytes(history,4,4).buffer,h.bytes(history,4,4).byteOffset).getInt32(0,true),1);assert.equal(new DataView(h.bytes(first,0,4).buffer,h.bytes(first,0,4).byteOffset).getUint32(0,true),0x504c4159);assert.equal(h.stackDiagnostics().frames,0);assert.equal(f.stream.position,expected.historyEnd);});

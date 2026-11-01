@@ -11,7 +11,7 @@ plays Rock, Paper, Scissors in turn; a lost game is followed by another press
 on the knight, as a player would. Native RNG, the knight's choices, the round
 marks, the outcome, prize selection and statistics are never assigned.
 """
-import argparse,hashlib,json,threading,time
+import argparse,hashlib,json,os,threading,time
 from pathlib import Path
 from urllib.request import urlopen
 from playwright.sync_api import sync_playwright
@@ -165,7 +165,7 @@ def run(browser,origin,args):
   prior=first['pet']['statistics'];after=complete['pet']['statistics']
   assert after['played']==prior['played']+len(games) and after['wins']==prior['wins']+wins,(prior,after,games)
   prize=None
-  missing=won and len(prizes)==1 and not any(f.name.lower()==prizes[0]['path'].split(chr(92))[-1].lower() for f in (Path(SAVED_PET).parents[1]/'Resource/Toyz').iterdir())
+  missing=won and len(prizes)==1 and not any(f.name.lower()==prizes[0]['path'].split(chr(92))[-1].lower() for f in (Path(os.environ.get('PETZ_GAME_DIR','D:/Others/Petz 5'))/'Resource/Toyz').iterdir())
   if missing:assert prizes[0]['token']==0,prizes
   if won and not missing:
    assert len(prizes)==1 and prizes[0]['token'] and prizes[0].get('admitted'),prizes

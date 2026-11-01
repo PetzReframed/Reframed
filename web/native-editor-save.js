@@ -50,6 +50,7 @@ export function createNativeEditorSave(world){
  function actor(h,p){return p?.execution?p:createNativeActorStorage(h,p,'alpo');}
  function streamObject(out,h,p,slot,flag){const a=actor(h,p),table=a.execution.field0;
   if(slot===0x2dc&&nativeEditorOutlineKind(table)){const s=a.execution,n=s.field3c68;out.write(int32(n),4);out.write(nil(s.field3c64)?new Uint8Array(0):bytes(s.field3c64),n<<3);out.write(Uint8Array.of(Number(s.flag3cb4)&255),1);return;} //10001380
+  if(slot===0x31c&&nativeEditorOutlineKind(table)==='path')return createNativeEditorObjects(world).streamOutPath(a,out,flag,streamString); //10006320
   return call('invokeNativeEditorStreamVirtual',p,table,slot,out,flag);}
  const contains=(h,vector,name)=>{const n=vector.field4;for(let i=0;i<n;i++)if(length(h.readPointer(vector.field0,i*4))===length(name)&&bytes(h.readPointer(vector.field0,i*4)).subarray(0,length(name)).every((c,j)=>c===bytes(name)[j]))return true;return false;}; //1000d5e0
  // 1000d670: header record at Area+ca0 (+0 CString, +4 byte, +8 description,
@@ -74,9 +75,9 @@ export function createNativeEditorSave(world){
    streamObject(out,h,h.readPointer(area,0xcf0),0x2dc);
    const each=(o,body)=>{out.write(int32(get(area,o+4)),4);for(let i=0;i<get(area,o+4);i++)body(h.readPointer(h.readPointer(area,o),i*4));};
    each(0xcf4,p=>streamObject(out,h,p,0x2dc));each(0xd00,p=>streamObject(out,h,p,0x2dc));
-   // Below-horizon area rows (+3cc0..+3cd0, 1000cee4) have no recovered
-   // owner yet; above-horizon rows (1000cf75) write +3cc0 and +3cc1 first.
-   each(0xd0c,p=>call('streamNativeEditorAreaRow1000cee4',area,p,out));each(0xd18,p=>{createNativeEditorObjects(world).saveAbove(p,out);streamObject(out,h,p,0x2dc);});
+   // Below-horizon rows (1000cee4) write +3cc0..+3ccc and the +3cd0 sounds first;
+   // above-horizon rows (1000cf75) write +3cc0 and +3cc1 first.
+   each(0xd0c,p=>{createNativeEditorObjects(world).saveBelow(p,out);streamVector(out,p,0x3cd0);streamObject(out,h,p,0x2dc);});each(0xd18,p=>{createNativeEditorObjects(world).saveAbove(p,out);streamObject(out,h,p,0x2dc);});
    each(0xd30,p=>streamObject(out,h,p,0x318,flag));each(0xd24,p=>streamObject(out,h,p,0x31c,flag));
    for(let g=0;g<4;g++)streamVector(out,area,0xd44+g*12);
    out.write(bytes(area).subarray(0xd74,0xd84),16);
@@ -89,7 +90,9 @@ export function createNativeEditorSave(world){
     const cell=(p,i)=>{const c=createNativeHeapRecordViews(h,p);c.pointers.add(i*4);return c.record(i*4,4);};
     const add=s=>{if(contains(h,list,s))return;strings.constructString(temp,bytes(s));try{if(list.field4+1>list.field8){const old=list.field0,cap=Math.max(list.field8<<1>0?list.field8<<1:1,list.field4+1);list.field8=cap;const next=allocate(cap<<2);list.field0=next;for(let i=0;i<list.field4;i++){h.writePointer(next,i*4,null);text.assignText(cell(next,i),h.readPointer(old,i*4));}for(let i=0;i<list.field4;i++){const q=h.readPointer(old,i*4);if(!nil(q)){call('freeNativePetConstruction',q);h.writePointer(old,i*4,null);}}if(!nil(old))call('freeNativePetConstruction',old);}h.writePointer(list.field0,list.field4*4,null);list.field4++;text.assignText(cell(list.field0,list.field4-1),temp.field0);}finally{free(temp);}};
     for(let g=0;g<4;g++){const o=0xd44+g*12;for(let i=0;i<get(area,o+4);i++)add(h.readPointer(h.readPointer(area,o),i*4));}
-    if(get(area,0xd10)>0||get(area,0xd34)>0)call('collectNativeEditorObjectSounds1000d1db',area,list);
+    // 1000d1db: each below-horizon area's contact sounds; 1000d27e (interactions, +d34) is not recovered.
+    for(let j=0;j<get(area,0xd10);j++){const p=h.readPointer(h.readPointer(area,0xd0c),j*4);for(let i=0;i<get(p,0x3cd4);i++)add(h.readPointer(h.readPointer(p,0x3cd0),i*4));}
+    if(get(area,0xd34)>0)call('collectNativeEditorInteractionSounds1000d27e',area,list);
     for(let i=0;i<get(area,0xc98);i++){const s=h.readPointer(h.readPointer(area,0xc94),i*4);if(!contains(h,list,s))add(s);}
     if(list.field4>0)call('streamNativeEditorSoundFiles1000d452',area,out,list,more);
     text.assignText(more,ansi('done'));streamString(out,more.field0);

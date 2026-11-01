@@ -17,9 +17,11 @@ export const isNativeEditorTimerTable=value=>Boolean(value?.module&&modules.get(
 export const isNativeEditorDrawPortTable=value=>Boolean(value?.module&&modules.get(value.module)?.drawPort===value);
 export const isNativeEditorDownloadTable=value=>downloads.has(value);
 export const isNativeEditorBannerTable=value=>banners.has(value);
+// The Editor's Ledge subclass (Sprite_Ledge's exe Ledge): +8 is 10007e80, Ledge::~Ledge then PetzDelete.
+export const isNativeEditorLedgeTable=value=>Boolean(value?.module&&modules.get(value.module)?.ledge===value);
 export function nativeEditorAreaTables(module){
  if(module?.container!=='Area/Editor.env'||module.sha256!=='7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba')throw Error('Native Editor requires verified original module.');
- if(!modules.has(module)){const table=rva=>Object.freeze({module,rva}),t={root:table(0x202dc),download:table(0x202d0),banner:table(0x202c0),listener:table(0x202a4),timer:table(0x2041c),head:table(0x20294),auxiliary:table(0x20784),surface:table(0x2042c),drawPort:table(0x2043c),icons:table(0x1f130),iconsDrawing:table(0x1f10c),lair:table(0x1eaac),lairMember:table(0x1ea9c),lairHead:table(0x1ea8c),vb:Object.freeze({module,rva:0x20420,field0:-4,field4:0x101c})};modules.set(module,t);roots.add(t.root);downloads.add(t.download);banners.add(t.banner);}
+ if(!modules.has(module)){const table=rva=>Object.freeze({module,rva}),t={root:table(0x202dc),download:table(0x202d0),banner:table(0x202c0),listener:table(0x202a4),timer:table(0x2041c),head:table(0x20294),auxiliary:table(0x20784),surface:table(0x2042c),drawPort:table(0x2043c),icons:table(0x1f130),iconsDrawing:table(0x1f10c),lair:table(0x1eaac),lairMember:table(0x1ea9c),lairHead:table(0x1ea8c),ledge:table(0x1f834),footprint:table(0x2049c),footprintMember:table(0x2048c),footprintHead:table(0x2047c),vb:Object.freeze({module,rva:0x20420,field0:-4,field4:0x101c})};modules.set(module,t);roots.add(t.root);downloads.add(t.download);banners.add(t.banner);}
  return modules.get(module);
 }
 

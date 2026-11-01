@@ -1,6 +1,9 @@
 """Port settings in General Options, the FPS / TPS overlay and the Go To website rows, with real input.
 
-PETZ_SKIP_PREGAME starts the page in the Adoption Center. Options > General
+PETZ_SKIP_PREGAME starts the page in the Adoption Center. The game area is
+at the top of the page with Save pets, Close game, Back up and Restore below
+it, and at phone width the page itself does not scroll sideways (the game area
+scrolls inside its viewport). Options > General
 Options opens the original dialog 128 (procedure 40b0b0) with the port's
 browser settings panel attached below its frame: Presentation FPS and the
 FPS / TPS overlay switch. The original window must be pixel-identical with the
@@ -44,7 +47,7 @@ def goto_rows(page, poll, tick):
     press(page, poll, tick, 'global66aacc', 0x3c90)
     poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
     rows = page.evaluate(POPUP)
-    page.keyboard.press('Escape')
+    page.mouse.move(2, 2); page.wait_for_timeout(200); page.keyboard.press('Escape')
     poll("()=>document.querySelector('[data-native-track-popup=true]')===null")
     return rows
 
@@ -57,6 +60,16 @@ def run(browser, origin, hidden_origin, runtime):
         page, errors, poll, tick = start(context, origin, runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime
         assert page.locator(OVERLAY).count() == 0 and page.evaluate("()=>localStorage.getItem('petz-port.fps-overlay')") is None
+        # The game area is at the top of the page; its buttons and status line are below it.
+        game = page.get_by_label('Petz game', exact=True).bounding_box()
+        for name in ('Save pets', 'Close game', 'Back up', 'Restore'):
+            assert page.get_by_role('button', name=name, exact=True).bounding_box()['y'] >= game['y'] + game['height'], name
+        shot = OUT / f'layout-{runtime}.png'; page.screenshot(path=str(shot), full_page=True); out['layoutScreenshot'] = str(shot)
+        page.set_viewport_size({'width': 390, 'height': 844})
+        out['phone'] = page.evaluate("()=>({scrollWidth:document.documentElement.scrollWidth,innerWidth:innerWidth})")
+        assert out['phone']['scrollWidth'] <= out['phone']['innerWidth'], out['phone']
+        shot = OUT / f'layout-phone-{runtime}.png'; page.screenshot(path=str(shot), full_page=True); out['phoneScreenshot'] = str(shot)
+        page.set_viewport_size({'width': 1200, 'height': 900})
         out['gotoDefault'] = goto_rows(page, poll, tick)
         assert '11020' in out['gotoDefault'] and '11022' in out['gotoDefault'], out
 
@@ -74,9 +87,16 @@ def run(browser, origin, hidden_origin, runtime):
         page.screenshot(path=str(shot), clip={'x': box['x'] - 4, 'y': box['y'] - 4, 'width': box['width'] + 8, 'height': box['height'] + panel['height'] + 8})
         out['screenshot'] = str(shot)
         clip = {k: box[k] for k in ('x', 'y', 'width', 'height')}
-        with_panel = page.screenshot(clip=clip)
+        def stable():   # the dialog paints after it opens; wait until two shots agree
+            shot = page.screenshot(clip=clip)
+            for _ in range(20):
+                page.wait_for_timeout(250); again = page.screenshot(clip=clip)
+                if again == shot: return shot
+                shot = again
+            raise AssertionError('the dialog did not settle')
+        with_panel = stable()
         page.evaluate("s=>{document.querySelector(s).style.display='none';}", EXTENSION)
-        without_panel = page.screenshot(clip=clip)
+        without_panel = stable()
         page.evaluate("s=>{document.querySelector(s).style.display='';}", EXTENSION)
         assert with_panel == without_panel, 'the original dialog must be pixel-identical with the port panel'
         out['originalPixelIdentical'] = True
@@ -92,14 +112,19 @@ def run(browser, origin, hidden_origin, runtime):
         control(page, 2).click()   # Cancel: the original options stay; the browser settings applied at once
         dialog.wait_for(state='detached', timeout=60000)
         assert page.evaluate("()=>localStorage.getItem('petz-port.frame-rate')") == '60'
-        samples = []
+        # The overlay's TPS must follow the native update counter: compare it with the
+        # tick rate measured from the page snapshot over the same seconds (a loaded
+        # host can run the game below 20 updates per second).
+        samples = []; page.wait_for_timeout(1200); t0 = page.evaluate('()=>performance.now()'); k0 = tick()
         for _ in range(6):
             page.wait_for_timeout(700); samples.append(overlay_text(page))
-        out['overlaySamples'] = samples
-        values = [rates(t) for t in samples[1:]]
-        assert len(set(samples)) > 1 or all(v[0] and v[1] for v in values), samples
-        last = values[-1]; out['overlayLast'] = last
-        assert last[0] is not None and last[0] > 0 and last[1] is not None and 5 <= last[1] <= 25, samples
+        measured = (tick() - k0) * 1000 / (page.evaluate('()=>performance.now()') - t0)
+        out['overlaySamples'] = samples; out['measuredTps'] = round(measured, 1)
+        values = [rates(t) for t in samples]
+        assert len(set(samples)) > 1, samples   # the text updates
+        tps = sum(v[1] for v in values) / len(values); out['overlayMeanTps'] = round(tps, 1)
+        assert all(v[0] is not None and v[1] is not None for v in values) and abs(tps - measured) <= max(3, measured * 0.25), out
+        assert measured < 1 or any(v[0] > 0 for v in values), out
         shot = OUT / f'overlay-{runtime}.png'; page.screenshot(path=str(shot)); out['overlayScreenshot'] = str(shot)
 
         open_general(page); extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)

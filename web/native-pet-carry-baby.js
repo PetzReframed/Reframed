@@ -3,6 +3,7 @@ import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativePetCaseZSort} from './native-pet-case-z-sort.js';
 import {createNativeAlpoDrawPoint,isNativeAlpoDrawPointTable} from './native-alpo-draw-point.js';
+import {createNativePetPickupAttachment} from './native-pet-pickup-attachment.js';
 //580f50..581040: captured installed-actor registry scan, then actual dependent attachment.
 export function createNativePetCarryBaby(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native carry baby requires ${name}.`);const value=world[name](...args);if(value?.then)throw Error(`Native carry baby requires synchronous ${name}.`);return value;};
@@ -12,6 +13,8 @@ export function createNativePetCarryBaby(world){
   if(pet(table)&&(slot===0xe8||slot===0xf8))return createNativePetCaseZSort(world).invoke(actor,table,slot,...args);
   if(slot===0x38&&isNativeAlpoDrawPointTable(table))return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
   if(pet(table)&&slot===0x18c)return actor.execution['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)];
+  //IsSafeToAttachSprite 4b6b10, AttachSprite 4b6c90 and SetPetIAmCarrying 4f5d20 in every pet and breed table.
+  if(pet(table)&&(slot===0x38c||slot===0x394||slot===0x738))return createNativePetPickupAttachment(world).invoke(actor,table,slot,...args);
   return call('invokeUnknownNativePetCarryBabyVirtual',actor,table,slot,...args);
  }
  function carry(actor){

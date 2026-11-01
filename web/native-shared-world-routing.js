@@ -79,6 +79,7 @@ import { createNativeFrameConstraints } from './native-frame-constraints.js';
 import { createNativeBallzMorphology } from './native-ballz-morphology.js';
 import {createNativeKitchenCabinet,isNativeKitchenCabinetTable,isNativeKitchenCabinetHostTable,NATIVE_KITCHEN_CABINET_TABLES} from './native-kitchen-cabinet.js';
 import { NATIVE_ALPO_CONSTRUCTION_VTABLES } from './native-alpo-construction.js';
+import { NATIVE_SPECIAL_AREA_TABLES } from './native-special-area-construction.js';
 
 // Composition only: callback ABIs and native bodies remain in their recovered
 // modules. Factories never overwrite each other or the world's platform/RNG
@@ -371,13 +372,24 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
         if (type === 'AlpoSprite') return projected;
         fail('verified Area/AlpoSprite RTTI target');
       }
+      // ~AlpoSprite stores AlpoSprite's own tables (root 5b5510, Host 5b54dc) before its event 11
+      // notice; the COL under 5b54dc (5ccc20) names AlpoSprite at +3430, so any dying sprite, a toy
+      // as well as a pet, is still found.
+      if (projected !== null && projected.execution.field3430 === host && host.field0 === NATIVE_ALPO_CONSTRUCTION_VTABLES.update && projected.execution.field0 === NATIVE_ALPO_CONSTRUCTION_VTABLES.root) {
+        if (type === 'Area') return null;
+        if (type === 'AlpoSprite') return projected;
+        fail('verified Area/AlpoSprite RTTI target');
+      }
+      // Area_ScreenSaver 5b5d84 and the two full-screen Areas 5b5ec0/5b7b10 are Area classes, Host at +0.
+      if (offset === 0 && (host.field0 === NATIVE_SPECIAL_AREA_TABLES.screenSaver || host.field0 === NATIVE_SPECIAL_AREA_TABLES.fullscreen || host.field0 === NATIVE_SPECIAL_AREA_TABLES.transitory)) {
+        if (type === 'Area') return host;
+        if (type === 'AlpoSprite') return null;
+        fail('verified Area/AlpoSprite RTTI target');
+      }
       const owner = hostOwners.get(host);
       if (!owner) fail('registered embedded Host owner');
       own(owner);
-      // ~AlpoSprite stores AlpoSprite's own tables before its event 11 notice; the COL under
-      // Host 5b54dc (5ccc20) names AlpoSprite at +3430, so the cast still finds the dying sprite.
-      const dying = owner.execution.field3430 === host && host.field0 === NATIVE_ALPO_CONSTRUCTION_VTABLES.update && owner.execution.field0 === NATIVE_ALPO_CONSTRUCTION_VTABLES.root;
-      if (!dying && (owner.execution.field3430 !== host || !hosts.has(host.field0))) fail('canonical owning module Host');
+      if (owner.execution.field3430 !== host || !hosts.has(host.field0)) fail('canonical owning module Host');
       if (type === 'Area') return null;
       if (type === 'AlpoSprite') return owner;
       fail('verified Area/AlpoSprite RTTI target');

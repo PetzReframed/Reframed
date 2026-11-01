@@ -9,7 +9,6 @@ import argparse
 import base64
 import hashlib
 import json
-import os
 from pathlib import Path
 import threading
 import time
@@ -17,12 +16,14 @@ import time
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
-from tests.check_browser_native_options import start, menu
+from tests.check_browser_native_options import start, menu, open_general, control, DIALOG
 from tests.native_application_context import native, application_worker
+from tests.fixture_pets import fixture_pet_path
 
 ROOT=Path(__file__).parents[1]
 SOUND='R=>R.soundOptions.snapshot()'
 DEBUG='R=>R.debugOptions.status()'
+PORT=DIALOG+' [data-port-general-options]'
 MARKERS={'reset-acceptance-unrelated':'keep','petz-native.application.v10:keep':'unrelated-prefix','petz-native.application.v1:reset-fixture':'remove','petz-native.application.v1-files:reset-fixture':'[1,2,3]'}
 SEED=r"""async data=>{
  const bytes=Uint8Array.from(atob(data.pet),c=>c.charCodeAt(0)),{openBrowserFileLibrary}=await import('/browser-file-library.js'),{openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js');
@@ -45,7 +46,7 @@ AFTER_ALL=r"""async breedId=>{
 
 def run(browser,origin,runtime):
     context=browser.new_context(viewport={'width':1200,'height':900})
-    original_path=Path(os.environ.get('PETZ_GAME_DIR','D:/Others/Petz 5'))/'Adopted Petz/Pouncer.pet'
+    original_path=fixture_pet_path('Pouncer')
     original=original_path.read_bytes();encoded=base64.b64encode(original).decode();digest=hashlib.sha256(original).hexdigest()
     breed_path=original_path.parents[1]/'Resource/Catz/Calico.cat';breed=breed_path.read_bytes();breed_encoded=base64.b64encode(breed).decode()
     try:
@@ -95,7 +96,9 @@ def run(browser,origin,runtime):
         sound.get_by_role('button',name='Apply',exact=True).click();settled('sound');changed=native(page,SOUND)
         assert changed['volume']==37 and changed['muted'] and not changed['soundEffects'] and not changed['areaSounds']
         sound.get_by_role('button',name='Close',exact=True).click()
-        debug=panel('debug');fps=debug.get_by_label('Presentation FPS',exact=True);default_fps=fps.input_value();chosen_fps='20' if default_fps!='20' else '40';fps.select_option(chosen_fps);settled('debug')
+        open_general(page);fps=page.locator(PORT).get_by_label('Presentation FPS',exact=True);default_fps=fps.input_value();chosen_fps='20' if default_fps!='20' else '40';fps.select_option(chosen_fps)
+        poll('f=>localStorage.getItem("petz-port.frame-rate")===f',chosen_fps);control(page,2).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
+        debug=panel('debug')
         debug.get_by_role('button',name='Pause',exact=True).click();settled('debug');paused=native(page,DEBUG)
         assert paused['paused'] and paused['canResume'];page.wait_for_timeout(500);assert native(page,DEBUG)['runtime']['tick']==paused['runtime']['tick']
         reset=debug.get_by_role('button',name='Reset game',exact=True);assert reset.is_disabled();debug.get_by_label('Reset scope',exact=True).select_option('rooms')
@@ -124,7 +127,7 @@ def run(browser,origin,runtime):
         assert page.evaluate(PETS,retained['importedId'])==pet_before
         for key,value in MARKERS.items():assert page.evaluate('k=>localStorage.getItem(k)',key)==(value if key in ['reset-acceptance-unrelated','petz-native.application.v10:keep'] else None),key
         assert page.evaluate('()=>localStorage.getItem("petz-port.frame-rate")') is None
-        debug=panel('debug');assert debug.get_by_label('Presentation FPS',exact=True).input_value()==default_fps;debug.get_by_role('button',name='Close',exact=True).click()
+        open_general(page);assert page.locator(PORT).get_by_label('Presentation FPS',exact=True).input_value()==default_fps;control(page,2).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
         assert native(page,DEBUG)['running'] and not errors,errors
         print(json.dumps({'stage':'rooms-reset-accepted','runtime':runtime,'freshTick':tick(),'petBytes':len(original)}),flush=True)
         # User-authorized destructive scope is selected separately; no default

@@ -107,3 +107,10 @@ test('actual Mouse ground constraint uses Mouse states and target proximity rath
  for(const [x,y,want]of [[100,51,0],[50,51,1],[150,51,1],[100,50,1]]){bounds(actor,x,y);assert.equal(ground(),want);}
  for(const slot of [0x18,0x60,0x64,0xe8])assert.equal(api.invoke(actor,s.field0,slot,999),0);
 });
+test('the Editor Area height (+bc) is the imported DownloadArea::GetHorizonAt (4afd20), as for the scene areas',async()=>{
+ const {nativeEditorAreaTables}=await import('../web/native-editor-area-construction.js'),table=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}).root;
+ const f=fixture();f.shell.flag2b=0;f.shell.field2ac={left:-1000,top:-1000,right:1000,bottom:1000};f.raw.fieldc=8;const editor={field0:table},calls=[];f.world.global66a820=editor;
+ f.world.invokeUnknownNativeFrameConstraintVirtual=()=>assert.fail('Editor +bc is routed');f.world.invokeNativeDownloadAreaFootstepVirtual=(area,t,slot,point)=>{calls.push([area===editor,t===table,slot,point.field0,point.field4]);return 0;};
+ const context={drawRect:{left:0,right:30,top:-50,bottom:50}};f.api.constrainFrameUpdateRect(f.actor,context);
+ assert.deepEqual(context.drawRect,{left:0,right:30,top:-20,bottom:80});assert.deepEqual(calls.map(c=>c.slice(0,3)),Array(4).fill([true,true,0xbc]));assert.deepEqual(calls[0].slice(3),[15,0]);
+});

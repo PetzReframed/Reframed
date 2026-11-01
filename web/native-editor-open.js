@@ -20,7 +20,7 @@ import {createNativeEditorObjects} from './native-editor-objects.js';
 // branch of Restore1000cc1e..1000ccdb with its typed catch1000cc6f, and the
 // exit save1000ca80..1000cb98. The header is1000d830 (menu icon), the vector
 // resize is10018110, Reset is10014cd0 (Area state), the Horizon's StreamIn
-// 100013d0 is in the Outline owner. Sprite_Surface_Above rows (+d18) are read by
+// 100013d0 is in the Outline owner. Sprite_Surface_Above (+d18), Sprite_Surface_Below (+d0c), mousehole (+d00), ledge (+cf4) and path (+d24) rows are read by
 // native-editor-objects.js; the other object rows and "more" sound files (1000e16d, only reached by flag0 files with sounds)
 // remain explicit boundaries.
 export function createNativeEditorOpen(world){
@@ -59,7 +59,7 @@ export function createNativeEditorOpen(world){
    for(const [o,n]of[[0xc80,1],[0xc81,1],[0xcec,4]])rd(at(o,n),n);
    const horizon=actor(h,h.readPointer(area,0xcf0)),table=horizon.execution.field0;if(nativeEditorOutlineKind(table))outline.invoke(horizon,table,0x2e0,input);else call('invokeNativeEditorStreamVirtual',horizon,table,0x2e0,input);
    // Each count starts at -1 in the reused argument slot: a failed read is a mismatch.
-   for(const [o,line]of OBJECTS){d.setInt32(0x2c,-1,true);rd(b.subarray(0x2c,0x30),4);for(let i=0;i<int(0x2c);i++){if(o===0xd18)objects.readAbove(area,input,rd2);else call('readNativeEditorSceneObject1000d910',area,input,o,flag);}if(int(0x2c)!==slot(area,o).field4)error9(line);}
+   for(const [o,line]of OBJECTS){d.setInt32(0x2c,-1,true);rd(b.subarray(0x2c,0x30),4);for(let i=0;i<int(0x2c);i++){if(o===0xd18)objects.readAbove(area,input,rd2);else if(o===0xd0c)objects.readBelow(area,input,rd2,v=>{rd(b.subarray(0xc,0x10),4);setSize(h,v,int(0xc));for(let j=0;j<v.field4;j++)reader.readString(h.bytes(v.field0,j*4,4),input);});else if(o===0xd00)objects.readMousehole(area,input);else if(o===0xcf4)objects.readLedge(area,input);else if(o===0xd24)objects.readPath(area,input,flag,(v,n)=>{setSize(h,v,n);for(let j=0;j<v.field4;j++)reader.readString(h.bytes(v.field0,j*4,4),input);});else call('readNativeEditorSceneObject1000d910',area,input,o,flag);}if(int(0x2c)!==slot(area,o).field4)error9(line);}
    for(let g=0;g<4;g++)vector(0xd44+g*12);
    rd(at(0xd74,16),16);
    if(!(b[0x30]&255)){

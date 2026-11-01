@@ -10,13 +10,14 @@ import time
 from pathlib import Path
 from tests.native_application_context import native,application_worker
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
+from tests.fixture_pets import fixture_pet_path
 
 ROOT=Path(__file__).parents[1]
 FIXTURE='/tests/native-browser-family-fixture.js'
 STATE='(R,C)=>C.inspectFamily(R)'
 
 def run_duplicate(browser,origin,runtime,clock,metadata):
- originals={n:hashlib.sha256(Path(f'D:/Others/Petz 5/Adopted Petz/{n}.pet').read_bytes()).hexdigest() for n in ('Jeep','Pouncer')}
+ originals={n:hashlib.sha256(fixture_pet_path(n).read_bytes()).hexdigest() for n in ('Jeep','Pouncer')}
  payload=(ROOT/'local/browser-family-input/native-family.pet').read_bytes()
  assert hashlib.sha256(payload).hexdigest()==metadata['id']
  context=browser.new_context(viewport={'width':1200,'height':900});out={'runtime':runtime,'initial':metadata,'importName':'JeepKit1.pet','importSHA256':hashlib.sha256(payload).hexdigest(),'calendar':[],'validation':[]}
@@ -108,6 +109,6 @@ def run_duplicate(browser,origin,runtime,clock,metadata):
    if key in initial_children:assert pet['ancestryTail']==initial_children[key]['ancestryTail'] and pet['age']==12 and pet['dependent']==0,out
   assert {tuple(f['pet']['guid']) for f in out['reloadedFiles']}=={tuple(metadata['pet']['guid']),*child_ids},out
   assert out['reloaded']['stack']=={'frames':0,'bytes':0},out
-  for n,digest in originals.items():assert hashlib.sha256(Path(f'D:/Others/Petz 5/Adopted Petz/{n}.pet').read_bytes()).hexdigest()==digest
+  for n,digest in originals.items():assert hashlib.sha256(fixture_pet_path(n).read_bytes()).hexdigest()==digest
   out['originalsUnchanged']=True;out['dialogs']=dialogs;print(json.dumps({'stage':'duplicate-family-persistence','state':out['reloaded'],'files':out['reloadedFiles']}),flush=True);return out
  finally:context.close()

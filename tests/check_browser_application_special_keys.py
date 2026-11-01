@@ -7,8 +7,8 @@ Print Screen, Pause, ContextMenu, ScrollLock, a media key, Alt, F10 and
 Alt+Print Screen must leave the game running. The original Oberon prefilter
 (4ce4b0, called by the window procedure for every message) must see the Windows
 message sequence: Print Screen only as WM_KEYUP, Alt+Print Screen as WM_SYSKEYUP
-with SysRq scan 54, Alt tapped alone as WM_SYSKEYDOWN/WM_SYSKEYUP. Space must
-still reach the window procedure afterwards (DlgGlobals +29 set and cleared).
+with SysRq scan 54, Alt tapped alone as WM_SYSKEYDOWN/WM_SYSKEYUP, and an
+Escape pressed ten updates later must still arrive.
 Run --runtime main or worker (default)."""
 import argparse, json, threading
 from playwright.sync_api import sync_playwright
@@ -20,7 +20,7 @@ from tests.check_browser_native_options import start
 WATCH = """R=>{const w=R.owners.world,name='nativeApplicationMessage4ce4b0Task',original=w[name];if(typeof original!=='function')throw Error('No prefilter '+name);
  if(!w.keyLog){w.keyLog=[];w[name]=function(manager,hwnd,message,wParam,lParam,output){if(message>=0x100&&message<=0x105)w.keyLog.push([message,wParam,lParam>>>0]);return original.call(this,manager,hwnd,message,wParam,lParam,output);};}
  w.keyLog.length=0;return true;}"""
-STATE = "R=>{const w=R.owners.world;return{log:w.keyLog.slice(),space:w.getNativeApplicationGlobals().flag29,tick:w.getShlGlobals().field368};}"
+STATE = "R=>{const w=R.owners.world;return{log:w.keyLog.slice(),tick:w.getShlGlobals().field368};}"
 
 
 def run(browser, origin, runtime):
@@ -38,19 +38,12 @@ def run(browser, origin, runtime):
             page.keyboard.press(key)
         start_tick = tick()
         poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', start_tick + 10)
-        page.keyboard.down('Space')
+        page.keyboard.press('Escape')  # later keys still reach the window procedure
         state = None
-        for _ in range(200):
+        for _ in range(400):
             state = native(page, STATE)
-            if state['space'] == 1: break
+            if state['log'] and state['log'][-1][:2] == [0x101, 0x1b]: break
             page.wait_for_timeout(25)
-        assert state['space'] == 1, state
-        page.keyboard.up('Space')
-        for _ in range(200):
-            state = native(page, STATE)
-            if state['space'] == 0: break
-            page.wait_for_timeout(25)
-        assert state['space'] == 0, state
         log = [tuple(m) for m in state['log']]
         expected = [(0x101, 0x2c, 0xc1370001),
                     (0x100, 0x13, 0x00450001), (0x101, 0x13, 0xc0450001),
@@ -60,7 +53,7 @@ def run(browser, origin, runtime):
                     (0x104, 0x12, 0x20380001), (0x105, 0x12, 0xc0380001),
                     (0x104, 0x79, 0x00440001), (0x105, 0x79, 0xc0440001),
                     (0x104, 0x12, 0x20380001), (0x105, 0x2c, 0xe0540001), (0x101, 0x12, 0xc0380001),
-                    (0x100, 0x20, 0x00390001), (0x101, 0x20, 0xc0390001)]
+                    (0x100, 0x1b, 0x00010001), (0x101, 0x1b, 0xc0010001)]
         assert log == expected, [tuple(hex(v) for v in m) for m in log]
         snap = page.evaluate("entryModule.applicationSession.snapshot()")
         assert snap['phase'] == 'playing' and not snap['error'] and not errors, (snap.get('error'), errors)

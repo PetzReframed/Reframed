@@ -8,8 +8,8 @@ import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
 import {NATIVE_WEATHER_PARTICLE_TABLES} from '../web/native-weather-particles.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
 import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../web/native-family-room-lair.js';
-import {nativeFamilyRoomToyTables} from '../web/native-family-room-toy-construction.js';
-import {nativePictureFrameTables} from '../web/native-family-room-picture-frame.js';
+import {nativePictureFrameTables,NATIVE_PICTURE_FRAME_MODULES} from '../web/native-family-room-picture-frame.js';
+import {familyToyRoots} from './native-family-toy-get-speed.js';
 import {nativeFamilyRoomBackgroundTables} from '../web/native-family-room-background.js';
 import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../web/native-family-room-construction.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
@@ -134,7 +134,7 @@ test('admission screens canonical Hart and weather owners, rejecting forged tabl
 });
 
 test('Family Room and Case candidates preserve pet/kind classification and live unavailable screening',()=>{
- const f=fixture(),module={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256},lair=createNativeFamilyRoomLair(f.world).construct(f.world.allocateNativePetConstruction(0x3c6c),module),tables=[NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,lair.execution.field0,...['background','foreground','weather','fire'].map(kind=>nativeFamilyRoomBackgroundTables(module,kind).root),...NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.map(module=>(module.container==='Toyz/Yellow Picture Frame.toy'?nativePictureFrameTables(module):nativeFamilyRoomToyTables(module)).root)];
+ const f=fixture(),module={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256},lair=createNativeFamilyRoomLair(f.world).construct(f.world.allocateNativePetConstruction(0x3c6c),module),tables=[NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,lair.execution.field0,...['background','foreground','weather','fire'].map(kind=>nativeFamilyRoomBackgroundTables(module,kind).root),...NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.flatMap(module=>NATIVE_PICTURE_FRAME_MODULES[module.container]?[nativePictureFrameTables(module).root]:familyToyRoots(module))];
  for(const table of tables){const a=actor(false);a.execution.field0=table;for(const predicate of [NATIVE_PET_SCENE_PREDICATE,{address:0x5a799c}]){f.filter.field0=predicate;f.filter.fieldc=0;assert.equal(f.ops.predicate(f.filter,a),null);f.filter.fieldc=2;assert.equal(f.ops.predicate(f.filter,a),a);a.execution.flag1c8=1;assert.equal(f.ops.predicate(f.filter,a),null);a.execution.flag1c8=0;}a.execution.field0={...table};assert.throws(()=>f.ops.predicate(f.filter,a),/invokeNativeSceneCandidateActorVirtual/);}
 });
 

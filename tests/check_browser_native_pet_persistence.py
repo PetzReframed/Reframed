@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from tests.native_saved_pet_world_inputs import payload
+from tests.fixture_pets import fixture_pet_path, fixture_pet_saved_stat
 
 ROOT = Path(__file__).parents[1]
 ORIGIN = "http://127.0.0.1:49343"
@@ -17,11 +18,10 @@ def main():
     source["writable"] = writable
     ticks = int(os.environ.get("PETZ_SAVED_PET_TICKS", "10"))
     source["tickCount"] = ticks
-    path = Path(os.environ.get("PETZ_GAME_DIR", "D:/Others/Petz 5")) / "Adopted Petz/Pouncer.pet"
+    path = fixture_pet_path("Pouncer")
     original = path.read_bytes()
-    stat = path.stat()
     source["savedPet"] = base64.b64encode(original).decode("ascii")
-    source["savedStat"] = {"mtime": int(stat.st_mtime), "ctime": int(stat.st_ctime)}
+    source["savedStat"] = fixture_pet_saved_stat("Pouncer")
     packet = gzip.compress(json.dumps(source).encode("utf-8"))
     print(f"Compressed original browser packet: {len(packet)} bytes", flush=True)
     with sync_playwright() as playwright:

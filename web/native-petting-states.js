@@ -1,3 +1,4 @@
+import {createNativePetSleepAfterPetting} from './native-pet-sleep-after-petting.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import { randomSample } from "./goal-selection.js";
 import { createNativePetting } from "./native-petting.js";
@@ -95,7 +96,7 @@ export function createNativePettingStates(actor, world) {
   };
   const virtual = (name, ...args) => world?.[name] === undefined && typeof petting[name] === "function"
     ? petting[name](...args) : call(name, ...args);
-  function* callTask(name,...args){if(world[name+'Task']!==undefined)return yield* resolveNativeTaskResultTask(invoke(name+'Task',actor,...args));if(name==='newState'&&world[name]===undefined)return yield* createNativePetState(actor,world).newStateTask(...args);return yield* resolveNativeTaskResultTask(call(name,...args));}
+  function* callTask(name,...args){if(world[name+'Task']!==undefined)return yield* resolveNativeTaskResultTask(invoke(name+'Task',actor,...args));if(name==='newState'&&world[name]===undefined)return yield* createNativePetState(actor,world).newStateTask(...args);if(name==='canGoToSleepAfterPetting'&&world[name]===undefined)return yield* createNativePetSleepAfterPetting(world).executeTask(actor,()=>virtualTask('cleanUpAfterPetting')); /*Pet 4d6330*/return yield* resolveNativeTaskResultTask(call(name,...args));}
   function* virtualTask(name,...args){if(world[name+'Task']!==undefined)return yield* resolveNativeTaskResultTask(invoke(name+'Task',actor,...args));if(world[name]===undefined&&typeof petting[name+'Task']==='function')return yield* petting[name+'Task'](...args);return yield* resolveNativeTaskResultTask(virtual(name,...args));}
   const state = () => record(actor?.execution, "actor.execution");
   const read = name => signed(state()[name], name);

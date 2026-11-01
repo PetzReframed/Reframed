@@ -288,7 +288,10 @@ function pointerTokenStore() {
     delete(value) { PointerTokens.delete(value, heap); fallback.delete(value); },
   };
 }
-export function createNativeRuntimeMemory({ allocateBytes } = {}) {
+// lastError is the thread's shared Win32 last-error slot (browser platforms
+// write the same one). GlobalReAlloc success keeps it; GlobalUnlock to zero
+// clears it (measured on Windows 11 kernel32).
+export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 0 } } = {}) {
   if (typeof allocateBytes !== 'function') fail('allocateBytes storage provider');
   const live = new Set(), stackFrames = new Set(), handles = new WeakMap(), references = new Map(), tokens = pointerTokenStore(), releasedTokens = releasedTokenSet(() => nextToken);
   // pointerWords arrays per value: an attachment of the value under this
@@ -298,7 +301,7 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
   // tokens are held only while a tracked heap slot stores them, so a retired
   // temporary (and the sprite at its +c) does not stay reachable forever.
   const temporaries = new Map();
-  let nextToken = 0x80000000, lastError = 0, memory, internal;
+  let nextToken = 0x80000000, memory, internal;
   function checked(value) {
     const record = locate(value);
     if (!record || record.memory !== memory) fail('owned allocation');
@@ -534,7 +537,7 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
   }
   function globalRecord(handle) {
     const record = object(handle) ? handles.get(handle) : null;
-    if (!record || record.freed) { lastError = 6; return null; }
+    if (!record || record.freed) { lastError.value = 6; return null; }
     return record;
   }
   const hostServices = {
@@ -549,7 +552,7 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
       uint(flags); uint(size);
       if (flags & ~0x2172) fail('supported GlobalAlloc flags');
       const record = allocate(size, 'global');
-      if (!record) { lastError = 8; return null; }
+      if (!record) { lastError.value = 8; return null; }
       if (flags & 0x40) record.raw.fill(0);
       record.movable = Boolean(flags & 2);
       record.handle = record.movable ? Object.freeze({}) : record.raw;
@@ -562,13 +565,13 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
       if (!prior) return null;
       if (!prior.movable || (flags & ~0x42)) fail('movable GlobalReAlloc with GMEM_MOVEABLE/ZEROINIT only');
       if (size === prior.raw.length) return handle;
-      if (prior.locks !== 0) { lastError = 8; return null; }
+      if (prior.locks !== 0) { lastError.value = 8; return null; }
       const next = allocate(size, 'global');
-      if (!next) { lastError = 8; return null; }
+      if (!next) { lastError.value = 8; return null; }
       if (flags & 0x40) next.raw.fill(0);
       next.raw.set(prior.raw.subarray(0, Math.min(size, prior.raw.length)));
       next.movable = true; next.handle = handle;
-      release(prior); handles.set(handle, next); lastError = 0;
+      release(prior); handles.set(handle, next);
       return handle;
     },
     globalSize(handle) {
@@ -578,13 +581,13 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
     // GlobalHandle: the handle of the global block whose locked base is given.
     globalHandle(pointer) {
       const record = nil(pointer) ? null : locate(pointer);
-      if (!record || record.memory !== memory || record.freed || record.kind !== 'global' || record.raw !== pointer) { lastError = 6; return null; }
+      if (!record || record.memory !== memory || record.freed || record.kind !== 'global' || record.raw !== pointer) { lastError.value = 6; return null; }
       return record.handle;
     },
     globalLock(handle) {
       const record = globalRecord(handle);
       if (!record) return null;
-      if (record.movable && record.raw.length === 0) { lastError = 157; return null; }
+      if (record.movable && record.raw.length === 0) { lastError.value = 157; return null; }
       if (record.movable) record.locks++;
       return record.raw;
     },
@@ -592,10 +595,10 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
       const record = globalRecord(handle);
       if (!record) return false;
       if (!record.movable) return true;
-      if (record.locks === 0) { lastError = 158; return false; }
+      if (record.locks === 0) { lastError.value = 158; return false; }
       record.locks--;
       if (record.locks !== 0) return true;
-      lastError = 0; return false;
+      lastError.value = 0; return false;
     },
     globalFree(handle) {
       if (nil(handle)) return null;
@@ -603,7 +606,7 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
       if (!record) return handle;
       record.locks = 0; release(record); return null;
     },
-    getLastError() { return lastError; },
+    getLastError() { return lastError.value; },
     resolveRawMemoryPointer(value) { return resolvePointer(value); },
   };
   function diagnostics() {

@@ -13,24 +13,23 @@ import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.j
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
-import {isNativeCaseTable,NATIVE_CASE_TABLES} from './native-case-construction.js';
+import {isNativeCaseTable} from './native-case-construction.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
 import {isNativeLairTable} from './native-family-room-lair.js';
 import {NATIVE_HART_TABLES} from './native-hart-construction.js';
 import {nativeWeatherSpriteKind} from './native-weather-sprite-construction.js';
 import {nativeWeatherParticleKind} from './native-weather-particles.js';
-import {isNativeAdoptionAreaTable,NATIVE_DOWNLOAD_AREA_TABLES} from './native-download-area-construction.js';
+import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {isNativeAdoptionBackgroundTable} from './native-adoption-background-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import { NATIVE_UTILITY_SPRITE_VTABLES } from "./native-pet-utility-sprites.js";
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
-import { castNativeStartupArea, createNativePetStartupWorldReferences } from './native-pet-startup-world-references.js';
+import { castNativeStartupArea, castNativeStartupAlpoSprite, createNativePetStartupWorldReferences } from './native-pet-startup-world-references.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
-import { NATIVE_UPDATE_INTERFACE_VTABLE } from './native-update-interface-construction.js';
 import { createNativeReferenceLink } from './native-reference-link.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
-import { createNativeHeapRecordViews, createNativeActorStorage } from './native-actor-storage.js';
+import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { isNativeAdoptionSpriteTable } from './native-adoption-sprite-construction.js';
 import { createNativeRegionAdd } from './native-region-add.js';
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
@@ -85,18 +84,11 @@ export function createNativeAlpoDrawPoint(actor, world) {
     if (slot === 0x22c) { write(rectangle(0x3bb0), args[0]); return; } //4209a0
     fail(`virtual ${slot.toString(16)}`);
   }
+  // __RTDynamicCast(Host -> AlpoSprite) by the Host's RTTI shape (castNativeStartupAlpoSprite): the
+  // sprite owning a Host at +3430/+3450, null for an Area or the bare Host; only an unknown table at +0
+  // reaches castNativeDrawPointAlpo.
   function castParent(host) {
-    if (nil(host)) return null;
-    if ([NATIVE_AREA_TABLES.root, NATIVE_AREA_TABLES.crib, NATIVE_UPDATE_INTERFACE_VTABLE,NATIVE_DOWNLOAD_AREA_TABLES.root].includes(object(host).field0)||isNativeAdoptionAreaTable(host.field0)||isNativeEditorAreaTable(host.field0)||(isNativeFamilyRoomAreaTable(host.field0)||(isNativeNurseryAreaTable(host.field0)||isNativeSceneAreaTable(host.field0)))) return null;
-    if (world.castNativeDrawPointAlpo !== undefined) return call('castNativeDrawPointAlpo', host);
-    const heap = nativeRuntimeMemoryFor(host);
-    if (heap && heap.bytes(host).byteOffset - heap.bytes(heap.owner(host)).byteOffset === 0x3430) {
-      const owner = createNativeActorStorage(heap, heap.owner(host));
-      if (owner.execution.field3430 !== host) fail('canonical embedded parent Host');
-      if (world.castNativeHost !== undefined) return call('castNativeHost', owner, host, 'AlpoSprite');
-      if ([0x5b9e64, 0x5bace4].includes(host.field0?.address)||(host.field0===NATIVE_CASE_TABLES.host&&isNativeCaseTable(owner.execution.field0))) return owner;
-    }
-    return call('castNativeDrawPointAlpo', host);
+    return castNativeStartupAlpoSprite(host, unknown => call('castNativeDrawPointAlpo', unknown));
   }
   function member160() {
     const heap = nativeRuntimeMemoryFor(actor);

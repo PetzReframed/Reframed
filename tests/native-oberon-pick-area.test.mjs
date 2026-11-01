@@ -56,7 +56,8 @@ test('4046b0 Go To arms: fixed scenes, the row range, Exit and unrecovered comma
  assert.equal(d(app,'main',0x2afc,0),0);assert.equal(d(app,'main',0x4e24,0),0);
  assert.equal(f.heap.stackDiagnostics().frames,0);
  // Host failures keep the reached automatic frame, as every native boundary does.
- for(const id of [0x2b0c,28000,100])assert.throws(()=>d(app,'main',id,0),/not recovered/);
+ // 100..0x71 is the recovered Paint Can arm (404733), so 0x4e21 stands for the remaining unrecovered arms.
+ for(const id of [0x2b0c,28000,0x4e21])assert.throws(()=>d(app,'main',id,0),/not recovered/);
 });
 test('port limitation: the Desktop row (0x2b0b) is always disabled and its command does nothing',original,async()=>{
  const f=await fixture('Family Room'),row=()=>f.ui.menuItems(f.menu.field5c).find(r=>r.text==='Desktop');

@@ -53,3 +53,18 @@ test('Pet +8cc reached from the runaway alert runs 57d620: a dog pushes the laye
   assert.deepEqual(seen,adjective?[0x18c]:[0x18c,0xb8]);assert.deepEqual(pushed,pushes);
  }
 });
+test('picture-frame240 is the imported Alpo4b2670 false for all five original frames',async()=>{
+ const {NATIVE_PICTURE_FRAME_MODULES,nativePictureFrameTables}=await import('../web/native-family-room-picture-frame.js');
+ const api=createNativeGoalChaseFilter({});let count=0;
+ for(const [container,{sha256}]of Object.entries(NATIVE_PICTURE_FRAME_MODULES)){const tables=nativePictureFrameTables(Object.freeze({container,sha256}));assert.equal(api.child(null,tables.root,0x240),0,container);assert.throws(()=>api.child(null,{...tables.root},0x240),/invokeUnknownNativeGoalCandidateOwnerVirtual/);count++;}
+ assert.equal(count,5);
+});
+test('watchObject pet +364 runs IsSpriteAboveHorizon1 4b5e80 for every pet table: a null target is false',()=>{
+ const api=createNativeGoalChaseFilter({});for(const address of[0x5b7e28,0x5b88c0,0x5b92d8]){const table={address};assert.equal(api.child({execution:{field0:table}},table,0x364,null),0);assert.equal(api.child({execution:{field0:table}},table,0x364,0),0);}
+ assert.throws(()=>api.child(null,{address:0x123456},0x364,null),/invokeUnknownNativeGoalCandidateOwnerVirtual/);
+});
+test('Enchanted and Haunted Box240 is the imported IsBasketLike 4b2670 false',async()=>{
+ const {nativeEnchantedBoxTables}=await import('../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../web/native-enchanted-box-resource-inventory.js');
+ const api=createNativeGoalChaseFilter({});
+ for(const container of['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy']){const {sha256}=NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY.find(r=>r.container===container),table=nativeEnchantedBoxTables(Object.freeze({container,sha256})).root;assert.equal(api.child(null,table,0x240),0,container);}
+});

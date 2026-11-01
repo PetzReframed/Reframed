@@ -32,6 +32,7 @@ import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeFamilyRoomToyKind,nativeFamilyRoomToyModuleSpeed} from './native-family-room-toy-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
 
 // Flowers.toy (module addresses 1000xxxx): GetSprite 10002d60 builds Sprite_Bowl_F1
 // (selector 0, 0x3c9c bytes, head 3c90; EXE Sprite_Bowl 4947f0, then the module
@@ -74,7 +75,8 @@ export function createNativeSpriteFlowers(world,invokeVirtual){
  const data=actor=>{const bytes=nativeRuntimeMemoryFor(actor).bytes(actor);return new DataView(bytes.buffer,bytes.byteOffset,bytes.length);};
  const f64=(actor,offset,value)=>{const d=data(actor);if(value!==undefined)d.setFloat64(offset,value,true);return d.getFloat64(offset,true);};
  const drawRect=actor=>{const heap=nativeRuntimeMemoryFor(actor);return createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x140,16);}; //+28 420c10
- const adjective=(sprite,index)=>{const table=sprite.execution.field0;return isNativeBreedVtable(table)?createNativePetSocialObjects(world).actorVirtual(sprite,table,0x18c,index):dispatch(sprite,table,0x18c,index);};
+ // +18c of a pet or the cursor (a butterfly can pick the cursor): AlpoSprite::GetAdjValue 4206c0.
+ const adjective=(sprite,index)=>{const table=sprite.execution.field0;return isNativeBreedVtable(table)||table===NATIVE_CURSOR_TABLES.root?createNativePetSocialObjects(world).actorVirtual(sprite,table,0x18c,index):dispatch(sprite,table,0x18c,index);};
  const cursor=()=>'global66a338' in world?world.global66a338:call('getCursorSprite');
  const isToy=t=>Boolean(nativeFamilyRoomToyKind(t)||nativeStarterToyKind(t)||nativeAdoptionBallKind(t));
  function frame(actor,size,body){const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(size));try{const r=body(heap,raw,createNativeHeapRecordViews(heap,raw));heap.releaseStackStorage(raw);return r;}catch(e){if(Number.isInteger(e?.nativeCode))heap.releaseStackStorage(raw);throw e;}}
@@ -190,7 +192,8 @@ export function createNativeSpriteFlowers(world,invokeVirtual){
  // LiftOff 100023a0.
  function liftOff(actor){const s=actor.execution;s.field3b6c=20000;s.field3c80=(random()%70)+70;f64(actor,0x3c98,0);s.flag3ca0=0;playback.reset(s.field3c24,0);push(s.field3c24,FLY[random()%2]);}
  const drift=module=>{if(!shared.has(module))shared.set(module,{tick:0,speed:0,angle:0});return shared.get(module);};
- const holdPoint=(target,out)=>createNativeLightFrameHost(world).invoke(target,target.execution.field0,0x3c,out); //AlpoSprite::GetHoldPoint 4a8180 for every class
+ // AlpoSprite::GetHoldPoint 4a8180 for every class; the host answers x/y, which 10001a8e reads as the POINT's two DWORDs.
+ const holdPoint=(target,out)=>{const p=createNativeLightFrameHost(world).invoke(target,target.execution.field0,0x3c,out);out.field0=p.x;out.field4=p.y;return out;};
  const speedOf=t=>nativeFamilyRoomToyModuleSpeed(t.execution.field0)??f64(t,0x3bd0); //+27c: 420b50, or the module constant of a butterfly 100012b0, bubble 10001230 or Red Toy Car 100012a0
  // Host RunUpdate 10001860.
  function butterflyUpdate(actor,base){

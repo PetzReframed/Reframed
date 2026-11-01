@@ -5,7 +5,7 @@ import {inspectPetAppearance} from './pet-save.js';
 // explicit Delete action must not invalidate active native filename heads.
 // A separate IndexedDB transaction publishes the current filename only after
 // that blob is committed. Failed/conflicting writes never replace its prior head.
-const STORE='heads',ROOT='C:\\Petz\\',DIRECTORIES=['Adopted Petz','RunAway Petz','Invalid Petz II Petz','Petz Missing Breedz'];
+const STORE='heads',ROOT='C:\\Petz\\',DIRECTORIES=['Adopted Petz','RunAway Petz','Invalid Petz II Petz','Petz Missing Breedz','Returned Petz']; //Returned Petz: the Petz Profile's Return (40def0)
 const ansi=new Map(Array.from({length:256},(_,n)=>[new TextDecoder('windows-1252').decode(Uint8Array.of(n)),n]));
 const nativeName=name=>Array.from(name,c=>String.fromCharCode(ansi.get(c))).join('');
 const hash=id=>typeof id==='string'&&/^[0-9a-f]{64}$/.test(id);

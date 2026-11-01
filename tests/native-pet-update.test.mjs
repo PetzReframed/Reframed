@@ -184,6 +184,24 @@ for (const queued of [true, false]) {
     assert.equal(names(f)[2], "notice");
   });
 }
+test('certificate index defaults to the shared pet v+8fc (57e3b0) on a production world without the callback', async () => {
+  const {createNativeRuntimeMemory}=await import('../web/native-runtime-memory.js');
+  for (const [alternate, expected] of [[0, 1], [1, 0], [0, -1]]) {
+    const f = fixture(), data = f.state.field4b64, heap = createNativeRuntimeMemory({allocateBytes: n => new Uint8Array(n)});
+    Object.assign(f.world, heap.hostServices, {getNativePetUpdateStackBytes: (_a, n) => new Uint8Array(n)});
+    heap.bindView(f.actor, f.world.allocateNativePetConstruction(4));
+    Object.assign(f.state, {field0: {address: 0x5b7e28}, field3694: expected === -1 ? 5 : 7, field3e16: 9});
+    f.shell.flag2b = alternate; data.flag5bc80 = 0;
+    f.world.getPetUpdateBrainValue = (_, _brain, offset) => offset === 0x134 ? 10 : 50;
+    f.world.getPetUpdateNamePointer = () => 0x123456;
+    f.world.isPetUpdateNoticeQueued = () => false;
+    f.world.getReservedAlpoInitializationIds = () => ({count: 2, entries: [{field0: 9}, {field0: 7}]});
+    f.world.postPetUpdateMessage = (_, ...args) => f.events.push(['post', ...args]);
+    assert.equal(f.world.getMyAdoptedPetIndex, undefined);
+    f.api.runUpdate();
+    assert.deepEqual(f.events.find(e => e[0] === 'post'), ['post', f.shell.field540, 0x865, 0x84a50000, expected]);
+  }
+});
 test("notice thresholds and Adoption Center exclusion do not read later unavailable consumers", () => {
   for (const [first, scene, second, pointer] of [[11, "Family Room"], [10, "Adoption Center"],
     [10, "Family Room", 49], [10, "Family Room", 50, 0x5b6428]]) {

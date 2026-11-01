@@ -7,6 +7,7 @@ import {createNativeReferenceLink,NATIVE_LEDGE_REFERENCE_TABLE} from './native-r
 import {createNativeAreaSurfaceMap} from './native-area-surface-map.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
+import {createNativeEditorOutline,nativeEditorOutlineKind} from './native-editor-outline.js';
 export {NATIVE_LEDGE_REFERENCE_TABLE} from './native-reference-link.js';
 // Area GetLedgeList4ae420..4ae589, vector children4b1d10/4b1d80,
 // Area boundaries4aeab0, DownloadArea floor4afda0 and bounce4afe40.
@@ -49,7 +50,7 @@ export function createNativeAlpoPhysicsArea(world,actorVirtual){
   const heap=nativeRuntimeMemoryFor(area),data=p=>{const b=heap.bytes(p);return new DataView(b.buffer,b.byteOffset,b.length);},get=(p,o)=>data(p).getInt32(o,true),vector=key===3?0xd18:0xd0c;let selected=null;
   for(let i=0;i<get(area,vector+4);i++){
    const candidate=heap.readPointer(heap.readPointer(area,vector),i*4),y=point.field4,x=point.field0,table=candidate.execution?.field0??candidate.field0??heap.readPointer(candidate,0);
-   const hit=world.invokeNativeEditorPropertyVirtual===undefined?call('invokeUnknownNativeEditorPropertyVirtual',candidate,table,0x2e8,x,y):call('invokeNativeEditorPropertyVirtual',candidate,table,0x2e8,x,y);
+   const hit=world.invokeNativeEditorPropertyVirtual!==undefined?call('invokeNativeEditorPropertyVirtual',candidate,table,0x2e8,x,y):nativeEditorOutlineKind(table)?createNativeEditorOutline(world).invoke(candidate,table,0x2e8,x,y):call('invokeUnknownNativeEditorPropertyVirtual',candidate,table,0x2e8,x,y); //Sprite_Outline::Contains 10001a60
    if(Number(hit)&255){selected=heap.readPointer(heap.readPointer(area,vector),i*4);break;}
   }
   const base=nil(selected)?heap.bytes(area,key===3?0xc80:0xc84):heap.bytes(selected,0x3cc0);

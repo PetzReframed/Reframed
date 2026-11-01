@@ -80,15 +80,17 @@ function reference(target = null, vtable = NATIVE_REFERENCE_LINK_VTABLE) {
 }
 // One seeded variant of a service: present (records its call), absent (the
 // module's own body runs), a task, a failure, or a callback that removes or
-// restores another service of the world.
-function services(random, world, names, events, result) {
+// restores another service of the world. Focus services (those whose own
+// bodies use the lazily built modules) are absent about half the time; the
+// others rarely, so that runs reach them.
+function services(random, world, names, events, result, focus = []) {
   const saved = {}, pick = list => list[Math.floor(random() * list.length)];
   for (const name of names) {
-    const r = random(), plain = function (...args) { events.push([name, args.length]); return result(name); };
-    if (r < 0.35) continue;
-    if (r < 0.5) { world[`${name}Task`] = function* (...args) { events.push([`${name}Task`, args.length]); if (random() < 0.3) yield { kind: 'suspend' }; return result(name); }; continue; }
-    if (r < 0.58) { world[name] = function () { events.push([name, 'throws']); throw random() < 0.5 ? { nativeCode: 7 } : new Error(`${name} failed`); }; continue; }
-    if (r < 0.7) {
+    const scale = focus.includes(name) ? 1 : 0.12, r = random(), plain = function (...args) { events.push([name, args.length]); return result(name); };
+    if (r < 0.45 * scale) continue;
+    if (r < 0.55 * scale) { world[`${name}Task`] = function* (...args) { events.push([`${name}Task`, args.length]); if (random() < 0.3) yield { kind: 'suspend' }; return result(name); }; continue; }
+    if (r < 0.6 * scale) { world[name] = function () { events.push([name, 'throws']); throw random() < 0.5 ? { nativeCode: 7 } : new Error(`${name} failed`); }; continue; }
+    if (r < 0.7 * scale) {
       const other = pick(names);
       world[name] = function (...args) {
         events.push([name, 'mutates', other]);
@@ -109,7 +111,7 @@ function updateRun(UPDATE, seed) {
   const carried = random() < 0.5 ? { execution: { field0: { address: 0x5b5000 } } } : null;
   const actor = { kind: 'pet', id: 1, guidHex: 'ab'.repeat(16),
     stateMachine: { field4: [0x34, 0x18, 0x1b, 3][int(0, 3)], flag40: 0, flag41: 0 }, execution: {
-      field4b64: { flag5bc80: int(0, 1), field9b0: {}, field5bbb8: {} },
+      field4b64: { flag5bc80: random() < 0.9 ? 1 : 0, field9b0: {}, field5bbb8: {} },
       field4bd4: 7, field3e1c: 0, flag4912: int(0, 1), flag4913: 1, field3ed0: 3,
       flag3ed4: 0, flag4916: 0, field4930: reference(), field4928: 0,
       field3d54: {}, field3d50: { flag20: 0 }, field3d48: {},
@@ -119,7 +121,7 @@ function updateRun(UPDATE, seed) {
   const shell = { flag19: 0, flag2da: int(0, 1), field540: {} };
   const world = { getPetUpdateSceneName: () => pick(['Family Room', 'Salon', 'Kitchen']), getScriptCallbackGlobals: () => shell, getAdjValue: () => 0 };
   const pick = list => list[Math.floor(random() * list.length)];
-  services(random, world, UPDATE_SERVICES, events, name => name === 'getPetUpdateTargetAdjective' ? pick([6, 100, 5]) : name === 'getModelBall' ? int(0, 4) : name === 'getCursorSprite' ? null : undefined);
+  services(random, world, UPDATE_SERVICES, events, name => name === 'getPetUpdateTargetAdjective' ? pick([6, 100, 5]) : name === 'getModelBall' ? int(0, 4) : name === 'getCursorSprite' ? null : undefined, ['handlePetting', 'updatePetGoals', 'getModelBall', 'updatePetCarriedSprite']);
   const { wrap } = logger(log), phase = wrap((receiver, slot) => { events.push(['phase', slot]); if (random() < 0.05) throw new Error('phase failed'); }, 'phase');
   const outcomes = [];
   try {
@@ -132,18 +134,19 @@ function updateRun(UPDATE, seed) {
   return { log, events, outcomes, defaults };
 }
 test('pet update with lazily built petting and goal modules matches the former module over 1,500 seeds', () => {
-  const reached = { handlePetting: 0, updatePetGoals: 0 };
+  const reached = { handlePetting: 0, updatePetGoals: 0 }, outcomes = new Map();
   for (let seed = 1; seed <= 1500; seed++) {
     const a = updateRun(OLD_UPDATE, seed), b = updateRun(NEW_UPDATE, seed);
+    for (const o of b.outcomes) outcomes.set(o.slice(0, 80), (outcomes.get(o.slice(0, 80)) ?? 0) + 1);
     assert.deepEqual(b.outcomes, a.outcomes, `seed ${seed}`); assert.deepEqual(b.events, a.events, `seed ${seed}`); assert.deepEqual(b.log, a.log, `seed ${seed}`);
     for (const name of b.defaults) reached[name]++;
   }
   // The modules' own petting and goal bodies (the lazy builds) were reached.
-  assert.ok(reached.handlePetting >= 100 && reached.updatePetGoals >= 50, JSON.stringify(reached));
+  assert.ok(reached.handlePetting >= 100 && reached.updatePetGoals >= 50, JSON.stringify([reached, [...outcomes].sort((x, y) => y[1] - x[1]).slice(0, 12)]));
 });
 
 const PHASE_SERVICES = ['getModelBall', 'getPettingCartesianPose', 'isPettingSceneConstrained', 'getCursorSprite', 'grabPetUpdateSprite', 'petStateMachineNewState',
-  'findPetUpdateScene', 'allocatePetUpdateRectHistory', 'freePetUpdateRectHistory', 'getPetUpdateHolder', 'getPettingSpriteRect', 'getFrameUpdateHoldPoint'];
+  'findPetUpdateScene', 'allocatePetUpdateRectHistory', 'freePetUpdateRectHistory'];
 function phaseRun(PHASES, seed) {
   const random = rng(seed), log = [], events = [], int = (low, high) => low + Math.floor(random() * (high - low + 1));
   const cursor = {}, salon = {};
@@ -152,11 +155,11 @@ function phaseRun(PHASES, seed) {
   const actor = { kind: 'pet', id: 1, guidHex: 'ab'.repeat(16), field130: { field4: 0 }, stateMachine: { field4: int(0, 1) ? 0 : 13 }, execution: {
     field3430: { field0: { address: 0x5b888c }, flag8: 1, field10c: 3, field114: 0, field110: [] },
     field140: 0, field144: 0, field148: int(60, 140), field14c: int(60, 140),
-    field3c38: null, flag3e0c: int(0, 1), field3ed8: reference(null, { address: 0x5b6400 }), field3b64: null,
+    field3c38: null, flag3e0c: Number(random() < 0.2), field3ed8: reference(null, { address: 0x5b6400 }), field3b64: null,
     field3080: resources, field31cc: int(1, 200), field3b6c: 0, field4b64: { field462c: {}, field12d10: 150 },
     field3ba0: null, field3ba4: int(0, 3), field3ba8: int(0, 3) } };
-  const shell = { field2f8: int(0, 120), field2fc: int(0, 120), flag2da: int(0, 1), flag2db: int(0, 1), flag2d0: int(0, 1), flag2d1: int(0, 1), field30: int(0, 1) };
-  const world = { global66a088: reference(), global66a098: reference(), global66a810: { field4: reference(salon) }, global66a678: 0, getScriptCallbackGlobals: () => shell };
+  const onBall = random() < 0.6, shell = { field2f8: onBall ? 50 : int(0, 120), field2fc: onBall ? 50 : int(0, 120), flag2da: int(0, 1), flag2db: int(0, 1), flag2d0: Number(random() < 0.7), flag2d1: Number(random() < 0.2), field30: int(0, 1) };
+  const world = { global66a088: reference(), global66a098: reference(), global66a810: { field4: reference(salon) }, global66a678: 0, getScriptCallbackGlobals: () => shell, getAdjValue: () => 0, getPettingScene: () => null };
   services(random, world, PHASE_SERVICES, events, name => {
     if (name === 'getModelBall') return int(0, 2);
     if (name === 'getPettingCartesianPose') return frame;
@@ -166,7 +169,7 @@ function phaseRun(PHASES, seed) {
     if (name === 'allocatePetUpdateRectHistory') return Array(16).fill(777);
     if (name === 'getPetUpdateHolder') return null;
     return undefined;
-  });
+  }, ['getModelBall']);
   const { wrap } = logger(log), base = wrap((receiver, slot) => { events.push(['base', slot]); if (random() < 0.05) throw new Error('base failed'); }, 'base');
   const outcomes = [];
   try {
@@ -175,22 +178,25 @@ function phaseRun(PHASES, seed) {
       try { outcomes.push(String(random() < 0.7 ? api.runInputPhase() : api.runHistoryPhase())); } catch (error) { outcomes.push(failure(error)); }
     }
   } catch (error) { outcomes.push(failure(error)); }
+  // The contact's own bodies: its getModelBall, or its pickCartesianBall failing.
   const reached = log.some(e => e[0] === 'get' && e[1] === 'world' && e[2] === 'getModelBall' && e[3] === 'undefined');
   return { log, events, outcomes, reached };
 }
 test('pet update phases with a lazily built petting contact match the former module over 1,500 seeds', () => {
-  let reached = 0;
+  let reached = 0; const outcomes = new Map();
   for (let seed = 1; seed <= 1500; seed++) {
     const a = phaseRun(OLD_PHASES, seed), b = phaseRun(NEW_PHASES, seed);
+    for (const o of b.outcomes) outcomes.set(o.slice(0, 80), (outcomes.get(o.slice(0, 80)) ?? 0) + 1);
     assert.deepEqual(b.outcomes, a.outcomes, `seed ${seed}`); assert.deepEqual(b.events, a.events, `seed ${seed}`); assert.deepEqual(b.log, a.log, `seed ${seed}`);
     reached += b.reached;
   }
-  assert.ok(reached >= 20, `contact default reached ${reached}`);
+  assert.ok(reached >= 20, JSON.stringify([reached, [...outcomes].sort((x, y) => y[1] - x[1]).slice(0, 12)]));
 });
 
 // One world update used for every call matches a new one per call: seeded
 // phase sequences over constructed byte-backed Host actors whose dispatch
-// callbacks remove actors from the scene, change the phase global or fail.
+// callbacks remove actors from the scene, change the phase global, clear the
+// world manager or fail.
 function worldRun(shared, seed) {
   const random = rng(seed), int = (low, high) => low + Math.floor(random() * (high - low + 1));
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
@@ -205,6 +211,7 @@ function worldRun(shared, seed) {
       if (r < 0.08 && actors.length) { const victim = actors[int(0, actors.length - 1)]; events.push('remove'); try { membership.remove(scene, victim); } catch (error) { events.push(failure(error)); } }
       else if (r < 0.12) world.global66a678 = int(0, 3);
       else if (r < 0.15) throw new Error('dispatch failed');
+      else if (r < 0.17) { events.push('manager'); try { world.global66a810 = null; } catch (error) { events.push(failure(error)); } }
     },
   };
   const manager = createNativeOberonStorage(heap, heap.registerStaticStorage(new Uint8Array(0x64).fill(0xa5)));

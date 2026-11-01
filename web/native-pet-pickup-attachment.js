@@ -1,3 +1,4 @@
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
@@ -68,7 +69,7 @@ export function createNativePetPickupAttachment(world){
    if(slot===0x18c)return actor.execution[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];
    if(slot===0x100)return actor.execution.field32fc;
   }
-  if(table===NATIVE_MOUSE_SPRITE_TABLES.root||pet(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))){ //every ball, chew, disc, doll, plush, EdibleSprite and Auto-Rolling Ball module imports these same bodies
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root||pet(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||table?.address===0x5b64c8||nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))){ //every ball, chew, disc, doll, plush, EdibleSprite, Auto-Rolling Ball, Enchanted Box and Haunted Box module imports these same bodies, and CursorSprite 5b64c8 keeps them
    if([0x10,0x1c,0x26c,0x270,0x214].includes(slot))return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);
    if([0xfc,0x104].includes(slot))return createNativeScriptAttachmentCore(world).invoke(actor,table,slot,...args);
    if(slot===0x220)return setNativeAlpoHolder(actor,world,...args);
@@ -80,6 +81,7 @@ export function createNativePetPickupAttachment(world){
   if(slot===0x100&&table?.address===0x5b7648)return actor.execution.field32fc;
   if(slot===0x21c)return createNativeSpriteHolderQuery(world).child(actor,table,slot,...args);
   if(slot===0x18c&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //4206c0, imported by the starter and ball modules too
+  if(slot===0x18c&&(isNativeEnchantedBoxTable(table)||table?.address===0x5b64c8))return actor.execution[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`]; //GetAdjValue 4206c0: CursorSprite 5b64c8 (a pounce at the cursor) and the Enchanted and Haunted Box roots (ordinal 4111)
   if(typeof world.invokeUnknownNativePickupAttachmentVirtual!=='function')fail(`invokeUnknownNativePickupAttachmentVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
   return call('invokeUnknownNativePickupAttachmentVirtual',actor,table,slot,...args);
  }

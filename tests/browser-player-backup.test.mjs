@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {readFileSync,existsSync} from 'node:fs';import {join} from 'node:path';
+import {readFileSync,existsSync} from 'node:fs';import {fixturePetPath} from './native-fixture-pets.js';
 import {zipSync} from '../web/vendor/fflate.js';
 import {encodeFileBackup,decodeFileBackup} from '../web/browser-file-backup.js';
 import {NATIVE_RUNTIME_AREA_SIGNATURE} from '../web/native-runtime-area-file-filter.js';
@@ -8,7 +8,7 @@ import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,BROWSER_PLAYER_BACK
 // recording stores. Real IndexedDB stores (duplicates, kept names, exact bytes
 // after reopening) and the page controls are covered by
 // tests/check_browser_player_backup.py.
-const PET=process.env.PETZ_GAME_DIR?join(process.env.PETZ_GAME_DIR,'Adopted Petz','Pouncer.pet'):null,skip=!PET||!existsSync(PET);
+const PET=fixturePetPath('Pouncer'),skip=!existsSync(PET);
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 const scene=tail=>{const sig=NATIVE_RUNTIME_AREA_SIGNATURE,b=new Uint8Array(8+sig.length+tail.length),d=new DataView(b.buffer);b.set([0,0,0,5]);d.setInt32(4,sig.length,true);for(let i=0;i<sig.length;i++)b[8+i]=sig.charCodeAt(i);b.set(tail,8+sig.length);return b;};
 const file=async(directory,name,bytes,stat)=>({directory,name,id:await sha(bytes),bytes,stat});

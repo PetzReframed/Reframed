@@ -1,4 +1,5 @@
 import {createBrowserUuidPlatform}from'../web/browser-uuid-platform.js';
+import {fixturePetPath} from './native-fixture-pets.js';
 import {createNativeApplicationInitialization}from'../web/native-application-initialization.js';
 import {readFileSync}from'node:fs';import {createHash}from'node:crypto';import {inspectPetState}from'../../Petz5OnlineEditor/web/pet-save.js';
 import assert from 'node:assert/strict';import {mkdtemp,mkdir,writeFile,readFile,rm}from'node:fs/promises';import path from'node:path';import {tmpdir}from'node:os';
@@ -12,9 +13,10 @@ import {createNativePetzInfoDestruction} from '../web/native-petz-info-destructi
 
 export async function verifyNativeOriginalConception(context,{world,heap,actor,companionActor},{onSavedPregnancy=null}={}){
 
- for(const [name,age,digest] of [['Pouncer',27,'44782e206163b056acf67a2208f2244b37f32abc0dbcc1a910df741aa06fd961'],['Jeep',39,'a08e9b83e4d1547a2f6d52732a8dc575ad001f619f2826cc4fff3210da5728e6']]){const bytes=new Uint8Array(readFileSync((process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Adopted Petz/'+name+'.pet'));assert.equal(createHash('sha256').update(bytes).digest('hex'),digest);const parsed=inspectPetState(bytes);assert.equal(parsed.name,name);assert.equal(parsed.biorhythms[8].value,age);}
- const mother=companionActor,mi=mother.execution.field4b64,fi=actor.execution.field4b64;assert.deepEqual([fi.flag5bbb0,mi.flag5bbb0],[0,1]);assert.deepEqual([nativePetzInfoTraits(fi.field9b0.field0)[8].field4,nativePetzInfoTraits(mi.field9b0.field0)[8].field4],[33,45]);
- context.diagnostic('Actual restored Pouncer male33 / Jeep female45 after native next-day normalization.');
+ // Pin 2026-11-01 (was 44782e…/27 and a08e9b…/39): the original's new-day launch aged both by 6 before re-saving.
+ for(const [name,age,digest] of [['Pouncer',33,'1b76f91feab36c52fb0dbe0e26184c20f4074c34d1f51e15acd3c2fdd6fe2b5f'],['Jeep',45,'47af32fed35cf64935202dcc3c61c89a57347d91c0d8ed23497247bfecf057b4']]){const bytes=new Uint8Array(readFileSync(fixturePetPath(name)));assert.equal(createHash('sha256').update(bytes).digest('hex'),digest);const parsed=inspectPetState(bytes);assert.equal(parsed.name,name);assert.equal(parsed.biorhythms[8].value,age);}
+ const mother=companionActor,mi=mother.execution.field4b64,fi=actor.execution.field4b64;assert.deepEqual([fi.flag5bbb0,mi.flag5bbb0],[0,1]);assert.deepEqual([nativePetzInfoTraits(fi.field9b0.field0)[8].field4,nativePetzInfoTraits(mi.field9b0.field0)[8].field4],[39,51]);
+ context.diagnostic('Actual restored Pouncer male39 / Jeep female51 after native next-day normalization.');
  installNativeReproductionFixturePlatform(context,{world,heap});
  const baseline=heap.stackDiagnostics(),operation=createNativePetMating(world).mate(actor,mother),first=operation.next();assert.equal(first.done,false);assert.equal(first.value.kind,'write');assert.equal(first.value.relativePath,'\\Adopted Petz\\Jeep.pet');
  const root=await mkdtemp(path.join(tmpdir(),'petz-original-conception-'));try{

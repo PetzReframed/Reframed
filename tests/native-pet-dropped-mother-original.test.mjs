@@ -21,6 +21,7 @@ import {createNativeOberonInitialization} from '../web/native-oberon-initializat
 import {NATIVE_DOOR_TABLES} from '../web/native-adoption-door.js';
 import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
 import {nativePetzInfoTraits} from '../web/native-petz-info-storage.js';
+import {installOriginalScene} from './native-scene-travel-fixture.js';
 
 // Production's automatic-stack name lists; each provider takes its size as the last argument.
 const productionStackNames=[...readFileSync(new URL('../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
@@ -127,7 +128,8 @@ test('StateDropped sends a mother released outside the Nursery after her newborn
   const relative=a=>{const p=createNativePetRelativePoint(world).relativePoint(a,{},a);return{x:p.field0,y:p.field4};};
   const rectOf=a=>()=>{const r=createNativePetSocialAwareness(world).invoke(a,a.execution.field0,0x328,{},a);return{left:r.field0,top:r.field4,right:r.field8,bottom:r.fieldc};};
   const host=a=>{const h=a.execution.field3b64;return h===world.global66a820?'familyRoom':String(h?.field0?.address??h?.execution?.field0?.address??h);};
-  for(let i=0;i<40;i++)await step({x:20,y:20},false);
+  // The mother may be carrying a newborn by then (carryPet); ordinary updates continue until she puts it down.
+  for(let i=0;i<40||i<400&&!family.every(a=>a.execution.field3b64===world.global66a820);i++)await step({x:20,y:20},false);
   context.diagnostic('hosts '+JSON.stringify(family.map(a=>[name(a),host(a),a.stateMachine.field4,a.execution.field3b58?.fieldc===world.global66a820])));
   assert.ok(family.every(a=>a.execution.field3b64===world.global66a820),'the mother and her newborns are in the Family Room');
   const dependent=()=>{const id=(m.field4900<<16)>>16;return children.find(c=>live(c)&&((c.execution.field3694<<16)>>16)===id)??null;};
@@ -190,4 +192,42 @@ test('StateDropped sends a mother released outside the Nursery after her newborn
   assert.equal(outcome.carried.before.carrying,outcome.carried.newborn,'she carries her newborn when released again');
   assert.ok(outcome.carried.added.includes(`mother:10/99>Empty,${outcome.carried.newborn}`),'released carrying it: goal 10 at 99 toward it');
  }
+});
+
+// A mother changing area with her newborn: Area MovePetz (4af810) admits every
+// travelling pet through SwitchToNewEnvironment (+91c, 57e710), which sets +4928
+// to 20. Twenty updates later RunUpdate's CarryBaby (580f50) picks the dependent
+// (+4900) up, and 4d3060..4d315b queues goal 10 (carryPet) at 99 toward (Empty,
+// newborn) with 1, -1, -1. The port had neither CarryBaby's attachment slots nor
+// the goal and stopped there. With no Nursery the birth happens in the Family
+// Room; once the mother has come in (+3e0c clear) Go To takes the family to the
+// Back Yard.
+test('a mother taken to the Back Yard with her newborn picks it up and queues goal 10 twenty updates later',async context=>{
+ const outcome=await runFamily(context,{nursery:false},async owners=>{
+  const{world,mother,children,name,step,manager}=owners,m=mother.execution,family=[mother,...children];
+  for(let i=0;i<400&&(i<10||m.flag3e0c||!family.every(a=>a.execution.field3b64===world.global66a820));i++)await step({x:20,y:20},false);
+  assert.equal(m.flag3e0c,0,'the mother has come in');
+  const id=(m.field4900<<16)>>16,dependent=children.find(c=>((c.execution.field3694<<16)>>16)===id);
+  assert.ok(dependent,'the mother names a newborn (+4900)');
+  const yard=await installOriginalScene(owners,'backYard',{toys:['Watering Can','Flowers','Stick']});yard.travel();
+  for(let i=0;i<20&&manager.field4.fieldc!==yard.room;i++)await step({x:20,y:20},false);
+  assert.equal(manager.field4.fieldc,yard.room,'Go To enters the Back Yard');
+  // The GoalToken is built in RunUpdate's own frame, at +1c.
+  let frame=null;const provide=world.getNativePetUpdateStackBytes;world.getNativePetUpdateStackBytes=(a,n)=>{const bytes=provide(a,n);if(a===mother)frame=bytes;return bytes;};
+  const countdown=[m.field4928];
+  for(let i=0;i<20;i++){await step({x:20,y:20},false);countdown.push(m.field4928);}
+  world.getNativePetUpdateStackBytes=provide;
+  const view=new DataView(frame.buffer,frame.byteOffset,frame.length),token=[0x20,0x54,0x44,0x48,0x4c].map(o=>view.getInt32(o,true));
+  const goal=m.field3d50.field14.find(g=>g.field4===10&&g.field38===99);
+  const queued={countdown,token,goal:goal?[goal.field8.fieldc===world.global66acf8?'Empty':name(goal.field8.fieldc),name(goal.field18.fieldc),goal.field28,goal.field2c,goal.field30]:null,carrying:name(m.field3ef4),dependent:name(dependent)};
+  // Goal 10 then runs through PlanCarryPet with ordinary updates.
+  const after=[];for(let tick=0;tick<150;tick++){await step({x:20,y:20},false);const key=`${mother.stateMachine.field4}:${goalsOf(mother)[0]??'-'}:${name(m.field3ef4)}`;if(after.at(-1)?.key!==key)after.push({tick,key});}
+  const result={queued,after};context.diagnostic(JSON.stringify(result));return result;
+ });
+ if(outcome===null)return;
+ const {queued}=outcome;
+ assert.deepEqual(queued.countdown,Array.from({length:21},(_,i)=>20-i),'+4928 counts down from 20 after the move');
+ assert.deepEqual(queued.token,[10,99,1,-1,-1],'GoalToken(10, 99, ..., 1, -1, -1) at RunUpdate frame +1c');
+ assert.deepEqual(queued.goal,['Empty',queued.dependent,1,-1,-1],'goal 10 at 99 toward (Empty, newborn)');
+ assert.equal(queued.carrying,queued.dependent,'CarryBaby attached the newborn');
 });

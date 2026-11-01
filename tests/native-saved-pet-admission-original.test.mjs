@@ -10,7 +10,8 @@ import {createNativePetRegistryLoading} from '../web/native-pet-registry-loading
 import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../web/native-pet-save-input.js';
 import {nativePetSaveOutputHostServices} from '../web/native-pet-save-output.js';
 import {createNativeLnzSaveStreamPlatform} from '../web/native-lnz-save-stream-platform.js';
-import {openSync,closeSync,fstatSync} from 'node:fs';
+import {openSync,closeSync} from 'node:fs';
+import {fixturePetPath,fixturePetBytes,fixturePetStat} from './native-fixture-pets.js';
 import {createBrowserSurfacePlatform} from '../web/browser-surface-platform.js';
 import {createBrowserPalettePlatform,installBrowserPalettePlatform} from '../web/browser-palette-platform.js';
 import {createNativePaletteGlobals,createNativePaletteState,NATIVE_PALETTE_SOURCE} from '../web/native-palette-state.js';
@@ -25,9 +26,9 @@ import {createNativeModuleUnloading} from '../web/native-module-unloading.js';
 
 test('original Pouncer roster info initializes an actual verified B+W actor without replacing saved identity',async context=>{
  const root=fileURLToPath(new URL('..',import.meta.url)),python=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`,game=process.env.PETZ_GAME_DIR??'D:/Others/Petz 5';
- if(!existsSync(python)||!existsSync(`${root}/assets/source/manifest.json`)||!existsSync(`${game}/Adopted Petz/Pouncer.pet`)){context.skip('Imported originals, Pouncer and project Python required');return;}
+ if(!existsSync(python)||!existsSync(`${root}/assets/source/manifest.json`)||!existsSync(fixturePetPath('Pouncer'))){context.skip('Imported originals, Pouncer and project Python required');return;}
  const result=spawnSync(python,['-c',"import json;from dataclasses import asdict;from petz.import_assets import load_project_assets;from petz.scp import ScriptLibrary;from petz.native_texture_resources import native_startup_resource_packet;from petz.native_state_name_resources import native_state_name_sources;from petz.native_palette_resources import native_palette_sources;s=load_project_assets();print(json.dumps(dict(palette=native_palette_sources(s),startup=native_startup_resource_packet(s,'cat-767cdc04a0d124a6'),pouncer=native_startup_resource_packet(s,'cat-808277b01299e279'),names=native_state_name_sources(s),commands=[asdict(v) for v in ScriptLibrary(s).specs()],adoption=None)))"],{cwd:root,encoding:'utf8',maxBuffer:80*1024*1024});assert.equal(result.status,0,result.stderr);
- const source=JSON.parse(result.stdout),original=new Uint8Array(readFileSync(`${game}/Adopted Petz/Pouncer.pet`));
+ const source=JSON.parse(result.stdout),original=fixturePetBytes('Pouncer');
  await runNativeStartupFixture({source,assert,digest:b=>createHash('sha256').update(b).digest('hex')},true,false,async({world,heap,provider,shell,petRegistry,names,actor:alley})=>{
   const bw=await createNativeStartupResourcesFromPayload({payload:source.pouncer,breedId:source.pouncer.breedId,moduleRegistry:provider.moduleRegistry});
   // Download-owned Small libraries contain the breed only; shared texture
@@ -49,8 +50,8 @@ test('original Pouncer roster info initializes an actual verified B+W actor with
   world.getCurrentDirectoryA=(_n,out)=>{write(out,cwd);return cwd.length;};world.setCurrentDirectoryA=path=>{const next=text(path);assert.ok(next==='C:\\Petz5'||next===directory);cwd=next;return 1;};
   world.findFirstFileA=(pattern,out)=>{assert.equal(text(pattern),'*.pet');assert.equal(cwd,directory);searching=true;out.fill(0);write(out.subarray(44),'Pouncer.pet');return search;};world.findNextFileA=h=>{assert.equal(h,search);return 0;};world.findClose=h=>{assert.equal(h,search);searching=false;return 1;};
   world.getNativeModulePathBuffer=()=>new Uint8Array(1024);world.getNativePetSaveFileOpenProtection=()=>420;
-  world.constructNativePetSaveFileInput=(path,mode,protection,base)=>{assert.equal(text(path),directory+'Pouncer.pet');assert.deepEqual([mode,protection,base],[0xa1,420,1]);const fd=openSync(`${game}/Adopted Petz/Pouncer.pet`,'r');opened.add(fd);const input=createNativePetSaveInput(new Uint8Array(readFileSync(fd)));return new Proxy(input,{get(target,name){return name==='fileDescriptor'?fd:target[name];}});};
-  world.destroyNativePetSaveFileInput=input=>{assert.ok(opened.delete(input.fileDescriptor));closeSync(input.fileDescriptor);};world.nativePetSaveFstat=(fd,out)=>{const stat=fstatSync(fd),d=new DataView(out.buffer,out.byteOffset,out.byteLength);d.setInt32(28,Math.floor(stat.mtimeMs/1000),true);d.setInt32(32,Math.floor(stat.ctimeMs/1000),true);return 0;};
+  world.constructNativePetSaveFileInput=(path,mode,protection,base)=>{assert.equal(text(path),directory+'Pouncer.pet');assert.deepEqual([mode,protection,base],[0xa1,420,1]);const fd=openSync(fixturePetPath('Pouncer'),'r');opened.add(fd);const input=createNativePetSaveInput(new Uint8Array(readFileSync(fd)));return new Proxy(input,{get(target,name){return name==='fileDescriptor'?fd:target[name];}});};
+  world.destroyNativePetSaveFileInput=input=>{assert.ok(opened.delete(input.fileDescriptor));closeSync(input.fileDescriptor);};world.nativePetSaveFstat=(fd,out)=>{assert.ok(opened.has(fd));const stat=fixturePetStat('Pouncer'),d=new DataView(out.buffer,out.byteOffset,out.byteLength);d.setInt32(28,Math.floor(stat.mtimeMs/1000),true);d.setInt32(32,Math.floor(stat.ctimeMs/1000),true);return 0;};
   createNativePetRegistryLoading(world,petRegistry).load();assert.equal(opened.size,0);assert.equal(searching,false);assert.equal(cwd,'C:\\Petz5');
   const info=petRegistry.infoRows()[0].fieldc,header=petRegistry.descriptorRows()[0];assert.equal(text(header.field2),'Pouncer');assert.equal(text(info.field5bbb4.field8),'Pouncer');
   const genome=info.field5bb88,ancestry=info.field5bbb4,relationships=info.field5bb7c,attitudes=info.field5bb80,guid=heap.bytes(ancestry,0x1c,16).slice();
@@ -80,6 +81,6 @@ test('original Pouncer roster info initializes an actual verified B+W actor with
   admit();
   const retry=heap.pointerWords(registry.field4c).slice(0,registry.field50).find(a=>a?.execution?.field0===factory.tables.root&&a.execution.field4b64===info);assert.ok(retry);assert.equal(info.field5bb7c,relationships);
   createNativePetDestruction(world).deletePet(retry,1);unloading.flush();assert.equal(platform.diagnostics().outstandingModules,0);assert.equal(heap.stackDiagnostics().frames,0);
-  assert.deepEqual(new Uint8Array(readFileSync(`${game}/Adopted Petz/Pouncer.pet`)),original);
+  assert.deepEqual(fixturePetBytes('Pouncer'),original);
  });
 });

@@ -10,6 +10,7 @@ import {constructNativePetzInfo} from '../web/native-petz-info-construction.js';
 import {createNativePetDestruction} from '../web/native-pet-destruction.js';
 import {createNativeCasePetAdmission} from '../web/native-case-pet-admission.js';
 import {nativeLoadInfoRows} from '../web/native-breed-load-info.js';
+import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../web/native-petz-profile.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[],shell={flag2c:0,flag2d:1,field2c8:null,field278:0,field368:123};
@@ -79,13 +80,25 @@ test('action failure is outside initialization cleanup while host failure preser
  }
 });
 
-test('sex prompt uses actual automatic bytes and publishes the retained info before loading',()=>{
+// LoadPetz 4e397d: DialogBoxParamA(Shell +518, 167, Shell +540, ImportConfirmDlgProc 4c5980, &record) is a
+// modal step: the admission suspends at its dialog intent, with its automatic frame, and resumes with the result.
+test('sex prompt suspends at dialog 167 with actual automatic bytes and publishes the retained info before loading',()=>{
  for(const answer of[7,6]){const f=fixture(),app={field34:4};f.row.field314=0x1c01;const name=f.alloc(0x34);name.fill(0xa5);f.info.field5bbb4=name;
   f.world.getNativeShellGlobalStorage=()=>({global668a88:app});f.shell.field540={window:1};f.shell.field518={module:1};
-  f.world.dialogBoxParamA=(module,id,window,procedure,params)=>{assert.equal(app.field34,5);assert.equal(module,f.shell.field518);assert.equal(window,f.shell.field540);assert.equal(id,0xa7);assert.equal(procedure,0x4c5980);assert.equal(f.heap.readPointer(params,0),f.row.field2);assert.deepEqual([...params.subarray(4)],[0,0xa5,0xa5,0xa5]);return answer;};
   const load=f.world.loadNativeCasePetDownload;f.world.loadNativeCasePetDownload=(...args)=>{assert.equal(f.row.field314,0x1001);assert.equal(f.info.flag5bbb0,Number(answer===7));assert.equal(name[0x31],Number(answer===7));assert.equal(name[0x30],0xa5);return load(...args);};
-  assert.equal(f.admit(),true);assert.equal(f.heap.stackDiagnostics().frames,0);
+  const sex=f.info.flag5bbb0,task=f.api.admitTask(f.actor,3000,0,0,0),step=task.next(),intent=step.value;
+  assert.equal(step.done,false);assert.deepEqual([intent.kind,intent.module,intent.id,intent.parent,intent.procedure],['dialog',f.shell.field518,0xa7,f.shell.field540,NATIVE_IMPORT_CONFIRM_DIALOG]);
+  assert.equal(app.field34,5);assert.equal(f.heap.readPointer(intent.param,0),f.row.field2);assert.deepEqual([...f.heap.bytes(intent.param,4,4)],[0,0xa5,0xa5,0xa5]);
+  // Nothing after DialogBoxParamA has run while the dialog is open.
+  assert.deepEqual(f.events.map(x=>x[0]),[0x4c]);assert.equal(f.row.field314,0x1c01);assert.equal(f.info.flag5bbb0,sex);assert.equal(name[0x31],0xa5);assert.equal(f.heap.stackDiagnostics().frames,1);
+  const done=task.next(answer);assert.deepEqual([done.done,done.value],[true,true]);assert.deepEqual(f.events.map(x=>x[0]),[0x4c,'load',0x468]);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
+});
+
+test('the synchronous admission fails explicitly at the sex prompt and a native failure in the dialog releases the frame',()=>{
+ const setup=()=>{const f=fixture();f.row.field314=0x401;f.world.getNativeShellGlobalStorage=()=>({global668a88:{field34:0}});return f;};
+ {const f=setup();assert.throws(()=>f.admit(),/asynchronous platform intent/);}
+ {const f=setup(),task=f.api.admitTask(f.actor,3000,0,0,0),error=Object.assign(Error('dialog'),{nativeCode:1});task.next();assert.throws(()=>task.throw(error),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.row.field314,0x401);assert.deepEqual(f.events.map(x=>x[0]),[0x4c]);}
 });
 
 test('dirty callback may change active slot without changing the captured destination',()=>{

@@ -85,7 +85,7 @@ export function createNativePetDiscipline(world){
   let argumentsLive=true,goal=null;
   try{
    links.assign(second,event.field18.fieldc);links.assign(first,event.field8.fieldc); //4ff830 copies, second first
-   createNativeGoalTokens(actor,world).constructParameterizedGoal(token,92,100,first,second,0x1d9,1,-1);argumentsLive=false;goal=token;
+   argumentsLive=false;createNativeGoalTokens(actor,world).constructParameterizedGoal(token,92,100,first,second,0x1d9,1,-1);goal=token; //GoalToken51a460 RET0x34 owns both arguments once entered
    yield* managerTask(actor,0x10,token);
    notifications.destroyGoal(token);goal=null;
    const banner=world.global66a240.execution.field3650,destination=world.global647d28;if(destination===undefined)fail('global647d28 banner storage');
@@ -102,7 +102,7 @@ export function createNativePetDiscipline(world){
   let argumentsLive=true,goal=null;
   try{
    links.assign(second,secondTarget);links.assign(first,firstTarget);
-   createNativeGoalTokens(actor,world).constructParameterizedGoal(token,id,priority,first,second,a28,a2c,a30);argumentsLive=false;goal=token;
+   argumentsLive=false;createNativeGoalTokens(actor,world).constructParameterizedGoal(token,id,priority,first,second,a28,a2c,a30);goal=token;
    yield* managerTask(actor,0x10,token);
    notifications.destroyGoal(token);goal=null;
    heap.releaseStackStorage(raw);

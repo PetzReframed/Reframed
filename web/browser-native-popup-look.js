@@ -77,13 +77,14 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=
  const image=handle=>{if(handle===null||handle===0||handle===undefined||!readBitmap)return null;if(!images.has(handle))images.set(handle,readBitmap(handle));return images.get(handle);};
  const css=(element,style)=>{Object.assign(element.style,style);return element;};
  const box=(element,left,top,width,height)=>css(element,{position:'absolute',left:`${left}px`,top:`${top}px`,width:`${width}px`,height:`${height}px`});
- function canvas(kind,source){const c=doc.createElement('canvas');c.width=source.width;c.height=source.height;c.dataset[kind]='true';c.getContext('2d').putImageData(new ImageData(source.data,source.width,source.height),0,0);css(c,{pointerEvents:'none',imageRendering:'pixelated'});return c;}
+ // Drawn after insertion: a worker canvas sends its pixels to the page only once attached.
+ function canvas(kind,source,parent,left,top){const c=doc.createElement('canvas');c.width=source.width;c.height=source.height;c.dataset[kind]='true';css(box(c,left,top,source.width,source.height),{pointerEvents:'none',imageRendering:'pixelated'});parent.appendChild(c);c.getContext('2d').putImageData(new ImageData(source.data,source.width,source.height),0,0);return c;}
  function kindOf(row){if(Number.isInteger(row.paintColor))return'paint';if(row.type&0x800)return'separator';if(row.id>=3000&&row.id<=3999)return'pet';if((row.type&0x100)&&row.id>=11000&&row.id<=13999)return'goto';return'text';}
 
  function panel(kind,container,x,y){
   const frame=kind==='custom'?M.customFrame:M.trackFrame,element=doc.createElement('div');element.setAttribute('role','menu');
   css(element,{position:'absolute',left:`${x}px`,top:`${y}px`,zIndex:'1000',display:'block',boxSizing:'content-box',margin:'0',...frameStyle(frame),background:C.menu,color:C.menuText,font:CLASSIC_MENU_FONTS.gui,
-   overflowX:'hidden',overflowY:'auto',scrollbarWidth:'none',maxHeight:`${Math.max(0,container.clientHeight-2*frame)}px`,maxWidth:`${Math.max(0,container.clientWidth-2*frame)}px`,imageRendering:'pixelated',userSelect:'none',cursor:'default',outline:'none'});
+   overflowX:'hidden',overflowY:'auto',scrollbarWidth:'none',maxHeight:`${Math.max(0,container.clientHeight-2*frame)}px`,maxWidth:`${Math.max(0,container.clientWidth-2*frame)}px`,imageRendering:'pixelated',userSelect:'none',cursor:'default',outline:'none',visibility:'hidden'});
   panels.set(element,{kind,frame,container,x,y,rows:[],selected:-1,width:0,keyboard:false,sub:null,subIndex:-1});
   element.addEventListener('pointerleave',()=>{const s=panels.get(element);if(s&&s.sub===null)select(element,-1);});
   element.addEventListener('keydown',()=>{const s=panels.get(element);if(s)s.keyboard=true;});
@@ -93,7 +94,7 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=
   const button=doc.createElement('button');button.type='button';button.setAttribute('role','menuitem');button.disabled=Boolean(source.state&3);
   // The text is the button's own text node (Playwright and assistive tools read the row by it).
   button.textContent=text;sources.set(button,{source,text});
-  css(button,{display:'block',position:'relative',zIndex:'0',boxSizing:'border-box',padding:'0',margin:'0',border:'0',borderRadius:'0',background:C.menu,color:C.menuText,font:CLASSIC_MENU_FONTS.gui,textAlign:'left',outline:'none',cursor:'default',overflow:'hidden',whiteSpace:'pre'});
+  css(button,{display:'block',position:'relative',zIndex:'0',boxSizing:'border-box',padding:'0',margin:'0',border:'0',borderRadius:'0',background:C.menu,color:C.menuText,font:CLASSIC_MENU_FONTS.gui,textAlign:'left',outline:'none',cursor:'default',overflow:'hidden',whiteSpace:'pre',opacity:'1',transition:'none'}); // the page fades disabled buttons and animates button colours; menus do neither
   return button;
  }
  function separator(){const hr=doc.createElement('hr');separators.add(hr);css(hr,{display:'block',boxSizing:'border-box',height:`${M.separator}px`,margin:'0',padding:'0',border:'0',backgroundColor:C.menu,backgroundImage:`linear-gradient(${C.shadow},${C.shadow}),linear-gradient(${C.hilight},${C.hilight})`,backgroundSize:'calc(100% - 2px) 1px',backgroundPosition:`1px ${(M.separator/2)|0}px,1px ${((M.separator/2)|0)+1}px`,backgroundRepeat:'no-repeat'});return hr;}
@@ -141,13 +142,13 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=
  // key names the drawn variant; make() returns its {width,height,data}.
  function bitmapPart(r,name,kind,key,make,left,top){
   if(r.parts[name]&&r.parts[name+'Key']===key){show(r.parts[name],true);return;}
-  r.parts[name]?.remove();const source=make(),c=canvas(kind,source);box(c,left,top,source.width,source.height);r.el.appendChild(c);r.parts[name]=c;r.parts[name+'Key']=key;
+  r.parts[name]?.remove();const c=canvas(kind,make(),r.el,left,top);r.parts[name]=c;r.parts[name+'Key']=key;
  }
  function hidePart(r,name){if(r.parts[name])show(r.parts[name],false);}
  function dither(r,name,left,width,height){
   const key=`${left}:${width}:${height}`;if(r.parts[name]&&r.parts[name+'Key']===key){show(r.parts[name],true);return;}
   r.parts[name]?.remove();const data=new Uint8ClampedArray(width*height*4);for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(ditherBlack(x,y))data[(y*width+x)*4+3]=255;
-  const c=canvas('menuDither',{width,height,data});box(c,left,0,width,height);r.el.appendChild(c);r.parts[name]=c;r.parts[name+'Key']=key;
+  const c=canvas('menuDither',{width,height,data},r.el,left,0);r.parts[name]=c;r.parts[name+'Key']=key;
  }
  function render(state,r,selected){
   const source=r.source,disabled=Boolean(source.state&3)||r.el.disabled,W=state.width,H=r.height;
@@ -204,6 +205,9 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=
  }
  function closeSubmenu(element){const s=panels.get(element);if(s?.sub){closeSubmenu(s.sub);s.sub.remove();s.sub=null;s.subIndex=-1;}}
  const contains=(element,target)=>{const s=panels.get(element);return element.contains(target)||Boolean(s?.sub&&contains(s.sub,target));};
+ // A panel stays hidden while it is measured and placed (a worker builds it over
+ // several page round trips), so it never shows, or takes input, half laid out.
+ function reveal(element){element.style.visibility='visible';}
  function moved(element,x,y){const s=panels.get(element);if(s){s.x=x;s.y=y;}}
- return{panel,row,separator,layout,select,cascade,closeSubmenu,contains,moved,state:element=>panels.get(element)};
+ return{panel,row,separator,layout,select,cascade,closeSubmenu,contains,moved,reveal,state:element=>panels.get(element)};
 }

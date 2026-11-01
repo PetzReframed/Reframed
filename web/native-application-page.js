@@ -12,6 +12,7 @@ import {createBrowserHelpContentViewer} from './browser-help-content.js';
 import {createBrowserOptionsPanels} from './browser-options-panels.js';
 import {resetBrowserGame} from './browser-game-reset.js';
 import {createBrowserPicturePicker} from './browser-picture-picker.js';
+import {createBrowserOpenFilePicker} from './browser-open-file-picker.js';
 // User activation creates/resumes audio before asynchronous resource preload.
 // skipPregame launches on mount without activation, so audio resumes on the first pointer or key input.
 // The Application runs in a dedicated worker when the page is cross-origin
@@ -39,15 +40,16 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  start.type='button';start.textContent='Run';progress.setAttribute('role','status');progress.setAttribute('aria-live','polite');progress.hidden=true;status.textContent='Development build. Gameplay is incomplete. Use Save pets to keep changes in this browser.';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  // Native scene maps and backdrop coordinates cover1024x768. Keep that logical
  // desktop fixed; the outer viewport scrolls when the browser is narrower.
- Object.assign(page.style,{maxWidth:'1056px',boxSizing:'border-box',padding:'16px',margin:'0 auto'});Object.assign(viewport.style,{overflow:'auto',width:'100%',position:'relative'});Object.assign(workspace.style,{position:'relative',width:'1024px',height:'768px',background:'#285b60',overflow:'hidden'});workspace.setAttribute('aria-label','Petz game');
+ // The game area is at the top; the page buttons, status line and error report follow below it.
+ Object.assign(page.style,{maxWidth:'1056px',boxSizing:'border-box',padding:'16px',margin:'0 auto'});Object.assign(viewport.style,{overflow:'auto',width:'100%',position:'relative',marginBottom:'8px'});Object.assign(workspace.style,{position:'relative',width:'1024px',height:'768px',background:'#285b60',overflow:'hidden'});workspace.setAttribute('aria-label','Petz game');
  Object.assign(overlay.style,{position:'absolute',inset:'0',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'16px',pointerEvents:'none',zIndex:'20'});
  Object.assign(start.style,{pointerEvents:'auto',font:'bold 20px Tahoma, sans-serif',padding:'12px 48px',cursor:'pointer'});
  Object.assign(progress.style,{margin:'0',padding:'8px 14px',maxWidth:'90%',background:'#000b',color:'#fff',font:'14px Tahoma, sans-serif',borderRadius:'4px',textAlign:'center'});
  overlay.append(start,progress);viewport.append(workspace,overlay);
  const errorPanel=doc.createElement('section'),copyError=doc.createElement('button'),copyStatus=doc.createElement('span'),errorDetails=doc.createElement('details'),errorSummary=doc.createElement('summary'),errorText=doc.createElement('textarea');
- errorPanel.hidden=true;errorPanel.setAttribute('aria-label','Game error report');copyError.type='button';copyError.textContent='Copy error report';copyStatus.setAttribute('role','status');copyStatus.style.marginLeft='8px';errorSummary.textContent='Error details';errorText.readOnly=true;errorText.rows=10;errorText.setAttribute('aria-label','Error report');Object.assign(errorText.style,{width:'100%',boxSizing:'border-box',font:'12px monospace'});errorPanel.style.marginBottom='12px';errorText.addEventListener('click',()=>errorText.select());errorDetails.append(errorSummary,errorText);errorPanel.append(copyError,copyStatus,errorDetails);
+ errorPanel.hidden=true;errorPanel.setAttribute('aria-label','Game error report');copyError.type='button';copyError.textContent='Copy error report';copyStatus.setAttribute('role','status');copyStatus.style.marginLeft='8px';errorSummary.textContent='Error details';errorText.readOnly=true;errorText.rows=10;errorText.setAttribute('aria-label','Error report');Object.assign(errorText.style,{width:'100%',boxSizing:'border-box',font:'12px monospace'});errorPanel.style.marginTop='12px';errorText.addEventListener('click',()=>errorText.select());errorDetails.append(errorSummary,errorText);errorPanel.append(copyError,copyStatus,errorDetails);
  copyError.addEventListener('click',async()=>{try{if(typeof view.navigator.clipboard?.writeText!=='function')throw Error('Clipboard unavailable');await view.navigator.clipboard.writeText(errorText.value);copyStatus.textContent='Copied.';}catch{errorDetails.open=true;errorText.focus();errorText.select();copyStatus.textContent='Press Ctrl+C to copy the selected report.';}});
- page.append(save,closeButton,backUp,restore,fileInput,status,errorPanel,viewport);root.replaceChildren(page);
+ page.append(viewport,save,closeButton,backUp,restore,fileInput,status,errorPanel);root.replaceChildren(page);
  let started=false;
  const helpViewer=createBrowserHelpViewer({container:workspace,load:async()=>{const r=await view.fetch('/api/native-help');if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();}});
  // Options > Frame Rate (port setting): the player's choice, else PETZ_FPS.
@@ -59,7 +61,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  rateOverlaySetting.subscribe(syncRateOverlay);
  let phase='idle',application=null,error=null,audio=null,petStorage=null,playsceneStorage=null,storagePromise=null,saving=false,importing=false;
  let optionsPanels=null,helpContent=null;
- const picturePicker=createBrowserPicturePicker({container:doc.body});
+ const picturePicker=createBrowserPicturePicker({container:doc.body}),openFilePicker=createBrowserOpenFilePicker({container:doc.body});
  function requestHelpContent(item){
   if(!availability.allowed('menu.help')||!availability.allowed('menu.help.'+item.key)||!availability.allowed('command.'+item.command))return;
   helpContent??=createBrowserHelpContentViewer({container:viewport,fetchImpl:(...args)=>view.fetch(...args)});
@@ -67,10 +69,12 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  }
  // Options > Voice Commands (port addition, off by default). Its modules load
  // only when the panel opens or the stored option is on (see startVoice).
- let voice=null,voicePanel=null;
+ // Each heard result sent to the game is shown briefly over the game area.
+ let voice=null,voicePanel=null,voiceFeedback=null;
  async function voiceController(){
-  if(!voice){const [{createBrowserVoiceCommands},{createBrowserVoicePanel}]=await Promise.all([import('./browser-voice-capture.js'),import('./browser-voice-panel.js')]);
-   voice??=createBrowserVoiceCommands({view,application});voicePanel??=createBrowserVoicePanel({container:viewport,voice});}
+  if(!voice){const [{createBrowserVoiceCommands},{createBrowserVoicePanel},{createBrowserVoiceFeedback,browserVoiceFeedbackText}]=await Promise.all([import('./browser-voice-capture.js'),import('./browser-voice-panel.js'),import('./browser-voice-feedback.js')]);
+   voiceFeedback??=createBrowserVoiceFeedback({container:viewport});
+   voice??=createBrowserVoiceCommands({view,application,onHeard:heard=>voiceFeedback.show(browserVoiceFeedbackText(heard))});voicePanel??=createBrowserVoicePanel({container:viewport,voice});}
   return voice;
  }
  const voiceAllowed=()=>availability.allowed('menu.options')&&availability.allowed('menu.options.voice_commands')&&availability.allowed('command.61203');
@@ -125,11 +129,13 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  function requestImport(){if(browserImportPetKeys().every(availability.allowed)&&!importing&&!saving&&['idle','playing','stopped'].includes(phase))fileInput.click();}
  const storage=()=>storagePromise??=(openBrowserNativePetStorage().then(value=>petStorage=value));
  function failed(reason){if(phase==='failed')return;const previous=phase;error=reason;phase='failed';start.disabled=true;save.disabled=true;closeButton.disabled=true;progress.hidden=true;status.hidden=false;status.setAttribute('role','alert');let snapshot=null;try{snapshot=application?.snapshot()??null;}catch{}const report=createBrowserErrorReport(reason,{phase:previous,runtime:application?.runtime??(application?'main':'starting'),snapshot,viewport:{width:view.innerWidth,height:view.innerHeight}});status.textContent=`The game could not continue. Error ${report.code}: ${report.message} Reload this page to try again.`;errorText.value=report.text;copyStatus.textContent='';errorPanel.hidden=false;view.console.error(reason);controls();}
+ // Petz Profile Copy: the pet file's exact bytes as a browser download.
+ function downloadFile({name,bytes}){const url=view.URL.createObjectURL(new view.Blob([bytes],{type:'application/octet-stream'})),link=doc.createElement('a');link.href=url;link.download=name;link.click();view.setTimeout(()=>view.URL.revokeObjectURL(url),60000);}
  async function launch(automatic=false){
   if(!availability.allowed('toolbar.start')||phase!=='idle'||importing)return;phase='loading';start.disabled=true;showProgress('Loading game files…');
   try{
    audio=new view.AudioContext();if(automatic===true){const resume=()=>{if(audio.state==='suspended')void audio.resume();};for(const type of ['pointerdown','keydown'])view.addEventListener(type,resume,{once:true,capture:true});}else await audio.resume();
-   const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:view.localStorage,audioContext:audio,frameRate,rateOverlay:rateOverlaySetting,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onPictureRequest:intent=>picturePicker.open(intent),onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
+   const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:view.localStorage,audioContext:audio,frameRate,rateOverlay:rateOverlaySetting,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)){await storage();application=await host.createBrowserNativeApplicationWorker({uiConfiguration,...owners});}
    else{const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:loaderProgress}),storage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()).then(value=>playsceneStorage=value)]);
@@ -149,7 +155,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!['playing','stopped'].includes(phase)||saving||importing){if(request){const reason=Error('Native Exit requires an available Application close boundary.');try{request.commands.fail(reason);}catch(error){failed(error);}}return false;}
   const previous=phase;phase='closing';controls();
   try{const closed=await application.close(request);if(!closed){phase=previous;return false;}
-   optionsPanels?.close();helpContent?.close();voicePanel?.close();voice?.dispose();phase='closed';petStorage?.close();playsceneStorage?.close();await audio.close();status.hidden=false;status.setAttribute('role','status');status.textContent='Game closed.';return true;
+   optionsPanels?.close();helpContent?.close();voicePanel?.close();voice?.dispose();voiceFeedback?.dispose();phase='closed';petStorage?.close();playsceneStorage?.close();await audio.close();status.hidden=false;status.setAttribute('role','status');status.textContent='Game closed.';return true;
   }catch(reason){failed(reason);return false;}
   finally{controls();}
  }

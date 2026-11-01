@@ -23,7 +23,7 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
   legend.textContent='Browser settings (apply at once)';group.appendChild(legend);node.appendChild(group);
   const row=(control,text)=>{const label=doc.createElement('label'),span=doc.createElement('span');span.textContent=text;Object.assign(label.style,{display:'flex',alignItems:'center',gap:'6px',margin:'4px 0'});label.appendChild(control);label.appendChild(span);group.appendChild(label);};
   if(fps){
-   const select=doc.createElement('select');select.setAttribute('aria-label','Presentation FPS');select.style.font='inherit';
+   const select=doc.createElement('select');select.setAttribute('aria-label','Presentation FPS');select.className='nd-edit nd-sunken';Object.assign(select.style,{font:'inherit',height:'21px'}); /*the classic combo box look of the dialog's own controls*/
    for(const n of rates){const option=doc.createElement('option');option.value=String(n);option.textContent=n===20?'20 (Original)':String(n);option.disabled=!policy.allowed(rateCommand(n));select.appendChild(option);}
    select.value=String(frameRate.fps);select.disabled=!policy.allowed(FPS_CONTROL);
    select.addEventListener('change',()=>{const n=Number(select.value);if(policy.allowed(FPS_CONTROL)&&policy.allowed(rateCommand(n)))frameRate.set(n);select.value=String(frameRate.fps);});

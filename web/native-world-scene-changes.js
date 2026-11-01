@@ -1,3 +1,4 @@
+import {nativeEditorOutlineKind} from './native-editor-outline.js';
 import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
@@ -50,7 +51,7 @@ export function createNativeWorldSceneChanges(world) {
   const links=createNativeReferenceLink(world);
   function invoke(actor,slot,...args) {
     const s=state(actor),table=s.field0,pet=isNativeBreedVtable(table)||table?.address===0x5b7e28;
-    const known=(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||pet||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeAdoptionBackgroundKind(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||isNativeCaseTable(table)||isNativeLairTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||([0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table));
+    const known=nativeEditorOutlineKind(table)||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||pet||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeAdoptionBackgroundKind(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||isNativeCaseTable(table)||isNativeLairTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||([0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table));
     if(isNativeFootprintTable(table)&&slot===0)return createNativeFootprint(world).destroy(actor,...args);
     if(slot===0&&world.invokeNativeWorldSceneChangeVirtual===undefined)return createNativeActorDeletion(world).invoke(actor,table,slot,...args);
     if(known&&slot===0x68)return integer(s.flag1c8)&255;

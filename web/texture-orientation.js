@@ -59,9 +59,12 @@ function integerVector(value, low, high) {
   return true;
 }
 
+// The same reads as testing each of yaw, pitch, roll and tilt in turn, without
+// a key array and test closure per call.
+const actorAngle = (rotation, key) => Number.isInteger(rotation[key]) && rotation[key] >= -128 && rotation[key] <= 128;
 function validActorRotation(rotation) {
-  return rotation && typeof rotation === "object" && !Array.isArray(rotation) && ["yaw", "pitch", "roll", "tilt"].every(key =>
-    Number.isInteger(rotation[key]) && rotation[key] >= -128 && rotation[key] <= 128);
+  return rotation && typeof rotation === "object" && !Array.isArray(rotation) &&
+    actorAngle(rotation, "yaw") && actorAngle(rotation, "pitch") && actorAngle(rotation, "roll") && actorAngle(rotation, "tilt");
 }
 
 export function nativeActorTilt(base, yaw, referenceRotation) {
@@ -91,8 +94,15 @@ export function rotateNativeActorPoint(point, rotation) {
     throw new Error("Actor rotation requires signed 32-bit XYZ and explicit yaw, pitch, roll and resolved tilt from -128 through 128.");
   }
   // Native fields +0x40/+0x48/+0x44/+0x4c use XZ, XY, YZ, then a separate YZ stage.
-  const rotated = rotateRaw(point[0], point[1], point[2], rotation.roll, rotation.yaw, rotation.pitch);
-  return rotateRaw(rotated[0], rotated[1], rotated[2], rotation.tilt, 0, 0);
+  // Both stages on scalars; tilt is read after roll, yaw and pitch, as before.
+  let x = point[0], y = point[1], z = point[2], c, s, t;
+  const r0 = rotation.roll, r1 = rotation.yaw, r2 = rotation.pitch;
+  if (r1 !== 0) { c = cosOf(r1); s = sinOf(r1); t = (c * x + s * z) >> 8; z = (c * z - s * x) >> 8; x = t; }
+  if (r2 !== 0) { c = cosOf(r2); s = sinOf(r2); t = (c * x + s * y) >> 8; y = (c * y - s * x) >> 8; x = t; }
+  if (r0 !== 0) { c = cosOf(r0); s = sinOf(r0); t = (c * y + s * z) >> 8; z = (c * z - s * y) >> 8; y = t; }
+  const tilt = rotation.tilt;
+  if (tilt !== 0) { c = cosOf(tilt); s = sinOf(tilt); t = (c * y + s * z) >> 8; z = (c * z - s * y) >> 8; y = t; }
+  return [x, y, z];
 }
 
 function validCoordinateTransform(transform) {

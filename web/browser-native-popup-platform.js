@@ -10,6 +10,7 @@
 // The rows are owner-drawn in the original (area icons, pet pictures);
 // browser-native-popup-look.js draws them with the original metrics. Opening a popup or submenu sends WM_INITMENUPOPUP; closing sends
 // WM_MENUSELECT(0xffff0000,NULL); a chosen row is posted as WM_COMMAND.
+// Escape closes only the menu: it does not reach an owner dialog as Cancel.
 // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-trackpopupmenu
 // Port addition: deployment restrictions (PETZ_UI_HIDDEN / PETZ_UI_DISABLED) reach
 // the Go To rows (WinMenu 658868 +5c and its Custom Scenes submenu) as
@@ -19,12 +20,16 @@
 // nothing hidden every original separator stays.
 import {createUiAvailability,menuControlKey} from './ui-availability.js';
 import {createBrowserNativePopupLook} from './browser-native-popup-look.js';
-export function createBrowserNativePopupPlatform(world,{resources,container,uiConfiguration={},sendMessage,readBitmap=null}={}){
+// WinMenu::EndMenu 407ee0 ends with SendMessageA(owner,WM_COMMAND row) or (861,
+// 84a50000) and returns, so nothing follows it: sendFinalMessage (default
+// sendMessage) may let a dialog owner finish that message after a modal step.
+export function createBrowserNativePopupPlatform(world,{resources,container,uiConfiguration={},sendMessage,sendFinalMessage=sendMessage,readBitmap=null}={}){
  if(!resources?.menuItems||!container?.ownerDocument||typeof sendMessage!=='function')throw Error('Browser native popup requires owned menus, container, and synchronous window dispatch.');
  const doc=container.ownerDocument,policy=createUiAvailability(uiConfiguration);let active=null;
  // WinMenu 658868 +14 holds bitmap 507 (the runaway stamp) loaded by its constructor 406740.
  const look=createBrowserNativePopupLook({doc,readBitmap,runawayBitmap:()=>world.global658868?.field14??null});
  const send=(...args)=>{const result=sendMessage(...args);if(result?.then)throw Error('Browser native popup requires synchronous window dispatch.');return result;};
+ const sendFinal=(...args)=>{const result=sendFinalMessage(...args);if(result?.then)throw Error('Browser native popup requires synchronous window dispatch.');return result;};
  const label=text=>text.replace(/&&/g,'\0').replace(/&/g,'').replace(/\0/g,'&');
  function finish(index=-1){
   if(!active||active.closing)return;const entry=active;
@@ -34,8 +39,8 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   world.getShlGlobals().flag554=0;
   world.global6587ed=0;world.global6587ec=0;if(world.getCapture())world.releaseCapture();
   active=null; //407f8e clears the live popup only after capture/window cleanup.
-  if(index>=0)send(entry.hwnd,0x111,entry.rows[index].id,0);
-  else send(entry.hwnd,0x861,0x84a50000,0);
+  if(index>=0)sendFinal(entry.hwnd,0x111,entry.rows[index].id,0);
+  else sendFinal(entry.hwnd,0x861,0x84a50000,0);
  }
  function finishTrack(entry,row){
   if(row&&(row.state&3||row.type&0x800||row.children))return;
@@ -65,10 +70,10 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   const rows=resources.menuItems(menu);if(rows.length===0)return 1;if(rows.some(row=>row.children))throw Error('Browser native popup requires recovered submenu presentation.');
   world.releaseCapture(); //407d63 releases the previous client capture.
   const panel=panelAt(x,y,'custom');panel.dataset.nativePopup='true';
-  const outside=e=>{if(!panel.contains(e.target))finish();},key=e=>{if(e.key==='Escape'){e.preventDefault();finish();}};
+  const outside=e=>{if(!panel.contains(e.target))finish();},key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish();}};
   active={panel,rows,hwnd,outside,key};
   rows.forEach((row,index)=>{if(row.type&0x800){panel.appendChild(look.separator());return;}const button=rowButton(row);button.dataset.commandId=String(row.id);button.addEventListener('click',()=>finish(index));panel.appendChild(button);});
-  container.appendChild(panel);look.layout(panel);doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);panel.querySelector('button:not(:disabled)')?.focus();return 1;
+  container.appendChild(panel);look.layout(panel);look.reveal(panel);doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);panel.querySelector('button:not(:disabled)')?.focus();return 1;
  }
  function trackPopupMenu(menu,flags,x,y,reserved,hwnd,rect){
   if((flags&~2)!==0||reserved!==0||rect!==0)throw Error('Browser TrackPopupMenu requires the recovered flags (0 or TPM_RIGHTBUTTON), zero reserved word and rectangle.');
@@ -77,7 +82,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   const rows=resources.menuItems(menu);
   if(rows.length===0){send(hwnd,0x11f,0xffff0000,0);return 0;}
   const panel=panelAt(x,y,'track');panel.dataset.nativePopup='true';panel.dataset.nativeTrackPopup='true';
-  const outside=e=>{if(!look.contains(panel,e.target))finish();},key=e=>{if(e.key==='Escape'){e.preventDefault();finish();}};
+  const outside=e=>{if(!look.contains(panel,e.target))finish();},key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish();}};
   // WM_EXITMENULOOP(TRUE) after the closing WM_MENUSELECT reaches owner
   // dialogs (the Editor clears Shell +554 there); the main windows' handling
   // of it is not recovered, so they keep the previous sequence.
@@ -93,7 +98,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
     separate();groupShown=true;if(parent===panel)shown++;
     const button=rowButton(row);if(path&&(!policy.allowed(control)||(!row.children&&!policy.allowed(command))))button.disabled=true;
     if(row.children){button.setAttribute('aria-haspopup','menu');button.dataset.nativeSubmenu=label(row.text);
-     button.addEventListener('click',()=>{if(button.disabled||active!==entry)return;send(hwnd,0x117,row.children,index);const child=panelAt(0,0,'track');child.dataset.nativeSubmenuPanel='true';fill(child,resources.menuItems(row.children),control);container.appendChild(child);look.cascade(parent,button,child);child.querySelector('button:not(:disabled)')?.focus();});}
+     button.addEventListener('click',()=>{if(button.disabled||active!==entry)return;send(hwnd,0x117,row.children,index);const child=panelAt(0,0,'track');child.dataset.nativeSubmenuPanel='true';fill(child,resources.menuItems(row.children),control);container.appendChild(child);look.cascade(parent,button,child);look.reveal(child);child.querySelector('button:not(:disabled)')?.focus();});}
     else{button.dataset.commandId=String(row.id);button.addEventListener('click',()=>{if(active===entry&&!button.disabled)finish(row);});}
     parent.appendChild(button);
    });
@@ -101,7 +106,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   }
   const path=menu===world.global658868?.field5c?'goto':null;fill(panel,rows,path);
   if(path&&!shown){active=null;send(hwnd,0x11f,0xffff0000,0);return 0;}
-  container.appendChild(panel);look.layout(panel);fit(panel,x,y);doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);panel.querySelector('button:not(:disabled)')?.focus();return 1;
+  container.appendChild(panel);look.layout(panel);fit(panel,x,y);look.reveal(panel);doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);panel.querySelector('button:not(:disabled)')?.focus();return 1;
  }
  return{cancel:()=>finish(),diagnostics:()=>({open:active!==null}),hostServices:{showNativeBrowserPopup407cc0:(_owner,...args)=>show(...args),trackPopupMenu}};
 }

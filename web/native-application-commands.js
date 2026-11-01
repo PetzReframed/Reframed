@@ -1,6 +1,7 @@
 import {createNativePictureSelectionCommand} from './native-picture-selection-command.js';
 import {createNativeIndependenceCommand} from './native-independence-command.js';
 import {createNativeBirthCommand} from './native-birth-command.js';
+import {createNativeHappyPetCertificateCommand} from './native-happy-pet-certificate.js';
 import {createNativeApplicationPopup} from './native-application-popup.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
@@ -9,6 +10,7 @@ import {createNativeAdoptionAdoptNow} from './native-adoption-adopt-now.js';
 import {createNativeWarningMessage} from './native-warning-message.js';
 import {runNativeTask} from './native-runtime-continuation.js';
 import {createNativeLoadStringA} from './native-load-string.js';
+import {createNativePetzProfile} from './native-petz-profile.js';
 //402fb0..40328d,733bytes; c227d9076459e0720cc1e509c6cad44b3b130078918ff43c15c985a7d81edc05.
 // Copy20-byte commands via4063f0/4064c0, clear ONLY live source count, execute
 // snapshot in order, then free snapshot. Reentrant enqueues survive this pass.
@@ -81,15 +83,15 @@ export function createNativeApplicationCommands(world){
      case 8:case 9:invoke(0x405b70,app,bytes.subarray(offset,offset+20));break;
      case 10:if(world.invokeNativeApplicationCommand===undefined)yield* createNativeBirthCommand(world).runTask(argument(8));else invoke(0x4129f0,argument(8));break;
      case 11:if(world.invokeNativeApplicationCommand===undefined)yield* createNativeIndependenceCommand(world).runTask(argument(8));else invoke(0x411770,argument(8));break;
-     case 12:invoke(0x40a750,argument(8));break;
+     case 12:if(world.invokeNativeApplicationCommand===undefined)yield* createNativeHappyPetCertificateCommand(world).runTask(argument(8));else invoke(0x40a750,argument(8));break;
      case 13:{
       const resource=argument(12);local={field0:commandReferenceTable,fieldc:null};local.field4=local;local.field8=local;stage=1;
       if(!nil(resource)){local.fieldc=resource;const offset=(scalar(resource.field130,'field4')+0x130)|0;const head=call('resolveReferenceLinkHead',resource,offset);links.link(local,head);}
       stage=0;if(world.invokeNativeApplicationCommand===undefined)yield* createNativePictureSelectionCommand(world).runTask(local);else invoke(0x415da0,local);local=null;break;
      }
      case 14:
-      invoke(0x415650,argument(8));local=createNativePetStartupWorldReferences(world).caseReference();stage=2;
-      invoke(0x4e5050,local.fieldc);stage=0;links.destroy(local,0);local=null;break;
+      if(world.invokeNativeApplicationCommand===undefined)yield* createNativePetzProfile(world).runTask(argument(8));else invoke(0x415650,argument(8));local=createNativePetStartupWorldReferences(world).caseReference();stage=2;
+      if(world.invokeNativeApplicationCommand===undefined)createNativePetzProfile(world).refreshCaseNames(local.fieldc);else invoke(0x4e5050,local.fieldc);stage=0;links.destroy(local,0);local=null;break;
      case 15:if(world.invokeNativeApplicationCommand===undefined)yield* areaNotice(app,0,0x30);else invoke(0x41b170);break;
      case 16:if(world.invokeNativeApplicationCommand===undefined)yield* areaNotice(app,1,0);else invoke(0x41b1d0);break;
      case 17:invoke(0x40a220,argument(16));break;

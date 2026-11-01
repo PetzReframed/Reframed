@@ -23,8 +23,9 @@ from petz.import_assets import ASSET_ROOT, load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.native_application_context import native, wait_native
 from tests.native_case_admission_browser import admit_native_case_pet
+from tests.fixture_pets import fixture_pet_path
 
-SAVED_PET = 'D:/Others/Petz 5/Adopted Petz/Pouncer.pet'
+SAVED_PET = str(fixture_pet_path('Pouncer'))
 # The saved test male cat (registry id 3004): its scene reference (+3b58) names its host.
 PET = """R=>{const {world,manager}=R.owners,area=world.global66a820,name=b=>String.fromCharCode(...b.slice(0,b.indexOf(0)));
  return manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004).map(a=>{const h=a.execution.field3b58.fieldc;let host=null;

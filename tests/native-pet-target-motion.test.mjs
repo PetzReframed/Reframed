@@ -26,3 +26,13 @@ test('324 Family toy target truncates its module GetSpeed (4b5474 call [edx+27c]
   if(original!=='inherited')own.push(row.container);}
  if(existsSync(`${GAME}/Resource/Toyz/Surprise.toy`))assert.deepEqual(own,['Toyz/Flowers.toy','Toyz/Red Toy Car.toy','Toyz/Surprise.toy']);
 });
+test('a pet measuring the Enchanted or Haunted Box reads its imported GetSpeed 420b50 (+27c, FLD +3bd0)',async()=>{
+ const {nativeEnchantedBoxTables}=await import('../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../web/native-enchanted-box-resource-inventory.js');
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},api=createNativePetTargetMotion(world),pet={address:0x5b88c0};
+ const actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0=pet;
+ for(const container of['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy']){
+  const {sha256}=NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY.find(r=>r.container===container),table=nativeEnchantedBoxTables(Object.freeze({container,sha256})).root;
+  const box=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3cfc),'alpo');box.execution.field0=table;const b=heap.bytes(box,0x3bd0,8);new DataView(b.buffer,b.byteOffset,8).setFloat64(0,7.75,true);
+  assert.equal(api.invoke(box,table,0x27c),7.75,container);
+ }
+});

@@ -761,3 +761,19 @@ for(const state of[0x34,0x35,0x36,0x37])test(`petting state ${state} cleanup tas
 test('petting state transition task preserves prefix and explicit task precedence',()=>{const f=fixture({mode:3});f.world.newState=()=>assert.fail('task override wins');let count=0;f.world.newStateTask=function*(a,id){assert.equal(a,f.actor);assert.equal(id,0x34);count++;yield 'transition';};const task=f.states.executeUpsetPettingTask(0,0);assert.equal(task.next().value,'transition');assert.equal(count,1);assert.equal(task.next().done,true);assert.equal(count,1);});
 
 test('real petRegionSwitch task retains mode and flag writes across transition',()=>{const f=fixture({mode:2});const seen=[];f.world.setPettingMode=(a,mode)=>seen.push(mode);f.world.newStateTask=function*(a,id){assert.equal(a,f.actor);assert.equal(id,0x34);assert.equal(a.execution.flag4a75,0);yield 'region-transition';};f.actor.execution.flag4a75=1;const task=createNativePetting(f.actor,f.world).petRegionSwitchTask(0);assert.equal(task.next().value,'region-transition');assert.deepEqual(seen,[3]);assert.equal(task.next().done,true);assert.deepEqual(seen,[3]);});
+test("AfterPetting sleep runs the native CanGoToSleepAfterPetting 4d6330 when no host binding exists", async () => {
+  const f = fixture({ skip: true });
+  delete f.world.canGoToSleepAfterPetting;
+  // The goal token and its two empty references live in the Pet's native stack frame.
+  const {createNativeRuntimeMemory}=await import('../web/native-runtime-memory.js'),{createNativeActorStorage}=await import('../web/native-actor-storage.js');
+  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),real=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),head={};head.field4=head;head.field8=head;
+  Object.assign(real.execution,f.actor.execution,{field3d50:{field0:{address:0x5bf1ec}}});Object.assign(real,{stateMachine:f.actor.stateMachine,pettingModes:f.actor.pettingModes});const empty={field130:{field4:0},head};
+  Object.assign(f.world,heap.hostServices,{global66acf8:empty,resolveReferenceLinkHead:a=>a.head});f.actor=real;f.states=createNativePettingStates(real,f.world);
+  const added = [];
+  f.world.invokeNativeSleepAfterPettingManagerVirtual = (_a, _m, _t, slot, ...args) => { added.push(slot === 0x10 ? [slot, args[0].field4, args[0].field38] : [slot, ...args]); };
+  randoms(f, [0]);
+  f.states.executeAfterPetting(1, 1);
+  assert.deepEqual(added, [[0x34, -1, 0], [0x10, 86, 98]]);
+  assert.equal(f.actor.execution.flag4a74, 1);
+  assert.deepEqual(f.calls.slice(0, 1), [["resetStack",1,5]]);
+});

@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
+import {fixturePetPath} from './native-fixture-pets.js';
 import {createNativeLoadInfoReading} from '../web/native-load-info-reading.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {constructNativePetzInfo,NATIVE_PETZ_INFO_VTABLES} from '../web/native-petz-info-construction.js';
@@ -11,7 +12,7 @@ import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../web/na
 import {createNativePetSaveOutput,nativePetSaveOutputHostServices} from '../web/native-pet-save-output.js';
 import {createNativeLnzSaveStreamPlatform} from '../web/native-lnz-save-stream-platform.js';
 // Saved offspring branch4dbd3a..4dbe80 of PetzInfo virtual+8, against the writer4db450.
-const saved=name=>new Uint8Array(fs.readFileSync((process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Adopted Petz/'+name+'.pet'));
+const saved=name=>new Uint8Array(fs.readFileSync(fixturePetPath(name)));
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...h.hostServices,...nativePetSaveInputHostServices,...nativePetSaveOutputHostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(0xa5),global66aa28:0xacb0003,global66a598:null,global66a59c:0,nextUnixTime:()=>10000,getShell:()=>({field278:2})};Object.assign(world,createNativeLnzSaveStreamPlatform(world).hostServices);
  const construct=()=>constructNativePetzInfo(world.allocateNativePetConstruction(0x5bc88),world),load=name=>{const info=construct(),input=createNativePetSaveInput(saved(name));createNativeLoadInfoReading(world).read(world.allocateNativePetConstruction(0x430),input);createNativePetzInfoReading(world).read(info,input);assert.equal(input.failed,false);return info;};
  return{h,world,construct,load,links:createNativeReferenceLink(world),slot:(info,i)=>info['field'+(0x5bc04+i*16).toString(16)],write:info=>{const out=createNativePetSaveOutput();createNativePetzInfoWriting(world).write(info,out);return out;},destroy:info=>createNativePetzInfoDestruction(world).invoke(info,info.field0,0,1)};}

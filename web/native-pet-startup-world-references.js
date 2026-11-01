@@ -1,26 +1,22 @@
-import {isNativeKitchenCabinetHostTable} from './native-kitchen-cabinet.js';
-import {nativeKitchenPropHostKind} from './native-kitchen-prop-tables.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
-import {isNativeBreedHostVtable} from './native-breed-construction.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
-import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
-import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 import { createNativeReferenceLink,NATIVE_CASE_REFERENCE_TABLE } from './native-reference-link.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 import { NATIVE_UPDATE_INTERFACE_VTABLE } from './native-update-interface-construction.js';
-import { NATIVE_CURSOR_TABLES } from './native-cursor-construction.js';
-import {NATIVE_LAIR_TABLES} from './native-family-room-lair.js';
-import {nativeFamilyRoomToyHostKind} from './native-family-room-toy-construction.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js'; // MouseSprite Host 5b70f0: RTTI has Host at +3430 and no Area, so a carried toy's Clip4a83a0 stops.
+import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeAttachments} from './native-runtime-memory.js';
+import {createNativeActorStorage} from './native-actor-storage.js';
 
 const fail = name => { throw new Error(`Native startup world references require ${name}.`); };
 const record = value => { if (!value || typeof value !== 'object') fail('live record'); return value; };
 const nil = value => value === null || value === 0;
 export {NATIVE_CASE_REFERENCE_TABLE} from './native-reference-link.js';
 const caseTable = NATIVE_CASE_REFERENCE_TABLE;
+// Whether a Host record sits at an AlpoSprite's Host displacement; fixed for the record's life.
+const SPRITE_HOST = Symbol('AlpoSprite Host');
 function global(world, name) { const value = world[name]; if (value === undefined) fail(name); return value; }
 export function nativeStartupNonpetId(target) {
   const address = target?.execution?.field0?.address;
@@ -32,13 +28,51 @@ export function castNativeStartupArea(host, world) {
   if (nil(host)) return null;
   const table = record(host).field0;
   if (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib || table === NATIVE_DOWNLOAD_AREA_TABLES.root || isNativeAdoptionAreaTable(table) || (isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))) || isNativeEditorAreaTable(table)) return host;
-  if (isNativeBreedHostVtable(table) || table === NATIVE_UPDATE_INTERFACE_VTABLE || table === NATIVE_CURSOR_TABLES.update || table===NATIVE_DOOR_TABLES.update || table===NATIVE_CASE_TABLES.host || table===NATIVE_LAIR_TABLES.host || table===NATIVE_MOUSE_SPRITE_TABLES.host || table?.address===0x5b000c || table?.address===0x5b9e64) return null; // 0x5b000c: Sprite_Hole Host; 0x5b9e64: Sprite_Adpt Host (the Adoption Door's parent)
-  if (['jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','xmastree','xmasbox','xmasornament','xmaslight','medicine','dogbed','skateboard','carpet','tbox','chest','coalbag','coal','bask','easterbasket','easteregg','danc','surprise','surpriselid','bubblemaker','bubble'].includes(nativeFamilyRoomToyHostKind(table))) return null; // Toy containers, including Sprite_Bask, inherit Host without Area.
-  if (isNativeKitchenCabinetHostTable(table) || nativeKitchenPropHostKind(table)) return null; // Kitchen Sprite_Cabn and window/sink Hosts are sprites, not Areas
+  // Original __RTDynamicCast(Host 63bf30 -> Area 643c98) reads the Host vtable's COL. Its RTTI
+  // (tests/test_native_startup_area_host_rtti.py) has three Host shapes: the 23 Area classes, whose
+  // Host is at +0; the bare Host 5b6930 (UpdateInterface, ~Host), also at +0; and 612 AlpoSprite
+  // classes, none of them an Area, whose Host is at +3430 (+3450 for a garment's interior ToySprite).
+  // So a heap Host at +3430 or +3450 of its allocation is an AlpoSprite's and casts to null.
+  const attachments = nativeRuntimeAttachments(host);
+  let sprite = attachments?.[SPRITE_HOST];
+  if (sprite === undefined) {
+    const heap = nativeRuntimeMemoryFor(host);
+    if (heap !== null) { const displacement = heap.bytes(host).byteOffset - heap.owner(host).byteOffset; sprite = displacement === 0x3430 || displacement === 0x3450; if (attachments) attachments[SPRITE_HOST] = sprite; }
+  }
+  if (sprite) return null;
+  if (table === NATIVE_SPECIAL_AREA_TABLES.screenSaver || table === NATIVE_SPECIAL_AREA_TABLES.fullscreen || table === NATIVE_SPECIAL_AREA_TABLES.transitory) return host; // Area_ScreenSaver 5b5d84, Area_Transitory 5b5ec0, Area_Fullscreen 5b7b10
+  if (table === NATIVE_UPDATE_INTERFACE_VTABLE) return null; // bare Host 5b6930: neither cast succeeds
   if (typeof world.castNativeAreaHost !== 'function') fail('castNativeAreaHost for unknown Host RTTI');
   const result = world.castNativeAreaHost(host);
   if (result?.then) fail('synchronous castNativeAreaHost');
   return result;
+}
+const ALPO_SPRITE = Symbol('AlpoSprite of a Host');
+// Original __RTDynamicCast(Host 63bf30 -> AlpoSprite 63bfb0) over the same three Host shapes: a
+// Host at +3430 of its allocation is its AlpoSprite's (at +0, or the interior ToySprite at +20 of a
+// garment, whose Host is at +3450), in every table state up to and including ~AlpoSprite's own
+// (5b5510/5b54dc); ~Host's bare 5b6930, an Area Host at +0 and no Host give null. unknown(host)
+// answers a Host at +0 with a table outside the 23 Area classes.
+export function castNativeStartupAlpoSprite(host, unknown) {
+  if (nil(host)) return null;
+  const table = record(host).field0;
+  // An Area table is only ever an Area's (Host at +0), so it is tested first: the commonest parent.
+  if (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib || table === NATIVE_DOWNLOAD_AREA_TABLES.root || isNativeAdoptionAreaTable(table) || isNativeFamilyRoomAreaTable(table) || isNativeNurseryAreaTable(table) || isNativeSceneAreaTable(table) || isNativeEditorAreaTable(table)
+    || table === NATIVE_SPECIAL_AREA_TABLES.screenSaver || table === NATIVE_SPECIAL_AREA_TABLES.fullscreen || table === NATIVE_SPECIAL_AREA_TABLES.transitory) return null;
+  if (table?.address === 0x5b6930) return null; // ~Host stores a fresh {address:5b6930}
+  const attachments = nativeRuntimeAttachments(host);
+  let sprite = attachments?.[ALPO_SPRITE];
+  if (sprite === undefined) {
+    sprite = null;
+    const heap = nativeRuntimeMemoryFor(host);
+    if (heap !== null) {
+      const allocation = heap.owner(host), displacement = heap.bytes(host).byteOffset - allocation.byteOffset;
+      if (displacement === 0x3430 || displacement === 0x3450) sprite = createNativeActorStorage(heap, allocation); // the interior actor for a garment
+    }
+    if (attachments) attachments[ALPO_SPRITE] = sprite;
+  }
+  if (sprite !== null) return sprite;
+  return unknown(host);
 }
 // RunUpdate4a76c3 and the input/history attachment checks use the same
 // __RTDynamicCast(Host63bf30 -> Area643c98), not Host -> AlpoSprite.

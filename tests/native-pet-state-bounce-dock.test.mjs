@@ -98,3 +98,10 @@ test('a caught MouseSprite keeps Alpo SetUsed 4a88f0, SetHolder 4a86e0 and the R
  assert.throws(()=>f.api.invoke(f.actor,f.s.field0,0x274,f.actor),/toy holder requires live cursor/);
  assert.throws(()=>f.api.invoke(f.actor,f.s.field0,0x8f8),/unknown slot/);assert.deepEqual(unknown,[0x8f8]);
 });
+// A pounce that lands on the Enchanted or Haunted Box marks it used: both modules' +274 is a bare
+// RET 4 (Enchanted Box 10002300, Haunted Box 10002860), reached from StatePouncing's exit.
+test('the Enchanted and Haunted Box SetUsed (+274) is the modules\' RET 4',async()=>{
+ const {nativeEnchantedBoxTables}=await import('../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../web/native-enchanted-box-resource-inventory.js');
+ const api=createNativePetStateBounceDock({});
+ for(const container of['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy']){const {sha256}=NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY.find(r=>r.container===container),table=nativeEnchantedBoxTables(Object.freeze({container,sha256})).root,box={execution:{field0:table}};assert.equal(api.invoke(box,table,0x274,{}),undefined,container);}
+});

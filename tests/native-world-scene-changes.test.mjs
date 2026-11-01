@@ -7,8 +7,8 @@ import {NATIVE_WEATHER_PARTICLE_TABLES} from '../web/native-weather-particles.js
 import {NATIVE_WEATHER_SPRITE_TABLES} from '../web/native-weather-sprite-construction.js';
 import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
 import {NATIVE_LAIR_TABLES} from '../web/native-family-room-lair.js';
-import {nativeFamilyRoomToyTables} from '../web/native-family-room-toy-construction.js';
-import {nativePictureFrameTables} from '../web/native-family-room-picture-frame.js';
+import {nativePictureFrameTables,NATIVE_PICTURE_FRAME_MODULES} from '../web/native-family-room-picture-frame.js';
+import {familyToyRoots} from './native-family-toy-get-speed.js';
 import {nativeFamilyRoomBackgroundTables} from '../web/native-family-room-background.js';
 import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../web/native-family-room-construction.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
@@ -75,7 +75,7 @@ test('canonical Hart and weather owners screen live unavailable flags without gu
 });
 
 test('Family Room and Case owners use native screening and preserve captured deleting dispatch',()=>{
- const family={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256},tables=[NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,...['background','foreground','weather','fire'].map(kind=>nativeFamilyRoomBackgroundTables(family,kind).root),...NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.map(module=>(module.container==='Toyz/Yellow Picture Frame.toy'?nativePictureFrameTables(module):nativeFamilyRoomToyTables(module)).root)];
+ const family={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256},tables=[NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,...['background','foreground','weather','fire'].map(kind=>nativeFamilyRoomBackgroundTables(family,kind).root),...NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.flatMap(module=>NATIVE_PICTURE_FRAME_MODULES[module.container]?[nativePictureFrameTables(module).root]:familyToyRoots(module))];
  for(const table of tables){
   const f=fixture(),a=actor(1,0);a.execution.field0=table;f.manager.field4c=[a];f.manager.field50=1;f.run();
   a.execution.flag1c8=1;const deleted=[];f.world.invokeNativeWorldSceneChangeVirtual=(target,captured,slot,flag)=>deleted.push([target,captured,slot,flag]);f.run();assert.deepEqual(deleted,[[a,table,0,1]]);

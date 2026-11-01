@@ -25,6 +25,8 @@ import {createNativeSpriteHolderQuery} from './native-sprite-holder-query.js';
 import {createNativePetTargetGate} from './native-pet-target-gate.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativePetState65} from './native-pet-state65.js';
 // chaseSprite descriptor+c539f10..53a41c. The104-byte automatic frame retains
 // uninitialized config DWORDs and aliases the later relationship DataValue.
@@ -34,7 +36,7 @@ export function createNativeGoalChaseFilter(world){
  const nullSprite=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));
  function child(a,t,s,...args){
   if(world.invokeNativeGoalCandidateOwnerVirtual!==undefined)return call('invokeNativeGoalCandidateOwnerVirtual',a,t,s,...args);
-  if(s===0x240&&(known(t)||nativeFamilyRoomToyKind(t)!==null||nativeStarterToyKind(t)!==null||nativeAdoptionBallKind(t)!==null))return 0; //original4b2670, also imported by every starter, ball, chew, disc, doll and Plush module
+  if(s===0x240&&(known(t)||nativeFamilyRoomToyKind(t)!==null||nativeStarterToyKind(t)!==null||nativeAdoptionBallKind(t)!==null||isNativePictureFrameTable(t)||isNativeEnchantedBoxTable(t)))return 0; //original4b2670, also imported by every starter, ball, chew, disc, doll, Plush, picture-frame, Enchanted Box and Haunted Box module (ordinal5279)
   if([0x26c,0x10,0x20,0x1c,0x214,0x260,0x264].includes(s))return createNativeGoalTargetTypes(world).invoke(a,t,s,...args);
   if([0x21c,0x100,0x33c,0x340].includes(s))return createNativeSpriteHolderQuery(world).invoke(a,t,s,...args);
   if(s===0x18c)return createNativePetSocialObjects(world).actorVirtual(a,t,s,...args);
@@ -46,7 +48,7 @@ export function createNativeGoalChaseFilter(world){
    if(s===0x820||s===0x824||s===0x6c0)return createNativePetAlertActions(world).invoke(a,t,s,...args);
    if(s===0x324||s===0x330)return createNativePetTargetMotion(world).invoke(a,t,s,...args);
    if(s===0x358)return createNativePetAreaExit(world).invoke(a,a,t,s,...args);
-   if(s===0x72c)return createNativePetLocomotionVirtuals(world).invoke(a,t,s,...args);
+   if(s===0x72c||s===0x364)return createNativePetLocomotionVirtuals(world).invoke(a,t,s,...args); //+364 IsSpriteAboveHorizon1 4b5e80 (watchObject550b90)
    if(s===0x488)return createNativePetTrickSelection(a,world).youngAge();
    if(s===0x35c)return createNativePetTargetGate(world).invoke(a,t,s,...args);
    if(s===0x7e0)return createNativePetGoalSocialGate(world).invoke(a,t,s,...args);

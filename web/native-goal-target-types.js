@@ -1,3 +1,4 @@
+import {nativeEditorOutlineKind} from './native-editor-outline.js';
 import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
@@ -27,14 +28,14 @@ import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 const pet=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
 const utility=t=>([0x5b5510,0x5b7648,0x5bbe20,0x5b64c8].includes(t?.address)||isNativeUtilitySpriteSubclass(t));
 const toy=t=>nativeStarterToyKind(t)||nativeAdoptionBallKind(t)||nativeFamilyRoomToyKind(t)||isNativePictureFrameTable(t)||isNativeEnchantedBoxTable(t);
-const prop=t=>(nativeNurseryPropKind(t)||nativeKitchenPropKind(t)||isNativeKitchenCabinetTable(t))||t===NATIVE_MOUSE_SPRITE_TABLES.root||t===NATIVE_BANNER_SPRITE_TABLES.root||isNativeFootprintTable(t)||t===NATIVE_HART_TABLES.root||t===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(t)||nativeAdoptionBackgroundKind(t)||nativeWeatherParticleKind(t)||nativeWeatherSpriteKind(t);
+const prop=t=>(nativeNurseryPropKind(t)||nativeKitchenPropKind(t)||isNativeKitchenCabinetTable(t))||nativeEditorOutlineKind(t)||t===NATIVE_MOUSE_SPRITE_TABLES.root||t===NATIVE_BANNER_SPRITE_TABLES.root||isNativeFootprintTable(t)||t===NATIVE_HART_TABLES.root||t===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(t)||nativeAdoptionBackgroundKind(t)||nativeWeatherParticleKind(t)||nativeWeatherSpriteKind(t);
 // Every predicate is total and reads only registries, so the order of this
 // disjunction (toys and pets first, the usual tables) cannot change it.
 const known=t=>toy(t)||pet(t)||prop(t)||utility(t)||nativeFamilyRoomBackgroundKind(t)||isNativeLairTable(t)||isNativeCaseTable(t);
 // +188 (GetType) of a known table: its constant, NATIVE_GOAL_TARGET_TYPE_FIELD
 // for the actor's +3692 WORD, or null when the table has no verified body.
 export const NATIVE_GOAL_TARGET_TYPE_FIELD=-1;
-function knownType188(table){if(table===NATIVE_MOUSE_SPRITE_TABLES.root)return 300;if((nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)))return 0xd1;/*Nursery Window/Mobile local mov ax,0xd1*/if(table?.address===0x5b0040)return 0xcf;/*Sprite_Hole49b9a0*/if(isNativeFootprintTable(table))return 205;if(table===NATIVE_HART_TABLES.root)return 206;if(table===NATIVE_DOOR_TABLES.root)return 204;if(isNativeAdoptionSpriteTable(table))return 200;if(nativeAdoptionBackgroundKind(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table))return 209;if(isNativeCaseTable(table))return 201;if(isNativeLairTable(table))return 208;if(nativeFamilyRoomBackgroundKind(table))return 209;if(pet(table)||toy(table))return NATIVE_GOAL_TARGET_TYPE_FIELD;if(table?.address===0x5b64c8)return 100;if(table?.address===0x5bbe20||isNativeUtilitySpriteSubclass(table))return 211;return null;}
+function knownType188(table){if(table===NATIVE_MOUSE_SPRITE_TABLES.root)return 300;if((nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)))return 0xd1;if(nativeEditorOutlineKind(table))return 0xd1;/*Editor Sprite_Outline 10001360*//*Nursery Window/Mobile local mov ax,0xd1*/if(table?.address===0x5b0040)return 0xcf;/*Sprite_Hole49b9a0*/if(isNativeFootprintTable(table))return 205;if(table===NATIVE_HART_TABLES.root)return 206;if(table===NATIVE_DOOR_TABLES.root)return 204;if(isNativeAdoptionSpriteTable(table))return 200;if(nativeAdoptionBackgroundKind(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table))return 209;if(isNativeCaseTable(table))return 201;if(isNativeLairTable(table))return 208;if(nativeFamilyRoomBackgroundKind(table))return 209;if(pet(table)||toy(table))return NATIVE_GOAL_TARGET_TYPE_FIELD;if(table?.address===0x5b64c8)return 100;if(table?.address===0x5bbe20||isNativeUtilitySpriteSubclass(table))return 211;return null;}
 // The +188 body invoke() runs for this table, as knownType188 reports it;
 // null when invoke() reaches invokeUnknownNativeGoalTargetTypes. It reads
 // only module registries, never the actor or world. Every table for which

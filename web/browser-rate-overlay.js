@@ -34,7 +34,7 @@ export function createBrowserRateOverlay({container,counters,interval=500}){
   get shown(){return element!==null;},
   start(){
    if(element)return;element=doc.createElement('div');element.dataset.rateOverlay='true';element.setAttribute('aria-hidden','true');
-   Object.assign(element.style,{position:'absolute',top:'26px',right:'4px',zIndex:'15',pointerEvents:'none',padding:'2px 6px',background:'#000a',color:'#fff',font:'12px monospace',whiteSpace:'pre',borderRadius:'3px'});
+   Object.assign(element.style,{position:'absolute',top:'50px',right:'6px',zIndex:'15',pointerEvents:'none',padding:'2px 6px',background:'#000a',color:'#fff',font:'12px monospace',whiteSpace:'pre',borderRadius:'3px'});
    text=doc.createTextNode('');element.appendChild(text);container.appendChild(element);samples=[];sample();timer=view.setInterval(sample,interval);
   },
   stop(){if(!element)return;view.clearInterval(timer);timer=0;element.remove();element=null;text=null;samples=[];},

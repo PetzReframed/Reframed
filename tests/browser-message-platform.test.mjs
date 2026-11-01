@@ -99,3 +99,10 @@ test('periodic timer keeps its fixed 50 ms schedule and collapses missed expirie
  f.host.postMessageA(f.hwnd,0x867,0,0);assert.equal(f.platform.untilDue(),0);f.run();
  f.host.killTimer(f.hwnd,1003);assert.equal(f.platform.untilDue(),Infinity);assert.throws(()=>fixture({periodic:1}),/periodic timer option/);f.platform.dispose();
 });
+test('Import From removes only its main-window 0x862 notice (PeekMessageA hwnd, 0x862, 0x862, PM_REMOVE); other filters stay explicit',()=>{
+ const f=fixture(),other=f.platform.createWindow(()=>{}),raw=f.memory.registerStaticStorage(new Uint8Array(28));
+ f.host.postMessageA(f.hwnd,0x111,1,2);f.host.postMessageA(other,0x862,0,0);f.host.postMessageA(f.hwnd,0x862,0x84a50000,1);
+ assert.equal(f.host.peekMessageA(raw,f.hwnd,0x862,0x862,1),true);const d=new DataView(raw.buffer,raw.byteOffset,28);assert.equal(d.getUint32(4,true),0x862);assert.equal(d.getUint32(8,true),0x84a50000);assert.equal(d.getUint32(12,true),1);
+ assert.equal(f.platform.diagnostics().queued,2);assert.equal(f.host.peekMessageA(raw,f.hwnd,0x862,0x862,1),false);
+ assert.throws(()=>f.host.peekMessageA(raw,f.hwnd,0x862,0x862,0),/0x862 PM_REMOVE/);assert.throws(()=>f.host.peekMessageA(raw,f.hwnd,0,0,1),/0x862 PM_REMOVE/);
+});

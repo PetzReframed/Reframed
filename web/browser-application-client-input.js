@@ -8,7 +8,8 @@
 // Windows US layout's (kbdus.dll scan tables); a writing-system key takes the
 // browser's layout VK (keyCode) and falls back to the US one, or is not
 // delivered when the US layout maps its scan code to no key. Numpad digits and
-// the decimal key carry their NumLock-off VK third.
+// the decimal key carry their NumLock-off VK third. Ctrl+Pause posts Break
+// (VK_CANCEL, E0 46) and Alt+Print Screen the SysRq scan code 54.
 export const BROWSER_PC_KEYS={Escape:[1,0x1b],Minus:[12,0xbd],Equal:[13,0xbb],Backspace:[14,8],Tab:[15,9],BracketLeft:[26,0xdb],BracketRight:[27,0xdd],Enter:[28,13],ControlLeft:[29,0x11],Semicolon:[39,0xba],Quote:[40,0xde],Backquote:[41,0xc0],ShiftLeft:[42,0x10],Backslash:[43,0xdc],Comma:[51,0xbc],Period:[52,0xbe],Slash:[53,0xbf],ShiftRight:[54,0x10],NumpadMultiply:[55,0x6a],AltLeft:[56,0x12],Space:[57,0x20],CapsLock:[58,0x14],
  NumLock:[0x145,0x90],ScrollLock:[70,0x91],Pause:[69,0x13],PrintScreen:[0x137,0x2c],Numpad7:[71,0x67,0x24],Numpad8:[72,0x68,0x26],Numpad9:[73,0x69,0x21],NumpadSubtract:[74,0x6d],Numpad4:[75,0x64,0x25],Numpad5:[76,0x65,0x0c],Numpad6:[77,0x66,0x27],NumpadAdd:[78,0x6b],Numpad1:[79,0x61,0x23],Numpad2:[80,0x62,0x28],Numpad3:[81,0x63,0x22],Numpad0:[82,0x60,0x2d],NumpadDecimal:[83,0x6e,0x2e],
  IntlBackslash:[86,0xe2],F11:[87,0x7a],F12:[88,0x7b],NumpadEqual:[0x59,0x0c],F24:[0x76,0x87],KanaMode:[0x70,0],Lang2:[0x71,0xe9],Lang1:[0x72,0],IntlRo:[0x73,0xc1],Lang4:[0x77,0],Lang3:[0x78,0],Convert:[0x79,0],NonConvert:[0x7b,0xeb],IntlYen:[0x7d,0],NumpadComma:[0x7e,0xc2],

@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {browserVoiceFeedbackText,createBrowserVoiceFeedback} from '../web/browser-voice-feedback.js';
+import {createBrowserVoiceCommands} from '../web/browser-voice-capture.js';
+
+// Concepts and texts as the game's vocabulary summary reports them (synthetic ids).
+const words=[{id:0,concept:'sit',text:'sit'},{id:1,concept:'sit',text:'sit down'},{id:2,concept:'positiveFeedback',text:'good'},{id:3,concept:'comeHere',text:'come'},{id:4,concept:'comeHere',text:'here'},{id:5,concept:'ball',text:'get the ball'}];
+
+test('feedback text names what each recognized word was taken as',()=>{
+ assert.equal(browserVoiceFeedbackText({transcript:'Sit.',matches:[{id:0,text:'sit'}],words}),'Heard: “Sit.” → Sit');
+ assert.equal(browserVoiceFeedbackText({transcript:'Good boy!',matches:[{id:2,text:'good'}],words}),'Heard: “Good boy!” → Praise','a word is shown as its concept');
+ assert.equal(browserVoiceFeedbackText({transcript:'Come here.',matches:[{id:3,text:'come'},{id:4,text:'here'}],words}),'Heard: “Come here.” → Come','repeated concepts are shown once');
+ assert.equal(browserVoiceFeedbackText({transcript:'Rex, sit down.',matches:[{id:1000,text:'Rex'},{id:1,text:'sit down'}],words}),'Heard: “Rex, sit down.” → Rex (name), Sit');
+ assert.equal(browserVoiceFeedbackText({transcript:'get the ball',matches:[{id:5,text:'get the ball'}],words}),'Heard: “get the ball” → Ball');
+ assert.equal(browserVoiceFeedbackText({transcript:'sit',matches:[{id:77,text:'sit'}],words:[]}),'Heard: “sit” → sit','an unknown id falls back to the word text');
+});
+
+test('speech that matches no word is shown as no command; empty speech shows nothing',()=>{
+ assert.equal(browserVoiceFeedbackText({transcript:'xylophone',matches:[{id:-2,text:'(general sound)'}],words}),'Heard: “xylophone” (no command)');
+ assert.equal(browserVoiceFeedbackText({transcript:'  ',matches:[],words}),null);
+ assert.equal(browserVoiceFeedbackText(),null);
+});
+
+function dom(){
+ let next=1;const timers=new Map();
+ const view={setTimeout:(fn,ms)=>{timers.set(next,{fn,ms});return next++;},clearTimeout:id=>timers.delete(id)};
+ const doc={defaultView:view,createElement:tag=>({tag,style:{},dataset:{},attributes:{},textContent:'',setAttribute(k,v){this.attributes[k]=v;},remove(){container.children=container.children.filter(c=>c!==this);}})};
+ const container={ownerDocument:doc,children:[],appendChild(c){this.children.push(c);}};
+ const fire=()=>{const [id,{fn,ms}]=[...timers][0];timers.delete(id);fn();return ms;};
+ return{view,container,timers,fire};
+}
+
+test('the overlay is created on the first result, replaced by the next and fades after two seconds',()=>{
+ const f=dom(),feedback=createBrowserVoiceFeedback({container:f.container});
+ assert.equal(f.container.children.length,0);assert.equal(f.timers.size,0);assert.equal(feedback.text,null);
+ feedback.show(null);assert.equal(f.container.children.length,0,'nothing for empty speech');
+ feedback.show('Heard: “sit” → Sit');const element=f.container.children[0];
+ assert.equal(element.dataset.voiceFeedback,'true');assert.equal(element.style.pointerEvents,'none');assert.equal(element.style.position,'absolute');assert.equal(element.style.opacity,'1');
+ assert.equal(feedback.text,'Heard: “sit” → Sit');assert.equal(f.timers.size,1);
+ feedback.show('Heard: “good” → Praise');assert.equal(f.container.children.length,1);assert.equal(f.timers.size,1,'a new result restarts the timer');assert.equal(feedback.text,'Heard: “good” → Praise');
+ assert.equal(f.fire(),1600);assert.equal(element.style.opacity,'0');assert.equal(element.style.transition,'opacity 400ms');assert.equal(f.container.children.length,1);
+ assert.equal(f.fire(),400);assert.equal(f.container.children.length,0);assert.equal(f.timers.size,0);assert.equal(feedback.text,null);
+ feedback.show('Heard: “x” (no command)');feedback.dispose();assert.equal(f.container.children.length,0);assert.equal(f.timers.size,0);
+ assert.throws(()=>createBrowserVoiceFeedback({}),/DOM container/);
+});
+
+test('the voice controller reports each result it sends to the game, but not Practice or empty results',async()=>{
+ const sent=[],heard=[];let worker=null;
+ const view={localStorage:{getItem:()=>null,setItem(){}},console,addEventListener(){},removeEventListener(){},setInterval:()=>1,clearInterval(){},
+  fetch:async path=>({ok:true,json:async()=>path==='/api/voice-engine'?{available:true,model:'base-en'}:{resources:[]}}),
+  Worker:class{constructor(){worker=this;}postMessage(message){if(message.type==='load')queueMicrotask(()=>this.onmessage({data:{type:'ready'}}));}terminate(){}}};
+ const application={voiceOptions:{enable:()=>({}),disable:()=>({}),snapshot:()=>({words,names:[]}),words:value=>{sent.push(value.ids);return true;}}};
+ const voice=createBrowserVoiceCommands({view,application,onHeard:value=>heard.push(value)});
+ await voice.enable();assert.equal(voice.snapshot().enabled,true);
+ worker.onmessage({data:{type:'result',transcript:'sit',ids:[0],matches:[{id:0,text:'sit'}],milliseconds:5}});
+ worker.onmessage({data:{type:'result',transcript:'',ids:[],matches:[],milliseconds:5}});
+ assert.deepEqual(heard,[{transcript:'sit',matches:[{id:0,text:'sit'}],words}]);
+ assert.equal(browserVoiceFeedbackText(heard[0]),'Heard: “sit” → Sit');
+ voice.practice(true);worker.onmessage({data:{type:'result',transcript:'good',ids:[2],matches:[{id:2,text:'good'}],milliseconds:5}});
+ assert.equal(heard.length,1,'Practice never reaches the pets, so it is not shown over the game');
+ await new Promise(resolve=>setTimeout(resolve,0));assert.deepEqual(sent,[[0]]);
+ voice.dispose();
+});

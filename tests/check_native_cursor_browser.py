@@ -85,7 +85,7 @@ def main():
               main.field2f8=10; native.applyPettingCursorFrame(manager,20);
               const inside=manager.field120===20 && main.field53c.groupId===1020;
               const failures={};
-              for(const frame of [8,-99]) {
+              for(const frame of [8,-98]) {
                 try {native.applyPettingCursorFrame(manager,frame);}
                 catch(error) {failures[frame]=error.message;}
               }
@@ -144,7 +144,7 @@ def main():
                 assert actual["sha256"] == sha256(rgba).hexdigest()
             assert result["inactive"] and result["outside"] and result["inside"] and result["systemArrow"]
             assert "Missing original cursor group 1008" in result["failures"]["8"]
-            assert "Unsupported Win32 system cursor" in result["failures"]["-99"]
+            assert "Unsupported Win32 system cursor" in result["failures"]["-98"]
             assert "cannot warp" in result["failures"]["mode5"] and result["mode5Applied"] == 0
             scheduled = result["scheduled"]
             assert scheduled["firstFrame"] == 40 and scheduled["paused"]
