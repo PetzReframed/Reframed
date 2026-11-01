@@ -17,6 +17,7 @@ import { NATIVE_CURSOR_TABLES } from './native-cursor-construction.js';
 import { createNativeGazeTargets } from './native-gaze-targets.js';
 import { isNativeAdoptionSpriteTable } from './native-adoption-sprite-construction.js';
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
+import {isNativeAlpoSpriteTable} from './native-alpo-sprite-tables.js';
 
 // Native bodies [start,end), SHA256:
 //48d490..48d4c8:5657505f02eaeab2d8653466acc035281552b18f6ac965928ee66a7ddcd52db4
@@ -26,6 +27,9 @@ import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 //RECT before calling owner's +28; its bottom is read only after that call.
 //+c4 delegates the complete recovered480cb0 gaze body; +c8 the480ba0 eye body. Its nonnull point
 //requires getGazeDrawRect/getGazeBallOffset from the production geometry host.
+//These slots are the same bodies in all 612 AlpoSprite classes, so every verified
+//AlpoSprite table answers them (native-alpo-sprite-tables.js; a Family Room Window
+//Sprite_WinF a pet's script looks at asks +34, RF-7A38D582).
 //Unknown virtuals require invokeUnknownNativeFramePointVirtual(receiver,
 //capturedTable,slot,...args), synchronous; +28 returns a live named RECT.
 const knownFrameTable = table => table === NATIVE_MOUSE_SPRITE_TABLES.root || isNativeUtilitySpriteTable(table) || table === NATIVE_CURSOR_TABLES.root ||
@@ -44,7 +48,7 @@ export function createNativeFramePointVirtuals(world) {
   // later records' views go to a WeakMap made on demand.
   let firstState = null, firstRect = null, rectangles = null;
   function invoke(actor, table, slot, ...args) {
-    if (!known(table) && !(slot===0x28&&(isNativeAlpoDrawPointTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root)) && !(slot===0x34&&(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||isNativeCaseTable(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeLairTable(table)))) { //Lair +34 is the shared 48d490
+    if (!known(table) && !isNativeAlpoSpriteTable(table) && !(slot===0x28&&(isNativeAlpoDrawPointTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root)) && !(slot===0x34&&(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||isNativeCaseTable(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeLairTable(table)))) { //Lair +34 is the shared 48d490
       if (typeof world?.invokeUnknownNativeFramePointVirtual !== 'function') fail(`invokeUnknownNativeFramePointVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
       const result=world.invokeUnknownNativeFramePointVirtual(actor,table,slot,...args);
       if (result?.then) fail('synchronous owner virtual');

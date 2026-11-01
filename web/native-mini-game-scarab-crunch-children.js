@@ -120,7 +120,9 @@ export function createNativeScarabCrunchChildren(world){
    if((random()>>2)%2===0)s.field3c68=(s.field3c68-((random()>>2)%8))|0;else s.field3c68=(s.field3c68+((random()>>2)%8))|0;
    s.field3c6c=(s.field3c6c+((random()>>2)%16))|0;
    const moved=frames.namedRectangle(s.field3c24,f.v.record(0xc,16),name),x=s.field3c68,y=s.field3c6c;moved.field0=(moved.field0+x)|0;moved.field8=(moved.field8+x)|0;moved.fieldc=(moved.fieldc+y)|0;moved.field4=(moved.field4+y)|0;invoke(actor,s.field0,0x2c,moved);
-   if(list.field4===1){const pet=f.h.readPointer(list.field0,0),points=createNativeFramePointVirtuals(world),p=points.invoke(pet,pet.execution.field0,0x28),own=rect(actor);
+   // Port addition, not in the original: 587940 tests the pet only when exactly one is in the Area;
+   // with several, each listed pet is tested in turn and the first one overlapping catches it.
+   for(let i=0;i<list.field4;i++){const pet=f.h.readPointer(list.field0,i*4),points=createNativeFramePointVirtuals(world),p=points.invoke(pet,pet.execution.field0,0x28),own=rect(actor);
     if(own.left<p.right&&own.top<p.bottom&&own.right>p.left&&own.bottom>p.top){caught(actor,f);free();f.release();return;}}
    const cursor=world.getNativeCursorSprite4ba5a0===undefined?world.global66a338:call('getNativeCursorSprite4ba5a0'),c=createNativeFramePointVirtuals(world).invoke(cursor,cursor.execution.field0,0x28);
    if(overlaps(rect(actor),c))caught(actor,f);

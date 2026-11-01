@@ -4,10 +4,13 @@ import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
 import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
 import {createNativeAlpoIdAllocation} from './native-alpo-id-allocation.js';
+import {createNativePetSaveCoordinator} from './native-pet-save-coordinator.js';
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 
 //4d982f..4d9ae2: normalization tail of adopted-pet loading. The registry
-// retains ownership of descriptors and PetzInfo references. Save4d9d20 remains
-// an explicit host boundary; watcher resume uses the shared4042d0 body.
+// retains ownership of descriptors and PetzInfo references. The re-ID'd pet is
+// saved by4d9d20 (call4d98b3), whose durable write the caller's task awaits;
+// watcher resume uses the shared4042d0 body.
 export function createNativePetRegistryNormalization(world){
  const fail=n=>{throw Error(`Native pet registry normalization requires ${n}.`);};
  const call=(n,...args)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...args);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -20,7 +23,7 @@ export function createNativePetRegistryNormalization(world){
  // MSVCRT difftime(time1,time0), followed by _ftol QWORD's low EAX.
  // Original-bug correction: the wrapped DWORD difference continues past 2038.
  const days=(first,second)=>{const value=((first-second)|0)*0.000011574074074074073;return Number.isFinite(value)&&value>=-9223372036854775808&&value<9223372036854775808?Math.trunc(value)|0:0;};
- function run(){
+ function* runTask(){
   if(world.global66aa14<=0)return;
   const clock=world.nextUnixTime;if(typeof clock!=='function')fail('nextUnixTime');
   for(let index=0;;index++){
@@ -34,7 +37,7 @@ export function createNativePetRegistryNormalization(world){
      // These two global loads occur before either selected row is read.
      const infoStorage=world.global66aa10,descriptorStorage=world.global66aa00;
      const selected=nativeRuntimeMemoryFor(infoStorage).readPointer(infoStorage,index*16+12),selectedRow=nativeLoadInfoRows(descriptorStorage)[index];
-     call('saveNativeRegistryPet4d9d20',selectedRow,selected,1);
+     yield* resolveNativeTaskResultTask(world.saveNativeRegistryPet4d9d20===undefined?createNativePetSaveCoordinator(world).save(selectedRow,selected,1):call('saveNativeRegistryPet4d9d20',selectedRow,selected,1)); //result ignored by4d98b3
      const liveProgress=world.global6597e4;if(!nil(liveProgress)){if(world.advanceNativeRegistryProgress4042d0===undefined)resumeNativeDirectoryWatcher(world,liveProgress,1);else call('advanceNativeRegistryProgress4042d0',liveProgress,1);}
     }
    }
@@ -62,5 +65,6 @@ export function createNativePetRegistryNormalization(world){
    const count=world.global66aa14;if(index+1>=count)break;
   }
  }
- return{run};
+ const run=()=>runNativeSynchronousTask(runTask());
+ return{run,runTask};
 }

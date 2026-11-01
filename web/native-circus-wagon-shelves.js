@@ -23,6 +23,8 @@ import {isNativePictureFrameTable,isNativePictureFrameHostTable} from './native-
 import {isNativeEnchantedBoxTable,isNativeEnchantedBoxHostTable} from './native-enchanted-box-construction.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeKitchenCabinet,isNativeKitchenCabinetStackingHost} from './native-kitchen-cabinet.js';
+import {createNativeTextureDrawing} from './native-texture-drawing.js';
+import {createNativeTextureBitmapStorage} from './native-texture-bitmap.js';
 import {createNativeCaseDropTarget} from './native-case-drop-target.js';
 import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
@@ -61,12 +63,12 @@ export function createNativeCircusWagonShelves(world){
   const vb=s.field130;s.field0=t.root;s.field3430.field0=t.host;s.field364c.field0=t.member;s['field'+(vb.field4+0x130).toString(16)].field0=t.head;for(const o of[0x3665,0x3667,0x3668,0x3669,0x366a])s['flag'+o.toString(16)]=0;for(let o=0x3c60;o<=0x3c80;o+=4)s['field'+o.toString(16)]=0;return actor;
  }
  const toyKind=t=>nativeFamilyRoomToyKind(t)??nativeStarterToyKind(t)??nativeAdoptionBallKind(t)??((isNativePictureFrameTable(t)||isNativeEnchantedBoxTable(t))?'other':null);
- let shelf;
  function child(actor,slot,...args){return childAt(actor,actor.execution.field0,slot,...args);}
  function childAt(actor,t,slot,...args){const s=actor.execution;if(world.invokeNativeCircusWagonChildVirtual!==undefined)return call('invokeNativeCircusWagonChildVirtual',actor,t,slot,...args);const kind=toyKind(t);
   if(kind||t===NATIVE_CASE_TABLES.root){if(slot===0x34){const right=s.field148,left=s.field140,top=s.field144,bottom=s.field14c,p=args[0];p.field0=half((right+left)|0);p.field4=half((bottom+top)|0);return p;}if(slot===0x144)return s.flag365d;if(slot===0x210)return createNativeCaseDropTarget(world).children(actor);}
   if(kind){if(slot===0x68)return s.flag1c8;if(slot===0x20)return 1;if(slot===0x18c)return s['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)];if(slot===0x1c4)return s.field3b98;if(slot===0x1c8){s.field3b98=args[0];return;}if(slot===0x190){s['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)]=args[1];return;}
-   if(slot===0x1a8||slot===0x1cc||slot===0x2cc||slot===0x2d4)return(shelf??=createNativeKitchenCabinet(world)).classSlot(actor,t,slot,...args); //by class, as the cabinet asks them (nativeKitchenCabinetChildBody)
+   if(slot===0x2d4&&!isNativePictureFrameTable(t)){const rect=row(actor,0x140,16),copy={field0:rect.field0,field4:rect.field4,field8:rect.field8,fieldc:rect.fieldc};let film=s.field3c60;if(film instanceof Uint8Array)film=createNativeTextureBitmapStorage(film);return createNativeTextureDrawing(world).draw(film,(film.field112<<16)>>16,args[0],copy,copy,253);} //ToySprite 4ebd50 (drawn every frame, kept inline)
+   if(slot===0x1a8||slot===0x1cc||slot===0x2cc||slot===0x2d4)return createNativeKitchenCabinet(world).classSlot(actor,t,slot,...args); //by class, as the cabinet asks them (nativeKitchenCabinetChildBody): Sprite_Pict +2d4 4a0080
    if(slot===0x1f0)return spurtFromShelf(actor,...args);
   }
   if(slot===0x240)return createNativeSceneCandidateQuery(world).invokeActor(actor,slot);
@@ -74,7 +76,7 @@ export function createNativeCircusWagonShelves(world){
  }
  function spurtFromShelf(actor,speed,angle){const captured=actor.execution.field0,b=nativeRuntimeMemoryFor(actor).bytes(actor),d=new DataView(b.buffer,b.byteOffset,b.byteLength);d.setFloat64(0x3bd0,speed|0,true);d.setFloat64(0x3bd8,angle|0,true);return world.invokeNativeCircusWagonPhysics===undefined?createNativeAlpoPhysics(world).invoke(actor,captured,0x2c0,1):call('invokeNativeCircusWagonPhysics',actor,captured,0x2c0,1);}
  function hostChild(host,slot,...args){const table=host.field0;if(world.invokeNativeCircusWagonNestedHost!==undefined)return call('invokeNativeCircusWagonNestedHost',host,table,slot,...args);if(isNativeCircusWagonHostTable(table))return invokeHost(host,table,slot,...args);const k=nativeFamilyRoomToyHostKind(table);
-  if(slot===0x14&&isNativeKitchenCabinetStackingHost(table))return(shelf??=createNativeKitchenCabinet(world)).stackInside(host,...args); //the stacking class's own MoveAlpoInside, as the cabinet asks it
+  if(slot===0x14&&isNativeKitchenCabinetStackingHost(table))return createNativeKitchenCabinet(world).stackInside(host,...args); //the stacking class's own MoveAlpoInside, as the cabinet asks it
   if(slot===0x14&&(k||nativeStarterToyHostKind(table)||nativeAdoptionBallHostKind(table)||isNativePictureFrameHostTable(table)||isNativeEnchantedBoxHostTable(table))){createNativeSceneMembership(world).moveToArea(world.global66a810,args[0],host,-1);return 1;}return call('invokeUnknownNativeCircusWagonHostVirtual',host,table,slot,...args);
  }
  function withVector(actor,n,offset,body){return automatic(actor,n,f=>{f.views.pointers.add(offset);const v=f.views.record(offset,12);v.field0=null;v.field4=0;v.field8=0;v.field0=allocate(0);let live=true;try{const r=body(f,v);live=false;free(v.field0);if(f.clearVectorOnSuccess)v.field0=null;return r;}catch(e){if(native(e)&&live){free(v.field0);v.field0=null;}throw e;}});}

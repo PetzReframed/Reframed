@@ -48,13 +48,8 @@ test('a pet that runs the bridge, the slalom, the table and the hoop wins: four 
  assert.deepEqual(f.sounds,[0x1f,0x21,0x21,0x21,0x21,0x20]);assert.deepEqual(f.statistics(),{wins:1,played:1,knightWins:0,scarabWins:0});assert.equal(f.sleeping.length,1);
  context.diagnostic(JSON.stringify({states,updates:f.updates}));f.cleanup();
 });
-test('a second pet arriving while the pet waits on the table loses the game: the monkey frowns, nothing more counted',{skip:!process.env.PETZ_GAME_DIR},()=>{
- const f=createOriginalObstacleCourseFixture(5),game=awake(f),s=game.execution;f.pressButton(game,TABLE);const t=game.execution.field4288.execution;f.pet.execution.field367c=t.field3c68;f.tick(game);f.tick(game);
- const rows=f.world.allocateNativePetConstruction(8),single=f.world.global66a820.field110;f.heap.writePointer(rows,0,f.pet);f.heap.writePointer(rows,4,f.pet);f.world.global66a820={field110:rows,field114:2};f.tick(game);
- assert.equal(s.field3c6c,7);assert.deepEqual(f.sounds,[0x1f,0x28]);f.world.global66a820={field110:single,field114:1};f.world.freeNativePetConstruction(rows);
- f.run(game,()=>false,2000);assert.equal(f.controller.field4,null);assert.deepEqual(f.prizes,[]);assert.deepEqual(f.statistics(),{wins:0,played:1,knightWins:0,scarabWins:0});assert.equal(f.sleeping.length,1);
- f.cleanup();
-});
+// A second pet arriving while the pet waits on the table (586290) no longer loses the game: a port
+// addition, tested with several pets in native-mini-game-multi-pet.test.mjs.
 test('the pet leaving the scene while the selector shows loses at once; the selector corner is a quit press',{skip:!process.env.PETZ_GAME_DIR},()=>{
  const f=createOriginalObstacleCourseFixture(6),game=awake(f),s=game.execution,single=f.world.global66a820.field110;f.world.global66a820={field110:single,field114:0};f.tick(game);
  assert.equal(s.field3c6c,7);f.world.global66a820={field110:single,field114:1};f.run(game,()=>false,2000);assert.deepEqual(f.statistics(),{wins:0,played:1,knightWins:0,scarabWins:0});assert.deepEqual(f.sounds,[0x1f,0x28]);f.cleanup();
@@ -71,14 +66,15 @@ test('presses: the first waits a local-clock second after the buttons\' Init; on
  const sel=s.field4280;assert.equal(new DataView(f.heap.bytes(sel,0x3c8c,2).buffer,f.heap.bytes(sel,0x3c8c,2).byteOffset).getUint16(0,true),f.clock.second); // the press time is kept anyway
  f.cleanup();
 });
-test('obstacle rules: the bridge needs its own pet, the table restarts when left early, an outer slalom gate resets; the jumps fail explicitly',{skip:!process.env.PETZ_GAME_DIR},()=>{
+test('obstacle rules: the bridge needs a pet in the Area, the table restarts when left early, an outer slalom gate resets; the jumps fail explicitly',{skip:!process.env.PETZ_GAME_DIR},()=>{
  const f=createOriginalObstacleCourseFixture(9),game=awake(f),s=game.execution;
  // Table: off after 10 s neither passes nor fails; back on, 15 s more pass.
  f.pressButton(game,TABLE);table(f,game,10);assert.equal(s.field4298,0);assert.equal(s.field3c6c,4);table(f,game,15);assert.equal(s.field4298,1);between(f,game);
  // Slalom: gate 1 then the outer gate 3 clears every gate; then 2 then 1 passes.
  f.pressButton(game,SLALOM);const sl=s.field4288.execution;f.place(...mid(rect(sl,0x3c90)));f.tick(game);assert.equal(sl.flag3c7d,1);f.place(...mid(rect(sl,0x3cb0)));f.tick(game);assert.deepEqual([sl.flag3c7c,sl.flag3c7d,sl.flag3c7e,sl.flag3c7f],[0,0,0,0]);
  f.place(...mid(rect(sl,0x3ca0)));f.tick(game);f.place(...mid(rect(sl,0x3c90)));f.tick(game);assert.equal(s.field4298,2);between(f,game);
- // The bridge keeps the pet it found at its Init: any other pet in its place loses.
+ // A sprite that is not a pet in the pet's place leaves no pet in the Area: the bridge loses. (Another
+ // pet in its place runs the bridge itself, a port addition: native-mini-game-multi-pet.test.mjs.)
  f.pressButton(game,BRIDGE);const rows=f.world.global66a820.field110;f.heap.writePointer(rows,0,s.field4280);f.tick(game);assert.equal(s.field3c6c,7);f.heap.writePointer(rows,0,f.pet);
  f.run(game,()=>false,2000);assert.deepEqual(f.statistics(),{wins:0,played:1,knightWins:0,scarabWins:0});f.cleanup();
  const g=createOriginalObstacleCourseFixture(10),second=awake(g);assert.throws(()=>g.api.call(second,0x58fef0,4),/jump obstacle 4/);assert.throws(()=>g.api.call(second,0x58fef0,5),/jump obstacle 5/);g.cleanup();

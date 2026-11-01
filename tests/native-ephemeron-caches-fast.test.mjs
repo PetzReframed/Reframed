@@ -169,12 +169,15 @@ test('raw frame host headers and frame caches match the former code per host', (
 });
 
 // ----------------------------------------------- frame point and Alpo physics
+// Alpo physics results are recorded as 'A:<identity>:<actor>:<left>,<top>,<right>,<bottom>'
+// with their own first-seen indexes, so frame-point identities are compared exactly.
 function rectangleCase(P, A, seed) {
-  const random = rng(seed), pick = a => a[Math.floor(random() * a.length)], { id, run, out } = recorder();
+  const random = rng(seed), pick = a => a[Math.floor(random() * a.length)], { id, run, out } = recorder(), alpo = recorder().id;
   const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) }), world = { ...heap.hostServices };
   const tables = [{ address: 0x5b7e28 }, NATIVE_UTILITY_SPRITE_VTABLES.root, NATIVE_MOUSE_SPRITE_TABLES.root, NATIVE_BANNER_SPRITE_TABLES.root];
   const actors = Array.from({ length: 4 }, () => { const a = createNativeActorStorage(heap, heap.hostServices.allocateNativePetConstruction(0x4be4), 'pet'); a.execution.field0 = pick(tables); return a; });
   actors.push({ execution: 7 });
+  const alpoValue = (rect, actor) => `A:${alpo(rect)}:${actors.indexOf(actor)}:${[rect.field0, rect.field4, rect.field8, rect.fieldc].join()}`;
   const points = [P.createNativeFramePointVirtuals(world), P.createNativeFramePointVirtuals(world)], physics = [A.createNativeAlpoPhysics(world), A.createNativeAlpoPhysics(world)];
   for (let step = 0; step < 70; step++) {
     const r = random(), a = pick(actors), b = pick(actors), p = random() < 0.3 ? points[0] : random() < 0.5 ? points[1] : (points.push(P.createNativeFramePointVirtuals(world)), points.at(-1));
@@ -183,21 +186,46 @@ function rectangleCase(P, A, seed) {
     else if (r < 0.38) run('rectWrite', () => { const rect = p.invoke(a, a.execution.field0, 0x28); rect.bottom = (random() * 400) | 0; return [rect.left, rect.top, rect.right, rect.bottom]; });
     else if (r < 0.45) run('compare', () => p.invoke(a, a.execution.field0, random() < 0.5 ? 0x54 : 0x58, b));
     else if (r < 0.5) run('point', () => JSON.stringify(p.invoke(a, a.execution.field0, 0x34)));
-    else if (r < 0.75) run('alpoRect', () => f.invoke(a, NATIVE_BANNER_SPRITE_TABLES.root, 0x28));
-    else if (r < 0.82) run('alpoMouse', () => f.invoke(a, NATIVE_MOUSE_SPRITE_TABLES.root, 0x30));
+    else if (r < 0.75) run('alpoRect', () => alpoValue(f.invoke(a, NATIVE_BANNER_SPRITE_TABLES.root, 0x28), a));
+    else if (r < 0.82) run('alpoMouse', () => alpoValue(f.invoke(a, NATIVE_MOUSE_SPRITE_TABLES.root, 0x30), a));
     else if (r < 0.87) run('alpoAlias', () => { const rect = f.invoke(a, NATIVE_BANNER_SPRITE_TABLES.root, 0x28); Object.defineProperty(rect, 'field4', { configurable: true, enumerable: true, value: 9, writable: true }); return rect.field4; });
     else if (r < 0.92) run('fields', () => { a.execution.field140 = (random() * 100) | 0; a.execution.field14c = (random() * 100) | 0; return a.execution.field14c; });
     else run('free', () => heap.hostServices.freeNativePetConstruction(heap.owner(a)));
   }
   return out;
 }
-test('frame-point RECT views and Alpo physics rectangles keep per-instance identity of the former code', () => {
-  let rects = 0;
+// The outdoor-scenes pass (game-runtime.md, "Update cost, outdoor scenes") keeps
+// Alpo physics rectangle entries across physics instances. The original +28
+// (420c10) returns this+0x140, the same pointer on every call, and every caller
+// reads or copies the four fields, so only JS object identity across instances
+// changes. Required here: frame-point RECT identities exactly as before; Alpo
+// rectangles with the former values and failures on every use (an aliased,
+// rebuilt or freed actor's entry is revalidated, never served stale); one
+// rectangle object never serves two actors; and entries really are reused
+// across instances. (An entry rebuilt by one instance after an alias replaces
+// the shared one, so the former per-instance reuse pattern is not required.)
+test('frame-point RECT views keep per-instance identity and Alpo physics rectangles keep the former values per actor', () => {
+  let rects = 0, shared = 0;
+  const alpo = value => typeof value === 'string' && value.startsWith('A:') ? value.split(':') : null;
   for (let seed = 1; seed <= 300; seed++) {
     const before = rectangleCase(OLD_POINTS, OLD_PHYSICS, seed), after = rectangleCase(NEW_POINTS, NEW_PHYSICS, seed);
-    assert.deepEqual(after, before, `seed ${seed}`); rects += before.filter(([l, v]) => (l === 'rect' || l === 'alpoRect') && typeof v === 'number').length;
+    assert.equal(after.length, before.length, `seed ${seed}`);
+    const owners = new Map(), instances = new Map();
+    for (let i = 0; i < before.length; i++) {
+      const [label, value] = before[i], old = alpo(value), now = alpo(after[i][1]);
+      if (!old) { assert.deepEqual(after[i], before[i], `seed ${seed} step ${i}`); continue; }
+      assert.ok(now, `seed ${seed} step ${i}: ${after[i][1]}`);
+      assert.deepEqual([after[i][0], now[2], now[3]], [label, old[2], old[3]], `seed ${seed} step ${i} values`);
+      if (owners.has(now[1])) assert.equal(owners.get(now[1]), now[2], `seed ${seed} step ${i} one actor per rectangle`);
+      else owners.set(now[1], now[2]);
+      // A new-code object the former code did not have for this use: reused from another instance.
+      if (instances.has(now[1]) && !instances.get(now[1]).has(old[1])) shared++;
+      (instances.get(now[1]) ?? instances.set(now[1], new Set()).get(now[1])).add(old[1]);
+    }
+    rects += before.filter(([l, v]) => (l === 'rect' && typeof v === 'number') || (l === 'alpoRect' && alpo(v))).length;
   }
   assert.ok(rects > 4500, `coverage ${rects}`);
+  assert.ok(shared > 100, `cross-instance reuse ${shared}`);
 });
 
 // ------------------------------------------------------------------ region add

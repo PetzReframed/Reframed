@@ -159,6 +159,9 @@ export function createNativeWorldUpdate(shell, world) {
     if (slot === 8 && integer(receiver.field10c, "field10c") !== 3) return;
     if (integer(receiver.field114, "field114") === 0) return;
     world.global66a678 = (integer(world.global66a678, "global66a678") + 1) | 0;
+    // Port addition (Fast weather, native-weather-dormancy.js): a parked idle
+    // weather particle's three phases change nothing, so they are skipped.
+    const dormancy = world.nativeWeatherDormancy;
     // Native reloads the array every iteration, but captures the initial index.
     // There is no finally/depth restoration when a child throws.
     for (let index = (integer(receiver.field114, "field114") - 1) | 0; index >= 0; index--) {
@@ -175,9 +178,11 @@ export function createNativeWorldUpdate(shell, world) {
       }
       const sprite = pointer(child, `scene child ${index}`);
       if (sprite !== null) {
-        const childReceiver = object(object(sprite.execution, "sprite.execution").field3430,
-          "sprite.execution.field3430");
-        yield* dispatchSceneTask(childReceiver, slot, sprite);
+        if (dormancy === undefined || !dormancy.parked(sprite)) {
+          const childReceiver = object(object(sprite.execution, "sprite.execution").field3430,
+            "sprite.execution.field3430");
+          yield* dispatchSceneTask(childReceiver, slot, sprite);
+        }
         if (slot === 0 && integer(receiver.field10c, "field10c") === 1) break;
       }
     }
@@ -191,6 +196,8 @@ export function createNativeWorldUpdate(shell, world) {
     const value = manager();
     const pending = resource(value, "field14");
     if (pending !== null && pending !== resource(value, "field4")) {
+      // Port addition: a scene change closes the Case search (browser-case-search.js).
+      if (world.nativeCaseSearch) world.nativeCaseSearch.close();
       sceneLifecycle(currentScene(value), 0x74);
       yield* resolveSceneChangesTask(value);
       const previous = resource(value, "field4");
@@ -288,6 +295,8 @@ export function createNativeWorldUpdate(shell, world) {
     // wheel turned where no Case runs never scrolls one later (native-case-phases.js wheel).
     if (world.nativeMouseWheelKept) world.nativeMouseWheelKept = false;
     else if (world.nativeMouseWheelDelta) world.nativeMouseWheelDelta = 0;
+    // Port addition: a Case search no open Case ran input for this update closes (browser-case-search.js).
+    if (world.nativeCaseSearch) world.nativeCaseSearch.endUpdate();
     if (voice) voice.endFrame();
     if (byte(shell, "flag2c4") !== 0) {
       shell.flag2c4 = 0;

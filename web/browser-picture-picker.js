@@ -1,5 +1,5 @@
 import {BROWSER_PICTURE_MAX_BYTES,validateBrowserPicture} from './browser-picture-storage.js';
-import {installClassicDialogStyle} from './browser-classic-dialog-style.js';
+import {installClassicDialogStyle,browserCaptionMove} from './browser-classic-dialog-style.js';
 
 // Normalize imported art for the existing native 24-bit bitmap decoder. The
 // row width is aligned by repeating the final column, without stretching it.
@@ -18,12 +18,13 @@ export async function normalizeBrowserPicture(file,view){
  }finally{image.close();}
 }
 
-export function createBrowserPicturePicker({container}){
+// The caption moves the dialog inside area, the game area (browserCaptionMove).
+export function createBrowserPicturePicker({container,area=container}){
  const doc=container.ownerDocument,view=doc.defaultView;let active=null;
  function open(intent){
   if(intent?.kind!=='open-picture'||active)throw Error('Picture picker requires one active picture request.');
   const previous=doc.activeElement,dialog=doc.createElement('dialog'),title=doc.createElement('h2'),body=doc.createElement('div'),label=doc.createElement('label'),input=doc.createElement('input'),status=doc.createElement('p'),buttons=doc.createElement('div'),use=doc.createElement('button'),cancel=doc.createElement('button');
-  installClassicDialogStyle(doc);dialog.className='nd-window nd-frame3';title.className='nd-caption';title.id='native-picture-title';title.textContent='Select a Picture';dialog.setAttribute('aria-labelledby',title.id);body.className='nd-msg-body';body.style.display='block';label.textContent='BMP picture ';input.type='file';input.accept='.bmp,image/bmp';label.append(input);status.setAttribute('role','status');status.textContent='Choose a BMP picture to put in this frame.';buttons.className='nd-msg-buttons';use.type=cancel.type='button';use.className=cancel.className='nd-push';use.textContent='Use picture';use.disabled=true;cancel.textContent='Cancel';buttons.append(use,cancel);body.append(label,status);dialog.append(title,body,buttons);container.append(dialog);
+  installClassicDialogStyle(doc);dialog.className='nd-window nd-frame3';title.className='nd-caption';title.id='native-picture-title';title.textContent='Select a Picture';dialog.setAttribute('aria-labelledby',title.id);body.className='nd-msg-body';body.style.display='block';label.textContent='BMP picture ';input.type='file';input.accept='.bmp,image/bmp';label.append(input);status.setAttribute('role','status');status.textContent='Choose a BMP picture to put in this frame.';buttons.className='nd-msg-buttons';use.type=cancel.type='button';use.className=cancel.className='nd-push';use.textContent='Use picture';use.disabled=true;cancel.textContent='Cancel';buttons.append(use,cancel);body.append(label,status);dialog.append(title,body,buttons);browserCaptionMove(title,dialog,{area:()=>area});container.append(dialog);
   return new Promise((resolve,reject)=>{active=dialog;let selected=null,version=0;const finish=value=>{if(active!==dialog)return;active=null;version++;dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();resolve(value);};
    input.addEventListener('change',async()=>{const current=++version;selected=null;use.disabled=true;const file=input.files?.[0];if(!file)return;status.textContent='Reading picture…';try{const bytes=await normalizeBrowserPicture(file,view);if(active!==dialog||current!==version)return;selected=bytes;status.textContent=file.name;use.disabled=false;}catch(error){if(active===dialog&&current===version)status.textContent=error.message;}});
    use.addEventListener('click',()=>{if(selected)finish(selected);});cancel.addEventListener('click',()=>finish(null));dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});try{dialog.showModal();input.focus();}catch(error){active=null;dialog.remove();reject(error);}

@@ -88,14 +88,18 @@ export function createNativeScarabCrunch(world){
   try{const p=call('allocateNativePetConstruction',1);if(nil(p)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native Scarab Crunch vector allocation failed.'),{nativeCode:e.code});}nativeRuntimeMemoryFor(p).bytes(p).fill(0);list.field0=p;allocated=true;
    output.constructPredicate(predicate,0);predicate.field0=NATIVE_PET_SCENE_PREDICATE;constructed=true;createNativeSceneCandidateQuery(world).query(world.global66a820,list,predicate,0);constructed=false;output.destroyPredicate(predicate);body(list,f);free();
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(constructed)output.destroyPredicate(predicate);if(allocated)free();}throw e;}});}
- function bump(f,list,offset){const p=f.h.readPointer(list.field0,0),info=p.execution.field4b64,b=nativeRuntimeMemoryFor(info).bytes(info,offset,4),d=new DataView(b.buffer,b.byteOffset,4);d.setInt32(0,(d.getInt32(0,true)+1)|0,true);}
+ // Port addition, not in the original: 592f70 and 5930b0 count the first listed pet only; every pet
+ // in the room is counted (with one pet this is the original's single count).
+ function bump(f,list,offset){for(let i=0;i<list.field4;i++){const p=f.h.readPointer(list.field0,i*4),info=p.execution.field4b64,b=nativeRuntimeMemoryFor(info).bytes(info,offset,4),d=new DataView(b.buffer,b.byteOffset,4);d.setInt32(0,(d.getInt32(0,true)+1)|0,true);}}
  // States (+2d8 + 4*state).
  function step(actor,index){const s=actor.execution;switch(index){
   case 0:if(idle(s.field42b4)){s.field3c6c=10;cobra(s,(Number(chance(actor,50))&255)?3:4);}return; //592ad0
   case 1:idleCobra(actor); //592b30
    if(s.flag42b8&255){if(idle(s[key(0x4294+s.field42c0*4)])){children.scarabStill(s[key(0x42a4+s.field42c0*4)],s.field42c0);v(s[key(0x42a4+s.field42c0*4)],0x2d8,1);v(s[key(0x4284+s.field42c0*4)],0x2d8,0);s.field3c6c=3;}if(s.flag42b8&255)return;}
    popVase(s);return;
-  case 2:return pets(actor,list=>{if(list.field4!==1){s.field3c6c=7;return;}idleCobra(actor); //592c60
+  // Port addition, not in the original: 592c60 loses unless exactly one pet is in the Area; only an
+  // empty Area loses here, so a second pet or a visiting host no longer ends the round.
+  case 2:return pets(actor,list=>{if(list.field4===0){s.field3c6c=7;return;}idleCobra(actor); //592c60
    if(!(s.flag42b8&255)){if(!(Number(v(s[key(0x42a4+s.field42c0*4)],0x2dc))&255)){popVase(s);return;}if(!(s.flag42b8&255))return;}
    if(idle(s[key(0x4294+s.field42c0*4)])){children.scarabStill(s[key(0x42a4+s.field42c0*4)],s.field42c0);v(s[key(0x42a4+s.field42c0*4)],0x2d8,1);v(s[key(0x4284+s.field42c0*4)],0x2d8,0);v(actor,0x300,1);s.field3c6c=3;}});
   case 3:if(!(Number(v(s[key(0x42a4+s.field42c0*4)],0x2dc))&255)){s.flag42b8=0;s.field3c6c=4;}return; //592ec0

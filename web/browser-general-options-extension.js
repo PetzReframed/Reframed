@@ -7,11 +7,15 @@
 // (rateOverlay, key menu.options.general_options.fps_overlay) and the voice
 // command feedback switch (voiceFeedback, key
 // menu.options.general_options.voice_feedback, left out with Voice Commands)
-// apply at once; OK and Cancel decide only the original options. A hidden
-// control is left out, and with all hidden the dialog has no extension.
+// apply at once; OK and Cancel decide only the original options. The fast
+// weather switch (weatherFast, key menu.options.general_options.weather_fast,
+// "Fast weather (port)", on by default; native-weather-dormancy.js) applies at
+// once as well. A hidden control is left out, and with all hidden the dialog
+// has no extension.
 import {createUiAvailability} from './ui-availability.js';
 export const BROWSER_FPS_OVERLAY_CONTROL='menu.options.general_options.fps_overlay';
 export const BROWSER_VOICE_FEEDBACK_CONTROL='menu.options.general_options.voice_feedback';
+export const BROWSER_WEATHER_FAST_CONTROL='menu.options.general_options.weather_fast';
 // Voice commands' "Heard: ..." line (browser-voice-feedback.js), on by default:
 // kept per browser under its own storage key, like the FPS / TPS overlay. It is
 // here, not in the voice modules, so the page and worker read it without
@@ -25,6 +29,24 @@ export function createBrowserVoiceFeedbackSetting({storage=null}={}){
   set(value){
    value=value===true;if(value===enabled)return;enabled=value;
    try{storage?.setItem(BROWSER_VOICE_FEEDBACK_KEY,String(value));}catch{}
+   for(const listener of listeners)listener(value);
+  },
+  subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
+ });
+}
+// Fast weather (port addition, owner-approved deviation; on by default): idle
+// weather particles skip the per-sprite passes that change nothing for them
+// (native-weather-dormancy.js); off runs the original path. Kept per browser
+// under its own key; the page and the worker read it without the game modules.
+export const BROWSER_WEATHER_FAST_KEY='petz-port.weather-fast';
+export function createBrowserWeatherFastSetting({storage=null}={}){
+ let enabled=true;try{enabled=storage?.getItem(BROWSER_WEATHER_FAST_KEY)!=='false';}catch{}
+ const listeners=new Set();
+ return Object.freeze({
+  get enabled(){return enabled;},
+  set(value){
+   value=value===true;if(value===enabled)return;enabled=value;
+   try{storage?.setItem(BROWSER_WEATHER_FAST_KEY,String(value));}catch{}
    for(const listener of listeners)listener(value);
   },
   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
@@ -62,12 +84,12 @@ export function browserGeneralOptionsLayout(template){
   return c;
  })};
 }
-export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,voiceFeedback=null}={}){
+export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,voiceFeedback=null,weatherFast=null}={}){
  const policy=createUiAvailability(uiConfiguration);
  return function extension(doc){
   const rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
-  const fps=frameRate&&!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay=rateOverlay&&!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),feedback=voiceFeedback&&!browserVoiceFeedbackHidden(policy);
-  if(!fps&&!overlay&&!feedback)return null;
+  const fps=frameRate&&!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay=rateOverlay&&!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),feedback=voiceFeedback&&!browserVoiceFeedbackHidden(policy),weather=weatherFast&&!policy.hidden(BROWSER_WEATHER_FAST_CONTROL);
+  if(!fps&&!overlay&&!feedback&&!weather)return null;
   const node=doc.createElement('div'),group=doc.createElement('fieldset'),legend=doc.createElement('legend');
   node.dataset.portGeneralOptions='true';node.className='nd-window nd-frame3';
   Object.assign(node.style,{position:'absolute',left:'0',right:'0',top:'100%',padding:'4px 8px 8px'});
@@ -90,6 +112,11 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
    const box=doc.createElement('input');box.type='checkbox';box.setAttribute('aria-label','Show voice command feedback');box.checked=voiceFeedback.enabled;box.disabled=!policy.allowed(BROWSER_VOICE_FEEDBACK_CONTROL);
    box.addEventListener('change',()=>{if(policy.allowed(BROWSER_VOICE_FEEDBACK_CONTROL))voiceFeedback.set(box.checked);box.checked=voiceFeedback.enabled;});
    row(box,'Show voice command feedback');
+  }
+  if(weather){
+   const box=doc.createElement('input');box.type='checkbox';box.setAttribute('aria-label','Fast weather (port)');box.checked=weatherFast.enabled;box.disabled=!policy.allowed(BROWSER_WEATHER_FAST_CONTROL);
+   box.addEventListener('change',()=>{if(policy.allowed(BROWSER_WEATHER_FAST_CONTROL))weatherFast.set(box.checked);box.checked=weatherFast.enabled;});
+   row(box,'Fast weather (port)');
   }
   return node;
  };

@@ -66,7 +66,14 @@ export function createNativeApplicationInitialization(world){
    if((key(17)&0x8000)&&(key(16)&0x8000)){call('loadStringA',shell().field518,0x1591,at(0x174,256),256);call('loadStringA',shell().field518,0x1592,at(0x70,256),256);if(call('messageBoxA',null,at(0x70,256),at(0x174,256),0x2131)===1)invoke(0x477aa0,global('global6658d0'));}
    use(0x47abb0,()=>createNativeApplicationStartupOptions(world).initializeProgress(),shell());const menu=call('loadMenuA',module,120);shell().field538=menu;
    temporary=allocate(0x84);constructing=true;const ui=nil(temporary)?null:use(0x406740,(p,m)=>createNativeApplicationInterfaceConstruction(world).construct(p,m),temporary,module);constructing=false;world.global658868=ui;
-   use(0x4795c0,s=>createNativeShellStartup(world).initialize(s),shell());use(0x47a3a0,p=>createNativeApplicationStartupOptions(world).initializeScreensaver(p),screensaver());use(0x47a5f0,p=>createNativeApplicationStartupOptions(world).initializeApplication(p),options());app.fieldc=1;
+   //4795c0 suspends when startup loading (4d93d0) saves a re-ID'd duplicate (4d9d20);
+   // the asynchronous owner completes that durable write, then this body continues.
+   const startupTask=()=>world.nativeApplicationInitialize4795c0Task!==undefined?call('nativeApplicationInitialize4795c0Task',shell()):createNativeShellStartup(world).initializeTask(shell());
+   const startup=world.nativeApplicationInitialize4795c0!==undefined?invoke(0x4795c0,shell()):asyncModal?runNativeTask(startupTask()):runNativeSynchronousTask(startupTask());
+   if(isNativeTaskContinuation(startup)){const complete=world.completeNativeApplicationTask;if(typeof complete!=='function')fail('completeNativeApplicationTask');return complete.call(world,startup).then(afterStartup);}
+   return afterStartup();
+   function afterStartup(){
+   use(0x47a3a0,p=>createNativeApplicationStartupOptions(world).initializeScreensaver(p),screensaver());use(0x47a5f0,p=>createNativeApplicationStartupOptions(world).initializeApplication(p),options());app.fieldc=1;
    if(!use(0x4429c0,()=>createNativeApplicationCodecCheck(world).check()))return false;if(shell().flag3f3&&mode===0&&NATIVE_DESKTOP_SCENE_ENTERABLE)mode=2; //port safeguard: see NATIVE_DESKTOP_SCENE_ENTERABLE
    app.field40=call('loadAcceleratorsA',module,125);use(0x405ff0,a=>createNativeApplicationMainWindow(world).initialize(a),app);
    const subMenu=world.getSubMenu;if(typeof subMenu!=='function')fail('getSubMenu');const sub=n=>{const r=subMenu.call(world,shell().field538,n);if(r?.then)fail('synchronous getSubMenu');return r;};app.field30=sub(0);app.field34=sub(1);app.field38=sub(2);
@@ -87,6 +94,7 @@ export function createNativeApplicationInitialization(world){
    if(mode===0){if(global('global66aa04')===0)request('Adoption Center');}else if(mode===1){const current=shell();current.field358=(current.field358-1)|0;request('Screen Saver');}else if(mode===2)request('Fullscreen');
    const owner=shell(),main=shell().field540;if(main===owner.field544){showWindow(shell().field544,showCommand);call('updateWindow',shell().field544);call('bringWindowToTop',shell().field544);}
    return runNativeTask(finishReadinessTask(app,showWindow));
+   }
    }
   }
   const done=result=>{heap.releaseStackStorage(stack);return result;},failed=error=>{if(Number.isInteger(error?.nativeCode)){if(constructing&&!nil(temporary))call('freeNativePetConstruction',temporary);heap.releaseStackStorage(stack);}throw error;};

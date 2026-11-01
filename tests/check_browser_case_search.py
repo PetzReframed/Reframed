@@ -3,27 +3,35 @@
 Owner request (2026-11-01): a search for the open Case that shows only the rows whose toy
 name contains the text (ignoring case); it clears each time the Case closes and is never
 saved. Owner redesign (same day): a magnifier button in the Case's own button style opens
-a search field over the top of the toy shelves. Real input on the production page, empty
+a search field just above the Case (below it when the Case is at the top of the game area),
+as wide as the shelves. Real input on the production page, empty
 roster, isolated storage: Go To the Family Room and Cheat Options "Unlock supported toys", then
 - the button shows in the open Case, in line with the Go To row in the yellow right margin,
   inside the Case and over none of its controls (Go To, its arrows, Pick a Pet, the door
   picture, the shelves, the slider), with the drawn Go To button's fill and edge colours;
   the field is hidden;
-- clicking the button shows the field over the top of the shelves, with the keyboard;
+- clicking the button shows the field above the Case, over none of it, with the keyboard;
 - typing a name (the keys go to the field, not the game) shows only matching rows; the
   Case's stored rows, their order and its Case ListSize are unchanged;
 - pressing a shown cell puts exactly that row's toy on the cursor, and it goes back in;
 - the wheel scrolls within the filtered rows, not the Case's own scroll row;
 - Escape empties and hides the field and gives the keys back to the game; so does the
-  field's clear button; a click elsewhere keeps a field with text (and its filter), and an
+  field's clear button, and so does the magnifier button while the field shows (it toggles);
+  a click elsewhere keeps a field with text (and its filter), and an
   emptied field hides when a click elsewhere takes the keyboard;
 - closing the Case (its size button) hides the button and empties and hides the field;
   reopening shows the button, no field and every row;
-- the button and the field follow the Case when it is dragged by its handle;
-- PETZ_UI_HIDDEN=case.search shows no button and PETZ_UI_DISABLED=case.search a disabled one
-  that opens nothing.
+- while the Case is dragged by its handle, in every presented frame (sampled after each
+  animation frame: the drawn Case found in the visible canvas by its Go To pixels) the
+  button keeps its place on the drawn Case within 1 pixel (owner report: it trailed);
+- dragged to the top of the game area, the open field shows just below the Case;
+- Go To the Adoption Center (no Case) with the field open and text typed: no button and no
+  field show and the filter is cleared; back in the Family Room no stale filter remains;
+- PETZ_UI_HIDDEN=case.search and PETZ_UI_DISABLED=case.search both show no button and no
+  search (owner choice: a disabled search is not shown).
 Screenshots of the closed and filtered states go to local/case-search-look/.
-Default worker runtime; --runtime main runs the same input on the main thread."""
+Default worker runtime; --runtime main runs the same input on the main thread. --fps sets
+PETZ_FPS (default 60, so the worker runtime presents in-between frames)."""
 import argparse, json, os, threading
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
@@ -50,6 +58,18 @@ UI = """()=>{const root=document.querySelector('[data-case-search=true]');if(!ro
  const box=e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom];},c=getComputedStyle(button),f=getComputedStyle(edit);
  return{hidden:root.hidden,button:{rect:box(button),disabled:button.disabled,control:button.dataset.uiControl,background:c.backgroundColor,top:c.borderTopColor,left:c.borderLeftColor,right:c.borderRightWidth,bottom:c.borderBottomWidth},
   field:{hidden:field.hidden,shown:field.getClientRects().length>0,rect:box(edit),value:edit.value,focused:document.activeElement===edit,background:f.backgroundColor,color:f.color,clear:clear.getClientRects().length>0}};}"""
+# A sampler of presented frames: after each animation frame (a task posted from it runs after that
+# frame's rendering) it finds the drawn Case in the visible client canvas by a 24x12 patch of its Go To
+# button and reads the search button's place, both in canvas pixels.
+SYNC_START = r"""go=>{const root=document.querySelector('[data-case-search=true]'),button=root.querySelector('[data-case-search-button=true]'),host=root.parentElement,canvas=[...host.querySelectorAll('canvas')].find(c=>c.offsetWidth>0),ctx=canvas.getContext('2d'),W=24,H=12;
+ const tx=go[0]+2,ty=go[1]+4,tpl=ctx.getImageData(tx,ty,W,H).data;
+ const place=()=>{const b=button.getBoundingClientRect(),c=canvas.getBoundingClientRect(),k=canvas.width/c.width;return[(b.left-c.left)*k,(b.top-c.top)*k];};
+ const [bx,by]=place(),rel=[bx-tx,by-ty],samples=[];let px=tx,py=ty,running=true;
+ const find=()=>{const R=48,x0=Math.max(0,px-R),y0=Math.max(0,py-R),w=Math.min(canvas.width,px+R+W)-x0,h=Math.min(canvas.height,py+R+H)-y0,d=ctx.getImageData(x0,y0,w,h).data;
+  for(let y=0;y+H<=h;y++)for(let x=0;x+W<=w;x++){let ok=true;for(let j=0;j<H&&ok;j++)for(let i=0;i<W;i++){const a=((y+j)*w+x+i)*4,b=(j*W+i)*4;if(d[a]!==tpl[b]||d[a+1]!==tpl[b+1]||d[a+2]!==tpl[b+2]){ok=false;break;}}if(ok)return[x0+x,y0+y];}return null;};
+ const channel=new MessageChannel();channel.port1.onmessage=()=>{const at=find();samples.push({at,button:place(),hidden:root.hidden});if(at){px=at[0];py=at[1];}if(running)requestAnimationFrame(()=>channel.port2.postMessage(0));};
+ requestAnimationFrame(()=>channel.port2.postMessage(0));
+ window.caseSync={stop(){running=false;return{rel,samples};}};}"""
 GAME_FOCUSED = "()=>document.activeElement?.closest?.('[data-native-window-class]')!==null"
 
 
@@ -79,15 +99,22 @@ def run(browser, origin, runtime, config):
             t = s['transform']
             return [t['left'] + r[0] * t['sx'], t['top'] + r[1] * t['sy'], t['left'] + r[2] * t['sx'], t['top'] + r[3] * t['sy']]
 
+        def field_rect(s):
+            """The field: from 2 pixels left of the grid to 3 pixels left of its right edge, 23 pixels
+            high, 2 pixels above the Case's bounds (its handle included), or 2 below them without room."""
+            g, r = s['grid'], s['rect']; y = r[1] - 25 if r[1] - 25 >= 0 else r[3] + 2
+            return [g[0] - 2, y, g[2] - 3, y + 23]
+
         def placed(s, u):
-            """The button sits 4 pixels right of the grid, the field from 2 pixels left of it to 3 pixels
-            left of its right edge, both 5 pixels above its top and 23 pixels high (the Go To row)."""
+            """The button sits 4 pixels right of the grid and 5 pixels above its top, 23 pixels high
+            (the Go To row); a shown field covers none of the Case."""
             g = s['grid']
             want_button = screen(s, [g[2] + 4, g[1] - 5, g[2] + 24, g[1] + 18])
-            want_field = screen(s, [g[0] - 2, g[1] - 5, g[2] - 3, g[1] + 18])
             assert all(abs(a - b) <= 0.5 for a, b in zip(u['button']['rect'], want_button)), (u['button']['rect'], want_button)
             if u['field']['shown']:
+                f, r = field_rect(s), s['rect']; want_field = screen(s, f)
                 assert all(abs(a - b) <= 0.5 for a, b in zip(u['field']['rect'], want_field)), (u['field']['rect'], want_field)
+                assert f[3] <= r[1] or f[1] >= r[3], (f, r)
 
         travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
         wait(20)
@@ -95,14 +122,8 @@ def run(browser, origin, runtime, config):
         if config != 'default':
             s = state(); assert s['open'] == 1, s; wait(4)
             u = ui()
-            if config == 'hidden':
-                assert u is None and s['search'] is None, (u, s['search'])
-            else:
-                assert u and not u['hidden'] and u['button']['disabled'] and u['button']['control'] == 'case.search' and not u['field']['shown'], u
-                placed(s, u)
-                button.click(force=True); wait(4)
-                u = ui(); assert not u['field']['shown'] and not u['field']['focused'], u
-                assert state()['search'] == {'text': '', 'view': None}
+            # Hidden or disabled: no button, no field and no search view (owner choice, 2026-11-01).
+            assert u is None and s['search'] is None, (u, s['search'])
             result['ui'] = u; assert not errors, errors
             print(json.dumps(result), flush=True)
             return result
@@ -138,7 +159,7 @@ def run(browser, origin, runtime, config):
         assert drawn['fill'] == ours['fill'] and near(drawn['edge'], ours['edge']) and near(drawn['edge'], ours['side']), (drawn, ours)
         result['button'] = {'rect': b, 'goTo': go, 'drawn': drawn, 'ours': ours}; progress('button', **result['button'])
 
-        # The button shows the field over the top of the shelves, with the keyboard.
+        # The button shows the field above the Case, with the keyboard.
         button.click(); wait(4)
         u = ui(); assert u['field']['shown'] and u['field']['focused'] and u['field']['clear'] and u['field']['value'] == '', u
         assert (u['field']['background'], u['field']['color']) == ('rgb(11, 96, 158)', 'rgb(255, 255, 255)'), u['field']
@@ -188,6 +209,19 @@ def run(browser, origin, runtime, config):
         u = ui(); assert not u['field']['shown'] and u['field']['value'] == '' and state()['search'] == {'text': '', 'view': None}, u
         assert page.evaluate(GAME_FOCUSED), 'the game client has the focus'
 
+        # The magnifier button toggles: with the field open it hides and empties it and gives the keys
+        # back to the game (with text and empty alike); the next click opens it again.
+        button.click(); wait(2); page.keyboard.type('ball'); wait(4)
+        assert state()['search']['text'] == 'ball'
+        button.click(); wait(4)
+        u = ui(); assert not u['field']['shown'] and u['field']['value'] == '' and state()['search'] == {'text': '', 'view': None}, u
+        assert page.evaluate(GAME_FOCUSED), 'the game client has the focus'
+        button.click(); wait(2)
+        u = ui(); assert u['field']['shown'] and u['field']['focused'] and u['field']['value'] == '', u
+        button.click(); wait(4)
+        u = ui(); assert not u['field']['shown'] and page.evaluate(GAME_FOCUSED), u
+        result['toggled'] = True; progress('toggled')
+
         # An emptied field hides when a click elsewhere takes the keyboard.
         button.click(); wait(2); page.keyboard.type('ball'); wait(4)
         for _ in range(4): page.keyboard.press('Backspace')
@@ -209,17 +243,52 @@ def run(browser, origin, runtime, config):
         placed(s, u)
         result['reopened'] = {'open': s['open'], 'button': u['button']['rect']}
 
-        # The button and a field with text follow the Case when it is dragged by its handle.
+        # Dragged by its handle, the Case keeps the button (and a field with text) in place on it in
+        # every presented frame: each sample is taken after an animation frame, the drawn Case is found
+        # in the visible canvas by its Go To pixels, and the button's offset from them stays within 1 pixel.
         button.click(); wait(2); page.keyboard.type('ball'); wait(4)
-        r = s['rect']; hx, hy = (r[0] + r[2]) // 2, r[1] + 12
+        s = state(); r = s['rect']; hx, hy = (r[0] + r[2]) // 2, r[1] + 12
+        page.evaluate(SYNC_START, s['goTo'])
         to(hx, hy); page.mouse.down(); wait(3)
         for i in range(1, 9): to(hx + i * 20, hy - i * 5, steps=2)
         page.mouse.up(); wait(10)
+        sync = page.evaluate('caseSync.stop()'); os.makedirs(OUT, exist_ok=True)
+        with open(f'{OUT}/drag-frames-{runtime}.json', 'w') as f: json.dump(sync, f)
         moved = state(); u = ui()
         assert moved['rect'] != s['rect'], (s['rect'], moved['rect'])
         assert u['field']['shown'] and moved['search']['text'] == 'ball', u
         placed(moved, u)
-        result['dragged'] = {'case': moved['rect'], 'button': u['button']['rect'], 'field': u['field']['rect']}; progress('dragged', **result['dragged'])
+        found = [x for x in sync['samples'] if x['at']]
+        off = [x for x in found if max(abs(x['button'][0] - x['at'][0] - sync['rel'][0]), abs(x['button'][1] - x['at'][1] - sync['rel'][1])) > 1]
+        positions = {tuple(x['at']) for x in found}
+        assert len(found) >= 0.9 * len(sync['samples']) and len(positions) >= 6, (len(found), len(sync['samples']), sorted(positions))
+        assert not off, off[:5]
+        result['dragged'] = {'case': moved['rect'], 'button': u['button']['rect'], 'field': u['field']['rect'], 'frames': len(sync['samples']), 'casePositions': len(positions), 'offFrames': len(off)}; progress('dragged', **result['dragged'])
+
+        # Held at the top of the game area (a released Case falls back to the floor), the field shows
+        # just below the Case.
+        r = moved['rect']; hx, hy = (r[0] + r[2]) // 2, r[1] + 12; to(hx, hy); page.mouse.down(); wait(3)
+        steps = max(1, -(-(r[1] - 2) // 30))
+        for i in range(1, steps + 1): to(hx, hy - (r[1] - 2) * i // steps, steps=2)
+        wait(10); top = state(); u = ui()
+        assert top['rect'][1] - 25 < 0 and u['field']['shown'] and top['search']['text'] == 'ball', (top['rect'], u)
+        placed(top, u)
+        page.screenshot(path=f'{OUT}/top-edge-{runtime}.png')
+        result['topEdge'] = {'case': top['rect'], 'field': u['field']['rect']}; progress('top-edge', **result['topEdge'])
+        page.mouse.up(); wait(20)
+
+        # Go To a scene without a Case with the field open and text typed: no button, no field, no filter.
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Adoption Center'); wait(10)
+        u = ui(); away = state()
+        assert native(page, AREA) == 'Adoption Center' and u['hidden'] and not u['field']['shown'] and u['field']['value'] == '', u
+        assert page.evaluate("()=>[...document.querySelectorAll('[data-case-search=true] button,[data-case-search=true] input')].every(e=>!e.checkVisibility())"), 'nothing of the search is visible'
+        page.screenshot(path=f'{OUT}/adoption-center-{runtime}.png')
+        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room'); wait(20)
+        back = state(); u = ui()
+        assert back['search'] == {'text': '', 'view': None} and not u['field']['shown'] and u['field']['value'] == '', (back['search'], u)
+        assert u['hidden'] == (back['open'] != 1), (back['open'], u)
+        if not u['hidden']: placed(back, u)
+        result['travel'] = {'awaySearch': away['search'], 'backOpen': back['open'], 'backButton': not u['hidden']}; progress('travel', **result['travel'])
         assert not errors, errors
         print(json.dumps(result), flush=True)
         return result
@@ -231,9 +300,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--config', choices=['default', 'hidden', 'disabled'], default='default')
+    parser.add_argument('--fps', type=int, choices=[20, 40, 60], default=60)
     args = parser.parse_args()
     keys = {'default': ([], []), 'hidden': (['case.search'], []), 'disabled': ([], ['case.search'])}[args.config]
-    base = handler_for(load_project_assets(), runtime_config={'hidden': keys[0], 'disabled': keys[1], 'skipPregame': True})
+    base = handler_for(load_project_assets(), runtime_config={'hidden': keys[0], 'disabled': keys[1], 'skipPregame': True, 'fps': args.fps})
 
     class Handler(base):
         def log_message(self, *args):

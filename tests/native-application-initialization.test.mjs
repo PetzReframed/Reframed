@@ -54,6 +54,20 @@ test('startup refresh durable write resumes once before Application returns succ
  commits[0].resolve({id:1,key:'legacy.pet',path:'\\Adopted Petz\\Legacy.pet',stat:{ctime:1,mtime:1}});await completion;
  assert.equal(ready,true);assert.equal(refreshes,1);assert.equal(tails,1);assert.equal(mounted.length,1);assert.equal(container.inert,false);assert.equal(f.heap.stackDiagnostics().frames,0);messages.dispose();
 });
+test('Shell startup re-ID save suspends the body at4795c0 until its durable write commits, then initialization continues',async()=>{
+ const f=setup(),jobs=[],commits=[],mounted=[],container={inert:false};let tails=0;
+ const messages=createBrowserMessagePlatform(f.heap,{now:()=>0,getCursorPosition:()=>({x:0,y:0}),schedule:fn=>{jobs.push(fn);return jobs.length;},cancel:()=>{}});
+ const boundary=createBrowserNativeSaveBoundary({container,messages,input:{suspend:()=>()=>{}},isRunning:()=>false,stop:()=>{},start:()=>assert.fail('startup timer must not start before readiness')});
+ const persistence=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[],commit:request=>new Promise(resolve=>commits.push({request,resolve}))},filesystem:{mountFile:file=>mounted.push(file)},now:()=>1000});
+ const driver=createBrowserNativeTaskDriver({messages,boundary,persistence,onFailure:error=>assert.fail(error)});
+ delete f.world.nativeApplicationInitialize4795c0;f.world.completeNativeApplicationTask=request=>{assert.equal(driver.queue(request),true);return driver.completion(request);};
+ f.world.nativeApplicationInitialize4795c0Task=function*(shell){assert.equal(shell,f.shell);assert.equal(f.heap.stackDiagnostics().frames,1);assert.equal(yield {kind:'write',name:'Copy',relativePath:'\\Adopted Petz\\Copy.pet',bytes:Uint8Array.of(1,2)},true);tails++;};
+ const pending=f.api.initializeAsync(f.app,f.module,null,Uint8Array.of(0),1);let settled=false;pending.then(()=>{settled=true;});await Promise.resolve();
+ assert.equal(f.events.some(e=>e[0]===0x47a3a0),false);assert.equal(jobs.length,1);jobs.shift()();
+ assert.equal(commits.length,1);assert.equal(commits[0].request.name,'Copy.pet');assert.equal(tails,0);assert.equal(container.inert,true);assert.equal(f.heap.stackDiagnostics().frames,1);assert.equal(f.events.some(e=>e[0]===0x47a3a0),false);await Promise.resolve();assert.equal(settled,false);
+ commits[0].resolve({id:1,key:'copy.pet',path:'\\Adopted Petz\\Copy.pet',stat:{ctime:1,mtime:1}});assert.equal(await pending,true);
+ assert.equal(tails,1);assert.equal(mounted.length,1);assert.equal(container.inert,false);const order=f.events.map(e=>e[0]);assert.ok(order.indexOf(0x47a3a0)>=0&&order.indexOf(0x47a3a0)<order.indexOf(0x4daf00));assert.equal(f.app.fieldc,2);assert.equal(f.heap.stackDiagnostics().frames,0);messages.dispose();
+});
 test('refresh continuation errors preserve native published prefix and unwind only ErrorType frames',async()=>{
  for(const native of[true,false]){const f=setup(),error=Error('refresh deletion failed');if(native)error.nativeCode=9;let tails=0;
   f.world.nativeApplicationInitialize4daf00Task=function*(){yield {kind:'write'};tails++;};

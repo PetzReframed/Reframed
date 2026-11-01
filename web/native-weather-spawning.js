@@ -20,6 +20,7 @@ export function createNativeWeatherSpawning(world){
   let particle,created=false;
   if(kind==='snow'&&!s.flag3c6d){const raw=allocate(0x3c84);try{particle=createNativeWeatherParticles(world).construct(raw,'snow',-1,-1);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',raw);throw e;}const library=s.field4,table=particle.execution.field0,id=call('mapNativeLoadInfoId',1000);createNativeWeatherParticles(world).initialize(particle,table,id,library);created=true;}
   else{const count=s.field3c78;if(count<=0)return 1;const backing=s.field3c60;for(let i=0;i<count;i++){const candidate=heap.readPointer(backing,i*4),state=candidate.execution;if(!state.flag3c74&&!state.flag3c75){particle=heap.readPointer(backing,i*4);break;}}if(!particle)return 1;}
+  world.nativeWeatherDormancy?.wake(particle); //port addition (Fast weather): the original path from here on
   const p=particle.execution,rainFilm=kind==='rain'?p.field3c24:null;p.flag3c74=1;p.flag3c75=1;
   const choice=kind==='snow'?(call('nextRandom')>>2)%6:-1;
   use('resetNativeToyFilmstrip435b00',(film,n)=>createNativeFilmstripPlayback(world).reset(film,n),kind==='rain'?rainFilm:p.field3c24,0);

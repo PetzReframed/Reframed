@@ -5,6 +5,13 @@
 const low=[[0,0,0],[128,0,0],[0,128,0],[128,128,0],[0,0,128],[128,0,128],[0,128,128],[192,192,192],[192,220,192],[166,202,240]];
 const high=[[255,251,240],[160,160,164],[128,128,128],[255,0,0],[0,255,0],[255,255,0],[0,0,255],[255,0,255],[0,255,255],[255,255,255]];
 export function browserTruecolorSystemPalette(){const bytes=new Uint8Array(1024);for(let i=0;i<10;i++){bytes.set(low[i],i*4);bytes.set(high[i],(246+i)*4);}return bytes;}
+// GetSysColor(0..19) as Windows returns them: measured on Windows 11 with its
+// default colors (the scheme kept since Windows XP; COLOR_BACKGROUND 0,78,152).
+// CreatePetzPalette 450320 writes them into palette entries 8, 9, 229-243, 246,
+// 247 and 255, which the original art draws (index 9 on 37 sprites). The page
+// cannot read them: Chromium maps the deprecated CSS system colors to modern
+// values (Background, Scrollbar, ActiveCaption, Menu... to white).
+export const WINDOWS_SYSTEM_COLORS=Object.freeze([0xc8c8c8,0x984e00,0xd1b499,0xdbcdbf,0xf0f0f0,0xffffff,0x646464,0,0,0,0xb4b4b4,0xfcf7f4,0xababab,0xd77800,0xffffff,0xf0f0f0,0xa0a0a0,0x6d6d6d,0,0]);
 export const BROWSER_SYSTEM_COLOR_NAMES=Object.freeze(['Scrollbar','Background','ActiveCaption','InactiveCaption','Menu','Window','WindowFrame','MenuText','WindowText','CaptionText','ActiveBorder','InactiveBorder','AppWorkspace','Highlight','HighlightText','ButtonFace','ButtonShadow','GrayText','ButtonText','InactiveCaptionText']);
 export function readBrowserSystemColors(document){
  if(!document?.body||typeof document.defaultView?.getComputedStyle!=='function')throw new TypeError('Browser palette needs an attached document.');

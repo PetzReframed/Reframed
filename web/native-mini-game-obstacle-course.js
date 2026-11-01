@@ -78,7 +78,9 @@ export function createNativeObstacleCourse(world){
   try{list.field0=allocate(0);allocated=true;
    output.constructPredicate(predicate,0);predicate.field0=NATIVE_PET_SCENE_PREDICATE;constructed=true;createNativeSceneCandidateQuery(world).query(world.global66a820,list,predicate,0);constructed=false;output.destroyPredicate(predicate);for(const o of[0xc,0x10,0x14])f.v.pointers.delete(o);body(list,f);free();
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(constructed)output.destroyPredicate(predicate);if(allocated)free();}throw e;}});}
- function bump(f,list,offset){const p=f.h.readPointer(list.field0,0),info=p.execution.field4b64,b=nativeRuntimeMemoryFor(info).bytes(info,offset,4),d=new DataView(b.buffer,b.byteOffset,4);d.setInt32(0,(d.getInt32(0,true)+1)|0,true);}
+ // Port addition, not in the original: 590290 and 590650 count the first listed pet only; every pet
+ // in the room is counted (with one pet this is the original's single count).
+ function bump(f,list,offset){for(let i=0;i<list.field4;i++){const p=f.h.readPointer(list.field0,i*4),info=p.execution.field4b64,b=nativeRuntimeMemoryFor(info).bytes(info,offset,4),d=new DataView(b.buffer,b.byteOffset,4);d.setInt32(0,(d.getInt32(0,true)+1)|0,true);}}
  // +318 590290: the first pet's games played (PetzInfo +5bc48) counted at the start, state 0, +30c(Area).
  function start(actor){const s=actor.execution;pets(actor,(list,f)=>{if(list.field4>0)bump(f,list,0x5bc48);});s.field3c6c=0;v(actor,0x30c,s.field3c64);}
  // States (+2d8 + 4*state).
@@ -88,7 +90,9 @@ export function createNativeObstacleCourse(world){
    if(idle(s.field4284)&&(s.flag4294&255))s.flag4295=1;
    if(s.flag4295&255)s.field3c6c=1;return;
   case 1: //590430: the selector shown; anything but exactly one pet loses
-   v(s.field4280,0x2dc,1);return pets(actor,list=>{if(list.field4!==1&&s.field3c6c!==7){v(actor,0x300,3);children.frown(s.field4284);s.field3c6c=7;}});
+   // Port addition, not in the original: 590430 loses unless exactly one pet is in the Area; only an
+   // empty Area loses here.
+   v(s.field4280,0x2dc,1);return pets(actor,list=>{if(list.field4===0&&s.field3c6c!==7){v(actor,0x300,3);children.frown(s.field4284);s.field3c6c=7;}});
   case 2:return; //405ce0 RET
   case 3:s.flag4296=0;s.field3c6c=4;return; //590570
   case 4: //590590: after four obstacles the monkey grins, then state 6

@@ -9,16 +9,18 @@ import {createNativePetRegistryOffspring} from './native-pet-registry-offspring.
 import {createNativePetRegistryNormalization} from './native-pet-registry-normalization.js';
 import {createNativePetIdentityInfo} from './native-pet-identity-info.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
+import {runNativeSynchronousTask} from './native-runtime-continuation.js';
 //4d93d0 scanner/registration coordinator. Caller provides the already-created
 // adopted registry and an actual synchronous filesystem namespace. Offspring
 // registration shares the original automatic descriptor and timestamp vector.
+// Normalization's re-ID save (4d9d20) suspends this frame across its durable write.
 export function createNativePetRegistryLoading(world,registry){
  const fail=n=>{throw Error(`Native pet registry loading requires ${n}.`);},call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;},nil=x=>x===null||x===0;
  const h=nativeRuntimeMemoryFor(registry.descriptors);if(!h)fail('actual shared registry');
  const bytes=(x,o,n)=>h.bytes(x,o,n),get=(x,o)=>{const b=bytes(x,o,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);},put=(x,o,v)=>{const b=bytes(x,o,4);new DataView(b.buffer,b.byteOffset,4).setInt32(0,v,true);},pointer=(x,o)=>h.readPointer(x,o);
  const text=x=>String.fromCharCode(...x.subarray(0,x.indexOf(0))),copy=(out,value)=>{const source=typeof value==='string'?Uint8Array.from(value+'\0',c=>c.charCodeAt(0)):value,count=source.indexOf(0)+1;if(count<1||count>out.length)fail('bounded ANSI name');copyNativeLoadInfoBytes(out,source,count);};
  function allocate(n){const raw=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(raw))return raw;const error=call('getRawMemoryErrorState');error.parameter=String(n|0);error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native registry loading allocation failed'),{nativeCode:error.code});}
- function load(){
+ function* loadTask(){
   const initial=call('getNativePetSaveStackBytes',0xcb0);if(!(initial instanceof Uint8Array)||initial.length!==0xcb0)fail('exact automatic bytes');const stack=h.registerStackStorage(initial),views=createNativeHeapRecordViews(h,stack);views.pointers.add(12);for(const o of [24,28,32,36])views.pointers.add(o);const times=views.record(12,12),reference=views.record(24,16),files=createNativePetSaveFileList(world),fileList=bytes(stack,0x134,0x218),header=nativeLoadInfoStorage(bytes(stack,0x880,0x430)),filename=bytes(stack,0x30,260),path=bytes(stack,0x77c,260),modified=bytes(stack,8,4);let listConstructed=false,timesConstructed=false,referenceLive=false;
   try{
    files.construct(fileList);listConstructed=true;createNativeBreedLoadInfo(world).construct(header);times.field4=0;times.field8=0;times.field0=allocate(0);timesConstructed=true;
@@ -36,10 +38,11 @@ export function createNativePetRegistryLoading(world,registry){
     registry.assignInfo(reference,info);registry.assignInfo(registry.appendInfo(),reference.fieldc);createNativeReferenceLink(world).destroy(reference,0);referenceLive=false;createNativePetRegistryOffspring(world).appendTime(times,modified);
     for(let child=0;child<4;child++)if(!nil(pointer(info,0x5bc10+child*16)))(world.registerNativePetRegistryOffspring4d96ac===undefined?createNativePetRegistryOffspring(world).register:(...args)=>call('registerNativePetRegistryOffspring4d96ac',...args))(registry,info,child,header,times,modified,bytes(stack,0x34c,0x430));
    }
-   createNativePetRegistryNormalization(world).run();
+   yield* createNativePetRegistryNormalization(world).runTask();
    if(registry.descriptors.field4<registry.descriptors.field8)registry.reserveDescriptors(registry.descriptors.field4);if(registry.infos.field4<registry.infos.field8)registry.reserveInfos(registry.infos.field4);
    const old=times.field0;if(!nil(old)){call('freeNativePetConstruction',old);times.field0=null;}timesConstructed=false;files.destroy(fileList);listConstructed=false;
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(referenceLive)createNativeReferenceLink(world).destroy(reference,0);if(timesConstructed&&!nil(times.field0))call('freeNativePetConstruction',times.field0);if(listConstructed)files.destroy(fileList);}throw error;}finally{h.releaseStackStorage(stack);}
  }
- return{load};
+ const load=()=>runNativeSynchronousTask(loadTask());
+ return{load,loadTask};
 }

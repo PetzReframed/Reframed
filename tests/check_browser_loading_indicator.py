@@ -10,14 +10,22 @@ fresh context on this check's own server (a free port):
   Center) shows the turning ring and both are gone after the first update.
   Go To then travels to the Family Room: "Building Family Room..." with the
   ring from the travel command until an update after the new scene, then
-  nothing. With --runtime main the travel is traced (headless Edge, trace
-  categories viz and blink.user_timing): during each long main-thread task
-  while "Building Family Room..." shows, the compositor must keep drawing
-  frames (Graphics.Pipeline.DrawAndSwap), which only the ring's animation
-  can cause while the page's thread is blocked.
+  nothing. With --runtime main the browser is traced from late in the
+  download (headless Edge, trace categories viz and blink.user_timing): during
+  each long startup step (Preparing, Starting, Building Adoption Center; the
+  page paints the line before each), the compositor must keep drawing frames
+  (Graphics.Pipeline.DrawAndSwap), which only the ring's animation can cause
+  while the page's thread is blocked. Long tasks during travel are reported
+  with their draws and paintGapMs (how long the line had been shown when the
+  task began): the scene is built by the next timer, which on the main thread
+  first lets one animation frame pass (owner choice "Add one frame",
+  browser-native-application.js afterPresentation), so the line and ring are
+  painted before the build. With --runtime main each travel build task of at
+  least 250 ms must draw compositor frames (the turning ring) while it blocks
+  the page's thread. --repeat N runs the phases scenario N times.
 - hidden: PETZ_UI_HIDDEN=toolbar.loading_indicator; the texts still show, the
-  ring never does. With --runtime main the same travel is traced as the
-  control: no compositor frames during its long tasks.
+  ring never does. With --runtime main the same startup steps are traced as
+  the control: no compositor frames during them.
 
 --screen-capture (main runtime, opt-in only: it opens a VISIBLE Edge window at
 the screen's top left, so run it only when the owner agrees) also copies the
@@ -101,46 +109,52 @@ class Capture(threading.Thread):
             self.stopped.wait(max(0, self.interval - (time.time() - at)))
 
 
-def travel(page, poll, tick, global_name, offset, destination):
-    """Go To with real input (as check_browser_native_goto.py); the row is clicked at its centre, because a
-    headed browser's hover re-creates the highlighted row, which Playwright's stability wait never accepts."""
+def travel(page, poll, tick, global_name, offset, destination, headed=False):
+    """Go To with real input (as check_browser_native_goto.py). Headed (--screen-capture), the row is clicked at
+    its centre, because the hover re-creates the highlighted row, which Playwright's stability wait never accepts."""
     press(page, poll, tick, global_name, offset)
     poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
-    box = page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{destination}")').bounding_box()
-    page.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+    row = page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{destination}")')
+    if headed: box = row.bounding_box(); page.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+    else: row.click()
     poll("()=>document.querySelector('[data-native-track-popup=true]')===null")
     arrive(page, poll, tick, destination)
     return {'area': native(page, AREA), 'tick': tick()}
 
 
-def traced(page, action):
-    """Runs action under a browser trace; returns its result and the compositor draw times in page performance.now() ms."""
-    cdp = page.context.new_cdp_session(page); events = []; done = []
-    cdp.on('Tracing.dataCollected', lambda e: events.extend(x for x in e['value'] if x.get('name') in ('Graphics.Pipeline.DrawAndSwap', 'petz-loading-sync')))
-    cdp.on('Tracing.tracingComplete', lambda e: done.append(1))
-    cdp.send('Tracing.start', {'categories': 'viz,blink.user_timing', 'transferMode': 'ReportEvents'})
-    page.wait_for_timeout(200)
-    sync = page.evaluate("()=>{const t=performance.now();performance.mark('petz-loading-sync');return t;}")
-    result = action()
-    cdp.send('Tracing.end')
-    end = time.monotonic() + 120
-    while not done and time.monotonic() < end: page.wait_for_timeout(100)
-    mark = next(e for e in events if e['name'] == 'petz-loading-sync'); offset = mark['ts'] - sync * 1000
-    starts = {}
-    for e in events:
-        if e['name'] == 'Graphics.Pipeline.DrawAndSwap': starts.setdefault(str(e.get('id2', e.get('id'))), (e['ts'] - offset) / 1000)
-    return result, sorted(starts.values())
+class Trace:
+    """A browser trace (viz, blink.user_timing) of the compositor's drawn frames. It is started and
+    stopped from the browser side, so it runs while the page's thread is blocked."""
+    def __init__(self, page):
+        self.page, self.cdp, self.events, self.done = page, page.context.new_cdp_session(page), [], []
+        self.cdp.on('Tracing.dataCollected', lambda e: self.events.extend((x['name'], x['ts']) for x in e['value'] if (x.get('name') == 'Graphics.Pipeline.DrawAndSwap' and x.get('ph') in ('b', 'B', 'X')) or x.get('name') == 'petz-loading-sync'))
+        self.cdp.on('Tracing.tracingComplete', lambda e: self.done.append(1))
+        self.cdp.send('Tracing.start', {'categories': 'viz,blink.user_timing', 'transferMode': 'ReportEvents'})
+    def stop(self):
+        """Draw times in the page's performance.now() milliseconds (a user-timing mark gives the clock offset)."""
+        sync = self.page.evaluate("()=>{const t=performance.now();performance.mark('petz-loading-sync');return t;}")
+        self.cdp.send('Tracing.end'); end = time.monotonic() + 300
+        while not self.done and time.monotonic() < end: self.page.wait_for_timeout(100)
+        offset = next(ts for name, ts in self.events if name == 'petz-loading-sync') - sync * 1000
+        return sorted((ts - offset) / 1000 for name, ts in self.events if name != 'petz-loading-sync')
 
 
-def draws_in_long_tasks(page, draws, text, since):
-    """[ms, draws] for each long task (>= 400 ms) that began while text was shown, after state index since."""
-    states = page.evaluate('loadingStates')[since:]; tasks = page.evaluate('longTasks'); out = []
+def trace_late_loading(page):
+    """Starts a trace once the resource download is nearly done, before the long startup steps."""
+    page.wait_for_function("()=>loadingStates.some(s=>s.text&&(/\\((9\\d|100)%\\)$/.test(s.text)||!s.text.startsWith('Loading ')&&!s.text.startsWith('Verifying ')))", timeout=400000, polling=50)
+    return Trace(page)
+
+
+def draws_in_long_tasks(page, draws, after, least=400):
+    """{text, ms, draws, paintGapMs} for each long task (>= least ms) that began while a loading text was
+    shown, after page time after. paintGapMs: how long the text had been shown when the task began."""
+    states = page.evaluate('loadingStates'); tasks = page.evaluate('longTasks'); out = []
     for start_epoch, duration, start in tasks:
         current = None
         for st in states:
             if st['at'] <= start_epoch: current = st
-        if current and current['text'] == text and duration >= 400:
-            out.append([round(duration), sum(1 for t in draws if start + 100 < t < start + duration - 100)])
+        if current and current['text'] is not None and duration >= least and start > after:
+            out.append({'text': current['text'], 'ms': round(duration), 'draws': sum(1 for t in draws if start + 100 < t < start + duration - 100), 'paintGapMs': round(start_epoch - current['at'], 1)})
     return out
 
 
@@ -181,6 +195,8 @@ def phases(browser, origin, runtime):
         else:
             page.wait_for_function("()=>loadingStates.some(s=>s.text?.startsWith('Loading '))", timeout=120000)
             page.locator('[aria-label="Petz game"]+div [role=status]').screenshot(path=str(OUT / f'{runtime}-loading-line.png'))
+        trace = trace_late_loading(page) if runtime == 'main' and not browser.headed else None
+        traced_from = page.evaluate('performance.now()') if trace else None
         until_playing(page, errors)
         startup = page.evaluate('loadingStates')
         worker = any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers)
@@ -196,11 +212,10 @@ def phases(browser, origin, runtime):
                 page.wait_for_timeout(50)
             raise AssertionError('Timed out waiting for ' + expression)
         tick = lambda: page.evaluate(SNAPSHOT)['tick']
-        if runtime == 'main':
-            moved, draws = traced(page, lambda: (travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room'), wait_loading_cleared(page))[0])
-            blocked = draws_in_long_tasks(page, draws, 'Building Family Room…', mark)
-        else:
-            moved = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room'); wait_loading_cleared(page)
+        moved = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room', browser.headed); wait_loading_cleared(page)
+        draws = trace.stop() if trace else None
+        blocked = draws_in_long_tasks(page, draws, traced_from - 1000) if trace else None
+        building = [b for b in draws_in_long_tasks(page, draws, traced_from - 1000, 250) if b['text'] == 'Building Family Room…'] if trace else None
         states = page.evaluate('loadingStates'); long_tasks = page.evaluate('longTasks')
         if capture: capture.stopped.set(); capture.join()
         trip = states[mark:]
@@ -215,9 +230,15 @@ def phases(browser, origin, runtime):
         assert startup[-1]['text'] is None, startup[-1]
         assert [s['text'] for s in trip] == ['Building Family Room…', None] and trip[0]['ring'], trip
         assert moved['area'] == 'Family Room', moved
-        if runtime == 'main':
-            # Compositor frames keep coming while the page's thread builds the scene: the ring turns.
-            assert blocked and all(d >= 0.02 * (ms - 200) for ms, d in blocked), blocked
+        if building is not None:
+            # The travel build: its timer waited one frame, so the ring was painted and turns on the
+            # compositor while the build blocks the page's thread.
+            assert building and all(b['draws'] >= max(1, 0.02 * (b['ms'] - 200)) for b in building), {'building': building, 'blocked': blocked}
+        if blocked is not None:
+            # The page paints the text (and ring) before each startup step; the compositor must keep drawing
+            # frames while that step blocks the page's thread, which only the turning ring causes.
+            steps = [b for b in blocked if b['text'] in ('Preparing game resources…', 'Starting native application…', 'Building Adoption Center…')]
+            assert steps and all(b['draws'] >= 0.02 * (b['ms'] - 200) for b in steps), blocked
         out = {'runtime': runtime, 'texts': len(texts), 'turnedWhenRecorded': out_turned, 'phases': kinds, 'travel': [s['text'] for s in trip],
                'travelShownMs': round(trip[1]['at'] - trip[0]['at']), 'travelTick': moved['tick']}
         # Long main-thread tasks while the ring was shown, with the text shown when each began.
@@ -227,7 +248,7 @@ def phases(browser, origin, runtime):
                 if s['at'] <= at: current = s
             return current
         busy = []
-        for start, duration in long_tasks:
+        for start, duration, *_ in long_tasks:
             s = text_at(start)
             if s and s['text'] is not None and duration >= 150: busy.append({'text': s['text'], 'ms': round(duration), 'start': start, 'state': s})
         out['longTasksWhileShown'] = [{'text': b['text'], 'ms': b['ms']} for b in busy]
@@ -254,7 +275,8 @@ def phases(browser, origin, runtime):
             out['blockedRotation'] = checked
             assert checked, {'reason': 'no long task while the ring was shown had two screen captures', 'busy': out['longTasksWhileShown']}
             assert all(c['brightPixels'] >= 8 and c['distinctRing'] >= 2 for c in checked), checked
-        if runtime == 'main': out['travelLongTasksDraws'] = blocked
+        if blocked is not None: out['longTasksWhileShownTraced'] = blocked
+        if building is not None: out['travelBuildTraced'] = building
         page.screenshot(path=str(OUT / f'{runtime}-after-travel.png'))
         assert not errors, errors
         return out
@@ -267,26 +289,20 @@ def hidden(browser, origin, runtime):
     try:
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
         page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        trace = trace_late_loading(page) if runtime == 'main' else None
+        traced_from = page.evaluate('performance.now()') if trace else None
         until_playing(page, errors)
         shown = [s for s in page.evaluate('loadingStates') if s['text'] is not None]
         assert shown and not any(s['ring'] for s in shown) and all(s['control'] == 'toolbar.loading_indicator' for s in shown), shown
         assert shown[-1]['text'] == 'Building Adoption Center…', shown
         assert page.evaluate("()=>document.querySelector('.petz-loading-indicator').hidden")
         out = {'texts': len(shown), 'ringShown': 0}
-        if runtime == 'main':
-            def poll(expression, arg=None, timeout=240):
-                end = time.monotonic() + timeout
-                while time.monotonic() < end:
-                    if errors: raise RuntimeError('\n'.join(errors))
-                    if page.evaluate(expression, arg): return
-                    page.wait_for_timeout(50)
-                raise AssertionError('Timed out waiting for ' + expression)
-            tick = lambda: page.evaluate(SNAPSHOT)['tick']; mark = len(page.evaluate('loadingStates'))
-            _, draws = traced(page, lambda: (travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room'), wait_loading_cleared(page))[0])
-            control = draws_in_long_tasks(page, draws, 'Building Family Room…', mark)
-            # Control: the same travel with the ring hidden draws (almost) no compositor frames while blocked.
-            assert control and all(d <= 2 for _, d in control), control
-            out['travelLongTasksDrawsWithoutRing'] = control
+        if trace:
+            # Control: with the ring hidden the same startup steps draw (almost) no compositor frames.
+            control = draws_in_long_tasks(page, trace.stop(), traced_from - 1000)
+            steps = [b for b in control if b['text'] in ('Preparing game resources…', 'Starting native application…', 'Building Adoption Center…')]
+            assert steps and all(b['draws'] <= 2 for b in steps), control
+            out['longTasksWhileShownTracedWithoutRing'] = control
         return out
     finally:
         context.close()
@@ -331,6 +347,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--scenario', action='append', choices=['phases', 'hidden', 'error-building', 'error-loading'])
+    parser.add_argument('--repeat', type=int, default=1, help='runs of the phases scenario')
     parser.add_argument('--screen-capture', action='store_true', help='main runtime only; opens a VISIBLE browser window (owner consent required)')
     args = parser.parse_args(); OUT.mkdir(parents=True, exist_ok=True)
     assets = load_project_assets(); servers = []
@@ -342,6 +359,7 @@ def main():
         return f'http://127.0.0.1:{server.server_port}'
     plain, without_ring = serve([]), serve(['toolbar.loading_indicator'])
     scenarios = args.scenario or ['phases', 'hidden', 'error-building', 'error-loading']
+    scenarios = [x for name in scenarios for x in ([name] * args.repeat if name == 'phases' else [name])]
     try:
         if args.screen_capture: ctypes.windll.user32.SetProcessDPIAware()
         with sync_playwright() as p:

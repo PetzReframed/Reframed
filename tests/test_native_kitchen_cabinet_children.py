@@ -198,6 +198,23 @@ class NativeKitchenCabinetChildrenTests(unittest.TestCase):
         calls = [op for m, op in code if m == 'call' and op.startswith('dword ptr [e')]
         self.assertEqual([re.search(r'\+ (0x[0-9a-f]+)\]', c).group(1) for c in calls[:7]], ['0x34', '0x18c', '0x1a8', '0x14', '0x1a8', '0x18c', '0x14'])
 
+    def test_wagon_shelves_and_case_ask_the_same_class_slots_through_the_vtables(self):
+        """The Circus Wagon shelves (MoveAlpoInside 100018f0, FixRects 10001e30 and Draw) and the
+        Case FixRects 4e26c0 make the cabinet's class-slot calls as vtable calls, so each class's own
+        body answers there too (native-circus-wagon-shelves.js and native-case-geometry.js route them
+        through the cabinet's classSlot and stackInside)."""
+        def slots(label, address, size):
+            code = self.code(label, address, size)[3]
+            return [re.search(r'\+ (0x[0-9a-f]+)\]', op).group(1) if '+' in op else op for m, op in code if m == 'call' and op.startswith('dword ptr [e')]
+        circus = 'Area/Circus.env'
+        self.assertEqual(slots(circus, 0x100018f0, 1340), ['0x34', '0x18c', '0x1a8', '0x14', '0x1a8', '0x18c', '0x14', '0x2cc', '0x1cc', '0x240', '0x1f0'])
+        self.assertEqual(slots(circus, 0x10001e30, 351), ['0x238', '0x23c', 'dword ptr [eax]', '0x2cc'])
+        # Every class-slot call in the class's code (10001110..10002161): MoveAlpoInside's two +1a8, its
+        # +2cc and +1cc, FixRects' +2cc and Draw's +2d4 (10002122), each `call dword ptr [reg + slot]`.
+        code = self.code(circus, 0x10001110, 0x1051)[3]
+        self.assertEqual([re.search(r'\+ (0x[0-9a-f]+)\]', op).group(1) for m, op in code if m == 'call' and re.search(r'\+ 0x(1a8|1cc|2cc|2d4)\]', op)], ['0x1a8', '0x1a8', '0x2cc', '0x1cc', '0x2cc', '0x2d4'])
+        self.assertEqual(slots('EXE', 0x4e26c0, 1226)[:7], ['0x238', '0x23c', '0x28', '0x2c', '0x1ac', 'dword ptr [eax]', '0x2cc'])
+
 
 if __name__ == '__main__':
     unittest.main()

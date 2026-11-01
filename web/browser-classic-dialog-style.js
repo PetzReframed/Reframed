@@ -4,6 +4,7 @@
 // boxes, edits, list boxes and the caption with its close button. Port
 // presentation only; colours are fixed because the browser's CSS system colours
 // no longer report the Win32 3D colours.
+import {browserCaptionDrag} from './browser-caption-drag.js';
 const FACE='#d4d0c8',HILIGHT='#fff',SHADOW='#808080',DARK='#404040',TEXT='#000',GRAY='#808080',SELECTED='#0a246a';
 const CAPTION_FONT='700 11px Tahoma,"Microsoft Sans Serif",Arial,sans-serif';
 export const CLASSIC_MESSAGE_FONT='400 11px Tahoma,"Microsoft Sans Serif",Arial,sans-serif';
@@ -144,14 +145,23 @@ export function classicDialogFont(font){
 // Port settings panels (Options > Sound, Debug and Cheat Options, Voice
 // Commands): the same classic window as the original dialogs, in their font
 // (MS Sans Serif 8), with a 3-pixel frame and an 18-pixel caption with its close
-// button. The caller adds the role, the controls and what Close does.
+// button. The caller adds the role, the controls and what Close does. The
+// caption moves the window inside its overlay, the game area
+// (browserCaptionMove); where the overlay placed it is the starting place.
 export function classicPortPanel(doc,title,close){
  installClassicDialogStyle(doc);const f=classicDialogFont(),dialog=doc.createElement('section'),caption=doc.createElement('div'),button=doc.createElement('button'),body=doc.createElement('div');
  dialog.className='nd-window nd-frame3';Object.assign(dialog.style,{position:'relative',display:'flex',flexDirection:'column',width:'480px',maxWidth:'100%',maxHeight:'100%',padding:'3px',font:f.css,letterSpacing:f.spacing,lineHeight:'13px'});
  caption.className='nd-caption nd-has-close';caption.textContent=title;Object.assign(caption.style,{position:'relative',flex:'none',marginBottom:'1px'});
  button.type='button';button.className='nd-close';button.tabIndex=-1;button.setAttribute('aria-label','Close window');button.addEventListener('click',close);caption.appendChild(button);
  body.className='nd-scroll';Object.assign(body.style,{flex:'1 1 auto',minHeight:'0',overflow:'auto',padding:'7px 10px 10px'});
- dialog.appendChild(caption);dialog.appendChild(body);return{dialog,body};
+ dialog.appendChild(caption);dialog.appendChild(body);browserCaptionMove(caption,dialog,{area:()=>dialog.parentElement,buttons:[button]});return{dialog,body};
+}
+// A browser-owned classic window (port panel, message box, picker) moved by its
+// caption (browser-caption-drag.js): the window is drawn offset from the place
+// its layout gives it, so a centred window keeps its centring as the start.
+export function browserCaptionMove(caption,windowElement,{area,buttons=[]}){
+ let x=0,y=0,from=null;
+ browserCaptionDrag(caption,{area,parts:()=>[windowElement],buttons,begin:()=>{from=[x,y];},move:(dx,dy)=>{[x,y]=[from[0]+dx,from[1]+dy];windowElement.style.translate=`${x}px ${y}px`;}});
 }
 // A classic push button of a port panel: at least 75 by 23 pixels.
 export function classicPushButton(doc,text){const b=doc.createElement('button');b.type='button';b.className='nd-push';b.textContent=text;Object.assign(b.style,{height:'23px',minWidth:'75px',padding:'0 8px'});return b;}

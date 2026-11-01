@@ -11,7 +11,7 @@ function fixture(width=20,height=8){
  const rect=(l,t,r,b)=>({field0:l,field4:t,field8:r,fieldc:b});
  function actor(key,bounds,paint){capture.before(key,destination,bounds);paint();capture.after(key,destination,bounds,bounds);}
  function frame(paints){for(const p of paints)actor(...p);capture.display(canvas,{source:handle,x:100,y:50,sourceX:0,sourceY:0,width,height});return capture.take(canvas);}
- return {pixels,fill,rect,frame,width};
+ return {pixels,fill,rect,frame,width,capture};
 }
 const at=(rgba,width,x,y)=>rgba[(y*width+x)*4];
 
@@ -64,4 +64,15 @@ test('frame rates select their phases by elapsed time',()=>{
  // At any display rate the shown phases depend only on time: 144 Hz samples of one 50 ms update.
  const samples=Array.from({length:8},(_,i)=>browserFramePhase(i*(1000/144)/50,60));
  assert.deepEqual([...new Set(samples)],[1/3,2/3,1]);
+});
+
+// Overlays (the Case search) slide with their actor: slide() is the actor's layer offset in the motion just taken.
+test('slide gives an actor layer offset only while that layer slides in the motion just taken',()=>{
+ const {fill,rect,frame,capture}=fixture(80),background={},pet={};
+ const scene=x=>[[background,rect(0,0,80,8),()=>fill(0,0,80,8,10)],[pet,rect(x,2,x+3,5),()=>fill(x,2,3,3,200)]];
+ assert.equal(frame(scene(5)),null);assert.equal(capture.slide(pet),null,'first anchor: no slide');
+ assert.ok(frame(scene(8)));assert.deepEqual(capture.slide(pet),{dx:-3,dy:0});assert.equal(capture.slide(background),null,'a still layer does not slide');
+ assert.equal(frame(scene(8)),null);assert.equal(capture.slide(pet),null,'no motion: no slide');
+ assert.equal(frame(scene(70)),null);assert.equal(capture.slide(pet),null,'a jump snaps');
+ assert.equal(capture.slide({}),null,'an actor never drawn');
 });

@@ -128,9 +128,9 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
       // brush alike; social objects reads the live adjective DWORD and keeps unknown classes explicit.
       if(name==='getPetUpdateTargetAdjective'&&args[0]?.execution)return createNativePetSocialObjects(world).actorVirtual(args[0],args[0].execution.field0,0x18c,args[1]);
       // A carried Milk Bottle, Bone, Stick, Tug Toy or Auto-Rolling Ball is ToySprite3D: its +2f0 is AlignToPet 4ecc30 (call 4d326e).
-      if(name==='updatePetCarriedSprite'&&['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(args[0]?.execution?.field0)))return createNativeEdibleToyClicks(world,createNativeToyUpdateVirtuals(world)).alignToPet(args[0],actor,...args.slice(1));
       // Sprite_Dirt (5aeec0) is adjective 0 = 6 (Init 499fe4) and 5 = 100 (Init3D 4ec391) with the same +2f0; its own slots use its dispatcher.
-      if(name==='updatePetCarriedSprite'&&nativeStarterToyKind(args[0]?.execution?.field0)==='dirt')return createNativeEdibleToyClicks(world,(sprite,_table,slot,...rest)=>createNativeSpriteDirt(world).virtual(sprite,slot,...rest)).alignToPet(args[0],actor,...args.slice(1));
+      // The sprite's table is read once, as 4d3256 reads [ebp] once for the call.
+      if(name==='updatePetCarriedSprite'){const kind=nativeStarterToyKind(args[0]?.execution?.field0);if(['milk','bone','stick','tug','autoroll'].includes(kind))return createNativeEdibleToyClicks(world,createNativeToyUpdateVirtuals(world)).alignToPet(args[0],actor,...args.slice(1));if(kind==='dirt')return createNativeEdibleToyClicks(world,(sprite,_table,slot,...rest)=>createNativeSpriteDirt(world).virtual(sprite,slot,...rest)).alignToPet(args[0],actor,...args.slice(1));}
       fail(name);
     }
     const result = world[name](actor, ...args);

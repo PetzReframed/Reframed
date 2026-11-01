@@ -14,6 +14,7 @@ import {nativeKitchenPropKind,nativeScenePropModule} from './native-kitchen-prop
 
 // Original MG_PrarieDog590fb0/5910d0/5911a0..59236c. The only player
 // placement is a completed cursor pickup/release of the one queried live pet.
+const playerPets=new WeakMap(); //port addition: the game's picked-up pet (see playerPet)
 export function createNativePrairieDogGameplay(world){
  const nil=x=>x===null||x===0,fail=x=>{throw Error('Native Prairie Dog gameplay requires '+x+'.');};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const value=world[n].call(world,...a);if(value?.then)fail('synchronous '+n);return value;};
@@ -34,12 +35,20 @@ export function createNativePrairieDogGameplay(world){
   const free=clear=>{allocated=false;if(!nil(list.field0)){call('freeNativePetConstruction',list.field0);if(clear)list.field0=null;}};
   try{list.field0=allocateZero();allocated=true;output.constructPredicate(predicate,0);predicate.field0=NATIVE_PET_SCENE_PREDICATE;constructed=true;createNativeSceneCandidateQuery(world).query(world.global66a820,list,predicate,0);constructed=false;output.destroyPredicate(predicate);const clear=body(list,f);free(clear!==false);}catch(e){if(Number.isInteger(e?.nativeCode)){if(constructed)output.destroyPredicate(predicate);if(allocated)free(true);}throw e;}
  });}
- function input(actor){const s=state(actor);return pets(actor,true,(list,f)=>{if(list.field4!==1){s.field3c6c=8;return;}let pet=f.heap.readPointer(list.field0,0),holder=virtual(pet,actorState(pet).field0,0x21c),cursor=world.getNativeCursorSprite4ba5a0===undefined?world.global66a338:call('getNativeCursorSprite4ba5a0'),held=holder===cursor;
-   if(s.flag4481){pet=f.heap.readPointer(list.field0,0);f.v.pointers.delete(0);f.v.pointers.delete(4);const point=virtual(pet,actorState(pet).field0,0x34,f.v.record(0,8)),x=point.field0,y=point.field4;let index=-1;for(let i=0;i<9;i++){const r=f.heap.bytes(actor,0x4494+i*16,16),d=new DataView(r.buffer,r.byteOffset,16);if(x>=d.getInt32(0,true)&&x<d.getInt32(8,true)&&y>=d.getInt32(4,true)&&y<d.getInt32(12,true)){index=i;break;}}s.field4474=index;if(index<0){const table=s.field0;s.flag4481=0;s.flag4480=0;virtual(actor,table,0x300,5);return;}if(board(s,index)!==2){s.flag4481=0;s.flag4480=0;return;}put(s,index,1);s.field3c6c=14;s.field4464=0;return;
+ // Port addition, not in the original: 591610 ends the game (state 8) unless exactly one pet is in the
+ // Area and places its one pet. Only an empty Area ends it here; with several pets the player's pet is
+ // the one the cursor picked up, kept from the pickup until it is placed (else the first listed pet).
+ function playerPet(s,list,f){const cursor=world.getNativeCursorSprite4ba5a0===undefined?world.global66a338:call('getNativeCursorSprite4ba5a0'),listed=[];for(let i=0;i<list.field4;i++)listed.push(f.heap.readPointer(list.field0,i*4));let pet=playerPets.get(s);
+  if(!((s.flag4480||s.flag4481)&&listed.includes(pet)))pet=listed.find(p=>virtual(p,actorState(p).field0,0x21c)===cursor)??listed[0];playerPets.set(s,pet);return pet;}
+ function input(actor){const s=state(actor);return pets(actor,true,(list,f)=>{if(list.field4===0){s.field3c6c=8;return;}
+   let pet=list.field4>1?playerPet(s,list,f):f.heap.readPointer(list.field0,0),holder=virtual(pet,actorState(pet).field0,0x21c),cursor=world.getNativeCursorSprite4ba5a0===undefined?world.global66a338:call('getNativeCursorSprite4ba5a0'),held=holder===cursor;
+   if(s.flag4481){pet=list.field4>1?pet:f.heap.readPointer(list.field0,0);f.v.pointers.delete(0);f.v.pointers.delete(4);const point=virtual(pet,actorState(pet).field0,0x34,f.v.record(0,8)),x=point.field0,y=point.field4;let index=-1;for(let i=0;i<9;i++){const r=f.heap.bytes(actor,0x4494+i*16,16),d=new DataView(r.buffer,r.byteOffset,16);if(x>=d.getInt32(0,true)&&x<d.getInt32(8,true)&&y>=d.getInt32(4,true)&&y<d.getInt32(12,true)){index=i;break;}}s.field4474=index;if(index<0){const table=s.field0;s.flag4481=0;s.flag4480=0;virtual(actor,table,0x300,5);return;}if(board(s,index)!==2){s.flag4481=0;s.flag4480=0;return;}put(s,index,1);s.field3c6c=14;s.field4464=0;return;
    }if(s.flag4480){if(!held)s.flag4481=1;return;}if(held)s.flag4480=1;
  });}
  function computerAnimation(actor){const s=state(actor),gopher=s.field4280;if(!idle(gopher))return;if(!s.flag447e){s.flag447e=1;child(gopher,0x58a010);return;}if(!s.flag447c){const index=s.field4478;s.flag447c=1;actorState(pointer(actor,0x42a8+index*4)).flag3c64=1;v(actor,0x300,1);return;}const tile=pointer(actor,0x42a8+s.field4478*4);if(idle(tile)){s.flag447d=1;child(gopher,0x58a070);s.flag4481=0;s.flag4480=0;s.field4464=1;s.field3c6c=4;}}
- function bumpPet(f,list,offset){const p=f.heap.readPointer(list.field0,0),info=actorState(p).field4b64,b=nativeRuntimeMemoryFor(info).bytes(info,offset,4),d=new DataView(b.buffer,b.byteOffset,4);d.setInt32(0,(d.getInt32(0,true)+1)|0,true);}
+ // Port addition, not in the original: the finishes (591920, 591b70, 591dc0) count the first listed pet only; every pet
+ // in the room is counted (with one pet this is the original's single count).
+ function bumpPet(f,list,offset){for(let i=0;i<list.field4;i++){const p=f.heap.readPointer(list.field0,i*4),info=actorState(p).field4b64,b=nativeRuntimeMemoryFor(info).bytes(info,offset,4),d=new DataView(b.buffer,b.byteOffset,4);d.setInt32(0,(d.getInt32(0,true)+1)|0,true);}}
  function finish(actor,won){const s=state(actor);return pets(actor,false,(list,f)=>{const gopher=s.field4280,gopherFilm=film(gopher);if(!idleFilm(gopherFilm))return;const grid=s.field4314,gridFilm=film(grid);if(!idleFilm(gridFilm))return;
    if(!s.flag4482){if(won){s.flag4482=1;child(gopher,0x589f50);}else{child(gopher,0x589fb0);s.flag4482=1;}for(const offset of[0x42a8,0x4284])for(let i=0;i<9;i++)actorState(pointer(actor,offset+i*4)).flag3c64=0;for(let i=0;i<9;i++){const value=board(s,i);if(value!==2)actorState(pointer(actor,0x42cc+i*4+(value===1?36:0))).flag3c64=1;}child(s.field4314,0x58a850,1);
     if(won){v(actor,0x308);if(list.field4>0){bumpPet(f,list,0x5bc5c);bumpPet(f,list,0x5bc60);}s.flag427c=1;return false;}s.flag427c=0;if(list.field4>0)bumpPet(f,list,0x5bc60);return;

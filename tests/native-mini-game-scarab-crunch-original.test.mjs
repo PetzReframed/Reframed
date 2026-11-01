@@ -51,10 +51,5 @@ test('the one admitted pet catches by overlap too; the catch skips the cursor an
  assert.equal(f.controller.field4,null);assert.equal(petCatches,6);assert.deepEqual(f.prizes,[{state:9,caught:6,misses:0}]);assert.deepEqual(f.statistics(),{wins:1,played:1,prairieWins:0,prairiePlayed:0});
  context.diagnostic(JSON.stringify({updates,petCatches,smokes:f.smokes.size}));f.cleanup();
 });
-test('a second pet in the Area during play ends the round as a loss for the first pet only',{skip:!process.env.PETZ_GAME_DIR},()=>{
- const f=createOriginalScarabCrunchFixture(3),game=f.start(),s=game.execution,rows=f.world.allocateNativePetConstruction(8);f.heap.writePointer(rows,0,f.pet);f.heap.writePointer(rows,4,f.pet);const single=f.world.global66a820.field110;let updates=0;
- while(f.controller.field4===game&&s.field3c6c!==2&&updates<2000){f.tick(game,()=>{for(let i=0;i<4;i++){const scarab=field(s,0x42a4+i*4);if(scarab.execution.flag3c64&255){const r=rect(scarab);Object.assign(f.cursor.execution,{field140:r.left,field144:r.top,field148:r.right,field14c:r.bottom});}}});updates++;}
- assert.equal(s.field3c6c,2);f.world.global66a820={field110:rows,field114:2};f.tick(game);assert.equal(s.field3c6c,7);f.world.global66a820={field110:single,field114:1};
- while(f.controller.field4===game&&updates<4000){f.tick(game);updates++;}
- assert.equal(f.controller.field4,null);assert.deepEqual(f.prizes,[]);assert.deepEqual(f.statistics(),{wins:0,played:1,prairieWins:0,prairiePlayed:0});f.world.freeNativePetConstruction(rows);f.cleanup();
-});
+// A second pet in the Area during play (592c60) no longer ends the round: a port addition, tested
+// with several pets in native-mini-game-multi-pet.test.mjs.

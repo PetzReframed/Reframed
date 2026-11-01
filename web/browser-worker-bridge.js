@@ -21,7 +21,9 @@ function cachedOptionStorage(remote,view){
 export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[])=>self.postMessage(message,transfer)}){
  let objects=null;
  const channel=createBrowserRemoteWorkerChannel(buffer,{poke:()=>post({k:'poke'}),handle:request=>objects.invoke(request)});
- const canvases=createBrowserWorkerCanvases({send:(canvas,bitmap,motion,frame)=>post({k:'frame',i:objects.handleOf(canvas),b:bitmap,m:motion,f:frame},[bitmap]),sendPoses:(canvas,poses)=>post({k:'poses',i:objects.handleOf(canvas),p:poses})});
+ // A frame's overlays name their page elements by handle (the page presenter places them).
+ const overlay=o=>({seq:o.seq,element:objects.handleOf(o.element),x:o.x,y:o.y,hidden:o.hidden,dx:o.dx,dy:o.dy,styles:o.styles.map(([e,k,v])=>[objects.handleOf(e),k,v])});
+ const canvases=createBrowserWorkerCanvases({send:(canvas,bitmap,motion,frame,overlays)=>post({k:'frame',i:objects.handleOf(canvas),b:bitmap,m:motion,f:frame,o:overlays&&overlays.map(overlay)},[bitmap]),sendPoses:(canvas,poses)=>post({k:'poses',i:objects.handleOf(canvas),p:poses})});
  // Queued writes and later() calls left at the end of a task are posted.
  objects=createBrowserRemoteWorkerObjects({call:message=>channel.call(message),post:message=>channel.post(message),canvasFactory:proxy=>canvases.wrap(proxy)});
  const root=(name,info)=>roots[name]===undefined?undefined:objects.proxy(roots[name],info);

@@ -88,3 +88,23 @@ test('the General Options port layout drops the logo and the Sound Effects group
  for(const id of [0x404,0x3fb,0x3f9,0x3fd,0x406,0x52f,0x3fc,0x3fe])assert.equal(at(id),template.controls.find(c=>c.id===id),'unchanged');
  assert.equal(template.controls.find(c=>c.id===0x527).y,122,'the parsed template is not changed');
 });
+
+test('the fast weather switch (default on) has its own key and storage, and applies at once',async()=>{
+ const {BROWSER_WEATHER_FAST_CONTROL,BROWSER_WEATHER_FAST_KEY,createBrowserWeatherFastSetting}=await import('../web/browser-general-options-extension.js');
+ assert.equal(BROWSER_WEATHER_FAST_CONTROL,'menu.options.general_options.weather_fast');assert.equal(BROWSER_WEATHER_FAST_KEY,'petz-port.weather-fast');
+ const calls=[],weatherFast={enabled:true,set:v=>{calls.push(v);weatherFast.enabled=v;}};
+ const make=(ui={})=>createBrowserGeneralOptionsExtension({uiConfiguration:ui,weatherFast})(doc);
+ const node=make(),box=find(node,'Fast weather (port)');assert.equal(box.type,'checkbox');assert.equal(box.checked,true);
+ assert.deepEqual(all(node).filter(c=>c.tag==='span').map(c=>c.textContent),['Fast weather (port)']);
+ box.checked=false;box.fire('change');assert.deepEqual(calls,[false]);assert.equal(weatherFast.enabled,false);
+ assert.equal(make({hidden:[BROWSER_WEATHER_FAST_CONTROL]}),null,'hidden, it is left out (here nothing else shows)');
+ const locked=find(make({disabled:[BROWSER_WEATHER_FAST_CONTROL]}),'Fast weather (port)');assert.equal(locked.disabled,true);locked.checked=true;locked.fire('change');assert.deepEqual(calls,[false]);assert.equal(locked.checked,false);
+ assert.equal(find(createBrowserGeneralOptionsExtension({frameRate:{fps:20,set(){}},weatherFast,uiConfiguration:{hidden:[BROWSER_WEATHER_FAST_CONTROL]}})(doc),'Fast weather (port)'),undefined);
+ const store=(values={})=>{const map=new Map(Object.entries(values));return{map,getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v))};};
+ assert.equal(createBrowserWeatherFastSetting().enabled,true);
+ const storage=store(),setting=createBrowserWeatherFastSetting({storage}),seen=[];setting.subscribe(v=>seen.push(v));
+ assert.equal(storage.map.size,0,'reading never writes');setting.set(false);setting.set(false);assert.equal(storage.map.get(BROWSER_WEATHER_FAST_KEY),'false');assert.deepEqual(seen,[false]);
+ assert.equal(createBrowserWeatherFastSetting({storage}).enabled,false,'a new page reads the stored choice');
+ assert.equal(createBrowserWeatherFastSetting({storage:store({[BROWSER_WEATHER_FAST_KEY]:'no'})}).enabled,true,'only false switches it off');
+ const throwing={getItem(){throw Error('denied');},setItem(){throw Error('denied');}},fallback=createBrowserWeatherFastSetting({storage:throwing});assert.equal(fallback.enabled,true);fallback.set(false);assert.equal(fallback.enabled,false);
+});

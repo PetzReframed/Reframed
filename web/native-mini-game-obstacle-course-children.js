@@ -73,6 +73,7 @@ export const NATIVE_OBSTACLE_COURSE_QUIT=Object.freeze([8,10,75,100]);
 const GOLD_HOOP='\\Resource\\Toyz\\Gold Hoop.toy'; //585a94: "%s%s%s" \Resource\Toyz\ Gold Hoop .toy
 const ACTION_JUMP_THROUGH_HOOP=0x20e; //PlanJumpThroughHoop's action, read from the pet's +4b30
 const word=(h,raw,offset)=>{const b=h.bytes(raw,offset,2);return b[0]|(b[1]<<8);};
+const otherPetMarks=new WeakMap(); //port addition: obstacle -> (pet -> marks), see petMarks
 export function createNativeObstacleCourseChildren(world){
  const fail=x=>{throw Error('Native obstacle course children require '+x+'.');},nil=x=>x===null||x===0,call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then||r?.next)fail('synchronous '+n);return r;},use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a);
  const films=createNativeFilmstripLoading(world),playback=createNativeFilmstripPlayback(world),frames=createNativeFilmstripFrames(world),T=tables;
@@ -119,6 +120,13 @@ export function createNativeObstacleCourseChildren(world){
    const first=()=>{if(list.field4<1)fail('a pet in the vector the original reads (its first element is uninitialized when the Area has none)');return f.h.readPointer(list.field0,0);};
    const r=body(list,first);release();return r;
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(constructed)output.destroyPredicate(predicate);if(allocated)release();}throw e;}});}
+ // Port addition, not in the original (mini-games with several pets): the bridge, table and slalom
+ // follow one pet, the first listed at their Init, and fail with any other pet count or pet. With
+ // more pets, or another pet alone, every listed pet runs the obstacle on its own marks and any one
+ // finishing it passes: the Init pet keeps its marks in the obstacle's own fields as the original
+ // does, the other pets' marks are kept in otherPetMarks. Only an empty room still fails.
+ function petMarks(actor,pet){let m=otherPetMarks.get(actor);if(!m)otherPetMarks.set(actor,m=new Map());let r=m.get(pet);if(!r)m.set(pet,r={flags:[0,0,0,0],on:0,time:new Uint8Array(16)});return r;}
+ const listedPets=(actor,list)=>{const h=nativeRuntimeMemoryFor(actor),out=[];for(let i=0;i<list.field4;i++)out.push(h.readPointer(list.field0,i*4));return out;};
  const ledgeOf=pet=>{nativeActorRecordViews(nativeRuntimeMemoryFor(pet),pet).pointers.add(0x367c);return pet.execution.field367c;}; //the pet's ledge (+367c) is a pointer slot, as physics declares it
  const point=pet=>createNativeFramePointVirtuals(world).invoke(pet,pet.execution.field0,0x34);
  const inside=(p,r)=>p.x>=r[0]&&p.x<r[2]&&p.y>=r[1]&&p.y<r[3];
@@ -184,22 +192,47 @@ export function createNativeObstacleCourseChildren(world){
  function clicks(raw,baseInput){const kind=kindOf(raw),actor=nativeObstacleCourseChildView(raw,kind);if(kind==='button')return buttonClicks(actor,baseInput);if(kind==='selector')return selectorClicks(actor,baseInput);return baseInput(actor);}
  // Bridge 583230: the stored pet, alone in the Area, must cross all four quarters on the bridge's ledge, then leave it.
  function bridgeUpdate(actor){const s=actor.execution;return pets(actor,(list,first)=>{
+  if(list.field4>0&&!nil(s.field3cb4)&&(list.field4>1||first()!==s.field3cb4))return bridgeAnyPet(actor,listedPets(actor,list)); //port addition (petMarks)
   if(list.field4!==1||first()!==s.field3cb4){s.field3cb4=null;return gameCall(s.field3c68,0x590200,s.field3c6c);}
   const pet=s.field3cb4;if(ledgeOf(pet)===s.field3c64)for(let i=0;i<4;i++)if(inside(point(pet),rectAt(s,0x3c74+i*16)))s['flag'+(0x3c70+i).toString(16)]=1;
   if(ledgeOf(s.field3cb4)!==s.field3c64){for(let i=0;i<4;i++)if(!(s['flag'+(0x3c70+i).toString(16)]&255))return;gameCall(s.field3c68,0x590170,s.field3c6c);}});}
+ // Port addition (petMarks): 583230's body for each listed pet, the Init pet on the bridge's own quarter flags.
+ function bridgeAnyPet(actor,list){const s=actor.execution;
+  for(const pet of list){const own=pet===s.field3cb4,m=own?null:petMarks(actor,pet).flags,marked=i=>own?s['flag'+(0x3c70+i).toString(16)]&255:m[i],mark=i=>{if(own)s['flag'+(0x3c70+i).toString(16)]=1;else m[i]=1;};
+   if(ledgeOf(pet)===s.field3c64)for(let i=0;i<4;i++)if(inside(point(pet),rectAt(s,0x3c74+i*16)))mark(i);
+   if(ledgeOf(pet)!==s.field3c64&&[0,1,2,3].every(marked))return gameCall(s.field3c68,0x590170,s.field3c6c);}}
  // Pause Table 586290: the stored pet leaves the table at least 15 local-clock seconds after it got on (minute changes counted, the hour not).
- function tableUpdate(actor){const s=actor.execution,h=nativeRuntimeMemoryFor(actor);return pets(actor,list=>{
+ const tableSeconds=(m1,s1,m2,s2)=>m1===m2?(s2-s1)|0:((Math.imul((m2-m1)|0,60)-s1)+s2)|0;
+ function tableUpdate(actor){const s=actor.execution,h=nativeRuntimeMemoryFor(actor);return pets(actor,(list,first)=>{
+  if(list.field4>1||(list.field4===1&&first()!==s.field3c6c))return tableAnyPet(actor,listedPets(actor,list)); //port addition (petMarks)
   if(list.field4!==1)return gameCall(s.field3c70,0x590200,s.field3c60);
   const pet=s.field3c6c;if(nil(pet))return;
   if(ledgeOf(pet)!==s.field3c68&&(s.flag3c94&255)){s.flag3c94=0;localTime(actor,0x3c84);const m1=word(h,actor,0x3c7e),m2=word(h,actor,0x3c8e),s1=word(h,actor,0x3c80),s2=word(h,actor,0x3c90);
    const elapsed=m1===m2?(s2-s1)|0:((Math.imul((m2-m1)|0,60)-s1)+s2)|0;if(elapsed>=15)gameCall(s.field3c70,0x590170,s.field3c60);return;}
   if(ledgeOf(pet)===s.field3c68&&!(s.flag3c94&255)){s.flag3c94=1;localTime(actor,0x3c74);}});}
+ // Port addition (petMarks): 586290's body for each listed pet, the Init pet on the table's own flag and times.
+ function tableAnyPet(actor,list){const s=actor.execution,h=nativeRuntimeMemoryFor(actor);
+  for(const pet of list){const own=pet===s.field3c6c,m=own?null:petMarks(actor,pet),on=own?s.flag3c94&255:m.on,onTable=ledgeOf(pet)===s.field3c68;
+   if(!onTable&&on){let elapsed;if(own){s.flag3c94=0;localTime(actor,0x3c84);elapsed=tableSeconds(word(h,actor,0x3c7e),word(h,actor,0x3c80),word(h,actor,0x3c8e),word(h,actor,0x3c90));}
+    else{m.on=0;const now=new Uint8Array(16);call('getLocalTime',now);elapsed=tableSeconds(m.time[10]|(m.time[11]<<8),m.time[12]|(m.time[13]<<8),now[10]|(now[11]<<8),now[12]|(now[13]<<8));}
+    if(elapsed>=15)return gameCall(s.field3c70,0x590170,s.field3c60);continue;}
+   if(onTable&&!on){if(own){s.flag3c94=1;localTime(actor,0x3c74);}else{m.on=1;call('getLocalTime',m.time);}}}}
  // OC_Hoop +2d8 585bb0: the one pet's action 0x20e (jumping through a hoop) sets 66b978; any later action passes.
- function hoopCheck(actor){const s=actor.execution;return pets(actor,(list,first)=>{if(list.field4!==1){gameCall(s.field3c64,0x590200,s.field3c68);return 0;}
-  if(first().execution.field4b30===ACTION_JUMP_THROUGH_HOOP){world.global66b978=1;return 0;}return (world.global66b978??0)&255?1:0;});}
+ // Port addition, not in the original: 585bb0 fails unless exactly one pet is in the Area and reads that
+ // pet's action; only an empty Area fails here, and any listed pet's 0x20e sets 66b978.
+ function hoopCheck(actor){const s=actor.execution;return pets(actor,list=>{if(list.field4===0){gameCall(s.field3c64,0x590200,s.field3c68);return 0;}
+  if(listedPets(actor,list).some(pet=>pet.execution.field4b30===ACTION_JUMP_THROUGH_HOOP)){world.global66b978=1;return 0;}return (world.global66b978??0)&255?1:0;});}
  // Slalom 586c80 and 586e90: the stored pet, alone, must pass gates 1 and 2 (between the poles) without gate 0 or 3.
- function slalomPet(actor){const s=actor.execution;return pets(actor,(list,first)=>{if(list.field4===1&&first()===s.field3c78)return 1;s.field3c78=null;return 0;});}
- function slalomUpdate(actor){const s=actor.execution;if(!slalomPet(actor))return gameCall(s.field3c64,0x590200,s.field3c60);
+ function slalomPet(actor){const s=actor.execution;return pets(actor,(list,first)=>{if(list.field4===1&&first()===s.field3c78)return 1;
+  if(list.field4>0&&!nil(s.field3c78))return listedPets(actor,list); //port addition (petMarks)
+  s.field3c78=null;return 0;});}
+ // Port addition (petMarks): 586e90's body for each listed pet, the Init pet on the slalom's own gate flags.
+ function slalomAnyPet(actor,list){const s=actor.execution;
+  for(const pet of list){const own=pet===s.field3c78,m=own?null:petMarks(actor,pet).flags,f=i=>own?s['flag'+(0x3c7c+i).toString(16)]&255:m[i];
+   const p=point(pet);for(let i=0;i<4;i++)if(inside(p,rectAt(s,0x3c80+i*16))){if(own)s['flag'+(0x3c7c+i).toString(16)]=1;else m[i]=1;break;}
+   if((f(1)||f(2))&&(f(0)||f(3))){if(own){zero(actor,0x3c7c,0x44);gates(actor);}else m.fill(0);continue;}
+   if(f(1)&&f(2)&&!f(0)&&!f(3))return gameCall(s.field3c64,0x590170,s.field3c60);}}
+ function slalomUpdate(actor){const s=actor.execution,listed=slalomPet(actor);if(Array.isArray(listed))return slalomAnyPet(actor,listed);if(!listed)return gameCall(s.field3c64,0x590200,s.field3c60);
   const p=point(s.field3c78);for(let i=0;i<4;i++)if(inside(p,rectAt(s,0x3c80+i*16))){s['flag'+(0x3c7c+i).toString(16)]=1;break;}
   const f=i=>s['flag'+(0x3c7c+i).toString(16)]&255;
   if((f(1)||f(2))&&(f(0)||f(3))){zero(actor,0x3c7c,0x44);gates(actor);return;}

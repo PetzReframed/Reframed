@@ -7,7 +7,6 @@ from native_application_startup_payload import application_startup_payload
 from petz.native_application_bundle import export_application_bundle
 
 ROOT = Path(__file__).parents[1]
-ORIGIN = 'http://127.0.0.1:49332'
 
 
 def main():
@@ -31,7 +30,8 @@ def main():
         run_startup(update_count,virtual_time,worker,bundle,arguments.deferred_refresh,arguments.speed)
 
 
-def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,speed=1):
+def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,speed=1,travel=None):
+    """travel (main runtime): {at, scene, report}, see browser-application-startup-fixture.mjs."""
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -56,7 +56,8 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
             self.wfile.write(body)
     class Server(ThreadingHTTPServer):
         request_queue_size = 128
-    server = Server(('127.0.0.1',49332), Handler)
+    # A free port of our own, so concurrent runs never share one server.
+    server = Server(('127.0.0.1',0), Handler)
     threading.Thread(target=server.serve_forever,daemon=True).start()
 
     with sync_playwright() as p:
@@ -64,7 +65,7 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
         try:
             page = browser.new_page(viewport={"width":1200,"height":900})
             page.on('requestfailed', lambda request: print('Request failed:',request.url,request.failure,flush=True))
-            page.goto(ORIGIN)
+            page.goto(f'http://127.0.0.1:{server.server_port}')
             page.evaluate('''async ()=>{
                 window.startupPacket=await (await import('/web/native-application-loader.js')).loadNativeApplicationPayload();
                 window.startupModule=await import('/tests/browser-application-startup-fixture.mjs');
@@ -83,7 +84,7 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
                 route.abort()
             page.context.route('**/*',block)
             page.context.set_offline(True)
-            page.evaluate('''([updateCount,virtualTime,worker,deferredRefresh,speed])=>{
+            page.evaluate('''([updateCount,virtualTime,worker,deferredRefresh,speed,travel])=>{
                 window.startupStatus={done:false};
                 if(worker){
                     const bridge=startupBridge({view:window,worker:startupWorker,roots:{container:document.querySelector('#game'),optionStorage:sessionStorage,audioContext:new AudioContext()},
@@ -91,10 +92,10 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
                     startupWorker.postMessage({k:'run',buffer:bridge.buffer,roots:bridge.roots,payload:startupPacket,updateCount,virtualTime,deferredRefresh,speed});
                     return;
                 }
-                startupModule.runApplicationStartupCase(startupPacket,document.querySelector('#game'),{updateCount,virtualTime,deferredRefresh,speed}).then(
+                startupModule.runApplicationStartupCase(startupPacket,document.querySelector('#game'),{updateCount,virtualTime,deferredRefresh,speed,travel}).then(
                     result=>{startupStatus={done:true,result};},
                     error=>{startupStatus={done:true,error:error.message+'\\n'+error.stack};});
-            }''',[update_count,virtual_time,worker,deferred_refresh,speed])
+            }''',[update_count,virtual_time,worker,deferred_refresh,speed,travel])
             pages=[];warnings=[]
             for step in range(20):
                 # Intro pages carry a native dialog id; the splash window, visible while a worker loads, does not.

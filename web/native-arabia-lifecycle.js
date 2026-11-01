@@ -84,7 +84,8 @@ export function createNativeArabiaLifecycle(world){
  // KillTempAlpo 10001c30: delete the toy only while the Area itself hosts it (a pet carrying it keeps it).
  function killTemp(area){const link=area.fieldc98,toy=link.fieldc;if(nil(toy))return;if(toy.execution.field3b64!==area)return;toyVirtual(toy,0x6c,1);clear(link);}
  // CheckForMiniGameStart Area 4adb70: a press in the rect with no held sprite starts the
- // Area's mini-game with exactly one pet, else posts the 0x20a9 (none) or 0x20aa (too many) notice.
+ // Area's mini-game with exactly one pet, else posts the 0x20a9 (none) or 0x20aa (too many) notice
+ // (the port starts it with one or more pets; see the port addition below).
  function checkMiniGame(area,rect){return frame(area,32,(h,raw,v)=>{
   for(const o of[0,12,16,20])v.pointers.add(o);const vector=v.record(0,12),predicate=v.record(12,16),frames=createNativeWorldFrameOutput(world);let vectorOwned=false,predicateOwned=false;
   const free=clear=>{vectorOwned=false;const p=vector.field0;if(!nil(p)){call('freeNativePetConstruction',p);if(clear)vector.field0=null;}};
@@ -101,8 +102,11 @@ export function createNativeArabiaLifecycle(world){
    frames.constructPredicate(predicate,0);predicate.field0={address:0x5a76e0};predicateOwned=true;
    createNativeSceneCandidateQuery(world).query(world.global66a820,vector,predicate,0);predicateOwned=false;frames.destroyPredicate(predicate);
    const count=vector.field4;
-   if(count!==0&&count<=1){const type=area.fieldae0,live=area.field9d4;if(world.startNativeMiniGame593400!==undefined)call('startNativeMiniGame593400',live,type);else createNativeMiniGameController(world).start(live,type);return finish(1);}
-   if(count===0||count>1){const code=count===0?0x20a9:0x20aa;shell().field758=code;
+   // Port addition, not in the original: 4adb70 starts only with exactly one pet and posts the
+   // "too many pets" notice 0x20aa for more; the port starts the game with any number of pets and
+   // keeps only the no-pet notice 0x20a9. Each game credits every pet in the room.
+   if(count!==0){const type=area.fieldae0,live=area.field9d4;if(world.startNativeMiniGame593400!==undefined)call('startNativeMiniGame593400',live,type);else createNativeMiniGameController(world).start(live,type);return finish(1);}
+   if(count===0||count>1){const code=count===0?0x20a9:0x20aa;shell().field758=code; //only count 0 reaches here now
     if(Number(world.global6587d0)&255){const notice=createNativeHeapRecordViews(h,raw).record(12,20);/* 4adcaa reuses the predicate's slot; v caches that 16-byte view. */notice.field0=0xf;notice.field8=0;createNativeApplicationNotice(world).queue(world.global6587e0,notice);return finish(0,count===0);}
     call('postMessageA',shell().field540,0x866,0,code);
    }

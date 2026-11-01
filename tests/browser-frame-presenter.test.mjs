@@ -59,3 +59,34 @@ test('frames() counts animation frames that show a published frame or a new in-b
   assert.equal(presenter.frames()-before,expected,`${fps} FPS shows ${expected} frames per update`);
  }
 });
+
+// Overlays (the Case search, browser-case-search.js): placed in the animation frame that shows their frame.
+test('an overlay record is shown at the next animation frame, with the frame drawn then',()=>{
+ const {view,canvas,frames,run}=fixture(),presenter=createBrowserFramePresenter(view),backing=canvas(4,4),visible=canvas(4,4),element={style:{},hidden:true},field={style:{}};
+ presenter.bind(backing,visible);run();
+ presenter.invalidate(backing);presenter.overlay(backing,{seq:1,element,x:10,y:20,hidden:false,actor:null,styles:[[field,'width','5px']]});
+ assert.deepEqual([element.style,element.hidden,field.style],[{},true,{}],'nothing changes before the animation frame');
+ assert.equal(frames.length,1);run();
+ assert.deepEqual([element.style,element.hidden,field.style,visible.draws.length],[{left:'10px',top:'20px'},false,{width:'5px'},2]);
+ presenter.overlay(backing,{seq:3,element,x:1,y:2,hidden:true,actor:null,styles:[]});presenter.overlay(backing,{seq:2,element,x:5,y:5,hidden:false,actor:null,styles:[]});run();
+ assert.deepEqual([element.style,element.hidden],[{left:'1px',top:'2px'},true],'an older record is skipped');
+});
+
+test('a submitted frame moves its overlays with its in-between phases and passes them on, at rest, to the next frame',()=>{
+ const frames=[];let next=1,now=1000;
+ const view={performance:{now:()=>now},requestAnimationFrame:callback=>{frames.push({id:next,callback});return next++;},cancelAnimationFrame:id=>{const i=frames.findIndex(f=>f.id===id);if(i>=0)frames.splice(i,1);}};
+ const canvas=()=>{const context={drawImage(){},globalCompositeOperation:'source-over'};return{width:4,height:4,getContext:()=>context};};
+ const run=time=>{for(const f of frames.splice(0))f.callback(time);};
+ const presenter=createBrowserFramePresenter(view),visible=canvas(),element={style:{},hidden:true},field={style:{}};presenter.setFrameRate(60);
+ // dx, dy: the frame's slide of the Case layer (previous anchor - current), as composeBrowserFrameMotion uses it.
+ presenter.submit(visible,{close(){}},null,1,[{seq:1,element,x:10,y:20,hidden:false,dx:-6,dy:3,styles:[[field,'top','-30px']]}]);
+ const seen=[];for(const time of [1000,1017,1034,1051]){run(time);seen.push([element.style.left,element.style.top]);}
+ assert.deepEqual(seen,[['6px','22px'],['8px','21px'],['10px','20px'],['10px','20px']],'phases 1/3, 2/3, then the frame itself');
+ assert.deepEqual([element.hidden,field.style],[false,{top:'-30px'}]);
+ now=2000;presenter.submit(visible,{close(){}},null,2,[{seq:2,element,x:40,y:20,hidden:false,dx:0,dy:0,styles:[[field,'width','9px']]}]);
+ presenter.submit(visible,{close(){}},null,3,[{seq:3,element,x:50,y:20,hidden:false,dx:0,dy:0,styles:[]}]);run(2000);
+ assert.deepEqual([element.style.left,field.style],['50px',{top:'-30px',width:'9px'}],'the styles of the replaced frame still apply');
+ // A frame without a record of its own (the Case was not drawn again) shows the last record at rest, not sliding.
+ now=3000;presenter.submit(visible,{close(){}},null,4,[{seq:4,element,x:60,y:20,hidden:false,dx:-9,dy:0,styles:[]}]);run(3000);assert.equal(element.style.left,'54px');
+ now=3010;presenter.submit(visible,{close(){}},null,5,null);run(3010);assert.equal(element.style.left,'60px','the next frame shows the end of the slide');
+});

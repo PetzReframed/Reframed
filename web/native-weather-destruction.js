@@ -24,7 +24,7 @@ export function createNativeWeatherDestruction(world){
   catch(e){if(Number.isInteger(e?.nativeCode))destroyBase(actor);throw e;}
   destroyBase(actor);
  }
- function destroyParticle(actor){const kind=nativeWeatherParticleKind(actor.execution.field0);if(!kind)throw Error('Native weather destruction requires canonical particle.');install(actor,NATIVE_WEATHER_PARTICLE_TABLES[kind]);install(actor,NATIVE_WEATHER_PARTICLE_TABLES.base);alpo(actor);}
+ function destroyParticle(actor){world.nativeWeatherDormancy?.forget(actor);const kind=nativeWeatherParticleKind(actor.execution.field0);if(!kind)throw Error('Native weather destruction requires canonical particle.');install(actor,NATIVE_WEATHER_PARTICLE_TABLES[kind]);install(actor,NATIVE_WEATHER_PARTICLE_TABLES.base);alpo(actor);}
  function invoke(actor,captured,slot,flags){
   if(world.invokeNativeWeatherDestructionVirtual!==undefined)return call('invokeNativeWeatherDestructionVirtual',actor,captured,slot,flags);
   const kind=nativeWeatherSpriteKind(captured),particle=nativeWeatherParticleKind(captured);

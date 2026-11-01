@@ -32,7 +32,8 @@ export function createNativeWeatherUpdate(world,updateScenePhase){
  }return call('invokeUnknownNativeWeatherUpdateVirtual',actor,table,slot,...args);}
  function base(actor){if(world.runNativeWeatherAlpoUpdate===undefined)return createNativePetUpdate(actor,world,updateScenePhase).runAlpoUpdate();return call('runNativeWeatherAlpoUpdate',actor);}
  // The output point's record is projected only for a falling particle (+3c75), the one path that passes it.
- function runParticle(actor){const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(8));base(actor);const s=actor.execution;if(!s.flag3c75){heap.releaseStackStorage(raw);return;}const output=createNativeHeapRecordViews(heap,raw).record(0,8);
+// Port addition (Fast weather, native-weather-dormancy.js): an idle particle is offered for parking.
+ function runParticle(actor){const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(8));base(actor);const s=actor.execution;if(!s.flag3c75){heap.releaseStackStorage(raw);world.nativeWeatherDormancy?.observe(actor);return;}world.nativeWeatherDormancy?.active(actor);const output=createNativeHeapRecordViews(heap,raw).record(0,8);
   if(s.field3c70<((s.field3c68+10)|0)){s.field3c70=(s.field3c70+s.field3c60)|0;if(Number(virtual(actor,s.field0,0x2b8,5))&255){const choice=(call('nextRandom')>>2)%2;s.field3c6c=(s.field3c6c+(choice?1:-1))|0;}virtual(actor,s.field0,0x38,output,s.field3c6c,s.field3c70);}
   if(s.field3c70>=((s.field3c68+10)|0)){virtual(actor,s.field0,0x2e8);if(!s.flag3c74)s.flag3c75=0;}virtual(actor,s.field0,0x1f8);heap.releaseStackStorage(raw);
  }

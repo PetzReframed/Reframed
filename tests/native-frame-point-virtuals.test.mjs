@@ -57,7 +57,8 @@ test('original Family toy hold points use inherited34 only for verified module i
  for(const container of ['Toyz/Cuckoo Clock.toy','Toyz/White Pillow.toy','Toyz/Blue Pillow.toy','Toyz/Wool Scratching Post.toy','Toyz/Blue Dog Brush.toy']){
   const source=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>row.container===container),table=nativeFamilyRoomToyTables({container,sha256:source.sha256}).root;
   f.target.execution.field0=table;assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:-2,y:13});
-  f.target.execution.field0={...table};assert.throws(()=>f.api.getFrameUpdateHoldPoint(f.actor,f.target),/invokeUnknownNativeFramePointVirtual/);
+  // A forged module digest is not a verified table (an equal copy denotes the same vtable).
+  f.target.execution.field0={...table,module:{...table.module,sha256:'0'.repeat(64)}};assert.throws(()=>f.api.getFrameUpdateHoldPoint(f.actor,f.target),/invokeUnknownNativeFramePointVirtual/);
  }
 });
 test('c4 runs complete gaze calculation and mutates real aim channels',()=>{
@@ -75,14 +76,14 @@ test('c4 runs complete gaze calculation and mutates real aim channels',()=>{
 });
 
 
-test('canonical weather rectangle remains live without granting other frame virtuals',()=>{
+test('canonical weather rectangle remains live and its +34 is the shared 48d490 midpoint',()=>{
  const f=fixture(),table=NATIVE_WEATHER_PARTICLE_TABLES.snow.root;
  f.target.execution.field0=table;Object.assign(f.target.execution,{field140:1,field144:2,field148:3,field14c:4});
  const rect=f.api.invoke(f.target,table,0x28);
  assert.deepEqual({...rect},{left:1,top:2,right:3,bottom:4});
  f.target.execution.field14c=9;assert.equal(rect.bottom,9);rect.left=-7;assert.equal(f.target.execution.field140,-7);
- assert.throws(()=>f.api.invoke(f.target,table,0x34),/invokeUnknownNativeFramePointVirtual/);
- assert.throws(()=>f.api.invoke(f.target,{address:table.address},0x28),/invokeUnknownNativeFramePointVirtual/);
+ assert.deepEqual(f.api.invoke(f.target,table,0x34),{x:-2,y:5});
+ assert.throws(()=>f.api.invoke(f.target,{address:NATIVE_WEATHER_PARTICLE_TABLES.snow.host.address},0x28),/invokeUnknownNativeFramePointVirtual/);
 });
 
 
@@ -109,12 +110,12 @@ test('d0 forwards the captured actor and exact ball/dimension arguments to nativ
 
 test('script restoration can aim at canonical Case midpoint and observe later geometry changes',()=>{const f=fixture();f.target.execution.field0=NATIVE_CASE_TABLES.root;Object.assign(f.target.execution,{field140:-9,field148:4,field144:180,field14c:221});assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:-2,y:200});f.target.execution.field148=14;assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:2,y:200});});
 
-test('script restoration reads Yellow Picture Frame live midpoint through its verified module table',()=>{const f=fixture(),source=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container==='Toyz/Yellow Picture Frame.toy'),table=nativePictureFrameTables({container:source.container,sha256:source.sha256}).root;f.target.execution.field0=table;Object.assign(f.target.execution,{field140:-9,field148:4,field144:180,field14c:221});assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:-2,y:200});f.target.execution.field148=2147483647;f.target.execution.field140=2147483647;assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:-1,y:200});assert.throws(()=>f.api.invoke(f.target,{...table},0x34),/invokeUnknownNativeFramePointVirtual/);assert.throws(()=>f.api.invoke(f.target,table,0x54,f.actor),/invokeUnknownNativeFramePointVirtual/);});
+test('script restoration reads Yellow Picture Frame live midpoint through its verified module table',()=>{const f=fixture(),source=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container==='Toyz/Yellow Picture Frame.toy'),table=nativePictureFrameTables({container:source.container,sha256:source.sha256}).root;f.target.execution.field0=table;Object.assign(f.target.execution,{field140:-9,field148:4,field144:180,field14c:221});assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:-2,y:200});f.target.execution.field148=2147483647;f.target.execution.field140=2147483647;assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:-1,y:200});assert.throws(()=>f.api.invoke(f.target,{...table,module:{...table.module,sha256:'0'.repeat(64)}},0x34),/invokeUnknownNativeFramePointVirtual/);f.actor.execution.field14c=0;assert.equal(f.api.invoke(f.target,table,0x54,f.actor),1);});
 
-test('canonical Banner exposes its live native RECT for scene sorting without admitting copied tables',()=>{
+test('canonical Banner exposes its live native RECT for scene sorting without admitting its Host table',()=>{
  const f=fixture(),s=f.target.execution;s.field0=NATIVE_BANNER_SPRITE_TABLES.root;Object.assign(s,{field140:1,field144:2,field148:3,field14c:4});
  const r=f.api.invoke(f.target,s.field0,0x28);assert.deepEqual(r,{left:1,top:2,right:3,bottom:4});s.field14c=8;assert.equal(r.bottom,8);
- assert.throws(()=>f.api.invoke(f.target,{...s.field0},0x28),/unknown/i);
+ assert.throws(()=>f.api.invoke(f.target,NATIVE_BANNER_SPRITE_TABLES.host,0x28),/unknown/i);
 });
 
 

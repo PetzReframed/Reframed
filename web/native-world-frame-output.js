@@ -50,17 +50,23 @@ export function createNativeWorldFrameOutput(world) {
     if (slot === 0) return createNativeReferenceLink(world).detach(predicate);
     if (slot === 0x14) return true;
     if (slot !== 0xc) return call('invokeNativeWorldScenePredicate', predicate, capturedTable, slot, ...args);
-    const actor = args[0];
-    if (nil(actor) || scenes.isActorUnavailable(actor)) return null;
+    const actor = args[0], dormancy = world.nativeWeatherDormancy;
+    // Port addition (Fast weather): a parked weather particle's +68 is its byte +1c8.
+    if (dormancy !== undefined && dormancy.parked(actor)) { if (dormancy.unavailable(actor)) return null; }
+    else if (nil(actor) || scenes.isActorUnavailable(actor)) return null;
     const inverse = predicate.fieldc === 2;
     const accepted = invoke(predicate, predicate.field0, 0x14, actor, 0);
     return (inverse ? !(Number(accepted) & 255) : Boolean(Number(accepted) & 255)) ? actor : null;
   }
-  function enumerate(scene, vector, predicate, flags = 0) {
+  // parked (port addition, Fast weather): collect leaves out a parked weather
+  // particle, which draws nothing and whose AfterDraw changes only its counter
+  // (native-weather-dormancy.js); the predicate reads nothing else.
+  function enumerate(scene, vector, predicate, flags = 0, parked = null) {
     if (!Number.isInteger(flags)) fail('enumeration flags DWORD');
     if (flags & 0x10) { flags ^= 0x10; vector.field4 = 0; }
     if(flags===2)return createNativeSceneCandidateQuery(new Proxy(adapter,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return invoke;return Reflect.get(o,k);}})).enumerate(scene,vector,predicate,flags);
     if (flags !== 0) fail('recovered flags0/2 enumeration');
+    if (parked !== null) return scenes.enumerateFlat(scene, vector, actor => parked(actor) ? null : invoke(predicate, predicate.field0, 0xc, actor));
     return scenes.enumerateFlat(scene, vector, actor => invoke(predicate, predicate.field0, 0xc, actor));
   }
   function reserve(vector, capacity) {
@@ -115,7 +121,8 @@ export function createNativeWorldFrameOutput(world) {
       temporary.field0 = allocate(0); vectorReady = true;
       if (flags & 0x10) { flags ^= 0x10; vector.field4 = 0; }
       const before = vector.field4;
-      enumerate(scene, temporary, predicate, flags);
+      const dormancy = world.nativeWeatherDormancy;
+      enumerate(scene, temporary, predicate, flags, dormancy === undefined || dormancy.count === 0 ? null : dormancy.parked);
       if (temporary.field4 !== 0) {
         const count = vector.field4, capacity = Math.max((count * 2) | 0, (count + temporary.field4) | 0);
         if (capacity > vector.field8) reserve(vector, capacity);

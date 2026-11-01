@@ -17,6 +17,8 @@ import { NATIVE_CURSOR_TABLES } from '../web/native-cursor-construction.js';
 import { createNativeGazeTargets } from '../web/native-gaze-targets.js';
 import { isNativeAdoptionSpriteTable } from '../web/native-adoption-sprite-construction.js';
 import {isNativeKitchenCabinetTable} from '../web/native-kitchen-cabinet.js';
+// The routing of the live file (RF-7A38D582): every verified AlpoSprite table.
+import {isNativeAlpoSpriteTable} from '../web/native-alpo-sprite-tables.js';
 
 // Native bodies [start,end), SHA256:
 //48d490..48d4c8:5657505f02eaeab2d8653466acc035281552b18f6ac965928ee66a7ddcd52db4
@@ -41,7 +43,7 @@ export function createNativeFramePointVirtuals(world) {
   const known = knownFrameTable;
   const rectangles = new WeakMap();
   function invoke(actor, table, slot, ...args) {
-    if (!known(table) && !(slot===0x28&&(isNativeAlpoDrawPointTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root)) && !(slot===0x34&&(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||isNativeCaseTable(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeLairTable(table)))) { //Lair +34 is the shared 48d490
+    if (!known(table) && !isNativeAlpoSpriteTable(table) && !(slot===0x28&&(isNativeAlpoDrawPointTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root)) && !(slot===0x34&&(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||isNativeCaseTable(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeLairTable(table)))) { //Lair +34 is the shared 48d490
       if (typeof world?.invokeUnknownNativeFramePointVirtual !== 'function') fail(`invokeUnknownNativeFramePointVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
       const result=world.invokeUnknownNativeFramePointVirtual(actor,table,slot,...args);
       if (result?.then) fail('synchronous owner virtual');

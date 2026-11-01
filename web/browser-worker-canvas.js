@@ -10,9 +10,9 @@ import {browserFramePhaseRate} from './browser-game-speed.js';
 import {createBrowserBallzPoseFrames} from './browser-ballz-pose-frames.js';
 export const WORKER_CANVAS=Symbol('worker canvas');
 export function createBrowserWorkerCanvases({send,sendPoses=()=>{}}){
- // send(canvas, bitmap, motion, frame): deliver a snapshot to the page element
+ // send(canvas, bitmap, motion, frame, overlays): deliver a snapshot to the page element
  // of canvas; sendPoses(canvas, poses) delivers that frame's in-between poses.
- function snapshot(state,target,motion=null,frame=0){return createImageBitmap(state.offscreen).then(image=>send(target,image,motion,frame));}
+ function snapshot(state,target,motion=null,frame=0,overlays=null){return createImageBitmap(state.offscreen).then(image=>send(target,image,motion,frame,overlays));}
  function wrap(mirror){
   const offscreen=new OffscreenCanvas(300,150),state={offscreen,attached:false,scheduled:false,context:null,canvas:null};
   function dirty(){if(!state.attached||state.scheduled)return;state.scheduled=true;queueMicrotask(()=>{state.scheduled=false;void snapshot(state,canvas);});}
@@ -70,7 +70,7 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{}}){
  // draws get faster); capture of drawing state is switched on for the next
  // update only when that holds.
  function presenter({interpolation='pose',now=()=>performance.now()}={}){
-  const visibles=new Map(),pending=new Set(),UPDATE=50,SAFETY=6;
+  const visibles=new Map(),pending=new Set(),overlays=new Map(),UPDATE=50,SAFETY=6;
   // phases: in-between frames per update for the selected frame rate (none at 20).
   let scheduled=false,capture=null,poses=null,frame=0,idleAt=now(),phases=browserFramePhases(60);
   // Options > Game Speed: the update interval is 50 ms divided by the speed.
@@ -111,7 +111,9 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{}}){
     const id=++frame,planned=poses?plan(busy,backing):[];
     const state=backing[WORKER_CANVAS],taken=capture?.take(backing,planned.map(p=>p.area))??null,patch=phases.length?taken:null;
     const motion=patch&&{patch,base:state.offscreen.getContext('2d').getImageData(patch.x,patch.y,patch.width,patch.height).data};
-    void snapshot(state,visible,motion,id);
+    // Overlays drawn with this frame slide as their actor's layer does (none without a patch).
+    const own=overlays.get(backing)??null;if(own){overlays.delete(backing);for(const o of own){const slide=patch&&o.actor?capture.slide(o.actor):null;o.dx=slide?slide.dx:0;o.dy=slide?slide.dy:0;}}
+    void snapshot(state,visible,motion,id,own);
     if(planned.length){const deadline=now()+(update-busy-SAFETY);setTimeout(()=>renderPoses(backing,visible,planned,id,deadline),0);}
    }
    pending.clear();
@@ -126,6 +128,8 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{}}){
    setFrameRate(fps){selected=fps;phases=browserFramePhases(browserFramePhaseRate(selected,speed));capture?.setActive(phases.length>0);if(!phases.length)poses?.setCapturing(false);},
    setGameSpeed(value){speed=value;update=UPDATE/speed;phases=browserFramePhases(browserFramePhaseRate(selected,speed));capture?.setActive(phases.length>0);if(!phases.length)poses?.setCapturing(false);},
    pending:()=>pending.size,
+   // A placed element (see browser-frame-presenter.js overlay) goes with the next frame of backing.
+   overlay(backing,record){const own=overlays.get(backing);if(own)own.push(record);else overlays.set(backing,[record]);},
   });
  }
  return {wrap,presenter};

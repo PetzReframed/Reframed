@@ -148,6 +148,8 @@ export function createNativeWorldFramePublication(world) {
           const actor = entry(vector, i);
           if (actorRecord(actor).flag136 === 0) call('drawNativeFramePublicationActor', renderer, actor, state.fieldc, pending);
         }
+        // Port addition (Fast weather): the AfterDraw each parked weather particle missed here.
+        world.nativeWeatherDormancy?.afterDraw();
         if ((state.fieldb8 >>> 0) !== 0x3f800000 || !equalOrUnordered(float(state.fieldb8), float(world.global6443bc))) {
           if (nil(shell()) || shell().flag2b === 0) {
             world.global6443bc = state.fieldb8;

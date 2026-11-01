@@ -1,4 +1,5 @@
 import {installClassicDialogStyle,classicDialogFont} from './browser-classic-dialog-style.js';
+import {browserCaptionDrag} from './browser-caption-drag.js';
 // Help > Help... and every other DoHelpThing (40a080) call reach WinHelpA,
 // which the browser cannot run. This read-only viewer stands in for WinHelp:
 // its own movable windows inside the game container (the game keeps running,
@@ -69,11 +70,10 @@ export function createBrowserHelpViewer({container,load,portTopic=null}){
   topicsPanel=el('div',{flex:'1',display:'flex',flexDirection:'column',minHeight:'0',padding:'7px 7px 6px'});topicsDialog.appendChild(topicsPanel);
   root.append(topicWindow,topicsDialog);container.appendChild(root);
  }
+ // The caption moves the window inside the game area (browser-caption-drag.js).
  function dragging(bar,target,close){
   let start=null;
-  bar.addEventListener('pointerdown',e=>{if(e.target===close)return;start={x:e.clientX,y:e.clientY,left:target.offsetLeft,top:target.offsetTop};bar.setPointerCapture(e.pointerId);});
-  bar.addEventListener('pointermove',e=>{if(!start)return;Object.assign(target.style,{right:'auto',left:`${start.left+e.clientX-start.x}px`,top:`${Math.max(0,start.top+e.clientY-start.y)}px`});});
-  bar.addEventListener('pointerup',()=>{start=null;});
+  browserCaptionDrag(bar,{area:()=>root,parts:()=>[target],buttons:[close],begin:()=>{start={left:target.offsetLeft,top:target.offsetTop};},move:(dx,dy)=>{Object.assign(target.style,{right:'auto',left:`${start.left+dx}px`,top:`${start.top+dy}px`});}});
  }
  const font=i=>help.fonts[i]??help.fonts[0];
  function textStyle(node,index){const f=font(index);Object.assign(node.style,{fontFamily:`"${f.face}", Arial, sans-serif`,fontSize:`${f.size*96/72}px`,fontWeight:f.bold?'bold':'normal',fontStyle:f.italic?'italic':'normal',textDecoration:[f.underline&&'underline',f.strike&&'line-through'].filter(Boolean).join(' ')||'none',color:f.color});}

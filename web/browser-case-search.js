@@ -1,10 +1,13 @@
 // Port addition (owner request, 2026-11-01): a name search for the open Case
 // (suitcase) inventory. Petz 5 has none. While the inventory is open (Case
 // +3c60 = 1) a magnifier button in the Case's button style follows the Case;
-// it opens a search field over the top of the shelves, and typing shows only
+// it opens a search field just above the Case, and typing shows only
 // the rows whose toy name (the row's LoadInfo +102, the catalog's STRINGTABLE
 // 1001 name) contains the text, ignoring case. The field is cleared and hidden
-// each time the inventory closes and is never saved.
+// each time the inventory closes and is never saved. It exists only while an open
+// Case runs input (owner report, 2026-11-01): a scene change (the world update's
+// scene switch, native-world-update.js) and the end of any world update in which no
+// open Case ran input (the Case was destroyed, or the scene has none) close it too.
 // The filter is a view over the Case's row indices: the rows (+3dc8 LoadInfo,
 // +3dd4 filmstrips), their order, IDs and the Case ListSize/NameInfo options
 // are never changed, and neither are the Case's own scroll row +3de4, slider
@@ -15,7 +18,11 @@
 // each of them runs its original body unchanged.
 // The text reaches the game in order with other input: the field's input event
 // only records it, and Case input applies it at its next update (and redraws
-// the Case through +4c). Deployment key case.search (PETZ_UI_HIDDEN/DISABLED).
+// the Case through +4c). Placement follows the Case as drawn: each Case drawing
+// (4e40e0, native-case-drawing.js) that shows a moved Case gives place() its grid
+// and bounds, and the page shows them with the frame that has that drawing.
+// Deployment key case.search: PETZ_UI_HIDDEN or PETZ_UI_DISABLED
+// (owner choice, 2026-11-01: a disabled search is not shown either) leaves no button.
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createUiAvailability} from './ui-availability.js';
@@ -26,7 +33,7 @@ const ansi=bytes=>{const end=bytes.indexOf(0);return latin.decode(end<0?bytes:by
 // count and rows replace +3dcc and the row index; row, range and knob replace +3de4, +3e40 and +3e44.
 // range lets the slider reach the last filtered column: ceil(count/+3dfc) - visible columns + 1.
 export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>{}}={}){
- let text='',pending=null,open=false,at=null,source=null,size=-1;
+ let text='',pending=null,open=false,at=null,source=null,size=-1,seen=false;
  const filtered={rows:[],count:0,row:0,range:1,knob:0};
  // The knob position 4e49f0 gives a row (Case +3e44 = ToyzA left + 5 + (width - 15) * row / range).
  const knobFor=(s,row)=>{const named=createNativeFilmstripFrames(world).namedRectangle(s.field3c24,{},'ToyzA');return(named.field0+5+Math.trunc(Math.imul((named.field8-named.field0-15)|0,row)/filtered.range))|0;};
@@ -39,40 +46,55 @@ export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>
   if(filtered.row>filtered.range-1){filtered.row=filtered.range-1;filtered.knob=knobFor(s,filtered.row);}
  }
  function view(actor){if(text==='')return null;refresh(actor.execution);return filtered;}
- // Case input (each update, before its own input): open/close, placement and new text.
+ function close(){if(!open)return;open=false;at=null;pending=null;text='';source=null;hide();}
+ // Case input (each update, before its own input): open/close and new text.
  function input(actor,live){
-  const s=actor.execution,now=s.field3c60===1;
-  if(now!==open){open=now;at=null;if(open)show();else{hide();text='';source=null;}}
+  seen=true;const now=actor.execution.field3c60===1;
+  if(now!==open){if(now){open=true;at=null;show();}else close();}
   if(!open){pending=null;return;}
-  const left=s.field3de8,top=s.field3dec,right=s.field3df0;
-  if(at===null||at[0]!==left||at[1]!==top||at[2]!==right){at=[left,top,right];place(left,top,right);}
   if(pending===null)return;const next=pending;pending=null;if(next===text)return;
-  text=next;source=null;filtered.row=0;if(text!==''){refresh(s);filtered.knob=knobFor(s,0);}
+  const s=actor.execution;text=next;source=null;filtered.row=0;if(text!==''){refresh(s);filtered.knob=knobFor(s,0);}
   live(0x4c,1);
  }
- return{view,input,setText:value=>{pending=String(value);},text:()=>text};
+ // Case drawing: the open Case's grid (+3de8..+3df0) and bounds (+144 top, +14c bottom) when they changed.
+ function drawn(actor){
+  if(!open)return;const s=actor.execution,left=s.field3de8,top=s.field3dec,right=s.field3df0,upper=s.field144,lower=s.field14c;
+  if(at!==null&&at[0]===left&&at[1]===top&&at[2]===right&&at[3]===upper&&at[4]===lower)return;
+  at=[left,top,right,upper,lower];place(left,top,right,upper,lower,actor);
+ }
+ // End of each world update: a search no open Case ran input for closes (the Case is gone).
+ function endUpdate(){if(seen)seen=false;else if(open)close();}
+ return{view,input,drawn,endUpdate,close,setText:value=>{pending=String(value);},text:()=>text};
 }
 // The look: Case buttons. A magnifier button and, once it is pressed, a search
-// field over the top of the toy shelves, both in the Case's own button style
+// field, both in the Case's own button style
 // (fill 0b609e, a 1-pixel 58c2f3 top and left edge and white glyphs with a dark
 // 0d2f3f shadow, sampled from the drawn Go To and Pick a Pet buttons) and in
 // line with the Go To row. The left column has no room under Pick a Pet (the
 // door picture starts 4 pixels below it), so the button sits in the Case's
-// yellow right margin, beside the shelves. Both are inside the game client at
-// client coordinates and follow the Case. Their container lets the pointer
+// yellow right margin, beside the shelves. The field (owner choice, 2026-11-01)
+// covers none of the Case: it is as wide as the shelves and in line with them,
+// just above the Case's bounds (its handle included), or just below them when the
+// Case is too near the top of the game area. Both are inside the game client at
+// client coordinates. Their placement and visibility go to overlay(record), which
+// shows them with the frame that has the Case drawing they belong to, moved with
+// the Case's in-between frames (browser-frame-presenter.js overlay), so they move
+// in step with the Case as presented. Their container lets the pointer
 // through; the button, the edit and its clear button take it, and the client
 // input leaves their mouse and keys alone (browser-application-client-input.js),
-// so typing never reaches the game. Escape and the clear button empty and hide
-// the field; an empty field hides when it loses the keyboard.
-const ROW=23,BUTTON=20,BLUE='#0b609e',EDGE='1px solid #58c2f3';
+// so typing never reaches the game. Escape, the clear button and the magnifier
+// button while the field shows (owner request: it toggles) empty and hide the
+// field and give the keyboard back to the game; an empty field hides when it
+// loses the keyboard.
+const ROW=23,BUTTON=20,GAP=2,BLUE='#0b609e',EDGE='1px solid #58c2f3';
 // A white pixel glyph with its shadow one pixel right and down: the box shadows of a
 // 1-pixel span (the page's content policy allows no data: images).
 const glyph=rows=>{const white=[],shade=[];rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='X'){white.push(`${x}px ${y}px #fff`);shade.push(`${x+1}px ${y+1}px #0d2f3f`);}});return white.concat(shade).join(',');};
 const MAGNIFIER=glyph(['..XXXX......','.XXXXXX.....','XXX..XXX....','XX....XX....','XX....XX....','XXX..XXX....','.XXXXXXX....','..XXXXXXX...','.......XXX..','........XXX.','.........XXX']);
 const CLEAR=glyph(['XX...XX','XXX.XXX','.XXXXX.','..XXX..','.XXXXX.','XXX.XXX','XX...XX']);
-export function createBrowserCaseSearch(world,{uiConfiguration={},client}){
- const policy=createUiAvailability(uiConfiguration);if(policy.hidden('case.search'))return null;
- let root=null,rootStyle=null,button=null,buttonStyle=null,field=null,fieldStyle=null,edit=null,host=null,shown=false,width=-1;
+export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay}){
+ const policy=createUiAvailability(uiConfiguration);if(!policy.allowed('case.search'))return null;
+ let root=null,button=null,field=null,edit=null,host=null,shown=false,pressedShown=null,width=-1,fieldTop=null,seq=0,x=0,y=0;
  const flat={position:'absolute',boxSizing:'border-box',margin:'0',background:BLUE,borderTop:EDGE,borderLeft:EDGE,borderRight:'0',borderBottom:'0',borderRadius:'0',outline:'none',pointerEvents:'auto'};
  const icon=(doc,shadow,left,top)=>{const i=doc.createElement('span');Object.assign(i.style,{position:'absolute',left:`${left}px`,top:`${top}px`,width:'1px',height:'1px',pointerEvents:'none',boxShadow:shadow});return i;};
  function close(focusGame){shown=false;field.hidden=true;edit.value='';search.setText('');if(focusGame)host.focus({preventScroll:true});}
@@ -91,16 +113,24 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client}){
   edit.addEventListener('keydown',e=>{if(e.key!=='Escape')return;e.preventDefault();e.stopPropagation();close(true);});
   edit.addEventListener('blur',()=>{if(shown&&edit.value==='')close(false);});
   clear.addEventListener('click',()=>close(true));
-  button.addEventListener('click',()=>{if(!shown){shown=true;field.hidden=false;}edit.focus({preventScroll:true});});
+  // Whether the field showed when the button was pressed (an empty field hides on the blur the press causes).
+  button.addEventListener('pointerdown',()=>{pressedShown=shown;});
+  button.addEventListener('click',()=>{const was=pressedShown??shown;pressedShown=null;if(was){close(true);return;}shown=true;field.hidden=false;edit.focus({preventScroll:true});});
   field.appendChild(edit);field.appendChild(icon(doc,MAGNIFIER,4,6));field.appendChild(clear);root.appendChild(field);root.appendChild(button);
-  rootStyle=root.style;buttonStyle=button.style;fieldStyle=field.style;field.hidden=true;root.hidden=true;host.appendChild(root);return true;
+  field.hidden=true;root.hidden=true;host.appendChild(root);return true;
  }
  const search=createNativeCaseSearch(world,{
-  show(){if(root||build())root.hidden=false;},
-  hide(){if(!root)return;root.hidden=true;shown=false;field.hidden=true;edit.value='';},
-  // The grid (+3de8..+3df0): the field covers the shelves from 2 pixels left of it to 3 pixels
-  // left of its right edge, the button is 4 pixels right of it, both 5 pixels above its top.
-  place(left,top,right){if(!root)return;rootStyle.left=`${left-2}px`;rootStyle.top=`${top-5}px`;const w=(right-left-1)|0;if(w!==width){width=w;fieldStyle.width=`${w}px`;buttonStyle.left=`${w+7}px`;}},
+  show(){if(!root)build();},
+  hide(){if(!root)return;shown=false;field.hidden=true;edit.value='';overlay({seq:++seq,element:root,x,y,hidden:true,actor:null,styles:[]});},
+  // The grid (+3de8..+3df0): the field spans the shelves from 2 pixels left of it to 3 pixels left
+  // of its right edge, the button is 4 pixels right of it and 5 pixels above its top. The field is
+  // GAP pixels above the Case's bounds (+144), or below them (+14c) when that would leave the client.
+  place(left,top,right,upper,lower,actor){
+   if(!root)return;x=left-2;y=top-5;const w=(right-left-1)|0,at=(upper-ROW-GAP>=0?upper-ROW-GAP:lower+GAP)-y,styles=[];
+   if(w!==width){width=w;styles.push([field,'width',`${w}px`],[button,'left',`${w+7}px`]);}
+   if(at!==fieldTop){fieldTop=at;styles.push([field,'top',`${at}px`]);}
+   overlay({seq:++seq,element:root,x,y,hidden:false,actor,styles});
+  },
  });
  world.nativeCaseSearch=search;return search;
 }

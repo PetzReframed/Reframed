@@ -1,0 +1,61 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {createHash} from 'node:crypto';
+import {fixturePetPath,fixturePetBytes,fixturePetSavedStat} from './native-fixture-pets.js';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {nativePetSaveInputHostServices} from '../web/native-pet-save-input.js';
+import {nativePetSaveOutputHostServices} from '../web/native-pet-save-output.js';
+import {createNativeLnzSaveStreamPlatform} from '../web/native-lnz-save-stream-platform.js';
+import {createNativePetRegistry} from '../web/native-pet-registry.js';
+import {createNativePetRegistryLoading} from '../web/native-pet-registry-loading.js';
+import {createNativeAlpoIdAllocation} from '../web/native-alpo-id-allocation.js';
+import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';
+import {createBrowserNativePetPersistence} from '../web/browser-native-pet-persistence.js';
+import {createBrowserPerformanceCounter} from '../web/browser-system-time.js';
+import {createBrowserUuidPlatform} from '../web/browser-uuid-platform.js';
+import {createBrowserSurfacePlatform} from '../web/browser-surface-platform.js';
+import {createBrowserPalettePlatform,installBrowserPalettePlatform} from '../web/browser-palette-platform.js';
+import {createNativePaletteGlobals,createNativePaletteState,NATIVE_PALETTE_SOURCE} from '../web/native-palette-state.js';
+// Two stored copies of one saved test pet (same pet ID, different file names).
+// Startup loading 4d93d0 gives the later copy a new ID (4d985a) and saves it with
+// SaveAnAdoptedPet 4d9d20 (call4d98b3) through the production pet persistence.
+const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),NAMES=['Pouncer','PouncerCopy'],directory='C:\\Petz\\Adopted Petz\\';
+function memoryStore(files){
+ const heads=new Map(files.map((f,i)=>[f.name.toLowerCase(),{...f,id:'import'+i}])),commits=[];let next=0;
+ return{commits,heads,
+  loadFiles:async()=>[...heads.values()].map(f=>({...f,bytes:f.bytes.slice()})),
+  async commit({name,bytes,stat,expectedId}){const prior=heads.get(name.toLowerCase());assert.equal(expectedId,prior?.id??null,'compare-and-set head');const head={key:name.toLowerCase(),name,path:directory+name,id:'commit'+(next++),stat,bytes:bytes.slice()};heads.set(head.key,head);commits.push(head);return head;}};
+}
+async function boot(store){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shl={field38:Uint8Array.from('C:\\Petz\0',c=>c.charCodeAt(0)),field278:2,flag364:0,field298:0};
+ const world={...heap.hostServices,...nativePetSaveInputHostServices,...nativePetSaveOutputHostServices,getShlGlobals:()=>shl,getShell:()=>shl,global66a598:null,global66a59c:0,global6597e4:null,global6587d0:0,global66a85c:null,global66a860:0,
+  nextUnixTime:()=>Date.UTC(2026,10,1)/1000,nextMilliseconds:()=>123,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(0xa5),getNativePetRegistryIdentityStackBytes:n=>new Uint8Array(n).fill(0xa5),getNativePetSaveCoordinatorStackBytes:n=>new Uint8Array(n).fill(0xa5),getNativeModulePathBuffer:()=>new Uint8Array(1024),
+  mapNativeLoadInfoId:id=>createNativeAlpoIdAllocation(null,world).getUniqueId(id),getAlpoInitializationRegistry:()=>({actors:[],count:0,minimumId:100}),global6656b0:heap.registerStaticStorage(new Uint8Array(16)),
+  queryPerformanceCounter:createBrowserPerformanceCounter({now:()=>123}).queryPerformanceCounter,...createBrowserUuidPlatform().hostServices};
+ Object.assign(world,createNativeLnzSaveStreamPlatform(world).hostServices);
+ const surface=createBrowserSurfacePlatform(heap),window={};surface.bindWindow(window,{canvas:{width:160,height:160},createImageData:(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),putImageData(){throw Error('loading publishes no frame');}});surface.setDesktopWindow(window);Object.assign(world,surface.hostServices,createNativePaletteGlobals());
+ installBrowserPalettePlatform(world,createBrowserPalettePlatform({surface,systemColors:Array.from({length:20},(_,i)=>i*0x0a0a0a)}));
+ const palette=fs.readFileSync((process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Petz 5.exe').subarray(8233768,8233768+1630);assert.equal(createHash('sha256').update(palette).digest('hex'),NATIVE_PALETTE_SOURCE.bitmapSha256);
+ world.getNativeApplicationPaletteSource=()=>new Uint8Array(palette);world.loadCursorA=()=>({id:32514});world.setCursor=()=>({id:32512});createNativePaletteState(world,world).ensurePalette();
+ const files=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Petz\\Adopted Petz'],currentDirectory:'C:\\Petz'});Object.assign(world,files.hostServices);
+ const persistence=await createBrowserNativePetPersistence({store,filesystem:files,now:()=>Date.UTC(2026,10,1)});
+ const registry=createNativePetRegistry(world,heap.registerStaticStorage(new Uint8Array(28)));registry.bind();registry.constructDescriptors();registry.constructInfos();
+ const rows=()=>registry.descriptorRows().slice(0,world.global66aa04).map((row,i)=>({name:text(row.field2),id:row.field0,guid:[...row.field320],ancestryGuid:[...heap.bytes(registry.infoRows()[i].fieldc.field5bbb4,0x1c,16)]}));
+ return{heap,world,files,persistence,registry,rows};
+}
+test('two stored copies of the saved test pet: startup gives one a new ID and saves it under its own file name',async context=>{
+ if(!fs.existsSync(fixturePetPath('Pouncer'))){context.skip('pinned saved test pet required');return;}
+ const original=fixturePetBytes('Pouncer'),id=original[0]|original[1]<<8,stat=fixturePetSavedStat('Pouncer');
+ const store=memoryStore(NAMES.map(name=>({key:name.toLowerCase()+'.pet',name:name+'.pet',path:directory+name+'.pet',stat,bytes:original})));
+ // The synchronous entry cannot complete: its re-ID save must wait for a durable write.
+ const blocked=await boot(store);assert.throws(()=>createNativePetRegistryLoading(blocked.world,blocked.registry).load(),/asynchronous platform intent/);assert.equal(store.commits.length,0);
+ const first=await boot(store);await first.persistence.save(createNativePetRegistryLoading(first.world,first.registry).loadTask());
+ const rows=first.rows();assert.deepEqual(rows.map(r=>r.name).sort(),NAMES);assert.equal(new Set(rows.map(r=>r.id)).size,2);assert.ok(rows.some(r=>r.id===id));assert.ok(rows.every(r=>r.id>=3000&&r.id<=3999));
+ for(const r of rows)assert.deepEqual(r.ancestryGuid,r.guid);assert.notDeepEqual(rows[0].guid,rows[1].guid);
+ assert.equal(first.heap.stackDiagnostics().frames,0);
+ // Exactly the re-ID'd copy is written, under its own file name, carrying its new ID and GUID.
+ const changed=rows.find(r=>r.id!==id);assert.equal(store.commits.length,1);const [saved]=store.commits;assert.equal(saved.name,changed.name+'.pet');assert.equal(saved.bytes[0]|saved.bytes[1]<<8,changed.id);assert.equal(text(saved.bytes.subarray(2)),changed.name);assert.deepEqual([...saved.bytes.subarray(0x320,0x330)],changed.guid);
+ assert.deepEqual(first.files.fileBytes(directory+saved.name),saved.bytes);assert.deepEqual(store.heads.get(rows.find(r=>r.id===id).name.toLowerCase()+'.pet').bytes,original);
+ // A reload reads both durable heads back with the same IDs and GUIDs and saves nothing.
+ const reload=await boot(store);await reload.persistence.save(createNativePetRegistryLoading(reload.world,reload.registry).loadTask());
+ assert.deepEqual(reload.rows().sort((a,b)=>a.name<b.name?-1:1),rows.sort((a,b)=>a.name<b.name?-1:1));assert.equal(store.commits.length,1);assert.equal(reload.heap.stackDiagnostics().frames,0);
+ assert.deepEqual(fixturePetBytes('Pouncer'),original);
+});

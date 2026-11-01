@@ -20,7 +20,9 @@ import {createNativeTextureBitmapStorage} from './native-texture-bitmap.js';
 import {createNativeTextureDrawing} from './native-texture-drawing.js';
 import {nativeHauntedMansionTables} from './native-haunted-mansion-construction.js';
 import {NATIVE_SPRITE_AREA_HOST_TABLES} from './native-asian-temple-props.js';
-import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {createNativeToyUpdateVirtuals,setNativeAlpoVelocity} from './native-toy-update-virtuals.js';
+import {createNativeToyPickup} from './native-toy-pickup.js';
+import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
 // Haunted Mansion.env's eight AlpoSprite classes, in the shared scene prop registry. Every class
 // has GetClassID +188 = 0xd1 and a deleting destructor +0 that restores its tables, runs
 // ~AlpoSprite 4a6bf0 (the clock first deletes its four parts), ~XSmartObject on the head and
@@ -202,6 +204,14 @@ export function createNativeHauntedMansionProps(world){
   if(slot===0x2b8)return (rand()%100)<args[0]?1:0; //420b90
   if(slot===0x18c)return s['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)]|0; //AlpoSprite::GetAdjective 4206c0
   if(slot===0x68)return s.flag1c8&255; //XSprite::GetShouldIBeDeleted 420c90
+  // A press on the clock grabs a hand (RF-858CDE71): AlpoSprite::RunClicks asks GetGrabCurs 4206a0,
+  // RunClicksClicked 405ce0 (ret), SetVelocity 4a89e0 and RunClicksGrabbed/Dropped 4a76f0/4a7720.
+  if(slot===0x180)return s.field366c;
+  if(slot===0x194)return;
+  if(slot===0x298)return setNativeAlpoVelocity(actor,...args);
+  if(slot===0x198)return createNativeToyPickup(world,invoke).basePickup(actor);
+  if(slot===0x19c)return createNativeToyPickup(world,invoke).baseRelease(actor);
+  if(slot===0x2ac)return createNativeAlpoEventSound(world,invoke).surface(actor); //PlaySurfaceContactSound 4a9320 (PlayFoleySound's release sound)
   // PlayFoleySound, SetHolder 4a86e0 and SetUsed as for every scene prop; their own calls come back here.
   if(slot===0x2a8||slot===0x220||slot===0x274)return createNativeToyUpdateVirtuals(Object.assign(Object.create(world),{invokeUnknownNativeToyUpdateVirtual:(a,t,n,...x)=>nativeKitchenPropKind(t)?.startsWith('hm')&&n!==0x2a8&&n!==0x220&&n!==0x274?invoke(a,t,n,...x):call('invokeUnknownNativeToyUpdateVirtual',a,t,n,...x)}))(actor,table,slot,...args);
   if(world.invokeUnknownNativeHauntedMansionPropVirtual===undefined)fail(`${kind} slot 0x${slot.toString(16)}`);

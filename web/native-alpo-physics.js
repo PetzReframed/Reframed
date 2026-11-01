@@ -160,8 +160,12 @@ export function createNativeAlpoPhysics(world){
    }else{const center=midpoint(rect.field0,rect.field8);if(center>=next.field0&&center<=next.field8){move(rect,0,(next.fieldc-old.fieldc)|0);copy(old,next);return;}clearMount();setNumber(0x3bd0,0);s.field3c10=0;setNumber(0x3bd8,c.pi*0.5);}
    c.force=1;
   }
+  // Port addition (Fast weather): a parked weather particle is left out of the
+  // candidates. Its loop step only reads (+1b4 ordinal, +27c speed, adjective 0,
+  // which is 4 or 5) and links and unlinks a Case reference that never selects
+  // it, then goes on to the next candidate (native-weather-dormancy.js).
   function collect(){candidates.field0=allocate();candidates.field4=0;candidates.field8=0;candidateLive=true;for(const d of[0,4,8])views.pointers.add(0x160-12+d);const predicate=rec(0x160,16);output.constructPredicate(predicate);predicate.fieldc=0;predicateActive=true;
-   createNativeSceneCandidateQuery(new Proxy(world,{get(target,name){if(name==='invokeNativeSceneCandidatePredicate')return output.invokePredicate;const value=Reflect.get(target,name,target);return typeof value==='function'?value.bind(world):value;}})).query(world.global66a820,candidates,predicate,0);predicateActive=false;output.destroyPredicate(predicate);
+   createNativeSceneCandidateQuery(new Proxy(world,{get(target,name){if(name==='invokeNativeSceneCandidatePredicate')return output.invokePredicate;const value=Reflect.get(target,name,target);return typeof value==='function'?value.bind(world):value;}})).query(world.global66a820,candidates,predicate,0,world.nativeWeatherDormancy?.count?world.nativeWeatherDormancy.parked:null);predicateActive=false;output.destroyPredicate(predicate);
    for(const n of[0,4,8,12])collision['field'+n.toString(16)]=0;
    if((v(0x18c,0)===4||v(0x18c,0)===5)&&!c.caseMatches(0x190))return;
    for(let i=0;i<candidates.field4;i++){const target=heap.readPointer(candidates.field0,i*4);if(target===actor||target===world.global66a338||!low(v(0x1b4,target,0))||!(peer(target,0x27c)<1))continue;

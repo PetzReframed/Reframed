@@ -1,5 +1,6 @@
 import {createUiAvailability} from './ui-availability.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {browserCaptionDrag,moveBrowserNativeWindow} from './browser-caption-drag.js';
 // Copies original WNDCLASS before native scratch expires. Window handles own
 // actual contained DOM, placement and message records. Main-window chrome is
 // browser-owned; client geometry uses its real caption/menu/border insets.
@@ -73,14 +74,14 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
   const caption=box(w.element,{left:'0',top:'0',right:'0',height:'18px',display:'flex',alignItems:'center',background:'ActiveCaption',color:'CaptionText',font:'bold 11px Tahoma, sans-serif',paddingLeft:'3px',userSelect:'none',touchAction:'none'}),label=doc.createElement('span');label.textContent=w.title;label.style.flex='1';caption.appendChild(label);w.caption=label;
   for(const [name,command,face]of[['Minimize',0xf020,'_'],['Maximize',0xf030,'[]'],['Close',0xf060,'x']]){const button=doc.createElement('button');button.type='button';button.tabIndex=-1;button.setAttribute('aria-label',name);button.textContent=face;Object.assign(button.style,{...raised,width:'16px',height:'14px',marginLeft:name==='Close'?'2px':'0',marginRight:name==='Close'?'2px':'0'});button.addEventListener('pointerdown',e=>e.stopPropagation());button.addEventListener('click',()=>{if(windows.has(hwnd))send(hwnd,0x112,command,0);});caption.appendChild(button);}
   w.client=box(w.element,{left:'0',top:'19px',right:'16px',bottom:'16px',overflow:'hidden',background:'Window'});
-  // Dragging the caption moves the window (WM_MOVE); dragging the grip resizes it (WM_SIZE, then an erased paint).
+  // Dragging the caption moves the window inside the game area (WM_MOVING, WM_MOVE: browser-caption-drag.js); dragging the grip resizes it (WM_SIZE, then an erased paint).
   const windowRect=()=>{const raw=memory.registerStackStorage(new Uint8Array(16));try{windowPlatform.hostServices.getWindowRect(hwnd,raw);const d=new DataView(raw.buffer,raw.byteOffset,16);return{left:d.getInt32(0,true),top:d.getInt32(4,true),right:d.getInt32(8,true),bottom:d.getInt32(12,true)};}finally{memory.releaseStackStorage(raw);}};
   const scale=()=>{const r=w.element.getBoundingClientRect(),n=windowRect();return r.width?(n.right-n.left)/r.width:1;};
   const fixed=()=>windowPlatform.hostServices.isIconic(hwnd)||windowPlatform.hostServices.isZoomed(hwnd);
   function drag(handle,apply){handle.addEventListener('pointerdown',e=>{if(e.button!==0||!windows.has(hwnd)||fixed())return;e.preventDefault();handle.setPointerCapture(e.pointerId);const s=scale(),start={x:e.clientX,y:e.clientY},r=windowRect();
    const move=m=>{if(windows.has(hwnd)&&!fixed())apply(r,Math.round((m.clientX-start.x)*s),Math.round((m.clientY-start.y)*s));},end=()=>{handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',end);handle.removeEventListener('pointercancel',end);};
    handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',end);});}
-  drag(caption,(r,dx,dy)=>{windowPlatform.hostServices.setWindowPos(hwnd,0,r.left+dx,r.top+dy,0,0,0x15);send(hwnd,3,0,(((r.top+dy+w.insets.top)&65535)<<16)|((r.left+dx+w.insets.left)&65535));});
+  let from=null;browserCaptionDrag(caption,{area:()=>container,parts:()=>[w.element],allowed:()=>windows.has(hwnd)&&!fixed(),begin:()=>{from=windowRect();},move:(dx,dy)=>{if(windows.has(hwnd)&&!fixed())moveBrowserNativeWindow(memory,windowPlatform.hostServices,hwnd,(m,wp,lp)=>send(hwnd,m,wp,lp),{left:from.left+dx,top:from.top+dy,right:from.right+dx,bottom:from.bottom+dy});}});
   const grip=box(w.element,{right:'0',bottom:'0',width:'16px',height:'16px',cursor:'nwse-resize',touchAction:'none'});
   drag(grip,(r,dx,dy)=>{const width=Math.max(112,r.right-r.left+dx),height=Math.max(80,r.bottom-r.top+dy);windowPlatform.hostServices.setWindowPos(hwnd,0,0,0,width,height,0x16);
    send(hwnd,5,0,(((height-w.insets.top-w.insets.bottom)&65535)<<16)|((width-w.insets.left-w.insets.right)&65535));windowPlatform.invalidate(hwnd);windowPlatform.hostServices.updateWindow(hwnd);});
@@ -137,8 +138,9 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
   // WM_INITMENUPOPUP notification is already handled by native4045c0.
   // WM_SYSKEYDOWN/UP (Alt, F10): Windows' keyboard menu mode and Alt+F4 close
   // are not modeled; the page menu bar owns menus. WM_MOUSEWHEEL goes to a
-  // parent window; these top-level windows have none.
-  if([1,2,3,5,0x82,0x104,0x105,0x117,0x200,0x20a,0x215].includes(message))return 0;fail(`recovered default handling for message ${message}`);
+  // parent window; these top-level windows have none. WM_MOVING keeps the
+  // proposed rectangle (the move loop does not read its result).
+  if([1,2,3,5,0x82,0x104,0x105,0x117,0x200,0x20a,0x215,0x216].includes(message))return 0;fail(`recovered default handling for message ${message}`);
  }
  function beginPaint(hwnd,raw){
   const w=windows.get(hwnd);if(!w?.canvas||!surface?.hostServices?.getDC||nativeRuntimeMemoryFor(raw)!==memory||memory.bytes(raw).length<64||paints.has(memory.token(raw)))fail('live window surface and distinct shared PAINTSTRUCT');

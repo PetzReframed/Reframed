@@ -32,7 +32,7 @@ export function browserFramePhase(t,fps=60){
 
 export function createBrowserFrameMotionCapture({surface}){
  // Inactive (20 presented frames per second) the capture does nothing.
- const anchors=new WeakMap(),blits=new Map(),surfaces=new Map();let pending=null,active=true;
+ const anchors=new WeakMap(),blits=new Map(),surfaces=new Map(),layerOf=new WeakMap();let pending=null,active=true,taken=0;
  function bitmap(destination){
   const handle=surface.bitmapForSurface(destination),info=surface.describeBitmap(handle);
   return info.bitsPerPixel===24?{handle,info,pixels:surface.bitmapPixels(handle)}:null;
@@ -61,11 +61,12 @@ export function createBrowserFrameMotionCapture({surface}){
    }
   }
   const anchor={x:(bounds.field0+bounds.field8)>>1,y:bounds.fieldc},previous=anchors.get(actor);anchors.set(actor,anchor);
-  if(!any)return;
+  if(!any){layerOf.delete(actor);return;}
   const dx=previous?previous.x-anchor.x:0,dy=previous?previous.y-anchor.y:0;
   const color=new Uint8Array(width*height*3);
   for(let y=0;y<height;y++){const at=row(info,p.top+y)+p.left*3;color.set(pixels.subarray(at,at+width*3),y*width*3);}
-  state.layers.push({z,left:p.left,top:p.top,width,height,mask,color,under:p.copy,dx,dy,moving:(dx!==0||dy!==0)&&Math.abs(dx)<=MAX_STEP&&Math.abs(dy)<=MAX_STEP});
+  const layer={z,left:p.left,top:p.top,width,height,mask,color,under:p.copy,dx,dy,moving:(dx!==0||dy!==0)&&Math.abs(dx)<=MAX_STEP&&Math.abs(dy)<=MAX_STEP,taken:0};
+  state.layers.push(layer);layerOf.set(actor,layer);
  }
  // Records the back surface and offset each display shows (from its blits).
  function display(canvas,blit){if(blit)blits.set(canvas,{source:blit.source,dx:blit.x-blit.sourceX,dy:blit.y-blit.sourceY});}
@@ -75,7 +76,7 @@ export function createBrowserFrameMotionCapture({surface}){
  // overlap them do not slide.
  function take(canvas,exclude=[]){
   const blit=blits.get(canvas),state=blit&&surfaces.get(blit.source);if(!state)return null;
-  const frame=state.layers,map=state.owner,handle=blit.source;state.layers=[];state.depth=0;
+  const frame=state.layers,map=state.owner,handle=blit.source;state.layers=[];state.depth=0;taken++;
   const near=l=>exclude.some(r=>l.left+blit.dx<r.x+r.width&&l.left+l.width+blit.dx>r.x&&l.top+blit.dy<r.y+r.height&&l.top+l.height+blit.dy>r.y);
   for(const l of frame)if(l.moving&&near(l))l.moving=false;
   const moving=frame.filter(l=>l.moving);if(!moving.length){map.fill(0);return null;}
@@ -84,6 +85,7 @@ export function createBrowserFrameMotionCapture({surface}){
   for(const l of moving){x0=Math.min(x0,l.left,l.left+l.dx);y0=Math.min(y0,l.top,l.top+l.dy);x1=Math.max(x1,l.left+l.width,l.left+l.width+l.dx);y1=Math.max(y1,l.top+l.height,l.top+l.height+l.dy);}
   x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(info.width,x1);y1=Math.min(info.height,y1);
   if(x0>=x1||y0>=y1){map.fill(0);return null;}
+  for(const l of moving)l.taken=taken;
   const width=x1-x0,height=y1-y0,patchOwner=new Uint16Array(width*height);
   for(let y=0;y<height;y++)patchOwner.set(map.subarray((y0+y)*info.width+x0,(y0+y)*info.width+x1),y*width);
   map.fill(0);
@@ -93,7 +95,9 @@ export function createBrowserFrameMotionCapture({surface}){
  }
  // Display offset (display - bitmap) and source bitmap of a display's blits.
  const offset=canvas=>blits.get(canvas)??null;
- return {before,after,display,take,offset,setActive(on){active=Boolean(on);if(!active){pending=null;for(const state of surfaces.values()){state.layers=[];state.depth=0;}}}};
+ // The slide of an actor's layer in the motion the last take returned, or null (it snaps or stays).
+ const slide=actor=>{const l=layerOf.get(actor);return l&&l.taken===taken&&l.moving?{dx:l.dx,dy:l.dy}:null;};
+ return {before,after,display,take,offset,slide,setActive(on){active=Boolean(on);if(!active){pending=null;for(const state of surfaces.values()){state.layers=[];state.depth=0;}}}};
 }
 
 // Compositor state for one visible canvas. base: RGBA of the patch in frame N.

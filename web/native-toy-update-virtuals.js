@@ -37,7 +37,7 @@ import {createNativeCircusCannon,NATIVE_CIRCUS_CANNON_SLOTS} from './native-circ
 import {createNativeConfettiBall,NATIVE_CONFETTI_BALL_SLOTS} from './native-confetti-ball.js';
 import {createNativeSpriteStool,NATIVE_STOOL_SLOTS} from './native-sprite-stool.js';
 import {createNativeActorRemoval} from './native-actor-removal.js';
-import {isNativeFrameRectangleTable} from './native-frame-point-virtuals.js';
+import {isNativeFrameRectangleTable,createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 import {createNativeCoal,isNativeCoalTable} from './native-coal.js';
 import {createNativeCoalBag,isNativeCoalBagTable,NATIVE_COAL_BAG_SLOTS} from './native-coal-bag.js';
 import {createNativeSled,NATIVE_SLED_SLOTS} from './native-sled.js';
@@ -316,6 +316,8 @@ export function createNativeToyUpdateVirtuals(world){
    if(slot===0x19c&&['star','yarn','chew','plush','crab','bttl','fthr','fbug'].includes(nativeAdoptionBallKind(table)))return createNativeToyPickup(world,virtual).release(actor,...args); //release4ebb50; Toss and Beach Ball override it
    if(slot===0x1f8)return createNativeToySceneMembership(world).refresh(actor);
   }
+  // Every scene prop class keeps XSprite::GetDrawPoint 48d490 at +34; a drop candidate asks it of a released clock hand.
+  if(slot===0x34&&nativeKitchenPropKind(table)){const p=createNativeFramePointVirtuals(world).invoke(actor,table,slot);args[0].field0=p.x;args[0].field4=p.y;return args[0];}
   if(world.invokeUnknownNativeToyUpdateVirtual===undefined)throw Error(`Native toy update requires invokeUnknownNativeToyUpdateVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)}).`);
   return call('invokeUnknownNativeToyUpdateVirtual',actor,table,slot,...args);
  }

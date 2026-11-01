@@ -100,7 +100,9 @@ export function createNativeMrBonez(world){
   try{list.field0=allocate(0);allocated=true;
    output.constructPredicate(predicate,0);predicate.field0=NATIVE_PET_SCENE_PREDICATE;constructed=true;createNativeSceneCandidateQuery(world).query(world.global66a820,list,predicate,0);constructed=false;output.destroyPredicate(predicate);for(const o of[at,at+4,at+8])f.v.pointers.delete(o);body(list,f);free();
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(constructed)output.destroyPredicate(predicate);if(allocated)free();}throw e;}});}
- function bump(f,list,offset){const p=f.h.readPointer(list.field0,0),info=p.execution.field4b64,b=nativeRuntimeMemoryFor(info).bytes(info,offset,4),d=new DataView(b.buffer,b.byteOffset,4);d.setInt32(0,(d.getInt32(0,true)+1)|0,true);}
+ // Port addition, not in the original: 58e4b0 and 58e600 count the first listed pet only; every pet
+ // in the room is counted (with one pet this is the original's single count).
+ function bump(f,list,offset){for(let i=0;i<list.field4;i++){const p=f.h.readPointer(list.field0,i*4),info=p.execution.field4b64,b=nativeRuntimeMemoryFor(info).bytes(info,offset,4),d=new DataView(b.buffer,b.byteOffset,4);d.setInt32(0,(d.getInt32(0,true)+1)|0,true);}}
  // Petz5Filmstrip::PushGroup4351a0 without a reset: queued after his current group.
  const asleep=s=>playback.selectNamed(s.field42bc.execution.field3c24,'MrBonesFallAsleepanim');
  // States (+2d8 + 4*state).
@@ -123,11 +125,17 @@ export function createNativeMrBonez(world){
    else{lit.execution.flag3c64=1;s.flag4282=0;}
    v(lit,0x48,v(lit,0x28),1);});
   case 3:return pets(actor,0x88,0x10,(list,f)=>{ //58e000: the one pet's point on a tile enters its colour
-   if(list.field4!==1){asleep(s);s.field3c6c=9;return;}
-   const pet=f.h.readPointer(list.field0,0),point=createNativeFramePointVirtuals(world).invoke(pet,pet.execution.field0,0x34);let found=-1;
-   for(let i=0;i<6;i++){const r=tile(s,i).execution;if(point.x>=r.field3c68&&point.x<r.field3c70&&point.y>=r.field3c6c&&point.y<r.field3c74){found=i;break;}}
-   if(found<0)return;const colour=tile(s,found).execution.field3c60;if(colour===6)return;
-   if(s.field429c!==0&&at(s,0x4298,s.field429c-1)===colour)return;
+   // Port addition, not in the original: 58e000 needs exactly one pet, and a second one makes Mr Bonez
+   // fall asleep with nothing counted. Only an empty room does so here; with several pets each listed
+   // pet's centre is tried in turn and the first one on a tile it may enter enters that colour.
+   if(list.field4===0){asleep(s);s.field3c6c=9;return;}
+   let colour=-1;
+   for(let p=0;p<list.field4&&colour<0;p++){
+    const pet=f.h.readPointer(list.field0,p*4),point=createNativeFramePointVirtuals(world).invoke(pet,pet.execution.field0,0x34);let found=-1;
+    for(let i=0;i<6;i++){const r=tile(s,i).execution;if(point.x>=r.field3c68&&point.x<r.field3c70&&point.y>=r.field3c6c&&point.y<r.field3c74){found=i;break;}}
+    if(found<0)continue;const entered=tile(s,found).execution.field3c60;if(entered===6)continue;
+    if(s.field429c!==0&&at(s,0x4298,s.field429c-1)===entered)continue;colour=entered;}
+   if(colour<0)return;
    // Each colour's 20-byte sound result has its own slot; the first reuses the retired predicate's bytes.
    v(actor,0x2a4,createNativeHeapRecordViews(f.h,f.raw).record([0x10,0x24,0x60,0x38,0x4c,0x74][colour],20),NATIVE_MR_BONEZ_TILE_SOUNDS[colour],0,100,0,0);
    push(s,0x4298,colour);

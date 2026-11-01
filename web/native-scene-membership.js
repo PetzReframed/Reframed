@@ -457,6 +457,20 @@ export function createNativeSceneMembership(world) {
     }
     return (signed(vector.field4) - before) | 0;
   }
+  // enumerate's order without its vector (port addition, Fast weather): a
+  // parked weather particle is available and has no child Host.
+  function walk(scene, list, dormancy) {
+    object(scene, "enumerated Host");
+    if (signed(scene.field114) === 0) return;
+    for (let i = 0; i < signed(scene.field114); i++) {
+      const child = at(scene.field110, i);
+      if (nil(child)) continue;
+      if (dormancy.parked(child)) { list.push(child); continue; }
+      if (!unavailable(child)) list.push(child);
+      const nested = object(state(at(scene.field110, i)).field3430, "constructed nested Host");
+      if (byte(nested.flag8) !== 0) walk(nested, list, dormancy);
+    }
+  }
   function collectSnapshot(scene, vector) {
     const temporary = { field0: null, field4: 0, field8: 0 };
     temporary.field0 = allocate(0);
@@ -487,8 +501,18 @@ export function createNativeSceneMembership(world) {
       // 4cda68 reads GLOBAL66a820 after allocation, not the captured argument.
       const global = object(world?.global66a810, "global66a810");
       const current = object(global.field4, "global current scene reference").fieldc;
-      collectSnapshot(current, output);
-      for (let i = 0; i < signed(output.field4); i++) state(at(output.field0, i)).field3b94 = i;
+      // Port addition (Fast weather): with parked weather particles the snapshot
+      // is the same walk into a plain list (no snapshot vectors), and a parked
+      // particle's ordinal is stored when it changes.
+      const dormancy = world?.nativeWeatherDormancy;
+      if (dormancy !== undefined && dormancy.count !== 0) {
+        const list = [];
+        walk(current, list, dormancy);
+        for (let i = 0; i < list.length; i++) { const actor = list[i]; if (dormancy.parked(actor)) dormancy.ordinal(actor, i); else state(actor).field3b94 = i; }
+      } else {
+        collectSnapshot(current, output);
+        for (let i = 0; i < signed(output.field4); i++) state(at(output.field0, i)).field3b94 = i;
+      }
     } catch (error) {
       if (nativeError(error)) release(output.field0);
       throw error;

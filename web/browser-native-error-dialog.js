@@ -1,11 +1,12 @@
 import {createNativeErrorMessage} from './native-error-message.js';
-import {installClassicDialogStyle,classicMessageIcon} from './browser-classic-dialog-style.js';
+import {installClassicDialogStyle,classicMessageIcon,browserCaptionMove} from './browser-classic-dialog-style.js';
 // Win32 MB_RETRYCANCEL, MB_OK and MB_YESNO use an owned DOM modal. The native save
 // continuation resumes only after an explicit user choice, including Escape.
 // It is drawn as a classic message box: caption with a close button (disabled
 // for MB_YESNO, else the same as Cancel or OK), the MB_ICONMASK icon, the text
 // and 75x23 buttons; the default border follows the focused button.
-export function createBrowserNativeErrorDialog({world,container=globalThis.document?.body}){
+// The caption moves the box inside area, the game area (browserCaptionMove).
+export function createBrowserNativeErrorDialog({world,container=globalThis.document?.body,area=container}){
  const doc=container?.ownerDocument;if(!doc)throw Error('Native error dialog requires DOM owner.');
  let active=null;
  const decode=b=>new TextDecoder('windows-1252').decode(b.subarray(0,b.indexOf(0)));
@@ -15,7 +16,7 @@ export function createBrowserNativeErrorDialog({world,container=globalThis.docum
   const previous=doc.activeElement,dialog=doc.createElement('dialog'),title=doc.createElement('h2'),close=doc.createElement('button'),content=doc.createElement('div'),body=doc.createElement('p'),buttons=doc.createElement('div'),retry=doc.createElement('button'),cancel=doc.createElement('button'),icon=classicMessageIcon(intent.flags);
   const titleId='native-error-title',bodyId='native-error-detail';title.id=titleId;body.id=bodyId;title.textContent=decode(intent.title);body.textContent=decode(intent.message);dialog.setAttribute('aria-labelledby',titleId);dialog.setAttribute('aria-describedby',bodyId);dialog.setAttribute('role','alertdialog');
   dialog.className='nd-window nd-frame3';title.className='nd-caption nd-has-close';title.style.position='relative';close.type='button';close.className='nd-close';close.tabIndex=-1;close.disabled=yesNo;close.setAttribute('aria-hidden','true');title.appendChild(close);content.className='nd-msg-body';body.className='nd-msg-text';if(icon){const picture=doc.createElement('div');picture.className=icon;content.appendChild(picture);}content.appendChild(body);buttons.className='nd-msg-buttons';
-  retry.type=cancel.type='button';retry.className='nd-push nd-default';cancel.className='nd-push';retry.textContent=yesNo?'Yes':retryCancel?'Retry':'OK';cancel.textContent=yesNo?'No':'Cancel';buttons.append(retry);if(retryCancel||yesNo)buttons.append(cancel);buttons.addEventListener('focusin',event=>{for(const b of [retry,cancel])b.classList.toggle('nd-default',b===event.target);});installClassicDialogStyle(doc);dialog.append(title,content,buttons);container.appendChild(dialog);
+  retry.type=cancel.type='button';retry.className='nd-push nd-default';cancel.className='nd-push';retry.textContent=yesNo?'Yes':retryCancel?'Retry':'OK';cancel.textContent=yesNo?'No':'Cancel';buttons.append(retry);if(retryCancel||yesNo)buttons.append(cancel);buttons.addEventListener('focusin',event=>{for(const b of [retry,cancel])b.classList.toggle('nd-default',b===event.target);});installClassicDialogStyle(doc);dialog.append(title,content,buttons);browserCaptionMove(title,dialog,{area:()=>area,buttons:[close]});container.appendChild(dialog);
   return new Promise((resolve,reject)=>{active=dialog;const finish=result=>{if(active!==dialog)return;active=null;dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();resolve(result);};retry.addEventListener('click',()=>finish(accept));cancel.addEventListener('click',()=>finish(dismiss));close.addEventListener('click',()=>{if(!yesNo)finish(dismiss);});dialog.addEventListener('cancel',event=>{event.preventDefault();if(!yesNo)finish(dismiss);});dialog.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target!==cancel){event.preventDefault();finish(accept);}});try{dialog.showModal();retry.focus();}catch(error){active=null;dialog.remove();reject(error);}});
  }
  async function resolveRetry(intent){

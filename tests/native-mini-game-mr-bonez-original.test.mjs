@@ -65,11 +65,5 @@ test('a player who steps on a colour that was not shown loses the round: played 
  assert.ok(f.sounds.includes(0x28));assert.equal(f.sleeping.length,1);
  context.diagnostic(JSON.stringify({...result,sounds:f.sounds}));f.cleanup();
 });
-test('a second pet arriving while the colours are entered sends Mr Bonez back to sleep: no prize, nothing counted',{skip:!process.env.PETZ_GAME_DIR},()=>{
- const f=createOriginalMrBonezFixture(3),game=f.start(),s=game.execution,rows=f.world.allocateNativePetConstruction(8);f.heap.writePointer(rows,0,f.pet);f.heap.writePointer(rows,4,f.pet);const single=f.world.global66a820.field110;let arrived=false;
- const result=play(f,game,{extraPet:()=>{if(s.field4288!==1)return false;f.world.global66a820={field110:rows,field114:2};arrived=true;return true;}});
- assert.ok(arrived);assert.ok(result.states.includes(9));assert.ok(!result.states.includes(6)&&!result.states.includes(7));
- assert.equal(f.controller.field4,null);assert.deepEqual(f.prizes,[]);assert.deepEqual(f.statistics(),{wins:0,played:0,scarabWins:0,scarabPlayed:0});assert.equal(f.sleeping.length,1);
- assert.ok(!f.sounds.includes(0x18)&&!f.sounds.includes(0x28));
- f.world.global66a820={field110:single,field114:1};f.world.freeNativePetConstruction(rows);f.cleanup();
-});
+// A second pet arriving while the colours are entered (58e000) no longer sends Mr Bonez to sleep: a
+// port addition, tested with several pets in native-mini-game-multi-pet.test.mjs.

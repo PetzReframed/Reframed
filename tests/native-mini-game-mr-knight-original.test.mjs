@@ -62,14 +62,8 @@ test('a press while the knight reveals his hand replaces the choice that state 4
  assert.deepEqual([s.field42c8,s.field42b8,s.field42bc,s.field42cc],[1,1,0,1]); // the switched press won the round
  f.cleanup();
 });
-test('a second pet arriving while the knight waits for a choice ends the game as the knight\'s win: played counted, no prize',{skip:!process.env.PETZ_GAME_DIR},()=>{
- const f=createOriginalMrKnightFixture(3),game=f.start(),s=game.execution,rows=f.world.allocateNativePetConstruction(8);f.heap.writePointer(rows,0,f.pet);f.heap.writePointer(rows,4,f.pet);const single=f.world.global66a820.field110;let arrived=false;
- // No press: the second pet comes while the hand loops in the first round.
- while(f.controller.field4===game&&f.updates<2000)f.tick(game,()=>{if(!arrived&&s.field3c6c===3){f.world.global66a820={field110:rows,field114:2};arrived=true;}});
- assert.ok(arrived);assert.equal(f.controller.field4,null);assert.deepEqual(f.prizes,[]);assert.deepEqual(f.statistics(),{wins:0,played:1,bonezWins:0,scarabWins:0});
- assert.ok(!f.sounds.includes(0x28)&&!f.sounds.includes(0x10));assert.equal(f.sleeping.length,1);
- f.world.global66a820={field110:single,field114:1};f.world.freeNativePetConstruction(rows);f.cleanup();
-});
+// A second pet arriving while the knight waits for a choice (58f310) no longer makes him win: a port
+// addition, tested with several pets in native-mini-game-multi-pet.test.mjs.
 test('the pet leaving the scene mid-game ends it the same way with nothing counted',{skip:!process.env.PETZ_GAME_DIR},()=>{
  const f=createOriginalMrKnightFixture(3),game=f.start(),s=game.execution,single=f.world.global66a820.field110;let left=false;
  while(f.controller.field4===game&&f.updates<2000)f.tick(game,()=>{if(!left&&s.field3c6c===3&&s.field42c8===0&&s.field42c0===SCISSORS){f.world.global66a820={field110:single,field114:0};left=true;}if(s.field3c6c===3&&!left)f.press(game,ROCK);});

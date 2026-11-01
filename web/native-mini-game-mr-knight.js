@@ -80,7 +80,9 @@ export function createNativeMrKnight(world){
   try{list.field0=allocate(0);allocated=true;
    output.constructPredicate(predicate,0);predicate.field0=NATIVE_PET_SCENE_PREDICATE;constructed=true;createNativeSceneCandidateQuery(world).query(world.global66a820,list,predicate,0);constructed=false;output.destroyPredicate(predicate);for(const o of[0xc,0x10,0x14])f.v.pointers.delete(o);body(list,f);free();
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(constructed)output.destroyPredicate(predicate);if(allocated)free();}throw e;}});}
- function bump(f,list,offset){const p=f.h.readPointer(list.field0,0),info=p.execution.field4b64,b=nativeRuntimeMemoryFor(info).bytes(info,offset,4),d=new DataView(b.buffer,b.byteOffset,4);d.setInt32(0,(d.getInt32(0,true)+1)|0,true);}
+ // Port addition, not in the original: 58f680 and 58f7f0 count the first listed pet only; every pet
+ // in the room is counted (with one pet this is the original's single count).
+ function bump(f,list,offset){for(let i=0;i<list.field4;i++){const p=f.h.readPointer(list.field0,i*4),info=p.execution.field4b64,b=nativeRuntimeMemoryFor(info).bytes(info,offset,4),d=new DataView(b.buffer,b.byteOffset,4);d.setInt32(0,(d.getInt32(0,true)+1)|0,true);}}
  // The game's arm and head rectangles dirtied, both hidden, and the whole knight's ending (58f680/58f7f0).
  function finish(s,group){for(const part of[s.field4280,s.field4284])v(part,0x48,v(part,0x28),1);v(s.field4280,0x2d8,0);v(s.field4284,0x2d8,0);children.play(s.field42b0,group);}
  // States (+2d8 + 4*state).
@@ -91,7 +93,9 @@ export function createNativeMrKnight(world){
   case 2: //58f230 (it copies the head's group name into an unused local): once the arm is idle, the hand loop and the knight's choice
    if(!idle(s.field4280))return;children.play(s.field4280,0);s.field3c6c=3;{const r=(random()>>2)%300;s.field42c0=r<100?1:r<200?2:3;}s.flag42b4=0;return;
   case 3:return pets(actor,list=>{ //58f310: exactly one pet, else the knight wins; the player's choice reveals the knight's
-   if(list.field4!==1){s.field3c6c=6;return;}
+   // Port addition, not in the original: 58f310 makes the knight win when the room no longer holds
+   // exactly one pet; only an empty room does so here, so another pet coming in no longer ends it.
+   if(list.field4===0){s.field3c6c=6;return;}
    if(!(s.flag42b4&255)){if(idle(s.field4280))children.play(s.field4280,0);if(!(s.flag42b4&255))return;}
    if(!idle(s.field4280))return;s.field3c6c=4;const group=NATIVE_MR_KNIGHT_REVEAL[s.field42c0];if(group!==undefined)children.play(s.field4280,group);});
   case 4:{ //58f4a0: once the reveal has played, a tie replays; otherwise the round is marked; two wins end the game

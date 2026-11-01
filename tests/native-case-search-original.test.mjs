@@ -3,7 +3,7 @@ import {spawnSync} from 'node:child_process';import {existsSync,readFileSync} fr
 import {createAdoptionAudioFixture,createAdoptionTestAudioContext} from './native-adoption-audio-fixture.js';
 import {fixturePetPath,fixturePetBytes,fixturePetSavedStat} from './native-fixture-pets.js';
 import {runNativeSavedPetWorldFixture} from './native-saved-pet-world-fixture.js';
-import {createNativeCaseSearch} from '../web/browser-case-search.js';
+import {createNativeCaseSearch,createBrowserCaseSearch} from '../web/browser-case-search.js';
 import {createBrowserCheatInventory} from '../web/browser-cheat-inventory.js';
 import {createNativeCasePhases} from '../web/native-case-phases.js';
 import {createNativeCaseDrawing} from '../web/native-case-drawing.js';
@@ -78,7 +78,7 @@ function caseHarness({world,heap}){
 test('Case search: an empty search draws, presses and scrolls exactly as no search, and text filters only the view',context=>savedFamilyRoom(context,async live=>{
  const {world}=live,c=caseHarness(live),{s}=c;
  assert.equal(s.field3c60,1,'the saved world has the inventory open');
- const shown=[];const search=createNativeCaseSearch(world,{show:()=>shown.push('show'),hide:()=>shown.push('hide'),place:(...a)=>shown.push(a)});
+ const shown=[];const search=createNativeCaseSearch(world,{show:()=>shown.push('show'),hide:()=>shown.push('hide'),place:(...a)=>shown.push(a.slice(0,5))});
  const before=c.state(),stored=c.listSize(),{start,end}=c.track(),points=[start+1,(start+end)>>1,end-1,start,end];
  assert.ok(before.range>=3,`several scroll rows (${before.range})`);
 
@@ -90,7 +90,7 @@ test('Case search: an empty search draws, presses and scrolls exactly as no sear
  delete world.nativeCaseSearch;const plain=run();
  world.nativeCaseSearch=search;search.input(c.actor,c.live);const empty=run();
  assert.deepEqual(empty,plain,'an empty search is the unfiltered path');
- assert.deepEqual(shown,['show',[s.field3de8,s.field3dec,s.field3df0]],'the button shows with the open Case, placed by its grid');
+ assert.deepEqual(shown,['show',[s.field3de8,s.field3dec,s.field3df0,s.field144,s.field14c]],'the button shows with the open Case, placed by its drawn grid and bounds once');
  assert.equal(plain.draw.filter(p=>p.cell).length,s.field3e10);assert.ok(plain.press.every(l=>l.length===1));
 
  // 2. Text: only rows whose name contains it (ignoring case), in Case order.
@@ -124,7 +124,7 @@ test('Case search: an empty search draws, presses and scrolls exactly as no sear
  // 4. Closing clears it; reopening is unfiltered with the Case's own scroll state.
  s.field3c60=0;search.input(c.actor,c.live);assert.equal(search.text(),'');assert.equal(shown.at(-1),'hide');
  search.setText(needle);search.input(c.actor,c.live);assert.equal(search.text(),'','text typed while closed is dropped');
- s.field3c60=1;search.input(c.actor,c.live);assert.equal(search.view(c.actor),null);assert.equal(shown.at(-2),'show');
+ s.field3c60=1;search.input(c.actor,c.live);assert.equal(search.view(c.actor),null);assert.equal(shown.at(-1),'show');
  c.restore(before);const again=run();
  assert.deepEqual(again.press,plain.press);assert.deepEqual(again.scroll,plain.scroll);assert.deepEqual(again.wheel,plain.wheel);
  assert.deepEqual(again.draw.filter(p=>p.cell),plain.draw.filter(p=>p.cell));
@@ -141,3 +141,41 @@ test('Case search: an empty search draws, presses and scrolls exactly as no sear
  delete world.nativeCaseSearch;c.release();
  context.diagnostic(`rows ${s.field3dcc}, '${needle}' matches ${expected.length}, filtered range ${view.range}`);
 }));
+
+// Owner choice (2026-11-01): case.search disabled behaves as hidden: no button, no field, no search view.
+test('a hidden or disabled case.search creates no Case search', ()=>{
+ const client=()=>{throw Error('no element is built before the Case opens');};
+ for(const uiConfiguration of [{hidden:['case.search']},{disabled:['case.search']},{disabled:['case']}]){const world={};
+  assert.equal(createBrowserCaseSearch(world,{uiConfiguration,client}),null,JSON.stringify(uiConfiguration));assert.equal(world.nativeCaseSearch,undefined);}
+ const world={},search=createBrowserCaseSearch(world,{uiConfiguration:{},client});assert.equal(world.nativeCaseSearch,search);assert.equal(typeof search.view,'function');
+});
+
+// Owner report (2026-11-01): the search exists only while an open Case runs input. A world update
+// with no Case input (the Case is gone) or a scene change closes it; Case drawing places it.
+test('Case search closes when no open Case ran input in a world update, and follows the drawn Case',()=>{
+ const calls=[],search=createNativeCaseSearch({},{show:()=>calls.push('show'),hide:()=>calls.push('hide'),place:(...a)=>calls.push(a.slice(0,5))});
+ const s={field3c60:1,field3de8:100,field3dec:200,field3df0:300,field144:150,field14c:400},actor={execution:s},live=()=>{};
+ search.drawn(actor);assert.deepEqual(calls,[],'a closed search is not placed');
+ search.input(actor,live);search.drawn(actor);search.drawn(actor);search.endUpdate();
+ assert.deepEqual(calls,['show',[100,200,300,150,400]],'placed once per change');
+ s.field3de8+=7;s.field144-=2;search.drawn(actor);assert.deepEqual(calls.at(-1),[107,200,300,148,400]);
+ search.setText('ball');search.endUpdate();assert.equal(calls.at(-1),'hide','an update without Case input closes it');
+ search.endUpdate();assert.equal(calls.filter(c=>c==='hide').length,1);
+ search.input(actor,live);search.drawn(actor);assert.deepEqual(calls.slice(-2),['show',[107,200,300,148,400]],'an open Case shows it again');
+ assert.equal(search.text(),'','text typed before it closed is dropped');
+ search.close();search.close();assert.equal(calls.filter(c=>c==='hide').length,2,'a scene change closes it once');
+});
+
+// The field sits just above the Case bounds (handle included), or below them near the top of the game area.
+test('the Case search field is placed above the Case, or below it at the top of the client',()=>{
+ const element=()=>({style:{},dataset:{},hidden:false,setAttribute(){},appendChild(){},addEventListener(){},focus(){}});
+ const host={...element(),ownerDocument:{createElement:element}},records=[],world={};
+ const search=createBrowserCaseSearch(world,{uiConfiguration:{},client:()=>host,overlay:r=>records.push(r)});
+ const s={field3c60:1,field3de8:100,field3dec:200,field3df0:300,field144:150,field14c:400},actor={execution:s};
+ search.input(actor,()=>{});assert.equal(records.length,0,'nothing is shown before the Case is drawn');
+ search.drawn(actor);let r=records.at(-1);
+ assert.deepEqual([r.x,r.y,r.hidden,r.actor,r.styles.map(([,k,v])=>[k,v])],[98,195,false,actor,[['width','199px'],['left','206px'],['top','-70px']]],'shelf-wide, 2 pixels above the bounds: 150 - 23 - 2 = 125 = 195 - 70');
+ s.field144=20;s.field3dec=70;search.drawn(actor);r=records.at(-1);
+ assert.deepEqual([r.y,r.styles.map(([,k,v])=>[k,v])],[65,[['top','337px']]],'no room above: 2 pixels below the bounds (402 = 65 + 337)');
+ s.field3c60=0;search.input(actor,()=>{});r=records.at(-1);assert.deepEqual([r.hidden,r.seq],[true,3]);
+});

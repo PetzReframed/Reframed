@@ -71,18 +71,25 @@ export function createNativeSceneCandidateQuery(world){
   }
   return call('invokeNativeSceneCandidateActorVirtual',actor,table,slot);
  }
+ // Port addition (Fast weather): a parked weather particle answers +68 from its
+ // byte +1c8 and 0 to the pet, kind, character and basket tests (its cached
+ // class), read without its record (native-weather-dormancy.js).
  function predicate(filter,actor){
   const table=filter.field0;
   if(![0x5a76e0,0x5a799c,0x5b1538,0x5b63e4].includes(table?.address))return call('invokeNativeSceneCandidatePredicate',filter,table,0xc,actor);
-  if(nil(actor)||(Number(actorVirtual(actor,0x68))&255))return null;
+  const dormancy=world.nativeWeatherDormancy,parked=dormancy!==undefined&&dormancy.parked(actor);
+  if(parked){if(dormancy.unavailable(actor))return null;}
+  else if(nil(actor)||(Number(actorVirtual(actor,0x68))&255))return null;
   //predicate table is reloaded AFTER the actor unavailable callback.
   const heap=nativeRuntimeMemoryFor(filter),raw=heap?.bytes(filter);
   const mode=raw?nativeByteDataView(raw).getInt32(12,true):signed(filter.fieldc);
   const invert=mode===2,next=filter.field0;
-  const result=next?.address===0x5a76e0?actorVirtual(actor,0x10):next?.address===0x5a799c?actorVirtual(actor,0x1c):next?.address===0x5b1538?actorVirtual(actor,0xc):next?.address===0x5b63e4?actorVirtual(actor,0x240):call('invokeNativeSceneCandidatePredicate',filter,next,0x14,actor,0);
+  const result=parked&&[0x5a76e0,0x5a799c,0x5b1538,0x5b63e4].includes(next?.address)?0:next?.address===0x5a76e0?actorVirtual(actor,0x10):next?.address===0x5a799c?actorVirtual(actor,0x1c):next?.address===0x5b1538?actorVirtual(actor,0xc):next?.address===0x5b63e4?actorVirtual(actor,0x240):call('invokeNativeSceneCandidatePredicate',filter,next,0x14,actor,0);
   return ((Number(result)&255)!==0)===!invert?actor:null;
  }
- function enumerate(scene,vector,filter,flags){
+ //skip (port addition, Fast weather): a flat walk leaves out the children it
+ //names, for a caller to which they are known to make no difference.
+ function enumerate(scene,vector,filter,flags,skip=null){
   if(flags&16){flags^=16;vector.field4=0;}
   const before=signed(vector.field4),sceneCount=signed(scene.field114);
   if(sceneCount===0)return 0;
@@ -101,20 +108,21 @@ export function createNativeSceneCandidateQuery(world){
   const retainNull=!recursive&&Boolean(scene.flag109)&&Boolean(flags&1);
   for(let i=single<0?0:single;i<signed(scene.field114)||single>=0;i++){
    const child=at(scene.field110,i);if(recursive&&nil(child)){if(single>=0)break;continue;}
+   if(typeof skip==="function"&&single<0&&!retainNull&&skip(child))continue;
    const found=predicate(filter,child);
    if(retainNull)append(vector,()=>found);
    else if(!nil(found)){const source=scene.field110;append(vector,()=>at(source,i));}
-   if(recursive){const current=at(scene.field110,i),nested=current.execution.field3430;if(nested.flag8)enumerate(nested,vector,filter,flags);}
+   if(recursive){const current=at(scene.field110,i),nested=current.execution.field3430;if(nested.flag8)enumerate(nested,vector,filter,flags,skip);}
    if(single>=0)break;
   }
   return (signed(vector.field4)-before)|0;
  }
- function query(scene,output,filter,flags=0){
+ function query(scene,output,filter,flags=0,skip=null){
   const temporary={field0:allocate(0),field4:0,field8:0};flags=signed(flags);
   if(flags&16){flags^=16;output.field4=0;}const before=signed(output.field4);
   let result;
   try{
-   enumerate(scene,temporary,filter,flags);
+   enumerate(scene,temporary,filter,flags,skip);
    if(temporary.field4!==0){const capacity=Math.max((output.field4*2)|0,(output.field4+temporary.field4)|0);if(capacity>output.field8)reserve(output,capacity);
     for(let i=0;i<temporary.field4;i++){const actor=at(temporary.field0,i);append(output,()=>actor);}}
    result=(signed(output.field4)-before)|0;

@@ -82,13 +82,16 @@ export function createNativeWorldSceneOrder(world) {
   function pureOrder(vector, force) {
     const count = vector.field4;
     if (count < 2 || !['number','boolean'].includes(typeof force) || world.invokeNativeWorldSceneOrderVirtual !== undefined) return false;
-    const rows = [];
+    const rows = [], dormancy = world.nativeWeatherDormancy;
     //420c10 returns member+140;4a9980 returns zero without an Area call for
     //modes other than0/3. With direct native scalar fields these comparisons
     //have no writes/callbacks. Unknown receivers and custom aliases stay live.
     try {
       for (let i = 0; i < count; i++) {
-        const actor = at(vector.field0, i), s = nativeActorStorageExecution(actor);
+        const actor = at(vector.field0, i), row = dormancy?.row(actor);
+        // Port addition (Fast weather): a parked weather particle's fields are fixed.
+        if (row !== undefined) { rows.push(row); continue; }
+        const s = nativeActorStorageExecution(actor);
         if (!s || !nativeHeapRecordHasDirectFields(s, ['field0']) ||
             !nativeHeapRecordHasDirectFields(s, ['field140','field144','field148','field14c','field3b6c','flag3b78','field3c10'], true)) return false;
         const table = s.field0;
@@ -157,18 +160,25 @@ export function createNativeWorldSceneOrder(world) {
           }
         }
         let marked = 0;
+        // Port addition (Fast weather): a parked weather particle has no
+        // relative-order target (+3b88) or mark (+3b90), no child Host to sort
+        // and a clear +3b78; only its index +3b74 is stored, when it changes.
+        const dormancy = world.nativeWeatherDormancy;
         for (let i = 0; i < vector.field4; i++) {
+          if (dormancy !== undefined && dormancy.parked(at(vector.field0, i))) continue;
           const actor = at(vector.field0, i), target = state(actor).field3b88;
           if (!nil(target) && state(target).field3b64 === scene) { state(actor).flag3b90 = 1; marked++; }
         }
         let processed = 0;
         for (let i = 0; i < vector.field4 && processed <= marked; i++) {
+          if (dormancy !== undefined && dormancy.parked(at(vector.field0, i))) continue;
           const s = state(at(vector.field0, i));
           if (s.flag3b90) { s.flag3b90 = 0; relative(vector, i); i = 0; processed++; }
         }
         let count = 0;
         for (; count < vector.field4; count++) {
           put(scene.field110, count, at(vector.field0, count));
+          if (dormancy !== undefined && dormancy.parked(at(scene.field110, count))) { dormancy.place(at(scene.field110, count), count); continue; }
           sort(state(at(scene.field110, count)).field3430, 0);
           state(at(scene.field110, count)).field3b74 = count;
           state(at(scene.field110, count)).flag3b78 = 0;

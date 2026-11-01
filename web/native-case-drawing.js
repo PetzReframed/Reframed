@@ -34,7 +34,8 @@ export function createNativeCaseDrawing(world){
   try{
    v.pointers.add(0x4c);const unused=v.record(0x4c,12);unused.field4=0;unused.field8=0;
    allocation=call('allocateNativePetConstruction',1);if(nil(allocation)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Case drawing allocation failed'),{nativeCode:e.code});}heap.bytes(allocation).fill(0);heap.writePointer(raw,0x40,allocation);unused.field0=allocation;ready=true;
-   const view=world.nativeCaseSearch?world.nativeCaseSearch.view(actor):null; //port addition: Case search's filtered rows, scroll row and knob (browser-case-search.js)
+   const search=world.nativeCaseSearch,view=search?search.view(actor):null; //port addition: Case search's filtered rows, scroll row and knob (browser-case-search.js)
+   if(search)search.drawn(actor); //port addition: the Case search's placement follows this drawing (browser-case-search.js)
    let film=s.field3c24;if(!nil(film))paint(film,film.field112,bounds,clip);
    for(index.field0=0;index.field0<10;index.field0=(index.field0+1)|0){let i=index.field0;if(s[`flag${(0x3e30+i).toString(16)}`]!==1)continue;const button=at(0x3c74+i*16);
     if(i===0||i===1){
