@@ -5,7 +5,7 @@ import {nativeUnixTime} from './browser-system-time.js';
 import {loadNativeApplicationPayload} from './native-application-loader.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserRateOverlaySetting,createBrowserRateOverlay} from './browser-rate-overlay.js';
-import {BROWSER_FPS_OVERLAY_CONTROL,createBrowserVoiceFeedbackSetting,browserVoiceFeedbackHidden,createBrowserWeatherFastSetting} from './browser-general-options-extension.js';
+import {BROWSER_FPS_OVERLAY_CONTROL,createBrowserVoiceFeedbackSetting,browserVoiceFeedbackHidden,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting} from './browser-general-options-extension.js';
 import {browserImportPetKeys} from './browser-application-menu-platform.js';
 import {createBrowserHelpViewer} from './browser-help-viewer.js';
 import {browserHelpPortTopic,loadBrowserHelpPage} from './browser-help-content.js';
@@ -83,6 +83,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // default) is off or hidden; switching it off removes a shown line at once.
  let voice=null,voicePanel=null,voiceFeedback=null;
  const weatherFastSetting=createBrowserWeatherFastSetting({storage:view.localStorage}); //Fast weather (port setting, General Options)
+ const pigsBunniesSetting=createBrowserPigsBunniesSetting({storage:view.localStorage,fallback:uiConfiguration.pigsBunnies===true}); //Adoptable pigs and bunnies (port setting, General Options; read at load)
  const voiceFeedbackSetting=createBrowserVoiceFeedbackSetting({storage:view.localStorage}),voiceFeedbackShown=()=>voiceFeedbackSetting.enabled&&!browserVoiceFeedbackHidden(availability);
  voiceFeedbackSetting.subscribe(on=>{if(!on)voiceFeedback?.hide();});
  async function voiceController(){
@@ -155,7 +156,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!availability.allowed('toolbar.start')||phase!=='idle'||importing)return;phase='loading';start.disabled=true;showProgress('Loading game files…');
   try{
    audio=new view.AudioContext();if(automatic===true){const resume=()=>{if(audio.state==='suspended')void audio.resume();};for(const type of ['pointerdown','keydown'])view.addEventListener(type,resume,{once:true,capture:true});}else await audio.resume();
-   const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:view.localStorage,audioContext:backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,voiceFeedback:voiceFeedbackSetting,weatherFast:weatherFastSetting,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
+   const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:view.localStorage,audioContext:backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,voiceFeedback:voiceFeedbackSetting,weatherFast:weatherFastSetting,pigsBunnies:pigsBunniesSetting,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)){await storage();application=await host.createBrowserNativeApplicationWorker({uiConfiguration,...owners});}
    else{const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:loaderProgress}),storage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()).then(value=>playsceneStorage=value),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()).then(value=>photoStorage=value)]);

@@ -23,7 +23,8 @@ export function createNativeAdoptionPetMenu(world){
    const menu=call('createPopupMenu');heap.writePointer(raw,at(0x1c),menu);owner.field75c=menu;
    span(0x24,44).fill(0);
    for(const name of ['global6597f0','global6597f4']){const watcher=global(name);if(!nil(watcher)){const event=watcher.field0;watcher.flag14=1;call('resetEvent',event);}}
-   const skip=(shell().field278===2?1:0)+1;d.setInt32(at(0x20),skip,true);
+   //Port switch (native-pigs-bunnies.js): every sorted breed is listed, Pig and Bunny included, as in Petz 4.
+   const skip=world.nativePigsBunnies===true?0:(shell().field278===2?1:0)+1;d.setInt32(at(0x20),skip,true);
    let row=0;
    if(((global('global66a59c')|0)-skip)>0)do{
     const rows=global('global66a598'),name=nativeRuntimeMemoryFor(rows).bytes(rows,row*0x430+0x330,0x100),end=name.indexOf(0);if(end<0)fail('terminated breed name');

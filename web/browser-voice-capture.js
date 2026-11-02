@@ -4,22 +4,33 @@
 // earlier. The microphone opens only from the Mic On button and closes on Mic
 // Off, Disable, page hide and close; it is off at every page load, as in Petz 4.
 // Audio is never stored or sent anywhere; only word ids reach the game.
+// Two speech engines (petz/voice_engine.py): Vosk decodes against the game's
+// vocabulary (the default when installed) and Moonshine transcribes freely;
+// the chosen one is stored with the option. web/content/voice-aliases.json
+// (owner-editable) is reread each time voice commands are enabled.
+import {validateBrowserVoiceAliases} from './browser-voice-matcher.js';
 export const BROWSER_VOICE_STORAGE_KEY='petz-port.voice';
-export function readBrowserVoicePreference(storage){try{const value=JSON.parse(storage?.getItem(BROWSER_VOICE_STORAGE_KEY)??'null');return value?.version===1&&value.enabled===true;}catch{return false;}}
+export const BROWSER_VOICE_ENGINES=Object.freeze([{id:'vosk',label:'Vosk (game words only)'},{id:'moonshine',label:'Moonshine (any speech)'}]);
+const stored=storage=>{try{const value=JSON.parse(storage?.getItem(BROWSER_VOICE_STORAGE_KEY)??'null');return value?.version===1?value:null;}catch{return null;}};
+export function readBrowserVoicePreference(storage){return stored(storage)?.enabled===true;}
 // onHeard({transcript,matches,words}) sees each result sent to the game (the
 // in-game feedback, browser-voice-feedback.js); Practice results are not sent.
 export function createBrowserVoiceCommands({view,application,storage=view.localStorage,onHeard=null}){
- const listeners=new Set(),state={enabled:false,engine:'unknown',progress:null,mic:'off',level:0,transcript:'',matches:[],milliseconds:null,words:[],names:[],focus:null,practice:null,error:''};
- let worker=null,ready=null,stream=null,context=null,node=null,loud=false,namesTimer=0,disposed=false;
+ const listeners=new Set(),state={enabled:false,engine:'unknown',speechEngine:BROWSER_VOICE_ENGINES.some(e=>e.id===stored(storage)?.engine)?stored(storage).engine:null,engines:[],progress:null,mic:'off',level:0,transcript:'',matches:[],milliseconds:null,words:[],names:[],focus:null,practice:null,error:''};
+ let worker=null,ready=null,stream=null,context=null,node=null,loud=false,namesTimer=0,disposed=false,installed=null,aliases={};
  const emit=()=>{for(const listener of listeners)try{listener(snapshot());}catch(error){view.console.error(error);}};
  const set=values=>{Object.assign(state,values);emit();};
  const snapshot=()=>JSON.parse(JSON.stringify(state));
  // Both runtimes: the worker host returns promises, the main-thread Application values.
  const game=(name,...args)=>Promise.resolve().then(()=>application.voiceOptions[name](...args));
- const persist=enabled=>{try{storage.setItem(BROWSER_VOICE_STORAGE_KEY,JSON.stringify({version:1,enabled}));}catch{}};
+ const persist=enabled=>{try{storage.setItem(BROWSER_VOICE_STORAGE_KEY,JSON.stringify({version:1,enabled,...(state.speechEngine?{engine:state.speechEngine}:{})}));}catch{}};
  async function json(path){const response=await view.fetch(path);if(!response.ok)throw Error(`${path}: HTTP ${response.status}`);return response.json();}
- async function refreshGame(){const value=await game('snapshot');set({words:value.words,names:value.names,focus:value.focus??null});worker?.postMessage({type:'vocabulary',words:value.words,names:value.names});return value;}
- function startWorker(model){
+ async function refreshGame(){const value=await game('snapshot');set({words:value.words,names:value.names,focus:value.focus??null});worker?.postMessage({type:'vocabulary',words:value.words,names:value.names,aliases});return value;}
+ async function loadAliases(){
+  const response=await view.fetch('/content/voice-aliases.json',{cache:'no-store'});if(response.status===404)return {};
+  if(!response.ok)throw Error(`HTTP ${response.status}`);return validateBrowserVoiceAliases(await response.json());
+ }
+ function startWorker(engine,info){
   worker=new view.Worker('/browser-voice-recognizer-worker.js',{type:'module',name:'petz-voice'});
   ready=new Promise((resolve,reject)=>{
    worker.onmessage=({data})=>{
@@ -30,17 +41,29 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
    };
    worker.onerror=event=>{set({engine:'error',error:'Voice engine failed to start: '+(event.message||'unknown error')});reject(Error(event.message));};
   });
-  ready.catch(()=>{});worker.postMessage({type:'load',model});
+  ready.catch(()=>{});worker.postMessage({type:'load',engine,model:info.model,files:info.files});
  }
+ // Picks the stored engine when installed, else the first installed one.
+ function choose(engines){const ids=BROWSER_VOICE_ENGINES.map(e=>e.id).filter(id=>engines[id]?.available);return ids.includes(state.speechEngine)?state.speechEngine:ids[0]??null;}
  async function enable(){
   if(state.enabled||disposed)return snapshot();set({error:'',engine:'loading',progress:0});
   try{
-   const engine=await json('/api/voice-engine');
-   if(!engine.available){set({engine:'missing',error:'The speech engine is not installed on this server (run python -m tools.fetch_voice_engine).'});return snapshot();}
+   const answer=await json('/api/voice-engine');installed=answer.engines??{moonshine:answer};
+   const speechEngine=choose(installed);set({engines:BROWSER_VOICE_ENGINES.map(e=>({...e,available:installed[e.id]?.available===true}))});
+   if(!speechEngine){set({engine:'missing',error:'The speech engine is not installed on this server (run python -m tools.fetch_voice_engine).'});return snapshot();}
+   try{aliases=await loadAliases();}catch(error){aliases={};set({error:'Voice aliases (web/content/voice-aliases.json) not used: '+String(error?.message??error)});}
    const {resources}=await json('/api/voice-vocabulary');
    await game('enable',{resources});
-   startWorker(engine.model);await refreshGame();set({enabled:true});persist(true);
+   set({speechEngine});startWorker(speechEngine,installed[speechEngine]);await refreshGame();set({enabled:true});persist(true);
   }catch(error){set({engine:state.engine==='loading'?'error':state.engine,error:String(error?.message??error)});}
+  return snapshot();
+ }
+ // Switching engines keeps the microphone; segments wait for the new engine.
+ async function useEngine(id){
+  if(!BROWSER_VOICE_ENGINES.some(e=>e.id===id)||id===state.speechEngine)return snapshot();
+  if(state.enabled&&!installed?.[id]?.available)return snapshot();
+  set({speechEngine:id,transcript:'',matches:[],milliseconds:null});persist(state.enabled);
+  if(state.enabled){worker?.terminate();set({engine:'loading',progress:0,error:''});startWorker(id,installed[id]);await refreshGame().catch(()=>{});}
   return snapshot();
  }
  async function disable(){
@@ -88,6 +111,6 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
   if(ids.length)void game('words',{ids,level:state.level}).then(()=>refreshGame()).catch(error=>set({error:String(error?.message??error)}));
  }
  const hide=()=>micOff();view.addEventListener('pagehide',hide);
- return Object.freeze({snapshot,enable,disable,micOn,micOff,practice,subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
+ return Object.freeze({snapshot,enable,disable,useEngine,micOn,micOff,practice,subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
   dispose(){disposed=true;micOff();worker?.terminate();worker=null;view.removeEventListener('pagehide',hide);listeners.clear();}});
 }

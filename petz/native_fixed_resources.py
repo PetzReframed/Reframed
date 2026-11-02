@@ -3,6 +3,7 @@ from hashlib import sha256
 from base64 import b64encode
 from petz.assets import AssetError, AssetStore
 from petz.legacy_filmstrip import legacy_filmstrip_sprite
+from petz.ballz_version_conversion import CONVERSION as BALLZ_CONVERSION, ballz_version15
 from petz.native_texture_resources import _encoded_resource, MAX_TOTAL_BYTES, MAX_RESOURCES, MAX_RESOURCE_BYTES
 
 
@@ -20,7 +21,17 @@ def native_fixed_resource_packet(assets: AssetStore, inventory: list, scope: str
             raise AssetError(f'{label} resource module identity mismatch')
         resources = []
         for row in expected['resources']:
-            if 'conversion' in row:
+            if row.get('conversion') == BALLZ_CONVERSION:
+                # Replaces its source row (same type and name), so no raw copy is retained.
+                same = [r for r in expected['resources'] if (r['type'], r['name'], r['language']) == (row['type'], row['name'], row['language'])]
+                matches = [r for r in pe.resources if (r.kind, r.name, r.language) == (row['type'], row['name'], row['language'])]
+                if row['type'] not in ('BHD', 'BDT') or len(same) != 1 or len(matches) != 1 or matches[0].offset != row['offset']:
+                    raise AssetError(f'{label} Ballz conversion requires its single source resource')
+                data = ballz_version15(row['type'], pe.data[matches[0].offset:matches[0].offset + matches[0].size])
+                encoded = {'type': row['type'], 'name': row['name'], 'language': row['language'],
+                           'offset': row['offset'], 'size': len(data), 'sha256': sha256(data).hexdigest(),
+                           'conversion': row['conversion'], 'encoded': b64encode(data).decode('ascii')}
+            elif 'conversion' in row:
                 if row['conversion'] != 'flh101-flm-to-spr-v1' or row['type'] != 'SPR':
                     raise AssetError(f'{label} unsupported resource conversion')
                 inputs = []

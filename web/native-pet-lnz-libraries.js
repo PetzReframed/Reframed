@@ -3,7 +3,8 @@ import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {createNativeDownloadRegistry} from './native-download-registry.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
 import {createNativePetDestruction} from './native-pet-destruction.js';
-import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {createNativeBreedDeletion} from './native-breed-deletion.js';
+import {isNativeBreedVtable,getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import { NATIVE_AREA_TABLES } from "./native-area-construction.js";
 import { isNativeFamilyRoomAreaTable } from "./native-family-room-construction.js";
@@ -80,7 +81,7 @@ export function createNativePetLnzLibraries(actor, world) {
       if(name==='findPetLnzBreedResource')return createNativeDownloadRegistry(world,nativeRuntimeMemoryFor(actor)).find(0,row=>Number((row.field0&65535)===args[1]));
       if(name==='loadPetLnzBreedResource')return createNativeDownloadLoading(world,nativeRuntimeMemoryFor(actor)).load(...args.slice(1));
       if(name==='castPetLnzBreedSprite'){const loaded=args[1];if(nil(loaded)||known(loaded))return loaded;return call('castNativePetChildDownload',loaded,0,0x63bf48,0x6477a0,0);}
-      if(name==='deletePetLnzBreedSprite'){const pet=args[1];if(known(pet))return createNativePetDestruction(world).deletePet(pet,args[2]);return call('invokeNativePetLnzBreedDestructor',pet,pet?.execution?.field0??pet.field0,0,args[2]);}
+      if(name==='deletePetLnzBreedSprite'){const pet=args[1];if(known(pet)){const t=pet.execution.field0;return getNativeBreedVtableEvidence(t)?createNativeBreedDeletion(world).invoke(pet,t,0,args[2]):createNativePetDestruction(world).deletePet(pet,args[2]);}return call('invokeNativePetLnzBreedDestructor',pet,pet?.execution?.field0??pet.field0,0,args[2]);}
       if(name==='getScriptCallbackGlobals')return call('getShlGlobals');
     }
     if (typeof world?.[name] !== "function") fail(name);

@@ -13,7 +13,7 @@ export async function inspectDurableHeads(){const store=await openBrowserNativeP
 // The registry roster SaveAdoptedPets 4da0f0 walks: name, whether the pet is out, dependent byte.
 export function inspectRegistry(runtime){
  const {world,heap,manager}=runtime.owners,registry=world.getNativePetRegistry(),infos=registry.infoRows();
- return registry.descriptorRows().map((row,index)=>{const info=infos[index]?.fieldc??null,live=manager.actors.slice(0,manager.actorCount).some(a=>a&&a.execution.field4b64===info&&!(a.execution.field39a8&0x200));return{name:text(row.field2),id:row.field0&65535,info:!!info,dependent:info?heap.bytes(info,0x5bbb2,1)[0]:null,live};});
+ return registry.descriptorRows().map((row,index)=>{const info=infos[index]?.fieldc??null,live=manager.actors.slice(0,manager.actorCount).some(a=>a&&a.execution.field3694>=3000&&a.execution.field3694<=3999&&a.execution.field4b64===info&&!(a.execution.field39a8&0x200));return{name:text(row.field2),id:row.field0&65535,info:!!info,dependent:info?heap.bytes(info,0x5bbb2,1)[0]:null,live};});
 }
 // The stored file read into fresh native owners equals the registry PetzInfo it was written from.
 export async function inspectStoredRegistryPet(runtime,name){

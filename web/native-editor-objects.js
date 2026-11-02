@@ -30,6 +30,7 @@ import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
 import {createNativeFootprint,registerNativeEditorFootprintRoot} from './native-footprint.js';
 import {createNativeAlpoIdAllocation} from './native-alpo-id-allocation.js';
 import {createNativeEditorBitmap} from './native-editor-bitmap.js';
+import {createNativeEditorMedia} from './native-editor-media.js';
 
 // Editor.env outline editing shared by every object class, and the complete
 // Sprite_Surface_Above (page 13, Area +d18):
@@ -668,7 +669,8 @@ export function createNativeEditorObjects(world){
  // the transparent colour +3cd8 (-1 none, -2 upper left). A Sprite_BMP needs a loaded bitmap (Browse 10013cb0 or a
  // saved one), so every branch that reaches one is an explicit boundary.
  const interactionSounds=p=>record(actorOf(p),0x3ccc,12,[0]);
- const bitmap=at=>fail(`Sprite_BMP of a Sprite_Interaction (${at})`);
+ const i32=(p,o)=>{const b=heap(p).bytes(p,o,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);},bv=(p,slot,...a)=>v(actorOf(p),slot,...a);
+ const media=()=>createNativeEditorMedia(world),hostName=a=>world.getNativeEditorObjectHostName4a6de0===undefined?heap(a).readPointer(a,0x3b64):call('getNativeEditorObjectHostName4a6de0',a); //AlpoSprite::GetInHostName 4a6de0
  // 10008190(editor, vector, fresh, mostDerived) on a 0x3cec allocation; locals are the 0x464-byte frame (rectangle and
  // bounds +0, draw rectangle +20, LoadInfo +34). Unwind 1001b080: state 0 ~XSmartObject(+3ce0) when most derived,
  // 1 100016e0, 2 10004490 (+3ccc). A fresh interaction is placed from 100,100,200,200 (no Horizon offset); the
@@ -716,7 +718,8 @@ export function createNativeEditorObjects(world){
   let table=s.field0;outline().invoke(actor,table,0x2c,outline().invoke(actor,table,0x2fc,record(raw,8,16)));
   rd(at(0x3cd8,4),4);rd(h.bytes(raw,4,4),4);readStrings(interactionSounds(actor),local(4));rd(at(0x3cc4,4),4);
   const has=new Uint8Array(1);rd(has,1); //read into the istream argument slot
-  if(has[0])bitmap('construction and StreamIn, 10008840 at 1000892e');
+  if(has[0]){const bmp=media().create(actor,0);s.field3cc8=bmp;bv(bmp,0x2d8,input,flag,readStrings); //PetzNew(0x3cac), 10009030(this, 0, 1), +2d8
+   if(i32(s.field3cc8,0x3c74)===0){bv(s.field3cc8,0,1);s.field3cc8=null;}} //no names: +0(1)
   table=s.field0;outline().invoke(actor,table,0x2c,outline().invoke(actor,table,0x2fc,record(raw,0x18,16)));
  });}
  // +318 100089d0(ostream, flag): the points, +3cb4, +3cd8, the sounds (count, mystring::StreamOut: the caller's
@@ -725,21 +728,21 @@ export function createNativeEditorObjects(world){
   w(0x3c68,4);out.write(nil(s.field3c64)?new Uint8Array(0):heap(s.field3c64).bytes(s.field3c64),s.field3c68<<3);w(0x3cb4,1);w(0x3cd8,4);
   w(0x3cd0,4);for(let i=0;i<sounds.field4;i++)writeString(out,strings().row(sounds.field0,i).field0);w(0x3cc4,4);
   if(nil(s.field3cc8)){out.write(Uint8Array.of(0),1);return;}
-  out.write(Uint8Array.of(1),1);bitmap('StreamOut +2dc, 100089d0 at 10008a9b');}
+  out.write(Uint8Array.of(1),1);bv(s.field3cc8,0x2dc,out,_flag,writeString);} //the Sprite_BMP's +2dc(ostream, flag)
  // 100084d0 (from 100084a0, which then runs ~XSmartObject(+3ce0) and PetzDelete): the Sprite_BMP through its +0,
  // each sound and the array, then the Outline destructor body (inlined; the same as 100016e0).
  function destroyInteraction(actor,module=actor.execution.field0.module){const s=actor.execution;publish(s,nativeEditorOutlineTables(module).interaction);
-  if(!nil(s.field3cc8))bitmap('deleting destructor, 100084d0 at 10008534');
+  if(!nil(s.field3cc8)){bv(s.field3cc8,0,1);s.field3cc8=null;} //its +0(1)
   freeSounds(interactionSounds(actor));outline().destroy(actor,module);}
  // +4c 10008ab0: AlpoSprite::SetDirty, then the Sprite_BMP's +4c(1).
- function interactionDirty(actor,...args){const r=createNativeAlpoDrawPoint(actor,world).dirty(...args);if(!nil(actor.execution.field3cc8))bitmap('+4c, 10008ab0 at 10008acf');return r;}
+ function interactionDirty(actor,...args){const r=createNativeAlpoDrawPoint(actor,world).dirty(...args);if(!nil(actor.execution.field3cc8))bv(actor.execution.field3cc8,0x4c,1);return r;}
  // +2ec 10008ec0: MoveAlpoToHere(-1), +4c(1), +3b6c and +3b78 (the Outline's 100014b0), then the Sprite_BMP is shown.
  function showInteraction(actor){const s=actor.execution;createNativeSceneMembership(world).addToCurrent(global('global66a810'),actor,-1);v(actor,0x4c,1);s.field3b6c=-52000;s.flag3b78=1;
-  if(!nil(s.field3cc8))bitmap('ShowSprite, 10008ec0 at 10008efd');}
+  if(!nil(s.field3cc8)){const bmp=actorOf(s.field3cc8);s.flag3cc0=Number(!nil(hostName(bmp)));bv(bmp,0x2e0);if(!byte(heap(bmp).bytes(bmp,0x3667,1)[0]))automatic(bmp,0x20,(h,raw)=>media().placeHandle(bmp,raw,0));}} //GetInHostName, +2e0, then the handle
  // +2f0 10008fd0: the Sprite_BMP is hidden (HideGrab 10009c90), then RemAlpo (the Outline's 100014e0).
- function hideInteraction(actor){if(!nil(actor.execution.field3cc8))bitmap('HideSprite, 10008fd0 at 10008fdd');createNativeAlpoDestruction(world).unregister(actor);}
+ function hideInteraction(actor){const s=actor.execution;if(!nil(s.field3cc8)){if(s.field3cc4!==0)s.flag3cc0=0;if(!nil(hostName(actor))&&!byte(s.flag3cc0))bv(s.field3cc8,0x2e4);media().reset(actorOf(s.field3cc8));}createNativeAlpoDestruction(world).unregister(actor);} //GetInHostName of the interaction, +2e4, 10009c90
  // +308 10008e50(x, y): false when the point is inside any page-15 Sprite_BMP's image rectangle (+228).
- function interactionDrag(actor,_x,_y){const vector=record(actor.execution.field3cbc,0xd30,12,[0]);for(let i=0;i<vector.field4;i++)if(!nil(child(vector,i).execution.field3cc8))bitmap('+228 image rectangle, 10008e50 at 10008e82');return 1;}
+ function interactionDrag(actor,x,y){const vector=record(actor.execution.field3cbc,0xd30,12,[0]);for(let i=0;i<vector.field4;i++){const bmp=child(vector,i).execution.field3cc8;if(nil(bmp))continue;const g=bv(bmp,0x228);if(x>=g.field0&&x<g.field8&&y>=g.field4&&y<g.fieldc)return 0;}return 1;} //each page-15 Sprite_BMP's GetGrabRect +228
  // +304 10008690 (frame 0x38: the Show Bitmap ids +0, MENUITEMINFOA +c): the base popup, 10017650(menu, sounds, 0) (submenu 0
  // is the Select row, so GetSubMenu is null and no sound row is inserted), Transparent Color and Show Bitmap checks;
  // without a Sprite_BMP of two frames Frame Rate and Play Animation Once are removed, and without one the Transparent
@@ -749,8 +752,9 @@ export function createNativeEditorObjects(world){
   captured(check,'CheckMenuItem',menu,s.field3cd8===-1?0x4e8c:s.field3cd8===-2?0x4e8d:0x4e8e,8);
   const ids=new DataView(h.bytes(raw).buffer,h.bytes(raw).byteOffset,0x38);ids.setUint32(0,0x4e88,true);ids.setUint32(4,0x4e89,true);ids.setUint32(8,0x4e8f,true);
   if(s.field3cc4<0||s.field3cc4*4+4>0x38)fail('Show Bitmap row within the 10008690 frame');captured(check,'captured CheckMenuItem',menu,ids.getUint32(s.field3cc4*4,true),8);
-  if(!nil(s.field3cc8))bitmap('frame count +3c8c, 10008690 at 1000877c');
-  captured(remove,'RemoveMenu',menu,0x4e8b,0);captured(remove,'captured RemoveMenu',menu,0x4e8f,0);
+  const frames=nil(s.field3cc8)?0:i32(s.field3cc8,0x3c8c);
+  if(nil(s.field3cc8)||frames<2){captured(remove,'RemoveMenu',menu,0x4e8b,0);captured(remove,'captured RemoveMenu',menu,0x4e8f,0);}
+  if(!nil(s.field3cc8))return menu;
   let at=-1;for(let pos=0;at===-1;pos++){d.setUint32(0,0x2c,true);d.setUint32(4,4,true);if(!captured(world.getMenuItemInfoA,'GetMenuItemInfoA',menu,pos,0x400,info))break;const sub=h.readPointer(raw,0xc+0x14);if(nil(sub))continue;
    for(let i=0;at===-1;i++){const item=captured(world.getMenuItemID,'GetMenuItemID',sub,i);if(item===0x4e8c)at=pos;else if(item===-1)break;}}
   call('enableMenuItem',menu,at,0x401);return menu;});}
@@ -764,7 +768,7 @@ export function createNativeEditorObjects(world){
    case 1:s.field3cc4=0;return;
    case 2:s.field3cc4=1;return;
    case 8:s.field3cc4=2;return;
-   case 5:case 6:s.field3cd8=id===0x4e8c?-1:-2;if(!nil(s.field3cc8))bitmap('+4c, 10008ae0 at 10008b5b');return;
+   case 5:case 6:s.field3cd8=id===0x4e8c?-1:-2;if(!nil(s.field3cc8))bv(s.field3cc8,0x4c,1);return;
    case 7:if(call('getNativeEditorModuleStaticBytes',s.field3cbc.field0.module,0x24f20,1)[0])return;return call('chooseNativeEditorInteractionColor10008b8a',actor,hwnd);
   }}
  const castAbove=p=>{if(nil(p)||nativeEditorOutlineKind(actorOf(p).execution.field0)!=='above')fail('Sprite_Surface_Above RTTI result (the original dereferences it)');return actorOf(p);};
@@ -795,7 +799,7 @@ export function createNativeEditorObjects(world){
   if(id===0x4e8a){const sel=actorOf(target()),s=sel.execution;if(!byte(s.flag3cb4)){const vector=pageVector(s.field3cbc);if(vector===null)fail('Editor page vector (16594 dereferences it)');for(let i=0;i<vector.field4;i++){child(vector,i).execution.flag3cb4=0;v(child(vector,i),0x4c,1);}s.flag3cb4=1;}h.writePointer(area,0xf74,null);return true;}
   return false;}
  // Outline virtuals not owned by native-editor-outline.js.
- function invoke(actor,table,slot,...args){actor=actorOf(actor);const s=actor.execution,kind=nativeEditorOutlineKind(table);if(!kind)fail('captured Editor outline table');
+ function invoke(actor,table,slot,...args){actor=actorOf(actor);const s=actor.execution,kind=nativeEditorOutlineKind(table);if(!kind)fail('captured Editor outline table');if(kind==='bmp')return media().invoke(actor,table,slot,...args);
   if(slot===0x74)return draw(actor,...args);
   if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return createNativeFrameReference(actor,world).advanceToNextBallState(true);} //ScriptSprite::SetClean then +120(1)
   if(slot===0x48)return createNativeAlpoDrawPoint(actor,world).forwardDirty(0x48,...args); //AlpoSprite::SetDirty(rect,bool) 4207b0

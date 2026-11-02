@@ -9,6 +9,7 @@ import {createNativePersonalityTraitScoring} from './native-personality-trait-sc
 import {nativeLnzClothingAllocationView,createNativeLnzClothingConstruction} from './native-lnz-clothing-construction.js';
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
 import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
+import {createNativeTraitMapping} from './native-trait-mapping.js';
 
 // Snow Scene.env GoalActCold: Filter41a0..44d2, Execute44e0..45b5.
 // The filter consumes no RNG. Execute subtracts energy and adds hunger; it
@@ -19,7 +20,7 @@ export function createNativeSnowSceneActCold(world){
  const nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0;
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
  const pet=owner=>known(owner?.execution?.field0)?owner:call('castNativeGoalCandidateOwnerToPet',owner,0,0x1000baf0,0x1000bb10,1);
- const child=createNativeGoalGiftFilter(world).child,v=(a,slot,...args)=>child(a,a.execution.field0,slot,...args);
+ const child=createNativeGoalGiftFilter(world).child,v=(a,slot,...args)=>slot===0x410&&world.invokeNativeGoalCandidateOwnerVirtual===undefined&&known(a.execution.field0)?createNativeTraitMapping(a,world).map(...args):child(a,a.execution.field0,slot,...args); //Pet +410 MapTraitToRange 4b8b40
  const traits=a=>nativePetzInfoTraits(a.execution.field4b64.field9b0.field0),biorhythm=createNativePetBiorhythmUpdate(world);
  const value=(a,index,slot,...args)=>{const t=traits(a)[index];return biorhythm.traitVirtual(t,t.field0,slot,...args);};
  function check(descriptor){if(!isNativeSnowSceneActColdTable(descriptor.field0))throw Error('Native Snow ActCold requires canonical descriptor.');}

@@ -1,20 +1,27 @@
-import {installClassicDialogStyle,classicDialogFont} from './browser-classic-dialog-style.js';
+import {installClassicDialogStyle,classicDialogFont,CLASSIC_MESSAGE_FONT} from './browser-classic-dialog-style.js';
 import {browserCaptionDrag} from './browser-caption-drag.js';
+import {buildHelpWordList,helpWordListCurrent,findHelpTopics} from './browser-help-find.js';
 // Help > Help... and every other DoHelpThing (40a080) call reach WinHelpA,
 // which the browser cannot run. This read-only viewer stands in for WinHelp:
 // its own movable windows inside the game container (the game keeps running,
 // as it does beside WinHelp's process), showing the help converted at import
 // time from the installation's Petz5.hlp and Petz5.cnt
 // (petz/native_help_resources.py, served at /api/native-help).
-// - HELP_FORCEFILE (9) opens the file if it is not open: the Help Topics
-//   dialog (the .cnt contents) over the default topic, as WinHelp 4 shows a
-//   help file that has a contents file. HELP_CONTENTS (3) shows the default
-//   topic. HELP_QUIT (2) closes both windows.
-// - The topic window has WinHelp 4's button bar: Help Topics, Back, << and >>
-//   (the topic's browse sequence). Jumps open topics; JumpHtml macros open the
-//   address in a new browser tab. The Help Topics dialog has the Contents and
-//   Index tabs, Display (Open or Close for a book), a greyed Print... and
-//   Cancel. Find (full-text search), Options and Print are not offered.
+// - HELP_FORCEFILE (9) opens the file if it is not open, otherwise does
+//   nothing (WinHelpA documentation). Opening a help file that has a contents
+//   file, WinHelp 4 shows the Help Topics dialog alone, on the tab last used
+//   (Contents the first time); Cancel then ends the help. HELP_CONTENTS (3)
+//   shows the default topic. HELP_QUIT (2) closes both windows.
+// - The topic window has WinHelp 4's button bar: Help Topics (the tab last
+//   used), Back, Options, << and >> (the topic's browse sequence). Options is
+//   WinHelp 4's menu; only Print Topic... is offered. Jumps open topics;
+//   JumpHtml macros open the address in a new browser tab. The Help Topics
+//   dialog has the Contents, Index and Find tabs, Display (Open or Close for a
+//   book), Print... (the selected topic, or every topic in a selected book) and
+//   Cancel. Find builds its word list the first time it opens
+//   (browser-help-find.js). Printing uses the browser's print with a print
+//   stylesheet that shows only the printed topics, each as the topic window
+//   shows it (non-scrolling region, then the text) without the window.
 // - Both are classic Windows 2000 windows (browser-classic-dialog-style.js):
 //   caption with its close button, 3D frame, push buttons, tab control, sunken
 //   white lists in the dialog font; the topic window is resizable from its
@@ -30,6 +37,18 @@ import {browserCaptionDrag} from './browser-caption-drag.js';
 // Index lists it under its title. It has no browse sequence.
 const UNIT=96/144,HELP_FILE='petz5.hlp',FACE='#d4d0c8',SELECTED='#0a246a';
 const RAISED_TAB='inset 1px 1px #fff,inset -1px 0 #404040,inset -2px 0 #808080',TAB_PANEL='inset 1px 1px #fff,inset -1px -1px #404040,inset -2px -2px #808080';
+const MENU_EDGE='inset -1px -1px #404040,inset 1px 1px #d4d0c8,inset -2px -2px #808080,inset 2px 2px #fff',STATUS_EDGE='inset 1px 1px #808080,inset -1px -1px #fff';
+// WinHelp 4's Options menu (submenus marked); only Print Topic... is offered.
+const OPTIONS=[['Annotate...'],['Copy'],['Print Topic...','print'],['Font',null,true],['Keep Help on Top',null,true],['Use System Colors']];
+// Print: only the printed topics, with the page's own content hidden while the
+// help prints (an ordinary print of the page is unchanged).
+const PRINT_CSS=`@media screen{[data-help-print]{display:none!important}}
+@media print{html:not([data-help-printing]) [data-help-print]{display:none!important}
+html[data-help-printing],html[data-help-printing] body{height:auto!important;min-height:0!important;overflow:visible!important;background:#fff!important}
+html[data-help-printing] body>:not([data-help-print]){display:none!important}
+[data-help-print]{display:block;color:#000;background:#fff}
+[data-help-print-topic]+[data-help-print-topic]{break-before:page}}`;
+const printStyled=new WeakSet();
 // Contents icons (16x16): a closed book, an open book and a topic page with "?".
 const ICONS={
  closed:'<rect x="3" y="1" width="10" height="13" fill="#800080" stroke="#000"/><rect x="4" y="2" width="2" height="11" fill="#c000c0"/><path d="M4 14.5h9.5V2" fill="none" stroke="#fff"/><path d="M5 15.5h9.5V3" fill="none" stroke="#000"/>',
@@ -44,6 +63,7 @@ export function createBrowserHelpViewer({container,load,portTopic=null}){
  const icon=name=>{const i=el('img',{flex:'none',width:'16px',height:'16px'});i.alt='';i.src=blob('icon:'+name,`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" shape-rendering="crispEdges">${ICONS[name]}</svg>`,'image/svg+xml');return i;};
  const push=(label,style={})=>{const b=el('button',{height:'23px',...style},label);b.type='button';b.className='nd-push';return b;};
  let help=null,loading=null,root=null,topicWindow=null,topicsDialog=null,history=[],current=null,body=null,header=null,topicsPanel=null,buttons={},titleText=null,topicsTitle=null,original=null,portIndex=null;
+ let lastTab='contents',wordList=null,findText='',optionsMenu=null;
  // A classic window: frame, caption with close button, then the given parts.
  function classicWindow(style,label,onClose){
   const w=el('div',{position:'absolute',display:'none',flexDirection:'column',boxSizing:'border-box',padding:'3px',pointerEvents:'auto',font:dialogFont.css,letterSpacing:dialogFont.spacing,lineHeight:'13px',...style});
@@ -58,13 +78,26 @@ export function createBrowserHelpViewer({container,load,portTopic=null}){
   ({window:topicWindow,text:titleText}=classicWindow({top:'40px',right:'24px',width:'560px',height:'600px',maxWidth:'calc(100% - 48px)',maxHeight:'calc(100% - 60px)',resize:'both',overflow:'hidden'},'Close',quit));
   titleText.textContent='Petz 5 Help';
   const tools=el('div',{display:'flex',gap:'1px',padding:'2px 0 3px',flex:'none'});
-  for(const [key,label,action] of [['topics','Help Topics',()=>showTopics('contents')],['back','Back',back],['previous','<<',()=>browse('prev')],['next','>>',()=>browse('next')]]){
+  for(const [key,label,action] of [['topics','Help Topics',()=>showTopics(lastTab)],['back','Back',back],['options','Options',options],['previous','<<',()=>browse('prev')],['next','>>',()=>browse('next')]]){
    const b=push(label,{padding:'0 8px',minWidth:key==='previous'||key==='next'?'32px':'54px'});b.addEventListener('click',action);buttons[key]=b;tools.appendChild(b);
   }
+  optionsMenu=el('div',{position:'absolute',display:'none',zIndex:'2',padding:'3px',background:FACE,boxShadow:MENU_EDGE,font:CLASSIC_MESSAGE_FONT,letterSpacing:'normal'});optionsMenu.setAttribute('role','menu');optionsMenu.setAttribute('aria-label','Options');
+  for(const [label,action,more] of OPTIONS){
+   const item=el('div',{position:'relative',height:'17px',lineHeight:'17px',padding:'0 21px 0 19px',whiteSpace:'nowrap',color:action?'#000':'#808080',textShadow:action?'':'1px 1px #fff'},label);
+   item.setAttribute('role','menuitem');if(!action)item.setAttribute('aria-disabled','true');
+   if(more)item.appendChild(el('span',{position:'absolute',right:'6px',fontSize:'8px'},'▶'));
+   if(action){
+    const on=hot=>Object.assign(item.style,{background:hot?SELECTED:'',color:hot?'#fff':'#000'});
+    item.addEventListener('mouseenter',()=>on(true));item.addEventListener('mouseleave',()=>on(false));
+    item.addEventListener('click',()=>{on(false);optionsMenu.style.display='none';if(current)printTopics([current.topic]);});
+   }
+   optionsMenu.appendChild(item);
+  }
+  doc.addEventListener('pointerdown',e=>{if(optionsMenu.style.display!=='none'&&!optionsMenu.contains(e.target)&&!buttons.options.contains(e.target))optionsMenu.style.display='none';},true);
   header=el('div',{flex:'none',background:'#ffffc0',borderBottom:'1px solid #000',padding:'4px 8px'});header.dataset.helpRegion='nonScroll';
   body=el('div',{flex:'1',overflow:'auto',background:'#fff',color:'#000',padding:'4px 8px',minHeight:'0'});body.dataset.helpRegion='body';body.className='nd-scroll';
   const page=el('div',{flex:'1',display:'flex',flexDirection:'column',minHeight:'0',padding:'2px',background:'#fff',letterSpacing:'normal',lineHeight:'normal'});page.className='nd-sunken';
-  page.append(header,body);topicWindow.append(tools,page);
+  page.append(header,body);topicWindow.append(tools,page,optionsMenu);
   ({window:topicsDialog,text:topicsTitle}=classicWindow({top:'100px',right:'99px',width:'410px',height:'446px',maxWidth:'calc(100% - 24px)',maxHeight:'calc(100% - 24px)',zIndex:'1'},'Close Help Topics',cancelTopics));
   topicsDialog.dataset.helpTopics='true';
   topicsPanel=el('div',{flex:'1',display:'flex',flexDirection:'column',minHeight:'0',padding:'7px 7px 6px'});topicsDialog.appendChild(topicsPanel);
@@ -101,7 +134,7 @@ export function createBrowserHelpViewer({container,load,portTopic=null}){
   paragraphs(t.nonScroll,header);header.style.display=t.nonScroll.length?'':'none';paragraphs(t.body,body);
   body.scrollTop=0;if(anchor!==null)body.children[anchor]?.scrollIntoView({block:'start'});
   buttons.back.disabled=!history.length;buttons.previous.disabled=t.prev===null;buttons.next.disabled=t.next===null;
-  topicWindow.style.display='flex';topicsDialog.style.display='none';
+  topicWindow.style.display='flex';topicsDialog.style.display='none';optionsMenu.style.display='none';
  }
  function follow(link){
   if(link.kind==='macro'){const url=/^JumpHtml\(`([^']*)'\)$/.exec(link.macro)?.[1];if(url)doc.defaultView.open(url,'_blank','noopener');return;}
@@ -109,28 +142,48 @@ export function createBrowserHelpViewer({container,load,portTopic=null}){
  }
  function back(){if(!history.length)return;show(history.at(-1).topic,history.pop().anchor,false);}
  function browse(key){const next=help.topics[current.topic][key];if(next!==null)show(next);}
+ function options(){const b=buttons.options,open=optionsMenu.style.display==='none';Object.assign(optionsMenu.style,{display:open?'block':'none',left:`${b.offsetLeft}px`,top:`${b.offsetTop+b.offsetHeight}px`});}
+ // Print Topic... and Print...: the browser's print of only these topics, each
+ // as its non-scrolling region and then its text (no window, no colours behind).
+ function printTopics(list){
+  const view=doc.defaultView;
+  if(!printStyled.has(doc)){const sheet=new view.CSSStyleSheet();sheet.replaceSync(PRINT_CSS);doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];printStyled.add(doc);}
+  let out=doc.body.querySelector(':scope>[data-help-print]');
+  if(!out){out=el('section');out.dataset.helpPrint='true';doc.body.appendChild(out);}
+  out.replaceChildren();
+  for(const index of list){
+   const topic=help.topics[index],node=el('article'),head=el('div'),text=el('div');node.dataset.helpPrintTopic=String(index);
+   paragraphs(topic.nonScroll,head);paragraphs(topic.body,text);node.append(head,text);out.appendChild(node);
+  }
+  doc.documentElement.dataset.helpPrinting='true';
+  view.addEventListener('afterprint',()=>{delete doc.documentElement.dataset.helpPrinting;},{once:true});
+  view.print();
+ }
  function cancelTopics(){if(current)topicsDialog.style.display='none';else quit();}
  // A sunken white list in the dialog: the Contents tree, the Index and Topics Found lists.
  const whiteList=role=>{const l=el('div',{flex:'1',minHeight:'0',overflow:'auto',padding:'2px'});l.className='nd-list nd-sunken nd-scroll';l.setAttribute('role',role);return l;};
- function actions(primary,extra=true){
-  const row=el('div',{display:'flex',justifyContent:'flex-end',gap:'6px',paddingTop:'8px',flex:'none'}),print=push('Print...',{width:'75px'}),cancel=push('Cancel',{width:'75px'});
-  primary.classList.add('nd-default');Object.assign(primary.style,{width:'75px'});print.disabled=true;cancel.addEventListener('click',cancelTopics);
-  row.append(primary,...(extra?[print]:[]),cancel);return row;
+ function actions(primary,print=null){
+  const row=el('div',{display:'flex',justifyContent:'flex-end',gap:'6px',paddingTop:'8px',flex:'none'}),cancel=push('Cancel',{width:'75px'});
+  primary.classList.add('nd-default');Object.assign(primary.style,{width:'75px'});cancel.addEventListener('click',cancelTopics);
+  row.append(primary,...(print?[print]:[]),cancel);return row;
  }
- // Help Topics: the Contents tab lists the .cnt books and topics; the Index tab the keywords.
+ // Help Topics: the Contents tab lists the .cnt books and topics; the Index tab
+ // the keywords; the Find tab searches the words of every topic.
  function showTopics(tab){
-  topicsPanel.replaceChildren();topicsTitle.textContent=`Help Topics: ${help.title}`;topicsDialog.setAttribute('aria-label',topicsTitle.textContent);topicsDialog.style.display='flex';
+  lastTab=tab;topicsPanel.replaceChildren();topicsTitle.textContent=`Help Topics: ${help.title}`;topicsDialog.setAttribute('aria-label',topicsTitle.textContent);topicsDialog.style.display='flex';
   const tabs=el('div',{display:'flex',alignItems:'flex-end',height:'20px',paddingLeft:'2px',flex:'none'}),panel=el('div',{flex:'1',minHeight:'0',display:'flex',flexDirection:'column',gap:'6px',padding:'10px 10px 9px',background:FACE,boxShadow:TAB_PANEL});
   tabs.setAttribute('role','tablist');panel.setAttribute('role','tabpanel');
-  for(const [key,label] of [['contents','Contents'],['index','Index']]){
+  for(const [key,label] of [['contents','Contents'],['index','Index'],['find','Find']]){
    const on=key===tab,b=el('button',{position:'relative',zIndex:on?'1':'0',height:on?'20px':'18px',margin:on?'0 -2px -1px':'0',padding:'0 7px',border:'0',borderRadius:'2px 2px 0 0',background:FACE,color:'#000',font:'inherit',letterSpacing:'inherit',boxShadow:RAISED_TAB,cursor:'default'},label);
    b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(on));b.addEventListener('click',()=>showTopics(key));tabs.appendChild(b);
   }
-  let chosen=null;const primary=push('Display');primary.addEventListener('click',()=>chosen?.());
-  const choose=(list,row,label,action,name)=>{for(const r of list.querySelectorAll('[aria-selected]')){const on=r===row;r.setAttribute('aria-selected',String(on));const target=r.querySelector('[data-help-label]')??r;Object.assign(target.style,{background:on?SELECTED:'',color:on?'#fff':''});}chosen=action;primary.textContent=name;};
+  let chosen=null,printing=null;const primary=push('Display'),print=push('Print...',{width:'75px'});primary.addEventListener('click',()=>chosen?.());
+  print.disabled=true;print.addEventListener('click',()=>printing&&printTopics(printing));
+  // printed: the topics Print... prints for this row (none: greyed).
+  const choose=(list,row,label,action,name,printed=null)=>{for(const r of list.querySelectorAll('[aria-selected]')){const on=r===row;r.setAttribute('aria-selected',String(on));const target=r.querySelector('[data-help-label]')??r;Object.assign(target.style,{background:on?SELECTED:'',color:on?'#fff':''});}chosen=action;primary.textContent=name;printing=printed?.length?printed:null;print.disabled=!printing;};
   if(tab==='contents'){
    const list=whiteList('tree');list.setAttribute('aria-label','Contents');
-   const tree=el('div');list.appendChild(tree);const stack=[{level:0,parent:tree}]; //rows are not the list's own options (no whole-row selection)
+   const tree=el('div');list.appendChild(tree);const stack=[{level:0,parent:tree,topics:[]}]; //rows are not the list's own options (no whole-row selection)
    for(const row of help.contents){
     while(stack.length>1&&stack.at(-1).level>=row.level)stack.pop();
     const item=el('div',{display:'flex',alignItems:'center',gap:'3px',height:'18px',padding:'0 2px',whiteSpace:'nowrap',cursor:'default'}),label=el('span',{padding:'0 2px'},row.text);
@@ -139,23 +192,70 @@ export function createBrowserHelpViewer({container,load,portTopic=null}){
      const children=el('div',{display:row.open?'':'none',paddingLeft:'18px'});children.setAttribute('role','group');
      const mark=open=>{item.setAttribute('aria-expanded',String(open));item.replaceChildren(icon(open?'open':'closed'),label);};mark(Boolean(row.open));
      const toggle=()=>{const open=children.style.display==='none';children.style.display=open?'':'none';mark(open);primary.textContent=open?'Close':'Open';};
-     item.addEventListener('click',()=>choose(list,item,label,toggle,children.style.display==='none'?'Open':'Close'));item.addEventListener('dblclick',toggle);
-     stack.at(-1).parent.append(item,children);stack.push({level:row.level,parent:children});
+     const topics=[];item.addEventListener('click',()=>choose(list,item,label,toggle,children.style.display==='none'?'Open':'Close',topics));item.addEventListener('dblclick',toggle);
+     stack.at(-1).parent.append(item,children);stack.push({level:row.level,parent:children,topics});
     }else{
-     item.append(icon('topic'),label);const open=()=>show(row.topic,row.anchor);
-     item.addEventListener('click',()=>choose(list,item,label,open,'Display'));item.addEventListener('dblclick',open);stack.at(-1).parent.appendChild(item);
+     item.append(icon('topic'),label);const open=()=>show(row.topic,row.anchor);for(const book of stack)book.topics.push(row.topic);
+     item.addEventListener('click',()=>choose(list,item,label,open,'Display',[row.topic]));item.addEventListener('dblclick',open);stack.at(-1).parent.appendChild(item);
     }
    }
    panel.append(el('div',{flex:'none'},'Click a book, and then click Open. Or click another tab, such as Index.'),list);
-  }else{
+  }else if(tab==='index'){
    const input=el('input',{flex:'none',height:'21px'});input.className='nd-edit nd-sunken';input.setAttribute('aria-label','Type the first few letters of the word you are looking for');
    const words=whiteList('listbox');words.setAttribute('aria-label','Index entries');
    const open=keyword=>{if(keyword.topics.length===1){show(keyword.topics[0]);return;}listFound(keyword);};
-   for(const keyword of help.keywords){const item=el('div',{cursor:'default'},keyword.text);item.setAttribute('role','option');item.setAttribute('aria-selected','false');item.addEventListener('click',()=>choose(words,item,item,()=>open(keyword),'Display'));item.addEventListener('dblclick',()=>open(keyword));words.appendChild(item);}
-   input.addEventListener('input',()=>{const wanted=input.value.toLowerCase(),index=help.keywords.findIndex(k=>k.text.toLowerCase().startsWith(wanted));if(index>=0){const item=words.children[index];choose(words,item,item,()=>open(help.keywords[index]),'Display');item.scrollIntoView({block:'nearest'});}});
+   for(const keyword of help.keywords){const item=el('div',{cursor:'default'},keyword.text);item.setAttribute('role','option');item.setAttribute('aria-selected','false');item.addEventListener('click',()=>choose(words,item,item,()=>open(keyword),'Display',keyword.topics.length===1?keyword.topics:null));item.addEventListener('dblclick',()=>open(keyword));words.appendChild(item);}
+   input.addEventListener('input',()=>{const wanted=input.value.toLowerCase(),index=help.keywords.findIndex(k=>k.text.toLowerCase().startsWith(wanted));if(index>=0){const item=words.children[index],keyword=help.keywords[index];choose(words,item,item,()=>open(keyword),'Display',keyword.topics.length===1?keyword.topics:null);item.scrollIntoView({block:'nearest'});}});
    panel.append(el('div',{flex:'none'},'1  Type the first few letters of the word you\'re looking for.'),input,el('div',{flex:'none',paddingTop:'4px'},'2  Click the index entry you want, and then click Display.'),words);
+  }else if(wordList)find(panel,choose);
+  else{
+   // WinHelp creates the word list the first time Find is used ("Creating Word List").
+   const building=el('div',{flex:'none'},'Creating word list...');building.dataset.helpFindBuilding='true';panel.appendChild(building);
+   doc.defaultView.setTimeout(()=>{wordList??=buildHelpWordList(help);if(building.isConnected&&topicsDialog.style.display!=='none')showTopics('find');},0);
   }
-  topicsPanel.append(tabs,panel,actions(primary));
+  topicsPanel.append(tabs,panel,actions(primary,print));
+ }
+ // The Find tab with WinHelp 4's default options (All words, Begin, Auto, Pause).
+ function find(panel,choose){
+  if(!helpWordListCurrent(wordList,help))wordList=buildHelpWordList(help);
+  const label=(text,area)=>el('div',{gridArea:area,alignSelf:'end'},text),side=(text,area,action)=>{const b=push(text,{gridArea:area,width:'82px',alignSelf:'start'});if(action)b.addEventListener('click',action);else b.disabled=true;return b;};
+  const grid=el('div',{flex:'1',minHeight:'0',display:'grid',gridTemplateColumns:'minmax(0,1fr) 82px',gridTemplateRows:'auto 23px auto minmax(0,1fr) auto minmax(0,1.6fr)',gridTemplateAreas:'"l1 ." "input clear" "l2 ." "words options" "l3 ." "topics more"',columnGap:'8px',rowGap:'4px'});
+  const input=el('input',{gridArea:'input',height:'21px',alignSelf:'center',boxSizing:'border-box'});input.className='nd-edit nd-sunken';input.value=findText;input.setAttribute('aria-label','Type the word(s) you want to find');
+  const words=whiteList('listbox'),found=whiteList('listbox');words.setAttribute('aria-label','Matching words');words.setAttribute('aria-multiselectable','true');found.setAttribute('aria-label','Topics found');
+  Object.assign(words.style,{gridArea:'words'});Object.assign(found.style,{gridArea:'topics'});
+  const more=el('div',{gridArea:'more',display:'flex',flexDirection:'column',gap:'6px'}),count=el('div',{flex:'1',padding:'0 3px',boxShadow:STATUS_EDGE}),mode=el('div',{flex:'1',padding:'0 3px',boxShadow:STATUS_EDGE},'All words, Begin, Auto, Pause');
+  count.dataset.helpFindCount='true';
+  const status=el('div',{flex:'none',display:'flex',gap:'2px',height:'16px',lineHeight:'16px',whiteSpace:'nowrap',overflow:'hidden'});status.append(count,mode);
+  let picked=new Set();
+  const mark=(row,on)=>{row.setAttribute('aria-selected',String(on));Object.assign(row.style,{background:on?SELECTED:'',color:on?'#fff':''});};
+  // The topics found for the typed words and the picked matching words.
+  const topics=result=>{
+   found.replaceChildren();
+   for(const topic of result.topics){
+    const item=el('div',{cursor:'default',whiteSpace:'nowrap'},help.topics[topic].title);item.setAttribute('role','option');item.setAttribute('aria-selected','false');item.dataset.helpTopic=String(topic);
+    item.addEventListener('click',()=>choose(found,item,item,()=>show(topic),'Display',[topic]));item.addEventListener('dblclick',()=>show(topic));found.appendChild(item);
+   }
+   count.textContent=`${result.topics.length} Topic${result.topics.length===1?'':'s'} Found`;choose(found,null,null,null,'Display');
+  };
+  // Typed text: the matching words (all marked until some are picked) and their topics.
+  const search=()=>{
+   findText=input.value;picked=new Set();const result=findHelpTopics(wordList,help,findText),typed=findText.trim()!=='';words.replaceChildren();
+   for(const index of result.matching){
+    const item=el('div',{cursor:'default',whiteSpace:'nowrap'},wordList.words[index]);item.setAttribute('role','option');mark(item,typed);
+    item.addEventListener('click',event=>{
+     if(event.ctrlKey){if(!picked.delete(index))picked.add(index);}else picked=new Set([index]);
+     for(const row of words.children)mark(row,picked.size?picked.has(Number(row.dataset.helpWord)):typed);
+     topics(findHelpTopics(wordList,help,findText,picked));
+    });
+    item.dataset.helpWord=String(index);words.appendChild(item);
+   }
+   topics(result);
+  };
+  input.addEventListener('input',search);
+  more.append(side('Find Similar...','more'),side('Find Now','more',search),side('Rebuild...','more'));
+  grid.append(label('1  Type the word(s) you want to find','l1'),input,side('Clear','clear',()=>{input.value='';search();input.focus();}),
+   label('2  Select some matching words to narrow your search','l2'),words,side('Options...','options'),label('3  Click a topic, then click Display','l3'),found,more);
+  panel.append(grid,status);search();doc.defaultView.setTimeout(()=>input.isConnected&&input.focus(),0);
  }
  // Topics Found: a keyword shared by several topics.
  function listFound(keyword){
@@ -163,7 +263,7 @@ export function createBrowserHelpViewer({container,load,portTopic=null}){
   const list=whiteList('listbox');list.setAttribute('aria-label','Topics Found');let chosen=null;
   const display=push('Display');display.addEventListener('click',()=>chosen!==null&&show(chosen));
   for(const topic of keyword.topics){const item=el('div',{cursor:'default'},help.topics[topic].title);item.setAttribute('role','option');item.setAttribute('aria-selected','false');item.addEventListener('dblclick',()=>show(topic));item.addEventListener('click',()=>{for(const r of list.children)r.setAttribute('aria-selected',String(r===item));chosen=topic;});list.appendChild(item);}
-  const row=actions(display,false);row.lastChild.replaceWith(Object.assign(push('Cancel',{width:'75px'}),{onclick:()=>showTopics('index')}));
+  const row=actions(display);row.lastChild.replaceWith(Object.assign(push('Cancel',{width:'75px'}),{onclick:()=>showTopics('index')}));
   topicsPanel.append(el('div',{flex:'none',paddingBottom:'6px'},'Click a topic, then click Display.'),list,row);
  }
  function failure(message){if(!root)build();titleText.textContent='Petz 5 Help';root.setAttribute('aria-label','Petz 5 Help');header.style.display='none';topicsDialog.style.display='none';topicWindow.style.display='flex';body.replaceChildren(el('p',{},message));for(const b of Object.values(buttons))b.disabled=true;}
@@ -173,8 +273,9 @@ export function createBrowserHelpViewer({container,load,portTopic=null}){
   if(!root)build();
   for(const b of Object.values(buttons))b.disabled=false;
   titleText.textContent=help.title;
-  if(command===3||!current){history=[];current=null;show(help.defaultTopic,null,false);}
-  if(command===9&&root.dataset.helpOpen!=='true')showTopics('contents');
+  if(command===9&&root.dataset.helpOpen!=='true'){
+   history=[];current=null;topicWindow.style.display='none';optionsMenu.style.display='none';root.setAttribute('aria-label',help.title);delete root.dataset.helpTopic;showTopics(lastTab);
+  }else if(command===3||!current){history=[];current=null;show(help.defaultTopic,null,false);}
   root.dataset.helpOpen='true';root.style.display='block';
  }
  async function port(){

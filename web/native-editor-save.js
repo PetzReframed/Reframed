@@ -16,6 +16,7 @@ import {createNativeAreaLookup} from './native-area-lookup.js';
 import {createNativeAreaDirectoryRefresh} from './native-area-directory-refresh.js';
 import {createNativeGotoMenu} from './native-goto-menu.js';
 import {createNativeEditorObjects} from './native-editor-objects.js';
+import {createNativeEditorMedia} from './native-editor-media.js';
 
 // Editor.env save10010550..10010dd6 with its two typed catches (100108b5,
 // 10010cf4), scene stream1000cd50..1000d5da, header1000d670..1000d829,
@@ -24,9 +25,10 @@ import {createNativeEditorObjects} from './native-editor-objects.js';
 // writes its int32 strlen and bytes. The ostrstream is the MSVCIRT dynamic
 // strstreambuf: setbuf9ac0 keeps only a nonzero size as its growth increment
 // (the XLock pointer is ignored) and growth9810 adds max(increment,1).
-// The ofstream is the browser filesystem's explicit FILE output. Bitmap/icon
-// and sound-file embedding, non-Outline object StreamOut slots, the name
-// dialogs209/302 and Oberon::RemArea remain explicit boundaries.
+// The ofstream is the browser filesystem's explicit FILE output. The backdrop
+// bitmap row 1000d0d8 is native-editor-media.js; icon and sound-file embedding,
+// non-Outline object StreamOut slots, the name dialogs209/302 and
+// Oberon::RemArea remain explicit boundaries.
 export const NATIVE_EDITOR_SIGNATURE='Playscene Editor (c) 2002 Ubi Soft Inc.';
 export function createNativeEditorSave(world){
  const nil=x=>x===null||x===0||x===undefined,fail=n=>{throw Error(`Native Editor save requires ${n}.`);};
@@ -83,7 +85,7 @@ export function createNativeEditorSave(world){
    for(let g=0;g<4;g++)streamVector(out,area,0xd44+g*12);
    out.write(bytes(area).subarray(0xd74,0xd84),16);
    if(!(Number(flag)&255)){
-    if(bytes(h.readPointer(area,0xce8))[0]===0)out.write(Uint8Array.of(0),1);else{out.write(Uint8Array.of(1),1);call('streamNativeEditorBitmap1000d0d8',area,out);}
+    if(bytes(h.readPointer(area,0xce8))[0]===0)out.write(Uint8Array.of(0),1);else{out.write(Uint8Array.of(1),1);createNativeEditorMedia(world).streamBackdrop(area,out,h.bytes(f,0x3c,0x20));}
     list.field4=0;list.field8=0;list.field0=allocate(0);listLive=true; //PetzNew(0)
     strings.constructString(more,ansi('more'));moreLive=true;
     // 10018a80 grows to max(2*capacity or 1,count+1), copy-assigns old rows

@@ -1,3 +1,4 @@
+import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -58,6 +59,7 @@ export function createNativePetFoodPreference(world){
    return finish(true);
   }catch(e){if(Number.isInteger(e?.nativeCode)){for(const r of owned.reverse())r.field0=0x5b6888;heap.releaseStackStorage(raw);}throw e;}
  }
- function invoke(actor,table,slot,...args){if(known(table)&&slot===0x4dc)return accepts(actor,...args);return call('invokeUnknownNativeFoodPreferenceVirtual',actor,table,slot,...args);}
+ // Pig.dog's own +4dc (10002be0): any food satisfies a pig (test eax,eax; setne al; ret 4).
+ function invoke(actor,table,slot,...args){if(known(table)&&slot===0x4dc)return getNativeBreedVtableEvidence(table)?.name==='Pig.dog'?Number(args[0]!==null&&args[0]!==0&&args[0]!==undefined):accepts(actor,...args);return call('invokeUnknownNativeFoodPreferenceVirtual',actor,table,slot,...args);}
  return{invoke,accepts};
 }

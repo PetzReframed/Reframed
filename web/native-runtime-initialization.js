@@ -15,7 +15,10 @@ export function createNativeRuntimeInitialization(world){
  function initialize(){const toys=vector(0x66a348),breeds=vector(0x66a598),areas=vector(0x66a578),scan=(v,path,pattern,type)=>world.scanNativeRuntimeCatalog4bb5e0===undefined?createNativeRuntimeCatalogScan(world).scan(v,path,pattern,type):call('scanNativeRuntimeCatalog4bb5e0',v,path,pattern,type);
   toys.field4=0;scan(toys,'\\Resource\\Toyz','*.toy',2);scan(toys,'\\Resource\\Clothes','*.clo',2);breeds.field4=0;
   if(call('getShlGlobals').field278!==0)scan(breeds,'\\Resource\\Dogz','*.dog',1);
+  //Port switch (native-pigs-bunnies.js): Pig.pig is a dog breed file and Bunny.bunny a cat one.
+  if(world.nativePigsBunnies===true&&call('getShlGlobals').field278!==0)scan(breeds,'\\Resource\\Pigz','*.pig',1);
   if(call('getShlGlobals').field278!==1)scan(breeds,'\\Resource\\Catz','*.cat',0);
+  if(world.nativePigsBunnies===true&&call('getShlGlobals').field278!==1)scan(breeds,'\\Resource\\Bunnyz','*.bunny',0);
   areas.field4=0;const files=world.global66a360,heap=nativeRuntimeMemoryFor(files);if(!heap)throw Error('Native runtime initialization requires shared global66a360 FileList.');const bytes=heap.bytes(files,8,4);new DataView(bytes.buffer,bytes.byteOffset,4).setInt32(0,0,true);
   if(world.enumerateNativeRuntimeAreas4784a0!==undefined)call('enumerateNativeRuntimeAreas4784a0',files,'\\Resource\\Area','*.env',0);else createNativePetSaveFileList(world).enumerate(files,'\\Resource\\Area','*.env',0);
   scan(areas,'\\Resource\\Area','*.env',4);shrink(toys);shrink(breeds);shrink(areas);

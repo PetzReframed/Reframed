@@ -1,3 +1,4 @@
+import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -74,11 +75,15 @@ export function createNativePetDiscipline(world){
  }
  // 501de0: event 14 only. Pause, punish through +8ac, and unless +79c
  // handles it, add goal 92 (sprayed) at priority 100 and show banner row 15.
+ // Pig.dog's own +7b4 (10002a30..10002bd9) passes other events to the imported
+ // 501de0 and for event 14 pauses and adds the same goal without +8ac or +79c,
+ // then shows banner row 14 (+1f80 of Get_g_BannerSprite 4b3c80's +3650).
  function* eventDisciplineToyTask(actor,event,_priority){
   if(event.field4!==14)return;
+  const pig=getNativeBreedVtableEvidence(actor?.execution?.field0)?.name==='Pig.dog';
   child(actor,0x3a0,0x32,0x29a);
-  child(actor,0x8ac,event.field8.fieldc,event.field18.fieldc,0);
-  if(low(child(actor,0x79c,event)))return;
+  if(!pig){child(actor,0x8ac,event.field8.fieldc,event.field18.fieldc,0);
+  if(low(child(actor,0x79c,event)))return;}
   const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(0x180)),views=createNativeHeapRecordViews(heap,raw);
   for(let n=0x140;n<0x160;n+=4)views.pointers.add(n);
   const token=notifications.projectGoal(views,0),second=constructNativeSpriteReference(views.record(0x150,16)),first=constructNativeSpriteReference(views.record(0x140,16));
@@ -89,7 +94,7 @@ export function createNativePetDiscipline(world){
    yield* managerTask(actor,0x10,token);
    notifications.destroyGoal(token);goal=null;
    const banner=world.global66a240.execution.field3650,destination=world.global647d28;if(destination===undefined)fail('global647d28 banner storage');
-   nativeRuntimeMemoryFor(destination).bytes(destination,0,576).set(nativeRuntimeMemoryFor(banner).bytes(banner,0x21c0,576));
+   nativeRuntimeMemoryFor(destination).bytes(destination,0,576).set(nativeRuntimeMemoryFor(banner).bytes(banner,pig?0x1f80:0x21c0,576));
    heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(goal)notifications.destroyGoal(goal);if(argumentsLive){links.destroy(first,0);links.destroy(second,0);}heap.releaseStackStorage(raw);}throw error;}
  }

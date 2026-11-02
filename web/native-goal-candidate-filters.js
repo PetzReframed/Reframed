@@ -1,3 +1,6 @@
+import {nativeSpecialBreedBehavior} from './native-special-breed-initialization.js';
+import {createNativeSpecialBreedBehavior} from './native-special-breed-behavior.js';
+import {nativePigBunnyBreed} from './native-pigs-bunnies.js';
 import {createNativeSnowSceneRunAndSlide,nativeSnowRunAndSlideKind} from './native-snow-scene-run-and-slide.js';
 import {createNativeLegacyDogbedBehavior} from './native-legacy-dogbed-behavior.js';
 import {nativeDogbedBehaviorKind} from './native-legacy-dogbed-registration.js';
@@ -147,7 +150,7 @@ export function createNativeGoalCandidateFilters(world){
    if(body===0x543020){
     const cursor='global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0');
     if(cursor.execution.field3cbc>12000||(pet.execution.field4b64.field5bb90!==null&&pet.execution.field4b64.field5bb90!==0)||pet.execution.field4900!==-1||low(v(0x930)))return finish(0);
-    if(!low(v(0x14))&&!low(v(0x18)))return finish(0);
+    if(!low(v(0x14))&&!low(v(0x18))&&nativePigBunnyBreed(world,pet)===null)return finish(0); //port switch: a pig or bunny may seek a mate (native-pigs-bunnies.js)
    }
    if(body===0x544a10&&v(0x18c,1)!==1)return finish(0);
    for(const [offset,value]of definition.before)data.setInt32(offset,value,true);
@@ -228,6 +231,7 @@ export function createNativeGoalCandidateFilters(world){
   if(slot===0xc&&nativeSledBehaviorKind(table)==='goal')return createNativeSledBehavior(world).filter(descriptor,...args);
   if(slot===0xc&&isNativeSnowSceneActColdTable(table))return createNativeSnowSceneActCold(world).filter(descriptor,...args);
   if(slot===0xc&&isNativeBackYardBehaviorTable(table))return createNativeBackYardBehavior(world).filter(descriptor,...args); //Back Yard GoalDistantDogBarking 100011f0
+  if(slot===0xc&&nativeSpecialBreedBehavior(table)?.kind==='goal')return createNativeSpecialBreedBehavior(world).filter(descriptor,...args); //Bunny/Pig module goals
   if(typeof world.invokeUnknownNativeGoalCandidateDescriptorVirtual!=='function')fail(`invokeUnknownNativeGoalCandidateDescriptorVirtual (slot0x${slot.toString(16)}, table ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
   return call('invokeUnknownNativeGoalCandidateDescriptorVirtual',descriptor,table,slot,...args);
  }

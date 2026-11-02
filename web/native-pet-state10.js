@@ -27,6 +27,10 @@ import {createNativeAdjectivePredicate} from './native-adjective-predicate.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativePetStateVirtuals} from './native-pet-state-virtuals.js';
+import {createNativePetGoalPause} from './native-pet-goal-pause.js';
+import {createNativeSocialCandidateQuery} from './native-social-candidate-query.js';
+import {castNativePetUpdateAttachment} from './native-pet-startup-world-references.js';
+import {isNativeAlpoSpriteTable} from './native-alpo-sprite-tables.js';
 
 // State10 StateDropped (descriptor 5be178, execute 508f30..50a638): a pet the
 // player let go of (State 9 releases into it) falls, lands and picks its next
@@ -37,8 +41,8 @@ import {createNativePetStateVirtuals} from './native-pet-state-virtuals.js';
 // speed and the pet's height above the floor. Updates (50a28d..50a61d) keep a
 // newborn on its ball 15, follow the script's bit 0/6 events and, when a
 // script completes, land (0x85) or leave through +4ec or State 11.
-// Pet +3f8 4b8310 (basket under the pet) and +95c 580c70 (ledge under balls 6
-// and 8) are implemented here.
+// Pet +3f8 4b8310 (basket under the pet), +95c 580c70 (ledge under balls 6
+// and 8) and +954 5808c0 (BumpNearbyToys) are implemented here.
 export function createNativePetState10(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native dropped state requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native dropped state requires synchronous ${n}.`);return r;};
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),low=x=>(Number(x)&255)!==0,nil=x=>x===null||x===0;
@@ -66,6 +70,15 @@ export function createNativePetState10(world){
    if(slot===0x3f8)return basketUnder(a);
    if(slot===0x408)return pillowUnder(a);
    if(slot===0x95c)return ledgeUnder(a,...args);
+   if(slot===0x954)return bumpNearbyToys(a);
+   if(slot===0x384)return createNativePetSocialObjects(world).query(a,...args);
+   if(slot===0x314)return createNativePetGoalPause(world).child(a,t,slot,...args);
+  }
+  // GetGrabable 420940 (+3667), SetSpeed 420b60 (+3bd0) and SetAngle 420b80 (+3bd8):
+  // one body each in all 612 AlpoSprite classes, pets included.
+  if((slot===0x214||slot===0x280||slot===0x288)&&(known(t)||isNativeAlpoSpriteTable(t))){
+   const b=nativeRuntimeMemoryFor(a).bytes(a);if(slot===0x214)return b[0x3667];
+   new DataView(b.buffer,b.byteOffset,b.byteLength).setFloat64(slot===0x280?0x3bd0:0x3bd8,args[0],true);return args[0];
   }
   return held.invoke(a,t,slot,...args);
  }
@@ -145,6 +158,31 @@ export function createNativePetState10(world){
    }
    const retiring=predicate;predicate=null;predicates.destroy(retiring);free();heap.releaseStackStorage(raw);return found;
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(predicate)predicates.destroy(predicate);free();heap.releaseStackStorage(raw);}throw error;}
+ }
+ // 5808c0..580a87 BumpNearbyToys, at the landing's cue 6 when trait 5 is 0 and
+ // no pillow is under the pet: each row of the pet's +384(1,0,list,1,0) list
+ // closer than 100 (+314), hosted by an Area (+3b64 cast Host 63bf30 -> Area
+ // 643c98) and grabbable (+214) gets +288 SetAngle(atan2 of its +318 point
+ // minus the pet's; the 0.0 at 5a9590 when they coincide), +280 SetSpeed(5.0)
+ // and its own +274 SetUsed(pet). The rows (+8(0)) and vector (463fe0) go last.
+ function bumpNearbyToys(a){
+  const heap=nativeRuntimeMemoryFor(a),raw=heap.registerStackStorage(new Uint8Array(28)),views=createNativeHeapRecordViews(heap,raw),rows=createNativeSocialCandidateQuery(world);views.pointers.add(16);
+  const target=views.record(0,8),self=views.record(8,8),vector=views.record(16,12);vector.field0=null;vector.field4=0;vector.field8=0;let live=false;
+  const cleanup=()=>{live=false;rows.destroyRows(vector.field0,vector.field4);if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);};
+  try{
+   const storage=call('allocateNativePetConstruction',1);
+   if(nil(storage)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native bump allocation failure.'),{nativeCode:e.code});}
+   heap.bytes(storage).fill(0);vector.field0=storage;live=true;
+   const count=v(a,0x384,1,0,vector,1,0),row=i=>rows.refAt(vector.field0,i).fieldc,at=(i,slot,...args)=>{const sprite=row(i);return invoke(sprite,sprite.execution.field0,slot,...args);};
+   for(let i=0;i<count;i++){
+    if(nil(row(i))||v(a,0x314,row(i))>=100)continue;
+    const host=row(i).execution.field3b64;if(nil(host)||nil(castNativePetUpdateAttachment(a,host,world))||!low(at(i,0x214)))continue;
+    v(a,0x318,target,row(i));v(a,0x318,self,a);
+    const dy=(target.field4-self.field4)|0,dx=(target.field0-self.field0)|0;
+    at(i,0x288,dy===0&&dx===0?0:Math.atan2(dy,dx));at(i,0x280,5);at(i,0x274,a);
+   }
+   cleanup();heap.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode)){if(live)cleanup();heap.releaseStackStorage(raw);}throw error;}
  }
  // 580c70: the first ledge of the Area (+ac) whose top lies within 150 below
  // ball 8 and whose span, widened by 20, holds balls 6 and 8. Writes a ledge

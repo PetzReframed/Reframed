@@ -1,3 +1,4 @@
+import {nativeSamePigBunnyBreed} from './native-pigs-bunnies.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
@@ -43,9 +44,12 @@ export function createNativePetMating(world){
   function catchBody(){stage=7;let owner=info(p(52)),value=owner.field5bb94;if(!nil(value)){destroyAncestry(value);free(value);owner.field5bb94=null;}for(let offset=0x5bba0;offset<0x5bbb0;offset+=4){owner=info(p(52));const key='field'+offset.toString(16);value=owner[key];if(!nil(value)){destroyLnz(value);free(value);owner[key]=null;}}owner=info(p(52));value=owner.field5bb90;if(!nil(value)){destroyGenome(value);free(value);owner.field5bb90=null;}void world.global6696c0;const code=world.global6696c0;word(44,code);throw Object.assign(Error('Native Mate catch rethrow'),{nativeCode:read(44)});}
   try{
    const initialTable=first.execution.field0;raw[59]=0;const species=child(first,initialTable,0x18c,1);second=p(68);if(species!==v(second,0x18c,1))return raw[59];
-   if(!low(v(first,0x18))&&!low(v(first,0x14)))return raw[59];if(!low(v(second,0x18))&&!low(v(second,0x14)))return raw[59];
+   //Port switch (native-pigs-bunnies.js): a pig with a pig or a bunny with a bunny; never pig x dog or bunny x cat.
+   if(!nativeSamePigBunnyBreed(world,first,second)){if(!low(v(first,0x18))&&!low(v(first,0x14)))return raw[59];if(!low(v(second,0x18))&&!low(v(second,0x14)))return raw[59];}
    const a=info(first),b=info(second),sex=a.flag5bbb0,otherSex=b.flag5bbb0;if(sex===otherSex||low(a.flag5bbb1)||low(b.flag5bbb1))return raw[59];if(!low(v(first,0x48c))||!low(v(second,0x48c)))return raw[59];
    if(low(info(first).flag5bbb0)){mother=first;put(64,second);}else{mother=second;put(64,first);}put(52,mother);if(!nil(info(mother).field5bb90)||((Number(mother.execution.field4900)<<16)>>16)!==-1)return raw[59];
+   //Port switch: a pig or bunny saved without LnZ genes (Petz 4 import, switch-off save) gets them as 4bed10 builds them.
+   if(nativeSamePigBunnyBreed(world,first,second))for(const x of[first,second])createNativeGenomeStartup(x,world).ensureLnzGenes(info(x).field5bb88);
    stage=0;const paternal=at(16,12),maternal=at(28,12);paternal.field0=null;paternal.field4=0;paternal.field8=0;paternal.field0=alloc(0);const father=p(64);stage=1;invoke('createNativeMatingGamete',reproduction.createGamete,info(father).field5bb88,paternal);
    maternal.field0=null;maternal.field4=0;maternal.field8=0;maternal.field0=alloc(0);const maternalInfo=info(mother);stage=2;invoke('createNativeMatingGamete',reproduction.createGamete,maternalInfo.field5bb88,maternal);
    const allocation=alloc(24);put(40,allocation);stage=3;const genome=nil(allocation)?null:invoke('combineNativeMatingGenome',reproduction.combine,allocation,maternal,paternal),paternalCount=paternal.field4,paternalBuffer=paternal.field0;stage=2;destroyRows(paternalBuffer,paternalCount);void paternal.field4;void paternal.field0;const maternalCount=maternal.field4,maternalBuffer=maternal.field0;paternal.field4=0;destroyRows(maternalBuffer,maternalCount);void maternal.field4;void maternal.field0;maternal.field4=0;

@@ -40,11 +40,12 @@ export function createNativeCaseDrawing(world){
    for(index.field0=0;index.field0<10;index.field0=(index.field0+1)|0){let i=index.field0;if(s[`flag${(0x3e30+i).toString(16)}`]!==1)continue;const button=at(0x3c74+i*16);
     if(i===0||i===1){
      if(s.flag43a8){const t=s.field0;s.flag43a8=0;virtual(actor,t,0x1ac,1);}
-     const base=i*16;let target=heap.readPointer(actor,0x3da4+base);copy(rect,button);
+     const base=i*16,slots=world.nativeCaseSlots,k=slots?slots.visible(s,i):i,slotTarget=()=>slots?slots.target(s,k):heap.readPointer(actor,0x3da4+base); //port addition: the logical slot this button shows (native-case-slots.js)
+     let target=slotTarget();copy(rect,button);
      s[i===0?'flag3e38':'flag3e39']=nil(target)?0:1;
-     if(!nil(target)){target=heap.readPointer(actor,0x3da4+base);putText(heap.bytes(target,0x3696));}else{putText('Pick A Pet');translate();}
-     i=index.field0;if(s[`flag${(0x3d6e+i).toString(16)}`]&&!heap.readPointer(actor,0x3da4+base)){
-      s[`flag${(0x3d6e+i).toString(16)}`]=0;const f=frame(i-2),r=frames.rectangle(s.field3c24,v.record(0x90,16),f);copy(button,r);virtual(actor,s.field0,0x1ac,1);copy(rect,button);
+     if(!nil(target)){target=slotTarget();putText(heap.bytes(target,0x3696));}else{putText('Pick A Pet');translate();}
+     i=index.field0;if((slots?slots.flag(s,k):s[`flag${(0x3d6e+i).toString(16)}`])&&!slotTarget()){
+      if(slots)slots.setFlag(s,k,0);else s[`flag${(0x3d6e+i).toString(16)}`]=0;const f=frame(i-2),r=frames.rectangle(s.field3c24,v.record(0x90,16),f);copy(button,r);virtual(actor,s.field0,0x1ac,1);copy(rect,button);
      }
      const f=frame(i);paint(s.field3c24,f,button,button);measure(1);label(1);
     }else if(i===3||i===4){
@@ -54,6 +55,7 @@ export function createNativeCaseDrawing(world){
      frames.namedRectangle(s.field3c24,v.record(0xc0,16),'ToyzA');film=s.field3c24;const r=frames.rectangle(film,v.record(0xa0,16),film.field112),left=r.field0,b=virtual(actor,s.field0,0x28),boundsLeft=b.field0,x=((view?view.knob:s.field3e44)+boundsLeft-left)|0,slider=at(0x3ce4),top=slider.field4,y=half(slider.fieldc+top),oldTop=slider.field4,oldBottom=slider.fieldc,oldLeft=slider.field0,oldRight=slider.field8;shift(slider,(x-half(oldRight+oldLeft))|0,(y-half(oldBottom+oldTop))|0);const f=frame(7);paint(s.field3c24,f,slider,slider);
     }else{const f=frame(i);paint(s.field3c24,f,button,button);}
    }
+   if(world.nativeCaseSlots)world.nativeCaseSlots.draw(actor,destination,clip); //port addition: the slot list's arrows (native-case-slots.js)
    let registerEDI=10;
    if(s.field3c60===1){for(index.field0=0;index.field0<s.field3e10;index.field0=(index.field0+1)|0){const i=index.field0,shown=(Math.imul(view?view.row:s.field3de4,s.field3dfc)+i)|0;if(shown<0||shown>=(view?view.count:s.field3dcc))continue;const item=view?view.rows[shown]:shown;let image=heap.readPointer(s.field3dd4,item*4);if(nil(image)||!image.fieldc||readInt(s.field3e24,i*4)!==0)continue;
      const found=frames.find(image,'AwayA');registerEDI=(((registerEDI&0xffff0000)|(found&65535))+1)|0;image=heap.readPointer(s.field3dd4,item*4);const r=frames.rectangle(image,v.record(0x68,16),registerEDI);copy(rect,r);const cell=rectAt(s.field3e0c,i*16);center(rect,cell);

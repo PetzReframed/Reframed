@@ -18,7 +18,8 @@ export function createNativeCaseDestruction(world){
   const stack=heap.registerStackStorage(bytes),point=heap.bytes(stack,8,8),data=new DataView(point.buffer,point.byteOffset,8);
   const free=offset=>{const p=heap.readPointer(actor,offset);if(!nil(p)){call('freeNativePetConstruction',p);heap.writePointer(actor,offset,null);}};
   const host=h=>{alpo.destroyHost(null,h,()=>h['field'+(h.field4.field4+4).toString(16)]);heads.destroy(h.field21c);};
-  const references=()=>{let i=1;const refs=[s.field3d98,s.field3da8];try{for(;i>=0;i--)links.destroy(refs[i],0);}catch(error){if(Number.isInteger(error?.nativeCode))for(i--;i>=0;i--)links.destroy(refs[i],0);throw error;}};
+  const references=()=>{if(world.nativeCaseSlots)world.nativeCaseSlots.destroy(actor); //port addition: the extra slot references (PETZ_MAX_PETS, native-case-slots.js)
+   let i=1;const refs=[s.field3d98,s.field3da8];try{for(;i>=0;i--)links.destroy(refs[i],0);}catch(error){if(Number.isInteger(error?.nativeCode))for(i--;i>=0;i--)links.destroy(refs[i],0);throw error;}};
   // Original refresh4e4f06 owns these Filmstrips via42c660; final4e1103
   // only freed their pointer array. Retire its captured elements before the
   // backing to correct that original leak. Failed elements stay published.

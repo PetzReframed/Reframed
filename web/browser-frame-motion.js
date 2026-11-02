@@ -32,7 +32,8 @@ export function browserFramePhase(t,fps=60){
  return Math.min(1,(Math.floor(Math.max(0,t)*steps)+1)/steps);
 }
 
-// wasm: the pixel kernels (null runs the JS loops; both give the same bytes).
+// wasm: the pixel kernels, used once ready (null or not ready runs the JS
+// loops; both give the same bytes).
 export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}){
  // Inactive (20 presented frames per second) the capture does nothing.
  const anchors=new WeakMap(),blits=new Map(),surfaces=new Map(),layerOf=new WeakMap();let pending=null,active=true,taken=0;
@@ -58,7 +59,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
   const {owner}=state,z=++state.depth;let mask,any=false,color=null;
   // WASM: the rectangle's current rows, its previous copy and owner rows go to
   // scratch (16 slack bytes after each pixel block for the SIMD reads).
-  if(wasm){
+  if(wasm?.ready){
    const n=width*height,previous=n*3+16,maskAt=previous+n*3+16,ownerAt=(maskAt+n+1)>>1,{u8,u16}=wasm.reserve(ownerAt*2+n*2);
    for(let y=0;y<height;y++){const at=row(info,p.top+y)+p.left*3,o=(p.top+y)*info.width+p.left;u8.set(pixels.subarray(at,at+width*3),y*width*3);u16.set(owner.subarray(o,o+width),ownerAt+y*width);}
    u8.set(p.copy,previous);any=wasm.motionMask(0,previous,maskAt,ownerAt*2,n,z)!==0;

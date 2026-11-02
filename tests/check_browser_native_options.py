@@ -132,7 +132,9 @@ def run(browser, origin, runtime):
         out['open'] = native(page, OPTIONS)
         assert out['open']['rows'] == 2 and out['open']['row'] == 1 and out['open']['modal'] == 1, out
         held = tick(); page.wait_for_timeout(1500); out['ticksWhileOpen'] = tick() - held
-        assert out['ticksWhileOpen'] == 0, out
+        # DialogBox's modal loop still dispatches WM_TIMER: after the +34 countdown tick the world keeps
+        # updating behind General Options (40a890 runs from the menu, outside 402f30).
+        assert out['ticksWhileOpen'] > 0, out
 
         # The Sound Effects group moved to Sound Options (port layout): its boxes are hidden
         # here, still set from the bytes, so OK leaves +3ec/+3ed/+3ee as they are.

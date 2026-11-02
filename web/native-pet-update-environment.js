@@ -1,3 +1,10 @@
+import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {constructNativeSpriteReference} from './native-reference-link.js';
+import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
+import {createNativePetPeerRelationshipUpdate} from './native-pet-peer-relationship-update.js';
+import {createNativeTraitMapping} from './native-trait-mapping.js';
+import {constructNativeParameterizedEmotionToken,createNativePetEmotions} from './native-pet-emotions.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativePetActionMapping} from './native-pet-action-mapping.js';
@@ -55,7 +62,51 @@ export function createNativePetUpdateEnvironment(world) {
     if (Number.isInteger(pointer) && pointer >= -0x80000000 && pointer <= 0xffffffff) return pointer >>> 0;
     throw new Error('Native pet update environment requires actual text pointer identity.');
   }
+  // Pig.dog's own +4f4 (100022a0..1000290a): the imported 51d8d0 first; then, once
+  // timeGetTime()/17 passes +4c04, biorhythm 1 above 61 drops by one (+72c/+730)
+  // and the next time is now + rand2(5,10)*60; and with +3d04 at 9, trait 2 above
+  // 60 with emotion 4 below 50, or trait 3 below 30 with emotion 6 below 50, each
+  // on a 30% chance, adds EmotionToken(4 or 6, 0x37) about +3ee4 (or the cursor).
   function handleMiscEnvironment(actor){
+    baseMiscEnvironment(actor);
+    if(getNativeBreedVtableEvidence(state(actor).field0)?.name==='Pig.dog')pigMiscEnvironment(actor);
+  }
+  function pigMiscEnvironment(actor){
+    const s=state(actor),table=()=>s.field0,links=createNativeReferenceLink(world);
+    const chance=n=>Number((randomSample(()=>call('nextRandom'))>>2)%100<n);
+    const now=Math.floor((call('timeGetTime')>>>0)/17)>>>0;
+    if((s.field4c04>>>0)<now){
+      const value=(createNativePetLocomotionVirtuals(world).invoke(actor,table(),0x72c,actor,1)-1)|0;
+      if(value>60)createNativePetPeerRelationshipUpdate(world).child(actor,table(),0x730,actor,1,value);
+      const r=((randomSample(()=>call('nextRandom'))>>2)%6+5)|0; //rand2(5,10) 490bc0
+      s.field4c04=(now+Math.imul(r,60))>>>0;
+    }
+    if((s.field3d04|0)!==9)return;
+    const trait=n=>createNativeTraitMapping(actor,world).value(n,actor),emotionValue=n=>createNativePetStateVirtuals(world).invoke(actor,table(),0x2e8,n);
+    let kind=0;
+    if(trait(2)>60&&emotionValue(4)<50&&chance(30))kind=4;
+    else if(trait(3)<30&&emotionValue(6)<50&&chance(30))kind=6;
+    if(!kind)return;
+    const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(0xf4)),views=createNativeHeapRecordViews(heap,raw);
+    const reference=at=>{for(const n of[0,4,8,12])views.pointers.add(at+n);return constructNativeSpriteReference(views.record(at,16));};
+    const subject=()=>{const sprite=s.field3ee4;return sprite===null||sprite===0?createNativePetStartupWorldReferences(world).cursor():sprite;};
+    const live=[];
+    try{
+      const first=reference(kind===4?0x90:0x20);links.assign(first,subject());live.push(first); //Get_g_CursorSprite 4ba5a0 or +3ee4
+      const second=reference(kind===4?0x30:0x60);links.assign(second,subject());live.push(second);
+      const token=views.record(0xa4,0x30);views.pointers.add(0xa4);for(const offset of[0xac,0xbc]){for(const n of[0,4,8,12])views.pointers.add(offset+n);views.embed(token,offset===0xac?'field8':'field18',views.record(offset,16));}
+      const later=reference(0xd8);links.assign(later,first.fieldc); //the second argument, built first
+      const earlier=reference(0xe8);links.assign(earlier,second.fieldc);
+      const event=constructNativeParameterizedEmotionToken(world,token,kind,0x37,earlier,later);
+      const manager=s.field3d54;
+      if(manager.field0?.address===0x5be078&&world.invokeNativePetGoalNotificationManagerVirtual===undefined)createNativePetEmotions(actor,world).addEmotion(manager,event);
+      else call('invokeNativePetGoalNotificationManagerVirtual',actor,manager,manager.field0,0x14,event);
+      event.field0={address:0x5b87c8};event.field18.field0={address:0x5b57ec};links.destroy(event.field18,0);links.destroy(event.field8,0); //InteractionToken 51aaf0
+      while(live.length)links.destroy(live.pop(),0);
+      heap.releaseStackStorage(raw);
+    }catch(error){if(Number.isInteger(error?.nativeCode)){while(live.length)links.destroy(live.pop(),0);heap.releaseStackStorage(raw);}throw error;}
+  }
+  function baseMiscEnvironment(actor){
     const s=state(actor);
     if(integer(s.field3b6c)===-30000&&nil(s.field3f04)&&(Number(invoke(actor,s.field0,0x350))&255)){
       const ref=createNativePetStartupWorldReferences(world).caseReference();

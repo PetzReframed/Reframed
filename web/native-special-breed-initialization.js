@@ -20,6 +20,22 @@ const layouts = {
     [0x8dbc, 'plan', 0x18, false], [0x8dac, 'plan', 0x18, false], [0x8d9c, 'state', 0x14, false]],
 };
 const fail = name => { throw new Error(`Native special breed initialization requires ${name}.`); };
+// Every registered Bunny/Pig descriptor table: { kind, breed, rva } (their executors
+// are in native-special-breed-behavior.js).
+const kinds = new WeakMap();
+export const nativeSpecialBreedBehavior = table => kinds.get(table) ?? null;
+// Slot 0 of every Bunny/Pig descriptor table (Bunny 1640/16d0/... and Pig
+// 1850/1610/16a0/17c0/18e0/1730/1990): Goal/Plan/State base teardown (51af50,
+// 4f6850) into the descriptor base, its condition library released, then
+// freed when the flag asks. Matches invokeDescriptor's slot 0.
+export function destroyNativeSpecialBreedDescriptor(world, source, flags) {
+  if (!kinds.has(source?.field0)) fail('Bunny or Pig descriptor table');
+  source.field0 = BASE;
+  const library = source.field4;
+  if (library !== null && library !== 0) { world.deleteRawMemoryLibrary(library, 1); source.field4 = null; }
+  if (flags & 1) world.freeNativePetConstruction(source);
+  return source;
+}
 
 export async function createNativeSpecialBreedInitialization(moduleOwner, moduleBytes, world) {
   const verified = await createNativeBreedStartupValues(moduleOwner, moduleBytes, world);
@@ -32,6 +48,7 @@ export async function createNativeSpecialBreedInitialization(moduleOwner, module
     return cache.get(rva);
   };
   const definitions = new Map(layouts[name].map(([rva, kind, size, extra]) => [identity(rva), { kind, size, extra }]));
+  for (const [rva, kind] of layouts[name]) kinds.set(identity(rva), Object.freeze({ kind, breed: name, rva }));
   const call = (service, ...args) => {
     if (typeof world[service] !== 'function') fail(service);
     const result = world[service].call(world, ...args);

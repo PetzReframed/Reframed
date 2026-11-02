@@ -55,6 +55,7 @@ export function createNativeWorldAdmission(world) {
  }
  function selectEmptySlot(actor,base,selected){
   const heap=heapFor(actor),bytes=heap.bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+  if(base===0x3da4&&world.nativeCaseSlots){const k=world.nativeCaseSlots.firstEmpty(actor.execution);if(k<0)return 0;data.setInt32(selected,k,true);return 1;} //port addition: every Case slot (PETZ_MAX_PETS, native-case-slots.js)
   for(let i=0;i<2;i++)if(data.getUint32(base+i*16,true)===0){data.setInt32(selected,i,true);return 1;}
   return 0;
  }

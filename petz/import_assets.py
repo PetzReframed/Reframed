@@ -30,6 +30,9 @@ from petz.native_application_ui_resources import (
     APPLICATION_UI_BUNDLE_FILE, decode_application_ui_resources, extract_application_ui_resources,
 )
 from petz.native_help_resources import HELP_CONTENTS_FILE, HELP_FILE, HELP_PACKET, convert_help
+from petz.native_petz4_breed_resources import (
+    PETZ4_BREED_BUNDLE_FILE, decode_petz4_breed_resources, extract_petz4_breed_resources,
+)
 
 ASSET_ROOT = Path(__file__).resolve().parent.parent / "assets"
 BUNDLE_VERSION = 2
@@ -72,7 +75,7 @@ def load_project_assets(root: Path = ASSET_ROOT) -> AssetStore:
         if not isinstance(key, str) or not (key in ("scp-commands.bin", "texture-remap.bin", CURSOR_BUNDLE_FILE,
                                                    PALETTE_BUNDLE_FILE, STATE_NAME_BUNDLE_FILE,
                                                    SHELL_MEDIA_BUNDLE_FILE, APPLICATION_ICON_BUNDLE_FILE, APPLICATION_UI_BUNDLE_FILE, APPLICATION_SPLASH_BUNDLE_FILE, DEFAULT_CASE_SKIN,
-                                                   HELP_FILE, HELP_CONTENTS_FILE)
+                                                   HELP_FILE, HELP_CONTENTS_FILE, PETZ4_BREED_BUNDLE_FILE)
                                            or key.startswith("Resource/")):
             raise AssetError("Unexpected project bundle entry")
         if (not isinstance(entry, dict) or type(entry.get("size")) is not int
@@ -101,6 +104,8 @@ def load_project_assets(root: Path = ASSET_ROOT) -> AssetStore:
             decode_application_ui_resources(data)
         if key == DEFAULT_CASE_SKIN:
             validate_default_case_skin(data)
+        if key == PETZ4_BREED_BUNDLE_FILE:
+            decode_petz4_breed_resources(data)
     resource_root = root / "source" / "Resource"
     actual = {path.relative_to(root / "source").as_posix()
               for path in resource_root.rglob("*") if path.is_file()}
@@ -336,6 +341,39 @@ def import_state_name_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
     return manifest
 
 
+def import_petz4_breed_assets(game_dir: Path, root: Path = ASSET_ROOT, petz4_dir: Path | None = None) -> dict:
+    """Add the pinned Petz 4 Pig/Bunny rows Petz 5 left out (owner-approved restoration)."""
+    if petz4_dir is None:
+        raise AssetError("--petz4-dir is required to restore the Petz 4 Pig and Bunny resources")
+    root, petz4_dir = root.resolve(), petz4_dir.resolve()
+    if root.is_relative_to(petz4_dir) or petz4_dir.is_relative_to(root):
+        raise AssetError("Petz 4 source and project assets must be separate directories")
+    load_project_assets(root)
+    payload = extract_petz4_breed_resources(petz4_dir)
+    lock = root / ".importing"
+    try:
+        stream = lock.open("x")
+    except FileExistsError as exc:
+        raise AssetError("Another asset import is active") from exc
+    try:
+        with stream:
+            stream.write("Stop the server while importing Petz 4 breed resources.\n")
+        path = root / "source" / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        target = root / "source" / PETZ4_BREED_BUNDLE_FILE
+        if not target.is_file() or target.read_bytes() != payload:
+            atomic_write(target, payload)
+        manifest["files"][PETZ4_BREED_BUNDLE_FILE] = {
+            "size": len(payload), "sha256": digest(payload),
+            "source": "Petz 4 Pig.dog/Bunny.cat RT_STRING 69, RT_BITMAP 1050 and Bunny COTTONGREY only",
+        }
+        atomic_write(path, json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8"))
+    finally:
+        lock.unlink()
+    load_project_assets(root)
+    return manifest
+
+
 def import_shell_media_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
     """Add verified shell bitmaps without recopying resources or converting media."""
     game_dir, root = game_dir.resolve(), root.resolve()
@@ -526,6 +564,10 @@ def main() -> None:
                          help="Add verified splash graphics, dialog and quote resources without other conversions")
     partial.add_argument("--help-only", action="store_true",
                          help="Add the original Petz5.hlp and Petz5.cnt and their converted help viewer packet")
+    partial.add_argument("--petz4-breeds-only", action="store_true",
+                         help="Add Petz 4's Pig/Bunny life-stage names, icon and COTTONGREY (needs --petz4-dir)")
+    parser.add_argument("--petz4-dir", type=Path, default=None,
+                        help="Read-only installed Petz 4 directory; also restores its Pig/Bunny rows after a full import")
     args = parser.parse_args()
     try:
         importer = (import_cursor_assets if args.cursors_only else import_palette_assets if args.palette_only
@@ -535,7 +577,12 @@ def main() -> None:
                     else import_application_ui_assets if args.application_ui_only
                     else import_application_splash_assets if args.application_splash_only
                     else import_help_assets if args.help_only else import_assets)
-        manifest = importer(args.game_dir, args.assets_dir)
+        if args.petz4_breeds_only:
+            manifest = import_petz4_breed_assets(args.game_dir, args.assets_dir, args.petz4_dir)
+        else:
+            manifest = importer(args.game_dir, args.assets_dir)
+            if importer is import_assets and args.petz4_dir is not None:
+                manifest = import_petz4_breed_assets(args.game_dir, args.assets_dir, args.petz4_dir)
     except (AssetError, OSError) as exc:
         parser.exit(1, f"Asset import failed: {exc}\n")
     print(f"Verified {len(manifest['files'])} source files, {manifest['audioCount']} PCM WAVs "

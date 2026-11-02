@@ -466,6 +466,11 @@ export function createNativeLnzLoading(world) {
     for (const [name, offset] of scalarDescriptors) {
       if (select(section, name)) readInteger(section, cell(lnz, key(offset)));
     }
+    // Port switch (native-pigs-bunnies.js), bunny breeding only: Bunny's BN.lnz has
+    // its "[Num Ballz] 67" commented out and no master LnZ, so an offspring
+    // appearance load without ball data (4c8260, XBallz null) keeps -1 and the
+    // original would index ball -1; it gets the 67 base balls the file names.
+    if (world?.nativePigsBunnies === true && nil(reference) && signed(lnz.field8) === -1 && signed(lnz.field18) === 1) lnz.field8 = 67;
     for (const [name, offset, limit] of stringDescriptors) {
       if (select(section, name)) readString(section, lnz[key(offset)], limit);
     }

@@ -42,7 +42,7 @@ from petz.native_font_transport import load_native_font_packet
 from petz.native_toy_resources import native_toy_resource_packet
 from petz.native_clothing_resources import native_clothing_catalog, native_clothing_resource_packet
 from petz.native_voice_resources import native_voice_resources
-from petz.voice_engine import MODEL_NAME as VOICE_MODEL_NAME, PACKAGE as VOICE_PACKAGE, VOICE_ROOT, voice_engine_available, voice_engine_file
+from petz.voice_engine import VOICE_ROOT, voice_engine_file, voice_engines
 
 # Worker scripts of the voice commands option (see send_data).
 VOICE_WORKER_SCRIPTS = frozenset({"/browser-voice-recognizer-worker.js", "/voice/engine/moonshine.mjs"})
@@ -55,9 +55,11 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-application-page.js": ("native-application-page.js", "text/javascript; charset=utf-8"),
           "/browser-help-viewer.js": ("browser-help-viewer.js", "text/javascript; charset=utf-8"),
           "/browser-help-content.js": ("browser-help-content.js", "text/javascript; charset=utf-8"),
+          "/browser-help-find.js": ("browser-help-find.js", "text/javascript; charset=utf-8"),
           "/content/help-menu.json": ("content/help-menu.json", "application/json; charset=utf-8"),
           "/content/help.md": ("content/help.md", "text/markdown; charset=utf-8"),
           "/content/about.md": ("content/about.md", "text/markdown; charset=utf-8"),
+          "/content/voice-aliases.json": ("content/voice-aliases.json", "application/json; charset=utf-8"),
           "/browser-sound-routing.js": ("browser-sound-routing.js", "text/javascript; charset=utf-8"),
           "/browser-sound-options.js": ("browser-sound-options.js", "text/javascript; charset=utf-8"),
           "/browser-debug-options.js": ("browser-debug-options.js", "text/javascript; charset=utf-8"),
@@ -1092,6 +1094,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-case-skin-loading.js": ("native-case-skin-loading.js", "text/javascript; charset=utf-8"),
           "/native-case-skin-frames.js": ("native-case-skin-frames.js", "text/javascript; charset=utf-8"),
           "/native-case-size.js": ("native-case-size.js", "text/javascript; charset=utf-8"),
+          "/native-case-slots.js": ("native-case-slots.js", "text/javascript; charset=utf-8"),
           "/native-case-button-frames.js": ("native-case-button-frames.js", "text/javascript; charset=utf-8"),
           "/native-case-geometry.js": ("native-case-geometry.js", "text/javascript; charset=utf-8"),
           "/native-case-options.js": ("native-case-options.js", "text/javascript; charset=utf-8"),
@@ -1140,6 +1143,8 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-door-update.js": ("native-door-update.js", "text/javascript; charset=utf-8"),
           "/native-weather-update.js": ("native-weather-update.js", "text/javascript; charset=utf-8"),
           "/native-weather-dormancy.js": ("native-weather-dormancy.js", "text/javascript; charset=utf-8"),
+          "/native-pigs-bunnies.js": ("native-pigs-bunnies.js", "text/javascript; charset=utf-8"),
+          "/native-special-breed-behavior.js": ("native-special-breed-behavior.js", "text/javascript; charset=utf-8"),
           "/native-adoption-area-update.js": ("native-adoption-area-update.js", "text/javascript; charset=utf-8"),
           "/native-adoption-post-rebuild.js": ("native-adoption-post-rebuild.js", "text/javascript; charset=utf-8"),
           "/native-filmstrip-build-dib.js": ("native-filmstrip-build-dib.js", "text/javascript; charset=utf-8"),
@@ -1185,6 +1190,8 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-general-options-extension.js": ("browser-general-options-extension.js", "text/javascript; charset=utf-8"),
           "/native-palette-spans.js": ("native-palette-spans.js", "text/javascript; charset=utf-8"),
           "/native-wasm-kernels.js": ("native-wasm-kernels.js", "text/javascript; charset=utf-8"),
+          "/native-wasm-kernels.wasm": ("native-wasm-kernels.wasm", "application/wasm"),
+          "/native-wasm-kernels-scalar.wasm": ("native-wasm-kernels-scalar.wasm", "application/wasm"),
           "/native-draw-spans.js": ("native-draw-spans.js", "text/javascript; charset=utf-8"),
           "/browser-remote-channel.js": ("browser-remote-channel.js", "text/javascript; charset=utf-8"),
           "/browser-frame-motion.js": ("browser-frame-motion.js", "text/javascript; charset=utf-8"),
@@ -1291,6 +1298,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-editor-dialog.js": ("native-editor-dialog.js", "text/javascript; charset=utf-8"),
           "/native-editor-save.js": ("native-editor-save.js", "text/javascript; charset=utf-8"),
           "/native-editor-objects.js": ("native-editor-objects.js", "text/javascript; charset=utf-8"),
+          "/native-editor-media.js": ("native-editor-media.js", "text/javascript; charset=utf-8"),
           "/native-draw-port-line.js": ("native-draw-port-line.js", "text/javascript; charset=utf-8"),
           "/native-editor-open.js": ("native-editor-open.js", "text/javascript; charset=utf-8"),
           "/native-smart-message-box.js": ("native-smart-message-box.js", "text/javascript; charset=utf-8"),
@@ -1437,6 +1445,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-voice-recognizer-worker.js": ("browser-voice-recognizer-worker.js", "text/javascript; charset=utf-8"),
           "/browser-voice-panel.js": ("browser-voice-panel.js", "text/javascript; charset=utf-8"),
           "/browser-voice-feedback.js": ("browser-voice-feedback.js", "text/javascript; charset=utf-8"),
+          "/browser-voice-vosk.js": ("browser-voice-vosk.js", "text/javascript; charset=utf-8"),
           "/native-pet-initialization.js": ("native-pet-initialization.js", "text/javascript; charset=utf-8"),
           "/native-pet-startup.js": ("native-pet-startup.js", "text/javascript; charset=utf-8"),
           "/native-pet-lnz-loading.js": ("native-pet-lnz-loading.js", "text/javascript; charset=utf-8"),
@@ -1901,9 +1910,7 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                         raise RequestError("Voice vocabulary requests do not accept query parameters")
                     self.send_json(200, {"resources": native_voice_resources(store.resource_root)})
                 elif parsed.path == "/api/voice-engine":
-                    self.send_json(200, {"available": voice_engine_available(voice_root),
-                                         "engine": f"{VOICE_PACKAGE['name']} {VOICE_PACKAGE['version']}",
-                                         "model": VOICE_MODEL_NAME})
+                    self.send_json(200, voice_engines(voice_root))
                 elif parsed.path.startswith("/voice/"):
                     served = None if parsed.query else voice_engine_file(voice_root, parsed.path)
                     if served is None:

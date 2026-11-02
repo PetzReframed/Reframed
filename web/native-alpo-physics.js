@@ -80,6 +80,7 @@ export function createNativeAlpoPhysics(world){
    // Mouse4cb610: ordinary states do not run base Alpo physics.
    if(slot===0x2bc){if(actor.execution.field3d04===7&&low(child(actor,actor.execution.field0,0x438)))return area(world.global66a820,0xa4,actor);return;}
    if(slot===0x34){const p=createNativeFramePointVirtuals(world).invoke(actor,table,slot);args[0].field0=p.x;args[0].field4=p.y;return args[0];}
+   if(slot===0x2a8)return; //519180 RET 8: a thrown Mouse's landing event (RF-A98A51D5)
    if(slot===0x438){
     const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(call('getNativeMousePhysicsStackBytes',actor,8)),point=createNativeHeapRecordViews(heap,raw).record(0,8);
     try{child(actor,actor.execution.field0,0x34,point);const y=point.field4,captured=actor.execution.field0;point.field4=(y+100)|0;const result=child(actor,captured,0x368,point.field0,point.field4);heap.releaseStackStorage(raw);return result;}
@@ -102,6 +103,11 @@ export function createNativeAlpoPhysics(world){
    if(slot===0x2c0)return run(actor,...args);if(slot===0x2bc)return area(world.global66a820,0xa4,actor);
    if(slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args);
    if(slot===0x1b4)return order(actor,...args);
+   // One body in all 612 AlpoSprite classes (tests/test_native_alpo_physics_slots.py); every DoPhysics run asks
+   // +1d4 and +228, which a thrown Mouse (MouseSprite 5b7124) had no route for (RF-A98A51D5).
+   if(slot===0x21c)return actor.execution.field3c38; //GetGrabbing 420960
+   if(slot===0x1d4)return nil(child(actor,actor.execution.field0,0x21c))&&!nil(actor.execution.field3c48)?1:0; //GetDropped 420740
+   if(slot===0x228){const r=nativeActorRecordViews(nativeRuntimeMemoryFor(actor),actor).record(0x3bb0,16);return r.field0||r.field8||r.field4||r.fieldc?r:child(actor,actor.execution.field0,0x28);} //GetGrabRect 420970
   }
   if(isNativeCaseTable(table))return createNativeCasePhases(world).root(actor,table,slot,...args);
   if(nativeKitchenPropKind(table)?.startsWith('hm'))return nativeScenePropModule(nativeKitchenPropKind(table)).factory(world).invoke(actor,table,slot,...args); //Haunted Mansion props answer their own virtuals

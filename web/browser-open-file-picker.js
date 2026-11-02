@@ -4,7 +4,9 @@ import {installClassicDialogStyle,browserCaptionMove} from './browser-classic-di
 // file input limited to the extensions of the OPENFILENAMEA filter, Open and
 // Cancel. Open answers {name,bytes,mtime}; Cancel, Escape or closing answers
 // null, the original's cancelled dialog. Names must be ANSI and fit the
-// native buffers; nothing is uploaded.
+// native buffers; nothing is uploaded. With intent.multiple (the Editor's
+// Browse, OFN_ALLOWMULTISELECT) several files may be chosen and Open answers
+// them as a list in the order the file input gives them.
 export const BROWSER_OPEN_FILE_MAX_BYTES=16*1024*1024;
 export function browserOpenFileFilter(filter){
  const parts=String(filter??'').split('\0'),rows=[];
@@ -19,15 +21,16 @@ export function createBrowserOpenFilePicker({container,area=container}){
   if(intent?.kind!=='open-file'||active)throw Error('Open file picker requires one active file request.');
   const {rows,accept}=browserOpenFileFilter(intent.filter),previous=doc.activeElement,dialog=doc.createElement('dialog'),title=doc.createElement('h2'),body=doc.createElement('div'),label=doc.createElement('label'),input=doc.createElement('input'),status=doc.createElement('p'),buttons=doc.createElement('div'),use=doc.createElement('button'),cancel=doc.createElement('button');
   installClassicDialogStyle(doc);dialog.className='nd-window nd-frame3';dialog.dataset.nativeOpenFile='true';title.className='nd-caption';title.id='native-open-file-title';title.textContent=intent.title||'Open';dialog.setAttribute('aria-labelledby',title.id);body.className='nd-msg-body';body.style.display='block';
-  label.textContent=(rows[0]?`${rows[0].label} (${rows[0].patterns.join(';')}) `:'File ');input.type='file';if(accept)input.accept=accept;label.append(input);status.setAttribute('role','status');status.textContent='Choose a file from this computer.';
+  label.textContent=(rows[0]?`${rows[0].label} (${rows[0].patterns.join(';')}) `:'File ');input.type='file';input.multiple=Boolean(intent.multiple);if(accept)input.accept=accept;label.append(input);status.setAttribute('role','status');status.textContent='Choose a file from this computer.';
   buttons.className='nd-msg-buttons';use.type=cancel.type='button';use.className=cancel.className='nd-push';use.textContent='Open';use.disabled=true;cancel.textContent='Cancel';buttons.append(use,cancel);body.append(label,status);dialog.append(title,body,buttons);browserCaptionMove(title,dialog,{area:()=>area});container.append(dialog);
   return new Promise((resolve,reject)=>{active=dialog;let selected=null,version=0;const finish=value=>{if(active!==dialog)return;active=null;version++;dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();resolve(value);};
-   input.addEventListener('change',async()=>{const current=++version;selected=null;use.disabled=true;const file=input.files?.[0];if(!file)return;
+   input.addEventListener('change',async()=>{const current=++version;selected=null;use.disabled=true;const files=[...(input.files??[])];if(!files.length)return;
     try{
-     if([...file.name].some(c=>c.charCodeAt(0)>255)||/[\\/:*?"<>|]/.test(file.name)||file.name.length+12>=(intent.maxFileTitle??0x200))throw Error('Choose a file whose name uses only Western (ANSI) letters.');
-     if(file.size>BROWSER_OPEN_FILE_MAX_BYTES)throw Error('Choose a file smaller than 16 MB.');
-     status.textContent='Reading file…';const bytes=new Uint8Array(await file.arrayBuffer());if(active!==dialog||current!==version)return;
-     selected={name:file.name,bytes,mtime:file.lastModified};status.textContent=file.name;use.disabled=false;
+     for(const file of files){if([...file.name].some(c=>c.charCodeAt(0)>255)||/[\\/:*?"<>|]/.test(file.name)||file.name.length+12>=(intent.maxFileTitle??0x200))throw Error('Choose a file whose name uses only Western (ANSI) letters.');
+      if(file.size>BROWSER_OPEN_FILE_MAX_BYTES)throw Error('Choose a file smaller than 16 MB.');}
+     if(intent.multiple&&files.map(f=>f.name).join('\0').length+12>=(intent.maxFile??0x200))throw Error('Choose fewer files.');
+     status.textContent='Reading file…';const read=[];for(const file of files)read.push({name:file.name,bytes:new Uint8Array(await file.arrayBuffer()),mtime:file.lastModified});if(active!==dialog||current!==version)return;
+     selected=intent.multiple?read:read[0];status.textContent=read.map(f=>f.name).join(', ');use.disabled=false;
     }catch(error){if(active===dialog&&current===version)status.textContent=error.message;}});
    use.addEventListener('click',()=>{if(selected)finish(selected);});cancel.addEventListener('click',()=>finish(null));dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});
    try{dialog.showModal();input.focus();}catch(error){active=null;dialog.remove();reject(error);}

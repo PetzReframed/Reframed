@@ -1,3 +1,4 @@
+import {nativePigBunnyBreed} from './native-pigs-bunnies.js';
 import {resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -33,7 +34,7 @@ export function createNativePetStateMate(world){
      const info=s.field4b64,peer=s.field4b2c;subtract(info);subtract(peer.execution.field4b64);
      const cursor=world.getNativeCursorSprite4ba5a0===undefined?world.global66a338:call('getNativeCursorSprite4ba5a0');invoke(cursor,cursor.execution.field0,0x2a4,sound,3,0,100,0,0);
      copy(284,s.field4b64.field5bbb4.field8);const speciesTable=copy(540,s.field4b2c.execution.field4b64.field5bbb4.field8,()=>s.field0);
-     const species=invoke(actor,speciesTable,0x18),table=copy(28,low(species)?'puppy':'kitten',()=>s.field0),first=invoke(actor,table,0x318,p0,actor),x=pointScalar(first,0),peerTable=peer.execution.field0,y=pointScalar(first,4);p0.field4=y;
+     const species=invoke(actor,speciesTable,0x18),special=nativePigBunnyBreed(world,actor),table=copy(28,special==='Pig.dog'?'piglet':special==='Bunny.cat'?'baby bunny':low(species)?'puppy':'kitten',()=>s.field0) /*port switch: owner-chosen words (native-pigs-bunnies.js)*/,first=invoke(actor,table,0x318,p0,actor),x=pointScalar(first,0),peerTable=peer.execution.field0,y=pointScalar(first,4);p0.field4=y;
      const second=invoke(peer,peerTable,0x318,p8,peer),sumX=(pointScalar(second,0)+x)|0,secondY=pointScalar(second,4),firstY=p0.field4;s.field4b70=half(sumX);s.field4b74=half((secondY+firstY)|0);
      const dx=random(),ownX=s.field4b70;peer.execution.field4b70=(dx+ownX)|0;const dy=random(),ownY=s.field4b74;peer.execution.field4b74=(dy+ownY)|0;
      const shell=call(world.getShlGlobals===undefined?'getShell':'getShlGlobals'),left=scalar(shell,0x2ac);p8.field0=left;const top=scalar(shell,0x2b0),right=scalar(shell,0x2b4);v.record(16,4).field0=right;const currentY=s.field4b74,bottom=scalar(shell,0x2b8);if(((currentY+150)|0)>bottom)s.field4b74=half((bottom+top)|0);

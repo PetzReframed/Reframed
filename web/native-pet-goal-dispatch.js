@@ -1,3 +1,5 @@
+import {nativeSpecialBreedBehavior} from './native-special-breed-initialization.js';
+import {createNativeSpecialBreedBehavior} from './native-special-breed-behavior.js';
 import {createNativeSnowSceneRunAndSlide,nativeSnowRunAndSlideKind} from './native-snow-scene-run-and-slide.js';
 import {createNativeLegacyDogbedBehavior} from './native-legacy-dogbed-behavior.js';
 import {nativeDogbedBehaviorKind} from './native-legacy-dogbed-registration.js';
@@ -292,6 +294,7 @@ export function createNativePetGoalDispatch(world) {
     if(nativeDogbedBehaviorKind(descriptor.field0)==='goal')return yield* createNativeLegacyDogbedBehavior(world).executeGoalTask(descriptor,owner,token);
     if(nativeSkateboardBehaviorKind(descriptor.field0)==='goal')return yield* createNativeLegacySkateboardBehavior(world).executeGoalTask(descriptor,owner,token);
     if(nativeSledBehaviorKind(descriptor.field0)==='goal')return yield* createNativeSledBehavior(world).executeGoalTask(descriptor,owner,token);
+    if(nativeSpecialBreedBehavior(descriptor.field0)?.kind==='goal')return yield* createNativeSpecialBreedBehavior(world).executeGoalTask(descriptor,owner,token); //Bunny/Pig module goals
     if(isNativeSnowSceneActColdTable(descriptor.field0))return createNativeSnowSceneActCold(world).executeGoal(descriptor,owner,token);
     if(isNativeBackYardBehaviorTable(descriptor.field0))return createNativeBackYardBehavior(world).executeGoal(descriptor,owner,token,{ownerVirtual,managerVirtual,patchBackYard:(area,...a)=>createNativeSceneAreaVirtuals(world).invoke(area,area.field0,0x11c,...a)}); //Back Yard GoalDistantDogBarking Execute 10001520
     if(isNativeMusicBoxBehaviorTable(descriptor.field0))return yield* createNativeMusicBoxBehavior(world).executeGoalTask(descriptor,owner,token,{managerVirtual,toyVirtual:(toy,table,slot,...args)=>createNativeToyUpdateVirtuals(world)(toy,table,slot,...args)}); //Music Box goal 2b10; Respond and +1ec
@@ -652,6 +655,7 @@ export function createNativePetGoalDispatch(world) {
     if(nativeDogbedBehaviorKind(descriptor.field0)==='plan')return yield* createNativeLegacyDogbedBehavior(world).executePlanTask(descriptor,owner,plan);
     if(nativeSkateboardBehaviorKind(descriptor.field0)==='plan')return yield* createNativeLegacySkateboardBehavior(world).executePlanTask(descriptor,owner,plan);
     if(nativeSledBehaviorKind(descriptor.field0)==='plan')return yield* createNativeSledBehavior(world).executePlanTask(descriptor,owner,plan);
+    if(nativeSpecialBreedBehavior(descriptor.field0)?.kind==='plan')return yield* createNativeSpecialBreedBehavior(world).executePlanTask(descriptor,owner,plan); //Bunny/Pig module plans
     if(isNativePlushBehaviorTable(descriptor.field0))return yield* createNativePlushBehavior(world).executePlanTask(descriptor,owner,plan); //Plush module plans
     if(isNativeMusicBoxBehaviorTable(descriptor.field0))return yield* createNativeMusicBoxBehavior(world).executePlanTask(descriptor,owner,plan); //MusicBox_plan 35f0
     if(address(descriptor.field0)===0x5bed88)return yield* createNativePlanMate(world).executeTask(owner,plan);

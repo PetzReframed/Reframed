@@ -1,3 +1,4 @@
+import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {runNativeSynchronousTask} from './native-runtime-continuation.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativePetActionMapping} from './native-pet-action-mapping.js';
@@ -70,7 +71,7 @@ export function createNativePetState37(world){
    if(slot===0x48c||slot===0x730)return createNativePetPeerRelationshipUpdate(world).child(actor,table,slot,...args);
    if(slot===0x820)return createNativePetAlertActions(world).invoke(actor,table,slot,...args);
    if(slot===0x2b8)return Number(draw()%100<args[0]);
-   if(slot===0x4d8)return foodEffects(actor,...args);
+   if(slot===0x4d8){foodEffects(actor,...args);if(getNativeBreedVtableEvidence(table)?.name==='Pig.dog'&&invoke(args[0],args[0].execution.field0,0x18c,13)===0)addTrait(actor,2,1);return;} //Pig.dog +4d8 10002910 tail
    if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
   }
   if(slot===0x18c&&nativeFamilyRoomToyKind(table))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);

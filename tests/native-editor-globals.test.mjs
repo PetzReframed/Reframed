@@ -17,3 +17,11 @@ test('same verified module in another runtime receives independent original stat
  const first=createNativeEditorGlobals(memory(),module),second=createNativeEditorGlobals(memory(),module);first.bytes(0x24ed4,1)[0]=8;assert.equal(second.bytes(0x24ed4,1)[0],0);
  assert.throws(()=>createNativeEditorGlobals(memory(),{...module,sha256:'changed'}),/verified original module/);
 });
+// Area_Editor::PlayFootstep 1000ee80 copies the six footprint letters "\0CDSW\0" from 24d54.
+// A pet walking in the Editor stopped the game (soak 2026-11-02): the bytes were not recovered.
+test('Editor footprint letters 24d54 are the original module data',async()=>{
+ const g=createNativeEditorGlobals(memory(),module);assert.deepEqual([...g.hostServices.getNativeEditorModuleStaticBytes(module,0x24d54,6)],[0,0x43,0x44,0x53,0x57,0]);
+ const {readFileSync,existsSync}=await import('node:fs'),file=(process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Resource/Area/Editor.env';
+ if(existsSync(file)){const b=readFileSync(file),pe=b.readUInt32LE(0x3c),n=b.readUInt16LE(pe+6),opt=b.readUInt16LE(pe+20);
+  for(let i=0;i<n;i++){const s=pe+24+opt+i*40,va=b.readUInt32LE(s+12),size=b.readUInt32LE(s+16),raw=b.readUInt32LE(s+20);if(0x24d54>=va&&0x24d5a<=va+size)assert.deepEqual([...b.subarray(raw+0x24d54-va,raw+0x24d5a-va)],[0,0x43,0x44,0x53,0x57,0]);}}
+});

@@ -17,6 +17,18 @@ const RESOURCE_LIMIT = 4 * 1024 * 1024;
 const TOTAL_LIMIT = 16 * 1024 * 1024;
 const MODULE_LIMIT = 512 * 1024 * 1024;
 const fail = message => { throw new Error(`Native texture resources: ${message}.`); };
+// Owner-approved restoration (petz/native_petz4_breed_resources.py): Petz 4's
+// Pig/Bunny rows Petz 5 left out, accepted only for the unchanged Petz 5 module
+// and these exact bytes. They join the module's own resources after them.
+const PETZ4_RESTORED = Object.freeze({
+  "be9ef0311d2a7bea351b88704f6e7d54b755f94a323e281e4751ae8589ccd6e8": ["Dogz/Pig.dog", {
+    "6:69": [86, "ae90f7c527560afbc944bb9d2b0029144209cbc9e46a2b2825c195c5a201a048"],
+    "2:1050": [1424, "c909f0fe6376c3a3b5bcd204a588b94143eb22245d3bff47f82d9c315d5993c5"] }],
+  "8b41c1f2082bd1412e63945f289c2eca797df7cdf7fcb602faab90c3efdb243a": ["Catz/Bunny.cat", {
+    "6:69": [94, "82c74a1548daeab485ab2a2376f739966821787ac9d1eafd5c12e74ed8501607"],
+    "2:1050": [1424, "c909f0fe6376c3a3b5bcd204a588b94143eb22245d3bff47f82d9c315d5993c5"],
+    "BMP:COTTONGREY": [2100, "d0c23018f327a669dfe6c98b57eb741d0b3f3a825e7c71a53f5f43b8a1fec41b"] }],
+});
 const object = value => {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail("expected object");
   return value;
@@ -318,6 +330,25 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
     }
     return module;
   });
+  if (packet.restored !== undefined) {
+    const pin = PETZ4_RESTORED[modules[0].sha256];
+    if (!Array.isArray(packet.restored) || !pin || pin[0] !== modules[0].container) fail("unpinned restored resources");
+    const identities = new Set();
+    for (const resource of packet.restored) {
+      object(resource);
+      const name = nameKey(resource.name), type = resource.type, key = `${type}:${name}`, row = pin[1][key];
+      if (!row || identities.has(key) || row[0] !== resource.size || row[1] !== resource.sha256 || resource.language !== "1033" ||
+          (type === "BMP" ? !names.has(name) : !includeStartup)) fail("unpinned restored resource");
+      identities.add(key);
+      total += row[0];
+      if (total > TOTAL_LIMIT || ++count > 768) fail("packet exceeds resource budget");
+      if (nativeEncodedLength(resource.encoded) !== 4 * Math.ceil(row[0] / 3)) fail("invalid bounded base64");
+      jobs.push({ module: modules[0], name, key, encoded: resource.encoded, length: row[0], sha256: row[1], restored: true,
+        metadata: Object.freeze({ name: resource.name, type, language: resource.language,
+          offset: null, size: row[0], sha256: row[1], container: modules[0].container, restored: resource.source }) });
+      if (type === "BMP") found.add(name);
+    }
+  }
   let breedEncoded = null, breedModuleBytes = null;
   if (includeStartup) {
     const size = integer(modules[0].size, 1, RESOURCE_LIMIT);
@@ -361,7 +392,7 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
     signal?.throwIfAborted();
     if (job.metadata.type === "BMP") validateNativeResourceBitmap(bytes);
     else if (job.metadata.type === "LNZ") job.lnz = lnzInventory(bytes);
-    if (includeStartup && job.module === modules[0]) {
+    if (includeStartup && job.module === modules[0] && !job.restored) {
       for (let i = 0, at = job.metadata.offset; i < bytes.length; i++) {
         if (bytes[i] !== breedModuleBytes[at + i]) fail("breed resource differs from original module bytes");
       }

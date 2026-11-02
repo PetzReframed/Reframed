@@ -3,6 +3,7 @@ from pathlib import Path
 import pefile,capstone
 from petz.native_family_room_toy_inventory import INVENTORY
 from petz.native_enchanted_box_inventory import FILE_INVENTORY
+from petz.ballz_version_conversion import ballz_version15
 
 GAME=os.environ.get('PETZ_GAME_DIR')
 MD=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32)
@@ -169,6 +170,33 @@ class MusicBoxEvidence(unittest.TestCase):
         for iat,target in [(0x10006458,0x47e620),(0x10006454,0x490bc0),(0x10006450,0x490760),(0x1000645c,0x469cd0),(0x1000641c,0x4ba5a0)]:
             self.assertEqual(self.iat[iat],target)
 
+    def test_dog_dance_frames_are_version_14_and_the_exe_wants_15(self):
+        # Original bug: dogs never dance. Execute 2b10 passes the dog byte to +1ec, so
+        # LoadDownloadedScripts (47d2f0) loads _DOG_MBOX_H1 frames first (LoadBreedFrames
+        # 4534e0). The module's BHD/BDT are still version 14 (Petz 3); _LoadBallzHeader and
+        # GetRawFramePtr require 15, the load throws code 9, the catch unloads the scripts and
+        # +1ec returns false. Cats load no frames (byte 0) and dance.
+        res={}
+        for t in self.p.DIRECTORY_ENTRY_RESOURCE.entries:
+            for n in t.directory.entries:
+                l=n.directory.entries[0];res[(str(t.name),str(n.name))]=self.p.get_data(l.data.struct.OffsetToData,l.data.struct.Size)
+        bhd,bdt=res[('BHD','_DOG_MBOX_H1')],res[('BDT','_DOG_MBOX_H10')]
+        self.assertEqual(struct.unpack_from('<4h',bhd,0),(0xc66,14,14,67))  # header size, frame size, VERSION 14, 67 balls
+        self.assertEqual(struct.unpack_from('<ih',bdt,0),(len(bdt),14))
+        self.assertTrue(bdt[6:].startswith(b'PFM_[V3.014] (c) 1997 PF.Magic'))
+        exe=pefile.PE(str(Path(GAME)/'Petz 5.exe'),fast_load=True);base=exe.OPTIONAL_HEADER.ImageBase
+        self.assertEqual(exe.get_data(0x451ae5-base,10).hex(),'668b4304663d0f00746a')  # BHD: cmp word [ebx+4],15 / je
+        self.assertEqual(exe.get_data(0x452242-base,10).hex(),'668b4204663d0f00746c')  # BDT (GetRawFramePtr): the same test
+        self.assertEqual(exe.get_data(0x451b1f-base,10).hex(),'c705c096660009000000')  # error code 9
+        self.assertEqual(exe.get_string_at_rva(0x63fbb8-base),b'###ERROR!  File %s is corrupt.  Verison number is %ld and should be %ld')
+        # The scripts themselves are sound: 18 new dog actions cover every id PushDogAction asks for.
+        magic=len(b'PFM_[V2.001] (c) 1997 PF. Magic, Inc. Lets not talk about me.')+1
+        for name,count,new,asked in [('_DOG_MBOX_H1',19,18,[100006,100009,100011,100012,100015]),('_CAT_MBOX_H1',16,14,[100003,100006,100008,100009,100012])]:
+            d=res[('SCP',name)];self.assertEqual(struct.unpack_from('<i',d,magic+16)[0],count)
+            ids=[struct.unpack_from('<i',d,magic+20+i*32)[0] for i in range(count)]
+            self.assertEqual(sum(i>=100000 for i in ids),new);self.assertTrue(all(a<100000+new for a in asked),name)
+        self.assertEqual(struct.unpack_from('<i',res[('SCP','_DOG_MBOX_H1')],magic+12)[0],1)  # one downloaded pose: the dog script needs its frames
+
     def test_inventory_rows_come_from_the_module(self):
         row=next(r for r in INVENTORY if r['container']=='Toyz/Music Box.toy')
         data=(Path(GAME)/'Resource/Toyz/Music Box.toy').read_bytes()
@@ -177,7 +205,15 @@ class MusicBoxEvidence(unittest.TestCase):
         for t in self.p.DIRECTORY_ENTRY_RESOURCE.entries:
             for n in t.directory.entries:
                 for l in n.directory.entries:names.append(((str(t.name) if t.name else str(t.id)),(str(n.name) if n.name else str(n.id)),l.data.struct.OffsetToData,l.data.struct.Size))
-        self.assertEqual([(r['type'],r['name'],r['offset'],r['size']) for r in row['resources']],names)
-        for r in row['resources']:self.assertEqual(hashlib.sha256(data[r['offset']:r['offset']+r['size']]).hexdigest(),r['sha256'])
+        # The dog dance frames travel converted to version 15 (bug fix): same source rows, new bytes.
+        converted={('BDT','_DOG_MBOX_H10'),('BHD','_DOG_MBOX_H1')}
+        self.assertEqual({(r['type'],r['name']) for r in row['resources'] if 'conversion' in r},converted)
+        self.assertTrue(all(r['conversion']=='bhd14-to-bhd15-v1' for r in row['resources'] if 'conversion' in r))
+        sizes={(t,n):s for t,n,_,s in names}
+        self.assertEqual([(r['type'],r['name'],r['offset'],sizes[(r['type'],r['name'])] if (r['type'],r['name']) in converted else r['size']) for r in row['resources']],names)
+        for r in row['resources']:
+            source=data[r['offset']:r['offset']+sizes[(r['type'],r['name'])]]
+            if (r['type'],r['name']) in converted:source=ballz_version15(r['type'],source)
+            self.assertEqual(hashlib.sha256(source).hexdigest(),r['sha256']);self.assertEqual(len(source),r['size'])
 
 if __name__=='__main__':unittest.main()

@@ -4,6 +4,7 @@ import {nativeSurpriseKind,nativeSurpriseHostTable} from './native-surprise.js';
 import {nativeWeatherParticleKind,NATIVE_WEATHER_PARTICLE_TABLES} from './native-weather-particles.js';
 import {nativeEditorOutlineKind,nativeEditorOutlineTables} from './native-editor-outline.js';
 import {createNativeEditorObjects} from './native-editor-objects.js';
+import {createNativeEditorMedia} from './native-editor-media.js';
 import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
@@ -82,6 +83,7 @@ import { createNativeBallzMorphology } from './native-ballz-morphology.js';
 import {createNativeKitchenCabinet,isNativeKitchenCabinetTable,isNativeKitchenCabinetHostTable,NATIVE_KITCHEN_CABINET_TABLES} from './native-kitchen-cabinet.js';
 import { NATIVE_ALPO_CONSTRUCTION_VTABLES } from './native-alpo-construction.js';
 import { NATIVE_SPECIAL_AREA_TABLES } from './native-special-area-construction.js';
+const NATIVE_SCOPED_WORLD_TARGET = Symbol.for('petz.native.scopedWorldTarget');
 
 // Composition only: callback ABIs and native bodies remain in their recovered
 // modules. Factories never overwrite each other or the world's platform/RNG
@@ -318,6 +320,14 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
       const editorKind = nativeEditorOutlineKind(actor.execution.field0);
       if (editorKind && capturedTable === nativeEditorOutlineTables(actor.execution.field0.module)[editorKind].host) {
         embeddedOwner(actor, host);
+        // The interaction's Sprite_BMP Host 1ff64: AlpoSprite::RunClicks 4a7070, RunAlways, RunUpdate 1000a000.
+        if (editorKind === 'bmp') {
+          const base = createNativeWorldUpdate(null, world).updateScenePhase, media = createNativeEditorMedia(world);
+          if (slot === 0) return createNativeAlpoUpdatePhases(actor, world, base, (owner, table, n, ...args) => media.invoke(owner, table, n, ...args)).runInputPhase();
+          if (slot === 4) return createNativePetUpdatePhases(actor, world, base).runHistoryPhase();
+          if (slot === 8) return media.hostUpdate(actor, () => createNativePetUpdate(actor, world, base).runAlpoUpdate());
+          fail('Editor Sprite_BMP Host phase0/4/8');
+        }
         if (slot === 0) return createNativeEditorObjects(world).runClicks(actor);
         if (slot === 4) return createNativePetUpdatePhases(actor, world, createNativeWorldUpdate(null, world).updateScenePhase).runHistoryPhase();
         if (slot === 8) return;
@@ -483,6 +493,9 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
             // Let the recovered dispatcher recognize that exact function and
             // retain its body across a callback that changes the live table.
             if (name === 'setPetStartupBehaviorGene' && factory && target[name] === hostServices[name]) return factory.hostServices[name];
+            // The world this scope stands for: world-keyed owners such as the behavior
+            // registry (Bunny/Pig initialization registers module goals) resolve it.
+            if (name === NATIVE_SCOPED_WORLD_TARGET) return target;
             return Reflect.get(target, name, receiver);
           },
         });

@@ -1,6 +1,7 @@
 import {createNativeBreedLoadInfo} from './native-breed-load-info.js';
 import {retainNativeResourceModule,releaseNativeResourceModule,nativeResourceModuleReferences} from './native-texture-resources.js';
 import {NATIVE_BREED_STARTUP_EVIDENCE,isNativeBreedVtable} from './native-breed-startup-values.js';
+import {NATIVE_PIGS_BUNNIES_FILES} from './native-pigs-bunnies.js';
 // Host module acquisition for already hash-verified reconstructed breed factories.
 // GetSprite's opaque identity is the original export RVA in its canonical module.
 export function createNativeBreedModulePlatform({moduleRegistry,resourceRoot,breeds,world}){
@@ -14,6 +15,9 @@ export function createNativeBreedModulePlatform({moduleRegistry,resourceRoot,bre
   if(paths.has(path))fail('unique canonical module path');
   paths.set(path,module);owners.set(module,{factory,entry:Object.freeze({module,rva:evidence.getSpriteRva,name:'GetSprite'}),catalog:Object.freeze({module,name:'GetLoadInfo'}),version:Object.freeze({module,name:'GetDLLVersion'})});
  }
+ // Adoptable pigs and bunnies (switch on): the moved byte copies in \Resource\Pigz
+ // and \Resource\Bunnyz load the same verified module; the old paths are gone.
+ if(world?.nativePigsBunnies===true)for(const [from,to] of Object.entries(NATIVE_PIGS_BUNNIES_FILES)){const module=paths.get(key(from));if(module){paths.delete(key(from));paths.set(key(to),module);}}
  function loadLibraryA(path){const module=paths.get(key(path));if(!module)return null;retainNativeResourceModule(moduleRegistry,module);acquired.set(module,(acquired.get(module)??0)+1);return module;}
  function freeLibrary(module){const count=acquired.get(module)??0;if(!count)fail('owned module acquisition');releaseNativeResourceModule(moduleRegistry,module);if(count===1)acquired.delete(module);else acquired.set(module,count-1);return true;}
  function getProcAddress(module,name){if(!(acquired.get(module)>0))fail('acquired breed module');const owner=owners.get(module);return name==='GetSprite'?owner.entry:name==='GetLoadInfo'?owner.catalog:name==='GetDLLVersion'?owner.version:null;}

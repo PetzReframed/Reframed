@@ -128,8 +128,25 @@ test('imported cat/dog, Bunny and Poodle packets preserve original entries, abse
     }
     if (dispatch.evidence.name==='Bunny.cat') {
       assert.ok(provider.textures.some(row=>row.name==='COTTONGREY'));
-      for (const module of provider.modules) assert.equal(provider.hostServices.findResource(module,'COTTONGREY','BMP'),null);
+      // Petz 4's COTTONGREY (owner-approved restoration) joins the unchanged module when the
+      // bundle has it (python -m petz.import_assets --petz4-breeds-only); otherwise it stays absent.
+      const restored=existsSync(`${root}/assets/source/petz4-breed-resources.json`);
+      const grey=provider.hostServices.findResource(provider.modules[0],'COTTONGREY','BMP');
+      if (restored) {
+        assert.equal(grey.restored,'Petz 4 Catz/Bunny.cat');assert.equal(grey.offset,null);
+        const lease=provider.hostServices.loadResource(provider.modules[0],grey);
+        assert.equal(hash(provider.hostServices.lockResource(lease)),'d0c23018f327a669dfe6c98b57eb741d0b3f3a825e7c71a53f5f43b8a1fec41b');provider.hostServices.freeResource(lease);
+        assert.equal(provider.hostServices.findResource(provider.modules[0],69,6).size,94);
+        assert.equal(provider.hostServices.findResource(provider.modules[0],1050,2).size,1424);
+        // Only the exact pinned rows of the unchanged module are accepted.
+        for (const change of [p=>{p.restored[0].sha256='0'.repeat(64);},p=>{p.restored.push({...p.restored[0],name:'COTTONWHITE'});},p=>{p.restored[0].size+=1;}]) {
+          const copy=structuredClone(payload);change(copy);
+          await assert.rejects(createNativeStartupResourcesFromPayload({payload:copy,breedId:copy.breedId}),/unpinned restored|base64|budget/);
+        }
+      } else assert.equal(grey,null);
+      for (const module of provider.modules.slice(1)) assert.equal(provider.hostServices.findResource(module,'COTTONGREY','BMP'),null);
     }
+    if (dispatch.evidence.name==='Alley Cat.cat') assert.equal(payload.restored,undefined);
     for (const type of ['BHD','SCP']) assert.ok(provider.hostServices.findResource(provider.modules[1],payload.species.toUpperCase(),type));
     const sound=payload.modules[0].resources.find(r=>r.type==='TXT'&&r.name.endsWith('SND'));
     assert.ok(sound);

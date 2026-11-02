@@ -7,8 +7,9 @@ through 43e770 (one of nine levels, a byte shift transform). The search (browser
 a port addition) gets the same level with that frame and the same byte transform as an SVG
 table filter. Real input on the production page, isolated storage, both saved test cats:
 Cheat Options Love, Make pregnant and Finish current pregnancy; the game takes the mother to
-the Nursery and shows the Certificate of Birth (dialog 188) while the picture is dark. With
-the certificate up (hidden for the samples only, so the game picture under it shows):
+the Nursery and shows the Certificate of Birth (dialog 188); the fade runs on behind it, as in
+the original (its modal loop still dispatches WM_TIMER). At the first dark level the check stops
+the game timer and samples the still picture (the certificate, if up, hidden for the samples only):
 - the level the game last applied (global 6443bc) is below full brightness;
 - each button pixel is its full-brightness colour (sampled in the Family Room before the
   birth) through that level's byte transform, within 1 per channel;
@@ -86,25 +87,29 @@ def run(browser, origin, runtime):
         debug('Pause'); ids = {r['name']: r['id'] for r in native(page, CHEATS)['pets']}
         cheat = panel(); choose(cheat, 'Pet', ids['Jeep']); choose(cheat, 'Partner', ids['Pouncer'])
         act(cheat, 'Love'); act(cheat, 'Make pregnant'); act(cheat, 'Finish current pregnancy'); dismiss(cheat); debug('Resume')
-        certificate = page.locator('[role=dialog][data-native-dialog-id="188"]'); certificate.wait_for(state='visible', timeout=900000)
-        assert native(page, AREA) == 'Nursery'
-
-        # With the certificate up the game picture is dark: sample until the level holds over a sample.
-        samples = []
-        for attempt in range(40):
-            first = nat(LEVEL); now = page.evaluate(BUTTON)
-            if now['hidden'] or first['game'] in (8, -1): page.wait_for_timeout(250); continue
-            page.evaluate("()=>{document.querySelector('[role=dialog][data-native-dialog-id=\"188\"]').style.visibility='hidden';}")
-            page.wait_for_timeout(300); r = now['rect']; patch = [r[0], r[3] + 4, r[2], r[3] + 16]
-            got, game = pixels(r), pixels(patch); second = nat(LEVEL)
-            page.evaluate("()=>{document.querySelector('[role=dialog][data-native-dialog-id=\"188\"]').style.visibility='';}")
-            samples.append(first['game'])
-            if first['game'] == second['game'] == first['search'] == second['search'] and now['rect'] == page.evaluate(BUTTON)['rect']:
-                table = first['table']; break
-            page.wait_for_timeout(250)
+        certificate = page.locator('[role=dialog][data-native-dialog-id="188"]')
+        # The Nursery fade keeps running while the certificate is up, as in the original (its DialogBox
+        # modal loop still dispatches WM_TIMER and 4129f0 runs outside 402f30), so the check stops the
+        # game timer at the first dark level, samples the still picture (the certificate hidden if it
+        # is already up) and starts the timer again.
+        HIDE = "v=>{const d=document.querySelector('[role=dialog][data-native-dialog-id=\"188\"]');if(d)d.style.visibility=v;}"
+        samples = []; until = time.monotonic() + 900
+        while time.monotonic() < until:
+            if errors: raise RuntimeError('\n'.join(errors))
+            first = nat(LEVEL)
+            if first['game'] not in (8, -1) and not page.evaluate(BUTTON)['hidden']: native(page, 'R=>R.stop()'); break
+            page.wait_for_timeout(20)
         else:
-            raise AssertionError({'no steady dark level under the certificate': samples})
-        page.screenshot(path=str(OUT / f'shade-certificate-{runtime}.png'))
+            raise AssertionError('no dark level during the Nursery fade')
+        first = nat(LEVEL); now = page.evaluate(BUTTON); page.evaluate(HIDE, 'hidden')
+        page.wait_for_timeout(500); r = now['rect']; patch = [r[0], r[3] + 4, r[2], r[3] + 16]
+        got, game = pixels(r), pixels(patch); second = nat(LEVEL)
+        page.screenshot(path=str(OUT / f'shade-certificate-{runtime}.png')); page.evaluate(HIDE, '')
+        samples.append(first['game'])
+        assert first['game'] < 8 and first['game'] == second['game'] == first['search'] == second['search'] and now['rect'] == page.evaluate(BUTTON)['rect'], (first, second, now)
+        table = first['table']; native(page, 'R=>R.start()')
+        certificate.wait_for(state='visible', timeout=900000)
+        assert native(page, AREA) == 'Nursery'
         shift = (int(r[0]) - int(before['rect'][0]), int(r[1]) - int(before['rect'][1]))
         expect = {(x + shift[0], y + shift[1]): tuple(table[c] for c in v) for (x, y), v in bright.items()}
         keys = [k for k in got if k in expect]

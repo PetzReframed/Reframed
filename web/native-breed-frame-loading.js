@@ -5,6 +5,7 @@ import { createNativeFrameDataDestruction } from './native-frame-data-destructio
 import { createNativeRawFrameHost } from './native-raw-frame-groups.js';
 import { createNativeRawMemory } from './native-raw-memory.js';
 import { createNativeReferenceLink } from './native-reference-link.js';
+import { createNativeResourceLibrary } from './native-resource-library.js';
 
 // LoadBreedFrames4534e0 -> supplementary XBallzData453070/452af0.
 // The original main BHD remains owned by Ballz. The supplementary node is
@@ -31,8 +32,11 @@ export function createNativeBreedFrameLoading(world) {
       lockFrameDataMemory: (_, value, a, b) => rawHost.hostServices.lockRawFrameMemory(null, value, a, b),
       unlockFrameDataMemory: (_, value) => rawMemory.unlock(value),
       destroyFrameDataCache: (_, value, flag) => rawHost.memoryHostServices.destroyRawMemory(value, flag),
-      destroyFrameDataMemory: (_, value, flag) => nativeRuntimeMemoryFor(value)
-        ? rawHost.memoryHostServices.destroyRawMemory(value, flag) : call('deleteRawMemoryLibrary', value, flag),
+      // +164 is the BHD XMemory; +10 is the toy library cloned by the constructor
+      // (both deleted through virtual +0, 452c71..452c94), as XMemory deletion does its +1c.
+      destroyFrameDataMemory: (_, value, flag) => value === node.field10
+        ? (world.deleteRawMemoryLibrary === undefined ? createNativeResourceLibrary(world).deleteLibrary(value, flag) : call('deleteRawMemoryLibrary', value, flag))
+        : nativeRuntimeMemoryFor(value) ? rawHost.memoryHostServices.destroyRawMemory(value, flag) : call('deleteRawMemoryLibrary', value, flag),
       freeFrameDataAllocation: (_, value) => call('freeNativePetConstruction', value),
       freeFrameDataNode: (_, value) => call('freeNativePetConstruction', value),
     };

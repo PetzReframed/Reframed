@@ -10,8 +10,9 @@
 // apply at once; OK and Cancel decide only the original options. The fast
 // weather switch (weatherFast, key menu.options.general_options.weather_fast,
 // "Fast weather (port)", on by default; native-weather-dormancy.js) applies at
-// once as well. A hidden control is left out, and with all hidden the dialog
-// has no extension.
+// once as well; the pigs and bunnies switch (pigsBunnies, key
+// menu.options.general_options.pigs_bunnies) applies on reload. A hidden control
+// is left out, and with all hidden the dialog has no extension.
 import {createUiAvailability} from './ui-availability.js';
 export const BROWSER_FPS_OVERLAY_CONTROL='menu.options.general_options.fps_overlay';
 export const BROWSER_VOICE_FEEDBACK_CONTROL='menu.options.general_options.voice_feedback';
@@ -52,6 +53,27 @@ export function createBrowserWeatherFastSetting({storage=null}={}){
   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
  });
 }
+// Adoptable pigs and bunnies (port addition, owner-approved deviation; on by
+// default from PETZ_PIGS_BUNNIES): Pick a Pet lists Pig and Bunny, they arrive
+// able to breed and same-breed pairs can mate (native-pigs-bunnies.js). It is
+// read when the game loads (the breed catalog 4bbb70 is built at startup), so a
+// change applies on reload. Kept per browser; without a stored choice the
+// deployment default (fallback) applies.
+export const BROWSER_PIGS_BUNNIES_CONTROL='menu.options.general_options.pigs_bunnies';
+export const BROWSER_PIGS_BUNNIES_KEY='petz-port.pigs-bunnies';
+export function createBrowserPigsBunniesSetting({storage=null,fallback=true}={}){
+ let enabled=fallback!==false;try{const stored=storage?.getItem(BROWSER_PIGS_BUNNIES_KEY);if(stored==='true'||stored==='false')enabled=stored==='true';}catch{}
+ const listeners=new Set();
+ return Object.freeze({
+  get enabled(){return enabled;},
+  set(value){
+   value=value===true;if(value===enabled)return;enabled=value;
+   try{storage?.setItem(BROWSER_PIGS_BUNNIES_KEY,String(value));}catch{}
+   for(const listener of listeners)listener(value);
+  },
+  subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
+ });
+}
 export const browserVoiceFeedbackHidden=policy=>[BROWSER_VOICE_FEEDBACK_CONTROL,'menu.options.voice_commands','command.61203'].some(key=>policy.hidden(key));
 const FPS_CONTROL='menu.options.frame_rate',rateCommand=n=>'command.'+(61000+n);
 // Port layout (owner requests): dialog 128 without the Studio Mythos logo and
@@ -84,12 +106,12 @@ export function browserGeneralOptionsLayout(template){
   return c;
  })};
 }
-export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,voiceFeedback=null,weatherFast=null}={}){
+export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,voiceFeedback=null,weatherFast=null,pigsBunnies=null}={}){
  const policy=createUiAvailability(uiConfiguration);
  return function extension(doc){
   const rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
-  const fps=frameRate&&!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay=rateOverlay&&!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),feedback=voiceFeedback&&!browserVoiceFeedbackHidden(policy),weather=weatherFast&&!policy.hidden(BROWSER_WEATHER_FAST_CONTROL);
-  if(!fps&&!overlay&&!feedback&&!weather)return null;
+  const fps=frameRate&&!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay=rateOverlay&&!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),feedback=voiceFeedback&&!browserVoiceFeedbackHidden(policy),weather=weatherFast&&!policy.hidden(BROWSER_WEATHER_FAST_CONTROL),pigs=pigsBunnies&&!policy.hidden(BROWSER_PIGS_BUNNIES_CONTROL);
+  if(!fps&&!overlay&&!feedback&&!weather&&!pigs)return null;
   const node=doc.createElement('div'),group=doc.createElement('fieldset'),legend=doc.createElement('legend');
   node.dataset.portGeneralOptions='true';node.className='nd-window nd-frame3';
   Object.assign(node.style,{position:'absolute',left:'0',right:'0',top:'100%',padding:'4px 8px 8px'});
@@ -117,6 +139,11 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
    const box=doc.createElement('input');box.type='checkbox';box.setAttribute('aria-label','Fast weather (port)');box.checked=weatherFast.enabled;box.disabled=!policy.allowed(BROWSER_WEATHER_FAST_CONTROL);
    box.addEventListener('change',()=>{if(policy.allowed(BROWSER_WEATHER_FAST_CONTROL))weatherFast.set(box.checked);box.checked=weatherFast.enabled;});
    row(box,'Fast weather (port)');
+  }
+  if(pigs){
+   const box=doc.createElement('input');box.type='checkbox';box.setAttribute('aria-label','Adoptable pigs and bunnies (port, on reload)');box.checked=pigsBunnies.enabled;box.disabled=!policy.allowed(BROWSER_PIGS_BUNNIES_CONTROL);
+   box.addEventListener('change',()=>{if(policy.allowed(BROWSER_PIGS_BUNNIES_CONTROL))pigsBunnies.set(box.checked);box.checked=pigsBunnies.enabled;});
+   row(box,'Adoptable pigs and bunnies (port, on reload)');
   }
   return node;
  };

@@ -3,13 +3,16 @@
 Bunny.cat and Pig.dog are the two installed breeds whose LoadInfo flags (0x19)
 send PetzIcons::GetIcon 4d70a0 through the breed icon cache 4d6950, which loads
 the breed module and asks it for bitmap 0x41a (LoadAnIcon 4d6bf0) and strings
-0x44c/0x44d. Neither module has those resources, so the original falls back to
-the species icon and text. An isolated profile with no pets imports read-only
+0x44c/0x44d. Petz 5's modules lack those resources (the original then falls
+back to the species icon and text); the port restores Petz 4's bitmap 1050 and
+life-stage string 1100 beside them (owner-approved, always on, from
+python -m petz.import_assets --petz4-breeds-only). An isolated profile with no
+pets, with the pigs and bunnies switch off, imports read-only
 copies of a Petz 4 Bunny cat and a Petz 4 Pig dog from local/import-from/pets
 with File > Import From > Petz 3... (Manual Search), opens the Case popup with
-the pointer and checks both rows: listed, the cache holds both breeds with no
-bitmap, each row's icon is its species default and draws non-empty, and the
-game keeps running. The server is this check's own, on a free port."""
+the pointer and checks both rows: listed, the cache holds both breeds with the
+restored bitmap and life-stage words, each row's icon is that bitmap and draws
+non-empty, and the game keeps running. The server is this check's own, on a free port."""
 import argparse
 import json
 import threading
@@ -31,10 +34,15 @@ ICONS = """async R=>{const {world,heap}=R.owners,{createNativeCasePetPopup}=awai
  const word=(p,o)=>{const b=heap.bytes(p,o,4);return new DataView(b.buffer,b.byteOffset,4).getUint32(0,true);};
  const defaults=[heap.readPointer(world.global66a968,0),heap.readPointer(world.global66a968,4)];
  const rows=Array.from({length:world.global66aa04},(_,i)=>{const d=heap.bytes(world.global66aa00,i*0x430,0x430),icon=popup.selectIcon(world.global66a968,d);return{name:String.fromCharCode(...d.subarray(2,d.indexOf(0,2))),type:word(world.global66aa00,i*0x430+0x310),flags:word(world.global66aa00,i*0x430+0x314),species:icon===defaults[0]?0:icon===defaults[1]?1:-1};});
- const vector=world.global66a920,count=vector.field4,cache=Array.from({length:count},(_,i)=>{const b=heap.bytes(vector.field0,i*16,16);return{id:new DataView(b.buffer,b.byteOffset,16).getUint16(0,true),bitmap:heap.readPointer(vector.field0,i*16+4)===null?null:'bitmap'};});
+ const vector=world.global66a920,count=vector.field4,cache=Array.from({length:count},(_,i)=>{const b=heap.bytes(vector.field0,i*16,16),text=at=>{const p=heap.readPointer(vector.field0,i*16+at);if(p===null||p===0)return null;const s=heap.bytes(p);return String.fromCharCode(...s.subarray(0,s.indexOf(0)));};return{id:new DataView(b.buffer,b.byteOffset,16).getUint16(0,true),bitmap:heap.readPointer(vector.field0,i*16+4)===null?null:'bitmap',text:[text(8),text(12)]};});
  return{rows,cache,defaultsDistinct:defaults[0]!==defaults[1]};}"""
 # The Adoption Center's Pick A Pet rows (4dddc0): breeds 66a598 up to count 66a59c less 1 (+1 when Shell+278 is 2).
 ADOPTION = """R=>{const {world,heap}=R.owners,skip=(world.getShlGlobals().field278===2?1:0)+1;return{skip,breeds:Array.from({length:world.global66a59c},(_,i)=>{const b=heap.bytes(world.global66a598,i*0x430+0x330,256);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));})};}"""
+# The roster rows' breed file paths (LoadInfo +202): moved with the pigs and bunnies switch on.
+PATHS = """R=>{const {world,heap}=R.owners;return Array.from({length:world.global66aa04},(_,i)=>{const b=heap.bytes(world.global66aa00,i*0x430+0x202,260);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));});}"""
+# Chromosome 2 (the LnZ genes 4c8260 reads; 4bed10 builds them only for cats and dogs) of every roster pet.
+GENES = """async R=>{const {world,heap}=R.owners,{nativeGenomeValues}=await import('/native-genome-startup.js'),reg=world.getNativePetRegistry(),t=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
+ return reg.descriptorRows().slice(0,world.global66aa04).map((r,i)=>{const info=reg.infoRows()[i].fieldc;try{const g=info.field5bb88,half=heap.pointerWords(g.field0),vals=nativeGenomeValues(half[2].field4);return{name:t(r.field2),female:info.flag5bbb0,neutered:info.flag5bbb1,genes:Array.from({length:Math.min(vals.length,25)},(_,k)=>vals[k].field4)};}catch(e){return{name:t(r.field2),female:info.flag5bbb0,neutered:info.flag5bbb1,error:String(e)};}});}"""
 ROW_ICONS = """()=>[...document.querySelectorAll('[data-native-popup="true"] [data-command-id]')].map(row=>{const c=row.querySelector('canvas[data-menu-icon]');if(!c)return{text:row.innerText,icon:null};const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<d.length;i+=4)colors.add(d[i]<<16|d[i+1]<<8|d[i+2]);let sum=0;for(const v of d)sum=(sum*31+v)>>>0;return{text:row.innerText,icon:{width:c.width,height:c.height,colors:colors.size,hash:sum}};})"""
 
 
@@ -68,6 +76,13 @@ def run(browser, origin, runtime):
         import_pet(PETS / 'Cotton.pet', 1); import_pet(PETS / 'Wilbur.pet', 2)
         out['roster'] = sorted(native(page, ROSTER)); assert out['roster'] == ['Cotton', 'Wilbur'], out
         out['adoption'] = native(page, ADOPTION)
+        out['genes'] = native(page, GENES)
+        out['paths'] = native(page, PATHS)
+        moved = native(page, "R=>R.owners.world.nativePigsBunnies===true")
+        # A roster row keeps the LoadInfo path its file was saved with; the catalog (4bbb70) has the moved files.
+        catalog = native(page, "R=>{const {world,heap}=R.owners;return Array.from({length:world.global66a59c},(_,i)=>{const b=heap.bytes(world.global66a598,i*0x430+0x202,260);return String.fromCharCode(...b.subarray(0,b.indexOf(0))).toLowerCase().replaceAll(String.fromCharCode(92),'/');});}")
+        out['catalogPaths'] = [c for c in catalog if 'pig' in c or 'bunny' in c]
+        assert sorted('/'.join(c.split('/')[-2:]) for c in out['catalogPaths']) == (['bunnyz/bunny.bunny', 'pigz/pig.pig'] if moved else ['catz/bunny.cat', 'dogz/pig.dog']), out
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 20)
         slot = native(page, CASE_SLOT); page.mouse.move(slot['x'], slot['y']); page.mouse.down()
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 2); page.mouse.up()
@@ -79,11 +94,14 @@ def run(browser, origin, runtime):
         rows = {r['name']: r for r in out['native']['rows']}
         assert rows['Cotton']['type'] == 0 and rows['Wilbur']['type'] == 1, out
         assert all(r['flags'] & 0x19 == 0x19 for r in rows.values()), out
-        # The breed modules have no bitmap 0x41a: GetIcon returns the species default, 66a968+4 for type 0 and +0 otherwise.
-        assert rows['Cotton']['species'] == 1 and rows['Wilbur']['species'] == 0, out
-        assert out['native']['defaultsDistinct'] and len(out['native']['cache']) == 2 and all(c['bitmap'] is None for c in out['native']['cache']), out
+        # Petz 4's restored bitmap 0x41a is the breed icon now, in place of the species default
+        # (66a968+4 for type 0 and +0 otherwise), and the cache holds Petz 4's life-stage words.
+        assert rows['Cotton']['species'] == -1 and rows['Wilbur']['species'] == -1, out
+        assert out['native']['defaultsDistinct'] and len(out['native']['cache']) == 2 and all(c['bitmap'] == 'bitmap' for c in out['native']['cache']), out
+        assert sorted(tuple(c['text']) for c in out['native']['cache']) == [('Newborn Infant Baby-Bunny Adult',) * 2, ('Newborn Infant Piglet Adult',) * 2], out
         assert len(out['rows']) == 2 and all(r['icon'] and r['icon']['colors'] > 1 for r in out['rows']), out
-        assert out['rows'][0]['icon']['hash'] != out['rows'][1]['icon']['hash'], out
+        # Petz 4 ships the same bitmap 1050 in both modules, so both rows draw the same icon.
+        assert out['rows'][0]['icon']['hash'] == out['rows'][1]['icon']['hash'], out
         assert not errors and not page.evaluate("()=>entryModule.applicationSession.snapshot().error"), errors
         print(json.dumps(out), flush=True)
     finally:
@@ -93,10 +111,11 @@ def run(browser, origin, runtime):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', choices=['main', 'worker'], default='worker')
+    parser.add_argument('--pigs-bunnies', action='store_true', help='with the pigs and bunnies switch on (Pig.pig and Bunny.bunny moved)')
     args = parser.parse_args()
     for name in ('Cotton.pet', 'Wilbur.pet'):
         if not (PETS / name).is_file(): raise SystemExit(f'Copy the Petz 4 pet to {PETS / name} first (read-only source D:\\Others\\Petz 4\\Adopted Petz).')
-    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True, 'pigsBunnies': args.pigs_bunnies})
 
     class Handler(base):
         def log_message(self, *args): pass

@@ -21,7 +21,10 @@ PETZ_SKIP_PREGAME starts the page in the Adoption Center.
 - Help > Help... (0x4e34 -> DoHelpThing 40a080 -> WinHelpA HELP_FORCEFILE on
   the root's petz5.hlp) must open the page's help viewer with the converted
   Petz5.hlp/Petz5.cnt: the Help Topics contents, a topic, a jump into another
-  topic's middle (Web Menu), Back, >>, the Index and Close. The port's Help
+  topic's middle (Web Menu), Back, >>, the Index, Find (a typed word's
+  matching words and topics, Display), Print (Options > Print Topic... and a
+  book's Print..., checked under the print medium) and Close. HELP_FORCEFILE
+  shows the Help Topics dialog alone, on the tab last used. The port's Help
   page (web/content/help.md) is the first Contents entry and an Index keyword,
   drawn with the fonts of the original topics. The game keeps running while
   it is open, as beside WinHelp.
@@ -138,7 +141,8 @@ FONT = "e=>{const s=getComputedStyle(e.querySelector('span'));return [s.fontFami
 
 
 # The classic WinHelp look: two classic windows (topic and Help Topics) with classic close buttons, the
-# Contents and Index tabs, Display / Print... (greyed) / Cancel, the book and page icons loaded (blob: images).
+# Contents, Index and Find tabs, Display / Print... (greyed until a row is chosen) / Cancel, the book and page
+# icons loaded (blob: images).
 LOOK = """v=>{const t=v.querySelector('[data-help-topics=true]'),w=[...v.children];return {topics:t.querySelector('.nd-caption span').textContent,windows:w.map(x=>x.className),
  closes:w.map(x=>x.querySelector('.nd-caption>button').className),tabs:[...t.querySelectorAll('[role=tab]')].map(x=>x.textContent),
  buttons:[...t.querySelectorAll('.nd-push')].map(x=>x.textContent),printDisabled:[...t.querySelectorAll('.nd-push')][1].disabled,
@@ -162,16 +166,20 @@ def help_viewer(page, tick, help, label=r'^Help\.\.\.$'):
     panel = viewer.locator('[data-help-topics=true]'); panel.wait_for(state='visible', timeout=15000)
     title = port_title('help.md')
     books = ['Petz5 Reframed', title, 'Petz5 Original'] + [row['text'] for row in help['contents'] if row['topic'] is None]
+    # HELP_FORCEFILE on a closed help file: the Help Topics dialog alone, on its Contents tab the first time.
     out = {'books': panel.locator('[role=treeitem]:visible').evaluate_all('rows=>rows.map(r=>r.dataset.helpRow)'), 'default': viewer.get_attribute('aria-label'),
-           'ticksWhileOpen': running(page, tick), 'modal': native(page, MODAL)}
-    assert out['books'] == books and out['default'] == f"{help['title']}: {help['topics'][help['defaultTopic']]['title']}", out
+           'topicWindow': topic_window(viewer), 'tab': selected_tab(panel), 'ticksWhileOpen': running(page, tick), 'modal': native(page, MODAL)}
+    assert out['books'] == books and out['default'] == help['title'] and not out['topicWindow'] and out['tab'] == 'Contents', out
     assert out['ticksWhileOpen'] > 0 and out['modal'] == 0, out
     out['look'] = viewer.evaluate(LOOK)
-    assert out['look'] == {'topics': f"Help Topics: {help['title']}", 'windows': ['nd-window nd-frame3'] * 2, 'closes': ['nd-close'] * 2, 'tabs': ['Contents', 'Index'],
+    assert out['look'] == {'topics': f"Help Topics: {help['title']}", 'windows': ['nd-window nd-frame3'] * 2, 'closes': ['nd-close'] * 2, 'tabs': ['Contents', 'Index', 'Find'],
                            'buttons': ['Display', 'Print...', 'Cancel'], 'printDisabled': True, 'icons': True, 'topic': help['title']}, out
-    # The default topic (Welcome) under the panel gives the original heading and text fonts.
-    welcome = {'header': viewer.locator('[data-help-region=nonScroll]').evaluate(FONT), 'body': viewer.locator('[data-help-region=body]').evaluate(FONT)}
     out['port'] = port_topic(viewer, help, title)
+    # The default topic (Welcome) gives the original heading and text fonts.
+    viewer.get_by_role('button', name='Help Topics').click()
+    contents_topic(panel, 'Getting Started', help['topics'][help['defaultTopic']]['title'])
+    viewer_topic(viewer, help, help['topics'][help['defaultTopic']]['title'])
+    welcome = {'header': viewer.locator('[data-help-region=nonScroll]').evaluate(FONT), 'body': viewer.locator('[data-help-region=body]').evaluate(FONT)}
     assert [out['port']['header'], out['port']['body']] == [welcome['header'], welcome['body']] and 'Debug' in out['port']['text'], (out, welcome)
     assert out['port']['bullets'] > 0 and out['port']['bulletsShown'] and out['port']['previous'], out
     viewer.get_by_role('button', name='Help Topics').click()
@@ -198,7 +206,120 @@ def help_viewer(page, tick, help, label=r'^Help\.\.\.$'):
     panel.get_by_role('button', name='Display').click()
     keyword = next(k for k in help['keywords'] if k['text'] == 'About')
     out['index'] = viewer_topic(viewer, help, help['topics'][keyword['topics'][0]]['title'])
+    out['find'] = help_find(page, viewer, panel, help, title)
+    out['print'] = help_print(page, viewer, panel, help)
+    viewer.get_by_role('button', name='Help Topics').click(); panel.get_by_role('tab', name='Find').click()
+    panel.get_by_role('button', name='Cancel', exact=True).click()
     viewer.get_by_label('Close', exact=True).click(); viewer.wait_for(state='hidden', timeout=15000)
+    # Opened again, the Help Topics dialog alone shows the tab last used (Find); Cancel with no topic window ends the help.
+    help_menu(page, label); panel.wait_for(state='visible', timeout=15000)
+    out['reopened'] = {'tab': selected_tab(panel), 'topicWindow': topic_window(viewer)}
+    assert out['reopened'] == {'tab': 'Find', 'topicWindow': False}, out
+    panel.get_by_role('tab', name='Contents').click()
+    panel.get_by_role('button', name='Cancel', exact=True).click(); viewer.wait_for(state='hidden', timeout=15000)
+    return out
+
+
+def topic_window(viewer):
+    return viewer.locator('[data-help-region=body]').is_visible()
+
+
+def selected_tab(panel):
+    return panel.locator('[role=tab][aria-selected=true]').inner_text()
+
+
+def contents_topic(panel, book, row):
+    panel.get_by_role('tab', name='Contents').click()
+    panel.locator(f'[data-help-row="{book}"]').dblclick()
+    panel.locator(f'[data-help-row="{row}"]').dblclick()
+
+
+def topic_words(topic):
+    """The words of a converted topic as Find indexes them (title, both regions, link texts), case-folded."""
+    def runs(items):
+        for r in items:
+            if r['t'] == 'text': yield r['text']
+            elif r['t'] == 'link': yield from runs(r['runs'])
+            else: yield ' '
+    text = ' '.join([topic['title'], *(' '.join(runs(p['runs'])) for p in topic['nonScroll'] + topic['body'])])
+    return re.findall(r"[^\W_]+(?:['\u2019][^\W_]+)*", text.lower())
+
+
+def help_find(page, viewer, panel, help, port):
+    """Help Topics > Find: the word list is built on first use; typing a word lists the matching words and the
+    topics containing them (the port's page among them); Display opens a found topic."""
+    viewer.get_by_role('button', name='Help Topics').click()
+    out = {'lastTab': selected_tab(panel)}  # Help Topics shows the tab last used
+    panel.get_by_role('tab', name='Find').click()
+    words, found = panel.get_by_label('Matching words'), panel.get_by_label('Topics found')
+    found.wait_for(state='visible', timeout=15000)
+    titled = sum(1 for t in help['topics'] if t['title']) + 1  # the original titled topics and the port's page
+    count = panel.locator('[data-help-find-count]')
+    out['all'] = count.inner_text()
+    out['status'] = panel.get_by_text('All words, Begin, Auto, Pause').count()
+    entry = panel.get_by_label('Type the word(s) you want to find')
+    entry.press_sequentially('catnip', delay=20)
+    expected = sorted(t['title'] for t in help['topics'] if t['title'] and any(w.startswith('catnip') for w in topic_words(t)))
+    page.wait_for_function("n=>document.querySelector('[data-help-find-count]').textContent===n", arg=f"{len(expected)} Topic{'' if len(expected) == 1 else 's'} Found", timeout=15000)
+    out['catnip'] = {'words': words.locator('[role=option]').all_inner_texts(), 'selected': words.locator('[role=option][aria-selected=true]').count(),
+                     'topics': sorted(found.locator('[role=option]').all_inner_texts())}
+    assert out['lastTab'] == 'Index' and out['all'] == f'{titled} Topics Found' and out['status'] == 1, out
+    assert out['catnip']['topics'] == expected and expected and all(w.startswith('catnip') for w in out['catnip']['words']), (out, expected)
+    assert out['catnip']['selected'] == len(out['catnip']['words']), out
+    entry.fill('debug')
+    page.wait_for_function("t=>[...document.querySelectorAll('[aria-label=\"Topics found\"] [role=option]')].some(r=>r.textContent===t)", arg=port, timeout=15000)
+    out['port'] = found.locator('[role=option]').all_inner_texts()
+    entry.fill('catnip')
+    first = found.locator('[role=option]').first
+    out['opened'] = first.inner_text(); first.click()
+    panel.get_by_role('button', name='Display').click()
+    out['shown'] = viewer_topic(viewer, help, out['opened'])
+    return out
+
+
+# Print state under the print medium: the print area's display, the topics in it, every other body child hidden.
+PRINTED = """()=>{const p=document.querySelector('body>[data-help-print]');return {display:getComputedStyle(p).display,printing:document.documentElement.dataset.helpPrinting??null,
+ topics:[...p.querySelectorAll('[data-help-print-topic]')].map(t=>Number(t.dataset.helpPrintTopic)),
+ othersShown:[...document.body.children].filter(e=>e!==p&&getComputedStyle(e).display!=='none').map(e=>e.tagName+(e.id?'#'+e.id:'')),
+ font:(s=>[s.fontFamily,s.fontSize,s.fontWeight,s.color])(getComputedStyle(p.querySelector('span'))),breaks:[...p.querySelectorAll('[data-help-print-topic]')].map(t=>getComputedStyle(t).breakBefore)};}"""
+
+
+def help_print(page, viewer, panel, help):
+    """Options > Print Topic... and Help Topics > Print... (a book) call the browser's print; the print stylesheet
+    shows only the printed topics. window.print is replaced so that headless runs record the call."""
+    page.evaluate("()=>{window.__helpPrints=[];window.print=()=>window.__helpPrints.push([...document.querySelectorAll('body>[data-help-print] [data-help-print-topic]')].map(t=>Number(t.dataset.helpPrintTopic)));}")
+    shown = int(viewer.get_attribute('data-help-topic'))
+    header = viewer.locator('[data-help-region=nonScroll]').evaluate(FONT)
+    viewer.get_by_role('button', name='Options', exact=True).click()
+    menu = viewer.get_by_role('menu', name='Options')
+    out = {'menu': menu.get_by_role('menuitem').all_text_contents(), 'enabled': menu.locator('[role=menuitem]:not([aria-disabled])').all_text_contents()}
+    menu.get_by_role('menuitem', name='Print Topic...').click()
+    out['calls'] = page.evaluate('()=>window.__helpPrints')
+    page.emulate_media(media='print')
+    out['topic'] = page.evaluate(PRINTED)
+    page.evaluate("()=>dispatchEvent(new Event('afterprint'))")
+    out['after'] = page.evaluate("()=>({display:getComputedStyle(document.querySelector('body>[data-help-print]')).display,printing:document.documentElement.dataset.helpPrinting??null,gameShown:[...document.body.children].some(e=>!e.dataset.helpPrint&&getComputedStyle(e).display!=='none')})")
+    page.emulate_media(media='screen')
+    out['screen'] = page.evaluate("()=>getComputedStyle(document.querySelector('body>[data-help-print]')).display")
+    assert out['menu'] == ['Annotate...', 'Copy', 'Print Topic...', 'Font\u25b6', 'Keep Help on Top\u25b6', 'Use System Colors'] and out['enabled'] == ['Print Topic...'], out
+    assert out['calls'] == [[shown]] and out['topic']['topics'] == [shown] and out['topic']['display'] == 'block' and out['topic']['printing'] == 'true', out
+    assert out['topic']['othersShown'] == [] and out['topic']['font'] == header, (out, header)
+    assert out['after'] == {'display': 'none', 'printing': None, 'gameShown': True} and out['screen'] == 'none', out
+    # Help Topics > Contents: a book prints every topic in it, each from a new page.
+    book = 'Getting Started'
+    rows = help['contents']; start = next(i for i, r in enumerate(rows) if r['text'] == book and r['topic'] is None)
+    expected = []
+    for r in rows[start + 1:]:
+        if r['level'] <= rows[start]['level']: break
+        if r['topic'] is not None: expected.append(r['topic'])
+    viewer.get_by_role('button', name='Help Topics').click()
+    panel.get_by_role('tab', name='Contents').click()
+    panel.locator(f'[data-help-row="{book}"]').click()
+    panel.get_by_role('button', name='Print...').click()
+    out['book'] = page.evaluate('()=>window.__helpPrints.at(-1)')
+    page.emulate_media(media='print'); out['bookBreaks'] = page.evaluate(PRINTED)['breaks']; page.evaluate("()=>dispatchEvent(new Event('afterprint'))"); page.emulate_media(media='screen')
+    assert out['book'] == expected and out['bookBreaks'] == ['auto'] + ['page'] * (len(expected) - 1), (out, expected)
+    panel.get_by_role('button', name='Cancel', exact=True).click()
     return out
 
 
@@ -212,7 +333,7 @@ def intro_pages(page, tick):
     help_menu(page, r'^How To Order')
     dialog, order = intro_dialog(page)
     order.update(modal=native(page, MODAL), ticksWhileOpen=held(page, tick), layout=check_dialog_geometry(page, 2000))
-    assert order['title'] == 'How To Order' and order['modal'] == 1 and order['ticksWhileOpen'] == 0, order
+    assert order['title'] == 'How To Order' and order['modal'] == 1 and order['ticksWhileOpen'] > 0, order
     dialog.get_by_role('button', name='OK', exact=True).click(); dialog.wait_for(state='detached', timeout=60000)
     help_menu(page, r'^Startup Screens')
     intro_dialog(page)  # the first page opens a task after the command (later in a loaded worker)
@@ -235,6 +356,9 @@ def intro_pages(page, tick):
     return {'order': order, 'startup': pages}
 
 
+# A DialogBox modal loop still dispatches WM_TIMER (403a00 -> 404310): after the DlgGlobals +34
+# countdown tick the world keeps updating behind How To Order, About and About Area, which run
+# from the menu (4046b0), outside 402f30.
 def held(page, tick):
     before = tick(); page.wait_for_timeout(1000); return tick() - before
 
@@ -305,7 +429,7 @@ def about_area(page, tick, strings, ids, name):
     expected = '\n'.join(strings[i] for i in ids)  # the textarea keeps CR LF as LF
     assert out['title'] == 'About Current Area' and out['text'] == expected and out['readOnly'], out
     assert out['label'] == f'Information about the {name} Area.' and out['iconColors'] > 4, out
-    assert out['modal'] == 1 and out['ticksWhileOpen'] == 0, out
+    assert out['modal'] == 1 and out['ticksWhileOpen'] > 0, out
     dialog.locator('[data-native-control-id="1"]').click(); dialog.wait_for(state='detached', timeout=60000)
     return out
 
@@ -340,7 +464,7 @@ def run(browser, origin, runtime):
         out['about']['clicked'] = open_link(page, links.nth(0)); out['about']['entered'] = open_link(page, links.nth(1), key=True)
         assert out['about']['clicked'] == [out['about']['box']['links'][0][1], True] and out['about']['entered'] == [out['about']['box']['links'][1][1], True], out
         assert dialog.is_visible() and native(page, MODAL) == 1, out
-        assert out['about']['modal'] == 1 and out['about']['ticksWhileOpen'] == 0, out
+        assert out['about']['modal'] == 1 and out['about']['ticksWhileOpen'] > 0, out
         dialog.locator('[role=option]').nth(4).click()  # LBN_SELCHANGE reaches 40bf70, which ignores it
         out['about']['selected'] = dialog.locator('[role=option][aria-selected=true]').inner_text()
         dialog.locator('[data-native-control-id="1"]').click(); dialog.wait_for(state='detached', timeout=60000)

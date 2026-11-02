@@ -259,9 +259,16 @@ export default async function(test, equal, assert) {
     const context = { glueBall: -1 };
     equal(f.core.stepCommands(context).frame, 7);
     equal([f.actor.execution.field2d6c, context.glueBall], [9, 4]);
-    const g = fixture([0x4000003e, 9, -1]); g.world.enableActionScheduling = true;
-    throws(() => g.core.stepCommands(), "secondary slot index");
-    equal(g.raw.field98, 3);
+    // PopScript 4826c0 case 0x4000003e: slot -1, or a slot whose +2d68 is negative, calls 4098f0 (RET).
+    const g = fixture([0x4000003e, 9, -1, 7]); g.world.enableActionScheduling = true;
+    equal(g.core.stepCommands().frame, 7);
+    equal(g.raw.field98, 4);
+    const h = fixture([0x4000003e, 9, 1, 7]); h.world.enableActionScheduling = true;
+    h.actor.execution.field2d6c = -1;
+    equal(h.core.stepCommands().frame, 7);
+    equal(h.actor.execution.field2d6c, -1);
+    const k = fixture([0x4000003e, 9, 5]); k.world.enableActionScheduling = true;
+    throws(() => k.core.stepCommands(), "secondary slot index");
   });
   await test("stack playback: scheduling handler shares the live operand reader and rejects invalid returns", () => {
     const f = fixture([0x40000055, 2, 7]); f.world.enableActionScheduling = true;

@@ -24,8 +24,9 @@ const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 // through XSoundPlay (48c680), pushing event 17 and then event 13 every 60
 // updates. The registered MusicBox_behavior goal (filter 26e0) brings the pet to
 // the box. Only the Shell's mouse fields change; production world updates do the rest.
-test('original writable Pouncer reacts to a Music Box the player takes from the Case and plays',context=>observePlayerInteraction(context,async owners=>{
- const {world,heap,actor,descriptor,original,s,rect,step,settle,shell,filesystem,provider,source,start,now}=owners;
+const DOG={primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};
+const observeMusicBox=(context,pet={})=>observePlayerInteraction(context,async owners=>{
+ const {world,heap,actor,descriptor,original,s,rect,step,settle,shell,filesystem,provider,source,start,now}=owners,dog=pet===DOG;
  // Production's module platform list puts the Family Room toy platform (which now
  // includes the Music Box) ahead of the Case catalog's; the fixture installs the
  // Case platform last, so route the Family Room toy paths first as production does.
@@ -44,6 +45,8 @@ test('original writable Pouncer reacts to a Music Box the player takes from the 
  // (+1ec refuses a pet patched within 180 ticks of timeGetTime/17).
  world.timeGetTime=()=>(10000+now()-start)>>>0;
  // Observation only: record the files XSoundPlay opens and the DirectSound buffer Play calls (+30) the mixer (42f840) makes.
+ // Observation only: a BHD version complaint (_LoadBallzHeader 451afc) the dog's frames raised before the fix.
+ const corrupt=[];{const report=world.reportRawMemoryDiagnostic;world.reportRawMemoryDiagnostic=(format,...args)=>{if(format===0x63fbb8)corrupt.push(args.slice(1));return report.call(world,format,...args);};}
  const opened=[],mixed=[];{const open=world.createFileA;world.createFileA=(path,...rest)=>{opened.push(typeof path==='string'?path:text(path));return open.call(world,path,...rest);};}
  {const invoke=world.invokeNativeSoundBuffer;world.invokeNativeSoundBuffer=(buffer,table,slot,...args)=>{const result=invoke.call(world,buffer,table,slot,...args);if(slot===0x30)mixed.push({loop:args[2],result:result|0,after:opened.length});return result;};}
  const manager=world.global66a810,scene=()=>heap.pointerWords(manager.field4c).slice(0,manager.field50);
@@ -95,7 +98,7 @@ test('original writable Pouncer reacts to a Music Box the player takes from the 
  const countdown=b.field3cac;assert.ok(countdown>=675&&countdown<900,'a song lasts r%225+675 updates');
  // The pet hears events 17 and 13; the registered music goal (adjective 2 = 17) takes it to the box.
  // When a song ends the player presses the button (3c88..3c94) for the next one.
- const limit=Number(process.env.PETZ_MUSIC_BOX_UPDATES??3000);let investigated=-1,chosen=-1,acted=-1,presses=0,loaded=0;const trace=[];const actions=new Set(),songs=[song];
+ const limit=Number(process.env.PETZ_MUSIC_BOX_UPDATES??3000);let investigated=-1,chosen=-1,acted=-1,presses=0,loaded=0,frames=false;const trace=[];const actions=new Set(),songs=[song];
  for(let n=0;n<limit;n++){
   if(b.flag3c72===0&&b.flag3c70===0&&world.global66a088.fieldc!==box){
    // The song ended (or a pet shut the lid): open it again, or press the button of an open box.
@@ -105,14 +108,23 @@ test('original writable Pouncer reacts to a Music Box the player takes from the 
   const pushed=step(`listen${n}`,{x:100,y:100},{});observe();
   for(const g of s.field3d50.field14.filter(x=>x.field4>0&&x.field14===box)){if(g.field4===47&&investigated<0)investigated=n;if(g.field4===music){if(chosen<0)chosen=n;trace.push([n,s.field3d50.field14.indexOf(g),g.field38,g.field34,g.field44,s.field338c]);}}
   if(s.field338c>0)loaded=Math.max(loaded,s.field338c);
+  if(s.field3080.field17c)frames=true; //the downloaded frames node (LoadBreedFrames 4534e0)
   for(const action of pushed)if(action>=100000)actions.add(action);
   if(actor.stateMachine.field4===b.field3c6c&&acted<0)acted=n;
   if(acted>=0&&n>acted+300)break;
  }
- context.diagnostic(JSON.stringify({songs,countdown,investigated,chosen,acted,presses,music,pets:[...pets],states:[...states],goals:[...new Set(seen)],actions:[...actions],plays:mixed.length,patched:b.field3ce0===actor,loaded,trace:trace.slice(0,40)}));
+ context.diagnostic(JSON.stringify({songs,countdown,investigated,chosen,acted,presses,music,pets:[...pets],states:[...states],goals:[...new Set(seen)],actions:[...actions],plays:mixed.length,patched:b.field3ce0===actor,loaded,frames,scripts:s.field33b0,corrupt,trace:trace.slice(0,40)}));
  assert.ok(chosen>=0,'the pet chooses the registered Music Box goal');
+ // Bug fix (owner decision 2026-11-03): the dog's dance frames (_DOG_MBOX_H1) are version 14,
+ // which _LoadBallzHeader refuses (451ae5); the original dog never dances. They now travel
+ // converted to version 15 (petz/ballz_version_conversion.py), so the dog loads them as well.
+ assert.deepEqual(corrupt,[],'no frame file is refused');
  assert.equal(b.field3ce0,actor,'the goal loads the box downloaded scripts into the pet (+1ec)');
+ assert.equal(loaded,dog?18:14,'the downloaded actions of the pet script');assert.equal(frames,dog,'only the dog loads downloaded frames');
+ assert.ok(trace.some(row=>row[4]===b.field3c68),'MusicBox_plan runs');
  assert.ok(acted>=0,'the plan plays a downloaded action in the Music Box state');
  assert.equal(verifyNativeLivePetSave({world,heap,actor,descriptor,original,assert}).reloaded,true);
- return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.match(intent.relativePath,/^\\Adopted Petz\\Pouncer\.pet$/);}};
-},{familyMode:2}));
+ return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.equal(intent.relativePath,`\\Adopted Petz\\${pet.primaryName??'Pouncer'}.pet`);}};
+},{familyMode:2,...pet});
+test('original writable Pouncer reacts to a Music Box the player takes from the Case and plays',context=>observeMusicBox(context));
+test('original writable Chip reacts to a Music Box the player takes from the Case and plays',context=>observeMusicBox(context,DOG));

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import tarfile
 import tempfile
+import zipfile
 import threading
 import unittest
 from unittest.mock import patch
@@ -74,7 +75,9 @@ class VoiceServerTests(unittest.TestCase):
 
     def test_engine_files_are_served_only_when_installed_and_listed(self):
         with self.fetch('/api/voice-engine') as response:
-            self.assertEqual(json.load(response)['available'], False)
+            answer = json.load(response)
+            self.assertEqual(answer['available'], False)
+            self.assertEqual({name: engine['available'] for name, engine in answer['engines'].items()}, {'vosk': False, 'moonshine': False})
         with self.fetch('/voice/engine/transcriber.js') as response:
             self.assertEqual(response.status, 404)
         engine, model = self.voice / 'engine', self.voice / 'model' / 'base-en'
@@ -86,7 +89,11 @@ class VoiceServerTests(unittest.TestCase):
             (model / name).write_bytes(b'model')
         try:
             with self.fetch('/api/voice-engine') as response:
-                self.assertEqual(json.load(response), {'available': True, 'engine': '@moonshine-ai/moonshine-wasm 0.1.5', 'model': 'base-en'})
+                answer = json.load(response)
+                moonshine = {'available': True, 'engine': '@moonshine-ai/moonshine-wasm 0.1.5', 'model': 'base-en'}
+                self.assertEqual({k: answer[k] for k in moonshine}, moonshine)
+                self.assertEqual(answer['engines']['moonshine'], moonshine)
+                self.assertFalse(answer['engines']['vosk']['available'])
             for path, kind in [('/voice/engine/transcriber.js', 'text/javascript; charset=utf-8'),
                                ('/voice/engine/moonshine.mjs', 'text/javascript; charset=utf-8'),
                                ('/voice/engine/moonshine.wasm', 'application/wasm'),
@@ -96,6 +103,37 @@ class VoiceServerTests(unittest.TestCase):
                     self.assertEqual(response.headers['Content-Type'], kind)
             for path in ['/voice/engine/LICENSE', '/voice/engine/index.js.map', '/voice/engine/../model/base-en/tokenizer.bin', '/voice/model/tiny-en/tokenizer.bin',
                          '/voice/model/small-en/tokenizer.bin', '/voice/engine/transcriber.js?x=1', '/voice/']:
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, 404)
+        finally:
+            for path in sorted(self.voice.rglob('*'), reverse=True):
+                path.unlink() if path.is_file() else path.rmdir()
+
+    def test_vosk_files_are_served_only_when_installed_and_listed(self):
+        vosk = self.voice / 'vosk'
+        model = vosk / 'model' / voice_engine.VOSK_MODEL_NAME
+        for name in voice_engine.VOSK_MODEL_FILES:
+            (model / name).parent.mkdir(parents=True, exist_ok=True)
+            (model / name).write_bytes(b'model')
+        (vosk / 'engine').mkdir(parents=True)
+        (vosk / 'engine' / 'vosk-engine.mjs').write_bytes(b'export default 1;')
+        try:
+            with self.fetch('/voice/vosk/engine/vosk-engine.mjs') as response:
+                self.assertEqual(response.status, 404, 'not served without the licence files')
+            for name in voice_engine.VOSK_LICENSE_FILES:
+                (vosk / 'engine' / name).write_bytes(b'Apache')
+            with self.fetch('/api/voice-engine') as response:
+                engine = json.load(response)['engines']['vosk']
+                self.assertEqual(engine, {'available': True, 'engine': 'vosk-browser 0.0.8', 'model': 'vosk-model-small-en-us-0.15',
+                                          'files': list(voice_engine.VOSK_MODEL_FILES)})
+            for path, kind in [('/voice/vosk/engine/vosk-engine.mjs', 'text/javascript; charset=utf-8'),
+                               ('/voice/vosk/model/vosk-model-small-en-us-0.15/graph/Gr.fst', 'application/octet-stream'),
+                               ('/voice/vosk/model/vosk-model-small-en-us-0.15/README', 'application/octet-stream')]:
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(response.headers['Content-Type'], kind)
+            for path in ['/voice/vosk/engine/COPYING', '/voice/vosk/engine/NOTICE', '/voice/vosk/model/vosk-model-small-en-us-0.15/graph/../am/final.mdl',
+                         '/voice/vosk/model/other/README', '/voice/vosk/model/vosk-model-small-en-us-0.15/graph/words.txt', '/voice/vosk/engine/vosk-engine.mjs?x=1']:
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, 404)
         finally:
@@ -142,11 +180,52 @@ class FetchScriptTests(unittest.TestCase):
                 voice_engine.fetch_voice_engine(Path(directory) / 'other', download=tampered.__getitem__, log=lambda *_: None)
             self.assertFalse((Path(directory) / 'other').exists())
 
+    def test_vosk_downloads_are_verified_and_only_the_engine_module_is_kept(self):
+        worker = ('/* rollup-plugin-web-worker-loader */\nvar worker_code = (function (exports) {\n    var voskWasm = {exports: {}};\n'
+                  '    (function (module, exports) {\n    \tvar LoadVosk = (function() {\n    \t  return 1;\n    \t})();\n'
+                  '    \tmodule.exports = LoadVosk;\n    } (voskWasm));\n})({});\n')
+        dist = ("var WorkerFactory = createBase64WorkerFactory('" + base64.b64encode(worker.encode()).decode() + "', null, false);").encode()
+        data = io.BytesIO()
+        with tarfile.open(fileobj=data, mode='w:gz') as archive:
+            info = tarfile.TarInfo('package/dist/vosk.js')
+            info.size = len(dist)
+            archive.addfile(info, io.BytesIO(dist))
+        package = data.getvalue()
+        engine = voice_engine.vosk_engine_module(package)
+        self.assertTrue(engine.decode().endswith('var LoadVosk = (function() {\n    \t  return 1;\n    \t})();\nexport default LoadVosk;\n'))
+        sizes = {name: min(size, 10) for name, size in voice_engine.VOSK_MODEL_FILES.items()}
+        zipped = io.BytesIO()
+        with zipfile.ZipFile(zipped, 'w') as archive:
+            for name, size in sizes.items():
+                archive.writestr(f'{voice_engine.VOSK_MODEL_NAME}/{name}', b'x' * size)
+        zipped = zipped.getvalue()
+        files = {voice_engine.VOSK_PACKAGE['url']: package, voice_engine.VOSK_MODEL['url']: zipped,
+                 **{url: b'Apache ' + name.encode() for name, (url, _) in voice_engine.VOSK_LICENSE_FILES.items()}}
+        pins = {'VOSK_PACKAGE': {**voice_engine.VOSK_PACKAGE, 'sha256': hashlib.sha256(package).hexdigest()},
+                'VOSK_ENGINE': ('vosk-engine.mjs', hashlib.sha256(engine).hexdigest()),
+                'VOSK_MODEL': {**voice_engine.VOSK_MODEL, 'sha256': hashlib.sha256(zipped).hexdigest()},
+                'VOSK_LICENSE_FILES': {name: (url, hashlib.sha256(files[url]).hexdigest()) for name, (url, _) in voice_engine.VOSK_LICENSE_FILES.items()},
+                'VOSK_MODEL_FILES': sizes}
+        with tempfile.TemporaryDirectory() as directory, patch.multiple(voice_engine, **pins):
+            root = Path(directory)
+            voice_engine.fetch_vosk_engine(root, download=files.__getitem__, log=lambda *_: None)
+            self.assertTrue(voice_engine.vosk_engine_available(root))
+            self.assertEqual((root / 'vosk' / 'engine' / 'vosk-engine.mjs').read_bytes(), engine)
+            self.assertEqual(sorted(p.name for p in (root / 'vosk' / 'engine').iterdir()), ['COPYING', 'NOTICE', 'vosk-engine.mjs'])
+            tampered = dict(files, **{voice_engine.VOSK_MODEL['url']: zipped + b'!'})
+            with self.assertRaisesRegex(ValueError, 'does not match the pinned'):
+                voice_engine.fetch_vosk_engine(root / 'other', download=tampered.__getitem__, log=lambda *_: None)
+            self.assertFalse((root / 'other').exists())
+
     def test_pins_are_the_reviewed_release(self):
         self.assertEqual(voice_engine.PACKAGE['version'], '0.1.5')
         self.assertTrue(voice_engine.PACKAGE['url'].startswith('https://registry.npmjs.org/'))
         self.assertTrue(voice_engine.MODEL_BASE.startswith('https://download.moonshine.ai/model/base-en/'))
         self.assertEqual(sum(size for _, size in voice_engine.MODEL_FILES.values()), 141001190)
+        self.assertEqual(voice_engine.VOSK_PACKAGE['version'], '0.0.8')
+        self.assertTrue(voice_engine.VOSK_PACKAGE['url'].startswith('https://registry.npmjs.org/'))
+        self.assertTrue(voice_engine.VOSK_MODEL['url'].startswith('https://alphacephei.com/vosk/models/'))
+        self.assertEqual(sum(voice_engine.VOSK_MODEL_FILES.values()), 70898967)
 
 
 if __name__ == '__main__':

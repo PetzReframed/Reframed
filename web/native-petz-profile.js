@@ -311,6 +311,10 @@ export function createNativePetzProfile(world){
    if(nil(pet)){s[key]=-1;continue;}const id=pet.execution.field3694<<16>>16;let i=0;
    for(;i<global('global66aa04');i++)if(rowData(i).getInt16(0,true)===id)break;s[key]=i;
   }
+  const slots=world.nativeCaseSlots;if(slots)for(let k=2;k<slots.max;k++){const pet=slots.target(s,k); //port addition: the extra slot pets (PETZ_MAX_PETS, native-case-slots.js)
+   if(nil(pet)){slots.setIndex(s,k,-1);continue;}const id=pet.execution.field3694<<16>>16;let i=0;
+   for(;i<global('global66aa04');i++)if(rowData(i).getInt16(0,true)===id)break;slots.setIndex(s,k,i);
+  }
  }
  // ImportConfirmDlgProc 4c5980, dialog 167. lParam is the 8-byte record of
  // 415650/4140d0: +0 LoadInfo name, +4 Dogz flag. Frame 0x410: template +10, text +210.
@@ -521,6 +525,7 @@ export function createNativePetzProfile(world){
  function refreshCaseNames(actor){
   const s=actor.execution,memory=heap();
   for(const [pet,index] of [[s.field3da4,s.field3db8],[s.field3db4,s.field3dbc]])if(!nil(pet))strcpy(memory.bytes(pet,0x3696,0x100),row(index).subarray(2));
+  const slots=world.nativeCaseSlots;if(slots)for(let k=2;k<slots.max;k++){const pet=slots.target(s,k);if(!nil(pet))strcpy(memory.bytes(pet,0x3696,0x100),row(slots.index(s,k)).subarray(2));} //port addition: the extra slot pets (native-case-slots.js)
  }
  return{runTask,procedureTask,procedure:(...args)=>runNativeSynchronousTask(procedureTask(...args)),procedureAsync,spayProcedure,confirmProcedure,returnProcedure,importProcedure:(...args)=>runNativeSynchronousTask(importTask(...args)),importProcedureAsync:(...args)=>drive(importTask(...args)),importTask,matchStatus,refreshCaseNames,reindexCase,rename,returnPet};
 }

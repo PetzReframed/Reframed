@@ -1,3 +1,4 @@
+import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
 import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
@@ -31,7 +32,7 @@ export function createNativePetEatFood(world){
   if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
   if(known(table)){
    if(slot===0x4d4)return eat(actor,...args);
-   if(slot===0x4d8)return feed(actor,...args);
+   if(slot===0x4d8){feed(actor,...args);return pigAteSomething(actor,args[0]);}
    if(slot===0x48c)return createNativePetPeerRelationshipUpdate(world).child(actor,table,slot,...args);
    if(slot===0x72c)return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
    if(slot===0x410)return createNativeTraitMapping(actor,world).map(...args);
@@ -65,6 +66,9 @@ export function createNativePetEatFood(world){
   add(actor,2,portion);
   s.field4b64.field38=call('nextUnixTime',null);
  }
+ // Pig.dog's own +4d8 (10002910): the imported 4fe890 first, then a food whose
+ // +18c(13) is 0 still adds 1 to row 2 (+58 of PetzInfo +9b0) through +14(1).
+ function pigAteSomething(actor,food){if(getNativeBreedVtableEvidence(actor.execution.field0)?.name!=='Pig.dog')return;if(v(food,0x18c,0xd)===0)add(actor,2,1);}
  function eat(actor,food){
   const s=actor.execution;
   v(actor,0x4d8,food);

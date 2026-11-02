@@ -19,6 +19,8 @@ import {createNativeMenuStrings} from './native-menu-strings.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeEditorObjects} from './native-editor-objects.js';
 import {createNativeEditorAreaState} from './native-editor-area-state.js';
+import {createNativeEditorMedia} from './native-editor-media.js';
+import {nativeEditorOutlineKind} from './native-editor-outline.js';
 
 export const NATIVE_EDITOR_DIALOG=Object.freeze({address:0x10017010});
 // Complete17010 wrapper and message routing of15c30. Page0/1/9/10/19/20
@@ -118,6 +120,11 @@ export function createNativeEditorDialog(world){
   // 16923 row 0x4f3: New Interaction (Sprite_Interaction 10008190), on any page.
   if(!nil(lParam)&&id===0x4f3){createNativeEditorObjects(world).newInteraction(area);return;}
   if(!nil(lParam)&&id===0x4d4){createNativeEditorAreaState(world).clearObjects(area,0);return;}
+  // 1001665d row 0x4c5: Browse 10013cb0(hwnd), the page's Load Bitmap button.
+  if(!nil(lParam)&&id===0x4c5){yield* createNativeEditorMedia(world).browseTask(area,hwnd);return;}
+  // 165f4 then +2f4 ProcessOutlineMenu: the path's Load Bitmap (100078c0 case 1) and the interaction's (10008ae0
+  // case 0) are Browse 10013cb0 on the outline's Editor (+3cbc); every other outline's +2f4 does nothing for them.
+  if(nil(lParam)&&(id===0x4e87||id===0x4ee9)){const target=ptr(area,0xf74);if(nil(target))fail('Editor +f74 outline (165f4 dereferences it)');const kind=nativeEditorOutlineKind((target.execution??target).field0??memory(target).readPointer(target,0));if((kind==='path'&&id===0x4ee9)||(kind==='interaction'&&id===0x4e87))yield* createNativeEditorMedia(world).browseTask(memory(target).readPointer(target,0x3cbc),hwnd);return;}
   // 16613 tests only LOWORD: the name/description (0x4f5, table 16f60 row 9)
   // and author (0x4bb) edits' notifications such as EN_CHANGE reach 16e4d.
   if(!nil(lParam)&&(id===0x4f5||id===0x4bb))return;
@@ -155,7 +162,8 @@ export function createNativeEditorDialog(world){
  });}
  function* procedureTask(hwnd,message,wParam,lParam){return yield* automaticTask(null,'getNativeEditorDialogStackBytes',4,function*(){try{const candidate=global('global66a800'),area=isNativeEditorAreaTable(candidate?.field0)?candidate:call('castNativeEditorDialogArea',candidate,0,0x10024698,0x100246b0,0);return yield* dispatchTask(area,hwnd,message,wParam,lParam);}catch(error){if(!Number.isInteger(error?.nativeCode))throw error;const application=global('global6587c0'),code=global('global6696c0');application.field14=code;call('postQuitMessage',0);return 0;}});}
  // Button commands may cross MessageBox; the browser dialog owner awaits them.
- async function procedureAsync(...args){const task=procedureTask(...args);let step=task.next();while(!step.done){if(step.value?.kind!=='message-box'||typeof world.resolveNativeMessageBox!=='function')fail('MessageBox continuation owner');let answer;try{answer=await world.resolveNativeMessageBox(step.value);}catch(error){step=task.throw(error);continue;}step=task.next(answer);}return step.value;}
+ // Browse's GetOpenFileNameA ({kind:'open-file'}) is answered by the page file picker (resolveNativeOpenFile).
+ async function procedureAsync(...args){const task=procedureTask(...args);let step=task.next();while(!step.done){const kind=step.value?.kind,resolve=kind==='message-box'?world.resolveNativeMessageBox:kind==='open-file'?world.resolveNativeOpenFile:undefined;if(typeof resolve!=='function')fail(kind==='open-file'?'Open file continuation owner':'MessageBox continuation owner');let answer;try{answer=await resolve.call(world,step.value);}catch(error){step=task.throw(error);continue;}step=task.next(answer);}return step.value;}
  const procedure=(...a)=>runNativeSynchronousTask(procedureTask(...a)),dispatch=(...a)=>runNativeSynchronousTask(dispatchTask(...a)),previous=area=>runNativeSynchronousTask(previousTask(area));
  return{procedure,procedureTask,procedureAsync,dispatch,initialize,paint,previous};
 }

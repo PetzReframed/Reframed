@@ -6,6 +6,7 @@ import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativeGoalGiftFilter} from './native-goal-gift-filter.js';
 import {createNativePersonalityTraitScoring} from './native-personality-trait-scoring.js';
+import {createNativeTraitMapping} from './native-trait-mapping.js';
 import {nativeSceneAreaOverrides} from './native-scene-area-virtuals.js';
 // Back Yard.env GoalDistantDogBarking (class 0x4e91, "backyard_distantDogBarking",
 // library 0x44454620), table 665c: +0 deleting destructor 100011a0, +4 Execute
@@ -18,7 +19,7 @@ export function nativeBackYardBehaviorTable(module){const table=nativeBackYardTa
 const cstring=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 export function createNativeBackYardBehavior(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native Back Yard behavior requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native Back Yard behavior requires synchronous ${n}.`);return r;},nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0;
- const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),fallback=createNativeGoalGiftFilter(world).child,v=(a,s,...args)=>fallback(a,a.execution.field0,s,...args);
+ const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),fallback=createNativeGoalGiftFilter(world).child,v=(a,s,...args)=>s===0x410&&world.invokeNativeGoalCandidateOwnerVirtual===undefined&&known(a.execution.field0)?createNativeTraitMapping(a,world).map(...args):fallback(a,a.execution.field0,s,...args); //Pet +410 MapTraitToRange 4b8b40 (100013d6)
  const empty=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));
  function project(raw){const h=nativeRuntimeMemoryFor(raw);if(!h)throw Error('Native Back Yard behavior requires shared descriptor.');const owner=h.owner(raw),offset=h.bytes(raw).byteOffset-h.bytes(owner).byteOffset,views=createNativeHeapRecordViews(h,owner);for(const n of[0,4,0x1c])views.pointers.add(offset+n);return views.record(offset,0x2c,{bytes:[0x14,0x15,0x16,0x17,0x18,0x19,0x1a,0x1b],words:[0x28]});}
  // 10009144: the module's pointer to its goal name.

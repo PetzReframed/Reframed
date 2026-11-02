@@ -92,9 +92,43 @@ function kindOf(layout, relative, flag) {
 // Base allocation of an unmodified heap: the access check already
 // established a live owner; misaligned or out-of-range words and replaced
 // readPointer methods take the heap's public path.
+// A record views' pointer slots: a Set, which also keeps its integer members
+// below POINTER_BITS as a bitmap (16 bits per Smi element), updated by its own
+// add, delete and clear. While a set's has is the intrinsic one, the field
+// accessors test membership there instead of hashing.
+const POINTER_BITS = 0x100000;
+class NativePointerSlots extends Set {
+  #bits = [];
+  add(value) {
+    super.add(value);
+    if (typeof value === "number" && (value >>> 0) === value && value < POINTER_BITS) {
+      const bits = this.#bits, w = value >>> 4;
+      while (bits.length <= w) bits.push(0);
+      bits[w] |= 1 << (value & 15);
+    }
+    return this;
+  }
+  delete(value) {
+    const result = super.delete(value), bits = this.#bits;
+    if (typeof value === "number" && (value >>> 0) === value && (value >>> 4) < bits.length) bits[value >>> 4] &= ~(1 << (value & 15));
+    return result;
+  }
+  clear() { super.clear(); this.#bits.fill(0); }
+  // pointers.has(absolute): one read of has and its call, or, while has is
+  // the intrinsic one, the bitmap for an integer below POINTER_BITS.
+  static has(p, absolute) {
+    const has = p.has;
+    if (has !== originalSetHas) return Reflect.apply(has, p, [absolute]);
+    if ((absolute >>> 0) !== absolute || absolute >= POINTER_BITS) return originalSetHas.call(p, absolute);
+    const bits = p.#bits, w = absolute >>> 4;
+    return w < bits.length && (bits[w] & (1 << (absolute & 15))) !== 0;
+  }
+}
+const pointerMember = NativePointerSlots.has;
 function readPointerSlot(s, absolute) {
   const base = s.base;
-  if (base && s.memory.readPointer === base.readPointer && !(absolute & 3) && !(typedOffset.call(s.backing) & 3) && absolute + 4 <= typedLength.call(s.backing)) return base.resolvePointer(s.data.getUint32(absolute, true));
+  if (base && s.memory.readPointer === base.readPointer && !(absolute & 3) && absolute + 4 <= s.slotLimit) return base.resolvePointer(s.data.getUint32(absolute, true));
+  if (base && s.slotLimit < 0 && s.memory.readPointer === base.readPointer && !(absolute & 3) && !(typedOffset.call(s.backing) & 3) && absolute + 4 <= typedLength.call(s.backing)) return base.resolvePointer(s.data.getUint32(absolute, true));
   return s.memory.readPointer(s.backing, absolute);
 }
 function read(s, relative, kind) {
@@ -145,12 +179,12 @@ const fieldAccessor = (property, relative) => ({ configurable: true, enumerable:
     let s; if (typeof this === "object" && this !== null) s = this[STATE];
     if (s === undefined) return fail("native heap record receiver");
     const life = s.life; if (life === null || life.freed) s.access();
-    const layout = s.layout, kind = layout.kinds ? (relative < layout.length ? layout.kinds[relative] : BYTE) : kindOf(layout, relative, false);
-    if (relative + (kind & 7) > layout.length) fail(`allocated ${property} backing`);
+    const kinds = s.kinds, kind = kinds !== null ? (relative < s.length ? kinds[relative] : BYTE) : kindOf(s.layout, relative, false);
+    if (relative + (kind & 7) > s.length) fail(`allocated ${property} backing`);
     const absolute = s.offset + relative;
     if (kind === BYTE) return s.data.getUint8(absolute);
     if (kind === WORD) return s.data.getInt16(absolute, true);
-    if (s.pointers.has(absolute)) return readPointerSlot(s, absolute);
+    if (pointerMember(s.pointers, absolute)) return readPointerSlot(s, absolute);
     return kind === UNSIGNED ? s.data.getUint32(absolute, true) : s.data.getInt32(absolute, true);
   },
   set(value) {
@@ -162,7 +196,7 @@ const fieldAccessor = (property, relative) => ({ configurable: true, enumerable:
     const absolute = s.offset + relative;
     if (kind === BYTE) s.data.setUint8(absolute, value);
     else if (kind === WORD) s.data.setInt16(absolute, value, true);
-    else if (value === null || typeof value === "object" || s.pointers.has(absolute)) { s.pointers.add(absolute); s.memory.writePointer(s.backing, absolute, value); }
+    else if (value === null || typeof value === "object" || pointerMember(s.pointers, absolute)) { s.pointers.add(absolute); s.memory.writePointer(s.backing, absolute, value); }
     else s.data.setInt32(absolute, value, true);
   },
 });
@@ -274,12 +308,15 @@ export function createNativeHeapRecordViews(memory, allocation) {
     pureAccess = base.pureAccess;
   }
   const { access, backing, data } = base, typed = typedTag.call(backing) !== undefined;
-  const pointers = new Set(), cache = new Map();
+  const pointers = new NativePointerSlots(), cache = new Map();
+  // A fixed-length, DWORD-aligned heap base allocation keeps the bound its
+  // pointer reads test; otherwise -1, and each read tests the live backing.
+  const slotLimit = heapBase && heapBase.fixed && !(typedOffset.call(backing) & 3) ? typedLength.call(backing) : -1;
   function record(offset, length, { bytes = [], words = [], unsigned = [], [FUDGER_ALIASES]: fudgerAliases = false } = {}) {
     if (offset < 0 || length < 0 || offset + length > (typed ? typedLength.call(backing) : backing.length)) fail("allocated receiver backing");
     if (cache.has(offset)) return cache.get(offset);
     const layout = layoutFor(length, bytes, words, unsigned);
-    const value = createRecord({ layout, offset, access, life: heapBase ? heapBase.life : null, data, backing, memory, pointers, pureAccess, base: heapBase }, typed ? typedSubarray.call(backing, offset, offset + length) : backing.subarray(offset, offset + length), fudgerAliases ? FudgerAliasRecord : NativeHeapRecord);
+    const value = createRecord({ layout, kinds: layout.kinds, length: layout.length, offset, access, life: heapBase ? heapBase.life : null, data, backing, memory, pointers, pureAccess, base: heapBase, slotLimit }, typed ? typedSubarray.call(backing, offset, offset + length) : backing.subarray(offset, offset + length), fudgerAliases ? FudgerAliasRecord : NativeHeapRecord);
     cache.set(offset, value);
     if (heapBase && memory.bindView === heapBase.bindView) heapBase.attach(value); else memory.bindView(value, interiorOwners.get(allocation) ?? allocation);
     return value;
@@ -417,7 +454,7 @@ function dwordRuns(destination,destinationOffset,source,sourceOffset,count){
   if(!d||!s||!d.pureAccess||!s.pureAccess||d.memory!==s.memory||!Number.isSafeInteger(count)||count<=0||!Number.isSafeInteger(destinationOffset)||!Number.isSafeInteger(sourceOffset)||destinationOffset<0||sourceOffset<0||destinationOffset%4||sourceOffset%4)return null;
   if(Object.getOwnPropertyDescriptor(Set.prototype,'has')?.value!==originalSetHas)return null;
   if(Object.getOwnPropertyDescriptor(originalDataViewPrototype,'getInt32')?.value!==originalDwordRead||Object.getOwnPropertyDescriptor(originalDataViewPrototype,'setInt32')?.value!==originalDwordWrite)return null;
-  for(const info of[s,d])if(Object.getPrototypeOf(info.pointers)!==Set.prototype||Object.hasOwn(info.pointers,'has')||Object.getPrototypeOf(info.data)!==originalDataViewPrototype||Object.hasOwn(info.data,'getInt32')||Object.hasOwn(info.data,'setInt32'))return null;
+  for(const info of[s,d])if(Object.getPrototypeOf(info.pointers)!==NativePointerSlots.prototype||Object.hasOwn(info.pointers,'has')||Object.getPrototypeOf(info.data)!==originalDataViewPrototype||Object.hasOwn(info.data,'getInt32')||Object.hasOwn(info.data,'setInt32'))return null;
   const size=count*4;
   if(!Number.isSafeInteger(size)||destinationOffset+size>d.layout.length||sourceOffset+size>s.layout.length)return null;
   for(const [info,value,start]of[[s,source,sourceOffset],[d,destination,destinationOffset]]){

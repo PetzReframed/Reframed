@@ -79,3 +79,15 @@ test('obstacle rules: the bridge needs a pet in the Area, the table restarts whe
  f.run(game,()=>false,2000);assert.deepEqual(f.statistics(),{wins:0,played:1,knightWins:0,scarabWins:0});f.cleanup();
  const g=createOriginalObstacleCourseFixture(10),second=awake(g);assert.throws(()=>g.api.call(second,0x58fef0,4),/jump obstacle 4/);assert.throws(()=>g.api.call(second,0x58fef0,5),/jump obstacle 5/);g.cleanup();
 });
+// MG_ObstacleCourse's table 5c7d20 keeps AlpoSprite::GetIsInside 4a7bb0 (+1bc) and GetDropTest 4a7890 (+1a4).
+// A toy dropped in the AsianTemple while the course runs asks every scene sprite both; the game sprite's
+// own dispatch did not answer them, so the drop stopped the game (soak 2026-11-02).
+test('the running course answers a dropped toy\'s +1bc and +1a4 with the AlpoSprite bodies',{skip:!process.env.PETZ_GAME_DIR},async()=>{
+ const {createNativeObstacleCourse}=await import('../web/native-mini-game-obstacle-course.js'),{createNativeToyUpdateVirtuals}=await import('../web/native-toy-update-virtuals.js');
+ const f=createOriginalObstacleCourseFixture(4),game=awake(f),s=game.execution,dropped=s.field4284,api=createNativeObstacleCourse(f.world),toy=createNativeToyUpdateVirtuals(f.world);
+ // The fixture's course has no host (+3b64): GetIsInside then calls through the null host as the original
+ // does; in the AsianTemple its host is the Area and the answer is false.
+ assert.equal(s.field3b64,null);for(const run of[()=>api.invoke(game,s.field0,0x1bc,dropped),()=>toy(game,s.field0,0x1bc,dropped)])assert.throws(run,/null parent virtual1bc/);
+ const before=f.heap.stackDiagnostics(),response=api.invoke(game,s.field0,0x1a4,dropped);assert.ok([0,1,2].includes(response),response);assert.deepEqual(f.heap.stackDiagnostics(),before);
+ f.cleanup();
+});

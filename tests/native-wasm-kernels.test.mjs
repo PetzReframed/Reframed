@@ -1,19 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeWasmKernels,nativeWasmKernels} from '../web/native-wasm-kernels.js';
+import {createNativeWasmKernels,nativeWasmKernels,nativeWasmKernelsLoaded} from '../web/native-wasm-kernels.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createBrowserSurfacePlatform} from '../web/browser-surface-platform.js';
 import {createBrowserFrameMotionCapture} from '../web/browser-frame-motion.js';
 
-const simd=createNativeWasmKernels(),scalar=createNativeWasmKernels({simd:false});
+const simd=await createNativeWasmKernels(),scalar=await createNativeWasmKernels({simd:false});
 // Each path: the SIMD module, the scalar module and the JS loops (null).
 // The SIMD entry counts its kernel calls so the tests see that path ran.
 const calls={bgrToRgba:0,motionMask:0},counted={...simd,bgrToRgba:(...a)=>{calls.bgrToRgba++;return simd.bgrToRgba(...a);},motionMask:(...a)=>{calls.motionMask++;return simd.motionMask(...a);}};
 const paths=[['simd',counted],['scalar',scalar],['js',null]];
 const random=seed=>()=>(seed=(Math.imul(seed,1103515245)+12345)>>>0)>>>24;
 
-test('this host builds both modules and the shared instance is the SIMD one',()=>{
- assert.equal(simd.simd,true);assert.equal(scalar.simd,false);assert.equal(nativeWasmKernels.simd,true);
+test('this host loads both committed modules and the shared instance becomes the SIMD one',async()=>{
+ assert.equal(simd.simd,true);assert.equal(scalar.simd,false);
+ assert.equal(await nativeWasmKernelsLoaded!==null,true);assert.equal(nativeWasmKernels.ready,true);assert.equal(nativeWasmKernels.simd,true);
+});
+
+test('callers given kernels that are not ready yet run the JS loops',()=>{
+ const pending={ready:false,simd:false,reserve:null,bgrToRgba:null,motionMask:null};
+ assert.deepEqual(displayFrames(pending,7,-5,[[0,0,7,5,0,0]],9),displayFrames(null,7,-5,[[0,0,7,5,0,0]],9));
+ assert.deepEqual(motionTakes(pending),motionTakes(null));
 });
 
 test('bgrToRgba gives R,G,B,255 for every pixel count, including the SIMD tail',()=>{
@@ -41,8 +48,8 @@ test('motionMask marks differing pixels, writes z only there and reports any',()
  }
 });
 
-test('reserve grows the scratch and returns views over the new buffer',()=>{
- const k=createNativeWasmKernels(),before=k.reserve(16).u8,size=before.length+70000,after=k.reserve(size);
+test('reserve grows the scratch and returns views over the new buffer',async()=>{
+ const k=await createNativeWasmKernels(),before=k.reserve(16).u8,size=before.length+70000,after=k.reserve(size);
  assert.ok(after.u8.length>=size);assert.equal(before.length,0,'the old buffer is detached');assert.equal(after.clamped.buffer,after.u8.buffer);
 });
 

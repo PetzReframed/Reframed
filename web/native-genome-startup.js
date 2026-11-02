@@ -3,6 +3,7 @@ import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { createNativeTraitMapping } from './native-trait-mapping.js';
 import { randomSample } from './goal-selection.js';
 import { createNativeGenomeLnz } from './native-genome-lnz.js';
+import { nativePigBunnyBreed } from './native-pigs-bunnies.js';
 import { createNativeGenomePhenotypes } from './native-genome-phenotypes.js';
 
 // Genome4bc580, chromosome4bd6d0/4be4f0, Allele4bdb10/4bdcb0,
@@ -384,7 +385,13 @@ export function createNativeGenomeStartup(actor, world) {
       else if (known(actor)) body = actor.execution.field0.address === 0x5b88c0;
       else fail('isPetStartupGenomeCat for unknown virtual14');
     }
-    if (body) {
+    // Port switch (native-pigs-bunnies.js): a pig or bunny also gets the LnZ genes
+    // its offspring descriptor 4c8260 reads; 4bed10 builds them only for cats and dogs.
+    if (!body && nativePigBunnyBreed(world, actor) !== null) body = true;
+    if (body) lnzGenes(genome);
+  }
+  // 4bed10's chromosome 2 (the LnZ genes BodyDef 4c8260 reads), from the adult LnZ.
+  function lnzGenes(genome) {
       if (world?.createPetStartupBodyGenesFromLnz !== undefined) call('createPetStartupBodyGenesFromLnz', actor, genome);
       else createNativeGenomeLnz(actor, world).use(lnz => {
         const seed = lnz.field8b0.field104;
@@ -402,7 +409,13 @@ export function createNativeGenomeStartup(actor, world) {
         }
         both(genome, 2, 21, breed, seed); both(genome, 2, 22, breed, seed);
       });
-    }
+  }
+  // Port switch (native-pigs-bunnies.js): a pig or bunny saved without LnZ genes
+  // (Petz 4 and switch-off saves: 4bb2e0/4bed10 skip them) gets them before mating.
+  function ensureLnzGenes(genome) {
+    if (nativePigBunnyBreed(world, actor) === null) return false;
+    if (gene(genome, 0, 2, 1).field4 !== -1) return false;
+    lnzGenes(genome); return true;
   }
   function create(genome) {
     if (world?.invokePetStartupCreateGenome !== undefined) call('invokePetStartupCreateGenome', actor, genome);
@@ -412,7 +425,7 @@ export function createNativeGenomeStartup(actor, world) {
     if (!nil(info.field5bc84)) { free(info.field5bc84); info.field5bc84 = null; }
     actor.execution.field4b64.field5bc84 = null;
   }
-  return { construct, destroy, deleteGenome, deleteChromosome, deleteAttitudes, create, combine, createBody,
+  return { construct, destroy, deleteGenome, deleteChromosome, deleteAttitudes, create, combine, createBody, ensureLnzGenes,
     constructChromosome: chromosome, appendChromosome: append, initializeAllele: defaultAllele, copyAllele: assignAllele, initializeDataValue: defaultValue,
     setSpriteGene: (genome, index, kind) => chooseGene(genome, 0, index, kind, true),
     setBehaviorGene: (genome, index, kind) => chooseGene(genome, 1, index, kind, true),

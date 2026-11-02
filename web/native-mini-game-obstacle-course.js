@@ -16,6 +16,8 @@ import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from './nati
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {registerNativeScenePropTables,registerNativeScenePropModule,nativeKitchenPropKind,nativeScenePropModule} from './native-kitchen-prop-tables.js';
 import {createNativeObstacleCourseChildren,nativeObstacleCourseChildKind} from './native-mini-game-obstacle-course-children.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {createNativeAlpoDropTargets} from './native-alpo-drop-targets.js';
 
 // MG_ObstacleCourse (type 1, the AsianTemple monkey's obstacle course) from Petz 5.exe:
 // constructor58fae0, deleting wrapper58fbe0, destructor58fc10, +30c Init58fd10, +300 sounds58fe10,
@@ -157,6 +159,7 @@ export function createNativeObstacleCourse(world){
   if(slot===0x74)return createNativeToyDrawing(world).drawAlpo(actor,...args);
   if(slot===0x238)return s.flag3bcc;
   if(slot===0x23c){s.flag3bcc=Number(args[0])&255;return;}
+  if(slot===0x1a4||slot===0x1bc)return createNativeAlpoDropTargets(world,createNativeToyUpdateVirtuals(world)).invoke(actor,table,slot,...args); //GetDropTest 4a7890 and GetIsInside 4a7bb0 (table 5c7d20), asked by a toy dropped in the scene
   return call('invokeUnknownNativeObstacleCourseVirtual',actor,table,slot,...args);}
  return{construct,destroy,deleteActor,initialize,start,update,step,sound,stop,invoke,call:direct};
 }

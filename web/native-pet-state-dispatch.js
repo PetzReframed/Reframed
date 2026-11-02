@@ -1,3 +1,5 @@
+import {nativeSpecialBreedBehavior} from './native-special-breed-initialization.js';
+import {createNativeSpecialBreedBehavior} from './native-special-breed-behavior.js';
 import {createNativeSnowSceneRunAndSlide,nativeSnowRunAndSlideKind} from './native-snow-scene-run-and-slide.js';
 import {createNativeLegacyDogbedBehavior} from './native-legacy-dogbed-behavior.js';
 import {nativeDogbedBehaviorKind} from './native-legacy-dogbed-registration.js';
@@ -174,6 +176,7 @@ export function createNativePetStateDispatch(world) {
     if(nativeDogbedBehaviorKind(descriptor.field0)==='state')return yield* createNativeLegacyDogbedBehavior(world).executeStateTask(descriptor,owner,enter,exit);
     if(nativeSkateboardBehaviorKind(descriptor.field0)==='state')return yield* createNativeLegacySkateboardBehavior(world).executeStateTask(descriptor,owner,enter,exit);
     if(nativeSledBehaviorKind(descriptor.field0)==='state')return yield* createNativeSledBehavior(world).executeStateTask(descriptor,owner,enter,exit);
+    if(nativeSpecialBreedBehavior(descriptor.field0)?.kind==='state')return yield* createNativeSpecialBreedBehavior(world).executeStateTask(descriptor,owner,enter,exit); //Pig StatePigSwatting
     if(isNativePlushBehaviorTable(descriptor.field0))return yield* createNativePlushBehavior(world).executeStateTask(descriptor,owner,enter,exit); //StateCatPlushToyDropSprite
     if(isNativeMusicBoxBehaviorTable(descriptor.field0))return yield* createNativeMusicBoxBehavior(world).executeStateTask(descriptor,owner,enter,exit); //Music Box state 3e30
     if(descriptor.field0?.address===0x5bf384)return yield* createNativePetStateMate(world).executeTask(owner,enter,exit);

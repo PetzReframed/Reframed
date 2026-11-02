@@ -8,6 +8,7 @@ import re
 
 from petz.assets import AssetError, AssetStore
 from petz.textures import MissingTextureError, indexed_bitmap, texture_list
+from petz.native_petz4_breed_resources import petz4_restored_rows
 
 MAX_RESOURCE_BYTES = 4 * 1024 * 1024
 MAX_TOTAL_BYTES = 16 * 1024 * 1024
@@ -83,13 +84,20 @@ def native_texture_resource_packet(assets: AssetStore, breed_id: str, *, allow_m
             found.add(identity)
         modules.append({"container": container, "size": len(pe.data),
                         "sha256": sha256(pe.data).hexdigest(), "resources": resources})
+    # Owner-approved restoration: Petz 4's Bunny COTTONGREY travels beside the
+    # unchanged module (native_petz4_breed_resources.py); absent without the bundle.
+    restored = [row for row in petz4_restored_rows(assets, modules[0]["container"], modules[0]["sha256"])
+                if row["type"] == "BMP" and row["name"].upper() in names and row["name"].upper() not in found]
+    for row in restored:
+        indexed_bitmap(base64.b64decode(row["encoded"]))
+        found.add(row["name"].upper())
     missing = names - found
     if missing and not allow_missing:
         raise MissingTextureError(f"Native textures have no matching imported BMP resource: {', '.join(sorted(missing))}")
     return {"version": 1, "scope": "breed-texture-list", "breedId": breed_id, "species": species,
             "textures": [{"index": index, "name": name, "type": "BMP", "mode": mode}
                          for index, (name, mode) in enumerate(definitions)],
-            "modules": modules}
+            "modules": modules, **({"restored": restored} if restored else {})}
 
 
 def _lnz_resource_name(path: str) -> str:
@@ -256,6 +264,12 @@ def native_startup_resource_packet(assets: AssetStore, breed_id: str) -> dict:
                     or len(module["resources"]) >= MAX_RESOURCES):
                 raise AssetError("Native startup packet exceeds resource budget")
             module["resources"].append(encoded)
+    # The Petz 4 life-stage strings and icon the special-breed cache 4d6950 reads.
+    restored = packet.get("restored", []) + [row for row in petz4_restored_rows(
+        assets, packet["modules"][0]["container"], packet["modules"][0]["sha256"]) if row["type"] in ("6", "2")]
+    if restored:
+        packet["restored"] = restored
+    total += sum(row["size"] for row in restored if row["type"] in ("6", "2"))
     if total > MAX_TOTAL_BYTES:
         raise AssetError("Native startup packet exceeds resource budget")
     species_name = packet["species"].upper()

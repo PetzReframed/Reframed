@@ -20,6 +20,10 @@ test('shell LoadBitmapA serves a breed module from its own resources and keeps t
  assert.equal(createNativeShellMenuBitmap(world,heap).load(bunny,0x41a,0),null);
  assert.deepEqual(reports,[[0x63ac58,0x649f48,0xf0,5]]);assert.deepEqual(state,{code:0,previousCode:5,parameter:String(0x41a)});
  const own=bitmaps.hostServices.loadBitmapA(other,0x41a);assert.deepEqual([...surface.bitmapPixels(own)].slice(0,6),[0,0,255,0,0,0]);assert.deepEqual([...surface.bitmapPixels(own)].slice(8,14),[0,0,0,0,0,255]);world.deleteObject(own);
+ // BI_RGB8, as Petz 4's restored Pig/Bunny bitmap 1050 (19x18, 256 colours): 3x1, palette 0 black, 7 green, 200 blue.
+ const dib8=new Uint8Array(40+256*4+4),v8=new DataView(dib8.buffer);v8.setUint32(0,40,true);v8.setInt32(4,3,true);v8.setInt32(8,1,true);v8.setUint16(12,1,true);v8.setUint16(14,8,true);dib8.set([0,255,0,0],40+7*4);dib8.set([255,0,0,0],40+200*4);dib8.set([7,200,0],40+1024);
+ const [eight]=registerNativeResourceModules(registry,[{module:{container:'Catz/Eight.cat',size:1,sha256:'1'.repeat(64)},resources:[{metadata:{type:'2',name:'1050',offset:0,size:dib8.length,sha256:createHash('sha256').update(dib8).digest('hex'),language:'1033',conversion:null},bytes:dib8}]}]);retainNativeResourceModule(registry,eight);
+ const own8=bitmaps.hostServices.loadBitmapA(eight,0x41a);assert.deepEqual([...surface.bitmapPixels(own8)].slice(0,9),[0,255,0,255,0,0,0,0,0]);world.deleteObject(own8);
  const icon=createNativeShellMenuBitmap(world,heap).load(exe,504,0);assert.equal(surface.describeBitmap(icon).width,13);world.deleteObject(icon);
  assert.equal(surface.diagnostics().ownedBitmaps,0);assert.equal(heap.stackDiagnostics().frames,0);assert.equal(registry.diagnostics().outstandingLoads,0);assert.equal(media.diagnostics().outstandingLoads,0);surface.unbindWindow(window);
 });

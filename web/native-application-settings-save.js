@@ -56,6 +56,7 @@ export function createNativeApplicationSettingsSave(world){
     for(let i=0;i<vector.field4;i++){
      if(Number(child(actorAt(i),0x138))&255)continue;
      if(Number(child(actorAt(i),0x13c))&255)continue;
+     if(count===8&&world.nativeCaseSlots)break; //port addition: more than 8 pets out (PETZ_MAX_PETS) would write past the 16-byte field into Shell +358
      const actor=actorAt(i),b=memory(actor.execution).bytes(actor.execution,0x3694,2),out=heap.bytes(p,0x348+count*2,2);out.set(b);count++;
     }
     // Original has no eight-entry cap: excess IDs also write adjacent Shell bytes.

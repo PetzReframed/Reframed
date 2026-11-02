@@ -6,20 +6,21 @@ import {createNativeDownloadLoading} from './native-download-loading.js';
 import {createNativePetChildFactory} from './native-pet-child-factory.js';
 import {createNativePetzInfoDestruction} from './native-petz-info-destruction.js';
 import {createNativePetDestruction} from './native-pet-destruction.js';
+import {createNativeBreedDeletion} from './native-breed-deletion.js';
 import {createNativePetSavePreparation} from './native-pet-save-preparation.js';
 import {createNativeActorRemoval} from './native-actor-removal.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
 import {createNativeReferenceLink,NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
-import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {isNativeBreedVtable,getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {randomSample} from './goal-selection.js';
 // Restore children4d1590..4d1a42.84 automatic bytes; nested typed catch
 // destroys the loaded pet only during loading/rebinding (states1..3).
 export function createNativePetChildRestoration(world){
  const call=(n,...a)=>{if(world[n]===undefined&&['isPetUpdateNoticeQueued','queuePetUpdateNotice','postPetUpdateMessage'].includes(n))return createNativePetNotices(world).hostServices[n](...a);if(typeof world[n]!=='function')throw Error(`Native child restoration requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native child restoration requires synchronous ${n}.`);return r;},nil=x=>x===null||x===0,known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),native=e=>Number.isInteger(e?.nativeCode);
  const use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a);
- function owner(a,t,s,...args){if(world.invokeNativeChildRestorationVirtual!==undefined)return call('invokeNativeChildRestorationVirtual',a,t,s,...args);if(known(t)){if(s===0)return createNativePetDestruction(world).deletePet(a,...args);if(s===0x6c)return createNativeActorRemoval(world).invoke(a,t,s,...args);if(s===0x38)return createNativeAlpoDrawPoint(a,world).setDrawPoint(...args);return createNativePetChildFactory(world).virtual(a,t,s,...args);}return call('invokeUnknownNativeChildRestorationVirtual',a,t,s,...args);}
+ function owner(a,t,s,...args){if(world.invokeNativeChildRestorationVirtual!==undefined)return call('invokeNativeChildRestorationVirtual',a,t,s,...args);if(known(t)){if(s===0)return getNativeBreedVtableEvidence(t)?createNativeBreedDeletion(world).invoke(a,t,0,...args):createNativePetDestruction(world).deletePet(a,...args);if(s===0x6c)return createNativeActorRemoval(world).invoke(a,t,s,...args);if(s===0x38)return createNativeAlpoDrawPoint(a,world).setDrawPoint(...args);return createNativePetChildFactory(world).virtual(a,t,s,...args);}return call('invokeUnknownNativeChildRestorationVirtual',a,t,s,...args);}
  function trait(a,slot,...args){const r=nativePetzInfoTraits(a.execution.field4b64.field9b0.field0)[8],t=r.field0;if(world.invokeNativeChildRestorationTrait!==undefined)return call('invokeNativeChildRestorationTrait',a,r,t,slot,...args);if((t?.address??t)===0x5a95bc)return createNativePetBiorhythmUpdate(world).traitVirtual(r,t,slot,...args);return call('invokeUnknownNativeChildRestorationTrait',r,t,slot,...args);}
  function restore(mother){const heap=nativeRuntimeMemoryFor(mother),bytes=call('getNativePetChildRestorationStackBytes',mother,84);if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==84)throw Error('Native child restoration requires shared actor and84 automatic bytes.');const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),links=createNativeReferenceLink(world);for(const o of[4,8,12,16,20,24,28,32,36])views.pointers.add(o);const ref=views.record(20,16),empty=views.record(4,16),vector=views.record(36,12),point=views.record(48,8),status=views.record(56,4);let active=-1,loaded=null,pendingChild=null,changed=0;
   const globals=()=>call('getPetLifecycleGlobals',mother),read=(p,o)=>new DataView(heap.bytes(p,o,4).buffer,heap.bytes(p,o,4).byteOffset,4).getInt32(0,true),write=(p,o,v)=>{const b=heap.bytes(p,o,4);new DataView(b.buffer,b.byteOffset,4).setInt32(0,v,true);},free=p=>call('freeNativePetConstruction',p);

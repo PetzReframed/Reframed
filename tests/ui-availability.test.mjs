@@ -111,6 +111,13 @@ test('configuration accepts an absent or boolean pre-game skip and rejects other
  assert.equal((await load({hidden:[],disabled:[]})).skipPregame,undefined);
  await assert.rejects(load({hidden:[],disabled:[],skipPregame:'true'}),/pre-game skip/);
 });
+// Port key PETZ_MAX_PETS (native-case-slots.js): an integer 2..10, absent meaning the original 2.
+test('configuration accepts an absent or 2..10 most pets out and rejects other values',async()=>{
+ const load=config=>loadUiConfiguration(async()=>({ok:true,json:async()=>config}));
+ assert.equal((await load({hidden:[],disabled:[]})).maxPets,undefined);
+ for(const maxPets of[2,4,10])assert.equal((await load({hidden:[],disabled:[],maxPets})).maxPets,maxPets);
+ for(const maxPets of[1,11,'4',4.5,null])await assert.rejects(load({hidden:[],disabled:[],maxPets}),/most pets out/);
+});
 // Port keys: Go To rows (browser-native-popup-platform.js) and the General Options FPS / TPS overlay switch.
 test('Go To website rows and the FPS / TPS overlay switch have label keys under their containers',()=>{
  assert.equal(menuControlKey('goto','www.petz.com'),'goto.www_petz_com');assert.equal(menuControlKey('goto','Petz Publisher'),'goto.petz_publisher');assert.equal(menuControlKey('menu.options','General Options...'),'menu.options.general_options');

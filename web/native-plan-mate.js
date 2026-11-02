@@ -1,3 +1,4 @@
+import {nativeSamePigBunnyBreed} from './native-pigs-bunnies.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeGoalCandidateFilters} from './native-goal-candidate-filters.js';
 import {createNativePlanMaltoScript} from './native-plan-malto-script.js';
@@ -38,7 +39,7 @@ export function createNativePlanMate(world){
   function destroyNormal(token){token.field0={address:0x5b8830};const p=token.field40;p.field0={address:0x5b8824};retire(p.fielde4);retire(p.fieldd0);retire(p.fieldc0);p.field0={address:0x5b883c};interaction(p);token.field0={address:0x5b883c};interaction(token);}
   function* body(){if(status===0){const role=plan.field28;plan.field34=1;if(role!==1){yield* jump(52);return;}(yield* reciprocal());}
    switch(plan.field38){
-    case 0:{if(low(v(0x930))){yield* abort();return;}const peer=plan.field24;if(low(owner(peer,peer.execution.field0,0x930))||(!low(v(0x14))&&!low(v(0x18)))){yield* abort();return;}v(0x3a0,-1,666);v(0x740);const size=s.field3e04;s.flag3d71=0;s.field3d5c=half(size);center.field4=centerPoint(center);s.field4b94=choose();const y=center.field4;s.field3d60=64;const x=center.field0;s.field3d64=-64;const helper=s.field4aec;owner(helper,helper.execution.field0,0x38,draw,x,y);const py=center.field4,px=center.field0,table=s.field0;(yield* ownerTask(actor,table,0x6b4,px,py));break;}
+    case 0:{if(low(v(0x930))){yield* abort();return;}const peer=plan.field24;if(low(owner(peer,peer.execution.field0,0x930))||(!low(v(0x14))&&!low(v(0x18))&&!nativeSamePigBunnyBreed(world,actor,peer))){yield* abort();return;} /*port switch: pig with pig, bunny with bunny (native-pigs-bunnies.js)*/v(0x3a0,-1,666);v(0x740);const size=s.field3e04;s.flag3d71=0;s.field3d5c=half(size);center.field4=centerPoint(center);s.field4b94=choose();const y=center.field4;s.field3d60=64;const x=center.field0;s.field3d64=-64;const helper=s.field4aec;owner(helper,helper.execution.field0,0x38,draw,x,y);const py=center.field4,px=center.field0,table=s.field0;(yield* ownerTask(actor,table,0x6b4,px,py));break;}
     case 1:if(plan.field40>10){yield* mTask(0x58);return;}break;
     case 4:{const diff=normalizePetzAngle((v(0x374,actor)-s.field4b94)|0),absolute=diff<0?(-diff)|0:diff;if(absolute>20)(yield* vTask(0x65c,diff));else{yield* jump(8);return;}break;}
     case 8:{const peer=plan.field24,table=s.field0;(yield* ownerTask(actor,table,0x720,peer,471,1));break;}

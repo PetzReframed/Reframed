@@ -314,10 +314,11 @@ function stepCommands(actor, world, state, context) {
         continue;
       }
       if (opcode === 0x4000003e) {
+        // PopScript 4826c0: slot -1, or an inactive slot (+2d68 negative), calls 4098f0 (RET).
         const reference = operand(), slot = operand();
-        integer(slot, "secondary slot index", 0, 4);
+        if (integer(slot, "secondary slot index", -1, 4) === -1) continue;
         const key = `field${(0x2d68 + slot * 4).toString(16)}`;
-        if (integer(state[key], key) < 0) fail("cannot set reference on an inactive secondary slot");
+        if (integer(state[key], key) < 0) continue;
         state[key] = reference;
         continue;
       }

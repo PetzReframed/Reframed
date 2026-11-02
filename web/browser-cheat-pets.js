@@ -15,6 +15,7 @@ import {createNativePetPicture} from './native-pet-picture.js';
 import {createNativePetSaveCoordinator} from './native-pet-save-coordinator.js';
 import {createNativeApplicationCaseMessages} from './native-application-case-messages.js';
 import {createNativePetLifecycle} from './native-pet-lifecycle.js';
+import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 
 // Biorhythms in the saved channel order (save-formats.md); age (8) is Set age.
 export const BROWSER_CHEAT_NEEDS=Object.freeze(['Energy','Fullness','Fatness','Sickness','Catnip effect','Fleas','Breeding drive','Neglect']);
@@ -30,7 +31,8 @@ export const BROWSER_CHEAT_PREGNANCY_STEPS=Object.freeze([3600,21600,43200,86400
 // uses the same ranges. Restoring a mother's children (4d1590) makes a
 // dependent child of the Juvenile age independent.
 export const BROWSER_CHEAT_GROWTH_STAGES=Object.freeze([0,6,12,30]);
-const stageName=(i,species)=>['Newborn','Infant',species==='dog'?'Puppy':species==='cat'?'Kitten':'Juvenile','Adult'][i];
+// Pig and Bunny use their Petz 4 life-stage words (string 1100: Piglet, Baby-Bunny).
+const stageName=(i,species)=>['Newborn','Infant',species==='dog'?'Puppy':species==='cat'?'Kitten':species==='pig'?'Piglet':species==='bunny'?'Baby-Bunny':'Juvenile','Adult'][i];
 
 // Deliberate player cheats. Preserve native owners and save format: Trait+10
 // (45b590) changes needs/growth, 57da00 rebuilds growth geometry, and 57eb30
@@ -59,16 +61,16 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
    if(nativeRuntimeMemoryFor(info)!==heap)continue;
    const values=nativePetzInfoTraits(info.field9b0.field0),dependent=!!info.flag5bbb2,pregnant=!nil(info.field5bb90);
    const complete=pregnant&&!!info.flag5bbb0&&Number.isInteger(info.field5bb8c)&&info.field5bb8c>=1&&info.field5bb8c<=4&&!nil(info.field5bb94)&&Array.from({length:info.field5bb8c},(_,i)=>info['field'+(0x5bba0+i*4).toString(16)]).every(x=>!nil(x));
-   const table=s.field0,dog=(Number(mating.child(actor,table,0x18))&255)!==0,cat=(Number(mating.child(actor,table,0x14))&255)!==0,raw=attitudes(info),scores=games(info);
+   const table=s.field0,dog=(Number(mating.child(actor,table,0x18))&255)!==0,cat=(Number(mating.child(actor,table,0x14))&255)!==0,special=getNativeBreedVtableEvidence(table)?.name,pigBunny=special==='Pig.dog'?'pig':special==='Bunny.cat'?'bunny':null,raw=attitudes(info),scores=games(info);
    const row={id:`${heap.token(actor)}:${heap.token(info)}:${id}`,name:text(descriptor.field2),age:values[8].field4,ageMin:0,ageMax:100,dependent,pregnant,canSetAge:!dependent&&!pregnant,canFinishPregnancy:!dependent&&complete&&s.field4bd0===0,
-    species:dog?'dog':cat?'cat':null,female:!!info.flag5bbb0,spayed:!!info.flag5bbb1,adult:values[8].field4>=30,raisingLitter:((s.field4900<<16)>>16)!==-1,certificate:!!info.flag5bc80,
+    species:dog?'dog':cat?'cat':world.nativePigsBunnies===true?pigBunny:null, /*port switch: pigs and bunnies breed with their own breed*/female:!!info.flag5bbb0,spayed:!!info.flag5bbb1,adult:values[8].field4>=30,raisingLitter:((s.field4900<<16)>>16)!==-1,certificate:!!info.flag5bc80,
     needs:BROWSER_CHEAT_NEEDS.map((_,i)=>values[i].field4),
     personality:raw?BEHAVIOR_TRAIT_NAMES.map((name,i)=>{const v=nativeGenomeValueAt(raw,32,i);return{name,value:v.field4,categorical:v.flag12!==0};}):[],
     miniGames:BROWSER_CHEAT_MINI_GAMES.map((name,i)=>({name,wins:scores.getInt32(i*8,true),played:scores.getInt32(i*8+4,true)}))};
    // Grow up: the later stages; a dependent youngster only up to independence
    // (12 again when it is already that old, which makes it independent now).
-   const stage=BROWSER_CHEAT_GROWTH_STAGES.findLastIndex(age=>row.age>=age);row.stage=stageName(stage,row.species);
-   row.growUp=BROWSER_CHEAT_GROWTH_STAGES.map((value,i)=>({value,stage:stageName(i,row.species)})).filter((t,i)=>dependent?t.value<=12&&(i>stage||t.value===12):i>stage);
+   const stage=BROWSER_CHEAT_GROWTH_STAGES.findLastIndex(age=>row.age>=age);row.stage=stageName(stage,row.species??pigBunny);
+   row.growUp=BROWSER_CHEAT_GROWTH_STAGES.map((value,i)=>({value,stage:stageName(i,row.species??pigBunny)})).filter((t,i)=>dependent?t.value<=12&&(i>stage||t.value===12):i>stage);
    if(dependent){const mother=descriptors.find(r=>(r.field0&65535)===(s.field4902&65535));if(mother)row.mother=text(mother.field2);}
    if(row.canFinishPregnancy){const elapsed=(clock(actor)-info.field5bb98)|0;row.pregnancy={elapsedSeconds:elapsed,dueSeconds:BROWSER_CHEAT_PREGNANCY_SECONDS};}
    result.push({actor,info,values,row});
@@ -86,7 +88,7 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   if(!b)throw Error('Choose a partner that is currently out in the game.');
   if(a.actor===b.actor)throw Error('Choose two different pets.');
   for(const x of [a,b])if(x.row.dependent||!x.row.adult)throw Error(`${x.row.name} is not an adult (age / growth 30 or more).`);
-  if(!a.row.species||a.row.species!==b.row.species||mating.child(a.actor,a.actor.execution.field0,0x18c,1)!==mating.child(b.actor,b.actor.execution.field0,0x18c,1))throw Error('Both pets must be cats or both dogs.');
+  if(!a.row.species||a.row.species!==b.row.species||mating.child(a.actor,a.actor.execution.field0,0x18c,1)!==mating.child(b.actor,b.actor.execution.field0,0x18c,1))throw Error(world.nativePigsBunnies===true?'Both pets must be cats, dogs, pigs or bunnies of the same kind.':'Both pets must be cats or both dogs.');
   if(a.row.female===b.row.female)throw Error(`${purpose} needs a female and a male.`);
   for(const x of [a,b])if(x.row.spayed)throw Error(`${x.row.name} is spayed or neutered.`);
   const mother=a.row.female?a:b;return{mother,father:mother===a?b:a};
@@ -157,7 +159,7 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
  // Here the family is already in the Nursery, so 2-4 run at once in place.
  function roundTrip(child,all){
   const motherId=child.actor.execution.field4902&65535,mother=all.find(x=>(x.actor.execution.field3694&65535)===motherId),box=world.global66ab54,shell=world.getShlGlobals?.();
-  const slot=nil(box)||box===undefined?undefined:[0,1].find(i=>nil(box.execution['field'+(0x3d98+i*16).toString(16)].fieldc));
+  const slot=nil(box)||box===undefined?undefined:world.nativeCaseSlots?[world.nativeCaseSlots.firstEmpty(box.execution)].find(i=>i>=0):[0,1].find(i=>nil(box.execution['field'+(0x3d98+i*16).toString(16)].fieldc)); //PETZ_MAX_PETS: any empty logical slot (native-case-slots.js)
   return !mother||typeof drive!=='function'||slot===undefined||!shell?.flag2c||!shell.field30?null:{motherId,mother,box,shell,slot};
  }
  async function independence({motherId,mother,box,shell,slot},all){

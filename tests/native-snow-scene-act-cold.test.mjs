@@ -100,3 +100,14 @@ test('cold filter reads real flat/added clothing bindings and compares actual at
   assert.equal(f.filter(),68);assert.deepEqual(f.heap.bytes(values[14]),before);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
 });
+
+// Execute 100044e0 calls Pet +410 MapTraitToRange 4b8b40 (14, 1, 50) twice. Without a test
+// hook the pet's own slot must reach the trait mapping: the gift and chase filters'
+// slot chains do not route +410, so ActCold stopped the game (soak 2026-11-02).
+test('cold execution maps trait 14 through the pet itself when no candidate hook is installed',async()=>{
+ const {createNativeTraitMapping}=await import('../web/native-trait-mapping.js');
+ const f=fixture(),token={field34:0};delete f.world.invokeNativeGoalCandidateOwnerVirtual;f.s.field3d44={field14:f.actor};f.s.field4b64.field5bb84=null;
+ const mapped=createNativeTraitMapping(f.actor,f.world).map(14,1,50);assert.ok(mapped>=1&&mapped<=50,mapped);
+ f.api.executeGoal(f.descriptor,f.actor,token);assert.deepEqual(token,{field34:0,flag138:1,field44:53,field68:459,field6c:0,field70:0});
+ assert.equal(f.rows[0].field4,50-Math.trunc(100/mapped));assert.equal(f.rows[3].field4,Math.min(100,50+Math.trunc(100/mapped)));
+});

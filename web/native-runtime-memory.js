@@ -50,6 +50,8 @@ class BufferAllocations extends BufferTarget {
   static get(buffer) { return #records in buffer ? buffer.#records : buffers.get(buffer); }
   static set(buffer, records) { if (Object.isExtensible(buffer)) new BufferAllocations(buffer, records); else buffers.set(buffer, records); }
 }
+// A view over a buffer that can neither resize nor grow keeps its length.
+const fixedLength = view => { const buffer = typedBuffer.call(view); return !(buffer.resizable || buffer.growable); };
 const fail = detail => { throw new Error(`Native runtime memory requires ${detail}.`); };
 // buffer, byteOffset, byteLength and length of typed arrays read through the
 // intrinsic %TypedArray%.prototype getters, which the property spelling reaches
@@ -92,7 +94,7 @@ export class NativeRuntimeView {
     const record = internal.checked(allocation);
     if (allocation !== record.raw) return null;
     return record.view ??= {
-      access: pureAccess(record, false), life: lifeOf(record), backing: record.raw, data: baseDataView(record),
+      access: pureAccess(record, false), life: lifeOf(record), backing: record.raw, data: baseDataView(record), fixed: fixedLength(record.raw),
       readPointer: internal.readPointer, resolvePointer: internal.resolvePointer, bindView: internal.bindView,
       attach(view) { if (record.freed) fail('allocation that has not been freed'); view.#owner = record; },
     };
@@ -299,7 +301,13 @@ function pointerTokenStore() {
 // clears it (measured on Windows 11 kernel32).
 export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 0 } } = {}) {
   if (typeof allocateBytes !== 'function') fail('allocateBytes storage provider');
-  const live = new Set(), stackFrames = new Set(), handles = new WeakMap(), references = new Map(), tokens = pointerTokenStore(), releasedTokens = releasedTokenSet(() => nextToken);
+  // Diagnostics totals, kept as allocations register and release instead of
+  // summed over a Set of live records (each Set entry gave a record an
+  // identity hash). An allocation's length is fixed: its buffer is neither
+  // resizable or growable (such a buffer keeps its record in variable) nor
+  // transferred. Locks are counted for every live allocation.
+  const totals = { heap: 0, global: 0, locks: 0, bytes: 0, frames: 0, frameBytes: 0 }, variable = new Set();
+  const handles = new WeakMap(), references = new Map(), tokens = pointerTokenStore(), releasedTokens = releasedTokenSet(() => nextToken);
   // pointerWords arrays per value: an attachment of the value under this
   // heap's key when it has attachments, else a WeakMap entry.
   const arrays = new WeakMap(), pointerDataViews = new WeakMap(), POINTER_WORDS = Symbol('pointer words');
@@ -331,11 +339,15 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     }
     // internal is this heap's viewBases entry, so lookups need not repeat it.
     // Every record declares the slots later code fills, so all share one hidden class.
+    const fixed = !(buffer.resizable || buffer.growable);
     const record = { raw, kind, freed: false, memory, locks: 0, pointerTokens: null, token0: undefined, internal,
       view: undefined, slots: undefined, dataView: undefined, life: undefined, access: undefined, accessPublished: undefined, temporarySlots: undefined, handle: undefined, movable: undefined };
     registered.set(raw, record); siblings.push(record); if (!known) BufferAllocations.set(buffer, siblings);
-    if (kind === 'stack') stackFrames.add(record);
-    else if (kind !== 'static') live.add(record);
+    if (kind !== 'static') {
+      if (!fixed) variable.add(record);
+      else if (kind === 'stack') { totals.frames++; totals.frameBytes += typedBytes.call(raw); }
+      else { if (kind === 'heap') totals.heap++; else totals.global++; totals.bytes += typedBytes.call(raw); }
+    }
     return record;
   }
   function allocate(size, kind) {
@@ -359,7 +371,13 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     release(record);
   }
   function release(record) {
-    record.freed = true; if (record.life) record.life.freed = true; live.delete(record); stackFrames.delete(record);
+    // Only live heap, global and stack allocations are released.
+    totals.locks -= record.locks;
+    if (variable.size === 0 || !variable.delete(record)) {
+      if (record.kind === 'stack') { totals.frames--; totals.frameBytes -= typedBytes.call(record.raw); }
+      else { if (record.kind === 'heap') totals.heap--; else totals.global--; totals.bytes -= typedBytes.call(record.raw); }
+    }
+    record.freed = true; if (record.life) record.life.freed = true;
     const values = record.pointerTokens ? [...record.pointerTokens.values()] : [];
     if (record.token0 !== undefined) values.push(record.token0);
     if (record.handle && tokens.has(record.handle)) values.push(tokens.get(record.handle));
@@ -601,7 +619,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
       const record = globalRecord(handle);
       if (!record) return null;
       if (record.movable && record.raw.length === 0) { lastError.value = 157; return null; }
-      if (record.movable) record.locks++;
+      if (record.movable) { record.locks++; totals.locks++; }
       return record.raw;
     },
     globalUnlock(handle) {
@@ -609,7 +627,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
       if (!record) return false;
       if (!record.movable) return true;
       if (record.locks === 0) { lastError.value = 158; return false; }
-      record.locks--;
+      record.locks--; totals.locks--;
       if (record.locks !== 0) return true;
       lastError.value = 0; return false;
     },
@@ -617,22 +635,28 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
       if (nil(handle)) return null;
       const record = globalRecord(handle);
       if (!record) return handle;
+      totals.locks -= record.locks;
       record.locks = 0; release(record); return null;
     },
     getLastError() { return lastError.value; },
     resolveRawMemoryPointer(value) { return resolvePointer(value); },
   };
   function diagnostics() {
-    let heapAllocations = 0, globalAllocations = 0, globalLocks = 0, allocatedBytes = 0;
-    for (const record of live) {
+    let heapAllocations = totals.heap, globalAllocations = totals.global, globalLocks = totals.locks, allocatedBytes = totals.bytes;
+    for (const record of variable) {
+      if (record.kind === 'stack') continue;
       if (record.kind === 'heap') heapAllocations++; else globalAllocations++;
-      globalLocks += record.locks; allocatedBytes += record.raw.length;
+      allocatedBytes += record.raw.length;
     }
     return { heapAllocations, globalAllocations, globalLocks, allocatedBytes };
   }
   memory = { hostServices, owner, bytes, createByteAccess, bindView, registerStaticStorage, pointerWords, pointerWordCount, readPointer, writePointer, token, resolvePointer, diagnostics,
     registerStackStorage, releaseStackStorage,
-    stackDiagnostics: () => ({ frames: stackFrames.size, bytes: [...stackFrames].reduce((sum, frame) => sum + frame.raw.length, 0) }) };
+    stackDiagnostics: () => {
+      let frames = totals.frames, bytes = totals.frameBytes;
+      for (const record of variable) if (record.kind === 'stack') { frames++; bytes += record.raw.length; }
+      return { frames, bytes };
+    } };
   const direct = () => memory.readPointer === readPointer && memory.writePointer === writePointer && memory.bytes === bytes;
   internal = { base, checked, bytes, createByteAccess, readPointer, writePointer, pointerWords, resolvePointer, bindView, direct };
   viewBases.set(memory, internal);

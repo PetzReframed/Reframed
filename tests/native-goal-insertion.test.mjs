@@ -4,6 +4,10 @@ import { createNativeGoalInsertion } from "../web/native-goal-insertion.js";
 import { createNativePetManagers } from "../web/native-pet-managers.js";
 import { createNativeGoalTokens, createNativeInteractionTokens } from "../web/native-petting-cleanup.js";
 import { NATIVE_SPRITE_REFERENCE_LINK_VTABLE } from "../web/native-reference-link.js";
+import { createNativeRuntimeMemory } from "../web/native-runtime-memory.js";
+import { initializeNativeBehaviorRegistries, getNativeGoalRegistry } from "../web/native-behavior-registry.js";
+import { createNativeEnchantedBoxBehaviorRegistration, nativeEnchantedBoxBehaviorTables } from "../web/native-enchanted-box-behavior-registration.js";
+import { NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY } from "../web/native-enchanted-box-resource-inventory.js";
 
 function reference() {
   const ref = { field0: NATIVE_SPRITE_REFERENCE_LINK_VTABLE, fieldc: null };
@@ -194,6 +198,23 @@ test("resumable displaced status1 is changed to2, copied into last goal with own
   assert.equal(last.field40.fieldc0.fieldc, retained);
   assert.deepEqual(ring(first.head), [f.gm.field14[2].field8, last.field8]);
   assert.equal(f.gm.field14[2].field34, 2); assert.deepEqual(f.events, ["time"]);
+});
+
+// The owner's Back Yard crash (RF-0A525600): a running Enchanted Box goal displaced.
+// Its registered clone reads back from the registry as the raw owner allocation.
+test("displaced running Enchanted Box goal reads its registered definition's byte +16", () => {
+  const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
+  const host = { ...heap.hostServices, nextRandom: () => 0, getNativeEnchantedBoxBehaviorStackBytes: n => new Uint8Array(n) };
+  initializeNativeBehaviorRegistries(host);
+  const box = createNativeEnchantedBoxBehaviorRegistration(host), module = NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY[0];
+  const raw = heap.registerStackStorage(new Uint8Array(68)), goal = box.project(heap.bytes(raw, 24, 44), "goal");
+  box.construct(goal, "goal", 0x4e93, box.globals(module, heap).field8144, 1, 0x44454620);
+  goal.field0 = nativeEnchantedBoxBehaviorTables(module).goal;
+  const id = box.register("goal", goal, null);
+  const f = fixture(); fill(f, [20]); f.gm.field14[0].field4 = id; f.gm.field14[0].field34 = 1;
+  f.world.getNativeGoalRegistry = () => getNativeGoalRegistry(host);
+  f.add(f.make());
+  assert.equal(f.gm.field14[1].field34, 2); assert.equal(f.gm.field24.field4, id);
 });
 
 test("nonresumable displaced goal still suspends but does not need last-goal storage/time", () => {

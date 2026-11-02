@@ -9,10 +9,11 @@ export function createNativeCaseRestoredObjects(world){
  const links=createNativeReferenceLink(world);
  function restore(actor,vector){
   if(vector.field4===0)return;
-  const s=actor.execution;
-  for(let i=0;i<2;i++){
+  const s=actor.execution,slots=world.nativeCaseSlots; //port addition: every logical slot (PETZ_MAX_PETS, native-case-slots.js)
+  for(let i=0;i<(slots?slots.max:2);i++){
+   if(i>=2&&i>=vector.field4){links.assign(slots.ref(s,i),null);slots.setIndex(s,i,-1);continue;} //a slot the saved vector has no row for is empty
    const target=nativeOberonSceneReferences(vector.field0)[i].fieldc;
-   const ref=s[i===0?'field3d98':'field3da8'];
+   const ref=i>=2?slots.ref(s,i):s[i===0?'field3d98':'field3da8'];
    links.assign(ref,target);
    const live=ref.fieldc;let index=-1;
    if(live!==null){
@@ -25,7 +26,7 @@ export function createNativeCaseRestoredObjects(world){
      while(index<count&&(rows[index].field0&0xffff)!==id)index++;
     }
    }
-   s[i===0?'field3db8':'field3dbc']=index;
+   if(i>=2)slots.setIndex(s,i,index);else s[i===0?'field3db8':'field3dbc']=index;
   }
  }
  function invoke(actor,table,slot,...args){

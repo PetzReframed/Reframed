@@ -12,6 +12,7 @@ import { NATIVE_BEHAVIOR_REGISTRY_DATA } from "./native-behavior-registry-data.j
 import { createNativeHeapRecordViews } from "./native-actor-storage.js";
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 import { randomSample } from "./goal-selection.js";
+import {nativeSpecialBreedBehavior,destroyNativeSpecialBreedDescriptor} from './native-special-breed-initialization.js';
 
 // Static vectors 50bb20/50bb90/50bc00; Init 50bc70, registrations
 // 50c390/511c80/5177b0, append 50be90/50bf60/50c030, clear 50bdf0.
@@ -57,7 +58,8 @@ function allocate(world, size) {
   return allocation;
 }
 function vector(world, kind) {
-  const state = states.get(world);
+  // A breed's scoped world proxy (native-shared-world-routing.js) stands for its world.
+  const state = states.get(world) ?? states.get(world?.[Symbol.for('petz.native.scopedWorldTarget')]);
   if (!state || state.released) fail("explicit world registry initialization");
   return state[kind];
 }
@@ -167,6 +169,7 @@ export function clearNativeBehaviorRegistries(world) {
       else if(isNativeSnowballGoalTable(entry.field0)&&world.callNativeBehaviorDescriptorVirtual===undefined)createNativeSnowballGoal(world).invoke(entry,0,1);
       else if(isNativeSnowSceneBehaviorTable(entry.field0)&&world.callNativeBehaviorDescriptorVirtual===undefined)createNativeSnowSceneBehaviorRegistration(world).invoke(entry,0,1);
       else if(isNativeBackYardBehaviorTable(entry.field0)&&world.callNativeBehaviorDescriptorVirtual===undefined)createNativeBackYardBehavior(world).invoke(entry,0,1); //Back Yard 100011a0
+      else if(nativeSpecialBreedBehavior(entry.field0)&&world.callNativeBehaviorDescriptorVirtual===undefined)destroyNativeSpecialBreedDescriptor(world,entry,1); //Bunny/Pig descriptor slot 0
       else if (!known.has(entry.field0?.address)) { if (world.callNativeBehaviorDescriptorVirtual === undefined) fail(`callNativeBehaviorDescriptorVirtual (${kind}[${i}], table ${entry.field0?.address?.toString(16) ?? (entry.field0?.module ? entry.field0.module.container + ':' + entry.field0.rva?.toString(16) : String(entry.field0))}, receiver ${entry?.constructor?.name ?? typeof entry})`); call(world, "callNativeBehaviorDescriptorVirtual", entry, 0, 1); }
       else {
         // All default descriptor deleting destructors reach 51af50/4f6850.

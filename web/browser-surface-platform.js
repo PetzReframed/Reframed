@@ -30,7 +30,8 @@ function directRows(source,sourcePixels,destinationPixels,sourceX,firstY,lastY,c
 export class UnsupportedBrowserSurfaceError extends Error {
  constructor(message){super(`Browser surface adapter does not support ${message}.`);this.name='UnsupportedBrowserSurfaceError';}
 }
-// wasm: the pixel kernels (null runs the JS loops; both give the same bytes).
+// wasm: the pixel kernels, used once ready (null or not ready runs the JS
+// loops; both give the same bytes).
 export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024,onDisplayWrite=()=>{},lastError={value:0},screenWindow=()=>null,wasm=nativeWasmKernels}={}){
  if(!memory?.hostServices||!Number.isSafeInteger(maxPixelBytes)||maxPixelBytes<1)throw new TypeError('Browser surface adapter requires native memory and a positive byte limit.');
  const bitmaps=new WeakMap(),contexts=new WeakMap(),brushes=new WeakMap(),selectedBitmaps=new WeakMap(),windows=new Map();let ownedBytes=0,ownedBitmaps=0,desktopDC=null;
@@ -295,7 +296,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
     let output=0;
     // WASM: the rows' byte range is copied to scratch once, converted row by
     // row, and the RGBA copied out (16 slack bytes for the SIMD reads).
-    if(wasm){const first=rowAt(startY),last=rowAt(endY-1),low=Math.min(first,last),span=Math.max(first,last)+rowLength-low,width=endX-startX,at=(span+19)&~3,{u8,clamped}=wasm.reserve(at+rgba.length);
+    if(wasm?.ready){const first=rowAt(startY),last=rowAt(endY-1),low=Math.min(first,last),span=Math.max(first,last)+rowLength-low,width=endX-startX,at=(span+19)&~3,{u8,clamped}=wasm.reserve(at+rgba.length);
      u8.set(sourcePixels.subarray(low,low+span));for(let row=startY,out=at;row<endY;row++,out+=width*4)wasm.bgrToRgba(rowAt(row)-low,out,width);rgba.set(clamped.subarray(at,at+rgba.length));}
     else if(littleEndian&&rgba.byteOffset%4===0){const words=new Uint32Array(rgba.buffer,rgba.byteOffset,rgba.length>>2);for(let row=startY;row<endY;row++)for(let input=rowAt(row),end=input+rowLength;input<end;input+=3,output++)words[output]=(0xff000000|sourcePixels[input]<<16|sourcePixels[input+1]<<8|sourcePixels[input+2])>>>0;}
     else for(let row=startY;row<endY;row++)for(let input=rowAt(row),end=input+rowLength;input<end;input+=3,output+=4){rgba[output]=sourcePixels[input+2];rgba[output+1]=sourcePixels[input+1];rgba[output+2]=sourcePixels[input];rgba[output+3]=255;}

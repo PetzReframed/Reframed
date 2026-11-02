@@ -50,7 +50,10 @@ export function createNativeCasePetAdmission(world){
   const bytes=call('getNativeCasePetAdmissionStackBytes',0x530);if(!(bytes instanceof Uint8Array)||bytes.length!==0x530)fail('0x530 automatic bytes');
   const raw=h.registerStackStorage(bytes),views=createNativeHeapRecordViews(h,raw),slot=s.field3dc0;
   const span=(negativeOffset,n)=>h.bytes(raw,0x53c-negativeOffset,n),at=(negativeOffset,n)=>views.record(0x53c-negativeOffset,n);
-  const reference=s['field'+(0x3d98+slot*16).toString(16)];
+  // Port addition (PETZ_MAX_PETS, native-case-slots.js): +3dc0 is a logical slot; one a moved pet
+  // filled while the pet list was open takes the first empty slot instead.
+  const slots=world.nativeCaseSlots,logical=slots&&slot>=0&&slot<slots.max&&slots.target(s,slot)!==null?slots.firstEmpty(s):slot;
+  const reference=slots?(logical>=0?slots.ref(s,logical):undefined):s['field'+(0x3d98+slot*16).toString(16)];
   const finish=result=>{h.releaseStackStorage(raw);return result;};
   try{
    const count=global('global66a860');if(!Number.isInteger(count))fail('actor registry count');
@@ -73,7 +76,7 @@ export function createNativeCasePetAdmission(world){
     descriptor=row(index);
     const loaded=use('loadNativeCasePetDownload',(path,selector)=>createNativeDownloadLoading(world,h).load(0,path,selector),descriptor.field202,descriptor.field308);
     const pet=nil(loaded)?null:known(loaded.execution?.field0)?loaded:call('castNativeCaseAdmissionPet',loaded,0,0x63bf48,0x6477a0,0);
-    if(!reference)fail('selected Case reference slot');links.assign(reference,pet);s['field'+(0x3db8+slot*4).toString(16)]=index;
+    if(!reference)fail('selected Case reference slot');links.assign(reference,pet);if(slots)slots.setIndex(s,logical,index);else s['field'+(0x3db8+slot*4).toString(16)]=index;
     if(nil(reference.fieldc))break;
     let temporary=null;
     try{

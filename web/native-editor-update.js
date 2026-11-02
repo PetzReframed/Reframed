@@ -6,9 +6,10 @@ import {createNativeAreaUpdate} from './native-area-update.js';
 import {createNativeActorDeletion} from './native-actor-deletion.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {nativeEditorOutlineKind,createNativeEditorOutline} from './native-editor-outline.js';
+import {createNativeEditorMedia} from './native-editor-media.js';
 
-// Complete Editor RunUpdate1000c030..c4d9 outer body. Interaction/object
-// animation and named Editor sound children remain explicit when reached.
+// Complete Editor RunUpdate1000c030..c4d9 outer body. The interaction's Sprite_BMP
+// activation is native-editor-media.js; named Editor sound children remain explicit when reached.
 export function createNativeEditorUpdate(world,updateScenePhase){
  const nil=x=>x===null||x===0,fail=n=>{throw Error(`Native Editor update requires ${n}.`);},captured=(f,n,...a)=>{if(typeof f!=='function')fail(n);const r=f.call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;},call=(n,...a)=>captured(world[n],n,...a),heap=p=>nativeRuntimeMemoryFor(p)??fail('shared native owner');
  const bytes=(p,o=0,n)=>{const h=heap(p);if(o>=0)return h.bytes(p,o,n);const base=h.owner(p);return h.bytes(base,h.bytes(p).byteOffset-base.byteOffset+o,n);},data=(p,o=0,n)=>{const b=bytes(p,o,n);return new DataView(b.buffer,b.byteOffset,b.length);},ptr=(p,o)=>o<0?heap(p).readPointer(bytes(p,o,4),0):heap(p).readPointer(p,o),put=(p,o,x)=>heap(p).writePointer(p,o,x),get=(p,o)=>data(p,o,4).getInt32(0,true),set=(p,o,x)=>data(p,o,4).setInt32(0,x,true),flag=(p,o)=>bytes(p,o,1)[0],actor=p=>p.execution?p:createNativeActorStorage(heap(p),heap(p).owner(p),'alpo'),table=p=>p.execution?.field0??p.field0??ptr(p,0);
@@ -19,7 +20,8 @@ export function createNativeEditorUpdate(world,updateScenePhase){
  // Sprite_Interaction (constructor 10008190, AlpoSprite at +0); its other Sprite_Outline
  // classes, Sprite_Horizon and every class from another module or the exe are not one.
  function interaction(sprite){const t=table(sprite);if(world.castNativeEditorInteraction===undefined&&nativeEditorOutlineKind(t)==='interaction')return sprite;if(world.castNativeEditorInteraction===undefined&&(t?.module?.container!=='Area/Editor.env'||nativeEditorOutlineKind(t)))return null;return call('castNativeEditorInteraction',sprite,0,0x100247a8,0x10024b08,0);}
- function activate(object){set(object,0x3c98,101);const host=world.getNativeEditorObjectHostName4a6de0===undefined?ptr(object,0x3b64):call('getNativeEditorObjectHostName4a6de0',object);if(!nil(host)){set(object,0x3c84,-1);set(object,0x3c98,101);}else{const root=table(object);set(object,0x3c84,1);set(object,0x3c94,-1);invoke(object,root,0x2e0);invoke(object,table(object),0x2c,createNativeHeapRecordViews(heap(object),object).record(0x3c60,16));}call('updateNativeEditorObject10009e70',object);}
+ // 10009de0 (the Sprite_BMP's press activation and its frame step 10009e70) is in native-editor-media.js.
+ function activate(object){if(world.activateNativeEditorBitmap10009de0!==undefined)return call('activateNativeEditorBitmap10009de0',object);createNativeEditorMedia(world).activate(actor(object));}
  function* runTask(area){if(!isNativeEditorAreaTable(area.field0))fail('canonical Editor table');const h=heap(area),supplied=call('getNativeEditorUpdateStackBytes',area,12);if(!(supplied instanceof Uint8Array)||supplied.length!==12)fail('actual12-byte automatic storage');const raw=h.registerStackStorage(supplied),v=createNativeHeapRecordViews(h,raw);v.pointers.add(0);v.pointers.add(8);const local=v.record(0,12);local.field8=area;let getShell=world.getShlGlobals;const shell=()=>captured(getShell,'captured GetShlGlobals');
   try{
    shell().flag1=0;

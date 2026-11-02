@@ -142,6 +142,7 @@ export function createNativeCasePhases(world,updateScenePhase){
   const raw=heap.registerStackStorage(bytes),v=createNativeHeapRecordViews(heap,raw),data=new DataView(heap.bytes(heap.owner(actor)).buffer,heap.bytes(heap.owner(actor)).byteOffset),k=o=>'field'+o.toString(16),read=o=>data.getInt32(o,true),write=(o,n)=>data.setInt32(o,n,true),byte=o=>data.getUint8(o),put=(o,n)=>data.setUint8(o,n),rect=o=>createNativeHeapRecordViews(heap,heap.owner(actor)).record(o,16),shell=()=>call('getShlGlobals'),live=(slot,...args)=>root(actor,s.field0,slot,...args);
   const inside=(x,y,r)=>x>=r.field0&&x<r.field8&&y>=r.field4&&y<r.fieldc;
   const dirty=i=>live(0x48,rect(0x3c74+i*16),1),links=createNativeReferenceLink(world);let retained=null;
+  const slots=world.nativeCaseSlots,redraw=()=>live(0x4c,1); //port addition: PETZ_MAX_PETS slot list and arrows (native-case-slots.js)
   const sound=(owner,table,offset,id=0)=>root(owner,table,0x2a4,v.record(offset-16,20),id,0,100,0,0);
   const notice=(offset,code,parameter)=>{const r=v.record(offset-16,20);r.field0=code;if(parameter!==undefined)r.field8=parameter;use('queueNativeCaseNotice406280',(owner,row)=>createNativeApplicationNotice(world).queue(owner,row),world.global6587e0,r);};
   try{
@@ -153,9 +154,11 @@ export function createNativeCasePhases(world,updateScenePhase){
    const other=blocked?null:world.global66a0a4;
    if(blocked||(other!==null&&other!==0&&other!==actor)){
     for(let i=0;i<10;i++)if(read(0x3d14+i*4)===1){write(0x3d14+i*4,0);if(byte(0x3d64+i))put(0x3d64+i,0);else write(0x3d3c+i*4,(read(0x3d3c+i*4)-1)|0);dirty(i);}
+    if(slots)slots.input(actor,0,0,false,false,true,redraw);
     heap.releaseStackStorage(raw);return;
    }
    const mouse=shell(),x=mouse.field2f8,y=mouse.field2fc;
+   if(slots&&slots.input(actor,x,y,shell().flag2da&&!shell().flag2db,!shell().flag2da&&shell().flag2db,false,redraw)){s.flag43a8=1;sound(actor,s.field0,0x7c);}
    if(shell().flag2da&&!shell().flag2db){
     for(let i=0;i<10;i++){
      if(byte(0x3e30+i)&&inside(x,y,rect(0x3c74+i*16))){shell().field514=10;write(0x3d14+i*4,(read(0x3d14+i*4)+1)|0);write(0x3d3c+i*4,(read(0x3d3c+i*4)+1)|0);dirty(i);}
@@ -172,7 +175,8 @@ export function createNativeCasePhases(world,updateScenePhase){
      const scene=world.global66a820;
      if(use('compareNativeCaseAreaName',compareAreaName,scene,0x63b2b0)===0){shell().field758=0x20b9;notice(0x40,15,0);continue;}
      const restrictions=scene.field9d4;if(restrictions!==null&&restrictions.flag14)continue;
-     if(world.global66aa04!==0){if(s[i===0?'field3d98':'field3da8'].fieldc!==null)call('showNativeCasePetDialog401b40',19,0x1586,0x1589,heap.bytes(call('getNativeCaseGlobals478410'),0x167),0,0,0,0);else{live(0x2d8,i);dirty(i);}}
+     const slot=slots?slots.visible(s,i):i; //the logical slot this button shows
+     if(world.global66aa04!==0){if((slots?slots.ref(s,slot):s[i===0?'field3d98':'field3da8']).fieldc!==null)call('showNativeCasePetDialog401b40',19,0x1586,0x1589,heap.bytes(call('getNativeCaseGlobals478410'),0x167),0,0,0,0);else{live(0x2d8,slot);dirty(i);}}
      else use('setNativeCaseArea4ceb10',(manager,name)=>createNativeOberonInitialization(world).request(manager,name),world.global66a810,Uint8Array.from([...'Adoption Center'].map(c=>c.charCodeAt(0)).concat(0))); //0x63ac10
      sound(actor,s.field0,0x7c);
     }else if(i===2)notice(0x68,5);
@@ -186,7 +190,7 @@ export function createNativeCasePhases(world,updateScenePhase){
      sound(owner,table,0x90,((size===1?1:3)+(random%2))|0);
      links.destroy(retained,0);retained=null;
     }else if(i===6){createNativeCaseSize(world).size(actor,s.field3c60===0||s.field3c60===1?2:0);sound(actor,s.field0,0xa4);}
-    else if(i===8||i===9){const index=s[i===8?'field3db8':'field3dbc'];if(index!==-1)notice(i===8?0x54:0x2c,14,index);}
+    else if(i===8||i===9){const index=slots?slots.index(s,slots.visible(s,i-8)):s[i===8?'field3db8':'field3dbc'];if(index!==-1)notice(i===8?0x54:0x2c,14,index);}
    }
    heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(retained)links.destroy(retained,0);heap.releaseStackStorage(raw);}throw error;}
@@ -270,6 +274,7 @@ export function createNativeCasePhases(world,updateScenePhase){
   if(door!==null&&s.field3c60!==2)use('invokeNativeCaseDoorHostPhase',(a,t,slot)=>createNativeDoorUpdate(world,updateScenePhase).invoke(a,t,slot),door,door.execution.field3430.field0,8);
   if(s.field3d98.fieldc===null)s.field3db8=-1;
   if(s.field3da8.fieldc===null)s.field3dbc=-1;
+  if(world.nativeCaseSlots&&world.nativeCaseSlots.run(actor)){s.flag43a8=1;root(actor,s.field0,0x4c,1);} //port addition: PETZ_MAX_PETS slot list (native-case-slots.js)
   return root(actor,s.field0,0x1ac,0);
  }
  function history(actor){
@@ -282,6 +287,7 @@ export function createNativeCasePhases(world,updateScenePhase){
   if(pet!==null)s.flag3d6e=root(pet,pet.execution.field0,0x13c)&255;
   pet=s.field3da8.fieldc;
   if(pet!==null)s.flag3d6f=root(pet,pet.execution.field0,0x13c)&255;
+  if(world.nativeCaseSlots)world.nativeCaseSlots.history(actor,p=>root(p,p.execution.field0,0x13c)); //port addition: the extra slot pets (native-case-slots.js)
   if(s.flag3de0!==0){
    s.flag3de0=0;
    const count=s.field3e28,backing=s.field3e24;

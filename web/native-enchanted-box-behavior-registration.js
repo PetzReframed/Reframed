@@ -22,6 +22,8 @@ export function createNativeEnchantedBoxBehaviorRegistration(world){
   try{const allocation=call('allocateNativePetConstruction',sizes[kind]);if(nil(allocation)){const e=call('getRawMemoryErrorState');e.parameter=String(sizes[kind]);e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native descriptor allocation failed.'),{nativeCode:e.code});}h.bytes(allocation).fill(0);h.writePointer(frame,0,allocation);armed=true;const target=project(allocation,kind),library=source.field4;target.field4=nil(library)?null:call('getRawMemoryLibrary',library);target.field0=base;
    for(const n of kind==='goal'?[8,12,16,20,21,22,23,24,25,26,27,28,32,36,40]:kind==='plan'?[8,12,16,20]:[8,12,16])target['field'+n.toString(16)]=source['field'+n.toString(16)];target.field0=bases[kind];target.field0=table;
    if(allocation instanceof Uint8Array){for(const n of kind==='goal'?[0,4,8,12,16,20,21,22,23,24,25,26,27,28,32,36,40]:kind==='plan'?[0,4,8,12,16,20]:[0,4,8,12,16]){const key='field'+n.toString(16);if(!Object.getOwnPropertyDescriptor(allocation,key))Object.defineProperty(allocation,key,{get:()=>target[key],set:value=>{target[key]=value;}});}}
+   // Registry readback is this raw owner: its goal bytes +14..+1b (AddGoal 51b7c0 reads +16) keep byte names too.
+   if(allocation instanceof Uint8Array&&kind==='goal')for(const n of[20,21,22,23,24,25,26,27]){const key='flag'+n.toString(16);if(!Object.getOwnPropertyDescriptor(allocation,key))Object.defineProperty(allocation,key,{get:()=>target[key],set:value=>{target[key]=value;}});}
    h.releaseStackStorage(frame);return target;
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(armed)call('freeNativePetConstruction',h.readPointer(frame,0));h.releaseStackStorage(frame);}throw e;}
  }
