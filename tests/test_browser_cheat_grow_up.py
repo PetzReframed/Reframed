@@ -62,6 +62,33 @@ class GrowUpEvidence(unittest.TestCase):
         self.call(0x4d1846, 0x4db210)
         self.assertEqual(self.read(0x4d184b, 8), bytes.fromhex("3bd80f8ce2000000"))
 
+    def test_the_instant_round_trip_uses_the_case_steps(self):
+        # 4d1270 is the only caller of 4d1590 (4d137b), so only a new mother sprite restores children.
+        self.call(0x4d137b, 0x4d1590)
+        # Sprite_Case::PickPetz 4e3420 keeps the pressed slot (its argument) in +3dc0.
+        self.assertEqual(self.read(0x4e3460, 7), bytes.fromhex("8b8424ec020000"))
+        self.assertEqual(self.read(0x4e346e, 6), bytes.fromhex("8983c03d0000"))
+        # 4ce4b0: WM_COMMAND (0x111) with a pet ID 3000..3999 reaches the Case's +2dc.
+        self.assertEqual(self.read(0x4ce4db, 5), bytes.fromhex("3d11010000"))
+        self.assertEqual(self.read(0x4ce4f0, 6), bytes.fromhex("81feb80b0000"))
+        self.assertEqual(self.read(0x4ce4fc, 6), bytes.fromhex("81fe9f0f0000"))
+        self.assertEqual(self.read(0x4ce563, 6), bytes.fromhex("ff92dc020000"))
+        # PetSprite::RunUpdate 4d2d90: AlpoSprite::RunUpdate (4a7670), then the lifecycle step 4d1270.
+        self.call(0x4d2db1, 0x4a7670)
+        self.call(0x4d2dbe, 0x4d1270)
+        source = (ROOT / "web/browser-cheat-pets.js").read_text(encoding="utf-8")
+        self.assertIn("box.execution.field3dc0=slot;", source)
+        self.assertIn("dispatchTask(world.global66a810,shell.field540,0x111,motherId,0,out)", source)
+
+    def test_launch_repairs_a_later_sibling_guid(self):
+        # 4d9190: QueryPerformanceCounter, then with the file time not older (jge, equal for one
+        # mother file) the copy being registered gets the new GUID (46cfa0) and +9bc.
+        self.assertEqual(self.read(0x4d91ef, 6), bytes.fromhex("ff1550715a00"))
+        self.assertEqual(self.read(0x4d9201, 9), bytes.fromhex("3b0cb20f8d07010000"))
+        self.assertEqual(self.read(0x4d9311, 2), bytes.fromhex("8bcf"))
+        self.call(0x4d9313, 0x46cfa0)
+        self.assertEqual(self.read(0x4d934b, 6), bytes.fromhex("8991bc090000"))
+
 
 if __name__ == "__main__":
     unittest.main()

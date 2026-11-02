@@ -45,16 +45,16 @@ export function createNativeRegionAdd(world) {
     if (!nil(old)) call('freeNativePetConstruction', old);
   }
   function append(target, r) { //47b740+4b9240 and47b960 have identical committed writes; the row is written in place
-    const wanted = (target.field4 + 1) | 0;
+    // grow leaves the counts +4/+10 as they were, so each is read once.
+    const index = target.field4, wanted = (index + 1) | 0;
     if (wanted > target.field8) grow(target, 'field0', 'field4', 'field8', 16, wanted);
-    const index = target.field4; target.field4 = (index + 1) | 0;
+    target.field4 = wanted;
     const out = dwords(target.field0), at = index * 16;
     out.setInt32(at, r.field0, true); out.setInt32(at + 4, r.field4, true); out.setInt32(at + 8, r.field8, true); out.setInt32(at + 12, r.fieldc, true);
-    const value = area(r), areaWanted = (target.field10 + 1) | 0;
+    const value = area(r), areaIndex = target.field10, areaWanted = (areaIndex + 1) | 0;
     if (areaWanted > target.field14) grow(target, 'fieldc', 'field10', 'field14', 4, areaWanted);
-    const areaIndex = target.field10; target.field10 = (areaIndex + 1) | 0;
-    const storage = dwords(target.fieldc);
-    storage.setInt32(areaIndex * 4, 0, true); storage.setInt32(areaIndex * 4, value, true);
+    target.field10 = areaWanted;
+    dwords(target.fieldc).setInt32(areaIndex * 4, value, true);
     if (!empty(r)) {
       const bounds = { field0: target.field1c, field4: target.field20, field8: target.field24, fieldc: target.field28 };
       if (empty(bounds)) copy(bounds, r); else union(bounds, r);
@@ -62,10 +62,10 @@ export function createNativeRegionAdd(world) {
     }
   }
   function remove(target, index) { //519180 is RET8; memmove preserves unused trailing bytes
-    target.field4 = (target.field4 - 1) | 0;
-    if (index < target.field4) bytes(target.field0).copyWithin(index * 16, (index + 1) * 16, target.field4 * 16 + 16);
-    target.field10 = (target.field10 - 1) | 0;
-    if (index < target.field10) bytes(target.fieldc).copyWithin(index * 4, (index + 1) * 4, target.field10 * 4 + 4);
+    const count = (target.field4 - 1) | 0; target.field4 = count;
+    if (index < count) bytes(target.field0).copyWithin(index * 16, (index + 1) * 16, count * 16 + 16);
+    const areas = (target.field10 - 1) | 0; target.field10 = areas;
+    if (index < areas) bytes(target.fieldc).copyWithin(index * 4, (index + 1) * 4, areas * 4 + 4);
   }
   function screenArea() {
     const shell = call('getShell');
@@ -85,7 +85,8 @@ export function createNativeRegionAdd(world) {
       if (r.field4 > r.fieldc) [r.field4, r.fieldc] = [r.fieldc, r.field4];
       if (r.field0 < r.field8 && r.field4 < r.fieldc) {
         const addedArea = area(r);
-        if (target.field4 === 0) append(target, r);
+        const initial = target.field4;
+        if (initial === 0) append(target, r);
         else {
           let best = -1, overlapBest = -1, cost = screenArea(), overlapCost = screenArea(), covered = false;
           // Neither vector moves during the scan (remove shifts in place), so
@@ -93,7 +94,7 @@ export function createNativeRegionAdd(world) {
           // by remove, which this loop follows.
           const rows = dwords(target.field0), areas = dwords(target.fieldc);
           const left = r.field0, top = r.field4, right = r.field8, bottom = r.fieldc;
-          let count = target.field4;
+          let count = initial;
           for (let i = 0; i < count; i++) {
             const at = i * 16, e0 = rows.getInt32(at, true), e4 = rows.getInt32(at + 4, true), e8 = rows.getInt32(at + 8, true), ec = rows.getInt32(at + 12, true);
             // contains(existing, r) and contains(r, existing), then 47b6b0's intersection (touching edges are empty).

@@ -51,3 +51,9 @@ test('Grow up has its own control key and takes exactly a whole-number growth va
  const f=fixture();await f.api.apply({action:'grow-up',petId:'p',value:12});assert.deepEqual(f.calls.filter(Array.isArray).map(([,r])=>r),[{action:'grow-up',petId:'p',value:12}]);
  for(const request of [{action:'grow-up',petId:'p'},{action:'grow-up',petId:'p',value:'12'},{action:'grow-up',petId:'p',value:1.5},{action:'grow-up',petId:'p',value:12,need:1}])assert.throws(()=>f.api.apply(request),TypeError);
 });
+test('Retake picture takes the selected pet; Retake all pictures takes no pet; each has its own key',async()=>{
+ assert.equal(browserCheatControlKey('retake-picture'),'menu.options.cheat_options.retake_picture');assert.equal(browserCheatControlKey('retake-pictures'),'menu.options.cheat_options.retake_pictures');
+ const f=fixture();await f.api.apply({action:'retake-picture',petId:'p'});await f.api.apply({action:'retake-pictures'});
+ assert.deepEqual(f.calls.filter(Array.isArray).map(([,r])=>r),[{action:'retake-picture',petId:'p'},{action:'retake-pictures'}]);
+ for(const request of [{action:'retake-picture'},{action:'retake-pictures',petId:'p'},{action:'retake-picture',petId:'p',value:1}])assert.throws(()=>f.api.apply(request),TypeError);
+});

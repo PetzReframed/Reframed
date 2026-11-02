@@ -23,7 +23,8 @@ _HEADER_V13 = b"P5APPUI\x0d" + bytes.fromhex(ORIGINAL_SHA256)
 _HEADER_V14 = b"P5APPUI\x0e" + bytes.fromhex(ORIGINAL_SHA256)
 _HEADER_V15 = b"P5APPUI\x0f" + bytes.fromhex(ORIGINAL_SHA256)
 _HEADER_V16 = b"P5APPUI\x10" + bytes.fromhex(ORIGINAL_SHA256)
-_HEADER = b"P5APPUI\x11" + bytes.fromhex(ORIGINAL_SHA256)
+_HEADER_V17 = b"P5APPUI\x11" + bytes.fromhex(ORIGINAL_SHA256)
+_HEADER = b"P5APPUI\x12" + bytes.fromhex(ORIGINAL_SHA256)
 _SOURCES = (
     ("4", "120", 8340728, 742, "85bbf302e7f62a556a326714c2b929e1651af1117c7776993ebcd4c8e19cbcbc", "120"),
     ("9", "125", 8345000, 96, "07da89b739279fc47c43566c8e7c691895cb90938ac89b54966e3afc867d74aa", "125"),
@@ -114,6 +115,13 @@ _SOURCES = (
     ("5", "135", 8287576, 738, "1d269dab06f4c2dbd68be3adb106a046491e377aac928a7f63d2c773b0c64e85", "135"),
     ("2", "234", 7430360, 5418, "9f6df79c45d15000c8b32fe51885ea75dbe07178c126706fae6af4df9ed16adc", "234"),
     ("5", "225", 8329632, 578, "95a94ac5d5887cd56b39b8a49b7103d010be159437efa0c46263b83b54100afe", "225"),
+    # v18: the Postcards dialog 225 (417010): its four 432 by 306 postcard pictures 230, 229, 227 and 228
+    # (LoadBitmapA at WM_INITDIALOG, word table 63b478) and the corner bitmap 233 (43d350).
+    ("2", "227", 5838440, 396618, "ce9dbe5f05cd1f3c122bff54fd2d31065755c6b1b28c30061b36a511ebe8e4f8", "227"),
+    ("2", "228", 6235064, 396618, "7dd0b47f2a437025d2cfb388bd64ffa573b542038018f8d48d150714544e17c8", "228"),
+    ("2", "229", 6631688, 396618, "920011be3674bf42813fc670334ccc4a5aa2031499ae963f0b5d914fdccb1de9", "229"),
+    ("2", "230", 7028312, 396618, "a9e74c5b0561f966ab627e725087210cd37616187b4aab92d9eadb89f42747fe", "230"),
+    ("2", "233", 7424936, 5418, "e356084e35e7398e6ee77c0baea24a72caa6ebe037bdb7b30d2abdcfe462c3c6", "233"),
 )
 
 
@@ -121,8 +129,8 @@ def decode_application_ui_resources(data: bytes) -> tuple[bytes, ...]:
     sources = (_SOURCES[:3] if data.startswith(_HEADER_V1) else _SOURCES[:4] if data.startswith(_HEADER_V2)
                else _SOURCES[:8] if data.startswith(_HEADER_V3) else _SOURCES[:9] if data.startswith(_HEADER_V4)
                else _SOURCES[:11] if data.startswith(_HEADER_V5) else _SOURCES[:13] if data.startswith(_HEADER_V6)
-               else _SOURCES[:14] if data.startswith(_HEADER_V7) else _SOURCES[:16] if data.startswith(_HEADER_V8) else _SOURCES[:18] if data.startswith(_HEADER_V9) else _SOURCES[:40] if data.startswith(_HEADER_V10) else _SOURCES[:41] if data.startswith(_HEADER_V11) else _SOURCES[:49] if data.startswith(_HEADER_V12) else _SOURCES[:51] if data.startswith(_HEADER_V13) else _SOURCES[:56] if data.startswith(_HEADER_V14) else _SOURCES[:57] if data.startswith(_HEADER_V15) else _SOURCES[:63] if data.startswith(_HEADER_V16) else _SOURCES)
-    if not data.startswith((_HEADER, _HEADER_V16, _HEADER_V15, _HEADER_V14, _HEADER_V13, _HEADER_V12, _HEADER_V11, _HEADER_V10, _HEADER_V9, _HEADER_V8, _HEADER_V7, _HEADER_V6, _HEADER_V5, _HEADER_V4, _HEADER_V3, _HEADER_V2, _HEADER_V1)) or len(data) != len(_HEADER) + sum(source[3] for source in sources):
+               else _SOURCES[:14] if data.startswith(_HEADER_V7) else _SOURCES[:16] if data.startswith(_HEADER_V8) else _SOURCES[:18] if data.startswith(_HEADER_V9) else _SOURCES[:40] if data.startswith(_HEADER_V10) else _SOURCES[:41] if data.startswith(_HEADER_V11) else _SOURCES[:49] if data.startswith(_HEADER_V12) else _SOURCES[:51] if data.startswith(_HEADER_V13) else _SOURCES[:56] if data.startswith(_HEADER_V14) else _SOURCES[:57] if data.startswith(_HEADER_V15) else _SOURCES[:63] if data.startswith(_HEADER_V16) else _SOURCES[:66] if data.startswith(_HEADER_V17) else _SOURCES)
+    if not data.startswith((_HEADER, _HEADER_V17, _HEADER_V16, _HEADER_V15, _HEADER_V14, _HEADER_V13, _HEADER_V12, _HEADER_V11, _HEADER_V10, _HEADER_V9, _HEADER_V8, _HEADER_V7, _HEADER_V6, _HEADER_V5, _HEADER_V4, _HEADER_V3, _HEADER_V2, _HEADER_V1)) or len(data) != len(_HEADER) + sum(source[3] for source in sources):
         raise AssetError("Invalid application UI bundle header, provenance or length")
     offset = len(_HEADER)
     resources = []
@@ -161,7 +169,7 @@ def native_application_ui_sources(assets: AssetStore) -> dict:
     payloads = decode_application_ui_resources(data)
     return {
         "format": {3: "petz-native-application-ui-v1", 4: "petz-native-application-ui-v2", 8: "petz-native-application-ui-v3", 9: "petz-native-application-ui-v4",
-                   11: "petz-native-application-ui-v5", 13: "petz-native-application-ui-v6", 14: "petz-native-application-ui-v7", 16: "petz-native-application-ui-v8", 18: "petz-native-application-ui-v9", 40: "petz-native-application-ui-v10", 41: "petz-native-application-ui-v11", 49: "petz-native-application-ui-v12", 51: "petz-native-application-ui-v13", 56: "petz-native-application-ui-v14", 57: "petz-native-application-ui-v15", 63: "petz-native-application-ui-v16"}.get(len(payloads), "petz-native-application-ui-v17"),
+                   11: "petz-native-application-ui-v5", 13: "petz-native-application-ui-v6", 14: "petz-native-application-ui-v7", 16: "petz-native-application-ui-v8", 18: "petz-native-application-ui-v9", 40: "petz-native-application-ui-v10", 41: "petz-native-application-ui-v11", 49: "petz-native-application-ui-v12", 51: "petz-native-application-ui-v13", 56: "petz-native-application-ui-v14", 57: "petz-native-application-ui-v15", 63: "petz-native-application-ui-v16", 66: "petz-native-application-ui-v17"}.get(len(payloads), "petz-native-application-ui-v18"),
         "source": "Petz 5.exe",
         "sourceSha256": ORIGINAL_SHA256,
         "resources": [

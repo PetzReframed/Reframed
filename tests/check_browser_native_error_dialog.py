@@ -84,7 +84,9 @@ def main():
                     assert state['focus'] == 'Retry' and state['focusInside'], state
                     assert state['shellCount'] == 4 and state['applicationCount'] == 10 + index, state
                     assert state['errorCode'] == 0x33 and state['previousError'] == 97 and state['flags'] == [0, 0], state
-                    assert state['stack'] == {'frames': 1, 'bytes': 0xb00}, state
+                    # While the MessageBox is up both automatic frames are live: ErrorMessage 401380
+                    # (sub esp,0x14, its 20-byte notice) and its callee 401000 (sub esp,0xb00).
+                    assert state['stack'] == {'frames': 2, 'bytes': 0x14 + 0xb00}, state
                     assert state['resources']['outstandingLoads'] == 0, state
                     assert state['injectedNodes'] == 0 and state['executed'] is None, state
                     modal = page.get_by_role('alertdialog', name=title)

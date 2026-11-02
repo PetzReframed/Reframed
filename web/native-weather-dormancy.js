@@ -33,7 +33,12 @@ const IDLE_UPDATES = 10;
 const BALL_STATE = 0x3084, NEXT_BALL_STATE = 0x31b8, BALL_STATE_DWORDS = 77;
 export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
   let on = enabled === true, draws = 0;
-  const parked = new Map(), idle = new WeakMap(), falling = new WeakSet();
+  // falling: a falling particle's bytes view, kept from its first falling
+  // update. A particle's storage is freed only by its maker's destructor
+  // (4f0d60/4f12e0 through 4f04f0/4f07c0, native-weather-destruction.js),
+  // which forgets it first, so no view outlives its storage.
+  const parked = new Map(), idle = new WeakMap(), falling = new WeakMap();
+  const view = actor => parked.get(actor)?.data ?? falling.get(actor);
   const screen = () => {
     const shell = world.getShlGlobals?.(), r = shell?.field2ac;
     if (!r) return null;
@@ -102,11 +107,11 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
       if (n < IDLE_UPDATES) return;
       const entry = settled(actor); if (typeof entry !== 'string') parked.set(actor, entry);
     },
-    active(actor) { idle.delete(actor); falling.add(actor); },
+    active(actor) { idle.delete(actor); if (!falling.has(actor)) falling.set(actor, nativeByteDataView(nativeRuntimeMemoryFor(actor).bytes(actor))); },
     // A weather particle (parked or falling) whose own Host has no children:
     // scene order's nested sort of that Host (4c1ce0 on an empty Host) changes
     // nothing but its temporary vector, so it is skipped while the setting is on.
-    hostless(actor) { if (!on || (!parked.has(actor) && !falling.has(actor))) return false; const memory = nativeRuntimeMemoryFor(actor); return memory !== null && memory.bytes(actor)[0x3438] === 0; },
+    hostless(actor) { if (!on) return false; const d = view(actor); return d !== undefined && d.byteLength > 0x3438 && d.getUint8(0x3438) === 0; },
     wake,
     // The particle is destroyed (its maker or Area exits): nothing to restore.
     forget(actor) { parked.delete(actor); idle.delete(actor); falling.delete(actor); },
@@ -119,11 +124,11 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
     // modules): its pet, kind, character and basket answers are 0 (its table's
     // class) and its +68 is its byte +1c8, read here without its record.
     particle: actor => on && (parked.has(actor) || falling.has(actor)),
-    unavailableByte(actor) { const memory = nativeRuntimeMemoryFor(actor); return memory.bytes(actor)[0x1c8] !== 0; },
+    unavailableByte: actor => view(actor).getUint8(0x1c8) !== 0,
     // Physics collision collection (4a9ac0) passes a weather particle by: it
     // reads its ordinal, speed and adjective 0 (4 or 5) and links and unlinks
     // a Case reference that never selects it.
-    collisionless(actor) { if (!on || (!parked.has(actor) && !falling.has(actor))) return false; const memory = nativeRuntimeMemoryFor(actor), b = memory.bytes(actor), a = b.length >= 0x3c84 ? nativeByteDataView(b).getInt32(0x3ac4, true) : -1; return a === 4 || a === 5; },
+    collisionless(actor) { if (!on) return false; const d = view(actor); if (d === undefined || d.byteLength < 0x3c84) return false; const a = d.getInt32(0x3ac4, true); return a === 4 || a === 5; },
     place(actor, index) { const d = parked.get(actor).data; if (d.getInt32(0x3b74, true) !== index) d.setInt32(0x3b74, index, true); },
     ordinal(actor, index) { const d = parked.get(actor).data; if (d.getInt32(0x3b94, true) !== index) d.setInt32(0x3b94, index, true); },
     // A publish whose pending region drew (and AfterDrew) every listed actor.

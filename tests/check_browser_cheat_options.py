@@ -298,8 +298,9 @@ def run_pair(browser,origin,runtime,grow=False):
             assert sorted(map(dib,stored['kids']))==sorted(dib(pictures[n]['dib']) for n in names),'her file holds the retaken newborn pictures'
             print(json.dumps({'stage':'cheat-retake-pictures','runtime':runtime,'message':message}),flush=True)
             # Grow up every kitten to 12. Once the whole litter is of age the cheat runs the
-            # family's Case round trip at once: the mother's next update restores her children
-            # (4d1590), 0x864 shows the Growing Up dialog 186 and each kitten is saved on its own.
+            # family's Case round trip at once: put away, the mother out of the Case, her lifecycle
+            # step restoring her children (4d1590), and the Nursery entry putting the grown kittens
+            # away, each saved on its own; 0x864 then shows the Growing Up dialog 186.
             for i,kit in enumerate(kits):
                 choose(cheat,'Pet',kit['id']);assert cheat.get_by_role('button',name='Set age',exact=True).is_disabled()
                 choose(cheat,'Grow up to',12);act(cheat,'Grow up');message=cheat.locator('[role=status]').first.inner_text()
@@ -308,7 +309,11 @@ def run_pair(browser,origin,runtime,grow=False):
             page.screenshot(path=str(ROOT/f'local/cheat-age-up/{runtime}-grow-up.png'));dismiss(cheat)
             debug('Resume')
             wait("(R,C,G,names)=>C.durableCheats(R).then(f=>f['Jeep.pet']?.children===0&&names.every(n=>f[n+'.pet']?.dependent===0))",names,timeout=600)
+            # The files are saved by the round trip itself; notice 0x864 shows dialog 186 once play resumes.
+            settle=time.monotonic()+180
+            while not grown_dialogs and time.monotonic()<settle:respond();page.wait_for_timeout(200)
             assert grown_dialogs,'the Growing Up dialog 186'
+            assert not any(p['name'] in names+['Jeep'] for p in nat('(R,C)=>C.inspectCheats(R)')['pets']),'the family is in the Case'
             files=nat('(R,C)=>C.durableCheats(R)')
             for n in names:assert files[n+'.pet']['needs'][8]==12 and files[n+'.pet']['children']==0,files[n+'.pet']
             assert len({files[n+'.pet']['guid'] for n in names})==len(names),'every kitten has its own GUID'

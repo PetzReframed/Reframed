@@ -151,7 +151,8 @@ export function createNativeAreaActivation(world){
    h.releaseStackStorage(raw);
   }catch(e){if(native(e))h.releaseStackStorage(raw);throw e;}
  }
- //Area::RealCheckForWindowChanges 4aee50..4aefc1 (+6c, from DownloadArea
+ //Area::RealCheckForWindowChanges 4aee50..4aefc1 (372 bytes, SHA256 f2980751...1e20;
+ //+6c, from DownloadArea
  //4b0b60 on WM_WINDOWPOSCHANGED for s_AreaLoc 66a0c8). While 66a138 is set it
  //only answers true. Otherwise +10/+11 take showCmd 2/3, and a restored window
  //that was neither before records WINDOWPOS x,y and its +4c-limited cx,cy.

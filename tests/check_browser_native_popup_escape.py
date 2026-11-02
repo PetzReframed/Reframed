@@ -17,6 +17,17 @@ released, and the Petz Profile still open after its menu closed. A key pressed w
 worker is still building the hidden popup may outlast the page's bounded event
 wait and propagate past the document; it must still reach no game window (no
 WM_KEYDOWN VK_ESCAPE posted).
+It then drives the popups' keyboard as the original takes it. The Case's Go To
+(TrackPopupMenu, the Windows menu loop) opens with no row highlighted; Down, Up,
+Home and End move the highlight over the rows (wrapping, a grayed row included);
+an unmatched letter and Tab change nothing; Enter on the grayed current scene
+ends the menu with no travel. The Case's Pick A Pet (407cc0, window procedure
+408510) opens with nothing selected; Up from there selects the last row, Down
+wraps and steps to the test cat's row, Home, a letter and Right change nothing,
+and Enter takes him out. The Petz Profile's Family Tree popup holds only the
+grayed "No Family History": keys stay in the menu, Down highlights the row and
+Enter ends the menu with the profile still open. No key pressed on a shown popup
+may propagate past the document or be posted to a game window.
 The page runs in its default worker runtime; --runtime main pins the main thread."""
 import argparse, json, threading, time
 from playwright.sync_api import sync_playwright
@@ -29,10 +40,15 @@ from tests.check_browser_native_menu_look import SHOWN, CASE_SLOT, ADOPTION_SLOT
 PROFILE = '[data-native-dialog-id="183"]'
 OUT_SLOTS = "R=>{const s=R.owners.world.global66ab54.execution;return[s.field3d98.fieldc?.execution?.field3694??null,s.field3da8.fieldc?.execution?.field3694??null];}"
 # Escape keydowns whose propagation was not stopped (they reached the game client's and dialogs' listeners).
-LEAKS = "()=>{window.popupEscapeLeaks=[];window.addEventListener('keydown',e=>{if(e.key==='Escape')popupEscapeLeaks.push(performance.now()|0);});}"
+LEAKS = "()=>{window.popupEscapeLeaks=[];window.popupKeyLeaks=[];window.addEventListener('keydown',e=>{popupKeyLeaks.push(e.key);if(e.key==='Escape')popupEscapeLeaks.push(performance.now()|0);});}"
 # WM_KEYDOWN / WM_SYSKEYDOWN VK_ESCAPE that the client input posts to a game window, where the Application runs.
-GAME_ESCAPES = "R=>{const h=R.owners.messages.hostServices,post=h.postMessageA;globalThis.popupGameEscapes=[];h.postMessageA=(w,m,wp,lp)=>{if((m===0x100||m===0x104)&&wp===0x1b)popupGameEscapes.push(m);return post(w,m,wp,lp);};return true;}"
+GAME_ESCAPES = "R=>{const h=R.owners.messages.hostServices,post=h.postMessageA;globalThis.popupGameEscapes=[];globalThis.popupGameKeys=[];h.postMessageA=(w,m,wp,lp)=>{if(m===0x100||m===0x104){popupGameKeys.push(wp);if(wp===0x1b)popupGameEscapes.push(m);}return post(w,m,wp,lp);};return true;}"
 TAKE_GAME_ESCAPES = "R=>globalThis.popupGameEscapes.splice(0)"
+# Every WM_KEYDOWN / WM_SYSKEYDOWN virtual key posted to a game window since the last take.
+TAKE_GAME_KEYS = "R=>globalThis.popupGameKeys.splice(0)"
+# The popup's highlighted row as [text, command id, disabled], or null; and all its rows.
+LIT = "s=>{const r=document.querySelector(s+' [data-menu-highlight=\"true\"]');return r?[r.textContent,r.dataset.commandId??null,r.disabled]:null;}"
+ROWS = "s=>[...document.querySelectorAll(s+' [role=menuitem]')].map(r=>[r.textContent,r.dataset.commandId??null,r.disabled])"
 
 
 def run(browser, origin, runtime):
@@ -117,22 +133,51 @@ def run(browser, origin, runtime):
             escape_once('case-pick-a-pet', lambda: press(page, poll, tick, 'global66ab54', 0x3c74 + slot * 16), custom, fast)
             escape_once('case-go-to', lambda: press(page, poll, tick, 'global66ab54', 0x3ca4), track, fast)
         assert native(page, AREA) == 'Family Room'
-        # Other keys on the shown Case Go To: arrows and a letter neither close it nor change the scene
-        # (the browser popup has no keyboard row selection; recorded for both runtimes), then one Escape.
-        press(page, poll, tick, 'global66ab54', 0x3ca4); poll(SHOWN, track)
-        focus = "()=>document.activeElement?.textContent??null"; keys = {'focusBefore': page.evaluate(focus)}
-        for key in ('ArrowDown', 'ArrowUp', 'KeyA'): page.keyboard.press(key)
-        page.wait_for_timeout(1000)
-        keys.update(open=page.locator(track).count() == 1, focusAfter=page.evaluate(focus), area=native(page, AREA), leaks=page.evaluate("()=>popupEscapeLeaks.splice(0)"), gameEscapes=native(page, TAKE_GAME_ESCAPES))
-        page.keyboard.press('Escape')
-        try: poll(f"()=>document.querySelector('{track}')===null", timeout=30); keys['closedByOneEscape'] = True
-        except AssertionError: keys['closedByOneEscape'] = False
-        out['otherKeys'] = keys; print(json.dumps({'otherKeys': keys}), flush=True)
-        assert keys['open'] and keys['area'] == 'Family Room' and keys['closedByOneEscape'] and not keys['leaks'] and not keys['gameEscapes'], keys
+        # The keyboard of the shown Case Go To (the Windows menu loop). The pointer leaves the
+        # menu first, so only keys move the highlight.
+        def lit_after(selector, key, expected):
+            page.keyboard.press(key)
+            until = time.monotonic() + 30
+            while page.evaluate(LIT, selector) != expected:
+                if time.monotonic() > until: raise AssertionError({'key': key, 'expected': expected, 'lit': page.evaluate(LIT, selector)})
+                page.wait_for_timeout(50)
+
+        def quiet(selector):
+            return {'leaks': page.evaluate("()=>popupKeyLeaks.splice(0)"), 'gameKeys': native(page, TAKE_GAME_KEYS), 'open': page.locator(selector).count() == 1}
+
+        def shown_away(selector):
+            poll(SHOWN, selector); page.mouse.move(1, 1); page.wait_for_timeout(300)
+            page.evaluate("()=>popupKeyLeaks.splice(0)"); native(page, TAKE_GAME_KEYS)
+        press(page, poll, tick, 'global66ab54', 0x3ca4); shown_away(track)
+        rows = page.evaluate(ROWS, track)
+        keys = {'rows': [r[0] for r in rows], 'litAtOpen': page.evaluate(LIT, track), 'focusInPopup': page.evaluate("s=>document.activeElement===document.querySelector(s)", track)}
+        assert keys['litAtOpen'] is None and keys['focusInPopup'], keys
+        lit_after(track, 'ArrowDown', rows[0]); lit_after(track, 'ArrowUp', rows[-1]); lit_after(track, 'ArrowDown', rows[0])
+        lit_after(track, 'End', rows[-1]); lit_after(track, 'Home', rows[0])
+        for key in ('KeyQ', 'Tab'): lit_after(track, key, rows[0])
+        grayed = next(i for i, r in enumerate(rows) if r[2])
+        for _ in range(grayed - 1): page.keyboard.press('ArrowDown')
+        if grayed: lit_after(track, 'ArrowDown', rows[grayed])
+        keys['grayed'] = rows[grayed][0]; keys.update(quiet(track))
+        page.keyboard.press('Enter')
+        try: poll(f"()=>document.querySelector('{track}')===null", timeout=30); keys['closedByEnter'] = True
+        except AssertionError: keys['closedByEnter'] = False
+        page.wait_for_timeout(500); keys['area'] = native(page, AREA); after = quiet(track); keys['leaks'] += after['leaks']; keys['gameKeys'] += after['gameKeys']
+        out['goToKeys'] = keys; print(json.dumps({'goToKeys': keys}), flush=True)
+        assert keys['open'] and keys['closedByEnter'] and keys['area'] == 'Family Room' and not keys['leaks'] and not keys['gameKeys'], keys
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 5)
         # Take the cat out of the Case (Pick A Pet row 3004), then open his Petz Profile from his slot's species icon.
-        slot = native(page, CASE_SLOT); press(page, poll, tick, 'global66ab54', 0x3c74 + slot * 16); poll(SHOWN, custom)
-        page.locator(f'{custom} [data-command-id="3004"]').click(); poll("()=>document.querySelector('[data-native-popup=true]')===null")
+        # With the keyboard of 407cc0's window procedure 408510.
+        slot = native(page, CASE_SLOT); press(page, poll, tick, 'global66ab54', 0x3c74 + slot * 16); shown_away(custom)
+        pets = page.evaluate(ROWS, custom); picked = {'rows': [p[1] for p in pets], 'litAtOpen': page.evaluate(LIT, custom)}
+        assert picked['litAtOpen'] is None and '3004' in picked['rows'], picked
+        cat = picked['rows'].index('3004')
+        lit_after(custom, 'ArrowUp', pets[-1]); lit_after(custom, 'ArrowDown', pets[0])
+        for _ in range(cat): page.keyboard.press('ArrowDown')
+        for key in ('Shift', 'Home', 'KeyQ', 'ArrowRight'): lit_after(custom, key, pets[cat])
+        picked.update(quiet(custom)); page.keyboard.press('Enter'); poll("()=>document.querySelector('[data-native-popup=true]')===null")
+        out['pickAPetKeys'] = picked; print(json.dumps({'pickAPetKeys': picked}), flush=True)
+        assert picked['open'] and not picked['leaks'] and not picked['gameKeys'], picked
         until = time.monotonic() + 120
         while 3004 not in native(page, OUT_SLOTS):
             if time.monotonic() > until: raise AssertionError({'slots': native(page, OUT_SLOTS)})
@@ -144,6 +189,19 @@ def run(browser, origin, runtime):
         for fast in (True, False):
             r = escape_once('profile-family-tree', lambda: tree.click(), track, fast)
             r['profileOpen'] = page.locator(PROFILE).is_visible(); print(json.dumps({'profileOpen': r['profileOpen']}), flush=True)
+        # Keys on the Family Tree popup whose only row is grayed ("No Family History").
+        windows = "()=>document.querySelectorAll('[role=dialog],[data-native-window]').length"
+        before = page.evaluate(windows); tree.click(); shown_away(track)
+        history = page.evaluate(ROWS, track); family = {'rows': history, 'litAtOpen': page.evaluate(LIT, track)}
+        assert len(history) == 1 and history[0][2] and family['litAtOpen'] is None, family
+        for key in ('KeyX', 'Digit2', 'Tab'): lit_after(track, key, None)
+        lit_after(track, 'ArrowDown', history[0]); lit_after(track, 'ArrowDown', history[0])
+        family.update(quiet(track)); page.keyboard.press('Enter')
+        poll(f"()=>document.querySelector('{track}')===null", timeout=30); page.wait_for_timeout(500)
+        family['profileOpen'] = page.locator(PROFILE).is_visible(); family['windowsAdded'] = page.evaluate(windows) - before
+        after = quiet(track); family['leaks'] += after['leaks']; family['gameKeys'] += after['gameKeys']
+        out['familyTreeKeys'] = family; print(json.dumps({'familyTreeKeys': family}), flush=True)
+        assert family['open'] and family['profileOpen'] and not family['windowsAdded'] and not family['leaks'] and not family['gameKeys'], family
         page.locator(f'{PROFILE} [data-native-control-id="2"]').click(); page.locator(PROFILE).wait_for(state='detached', timeout=60000)
         assert not errors, errors
         return out

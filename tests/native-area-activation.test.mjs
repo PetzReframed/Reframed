@@ -139,7 +139,7 @@ test('native Area distribution transfers Mouse ownership between Lairs without s
 test('RealCheckForWindowChanges 4aee50 records maximize/minimize flags and only a restored window rectangle',()=>{
  const f=fixture(),hwnd={main:true},loc=f.alloc(20);loc.fill(0);f.area.field0=NATIVE_DOWNLOAD_AREA_TABLES.root;
  Object.assign(f.shell,{field540:hwnd,field29c:0,field2a0:0,field2a4:1024,field2a8:768});let show=1;
- Object.assign(f.world,{global66a820:f.area,global66a138:0,getNativeAreaSystemMetric:i=>({0x20:2,0x21:2,0xf:22,4:24})[i],nativeAreaGetWindowPlacement:(h,p)=>{assert.equal(h,hwnd);assert.equal(p.field0,44);p.field8=show;return true;}});
+ Object.assign(f.world,{getScriptCallbackGlobals:()=>f.shell,global66a820:f.area,global66a138:0,getNativeAreaSystemMetric:i=>({0x20:2,0x21:2,0xf:22,4:24})[i],nativeAreaGetWindowPlacement:(h,p)=>{assert.equal(h,hwnd);assert.equal(p.field0,44);p.field8=show;return true;}});
  const pos=f.alloc(28),d=new DataView(pos.buffer,pos.byteOffset,28),state=()=>{const v=new DataView(loc.buffer,loc.byteOffset,20);return[[0,4,8,12].map(o=>v.getInt32(o,true)),loc[16],loc[17]];};
  const posAt=(x,y,cx,cy)=>[x,y,cx,cy].forEach((n,i)=>d.setInt32(8+i*4,n,true));
  posAt(10,20,2000,500);assert.equal(f.api.checkWindowChanges(f.area,loc,hwnd,0x47,0,pos),true);assert.deepEqual(state(),[[10,20,1034,520],0,0]);

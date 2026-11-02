@@ -58,20 +58,18 @@ const pointer = value => {
 const executionStates = new WeakSet();
 
 // Every state and frame field is an own enumerable accessor over the DWORDs
-// the object was made with (kept under WORDS). The accessor pairs are shared,
-// so each object is defined in one step along one map transition chain; a
-// fresh closure pair per field made every object a dictionary after the first.
+// the object was made with (kept under WORDS). The accessor pairs are shared
+// (one set for states, one for frames), so each object is defined in one step
+// along one map transition chain; a fresh closure pair per field made every
+// object a dictionary after the first.
 // Only DWORD 57 (state e4, frame f4) is the unsigned retained pointer word.
 const WORDS = Symbol("Cartesian pose DWORDs");
-const wordGetters = [], wordSetters = [];
-for (let index = 0; index < 77; index++) {
-  wordGetters.push(index === 57 ? function () { return this[WORDS][index]; } : function () { return this[WORDS][index] | 0; });
-  wordSetters.push(function (value) { this[WORDS][index] = value; });
-}
 function wordFields(first) {
   const descriptors = {};
   for (let index = 0; index < 77; index++) {
-    descriptors[`field${(first + index * 4).toString(16)}`] = { enumerable: true, get: wordGetters[index], set: wordSetters[index] };
+    descriptors[`field${(first + index * 4).toString(16)}`] = { enumerable: true,
+      get: index === 57 ? function () { return this[WORDS][index]; } : function () { return this[WORDS][index] | 0; },
+      set(value) { this[WORDS][index] = value; } };
   }
   return descriptors;
 }

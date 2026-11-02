@@ -52,11 +52,11 @@ class VoiceServerTests(unittest.TestCase):
         except HTTPError as response:
             return response
 
-    def test_page_policy_is_unchanged_and_only_voice_workers_may_compile(self):
+    def test_page_compiles_only_webassembly_and_only_voice_workers_may_eval(self):
         with self.fetch('/api/health') as response:
             policy = response.headers['Content-Security-Policy']
-            self.assertIn("script-src 'self';", policy)
-            self.assertNotIn('eval', policy)
+            self.assertIn("script-src 'self' 'wasm-unsafe-eval';", policy)
+            self.assertNotIn("'unsafe-eval'", policy)
             self.assertIn("default-src 'self'", policy)
             self.assertEqual(response.headers['Permissions-Policy'], 'microphone=(self)')
             self.assertEqual(response.headers['Cross-Origin-Embedder-Policy'], 'require-corp')
@@ -65,9 +65,12 @@ class VoiceServerTests(unittest.TestCase):
             policy = response.headers['Content-Security-Policy']
             self.assertIn("script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval';", policy)
             self.assertIn("default-src 'self'", policy)
-        for path in ('/browser-voice-capture.js', '/browser-voice-matcher.js', '/'):
+        # The page, its modules and the game worker script: WebAssembly only.
+        for path in ('/browser-voice-capture.js', '/browser-voice-matcher.js', '/', '/browser-native-application-worker.js', '/native-wasm-kernels.js'):
             with self.subTest(path=path), self.fetch(path) as response:
-                self.assertNotIn('eval', response.headers['Content-Security-Policy'])
+                policy = response.headers['Content-Security-Policy']
+                self.assertIn("script-src 'self' 'wasm-unsafe-eval';", policy)
+                self.assertNotIn("'unsafe-eval'", policy)
 
     def test_engine_files_are_served_only_when_installed_and_listed(self):
         with self.fetch('/api/voice-engine') as response:

@@ -125,7 +125,7 @@ test('dialog 135: WM_INITDIALOG restores the saved position, the two options, th
   loadNativePhotoBitmap43d350:(m,id,p)=>{calls.push(['bitmap',id,p]);return {bitmap:234};},destroyWindow:w=>calls.push(['destroy',w]),writeNativeShellOption477ab0:(file,name,bytes,size,type)=>calls.push(['option',name,[...bytes],size,type])});
  const dialog=createNativePhotoDialog(f.world);
  assert.equal(dialog.procedure(h,0x110,0,2),1);
- assert.deepEqual(calls,[['move',h,100,50,500,330,0],['check',0x41b,0],['check',0x41f,1],['text',0x455,'Do you want to save this photo?\n  It will take 240K of disk space.'],['enable',0x41c,1],['enable',0x41d,1],['enable',0x41e,1],['bitmap',0xea,f.world.global6626a8],['enable',0x4f3,0]]);
+ assert.deepEqual(calls,[['move',h,100,50,500,330,0],['check',0x41b,0],['check',0x41f,1],['text',0x455,'Do you want to save this photo?\n  It will take 240K of disk space.'],['enable',0x41c,1],['enable',0x41d,1],['enable',0x41e,1],['bitmap',0xea,f.world.global6626a8]]); //the Postcards button (0x4f3) stays enabled: dialog 225 is native-postcard-dialog.js
  assert.equal(f.dlg.flag28,1);assert.deepEqual(f.world.global658fcc,{bitmap:234});
  calls.length=0;f.dlg.field24=h;assert.equal(dialog.procedure(h,0x111,2,0),0);assert.deepEqual(calls,[['destroy',h]]);
  calls.length=0;assert.equal(dialog.procedure(h,2,0,0),0);

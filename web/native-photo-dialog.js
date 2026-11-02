@@ -20,6 +20,7 @@ import {createNativeApplicationSplashBitmap} from './native-application-splash-b
 import {createNativeOptionWriting} from './native-option-writing.js';
 import {NATIVE_HELP_UNAVAILABLE_DIALOG} from './native-application-help.js';
 import {runNativeSynchronousTask} from './native-runtime-continuation.js';
+import {createNativePostcardDialog,NATIVE_POSTCARD_DIALOG} from './native-postcard-dialog.js';
 // Petz Photo. The Case's camera button (Shell request 5, 402fb0) and the space
 // bar (403590 WM_KEYDOWN 0x20) set DlgGlobals +29; the next WM_TIMER (404310)
 // runs DoPhotoDialog 418900..419218 with DlgGlobals +38 when no photo dialog is
@@ -36,17 +37,13 @@ import {runNativeSynchronousTask} from './native-runtime-continuation.js';
 // 0x21) or the modeless dialog 135 (procedure 417d50, parameter the pet count).
 // 417d50: WM_INITDIALOG/DESTROY ("Photo Dialog Position"), WM_PAINT (41a390 the
 // photo into 0x456, 41a0a0 bitmap 234 into 0x51e), WM_ACTIVATEAPP, WM_COMMAND
-// (Save 417b30+417920, Cancel, Take Another/Other Petz/Both Petz, Postcards)
+// (Save 417b30+417920, Cancel, Take Another/Other Petz/Both Petz, Postcards:
+// the Postcards dialog 225, native-postcard-dialog.js)
 // and 0x85d (the pets changed). 417920 checks the drive (GetDriveTypeA,
 // GetDiskFreeSpaceA) before WriteDIB 43cd10. Messages 401220/4012c0/401380.
 // Globals: the photo 65975c and the camera bitmap 658fcc (loader zero).
 export const NATIVE_PHOTO_DIALOG=Object.freeze({address:0x417d50});
-export const NATIVE_POSTCARD_DIALOG=Object.freeze({address:0x417010});
-// Port limitation: the Postcards dialog 225 (procedure 417010, with 416d20 and
-// 416eb0, owner-drawn postcard choices) is not built, so after the original
-// WM_INITDIALOG the Postcards button (0x4f3) is disabled; its original command
-// body below stays in place.
-export const NATIVE_POSTCARDS_AVAILABLE=false;
+export {NATIVE_POSTCARD_DIALOG};
 const TITLE=0x158c,PREFIX=0x1589;
 export function createNativePhotoDialog(world){
  const fail=n=>{throw Error(`Native photo dialog requires ${n}.`);},nil=x=>x===null||x===0||x===undefined;
@@ -324,7 +321,6 @@ export function createNativePhotoDialog(world){
   sizeText(h);
   call('enableWindow',item(h,0x41c),Number(count>0));const two=Number(count>1);call('enableWindow',item(h,0x41d),two);call('enableWindow',item(h,0x41e),two);
   world.global658fcc=world.loadNativePhotoBitmap43d350===undefined?createNativeApplicationSplashBitmap(world).load(shell().field518,0xea,world.global6626a8):call('loadNativePhotoBitmap43d350',shell().field518,0xea,world.global6626a8);
-  if(!NATIVE_POSTCARDS_AVAILABLE)call('enableWindow',item(h,0x4f3),0); //port limitation: the Postcards dialog 225 (417010) is not built
   return 1;
  }
  function destroy(h){
@@ -415,6 +411,7 @@ export function createNativePhotoDialog(world){
  }
  const procedure=(...args)=>runNativeSynchronousTask(procedureTask(...args));
  const procedureAsync=(...args)=>drive(procedureTask(...args));
- const resolve=entry=>entry===NATIVE_PHOTO_DIALOG?{procedure,procedureAsync}:null;
+ const postcard=()=>createNativePostcardDialog(world,{save,chooseDestination});
+ const resolve=entry=>entry===NATIVE_PHOTO_DIALOG?{procedure,procedureAsync}:entry===NATIVE_POSTCARD_DIALOG?{procedure:(...args)=>runNativeSynchronousTask(postcard().procedureTask(...args)),procedureAsync:(...args)=>drive(postcard().procedureTask(...args))}:null;
  return{photoTask,procedureTask,procedure,procedureAsync,resolve,capture,collect,save,writeDib,chooseDestination,freeName,picture,hostServices:{}};
 }

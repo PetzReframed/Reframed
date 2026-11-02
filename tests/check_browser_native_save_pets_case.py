@@ -1,0 +1,110 @@
+"""Save pets with one imported pet out and one in the Case, then a page reload.
+
+SaveAdoptedPets 4da0f0 saves every non-dependent registry pet, so both files are
+committed again; the Case pet's file is its registry PetzInfo. Reload reads the
+same durable bytes without reimport. Run with --worker for the worker runtime."""
+import base64,json,subprocess,sys,threading,time
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from petz.import_assets import load_project_assets
+from petz.server import handler_for,PetzHTTPServer
+from tests.bounded_browser_probe import BoundedBrowserProbe
+from tests.native_application_context import native,load_native_fixtures
+from tests.fixture_pets import FIXTURE_PETS
+TWO_PET='/tests/native-two-pet-persistence-fixture.js'
+SAVE='/tests/native-save-pets-case-fixture.js'
+OUT={'id':3004,'filename':'Pouncer.pet'};CASE={'id':3001,'filename':'Jester.pet'};PETS=[OUT,CASE]
+EDITOR="import fs from 'node:fs';import * as p from '../Petz5OnlineEditor/web/pet-save.js';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),old=new Uint8Array(fs.readFileSync(process.argv[1])),a=p.inspectPetHeader(b),o=p.inspectPetHeader(old);for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(a[k],o[k]);assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);"
+def main():
+ worker='--worker' in sys.argv[1:]
+ originals={p['filename']:(FIXTURE_PETS/p['filename']).read_bytes() for p in PETS}
+ base=handler_for(load_project_assets())
+ class Handler(base):
+  def log_message(self,*args):pass
+ server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
+ try:
+  with sync_playwright() as playwright:
+   browser=playwright.chromium.launch(channel='msedge',headless=True)
+   probe=BoundedBrowserProbe(None);evaluate=probe.evaluate
+   try:
+    probe.capture_browser(browser)
+    page=browser.new_page(viewport={'width':1200,'height':900});errors=[];offline=[]
+    page.on('pageerror',lambda e:errors.append(str(e)));page.on('console',lambda e:errors.append(e.text) if e.type=='error' and not e.text.startswith('Failed to load resource:') else None)
+    probe.page=page
+    def block(route):offline.append(route.request.url);route.abort()
+    def check():
+     failure=evaluate('()=>entryModule.applicationSession.snapshot().error?.stack??null')
+     if errors or failure:raise AssertionError(errors or failure)
+    nat=lambda source,arg=None,fixtures=TWO_PET:native(page,source,arg,fixtures=fixtures)
+    def poll(expression,arg=None,timeout=180,where='page',fixtures=TWO_PET):
+     deadline=time.monotonic()+timeout
+     while time.monotonic()<deadline:
+      check()
+      if (nat(expression,arg,fixtures) if where=='native' else evaluate(expression,arg)):return
+      page.wait_for_timeout(50)
+     raise AssertionError('Timed out: '+expression+' '+json.dumps(evaluate('()=>entryModule.applicationSession.snapshot()')))
+    def modules():evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    def start():
+     page.get_by_role('button',name='Run',exact=True).click();deadline=time.monotonic()+300;blocked=False;seen=[]
+     while time.monotonic()<deadline:
+      check();state=evaluate('()=>entryModule.applicationSession.snapshot()')
+      if state['phase'] in ('initializing','playing','stopped') and not blocked:load_native_fixtures(page,TWO_PET);load_native_fixtures(page,SAVE);page.context.route('**/*',block);page.context.set_offline(True);blocked=True
+      if state['phase']=='playing' and state['application']['tick']>=20:return
+      dialogs=page.locator('[role=dialog]')
+      if dialogs.count():
+       dialog=dialogs.last;identity=dialog.get_attribute('data-native-dialog-id')
+       if identity not in seen:
+        seen.append(identity)
+        for control in ('10001','10002'):
+         button=dialog.locator('[data-native-control-id="'+control+'"]')
+         if button.count() and button.is_enabled():button.click();break
+        else:raise AssertionError('Unsupported Intro dialog')
+      page.wait_for_timeout(100)
+     raise AssertionError('Native startup timeout')
+    def admit(pet):
+     # The game may already have brought the pet out (as the two-pet check allows).
+     if nat('(R,C,G,id)=>C.inspectTwoPets(R,[id])[0].live',pet['id']):return
+     slot=nat("""R=>{const {world,heap,windows}=R.owners,a=world.global66ab54,s=a.execution,i=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(i===undefined)throw Error('No empty Case slot');const b=heap.bytes(a,0x3c74+i*16,16),d=new DataView(b.buffer,b.byteOffset,16),c=windows.clientElement(world.getShlGlobals().field540),r=c.getBoundingClientRect();return{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/c.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/c.clientHeight};}""")
+     page.mouse.move(slot['x'],slot['y']);page.mouse.down();pressed=evaluate('()=>entryModule.applicationSession.snapshot().application.tick');poll('t=>entryModule.applicationSession.snapshot().application.tick>=t+2',pressed);page.mouse.up();poll("()=>document.querySelector('[data-native-popup=true]')!==null")
+     command=page.locator('[data-native-popup=true]').locator('[data-command-id="'+str(pet['id'])+'"]');assert command.is_enabled(),command.text_content();command.click()
+     poll('(R,C,G,id)=>C.inspectTwoPets(R,[id]).every(p=>p.live&&p.writable&&p.inCase)',pet['id'],where='native')
+    def heads():return {h['name']:h for h in nat('(R,C)=>C.inspectDurableHeads()',fixtures=SAVE)}
+    def editor(name,encoded):
+     result=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--input-type=module','-e',EDITOR,str(FIXTURE_PETS/name)],input=encoded,text=True,capture_output=True)
+     assert result.returncode==0,result.stderr
+    response=page.goto(f'http://127.0.0.1:{server.server_port}/'+('' if worker else '?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','');modules()
+    for pet in PETS:
+     page.locator('input[type=file]').set_input_files(str(FIXTURE_PETS/pet['filename']))
+     page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
+     page.wait_for_function("async name=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).some(file=>file.name===name);}finally{store.close();}}",arg=pet['filename'],timeout=30000)
+    start()
+    print('Live at start:',json.dumps(nat('(R,C,G,ids)=>C.inspectTwoPets(R,ids)',[p['id'] for p in PETS])),flush=True)
+    admit(OUT)
+    nat('(R,C,G,ids)=>{G.saveCaseCounts=C.observeTwoPets(R,ids);}',[OUT['id']])
+    poll('(R,C,G)=>Object.values(G.saveCaseCounts()).every(count=>count>=10)',where='native')
+    roster=nat('(R,C)=>C.inspectRegistry(R)',fixtures=SAVE)
+    by_name={r['name']:r for r in roster}
+    assert by_name['Pouncer']['live'] and not by_name['Jester']['live'],roster
+    assert all(r['info'] and not r['dependent'] for r in roster),roster
+    expected=[r['name']+'.pet' for r in roster if r['info'] and not r['dependent']]
+    imported=heads();assert sorted(imported)==sorted(p['filename'] for p in PETS),list(imported)
+    page.get_by_role('button',name='Save pets',exact=True).click()
+    poll(f"()=>[...document.querySelectorAll('[role=status]')].some(e=>!e.hidden&&e.textContent==='Saved {len(expected)} pets in this browser.')")
+    evaluate('()=>entryModule.applicationSession.stop()')
+    saved=heads()
+    for name in expected:assert saved[name]['stat']!=imported[name]['stat'] or saved[name]['id']!=imported[name]['id'],('not committed again',name,imported[name]['stat'],saved[name]['stat'])
+    stored=nat('(R,C,G,name)=>C.inspectStoredRegistryPet(R,name)','Jester',fixtures=SAVE)
+    for name in expected:editor(name,saved[name]['encoded'])
+    case_bytes=base64.b64decode(saved['Jester.pet']['encoded']);changed=[i for i in range(min(len(case_bytes),len(originals['Jester.pet']))) if case_bytes[i]!=originals['Jester.pet'][i]]
+    before=evaluate('()=>entryModule.applicationSession.snapshot().application');assert before['stack']=={'frames':0,'bytes':0} and before['display']['leases']==0 and before['messages']['timers']==0 and not before['messages']['faulted'],before
+    page.context.unroute('**/*',block);page.context.set_offline(False);page.reload();modules();start()
+    evaluate('()=>entryModule.applicationSession.stop()')
+    reloaded=heads()
+    for name in expected:assert reloaded[name]['encoded']==saved[name]['encoded'] and reloaded[name]['id']==saved[name]['id'],name
+    after_case=nat('(R,C,G,name)=>C.inspectStoredRegistryPet(R,name)','Jester',fixtures=SAVE)
+    for pet in PETS:assert (FIXTURE_PETS/pet['filename']).read_bytes()==originals[pet['filename']]
+    check();assert not offline,offline
+    print(json.dumps({'runtime':'worker' if worker else 'main','registryOrder':expected,'saved':{n:{'id':saved[n]['id'],'bytes':len(base64.b64decode(saved[n]['encoded'])),'stat':saved[n]['stat']} for n in expected},'imported':{n:{'id':imported[n]['id'],'stat':imported[n]['stat']} for n in expected},'caseStored':stored,'caseBytesChangedFromImport':changed,'reloadedCase':after_case,'pageReloadWithoutReimport':True,'offlineRequests':offline}),flush=True)
+   finally:probe.close(browser)
+ finally:server.shutdown();server.server_close()
+if __name__=='__main__':main()

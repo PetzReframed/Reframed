@@ -64,3 +64,10 @@ test('Grow up offers the later stages of the selected pet and refuses an adult',
  f.choose('Grow up to','12');assert.equal(f.button('Grow up').disabled,false);f.button('Grow up').fire('click');await settle();assert.deepEqual(f.calls,[{action:'grow-up',petId:'k',value:12}]);f.api.dispose();
  const hidden=fixture([kitten],{hidden:[key('grow_up')]});await hidden.api.open('cheat');assert.equal(hidden.button('Grow up'),undefined);hidden.api.dispose();
 });
+test('Retake picture sends the selected pet and Retake all pictures every pet out; hidden keys leave them out',async()=>{
+ const f=fixture([row('a','Pouncer',false),row('b','Jeep',true)]);await f.api.open('cheat');
+ assert.equal(f.button('Retake picture').disabled,true,'needs a selected pet');assert.equal(f.button('Retake all pictures').disabled,false);
+ f.button('Retake all pictures').fire('click');await settle();f.choose('Pet','b');f.button('Retake picture').fire('click');await settle();
+ assert.deepEqual(f.calls,[{action:'retake-pictures'},{action:'retake-picture',petId:'b'}]);f.api.dispose();
+ const hidden=fixture([row('a','Pouncer',false)],{hidden:[key('retake_picture'),key('retake_pictures')]});await hidden.api.open('cheat');assert.equal(hidden.button('Retake picture'),undefined);assert.equal(hidden.button('Retake all pictures'),undefined);hidden.api.dispose();
+});

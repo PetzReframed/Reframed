@@ -34,6 +34,14 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
  const send=(...args)=>{const result=sendMessage(...args);if(result?.then)throw Error('Browser native popup requires synchronous window dispatch.');return result;};
  const sendFinal=(...args)=>{const result=sendFinalMessage(...args);if(result?.then)throw Error('Browser native popup requires synchronous window dispatch.');return result;};
  const label=text=>text.replace(/&&/g,'\0').replace(/&/g,'').replace(/\0/g,'&');
+ // A menu takes every key while it is up, so none reaches a game window. A key the
+ // menu does not use keeps only a browser action (a Ctrl or Meta shortcut, a function key).
+ const unused=(e,name)=>{if(!e.ctrlKey&&!e.metaKey&&!/^F\d{1,2}$/.test(name))e.preventDefault();};
+ // Windows leaves the focus with the owner and routes keys to the menu; the page
+ // gives the panel the focus instead, so no game window's input reads a key meanwhile.
+ function hold(panel){panel.tabIndex=-1;panel.focus({preventScroll:true});}
+ // The access key: the character after the first single & (&& is a literal &).
+ function mnemonic(text){for(let i=0;i<text.length-1;i++)if(text[i]==='&'){if(text[i+1]!=='&')return text[i+1].toUpperCase();i++;}return null;}
  function finish(index=-1){
   if(!active||active.closing)return;const entry=active;
   if(entry.track)return finishTrack(entry,typeof index==='object'?index:null);
@@ -87,10 +95,22 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   const rows=resources.menuItems(menu);if(rows.length===0)return 1;if(rows.some(row=>row.children))throw Error('Browser native popup requires recovered submenu presentation.');
   world.releaseCapture(); //407d63 releases the previous client capture.
   const panel=panelAt(x,y,'custom');panel.dataset.nativePopup='true';
-  const outside=e=>{if(!panel.contains(e.target))finish();},key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish();}};
+  // 407cc0 hooks the thread's keyboard (WH_KEYBOARD 408bb0): every key press goes to
+  // the menu window 408510 as WM_KEYDOWN (VK_RETURN as WM_CHAR 0xd) and is taken.
+  // VK_ESCAPE and VK_MENU end the menu with no row (+40 = -1); VK_UP/VK_DOWN step +40
+  // over every row, wrapping (-1 steps to the last or the first); WM_CHAR 0xd ends it
+  // with row +40 unless that row is grayed (MessageBeep(-1), which a browser cannot
+  // sound; the menu stays). Any other key is ignored. Nothing is selected at WM_CREATE.
+  const outside=e=>{if(!panel.contains(e.target))finish();},key=e=>{
+   e.stopPropagation();const name=e.key,selected=look.state(panel).selected;
+   if(name==='Escape'||name==='Alt'){e.preventDefault();finish();}
+   else if(name==='ArrowDown'||name==='ArrowUp'){e.preventDefault();let index=selected+(name==='ArrowDown'?1:-1);if(index<0)index=rows.length-1;else if(index>=rows.length)index=0;look.keySelect(panel,index);}
+   else if(name==='Enter'){e.preventDefault();if(!(selected>=0&&rows[selected].state&3))finish(selected);}
+   else unused(e,name);
+  };
   active={panel,rows,hwnd,outside,key};
   rows.forEach((row,index)=>{if(row.type&0x800){panel.appendChild(look.separator());return;}const button=rowButton(row);button.dataset.commandId=String(row.id);button.addEventListener('click',()=>finish(index));panel.appendChild(button);});
-  doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);container.appendChild(panel);look.layout(panel);look.reveal(panel);panel.querySelector('button:not(:disabled)')?.focus();return 1;
+  doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);container.appendChild(panel);look.layout(panel);look.reveal(panel);hold(panel);return 1;
  }
  function trackPopupMenu(menu,flags,x,y,reserved,hwnd,rect){
   if((flags&~2)!==0||reserved!==0||rect!==0)throw Error('Browser TrackPopupMenu requires the recovered flags (0 or TPM_RIGHTBUTTON), zero reserved word and rectangle.');
@@ -99,7 +119,44 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   const rows=resources.menuItems(menu);
   if(rows.length===0){send(hwnd,0x11f,0xffff0000,0);return 0;}
   const panel=panelAt(x,y,'track');panel.dataset.nativePopup='true';panel.dataset.nativeTrackPopup='true';
-  const outside=e=>{if(!look.contains(panel,e.target))finish();},key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish();}};
+  const outside=e=>{if(!look.contains(panel,e.target))finish();};
+  // The Windows menu loop takes every key while the menu is up; nothing is
+  // highlighted when it opens. Keys act on the current menu, the innermost open
+  // submenu: Up/Down move the highlight, wrapping, over every row but separators
+  // (a grayed row is highlighted but not chosen); Home/End go to the first/last
+  // row; Right, Enter or Space on a submenu row opens it with its first row
+  // highlighted; Left and Escape close an open submenu; Escape, Alt or F10 in the
+  // top menu end it. Enter or Space ends the menu with the highlighted row's
+  // command, or with none when that row is grayed or no row is highlighted. A
+  // character chooses the row whose access key (&) it is, or highlights the next
+  // such row when several share it. An unmatched character goes to the owner as
+  // WM_MENUCHAR, which no Petz 5 procedure handles, so DefWindowProc's 0
+  // (MNC_IGNORE) applies: a beep, which a browser cannot sound; the menu stays.
+  // https://learn.microsoft.com/en-us/windows/win32/menurc/about-menus#keyboard-access-to-menus
+  // https://learn.microsoft.com/en-us/windows/win32/menurc/wm-menuchar
+  const meta=new Map(),rowsOf=level=>look.state(level).rows;
+  const current=()=>{let level=panel,parent=null;while(look.state(level).sub){parent=level;level=look.state(level).sub;}return{level,parent};};
+  const step=(level,from,dir)=>{const items=rowsOf(level),n=items.length;let i=from;for(let k=0;k<n;k++){i=dir>0?(i+1)%n:i<=0?n-1:i-1;if(items[i].kind!=='separator')return i;}return -1;};
+  function access(level,from,char){const items=rowsOf(level),n=items.length,found=[];for(let k=1;k<=n;k++){const i=(Math.max(from,-1)+k)%n;if(items[i].kind!=='separator'&&mnemonic(meta.get(items[i].el).row.text)===char.toUpperCase())found.push(i);}return found;}
+  function openSubmenu(parent,button){const m=meta.get(button);if(m.disabled||active!==entry)return null;send(hwnd,0x117,m.row.children,m.index);const child=panelAt(0,0,'track');child.dataset.nativeSubmenuPanel='true';fill(child,resources.menuItems(m.row.children),m.control);container.appendChild(child);look.cascade(parent,button,child);look.reveal(child);return child;}
+  function choose(level,index){
+   const r=rowsOf(level)[index];if(!r||r.kind==='separator'){finish();return;}
+   const m=meta.get(r.el);
+   if(m.row.children){const child=openSubmenu(level,r.el),first=child?step(child,-1,1):-1;if(first>=0)look.keySelect(child,first);return;}
+   if(m.disabled)finish();else finish(m.row);
+  }
+  const key=e=>{
+   e.stopPropagation();const name=e.key,{level,parent}=current(),selected=look.state(level).selected;
+   const back=()=>{look.closeSubmenu(parent);look.keySelect(parent,look.state(parent).selected);};
+   if(name==='Escape'){e.preventDefault();if(parent)back();else finish();}
+   else if(name==='Alt'||name==='F10'){e.preventDefault();finish();}
+   else if(name==='ArrowDown'||name==='ArrowUp'||name==='Home'||name==='End'){e.preventDefault();const index=step(level,name==='Home'||name==='End'?-1:selected,name==='ArrowDown'||name==='Home'?1:-1);if(index>=0)look.keySelect(level,index);}
+   else if(name==='ArrowLeft'){e.preventDefault();if(parent)back();}
+   else if(name==='ArrowRight'){e.preventDefault();const r=rowsOf(level)[selected];if(r&&r.kind!=='separator'&&meta.get(r.el).row.children)choose(level,selected);}
+   else if(name==='Enter'||name===' '){e.preventDefault();choose(level,selected);}
+   else if(name.length===1&&!e.ctrlKey&&!e.metaKey){e.preventDefault();const found=access(level,selected,name);if(found.length)look.keySelect(level,found[0]);if(found.length===1)choose(level,found[0]);}
+   else unused(e,name);
+  };
   // WM_EXITMENULOOP(TRUE) after the closing WM_MENUSELECT reaches owner
   // dialogs (the Editor clears Shell +554 there); the main windows' handling
   // of it is not recovered, so they keep the previous sequence.
@@ -115,17 +172,18 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
     const control=path&&menuControlKey(path,row.text),command='command.'+row.id;
     if(path&&(policy.hidden(control)||(!row.children&&policy.hidden(command)))){groupHidden=true;return;}
     separate();groupShown=true;if(parent===panel)shown++;
-    const button=rowButton(row);if(path&&(!policy.allowed(control)||(!row.children&&!policy.allowed(command))))button.disabled=true;
+    const button=rowButton(row),disabled=Boolean(row.state&3)||Boolean(path&&(!policy.allowed(control)||(!row.children&&!policy.allowed(command))));if(disabled)button.disabled=true;
+    meta.set(button,{row,index,control,disabled});
     if(row.children){button.setAttribute('aria-haspopup','menu');button.dataset.nativeSubmenu=label(row.text);
-     button.addEventListener('click',()=>{if(button.disabled||active!==entry)return;send(hwnd,0x117,row.children,index);const child=panelAt(0,0,'track');child.dataset.nativeSubmenuPanel='true';fill(child,resources.menuItems(row.children),control);container.appendChild(child);look.cascade(parent,button,child);look.reveal(child);child.querySelector('button:not(:disabled)')?.focus();});}
-    else{button.dataset.commandId=String(row.id);button.addEventListener('click',()=>{if(active===entry&&!button.disabled)finish(row);});}
+     button.addEventListener('click',()=>openSubmenu(parent,button));}
+    else{button.dataset.commandId=String(row.id);button.addEventListener('click',()=>{if(active===entry&&!disabled)finish(row);});}
     parent.appendChild(button);
    });
    if(groupHidden&&!groupShown)emptied++;separate();
   }
   const path=menu===world.global658868?.field5c?'goto':null;fill(panel,rows,path);
   if(path&&!shown){active=null;send(hwnd,0x11f,0xffff0000,0);return 0;}
-  doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);container.appendChild(panel);look.layout(panel);fit(panel,x,y);look.reveal(panel);panel.querySelector('button:not(:disabled)')?.focus();return 1;
+  doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);container.appendChild(panel);look.layout(panel);fit(panel,x,y);look.reveal(panel);hold(panel);return 1;
  }
  return{cancel:()=>finish(),diagnostics:()=>({open:active!==null}),hostServices:{showNativeBrowserPopup407cc0:(_owner,...args)=>show(...args),trackPopupMenu}};
 }

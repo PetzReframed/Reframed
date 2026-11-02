@@ -571,6 +571,8 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-independence-dialog.js": ("native-independence-dialog.js", "text/javascript; charset=utf-8"),
           "/native-petz-profile.js": ("native-petz-profile.js", "text/javascript; charset=utf-8"),
           "/native-photo-dialog.js": ("native-photo-dialog.js", "text/javascript; charset=utf-8"),
+          "/native-postcard-dialog.js": ("native-postcard-dialog.js", "text/javascript; charset=utf-8"),
+          "/native-open-dib.js": ("native-open-dib.js", "text/javascript; charset=utf-8"),
           "/native-petz-family-tree.js": ("native-petz-family-tree.js", "text/javascript; charset=utf-8"),
           "/native-screen-saver-options.js": ("native-screen-saver-options.js", "text/javascript; charset=utf-8"),
           "/browser-windows-shell-platform.js": ("browser-windows-shell-platform.js", "text/javascript; charset=utf-8"),
@@ -649,6 +651,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-device-platform.js": ("browser-device-platform.js", "text/javascript; charset=utf-8"),
           "/browser-native-pet-storage.js": ("browser-native-pet-storage.js", "text/javascript; charset=utf-8"),
           "/browser-native-pet-persistence.js": ("browser-native-pet-persistence.js", "text/javascript; charset=utf-8"),
+          "/browser-native-save-pets.js": ("browser-native-save-pets.js", "text/javascript; charset=utf-8"),
           "/browser-native-playscene-storage.js": ("browser-native-playscene-storage.js", "text/javascript; charset=utf-8"),
           "/browser-native-photo-storage.js": ("browser-native-photo-storage.js", "text/javascript; charset=utf-8"),
           "/browser-player-backup.js": ("browser-player-backup.js", "text/javascript; charset=utf-8"),
@@ -732,6 +735,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-pet-save-all.js": ("native-pet-save-all.js", "text/javascript; charset=utf-8"),
           "/tests/native-application-persistence-fixture.js": ("../tests/native-application-persistence-fixture.js", "text/javascript; charset=utf-8"),
           "/tests/native-two-pet-persistence-fixture.js": ("../tests/native-two-pet-persistence-fixture.js", "text/javascript; charset=utf-8"),
+          "/tests/native-save-pets-case-fixture.js": ("../tests/native-save-pets-case-fixture.js", "text/javascript; charset=utf-8"),
           "/tests/native-peer-relationship-diff.js": ("../tests/native-peer-relationship-diff.js", "text/javascript; charset=utf-8"),
           "/tests/native-two-pet-relationships.js": ("../tests/native-two-pet-relationships.js", "text/javascript; charset=utf-8"),
           "/tests/browser-interaction-persistence-fixture.js": ("../tests/browser-interaction-persistence-fixture.js", "text/javascript; charset=utf-8"),
@@ -1180,6 +1184,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-rate-overlay.js": ("browser-rate-overlay.js", "text/javascript; charset=utf-8"),
           "/browser-general-options-extension.js": ("browser-general-options-extension.js", "text/javascript; charset=utf-8"),
           "/native-palette-spans.js": ("native-palette-spans.js", "text/javascript; charset=utf-8"),
+          "/native-wasm-kernels.js": ("native-wasm-kernels.js", "text/javascript; charset=utf-8"),
           "/native-draw-spans.js": ("native-draw-spans.js", "text/javascript; charset=utf-8"),
           "/browser-remote-channel.js": ("browser-remote-channel.js", "text/javascript; charset=utf-8"),
           "/browser-frame-motion.js": ("browser-frame-motion.js", "text/javascript; charset=utf-8"),
@@ -1758,14 +1763,15 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
             # Cross-origin isolation enables SharedArrayBuffer for the worker Application.
             self.send_header("Cross-Origin-Opener-Policy", "same-origin")
             self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
-            # The page policy is unchanged. Only the optional voice engine's own
-            # worker scripts (a dedicated worker takes the policy of its script
-            # response) may compile WebAssembly and use the Function constructor
-            # that the engine's Emscripten bindings need.
+            # The page and the game worker (a dedicated worker takes the policy of
+            # its script response) may compile WebAssembly for the pixel kernels
+            # (native-wasm-kernels.js), but never eval or the Function constructor.
+            # Only the optional voice engine's own worker scripts also get
+            # 'unsafe-eval', which the engine's Emscripten bindings need.
             voice_worker = urlsplit(self.path).path in VOICE_WORKER_SCRIPTS
             self.send_header("Content-Security-Policy",
                              "default-src 'self'; img-src 'self' blob:; "
-                             + ("script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; " if voice_worker else "script-src 'self'; ")
+                             + ("script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; " if voice_worker else "script-src 'self' 'wasm-unsafe-eval'; ")
                              + "style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
             # Only this origin may ask for the microphone (voice commands, off by default).
             self.send_header("Permissions-Policy", "microphone=(self)")

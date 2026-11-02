@@ -166,7 +166,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  }
  async function savePets(){
   if(!availability.allowed('toolbar.save_pets')||phase!=='playing'||saving)return;saving=true;save.disabled=true;controls();
-  try{const result=await application.savePets();status.hidden=false;status.setAttribute('role','status');status.textContent=result.cancelled?`Saved ${result.saved} pets; the remaining save was cancelled.`:result.saved?`Saved ${result.saved} pet${result.saved===1?'':'s'} in this browser.`:'No pets are ready to save.';return result;}
+  try{const result=await application.savePets();status.hidden=false;status.setAttribute('role','status');status.textContent=result.cancelled?`Saved ${result.saved} pet${result.saved===1?'':'s'}; ${result.cancelled} could not be saved.`:result.saved?`Saved ${result.saved} pet${result.saved===1?'':'s'} in this browser.`:'No pets are ready to save.';return result;}
   catch(reason){status.hidden=false;status.setAttribute('role','alert');status.textContent='Saving could not finish. Some changes may not have been saved.';view.console.error(reason);if(application.snapshot().state==='failed')failed(reason);}
   finally{saving=false;controls();}
  }

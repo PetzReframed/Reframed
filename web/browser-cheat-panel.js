@@ -57,7 +57,7 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  function refill(){
   const row=selected();
   age.value=Number.isFinite(row?.age)?String(row.age):'';
-  options(grow,row?.growUp?.length?row.growUp.map(t=>[t.value,`${t.stage} (growth ${t.value}${row.dependent&&t.value>=12?', independent':''})`]):[['',!row?'Choose a pet first':row.dependent?'Grows up when its family next comes out':'Already an adult']]);
+  options(grow,row?.growUp?.length?row.growUp.map(t=>[t.value,`${t.stage} (growth ${t.value}${row.dependent&&t.value>=12?', independent':''})`]):[['',!row?'Choose a pet first':'Already an adult']]);
   needValue.value=row?String(row.needs?.[Number(need.value)]??''):'';
   options(trait,(row?.personality??[]).map((t,i)=>[i,t.categorical?`${t.name} (category)`:t.name]));traitValue.value=currentTrait()&&!currentTrait().categorical?String(currentTrait().value):'';
   options(game,(row?.miniGames??[]).map((g,i)=>[i,g.name]));const score=row?.miniGames?.[Number(game.value)];wins.value=score?String(score.wins):'';played.value=score?String(score.played):'';

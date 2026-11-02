@@ -1,3 +1,5 @@
+import {nativeWasmKernels} from './native-wasm-kernels.js';
+
 // In-between frames. Presentation only: the capture reads back-surface pixels
 // and actor bounds after the native code wrote them; it never writes native
 // memory, and the simulation still updates once per 50 ms timer message.
@@ -30,7 +32,8 @@ export function browserFramePhase(t,fps=60){
  return Math.min(1,(Math.floor(Math.max(0,t)*steps)+1)/steps);
 }
 
-export function createBrowserFrameMotionCapture({surface}){
+// wasm: the pixel kernels (null runs the JS loops; both give the same bytes).
+export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}){
  // Inactive (20 presented frames per second) the capture does nothing.
  const anchors=new WeakMap(),blits=new Map(),surfaces=new Map(),layerOf=new WeakMap();let pending=null,active=true,taken=0;
  function bitmap(destination){
@@ -52,19 +55,27 @@ export function createBrowserFrameMotionCapture({surface}){
   const {info,pixels}=target,width=p.right-p.left,height=p.bottom-p.top;
   let state=surfaces.get(p.handle);
   if(!state||state.owner.length!==info.width*info.height){state={owner:new Uint16Array(info.width*info.height),layers:[],depth:0};surfaces.set(p.handle,state);}
-  const {owner}=state,z=++state.depth,mask=new Uint8Array(width*height);let any=false;
+  const {owner}=state,z=++state.depth;let mask,any=false,color=null;
+  // WASM: the rectangle's current rows, its previous copy and owner rows go to
+  // scratch (16 slack bytes after each pixel block for the SIMD reads).
+  if(wasm){
+   const n=width*height,previous=n*3+16,maskAt=previous+n*3+16,ownerAt=(maskAt+n+1)>>1,{u8,u16}=wasm.reserve(ownerAt*2+n*2);
+   for(let y=0;y<height;y++){const at=row(info,p.top+y)+p.left*3,o=(p.top+y)*info.width+p.left;u8.set(pixels.subarray(at,at+width*3),y*width*3);u16.set(owner.subarray(o,o+width),ownerAt+y*width);}
+   u8.set(p.copy,previous);any=wasm.motionMask(0,previous,maskAt,ownerAt*2,n,z)!==0;
+   if(any){for(let y=0;y<height;y++)owner.set(u16.subarray(ownerAt+y*width,ownerAt+(y+1)*width),(p.top+y)*info.width+p.left);mask=u8.slice(maskAt,maskAt+n);color=u8.slice(0,n*3);}
+  }else{mask=new Uint8Array(width*height);
   for(let y=0;y<height;y++){
    const at=row(info,p.top+y)+p.left*3,from=y*width*3;
    for(let x=0;x<width;x++){
     const s=at+x*3,c=from+x*3;
     if(pixels[s]!==p.copy[c]||pixels[s+1]!==p.copy[c+1]||pixels[s+2]!==p.copy[c+2]){mask[y*width+x]=1;owner[(p.top+y)*info.width+p.left+x]=z;any=true;}
    }
-  }
+  }}
   const anchor={x:(bounds.field0+bounds.field8)>>1,y:bounds.fieldc},previous=anchors.get(actor);anchors.set(actor,anchor);
   if(!any){layerOf.delete(actor);return;}
   const dx=previous?previous.x-anchor.x:0,dy=previous?previous.y-anchor.y:0;
-  const color=new Uint8Array(width*height*3);
-  for(let y=0;y<height;y++){const at=row(info,p.top+y)+p.left*3;color.set(pixels.subarray(at,at+width*3),y*width*3);}
+  if(!color){color=new Uint8Array(width*height*3);
+  for(let y=0;y<height;y++){const at=row(info,p.top+y)+p.left*3;color.set(pixels.subarray(at,at+width*3),y*width*3);}}
   const layer={z,left:p.left,top:p.top,width,height,mask,color,under:p.copy,dx,dy,moving:(dx!==0||dy!==0)&&Math.abs(dx)<=MAX_STEP&&Math.abs(dy)<=MAX_STEP,taken:0};
   state.layers.push(layer);layerOf.set(actor,layer);
  }

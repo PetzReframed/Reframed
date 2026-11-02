@@ -28,6 +28,22 @@ class AreaActivationEvidence(unittest.TestCase):
   self.assertEqual(transfer[0x4cdf13],('call','0x4c21c0'))
   self.assertEqual(transfer[0x4cdf22],('call','0x4c1fd0'))
   self.assertEqual(transfer[0x4cdf29],('call','0x4cda10'))
+ def test_window_change_record_and_size_message_routes(self):
+  import capstone
+  evidence.NativeBreedStartupValuesTests.setUpClass();a=evidence.NativeBreedStartupValuesTests()
+  # Area::RealCheckForWindowChanges (+6c) and DownloadArea::HandleWindozMessage (+88), ported for WM_WINDOWPOSCHANGED.
+  for address,size,digest in [(0x4aee50,372,'f2980751ebfc73b51c0fc1395dcce8192233210658b7dde017e7617f8a241e20'),(0x4b0b60,80,'962468ddba8046d4edc6f4accf70c506bb25ec190acfef35fc896482df9d6b64')]:
+   with self.subTest(address=hex(address)):self.assertEqual(hashlib.sha256(a.exe.get_data(address-0x400000,size)).hexdigest(),digest)
+  for table,slot,target in [(0x5b590c,0x6c,0x4aee50),(0x5b5a7c,0x6c,0x4aee50),(0x5b5a7c,0x88,0x4b0b60),(0x5b5a7c,0x4c,0x4ae6e0),(0x5b5a7c,0x50,0x4ad490)]:
+   with self.subTest(table=hex(table),slot=hex(slot)):self.assertEqual(struct.unpack('<I',a.exe.get_data(table+slot-0x400000,4))[0],target)
+  body={i.address:(i.mnemonic,i.op_str) for i in capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32).disasm(a.exe.get_data(0x4aee50-0x400000,372),0x4aee50)}
+  self.assertEqual(body[0x4aee86],('mov','cl, byte ptr [0x66a138]'))
+  self.assertEqual(body[0x4aef5e],('mov','byte ptr [esi + 0x10], cl'))
+  self.assertEqual(body[0x4aef61],('mov','byte ptr [esi + 0x11], dl'))
+  self.assertEqual(body[0x4aef92],('call','dword ptr [eax + 0x4c]'))
+  # WM_SIZE in PetzApp::DoWndProc calls Oberon::FixSpritesOffscreen.
+  wnd={i.address:(i.mnemonic,i.op_str) for i in capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32).disasm(a.exe.get_data(0x403590-0x400000,2855),0x403590)}
+  self.assertIn(('call','0x4ce3a0'),wnd.values())
  def test_canonical_actor_finalization_tables(self):
   evidence.NativeBreedStartupValuesTests.setUpClass();a=evidence.NativeBreedStartupValuesTests()
   for table in [0x5b5510,0x5b7e28,0x5b88c0,0x5b92d8,0x5b9e98,0x5bad18,0x5b64c8,0x5ba5c8]:

@@ -47,13 +47,13 @@ import {createNativeOpenDib} from './native-open-dib.js';
 // 65976c, 659770, 659774 load as zero; 63b474 loads as 1.
 export const NATIVE_POSTCARD_DIALOG=Object.freeze({address:0x417010});
 export const NATIVE_POSTCARD_PICTURES=Object.freeze([230,229,227,228]);
-// The original keeps 659764 (the chosen picture) and 659768 (the browsed
-// file) across Postcards dialogs. WM_DESTROY deletes the pictures, so the next
-// dialog's first rebuild converts a deleted HBITMAP: Windows NT GDI rejects the
-// stale handle and DibFromBitmap returns NULL, so that postcard has no
-// background until a picture is chosen. The port records the pictures it
-// deleted to give the same NULL.
-const deleted=new WeakMap();
+// Bug fix (owner decision 2026-11-02, bug-fixes.md): the original keeps
+// 659764 (the chosen picture) across Postcards dialogs, as it keeps the browsed
+// file 659768 and 65976c, but WM_DESTROY deletes the pictures, so the next
+// dialog's first rebuild converted a deleted HBITMAP (Windows NT GDI: NULL, the
+// photo on black). WM_DESTROY now remembers the chosen picture's slot and clears
+// 659764 with the pictures; WM_INITDIALOG points it at the newly loaded picture
+// of that slot, so the next dialog starts with the same picture under the photo.
 export function createNativePostcardDialog(world,{save,chooseDestination}={}){
  const fail=n=>{throw Error(`Native postcard dialog requires ${n}.`);},nil=x=>x===null||x===0||x===undefined;
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -62,7 +62,6 @@ export function createNativePostcardDialog(world,{save,chooseDestination}={}){
  const zero=n=>world[n]??0,global=n=>{if(world[n]===undefined)fail(n);return world[n];};
  const dirty=()=>world.global63b474??1;
  const frames=()=>world.global658acc??=[0,0,0,0];
- const gone=()=>{let set=deleted.get(world);if(!set){set=new WeakSet();deleted.set(world,set);}return set;};
  const text=b=>{const n=b.indexOf(0);if(n<0)fail('terminated ANSI text');return String.fromCharCode(...b.subarray(0,n));};
  const put=(b,s)=>{if(s.length+1>b.length)fail('original buffer bounds');for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i)&255;b[s.length]=0;};
  const root=()=>text(heap().bytes(shell(),0x38,260));
@@ -85,11 +84,20 @@ export function createNativePostcardDialog(world,{save,chooseDestination}={}){
   if(!(target.field20&255)||(source.field20&255)!==1||source.field8!==target.field8)return false;
   const sourceRow=Math.imul(source.field4,source.field8)>>>3,targetRow=Math.imul(target.field4,target.field8)>>>3;
   if(sourceRow>targetRow||(source.field0>>>0)>(target.field0>>>0))return false;
-  const column=Math.imul(((Math.trunc(((target.field4-source.field4)|0)/2)|0)+x)|0,target.field8)>>>3,row=Math.imul(((Math.trunc(((target.field0-source.field0)|0)/2)|0)+y)|0,targetRow)|0,start=(column+row)|0;
+  const left=((Math.trunc(((target.field4-source.field4)|0)/2)|0)+x)|0,bottom=((Math.trunc(((target.field0-source.field0)|0)/2)|0)+y)|0;
   const out=bytes(target.fieldc),input=bytes(source.fieldc),rows=source.field0>>>0;
-  // A photo 425 or more pixels wide (299 or more high) moved to the edge gets an
-  // offset outside the postcard; the original then writes outside its pixels.
-  if(rows&&sourceRow&&(start<0||start+Math.imul(rows-1,targetRow)+sourceRow>out.length))fail('a photo placement inside the postcard (43a4a0 writes outside its pixels)');
+  // Bug fix (owner decision 2026-11-02, bug-fixes.md): a photo 425 or more pixels
+  // wide (299 or more high) moved to the edge gets an offset outside the postcard,
+  // where the original (no bounds check, the column shifted unsigned) writes
+  // outside its pixels. Pixels outside the postcard are not drawn; a placement
+  // inside it copies exactly the original's rows.
+  if(left<0||bottom<0||left+source.field4>target.field4||bottom+source.field0>target.field0){
+   const unit=target.field8>>>3;if(target.field8&7)fail('a whole-byte pixel size for a clipped postcard placement');
+   const first=Math.max(0,-left),last=Math.min(source.field4,target.field4-left);
+   for(let i=Math.max(0,-bottom);i<rows&&bottom+i<target.field0;i++)if(first<last)out.set(input.subarray(i*sourceRow+first*unit,i*sourceRow+last*unit),(bottom+i)*targetRow+(left+first)*unit);
+   return true;
+  }
+  const start=(Math.imul(left,target.field8)>>>3)+Math.imul(bottom,targetRow);
   for(let i=0;i<rows;i++)out.set(input.subarray(i*sourceRow,(i+1)*sourceRow),start+i*targetRow);
   return true;
  }
@@ -111,7 +119,7 @@ export function createNativePostcardDialog(world,{save,chooseDestination}={}){
    load(photo,zero('global65975c'));load(card,zero('global659760'));clear(card);clear(background);
    let source=null;
    if(Number(useFile)&255)source=file;
-   else if(!nil(picture)){converted=gone().has(picture)?null:world.dibFromBitmap===undefined?createNativeDibFromBitmap(world,heap()).convert(picture,0,24,0):call('dibFromBitmap',picture,0,24,0);source=converted;}
+   else if(!nil(picture)){converted=world.dibFromBitmap===undefined?createNativeDibFromBitmap(world,heap()).convert(picture,0,24,0):call('dibFromBitmap',picture,0,24,0);source=converted;}
    if(!nil(source))load(background,source);
    place(card,background,0,0);place(card,photo,world.global659770|0,world.global659774|0);
    call('globalFree',zero('global659760'));world.global659760=exportDib(card)??0;
@@ -121,6 +129,7 @@ export function createNativePostcardDialog(world,{save,chooseDestination}={}){
  function initialize(h){
   world.global6590c0=1;world.global659770=0;world.global659774=0;
   const list=frames();for(let i=0;i<4;i++){list[i]=0;list[i]=call('loadBitmapA',shell().field518,NATIVE_POSTCARD_PICTURES[i])??0;}
+  if(world.nativePostcardChosenSlot!==undefined){world.global659764=list[world.nativePostcardChosenSlot];world.nativePostcardChosenSlot=undefined;} //bug fix: the same picture, newly loaded
   const box=item(h,0x51c),previous=zero('global659760');call('setWindowPos',box,0,0xf,0x96,0x1b0,0x132,0x20);
   automatic(32,(raw,m)=>{
    const v=createNativeHeapRecordViews(m,raw),window=v.record(0,16),area=v.record(16,16);call('getWindowRect',box,window);
@@ -134,7 +143,8 @@ export function createNativePostcardDialog(world,{save,chooseDestination}={}){
   dlg().flag28=1;world.global63b474=1;return 1;
  }
  function destroy(){
-  const list=frames();if(!nil(list[0]))for(let i=0;i<4;i++){if(!nil(list[i])&&typeof list[i]==='object')gone().add(list[i]);call('deleteObject',list[i]);list[i]=0;}
+  const list=frames();if(!nil(list[0])){const slot=list.indexOf(world.global659764);if(slot>=0){world.nativePostcardChosenSlot=slot;world.global659764=0;} //bug fix: the chosen picture is released with the others
+   for(let i=0;i<4;i++){call('deleteObject',list[i]);list[i]=0;}}
   if(!nil(zero('global659760'))){call('globalFree',world.global659760);world.global659760=0;}
  }
  function paint(h){

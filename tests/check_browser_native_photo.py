@@ -13,8 +13,18 @@ and offers its exact bytes as a download. With Auto Save Photos checked, the
 next camera press saves petz1.bmp without a dialog. The same press then runs in
 the Circus. The game keeps running throughout, and General Options shows the two
 photo options as the photo dialog stored them.
+The saved photo is in the browser's photo store (IndexedDB). In the Circus the
+Postcards button opens dialog 225 (417010) over the hidden photo dialog: its
+three owner-drawn choices show the postcard pictures, a choice puts its picture
+under the photo, > scrolls the strip, Right moves the photo, Browse For
+Picture takes a 432 by 306 BMP through the page's file picker as the
+background, and Save writes petz1.bmp (the postcard, 432 by 306) and downloads
+it; the photo dialog then shows again. After a reload both files are back in
+C:\\Petz\\PetzPix with their exact bytes and the next free name is petz2.bmp.
 The page runs in its default worker runtime; --runtime main pins the main thread."""
 import argparse
+import hashlib
+import os
 import json
 import threading
 from pathlib import Path
@@ -30,6 +40,9 @@ from tests.fixture_pets import fixture_pet_path
 ROOT = Path(__file__).parents[1]
 OUT = ROOT / 'local' / 'photo-capture'
 PETS = ['Pouncer', 'Jeep']
+# The middle choice's picture at strip index 1 (bitmap 229, a BI_RGB 24-bit DIB), from the original executable.
+FRAME_229 = (Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')) / 'Petz 5.exe').read_bytes()[6631688:6631688 + 396618]
+assert hashlib.sha256(FRAME_229).hexdigest() == '920011be3674bf42813fc670334ccc4a5aa2031499ae963f0b5d914fdccb1de9'
 DIALOG = '[data-native-dialog-id="135"]'
 STORED_NAMES = r"""async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return (await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}"""
 IDS = r"""R=>{const {world,heap}=R.owners,rows=[];for(let i=0;i<world.global66aa04;i++){const b=heap.bytes(world.global66aa00,i*0x430,0x102),d=new DataView(b.buffer,b.byteOffset,2);rows.push({name:String.fromCharCode(...b.subarray(2,b.indexOf(0,2))),id:d.getUint16(0,true)});}return rows;}"""
@@ -41,6 +54,67 @@ PHOTO = r"""R=>{const {world,heap}=R.owners,d=world.getNativeApplicationGlobals(
  const t=heap.bytes(s,0x2c8,4);return{dib,open:d.flag28,wanted:d.flag29,type:d.field38,window:d.field24!==null&&d.field24!==0,autoSave:heap.bytes(s,0x3e4,1)[0],background:heap.bytes(s,0x3e5,1)[0],target:heap.readPointer(s,0x2c8)?.execution?.field3694&65535};}"""
 FILE = r"""(R,C,G,name)=>{const {world}=R.owners,fs=world,f=fs.fopen('C:\\Petz\\PetzPix\\'+name+'\0','rb\0');if(!f)return null;const out=[];const b=new Uint8Array(4096);let n;while((n=fs.fread(b,1,4096,f))>0)out.push(...b.subarray(0,n));fs.fclose(f);return out;}"""
 TICK = "()=>entryModule.applicationSession.snapshot().application.tick"
+POSTCARD = '[data-native-dialog-id="225"]'
+STORED_PHOTOS = r"""async()=>{const {openBrowserNativePhotoStorage}=await import('/browser-native-photo-storage.js'),store=await openBrowserNativePhotoStorage();try{return (await store.loadFiles()).map(f=>({name:f.name,path:f.path,bytes:Array.from(f.bytes)}));}finally{store.close();}}"""
+# The Postcards state: strip index 6590c0, photo offset 659770/659774, background flag 65976c, the chosen
+# picture's slot in 658acc, and the postcard 659760 (a packed 24-bit DIB) with its first pixels.
+CARD = r"""R=>{const {world,heap}=R.owners,h=world.global659760;let card=null;if(h){const p=world.globalLock(h),b=heap.bytes(p,0,46),v=new DataView(b.buffer,b.byteOffset,40);card={width:v.getInt32(4,true),height:v.getInt32(8,true),bits:v.getUint16(14,true),size:world.globalSize(h),first:[...b.subarray(40,46)]};world.globalUnlock(h);}
+ const frames=world.global658acc??[];return{index:world.global6590c0,x:world.global659770,y:world.global659774,file:world.global65976c,chosen:frames.indexOf(world.global659764),loaded:frames.map(f=>f!==0&&f!==null),card,open:world.getNativeApplicationGlobals().flag28};}"""
+# Pixels drawn into an owner-drawn choice (its own canvas inside the button).
+CHOICE = "id=>{const c=document.querySelector(`[data-native-dialog-id=\"225\"] [data-native-control-id=\"${id}\"] canvas`);if(!c)return -1;const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,seen=new Set();for(let i=0;i<d.length;i+=4)if(d[i+3])seen.add(d[i]<<16|d[i+1]<<8|d[i+2]);return seen.size;}"
+CWD = "R=>{const b=new Uint8Array(260);R.owners.world.getCurrentDirectoryA(260,b);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));}"
+FREE_NAME = "async R=>{const {createNativePhotoDialog}=await import('/native-photo-dialog.js'),b=new Uint8Array(256);return createNativePhotoDialog(R.owners.world).freeName(b);}"
+
+
+def picture_bytes(width, height, bgr):
+    """A plain 24-bit BMP file of one colour (for Browse For Picture)."""
+    stride = (width * 3 + 3) & ~3; image = (bytes(bgr) * width + bytes(stride - width * 3)) * height
+    return b'BM' + (54 + len(image)).to_bytes(4, 'little') + bytes(4) + (54).to_bytes(4, 'little') + (40).to_bytes(4, 'little') + width.to_bytes(4, 'little') + height.to_bytes(4, 'little') + (1).to_bytes(2, 'little') + (24).to_bytes(2, 'little') + bytes(24) + image
+
+
+def postcards(page, poll, out, runtime):
+    """Dialog 225 from the open photo dialog, then Save: returns the downloaded postcard."""
+    run = native
+    photo = run(page, PHOTO)['dib']; out['postcardPhoto'] = photo
+    assert photo['width'] <= 0x1b0 and photo['height'] <= 0x132, out  # a larger photo is message 0x20a3 instead
+    control(page, 0x4f3).click()
+    page.locator(POSTCARD).wait_for(state='visible', timeout=60000)
+    page.locator(DIALOG).wait_for(state='hidden', timeout=60000)
+    poll("()=>[1305,1306,1307].every(id=>{const c=document.querySelector(`[data-native-dialog-id=\"225\"] [data-native-control-id=\"${id}\"] canvas`);if(!c)return false;const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i])return true;return false;})")
+    start = run(page, CARD); out['postcardStart'] = start
+    assert start['index'] == 1 and start['loaded'] == [True] * 4 and start['open'] == 1 and start['card']['width'] == 432 and start['card']['height'] == 306, out
+    out['choiceColours'] = [page.evaluate(CHOICE, i) for i in (1305, 1306, 1307)]
+    assert all(n > 50 for n in out['choiceColours']), out  # the postcard pictures, scaled into the choices
+    page.screenshot(path=str(OUT / f'postcard-{runtime}.png'))
+    # The middle choice: picture index 1 (bitmap 229) under the photo; its bottom-left pixel is the postcard's.
+    page.locator(f'{POSTCARD} [data-native-control-id="1306"]').click()
+    wait_native(page, "R=>R.owners.world.global63b474===0&&(R.owners.world.global658acc??[]).indexOf(R.owners.world.global659764)===1")
+    chosen = run(page, CARD); out['postcardChosen'] = chosen
+    assert chosen['card']['first'] == list(FRAME_229[40:46]) and chosen['file'] == 0, out
+    # > scrolls the strip (index 2); Right moves the photo 4 pixels.
+    page.locator(f'{POSTCARD} [data-native-control-id="1268"]').click(); wait_native(page, "R=>R.owners.world.global6590c0===2")
+    page.locator(f'{POSTCARD} [data-native-control-id="1315"]').click(); wait_native(page, "R=>R.owners.world.global659770===4")
+    # Browse For Picture: the page's file picker; a 432 by 306 picture becomes the background (65976c).
+    before_browse = run(page, CWD); page.locator(f'{POSTCARD} [data-native-control-id="1304"]').click()
+    picker = page.locator('[data-native-open-file="true"]'); picker.wait_for(state='visible', timeout=60000)
+    out['pickerTitle'] = picker.locator('h2').inner_text(); assert out['pickerTitle'] == 'Select Photo', out
+    picker.locator('input[type=file]').set_input_files({'name': 'card.bmp', 'mimeType': 'image/bmp', 'buffer': picture_bytes(432, 306, (30, 200, 10))})
+    picker.get_by_role('button', name='Open').click(); picker.wait_for(state='detached', timeout=60000)
+    wait_native(page, "R=>R.owners.world.global65976c===1")
+    page.locator(f'{POSTCARD} [data-native-control-id="1314"]').click(); wait_native(page, "R=>R.owners.world.global63b474===0&&R.owners.world.global659774===4")
+    browsed = run(page, CARD); out['postcardBrowsed'] = browsed
+    assert browsed['card']['first'] == [30, 200, 10, 30, 200, 10], out
+    out['currentDirectory'] = [before_browse, run(page, CWD)]
+    assert out['currentDirectory'][0] == out['currentDirectory'][1], out  # OFN_NOCHANGEDIR (Flags 0xe): the upload leaves it
+    page.screenshot(path=str(OUT / f'postcard-browsed-{runtime}.png'))
+    with page.expect_download(timeout=60000) as info: page.locator(f'{POSTCARD} [data-native-control-id="4"]').click()
+    page.locator(POSTCARD).wait_for(state='detached', timeout=60000)
+    page.locator(DIALOG).wait_for(state='visible', timeout=60000)
+    card = Path(info.value.path()).read_bytes(); out['postcardDownload'] = info.value.suggested_filename
+    assert info.value.suggested_filename == 'petz1.bmp' and card[:2] == b'BM' and len(card) == 14 + 40 + 1296 * 306, out
+    assert int.from_bytes(card[18:22], 'little') == 432 and int.from_bytes(card[22:26], 'little') == 306 and card[54:57] == bytes([30, 200, 10]), out
+    assert bytes(run(page, FILE, 'petz1.bmp')) == card, out
+    return card
 
 
 def admit(page, poll, pet_id):
@@ -126,8 +200,8 @@ def run(browser, origin, runtime):
         out['line'] = size_line(page)
         assert out['line'] == f"Do you want to save this photo?\n  It will take {first['dib']['size'] // 1000}K of disk space.", out
         out['buttons'] = {hex(i): control(page, i).is_enabled() for i in (0x41c, 0x41d, 0x41e, 0x4f3, 1, 2)}
-        # Two pets: Take Other/Both enabled. Port limitation: Postcards (dialog 225) is not built and stays disabled.
-        assert out['buttons'] == {'0x41c': True, '0x41d': True, '0x41e': True, '0x4f3': False, '0x1': True, '0x2': True}, out
+        # Two pets: Take Other/Both enabled; Postcards (dialog 225) is enabled.
+        assert out['buttons'] == {'0x41c': True, '0x41d': True, '0x41e': True, '0x4f3': True, '0x1': True, '0x2': True}, out
         page.screenshot(path=str(OUT / f'dialog-{runtime}.png'))
         wait_ticks(page, poll, 20)  # the game keeps running behind the modeless dialog
 
@@ -160,6 +234,12 @@ def run(browser, origin, runtime):
         closed = native(page, PHOTO); out['closed'] = closed
         assert closed['open'] == 0 and not closed['window'] and closed['dib'] is None, out
         (OUT / f'petz0-{runtime}.bmp').write_bytes(saved)
+        # The photo is in the browser's photo store, with its exact bytes.
+        for _ in range(120):
+            if [r['name'] for r in page.evaluate(STORED_PHOTOS)] == ['petz0.bmp']: break
+            page.wait_for_timeout(250)
+        rows = page.evaluate(STORED_PHOTOS); out['storedPhotos'] = [r['name'] for r in rows]
+        assert [(r['name'], r['path'], bytes(r['bytes']) == saved) for r in rows] == [('petz0.bmp', 'C:\\Petz\\PetzPix\\petz0.bmp', True)], out
 
         # General Options shows the two photo options as the dialog stored them.
         open_general(page)
@@ -178,9 +258,17 @@ def run(browser, origin, runtime):
         circus = native(page, PHOTO); out['circus'] = circus
         assert circus['dib'] and circus['open'] == 1, out
         page.screenshot(path=str(OUT / f'circus-{runtime}.png'))
-        # Auto Save Photos checked in the dialog, then Cancel: the option is stored only by Save.
+        card = postcards(page, poll, out, runtime)
+        (OUT / f'petz1-postcard-{runtime}.bmp').write_bytes(card)
+        # Cancel: the photo is discarded.
         control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
         wait_ticks(page, poll, 40)
+        assert not errors, errors
+        # A reload: both files return to C:\Petz\PetzPix from the photo store and the next photo is petz2.bmp.
+        page.close(); page, errors, poll, tick = start(context, origin, runtime)
+        out['reloaded'] = {'petz0': bytes(native(page, FILE, 'petz0.bmp') or []) == saved, 'petz1': bytes(native(page, FILE, 'petz1.bmp') or []) == card, 'petz2': native(page, FILE, 'petz2.bmp'), 'free': native(page, FREE_NAME)}
+        assert out['reloaded'] == {'petz0': True, 'petz1': True, 'petz2': None, 'free': 2}, out
+        assert sorted(r['name'] for r in page.evaluate(STORED_PHOTOS)) == ['petz0.bmp', 'petz1.bmp'], out
         assert not errors, errors
         print(json.dumps({'stage': 'photo', **out}), flush=True)
         return out

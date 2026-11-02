@@ -85,8 +85,8 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=
   const frame=kind==='custom'?M.customFrame:M.trackFrame,element=doc.createElement('div');element.setAttribute('role','menu');
   css(element,{position:'absolute',left:`${x}px`,top:`${y}px`,zIndex:'1000',display:'block',boxSizing:'content-box',margin:'0',...frameStyle(frame),background:C.menu,color:C.menuText,font:CLASSIC_MENU_FONTS.gui,
    overflowX:'hidden',overflowY:'auto',scrollbarWidth:'none',maxHeight:`${Math.max(0,container.clientHeight-2*frame)}px`,maxWidth:`${Math.max(0,container.clientWidth-2*frame)}px`,imageRendering:'pixelated',userSelect:'none',cursor:'default',outline:'none',visibility:'hidden'});
-  panels.set(element,{kind,frame,container,x,y,rows:[],selected:-1,width:0,keyboard:false,sub:null,subIndex:-1});
-  element.addEventListener('pointerleave',()=>{const s=panels.get(element);if(s&&s.sub===null)select(element,-1);});
+  panels.set(element,{kind,frame,container,x,y,rows:[],selected:-1,width:0,keyboard:false,sub:null,subIndex:-1,hold:null});
+  element.addEventListener('pointerleave',()=>{const s=panels.get(element);if(s&&s.sub===null&&!s.hold)select(element,-1);});
   element.addEventListener('keydown',()=>{const s=panels.get(element);if(s)s.keyboard=true;});
   return element;
  }
@@ -123,7 +123,7 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=
    state.rows=children.map(el=>{const known=state.rows.find(r=>r.el===el);if(known)return known;const bound=sources.get(el);
     if(!bound){if(!separators.has(el))throw Error('Browser popup look requires its own rows and separators.');return{el,kind:'separator',source:null,parts:{}};}
     const r={el,kind:kindOf(bound.source),source:bound.source,text:bound.text,parts:{}};
-    el.addEventListener('pointerenter',()=>select(element,state.rows.indexOf(r)));el.addEventListener('focus',()=>{if(state.keyboard)select(element,state.rows.indexOf(r));});return r;});
+    el.addEventListener('pointerenter',()=>{if(!state.hold)select(element,state.rows.indexOf(r));});el.addEventListener('focus',()=>{if(state.keyboard)select(element,state.rows.indexOf(r));});return r;});
   }
   measure(element,state);
   const sizes=state.rows.map((r,i)=>size(state,r,i)),width=Math.max(0,...sizes.map(s=>s.width));state.width=width;
@@ -203,11 +203,23 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=
   let x=p.x+p.frame+p.width,y=p.y+p.frame+rowTop-c.frame;if(x+width>cw)x=Math.max(0,p.x-width+p.frame);y=Math.max(0,Math.min(y,ch-height));
   c.x=x;c.y=y;child.style.left=`${x}px`;child.style.top=`${y}px`;p.sub=child;p.subIndex=index;select(parent,index);
  }
+ // A row chosen with the keyboard keeps its highlight until the pointer really
+ // moves (408510 skips the first WM_MOUSEMOVE after a key, flag 65886c; a
+ // Windows menu likewise ignores a cursor resting on another row), and the
+ // list scrolls to show it (408510 moves its first/last visible rows +28/+2c).
+ function keySelect(element,index){
+  const state=panels.get(element);if(!state)throw Error('Browser popup look requires its own panel.');select(element,index);
+  if(!state.hold){const move=e=>{if(!e.movementX&&!e.movementY)return;state.hold=null;element.removeEventListener('pointermove',move);select(element,state.rows.findIndex(r=>r.el===e.target));};state.hold=move;element.addEventListener('pointermove',move);}
+  const r=state.rows[index];if(!r)return;
+  let top=state.frame-1;for(let i=0;i<index;i++)top+=state.rows[i].height;
+  const scroll=element.scrollTop,view=element.clientHeight;
+  if(top<scroll)element.scrollTop=top;else if(top+r.height>scroll+view)element.scrollTop=top+r.height-view;
+ }
  function closeSubmenu(element){const s=panels.get(element);if(s?.sub){closeSubmenu(s.sub);s.sub.remove();s.sub=null;s.subIndex=-1;}}
  const contains=(element,target)=>{const s=panels.get(element);return element.contains(target)||Boolean(s?.sub&&contains(s.sub,target));};
  // A panel stays hidden while it is measured and placed (a worker builds it over
  // several page round trips), so it never shows, or takes input, half laid out.
  function reveal(element){element.style.visibility='visible';}
  function moved(element,x,y){const s=panels.get(element);if(s){s.x=x;s.y=y;}}
- return{panel,row,separator,layout,select,cascade,closeSubmenu,contains,moved,reveal,state:element=>panels.get(element)};
+ return{panel,row,separator,layout,select,keySelect,cascade,closeSubmenu,contains,moved,reveal,state:element=>panels.get(element)};
 }
