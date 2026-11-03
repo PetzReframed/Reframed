@@ -29,10 +29,10 @@ import {createNativeMouseObjectDeletion} from './native-mouse-object-deletion.js
 import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
 import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE,NATIVE_SCENE_KIND_PREDICATE} from './native-scene-candidate-query.js';
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
-import {createNativeHeapRecordViews,nativeActorRetainedView} from './native-actor-storage.js';
+import {nativeActorRetainedView} from './native-actor-storage.js';
 import {NATIVE_ALPO_CONSTRUCTION_VTABLES} from './native-alpo-construction.js';
-import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE,NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,NATIVE_TEXTURE_REFERENCE_LINK_VTABLE,NATIVE_TEXTURE_CACHE_LINK_VTABLE} from './native-reference-link.js';
-import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE,NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,NATIVE_TEXTURE_REFERENCE_LINK_VTABLE,NATIVE_TEXTURE_CACHE_LINK_VTABLE,nativeReferenceRow} from './native-reference-link.js';
+import {nativeRuntimeMemoryFor,nativeRuntimePointerSlots} from './native-runtime-memory.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeStackDestruction} from './native-stack-destruction.js';
 import {NATIVE_STACK_VTABLE} from './native-stack-storage.js';
@@ -63,8 +63,12 @@ export function createNativeAlpoDestruction(world){
   if(!manager)throw new Error('Native Alpo destruction requires global66a810.');
   if(!nil(s.field3b64))createNativeSceneMembership(world).remove(s.field3b64,actor);
   for(let i=0;i<manager.field50;i++){
-   const raw=manager.field4c,heap=nativeRuntimeMemoryFor(raw),rows=heap?heap.pointerWords(raw):raw;
-   if(samePointer(rows[i],actor)){manager.field50=(manager.field50-1)|0;const count=manager.field50;
+   // Footprint pass (2026-11-03): for a live base allocation of a heap whose byte and pointer methods are its own,
+   // pointerWords(raw)[i] is readPointer(raw, i * 4) below its count and undefined past it, which the slots read.
+   const raw=manager.field4c,slots=nativeRuntimePointerSlots(raw);let row;
+   if(slots)row=i<slots.count?slots.read(i*4):undefined;
+   else{const heap=nativeRuntimeMemoryFor(raw),rows=heap?heap.pointerWords(raw):raw;row=rows[i];}
+   if(samePointer(row,actor)){manager.field50=(manager.field50-1)|0;const count=manager.field50;
     if(i<count){const live=manager.field4c,h=nativeRuntimeMemoryFor(live);if(h){const b=h.bytes(live);b.copyWithin(i*4,(i+1)*4,(count+1)*4);}else for(let j=i;j<count;j++)live[j]=live[j+1];}
    }
   }
@@ -111,7 +115,8 @@ export function createNativeAlpoDestruction(world){
  function notify(event,first,second,excluded){
   const allocate=()=>{const raw=call('allocateNativePetConstruction',1);if(nil(raw)){const state=call('getRawMemoryErrorState');state.parameter='0';state.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native event temporary allocation failed.'),{nativeCode:state.code});}nativeRuntimeMemoryFor(raw).bytes(raw).fill(0);return raw;};
   const vector={field0:allocate(),field4:0,field8:0},frames=createNativeWorldFrameOutput(world),queries=createNativeSceneCandidateQuery(world);let filter=null;
-  const at=i=>(nativeRuntimeMemoryFor(vector.field0)?.pointerWords(vector.field0)??vector.field0)[i];
+  // The slots read pointerWords(storage)[i] as in unregister (footprint pass).
+  const at=i=>{const storage=vector.field0,slots=nativeRuntimePointerSlots(storage);if(slots)return i<slots.count?slots.read(i*4):undefined;return (nativeRuntimeMemoryFor(storage)?.pointerWords(storage)??storage)[i];};
   function collect(table){filter=frames.constructPredicate({},0);filter.field0=table;if(world.global66a85c===undefined||!Number.isInteger(world.global66a860))throw new Error('Native Alpo destruction requires registry backing66a85c/count66a860.');
    queries.enumerate({get field110(){return world.global66a85c;},get field114(){return world.global66a860;},flag109:0},vector,filter,0);
    const retiring=filter;filter=null;frames.destroyPredicate(retiring);
@@ -142,7 +147,7 @@ export function createNativeAlpoDestruction(world){
    const raw=s[at(offset+0xe4)];if(nil(raw))return;
    const list=nativeActorRetainedView(raw);links.destroy(list.fieldc,0);
    const count=list.field4,storage=list.field0;
-   if(count){const v=createNativeHeapRecordViews(heap,heap.owner(storage));for(let i=0;i<(count>>>0);i++){for(const delta of [0,4,8,12])v.pointers.add(i*16+delta);const ref=v.record(i*16,16);if([NATIVE_REFERENCE_LINK_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE,NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,NATIVE_TEXTURE_REFERENCE_LINK_VTABLE,NATIVE_TEXTURE_CACHE_LINK_VTABLE].includes(ref.field0))links.destroy(ref,0);else invoke(ref,8,0);}}
+   if(count){for(let i=0;i<(count>>>0);i++){const ref=nativeReferenceRow(storage,i);if([NATIVE_REFERENCE_LINK_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE,NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,NATIVE_TEXTURE_REFERENCE_LINK_VTABLE,NATIVE_TEXTURE_CACHE_LINK_VTABLE].includes(ref.field0))links.destroy(ref,0);else invoke(ref,8,0);}}
    freeField(list,'field0');call('freeNativePetConstruction',raw);s[at(offset+0xe4)]=null;
   }
   function ballReference(){

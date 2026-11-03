@@ -4,9 +4,13 @@ import { nativeRuntimeMemoryFor, nativeRuntimeSpan } from "./native-runtime-memo
 // aliases writes no constructor values and preserves receiver/free identity.
 // Legacy explicit record receivers remain unchanged. Pointer tokens and byte
 // copies use the same shared heap as actors, resource libraries and vectors.
-const installed = new WeakSet();
+// Installed receivers, each with the span its accessors read (or null).
+const installed = new WeakMap();
 // Whether nativeMemoryStorage installed its fields on receiver.
 export const nativeMemoryStorageInstalled = receiver => installed.has(receiver);
+// The span an installed receiver's field accessors read while it is direct()
+// (see below), or null: a DWORD-aligned base allocation of its heap.
+export const nativeMemoryStorageSpan = receiver => installed.get(receiver) ?? null;
 export function nativeMemoryStorage(receiver) {
   const heap = nativeRuntimeMemoryFor(receiver);
   if (!heap || installed.has(receiver)) return receiver;
@@ -26,30 +30,38 @@ export function nativeMemoryStorage(receiver) {
   // failure) and the allocation's own bytes, and heap.readPointer(receiver,
   // offset) at an aligned in-range offset is the token lookup of its DWORD.
   const found = nativeRuntimeSpan(receiver), span = found !== null && found.bytes === receiver && !(found.bytes.byteOffset & 3) ? found : null;
+  // Each field's accessors are made for its kind (and for whether there is a
+  // span), with the branches the shared accessor took for that kind.
+  const pointerGet = offset => span !== null ? () => {
+    if (span.direct()) { if (span.life.freed) span.access(); return span.resolvePointer(span.data.getUint32(offset, true)); }
+    return heap.readPointer(receiver, offset);
+  } : () => heap.readPointer(receiver, offset);
+  const byteGet = offset => span !== null ? () => {
+    if (span.direct()) { if (span.life.freed) span.access(); return span.data.getUint8(offset); }
+    return data().getUint8(offset);
+  } : () => data().getUint8(offset);
+  const wordGet = offset => span !== null ? () => {
+    if (span.direct()) { if (span.life.freed) span.access(); return span.data.getInt32(offset, true); }
+    return data().getInt32(offset, true);
+  } : () => data().getInt32(offset, true);
+  const pointerSet = offset => value => { heap.writePointer(receiver, offset, value); };
+  const byteSet = offset => span !== null ? value => {
+    if (span.direct()) { if (span.life.freed) span.access(); span.data.setUint8(offset, value); }
+    else data().setUint8(offset, value);
+  } : value => { data().setUint8(offset, value); };
+  const wordSet = offset => span !== null ? value => {
+    if (span.direct()) { if (span.life.freed) span.access(); span.data.setInt32(offset, value, true); }
+    else data().setInt32(offset, value, true);
+  } : value => { data().setInt32(offset, value, true); };
   for (const [name, offset, kind] of [["field0",0,"word"],["field4",4,"pointer"],
     ["field8",8,"word"],["fieldc",12,"word"],["field10",16,"byte"],
     ["field14",20,"word"],["field18",24,"pointer"],["field1c",28,"pointer"]]) {
     Object.defineProperty(receiver, name, { configurable: true, enumerable: true,
-      get: () => {
-        if (span !== null && span.direct()) {
-          if (span.life.freed) span.access();
-          return kind === "pointer" ? span.resolvePointer(span.data.getUint32(offset, true))
-            : kind === "byte" ? span.data.getUint8(offset) : span.data.getInt32(offset, true);
-        }
-        return kind === "pointer" ? heap.readPointer(receiver, offset)
-          : kind === "byte" ? data().getUint8(offset) : data().getInt32(offset, true);
-      },
-      set: value => {
-        if (kind === "pointer") heap.writePointer(receiver, offset, value);
-        else if (span !== null && span.direct()) {
-          if (span.life.freed) span.access();
-          if (kind === "byte") span.data.setUint8(offset, value); else span.data.setInt32(offset, value, true);
-        } else if (kind === "byte") data().setUint8(offset, value);
-        else data().setInt32(offset, value, true);
-      },
+      get: kind === "pointer" ? pointerGet(offset) : kind === "byte" ? byteGet(offset) : wordGet(offset),
+      set: kind === "pointer" ? pointerSet(offset) : kind === "byte" ? byteSet(offset) : wordSet(offset),
     });
   }
   Object.defineProperty(receiver, "pointerToken", { configurable: true, get: () => heap.token(receiver) });
-  installed.add(receiver);
+  installed.set(receiver, span);
   return receiver;
 }

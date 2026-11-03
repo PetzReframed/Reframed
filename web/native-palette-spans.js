@@ -29,9 +29,16 @@ export function copyNativeTextureSpan(pixels,palette,at,texture,source,count,sel
  if(count<=0)return;
  const end=at+count*3;
  if(at>=0&&end<=pixels.length&&source>=0&&source+count<=texture.length&&palette.length>=1024&&paletteApart(pixels,palette)&&textureApart(pixels,texture)){
-  for(let p=at,s=source;p<end;p+=3,s++){
-   let index=texture[s];if(selective?index<10:shift!==0)index=(index+shift)&255;
+  // One loop per shift mode: selective, every index shifted, or none.
+  if(selective)for(let p=at,s=source;p<end;p+=3,s++){
+   let index=texture[s];if(index<10)index=(index+shift)&255;
    const color=index*4;pixels[p]=palette[color];pixels[p+1]=palette[color+1];pixels[p+2]=palette[color+2];
+  }
+  else if(shift!==0)for(let p=at,s=source;p<end;p+=3,s++){
+   const color=((texture[s]+shift)&255)*4;pixels[p]=palette[color];pixels[p+1]=palette[color+1];pixels[p+2]=palette[color+2];
+  }
+  else for(let p=at,s=source;p<end;p+=3,s++){
+   const color=texture[s]*4;pixels[p]=palette[color];pixels[p+1]=palette[color+1];pixels[p+2]=palette[color+2];
   }
   return;
  }
@@ -40,4 +47,27 @@ export function copyNativeTextureSpan(pixels,palette,at,texture,source,count,sel
   let index=input.getUint8(source+i);if(selective?index<10:shift!==0)index=(index+shift)&255;
   for(let c=0;c<3;c++)out.setUint8(at+i*3+c,colors.getUint8((index&255)*4+c));
  }
+}
+
+// copyNativeTextureSpan over the size bytes of texture from base (the view
+// texture.subarray(base,base+size)), without making that view unless the
+// span takes the per-byte path.
+export function copyNativeTextureSpanAt(pixels,palette,at,texture,base,size,source,count,selective,shift){
+ if(count<=0)return;
+ const end=at+count*3;
+ if(at>=0&&end<=pixels.length&&source>=0&&source+count<=size&&palette.length>=1024&&paletteApart(pixels,palette)&&textureApart(pixels,texture)){
+  const first=base+source;
+  if(selective)for(let p=at,s=first;p<end;p+=3,s++){
+   let index=texture[s];if(index<10)index=(index+shift)&255;
+   const color=index*4;pixels[p]=palette[color];pixels[p+1]=palette[color+1];pixels[p+2]=palette[color+2];
+  }
+  else if(shift!==0)for(let p=at,s=first;p<end;p+=3,s++){
+   const color=((texture[s]+shift)&255)*4;pixels[p]=palette[color];pixels[p+1]=palette[color+1];pixels[p+2]=palette[color+2];
+  }
+  else for(let p=at,s=first;p<end;p+=3,s++){
+   const color=texture[s]*4;pixels[p]=palette[color];pixels[p+1]=palette[color+1];pixels[p+2]=palette[color+2];
+  }
+  return;
+ }
+ copyNativeTextureSpan(pixels,palette,at,base===0&&size===texture.length?texture:texture.subarray(base,base+size),source,count,selective,shift);
 }

@@ -13,6 +13,7 @@ import {createNativeOptionWriting} from './native-option-writing.js';
 import {createNativePetSaveInput} from './native-pet-save-input.js';
 import {nativeMemoryStorage} from './native-memory-storage.js';
 import {createNativeEditorObjects} from './native-editor-objects.js';
+import {createNativeEditorSounds} from './native-editor-sounds.js';
 
 // Editor.env opening a playscene and the wizard state kept between entries:
 // scene selection1000fc80..1000fd5f, open100101a0..10010427 with its typed
@@ -21,8 +22,8 @@ import {createNativeEditorObjects} from './native-editor-objects.js';
 // exit save1000ca80..1000cb98. The header is1000d830 (menu icon), the vector
 // resize is10018110, Reset is10014cd0 (Area state), the Horizon's StreamIn
 // 100013d0 is in the Outline owner. Sprite_Surface_Above (+d18), Sprite_Surface_Below (+d0c), mousehole (+d00), ledge (+cf4), path (+d24) and interaction (+d30) rows are read by
-// native-editor-objects.js; "more" sound files (1000e16d, only reached by flag0 files with sounds) remain an explicit
-// boundary.
+// native-editor-objects.js; the "more" sound files (1000e16d, only reached by flag0 files with sounds) are
+// native-editor-sounds.js.
 export function createNativeEditorOpen(world){
  const nil=x=>x===null||x===0||x===undefined,fail=n=>{throw Error(`Native Editor open requires ${n}.`);};
  const captured=(fn,n,...a)=>{if(typeof fn!=='function')fail(n);const r=fn.call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;},call=(n,...a)=>captured(world[n],n,...a),use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a);
@@ -65,7 +66,7 @@ export function createNativeEditorOpen(world){
    if(!(b[0x30]&255)){
     rd(b.subarray(0x30,0x31),1);if(b[0x30])createNativeEditorMenuIcon(scoped).streamMemory(nativeMemoryStorage(at(0xd9c,32)),input); //XMemory::StreamIn
     temp.field0=allocate(1);bytes(temp.field0)[0]=0;tempLive=true;
-    for(;;){reader.readString(b.subarray(4,8),input);const marker=text(temp.field0);if(marker!=='more'&&marker!=='done')error9(0xe42);if(marker!=='more')break;call('readNativeEditorSoundFile1000e16d',area,input,temp);}
+    for(;;){reader.readString(b.subarray(4,8),input);const marker=text(temp.field0);if(marker!=='more'&&marker!=='done')error9(0xe42);if(marker!=='more')break;use('readNativeEditorSoundFile1000e16d',(a,i,t)=>createNativeEditorSounds(scoped).readFile(a,i,t,b.subarray(4,8)),area,input,temp);}
     tempLive=false;free(temp.field0);temp.field0=null;
    }
    area.flagf44=1;h.releaseStackStorage(f);

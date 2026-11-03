@@ -27,6 +27,9 @@ import {invokeNativeFramePublicationVirtual} from './native-surface-virtuals.js'
 import {createNativeEditorOutline} from './native-editor-outline.js';
 import {createNativePetDrawing} from './native-pet-drawing.js';
 import {createNativeFrameReference} from './native-frame-reference.js';
+import {createNativeEditorAreaExit} from './native-editor-area-exit.js';
+import {createNativePictureFrameBitmap} from './native-picture-frame-bitmap.js';
+import {createNativeAdoptionThumbnailBitmap} from './native-adoption-thumbnail-bitmap.js';
 
 // Editor.env bitmap loading and embedding:
 // - Browse 10013cb0..1001440f (the Load Bitmap command of pages 1, 14, 15 and 18, the 0x4c5 button
@@ -46,6 +49,11 @@ import {createNativeFrameReference} from './native-frame-reference.js';
 //   image-rectangle reset 10009c90 and the press activation 10009de0. Its frames are Petz5Filmstrip
 //   objects with the Editor's own tables 1f130/1f10c, one per bitmap file.
 // - XDrawPort::XFrameRect 43ed40 (the page-15 frame around a Sprite_BMP), drawn into the 24-bit port.
+// - Import Icon (page 18): its page setup 10011bea, the preview 10012420 and its paint 100138f0, the saved icon
+//   1000d742 with XDibInfo 45ffc0 and XResizeDib 460290.
+// - Specify... (dialog 0xdd): GetRGBDialogProc 10007750 and its callers 10007925 (path) and 10008b8a (interaction).
+// Editor.env GetRGBDialogProc, the procedure of dialog 0xdd (Specify...).
+export const NATIVE_EDITOR_RGB_DIALOG=Object.freeze({address:0x10007750});
 export function createNativeEditorMedia(world){
  const nil=x=>x===null||x===0||x===undefined,fail=n=>{throw Error(`Native Editor media requires ${n}.`);};
  const captured=(fn,n,...a)=>{if(typeof fn!=='function')fail(n);const r=fn.call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;},call=(n,...a)=>captured(world[n],n,...a),use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a);
@@ -334,7 +342,7 @@ export function createNativeEditorMedia(world){
     assignStrings(vector(path,0x3ccc),vector(ptr(path,0x3cbc),0xf88));}
    else if(pageNumber===15){const interaction=castOutline(area,'interaction');if(nil(ptr(interaction,0x3cc8))){put(interaction,0x3cc8,create(interaction,1));callOutline(interaction,0x2f8,1);}
     load(actorOf(ptr(interaction,0x3cc8)));if(films(ptr(interaction,0x3cc8)).field4<2&&get(interaction,0x3cc4)===2)set(interaction,0x3cc4,1);}
-   else if(pageNumber===18){strings.assignText(record(area,0xd40,4,[0]),file);call('loadNativeEditorIconPreview10012420',area,hwnd);createNativeEditorTimer(world).invalidateControl(area,hwnd,0x55f,0);}
+   else if(pageNumber===18){strings.assignText(record(area,0xd40,4,[0]),file);loadIconPreview(area,hwnd);createNativeEditorTimer(world).invalidateControl(area,hwnd,0x55f,0);}
    call('setDlgItemTextA',hwnd,0x55e,file);
    return finish();
   }catch(e){if(native(e))free(unused.field0);throw e;}
@@ -345,5 +353,87 @@ export function createNativeEditorMedia(world){
  // __RTDynamicCast(Editor +f74, Sprite_Outline -> Sprite_Path/Sprite_Interaction): the original dereferences the result.
  function castOutline(area,kind){const p=ptr(area,0xf74);if(nil(p)||nativeEditorOutlineKind(actorOf(p).execution.field0)!==kind)fail(`a ${kind} at Editor +f74 (Browse dereferences the cast)`);return p;}
  const callOutline=(p,slot,...a)=>{const actor=actorOf(p);return createNativeEditorOutline(world).invoke(actor,actor.execution.field0,slot,...a);};
- return{browseTask,streamOutMemory,streamBackdrop,embedFile,construct,create,destroy,deleteActor,load,streamIn,streamOut,draw,frameRect,show,hide,step,reset,activate,hostUpdate,invoke,filmBounds,assignStrings,placeHandle};
+ // ---- Import Icon (page 18)
+ // 10012420(hwnd): the old preview (+d3c) through its +0(1); an icon name (+d40) that fails CheckForValidBitmap(name, 1, 0)
+ // becomes "" and the preview control 0x55f is invalidated (false); otherwise a Petz5Filmstrip with the Editor's tables loads
+ // it (LoadBMP(name, 0, 1, 1)), shows frame 0, and +de0/+de4 keep the left and top of its bounds (true).
+ function loadIconPreview(area,hwnd){return automatic(area,0x10,(h,frame)=>{const old=ptr(area,0xd3c);if(!nil(old)){deleteFilm(old);put(area,0xd3c,null);}
+  const name=ptr(area,0xd40);if(bytes(name)[0]===0)return 1;
+  if(check(area,name,1,0)!==0){strings.assignText(record(area,0xd40,4,[0]),call('getNativeEditorModuleStaticBytes',area.field0.module,0x24f50,1));createNativeEditorTimer(world).invalidateControl(area,hwnd,0x55f,0);return 0;}
+  const strip=newFilm(area.field0.module);put(area,0xd3c,strip);use('loadNativeEditorBitmap4361b0',(...a)=>film().load(...a),strip,ptr(area,0xd40),0,1,1);heap(strip).bytes(strip,0x112,2).fill(0);
+  const b=filmBounds(ptr(area,0xd3c),rect(frame,0,16));set(area,0xde0,b.field0);set(area,0xde4,b.field4);return 1;});}
+ // The page-18 arm of the page setup 10011780 (10011bea): 10012420(hwnd), then a non-empty icon name in control 0x55e.
+ function initializeIconPage(area,hwnd){loadIconPreview(area,hwnd);const name=ptr(area,0xd40);if(bytes(name)[0]!==0)call('setDlgItemTextA',hwnd,0x55e,name);}
+ // The preview branch of the dialog's WM_PAINT (100138f0..10013cad), in its 0xc0 frame: the clamped current frame of +d3c;
+ // the preview control 0x55f is filled with 0xe7 in the Editor's draw port (+f24, hi-colour for a deep bitmap); on page 18 the
+ // icon is drawn scaled into the whole control (DrawBitmapScaled, -1, 1) -- its bounds, cut to 32x32 when larger, are centred
+ // and unused; then the port is copied to the control (BitBlt SRCCOPY) and the paint ends. Pages 5 and 6 are not set up.
+ function paintPreview(area,hwnd,raw,paintStruct){const h=heap(area),f=(o,n=16)=>rect(raw,o,n),ps=paintStruct??fail('the PAINTSTRUCT BeginPaint filled (+78)'),strip=ptr(area,0xd3c),port=ptr(area,0xf24);
+  const client=f(0x40),point=f(0x58,8);point.field0=0;point.field4=0;
+  call('getClientRect',call('getDlgItem',hwnd,0x55f),h.bytes(raw,0x40,16));
+  let index=view(strip,0x112,2).getInt16(0,true),low=false;const count=createNativeEditorTimer(world).frameCount(strip);if(index>=count)index=(count-1)|0;if(((index<<16)>>16)<0){index=0;low=true;}set(raw,0x14,index);
+  const b=createNativeFilmstripFrames(world).rectangle(strip,f(4),index),fill=f(0x20);fill.field0=0;fill.field4=0;fill.field8=(client.field8-client.field0)|0;fill.fieldc=(client.fieldc-client.field4)|0;
+  const deep=createNativeEditorBitmap(world).depth(strip,0)>8;createNativeEditorAreaExit(world).enableHiColor(port,deep?1:0);invokeNativeFramePublicationVirtual(world,port,record(port,0,4,[0]).field0,0x18,fill,0xe7);
+  if(get(area,0xdd4)!==18)fail('the Editor preview of pages 5 and 6 (100138f0 at 10013aaa; their page setup is not ported)');
+  if(((b.field8-b.field0)|0)>0x20||((b.fieldc-b.field4)|0)>0x20){b.field0=0;b.field4=0;b.field8=0x20;b.fieldc=0x20;}
+  const half=x=>((x-(x>>31))|0)>>1,dx=(half((fill.field0+fill.field8)|0)-half((b.field0+b.field8)|0))|0,dy=(half((fill.field4+fill.fieldc)|0)-half((b.field4+b.fieldc)|0))|0; //10017b20, 100185a0
+  b.field0=(b.field0+dx)|0;b.field8=(b.field8+dx)|0;b.field4=(b.field4+dy)|0;b.fieldc=(b.fieldc+dy)|0;void low;
+  use('drawNativeEditorIconScaled436820',(...a)=>createNativePictureFrameBitmap(world).scaled(...a),strip,record(port,0,0xac,[0,0x94]),fill,-1,1);
+  const window=f(0x68);call('getWindowRect',call('getDlgItem',ptr(area,0xf60),0x55f),h.bytes(raw,0x68,16));call('screenToClient',ptr(area,0xf60),h.bytes(raw,0x58,8));
+  const hdc=h.readPointer(ps,0),dc=call('createCompatibleDC',hdc),old=call('selectObject',dc,h.readPointer(port,createNativeEditorBitmap(world).depth(strip,0)>8?0xa0:0x9c));
+  call('bitBlt',hdc,(window.field0+point.field0)|0,(window.field4+point.field4)|0,client.field8,client.fieldc,dc,0,0,0xcc0020);call('selectObject',dc,old);call('deleteDC',dc);
+  const palette=h.readPointer(raw,0x1c);if(!nil(palette))call('selectPalette',hdc,palette,0);call('endPaint',ptr(area,0xf60),ps);}
+ // XDibInfo 45ffc0(memory, header): the first 40 bytes; outside a 12-byte header a zero image size is
+ // ((bits*width+31)/32)*height*4 and a zero colour count follows the bit count (1:2, 4:16, 8:256).
+ function dibInfo(memory,out){if(nil(memory))return 0;const p=bytes(rawMemory.lock(memory,0,0));out.set(p.subarray(0,40));const d=new DataView(out.buffer,out.byteOffset,40);
+  if(d.getUint32(0,true)!==12){if(d.getUint32(20,true)===0){const n=(Math.imul(d.getUint16(14,true),d.getInt32(4,true))+31)|0;d.setUint32(20,Math.imul(Math.imul(((n+((n>>31)&31))|0)>>5,d.getInt32(8,true)),4)>>>0,true);}
+   if(d.getUint32(32,true)===0){const bits=d.getUint16(14,true);d.setUint32(32,bits===1?2:bits===4?16:bits===8?256:0,true);}}
+  rawMemory.unlock(memory);return 1;}
+ const paletteBytes=d=>{const size=d.getUint32(0,true);let n;if(size!==12&&d.getUint32(32,true)!==0)n=d.getUint16(32,true);else{const bits=d.getUint16(size===12?10:14,true);n=bits===1?2:bits===4?16:bits===8?256:0;}return (size===12?n*3:n*4)&0xffff;};
+ // XResizeDib 460290(memory, rect): nearest-sample resize to the rect's size (source column x*srcW/dstW, row y*srcH/dstH),
+ // 1 to 4 bytes per pixel copied by bit count (others copy nothing), row padding left as allocated; the memory is
+ // reallocated (XAllocate) to the header, palette and pixels; the copied header has the new width and height but keeps its
+ // old image size.
+ function resizeDib(memory,r){const p=bytes(rawMemory.lock(memory,0,0)),d=new DataView(p.buffer,p.byteOffset,p.length),srcW=d.getInt32(4,true),srcH=d.getInt32(8,true),dstW=(r.field8-r.field0)|0,dstH=(r.fieldc-r.field4)|0;
+  const header=p.slice(0,40),hd=new DataView(header.buffer),bits=d.getUint16(14,true),bpp=bits>>3,srcStride=(Math.imul(bpp,srcW)+3)&~3,dstStride=(Math.imul(bpp,dstW)+3)&~3,dstSize=Math.imul(dstStride,dstH);hd.setInt32(8,dstH,true);hd.setInt32(4,dstW,true);
+  const headerSize=(paletteBytes(d)+d.getUint32(0,true))>>>0,pixels=allocate(dstSize),out=bytes(pixels),width=bits===8?1:bits===16?2:bits===24?3:bits===32?4:0;let at=0;const pad=(dstStride-Math.imul(bpp,dstW))|0;
+  const div=(a,b)=>{if(b===0)fail('nonzero native IDIV divisor');return Math.trunc(a/b);};
+  for(let y=0,yacc=0;y<dstH;y++,yacc=(yacc+srcH)|0){const row=Math.imul(div(yacc,dstH),srcStride)+headerSize;for(let x=0,xacc=0;x<dstW;x++,xacc=(xacc+srcW)|0){const s=row+Math.imul(div(xacc,dstW),bpp);for(let k=0;k<width;k++)out[at++]=p[s+k];}at+=pad;}
+  const copy=allocate(headerSize),cb=bytes(copy);cb.set(p.subarray(0,headerSize));rawMemory.unlock(memory);
+  rawMemory.allocate(memory,(headerSize+dstSize)|0,0);const q=bytes(rawMemory.lock(memory,0,0)),size=hd.getUint32(0,true);q.set(header.subarray(0,size));
+  const pal=paletteBytes(new DataView(cb.buffer,cb.byteOffset,cb.length));q.set(cb.subarray(size,size+pal),size);q.set(out.subarray(0,dstSize),headerSize);free(copy);free(pixels);rawMemory.unlock(memory);}
+ // The saved file's icon (1000d742, after the header's 1): CheckForValidBitmap(icon, 1, 1), XOpenDIB(icon, 0, 0), XDibInfo;
+ // wider or taller than 32 is XResizeDib to (0, 0, 32, 32); then XMemory::StreamOut and the DIB's deleting destructor.
+ function streamIcon(area,out,icon){return automatic(area,0x40,(h,frame)=>{check(area,icon,1,1);
+  const memory=use('openNativeEditorIconDib45fce0',(p,l,t)=>createNativeAdoptionThumbnailBitmap(world).load(p,l,t),icon,null,0);
+  const info=h.bytes(frame,0x18,40);dibInfo(memory,info);const d=new DataView(info.buffer,info.byteOffset,40);
+  if(d.getInt32(4,true)>0x20||d.getInt32(8,true)>0x20){const r=rect(frame,0,16);r.field0=0;r.field4=0;r.field8=0x20;r.fieldc=0x20;resizeDib(memory,r);}
+  streamOutMemory(memory,out);if(!nil(memory)){memoryDestruction.destroy(memory);free(memory);}});}
+ // ---- Specify... (dialog 0xdd, GetRGBDialogProc 10007750)
+ // CXRGBColor(int) 490da0: a negative value is 0xRRGGBB in its low three bytes; 0..255 is that palette entry (RGBQUAD
+ // 662cd8: red +2, green +1, blue +0); larger values leave the colour uninitialized (an explicit boundary here).
+ function rgbOf(n){n|=0;if(n<0)return[(n>>16)&255,(n>>8)&255,n&255];if(n<256){const p=bytes(world.global662cd8??call('getNativeBitmapDibPalette'));return[p[n*4+2],p[n*4+1],p[n*4]];}fail('a CXRGBColor value below 256 (490da0 leaves larger ones uninitialized)');}
+ // operator int 490df0: 0x80000000 | r<<16 | g<<8 | b.
+ const rgbValue=(r,g,b)=>(0x80000000|(r<<16)|(g<<8)|b)|0;
+ const rgbStatic=()=>call('getNativeEditorModuleStaticBytes',global('global66a820').field0.module,0x24ebc,4);
+ const setInt=(hwnd,id,value)=>world.setDlgItemInt!==undefined?call('setDlgItemInt',hwnd,id,value,1):call('setDlgItemTextA',hwnd,id,ansi(String(value|0))); //SetDlgItemInt(signed)
+ // 10007750(hwnd, message, wParam, lParam): WM_INITDIALOG keeps lParam in 10024ebc and shows its red (0x516), green (0x514)
+ // and blue (0x515); IDOK reads them (GetDlgItemInt, signed, each 0..255, otherwise MessageBeep(-1) and the dialog stays) and
+ // ends with the colour value; IDCANCEL ends with the kept value. It always returns 0.
+ function rgbProcedure(hwnd,message,wParam,lParam){
+  if((message>>>0)===0x110){const s=rgbStatic();new DataView(s.buffer,s.byteOffset,4).setInt32(0,lParam|0,true);const [r,g,b]=rgbOf(lParam);setInt(hwnd,0x516,r);setInt(hwnd,0x514,g);setInt(hwnd,0x515,b);return 0;}
+  if((message>>>0)!==0x111)return 0;
+  if((wParam>>>0)===1){const ok=new Uint8Array(4),read=id=>{const v=call('getDlgItemInt',hwnd,id,ok,1);return new DataView(ok.buffer).getInt32(0,true)!==0&&v>=0&&v<=255?v:null;};
+   const r=read(0x516);if(r===null){call('messageBeep',-1);return 0;}const g=read(0x514);if(g===null){call('messageBeep',-1);return 0;}const b=read(0x515);if(b===null){call('messageBeep',-1);return 0;}
+   call('endDialog',hwnd,rgbValue(r,g,b));return 0;}
+  if((wParam>>>0)===2){const s=rgbStatic();call('endDialog',hwnd,new DataView(s.buffer,s.byteOffset,4).getInt32(0,true));}
+  return 0;}
+ // Path 10007925 (+3ce4) and interaction 10008b8a (+3cd8, then its Sprite_BMP's +4c(1)): unless s_EditorDialogBoxActive
+ // (10024f20) is set, set it, DialogBoxParamA(Shell+518, 0xdd, Editor+f60, 10007750, the current value), store the result
+ // and clear it.
+ function* chooseColorTask(outline,kind){const flag=call('getNativeEditorModuleStaticBytes',outline.field0?.module??actorOf(outline).execution.field0.module,0x24f20,1);if(flag[0])return;flag[0]=1;
+  const field=kind==='path'?0x3ce4:0x3cd8,editor=ptr(outline,0x3cbc);let result;
+  try{result=yield Object.freeze({kind:'dialog',module:shell().field518,id:0xdd,parent:ptr(editor,0xf60),procedure:NATIVE_EDITOR_RGB_DIALOG,param:get(outline,field)});}finally{flag[0]=0;}
+  set(outline,field,result|0);flag[0]=0;if(kind==='interaction'&&!nil(ptr(outline,0x3cc8)))v(ptr(outline,0x3cc8),0x4c,1);}
+ return{browseTask,streamOutMemory,streamBackdrop,embedFile,construct,create,destroy,deleteActor,load,streamIn,streamOut,draw,frameRect,show,hide,step,reset,activate,hostUpdate,invoke,filmBounds,assignStrings,placeHandle,loadIconPreview,initializeIconPage,paintPreview,dibInfo,resizeDib,streamIcon,rgbProcedure,chooseColorTask};
 }

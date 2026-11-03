@@ -24,3 +24,4 @@ test('Kitchen cabinets (EXE Sprite_Cabn 5ba224 and the module root 61c0) answer 
  const f=fixture();f.raw[0x3c60]=1;f.raw[0x3c62]=1;
  for(const table of[NATIVE_KITCHEN_CABINET_TABLES.root,nativeKitchenCabinetTables({container:'Area/Kitchen.env',sha256:'809e31bd1088d43b273eb05dd6be84c4f171544735530b17c5867d728ba0b6e2'}).root]){assert.equal(supportsNativeGoalTargetClassQuery(table,0x1e4),true);assert.equal(f.api.invoke(f.actor,table,0x1e4),0);assert.equal(f.api.invoke(f.actor,table,0x240),0);}
 });
+test('a MouseSprite (EXE 5b7124) answers both class slots with 4b2670 false',()=>{const f=fixture(),table={address:0x5b7124};for(const slot of[0x240,0x1e4]){assert.equal(supportsNativeGoalTargetClassQuery(table,slot),true);assert.equal(f.api.invoke(f.actor,table,slot),0);}});

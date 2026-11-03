@@ -2,6 +2,8 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeAdoptionBackgroundConstruction} from '../web/native-adoption-background-construction.js';
 import {createNativeAlpoDestruction} from '../web/native-alpo-destruction.js';
+import {createNativeHeapRecordViews,nativeActorRetainedView} from '../web/native-actor-storage.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../web/native-reference-link.js';
 const module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'};
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1})},raw=world.allocateNativePetConstruction(0x3c84),actor=createNativeAdoptionBackgroundConstruction(world).construct(raw,module),freed=[];const free=world.freeNativePetConstruction;world.freeNativePetConstruction=p=>{freed.push(p);free(p);};return{heap,world,actor,freed,api:createNativeAlpoDestruction(world)};}
 test('fresh Alpo base releases owned vectors, poses and regions without deleting derived receiver or virtual head',()=>{
@@ -87,3 +89,12 @@ test('Alpo boundary override retains captured table and only clears ownership af
  test('unregister compares actual native addresses when registry published raw before typed construction',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,global66a810:{field4c:null,field50:0}},raw=world.allocateNativePetConstruction(0x3c84),registry=world.allocateNativePetConstruction(12);heap.writePointer(registry,0,raw);const actor=createNativeAdoptionBackgroundConstruction(world).construct(raw,module),other=world.allocateNativePetConstruction(4);heap.writePointer(registry,4,other);heap.writePointer(registry,8,raw);world.global66a810.field4c=registry;world.global66a810.field50=3;assert.notEqual(heap.readPointer(registry,0),actor);assert.equal(heap.token(raw),heap.token(actor));createNativeAlpoDestruction(world).unregister(actor);assert.equal(world.global66a810.field50,1);assert.equal(heap.readPointer(registry,0),other);world.freeNativePetConstruction(actor);assert.equal(heap.readPointer(registry,0),other,'live registry contains no retired actor pointer');
  });
+// A pose's retained list (+3168): its published row vector's row 0 reads back as the raw
+// allocation. Row destruction keeps every ring write in the bytes.
+test('pose list rows are destroyed through the canonical row, never as plain properties of the raw vector',()=>{
+ const f=fixture(),s=f.actor.execution,list=nativeActorRetainedView(s.field3168);if(list.field0!==null&&list.field0!==0)f.world.freeNativePetConstruction(list.field0);
+ const rows=f.world.allocateNativePetConstruction(32);list.field0=rows;list.field4=2;list.field8=2;
+ const v=createNativeHeapRecordViews(f.heap,rows);for(let o=0;o<32;o+=4)v.pointers.add(o);constructNativeSpriteReference(v.record(0,16));const second=constructNativeSpriteReference(v.record(16,16)),target=constructNativeSpriteReference({});createNativeReferenceLink(f.world).link(second,target);
+ f.api.destroy(f.actor);assert.ok(f.freed.includes(rows));
+ for(const name of ['field4','field8'])assert.equal(Object.getOwnPropertyDescriptor(rows,name)?.value,undefined,name);assert.equal(target.field4,target);assert.equal(target.field8,target);
+});

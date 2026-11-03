@@ -1,7 +1,7 @@
 import {nativeRuntimeMemoryFor,nativeRuntimePointerSlots} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
-import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE,NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE} from './native-reference-link.js';
+import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE,NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,nativeReferenceRow} from './native-reference-link.js';
 
 //4b9970..4b9b55: borrowed scene snapshot -> owning16-byte SpriteReference rows.
 //4b9460 constructs rows;4b9b60 destroys/frees an old buffer;4b9ba0 grows it.
@@ -15,20 +15,7 @@ export function createNativeSocialCandidateQuery(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const value=world[name].call(world,...args);if(value?.then)fail(`synchronous ${name}`);return value;};
  const heapFor=value=>nativeRuntimeMemoryFor(value)??fail('shared heap storage');
  const links=createNativeReferenceLink(world),sceneQuery=createNativeSceneCandidateQuery(world);
- const cache=new WeakMap();
- function refAt(raw,index){
-  const heap=heapFor(raw),owner=heap.owner(raw),offset=heap.bytes(raw).byteOffset-owner.byteOffset+Math.imul(index,16);
-  let views=cache.get(owner);if(!views){views=createNativeHeapRecordViews(heap,owner);cache.set(owner,views);}
-  for(const at of [0,4,8,12])views.pointers.add(offset+at);
-  const projected=views.record(offset,16),reference=heap.resolvePointer(heap.token(projected));
-  // Publishing vector.field0 may have already made the raw allocation the
-  // canonical pointer at offset0. Intrusive links must read/write that same
-  // object through bytes, rather than attach detached JS fields to it.
-  if(reference instanceof Uint8Array&&reference!==projected)for(const at of [0,4,8,12])if(Object.getOwnPropertyDescriptor(reference,`field${at.toString(16)}`)?.configurable!==false)Object.defineProperty(reference,`field${at.toString(16)}`,{
-   configurable:true,enumerable:true,get:()=>heap.readPointer(owner,offset+at),set:value=>heap.writePointer(owner,offset+at,value),
-  });
-  return reference;
- }
+ function refAt(raw,index){heapFor(raw);return nativeReferenceRow(raw,index);}
  function allocate(size){
   const raw=call('allocateNativePetConstruction',Math.max(size>>>0,1));
   if(nil(raw)){const state=call('getRawMemoryErrorState');state.parameter=String(size|0);state.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native social candidate allocation failed.'),{nativeCode:state.code,parameter:state.parameter});}

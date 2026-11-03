@@ -410,3 +410,14 @@ export function isNativeAlpoSpriteTable(table){
   }
   return verdict;
 }
+// The 71 AlpoSprite classes whose +274 is not AlpoSprite::SetUsed 4a88f0 (the other 541 keep it;
+// tests/test_native_pet_bump_nearby_toys.py audits the list): 14 EXE classes, then module table RVAs.
+const OWN_SET_USED_EXE=new Set([0x5ac7a8,0x5acb30,0x5acea8,0x5ad220,0x5ae078,0x5ae7b0,0x5af280,0x5afcc8,0x5b073c,0x5b1218,0x5b15e8,0x5b2768,0x5b2ae8,0x5ba5c8]);
+const OWN_SET_USED={"Toyz/Beetle.toy":[0x248c],"Toyz/Blue Balloon.toy":[0x2490],"Toyz/Blue Butterfly.toy":[0x248c],"Toyz/Blue Dog Brush.toy":[0x249c],"Toyz/Blue Dog Food Bowl.toy":[0x24b4],"Toyz/Blue Feather.toy":[0x248c],"Toyz/Brown Message Bottle.toy":[0x249c],"Toyz/Brown Water Bowl.toy":[0x24b4],"Toyz/Carnation Seeds.toy":[0x355c],"Toyz/Carrot Seeds.toy":[0x35b8],"Toyz/Catnip Plant.toy":[0x24b4],"Toyz/Catz Plush.toy":[0x5568],"Toyz/Chewy Sneaker.toy":[0x249c],"Toyz/Clear Message Bottle.toy":[0x249c],"Toyz/Confetti Ball.toy":[0x34f0],"Toyz/Daisy Seeds.toy":[0x355c],"Toyz/Dogz Plush.toy":[0x4548],"Toyz/Enchanted Box.toy":[0x65a8],"Toyz/Flowers.toy":[0x5580,0x5980],"Toyz/Gray Dog Food Bowl.toy":[0x24b4],"Toyz/Green Balloon.toy":[0x24a0],"Toyz/Green Cat Food Bowl.toy":[0x24b4],"Toyz/Green Message Bottle.toy":[0x249c],"Toyz/Haunted Box.toy":[0x696c],"Toyz/Hearts Mug.toy":[0x24c0],"Toyz/Hermit Crab.toy":[0x249c],"Toyz/Leprechaun.toy":[0x249c],"Toyz/Mosquito.toy":[0x248c],"Toyz/Music Box.toy":[0x6598],"Toyz/Paint Can.toy":[0x356c,0x38cc],"Toyz/Parrot Plush.toy":[0x4548],"Toyz/Plate of Leftovers.toy":[0x24b4],"Toyz/Purple Feather.toy":[0x248c],"Toyz/Red Balloon.toy":[0x24a0],"Toyz/Red Boomerang.toy":[0x34c0],"Toyz/Red Butterfly.toy":[0x248c],"Toyz/Red Cat Food Bowl.toy":[0x24b4],"Toyz/Red Feather.toy":[0x248c],"Toyz/Rose Seeds.toy":[0x355c],"Toyz/Scarecrow Ragdoll.toy":[0x350c],"Toyz/Snake Basket.toy":[0x24ac],"Toyz/Sponge.toy":[0x249c],"Toyz/Stars Mug.toy":[0x24c0],"Toyz/Striped Mug.toy":[0x24c0],"Toyz/Surprise.toy":[0x4598,0x5038],"Toyz/Towel.toy":[0x34bc],"Toyz/Treasure Chest.toy":[0x3500],"Toyz/Tulip Seeds.toy":[0x355c],"Toyz/Unicorn.toy":[0x350c],"Toyz/Violet Seeds.toy":[0x355c],"Toyz/White Water Bowl.toy":[0x24b4],"Toyz/Wood Cat Brush.toy":[0x249c],"Toyz/Wool Chew Doll.toy":[0x249c],"Toyz/Yellow Cat Dancer.toy":[0x354c]};
+const sharedSetUsed=new WeakMap();
+export function isNativeAlpoSharedSetUsedTable(table){
+  if(!isNativeAlpoSpriteTable(table))return false;
+  let verdict=sharedSetUsed.get(table);
+  if(verdict===undefined){verdict=table.module===undefined?!OWN_SET_USED_EXE.has(table.address):!(OWN_SET_USED[table.module.container]??[]).includes(table.rva);sharedSetUsed.set(table,verdict);}
+  return verdict;
+}

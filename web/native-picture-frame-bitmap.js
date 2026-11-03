@@ -1,3 +1,4 @@
+import {isNativeEditorIconsDrawingTable} from './native-editor-area-construction.js';
 import {isNativeEditorDrawPortTable} from './native-editor-area-construction.js';
 import {invokeNativeFramePublicationVirtual} from './native-surface-virtuals.js';
 import {createNativeTextureDib} from './native-texture-dib.js';
@@ -18,7 +19,8 @@ export function createNativePictureFrameBitmap(world){
  function virtual(receiver,table,slot,...args){
   if(world.invokeNativePictureFrameSurfaceVirtual!==undefined)return call('invokeNativePictureFrameSurfaceVirtual',receiver,table,slot,...args);
   if(isNativeEditorDrawPortTable(table)||table?.address===0x5aa34c){const h=nativeRuntimeMemoryFor(receiver),v=createNativeHeapRecordViews(h,receiver).record(0,0xac);if(slot===0xc||slot===0x18)return invokeNativeFramePublicationVirtual(world,receiver,table,slot,...args);if(slot===0x10)return v.field1c;if(slot===0x1c)return v.field8;if(slot===0x14){args[0].field0=v.fieldc;args[0].field4=v.field10;return args[0];}if(slot===4)return h.readPointer(receiver,0x94);if(slot===8)return;}
-  const owner=owners.get(receiver);if(owner&&table===NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE){if(slot===0xc)return createNativeFilmstripFrames(world).rectangle(owner,args[0],0);if(slot===0x18)return fill(receiver,...args);if(owner.fieldc===2){if(slot===0x10)return Math.imul(owner.field11c.field4,owner.field11c.field8)>>>3;if(slot===0x14){args[0].field0=0;args[0].field4=0;return args[0];}if(slot===4)return owner.field11c.fieldc;if(slot===8)return;if(slot===0x1c)return owner.field11c.field8;}}
+  const owner=owners.get(receiver);if(owner&&(table===NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE||(isNativeEditorIconsDrawingTable(table)&&(slot===4||slot===8||slot===0xc)))){ //the Editor subclass 1f10c thunks +4/+8/+c to these bodies
+  if(slot===0xc)return createNativeFilmstripFrames(world).rectangle(owner,args[0],0);if(slot===0x18)return fill(receiver,...args);if(owner.fieldc===2){if(slot===0x10)return Math.imul(owner.field11c.field4,owner.field11c.field8)>>>3;if(slot===0x14){args[0].field0=0;args[0].field4=0;return args[0];}if(slot===4)return owner.field11c.fieldc;if(slot===8)return;if(slot===0x1c)return owner.field11c.field8;}}
   return call('invokeUnknownNativePictureFrameSurfaceVirtual',receiver,table,slot,...args);
  }
  function scratch(actor,size){const heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativePictureFrameBitmapStackBytes',actor,size);if(!(bytes instanceof Uint8Array)||bytes.length!==size)throw Error('Native PictureFrame bitmap requires exact automatic bytes.');const raw=heap.registerStackStorage(bytes);return{heap,raw,views:createNativeHeapRecordViews(heap,raw)};}

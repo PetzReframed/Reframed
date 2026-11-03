@@ -8,7 +8,7 @@ a port addition) gets the same level with that frame and the same byte transform
 table filter. Real input on the production page, isolated storage, both saved test cats:
 Cheat Options Love, Make pregnant and Finish current pregnancy; the game takes the mother to
 the Nursery and shows the Certificate of Birth (dialog 188); the fade runs on behind it, as in
-the original (its modal loop still dispatches WM_TIMER). At the first dark level the check stops
+the original (its modal loop still dispatches WM_TIMER). At the first dark level in the Nursery the check stops
 the game timer and samples the still picture (the certificate, if up, hidden for the samples only):
 - the level the game last applied (global 6443bc) is below full brightness;
 - each button pixel is its full-brightness colour (sampled in the Family Room before the
@@ -90,14 +90,14 @@ def run(browser, origin, runtime):
         certificate = page.locator('[role=dialog][data-native-dialog-id="188"]')
         # The Nursery fade keeps running while the certificate is up, as in the original (its DialogBox
         # modal loop still dispatches WM_TIMER and 4129f0 runs outside 402f30), so the check stops the
-        # game timer at the first dark level, samples the still picture (the certificate hidden if it
+        # game timer at the first dark level in the Nursery, samples the still picture (the certificate hidden if it
         # is already up) and starts the timer again.
         HIDE = "v=>{const d=document.querySelector('[role=dialog][data-native-dialog-id=\"188\"]');if(d)d.style.visibility=v;}"
         samples = []; until = time.monotonic() + 900
         while time.monotonic() < until:
             if errors: raise RuntimeError('\n'.join(errors))
             first = nat(LEVEL)
-            if first['game'] not in (8, -1) and not page.evaluate(BUTTON)['hidden']: native(page, 'R=>R.stop()'); break
+            if first['game'] not in (8, -1) and not page.evaluate(BUTTON)['hidden'] and native(page, AREA) == 'Nursery': native(page, 'R=>R.stop()'); break
             page.wait_for_timeout(20)
         else:
             raise AssertionError('no dark level during the Nursery fade')
@@ -125,13 +125,16 @@ def run(browser, origin, runtime):
         certificate.locator('[data-native-control-id="1"]').click(); certificate.wait_for(state='detached', timeout=60000)
         wait_native('async R=>{const {nativeSurfaceBrightnessIndex}=await import("/native-surface-brightness.js"),w=R.owners.world;return nativeSurfaceBrightnessIndex(w.global6443bc|0)===8&&w.nativeCaseSearch.level()===8;}', timeout=300)
         page.wait_for_timeout(1000)
-        after = page.evaluate(BUTTON); assert after['filter'] == 'none' and not after['hidden'] and after['rect'] == now['rect'], after
-        lit, case = pixels(after['rect']), pixels(patch)
-        back = [k for k in lit if (k[0] - shift[0], k[1] - shift[1]) in bright]
-        assert len(back) >= 300 and all(lit[k] == bright[(k[0] - shift[0], k[1] - shift[1])] for k in back), 'the button is bright again'
-        gk = [k for k in game if k in case]
-        goff = [k for k in gk if max(abs(a - table[b]) for a, b in zip(game[k], case[k])) > 1]
-        assert len(gk) >= 100 and not goff, ('the Case beside the button was shaded by the same transform', len(gk), [(game[k], case[k]) for k in goff[:5]])
+        after = page.evaluate(BUTTON); assert after['filter'] == 'none' and not after['hidden'], after
+        # The Case may still have been settling into the Nursery at the dark sample (the world ran on
+        # behind the certificate), so the bright samples are matched by their offset from the button.
+        a = after['rect']; move = (int(a[0]) - int(r[0]), int(a[1]) - int(r[1])); ashift = (shift[0] + move[0], shift[1] + move[1])
+        lit, case = pixels(a), pixels([patch[0] + move[0], patch[1] + move[1], patch[2] + move[0], patch[3] + move[1]])
+        back = [k for k in lit if (k[0] - ashift[0], k[1] - ashift[1]) in bright]
+        assert len(back) >= 300 and all(lit[k] == bright[(k[0] - ashift[0], k[1] - ashift[1])] for k in back), 'the button is bright again'
+        gk = [k for k in game if (k[0] + move[0], k[1] + move[1]) in case]
+        goff = [k for k in gk if max(abs(x - table[y]) for x, y in zip(game[k], case[(k[0] + move[0], k[1] + move[1])])) > 1]
+        assert len(gk) >= 100 and not goff, ('the Case beside the button was shaded by the same transform', len(gk), [(game[k], case[(k[0] + move[0], k[1] + move[1])]) for k in goff[:5]])
         page.screenshot(path=str(OUT / f'shade-after-{runtime}.png'))
         result['after'] = {'gamePixels': len(gk), 'filter': after['filter']}
         print(json.dumps({'stage': 'after', 'runtime': runtime, **result['after']}), flush=True)

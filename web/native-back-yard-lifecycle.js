@@ -24,6 +24,7 @@ import {createNativeDownloadLoading} from './native-download-loading.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeFamilyRoomToyInitialization} from './native-family-room-toy-initialization.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 // Back Yard.env Area_BackYard: RunUpdate +8 10001b00..1000270e, RealFillOnce +1c
@@ -102,7 +103,7 @@ export function createNativeBackYardLifecycle(world){
   // DLLNew(2, Flowers.toy, 1) (100025c8..100025dd) cast to ToySprite.
   const loaded=world.loadNativeBackYardToy===undefined?createNativeDownloadLoading(world,h).load(2,cstring('\\Resource\\Toyz\\Flowers.toy'),1):call('loadNativeBackYardToy',2,cstring('\\Resource\\Toyz\\Flowers.toy'),1);
   if(nil(loaded))return;
-  const toy=call('castNativeHostToyDownload',loaded,'XDownload','ToySprite');if(nil(toy))return;
+  const captured=loaded?.execution?.field0??loaded?.field0,toy=world.castNativeHostToyDownload===undefined&&nativeFamilyRoomToyKind(captured)?loaded:call('castNativeHostToyDownload',loaded,'XDownload','ToySprite');if(nil(toy))return; //a known toy class (the butterfly) casts to itself
   const s=shell();let x,y;
   if(odd(rand())!==0){x=odd(rand())!==0?(shell().field2b4+10)|0:-10;y=rand()%s.field2b8;}
   else{x=rand()%s.field2b4;y=odd(rand())!==0?(shell().field2b8+10)|0:-10;}

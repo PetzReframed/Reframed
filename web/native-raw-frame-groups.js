@@ -38,11 +38,16 @@ export function createNativeRawFrameGroups(world) {
     links.set(group,row);
     return row;
   }
+  // A world function is bound once per function, not on every lookup.
+  const bound = new WeakMap();
   const scoped = new Proxy(world, { get(target,key) {
     if (key === 'allocateRawMemory') return allocateMemory;
     if (key === 'freeRawMemory') return freeMemory;
     const value = Reflect.get(target,key,target);
-    return typeof value === 'function' ? value.bind(target) : value;
+    if (typeof value !== 'function') return value;
+    let result = bound.get(value);
+    if (result === undefined) bound.set(value, result = value.bind(target));
+    return result;
   } });
   const raw = createNativeRawMemory(scoped);
   function allocateMemory(group,size,flags) {
@@ -243,13 +248,26 @@ export function createNativeRawFrameHost(world) {
       if(!cached.has(key))cached.set(key,nativeRawFrameGroupPointer(groupHeader,offset,node.field150));
       return cached.get(key);
     },
-    modifyRawBallzData(actor,node,group){return createNativeRawFrameModification(actor,scoped).modify(node,group);},
-    acquireRawFrame(actor,node,frame){return createNativeRawFrameCache(actor,scoped).acquire(node,frame);},
-    releaseRawFrame(actor,node,frame){return createNativeRawFrameRelease(actor,scoped).release(node,frame);},
+    modifyRawBallzData(actor,node,group){return stage(actor,createNativeRawFrameModification).modify(node,group);},
+    acquireRawFrame(actor,node,frame){return stage(actor,createNativeRawFrameCache).acquire(node,frame);},
+    releaseRawFrame(actor,node,frame){return stage(actor,createNativeRawFrameRelease).release(node,frame);},
   };
+  // The modification, cache and release factories only define closures over
+  // (actor,scoped), so one instance per actor and factory serves every call;
+  // a world function is bound once per function, not on every lookup.
+  const instances=new WeakMap(),bound=new WeakMap();
+  function stage(actor,create){
+    if(actor===null||(typeof actor!=='object'&&typeof actor!=='function'))return create(actor,scoped);
+    let made=instances.get(actor);
+    if(made===undefined)instances.set(actor,made=new Map());
+    let instance=made.get(create);
+    if(instance===undefined)made.set(create,instance=create(actor,scoped));
+    return instance;
+  }
   const scoped=new Proxy(world,{get(target,key){
     if(Object.hasOwn(hostServices,key))return hostServices[key];
-    const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;
+    const value=Reflect.get(target,key,target);if(typeof value!=='function')return value;
+    let result=bound.get(value);if(result===undefined)bound.set(value,result=value.bind(target));return result;
   }});
   const nonActor=new Set(['allocateRawMemory','freeRawMemory','destroyRawMemory']);
   return {hostServices,groups,

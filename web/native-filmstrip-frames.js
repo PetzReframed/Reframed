@@ -47,21 +47,38 @@ export function createNativeFilmstripFrames(world) {
       if (x !== y || x === 0) return x - y;
     }
   }
+  // Speed (port): with the port's own comparison (no
+  // compareNativeFilmstripFrameNames) a scan runs no other code and writes
+  // nothing, so the count, the vector and each entry are read once: every
+  // reload would return the value first read. A non-ASCII name still fails
+  // through the missing service at the same entry.
   function findDword(value, name) {
     const shared = strip(value).field148;
     if (name === null || name === 0) return -1;
+    if (!world.compareNativeFilmstripFrameNames) {
+      const count = shared.field88 >>> 0;
+      if (count === 0) return -1;
+      const entries = vector(shared);
+      for (let i = 0; i < count; i++) {
+        const entry = entries[i];
+        if (compare(entry.field10, name) === 0) return entry.field14;
+      }
+      return -1;
+    }
     for (let i = 0; i < (shared.field88 >>> 0); i++) {
       if (compare(vector(shared)[i].field10, name) === 0) return vector(shared)[i].field14;
     }
     return -1;
   }
   const find = (value, name) => word(findDword(value, name));
+  // The scan only reads, so the vector is read once (see findDword).
   function selected(shared, index) {
     const count = shared.field88 >>> 0;
     let next = 1;
+    const entries = vector(shared);
     // Native unsigned comparisons, even for a negative input in4354d0.
-    while (next < count && (index >>> 0) >= (vector(shared)[next].field14 >>> 0)) next++;
-    const sprite = vector(shared)[next - 1];
+    while (next < count && (index >>> 0) >= (entries[next].field14 >>> 0)) next++;
+    const sprite = entries[next - 1];
     if (!sprite) fail('reached XSprite entry');
     const valid = next !== count || (index >>> 0) < ((sprite.field14 + sprite.field1c) >>> 0);
     return { sprite, valid, relative: (index - sprite.field14) | 0 };
@@ -75,7 +92,7 @@ export function createNativeFilmstripFrames(world) {
     return [x, y, (x + data.getUint16(at + 10, true)) | 0, (y + data.getUint16(at + 8, true)) | 0];
   }
   function write(output, fields) {
-    for (let i = 0; i < 4; i++) output[`field${(i * 4).toString(16)}`] = fields[i];
+    output.field0 = fields[0]; output.field4 = fields[1]; output.field8 = fields[2]; output.fieldc = fields[3];
     return output;
   }
   function rectangleWithIndex(value, output, index, named) {

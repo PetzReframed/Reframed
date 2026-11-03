@@ -191,7 +191,10 @@ def run(browser,origin,runtime,custom=False):
    if sub is not None:
     page.locator(f'[data-native-track-popup="true"] [data-native-submenu="{sub}"]').click()
     shape['submenu']=page.evaluate("()=>[...document.querySelector('[data-native-submenu-panel=true]').children].map(e=>[e.tagName,e.innerText.trim()])")
-   if row is None:page.keyboard.press('Escape')
+   if row is None:
+    # TrackPopupMenu: Escape closes only an open submenu, so a second Escape closes the menu.
+    page.keyboard.press('Escape')
+    if sub is not None:poll("()=>document.querySelector('[data-native-submenu-panel=true]')===null");page.keyboard.press('Escape')
    elif sub is None:page.locator('[data-native-track-popup="true"] button',has_text=row).first.click()
    else:page.locator('[data-native-submenu-panel="true"] button',has_text=row).first.click()
    poll("()=>document.querySelector('[data-native-track-popup=true]')===null");wait(4)

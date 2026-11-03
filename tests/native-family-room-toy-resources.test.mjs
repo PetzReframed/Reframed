@@ -8,7 +8,7 @@ import {createNativeResourceModuleRegistry} from '../web/native-texture-resource
 const payload=loadNativeFamilyRoomToyPacket();
 test('Family Room toys original bytes share canonical module and leases across repeated provider loads',async()=>{
  const moduleRegistry=createNativeResourceModuleRegistry(),first=await create({payload,moduleRegistry});
- assert.equal(first.diagnostics().sourceBytes,47202356);assert.equal(first.diagnostics().resources,1514);
+ assert.equal(first.diagnostics().sourceBytes,47202388);assert.equal(first.diagnostics().resources,1514); //the Music Box dog BDT is 32 bytes longer as version 15
  const module=first.modules[0],h=first.hostServices.findResource(module,'CLOC_C1','SPR'),lease=first.hostServices.loadResource(module,h);
  const again=await create({payload,moduleRegistry});assert.equal(again.modules[0],module);
  assert.equal(again.hostServices.findResource(module,'CLOC_C1','SPR'),h);

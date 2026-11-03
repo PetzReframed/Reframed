@@ -59,3 +59,17 @@ import {createNativeAdoptionAreaInitialization}from'../web/native-adoption-area-
 test('Back Yard ledges delete through the shared Ledge destructor',()=>{const f=fixture(),t=nativeBackYardTables(f.module),raw=f.world.allocateNativePetConstruction(48),rect={field0:0x28,field4:0x93,field8:0x1e0,fieldc:0x98};
  const ledge=createNativeAdoptionAreaInitialization(f.world).constructLedge(raw,rect,1,1);ledge.field0=t.ledge;let freed=[];
  createNativeLedgeDestruction({...f.world,freeNativePetConstruction:p=>freed.push(p)}).invoke(ledge,t.ledge,8,1);assert.ok(freed.includes(raw)||freed.length>=1);});
+import {createNativeFamilyRoomToyConstruction}from'../web/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY}from'../web/native-family-room-toy-resource-inventory.js';
+// RunUpdate's butterfly arrival (1000248a..100026bc): DLLNew(2, Flowers.toy, 1), then the XDownload ->
+// ToySprite RTTI cast. The production page has no host cast service; the butterfly (Sprite_BFly_X1) is
+// a ToySprite, so the cast returns it, as in the Arabia, Beach and Fantasy Castle lifecycles (soak 2026-11-02).
+test('a Back Yard butterfly arrives without a host cast service',()=>{const f=fixture(),area=f.construct(),tick={value:40},shell=shellAt(f,tick);f.world.getShlGlobals=()=>shell;
+ for(const k of['flagc7c','flagc7d','flagc88','flagc94','flagca0','flagca1'])area[k]=0;area.fieldca8=0;
+ // Every ambience gate off (99), rand2(30,200), the 5% butterfly gate (0), rand2(2,3), then the edge (odd, odd, y).
+ f.world.nextRandom=()=>0; const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Flowers.toy'),toy=createNativeFamilyRoomToyConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3cbc),module,true);
+ const draws=[99,99,99,99,99,99,99,0,0,0,1,1,300];f.world.nextRandom=()=>{assert.ok(draws.length,'draw');return draws.shift()<<2;};
+ const calls=[],world={...f.world,global66a820:area,global66a810:{field4:{fieldc:area},get field10(){return this.field4.fieldc;}},resolveReferenceLinkHead:(a,o)=>a.execution[`field${o.toString(16)}`],runNativeBackYardBaseAreaUpdateTask:()=>undefined,
+  loadNativeBackYardToy:(type,path,index)=>{assert.deepEqual([type,Buffer.from(path).toString('latin1'),index],[2,String.raw`\Resource\Toyz\Flowers.toy`+'\0',1]);return toy;},invokeNativeBackYardToyVirtual:(a,t,slot,...args)=>{assert.equal(a,toy);calls.push([slot,...args.slice(1)]);}};
+ delete world.castNativeHostToyDownload;runNativeSynchronousTask(createNativeBackYardLifecycle(world).runUpdateTask(area,()=>{}));
+ assert.equal(draws.length,0);assert.deepEqual(calls,[[0x2d8,0],[0x38,1034,300]]);assert.equal(toy.execution.field3b58.fieldc,area);assert.equal(f.heap.stackDiagnostics().frames,0);});

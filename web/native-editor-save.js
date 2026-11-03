@@ -17,6 +17,7 @@ import {createNativeAreaDirectoryRefresh} from './native-area-directory-refresh.
 import {createNativeGotoMenu} from './native-goto-menu.js';
 import {createNativeEditorObjects} from './native-editor-objects.js';
 import {createNativeEditorMedia} from './native-editor-media.js';
+import {createNativeEditorSounds} from './native-editor-sounds.js';
 
 // Editor.env save10010550..10010dd6 with its two typed catches (100108b5,
 // 10010cf4), scene stream1000cd50..1000d5da, header1000d670..1000d829,
@@ -26,7 +27,7 @@ import {createNativeEditorMedia} from './native-editor-media.js';
 // strstreambuf: setbuf9ac0 keeps only a nonzero size as its growth increment
 // (the XLock pointer is ignored) and growth9810 adds max(increment,1).
 // The ofstream is the browser filesystem's explicit FILE output. The backdrop
-// bitmap row 1000d0d8 is native-editor-media.js; icon and sound-file embedding,
+// bitmap row 1000d0d8 and the icon are native-editor-media.js, the sound files 1000d452 native-editor-sounds.js;
 // non-Outline object StreamOut slots, the name dialogs209/302 and
 // Oberon::RemArea remain explicit boundaries.
 export const NATIVE_EDITOR_SIGNATURE='Playscene Editor (c) 2002 Ubi Soft Inc.';
@@ -62,7 +63,7 @@ export function createNativeEditorSave(world){
   out.write(Uint8Array.of(0,0,0,5),4);streamString(out,ansi(NATIVE_EDITOR_SIGNATURE)); //10024cbc
   out.write(bytes(area).subarray(base+4,base+5),1);streamString(out,h.readPointer(area,base));
   const author=v.record(base+0xc,4);if(bytes(author.field0)[0]===0)text.assignText(author,call('getShlGlobals').field240);streamString(out,author.field0);
-  if(!nil(icon)&&bytes(icon)[0]!==0){out.write(Uint8Array.of(1),1);call('streamNativeEditorIcon1000d742',area,out,icon);}else out.write(Uint8Array.of(0),1);
+  if(!nil(icon)&&bytes(icon)[0]!==0){out.write(Uint8Array.of(1),1);createNativeEditorMedia(world).streamIcon(area,out,icon);}else out.write(Uint8Array.of(0),1);
   streamString(out,h.readPointer(area,base+8));streamString(out,name.field0);
   if(get(area,base+0x34)===0){let id;do{id=Math.imul(call('nextRandom'),call('nextRandom'));id=Math.imul(id,call('getTickCount')>>>0);}while(id===0);new DataView(bytes(area).buffer,bytes(area).byteOffset).setInt32(base+0x34,id,true);}
   out.write(bytes(area).subarray(base+0x34,base+0x38),4);
@@ -98,7 +99,7 @@ export function createNativeEditorSave(world){
     for(let j=0;j<get(area,0xd10);j++){const p=h.readPointer(h.readPointer(area,0xd0c),j*4);for(let i=0;i<get(p,0x3cd4);i++)add(h.readPointer(h.readPointer(p,0x3cd0),i*4));}
     for(let j=0;j<get(area,0xd34);j++){const p=h.readPointer(h.readPointer(area,0xd30),j*4);for(let i=0;i<get(p,0x3cd0);i++){const s=h.readPointer(h.readPointer(p,0x3ccc),i*4);if(!contains(h,list,s))add(s);}}
     for(let i=0;i<get(area,0xc98);i++){const s=h.readPointer(h.readPointer(area,0xc94),i*4);if(!contains(h,list,s))add(s);}
-    if(list.field4>0)call('streamNativeEditorSoundFiles1000d452',area,out,list,more);
+    if(list.field4>0)use('streamNativeEditorSoundFiles1000d452',(a,o,l,m)=>createNativeEditorSounds(world).streamFiles(a,o,l,m,h.bytes(f,0x3c,0x20),streamString),area,out,list,more);
     text.assignText(more,ansi('done'));streamString(out,more.field0);
     moreLive=false;free(more);
     for(let i=0;i<list.field4;i++){const p=h.readPointer(list.field0,i*4);if(!nil(p)){call('freeNativePetConstruction',p);h.writePointer(list.field0,i*4,null);}} //10017b00

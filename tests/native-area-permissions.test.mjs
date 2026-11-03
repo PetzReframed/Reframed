@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeAreaPermissions} from '../web/native-area-permissions.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../web/native-area-construction.js';
 import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../web/native-family-room-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,area=createNativeAreaStorage(heap,alloc(0xaf4));area.field0=NATIVE_AREA_TABLES.root;area.field668=alloc(31*52);return{heap,area,api:createNativeAreaPermissions({})};}
@@ -8,3 +9,18 @@ test('actual Area rows alias full DWORD counts and modifier pointers without all
 test('captured table dispatch reloads live vector and foreign tables remain explicit',()=>{const f=fixture(),table=f.area.field0,old=f.api.invoke(f.area,table,0xb0,4);old.field4=3;f.area.field668=f.heap.hostServices.allocateNativePetConstruction(31*52);f.area.field0={address:123};assert.equal(f.api.invoke(f.area,table,0xb0,4).field4,0);assert.equal(old.field4,3);assert.throws(()=>f.api.invoke(f.area,f.area.field0,0xb0,4),/invokeUnknown/);});
 test('foreign modifier dispatch preserves receiver table and complete DWORD result',()=>{const receiver={},table={address:1};const api=createNativeAreaPermissions({invokeUnknownNativeAreaPermissionModifierVirtual:(a,t,s,arg)=>{assert.deepEqual([a,t,s,arg],[receiver,table,8,-9]);return 256;}});assert.equal(api.modifier(receiver,table,8,-9),256);});
 test('canonical Family Room inherits live region access and rejects wall climbing',()=>{const f=fixture(),module={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256},table=nativeFamilyRoomTables(module).root;f.area.field0=table;const row=f.api.invoke(f.area,table,0xb0,4);row.field4=257;assert.equal(f.api.invoke(f.area,table,0xec),0);assert.equal(new DataView(f.heap.bytes(f.area.field668).buffer,f.area.field668.byteOffset).getInt32(4*52+4,true),257);assert.throws(()=>f.api.invoke(f.area,{module,rva:0x73e0},0xec),/invokeUnknown/);});
+// Pets in the Editor ask its Area for regions (+b0, a bury goal) and climbable walls (+ec); Editor.env's Area_Editor
+// table 202dc keeps the exe bodies (thunks 1001a834 -> Area::GetAdjRegion 4ad510, 1001a7ec -> GetHasClimbableWalls 4b2670).
+test('the Editor Area inherits live region access and rejects wall climbing',async()=>{const {nativeEditorAreaTables}=await import('../web/native-editor-area-construction.js');
+ const f=fixture(),table=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}).root;f.area.field0=table;
+ const row=f.api.invoke(f.area,table,0xb0,2);row.field4=7;assert.equal(new DataView(f.heap.bytes(f.area.field668).buffer,f.area.field668.byteOffset).getInt32(2*52+4,true),7);assert.equal(f.api.invoke(f.area,table,0xec),0);});
+// Area_Editor's region modifier (+c6c, table 202a4 +8 = 1000e750): pets' region queries in the Editor read the scene
+// defaults and the areas: 0 hole, 2 growable, 3 hangable (above areas only), 8 rollable; every other argument is 0.
+test('the Editor region modifier 1000e750 answers from the scene defaults and the areas',async()=>{const {nativeEditorAreaTables}=await import('../web/native-editor-area-construction.js');
+ const module={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'},heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction;
+ const area=alloc(0x102c),below=alloc(0x3cec),above=alloc(0x3cd4),rows=alloc(4),uprows=alloc(4),d=p=>new DataView(heap.bytes(p).buffer,heap.bytes(p).byteOffset,heap.bytes(p).length);
+ heap.writePointer(rows,0,below);heap.writePointer(area,0xd0c,rows);d(area).setInt32(0xd10,1,true);heap.writePointer(uprows,0,above);heap.writePointer(area,0xd18,uprows);d(area).setInt32(0xd1c,1,true);
+ const receiver=createNativeHeapRecordViews(heap,area).record(0xc6c,4),table=nativeEditorAreaTables(module).listener,api=createNativeAreaPermissions({}),ask=n=>api.modifier(receiver,table,8,n);
+ assert.deepEqual([0,1,2,3,4,8,9].map(ask),[0,0,0,0,0,0,0]);
+ heap.bytes(below)[0x3cc9]=1;heap.bytes(below)[0x3cc8]=1;d(below).setInt32(0x3cc4,2,true);heap.bytes(above)[0x3cc1]=1;assert.deepEqual([0,1,2,3,8].map(ask),[1,0,1,1,1]);
+ heap.bytes(below)[0x3cc9]=0;heap.bytes(below)[0x3cc8]=0;d(below).setInt32(0x3cc4,0,true);heap.bytes(above)[0x3cc1]=0;heap.bytes(area)[0xc8d]=1;heap.bytes(area)[0xc8c]=1;d(area).setInt32(0xc88,3,true);assert.deepEqual([0,2,3,8].map(ask),[1,1,0,1]);});

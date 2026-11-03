@@ -1,4 +1,5 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only PeFile/Capstone ranges (exclusive ends), SHA256:
@@ -128,6 +129,17 @@ function detach(record, next) {
 }
 
 export function createNativeReferenceLink(world) {
+  // Diagnostics only (native-case-null-watch.js): a Case-table reference whose
+  // clear takes g_Case (66ab54) from a sprite to null. One table compare otherwise.
+  function caseWatched(record, vtable) {
+    if (vtable !== NATIVE_CASE_REFERENCE_TABLE || world.noteNativeCaseCleared === undefined) return null;
+    const current = world.global66ab54;
+    return current === null || current === 0 || current === undefined ? null : current;
+  }
+  function caseCleared(previous) {
+    const current = world.global66ab54;
+    if (current === null || current === 0) world.noteNativeCaseCleared(previous);
+  }
   function detachReference(record) {
     object(record, "record");
     detach(record, record.field4);
@@ -140,7 +152,9 @@ export function createNativeReferenceLink(world) {
     if (!releasing(vtable, record)) {
       call(world, "releaseReferenceLink", record, vtable);
     }
+    const watched = caseWatched(record, vtable);
     record.fieldc = null;
+    if (watched !== null) caseCleared(watched);
   }
 
   function link(record, targetHead) {
@@ -165,7 +179,9 @@ export function createNativeReferenceLink(world) {
     if (resource !== null) object(resource, "resource or null");
     if (resource !== previous) {
       detach(record, record.field4);
+      const watched = resource === null ? caseWatched(record, record.field0) : null;
       record.fieldc = resource;
+      if (watched !== null) caseCleared(watched);
       if (resource !== null) {
         const base = resource.field130;
         const vtable = object(record.field0, "record vtable");
@@ -194,6 +210,27 @@ export function createNativeReferenceLink(world) {
   }
 
   return { assign, link, unlink, destroy, detach: detachReference };
+}
+
+// Row index of a 16-byte reference array at raw: the object its pointer reads
+// back as. Publishing the array (a vector's +0) makes the raw allocation itself
+// the pointer of row 0, so ring links read and write that raw object through
+// byte accessors, never as plain properties of it. One record-view set per owner.
+const referenceRowViews = new WeakMap();
+export function nativeReferenceRow(raw, index) {
+  const heap = nativeRuntimeMemoryFor(raw) ?? fail("shared heap reference array");
+  const owner = heap.owner(raw), offset = heap.bytes(raw).byteOffset - owner.byteOffset + Math.imul(index, 16);
+  let views = referenceRowViews.get(owner);
+  if (!views) { views = createNativeHeapRecordViews(heap, owner); referenceRowViews.set(owner, views); }
+  for (const at of [0, 4, 8, 12]) views.pointers.add(offset + at);
+  const projected = views.record(offset, 16), reference = heap.resolvePointer(heap.token(projected));
+  if (reference instanceof Uint8Array && reference !== projected) for (const at of [0, 4, 8, 12]) {
+    const name = `field${at.toString(16)}`;
+    if (Object.getOwnPropertyDescriptor(reference, name)?.configurable !== false) Object.defineProperty(reference, name, {
+      configurable: true, enumerable: true, get: () => heap.readPointer(owner, offset + at), set: value => heap.writePointer(owner, offset + at, value),
+    });
+  }
+  return reference;
 }
 
 // 4eaa20: the count and allocation are captured before any virtual destructor.

@@ -103,13 +103,19 @@ export function createNativeCaseSlots(world,max){
   for(const[name,[r,g,b]]of Object.entries(COLORS)){let best=0,score=Infinity;for(let i=0;i<256;i++){const dr=table[i*4+2]-r,dg=table[i*4+1]-g,db=table[i*4]-b,d=dr*dr+dg*dg+db*db;if(d<score){score=d;best=i;}}out[name]=best;}
   return out;
  }
- // Case drawing (4e40e0), after its buttons: both arrows into the 8-bit destination, inside clip.
+ // Case drawing (4e40e0), after its buttons: both arrows into the destination (the world's 24-bit
+ // bottom-up back buffer, BGR; an 8-bit surface takes the nearest game-palette entries), inside clip.
+ // Speed: the texture drawing calls (which read world at call time) are made once per slot list, and
+ // the clip rectangle is read at the first pixel: the pixel stores cannot reach its record.
+ let textures=null;
  function draw(actor,destination,clip){
-  const s=exec(actor);if(!shown(s))return;const colors=palette();if(!colors)return;
-  const t=createNativeTextureDrawing(world);if(t.bitDepth(destination)!==8)return;
-  const bounds=t.rectangle(destination,{}),origin=t.origin(destination,{}),stride=t.stride(destination),pixels=t.lock(destination);
+  const s=exec(actor);if(!shown(s))return;
+  const t=textures??=createNativeTextureDrawing(world),bits=t.bitDepth(destination);if(bits!==24&&bits!==8)return;
+  const colors=bits===8?palette():COLORS;if(!colors)return;
+  const bounds=t.rectangle(destination,{}),origin=t.origin(destination,{}),stride=t.stride(destination),pixels=t.lock(destination),bytes=bits>>3;
   const width=(bounds.field8-bounds.field0)|0,height=(bounds.fieldc-bounds.field4)|0;
-  const put=(x,y,c)=>{if(x<clip.field0||x>=clip.field8||y<clip.field4||y>=clip.fieldc)return;const col=(origin.field0+x)|0,row=(height-origin.field4-y-1)|0;if(col<0||col>=width||row<0||row>=height)return;const at=(Math.imul(stride,row)+col)|0;if(at>=0&&at<pixels.length)pixels[at]=c;};
+  let left,right,top,bottom,read=false;
+  const put=(x,y,c)=>{if(!read){left=clip.field0;right=clip.field8;top=clip.field4;bottom=clip.fieldc;read=true;}if(x<left||x>=right||y<top||y>=bottom)return;const col=(origin.field0+x)|0,row=(height-origin.field4-y-1)|0;if(col<0||col>=width||row<0||row>=height)return;const at=(Math.imul(stride,row)+Math.imul(col,bytes))|0;if(at<0||at+bytes>pixels.length)return;if(bytes===1)pixels[at]=c;else{pixels[at]=c[2];pixels[at+1]=c[1];pixels[at+2]=c[0];}};
   try{
    for(const step of[-1,1]){
     const r=arrow(s,step),on=enabled(s,step),pressed=state(s).pressed===step,glyph=step<0?UP:DOWN;

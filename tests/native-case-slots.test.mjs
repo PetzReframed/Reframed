@@ -96,7 +96,7 @@ test('the arrows: press then release over an enabled arrow moves the page; the e
  slots.input(actor,100,105,true,false,false,redraw);assert.equal(slots.input(actor,0,0,false,false,true,redraw),false,'a blocked Case drops the press');
  s.flag3e31=0;assert.equal(slots.input(actor,100,105,true,false,false,redraw),false);
 });
-test('the arrows draw in the nearest palette colours into an 8-bit bottom-up surface, inside the clip',()=>{
+test('the arrows draw into a bottom-up 24-bit (BGR) or 8-bit (nearest palette entry) surface, inside the clip',()=>{
  const f=fixture(4),{s,slots,actor,world}=f;s.flag3e30=1;s.flag3e31=1;const h=f.heap,d=new DataView(h.bytes(actor).buffer,h.bytes(actor).byteOffset);
  for(const[i,top]of[[0,10],[1,32]]){d.setInt32(0x3c74+i*16,0,true);d.setInt32(0x3c78+i*16,top,true);d.setInt32(0x3c7c+i*16,20,true);d.setInt32(0x3c80+i*16,top+22,true);}
  const palette=new Uint8Array(1024);const set=(i,r,g,b)=>{palette[i*4]=b;palette[i*4+1]=g;palette[i*4+2]=r;};set(1,0x0b,0x60,0x9e);set(2,0x58,0xc2,0xf3);set(3,255,255,255);set(4,0x0d,0x2f,0x3f);world.global662cd8=palette;
@@ -112,7 +112,11 @@ test('the arrows draw in the nearest palette colours into an 8-bit bottom-up sur
  // Down arrow glyph (enabled): white with its shadow one pixel right and down.
  const rows=[];for(let y=32;y<50;y++){let r='';for(let x=22;x<35;x++)r+=at(x,y);rows.push(r);}
  assert.ok(rows.some(r=>r.includes('3333333')),rows.join('\n'));assert.ok(rows.some(r=>r.includes('4')),rows.join('\n'));
- world.getNativeTextureBitDepth=()=>24;pixels.fill(0);slots.draw(actor,surface,{field0:0,field4:0,field8:W,fieldc:H});assert.equal(pixels.some(Boolean),false,'only 8-bit surfaces');
+ // The world's back buffer is 24-bit BGR: the colours themselves, three bytes a pixel.
+ const rgb=new Uint8Array(W*3*H);Object.assign(world,{getNativeTextureBitDepth:()=>24,getNativeTextureStride:()=>W*3,lockNativeTexturePixels:()=>rgb});
+ slots.draw(actor,surface,{field0:0,field4:0,field8:W,fieldc:H});const px=(x,y)=>Array.from(rgb.subarray((H-y-1)*W*3+x*3,(H-y-1)*W*3+x*3+3));
+ assert.deepEqual(px(22,10),[0xf3,0xc2,0x58]);assert.deepEqual(px(30,30),[0x9e,0x60,0x0b]);assert.deepEqual(px(21,10),[0,0,0]);
+ world.getNativeTextureBitDepth=()=>32;rgb.fill(0);slots.draw(actor,surface,{field0:0,field4:0,field8:W,fieldc:H});assert.equal(rgb.some(Boolean),false,'other depths draw nothing');
 });
 // The real Case phases (native-case-phases.js) with the slot list: input, run and history.
 import {createNativeCasePhases} from '../web/native-case-phases.js';

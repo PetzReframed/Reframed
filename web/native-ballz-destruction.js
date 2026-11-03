@@ -1,11 +1,11 @@
 import {NATIVE_BALLZ_VTABLES} from './native-ballz-initialization.js';
-import {createNativeReferenceLink,destroyNativeReferenceArray} from './native-reference-link.js';
+import {createNativeReferenceLink,destroyNativeReferenceArray,nativeReferenceRow} from './native-reference-link.js';
 import {createNativeReferenceHeadDestruction} from './native-reference-head-destruction.js';
 import {createNativeRawFrameHost} from './native-raw-frame-groups.js';
 import {createNativeRawMemory} from './native-raw-memory.js';
 import {createNativeTextureOwnership} from './native-texture-ownership.js';
 import {createNativeResourceLibrary,NATIVE_RESOURCE_LIBRARY_BASE_VTABLE,NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE,NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE} from './native-resource-library.js';
-import {createNativeHeapRecordViews,nativeActorRetainedView} from './native-actor-storage.js';
+import {nativeActorRetainedView} from './native-actor-storage.js';
 import {nativeBallzFrameStorage} from './native-ballz-storage.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 
@@ -27,7 +27,7 @@ export function createNativeBallzDestruction(world){
   const token=frame.fieldf4;if(!token)return;
   const heap=nativeRuntimeMemoryFor(frame),owner=heap.resolvePointer(token),list=nativeActorRetainedView(owner);
   links.destroy(list.fieldc,0);const count=list.field4,p=list.field0;
-  if(count){const v=createNativeHeapRecordViews(heap,heap.owner(p)),rows=[];for(let i=0;i<(count>>>0);i++){for(const o of [0,4,8,12])v.pointers.add(i*16+o);rows.push(v.record(i*16,16));}destroyNativeReferenceArray(rows,0,count,world);}
+  if(count){const rows=[];for(let i=0;i<(count>>>0);i++)rows.push(nativeReferenceRow(p,i));destroyNativeReferenceArray(rows,0,count,world);}
   release(list,'field0');free(owner);frame.fieldf4=0;
  }
  function cachedGroups(node){

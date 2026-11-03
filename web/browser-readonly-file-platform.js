@@ -1,6 +1,8 @@
 // Browser-owned immutable byte files backing the reached CRT binary-read ABI.
 // Paths are explicitly mounted; this never accesses or overwrites native saves.
-export function createBrowserReadonlyFilePlatform({files}){
+// owned: the caller hands over private copies it never changes (the runtime filesystem's own
+// records), so they are kept as they are instead of copied again.
+export function createBrowserReadonlyFilePlatform({files,owned=false}){
  const mounted=new Map(),handles=new WeakMap();let open=0;
  const text=value=>{
   if(typeof value==='string')return value.split('\0')[0];
@@ -12,7 +14,7 @@ export function createBrowserReadonlyFilePlatform({files}){
  for(const file of files){
   const key=path(file.path);
   if(!key||mounted.has(key)||!(file.bytes instanceof Uint8Array))throw new Error('Readonly file platform requires unique paths and bytes.');
-  mounted.set(key,file.bytes.slice());
+  mounted.set(key,owned?file.bytes:file.bytes.slice());
  }
  const state=file=>{const s=handles.get(file);if(!s)throw new Error('Readonly file platform received foreign FILE.');return s;};
  function fopen(name,mode){
@@ -46,7 +48,7 @@ export function createBrowserReadonlyFilePlatform({files}){
   if(length===0&&count!==1)return null;destination[length]=0;return destination;
  }
  function fclose(file){const s=state(file);if(s.closed)return -1;s.closed=true;open--;return 0;}
- function mountFile(file){if(!file||!(file.bytes instanceof Uint8Array))throw Error('Readonly file platform requires mounted bytes.');const key=path(file.path);if(!key)throw Error('Readonly file platform requires mounted path.');mounted.set(key,file.bytes.slice());}
+ function mountFile(file,kept=owned){if(!file||!(file.bytes instanceof Uint8Array))throw Error('Readonly file platform requires mounted bytes.');const key=path(file.path);if(!key)throw Error('Readonly file platform requires mounted path.');mounted.set(key,kept?file.bytes:file.bytes.slice());}
  function removeFile(name){return mounted.delete(path(name));}
  return Object.freeze({mountFile,removeFile,hostServices:Object.freeze({fopen,fseek,ftell,fread,fgets,fclose}),diagnostics:()=>({files:mounted.size,openFiles:open})});
 }

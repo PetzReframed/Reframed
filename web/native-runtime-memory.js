@@ -315,6 +315,23 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
   // tokens are held only while a tracked heap slot stores them, so a retired
   // temporary (and the sprite at its +c) does not stay reachable forever.
   const temporaries = new Map();
+  // A direct-mapped cache in front of references (about 30,000 token lookups
+  // an update): slot key & REFERENCE_SLOTS - 1 holds a key and its value only
+  // while references holds that same entry; every delete clears its slot. A
+  // lookup that misses reads references, as before. Keys are int32.
+  const REFERENCE_SLOTS = 0x4000, referenceKeys = new Int32Array(REFERENCE_SLOTS), referenceValues = new Array(REFERENCE_SLOTS).fill(undefined);
+  function referenceOf(key) {
+    const slot = key & (REFERENCE_SLOTS - 1), cached = referenceValues[slot];
+    if (cached !== undefined && referenceKeys[slot] === key) return cached;
+    const known = references.get(key);
+    if (known !== undefined) { referenceKeys[slot] = key; referenceValues[slot] = known; }
+    return known;
+  }
+  function dropReference(key) {
+    references.delete(key);
+    const slot = key & (REFERENCE_SLOTS - 1);
+    if (referenceKeys[slot] === key) referenceValues[slot] = undefined;
+  }
   let nextToken = 0x80000000, memory, internal;
   function checked(value) {
     const record = locate(value);
@@ -381,13 +398,13 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     const values = record.pointerTokens ? [...record.pointerTokens.values()] : [];
     if (record.token0 !== undefined) values.push(record.token0);
     if (record.handle && tokens.has(record.handle)) values.push(tokens.get(record.handle));
-    for (const value of values) { references.delete(tokenKey(value)); releasedTokens.add(value); }
+    for (const value of values) { dropReference(tokenKey(value)); releasedTokens.add(value); }
     if (record.temporarySlots) { const held = [...record.temporarySlots.values()]; record.temporarySlots = null; for (const value of held) dropTemporary(value); }
   }
   function dropTemporary(value) {
     const state = temporaries.get(tokenKey(value));
     if (!state || --state.holds > 0 || state.pinned) return;
-    temporaries.delete(tokenKey(value)); tokens.delete(references.get(tokenKey(value))); references.delete(tokenKey(value));
+    temporaries.delete(tokenKey(value)); tokens.delete(references.get(tokenKey(value))); dropReference(tokenKey(value));
   }
   function owner(value) { return checked(value).raw; }
   function bindView(view, allocation) {
@@ -488,10 +505,11 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
   }
   function resolvePointer(value) {
     value = uint(value);
-    // A held reference is never also a released token.
-    const known = references.get(tokenKey(value));
-    if (known !== undefined) return known;
+    // No reference has key tokenKey(0): a token is never 0.
     if (value === 0) return null;
+    // A held reference is never also a released token.
+    const known = referenceOf(tokenKey(value));
+    if (known !== undefined) return known;
     if (releasedTokens.has(value)) fail('pointer to an allocation that has not been freed');
     if (value >= 0x80000000 && value < nextToken) fail('pointer to a temporary reference that is still held');
     return value;

@@ -1,5 +1,5 @@
 import { createNativeReferenceLink } from './native-reference-link.js';
-import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { nativeRuntimeMemoryFor, nativeRuntimeByteDataView } from './native-runtime-memory.js';
 
 // Static initializer4cc7f0, constructor4cc820, destructor4cc9b0, and reached
 // vector/ref helpers. The caller supplies the actual0x64-byte static backing;
@@ -69,9 +69,13 @@ export function createNativeOberonStorage(memory, allocation) {
     enumerable: true, get: () => memory.readPointer(backing, offset),
     set: value => memory.writePointer(backing, offset, value),
   });
+  // When memory is the heap that owns backing, nativeRuntimeByteDataView(backing)
+  // is a DataView over memory.bytes(backing), with the same checks and failures.
+  const owned = nativeRuntimeMemoryFor(backing) === memory;
+  const data = () => { if (owned) return nativeRuntimeByteDataView(backing); const raw = memory.bytes(backing); return new DataView(raw.buffer, raw.byteOffset, raw.length); };
   for (const offset of [0x38, 0x3c, 0x44, 0x48, 0x50, 0x54, 0x5c, 0x60]) Object.defineProperty(manager, key(offset), {
-    enumerable: true, get() { const raw = memory.bytes(backing); return new DataView(raw.buffer, raw.byteOffset, raw.length).getInt32(offset, true); },
-    set(value) { const raw = memory.bytes(backing); new DataView(raw.buffer, raw.byteOffset, raw.length).setInt32(offset, integer(value), true); },
+    enumerable: true, get() { return data().getInt32(offset, true); },
+    set(value) { data().setInt32(offset, integer(value), true); },
   });
   Object.defineProperties(manager, {
     actors: { get: () => memory.pointerWords(manager.field4c) },

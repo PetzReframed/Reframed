@@ -16,6 +16,8 @@ import {createNativeDownloadRegistry} from '../web/native-download-registry.js';
 import {createBorrowedNativeResourceLibrary} from '../web/native-resource-library.js';
 import {createNativeFamilyRoomToyModulePlatform} from '../web/native-starter-toy-module-platform.js';
 import {nativeFamilyRoomToyKind} from '../web/native-family-room-toy-construction.js';
+import {createNativeFramePointVirtuals} from '../web/native-frame-point-virtuals.js';
+import {createNativePetRestoredAdmission} from '../web/native-pet-restored-admission.js';
 
 // A point over the topmost projected ball among `balls` (native picker 457d00), or null.
 function pointOver(world,actor,rect,balls){
@@ -52,8 +54,14 @@ test('original writable Pouncer is picked up by the scruff, carried and dropped 
  // 1. Into the open room, well above the floor, then release.
  const first=grab('grab');assert.ok(first,'a right press on the scruff enters held State 9');
  assert.equal(s.field3c38,cursor,'the cursor holds the pet');
+ // StateDropped falls (0x84) only when the pet's +34 point is more than half its +28 height above
+ // the Area floor (+bc) there, so the carry goes 300 into the room and 120 up, then on up until it is.
+ const frame=createNativeFramePointVirtuals(world),area=world.global66a820,floorAt=p=>createNativePetRestoredAdmission(world).floor(area,area.field0,{field0:p.x,field4:p.y});
+ const high=()=>{const r=frame.invoke(actor,s.field0,0x28),c=frame.invoke(actor,s.field0,0x34);return floorAt(c)-c.y>Math.trunc((r.bottom-r.top)/2)+10;};
  const target={x:first.x+300,y:first.y-120};
  let point=carry('carry',first,target,p=>p.x===target.x&&p.y===target.y);
+ point=carry('lift',point,{x:point.x,y:20},()=>high());
+ assert.ok(high(),'carried well above the floor');
  assert.ok(!nearDoor(),'carried away from the Door');
  step('drop',point,{});
  const fall=[];for(let tick=0;tick<200&&[9,10].includes(actor.stateMachine.field4);tick++){fall.push(`${actor.stateMachine.field4}/${s.field4b30}`);step(`fall${tick}`,point,{});}
@@ -68,7 +76,10 @@ test('original writable Pouncer is picked up by the scruff, carried and dropped 
  const d=createNativeDoorSelection(world).select().execution,doorCentre={x:(d.field3c68+d.field3c70)>>1,y:(d.field3c6c+d.field3c74)>>1};
  point=second;
  const clamp=n=>Math.max(-12,Math.min(12,n));
- for(let tick=0;tick<120&&!nearDoor();tick++){const p=createNativePetRelativePoint(world).relativePoint(actor,{},actor);point={x:point.x+clamp(doorCentre.x-p.field0),y:point.y+clamp(doorCentre.y-p.field4)};step(`door${tick}`,point,{right:true});assert.equal(actor.stateMachine.field4,9,'the pet stays held');}
+ // Within 20 of the centre, not just inside the 75 radius, so the held swing on the release update keeps it there.
+ const offCentre=()=>{const p=createNativePetRelativePoint(world).relativePoint(actor,{},actor);return Math.abs(doorCentre.x-p.field0)+Math.abs(doorCentre.y-p.field4);};
+ for(let tick=0;tick<120&&!(nearDoor()&&offCentre()<20);tick++){const p=createNativePetRelativePoint(world).relativePoint(actor,{},actor);point={x:point.x+clamp(doorCentre.x-p.field0),y:point.y+clamp(doorCentre.y-p.field4)};step(`door${tick}`,point,{right:true});assert.equal(actor.stateMachine.field4,9,'the pet stays held');}
+ for(let tick=0;tick<6;tick++)step(`doorHold${tick}`,point,{right:true});
  const door=nearDoor();
  assert.ok(door,'carried to the Door');
  step('doorDrop',point,{});
@@ -101,7 +112,10 @@ test('original writable Pouncer comes to the cursor when called with a real doub
   for(;attempts<6&&result===null;attempts++){
    settle(300);let wait=0;while(!listening()&&wait<600)step(`listen${attempts}.${wait++}`,rect(),{});
    if(!listening())continue;
-   const r=rect(),p=relative(),x=p.field0+250<right-40?p.field0+250:p.field0-250,spot={x,y:r.bottom-10};
+   // On the floor: the cursor reaction (501460) gives a cat that passes its timid roll goal 5
+   // (BeOnLedge) instead of goal 28 when the cursor's point is above the Area floor (+bc).
+   const r=rect(),p=relative(),x=p.field0+250<right-40?p.field0+250:p.field0-250,area=world.global66a820;
+   const floor=createNativePetRestoredAdmission(world).floor(area,area.field0,{field0:x,field4:r.bottom-10}),spot={x,y:Math.max(r.bottom-10,floor+20)};
    assert.ok(x>left&&x<right,'the call spot is in view');
    const interactionBefore=info.field30,start=Math.hypot(p.field0-spot.x,p.field4-spot.y),before=calls.length;
    // Down, up, then the double-click message (Application +2e set, +2c cleared), then up.

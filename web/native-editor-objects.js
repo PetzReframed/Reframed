@@ -23,7 +23,11 @@ import {createNativeSceneCandidateQuery,NATIVE_SCENE_KIND_PREDICATE} from './nat
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeMouseTarget} from './native-mouse-target.js';
 import {createNativeSpriteBoundary} from './native-sprite-boundary.js';
-import {nativeEditorAreaTables} from './native-editor-area-construction.js';
+import {nativeEditorAreaTables,NATIVE_EDITOR_MEMORY_VTABLE} from './native-editor-area-construction.js';
+import {createNativeRawMemory} from './native-raw-memory.js';
+import {createNativeMemoryDestruction} from './native-memory-destruction.js';
+import {nativeMemoryStorage} from './native-memory-storage.js';
+import {createNativeEditorMenuIcon} from './native-editor-menu-icon.js';
 import {createNativeMenuStrings} from './native-menu-strings.js';
 import {createNativeOberonAreaLoading} from './native-oberon-area-loading.js';
 import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
@@ -31,6 +35,7 @@ import {createNativeFootprint,registerNativeEditorFootprintRoot} from './native-
 import {createNativeAlpoIdAllocation} from './native-alpo-id-allocation.js';
 import {createNativeEditorBitmap} from './native-editor-bitmap.js';
 import {createNativeEditorMedia} from './native-editor-media.js';
+import {createNativeEditorSounds} from './native-editor-sounds.js';
 
 // Editor.env outline editing shared by every object class, and the complete
 // Sprite_Surface_Above (page 13, Area +d18):
@@ -60,8 +65,8 @@ import {createNativeEditorMedia} from './native-editor-media.js';
 //   10015210 with the contact-sound submenu 10017650, +300 10003c90 (RET), +314 10003e00, the deleting
 //   destructor 10004600/10004680, the dialog's Footprint 15d97, UpdateHole 10012560, Rollable/Growable
 //   16093/16263/1615d/161e4, the 15e80 range for +2e4, New Area 1683e (page-12 arm, EH state 2), and the
-//   +d0c rows of 1000d910 and 1000cee4. Add / Remove Sounds (1643b, DialogBoxParamA 0xd0), XSoundPlay
-//   1000ec30 and XSoundStopMine on Editor +ae8 remain explicit boundaries.
+//   +d0c rows of 1000d910 and 1000cee4. Add / Remove Sounds (1643b, DialogBoxParamA 0xd0, run by the dialog's
+//   commandTask), XSoundPlay 1000ec30 and XSoundStopMine on Editor +ae8 are native-editor-sounds.js.
 // - Area_Editor::PlayFootstep 1000ee80 (Editor +10c): the contact sounds and footprints of the point.
 // - Sprite_Path (page 14, Area +d24): constructor 10005820 (unwind 1001af01), the deleting destructor
 //   10005c80/10005cd0, +304 InitOutlineMenu 100064d0 (exe menu 220), +2f4 ProcessOutlineMenu 100078c0
@@ -79,7 +84,7 @@ import {createNativeEditorMedia} from './native-editor-media.js';
 // coordinate" arguments (100022e0, 10003240) still draw CRT rand.
 export function createNativeEditorObjects(world){
  const nil=x=>x===null||x===0||x===undefined,fail=n=>{throw Error(`Native Editor objects require ${n}.`);};
- const captured=(fn,n,...a)=>{if(typeof fn!=='function')fail(n);const r=fn.call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;},call=(n,...a)=>captured(world[n],n,...a);
+ const captured=(fn,n,...a)=>{if(typeof fn!=='function')fail(n);const r=fn.call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;},call=(n,...a)=>captured(world[n],n,...a),use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a);
  const global=n=>world[n]===undefined?fail(n):world[n],heap=p=>nativeRuntimeMemoryFor(p)??fail('shared Editor owner'),byte=x=>Number(x)&255;
  const actorOf=p=>p?.execution?p:createNativeActorStorage(heap(p),heap(p).owner(p),'alpo');
  const outline=()=>createNativeEditorOutline(world),links=createNativeReferenceLink(world),shell=()=>call('getShlGlobals');
@@ -475,8 +480,8 @@ export function createNativeEditorObjects(world){
  // the last pops the last one; any other rebuilds the array (capacity kept, 10018c40, operator= for
  // the rows before and after it, then every old row and the old array are deleted).
  function belowMenu(actor,id,sounds=soundVector(actor)){const s=actor.execution;
-  if(id>=0x2ee0&&id<0x32c8)call('playNativeEditorSound1000ec30',s.field3cbc,heap(sounds.field0).readPointer(sounds.field0,(id-0x2ee0)*4),1);
-  if(id>=0x32c8&&id<0x36b0)call('stopNativeEditorSoundsXSoundStopMine',s.field3cbc);
+  if(id>=0x2ee0&&id<0x32c8)use('playNativeEditorSound1000ec30',(a,n,f)=>createNativeEditorSounds(world).play(a,n,f),s.field3cbc,heap(sounds.field0).readPointer(sounds.field0,(id-0x2ee0)*4),1);
+  if(id>=0x32c8&&id<0x36b0)use('stopNativeEditorSoundsXSoundStopMine',a=>createNativeEditorSounds(world).stop(a),s.field3cbc);
   if(id<0x36b0||id>=0x3a98)return;const index=(id-0x36b0)|0,t=strings();
   if(index>=((sounds.field4-1)|0)){const n=(sounds.field4-1)|0;sounds.field4=n;const row=t.row(sounds.field0,n);if(!nil(row.field0)){free(row.field0);row.field0=null;}return;} //10019010(0)
   const old=sounds.field0,fresh=allocate(sounds.field8<<2),n=(sounds.field4-1)|0;sounds.field0=fresh;sounds.field4=n;t.construct(fresh,n);
@@ -525,9 +530,8 @@ export function createNativeEditorObjects(world){
  // GetNewSessionID(4000), InitFoot 4e8220 and Oberon::MoveAlpoToHost(foot, area, -1). Unlike
  // DownloadArea's 4b0530 it plays no footstep sound.
  function playFootstep(area,point,_dog,kind,flag){return automatic(area,0x3c,(h,raw)=>{
-  const use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a);
   const property=key=>createNativeAlpoPhysicsArea(world).editorProperty(area,key,point),sounds=property(-9912),count=new DataView(sounds.buffer,sounds.byteOffset,8).getInt32(4,true);
-  if(count>0){const index=((call('nextRandom')>>2)%count)|0,data=h.readPointer(sounds,0);call('playNativeEditorSound1000ec30',area,heap(data).readPointer(data,index*4),0);}
+  if(count>0){const index=((call('nextRandom')>>2)%count)|0,data=h.readPointer(sounds,0);use('playNativeEditorSound1000ec30',(a,n,f)=>createNativeEditorSounds(world).play(a,n,f),area,heap(data).readPointer(data,index*4),0);}
   if(kind===2||(Number(flag)&255))return;
   const footprint=property(-9910),letters=h.bytes(raw,0,6);letters.set(call('getNativeEditorModuleStaticBytes',area.field0.module,0x24d54,6));
   if(footprint<0||footprint>5)fail('footprint letter index within 24d54');if(!letters[footprint])return;
@@ -607,7 +611,13 @@ export function createNativeEditorObjects(world){
   rd(at(0x3ce8,4),4);rd(at(0x3cec,1),1);rd(at(0x3ce4,4),4);
   if(byte(flag))for(let i=0;i<bitmaps.field4;i++){const name=strings().row(bitmaps.field0,i).field0,valid=world.validateNativeEditorPathBitmap436ef0===undefined?createNativeEditorBitmap(world).check(actor,name,1,0):call('validateNativeEditorPathBitmap436ef0',name,1,0);
    if(valid!==0){for(let j=0;j<bitmaps.field4;j++){const row=strings().row(bitmaps.field0,j);if(!nil(row.field0)){free(row.field0);row.field0=null;}}bitmaps.field4=0;break;}} //10019010(0) per row
-  rd(h.bytes(raw,4,4),4);if(local(4)>0)fail('Sprite_Path embedded bitmap rows (10005fe0 at 100061d5: PetzNew(0x20), XMemory subclass 1001f804, XMemory::StreamIn)');
+  // The embedded bitmaps (100061d5): PetzNew(0x20), XMemory(0) with the Editor's table 1f804 and XMemory::StreamIn; flag 0
+  // appends it to +3cd8 (growth 100196a0/100196e0, the null row 10019040); flag 1 keeps it nowhere (an original finding:
+  // unreachable, as the flag-1 StreamOut writes no embedded bitmap).
+  rd(h.bytes(raw,4,4),4);for(let i=0;i<local(4);i++){const p=allocate(0x20);let memory;try{memory=createNativeRawMemory(world).construct(nativeMemoryStorage(p),null);memory.field0=NATIVE_EDITOR_MEMORY_VTABLE;}catch(e){if(Number.isInteger(e?.nativeCode))free(p);throw e;}
+   createNativeEditorMenuIcon(world).streamMemory(memory,input);
+   if(!byte(flag)){const v=pathVector(actor,0x3cd8),wanted=(v.field4+1)|0;if(wanted>v.field8){const capacity=Math.max(wanted,v.field8<<1>=1?v.field8<<1:1),old=v.field0;v.field8=capacity;const fresh=allocate(capacity<<2);heap(fresh).bytes(fresh,0,v.field4*4).fill(0);v.field0=fresh;for(let k=0;k<v.field4;k++)heap(fresh).writePointer(fresh,k*4,heap(old).readPointer(old,k*4));free(old);}
+    v.field4=wanted;heap(v.field0).writePointer(v.field0,(wanted-1)*4,null);heap(v.field0).writePointer(v.field0,(wanted-1)*4,memory);}}
   const ms=(pauseMs(s)+1)|0,r=call('nextRandom');if(ms===0)fail('nonzero native IDIV divisor');s.field3cf4=((r%ms)+(call('getTickCount')>>>0))|0; //CRT rand, then GetTickCount
   table=s.field0;outline().invoke(actor,table,0x2c,outline().invoke(actor,table,0x2fc,record(raw,0x18,16)));
  });}
@@ -618,13 +628,15 @@ export function createNativeEditorObjects(world){
   w(0x3c68,4);out.write(nil(s.field3c64)?new Uint8Array(0):heap(s.field3c64).bytes(s.field3c64),s.field3c68<<3);w(0x3cb4,1);
   for(const o of[0x3cc0,0x3cc4,0x3cc8,0x3cd0])w(o,4);for(let i=0;i<bitmaps.field4;i++)writeString(out,strings().row(bitmaps.field0,i).field0);
   w(0x3ce8,4);w(0x3cec,1);w(0x3ce4,4);
-  if(!byte(flag)&&bitmaps.field4!==0)return call('streamNativeEditorPathBitmaps1000640f',actor,out);
+  // 1000640f (frame 0x30, XMemory +10): the count, then each file's embedded copy (CheckForValidBitmap(name, 1, 1),
+  // XMemory(0), XLoadFromFile(name, "rb", 0, 1), StreamOut, ~XMemory).
+  if(!byte(flag)&&bitmaps.field4!==0){const n=new Uint8Array(4);new DataView(n.buffer).setInt32(0,bitmaps.field4,true);out.write(n,4);for(let i=0;i<bitmaps.field4;i++)automatic(actor,0x30,(hh,raw)=>media().embedFile(actor,strings().row(bitmaps.field0,i).field0,out,hh.bytes(raw,0x10,0x20)));return;}
   out.write(new Uint8Array(4),4);}
  // 10005cd0 (from 10005c80, which then runs ~XSmartObject(+3d28) and PetzDelete): the flying sprite and each
  // embedded bitmap through their +0, the names, then the Outline destructor body (the same as 100016e0).
  function destroyPath(actor,module=actor.execution.field0.module){const s=actor.execution,memories=pathVector(actor,0x3cd8);publish(s,nativeEditorOutlineTables(module).path);
   if(!nil(s.field3cf0))fail('Sprite_StaticBMP deleting destructor (10005cd0 at 10005d32)');
-  for(let i=0;i<memories.field4;i++)if(!nil(heap(memories.field0).readPointer(memories.field0,i*4)))fail('XMemory subclass 1001f804 deleting destructor (10005cd0 at 10005d5c)');
+  for(let i=0;i<memories.field4;i++){const m=heap(memories.field0).readPointer(memories.field0,i*4);if(!nil(m)){createNativeActorDeletion(world).invoke(m,m.field0,0,1);heap(memories.field0).writePointer(memories.field0,i*4,null);}} //+0(1): 10006300
   memories.field4=0;if(!nil(memories.field0)){free(memories.field0);memories.field0=null;}
   freeSounds(pathVector(actor,0x3ccc));outline().destroy(actor,module);}
  // +30c 10006770: RemovePoint, then the sprite's segment +3cf8 steps back when the point is at or before it.
@@ -787,10 +799,8 @@ export function createNativeEditorObjects(world){
   if(id>=0x4e62&&id<=0x4e65){const d=descOf(castBelow(target())),key=id<0x4e64?'flag8':'flag9',on=id===0x4e62||id===0x4e64?1:0;
    if(byte(d[key])!==on){diagnostic(target());if(key==='flag8'&&byte(d[key])!==0)pushEvent(0x36);}d[key]=on;return true;}
   if(id===0x4e6c)return true; //Bounciness: no WM_COMMAND row (its slider is WM_MENUSELECT's 100159c0)
-  // 1001642e Add / Remove Sounds: s_EditorDialogBoxActive (10024f20) guards DialogBoxParamA(0xd0,
-  // 10017300 -> AddRemoveDlgProc 10012300), which is not recovered.
-  // 0x4e71 (the interaction's) reaches the same row through the >0x4e6e table.
-  if(id===0x4e6b||id===0x4e71){if(call('getNativeEditorModuleStaticBytes',area.field0.module,0x24f20,1)[0])return true;call('showNativeEditorAddRemoveSounds1001643b',area);return true;}
+  // 1001642e Add / Remove Sounds (0x4e6b, and the interaction's 0x4e71 through the >0x4e6e table) waits for its dialog,
+  // so the Editor dialog's commandTask runs it (native-editor-sounds.js showTask).
   // 165f4: the interaction and path rows reach +2f4(hwnd, wParam, 0) of the +f74 outline (base 100014f0 is RETC);
   // 0x4eea Travel Speed, 0x4eeb Offscreen Pause, 0x4e8b Frame Rate and every other unlisted id above 0x4e6e have no row (16e4d).
   if([0x4e84,0x4e87,0x4e88,0x4e89,0x4e8c,0x4e8d,0x4e8e,0x4e8f,0x4ee8,0x4ee9,0x4eec,0x4eed,0x4eee,0x4eef,0x4ef0,0x4ef1,0x4ef2,0x4ef3,0x4ef4,0x4ef5].includes(id)){if(nil(target()))fail('Editor +f74 outline (165f4 dereferences it)');v(actorOf(target()),0x2f4,hwnd,wParam,0);return true;}
@@ -820,5 +830,5 @@ export function createNativeEditorObjects(world){
   if((kind==='above'||kind==='below')&&slot===0x300)return; //10003c90 RET
   if((kind==='above'||kind==='below')&&slot===0x314)return v(actor,0x2d8,'Surface',args[0]); //10003e00
   return call('invokeUnknownNativeEditorOutlineVirtual',actor,table,slot,...args);}
- return{invoke,runClicks,draw,contains,select,placement,constructAbove,newArea,readAbove,saveAbove,command,pageVector,constructMousehole,newMousehole,readMousehole,destroyMousehole,mouseholeBounds,constructLedge,newLedge,readLedge,destroyLedge,ledgeBounds,constructBelow,newBelowArea,readBelow,saveBelow,destroyBelow,playFootstep,constructPath,newPath,readPath,streamInPath,streamOutPath,destroyPath,constructInteraction,newInteraction,readInteraction,streamInInteraction,streamOutInteraction,destroyInteraction};
+ return{randomOutlinePoint:p=>randomPoint(actorOf(p)),invoke,runClicks,draw,contains,select,placement,constructAbove,newArea,readAbove,saveAbove,command,pageVector,constructMousehole,newMousehole,readMousehole,destroyMousehole,mouseholeBounds,constructLedge,newLedge,readLedge,destroyLedge,ledgeBounds,constructBelow,newBelowArea,readBelow,saveBelow,destroyBelow,playFootstep,constructPath,newPath,readPath,streamInPath,streamOutPath,destroyPath,constructInteraction,newInteraction,readInteraction,streamInInteraction,streamOutInteraction,destroyInteraction};
 }

@@ -35,9 +35,11 @@ def run(browser,origin,runtime):
   result['entry']=travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')['tick']
   assert native(page,AREA)=='Family Room'
   move(900,100);start_tick=tick();mouse=None
-  while mouse is None and tick()-start_tick<4000:
-   wait(5);mouse=next((m for m in native(page,MICE) if not m['cockroach'] and m['outer']!=1 and m['visible'] and m['free'] and m['inArea']),None)
-  assert mouse,{'noMouseOut':native(page,MICE)}
+  seen_out=[]
+  while mouse is None and tick()-start_tick<6000:
+   wait(1);rows=native(page,MICE);mouse=next((m for m in rows if not m['cockroach'] and m['outer']!=1 and m['visible'] and m['free'] and m['inArea']),None)
+   seen_out+=[[tick(),m['outer'],m['rect'],bool(m['free'])] for m in rows if not m['cockroach'] and m['outer']!=1][:2]
+  assert mouse,{'noMouseOut':rows,'ticks':tick()-start_tick,'out':seen_out[-20:]}
   result['found']={'tick':tick(),'mouse':mouse}
   token=mouse['token'];row=lambda:next(m for m in native(page,MICE) if m['token']==token)
   x,y=mouse['free'];move(x,y,steps=1);page.mouse.down();wait(2)

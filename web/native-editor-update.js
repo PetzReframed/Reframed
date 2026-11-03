@@ -7,13 +7,15 @@ import {createNativeActorDeletion} from './native-actor-deletion.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {nativeEditorOutlineKind,createNativeEditorOutline} from './native-editor-outline.js';
 import {createNativeEditorMedia} from './native-editor-media.js';
+import {createNativeEditorSounds} from './native-editor-sounds.js';
 
 // Complete Editor RunUpdate1000c030..c4d9 outer body. The interaction's Sprite_BMP
-// activation is native-editor-media.js; named Editor sound children remain explicit when reached.
+// activation is native-editor-media.js; XSoundPlay 1000ec30 is native-editor-sounds.js.
 export function createNativeEditorUpdate(world,updateScenePhase){
  const nil=x=>x===null||x===0,fail=n=>{throw Error(`Native Editor update requires ${n}.`);},captured=(f,n,...a)=>{if(typeof f!=='function')fail(n);const r=f.call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;},call=(n,...a)=>captured(world[n],n,...a),heap=p=>nativeRuntimeMemoryFor(p)??fail('shared native owner');
  const bytes=(p,o=0,n)=>{const h=heap(p);if(o>=0)return h.bytes(p,o,n);const base=h.owner(p);return h.bytes(base,h.bytes(p).byteOffset-base.byteOffset+o,n);},data=(p,o=0,n)=>{const b=bytes(p,o,n);return new DataView(b.buffer,b.byteOffset,b.length);},ptr=(p,o)=>o<0?heap(p).readPointer(bytes(p,o,4),0):heap(p).readPointer(p,o),put=(p,o,x)=>heap(p).writePointer(p,o,x),get=(p,o)=>data(p,o,4).getInt32(0,true),set=(p,o,x)=>data(p,o,4).setInt32(0,x,true),flag=(p,o)=>bytes(p,o,1)[0],actor=p=>p.execution?p:createNativeActorStorage(heap(p),heap(p).owner(p),'alpo'),table=p=>p.execution?.field0??p.field0??ptr(p,0);
  const global=n=>world[n]===undefined?fail(n):world[n];
+ const play=(area,name,flag)=>world.playNativeEditorSound1000ec30===undefined?createNativeEditorSounds(world).play(area,name,flag):call('playNativeEditorSound1000ec30',area,name,flag); //XSoundPlay 1000ec30
  function allocate(n){const p=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(p)){bytes(p).fill(0);return p;}const e=call('getRawMemoryErrorState');e.parameter=String(n>>>0);e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native Editor vector allocation failed'),{nativeCode:e.code});}
  function invoke(p,t,slot,...args){if(world.invokeNativeEditorUpdateVirtual!==undefined)return call('invokeNativeEditorUpdateVirtual',p,t,slot,...args);if(slot===0)return createNativeActorDeletion(world).invoke(p,t,slot,...args);if(slot===0x2c)return createNativeAlpoDrawPoint(actor(p),world).setDrawRect(...args);if(nativeEditorOutlineKind(t))return createNativeEditorOutline(world).invoke(actor(p),t,slot,...args);return call('invokeUnknownNativeEditorUpdateVirtual',p,t,slot,...args);}
  // __RTDynamicCast(AlpoSprite -> Sprite_Interaction). Only Editor.env defines
@@ -34,7 +36,7 @@ export function createNativeEditorUpdate(world,updateScenePhase){
       const interaction=ptr(ptr(area,0xd30),i*4),p=data(point),root=table(interaction);
       if(invoke(interaction,root,0x2e8,p.getInt32(0,true),p.getInt32(4,true))&255){
        const selected=ptr(ptr(area,0xd30),i*4),sounds=bytes(selected,0x3ccc,12),count=get(sounds,4);
-       if(count!==0){const sample=call('nextRandom')|0;call('playNativeEditorSound1000ec30',area,ptr(ptr(sounds,0),(sample%count)*4),0);}
+       if(count!==0){const sample=call('nextRandom')|0;play(area,ptr(ptr(sounds,0),(sample%count)*4),0);}
        const object=ptr(ptr(ptr(area,0xd30),i*4),0x3cc8);
        if(!nil(object)){if(get(ptr(ptr(object,0x3c80),0x3cbc),0xdd4)!==15)activate(object);put(area,0xf78,ptr(ptr(area,0xd30),i*4));}
        getShell=world.getShlGlobals;
@@ -66,7 +68,7 @@ export function createNativeEditorUpdate(world,updateScenePhase){
    if(now<old)set(area,0xf30,0);
    if(elapsed>1000){set(area,0xf30,(get(area,0xf30)+Math.imul(Math.floor(elapsed/1000),1000))|0);local.field4=4;let frequency=0xd74,soundCount=0xd48;
     do{const index=Math.trunc(Math.imul((get(area,0xf0c)-1)|0,get(area,frequency))/100),divisor=Math.max(get(ptr(area,0xf08),index*4),1),sample=call('nextRandom')|0;
-     if(sample%divisor===0&&get(area,soundCount)>0&&call('getShlGlobals').flag3ed){const count=get(area,soundCount),selection=call('nextRandom')|0;if(count===0)fail('nonzero native ambient divisor');call('playNativeEditorSound1000ec30',area,ptr(ptr(area,soundCount-4),(selection%count)*4),0);}
+     if(sample%divisor===0&&get(area,soundCount)>0&&call('getShlGlobals').flag3ed){const count=get(area,soundCount),selection=call('nextRandom')|0;if(count===0)fail('nonzero native ambient divisor');play(area,ptr(ptr(area,soundCount-4),(selection%count)*4),0);}
      frequency+=4;soundCount+=12;local.field4=(local.field4-1)|0;
     }while(local.field4!==0);
    }

@@ -18,7 +18,7 @@ import {createNativeHeapRecordViews,nativeHeapRecordHasDirectFields,nativeActorR
 import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
 import {createNativeAlpoPhysicsMotion} from './native-alpo-physics-motion.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
-import {createNativeReferenceLink} from './native-reference-link.js';
+import {createNativeReferenceLink,nativeReferenceRow} from './native-reference-link.js';
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import {createNativeOptionStorage} from './native-option-storage.js';
@@ -194,7 +194,7 @@ export function createNativeAlpoPhysics(world){
    const x=(left+((c.random()>>2)%((right-left)|0)))|0,y=(top+((c.random()>>2)%((bottom-top)|0)))|0,first=v(0x34,rec(0x13c,8)),dy=(first.field4-y)|0,second=v(0x34,rec(0x11c,8));setNumber(0x3bd8,-Math.atan2(dy,(x-second.field0)|0));setNumber(0x3bd0,(1-c.friction)*70+2);if(number(0x3bd0)<0)setNumber(0x3bd0,0);
    if(rect.field8<screen.field0)move(rect,(screen.field0-rect.field8)|0,0);if(rect.field0>screen.field8)move(rect,(screen.field8-rect.field0)|0,0);if(rect.field4>screen.fieldc)move(rect,0,(screen.fieldc-rect.field4)|0);s.field3c10=1;
   }
-  function destroyRetained(){retainedLive=false;for(let i=0;i<retained.field4;i++){const r=createNativeHeapRecordViews(heap,retained.field0);for(const n of[0,4,8,12])r.pointers.add(i*16+n);const ref=r.record(i*16,16);areaChildren.destroy(ref,0);}free(retained.field0);}
+  function destroyRetained(){retainedLive=false;for(let i=0;i<retained.field4;i++)areaChildren.destroy(nativeReferenceRow(retained.field0,i),0);free(retained.field0);}
   retained.field4=0;retained.field8=0;
   try{retained.field0=allocate();retainedLive=true;for(;;){copy(rect,v(0x28));copy(initial,rect);copy(screen,shellRect());c.floor=area(world.global66a820,0xc0,rect.field0,rect.field8);area(world.global66a820,0xf0,bounds);c.friction=((100-v(0x18c,10))|0)*0.01;c.floor=(c.floor+v(0x18c,22))|0;displacedMount();c.floor=Math.min(c.floor,(screen.fieldc-4)|0);
     const setting=rec(0x58,4);setting.field0=100;createNativeOptionStorage(world).read(world.global6658d0,'gravity',heap.bytes(raw,0x58-12,4),4,4,0);c.gravity=(setting.field0*6.5)*0.01;c.mass=v(0x18c,21);c.gravity=(c.mass*c.gravity)*0.02;collect();c.rebound=Math.max(v(0x18c,26),0)*0.01;const point=rec(0x13c,8);point.field0=midpoint(rect.field0,rect.field8);point.field4=midpoint(rect.field4,rect.fieldc);c.material=area(world.global66a820,0xd8,point,100);if(c.material===0)c.material=1;

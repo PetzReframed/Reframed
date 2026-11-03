@@ -88,9 +88,12 @@ export const NATIVE_APPLICATION_UI_INVENTORY=Object.freeze([
  {kind:'2',name:'228',offset:6235064,size:396618,sha256:'7dd0b47f2a437025d2cfb388bd64ffa573b542038018f8d48d150714544e17c8'},
  {kind:'2',name:'229',offset:6631688,size:396618,sha256:'920011be3674bf42813fc670334ccc4a5aa2031499ae963f0b5d914fdccb1de9'},
  {kind:'2',name:'230',offset:7028312,size:396618,sha256:'a9e74c5b0561f966ab627e725087210cd37616187b4aab92d9eadb89f42747fe'},
- {kind:'2',name:'233',offset:7424936,size:5418,sha256:'e356084e35e7398e6ee77c0baea24a72caa6ebe037bdb7b30d2abdcfe462c3c6'}
+ {kind:'2',name:'233',offset:7424936,size:5418,sha256:'e356084e35e7398e6ee77c0baea24a72caa6ebe037bdb7b30d2abdcfe462c3c6'},
+ // v19: the Editor's Specify... colour dialog 221 (GetRGBDialogProc 10007750) and Add / Remove Sounds dialog 208 (AddRemoveDlgProc 10012300).
+ {kind:'5',name:'221',offset:8329096,size:532,sha256:'468ff8d9f7d94dfb0f4f45b1f0af865c1e0242b31f3850c42bb7b410712c2f45'},
+ {kind:'5',name:'208',offset:8325656,size:212,sha256:'9a9c5e794574590d26f76814106788ecdd126a34d6021abbff980aeb41572ab0'}
 ].map(Object.freeze));
-const UI_FORMAT_COUNTS=Object.freeze({'petz-native-application-ui-v1':3,'petz-native-application-ui-v2':4,'petz-native-application-ui-v3':8,'petz-native-application-ui-v4':9,'petz-native-application-ui-v5':11,'petz-native-application-ui-v6':13,'petz-native-application-ui-v7':14,'petz-native-application-ui-v8':16,'petz-native-application-ui-v9':18,'petz-native-application-ui-v10':40,'petz-native-application-ui-v11':41,'petz-native-application-ui-v12':49,'petz-native-application-ui-v13':51,'petz-native-application-ui-v14':56,'petz-native-application-ui-v15':57,'petz-native-application-ui-v16':63,'petz-native-application-ui-v17':66,'petz-native-application-ui-v18':71});
+const UI_FORMAT_COUNTS=Object.freeze({'petz-native-application-ui-v1':3,'petz-native-application-ui-v2':4,'petz-native-application-ui-v3':8,'petz-native-application-ui-v4':9,'petz-native-application-ui-v5':11,'petz-native-application-ui-v6':13,'petz-native-application-ui-v7':14,'petz-native-application-ui-v8':16,'petz-native-application-ui-v9':18,'petz-native-application-ui-v10':40,'petz-native-application-ui-v11':41,'petz-native-application-ui-v12':49,'petz-native-application-ui-v13':51,'petz-native-application-ui-v14':56,'petz-native-application-ui-v15':57,'petz-native-application-ui-v16':63,'petz-native-application-ui-v17':66,'petz-native-application-ui-v18':71,'petz-native-application-ui-v19':73});
 export async function createNativeApplicationUiResources({payload,module,memory=null}){
  const fail=detail=>{throw Error(`Native application UI requires ${detail}.`);};
  if(!module||!UI_FORMAT_COUNTS[payload?.format]||payload.source!=='Petz 5.exe'||payload.sourceSha256!=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'||payload.resources?.length!==UI_FORMAT_COUNTS[payload.format])fail('verified original resources and application module');

@@ -1,5 +1,5 @@
 import { NATIVE_HEAD_FLAGS } from "./native-base-ball-sizes.js";
-import { rotateNativeAddedOffset, rotateHeadPoint, nativeActorTilt } from "./texture-orientation.js";
+import { rotateNativeAddedOffset, rotateHeadPoint, nativeActorTilt, nativeAngleTrig } from "./texture-orientation.js";
 import { nativeLnzAddedDefinition, nativeLnzProjectionDefinition } from "./native-lnz-added-storage.js";
 import { nativeBallzAccessorsIntact } from "./native-ballz-storage.js";
 import { nativeCartesianRecordData } from "./native-cartesian-buffers.js";
@@ -47,6 +47,43 @@ function rawAdded(node, frame) {
     return { ...raw, added, offsets, definitions };
   } catch {
     return null;
+  }
+}
+// The raw loops' rotations run on scalars: rotateNativeAddedOffset's and
+// rotateHeadPoint's arithmetic on the same table values (nativeAngleTrig of each
+// angle -128..128, which the primitives' own table holds). Their argument
+// checks always pass there: offsets are Int32Array cells, rotation bytes are
+// signed bytes and coordinate differences are 32-bit. When the caller passes the
+// DWORDs the BallState's head angles (+54/+58/+5c) read
+// (nativeCartesianPoseStateWords) and they are disjoint from the points the
+// head loop writes, those angles are read once; an angle outside -128..128
+// keeps the per-ball loop, which fails at the first head ball as before.
+const COS = new Float64Array(257), SIN = new Float64Array(257);
+for (let angle = -128; angle <= 128; angle++) { const [c, s] = nativeAngleTrig(angle); COS[angle + 128] = c; SIN[angle + 128] = s; }
+function headAngles(words, data) {
+  if (!(words instanceof Uint32Array) || words.length !== 77 || !disjoint(words, data)) return null;
+  const yaw = words[0x15] | 0, pitch = words[0x16] | 0, roll = words[0x17] | 0;
+  if (roll < -128 || roll > 128 || pitch < -128 || pitch > 128 || yaw < -128 || yaw > 128) return null;
+  return { yaw, pitch, roll };
+}
+function fixedHead(raw, angles, capturedCount) {
+  const { data, base, activity, areas, pivot } = raw, at = pivot * 10, { yaw, pitch, roll } = angles;
+  const cy = COS[yaw + 128], sy = SIN[yaw + 128], cp = COS[pitch + 128], sp = SIN[pitch + 128];
+  const cr = COS[roll + 128], sr = SIN[roll + 128];
+  for (let ball = 0; ball < capturedCount; ball++) {
+    if (!NATIVE_HEAD_FLAGS[areas[ball]]) continue;
+    if (ball >= base && activity[ball - base] <= 0) continue;
+    const from = ball * 10;
+    const px = data.getInt16(at, true), py = data.getInt16(at + 2, true), pz = data.getInt16(at + 4, true);
+    let x = (data.getInt16(from, true) - px) | 0, y = (data.getInt16(from + 2, true) - py) | 0;
+    let z = (data.getInt16(from + 4, true) - pz) | 0, t;
+    // DoHeadRotation uses XY, YZ, XZ, unlike the raw animation rotation order.
+    if (roll !== 0) { t = (Math.imul(cr, x) + Math.imul(sr, y)) >> 8; y = (Math.imul(cr, y) - Math.imul(sr, x)) >> 8; x = t; }
+    if (pitch !== 0) { t = (Math.imul(cp, y) + Math.imul(sp, z)) >> 8; z = (Math.imul(cp, z) - Math.imul(sp, y)) >> 8; y = t; }
+    if (yaw !== 0) { t = (Math.imul(cy, x) + Math.imul(sy, z)) >> 8; z = (Math.imul(cy, z) - Math.imul(sy, x)) >> 8; x = t; }
+    data.setInt16(from, (((x + px) | 0) << 16) >> 16, true);
+    data.setInt16(from + 2, (((y + py) | 0) << 16) >> 16, true);
+    data.setInt16(from + 4, (((z + pz) | 0) << 16) >> 16, true);
   }
 }
 function rawHead(node, frame, capturedCount) {
@@ -111,7 +148,7 @@ export function createNativeFramePose(actor, world) {
   };
   if (typeof world?.getRawFrameNode !== "function") fail("getRawFrameNode");
   return {
-    apply(nodeKey, state, frame, rawFrame, capturedCount) {
+    apply(nodeKey, state, frame, rawFrame, capturedCount, words) {
       const node = object(world.getRawFrameNode(actor, nodeKey), "live receiver");
       integer(capturedCount, "captured count");
       const addedRaw = rawAdded(node, frame);
@@ -135,8 +172,14 @@ export function createNativeFramePose(actor, world) {
           if (ox !== 0 || row[1] !== 0 || row[2] !== 0) {
             const oy = row[1], oz = row[2];
             const roll = data.getInt8(from + 6), pitch = data.getInt8(from + 8), yaw = data.getInt8(from + 7);
-            const transformed = rotateNativeAddedOffset([ox, oy, oz], [roll, yaw, pitch]);
-            for (let axis = 0; axis < 3; axis++) data.setInt16(at + axis * 2, short(data.getInt16(at + axis * 2, true) + transformed[axis]), true);
+            // rotateNativeAddedOffset([ox, oy, oz], [roll, yaw, pitch]): XZ, XY, YZ.
+            let x = ox, y = oy, z = oz, c, s, t;
+            if (yaw !== 0) { c = COS[yaw + 128]; s = SIN[yaw + 128]; t = (c * x + s * z) >> 8; z = (c * z - s * x) >> 8; x = t; }
+            if (pitch !== 0) { c = COS[pitch + 128]; s = SIN[pitch + 128]; t = (c * x + s * y) >> 8; y = (c * y - s * x) >> 8; x = t; }
+            if (roll !== 0) { c = COS[roll + 128]; s = SIN[roll + 128]; t = (c * y + s * z) >> 8; z = (c * z - s * y) >> 8; y = t; }
+            data.setInt16(at, short(data.getInt16(at, true) + x), true);
+            data.setInt16(at + 2, short(data.getInt16(at + 2, true) + y), true);
+            data.setInt16(at + 4, short(data.getInt16(at + 4, true) + z), true);
           }
         }
       } else for (let added = 0; added < integer(node.field10c0, "added count"); added++) {
@@ -189,7 +232,9 @@ export function createNativeFramePose(actor, world) {
         }
       }
       const headRaw = rawHead(node, frame, capturedCount);
-      if (headRaw) {
+      const angles = headRaw && headAngles(words, headRaw.data);
+      if (angles) fixedHead(headRaw, angles, capturedCount);
+      else if (headRaw) {
         const { data, base, activity, areas, pivot } = headRaw, at = pivot * 10;
         for (let ball = 0; ball < capturedCount; ball++) {
           if (!NATIVE_HEAD_FLAGS[areas[ball]]) continue;

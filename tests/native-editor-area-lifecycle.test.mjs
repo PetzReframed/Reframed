@@ -1,3 +1,4 @@
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../web/native-reference-link.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -83,6 +84,14 @@ test('Editor temporary entry owns actual DrawPort and Horizon, publishes at nati
  createNativeActorDeletion(f.world).invoke(surface,surface.field0,0,1);createNativeActorDeletion(f.world).invoke(horizon,horizon.execution.field0,0,1);
 });
 
+// Soak finding: leaving the Editor with pets out deletes the Horizon, and AlpoSprite destruction names it in each pet's
+// event (+790) through sprite references that read it back by pointer. The published +cf0 pointer and a reference to it
+// must resolve to the Horizon sprite (its +130 virtual-base pointer), not to its bare allocation.
+test('the published Horizon pointer resolves to the Horizon sprite with its +130 virtual base',()=>{
+ const f=entryFixture();f.api.initializeTemporary(f.area);const p=f.heap.readPointer(f.area,0xcf0);
+ assert.ok(p.execution,'the Horizon sprite, not its raw allocation');assert.equal(typeof p.field130,'object');assert.equal(p.field130.field4,0x3b90);
+ const links=createNativeReferenceLink({...f.world,resolveReferenceLinkHead:(x,o)=>x.execution[`field${o.toString(16)}`]}),ref=constructNativeSpriteReference({});links.assign(ref,p);assert.equal(ref.fieldc,p);
+});
 test('custom scene entry skips the drawing port/listener and preserves custom-load, backdrop, object order',()=>{
  const f=entryFixture(22),initialVector=f.application.field0;f.api.initializeTemporary(f.area);
  assert.deepEqual(f.events,['register','unregister',['custom',0],['backdrop',1],'objects']);assert.equal(f.shell.flag2e,0);

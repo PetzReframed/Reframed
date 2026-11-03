@@ -2,16 +2,21 @@ import {nativeSpecialBreedBehavior} from './native-special-breed-initialization.
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
-import {createNativeReferenceLink,constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from './native-reference-link.js';
+import {createNativeReferenceLink,constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
 import {getNativeBreedVtableEvidence,isNativeBreedVtable} from './native-breed-startup-values.js';
 import {NATIVE_BREED_GENOME_EVIDENCE} from './native-breed-genome.js';
-import {createNativeGoalChaseFilter} from './native-goal-chase-filter.js';
+import {createNativeGoalGiftFilter} from './native-goal-gift-filter.js';
 import {createNativeAreaPermissions} from './native-area-permissions.js';
 import {createNativePersonalityTraitScoring} from './native-personality-trait-scoring.js';
 import {createNativePersonalityGoalScoring} from './native-personality-goal-scoring.js';
 import {createNativePlanFollowSprite} from './native-plan-follow-sprite.js';
 import {createNativePlanPickUpSprite} from './native-plan-pick-up-sprite.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
+import {createNativeSocialCandidateQuery} from './native-social-candidate-query.js';
+import {createNativePetStateVirtuals} from './native-pet-state-virtuals.js';
+import {createNativePetTargetGate} from './native-pet-target-gate.js';
+import {createNativePetAlertActions} from './native-pet-alert-actions.js';
+import {createNativePlanRunAround} from './native-plan-run-around.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
 import {createNativePetLocomotionCase} from './native-pet-locomotion-case.js';
 import {createNativePetState62} from './native-pet-state62.js';
@@ -49,7 +54,7 @@ export function createNativeSpecialBreedBehavior(world){
  const isPig=a=>getNativeBreedVtableEvidence(a?.execution?.field0)?.name==='Pig.dog'; //__RTDynamicCast PetSprite->PigSprite
  // Pet +14 IsCat / +18 IsDog: the module bodies of each breed (Pig/Bunny answer false).
  function species(a,slot){const t=a.execution.field0,evidence=getNativeBreedVtableEvidence(t),breed=evidence&&NATIVE_BREED_GENOME_EVIDENCE.find(r=>r.name===evidence.name);if(breed)return slot===0x14?breed.cat:breed.dog;if(t?.address===0x5b88c0)return Number(slot===0x14);if(t?.address===0x5b92d8)return Number(slot===0x18);return 0;}
- const child=createNativeGoalChaseFilter(world).child,fv=(a,slot,...args)=>slot===0x14||slot===0x18?species(a,slot):child(a,a.execution.field0,slot,...args);
+ const child=createNativeGoalGiftFilter(world).child,fv=(a,slot,...args)=>slot===0x14||slot===0x18?species(a,slot):child(a,a.execution.field0,slot,...args);
  const empty=()=>'global66acf8'in world?world.global66acf8:call('getNativeNullSprite');
  const cursor=()=>world.getNativeCursorSprite4ba5a0===undefined?createNativePetStartupWorldReferences(world).cursor():call('getNativeCursorSprite4ba5a0');
  const shell=()=>call('getShlGlobals');
@@ -57,7 +62,15 @@ export function createNativeSpecialBreedBehavior(world){
  const links=createNativeReferenceLink(world);
  // Owner, manager and Area virtuals reach the recovered EXE bodies.
  const base=createNativePlanFollowSprite(world),managers=createNativePlanPickUpSprite(world);
- function* ownerTask(a,slot,...args){const t=a.execution.field0;if(world.invokeNativeSpecialBreedOwnerVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeSpecialBreedOwnerVirtual',a,t,slot,...args));if(known(t)&&slot===0x384)return createNativePetSocialObjects(world).query(a,...args);return yield* resolveNativeTaskResultTask(base.ownerVirtualTask(a,t,slot,...args));}
+ function* ownerTask(a,slot,...args){const t=a.execution.field0;if(world.invokeNativeSpecialBreedOwnerVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeSpecialBreedOwnerVirtual',a,t,slot,...args));if(known(t)){if(slot===0x384)return createNativePetSocialObjects(world).query(a,...args);
+  // Pig's own +3b8 100048c0 aim body (42, 42, 0, 0) (native-breed-friendly-expression.js), and the imported EXE
+  // bodies: +35c IsSpriteInStrongContainer1 4b5c00, +6c0 LookAtSprite1 4f4a30, +820 MapAndPlayPetSound
+  // 56e230, +6d8 PlayDogAction4 4f4dc0.
+  if(slot===0x3b8)return createNativePetStateVirtuals(world).invoke(a,t,slot,...args);
+  if(slot===0x35c)return createNativePetTargetGate(world).invoke(a,t,slot,...args);
+  if(slot===0x6c0||slot===0x820)return createNativePetAlertActions(world).invoke(a,t,slot,...args);
+  if(slot===0x6d8)return yield* resolveNativeTaskResultTask(createNativePlanRunAround(world).ownerVirtualTask(a,t,slot,...args));}
+ return yield* resolveNativeTaskResultTask(base.ownerVirtualTask(a,t,slot,...args));}
  const owner=(a,slot,...args)=>runNativeSynchronousTask(ownerTask(a,slot,...args));
  function* managerTask(a,slot,...args){const m=a.execution.field3d50,t=m.field0;if(world.invokeNativeSpecialBreedManagerVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeSpecialBreedManagerVirtual',a,m,t,slot,...args));return yield* resolveNativeTaskResultTask(managers.managerVirtualTask(a,m,t,slot,...args));}
  const permissions=createNativeAreaPermissions(world);
@@ -227,8 +240,9 @@ export function createNativeSpecialBreedBehavior(world){
     case 1:{
      if(shell().field368%10!==0||plan.field40<=0)break;
      const raw=call('allocateNativePetConstruction',1);nativeRuntimeMemoryFor(raw).bytes(raw).fill(0);const vector={field0:raw,field4:0,field8:0};
-     const at=(p,i)=>{const h=nativeRuntimeMemoryFor(p),base=h.bytes(p).byteOffset-h.bytes(h.owner(p)).byteOffset+i*16,views=createNativeHeapRecordViews(h,h.owner(p));for(const n of[0,4,8,12])views.pointers.add(base+n);return views.record(base,16);};
-     const retire=()=>{const p=vector.field0,n=vector.field4;for(let i=0;i<(n>>>0);i++){const r=at(p,i);if(r.field0===NATIVE_SPRITE_REFERENCE_LINK_VTABLE||r.field0?.address===0x5b1524)links.destroy(r,0);else call('invokeNativeSpecialBreedReferenceVirtual',r,r.field0,8,0);}if(!nil(p))call('freeNativePetConstruction',p);vector.field0=null;};
+     // The rows are intrusive reference links: read them through the canonical row objects the query wrote.
+     const rows=createNativeSocialCandidateQuery(world),at=(p,i)=>rows.refAt(p,i);
+     const retire=()=>{const p=vector.field0;rows.destroyRows(p,vector.field4);if(!nil(p))call('freeNativePetConstruction',p);vector.field0=null;};
      const found=(yield* ownerTask(a,0x384,0,0,vector,1,0));
      if(found<=0){yield* finishGoal();retire();return;}
      for(let i=0;i<vector.field4;i++){const target=at(vector.field0,i).fieldc;

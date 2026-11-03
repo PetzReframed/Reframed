@@ -27,3 +27,13 @@ test('binary ofstream truncates on open, publishes on close and fails without it
  h.writeNativeEditorFileOutput(out,Uint8Array.of(1,2,3,4),3);h.writeNativeEditorFileOutput(out,Uint8Array.of(5),1);h.destroyNativeEditorFileOutput(out);assert.deepEqual(Array.from(h.constructNativePetSaveFileInput(z('C:\\Game\\Area\\old.env'),0xa1,prot,1).copyOriginal()),[1,2,3,5]);
  assert.deepEqual(events,[['C:\\Game\\Area\\old.env','modify'],['C:\\Game\\Area\\old.env','modify']]);
  const missing=h.constructNativeEditorFileOutput(z('C:\\Game\\None\\a.env'),0x82,prot,1);assert.equal(missing.fileDescriptor,-1);assert.throws(()=>h.writeNativeEditorFileOutput(missing,Uint8Array.of(1),1),/live owned output/);h.destroyNativeEditorFileOutput(missing);assert.equal(p.fileExists('C:\\Game\\None\\a.env'),false);});
+// Memory (soak 2026-11-02): the CRT read platform behind the runtime filesystem took a second private
+// copy of every mounted file (~277 MB of the startup files packet). It now reads the filesystem's own
+// copy; the caller's array is still copied once, so later changes to it are not seen.
+test('one private copy per mounted file serves both the CRT and the namespace',()=>{
+ const original=Uint8Array.prototype.slice;let copies=0;Uint8Array.prototype.slice=function(...a){if(this.length===4096)copies++;return original.apply(this,a);};
+ let fs;try{fs=createBrowserRuntimeFilesystem({files:[{path:'C:/Game/big.bin',bytes:new Uint8Array(4096).fill(7)}],currentDirectory:'C:/Game'});fs.mountFile({path:'C:/Game/more.bin',bytes:new Uint8Array(4096).fill(9)});}finally{Uint8Array.prototype.slice=original;}
+ assert.equal(copies,2);
+ const read=name=>{const h=fs.hostServices,file=h.fopen(name+'\0','rb'),out=new Uint8Array(4096);assert.equal(h.fread(out,1,4096,file),4096);h.fclose(file);return out;};
+ assert.ok(read('C:/Game/big.bin').every(v=>v===7));assert.ok(read('C:/Game/more.bin').every(v=>v===9));
+});

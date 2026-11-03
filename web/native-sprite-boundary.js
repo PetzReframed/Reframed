@@ -1,6 +1,6 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
-import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
+import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE,nativeReferenceRow} from './native-reference-link.js';
 export const NATIVE_SPRITE_BOUNDARY_TABLE=Object.freeze({address:0x5b6ffc});
 const headTable=Object.freeze({address:0x5a76d0});
 // Boundary4c6b50/4c6c00, scalar deleting4c6be0 and Alpo.SetBoundary4a7cd0.
@@ -14,7 +14,7 @@ export function createNativeSpriteBoundary(world){
   try{b.fieldc=rect.field0;b.field10=rect.field4;b.field14=rect.field8;b.field18=rect.fieldc;b.field1c=null;b.field20=0;b.field24=0;const p=call('allocateNativePetConstruction',1);if(nil(p)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Boundary allocation failed'),{nativeCode:e.code});}nativeRuntimeMemoryFor(p).bytes(p).fill(0);b.field1c=p;b.flag29=secondFlag;b.field2c=null;b.flag28=firstFlag;b.field0=NATIVE_SPRITE_BOUNDARY_TABLE;return b;
   }catch(e){if(Number.isInteger(e?.nativeCode))retireHead(b);throw e;}
  }
- function destroy(b,flags=0){let stage=0;try{const count=b.field20,raw=b.field1c;if(count){const heap=nativeRuntimeMemoryFor(raw),owner=heap.owner(raw),delta=heap.bytes(raw).byteOffset-heap.bytes(owner).byteOffset,v=createNativeHeapRecordViews(heap,owner);for(let i=0;i<count;i++){const offset=delta+i*16;for(let k=0;k<16;k+=4)v.pointers.add(offset+k);const row=v.record(offset,16);if(world.invokeNativeBoundaryReferenceDestructor)call('invokeNativeBoundaryReferenceDestructor',row,row.field0,8,0);else links.destroy(row,0);}}
+ function destroy(b,flags=0){let stage=0;try{const count=b.field20,raw=b.field1c;if(count){for(let i=0;i<count;i++){const row=nativeReferenceRow(raw,i);if(world.invokeNativeBoundaryReferenceDestructor)call('invokeNativeBoundaryReferenceDestructor',row,row.field0,8,0);else links.destroy(row,0);}}
    const allocation=b.field1c;if(!nil(allocation)){free(allocation);b.field1c=null;}b.field0=headTable;stage=1;while(b.field4!==b)links.unlink(b.field4);b.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;links.detach(b);
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(stage===0)retireHead(b);else{b.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;links.detach(b);}}throw e;}
   if(Number(flags)&1)free(b);return b;

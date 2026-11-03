@@ -83,11 +83,21 @@ function fields(target, words, descriptors) {
   Object.defineProperties(target, descriptors);
 }
 
+const plainStates = new WeakSet();
 export function createNativeCartesianPoseState(words) {
   if (!(words instanceof Uint32Array) || words.length !== 77) fail("77 explicit state DWORDs");
   const state = { words, bytes: new Uint8Array(words.buffer, words.byteOffset, words.byteLength) };
   fields(state, words, STATE_FIELDS);
+  plainStates.add(state);
   return state;
+}
+// The DWORDs behind a state made by createNativeCartesianPoseState. Its field
+// accessors are own and non-configurable, so reading a field from it, or from
+// an object that inherits it without shadowing that field, is a pure load of
+// words[index] | 0 (>>> 0 for fielde4). Anything else (execution states,
+// frames, proxies, other objects) gives null.
+export function nativeCartesianPoseStateWords(state) {
+  return plainStates.has(state) ? state[WORDS] : null;
 }
 
 // A real live indexed Array, not a TypedArray proxy or a copied byte buffer.

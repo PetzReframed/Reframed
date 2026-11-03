@@ -14,6 +14,7 @@ from petz.native_salon_resources import native_salon_resource_packet
 from petz.native_garment_resources import native_garment_resource_packet
 from petz.native_garment_inventory import INVENTORY as GARMENT_INVENTORY
 from petz.native_enchanted_box_resources import native_enchanted_box_resource_packet, native_enchanted_box_file_sources
+from petz.native_editor_sound_inventory import native_editor_sound_file_sources
 from petz.native_goto_icon_resources import native_goto_icon_resource_packet
 from dataclasses import asdict
 from petz.scp import ScriptLibrary
@@ -96,6 +97,8 @@ def application_startup_payload(s, *, fonts, breed_ids=None):
    relative=directory+'/'+entry.name
    if relative in paths:p['files'].append({'path':'C:/Petz/Resource/'+relative,'encoded':base64.b64encode((s.resource_root/relative).read_bytes()).decode()})
  p['files'].extend({'path':'C:/Petz/Resource/'+row['relativePath'],'encoded':row['encoded']} for row in native_enchanted_box_file_sources(s))
+ # The Editor's sound list (100112f0) and XSoundPlay (1000ec30) read the loose \Resource\Playscene Editor sounds.
+ p['files'].extend({'path':'C:/Petz/Resource/'+row['relativePath'],'encoded':row['encoded']} for row in native_editor_sound_file_sources(s))
  # The Elf and Winter garments name loose \Resource\Downloaded_Textures bitmaps.
  p['files'].extend({'path':'C:/Petz/Resource/Downloaded_Textures/'+e.name,'encoded':base64.b64encode(Path(e.path).read_bytes()).decode()} for e in sorted(os.scandir(s.resource_root/'Downloaded_Textures'),key=lambda e:e.name) if e.name.lower().endswith('.bmp'))
  # General Options (40b0b0) lists the wallpapers matching \Resource\Wallpaper\logo.bmp.

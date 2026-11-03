@@ -34,10 +34,11 @@ test('Vase mouth uses half-open center bounds and the live cursor as fallback',(
  }
 });
 
-test('Vase accepts only dead non-seed plants fitting its strict width and an Area host',()=>{
- for(const[options,seed,host,want]of[[{},0,true,2],[{live:1},0,true,1],[{},1,true,1],[{type:5},0,true,1],[{rect:[0,0,70,40]},0,true,1],[{rect:[0,0,69,40]},0,true,2],[{},0,false,1]]){
-  const f=fixture();f.set(options);f.plant.execution.flag3c68=seed;if(!host)f.world.castNativeMarbleVaseArea=()=>null;
-  assert.equal(f.api.dropTest(f.vase,f.plant),want);assert.equal(f.events.filter(e=>e.slot===0x28).length,2);f.close();
+test('Vase accepts only dead non-seed plants and an Area host; only a Carrot keeps the strict width test',()=>{
+ const carrot={module:{container:'Toyz/Carrot Seeds.toy'}},daisy={module:{container:'Toyz/Daisy Seeds.toy'}};
+ for(const[options,seed,host,want,table=daisy]of[[{},0,true,2],[{live:1},0,true,1],[{},1,true,1],[{type:5},0,true,1],[{rect:[0,0,70,40]},0,true,2],[{rect:[0,0,70,40]},0,true,1,carrot],[{rect:[0,0,69,40]},0,true,2,carrot],[{rect:[0,0,200,40]},0,true,2],[{rect:[0,0,200,40],live:1},0,true,1],[{rect:[0,0,200,40]},1,true,1],[{},0,false,1]]){
+  const f=fixture();f.set(options);f.plant.execution.field0=table;f.plant.execution.flag3c68=seed;if(!host)f.world.castNativeMarbleVaseArea=()=>null;
+  assert.equal(f.api.dropTest(f.vase,f.plant),want);assert.equal(f.events.filter(e=>e.slot===0x28).length,2,'both original rectangle queries still run');f.close();
  }
 });
 

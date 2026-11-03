@@ -42,6 +42,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativePetStateVirtuals} from './native-pet-state-virtuals.js';
+import {createNativePetStateLedgeJump} from './native-pet-state-ledge-jump.js';
 import {createNativePetRelativePoint} from './native-pet-relative-point.js';
 import {NATIVE_UTILITY_SPRITE_VTABLES} from './native-pet-utility-sprites.js';
 import {randomSample} from './goal-selection.js';
@@ -95,7 +96,8 @@ export function createNativePetStateLocomotion(world){
    const bytes=nativeRuntimeMemoryFor(actor).bytes(actor,0x3bd0,8);return new DataView(bytes.buffer,bytes.byteOffset,8).getFloat64(0,true);}
   if([0x53c,0x56c,0x37c,0x8b4,0x414,0x480,0x72c,0x550,0x540,0x18c,0x31c,0x374,0x564,0x568,0x570,0x54c].includes(slot))return world.invokeNativePetLocomotionVirtual===undefined?createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args):call('invokeNativePetLocomotionVirtual',actor,table,slot,...args);
   if(slot===0x26c){const target=args[0];if(nil(target))return 0;const captured=target.execution.field0;if(known(captured))return 1;if(isNativeUtilitySpriteTable(captured))return 0;return call('invokeUnknownNativePetLocomotionVirtual',target,captured,0x10);}
-  if([0x310,0xe8,0x348,0x350,0x4a0,0xdc,0x2e8,0x3c4].includes(slot))return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);
+  if([0x310,0xe8,0x348,0x350,0x4a0,0xdc,0x2e8,0x3c4,0x3bc].includes(slot))return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);
+  if(slot===0x8c4&&known(table))return createNativePetStateLedgeJump(world).invoke(actor,table,slot,...args); //PushDogAction 57d530
   return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
  }
  const virtual=(actor,slot,...args)=>world.invokeNativePetLocomotionStateVirtual===undefined?invoke(actor,actor.execution.field0,slot,...args):call('invokeNativePetLocomotionStateVirtual',actor,actor.execution.field0,slot,...args);
@@ -407,12 +409,14 @@ export function createNativePetStateLocomotion(world){
      if(s.field3dbc!==0&&virtual(actor,0x94,1)===0)virtual(actor,0x8c8,s.field3dbc,1,1);
      let selected;
      if(raw[2]!==0&&virtual(actor,0x18c,1)===1){
-      if(low(virtual(actor,0x310)))fail('526f9f held locomotion action');
-      if(s.field3dc0===4&&selectionRoll()<60){s.field3dc0=0;selected=5;}
+      // 526f9b..526fd0: asleep (+310 AreWeAsleep 57e4c0), +3bc then +8c4 action 0xbc within twice
+      // +3e04 of the local at +4, else 0x54a; no +8b8 selection.
+      if(low(virtual(actor,0x310))){virtual(actor,0x3bc);const distance=new DataView(raw.buffer,raw.byteOffset,raw.byteLength).getInt32(4,true);virtual(actor,0x8c4,distance<((s.field3e04<<1)|0)?0xbc:0x54a);selected=null;}
+      else if(s.field3dc0===4&&selectionRoll()<60){s.field3dc0=0;selected=5;}
       else if(s.field3dc0===12&&selectionRoll()<60){s.field3dc0=0;selected=13;}
       else selected=s.field3dc0;
      }else selected=s.field3dc0;
-     virtual(actor,0x8b8,selected);s.field4b68=(s.field4b68+1)|0;
+     if(selected!==null)virtual(actor,0x8b8,selected);s.field4b68=(s.field4b68+1)|0;
     }
     if(s.field3dc0===19||s.field3dc0===20||selectionRoll()<20)virtual(actor,0x8dc,1,1);
     virtual(actor,0x54c);

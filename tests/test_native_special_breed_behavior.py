@@ -103,11 +103,45 @@ class SpecialBreedBehaviour(unittest.TestCase):
         self.assertIn('push 0xa\nmov eax, dword ptr [esi]\ncall dword ptr [eax + 0xe8]', swat)
         self.assertNotIn('0x350', swat)
 
+    def test_film_destructors(self):
+        # Each module film's slot 0 calls ~Petz5Filmstrip (EXE ordinal 1097) and, with
+        # flag 1, PetzDelete (5638): native-breed-deletion.js destroys it as an EXE film.
+        for path, table, dtor, iat in ((BUNNY, 0x558c, 0x100016f0, (0x10004a54, 0x100049f4)), (PIG, 0x8d90, 0x100019b0, (0x100080a0, 0x10008090))):
+            pe, base, img = image(path)
+            self.assertEqual(struct.unpack_from('<I', img, table)[0], dtor)
+            body = disassembly(path, dtor, dtor + 0x1e)
+            self.assertIn(f'call dword ptr [{hex(iat[0])}]', body)
+            self.assertIn(f'call dword ptr [{hex(iat[1])}]', body)
+            ordinals = {imp.address: imp.ordinal for entry in pe.DIRECTORY_ENTRY_IMPORT for imp in entry.imports}
+            self.assertEqual([ordinals[a] for a in iat], [1097, 5638])
+        self.assertIn("film.field0=NATIVE_TEXTURE_BITMAP_VTABLE;", (WEB / 'native-breed-deletion.js').read_text(encoding='utf-8'))
+
+    def test_asleep_locomotion_branch(self):
+        # State 4 (524f70) 526f8d..526fd0, reached by a sleepy pig: asleep, +3bc then +8c4(0xbc or 0x54a).
+        exe = RESOURCE.parent / "Petz 5.exe"
+        body = disassembly(exe, 0x526f8d, 0x526fd2)
+        for needle in ('call dword ptr [eax + 0x310]', 'call dword ptr [edx + 0x3bc]', 'shl ecx, 1', 'setl dl', 'and edx, 0x48e', 'add edx, 0xbc', 'call dword ptr [eax + 0x8c4]', 'jmp 0x527044'):
+            self.assertIn(needle, body)
+        self.assertIn("virtual(actor,0x8c4,distance<((s.field3e04<<1)|0)?0xbc:0x54a);selected=null;", (WEB / 'native-pet-state-locomotion.js').read_text(encoding='utf-8'))
+
+    def test_hart_leaves_with_the_room(self):
+        # A natural mating's Hart is still in the room when a due litter takes its
+        # mother to the Nursery: Area exit calls its +1b0 (bare RET) and +10 (false).
+        exe = RESOURCE.parent / "Petz 5.exe"
+        pe, base, img = image(exe)
+        slot = lambda o: struct.unpack_from('<I', img, 0x5bb3d8 + o - base)[0]
+        self.assertEqual([slot(o) for o in (0x10, 0x1c, 0x20, 0x18c, 0x1b0)], [0x4b2670, 0x4b2670, 0x4b2670, 0x4206c0, 0x4098f0])
+        self.assertEqual(img[0x4b2670 - base:0x4b2673 - base], bytes.fromhex('32c0c3'))  # xor al,al; ret
+        self.assertEqual(img[0x4098f0 - base], 0xc3)
+        self.assertIn('||table===NATIVE_HART_TABLES.root;', (WEB / 'native-area-activation.js').read_text(encoding='utf-8'))
+
     def test_port_sources(self):
         behaviour = (WEB / 'native-special-breed-behavior.js').read_text(encoding='utf-8')
         for needle in ("if(breed==='Bunny.cat'&&rva===0x5554)return 0;", 'token.field44=0x3a;', 'token.field44=s.field4bd8;',
                        'return Math.trunc(1.2*75)|0;', 'const action=category>=1&&category<=8?0x4f:-1;',
-                       'inv(t,t.execution.field0,0x1f0,10,random);', 'newState(s.field4be0)'):
+                       'inv(t,t.execution.field0,0x1f0,10,random);', 'newState(s.field4be0)',
+                       'const child=createNativeGoalGiftFilter(world).child,',
+                       'rows=createNativeSocialCandidateQuery(world),at=(p,i)=>rows.refAt(p,i);'):  # +85c FindSmallDesktopToy 573100 (ordinal 4025)
             self.assertIn(needle, behaviour)
 
 

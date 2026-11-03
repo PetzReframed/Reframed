@@ -72,7 +72,10 @@ MEDIA = r"""R=>{const{world,heap}=R.owners,a=world.global66a820,i32=(p,o)=>{cons
    bmp={names:Array.from({length:nn},(_,k)=>text(heap.readPointer(nd,k*4))),films,image:rect(b,0x3c60),rate:i32(b,0x3c7c),step:i32(b,0x3c84),index:i32(b,0x3c94),counter:i32(b,0x3c98),handle:bb[0x3667],draw:rect(b,0x140),grab:rect(b,0x3bb0),inScene:(heap.readPointer(b,0x3b64)??0)!==0,table:heap.readPointer(b,0)?.rva??null};}
   out.push({selected:ob[0x3cb4],points:pts,shown:ob[0x3cc0],mode:i32(o,0x3cc4),transparent:i32(o,0x3cd8),sounds:i32(o,0x3cd0),bounds:rect(o,0x140),bmp});}
  const surface=world.global668e30?.field4;
- return{page:a.fielddd4,backdrop:text(heap.readPointer(a,0xce8)),backdropSurface:Boolean(surface),embedded:i32(a,0xda4),count:n,objects:out,target:heap.readPointer(a,0xf74)===null?null:[...Array(n).keys()].find(j=>heap.readPointer(rows,j*4)===heap.readPointer(a,0xf74))??-2,stack:heap.stackDiagnostics()};}"""
+ return{page:a.fielddd4,backdrop:text(heap.readPointer(a,0xce8)),backdropSurface:Boolean(surface),embedded:i32(a,0xda4),count:n,objects:out,target:(()=>{try{const t=heap.readPointer(a,0xf74);return t===null?null:[...Array(n).keys()].find(j=>heap.readPointer(rows,j*4)===t)??-2;}catch{return 'freed';}})(),stack:heap.stackDiagnostics()};}"""
+# Page 18: the icon name and the preview filmstrip (+d3c: kind, width, height).
+ICON = r"""R=>{const{world,heap}=R.owners,a=world.global66a820,i32=(p,o)=>{const x=heap.bytes(p);return new DataView(x.buffer,x.byteOffset,x.length).getInt32(o,true);},n=heap.readPointer(a,0xd40),f=heap.readPointer(a,0xd3c);
+ return{page:a.fielddd4,name:n?String.fromCharCode(...heap.bytes(n).subarray(0,heap.bytes(n).indexOf(0))):null,preview:f?[i32(f,0xc),i32(f,0x120),i32(f,0x11c)]:null,stack:heap.stackDiagnostics()};}"""
 MOUSE = r"""R=>{const{world:w,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect();return{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight,x:sh.field2f8,y:sh.field2fc,popup:sh.flag554};}"""
 FILE = r"""(R,C,G,name)=>{const{world}=R.owners,path='C:\\Petz\\Resource\\Area\\'+name+'.env',z=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),input=world.constructNativePetSaveFileInput(z(path),0xa1,world.getNativePetSaveFileOpenProtection(),1);
  if(input.fileDescriptor===-1){world.destroyNativePetSaveFileInput(input);return null;}const bytes=Array.from(input.copyOriginal());world.closeNativePetSaveFileInput(input);world.destroyNativePetSaveFileInput(input);return bytes;}"""
@@ -136,6 +139,12 @@ def run(browser, origin, runtime, files):
         out['pathText'] = d.locator('[data-native-control-id="1374"]').evaluate("e=>e.querySelector('input,textarea')?.value??e.value??e.textContent")
         assert out['pathText'].strip() == 'C:\\Uploads\\backdrop.bmp', out
         # Page 15: New Interaction, then Load Bitmap... from its popup with two files.
+        # Page 18: Browse sets the icon name (+d40); 10012420 loads the preview (+d3c), which the dialog paints (100138f0).
+        menu(d, 'Goto', 'Import Icon'); d = dialog(270); wait(3)
+        d.locator('[data-native-control-id="1221"]').click(); choose([files['icon']]); wait(6)
+        out['icon'] = native(page, ICON)
+        assert out['icon']['name'] == 'C:\\Uploads\\icon.bmp' and out['icon']['preview'] == [2, 40, 40] and out['icon']['stack'] == {'frames': 0, 'bytes': 0} and not errors, out
+        page.screenshot(path=str(OUT / f'browser-editor-media-icon-{runtime}.png'))
         menu(d, 'Goto', 'Define Interactions'); d = dialog(267); wait(3)
         d.locator('[data-native-control-id="1267"]').click(); wait(4)
         o = media()['objects'][0]; (l, t), (r, _), (_, b) = o['points'][0], o['points'][1], o['points'][2]
@@ -145,7 +154,7 @@ def run(browser, origin, runtime, files):
         page.locator('[data-native-track-popup="true"] button', has_text='Load Bitmap...').first.click()
         choose([files['a'], files['b']])
         out['loaded'] = m = media(); bmp = m['objects'][0]['bmp']
-        assert out['pickers'][1]['multiple'] is True, out
+        assert out['pickers'][1]['multiple'] is False and out['pickers'][2]['multiple'] is True, out
         assert bmp and bmp['names'] == ['C:\\Uploads\\frame-a.bmp', 'C:\\Uploads\\frame-b.bmp'] and bmp['table'] == 0x1ff98, out
         assert [(f['kind'], f['width'], f['height'], f['frame'], f['table']) for f in bmp['films']] == [(2, 40, 30, 0, 0x1f130), (2, 36, 24, 0, 0x1f130)], out
         ib = m['objects'][0]['bounds']
@@ -153,9 +162,23 @@ def run(browser, origin, runtime, files):
         assert bmp['grab'] == [ib[0] - 2, ib[1] - 34, ib[0] + 48, ib[1] - 2], out
         assert bmp['draw'] == [ib[0] - 2, ib[1] - 34, max(ib[0] + 48, ib[0] + 38), ib[1] + 26], out
         assert m['stack'] == {'frames': 0, 'bytes': 0} and not errors, errors
+        # Transparent Color > Specify... (0x4e8e -> 10008b8a): dialog 0xdd (GetRGBDialogProc 10007750) shows the current
+        # colour; OK with red 10, green 20, blue 30 stores 0x800a141e in +3cd8.
+        to(cx, cy); page.mouse.down(button='right'); wait(3); page.mouse.up(button='right')
+        poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
+        page.locator('[data-native-track-popup="true"] [data-native-submenu="Transparent Color"]').click()
+        page.locator('[data-native-submenu-panel="true"] button', has_text='Specify...').first.click()
+        rgb = dialog(221)
+        out['rgbShown'] = [rgb.locator(f'[data-native-control-id="{n}"]').evaluate("e=>e.querySelector('input')?.value??e.value") for n in (1302, 1300, 1301)]
+        for n, value in ((1302, '10'), (1300, '20'), (1301, '30')):
+            box = rgb.locator(f'[data-native-control-id="{n}"]'); (box.locator('input') if box.locator('input').count() else box).fill(value)
+        rgb.locator('[data-native-control-id="1"]').click(); poll("()=>document.querySelector('[data-native-dialog-id=\"221\"]')===null"); wait(4)
+        out['specified'] = media()['objects'][0]['transparent']
+        assert out['rgbShown'] == ['255', '255', '255'] and out['specified'] == (0x800a141e - (1 << 32)), out
         wait(10); page.screenshot(path=str(OUT / f'browser-editor-media-page15-{runtime}.png'))
         # Save on page 20.
         menu(d, 'Goto', 'Save Your Playscene'); d = dialog(272)
+        out['beforeSave'] = media()
         d.locator('[data-native-control-id="1269"]').fill(NAME); d.locator('[data-native-control-id="10001"]').click()
         alert = page.get_by_role('alertdialog'); alert.wait_for(state='visible', timeout=120000)
         out['message'] = alert.inner_text(); alert.get_by_role('button', name='OK').click(); alert.wait_for(state='detached', timeout=60000)
@@ -165,18 +188,34 @@ def run(browser, origin, runtime, files):
         memory = lambda data: i32(0x15aa7) + i32(len(data)) + data
         backdrop_row = b'\x01' + memory(raw['backdrop'])
         assert saved.count(backdrop_row) == 1, 'backdrop row'
+        # The header's icon (1000d742): 1, then the DIB (no file header) resized to 32x32 by XResizeDib (nearest samples), its
+        # header keeping the file's image size.
+        dib = raw['icon'][14:]; hdr = bytearray(dib[:40]); struct.pack_into('<ii', hdr, 4, 32, 32); px = bytearray()
+        for y in range(32):
+            for x in range(32): o = 40 + (y * 40 // 32) * 120 + (x * 40 // 32) * 3; px += dib[o:o + 3]
+        icon_row = b'\x01' + memory(bytes(hdr) + bytes(px))
+        out['iconAt'] = saved.find(icon_row); assert 0 < out['iconAt'] < 200 and saved.count(icon_row) == 1, 'icon row'
         # The interaction row: points, +3cb4, +3cd8, no sounds, +3cc4, 1, then the Sprite_BMP's StreamOut.
-        it = out['loaded']['objects'][0]; bm = it['bmp']
+        it = out['beforeSave']['objects'][0]; bm = it['bmp']
         row = i32(len(it['points'])) + b''.join(i32(x) + i32(y) for x, y in it['points']) + bytes([it['selected']]) + i32(it['transparent']) + i32(0) + i32(it['mode']) + b'\x01'
-        row += b''.join(i32(v) for v in bm['image']) + i32(bm['rate']) + i32(2) + mystring(bm['names'][0]) + mystring(bm['names'][1])
+        # Leaving page 15 hid the interaction (10008fd0 -> 10009c90): the handle is gone and the draw rectangle is the
+        # current bitmap centred on the image, which StreamOut writes; with the handle placed it writes the image rectangle.
+        assert bm['handle'] == 0 and bm['index'] == 0 and bm['draw'] == [bm['image'][0] + 18 - 20, bm['image'][1] + 12 - 15, bm['image'][0] + 18 + 20, bm['image'][1] + 12 + 15], out
+        row += b''.join(i32(v) for v in (bm['image'] if bm['handle'] else bm['draw'])) + i32(bm['rate']) + i32(2) + mystring(bm['names'][0]) + mystring(bm['names'][1])
         row += i32(2) + memory(raw['a']) + memory(raw['b'])
-        out['rowAt'] = saved.find(row); assert out['rowAt'] > 0 and saved.count(row) == 1, 'interaction row'
+        out['rowAt'] = saved.find(row)
+        if out['rowAt'] < 0 or saved.count(row) != 1:
+            (OUT / f'saved-{runtime}.env').write_bytes(saved); (OUT / f'row-{runtime}.bin').write_bytes(row)
+        assert out['rowAt'] > 0 and saved.count(row) == 1, ('interaction row', out['beforeSave'])
         out['savedLength'] = len(saved)
         # Open it again from the wizard in this session (flag 1: the files by name).
+        # The saved name is the current one (1000fc80 compares it), so start a new playscene first, then open it.
+        d = dialog(252); d.locator('[data-native-control-id="1379"]').select_option(index=0); wait(4)
+        assert media()['count'] == 0, out
         d = dialog(252); d.locator('[data-native-control-id="1379"]').select_option(label=NAME); wait(4); d = dialog(252)
         menu(d, 'Goto', 'Define Interactions'); d = dialog(267); wait(6)
         out['reopened'] = media(); rb = out['reopened']['objects'][0]['bmp']
-        assert rb and rb['names'] == bm['names'] and [(f['kind'], f['width'], f['height']) for f in rb['films']] == [(2, 40, 30), (2, 36, 24)] and rb['image'] == bm['image'], out
+        assert rb and rb['names'] == bm['names'] and [(f['kind'], f['width'], f['height']) for f in rb['films']] == [(2, 40, 30), (2, 36, 24)] and rb['image'] == bm['draw'], out  # StreamIn reads the saved rectangle into +3c60
         assert out['reopened']['backdrop'] == 'C:\\Uploads\\backdrop.bmp' and out['reopened']['stack'] == {'frames': 0, 'bytes': 0} and not errors, errors
         # Reload; enter the saved playscene from Go To > Custom Scenes (flag 0: the embedded copies).
         page.close(); page, errors, poll = session(context); start(page, poll, runtime, origin); offset.clear()
@@ -211,6 +250,7 @@ def main():
     files['backdrop'].write_bytes(bmp24(64, 48, lambda x, y: (x * 4, y * 5, 128)))
     files['a'].write_bytes(bmp24(40, 30, lambda x, y: (255, x * 6, y * 8)))
     files['b'].write_bytes(bmp24(36, 24, lambda x, y: (x * 7, 255, y * 10)))
+    files['icon'] = folder / 'icon.bmp'; files['icon'].write_bytes(bmp24(40, 40, lambda x, y: (x * 6, y * 6, (x * y) & 255)))
     OUT.mkdir(parents=True, exist_ok=True)
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
 

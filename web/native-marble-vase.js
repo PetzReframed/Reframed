@@ -19,6 +19,8 @@ import {castNativePetUpdateAttachment} from './native-pet-startup-world-referenc
 import {createNativeReferenceHeadDestruction} from './native-reference-head-destruction.js';
 
 export const NATIVE_MARBLE_VASE_SHA256='89cd5c9a53a6bfe2462c25698f14d140135340a1a3e4707eb58a1c0694024876';
+// The Flowers toy's selector-0 potted flower (Sprite_Bowl_F1); selector 1 is a butterfly.
+const isNativeVaseFlowerPot=t=>t?.module?.container==='Toyz/Flowers.toy'&&nativeFamilyRoomToyKind(t)==='bowl';
 export const NATIVE_MARBLE_VASE_SLOTS=Object.freeze([0x1a4,0x1a8,0x1ac,0x1cc,0x2e4,0x2e8,0x2ec,0x2f0]);
 // Sprite_Vase_M1 original module: properties12f0, admission1390 and
 // position1a60. Container traversal/drawing are separate from these operations.
@@ -65,7 +67,12 @@ export function createNativeMarbleVase(world,dispatch){
   views.record(0,16).field4=top;views.record(0,16).fieldc=bottom;
   const own=v(actor,0x28),ownLeft=own.field0,ownTop=own.field4,ownRight=own.field8,ownBottom=own.fieldc;
   views.record(0,16).field4=ownTop;views.record(0,16).fieldc=ownBottom;
-  return type===31&&deadPlant&&(((ownRight-ownLeft)|0)+10|0)>((right-left)|0)?accepts():1;
+  const fits=(((ownRight-ownLeft)|0)+10|0)>((right-left)|0);
+  // Owner request 2026-11-02, a deliberate deviation: every flower goes in.
+  // A picked flower skips the width test (Carrot keeps it), and the Flowers
+  // toy's potted flower is admitted too. All original queries above still run.
+  if(type===31&&deadPlant&&(fits||plant.execution.field0.module?.container!=='Toyz/Carrot Seeds.toy'))return accepts();
+  return isNativeVaseFlowerPot(target.execution.field0)?accepts():1;
  });}
  // 1a60: clamp the child's hold point, translate its rectangle, and always
  // set its grab rectangle bottom to the mouth bottom. False does not move it.

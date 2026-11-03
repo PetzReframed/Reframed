@@ -151,6 +151,51 @@ export function createNativeRawMemory(world) {
     callOne("globalUnlock", handle);
   }
 
+  // lock and unlock for an XMemory receiver whose fields nativeMemoryStorage
+  // installed over the span X (nativeMemoryStorageSpan(memory)), with every
+  // field access made as its installed accessor makes it, without the
+  // property lookup and accessor call: the same reads, writes, calls and
+  // failures as lock and unlock.
+  const xPointer = (memory, X, offset) => {
+    if (X.direct()) { if (X.life.freed) X.access(); return X.resolvePointer(X.data.getUint32(offset, true)); }
+    return X.memory.readPointer(memory, offset);
+  };
+  const xWord = (memory, X, offset) => {
+    if (X.direct()) { if (X.life.freed) X.access(); return X.data.getInt32(offset, true); }
+    return offset === 12 ? memory.fieldc : memory.field8;
+  };
+  const xSetCount = (memory, X, value) => {
+    if (X.direct()) { if (X.life.freed) X.access(); X.data.setInt32(12, value, true); }
+    else memory.fieldc = value;
+  };
+  function lockSpan(memory, first, second, X) {
+    record(memory);
+    const handle = pointer(xPointer(memory, X, 24));
+    if (isNull(handle)) return handle;
+    const count = (signed(xWord(memory, X, 12)) + 1) | 0;
+    xSetCount(memory, X, count);
+    if (count <= 1) {
+      const locked = pointer(callOne("globalLock", handle));
+      X.memory.writePointer(memory, 4, locked);
+      if (isNull(locked)) {
+        call("reportRawMemoryDiagnostic", 0x63e6a0, xWord(memory, X, 8));
+        xSetCount(memory, X, (signed(xWord(memory, X, 12)) - 1) | 0);
+      }
+    }
+    return pointer(xPointer(memory, X, 4));
+  }
+
+  function unlockSpan(memory, X) {
+    record(memory);
+    const count = signed(xWord(memory, X, 12));
+    if (count <= 0) return;
+    xSetCount(memory, X, (count - 1) | 0);
+    if (count - 1 > 0) return;
+    const handle = pointer(xPointer(memory, X, 24));
+    X.memory.writePointer(memory, 4, null);
+    callOne("globalUnlock", handle);
+  }
+
   function free(memory) {
     record(memory);
     while (signed(memory.fieldc) > 0) unlock(memory);
@@ -161,5 +206,5 @@ export function createNativeRawMemory(world) {
     memory.fieldc = 0;
   }
 
-  return { construct, allocate, lock, unlock, free };
+  return { construct, allocate, lock, unlock, lockSpan, unlockSpan, free };
 }

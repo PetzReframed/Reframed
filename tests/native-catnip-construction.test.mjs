@@ -45,3 +45,13 @@ test('Catnip publishes both moved heads through the virtual base reloaded after 
  assert.equal(actor.execution.field3c88.field0,nativeFamilyRoomToyTables(module).head);
  actor.execution.field130=nativeFamilyRoomToyTables(module).vb;createNativeActorDeletion(world).invoke(actor,actor.execution.field0,0,1);world.freeNativePetConstruction(info);assert.equal(heap.diagnostics().heapAllocations,0);assert.equal(heap.stackDiagnostics().frames,0);
 });
+
+test('Catnip GetSpeed +27c reaches AlpoSprite 420b50 through the toy dispatcher (Foley 1220 asks it off area type 3)',async()=>{
+ const {createNativeToyUpdateVirtuals}=await import('../web/native-toy-update-virtuals.js');
+ const f=fixture(),bytes=f.heap.bytes(f.actor,0x3bd0,8);new DataView(bytes.buffer,bytes.byteOffset,8).setFloat64(0,12.5,true);
+ assert.equal(createNativeToyUpdateVirtuals(f.world)(f.actor,f.s.field0,0x27c),12.5);
+ // The original Foley: a drop outdoors (Area +b8 type 0) is quiet below speed 10 and asks for no sound.
+ new DataView(bytes.buffer,bytes.byteOffset,8).setFloat64(0,0,true);const area={field0:{area:true}};Object.assign(f.world,{global66a820:area,invokeNativeCatnipAreaVirtual:()=>0});
+ const sounds=[];const dispatch=createNativeToyUpdateVirtuals(f.world),api=createNativeCatnipPlant(f.world,(a,t,slot,...args)=>{if(slot===0x2a4){sounds.push(args.slice(1));return;}if(slot===0x2ac||slot===0x34){if(slot===0x34){args[0].field0=5;args[0].field4=6;return args[0];}return;}return dispatch(a,t,slot,...args);});
+ api.foley(f.actor,1,0);assert.deepEqual(sounds,[]);f.close();
+});

@@ -87,7 +87,10 @@ export function createNativeWorldFrameActorDrawing(world) {
     const state = nativePlainHeapRecord(memory, actor, 0, 0x18c, STATE_POINTERS), bounds = record(actor, 0x140, 16), dirty = nativePlainHeapRecord(memory, actor, 0x17c, 16);
     const scratch = call('getNativeFrameActorDrawingStackBytes', 0x20);
     if (!(scratch instanceof Uint8Array) || scratch.length !== 0x20) fail('actual32-byte scratch');
-    const stack = memory.registerStackStorage(scratch), combined = record(stack, 0, 16), clipped = record(stack, 16, 16);
+    // Both frame rectangles are records over the one fresh frame: one set of
+    // views serves them (record() would build a second for the same frame).
+    const stack = memory.registerStackStorage(scratch), frameMemory = nativeRuntimeMemoryFor(stack); if (!frameMemory) fail('actual heap storage');
+    const frame = createNativeHeapRecordViews(frameMemory, stack), combined = frame.record(0, 16), clipped = frame.record(16, 16);
     const paint = clip => virtual(actor, state.field0, 0x74, clip, bounds, destination, 0);
     try {
       combined.field0 = combined.field4 = combined.field8 = combined.fieldc = 0;

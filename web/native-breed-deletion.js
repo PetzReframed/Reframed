@@ -3,7 +3,7 @@ import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {getNativeBreedConstructionTables} from './native-breed-construction.js';
 import {createNativePetDestruction} from './native-pet-destruction.js';
 import {createNativeReferenceHeadDestruction} from './native-reference-head-destruction.js';
-import {createNativeTextureBitmap} from './native-texture-bitmap.js';
+import {createNativeTextureBitmap,NATIVE_TEXTURE_BITMAP_VTABLE} from './native-texture-bitmap.js';
 // Bunny1240/Pig1f90 own four films. Their sole unwind state destroys PetSprite
 // (Bunny's CatSprite4d3e20 tail-jumps to PetSprite). Sheepdog has only a moved head.
 export function createNativeBreedDeletion(world){
@@ -17,7 +17,7 @@ export function createNativeBreedDeletion(world){
    const t=getNativeBreedConstructionTables(table);if(!t)throw Error('Native breed deletion requires constructor-owned derived tables.');const vb=s.field130;
    s.field0=t.root;s.field3430.field0=t.update;s.field364c.field0=t.member364c;actor.stateMachine.field0=t.state;s['field'+(vb.field4+0x130).toString(16)].field0=t.head;
    const first=evidence.name==='Bunny.cat'?0x4bdc:0x4bf4;
-   try{for(let i=0;i<4;i++){const key='field'+(first+4*i).toString(16),film=s[key];if(!nil(film)){if(world.invokeNativeBreedDeletionVirtual===undefined)createNativeTextureBitmap(world).destroy(film,1);else call('invokeNativeBreedDeletionVirtual',film,film.field0,0,1);s[key]=null;}}}
+   try{for(let i=0;i<4;i++){const key='field'+(first+4*i).toString(16),film=s[key];if(!nil(film)){if(world.invokeNativeBreedDeletionVirtual===undefined){if(film.field0?.rva===(evidence.name==='Bunny.cat'?0x558c:0x8d90))film.field0=NATIVE_TEXTURE_BITMAP_VTABLE; /*the film's own slot 0 (Bunny 100016f0, Pig 100019b0) is ~Petz5Filmstrip 434a70 (ordinal 1097), which stores its table first, then PetzDelete*/createNativeTextureBitmap(world).destroy(film,1);}else call('invokeNativeBreedDeletionVirtual',film,film.field0,0,1);s[key]=null;}}}
    catch(error){if(Number.isInteger(error?.nativeCode))yield* base();throw error;}
   }
   yield* base();createNativeReferenceHeadDestruction(world).destroy(s['field'+head.toString(16)]);if(flags&1)call('freeNativePetConstruction',actor);return actor;

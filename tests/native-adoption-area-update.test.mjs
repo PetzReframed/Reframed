@@ -46,3 +46,8 @@ test('Adoption inherited update suspension retains scratch and delays background
  const task=f.api.runTask(f.area);assert.equal(task.next().value,'save');assert.equal(f.heap.stackDiagnostics().frames,1);assert.equal(f.heap.bytes(f.background)[0x3c71],0);assert.deepEqual(events,['base']);
  assert.equal(task.next().done,true);assert.deepEqual(events,['base','commit','dirty','random']);assert.equal(f.heap.bytes(f.background)[0x3c71],1);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+// The production page has no castNativeHostToyDownload service: a loaded butterfly (Flowers.toy
+// selector 1, Sprite_BFly_X1 over ToySprite) is already a ToySprite, so 10003000's RTTI cast
+// returns it, as the Arabia, Beach and Fantasy Castle lifecycles do. It stopped the game (soak 2026-11-02).
+test('a loaded butterfly is admitted without a host cast service',()=>{const f=flowerFixture(),toy=f.butterfly(),values=[400,0,4,4,84];delete f.world.castNativeHostToyDownload;f.world.nextRandom=()=>values.shift();f.world.loadNativeAdoptionFlowerToy=()=>toy;const calls=[];f.world.invokeNativeAdoptionFlowerToyVirtual=(a,t,slot)=>calls.push(slot);
+ f.api.run(f.area);assert.deepEqual(calls,[0x2d8,0x38]);assert.equal(toy.execution.field3b58.fieldc,f.area);assert.equal(f.heap.readPointer(f.area.field110,0),toy);assert.equal(f.area.field114,1);assert.equal(f.heap.stackDiagnostics().frames,0);});

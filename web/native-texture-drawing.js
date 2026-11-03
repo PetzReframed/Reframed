@@ -1,5 +1,5 @@
 import {isNativeEditorDrawPortTable} from './native-editor-area-construction.js';
-import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeByteDataView} from './native-runtime-memory.js';
 import { createNativeTextureImages, copyNativeTextureBytes, NATIVE_TEXTURE_VTABLE } from "./native-texture-images.js";
 import { createNativeTextureDibDrawing } from "./native-texture-dib-drawing.js";
 import { createNativeTextureSprite } from "./native-texture-sprite.js";
@@ -45,11 +45,13 @@ export function createNativeTextureDrawing(world) {
   const call = (name, ...args) => {
     const receiver=args[0],memory=nativeRuntimeMemoryFor(receiver),table=memory?memory.readPointer(receiver,0):receiver?.field0;
     if (world?.[name]===undefined && (table?.address===0x5aa34c||isNativeEditorDrawPortTable(table))) {
-      const surface=args[0],heap=nativeRuntimeMemoryFor(surface);if(!heap)fail('shared XDrawPort');const b=heap.bytes(surface),d=new DataView(b.buffer,b.byteOffset,b.length),out=args[1];
+      // nativeRuntimeByteDataView(surface): a DataView over heap.bytes(surface)
+      // with its checks and failures, or null when no heap owns surface.
+      const surface=args[0],d=nativeRuntimeByteDataView(surface);if(!d)fail('shared XDrawPort');const out=args[1];
       if(name==='getNativeTextureOrigin'){out.field0=d.getInt32(12,true);out.field4=d.getInt32(16,true);return out;}
       if(name==='getNativeTextureRectangle'){out.field0=0;out.field4=0;out.field8=d.getInt32(20,true);out.fieldc=d.getInt32(24,true);return out;}
       if(name==='getNativeTextureStride')return d.getInt32(28,true);
-      if(name==='lockNativeTexturePixels')return heap.readPointer(surface,0x94);
+      if(name==='lockNativeTexturePixels')return nativeRuntimeMemoryFor(surface).readPointer(surface,0x94);
       if(name==='unlockNativeTexturePixels')return;
       if(name==='getNativeTextureBitDepth')return d.getInt32(8,true);
     }

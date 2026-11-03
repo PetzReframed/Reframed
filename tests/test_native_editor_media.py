@@ -38,11 +38,23 @@ EDITOR = [
     (0x10008ec0, 0x10c, 'f2d2fb94363126a45bb138e573ffc4c9053bfe1fc2f73d19587081f3df2329a0'),  # Interaction ShowSprite
     (0x10008fd0, 0x5c, 'aa6aa77de192ded45de050172e137f97df17589bfdf1adb55971833a08d48dfd'),  # Interaction HideSprite
     (0x10008ab0, 0x29, '16cbb17a6ec781aef0f7083ef5807f0bb663d4e6b4920332c017ecaf5a1c1ff3'),  # Interaction SetDirty
+    (0x10012420, 0x138, '4790c25157e7dccc0d610e9719e482f10c2c1279ceee3786246800f2ce61d768'),  # icon preview
+    (0x10011bea, 0x25, '09b9f0669d807259d03d3780f428c6c459c0b9e9a1dff150fd6f35d3e1cea11c'),  # page-18 setup arm
+    (0x100138f0, 0x3c0, '18ef85841343c1d5cf5b310843f1d609ff5cef333b024488b2ac4cad8f7b7ca6'),  # preview paint
+    (0x1000d742, 0x60, 'e9a11e9beb84f1741d7caf9731afc04e96d2e1e1083818baa491b96494d4d782'),  # icon row
+    (0x10007750, 0x166, '920f876df04571bf2ec356cbd6f5e46ba5795cf08cb0808c647f11f0aec74292'),  # GetRGBDialogProc
+    (0x10007925, 0x57, 'e57d107b25f06494ab28b7f7babb9ac734b8318b0bd54936de115561bcb093c0'),  # path Specify
+    (0x10008b8a, 0x5a, '20d81a77f7e1f1b7f7e2904a66519d38d9c1c71458fc8de1641ea8561704383b'),  # interaction Specify
 ]
 EXE = [
     (0x442820, 0xac, 'd9846522db6d1f6bb5b06ea2c1396e24a8220d2da3c6bb85acd96f3ccaeffe10'),  # XMemory::StreamOut
     (0x43ed40, 0x24e, '5682134fc7d1ab4b6a020625c2f685900d4c04a27d45f0692490231b3e7f4d95'),  # XDrawPort::XFrameRect
     (0x439490, 0x8a, '38966487a0b90809a2b95462aabdcca4fbbe6bb7257d209e32aeee8ec4af1563'),  # Petz5Filmstrip::GetBounds head
+    (0x45ffc0, 0xa1, '4d5e55cf23a0bc85e5ea724abfae51eb5a0f6a4c3d408145fb66791acada1608'),  # XDibInfo
+    (0x460290, 0x315, '61b6e9c273490f804476ff13fbffaa64cd1e2f4980bd848f892d813aceb47f91'),  # XResizeDib
+    (0x490d80, 0x19, 'b7d215e1d08a46db2474d52c3b3155f5af849cca78017d6a23dd85e3701a994c'),  # CXRGBColor(r,g,b)
+    (0x490da0, 0x49, '9c9e4e5cb2b02f85bd6498a36ab8991c32375064c507198ae6da336c205122ff'),  # CXRGBColor(int)
+    (0x490df0, 0x1e, '64cd1196d05377c6e171d3963512a83ade3d7a641d2a146c8763237645698fc9'),  # CXRGBColor::operator int
 ]
 
 
@@ -102,6 +114,24 @@ class EditorMediaEvidence(unittest.TestCase):
         for row in [('mov', 'dword ptr [esp + 0x48], 0x200'), ('mov', 'dword ptr [esp + 0x70], 0xfa'), ('mov', 'dword ptr [esp + 0x6c], 0x100170c0'),
                     ('mov', 'dword ptr [esp + 0x5c], 0x8186e'), ('mov', 'dword ptr [esp + 0x5c], 0x81a6e'), ('push', '0x2046'), ('push', '0x2047'), ('push', '0x2050'), ('push', '0x2051'), ('push', '0x2052')]:
             self.assertIn(row, body)
+
+    def test_editor_area_inherits_region_and_climb_bodies(self):
+        # Area_Editor 202dc +b0/+ec are jmp thunks through the import table to Area::GetAdjRegion 4ad510 and
+        # Area::GetHasClimbableWalls 4b2670 (exe ordinals), so pets in the Editor use the base bodies.
+        self.assertEqual((self.u32(0x100202dc + 0xb0), self.u32(0x100202dc + 0xec)), (0x1001a834, 0x1001a7ec))
+        for thunk, iat in ((0x1001a834, 0x1001d644), (0x1001a7ec, 0x1001d614)):
+            self.assertEqual(self.pe.get_data(thunk - IB, 6), b'\xff\x25' + struct.pack('<I', iat))
+        self.pe.parse_data_directories([pefile.DIRECTORY_ENTRY['IMAGE_DIRECTORY_ENTRY_IMPORT']])
+        self.exe.parse_data_directories([pefile.DIRECTORY_ENTRY['IMAGE_DIRECTORY_ENTRY_EXPORT']])
+        exports = {e.ordinal: 0x400000 + e.address for e in self.exe.DIRECTORY_ENTRY_EXPORT.symbols}
+        imports = {i.address: exports.get(i.ordinal) for d in self.pe.DIRECTORY_ENTRY_IMPORT for i in d.imports}
+        self.assertEqual((imports[0x1001d644], imports[0x1001d614]), (0x4ad510, 0x4b2670))
+
+    def test_editor_region_modifier(self):
+        # Area_Editor +c6c (table 202a4) +8 is 1000e750; its switch on the argument (jump table 1000e858).
+        self.assertEqual(self.u32(0x100202a4 + 8), 0x1000e750)
+        self.assertEqual(sha256(self.pe.get_data(0xe750, 0x105)).hexdigest(), '9d9bb03c7fea88f2e0103069a46f484c8d5c4cc777a50f63aab84c1728d1f85b')
+        self.assertEqual(list(struct.unpack('<9I', self.pe.get_data(0xe858, 36))), [0x1000e7ea, 0x1000e84e, 0x1000e766, 0x1000e828, 0x1000e84e, 0x1000e84e, 0x1000e84e, 0x1000e84e, 0x1000e7a8])
 
     def test_xmemory_streamout_signature(self):
         self.assertEqual(struct.unpack('<I', self.exe.get_data(0x5a8ba4 - 0x400000, 4))[0], 0x15aa7)

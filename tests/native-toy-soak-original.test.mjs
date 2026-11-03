@@ -1,5 +1,9 @@
 import {createNativeApplicationScalarOptions} from '../web/native-application-scalar-options.js';
 import {createNativeMarbleVase} from '../web/native-marble-vase.js';
+import {createNativeHostObjectSaving} from '../web/native-host-object-saving.js';
+import {createNativeHostSavedObjects} from '../web/native-host-saved-objects.js';
+import {createNativeOptionStorage} from '../web/native-option-storage.js';
+import {createBrowserOptionFilePlatform} from '../web/browser-option-file-platform.js';
 import {createNativeSpriteBowl} from '../web/native-sprite-bowl.js';
 import {createNativeWorldControllerConstruction} from '../web/native-world-controller-construction.js';
 import {createNativeSpriteSeed,NATIVE_SPRITE_SEED_GROUPS} from '../web/native-sprite-seed.js';
@@ -43,6 +47,8 @@ const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 const ansi=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));
 const toyPath=container=>'\\Resource\\'+container.replaceAll('/','\\');
 
+// PETZ_VASE_FLOWERS: every flower module (selector) that goes in the Marble Vase, owner request 2026-11-02.
+const VASE_FLOWER_KINDS=[['Daisy Seeds',1],['Tulip Seeds',1],['Carnation Seeds',1],['Rose Seeds',1],['Violet Seeds',1],['Exotic Seeds I',1],['Exotic Seeds II',1],['Sunflower Seeds',1],['Flowers',0]];
 // Toy batches. Each batch runs in a fresh shared Family Room world.
 export const NATIVE_TOY_SOAK_BATCHES={
  paint:['Paint Can'],
@@ -171,7 +177,7 @@ async function soak(context,species,batch,updates){
   for(const name of['freeLibrary','getProcAddress','invokeNativeDownloadExport']){const prior=world[name];world[name]=(module,...rest)=>{const p=platforms.find(p=>p.owns(module));return p?p.hostServices[name](module,...rest):prior.call(world,module,...rest);};}
   world.castNativeHostToyDownload=(value,...rest)=>(nativeStarterToyKind(value?.execution?.field0)||nativeAdoptionBallKind(value?.execution?.field0))?starterFactory.castDownload(value,...rest):familyFactory.castDownload(value,...rest);
   const registry=createNativeDownloadRegistry(world,heap);
-  for(const name of (batch==='easter'?[...names,'Easter Egg']:batch==='vase'&&process.env.PETZ_VASE_CONTENTS==='1'?[...names,'Daisy Seeds']:names)){
+  for(const name of (batch==='easter'?[...names,'Easter Egg']:batch==='vase'&&process.env.PETZ_VASE_CONTENTS==='1'?[...names,'Daisy Seeds']:batch==='vase'&&process.env.PETZ_VASE_FLOWERS==='1'?[...names,...VASE_FLOWER_KINDS.map(([n])=>n),'Catnip Plant','Carrot Seeds']:names)){
    const container=`Toyz/${name}.toy`,path=toyPath(container),starter=starters.modules.find(m=>m.container===container),room=family.modules.find(m=>m.container===container);
    assert.ok(starter||room,`${name} is in a toy packet`);if(registry.findPath(2,path,0))continue;
    if(starter)registry.getToyLoadInfo(starter,path,libraries.clone(createBorrowedNativeResourceLibrary([starter])));
@@ -272,6 +278,45 @@ async function soak(context,species,batch,updates){
     assert.equal(heap.token(s.field3b64),heap.token(vase.execution.field3430),'native Host admission places flower into Vase');const old=[s.field140,s.field144,s.field148,s.field14c];
     const vs=vase.execution,heldPoint=[vs.field140+5,vs.field14c-10];mouse(...heldPoint,1);await frame();assert.equal(vs.field3c38,cursor,'actual mouse picks up filled Vase');await drag(heldPoint,[650,380],10);assert.notDeepEqual([s.field140,s.field144,s.field148,s.field14c],old);assert.equal(heap.token(s.field3b64),heap.token(vs.field3430));await drop([650,380]);
     context.diagnostic(JSON.stringify({vaseSelectedGrowth:true,nativeGrowthUpdates:growth,selectedNativeAdmission:true,realFilledCarry:true}));
+   }
+   if(batch==='vase'&&process.env.PETZ_VASE_FLOWERS==='1'){
+    // Owner request 2026-11-02: every flower goes in the Vase. Original art and cursor drops; growth to bloom is component-selected.
+    const vase=[...toys.keys()][0],vs=vase.execution,api=createNativeSpriteSeed(world),verdicts=[],placed=[];
+    const press=async(a,label,points=[[.5,.5],[.5,.3],[.4,.6],[.6,.6],[.3,.4],[.7,.4],[.5,.8],[.2,.5],[.8,.5]])=>{const s=a.execution;for(const[fx,fy]of points){const at=[s.field140+((s.field148-s.field140)*fx|0),s.field144+((s.field14c-s.field144)*fy|0)];mouse(...at,1);await frame();if(s.field3c38===cursor)return at;mouse(...at,0);await frame();mouse(20,20,0);await frame();}assert.fail(`real press picks up ${label}`);};
+    const release=async(a,name,picked=false)=>{const s=a.execution,at=picked?[(s.field140+s.field148)>>1,(s.field144+s.field14c)>>1]:await press(a,name);if(picked){mouse(...at,1);await frame();assert.equal(s.field3c38,cursor);}const mouth=[(vs.field3c68+vs.field3c70)>>1,(vs.field3c6c+vs.field3c74)>>1];await drag(at,mouth,8);const width=s.field148-s.field140,vaseWidth=vs.field148-vs.field140;await drop(mouth);for(let n=0;n<3;n++)await frame();return{name,width,vaseWidth,originalWidthRule:width<vaseWidth+10,inside:heap.token(s.field3b64)===heap.token(vs.field3430)};};
+    for(const[i,[name,selector]]of VASE_FLOWER_KINDS.entries()){
+     const plant=createNativeHostToyInitialization(world).initialize(owners.area,ansi(name),selector,{field0:430+(i%5)*95,field4:selector?470:520+(i>4?40:0)});assert.ok(plant,`${name} selector ${selector}`);const s=plant.execution;
+     if(selector===1){api.setLive(plant);let n=0;while(s.field3c78>0&&n++<20000)api.afterHistory(plant);assert.equal(s.field3c78,0,`${name} reaches full bloom`);}
+     for(let n=0;n<4;n++){mouse(20,20,0);await frame();}
+     // A bloom is picked by the native grab (SetDead, GrabbedB), as in the contents mode; the carry and release are real input.
+     if(selector===1){createNativeToyUpdateVirtuals(world)(plant,s.field0,0x220,cursor,0);api.grabbed(plant);}
+     const row=await release(plant,name,selector===1);verdicts.push(row);assert.ok(row.inside,`${name} released over the mouth goes in the Vase`);
+     if(selector===1)assert.deepEqual([s.flag3c68,s.flag3c70],[0,0],`${name} is a picked, unrooted flower`);placed.push(plant);
+    }
+    const catnip=createNativeHostToyInitialization(world).initialize(owners.area,ansi('Catnip Plant'),0,{field0:900,field4:520});for(let n=0;n<4;n++){mouse(20,20,0);await frame();}
+    const refused=await release(catnip,'Catnip Plant');assert.equal(refused.inside,false,'Catnip Plant keeps the original refusal');toys.set(catnip,'Catnip Plant');
+    assert.equal(vs.field3430.field114,VASE_FLOWER_KINDS.length);
+    // The Vase Host saved, then loaded into a fresh Vase of the same Host name: each row passes Vase admission again.
+    // (The first Vase stays live, so Host::Load's EnsureUniqueId may renumber the copies; the browser check covers same-id reload.)
+    // The startup fixture's fopen returns NULL; Host AlpoInfo above 2048 bytes is a .lkv file, so the production browser file platform keeps it.
+    {const prior={},stored=new Map();for(const n of['createDirectoryA','fopen','fread','fwrite','fseek','ftell','fgetc','fclose'])if(typeof world[n]==='function')prior[n]=world[n].bind(world);
+     Object.assign(world,createBrowserOptionFilePlatform({storage:{getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,String(v)),removeItem:k=>stored.delete(k)},namespace:'vase-flowers',keysDirectory:text(shell.field38)+'\\Resource\\Keys',fallback:prior}).hostServices);}
+    createNativeHostObjectSaving(world).save(vs.field3430,1);
+    const listSize=new Uint8Array(4);assert.ok(createNativeOptionStorage(world).read(world.global6658d0,`Host ${text(vs.field3430.field9)}'s ListSize`,listSize,4,3,0));assert.equal(listSize[0],VASE_FLOWER_KINDS.length,'Host::Save lists every flower');
+    const again=createNativeHostToyInitialization(world).initialize(owners.area,ansi('Marble Vase'),0,{field0:700,field4:420}),host=again.execution.field3430;toys.set(again,'Marble Vase (restored)');
+    const name=vs.field3430.field9.subarray(0,vs.field3430.field9.indexOf(0)+1);host.field9.fill(0);host.field9.set(name);host.flag8=1;
+    // The startup fixture's own readNativeHostOption keeps a separate Map; Host::Load reads ListSize from the option storage Host::Save wrote.
+    const fixtureRead=world.readNativeHostOption;world.readNativeHostOption=undefined;try{createNativeHostSavedObjects(world).load(host);}finally{world.readNativeHostOption=fixtureRead;}for(let n=0;n<5;n++){mouse(20,20,0);await frame();}
+    const restored=heap.pointerWords(host.field110).slice(0,host.field114);
+    assert.deepEqual(restored.map(a=>a.execution.field0.module.container).sort(),VASE_FLOWER_KINDS.map(([n])=>`Toyz/${n}.toy`).sort(),'every flower is restored inside the Vase (Host order follows depth)');
+    for(const a of restored)if(nativeFamilyRoomToyKind(a.execution.field0)==='seed')assert.equal(a.execution.flag3c70,0,'Vase admission keeps a restored flower unrooted');
+    const as=again.execution,old=restored.map(a=>a.execution.field140),at=await press(again,'restored Vase',[[.5,.85],[.5,.95],[.3,.8],[.7,.8],[.15,.8]]);await drag(at,[at[0]+120,at[1]+60],8);await drop([at[0]+120,at[1]+60]);
+    assert.ok(restored.every((a,i)=>a.execution.field140!==old[i]&&heap.token(a.execution.field3b64)===heap.token(as.field3430)),'carrying the restored Vase moves every flower');
+    // A picked Carrot is no flower: it keeps the original width rule either way.
+    const carrot=createNativeHostToyInitialization(world).initialize(owners.area,ansi('Carrot Seeds'),1,{field0:900,field4:470}),cs2=carrot.execution;api.setLive(carrot);{let n=0;while(cs2.field3c78>0&&n++<20000)api.afterHistory(carrot);}
+    for(let n=0;n<4;n++){mouse(20,20,0);await frame();}createNativeToyUpdateVirtuals(world)(carrot,cs2.field0,0x220,cursor,0);api.grabbed(carrot);
+    const carrotRow=await release(carrot,'Carrot Seeds',true);assert.equal(carrotRow.inside,carrotRow.originalWidthRule,'the Carrot keeps the original width rule');if(!carrotRow.inside)toys.set(carrot,'Carrot');
+    context.diagnostic(JSON.stringify({vaseFlowers:verdicts,catnip:refused,carrot:carrotRow,restored:restored.length}));
    }
    if(['xmasornaments','xmaslights'].includes(batch)&&['1','return'].includes(process.env.PETZ_XMAS_DISPENSE)){
     const box=[...toys.keys()][0],light=batch==='xmaslights',wanted=light?'xmaslight':'xmasornament';

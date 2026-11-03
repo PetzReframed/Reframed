@@ -1,4 +1,4 @@
-import { rotateNativeActorPoint } from "./texture-orientation.js";
+import { rotateNativeActorPoint, nativeAngleTrig } from "./texture-orientation.js";
 import { nativeBallzAccessorsIntact } from "./native-ballz-storage.js";
 import { nativeCartesianRecordData } from "./native-cartesian-buffers.js";
 
@@ -15,7 +15,7 @@ import { nativeCartesianRecordData } from "./native-cartesian-buffers.js";
 // 456c0a=8b9744050000; 456c1d=668910; 456c25=66895002;
 // 456c2e=66895004; 456c52=0f8cb1feffff.
 //
-// apply(nodeKey,ballState,frame,capturedCount) mutates only output points/radii.
+// apply(nodeKey,ballState,frame,capturedCount[,words]) mutates only output points/radii.
 // Synchronous world.getRawFrameNode(actor,key) returns the live XBallz receiver.
 // Receiver: field150 signed i32 base count; field9cc signed i32 added activity;
 // field188 signed i32 diameters; field9218 signed i32 diameter offsets;
@@ -80,6 +80,65 @@ function rawSizing(node, frame, radii, count) {
     return null;
   }
 }
+// When the caller passes the DWORDs the BallState's rotation and radius-scale
+// fields read (nativeCartesianPoseStateWords) and they are disjoint from the
+// radii and points the loop writes, those fields are the same on every ball:
+// they are read once, and both rotations run on scalars with each angle's
+// cosine and sine taken once. The arithmetic is rotateNativeActorPoint's, on
+// the same table values (nativeAngleTrig of each angle -128..128, which the
+// primitive's own table holds). An angle outside that range keeps the loop
+// above, which fails at the first active ball exactly as before.
+const COS = new Float64Array(257), SIN = new Float64Array(257);
+for (let angle = -128; angle <= 128; angle++) { const [c, s] = nativeAngleTrig(angle); COS[angle + 128] = c; SIN[angle + 128] = s; }
+const inRange = value => value >= -128 && value <= 128;
+function fixedRotation(words, auxiliary, raw, radii) {
+  if (!(words instanceof Uint32Array) || words.length !== 77 || !disjoint(words, radii) || !disjoint(words, raw.data)) return null;
+  // +40/+44/+48/+4c primary yaw/roll/pitch/tilt; +a4/+a8/+ac/+b0 auxiliary; +3c radius scale.
+  const yaw = words[0x10] | 0, roll = words[0x11] | 0, pitch = words[0x12] | 0, tilt = words[0x13] | 0;
+  const ayaw = words[0x29] | 0, aroll = words[0x2a] | 0, apitch = words[0x2b] | 0, atilt = words[0x2c] | 0;
+  if (!inRange(yaw) || !inRange(roll) || !inRange(pitch) || !inRange(tilt)) return null;
+  if (auxiliary && (!inRange(ayaw) || !inRange(aroll) || !inRange(apitch) || !inRange(atilt))) return null;
+  return { scale: words[0xf] | 0, yaw, roll, pitch, tilt, ayaw, aroll, apitch, atilt };
+}
+function fixedSizing(raw, rotation, sx, sy, sz, auxiliary, radii, count) {
+  const { base, activity, offsets, diameters, small, data } = raw, radiusScale = rotation.scale;
+  const { yaw, roll, pitch, tilt, ayaw, aroll, apitch, atilt } = rotation;
+  const cy = COS[yaw + 128], sy0 = SIN[yaw + 128], cp = COS[pitch + 128], sp = SIN[pitch + 128];
+  const cr = COS[roll + 128], sr = SIN[roll + 128], ct = COS[tilt + 128], st = SIN[tilt + 128];
+  const acy = COS[ayaw + 128], asy = SIN[ayaw + 128], acp = COS[apitch + 128], asp = SIN[apitch + 128];
+  const acr = COS[aroll + 128], asr = SIN[aroll + 128], act = COS[atilt + 128], ast = SIN[atilt + 128];
+  let z, t;
+  for (let ball = 0; ball < count; ball++) {
+    const at = ball * 10;
+    let x, y, radius;
+    if (ball < base || activity[(ball - base) | 0] > 0) {
+      x = Math.imul(data.getInt16(at, true), sx) >> 8;
+      y = Math.imul(data.getInt16(at + 2, true), sy) >> 8;
+      z = Math.imul(data.getInt16(at + 4, true), sz) >> 8;
+      // Native fields +0x40/+0x48/+0x44/+0x4c use XZ, XY, YZ, then a separate YZ stage.
+      if (auxiliary) {
+        if (ayaw !== 0) { t = (acy * x + asy * z) >> 8; z = (acy * z - asy * x) >> 8; x = t; }
+        if (apitch !== 0) { t = (acp * x + asp * y) >> 8; y = (acp * y - asp * x) >> 8; x = t; }
+        if (aroll !== 0) { t = (acr * y + asr * z) >> 8; z = (acr * z - asr * y) >> 8; y = t; }
+        if (atilt !== 0) { t = (act * y + ast * z) >> 8; z = (act * z - ast * y) >> 8; y = t; }
+      }
+      if (yaw !== 0) { t = (cy * x + sy0 * z) >> 8; z = (cy * z - sy0 * x) >> 8; x = t; }
+      if (pitch !== 0) { t = (cp * x + sp * y) >> 8; y = (cp * y - sp * x) >> 8; x = t; }
+      if (roll !== 0) { t = (cr * y + sr * z) >> 8; z = (cr * z - sr * y) >> 8; y = t; }
+      if (tilt !== 0) { t = (ct * y + st * z) >> 8; z = (ct * z - st * y) >> 8; y = t; }
+      const sum = (offsets[ball] + diameters[ball]) | 0;
+      radius = Math.imul(radiusScale, sum) >> 9;
+      if (small !== 0 && radius <= 0 && sum > 0) radius = 1;
+    } else {
+      x = y = 0x5000;
+      radius = 0;
+    }
+    radii[ball] = (radius << 16) >> 16;
+    data.setInt16(at, (x << 16) >> 16, true);
+    data.setInt16(at + 2, (y << 16) >> 16, true);
+    data.setInt16(at + 4, (z << 16) >> 16, true);
+  }
+}
 export function createNativeInitialFrameSizing(actor, world) {
   const fail = message => { throw new Error(`Native initial frame sizing ${message}.`); };
   const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
@@ -109,7 +168,7 @@ export function createNativeInitialFrameSizing(actor, world) {
     return { yaw, pitch, roll, tilt };
   };
 
-  function apply(nodeKey, ballState, frame, count) {
+  function apply(nodeKey, ballState, frame, count, words) {
     integer(count, "explicit captured count");
     if (typeof world?.getRawFrameNode !== "function") fail("requires getRawFrameNode");
     const result = world.getRawFrameNode(actor, nodeKey);
@@ -128,6 +187,11 @@ export function createNativeInitialFrameSizing(actor, world) {
     object(frame, "frame");
     const radii = frame.field144;
     const raw = rawSizing(node, frame, radii, count);
+    const fixed = raw && fixedRotation(words, auxiliary, raw, radii);
+    if (fixed) {
+      fixedSizing(raw, fixed, sx, sy, sz, auxiliary, radii, count);
+      return;
+    }
     if (raw) {
       const { base, activity, offsets, diameters, small, data } = raw;
       let z;

@@ -3,7 +3,9 @@ import {NATIVE_MINI_GAME_TABLES} from './native-mini-game-tables.js';
 import {createNativeBirdFeeder,isNativeBirdFeederBirdTable} from './native-bird-feeder.js';
 import {isNativeSnowSceneGoalUtilityTable} from './native-snow-scene-construction.js';
 import {isNativeFootprintTable,createNativeFootprint} from './native-footprint.js';
-import {isNativeEditorDrawPortTable} from './native-editor-area-construction.js';
+import {isNativeEditorDrawPortTable,isNativeEditorIconsTable,NATIVE_EDITOR_MEMORY_VTABLE} from './native-editor-area-construction.js';
+import {createNativeMemoryDestruction} from './native-memory-destruction.js';
+import {createNativeTextureBitmap} from './native-texture-bitmap.js';
 import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
 import {nativeEditorOutlineKind,createNativeEditorOutline} from './native-editor-outline.js';
 import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
@@ -50,6 +52,8 @@ export function createNativeActorDeletion(world){
    if(table===NATIVE_MINI_GAME_TABLES.root)return createNativeMiniGameBase(world).deleteActor(actor,flags); //593750
    if(isNativeEditorDrawPortTable(table)){createNativeSurfaceDestruction(world).destroy(actor);if(flags&1){if(typeof world.freeNativePetConstruction!=='function')throw Error('Native Editor draw-port deletion requires freeNativePetConstruction.');const result=world.freeNativePetConstruction(actor);if(result?.then)throw Error('Native Editor draw-port deletion requires synchronous free.');}return actor;} //Editor1000c710 -> XDrawPort464290
 
+   if(table===NATIVE_EDITOR_MEMORY_VTABLE)return createNativeMemoryDestruction(world).deleteMemory(actor,flags); //Editor.env XMemory subclass 1f804 +0 10006300: ~XMemory, PetzDelete when flags&1
+   if(isNativeEditorIconsTable(table)){createNativeTextureBitmap(world).destroy(actor,flags);return actor;} //Editor.env Petz5Filmstrip subclass 1f130 +0 100056d0: ~Petz5Filmstrip, PetzDelete when flags&1
    if(nativeEditorOutlineKind(table))return createNativeEditorOutline(world).deleteActor(actor,flags,table);
    if(table===NATIVE_PET_CONSTRUCTION_VTABLES.root)return yield* createNativePetDestruction(world).deletePetTask(actor,flags);
    if(isNativeGarmentSlot(table,0))return createNativeGarmentSprite(world).deleteActor(actor,flags); //garment module 10001540 (Flat) or 10001410 (More)

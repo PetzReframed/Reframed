@@ -41,4 +41,4 @@ test('Goto page menu uses ShowPage and asks before leaving an unsaved final page
  const yes=f.api.procedureTask(f.hwnd,0x111,0x53fc+2,0);yes.next();yes.next(6);assert.deepEqual(seen,[9,2]);assert.equal(f.heap.stackDiagnostics().frames,0);
  f.area.fielddd4=20;assert.throws(()=>f.api.procedure(f.hwnd,0x111,0x53fc,0),/asynchronous platform intent/);});
 test('menu commands below 0x3e8 have no row in 15c30 (16e4d), such as the NO SOUNDS SELECTED row of Contact Soundz (10)',()=>{const f=fixture();f.world.dispatchNativeEditorCommand10015d81=()=>assert.fail('no row');
- assert.equal(f.api.procedure(f.hwnd,0x111,10,0),0);assert.equal(f.api.procedure(f.hwnd,0x111,0x3e7,0),0);assert.throws(()=>{delete f.world.dispatchNativeEditorCommand10015d81;f.api.procedure(f.hwnd,0x111,0x3e8,0);},/dispatchNativeEditorCommand10015d81/);});
+ assert.equal(f.api.procedure(f.hwnd,0x111,10,0),0);assert.equal(f.api.procedure(f.hwnd,0x111,0x3e7,0),0);assert.throws(()=>{delete f.world.dispatchNativeEditorCommand10015d81;f.api.procedure(f.hwnd,0x111,0x4e53,0);},/dispatchNativeEditorCommand10015d81/);}); //1000..1003 are the sound list popup's rows (native-editor-sounds.js)

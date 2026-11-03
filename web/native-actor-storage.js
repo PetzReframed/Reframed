@@ -123,7 +123,15 @@ class NativePointerSlots extends Set {
     const bits = p.#bits, w = absolute >>> 4;
     return w < bits.length && (bits[w] & (1 << (absolute & 15))) !== 0;
   }
+  // has(p, absolute) for a set whose has the caller has established is the
+  // intrinsic one: the bitmap below POINTER_BITS, else the intrinsic lookup.
+  static intrinsicHas(p, absolute) {
+    if ((absolute >>> 0) !== absolute || absolute >= POINTER_BITS) return originalSetHas.call(p, absolute);
+    const bits = p.#bits, w = absolute >>> 4;
+    return w < bits.length && (bits[w] & (1 << (absolute & 15))) !== 0;
+  }
 }
+const intrinsicPointerMember = NativePointerSlots.intrinsicHas;
 const pointerMember = NativePointerSlots.has;
 function readPointerSlot(s, absolute) {
   const base = s.base;
@@ -448,6 +456,7 @@ export function tryWriteNativeHeapRecordScalars(value, names, values) {
 // alias name (fudgerAliasNames never changes): property spelling only,
 // bounded like the former name arrays.
 const copyRanges=new Map();
+const fieldNamed=keys=>{for(let i=0;i<keys.length;i++){const k=keys[i];if(typeof k==='string'&&(k.startsWith('field')||k.startsWith('flag')))return true;}return false;};
 function copyRange(start,count){const id=`${start}:${count}`;let range=copyRanges.get(id);if(!range){const names=Array.from({length:count},(_,i)=>key(start+i*4));let fudger=false;for(let i=0;i<count;i++)if(fudgerAliasNames.has(names[i]))fudger=true;range={names,fudger};if(copyRanges.size<32)copyRanges.set(id,range);}return range;}
 function dwordRuns(destination,destinationOffset,source,sourceOffset,count){
   const d=recordState(destination),s=recordState(source);
@@ -455,6 +464,12 @@ function dwordRuns(destination,destinationOffset,source,sourceOffset,count){
   if(Object.getOwnPropertyDescriptor(Set.prototype,'has')?.value!==originalSetHas)return null;
   if(Object.getOwnPropertyDescriptor(originalDataViewPrototype,'getInt32')?.value!==originalDwordRead||Object.getOwnPropertyDescriptor(originalDataViewPrototype,'setInt32')?.value!==originalDwordWrite)return null;
   for(const info of[s,d])if(Object.getPrototypeOf(info.pointers)!==NativePointerSlots.prototype||Object.hasOwn(info.pointers,'has')||Object.getPrototypeOf(info.data)!==originalDataViewPrototype||Object.hasOwn(info.data,'getInt32')||Object.hasOwn(info.data,'setInt32'))return null;
+  // name in fallbackTarget, for every name below: while fallbackTarget's only
+  // prototype is Object.prototype (whose own prototype is always null), true
+  // only for an own property of one of the two. With no own name of either
+  // starting with field or flag, it is false for every name; otherwise each
+  // is tested. No other code runs between this and the tests below.
+  const inherited=prototypeOf(fallbackTarget)!==Object.prototype||fieldNamed(Reflect.ownKeys(fallbackTarget))||fieldNamed(Reflect.ownKeys(Object.prototype));
   const size=count*4;
   if(!Number.isSafeInteger(size)||destinationOffset+size>d.layout.length||sourceOffset+size>s.layout.length)return null;
   for(const [info,value,start]of[[s,source,sourceOffset],[d,destination,destinationOffset]]){
@@ -466,7 +481,10 @@ function dwordRuns(destination,destinationOffset,source,sourceOffset,count){
     if(prototype!==recordPrototype&&(prototype!==fudgerAliasPrototype||fudger))return null;
     for(let i=0;i<count;i++){
       const relative=start+i*4,name=names[i];
-      if(ownProperty(value,name)||name in fallbackTarget||originalSetHas.call(info.pointers,info.offset+relative))return null;
+      // Pointer membership through the set's bitmap, which its own add,
+      // delete and clear keep equal to the intrinsic has (as before, a has
+      // defined on the set's class is not consulted).
+      if(ownProperty(value,name)||(inherited&&name in fallbackTarget)||intrinsicPointerMember(info.pointers,info.offset+relative))return null;
     }
   }
   const from=s.offset+sourceOffset,to=d.offset+destinationOffset;

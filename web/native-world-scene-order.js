@@ -11,6 +11,7 @@ import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 //A frozen table's own properties can no longer change, so one check that
 //none of them is an accessor holds for good (Object.isFrozen is still read first).
 const accessorFreeTables = new WeakSet();
+const SCENE_STORAGE = Object.freeze(['field110']);
 function accessorFreeFrozen(table) {
   if (accessorFreeTables.has(table)) return true;
   if (Object.values(Object.getOwnPropertyDescriptors(table)).some(d => d.get || d.set)) return false;
@@ -91,11 +92,16 @@ export function createNativeWorldSceneOrder(world) {
     //420c10 returns member+140;4a9980 returns zero without an Area call for
     //modes other than0/3. With direct native scalar fields these comparisons
     //have no writes/callbacks. Unknown receivers and custom aliases stay live.
+    // entries: vector +0 as last read. Across parked rows only dormancy reads
+    // run, so it is kept there; it is read again after any other row.
+    let entries = null;
     try {
       for (let i = 0; i < count; i++) {
-        const actor = at(vector.field0, i), row = dormancy?.row(actor);
+        if (entries === null) entries = vector.field0;
+        const actor = at(entries, i), row = dormancy?.row(actor);
         // Port addition (Fast weather): a parked weather particle's fields are fixed.
         if (row !== undefined) { rows.push(row); continue; }
+        entries = null;
         const s = nativeActorStorageExecution(actor);
         if (!s || !nativeHeapRecordHasDirectFields(s, ['field0']) ||
             !nativeHeapRecordHasDirectFields(s, ['field140','field144','field148','field14c','field3b6c','flag3b78','field3c10'], true)) return false;
@@ -126,7 +132,9 @@ export function createNativeWorldSceneOrder(world) {
       }
       if (!swapped) break;
     }
-    for (let i = 0; i < count; i++) put(vector.field0, i, rows[i].actor);
+    // The stores go to the vector's storage, not to the frame holding +0.
+    const storage = vector.field0;
+    for (let i = 0; i < count; i++) put(storage, i, rows[i].actor);
     return true;
   }
   function sort(scene, force) {
@@ -175,21 +183,42 @@ export function createNativeWorldSceneOrder(world) {
         // relative-order target (+3b88) or mark (+3b90), no child Host to sort
         // and a clear +3b78; only its index +3b74 is stored, when it changes.
         const dormancy = world.nativeWeatherDormancy;
-        for (let i = 0; i < vector.field4; i++) {
-          if (dormancy !== undefined && dormancy.parked(at(vector.field0, i))) continue;
-          const actor = at(vector.field0, i), target = state(actor).field3b88;
+        // Port bookkeeping (speed pass): vector +4/+0 (length, entries) and,
+        // for a direct heap-record scene, its +110 (stored) as last read. After a
+        // parked particle only dormancy reads and stores (its own bytes) and
+        // pointer slot stores into the storages have run, so each original
+        // reload would return them; they are read again after any other child.
+        let entries = null, length = 0, stored = null;
+        for (let i = 0; ; i++) {
+          if (entries === null) length = vector.field4;
+          if (!(i < length)) break;
+          if (entries === null) entries = vector.field0;
+          if (dormancy !== undefined && dormancy.parked(at(entries, i))) continue;
+          const actor = at(entries, i), target = state(actor).field3b88; entries = null;
           if (!nil(target) && state(target).field3b64 === scene) { state(actor).flag3b90 = 1; marked++; }
         }
         let processed = 0;
-        for (let i = 0; i < vector.field4 && processed <= marked; i++) {
-          if (dormancy !== undefined && dormancy.parked(at(vector.field0, i))) continue;
-          const s = state(at(vector.field0, i));
+        entries = null;
+        for (let i = 0; ; i++) {
+          if (entries === null) length = vector.field4;
+          if (!(i < length && processed <= marked)) break;
+          if (entries === null) entries = vector.field0;
+          if (dormancy !== undefined && dormancy.parked(at(entries, i))) continue;
+          const s = state(at(entries, i)); entries = null;
           if (s.flag3b90) { s.flag3b90 = 0; relative(vector, i); i = 0; processed++; }
         }
         let count = 0;
-        for (; count < vector.field4; count++) {
-          put(scene.field110, count, at(vector.field0, count));
-          if (dormancy !== undefined && dormancy.parked(at(scene.field110, count))) { dormancy.place(at(scene.field110, count), count); continue; }
+        const directScene = nativeHeapRecordHasDirectFields(scene, SCENE_STORAGE);
+        entries = null;
+        for (; ; count++) {
+          const live = entries === null;
+          if (live) length = vector.field4;
+          if (!(count < length)) break;
+          const storage = live || !directScene ? scene.field110 : stored;
+          if (live) entries = vector.field0;
+          put(storage, count, at(entries, count)); stored = storage;
+          if (dormancy !== undefined && dormancy.parked(at(directScene ? storage : scene.field110, count))) { dormancy.place(at(directScene ? storage : scene.field110, count), count); continue; }
+          entries = null;
           if (dormancy === undefined || !dormancy.hostless(at(scene.field110, count))) sort(state(at(scene.field110, count)).field3430, 0);
           state(at(scene.field110, count)).field3b74 = count;
           state(at(scene.field110, count)).flag3b78 = 0;

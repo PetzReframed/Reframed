@@ -97,6 +97,9 @@ import {createNativeSpriteWateringCan,NATIVE_SPRITE_WATERING_CAN_SLOTS} from './
 import {createNativeSpriteFlowers,NATIVE_FLOWERS_SLOTS,NATIVE_BUTTERFLY_SLOTS,isNativeFlowersTable} from './native-sprite-flowers.js';
 import {createNativeToyNightLight,isNativeNightLightTable,NATIVE_NIGHT_LIGHT_SLOTS} from './native-toy-night-light.js';
 const nil=value=>value===null||value===0;
+// AlpoSprite byte getters a drop test asks of the dropped sprite: +140 GetBaskable 4205a0, +144 GetCaseable 4205b0,
+// +14c 4205d0 (Hole), +150 4205e0 (Paint Can), +154 4205f0 (Surprise), +158 GetSBoxable 420600, +15c GetTBoxable 420610, +178 420680.
+const DROP_TEST_FLAGS={0x140:'flag365c',0x144:'flag365d',0x14c:'flag365e',0x150:'flag365f',0x154:'flag3660',0x158:'flag3661',0x15c:'flag3662',0x178:'flag366a'};
 const midpoint=(a,b)=>{const value=(a+b)|0;return ((value-(value>>31))|0)>>1;};
 // The four original starter toys share these inherited Alpo methods.
 // Only constructor-owned table identities enter these bodies.
@@ -145,7 +148,7 @@ export function createNativeToyUpdateVirtuals(world){
   }
    if(isNativeBirdFeederTable(table)&&NATIVE_BIRD_FEEDER_SLOTS.includes(slot))return createNativeBirdFeeder(world,virtual).invokeFeeder(actor,table,slot,...args);
   if(slot===0x1ac&&nativeKitchenPropKind(table)==='circuswagon')return nativeScenePropModule('circuswagon').factory(world).invoke(actor,table,slot,...args); //Circus10001e30, including nested Host callbacks
-  if(slot===0x150&&(nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)))return actor.execution.flag365f; //every toy class keeps AlpoSprite 4205e0 (byte +365f, set on the Paint Brush; tests/test_native_kitchen_cabinet_children.py); a Paint Can's GetDropTest asks the dropped toy
+  if(slot>=0x140&&slot<=0x178&&DROP_TEST_FLAGS[slot]!==undefined&&(nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||isNativeFrameActorTable(table)))return actor.execution[DROP_TEST_FLAGS[slot]]; //every toy class keeps AlpoSprite 4205e0 (byte +365f, set on the Paint Brush; tests/test_native_kitchen_cabinet_children.py); a Paint Can's GetDropTest asks the dropped toy. Likewise every class keeps the other drop-test bytes (tests/test_native_drop_test_item_slots.py): the Coal Bag asks a dropped Sled +15c (soak-2), and any drawn frame actor (pets, the Mouse) may be the dropped sprite
   if(slot===0x2d0&&(nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)))return createNativeToyCasePlacement(world).place(actor,...args); //every toy class keeps ToySprite MoreAwayFrameTo 4ebc20 (tests/test_native_kitchen_cabinet_children.py); Sprite_PCan 49eee0 reaches it virtually
   if(slot===0x28&&isNativeFrameRectangleTable(table))return createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor).record(0x140,16); //canonical shared GetDrawRect420c10, including heterogeneous placement candidates
 
@@ -227,6 +230,7 @@ export function createNativeToyUpdateVirtuals(world){
     if(isNativeCarrotSeedTable(table)||isNativeCoalTable(table)){if(slot===0x170)return s.flag3669;if(slot===0x178)return s.flag366a;const flag={0x148:'flag365d',0x174:'flag3669',0x17c:'flag366a'}[slot];if(flag){s[flag]=Number(args[0])&255;return;}} //EXE4205c0/420660..420690
     if(isNativeCarrotSeedTable(table)&&[0x19c,0x200,0x2fc].includes(slot)){const api=createNativeCarrotSeed(world,virtual);return slot===0x19c?api.dropped(actor,...args):slot===0x200?api.removed(actor,args[0]):api.restored(actor);}
     if(nativeFamilyRoomToyKind(table)==='seed'){if(slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args);if(slot===0x22c){const out=views.record(0x3bb0,16),r=args[0];out.field0=r.field0;out.field8=r.field8;out.field4=r.field4;out.fieldc=r.fieldc;return out;}if(slot===0x218||slot===0x17c){s[slot===0x218?'flag3667':'flag366a']=Number(args[0])&255;return;}} //inherited Seed placement4a8040/4209a0/420950/420690
+    if(isNativeFlowersTable(table)){if(slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args);if(slot===0x22c){const out=views.record(0x3bb0,16),r=args[0];out.field0=r.field0;out.field8=r.field8;out.field4=r.field4;out.fieldc=r.fieldc;return out;}if(slot===0x218||slot===0x17c){s[slot===0x218?'flag3667':'flag366a']=Number(args[0])&255;return;}} //Sprite_Bowl_F1 inherits the same placement bodies; reached only by the Marble Vase owner deviation
     if(nativeFamilyRoomToyKind(table)==='seed'&&slot===0x190)return createNativeAdoptionStarterToyInitialization(world).invoke(actor,table,slot,...args); //all seed modules inherit SetAdjective4206d0
     if(nativeFamilyRoomToyKind(table)==='seed'&&NATIVE_SPRITE_SEED_SLOTS.includes(slot))return createNativeSpriteSeed(world,virtual).invoke(actor,table,slot,...args); //Sprite_Seed 4a1cd0..4a26f9
     if(nativeFamilyRoomToyKind(table)==='wcan'&&NATIVE_SPRITE_WATERING_CAN_SLOTS.includes(slot))return createNativeSpriteWateringCan(world,virtual).invoke(actor,table,slot,...args); //4a64f0, module 100011c0 and 10001110
@@ -235,6 +239,7 @@ export function createNativeToyUpdateVirtuals(world){
    if(isNativeLegacyFeederTable(table)&&NATIVE_LEGACY_FEEDER_SLOTS.includes(slot))return createNativeLegacyFeeder(world,virtual).invoke(actor,table,slot,...args);
     if(isNativeLegacyFeederTable(table)&&slot===0x2b8){const n=call('nextRandom');return((n>>2)%100)<args[0]?1:0;}
     if(isNativeCatnipPlantTable(table)&&NATIVE_CATNIP_PLANT_SLOTS.includes(slot))return createNativeCatnipPlant(world,virtual).invoke(actor,slot,...args);
+    if(isNativeCatnipPlantTable(table)&&slot===0x27c){const raw=nativeRuntimeMemoryFor(actor).bytes(actor,0x3bd0,8);return new DataView(raw.buffer,raw.byteOffset,8).getFloat64(0,true);} //GetSpeed 420b50, asked by the Foley 1220 when a drop lands off area type 3 (outdoors)
     if(nativeFamilyRoomToyKind(table)==='bowl'&&NATIVE_SPRITE_BOWL_SLOTS.includes(slot))return createNativeSpriteBowl(world,virtual).invoke(actor,table,slot,...args);
     if(nativeFamilyRoomToyKind(table)==='hotc'&&NATIVE_SPRITE_HOTC_SLOTS.includes(slot))return createNativeSpriteHotC(world,virtual).invoke(actor,table,slot,...args); //49c860, 49c880, 49c940, 49c8a0, module 10001220 and 10001110
     if(isNativeTreatBoxModuleSlot(table,slot))return createNativeSpriteTreatBox(world,virtual).invoke(actor,table,slot,...args); //Bacon and Spider Snacks module overrides

@@ -10,5 +10,7 @@ export function createBrowserErrorReport(reason,{phase='unknown',runtime='unknow
  if(snapshot?.scene!=null)rows.push(`Scene: ${snapshot.scene}`);if(snapshot?.tick!=null)rows.push(`Tick: ${snapshot.tick}`);if(snapshot?.state!=null)rows.push(`Runtime state: ${snapshot.state}`);
  if(viewport)rows.push(`Browser viewport: ${viewport.width} x ${viewport.height}`);
  if(stack)rows.push('','Stack:',stack);
+ // native-case-null-watch.js: the last g_Case clear outside Case destruction.
+ const caseNull=snapshot?.caseNull;if(caseNull)rows.push('',`g_Case cleared: tick ${caseNull.tick??'?'}, scene ${caseNull.scene??'?'}`,String(caseNull.stack??''));
  return Object.freeze({code,message,text:rows.join('\n')});
 }

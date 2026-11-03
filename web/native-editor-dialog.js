@@ -1,6 +1,6 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
-import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
+import {isNativeEditorAreaTable,isNativeEditorIconsTable} from './native-editor-area-construction.js';
 import {createNativeEditorObjectState} from './native-editor-object-state.js';
 import {createNativeEditorAreaExit} from './native-editor-area-exit.js';
 import {createNativeEditorPage} from './native-editor-page.js';
@@ -20,6 +20,7 @@ import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-run
 import {createNativeEditorObjects} from './native-editor-objects.js';
 import {createNativeEditorAreaState} from './native-editor-area-state.js';
 import {createNativeEditorMedia} from './native-editor-media.js';
+import {createNativeEditorSounds} from './native-editor-sounds.js';
 import {nativeEditorOutlineKind} from './native-editor-outline.js';
 
 export const NATIVE_EDITOR_DIALOG=Object.freeze({address:0x10017010});
@@ -36,7 +37,7 @@ export function createNativeEditorDialog(world){
  const slot=(a,o)=>{const v=createNativeHeapRecordViews(memory(a),a);v.pointers.add(o);return v.record(o,4);};
  const staticBytes=(a,r,n)=>call('getNativeEditorModuleStaticBytes',module(a),r,n),staticPointer=(a,r)=>memory(a).readPointer(staticBytes(a,r,4),0),staticInt=(a,r)=>{const b=staticBytes(a,r,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};
  function automatic(area,name,n,body){const h=area?memory(area):heap(),bytes=call(name,area,n);if(!(bytes instanceof Uint8Array)||bytes.length!==n)fail('exact automatic bytes');const raw=h.registerStackStorage(bytes);try{const r=body(h,raw);h.releaseStackStorage(raw);return r;}catch(e){if(Number.isInteger(e?.nativeCode))h.releaseStackStorage(raw);throw e;}}
- function removePreview(area){const old=ptr(area,0xd3c);if(!nil(old)){const table=old.execution?.field0??old.field0??memory(area).readPointer(old,0);if(world.invokeNativeEditorDialogVirtual!==undefined)call('invokeNativeEditorDialogVirtual',old,table,0,1);else createNativeActorDeletion(world).invoke(old,table,0,1);memory(area).writePointer(area,0xd3c,null);}}
+ function removePreview(area){const old=ptr(area,0xd3c);if(!nil(old)){const table=old.execution?.field0??old.field0??memory(area).readPointer(old,0);if(world.invokeNativeEditorDialogVirtual!==undefined)call('invokeNativeEditorDialogVirtual',old,table,0,1);else if(isNativeEditorIconsTable(table))createNativeTextureBitmap(world).destroy(old,1);/*the Editor filmstrip's +0 100056d0: ~Petz5Filmstrip, PetzDelete*/else createNativeActorDeletion(world).invoke(old,table,0,1);memory(area).writePointer(area,0xd3c,null);}}
  function initialize(area,hwnd,wParam,lParam){
   // Four local bytes followed by the caller's return/argument area. The HWND
   // argument at+8 is reused as the returned owned CString cell.
@@ -52,6 +53,7 @@ export function createNativeEditorDialog(world){
    if(page===9||page===10){if(page===9){captured(check,'captured CheckDlgButton',hwnd,0x4d2,Number(area.flagc8c===1));if(area.fielddd4!==11)return;}captured(check,'captured CheckDlgButton',hwnd,0x4e6,Number(area.flagc8d===1));return;}
    if(page===19){const set=world.setDlgItemTextA;captured(set,'captured SetDlgItemTextA',hwnd,0x4f5,ptr(area,0xca8));const author=slot(area,0xcac);if(h.bytes(author.field0)[0]===0)createNativeMenuStrings(world).assignText(author,call('getShlGlobals').field240);captured(set,'captured SetDlgItemTextA',hwnd,0x4bb,author.field0);return;}
    if(page===20)return call('setDlgItemTextA',hwnd,0x4f5,ptr(area,0xdbc));
+   if(page===18)return createNativeEditorMedia(world).initializeIconPage(area,hwnd); //10011bea
    if(page!==0)return call('initializeNativeEditorPageChild10011780',area,page,hwnd,wParam,lParam);
    area.fieldf2c=0;local.field0=-1;call('sendDlgItemMessageA',hwnd,0x563,0x143,0,ptr(area,0xfac));
    const catalog=global('global66a360'),files=createNativeOberonAreaLoading(world),count=()=>{const b=h.bytes(catalog,8,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};let selected=false;
@@ -82,7 +84,7 @@ export function createNativeEditorDialog(world){
    call('bitBlt',h.readPointer(ps,0),(windowRect.field0+origin.field0)|0,(windowRect.field4+origin.field4)|0,client.field8,client.fieldc,dc,0,0,0xcc0020);
    call('selectObject',dc,oldBitmap);call('deleteDC',dc);if(!nil(oldPalette.field0))call('selectPalette',h.readPointer(ps,0),oldPalette.field0,0);
   }
-  if(!nil(ptr(area,0xd3c)))return call('paintNativeEditorPreview100138f0',area,hwnd,wParam,lParam,raw);
+  if(!nil(ptr(area,0xd3c)))return world.paintNativeEditorPreview100138f0===undefined?createNativeEditorMedia(world).paintPreview(area,hwnd,raw,ps):call('paintNativeEditorPreview100138f0',area,hwnd,wParam,lParam,raw);
   // Original null-preview branch jumps past SelectPalette restoration.
   call('endPaint',ptr(area,0xf60),ps);
  });}
@@ -125,9 +127,17 @@ export function createNativeEditorDialog(world){
   // 165f4 then +2f4 ProcessOutlineMenu: the path's Load Bitmap (100078c0 case 1) and the interaction's (10008ae0
   // case 0) are Browse 10013cb0 on the outline's Editor (+3cbc); every other outline's +2f4 does nothing for them.
   if(nil(lParam)&&(id===0x4e87||id===0x4ee9)){const target=ptr(area,0xf74);if(nil(target))fail('Editor +f74 outline (165f4 dereferences it)');const kind=nativeEditorOutlineKind((target.execution??target).field0??memory(target).readPointer(target,0));if((kind==='path'&&id===0x4ee9)||(kind==='interaction'&&id===0x4e87))yield* createNativeEditorMedia(world).browseTask(memory(target).readPointer(target,0x3cbc),hwnd);return;}
+  // Specify... (path 0x4ef5 -> 100078c0 case 13 -> 10007925, interaction 0x4e8e -> 10008ae0 case 7 -> 10008b8a): dialog 0xdd.
+  if(nil(lParam)&&(id===0x4e8e||id===0x4ef5)){const target=ptr(area,0xf74);if(nil(target))fail('Editor +f74 outline (165f4 dereferences it)');const kind=nativeEditorOutlineKind((target.execution??target).field0??memory(target).readPointer(target,0));if((kind==='path'&&id===0x4ef5)||(kind==='interaction'&&id===0x4e8e))yield* createNativeEditorMedia(world).chooseColorTask(target,kind);return;}
   // 16613 tests only LOWORD: the name/description (0x4f5, table 16f60 row 9)
   // and author (0x4bb) edits' notifications such as EN_CHANGE reach 16e4d.
   if(!nil(lParam)&&(id===0x4f5||id===0x4bb))return;
+  // 1001642e Add / Remove Sounds (dialog 0xd0): the below-horizon area's 0x4e6b and the interaction's 0x4e71.
+  if(nil(lParam)&&(id===0x4e6b||id===0x4e71)){yield* createNativeEditorSounds(world).showTask(area);return;}
+  // The sound list popup's rows (10015390): 1000 Preview, 1001 Stop Sound, 1003 Remove All (15f50's 1000..1003 arm).
+  if(nil(lParam)&&(id===1000||id===1001||id===1003)){yield* createNativeEditorSounds(world).commandTask(area,hwnd,id);return;}
+  // 15e80 -> +2e4 HandleOutlineMenu's Play rows (0x2ee0+i, 10004800 and 10008c10): XSoundPlay(name, 1) may wait for its message box.
+  if(nil(lParam)&&id>=0x2ee0&&id<0x32c8){const target=ptr(area,0xf74),kind=nil(target)?null:nativeEditorOutlineKind((target.execution??target).field0??memory(target).readPointer(target,0));if(kind==='below'||kind==='interaction'){const list=memory(target).readPointer(target,kind==='below'?0x3cd0:0x3ccc);yield* createNativeEditorSounds(world).playTask(memory(target).readPointer(target,0x3cbc),memory(list).readPointer(list,(id-0x2ee0)*4),1);return;}}
   if(nil(lParam)&&createNativeEditorObjects(world).command(area,id,hwnd,wParam))return;
   // 15f50: below 0x3e8 the menu tree has no row (16e4d), e.g. Contact Soundz' 'NO SOUNDS SELECTED' (10).
   if(nil(lParam)&&id<0x3e8)return;
@@ -163,7 +173,7 @@ export function createNativeEditorDialog(world){
  function* procedureTask(hwnd,message,wParam,lParam){return yield* automaticTask(null,'getNativeEditorDialogStackBytes',4,function*(){try{const candidate=global('global66a800'),area=isNativeEditorAreaTable(candidate?.field0)?candidate:call('castNativeEditorDialogArea',candidate,0,0x10024698,0x100246b0,0);return yield* dispatchTask(area,hwnd,message,wParam,lParam);}catch(error){if(!Number.isInteger(error?.nativeCode))throw error;const application=global('global6587c0'),code=global('global6696c0');application.field14=code;call('postQuitMessage',0);return 0;}});}
  // Button commands may cross MessageBox; the browser dialog owner awaits them.
  // Browse's GetOpenFileNameA ({kind:'open-file'}) is answered by the page file picker (resolveNativeOpenFile).
- async function procedureAsync(...args){const task=procedureTask(...args);let step=task.next();while(!step.done){const kind=step.value?.kind,resolve=kind==='message-box'?world.resolveNativeMessageBox:kind==='open-file'?world.resolveNativeOpenFile:undefined;if(typeof resolve!=='function')fail(kind==='open-file'?'Open file continuation owner':'MessageBox continuation owner');let answer;try{answer=await resolve.call(world,step.value);}catch(error){step=task.throw(error);continue;}step=task.next(answer);}return step.value;}
+ async function procedureAsync(...args){const task=procedureTask(...args);let step=task.next();while(!step.done){const kind=step.value?.kind,resolve=kind==='message-box'?world.resolveNativeMessageBox:kind==='open-file'?world.resolveNativeOpenFile:kind==='dialog'?world.resolveNativeDialog:undefined;if(typeof resolve!=='function')fail(kind==='open-file'?'Open file continuation owner':kind==='dialog'?'DialogBoxParamA continuation owner':'MessageBox continuation owner');let answer;try{answer=await resolve.call(world,step.value);}catch(error){step=task.throw(error);continue;}step=task.next(answer);}return step.value;}
  const procedure=(...a)=>runNativeSynchronousTask(procedureTask(...a)),dispatch=(...a)=>runNativeSynchronousTask(dispatchTask(...a)),previous=area=>runNativeSynchronousTask(previousTask(area));
  return{procedure,procedureTask,procedureAsync,dispatch,initialize,paint,previous};
 }

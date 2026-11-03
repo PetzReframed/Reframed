@@ -134,11 +134,10 @@ export function createNativeAlpoIdAllocation(actor, world) {
       value = call("isAlpoRegistryActorUnavailable", target);
     } else {
       const table = state.field0; //4c935c captures the receiver vtable once
-      // Every term is total and reads only registries; toys and pets, the
-      // usual tables, are tested first without changing the disjunction.
-      // Weather particles (hundreds at an Area entry) match two fixed frozen
-      // tables, so testing them third skips only reads that cannot be seen.
-      if (nativeFamilyRoomToyKind(table) || isNativeBreedVtable(table) || nativeWeatherParticleKind(table) || isNativeEnchantedBoxTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)) || isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table===NATIVE_CURSOR_TABLES.root || table===NATIVE_HART_TABLES.root || table===NATIVE_BANNER_SPRITE_TABLES.root || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeBreedVtable(table) || (isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5b9e98, 0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table)) || nativeEditorOutlineKind(table)) { // Editor.env outlines import 4883 too
+      // Every term is total and reads only registries; weather particles
+      // (hundreds at an Area entry; two fixed frozen tables), toys and pets,
+      // the usual tables, are tested first without changing the disjunction.
+      if (nativeWeatherParticleKind(table) || nativeFamilyRoomToyKind(table) || isNativeBreedVtable(table) || isNativeEnchantedBoxTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)) || isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table===NATIVE_CURSOR_TABLES.root || table===NATIVE_HART_TABLES.root || table===NATIVE_BANNER_SPRITE_TABLES.root || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeBreedVtable(table) || (isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5b9e98, 0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table)) || nativeEditorOutlineKind(table)) { // Editor.env outlines import 4883 too
         value = state.flag1c8; pure = true;
       } else value = call("isAlpoRegistryActorUnavailable", target);
     }
@@ -147,6 +146,7 @@ export function createNativeAlpoIdAllocation(actor, world) {
   function snapshot() {
     let backing = allocate(0), count = 0, capacity = 0;
     try {
+    let backingRead = false, backingSlots = null;
     const registry = record(call("getAlpoInitializationRegistry"), "actor registry");
     function reserve(next) {
       const old = backing;
@@ -174,20 +174,25 @@ export function createNativeAlpoIdAllocation(actor, world) {
     // The live count and array are re-read at each step, as 4c9720 does. A
     // step that only reads fields cannot change them, so the values read
     // before it stand until a callback or an allocation runs.
-    let liveCount = null, liveActors, actorsRead = false;
+    // Footprint pass: fastSlots(array) and nativeRuntimePointerSlots(backing)
+    // are kept while no code that could change them has run (until stale or
+    // a reserve); within that stretch every call would return the same.
+    let liveCount = null, liveActors, actorsRead = false, slotsRead = false, liveSlots = null;
     const registryCount = () => liveCount ??= integer(registry.count, "registry count");
     const registryActors = () => { if (!actorsRead) { liveActors = registry.actors; actorsRead = true; } return liveActors; };
-    const stale = () => { liveCount = null; actorsRead = false; };
+    const registrySlots = () => { const value = registryActors(); if (!slotsRead) { liveSlots = fastSlots(value); slotsRead = true; } return liveSlots; };
+    const stale = () => { liveCount = null; actorsRead = false; slotsRead = false; backingRead = false; };
     for (let i = 0; i < registryCount(); i++) {
       bound(i);
-      const target = readSlot(registryActors(), i);
+      const registrySlot = registrySlots();
+      const target = registrySlot ? registrySlot.read(fastSlot(registrySlot, i)) : readSlot(registryActors(), i);
       if (target === null || target === 0) continue;
       const skip = unavailable(target);
       if (!pure) stale();
       if (skip) continue;
       // The predicate may replace the live array. Capture the post-predicate
       // source slot before reserve; its value is loaded after allocation.
-      const sourceValue = registryActors(), sourceSlots = fastSlots(sourceValue);
+      const sourceSlots = registrySlots(), sourceValue = liveActors;
       let sourceMemory, source, index;
       // The fast slots make the checks and choices below: a non-array is
       // its heap's direct storage, an array is its own pointer array.
@@ -196,13 +201,17 @@ export function createNativeAlpoIdAllocation(actor, world) {
         if (Array.isArray(sourceValue)) { sourceMemory = null; source = sourceValue; } else sourceMemory = sourceSlots.memory;
       } else if ((sourceMemory = directMemory(sourceValue))) index = directSlot(sourceMemory, sourceValue, i) / 4;
       else { source = nativeActorPointers(sourceValue); index = slot(source, i); }
-      if (count + 1 > capacity) { reserve(Math.max((count + 1) | 0, 1, (capacity * 2) | 0)); stale(); }
+      let reserved = false;
+      if (count + 1 > capacity) { reserve(Math.max((count + 1) | 0, 1, (capacity * 2) | 0)); stale(); reserved = true; }
       count = (count + 1) | 0;
-      const slots = nativeRuntimePointerSlots(backing);
+      if (!backingRead) { backingSlots = nativeRuntimePointerSlots(backing); backingRead = true; }
+      const slots = backingSlots;
       if (slots) {
         const out = fastSlot(slots, count - 1);
         slots.memory.writePointer(backing, out, 0);
-        slots.memory.writePointer(backing, out, loadSource(sourceValue, sourceSlots, sourceMemory, source, index));
+        // Without a reserve nothing ran since sourceSlots, so fastSlots(sourceValue) is sourceSlots.
+        if (sourceSlots && !reserved) slots.memory.writePointer(backing, out, sourceSlots.read(index * 4));
+        else slots.memory.writePointer(backing, out, loadSource(sourceValue, sourceSlots, sourceMemory, source, index));
         continue;
       }
       const memory = directMemory(backing);
@@ -243,9 +252,12 @@ export function createNativeAlpoIdAllocation(actor, world) {
       changed = false;
       if (ids === null) {
         ids = new Array(count);
+        // Footprint pass: only record fields are read in this loop, so the
+        // snapshot's slots stay as fastSlots(backing) returned them.
+        const scan = count > 0 ? fastSlots(backing) : null;
         for (let i = 0; i < count; i++) {
           bound(i);
-          const target = record(readSlot(backing, i), "snapshot actor");
+          const target = record(scan ? scan.read(fastSlot(scan, i)) : readSlot(backing, i), "snapshot actor");
           const id = ids[i] = word(record(target.execution, "snapshot actor.execution").field3694);
           if ((candidate & 65535) === id) {
             advance(); changed = true;

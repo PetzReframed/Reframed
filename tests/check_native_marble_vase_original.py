@@ -1,6 +1,7 @@
 """Isolated original Marble Vase Case/pickup/update/retirement acceptance.
 
   .venv\Scripts\python.exe -m tests.check_native_marble_vase_original --species both
+  .venv\Scripts\python.exe -m tests.check_native_marble_vase_original --species both --flowers
 
 Only child-process resource inventories and their exact resource byte ceiling
 are extended. Original files, published catalogs and native RNG are unchanged.
@@ -17,10 +18,12 @@ def main():
     parser.set_defaults(batch='vase')
     parser.add_argument('--species', choices=('cats', 'dogs', 'both'), default='both')
     parser.add_argument('--contents', action='store_true', help='Select native flower growth and Host admission before real filled-Vase carry input')
+    parser.add_argument('--flowers', action='store_true', help='Owner request: every flower kind released into the Vase, saved and restored')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     environment = dict(os.environ)
     if args.contents: environment['PETZ_VASE_CONTENTS'] = '1'
+    if args.flowers: environment['PETZ_VASE_FLOWERS'] = '1'
     environment.update(PETZ_TOY_SOAK='1', PETZ_TOY_SOAK_BATCH=args.batch, PETZ_TOY_SOAK_UPDATES='100')
     environment['PYTHONPATH'] = os.pathsep.join([
         str(root / 'tests/fixtures/marble-vase-candidate'), str(root), environment.get('PYTHONPATH', '')])

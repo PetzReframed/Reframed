@@ -92,10 +92,18 @@ export function createNativeSceneCandidateQuery(world){
  //A filter that is not a direct heap record is read live every time.
  const UNREAD={};
  let filterFor=null,filterMark=-1,filterTable=null,filterMode=null,filterDormancy=UNREAD;
+ //callback: world's predicate callback, looked up once per enumerate or count
+ //call (UNREAD at each entry) instead of once per child; still a foreign call.
+ let callback=UNREAD;
+ function callbackPredicate(filter,table,actor){
+  foreign++;if(callback===UNREAD)callback=world.invokeNativeSceneCandidatePredicate;const f=callback;
+  if(typeof f!=='function')throw new Error('Native scene candidates requires invokeNativeSceneCandidatePredicate.');
+  const v=f.call(world,filter,table,0xc,actor);if(v?.then)throw new Error('Native scene candidates requires synchronous invokeNativeSceneCandidatePredicate.');return v;
+ }
  const filterMode12=filter=>{const heap=nativeRuntimeMemoryFor(filter),raw=heap?.bytes(filter);return raw?nativeByteDataView(raw).getInt32(12,true):signed(filter.fieldc);};
  function predicate(filter,actor,walk=false){
   const hit=walk&&filterFor===filter&&filterMark===foreign,table=hit?filterTable:filter.field0;
-  if(!answered(table?.address))return call('invokeNativeSceneCandidatePredicate',filter,table,0xc,actor);
+  if(!answered(table?.address))return walk?callbackPredicate(filter,table,actor):call('invokeNativeSceneCandidatePredicate',filter,table,0xc,actor);
   const keep=hit||walk&&nativeHeapRecordHasDirectFields(filter,FILTER_FIELDS);
   if(keep&&!hit){filterFor=filter;filterMark=foreign;filterTable=table;filterMode=null;filterDormancy=UNREAD;}
   let dormancy;
@@ -114,7 +122,7 @@ export function createNativeSceneCandidateQuery(world){
  }
  //skip (port addition, Fast weather): a flat walk leaves out the children it
  //names, for a caller to which they are known to make no difference.
- function enumerate(scene,vector,filter,flags,skip=null){foreign++;return walk(scene,vector,filter,flags,skip);}
+ function enumerate(scene,vector,filter,flags,skip=null){foreign++;callback=UNREAD;return walk(scene,vector,filter,flags,skip);}
  //A walk of a direct heap-record scene reads +114 at each loop test and +110
  //(with its pointer slots) at each child read as the original does, but
  //only the first read after foreign changes goes through the accessors.
@@ -168,7 +176,7 @@ export function createNativeSceneCandidateQuery(world){
   if(!nil(temporary.field0))call('freeNativePetConstruction',temporary.field0);return result;
  }
  //Host::Count4c13d0 and predicate vector count4ca0d0 allocate no output.
- function count(scene,filter,flags=0){foreign++;return countWalk(scene,filter,flags);}
+ function count(scene,filter,flags=0){foreign++;callback=UNREAD;return countWalk(scene,filter,flags);}
  //Each pass reads +114/+110 as enumerate's walk does.
  function countWalk(scene,filter,flags){
   if(signed(scene.field114)===0)return 0;

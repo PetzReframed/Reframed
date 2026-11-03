@@ -52,6 +52,12 @@ import { nativeAngleTrig, rotateRawOffset } from "./texture-orientation.js";
 // order, with the receiver's ball count and scratch frame read once. Any
 // failed validation runs the checked code, which fails exactly as before.
 const scratchViews = new WeakMap();
+// The raw difference loop rotates on scalars: rotateRawOffset's arithmetic on the
+// same table values (nativeAngleTrig of each angle -128..128, which the
+// primitive's own table holds). Its argument checks always pass there: the
+// differences of two signed shorts and three signed rotation bytes.
+const COS = new Float64Array(257), SIN = new Float64Array(257);
+for (let angle = -128; angle <= 128; angle++) { const [c, s] = nativeAngleTrig(angle); COS[angle + 128] = c; SIN[angle + 128] = s; }
 const RAW_NODE = ["field150", "field7b34"];
 const canonical = node => node instanceof Uint8Array && nativeBallzAccessorsIntact(node, RAW_NODE);
 const disjoint = (a, b) => a.buffer !== b.buffer || a.byteOffset + a.byteLength <= b.byteOffset ||
@@ -242,10 +248,19 @@ export function createNativeRawFrameComposition(actor, world) {
         const fx = source.getInt16(at, true), tx = target.getInt16(at, true);
         const ty = target.getInt16(at + 2, true), tz = target.getInt16(at + 4, true);
         const fy = source.getInt16(at + 2, true), fz = source.getInt16(at + 4, true);
-        let delta = [tx - fx, ty - fy, tz - fz];
-        if (delta[0] !== 0 || delta[1] !== 0 || delta[2] !== 0) {
-          if (!flag) delta = rotateRawOffset(delta, [output.getInt8(at + 6), output.getInt8(at + 7), output.getInt8(at + 8)]);
-          for (let axis = 0; axis < 3; axis++) output.setInt16(at + axis * 2, short(output.getInt16(at + axis * 2, true) + delta[axis]), true);
+        let x = tx - fx, y = ty - fy, z = tz - fz;
+        if (x !== 0 || y !== 0 || z !== 0) {
+          if (!flag) {
+            // rotateRawOffset([x, y, z], [byte 6, byte 7, byte 8]): XZ by 7, XY by 8, YZ by 6.
+            const r0 = output.getInt8(at + 6), r1 = output.getInt8(at + 7), r2 = output.getInt8(at + 8);
+            let c, s, t;
+            if (r1 !== 0) { c = COS[r1 + 128]; s = SIN[r1 + 128]; t = (c * x + s * z) >> 8; z = (c * z - s * x) >> 8; x = t; }
+            if (r2 !== 0) { c = COS[r2 + 128]; s = SIN[r2 + 128]; t = (c * x + s * y) >> 8; y = (c * y - s * x) >> 8; x = t; }
+            if (r0 !== 0) { c = COS[r0 + 128]; s = SIN[r0 + 128]; t = (c * y + s * z) >> 8; z = (c * z - s * y) >> 8; y = t; }
+          }
+          output.setInt16(at, short(output.getInt16(at, true) + x), true);
+          output.setInt16(at + 2, short(output.getInt16(at + 2, true) + y), true);
+          output.setInt16(at + 4, short(output.getInt16(at + 4, true) + z), true);
         }
       }
     } else for (let ball = 0; ball < count(node); ball++) {

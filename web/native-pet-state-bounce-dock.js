@@ -30,7 +30,9 @@ import {createNativeStackReset} from './native-stack-reset.js';
 import {createNativeStoredActions} from './native-stored-actions.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
-import {isNativeAlpoSpriteTable} from './native-alpo-sprite-tables.js';
+import {isNativeAlpoSpriteTable,isNativeAlpoSharedSetUsedTable} from './native-alpo-sprite-tables.js';
+import {isNativeCaseTable} from './native-case-construction.js';
+import {createNativeCasePhases} from './native-case-phases.js';
 
 // State19 BounceDock4fbb20..4fc0ad, descriptor5bdf4c; target point4fd460..4fd523.
 // Pending native arguments survive8bc (RET4) and e8 (RET4) and belong to
@@ -45,12 +47,16 @@ export function createNativePetStateBounceDock(world){
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeBounceDockVirtual!==undefined)return call('invokeNativeBounceDockVirtual',actor,table,slot,...args);
   if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
+  // +274 of the 541 AlpoSprite classes that keep AlpoSprite::SetUsed 4a88f0 (pets and the Mouse, whose +2a8 is
+  // the RET8 519180, keep their routes below): +220 is SetGrabbing 4a86e0 in all 612, +2a8 the class's own sound.
+  if(slot===0x274&&!known(table)&&table?.address!==0x5b7124&&isNativeAlpoSharedSetUsedTable(table)){const toy=createNativeToyUpdateVirtuals(world);return createNativeToyUse(world,(a,t,s,...rest)=>s===0x220?setNativeAlpoHolder(a,world,...rest):toy(a,t,s,...rest)).use(actor,...args);}
   if(nativeFamilyRoomToyKind(table)&&[0x18c,0x274].includes(slot))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   if((nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table)))&&slot===0x274)return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //Plush module bodies 1970/1830/1810, Sprite_Chew 495aa0, otherwise SetUsed 4a88f0
   // MouseSprite 5b7124 keeps Alpo SetUsed 4a88f0, SetHolder 4a86e0 and the RET8 sound event 519180,
  // reached when State 32's exit uses a caught Mouse.
  if(table?.address===0x5b7124&&[0x274,0x220,0x2a8].includes(slot))return slot===0x274?createNativeToyUse(world,invoke).use(actor,...args):slot===0x220?setNativeAlpoHolder(actor,world,...args):undefined;
  if(isNativeEnchantedBoxTable(table)&&slot===0x274)return; //Enchanted Box 10002300 and Haunted Box 10002860 SetUsed: RET 4
+ if(isNativeCaseTable(table)&&slot===0x274)return createNativeCasePhases(world).root(actor,table,slot,...args); //Case::Used 4e2de0 (the Case keeps AlpoSprite's grabbable +3667)
  // targetPoint asks a non-pet target's +f8: ScriptSprite::GetBallPoint 47f0c0 in all 612 AlpoSprite classes.
  if(slot===0xf8&&!known(table)&&isNativeAlpoSpriteTable(table)){const point=createNativeFrameConstraints(world).invoke(actor,table,slot,args[1]);args[0].field0=point.x;args[0].field4=point.y;return args[0];}
  if(!known(table))return call('invokeUnknownNativeBounceDockVirtual',actor,table,slot,...args);

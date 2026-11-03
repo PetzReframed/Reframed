@@ -193,10 +193,15 @@ def run(browser, origin, breed, natural, reuse=False):
             debug('Resume'); start_tick = tick(); until = time.monotonic() + 900
             while time.monotonic() < until:
                 if errors: raise RuntimeError('\n'.join(errors))
-                pregnant = next(p for p in cheats()['pets'] if p['name'] == mother).get('pregnant')
+                # A pet may walk off-screen for a while (it leaves the room's actors and
+                # comes back); the roster row keeps her pregnancy either way.
+                pregnant = next(r for r in nat('(R,C)=>C.inspectCheats(R)')['rows'] if r['name'] == mother)['pregnant']
                 if pregnant:
-                    conceived = native(page, f"R=>{{const h={WORLD}.global66acb8;if(!h?.execution)return null;const b=R.owners.heap.bytes(h,0x3e80,64);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));}}")
+                    conceived = native(page, f"R=>{{const h={WORLD}.global66ac48;if(!h?.execution)return null;const b=R.owners.heap.bytes(h,0x3e80,64);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));}}")
                     break
+                page.wait_for_timeout(2000)
+            while pregnant and time.monotonic() < until + 600 and not any(p['name'] == mother for p in cheats()['pets']):
+                if errors: raise RuntimeError(chr(10).join(errors))
                 page.wait_for_timeout(2000)
             out['natural'] = {'ticks': tick() - start_tick, 'conceived': bool(conceived is not None or pregnant), 'label': conceived}
             debug('Pause')
@@ -208,10 +213,11 @@ def run(browser, origin, breed, natural, reuse=False):
         if not next(p for p in cheats()['pets'] if p['name'] == mother).get('pregnant'):
             choose(cheat, 'Pet', ids[mother]); choose(cheat, 'Partner', ids[father]); act(cheat, 'Make pregnant')
             assert 'now pregnant' in cheat.locator('[role=status]').first.inner_text()
-        count = next(p for p in cheats()['pets'] if p['name'] == mother)['offspringCount']
+        count = next(p for p in nat('(R,C)=>C.inspectCheats(R)')['pets'] if p['name'] == mother)['offspringCount']
         choose(cheat, 'Pet', ids[mother]); act(cheat, 'Finish current pregnancy'); dismiss(cheat)
         debug('Resume')
 
+        answered = []
         def respond():
             nodes = page.locator('[role=dialog][data-native-dialog-id]')
             if not nodes.count(): return
@@ -219,6 +225,7 @@ def run(browser, origin, breed, natural, reuse=False):
             if node.get_attribute('data-pig-answered'): return
             node.evaluate("e=>e.setAttribute('data-pig-answered','1')")
             if identity == '188':
+                answered.append(identity)
                 for i, key in enumerate(('1197', '1393', '1394', '1395')):
                     field = node.locator(f'[data-native-control-id="{key}"]')
                     if field.count() and field.is_enabled(): field.fill(f'{breed}Kit{i + 1}')
@@ -231,13 +238,16 @@ def run(browser, origin, breed, natural, reuse=False):
         until = time.monotonic() + 900
         while time.monotonic() < until:
             if errors: raise RuntimeError('\n'.join(errors))
+            failed = page.evaluate("()=>{const e=entryModule.applicationSession.snapshot().error;return e?String(e.stack??e.message??e):null}")
+            if failed: raise RuntimeError(failed)
             respond()
             s = nat('(R,C)=>C.inspectCheats(R)')
             m = next((r for r in s['rows'] if r['name'] == mother), None)
             if m and not m['pregnant'] and m['children'] == count and s['scene'] == 'Nursery': break
             page.wait_for_timeout(500)
         else: raise AssertionError({'birth timeout': nat('(R,C)=>C.inspectCheats(R)')})
-        page.locator('[role=dialog][data-native-dialog-id="188"]').wait_for(state='visible', timeout=120000)
+        # The litter's naming dialog (188) may already have been answered inside the wait above.
+        if not answered: page.locator('[role=dialog][data-native-dialog-id="188"]').wait_for(state='visible', timeout=120000)
         settle = time.monotonic() + 10
         while time.monotonic() < settle: respond(); page.wait_for_timeout(200)
         debug('Pause')
@@ -255,16 +265,27 @@ def run(browser, origin, breed, natural, reuse=False):
         # Grow-up: a dependent kit grows through 57da00 to its young stage ([Little one]).
         kit = kits[0]['name']; cheat = panel()
         choose(cheat, 'Pet', next(p['id'] for p in cheats()['pets'] if p['name'] == kit)); choose(cheat, 'Grow up to', 12); act(cheat, 'Grow up'); dismiss(cheat)
-        debug('Resume'); page.wait_for_timeout(5000); debug('Pause')
+        def notice():
+            # The kit can now leave the Nursery: the "Growing Up" notice, answered with OK.
+            node = page.locator('[role=dialog][data-native-dialog-id]')
+            if node.count():
+                out['grownNotice'] = node.last.inner_text().strip(); node.last.locator('[data-native-control-id="1"]').click()
+        settle = time.monotonic() + 3
+        while time.monotonic() < settle: notice(); page.wait_for_timeout(200)
+        debug('Resume'); settle = time.monotonic() + 10
+        while time.monotonic() < settle: notice(); page.wait_for_timeout(200)
+        debug('Pause')
         out['grown'] = next(p['stage'] for p in cheats()['pets'] if p['name'] == kit)
         assert out['grown'] == STAGE[breed], out['grown']
         page.screenshot(path=str(OUT / f'{breed.lower()}-grown.png'))
         assert not errors and not page.evaluate("()=>entryModule.applicationSession.snapshot().error"), errors
-        print(json.dumps({'stage': 'accepted', **{k: out[k] for k in ('breed', 'adoptions', 'litter', 'durable', 'grown')}, 'natural': out.get('natural')}), flush=True)
+        print(json.dumps({'stage': 'accepted', **{k: out[k] for k in ('breed', 'adoptions', 'litter', 'durable', 'grown') if k in out}, 'grownNotice': out.get('grownNotice'), 'natural': out.get('natural')}), flush=True)
         return out
     except Exception:
         if page:
             try: page.screenshot(path=str(OUT / f'{breed.lower()}-failure.png'))
+            except Exception: pass
+            try: print('ERROR REPORT', page.evaluate("()=>[...document.querySelectorAll('textarea')].map(e=>e.value).filter(Boolean).join(String.fromCharCode(10))"), flush=True)
             except Exception: pass
         raise
     finally:

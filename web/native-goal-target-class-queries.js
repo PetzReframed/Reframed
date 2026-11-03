@@ -18,8 +18,9 @@ export function getNativeGoalTargetClassTable(module,kind){
 }
 //Live Kitchen tables (native-kitchen-props.js): Sprite_Sink+1e4 10001b60 reads 3c62; the window's 10001210 reads its open byte 3c60.
 //Sprite_Cabn (EXE 5ba224, Kitchen root 61c0) imports the false 4b2670 for both slots.
+//MouseSprite (EXE 5b7124) has the false 4b2670 at both slots: a mouse from the hole is never a basket.
 //Module-built Sprite_Bask roots (Wicker Basket 24ac, Nest Bed 24fc) import EXE 4cfdb0 at +240 and 4b2670 at +1e4, as the EXE root 5abcd0.
-function kind(table){const prop=nativeKitchenPropKind(table);return identities.get(table)??(table?.address===0x5abcd0||nativeFamilyRoomToyKind(table)==='bask'?'basket':table?.address===0x5ba5c8?'case':prop==='salondoor'||prop==='window'?'salondoor':prop==='sink'?'sink':isNativeKitchenCabinetTable(table)?'cabinet':null);}
+function kind(table){const prop=nativeKitchenPropKind(table);return identities.get(table)??(table?.address===0x5abcd0||nativeFamilyRoomToyKind(table)==='bask'?'basket':table?.address===0x5ba5c8?'case':table?.address===0x5b7124?'mouse':prop==='salondoor'||prop==='window'?'salondoor':prop==='sink'?'sink':isNativeKitchenCabinetTable(table)?'cabinet':null);}
 // Wild West's four Pump roots import EXE4b2670 at +1e4. Match only
 // registered identities and this verified slot; never infer from a live receiver.
 const westFalse=(table,slot)=>slot===0x1e4&&['westpump','westhandle','westtrough','westwater'].includes(nativeKitchenPropKind(table));

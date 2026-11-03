@@ -16,11 +16,14 @@ export const nativeWeatherUpdateHostKind=t=>t===NATIVE_WEATHER_PARTICLE_TABLES.r
 export function createNativeWeatherUpdate(world,updateScenePhase){
  const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native weather update requires ${n}.`);const r=world[n](...args);if(r?.then)throw Error(`Native weather update requires synchronous ${n}.`);return r;};
  function virtual(actor,table,slot,...args){if(nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table)){
-  const s=actor.execution,views=createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor);
+  // The record views are built for the two slots that project a record
+  // (rain pass): every caller dispatches a live actor whose execution record
+  // it has read, so building them for the other slots changed nothing.
+  const s=actor.execution,views=()=>createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor);
   if(slot===0x2e0&&nativeWeatherSpriteKind(table))return createNativeWeatherSpawning(world).spawn(actor);
-  if(slot===0x28)return views.record(0x140,16);
+  if(slot===0x28)return views().record(0x140,16);
   if(slot===0x21c)return s.field3c38;
-  if(slot===0x228){const r=views.record(0x3bb0,16);return r.field0||r.field4||r.field8||r.fieldc?r:virtual(actor,s.field0,0x28);}
+  if(slot===0x228){const r=views().record(0x3bb0,16);return r.field0||r.field4||r.field8||r.fieldc?r:virtual(actor,s.field0,0x28);}
   if(slot===0x1d0)return !nil(virtual(actor,s.field0,0x21c))&&nil(s.field3c48)?1:0;
   if(slot===0x1d4)return nil(virtual(actor,s.field0,0x21c))&&!nil(s.field3c48)?1:0;
   if(slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);

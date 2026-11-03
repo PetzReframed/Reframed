@@ -59,7 +59,9 @@ export function createNativeEditorAreaLifecycle(world){
    const outlines=createNativeEditorOutline(world);
    const virtual=(pointer,slot,...args)=>{const actor=pointer.execution?pointer:createNativeActorStorage(heap,heap.owner(pointer),'alpo'),table=actor.execution.field0;return use('invokeNativeEditorLifecycleVirtual',(a,t,s,...x)=>outlines.invoke(a,t,s,...x),actor,table,slot,...args);};
    if(nil(heap.readPointer(area,0xcf0))){
-    const raw=allocate(0x3ccc);heap.writePointer(frame,0,raw);unpublished=raw;
+    // The frame's local is the same address; storing it as the sprite view keeps every later read of the published
+    // +cf0 pointer (and a pet event's reference to the Horizon) on the sprite with its +130 virtual base, not the bare allocation.
+    const raw=allocate(0x3ccc);heap.writePointer(frame,0,createNativeActorStorage(heap,raw,'alpo'));unpublished=raw;
     const actor=use('constructNativeEditorHorizon',(p,m,a)=>outlines.construct(p,m,a,'horizon',1),raw,module,area);unpublished=null;
     virtual(actor,0x314);
     use('registerNativeEditorHorizon',a=>createNativePetUtilitySprites(a,world).register(a),actor);

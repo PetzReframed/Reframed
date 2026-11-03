@@ -51,7 +51,7 @@ import {createNativeEdibleToySceneMembership} from './native-edible-toy-scene-me
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
-import { createNativeActorStorage } from "./native-actor-storage.js";
+import { createNativeActorStorage, nativeHeapRecordHasDirectFields } from "./native-actor-storage.js";
 import { createNativeAlpoDrawPoint } from "./native-alpo-draw-point.js";
 import { isNativeAdoptionSpriteTable } from "./native-adoption-sprite-construction.js";
 import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
@@ -90,6 +90,7 @@ import {isNativeKitchenCabinetTable,isNativeKitchenCabinetHostTable} from './nat
 // Non-native contract failures retain completed stores/temporary ownership;
 // integer nativeCode exceptions invoke only the original active cleanup.
 const fail = name => { throw new Error(`Native scene membership requires ${name}.`); };
+const SCENE_FIELDS = Object.freeze(['field110', 'field114']);
 const object = (value, name) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail(name);
   return value;
@@ -457,13 +458,23 @@ export function createNativeSceneMembership(world) {
   }
   // enumerate's order without its vector (port addition, Fast weather): a
   // parked weather particle is available and has no child Host.
+  // A direct heap-record scene's +114/+110 as last read are kept across null
+  // slots and parked particles (only slot and dormancy reads run there) and
+  // read again after any other child.
   function walk(scene, list, dormancy) {
     object(scene, "enumerated Host");
     if (signed(scene.field114) === 0) return;
-    for (let i = 0; i < signed(scene.field114); i++) {
-      const child = at(scene.field110, i);
+    const direct = nativeHeapRecordHasDirectFields(scene, SCENE_FIELDS);
+    let kept = false, count = 0, storage = null;
+    for (let i = 0; ; i++) {
+      if (!kept) count = signed(scene.field114);
+      if (!(i < count)) break;
+      if (!kept) storage = scene.field110;
+      kept = direct;
+      const child = at(storage, i);
       if (nil(child)) continue;
       if (dormancy.parked(child)) { list.push(child); continue; }
+      kept = false;
       if (!unavailable(child)) list.push(child);
       const nested = object(state(at(scene.field110, i)).field3430, "constructed nested Host");
       if (byte(nested.flag8) !== 0) walk(nested, list, dormancy);

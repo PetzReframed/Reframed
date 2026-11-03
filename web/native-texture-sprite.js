@@ -29,21 +29,24 @@ const pointer = value => {
   return value;
 };
 const short = value => (signed(value) << 16) >> 16;
-function entry(shared, index) {
-  const entries = record(shared).field84;
+function entryOf(entries, index) {
   if (!Array.isArray(entries) || index < 0 || index >= entries.length || index >= 1048576) {
     fail("allocated bitmap sprite entry");
   }
   return record(entries[index]);
 }
+const entry = (shared, index) => entryOf(record(shared).field84, index);
+// The entry array (+84) is read once per selection: nothing runs between the
+// reads of the walk, so each reload would return the same array (rain pass).
 function select(shared, frame) {
   const count = unsigned(record(shared).field88);
-  let index = 1;
+  let index = 1, entries;
   while (index < count) {
-    if ((frame >>> 0) < unsigned(entry(shared, index).field14)) break;
+    if (entries === undefined) entries = shared.field84;
+    if ((frame >>> 0) < unsigned(entryOf(entries, index).field14)) break;
     index++;
   }
-  const sprite = entry(shared, index - 1);
+  const sprite = entryOf(entries === undefined ? shared.field84 : entries, index - 1);
   if (index === count &&
       (frame >>> 0) >= ((unsigned(sprite.field14) + unsigned(sprite.field1c)) >>> 0)) return null;
   return { index: index - 1, frame: (frame - unsigned(sprite.field14)) | 0 };

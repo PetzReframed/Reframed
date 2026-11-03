@@ -252,14 +252,14 @@ test('Footprint, Hole, Rollable and Growable commands set the +f74 area; a new h
  cmd(0x4e60);assert.equal(f.desc(actor)[1],2);assert.deepEqual(f.events,[[0x35,'empty','cursor',0]]);cmd(0x4e61);cmd(0x4e5e);assert.equal(f.desc(actor)[1],0);assert.equal(f.events.length,1);
  cmd(0x4e62);assert.equal(f.desc(actor)[2],1);assert.equal(f.events.length,1);cmd(0x4e62);cmd(0x4e63);assert.equal(f.desc(actor)[2],0);assert.deepEqual(f.events.at(-1),[0x36,'empty','cursor',0]);assert.equal(f.events.length,2);
  before=draws();cmd(0x4e64);assert.equal(f.desc(actor)[3],1);cmd(0x4e64);cmd(0x4e65);assert.equal(f.desc(actor)[3],0);assert.equal(draws()-before,4);assert.equal(f.events.length,2);
- assert.equal(cmd(0x4e6c),true);assert.equal(heap.readPointer(editor,0xf74),actor);f.world.getNativeEditorModuleStaticBytes=()=>Uint8Array.of(0);assert.throws(()=>cmd(0x4e6b),/showNativeEditorAddRemoveSounds1001643b/);
- f.world.getNativeEditorModuleStaticBytes=()=>Uint8Array.of(1);assert.equal(cmd(0x4e6b),true);
+ assert.equal(cmd(0x4e6c),true);assert.equal(heap.readPointer(editor,0xf74),actor);assert.equal(cmd(0x4e6b),false); //Add / Remove Sounds waits for its dialog: the Editor dialog's commandTask runs it (native-editor-sounds.js)
  assert.equal(cmd(0x4e50),true);assert.equal(actor.execution.flag3cac,1);assert.equal(heap.readPointer(editor,0xf74),null);assert.throws(()=>f.objects.command(editor,0x4e59),/Sprite_Surface_Below/);});
-test('HandleOutlineMenu (10004800) removes a contact sound; Play and Stop stay explicit boundaries; the deleting destructor frees the sounds',()=>{const f=belows(),{editor,heap,world}=f;editor.fieldc98=0;
+test('HandleOutlineMenu (10004800) removes a contact sound; Play is XSoundPlay(name, 1) and Stop XSoundStopMine on the Editor; the deleting destructor frees the sounds',()=>{const f=belows(),{editor,heap,world}=f;editor.fieldc98=0;
  const actor=f.objects.newBelowArea(editor),add=t=>{const v=createNativeHeapRecordViews(heap,actor);v.pointers.add(0x3cd0);const r=v.record(0x3cd0,12);createNativeMenuStrings(world).ensure(r,r.field4+1);createNativeMenuStrings(world).row(r.field0,r.field4).field0=f.ansi(t);r.field4++;};
  for(const t of['A.wav','B.wav','C.wav','D.wav'])add(t);const cmd=id=>{heap.writePointer(editor,0xf74,actor);return f.objects.command(editor,id);};
  cmd(0x36b1);assert.deepEqual(f.sounds(actor),['A.wav','C.wav','D.wav']);cmd(0x36b2);assert.deepEqual(f.sounds(actor),['A.wav','C.wav']);cmd(0x36b0);assert.deepEqual(f.sounds(actor),['C.wav']);
- assert.throws(()=>cmd(0x2ee0),/playNativeEditorSound1000ec30/);assert.throws(()=>cmd(0x32c8),/stopNativeEditorSoundsXSoundStopMine/);
+ const heard=[];world.playNativeEditorSound1000ec30=(a,n,flag)=>heard.push(['play',a===editor,f.text(n),flag]);world.stopNativeEditorSoundsXSoundStopMine=a=>heard.push(['stop',a===editor]);
+ cmd(0x2ee0);cmd(0x32c8);assert.deepEqual(heard,[['play',true,'C.wav',1],['stop',true]]);
  const freed=[],free=world.freeNativePetConstruction;world.freeNativePetConstruction=p=>{freed.push(p);return free(p);};const row=heap.readPointer(heap.readPointer(actor,0x3cd0),0),data=heap.readPointer(actor,0x3cd0);
  createNativeActorDeletion(world).invoke(actor,actor.execution.field0,0,1);assert.ok(freed.includes(row));assert.ok(freed.includes(data));});
 test('New Area on page 12 deletes its 0x3cec allocation when 100041f0 throws (15c30 EH state 2)',()=>{const f=belows(),{editor,world}=f;
@@ -330,14 +330,23 @@ test('the +d24 read row and +31c StreamOut round-trip a path; StreamIn sets +3cf
  const out=[];const sink={write:(x,n)=>out.push(...x.subarray(0,n))};f.objects.streamOutPath(actor,sink,0,f.writeString);assert.deepEqual(out,Array.from(expected));
  out.length=0;f.objects.invoke(actor,s.field0,0x31c,sink,1,f.writeString);assert.deepEqual(out,Array.from(expected));
  assert.deepEqual(f.list(),[actor]);assert.equal(heap.stackDiagnostics().frames,0);});
-test('Editor StreamIn (flag 1) drops every bitmap name when one fails CheckForValidBitmap; a custom scene (flag 0) keeps them and embedded bitmaps stay explicit',()=>{const f=paths(),{editor,world}=f,checked=[];
+test('Editor StreamIn (flag 1) drops every bitmap name when one fails CheckForValidBitmap; a custom scene (flag 0) keeps them and its embedded bitmaps (1000640f, 100061d5)',async()=>{const f=paths(),{editor,world}=f,checked=[];
  world.validateNativeEditorPathBitmap436ef0=(name,show,throwing)=>{checked.push([f.text(name),show,throwing]);return f.text(name)==='Gone.bmp'?0x41:0;};
  const kept=f.read({points:[[0,75],[1024,75]],bitmaps:['Bird.bmp','Cloud.bmp']});assert.deepEqual(f.names(kept),['Bird.bmp','Cloud.bmp']);assert.deepEqual(checked,[['Bird.bmp',1,0],['Cloud.bmp',1,0]]);
  checked.length=0;const dropped=f.read({points:[[0,75],[1024,75]],bitmaps:['Bird.bmp','Gone.bmp','Cloud.bmp']});assert.deepEqual(f.names(dropped),[]);assert.deepEqual(checked,[['Bird.bmp',1,0],['Gone.bmp',1,0]]);
  checked.length=0;const scene=f.read({points:[[0,75],[1024,75]],bitmaps:['Gone.bmp']},0);assert.deepEqual(f.names(scene),['Gone.bmp']);assert.deepEqual(checked,[]);
  const out=[];f.objects.streamOutPath(kept,{write:(x,n)=>out.push(...x.subarray(0,n))},1,f.writeString);assert.deepEqual(out.slice(-4),[0,0,0,0]);assert.equal(out.length,75); //20 + 1 + 16 + 12 + 13 + 9 + 4
- assert.throws(()=>f.objects.streamOutPath(kept,{write:()=>{}},0,f.writeString),/streamNativeEditorPathBitmaps1000640f/);
- const input=f.row({points:[[0,75],[1024,75]],memories:1});assert.throws(()=>f.objects.readPath(editor,input,0,f.readStrings(input)),/embedded bitmap rows/);});
+ // 1000640f: the count, then each file's XMemory::StreamOut copy (CheckForValidBitmap(name, 1, 1), XLoadFromFile "rb", 0, 1).
+ world.updateInitGasGuage=()=>{};world.getNativeEditorMenuIconStackBytes??=n=>new Uint8Array(n);
+ const loads=[],raw=(await import('../web/native-raw-memory.js')).createNativeRawMemory(world);world.validateNativeEditorBitmap436ef0=(name,show,throwing)=>{loads.push(['check',f.text(name),show,throwing]);return 0;};
+ world.loadNativeEditorEmbeddedFile441ce0=(m,name,mode,flags,binary)=>{loads.push(['load',f.text(name),mode,flags,binary]);raw.allocate(m,2,0);f.heap.bytes(raw.lock(m,0,0)).set([7,8]);raw.unlock(m);return 0;};
+ const saved=[];f.objects.streamOutPath(kept,{write:(x,n)=>saved.push(...x.subarray(0,n))},0,f.writeString);
+ assert.deepEqual(saved.slice(71),[2,0,0,0,0xa7,0x5a,1,0,2,0,0,0,7,8,0xa7,0x5a,1,0,2,0,0,0,7,8]);assert.deepEqual(loads.map(r=>r.slice(0,2)),[['check','Bird.bmp'],['load','Bird.bmp'],['check','Cloud.bmp'],['load','Cloud.bmp']]);assert.deepEqual(loads[1].slice(2),['rb',0,1]);
+ // 100061d5: flag 0 keeps each embedded bitmap in +3cd8 (an XMemory with the Editor's table 1f804); deleting the path frees it.
+ const input=f.row({points:[[0,75],[1024,75]],memories:1}),tail=Uint8Array.of(0xa7,0x5a,1,0,2,0,0,0,5,6);input.bytes=Uint8Array.from([...input.bytes,...tail]);
+ f.objects.readPath(editor,input,0,f.readStrings(input));assert.equal(input.at,input.bytes.length);const path=f.list().at(-1),memories=f.heap.readPointer(path,0x3cd8),m=f.heap.readPointer(memories,0);
+ assert.equal(f.i32(path,0x3cdc),1);assert.equal(m.field0,0x1001f804);assert.equal(m.field8,2);assert.deepEqual([...f.heap.bytes(raw.lock(m,0,0),0,2)],[5,6]);raw.unlock(m);
+ const before=f.heap.diagnostics().heapAllocations;f.objects.destroyPath(path);assert.ok(f.heap.diagnostics().heapAllocations<before);assert.equal(f.i32(path,0x3cdc),0);});
 test('UpdateBMPSprite (+314) returns without bitmaps; with one it waits for +3cf4 plus the offscreen pause, then reaches the Sprite_StaticBMP launch',()=>{const f=paths(),{editor,heap,world}=f;
  const actor=f.objects.newPath(editor),s=actor.execution;f.objects.invoke(actor,s.field0,0x314);assert.deepEqual(f.ticks,[]);
  const v=createNativeHeapRecordViews(heap,actor);v.pointers.add(0x3ccc);const r=v.record(0x3ccc,12);createNativeMenuStrings(world).ensure(r,1);createNativeMenuStrings(world).row(r.field0,0).field0=f.ansi('Bird.bmp');r.field4=1;
@@ -440,15 +449,16 @@ test('the interaction popup (10008690, exe menu 207): no sound rows (10017650 ge
  s.field3cc4=1;s.field3cd8=0x123456;const again=rows(f.objects.invoke(actor,s.field0,0x304));assert.deepEqual(again[5][3].map(r=>r[2]),[0,8]);assert.deepEqual(again[6][3].map(r=>r[2]),[0,0,8]);
  s.field3cc4=2;s.field3cd8=-2;const third=rows(f.objects.invoke(actor,s.field0,0x304));assert.deepEqual(third[5][3].map(r=>r[2]),[0,0]);assert.deepEqual(third[6][3].map(r=>r[2]),[0,8,0]); //Play Animation Once is checked before its removal
  assert.equal(heap.stackDiagnostics().frames,0);});
-test('the interaction rows of 15c30 reach ProcessOutlineMenu (10008ae0) and HandleOutlineMenu (10008c10); Frame Rate has no row; Load Bitmap, Specify..., Add / Remove Sounds, Play and Stop stay explicit',()=>{const f=interactions(),{editor,heap,world}=f;
+test('the interaction rows of 15c30 reach ProcessOutlineMenu (10008ae0) and HandleOutlineMenu (10008c10); Frame Rate has no row; Load Bitmap and Specify... stay explicit here; Add / Remove Sounds is the dialog task; Play and Stop are XSoundPlay and XSoundStopMine',()=>{const f=interactions(),{editor,heap,world}=f;
  const actor=f.objects.newInteraction(editor),s=actor.execution,cmd=id=>{heap.writePointer(editor,0xf74,actor);return f.objects.command(editor,id,'hwnd',id);};
  assert.equal(cmd(0x4e89),true);assert.equal(s.field3cc4,1);cmd(0x4e8f);assert.equal(s.field3cc4,2);cmd(0x4e88);assert.equal(s.field3cc4,0);
  cmd(0x4e8d);assert.equal(s.field3cd8,-2);cmd(0x4e8c);assert.equal(s.field3cd8,-1);
  const snapshot=f.fields(actor),draws=f.rand.length;for(const id of[0x4e84,0x4e8b])assert.equal(cmd(id),true);assert.deepEqual(f.fields(actor),snapshot);assert.equal(f.rand.length,draws);
- assert.throws(()=>cmd(0x4e87),/loadNativeEditorPathBitmap10013cb0/);assert.throws(()=>cmd(0x4e8e),/chooseNativeEditorInteractionColor10008b8a/);assert.throws(()=>cmd(0x4e71),/showNativeEditorAddRemoveSounds1001643b/);
- world.getNativeEditorModuleStaticBytes=()=>Uint8Array.of(1);assert.equal(cmd(0x4e8e),true);assert.equal(cmd(0x4e71),true);assert.deepEqual(f.fields(actor),snapshot);
+ assert.throws(()=>cmd(0x4e87),/loadNativeEditorPathBitmap10013cb0/);assert.throws(()=>cmd(0x4e8e),/chooseNativeEditorInteractionColor10008b8a/);assert.equal(cmd(0x4e71),false);
+ world.getNativeEditorModuleStaticBytes=()=>Uint8Array.of(1);assert.equal(cmd(0x4e8e),true);assert.deepEqual(f.fields(actor),snapshot);
  for(const t of['A.wav','B.wav','C.wav'])f.add(actor,t);cmd(0x36b1);assert.deepEqual(f.names(actor),['A.wav','C.wav']);cmd(0x36b5);assert.deepEqual(f.names(actor),['A.wav']);
- assert.throws(()=>cmd(0x2ee0),/playNativeEditorSound1000ec30/);assert.throws(()=>cmd(0x32c8),/stopNativeEditorSoundsXSoundStopMine/);
+ const heard=[];world.playNativeEditorSound1000ec30=(a,n,flag)=>heard.push(['play',f.text(n),flag]);world.stopNativeEditorSoundsXSoundStopMine=()=>heard.push(['stop']);
+ cmd(0x2ee0);cmd(0x32c8);assert.deepEqual(heard,[['play','A.wav',1],['stop']]);
  s.flag3cb4=0;assert.equal(cmd(0x4e8a),true);assert.equal(s.flag3cb4,1);assert.equal(heap.readPointer(editor,0xf74),null);
  assert.equal(cmd(0x4e86),true);assert.equal(s.flag3cac,1);assert.equal(heap.readPointer(editor,0xf74),null);assert.throws(()=>f.objects.command(editor,0x4e89,'hwnd',0x4e89),/165f4/);});
 test('ShowSprite/HideSprite (+2ec/+2f0) and OKToDrag (+308) match the Outline without a Sprite_BMP; with one they show it with its handle and its grab rectangle stops dragging',()=>{const f=interactions(),{editor,world,heap}=f,outline=createNativeEditorOutline(world);

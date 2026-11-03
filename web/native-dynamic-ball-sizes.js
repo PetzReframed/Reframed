@@ -100,6 +100,15 @@ export function createNativeDynamicBallSizes(actor, world) {
         if (index >= addedCount) break;
       } while (true);
     }
+    // Signed-short storage holding every active radius: each read is in range
+    // and both reads of a slot see the same value, so the clamp reads it once.
+    if (radii instanceof Int16Array && activeCount <= radii.length) {
+      for (let index = 0; index < activeCount; index++) {
+        const radius = radii[index];
+        radii[index] = radius < 0 ? 0 : radius > 64 ? 64 : radius;
+      }
+      return;
+    }
     for (let index = 0; index < activeCount; index++) {
       const radius = readRadius(index);
       // Native selects a pointer then loads it: in-range values are read twice.

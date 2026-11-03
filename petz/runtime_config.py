@@ -54,6 +54,5 @@ def load_runtime_config(path=ENV_PATH, environ=None):
         raise ValueError('PETZ_MAX_PETS must be an integer from 2 to 10')
     return {'hidden': controls('PETZ_UI_HIDDEN'), 'disabled': controls('PETZ_UI_DISABLED'),
             'skipPregame': boolean('PETZ_SKIP_PREGAME', 'false'), 'frameInterpolation': interpolation, 'fps': int(fps),
-            # Off until Pig's and Bunny's own goals, plans and state are ported: a picked pig or
-            # bunny registers them and the game stops. The owner's target default is true.
-            'pigsBunnies': boolean('PETZ_PIGS_BUNNIES', 'false'), 'maxPets': int(max_pets)}
+            # Adoptable pigs and bunnies (owner-approved deviation), on by default.
+            'pigsBunnies': boolean('PETZ_PIGS_BUNNIES', 'true'), 'maxPets': int(max_pets)}

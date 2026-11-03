@@ -157,15 +157,20 @@ def run(browser, origin, runtime, most, shots):
         before = s['slots']
         out['toKitchen'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Kitchen'); out['toKitchen'].pop('rows'); out['toKitchen'].pop('groups')
         wait(20); s = state(); out['kitchen'] = {k: s[k] for k in ('area', 'slots', 'pets')}; shot('kitchen')
-        assert s['area'] == 'Kitchen' and s['slots'] == before, out['kitchen']
+        # Every slot pet still out keeps its place in the list (a cat walking out through the Door
+        # on its own, State 13..16, closes its gap like a pet put back).
+        kept = lambda st: [x for x in before if x in [p['id'] for p in st['pets']]]
+        assert s['area'] == 'Kitchen' and [x for x in s['slots'] if x] == kept(s) and len(kept(s)) >= len(before) - 1, out['kitchen']
         out['toFamilyRoom'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room'); out['toFamilyRoom'].pop('rows'); out['toFamilyRoom'].pop('groups')
         wait(20); s = state(); out['back'] = {k: s[k] for k in ('area', 'slots', 'pets')}
-        assert s['slots'] == before, out['back']
+        assert [x for x in s['slots'] if x] == kept(s), out['back']
+        before = s['slots']
         # Put back the second slot's pet: the gap closes and one ready slot remains.
-        gone = before[1]; native(page, PUT_BACK, gone); wait(6); s = state()
+        gone = [x for x in before if x][1]; native(page, PUT_BACK, gone); wait(6); s = state()
         out['putBack'] = {'pet': gone, 'slots': s['slots'], 'length': s['length'], 'page': s['page']}
-        expected = [x for x in before if x != gone]
-        assert [x for x in s['slots'] if x] == expected and s['length'] == min(most, len(expected) + 1), out['putBack']
+        # A cat may also have walked out through the Door on its own (State 13..16) meanwhile.
+        live = [x['id'] for x in s['pets']]; expected = [x for x in before if x != gone and x in live]
+        assert [x for x in s['slots'] if x] == expected and s['length'] == max(2, min(most, len(expected) + 1)), out['putBack']
         shot('put-back')
         # Save pets, then reload the page: the same roster starts again.
         page.get_by_role('button', name='Save pets', exact=True).click()

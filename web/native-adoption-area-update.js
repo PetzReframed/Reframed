@@ -12,6 +12,7 @@ import {isNativeAdoptionAreaTable} from './native-download-area-construction.js'
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {nativeAdoptionBackgroundKind} from './native-adoption-background-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 // ENV10002dd0: inherited Area update precedes background state and timed events.
 export function createNativeAdoptionAreaUpdate(world,updateScenePhase){
@@ -27,7 +28,7 @@ export function createNativeAdoptionAreaUpdate(world,updateScenePhase){
   heap.bytes(raw,3,1)[0]=Number(count<2);predicates.destroy(predicate);if(heap.bytes(raw,3,1)[0]===0)return;
   const path=Uint8Array.from([...String.raw`\Resource\Toyz\Flowers.toy`].map(c=>c.charCodeAt(0)).concat(0));
   const loaded=world.loadNativeAdoptionFlowerToy===undefined?createNativeDownloadLoading(world,heap).load(2,path,1):call('loadNativeAdoptionFlowerToy',2,path,1);
-  const toy=call('castNativeHostToyDownload',loaded,'XDownload','ToySprite');if(toy===null||toy===0)return;
+  const captured=loaded?.execution?.field0??loaded?.field0,toy=world.castNativeHostToyDownload===undefined&&nativeFamilyRoomToyKind(captured)?loaded:call('castNativeHostToyDownload',loaded,'XDownload','ToySprite');if(toy===null||toy===0)return; //a known toy class (the butterfly) casts to itself
   const sample=()=>random.call(world)>>2,shell=()=>shellGetter.call(world);let x,y;
   if(sample()%2!==0){x=sample()%2!==0?(shell().field2b4+10)|0:-10;const captured=shell();y=sample()%captured.field2b8;}
   else{const captured=shell();x=sample()%captured.field2b4;y=sample()%2!==0?(shell().field2b8+10)|0:-10;}
