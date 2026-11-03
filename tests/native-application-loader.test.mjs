@@ -47,6 +47,20 @@ test('transported resource bytes are checked once and restored as separately own
  f.manifest.bytes.file=hash+'.json';await assert.rejects(loadNativeApplicationPayload(f.options),/Invalid native application byte table/);
  delete f.manifest.bytes;await assert.rejects(loadNativeApplicationPayload(f.options),/Missing native application resource bytes/);
 });
+test('a byte table published in parts is checked per part and joined in order',async()=>{
+ const f=setup(),table=Buffer.from([9,8,7,6,5,4,3]),parts=[table.subarray(0,3),table.subarray(3,6),table.subarray(6)].map(body=>{const sha256=createHash('sha256').update(body).digest('hex');f.bodies.set('/bundle/'+sha256+'.bin',body);return{file:sha256+'.bin',sha256,size:body.length};});
+ f.manifest.bytes={size:table.length,parts};
+ function replace(entry,value){const body=Buffer.from(JSON.stringify(value)),sha256=createHash('sha256').update(body).digest('hex');Object.assign(entry,{sha256,file:sha256+'.json',size:body.length});f.bodies.set('/bundle/'+entry.file,body);}
+ replace(f.entries[0],{encoded:{$nativeBytes:[1,6]}});replace(f.entries[1],{encoded:{$nativeBytes:[6,1]}});
+ const events=[];f.options.onProgress=event=>events.push(event);
+ const payload=await loadNativeApplicationPayload(f.options);
+ assert.deepEqual(payload.breeds.encoded,Uint8Array.of(8,7,6,5,4,3));assert.deepEqual(payload.case.encoded,Uint8Array.of(3));assert.equal(f.requests.length,30);
+ assert.ok(parts.every(part=>f.requests.includes('/bundle/'+part.file)));
+ const last=events.at(-1),total=f.manifest.strings.size+table.length+f.entries.reduce((sum,entry)=>sum+entry.size,0);
+ assert.equal(last.bytes.loaded,total);assert.equal(last.bytes.total,total);assert.equal(last.files.count,29);
+ f.bodies.set('/bundle/'+parts[1].file,Buffer.alloc(3));await assert.rejects(loadNativeApplicationPayload(f.options),/checksum mismatch: bytes/);
+ for(const change of[b=>b.size++,b=>b.parts=[],b=>b.parts[2].file='x.bin',b=>delete b.parts]){const f2=setup();f2.manifest.bytes=structuredClone({size:table.length,parts});change(f2.manifest.bytes);await assert.rejects(loadNativeApplicationPayload(f2.options),/Invalid native application byte table/);assert.deepEqual(f2.requests,['/bundle/manifest.json']);}
+});
 function checkProgress(f,events){
  const total=f.manifest.strings.size+f.entries.reduce((sum,entry)=>sum+entry.size,0),last=events.at(-1);
  assert.ok(events.every(event=>event.bytes.total===total&&event.files.count===26));

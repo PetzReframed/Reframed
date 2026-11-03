@@ -61,19 +61,25 @@ def published_scenes():
     entry = next(e for e in manifest['entries'] if e['key'] == 'files')
     files = [f for f in json.loads((root / entry['file']).read_text()) if f['path'].startswith('C:/Petz/Resource/Area/') and f['path'].lower().endswith('.env')]
     scenes = []
-    with open(root / manifest['bytes']['file'], 'rb') as blob:
-        for f in files:
-            offset, size = f['encoded']['$nativeBytes']; blob.seek(offset)
-            pe = pefile.PE(data=blob.read(size)); found = {}
-            for kind in pe.DIRECTORY_ENTRY_RESOURCE.entries:
-                for e in kind.directory.entries:
-                    d = e.directory.entries[0].data.struct; raw = pe.get_data(d.OffsetToData, d.Size)
-                    if kind.id == 6 and e.id == 1001 // 16 + 1:
-                        for _ in range(1001 % 16): raw = raw[2 + 2 * struct.unpack_from('<H', raw)[0]:]
-                        found['name'] = raw[2:2 + 2 * struct.unpack_from('<H', raw)[0]].decode('utf-16le')
-                    elif kind.id == 10 and e.id == 1003:
-                        found['flags'] = struct.unpack_from('<i', raw, 0x48)[0]
-            scenes.append([found['name'], found['flags']])
+    def read(offset, size):  # a range of the byte table, whose parts join in order
+        data, at = b'', 0
+        for part in manifest['bytes']['parts']:
+            if offset < at + part['size'] and at < offset + size:
+                with open(root / part['file'], 'rb') as blob:
+                    blob.seek(max(offset - at, 0)); data += blob.read(offset + size - max(offset, at))
+            at += part['size']
+        return data
+    for f in files:
+        pe = pefile.PE(data=read(*f['encoded']['$nativeBytes'])); found = {}
+        for kind in pe.DIRECTORY_ENTRY_RESOURCE.entries:
+            for e in kind.directory.entries:
+                d = e.directory.entries[0].data.struct; raw = pe.get_data(d.OffsetToData, d.Size)
+                if kind.id == 6 and e.id == 1001 // 16 + 1:
+                    for _ in range(1001 % 16): raw = raw[2 + 2 * struct.unpack_from('<H', raw)[0]:]
+                    found['name'] = raw[2:2 + 2 * struct.unpack_from('<H', raw)[0]].decode('utf-16le')
+                elif kind.id == 10 and e.id == 1003:
+                    found['flags'] = struct.unpack_from('<i', raw, 0x48)[0]
+        scenes.append([found['name'], found['flags']])
     return scenes
 
 

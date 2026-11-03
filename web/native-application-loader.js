@@ -9,13 +9,15 @@
 const SCENE_KEYS=['kitchen','arabia','backYard','asianTemple','fantasyCastle','beach','salon','hauntedMansion','southSeas','snowScene','circus','wildWest','miniGames','scarabCrunch','mrBonez','mrKnight','obstacleCourse','garments'];
 const KEYS=['breeds','case','family','adoption','nursery','enchantedBox','commands','familyToys','adoptionToys','sounds','application','media','files','gotoIcons','intro','editor','suitcase','mouse','icon','ui','splash','palette','fonts','cursor','clothes'];
 const validFile=(entry,extension='.json')=>entry&&Number.isSafeInteger(entry.size)&&entry.size>0&&(/^[a-f0-9]{64}$/).test(entry.sha256)&&entry.file===entry.sha256+extension;
+// The byte table is {size,parts}, its files in order, or one file (older preparations); null if invalid.
+const byteParts=bytes=>bytes===undefined?[]:validFile(bytes,'.bin')?[bytes]:Array.isArray(bytes?.parts)&&bytes.parts.length>0&&bytes.parts.every(part=>validFile(part,'.bin'))&&bytes.parts.reduce((sum,part)=>sum+part.size,0)===bytes.size?bytes.parts:null;
 // Checked transfer of manifest-listed files below base, with shared progress.
 function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files}){
  const xhr=fetchImpl===undefined&&typeof XMLHttpRequest==='function';fetchImpl??=fetch;
  const request=async url=>{const response=await fetchImpl(url,{signal});if(!response.ok)throw Error(`Cannot load native application resources (${response.status}).`);return response;};
  const progress={files:{done:0,count:files.length},bytes:{loaded:0,total:files.reduce((sum,entry)=>sum+entry.size,0)}};
  const report=(stage,file)=>onProgress({stage,file,files:{...progress.files},bytes:{...progress.bytes}});
- const received=new Map(),count=(entry,name,loaded)=>{loaded=Math.min(loaded,entry.size);progress.bytes.loaded+=loaded-(received.get(name)??0);received.set(name,loaded);report('download',name);};
+ const received=new Map(),count=(entry,name,loaded)=>{loaded=Math.min(loaded,entry.size);progress.bytes.loaded+=loaded-(received.get(entry)??0);received.set(entry,loaded);report('download',name);};
  const receive=(url,entry,name)=>xhr?new Promise((resolve,reject)=>{
   const transfer=new XMLHttpRequest();transfer.responseType='arraybuffer';
   transfer.onprogress=event=>count(entry,name,event.loaded);
@@ -59,7 +61,7 @@ export async function loadNativeApplicationPayload({manifestUrl='/api/native-app
  const seen=new Set();
  if(!validFile(manifest.strings))throw Error('Invalid native application string table.');
  // Bundles without a byte table (older preparations) carry all resources as base64 text.
- if(manifest.bytes!==undefined&&!validFile(manifest.bytes,'.bin'))throw Error('Invalid native application byte table.');
+ const parts=byteParts(manifest.bytes);if(!parts)throw Error('Invalid native application byte table.');
  for(const entry of manifest.entries){
   if(!(KEYS.includes(entry?.key)||SCENE_KEYS.includes(entry?.key))||seen.has(entry.key)||!validFile(entry))throw Error('Invalid native application resource entry.');
   seen.add(entry.key);
@@ -71,8 +73,15 @@ export async function loadNativeApplicationPayload({manifestUrl='/api/native-app
   if(!SCENE_KEYS.includes(scene?.key)||!seen.has(scene.key)||deferred.has(scene.key)||deferred.has(scene.container)||typeof scene.container!=='string'||!/^Area\/[ -~]+\.env$/.test(scene.container)||typeof scene.name!=='string'||!validFile(scene.packet)||!validFile(scene.bytes,'.bin'))throw Error('Invalid native application scene packet.');
   deferred.add(scene.key);deferred.add(scene.container);
  }
- const transport=createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files:[manifest.strings,manifest.bytes,...manifest.entries].filter(Boolean)}),payload={};let next=0;
- const [strings,table]=await Promise.all([transport.read(manifest.strings,'strings'),manifest.bytes&&transport.fetchChecked(manifest.bytes,'bytes')]);
+ const transport=createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files:[manifest.strings,...parts,...manifest.entries]}),payload={};let next=0;
+ // Parts load one after another into the joined table, so $nativeBytes offsets are unchanged.
+ async function byteTable(){
+  if(parts.length<2)return parts.length?transport.fetchChecked(parts[0],'bytes'):undefined;
+  const table=new Uint8Array(manifest.bytes.size);let at=0;
+  for(const part of parts){table.set(new Uint8Array(await transport.fetchChecked(part,'bytes')),at);at+=part.size;}
+  return table.buffer;
+ }
+ const [strings,table]=await Promise.all([transport.read(manifest.strings,'strings'),byteTable()]);
  if(!strings||Array.isArray(strings)||typeof strings!=='object'||Object.entries(strings).some(([key,value])=>!(/^[a-f0-9]{64}$/).test(key)||typeof value!=='string'))throw Error('Invalid native application string table.');
  const restore=createRestore(strings,table);
  async function worker(){

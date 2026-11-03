@@ -18,6 +18,9 @@ FORMAT = 'petz-native-application-v1'
 BYTE_KEYS = frozenset({'breeds', 'case', 'family', 'adoption', 'nursery', 'kitchen', 'arabia', 'backYard', 'asianTemple', 'fantasyCastle', 'beach', 'salon', 'hauntedMansion', 'southSeas', 'snowScene', 'circus', 'miniGames', 'scarabCrunch', 'mrBonez', 'mrKnight', 'obstacleCourse', 'garments', 'enchantedBox', 'wildWest', 'familyToys',
                        'adoptionToys', 'sounds', 'files', 'gotoIcons', 'intro', 'editor', 'suitcase',
                        'mouse', 'clothes'})
+# The byte table is published as consecutive parts of at most this size, so no
+# bundle file reaches a Git host's 100 MB per-file limit.
+BYTE_PART_SIZE = 50 * 1024 * 1024
 
 
 def canonical_bytes(text):
@@ -69,7 +72,9 @@ def export_application_bundle(payload, destination):
     entries = [{'key': key, **publish(compact(value, key in BYTE_KEYS))} for key, value in payload.items()]
     manifest = {'format': FORMAT, 'strings': publish(strings), 'entries': entries}
     if blob:
-        manifest['bytes'] = publish(bytes(blob), '.bin')
+        # $nativeBytes offsets index the parts joined in order.
+        parts = [publish(bytes(blob[at:at + BYTE_PART_SIZE]), '.bin') for at in range(0, len(blob), BYTE_PART_SIZE)]
+        manifest['bytes'] = {'size': len(blob), 'parts': parts}
     atomic_write(destination / 'manifest.json', json.dumps(manifest, separators=(',', ':')).encode('utf-8'))
     return manifest
 

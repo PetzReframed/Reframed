@@ -46,7 +46,7 @@ class NativeApplicationBundleTests(unittest.TestCase):
             origin = f'http://127.0.0.1:{server.server_port}/api/native-application/'
             try:
                 for name, kind in [('manifest.json', 'application/json'), (manifest['entries'][0]['file'], 'application/json'),
-                                   (manifest['bytes']['file'], 'application/octet-stream')]:
+                                   (manifest['bytes']['parts'][0]['file'], 'application/octet-stream')]:
                     with urlopen(origin + name) as response:
                         self.assertEqual(response.read(), (root / name).read_bytes())
                         self.assertEqual(response.headers['Content-Type'], kind)
@@ -85,10 +85,10 @@ class NativeApplicationBundleTests(unittest.TestCase):
                 'breeds': [{'encoded': text, 'note': text}, {'encoded': text}],
                 'files': [{'encoded': base64.b64encode(second).decode()}, {'encoded': noncanonical}],
                 'ui': {'encoded': text}}, root)
-            table = (root / manifest['bytes']['file']).read_bytes()
+            table = (root / manifest['bytes']['parts'][0]['file']).read_bytes()
             self.assertEqual(table, first + second)
-            self.assertEqual(manifest['bytes'], {'file': sha256(table).hexdigest() + '.bin', 'size': len(table),
-                                                 'sha256': sha256(table).hexdigest()})
+            self.assertEqual(manifest['bytes'], {'size': len(table), 'parts': [{'file': sha256(table).hexdigest() + '.bin', 'size': len(table),
+                                                                                  'sha256': sha256(table).hexdigest()}]})
             packets = {entry['key']: json.loads((root / entry['file']).read_bytes()) for entry in manifest['entries']}
             identity = sha256(text.encode()).hexdigest()
             self.assertEqual(packets['breeds'], [{'encoded': {'$nativeBytes': [0, 514]}, 'note': {'$nativeString': identity}},
@@ -99,3 +99,19 @@ class NativeApplicationBundleTests(unittest.TestCase):
             self.assertNotIn('bytes', export_application_bundle({'ui': {'encoded': text}}, root))
             with self.assertRaisesRegex(ValueError, 'Reserved'):
                 export_application_bundle({'bad': {'$nativeBytes': [0, 1]}}, root)
+
+    def test_byte_table_is_published_in_ordered_parts(self):
+        with tempfile.TemporaryDirectory() as directory, patch('petz.native_application_bundle.BYTE_PART_SIZE', 300):
+            root = Path(directory)
+            first, second = bytes(range(256)) * 2, bytes(reversed(range(256)))
+            manifest = export_application_bundle({'files': [{'encoded': base64.b64encode(first).decode()},
+                                                            {'encoded': base64.b64encode(second).decode()}]}, root)
+            parts = manifest['bytes']['parts']
+            self.assertEqual([part['size'] for part in parts], [300, 300, 168])
+            self.assertEqual(manifest['bytes']['size'], 768)
+            for part in parts:
+                data = (root / part['file']).read_bytes()
+                self.assertEqual(part, {'file': sha256(data).hexdigest() + '.bin', 'size': len(data), 'sha256': sha256(data).hexdigest()})
+            self.assertEqual(b''.join((root / part['file']).read_bytes() for part in parts), first + second)
+            packet = json.loads((root / manifest['entries'][0]['file']).read_bytes())
+            self.assertEqual(packet, [{'encoded': {'$nativeBytes': [0, 512]}}, {'encoded': {'$nativeBytes': [512, 256]}}])

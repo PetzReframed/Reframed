@@ -4,15 +4,24 @@ __pycache__/
 *.pyc
 .venv/
 node_modules/
+.claude/
+.vscode/
+# Run-time assets are tracked: assets/source (the server verifies it at
+# startup), assets/native-application (its byte table is split into parts
+# of at most 50 MiB), assets/help, the Vosk engine and model and the
+# pronouncing dictionary. Import records, regenerable caches, the bundle's
+# font input and the optional Moonshine engine (its decoder is over
+# GitHub's 100 MB limit) stay out.
 assets/audio/
-assets/source/
 assets/imports/
 assets/textures/
 assets/.importing
-assets/native-application/
 assets/native-application-fonts.json
-assets/help/
-assets/voice/
+assets/voice/engine/
+assets/voice/model/
+# Temporary files of interrupted atomic writes and fetches.
+assets/**/.audio-*
+assets/**/*.part
 
 .env
 .env.*
