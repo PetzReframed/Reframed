@@ -1,0 +1,8 @@
+vosk-model-small-en-us-0.15 (Copyright 2020 Alpha Cephei Inc, per its README)
+
+The model archive contains no licence file. Alpha Cephei's model list,
+https://alphacephei.com/vosk/models (checked 2026-11-04), gives its licence
+as Apache 2.0. The Apache License 2.0 text is in ../engine/COPYING.
+
+Fetched and checked against the SHA-256 pinned in petz/voice_engine.py by
+python -m tools.fetch_voice_engine --engine vosk.
