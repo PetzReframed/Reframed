@@ -61,3 +61,22 @@ test('the voice controller reports each result it sends to the game, but not Pra
  await new Promise(resolve=>setTimeout(resolve,0));assert.deepEqual(sent,[[0]]);
  voice.dispose();
 });
+test('Practice: the worker gets the target word and only its target check accepts a try',async()=>{
+ const posted=[];let worker=null;
+ const view={localStorage:{getItem:()=>null,setItem(){}},console,addEventListener(){},removeEventListener(){},setInterval:()=>1,clearInterval(){},
+  fetch:async path=>({ok:true,json:async()=>path==='/api/voice-engine'?{available:true,model:'base-en'}:{resources:[]}}),
+  Worker:class{constructor(){worker=this;}postMessage(message){posted.push(message);if(message.type==='load')queueMicrotask(()=>this.onmessage({data:{type:'ready'}}));}terminate(){}}};
+ const application={voiceOptions:{enable:()=>({}),disable:()=>({}),snapshot:()=>({words,names:[]}),words:()=>true}};
+ const voice=createBrowserVoiceCommands({view,application});await voice.enable();
+ voice.practice(true);const target=voice.snapshot().practice.target;
+ assert.deepEqual(posted.at(-1),{type:'target',text:target.text});
+ const other=words.find(w=>w.id!==target.id);
+ worker.onmessage({data:{type:'result',transcript:other.text,ids:[other.id],matches:[{id:other.id,text:other.text}],target:null,milliseconds:5}});
+ assert.equal(voice.snapshot().practice.target.id,target.id,'another command heard does not count');
+ assert.equal(voice.snapshot().practice.message,`Try 1: Recognized ${other.text}.`);
+ worker.onmessage({data:{type:'result',transcript:'dead',ids:[],matches:[],target:{heard:'dead',score:0.86},milliseconds:5}});
+ assert.equal(voice.snapshot().practice.message,`Try 2: Recognized ${target.text}!`);assert.equal(voice.snapshot().practice.tries,0);
+ assert.equal(posted.at(-1).type,'target');
+ voice.practice(false);assert.deepEqual(posted.at(-1),{type:'target',text:null});
+ voice.dispose();
+});

@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';import {spawnSync} from 'node:child_process';import {fileURLToPath,pathToFileURL} from 'node:url';
-import {createBrowserVoiceMatcher} from '../web/browser-voice-matcher.js';
+import {gunzipSync} from 'node:zlib';
+import {createBrowserVoiceMatcher,parseVoiceDictionary} from '../web/browser-voice-matcher.js';
 import {buildNativeVoiceDictionary,nativeVoiceVocabularySummary} from '../web/native-voice-vocabulary.js';
 // Engine check without a browser: the generated fixtures (tests/fixtures/voice,
 // see provenance.json) go through the capture worklet's segmentation, the
@@ -26,7 +27,10 @@ test('fixtures: segmentation, Moonshine transcription and matching to Petz 4 con
  globalThis.navigator??={hardwareConcurrency:4,userAgent:'node'};
  const {Transcriber}=await import(pathToFileURL(`${engine}/transcriber.js`).href),{ModelArch}=await import(pathToFileURL(`${engine}/enums.js`).href);
  const transcriber=await Transcriber.load({files:{'encoder_model.ort':readFileSync(`${model}/encoder_model.ort`),'decoder_model_merged.ort':readFileSync(`${model}/decoder_model_merged.ort`),'tokenizer.bin':readFileSync(`${model}/tokenizer.bin`)},modelArch:ModelArch.Base});
- const capture=await worklet(),matcher=createBrowserVoiceMatcher({words:words.words,names:[{id:1000,text:'Pouncer'},{id:1001,text:'Jeep'}]});
+ const capture=await worklet(),dictionaryPath=`${root}/assets/voice/dictionary/cmudict-sounds.txt.gz`;
+ // The installed CMU dictionary table, as the recognizer worker loads it.
+ const dictionary=existsSync(dictionaryPath)?parseVoiceDictionary(gunzipSync(readFileSync(dictionaryPath)).toString()):null;
+ const matcher=createBrowserVoiceMatcher({words:words.words,names:[{id:1000,text:'Pouncer'},{id:1001,text:'Jeep'}],dictionary});
  const concept=id=>id===-2?'generalSound':id>=1000?(id===1000?'name':'name2'):words.words[id].concept,results={};
  // Single words are the hard case for a small model; "Sit." spoken alone is a
  // known miss with these voices (reported, and it must not become another command).

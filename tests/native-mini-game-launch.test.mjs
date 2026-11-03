@@ -25,3 +25,17 @@ test('x rejection does not read y and accepted x observes the live y after recta
 test('the zero-pet notice queues the original 20-byte record at frame+12 when application notices are enabled',async()=>{const{createNativeHeapRecordViews}=await import('../web/native-actor-storage.js');for(const count of[0]){const f=fixture(count),raw=f.world.allocateNativePetConstruction(12);f.heap.bytes(raw).fill(0);const vector=createNativeHeapRecordViews(f.heap,raw).record(0,12);vector.field0=null;f.world.global6587d0=1;f.world.global6587e0=vector;let frame=null;const stack=f.world.getNativeArabiaLifecycleStackBytes;f.world.getNativeArabiaLifecycleStackBytes=(a,n)=>{frame=stack(a,n);new DataView(frame.buffer).setUint32(28,0x1234,true);return frame;};f.world.startNativeMiniGame593400=()=>assert.fail('must not start');
  // 4adcaa/4add19: lea [esp+0x14] (frame+12), word0=0xf, word2=0, then 406280 copies five DWORDs.
  assert.equal(f.api.checkMiniGame(f.area,f.rect),0);assert.equal(f.shell.field758,count?0x20aa:0x20a9);assert.deepEqual(f.events,[]);assert.equal(vector.field4,1);const row=f.heap.bytes(vector.field0,0,20),d=new DataView(row.buffer,row.byteOffset,20);assert.equal(d.getUint32(0,true),0xf);assert.equal(d.getUint32(8,true),0);assert.equal(d.getUint32(16,true),0x1234);assert.equal(f.heap.stackDiagnostics().frames,0);}});
+// Original-bug fix (owner-approved): a press inside the Case's drawn bounds, the sprite on top, does not
+// try the mini-game under it; a press on the rectangle outside the Case still does, and a Case in
+// another Area does not shield it.
+test('a press on the Case lying over the mini-game rectangle neither starts it nor posts the no-pet notice',()=>{
+ for(const[count,where,host]of[[1,'case','here'],[0,'case','here'],[1,'outside','here'],[0,'outside','here'],[0,'case','elsewhere']]){
+  const f=fixture(count);let starts=0;f.world.startNativeMiniGame593400=()=>{starts++;};
+  const hereHost={field0:{address:2}},otherHost={field0:{address:3}},otherArea={};f.world.castNativeAreaHost=h=>h===hereHost?f.world.global66a820:otherArea;
+  f.world.global66ab54={execution:{field140:0,field144:0,field148:15,field14c:40,field3b64:host==='here'?hereHost:otherHost}};
+  if(where==='outside')f.shell.field2f8=20;
+  const result=f.api.checkMiniGame(f.area,f.rect),shielded=where==='case'&&host==='here';
+  assert.equal(result,shielded||count===0?0:1,`${count} pets, press ${where}, Case ${host}`);
+  assert.equal(starts,shielded||count===0?0:1);assert.equal(f.events.length,!shielded&&count===0?1:0);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});

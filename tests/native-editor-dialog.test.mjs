@@ -42,3 +42,10 @@ test('Goto page menu uses ShowPage and asks before leaving an unsaved final page
  f.area.fielddd4=20;assert.throws(()=>f.api.procedure(f.hwnd,0x111,0x53fc,0),/asynchronous platform intent/);});
 test('menu commands below 0x3e8 have no row in 15c30 (16e4d), such as the NO SOUNDS SELECTED row of Contact Soundz (10)',()=>{const f=fixture();f.world.dispatchNativeEditorCommand10015d81=()=>assert.fail('no row');
  assert.equal(f.api.procedure(f.hwnd,0x111,10,0),0);assert.equal(f.api.procedure(f.hwnd,0x111,0x3e7,0),0);assert.throws(()=>{delete f.world.dispatchNativeEditorCommand10015d81;f.api.procedure(f.hwnd,0x111,0x4e53,0);},/dispatchNativeEditorCommand10015d81/);}); //1000..1003 are the sound list popup's rows (native-editor-sounds.js)
+test('the sound list 0x4dd has no row in 1001679f: LBN_SELCHANGE does nothing; port bug fix: LBN_DBLCLK plays the row 10017170 kept in +df8 (Preview Sound)',()=>{const f=fixture(),played=[];f.world.dispatchNativeEditorCommand10015d81=()=>assert.fail('no row');
+ const v=createNativeHeapRecordViews(f.heap,f.area);v.pointers.add(0xfb8);v.record(0xfb8,4).field0=f.heap.registerStaticStorage(ansi('\\resource\\playscene editor\\'));for(const o of[0xd84,0xd90])v.pointers.add(o);for(const o of[0xd84,0xd90])v.record(o,12);
+ Object.defineProperty(f.area,'fieldae8',{value:v.record(0xae8,0x130)});f.shell.field38=f.heap.registerStaticStorage(ansi('C:\\Petz'));
+ Object.assign(f.world,{getNativeEditorSoundsStackBytes:(_o,n)=>new Uint8Array(n),playNativeEditorSoundFile48c680:(_a,_o,path)=>played.push(text(f.heap.bytes(path))),isNativeEditorSoundHandleValid42eb80:()=>1});
+ for(const code of[1,2])assert.equal(f.api.procedure(f.hwnd,0x111,(code<<16)|0x4dd,{list:1}),0);assert.deepEqual(played,[]); //no row kept: nothing plays
+ f.heap.bytes(f.area,0xdf8,10).set(ansi('Wind1.wav'));assert.equal(f.api.procedure(f.hwnd,0x111,(1<<16)|0x4dd,{list:1}),0);assert.deepEqual(played,[]);
+ assert.equal(f.api.procedure(f.hwnd,0x111,(2<<16)|0x4dd,{list:1}),0);assert.deepEqual(played,['C:\\Petz\\resource\\playscene editor\\Wind1.wav']);assert.equal(f.heap.bytes(f.area,0xdf8,1)[0],0);assert.equal(f.heap.stackDiagnostics().frames,0);});

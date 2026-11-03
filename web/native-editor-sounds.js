@@ -82,11 +82,16 @@ export function createNativeEditorSounds(world){
   return null;}
 
  // ---- AddRemoveDlgProc 10012300 (through 10017300)
- function procedure(hwnd,message,wParam,lParam){const area=editor();void lParam;
+ function* procedureTask(hwnd,message,wParam,lParam){const area=editor();void lParam;
   if((message>>>0)===0x10){const child=call('getDlgItem',hwnd,staticInt(area,0x24ec0));call('setWindowLongA',child,-4,staticPointer(area,0x24eb0));setStaticPointer(area,0x24eb0,null);return 0;}
   if((message>>>0)===0x110){put(area,0xf00,hwnd);const page=get(area,0xdd4);if(page===12||page===15){listSetup(area,hwnd,0x4dd,sounds(area,page).list);return 0;}return 0;}
-  if((message>>>0)===0x111){if((wParam>>>0)===1){call('endDialog',hwnd,1);return 0;}if((wParam>>>0)===2){call('endDialog',hwnd,0);return 0;}}
+  if((message>>>0)===0x111){if((wParam>>>0)===1){call('endDialog',hwnd,1);return 0;}if((wParam>>>0)===2){call('endDialog',hwnd,0);return 0;}
+   // Port bug fix ("Double-Click a sound to play!"): LBN_DBLCLK of the list plays the double-clicked row as Preview Sound does.
+   if((wParam>>>0)===((2<<16)|0x4dd)){yield* doubleClickTask(area,hwnd);return 0;}}
   return 0;}
+ const procedure=(...a)=>runNativeSynchronousTask(procedureTask(...a));
+ // The dialog's own modal steps (Could not play sound) are answered by the browser dialog owner.
+ async function procedureAsync(...args){const task=procedureTask(...args);let step=task.next();while(!step.done){if(step.value?.kind!=='message-box'||typeof world.resolveNativeMessageBox!=='function')fail('MessageBox continuation owner');let answer;try{answer=await world.resolveNativeMessageBox(step.value);}catch(error){step=task.throw(error);continue;}step=task.next(answer);}return step.value;}
  // 1001642e: unless 10024f20 is set, set it, DialogBoxParamA(Shell+518, 0xd0, Editor+f60, 10017300, 0) and clear it.
  function* showTask(area){const active=staticBytes(area,0x24f20,1);if(active[0])return;active[0]=1;
   try{yield Object.freeze({kind:'dialog',module:shell().field518,id:0xd0,parent:ptr(area,0xf60),procedure:NATIVE_EDITOR_SOUNDS_DIALOG,param:0});}finally{active[0]=0;}}
@@ -131,10 +136,17 @@ export function createNativeEditorSounds(world){
  function listProcedure(hwnd,message,wParam,lParam){const area=editor();
   if((message>>>0)===0x201){leftClick(area,hwnd,wParam,lParam);return 0;}
   if((message>>>0)===0x204)rightClick(area,hwnd,wParam,lParam);
+  if((message>>>0)===0x203)doubleClickRow(area,hwnd,lParam); //port bug fix: the row for the LBN_DBLCLK that the ListBox sends next
   return call('callWindowProcA',staticPointer(area,0x24eb0),hwnd,message,wParam,lParam);}
  const rowAt=(hwnd,y)=>{const height=call('sendMessageA',hwnd,0x1a1,0,0),top=call('sendMessageA',hwnd,0x18e,0,0);if(height===0)fail('nonzero native IDIV divisor');return(top+Math.trunc(y/height))|0;};
  // 10015300: the row under the press toggles; then 1000f910(page, list).
  function leftClick(area,hwnd,_wParam,lParam){const index=rowAt(hwnd,(lParam<<0)>>16);if(index<call('sendMessageA',hwnd,0x18b,0,0)){const selected=call('sendMessageA',hwnd,0x187,index,0);call('sendMessageA',hwnd,0x185,Number(selected===0),index);updateSelection(area,get(area,0xdd4),hwnd);}}
+ // Port bug fix: WM_LBUTTONDBLCLK keeps the text of the row under the second press in +df8, as the right press does for
+ // its popup ("" below the last row); no selection changes, so the first press's toggle stays the only one.
+ function doubleClickRow(area,hwnd,lParam){const index=rowAt(hwnd,(lParam<<0)>>16),row=h8(area);row[0]=0;if(index>=0&&index<call('sendMessageA',hwnd,0x18b,0,0))call('sendMessageA',hwnd,0x189,index,row);}
+ // Port bug fix: the LBN_DBLCLK of the sound list (Editor dialog pages 7, 11 and 16, and Add / Remove Sounds) runs the
+ // popup's Preview Sound (1000: XSoundPlay(+df8, 1), then +df8 = "") for the row 10017170 kept; nothing without a row.
+ function* doubleClickTask(area,hwnd){if(h8(area)[0]===0)return false;return yield* commandTask(area,hwnd,1000);}
  // 10015390: frame 0x234 (the point +0, the 0x2c-byte MENUITEMINFOA +8, the 0x200-byte text +34 just after it).
  function rightClick(area,hwnd,_wParam,lParam){return automatic(area,0x234,(h,raw)=>{const b=h.bytes(raw),d=new DataView(b.buffer,b.byteOffset,b.length);
   const height=call('sendMessageA',hwnd,0x1a1,0,0),top=call('sendMessageA',hwnd,0x18e,0,0);d.setInt32(0,(lParam<<16)>>16,true);d.setInt32(4,lParam>>16,true);if(height===0)fail('nonzero native IDIV divisor');const index=(Math.trunc(d.getInt32(4,true)/height)+top)|0;
@@ -219,5 +231,5 @@ export function createNativeEditorSounds(world){
   if(id===1003){if(get(area,0xdd4)===12)hwnd=ptr(area,0xf00);call('sendDlgItemMessageA',hwnd,0x4dd,0x185,0,-1);updateSelection(area,get(area,0xdd4),null);return true;}
   return false;}
  const h8=area=>heap(area).bytes(area,0xdf8,0x100);
- return{procedure,showTask,listSetup,acceptFile,quickCheckValid,listProcedure,leftClick,rightClick,updateSelection,playTask,play,stop,streamFiles,readFile,commandTask,refill};
+ return{procedure,procedureTask,procedureAsync,doubleClickRow,doubleClickTask,showTask,listSetup,acceptFile,quickCheckValid,listProcedure,leftClick,rightClick,updateSelection,playTask,play,stop,streamFiles,readFile,commandTask,refill};
 }

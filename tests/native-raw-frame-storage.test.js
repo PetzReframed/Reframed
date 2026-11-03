@@ -246,9 +246,11 @@ export default async function runNativeRawFrameStorageTests(test, equal, assert)
     scratch.sizeChangeCount = 1; scratch.sizeChanges[0] = { ball: 0, delta: 7 };
     composition(scratch, from, to).diff(scratch);
     equal(scratch.sizeChangeCount, 1); equal(scratch.sizeChanges[0].delta, 7);
+    // A second view on the same bytes is the same native pointer (455991: cmp +7b34, base; je 4559e1),
+    // so it also skips the copy and the count clear.
     const alias = createNativeRawFrameStorage(scratch.bytes, 1);
     composition(scratch, from, to).diff(alias);
-    equal(scratch.sizeChangeCount, 0);
+    equal(scratch.sizeChangeCount, 1);
     equal(scratch.sizeChanges[0].delta, 7);
   });
 

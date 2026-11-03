@@ -30,16 +30,17 @@ import {createNativeFrameReference} from './native-frame-reference.js';
 import {createNativeEditorAreaExit} from './native-editor-area-exit.js';
 import {createNativePictureFrameBitmap} from './native-picture-frame-bitmap.js';
 import {createNativeAdoptionThumbnailBitmap} from './native-adoption-thumbnail-bitmap.js';
+import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
 
 // Editor.env bitmap loading and embedding:
 // - Browse 10013cb0..1001440f (the Load Bitmap command of pages 1, 14, 15 and 18, the 0x4c5 button
 //   and the path/interaction popups' Load Bitmap through their +2f4). GetOpenFileNameA with template
-//   0xfa and hook 100170c0 (10014500) is the page file picker: the browser intent
-//   {kind:'open-file',owner:'editor'} answers the chosen C:\Uploads\<name> path, or with
-//   OFN_ALLOWMULTISELECT (pages 14 and 15) the list of chosen paths. Editor +f88 then holds the chosen
-//   names in that order, as the hook leaves it after the dialog's last CDN_SELCHANGE. The hook's preview
-//   (+f4c, its own GlobalAlloc'd DIB, freed at WM_DESTROY), its "Playscene Editor Preview BMP" checkbox
-//   and the +f48 name of the previewed file have no page counterpart.
+//   0xfa and hook 100170c0 (10014500, native-editor-browse-hook.js): the browser intent
+//   {kind:'open-file',owner:'editor',hook,template,module,parent} opens the dialog platform's Explorer Open
+//   window on C:\Uploads (browser-intro-dialog-platform.js openFileName), whose child dialog 250 runs the
+//   hook while it is open. It answers the chosen C:\Uploads\<name> path, or with OFN_ALLOWMULTISELECT
+//   (pages 14 and 15) the list of chosen paths in the file name edit's order; Editor +f88 holds the names
+//   as the hook left them after its last WM_NOTIFY.
 // - XMemory::StreamOut 442820 and the saved file's backdrop row 1000d0d8..1000d131.
 // - Sprite_BMP (vtable 1001ff98, a 0x3cac AlpoSprite; virtual base +3ca0): constructor 10009030,
 //   destructor 100092e0 with its deleting entry 100092b0, Load 10009410, StreamIn +2d8 10009660,
@@ -52,6 +53,9 @@ import {createNativeAdoptionThumbnailBitmap} from './native-adoption-thumbnail-b
 // - Import Icon (page 18): its page setup 10011bea, the preview 10012420 and its paint 100138f0, the saved icon
 //   1000d742 with XDibInfo 45ffc0 and XResizeDib 460290.
 // - Specify... (dialog 0xdd): GetRGBDialogProc 10007750 and its callers 10007925 (path) and 10008b8a (interaction).
+// - Pages 5 and 6 (dialogs 257, 258): their arms of the page setup 10011780 (10011931, 10011998), the footprint and
+//   hole combo boxes' preview 100130d0 (also the WM_COMMAND arm 100167e7 of 0x4da and 0x4e5) and the sprite branch
+//   of the paint (10013aaa).
 // Editor.env GetRGBDialogProc, the procedure of dialog 0xdd (Specify...).
 export const NATIVE_EDITOR_RGB_DIALOG=Object.freeze({address:0x10007750});
 export function createNativeEditorMedia(world){
@@ -323,22 +327,21 @@ export function createNativeEditorMedia(world){
    else{const root=ansi(text(shell().field38));initial.set(root);initial.set(staticBytes(0x24e38,28),root.length-1);} //Shell+38, then ".\resource\Playscene Editor"
    h.bytes(frame,0x18,0x4c).fill(0);const ofn=fv.record(0x18,0x4c),flags=multiple?0x81a6e:0x8186e;ofn.field0=0x4c;ofn.field4=hwnd;ofn.field8=shell().field518;ofn.field44=0x100170c0;ofn.field48=0xfa;ofn.field34=flags;
    const filterText=String.fromCharCode(...filter.subarray(0,filter.indexOf(0)+1+filter.subarray(filter.indexOf(0)+1).indexOf(0)+1)),dir=text(initial);
-   const chosen=yield Object.freeze({kind:'open-file',owner:'editor',title:text(title),filter:filterText,initialDirectory:dir,initialFile:'',defaultExtension:null,flags,maxFile:0x200,multiple:Boolean(multiple)});
+   const chosen=yield Object.freeze({kind:'open-file',owner:'editor',title:text(title),filter:filterText,initialDirectory:dir,initialFile:'',defaultExtension:null,flags,maxFile:0x200,multiple:Boolean(multiple),hook:0x100170c0,template:0xfa,module:shell().field518,parent:hwnd});
    if(chosen===null||chosen===undefined||(Array.isArray(chosen)&&chosen.length===0))return finish();
    const paths=(Array.isArray(chosen)?chosen:[chosen]).map(p=>typeof p==='string'?p:text(p));if(!multiple&&paths.length!==1)fail('one chosen file');
    // lpstrFile: one full path, or with several the directory, then each name (the explorer multiple-selection list).
    const cut=paths[0].lastIndexOf('\\');if(cut<0)fail('a chosen path with a directory');const directory=paths[0].slice(0,cut);
    if(paths.some(p=>p.lastIndexOf('\\')!==cut||p.slice(0,cut).toLowerCase()!==directory.toLowerCase()))fail('chosen files in one directory');
    const list=paths.length===1?ansi(paths[0]):Uint8Array.from(directory+'\0'+paths.map(p=>p.slice(cut+1)).join('\0')+'\0\0',c=>c.charCodeAt(0));if(list.length>0x200)fail('a chosen list within nMaxFile');file.fill(0);file.set(list);
-   if(multiple){const rows=paths.map(p=>ansi(p.slice(cut+1)));strings.ensure(f88,rows.length);strings.construct(h.bytes(f88.field0,0,rows.length*4),rows.length);f88.field4=rows.length;rows.forEach((r,i)=>strings.assignText(strings.row(f88.field0,i),r));} //the hook's +f88 (10014500)
-   diagnostic();
+   diagnostic(); //+f88 is the hook's (10014500)
    if(multiple){
     if(f88.field4===1)strings.assignText(strings.row(f88.field0,0),file);
     else for(let i=0;i<f88.field4;i++){owned.constructString(temp,file);strings.appendText(temp,staticBytes(0x24e28,2));strings.appendText(temp,strings.row(f88.field0,i).field0);strings.assign(strings.row(f88.field0,i),temp);free(temp.field0);temp.field0=null;}
     for(let i=0;i<f88.field4;i++)if(check(area,strings.row(f88.field0,i).field0,1,0)!==0)return finish();
    }else if(check(area,file,1,0)!==0)return finish();
    if(pageNumber===1){strings.assignText(record(area,0xce8,4,[0]),file);use('updateNativeEditorBackdrop1000f300',(a,force)=>createNativeEditorBackdrop(world).update(a,force),area,0);diagnostic();} //Area+9c is 1000f2f0
-   else if(pageNumber===14){const path=castOutline(area,'path');set(path,0x3cf4,0);callOutline(path,0x2f8,1);const sprite=ptr(path,0x3cf0);if(!nil(sprite)){call('deleteNativeEditorPathSprite10005cd0',sprite);put(path,0x3cf0,null);}
+   else if(pageNumber===14){const path=castOutline(area,'path');set(path,0x3cf4,0);callOutline(path,0x2f8,1);const sprite=ptr(path,0x3cf0);if(!nil(sprite)){callOutline(sprite,0,1);put(path,0x3cf0,null);} //its +0(1), 10005680
     assignStrings(vector(path,0x3ccc),vector(ptr(path,0x3cbc),0xf88));}
    else if(pageNumber===15){const interaction=castOutline(area,'interaction');if(nil(ptr(interaction,0x3cc8))){put(interaction,0x3cc8,create(interaction,1));callOutline(interaction,0x2f8,1);}
     load(actorOf(ptr(interaction,0x3cc8)));if(films(ptr(interaction,0x3cc8)).field4<2&&get(interaction,0x3cc4)===2)set(interaction,0x3cc4,1);}
@@ -364,21 +367,66 @@ export function createNativeEditorMedia(world){
   const b=filmBounds(ptr(area,0xd3c),rect(frame,0,16));set(area,0xde0,b.field0);set(area,0xde4,b.field4);return 1;});}
  // The page-18 arm of the page setup 10011780 (10011bea): 10012420(hwnd), then a non-empty icon name in control 0x55e.
  function initializeIconPage(area,hwnd){loadIconPreview(area,hwnd);const name=ptr(area,0xd40);if(bytes(name)[0]!==0)call('setDlgItemTextA',hwnd,0x55e,name);}
+ // Copy From Background (page 18, 0x4fc, 10016990): the icon name becomes the backdrop's (mystring::operator= 491240,
+ // +d40 = +ce8); a non-empty name is shown in 0x55e of the page; the preview reloads (10012420(Editor +f60)) and its
+ // control is invalidated (10013630(+f60, 0x55f, 0)). The saved icon is then the backdrop shrunk to 32x32 (1000d742).
+ function copyIconFromBackground(area,hwnd){strings.assign(record(area,0xd40,4,[0]),record(area,0xce8,4,[0]));const name=ptr(area,0xd40);if(bytes(name)[0]!==0)call('setDlgItemTextA',hwnd,0x55e,name);
+  loadIconPreview(area,ptr(area,0xf60));createNativeEditorTimer(world).invalidateControl(area,ptr(area,0xf60),0x55f,0);}
+ // ---- Pages 5 and 6: the footprint (0x4da, +c84) and hole (0x4e5, +c88) previews
+ // sprintf with the one conversion these formats hold (%c of a char, %s of a string).
+ function format(out,f,arg){let at=0;for(let i=0;f[i]!==0;i++){if(f[i]!==0x25){out[at++]=f[i];continue;}const c=f[++i];
+  if(c===0x63)out[at++]=arg&255;else if(c===0x73){for(let j=0;arg[j]!==0;j++)out[at++]=arg[j];}else fail('a %c or %s sprintf conversion');}out[at]=0;}
+ // 100130d0(hwnd, id, unused, force) in its 0x260 frame: CB_GETCURSEL of the combo becomes +c84 (0x4da) or +c88 (0x4e5); a
+ // hole turned on or changed pushes event 0x35 to every pet (the footprint and "turned off" rows are only diagnostics,
+ // 10001810 RET). On its own page (5 or 6), when the value changed or force is set: the old preview (+d3c) through its
+ // +0(1); the letter of the value (footprints 24d54 " CDSW ", holes 24d30 " SDG ") gives "<letter>1" and the path
+ // \Art\Sprites\Foot\Foot_<..>.spr or \Art\Sprites\Hole\Hole_<..>.spr, loaded into a new filmstrip with the Editor's
+ // tables (LoadFilmstrip 434c40, its result unused) at frame 0, whose bounds' left and top are kept in +de0/+de4; a zero
+ // letter loads nothing. Then the preview control 0x55f is invalidated with erase.
+ function selectSprite(area,hwnd,id,force){id&=65535;if(id!==0x4da&&id!==0x4e5)return;const foot=id===0x4da,field=foot?0xc84:0xc88;
+  return automatic(area,0x260,(h,frame)=>{const old=get(area,field),selected=call('sendDlgItemMessageA',hwnd,id,0x147,0,0)|0;set(area,field,selected);diagnostic();
+   if(!foot&&selected!==0&&old!==selected){const cursor='global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0'),empty='global66acf8'in world?world.global66acf8:call('getNativeNullSprite');
+    if(world.notifyNativeEditorEvent4cefd0===undefined)createNativeAlpoDestruction(world).notify(0x35,empty,cursor,0);else call('notifyNativeEditorEvent4cefd0',0x35,empty,cursor,0);}
+   if(get(area,0xdd4)!==(foot?5:6))return;if(old===get(area,field)&&!byte(force))return;
+   const module=area.field0.module,staticBytes=(r,n)=>call('getNativeEditorModuleStaticBytes',module,r,n),path=h.bytes(frame,foot?0x160:0x60,0x100);path.fill(0);path[0]=staticBytes(0x24f50,1)[0];
+   const old3c=ptr(area,0xd3c);if(!nil(old3c)){deleteFilm(old3c);put(area,0xd3c,null);}
+   h.bytes(frame,0,foot?6:5).set(staticBytes(foot?0x24d54:0x24d30,foot?6:5));const index=get(area,field);if(index<0||index>=0x260)fail('a combo value inside the 100130d0 frame (it indexes the letter table on the stack)');
+   const letter=h.bytes(frame,index,1)[0];
+   if(letter!==0){const name=h.bytes(frame,foot?0x24:8,0x1c);format(name,staticBytes(0x24d2c,4),letter);format(path,staticBytes(foot?0x24de8:0x24e08,0x1e),name);
+    const strip=newFilm(module);put(frame,0,strip);put(area,0xd3c,strip);use('loadNativeEditorFilmstrip434c40',(f,p)=>createNativeFilmstripLoading(world).load(f,p),strip,path);heap(strip).bytes(strip,0x112,2).fill(0);
+    const b=filmBounds(strip,rect(frame,foot?0x40:0x50,16));set(area,0xde0,b.field0);set(area,0xde4,b.field4);}
+   createNativeEditorTimer(world).invalidateControl(area,hwnd,0x55f,1);});}
+ // The page-5 (10011931) and page-6 (10011998) arms of the page setup 10011780: +dd8 1 and +ddc 0 (the timer's step and
+ // counter), the combo's rows (CB_ADDSTRING: the five +fc8 footprint names or the four +fd4 hole names), CB_SETCURSEL of
+ // +c84 or +c88, then 100130d0(hwnd, id, 0, 1). Page 11 runs both arms (id 0x4da, then 0x4e5).
+ function initializeSpritePage(area,hwnd,id=get(area,0xdd4)===5?0x4da:0x4e5){const foot=id===0x4da,names=ptr(area,foot?0xfc8:0xfd4);set(area,0xdd8,1);set(area,0xddc,0);
+  for(let i=0;i<(foot?5:4);i++)call('sendDlgItemMessageA',hwnd,id,0x143,0,heap(names).readPointer(names,i*4));
+  call('sendDlgItemMessageA',hwnd,id,0x14e,get(area,foot?0xc84:0xc88),0);selectSprite(area,hwnd,id,1);}
+ // The sprite branch of the paint (10013aaa, pages 5 and 6): frame 0's bounds (435080) are centred in the control
+ // (10017b20, 100185a0) and the shown frame keeps its offset from frame 0's left and top (+de0, +de4); it is drawn
+ // (DrawFilmstripImage 435540, 0xfd) unless its index was negative (the timer's pause, drawn as frame 0's empty box).
+ function paintSprite(area,strip,port,raw,index,low,b,fill){const dx=(b.field0-get(area,0xde0))|0,dy=(b.field4-get(area,0xde4))|0,first=use('getNativeEditorFilmBounds435080',(s,o,i)=>createNativeFilmstripFrames(world).rectangle(s,o,i),strip,rect(raw,0x30,16),0);
+  const half=x=>((x-(x>>31))|0)>>1,from=record(raw,0x50,8),to=record(raw,0x60,8),delta=record(raw,0xb8,8);
+  from.field0=half((first.field0+first.field8)|0);from.field4=half((first.field4+first.fieldc)|0);to.field0=half((fill.field0+fill.field8)|0);to.field4=half((fill.field4+fill.fieldc)|0);
+  delta.field0=(to.field0-from.field0)|0;delta.field4=(to.field4-from.field4)|0;first.field0=(first.field0+delta.field0)|0;first.field4=(first.field4+delta.field4)|0;first.field8=(first.field8+delta.field0)|0;first.fieldc=(first.fieldc+delta.field4)|0;
+  const width=(b.field8-b.field0)|0,height=(b.fieldc-b.field4)|0;b.field0=(first.field0+dx)|0;b.field4=(first.field4+dy)|0;b.field8=(width+first.field0+dx)|0;b.fieldc=(height+first.field4+dy)|0;
+  if(!low)use('drawNativeEditorBitmap435540',(...a)=>film().draw(...a),strip,index,port,b,b,0xfd);}
  // The preview branch of the dialog's WM_PAINT (100138f0..10013cad), in its 0xc0 frame: the clamped current frame of +d3c;
  // the preview control 0x55f is filled with 0xe7 in the Editor's draw port (+f24, hi-colour for a deep bitmap); on page 18 the
  // icon is drawn scaled into the whole control (DrawBitmapScaled, -1, 1) -- its bounds, cut to 32x32 when larger, are centred
- // and unused; then the port is copied to the control (BitBlt SRCCOPY) and the paint ends. Pages 5 and 6 are not set up.
+ // and unused; pages 5 and 6 draw their sprite frame (paintSprite); then the port is copied to the control (BitBlt SRCCOPY)
+ // and the paint ends.
  function paintPreview(area,hwnd,raw,paintStruct){const h=heap(area),f=(o,n=16)=>rect(raw,o,n),ps=paintStruct??fail('the PAINTSTRUCT BeginPaint filled (+78)'),strip=ptr(area,0xd3c),port=ptr(area,0xf24);
   const client=f(0x40),point=f(0x58,8);point.field0=0;point.field4=0;
   call('getClientRect',call('getDlgItem',hwnd,0x55f),h.bytes(raw,0x40,16));
-  let index=view(strip,0x112,2).getInt16(0,true),low=false;const count=createNativeEditorTimer(world).frameCount(strip);if(index>=count)index=(count-1)|0;if(((index<<16)>>16)<0){index=0;low=true;}set(raw,0x14,index);
+  let index=view(strip,0x112,2).getInt16(0,true),low=false;h.bytes(raw,3,1)[0]=0;const count=createNativeEditorTimer(world).frameCount(strip);if(index>=count)index=(count-1)|0;if(((index<<16)>>16)<0){index=0;low=true;h.bytes(raw,3,1)[0]=1;}set(raw,0x14,index);
   const b=createNativeFilmstripFrames(world).rectangle(strip,f(4),index),fill=f(0x20);fill.field0=0;fill.field4=0;fill.field8=(client.field8-client.field0)|0;fill.fieldc=(client.fieldc-client.field4)|0;
   const deep=createNativeEditorBitmap(world).depth(strip,0)>8;createNativeEditorAreaExit(world).enableHiColor(port,deep?1:0);invokeNativeFramePublicationVirtual(world,port,record(port,0,4,[0]).field0,0x18,fill,0xe7);
-  if(get(area,0xdd4)!==18)fail('the Editor preview of pages 5 and 6 (100138f0 at 10013aaa; their page setup is not ported)');
-  if(((b.field8-b.field0)|0)>0x20||((b.fieldc-b.field4)|0)>0x20){b.field0=0;b.field4=0;b.field8=0x20;b.fieldc=0x20;}
-  const half=x=>((x-(x>>31))|0)>>1,dx=(half((fill.field0+fill.field8)|0)-half((b.field0+b.field8)|0))|0,dy=(half((fill.field4+fill.fieldc)|0)-half((b.field4+b.fieldc)|0))|0; //10017b20, 100185a0
-  b.field0=(b.field0+dx)|0;b.field8=(b.field8+dx)|0;b.field4=(b.field4+dy)|0;b.fieldc=(b.fieldc+dy)|0;void low;
-  use('drawNativeEditorIconScaled436820',(...a)=>createNativePictureFrameBitmap(world).scaled(...a),strip,record(port,0,0xac,[0,0x94]),fill,-1,1);
+  if(get(area,0xdd4)!==18)paintSprite(area,strip,port,raw,index,low,b,fill);
+  else{if(((b.field8-b.field0)|0)>0x20||((b.fieldc-b.field4)|0)>0x20){b.field0=0;b.field4=0;b.field8=0x20;b.fieldc=0x20;}
+   const half=x=>((x-(x>>31))|0)>>1,dx=(half((fill.field0+fill.field8)|0)-half((b.field0+b.field8)|0))|0,dy=(half((fill.field4+fill.fieldc)|0)-half((b.field4+b.fieldc)|0))|0; //10017b20, 100185a0
+   b.field0=(b.field0+dx)|0;b.field8=(b.field8+dx)|0;b.field4=(b.field4+dy)|0;b.fieldc=(b.fieldc+dy)|0;
+   use('drawNativeEditorIconScaled436820',(...a)=>createNativePictureFrameBitmap(world).scaled(...a),strip,record(port,0,0xac,[0,0x94]),fill,-1,1);}
   const window=f(0x68);call('getWindowRect',call('getDlgItem',ptr(area,0xf60),0x55f),h.bytes(raw,0x68,16));call('screenToClient',ptr(area,0xf60),h.bytes(raw,0x58,8));
   const hdc=h.readPointer(ps,0),dc=call('createCompatibleDC',hdc),old=call('selectObject',dc,h.readPointer(port,createNativeEditorBitmap(world).depth(strip,0)>8?0xa0:0x9c));
   call('bitBlt',hdc,(window.field0+point.field0)|0,(window.field4+point.field4)|0,client.field8,client.fieldc,dc,0,0,0xcc0020);call('selectObject',dc,old);call('deleteDC',dc);
@@ -435,5 +483,5 @@ export function createNativeEditorMedia(world){
   const field=kind==='path'?0x3ce4:0x3cd8,editor=ptr(outline,0x3cbc);let result;
   try{result=yield Object.freeze({kind:'dialog',module:shell().field518,id:0xdd,parent:ptr(editor,0xf60),procedure:NATIVE_EDITOR_RGB_DIALOG,param:get(outline,field)});}finally{flag[0]=0;}
   set(outline,field,result|0);flag[0]=0;if(kind==='interaction'&&!nil(ptr(outline,0x3cc8)))v(ptr(outline,0x3cc8),0x4c,1);}
- return{browseTask,streamOutMemory,streamBackdrop,embedFile,construct,create,destroy,deleteActor,load,streamIn,streamOut,draw,frameRect,show,hide,step,reset,activate,hostUpdate,invoke,filmBounds,assignStrings,placeHandle,loadIconPreview,initializeIconPage,paintPreview,dibInfo,resizeDib,streamIcon,rgbProcedure,chooseColorTask};
+ return{newFilm,appendFilm,deleteFilm,copyIconFromBackground,browseTask,streamOutMemory,streamBackdrop,embedFile,construct,create,destroy,deleteActor,load,streamIn,streamOut,draw,frameRect,show,hide,step,reset,activate,hostUpdate,invoke,filmBounds,assignStrings,placeHandle,loadIconPreview,initializeIconPage,selectSprite,initializeSpritePage,paintSprite,paintPreview,dibInfo,resizeDib,streamIcon,rgbProcedure,chooseColorTask};
 }

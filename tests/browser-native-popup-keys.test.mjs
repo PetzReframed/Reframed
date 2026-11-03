@@ -50,7 +50,7 @@ test('TrackPopupMenu Enter on a highlighted grayed row ends the menu without a c
 });
 test('TrackPopupMenu submenus: Right, Enter and a mnemonic open them highlighted; Left and Escape close one level',()=>{
  const f=track(),p=f.panels()[0];f.press('End');f.press('ArrowRight');
- assert.deepEqual(f.sent.at(-1),['window',0x117,'sub',7]);const sub=f.panels()[1];assert.equal(sub.dataset.nativeSubmenuPanel,'true');assert.equal(f.lit(sub),0);assert.equal(f.lit(p),7);
+ assert.deepEqual(f.sent.slice(-3),[['window',0x11f,(0x90<<16)|7,'menu'],['window',0x117,'sub',7],['window',0x11f,(0x80<<16)|f.sent.at(-1)[2]&0xffff,'sub']]); /*WM_MENUSELECT for the row (MF_HILITE|MF_POPUP, its position), WM_INITMENUPOPUP, then the submenu's first row*/const sub=f.panels()[1];assert.equal(sub.dataset.nativeSubmenuPanel,'true');assert.equal(f.lit(sub),0);assert.equal(f.lit(p),7);
  f.press('ArrowDown');assert.equal(f.lit(sub),1);f.press('ArrowDown');assert.equal(f.lit(sub),0,'Up/Down stay in the current submenu');
  f.press('ArrowLeft');assert.equal(f.panels().length,1);assert.equal(f.lit(p),7,'the submenu row stays highlighted');
  f.press('Enter');assert.equal(f.panels().length,2);f.press('Escape');assert.equal(f.panels().length,1);assert.equal(f.api.diagnostics().open,true);

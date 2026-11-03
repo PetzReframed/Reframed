@@ -7,14 +7,15 @@ check only observes DirectSound buffer plays (it wraps the platform's buffer dis
 - Define Interactions (page 15): New Interaction, then the popup's Play Sound... > Add / Remove Sounds ... (0x4e71,
   1001642e): dialog 208 (AddRemoveDlgProc 10012300). Its list 0x4dd (100112f0) holds the .wav files that FindFiles finds
   in <root>\\resource\\playscene editor (each passes CWave::QuickCheckValid 43c180).
-- The port's Add Sound Files... panel adds a generated .wav to that folder for this session; the list is filled again.
+- The port's Add Sound Files... panel adds a generated .wav to that folder, kept in this browser; the list is filled again.
 - A press on a row toggles it (10017170 -> 10015300; 1000f910 copies the selection into the interaction's +3ccc).
 - A right press on a row opens the popup of 10015390; Preview Sound plays it (15c30 row 1000 -> XSoundPlay 1000ec30).
+- Port bug fix ("Double-Click a sound to play!"): a double-click toggles the row once and its LBN_DBLCLK plays it.
 - On page 20 the saved file carries the interaction's sound names and, after the backdrop/icon flags, the sound list
   1000d452: "more", "\\resource\\playscene editor\\<name>" and the XMemory copy of each file, then "done".
 - After a page reload the playscene is entered from Go To > Custom Scenes (1000d910 flag 0): 1000e16d reads the files
-  into +d84/+d90 (the Editor XMemory table 1f804); presses inside the interaction (1000c030) play its sounds, the uploaded
-  one from the embedded copy (XSound::XSoundPlay 48c3a0) since it is no longer in the folder.
+  into +d84/+d90 (the Editor XMemory table 1f804); presses inside the interaction (1000c030) play its sounds from the
+  embedded copies (XSound::XSoundPlay 48c3a0). The uploaded .wav is still in the folder (kept in this browser).
 
   .venv\\Scripts\\python.exe -m tests.check_browser_native_editor_sounds --runtime worker
 """
@@ -64,6 +65,8 @@ SOUNDS = r"""async(R,C,G)=>{const{world:w}=R.owners,audio=w.invokeNativeSoundBuf
  if(route)w.routeNativeSoundBuffer=function(buffer,metadata){const r=route.call(this,buffer,metadata);names.set(buffer,String(metadata?.name));return r;};
  w.invokeNativeSoundBuffer=function(buffer,table,slot,...args){const r=audio.call(this,buffer,table,slot,...args);if(slot===0x30&&r===0)G.editorSounds.push({tick:R.snapshot().tick,name:names.get(buffer)??null});return r;};return 0;}"""
 PLAYED = r"""(R,C,G)=>G.editorSounds??null"""
+# The size of a file in the native filesystem, or null.
+KEPT = r"""(R,C,G,path)=>R.owners.filesystem.fileBytes(path)?.length??null"""
 LIST = """()=>[...document.querySelectorAll('[data-native-dialog-id="208"] [data-native-control-id="1245"] [role=option]')].map(e=>({text:e.textContent,selected:e.getAttribute('aria-selected')==='true'}))"""
 
 
@@ -131,8 +134,9 @@ def run(browser, origin, runtime, upload):
         poll(f"()=>[...document.querySelectorAll('[data-native-dialog-id=\"208\"] [role=option]')].some(e=>e.textContent==='{UPLOAD}')")
         out['refilled'] = page.evaluate(LIST)
         assert sorted(r['text'] for r in out['refilled']) == sorted(shipped + [UPLOAD]), out
-        # A press on a row toggles it and copies the selection into the interaction's sounds (list order).
-        row('Bird1.wav').click(); wait(2); row(UPLOAD).click(); wait(2); row('Wind1.wav').click(); wait(2); row('Wind1.wav').click(); wait(3)
+        # A press on a row toggles it and copies the selection into the interaction's sounds (list order). The two
+        # presses on Wind1.wav are further apart than GetDoubleClickTime (500 ms), so neither is a WM_LBUTTONDBLCLK.
+        row('Bird1.wav').click(); wait(2); row(UPLOAD).click(); wait(2); row('Wind1.wav').click(); wait(2); page.wait_for_timeout(600); row('Wind1.wav').click(); wait(3)
         order = [r['text'] for r in out['refilled']]
         expected = sorted(['Bird1.wav', UPLOAD], key=order.index)
         out['chosen'] = s = state()
@@ -147,6 +151,11 @@ def run(browser, origin, runtime, upload):
         page.locator('[data-native-track-popup="true"] button').first.click(); wait(10)
         out['preview'] = played()[before:]
         assert any(UPLOAD.lower() in (p['name'] or '').lower() for p in out['preview']), out
+        # Port bug fix: a double-click on Wind1.wav toggles it once (on, then off again) and plays it each time.
+        for _ in range(2):
+            page.wait_for_timeout(600); before = len(played()); row('Wind1.wav').dblclick(); wait(8)
+            out.setdefault('double', []).append([(p['name'] or '').split('\\')[-1].lower() for p in played()[before:]])
+        assert out['double'] == [['wind1.wav'], ['wind1.wav']] and state()['objects'][0]['sounds'] == expected, out
         dialog(208).locator('[data-native-control-id="1"]').click(); poll("()=>document.querySelector('[data-native-dialog-id=\"208\"]')===null"); wait(4)
         assert state()['active'] == 0 and state()['objects'][0]['sounds'] == expected, out
         # Save on page 20.
@@ -170,6 +179,8 @@ def run(browser, origin, runtime, upload):
         # Reload; enter the playscene from Go To > Custom Scenes (flag 0): the sound files come from the saved copies.
         page.close(); page, errors, poll = session(context); start(page, poll, runtime, origin); offset.clear()
         native(page, SOUNDS)
+        out['keptUpload'] = native(page, KEPT, 'C:\\Petz\\Resource\\Playscene Editor\\' + UPLOAD)
+        assert out['keptUpload'] == len(Path(upload).read_bytes()), out
         press(page, poll, tick, 'global66aacc', 0x3c90); poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
         page.locator('[data-native-track-popup="true"] [data-native-submenu="Custom Scenes"]').click()
         poll("()=>document.querySelector('[data-native-submenu-panel=true]')!==null")

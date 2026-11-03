@@ -1,4 +1,4 @@
-import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeByteDataView} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeSurfaceCircle} from './native-surface-circle.js';
 import {NATIVE_HEAD_FLAGS} from './native-base-ball-sizes.js';
@@ -9,9 +9,12 @@ import {normalizePetzAngle} from './motion.js';
 // the second draw reloads the parent rectangle and current model after the first.
 export function createNativeBallzIris(world){
  const fail=n=>{throw new Error(`Native Ballz iris requires ${n}.`);};
- const data=p=>{const h=nativeRuntimeMemoryFor(p);if(!h)fail('shared storage');const b=h.bytes(p);return new DataView(b.buffer,b.byteOffset,b.length);};
+ // A byte view's DataView is the one nativeByteDataView keeps for it (the same bytes).
+ const data=p=>{const h=nativeRuntimeMemoryFor(p);if(!h)fail('shared storage');const b=h.bytes(p);return b instanceof Uint8Array?nativeByteDataView(b):new DataView(b.buffer,b.byteOffset,b.length);};
  const i=(p,o)=>data(p).getInt32(o,true),w=(p,o)=>data(p).getInt16(o,true);
- const circle=(surface,pen)=>{if(world.drawNativeSurfaceCircle467500===undefined)return createNativeSurfaceCircle(world).draw(surface,pen);const r=world.drawNativeSurfaceCircle467500(surface,pen);if(r?.then)fail('synchronous circle');return r;};
+ // The surface circle module keeps no state of its own, so one serves every call.
+ let surfaceCircle;
+ const circle=(surface,pen)=>{if(world.drawNativeSurfaceCircle467500===undefined)return (surfaceCircle??=createNativeSurfaceCircle(world)).draw(surface,pen);const r=world.drawNativeSurfaceCircle467500(surface,pen);if(r?.then)fail('synchronous circle');return r;};
  function basis(ballz,state,frame,index,vector){
   const p=data(frame.field544),at=index*10;
   vector=rotateNativeAddedOffset(vector,[p.getInt8(at+6),p.getInt8(at+7),p.getInt8(at+8)]);

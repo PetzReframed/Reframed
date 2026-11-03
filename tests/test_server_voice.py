@@ -1,6 +1,7 @@
 """Server support for the off-by-default voice commands: headers, the original
 vocabulary endpoint, the pinned engine files and the fetch script's checks."""
 import base64
+import gzip
 import hashlib
 import io
 import json
@@ -140,6 +141,24 @@ class VoiceServerTests(unittest.TestCase):
             for path in sorted(self.voice.rglob('*'), reverse=True):
                 path.unlink() if path.is_file() else path.rmdir()
 
+    def test_dictionary_table_is_served_only_with_its_licence(self):
+        dictionary = self.voice / 'dictionary'
+        dictionary.mkdir(parents=True)
+        (dictionary / voice_engine.DICTIONARY_TABLE).write_bytes(b'table')
+        try:
+            path = '/voice/dictionary/' + voice_engine.DICTIONARY_TABLE
+            with self.fetch(path) as response:
+                self.assertEqual(response.status, 404, 'not served without the licence')
+            (dictionary / 'LICENSE').write_bytes(b'BSD')
+            with self.fetch(path) as response:
+                self.assertEqual((response.status, response.headers['Content-Type'], response.read()), (200, 'application/gzip', b'table'))
+            for other in ['/voice/dictionary/LICENSE', '/voice/dictionary/cmudict.dict', path + '?x=1', '/voice/dictionary/../dictionary/' + voice_engine.DICTIONARY_TABLE]:
+                with self.subTest(path=other), self.fetch(other) as response:
+                    self.assertEqual(response.status, 404)
+        finally:
+            for item in sorted(self.voice.rglob('*'), reverse=True):
+                item.unlink() if item.is_file() else item.rmdir()
+
     @unittest.skipUnless((PETZ5 / 'Resource' / 'Petz 5 Rez.dll').is_file(), 'Petz 5 installation required')
     def test_vocabulary_endpoint_returns_the_original_resources(self):
         with self.fetch('/api/voice-vocabulary') as response:
@@ -217,6 +236,25 @@ class FetchScriptTests(unittest.TestCase):
                 voice_engine.fetch_vosk_engine(root / 'other', download=tampered.__getitem__, log=lambda *_: None)
             self.assertFalse((root / 'other').exists())
 
+    def test_dictionary_is_verified_and_turned_into_the_compact_table(self):
+        source = (b";;; comment\nis IH1 Z\ni's AY1 Z\nsit S IH1 T\nsit(2) S IH0 T\nsitter S IH1 T ER0\nthe DH AH0\n"
+                  b"where's W EH1 R Z\nzhivago ZH IH0 V AA1 G OW0 # foreign\nad-hoc AE1 D HH AA1 K\n")
+        table = voice_engine.voice_dictionary_table(source)
+        self.assertEqual(gzip.decompress(table).decode(), '0is IZ\n0sit SIT\n3ter SIT3\n0the 8@\n0wheres WERZ\n0zhivago 7IVAGo\n')
+        self.assertEqual(table, voice_engine.voice_dictionary_table(source), 'the table is reproducible')
+        base = f'https://raw.githubusercontent.com/cmusphinx/cmudict/{voice_engine.DICTIONARY_COMMIT}/'
+        files = {base + 'cmudict.dict': source, base + 'LICENSE': b'BSD'}
+        pins = {'DICTIONARY_FILES': {name: hashlib.sha256(files[base + name]).hexdigest() for name in ('cmudict.dict', 'LICENSE')}}
+        with tempfile.TemporaryDirectory() as directory, patch.multiple(voice_engine, **pins):
+            root = Path(directory)
+            voice_engine.fetch_voice_dictionary(root, download=files.__getitem__, log=lambda *_: None)
+            self.assertEqual(sorted(p.name for p in (root / 'dictionary').iterdir()), ['LICENSE', voice_engine.DICTIONARY_TABLE])
+            self.assertEqual((root / 'dictionary' / voice_engine.DICTIONARY_TABLE).read_bytes(), table)
+            tampered = dict(files, **{base + 'cmudict.dict': source + b'x X\n'})
+            with self.assertRaisesRegex(ValueError, 'does not match the pinned'):
+                voice_engine.fetch_voice_dictionary(root / 'other', download=tampered.__getitem__, log=lambda *_: None)
+            self.assertFalse((root / 'other').exists())
+
     def test_pins_are_the_reviewed_release(self):
         self.assertEqual(voice_engine.PACKAGE['version'], '0.1.5')
         self.assertTrue(voice_engine.PACKAGE['url'].startswith('https://registry.npmjs.org/'))
@@ -226,6 +264,7 @@ class FetchScriptTests(unittest.TestCase):
         self.assertTrue(voice_engine.VOSK_PACKAGE['url'].startswith('https://registry.npmjs.org/'))
         self.assertTrue(voice_engine.VOSK_MODEL['url'].startswith('https://alphacephei.com/vosk/models/'))
         self.assertEqual(sum(voice_engine.VOSK_MODEL_FILES.values()), 70898967)
+        self.assertEqual(voice_engine.DICTIONARY_COMMIT, '74790861f652b15e4ac49015a90074ad62a27690')
 
 
 if __name__ == '__main__':

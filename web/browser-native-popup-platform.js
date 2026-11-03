@@ -8,8 +8,8 @@
 // keeps dispatching WM_TIMER to the window, and Shell +554 (set by 405b70) holds
 // the world update until WinMenu406920 receives the closing WM_MENUSELECT.
 // The rows are owner-drawn in the original (area icons, pet pictures);
-// browser-native-popup-look.js draws them with the original metrics. Opening a popup or submenu sends WM_INITMENUPOPUP; closing sends
-// WM_MENUSELECT(0xffff0000,NULL); a chosen row is posted as WM_COMMAND.
+// browser-native-popup-look.js draws them with the original metrics. Opening a popup or submenu sends WM_INITMENUPOPUP; each
+// highlighted row sends WM_MENUSELECT; closing sends WM_MENUSELECT(0xffff0000,NULL); a chosen row is posted as WM_COMMAND.
 // Escape closes only the menu: it does not reach an owner dialog as Cancel.
 // The cancel listeners are on the document before the panel is inserted: the worker
 // page can dispatch a key while the worker is still laying out the hidden panel, and
@@ -26,11 +26,23 @@ import {createBrowserNativePopupLook} from './browser-native-popup-look.js';
 // WinMenu::EndMenu 407ee0 ends with SendMessageA(owner,WM_COMMAND row) or (861,
 // 84a50000) and returns, so nothing follows it: sendFinalMessage (default
 // sendMessage) may let a dialog owner finish that message after a modal step.
-export function createBrowserNativePopupPlatform(world,{resources,container,uiConfiguration={},sendMessage,sendFinalMessage=sendMessage,readBitmap=null}={}){
+export function createBrowserNativePopupPlatform(world,{resources,container,uiConfiguration={},sendMessage,sendFinalMessage=sendMessage,readBitmap=null,menuWindow=null,observePress=null}={}){
  if(!resources?.menuItems||!container?.ownerDocument||typeof sendMessage!=='function')throw Error('Browser native popup requires owned menus, container, and synchronous window dispatch.');
  const doc=container.ownerDocument,policy=createUiAvailability(uiConfiguration);let active=null;
  // WinMenu 658868 +14 holds bitmap 507 (the runaway stamp) loaded by its constructor 406740.
- const look=createBrowserNativePopupLook({doc,readBitmap,runawayBitmap:()=>world.global658868?.field14??null});
+ // A TrackPopupMenu highlight change sends WM_MENUSELECT(MAKEWPARAM(id, or the position of a submenu row, MF_HILITE |
+ // MF_MOUSESELECT for the pointer | the row's MF_GRAYED/MF_DISABLED/MF_CHECKED, MF_BITMAP, MF_OWNERDRAW, MF_POPUP), the
+ // menu holding the row), as the Windows menu loop does (the Editor's 16c5f opens its sliders from it).
+ // https://learn.microsoft.com/en-us/windows/win32/menurc/wm-menuselect
+ const highlighted=(element,index,mouse)=>{const entry=active;if(!entry?.track||entry.closing)return;const r=look.state(element)?.rows[index],m=r&&r.kind!=='separator'?entry.meta.get(r.el):null;if(!m)return;
+  const flags=0x80|(mouse?0x8000:0)|(m.row.state&0xb)|(m.row.type&0x104)|(m.row.children?0x10:0);send(entry.hwnd,0x11f,((flags&0xffff)<<16)|((m.row.children?m.index:m.row.id)&0xffff),entry.handles.get(element));};
+ const look=createBrowserNativePopupLook({doc,readBitmap,runawayBitmap:()=>world.global658868?.field14??null,selected:highlighted});
+ // The open TrackPopupMenu windows (#32768: no text, no parent, the game's thread), innermost first as their Z order
+ // is; menuWindow.bind(rect) gives each a window handle while EnumWindows looks at it.
+ function menuWindows(){const entry=active;if(!entry?.track||entry.closing||!menuWindow)return[];releaseMenuWindows(entry);const panels=[];for(let level=entry.panel;level;level=look.state(level)?.sub)panels.unshift(level);
+  entry.windows=panels.map(p=>{const s=look.state(p);return menuWindow.bind({left:s.x,top:s.y,right:s.x+p.offsetWidth,bottom:s.y+p.offsetHeight});});return entry.windows.slice();}
+ function releaseMenuWindows(entry){for(const hwnd of entry.windows??[])menuWindow.unbind(hwnd);entry.windows=[];}
+ const isMenuWindow=hwnd=>Boolean(active?.windows?.includes(hwnd));
  const send=(...args)=>{const result=sendMessage(...args);if(result?.then)throw Error('Browser native popup requires synchronous window dispatch.');return result;};
  const sendFinal=(...args)=>{const result=sendFinalMessage(...args);if(result?.then)throw Error('Browser native popup requires synchronous window dispatch.');return result;};
  const label=text=>text.replace(/&&/g,'\0').replace(/&/g,'').replace(/\0/g,'&');
@@ -55,7 +67,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
  }
  function finishTrack(entry,row){
   if(row&&(row.state&3||row.type&0x800||row.children))return;
-  entry.closing=true;look.closeSubmenu(entry.panel);entry.panel.remove();doc.removeEventListener('pointerdown',entry.outside,true);doc.removeEventListener('keydown',entry.key,true);
+  entry.closing=true;if(menuWindow)releaseMenuWindows(entry);look.closeSubmenu(entry.panel);entry.panel.remove();doc.removeEventListener('pointerdown',entry.outside,true);doc.removeEventListener('keydown',entry.key,true);
   active=null;
   send(entry.hwnd,0x11f,0xffff0000,0);
   if(entry.exitLoop)send(entry.hwnd,0x212,1,0);
@@ -119,7 +131,8 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   const rows=resources.menuItems(menu);
   if(rows.length===0){send(hwnd,0x11f,0xffff0000,0);return 0;}
   const panel=panelAt(x,y,'track');panel.dataset.nativePopup='true';panel.dataset.nativeTrackPopup='true';
-  const outside=e=>{if(!look.contains(panel,e.target))finish();};
+  // The press that ends the menu is down while the closing WM_MENUSELECT runs (GetAsyncKeyState, GetCursorPos).
+  const outside=e=>{if(!look.contains(panel,e.target)){observePress?.(e);finish();}};
   // The Windows menu loop takes every key while the menu is up; nothing is
   // highlighted when it opens. Keys act on the current menu, the innermost open
   // submenu: Up/Down move the highlight, wrapping, over every row but separators
@@ -134,11 +147,11 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   // (MNC_IGNORE) applies: a beep, which a browser cannot sound; the menu stays.
   // https://learn.microsoft.com/en-us/windows/win32/menurc/about-menus#keyboard-access-to-menus
   // https://learn.microsoft.com/en-us/windows/win32/menurc/wm-menuchar
-  const meta=new Map(),rowsOf=level=>look.state(level).rows;
+  const meta=new Map(),handles=new Map([[panel,menu]]),rowsOf=level=>look.state(level).rows;
   const current=()=>{let level=panel,parent=null;while(look.state(level).sub){parent=level;level=look.state(level).sub;}return{level,parent};};
   const step=(level,from,dir)=>{const items=rowsOf(level),n=items.length;let i=from;for(let k=0;k<n;k++){i=dir>0?(i+1)%n:i<=0?n-1:i-1;if(items[i].kind!=='separator')return i;}return -1;};
   function access(level,from,char){const items=rowsOf(level),n=items.length,found=[];for(let k=1;k<=n;k++){const i=(Math.max(from,-1)+k)%n;if(items[i].kind!=='separator'&&mnemonic(meta.get(items[i].el).row.text)===char.toUpperCase())found.push(i);}return found;}
-  function openSubmenu(parent,button){const m=meta.get(button);if(m.disabled||active!==entry)return null;send(hwnd,0x117,m.row.children,m.index);const child=panelAt(0,0,'track');child.dataset.nativeSubmenuPanel='true';fill(child,resources.menuItems(m.row.children),m.control);container.appendChild(child);look.cascade(parent,button,child);look.reveal(child);return child;}
+  function openSubmenu(parent,button){const m=meta.get(button);if(m.disabled||active!==entry)return null;look.select(parent,rowsOf(parent).findIndex(r=>r.el===button));if(active!==entry)return null;send(hwnd,0x117,m.row.children,m.index); /*highlighted (WM_MENUSELECT) before WM_INITMENUPOPUP*/const child=panelAt(0,0,'track');child.dataset.nativeSubmenuPanel='true';handles.set(child,m.row.children);fill(child,resources.menuItems(m.row.children),m.control);container.appendChild(child);look.cascade(parent,button,child);look.reveal(child);return child;}
   function choose(level,index){
    const r=rowsOf(level)[index];if(!r||r.kind==='separator'){finish();return;}
    const m=meta.get(r.el);
@@ -161,7 +174,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   // dialogs (the Editor clears Shell +554 there); the main windows' handling
   // of it is not recovered, so they keep the previous sequence.
   const shell=world.getShlGlobals?.(),exitLoop=Boolean(shell)&&hwnd!==shell.field540&&hwnd!==shell.field544;
-  const entry={track:true,panel,hwnd,outside,key,exitLoop};active=entry;let shown=0;
+  const entry={track:true,panel,hwnd,outside,key,exitLoop,meta,handles,windows:[]};active=entry;let shown=0;
   function fill(parent,items,path){
    let separators=0,emptied=0,groupHidden=false,groupShown=false;
    // Port presentation override (owner request): the Go To popup shows each run of
@@ -185,5 +198,8 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   if(path&&!shown){active=null;send(hwnd,0x11f,0xffff0000,0);return 0;}
   doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);container.appendChild(panel);look.layout(panel);fit(panel,x,y);look.reveal(panel);hold(panel);return 1;
  }
- return{cancel:()=>finish(),diagnostics:()=>({open:active!==null}),hostServices:{showNativeBrowserPopup407cc0:(_owner,...args)=>show(...args),trackPopupMenu}};
+ // GetWindowTextA and GetParent are recovered only for the menu windows (the Editor's 100158f0 asks them).
+ const menuOnly=(name,hwnd)=>{if(!isMenuWindow(hwnd))throw Error(`Browser native popup recovers ${name} only for an open menu window.`);};
+ const getWindowTextA=(hwnd,out,count)=>{menuOnly('GetWindowTextA',hwnd);if(count>0)out[0]=0;return 0;},getParent=hwnd=>{menuOnly('GetParent',hwnd);return null;};
+ return{cancel:()=>finish(),diagnostics:()=>({open:active!==null}),menuWindows,isMenuWindow,hostServices:{showNativeBrowserPopup407cc0:(_owner,...args)=>show(...args),trackPopupMenu,getWindowTextA,getParent}};
 }

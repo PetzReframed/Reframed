@@ -45,7 +45,8 @@ test('original writable Pouncer is sprayed with the Flea Spray Bottle from the C
   assert.deepEqual([rig.mist.execution.field3c70,rig.mist.execution.field3c74],[-25,-25],'mist offsets from the module +2e4');
   createNativePetPeerRelationshipUpdate(world).child(actor,actor.execution.field0,0x730,actor,5,60);assert.equal(rig.brain(actor,5),60);
   const fleas=history(heap,info,'MFLE').length;
-  rig.spray('flea',()=>rig.hits().length>0);
+  // On the 2026-11-01 pin the first mist misses the saved test male cat (Event 13); later rounds re-aim.
+  rig.spray('flea',()=>rig.hits().length>0,6);
   const hit=rig.hits()[0];context.diagnostic(report(rig,actor,{mfle:history(heap,info,'MFLE')}));
   assert.ok(hit,'the mist pushes Event 14 (bottle, cursor) on the cat');
   assert.equal(hit.before[5],60);assert.equal(hit.after[5],0,'Pet+7c4 clears the fleas');

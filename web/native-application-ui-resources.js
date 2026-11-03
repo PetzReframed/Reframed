@@ -91,9 +91,13 @@ export const NATIVE_APPLICATION_UI_INVENTORY=Object.freeze([
  {kind:'2',name:'233',offset:7424936,size:5418,sha256:'e356084e35e7398e6ee77c0baea24a72caa6ebe037bdb7b30d2abdcfe462c3c6'},
  // v19: the Editor's Specify... colour dialog 221 (GetRGBDialogProc 10007750) and Add / Remove Sounds dialog 208 (AddRemoveDlgProc 10012300).
  {kind:'5',name:'221',offset:8329096,size:532,sha256:'468ff8d9f7d94dfb0f4f45b1f0af865c1e0242b31f3850c42bb7b410712c2f45'},
- {kind:'5',name:'208',offset:8325656,size:212,sha256:'9a9c5e794574590d26f76814106788ecdd126a34d6021abbff980aeb41572ab0'}
+ {kind:'5',name:'208',offset:8325656,size:212,sha256:'9a9c5e794574590d26f76814106788ecdd126a34d6021abbff980aeb41572ab0'},
+ // v20: the Editor's modeless slider dialog 224 (CreateDialogParamA 0xe0 from WM_MENUSELECT 100159c0, procedure 10017250).
+ {kind:'5',name:'224',offset:8328568,size:236,sha256:'71d4b9e143e6658c67b71353afc83a9b7f3cfc863e6e4e6f50826e05c1ce16b3'},
+ // v21: the Editor Browse hook's child dialog 250 (0xfa, GetOpenFileNameA OFN_ENABLETEMPLATE from 10013cb0, hook 100170c0).
+ {kind:'5',name:'250',offset:8307536,size:432,sha256:'10c92d1fb1acb1f005c46c18943b33b8906ed10778ff9fefd0750103308cd01b'}
 ].map(Object.freeze));
-const UI_FORMAT_COUNTS=Object.freeze({'petz-native-application-ui-v1':3,'petz-native-application-ui-v2':4,'petz-native-application-ui-v3':8,'petz-native-application-ui-v4':9,'petz-native-application-ui-v5':11,'petz-native-application-ui-v6':13,'petz-native-application-ui-v7':14,'petz-native-application-ui-v8':16,'petz-native-application-ui-v9':18,'petz-native-application-ui-v10':40,'petz-native-application-ui-v11':41,'petz-native-application-ui-v12':49,'petz-native-application-ui-v13':51,'petz-native-application-ui-v14':56,'petz-native-application-ui-v15':57,'petz-native-application-ui-v16':63,'petz-native-application-ui-v17':66,'petz-native-application-ui-v18':71,'petz-native-application-ui-v19':73});
+const UI_FORMAT_COUNTS=Object.freeze({'petz-native-application-ui-v1':3,'petz-native-application-ui-v2':4,'petz-native-application-ui-v3':8,'petz-native-application-ui-v4':9,'petz-native-application-ui-v5':11,'petz-native-application-ui-v6':13,'petz-native-application-ui-v7':14,'petz-native-application-ui-v8':16,'petz-native-application-ui-v9':18,'petz-native-application-ui-v10':40,'petz-native-application-ui-v11':41,'petz-native-application-ui-v12':49,'petz-native-application-ui-v13':51,'petz-native-application-ui-v14':56,'petz-native-application-ui-v15':57,'petz-native-application-ui-v16':63,'petz-native-application-ui-v17':66,'petz-native-application-ui-v18':71,'petz-native-application-ui-v19':73,'petz-native-application-ui-v20':74,'petz-native-application-ui-v21':75});
 export async function createNativeApplicationUiResources({payload,module,memory=null}){
  const fail=detail=>{throw Error(`Native application UI requires ${detail}.`);};
  if(!module||!UI_FORMAT_COUNTS[payload?.format]||payload.source!=='Petz 5.exe'||payload.sourceSha256!=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'||payload.resources?.length!==UI_FORMAT_COUNTS[payload.format])fail('verified original resources and application module');
@@ -141,6 +145,7 @@ export async function createNativeApplicationUiResources({payload,module,memory=
  // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getmenuitemid
  // The command id by position; -1 for a submenu row or a position past the end.
  function getMenuItemID(handle,position){if(!menus.has(handle))return -1;const row=menu(handle).rows[position];return !row||row.children?-1:row.id;}
+ function getMenuItemCount(handle){return menus.has(handle)?menu(handle).rows.length:-1;}
  function insertMenuItemA(handle,item,byPosition,raw){if(!menus.has(handle))return 0;const rows=menu(handle).rows;let index=byPosition?item:rows.findIndex(row=>row.id===item);if(index<0||index>rows.length)index=rows.length;const row={id:0,text:'',type:0,state:0,flags:0,children:null,checkedBitmap:null,uncheckedBitmap:null,itemData:0};update(row,info(raw));rows.splice(index,0,row);return 1;}
  function createMenu(){return instantiate([]);}
 
@@ -150,7 +155,7 @@ export async function createNativeApplicationUiResources({payload,module,memory=
  for(const row of dialogRows){const handle=Object.freeze({});handles.set(`${row.kind}/${row.name}`,handle);handleKeys.set(handle,`${row.kind}/${row.name}`);}
  const key=h=>handleKeys.get(h)??fail('owned UI resource');
  const resourceSource=Object.freeze({resources:dialogRows,hostServices:{findResource(m,id,type){owner(m);return handles.get(`${type}/${id}`)??null;},sizeofResource(m,h){owner(m);return resources.get(key(h)).length;},loadResource(m,h){owner(m);const lease=Object.freeze({});leases.set(lease,key(h));return lease;},lockResource(lease){const k=leases.get(lease);if(!k)fail('live UI resource lease');if(!memory)fail('shared UI resource memory');if(!locked.has(k))locked.set(k,memory.registerStaticStorage(resources.get(k).slice()));return locked.get(k);},freeResource(lease){if(!leases.delete(lease))fail('live UI resource lease');return true;}}});
- return{module,resourceSource,hostServices:{loadMenuA,getSubMenu,destroyMenu,modifyMenuA,enableMenuItem,checkMenuItem,loadAcceleratorsA,createMenu,createPopupMenu:createMenu,getMenuItemInfoA,setMenuItemInfoA,insertMenuItemA,removeMenu,getMenuItemID},bindOwnerDrawMenuText,menuItems,acceleratorEntries,resourceBytes,diagnostics:()=>({menus:menus.size})};
+ return{module,resourceSource,hostServices:{loadMenuA,getSubMenu,destroyMenu,modifyMenuA,enableMenuItem,checkMenuItem,loadAcceleratorsA,createMenu,createPopupMenu:createMenu,getMenuItemInfoA,setMenuItemInfoA,insertMenuItemA,removeMenu,getMenuItemID,getMenuItemCount},bindOwnerDrawMenuText,menuItems,acceleratorEntries,resourceBytes,diagnostics:()=>({menus:menus.size})};
 }
 export async function loadNativeApplicationUiResources({module,fetchImpl=globalThis.fetch,signal}={}){const response=await fetchImpl('/api/native-application-ui-sources',{signal});if(!response.ok)throw Error('Native application UI request failed.');return createNativeApplicationUiResources({module,payload:await response.json()});}
 

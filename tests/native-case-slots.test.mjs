@@ -78,9 +78,21 @@ test('the saved slot vector keeps every slot and the restore gives each its pet 
  createNativeCaseRestoredObjects(world).invoke(other,NATIVE_CASE_TABLES.root,0x2e4,output);
  const o=other.execution;assert.deepEqual([0,1,2,3].map(k=>slots.target(o,k).execution.field3694),[3000,3001,3002,3003]);
  assert.deepEqual([0,1,2,3].map(k=>slots.index(o,k)),[0,1,2,3]);
- // A two-row vector (the Adoption Center's) empties the extra slots.
+ // A two-row vector (the Adoption Center's after Adopt Now) fills slots 0 and 1; the pets that held
+ // slots before and lost them take the free slots in their old order (owner choice, 2026-11-03).
  createNativeCaseRestoredObjects(world).restore(other,{field4:2,field0:[{fieldc:f.pets[4]},{fieldc:null}]});
- assert.deepEqual([0,1,2,3].map(k=>slots.target(o,k)?.execution.field3694??null),[3004,null,null,null]);assert.deepEqual([slots.index(o,2),slots.index(o,3)],[-1,-1]);
+ assert.deepEqual([0,1,2,3].map(k=>slots.target(o,k)?.execution.field3694??null),[3004,3000,3001,3002],'no room is left for the fifth');
+ assert.deepEqual([0,1,2,3].map(k=>slots.index(o,k)),[4,0,1,2]);
+ // A slot pet whose row is now empty takes the first free slot: here its own.
+ const third=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc)),t3=third.execution;
+ createNativeCaseRestoredObjects(world).restore(third,{field4:2,field0:[{fieldc:f.pets[0]},{fieldc:f.pets[1]}]});
+ createNativeCaseRestoredObjects(world).restore(third,{field4:2,field0:[{fieldc:null},{fieldc:f.pets[1]}]});
+ assert.deepEqual([0,1,2,3].map(k=>slots.target(t3,k)?.execution.field3694??null),[3000,3001,null,null]);
+ // Without the slot list (the original two slots) nothing is re-slotted.
+ delete world.nativeCaseSlots;const fourth=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc)),t4=fourth.execution;
+ createNativeCaseRestoredObjects(world).restore(fourth,{field4:2,field0:[{fieldc:f.pets[0]},{fieldc:f.pets[1]}]});
+ createNativeCaseRestoredObjects(world).restore(fourth,{field4:2,field0:[{fieldc:f.pets[2]},{fieldc:null}]});
+ assert.deepEqual([t4.field3d98.fieldc?.execution.field3694,t4.field3da8.fieldc],[3002,null]);
 });
 test('the arrows: press then release over an enabled arrow moves the page; the ends are disabled',()=>{
  const f=fixture(4),{s,slots,actor,world}=f;const shell={field514:0};world.getShlGlobals=()=>shell;

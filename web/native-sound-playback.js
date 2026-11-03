@@ -5,6 +5,8 @@ import {createNativeRawMemory} from './native-raw-memory.js';
 import {createNativeSoundCache} from './native-sound-cache.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import { createNativeSoundNames, NativeSoundNameError } from "./native-sound-names.js";
+import { nativePigBunnyBreed } from "./native-pigs-bunnies.js";
+import { nativePigBunnySoundRow } from "./native-pig-bunny-sounds.js";
 
 // Original read-only Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -125,6 +127,10 @@ export function createNativeSoundPlayback(actor, world) {
         if (signed(record(shl(), "Shl globals").field274, "field274") === 5) return finish();
       }
     }
+    // Port addition (native-pig-bunny-sounds.js): a pig's or bunny's young rows and the
+    // pig's dog-voice rows play the closest row of its own list; young rows pitched up.
+    const pigBunny = nativePigBunnySoundRow(nativePigBunnyBreed(world, actor), soundId);
+    if (pigBunny) soundId = pigBunny.row;
     try {
       const name = record(call("getSoundName", unsigned(soundId, "soundId")), "sound name buffer");
       const sourceFX = record(fx, "FX pointer");
@@ -146,6 +152,8 @@ export function createNativeSoundPlayback(actor, world) {
         convertedFX.field0 = Math.imul((volume - 100) | 0, 100);
         convertedFX.field4 = Math.trunc(Math.imul(Math.imul(pan, pan), pan) / 100) | 0;
         convertedFX.field8 = Math.imul(frequency, 10);
+        // 0 keeps the recording's rate; every Pig and Bunny row recording is 22,050 Hz.
+        if (pigBunny && pigBunny.pitch !== 1) convertedFX.field8 = Math.round((frequency === 0 ? 22050 : frequency * 10) * pigBunny.pitch);
         convertedFX.flagc = loop;
       };
       convert();

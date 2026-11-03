@@ -68,10 +68,10 @@ export function createNativeMarbleVase(world,dispatch){
   const own=v(actor,0x28),ownLeft=own.field0,ownTop=own.field4,ownRight=own.field8,ownBottom=own.fieldc;
   views.record(0,16).field4=ownTop;views.record(0,16).fieldc=ownBottom;
   const fits=(((ownRight-ownLeft)|0)+10|0)>((right-left)|0);
-  // Owner request 2026-11-02, a deliberate deviation: every flower goes in.
-  // A picked flower skips the width test (Carrot keeps it), and the Flowers
-  // toy's potted flower is admitted too. All original queries above still run.
-  if(type===31&&deadPlant&&(fits||plant.execution.field0.module?.container!=='Toyz/Carrot Seeds.toy'))return accepts();
+  // Owner rule (2026-11-02, refined 2026-11-03), a deliberate deviation: the Vase takes every
+  // grown flower from a seed pack, whatever its width, except the Carrot (a vegetable), and the
+  // Flowers toy's potted flower as before. All original queries above still run; fits is unused.
+  if(type===31&&deadPlant&&plant.execution.field0.module?.container!=='Toyz/Carrot Seeds.toy')return accepts();
   return isNativeVaseFlowerPot(target.execution.field0)?accepts():1;
  });}
  // 1a60: clamp the child's hold point, translate its rectangle, and always

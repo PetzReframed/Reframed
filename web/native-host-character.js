@@ -21,12 +21,10 @@ import {createNativePetRestoredAdmission} from './native-pet-restored-admission.
 // Test hook (documented in testing.md, "Scene host characters"): when
 // world.acceptNativeHostCharacterRolls is true, the two CRT draws are still
 // made but each is accepted as if it were at least 85. Nothing else changes.
-// Temporary port safeguard (documented in game-runtime.md, "Scene host characters"):
-// the Back Yard asks for the Fantasy Castle's pig and bunny (0x3fc/0x3fd). Pig.dog and
-// Bunny.cat register their own goals, plans and state when they initialize, and the port
-// does not build those behaviours yet, so CreateHostCharacter stops after the species
-// draw and answers null for them. Set this to true when pigs and bunnies are built.
-export const NATIVE_PIG_BUNNY_HOSTS_LOADABLE=false;
+// The Back Yard asks for the Fantasy Castle's pig and bunny (0x3fc/0x3fd), and the original
+// skips MoveAlpoToHere for those ids, so its host is never put in a scene. Port fix, only with
+// the pigs and bunnies switch on (native-pigs-bunnies.js): that host is moved into the scene
+// like every other host. Off keeps the original invisible host.
 export function createNativeHostCharacter(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native host character requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native host character requires synchronous ${n}.`);return r;};
  const nil=x=>x===null||x===0,shell=()=>call('getShlGlobals'),draw=()=>(call('nextRandom')>>2)%100;
@@ -52,7 +50,6 @@ export function createNativeHostCharacter(world){
    if(!accept(draw())||!accept(draw())){h.releaseStackStorage(raw);return null;}
    const mode=shell().field278,dog=mode===1||(mode===2&&draw()<50);
    const [id,file,events,mix]=dog?[dogId,dogLnz,dogBanner,dogMix]:[catId,catLnz,catBanner,catMix];
-   if(!NATIVE_PIG_BUNNY_HOSTS_LOADABLE&&(((id<<16)>>16)===0x3fc||((id<<16)>>16)===0x3fd)){world.nativePigBunnyHostSkipped=(world.nativePigBunnyHostSkipped|0)+1;h.releaseStackStorage(raw);return null;}
    copyNativeLoadInfoBytes(info,breedLoadInfo(id),0x430);put(lnz,text(lnz)+file);put(banner,text(banner)+events);
    info.field0=call('mapNativeLoadInfoId',3000); //GetNewSessionID(3000)
    if(world.initializeNativeSavedGuid46cfa0===undefined)createNativeSavedGuid(world).initialize(h.bytes(raw,0x320,16));else call('initializeNativeSavedGuid46cfa0',h.bytes(raw,0x320,16));
@@ -66,7 +63,7 @@ export function createNativeHostCharacter(world){
     s.flag3e0c=0;s.flag32a0=0;s.field39a8|=0x200;s.flag490f=1;
     const fudgers=createNativeFudgerControls(pet,world);s.flage4c=1;fudgers.setFudgerNow(0xe18,0);s.flagf04=1;fudgers.setFudgerNow(0xed0,0);
     biorhythm.traitVirtual(trait(),trait().field0,0x10,100);
-    if(((dogId<<16)>>16)!==0x3fc&&((catId<<16)>>16)!==0x3fd)createNativeSceneMembership(world).addToCurrent(world.global66a810,pet,-1); //Oberon::MoveAlpoToHere
+    if((((dogId<<16)>>16)!==0x3fc&&((catId<<16)>>16)!==0x3fd)||world.nativePigsBunnies===true)createNativeSceneMembership(world).addToCurrent(world.global66a810,pet,-1); //Oberon::MoveAlpoToHere
     createNativePetRestoredAdmission(world).invoke(pet,s.field0,0x91c); //SwitchToNewEnvironment
     if(!nil(s.field3d50)&&!(s.field3d50.flag20&255))s.field3d50.flag20=1;
     // The arrival banner: a random loaded event (idiv by the +3654 count) copied into s_BEvent 647d28.

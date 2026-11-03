@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';import {spawnSync} from 'node:child_process';import {fileURLToPath,pathToFileURL} from 'node:url';
-import {createBrowserVoiceMatcher} from '../web/browser-voice-matcher.js';
+import {gunzipSync} from 'node:zlib';
+import {createBrowserVoiceMatcher,parseVoiceDictionary} from '../web/browser-voice-matcher.js';
 import {voskWordSymbols,createVoskLexicon,voskNameSpellings,voskGrammar} from '../web/browser-voice-vosk.js';
 import {buildNativeVoiceDictionary,nativeVoiceVocabularySummary} from '../web/native-voice-vocabulary.js';
 // The closed-vocabulary engine: grammar building without the model, then the
@@ -33,6 +34,15 @@ test('names the model knows are kept; others are spelled with the nearest model 
  assert.deepEqual(names.map(n=>n.soundsLike),[['pounce er'],['scrappy']]);
  assert.deepEqual(createBrowserVoiceMatcher({words:[{id:43,text:'sit'}],names}).match('pounce er sit').ids,[1000,43]);
 });
+test('with the CMU dictionary, model words and names are compared by their dictionary sounds',()=>{
+ const dictionary=parseVoiceDictionary('0bug BUG\n0noodle Nud@L\n0nude Nud\n0sit SIT\n');
+ const lexicon=createVoskLexicon(['<eps>','sit','noodle','nude','bug','x'],dictionary);
+ assert.equal(lexicon.soundsOf('noodle'),'Nud@L');assert.equal(lexicon.soundsOf('noodlebug'),'Nud@LBUG');
+ assert.deepEqual(voskNameSpellings('Noodlebug',lexicon),['noodle bug']);
+});
+// The installed dictionary table (python -m tools.fetch_voice_engine), as the recognizer worker loads it.
+const dictionaryPath=`${root}/assets/voice/dictionary/cmudict-sounds.txt.gz`;
+const installedDictionary=()=>existsSync(dictionaryPath)?parseVoiceDictionary(gunzipSync(readFileSync(dictionaryPath)).toString()):null;
 function wav(name){const b=readFileSync(`${fixtures}/${name}`);assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.readUInt32LE(24),16000);const n=b.readUInt32LE(40)/2,out=new Float32Array(n);for(let i=0;i<n;i++)out[i]=b.readInt16LE(44+i*2)/32768;return out;}
 async function worklet(){
  let Processor=null;globalThis.sampleRate=16000;globalThis.AudioWorkletProcessor=class{constructor(){this.port={postMessage:m=>this.sent.push(m),onmessage:null};this.sent=[];}};globalThis.registerProcessor=(_name,cls)=>{Processor=cls;};
@@ -51,9 +61,9 @@ test('fixtures: segmentation, Vosk grammar decoding and matching to Petz 4 conce
  globalThis.self??=globalThis;globalThis.location??={href:pathToFileURL(`${vosk}/engine/`).href};
  const {default:LoadVosk}=await import(pathToFileURL(`${vosk}/engine/vosk-engine.mjs`).href),engine=await LoadVosk();engine.SetLogLevel(-1);
  const {VOSK_FILES}=JSON.parse(spawnSync(`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`,['-c','import json;from petz.voice_engine import VOSK_MODEL_FILES;print(json.dumps({"VOSK_FILES":list(VOSK_MODEL_FILES)}))'],{cwd:root,encoding:'utf8'}).stdout);
- let lexicon=null;
- for(const name of VOSK_FILES){const bytes=new Uint8Array(readFileSync(`${model}/${name}`)),path='/model/'+name;engine.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));engine.FS.writeFile(path,bytes);if(name==='graph/Gr.fst')lexicon=createVoskLexicon(voskWordSymbols(bytes));}
- const built=voskGrammar({words:words.words,names:[{id:1000,text:'Pouncer'},{id:1001,text:'Jeep'}]},lexicon),matcher=createBrowserVoiceMatcher({words:words.words,names:built.names});
+ let lexicon=null;const dictionary=installedDictionary();
+ for(const name of VOSK_FILES){const bytes=new Uint8Array(readFileSync(`${model}/${name}`)),path='/model/'+name;engine.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));engine.FS.writeFile(path,bytes);if(name==='graph/Gr.fst')lexicon=createVoskLexicon(voskWordSymbols(bytes),dictionary);}
+ const built=voskGrammar({words:words.words,names:[{id:1000,text:'Pouncer'},{id:1001,text:'Jeep'}]},lexicon),matcher=createBrowserVoiceMatcher({words:words.words,names:built.names,dictionary});
  const recognizer=new engine.Recognizer(new engine.Model('/model'),16000,built.grammar);recognizer.SetWords(true);
  const buffer=engine._malloc(16000*4*5),capture=await worklet(),results={};
  const decode=audio=>{engine.HEAPF32.set(audio.map(x=>x*32768),buffer/4);recognizer.AcceptWaveform(buffer,audio.length);return (JSON.parse(recognizer.FinalResult()).result??[]).map(w=>w.word!=='[unk]'&&w.conf>=0.7?w.word:null);};
@@ -68,6 +78,6 @@ test('fixtures: segmentation, Vosk grammar decoding and matching to Petz 4 conce
  assert.deepEqual(capture(wav('silence.wav')),[],'silence makes no segment');
  const noise=capture(wav('noise.wav')).map(decode);results['noise.wav']={heard:noise.map(h=>h.map(w=>w??'…').join(' '))};
  assert.ok(noise.every(h=>h.every(w=>w===null)),'steady noise gives no command');
- context.diagnostic(JSON.stringify(results));
+ context.diagnostic(JSON.stringify({dictionary:dictionary?.size??0,...results}));
  engine._free(buffer);recognizer.delete();
 });

@@ -77,6 +77,36 @@ MEDIA = r"""R=>{const{world,heap}=R.owners,a=world.global66a820,i32=(p,o)=>{cons
 ICON = r"""R=>{const{world,heap}=R.owners,a=world.global66a820,i32=(p,o)=>{const x=heap.bytes(p);return new DataView(x.buffer,x.byteOffset,x.length).getInt32(o,true);},n=heap.readPointer(a,0xd40),f=heap.readPointer(a,0xd3c);
  return{page:a.fielddd4,name:n?String.fromCharCode(...heap.bytes(n).subarray(0,heap.bytes(n).indexOf(0))):null,preview:f?[i32(f,0xc),i32(f,0x120),i32(f,0x11c)]:null,stack:heap.stackDiagnostics()};}"""
 MOUSE = r"""R=>{const{world:w,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect();return{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight,x:sh.field2f8,y:sh.field2fc,popup:sh.flag554};}"""
+# The Editor's Browse (GetOpenFileNameA with its hook 100170c0 and template 250): the dialog platform's Explorer Open
+# window on C:\Uploads, with the hook's child dialog 250 inside. Add Files... asks the page file picker; the chosen
+# files join C:\Uploads and are chosen in the file list, the file name edit 0x480 shows them and the hook is notified.
+# after() is read while the window is still open (the hook's preview); Open then answers Browse.
+PREVIEW = r"""()=>{const d=document.querySelector('[data-native-dialog-id="250"]');if(!d)return null;const c=d.querySelector('canvas'),s=d.querySelector('[data-native-control-id="1375"]'),t=id=>d.querySelector(`[data-native-control-id="${id}"]`)?.textContent??null;
+ const x=s.offsetLeft+3,y=s.offsetTop+3,w=s.offsetWidth-6,h=s.offsetHeight-6,p=c.getContext('2d').getImageData(x,y,w,h).data;let n=0;for(let i=3;i<p.length;i+=4)if(p[i])n++;
+ return{painted:n,width:t(8270),height:t(8269),checked:d.querySelector('[data-native-control-id="1231"]').getAttribute('aria-checked'),hint:t(31882)};}"""
+
+
+def explorer_choose(page, poll, paths, after=None):
+    poll("()=>document.querySelector('[data-native-explorer-open=true]')!==null")
+    win = page.locator('[data-native-explorer-open="true"]')
+    info = {'title': win.locator('.nd-caption').first.inner_text(), 'hook': win.locator('[data-native-dialog-id="250"]').count()}
+    win.locator('[data-native-control-id="32512"]').click()
+    poll("()=>document.querySelector('[data-native-open-file=true]')!==null")
+    picker = page.locator('[data-native-open-file="true"]')
+    info['picker'] = {'title': picker.locator('h2').inner_text(), 'multiple': picker.locator('input[type=file]').evaluate('e=>e.multiple'), 'accept': picker.locator('input[type=file]').get_attribute('accept')}
+    picker.locator('input[type=file]').set_input_files([str(p) for p in paths])
+    poll("()=>!document.querySelector('[data-native-open-file=true] button').disabled")
+    picker.get_by_role('button', name='Open').click()
+    poll("()=>document.querySelector('[data-native-open-file=true]')===null")
+    poll("()=>document.querySelector('[data-native-explorer-open=true] [data-native-control-id=\"1152\"]').value!==''")
+    info['edit'] = win.locator('[data-native-control-id="1152"]').input_value()
+    if after:
+        info['after'] = after()
+    win.locator('[data-native-control-id="1"]').click()
+    poll("()=>document.querySelector('[data-native-explorer-open=true]')===null")
+    return info
+
+
 FILE = r"""(R,C,G,name)=>{const{world}=R.owners,path='C:\\Petz\\Resource\\Area\\'+name+'.env',z=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),input=world.constructNativePetSaveFileInput(z(path),0xa1,world.getNativePetSaveFileOpenProtection(),1);
  if(input.fileDescriptor===-1){world.destroyNativePetSaveFileInput(input);return null;}const bytes=Array.from(input.copyOriginal());world.closeNativePetSaveFileInput(input);world.destroyNativePetSaveFileInput(input);return bytes;}"""
 
@@ -118,22 +148,33 @@ def run(browser, origin, runtime, files):
                 n = native(page, MOUSE); offset.update(dx=n['x'] - 100, dy=n['y'] - 100)
             page.mouse.move(m['left'] + (x - offset['dx']) * m['sx'], m['top'] + (y - offset['dy']) * m['sy'], steps=steps); wait(3)
 
-        def choose(paths):
-            poll("()=>document.querySelector('[data-native-open-file=true]')!==null")
-            picker = page.locator('[data-native-open-file="true"]')
-            out.setdefault('pickers', []).append({'title': picker.locator('h2').inner_text(), 'multiple': picker.locator('input[type=file]').evaluate('e=>e.multiple'), 'accept': picker.locator('input[type=file]').get_attribute('accept')})
-            picker.locator('input[type=file]').set_input_files([str(p) for p in paths])
-            picker.get_by_role('button', name='Open').wait_for(state='visible')
-            poll("()=>!document.querySelector('[data-native-open-file=true] button').disabled")
-            picker.get_by_role('button', name='Open').click()
-            poll("()=>document.querySelector('[data-native-open-file=true]')===null"); wait(6)
+        def choose(paths, after=None):
+            info = explorer_choose(page, poll, paths, after); wait(6)
+            out.setdefault('explorers', []).append(info); out.setdefault('pickers', []).append({**info['picker'], 'title': info['title']})
+            return info
+
+        def preview_toggle():
+            # The hook's preview of the chosen file; its checkbox 0x4cf clears it and, checked again, shows it again.
+            hook = page.locator('[data-native-dialog-id="250"] [data-native-control-id="1231"]')
+            # The WM_PAINT follows the invalidation once the queue is empty, and the worker runtime presents it later still.
+            painted = lambda on: page.wait_for_function(f"()=>(({PREVIEW})()?.painted>0)==={'true' if on else 'false'}", timeout=30000)
+            painted(True); shown = page.evaluate(PREVIEW); hook.click(); wait(4); painted(False); cleared = page.evaluate(PREVIEW)
+            hook.click(); wait(4); painted(True)
+            return {'shown': shown, 'cleared': cleared, 'again': page.evaluate(PREVIEW)}
 
         start(page, poll, runtime, origin)
         travel(page, poll, tick, 'global66aacc', 0x3c90, 'Editor'); d = dialog(252)
         # Page 1: Browse sets the backdrop name and rebuilds the backdrop.
         menu(d, 'Goto', 'Import Bitmap'); d = dialog(253); wait(3)
-        d.locator('[data-native-control-id="1221"]').click(); choose([files['backdrop']])
+        d.locator('[data-native-control-id="1221"]').click(); pick = choose([files['backdrop']], preview_toggle)
         out['backdrop'] = media()
+        # The Explorer window held the hook's dialog 250; the edit showed the name as Windows writes it, and the preview
+        # (10014500) showed the 64x48 bitmap with its size, was cleared by the checkbox and shown again.
+        assert pick['hook'] == 1 and pick['edit'] == 'backdrop.bmp' and pick['picker']['title'] == 'Add Files', out
+        pv = pick['after']
+        assert pv['shown']['painted'] > 0 and (pv['shown']['width'], pv['shown']['height'], pv['shown']['checked']) == ('64 pixels', '48 pixels', 'true'), out
+        assert pv['cleared']['painted'] == 0 and (pv['cleared']['width'], pv['cleared']['height'], pv['cleared']['checked']) == ('', '', 'false'), out
+        assert pv['again']['painted'] > 0 and pv['again']['width'] == '64 pixels', out
         assert out['backdrop']['backdrop'] == 'C:\\Uploads\\backdrop.bmp' and out['backdrop']['backdropSurface'], out
         assert out['pickers'][0] == {'title': 'Select a picture', 'multiple': False, 'accept': '.bmp'}, out
         out['pathText'] = d.locator('[data-native-control-id="1374"]').evaluate("e=>e.querySelector('input,textarea')?.value??e.value??e.textContent")
@@ -152,7 +193,8 @@ def run(browser, origin, runtime, files):
         to(cx, cy); page.mouse.down(button='right'); wait(3); page.mouse.up(button='right')
         poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
         page.locator('[data-native-track-popup="true"] button', has_text='Load Bitmap...').first.click()
-        choose([files['a'], files['b']])
+        pick = choose([files['a'], files['b']])
+        assert pick['edit'] == '"frame-a.bmp" "frame-b.bmp"', out  # several files: quoted, in the list's order
         out['loaded'] = m = media(); bmp = m['objects'][0]['bmp']
         assert out['pickers'][1]['multiple'] is False and out['pickers'][2]['multiple'] is True, out
         assert bmp and bmp['names'] == ['C:\\Uploads\\frame-a.bmp', 'C:\\Uploads\\frame-b.bmp'] and bmp['table'] == 0x1ff98, out
@@ -235,6 +277,15 @@ def run(browser, origin, runtime, files):
         wait(40); out['stepped'] = media()
         page.screenshot(path=str(OUT / f'browser-editor-media-custom-{runtime}.png'))
         assert out['stepped']['stack'] == {'frames': 0, 'bytes': 0} and not errors, errors
+        # The uploads are kept in this browser: after the reload the Editor reopens the playscene (flag 1, the files
+        # by name) and finds the uploaded backdrop and both bitmaps in C:\Uploads again (another reload, from the start).
+        page.close(); page, errors, poll = session(context); start(page, poll, runtime, origin); offset.clear()
+        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Editor'); d = dialog(252)
+        d.locator('[data-native-control-id="1379"]').select_option(label=NAME); wait(4); d = dialog(252)
+        menu(d, 'Goto', 'Define Interactions'); d = dialog(267); wait(6)
+        out['reloadedEditor'] = r = media(); rb = r['objects'][0]['bmp']
+        assert r['backdrop'] == 'C:\\Uploads\\backdrop.bmp' and r['backdropSurface'] and rb and [(f['kind'], f['width'], f['height']) for f in rb['films']] == [(2, 40, 30), (2, 36, 24)], out
+        assert r['stack'] == {'frames': 0, 'bytes': 0} and not errors, errors
         print(json.dumps({'stage': 'editor-media-accepted', 'result': out}), flush=True)
         return out
     finally:

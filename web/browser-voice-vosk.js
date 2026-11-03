@@ -7,7 +7,7 @@
 // those words. The project-owned matcher then maps the words to ids as for
 // the transcribing engine. Runs inside the recognizer worker; the model lives
 // in the engine's in-memory file system and nothing is stored.
-import {normalizeVoiceText,voicePhonemes,voiceSoundDistance} from './browser-voice-matcher.js';
+import {normalizeVoiceText,voiceWordSounds,voiceSoundDistance} from './browser-voice-matcher.js';
 // Words said to pets along with commands ("good boy"), so they are not forced
 // onto a game word. Everyday filler words were tried and left out: on the
 // test recordings they took the place of near game words ("said" for "sit")
@@ -24,12 +24,13 @@ export function voskWordSymbols(bytes){
  if(flags&1)table();if(!(flags&2))throw TypeError('The graph has no word symbols.');
  return table();
 }
-// The model's words, with their sounds grouped by length on first use.
-export function createVoskLexicon(symbols){
- const words=new Set(symbols);let byLength=null;
- return Object.freeze({has:w=>words.has(w),get size(){return words.size;},
+// The model's words, with their sounds (from the CMU dictionary Map when given,
+// otherwise the letter-to-sound rules) grouped by length on first use.
+export function createVoskLexicon(symbols,dictionary=null){
+ const words=new Set(symbols),soundsOf=w=>voiceWordSounds(w,dictionary);let byLength=null;
+ return Object.freeze({has:w=>words.has(w),soundsOf,get size(){return words.size;},
   sounds(length){
-   if(!byLength){byLength=new Map();for(const w of words)if(/^[a-z]*[aeiouy][a-z]*$/.test(w)&&(w.length>1||w==='a'||w==='i')){const s=voicePhonemes(w);if(!byLength.has(s.length))byLength.set(s.length,[]);byLength.get(s.length).push([w,s]);}}
+   if(!byLength){byLength=new Map();for(const w of words)if(/^[a-z]*[aeiouy][a-z]*$/.test(w)&&(w.length>1||w==='a'||w==='i')){const s=soundsOf(w);if(!byLength.has(s.length))byLength.set(s.length,[]);byLength.get(s.length).push([w,s]);}}
    return byLength.get(length)??[];
   }});
 }
@@ -44,7 +45,7 @@ export function voskNameSpellings(name,lexicon,{limit=0.7}={}){
   const found=best===null?null:{text:best,cost};cache.set(part,found);return found;
  };
  const spell=word=>{
-  if(lexicon.has(word))return word;const target=voicePhonemes(word);if(!target)return null;
+  if(lexicon.has(word))return word;const target=lexicon.soundsOf(word);if(!target)return null;
   const candidates=[nearest(target)];
   for(let k=2;k<=target.length-1;k++){const a=nearest(target.slice(0,k)),b=a&&nearest(target.slice(k));if(a&&b)candidates.push({text:a.text+' '+b.text,cost:a.cost+b.cost+0.25});}
   const best=candidates.filter(Boolean).sort((a,b)=>a.cost-b.cost||(a.text<b.text?-1:1))[0];

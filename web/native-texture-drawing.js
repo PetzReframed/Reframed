@@ -1,5 +1,5 @@
 import {isNativeEditorDrawPortTable} from './native-editor-area-construction.js';
-import {nativeRuntimeMemoryFor,nativeRuntimeByteDataView} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeByteDataView,nativeRuntimePointerWordsAreDirect} from './native-runtime-memory.js';
 import { createNativeTextureImages, copyNativeTextureBytes, NATIVE_TEXTURE_VTABLE } from "./native-texture-images.js";
 import { createNativeTextureDibDrawing } from "./native-texture-dib-drawing.js";
 import { createNativeTextureSprite } from "./native-texture-sprite.js";
@@ -60,9 +60,43 @@ export function createNativeTextureDrawing(world) {
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);
     return result;
   };
-  function rectangle(surface, output) {
+  // The surface services below take call()'s steps for their own name, with
+  // no argument arrays: port() is its XDrawPort test and DataView (null when
+  // call() would ask world), serve() its world call. A memo (draw's geometry,
+  // blitIndexed, one sprite frame blit) keeps the table and DataView that port
+  // resolved for a surface while only reads have run since: each resolution
+  // would return them again. serve() and the texture lock clear it, as world
+  // code may run there; null resolves on every call.
+  const fresh = () => ({ held: false, surface: null, table: null, data: null, pure: true });
+  function port(memo, name, surface) {
+    let table;
+    if (memo !== null && memo.held && memo.surface === surface) table = memo.table;
+    else {
+      const memory = nativeRuntimeMemoryFor(surface);
+      table = memory ? memory.readPointer(surface, 0) : surface?.field0;
+      // Held only for a heap whose byte and pointer methods are its own.
+      if (memo !== null) { memo.held = memory !== null && nativeRuntimePointerWordsAreDirect(memory); memo.surface = surface; memo.table = table; memo.data = null; }
+    }
+    if (world?.[name] !== undefined || !(table?.address === 0x5aa34c || isNativeEditorDrawPortTable(table))) return null;
+    if (memo !== null && memo.data !== null) return memo.data;
+    const d = nativeRuntimeByteDataView(surface); if (!d) fail('shared XDrawPort');
+    if (memo !== null) memo.data = d;
+    return d;
+  }
+  // serve(memo, name, surface[, output]): call() with the same arguments.
+  function serve(memo, name, surface, output) {
+    if (memo !== null) { memo.held = false; memo.pure = false; }
+    if (typeof world?.[name] !== "function") fail(name);
+    const result = arguments.length === 3 ? world[name].call(world, surface) : world[name].call(world, surface, output);
+    if (result && typeof result.then === "function") fail(`synchronous ${name}`);
+    return result;
+  }
+  function rectangleIn(memo, surface, output) {
     if (world?.getNativeTextureRectangle !== undefined || record(surface).field0 !== NATIVE_TEXTURE_VTABLE) {
-      return record(call("getNativeTextureRectangle", surface, output));
+      const d = port(memo, "getNativeTextureRectangle", surface);
+      if (d === null) return record(serve(memo, "getNativeTextureRectangle", surface, output));
+      output.field0 = 0; output.field4 = 0; output.field8 = d.getInt32(20, true); output.fieldc = d.getInt32(24, true);
+      return record(output);
     }
     const prefix = surface.field4;
     if (!(prefix instanceof Uint8Array) || prefix.length < 16) fail("texture rectangle bytes");
@@ -70,37 +104,65 @@ export function createNativeTextureDrawing(world) {
     for (let i = 0; i < 4; i++) output[areaFields[i]] = view.getInt32(i * 4, true);
     return output;
   }
-  function origin(surface, output) {
+  function originIn(memo, surface, output) {
     if (world?.getNativeTextureOrigin !== undefined || record(surface).field0 !== NATIVE_TEXTURE_VTABLE) {
-      return record(call("getNativeTextureOrigin", surface, output));
+      const d = port(memo, "getNativeTextureOrigin", surface);
+      if (d === null) return record(serve(memo, "getNativeTextureOrigin", surface, output));
+      output.field0 = d.getInt32(12, true); output.field4 = d.getInt32(16, true);
+      return record(output);
     }
     output.field0 = 0; output.field4 = 0;
     return output;
   }
-  function stride(surface) {
-    return world?.getNativeTextureStride === undefined && record(surface).field0 === NATIVE_TEXTURE_VTABLE
-      ? signed(surface.field14) : signed(call("getNativeTextureStride", surface));
+  function strideIn(memo, surface) {
+    if (world?.getNativeTextureStride === undefined && record(surface).field0 === NATIVE_TEXTURE_VTABLE) return signed(surface.field14);
+    const d = port(memo, "getNativeTextureStride", surface);
+    return signed(d === null ? serve(memo, "getNativeTextureStride", surface) : d.getInt32(28, true));
   }
-  function lock(surface) {
-    return pointer(world?.lockNativeTexturePixels === undefined && record(surface).field0 === NATIVE_TEXTURE_VTABLE
-      ? createNativeTextureImages(world).lockPixels(surface) : call("lockNativeTexturePixels", surface));
+  function lockIn(memo, surface) {
+    if (world?.lockNativeTexturePixels === undefined && record(surface).field0 === NATIVE_TEXTURE_VTABLE) {
+      if (memo !== null) memo.held = false;
+      return pointer(createNativeTextureImages(world).lockPixels(surface));
+    }
+    const d = port(memo, "lockNativeTexturePixels", surface);
+    return pointer(d === null ? serve(memo, "lockNativeTexturePixels", surface) : nativeRuntimeMemoryFor(surface).readPointer(surface, 0x94));
   }
+  function bitDepthIn(memo, surface) {
+    if (world?.getNativeTextureBitDepth === undefined && record(surface).field0 === NATIVE_TEXTURE_VTABLE) return 8;
+    const d = port(memo, "getNativeTextureBitDepth", surface);
+    return signed(d === null ? serve(memo, "getNativeTextureBitDepth", surface) : d.getInt32(8, true));
+  }
+  function rectangle(surface, output) { return rectangleIn(null, surface, output); }
+  function origin(surface, output) { return originIn(null, surface, output); }
+  function stride(surface) { return strideIn(null, surface); }
+  function lock(surface) { return lockIn(null, surface); }
   function unlock(surface) {
-    return world?.unlockNativeTexturePixels === undefined && record(surface).field0 === NATIVE_TEXTURE_VTABLE
-      ? createNativeTextureImages(world).unlockPixels(surface) : call("unlockNativeTexturePixels", surface);
+    if (world?.unlockNativeTexturePixels === undefined && record(surface).field0 === NATIVE_TEXTURE_VTABLE) return createNativeTextureImages(world).unlockPixels(surface);
+    return port(null, "unlockNativeTexturePixels", surface) === null ? serve(null, "unlockNativeTexturePixels", surface) : undefined;
   }
-  function bitDepth(surface) {
-    return world?.getNativeTextureBitDepth === undefined && record(surface).field0 === NATIVE_TEXTURE_VTABLE
-      ? 8 : signed(call("getNativeTextureBitDepth", surface));
-  }
+  function bitDepth(surface) { return bitDepthIn(null, surface); }
   const { blitDib, getPalette: palette } = createNativeTextureDibDrawing(world, { rectangle, origin, stride, lock, bitDepth });
-  const sprites = createNativeTextureSprite(world);
-  function blitIndexed(dib, surface, area, sourcePoint) {
+  // The views of one sprite frame blit (43a970, native-texture-sprite-pixels.js).
+  // From its lock to its depth read the blit makes no call but these (it reads
+  // the sprite, its descriptor, area and sourcePoint), so they share one memo;
+  // its palette (the run kernel's only call) and unlock end it.
+  function held() {
+    const memo = fresh();
+    return {
+      lock: surface => lockIn(memo, surface), stride: surface => strideIn(memo, surface),
+      origin: (surface, output) => originIn(memo, surface, output), rectangle: (surface, output) => rectangleIn(memo, surface, output),
+      bitDepth: surface => bitDepthIn(memo, surface),
+      palette: () => { memo.held = false; return palette(); },
+      unlock: surface => { memo.held = false; return unlock(surface); },
+    };
+  }
+  const sprites = createNativeTextureSprite(world, { held });
+  function blitIndexedIn(memo, dib, surface, area, sourcePoint) {
     record(dib);
     if (byte(dib.field20) === 0 || signed(dib.field8) !== 8) return false;
-    const offset = origin(surface, {});
+    const offset = originIn(memo, surface, {});
     let x = add(offset.field0, record(area).field0);
-    const bounds = rectangle(surface, {}), position = origin(surface, {});
+    const bounds = rectangleIn(memo, surface, {}), position = originIn(memo, surface, {});
     let y = sub(sub(sub(bounds.fieldc, bounds.field4), position.field4), area.field4);
     y = sub(y, 1);
     if (!nil(pointer(sourcePoint))) {
@@ -108,7 +170,7 @@ export function createNativeTextureDrawing(world) {
       y = add(y, sourcePoint.field4);
     }
     const copiedWidth = signed(dib.field4) >>> 0, source = pointer(dib.fieldc);
-    const destination = lock(surface), destinationStride = stride(surface);
+    const destination = lockIn(memo, surface), destinationStride = strideIn(memo, surface);
     let destinationOffset = add(Math.imul(destinationStride, y), x), sourceOffset = 0;
     const rows = Math.min(signed(dib.field0) >>> 0, sub(area.fieldc, area.field4) >>> 0);
     for (let row = 0; row < rows; row++) {
@@ -119,15 +181,17 @@ export function createNativeTextureDrawing(world) {
     }
     return true;
   }
+  function blitIndexed(dib, surface, area, sourcePoint) { return blitIndexedIn(fresh(), dib, surface, area, sourcePoint); }
   function draw(bitmap, frame, surface, requested, clip, color) {
     record(bitmap);
     const initialKind = signed(bitmap.fieldc);
     if (initialKind !== 2 && (initialKind !== 1 || world?.drawNativeBitmap !== undefined)) {
       return call("drawNativeBitmap", bitmap, frame, surface, requested, clip, color);
     }
-    let width, height;
+    let width, height, shared, chosen;
     if (initialKind === 1) {
-      const bounds = sprites.rectangle(bitmap.field148, {}, frame);
+      const bounds = {};
+      shared = bitmap.field148; chosen = sprites.bounds(shared, bounds, frame);
       width = sub(bounds.field8, bounds.field0); height = sub(bounds.fieldc, bounds.field4);
     } else {
       const dib = record(bitmap.field11c);
@@ -151,27 +215,28 @@ export function createNativeTextureDrawing(world) {
       }
       if (area.field0 >= area.field8 || area.field4 >= area.fieldc) return;
     }
-    const pointOut = {}, boundsOut = {};
-    if (add(origin(surface, pointOut).field0, area.field0) < 0) {
-      const position = origin(surface, pointOut);
+    // From here to the blit only the surface services and these reads run.
+    const memo = fresh(), pointOut = {}, boundsOut = {};
+    if (add(originIn(memo, surface, pointOut).field0, area.field0) < 0) {
+      const position = originIn(memo, surface, pointOut);
       sourcePoint.field0 = sub(sourcePoint.field0, add(position.field0, area.field0));
-      area.field0 = (-signed(origin(surface, pointOut).field0)) | 0;
+      area.field0 = (-signed(originIn(memo, surface, pointOut).field0)) | 0;
     }
-    if (add(origin(surface, pointOut).field4, area.field4) < 0) {
-      const position = origin(surface, pointOut);
+    if (add(originIn(memo, surface, pointOut).field4, area.field4) < 0) {
+      const position = originIn(memo, surface, pointOut);
       sourcePoint.field4 = sub(sourcePoint.field4, add(position.field4, area.field4));
-      area.field4 = (-signed(origin(surface, pointOut).field4)) | 0;
+      area.field4 = (-signed(originIn(memo, surface, pointOut).field4)) | 0;
     }
-    let bounds = rectangle(surface, boundsOut), extent = sub(bounds.field8, bounds.field0);
-    if (add(origin(surface, pointOut).field0, area.field8) > extent) {
-      bounds = rectangle(surface, boundsOut);
-      const position = origin(surface, pointOut);
+    let bounds = rectangleIn(memo, surface, boundsOut), extent = sub(bounds.field8, bounds.field0);
+    if (add(originIn(memo, surface, pointOut).field0, area.field8) > extent) {
+      bounds = rectangleIn(memo, surface, boundsOut);
+      const position = originIn(memo, surface, pointOut);
       area.field8 = sub(sub(bounds.field8, bounds.field0), position.field0);
     }
-    bounds = rectangle(surface, boundsOut); extent = sub(bounds.fieldc, bounds.field4);
-    if (add(origin(surface, pointOut).field4, area.fieldc) > extent) {
-      bounds = rectangle(surface, boundsOut);
-      const position = origin(surface, pointOut);
+    bounds = rectangleIn(memo, surface, boundsOut); extent = sub(bounds.fieldc, bounds.field4);
+    if (add(originIn(memo, surface, pointOut).field4, area.fieldc) > extent) {
+      bounds = rectangleIn(memo, surface, boundsOut);
+      const position = originIn(memo, surface, pointOut);
       area.fieldc = sub(sub(bounds.fieldc, bounds.field4), position.field4);
     }
     if (area.field0 >= area.field8 || area.field4 >= area.fieldc ||
@@ -179,13 +244,14 @@ export function createNativeTextureDrawing(world) {
         sourcePoint.field4 < 0 || sourcePoint.field4 >= height) return;
     const kind = signed(bitmap.fieldc);
     if (kind === 2) {
-      if (signed(bitmap.field11c.field8) === 8) blitIndexed(bitmap.field11c, surface, area, sourcePoint);
+      if (signed(bitmap.field11c.field8) === 8) blitIndexedIn(memo, bitmap.field11c, surface, area, sourcePoint);
       else if (world?.blitNativeBitmapDib !== undefined) call("blitNativeBitmapDib", bitmap.field11c, surface, area, sourcePoint);
       else blitDib(bitmap.field11c, surface, area, sourcePoint);
     } else if (kind === 1) {
       if (world?.drawNativeBitmapSpriteClipped !== undefined) {
         call("drawNativeBitmapSpriteClipped", bitmap, frame, surface, area, sourcePoint);
-      } else sprites.drawClipped(bitmap, frame, surface, area, sourcePoint);
+      } else if (memo.pure && initialKind === 1) sprites.drawClipped(bitmap, frame, surface, area, sourcePoint, shared, chosen);
+      else sprites.drawClipped(bitmap, frame, surface, area, sourcePoint);
     }
   }
   return { draw, blitIndexed, blitDib, rectangle, origin, stride, bitDepth, lock, unlock, palette };

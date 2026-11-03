@@ -137,7 +137,8 @@ test('imported cat/dog, Bunny and Poodle packets preserve original entries, abse
         const lease=provider.hostServices.loadResource(provider.modules[0],grey);
         assert.equal(hash(provider.hostServices.lockResource(lease)),'d0c23018f327a669dfe6c98b57eb741d0b3f3a825e7c71a53f5f43b8a1fec41b');provider.hostServices.freeResource(lease);
         assert.equal(provider.hostServices.findResource(provider.modules[0],69,6).size,94);
-        assert.equal(provider.hostServices.findResource(provider.modules[0],1050,2).size,1424);
+        // Bitmap 1050 is the port-drawn bunny icon (native-pig-bunny-icons.js), not Petz 4's star.
+        assert.equal(provider.hostServices.findResource(provider.modules[0],1050,2).size,232);
         // Only the exact pinned rows of the unchanged module are accepted.
         for (const change of [p=>{p.restored[0].sha256='0'.repeat(64);},p=>{p.restored.push({...p.restored[0],name:'COTTONWHITE'});},p=>{p.restored[0].size+=1;}]) {
           const copy=structuredClone(payload);change(copy);

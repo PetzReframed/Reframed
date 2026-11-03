@@ -47,26 +47,37 @@ export function createNativePersonalityPreferredTarget(world){
  // count and storage, as 52fe20 does; while every step only reads fields,
  // those are the values read before it, so they are re-read only after a
  // callback.
+ // registryIndex (port bookkeeping, speed pass): the first registry position of
+ // each +188 type (low WORD), from a whole walk that found nothing and in
+ // which every step only read fields, with the count and storage it read.
+ // find keeps it while every step since has only read (no entry was found,
+ // and cast(null) answered without a callback). A walk then reads the same
+ // entries and types, so it finds id first at index's position, or nowhere.
+ let registryIndex=null;
  function registryFind(id){
   // A live base allocation's slots read as readPointer does; other storage,
   // or a slot past its end, takes readPointer and its failure.
   let count,raw,h,slots;
   const load=()=>{classes.clear();count=registryCount();raw=registryRaw();h=nativeRuntimeMemoryFor(raw);slots=h?nativeRuntimePointerSlots(raw):null;if(slots&&slots.memory!==h)slots=null;};
   load();
+  if(registryIndex!==null&&registryIndex.count===count&&registryIndex.raw===raw&&registryIndex.slots===slots){classes.clear();const at=registryIndex.first.get(id);return at===undefined?null:registryAt(at);}
+  registryIndex=null;
+  let whole=true;const first=new Map();
   for(let i=0;i<count;i++){
-   const offset=Math.imul(i,4);
-   if((type188(slots&&i<slots.count?slots.read(offset):h?h.readPointer(raw,offset):raw[i])&65535)===id){classes.clear();return registryAt(i);}
-   if(!pure)load();
+   const offset=Math.imul(i,4),type=type188(slots&&i<slots.count?slots.read(offset):h?h.readPointer(raw,offset):raw[i])&65535;
+   if(type===id){classes.clear();return registryAt(i);}
+   if(!pure){load();whole=false;}else if(whole&&!first.has(type))first.set(type,i);
   }
-  classes.clear();return null;
+  classes.clear();if(whole)registryIndex={count,raw,slots,first};return null;
  }
  function find(personality,kind){
   const heap=nativeRuntimeMemoryFor(personality),bytes=call('getNativePersonalityPreferredTargetStackBytes',56);if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==56)throw Error('Native preferred target requires56-byte shared scratch.');
   const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw);for(const n of[24,28,32,36,44])views.pointers.add(n);const reference=views.record(24,16),attitudes=views.record(40,16),time=views.record(20,4),links=createNativeReferenceLink(world),scoring=createNativePersonalityGoalScoring(world);let retained=false,owned=false,best=null,bestScore=0;
-  const manager=ptr(personality,20).execution.field4b64.field5bb7c;
+  const manager=ptr(personality,20).execution.field4b64.field5bb7c;registryIndex=null;
   try{
    for(let index=0;index<scalar(manager,16);index++){
     const storage=ptr(manager,12),row=nativeRuntimeMemoryFor(storage)?heap.bytes(storage,index*36,36):storage[index],id=scalar(row,32,true);const selected=registryFind(id);
+    if(!nil(selected)||world.castNativePreferredTargetToAlpo!==undefined)registryIndex=null;
     const target=cast(selected);if(nil(target)||low(v(target,0x26c,target))||v(target,0x18c,0)!==kind||v(target,0x18c,2)===5||v(target,0x18c,2)===3)continue;
     constructNativeSpriteReference(reference);retained=true;links.assign(reference,target);time.field0=call('nextUnixTime',null);
     const nullTarget=empty(),live=reference.fieldc;let score=50;

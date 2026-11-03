@@ -69,7 +69,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  rateOverlaySetting.subscribe(syncRateOverlay);
  // Sound Options > Mute when the game is in the background (port setting, off by default; hidden key: never mutes).
  const backgroundMute=createBrowserBackgroundMute({view,doc,storage:view.localStorage,active:()=>!availability.hidden(BROWSER_BACKGROUND_MUTE_CONTROL)});
- let phase='idle',application=null,error=null,audio=null,petStorage=null,playsceneStorage=null,photoStorage=null,storagePromise=null,saving=false,importing=false;
+ let phase='idle',application=null,error=null,audio=null,petStorage=null,playsceneStorage=null,photoStorage=null,uploadStorage=null,storagePromise=null,saving=false,importing=false;
  let optionsPanels=null;
  const picturePicker=createBrowserPicturePicker({container:doc.body,area:workspace}),openFilePicker=createBrowserOpenFilePicker({container:doc.body,area:workspace});
  function requestHelpContent(item){
@@ -159,8 +159,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:view.localStorage,audioContext:backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,voiceFeedback:voiceFeedbackSetting,weatherFast:weatherFastSetting,pigsBunnies:pigsBunniesSetting,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)){await storage();application=await host.createBrowserNativeApplicationWorker({uiConfiguration,...owners});}
-   else{const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:loaderProgress}),storage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()).then(value=>playsceneStorage=value),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()).then(value=>photoStorage=value)]);
-    loaderProgress({stage:'prepare'});await painted();application=await createBrowserNativeApplication({uiConfiguration,payload,petStorage,playsceneStorage,photoStorage,...owners});}
+   else{const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:loaderProgress}),storage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()).then(value=>playsceneStorage=value),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()).then(value=>photoStorage=value),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage()).then(value=>uploadStorage=value)]);
+    loaderProgress({stage:'prepare'});await painted();application=await createBrowserNativeApplication({uiConfiguration,payload,petStorage,playsceneStorage,photoStorage,uploadStorage,...owners});}
    if(phase==='failed')return;phase='initializing';showProgress('Starting native application…',true);if(application.runtime!=='worker')await painted();if(phase==='failed')return;const initialized=await application.initialize();if(phase==='failed')return;if(initialized!==true)throw Error('Application initialization did not succeed.');
    application.start();if(phase==='failed')return;phase='playing';started=true;save.hidden=false;closeButton.hidden=false;status.hidden=true;awaitFirstUpdate();void startVoice().catch(reason=>view.console.error(reason));
   }catch(reason){failed(reason);}
@@ -176,7 +176,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!['playing','stopped'].includes(phase)||saving||importing){if(request){const reason=Error('Native Exit requires an available Application close boundary.');try{request.commands.fail(reason);}catch(error){failed(error);}}return false;}
   const previous=phase;phase='closing';controls();
   try{const closed=await application.close(request);if(!closed){phase=previous;return false;}
-   optionsPanels?.close();voicePanel?.close();voice?.dispose();voiceFeedback?.dispose();phase='closed';petStorage?.close();playsceneStorage?.close();photoStorage?.close();await audio.close();status.hidden=false;status.setAttribute('role','status');status.textContent='Game closed.';return true;
+   optionsPanels?.close();voicePanel?.close();voice?.dispose();voiceFeedback?.dispose();phase='closed';petStorage?.close();playsceneStorage?.close();photoStorage?.close();uploadStorage?.close();await audio.close();status.hidden=false;status.setAttribute('role','status');status.textContent='Game closed.';return true;
   }catch(reason){failed(reason);return false;}
   finally{controls();}
  }
@@ -192,23 +192,24 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // Each transfer opens its own store connections: before Run and after Close
  // game the page holds none. importing also blocks Run, saving and closing.
  async function playerBackup(work){
-  importing=true;controls();let pets=null,playscenes=null,photos=null;
-  try{const [backup,scenes,pictures]=await Promise.all([import('./browser-player-backup.js'),import('./browser-native-playscene-storage.js'),import('./browser-native-photo-storage.js')]);pets=await openBrowserNativePetStorage();playscenes=await scenes.openBrowserNativePlaysceneStorage();photos=await pictures.openBrowserNativePhotoStorage();return await work(backup,{pets,playscenes,photos});}
-  finally{pets?.close();playscenes?.close();photos?.close();importing=false;controls();}
+  importing=true;controls();let pets=null,playscenes=null,photos=null,uploads=null;
+  try{const [backup,scenes,pictures,files]=await Promise.all([import('./browser-player-backup.js'),import('./browser-native-playscene-storage.js'),import('./browser-native-photo-storage.js'),import('./browser-native-upload-storage.js')]);pets=await openBrowserNativePetStorage();playscenes=await scenes.openBrowserNativePlaysceneStorage();photos=await pictures.openBrowserNativePhotoStorage();uploads=await files.openBrowserNativeUploadStorage();return await work(backup,{pets,playscenes,photos,uploads});}
+  finally{pets?.close();playscenes?.close();photos?.close();uploads?.close();importing=false;controls();}
  }
  const count=(n,word)=>`${n} ${word}${n===1?'':'s'}`,report=(text,role='status')=>{status.hidden=false;status.setAttribute('role',role);status.textContent=text;};
+ const items=list=>list.length>1?list.slice(0,-1).join(', ')+' and '+list.at(-1):list[0]; //"1 pet, 1 playscene and 1 photo"
  async function backUpPlayer(){
   if(!availability.allowed('toolbar.back_up')||importing||saving||!BACKUP_PHASES.includes(phase))return false;
   try{return await playerBackup(async(backup,stores)=>{const result=await backup.exportBrowserPlayerBackup(stores);
-   if(!result.pets&&!result.playscenes&&!result.photos){report('There are no saved pets, playscenes or photos to back up.');return false;}
+   if(!result.pets&&!result.playscenes&&!result.photos&&!result.uploads){report('There are no saved pets, playscenes or photos to back up.');return false;}
    const url=view.URL.createObjectURL(result.file),link=doc.createElement('a');link.href=url;link.download=result.file.name;link.click();view.setTimeout(()=>view.URL.revokeObjectURL(url),60000);
-   report(`Backed up ${count(result.pets,'pet')}, ${count(result.playscenes,'playscene')} and ${count(result.photos,'photo')}.${['playing','stopped'].includes(phase)?' Pets are included as last saved.':''} Keep the file outside this browser.`);return true;});}
+   report(`Backed up ${items([count(result.pets,'pet'),count(result.playscenes,'playscene'),count(result.photos,'photo'),...(result.uploads?[count(result.uploads,'uploaded file')]:[])])}.${['playing','stopped'].includes(phase)?' Pets are included as last saved.':''} Keep the file outside this browser.`);return true;});}
   catch(reason){report('The backup could not be made: '+reason.message,'alert');view.console.error(reason);return false;}
  }
  async function restorePlayer(file){
   if(!availability.allowed('toolbar.restore')||importing||saving||!RESTORE_PHASES.includes(phase))return false;
-  try{const result=await playerBackup((backup,stores)=>backup.restoreBrowserPlayerBackup({...stores,file})),kept=result.pets.total-result.pets.imported+result.playscenes.total-result.playscenes.imported+result.photos.total-result.photos.imported;
-   report(`Restored ${count(result.pets.imported,'pet')}, ${count(result.playscenes.imported,'playscene')} and ${count(result.photos.imported,'photo')}.${kept?` ${count(kept,'item')} already stored under the same name ${kept===1?'was':'were'} kept.`:''} ${phase==='idle'?'Run the game to make them available.':'Reload this page to make them available.'}`);return result;}
+  try{const result=await playerBackup((backup,stores)=>backup.restoreBrowserPlayerBackup({...stores,file})),kept=result.pets.total-result.pets.imported+result.playscenes.total-result.playscenes.imported+result.photos.total-result.photos.imported+(result.uploads?result.uploads.total-result.uploads.imported:0);
+   report(`Restored ${items([count(result.pets.imported,'pet'),count(result.playscenes.imported,'playscene'),count(result.photos.imported,'photo'),...(result.uploads?.imported?[count(result.uploads.imported,'uploaded file')]:[])])}.${kept?` ${count(kept,'item')} already stored under the same name ${kept===1?'was':'were'} kept.`:''} ${phase==='idle'?'Run the game to make them available.':'Reload this page to make them available.'}`);return result;}
   catch(reason){report(`This backup could not be restored: ${reason.message} Stored pets, playscenes and photos were not replaced.`,'alert');view.console.error(reason);return false;}
  }
  function requestRestore(){

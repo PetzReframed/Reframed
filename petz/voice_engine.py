@@ -14,6 +14,7 @@ listed here, from assets/voice/, and only when the download completed.
 from __future__ import annotations
 
 import base64
+import gzip
 import hashlib
 import io
 import re
@@ -57,6 +58,8 @@ def voice_engine_file(root: Path, path: str) -> tuple[Path, str] | None:
     """Maps a served /voice/... path to an allow-listed file, or None."""
     if path.startswith("/voice/vosk/"):
         return vosk_engine_file(root, path)
+    if path.startswith("/voice/dictionary/"):
+        return voice_dictionary_file(root, path)
     parts = path.split("/")
     if len(parts) == 4 and parts[:3] == ["", "voice", "engine"] and parts[3] in ENGINE_FILES:
         target = root / "engine" / parts[3]
@@ -204,3 +207,60 @@ def voice_engines(root: Path = VOICE_ROOT) -> dict:
         "vosk": {"available": vosk_engine_available(root), "engine": f"{VOSK_PACKAGE['name']} {VOSK_PACKAGE['version']}",
                  "model": VOSK_MODEL_NAME, "files": list(VOSK_MODEL_FILES)},
         "moonshine": moonshine}}
+
+
+# The CMU Pronouncing Dictionary (checked 2026-11-03): cmudict.dict and its
+# LICENSE (BSD-2-Clause style, Copyright (C) 1993-2015 Carnegie Mellon
+# University) from github.com/cmusphinx/cmudict at the commit below. The fetch
+# turns it into the matcher's compact table (browser-voice-matcher.js,
+# parseVoiceDictionary): words of letters only (apostrophes dropped), first
+# pronunciation, sounds in the matcher's alphabet, stress dropped except that
+# unstressed AH is "@", sorted and front-coded, gzip-compressed.
+DICTIONARY_COMMIT = "74790861f652b15e4ac49015a90074ad62a27690"
+DICTIONARY_FILES = {
+    "cmudict.dict": "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22",
+    "LICENSE": "bd4ce8e44170a5f9f481310ca85c51de3c4f851a65e679b40e603b143bd3542a",
+}
+DICTIONARY_TABLE = "cmudict-sounds.txt.gz"
+DICTIONARY_SOUNDS = {
+    "AA": "A", "AE": "a", "AH": "U", "AO": "O", "AW": "2", "AY": "1", "EH": "E", "ER": "3", "EY": "e", "IH": "I",
+    "IY": "i", "OW": "o", "OY": "4", "UH": "5", "UW": "u", "B": "B", "CH": "C", "D": "D", "DH": "8", "F": "F",
+    "G": "G", "HH": "H", "JH": "J", "K": "K", "L": "L", "M": "M", "N": "N", "NG": "q", "P": "P", "R": "R",
+    "S": "S", "SH": "X", "T": "T", "TH": "0", "V": "V", "W": "W", "Y": "Y", "Z": "Z", "ZH": "7",
+}
+
+
+def voice_dictionary_table(source: bytes) -> bytes:
+    """The compact, gzip-compressed sound table of cmudict.dict."""
+    words: dict[str, str] = {}
+    entries = [line.split("#", 1)[0].split() for line in source.decode("utf-8").splitlines()]
+    # Words spelled without an apostrophe first: "is" is not "i's".
+    for fields in sorted((f for f in entries if len(f) > 1), key=lambda f: "'" in f[0]):
+        word = re.sub(r"\(\d+\)$", "", fields[0]).replace("'", "")
+        if re.fullmatch("[a-z]+", word) and word not in words:
+            words[word] = "".join("@" if p == "AH0" else DICTIONARY_SOUNDS[p.rstrip("012")] for p in fields[1:])
+    lines, previous = [], ""
+    for word in sorted(words):
+        shared = 0
+        while shared < min(9, len(word) - 1, len(previous)) and word[shared] == previous[shared]:
+            shared += 1
+        lines.append(f"{shared}{word[shared:]} {words[word]}")
+        previous = word
+    return gzip.compress(("\n".join(lines) + "\n").encode("ascii"), compresslevel=9, mtime=0)
+
+
+def voice_dictionary_file(root: Path, path: str) -> tuple[Path, str] | None:
+    dictionary = root / "dictionary"
+    if path != "/voice/dictionary/" + DICTIONARY_TABLE or not (dictionary / "LICENSE").is_file():
+        return None
+    target = dictionary / DICTIONARY_TABLE
+    return (target, "application/gzip") if target.is_file() else None
+
+
+def fetch_voice_dictionary(root: Path = VOICE_ROOT, download=_download, log=print) -> None:
+    """Downloads and verifies the pinned dictionary and writes its compact table."""
+    base = f"https://raw.githubusercontent.com/cmusphinx/cmudict/{DICTIONARY_COMMIT}/"
+    files = {name: _verified(download(base + name), digest, name) for name, digest in DICTIONARY_FILES.items()}
+    _write(root / "dictionary" / DICTIONARY_TABLE, voice_dictionary_table(files["cmudict.dict"]))
+    _write(root / "dictionary" / "LICENSE", files["LICENSE"])
+    log(f"cmudict {DICTIONARY_COMMIT[:12]} -> {root / 'dictionary'}")

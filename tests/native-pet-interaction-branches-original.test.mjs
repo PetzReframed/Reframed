@@ -121,6 +121,10 @@ test('StateDropped puts a cat released over a Family Room ledge on that ledge (S
 // through +51c, the cat's 1418 or 329, +4b88 set) and clears the kept row.
 test('a cat sprayed while on a ledge keeps the spray event for State 48 instead of taking the sprayed goal',context=>observePlayerInteraction(context,async owners=>{
  const {world,heap,actor,s,info,step,rect}=owners,c=carrying(owners);
+ // State 48's first completed script draws its fall (20% on this wide ledge). On the 2026-11-01 pin
+ // that draw falls when the cat is grabbed at once (0 to 5 idle updates first) and stays for 6, 8 or 10,
+ // so eight idle updates come first and the cat is still on the ledge with +4b88 clear when sprayed.
+ for(let tick=0;tick<8;tick++)step(`idle${tick}`,{x:100,y:100},{});
  const from=c.grab('grab');const point=c.carry('carry',from,{x:500,y:20});step('drop',point,{});
  assert.equal(actor.stateMachine.field4,49,'StateDropped puts the cat on the ledge');
  const onLedge=c.follow('land',point,60,()=>actor.stateMachine.field4===48);
@@ -159,7 +163,9 @@ test('a cat sprayed while on a ledge keeps the spray event for State 48 instead 
 // floor), so after clinging it falls and lands (0x85).
 test('StateDropped makes a cat thrown toward a view edge cling to the wall',context=>observePlayerInteraction(context,async owners=>{
  const {world,actor,s,step,rect,shell}=owners,c=carrying(owners),relative=()=>createNativePetRelativePoint(world).relativePoint(actor,{},actor);
- const from=c.grab('grab');let point=c.carry('carry',from,{x:320,y:300});
+ // Carried to y 220: on the 2026-11-01 pin the saved test male cat released from y 300 is
+ // not more than half its height above the floor, so it takes no fall action 0x84 (nor 0x85).
+ const from=c.grab('grab');let point=c.carry('carry',from,{x:320,y:220});
  const facing=c.st10.invoke(actor,s.field0,0x374,actor),left=facing>0,edge=left?shell.field2ac.left:shell.field2b4,move=left?-60:60;
  // Line up so that +318 x plus three times the release move lands on the edge.
  const want=edge-3*move;point=c.carry('line',point,{x:point.x+(want-relative().field0),y:point.y});
@@ -184,12 +190,14 @@ test('StateDropped makes a cat thrown toward a view edge cling to the wall',cont
 // adds goal 45 toward the basket at priority 100.
 test('StateDropped drops a cat released over a Wicker Basket into it (State 17)',context=>observePlayerInteraction(context,async owners=>{
  const {world,actor,s,step,rect}=owners,c=carrying(owners),relative=()=>createNativePetRelativePoint(world).relativePoint(actor,{},actor);
+ // The cat is carried 20 pixels inside the raised rectangle: on the 2026-11-01 pin the first
+ // update inside it is 2 pixels from its left edge, and the release leaves the pet's +318 outside.
  const basket=await placeToy(owners,'Wicker Basket',{x:450,y:420});
  assert.equal(nativeFamilyRoomToyKind(basket.execution.field0),'bask','a Wicker Basket is placed in the Family Room');
  for(let tick=0;tick<20;tick++)step(`land${tick}`,{x:100,y:100},{});
- const box=()=>c.st10.invoke(actor,s.field0,0x328,{},basket),inside=()=>{const p=relative(),r=box();return p.field0>=r.field0&&p.field0<r.field8&&p.field4>=r.field4-50&&p.field4<r.fieldc-50;};
+ const box=()=>c.st10.invoke(actor,s.field0,0x328,{},basket),inside=(m=0)=>{const p=relative(),r=box();return p.field0>=r.field0+m&&p.field0<r.field8-m&&p.field4>=r.field4-50+m&&p.field4<r.fieldc-50-m;};
  const from=c.grab('grab');let point=from;
- for(let tick=0;tick<120&&!inside();tick++){const p=relative(),r=box(),want={x:(r.field0+r.field8)>>1,y:((r.field4+r.fieldc)>>1)-50};point=c.carry(`over${tick}`,point,{x:point.x+Math.max(-12,Math.min(12,want.x-p.field0)),y:point.y+Math.max(-12,Math.min(12,want.y-p.field4))});}
+ for(let tick=0;tick<120&&!inside(20);tick++){const p=relative(),r=box(),want={x:(r.field0+r.field8)>>1,y:((r.field4+r.fieldc)>>1)-50};point=c.carry(`over${tick}`,point,{x:point.x+Math.max(-12,Math.min(12,want.x-p.field0)),y:point.y+Math.max(-12,Math.min(12,want.y-p.field4))});}
  assert.ok(inside(),'the cat hangs over the basket');assert.ok(!c.nearDoor());
  step('drop',point,{});
  const entered={state:actor.stateMachine.field4,basket:s.field4b1c===basket,type:s.field3e84,mode:s.field3e88};
@@ -213,9 +221,9 @@ test('petting a cat lying in a Wicker Basket defers to the basket state (+4a7c)'
  const {world,actor,s,step,rect}=owners,c=carrying(owners),relative=()=>createNativePetRelativePoint(world).relativePoint(actor,{},actor);
  const basket=await placeToy(owners,'Wicker Basket',{x:450,y:420});
  for(let tick=0;tick<20;tick++)step(`land${tick}`,{x:100,y:100},{});
- const box=()=>c.st10.invoke(actor,s.field0,0x328,{},basket),inside=()=>{const p=relative(),r=box();return p.field0>=r.field0&&p.field0<r.field8&&p.field4>=r.field4-50&&p.field4<r.fieldc-50;};
+ const box=()=>c.st10.invoke(actor,s.field0,0x328,{},basket),inside=(m=0)=>{const p=relative(),r=box();return p.field0>=r.field0+m&&p.field0<r.field8-m&&p.field4>=r.field4-50+m&&p.field4<r.fieldc-50-m;};
  const from=c.grab('grab');let point=from;
- for(let tick=0;tick<120&&!inside();tick++){const p=relative(),r=box(),want={x:(r.field0+r.field8)>>1,y:((r.field4+r.fieldc)>>1)-50};point=c.carry(`over${tick}`,point,{x:point.x+Math.max(-12,Math.min(12,want.x-p.field0)),y:point.y+Math.max(-12,Math.min(12,want.y-p.field4))});}
+ for(let tick=0;tick<120&&!inside(20);tick++){const p=relative(),r=box(),want={x:(r.field0+r.field8)>>1,y:((r.field4+r.fieldc)>>1)-50};point=c.carry(`over${tick}`,point,{x:point.x+Math.max(-12,Math.min(12,want.x-p.field0)),y:point.y+Math.max(-12,Math.min(12,want.y-p.field4))});}
  step('drop',point,{});
  c.follow('in',point,200,()=>actor.stateMachine.field4===40);
  assert.equal(actor.stateMachine.field4,40,'the cat lies in the basket (State 40)');

@@ -17,7 +17,7 @@ import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeWeatherParticleKind} from './native-weather-particles.js';
 import {nativeWeatherSpriteKind} from './native-weather-sprite-construction.js';
 import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
-import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeByteDataView} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeAdjectivePredicate,NATIVE_ADJECTIVE_PREDICATE_TABLE} from './native-adjective-predicate.js';
 import {createNativeSocialCandidateQuery} from './native-social-candidate-query.js';
@@ -44,14 +44,25 @@ export function createNativePetSocialObjects(world){
   if(world.invokeNativePetCandidateActorVirtual!==undefined)return call('invokeNativePetCandidateActorVirtual',actor,table,slot,...args);
   // Nursery props and the Enchanted Box import the same +68/+18c bodies (exe exports 4883 XSprite::GetShouldIBeDeleted, 4111 AlpoSprite::GetAdjValue).
   // Each term is total and reads only registries; toys and pets, the usual
-  // tables, are tested first without changing the disjunction.
-  const known=nativeFamilyRoomToyKind(table)||isNativeBreedVtable(table)||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_MOUSE_SPRITE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||isNativeCaseTable(table)||([0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5b9e98].includes(table?.address)||isNativeUtilitySpriteSubclass(table))||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table)||nativeEditorOutlineKind(table); //Editor.env outlines import 4883/4111 too
+  // tables, are tested first without changing the disjunction; weather
+  // particles (hundreds outdoors) third, as scene membership's test does.
+  const known=nativeFamilyRoomToyKind(table)||isNativeBreedVtable(table)||nativeWeatherParticleKind(table)||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_MOUSE_SPRITE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||isNativeCaseTable(table)||([0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5b9e98].includes(table?.address)||isNativeUtilitySpriteSubclass(table))||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeWeatherSpriteKind(table)||nativeEditorOutlineKind(table); //Editor.env outlines import 4883/4111 too
   if(known){const s=actor.execution??actor;if(slot===0x68)return s.flag1c8;if(slot===0x18c)return s[adjectiveField(args[0])];}
   return call('invokeUnknownNativePetCandidateActorVirtual',actor,table,slot,...args);
  }
+ // 4ca170 as predicates.invoke(r,table,0xc,actor) runs it through local
+ // (native-adjective-predicate.js test/compare): the same reads of r in the
+ // same order, the same calls and results, with the +68/+18c actor virtuals
+ // calling actorVirtual directly (local answers invokeNativeAdjectivePredicate-
+ // ActorVirtual with it) instead of through world and the proxy per term.
+ const ADJECTIVE=NATIVE_ADJECTIVE_PREDICATE_TABLE,adjectiveFail=n=>{throw new Error(`Native adjective predicate requires ${n}.`);};
+ const vectorData=p=>nativeRuntimeByteDataView(p)??adjectiveFail('actual shared vector bytes');
+ const settled=v=>{if(v?.then)adjectiveFail('synchronous invokeNativeAdjectivePredicateActorVirtual');return v;};
+ function adjectiveCompare(r,actor,index){const offset=Math.imul(index,4),op=vectorData(r.field1c).getInt32(offset,true);if((op>>>0)>5)return false;const thresholds=r.field28,adjective=vectorData(r.field10).getInt32(offset,true),value=settled(actorVirtual(actor,(actor.execution??actor).field0,0x18c,adjective)),threshold=vectorData(thresholds).getInt32(offset,true);switch(op){case 0:return value===threshold;case 1:return value>=threshold;case 2:return value<=threshold;case 3:return value!==threshold;default:{const difference=(value-threshold)|0,mask=difference>>31,absolute=((difference^mask)-mask)|0;return absolute<(op===4?10:20);}}}
+ function adjectiveTest(r,actor){const t=r.field0,count=t===ADJECTIVE?r.field14:predicates.invoke(r,t,0x18);if(nil(actor)||(Number(settled(actorVirtual(actor,(actor.execution??actor).field0,0x68)))&255))return null;const mode=r.fieldc;if(mode!==0&&mode!==1&&mode!==2)return null;for(let i=0;i<count;i++){const u=r.field0,value=(Number(u===ADJECTIVE?adjectiveCompare(r,actor,i):predicates.invoke(r,u,0x14,actor,i))&255)!==0;if(mode===0&&!value||mode===2&&value)return null;if(mode===1&&value)return actor;}return mode===1?null:actor;}
  function parts(){
   if(vectors)return;links=createNativeReferenceLink(world);
-  const local=new Proxy(world,{get(target,key){if(key==='invokeNativeSceneCandidatePredicate')return (filter,table,slot,...args)=>table===NATIVE_ADJECTIVE_PREDICATE_TABLE?predicates.invoke(filter,table,slot,...args):call(key,filter,table,slot,...args);if(key==='invokeNativeAdjectivePredicateActorVirtual')return actorVirtual;return Reflect.get(target,key);}});
+  const local=new Proxy(world,{get(target,key){if(key==='invokeNativeSceneCandidatePredicate')return (filter,table,slot,...args)=>table===NATIVE_ADJECTIVE_PREDICATE_TABLE?(slot===0xc?adjectiveTest(filter,args[0]):predicates.invoke(filter,table,slot,...args)):call(key,filter,table,slot,...args);if(key==='invokeNativeAdjectivePredicateActorVirtual')return actorVirtual;return Reflect.get(target,key);}});
   predicates=createNativeAdjectivePredicate(local);vectors=createNativeSocialCandidateQuery(local);hosts=createNativeHostChildrenQuery(local);frames=createNativeWorldFrameOutput(local);
  }
  function allocate(){const p=call('allocateNativePetConstruction',1);if(nil(p)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native candidate allocation failed.'),{nativeCode:e.code});}nativeRuntimeMemoryFor(p).bytes(p).fill(0);return p;}

@@ -62,3 +62,55 @@ test('GetRGBDialogProc 10007750 shows the colour, accepts three 0..255 values as
 test('deleting an Editor filmstrip (tables 1f130/1f10c) through its +0 is ~Petz5Filmstrip and PetzDelete (100056d0)',async()=>{const f=fixture(),{createNativeTextureBitmap}=await import('../web/native-texture-bitmap.js'),{createNativeActorDeletion}=await import('../web/native-actor-deletion.js'),{nativeEditorAreaTables}=await import('../web/native-editor-area-construction.js');
  const raw=f.world.allocateNativePetConstruction(0x150),strip=createNativeTextureBitmap(f.world).construct(raw,null),t=nativeEditorAreaTables(module);f.heap.writePointer(strip,0,t.icons);f.heap.writePointer(strip,8,t.iconsDrawing);
  const before=f.heap.diagnostics().heapAllocations;createNativeActorDeletion(f.world).invoke(strip,t.icons,0,1);assert.equal(f.heap.diagnostics().heapAllocations,before-1);});
+test('Copy From Background (page 18, 0x4fc, 10016990) makes the backdrop the icon, shows its name, reloads the preview and invalidates it',()=>{const f=fixture(),{world,heap}=f,calls=[];
+ const module={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'},raw=world.allocateNativePetConstruction(0x1020),v=createNativeHeapRecordViews(heap,raw);for(const o of[0,0xce8,0xd3c,0xd40,0xf60])v.pointers.add(o);const area=v.record(0,0x1020);area.field0={module};
+ const ansi=t=>{const p=world.allocateNativePetConstruction(t.length+1);heap.bytes(p).set([...t].map(c=>c.charCodeAt(0)).concat(0));return p;},text=p=>{const b=heap.bytes(p);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));};
+ const editorWindow={hwnd:'editor'};area.fieldce8=ansi('C:\Uploads\backdrop.bmp');area.fieldd40=ansi('');area.fieldf60=editorWindow;
+ Object.assign(world,{validateNativeEditorBitmap436ef0:()=>0,loadNativeEditorBitmap4361b0:(strip,name,...a)=>{calls.push(['load',text(name),...a]);const d=new DataView(heap.bytes(strip).buffer,heap.bytes(strip).byteOffset,0x150);d.setInt32(0xc,2,true);d.setInt32(0x120,64,true);d.setInt32(0x11c,48,true);return 1;},
+  setDlgItemTextA:(h,id,p)=>calls.push(['text',h,id,text(p)]),getNativeEditorControlInvalidationStackBytes:(_a,n)=>new Uint8Array(n),getDlgItem:(h,id)=>({id}),getClientRect:(h,out)=>1,getWindowRect:(h,out)=>1,screenToClient:()=>1,offsetRect:()=>1,invalidateRect:(...a)=>{calls.push(['invalidate',a[0],a[2]]);return 1;}});
+ f.media.copyIconFromBackground(area,'page18');
+ assert.equal(text(area.fieldd40),'C:\Uploads\backdrop.bmp');assert.notEqual(area.fieldd40,area.fieldce8);
+ assert.deepEqual(calls.slice(0,2),[['text','page18',0x55e,'C:\Uploads\backdrop.bmp'],['load','C:\Uploads\backdrop.bmp',0,1,1]]);assert.ok(area.fieldd3c);assert.equal(calls.at(-1)[0],'invalidate');});
+
+// Pages 5 and 6: an Editor with real heap fields, the module's static data and recording dialog services.
+async function spriteFixture(page){const f=fixture(),{world,heap}=f,calls=[],{createNativeEditorGlobals}=await import('../web/native-editor-globals.js');Object.assign(world,createNativeEditorGlobals(heap,module).hostServices);
+ const raw=world.allocateNativePetConstruction(0x1020),v=createNativeHeapRecordViews(heap,raw);for(const o of[0xd3c,0xfc8,0xfd4,0xf60])v.pointers.add(o);const area=v.record(0,0x1020);area.field0={module};area.fielddd4=page;
+ const ansi=t=>{const p=world.allocateNativePetConstruction(t.length+1);heap.bytes(p).set([...t].map(c=>c.charCodeAt(0)).concat(0));return p;},text=p=>{const b=p instanceof Uint8Array?p:heap.bytes(p);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));};
+ const rows=(o,names)=>{const data=world.allocateNativePetConstruction(names.length*4);names.forEach((n,i)=>heap.writePointer(data,i*4,ansi(n)));heap.writePointer(raw,o,data);};
+ rows(0xfc8,['None','Cat','Dog','Shoe','Wet']);rows(0xfd4,['None','Small','Dog','Gopher']);let selection=0;
+ Object.assign(world,{global66a338:'cursor',global66acf8:'empty',notifyNativeEditorEvent4cefd0:(...a)=>calls.push(['event',...a]),
+  sendDlgItemMessageA:(h,id,m,w,l)=>{calls.push(['send',id,m,w,m===0x143?text(l):l]);return m===0x147?selection:0;},
+  loadNativeEditorFilmstrip434c40:(strip,path)=>{calls.push(['load',text(path)]);const d=new DataView(heap.bytes(strip).buffer,heap.bytes(strip).byteOffset,0x150);d.setInt32(0xc,2,true);d.setInt32(0x120,40,true);d.setInt32(0x11c,30,true);d.setInt16(0x112,7,true);return true;},
+  deleteNativeEditorFilmstrip100056d0:p=>calls.push(['delete',p]),
+  getNativeEditorControlInvalidationStackBytes:(_a,n)=>new Uint8Array(n),getDlgItem:(h,id)=>({id}),getClientRect:()=>1,getWindowRect:()=>1,screenToClient:()=>1,offsetRect:()=>1,invalidateRect:(...a)=>{calls.push(['invalidate',a[2]]);return 1;}});
+ return{...f,area,calls,select:n=>{selection=n;}};}
+
+test('page 6 setup (10011998) fills the hole combo, selects +c88 and loads its preview (100130d0 with force)',async()=>{const f=await spriteFixture(6);f.area.fieldc88=3;f.select(3);
+ f.media.initializeSpritePage(f.area,'page6');
+ assert.equal(f.area.fielddd8,1);assert.equal(f.area.fieldddc,0);
+ assert.deepEqual(f.calls.slice(0,6),[['send',0x4e5,0x143,0,'None'],['send',0x4e5,0x143,0,'Small'],['send',0x4e5,0x143,0,'Dog'],['send',0x4e5,0x143,0,'Gopher'],['send',0x4e5,0x14e,3,0],['send',0x4e5,0x147,0,0]]);
+ assert.deepEqual(f.calls.slice(6),[['load','\\Art\\Sprites\\Hole\\Hole_G1.spr'],['invalidate',1]]); //unchanged value: no event
+ assert.ok(f.area.fieldd3c);assert.equal(new DataView(f.heap.bytes(f.area.fieldd3c).buffer,f.heap.bytes(f.area.fieldd3c).byteOffset).getInt16(0x112,true),0);assert.equal(f.area.fieldde0,0);assert.equal(f.area.fieldde4,0);});
+
+test('the hole combo (100130d0) pushes event 0x35 when turned on or changed, reloads only on a change, and a zero letter loads nothing',async()=>{const f=await spriteFixture(6),media=f.media;
+ f.select(1);media.selectSprite(f.area,'page6',0x4e5,0);
+ assert.deepEqual(f.calls,[['send',0x4e5,0x147,0,0],['event',0x35,'empty','cursor',0],['load','\\Art\\Sprites\\Hole\\Hole_S1.spr'],['invalidate',1]]);const first=f.area.fieldd3c;
+ f.calls.length=0;media.selectSprite(f.area,'page6',0x4e5,0);assert.deepEqual(f.calls,[['send',0x4e5,0x147,0,0]]); //no change, no force
+ f.calls.length=0;f.select(2);media.selectSprite(f.area,'page6',0x4e5,0);assert.deepEqual(f.calls.map(c=>c[0]),['send','event','delete','load','invalidate']);assert.equal(f.calls[2][1],first);
+ f.calls.length=0;f.select(0);media.selectSprite(f.area,'page6',0x4e5,0);assert.deepEqual(f.calls.map(c=>c[0]),['send','delete','invalidate']);assert.equal(f.area.fieldd3c,null); //turned off: no event, no preview
+ f.calls.length=0;f.area.fielddd4=5;f.select(3);media.selectSprite(f.area,'page5',0x4e5,0);assert.deepEqual(f.calls.map(c=>c[0]),['send','event']);assert.equal(f.area.fieldc88,3);}); //another page: only the value and event
+
+test('page 5 setup (10011931) fills the footprint combo with five rows and loads Foot_<letter>1.spr',async()=>{const f=await spriteFixture(5);f.area.fieldc84=3;f.select(3);
+ f.media.initializeSpritePage(f.area,'page5');
+ assert.deepEqual(f.calls.filter(c=>c[2]===0x143).map(c=>[c[1],c[4]]),[[0x4da,'None'],[0x4da,'Cat'],[0x4da,'Dog'],[0x4da,'Shoe'],[0x4da,'Wet']]);
+ assert.deepEqual(f.calls.slice(5),[['send',0x4da,0x14e,3,0],['send',0x4da,0x147,0,0],['load','\\Art\\Sprites\\Foot\\Foot_S1.spr'],['invalidate',1]]);
+ f.calls.length=0;f.select(4);f.media.selectSprite(f.area,'page5',0x4da,0);assert.deepEqual(f.calls.map(c=>c[0]),['send','delete','load','invalidate']);assert.equal(f.calls[2][1],'\\Art\\Sprites\\Foot\\Foot_W1.spr');});
+
+test('the page-5/6 paint (10013aaa) centres frame 0 in the control, keeps the frame offset from +de0/+de4 and skips a negative frame',async()=>{const f=await spriteFixture(5),{heap,world}=f,draws=[];
+ const frame=world.allocateNativePetConstruction(0xc0),r=(o,n=16)=>createNativeHeapRecordViews(heap,frame).record(o,n),b=r(4),fill=r(0x20);
+ Object.assign(world,{getNativeEditorFilmBounds435080:(s,out)=>{out.field0=-10;out.field4=-20;out.field8=10;out.fieldc=20;return out;},drawNativeEditorBitmap435540:(...a)=>draws.push([a[1],a[3].field0,a[3].field4,a[3].field8,a[3].fieldc,a[5]])});
+ f.area.fieldde0=-10;f.area.fieldde4=-20;const set=(x,a)=>{x.field0=a[0];x.field4=a[1];x.field8=a[2];x.fieldc=a[3];};
+ set(fill,[0,0,100,80]);set(b,[-6,-18,14,22]);f.media.paintSprite(f.area,'strip','port',frame,2,false,b,fill);
+ assert.deepEqual(draws,[[2,44,22,64,62,0xfd]]); //frame 0 at (40,20)-(60,60), the frame moved by (4, 2)
+ assert.deepEqual([r(0x50,8).field0,r(0x50,8).field4,r(0x60,8).field0,r(0x60,8).field4,r(0xb8,8).field0,r(0xb8,8).field4],[0,0,50,40,50,40]);
+ set(b,[-10,-20,10,20]);f.media.paintSprite(f.area,'strip','port',frame,0,true,b,fill);assert.equal(draws.length,1);assert.deepEqual([b.field0,b.field4,b.field8,b.fieldc],[40,20,60,60]);});

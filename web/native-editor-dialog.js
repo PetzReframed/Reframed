@@ -22,10 +22,12 @@ import {createNativeEditorAreaState} from './native-editor-area-state.js';
 import {createNativeEditorMedia} from './native-editor-media.js';
 import {createNativeEditorSounds} from './native-editor-sounds.js';
 import {nativeEditorOutlineKind} from './native-editor-outline.js';
+import {createNativeEditorSliders} from './native-editor-sliders.js';
+import {createNativeEditorPropertyPages} from './native-editor-property-pages.js';
 
 export const NATIVE_EDITOR_DIALOG=Object.freeze({address:0x10017010});
-// Complete17010 wrapper and message routing of15c30. Page0/1/9/10/19/20
-// initialization11780 and the icon/absent-preview paint136e0 path have native
+// Complete17010 wrapper and message routing of15c30. Every page arm of
+// initialization11780 (pages 5-8, 11, 16 and 18 in their own modules) and the icon/absent-preview paint136e0 path have native
 // defaults. WM_COMMAND reaches Prev/Next, Save10010550, the Advanced checkbox
 // and menu, the Goto page menu and the Rollable/Growable checkboxes natively.
 // SmartMessageBox401df0 is a yielded intent: procedureAsync resolves it for
@@ -47,6 +49,7 @@ export function createNativeEditorDialog(world){
    removePreview(area);const page=area.fielddd4;
    // These table entries jump directly to the original shared return.
    if((page>>>0)>20||[2,3,4,12,13,14,15,17].includes(page))return;
+   const send=world.sendDlgItemMessageA; //100117d4 loads it for every page arm (pages 7, 8, 11 and 16 use it)
    if(page===1){const path=ptr(area,0xce8);if(h.bytes(path)[0]!==0)call('setDlgItemTextA',hwnd,0x55e,path);const send=world.sendDlgItemMessageA;for(let i=0;i<9;i++)captured(send,'captured SendDlgItemMessageA',hwnd,0x560,0x143,0,h.readPointer(ptr(area,0xfbc),i*4));captured(send,'captured SendDlgItemMessageA',hwnd,0x560,0x14e,area.fieldcec,0);return;}
    // 11aa7/11acb: captured CheckDlgButton; 11c12: SetDlgItemTextA captured
    // once for both page-19 fields; 11c5f: page 20's live name.
@@ -54,7 +57,9 @@ export function createNativeEditorDialog(world){
    if(page===19){const set=world.setDlgItemTextA;captured(set,'captured SetDlgItemTextA',hwnd,0x4f5,ptr(area,0xca8));const author=slot(area,0xcac);if(h.bytes(author.field0)[0]===0)createNativeMenuStrings(world).assignText(author,call('getShlGlobals').field240);captured(set,'captured SetDlgItemTextA',hwnd,0x4bb,author.field0);return;}
    if(page===20)return call('setDlgItemTextA',hwnd,0x4f5,ptr(area,0xdbc));
    if(page===18)return createNativeEditorMedia(world).initializeIconPage(area,hwnd); //10011bea
-   if(page!==0)return call('initializeNativeEditorPageChild10011780',area,page,hwnd,wParam,lParam);
+   if(page===5||page===6)return createNativeEditorMedia(world).initializeSpritePage(area,hwnd); //10011931, 10011998
+   // Pages 7, 8, 11 and 16 (10011910, 10011a05, 10011ae9); the mystring of page 16's label is the HWND argument slot.
+   if(page===7||page===8||page===11||page===16)return createNativeEditorPropertyPages(world).initialize(area,hwnd,page,send,check,name);
    area.fieldf2c=0;local.field0=-1;call('sendDlgItemMessageA',hwnd,0x563,0x143,0,ptr(area,0xfac));
    const catalog=global('global66a360'),files=createNativeOberonAreaLoading(world),count=()=>{const b=h.bytes(catalog,8,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};let selected=false;
    if(count()>0){for(let i=0;;i++){
@@ -124,6 +129,12 @@ export function createNativeEditorDialog(world){
   if(!nil(lParam)&&id===0x4d4){createNativeEditorAreaState(world).clearObjects(area,0);return;}
   // 1001665d row 0x4c5: Browse 10013cb0(hwnd), the page's Load Bitmap button.
   if(!nil(lParam)&&id===0x4c5){yield* createNativeEditorMedia(world).browseTask(area,hwnd);return;}
+  // 100167e7 (table 10016f3c): any notification of the footprint (0x4da) or hole (0x4e5) combo is 100130d0(hwnd, id, lParam, 0).
+  if(!nil(lParam)&&(id===0x4da||id===0x4e5)){createNativeEditorMedia(world).selectSprite(area,hwnd,id,0);return;}
+  // 1001697d (table 10016f60 rows 12..15): page 16's group buttons 0x4f8..0x4fb are 10012f60(hwnd, wParam, lParam).
+  if(!nil(lParam)&&id>=0x4f8&&id<=0x4fb){createNativeEditorPropertyPages(world).selectGroup(area,hwnd,wParam);return;}
+  // 100168bb row 0x4fc: page 18's Copy From Background (10016990).
+  if(id===0x4fc){createNativeEditorMedia(world).copyIconFromBackground(area,hwnd);return;}
   // 165f4 then +2f4 ProcessOutlineMenu: the path's Load Bitmap (100078c0 case 1) and the interaction's (10008ae0
   // case 0) are Browse 10013cb0 on the outline's Editor (+3cbc); every other outline's +2f4 does nothing for them.
   if(nil(lParam)&&(id===0x4e87||id===0x4ee9)){const target=ptr(area,0xf74);if(nil(target))fail('Editor +f74 outline (165f4 dereferences it)');const kind=nativeEditorOutlineKind((target.execution??target).field0??memory(target).readPointer(target,0));if((kind==='path'&&id===0x4ee9)||(kind==='interaction'&&id===0x4e87))yield* createNativeEditorMedia(world).browseTask(memory(target).readPointer(target,0x3cbc),hwnd);return;}
@@ -132,6 +143,9 @@ export function createNativeEditorDialog(world){
   // 16613 tests only LOWORD: the name/description (0x4f5, table 16f60 row 9)
   // and author (0x4bb) edits' notifications such as EN_CHANGE reach 16e4d.
   if(!nil(lParam)&&(id===0x4f5||id===0x4bb))return;
+  // 1001679f (control ids 0x4d7..0x4e9) has no row for the sound list 0x4dd: its notifications do nothing. Port bug fix
+  // (dialog 259's "Double-Click a sound to play!"): its LBN_DBLCLK plays the double-clicked row as Preview Sound does.
+  if(!nil(lParam)&&id===0x4dd){if((wParam>>>16)===2)yield* createNativeEditorSounds(world).doubleClickTask(area,hwnd);return;}
   // 1001642e Add / Remove Sounds (dialog 0xd0): the below-horizon area's 0x4e6b and the interaction's 0x4e71.
   if(nil(lParam)&&(id===0x4e6b||id===0x4e71)){yield* createNativeEditorSounds(world).showTask(area);return;}
   // The sound list popup's rows (10015390): 1000 Preview, 1001 Stop Sound, 1003 Remove All (15f50's 1000..1003 arm).
@@ -160,12 +174,12 @@ export function createNativeEditorDialog(world){
    case 0x110:initialize(area,hwnd,wParam,lParam);break;
    case 0x111:yield* commandTask(area,hwnd,wParam,lParam);break;
    case 0x112:case 0x215:break; //10001810 is the verified diagnostic RET.
-   case 0x114:call('scrollNativeEditorHorizontal10016aea',area,hwnd,wParam,lParam);break;
-   case 0x115:call('scrollNativeEditorVertical10016bcf',area,hwnd,wParam,lParam);break;
+   case 0x114:createNativeEditorPropertyPages(world).scrollBounciness(area,hwnd);break; //10016aea; TB_THUMBPOSITION (4) is only a diagnostic
+   case 0x115:createNativeEditorPropertyPages(world).scrollPeriod(area,hwnd);break; //10016bcf
    case 0x116:{const check=world.checkMenuItem;captured(check,'captured CheckMenuItem',wParam,staticBytes(area,0x24ed4,1)[0]?0x4e54:0x4e55,8);captured(check,'captured CheckMenuItem',wParam,staticBytes(area,0x24ed4,1)[0]?0x4e55:0x4e54,0);break;}
-   // 16c5f WM_MENUSELECT: five rows show a description (100159c0, not
-   // recovered); every other id, including the closing 0xffff, only closes it.
-   case 0x11f:if([0x4e6c,0x4e8b,0x4eea,0x4eeb,0x4ef0].includes(wParam&65535))call('describeNativeEditorMenuRow100159c0',area,hwnd,wParam,lParam,raw);else closePopup(area,raw);break;
+   // 16c5f WM_MENUSELECT: five rows open their slider beside the menu (100159c0, native-editor-sliders.js);
+   // every other id, including the closing 0xffff, only closes it.
+   case 0x11f:if([0x4e6c,0x4e8b,0x4eea,0x4eeb,0x4ef0].includes(wParam&65535))createNativeEditorSliders(world).menuSelect(area,hwnd,wParam,lParam);else closePopup(area,raw);break;
    case 0x212:call('getShlGlobals').flag554=0;closePopup(area,raw);break;
   }
   return 0;

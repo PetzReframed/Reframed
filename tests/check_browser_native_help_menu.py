@@ -467,6 +467,11 @@ def run(browser, origin, runtime):
         assert out['about']['modal'] == 1 and out['about']['ticksWhileOpen'] > 0, out
         dialog.locator('[role=option]').nth(4).click()  # LBN_SELCHANGE reaches 40bf70, which ignores it
         out['about']['selected'] = dialog.locator('[role=option][aria-selected=true]').inner_text()
+        # A double-click: the first press selects and sends LBN_SELCHANGE; the second is WM_LBUTTONDBLCLK (LISTBOX has
+        # CS_DBLCLKS), which sends LBN_DBLCLK and selects nothing more. 40bf70 ignores both.
+        dialog.locator('[role=option]').nth(6).dblclick()
+        out['about']['doubled'] = dialog.locator('[role=option][aria-selected=true]').all_inner_texts()
+        assert out['about']['doubled'] == [listed[6]] and dialog.is_visible(), out
         dialog.locator('[data-native-control-id="1"]').click(); dialog.wait_for(state='detached', timeout=60000)
         resumed = tick(); page.wait_for_timeout(1000); out['about']['ticksAfter'] = tick() - resumed
         assert out['about']['ticksAfter'] > 0 and native(page, MODAL) == 0, out

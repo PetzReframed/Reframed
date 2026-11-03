@@ -93,3 +93,22 @@ test('the sound list (100112f0, 10017170, 10015300, 1000f910) lists the valid .w
  const g=h.readPointer(f.area,0xd44);assert.equal(int(h,f.area,0xd48),2);assert.deepEqual([0,1].map(i=>text(h.bytes(h.readPointer(g,i*4)))),['Bird1.wav','Wind1.wav']);
  // WM_CLOSE of AddRemoveDlgProc 10012300 puts the list's procedure back
  f.sounds.procedure(DIALOG,0x10,0,0);assert.equal(proc,DEFAULT);void NATIVE_EDITOR_SOUNDS_DIALOG;});
+
+test('port bug fix: a double-click on the sound list plays its row as Preview Sound does; Add / Remove Sounds (208) and the toggle are otherwise unchanged',async()=>{
+ const f=fixture(),h=f.heap,rows=['Bird1.wav','Wind1.wav','Rain.wav'],played=[],passed=[];const LIST=Object.freeze({hwnd:'list'}),DIALOG=Object.freeze({hwnd:'dialog'});
+ Object.defineProperty(f.area,'fieldae8',{value:createNativeHeapRecordViews(h,f.area).record(0xae8,0x130)});
+ let valid=1;Object.assign(f.world,{sendMessageA:(_h,m,w,l)=>{if(m===0x1a1)return 13;if(m===0x18e)return 1;if(m===0x18b)return rows.length;if(m===0x189){h.bytes(l).set(ansi(rows[w]));return rows[w].length;}throw Error('message '+m);},
+  callWindowProcA:(_p,_h,m)=>{passed.push(m);return 0;},playNativeEditorSoundFile48c680:(_a,_o,path)=>{played.push(text(h.bytes(path)));},isNativeEditorSoundHandleValid42eb80:()=>valid});
+ const row=()=>text(h.bytes(f.area,0xdf8,0x100));
+ // WM_LBUTTONDBLCLK at y=13: row LB_GETTOPINDEX (1) + 13/13 = 2 is kept in +df8, then the ListBox gets the message (it sends LBN_DBLCLK)
+ assert.equal(f.sounds.listProcedure(LIST,0x203,1,(13<<16)|5),0);assert.equal(row(),'Rain.wav');assert.deepEqual(passed,[0x203]);
+ assert.equal(f.sounds.procedure(DIALOG,0x111,(1<<16)|0x4dd,LIST),0);assert.deepEqual(played,[]); //LBN_SELCHANGE: nothing
+ assert.equal(f.sounds.procedure(DIALOG,0x111,(2<<16)|0x4dd,LIST),0);assert.deepEqual(played,['C:\\Petz 5\\resource\\playscene editor\\Rain.wav']);assert.equal(row(),'');
+ // a double-click below the last row keeps no row: LBN_DBLCLK plays nothing
+ f.sounds.listProcedure(LIST,0x203,1,(40<<16)|5);assert.equal(row(),'');f.sounds.procedure(DIALOG,0x111,(2<<16)|0x4dd,LIST);assert.equal(played.length,1);
+ // an invalid handle waits for "Could not play sound" through the dialog's asynchronous procedure
+ const strings={0x1f42:"Could not play sound '%s' because it is not a valid .WAV file",0x1f43:'Sound Play Error'},boxes=[];valid=0;
+ Object.assign(f.world,{getNativeShellGlobalStorage:()=>({global668a84:null}),getNativeRuntimeMemory:()=>h,getNativeSmartMessageBoxStackBytes:(_o,n)=>new Uint8Array(n),getNativeApplicationGlobals:()=>({field34:0}),loadStringA:(_m,id,out)=>{out.set(ansi(strings[id]));return strings[id].length;},resolveNativeMessageBox:async intent=>{boxes.push(text(intent.message));return 1;}});
+ f.sounds.listProcedure(LIST,0x203,1,(0<<16)|5);assert.equal(row(),'Wind1.wav');
+ assert.equal(await f.sounds.procedureAsync(DIALOG,0x111,(2<<16)|0x4dd,LIST),0);assert.deepEqual(boxes,["Could not play sound 'C:\\Petz 5\\resource\\playscene editor\\Wind1.wav' because it is not a valid .WAV file"]);assert.equal(row(),'');
+ assert.equal(h.stackDiagnostics().frames,0);});

@@ -39,12 +39,28 @@ import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js'
 // its ListSize/AlpoInfo value or .lkv file (case-insensitive name after the
 // file-name filtering), so no value it would rewrite can have been replaced.
 // The preflight casts of an unchanged registered actor or Area are not repeated.
+// The 37 Host::Save properties (NATIVE_HOST_SAVE_PROPERTIES, +3ac4..+3b54) of
+// s equal expected[k..k+36], read in that order by literal names (a computed
+// name at this site is a megamorphic keyed load).
+const LITERAL_PROPERTIES=Object.freeze(Array.from({length:37},(_,i)=>`field${(0x3ac4+i*4).toString(16)}`));
+const sameProperties=NATIVE_HOST_SAVE_PROPERTIES.length===37&&NATIVE_HOST_SAVE_PROPERTIES.every((name,i)=>name===LITERAL_PROPERTIES[i])?(s,e,k)=>
+ e[k]===s.field3ac4&&e[k+1]===s.field3ac8&&e[k+2]===s.field3acc&&e[k+3]===s.field3ad0&&e[k+4]===s.field3ad4&&e[k+5]===s.field3ad8&&e[k+6]===s.field3adc&&e[k+7]===s.field3ae0&&
+ e[k+8]===s.field3ae4&&e[k+9]===s.field3ae8&&e[k+10]===s.field3aec&&e[k+11]===s.field3af0&&e[k+12]===s.field3af4&&e[k+13]===s.field3af8&&e[k+14]===s.field3afc&&e[k+15]===s.field3b00&&
+ e[k+16]===s.field3b04&&e[k+17]===s.field3b08&&e[k+18]===s.field3b0c&&e[k+19]===s.field3b10&&e[k+20]===s.field3b14&&e[k+21]===s.field3b18&&e[k+22]===s.field3b1c&&e[k+23]===s.field3b20&&
+ e[k+24]===s.field3b24&&e[k+25]===s.field3b28&&e[k+26]===s.field3b2c&&e[k+27]===s.field3b30&&e[k+28]===s.field3b34&&e[k+29]===s.field3b38&&e[k+30]===s.field3b3c&&e[k+31]===s.field3b40&&
+ e[k+32]===s.field3b44&&e[k+33]===s.field3b48&&e[k+34]===s.field3b4c&&e[k+35]===s.field3b50&&e[k+36]===s.field3b54
+ :(s,e,k)=>{for(const name of NATIVE_HOST_SAVE_PROPERTIES)if(e[k++]!==s[name])return false;return true;};
 export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=false}={}){
  const nil=x=>x===null||x===0;
  const fail=detail=>{throw Error(`Browser world checkpoint requires ${detail}.`);};
  const count=(n,capacity)=>{if(!Number.isInteger(n)||n<0||n>capacity)fail('bounded native registry count');return n;};
  const bytes=x=>nativeRuntimeMemoryFor(x)?.bytes(x)??(x instanceof Uint8Array?x:fail('byte backing'));
- const text=x=>{const b=bytes(x),end=b.indexOf(0);if(end<0)fail('terminated ANSI text');return String.fromCharCode(...b.subarray(0,end));};
+ // A text depends only on its bytes up to the terminator: each byte view's
+ // last text is kept and returned while those bytes are unchanged.
+ const texts=new WeakMap();
+ const text=x=>{const b=bytes(x),end=b.indexOf(0);if(end<0)fail('terminated ANSI text');
+  const known=texts.get(x);if(known!==undefined&&known.bytes.length===end){const k=known.bytes;let i=0;while(i<end&&k[i]===b[i])i++;if(i===end)return known.text;}
+  const value=String.fromCharCode(...b.subarray(0,end));texts.set(x,{bytes:b.slice(0,end),text:value});return value;};
  const original=createNativeHostObjectSaving(world);
  // A Host name's registry value keys ignore case; its .lkv file name also
  // drops the characters option writing filters out (native-option-writing.js).
@@ -79,8 +95,9 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   // place: an actor's reuse record, which keeps its Host's fixed owner and offset.
   function add(host,kind,place=null){
    if(nativeRuntimeMemoryFor(host)!==heap)fail('Host in the application heap');
-   if(!Number.isInteger(host.flag8))fail('initialized Host flag');
-   if(!host.flag8)return;
+   const initialized=host.flag8;
+   if(!Number.isInteger(initialized))fail('initialized Host flag');
+   if(!initialized)return;
    if(place!==null&&place.owner===undefined){place.owner=heap.owner(host);place.offset=heap.bytes(host).byteOffset-heap.bytes(place.owner).byteOffset;}
    const owner=place!==null?place.owner:heap.owner(host),offset=place!==null?place.offset:heap.bytes(host).byteOffset-heap.bytes(owner).byteOffset;
    let offsets=seen.get(owner);if(!offsets){offsets=new Set();seen.set(owner,offsets);}if(offsets.has(offset))return;offsets.add(offset);
@@ -109,14 +126,17 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
    add(area,'area');
   }
   const registry=world.global66a85c,n=count(world.global66a860,nil(registry)?0:heap.bytes(registry).length/4);
+  // Registry slots are read through its pointer slots, fetched again after
+  // each cast (the only call here that may run other code).
+  let registrySlots=nativeRuntimePointerSlots(registry);
   for(let i=0;i<n;i++){
-   const pointer=heap.readPointer(registry,i*4);if(nil(pointer))continue;
+   const pointer=registrySlots!==null&&i<registrySlots.count?registrySlots.read(i*4):heap.readPointer(registry,i*4);if(nil(pointer))continue;
    const actor=pointer.execution?pointer:createNativeActorStorage(heap,pointer),s=actor.execution;
    if(!nil(cursor)&&s.field3c38===cursor)return{captured:false,reason:'pointer-capture'};
    const host=s.field3430,table=s.field0,hostTable=host.field0,known=last?.actors.get(pointer);
    const same=known!==undefined&&known.actor===actor&&known.s===s&&known.host===host&&known.table===table&&known.hostTable===hostTable;
    if(!same){
-    const cast=world.castNativeHost(actor,host,'AlpoSprite');
+    const cast=world.castNativeHost(actor,host,'AlpoSprite');registrySlots=nativeRuntimePointerSlots(registry);
     if(nativeRuntimeMemoryFor(cast)!==heap||heap.token(cast)!==heap.token(actor))fail('canonical registered actor Host');
    }
    const place=same?known:{actor,s,host,table,hostTable,owner:undefined,offset:undefined};next.actors.set(pointer,place);
@@ -174,11 +194,10 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   const saving=temporary.size?createNativeHostObjectSaving(scoped):original;
   const previousTreeCount=new Uint8Array(4),hadTreeState=createNativeOptionStorage(world).read(world.global6658d0,"Tree 0's OrnamentListSizeKey",previousTreeCount,4,3,0);
   // The save inputs of host in Host::Save's read order (see Reuse above),
-  // for the toys selection holds. With expected: null at the first value
-  // that differs from it.
-  function inputs(host,name,selection,expected=null){
-   const out=[];let k=0;
-   const put=value=>{if(expected!==null&&expected[k]!==value)return false;out.push(value);k++;return true;};
+  // for the toys selection holds.
+  function inputs(host,name,selection){
+   const out=[];
+   const put=value=>{out.push(value);return true;};
    if(!put(name))return null;
    const n=host.field114;if(!put(n))return null;
    // Child reads as the predicate's walk makes them (native-scene-candidate-query.js at).
@@ -190,7 +209,24 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
     const r=nativePlainHeapRecord(heap,actor,0x140,16);if(!put(r.field0)||!put(r.field8)||!put(r.field4)||!put(r.fieldc))return null;
     for(const name of NATIVE_HOST_SAVE_PROPERTIES)if(!put(s[name]))return null;
    }
-   return expected===null||k===expected.length?out:null;
+   return out;
+  }
+  // Whether host's save inputs still equal memo's: inputs(host,name,
+  // memo.selection,memo.inputs)!==null, without building the list. The reads
+  // are inputs()'s, in its order; a difference or a failed read ends the walk.
+  function same(host,name,memo){
+   const expected=memo.inputs;let k=0;
+   if(expected[k++]!==name)return false;
+   const n=host.field114;if(expected[k++]!==n)return false;
+   if(n!==0){const list=host.field110,slots=nativeRuntimePointerSlots(list);for(let i=0;i<n;i++){const child=slots!==null&&i<slots.count?slots.read(i*4):heap.readPointer(list,i*4);if(expected[k++]!==child)return false;if(!nil(child)){const s=child.execution;if(expected[k++]!==s.field0||expected[k++]!==s.flag1c8)return false;}}}
+   for(const actor of memo.selection){
+    const s=actor.execution,eligible=temporal(actor)?0:s.flag366a,flags=s.field39a8;if(expected[k++]!==eligible||expected[k++]!==flags)return false;
+    if(!(eligible&255)||(flags&0x200))continue;
+    if(expected[k++]!==text(s.field3896)||expected[k++]!==text(s.field3696)||expected[k++]!==s.field399c||expected[k++]!==s.field3694)return false;
+    const r=nativePlainHeapRecord(heap,actor,0x140,16);if(expected[k++]!==r.field0||expected[k++]!==r.field8||expected[k++]!==r.field4||expected[k++]!==r.fieldc)return false;
+    if(!sameProperties(s,expected,k))return false;k+=37;
+   }
+   return k===expected.length;
   }
   // Targets that may write the same registry value or .lkv file.
   const writers=new Map(),shared=new Set(),names=new Map();
@@ -200,7 +236,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   }
   for(const host of targets){
    const memo=last?.hosts.get(host),name=names.get(host);
-   if(memo&&!shared.has(host)){let same=null;try{same=inputs(host,name,memo.selection,memo.inputs);}catch{}if(same!==null){next.hosts.set(host,memo);reused++;continue;}}
+   if(memo&&!shared.has(host)){let unchanged=false;try{unchanged=same(host,name,memo);}catch{}if(unchanged){next.hosts.set(host,memo);reused++;continue;}}
    const selection=[];saving.save(host,1,selection);
    if(trusted&&!shared.has(host)){let values=null;try{values=inputs(host,name,selection);}catch{}if(values!==null)next.hosts.set(host,{selection,inputs:values});}
   }

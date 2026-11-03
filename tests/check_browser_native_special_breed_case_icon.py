@@ -94,14 +94,15 @@ def run(browser, origin, runtime):
         rows = {r['name']: r for r in out['native']['rows']}
         assert rows['Cotton']['type'] == 0 and rows['Wilbur']['type'] == 1, out
         assert all(r['flags'] & 0x19 == 0x19 for r in rows.values()), out
-        # Petz 4's restored bitmap 0x41a is the breed icon now, in place of the species default
+        # The breed's bitmap 0x41a (port-drawn, native-pig-bunny-icons.js) is the icon, in place of the species default
         # (66a968+4 for type 0 and +0 otherwise), and the cache holds Petz 4's life-stage words.
         assert rows['Cotton']['species'] == -1 and rows['Wilbur']['species'] == -1, out
         assert out['native']['defaultsDistinct'] and len(out['native']['cache']) == 2 and all(c['bitmap'] == 'bitmap' for c in out['native']['cache']), out
         assert sorted(tuple(c['text']) for c in out['native']['cache']) == [('Newborn Infant Baby-Bunny Adult',) * 2, ('Newborn Infant Piglet Adult',) * 2], out
         assert len(out['rows']) == 2 and all(r['icon'] and r['icon']['colors'] > 1 for r in out['rows']), out
-        # Petz 4 ships the same bitmap 1050 in both modules, so both rows draw the same icon.
-        assert out['rows'][0]['icon']['hash'] == out['rows'][1]['icon']['hash'], out
+        # The port-drawn pig and bunny icons (native-pig-bunny-icons.js) replace Petz 4's star,
+        # which both modules shared, so the two rows draw different icons.
+        assert out['rows'][0]['icon']['hash'] != out['rows'][1]['icon']['hash'], out
         assert not errors and not page.evaluate("()=>entryModule.applicationSession.snapshot().error"), errors
         print(json.dumps(out), flush=True)
     finally:

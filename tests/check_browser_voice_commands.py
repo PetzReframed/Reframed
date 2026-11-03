@@ -18,7 +18,7 @@ import threading
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
-from petz.voice_engine import voice_engine_available, vosk_engine_available
+from petz.voice_engine import DICTIONARY_TABLE, VOICE_ROOT, voice_engine_available, vosk_engine_available
 from tests.check_browser_native_options import start, menu
 from tests.native_application_context import native
 
@@ -26,6 +26,12 @@ ROOT = Path(__file__).parents[1]
 FIXTURE = ROOT / 'tests' / 'fixtures' / 'voice' / 'sit-down.wav'
 COUNT_MIC = "(()=>{window.__voiceMic=0;const d=navigator.mediaDevices;if(!d)return;const g=d.getUserMedia.bind(d);d.getUserMedia=c=>{window.__voiceMic++;return g(c);};})()"
 VOICE = "async R=>({installed:Boolean(R.owners.world.nativeVoiceRecognition),snapshot:await R.voiceOptions.snapshot()})"
+
+
+# Paths the ephemeral server answered: the recognizer worker fetches the CMU
+# dictionary table itself, so the page's resource timing does not list it.
+REQUESTS = []
+DICTIONARY = '/voice/dictionary/' + DICTIONARY_TABLE
 
 
 ENGINE_LABELS = {'vosk': 'Vosk (game words only)', 'moonshine': 'Moonshine (any speech)'}
@@ -39,7 +45,7 @@ def run(browser, origin, runtime, expect='sit down', engine='vosk'):
         page, errors, poll, tick = start(context, origin, runtime)
         loaded = page.evaluate("()=>performance.getEntriesByType('resource').map(e=>new URL(e.name).pathname).filter(p=>p.includes('voice'))")
         assert loaded == [] and page.evaluate('window.__voiceMic') == 0, loaded
-        assert native(page, VOICE)['installed'] is False
+        assert native(page, VOICE)['installed'] is False and DICTIONARY not in REQUESTS
         result['offState'] = 'no voice module, no microphone request, no game hook'
         menu(page, '^Voice Commands')
         panel = page.locator('[data-browser-options="voice"]')
@@ -57,6 +63,8 @@ def run(browser, origin, runtime, expect='sit down', engine='vosk'):
         poll("()=>/Heard /.test(document.querySelector('[data-browser-options=voice]').textContent)", timeout=120)
         assert page.evaluate('window.__voiceMic') == 1
         result['heard'] = panel.locator('p').filter(has_text='Heard').inner_text()
+        result['dictionary'] = DICTIONARY in REQUESTS
+        assert result['dictionary'] == (VOICE_ROOT / 'dictionary' / DICTIONARY_TABLE).is_file(), REQUESTS
         sit = -2 if expect == 'general' else next(w['id'] for w in state['snapshot']['words'] if w['text'] == expect)
         # Transcription time of each looped utterance, as the panel reports it.
         latencies, seen = [], ''
@@ -106,8 +114,8 @@ def main():
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
 
     class Handler(base):
-        def log_message(self, *args):
-            pass
+        def log_message(self, format, *args):
+            REQUESTS.append(self.path)
     server = PetzHTTPServer(('127.0.0.1', 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:

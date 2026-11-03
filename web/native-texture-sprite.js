@@ -69,22 +69,33 @@ export function createNativeTextureSprite(world, views) {
     output.fieldc = (y + view.getUint16(8, true)) | 0;
     return output;
   }
-  function rectangle(shared, output, frame) {
+  // rectangle's body, returning its selection for draw (435540, below).
+  function bounds(shared, output, frame) {
     const selected = select(shared, Math.max(short(frame), 0));
-    if (selected) return frameRectangle(entry(shared, selected.index), output, selected.frame);
-    record(output).field0 = 0; output.field4 = 0; output.field8 = 0; output.fieldc = 0;
-    return output;
+    if (selected) frameRectangle(entry(shared, selected.index), output, selected.frame);
+    else { record(output).field0 = 0; output.field4 = 0; output.field8 = 0; output.fieldc = 0; }
+    return selected;
   }
+  function rectangle(shared, output, frame) { bounds(shared, output, frame); return output; }
+  // The pixel views: a drawing's held() views for each blit, else views. With
+  // no views one drawing serves every blit: building one reads nothing and its
+  // services keep no state, so each new drawing would act the same.
+  let drawing = null;
   function blit(sprite, frame, surface, area, sourcePoint) {
     // 43a8d0 forwards all four stack arguments without inspecting them.
     if (world?.blitNativeBitmapSpriteFrame !== undefined) {
       return call("blitNativeBitmapSpriteFrame", sprite, frame, surface, area, sourcePoint);
     }
-    return createNativeTextureSpritePixels(world, views ?? createNativeTextureDrawing(world))
+    const source = views ?? (drawing ??= createNativeTextureDrawing(world));
+    return createNativeTextureSpritePixels(world, typeof source.held === "function" ? source.held() : source)
       .blit(sprite, frame, surface, area, sourcePoint);
   }
-  function drawClipped(bitmap, frame, surface, area, sourcePoint) {
-    const selected = select(record(bitmap).field148, short(frame));
+  // chosen: the selection draw's bounds made for owner shared, passed only
+  // when only reads ran since; for the same owner and a frame that is not
+  // negative select reads the same values again and returns the same.
+  function drawClipped(bitmap, frame, surface, area, sourcePoint, shared, chosen) {
+    const owner = record(bitmap).field148, at = short(frame);
+    const selected = chosen !== undefined && owner === shared && at >= 0 ? chosen : select(owner, at);
     if (!selected) return;
     const memory=nativeRuntimeMemoryFor(surface),table=memory?memory.readPointer(surface,0):surface?.field0;
     const castSurface = world?.castNativeTextureSpriteSurface===undefined&&memory&&(table?.address===0x5aa34c||isNativeEditorDrawPortTable(table))
@@ -95,5 +106,5 @@ export function createNativeTextureSprite(world, views) {
     // but retains the previously selected index and relative frame.
     blit(entry(bitmap.field148, selected.index), selected.frame, castSurface, area, sourcePoint);
   }
-  return { rectangle, frameRectangle, drawClipped, blit };
+  return { rectangle, bounds, frameRectangle, drawClipped, blit };
 }

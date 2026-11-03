@@ -119,6 +119,17 @@ function locateIndirect(value) {
   return null;
 }
 export function nativeRuntimeMemoryFor(value) { return locate(value)?.memory ?? null; }
+// The token memory.token(value) returns without issuing one: the held token of
+// value's offset in its live allocation, while the heap's pointer methods are
+// its own; undefined otherwise (no owner, freed, not yet tokenized, replaced
+// methods). Reads only what pointerToken reads before it would issue a token.
+export function nativeRuntimeHeldToken(value) {
+  if (!object(value)) return undefined;
+  const record = registered.get(value) ?? NativeRuntimeView.owner(value) ?? locateIndirect(value);
+  if (!record || record.freed || !record.internal.direct() || record.memory.token !== record.internal.token) return undefined;
+  const source = ArrayBuffer.isView(value) ? value : value.backing, offset = ArrayBuffer.isView(source) ? viewOffset(source) - typedOffset.call(record.raw) : 0;
+  return offset === 0 ? record.token0 : record.pointerTokens?.get(offset);
+}
 // Per-value caches that live exactly as long as value: a null-prototype
 // object, the same one on every call, for a value registered with a heap (an
 // allocation, a byte view, a bound view) or a record projection; null for
@@ -443,15 +454,22 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     // rebinds a view and a projection's private owner is set once. Each call
     // repeats bytes(value): the freed check, one read of value.backing, its
     // bounds, and a fresh registered byte view when the backing is not one.
+    // A Uint8Array backing that passed the bounds test keeps passing it while
+    // it is the backing: over a buffer that can neither resize nor grow its
+    // buffer, offset and length never change (a detached buffer zeroes both
+    // views alike), so only the freed check and the backing read repeat.
+    let validated = null;
+    const fixed = fixedLength(record.raw);
     if (!ArrayBuffer.isView(value) && (registered.get(value) ?? NativeRuntimeView.owner(value)) === record) return () => {
       if (record.freed) fail('allocation that has not been freed');
       const raw = record.raw;
       let source = value.backing;
+      if (source === validated) return source;
       // Without a view backing, bytes(value) is the registered Uint8Array
       // raw itself, which lies within its own bounds.
       if (!ArrayBuffer.isView(source)) return raw;
       if (viewBuffer(source) !== typedBuffer.call(raw) || viewOffset(source) < typedOffset.call(raw) || viewOffset(source) + viewBytes(source) > typedOffset.call(raw) + typedBytes.call(raw)) fail('view within owned allocation');
-      if (source instanceof Uint8Array) return source;
+      if (source instanceof Uint8Array) { if (fixed) validated = source; return source; }
       const result = new Uint8Array(viewBuffer(source), viewOffset(source), viewBytes(source));
       registered.set(result, record);
       return result;
@@ -676,7 +694,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
       return { frames, bytes };
     } };
   const direct = () => memory.readPointer === readPointer && memory.writePointer === writePointer && memory.bytes === bytes;
-  internal = { base, checked, bytes, createByteAccess, readPointer, writePointer, pointerWords, resolvePointer, bindView, direct };
+  internal = { base, checked, bytes, createByteAccess, readPointer, writePointer, pointerWords, resolvePointer, bindView, direct, token };
   viewBases.set(memory, internal);
   return memory;
 }

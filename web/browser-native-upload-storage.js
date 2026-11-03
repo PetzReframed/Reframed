@@ -1,0 +1,109 @@
+// Browser-kept uploads (port): the files the page file picker put into the game's folders, kept in this browser as
+// the rest of the game's files are. Two folders hold them:
+// - Uploads (C:\Uploads\<name>): the picker's answer for Editor Load Bitmap (Browse), Postcards' Browse For Picture
+//   and File > Import From;
+// - Playscene Editor (C:\Petz\Resource\Playscene Editor\<name>): the .wav files of the Editor's Add Sound Files panel.
+// At startup the stored files return to their folder before native startup; a file already there (a shipped one) is
+// never replaced. Each record holds one file's bytes, SHA-256 content ID and signed 32-bit file times; ordinals keep
+// the order the folder lists them in. A commit replaces a record only while it still names the content its writer
+// started from, and a removal removes it only then, so two tabs cannot silently undo each other's copy; a failed or
+// conflicting write keeps the prior record (browser-native-photo-storage.js). A file deleted from its folder in the
+// game (DeleteFileA, or MoveFileA away) is removed from the store, so it stays gone after a reload.
+export const BROWSER_UPLOAD_DATABASE='petz-native.uploads.v1';
+export const BROWSER_UPLOAD_FOLDERS=Object.freeze({'Uploads':'C:\\Uploads','Playscene Editor':'C:\\Petz\\Resource\\Playscene Editor'});
+export const BROWSER_UPLOAD_MAX_BYTES=64*1024*1024;
+const STORE='files',BACKUP_PREFIX=Object.freeze({'Uploads':'Uploads\\','Playscene Editor':'Resource\\Playscene Editor\\'});
+const ansi=new Map(Array.from({length:256},(_,n)=>[new TextDecoder('windows-1252').decode(Uint8Array.of(n)),n]));
+const nativeName=name=>Array.from(name,c=>String.fromCharCode(ansi.get(c))).join('');
+const browserName=name=>new TextDecoder('windows-1252').decode(Uint8Array.from(name,c=>c.charCodeAt(0)));
+const hash=id=>typeof id==='string'&&/^[0-9a-f]{64}$/.test(id);
+const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+function folderName(folder){if(!Object.hasOwn(BROWSER_UPLOAD_FOLDERS,folder))throw Error('Upload storage requires the Uploads or Playscene Editor folder.');return folder;}
+function filename(name){if(typeof name!=='string'||!name||name.length>240||/[\x00-\x1f\\/:*?"<>|]/.test(name)||name.trim()!==name||[...name].some(c=>!ansi.has(c)))throw Error('Upload storage requires a bounded ANSI filename.');return name.toLowerCase();}
+const keyOf=(folder,name)=>folderName(folder)+'\\'+filename(name);
+function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw Error('Upload storage requires explicit signed32-bit file times.');return{mtime:stat.mtime,ctime:stat.ctime};}
+// The Add Sound Files panel keeps only files CWave::QuickCheckValid 43c180 accepts (RIFF....WAVE).
+function contents(folder,bytes){if(!(bytes instanceof Uint8Array)||bytes.length>BROWSER_UPLOAD_MAX_BYTES)throw Error('Upload storage requires a file of at most 64 MiB.');if(folder==='Playscene Editor'&&!(bytes.length>=12&&String.fromCharCode(...bytes.subarray(0,4))==='RIFF'&&String.fromCharCode(...bytes.subarray(8,12))==='WAVE'))throw Error('Upload storage keeps only RIFF/WAVE files in the Playscene Editor folder.');}
+function record(row){if(!row||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||keyOf(row.folder,row.name)!==row.key||!hash(row.id))throw Error('Invalid upload storage record.');return{ordinal:row.ordinal,key:row.key,folder:row.folder,name:row.name,id:row.id,stat:timestamps(row.stat),path:BROWSER_UPLOAD_FOLDERS[row.folder]+'\\'+nativeName(row.name)};}
+async function verified(row){const entry=record(row);contents(entry.folder,row.bytes);if(await digest(row.bytes)!==entry.id)throw Error('Stored upload checksum mismatch.');return{...entry,bytes:row.bytes.slice()};}
+const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
+// A backup names each file by its folder: Uploads\<name> (C:\Uploads) or Resource\Playscene Editor\<name> (below
+// C:\Petz); one name component only, so no entry can leave its folder.
+export const browserUploadBackupPath=(folder,name)=>BACKUP_PREFIX[folderName(folder)]+name;
+function backupName(path){for(const [folder,prefix]of Object.entries(BACKUP_PREFIX))if(typeof path==='string'&&path.startsWith(prefix)){const name=path.slice(prefix.length);try{filename(name);}catch{break;}return{folder,name};}throw Error('Upload backup paths must be Uploads\\<name> or Resource\\Playscene Editor\\<name>.');}
+// Checks a backup's upload entries and their bytes before anything is written (the player backup, browser-player-backup.js).
+export async function browserUploadBackupEntries(list,files){
+ if(!Array.isArray(list))throw Error('Upload backup has missing or malformed entries.');
+ const entries=[],keys=new Set();
+ for(const entry of list){
+  if(!exactKeys(entry,['id','path','size','ctime','mtime'])||!hash(entry.id)||!files.has(entry.id))throw Error('Upload backup has missing or malformed entries.');
+  const {folder,name}=backupName(entry.path),key=keyOf(folder,name),bytes=files.get(entry.id);if(keys.has(key))throw Error('Upload backup has duplicate filenames.');keys.add(key);
+  if(bytes.length!==entry.size)throw Error('Upload backup size mismatch.');contents(folder,bytes);if(await digest(bytes)!==entry.id)throw Error('Upload backup checksum mismatch.');
+  entries.push({key,folder,name,id:entry.id,bytes:bytes.slice(),stat:timestamps(entry)});
+ }
+ return entries;
+}
+export async function openBrowserNativeUploadStorage({name=BROWSER_UPLOAD_DATABASE,indexedDB=globalThis.indexedDB}={}){
+ if(!indexedDB||typeof name!=='string'||!name)throw Error('Upload storage requires IndexedDB and a database name.');
+ const db=await new Promise((resolve,reject)=>{const request=indexedDB.open(name,1);let failed=false;
+  const fail=e=>{failed=true;reject(e);};request.onblocked=()=>fail(Error('Upload storage is blocked by another tab.'));request.onerror=()=>fail(request.error);
+  request.onupgradeneeded=()=>{if(failed){request.transaction.abort();return;}request.result.createObjectStore(STORE,{keyPath:'ordinal',autoIncrement:true}).createIndex('key','key',{unique:true});};
+  request.onsuccess=()=>{if(failed)request.result.close();else resolve(request.result);};
+ });
+ let closed=false;const active=new Set();
+ function transaction(mode,work){if(closed)return Promise.reject(Error('Upload storage is closed.'));return new Promise((resolve,reject)=>{
+  let tx;try{tx=db.transaction(STORE,mode);}catch(e){reject(e);return;}active.add(tx);let result,failure;
+  const abort=e=>{failure=e;try{tx.abort();}catch(cause){if(cause.name!=='InvalidStateError')throw cause;}};
+  const observe=(request,fn)=>{request.onsuccess=()=>{try{fn(request.result);}catch(e){abort(e);}};};
+  tx.oncomplete=()=>{active.delete(tx);resolve(result);};tx.onabort=()=>{active.delete(tx);reject(failure??tx.error??Error('Upload storage transaction aborted.'));};tx.onerror=()=>{};
+  try{work(tx.objectStore(STORE),v=>{result=v;},observe);}catch(e){abort(e);}
+ });}
+ function close(){if(closed)return;closed=true;for(const tx of active){try{tx.abort();}catch(e){if(e.name!=='InvalidStateError')throw e;}}db.close();}
+ db.onversionchange=close;
+ async function loadFiles(){return Promise.all((await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done))).map(verified));}
+ async function commit({folder,name,bytes,stat,expectedId}){
+  if(closed)throw Error('Upload storage is closed.');
+  const key=keyOf(folder,name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Upload commit requires its expected prior content ID.');contents(folder,bytes);
+  const owned=bytes.slice(),id=await digest(owned);
+  return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),previous=>{
+   const old=previous===undefined?null:record(previous);if((old?.id??null)!==expectedId)throw Error('Upload save conflicts with a newer browser copy.');
+   const next={key,folder,name,id,bytes:owned,stat:times};if(old)next.ordinal=old.ordinal;
+   observe(store.put(next),ordinal=>done(record({...next,ordinal})));
+  }));
+ }
+ function remove({folder,name,expectedId}){
+  const key=keyOf(folder,name);if(!hash(expectedId))throw Error('Upload removal requires its expected content ID.');
+  return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),previous=>{
+   if(previous===undefined||record(previous).id!==expectedId)throw Error('Upload removal conflicts with a newer browser copy.');
+   observe(store.delete(previous.ordinal),()=>done(true));
+  }));
+ }
+ // Player-backup restore of checked entries: every name not stored yet is added in one transaction; a stored name is
+ // kept, whatever its content.
+ function restoreFiles(entries){
+  return transaction('readwrite',(store,done,observe)=>{let index=0,imported=0,duplicates=0,kept=0;
+   const next=()=>{if(index===entries.length){done({imported,duplicates,kept,total:entries.length});return;}const entry=entries[index++];
+    observe(store.index('key').get(entry.key),previous=>{if(previous===undefined){store.put({key:entry.key,folder:entry.folder,name:entry.name,id:entry.id,bytes:entry.bytes,stat:entry.stat});imported++;}else if(record(previous).id===entry.id)duplicates++;else kept++;next();});};
+   next();
+  });
+ }
+ return{loadFiles,commit,remove,restoreFiles,close};
+}
+// Startup restore, the picker's files and their deletion. Stored files enter their folder before native startup
+// (a file already there is kept). added(path, bytes, stat) commits a file the page put into one of the two folders;
+// a file removed from its folder (the filesystem's change notification) is removed from the store. Writes run in
+// order and settled() resolves once they have completed; a failure is reported once through onFailure.
+export async function createBrowserNativeUploadPersistence({store,filesystem,onFailure=null}){
+ const heads=new Map(),files=await store.loadFiles();
+ for(const folder of Object.values(BROWSER_UPLOAD_FOLDERS))if(files.some(f=>BROWSER_UPLOAD_FOLDERS[f.folder]===folder)&&!filesystem.directoryExists(folder)&&!filesystem.createDirectory(folder))throw Error('Upload restore requires its folder.');
+ for(const file of files){if(filesystem.fileExists(file.path))continue;filesystem.mountFile(file);heads.set(file.key,file);}
+ const place=path=>{for(const [folder,directory]of Object.entries(BROWSER_UPLOAD_FOLDERS)){const prefix=directory.toLowerCase()+'\\';if(path.toLowerCase().startsWith(prefix)&&!path.slice(prefix.length).includes('\\'))return{folder,name:browserName(path.slice(prefix.length))};}return null;};
+ let queue=Promise.resolve(),failure=null;
+ const run=work=>{queue=queue.then(async()=>{if(!failure)await work();}).catch(error=>{failure=error;if(typeof onFailure==='function')onFailure(error);});};
+ function added(path,bytes,stat){const at=place(path);if(!at)throw Error('Upload persistence requires a file in the Uploads or Playscene Editor folder.');const key=keyOf(at.folder,at.name),copy=bytes.slice();
+  run(async()=>{const prior=heads.get(key);heads.set(key,await store.commit({folder:at.folder,name:at.name,bytes:copy,stat,expectedId:prior?.id??null}));});}
+ const unsubscribe=filesystem.subscribeDirectoryChanges(event=>{if(event.kind!=='file'||event.action!=='remove')return;const at=place(event.path);if(!at)return;let key;try{key=keyOf(at.folder,at.name);}catch{return;} //a name the store cannot hold was never stored
+  run(async()=>{const prior=heads.get(key);if(!prior)return;heads.delete(key);await store.remove({folder:prior.folder,name:prior.name,expectedId:prior.id});});});
+ async function settled(){await queue;if(failure)throw failure;}
+ return{added,settled,dispose:unsubscribe};
+}

@@ -42,6 +42,7 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
    worker.onerror=event=>{set({engine:'error',error:'Voice engine failed to start: '+(event.message||'unknown error')});reject(Error(event.message));};
   });
   ready.catch(()=>{});worker.postMessage({type:'load',engine,model:info.model,files:info.files});
+  if(state.practice)worker.postMessage({type:'target',text:state.practice.target?.text??null});
  }
  // Picks the stored engine when installed, else the first installed one.
  function choose(engines){const ids=BROWSER_VOICE_ENGINES.map(e=>e.id).filter(id=>engines[id]?.available);return ids.includes(state.speechEngine)?state.speechEngine:ids[0]??null;}
@@ -99,14 +100,20 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
  }
  // Petz 4 Voice Recognition Practice (dialog 242): a random base word, then
  // "Try n: Recognized ..." for each attempt; a match moves to another word.
+ // The original compares only the recognized word with the target (411770),
+ // so the worker checks the heard words against the target alone (the
+ // matcher's practice): no other command can win while a target is set.
  // Practice never reaches the pets.
  function pick(){const words=state.words;return words.length?words[Math.floor(Math.random()*words.length)]:null;}
- function practice(on){set({practice:on&&state.enabled?{target:pick(),tries:0,message:''}:null});return snapshot();}
- function result({transcript,ids,matches,milliseconds}){
+ function setPractice(value){set({practice:value});worker?.postMessage({type:'target',text:value?.target?.text??null});}
+ function practice(on){setPractice(on&&state.enabled?{target:pick(),tries:0,message:''}:null);return snapshot();}
+ function result({transcript,ids,matches,milliseconds,target}){
   set({transcript,matches,milliseconds});
   const p=state.practice;
-  if(p){const tries=p.tries+1,heard=matches.map(m=>m.text).join(', ')||'nothing';
-   set({practice:ids.includes(p.target?.id)?{target:pick(),tries:0,message:`Try ${tries}: Recognized ${heard}!`}:{...p,tries,message:`Try ${tries}: Recognized ${heard}.`}});return;}
+  if(p){const tries=p.tries+1;
+   if(target)setPractice({target:pick(),tries:0,message:`Try ${tries}: Recognized ${p.target.text}!`});
+   else set({practice:{...p,tries,message:`Try ${tries}: Recognized ${matches.map(m=>m.text).join(', ')||'nothing'}.`}});
+   return;}
   if(ids.length)onHeard?.({transcript,matches,words:state.words});
   if(ids.length)void game('words',{ids,level:state.level}).then(()=>refreshGame()).catch(error=>set({error:String(error?.message??error)}));
  }

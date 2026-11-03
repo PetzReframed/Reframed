@@ -1,4 +1,5 @@
 import {createNativeSpriteHolderQuery} from './native-sprite-holder-query.js';
+import {castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {createNativeMiniGameController} from './native-mini-game-controller.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -99,6 +100,10 @@ export function createNativeArabiaLifecycle(world){
    if(!nil(grabbing))return finish(0);
    call('getCursorSprite');if(!nil(world.global66a088.fieldc))return finish(0);
    const point=shell(),x=point.field2f8;if(x<rect.field0||x>=rect.field8)return finish(0);const y=point.field2fc;if(y<rect.field4||y>=rect.fieldc)return finish(0);
+   // Original-bug fix (owner-approved, bug-fixes.md): 4adb70 tests only the rectangle, so a press on
+   // the Case lying over it also tried the mini-game. A press inside the Case's drawn bounds (+140..+14c),
+   // the sprite on top, is the Case's alone.
+   const box=world.global66ab54;if(box!=null&&!nil(box)&&castNativeStartupArea(box.execution.field3b64,world)===world.global66a820){const c=box.execution;if(x>=c.field140&&x<c.field148&&y>=c.field144&&y<c.field14c)return finish(0);}
    frames.constructPredicate(predicate,0);predicate.field0={address:0x5a76e0};predicateOwned=true;
    createNativeSceneCandidateQuery(world).query(world.global66a820,vector,predicate,0);predicateOwned=false;frames.destroyPredicate(predicate);
    const count=vector.field4;

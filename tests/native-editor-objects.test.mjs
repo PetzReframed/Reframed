@@ -347,14 +347,34 @@ test('Editor StreamIn (flag 1) drops every bitmap name when one fails CheckForVa
  f.objects.readPath(editor,input,0,f.readStrings(input));assert.equal(input.at,input.bytes.length);const path=f.list().at(-1),memories=f.heap.readPointer(path,0x3cd8),m=f.heap.readPointer(memories,0);
  assert.equal(f.i32(path,0x3cdc),1);assert.equal(m.field0,0x1001f804);assert.equal(m.field8,2);assert.deepEqual([...f.heap.bytes(raw.lock(m,0,0),0,2)],[5,6]);raw.unlock(m);
  const before=f.heap.diagnostics().heapAllocations;f.objects.destroyPath(path);assert.ok(f.heap.diagnostics().heapAllocations<before);assert.equal(f.i32(path,0x3cdc),0);});
-test('UpdateBMPSprite (+314) returns without bitmaps; with one it waits for +3cf4 plus the offscreen pause, then reaches the Sprite_StaticBMP launch',()=>{const f=paths(),{editor,heap,world}=f;
+const setPoints=(f,actor,pts)=>{const s=actor.execution,p=f.world.allocateNativePetConstruction(pts.length*8),d=new DataView(f.heap.bytes(p).buffer,f.heap.bytes(p).byteOffset,pts.length*8);pts.forEach(([x,y],i)=>{d.setInt32(i*8,x,true);d.setInt32(i*8+4,y,true);});s.field3c64=p;s.field3c68=pts.length;s.field3c6c=pts.length;};
+test('UpdateBMPSprite (+314) waits for +3cf4 plus the offscreen pause, launches a Sprite_StaticBMP just off an edge, flies it, steps its filmstrips and deletes it past the end',()=>{const f=paths(),{editor,heap,world,shell}=f;world.getNativeEditorMediaStackBytes=(_o,n)=>new Uint8Array(n);
  const actor=f.objects.newPath(editor),s=actor.execution;f.objects.invoke(actor,s.field0,0x314);assert.deepEqual(f.ticks,[]);
- const v=createNativeHeapRecordViews(heap,actor);v.pointers.add(0x3ccc);const r=v.record(0x3ccc,12);createNativeMenuStrings(world).ensure(r,1);createNativeMenuStrings(world).row(r.field0,0).field0=f.ansi('Bird.bmp');r.field4=1;
+ setPoints(f,actor,[[0,75],[300,75],[640,75]]);
+ const v=createNativeHeapRecordViews(heap,actor);v.pointers.add(0x3ccc);const r=v.record(0x3ccc,12),strings=createNativeMenuStrings(world);strings.ensure(r,2);strings.row(r.field0,0).field0=f.ansi('Bird.bmp');strings.row(r.field0,1).field0=f.ansi('Bird2.bmp');r.field4=2;
+ world.getNativeEditorMediaStackBytes=(_o,n)=>new Uint8Array(n);const loaded=[];world.loadNativeEditorBitmap4361b0=(strip,name,...a)=>{loaded.push([f.text(name),...a]);const d=new DataView(heap.bytes(strip).buffer,heap.bytes(strip).byteOffset,0x150);d.setInt32(0xc,2,true);d.setInt32(0x120,20,true);d.setInt32(0x11c,10,true);return 1;};
+ const deleted=[];world.deleteNativeEditorFilmstrip100056d0=p=>{deleted.push(p);world.freeNativePetConstruction(p);};
  s.field3cf4=5000;f.objects.invoke(actor,s.field0,0x314);assert.deepEqual(f.ticks,[1000]); //(4*14)/101 = 0: no pause; 5000 >= 1000 waits
  s.field3cf4=-1;f.objects.invoke(actor,s.field0,0x314);assert.equal(f.ticks.length,2); //an unsigned compare: 0xffffffff waits too
- s.field3cf4=0;assert.throws(()=>f.objects.invoke(actor,s.field0,0x314),/Sprite_StaticBMP launch/);
- s.field3cf0={};assert.throws(()=>f.objects.invoke(actor,s.field0,0x314),/Sprite_StaticBMP flight/);
- });
+ s.field3cf4=0;s.field3cc8=0;f.objects.invoke(actor,s.field0,0x314);const sprite=heap.readPointer(actor,0x3cf0),b=sprite.execution;
+ assert.equal(nativeEditorOutlineKind(b.field0),'staticbmp');assert.equal(f.i32(sprite,0x3c68),2);assert.equal(heap.readPointer(sprite,0x3c60),actor);assert.deepEqual(loaded,[['Bird.bmp',0,1,0],['Bird2.bmp',0,1,0]]);assert.equal(b.field3b6c,-70000);
+ // From (0, 75) on the left edge: back by the diagonal round(sqrt(20^2+10^2)) = 22, then one unit at a time until the right edge passes
+ // left-1 (x = -10), then the first flight step of ((50+1)*0.02)^2*5 truncated toward zero.
+ const d0=-10+(51*0.02)*(51*0.02)*5;assert.equal(new DataView(heap.bytes(actor,0x3d10,8).buffer,heap.bytes(actor,0x3d10,8).byteOffset,8).getFloat64(0,true),d0);
+ assert.deepEqual([b.field140,b.field144,b.field148,b.field14c],[-14,70,6,80]);assert.equal(f.i32(actor,0x3cf8),0);assert.equal(f.i32(actor,0x3d20),1);
+ for(let i=0;i<10;i++)f.objects.invoke(actor,s.field0,0x314);assert.equal(f.i32(sprite,0x3c70),1);assert.equal(f.i32(actor,0x3d20),0); //every (100-50)/5 = 10 updates
+ for(let i=0;i<60;i++)f.objects.invoke(actor,s.field0,0x314);assert.equal(f.i32(actor,0x3cf8),1); //past (300, 75) the next segment
+ // InsertPtAt (100067fe): a point inserted after the segment start that the sprite has passed moves it on.
+ const at=b.field140+10;f.objects.invoke(actor,s.field0,0x310,2,{field0:at-40,field4:75});assert.equal(f.i32(actor,0x3cf8),2);
+ let n=0;while(heap.readPointer(actor,0x3cf0)&&n<400){f.objects.invoke(actor,s.field0,0x314);n++;}
+ assert.equal(heap.readPointer(actor,0x3cf0),null);assert.equal(f.i32(actor,0x3cf4),1000);assert.equal(deleted.length,2);assert.equal(heap.stackDiagnostics().frames,0);});
+test('a path deleted while its sprite flies deletes the sprite (10005d32); a custom scene loads the embedded copies',()=>{const f=paths(),{editor,heap,world}=f,actor=f.objects.newPath(editor),s=actor.execution;
+ setPoints(f,actor,[[100,75],[300,75]]);world.getNativeEditorMediaStackBytes=(_o,n)=>new Uint8Array(n);const loaded=[];
+ world.loadNativeEditorBitmapMemory436380=(strip,memory,...a)=>{loaded.push([memory,...a]);const d=new DataView(heap.bytes(strip).buffer,heap.bytes(strip).byteOffset,0x150);d.setInt32(0xc,2,true);d.setInt32(0x120,8,true);d.setInt32(0x11c,8,true);return 1;};
+ const v=createNativeHeapRecordViews(heap,actor);v.pointers.add(0x3cd8);const m=v.record(0x3cd8,12),memory={tag:'embedded'};m.field0=world.allocateNativePetConstruction(4);heap.writePointer(m.field0,0,memory);m.field4=1;m.field8=1;
+ editor.fielddd4=0x16;s.field3cf4=0;f.objects.invoke(actor,s.field0,0x314);assert.deepEqual(loaded,[[memory,0,1,0]]);const sprite=heap.readPointer(actor,0x3cf0);assert.ok(sprite);
+ assert.deepEqual([sprite.execution.field140,sprite.execution.field148],[101,109]); //not on an edge: it starts at (100, 75) and moves at once
+ heap.writePointer(m.field0,0,null);m.field4=0;const before=heap.diagnostics().heapAllocations;f.objects.destroyPath(actor);assert.ok(heap.diagnostics().heapAllocations<before);assert.equal(heap.readPointer(actor,0x3cf0),null);});
 test('the path popup (100064d0, exe menu 220) checks the direction and colour, grays the sprite rows without bitmaps and removes Frame Rate and Frame Direction',async t=>{if(!process.env.PETZ_GAME_DIR)return t.skip('PETZ_GAME_DIR required');
  const run=spawnSync('.venv/Scripts/python.exe',['-c',"import os,json;from pathlib import Path;from petz.assets import AssetStore;from petz.native_application_ui_resources import native_application_ui_sources;print(json.dumps(native_application_ui_sources(AssetStore(Path(os.environ['PETZ_GAME_DIR'])))))"],{encoding:'utf8',maxBuffer:1<<24});assert.equal(run.status,0,run.stderr);
  const f=paths(),{editor,heap,world,shell}=f,ui={},api=await createNativeApplicationUiResources({module:ui,payload:JSON.parse(run.stdout),memory:heap});Object.assign(world,api.hostServices);shell.field518=ui;

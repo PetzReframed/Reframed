@@ -72,7 +72,8 @@ function embossed(image){
  return{width:w,height:h,data:out};
 }
 
-export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=()=>null}){
+// selected(element, index, mouse), when given, follows every highlight change (Windows sends WM_MENUSELECT then).
+export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=()=>null,selected:onSelected=null}){
  const panels=new WeakMap(),images=new Map(),sources=new WeakMap(),separators=new WeakSet();
  const image=handle=>{if(handle===null||handle===0||handle===undefined||!readBitmap)return null;if(!images.has(handle))images.set(handle,readBitmap(handle));return images.get(handle);};
  const css=(element,style)=>{Object.assign(element.style,style);return element;};
@@ -123,7 +124,7 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=
    state.rows=children.map(el=>{const known=state.rows.find(r=>r.el===el);if(known)return known;const bound=sources.get(el);
     if(!bound){if(!separators.has(el))throw Error('Browser popup look requires its own rows and separators.');return{el,kind:'separator',source:null,parts:{}};}
     const r={el,kind:kindOf(bound.source),source:bound.source,text:bound.text,parts:{}};
-    el.addEventListener('pointerenter',()=>{if(!state.hold)select(element,state.rows.indexOf(r));});el.addEventListener('focus',()=>{if(state.keyboard)select(element,state.rows.indexOf(r));});return r;});
+    el.addEventListener('pointerenter',()=>{if(!state.hold)select(element,state.rows.indexOf(r),true);});el.addEventListener('focus',()=>{if(state.keyboard)select(element,state.rows.indexOf(r));});return r;});
   }
   measure(element,state);
   const sizes=state.rows.map((r,i)=>size(state,r,i)),width=Math.max(0,...sizes.map(s=>s.width));state.width=width;
@@ -187,12 +188,13 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=
    css(arrow,{left:`${W-M.cxMenuCheck-1+5}px`,top:`${(((H-M.cyMenuCheck)/2)|0)+3}px`,color:selected?C.highlightText:disabled?C.shadow:C.menuText});
   }
  }
- function select(element,index){
+ function select(element,index,mouse=false){
   const state=panels.get(element);if(!state||state.selected===index)return;
   if(state.sub&&index!==state.subIndex&&index!==-1)closeSubmenu(element);
   const previous=state.selected;state.selected=index;
   if(state.kind==='custom'){layout(element);return;}
   for(const i of [previous,index]){const r=state.rows[i];if(r&&r.kind!=='separator')render(state,r,i===index);}
+  onSelected?.(element,index,mouse);
  }
  // A cascading submenu beside its row (Windows places it at the parent's
  // inner right edge, its first row level with the parent row).
@@ -209,7 +211,7 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=
  // list scrolls to show it (408510 moves its first/last visible rows +28/+2c).
  function keySelect(element,index){
   const state=panels.get(element);if(!state)throw Error('Browser popup look requires its own panel.');select(element,index);
-  if(!state.hold){const move=e=>{if(!e.movementX&&!e.movementY)return;state.hold=null;element.removeEventListener('pointermove',move);select(element,state.rows.findIndex(r=>r.el===e.target));};state.hold=move;element.addEventListener('pointermove',move);}
+  if(!state.hold){const move=e=>{if(!e.movementX&&!e.movementY)return;state.hold=null;element.removeEventListener('pointermove',move);select(element,state.rows.findIndex(r=>r.el===e.target),true);};state.hold=move;element.addEventListener('pointermove',move);}
   const r=state.rows[index];if(!r)return;
   let top=state.frame-1;for(let i=0;i<index;i++)top+=state.rows[i].height;
   const scroll=element.scrollTop,view=element.clientHeight;

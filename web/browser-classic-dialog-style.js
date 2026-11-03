@@ -94,6 +94,9 @@ ${W} input[type=range]{appearance:none;height:21px;margin:0;padding:0;background
 ${W} input[type=range]::-webkit-slider-runnable-track{height:4px;background:${FACE};box-shadow:${SUNKEN}}
 ${W} input[type=range]::-webkit-slider-thumb{appearance:none;width:11px;height:21px;margin-top:-9px;background:${FACE};box-shadow:${WINDOW}}
 ${W} input[type=range]:focus-visible{outline:1px dotted ${TEXT}}
+${W} input[type=range].nd-vert::-webkit-slider-runnable-track{width:4px;height:auto}
+${W} input[type=range].nd-vert::-webkit-slider-thumb{width:21px;height:11px;margin:0 0 0 -9px}
+${W} .nd-tics{position:absolute;inset:0;pointer-events:none;color:${DARK}}
 ${W} select.nd-combo{appearance:none;box-sizing:border-box;height:21px;margin:0;padding:2px 20px 2px 3px;border:0;border-radius:0;color:${TEXT};font:inherit;letter-spacing:inherit;outline:none;background:#fff ${image(comboButton(TEXT))} no-repeat right 2px top 2px;box-shadow:${SUNKEN}}
 ${W} select.nd-combo:disabled{color:${GRAY};background:${FACE} ${image(comboButton(GRAY))} no-repeat right 2px top 2px}
 ${W} select.nd-combo>option{background:#fff;color:${TEXT}}

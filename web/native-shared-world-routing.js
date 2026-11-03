@@ -5,6 +5,7 @@ import {nativeWeatherParticleKind,NATIVE_WEATHER_PARTICLE_TABLES} from './native
 import {nativeEditorOutlineKind,nativeEditorOutlineTables} from './native-editor-outline.js';
 import {createNativeEditorObjects} from './native-editor-objects.js';
 import {createNativeEditorMedia} from './native-editor-media.js';
+import {createNativeEditorPathSprite} from './native-editor-path-sprite.js';
 import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
@@ -321,10 +322,12 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
       if (editorKind && capturedTable === nativeEditorOutlineTables(actor.execution.field0.module)[editorKind].host) {
         embeddedOwner(actor, host);
         // The interaction's Sprite_BMP Host 1ff64: AlpoSprite::RunClicks 4a7070, RunAlways, RunUpdate 1000a000.
-        if (editorKind === 'bmp') {
+        // The path's Sprite_StaticBMP Host 1f15c: RunClicks 4a7070, RunAlways and RunUpdate 4a7670.
+        if (editorKind === 'bmp' || editorKind === 'staticbmp') {
           const base = createNativeWorldUpdate(null, world).updateScenePhase, media = createNativeEditorMedia(world);
-          if (slot === 0) return createNativeAlpoUpdatePhases(actor, world, base, (owner, table, n, ...args) => media.invoke(owner, table, n, ...args)).runInputPhase();
+          if (slot === 0) return createNativeAlpoUpdatePhases(actor, world, base, (owner, table, n, ...args) => editorKind === 'bmp' ? media.invoke(owner, table, n, ...args) : createNativeEditorPathSprite(world).invoke(owner, table, n, ...args)).runInputPhase();
           if (slot === 4) return createNativePetUpdatePhases(actor, world, base).runHistoryPhase();
+          if (slot === 8 && editorKind === 'staticbmp') return createNativePetUpdate(actor, world, base).runAlpoUpdate();
           if (slot === 8) return media.hostUpdate(actor, () => createNativePetUpdate(actor, world, base).runAlpoUpdate());
           fail('Editor Sprite_BMP Host phase0/4/8');
         }

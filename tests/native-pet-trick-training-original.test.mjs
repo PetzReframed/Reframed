@@ -53,7 +53,10 @@ function lesson({species,penalty=false,reward}){return async owners=>{
  assert.equal(createNativeTraitMapping(actor,world).value(16,actor),100,'Dogginess is 100');
  // The box stands clear of the Family Room cabinet: a press inside the cabinet's
  // rectangle is claimed by it (hover reference 66a098) before the treat sees it.
- const box=createNativeHostToyInitialization(world).initialize(world.global66a820,Uint8Array.from([...'Beef Treat Box'].map(c=>c.charCodeAt(0)).concat(0)),0,{field0:480,field4:rect().bottom});
+ // On the 2026-11-01 pin the saved test dog waits at x 432..621 through the listening
+ // updates; a box at 480 lies under it and the press never reaches the treat, so for
+ // the dog the box stands at 380 (drawn at 405..476), between the cabinet and the dog.
+ const box=createNativeHostToyInitialization(world).initialize(world.global66a820,Uint8Array.from([...'Beef Treat Box'].map(c=>c.charCodeAt(0)).concat(0)),0,{field0:species==='dog'?380:480,field4:rect().bottom});
  const host=box.execution.field3430,treat=heap.readPointer(host.field110,0),t=treat.execution;assert.equal(nativeFamilyRoomToyKind(t.field0),'treat');
  const listening=()=>{const d=createNativePetStateLocomotion(world).invoke(actor,s.field0,0x908);return d===null||d===0||d.flag17===0;};
  step('place',rect(),{});
@@ -84,6 +87,10 @@ function lesson({species,penalty=false,reward}){return async owners=>{
   if(performing(c)&&TRICK_PLANS.includes(c.plan))performed.push({plan:c.plan,action:goal().field28,row});
   if(stage==='first'&&performing(c)){first={row,entry,session:c.row[1]};stage=penalty?'penalty':'reward';log.push(`first trick row ${row} at ${tick}`);}
   if((stage==='penalty'||stage==='reward'&&reward==='hand'&&!feeding)&&c.row[2]===-1){stage='first';log.push(`lesson restarted at ${tick}`);}
+  // An attempt that drops its trick row while the treat is on its way to the mouth would
+  // eat it with no row to reward (the saved test dog on the 2026-11-01 pin): the treat goes
+  // back to the spot and the lesson starts again.
+  if(stage==='reward'&&reward==='hand'&&feeding&&!ateFromHand&&c.row[2]===-1){feeding=null;stage='first';log.push(`feeding restarted at ${tick}`);}
   if(stage==='reward'&&reward==='drop'&&performing(c)){
    // A trick is being performed: release the treat beside the pet (a slow drop, Event 3).
    step(`still${tick}`,point,{left:true});step(`release${tick}`,point,{});
@@ -92,7 +99,8 @@ function lesson({species,penalty=false,reward}){return async owners=>{
   }
   if(stage==='reward'&&reward==='hand'&&(feeding||c.goal===102&&c.plan===103&&c.phase>=8&&c.phase<=10&&c.attempt>=2&&row>=0)){
    // Bring the treat to the pet's mouth in small steps, only while it is farther than 6.
-   feeding??={row,weight:entry[4]};const gap=mouthGap();
+   // The treat is freed once eaten from the hand (State 38); its +318 is read only while held.
+   feeding??={row,weight:entry[4]};const gap=world.global66a088.fieldc===treat?mouthGap():{x:0,y:0};
    if(Math.hypot(gap.x,gap.y)>=6&&world.global66a088.fieldc===treat)point={x:point.x+Math.max(-12,Math.min(12,gap.x)),y:point.y+Math.max(-12,Math.min(12,gap.y))};
    step(`feed${tick}`,point,{left:world.global66a088.fieldc===treat});
    if(state().pose===38)ateFromHand=true;
@@ -102,7 +110,7 @@ function lesson({species,penalty=false,reward}){return async owners=>{
   }
   // Shake while the pet waits for a trick; in the penalty stage only at a later attempt of the same goal.
   if(waiting(c)&&(stage!=='penalty'||c.attempt>=2))step(`shake${tick}`,{x:point.x+(shakes++%2?30:-30),y:point.y},{left:true});
-  else step(`hold${tick}`,point,{left:true});
+  else{if(point.x!==spot.x||point.y!==spot.y)point={x:point.x+Math.max(-12,Math.min(12,spot.x-point.x)),y:point.y+Math.max(-12,Math.min(12,spot.y-point.y))};step(`hold${tick}`,point,{left:true});}
   assert.equal(world.global66a088.fieldc,treat,'the treat stays in the hand until the reward');
   // The penalty lands when a later attempt (plan +28 > 0) leaves phase 9 or 10 with a session or timeout.
   const n=state();

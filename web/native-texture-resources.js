@@ -3,6 +3,7 @@ import {
   NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE,
 } from "./native-resource-library.js";
 import { decodeNativeBase64, nativeEncodedLength } from "./native-base64.js";
+import { NATIVE_PIG_BUNNY_ICONS } from "./native-pig-bunny-icons.js";
 
 // Imported resource bytes only. Await acquisition/verification before XLoad.
 // This is NOT an engine world: compose hostServices with the caller's allocator,
@@ -158,7 +159,7 @@ export function registerNativeResourceModules(registry, entries, {pinned = true}
     const rows = state.records.get(existing).resources;
     for (const {metadata, bytes} of resources) {
       const previous = rows.get(`${metadata.type}:${nameKey(metadata.name)}`);
-      if (previous && ["offset", "size", "sha256", "language", "conversion"].some(key => previous.resource[key] !== metadata[key])) {
+      if (previous && !previous.port && ["offset", "size", "sha256", "language", "conversion"].some(key => previous.resource[key] !== metadata[key])) {
         fail("module resource identity conflict");
       }
       if (bytes !== null && !(bytes instanceof Uint8Array)) fail("verified resource bytes required");
@@ -177,6 +178,14 @@ export function registerNativeResourceModules(registry, entries, {pinned = true}
       const previous = row.resources.get(key);
       if (!previous) row.resources.set(key, {resource:metadata, bytes});
       else if (previous.bytes === null && bytes !== null) previous.bytes = bytes;
+    }
+    // Port addition (native-pig-bunny-icons.js): Pig's and Bunny's port-drawn icons stand
+    // in for bitmap 1050 and their icon sprites from the first registration on.
+    for (const [key, bytes] of NATIVE_PIG_BUNNY_ICONS[canonical.sha256] ?? []) {
+      if (row.resources.get(key)?.port) continue;
+      const [type, name] = key.split(":");
+      row.resources.set(key, {resource:Object.freeze({name, type, language:"1033", offset:null, size:bytes.length,
+        sha256:null, container:canonical.container, port:true}), bytes, port:true});
     }
     return canonical;
   });

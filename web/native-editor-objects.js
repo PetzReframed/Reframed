@@ -36,6 +36,7 @@ import {createNativeAlpoIdAllocation} from './native-alpo-id-allocation.js';
 import {createNativeEditorBitmap} from './native-editor-bitmap.js';
 import {createNativeEditorMedia} from './native-editor-media.js';
 import {createNativeEditorSounds} from './native-editor-sounds.js';
+import {createNativeEditorPathSprite} from './native-editor-path-sprite.js';
 
 // Editor.env outline editing shared by every object class, and the complete
 // Sprite_Surface_Above (page 13, Area +d18):
@@ -72,8 +73,8 @@ import {createNativeEditorSounds} from './native-editor-sounds.js';
 //   10005c80/10005cd0, +304 InitOutlineMenu 100064d0 (exe menu 220), +2f4 ProcessOutlineMenu 100078c0
 //   (the 15c30 arm 165f4), +30c RemovePt 10006770, +310 InsertPtAt 100067d0, the gate of +314
 //   UpdateBMPSprite 100069c0, +318 StreamIn 10005fe0, +31c StreamOut 10006320, New Path 168e9 (0x4ec)
-//   and the +d24 read row of 1000d910. The flying Sprite_StaticBMP (100052d0..), Load Bitmap (10013cb0),
-//   Specify... (dialog 0xdd, GetRGBDialogProc 10007750) and embedded bitmap files remain explicit boundaries.
+//   and the +d24 read row of 1000d910. UpdateBMPSprite past its gate, the flying Sprite_StaticBMP (100052d0..) and
+//   InsertPtAt's sprite branch are native-editor-path-sprite.js; Load Bitmap and Specify... are native-editor-media.js.
 // - Sprite_Interaction (page 15, Area +d30): constructor 10008190 (unwind 1001b080), the deleting destructor
 //   100084a0/100084d0, +4c SetDirty 10008ab0, +2e4 HandleOutlineMenu 10008c10, +2ec ShowSprite 10008ec0, +2f0
 //   HideSprite 10008fd0, +2f4 ProcessOutlineMenu 10008ae0, +304 InitOutlineMenu 10008690 (exe menu 207), +308
@@ -635,20 +636,17 @@ export function createNativeEditorObjects(world){
  // 10005cd0 (from 10005c80, which then runs ~XSmartObject(+3d28) and PetzDelete): the flying sprite and each
  // embedded bitmap through their +0, the names, then the Outline destructor body (the same as 100016e0).
  function destroyPath(actor,module=actor.execution.field0.module){const s=actor.execution,memories=pathVector(actor,0x3cd8);publish(s,nativeEditorOutlineTables(module).path);
-  if(!nil(s.field3cf0))fail('Sprite_StaticBMP deleting destructor (10005cd0 at 10005d32)');
+  if(!nil(s.field3cf0)){const sprite=actorOf(s.field3cf0);createNativeEditorPathSprite(world).invoke(sprite,sprite.execution.field0,0,1);s.field3cf0=null;} //+0(1): 10005680
   for(let i=0;i<memories.field4;i++){const m=heap(memories.field0).readPointer(memories.field0,i*4);if(!nil(m)){createNativeActorDeletion(world).invoke(m,m.field0,0,1);heap(memories.field0).writePointer(memories.field0,i*4,null);}} //+0(1): 10006300
   memories.field4=0;if(!nil(memories.field0)){free(memories.field0);memories.field0=null;}
   freeSounds(pathVector(actor,0x3ccc));outline().destroy(actor,module);}
  // +30c 10006770: RemovePoint, then the sprite's segment +3cf8 steps back when the point is at or before it.
  function removePathPoint(s,i){removePoint(s,i);if(i<=s.field3cf8)s.field3cf8=(s.field3cf8-1)|0;}
- // +310 100067d0: 100183b0 (InsertPoint's growth), then only a flying sprite (+3cf0) adjusts its segment.
- function insertPathPoint(s,i,point){insertPoint(s,i,point);if(!nil(s.field3cf0))fail('Sprite_StaticBMP position (100067d0 at 100067fe, its +34)');}
+ // +310 100067d0: 100183b0 (InsertPoint's growth), then only a flying sprite (+3cf0) adjusts its segment (100067fe).
+ function insertPathPoint(actor,i,point){insertPoint(actor.execution,i,point);createNativeEditorPathSprite(world).insertedPoint(actor,i);}
  // +314 100069c0 (each Editor update, 1000c030): no sprite and no bitmaps returns; otherwise the next start
- // (+3cf4 plus the offscreen pause) is compared with GetTickCount before a Sprite_StaticBMP is launched.
- function updatePathSprite(actor){const s=actor.execution;if(!nil(s.field3cf0))fail('Sprite_StaticBMP flight (100069c0 at 10006d94)');
-  if(s.field3cd0<=0&&pathVector(actor,0x3cd8).field4<=0)return;
-  const ms=pauseMs(s),now=call('getTickCount')>>>0;if((((s.field3cf4+ms)|0)>>>0)>=now)return;
-  fail('Sprite_StaticBMP launch (100069c0 at 10006a68)');}
+ // (+3cf4 plus the offscreen pause) is compared with GetTickCount before a Sprite_StaticBMP is launched and flown.
+ function updatePathSprite(actor){return createNativeEditorPathSprite(world).update(actor);}
  // +304 100064d0 (frame 0x30: this +0, MENUITEMINFOA +4): the base popup, Travel Direction and Transparent
  // Color checks; without bitmaps Travel Speed, Offscreen Pause and Start Sprite Now and the submenus holding
  // 0x4eec and 0x4ef3 are grayed; with at most one the Frame Direction submenu and Frame Rate are removed;
@@ -809,7 +807,7 @@ export function createNativeEditorObjects(world){
   if(id===0x4e8a){const sel=actorOf(target()),s=sel.execution;if(!byte(s.flag3cb4)){const vector=pageVector(s.field3cbc);if(vector===null)fail('Editor page vector (16594 dereferences it)');for(let i=0;i<vector.field4;i++){child(vector,i).execution.flag3cb4=0;v(child(vector,i),0x4c,1);}s.flag3cb4=1;}h.writePointer(area,0xf74,null);return true;}
   return false;}
  // Outline virtuals not owned by native-editor-outline.js.
- function invoke(actor,table,slot,...args){actor=actorOf(actor);const s=actor.execution,kind=nativeEditorOutlineKind(table);if(!kind)fail('captured Editor outline table');if(kind==='bmp')return media().invoke(actor,table,slot,...args);
+ function invoke(actor,table,slot,...args){actor=actorOf(actor);const s=actor.execution,kind=nativeEditorOutlineKind(table);if(!kind)fail('captured Editor outline table');if(kind==='bmp')return media().invoke(actor,table,slot,...args);if(kind==='staticbmp')return createNativeEditorPathSprite(world).invoke(actor,table,slot,...args);
   if(slot===0x74)return draw(actor,...args);
   if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return createNativeFrameReference(actor,world).advanceToNextBallState(true);} //ScriptSprite::SetClean then +120(1)
   if(slot===0x48)return createNativeAlpoDrawPoint(actor,world).forwardDirty(0x48,...args); //AlpoSprite::SetDirty(rect,bool) 4207b0
@@ -818,7 +816,7 @@ export function createNativeEditorObjects(world){
   if(kind==='below'&&slot===0x2e4)return belowMenu(actor,...args);
   if(kind==='interaction'){if(slot===0x2e4)return belowMenu(actor,args[0],interactionSounds(actor));if(slot===0x2f4)return interactionMenu(actor,...args);if(slot===0x304)return interactionPopup(actor);if(slot===0x308)return interactionDrag(actor,...args);
    if(slot===0x4c)return interactionDirty(actor,...args);if(slot===0x2ec)return showInteraction(actor);if(slot===0x2f0)return hideInteraction(actor);if(slot===0x314)return streamInInteraction(actor,...args);if(slot===0x318)return streamOutInteraction(actor,...args);}
-  if(kind==='path'){if(slot===0x2f4)return pathMenu(actor,...args);if(slot===0x30c)return removePathPoint(s,...args);if(slot===0x310)return insertPathPoint(s,...args);if(slot===0x304)return pathPopup(actor);if(slot===0x314)return updatePathSprite(actor);if(slot===0x318)return streamInPath(actor,...args);if(slot===0x31c)return streamOutPath(actor,...args);}
+  if(kind==='path'){if(slot===0x2f4)return pathMenu(actor,...args);if(slot===0x30c)return removePathPoint(s,...args);if(slot===0x310)return insertPathPoint(actor,...args);if(slot===0x304)return pathPopup(actor);if(slot===0x314)return updatePathSprite(actor);if(slot===0x318)return streamInPath(actor,...args);if(slot===0x31c)return streamOutPath(actor,...args);}
   if(slot===0x2e4||slot===0x2f4)return; //100014a0 RET4, 100014f0 RETC
   if(slot===0x2e8)return contains(actor,...args);
   if(slot===0x308)return 1; //10001520

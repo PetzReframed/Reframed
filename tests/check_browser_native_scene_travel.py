@@ -264,15 +264,7 @@ def run(browser, origin, runtime, scene, with_pet, screenshot=None, host=False, 
             if crab:
                 native(page, "R=>{R.owners.world.nativeCheckBeachArea=R.owners.world.global66a820;return true;}")
         link = HOST_LINKS.get(scene)
-        if host and scene == 'Back Yard':
-            # NATIVE_PIG_BUNNY_HOSTS_LOADABLE is false: CreateHostCharacter accepts the rolls,
-            # draws the species and stops before loading the pig or bunny.
-            until = time.monotonic() + 120
-            while not native(page, "R=>R.owners.world.nativePigBunnyHostSkipped|0"):
-                if time.monotonic() > until: raise AssertionError('MakeHostCharacter never reached the castle host')
-                page.wait_for_timeout(200)
-            out['host'] = {'skipped': native(page, "R=>R.owners.world.nativePigBunnyHostSkipped|0"), 'link': native(page, "(R,C,G,o)=>R.owners.world.global66a820['field'+o.toString(16)].fieldc?1:0", link)}
-        elif host:
+        if host:
             until = time.monotonic() + 120
             while (found := native(page, HOST, link)) is None:
                 if time.monotonic() > until: raise AssertionError('No host character arrived')
@@ -325,7 +317,7 @@ def run(browser, origin, runtime, scene, with_pet, screenshot=None, host=False, 
         if crab:
             # KillTempAlpo (100035c0) deletes the crab through slot 0 and clears +ca4.
             out['crabAfter'] = native(page, "R=>{const a=R.owners.world.nativeCheckBeachArea;delete R.owners.world.nativeCheckBeachArea;return a.fieldca4?1:0;}")
-        if host and scene != 'Back Yard':
+        if host:
             out['hostAfter'] = native(page, HOST_GONE)
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 40)
         if with_pet:
@@ -379,7 +371,12 @@ def run(browser, origin, runtime, scene, with_pet, screenshot=None, host=False, 
             # RealFillOnce (10002f90) places the Watering Can on the first visit.
             assert 'Toyz/Watering Can.toy' in b['toys'], out
         if host and scene == 'Back Yard':
-            assert out['host']['skipped'] >= 1 and out['host']['link'] == 0, out
+            # The castle's pig (Pig.pig) or bunny (Bunny.bunny), a plain pet: with the pigs and
+            # bunnies switch on (the default) the port moves it into the scene.
+            h = out['host']
+            assert h['module'] and any(n in h['module'] for n in ('Pig.', 'Bunny.')), out
+            assert h['flag200'] and h['inArea'], out
+            assert out['hostAfter']['freed'] or out['hostAfter']['deleteFlag'] == 1, out
         elif host:
             h = out['host']
             assert h['flag200'] and h['inArea'] and h['onScreen'], out

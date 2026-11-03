@@ -48,13 +48,13 @@ function fixture(){
 // A picked flower: past the seed state, no longer rooted, at full bloom.
 function picked(f,actor){const s=actor.execution;if(nativeFamilyRoomToyKind(s.field0)!=='seed')return actor;const api=createNativeSpriteSeed(f.world);api.setLive(actor);s.field3c78=0;s.flag3c70=0;return actor;} //SetLive clears the seed byte; picking runs SetDead (live byte 0)
 
-test('every flower kind passes the Vase drop test; Catnip, the Carrot, seeds and live plants keep the original answers',()=>{
+test('every flower kind passes the Vase drop test; Catnip, seeds and live plants keep the original answers, a Carrot is never admitted',()=>{
  const f=fixture(),vase=f.vaseAt('Vase 130',[100,100,139,147]);f.shell.field2f8=120;f.shell.field2fc=110;
  const answer=(name,selector,setup=()=>{})=>{const a=f.make(name,selector,200);picked(f,a);const s=a.execution;[s.field140,s.field144,s.field148,s.field14c]=[400,400,480,440];setup(s);const r=createNativeMarbleVase(f.world).dropTest(vase,a);createNativeActorDeletion(f.world).invoke(a,s.field0,0,1);return r;};
  for(const[name,selector]of VASE_FLOWERS)assert.equal(answer(name,selector),2,`${name} goes in the Vase whatever its width`);
  assert.equal(answer('Catnip Plant',0),1,'Catnip Plant is not a flower: original refusal');
  assert.equal(answer('Carrot Seeds',1),1,'a wide carrot keeps the original width refusal');
- assert.equal(answer('Carrot Seeds',1,s=>{s.field148=s.field140+48;}),2,'a carrot narrower than Vase+10 is admitted as in the original');
+ assert.equal(answer('Carrot Seeds',1,s=>{s.field148=s.field140+48;}),1,'a carrot is never a Vase flower, even narrower than Vase+10 (owner rule)');
  assert.equal(answer('Daisy Seeds',1,s=>{s.flag3c68=1;}),1,'a seed that never rooted is not a flower');
  assert.equal(answer('Daisy Seeds',1,s=>{s.flag3c70=1;}),1,'a rooted plant is not picked');
  f.shell.field2f8=0;f.shell.field2fc=0;assert.equal(answer('Flowers',0),0,'outside the mouth nothing is admitted');
