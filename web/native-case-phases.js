@@ -38,9 +38,12 @@ import {createNativeFamilyRoomToyInitialization} from './native-family-room-toy-
 import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.js';
 import {createNativeOberonInitialization} from './native-oberon-initialization.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {createNativeWarningMessage} from './native-warning-message.js';
 // Case Host history4e4e80..4e4fc2 and run4e2020..4e2083.
 // Input4e17a0 includes native inventory/button interaction. Reached platform
 // dialogs, download casts and manager command consumers remain explicit.
+// Inside DoWM_TIMER 401b40 only stores the occupied-slot message and queues shell request 7.
+const deferred=task=>{const step=task.next();if(!step.done)throw Error('Native Case phases require the DoWM_TIMER deferral of the occupied-slot message.');return step.value;};
 export function createNativeCasePhases(world,updateScenePhase){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Case phases require ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Case phases require synchronous ${name}.`);return r;};
  const use=(name,body,...args)=>world[name]===undefined?body(...args):call(name,...args);
@@ -176,7 +179,7 @@ export function createNativeCasePhases(world,updateScenePhase){
      if(use('compareNativeCaseAreaName',compareAreaName,scene,0x63b2b0)===0){shell().field758=0x20b9;notice(0x40,15,0);continue;}
      const restrictions=scene.field9d4;if(restrictions!==null&&restrictions.flag14)continue;
      const slot=slots?slots.visible(s,i):i; //the logical slot this button shows
-     if(world.global66aa04!==0){if((slots?slots.ref(s,slot):s[i===0?'field3d98':'field3da8']).fieldc!==null)call('showNativeCasePetDialog401b40',19,0x1586,0x1589,heap.bytes(call('getNativeCaseGlobals478410'),0x167),0,0,0,0);else{live(0x2d8,slot);dirty(i);}}
+     if(world.global66aa04!==0){if((slots?slots.ref(s,slot):s[i===0?'field3d98':'field3da8']).fieldc!==null)deferred(createNativeWarningMessage(world).warning(0x13,0x1586,0x1589,heap.bytes(call('getNativeApplicationGlobals'),0x167,1),0,0,0,0));else{live(0x2d8,slot);dirty(i);}}
      else use('setNativeCaseArea4ceb10',(manager,name)=>createNativeOberonInitialization(world).request(manager,name),world.global66a810,Uint8Array.from([...'Adoption Center'].map(c=>c.charCodeAt(0)).concat(0))); //0x63ac10
      sound(actor,s.field0,0x7c);
     }else if(i===2)notice(0x68,5);

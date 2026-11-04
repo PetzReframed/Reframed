@@ -59,7 +59,7 @@ export function createNativeCaseDrawing(world){
      putText(GO_TO);translate();measure(2);const f=frame(index.field0);paint(s.field3c24,f,button,button);label(2);
     }else if(i===7){
      frames.namedRectangle(s.field3c24,v.record(0xc0,16),'ToyzA');film=s.field3c24;const r=frames.rectangle(film,v.record(0xa0,16),film.field112),left=r.field0,b=virtual(actor,s.field0,0x28),boundsLeft=b.field0,x=((view?view.knob:s.field3e44)+boundsLeft-left)|0,slider=at(0x3ce4),top=slider.field4,y=half(slider.fieldc+top),oldTop=slider.field4,oldBottom=slider.fieldc,oldLeft=slider.field0,oldRight=slider.field8;shift(slider,(x-half(oldRight+oldLeft))|0,(y-half(oldBottom+oldTop))|0);const f=frame(7);paint(s.field3c24,f,slider,slider);
-    }else{const f=frame(i);paint(s.field3c24,f,button,button);}
+    }else{const own=i===8||i===9?buttons.icon(actor,i):null;if(own)paint(own.film,own.frame,button,button);else{const f=frame(i);paint(s.field3c24,f,button,button);}} //port addition: a pig's or bunny's own CaseIcon (native-case-button-frames.js)
    }
    if(world.nativeCaseSlots)world.nativeCaseSlots.draw(actor,destination,clip); //port addition: the slot list's arrows (native-case-slots.js)
    let registerEDI=10;
