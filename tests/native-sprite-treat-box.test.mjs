@@ -8,6 +8,8 @@ import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../web/nat
 import {createNativeSpriteTreatBox,NATIVE_SPRITE_TREAT_BOX_MODULES,isNativeTreatFilmstripTable,isNativeTreatBoxModuleSlot} from '../web/native-sprite-treat-box.js';
 import {createNativeToyUpdateVirtuals} from '../web/native-toy-update-virtuals.js';
 import {createNativeAlpoDropTargets} from '../web/native-alpo-drop-targets.js';
+import {createNativePetGoalTargetPredicate} from '../web/native-pet-goal-target-predicate.js';
+import {createNativePetTricks} from '../web/native-pet-tricks.js';
 import {createNativePetEatFood} from '../web/native-pet-eat-food.js';
 import {constructNativeSpriteReference,createNativeReferenceLink} from '../web/native-reference-link.js';
 
@@ -159,3 +161,26 @@ test('Bacon and Spider Snacks: Beef adjectives, their own art loaders, and grab,
  spider.execution.flag3666=0;playback.invoke(spider,spider.execution.field0,0x19c,null,null);assert.deepEqual(groups.splice(0),[]);assert.deepEqual(events.splice(0),[0x2a8,3]);
 });
 
+
+// Original 500980 rejects every Healthy treat (70..80), despite tips 436/885.
+test('Healthy treats train without changing their original food adjectives or RNG',()=>{
+ for(let value=70;value<=80;value++){
+  const f=fixture({draws:[(value-70)*4]}),treat=f.make('Toyz/Healthy Treat Box.toy',true),box=f.make('Toyz/Healthy Treat Box.toy');
+  createNativeFamilyRoomToyInitialization(f.world).invoke(treat,treat.execution.field0,0x2e4,1,null);
+  const values=Array.from({length:27},(_,i)=>adj(treat,i)),draws=f.used.length;
+  const api=createNativePetTricks(f.world,(a,slot,index)=>{assert.equal(slot,0x18c);return adj(a,index);});
+  assert.equal(adj(treat,11),value);assert.equal(api.trainable({},treat),1);
+  assert.equal(createNativePetGoalTargetPredicate(f.world).invoke({}, {address:0x5b92d8},0x798,treat),1);
+  assert.deepEqual(Array.from({length:27},(_,i)=>adj(treat,i)),values);assert.equal(f.used.length,draws);
+  // The box and unrelated low-value food do not gain a new training route.
+  box.execution.field3af0=value;box.execution.field3af4=100;
+  assert.equal(api.trainable({},box),0);
+  const beef=f.make('Toyz/Beef Treat Box.toy',true);beef.execution.field3af0=value;beef.execution.field3af4=100;
+  assert.equal(api.trainable({},beef),0);
+  const forged={execution:{field3acc:33,field3af0:value,field3af4:100,field0:{...treat.execution.field0}}};
+  assert.deepEqual([2,11,12].map(i=>adj(forged,i)),[33,value,100]);
+  assert.equal(api.trainable({},forged),0,'copied module/table fields are not a canonical treat class');
+  treat.execution.field3af4=99;assert.equal(api.trainable({},treat),0);
+  treat.execution.field3af4=100;treat.execution.field3acc=5;assert.equal(api.trainable({},treat),0);
+ }
+});

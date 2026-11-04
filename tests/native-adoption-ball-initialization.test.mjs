@@ -15,8 +15,8 @@ test('standard Sprite_Ball modules construct as the star layout and write their 
   'Jingle Ball':[[2,1],[6,0],[7,13],[8,15],[9,35],[10,2],[19,35],[25,90],[26,75],[27,45],[33,90]],
   'Soccer Ball':[[2,1],[6,0],[7,9],[8,40],[9,30],[11,45],[19,40],[23,5],[25,90],[26,80],[27,15],[35,50],[10,2]],
   'Rubber Duo Ball':[[2,1],[6,6],[7,9],[8,35],[9,35],[11,45],[19,55],[23,15],[25,90],[26,90],[27,15],[35,50],[10,1]],
-  'Red And Yellow Circus Ball':[[2,1],[6,5],[7,8],[8,35],[9,15],[10,4],[11,25],[12,15],[23,35],[25,75],[26,15],[35,50]],
-  'Striped Circus Ball':[[2,1],[6,2],[7,8],[8,35],[9,15],[10,4],[11,25],[12,15],[23,35],[25,75],[26,15],[35,50]]
+  'Red And Yellow Circus Ball':[[2,1],[6,2],[7,8],[8,35],[9,15],[10,4],[11,25],[12,15],[23,35],[25,75],[26,15],[35,50]],
+  'Striped Circus Ball':[[2,1],[6,5],[7,8],[8,35],[9,15],[10,4],[11,25],[12,15],[23,35],[25,75],[26,15],[35,50]]
  };
  for(const [name,rows] of Object.entries(expected)){
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null},module=NATIVE_TOY_RESOURCE_INVENTORY.find(x=>x.container===`Toyz/${name}.toy`);

@@ -173,6 +173,41 @@ class HauntedMansionAreaEvidence(unittest.TestCase):
             self.assertIn('[' + ','.join(f'"{n}"' for n in names) + ']', js, hex(table))
         self.assertTrue(any(self.text(self.word(0x92f8 + 4 * i)) == 'Yellow Flying Disc' for i in range(57)))
         self.assertFalse(os.path.exists(self.assets.resource_root / 'Toyz' / 'Yellow Flying Disc.toy'))
+        self.assertTrue(os.path.isfile(self.assets.resource_root / 'Toyz' / 'Yellow Flying Disk.toy'))
+
+    def test_hourly_gift_is_an_untracked_raw_pointer_in_original(self):
+        # Scan every executable section, including past embedded data, rather
+        # than only RunUpdate: no other Mansion method clears/registers +c78.
+        md = Cs(CS_ARCH_X86, CS_MODE_32)
+        md.skipdata = True
+        accesses = []
+        for section in self.env.sections:
+            if section.Characteristics & 0x20000000:
+                for ins in md.disasm(section.get_data(), BASE + section.VirtualAddress):
+                    if '0xc78' in ins.op_str:
+                        accesses.append((ins.address - BASE, f'{ins.mnemonic} {ins.op_str}'))
+        self.assertEqual(accesses, [
+            (0x32b8, 'mov dword ptr [esi + 0xc78], ebx'),  # constructor zero
+            (0x3c1f, 'mov eax, dword ptr [esi + 0xc78]'),
+            (0x3cd7, 'mov dword ptr [esi + 0xc78], eax'),  # raw InitFillToyz result
+            (0x3cf9, 'mov ecx, dword ptr [esi + 0xc78]'),
+            (0x3d2e, 'mov eax, dword ptr [esi + 0xc78]'),
+            (0x3d3d, 'mov ecx, dword ptr [esi + 0xc78]'),
+            (0x3d4f, 'mov dword ptr [esi + 0xc78], ebx'),
+            (0x3d55, 'mov dword ptr [esi + 0xc78], ebx'),
+            (0x3d73, 'mov dword ptr [esi + 0xc78], 0'),
+        ])
+        self.assertEqual(self.asm(0x3cd4, 9), [
+            'call dword ptr [eax + 0x20]', 'mov dword ptr [esi + 0xc78], eax'])
+        # Minute 1 checks null only, then dereferences the raw actor's vtable.
+        self.assertEqual(self.asm(0x3cf9, 10), [
+            'mov ecx, dword ptr [esi + 0xc78]', 'test ecx, ecx', 'je 0x10003d64'])
+        self.assertEqual(self.asm(0x3d0f, 10), [
+            'mov edx, dword ptr [ecx]', 'lea eax, [esp + 0x18]',
+            'push eax', 'call dword ptr [edx + 0x34]'])
+        # This does not claim that arbitrary pointer arithmetic is absent in
+        # external code; the Area table/body tests pin its inherited methods.
+        # The assignment never creates the linked reference used by other Areas.
 
     def test_prop_classes(self):
         for kind, (root, host, member, head, own) in CLASSES.items():

@@ -2,6 +2,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeSocialCandidateQuery} from './native-social-candidate-query.js';
 import {createNativePetTrickSelection} from './native-pet-trick-selection.js';
+import {nativePetTrainingTreat} from './native-pet-goal-target-predicate.js';
 import {randomSample} from './goal-selection.js';
 import {createNativePetStartupWorldReferences,castNativePetUpdateAttachment} from './native-pet-startup-world-references.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
@@ -54,8 +55,8 @@ export function createNativePetTricks(world,dispatch){
   const fresh=v(actor,0x898,s.field3e28);
   t.set(0x60+index(),10);t.set(0x50+index(),fresh.field0);t.set(0x54+index(),fresh.field4);t.set(0x58+index(),fresh.field8);t.set(0x5c+index(),fresh.fieldc);
  }
- // +798: the held sprite is a treat (adjective11>=90, adjective2!=5, adjective12==100).
- const trainable=(actor,sprite)=>nil(sprite)?0:Number(signed(v(sprite,0x18c,11))>=0x5a&&signed(v(sprite,0x18c,2))!==5&&signed(v(sprite,0x18c,12))===100);
+ // +798 shares the event/goal predicate, including Healthy Treats admission.
+ const trainable=(actor,sprite)=>nativePetTrainingTreat(sprite,(target,index)=>signed(v(target,0x18c,index)));
  // +8a4 (57a710): side of the cursor relative to the pet's heading, +31c(cursor, pet).
  function gesture(actor){
   const cursor='global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0'),angle=signed(v(actor,0x31c,cursor,actor));

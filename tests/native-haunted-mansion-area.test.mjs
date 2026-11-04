@@ -66,6 +66,18 @@ test('RunUpdate: the hourly toy at minute 0 by Shell +278, then the bat behind t
  // An unknown Shell mode draws no name; a missing toy (null) leaves +c78 empty for the next tick.
  area.fieldc78=null;f.world.getShlGlobals=()=>({field278:3});f.world.nextRandom=draws([50,50,50,50]);life.ambience(area);assert.equal(area.fieldc78,null);assert.equal(filled.length,1);
 });
+test('the hourly Yellow Flying Disc entry loads the existing Disk without another random draw',()=>{
+ for(const mode of[1,2]){
+  const f=fixture(),area=f.construct(),filled=[],list=NATIVE_HAUNTED_MANSION_HOURLY_TOYS[mode],index=list.indexOf('Yellow Flying Disc');let draws=0;
+  assert.ok(index>=0);f.world.getShlGlobals=()=>({field278:mode});f.world.getLocalTime=clock(10,0);
+  f.world.nextRandom=()=>{assert.equal(++draws,1);return index*4;};
+  const toy={execution:{}};f.world.initializeNativeHostToy=(a,name,selector,p)=>{filled.push([a,String.fromCharCode(...name.subarray(0,name.indexOf(0))),selector,p.field0,p.field4]);return toy;};
+  const baseline=f.heap.stackDiagnostics();const life=createNativeHauntedMansionLifecycle(f.world);life.hourly(area);
+  assert.deepEqual(filled,[[area,'Yellow Flying Disk',0,140,550]]);assert.equal(area.fieldc78,toy);assert.equal(draws,1);assert.deepEqual(f.heap.stackDiagnostics(),baseline);
+  life.hourly(area);assert.equal(filled.length,1);assert.equal(draws,1,'an existing hourly toy is retained without a replacement draw');
+ }
+});
+
 test('Bat Start picks a direction and height and MrBonez SetVisible writes +3c68',()=>{
  const f=fixture(),t=nativeHauntedMansionTables(f.module),props=createNativeHauntedMansionProps(f.world);
  const bonez=props.make(f.module,'hmbonez');assert.equal(bonez.execution.field0,t.bonez);assert.equal(bonez.execution.flag3c68,1);

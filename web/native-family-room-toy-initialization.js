@@ -46,6 +46,7 @@ import {createNativeAlpoInitialization} from './native-alpo-initialization.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {createNativeOptionStorage} from './native-option-storage.js';
+import {createNativeSpriteBoundary} from './native-sprite-boundary.js';
 import {createNativeSpriteBowl} from './native-sprite-bowl.js';
 import {createNativeSpriteTreatBox,isNativeTreatBoxModuleSlot} from './native-sprite-treat-box.js';
 import {createNativeSpriteFood} from './native-sprite-food.js';
@@ -65,7 +66,9 @@ import {createNativeSpriteWateringCan} from './native-sprite-watering-can.js';
 import {createNativeSpriteFlowers,isNativeFlowersTable} from './native-sprite-flowers.js';
 import {createNativeToyNightLight,isNativeNightLightTable} from './native-toy-night-light.js';
 import {createNativeSurprise,nativeSurpriseKind,NATIVE_SURPRISE_SLOTS} from './native-surprise.js';
-const PILLOW_COLORS=Object.freeze({'Toyz/White Pillow.toy':0,'Toyz/Blue Pillow.toy':5,'Toyz/Blue Tasselled Pillow.toy':2,'Toyz/Red Pillow.toy':2,'Toyz/Red Round Pillow.toy':2,'Toyz/Satin Pillow.toy':5});
+// Original Blue Tasselled Pillow writes red (2); its PILL_S1 art is blue (5).
+// Correct first-fill color only; restored/custom adjectives remain untouched.
+const PILLOW_COLORS=Object.freeze({'Toyz/White Pillow.toy':0,'Toyz/Blue Pillow.toy':5,'Toyz/Blue Tasselled Pillow.toy':5,'Toyz/Red Pillow.toy':2,'Toyz/Red Round Pillow.toy':2,'Toyz/Satin Pillow.toy':5});
 export function createNativeFamilyRoomToyInitialization(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Family Room toy initialization requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Family Room toy initialization requires synchronous ${name}.`);return r;};
  function invoke(actor,table,slot,...args){
@@ -131,7 +134,7 @@ export function createNativeFamilyRoomToyInitialization(world){
    if(slot===0x2e8)return kind==='tbox'?createNativeSpriteTreatBox(world).hostStuff(actor):undefined; //4a28b0
    if(slot===0x1ac&&kind==='tbox')return createNativeSpriteTreatBox(world).fixRects(actor,...args); //4a4d50 or the module's height variant
    if(slot===0x1ac&&isNativeNightLightTable(table))return createNativeToyNightLight(world,invoke).fixRects(actor,...args); //Cat/Paw Night Light 10001b40
-   if(slot===0x1ac)return kind==='clock'?clockGeometry(actor,...args):undefined;
+   if(slot===0x1ac)return kind==='clock'?clockGeometry(actor,...args):kind==='post'?postGeometry(actor):undefined;
    if(slot===0x238)return s.flag3bcc;
    if(slot===0x23c){s.flag3bcc=Number(args[0])&255;return;}
    if(slot===0x21c&&kind==='vacuum')return s.field3c38; //GetGrabbing420960, read by Vacuum properties 17b0 after its adjectives
@@ -192,12 +195,27 @@ export function createNativeFamilyRoomToyInitialization(world){
    const draws=kind==='brush'?[[8,40,11],[9,55,11],[10,table.module.container==='Toyz/Wood Cat Brush.toy'?28:29,5],[19,15,11],[23,15,11],[24,15,11],[26,15,11],[29,90,11],[31,90,11]]:kind==='clock'?[[9,90,11],[10,28,5],[26,15,11]]:kind==='post'?[[9,90,11],[10,28,5],[19,35,11],[23,15,11],[24,55,11],[26,10,11]]:[[9,35,11],[10,30,5],[19,75,11],[23,90,11],[24,15,11],[26,15,11]];
    for(const [index,base,modulus]of draws){const captured=s.field0,value=random.call(world);if(!Number.isInteger(value)||value<0||value>32767)throw Error('Native Family Room toy properties require MSVCRT rand.');invoke(actor,captured,0x190,index,base+((value>>2)%modulus));}
   }
+  // Original posts leave sharpenability unset. Pair this correction with the
+  // owned approach boundary below; otherwise Plan78 immediately aborts.
+  if(kind==='post'&&s.field3b50===-1)invoke(actor,s.field0,0x190,35,100);
   if(kind==='clock'){
    const heap=nativeRuntimeMemoryFor(actor),bytes=heap.bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),frames=createNativeFilmstripFrames(world),findCallback=world.findNativeClockFrame,find=findCallback===undefined?(strip,name)=>frames.find(strip,name):(strip,name)=>{const result=findCallback.call(world,strip,name);if(result?.then)throw Error('Native Clock requires synchronous frame lookup.');return result;};
    if(isNativeNightLightTable(table)){data.setUint16(0x3c78,find(s.field3c24,'HangingA'),true);return clockProperties(actor,first,host);} //night light InitToy 100014f0: only "HangingA", then 495e90
    const firstIndex=find(s.field3c24,'HangingA'),secondStrip=s.field3c24;data.setUint16(0x3c78,firstIndex,true);const secondIndex=find(secondStrip,'TimeA'),captured=s.field3c24;data.setUint16(0x3c7a,secondIndex,true);const index=find(captured,'TimeA');s.field3c80=world.countNativeClockFrames===undefined?frames.count(captured,index):call('countNativeClockFrames',captured,index);
    return clockProperties(actor,first,host);
   }
+ }
+ // Original-game correction, not a recovered Post method. Plan78 needs a
+ // Ledge to choose an approach side. Use the Case's one-pixel top edge and
+ // flags, without registering a new walkable surface in the Area. Alpo owns
+ // +3678 and destroys it; FixRects refreshes the same owner after movement.
+ function postGeometry(actor){
+  const s=actor.execution,boundaries=createNativeSpriteBoundary(world),rect={field0:s.field140,field4:s.field144,field8:s.field148,fieldc:(s.field144+1)|0};
+  if(s.field3678!==null&&s.field3678!==0){boundaries.setRectangle(s.field3678,rect);return;}
+  const raw=call('allocateNativePetConstruction',48);
+  if(raw===null||raw===0){const error=call('getRawMemoryErrorState');error.parameter='48';error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native Post boundary allocation failed.'),{nativeCode:error.code});}
+  try{boundaries.replace(actor,boundaries.construct(raw,rect,0,1));}
+  catch(error){if(Number.isInteger(error?.nativeCode))call('freeNativePetConstruction',raw);throw error;}
  }
  function clockGeometry(actor,force){
   const s=actor.execution;if(!(Number(invoke(actor,s.field0,0x238))&255)&&!(Number(force)&255))return;

@@ -1,5 +1,5 @@
-"""Real Case acquisition, carry, refresh and cleanup for three pillows and Burlap Post.
-Build tests.prepare_native_pillow_post_candidate before both runtime checks.
+"""Real Case acquisition, carry, refresh and cleanup for three pillows and both scratching posts.
+Uses the published application inventory.
 Empty-roster input acceptance; autonomous pet use requires separate evidence.
 """
 import argparse,hashlib,json,threading,time
@@ -12,12 +12,12 @@ from tests.native_application_context import native,application_worker
 from tests.check_browser_native_options import start,menu
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.check_browser_native_garden import CASE_ROW,centre
-from tests.prepare_native_pillow_post_candidate import DEFAULT_DESTINATION,module_overlays
 ROOT=Path(__file__).parents[1]
-NAMES=['Red Pillow','Red Round Pillow','Satin Pillow','Burlap Scratching Post']
+DEFAULT_DESTINATION=ROOT/'assets/native-application'
+NAMES=['Red Pillow','Red Round Pillow','Satin Pillow','Burlap Scratching Post','Wool Scratching Post']
 
 from tests.check_browser_native_flower_seeds import NAV,CASE_STATE
-STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0;return{tick:sh.field368,roster:w.global66aa04,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},toys:m.actors.slice(0,m.actorCount).filter(a=>a&&['Toyz/Red Pillow.toy','Toyz/Red Round Pillow.toy','Toyz/Satin Pillow.toy','Toyz/Burlap Scratching Post.toy'].includes(a.execution.field0.module?.container)).map(a=>{const s=a.execution;return{id:s.field3694&65535,token:tok(a),module:s.field0.module.container,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),held:tok(s.field3c38)===tok(w.global66a338),frame:s.field3c24?.field112,group:String.fromCharCode(...s.field3c24.field10).split('\0')[0],adjectives:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)])};})};}"""
+STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0;return{tick:sh.field368,roster:w.global66aa04,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},toys:m.actors.slice(0,m.actorCount).filter(a=>a&&['Toyz/Red Pillow.toy','Toyz/Red Round Pillow.toy','Toyz/Satin Pillow.toy','Toyz/Burlap Scratching Post.toy','Toyz/Wool Scratching Post.toy'].includes(a.execution.field0.module?.container)).map(a=>{const s=a.execution;return{id:s.field3694&65535,token:tok(a),module:s.field0.module.container,rect:[s.field140,s.field144,s.field148,s.field14c],boundary:s.field3678?{token:tok(s.field3678),rect:[s.field3678.fieldc,s.field3678.field10,s.field3678.field14,s.field3678.field18],riders:s.field3678.field20}:null,inArea:tok(s.field3b64)===tok(w.global66a820),held:tok(s.field3c38)===tok(w.global66a338),frame:s.field3c24?.field112,group:String.fromCharCode(...s.field3c24.field10).split('\0')[0],adjectives:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)])};})};}"""
 
 def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'scope':'empty-roster real Case input, carry, refresh and cleanup'}
@@ -31,11 +31,14 @@ def run(browser,origin,runtime):
   def drop(x,y):move(x,y);page.mouse.up();wait(10)
   def toy(filename):
    rows=[r for r in state()['toys']if r['inArea']and r['module']=='Toyz/'+filename];assert len(rows)==1,state();return rows[0]
+  def check_boundary(row):
+   if 'Scratching Post'in row['module']:
+    l,t,r,b=row['rect'];assert row['adjectives'][35]==100 and row['boundary']['rect']==[l,t,r,t+1] and row['boundary']['riders']==0,row
   def pickup(filename):
    l,t,r,b=toy(filename)['rect']
    for fx,fy in[(.5,.5),(.4,.7),(.6,.7),(.3,.5),(.7,.5),(.5,.8),(.5,.3)]:
     move(l+(r-l)*fx,t+(b-t)*fy);page.mouse.down();wait(3)
-    if toy(filename)['held']:return
+    if toy(filename)['held']:check_boundary(toy(filename));return
     page.mouse.up();wait(3)
    raise AssertionError({'pickup':toy(filename)})
   def acquire(filename,x,y):
@@ -59,10 +62,16 @@ def run(browser,origin,runtime):
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
   current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
   assert state()['roster']==0
+  # The published Family Room starts with Wool behind the open Case. Real
+  # Cleanup returns it before unambiguous acquisition of each requested row.
+  menu(page,'^Cleanup');wait(30)
+  assert not [r for r in state()['toys']if r['inArea']],state()
   before={}
   for index,name in enumerate(NAMES):
-   filename=name+'.toy';x=350+index*160
-   acquire(filename,x,600);pickup(filename);drop(x+15,600);wait(25)
+   filename=name+'.toy';x=330+index*120
+   acquire(filename,x,600);owner=toy(filename)['boundary'];pickup(filename);drop(x+15,600);wait(25)
+   check_boundary(toy(filename))
+   if owner:assert toy(filename)['boundary']['token']==owner['token'],'carry updates the owned boundary'
    before[name]=toy(filename)
    assert before[name]['rect'][2]>before[name]['rect'][0],before[name]
    print(json.dumps({'stage':'pillow_post-player-use','runtime':runtime,'name':name,'before':before[name]}),flush=True)
@@ -86,11 +95,12 @@ def run(browser,origin,runtime):
    current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
   restored={}
   for index,name in enumerate(NAMES):
-   filename=name+'.toy';r=toy(filename);previous=before[name];restored[name]=r
+   filename=name+'.toy';r=toy(filename);previous=before[name];restored[name]=r;check_boundary(r)
    assert r['id']==previous['id']and r['module']==previous['module']and not r['held'],r
    assert r['adjectives']==previous['adjectives'],{'before':previous,'restored':r}
    assert r['rect']==previous['rect'],{'before':previous,'restored':r}
-   pickup(filename);drop(350+index*160,600)
+  for index,name in enumerate(NAMES):
+   pickup(name+'.toy');drop(330+index*120,600)
   result['before']=before;result['restored']=restored
   page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
@@ -112,7 +122,7 @@ def run(browser,origin,runtime):
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');args=parser.parse_args()
- overlays=module_overlays();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=DEFAULT_DESTINATION)
+ overlays={};base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=DEFAULT_DESTINATION)
  class Handler(base):
   def log_message(self,*a):pass
   def do_GET(self):

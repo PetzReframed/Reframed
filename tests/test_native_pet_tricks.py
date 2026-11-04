@@ -61,6 +61,36 @@ class NativePetTricksEvidenceTests(unittest.TestCase):
             self.assertEqual([self.word(table + slot) for slot in (0x894, 0x898, 0x89C, 0x8A0, 0x798, 0x838, 0x8A4)],
                              [0x57A1A0, 0x57A2F0, 0x57A4A0, 0x57A6F0, 0x500980, 0x571710, 0x57A710])
 
+    def test_healthy_treat_original_contradiction(self):
+        data = (Path(os.environ["PETZ_GAME_DIR"]) / "Resource/Toyz/Healthy Treat Box.toy").read_bytes()
+        self.assertEqual(sha256(data).hexdigest(), "44c0ee294a92464269e013b7da29032083f3eb791166c8e17eb3301be896422a")
+        toy = pefile.PE(data=data)
+        self.assertEqual(struct.unpack("<I", toy.get_data(0x351c + 0x2e4, 4))[0], 0x100011e0)
+        setter = toy.get_data(0x11e0, 0x11b)
+        self.assertEqual(sha256(setter).hexdigest(), "192298542c2004cfcf706b650333cc7ed444fd8562a50e81f48c2f9db749a381")
+        ops = [(i.mnemonic, i.op_str) for i in self.disassembler.disasm(setter, 0x100011e0)]
+        # adjective11 = 70 + (rand >> 2) % 11, while 500980 requires >=90.
+        self.assertIn(("add", "edx, 0x46"), ops)
+        self.assertIn(("mov", "ecx, 0xb"), ops)
+        predicate = [(i.mnemonic, i.op_str) for i in self.disassembler.disasm(self.read(0x500980, 0x51), 0x500980)]
+        self.assertIn(("cmp", "eax, 0x5a"), predicate)
+        tips = {}
+        for kind in self.pe.DIRECTORY_ENTRY_RESOURCE.entries:
+            if kind.id != 6:
+                continue
+            for block in kind.directory.entries:
+                for language in block.directory.entries:
+                    entry = language.data.struct
+                    raw = self.pe.get_data(entry.OffsetToData, entry.Size)
+                    offset = 0
+                    for index in range(16):
+                        length = struct.unpack_from("<H", raw, offset)[0]
+                        offset += 2
+                        tips[(block.id - 1) * 16 + index] = raw[offset:offset + length * 2].decode("utf-16le")
+                        offset += length * 2
+        for ident in (436, 885):
+            self.assertEqual(tips[ident], "Dogz will perform tricks for Healthy Treats too!")
+
     def test_descriptors(self):
         self.assertEqual(self.word(0x5BF0D0 + 4), 0x56EF80)
         self.assertEqual(self.word(0x5BF0E0 + 4), 0x56F190)

@@ -25,6 +25,7 @@ import {nativeSalonTables} from './native-salon-construction.js';
 import {nativeHauntedMansionTables} from './native-haunted-mansion-construction.js';
 import {createNativeSalonProps} from './native-salon-props.js';
 import {nativeSouthSeasTables} from './native-south-seas-construction.js';
+import {setNativeHauntedHourlyToy} from './native-haunted-mansion-hourly-reference.js';
 // Scene modules' deleting heads (head table +8): Kitchen.env 10003580 -> 10002440,
 // Arabia.env 10002760 -> 10001230 (10001270 unlinks the toy link +c98 and the host
 // link +c6c), Back Yard.env 100043a0 -> 10001a70 (10001ab0 unlinks the host link
@@ -86,6 +87,7 @@ export function createNativeAreaHeadDeletion(world){
   const definition=kind(table);if(!definition||slot!==8)return call('invokeUnknownNativeAreaHeadVirtual',area,head,table,slot,flags);
   const heap=nativeRuntimeMemoryFor(area);if(!heap)fail('shared Area allocation');
   const owner=heap.owner(area),expected=area['field'+definition.offset.toString(16)];if(head!==expected)fail('exact adjusted deleting receiver');
+  if(definition.tables?.root?.module?.container==='Area/Haunted Mansion.env')setNativeHauntedHourlyToy(area,null);
   if(definition.type==='nursery')return createNativeNurseryDestruction(world).deleteArea(area,flags,definition.tables.root);
   if(definition.type==='editor'){if(world.destroyNativeEditorArea1000b610===undefined)createNativeEditorAreaDestruction(world).destroy(area,definition.tables.root);else call('destroyNativeEditorArea1000b610',area);}
   else if(definition.type==='wildWest')createNativeWildWestAreaDestruction(world).destroy(area,definition.tables.root);

@@ -20,12 +20,11 @@ import {createNativeBallStaticGlobals} from '../web/native-adoption-ball-update.
 // it stays through minute 0 and is cleared from +c78 at minute 1, removed if
 // it is still at (140, 550) and otherwise only forgotten. Synthetic: only the local minute and,
 // for the swept draw, the one (rand>>2) value are supplied; the module files,
-// their LoadInfo and every body are original. "Yellow Flying Disc" names no
-// file (the toy is Yellow Flying Disk.toy), so it gives no toy.
-const MISSING='Yellow Flying Disc';
+// their LoadInfo and bodies are original, except the documented correction of
+// the source list's nonexistent "Yellow Flying Disc" to Yellow Flying Disk.toy.
 // Toy files by their exact names; "GoldFish Bowl" finds Goldfish Bowl.toy through the case-insensitive registry.
-const fileName=name=>name==='GoldFish Bowl'?'Goldfish Bowl':name;
-const NAMES=[...new Set(NATIVE_HAUNTED_MANSION_HOURLY_TOYS.flat())].filter(n=>n!==MISSING);
+const fileName=name=>name==='GoldFish Bowl'?'Goldfish Bowl':name==='Yellow Flying Disc'?'Yellow Flying Disk':name;
+const NAMES=[...new Set(NATIVE_HAUNTED_MANSION_HOURLY_TOYS.flat())];
 // RealFillOnce's first-visit toys (the Haunted Box is the Enchanted Box packet's and is checked elsewhere).
 const FIRST_VISIT=['Scarecrow Ragdoll','Spider Snacks Box','Paw Night Light'];
 const containerOf=toy=>toy?.execution?.field0?.module?.container??null;
@@ -58,17 +57,17 @@ test('Haunted Mansion: every hourly name builds its original toy at (140, 550), 
  let minute=30;const clock=world.getLocalTime;
  world.getLocalTime=function(b,...rest){const r=clock.call(this,b,...rest);new DataView(b.buffer,b.byteOffset,16).setUint16(10,minute,true);return r;};
  scene.travel();for(let n=0;n<10&&world.global66a810.field4.fieldc!==scene.room;n++)step(`go${n}`,{x:100,y:100},false);
- const room=scene.room;assert.equal(world.global66a810.field4.fieldc,room,'Go To enters the Haunted Mansion');assert.equal(owners.actor.execution.field3b64,room,'the pet comes along');
+ const room=scene.room;assert.ok(world.global66a810.field4.fieldc===room,'Go To enters the Haunted Mansion');assert.ok(owners.actor.execution.field3b64===room,'the pet comes along');
  const m=world.global66a810,contents=()=>owners.heap.pointerWords(m.field4c).slice(0,m.field50).filter(a=>a&&a.execution.field3b64===room);
  const firstVisit=contents().map(containerOf).filter(Boolean);
  for(const name of FIRST_VISIT)assert.ok(firstVisit.includes(`Toyz/${name}.toy`),`the first fill places the ${name}`);
- const life=createNativeHauntedMansionLifecycle(world),shl=world.getShlGlobals(),mode=shl.field278,results=[];
+ const life=createNativeHauntedMansionLifecycle(world),shl=world.getShlGlobals(),mode=shl.field278,results=[],beforeHourlyMissing=[...notFound];
  // A natural hourly draw from the shared native RNG, observed through a forwarding hook.
  const drawn=[];world.initializeNativeHostToy=(area,name,...rest)=>{drawn.push(String.fromCharCode(...name.subarray(0,name.indexOf(0))));return createNativeHostToyInitialization(world).initialize(area,name,...rest);};
  minute=0;for(let n=0;n<20&&!room.fieldc78;n++)step(`natural${n}`,{x:900,y:100},false);
  assert.ok(room.fieldc78,'an unforced minute-0 update makes an hourly toy');
  assert.equal(containerOf(room.fieldc78).toLowerCase(),`toyz/${drawn.at(-1)}.toy`.toLowerCase(),'the natural toy is the drawn name');
- assert.ok(NATIVE_HAUNTED_MANSION_HOURLY_TOYS[mode].includes(drawn.at(-1)),'from the Shell mode list');
+ assert.ok(NATIVE_HAUNTED_MANSION_HOURLY_TOYS[mode].some(name=>fileName(name).toLowerCase()===drawn.at(-1).toLowerCase()),'from the Shell mode list with its verified filename correction');
  const natural=drawn.slice();
  minute=1;step('natural-remove',{x:900,y:100},false);
  delete world.initializeNativeHostToy;
@@ -80,7 +79,6 @@ test('Haunted Mansion: every hourly name builds its original toy at (140, 550), 
     assert.equal(room.fieldc78,null,`no hourly toy is pending before ${name}`);
     const draw=()=>{minute=0;const random=world.nextRandom;world.nextRandom=function(){world.nextRandom=random;return index*4;};try{life.hourly(room);}finally{world.nextRandom=random;}return room.fieldc78;};
     let toy=draw();
-    if(name===MISSING){assert.equal(toy,null,'Yellow Flying Disc names no file');assert.equal(notFound.at(-1),String.raw`\Resource\Toyz\Yellow Flying Disc.toy`);results.push({listMode,name,built:false});continue;}
     assert.ok(toy,`${name} is built (list ${listMode}, index ${index})`);
     assert.equal(containerOf(toy),`Toyz/${fileName(name)}.toy`,`${name} comes from its own module`);
     assert.ok(contents().includes(toy),`${name} is in the Haunted Mansion`);
@@ -88,7 +86,7 @@ test('Haunted Mansion: every hourly name builds its original toy at (140, 550), 
     minute=1;life.hourly(room);assert.equal(room.fieldc78,null,`${name} is removed at minute 1`);assert.ok(!contents().includes(toy),`${name} leaves the Haunted Mansion`);
     toy=draw();assert.equal(containerOf(toy),`Toyz/${fileName(name)}.toy`,`${name} is built again`);
     step(`${listMode}:${name}:0`,{x:900,y:100},false);
-    assert.equal(room.fieldc78,toy,`${name} stays through minute 0`);
+    assert.ok(room.fieldc78===toy,`${name} stays through minute 0`);
     const t=toy.execution,at=[(((t.field140+t.field148)|0)/2)|0,(((t.field144+t.field14c)|0)/2)|0];
     minute=1;step(`${listMode}:${name}:1`,{x:900,y:100},false);
     assert.equal(room.fieldc78,null,`${name} is cleared at minute 1`);
@@ -103,5 +101,6 @@ test('Haunted Mansion: every hourly name builds its original toy at (140, 550), 
  }finally{shl.field278=mode;world.getLocalTime=clock;}
  const added=contents().filter(a=>!before.has(a)).map(a=>containerOf(a)??String(a.execution.field0?.address?.toString(16)));
  context.diagnostic(JSON.stringify({added,natural,firstVisit,notFound,posted,missingSounds:[...missingSounds],results}));
- assert.equal(results.filter(r=>r.built).length,54+52+56,'every name but Yellow Flying Disc builds');
+ assert.equal(results.filter(r=>r.built).length,54+53+57,'every hourly entry builds, including the two corrected Yellow Flying Disk selections');
+ assert.deepEqual(notFound,beforeHourlyMissing,'all hourly downloads resolve to installed modules');
 }));

@@ -77,7 +77,7 @@ export function createNativePetSocialObjects(world){
   try{
    temporary.field0=null;temporary.field4=0;temporary.field8=0;temporary.field0=allocate();tempReady=true;
    filter=predicates.construct(heap.bytes(stack,0x44,0x34),0);
-   for(const [adjective,op,value]of[[6,0,0],[2,3,16],[2,3,28],...((Number(extra)&255)?[[2,3,33],[8,2,99]]:[])])predicates.append(filter,adjective,op,value);
+   for(const [adjective,op,value]of[[0,0,6],[2,3,16],[2,3,28],...((Number(extra)&255)?[[2,3,33],[8,2,99]]:[])])predicates.append(filter,adjective,op,value);
    reference=constructNativeSpriteReference(views.record(nil(parent)?36:52,16));
    vectors.query(nil(parent)?world.global66a820:(parent.execution??parent).field3430,temporary,filter,(Number(recursive)&255)?2:0,reference);retireReference();
    if(nil(parent)){

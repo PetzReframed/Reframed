@@ -11,6 +11,7 @@ import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
+const MISSPELLED_DISK=Uint8Array.from('Yellow Flying Disc\0',c=>c.charCodeAt(0));
 
 // MiniGame::GivePrize593b70. A borrowed filename is selected from the native
 // species prize vector. Host::InitFillToyz owns real loading/admission; an
@@ -33,7 +34,10 @@ export function createNativeMiniGamePrize(world){
   try{
    const count=s.field4270,random=call('nextRandom');if(!Number.isInteger(random)||random<0||random>32767)fail('raw CRT rand');
    if(count===0)throw Object.assign(Error('Native MiniGame prize integer divide by zero.'),{nativeCode:0xc0000094});
-   const index=(random>>2)%count,name=heap.readPointer(s.field426c,index*4);
+   const index=(random>>2)%count,selected=heap.readPointer(s.field426c,index*4);
+   // Original Dogz/Petz prize lists name a nonexistent "Disc". Correct only
+   // this delivery name; preserve the borrowed table and original random draw.
+   const name=selected instanceof Uint8Array&&MISSPELLED_DISK.every((byte,i)=>selected[i]===byte)?Uint8Array.from('Yellow Flying Disk\0',c=>c.charCodeAt(0)):selected;
    invoke(actor,s.field0,0x2a4,v.record(16,20),42,0,100,0,0);
    const area=s.field3c64,point=v.record(0,8);point.field0=500;point.field4=550;
    invoke(area,table(area),0x20,name,0,point);

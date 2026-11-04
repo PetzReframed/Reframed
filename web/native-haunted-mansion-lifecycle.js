@@ -14,6 +14,7 @@ import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeActorDeletion} from './native-actor-deletion.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
+import {setNativeHauntedHourlyToy,forgetNativeHauntedHourlyToy,nativeHauntedHourlySlotConsumed} from './native-haunted-mansion-hourly-reference.js';
 // Haunted Mansion.env Area_HauntedMansion: RunClicks +0 10003440, RunUpdate +8 10003be0,
 // RealFillOnce +1c 100039c0, RealGoToArea +78 10003650, RealExitArea +7c 100034b0, InitTempAlpo
 // +8c 10003310 and KillTempAlpo +90 10003320 (both a bare ret), +cc 10003300 (true: indoors) and
@@ -22,7 +23,8 @@ import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-run
 // GetWorldBoundry 10003630 is referenced by nothing), +e4/+e8 false); the table ends at +134, so
 // the mansion never makes a host.
 // The hourly toy lists by Shell +278 (Catz 1000921c, 54 names; Dogz 10009144, 53; Petz 5
-// 100092f8, 57). "Yellow Flying Disc" names no file (the toy is Yellow Flying Disk.toy).
+// 100092f8, 57). Preserve original spellings; hourly() corrects the nonexistent
+// "Yellow Flying Disc" download to the installed Yellow Flying Disk.toy.
 export const NATIVE_HAUNTED_MANSION_HOURLY_TOYS=Object.freeze([
  ["Art Deco Clock","Beef Treat Box","Blue Carpet","Blue Picture Frame","Brown Picture Frame","Bug Barn","Burlap Scratching Post","Candy Hearts","Carnation Seeds","Carrot Seeds","Catnip Plant","Catz Plush","Chewy Sneaker","Cotton Candy Treat Box","Dogz Plush","Fish Food","Flea Circus","Flute","GoldFish Bowl","Green Carpet","Green Picture Frame","Healthy Treat Box","Hearts Mug","Jack O'Lantern","Leprechaun","Love Potion Bottle","Marble Vase","Medicine Bottle","Paint Can","Perfume Spray Bottle","Popcorn Treat Box","Propeller Plane","Red Boomerang","Red Cat Food Bowl","Red Picture Frame","Red Pillow","Red Round Pillow","Red Toy Car","Rose Seeds","Satin Pillow","School Clock","Silver Hoop","Soccer Ball","Stars Mug","Striped Circus Ball","Striped Mug","Surprise","Tall Stool","Tug Toy","Violet Seeds","Xmas Light Box","Xmas Ornament Box","Xmas Tree","Yellow Cat Dancer"],
  ["Art Deco Clock","Beef Treat Box","Blue Carpet","Blue Dog Food Bowl","Blue Picture Frame","Bone Treat Box","Brown Picture Frame","Bug Barn","Candy Hearts","Carnation Seeds","Carrot Seeds","Chewy Sneaker","Cotton Candy Treat Box","Dogz Plush","Fish Food","Flea Circus","Flute","GoldFish Bowl","Green Carpet","Green Picture Frame","Healthy Treat Box","Hearts Mug","Jack O'Lantern","Leprechaun","Love Potion Bottle","Marble Vase","Medicine Bottle","Paint Can","Perfume Spray Bottle","Popcorn Treat Box","Propeller Plane","Red Boomerang","Red Picture Frame","Red Pillow","Red Round Pillow","Red Toy Car","Rose Seeds","Rubber Duo Ball","Satin Pillow","School Clock","Silver Hoop","Soccer Ball","Stars Mug","Striped Circus Ball","Striped Mug","Tall Stool","Tug Toy","Violet Seeds","Wool Chew Doll","Xmas Light Box","Xmas Ornament Box","Xmas Tree","Yellow Flying Disc"],
@@ -75,11 +77,14 @@ export function createNativeHauntedMansionLifecycle(world){
  // (two more) while the mini-game is idle one of the sounds 0xf0..0xf3 (chains, chuckle, clock
  // tick, lightning) at volume 75 with a rand2(-100, 100) pan.
  function hourly(area){
-  if(localTime()===0&&nil(area.fieldc78)){const mode=shell().field278;if(mode===0||mode===1||mode===2){const list=NATIVE_HAUNTED_MANSION_HOURLY_TOYS[mode],name=list[(rand()>>>0)%list.length];
-   area.fieldc78=frame(area,8,(h,raw,v)=>{const p=v.record(0,8);[p.field0,p.field4]=HOURLY_POINT;return fillToy(area,name,p);})??null;area.flagc7c=0;}}
+  // A Case admission queues deletion before the destructor runs. Forget that
+  // pending gift now as well, so minute 1 cannot destroy a queued actor twice.
+  if(!nil(area.fieldc78)&&(area.fieldc78.execution.flag1c8&255))forgetNativeHauntedHourlyToy(area.fieldc78);
+  if(localTime()===0&&nil(area.fieldc78)&&!nativeHauntedHourlySlotConsumed(area)){const mode=shell().field278;if(mode===0||mode===1||mode===2){const list=NATIVE_HAUNTED_MANSION_HOURLY_TOYS[mode],selected=list[(rand()>>>0)%list.length],name=selected==='Yellow Flying Disc'?'Yellow Flying Disk':selected;
+   setNativeHauntedHourlyToy(area,frame(area,8,(h,raw,v)=>{const p=v.record(0,8);[p.field0,p.field4]=HOURLY_POINT;return fillToy(area,name,p);})??null);area.flagc7c=0;}}
   if(localTime()===1&&!nil(area.fieldc78)){const toy=area.fieldc78,p=frame(area,8,(h,raw,v)=>{const q=toyVirtual(toy,0x34,v.record(0,8));return[q.field0,q.field4];});
-   if(p[0]===HOURLY_POINT[0]&&p[1]===HOURLY_POINT[1]){createNativeSceneMembership(world).remove(area,toy);runNativeSynchronousTask(createNativeActorDeletion(world).invokeTask(toy,toy.execution.field0,0,1));area.fieldc78=null;area.flagc7c=1;return;}} //Host::RemAlpo 4c21c0
-  if(localTime()===1)area.fieldc78=null;} //reached only when the removal above was not made
+   if(p[0]===HOURLY_POINT[0]&&p[1]===HOURLY_POINT[1]){createNativeSceneMembership(world).remove(area,toy);runNativeSynchronousTask(createNativeActorDeletion(world).invokeTask(toy,toy.execution.field0,0,1));setNativeHauntedHourlyToy(area,null);area.flagc7c=1;return;}} //Host::RemAlpo 4c21c0
+  if(localTime()===1)setNativeHauntedHourlyToy(area,null);} //reached only when the removal above was not made
  function ambience(area){hourly(area);
   if(rand()%100<10&&rand()%100<10&&!(area.fieldc70.execution.flag3c6c&255))props.startBat(area.fieldc70);
   if(rand()%100<10&&rand()%100<10&&!nil(area.field9d4)&&!(area.field9d4.flag14&255)){const n=rand()%4;frame(area,20,(h,raw,v)=>createNativeDownloadAreaSound(world).invoke(area,area.field0,0x130,v.record(0,20),0xf0+n,0,75,rand2(-100,100),0));}} //PlaySoundIndexMaybe +130

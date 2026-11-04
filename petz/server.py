@@ -560,6 +560,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-haunted-mansion-initialization.js": ("native-haunted-mansion-initialization.js", "text/javascript; charset=utf-8"),
           "/native-haunted-mansion-props.js": ("native-haunted-mansion-props.js", "text/javascript; charset=utf-8"),
           "/native-haunted-mansion-lifecycle.js": ("native-haunted-mansion-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/native-haunted-mansion-hourly-reference.js": ("native-haunted-mansion-hourly-reference.js", "text/javascript; charset=utf-8"),
           "/native-haunted-mansion-resources.js": ("native-haunted-mansion-resources.js", "text/javascript; charset=utf-8"),
           "/native-haunted-mansion-resource-inventory.js": ("native-haunted-mansion-resource-inventory.js", "text/javascript; charset=utf-8"),
           "/native-sprite-bask.js": ("native-sprite-bask.js", "text/javascript; charset=utf-8"),

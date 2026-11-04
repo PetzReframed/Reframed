@@ -17,8 +17,9 @@ const ballProperties={
  'Toyz/Tennis Ball.toy':[4,9,[[8,20,11],[9,15,11],[11,45,11],[19,50,11],[23,20,6],[25,90,11],[26,90,11],[27,15,11],[35,5,11],[10,4,5]],false],
  'Toyz/Jingle Ball.toy':[0,13,[[8,15,11],[9,35,11],[10,2,5],[19,35,11],[25,90,11],[26,75,11],[27,45,11],[33,90,11]],false],
  'Toyz/Soccer Ball.toy':[0,9,[[8,40,11],[9,30,11],[11,45,11],[19,40,11],[23,5,6],[25,90,11],[26,80,11],[27,15,11],[35,50,11],[10,2,5]],false],
- 'Toyz/Red And Yellow Circus Ball.toy':[5,8,circusRows,false],
- 'Toyz/Striped Circus Ball.toy':[2,8,circusRows,false]
+ // Original modules swap their red/blue colors; BALL_C1/C2 artwork pins 2/5.
+ 'Toyz/Red And Yellow Circus Ball.toy':[2,8,circusRows,false],
+ 'Toyz/Striped Circus Ball.toy':[5,8,circusRows,false]
 };
 // Chew, Flying Disk and Beach Ball +2e4 bodies (10001110/100012b0) in call order:
 // [index, base, divisor]; divisor0 writes base, otherwise rand%divisor+base.

@@ -58,7 +58,7 @@ test('Fish Bone, Hair Ball, Stick, Driftwood, Tug Toy and the standard balls spa
   }else if(module.container!=='Toyz/Hair Ball.toy'){
    // Sprite_Ball layout; each module's +2e4 sets adjectives 2/6/7, then one draw per row
    // (Rubber Duo adds Star's adjective10 chance tail: one draw, or two above 4).
-   const [six,seven,draws]={'Toyz/Tennis Ball.toy':[4,9,10],'Toyz/Jingle Ball.toy':[0,13,8],'Toyz/Soccer Ball.toy':[0,9,10],'Toyz/Rubber Duo Ball.toy':[6,9,10],'Toyz/Red And Yellow Circus Ball.toy':[5,8,9],'Toyz/Striped Circus Ball.toy':[2,8,9]}[module.container];
+   const [six,seven,draws]={'Toyz/Tennis Ball.toy':[4,9,10],'Toyz/Jingle Ball.toy':[0,13,8],'Toyz/Soccer Ball.toy':[0,9,10],'Toyz/Rubber Duo Ball.toy':[6,9,10],'Toyz/Red And Yellow Circus Ball.toy':[2,8,9],'Toyz/Striped Circus Ball.toy':[5,8,9]}[module.container];
    assert.equal(nativeAdoptionBallKind(table),'star');assert.deepEqual([property(toy,2),property(toy,6),property(toy,7)],[1,six,seven]);
    assert.equal(samples.length,draws+(module.container==='Toyz/Rubber Duo Ball.toy'&&(samples[9]>>2)%100>4?1:0));
   }else{

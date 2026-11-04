@@ -161,8 +161,8 @@ def run(browser,origin,args):
   assert after['played']==prior['played']+1 and after['wins']==prior['wins']+int(won),(prior,after,states)
   ticks(4);assert read()['areaLids']==[1,1,1,1],read()
   prize=None
-  # Two of the original prize-name lists name "Yellow Flying Disc", but the file is Yellow Flying
-  # Disk.toy: that native selection loads nothing, as in the original (no prize toy).
+  # Two original prize lists spell "Yellow Flying Disc"; delivery now corrects that name
+  # to the installed Yellow Flying Disk.toy. Check any other missing download separately.
   missing=won and len(prizes)==1 and not any(f.name.lower()==prizes[0]['path'].split(chr(92))[-1].lower() for f in (Path(os.environ.get('PETZ_GAME_DIR','D:/Others/Petz 5'))/'Resource/Toyz').iterdir())
   if missing:assert prizes[0]['token']==0,prizes
   if won and not missing:

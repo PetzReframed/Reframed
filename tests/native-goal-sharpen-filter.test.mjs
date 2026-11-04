@@ -18,3 +18,16 @@ test('native affinity failure retires temporary links while selected first remai
 
 test('threshold40 retains selected object and consumes no rectangle draw',()=>{const f=fixture();let draws=0;f.world.invokeNativeGoalSharpenWorldVirtual=()=>({field4:2,field2c:null});f.world.nextRandom=()=>{draws++;return 160;};assert.equal(f.run(),80);assert.equal(f.first.fieldc,f.peer);assert.equal(draws,1);});
 test('dynamic region reloads separate rectangle results for X and Y',()=>{const f=fixture(),old=f.world.invokeNativeGoalCandidateOwnerVirtual,modifier={field0:{address:7}};let rectCalls=0;f.world.invokeNativeGoalSharpenWorldVirtual=()=>({field4:0,field2c:modifier,field30:9});f.world.invokeNativeGoalSharpenPermissionVirtual=(_m,_t,s,arg)=>{assert.equal(arg,9);return s===8?2:++rectCalls===1?{field0:17,field4:99}:{field0:88,field4:23};};f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,...args)=>{if(s===0x38){assert.deepEqual(args.slice(1),[17,23]);return args[0];}return old(a,t,s,...args);};assert.equal(f.run(),70);assert.equal(rectCalls,2);});
+
+// Periodic social awareness uses the cursor as sender even without a hover.
+// Preserve original mode0 event19 priority25 versus hover/event20 priority75.
+test('periodic post perception keeps the post and lowers priority before duplicate-goal insertion',()=>{
+ for(const [event,priority]of[[19,25],[20,75]]){
+  const f=fixture(),links=createNativeReferenceLink(f.world);
+  links.assign(f.first,f.peer);links.assign(f.second,f.owner);
+  f.world.nextRandom=()=>{throw Error('supplied post perception must not draw a substitute');};
+  assert.equal(f.run(0,event),40);assert.equal(f.out.field0,priority);
+  assert.equal(f.first.fieldc,f.peer);assert.equal(f.second.fieldc,f.empty);
+  assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});

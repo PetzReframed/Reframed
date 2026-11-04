@@ -1,4 +1,5 @@
 import {isNativePaintFilmTable} from './native-paint-module.js';
+import {forgetNativeHauntedHourlyToy} from './native-haunted-mansion-hourly-reference.js';
 import {isNativeGoldfishFilmTable} from './native-goldfish.js';
 import {isNativeXmasDecorationFilmTable} from './native-xmas-decoration.js';
 import {isNativeLegacyEasterEggFilmTable} from './native-legacy-easter-tables.js';
@@ -75,6 +76,7 @@ export function createNativeAlpoDestruction(world){
   return actor;
  }
  function destroy(actor){
+  forgetNativeHauntedHourlyToy(actor);
   const s=actor.execution,t=NATIVE_ALPO_CONSTRUCTION_VTABLES;
   const vb=s.field130,host=s.field3430,member=s.field364c;
   s.field0=t.root;host.field0=t.update;member.field0=t.member364c;s[`field${(vb.field4+0x130).toString(16)}`].field0=t.head;
