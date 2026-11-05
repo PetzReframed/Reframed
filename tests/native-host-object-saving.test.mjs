@@ -61,3 +61,40 @@ test('constructed Brush saves live inline bounds and all native properties witho
  s.flag366a=0;f.api.save(f.host,1);assert.equal(f.read('AlpoInfo',0x2b4),null);
  s.field0={...s.field0};assert.throws(()=>f.api.save(f.host,1),/invokeNativeHostSaveVirtual/);
 });
+
+
+test('actual Hole initialization saves empty DLL path and Host Load dispatches MakeHoleHere by name',async()=>{
+ const {createNativeSpriteHole,isNativeHoleTable}=await import('../web/native-sprite-hole.js');
+ const {createNativeHostSavedObjects}=await import('../web/native-host-saved-objects.js');
+ const {NATIVE_DOWNLOAD_AREA_TABLES}=await import('../web/native-download-area-construction.js');
+ const f=fixture(),w=f.world,added=[],area=w.allocateNativePetConstruction(16);area.field0=NATIVE_DOWNLOAD_AREA_TABLES.root;let nextId=2000;
+ delete w.invokeNativeHostSaveVirtual;
+ Object.assign(w,{getNativeHoleStackBytes:(_a,n)=>new Uint8Array(n),mapNativeLoadInfoId:id=>id,
+  getScriptCallbackGlobals:()=>null,getAlpoInitializationRegistry:()=>({actors:[],count:0,minimumId:100}),
+  constructNativeHoleFilmstrip:()=>({field114:{field98:0,field90:0,words:[]}}),loadNativeHoleFilmstrip:()=>{},
+  findNativeHoleFrame:()=>0,countNativeHoleFrames:()=>26,getNativeHoleRectangle:(_f,out)=>out,
+  registerNativeHole:()=>{},initializeNativeHoleHost:()=>{},invokeNativeHoleAreaVirtual:()=>2,
+  allocateNativeHoleId4ac930:start=>{assert.equal(start,2000);return nextId++;},
+  addNativeHole4cdf00:(_manager,hole,scene)=>{assert.equal(scene,area);added.push(hole);},
+  getNativeHostLoadStackBytes:n=>new Uint8Array(n),castNativeHostLoadArea:()=>area,
+  loadNativeHostToyDownload:()=>assert.fail('Hole must not enter DLL loader')});
+ const delegated=createNativeSpriteHole(new Proxy(w,{get:(o,k)=>k==='invokeNativeHoleVirtual'?undefined:o[k]}));
+ // Resource/geometry collaborators only; identity, LoadInfo, properties and save/load are real bodies.
+ w.invokeNativeHoleVirtual=(actor,_table,slot,...args)=>{
+  const s=actor.execution;
+  if(slot===0x2c)return;
+  if(slot===0x38){[s.field140,s.field144,s.field148,s.field14c]=[args[1]-5,args[2]-5,args[1]+5,args[2]+5];return;}
+  if(slot===0x1cc)return;
+  return delegated.virtual(actor,slot,...args);
+ };
+ const holes=createNativeSpriteHole(w),original=holes.makeHoleHere(area,{field0:31,field4:42});
+ assert.ok(isNativeHoleTable(original.execution.field0));f.children([original]);f.api.save(f.host,1);
+ const bytes=f.read('AlpoInfo',0x2b4),d=new DataView(bytes.buffer),text=at=>Buffer.from(bytes.subarray(at,bytes.indexOf(0,at))).toString('latin1');
+ assert.equal(text(0),'');assert.equal(text(0x104),'Hole');assert.equal(d.getInt32(0x208,true),-1);
+ assert.equal(d.getUint16(0x20c,true),2000);assert.equal(d.getInt32(0x220,true),4);assert.equal(d.getInt32(0x228,true),16);
+ createNativeHostSavedObjects(w).load(f.host);
+ assert.equal(added.length,2);const restored=added[1];assert.ok(isNativeHoleTable(restored.execution.field0));
+ assert.notEqual(restored,original);assert.equal(restored.execution.field3694,2001);
+ assert.deepEqual([restored.execution.field140,restored.execution.field144,restored.execution.field148,restored.execution.field14c],[26,37,36,47]);
+ assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.platform.diagnostics().openKeys,0);
+});

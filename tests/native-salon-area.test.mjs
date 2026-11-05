@@ -9,9 +9,18 @@ import {nativeKitchenPropKind,nativeKitchenPropHostKind,isNativeKitchenFilmTable
 import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop,isNativeSceneLedgeTable}from'../web/native-scene-area-tables.js';
 import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides}from'../web/native-scene-area-virtuals.js';
 import {createNativeAreaHeadDeletion}from'../web/native-area-head-deletion.js';
+import {createNativeKitchenPropPhases}from'../web/native-kitchen-prop-phases.js';
 // Salon.env Area_Salon: constructor 100042c0, GetSprite 100051e0, the deleting head 10005860 ->
 // 100043f0/10004430; the EXE closet Sprite_CClo constructor 4e54a0.
 const bytes=(_a,n)=>new Uint8Array(n).fill(0xa5);
+test('Salon closet host +4 retains inherited history and its own cooldown update',()=>{
+ const f=fixture(),actor=createNativeClothesCloset(f.world).construct(f.world.allocateNativePetConstruction(0x3d34),1),s=actor.execution;
+ s.flag3cc8=0;s.field3ba4=0;s.field3ba8=8;
+ const raw=f.heap.bytes(s.field3d0c.field0),cooldowns=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);cooldowns.setInt32(0,3,true);
+ let history=0;createNativeKitchenPropPhases(f.world,(host,slot)=>{assert.equal(host,s.field3430);assert.equal(slot,4);history++;}).invokeHost(actor,NATIVE_CLOTHES_CLOSET_TABLES.host,4);
+ assert.equal(history,1);assert.equal(s.field3ba4,1);assert.equal(cooldowns.getInt32(0,true),2);
+ assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeAreaConstructionScratch:()=>new Uint8Array(52),getScriptCallbackGlobals:()=>({field4fc:3}),
   getNativeSalonInitializationStackBytes:bytes,getNativeSalonLifecycleStackBytes:bytes,getNativeSalonPropsStackBytes:bytes,getNativeClothesClosetStackBytes:bytes,global66ab98:'stale'},module={container:'Area/Salon.env',sha256:NATIVE_SALON_MODULE_SHA256};
  return{heap,world,module,construct:()=>createNativeSalonConstruction(world).construct(world.allocateNativePetConstruction(0xca0),module)};}

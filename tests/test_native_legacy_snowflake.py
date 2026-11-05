@@ -44,6 +44,19 @@ class LegacySnowflakeSource(unittest.TestCase):
    self.assertEqual(exports[b'??0AlpoSprite@@QAE@XZ'],ctor)
    for i,offset in enumerate(fields):self.assertEqual(exe.get_data(first+i*6,6),bytes.fromhex('899e')+offset.to_bytes(4,'little'))
 
+ def test_original_falling_orphan_unconditionally_reads_parent_wind(self):
+  p=self.pe;asm={i.address:(i.mnemonic,i.op_str)for i in self.md.disasm(p.get_data(0x14d0,379),0x100014d0)}
+  self.assertEqual(asm[0x10001507],('jne','0x10001646')) # only the settled flag skips drift
+  self.assertEqual(asm[0x10001621],('mov','eax, dword ptr [esp + 0x10]'))
+  self.assertEqual(asm[0x10001625],('mov','ecx, dword ptr [eax + 0x3cf0]'))
+  self.assertEqual(asm[0x1000162b],('mov','edx, dword ptr [eax + 0x3cec]'))
+  # Parent-reference invalidation calls the no-op release, then clears target.
+  invalidation={i.address:(i.mnemonic,i.op_str)for i in self.md.disasm(p.get_data(0x2b90,47),0x10002b90)}
+  self.assertEqual(invalidation[0x10002bb3],('call','dword ptr [edx + 0xc]'))
+  self.assertEqual(invalidation[0x10002bb6],('mov','dword ptr [esi + 0xc], 0'))
+  self.assertEqual(p.get_dword_at_rva(0x47d0+12),0x10001f00)
+  self.assertEqual(p.get_data(0x1f00,1),b'\xc3')
+
  def test_inherited_drop_target_slots_preserve_named_engine_bodies(self):
   p4path=Path('D:/Others/Petz 4/Petz 4.exe');p5path=Path('D:/Others/Petz 5/Petz 5.exe')
   if not p4path.exists() or not p5path.exists():self.skipTest('Original P4/P5 executables unavailable')

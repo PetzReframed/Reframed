@@ -6,7 +6,46 @@ import {createNativeReferenceHeadDestruction} from '../web/native-reference-head
 import {createNativeFilmstripLoading} from '../web/native-filmstrip-loading.js';
 import {nativeLegacySnowGlobeView} from '../web/native-legacy-snow-globe.js';
 import {createNativeLegacySnowflake,nativeLegacySnowflakeTables,nativeLegacySnowflakeView} from '../web/native-legacy-snowflake.js';
+import {createNativeKitchenPropPhases} from '../web/native-kitchen-prop-phases.js';
 const module={container:'Toyz/Snow Globe.toy',sha256:'a1237fc2ce9ff472d21d91585208c2011d2a4ae966a547ac5b0dc0f645de6284'};
+
+test('canonical Snowflake host +4 executes inherited history followed by original wind drift',()=>{
+ const f=fixture(),p=parent(f),s=f.s,events=[];
+ Object.assign(s,{field140:18,field144:48,field148:22,field14c:52,field3ba4:0,field3ba8:8});
+ f.world.getShlGlobals=()=>({field368:2});
+ f.world.global66a85c=[];f.world.global66a860=0;
+ f.world.dispatchNativeAlpoDrawPoint=(_a,_table,slot)=>events.push(slot);
+ const phases=createNativeKitchenPropPhases(f.world,(host,slot)=>{assert.equal(host,s.field3430);assert.equal(slot,4);events.push('history');});
+ phases.invokeHost(f.a,nativeLegacySnowflakeTables(module).host,4);
+ assert.equal(s.field3ba4,1); // inherited history must still execute once
+ assert.deepEqual([s.field140,s.field144,s.field148,s.field14c],[19,49,23,53]);
+ assert.deepEqual(events,['history',0x4c,0x208]);
+ assert.deepEqual(f.h.stackDiagnostics(),{frames:0,bytes:0});
+ f.api.deleteActor(f.a);f.world.freeNativePetConstruction(p);
+ assert.equal(f.h.diagnostics().heapAllocations,0);
+});
+
+test('canonical falling Snowflake keeps local drift after its Globe reference is invalidated',()=>{
+ const f=fixture(),p=parent(f),s=f.s;
+ Object.assign(s,{field140:18,field144:48,field148:22,field14c:52,field3ba4:0});
+ f.world.getShlGlobals=()=>({field368:2});f.world.global66a85c=[];f.world.global66a860=0;
+ f.world.dispatchNativeAlpoDrawPoint=()=>{};
+ createNativeReferenceHeadDestruction(f.world).destroy(p.execution.field3cf0);f.world.freeNativePetConstruction(p);
+ assert.equal(s.field3c68.fieldc,null);
+ createNativeKitchenPropPhases(f.world,()=>{}).invokeHost(f.a,nativeLegacySnowflakeTables(module).host,4);
+ assert.deepEqual([s.field140,s.field144,s.field148,s.field14c],[15,47,19,51]);
+ assert.equal(s.field3ba4,1);assert.equal(s.flag3c60,0);
+ f.api.deleteActor(f.a);assert.equal(f.h.diagnostics().heapAllocations,0);
+ assert.deepEqual(f.h.stackDiagnostics(),{frames:0,bytes:0});
+});
+
+test('Globe retirement during inherited continuation never reads the freed captured owner',()=>{
+ const f=fixture(),p=parent(f),b=behavior(f);f.world.getShlGlobals=()=>({field368:2});
+ const task=f.api.runAlwaysTask(f.a,function*(){yield 'pending';createNativeReferenceHeadDestruction(f.world).destroy(p.execution.field3cf0);f.world.freeNativePetConstruction(p);});
+ assert.equal(task.next().value,'pending');assert.equal(task.next().done,true);
+ assert.equal(f.s.field3c68.fieldc,null);assert.deepEqual(b.point(),{field0:17,field4:49});
+ assert.equal(f.s.flag3c60,0);assert.deepEqual(f.h.stackDiagnostics(),{frames:0,bytes:0});
+});
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),scratch=[],draws=[],calls=[],world={...h.hostServices,getNativeLegacySnowflakeStackBytes:(_a,n)=>{const b=new Uint8Array(n).fill(0xa5);scratch.push(b);return b;},global66a094:null,global66a810:{field4c:null,field50:0,field4:{fieldc:{field0:{}}}},getShlGlobals:()=>({flag2d:1,field368:0}),mapNativeLoadInfoId:x=>x,rand2:(a,b)=>{draws.push([a,b]);return a;}};world.resolveReferenceLinkHead=(a,o)=>a.execution['field'+o.toString(16)];const api=createNativeLegacySnowflake(world,(a,t,slot,...args)=>{calls.push({a,t,slot,args});return world.dispatch?.(a,t,slot,...args);}),raw=world.allocateNativePetConstruction(0x3c94),a=api.construct(raw,module),s=a.execution;return{h,world,scratch,draws,calls,api,raw,a,s};}
 function parent(f){const raw=f.world.allocateNativePetConstruction(0x3cfc),a=nativeLegacySnowGlobeView(raw),v=createNativeHeapRecordViews(f.h,raw);for(const off of[0x3cf0,0x3cf4,0x3cf8])v.pointers.add(off);const head=v.record(0x3cf0,12);head.field0={address:0x5a76d0};head.field8=head;head.field4=head;a.execution.field130={field4:0x3bc0};Object.defineProperty(a.execution,'field3cf0',{value:head,configurable:true});a.execution.field3ce0=1;a.execution.field3ce4=4;a.execution.field3ce8=2;f.world.castNativeLegacySnowGlobe=x=>x;createNativeReferenceLink(f.world).assign(f.s.field3c68,a);return a;}
 function behavior(f){const groups=[],strip={field114:{field90:0,field98:0}};f.s.field3c24=strip;f.world.selectNativeLegacySnowflakeGroup=(film,name)=>groups.push([film,name]);f.world.resetNativeLegacySnowflakeFilm=(film,n)=>groups.push([film,'reset',n]);f.world.getNativeLegacySnowflakeFloor=()=>100;let point={field0:20,field4:50};f.world.dispatch=(_a,_t,slot,...args)=>{if(slot===0x34)return point;if(slot===0x38)point={field0:args[1],field4:args[2]};if(slot===0x2b8)return 0;};return{groups,strip,point:()=>point,setPoint:p=>point=p};}
@@ -15,7 +54,7 @@ test('particle retirement decrements surviving globe and unlinks its real smart 
 test('globe head retirement invalidates particle parent naturally and avoids touching a freed globe on particle destruction',()=>{const f=fixture(),p=parent(f);createNativeReferenceHeadDestruction(f.world).destroy(p.execution.field3cf0);assert.equal(f.s.field3c68.fieldc,null);f.world.freeNativePetConstruction(p);f.world.castNativeLegacySnowGlobe=()=>assert.fail('dead parent');f.api.deleteActor(f.a);assert.equal(f.h.diagnostics().heapAllocations,0);});
 test('falling reloads draw point after floor query and does not draw melt chance above floor',()=>{const f=fixture(),b=behavior(f);f.world.getNativeLegacySnowflakeFloor=(_a,_t,p)=>{assert.deepEqual([p.field0,p.field4],[20,50]);b.setPoint({field0:25,field4:60});return 100;};f.api.runUpdate(f.a,()=>{});assert.deepEqual(b.point(),{field0:25,field4:62});assert.equal(f.calls.some(c=>c.slot===0x2b8),false);assert.equal(f.calls.at(-1).slot,0x1f8);assert.deepEqual(b.groups.map(x=>x[1]),['Dropping']);assert.equal(f.h.stackDiagnostics().frames,0);});
 test('landing chooses original melt delay, then plays full melting queue before native retirement',()=>{const f=fixture(),b=behavior(f);b.setPoint({field0:20,field4:100});f.world.dispatch=(_a,_t,slot,...args)=>{if(slot===0x34)return b.point();if(slot===0x2b8){assert.equal(args[0],3);return 1;}};f.world.rand2=(lo,hi)=>{assert.deepEqual([lo,hi],[1,10]);return 2;};f.api.runUpdate(f.a,()=>{});assert.equal(f.s.flag3c60,1);assert.equal(f.s.field3c64,2);b.strip.field114.field90=1;f.api.runUpdate(f.a,()=>{});assert.equal(f.s.field3c64,1);f.api.runUpdate(f.a,()=>{});assert.equal(f.s.field3c64,0);assert.equal(b.groups.at(-1)[1],'Melting');assert.equal(f.calls.some(c=>c.slot===0x6c),false);b.strip.field114.field90=0;f.api.runUpdate(f.a,()=>{});assert.deepEqual(f.calls.filter(c=>c.slot===0x6c).map(c=>c.args),[[1]]);assert.equal(f.h.stackDiagnostics().frames,0);});
-test('particle wind captures parent before inherited yield but reads its live wind after callbacks',()=>{const f=fixture(),p=parent(f),b=behavior(f);f.s.field3c78=3;f.s.field3c7c=1;f.world.getShlGlobals=()=>({field368:2});const task=f.api.runAlwaysTask(f.a,function*(){yield'wait';p.execution.field3ce4=7;p.execution.field3ce8=5;f.s.field3c68.fieldc=null;});assert.equal(task.next().value,'wait');assert.equal(f.h.stackDiagnostics().bytes,12);assert.equal(task.next().done,true);assert.deepEqual(b.point(),{field0:30,field4:56});assert.equal(f.h.stackDiagnostics().frames,0);});
+test('particle wind captures parent before inherited yield but reads its live wind after callbacks',()=>{const f=fixture(),p=parent(f),b=behavior(f);f.s.field3c78=3;f.s.field3c7c=1;f.world.getShlGlobals=()=>({field368:2});const task=f.api.runAlwaysTask(f.a,function*(){yield'wait';p.execution.field3ce4=7;p.execution.field3ce8=5;});assert.equal(task.next().value,'wait');assert.equal(f.h.stackDiagnostics().bytes,12);assert.equal(task.next().done,true);assert.deepEqual(b.point(),{field0:30,field4:56});assert.equal(f.h.stackDiagnostics().frames,0);});
 test('particle uses live independent rand2 imports for bounded drift and retains unexpected error frame',()=>{const f=fixture(),p=parent(f),b=behavior(f),draws=[];f.world.dispatch=(_a,_t,slot,...args)=>{if(slot===0x34)return b.point();if(slot===0x2b8)return 1;if(slot===0x38)b.setPoint({field0:args[1],field4:args[2]});};f.world.rand2=(lo,hi)=>{draws.push([lo,hi]);f.world.rand2=(lo,hi)=>{draws.push(['new',lo,hi]);return hi;};return hi;};f.api.runAlways(f.a,()=>{});assert.deepEqual(draws,[[0,1],['new',0,1]]);assert.deepEqual([f.s.field3c78,f.s.field3c7c],[-2,0]);assert.deepEqual(b.point(),{field0:22,field4:52});assert.throws(()=>f.api.runUpdate(f.a,()=>{throw Object.assign(Error('native'),{nativeCode:3});}),e=>e.nativeCode===3);assert.equal(f.h.stackDiagnostics().frames,0);assert.throws(()=>f.api.runUpdate(f.a,()=>{throw Error('missing route');}),/missing route/);assert.equal(f.h.stackDiagnostics().bytes,16);});
 
 test('snowflake native constructor failure retires completed base and head while preserving caller-owned allocation',()=>{const f=fixture();f.api.deleteActor(f.a);const raw=f.world.allocateNativePetConstruction(0x3c94);let n=0;f.world.rand2=()=>{if(++n===2)throw Object.assign(Error('native RNG boundary'),{nativeCode:5});return 1;};assert.throws(()=>f.api.construct(raw,module),e=>e.nativeCode===5);assert.equal(f.h.stackDiagnostics().frames,0);assert.equal(f.h.diagnostics().heapAllocations,1);f.world.freeNativePetConstruction(raw);assert.equal(f.h.diagnostics().heapAllocations,0);});

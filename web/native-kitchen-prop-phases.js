@@ -99,8 +99,8 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
  }
  function* invokeHostTask(actor,table,slot){const kind=nativeKitchenPropHostKind(table);if(!kind)return yield* resolveNativeTaskResultTask(call('invokeUnknownNativeKitchenPropHostPhase',actor,table,slot));actor=owner(actor,kind);
   if(kind==='salonclosetcase'){const closet=createNativeKitchenProp(world,actor.execution.field0);if(slot===0)return closet.runClicks(actor,a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,virtual).runInputPhase());
-   if(slot===4&&kind==='legacysnowflake')return yield* nativeScenePropModule(kind).factory(world).hostAlwaysTask(actor,a=>createNativePetUpdatePhases(a,world,updateScenePhase).runHistoryPhase());
   if(slot===4)return yield* closet.runAlwaysTask(actor,function*(a){createNativePetUpdatePhases(a,world,updateScenePhase).runHistoryPhase();});if(slot===8)return yield* closet.runUpdateTask(actor,base);}
+  if(slot===4&&kind==='legacysnowflake')return yield* nativeScenePropModule(kind).factory(world).hostAlwaysTask(actor,a=>createNativePetUpdatePhases(a,world,updateScenePhase).runHistoryPhase());
   if(slot===0&&kind==='snowground')return createNativeKitchenProp(world,actor.execution.field0).runClicks(actor,a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,virtual).runInputPhase());
   if(slot===0&&kind==='salondoor')return salonDoorClicks(actor);
   if(slot===0&&kind==='circusart')return nativeScenePropModule(kind).factory(world).artClicks(actor); //Circus ArtPart2ae0 has no inherited click call

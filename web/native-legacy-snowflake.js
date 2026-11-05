@@ -84,7 +84,14 @@ export function createNativeLegacySnowflake(world,dispatch){
  function* runAlwaysTask(a,runAlpo){const f=stack(a,12),s=a.execution;try{const parent=castGlobe(s.field3c68.fieldc);f.h.writePointer(f.raw,0,parent);yield*resolveNativeTaskResultTask(runAlpo(a));if(!s.flag3c60){const p=v(a,0x34,f.views.record(4,8));let x=p.field0,y=p.field4;const tick=()=>call('getShlGlobals').field368;
     if(tick()%5===0&&low(v(a,0x2b8,10))){const dx=s.field3c78,n=use('rand2',defaultRand2,dx===-3?0:-1,dx===3?0:1);s.field3c78=(s.field3c78+n)|0;}
     if(tick()%5===0&&low(v(a,0x2b8,10))){const dy=s.field3c7c,n=use('rand2',defaultRand2,dy===-1?0:-1,dy===1?0:1);s.field3c7c=(s.field3c7c+n)|0;}
-    if(tick()%2===0){x=(x+s.field3c78)|0;y=(y+s.field3c7c)|0;}const owner=f.h.readPointer(f.raw,0),wy=owner.execution.field3ce8,wx=owner.execution.field3ce4;y=(y+wy)|0;x=(x+wx)|0;v(a,0x38,f.views.record(4,8),x,y);
+    if(tick()%2===0){x=(x+s.field3c78)|0;y=(y+s.field3c7c)|0;}
+    // Compatibility correction: Case return can retire the Globe while its
+    // flakes remain in the Area. The original1625/162b blindly reads its wind.
+    // Recheck the borrowed link before resolving the captured pointer, which
+    // may have been freed during the inherited continuation. Orphan flakes
+    // retain their own drift, fall and melt, without the absent Globe's wind.
+    if(!nil(parent)&&s.field3c68.fieldc===parent){const owner=f.h.readPointer(f.raw,0),wy=owner.execution.field3ce8,wx=owner.execution.field3ce4;y=(y+wy)|0;x=(x+wx)|0;}
+    v(a,0x38,f.views.record(4,8),x,y);
    }f.done();}catch(e){if(Number.isInteger(e?.nativeCode))f.done();throw e;}}
  function invoke(a,table,slot,...args){if(nativeKitchenPropKind(table)!=='legacysnowflake')fail('canonical captured particle root');a=nativeLegacySnowflakeView(a);const s=a.execution;
   if(slot===0)return deleteActor(a,args[0],table.module);if(slot===0x6c)return createNativeActorRemoval(world).removeAlpo(a,args[0]);if(slot===0x74)return createNativeToyDrawing(world).drawAlpo(a,...args);

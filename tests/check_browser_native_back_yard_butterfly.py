@@ -9,13 +9,24 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
-from tests.check_browser_native_back_yard_inventory import STATE,validate,saved_toys
+from tests.check_browser_native_back_yard_inventory import STATE,validate
 from tests.check_browser_native_options import start
 from tests.check_browser_native_goto import travel,SNAPSHOT
 from tests.check_browser_native_family_mode_upgrade import close_game
 from tests.check_browser_game_speed import choose,rows
 from tests.native_application_context import native,application_worker
+from tests.native_back_yard_checkpoint import decode_alpo_info, assert_saved_bijection
 ROOT=Path(__file__).parents[1]
+# Dedicated observation: retain EXE Hole actors as well as DLL stock toys.
+def checkpoint_state(source):
+    for old,new in [
+        ("const{nativeKitchenPropKind}", "const{isNativeHoleTable}=await import('/native-sprite-hole.js');const{nativeKitchenPropKind}"),
+        ("name:text(s.field3696),", "name:text(s.field3696),rawPath:text(s.field3896),canonicalHole:isNativeHoleTable(s.field0),"),
+        ("props:all.filter", "holes:all.filter(p=>p.execution.field3b64===a&&isNativeHoleTable(p.execution.field0)).map(row),props:all.filter")]:
+        assert source.count(old)==1,old
+        source=source.replace(old,new)
+    return source
+CHECKPOINT_STATE=checkpoint_state(STATE)
 BUDGET={'opportunities':24,'updates':60000,'wallSeconds':1200}
 
 def observer_source(source):
@@ -91,14 +102,16 @@ def run(browser,origin,out,proof):
                     page.wait_for_timeout(100)
                 checkpoint=page.evaluate("localStorage.getItem('petz-native.application.v1:world-checkpoint.v1')")
                 assert checkpoint,'Missing durable world checkpoint'
-                saved=saved_toys(checkpoint,'Back Yard');current=native(page,STATE,False)
+                # Persist bytes before decoding or asserting: failed rows remain diagnosable.
+                (out/'checkpoint.json').write_text(checkpoint,encoding='utf-8')
+                current=native(page,CHECKPOINT_STATE,False)
+                saved=decode_alpo_info(checkpoint,'Back Yard')
                 stock=[r for r in current['toys'] if r['module'] in ('Toyz/Watering Can.toy','Toyz/Stick.toy')]
-                from tests.check_browser_native_family_mode_upgrade import FIELDS
-                expected=[{k:r[k] for k in FIELDS} for r in stock]
-                save('checkpoint',saved=saved,capture=capture,actualStock=expected)
-                assert len(saved)==len(expected)==2,(saved,expected)
-                assert sorted(saved,key=lambda r:r['module'])==sorted(expected,key=lambda r:r['module']),(saved,expected)
-                assert not any(r['id']==spawn['id'] and r['module']==spawn['module'] for r in saved),saved
+                save('checkpoint',saved=saved,capture=capture,actualStock=stock,actualHoles=current['holes'])
+                assert sorted(r['module'] for r in stock)==['Toyz/Stick.toy','Toyz/Watering Can.toy'],stock
+                # An unchanged durable generation may make commit return false.
+                assert_saved_bijection(saved,stock,current['holes'])
+                assert not any(r['id']==spawn['id'] and r['selector']==1 for r in saved),saved
                 result['status']='accepted';break
             if count>=BUDGET['opportunities'] or updates>=BUDGET['updates'] or elapsed>=BUDGET['wallSeconds']:
                 result['status']='incomplete';break
@@ -124,7 +137,7 @@ def main():
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
     body=observer_source((ROOT/'web/native-back-yard-lifecycle.js').read_text(encoding='utf-8')).encode('utf-8')
     def hashes():
-        paths=sorted((ROOT/'web').rglob('*.js'))+[Path(__file__),ROOT/'tests/check_browser_game_speed.py',ROOT/'tests/check_browser_native_back_yard_inventory.py',ROOT/'tests/check_browser_native_family_mode_upgrade.py']
+        paths=sorted((ROOT/'web').rglob('*.js'))+[Path(__file__),ROOT/'tests/check_browser_game_speed.py',ROOT/'tests/check_browser_native_back_yard_inventory.py',ROOT/'tests/check_browser_native_family_mode_upgrade.py',ROOT/'tests/native_back_yard_checkpoint.py',ROOT/'tests/native_checkpoint_options.py']
         return{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     app=checkpoint_observer((ROOT/'web/browser-native-application.js').read_text(encoding='utf-8')).encode('utf-8')
     proof={'before':hashes(),'servedSha256':hashlib.sha256(body).hexdigest(),'servedCheckpointSha256':hashlib.sha256(app).hexdigest(),'requests':0,'checkpointRequests':0}
