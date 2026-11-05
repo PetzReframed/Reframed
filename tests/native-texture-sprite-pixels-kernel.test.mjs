@@ -87,20 +87,25 @@ test('the texture sprite run kernel matches the checked run decoder over seeded 
 
 // A run ending exactly one byte beyond the destination must fail on that
 // byte, preserving every earlier store and leaving the surface locked.
-function finalByteScene(mode,short,checked,paletteLength=8){
+function finalByteScene(mode,short,checked,paletteLength=8,repeat=1,alias=false,mutation=null){
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  if(checked){const bytes=memory.bytes;memory.bytes=function(...args){return bytes.apply(this,args);};}
- const world={...memory.hostServices},alloc=n=>world.allocateNativePetConstruction(n),width=130,stride=(width+1)*3;
- const runs=[];for(let i=0;i<width;i++)runs.push(...(mode===4?[0x81,1]:mode===3?[0x41,12,24,36]:[1,1]));
- const source=alloc(4+runs.length),encoded=memory.bytes(source);new DataView(encoded.buffer,encoded.byteOffset).setUint32(0,encoded.length,true);encoded.set(runs,4);
+ const world={...memory.hostServices},alloc=n=>world.allocateNativePetConstruction(n),width=130*repeat,stride=(width+1)*3;
+ const runs=[];for(let i=0;i<130;i++)runs.push(...(mode===4?[0x80|(repeat&127),1]:mode===3?[0x41,12,24,36]:[repeat&127,...Array(repeat).fill(1)]));
+ const sourceOverlap=mutation==='source-overlap',lead=sourceOverlap?stride-20:0,destinationLength=stride+width*3-Number(short);
+ const source=alloc(sourceOverlap?Math.max(lead+4+runs.length,destinationLength):4+runs.length),encoded=memory.bytes(source);new DataView(encoded.buffer,encoded.byteOffset).setUint32(lead,4+runs.length,true);encoded.set(runs,lead+4);
  const rawDescriptors=alloc(24),descriptors=memory.bytes(rawDescriptors),d=new DataView(descriptors.buffer,descriptors.byteOffset,24);
- d.setUint16(8,1,true);d.setUint16(10,width,true);d.setUint32(20,mode,true);
+ d.setUint16(8,1,true);d.setUint16(10,width,true);d.setUint32(12,lead,true);d.setUint32(20,mode,true);
  const raw=alloc(0x20),records=createNativeHeapRecordViews(memory,raw);records.pointers.add(8);records.pointers.add(0x18);
  const sprite=records.record(0,0x20);sprite.field8=source;sprite.field18=rawDescriptors;sprite.field1c=1;
- const destination=new Uint8Array(stride+width*3-Number(short)).fill(9),palette=new Uint8Array(paletteLength);palette.set([12,24,36,0].slice(0,paletteLength-4),4);
+ const destination=sourceOverlap?encoded.subarray(0,destinationLength):new Uint8Array(destinationLength).fill(9),palette=new Uint8Array(paletteLength);palette.set([12,24,36,0].slice(0,paletteLength-4),4);
+ if(alias)for(let i=0;i<destination.length;i++)destination[i]=i%251;
  const events=[],views={lock(){events.push('lock');return destination;},stride:()=>stride,
   origin:(_s,out)=>Object.assign(out,{field0:0,field4:0}),rectangle:(_s,out)=>Object.assign(out,{field0:0,field4:0,field8:width+1,fieldc:2}),
-  bitDepth:()=>24,palette(){events.push('palette');return palette;},unlock(){events.push('unlock');}};
+  bitDepth:()=>24,palette(){events.push('palette');
+   if(mutation==='zero-width')d.setUint16(10,0,true);
+   if(mutation==='null-source')sprite.field8=null;
+   return alias?destination.subarray(stride-5):palette;},unlock(){events.push('unlock');}};
  const draw=()=>createNativeTextureSpritePixels(world,views).blit(sprite,0,{}, {field0:0,field4:0},null);
  assert.equal(nativeRuntimeSpan(sprite)===null,checked);
  return {draw,destination,events,memory,stride};
@@ -130,5 +135,39 @@ test('the texture sprite kernel fails on a palette entry cut short with the chec
   for(const f of[a,b])assert.throws(f.draw,/in-bounds encoded or pixel access/);
   assert.deepEqual(a.destination,b.destination);assert.deepEqual(a.events,b.events);
   assert.deepEqual([...a.destination.subarray(a.stride,a.stride+3)],length===5?[12,9,9]:[12,24,9]);
+ }
+});
+
+test('long indexed runs preserve checked pixels, aliased palette reads and partial failure stores',()=>{
+ for(const mode of[1,4])for(const repeat of[2,16,31,32,128])for(const short of[false,true])for(const alias of[false,true])for(const paletteLength of[5,6,8,1023,1024]){
+  const a=finalByteScene(mode,short,false,paletteLength,repeat,alias),b=finalByteScene(mode,short,true,paletteLength,repeat,alias);
+  const outcome=f=>{try{return {value:f.draw()};}catch(error){return {error:error.message};}};
+  const x=outcome(a),y=outcome(b);
+  assert.deepEqual(x,y,`repeat ${repeat}, short ${short}, alias ${alias}, palette ${paletteLength}`);
+  assert.equal(x.value===true,!short&&(alias||paletteLength>=8));
+  assert.deepEqual(a.destination,b.destination);
+  assert.deepEqual(a.events,b.events);
+  assert.deepEqual(a.memory.stackDiagnostics(),b.memory.stackDiagnostics());
+  assert.equal(a.events.filter(v=>v==='palette').length,1);
+ }
+});
+
+test('long indexed runs reread fields changed by the initial palette callback',()=>{
+ for(const mode of[1,4])for(const repeat of[32,128])for(const mutation of['zero-width','null-source']){
+  const a=finalByteScene(mode,false,false,1024,repeat,false,mutation),b=finalByteScene(mode,false,true,1024,repeat,false,mutation);
+  const outcome=f=>{try{return {value:f.draw()};}catch(error){return {error:error.message};}};
+  const x=outcome(a);assert.deepEqual(x,outcome(b));
+  assert.match(x.error,mutation==='zero-width'?/nonzero run row divisor/:/comparable live encoded allocation/);
+  assert.deepEqual(a.destination,b.destination);assert.deepEqual(a.events,b.events);
+  assert.deepEqual(a.memory.stackDiagnostics(),b.memory.stackDiagnostics());
+ }
+});
+
+test('long literal runs retain interleaved reads when pixels overwrite unread encoded bytes',()=>{
+ for(const repeat of[32,128]){
+  const a=finalByteScene(1,false,false,1024,repeat,false,'source-overlap'),b=finalByteScene(1,false,true,1024,repeat,false,'source-overlap');
+  const outcome=f=>{try{return {value:f.draw()};}catch(error){return {error:error.message};}};
+  assert.deepEqual(outcome(a),outcome(b));assert.deepEqual(a.destination,b.destination);assert.deepEqual(a.events,b.events);
+  assert.deepEqual(a.memory.stackDiagnostics(),b.memory.stackDiagnostics());
  }
 });

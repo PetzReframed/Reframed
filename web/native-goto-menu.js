@@ -19,7 +19,10 @@ export function createNativeGotoMenu(world){
  function information(heap,raw,offset){const b=heap.bytes(raw,offset,44),d=new DataView(b.buffer,b.byteOffset,44);return{b,d,set:(o,n)=>d.setUint32(o,n,true),get:o=>d.getUint32(o,true),ptr:(o,p)=>heap.writePointer(b,o,p),reset(mask){b.fill(0);d.setUint32(0,44,true);d.setUint32(4,mask,true);}};}
  function clear(menu){const heap=nativeRuntimeMemoryFor(menu),raw=automatic(heap,64),m=information(heap,raw,20),handles=[menu.field5c,menu.field64],v=vector(menu),base=v.field0,count=v.field4;
   try{for(let i=0;i<count;i++)owned.destroyString(strings.row(base,i));const getInfo=world.getMenuItemInfoA;if(typeof getInfo!=='function')fail('getMenuItemInfoA');v.field4=0;
-  for(const handle of handles)if(!nil(handle)){m.reset(8);for(let i=0;getInfo.call(world,handle,i,1,m.b);i++){const checked=heap.readPointer(m.b,24);if(!nil(checked))call('deleteObject',checked);const unchecked=heap.readPointer(m.b,28);if(!nil(unchecked))call('deleteObject',unchecked);m.set(0,44);m.set(4,8);}call('destroyMenu',handle);}
+  for(const handle of handles)if(!nil(handle)){m.reset(8);for(let i=0;getInfo.call(world,handle,i,1,m.b);i++){const checked=heap.readPointer(m.b,24);if(!nil(checked))call('deleteObject',checked);const unchecked=heap.readPointer(m.b,28);if(!nil(unchecked))call('deleteObject',unchecked);m.set(0,44);m.set(4,8);}}
+  // DestroyMenu recursively removes the custom submenu: retire both sets of
+  // bitmap owners before preserving the original menu destruction order.
+  for(const handle of handles)if(!nil(handle))call('destroyMenu',handle);
   const root=menu.field60;menu.field5c=null;menu.field64=null;if(!nil(root)){call('destroyMenu',root);menu.field60=null;}heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
@@ -48,10 +51,13 @@ export function createNativeGotoMenu(world){
    else if(travel<=halfTravel){if(home>available-travel){home=available-travel;overflowHome=true;}}
    else{home=halfHome;travel=halfTravel;overflowHome=true;overflowTravel=true;}
    for(let i=0;i<world.global66a57c;i++){const row=rowAt(i);if(!selected(row,true))continue;write(display,text(row.field102));use('translateNativeGotoShellLabel',(s,p)=>translateNativeShellLabel(s,p,world),shell(),display);const index=clone(display);itemInfo(0,row.field102,index);
-    if(row.field314&0x40){if(travel!==0){m.set(16,insertTravel+0x2cec);call('insertMenuItemA',menu.field5c,insertTravel,1,m.b);travel--;insertTravel++;}}
+    if(row.field314&0x40){if(travel!==0){m.set(16,insertTravel+0x2cec);call('insertMenuItemA',menu.field5c,insertTravel,1,m.b);travel--;insertTravel++;}else{const icon=heap.readPointer(m.b,24);if(!nil(icon))call('deleteObject',icon);}}
     else if(home!==0){m.set(16,insertHome+0x2b5c);call('insertMenuItemA',menu.field5c,insertHome,1,m.b);home--;insertHome++;insertTravel++;}
+    else{const icon=heap.readPointer(m.b,24);if(!nil(icon))call('deleteObject',icon);}
    }
-   function overflow(handle,index,label,id){m.set(0,44);m.set(4,0x22);call('getMenuItemInfoA',handle,index,1,m.b);write(name,text(prefix)+label+'...');strings.assignText(strings.row(v.field0,m.get(32)),name);m.reset(0xa);m.set(16,id);write(name,label);m.ptr(24,bitmap(name));m.ptr(28,null);call('setMenuItemInfoA',handle,index,1,m.b);}
+   // Original ownership repairs: quota-rejected icons above never enter a menu;
+   // overflow replacement must retire the displaced checked/unchecked owners.
+   function overflow(handle,index,label,id){m.set(0,44);m.set(4,0x2a);call('getMenuItemInfoA',handle,index,1,m.b);const oldChecked=heap.readPointer(m.b,24),oldUnchecked=heap.readPointer(m.b,28);write(name,text(prefix)+label+'...');strings.assignText(strings.row(v.field0,m.get(32)),name);m.reset(0xa);m.set(16,id);write(name,label);const replacement=bitmap(name);m.ptr(24,replacement);m.ptr(28,null);if(call('setMenuItemInfoA',handle,index,1,m.b)){if(!nil(oldChecked))call('deleteObject',oldChecked);if(!nil(oldUnchecked))call('deleteObject',oldUnchecked);}else if(!nil(replacement))call('deleteObject',replacement);}
    if(overflowHome)overflow(menu.field5c,insertHome-1,'Home Scenes',0x2cea);if(overflowTravel)overflow(menu.field5c,insertTravel-1,'Travel Scenes',0x2ede);
    if(world.global66a368>0){let i=0;for(;i<Math.min(available,world.global66a368);i++){owned.filename(world.global66a360,temporary,i);live=true;const index=append();itemInfo(i+0x2ee0,temporary.field0,index);call('insertMenuItemA',menu.field64,i,1,m.b);live=false;owned.destroyString(temporary);}if(world.global66a368>available)overflow(menu.field64,available-1,'Custom Scenes',0x36ae);}
    else{load(0x1c0c,name,256);m.set(0,44);m.set(4,0x33);m.set(16,0x4e94);m.set(8,0);m.set(12,3);m.ptr(36,name);m.set(40,text(name).length);call('insertMenuItemA',menu.field64,0,1,m.b);}

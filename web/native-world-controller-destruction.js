@@ -1,3 +1,5 @@
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
+import {createNativeEditorAreaLifecycle} from './native-editor-area-lifecycle.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {createNativeNurseryLifecycle} from './native-nursery-lifecycle.js';
@@ -35,6 +37,7 @@ export function createNativeWorldControllerDestruction(world){
   if(!nil(active)){
    const table=active.field0;
    if(world.invokeNativeControllerAreaVirtual!==undefined)call('invokeNativeControllerAreaVirtual',active,table,0x74);
+   else if(isNativeEditorAreaTable(table))createNativeEditorAreaLifecycle(world).invoke(active,table,0x74);
    else if(isNativeSceneAreaTable(table))createNativeSceneAreaVirtuals(world).invoke(active,table,0x74);
    else if(isNativeNurseryAreaTable(table))createNativeNurseryLifecycle(world).invoke(active,table,0x74);
    else if(isNativeFamilyRoomAreaTable(table))createNativeFamilyRoomLifecycle(world).invoke(active,table,0x74);

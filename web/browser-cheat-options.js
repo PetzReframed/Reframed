@@ -12,6 +12,7 @@ export const BROWSER_CHEAT_CONTROLS=Object.freeze({
  'set-need':'set_need','set-trait':'set_personality','spay':'spay','unspay':'reverse_spay','award-certificate':'award_certificate',
  'revoke-certificate':'revoke_certificate','set-mini-game':'set_mini_game','finish-pregnancy':'finish_pregnancy',
  'speed-up-pregnancy':'speed_up_pregnancy','love':'love','make-pregnant':'make_pregnant',
+ 'stop-pregnancy':'stop_pregnancy','swap-sex':'swap_sex',
  'retake-picture':'retake_picture','retake-pictures':'retake_pictures',
 });
 export const browserCheatControlKey=action=>'menu.options.cheat_options.'+BROWSER_CHEAT_CONTROLS[action];

@@ -18,3 +18,18 @@ class ApplicationPrerequisiteEvidence(unittest.TestCase):
   # FixUpVersionIIPetz(0); discard mark; only then return true and retire frame.
   self.assertEqual(p.get_data(0x2b28,27),bytes.fromhex('c7460c02000000e8bc58070053c6402c01e8c2830d0083c404b001'))
   self.assertEqual(p.get_data(0x2b43,27),bytes.fromhex('8b8c24840400005f5e5d5b64890d0000000081c480040000c21000'))
+
+ def test_species_menu_and_display_failure_load_strings_from_current_shell_module(self):
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  # Run Mode != Both: GetPetzString(0x1c01, buffer,50), then ModifyMenuA
+  # by command0x4e46. Display acquisition failure uses the same helper/512.
+  for address,hexbytes in [
+   (0x402863,'83b87802000002745b8d4c244c6a325168011c0000e8d3f00300'),
+   (0x4028b5,'68464e00005368464e000052ff1594755a00'),
+   (0x4028d7,'68000200005068b8200000e869f00300'),
+   (0x441950,'8b44240c8b4c24088b542404505152e88c6a03008b801805000050ff1524755a00c3')]:
+   expected=bytes.fromhex(hexbytes)
+   self.assertEqual(p.get_data(address-0x400000,len(expected)),expected,hex(address))
+  imports={s.address:s.name for d in p.DIRECTORY_ENTRY_IMPORT for s in d.imports}
+  self.assertEqual(imports[0x5a7524],b'LoadStringA')
+  self.assertEqual(imports[0x5a7594],b'ModifyMenuA')

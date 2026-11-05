@@ -266,6 +266,6 @@ export function createNativePetLifecycle(actor, world) {
     state().field4bd0 = -1;
   }
 
-  return { updatePetLifecycle };
+  return { updatePetLifecycle, retirePregnancyOwners };
 }
 

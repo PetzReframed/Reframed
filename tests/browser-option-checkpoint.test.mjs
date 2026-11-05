@@ -2,6 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserOptionCheckpoint} from '../web/browser-option-checkpoint.js';
 function fixture(){const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)},namespace='game',key='game:80000002:OPTIONS',file='game-files:lkv:test';return{data,storage,namespace,key,file,open:()=>createBrowserOptionCheckpoint({storage,namespace})};}
+test('confirmed Close async transaction rolls back normalization and awaited cleanup failures before final publication',async()=>{
+ const f=fixture(),a=f.open();a.storage.setItem(f.key,'complete');a.commit();const before=f.data.get('game:world-checkpoint.v1');
+ for(const where of ['cleanup','publication']){
+  const failure=Error(where),set=f.storage.setItem;
+  if(where==='publication')f.storage.setItem=()=>{throw failure;};
+  await assert.rejects(a.transactionAsync(async()=>{a.storage.setItem(f.key,'reset counter');a.storage.setItem(f.file,'partial');await Promise.resolve();if(where==='cleanup')throw failure;a.commit();}),e=>e===failure);
+  f.storage.setItem=set;assert.equal(a.storage.getItem(f.key),'complete');assert.equal(a.storage.getItem(f.file),null);assert.equal(a.dirty,false);assert.equal(f.data.get('game:world-checkpoint.v1'),before);
+ }
+ await a.transactionAsync(async()=>{a.storage.setItem(f.key,'native Close rebuilt');await Promise.resolve();a.commit();});
+ assert.equal(f.open().storage.getItem(f.key),'native Close rebuilt');
+});
 test('refresh sees the previous complete registry/file generation while a new one is staged',()=>{
  const f=fixture(),a=f.open();a.storage.setItem(f.key,'count1');a.storage.setItem(f.file,'object1');assert.equal(f.open().storage.getItem(f.key),null);assert.equal(a.commit(),true);
  a.storage.setItem(f.key,'count2');const interrupted=f.open();assert.equal(interrupted.storage.getItem(f.key),'count1');assert.equal(interrupted.storage.getItem(f.file),'object1');

@@ -41,3 +41,31 @@ class NativeGotoMenuSource(unittest.TestCase):
     target=struct.unpack('<I',source.get_data(rva+slot,4))[0];thunk=source.get_data(target-source.OPTIONAL_HEADER.ImageBase,6)
     self.assertEqual(thunk[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',thunk[2:])[0]].ordinal],body)
   self.assertEqual(struct.unpack('<I',pe.get_data(0x202dc+0x38,4))[0],0x10011fa0)
+
+ def test_original_quota_and_overflow_icon_ownership_gaps(self):
+  import pefile,capstone
+  pe=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  data=lambda a,n:pe.get_data(a-0x400000,n)
+  instructions={i.address:(i.mnemonic,i.op_str) for i in capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32).disasm(data(0x408db0,0xb3b),0x408db0)}
+  # Fresh bitmap allocation precedes BOTH zero-quota skips, which lose +44.
+  self.assertEqual(instructions[0x4093a3],('call','0x4ce6c0'))
+  self.assertEqual(instructions[0x4093d5],('je','0x409444'))
+  self.assertEqual(instructions[0x409414],('je','0x409444'))
+  # Home/travel/custom read type+itemdata only, then overwrite bitmap owners.
+  for mask,allocation,replacement in [(0x409488,0x4094fc,0x40951d),(0x409540,0x4095b4,0x4095d5),(0x40976b,0x4097e5,0x409806)]:
+   self.assertEqual(instructions[mask],('mov','dword ptr [esp + 0x40], 0x22'))
+   self.assertEqual(instructions[allocation],('call','0x4ce6c0'))
+   self.assertEqual(instructions[replacement],('call','dword ptr [0x5a747c]'))
+  self.assertFalse(any('0x5a70bc' in operands for _,operands in instructions.values()))
+  # DownloadArea's fresh bitmap path and CreateDIBitmap import.
+  self.assertEqual(data(0x4b0984,5),bytes.fromhex('e887f7faff'))
+  self.assertEqual(data(0x4601a8,6),bytes.fromhex('ff1560705a00'))
+
+ def test_original_clear_destroys_parent_before_custom_bitmap_enumeration(self):
+  import pefile,capstone
+  pe=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  instructions={i.address:(i.mnemonic,i.op_str) for i in capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32).disasm(pe.get_data(0x8c90,0x11c),0x408c90)}
+  for address,expected in [(0x408c9d,('mov','eax, dword ptr [edi + 0x5c]')),(0x408ca0,('mov','ecx, dword ptr [edi + 0x64]')),(0x408caa,('mov','eax, dword ptr [edi + 0x70]')),(0x408d35,('call','dword ptr [0x5a70bc]')),(0x408d44,('call','dword ptr [0x5a70bc]')),(0x408d67,('call','dword ptr [0x5a757c]')),(0x408d79,('add','ecx, 4')),(0x408d85,('jne','0x408cf3'))]:
+   self.assertEqual(instructions[address],expected)
+  # Builder assigns custom submenu +64 into MENUITEMINFO.hSubMenu.
+  self.assertEqual(pe.get_data(0x9004,9),bytes.fromhex('8b55640c0489542440'))

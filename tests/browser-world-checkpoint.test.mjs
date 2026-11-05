@@ -2,6 +2,11 @@ import {createNativeFamilyRoomToyInitialization} from '../web/native-family-room
 import {createNativeFamilyRoomPictureFrame} from '../web/native-family-room-picture-frame.js';
 import {createNativeWildWestPoster} from '../web/native-wild-west-poster.js';
 import {nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256} from '../web/native-wild-west-area-construction.js';
+import {nativeFantasyCastleTables,NATIVE_FANTASY_CASTLE_MODULE_SHA256} from '../web/native-fantasy-castle-construction.js';
+import {nativeArabiaTables,NATIVE_ARABIA_MODULE_SHA256} from '../web/native-arabia-construction.js';
+import {nativeSouthSeasTables,NATIVE_SOUTH_SEAS_MODULE_SHA256} from '../web/native-south-seas-construction.js';
+import {nativeSalonTables,NATIVE_SALON_MODULE_SHA256} from '../web/native-salon-construction.js';
+import {nativeBeachTables,NATIVE_BEACH_MODULE_SHA256} from '../web/native-beach-construction.js';
 import {createNativeSnowSceneProps} from '../web/native-snow-scene-props.js';
 import {createNativeCircusProps} from '../web/native-circus-props.js';
 import {createNativeCircusPump} from '../web/native-circus-pump.js';
@@ -23,9 +28,197 @@ import {createBrowserOptionPlatform} from '../web/browser-option-platform.js';
 import {createBrowserOptionFilePlatform} from '../web/browser-option-file-platform.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from '../web/native-special-area-construction.js';
 import {createBrowserOptionCheckpoint} from '../web/browser-option-checkpoint.js';
+import {createNativeCoal} from '../web/native-coal.js';
+import {createNativeCarrotSeed} from '../web/native-carrot-seed.js';
+import {createNativeApplicationSplashCrt} from '../web/native-application-splash-crt.js';
+import {createNativeAreaActivation} from '../web/native-area-activation.js';
+import {createNativeSnowSceneLifecycle} from '../web/native-snow-scene-lifecycle.js';
+import {createNativeApplicationCleanup} from '../web/native-application-cleanup.js';
 
 const ansi=s=>new TextEncoder().encode(s+'\0');
-function fixture({checkpoint=false,buttonDown}={}){
+const decorationWord=n=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,n,true);return b;};
+function decorationFixture(){
+ const f=fixture({checkpoint:true}),make=(name,id,size)=>{
+  const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(x=>x.container==='Toyz/'+name+'.toy');
+  const a=createNativeFamilyRoomToyConstruction(f.world).construct(f.world.allocateNativePetConstruction(name==='Coal Bag'?0x3c7c:0x3ca4),module,true),s=a.execution;
+  s.field3896.fill(0);s.field3896.set(ansi('\\Resource\\Toyz\\'+name+'.toy'));s.field3696.fill(0);s.field3696.set(ansi(name==='Coal Bag'?'Coal':'Carrot'));s.field3694=id;s.field399c=1;s.flag366a=1;s.flag3669=0;s.field39a8=0;
+  [s.field140,s.field144,s.field148,s.field14c]=[id,100,id+10,112];
+  if(name==='Coal Bag')s.field3c68=size;else{s.flag3c68=0;s.flag3c70=0;s.field3c90=4;}
+  const host=s.field3430;host.flag8=1;host.flag109=0;host.field9.fill(0);host.field9.set(ansi('Decoration '+id));host.field110=null;host.field114=0;
+  return a;
+ };
+ const coal=[make('Coal Bag',200,2),make('Coal Bag',201,0),make('Coal Bag',202,1)],carrot=make('Carrot Seeds',203,0);
+ const children=(host,rows)=>{host.field110=f.world.allocateNativePetConstruction(rows.length*4);host.field114=rows.length;rows.forEach((a,i)=>f.heap.writePointer(host.field110,i*4,a));};
+ children(f.area,[coal[0],carrot,coal[2]]);children(coal[0].execution.field3430,[coal[1]]);
+ const registry=[coal[2],carrot,coal[1],coal[0]];f.world.global66a85c=f.world.allocateNativePetConstruction(registry.length*4);f.world.global66a860=registry.length;registry.forEach((a,i)=>f.heap.writePointer(f.world.global66a85c,i*4,a));
+ Object.assign(f.world,createNativeApplicationSplashCrt().hostServices,{getNativeCoalStackBytes:(_a,n)=>new Uint8Array(n),getNativeCarrotSeedStackBytes:(_a,n)=>new Uint8Array(n)});
+ return{...f,coal,carrot,children,makeDecoration:make};
+}
+
+test('Snow decoration checkpoint writes original sidecars in Host replay order rather than actor registry order',()=>{
+ const f=decorationFixture();
+ f.journal.transaction(()=>{f.api.capture();f.journal.commit();});f.api.accept();
+ assert.deepEqual(f.read('Coal IDCurrent Key',4),decorationWord(0));
+ assert.deepEqual(f.read('Coal IDTotal Key',4),decorationWord(3));
+ for(const[i,size]of[2,0,1].entries()){
+  assert.deepEqual(f.read(`Coal ${i}'s Physical`,1),Uint8Array.of(0));
+  assert.deepEqual(f.read(`Coal ${i}'s Size`,4),decorationWord(size));
+ }
+ assert.deepEqual(f.read('Carrot IDTotal Key',4),decorationWord(1),'Carrot location search cannot use Tree minus-one sentinel');
+ assert.deepEqual(f.read("Carrot 0's Orientation",4),decorationWord(4));
+ const point=new Uint8Array(8),d=new DataView(point.buffer);d.setInt32(0,208,true);d.setInt32(4,106,true);
+ assert.deepEqual(f.read("Carrot 0's Location",8),point);
+ assert.equal(f.carrot.execution.flag3c70,0);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('checkpoint sidecars drive unchanged native Coal sequential and Carrot location readers without growing the carrot',()=>{
+ const f=decorationFixture();f.api.capture();f.api.accept();
+ for(const actor of f.coal){actor.execution.flag3669=1;actor.execution.field3c68=99;createNativeCoal(f.world).properties(actor,0);}
+ assert.deepEqual(f.coal.map(a=>[a.execution.flag3669,a.execution.field3c68]),[[0,2],[0,0],[0,1]]);
+ assert.deepEqual(f.read('Coal IDTotal Key',4),decorationWord(-1));
+ const s=f.carrot.execution,groups=[],points=[];s.flag3c68=1;s.flag3c70=1;s.field3c90=-1;s.flag3669=1;
+ f.world.selectNativeToyFilmstrip4351a0=(_f,name)=>groups.push(name);
+ const api=createNativeCarrotSeed(f.world,(actor,table,slot,...args)=>{
+  if(slot===0x34){args[0].field0=Math.trunc((s.field140+s.field148)/2);args[0].field4=Math.trunc((s.field144+s.field14c)/2);return args[0];}
+  if(slot===0x2fc)return api.restored(actor);
+  if(slot===0x190){s['field'+(0x3ac4+args[0]*4).toString(16)]=args[1];return;}
+  if(slot===0x38){points.push(args.slice(1));return args[0];}
+  throw Error('Unexpected Carrot restore virtual '+slot.toString(16));
+ });
+ api.properties(f.carrot,0,null);
+ assert.deepEqual([s.flag3c68,s.flag3c70,s.flag3669,s.flag366a,s.field3c90,s.field3b6c],[0,0,0,1,4,-50000]);
+ assert.deepEqual(groups,['UsedBE']);assert.deepEqual(points,[[208,106]]);
+ assert.deepEqual(f.read('Carrot IDTotal Key',4),decorationWord(1));
+});
+test('multiple Carrot location rows retain native first-match ordering across repeated captures',()=>{
+ const f=decorationFixture(),second=f.makeDecoration('Carrot Seeds',204,0);second.execution.field3c90=2;
+ f.children(f.area,[f.coal[0],second,f.carrot,f.coal[2]]);
+ const actors=[second,...f.coal,f.carrot],storage=f.world.allocateNativePetConstruction(actors.length*4);actors.forEach((a,i)=>f.heap.writePointer(storage,i*4,a));f.world.global66a85c=storage;f.world.global66a860=actors.length;
+ f.api.capture();f.api.accept();assert.deepEqual(f.read('Carrot IDTotal Key',4),decorationWord(2));
+ assert.deepEqual(f.read("Carrot 0's Orientation",4),decorationWord(2));assert.deepEqual(f.read("Carrot 1's Orientation",4),decorationWord(4));
+ assert.equal(new DataView(f.read("Carrot 0's Location",8).buffer).getInt32(0,true),209);
+ assert.equal(new DataView(f.read("Carrot 1's Location",8).buffer).getInt32(0,true),208);
+ // Original lookup chooses the first identical Location; preserve row order,
+ // do not silently deduplicate two saved owners or assign a new identity key.
+ [second.execution.field140,second.execution.field148]=[203,213];f.api.capture();f.api.accept();
+ assert.deepEqual(f.read("Carrot 0's Location",8),f.read("Carrot 1's Location",8));
+ assert.deepEqual(f.read('Carrot IDTotal Key',4),decorationWord(2));assert.deepEqual(f.read("Carrot 0's Orientation",4),decorationWord(2));
+});
+test('repeated snapshots replace dense decoration rows and confirmed Close rebuilds rather than appending',async()=>{
+ const f=decorationFixture(),capture=()=>{f.journal.transaction(()=>{f.api.capture();f.journal.commit();});f.api.accept();};
+ capture();const prior=[...f.stored];capture();assert.deepEqual([...f.stored],prior,'identical recapture does not grow options');
+ f.coal[0].execution.field3c68=1;f.carrot.execution.field3c90=0;f.coal[1].execution.flag366a=0;capture();
+ assert.equal(f.read("Coal 2's Size",4),null);assert.deepEqual(f.read('Coal IDTotal Key',4),decorationWord(2));
+ await f.journal.transactionAsync(async()=>{
+  f.api.prepareConfirmedClose();assert.deepEqual(f.read('Carrot IDTotal Key',4),decorationWord(-1));
+  await Promise.resolve();
+  createNativeCoal(f.world).saveDecoration(f.coal[0]);createNativeCoal(f.world).saveDecoration(f.coal[2]);createNativeCarrotSeed(f.world).saveDecoration(f.carrot);
+  f.journal.commit();
+ });
+ assert.deepEqual(f.read('Coal IDTotal Key',4),decorationWord(2));assert.deepEqual(f.read('Carrot IDTotal Key',4),decorationWord(1));
+ assert.deepEqual(f.read("Coal 0's Size",4),decorationWord(1));assert.deepEqual(f.read("Carrot 0's Orientation",4),decorationWord(0));
+ assert.equal(f.read("Carrot 1's Location",8),null);
+});
+test('Close metadata normalization retains every native session/save gate',()=>{
+ for(const gate of ['flag2c','field30','flag2d','screensaver']){
+  const f=decorationFixture();f.api.capture();f.api.accept();const before=f.read('Carrot IDTotal Key',4);
+  if(gate==='screensaver')f.ssv.flag10=1;else f.shell[gate]=0;
+  f.api.prepareConfirmedClose();assert.deepEqual(f.read('Carrot IDTotal Key',4),before,gate);assert.deepEqual(f.read("Carrot 0's Orientation",4),decorationWord(4),gate);
+ }
+});
+test('confirmed cleanup seam forwards controller arguments/this and restores delegate plus journal on failure',async()=>{
+ for(const where of ['delegate','later-cleanup','success']){
+  const f=decorationFixture();f.journal.transaction(()=>{f.api.capture();f.journal.commit();});f.api.accept();
+  const before=f.read('Carrot IDTotal Key',4),error=Error(where),controller={},table={},args=[controller,table,0,1];let calls=0;
+  const prior=function(...actual){assert.equal(this,f.world);assert.deepEqual(actual,args);assert.equal(f.shell.flag2d,1);assert.deepEqual(f.read('Carrot IDTotal Key',4),decorationWord(-1));calls++;if(where==='delegate')throw error;return 7;};
+  f.world.invokeNativeApplicationCleanupVirtual=prior;f.shell.flag2d=0;
+  const operation=()=>f.journal.transactionAsync(async()=>{
+   await f.api.duringConfirmedClose(async()=>{assert.deepEqual(f.read('Carrot IDTotal Key',4),before,'not reset before native save flag');await Promise.resolve();f.shell.flag2d=1;assert.equal(f.world.invokeNativeApplicationCleanupVirtual(...args),7);if(where==='later-cleanup')throw error;});
+   f.journal.commit();
+  });
+  if(where==='success')await operation();else{await assert.rejects(operation(),e=>e===error);assert.deepEqual(f.read('Carrot IDTotal Key',4),before);}
+  assert.equal(calls,1);assert.equal(f.world.invokeNativeApplicationCleanupVirtual,prior);
+ }
+ const f=fixture();let called=0;await f.api.duringConfirmedClose(async()=>{assert.equal(Object.hasOwn(f.world,'invokeNativeApplicationCleanupVirtual'),false);called++;});assert.equal(called,1);
+});
+test('actual Application cleanup yields Save All before the decoration seam and rolls back a later graphics failure',async()=>{
+ const f=decorationFixture();f.journal.transaction(()=>{f.api.capture();f.journal.commit();});f.api.accept();
+ const durable=f.stored.get('checkpoint:world-checkpoint.v1'),saved=f.read('Carrot IDTotal Key',4),failure=Error('post-controller graphics failure'),controller={field0:{}},app={flag11:0,flag10:0,field14:0,fieldc:2,field1c:controller,field3c:null},intent={kind:'save-test-pet'},responses=[];
+ f.shell.flag2d=0;f.shell.field544={};
+ Object.assign(f.world,{global6696c0:0,global6597e0:null,global66a968:null,global6656e4:0,getNativeApplicationGlobals:()=>({}),isWindow:()=>1,killTimer:()=>{},resetEvent:()=>{},getTickCount:()=>100});
+ for(const name of ['global6597f0','global6597f4','global6597e8','global6597ec','global6597e4','global6597f8'])f.world[name]=null;
+ for(const address of [0x416980,0x479ed0,0x4056e0,0x47a420,0x47a8a0])f.world['nativeApplicationCleanup'+address.toString(16)]=()=>{};
+ f.world.nativeApplicationCleanup4da0f0=function*(){responses.push(yield intent);};
+ f.world.nativeApplicationCleanup4f1f90=()=>{throw failure;};
+ let calls=0;const delegate=function(owner,table,slot,flags){assert.equal(this,f.world);assert.equal(owner,controller);assert.equal(table,controller.field0);assert.equal(slot,0);assert.equal(flags,1);assert.equal(f.shell.flag2d,1);assert.deepEqual(f.read('Carrot IDTotal Key',4),decorationWord(-1));calls++;createNativeCarrotSeed(f.world).saveDecoration(f.carrot);};
+ f.world.invokeNativeApplicationCleanupVirtual=delegate;
+ await assert.rejects(f.journal.transactionAsync(async()=>{
+  await f.api.duringConfirmedClose(async()=>{const cleanup=createNativeApplicationCleanup(f.world).cleanup(app);assert.deepEqual(cleanup.next(),{done:false,value:intent});assert.equal(f.shell.flag2d,0);assert.equal(calls,0);assert.deepEqual(f.read('Carrot IDTotal Key',4),saved);await Promise.resolve();cleanup.next(true);});
+  f.journal.commit();
+ }),e=>e===failure);
+ assert.deepEqual(responses,[true]);assert.equal(calls,1);assert.equal(app.field1c,null,'native teardown is not reversible');
+ assert.equal(f.world.invokeNativeApplicationCleanupVirtual,delegate);assert.deepEqual(f.read('Carrot IDTotal Key',4),saved);assert.equal(f.stored.get('checkpoint:world-checkpoint.v1'),durable);
+});
+test('unvisited decoration namespaces stay untouched; a partial mixed namespace defers before writing Hosts',()=>{
+ const f=fixture(),row=new Uint8Array(0x2b4);row.set(ansi('\\Resource\\Toyz\\Coal Bag.toy'));row.set(ansi('Coal'),260);new DataView(row.buffer).setInt32(0x208,1,true);
+ f.write("Host Unvisited's ListSize",decorationWord(1));f.write("Host Unvisited's AlpoInfo",row);f.write('Coal IDTotal Key',decorationWord(1));f.write("Coal 0's Size",decorationWord(2));
+ assert.equal(f.api.capture().captured,true);assert.deepEqual(f.read("Coal 0's Size",4),decorationWord(2));
+ f.api.accept();f.api.prepareConfirmedClose();assert.deepEqual(f.read('Coal IDTotal Key',4),decorationWord(1));
+ const mixed=decorationFixture();mixed.write("Host Unvisited's ListSize",decorationWord(1));mixed.write("Host Unvisited's AlpoInfo",row);const before=[...mixed.stored];
+ assert.equal(mixed.read("Host Family Room's AlpoInfo",3*0x2b4),null);
+ assert.deepEqual(mixed.api.capture(),{captured:false,reason:'unloaded-decoration-host'});assert.deepEqual([...mixed.stored],before);assert.equal(mixed.read("Host Family Room's AlpoInfo",3*0x2b4),null);
+});
+test('failed decoration checkpoint commit does not promote its Close normalization keys',()=>{
+ const f=decorationFixture(),set=f.durable.setItem,failure=Error('quota');f.durable.setItem=()=>{throw failure;};
+ assert.throws(()=>f.journal.transaction(()=>{f.api.capture();f.journal.commit();}),e=>e===failure);
+ f.durable.setItem=set;assert.equal(f.read('Coal IDTotal Key',4),null);f.api.prepareConfirmedClose();assert.equal(f.read('Coal IDTotal Key',4),null);
+});
+test('previous decoration authority expires on unload, including deferred recapture before Close',()=>{
+ for(const partial of [false,true]){
+  const f=decorationFixture();f.api.capture();f.api.accept();const size=f.read("Coal 0's Size",4),total=f.read('Carrot IDTotal Key',4);
+  f.area.flag8=0;if(!partial)f.world.global66a860=0;
+  const result=f.api.capture();assert.equal(result.captured,!partial);
+  if(result.captured)f.api.accept();else assert.equal(result.reason,'unloaded-decoration-host');
+  if(partial)assert.throws(()=>f.api.prepareConfirmedClose(),/partial unloaded decoration namespace/);else f.api.prepareConfirmedClose();assert.deepEqual(f.read("Coal 0's Size",4),size);assert.deepEqual(f.read('Carrot IDTotal Key',4),total);
+ }
+});
+test('original Carrot append and first-location lookup demonstrate stale metadata in an adversarial partial graph',()=>{
+ const f=decorationFixture();f.api.capture();f.api.accept();const s=f.carrot.execution;
+ // Synthetic unload, not a normal Go To: original Host.flag8 is not reset by exit.
+ f.area.flag8=0;s.field3c90=2;assert.equal(f.api.capture().reason,'unloaded-decoration-host');
+ createNativeCarrotSeed(f.world).saveDecoration(f.carrot);
+ assert.deepEqual(f.read('Carrot IDTotal Key',4),decorationWord(2));assert.deepEqual(f.read("Carrot 0's Orientation",4),decorationWord(4));assert.deepEqual(f.read("Carrot 1's Orientation",4),decorationWord(2));
+ s.field3c90=-1;s.flag3c68=1;s.flag3c70=1;const groups=[];f.world.selectNativeToyFilmstrip4351a0=(_f,name)=>groups.push(name);
+ const api=createNativeCarrotSeed(f.world,(actor,table,slot,...args)=>{if(slot===0x34){args[0].field0=208;args[0].field4=106;return args[0];}if(slot===0x2fc)return api.restored(actor);if(slot===0x190){s['field'+(0x3ac4+args[0]*4).toString(16)]=args[1];return;}if(slot===0x38)return args[0];throw Error('Unexpected restore slot '+slot);});
+ api.properties(f.carrot,0,null);assert.equal(s.field3c90,4,'native lookup picks stale first match rather than appended orientation2');assert.deepEqual(groups,['UsedBE']);
+});
+test('confirmed Close rejects a mixed live/unloaded decoration graph before a native writer can append stale rows',async()=>{
+ const f=decorationFixture();f.journal.transaction(()=>{f.api.capture();f.journal.commit();});f.api.accept();f.area.flag8=0;f.carrot.execution.field3c90=2;
+ assert.equal(f.api.capture().reason,'unloaded-decoration-host');let calls=0;
+ f.world.invokeNativeApplicationCleanupVirtual=()=>{calls++;createNativeCarrotSeed(f.world).saveDecoration(f.carrot);};
+ const before=f.read('Carrot IDTotal Key',4);
+ await assert.rejects(f.journal.transactionAsync(()=>f.api.duringConfirmedClose(async()=>{f.world.invokeNativeApplicationCleanupVirtual({}, {},0,1);f.journal.commit();})),/partial unloaded decoration namespace/);
+ assert.equal(calls,0);assert.deepEqual(f.read('Carrot IDTotal Key',4),before);assert.equal(f.read("Carrot 1's Orientation",4),null);
+});
+test('ordinary Area exit and Snow KillTemp retain initialized decoration Hosts and their actors',()=>{
+ const f=decorationFixture(),actors=[...f.coal,f.carrot],before=actors.map(a=>f.heap.bytes(a).slice()),children=f.area.field110;
+ // Isolate the room-specific virtuals; execute both original lifecycle bodies.
+ // Snow KillTemp owns only its three visual temporary fields, not decorations.
+ const snow={fieldae4:null,fieldce0:null,fieldce4:null},table={address:123};f.area.field0=table;f.world.global66ac48=null;
+ f.world.invokeNativeAreaActivationVirtual=(receiver,captured,slot)=>{assert.equal(receiver,f.area);assert.equal(captured,table);if(slot===0x90)return createNativeSnowSceneLifecycle(f.world).killTemp(snow);assert.equal(slot,0x80);};
+ createNativeAreaActivation(f.world).exit(f.area);
+ assert.equal(f.area.flag8,1);assert.equal(f.area.field110,children);assert.equal(f.area.field114,3);
+ actors.forEach((a,i)=>{assert.equal(a.execution.field3430.flag8,1);assert.deepEqual(f.heap.bytes(a),before[i]);});
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('separately restored actor-root decorations reject and roll back partial Host writes',()=>{
+ const f=decorationFixture();f.journal.transaction(()=>{f.api.capture();f.journal.commit();});f.api.accept();
+ const rows=f.read("Host Family Room's AlpoInfo",3*0x2b4),total=f.read('Coal IDTotal Key',4);
+ f.children(f.area,[]);
+ assert.throws(()=>f.journal.transaction(()=>{f.api.capture();f.journal.commit();}),/decoration outside the saved Area replay graph/);
+ assert.deepEqual(f.read("Host Family Room's AlpoInfo",3*0x2b4),rows);assert.deepEqual(f.read('Coal IDTotal Key',4),total);
+});
+function fixture({checkpoint=false,buttonDown,toyNames}={}){
  const stored=new Map(),durable={getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,String(v)),removeItem:k=>stored.delete(k)},journal=checkpoint?createBrowserOptionCheckpoint({storage:durable,namespace:'checkpoint'}):null,storage=journal?.storage??durable,heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),platform=createBrowserOptionPlatform({storage,namespace:'checkpoint'}),files=createBrowserOptionFilePlatform({storage,namespace:'checkpoint-files',keysDirectory:'C:\\Petz\\Resource\\Keys'});
  const shell={flag2c:1,flag2d:1,field30:1,field38:'C:\\Petz',flag2da:0,flag2d0:0},ssv={flag10:0},path=new Uint8Array(260);
  const world={...heap.hostServices,...platform.hostServices,...files.hostServices,getShlGlobals:()=>shell,getNativeShellGlobalStorage:()=>({global668a84:ssv}),getNativeHostSaveStackBytes:n=>new Uint8Array(n),getNativeModulePathBuffer:()=>path,nextRandom:()=>0};
@@ -34,8 +227,7 @@ function fixture({checkpoint=false,buttonDown}={}){
  const manager=createNativeOberonStorage(heap,heap.registerStaticStorage(new Uint8Array(0x64)));world.global66a810=manager;world.global66a088={fieldc:null};world.global66a098={fieldc:null};world.global66a338=null;
  const room=name=>{const a=createNativeAreaStorage(heap,world.allocateNativePetConstruction(0xaf4));a.field0=NATIVE_AREA_TABLES.root;a.flag8=1;a.flag109=0;a.field9.set(ansi(name));a.field110=null;a.field114=0;return a;};
  const area=room('Family Room'),unvisited=room('Unvisited');unvisited.flag8=0;manager.field34=[{fieldc:area},{fieldc:unvisited},{fieldc:area}];manager.field38=3;manager.field4.fieldc=area;manager.field14.fieldc=area;
- const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(x=>x.container==='Toyz/Blue Dog Brush.toy');
- function actor(id){const a=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c74),module),s=a.execution;s.field3896.fill(0);s.field3896.set(ansi('\\Resource\\Toyz\\Blue Dog Brush.toy'));s.field3696.fill(0);s.field3696.set(ansi('Brush'));s.field399c=0;s.field3694=id;s.field39a8=0;s.flag366a=1;[s.field140,s.field144,s.field148,s.field14c]=[id,22,id+30,44];const h=s.field3430;h.flag8=1;h.flag109=0;h.field9.fill(0);h.field9.set(ansi('Brush '+id));h.field110=null;h.field114=0;return a;}
+ function actor(id){const name=toyNames?.[id-100]??'Blue Dog Brush',module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(x=>x.container==='Toyz/'+name+'.toy');const a=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c74),module),s=a.execution;assert.equal(s.flag366a,1,'original brush-derived constructor keeps saveability');s.field3896.fill(0);s.field3896.set(ansi('\\Resource\\Toyz\\'+name+'.toy'));s.field3696.fill(0);s.field3696.set(ansi('Brush'));s.field399c=0;s.field3694=id;s.field39a8=0;[s.field140,s.field144,s.field148,s.field14c]=[id,22,id+30,44];const h=s.field3430;h.flag8=1;h.flag109=0;h.field9.fill(0);h.field9.set(ansi('Brush '+id));h.field110=null;h.field114=0;return a;}
  const parent=actor(100),nested=actor(101),extra=actor(102),last=actor(103);
  function children(host,actors){const p=world.allocateNativePetConstruction(actors.length*4);actors.forEach((a,i)=>heap.writePointer(p,i*4,a));host.field110=p;host.field114=actors.length;}
  children(area,[parent,extra,last]);children(parent.execution.field3430,[nested]);
@@ -147,6 +339,75 @@ test('saveable SnowLites are excluded by native ToyMatch without changing their 
 });
 
 function wildWestFixture(){const f=fixture({checkpoint:true}),area=createNativeAreaStorage(f.heap,f.world.allocateNativePetConstruction(0xcb0),'wildWest');area.field0=nativeWildWestAreaTables({container:'Area/Wild West.env',sha256:NATIVE_WILD_WEST_MODULE_SHA256}).root;area.flag8=1;area.flag109=0;area.field9.set(ansi('Family Room'));area.field110=f.area.field110;area.field114=f.area.field114;area.fieldc90=f.parent;area.fieldc98=f.extra;area.fieldc9c=f.last;f.parent.execution.field3b64=area;f.extra.execution.field3b64=area;f.last.execution.field3b64=area;f.manager.field34=[{fieldc:area}];f.manager.field38=1;f.manager.field4.fieldc=area;f.manager.field14.fieldc=area;return{...f,area};}
+
+for(const [scene,layout,size,linkKey,tables,sha256] of [
+ ['Fantasy Castle','fantasyCastle',0xca8,'fieldc8c',nativeFantasyCastleTables,NATIVE_FANTASY_CASTLE_MODULE_SHA256],
+ ['Arabia','arabia',0xcb4,'fieldc98',nativeArabiaTables,NATIVE_ARABIA_MODULE_SHA256],
+ ['South Seas','southSeas',0xcac,'fieldc90',nativeSouthSeasTables,NATIVE_SOUTH_SEAS_MODULE_SHA256],
+])test(scene+' checkpoint follows KillTemp exact linked owner and direct Area parent without changing live ownership',()=>{
+ for(const mode of ['temporary','exported','carried','unlinked','other-area-table','native-unsaveable']){
+  const f=fixture({checkpoint:true}),area=createNativeAreaStorage(f.heap,f.world.allocateNativePetConstruction(size),layout);
+  area.field0=mode==='other-area-table'?NATIVE_AREA_TABLES.root:tables({container:'Area/'+scene+'.env',sha256}).root;
+  area.flag8=1;area.field9.set(ansi('Family Room'));area.field110=f.area.field110;area.field114=f.area.field114;area[linkKey].fieldc=mode==='unlinked'?null:f.parent;
+  for(const a of[f.parent,f.extra,f.last])a.execution.field3b64=area;
+  if(mode==='exported')f.parent.execution.field3b64=f.unvisited;
+  if(mode==='carried')f.parent.execution.field3b64=f.extra.execution.field3430;
+  f.manager.field34=[{fieldc:area}];f.manager.field38=1;f.manager.field4.fieldc=area;f.manager.field14.fieldc=area;
+  if(mode==='native-unsaveable')f.parent.execution.flag366a=0;
+  const before=f.heap.bytes(f.parent).slice(),link=area[linkKey].fieldc,diagnostics=f.heap.diagnostics();
+  assert.equal(f.api.capture().captured,true);
+  const count=f.read("Host Family Room's ListSize",4)[0],rows=f.read("Host Family Room's AlpoInfo",count*0x2b4);
+  assert.deepEqual(Array.from({length:count},(_,i)=>new DataView(rows.buffer).getUint16(i*0x2b4+0x20c,true)),['temporary','native-unsaveable'].includes(mode)?[102,103]:[100,102,103],mode);
+  assert.deepEqual(f.heap.bytes(f.parent),before);assert.equal(area[linkKey].fieldc,link);assert.equal(area.field114,3);assert.deepEqual(f.heap.diagnostics(),diagnostics);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+
+test('Salon exact Sponge/Towel owners are omitted even when exported or carried, while unrelated brushes survive',()=>{
+ for(const mode of['in-room','exported','carried','cleared','other-area-table']){
+  const f=fixture({checkpoint:true,toyNames:['Sponge','Blue Dog Brush','Towel','Wood Cat Brush']}),area=createNativeAreaStorage(f.heap,f.world.allocateNativePetConstruction(0xca0),'salon');
+  area.field0=mode==='other-area-table'?NATIVE_AREA_TABLES.root:nativeSalonTables({container:'Area/Salon.env',sha256:NATIVE_SALON_MODULE_SHA256}).root;
+  area.flag8=1;area.field9.set(ansi('Family Room'));area.field110=f.area.field110;area.field114=f.area.field114;
+  area.fieldc6c=mode==='cleared'?null:f.parent;area.fieldc70=mode==='cleared'?null:f.extra;
+  for(const actor of[f.parent,f.extra,f.last])actor.execution.field3b64=area;
+  if(mode==='exported')for(const actor of[f.parent,f.extra])actor.execution.field3b64=f.unvisited;
+  if(mode==='carried')for(const actor of[f.parent,f.extra])actor.execution.field3b64=f.last.execution.field3430;
+  f.manager.field34=[{fieldc:area}];f.manager.field38=1;f.manager.field4.fieldc=area;f.manager.field14.fieldc=area;
+  const before=[f.parent,f.extra,f.last].map(a=>f.heap.bytes(a).slice()),diagnostics=f.heap.diagnostics();
+  assert.equal(f.api.capture().captured,true);
+  const count=f.read("Host Family Room's ListSize",4)[0],rows=f.read("Host Family Room's AlpoInfo",count*0x2b4);
+  assert.deepEqual(Array.from({length:count},(_,i)=>new DataView(rows.buffer).getUint16(i*0x2b4+0x20c,true)),['cleared','other-area-table'].includes(mode)?[100,102,103]:[103],mode);
+  [f.parent,f.extra,f.last].forEach((a,i)=>assert.deepEqual(f.heap.bytes(a),before[i]));assert.deepEqual(f.heap.diagnostics(),diagnostics);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+
+test('Beach cleanup distinguishes direct themes/shell adjectives, unconditional crab ownership, and unrelated toys',()=>{
+ for(const mode of['direct','carried','cleared-slots','other-adjective','other-area-table','unavailable-shell','query-error']){
+  const f=fixture({checkpoint:true}),area=createNativeAreaStorage(f.heap,f.world.allocateNativePetConstruction(0xcb4),'beach');
+  area.field0=mode==='other-area-table'?NATIVE_AREA_TABLES.root:nativeBeachTables({container:'Area/Beach.env',sha256:NATIVE_BEACH_MODULE_SHA256}).root;
+  area.flag8=1;area.field9.set(ansi('Family Room'));area.field110=f.area.field110;area.field114=f.area.field114;
+  const children=(host,actors)=>{const old=host.field110,p=f.world.allocateNativePetConstruction(actors.length*4);actors.forEach((a,i)=>{f.heap.writePointer(p,i*4,a);a.execution.field3b64=host;});host.field110=p;host.field114=actors.length;if(old)f.world.freeNativePetConstruction(old);};
+  // Use the same toy class for every role: eligibility must follow source
+  // slots, Host membership and adjective 2, never resource names/classes.
+  children(f.parent.execution.field3430,[]);
+  children(area,[f.parent,f.nested,f.extra,f.last]);
+  area.fieldc6c.fieldc=mode==='cleared-slots'?null:f.parent;
+  area.fieldca4=mode==='cleared-slots'?null:f.extra;
+  f.last.execution.field3acc=mode==='other-adjective'?25:26;
+  if(mode==='unavailable-shell'){f.last.execution.flag1c8=1;Object.defineProperty(f.last.execution,'field3acc',{get(){throw Error('unavailable shell must not reach adjective read');}});}
+  if(mode==='carried'){children(area,[f.nested]);children(f.nested.execution.field3430,[f.parent,f.extra,f.last]);}
+  f.manager.field34=[{fieldc:area}];f.manager.field38=1;f.manager.field4.fieldc=area;f.manager.field14.fieldc=area;
+  const actors=[f.parent,f.nested,f.extra,f.last],before=actors.map(a=>f.heap.bytes(a).slice()),diagnostics=f.heap.diagnostics();
+  if(mode==='query-error'){
+   const error={nativeCode:19},stored=[...f.stored];Object.defineProperty(f.last.execution,'flag1c8',{get(){throw error;}});
+   assert.throws(()=>f.api.capture(),e=>e===error);assert.deepEqual([...f.stored],stored);assert.deepEqual(f.heap.diagnostics(),diagnostics);actors.forEach((a,i)=>assert.deepEqual(f.heap.bytes(a),before[i]));continue;
+  }
+  const ids=name=>{const size=f.read('Host '+name+"'s ListSize",4),count=size?new DataView(size.buffer).getInt32(0,true):0,rows=count?f.read('Host '+name+"'s AlpoInfo",count*0x2b4):null;return Array.from({length:count},(_,i)=>new DataView(rows.buffer).getUint16(i*0x2b4+0x20c,true));};
+  assert.equal(f.api.capture().captured,true);
+  assert.deepEqual(ids('Family Room'),mode==='other-area-table'?[100,101,102,103]:mode==='cleared-slots'?[100,101,102]:mode==='other-adjective'?[101,103]:[101],mode);
+  if(mode==='carried')assert.deepEqual(ids('Brush 101'),[100,103],'carried theme and shell survive, exact owned crab does not');
+  actors.forEach((a,i)=>assert.deepEqual(f.heap.bytes(a),before[i]));assert.deepEqual(f.heap.diagnostics(),diagnostics);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
 
 test('checkpoint filters exact Wild West temporary owners while exported finds and unrelated same-class toys remain saveable',()=>{
  const f=wildWestFixture(),flags=[f.parent,f.extra,f.last].map(a=>a.execution.flag366a),parents=[f.parent,f.extra,f.last].map(a=>a.execution.field3b64),before=f.heap.diagnostics();

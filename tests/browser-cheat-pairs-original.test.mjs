@@ -80,3 +80,20 @@ test('Make pregnant equals natural conception for the same saved parents and ran
   return retirement;
  }});
 });
+
+
+test('Stop pregnancy and Swap sex retire real conception owners and persist both sex fields through native save/readback',async context=>{
+ await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,companionName:'Jeep',launchDay,afterLiveTicks:async owners=>{
+  const draws=prepare(context,owners),{world,heap,actor:male,companionActor:female,petRegistry}=owners,writes=[];
+  const api=createBrowserCheatPets(world,{pets:petRegistry,manager:{actors:[male,female],actorCount:2},drive:iterator=>drive(iterator,writes)}),rows=api.snapshot(),him=rows.find(r=>!r.female),her=rows.find(r=>r.female),info=female.execution.field4b64;
+  const own=info.field5bbb4,ancestry=heap.bytes(own).slice(),genome=heap.bytes(info.field5bb88).slice(),spay=info.flag5bbb1;
+  const unborn=()=>[info.field5bb90,info.field5bb94,...[0,1,2,3].map(i=>info['field'+(0x5bba0+i*4).toString(16)])].filter(p=>p!==0&&p!==null);
+  const retired=owners=>{for(const p of owners)assert.throws(()=>heap.bytes(p),/has not been freed/);assert.deepEqual([info.field5bb90,info.field5bb94,info.field5bba0,info.field5bba4,info.field5bba8,info.field5bbac],[null,null,null,null,null,null]);assert.deepEqual([info.field5bb8c,info.field5bb98,info.flag5bb9c,female.execution.flag4bcd,female.execution.field4bd0],[0,0,0,0,0]);};
+  const saveRead=()=>{createNativePetSaveSynchronization(world).synchronize(female,1);const frame=createNativePetSaveFraming(world).frame(owners.companionHeader,info);assert.equal(frame.success,true);readSaved(world,heap,frame.bytes,copy=>{assert.equal(copy.field5bb90,null);assert.equal(copy.field5bb8c,0);assert.equal(copy.flag5bbb0,info.flag5bbb0);assert.equal(copy.field5bbb4.flag31,info.flag5bbb0);assert.equal(copy.flag5bbb1,spay);assert.deepEqual(heap.bytes(copy.field5bbb4,28,16),heap.bytes(own,28,16));});};
+  await api.apply({action:'make-pregnant',petId:him.id,partnerId:her.id});const first=unborn(),n=draws();assert.equal(api.snapshot().find(r=>r.id===her.id).canStopPregnancy,true);api.apply({action:'stop-pregnancy',petId:her.id});assert.equal(draws(),n);retired(first);saveRead();
+  await api.apply({action:'make-pregnant',petId:him.id,partnerId:her.id});const second=unborn(),beforeSwap=draws();api.apply({action:'swap-sex',petId:her.id});assert.equal(draws(),beforeSwap);retired(second);assert.deepEqual([info.flag5bbb0,own.flag31],[0,0]);saveRead();
+  api.apply({action:'swap-sex',petId:him.id});assert.deepEqual([male.execution.field4b64.flag5bbb0,male.execution.field4b64.field5bbb4.flag31],[1,1]);
+  const after=heap.bytes(own).slice();after[49]=ancestry[49];assert.deepEqual(Uint8Array.from(after),Uint8Array.from(ancestry));assert.deepEqual(Uint8Array.from(heap.bytes(info.field5bb88)),Uint8Array.from(genome));assert.equal(info.flag5bbb1,spay);
+  context.diagnostic(JSON.stringify({stoppedOwners:first.length,swappedPregnancyOwners:second.length,nativeSaveReadback:true,sexMirrors:[info.flag5bbb0,own.flag31],noCheatRng:true}));return retirement;
+ }});
+});

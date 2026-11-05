@@ -4,6 +4,8 @@ import {createNativeMenuStrings} from './native-menu-strings.js';
 import {createNativeApplicationNotice} from './native-application-notice.js';
 import {createNativeAreaLookup} from './native-area-lookup.js';
 import {createNativeOberonInitialization} from './native-oberon-initialization.js';
+import {createNativeGotoSceneList} from './native-goto-scene-list.js';
+import {runNativeTask} from './native-runtime-continuation.js';
 // Go To: Oberon::PickArea 4cec20..4ceca9, WinMenu::SetGotoMenuEnableState
 // 409a20..409bcb and WinMenu::SetAreaByMenuText 409900..409a12.
 // PickArea refreshes the Go To rows, converts the button corner to screen
@@ -63,7 +65,7 @@ export function createNativeOberonPickArea(world){
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
  function select(menu,command){
-  if(command===0x2cea||command===0x2ede||command===0x36ae)return call('showNativeGotoSceneList410f00',command);
+  if(command===0x2cea||command===0x2ede||command===0x36ae)return use('showNativeGotoSceneList410f00',id=>runNativeTask(createNativeGotoSceneList(world).openTask(id)),command);
   const heap=nativeRuntimeMemoryFor(menu);if(!heap)fail('shared WinMenu');
   const raw=automatic(heap,'getNativeGotoAreaSelectionStackBytes',0x12c),b=heap.bytes(raw),d=new DataView(b.buffer,b.byteOffset,0x12c),buffer=b.subarray(0x2c,0x12c);
   try{

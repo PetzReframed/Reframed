@@ -24,3 +24,32 @@ test('native area-vector free failure follows exact renderer EH map and never re
  f.world.freeNativePetConstruction=p=>{if(p===failed){calls++;throw error;}original(p);};
  assert.throws(()=>f.destruction.deleteRenderer(renderer,1),e=>e===error);assert.equal(calls,1);assert.equal(renderer.field48.fieldc,failed);assert.equal(renderer.field48.field0,null);assert.equal(renderer.field14.field0,null);assert.equal(f.heap.diagnostics().heapAllocations,before.heapAllocations-5);
 });
+
+
+import {nativeEditorAreaTables} from '../web/native-editor-area-construction.js';
+const editorModule={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'};
+test('renderer retires canonical Editor backdrop draw port through its existing surface destructor',()=>{
+ const f=fixture();f.destruction.deleteCursor(f.manager,1);const before=f.heap.diagnostics(),renderer=constructNativeWorldRenderer(f.world.allocateNativePetConstruction(0xbc),f.world),surfaces=createNativeWorldRendererSurfaces(f.world);
+ for(const key of['field8','fieldc'])renderer[key]=surfaces.constructSurface(f.world.allocateNativePetConstruction(0xac));
+ // Editor backdrop publishes raw to its automatic +10 slot before constructing the view.
+ const raw=f.world.allocateNativePetConstruction(0xac),scratch=f.heap.registerStackStorage(new Uint8Array(20));
+ f.heap.writePointer(scratch,0x10,raw);const surface=surfaces.constructSurface(raw);surface.field0=nativeEditorAreaTables(editorModule).drawPort;renderer.field4=surface;f.heap.releaseStackStorage(scratch);
+ assert.equal(renderer.field4,raw);assert.equal(raw.field0,undefined);assert.equal(f.heap.readPointer(raw,0),nativeEditorAreaTables(editorModule).drawPort);
+ const ports=[renderer.fieldc,renderer.field8,renderer.field4],freed=[],release=f.world.freeNativePetConstruction;
+ f.world.freeNativePetConstruction=p=>{if(ports.includes(p))freed.push(p);return release(p);};
+ f.destruction.deleteRenderer(renderer,1);
+ assert.deepEqual(freed,ports);assert.deepEqual(f.heap.diagnostics(),before);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+test('renderer does not accept a copied Editor draw-port table',()=>{
+ const f=fixture(),renderer=constructNativeWorldRenderer(f.world.allocateNativePetConstruction(0xbc),f.world),surface=createNativeWorldRendererSurfaces(f.world).constructSurface(f.world.allocateNativePetConstruction(0xac));
+ surface.field0={...nativeEditorAreaTables(editorModule).drawPort};renderer.fieldc=surface;
+ const before=f.heap.diagnostics();assert.throws(()=>f.destruction.deleteRenderer(renderer,1),/invokeNativeGraphicsDestructor/);
+ assert.deepEqual(f.heap.diagnostics(),before);assert.equal(renderer.fieldc,surface);
+});
+
+test('renderer reads the native table of a stock surface published raw before construction',()=>{
+ const f=fixture();f.destruction.deleteCursor(f.manager,1);const before=f.heap.diagnostics(),renderer=constructNativeWorldRenderer(f.world.allocateNativePetConstruction(0xbc),f.world),raw=f.world.allocateNativePetConstruction(0xac);
+ renderer.fieldc=raw;createNativeWorldRendererSurfaces(f.world).constructSurface(raw);
+ assert.equal(renderer.fieldc,raw);assert.equal(raw.field0,undefined);assert.equal(f.heap.readPointer(raw,0).address,0x5aa34c);
+ f.destruction.deleteRenderer(renderer,1);assert.deepEqual(f.heap.diagnostics(),before);
+});

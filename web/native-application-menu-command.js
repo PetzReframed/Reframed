@@ -1,7 +1,7 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeOberonPickArea,NATIVE_DESKTOP_COMMAND} from './native-oberon-pick-area.js';
 import {createNativeOberonInitialization} from './native-oberon-initialization.js';
-import {runNativeTask,isNativeTaskContinuation,failNativeTaskContinuation} from './native-runtime-continuation.js';
+import {runNativeTask,isNativeTaskContinuation,failNativeTaskContinuation,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeGeneralOptions} from './native-general-options.js';
 import {createNativeScreenSaverOptions} from './native-screen-saver-options.js';
 import {createNativeCaseCleanup} from './native-case-cleanup.js';
@@ -30,7 +30,7 @@ export function createNativeApplicationMenuCommand(world){
  const use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a);
  function* body(command){
   if(command>27999&&command<29000)throw Error(`Native application command ${command} (DoPetProfileDialog) is not recovered.`);
-  if(command>0x2b5b&&command<14000){use('setNativeAreaByMenuText409900',(menu,id)=>createNativeOberonPickArea(world).select(menu,id),world.global658868,command);return 1;}
+  if(command>0x2b5b&&command<14000){yield* resolveNativeTaskResultTask(use('setNativeAreaByMenuText409900',(menu,id)=>createNativeOberonPickArea(world).select(menu,id),world.global658868,command));return 1;}
   if(command>99&&command<0x72){ //404733..40477a: Paint Can, captured root +2f0.
    const actor=call('getShlGlobals').field510,table=actor.execution.field0;
    use('invokeNativeApplicationPaintColorVirtual',(a,t,slot,color)=>createNativeToyUpdateVirtuals(world)(a,t,slot,color),actor,table,0x2f0,command-100);

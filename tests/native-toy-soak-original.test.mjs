@@ -136,7 +136,7 @@ const PAIRS={
 // records which goals and plans the pets ran with which targets.
 async function soak(context,species,batch,updates,{singleCat=false}={}){
  const names=NATIVE_TOY_SOAK_BATCHES[batch],holdLast=batch==='hoops'&&process.env.PETZ_TOY_SOAK_HOLD==='1';let outcome=null;
- await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,...PAIRS[species],...(singleCat?{companionName:null}:{}),afterLiveTicks:async owners=>{
+ await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,...PAIRS[species],...(singleCat?{companionName:null}:{}),...(process.env.PETZ_POST_FULL_VIEWPORT==='1'?{displaySize:[1024,768]}:{}),afterLiveTicks:async owners=>{
   const {world,heap,shell,actor:first,companionActor:second,provider,libraries,source,filesystem}=owners;
   world.sprintf??=createNativeApplicationSplashCrt().hostServices.sprintf;
   world.getNativeRuntimeMemory??=()=>heap; // Production exposes the same shared heap to color restoration.
@@ -196,6 +196,7 @@ async function soak(context,species,batch,updates,{singleCat=false}={}){
    const {createNativePetDestruction}=await import('../web/native-pet-destruction.js');await finish(createNativePetDestruction(world).deletePetTask(others[0],1));
    assert.equal(live(others[0]),false,'native pet departure frees the startup cat');assert.deepEqual(activePets(),[first],'only the selected original cat remains');
   }
+  if(process.env.PETZ_POST_FULL_VIEWPORT==='1'){assert.ok(singleCat&&batch==='scratchposts');context.diagnostic(JSON.stringify({postDisplayGeometry:{requested:[1024,768],shell:{...shell.field2ac}}}));}
   const update=createNativeWorldUpdate(shell,world),frame=async()=>{await finish(update.updateTask());elapsed+=100;};
   // The left button's previous byte (+2db) follows the last update's button (+2da), as the input prelude (403370) shifts it.
   const mouse=(x,y,down)=>{const sh=world.getShlGlobals();sh.field300=sh.field2f8;sh.field304=sh.field2fc;sh.field2f8=x;sh.field2fc=y;sh.flag2db=sh.flag2da;sh.flag2da=down;};
@@ -257,7 +258,27 @@ async function soak(context,species,batch,updates,{singleCat=false}={}){
     if(batch==='plane'){assert.equal(toy.execution.flag3669,0,'fast real mouse drag and release launches the Plane');const bytes=heap.bytes(toy),d=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);assert.ok(d.getFloat64(0x3bd0,true)>=20,'native launch computes flying speed');assert.ok(toy.execution.field3c84&&toy.execution.field3c88&&toy.execution.field3c60,'both original direction films and Away film loaded');context.diagnostic('Plane actual mouse throw launched at speed '+d.getFloat64(0x3bd0,true));}
     assert.notEqual(toy.execution.field3c38,cursor,`${name} is dropped`);toys.set(toy,name);
    }
-   if(batch==='dancer'){
+   if(batch==='scratchposts'&&process.env.PETZ_POST_CLEAR_TOYS==='1'){
+    assert.ok(singleCat,'room preparation is restricted to selected single-cat acceptance');
+    const {createNativeCaseHostAdd}=await import('../web/native-case-host-add.js'),admission=createNativeCaseHostAdd(world),returned=[];
+    // Disclosed native Case +14 admission, not a mouse-pickup claim. Its real
+    // permission gate, inventory row insertion and queued retirement all run.
+    const candidates=scene().filter(a=>a&&a.execution.field3b64===owners.area&&a.execution.field3ac4===6&&!toys.has(a)&&!a.execution.field3c38);
+    for(const toy of candidates){
+     if(!live(toy))continue;
+     const s=toy.execution,entry={id:s.field3694,module:s.field0?.module?.container??null,name:text(s.field3696)};
+     entry.accepted=!!admission.add(cs.field3430,toy,owners.area);
+     if(entry.accepted){for(let n=0;n<8&&live(toy);n++)await frame();assert.equal(live(toy),false,'accepted competing toy retires through the native queue');}
+     returned.push(entry);
+    }
+    context.diagnostic(JSON.stringify({postRoomPreparation:'native Case admission of unheld competing direct toys',returned,remaining:scene().filter(a=>a&&a.execution.field3b64===owners.area).map(a=>({id:a.execution.field3694,module:a.execution.field0?.module?.container??null,name:text(a.execution.field3696),type:a.execution.field3ac4,held:!!a.execution.field3c38}))}));
+   }
+   if(batch==='dancer'&&process.env.PETZ_DANCER_LIFECYCLE==='1'){
+    const {acceptCatDancerLifecycle}=await import('./native-cat-dancer-lifecycle-acceptance.mjs');
+    await acceptCatDancerLifecycle({world,heap,area:owners.area,wand:[...toys.keys()][0],frame,scene,context});
+    toys.clear();
+   }
+   if(batch==='dancer'&&process.env.PETZ_DANCER_LIFECYCLE!=='1'){
     // Real mouse only: hold the wand and shake it; the native wire swings the Pom-Pom,
     // its UsedA film plays, and after release the spring settles it.
     const wand=[...toys.keys()][0],s=wand.execution,pom=s.field3c68,p=pom.execution,f=(a,o)=>{const b=heap.bytes(a);return new DataView(b.buffer,b.byteOffset,b.length).getFloat64(o,true);};
@@ -655,6 +676,11 @@ test('scratching posts: single original cat continues native reassessment to suc
  assert.equal(process.env.PETZ_POST_SINGLE,'1');assert.equal(process.env.PETZ_POST_SCRATCH,'1');
  const outcome=await soak(context,'cats','scratchposts',100,{singleCat:true});if(!outcome)return;
  assert.equal(outcome.failure,null,'ordinary reassessment completes both scratching actions and lifecycle');
+});
+test('Cat Dancer: native Cleanup and direct parent deletion retire both owned actors',async context=>{
+ if(process.env.PETZ_DANCER_LIFECYCLE!=='1'){context.skip('Set PETZ_DANCER_LIFECYCLE=1 for original-resource lifecycle acceptance');return;}
+ const outcome=await soak(context,'cats','dancer',0);if(!outcome)return;
+ assert.equal(outcome.failure,null,'both actual retirement routes preserve Dancer ownership');
 });
 for(const species of Object.keys(PAIRS))for(const batch of Object.keys(NATIVE_TOY_SOAK_BATCHES))
  test(`toy soak: saved test ${species} with ${batch}`,async context=>{

@@ -23,7 +23,7 @@ export function createNativeAreaAnimation(world){
  function update(owner){
   const {bytes,d}=storage(owner),first=shell().field4fc,clock=world.getLocalTime;
   if(first===0)d.setInt32(0x10,4,true);
-  else if(shell().field4fc===1){if(d.getInt32(0x10,true)!==2)d.setInt32(0x20,time(clock).d.getUint16(10,true)+20,true);d.setInt32(0x10,2,true);}
+  else if(shell().field4fc===1){if(d.getInt32(0x10,true)!==2){let minute=time(clock).d.getUint16(10,true)+20;if(minute>=60)minute-=60;d.setInt32(0x20,minute,true);}d.setInt32(0x10,2,true);} //Original bug correction: wrap the mode-change deadline like construction and later cycles.
   else if(shell().field4fc===2)d.setInt32(0x10,1,true);
   else if(shell().field4fc===3)d.setInt32(0x10,5,true);
   else{d.setInt32(0x10,2,true);shell().field4fc=1;}

@@ -11,10 +11,11 @@ export function createBrowserFontPlatform({surface,payload}={}){
  const complex=new Set(payload.complexBytes??[]);
  const levels=payload.coverageLevels.slice(),transfer=decode(payload.channelTransfer),levelIndex=new Map(levels.map((v,i)=>[v,i]));
  if(transfer.length!==levels.length*65536||levels.some(v=>!Number.isInteger(v)||v<0||v>255)||levelIndex.size!==levels.length)fail('complete channel transfer');
- const fonts=payload.fonts.map(f=>{if(!Array.isArray(f.glyphs)||f.glyphs.length!==256||!Number.isInteger(f.height)||f.height<1)fail('256 measured ANSI glyphs');return {...f,glyphs:f.glyphs.map(g=>{const mask=decode(g.mask);if(![g.advance,g.x,g.y,g.width,g.height].every(Number.isInteger)||g.width<0||g.height<0||mask.length!==g.width*g.height*3||mask.some(v=>!levelIndex.has(v)))fail('validated glyph coverage');return {...g,mask};})};});
+ const fonts=payload.fonts.map(f=>{if(!Array.isArray(f.glyphs)||f.glyphs.length!==256||!Number.isInteger(f.height)||f.height<1)fail('256 measured ANSI glyphs');return {...f,...(f.dialogFont?{dialogFont:{...f.dialogFont}}:{}),glyphs:f.glyphs.map(g=>{const mask=decode(g.mask);if(![g.advance,g.x,g.y,g.width,g.height].every(Number.isInteger)||g.width<0||g.height<0||mask.length!==g.width*g.height*3||mask.some(v=>!levelIndex.has(v)))fail('validated glyph coverage');return {...g,mask};})};});
  const handles=new WeakMap(),states=new WeakMap(),stock=Object.freeze({kind:'browser-stock-font'});handles.set(stock,{stock:true,selected:new Set()});
  // SYSTEM_FONT (stock 13), a DC's default font, when the packet converted it (GetStockObject(SYSTEM_FONT)).
  const systemData=fonts.find(f=>f.stock===13),system=systemData?Object.freeze({kind:'browser-system-font'}):null;if(system)handles.set(system,{stock:true,data:systemData,selected:new Set()});
+ const defaultGuiData=fonts.find(f=>f.stock===17),defaultGui=defaultGuiData?Object.freeze({kind:'browser-default-gui-font'}):null;if(defaultGui)handles.set(defaultGui,{stock:true,data:defaultGuiData,selected:new Set()});
  function state(dc){surface.validateTextContext(dc);let s=states.get(dc);if(!s){s={font:system??stock,color:0,background:0xffffff,mode:2,map:1};states.set(dc,s);}return s;}
  function font(dc){const f=handles.get(state(dc).font);if(!f?.data)fail('selected converted font');return f.data;}
  const bytes=p=>nativeRuntimeMemoryFor(p)?.bytes(p)??(p instanceof Uint8Array?p:fail('ANSI byte storage'));
@@ -25,7 +26,7 @@ export function createBrowserFontPlatform({surface,payload}={}){
  const extent=(f,t)=>t.length?t.reduce((n,c)=>n+f.glyphs[c].advance,0):0;
  function createFontA(height,width,angle,orientation,weight,italic,underline,strike,charset,out,clip,quality,pitch,face){
   if(width!==0||angle!==0||orientation!==0||![400,700].includes(weight)||underline||strike||charset||out||clip||quality||pitch)fail('recovered CreateFont selectors');
-  const style=(weight===700?1:0)|(italic?2:0),data=fonts.find(f=>{const index=f.size<0?(-f.size<=16?1:3):f.size,requested=f.size<0?-f.size:[12,10,15,28][index];return !f.splash&&!f.stock&&requested===height&&f.requestedFace===face&&f.style===style;});
+  const style=(weight===700?1:0)|(italic?2:0),data=fonts.find(f=>{const index=f.size<0?(-f.size<=16?1:3):f.size,requested=f.size<0?-f.size:[12,10,15,28][index];return !f.splash&&!f.stock&&!f.dialogFont&&requested===height&&f.requestedFace===face&&f.style===style;});
   if(!data)fail(`converted font ${face}/${height}/style${style}`);const handle=Object.freeze({kind:'browser-gdi-font'});handles.set(handle,{data,selected:new Set(),deleted:false});return handle;
  }
  function createFontIndirectA(raw){
@@ -34,11 +35,17 @@ export function createBrowserFontPlatform({surface,payload}={}){
   const data=fonts.find(f=>f.splash&&f.requestedHeight===height&&f.requestedPitch===32&&f.requestedFace===face&&f.style===0);if(!data)fail(`converted splash font ${face}/${height}`);
   const handle=Object.freeze({kind:'browser-gdi-font'});handles.set(handle,{data,selected:new Set(),deleted:false});return handle;
  }
+ function selectDialogFont(dc,request){
+  const keys=['size','weight','italic','charset','face'],data=fonts.find(f=>f.dialogFont&&request&&keys.every(k=>f.dialogFont[k]===request[k]));
+  if(!data)fail('converted dialog font for exact template selectors');
+  const handle=Object.freeze({kind:'browser-dialog-font'});handles.set(handle,{data,selected:new Set(),deleted:false});const old=selectObject(dc,handle);let released=false;
+  return()=>{if(released)return;selectObject(dc,old);deleteObject(handle);released=true;};
+ }
  function selectObject(dc,h){const s=state(dc),entry=handles.get(h);if(!entry||entry.deleted)return null;const old=s.font;const previous=handles.get(old);previous?.selected.delete(dc);if(previous?.pendingDelete&&!previous.selected.size)previous.deleted=true;entry.selected.add(dc);s.font=h;return old;}
  function deleteObject(h){const f=handles.get(h);if(!f||f.deleted)return false;if(f.stock)return true;if(f.selected.size){if(f.pendingDelete)return false;f.pendingDelete=true;return true;}f.deleted=true;return true;}
  function getTextExtentPoint32A(dc,p,count,out){const f=font(dc),t=text(p,count);if(t.length>1&&t.some(c=>complex.has(c)))fail('native bidi/shaping for this ANSI run');out.field0=extent(f,t);out.field4=t.length?f.height:0;return true;}
  function drawTextA(dc,p,count,rect,flags){
-  if(![0,1,2,3,0x25,0x425,0x401].includes(flags))fail('recovered DrawText alignment flags');const s=state(dc),f=font(dc),input=text(p,count);if(rect instanceof Uint8Array){const d=new DataView(rect.buffer,rect.byteOffset,rect.length),view={};for(const [i,key]of['field0','field4','field8','fieldc'].entries())Object.defineProperty(view,key,{get:()=>d.getInt32(i*4,true),set:n=>d.setInt32(i*4,n,true)});rect=view;}if(!input.length)return 0;if(input.some(c=>complex.has(c)))fail('native bidi/shaping for this ANSI run');if(input.includes(9))fail('native tab layout');
+  if(![0,1,2,3,0x24,0x25,0x420,0x425,0x401].includes(flags))fail('recovered DrawText alignment flags');const s=state(dc),f=font(dc),input=text(p,count);if(f.stock===17&&!(flags&1024))fail('DEFAULT_GUI_FONT17 measurement-only; overlapping glyph run rasterization is not recovered');if(rect instanceof Uint8Array){const d=new DataView(rect.buffer,rect.byteOffset,rect.length),view={};for(const [i,key]of['field0','field4','field8','fieldc'].entries())Object.defineProperty(view,key,{get:()=>d.getInt32(i*4,true),set:n=>d.setInt32(i*4,n,true)});rect=view;}if(!input.length)return 0;if(input.some(c=>complex.has(c)))fail('native bidi/shaping for this ANSI run');if(input.includes(9))fail('native tab layout');
   const lines=[[]];for(let i=0;i<input.length;i++){const c=input[i];if(c===13){if(input[i+1]===10)i++;lines.push([]);}else if(c===10)lines.push([]);else if(c===38){if(input[i+1]===38){lines.at(-1).push(38);i++;}else fail('converted mnemonic underline rendering');}else lines.at(-1).push(c);}
   if(flags&32&&lines.length!==1)fail('single-line splash without embedded line breaks');
   // DT_CALCRECT: the widest line and every line's height.
@@ -65,11 +72,11 @@ export function createBrowserFontPlatform({surface,payload}={}){
     const xx=x+g.x+col,yy=top+g.y+row;if(!inside(xx,yy))continue;const old=target.read(xx,yy),at=(row*g.width+col)*3,rgb=old.map((v,channel)=>transfer[levelIndex.get(g.mask[at+channel])*65536+fg[channel]*256+v]);target.write(xx,yy,rgb);
    }x+=g.advance;}
   }
-  target.commit();return lines.length*f.height;
+  target.commit();return lines.length*f.height+((flags&4)?Math.trunc((rect.fieldc-rect.field4-f.height)/2):0); //DrawText DT_VCENTER returns the offset from rect.top to the drawn text bottom.
  }
  const swap=(dc,key,value)=>{const s=state(dc),old=s[key];s[key]=value;return old;};
  const hostServices={createFontIndirectA,createFontA,getTextExtentPoint32A,drawTextA,setTextColor:(dc,v)=>swap(dc,'color',v>>>0),setBkColor:(dc,v)=>swap(dc,'background',v>>>0),getBkMode:dc=>state(dc).mode,setBkMode(dc,v){if(v!==1&&v!==2)fail('TRANSPARENT or OPAQUE background mode');return swap(dc,'mode',v);},setMapMode(dc,v){if(v!==1)fail('MM_TEXT mapping');return swap(dc,'map',v);}};
  function releaseContext(dc){const s=states.get(dc),f=s&&handles.get(s.font);f?.selected.delete(dc);if(f?.pendingDelete&&!f.selected.size)f.deleted=true;states.delete(dc);}
- return {hostServices,selectObject,deleteObject,releaseContext,isContextActive:dc=>surface.isTextContextActive(dc),owns:h=>!!h&&typeof h==='object'&&handles.has(h),stockFont:stock,systemFont:system};
+ return {hostServices,selectDialogFont,selectObject,deleteObject,releaseContext,isContextActive:dc=>surface.isTextContextActive(dc),owns:h=>!!h&&typeof h==='object'&&handles.has(h),stockFont:stock,systemFont:system,defaultGuiFont:defaultGui};
 }
-export function installBrowserFontPlatform(world,platform){const select=world.selectObject,remove=world.deleteObject,deleteDC=world.deleteDC,releaseDC=world.releaseDC;Object.assign(world,platform.hostServices);const stock=world.getStockObject;world.getStockObject=function(index){if(index===13)return platform.systemFont??platform.stockFont;if(index===17)return platform.stockFont;if(typeof stock!=='function')throw Error('No stock object provider.');return stock.call(this,index);};world.selectObject=function(dc,h){return platform.owns(h)?platform.selectObject(dc,h):select.call(this,dc,h);};world.deleteObject=function(h){return platform.owns(h)?platform.deleteObject(h):remove.call(this,h);};world.deleteDC=function(dc){const result=deleteDC.call(this,dc);if(result)platform.releaseContext(dc);return result;};world.releaseDC=function(hwnd,dc){const result=releaseDC.call(this,hwnd,dc);if(result&&!platform.isContextActive(dc))platform.releaseContext(dc);return result;};return platform;}
+export function installBrowserFontPlatform(world,platform){const select=world.selectObject,remove=world.deleteObject,deleteDC=world.deleteDC,releaseDC=world.releaseDC;Object.assign(world,platform.hostServices);const stock=world.getStockObject;world.getStockObject=function(index){if(index===13)return platform.systemFont??platform.stockFont;if(index===17)return platform.defaultGuiFont??platform.stockFont;if(typeof stock!=='function')throw Error('No stock object provider.');return stock.call(this,index);};world.selectObject=function(dc,h){return platform.owns(h)?platform.selectObject(dc,h):select.call(this,dc,h);};world.deleteObject=function(h){return platform.owns(h)?platform.deleteObject(h):remove.call(this,h);};world.deleteDC=function(dc){const result=deleteDC.call(this,dc);if(result)platform.releaseContext(dc);return result;};world.releaseDC=function(hwnd,dc){const result=releaseDC.call(this,hwnd,dc);if(result&&!platform.isContextActive(dc))platform.releaseContext(dc);return result;};return platform;}

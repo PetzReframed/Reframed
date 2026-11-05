@@ -14,5 +14,9 @@ export function createBrowserOptionCheckpoint({storage,namespace='petz-native.ap
  });
  function commit(){if(!dirty)return false;const encoded=JSON.stringify({version:1,entries:[...values]});if(encoded===committed){dirty=false;return false;}storage.setItem(key,encoded);committed=encoded;dirty=false;return true;}
  function transaction(operation){if(typeof operation!=='function')throw TypeError('World checkpoint requires a synchronous operation.');const previous=new Map(values),wasDirty=dirty;try{const result=operation();if(result?.then)throw Error('World checkpoint operation must be synchronous.');return result;}catch(error){values=previous;dirty=wasDirty;throw error;}}
- return Object.freeze({storage:staged,commit,transaction,get dirty(){return dirty;}});
+ // Confirmed native Close can await save dialogs and thread joins. Its caller
+ // owns exclusive scheduling and calls commit last; failed cleanup restores the
+ // staged generation while the last durable checkpoint remains untouched.
+ async function transactionAsync(operation){if(typeof operation!=='function')throw TypeError('World checkpoint requires an asynchronous operation.');const previous=new Map(values),wasDirty=dirty;try{return await operation();}catch(error){values=previous;dirty=wasDirty;throw error;}}
+ return Object.freeze({storage:staged,commit,transaction,transactionAsync,get dirty(){return dirty;}});
 }

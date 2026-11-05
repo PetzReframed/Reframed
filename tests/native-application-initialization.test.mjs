@@ -87,3 +87,26 @@ test('synchronous startup rejection exposes the whole resumable Application life
  assert.throws(()=>f.api.initialize(f.app,f.module,null,Uint8Array.of(0),1),error=>{request=error.continuation;return isNativeTaskContinuation(request);});
  assert.equal(f.heap.stackDiagnostics().frames,1);const task=claimNativeTaskContinuation(request);assert.equal(task.next().value.kind,'write');assert.deepEqual(task.next(true),{value:true,done:true});assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+
+for(const backend of ['native','service','override'])test(`single-species menu uses recovered GetPetzString through ${backend}`,()=>{
+ for(const species of [0,1]){
+  const f=setup(1),module={},events=[],decode=b=>new TextDecoder().decode(b).split('\0')[0],text='About %s';
+  f.shell.field278=species;f.shell.field518=module;
+  const write=(id,out,size)=>{assert.equal(id,0x1c01);assert.equal(size,50);assert.equal(out.length,50);out.set(new TextEncoder().encode(text+'\0'));events.push('load');return text.length;};
+  if(backend==='override'){f.world.nativeApplicationInitialize441950=write;f.world.loadNativeShellString441950=()=>assert.fail('address override takes precedence');}
+  else if(backend==='service')f.world.loadNativeShellString441950=(m,...args)=>{assert.equal(m,module);return write(...args);};
+  else{
+   const block=new Uint8Array(32+text.length*2),dv=new DataView(block.buffer);dv.setUint16(2,text.length,true);for(let i=0;i<text.length;i++)dv.setUint16(4+i*2,text.charCodeAt(i),true);
+   f.world.findResource=(m,id,kind)=>{assert.equal(m,module);assert.equal(id,0x1c1);assert.equal(kind,6);events.push('load');return block;};f.world.loadResource=(m,r)=>{assert.equal(m,module);return r;};f.world.lockResource=r=>r;f.world.freeResource=()=>events.push('release');
+  }
+  f.world.sprintf=(out,format,arg)=>{assert.equal(out.length,52);assert.equal(decode(format),text);assert.equal(decode(arg),species?'Dogz':'Catz');out.set(new TextEncoder().encode(text.replace('%s',decode(arg))+'\0'));events.push('format');};
+  f.world.modifyMenuA=(menu,id,flags,replacement,out)=>{assert.equal(menu,f.app.field38);assert.deepEqual([id,flags,replacement],[0x4e46,0,0x4e46]);assert.equal(decode(out),'About '+(species?'Dogz':'Catz'));events.push('menu');return true;};
+  assert.equal(f.api.initialize(f.app,f.module,null,Uint8Array.of(0),1),true);assert.deepEqual(events,backend==='native'?['load','release','format','menu']:['load','format','menu']);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+test('display acquisition failure uses the same recovered string service and preserves failure prefix',()=>{
+ const f=setup(),module={};f.shell.field518=module;f.world.nativeApplicationInitialize43e220=()=>true;
+ f.world.loadNativeShellString441950=(m,id,out,size)=>{assert.equal(m,module);assert.equal(id,0x20b8);assert.equal(size,512);assert.equal(out.length,512);out.set(new TextEncoder().encode('display failure\0'));return 15;};
+ f.world.messageBoxA=(window,out,title,flags)=>{assert.equal(window,f.shell.field544);assert.equal(new TextDecoder().decode(out).split('\0')[0],'display failure');assert.equal(title,null);assert.equal(flags,48);return 1;};
+ assert.equal(f.api.initialize(f.app,f.module,null,Uint8Array.of(0),1),false);assert.equal(f.app.field1c,null);assert.equal(f.app.fieldc,1);assert.equal(f.heap.stackDiagnostics().frames,0);
+});

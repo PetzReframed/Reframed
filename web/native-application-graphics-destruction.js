@@ -1,3 +1,4 @@
+import {isNativeEditorDrawPortTable} from './native-editor-area-construction.js';
 import {NATIVE_WORLD_RENDERER_VTABLE} from './native-world-renderer-construction.js';
 import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
 import {NATIVE_CURSOR_MANAGER_TABLE} from './native-world-cursor.js';
@@ -21,7 +22,7 @@ export function createNativeApplicationGraphicsDestruction(world){
  function invoke(owner,table,flags){
   if(table===NATIVE_CURSOR_MANAGER_TABLE)return deleteCursor(owner,flags);
   if(table===NATIVE_WORLD_RENDERER_VTABLE)return deleteRenderer(owner,flags);
-  if(table?.address===0x5aa34c)return createNativeSurfaceDestruction(world).invoke(owner,table,0,flags);
+  if(table?.address===0x5aa34c||isNativeEditorDrawPortTable(table))return createNativeSurfaceDestruction(world).invoke(owner,table,0,flags);
   return call('invokeNativeGraphicsDestructor',owner,table,0,flags);
  }
  function deleteRenderer(renderer,flags){
@@ -30,7 +31,7 @@ export function createNativeApplicationGraphicsDestruction(world){
   const free=(row,key)=>{const p=row[key];if(!nil(p)){call('freeNativePetConstruction',p);row[key]=null;}};
   const region=row=>{try{free(row,'fieldc');}catch(error){if(Number.isInteger(error?.nativeCode))free(row,'field0');throw error;}free(row,'field0');};
   try{
-   for(const key of ['fieldc','field8','field4']){const p=renderer[key];if(!nil(p)){invoke(p,p.field0,1);renderer[key]=null;}}
+   for(const key of ['fieldc','field8','field4']){const p=renderer[key];if(!nil(p)){const memory=nativeRuntimeMemoryFor(p);invoke(p,memory?memory.readPointer(p,0):p.field0,1);renderer[key]=null;}}
    for(const [key,active,next] of [['field7c',3,1],['field48',4,0],['field14',5,-1]]){current=renderer[key];stage=active;free(current,'fieldc');stage=next;free(current,'field0');}
   }catch(error){
    if(Number.isInteger(error?.nativeCode)){

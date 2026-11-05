@@ -107,7 +107,7 @@ export function createNativePetStateLocomotion(world){
   const raw=heap.registerStackStorage(call('getNativePetLocomotionStackBytes',0x1f0)),views=createNativeHeapRecordViews(heap,raw);
   // Native unions: ESP+34 floor-limit/POINT; ESP+84 Utility POINT/Character reference.
   // Record views cache by offset, so establish the widest live spans before use.
-  views.record(0x24,8);views.record(0x2c,8);views.record(0x74,16);
+  views.record(0x24,8);views.record(0x2c,8);views.record(0x34,16);views.record(0x74,16);
   const local=offset=>views.record(offset-0x10,8),s=actor.execution;
   const current=()=>{const manager=s.field3d50;return manager.field0?.address===0x5bf1ec?manager.field14[0]:call('callNativePetManagerVirtual',manager,0xc);};
   try{
@@ -356,12 +356,15 @@ export function createNativePetStateLocomotion(world){
      }
     }
     if(!goalSuppresses()&&low(virtual(actor,0x350))&&raw[2]!==0&&virtual(actor,0x18c,1)===1&&[20,19].includes(s.field3dc0)){
-     const links=createNativeReferenceLink(world),references=createNativePetStartupWorldReferences(world),rv=createNativeHeapRecordViews(heap,raw);
-     for(const o of[0x34,0x38,0x3c,0x40])rv.pointers.add(o);const reference=rv.record(0x34,16);let owned=false,rect,left;
+     //5256e6/5257b8/526a2d reuse the same ESP+44 reference (raw+34).
+     //Its self-pointer must resolve to the earlier view, not a second projection.
+     const links=createNativeReferenceLink(world),references=createNativePetStartupWorldReferences(world),offsets=[0x34,0x38,0x3c,0x40];
+     for(const o of offsets)views.pointers.add(o);const reference=views.record(0x34,16);let owned=false,rect,left;
      try{const r=references.caseReference(reference);owned=true;rect=virtual(r.fieldc,0x28);left=rect.field0;owned=false;}
      catch(e){if(Number.isInteger(e?.nativeCode)&&owned)links.destroy(reference,0);throw e;}
      const top=rect.field4,right=rect.field8,bottom=rect.fieldc;
      if(reference.field4!==reference){reference.field4.field8=reference.field8;reference.field8.field4=reference.field4;}
+     for(const o of offsets)views.pointers.delete(o);
      //526aa7 passes ball10 directly; unlike the preceding kick there is no +e8 mapping.
      const point=views.record(0x98,8);views.record(0x20,4).field0=(bottom-20)|0;virtual(actor,0xf8,point,10);
      if(point.field0>=((left+20)|0)&&point.field0<((right-20)|0)&&point.field4>=((top+20)|0)&&point.field4<views.record(0x20,4).field0){

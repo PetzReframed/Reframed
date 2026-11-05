@@ -71,3 +71,21 @@ test('Retake picture sends the selected pet and Retake all pictures every pet ou
  assert.deepEqual(f.calls,[{action:'retake-pictures'},{action:'retake-picture',petId:'b'}]);f.api.dispose();
  const hidden=fixture([row('a','Pouncer',false)],{hidden:[key('retake_picture'),key('retake_pictures')]});await hidden.api.open('cheat');assert.equal(hidden.button('Retake picture'),undefined);assert.equal(hidden.button('Retake all pictures'),undefined);hidden.api.dispose();
 });
+
+test('Stop pregnancy and Swap sex follow native eligibility and send only the selected pet',async()=>{
+ const f=fixture([row('a','Pouncer',false,{canSwapSex:true,canStopPregnancy:false}),row('b','Jeep',true,{pregnant:true,canSwapSex:true,canStopPregnancy:true}),row('c','Delivering',true,{pregnant:true,canSwapSex:false,canStopPregnancy:false})]);await f.api.open('cheat');
+ for(const label of ['Stop pregnancy','Swap sex'])assert.equal(f.button(label).disabled,true,'no selection');
+ f.choose('Pet','a');assert.equal(f.button('Stop pregnancy').disabled,true);assert.equal(f.button('Swap sex').disabled,false);
+ f.button('Swap sex').fire('click');await settle();
+ f.choose('Pet','b');assert.equal(f.button('Stop pregnancy').disabled,false);f.button('Stop pregnancy').fire('click');await settle();
+ f.button('Swap sex').fire('click');await settle();
+ f.choose('Pet','c');for(const label of ['Stop pregnancy','Swap sex']){assert.equal(f.button(label).disabled,true);f.button(label).fire('click');}await settle();
+ assert.deepEqual(f.calls,[{action:'swap-sex',petId:'a'},{action:'stop-pregnancy',petId:'b'},{action:'swap-sex',petId:'b'}]);f.api.dispose();
+});
+
+test('Stop pregnancy and Swap sex can each be hidden or disabled',async()=>{
+ for(const [hidden,disabled]of [['stop_pregnancy','swap_sex'],['swap_sex','stop_pregnancy']]){
+  const labels={stop_pregnancy:'Stop pregnancy',swap_sex:'Swap sex'},f=fixture([row('a','Jeep',true,{pregnant:true,canSwapSex:true,canStopPregnancy:true})],{hidden:[key(hidden)],disabled:[key(disabled)]});await f.api.open('cheat');f.choose('Pet','a');
+  assert.equal(f.button(labels[hidden]),undefined);assert.equal(f.button(labels[disabled]).disabled,true);f.button(labels[disabled]).fire('click');await settle();assert.deepEqual(f.calls,[]);f.api.dispose();
+ }
+});

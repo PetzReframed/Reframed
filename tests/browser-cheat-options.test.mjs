@@ -57,3 +57,14 @@ test('Retake picture takes the selected pet; Retake all pictures takes no pet; e
  assert.deepEqual(f.calls.filter(Array.isArray).map(([,r])=>r),[{action:'retake-picture',petId:'p'},{action:'retake-pictures'}]);
  for(const request of [{action:'retake-picture'},{action:'retake-pictures',petId:'p'},{action:'retake-picture',petId:'p',value:1}])assert.throws(()=>f.api.apply(request),TypeError);
 });
+
+test('Stop pregnancy and Swap sex take only a selected pet and enforce independent deployment gates',async()=>{
+ const f=fixture(),denied=new Set(),api=createBrowserCheatOptions({runtimeSnapshot:()=>f.state,actionAllowed:action=>!denied.has(action),run:op=>f.boundary.run(op),inventory:f.inventory,pets:f.pets});
+ for(const [action,key]of [['stop-pregnancy','stop_pregnancy'],['swap-sex','swap_sex']]){
+  assert.equal(browserCheatControlKey(action),'menu.options.cheat_options.'+key);
+  for(const request of [{action},{action,petId:''},{action,petId:'p',value:1},{action,petId:'p',partnerId:'q'}])assert.throws(()=>api.apply(request),TypeError);
+  await api.apply({action,petId:'p'});assert.deepEqual(f.calls.filter(Array.isArray).at(-1),['pet',{action,petId:'p'}]);
+  const count=f.calls.filter(Array.isArray).length;denied.add(action);
+  await assert.rejects(api.apply({action,petId:'p'}),/disabled/);assert.equal(f.calls.filter(Array.isArray).length,count);
+ }
+});

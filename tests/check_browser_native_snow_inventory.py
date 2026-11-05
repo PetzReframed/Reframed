@@ -32,6 +32,7 @@ STATE = """async(R,C,G,remember)=>{
  const {world:w,heap:h,manager:m}=R.owners,a=w.global66a820,t=nativeSnowSceneTables(a.field0.module),p=nativeSnowScenePropTables(a.field0.module);
  const all=m.actors.slice(0,m.actorCount).filter(Boolean),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
  const row=actor=>{if(!actor)return null;const s=actor.execution;return{token:h.token(actor),module:s.field0?.module?.container??null,
+  id:s.field3694&65535,selector:s.field399c,properties:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)]),
   name:text(s.field3696),kind:nativeFamilyRoomToyKind(s.field0),plantedSeed:isNativeCarrotSeedTable(s.field0),registered:all.includes(actor),inArea:s.field3b64===a,
   rect:[s.field140,s.field144,s.field148,s.field14c],film:!!s.field3c24,saveable:!!s.flag366a,heldByCursor:s.field3c38===w.global66a338,canonicalLair:s.field0===t.lair,canonicalUtility:s.field0===t.util||s.field0===t.goalUtil};};
  const temps=[a.fieldae4,a.fieldce4,a.fieldce0].filter(Boolean);
@@ -52,10 +53,12 @@ RETIRED = """(R,C,G)=>{const {manager:m,heap:h}=R.owners,v=G.snowVisits.at(-1),a
   slotsClear:[v.area.fieldae4,v.area.fieldce4,v.area.fieldce0].every(p=>p===null||p===0),runtime:R.snapshot()};}"""
 
 
-def validate(state):
-    assert (state['area'], state['mode'], state['roster']) == ('Snow Scene', 2, 0), state
+def validate(state, mode=2):
+    assert (state['area'], state['mode'], state['roster']) == ('Snow Scene', mode, 0), state
     assert state['canonicalArea'] and state['ledges'] == 0, state
-    assert [r['rect'] for r in state['lairs']] == [[-50,700,-49,701],[1100,275,1101,276]], state
+    # Original RealInit2cd0 omits both lairs only for Dogz mode1.
+    expected_lairs = [] if mode == 1 else [[-50,700,-49,701],[1100,275,1101,276]]
+    assert [r['rect'] for r in state['lairs']] == expected_lairs, state
     assert all(r['registered'] and r['inArea'] and r['canonicalLair'] for r in state['lairs']), state
     assert state['ground']['canonical'] and state['ground']['registered'] and state['ground']['inArea'], state
     assert state['ground']['rect'] == [0,300,1024,768] and not state['ground']['film'], state

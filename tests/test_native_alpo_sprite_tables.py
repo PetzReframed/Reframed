@@ -19,7 +19,8 @@ from test_native_startup_area_host_rtti import host_classes
 GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = {0x28: 0x420c10, 0x34: 0x48d490, 0x54: 0x420c30, 0x58: 0x420c60,
-          0xc0: 0x480a70, 0xc4: 0x480cb0, 0xc8: 0x480ba0, 0xd0: 0x47f6f0}
+          0xc0: 0x480a70, 0xc4: 0x480cb0, 0xc8: 0x480ba0, 0xd0: 0x47f6f0,
+          0x18c: 0x4206c0}
 BODIES = {  # [start, end) SHA256
     (0x48d490, 0x48d4c8): '5657505f02eaeab2d8653466acc035281552b18f6ac965928ee66a7ddcd52db4',
     (0x420c30, 0x420c5a): '5a9501967aa193f850b78840034ee391758e066c8dec06d6a63bb14c49ffdcce',
@@ -84,6 +85,10 @@ class NativeAlpoSpriteTablesTests(unittest.TestCase):
         for (start, end), digest in BODIES.items():
             self.assertEqual(sha256(self.exe.get_data(start - 0x400000, end - start)).hexdigest(), digest, hex(start))
         self.assertEqual(self.exe.get_data(0x20c10, 7).hex(), '8d8140010000c3')  # +28: LEA EAX,[ECX+140]; RET
+        # Beach KillTemp100035c0 asks every direct Match(0) candidate for
+        # adjective 2. All 612 AlpoSprite tables use this stored-array getter;
+        # no pet, clothing, scene prop or toy in that inventory overrides it.
+        self.assertEqual(self.exe.get_data(0x206c0, 14).hex(), '8b4424048b8481c43a0000c20400')
 
     def test_the_inventory_is_exactly_the_audited_tables(self):
         text = (ROOT / 'web' / 'native-alpo-sprite-tables.js').read_text(encoding='utf-8')

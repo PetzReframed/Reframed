@@ -21,10 +21,21 @@ function fixture(color='Gold'){
  world.releaseNativeToy4ebb50=(a,...args)=>calls.push(args);
  return{heap,world,actor,s,calls,api:createNativeToyClassOverrides(world),host:createNativeAdoptionBallUpdate(world)};
 }
-test('both hoop modules preserve exact native layout, flags, identical properties and hold point',()=>{
+test('both hoop modules preserve native layout, RNG and hold point with Silver Hoop gray correction',()=>{
  for(const color of['Gold','Silver']){const f=fixture(color),raw=f.heap.bytes(f.actor);assert.deepEqual([f.s.field0.rva,f.s.field3430.field0.rva,f.s.field364c.field0.rva,f.s.field3c68.field0.rva],[0x2490,0x245c,0x244c,0x243c]);assert.equal(nativeAdoptionBallHeadOffset(f.s.field0),0x3c68);assert.equal(raw[0x3c64],0xa5);assert.equal(f.s.field366c,5);assert.equal(raw[0x366a],1);
-  const rolls=[43,19];f.world.nextRandom=()=>rolls.shift();const init=createNativeAdoptionBallInitialization(f.world);init.properties(f.actor,f.s.field0,1,0);assert.deepEqual([2,6,7,8,9,10].map(i=>f.s['field'+(0x3ac4+i*4).toString(16)]),[40,4,8,100,50,32]);assert.equal(rolls.length,0);init.properties(f.actor,f.s.field0,0,0);
+  const rolls=[43,19];f.world.nextRandom=()=>rolls.shift();const init=createNativeAdoptionBallInitialization(f.world);init.properties(f.actor,f.s.field0,1,0);assert.deepEqual([2,6,7,8,9,10].map(i=>f.s['field'+(0x3ac4+i*4).toString(16)]),[40,color==='Silver'?10:4,8,100,50,32]);assert.equal(rolls.length,0);init.properties(f.actor,f.s.field0,0,0);
   for(const invoke of[(...a)=>createNativeToyUpdateVirtuals(f.world)(...a),(...a)=>createNativeLightFrameHost(f.world).invoke(...a)]){const out={};assert.equal(invoke(f.actor,f.s.field0,0x204,out),out);assert.deepEqual(out,{x:192,y:154});}
+ }
+});
+
+test('hoop restoration preserves all saved descriptors including legacy and custom colors without RNG draws',()=>{
+ for(const color of['Gold','Silver'])for(const savedColor of[-1,0,4,5,10]){
+  const f=fixture(color),init=createNativeAdoptionBallInitialization(f.world);
+  const saved=Array.from({length:37},(_,i)=>i===6?savedColor:i*3+17);
+  for(let i=0;i<saved.length;i++)f.s['field'+(0x3ac4+i*4).toString(16)]=saved[i];
+  f.world.nextRandom=()=>assert.fail('restoring hoop descriptors must not draw RNG');
+  init.properties(f.actor,f.s.field0,0,0);
+  assert.deepEqual(Array.from({length:37},(_,i)=>f.s['field'+(0x3ac4+i*4).toString(16)]),saved);
  }
 });
 test('Hoop Host refresh precedes grabbing update and live strip is reloaded after base refresh',()=>{

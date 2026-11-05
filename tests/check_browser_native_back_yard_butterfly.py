@@ -1,0 +1,151 @@
+"""Bounded room-owned Back Yard butterfly observation at public Game Speed3x.
+
+One worker visit; stop at first room spawn or24due opportunities/60000updates/
+1200wall seconds. Public3x scales native machine/monotonic clocks, not calendar time; no default-
+speed or natural-duration claim. No RNG/native-field writes or clock stubbing.
+"""
+import argparse,hashlib,json,threading,time
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from petz.import_assets import load_project_assets
+from petz.server import handler_for,PetzHTTPServer
+from tests.check_browser_native_back_yard_inventory import STATE,validate,saved_toys
+from tests.check_browser_native_options import start
+from tests.check_browser_native_goto import travel,SNAPSHOT
+from tests.check_browser_native_family_mode_upgrade import close_game
+from tests.check_browser_game_speed import choose,rows
+from tests.native_application_context import native,application_worker
+ROOT=Path(__file__).parents[1]
+BUDGET={'opportunities':24,'updates':60000,'wallSeconds':1200}
+
+def observer_source(source):
+    assert '__yardRoomButterfly' not in source, 'Observer already installed'
+    def replace(old,new):
+        nonlocal source
+        assert source.count(old)==1,old
+        source=source.replace(old,new)
+    replace('if(area.fieldca8<shell().field368){',"if(area.fieldca8<shell().field368){const obs=globalThis.__yardRoomButterfly??={opportunities:[],branches:[],spawns:[]};obs.opportunities.push({tick:shell().field368,previousDeadline:area.fieldca8});")
+    replace('function flowers(area,h,raw){',"function flowers(area,h,raw){const obs=globalThis.__yardRoomButterfly??={opportunities:[],branches:[],spawns:[]},prior=world.global66a810.actors.slice(0,world.global66a810.actorCount).filter(Boolean);obs.branches.push({tick:shell().field368});")
+    old='createNativeSceneMembership(world).addToCurrent(world.global66a810,toy,-1); //Oberon::MoveAlpoToHere'
+    new=old+r"""
+  {const s=toy.execution,f=s.field3c24,sh=shell();obs.spawns.push({tick:sh.field368,token:h.token(toy),newOwner:!prior.includes(toy),registered:world.global66a810.actors.slice(0,world.global66a810.actorCount).includes(toy),inArea:s.field3b64===area,module:s.field0.module.container,kind:nativeFamilyRoomToyKind(s.field0),selector:s.field399c,id:s.field3694&65535,point:[x,y],screen:[sh.field2b4,sh.field2b8],rect:[s.field140,s.field144,s.field148,s.field14c],saveable:!!s.flag366a,adjective2:s.field3acc,film:!!f,frame:f?.field112});}
+"""
+    replace(old,new)
+    return source
+TRACE='(R,C,G)=>G.__yardRoomButterfly??{opportunities:[],branches:[],spawns:[]}'
+
+def checkpoint_observer(source):
+    old='if(result.captured)optionCheckpoint.commit();return result;'
+    new="if(result.captured){const committed=optionCheckpoint.commit();globalThis.__yardCheckpoint={tick:world.getShlGlobals().field368,captured:true,committed};}return result;"
+    assert source.count(old)==1
+    return source.replace(old,new)
+
+def within_budget(updates,elapsed,opportunities,spawn_tick,start_tick):
+    return (updates<=BUDGET['updates'] and elapsed<BUDGET['wallSeconds'] and
+            opportunities<=BUDGET['opportunities'] and start_tick<=spawn_tick<=start_tick+BUDGET['updates'])
+
+
+def run(browser,origin,out,proof):
+    context=browser.new_context(viewport={'width':1200,'height':900},service_workers='block')
+    result={'status':'running','budget':BUDGET,'speed':'public3x','samples':[]}
+    def save(stage,**values):
+        result.update(stage=stage,**values)
+        (out/'evidence.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
+        print(json.dumps({'stage':stage,**values}),flush=True)
+    page=None;closed=False
+    try:
+        page,errors,poll,tick=start(context,origin,'worker');assert application_worker(page)
+        travel(page,poll,tick,'global66aacc',0x3c90,'Back Yard')
+        first=native(page,STATE,False);save('entry',initial=first);validate(first)
+        assert not any(r['module']=='Toyz/Flowers.toy' and r['selector']==0 for r in first['toys']),first
+        choose(page,'3x');menu=rows(page);save('public-speed',menu=menu)
+        assert [r[1] for r in menu]==['false','false','false','true'],menu
+        start_tick=tick();started=time.monotonic();baseline=native(page,TRACE)
+        # Entry-created events, if any, are retained but do not count as a3x observation.
+        baseline_count=len(baseline['opportunities']);baseline_spawn=len(baseline['spawns'])
+        while True:
+            snap=page.evaluate(SNAPSHOT);assert not snap['error'] and not errors,(snap,errors)
+            trace=native(page,TRACE);elapsed=time.monotonic()-started;updates=tick()-start_tick
+            count=len(trace['opportunities'])-baseline_count
+            summary={'updates':updates,'wallSeconds':elapsed,'opportunities':count,'branches':len(trace['branches']),'spawns':len(trace['spawns'])}
+            result['samples'].append(summary)
+            save('observing',progress=summary,trace=trace)
+            if updates>BUDGET['updates'] or elapsed>=BUDGET['wallSeconds'] or count>BUDGET['opportunities']:
+                result['status']='incomplete';break
+            spawned=trace['spawns'][baseline_spawn:]
+            if spawned:
+                spawn=spawned[0]
+                assert within_budget(updates,elapsed,count,spawn['tick'],start_tick),summary
+                assert spawn['newOwner'] and spawn['registered'] and spawn['inArea'],spawn
+                assert (spawn['module'],spawn['kind'],spawn['selector'],spawn['adjective2'])==('Toyz/Flowers.toy','bfly',1,3),spawn
+                assert spawn['film'] and not spawn['saveable'],spawn
+                x,y=spawn['point'];right,bottom=spawn['screen']
+                assert ((x in (-10,right+10) and 0<=y<bottom) or (y in (-10,bottom+10) and 0<=x<right)),spawn
+                poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+30)
+                after=native(page,STATE,False);validate(after);save('spawn-proven',spawn=spawn,after=after)
+                deadline=time.monotonic()+30
+                while True:
+                    capture=native(page,'(R,C,G)=>G.__yardCheckpoint??null')
+                    if capture and capture['captured'] and capture['tick']>spawn['tick']:break
+                    assert time.monotonic()<deadline,('No fresh ordinary checkpoint',capture)
+                    page.wait_for_timeout(100)
+                checkpoint=page.evaluate("localStorage.getItem('petz-native.application.v1:world-checkpoint.v1')")
+                assert checkpoint,'Missing durable world checkpoint'
+                saved=saved_toys(checkpoint,'Back Yard');current=native(page,STATE,False)
+                stock=[r for r in current['toys'] if r['module'] in ('Toyz/Watering Can.toy','Toyz/Stick.toy')]
+                from tests.check_browser_native_family_mode_upgrade import FIELDS
+                expected=[{k:r[k] for k in FIELDS} for r in stock]
+                save('checkpoint',saved=saved,capture=capture,actualStock=expected)
+                assert len(saved)==len(expected)==2,(saved,expected)
+                assert sorted(saved,key=lambda r:r['module'])==sorted(expected,key=lambda r:r['module']),(saved,expected)
+                assert not any(r['id']==spawn['id'] and r['module']==spawn['module'] for r in saved),saved
+                result['status']='accepted';break
+            if count>=BUDGET['opportunities'] or updates>=BUDGET['updates'] or elapsed>=BUDGET['wallSeconds']:
+                result['status']='incomplete';break
+            page.wait_for_timeout(1000)
+        closed_state=close_game(page,poll);closed=True;save('closed',closed=closed_state)
+        assert result['status']=='accepted','No room-owned spawn within preregistered budget'
+        assert proof['requests']>0 and proof['checkpointRequests']>0,'Observer was not served'
+    except Exception as error:
+        result['error']=str(error)
+        if result['status']!='incomplete':result['status']='failed'
+        if page is not None:
+            try:result['failureSnapshot']=page.evaluate('entryModule.applicationSession.snapshot()');page.screenshot(path=str(out/'failure.png'))
+            except Exception as detail:result['failureEvidenceError']=str(detail)
+            if not closed:
+                try:result['closed']=close_game(page,poll);closed=True
+                except Exception as detail:result['closeError']=str(detail)
+        save(result['status']);raise
+    finally:
+        context.close();result['contextClosed']=True;save('terminal')
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--evidence-prefix',required=True);args=parser.parse_args()
+    out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
+    body=observer_source((ROOT/'web/native-back-yard-lifecycle.js').read_text(encoding='utf-8')).encode('utf-8')
+    def hashes():
+        paths=sorted((ROOT/'web').rglob('*.js'))+[Path(__file__),ROOT/'tests/check_browser_game_speed.py',ROOT/'tests/check_browser_native_back_yard_inventory.py',ROOT/'tests/check_browser_native_family_mode_upgrade.py']
+        return{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+    app=checkpoint_observer((ROOT/'web/browser-native-application.js').read_text(encoding='utf-8')).encode('utf-8')
+    proof={'before':hashes(),'servedSha256':hashlib.sha256(body).hexdigest(),'servedCheckpointSha256':hashlib.sha256(app).hexdigest(),'requests':0,'checkpointRequests':0}
+    (out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
+    base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
+    class Handler(base):
+        def log_message(self,*args):pass
+        def do_GET(self):
+            if self.path.split('?')[0]=='/browser-native-application.js':
+                proof['checkpointRequests']+=1;self.send_data(200,app,'text/javascript; charset=utf-8');return
+            if self.path.split('?')[0]=='/native-back-yard-lifecycle.js':
+                proof['requests']+=1;self.send_data(200,body,'text/javascript; charset=utf-8');return
+            super().do_GET()
+    server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
+    try:
+        with sync_playwright() as p:
+            browser=p.chromium.launch(channel='msedge',headless=True)
+            try:run(browser,f'http://127.0.0.1:{server.server_port}',out,proof)
+            finally:browser.close()
+        assert hashes()==proof['before'],'Source changed during observation'
+    finally:
+        server.shutdown();server.server_close();proof['after']=hashes();proof['changedSource']=[p for p,h in proof['before'].items() if proof['after'].get(p)!=h]
+        (out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
+if __name__=='__main__':main()

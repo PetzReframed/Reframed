@@ -27,6 +27,28 @@ test('both carpets construct their exact native owner, secondary interface and a
   for(let i=1;i<=4;i++){f.info.field308=i;const aux=f.factory.getSprite(module,f.info,null);assert.equal(aux.field0.rva,0x242c);assert.equal(f.heap.bytes(aux).length,8);f.world.freeNativePetConstruction(aux);}f.info.field308=5;assert.equal(f.factory.getSprite(module,f.info,null),null);f.close();
  }
 });
+
+test('new carpets use their artwork color while preserving descriptor order and the two native random draws',()=>{
+ for(const module of modules){const f=fixture(module),writes=[],rolls=[4,8];
+  f.world.readNativeCarpetOption=(_store,_key,data)=>data.fill(0);
+  f.world.nextRandom=()=>{assert.ok(rolls.length,'only the original two draws');return rolls.shift();};
+  const api=createNativeSpriteCarpet(f.world,(_a,_t,slot,index,value)=>{assert.equal(slot,0x190);writes.push([index,value]);f.s['field'+(0x3ac4+index*4).toString(16)]=value;});
+  api.properties(f.actor,1,null);
+  assert.deepEqual(writes,[[2,68],[6,module.container==='Toyz/Green Carpet.toy'?3:5],[24,50],[8,100],[9,51],[10,92]]);
+  assert.equal(rolls.length,0);assert.equal(f.s.field3c6c,5);f.close();
+ }
+});
+
+test('carpet restoration preserves all saved descriptors and still restores the original rolled option',()=>{
+ for(const module of modules)for(const color of[-1,0,3,5,10]){const f=fixture(module),saved=Array.from({length:37},(_,i)=>i===6?color:i*3+11);
+  for(let i=0;i<37;i++)f.s['field'+(0x3ac4+i*4).toString(16)]=saved[i];
+  let reads=0;f.world.readNativeCarpetOption=(_store,_key,data)=>{reads++;new DataView(data.buffer,data.byteOffset,4).setInt32(0,2,true);};
+  f.world.nextRandom=()=>assert.fail('restore must not draw random values');
+  createNativeSpriteCarpet(f.world,()=>assert.fail('restore must not write descriptors')).properties(f.actor,0,null);
+  assert.equal(reads,1);assert.equal(f.s.field3c6c,1);assert.equal(f.s.field3b6c,-50000);
+  assert.deepEqual(Array.from({length:37},(_,i)=>f.s['field'+(0x3ac4+i*4).toString(16)]),saved);f.close();
+ }
+});
 test('carpet save uses original signed identity and four-byte rolled state; reset removes the option',()=>{
  for(const[state,saved]of[[5,1],[0,2],[1,2],[2,2],[4,2]]){const f=fixture(modules[0]);f.s.field3694=65535;f.heap.bytes(f.actor,0x3696,12).set(new TextEncoder().encode('Blue Carpet\0'));f.s.field3c6c=state;f.shell.flag2c=1;f.s.field39a8=0;let written,base=0;
   f.world.writeNativeCarpetOption=(_store,key,bytes,n,c)=>{assert.equal(f.heap.stackDiagnostics().bytes,260);written=[new TextDecoder().decode(key).split('\0')[0],new DataView(bytes.buffer,bytes.byteOffset,4).getInt32(0,true),n,c];};

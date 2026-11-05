@@ -4,7 +4,43 @@ import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeApplicationStorage} from '../web/native-application-construction.js';
 import {createNativeApplicationMenuCommand} from '../web/native-application-menu-command.js';
 import {createNativeShellStorage} from '../web/native-shell-construction.js';
+import {createNativeOberonPickArea} from '../web/native-oberon-pick-area.js';
+import {NATIVE_GOTO_SCENE_LIST_DIALOG} from '../web/native-goto-scene-list.js';
+import {claimNativeTaskContinuation} from '../web/native-runtime-continuation.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),app=createNativeApplicationStorage(heap.registerStaticStorage(new Uint8Array(0x48))),target={},world={getNativeApplicationCommandStackBytes:n=>new Uint8Array(n).fill(0xa5),getShlGlobals:()=>({field540:target})};return{heap,app,target,world,api:createNativeApplicationMenuCommand(world)};}
+
+test('all More Scenes commands suspend the installed Go To service and resume the same command frame',()=>{
+ for(const installed of[false,true])for(const command of[0x2cea,0x2ede,0x36ae]){
+  const f=fixture(),queued=[],shell={field540:f.target,field518:{exe:true},field550:0},globals={field34:3};
+  Object.assign(f.world,{getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>globals,queueNativeApplicationTask:t=>queued.push(t),global6587ec:1,global6587ed:1});
+  if(installed)Object.assign(f.world,createNativeOberonPickArea(f.world).hostServices);
+  assert.equal(f.api.dispatch(f.app,null,command,0),1);assert.equal(queued.length,1);assert.equal(f.heap.stackDiagnostics().frames,1);
+  const task=claimNativeTaskContinuation(queued[0]);assert.deepEqual(task.next().value,{kind:'dialog',module:shell.field518,id:215,parent:f.target,procedure:NATIVE_GOTO_SCENE_LIST_DIALOG,param:command});
+  assert.equal(shell.field550,1);assert.equal(globals.field34,4);assert.equal(f.world.global6587ec,0);assert.equal(f.world.global6587ed,0);
+  // A second command while the dialog owns the modal guard must not open it again.
+  assert.equal(f.api.dispatch(f.app,null,command,0),1);assert.equal(queued.length,1);assert.equal(f.heap.stackDiagnostics().frames,1);
+  assert.deepEqual(task.next(0),{value:1,done:true});assert.equal(shell.field550,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+test('More Scenes preserves injected synchronous selectors and resumes task-capable selectors once',()=>{
+ for(const taskCapable of[false,true]){
+  const f=fixture(),menu={},queued=[],seen=[];f.world.global658868=menu;f.world.queueNativeApplicationTask=t=>queued.push(t);
+  f.world.setNativeAreaByMenuText409900=(m,id)=>{seen.push([m,id]);return taskCapable?(function*(){yield{kind:'test-dialog'};return 7;})():7;};
+  assert.equal(f.api.dispatch(f.app,null,0x2cea,0),1);assert.deepEqual(seen,[[menu,0x2cea]]);
+  if(taskCapable){assert.equal(f.heap.stackDiagnostics().frames,1);const task=claimNativeTaskContinuation(queued[0]);assert.deepEqual(task.next().value,{kind:'test-dialog'});assert.deepEqual(task.next(0),{value:1,done:true});}
+  else assert.equal(queued.length,0);
+  assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(seen.length,1);
+ }
+});
+test('More Scenes failure unwinds native command storage without inventing dialog return cleanup',()=>{
+ for(const native of[false,true]){
+  const f=fixture(),queued=[],shell={field540:f.target,field518:{exe:true},field550:0},globals={field34:0};
+  Object.assign(f.world,{getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>globals,queueNativeApplicationTask:t=>queued.push(t)});
+  f.api.dispatch(f.app,null,0x2ede,0);const task=claimNativeTaskContinuation(queued[0]);task.next();
+  const error=Object.assign(Error('dialog failure'),native?{nativeCode:7}:{});assert.throws(()=>task.throw(error),e=>e===error);
+  assert.equal(f.heap.stackDiagnostics().frames,native?0:1);assert.equal(shell.field550,1);
+ }
+});
 test('Exit posts close to live Shell HWND, ignores command sender and failed PostMessage result',()=>{const f=fixture(),seen=[];f.world.postMessageA=(...args)=>{seen.push(args);assert.equal(f.heap.stackDiagnostics().frames,1);return 0;};assert.equal(f.api.dispatch(f.app,{sender:true},0x4e23,99),1);assert.deepEqual(seen,[[f.target,16,0,0]]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('Exit resolves PostMessage import after Shell getter and captures target before callback',()=>{const f=fixture(),target={new:true};f.world.postMessageA=()=>assert.fail('old import');f.world.getShlGlobals=()=>{f.world.postMessageA=(h)=>{assert.equal(h,target);f.world.getShlGlobals=()=>assert.fail('extra Shell read');};return{field540:target};};assert.equal(f.api.dispatch(f.app,null,0x4e23,0),1);});
 

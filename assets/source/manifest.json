@@ -3322,8 +3322,8 @@
       "source": "Petz 5.exe splash bitmap/dialog resources and original quote text"
     },
     "application-ui-resources.bin": {
-      "sha256": "70887a10ca2cc19501390eb2fdfd06a84e6e53255ea0ba7bd8d266b89903c01f",
-      "size": 3485792,
+      "sha256": "ac7ef75b704915c19e535577797145faba6315ea26eba1e98b02f8ad92f59ea4",
+      "size": 3486004,
       "source": "Petz 5.exe application RT_MENU/RT_ACCELERATOR/RT_BITMAP data only"
     },
     "cursor-resources.bin": {

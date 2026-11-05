@@ -49,6 +49,30 @@ export function createScratchingCompletionObserver(post,onTerminal){
  };
 }
 
+// Passive writes at original script actionDone (482a29), State1 manager
+// completion (504d40), and goal-copy identity. Forward the existing accessors;
+// never assign an observer-owned native value or replace virtual dispatch.
+export function observeScratchingExecution({pet,post,tick,snapshot}){
+ const events=[],restores=[],s=pet.execution,goal=s.field3d50.field14[0];
+ const selected=()=>s.field4b30===419&&s.field4b1c===post;
+ const record=(kind,value,before)=>{if(events.length<120)events.push({tick:tick(),kind,value,before,after:snapshot()});};
+ function watch(object,key,observe){
+  const own=Object.getOwnPropertyDescriptor(object,key);let owner=object,descriptor;
+  while(owner&&!(descriptor=Object.getOwnPropertyDescriptor(owner,key)))owner=Object.getPrototypeOf(owner);
+  assert.ok(descriptor?.get&&descriptor?.set,`native accessor ${key}`);
+  Object.defineProperty(object,key,{configurable:true,get(){return descriptor.get.call(this);},set(value){
+   const before=observe(value)?snapshot():null;descriptor.set.call(this,value);if(before)record(key,value,before);
+  }});
+  restores.push(()=>{if(own)Object.defineProperty(object,key,own);else delete object[key];});
+ }
+ try{
+  watch(s,'flag3014',value=>value===1&&selected());
+  watch(goal,'field74',value=>value===3&&(selected()||(goal.field4===83&&goal.field14===post)));
+  watch(goal,'field4',()=>selected()||(goal.field4===83&&goal.field14===post));
+ }catch(error){for(const restore of restores.reverse())restore();throw error;}
+ return{events,restore(){for(const restore of restores.reverse())restore();}};
+}
+
 // Explicitly selected Goal83, then ordinary updates: no pose, plan phase, pet
 // personality or random result is assigned. The actual manager owns its copy.
 export async function acceptScratchingPosts({world,heap,pets,toys,frame,context,priority=99,maxAttempts=2,continuation=false}){
@@ -79,9 +103,9 @@ export async function acceptScratchingPosts({world,heap,pets,toys,frame,context,
   const activeGoal=manager.field14[0],ownId=Object.getOwnPropertyDescriptor(activeGoal,'field4');
   if(trace){let receiver=activeGoal,descriptor;while(receiver&&!(descriptor=Object.getOwnPropertyDescriptor(receiver,'field4')))receiver=Object.getPrototypeOf(receiver);assert.ok(descriptor?.get&&descriptor?.set);Object.defineProperty(activeGoal,'field4',{configurable:true,get(){return descriptor.get.call(this);},set(value){const previous=descriptor.get.call(this),before=snapshot();descriptor.set.call(this,value);if(previous!==value)cause('native goal id write',before,snapshot());}});}
   if(trace){let last='';world.dispatchPettingPlanTask=function*(a,p){if(a!==pet)return yield* priorPlan.call(this,a,p);const before=snapshot(),key=JSON.stringify(before);if(key!==last){cause('plan entry',before);last=key;}const result=yield* priorPlan.call(this,a,p),after=snapshot();if(JSON.stringify(after)!==key)cause('plan exit',before,after);return result;};world.dispatchPettingGoalTask=function*(a,id,g){if(a!==pet)return yield* priorGoal.call(this,a,id,g);const before=snapshot();cause('goal entry',before);const result=yield* priorGoal.call(this,a,id,g);cause('goal exit',before,snapshot());return result;};}
-  const observeEffects=process.env.PETZ_POST_EFFECTS==='1';let effectObserver;
+  const observeEffects=process.env.PETZ_POST_EFFECTS==='1';let effectObserver,executionObserver;
   const previous=world.invokeNativeSharpenClawsManagerVirtual,native=createNativePlanSharpenClaws(new Proxy(world,{get(o,k){return k==='invokeNativeSharpenClawsManagerVirtual'?undefined:Reflect.get(o,k);}})),rect=a=>{const s=a.execution;return[s.field140,s.field144,s.field148,s.field14c];};
-  const locomotion=()=>{const s=pet.execution,v=createNativePetLocomotionVirtuals(world),p=v.invoke(pet,s.field0,0x318,{},pet),request={field0:s.field3cc4,field4:s.field3cc8},area=world.global66a820;return{request:[request.field0,request.field4],floor:createNativePetRestoredAdmission(world).floor(area,area.field0,request),point:[p.field0,p.field4],rotation:v.invoke(pet,s.field0,0x374,pet),angles:[s.field3d60,s.field3d64],width:s.field3e04,targetRect:rect(s.field3dd4),reached:v.invoke(pet,s.field0,0x540,s.field3dd4)};};
+  const locomotion=()=>{const s=pet.execution,v=createNativePetLocomotionVirtuals(world),p=v.invoke(pet,s.field0,0x318,{},pet),request={field0:s.field3cc4,field4:s.field3cc8},area=world.global66a820;return{request:[request.field0,request.field4],floor:createNativePetRestoredAdmission(world).floor(area,area.field0,request),point:[p.field0,p.field4],rotation:v.invoke(pet,s.field0,0x374,pet),angles:[s.field3d60,s.field3d64],width:s.field3e04,height:s.field3e08,viewportClass:v.invoke(pet,s.field0,0x53c,pet),requiredViewportClass:s.field3d6c,avoidance:s.flag3dc4,completionGates:{flag3da0:s.flag3da0,field3e20:s.field3e20,flag3d74:s.flag3d74,field4b68:s.field4b68,flag3d75:s.flag3d75},targetRect:rect(s.field3dd4),reached:v.invoke(pet,s.field0,0x540,s.field3dd4)};};
   const terminalObserver=createScratchingCompletionObserver(post,kind=>{terminals.push({tick:ticks,kind});if(!continuation||kind==='action-complete')completed=true;});
   world.invokeNativeSharpenClawsManagerVirtual=(a,m,t,slot,...args)=>{
    if(a!==pet)return native.managerVirtual(a,m,t,slot,...args);
@@ -89,12 +113,12 @@ export async function acceptScratchingPosts({world,heap,pets,toys,frame,context,
    if(slot===0x58&&m.field14[0].field14===post&&interruptions.length<100)interruptions.push({tick:ticks,phase:m.field14[0].field40.field38,pet:rect(pet),post:rect(post)});
    return terminalObserver(slot,m.field14[0],()=>native.managerVirtual(a,m,t,slot,...args));
   };
-  try{if(observeEffects)effectObserver=observeScratchingPostEffects({world,pets,post,tick:()=>ticks});for(;ticks<(continuation?2400:600)&&!completed;ticks++){
+  try{if(process.env.PETZ_POST_EXECUTION==='1')executionObserver=observeScratchingExecution({pet,post,tick:()=>ticks,snapshot:()=>{const s=pet.execution,p=s.field3418,b=p?heap.bytes(p):null,d=b?new DataView(b.buffer,b.byteOffset,b.length):null;return{...snapshot(),goalResult:manager.field14[0].field74,stack:d?{depth:d.getInt32(0x84,true),action:d.getInt32(0x8c,true),cursor:d.getInt32(0x98,true)}:null};}});if(observeEffects)effectObserver=observeScratchingPostEffects({world,pets,post,tick:()=>ticks});for(;ticks<(continuation?2400:600)&&!completed;ticks++){
    await frame();const goal=manager.field14[0];
    effectObserver?.sample();
    assert.equal(post.execution.field3678.field20,0,'scratching approach never registers a rider callback');
    if(goal.field4===83&&goal.field14===post){if(goal.field44===78)phases.add(goal.field40.field38);actions.add(pet.stateMachine.field4);}
-   if(ticks%100===0&&(!continuation||goal.field4===83))progress.push({tick:ticks,goal:goal.field4,plan:goal.field44,phase:goal.field40?.field38,side:goal.field40?.fieldbc,stored:[goal.field40?.fielda0,goal.field40?.fielda4,goal.field40?.fielda8,goal.field40?.fieldac],pet:rect(pet),post:rect(post),state:pet.stateMachine.field4,locomotion:locomotion()});
+   if(ticks%100===0&&(!continuation||goal.field4===83))progress.push({tick:ticks,target:label(goal.field14),goal:goal.field4,plan:goal.field44,phase:goal.field40?.field38,side:goal.field40?.fieldbc,stored:[goal.field40?.fielda0,goal.field40?.fielda4,goal.field40?.fielda8,goal.field40?.fieldac],pet:rect(pet),post:rect(post),state:pet.stateMachine.field4,locomotion:locomotion()});
    const selected=goal.field4===83&&goal.field14===post;
    if(selected!==wasSelected){
     const queue=manager.field14.slice(0,10).map(g=>({id:g.field4,priority:g.field38,target:label(g.field14)}));
@@ -104,8 +128,9 @@ export async function acceptScratchingPosts({world,heap,pets,toys,frame,context,
    }
    if(!completed&&!selected&&!continuation)break;
    if(interruptions.length&&!continuation)break;
-  }}finally{effectObserver?.restore();if(previous===undefined)delete world.invokeNativeSharpenClawsManagerVirtual;else world.invokeNativeSharpenClawsManagerVirtual=previous;if(trace){if(priorCandidates===undefined)delete world.enumerateNativeGoalManagerCandidates;else world.enumerateNativeGoalManagerCandidates=priorCandidates;if(priorSelection===undefined)delete world.invokeNativeGoalSelectionManagerVirtual;else world.invokeNativeGoalSelectionManagerVirtual=priorSelection;world.dispatchPettingPlanTask=priorPlan;world.dispatchPettingGoalTask=priorGoal;if(ownId)Object.defineProperty(activeGoal,'field4',ownId);else delete activeGoal.field4;}}
+  }}finally{executionObserver?.restore();effectObserver?.restore();if(previous===undefined)delete world.invokeNativeSharpenClawsManagerVirtual;else world.invokeNativeSharpenClawsManagerVirtual=previous;if(trace){if(priorCandidates===undefined)delete world.enumerateNativeGoalManagerCandidates;else world.enumerateNativeGoalManagerCandidates=priorCandidates;if(priorSelection===undefined)delete world.invokeNativeGoalSelectionManagerVirtual;else world.invokeNativeGoalSelectionManagerVirtual=priorSelection;world.dispatchPettingPlanTask=priorPlan;world.dispatchPettingGoalTask=priorGoal;if(ownId)Object.defineProperty(activeGoal,'field4',ownId);else delete activeGoal.field4;}}
   context.diagnostic(JSON.stringify({selectedScratching:name,continuation,priority,maxAttempts,attempt,ticks,completed,preempted,firstLoss,nativeReentries,terminals,queueChanges,phases:[...phases],states:[...actions],interruptions,progress}));
+  if(executionObserver)context.diagnostic(JSON.stringify({postExecution:name,events:executionObserver.events}));
   if(trace)context.diagnostic(JSON.stringify({postCausalTrace:name,causes}));
   if(observeEffects)context.diagnostic(JSON.stringify({postEffects:name,attempt,...effectObserver.effects}));
   if(!completed&&!preempted)break;

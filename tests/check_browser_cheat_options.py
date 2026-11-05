@@ -137,7 +137,7 @@ def run(browser,origin,runtime):
 PAIR_FIXTURE='/tests/native-browser-cheat-fixture.js'
 
 
-def run_pair(browser,origin,runtime,grow=False):
+def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=None):
     """Both saved test cats: needs, personality, mini-game, certificate, spay,
     Love and Make pregnant through the panel; Save pets and a fresh page keep
     every value; Speed up and Finish, then the ordinary birth. With grow,
@@ -147,6 +147,14 @@ def run_pair(browser,origin,runtime,grow=False):
     independent (dialog 186, their own files, one GUID each); a kitten admitted
     from the Case keeps it after another Save pets and page."""
     originals={n:fixture_pet_path(n).read_bytes() for n in ('Pouncer','Jeep')}
+    prefix=f'cheat-options-{runtime}-reproductive'+(f'-{evidence_tag}' if evidence_tag else '')
+    def source_hashes():
+        files=list((ROOT/'web').rglob('*.js'))+[Path(__file__),ROOT/'tests/native-browser-cheat-fixture.js']
+        return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(files)}
+    provenance={'before':source_hashes()} if reproductive else None
+    if provenance is not None:
+        (ROOT/f'local/{prefix}-provenance.json').write_text(json.dumps(provenance,indent=2),encoding='utf-8')
+
     context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime};grown_dialogs=[]
     try:
         page,errors,poll,tick=start(context,origin,runtime)
@@ -216,6 +224,84 @@ def run_pair(browser,origin,runtime,grow=False):
         close_game();page.close();page,errors,poll,tick=start(context,origin,runtime)
         ids=enter();cheat=panel();before={n:live(n) for n in ('Pouncer','Jeep')}
         assert before['Jeep']['female'] and not before['Pouncer']['female'] and not before['Jeep']['pregnant'],before
+        if reproductive:
+            evidence=[]
+            def record(stage,**extra):
+                item={'stage':stage,'runtime':runtime,'state':nat('(R,C)=>C.inspectCheats(R)'),**extra}
+                evidence.append(item)
+                (ROOT/f'local/{prefix}-observed.json').write_text(json.dumps(evidence,indent=2),encoding='utf-8')
+                print(json.dumps(item),flush=True)
+                return {p['name']:p for p in item['state']['pets']}
+            def empty(p):
+                assert not p['pregnant'] and p['offspringCount']==p['conceptionTime']==p['pregnancySeed']==0,p
+                assert p['unbornOwners']==[False]*6 and p['children']==0,p
+                if 'deliveryFlag' in p:assert p['deliveryFlag']==0 and p['lifecycle']==0,p
+            def remember():
+                return nat("(R,C,G,{id,key})=>{const{manager:m,heap:h}=R.owners,matches=m.actors.slice(0,m.actorCount).filter(p=>p&&(p.execution.field3694&65535)===id);if(matches.length!==1)throw Error('Expected one native reproductive pet');const a=matches[0],i=a.execution.field4b64;if(`${h.token(a)}:${h.token(i)}:${id}`!==key)throw Error('Reproductive inspector differs from selected UI pet');G.reproductiveOwners=[0x5bb90,0x5bb94,0x5bba0,0x5bba4,0x5bba8,0x5bbac].map(o=>h.readPointer(i,o)).filter(p=>p!==null&&p!==0);return G.reproductiveOwners.map(p=>h.bytes(p).length);}",{'id':live('Jeep')['id'],'key':ids['Jeep']})
+            def retired():
+                return nat("(R,C,G)=>G.reproductiveOwners.map(p=>{try{R.owners.heap.bytes(p);return false;}catch(e){if(!/has not been freed/.test(e.message))throw e;return true;}})")
+            def save(expected):
+                page.get_by_role('button',name='Save pets',exact=True).click()
+                poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 2 pets in this browser\\.$/.test(e.textContent))")
+                # A prior Save status may remain visible. Wait for the actual
+                # native serialized fields, not that stale presentation string.
+                wait("async(R,C,G,wanted)=>{const files=await C.durableCheats(R);return Object.entries(wanted).every(([name,p])=>['female','ancestryFemale','pregnant','offspringCount','conceptionTime','pregnancySeed'].every(k=>files[name+'.pet']?.[k]===p[k]));}",expected)
+                return nat('(R,C)=>C.durableCheats(R)')
+            def verify_fields(live_state,files):
+                for name,p in live_state.items():
+                    saved=files[name+'.pet']
+                    for key in ('female','ancestryFemale','spayed','guid','pregnant','offspringCount','conceptionTime','pregnancySeed','unbornOwners','children'):
+                        assert saved[key]==p[key],(name,key,saved,p)
+            initial=record('reproductive-initial')
+            choose(cheat,'Pet',ids['Jeep']);choose(cheat,'Partner',ids['Pouncer'])
+            assert cheat.get_by_role('button',name='Stop pregnancy',exact=True).is_disabled()
+            act(cheat,'Make pregnant');pregnant=record('reproductive-before-stop')
+            assert pregnant['Jeep']['pregnant'],pregnant
+            owned=remember();assert len(owned)==pregnant['Jeep']['offspringCount']+2,owned
+            act(cheat,'Stop pregnancy');freed=retired();stopped=record('reproductive-stopped',retired=freed)
+            empty(stopped['Jeep']);assert freed and all(freed),freed
+            assert stopped['Jeep']['female']==stopped['Jeep']['ancestryFemale']==1,stopped
+            assert cheat.get_by_role('button',name='Stop pregnancy',exact=True).is_disabled()
+            unsaved=nat('(R,C)=>C.durableCheats(R)');record('reproductive-stop-awaits-save',saved=unsaved)
+            assert unsaved['Jeep.pet']['pregnant'] and unsaved['Jeep.pet']['offspringCount']==pregnant['Jeep']['offspringCount'],unsaved
+            dismiss(cheat);saved=save(stopped);record('reproductive-stop-saved',saved=saved);verify_fields(stopped,saved)
+            # Re-create only the pregnancy required to exercise Swap's native
+            # cleanup route. No delivery, birth, trait or RNG manipulation.
+            cheat=panel();choose(cheat,'Pet',ids['Jeep']);choose(cheat,'Partner',ids['Pouncer'])
+            act(cheat,'Make pregnant');pregnant=record('reproductive-before-swap')
+            assert pregnant['Jeep']['pregnant'],pregnant
+            owned=remember();assert len(owned)==pregnant['Jeep']['offspringCount']+2,owned
+            act(cheat,'Swap sex');freed=retired();swapped=record('reproductive-mother-swapped',retired=freed)
+            empty(swapped['Jeep']);assert freed and all(freed),freed
+            assert swapped['Jeep']['female']==swapped['Jeep']['ancestryFemale']==0,swapped
+            choose(cheat,'Pet',ids['Pouncer']);act(cheat,'Swap sex');changed=record('reproductive-both-swapped')
+            assert changed['Pouncer']['female']==changed['Pouncer']['ancestryFemale']==1,changed
+            for name,p in changed.items():
+                for key in ('guid','spayed','personality','children'):
+                    assert p[key]==initial[name][key],(name,key,p,initial[name])
+            unsaved=nat('(R,C)=>C.durableCheats(R)');record('reproductive-swaps-await-save',saved=unsaved)
+            assert unsaved['Jeep.pet']['female']==1 and unsaved['Jeep.pet']['pregnant'],unsaved
+            assert unsaved['Pouncer.pet']['female']==0,unsaved
+            page.screenshot(path=str(ROOT/f'local/{prefix}.png'));dismiss(cheat)
+            saved=save(changed);record('reproductive-swaps-saved',saved=saved);verify_fields(changed,saved)
+            close_game();page.close();page,errors,poll,tick=start(context,origin,runtime)
+            ids=enter();fresh=record('reproductive-fresh-page')
+            for name,p in fresh.items():
+                empty(p)
+                for key in ('female','ancestryFemale','guid','spayed','personality','children'):
+                    assert p[key]==changed[name][key],(name,key,p,changed[name])
+            reread=nat('(R,C)=>C.durableCheats(R)');record('reproductive-fresh-readback',saved=reread);verify_fields(fresh,reread)
+            close_game();closed=page.evaluate('entryModule.applicationSession.snapshot().application')
+            assert all(v==0 for v in closed['watchers'].values()) and closed['stack']=={'frames':0,'bytes':0},closed
+            assert closed['audio']=={'interfaces':0,'comInitializations':0} and closed['mixers']==0,closed
+            assert closed['graphics']['ownedBitmaps']==closed['graphics']['ownedBytes']==0,closed
+            assert closed['windows']=={'classes':0,'windows':0},closed
+            assert all(closed['messages'][k]==0 for k in ('windows','timers','queued')),closed
+            assert not closed['messages']['faulted'] and not closed['messages']['scheduled'],closed
+            assert closed['display']['windows']==closed['display']['leases']==0 and closed['input']['disposed'],closed
+            for name,data in originals.items():assert fixture_pet_path(name).read_bytes()==data,'Original installation file changed'
+            print(json.dumps({'stage':'cheat-reproductive-accepted','runtime':runtime,'closed':closed}),flush=True)
+            return {'runtime':runtime,'evidence':evidence,'closed':closed}
         choose(cheat,'Pet',ids['Jeep']);choose(cheat,'Partner',ids['Pouncer'])
         choose(cheat,'Need',3);cheat.get_by_label('Need value (0–100)',exact=True).fill('25');act(cheat,'Set need')
         trait=77 if before['Jeep']['personality'][0]!=77 else 78
@@ -332,14 +418,21 @@ def run_pair(browser,origin,runtime,grow=False):
         print(json.dumps({'stage':'cheat-pair-accepted','runtime':runtime}),flush=True);return result
     except Exception:
         try:
-            page.screenshot(path=str(ROOT/f'local/cheat-options-{runtime}-pair-failure.png'));print(json.dumps({'stage':'cheat-pair-failure','state':native(page,'(R,C)=>C.inspectCheats(R)',fixtures=PAIR_FIXTURE),'errors':errors}),flush=True)
+            page.screenshot(path=str(ROOT/f'local/{prefix}-failure.png' if reproductive else ROOT/f'local/cheat-options-{runtime}-pair-failure.png'));print(json.dumps({'stage':'cheat-pair-failure','state':native(page,'(R,C)=>C.inspectCheats(R)',fixtures=PAIR_FIXTURE),'errors':errors}),flush=True)
         except Exception as error:print('Failure diagnostics: '+str(error),flush=True)
         raise
-    finally:context.close()
+    finally:
+        context.close()
+        if provenance is not None:
+            provenance['after']=source_hashes()
+            provenance['changedFiles']=[p for p,h in provenance['before'].items() if provenance['after'].get(p)!=h]
+            (ROOT/f'local/{prefix}-provenance.json').write_text(json.dumps(provenance,indent=2),encoding='utf-8')
+            assert not provenance['changedFiles'],provenance['changedFiles']
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--part',choices=['all','pet','pair','grow'],default='all');args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--part',choices=['all','pet','pair','grow','reproductive'],default='all');parser.add_argument('--evidence-tag');args=parser.parse_args()
+    if args.evidence_tag and (args.part!='reproductive' or not args.evidence_tag.replace('-','').replace('_','').isalnum()):parser.error('--evidence-tag requires reproductive part and an alphanumeric tag')
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
     class Handler(base):
         def log_message(self,*args):pass
@@ -352,7 +445,7 @@ def main():
             browser=p.chromium.launch(channel='msedge',headless=True)
             try:
                 if args.part in ('all','pet'):run(browser,f'http://127.0.0.1:{server.server_port}',args.runtime)
-                if args.part in ('all','pair','grow'):run_pair(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,grow=args.part=='grow')
+                if args.part in ('all','pair','grow','reproductive'):run_pair(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,grow=args.part=='grow',reproductive=args.part=='reproductive',evidence_tag=args.evidence_tag)
             finally:browser.close()
     finally:server.shutdown();server.server_close()
 

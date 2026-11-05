@@ -53,4 +53,17 @@ class NativeShellConstructionEvidenceTests(unittest.TestCase):
             0x47ab4b:('mov','dword ptr [0x668a80], 0')}.items():
             self.assertEqual(code[address],instruction)
 
+
+
+    def test_weather_default_has_only_the_general_options_write_reference(self):
+        self.assertEqual(self.read(0x478ca9,0x478cb0), bytes.fromhex('c685f804000001'))
+        needle=struct.pack('<I',0x63b66c)
+        references=[]
+        for section in self.pe.sections:
+            data=section.get_data();start=0
+            while (at:=data.find(needle,start))>=0:
+                references.append(0x400000+section.VirtualAddress+at);start=at+1
+        self.assertEqual(references,[0x40b8d4])
+        self.assertNotIn(needle,self.read(0x4795c0,0x479b3d))
+
 if __name__ == '__main__': unittest.main()

@@ -366,6 +366,15 @@ function dogCaseFixture({x=20,y=20,angle=76,roll=0}={}){
 test('dog Case selection uses direct ball10, four inset edges and strict60-percent roll before actual GoalToken57',()=>{
  for(const[values,want]of[[{},true],[{x:19},false],[{x:80},false],[{y:19},false],[{y:80},false],[{angle:75},false],[{angle:-76,roll:236},true],[{roll:240},false]]){const f=dogCaseFixture(values),before=f.heap.diagnostics();f.api.execute(f.actor,0,0);assert.deepEqual(f.goals,want?[[57,99,464,0,0]]:[]);assert.equal(f.s.field3dc0,want?62:20);assert.equal(f.box.execution.field43b0.field4,f.box.execution.field43b0);assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);}
 });
+test('Case overlap then dog Case selection reuse the same native stack reference without clearing its target',context=>{
+ const f=dogCaseFixture(),base=f.world.invokeNativePetLocomotionStateVirtual,automatic=f.world.getNativePetLocomotionStackBytes,before=f.heap.diagnostics();let stack,caseReads=0;
+ f.world.getNativePetLocomotionStackBytes=n=>(stack=automatic(n));
+ f.world.invokeNativePetLocomotionStateVirtual=(actor,table,slot,...args)=>{if(slot===0x348)return 1;if(actor===f.box&&slot===0x28)caseReads++;return base(actor,table,slot,...args);};
+ try{f.api.execute(f.actor,0,0);}catch(error){context.diagnostic(JSON.stringify({globalCaseLive:f.world.global66ab54===f.box,localCaseNull:f.heap.readPointer(stack,0x40)===null,caseReads}));throw error;}
+ assert.equal(f.world.global66ab54,f.box);assert.ok(caseReads>=3,'earlier overlap, ordinary Case check and dog Case check all execute');assert.deepEqual(f.goals,[[57,99,464,0,0]]);
+ assert.equal(f.box.execution.field43b0.field4,f.box.execution.field43b0);assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
 test('dog Case goal publication suspends with original token/reference owners, then native failure retires all',()=>{for(const failure of[false,true]){const f=dogCaseFixture(),before=f.heap.diagnostics(),base=f.world.callNativePetManagerVirtual,error={nativeCode:9};f.world.callNativePetManagerVirtual=function*(...args){base(...args);assert.notEqual(f.box.execution.field43b0.field4,f.box.execution.field43b0);yield{kind:'test'};if(failure)throw error;};const task=f.api.executeTask(f.actor,0,0);assert.equal(task.next().done,false);assert.equal(f.heap.stackDiagnostics().frames,1);if(failure)assert.throws(()=>task.next(),e=>e===error);else assert.equal(task.next().done,true);assert.equal(f.box.execution.field43b0.field4,f.box.execution.field43b0);assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);}});
 // 5267c3..5267f4: with the same random follow-up gates, action20 (0x14) and trait8 below 25
 // becomes PickFrom3(0x17, 0x18, 0x18) (490a30: (rand>>2) % 3 picks the first, second or third)

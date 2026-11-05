@@ -2,6 +2,13 @@ import hashlib,os,struct,unittest
 from tests import test_native_breed_startup_values as evidence
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR')
 class PetStateLocomotionEvidence(unittest.TestCase):
+ def test_overlap_avoidance_and_dog_case_read_reuse_one_stack_reference(self):
+  evidence.NativeBreedStartupValuesTests.setUpClass();exe=evidence.NativeBreedStartupValuesTests.exe;dis=evidence.NativeBreedStartupValuesTests.dis
+  # The port excludes the four saved registers: original ESP+44 is raw+34.
+  for lea,call in [(0x5256e6,0x5256eb),(0x5257b8,0x5257c4),(0x526a2d,0x526a32)]:
+   instructions={i.address:(i.mnemonic,i.op_str) for i in dis.disasm(exe.get_data(lea-0x400000,call-lea+5),lea)}
+   self.assertEqual(instructions[lea],('lea','eax, [esp + 0x44]'))
+   self.assertEqual(instructions[call],('call','0x4e0950'))
  def test_avoidance_and_peer_query_share_wide_native_unions(self):
   evidence.NativeBreedStartupValuesTests.setUpClass();exe=evidence.NativeBreedStartupValuesTests.exe;dis=evidence.NativeBreedStartupValuesTests.dis
   code={i.address:(i.mnemonic,i.op_str) for start,size in [(0x525880,58),(0x525a11,160)] for i in dis.disasm(exe.get_data(start-0x400000,size),start)}

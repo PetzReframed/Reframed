@@ -49,7 +49,7 @@ export function createBrowserFontPlatform({surface,payload}={}){
     const xx=x+g.x+col,yy=top+g.y+row;if(!inside(xx,yy))continue;const old=target.read(xx,yy),at=(row*g.width+col)*3,rgb=old.map((v,channel)=>transfer[levelIndex.get(g.mask[at+channel])*65536+fg[channel]*256+v]);target.write(xx,yy,rgb);
    }x+=g.advance;}
   }
-  target.commit();return lines.length*f.height;
+  target.commit();return lines.length*f.height+((flags&4)?Math.trunc((rect.fieldc-rect.field4-f.height)/2):0); //DT_VCENTER return pinned by the Windows GDI oracle; raster path remains the reference.
  }
  const swap=(dc,key,value)=>{const s=state(dc),old=s[key];s[key]=value;return old;};
  const hostServices={createFontIndirectA,createFontA,getTextExtentPoint32A,drawTextA,setTextColor:(dc,v)=>swap(dc,'color',v>>>0),setBkColor:(dc,v)=>swap(dc,'background',v>>>0),getBkMode:dc=>state(dc).mode,setBkMode(dc,v){if(v!==1&&v!==2)fail('TRANSPARENT or OPAQUE background mode');return swap(dc,'mode',v);},setMapMode(dc,v){if(v!==1)fail('MM_TEXT mapping');return swap(dc,'map',v);}};

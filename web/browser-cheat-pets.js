@@ -77,7 +77,38 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   }
   return result;
  }
- function snapshot(){return live().map(x=>x.row);}
+ // Reproductive edits are refused while native owners belong to delivery or a dependent family.
+ // A settled -1 lifecycle is safe for an independent, nonpregnant pet; abortion needs phase 0.
+ function reproductionSafe(x){const {actor,info,row}=x,s=actor.execution;
+  return !row.dependent&&!row.raisingLitter&&[0,-1].includes(s.field4bd0)&&
+   [0,1,2,3].every(i=>nil(info['field'+(0x5bc10+i*16).toString(16)]));
+ }
+ function matingBusy(actor){const s=actor.execution;if(actor.stateMachine?.field4===72||actor.stateMachine?.field8===72)return true;
+  const goals=s.field3d50?.field14;return !!goals&&Array.from({length:10},(_,i)=>goals[i]).some(g=>g?.field4===56||g?.field40?.field4===52);
+ }
+ function reproductiveRows(all){for(const x of all){const safe=reproductionSafe(x)&&!matingBusy(x.actor)&&!all.some(peer=>peer!==x&&matingBusy(peer.actor)&&
+   (peer.actor.execution.field4b2c===x.actor||Array.from({length:10},(_,i)=>peer.actor.execution.field3d50?.field14?.[i]).some(g=>(g?.field4===56||g?.field40?.field4===52)&&[g.field14,g.field24,g.field40?.field14,g.field40?.field24].includes(x.actor))));
+  x.row.canStopPregnancy=safe&&x.row.canFinishPregnancy;
+  x.row.canSwapSex=safe&&!nil(x.info.field5bbb4)&&(!x.row.pregnant||x.row.canStopPregnancy);
+ }return all;}
+ function snapshot(){return reproductiveRows(live()).map(x=>x.row);}
+ function stopPregnancy(x){
+  createNativePetLifecycle(x.actor,world).retirePregnancyOwners();
+  x.info.field5bb8c=0;x.info.field5bb98=0;x.info.flag5bb9c=0;x.actor.execution.flag4bcd=0;
+ }
+ // AssociationMatrix rows (5314c0/530940): retain base pairs and ambiguous
+ // temporary social/family levels 0..2; only courtship levels 3/4 are retired.
+ function clearCourtship(selected,all){
+  const heap=nativeRuntimeMemoryFor(selected.info),identity=heap.bytes(selected.info.field5bbb4,0x1c,16),infos=new Set(all.map(x=>x.info));
+  if(world.global66aa10&&Number.isInteger(world.global66aa04))for(let i=0;i<world.global66aa04;i++){const info=heap.readPointer(world.global66aa10,i*16+12);if(!nil(info))infos.add(info);}
+  for(const info of infos){const matrix=info.field5bb7c;if(nil(matrix))continue;const h=nativeRuntimeMemoryFor(matrix),b=h.bytes(matrix),d=new DataView(b.buffer,b.byteOffset,b.byteLength),rows=h.readPointer(matrix,60);
+   for(let i=0;i<d.getInt32(64,true);i++){const r=h.bytes(rows,i*36,36),v=new DataView(r.buffer,r.byteOffset,36);
+    if(info!==selected.info&&!r.subarray(0,16).every((b,n)=>b===identity[n]))continue;
+    if(r[32]&&v.getInt32(24,true)===2&&[3,4].includes(v.getInt32(28,true)))r[32]=0;
+   }
+  }
+ }
+
  const set=(actor,index,amount)=>{const trait=nativePetzInfoTraits(actor.execution.field4b64.field9b0.field0)[index];traits.traitVirtual(trait,trait.field0,0x10,amount);};
  const whole=(value,min,max,label)=>{if(!Number.isInteger(value)||value<min||value>max)throw Error(`${label} must be a whole number from ${min} to ${max}.`);return value;};
  const keep=' Use Save pets to keep the change.';
@@ -195,7 +226,7 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
  }
  function apply({action,petId,partnerId,value,need,trait,game,wins,played,seconds}={}){
   if(action==='retake-pictures'){const all=live();if(!all.length)throw Error('No pets are out in the game.');return retake(all,all);}
-  const all=live(),selected=all.find(x=>x.row.id===petId);
+  const all=reproductiveRows(live()),selected=all.find(x=>x.row.id===petId);
   if(!selected)throw Error('Choose a pet that is currently out in the game.');
   const {actor,info,row}=selected;
   if(action==='love'||action==='make-pregnant'){const partner=all.find(x=>x.row.id===partnerId);return action==='love'?love(selected,partner):makePregnant(selected,partner);}
@@ -256,6 +287,16 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
    if(!Number.isInteger(value)||value<0||value>100)throw Error('Age / growth must be a whole number from 0 to 100.');
    set(actor,8,value);createNativePetLnzGeometry(actor,world).reload();actor.execution.field3e44=value;
    return `${row.name}'s age / growth is now ${value}.${keep}`;
+  }
+  if(action==='stop-pregnancy'){
+   if(!row.canStopPregnancy)throw Error('Choose a complete pregnancy before delivery, outside a dependent family or active mating.');
+   stopPregnancy(selected);return `${row.name}'s pregnancy has been stopped.${keep}`;
+  }
+  if(action==='swap-sex'){
+   if(!row.canSwapSex)throw Error('Sex cannot be changed during delivery, active mating, or dependent family care.');
+   if(row.pregnant)stopPregnancy(selected);
+   clearCourtship(selected,all);info.flag5bbb0=Number(!row.female);info.field5bbb4.flag31=info.flag5bbb0;
+   return `${row.name} is now ${info.flag5bbb0?'female':'male'}${row.pregnant?'; the pregnancy was stopped':''}.${keep}`;
   }
   if(action==='finish-pregnancy'||action==='speed-up-pregnancy'){
    if(!row.canFinishPregnancy)throw Error('Choose a pregnant pet with a complete unborn litter that is not already being delivered.');

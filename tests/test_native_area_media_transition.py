@@ -17,4 +17,7 @@ class NativeAreaMediaTransitionTests(unittest.TestCase):
   for address,pair in [(0x4ad922,('test','ah, 1')),(0x4ad9a8,('test','ah, 0x41')),(0x4ad9c3,('fld','dword ptr [esi + 0x9cc]')),(0x4ad9c9,('mov','eax, dword ptr [0x668e30]')),(0x4ad9ce,('fstp','dword ptr [eax + 0xb8]'))]:self.assertEqual(ins[address],pair)
   child={i.address:(i.mnemonic,i.op_str) for i in Cs(CS_ARCH_X86,CS_MODE_32).disasm(self.read(0x4ada10,118),0x4ada10)}
   self.assertEqual(child[0x4ada5a],('call','0x48df40'));self.assertEqual(child[0x4ada5f],('mov','eax, dword ptr [esi + 0x6a4]'))
+ def test_cloud_completion_returns_before_renderer_store(self):
+  ins={i.address:(i.mnemonic,i.op_str) for i in Cs(CS_ARCH_X86,CS_MODE_32).disasm(self.read(0x4ad7c0,535),0x4ad7c0)}
+  for a,pair in [(0x4ad81c,('mov','dword ptr [esi + 0x9cc], ebx')),(0x4ad822,('mov','dword ptr [esi + 0x6a4], ecx')),(0x4ad83c,('mov','byte ptr [esi + 0x9c9], bl')),(0x4ad842,('call','0x4ada10')),(0x4ad847,('mov','dword ptr [esi + 0x9c4], ebx')),(0x4ad84d,('mov','dword ptr [esi + 0x9c0], ebx')),(0x4ad855,('ret','')),(0x4ad8bc,('ret','')),(0x4ad8c5,('je','0x4ad9d4'))]:self.assertEqual(ins[a],pair)
 if __name__=='__main__':unittest.main()

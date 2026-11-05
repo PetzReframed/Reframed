@@ -28,3 +28,5 @@ test('unordered x87 fade-out selects requested state and stores binary32 after e
  f.d.setUint8(0x9c8,1);f.d.setUint8(0x9c9,1);f.d.setFloat32(0x9cc,.1,true);f.d.setFloat32(0x9d0,.3,true);
  const value=Math.fround(Math.fround(.3)+Math.fround(Math.fround(.1)-Math.fround(.3)));f.run();assert.equal(f.r.getFloat32(0xb8,true),value);
 });
+
+test('completed cloud request leaves area fade zero but preserves renderer one through idle updates',()=>{for(const mode of[2,4]){const f=fixture();f.d.setInt32(0x9c0,mode,true);f.d.setInt32(0x9c4,3,true);f.d.setFloat32(0x9cc,.75,true);f.d.setUint8(0x9c9,1);f.r.setFloat32(0xb8,1,true);f.run();assert.equal(f.d.getInt32(0x6a4,true),2);assert.equal(f.d.getFloat32(0x9cc,true),0);assert.equal(f.d.getInt32(0x9c4,true),0);assert.equal(f.d.getUint8(0x9c9),0);assert.equal(f.r.getFloat32(0xb8,true),1);if(mode===4){assert.equal(f.d.getInt32(0x9c0,true),0);f.run();assert.equal(f.d.getFloat32(0x9cc,true),0);assert.equal(f.r.getFloat32(0xb8,true),1);}}});

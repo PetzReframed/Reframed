@@ -5,9 +5,7 @@
 // its pixels to the visible canvas it is bound to.
 const NO_DRAW=new Set(['measureText','getImageData','isPointInPath','isPointInStroke','getTransform','getLineDash','getContextAttributes','createLinearGradient','createRadialGradient','createConicGradient','createPattern','createImageData','save','restore','setTransform','resetTransform','translate','rotate','scale','transform','setLineDash','beginPath','closePath','moveTo','lineTo','rect','arc','arcTo','ellipse','bezierCurveTo','quadraticCurveTo','roundRect','clip']);
 import {REMOTE_ATTACH} from './browser-remote-objects.js';
-import {createBrowserFrameMotionCapture,browserFramePhases} from './browser-frame-motion.js';
-import {browserFramePhaseRate} from './browser-game-speed.js';
-import {createBrowserBallzPoseFrames} from './browser-ballz-pose-frames.js';
+import {createBrowserFrameProducer} from './browser-frame-producer.js';
 export const WORKER_CANVAS=Symbol('worker canvas');
 export function createBrowserWorkerCanvases({send,sendPoses=()=>{}}){
  // send(canvas, bitmap, motion, frame, overlays): deliver a snapshot to the page element
@@ -57,80 +55,11 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{}}){
   });
   state.canvas=canvas;return canvas;
  }
- // Worker-side frame presenter: same contract as createBrowserFramePresenter,
- // plus in-between frames. interpolation 'off' installs no capture,
- // 'translation' captures moving actors, 'pose' also renders pets at
- // intermediate poses (PETZ_FRAME_INTERPOLATION).
- //
- // Pose renders run only in idle time. An idle probe records the last moment
- // the worker was idle, so an update's cost is the time from then to its
- // presentation. Pets are rendered at 1/3 and 2/3 only while the 50 ms update
- // interval leaves room for the render cost, estimated from the pets' own
- // native Ballz draws (measured every update, so renders resume as soon as
- // draws get faster); capture of drawing state is switched on for the next
- // update only when that holds.
- function presenter({interpolation='pose',now=()=>performance.now()}={}){
-  const visibles=new Map(),pending=new Set(),overlays=new Map(),UPDATE=50,SAFETY=6;
-  // phases: in-between frames per update for the selected frame rate (none at 20).
-  let scheduled=false,capture=null,poses=null,frame=0,idleAt=now(),phases=browserFramePhases(60);
-  // Options > Game Speed: the update interval is 50 ms divided by the speed.
-  let selected=60,speed=1,update=UPDATE;
-  function idle(){idleAt=now();setTimeout(idle,2);}
-  function plan(busy,backing){
-   const budget=update-busy-SAFETY,cost=poses.drawCost()??20,actors=poses.drawnActors(),renders=phases.length*cost;
-   poses.setCapturing(phases.length>0&&budget>=renders);
-   const offset=capture?.offset(backing);if(!offset||!phases.length||budget<renders)return [];
-   return actors.filter(actor=>poses.continuous(actor)).map(actor=>({actor,current:poses.current(actor)}))
-    .filter(({current})=>current&&current.native&&poses.sameBitmap(current.destination,offset.source))
-    .slice(0,Math.floor(budget/renders))
-    .map(({actor,current})=>({actor,current,dx:offset.dx+current.ox,dy:offset.dy+current.oy,area:{x:current.left+offset.dx+current.ox-24,y:current.top+offset.dy+current.oy-24,width:current.width+48,height:current.height+48}}));
-  }
-  function renderPoses(backing,visible,planned,id,deadline){
-   const pets=[];
-   for(const {actor,current,dx,dy} of planned){
-    const rendered=[];
-    for(const t of phases){
-     if(now()+(poses.drawCost()??20)>deadline)break;
-     const output=poses.render(actor,t);
-     if(output)rendered.push({t,x:output.left+dx,y:output.top+dy,width:output.width,height:output.height,pixels:output.pixels,mask:output.mask});
-    }
-    if(rendered.length===phases.length)pets.push({erase:{x:current.left+dx,y:current.top+dy,width:current.width,height:current.height,under:current.under,native:current.native},poses:rendered});
-   }
-   if(!pets.length)return;
-   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
-   for(const pet of pets)for(const r of [pet.erase,...pet.poses]){x0=Math.min(x0,r.x);y0=Math.min(y0,r.y);x1=Math.max(x1,r.x+r.width);y1=Math.max(y1,r.y+r.height);}
-   const state=backing[WORKER_CANVAS];x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(state.offscreen.width,x1);y1=Math.min(state.offscreen.height,y1);
-   if(x0>=x1||y0>=y1)return;
-   sendPoses(visible,{frame:id,x:x0,y:y0,width:x1-x0,height:y1-y0,base:state.offscreen.getContext('2d').getImageData(x0,y0,x1-x0,y1-y0).data,pets});
-  }
-  function present(){
-   scheduled=false;
-   const busy=now()-idleAt;
-   for(const backing of pending){
-    const visible=visibles.get(backing);if(!visible)continue;
-    const id=++frame,planned=poses?plan(busy,backing):[];
-    const state=backing[WORKER_CANVAS],taken=capture?.take(backing,planned.map(p=>p.area))??null,patch=phases.length?taken:null;
-    const motion=patch&&{patch,base:state.offscreen.getContext('2d').getImageData(patch.x,patch.y,patch.width,patch.height).data};
-    // Overlays drawn with this frame slide as their actor's layer does (none without a patch).
-    const own=overlays.get(backing)??null;if(own){overlays.delete(backing);for(const o of own){const slide=patch&&o.actor?capture.slide(o.actor):null;o.dx=slide?slide.dx:0;o.dy=slide?slide.dy:0;}}
-    void snapshot(state,visible,motion,id,own);
-    if(planned.length){const deadline=now()+(update-busy-SAFETY);setTimeout(()=>renderPoses(backing,visible,planned,id,deadline),0);}
-   }
-   pending.clear();
-  }
-  function invalidate(backing,blit){if(!visibles.has(backing))return;capture?.display(backing,blit);pending.add(backing);if(!scheduled){scheduled=true;queueMicrotask(present);}}
-  return Object.freeze({
-   bind(backing,visible){if(!backing?.[WORKER_CANVAS]||!visible?.[WORKER_CANVAS])throw TypeError('Worker presenter requires worker canvases.');if(visibles.has(backing))throw Error('Frame presenter backing is already bound.');visibles.set(backing,visible);invalidate(backing);},
-   unbind(backing){visibles.delete(backing);pending.delete(backing);},
-   invalidate,
-   motion(surface){if(interpolation==='off')return undefined;capture=createBrowserFrameMotionCapture({surface});capture.setActive(phases.length>0);return capture;},
-   poses(owners){if(interpolation!=='pose')return undefined;poses=createBrowserBallzPoseFrames(owners);poses.setCapturing(false);idle();return poses;},
-   setFrameRate(fps){selected=fps;phases=browserFramePhases(browserFramePhaseRate(selected,speed));capture?.setActive(phases.length>0);if(!phases.length)poses?.setCapturing(false);},
-   setGameSpeed(value){speed=value;update=UPDATE/speed;phases=browserFramePhases(browserFramePhaseRate(selected,speed));capture?.setActive(phases.length>0);if(!phases.length)poses?.setCapturing(false);},
-   pending:()=>pending.size,
-   // A placed element (see browser-frame-presenter.js overlay) goes with the next frame of backing.
-   overlay(backing,record){const own=overlays.get(backing);if(own)own.push(record);else overlays.set(backing,[record]);},
-  });
+ function presenter(options={}){
+  const producer=createBrowserFrameProducer({...options,canvasFor:backing=>backing[WORKER_CANVAS].offscreen,
+   snapshot:(backing,visible,motion,frame,overlays,current)=>createImageBitmap(backing[WORKER_CANVAS].offscreen).then(image=>{if(current())send(visible,image,motion,frame,overlays);else image.close();}),sendPoses});
+  return Object.freeze({...producer,bind(backing,visible){if(!backing?.[WORKER_CANVAS]||!visible?.[WORKER_CANVAS])throw TypeError('Worker presenter requires worker canvases.');producer.bind(backing,visible);}});
  }
+
  return {wrap,presenter};
 }

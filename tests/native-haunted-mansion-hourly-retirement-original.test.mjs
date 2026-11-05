@@ -35,10 +35,12 @@ for(const queued of[false,true])test(`Haunted hourly gift returned to the Case i
   assert.equal(draws,1,'only the hourly selection is supplied; toy property draws use native RNG');
   const gift=scene.room.fieldc78;assert.ok(gift);assert.equal(gift.execution.field0.module.container,'Toyz/Red Boomerang.toy');
   const id=gift.execution.field3694&65535;
+  const noReplacement=()=>{minute=0;const next=world.nextRandom;world.nextRandom=()=>assert.fail('Case return must not permit an extra minute-zero gift draw');try{life.hourly(scene.room);}finally{world.nextRandom=next;}minute=30;};
   minute=30;assert.equal(createNativeCaseHostAdd(world).add(caseActor.execution.field3430,gift,0),1,'Case accepts the hourly toy');
-  if(queued){minute=1;life.hourly(scene.room);assert.equal(scene.room.fieldc78,null,'queued deletion is not repeated by minute-one cleanup');minute=30;}
+  if(queued){noReplacement();minute=1;life.hourly(scene.room);assert.equal(scene.room.fieldc78,null,'queued deletion is not repeated by minute-one cleanup');minute=30;}
   for(let n=0;n<10&&actors().includes(gift);n++)step(`retire${n}`,{x:900,y:100},false);
   assert.ok(!actors().includes(gift),'normal queued retirement destroyed the gift actor');
+  if(!queued)noReplacement();
   minute=1;life.hourly(scene.room);
   assert.equal(scene.room.fieldc78,null,'minute one has no live hourly gift to inspect');
   context.diagnostic(JSON.stringify({gift:'Red Boomerang',id,queued,retired:true,minuteOneSafe:true,missingFirstFill:missing}));

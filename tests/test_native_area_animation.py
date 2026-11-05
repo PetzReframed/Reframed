@@ -8,4 +8,8 @@ class AreaAnimationEvidence(unittest.TestCase):
   self.assertEqual(struct.unpack('<5I',a.exe.get_data(0xad0cc,20)),(0x4acffe,0x4ad06a,0x4ad0c4,0x4ad035,0x4ad060))
   self.assertEqual(a.exe.get_string_at_rva(0x23b65c),b'Day-Night Mode')
   imports={i.address:i.name for d in a.exe.DIRECTORY_ENTRY_IMPORT for i in d.imports};self.assertEqual(imports[0x5a7194],b'GetLocalTime')
+ def test_original_mode_switch_omits_constructor_minute_wrap(self):
+  evidence.NativeBreedStartupValuesTests.setUpClass();a=evidence.NativeBreedStartupValuesTests()
+  self.assertEqual(a.exe.get_data(0x4acf32-0x400000,17).hex(),'83c01483f83c8946207c0683c0c4894620')
+  self.assertEqual(a.exe.get_data(0x4acf9f-0x400000,6).hex(),'83c114894e20')
 if __name__=='__main__':unittest.main()

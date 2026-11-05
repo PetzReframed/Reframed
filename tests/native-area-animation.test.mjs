@@ -15,12 +15,12 @@ test('constructor preserves untouched storage and implements all registry modes 
   assert.ok(f.owner.slice(0,16).every(x=>x===0xa5));assert.ok(f.owner.slice(21,24).every(x=>x===0xa5));assert.equal(f.d.getInt32(32,true),10);assert.equal(f.d.getInt32(24,true),0);assert.equal(f.d.getInt32(28,true),0);
  }
 });
-test('twenty-minute mode toggles only on exact minute and preserves native unwrapped mode-change minute',()=>{
+test('twenty-minute mode toggles only on exact minute and wraps mode-change deadlines',()=>{
  const f=fixture(1,12,50);f.api.construct(f.owner);f.api.update(f.owner);assert.equal(f.owner[20],0);
  f.clock(13,10);f.api.update(f.owner);assert.equal(f.owner[20],1);assert.equal(f.d.getInt32(32,true),30);assert.equal(f.d.getUint16(8,true),13);
  f.api.update(f.owner);assert.equal(f.owner[20],1);
  f.shell.field4fc=0;f.api.update(f.owner);assert.equal(f.owner[20],0);
- f.shell.field4fc=1;f.clock(13,50);f.api.update(f.owner);assert.equal(f.d.getInt32(32,true),70);assert.equal(f.owner[20],0);
+ f.shell.field4fc=1;f.clock(13,50);f.api.update(f.owner);assert.equal(f.d.getInt32(32,true),10);assert.equal(f.owner[20],0);
 });
 test('real-clock changes stamp SYSTEMTIME only on day/night transitions and update captures clock callback',()=>{
  const f=fixture(2,17,0);f.api.construct(f.owner);f.api.update(f.owner);assert.equal(f.d.getUint32(0,true),0xa5a5a5a5);
@@ -28,4 +28,16 @@ test('real-clock changes stamp SYSTEMTIME only on day/night transitions and upda
  f.clock(20,0);f.api.update(f.owner);assert.equal(f.d.getUint16(8,true),18);
  const original=f.world.getLocalTime;let calls=0;f.world.getShlGlobals=()=>{if(++calls===2)f.world.getLocalTime=()=>{throw Error('replacement must not run');};return f.shell;};
  f.clock(6,0);f.api.update(f.owner);assert.equal(f.owner[20],0);assert.equal(f.d.getUint16(8,true),6);assert.notEqual(f.world.getLocalTime,original);
+});
+
+test('switching into Compressed Time at every minute preserves the current phase and toggles at the next twenty-minute deadline',()=>{
+ for(const mode of [0,2,3])for(let minute=0;minute<60;minute++){
+  const f=fixture(mode,12,minute);f.api.construct(f.owner);const before=f.owner[20];
+  f.shell.field4fc=1;f.api.update(f.owner);
+  const deadline=(minute+20)%60,hour=12+Math.floor((minute+20)/60);
+  assert.equal(f.d.getInt32(32,true),deadline,JSON.stringify({mode,minute}));assert.equal(f.owner[20],before);
+  f.clock(deadline===0?hour-1:hour,(deadline+59)%60);f.api.update(f.owner);assert.equal(f.owner[20],before);
+  f.clock(hour,deadline);f.api.update(f.owner);assert.equal(f.owner[20],1-before);assert.equal(f.d.getUint16(8,true),hour);assert.equal(f.d.getUint16(10,true),deadline);
+  assert.equal(f.d.getInt32(32,true),(deadline+20)%60);f.api.update(f.owner);assert.equal(f.owner[20],1-before,'one toggle at the matched minute');
+ }
 });

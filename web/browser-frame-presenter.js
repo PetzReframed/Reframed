@@ -30,10 +30,12 @@
 // then the element's left, top and hidden; a record older (seq) than one
 // already shown for its element is skipped.
 import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from './browser-frame-motion.js';
+import {createBrowserFrameProducer} from './browser-frame-producer.js';
 import {browserFramePhaseRate} from './browser-game-speed.js';
-export function createBrowserFramePresenter(view){
+export function createBrowserFramePresenter(view,{interpolation='pose'}={}){
  if(typeof view?.requestAnimationFrame!=='function'||typeof view.cancelAnimationFrame!=='function')throw TypeError('Frame presenter requires requestAnimationFrame.');
  const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60,frames=0,selected=60,speed=1;
+ let producer=null;const snapshots=new Map(),snapshotRecords=new Map();
  const counts={published:0,presented:0,skipped:0},intervals=[],shownAt=new Map(),marked=new Set(),waiters=[],overlays=[],overlaid=new WeakMap();
  function published(key,unshown){
   if(marked.has(key))return;
@@ -66,7 +68,7 @@ export function createBrowserFramePresenter(view){
    }
    if(t>=1)motions.delete(visible);
   }
-  for(const o of overlays.splice(0))place(o,1);
+  for(const {record} of overlays.splice(0))place(record,1);
   if(shownNew)frames++;
   if(motions.size)schedule();
   for(const fn of waiters.splice(0))fn();
@@ -77,32 +79,69 @@ export function createBrowserFramePresenter(view){
   const context=visible.getContext('2d');context.globalCompositeOperation='copy';context.drawImage(source,0,0);context.globalCompositeOperation='source-over';
  }
  function schedule(){if(!frame)frame=view.requestAnimationFrame(present);}
- function invalidate(backing){
-  if(!visibles.has(backing))return;
-  published(backing,pending.has(backing));pending.add(backing);schedule();
- }
- return Object.freeze({
-  bind(backing,visible){if(visibles.has(backing))throw Error('Frame presenter backing is already bound.');visibles.set(backing,visible);invalidate(backing);},
-  unbind(backing){visibles.delete(backing);pending.delete(backing);if(!pending.size&&!submitted.size&&!motions.size&&frame){view.cancelAnimationFrame(frame);frame=0;}},
-  invalidate,
-  submit(visible,source,motion=null,frame=0,records=null){
-   const prior=submitted.get(visible);published(visible,prior!==undefined);if(prior&&prior!==source)prior.close?.();submitted.set(visible,source);
+ function submit(visible,source,motion,frame,records,countPublication){
+   const prior=submitted.get(visible);if(countPublication)published(visible,prior!==undefined);else if(prior!==undefined)counts.skipped++;if(prior&&prior!==source)prior.close?.();submitted.set(visible,source);
    const arrival=view.performance.now(),last=arrivals.get(visible);arrivals.set(visible,arrival);
    // The frame this one replaces passes its overlays on at their own frame's place (this frame shows
    // that frame's end): styles not yet set and the last record, without its slide.
    const before=motions.get(visible)?.overlays;if(before){const kept=before.filter((o,i)=>o.styles.length||i===before.length-1).map(o=>({...o,dx:0,dy:0}));records=records?kept.concat(records):kept;}
    motions.set(visible,{motion,poses:null,posesShown:null,phase:null,frame,arrival,interval:Math.min(250,Math.max(16,last===undefined?50:arrival-last)),overlays:records});
    schedule();
-  },
+   }
+ function queueDirectRecords(backing,records){for(const record of records)overlays.push({backing,record});}
+ function takeDirectRecords(backing){
+  const records=[];for(let i=overlays.length-1;i>=0;i--)if(overlays[i].backing===backing)records.unshift(overlays.splice(i,1)[0].record);return records;
+ }
+ function retainSnapshotRecords(backing){
+  const records=snapshots.get(backing)?.records;if(!records)return;
+  const previous=snapshotRecords.get(backing)??[];snapshotRecords.set(backing,previous.concat(records.map(o=>({...o,dx:0,dy:0}))));
+ }
+ function takeSnapshotRecords(backing,records=null){
+  const previous=snapshotRecords.get(backing);snapshotRecords.delete(backing);return previous?previous.concat(records??[]):records;
+ }
+ function production(){
+  if(producer)return producer;
+  producer=createBrowserFrameProducer({canvasFor:backing=>backing,interpolation,now:()=>view.performance.now(),publishOnBind:false,
+   snapshot(backing,visible,motion,id,records,current){
+    records=takeSnapshotRecords(backing,records);
+    if(!producer.interpolating()){snapshots.delete(backing);pending.add(backing);if(records)queueDirectRecords(backing,records);schedule();return;}
+    const token={records};snapshots.set(backing,token);
+    return view.createImageBitmap(backing).then(image=>{
+     if(!current()||snapshots.get(backing)!==token){image.close();return;}
+     snapshots.delete(backing);submit(visible,image,motion,id,records,false);
+    }).finally(()=>{if(snapshots.get(backing)===token)snapshots.delete(backing);});
+   },sendPoses:(visible,poses)=>api.submitPoses(visible,poses)});
+  producer.setFrameRate(selected);producer.setGameSpeed(speed);
+  for(const [backing,visible] of visibles)producer.bind(backing,visible);
+  return producer;
+ }
+ function invalidate(backing,blit){
+  if(!visibles.has(backing))return;
+  if(producer?.interpolating()){retainSnapshotRecords(backing);const direct=takeDirectRecords(backing);if(direct.length)snapshotRecords.set(backing,(snapshotRecords.get(backing)??[]).concat(direct));published(backing,pending.has(backing)||snapshots.has(backing));pending.delete(backing);snapshots.set(backing,null);producer.invalidate(backing,blit);return;}
+  retainSnapshotRecords(backing);const carried=takeSnapshotRecords(backing),direct=takeDirectRecords(backing);
+  published(backing,pending.has(backing)||snapshots.has(backing));snapshots.delete(backing);
+  const visible=visibles.get(backing),prior=submitted.get(visible);
+  if(prior!==undefined){counts.skipped++;prior.close?.();submitted.delete(visible);}
+  const records=motions.get(visible)?.overlays;if(records)queueDirectRecords(backing,records);if(carried)queueDirectRecords(backing,carried);queueDirectRecords(backing,direct);motions.delete(visible);
+  pending.add(backing);schedule();
+ }
+ const api=Object.freeze({
+  bind(backing,visible){if(visibles.has(backing))throw Error('Frame presenter backing is already bound.');visibles.set(backing,visible);producer?.bind(backing,visible);invalidate(backing);},
+  unbind(backing){const visible=visibles.get(backing);producer?.unbind(backing);snapshots.delete(backing);snapshotRecords.delete(backing);takeDirectRecords(backing);visibles.delete(backing);pending.delete(backing);if(visible){submitted.get(visible)?.close?.();submitted.delete(visible);motions.delete(visible);arrivals.delete(visible);shownAt.delete(visible);}if(!pending.size&&!submitted.size&&!motions.size&&frame){view.cancelAnimationFrame(frame);frame=0;}},
+  invalidate,
+  motion(surface){return production().motion(surface);},
+  poses(owners){return production().poses(owners);},
+  submit(visible,source,motion=null,frame=0,records=null){submit(visible,source,motion,frame,records,true);},
   submitPoses(visible,poses){const m=motions.get(visible);if(m&&m.frame===poses.frame){m.poses=poses;schedule();}},
-  setFrameRate(value){browserFramePhases(value);selected=value;fps=browserFramePhaseRate(selected,speed);},
+  setFrameRate(value){browserFramePhases(value);selected=value;fps=browserFramePhaseRate(selected,speed);producer?.setFrameRate(value);},
   // Options > Game Speed: updates arrive 2 or 3 times as often, so fewer phases fit between them.
-  setGameSpeed(value){speed=value;fps=browserFramePhaseRate(selected,speed);},
-  pending:()=>pending.size+submitted.size+motions.size,
+  setGameSpeed(value){speed=value;fps=browserFramePhaseRate(selected,speed);producer?.setGameSpeed(value);},
+  pending:()=>pending.size+submitted.size+motions.size+snapshots.size,
   stats:()=>({...counts,intervals:intervals.slice()}),
   frames:()=>frames,
-  unshown:()=>pending.size+submitted.size>0,
+  unshown:()=>pending.size+submitted.size+snapshots.size>0,
   afterPresent(fn){waiters.push(fn);schedule();},
-  overlay(_backing,record){overlays.push(record);schedule();},
+  overlay(backing,record){if(producer?.interpolating()){producer.overlay(backing,record);return;}queueDirectRecords(backing,[record]);schedule();},
  });
+ return api;
 }

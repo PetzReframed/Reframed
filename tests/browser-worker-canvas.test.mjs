@@ -37,3 +37,14 @@ test('other canvas operations still reach the page mirror in order',()=>{
  assert.equal(Object.getPrototypeOf(canvas),Object.prototype);
  assert.deepEqual(calls,[['get','title'],['set','title'],['has','id'],['has','missing'],['keys'],['descriptor','style'],['descriptor','title'],['descriptor','id'],['descriptor','id'],['delete','id']]);
 });
+
+test('worker producer snapshots retain binding ownership across unbind and rebind',async()=>{
+ const original=globalThis.createImageBitmap,snapshots=[],sent=[];
+ globalThis.createImageBitmap=source=>new Promise(resolve=>{const image={source,closed:false,close(){this.closed=true;}};snapshots.push({image,resolve:()=>resolve(image)});});
+ const canvases=createBrowserWorkerCanvases({send:(...args)=>sent.push(args)}),backing=canvases.wrap(remoteMirror().mirror),visible=canvases.wrap(remoteMirror().mirror),presenter=canvases.presenter();
+ try{
+  presenter.setFrameRate(20);presenter.bind(backing,visible);await Promise.resolve();assert.equal(snapshots.length,1);
+  presenter.unbind(backing);presenter.bind(backing,visible);await Promise.resolve();snapshots[0].resolve();await Promise.resolve();assert.equal(snapshots[0].image.closed,true);assert.deepEqual(sent,[]);
+  snapshots[1].resolve();await Promise.resolve();assert.equal(sent.length,1);assert.equal(sent[0][0],visible);assert.equal(sent[0][1],snapshots[1].image);assert.equal(sent[0][2],null);
+ }finally{presenter.unbind(backing);globalThis.createImageBitmap=original;}
+});

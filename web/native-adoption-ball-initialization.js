@@ -71,12 +71,15 @@ export function createNativeAdoptionBallInitialization(world){
  }
  function property(actor,table,index,value){return use('invokeNativeStarterToyVirtual',invoke,actor,table,0x190,index,value);}
  function properties(actor,table,first,_second){
-  const kind=nativeAdoptionBallKind(table),program=moduleRows[table.module?.container];
+  const kind=nativeAdoptionBallKind(table),container=table.module?.container,program=moduleRows[container];
   const rand=()=>{const n=call('nextRandom');if(!Number.isInteger(n)||n<0||n>32767)fail('MSVCRT rand');return n>>2;};
   // Hoop module12a0 captures rand after the four fixed writes, but each call retains the current root before drawing.
   if(kind==='hoop'||kind==='flag'){
    if(!(Number(first)&255))return;const s=actor.execution;
-   for(const[index,value]of(kind==='flag'?[[2,72],[6,1],[7,12],[8,100]]:[[2,40],[6,4],[7,8],[8,100]]))property(actor,s.field0,index,value);
+   // Silver copied Gold's yellow descriptor. Original HOOP_S1 art and the
+   // Gray Dog Food Bowl initializer establish gray10; saved values stay intact.
+   const hoopColor=container==='Toyz/Silver Hoop.toy'?10:4;
+   for(const[index,value]of(kind==='flag'?[[2,72],[6,1],[7,12],[8,100]]:[[2,40],[6,hoopColor],[7,8],[8,100]]))property(actor,s.field0,index,value);
    const next=world.nextRandom;if(typeof next!=='function')fail('nextRandom');
    for(const[index,base,divisor]of(kind==='flag'?[[9,35,11],[10,30,5]]:[[9,40,11],[10,28,5]])){const captured=s.field0,n=next.call(world);if(!Number.isInteger(n)||n<0||n>32767)fail('MSVCRT rand');property(actor,captured,index,(n>>2)%divisor+base);}
    return;

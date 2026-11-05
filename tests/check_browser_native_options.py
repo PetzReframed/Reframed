@@ -16,7 +16,7 @@ browser has no rundll32.exe to open the Display Properties screen saver tab.
 With Startup in Desktop Mode then stored as 1 (the dialog keeps that box
 disabled: Desktop mode is not available in the browser port), a second page in
 the same browser context must still start in the normal scene, with the saved options
-(Weather Effects excepted: the original never reads its stored value back)
+(including Weather Effects through the original-bug startup correction)
 and show them in the dialog; there Help and Reset are pressed and the title-bar
 Close button (WM_CLOSE, so IDCANCEL) ends the dialog without storing.
 The page runs in its default worker runtime; --runtime main pins the
@@ -172,8 +172,8 @@ def run(browser, origin, runtime):
         # A new page in the same context starts with the saved options and shows them.
         page, errors, poll, tick = start(context, origin, runtime)
         reloaded = native(page, OPTIONS); out['reloaded'] = reloaded
-        # The original writes Weather Enabled but never reads it back: the ShlGlobals constructor sets +4f8 to 1.
-        assert reloaded['bytes'] == {**after['bytes'], '4f8': 1, '3f3': 1} and reloaded['mode'] == 3 and out['stored']['WEATHER ENABLED'] == [0], out
+        # Original-bug correction restores the saved Weather Enabled byte at active startup.
+        assert reloaded['bytes'] == {**after['bytes'], '4f8': 0, '3f3': 1} and reloaded['mode'] == 3 and out['stored']['WEATHER ENABLED'] == [0], out
         out['startArea'] = native(page, AREA)
         assert out['startArea'] == 'Adoption Center', out
         open_general(page)

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createNativePetIdentityInfo} from '../web/native-pet-identity-info.js';
 import assert from 'node:assert/strict';
 import {createNativeActorStorage} from '../web/native-actor-storage.js';
 import {createBrowserCheatPets} from '../web/browser-cheat-pets.js';
@@ -56,4 +57,41 @@ test('grow up writes growth through the native setter, leaves geometry to the ne
  assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:12}),/Jeep's family next comes out/,'without the game\'s pet storage the family comes out later');assert.equal(f.values[8].field4,12);
  assert.throws(()=>f.api.apply({action:'grow-up',petId:f.id(),value:30}),/later age stage/);
  f.info.flag5bbb2=0;assert.deepEqual(f.api.snapshot()[0].growUp.map(t=>t.value),[30]);assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:30}),/now an adult \(growth 30\)/);assert.equal(f.values[8].field4,30);
+});
+
+
+test('swap sex changes both current identity bytes, preserves spay and historical ancestry, and allows settled phase -1',()=>{
+ const f=fixture(),own=createNativePetIdentityInfo(f.world).constructAncestry(f.alloc(52),0,1);own.field0={flag31:1};own.field4={flag31:0};f.info.field5bbb4=own;f.info.flag5bbb0=0;f.info.flag5bbb1=1;f.actor.execution.field4bd0=-1;
+ assert.equal(f.api.snapshot()[0].canSwapSex,true);assert.match(f.api.apply({action:'swap-sex',petId:f.id()}),/Save pets/);
+ assert.deepEqual([f.info.flag5bbb0,own.flag31,f.info.flag5bbb1,own.field0.flag31,own.field4.flag31],[1,1,1,1,0]);
+ f.api.apply({action:'swap-sex',petId:f.id()});assert.deepEqual([f.info.flag5bbb0,own.flag31],[0,0]);
+});
+test('reproductive cheats refuse dependent, raising, delivery and incomplete pregnancy without writes',()=>{
+ for(const change of[f=>f.info.flag5bbb2=1,f=>f.actor.execution.field4900=3001,f=>f.actor.execution.field4bd0=1,f=>f.info.field5bc10=f.alloc(4),f=>f.info.field5bb90=f.alloc(4)]){
+  const f=fixture();f.info.field5bbb4={flag31:0};change(f);const before=f.heap.bytes(f.info).slice();assert.equal(f.api.snapshot()[0].canSwapSex,false);assert.equal(f.api.snapshot()[0].canStopPregnancy,false);
+  for(const action of['swap-sex','stop-pregnancy'])assert.throws(()=>f.api.apply({action,petId:f.id()}));assert.deepEqual(Uint8Array.from(f.heap.bytes(f.info)),Uint8Array.from(before));
+ }
+});
+
+test('reproductive edits refuse current/requested mating and every queued mate without altering goals',()=>{
+ for(const change of[f=>f.actor.stateMachine={field4:72,field8:0},f=>f.actor.stateMachine={field4:0,field8:72},f=>f.actor.execution.field3d50={field14:Array.from({length:10},(_,i)=>({field4:i===9?56:0}))},f=>f.actor.execution.field3d50={field14:[{field4:0,field40:{field4:52}}]}]){
+  const f=fixture();f.info.field5bbb4={flag31:0};change(f);assert.equal(f.api.snapshot()[0].canSwapSex,false);assert.throws(()=>f.api.apply({action:'swap-sex',petId:f.id()}),/active mating/);
+ }
+});
+test('swap clears only definite courtship stages in own and live/Case reciprocal rows, retaining all base and early social pairs',()=>{for(const inCase of[true,false]){
+ const f=fixture(),own=createNativePetIdentityInfo(f.world).constructAncestry(f.alloc(52),0,1);f.info.field5bbb4=own;f.heap.bytes(own,28,16).fill(7);
+ const other=prepareNativePetzInfoStorage(f.heap,f.alloc(0x5bc88)),registry=f.alloc(16);f.heap.writePointer(registry,12,other);f.world.global66aa10=registry;f.world.global66aa04=1;
+ if(!inCase){other.field9b0.field0=f.info.field9b0.field0;const peer=f.alloc(0x4b68);peer.execution={...f.actor.execution,field3694:3001,field4b64:other};f.manager.actors.push(peer);f.manager.actorCount++;f.descriptors.push({field0:3001,field2:new TextEncoder().encode('Peer\0')});f.world.global66aa04=0;}
+ function rows(info,reciprocal){const matrix=f.alloc(72),raw=f.alloc(6*36);info.field5bb7c=matrix;f.heap.writePointer(matrix,60,raw);new DataView(matrix.buffer,matrix.byteOffset,72).setInt32(64,6,true);for(let i=0;i<6;i++){const r=f.heap.bytes(raw,i*36,36),d=new DataView(r.buffer,r.byteOffset,36);r.subarray(0,16).fill(reciprocal&&i===5?9:7);d.setInt32(16,1,true);d.setInt32(20,82,true);d.setInt32(24,2,true);d.setInt32(28,i===5?4:i,true);r[32]=1;}return raw;}
+ const a=rows(f.info,false),b=rows(other,true),before=[Uint8Array.from(a),Uint8Array.from(b)];f.api.apply({action:'swap-sex',petId:f.id()});
+ assert.deepEqual(Array.from({length:6},(_,i)=>a[i*36+32]),[1,1,1,0,0,0]);assert.deepEqual(Array.from({length:6},(_,i)=>b[i*36+32]),[1,1,1,0,0,1]);
+ for(const [raw,copy]of[[a,before[0]],[b,before[1]]]){const actual=Uint8Array.from(raw);for(let i=0;i<6;i++)actual[i*36+32]=copy[i*36+32];assert.deepEqual(actual,copy);}
+}});
+
+test('idle selected pet refuses a peer-only queued Plan52 targeting it',()=>{
+ const f=fixture();f.info.field5bbb4={flag31:0};const other=prepareNativePetzInfoStorage(f.heap,f.alloc(0x5bc88));other.field9b0.field0=f.info.field9b0.field0;
+ const peer=f.alloc(0x4b68);peer.execution={...f.actor.execution,field3694:3001,field4b64:other,field3d50:{field14:[{field4:0,field40:{field4:52,field24:f.actor}}]}};
+ f.manager.actors.push(peer);f.manager.actorCount++;f.descriptors.push({field0:3001,field2:new TextEncoder().encode('Peer\0')});
+ const row=f.api.snapshot().find(r=>r.name==='Pouncer');assert.equal(row.canSwapSex,false);assert.throws(()=>f.api.apply({action:'swap-sex',petId:row.id}),/active mating/);assert.equal(other.field5bb90,null);assert.equal(f.info.flag5bbb0,0);
+ peer.execution.field3d50.field14[0].field40.field24=null;assert.equal(f.api.snapshot().find(r=>r.name==='Pouncer').canSwapSex,true);
 });

@@ -1,4 +1,5 @@
 import {runNativeTask,runNativeSynchronousTask,isNativeTaskContinuation,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
+import {createNativeLoadStringA} from './native-load-string.js';
 import {createNativeDeviceControl} from './native-device-control.js';
 import {createNativeApplicationSceneWindow} from './native-application-scene-window.js';
 import {createNativePetRegistryRefresh} from './native-pet-registry-refresh.js';
@@ -37,6 +38,8 @@ export function createNativeApplicationInitialization(world){
  const fail=n=>{throw Error(`Native application initialization requires ${n}.`);},nil=x=>x===null||x===0;
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;},shell=()=>call('getShlGlobals'),options=()=>call('getNativeApplicationGlobals'),screensaver=()=>call('getNativeShellGlobalStorage').global668a84;
  const invoke=(address,...args)=>call(`nativeApplicationInitialize${address.toString(16)}`,...args),use=(address,f,...args)=>world[`nativeApplicationInitialize${address.toString(16)}`]===undefined?f(...args):invoke(address,...args);
+ // GetPetzString441950 reads the current Shell module, preserving address overrides.
+ const loadPetzString=(id,out,size)=>use(0x441950,(id,out,size)=>world.loadNativeShellString441950===undefined?createNativeLoadStringA(world).loadStringA(shell().field518,id,out,size):call('loadNativeShellString441950',shell().field518,id,out,size),id,out,size);
  const global=n=>{if(world[n]===undefined)fail(n);return world[n];},ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
  //402af1..402b43: selected final readiness phase, with the original captured
  // ShowWindow import passed by the enclosing initialization continuation.
@@ -77,8 +80,8 @@ export function createNativeApplicationInitialization(world){
    if(!use(0x4429c0,()=>createNativeApplicationCodecCheck(world).check()))return false;if(shell().flag3f3&&mode===0&&NATIVE_DESKTOP_SCENE_ENTERABLE)mode=2; //port safeguard: see NATIVE_DESKTOP_SCENE_ENTERABLE
    app.field40=call('loadAcceleratorsA',module,125);use(0x405ff0,a=>createNativeApplicationMainWindow(world).initialize(a),app);
    const subMenu=world.getSubMenu;if(typeof subMenu!=='function')fail('getSubMenu');const sub=n=>{const r=subMenu.call(world,shell().field538,n);if(r?.then)fail('synchronous getSubMenu');return r;};app.field30=sub(0);app.field34=sub(1);app.field38=sub(2);
-   if(shell().field278!==2){invoke(0x441950,0x1c01,at(0x3c,50),50);call('sprintf',at(8,52),at(0x3c,50),ansi(shell().field278===1?'Dogz':'Catz'));call('modifyMenuA',app.field38,0x4e46,0,0x4e46,at(8,52));}
-   if(use(0x43e220,()=>createNativeApplicationUpdate(world).acquireDisplay())){invoke(0x441950,0x20b8,at(0x274,512),512);call('messageBoxA',shell().field544,at(0x274,512),null,48);return false;}
+   if(shell().field278!==2){loadPetzString(0x1c01,at(0x3c,50),50);call('sprintf',at(8,52),at(0x3c,50),ansi(shell().field278===1?'Dogz':'Catz'));call('modifyMenuA',app.field38,0x4e46,0,0x4e46,at(8,52));}
+   if(use(0x43e220,()=>createNativeApplicationUpdate(world).acquireDisplay())){loadPetzString(0x20b8,at(0x274,512),512);call('messageBoxA',shell().field544,at(0x274,512),null,48);return false;}
    use(0x4f1e90,()=>createNativeApplicationGraphicsInitialization(world).initialize());temporary=allocate(4);constructing=true;const controller=nil(temporary)?null:use(0x4f1fe0,p=>createNativeWorldControllerConstruction(world).construct(p),temporary);constructing=false;app.field1c=controller;use(0x4f21e0,p=>createNativeApplicationWorldInitialization(world).initialize(p),controller);
    use(0x43e3a0,()=>createNativeApplicationUpdate(world).releaseDisplay());use(0x41bbe0,()=>createNativeDirectoryWatchers(world,heap).initialize());if(!nil(shell().field2cc))use(0x52e520,(owner,name)=>createNativeDeviceControl(world).initialize(owner,name),shell().field2cc,0);use(0x47aca0,()=>createNativeShellProgress(world).finish(),shell());if(!screensaver().field10)use(0x416980,()=>createNativeApplicationSplashDialog(world).destroy());
    if(shell().field274===3){invoke(0x4b2190,0);use(0x43e220,()=>createNativeApplicationUpdate(world).acquireDisplay());invoke(0x48df00,global('global668e30'),3);use(0x43e3a0,()=>createNativeApplicationUpdate(world).releaseDisplay());}

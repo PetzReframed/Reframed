@@ -22,3 +22,19 @@ test('extracted launch block uses caller automatic cell and captures its day bef
  f.world.loadNativeAdoptedPets4d93d0=()=>{assert.equal(f.shell.flag364,1);assert.equal(f.heap.stackDiagnostics().frames,frames);f.events.push('pets');};
  f.api.loadAdoptedPetsForLaunch(f.shell,raw);assert.equal(calls,2);assert.equal(reads,1);assert.deepEqual(f.events,[['read','Time Last Launched',3,0],'pets',['write','Time Last Launched',4,3]]);assert.equal(f.heap.stackDiagnostics().frames,frames);f.heap.releaseStackStorage(raw);
 });
+
+import {createNativeOptionWriting} from '../web/native-option-writing.js';
+test('Weather Enabled restores valid saved bytes through native option storage and preserves the constructor default otherwise',()=>{
+ for(const [mode,saved,expected] of [[1,null,1],[1,0,0],[1,1,1],[1,2,1],[1,255,1],[0,0,1]]){
+  const f=fixture(mode),records=new Map(),platform=createBrowserOptionPlatform({namespace:'weather-startup',storage:{getItem:k=>records.get(k)??null,setItem:(k,v)=>records.set(k,v)}});
+  Object.assign(f.world,platform.hostServices);delete f.world.readNativeShellOption477e40;delete f.world.writeNativeShellOption477ab0;
+  f.world.global6658d0=createNativeOptionStorage(f.world).initialize(f.heap.registerStaticStorage(new Uint8Array(0x3000)));
+  f.shell.flag4f8=1; // Original constructor478ca9; fixture projects storage only.
+  if(saved!==null)createNativeOptionWriting(f.world).write(f.world.global6658d0,'Weather Enabled',Uint8Array.of(saved),1,3);
+  f.api.initialize(f.shell);
+  assert.equal(f.shell.flag4f8,expected,JSON.stringify({mode,saved}));
+  const stored=Uint8Array.of(99),found=createNativeOptionStorage(f.world).read(f.world.global6658d0,'Weather Enabled',stored,1,3,1);
+  assert.equal(found,saved!==null);assert.equal(stored[0],saved===null?99:saved,'startup must not rewrite saved value');
+  assert.equal(platform.diagnostics().openKeys,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});

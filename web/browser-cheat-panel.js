@@ -36,6 +36,7 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  const flags=line(petSection);
  act(flags,'Spay / neuter','spay',()=>applyPet('spay'),has(row=>!row.spayed&&!row.pregnant));
  act(flags,'Reverse spay / neuter (cheat)','unspay',()=>applyPet('unspay'),has(row=>row.spayed));
+ act(flags,'Swap sex','swap-sex',()=>applyPet('swap-sex'),has(row=>row.canSwapSex));
  act(flags,'Award certificate','award-certificate',()=>applyPet('award-certificate'),has(row=>!row.certificate));
  act(flags,'Remove certificate','revoke-certificate',()=>applyPet('revoke-certificate'),has(row=>row.certificate));
  // CreateHeadShot (4d3620) for pets out in the game; the new pictures are saved.
@@ -46,6 +47,8 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  act(gameLine,'Set results','set-mini-game',()=>applyPet('set-mini-game',{game:Number(game.value),wins:Number(wins.value),played:Number(played.value)}),()=>has(row=>row.miniGames?.length)()&&valid(wins,9999)&&valid(played,9999)&&Number(wins.value)<=Number(played.value));
  const pregnancy=section('Pregnancy'),pregnancyDetails=add(pregnancy,node('p')),pregnancyLine=line(pregnancy);
  act(pregnancyLine,'Finish current pregnancy','finish-pregnancy',()=>applyPet('finish-pregnancy'),has(row=>row.canFinishPregnancy));
+ act(pregnancyLine,'Stop pregnancy','stop-pregnancy',()=>applyPet('stop-pregnancy'),has(row=>row.canStopPregnancy));
+ pregnancy.appendChild(node('p','Stop pregnancy removes the unborn litter. Swapping a pregnant pet to male also stops the pregnancy.'));
  const step=combo(pregnancyLine,'Advance by',has(row=>row.canFinishPregnancy));options(step,STEPS);
  act(pregnancyLine,'Speed up pregnancy','speed-up-pregnancy',()=>applyPet('speed-up-pregnancy',{seconds:Number(step.value)}),()=>has(row=>row.canFinishPregnancy&&row.pregnancy&&row.pregnancy.elapsedSeconds+Number(step.value)<row.pregnancy.dueSeconds)());
  const pair=section('Pair (Love / Pregnant)');pair.appendChild(node('p','Two adult pets of the same species, a female and a male. Make pregnant runs the game’s own conception and saves the mother.'));
