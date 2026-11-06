@@ -91,3 +91,16 @@ test('the running course answers a dropped toy\'s +1bc and +1a4 with the AlpoSpr
  const before=f.heap.stackDiagnostics(),response=api.invoke(game,s.field0,0x1a4,dropped);assert.ok([0,1,2].includes(response),response);assert.deepEqual(f.heap.stackDiagnostics(),before);
  f.cleanup();
 });
+
+test('retiring the course preserves a held Gold Hoop in its existing scene owner',{skip:!process.env.PETZ_GAME_DIR},()=>{
+ const f=createOriginalObstacleCourseFixture(9),game=awake(f);f.pressButton(game,HOOP);
+ const toy=game.execution.field4288.execution.field3c6c,holder={};toy.execution.field3c38=holder;
+ // Cursor-held toys remain Area-owned; pet-held toys belong to the pet Host.
+ // Neither owner may be detached while the course leaves the held toy alive.
+ const before=f.toyCalls.length;f.controllerApi.stop(f.controller);
+ try{
+  assert.equal(f.controller.field4,null);assert.equal(toy.execution.field3c38,holder);
+  assert.ok(f.heap.bytes(toy).length>0,'held toy must remain live');
+  assert.deepEqual(f.toyCalls.slice(before),[],'course retirement must not remove or delete a held toy');
+ }finally{f.cleanup();} // The fixture's catch-all toy free alone used to hide this orphan.
+});

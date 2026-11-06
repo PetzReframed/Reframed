@@ -1,3 +1,5 @@
+import {nativePersistentRetirement,markNativePersistentRetirement,clearNativePersistentRetirement} from './native-persistent-retirement.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {isNativePaintFilmTable} from './native-paint-module.js';
 import {forgetNativeHauntedHourlyToy} from './native-haunted-mansion-hourly-reference.js';
 import {isNativeGoldfishFilmTable} from './native-goldfish.js';
@@ -93,6 +95,7 @@ export function createNativeAlpoDestruction(world){
    stage=5;steps[6]();stage=4;steps[5]();steps[4]();steps[3]();
    stage=1;steps[2]();stage=0;steps[1]();stage=-1;steps[0]();
   }catch(error){if(Number.isInteger(error?.nativeCode))while(stage>=0){const current=stage--;steps[current]();}throw error;}
+  finally{clearNativePersistentRetirement(actor);}
  }
  function unwindSteps(steps){let i=0;try{for(;i<steps.length;i++)steps[i]();}catch(error){if(Number.isInteger(error?.nativeCode))for(i++;i<steps.length;i++)steps[i]();throw error;}}
  function destroyHost(actor,host,explicitHead=null){
@@ -102,14 +105,17 @@ export function createNativeAlpoDestruction(world){
   head.field0={address:0x5b6920};
   const rows=raw=>nativeRuntimeMemoryFor(raw)?.pointerWords(raw)??raw;
   try{if(host.flag8){
-   const shell=call('getShlGlobals'),persist=(shell.flag2d||host.flag10a)?1:0,table=host.field0;
+   const shell=call('getShlGlobals'),retaining=host.flag10a||nativePersistentRetirement(actor),persist=(shell.flag2d||retaining)?1:0,table=host.field0;
    if(table?.address===0x5b6930){if(world.saveNativeAlpoHost4c18d0!==undefined)call('saveNativeAlpoHost4c18d0',host,persist);else createNativeHostObjectSaving(world).save(host,persist);}
    else call('invokeNativeAlpoDestructionVirtual',host,table,0x10,persist);
    if(call('getShlGlobals').flag2d){
     for(let i=0;i<host.field114;i++){const captured=rows(host.field110),child=captured[i];if(!nil(child)){const receiver=child.execution??child;if(world.invokeNativeAlpoDestructionVirtual===undefined){try{createNativeActorDeletion(world).invoke(child,receiver.field0,0,1);}catch(error){const bytes=host.field32a??host.field9,name=bytes instanceof Uint8Array?String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)<0?bytes.length:bytes.indexOf(0))):'unknown';error.stack+=`\nNative deleting Host owner: ${name}, child index ${i}`;throw error;}}else call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0,1);captured[i]=null;}}
    }else{
-    if(!host.flag10a){const bytes=host.field9;let name='',i=0;for(;i<bytes.length&&bytes[i]!==0;i++)name+=String.fromCharCode(bytes[i]);if(i===bytes.length)throw new Error('Native Alpo destruction requires terminated Host name.');const key=`Host ${name}'s OnceOnly`;if(world.removeNativeAlpoHostOption477fd0!==undefined)call('removeNativeAlpoHostOption477fd0',key);else createNativeCaseOptions(world).removeOption(world.global6658d0,key);}
-    for(let i=0;i<host.field114;i++){const child=rows(host.field110)[i];if(!nil(child)){const receiver=child.execution??child;if(world.invokeNativeAlpoDestructionVirtual===undefined)createNativeActorRemoval(world).invoke(child,receiver.field0,0x6c,1);else call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x6c,1);}}
+    if(!retaining){const bytes=host.field9;let name='',i=0;for(;i<bytes.length&&bytes[i]!==0;i++)name+=String.fromCharCode(bytes[i]);if(i===bytes.length)throw new Error('Native Alpo destruction requires terminated Host name.');const key=`Host ${name}'s OnceOnly`;if(world.removeNativeAlpoHostOption477fd0!==undefined)call('removeNativeAlpoHostOption477fd0',key);else createNativeCaseOptions(world).removeOption(world.global6658d0,key);}
+    for(let i=0;i<host.field114;i++){const child=rows(host.field110)[i];if(!nil(child)){const receiver=child.execution??child;
+     // Only saved, live toys inherit persistence; transient treats and pets do not.
+     if(retaining&&receiver.flag366a&&!receiver.flag1c8&&!(receiver.field39a8&0x200)&&createNativeGoalTargetTypes(world).invoke(child,receiver.field0,0x20))markNativePersistentRetirement(child);
+     if(world.invokeNativeAlpoDestructionVirtual===undefined)createNativeActorRemoval(world).invoke(child,receiver.field0,0x6c,1);else call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x6c,1);}}
    }
   }}catch(error){if(Number.isInteger(error?.nativeCode))freeField(host,'field110');throw error;}
   freeField(host,'field110');

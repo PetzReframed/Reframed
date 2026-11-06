@@ -46,8 +46,10 @@ export function createNativeToyNightLight(world,virtual){
  const night=()=>low(world.global66a820.flag220); //g_Oberon +10 (the current Area) +220
  const setPhysical=(actor,value)=>{bytes(actor).setUint8(0x3669,Number(value)&255);}; //+174 AlpoSprite::SetPhysical 420670
  // __RTDynamicCast(Host -> Area) of the toy's Host (+3b64), then Area +b0(13).
+ // Original Update/Drop dereference a failed cast. A contained or unowned
+ // light has no wall outlet; keep ordinary updating and the physical drop path.
  function outlet(actor){const host=actor.execution.field3b64,area=nil(host)?null:castNativeStartupArea(host,world);
-  if(nil(area))throw Error('Native night light reads through a null Area (the original casts the toy Host +3b64 to Area and calls through the result).');
+  if(nil(area))return null;
   return createNativeAreaPermissions(world).invoke(area,area.field0,0xb0,OUTLET);}
  const rects=(region,body)=>{if((region.field4|0)<=0)return false;const h=nativeRuntimeMemoryFor(region.field0);for(let i=0;i<(region.field4|0);i++){const b=h.bytes(region.field0,i*16,16),d=new DataView(b.buffer,b.byteOffset,16);if(body([0,4,8,12].map(o=>d.getInt32(o,true))))return true;}return false;};
  // The lit group (100016e9.. / 10001933..): "...onBright" at night, "...on" otherwise, unless the strip is there already.
@@ -62,7 +64,7 @@ export function createNativeToyNightLight(world,virtual){
  // group; last Sprite_Cloc::RunUpdate.
  function runUpdate(actor,base,child){const s=actor.execution,data=bytes(actor),film=s.field3c24;
   if(data.getUint8(0x3c94)){data.setUint8(0x3c94,0);playback().reset(film,0);push(film,groups(actor).off);}
-  const inside=frame(actor,12,(h,raw,views)=>{const region=outlet(actor),p=views.record(4,8);v(actor,0x34,p);const x=p.field0|0,y=p.field4|0;
+  const inside=frame(actor,12,(h,raw,views)=>{const region=outlet(actor);if(nil(region))return false;const p=views.record(4,8);v(actor,0x34,p);const x=p.field0|0,y=p.field4|0;
    if(!nil(region.field2c))return low(call('invokeNativeNightLightRegionTest',region.field2c,0x4,region.field30,p));
    if(x<region.field1c||x>=region.field24||y<region.field20||y>=region.field28)return false;
    return rects(region,([l,t,r,b])=>x>=l&&x<r&&y>=t&&y<b);}); //10001db0
@@ -95,10 +97,12 @@ export function createNativeToyNightLight(world,virtual){
    try{const own=()=>box(v(actor,0x28));
     let mounted=!list.some(o=>{if(o===actor||o===cursor)return false;if(!low(createNativeGoalTargetTypes(world).invoke(o,o.execution.field0,0x214)))return false;const a=own(),b=drawRect(o);return b[0]<a[2]&&b[1]<a[3]&&b[2]>a[0]&&b[3]>a[1];});
     if(mounted)mounted=bytes(actor).getFloat64(0x3bd0,true)<=SLOW;
-    if(mounted){const region=outlet(actor),rect=v(actor,0x28),r=box(rect);
-     if(!nil(region.field2c))mounted=low(call('invokeNativeNightLightRegionTest',region.field2c,0,region.field30,rect));
-     else if(!within([region.field1c|0,region.field20|0,region.field24|0,region.field28|0],r))mounted=false;
-     else{const need=area(r);let sum=0;mounted=rects(region,q=>{sum=(sum+area(intersect(r,q)))|0;return sum>=need;});}}
+    if(mounted){const region=outlet(actor);
+     if(nil(region))mounted=false;
+     else{const rect=v(actor,0x28),r=box(rect);
+      if(!nil(region.field2c))mounted=low(call('invokeNativeNightLightRegionTest',region.field2c,0,region.field30,rect));
+      else if(!within([region.field1c|0,region.field20|0,region.field24|0,region.field28|0],r))mounted=false;
+      else{const need=area(r);let sum=0;mounted=rects(region,q=>{sum=(sum+area(intersect(r,q)))|0;return sum>=need;});}}}
     const film=s.field3c24;
     if(mounted){mount(actor);createNativeToyPickup(world,virtual).release(actor,'MountedA','HangingA');lit(actor);}
     else{setPhysical(actor,1);s.field3b6c=0;createNativeToyPickup(world,virtual).release(actor,first,second);playback().reset(film,0);push(film,groups(actor).off);}

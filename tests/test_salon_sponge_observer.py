@@ -1,0 +1,66 @@
+import subprocess
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+from tests.check_browser_native_salon_sponge import ROOT, STATE, SCRUFF, CARRIED_PET, ROSTER, observer_source, observer_for_pet, fixture_identity, parser, selected_pet, verify_identity
+from tests.native_case_admission_browser import admit_native_case_pet
+
+
+class SpongeObserver(unittest.TestCase):
+    def test_default_cat_and_explicit_original_dog(self):
+        self.assertEqual(parser().parse_args(['--evidence-prefix','unused']).pet,'Pouncer')
+        self.assertEqual(parser().parse_args(['--pet','Chip','--evidence-prefix','unused']).pet,'Chip')
+        for name,extension in [('Pouncer','.cat'),('Chip','.dog')]:
+            selection=selected_pet(name)
+            self.assertEqual(selection,{'name':name,'filename':name+'.pet','extension':extension})
+            row={'id':3004,'token':123,'module':'Dogz/Test'+extension}
+            self.assertIs(verify_identity(row,selection),row)
+            with self.assertRaises(AssertionError):verify_identity({**row,'module':'Catz/Wrong'+('.cat' if extension=='.dog' else '.dog')},selection)
+            with self.assertRaises(AssertionError):verify_identity({**row,'id':3005},selection)
+            with self.assertRaises(AssertionError):verify_identity({**row,'token':0},selection)
+
+    def test_original_contact_and_identity_observer_compile(self):
+        source=observer_source().decode()
+        self.assertEqual(source.count("targetToken:heap.token(target)"),2)
+        self.assertIn('token:h.token(pet),module:pet.execution.field0.module.container',STATE)
+        node=ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'
+        result=subprocess.run([str(node),'--input-type=module','--check'],input=source+'\n;('+STATE+');',text=True,encoding='utf-8',capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+
+    def test_actual_fixture_ids_and_all_inherited_selectors(self):
+        for name,ident in [('Chip',3000),('Pouncer',3004)]:
+            self.assertEqual(fixture_identity(name),{'id':ident,'name':name})
+            for source in (STATE,SCRUFF,CARRIED_PET):
+                observed=observer_for_pet(source,ident)
+                self.assertIn('==='+str(ident),observed)
+                if ident!=3004:self.assertNotIn('3004',observed)
+            self.assertEqual(verify_identity({'id':ident,'token':77,'module':'breed'+selected_pet(name)['extension']},selected_pet(name),ident)['id'],ident)
+        node=ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'
+        js=';('+ROSTER+');'+''.join(';('+observer_for_pet(source,ident)+');' for source in (STATE,SCRUFF,CARRIED_PET) for ident in (3000,3004))
+        result=subprocess.run([str(node),'--input-type=module','--check'],input=js,text=True,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+
+    def test_public_admission_default_and_dog_both_paths(self):
+        for ident in (3004,3000):
+            for enabled in (True,False):
+                selectors=[];clicked=[];waits=[];calls=[]
+                command=SimpleNamespace(is_enabled=lambda:enabled,click=lambda:clicked.append('command'))
+                popup=SimpleNamespace(wait_for=lambda **kw:None,is_visible=lambda:True,locator=lambda selector:(selectors.append(selector) or command))
+                page=SimpleNamespace(mouse=SimpleNamespace(move=lambda *a:None,down=lambda:None,up=lambda:None),locator=lambda _:popup,
+                                     keyboard=SimpleNamespace(press=lambda key:clicked.append(key)),
+                                     evaluate=lambda js:[] if 'querySelectorAll' in js else {} if 'snapshot()' in js and not '.tick' in js else 1)
+                def native(_page,source,arg=None):
+                    calls.append((source,arg))
+                    if 'No empty native Case slot' in source:return {'x':1,'y':2}
+                    if 'return{pets:' in source:return {'pets':[{'id':ident,'flags':0,'info':True}],'slots':[ident,None]}
+                    return True
+                with patch('tests.native_case_admission_browser.native',native),patch('tests.native_case_admission_browser.wait_native',lambda page,source,arg:waits.append((source,arg))):
+                    result=admit_native_case_pet(page,lambda *a:None,ident) if ident==3000 else admit_native_case_pet(page,lambda *a:None)
+                self.assertEqual(selectors,[f'[data-command-id="{ident}"]'])
+                self.assertEqual(clicked,['command'] if enabled else ['Escape'])
+                self.assertEqual(waits[0][1],ident);self.assertIn('===petId',waits[0][0])
+                self.assertEqual(calls[-1][1],ident);self.assertIn('includes(p[0])',calls[-1][0])
+                self.assertEqual(result[1],'native Case menu command' if enabled else 'native timer coordinator')
+
+
+if __name__=='__main__':unittest.main()

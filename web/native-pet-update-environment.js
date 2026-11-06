@@ -87,24 +87,28 @@ export function createNativePetUpdateEnvironment(world) {
     if(trait(2)>60&&emotionValue(4)<50&&chance(30))kind=4;
     else if(trait(3)<30&&emotionValue(6)<50&&chance(30))kind=6;
     if(!kind)return;
-    const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(0xf4)),views=createNativeHeapRecordViews(heap,raw);
+    // Port frame includes two synthesized by-value references at +d8/+e8.
+    // The latter ends at +f8; the original separate argument pushes are not
+    // covered by its prologue SUB ESP,f4 alone.
+    const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(0xf8)),views=createNativeHeapRecordViews(heap,raw);
     const reference=at=>{for(const n of[0,4,8,12])views.pointers.add(at+n);return constructNativeSpriteReference(views.record(at,16));};
     const subject=()=>{const sprite=s.field3ee4;return sprite===null||sprite===0?createNativePetStartupWorldReferences(world).cursor():sprite;};
-    const live=[];
+    const live=[];let event=null;
+    const retireEvent=()=>{if(event===null)return;event.field0={address:0x5b87c8};event.field18.field0={address:0x5b57ec};links.destroy(event.field18,0);links.destroy(event.field8,0);event=null;}; //InteractionToken 51aaf0
     try{
       const first=reference(kind===4?0x90:0x20);links.assign(first,subject());live.push(first); //Get_g_CursorSprite 4ba5a0 or +3ee4
       const second=reference(kind===4?0x30:0x60);links.assign(second,subject());live.push(second);
       const token=views.record(0xa4,0x30);views.pointers.add(0xa4);for(const offset of[0xac,0xbc]){for(const n of[0,4,8,12])views.pointers.add(offset+n);views.embed(token,offset===0xac?'field8':'field18',views.record(offset,16));}
       const later=reference(0xd8);links.assign(later,first.fieldc); //the second argument, built first
       const earlier=reference(0xe8);links.assign(earlier,second.fieldc);
-      const event=constructNativeParameterizedEmotionToken(world,token,kind,0x37,earlier,later);
+      event=constructNativeParameterizedEmotionToken(world,token,kind,0x37,earlier,later);
       const manager=s.field3d54;
       if(manager.field0?.address===0x5be078&&world.invokeNativePetGoalNotificationManagerVirtual===undefined)createNativePetEmotions(actor,world).addEmotion(manager,event);
       else call('invokeNativePetGoalNotificationManagerVirtual',actor,manager,manager.field0,0x14,event);
-      event.field0={address:0x5b87c8};event.field18.field0={address:0x5b57ec};links.destroy(event.field18,0);links.destroy(event.field8,0); //InteractionToken 51aaf0
+      retireEvent();
       while(live.length)links.destroy(live.pop(),0);
       heap.releaseStackStorage(raw);
-    }catch(error){if(Number.isInteger(error?.nativeCode)){while(live.length)links.destroy(live.pop(),0);heap.releaseStackStorage(raw);}throw error;}
+    }catch(error){if(Number.isInteger(error?.nativeCode)){retireEvent();while(live.length)links.destroy(live.pop(),0);heap.releaseStackStorage(raw);}throw error;}
   }
   function baseMiscEnvironment(actor){
     const s=state(actor);

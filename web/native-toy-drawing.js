@@ -23,6 +23,8 @@ export function createNativeToyDrawing(world){
  function drawAlpo(value,clip,bounds,destination,_flags){
   const actor=owner(value),film=actor.execution.field3c24;if(film===null||film===0)return;
   const view=film instanceof Uint8Array?createNativeTextureBitmapStorage(film):film;
+  // Presentation observes the actual unscaled SPR origin; custom drawing keeps its existing bounds anchor.
+  world.nativeFrameMotion?.sprite?.(actor,destination,view,bounds,world.drawNativeBitmap===undefined&&world.drawNativeBitmapSpriteClipped===undefined&&world.blitNativeBitmapSpriteFrame===undefined);
   return createNativeTextureDrawing(world).draw(view,view.field112,destination,bounds,clip,253);
  }
  function invoke(value,table,slot,...args){

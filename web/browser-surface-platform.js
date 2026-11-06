@@ -398,6 +398,8 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   b.palette.set(entries,start*4);return entries.length/4;
  }
  function bitmapForSurface(surface,secondary=false){bytes(surface);return memory.readPointer(surface,secondary?0xa0:0x9c);}
+ // Native drawing adds these signed offsets before accessing bitmap pixels.
+ function bitmapOriginForSurface(surface){const b=bytes(surface),d=new DataView(b.buffer,b.byteOffset,b.byteLength);return{x:d.getInt32(0xc,true),y:d.getInt32(0x10,true)};}
  function present(surface,canvasOrContext,{x=0,y=0,secondary=false}={}){
   if(!Number.isInteger(x)||!Number.isInteger(y))throw new TypeError('Canvas publication requires integer destination coordinates.');
   const handle=bitmapForSurface(surface,secondary),b=bitmap(handle),pixels=bytes(b.pixels);
@@ -415,7 +417,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   }
   context.putImageData(image,x,y);return image;
  }
- return {windowOrigin:origin,isTextContextActive:dc=>contexts.has(dc)&&(!contexts.get(dc).display||contexts.get(dc).display.leases>0),validateTextContext,textTarget,createDisplayContext,createMemoryContext,bindWindow,unbindWindow,setDesktopWindow,describeBitmap,bitmapPixels,bitmapRgba,setBitmapPalette,bitmapForSurface,present,
+ return {windowOrigin:origin,isTextContextActive:dc=>contexts.has(dc)&&(!contexts.get(dc).display||contexts.get(dc).display.leases>0),validateTextContext,textTarget,createDisplayContext,createMemoryContext,bindWindow,unbindWindow,setDesktopWindow,describeBitmap,bitmapPixels,bitmapRgba,setBitmapPalette,bitmapForSurface,bitmapOriginForSurface,present,
   displayDiagnostics:()=>({windows:windows.size,leases:[...windows.values(),...(desktopDC?[desktopDC]:[])].reduce((n,dc)=>n+contexts.get(dc).display.leases,0)}),
   diagnostics:()=>({ownedBitmaps,ownedBytes}),hostServices:{setWindowOrgEx,getWindowOrgEx,createPen,moveToEx,lineTo,fillRect,bitBlt:(dc,x,y,w,h,source,sx,sy,operation)=>stretchBlt(dc,x,y,w,h,source,sx,sy,w,h,operation,true),createBitmap,getObjectA,getDIBits,createDIBSection,createDIBitmap,createCompatibleBitmap,createCompatibleDC,createIC,deleteDC,getDC,releaseDC,getDeviceCaps,deleteObject,selectObject,createSolidBrush,getStockObject,rectangle,stretchBlt,getLastError:()=>lastError.value}};
 }

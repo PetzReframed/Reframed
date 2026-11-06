@@ -31,3 +31,27 @@ test('default outer reaches actual DoLnzMate provider and preserves both reached
 test('explicit appearance override takes precedence and is not followed by recovered outer or mixing',()=>{const f=fixture(),appearance=f.world.createNativePregnancyOffspringAppearance;let calls=0;f.world.createNativePregnancyOffspringAppearance=(...args)=>{calls++;return appearance(...args);};f.world.getNativeLnzOffspringAppearanceStackBytes=()=>assert.fail('override must skip outer');f.world.doNativeLnzMate=()=>assert.fail('override must skip mixing');const op=f.api.mate(f.mother,f.father);op.next();assert.equal(calls,1);assert.deepEqual(op.next(),{value:1,done:true});});
 
 test('native DoLnzMate failure unwinds recovered outer then Mate pregnancy owners and both automatic frames',()=>{const f=fixture(),events=outerBoundary(f);f.world.doNativeLnzMate=()=>{events.push('mix');throw {nativeCode:7};};assert.throws(()=>f.api.mate(f.mother,f.father).next(),e=>e.nativeCode===19);assert.deepEqual(events,['descriptor','mix']);const info=f.mother.execution.field4b64;assert.equal(info.field5bb90,null);assert.equal(info.field5bba0,null);assert.equal(info.field5bb94,null);assert.equal(f.h.stackDiagnostics().frames,0);});
+
+test('chosen litter sizes allocate and generate exactly their owners while retaining the original count draw',()=>{
+ let naturalDraws;for(const size of[null,1,2,3,4]){const f=fixture(),generated=[],original=f.world.createNativePregnancyOffspringAppearance;let draws=0;
+ f.world.nextRandom=()=>{draws++;return 8;};f.world.createNativePregnancyOffspringAppearance=(owner,...args)=>{generated.push(owner);return original(owner,...args);};
+ const options={litterSize:size},op=f.api.mate(f.mother,f.father,options);options.litterSize=4;
+ assert.equal(op.next().done,false);const info=f.mother.execution.field4b64,expected=size??3;
+ assert.equal(info.field5bb8c,expected);if(size===null)naturalDraws=draws;assert.equal(draws,naturalDraws);assert.ok(draws>0);assert.equal(generated.length,expected);
+ for(let i=0;i<4;i++)assert.equal(info['field'+(0x5bba0+i*4).toString(16)],i<expected?generated[i]:null);
+ assert.equal(op.next().value,1);assert.equal(f.h.stackDiagnostics().frames,0);
+ }
+});
+test('invalid chosen count cannot allocate native stack, draw RNG or mutate an existing pregnancy',()=>{
+ for(const size of[0,5,-1,1.5,'2',NaN,Infinity,{},[]]){const f=fixture(),sentinel={};f.mother.execution.field4b64.field5bb90=sentinel;
+ f.world.getNativePetMatingStackBytes=()=>assert.fail('stack');f.world.nextRandom=()=>assert.fail('RNG');
+ assert.throws(()=>f.api.mate(f.mother,f.father,{litterSize:size}),/litter size/i);assert.equal(f.mother.execution.field4b64.field5bb90,sentinel);
+ }
+});
+test('selected four-owner pregnancy unwinds every owner on refused or failed durable save',()=>{
+ for(const throws of[false,true]){const f=fixture();f.world.saveNativeMatingPet=function*(){yield 'pending';return 0;};
+ const op=f.api.mate(f.mother,f.father,{litterSize:4});assert.equal(op.next().value,'pending');const info=f.mother.execution.field4b64,owners=[0,1,2,3].map(i=>info['field'+(0x5bba0+i*4).toString(16)]);assert.ok(owners.every(Boolean));
+ if(throws)assert.throws(()=>op.throw({nativeCode:8}),e=>e.nativeCode===19);else assert.equal(op.next().value,0);
+ for(let i=0;i<4;i++){assert.equal(info['field'+(0x5bba0+i*4).toString(16)],null);assert.throws(()=>f.h.bytes(owners[i]),/freed/);}assert.equal(info.field5bb90,null);assert.equal(f.h.stackDiagnostics().frames,0);assert.equal(f.shell.field20,4);
+ }
+});

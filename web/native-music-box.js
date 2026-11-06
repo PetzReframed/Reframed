@@ -180,9 +180,10 @@ export function createNativeMusicBox(world,invokeVirtual){
  function setLove(actor,path){const name=text(path),start=name.lastIndexOf('\\')+1;actor.execution.flag3c73=/^love/i.test(name.slice(start))?1:0;}
  // Host +0 RunClicks (1a10): a click on the lid asks to toggle it; a click on the button of
  // an open box starts the next song and claims the user stop. Then AlpoSprite::RunClicks.
+ // Also accept the second press reported as a double-click; the original ignores it.
  function runClicks(actor,baseInput){
   const t=actor.execution;
-  if(nil(v(actor,0x21c))&&nil(world.global66a088.fieldc)&&nil(world.global66a098.fieldc)&&!nil(t.field3b64)&&!nil(call('castNativeHost',actor,t.field3b64,'Area'))&&shell().flag2da!==0&&shell().flag2db===0){
+  if(nil(v(actor,0x21c))&&nil(world.global66a088.fieldc)&&nil(world.global66a098.fieldc)&&!nil(t.field3b64)&&!nil(call('castNativeHost',actor,t.field3b64,'Area'))&&((shell().flag2da!==0&&shell().flag2db===0)||(shell().flag2ee!==0&&shell().flag2ef===0))){
    const inside=(l,tp,r,b)=>{const x=shell().field2f8,y=shell().field2fc;return x>=l&&x<r&&y>=tp&&y<b;};
    if(inside(t.field3c78,t.field3c7c,t.field3c80,t.field3c84)){t.flag3c70=1;shell().field514=10;}
    if(inside(t.field3c88,t.field3c8c,t.field3c90,t.field3c94)&&t.flag3c71!==0){

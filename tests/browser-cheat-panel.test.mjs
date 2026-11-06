@@ -89,3 +89,37 @@ test('Stop pregnancy and Swap sex can each be hidden or disabled',async()=>{
   assert.equal(f.button(labels[hidden]),undefined);assert.equal(f.button(labels[disabled]).disabled,true);f.button(labels[disabled]).fire('click');await settle();assert.deepEqual(f.calls,[]);f.api.dispose();
  }
 });
+
+test('pet limit saves a restart-only preference without applying any native cheat',async()=>{
+ const f=fixture([]),saved=[];let next=2;
+ f.cheats.petLimit={snapshot:()=>({current:2,next,pending:next!==2}),set:value=>{saved.push(value);next=value;return f.cheats.petLimit.snapshot();}};
+ await f.api.open('cheat');assert.equal(f.input('Maximum pets out (2–10)').value,'2');
+ f.choose('Maximum pets out (2–10)','10');f.button('Save pet limit').fire('click');await settle();
+ assert.deepEqual(saved,[10]);assert.deepEqual(f.calls,[]);assert.equal(f.cheats.petLimit.snapshot().current,2);assert.equal(f.input('Maximum pets out (2–10)').value,'10');f.api.dispose();
+});
+test('pet limit policy hides or disables both selection and save, including synthetic click',async()=>{
+ for(const mode of ['hidden','disabled']){
+  const f=fixture([],{[mode]:[key('max_pets')]});f.cheats.petLimit={snapshot:()=>({current:4,next:4,pending:false}),set:()=>assert.fail('restricted write')};await f.api.open('cheat');
+  if(mode==='hidden'){assert.equal(f.input('Maximum pets out (2–10)'),undefined);assert.equal(f.button('Save pet limit'),undefined);}
+  else{assert.equal(f.input('Maximum pets out (2–10)').disabled,true);assert.equal(f.button('Save pet limit').disabled,true);f.button('Save pet limit').fire('click');await settle();}
+  f.api.dispose();
+ }
+});
+test('litter size is local to Make pregnant; Natural and Love retain original request shapes',async()=>{
+ const f=fixture([row('a','Pouncer',false),row('b','Jeep',true)]);await f.api.open('cheat');f.choose('Pet','a');f.choose('Partner','b');
+ assert.deepEqual(f.input('Litter size').children.map(o=>o.value),['','1','2','3','4']);
+ f.choose('Litter size','3');f.button('Love').fire('click');await settle();f.button('Make pregnant').fire('click');await settle();
+ f.choose('Litter size','');f.button('Make pregnant').fire('click');await settle();
+ assert.deepEqual(f.calls,[{action:'love',petId:'a',partnerId:'b'},{action:'make-pregnant',petId:'a',partnerId:'b',litterSize:3},{action:'make-pregnant',petId:'a',partnerId:'b'}]);f.api.dispose();
+});
+
+test('failed pet-limit persistence reports error without claiming a saved next limit',async()=>{
+ const f=fixture([]);f.cheats.petLimit={snapshot:()=>({current:2,next:2,pending:false}),set:()=>{throw Error('quota denied');}};
+ await f.api.open('cheat');f.choose('Maximum pets out (2–10)','10');f.button('Save pet limit').fire('click');await settle();
+ const texts=[];const visit=node=>{texts.push(node.textContent??'');for(const child of node.children)visit(child);};visit(f.container);
+ assert.ok(texts.includes('quota denied'));assert.ok(texts.some(text=>text.startsWith('Current game: 2. Next game: 2.')));assert.ok(texts.every(text=>!text.includes('Saved for the next game.')));assert.deepEqual(f.calls,[]);f.api.dispose();
+});
+test('litter selection follows Make pregnant restrictions and rejects an altered unsupported choice',async()=>{
+ for(const mode of ['hidden','disabled']){const f=fixture([row('a','Pouncer',false),row('b','Jeep',true)],{[mode]:[key('make_pregnant')]});await f.api.open('cheat');f.choose('Pet','a');f.choose('Partner','b');if(mode==='hidden')assert.equal(f.input('Litter size'),undefined);else assert.equal(f.input('Litter size').disabled,true);f.api.dispose();}
+ const f=fixture([row('a','Pouncer',false),row('b','Jeep',true)]);await f.api.open('cheat');f.choose('Pet','a');f.choose('Partner','b');f.choose('Litter size','5');assert.equal(f.button('Make pregnant').disabled,true);f.button('Make pregnant').fire('click');await settle();assert.deepEqual(f.calls,[]);f.api.dispose();
+});

@@ -1,0 +1,91 @@
+{
+  "action.run": "Run",
+  "action.save": "Save pets",
+  "action.close": "Close game",
+  "action.backup": "Back up",
+  "action.restore": "Restore",
+  "backup.title": "Download one file with every pet and playscene saved in this browser.",
+  "restore.title": "Add the pets and playscenes of a backup file; stored ones with the same name are kept. Available before Run or after Close game.",
+  "status.development": "Development build. Gameplay is incomplete. Use Save pets to keep changes in this browser.",
+  "aria.game": "Petz game",
+  "aria.errorPanel": "Game error report",
+  "aria.errorReport": "Error report",
+  "error.copy": "Copy error report",
+  "error.details": "Error details",
+  "error.copied": "Copied.",
+  "error.copyManual": "Press Ctrl+C to copy the selected report.",
+  "reset.choose": "Choose what to reset.",
+  "status.busy": "The game is busy. Try again when the current operation finishes.",
+  "reset.all": "Permanently delete ALL saved and imported pets and reset rooms and settings in this browser? This cannot be undone. Original files on disk and imported breed files are kept.",
+  "reset.rooms": "Reset room contents and settings in this browser? Saved and imported pets will be kept.",
+  "reset.confirm": "{impact} Close other game tabs first. The game will close and reload.",
+  "reset.failed": "Game reset did not finish: {message}",
+  "progress.strings": "resource strings",
+  "progress.bytes": "resource data",
+  "progress.prepare": "Preparing game resources…",
+  "progress.verify": "Verifying {file} (file {count})…",
+  "progress.load": "Loading {file} (file {count}) · {loaded} of {total} MB ({percent}%)",
+  "progress.buildScene": "Building {scene}…",
+  "progress.buildFirst": "Building the first scene…",
+  "progress.files": "Loading game files…",
+  "progress.start": "Starting native application…",
+  "error.failed": "The game could not continue. Error {code}: {message} Reload this page to try again.",
+  "error.bootstrap": "The game could not load. Check the server configuration and reload.",
+  "save.complete": {
+    "one": "Saved {count} pet in this browser.",
+    "other": "Saved {count} pets in this browser."
+  },
+  "save.cancelled": {
+    "one": "Saved {count} pet; {cancelled} could not be saved.",
+    "other": "Saved {count} pets; {cancelled} could not be saved."
+  },
+  "save.none": "No pets are ready to save.",
+  "save.failed": "Saving could not finish. Some changes may not have been saved.",
+  "status.closed": "Game closed.",
+  "import.idle": "Pet imported. Run the game to make it available.",
+  "import.reload": "Pet imported. Reload this page to make it available.",
+  "import.conflict": "A pet with that filename is already stored. Import a different filename to keep both.",
+  "import.failed": "This pet could not be imported. Existing pets are unchanged.",
+  "list.separator": ", ",
+  "list.last": "{items} and {last}",
+  "backup.none": "There are no saved pets, playscenes or photos to back up.",
+  "backup.complete": "Backed up {items}.{savedNote} Keep the file outside this browser.",
+  "backup.savedNote": " Pets are included as last saved.",
+  "backup.failed": "The backup could not be made: {message}",
+  "restore.complete": "Restored {items}.{keptNote} {next}",
+  "restore.kept": {
+    "one": " {count} item already stored under the same name was kept.",
+    "other": " {count} items already stored under the same name were kept."
+  },
+  "restore.run": "Run the game to make them available.",
+  "restore.reload": "Reload this page to make them available.",
+  "restore.failed": "This backup could not be restored: {message} Stored pets, playscenes and photos were not replaced.",
+  "count.pet": {
+    "one": "{count} pet",
+    "other": "{count} pets"
+  },
+  "count.playscene": {
+    "one": "{count} playscene",
+    "other": "{count} playscenes"
+  },
+  "count.photo": {
+    "one": "{count} photo",
+    "other": "{count} photos"
+  },
+  "count.uploaded_file": {
+    "one": "{count} uploaded file",
+    "other": "{count} uploaded files"
+  },
+  "cheats.summary": "Pet and toy changes apply immediately.",
+  "petLimit.group": "Pets out",
+  "petLimit.label": "Maximum pets out (2–10)",
+  "petLimit.save": "Save pet limit",
+  "petLimit.current": "Current game: {current}. Next game: {next}.",
+  "petLimit.pending": "Saved for the next game. Use Save pets, close the game and reload this page to apply the limit. No pets are removed now.",
+  "petLimit.note": "The limit applies after closing and reloading. Save pets first. A lower limit does not delete adopted pets.",
+  "petLimit.disabled": "The pet limit setting is disabled for this game.",
+  "petLimit.saveFailed": "The pet limit could not be saved: {message}",
+  "litterSize.label": "Litter size",
+  "litterSize.natural": "Natural",
+  "litterSize.note": "Applies only to Make pregnant. Natural keeps the game’s litter-size rules; existing pregnancies and Love are unchanged."
+}

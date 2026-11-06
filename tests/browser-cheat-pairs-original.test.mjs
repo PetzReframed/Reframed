@@ -97,3 +97,18 @@ test('Stop pregnancy and Swap sex retire real conception owners and persist both
   context.diagnostic(JSON.stringify({stoppedOwners:first.length,swappedPregnancyOwners:second.length,nativeSaveReadback:true,sexMirrors:[info.flag5bbb0,own.flag31],noCheatRng:true}));return retirement;
  }});
 });
+
+test('chosen litter sizes save and deserialize precisely the constructed unborn owners',async context=>{
+ for(const litterSize of[1,2,3,4])await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,companionName:'Jeep',launchDay,afterLiveTicks:async owners=>{
+  prepare(context,owners);const {world,heap,actor:male,companionActor:female,petRegistry}=owners,writes=[];
+  const api=createBrowserCheatPets(world,{pets:petRegistry,manager:{actors:[male,female],actorCount:2},drive:iterator=>drive(iterator,writes)}),rows=api.snapshot(),him=rows.find(r=>!r.female),her=rows.find(r=>r.female);
+  await api.apply({action:'make-pregnant',petId:him.id,partnerId:her.id,litterSize});const info=female.execution.field4b64;
+  assert.equal(info.field5bb8c,litterSize);assert.ok(writes.length>0);
+  readSaved(world,heap,writes.at(-1).bytes,copy=>{assert.equal(copy.field5bb8c,litterSize);assert.ok(copy.field5bb90);assert.ok(copy.field5bb94);
+   for(let i=0;i<4;i++){const key='field'+(0x5bba0+i*4).toString(16);assert.equal(Boolean(copy[key]),i<litterSize);if(i<litterSize)assert.notEqual(copy[key],info[key]);}
+  });
+  const genome=info.field5bb90,children=[info.field5bba0,info.field5bba4,info.field5bba8,info.field5bbac];
+  await assert.rejects(api.apply({action:'make-pregnant',petId:him.id,partnerId:her.id,litterSize:1}),/already pregnant/);
+  assert.equal(info.field5bb90,genome);assert.deepEqual([info.field5bba0,info.field5bba4,info.field5bba8,info.field5bbac],children);return retirement;
+ }});
+});

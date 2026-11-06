@@ -118,3 +118,28 @@ test('force coercion remains per comparison when caller supplies an observable c
  const f=fixture(),actors=[f.actor(50),f.actor(30),f.actor(10)],scene=f.scene(actors);let conversions=0;
  f.api.sort(scene,{valueOf(){conversions++;return 1;}});assert.equal(conversions,6);assert.deepEqual(f.order(scene),[actors[2],actors[1],actors[0]]);
 });
+
+
+test('actual Snowflake raw aliases retain canonical sorting and match the live comparison path',async()=>{
+ const {createNativeLegacySnowflake}=await import('../web/native-legacy-snowflake.js');
+ const {nativeActorStorageExecution}=await import('../web/native-actor-storage.js');
+ const module={container:'Toyz/Snow Globe.toy',sha256:'a1237fc2ce9ff472d21d91585208c2011d2a4ae966a547ac5b0dc0f645de6284'};
+ function run(rawAliases,live,force){
+  const f=fixture();Object.assign(f.world,{getNativeLegacySnowflakeStackBytes:(_a,n)=>new Uint8Array(n),rand2:lo=>lo,global66a094:null});
+  const actors=Array.from({length:12},(_,i)=>{
+   if(i%3===0)return f.actor((i*17)%43,i*5);
+   const raw=f.world.allocateNativePetConstruction(0x3c94),a=createNativeLegacySnowflake(f.world).construct(raw,module),s=a.execution;
+   Object.assign(s,{field140:i*5,field144:(i*17)%43-8,field148:i*5+12,field14c:(i*17)%43,field3b6c:i%2?0:2147483647,flag3b78:i%2});
+   assert.equal(raw.execution,s);assert.ok(nativeActorStorageExecution(raw)===s);
+   return rawAliases?raw:a;
+  });
+  const scene=f.scene(actors);f.world.global66a820=scene;
+  actors[5].execution.field3b88=actors[2];actors[5].execution.field3b8c=2;
+  if(live)f.world.invokeNativeWorldSceneOrderVirtual=()=>assert.fail('mode1 has no Area callback');
+  const before=f.memory.diagnostics();f.api.sort(scene,force);
+  assert.deepEqual(f.memory.diagnostics(),before);assert.equal(f.memory.stackDiagnostics().frames,0);
+  return{order:f.order(scene).map(a=>actors.findIndex(b=>b.execution===a.execution)),indices:actors.map(a=>a.execution.field3b74),flags:actors.map(a=>a.execution.flag3b78)};
+ }
+ for(const force of [0,1])assert.deepEqual(run(true,false,force),run(true,true,force));
+ for(const force of [0,1])assert.deepEqual(run(true,false,force),run(false,false,force));
+});

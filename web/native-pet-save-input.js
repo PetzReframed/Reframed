@@ -1,9 +1,11 @@
-// Byte-backed istream input for native saved-pet readers. The entire input is
-// retained privately; neither unknown payload bytes nor the caller's source are
-// rewritten. This adapter does not deserialize or validate a pet by itself.
+import {isRuntimeFilesystemSnapshot} from './browser-runtime-filesystem.js';
+// Byte-backed istream input for native saved-pet readers. Only authenticated,
+// private filesystem snapshots can be retained without copying. All other
+// sources and every exposed copy remain isolated. This adapter does not
+// deserialize or validate a pet by itself.
 export function createNativePetSaveInput(bytes){
  if(!(bytes instanceof Uint8Array))throw Error('Native saved-pet input requires original bytes.');
- const original=bytes.slice();let position=0,failed=false,lastCount=0;
+ const original=isRuntimeFilesystemSnapshot(bytes)?bytes:bytes.slice();let position=0,failed=false,lastCount=0;
  function read(destination,length){
   if(!(destination instanceof Uint8Array)||!Number.isSafeInteger(length)||length<0||length>destination.length)throw Error('Native saved-pet read requires a bounded destination.');
   lastCount=0;if(failed)return;

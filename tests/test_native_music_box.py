@@ -123,6 +123,22 @@ class MusicBoxEvidence(unittest.TestCase):
         love=[(i.mnemonic,i.op_str) for i in instructions(self.p,0x2330,0x23a3)]
         for c in ['0x5c','0x4c','0x6c','0x4f','0x6f','0x56','0x76','0x45','0x65']:self.assertTrue(any(op.endswith(c) for _,op in love),c)
 
+    def test_original_double_click_is_separate_from_music_box_left_edge(self):
+        exe=pefile.PE(str(Path(GAME)/'Petz 5.exe'))
+        # WM_LBUTTONDBLCLK replaces the ordinary down state with a separate pulse.
+        self.assertEqual(exe.get_dword_at_rva(0x429c+(0x203-0x201)*4),0x403ce5)
+        self.assertEqual(exe.get_data(0x3d0b,8),bytes.fromhex('c6462e01c6462c00'))
+        sampled={i.address:(i.mnemonic,i.op_str)for i in MD.disasm(exe.get_data(0x3370,0x216),0x403370)}
+        self.assertEqual(sampled[0x403484],('mov','cl, byte ptr [esi + 0x2e]'))
+        self.assertEqual(sampled[0x403487],('mov','byte ptr [eax + 0x2ee], cl'))
+        self.assertEqual(sampled[0x4034cf],('mov','byte ptr [esi + 0x2e], bl'))
+        clicks=instructions(self.p,0x1a10,0x1cf0);by_address={i.address:(i.mnemonic,i.op_str)for i in clicks}
+        self.assertEqual(by_address[0x10001a8b],('mov','cl, byte ptr [eax + 0x2da]'))
+        self.assertEqual(by_address[0x10001a93],('je','0x10001ce1'))
+        self.assertEqual(by_address[0x10001a9b],('mov','cl, byte ptr [eax + 0x2db]'))
+        self.assertEqual(by_address[0x10001aa3],('jne','0x10001ce1'))
+        self.assertFalse(any('0x2ee' in i.op_str or '0x2ef' in i.op_str for i in clicks))
+
     def test_behaviour_copies_are_the_enchanted_box_bodies(self):
         box=module('Enchanted Box')
         for mine,theirs in [((0x26e0,0x2b0a),(0x2610,0x2a3a)),((0x2c50,0x2d1b),(0x2b80,0x2c4b)),((0x2d20,0x3517),(0x2c50,0x3447))]:

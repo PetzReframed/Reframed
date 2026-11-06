@@ -1,10 +1,10 @@
-"""Production-page Salon Sponge contact after real painting of imported Pouncer.
+"""Production-page Salon Sponge contact after real painting of imported Pouncer or Chip.
 
 Public unlock enables Paint Can acquisition; no native actor, trait, position,
 RNG, timer or color writes. Test-only source instrumentation records the reached
 original Sponge UsedA/foley branch without replacing it. Fixed input bounds, no rerolls.
 """
-import argparse, hashlib, json, threading, time
+import argparse, hashlib, json, sys, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
@@ -23,6 +23,42 @@ from tests.native_application_context import native, application_worker
 from tests.check_browser_native_family_mode_upgrade import close_game
 ROOT=Path(__file__).parents[1]
 STATE=TOWEL_STATE.replace("'Toyz/Towel.toy'","'Toyz/Sponge.toy'").replace('towels','sponges').replace('__towelTrace','__spongeTrace')
+STATE=STATE.replace('return{...base,sponges,',"return{...base,identity:pet?{id:pet.execution.field3694&65535,token:h.token(pet),module:pet.execution.field0.module.container}:null,sponges,")
+
+
+ROSTER=r"""(R,C,G,name)=>{const{world:w,heap:h}=R.owners,rows=[];for(let i=0;i<w.global66aa04;i++){const b=h.bytes(w.global66aa00,i*0x430,0x430),n=b.subarray(2,258),text=String.fromCharCode(...n.subarray(0,n.indexOf(0)));if(text===name)rows.push({name:text,id:new DataView(b.buffer,b.byteOffset,b.byteLength).getUint16(0,true)});}if(rows.length!==1)throw Error('Expected exact selected adopted descriptor');return rows[0];}"""
+
+
+def fixture_identity(name):
+ data=fixture_pet_path(name).read_bytes()
+ assert len(data)>=0x430
+ return {'id':int.from_bytes(data[:2],'little'),'name':data[2:258].split(b'\0',1)[0].decode('latin1')}
+
+
+def observer_for_pet(source,pet_id):
+ assert isinstance(pet_id,int) and not isinstance(pet_id,bool) and 3000<=pet_id<=3999,pet_id
+ assert '===3004' in source, 'Original adopted selector changed'
+ return source.replace('===3004','==='+str(pet_id)).replace('id:3004','id:'+str(pet_id))
+
+
+def selected_pet(name):
+ assert name in ('Pouncer','Chip'),name
+ return {'name':name,'filename':name+'.pet','extension':'.dog' if name=='Chip' else '.cat'}
+
+
+def verify_identity(identity,selection,pet_id=3004):
+ assert identity and identity['id']==pet_id and identity['token']>0,identity
+ assert identity['module'].lower().endswith(selection['extension']),identity
+ return identity
+
+
+def parser():
+ value=argparse.ArgumentParser(description=__doc__)
+ value.add_argument('--runtime',choices=['main','worker'],default='worker')
+ value.add_argument('--pet',choices=['Pouncer','Chip'],default='Pouncer')
+ value.add_argument('--evidence-prefix',required=True)
+ return value
+
 
 
 def observer_source():
@@ -31,7 +67,7 @@ def observer_source():
  assert source.count(needle)==1
  # Observe the existing rects and forwarded calls; do not repeat native queries.
  before="if(s.field0.module?.container==='Toyz/Sponge.toy'&&actor===world.global66a820.fieldc6c){globalThis.__spongeTrace??=[];globalThis.__spongeTrace.push({stage:'before',tick:world.getShlGlobals().field368,spongeId:s.field3694&65535,spongeToken:heap.token(actor),targetId:target.execution.field3694&65535,targetToken:heap.token(target),cursorHeld:holder===world.global66a338,targetIsHolder:target===holder,stack:[stack.field90,stack.field98],own:[own.field0,own.field4,own.field8,own.fieldc],pet:[other.field0,other.field4,other.field8,other.fieldc]});}"
- after="if(s.field0.module?.container==='Toyz/Sponge.toy'&&actor===world.global66a820.fieldc6c)globalThis.__spongeTrace.push({stage:'after',tick:world.getShlGlobals().field368,spongeId:s.field3694&65535,targetId:target.execution.field3694&65535,group:'UsedA',event:5});"
+ after="if(s.field0.module?.container==='Toyz/Sponge.toy'&&actor===world.global66a820.fieldc6c)globalThis.__spongeTrace.push({stage:'after',tick:world.getShlGlobals().field368,spongeId:s.field3694&65535,targetId:target.execution.field3694&65535,targetToken:heap.token(target),group:'UsedA',event:5});"
  return source.replace(needle,before+needle+after).encode('utf-8')
 
 
@@ -50,14 +86,15 @@ def saved_modules(checkpoint):
  return ['Toyz/'+data[o:o+260].split(b'\0',1)[0].decode('latin1').split('\\')[-1] for o in range(0,len(data),0x2b4)]
 
 
-def run(browser,origin,runtime,out):
+def run(browser,origin,runtime,out,pet_name='Pouncer'):
  context=browser.new_context(viewport={'width':1200,'height':900},service_workers='block');result={'runtime':runtime,'status':'running','scope':__doc__}
  def save(stage,**values):
   result.update(stage=stage,**values);(out/'evidence.json').write_text(json.dumps(result,indent=2,default=str),encoding='utf-8');print(json.dumps({'stage':stage,**values},default=str),flush=True)
  try:
   page,errors,poll,tick=start(context,origin,runtime)
   assert ('worker' if application_worker(page) else 'main')==runtime
-  state=lambda:native(page,STATE)
+  pet_id=3004  # Replaced by the current adopted descriptor before any pet workflow.
+  state=lambda:native(page,observer_for_pet(STATE,pet_id))
   wait=lambda n:poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n,timeout=120)
   def move(x,y,steps=8):
    t=state()['transform'];page.mouse.move(t['left']+x*t['sx'],t['top']+y*t['sy'],steps=steps);wait(2)
@@ -94,10 +131,11 @@ def run(browser,origin,runtime,out):
    popup.wait_for(state='detached');wait(5)
    if color is not None:assert toy()['color']==color,state()
   # Original imported pet bytes enter only through the ordinary page import.
-  source=fixture_pet_path('Pouncer');before_source=hashlib.sha256(source.read_bytes()).hexdigest()
-  page.locator('input[type=file]').set_input_files({'name':'Pouncer.pet','mimeType':'application/octet-stream','buffer':source.read_bytes()})
+  source=fixture_pet_path(pet_name);selection=selected_pet(pet_name);result['selection']=selection;result['fixtureIdentity']=fixture_identity(pet_name);before_source=hashlib.sha256(source.read_bytes()).hexdigest()
+  page.locator('input[type=file]').set_input_files({'name':selection['filename'],'mimeType':'application/octet-stream','buffer':source.read_bytes()})
   page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000);result['emptyClosed']=close_game(page,poll);page.close()
   page,errors,poll,tick=start(context,origin,runtime)
+  descriptor=native(page,ROSTER,pet_name);pet_id=descriptor['id'];result['descriptor']=descriptor
   current=native(page,AREA)
   if current!='Family Room':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
@@ -108,7 +146,8 @@ def run(browser,origin,runtime,out):
   acquire('Paint Can.toy',650,440)
   assert toy('paintbrush')['parent']==toy()['host'],state()
   swatch(5)
-  admit_native_case_pet(page,poll);wait(20)
+  admit_native_case_pet(page,poll,pet_id);wait(20)
+  identity=verify_identity(state()['identity'],selection,pet_id);result['identity']=identity
   baseline=state()['restore'];assert baseline is not None
   brush=toy('paintbrush');pickup('paintbrush',brush['id']);move(400,400);wait(8)
   began=tick();painted=False
@@ -142,10 +181,10 @@ def run(browser,origin,runtime,out):
    held=None;carry_start=tick();carry_deadline=time.monotonic()+30
    for attempt in range(12):
     if tick()-carry_start>80 or time.monotonic()>carry_deadline:break
-    point=native(page,SCRUFF)
+    point=native(page,observer_for_pet(SCRUFF,pet_id))
     if point and not point.get('missing'):
      page.mouse.move(point['x'],point['y']);page.mouse.down(button='right');wait(2)
-     held=native(page,CARRIED_PET)
+     held=native(page,observer_for_pet(CARRIED_PET,pet_id))
      if held and held['held'] and held['state']==9:break
      page.mouse.up(button='right')
     wait(3)
@@ -153,11 +192,11 @@ def run(browser,origin,runtime,out):
    # Choose a distant floor column from the measured Sponge rectangle; no
    # native position, timer, goal or collision fields are written.
    destination=max([450,850],key=lambda x:abs(x-(l+r)/2))
-   move(destination,420,steps=16);carried=native(page,CARRIED_PET)
+   move(destination,420,steps=16);carried=native(page,observer_for_pet(CARRIED_PET,pet_id))
    assert carried['held'] and carried['state']==9,carried
    page.mouse.up(button='right');released=None
    for _ in range(60):
-    wait(2);released=native(page,CARRIED_PET)
+    wait(2);released=native(page,observer_for_pet(CARRIED_PET,pet_id))
     if released and not released['held'] and released['state'] not in (9,10):break
    assert released and not released['held'] and released['inArea'],released
    now=state();sl,st,sr,sb=sponge()['rect'];pl,pt,pr,pb=now['pet']['rect']
@@ -169,11 +208,11 @@ def run(browser,origin,runtime,out):
    if time.monotonic()>deadline or tick()-contact_start>600:break
    current=state();pet=current['pet'];l,t,r,b=pet['rect'];move((l+r)/2,(t+b)/2);wait(5)
    current=state()
-   if any(r['stage']=='after' and r['targetId']==3004 and r['spongeId']==original['id'] for r in current['trace']):contact=True;break
+   if any(r['stage']=='after' and r['targetId']==identity['id'] and r.get('targetToken')==identity['token'] and r['spongeId']==original['id'] for r in current['trace']):contact=True;break
   save('sponge-contact',originalSponge=original,startTick=contact_start,endTick=tick(),state=current)
   assert contact,'Fixed Sponge contact budget incomplete'
   assert current['restore']==precontact,{'before':precontact,'after':current['restore']}
-  reached=[r for r in current['trace'] if r['targetId']==3004 and r['spongeId']==original['id']]
+  reached=[r for r in current['trace'] if r['targetId']==identity['id'] and r.get('targetToken')==identity['token'] and r['spongeId']==original['id']]
   assert reached and reached[0]['stage']=='before' and any(r.get('event')==5 and r.get('group')=='UsedA' for r in reached)
   assert reached[0]['spongeToken']==original['token'] and reached[0]['cursorHeld'] and not reached[0]['targetIsHolder'] and reached[0]['stack'][0]<=reached[0]['stack'][1],reached[0]
   l,t,r,b=reached[0]['own'];pl,pt,pr,pb=reached[0]['pet'];assert l<pr and t<pb and r>pl and b>pt
@@ -197,8 +236,9 @@ def run(browser,origin,runtime,out):
   assert {k:brush(room)[k] for k in ['id','selector','properties','rect']}=={k:brush(fresh)[k] for k in ['id','selector','properties','rect']}
   checkpoint=page.evaluate("localStorage.getItem('petz-native.application.v1:world-checkpoint.v1')")
   (out/'after-checkpoint.json').write_text(checkpoint,encoding='utf-8');assert saved_modules(checkpoint)==modules
-  admit_native_case_pet(page,poll);wait(10)
-  reloaded=state();save('reloaded',state=reloaded,inventory=fresh)
+  descriptor=native(page,ROSTER,pet_name);pet_id=descriptor['id'];result['reloadedDescriptor']=descriptor
+  admit_native_case_pet(page,poll,pet_id);wait(10)
+  reloaded=state();verify_identity(reloaded['identity'],selection,pet_id);save('reloaded',state=reloaded,inventory=fresh)
   assert reloaded['restore']==saved['restore'],(saved['restore'],reloaded['restore'])
   closed=close_game(page,poll);assert not errors,errors
   assert hashlib.sha256(source.read_bytes()).hexdigest()==before_source
@@ -214,9 +254,12 @@ def run(browser,origin,runtime,out):
 
 
 def main():
- parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--evidence-prefix',required=True);args=parser.parse_args()
+ args=parser().parse_args()
  out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False);observed=observer_source()
- hashes=lambda:{str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ROOT/'web').rglob('*.js'))}
+ paths=sorted(p for folder in ('web','assets/native-application') for p in (ROOT/folder).rglob('*') if p.is_file())
+ paths+=[Path(__file__),fixture_pet_path(args.pet),ROOT/'assets/native-application-fonts.json']
+ paths+=sorted({Path(m.__file__).resolve() for n,m in sys.modules.copy().items() if n.startswith('tests.') and getattr(m,'__file__',None)})
+ hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
  proof={'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'servedObserverSha256':hashlib.sha256(observed).hexdigest(),'helpers':{n:hashlib.sha256((ROOT/'tests'/n).read_bytes()).hexdigest() for n in ['check_browser_native_carrying.py','check_browser_native_salon_towel.py','check_browser_native_room_inventory.py','native_checkpoint_options.py','check_browser_native_paint.py','check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_garden.py','check_browser_native_flower_seeds.py','native_case_admission_browser.py','check_browser_native_family_mode_upgrade.py','native_application_context.py']}}
  (out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
@@ -230,7 +273,7 @@ def main():
  try:
   with sync_playwright() as p:
    browser=p.chromium.launch(channel='msedge',headless=True)
-   try:run(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,out)
+   try:run(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,out,args.pet)
    finally:browser.close()
  finally:
   server.shutdown();server.server_close();proof['after']=hashes();proof['changedSource']=[k for k,v in proof['before'].items() if proof['after'].get(k)!=v];(out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')

@@ -56,7 +56,7 @@ def instrument_fixture(source):
     source = replace_once(source, 'const scriptResets=[]', "for(const [index,name]of ['nextRandom','nextNativeLnzSectionRandom','srand','seedNativeLnzSectionRandom'].entries()){const original=world[name];world[name]=function(...args){const value=original.apply(this,args);comparison.rngCalls++;for(const item of[index,...args,value??0])comparison.rngHash=Math.imul(comparison.rngHash^(item|0),16777619)>>>0;return value;};}\nconst update=world.dispatchWorldSpriteUpdateTask;world.dispatchWorldSpriteUpdateTask=function*(actor,host,slot,...args){const result=yield* update.call(this,actor,host,slot,...args);if(slot===8&&(actor.execution.field3694&65535)===3004&&!(actor.execution.field39a8&0x200))comparison.petUpdates++;return result;};\nconst scriptResets=[]")
     source = replace_once(source, 'const began=performance.now();yield*', 'const began=performance.now();comparisonTick++;yield*')
     source = replace_once(source, 'updateDurationsMilliseconds.push(performance.now()-began);updates++;', "updateDurationsMilliseconds.push(performance.now()-began);comparison.circleCalls=window.__circleTextureCalls??0;comparison.frames.push({petUpdates:comparison.petUpdates,circleCalls:comparison.circleCalls,display:displaySnapshot(),rngCalls:comparison.rngCalls,rngHash:comparison.rngHash,tick:world.getShlGlobals().field368,actors:actorTableCensus(),publications});updates++;")
-    return replace_once(source, 'return{...runtime.snapshot(),updates,', 'return{...runtime.snapshot(),comparison,updates,')
+    return replace_once(source, 'const result={...runtime.snapshot(),speed:', 'const result={...runtime.snapshot(),comparison,speed:')
 
 
 def invariant(result):
@@ -134,7 +134,7 @@ def run_loaded_case(page, update_count, artifact):
                 assert status['result']['finalDisplay']['colors']>1,status
                 assert status['result']['finalDisplay']['hash']!=status['result']['initialDisplay']['hash'],status
             resets=status['result']['scriptResets']
-            assert {row['module'] for row in resets} == {'Toyz/Milk Bottle.toy','Toyz/Bone.toy'},resets
+            assert {row['module'] for row in resets} == {'Toyz/Milk Bottle.toy','Toyz/Bone.toy','Toyz/Stick.toy'},resets
             assert all(row['ownLnz'] and row['cursor']==0 and row['length']==0 and row['frame']==-2 for row in resets),resets
             assert not requests,requests
             profile=cdp.send('Profiler.stop')['profile'];cdp.detach()

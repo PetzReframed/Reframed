@@ -1,3 +1,5 @@
+import {isNativeSalonAreaTable} from './native-salon-construction.js';
+import {nativeSalonToyKind} from './native-salon-toys.js';
 import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
 import {createNativeClothesCloset,NATIVE_CLOTHES_CLOSET_TABLES} from './native-clothes-closet.js';
 import {createNativeGarmentSprite,isNativeGarmentSlot} from './native-garment-sprite.js';
@@ -119,7 +121,7 @@ export function createNativeCaseCleanup(world){
  const caseHost=actor=>actor.execution.field3430;
  const moveInside=(host,sprite)=>{if(world.moveNativeAlpoInsideCase4e2560!==undefined)return call('moveNativeAlpoInsideCase4e2560',host,sprite,0);if(host.field0!==NATIVE_CASE_TABLES.host)fail('Sprite_Case Host +14');return createNativeCaseHostAdd(world).add(host,sprite,0);}; //4e2560
  // Sprite_Case::CleanUpPlaypen 4e2f70.
- function cleanUpPlaypen(caseActor,all){
+ function cleanUpPlaypen(caseActor,all,repairSalon=false){
   const v=vector();
   try{
    const pets=match(NATIVE_PET_SCENE_PREDICATE);query.query(global('global66a820'),v,pets,2,0);retire(pets);
@@ -135,6 +137,13 @@ export function createNativeCaseCleanup(world){
     if((child(at(v,i),0x18c,2)|0)===16)child(at(v,i),0x6c,1);
    }
    if(low(all))for(let i=v.field4-1;i>=0;i--){const actor=at(v,i);if(!low(child(actor,0x178)))child(actor,0x6c,1);}
+   // Reframed explicit Cleanup enhancement: restored surplus tools are non-caseable.
+   // Preserve Salon's live pair and nested/carried tools; use normal deferred removal.
+   const area=global('global66a820');
+   if(repairSalon&&isNativeSalonAreaTable(area.field0))for(let i=v.field4-1;i>=0;i--){
+    const actor=at(v,i),kind=nativeSalonToyKind(actor.execution.field0),canonical=kind==='sponge'?area.fieldc6c:kind==='towel'?area.fieldc70:null;
+    if(!nil(canonical)&&nativeSalonToyKind(canonical.execution.field0)===kind&&actor!==canonical&&actor.execution.field3b64===area&&nil(actor.execution.field3c38))child(actor,0x6c,1);
+   }
    if(world.setNativeCaseSize4e2b90!==undefined)call('setNativeCaseSize4e2b90',caseActor,caseActor.execution.field3c60);else createNativeCaseSize(world).size(caseActor,caseActor.execution.field3c60);
   }catch(error){if(Number.isInteger(error?.nativeCode))release(v);throw error;}
   release(v);
@@ -169,7 +178,7 @@ export function createNativeCaseCleanup(world){
  function command(){
   const references=createNativePetStartupWorldReferences(world);
   let local=references.caseReference();
-  try{caseVirtual(local.fieldc,0x2ec,1);}catch(error){if(Number.isInteger(error?.nativeCode))links.destroy(local,0);throw error;}
+  try{caseVirtual(local.fieldc,0x2ec,1,true);}catch(error){if(Number.isInteger(error?.nativeCode))links.destroy(local,0);throw error;}
   links.destroy(local,0);
   nukeClot(global('global66ab98'));
   local=references.caseReference();

@@ -122,14 +122,14 @@ test('dialog 135: WM_INITDIALOG restores the saved position, the two options, th
  const at=new DataView(f.heap.bytes(f.dlg,0x3c,16).buffer,f.heap.bytes(f.dlg,0x3c,16).byteOffset,16);[100,50,600,420].forEach((n,i)=>at.setInt32(i*4,n,true));
  const photo=f.world.globalAlloc(0x42,240123);f.world.global65975c=photo;f.world.global6626a8={palette:1};
  Object.assign(f.world,{getWindowRect:(w,r)=>{if(w===h){r.field0=7;r.field4=8;r.field8=507;r.fieldc=338;}else{r.field0=1;r.field4=2;r.field8=3;r.fieldc=4;}return 1;},getDlgItem:(w,id)=>item(id),moveWindow:(...a)=>calls.push(['move',...a]),checkDlgButton:(w,id,v)=>calls.push(['check',id,v]),setDlgItemTextA:(w,id,b)=>calls.push(['text',id,ansi(b)]),enableWindow:(c,v)=>calls.push(['enable',c.id,v]),
-  loadNativePhotoBitmap43d350:(m,id,p)=>{calls.push(['bitmap',id,p]);return {bitmap:234};},destroyWindow:w=>calls.push(['destroy',w]),writeNativeShellOption477ab0:(file,name,bytes,size,type)=>calls.push(['option',name,[...bytes],size,type])});
+  loadNativePhotoBitmap43d350:(m,id,p)=>{calls.push(['bitmap',id,p]);return {bitmap:234};},deleteObject:b=>calls.push(['delete',b]),destroyWindow:w=>calls.push(['destroy',w]),writeNativeShellOption477ab0:(file,name,bytes,size,type)=>calls.push(['option',name,[...bytes],size,type])});
  const dialog=createNativePhotoDialog(f.world);
  assert.equal(dialog.procedure(h,0x110,0,2),1);
  assert.deepEqual(calls,[['move',h,100,50,500,330,0],['check',0x41b,0],['check',0x41f,1],['text',0x455,'Do you want to save this photo?\n  It will take 240K of disk space.'],['enable',0x41c,1],['enable',0x41d,1],['enable',0x41e,1],['bitmap',0xea,f.world.global6626a8]]); //the Postcards button (0x4f3) stays enabled: dialog 225 is native-postcard-dialog.js
  assert.equal(f.dlg.flag28,1);assert.deepEqual(f.world.global658fcc,{bitmap:234});
  calls.length=0;f.dlg.field24=h;assert.equal(dialog.procedure(h,0x111,2,0),0);assert.deepEqual(calls,[['destroy',h]]);
  calls.length=0;assert.equal(dialog.procedure(h,2,0,0),0);
- assert.deepEqual(calls,[['option','Photo Dialog Position',[7,0,0,0,8,0,0,0,251,1,0,0,82,1,0,0],16,3]]);
+ assert.deepEqual(calls,[['option','Photo Dialog Position',[7,0,0,0,8,0,0,0,251,1,0,0,82,1,0,0],16,3],['delete',{bitmap:234}]]);
  assert.deepEqual([f.dlg.flag28,f.dlg.field24,f.world.global65975c],[0,null,0]);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('dialog 135 WM_PAINT draws the photo into 0x456 (stretch mode 2 only when larger than the box) and the camera bitmap into 0x51e',()=>{
@@ -156,4 +156,31 @@ test('the desktop DC reads the workspace with the game window client laid over i
  const window=h.getDC(game);h.stretchBlt(window,0,0,2,1,dc,0,1,4,2,0xcc0020);h.releaseDC(game,window);
  const shown=client.written.at(-1);assert.deepEqual([shown.x,shown.y,shown.img.width,shown.img.height],[0,0,2,1]);assert.deepEqual([...shown.img.data.subarray(0,8)],[1,1,1,255,10,0,7,255]);
  void cell;
+});
+
+
+test('photo dialog owns its 42x42 camera bitmap: repeated closes release it even without a photo DIB',()=>{
+ const f=fixture(),platform=createBrowserSurfacePlatform(f.heap),dc=platform.createDisplayContext(),h={hwnd:'photo'},loaded=[];
+ Object.assign(f.world,platform.hostServices,{
+  getWindowRect:(_h,r)=>{r.field0=0;r.field4=0;r.field8=500;r.fieldc=330;return 1;},
+  getDlgItem:(_h,id)=>({id}),checkDlgButton:()=>{},setDlgItemTextA:()=>{},enableWindow:()=>{},
+  writeNativeShellOption477ab0:()=>{},
+  loadNativePhotoBitmap43d350:(_module,id)=>{assert.equal(id,0xea);const b=platform.hostServices.createCompatibleBitmap(dc,42,42);loaded.push(b);return b;}
+ });
+ const dialog=createNativePhotoDialog(f.world);
+ for(let i=0;i<4;i++){
+  dialog.procedure(h,0x110,0,1);
+  assert.deepEqual(platform.diagnostics(),{ownedBitmaps:1,ownedBytes:5376});
+  assert.equal(platform.bitmapPixels(loaded[i]).length,5376);
+  // Alternate a real photo DIB and no photo: icon ownership is independent.
+  if(i%2)f.world.global65975c=f.world.globalAlloc(0x42,128);
+  dialog.procedure(h,2,0,0);
+  assert.deepEqual(platform.diagnostics(),{ownedBitmaps:0,ownedBytes:0});
+  assert.equal(f.world.global658fcc,0);
+  assert.throws(()=>platform.bitmapPixels(loaded[i]),/live owned bitmap/);
+  dialog.procedure(h,2,0,0); // No duplicate DeleteObject after destruction.
+  assert.deepEqual(platform.diagnostics(),{ownedBitmaps:0,ownedBytes:0});
+ }
+ assert.equal(new Set(loaded).size,4);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
 });

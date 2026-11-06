@@ -26,7 +26,8 @@ export function createBrowserOpenFilePicker({container,area=container}){
   return new Promise((resolve,reject)=>{active=dialog;let selected=null,version=0;const finish=value=>{if(active!==dialog)return;active=null;version++;dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();resolve(value);};
    input.addEventListener('change',async()=>{const current=++version;selected=null;use.disabled=true;const files=[...(input.files??[])];if(!files.length)return;
     try{
-     for(const file of files){if([...file.name].some(c=>c.charCodeAt(0)>255)||/[\\/:*?"<>|]/.test(file.name)||file.name.length+12>=(intent.maxFileTitle??0x200))throw Error('Choose a file whose name uses only Western (ANSI) letters.');
+     for(const file of files){if([...file.name].some(c=>c.charCodeAt(0)>255)||/[\\/:*?"<>|]/.test(file.name))throw Error('Choose a file whose name uses only Western (ANSI) letters.');
+      if(file.name.length+12>=Math.min(intent.maxFile??0x200,intent.maxFileTitle||0x200))throw Error('Choose a file with a shorter name.');
       if(file.size>BROWSER_OPEN_FILE_MAX_BYTES)throw Error('Choose a file smaller than 16 MB.');}
      if(intent.multiple&&files.map(f=>f.name).join('\0').length+12>=(intent.maxFile??0x200))throw Error('Choose fewer files.');
      status.textContent='Reading file…';const read=[];for(const file of files)read.push({name:file.name,bytes:new Uint8Array(await file.arrayBuffer()),mtime:file.lastModified});if(active!==dialog||current!==version)return;

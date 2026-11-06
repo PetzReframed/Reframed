@@ -182,3 +182,24 @@ test("plain record reuse matches fresh projections and rebuilds after shape chan
  assert.throws(() => nativePlainHeapRecord(m, f.raw, 0x30, 8).field0, /not been freed/);
  assert.throws(() => createNativeHeapRecordViews(m, f.raw), /not been freed/);
 });
+
+
+test('pure-loop raw allocation alias requires the exact canonical data execution and live base owner',()=>{
+ const f=fixture('alpo',0x3c6c),s=f.actor.execution;
+ const alias=value=>Object.defineProperty(f.raw,'execution',{value,configurable:true});alias(s);
+ assert.ok(nativeActorStorageExecution(f.raw)===s);
+ const slice=f.memory.bytes(f.raw,4,16);Object.defineProperty(slice,'execution',{value:s});
+ assert.equal(nativeActorStorageExecution(slice),null);
+ alias(fixture('alpo',0x3c6c).actor.execution);assert.equal(nativeActorStorageExecution(f.raw),null);alias(s);
+ Object.defineProperty(f.raw,'execution',{configurable:true,get(){throw Error('alias getter must not run');}});
+ assert.equal(nativeActorStorageExecution(f.raw),null);alias(s);
+ Object.defineProperty(f.actor,'backing',{configurable:true,get(){throw Error('canonical backing getter must not run');}});
+ assert.equal(nativeActorStorageExecution(f.raw),null);delete f.actor.backing;
+ Object.defineProperty(f.raw,'backing',{configurable:true,get(){throw Error('raw backing getter must not run');}});
+ assert.equal(nativeActorStorageExecution(f.raw),null);delete f.raw.backing;
+ Object.defineProperty(f.actor,'execution',{configurable:true,get(){throw Error('canonical execution getter must not run');}});
+ assert.equal(nativeActorStorageExecution(f.raw),null);
+ Object.defineProperty(f.actor,'execution',{value:s,configurable:true});
+ assert.ok(nativeActorStorageExecution(f.raw)===s);
+ f.world.freeNativePetConstruction(f.raw);assert.throws(()=>nativeActorStorageExecution(f.raw),/freed/);
+});

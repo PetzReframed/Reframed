@@ -4,6 +4,8 @@ Published assets and isolated empty-roster profiles. No actor, weather, time or
 RNG overrides. Optional native hosts and butterflies are observed, never forced.
 """
 import argparse
+import hashlib
+import os
 import json
 import struct
 import threading
@@ -86,19 +88,154 @@ def saved_toys(checkpoint, host='Back Yard'):
             for o in range(0,len(rows),0x2b4)]
 
 
-def run(browser, origin, runtime, species=None):
+def upgrade_expected(visit, initial=0):
+    assert visit in (0, 1, 2) and initial in (0, 1)
+    return {'mode': initial if visit == 0 else 2,
+            'fill': [[initial, 0]] if visit == 0 else [[1-initial, 1]] if visit == 1 else [],
+            'modules': ['Toyz/Watering Can.toy'] if visit == 0 and initial == 0 else ['Toyz/Stick.toy', 'Toyz/Watering Can.toy']}
+
+
+def verify_upgrade_capture(capture, visit, minimum_tick, initial=0):
+    from tests.native_back_yard_checkpoint import decode_alpo_info, assert_saved_bijection
+    expected=upgrade_expected(visit,initial)
+    assert capture and capture['captured'] and capture['tick']>=minimum_tick,capture
+    assert sorted(r['module'] for r in capture['stock'])==expected['modules'],capture
+    value=checkpoint_option(capture['checkpoint'], "Host Back Yard's OnceOnly")
+    assert value is not None and len(value)==4 and struct.unpack('<i',value)[0]==expected['mode'],value
+    rows=decode_alpo_info(capture['checkpoint'],'Back Yard')
+    assert_saved_bijection(rows,capture['stock'],capture['holes'])
+    return rows
+
+
+def upgrade_sources(source):
+    from tests.check_browser_native_back_yard_butterfly import checkpoint_observer
+    from tests.check_browser_native_family_mode_upgrade import ENSURE, TRACE, INIT_TRACE
+    assert TRACE.count("text(host.field9)==='Family Room'")==1 and TRACE.count('familyModeRestore')==1
+    assert INIT_TRACE.count(LOAD_CALL)==1
+    trace=TRACE.replace("text(host.field9)==='Family Room'", "text(host.field9)==='Back Yard'").replace('familyModeRestore','yardModeRestore')
+    init=INIT_TRACE.replace(LOAD_CALL,LOAD_OBSERVER)
+    for old,new in ((ENSURE,trace),(LOAD_CALL,init)):
+        assert source.count(old)==1,old
+        source=source.replace(old,new)
+    lifecycle=(ROOT/'web/native-back-yard-lifecycle.js').read_text(encoding='utf-8')
+    needle='function fillOnce(area,mode,explicit){return frame'
+    assert lifecycle.count(needle)==1
+    lifecycle=lifecycle.replace(needle,'function fillOnce(area,mode,explicit){(globalThis.__yardFill??=[]).push([mode,explicit]);return frame')
+    return {'native-host-saved-objects.js':source,
+            'native-back-yard-lifecycle.js':lifecycle,
+            'browser-native-application.js':checkpoint_observer((ROOT/'web/browser-native-application.js').read_text(encoding='utf-8'))}
+
+
+def verify_upgrade_restore(saved, state, traces):
+    from tests.check_browser_native_family_mode_upgrade import verify_restore
+    # Reuse the original EnsureUniqueId calculation, comparing each loaded row
+    # before InitToy. Only Stick's proven 3D projection may change its rectangle.
+    detached=[dict(row) for row in state['toys']]
+    for old in saved:
+        if old['module']!='Toyz/Stick.toy':continue
+        ids=[t for t in traces if t['module']==old['module'] and t['saved']==old['id']]
+        assert len(ids)==1,ids
+        assigned=ids[0]['assigned']
+        projected=[t for t in state['restoreTrace'] if t['before']['id']==assigned]
+        assert len(projected)==1,projected
+        t=projected[0];assert t['before']['rect']==old['rect']
+        b=t['after']['bounds'];expected=[*old['rect'][:2],old['rect'][0]+b[2]-b[0],old['rect'][1]+b[3]-b[1]]
+        row=next(r for r in detached if r['module']==old['module'])
+        assert t['after']['rect']==expected==row['rect'] and expected[2]>expected[0] and expected[3]>expected[1],t
+        row['rect']=old['rect']
+    verify_restore(saved,{'toys':detached,'restoreTrace':traces})
+
+
+def run_upgrade(page,poll,tick,go,installation,runtime,out,served_counts,initial=0):
+    from tests.check_browser_native_snow_decoration import close_observed
+    result={'status':'running','runtime':runtime,'initialSpecies':initial,'visits':[]}
+    def save(stage=None):
+        if stage is not None:result['stage']=stage
+        result['servedCounts']=dict(served_counts)
+        (out/'evidence.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
+        print(json.dumps({'stage':result.get('stage'),'status':result['status'],'visits':len(result['visits'])}),flush=True)
+    def record_closed(closed):result['closed']=closed;save()
+    saved=None;previous_counts={name:0 for name in served_counts}
+    save('upgrade-started')
+    try:
+        for visit in range(3):
+            expected=upgrade_expected(visit,initial)
+            if visit:
+                save('before-reload-'+str(visit))
+                installation.set_mode(2)
+                page.reload(wait_until='domcontentloaded')
+                page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+                poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
+            save('startup-ready-'+str(visit))
+            actual='worker' if application_worker(page) else 'main'
+            assert actual==runtime,actual
+            if native(page,AREA)!='Back Yard':go('Back Yard')
+            state=native(page,STATE,True);validate(state,expected['mode'])
+            assert all(served_counts[name]>previous_counts[name] for name in served_counts),(served_counts,previous_counts)
+            previous_counts=dict(served_counts)
+            fill=native(page,'(R,C,G)=>G.__yardFill??[]')
+            traces=native(page,'(R,C,G)=>G.yardModeRestore??[]')
+            entry={'visit':visit,'actualRuntime':actual,'state':state,'fill':fill,'loadTrace':traces,'installation':installation.diagnostics()}
+            result['visits'].append(entry);save('observed-visit-'+str(visit))
+            assert fill==expected['fill'],entry
+            if saved is not None:verify_upgrade_restore(saved,state,traces)
+            save('waiting-checkpoint-'+str(visit))
+            minimum=tick();deadline=time.monotonic()+30
+            while True:
+                capture=native(page,'(R,C,G)=>G.__yardCheckpoint??null')
+                if capture and capture['captured'] and capture['tick']>=minimum:break
+                assert time.monotonic()<deadline,('No fresh aligned checkpoint',capture)
+                page.wait_for_timeout(100)
+            entry['capture']=capture;save()
+            (out/f'visit-{visit}-checkpoint.json').write_text(capture['checkpoint'],encoding='utf-8')
+            poll('()=>true')  # Surface asynchronous page/worker errors before accepting captured rows.
+            verify_upgrade_capture(capture,visit,minimum,initial)
+            saved=saved_toys(capture['checkpoint']);entry['saved']=saved;save()
+        assert all(n>=3 for n in served_counts.values()),served_counts
+        poll('()=>true')
+        save('before-close')
+        close_observed(page,poll,record_closed)
+        result['status']='passed';save('accepted')
+    except BaseException as error:
+        result.update(status='failed',error=repr(error));save();raise
+    finally:
+        if result.get('closed',{}).get('state')!='closed':
+            try:close_observed(page,poll,record_closed)
+            except BaseException as error:result.update(status='failed',closeError=repr(error));save()
+
+
+def run(browser, origin, runtime, species=None, upgrade_out=None):
     context = browser.new_context(viewport={'width': 1200, 'height': 900}, service_workers='block')
     mode = 2 if species is None else species
     installation = SpeciesInstallation(context, origin, mode) if species is not None else None
     artifact = runtime if species is None else f'{runtime}-species{species}'
     source=(ROOT/'web/native-host-saved-objects.js').read_text(encoding='utf-8')
     assert source.count(LOAD_CALL)==1
-    context.route('**/native-host-saved-objects.js',lambda route:route.fulfill(
-        status=200,content_type='text/javascript',body=source.replace(LOAD_CALL,LOAD_OBSERVER)))
+    served_counts={}
+    if upgrade_out is not None:
+        assert species in (0,1),'Upgrade scenario starts with a fresh single-species installation'
+        for name,body in upgrade_sources(source).items():
+            served_counts[name]=0
+            def serve(route,request,name=name,body=body):
+                served_counts[name]+=1
+                route.fulfill(status=200,content_type='text/javascript',body=body)
+            context.route('**/'+name,serve)
+    else:
+        context.route('**/native-host-saved-objects.js',lambda route:route.fulfill(
+            status=200,content_type='text/javascript',body=source.replace(LOAD_CALL,LOAD_OBSERVER)))
     result = {'runtime': runtime, 'scope': f'empty-roster mode{mode} unforced Back Yard '+('entry/refresh' if species is not None else 'lifecycle')}
     try:
+        if upgrade_out is not None:
+            (upgrade_out/'startup.json').write_text(json.dumps({'stage':'before-public-start','runtime':runtime,'mode':mode}))
+            print(json.dumps({'stage':'before-public-start','runtime':runtime,'mode':mode}),flush=True)
         page, errors, _poll, tick = start(context, origin, runtime)
+        if upgrade_out is not None:
+            (upgrade_out/'startup.json').write_text(json.dumps({'stage':'public-start-returned','runtime':runtime,'mode':mode,'servedCounts':served_counts}))
+            print(json.dumps({'stage':'public-start-returned','servedCounts':served_counts}),flush=True)
         page.on('worker', lambda w: w.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None))
+        if upgrade_out is not None:
+            for worker in page.workers:
+                worker.on('console',lambda m: errors.append(m.text) if m.type=='error' else None)
         page.on('response', lambda r: errors.append(f'HTTP {r.status}: {r.url}')
                 if r.status >= 400 and r.url.split('?')[0].endswith('.js') else None)
 
@@ -126,6 +263,9 @@ def run(browser, origin, runtime, species=None):
             travel(page, poll, tick, 'global66aacc' if current == 'Adoption Center' else 'global66ab54',
                    0x3c90 if current == 'Adoption Center' else 0x3ca4, destination)
             wait(25)
+
+        if upgrade_out is not None:
+            return run_upgrade(page,poll,tick,go,installation,runtime,upgrade_out,served_counts,species)
 
         visits = []
         for _ in range(2 if species is None else 0):
@@ -204,6 +344,16 @@ def run(browser, origin, runtime, species=None):
         if installation is not None: result['installation'] = installation.diagnostics()
         print(json.dumps({'stage': 'yard-inventory-accepted', **result}), flush=True)
     except Exception:
+        if upgrade_out is not None and 'page' in locals():
+            from tests.check_browser_native_snow_decoration import close_observed
+            path=upgrade_out/'evidence.json'
+            failed=json.loads(path.read_text()) if path.exists() else {'status':'failed','error':'Startup or travel failed before upgrade workflow'}
+            if failed.get('closed',{}).get('state')!='closed':
+                def record_cleanup(closed):
+                    failed['closed']=closed;path.write_text(json.dumps(failed,indent=2))
+                try:close_observed(page,None,record_cleanup)
+                except BaseException as cleanup_error:
+                    failed.update(status='failed',closeError=repr(cleanup_error));path.write_text(json.dumps(failed,indent=2))
         if 'page' in locals():
             print(json.dumps({'stage': 'yard-inventory-failure', 'runtime': runtime, 'snapshot': page.evaluate(SNAPSHOT)}), flush=True)
             page.screenshot(path=str(ROOT / f'local/yard-inventory-{artifact}-failure.png'))
@@ -216,25 +366,46 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', choices=['main', 'worker'], default='worker')
     parser.add_argument('--species', type=int, choices=[0, 1], help='Authentic single-species entry/refresh only; omit for full combined-mode lifecycle.')
+    parser.add_argument('--upgrade-to-both',action='store_true')
+    parser.add_argument('--evidence-prefix',help='Exclusive output directory, required for upgrade')
     args = parser.parse_args()
+    upgrade_out=None
+    if args.upgrade_to_both:
+        assert args.species in (0,1) and args.evidence_prefix
+        upgrade_out=ROOT/args.evidence_prefix;upgrade_out.mkdir(parents=True,exist_ok=False)
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
 
     class Handler(base):
         def log_message(self, *args):
             pass
 
+    proof=None
+    if upgrade_out is not None:
+        paths=[p for base in [ROOT/'web',ROOT/'assets/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'tests').glob('*.py'))+list((ROOT/'petz').glob('*.py'))
+        original=Path(os.environ.get('PETZ_GAME_DIR','D:/Others/Petz 5'))
+        paths += list((ROOT/'tests').glob('*.js'))+list((ROOT/'tests').glob('*.mjs'))+[original/'Petz 5.exe',original/'Resource/Area/Back Yard.env',original/'Resource/Toyz/Watering Can.toy',original/'Resource/Toyz/Stick.toy']
+        hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+        proof={'before':hashes(),'served':{name:hashlib.sha256(body.encode()).hexdigest() for name,body in upgrade_sources((ROOT/'web/native-host-saved-objects.js').read_text(encoding='utf-8')).items()}}
+        (upgrade_out/'provenance.json').write_text(json.dumps(proof,indent=2))
     server = PetzHTTPServer(('127.0.0.1', 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(channel='msedge', headless=True)
             try:
-                run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, args.species)
+                run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, args.species, upgrade_out)
             finally:
                 browser.close()
     finally:
         server.shutdown()
         server.server_close()
+        if proof is not None:
+            proof['after']=hashes();proof['changedSource']=[k for k,v in proof['before'].items() if proof['after'].get(k)!=v]
+            (upgrade_out/'provenance.json').write_text(json.dumps(proof,indent=2))
+            if proof['changedSource']:
+                path=upgrade_out/'evidence.json';result=json.loads(path.read_text()) if path.exists() else {}
+                result.update(status='failed',sourceError=proof['changedSource']);path.write_text(json.dumps(result,indent=2))
+                raise AssertionError(proof['changedSource'])
 
 
 if __name__ == '__main__':

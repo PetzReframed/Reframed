@@ -19,6 +19,11 @@ class CircleTextureComparisonTests(unittest.TestCase):
 
     def test_instrumented_fixture_parses_and_delegates_native_rng_updates(self):
         source=instrument_fixture((ROOT/'tests/browser-application-startup-fixture.mjs').read_text(encoding='utf-8'))
+        self.assertIn('const result={...runtime.snapshot(),comparison,speed:',source)
+        self.assertIn('if(trace)result.functionalTrace=functionalTrace;',source)
+        self.assertIn('if(closeAfterRun){',source)
+        self.assertIn('const closed=runtime.snapshot();result.closed=closed;',source)
+        self.assertIn('return result;',source)
         self.assertIn('const value=original.apply(this,args)',source)
         self.assertIn('yield* applicationUpdate.updateNativeApplication402f30Task(owner)',source)
         self.assertIn('actor.execution.field3694&65535)===3004',source)

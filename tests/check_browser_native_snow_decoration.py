@@ -18,6 +18,8 @@ from tests.check_browser_native_room_inventory import (
     PetzHTTPServer, sync_playwright,
 )
 from tests.check_browser_native_back_yard_inventory import saved_toys
+from tests.native_species_installation import SpeciesInstallation
+from tests.check_browser_native_pig_environment import strict_close
 
 STATE = r"""async(R,C,G)=>{
  const {nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');
@@ -89,14 +91,37 @@ def observers():
     return result
 
 
-def run(browser, origin, runtime, out, served):
+def close_observed(page, poll, record):
+    """Keep raw closed-owner counters even when the shared Close asserts."""
+    def already_closed():
+        snapshot=page.evaluate('entryModule.applicationSession.snapshot()')
+        if snapshot['phase']=='closed':
+            record(snapshot['application'])
+            return snapshot['application']
+        return None
+    closed=already_closed()
+    if closed is None:
+        page.mouse.up()
+        try:closed=close_game(page,poll)
+        except BaseException:
+            already_closed()
+            raise
+        record(closed)
+    strict_close(closed)
+    return closed
+
+
+def run(browser, origin, runtime, out, served, mode=2):
     context = browser.new_context(viewport={'width':1200,'height':900}, service_workers='block')
-    evidence = {'runtime':runtime,'stages':[]}
+    evidence = {'runtime':runtime,'mode':mode,'stages':[]}
+    installation = None
+    native_closed = False
     def save(stage, **values):
         evidence['stages'].append({'stage':stage,**values})
         (out/'evidence.json').write_text(json.dumps(evidence,indent=2),encoding='utf-8')
         print(json.dumps({'stage':stage,'runtime':runtime}),flush=True)
     try:
+        if mode != 2:installation = SpeciesInstallation(context, origin, mode)
         for name, body in served.items():
             context.route('**/'+name,lambda route, request, body=body:route.fulfill(status=200,content_type='text/javascript',body=body))
         page=context.new_page();errors=[]
@@ -112,13 +137,26 @@ def run(browser, origin, runtime, out, served):
         tick=lambda:page.evaluate(SNAPSHOT)['tick']
         def wait(n):poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n)
         def ready():
+            nonlocal native_closed
+            native_closed = False
             page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
             poll("()=>entryModule.applicationSession.snapshot().phase==='playing'&&entryModule.applicationSession.snapshot().application.tick>=20")
+            actual_runtime='worker' if application_worker(page) else 'main'
+            actual_mode=native(page,'(R,C,G)=>R.owners.world.getShlGlobals().field278')
+            save('startup-mode',actualRuntime=actual_runtime,actualMode=actual_mode,installation=installation.diagnostics() if installation else [])
+            assert (actual_runtime,actual_mode)==(runtime,mode),(actual_runtime,actual_mode)
         def enter():
             area=native(page,AREA)
             if area!='Snow Scene':travel(page,poll,tick,'global66aacc' if area=='Adoption Center' else 'global66ab54',0x3c90 if area=='Adoption Center' else 0x3ca4,'Snow Scene')
             wait(25);native(page,INSTALL)
         def state():return native(page,STATE)
+        def close_checked(label):
+            nonlocal native_closed
+            def record(closed):
+                nonlocal native_closed
+                native_closed=closed.get('state')=='closed'
+                save(label,closed=closed)
+            return close_observed(page,poll,record)
         def move(x,y):
             p=native(page,POINT,[round(x),round(y)]);page.mouse.move(p['x'],p['y'],steps=12)
         def actor(token):return next(r for r in state()['toys'] if r['token']==token)
@@ -233,13 +271,13 @@ def run(browser, origin, runtime, out, served):
             stored=page.evaluate("localStorage.getItem('petz-native.application.v1:world-checkpoint.v1')")
             (out/f'refresh-{iteration}-checkpoint.json').write_text(stored,encoding='utf-8')
             verify_options(stored,'verified-refresh-'+str(iteration)+'-sidecars')
-        save('closed',closed=close_game(page,poll));assert not errors,errors
+        close_checked('closed');assert not errors,errors
         closed_stored=page.evaluate("localStorage.getItem('petz-native.application.v1:world-checkpoint.v1')")
         (out/'closed-checkpoint.json').write_text(closed_stored,encoding='utf-8')
         verify_options(closed_stored,'verified-native-close-sidecars')
         page.reload(wait_until='domcontentloaded');ready();enter();reopened=state();save('native-close-reopened',state=reopened)
         verify_restored(reopened)
-        save('final-closed',closed=close_game(page,poll));assert not errors,errors
+        close_checked('final-closed');assert not errors,errors
         evidence['status']='passed';save('accepted')
     except Exception as error:
         diagnostic={}
@@ -250,15 +288,31 @@ def run(browser, origin, runtime, out, served):
                 if not diagnostic['snapshot']['error']:diagnostic['state']=state()
             except Exception as other:diagnostic['observationError']=str(other)
         evidence['status']='failed';save('failed',error=str(error),diagnostic=diagnostic);raise
-    finally:context.close()
+    finally:
+        if not native_closed and 'page' in locals():
+            try:
+                page.mouse.up()
+                def cleanup_poll(expression,arg=None,timeout=60):
+                    deadline=time.monotonic()+timeout
+                    while time.monotonic()<deadline:
+                        if page.evaluate(expression,arg):return
+                        page.wait_for_timeout(75)
+                    raise AssertionError('Native Close cleanup timed out')
+                def record_failure_close(closed):
+                    save('failure-native-close',closed=closed)
+                close_observed(page,cleanup_poll,record_failure_close)
+            except BaseException as close_error:
+                evidence['status']='failed';save('failure-native-close-error',error=repr(close_error))
+        context.close()
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime',choices=['worker','main'],default='worker')
+    parser.add_argument('--mode',type=int,choices=[0,1,2],default=2,help='Installed Catz=0, Dogz=1, Both=2; no native mode writes')
     parser.add_argument('--evidence-prefix',required=True);args=parser.parse_args()
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False);served=observers()
-    paths=list((ROOT/'web').rglob('*.js'))+[Path(__file__),ORIGINAL]+[ORIGINAL.parent/'Resource'/p for p in ['Area/Snow Scene.env','Toyz/Coal Bag.toy','Toyz/Carrot Seeds.toy']]
+    paths=[p for base in [ROOT/'web',ROOT/'assets/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'tests').glob('*.py'))+list((ROOT/'petz').glob('*.py'))+[Path(__file__),ORIGINAL]+[ORIGINAL.parent/'Resource'/p for p in ['Area/Snow Scene.env','Toyz/Coal Bag.toy','Toyz/Carrot Seeds.toy']]
     hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     proof={'before':hashes(),'served':{n:hashlib.sha256(b).hexdigest() for n,b in served.items()}}
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
@@ -269,12 +323,18 @@ def main():
         (out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
         with sync_playwright() as p:
             browser=p.chromium.launch(channel='msedge',headless=True)
-            try:run(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,out,served)
+            try:run(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,out,served,args.mode)
             finally:browser.close()
     finally:
         server.shutdown();server.server_close();proof['after']=hashes()
         proof['changedSource']=[p for p,h in proof['before'].items() if proof['after'].get(p)!=h]
         (out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
+        if proof['changedSource']:
+            evidence_path=out/'evidence.json'
+            result=json.loads(evidence_path.read_text(encoding='utf-8')) if evidence_path.exists() else {}
+            result.update(status='failed',sourceError=proof['changedSource'])
+            evidence_path.write_text(json.dumps(result,indent=2),encoding='utf-8')
+            raise AssertionError(proof['changedSource'])
 
 
 if __name__=='__main__':main()

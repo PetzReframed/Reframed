@@ -25,14 +25,14 @@ export const NATIVE_CASE_MAX_PETS_LIMIT=10;
 // The deployment value: an integer 2..10; anything else is the original 2.
 export function nativeCaseMaxPets(value){return Number.isInteger(value)&&value>=2&&value<=NATIVE_CASE_MAX_PETS_LIMIT?value:2;}
 
-// The arrow buttons: 13 x (slot button height) pixels, 2 pixels right of each slot
-// button, in the yellow gap between the slot buttons and the shelves (open Case) or
-// the Case's right edge (small Case). Colours are the Case buttons' own, sampled from
+// The arrow buttons: 13 x (slot button height) pixels, joined directly to each
+// slot body in the continuous Case grid. Colours are the Case buttons' own, sampled from
 // the drawn Go To and Pick a Pet buttons (also browser-case-search.js): fill 0b609e,
-// a 1-pixel 58c2f3 top and left edge, a white glyph with a 0d2f3f shadow one
-// pixel right and down. A disabled arrow's glyph is the edge colour, unshadowed.
-const ARROW_GAP=2,ARROW_WIDTH=13;
-const COLORS=Object.freeze({fill:[0x0b,0x60,0x9e],edge:[0x58,0xc2,0xf3],glyph:[0xff,0xff,0xff],shadow:[0x0d,0x2f,0x3f]});
+// raised light top/left and dark bottom/right edges, a light-blue glyph and
+// dark shadow. Pressing reverses the bevel and offsets the glyph by one pixel;
+// disabled arrows use muted blue without shadow.
+const ARROW_GAP=0,ARROW_WIDTH=13;
+const COLORS=Object.freeze({fill:[0x0b,0x60,0x9e],edge:[0x58,0xc2,0xf3],glyph:[0x58,0xc2,0xf3],disabled:[0x47,0x7e,0x9e],shadow:[0x0d,0x2f,0x3f]});
 const UP=Object.freeze(['...X...','..XXX..','.XXXXX.','XXXXXXX']),DOWN=Object.freeze([...UP].reverse());
 
 export function createNativeCaseSlots(world,max){
@@ -119,9 +119,9 @@ export function createNativeCaseSlots(world,max){
   try{
    for(const step of[-1,1]){
     const r=arrow(s,step),on=enabled(s,step),pressed=state(s).pressed===step,glyph=step<0?UP:DOWN;
-    for(let y=r.field4;y<r.fieldc;y++)for(let x=r.field0;x<r.field8;x++)put(x,y,!pressed&&(y===r.field4||x===r.field0)?colors.edge:colors.fill);
+    for(let y=r.field4;y<r.fieldc;y++)for(let x=r.field0;x<r.field8;x++)put(x,y,(y===r.field4||x===r.field0)?(pressed?colors.shadow:colors.edge):(y===r.fieldc-1||x===r.field8-1)?(pressed?colors.edge:colors.shadow):colors.fill);
     const gx=((r.field0+r.field8-glyph[0].length)>>1)+(pressed?1:0),gy=((r.field4+r.fieldc-glyph.length)>>1)+(pressed?1:0);
-    for(let pass=0;pass<2;pass++)for(let j=0;j<glyph.length;j++)for(let i=0;i<glyph[j].length;i++){if(glyph[j][i]!=='X')continue;if(pass===0){if(on)put(gx+i+1,gy+j+1,colors.shadow);}else put(gx+i,gy+j,on?colors.glyph:colors.edge);}
+    for(let pass=0;pass<2;pass++)for(let j=0;j<glyph.length;j++)for(let i=0;i<glyph[j].length;i++){if(glyph[j][i]!=='X')continue;if(pass===0){if(on)put(gx+i+1,gy+j+1,colors.shadow);}else put(gx+i,gy+j,on?colors.glyph:colors.disabled);}
    }
   }finally{t.unlock(destination);}
  }

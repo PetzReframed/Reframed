@@ -1,3 +1,5 @@
+import {createBrowserI18n} from './browser-i18n.js';
+import {BROWSER_PET_LIMIT_CONTROL} from './browser-pet-limit-setting.js';
 import {browserCheatControlKey} from './browser-cheat-options.js';
 // Options > Cheat Options: the controls of the classic port panel made by
 // browser-options-panels.js (its helpers are passed in). Every action has its
@@ -6,6 +8,7 @@ import {browserCheatControlKey} from './browser-cheat-options.js';
 const NEEDS=['Energy','Fullness','Fatness','Sickness','Catnip effect','Fleas','Breeding drive','Neglect'];
 const STEPS=[[3600,'1 hour'],[21600,'6 hours'],[43200,'12 hours'],[86400,'1 day']];
 export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive,cheats}){
+ const {t}=cheats.i18n??createBrowserI18n();
  const control=action=>cheats.control?.(browserCheatControlKey(action))??{hidden:false,allowed:true};
  const add=(parent,element)=>{parent.appendChild(element);return element;};
  const act=(parent,label,action,handler,allowed)=>{const gate=control(action),b=button(p,label,handler,()=>gate.allowed&&allowed());if(gate.hidden){b.hidden=true;return b;}return add(parent,b);};
@@ -16,6 +19,17 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  const valid=(e,max=100)=>e.value.trim()!==''&&Number.isInteger(Number(e.value))&&Number(e.value)>=0&&Number(e.value)<=max;
  const summary=node('p');summary.setAttribute('role','status');summary.setAttribute('aria-live','polite');p.body.appendChild(summary);
  const section=label=>{const e=node('fieldset');e.style.margin='8px 0';e.appendChild(node('legend',label));p.body.appendChild(e);return e;};
+ let showLimit=()=>{};
+ if(cheats.petLimit){
+  const gate=cheats.control?.(BROWSER_PET_LIMIT_CONTROL)??{hidden:false,allowed:true};
+  if(!gate.hidden){
+   const group=section(t('petLimit.group')),allowed=()=>gate.allowed&&Boolean(p.status?.ready),limit=combo(group,t('petLimit.label'),allowed),status=add(group,node('p'));
+   status.setAttribute('role','status');status.setAttribute('aria-live','polite');options(limit,Array.from({length:9},(_,i)=>[i+2,String(i+2)]),false);
+   const validLimit=()=>/^(?:[2-9]|10)$/.test(limit.value);
+   showLimit=()=>{const value=cheats.petLimit.snapshot();limit.value=String(value.next);status.textContent=t('petLimit.current',value)+' '+t(value.pending?'petLimit.pending':'petLimit.note');};
+   group.appendChild(button(p,t('petLimit.save'),async()=>{await cheats.petLimit.set(Number(limit.value));showLimit();},()=>allowed()&&validLimit()));showLimit();
+  }
+ }
  const toys=section('Toys'),inventorySummary=add(toys,node('p'));
  for(const [label,action]of [['Unlock supported toys','unlock-toys'],['Unlock travel rooms','unlock-rooms']])act(toys,label,action,async()=>show(await cheats.apply({action})),()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false&&(action!=='unlock-rooms'||p.status.inventory?.rooms?.available!==p.status.inventory?.rooms?.total)));
  const petSection=section('Pet');petSection.appendChild(node('p','Use Save pets to keep pet changes.'));
@@ -56,7 +70,11 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  const couple=()=>{const a=selected(),b=partnerRow();return Boolean(canAct()&&a&&b&&a.adult&&b.adult&&!a.spayed&&!b.spayed);};
  const mother=()=>[selected(),partnerRow()].find(row=>row?.female);
  act(pairLine,'Love','love',()=>applyPet('love',{partnerId:partnerRow().id}),couple);
- act(pairLine,'Make pregnant','make-pregnant',()=>applyPet('make-pregnant',{partnerId:partnerRow().id}),()=>couple()&&!mother().pregnant&&!mother().raisingLitter);
+ const pregnancyGate=control('make-pregnant'),canConceive=()=>couple()&&!mother().pregnant&&!mother().raisingLitter;
+ let litter=null;
+ if(!pregnancyGate.hidden){litter=combo(pair,t('litterSize.label'),()=>pregnancyGate.allowed&&canConceive());options(litter,[['',t('litterSize.natural')],...[1,2,3,4].map(n=>[n,String(n)])],false);pair.appendChild(node('p',t('litterSize.note')));}
+ act(pairLine,'Make pregnant','make-pregnant',()=>applyPet('make-pregnant',{partnerId:partnerRow().id,...(litter?.value?{litterSize:Number(litter.value)}:{})}),()=>canConceive()&&Boolean(litter&&['','1','2','3','4'].includes(litter.value)));
+
  function refill(){
   const row=selected();
   age.value=Number.isFinite(row?.age)?String(row.age):'';
@@ -69,7 +87,7 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
   if(row?.needs)details.textContent+=' — '+NEEDS.map((name,i)=>`${name} ${row.needs[i]}`).join(', ');
   const time=row?.pregnancy;pregnancyDetails.textContent=!row?'':typeof row.pregnant==='boolean'&&!row.pregnant?'Not pregnant.':time?`Pregnant: ${Math.floor(time.elapsedSeconds/3600)} of ${time.dueSeconds/3600} hours. Speed up never makes it due; Finish does.`:row.pregnant?'Pregnant; the litter is being delivered or is incomplete.':'';
  }
- const show=state=>{if(!isActive())return;const previous=pet.value;p.status=state;inventorySummary.textContent=[['Toys',state.inventory?.toys],['Travel rooms',state.inventory?.rooms]].filter(([,value])=>Number.isInteger(value?.available)&&Number.isInteger(value?.total)).map(([label,value])=>`${label}: ${value.available} of ${value.total} available`).join(' · ');if(state.inventory?.rooms&&state.inventory.rooms.available===state.inventory.rooms.total)inventorySummary.textContent+=' — All supported travel rooms are already available.';if(state.inventory?.ready===false&&state.inventory.reason)inventorySummary.textContent=state.inventory.reason;summary.textContent=state.message||(state.ready?'Changes apply immediately.':state.reason||'Cheats are not available right now.');
+ const show=state=>{if(!isActive())return;const previous=pet.value;p.status=state;showLimit();inventorySummary.textContent=[['Toys',state.inventory?.toys],['Travel rooms',state.inventory?.rooms]].filter(([,value])=>Number.isInteger(value?.available)&&Number.isInteger(value?.total)).map(([label,value])=>`${label}: ${value.available} of ${value.total} available`).join(' · ');if(state.inventory?.rooms&&state.inventory.rooms.available===state.inventory.rooms.total)inventorySummary.textContent+=' — All supported travel rooms are already available.';if(state.inventory?.ready===false&&state.inventory.reason)inventorySummary.textContent=state.inventory.reason;summary.textContent=state.message||(state.ready?t('cheats.summary'):state.reason||'Cheats are not available right now.');
   options(pet,[['',state.pets?.length?'Choose a pet':'No pets available'],...(state.pets??[]).map(row=>[row.id,row.name])],false);pet.value=(state.pets??[]).some(row=>String(row.id)===previous)?previous:'';refill();
  };
  const refresh=async()=>show(await cheats.snapshot());

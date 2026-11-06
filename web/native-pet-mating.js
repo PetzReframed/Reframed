@@ -28,7 +28,12 @@ export function createNativePetMating(world){
   if(slot===0x14||slot===0x18){const evidence=getNativeBreedVtableEvidence(t),breed=evidence&&NATIVE_BREED_GENOME_EVIDENCE.find(r=>r.name===evidence.name);if(breed)return slot===0x14?breed.cat:breed.dog;if(t?.address===0x5b88c0)return Number(slot===0x14);if(t?.address===0x5b92d8)return Number(slot===0x18);fail('concrete cat/dog predicate');}
   return createNativePetPeerRelationshipUpdate(world).child(a,t,slot,...args);
  }
- function* mate(first,second){
+ // Explicit player choice applies only to this new conception; never edits existing unborn owners.
+ function mate(first,second,{litterSize=null}={}){
+  if(litterSize!==null&&(!Number.isInteger(litterSize)||litterSize<1||litterSize>4))throw TypeError('Choose a litter size from 1 to 4, or natural.');
+  return mateTask(first,second,litterSize);
+ }
+ function* mateTask(first,second,litterSize){
   const h=nativeRuntimeMemoryFor(first),bytes=call('getNativePetMatingStackBytes',first,72);if(!h||nativeRuntimeMemoryFor(second)!==h||!(bytes instanceof Uint8Array)||bytes.length!==72)fail('shared actors and72 automatic/argument bytes');
   const raw=h.registerStackStorage(bytes),views=createNativeHeapRecordViews(h,raw),dv=new DataView(raw.buffer,raw.byteOffset,raw.length);for(const o of[16,28,40,52,64,68])views.pointers.add(o);const p=at=>h.readPointer(raw,at),put=(at,x)=>h.writePointer(raw,at,x),word=(at,x)=>dv.setInt32(at,x|0,true),read=at=>dv.getInt32(at,true),at=(o,n)=>views.record(o,n);
   put(64,first);put(68,second);let stage=-1,mother,release=true;
@@ -53,7 +58,7 @@ export function createNativePetMating(world){
    stage=0;const paternal=at(16,12),maternal=at(28,12);paternal.field0=null;paternal.field4=0;paternal.field8=0;paternal.field0=alloc(0);const father=p(64);stage=1;invoke('createNativeMatingGamete',reproduction.createGamete,info(father).field5bb88,paternal);
    maternal.field0=null;maternal.field4=0;maternal.field8=0;maternal.field0=alloc(0);const maternalInfo=info(mother);stage=2;invoke('createNativeMatingGamete',reproduction.createGamete,maternalInfo.field5bb88,maternal);
    const allocation=alloc(24);put(40,allocation);stage=3;const genome=nil(allocation)?null:invoke('combineNativeMatingGenome',reproduction.combine,allocation,maternal,paternal),paternalCount=paternal.field4,paternalBuffer=paternal.field0;stage=2;destroyRows(paternalBuffer,paternalCount);void paternal.field4;void paternal.field0;const maternalCount=maternal.field4,maternalBuffer=maternal.field0;paternal.field4=0;destroyRows(maternalBuffer,maternalCount);void maternal.field4;void maternal.field0;maternal.field4=0;
-   const count=((randomSample(()=>call('nextRandom'))>>2)%4+1)|0;info(mother).field5bb8c=count;info(mother).field5bb90=genome;const table=mother.execution.field0,sexOwner=info(mother);sexOwner.flag5bb9c=Number(child(mother,table,0x2b8,50))&255;const timestamp=call('nextUnixTime',null);info(mother).field5bb98=timestamp;
+   const drawnCount=((randomSample(()=>call('nextRandom'))>>2)%4+1)|0,count=litterSize??drawnCount;info(mother).field5bb8c=count;info(mother).field5bb90=genome;const table=mother.execution.field0,sexOwner=info(mother);sexOwner.flag5bb9c=Number(child(mother,table,0x2b8,50))&255;const timestamp=call('nextUnixTime',null);info(mother).field5bb98=timestamp;
    for(let i=0;i<count;i++){const pending=alloc(0x5a764);put(40,pending);stage=4;const value=nil(pending)?null:invoke('constructNativeMatingLnz',lnz.construct,pending),owner=info(mother);stage=2;owner['field'+(0x5bba0+i*4).toString(16)]=value;}
    put(68,alloc(1));h.bytes(p(68),0,1)[0]=0;stage=5;
    for(let i=0;i<count;i++){const owner=info(mother),father=p(64),value=owner['field'+(0x5bba0+i*4).toString(16)];invoke('createNativePregnancyOffspringAppearance',createNativeLnzOffspringAppearance(world).generate,value,mother,father,at(48,4),at(68,4));}

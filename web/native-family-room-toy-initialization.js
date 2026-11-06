@@ -1,3 +1,4 @@
+import {nativeSavedToyReadIdentity} from './native-saved-toy-read-identity.js';
 import {createNativePaintModule,NATIVE_PAINT_SLOTS} from './native-paint-module.js';
 import {createNativeLegacySnowGlobe,isNativeLegacySnowGlobeTable,NATIVE_LEGACY_SNOW_GLOBE_SLOTS} from './native-legacy-snow-globe.js';
 import {createNativeLegacyVacuum,NATIVE_LEGACY_VACUUM_SLOTS} from './native-legacy-vacuum.js';
@@ -228,7 +229,7 @@ export function createNativeFamilyRoomToyInitialization(world){
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
  function clockProperties(actor,_first,_host){
-  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),input=call('getNativeClockPropertyStackBytes',actor,256);if(!(input instanceof Uint8Array)||input.length!==256)throw Error('Native Clock properties require256 automatic bytes.');const stack=heap.registerStackStorage(input),bytes=heap.bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);let end=0x3696;while(end<bytes.length&&bytes[end]!==0)end++;if(end===bytes.length)throw Error('Native Clock properties require terminated name.');const name=String.fromCharCode(...bytes.subarray(0x3696,end))+` ${data.getInt16(0x3694,true)}'s Physical`;if(name.length>=256)throw Error('Native Clock properties require reached sprintf storage.');const text=heap.bytes(stack);for(let i=0;i<name.length;i++)text[i]=name.charCodeAt(i);text[name.length]=0;
+  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),input=call('getNativeClockPropertyStackBytes',actor,256);if(!(input instanceof Uint8Array)||input.length!==256)throw Error('Native Clock properties require256 automatic bytes.');const stack=heap.registerStackStorage(input),bytes=heap.bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);let end=0x3696;while(end<bytes.length&&bytes[end]!==0)end++;if(end===bytes.length)throw Error('Native Clock properties require terminated name.');const saved=nativeSavedToyReadIdentity(actor),name=(saved?.name??String.fromCharCode(...bytes.subarray(0x3696,end)))+` ${saved?.id??data.getInt16(0x3694,true)}'s Physical`;if(name.length>=256)throw Error('Native Clock properties require reached sprintf storage.');const text=heap.bytes(stack);for(let i=0;i<name.length;i++)text[i]=name.charCodeAt(i);text[name.length]=0;
   try{createNativeOptionStorage(world).read(world.global6658d0,text,bytes.subarray(0x3669,0x366a),1,3,0);if(bytes[0x3669]===0){createNativeFilmstripPlayback(world).selectNamed(s.field3c24,'HangingA');s.field3b6c=-50000;s.flag3b78=1;}heap.releaseStackStorage(stack);}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(stack);throw error;}
  }
  return{invoke,properties,clockProperties,clockGeometry};

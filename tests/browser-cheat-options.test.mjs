@@ -68,3 +68,11 @@ test('Stop pregnancy and Swap sex take only a selected pet and enforce independe
   await assert.rejects(api.apply({action,petId:'p'}),/disabled/);assert.equal(f.calls.filter(Array.isArray).length,count);
  }
 });
+
+test('optional litter size is bounded and copied before a queued conception',async()=>{
+ const f=fixture();for(const litterSize of[null,1,2,3,4])await f.api.apply({action:'make-pregnant',petId:'p',partnerId:'q',litterSize});
+ for(const litterSize of[0,5,'2',1.5,{},NaN])assert.throws(()=>f.api.apply({action:'make-pregnant',petId:'p',partnerId:'q',litterSize}),/litter size/i);
+ assert.throws(()=>f.api.apply({action:'love',petId:'p',partnerId:'q',litterSize:2}),/Unsupported/);
+ let release;f.boundary.run=op=>new Promise(resolve=>{release=()=>resolve(op());});const request={action:'make-pregnant',petId:'p',partnerId:'q',litterSize:2},pending=f.api.apply(request);request.litterSize=4;release();await pending;
+ assert.equal(f.calls.filter(Array.isArray).at(-1)[1].litterSize,2);
+});

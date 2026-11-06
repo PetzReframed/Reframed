@@ -486,3 +486,23 @@ test('frame live checkpoint restores floor and wall Physical through the actual 
  for(const gate of['unsaveable','temporary']){f.s.flag3669=1;f.s.flag366a=gate==='unsaveable'?0:1;f.s.field39a8=gate==='temporary'?0x200:0;f.capture();assert.deepEqual(f.read(key,1),Uint8Array.of(0));}
 });
 test('a native button flag left set after a popup release only blocks capture while that button is physically down',()=>{for(const[flag,id]of[['flag2da',1],['flag2d0',2]]){let held=false;const f=fixture({buttonDown:x=>x===id&&held});f.shell[flag]=1;assert.equal(f.api.capture().captured,true,flag);held=true;const before=[...f.stored];assert.deepEqual(f.api.capture(),{captured:false,reason:'pointer-capture'});assert.deepEqual([...f.stored],before);}});
+
+import {createNativeCaseCleanup} from '../web/native-case-cleanup.js';
+import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
+test('explicit Salon duplicate cleanup removes restored rows from the next native checkpoint',()=>{
+ const f=fixture({checkpoint:true,toyNames:['Sponge','Towel','Sponge','Towel']}),area=createNativeAreaStorage(f.heap,f.world.allocateNativePetConstruction(0xca0),'salon');
+ area.field0=nativeSalonTables({container:'Area/Salon.env',sha256:NATIVE_SALON_MODULE_SHA256}).root;area.flag8=1;area.field9.set(ansi('Family Room'));
+ area.field10c=3;
+ const actors=[f.parent,f.nested,f.extra,f.last];area.field110=f.world.allocateNativePetConstruction(16);area.field114=4;
+ actors.forEach((a,i)=>{f.heap.writePointer(area.field110,i*4,a);a.execution.field3b64=area;a.execution.flag365d=0;a.execution.field3430.field114=0;});
+ area.fieldc6c=f.parent;area.fieldc70=f.nested;
+ f.manager.field34=[{fieldc:area}];f.manager.field38=1;f.manager.field4.fieldc=area;f.manager.field14.fieldc=area;
+ f.world.global66a820=area;
+ const caseActor={execution:{field0:NATIVE_CASE_TABLES.root,field3430:{},field3c60:1}};f.world.setNativeCaseSize4e2b90=()=>{};
+ createNativeCaseCleanup(f.world).cleanUpPlaypen(caseActor,1,true);
+ assert.deepEqual(actors.map(a=>a.execution.flag1c8),[0,0,1,1]);
+ assert.equal(f.api.capture().captured,true);
+ assert.equal(f.read("Host Family Room's ListSize",4),null);
+ assert.equal(f.read("Host Family Room's AlpoInfo",4*0x2b4),null,'neither temporary pair nor unavailable extras can be restored');
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});

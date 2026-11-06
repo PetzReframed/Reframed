@@ -86,19 +86,21 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
   const lp=(1|((scan&255)<<16)|(scan&0x100?1<<24:0)|(altAfter?1<<29:0)|(previous?1<<30:0)|(up?0x80000000:0))|0;
   post(hwnd,(system?0x104:0x100)+(up?1:0),vk,lp);e.preventDefault();
  }
+ // An ordered cancellation also clears button messages posted before DOM cancellation.
+ function cancelPointerInput(){if(!inputPlatform.cancelApplicationPointers)return;inputPlatform.cancelApplicationPointers();for(const hwnd of windows.keys())post(hwnd,0x1f,0,0);}
  function activate(next){if(active===next)return;active=next;for(const hwnd of windows.keys())send(hwnd,0x1c,next?1:0,0);}
  function listen(owner,name,fn){owner.addEventListener(name,fn);listeners.push([owner,name,fn]);}
  listen(doc,'pointerdown',e=>{if(e.pointerType==='mouse'){pointerId=e.pointerId;pointerButtons=e.buttons;}});
  listen(doc,'pointerup',e=>{if(e.pointerId===pointerId)pointerButtons=e.buttons;});
- listen(doc,'pointercancel',e=>{if(e.pointerId===pointerId){pointerButtons=0;changeCapture(null);pointerId=null;}});
- listen(doc,'lostpointercapture',e=>{if(pointerButtons&&e.pointerId===pointerId&&windows.get(capture)?.client===e.target)changeCapture(null);});
+ listen(doc,'pointercancel',e=>{if(e.pointerId===pointerId){cancelPointerInput();pointerButtons=0;changeCapture(null);pointerId=null;}});
+ listen(doc,'lostpointercapture',e=>{if(pointerButtons&&e.pointerId===pointerId&&windows.get(capture)?.client===e.target){cancelPointerInput();changeCapture(null);}});
  for(const name of ['mousedown','mouseup','mousemove'])listen(doc,name,mouse);
  for(const name of ['keydown','keyup'])listen(doc,name,keyboard);
  listen(doc,'contextmenu',e=>{if(capture!==null||hit(e.target)!==null)e.preventDefault();});
  listen(doc,'focusin',e=>{if(container.contains?.(e.target))activate(true);});
  listen(doc,'focusout',e=>{if(e.relatedTarget&&!container.contains?.(e.relatedTarget))activate(false);});
  listen(doc.defaultView,'focus',()=>{if(container.contains?.(doc.activeElement))activate(true);});
- listen(doc.defaultView,'blur',()=>{activate(false);keys.clear();altAlone=false;pointerButtons=0;changeCapture(null);pointerId=null;});
+ listen(doc.defaultView,'blur',()=>{activate(false);cancelPointerInput();keys.clear();altAlone=false;pointerButtons=0;changeCapture(null);pointerId=null;});
  function suspend(){live();if(suspended)fail('exclusive asynchronous input suspension');suspended=true;let released=false;return()=>{if(released)return;released=true;suspended=false;};}
  function dispose(){if(disposed)return;changeCapture(null);for(const [owner,name,fn]of listeners)owner.removeEventListener(name,fn);for(const w of windows.values())w.client.removeEventListener('wheel',w.onWheel);windows.clear();keys.clear();disposed=true;}
  return{bindWindow,unbindWindow,suspend,dispose,hostServices:{setCapture,releaseCapture,getCapture:()=>{live();return capture;}},diagnostics:()=>({windows:windows.size,captured:capture!==null,active,disposed})};

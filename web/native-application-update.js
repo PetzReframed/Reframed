@@ -47,7 +47,8 @@ export function createNativeApplicationUpdate(world){
    const target=shell(),source=shell();word(target,at+8,word(source,at));word(target,at+12,word(source,at+4));
   }
   const active=(byte(shell(),0x28)!==0||word(shell(),0x274)===5)&&word(shell(),0x550)===0&&byte(shell(),0x554)===0;
-  for(const [at,source]of [[0x2da,0x2c],[0x2d0,0x2d],[0x2ee,0x2e],[0x2e4,0x2f]]){const target=shell();byte(target,at,active?byte(app,source):0);}
+  const pointer=world.sampleNativeApplicationPointerInput===undefined?null:call('sampleNativeApplicationPointerInput',app,advance,active);
+  for(const [at,source,key]of [[0x2da,0x2c,'left'],[0x2d0,0x2d,'right'],[0x2ee,0x2e,'doubleLeft'],[0x2e4,0x2f,'doubleRight']]){const target=shell();byte(target,at,active?(pointer?pointer[key]:byte(app,source)):0);}
   if(advance){byte(app,0x2e,0);byte(app,0x2f,0);}
   const raw=call('getNativeApplicationInputScratch');if(!(raw instanceof Uint8Array)||raw.length!==32)fail('actual32-byte input scratch');
   const data=new DataView(raw.buffer,raw.byteOffset,raw.length);
@@ -56,8 +57,8 @@ export function createNativeApplicationUpdate(world){
   call('getCursorPos',cursor);const hwnd=shell().field540;
   rect.left=rect.top=rect.right=rect.bottom=0;origin.x=origin.y=0;
   call('clientToScreen',hwnd,origin);call('getClientRect',hwnd,rect);call('offsetRect',rect,origin.x,origin.y);
-  let target=shell(),source=shell();word(target,0x2f8,(cursor.x-word(source,0x2bc)-rect.left)|0);
-  target=shell();source=shell();word(target,0x2fc,(cursor.y-word(source,0x2c0)-rect.top)|0);
+  let target=shell(),source=shell();word(target,0x2f8,((pointer?.point?pointer.point.x:cursor.x-rect.left)-word(source,0x2bc))|0);
+  target=shell();source=shell();word(target,0x2fc,((pointer?.point?pointer.point.y:cursor.y-rect.top)-word(source,0x2c0))|0);
  }
  function* updateNativeApplication402f30Task(app){
   if(byte(app,0x10))return;

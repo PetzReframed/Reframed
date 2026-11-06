@@ -300,8 +300,11 @@ export function createNativeObstacleCourseChildren(world){
   if(kind==='slalom')for(let i=0;i<3;i++){const key='field'+(0x3c68+i*4).toString(16),p=s[key];if(!nil(p)){v(p,0,1);s[key]=null;}s[key]=null;}
   if(kind==='bridge'&&!nil(s.field3c64)){const b=s.field3c64;createNativeAreaLedgeRegistration(world).remove(s.field3c60,b);s.field3c64=null;reclaimAtExit(b);}
   if(kind==='table'&&!nil(s.field3c68)){createNativeAreaLedgeRegistration(world).remove(s.field3c64,s.field3c68);reclaimAtExit(s.field3c68);}
-  if(kind==='hoop'&&!nil(s.field3c6c)){const toy=s.field3c6c;use('removeNativeObstacleCourseToyFromArea',(area,x)=>createNativeSceneMembership(world).remove(area,x),s.field3c60,toy);s.field3c6c=null;
-   if(nil(toy.execution.field3c38))use('deleteNativeObstacleCourseToy',x=>createNativeActorDeletion(world).invoke(x,x.execution.field0,0,1),toy);} //port correction: a Gold Hoop nobody holds is deleted (the original leaks it)
+  if(kind==='hoop'&&!nil(s.field3c6c)){const toy=s.field3c6c;
+   // Original5859c0 removes even a held toy and orphans it. Preserve its current
+   // owner (Area for cursor holding, pet Host for carrying); normal owner cleanup applies.
+   if(nil(toy.execution.field3c38)){use('removeNativeObstacleCourseToyFromArea',(area,x)=>createNativeSceneMembership(world).remove(area,x),s.field3c60,toy);s.field3c6c=null;
+    use('deleteNativeObstacleCourseToy',x=>createNativeActorDeletion(world).invoke(x,x.execution.field0,0,1),toy);}else s.field3c6c=null;} //port correction: an unheld Gold Hoop is deleted (the original leaks it)
   createNativeAlpoDestruction(world).destroy(actor);}
  // Port correction: the original never deletes a removed bridge or table ledge (a pet may still stand on it,
  // +367c); the port keeps it for the session and frees it at process exit (CRT atexit).

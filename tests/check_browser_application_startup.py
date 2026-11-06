@@ -16,6 +16,7 @@ def main():
     parser.add_argument('--virtual-time',action='store_true')
     # --worker runs the same case in a dedicated worker through the page bridge.
     parser.add_argument('--worker',action='store_true')
+    parser.add_argument('--wasm-mode',choices=('on','off'),default='on')
     # --speed runs the whole case at Options > Game Speed 2x or 3x.
     parser.add_argument('--speed',type=int,default=1,choices=(1,2,3))
     parser.add_argument('--deferred-refresh',action='store_true',help='Synthetic delayed refresh write through the actual browser startup owner')
@@ -27,11 +28,15 @@ def main():
         manifest=export_application_bundle(application_startup_payload(),bundle)
         size=sum(entry['size'] for entry in manifest['entries'])+manifest['strings']['size']+manifest.get('bytes',{'size':0})['size']
         print(f"Application bundle: {len(manifest['entries'])} packets, {size} bytes",flush=True)
-        run_startup(update_count,virtual_time,worker,bundle,arguments.deferred_refresh,arguments.speed)
+        run_startup(update_count,virtual_time,worker,bundle,arguments.deferred_refresh,arguments.speed,wasm_mode=arguments.wasm_mode)
 
 
-def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,speed=1,travel=None):
+def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,speed=1,travel=None,*,wasm_mode='on',close_after_run=False,trace=False):
     """travel (main runtime): {at, scene, report}, see browser-application-startup-fixture.mjs."""
+    if wasm_mode not in ('on','off'):
+        raise ValueError('wasm_mode must be on or off')
+    # Default on exercises the shipped kernels; off proves the real load-failure fallback.
+    wasm_paths=('/web/native-wasm-kernels.wasm','/web/native-wasm-kernels-scalar.wasm')
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -41,6 +46,12 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
             if re.fullmatch(r'/api/native-application/(?:manifest\.json|[a-f0-9]{64}\.(?:json|bin))',path) and (bundle/path.rsplit('/',1)[1]).is_file():
                 content_type='application/octet-stream' if path.endswith('.bin') else 'application/json'
                 body=(bundle/path.rsplit('/',1)[1]).read_bytes()
+            elif path in wasm_paths:
+                content_type='application/wasm'
+                if wasm_mode == 'on':
+                    body=(ROOT/path[1:]).read_bytes()
+                else:
+                    status,body=404,b'WASM disabled for fallback test'
             elif path == '/':
                 content_type, body = 'text/html', b'<div id="game" style="width:1024px;height:768px;position:relative"></div>'
             elif re.fullmatch(r'/(web|tests)/[a-z0-9-]+\.(js|mjs)', path) and (ROOT / path[1:]).is_file():
@@ -66,36 +77,43 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
             page = browser.new_page(viewport={"width":1200,"height":900})
             page.on('requestfailed', lambda request: print('Request failed:',request.url,request.failure,flush=True))
             page.goto(f'http://127.0.0.1:{server.server_port}')
-            page.evaluate('''async ()=>{
+            page.evaluate('''async mode=>{
+                const wasm=await import('/web/native-wasm-kernels.js');
+                await wasm.nativeWasmKernelsLoaded;
+                window.startupWasm={ready:wasm.nativeWasmKernels.ready,simd:wasm.nativeWasmKernels.simd};
+                if(startupWasm.ready!==(mode==='on'))throw Error('Main WASM readiness differs from requested mode');
                 window.startupPacket=await (await import('/web/native-application-loader.js')).loadNativeApplicationPayload();
                 window.startupModule=await import('/tests/browser-application-startup-fixture.mjs');
                 await import('/web/native-renderer-margin-initialization.js');
-            }''')
+            }''',wasm_mode)
             if worker:
                 # The worker loads every module before the page goes offline.
-                page.evaluate('''async ()=>{
+                page.evaluate('''async mode=>{
                     window.startupBridge=(await import('/web/browser-native-application-host.js')).connectBrowserPageWorker;
-                    window.startupWorker=new Worker('/tests/browser-application-startup-worker.js',{type:'module'});
-                    await new Promise((resolve,reject)=>{startupWorker.onmessage=e=>{if(e.data.k==='ready')resolve();};startupWorker.onerror=e=>reject(Error(e.message));});
-                }''')
+                    window.startupWorker=new Worker('/tests/browser-application-startup-worker.js?wasm_mode='+mode,{type:'module'});
+                    await new Promise((resolve,reject)=>{startupWorker.onmessage=e=>{if(e.data.k==='ready'){if(e.data.error)reject(Error(e.data.error));else{window.startupWorkerWasm=e.data.wasm;resolve();}}};startupWorker.onerror=e=>reject(Error(e.message));});
+                }''',wasm_mode)
+            wasm_state=page.evaluate('({main:startupWasm,worker:window.startupWorkerWasm??null})')
+            for realm in ('main','worker') if worker else ('main',):
+                assert wasm_state[realm]['ready'] == (wasm_mode == 'on'),wasm_state
             requests=[]
             def block(route):
                 requests.append(route.request.url)
                 route.abort()
             page.context.route('**/*',block)
             page.context.set_offline(True)
-            page.evaluate('''([updateCount,virtualTime,worker,deferredRefresh,speed,travel])=>{
+            page.evaluate('''([updateCount,virtualTime,worker,deferredRefresh,speed,travel,closeAfterRun,trace])=>{
                 window.startupStatus={done:false};
                 if(worker){
                     const bridge=startupBridge({view:window,worker:startupWorker,roots:{container:document.querySelector('#game'),optionStorage:sessionStorage,audioContext:new AudioContext()},
                         onMessage:data=>{if(data.k==='done')startupStatus=data.error?{done:true,error:data.error}:{done:true,result:data.result};}});
-                    startupWorker.postMessage({k:'run',buffer:bridge.buffer,roots:bridge.roots,payload:startupPacket,updateCount,virtualTime,deferredRefresh,speed});
+                    startupWorker.postMessage({k:'run',buffer:bridge.buffer,roots:bridge.roots,payload:startupPacket,updateCount,virtualTime,deferredRefresh,speed,closeAfterRun,trace});
                     return;
                 }
-                startupModule.runApplicationStartupCase(startupPacket,document.querySelector('#game'),{updateCount,virtualTime,deferredRefresh,speed,travel}).then(
+                startupModule.runApplicationStartupCase(startupPacket,document.querySelector('#game'),{updateCount,virtualTime,deferredRefresh,speed,travel,closeAfterRun,trace}).then(
                     result=>{startupStatus={done:true,result};},
                     error=>{startupStatus={done:true,error:error.message+'\\n'+error.stack};});
-            }''',[update_count,virtual_time,worker,deferred_refresh,speed,travel])
+            }''',[update_count,virtual_time,worker,deferred_refresh,speed,travel,close_after_run,trace])
             pages=[];warnings=[]
             for step in range(20):
                 # Intro pages carry a native dialog id; the splash window, visible while a worker loads, does not.
@@ -104,6 +122,7 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
                 if status['done']:
                     if status.get('error'):
                         raise RuntimeError(status['error'])
+                    status['result']['wasm']={'mode':wasm_mode,**wasm_state}
                     assert status['result']['phase']==2,status
                     assert status['result']['resourcePackets']==43 and status['result']['scenes']==19,status
                     assert status['result']['snowSceneRegistered'] and status['result']['circusRegistered'],status
@@ -130,8 +149,10 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
                 if warning.count():
                     message=warning.last.inner_text()
                     button=warning.last.get_by_role('button',name='OK',exact=True)
+                    if not button.count() and close_after_run:
+                        button=warning.last.get_by_role('button',name='Yes',exact=True)
                     if not button.count():
-                        raise RuntimeError('Unexpected rescan error choice: '+message)
+                        raise RuntimeError('Unexpected native dialog choice: '+message)
                     warnings.append(message)
                     button.click()
                     continue

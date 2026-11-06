@@ -12,9 +12,25 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests import check_browser_native_obstacle_course as base
+from tests.check_browser_native_family_mode_upgrade import close_game
 
 ROOT=Path(__file__).parents[1]
 BUDGET={'updates':3600,'wallSeconds':600}
+FINAL_BUDGET={'updates':600,'wallSeconds':60}
+
+
+def wait_final_outcome(initial,read,tick,now,pause):
+    begin=tick();started=now();state=initial;transitions=[]
+    while True:
+        decision={'updates':tick()-begin,'wallSeconds':now()-started}
+        game=state['game'];phase=game['state'] if game else None
+        if not transitions or transitions[-1]!=phase:transitions.append(phase)
+        if decision['updates']>=FINAL_BUDGET['updates'] or decision['wallSeconds']>=FINAL_BUDGET['wallSeconds']:
+            return state,{'reason':'budget','decision':decision,'states':transitions,'budget':FINAL_BUDGET,'observed':state}
+        if game is None or phase in (6,7):
+            return state,{'reason':'terminal','decision':decision,'states':transitions,'budget':FINAL_BUDGET,'observed':state}
+        pause();state=read()
+
 
 def within_budget(updates,wall_seconds):
     return updates<BUDGET['updates'] and wall_seconds<BUDGET['wallSeconds']
@@ -75,6 +91,33 @@ EXTRA_INSTALL=r'''
  const restore=o.restore;o.restore=()=>{w.dispatchWorldSpriteUpdateTask=previous;restore();};
 '''
 
+CLIENT_BOUNDS=r'''R=>{const{world,windows}=R.owners,client=windows.clientElement(world.getShlGlobals().field540);
+ const width=client.clientWidth,height=client.clientHeight;
+ if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw Error('Positive game client dimensions required');
+ return[0,0,width,height];}'''
+
+
+def check_placement_bounds(placement,rect):
+    left,top,right,bottom=placement['screen'];x,y=placement['x'],placement['y']
+    assert left+(rect[2]-rect[0])/2+10<x<right-(rect[2]-rect[0])/2-10,(placement,rect)
+    assert top+(rect[3]-rect[1])/2+10<y<bottom-(rect[3]-rect[1])/2-10,(placement,rect)
+
+
+def cleanup_failure(page,poll,out,primary,close_native=close_game):
+    record={'primaryError':str(primary),'releaseErrors':[]}
+    for button in ('left','right'):
+        try:page.mouse.up(button=button)
+        except Exception as error:record['releaseErrors'].append(str(error))
+    try:
+        if page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
+            record['closed']=close_native(page,poll)
+        else:record['alreadyClosed']=True
+    except Exception as error:record['closeError']=str(error)
+    (out/'failure-cleanup.json').write_text(json.dumps(record,indent=2),encoding='utf-8')
+    print(json.dumps({'stage':'obstacle-course-failure-cleanup',**record}),flush=True)
+    return record
+
+
 PLACEMENT=r'''async(R,C,G)=>{
  const{world:w}=R.owners,{createNativePetRestoredAdmission}=await import('/native-pet-restored-admission.js');
  const row=G.obstacleHoopTrace.read(),pet=G.obstacleObservation.read().pet,sh=w.getShlGlobals(),a=w.global66a820;
@@ -85,8 +128,8 @@ PLACEMENT=r'''async(R,C,G)=>{
  // pet's foot elevation. Restored admission samples y between it and bottom.
  // Keep the fixed hoop centre at least half a pet height below that boundary.
  const y=Math.ceil(Math.max(floor+height/2,((r[1]+r[3])/2)-height/2));
- return{row,x,y,floor,petHeight:height,screen:[sh.field2ac,sh.field2b0,sh.field2b4,sh.field2b8]};
-}'''
+ return{row,x,y,floor,petHeight:height,screen:CLIENT_BOUNDS(R)};
+}'''.replace('CLIENT_BOUNDS', '('+CLIENT_BOUNDS+')')
 
 HELP=r'''  def help_hoop(g,passed):
    trace=lambda:native(page,'(R,C,G)=>G.obstacleHoopTrace.read()')
@@ -96,8 +139,7 @@ HELP=r'''  def help_hoop(g,passed):
    grabbed=trace();assert grabbed['hoop'] and grabbed['hoop']['held'],('single hoop pickup missed',grabbed)
    assert grabbed['hoop']['token']==placement['row']['hoop']['token'],grabbed
    rect=grabbed['hoop']['rect'];left,top,right,bottom=placement['screen'];x,y=placement['x'],placement['y']
-   assert left+(rect[2]-rect[0])/2+10<x<right-(rect[2]-rect[0])/2-10,(placement,rect)
-   assert top+(rect[3]-rect[1])/2+10<y<bottom-(rect[3]-rect[1])/2-10,(placement,rect)
+   check_placement_bounds(placement,rect)
    current=native(page,POINT,centre(rect));target=native(page,POINT,[x,y])
    page.mouse.move(pointer['x']+target['x']-current['x'],pointer['y']+target['y']-current['y'],steps=8);ticks(3)
    fixed=trace();assert fixed['hoop']['held'],fixed
@@ -121,7 +163,8 @@ HELP=r'''  def help_hoop(g,passed):
     page.screenshot(path=str(args.out/'hoop-terminal.png'))
     print(json.dumps({'stage':'stationary-hoop-terminal',**record}),flush=True)
     native(page,'(R,C,G)=>{G.obstacleHoopTrace.enabled=false;}')
-    page.mouse.up();ticks(2)
+    # Successful pass keeps the stationary public hold through the final grin.
+    if reason!='game-transition':page.mouse.up();ticks(2)
   hoop_proof={}
   helpers={'slalom':help_slalom,'bridge':help_bridge,'table':help_table,'hoop':help_hoop}
 '''
@@ -134,8 +177,25 @@ def build_run():
     source=replace_once(source,"   result='passed' if ended and ended['game'] and ended['game']['passed']>passed_before else 'ended' if ended else 'timeout'","   result='passed' if ended and ended['game'] and ended['game']['passed']>passed_before else 'incomplete' if NAMES[index]=='hoop' else 'ended' if ended else 'timeout'")
     source=source.replace("f'local/mini-game-obstacle/obstacle-{args.runtime}-", "f'{args.out}/obstacle-{args.runtime}-")
     source=replace_once(source,"  print(json.dumps({'stage':'obstacle-course-accepted'", "  assert won,'Incomplete: stationary held hoop did not produce a public course win; diagnostics and clean quit retained'\n  assert hoop_proof.get('reason')=='game-transition',hoop_proof\n  proof=hoop_proof['trace'];assert proof['saw526'] and proof['sawLatch'] and not proof['lostOwnership'],hoop_proof\n  assert any(a['stage']=='request' and a['target']==hoop_proof['fixed']['hoop']['token'] for a in proof['actions']),hoop_proof\n  print(json.dumps({'stage':'obstacle-course-accepted'")
+    source=replace_once(source,'  s=read();quit_pressed=False', '''  s=read();quit_pressed=False
+  final_proof=None
+  if s['game'] is not None and s['game']['passed']>=4:
+   s,final_proof=wait_final_outcome(s,read,tick,time.monotonic,lambda:page.wait_for_timeout(100))
+   (args.out/'final-transition.json').write_text(json.dumps(final_proof,indent=2),encoding='utf-8')
+   print(json.dumps({'stage':'obstacle-course-final-transition',**final_proof}),flush=True)
+  release_before=read()
+  page.mouse.up(button='left');page.mouse.up(button='right');ticks(2)
+  release_proof={'before':release_before,'after':read(),'finalOutcome':final_proof}
+  (args.out/'public-release.json').write_text(json.dumps(release_proof,indent=2),encoding='utf-8')
+  print(json.dumps({'stage':'obstacle-course-public-release',**release_proof}),flush=True)''')
     namespace=dict(base.__dict__)
     source=replace_once(source,"  assert hoop_proof.get('reason')=='game-transition',hoop_proof", "  assert hoop_proof.get('reason')=='game-transition',hoop_proof\n  decision=hoop_proof['decision'];assert within_budget(decision['updates'],decision['wallSeconds']),hoop_proof")
+    source=replace_once(source,' except Exception:\n', ' except Exception as primary:\n')
+    source=replace_once(source,'  raise\n finally:context.close()', "  if 'page' in locals():\n   try:cleanup_failure(page,poll,args.out,primary)\n   except Exception as cleanup:print(json.dumps({'stage':'obstacle-course-failure-cleanup-error','primaryError':str(primary),'error':str(cleanup)}),flush=True)\n  raise\n finally:context.close()")
+    namespace['cleanup_failure']=cleanup_failure
+    namespace['close']=close_game  # Successful save/reload paths assert every native owner group.
+    namespace['check_placement_bounds']=check_placement_bounds
+    namespace['wait_final_outcome']=wait_final_outcome
     namespace['within_budget']=within_budget
     namespace['INSTALL']=replace_once(base.INSTALL,' return o.read();',EXTRA_INSTALL+' return o.read();')
     namespace['HOOP_PLACEMENT']=PLACEMENT
@@ -151,7 +211,7 @@ def main():
     run,generated,install=build_run();(args.out/'generated-run.py').write_text(generated,encoding='utf-8')
     body=filter_observer((ROOT/'web/native-goal-hoop-filter.js').read_text(encoding='utf-8')).encode('utf-8')
     plan=plan_observer((ROOT/'web/native-plan-jump-through-hoop.js').read_text(encoding='utf-8')).encode('utf-8')
-    paths=list((ROOT/'web').rglob('*.js'))+imported_test_helpers()+[Path(__file__),Path(base.SAVED_PET),ROOT/'assets/native-application/manifest.json',ROOT/'assets/native-application-fonts.json']
+    paths=sorted(p for folder in ('web','assets/native-application') for p in (ROOT/folder).rglob('*') if p.is_file())+imported_test_helpers()+[Path(__file__),Path(base.SAVED_PET),ROOT/'assets/native-application-fonts.json']
     hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     proof={'before':hashes(),'servedFilterSha256':hashlib.sha256(body).hexdigest(),'servedPlanSha256':hashlib.sha256(plan).hexdigest(),'budget':BUDGET,'requests':0,'planRequests':0}
     (args.out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')

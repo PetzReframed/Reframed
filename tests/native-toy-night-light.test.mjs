@@ -59,11 +59,11 @@ test('RunUpdate shows the off group once, then mounts and lights while the draw 
  f.world.global66a820.flag220=1;f.api.runUpdate(f.light,()=>{},()=>{});assert.deepEqual(f.stacked(),['catlightonBright']);
 });
 
-test('RunUpdate leaves a grabbed light alone, uses half-open rectangles and stops on a non-Area host',()=>{
+test('RunUpdate leaves a grabbed light alone and uses half-open rectangles',()=>{
  const f=fixture();f.film.field112=0;f.heap.bytes(f.light)[0x3c94]=0;
  f.api.runUpdate(f.light,()=>{},()=>{});assert.deepEqual(f.stacked(),[]);assert.equal(f.calls.some(c=>c[0]===0x2a8),false);
  f.film.field112=1;f.point.x=50;f.api.runUpdate(f.light,()=>{},()=>{});assert.deepEqual(f.stacked(),[]);
- f.s.field3b64={field0:{address:0x123}};f.world.castNativeAreaHost=()=>null;assert.throws(()=>f.api.runUpdate(f.light,()=>{},()=>{}),/null Area/);
+
 });
 
 test('the Paw Night Light uses its own groups',()=>{
@@ -111,4 +111,38 @@ test('the drop query matches its Match table by address after the drop-target se
  const list=f.world.allocateNativePetConstruction(4);f.heap.writePointer(list,0,f.light);Object.assign(f.world.global66a820,{field110:list,field114:1,flag109:0,field10c:0});
  f.api.dropped(f.light,null,null);
  assert.deepEqual(f.stacked(),['MountedA','HangingA','catlighton']);
+});
+
+function nonAreaParent(f,kind){
+ if(kind==='null')return null;
+ const info=nativeLoadInfoStorage(f.world.allocateNativePetConstruction(0x430));info.field308=0;info.field0=124;
+ const basket=createNativeFamilyRoomToyFactory(f.world,f.heap).getSprite(find('Toyz/Wicker Basket.toy'),info,null);
+ assert.equal(nativeFamilyRoomToyHostKind(basket.execution.field3430.field0),'bask');
+ return basket.execution.field3430;
+}
+for(const container of NATIVE_NIGHT_LIGHT_MODULES)for(const parentKind of ['basket','null']){
+ test(`${container} update with ${parentKind} parent skips mounting and retains base/geometry work`,()=>{
+  const f=fixture(container),off=container.includes('Cat ')?'catlightoff':'pawlightoff';
+  f.s.field3b64=nonAreaParent(f,parentKind);f.s.flag3669=1;f.s.field3b6c=0;
+  f.world.nextRandom=()=>assert.fail('non-Area update must not consume RNG');
+  const bases=[],children=[];
+  f.api.runUpdate(f.light,a=>bases.push(a),(a,slot,...args)=>children.push([a,slot,...args]));
+  assert.deepEqual(bases,[f.light]);assert.deepEqual(children.map(c=>c[1]),[0x48,0x1f8]);
+  assert.deepEqual(f.stacked(),[off]);assert.equal(bytes(f,0x3669),1);assert.equal(f.s.field3b6c,0);
+  assert.equal(f.calls.some(c=>c[0]===0x2a8),false);assert.equal(f.heap.stackDiagnostics().frames,0);
+ });
+ test(`${container} slow unobstructed drop with ${parentKind} parent follows physical off fallback`,()=>{
+  const f=fixture(container),off=container.includes('Cat ')?'catlightoff':'pawlightoff';
+  f.s.field3b64=nonAreaParent(f,parentKind);f.s.flag3669=0;f.s.field3b6c=-50000;
+  new DataView(f.heap.bytes(f.light).buffer,f.heap.bytes(f.light).byteOffset).setFloat64(0x3bd0,0,true);
+  sprites(f,[]);f.world.nextRandom=()=>assert.fail('non-Area drop must not consume RNG');
+  f.api.dropped(f.light,'DroppedA','RestingA');
+  assert.deepEqual(f.stacked(),[off]);assert.equal(bytes(f,0x3669),1);assert.equal(f.s.field3b6c,0);
+  assert.equal(f.calls.some(c=>c[0]===0x2a8&&c[1]===5),false);assert.equal(f.heap.stackDiagnostics().frames,0);
+ });
+}
+
+test('unknown parent RTTI still requires an explicit native cast service',()=>{
+ const f=fixture();f.s.field3b64={field0:{address:0x123}};
+ assert.throws(()=>f.api.runUpdate(f.light,()=>{},()=>{}),/castNativeAreaHost for unknown Host RTTI/);
 });

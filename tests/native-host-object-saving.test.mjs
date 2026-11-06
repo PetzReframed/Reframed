@@ -63,17 +63,17 @@ test('constructed Brush saves live inline bounds and all native properties witho
 });
 
 
-test('actual Hole initialization saves empty DLL path and Host Load dispatches MakeHoleHere by name',async()=>{
+test('actual Hole save/load preserves midpoint but recreates ID, surface and default properties',async()=>{
  const {createNativeSpriteHole,isNativeHoleTable}=await import('../web/native-sprite-hole.js');
  const {createNativeHostSavedObjects}=await import('../web/native-host-saved-objects.js');
  const {NATIVE_DOWNLOAD_AREA_TABLES}=await import('../web/native-download-area-construction.js');
- const f=fixture(),w=f.world,added=[],area=w.allocateNativePetConstruction(16);area.field0=NATIVE_DOWNLOAD_AREA_TABLES.root;let nextId=2000;
+ const f=fixture(),w=f.world,added=[],filmPaths=[],surfacePoints=[],area=w.allocateNativePetConstruction(16);area.field0=NATIVE_DOWNLOAD_AREA_TABLES.root;let nextId=2000,surface=2;
  delete w.invokeNativeHostSaveVirtual;
  Object.assign(w,{getNativeHoleStackBytes:(_a,n)=>new Uint8Array(n),mapNativeLoadInfoId:id=>id,
   getScriptCallbackGlobals:()=>null,getAlpoInitializationRegistry:()=>({actors:[],count:0,minimumId:100}),
-  constructNativeHoleFilmstrip:()=>({field114:{field98:0,field90:0,words:[]}}),loadNativeHoleFilmstrip:()=>{},
+  constructNativeHoleFilmstrip:()=>({field114:{field98:0,field90:0,words:[]}}),loadNativeHoleFilmstrip:(_film,path)=>filmPaths.push(path),
   findNativeHoleFrame:()=>0,countNativeHoleFrames:()=>26,getNativeHoleRectangle:(_f,out)=>out,
-  registerNativeHole:()=>{},initializeNativeHoleHost:()=>{},invokeNativeHoleAreaVirtual:()=>2,
+  registerNativeHole:()=>{},initializeNativeHoleHost:()=>{},invokeNativeHoleAreaVirtual:(_area,_table,slot,point)=>{assert.equal(slot,0xb4);surfacePoints.push([point.field0,point.field4]);return surface;},
   allocateNativeHoleId4ac930:start=>{assert.equal(start,2000);return nextId++;},
   addNativeHole4cdf00:(_manager,hole,scene)=>{assert.equal(scene,area);added.push(hole);},
   getNativeHostLoadStackBytes:n=>new Uint8Array(n),castNativeHostLoadArea:()=>area,
@@ -88,13 +88,26 @@ test('actual Hole initialization saves empty DLL path and Host Load dispatches M
   return delegated.virtual(actor,slot,...args);
  };
  const holes=createNativeSpriteHole(w),original=holes.makeHoleHere(area,{field0:31,field4:42});
- assert.ok(isNativeHoleTable(original.execution.field0));f.children([original]);f.api.save(f.host,1);
+ assert.ok(isNativeHoleTable(original.execution.field0));
+ // Exercise actual digging; other adjective changes are isolated fixture inputs.
+ for(let i=0;i<27;i++)holes.dig(original,true);
+ for(const [index,value] of [[2,99],[9,17],[25,12]])holes.virtual(original,0x190,index,value);
+ // A wider saved geometry fixture has the same midpoint as the initialized Hole.
+ Object.assign(original.execution,{field140:20,field144:30,field148:42,field14c:54});
+ f.children([original]);f.api.save(f.host,1);
  const bytes=f.read('AlpoInfo',0x2b4),d=new DataView(bytes.buffer),text=at=>Buffer.from(bytes.subarray(at,bytes.indexOf(0,at))).toString('latin1');
  assert.equal(text(0),'');assert.equal(text(0x104),'Hole');assert.equal(d.getInt32(0x208,true),-1);
- assert.equal(d.getUint16(0x20c,true),2000);assert.equal(d.getInt32(0x220,true),4);assert.equal(d.getInt32(0x228,true),16);
- createNativeHostSavedObjects(w).load(f.host);
+ assert.equal(d.getUint16(0x20c,true),2000);assert.equal(d.getInt32(0x220,true),4);
+ assert.deepEqual([2,8,9,25].map(i=>d.getInt32(0x220+i*4,true)),[99,80,17,12]);
+ // Host::Load's Hole branch uses the current surface and saved midpoint only.
+ // It does not restore the old ID, rectangle dimensions or 37 saved adjectives.
+ surface=1;createNativeHostSavedObjects(w).load(f.host);
  assert.equal(added.length,2);const restored=added[1];assert.ok(isNativeHoleTable(restored.execution.field0));
  assert.notEqual(restored,original);assert.equal(restored.execution.field3694,2001);
+ assert.deepEqual(surfacePoints,[[31,42],[31,42]]);
+ assert.deepEqual(filmPaths,[String.raw`\Art\Sprites\Hole\Hole_G1.spr`,String.raw`\Art\Sprites\Hole\Hole_D1.spr`]);
+ assert.deepEqual([0,2,8,9,25].map(i=>holes.virtual(restored,0x18c,i)),[4,16,-1,0,60]);
+ assert.equal(restored.execution.field3c24.field114.words[0],0);
  assert.deepEqual([restored.execution.field140,restored.execution.field144,restored.execution.field148,restored.execution.field14c],[26,37,36,47]);
  assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.platform.diagnostics().openKeys,0);
 });

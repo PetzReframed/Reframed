@@ -178,6 +178,16 @@ class SouthSeasAreaEvidence(unittest.TestCase):
                      'cmp edx, 0x32', 'cmp edx, 0xa', 'mov ecx, 7', 'call dword ptr [ebp + 0xe8]', 'call dword ptr [ebp + 0x394]', 'call dword ptr [eax + 0x274]',
                      'call dword ptr [edx + 0x34]', 'push 0x63', 'push 0x2a', 'call dword ptr [edx + 0x10]']:
             self.assertIn(line, make)
+        # +e8 consumes only selector3 (RET4), leaving the preceding zero as
+        # +394's unused third argument: gift, ball, 0, -1, 0, 1, 0.
+        at = make.index('call dword ptr [ebp + 0x394]')
+        self.assertEqual(make[at-12:at+1], [
+            'mov ebp, dword ptr [edi]', 'push ebx', 'push 1', 'push ebx',
+            'push -1', 'push ebx', 'push 3', 'mov ecx, edi',
+            'call dword ptr [ebp + 0xe8]', 'push eax', 'push esi',
+            'mov ecx, edi', 'call dword ptr [ebp + 0x394]'])
+        ball = list(self.md.disasm(self.exe.get_data(0x17d6d0, 0x35), 0x57d6d0))
+        self.assertEqual(next(i.op_str for i in ball if i.mnemonic == 'ret'), '4')
         self.assertEqual(self.imports[0x1000450c], 0x51a460)  # GoalToken
         self.assertEqual([self.text(BASE + x) for x in (0x6a30, 0x6a50, 0x6a64, 0x6a80, 0x6a9c, 0x6ab0, 0x6acc)],
                          ['\\Art\\Sprites\\Area\\SouthSeas\\', 'bd-southhost.lnz', 'BEvent_Dog_bd_southhost.txt', 'SouthSeas DogHostInfo Key',

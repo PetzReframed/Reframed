@@ -1,3 +1,4 @@
+import {nativeSavedHostReadName} from './native-saved-toy-read-identity.js';
 import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.js';
 import {nativeKitchenPropHostKind,nativeScenePropModule} from './native-kitchen-prop-tables.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
@@ -104,7 +105,10 @@ export function createNativeHostInitialization(actor, world) {
     const key = `Host ${cString(host.field9)}'s OnceOnly`;
     if (key.length >= 256) fail("256-byte option key backing");
     const cell = { field0: -1 };
-    call("readNativeHostOption", key, cell, 4, 3, 0);
+    const sourceName = nativeSavedHostReadName(host);
+    const readKey = sourceName === null ? key : `Host ${sourceName}'s OnceOnly`;
+    if (readKey.length >= 256) fail("256-byte option key backing");
+    call("readNativeHostOption", readKey, cell, 4, 3, 0);
     const value = signed(cell.field0, "stored OnceOnly");
     if (value === -1) {
       const vtable = host.field0;

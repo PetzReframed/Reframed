@@ -154,8 +154,8 @@ SIZE = "R=>R.owners.world.global66ab54.execution.field3c60"
 
 
 def camera(page, poll, tick, name):
-    """The camera (Sprite_Case button 2, +3c94) is enabled only on the small Case
-    (SetSize 4e2b90 size 2: buttons 2, 4 and 6); button 6 (+3cd4) shrinks the open Case."""
+    """Intentionally tests the folded Case camera (button 2, +3c94).
+    Size 2 retains buttons 2, 4 and 6; the separate camera-bar check covers sizes 0/1."""
     if native(page, SIZE) != 2:
         press(page, poll, tick, 'global66ab54', 0x3cd4)
         wait_native(page, "R=>R.owners.world.global66ab54.execution.field3c60===2")

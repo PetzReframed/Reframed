@@ -4,6 +4,7 @@ import {connectBrowserWorkerPage} from '../web/browser-worker-bridge.js';
 import {runApplicationStartupCase} from './browser-application-startup-fixture.mjs';
 // Imported on demand by the composition; loaded here while the page is online.
 import '../web/native-renderer-margin-initialization.js';
+import {nativeWasmKernels,nativeWasmKernelsLoaded} from '../web/native-wasm-kernels.js';
 
 let bridge=null;
 const plain=value=>JSON.parse(JSON.stringify(value,(_k,v)=>typeof v==='function'||typeof v==='bigint'?undefined:v));
@@ -12,9 +13,15 @@ self.onmessage=async({data})=>{
  if(data.k!=='run')return;
  bridge=connectBrowserWorkerPage({buffer:data.buffer,roots:data.roots});
  try{
-  const result=await runApplicationStartupCase(data.payload,bridge.container,{updateCount:data.updateCount,virtualTime:data.virtualTime,speed:data.speed??1,deferredRefresh:data.deferredRefresh,optionStorage:bridge.optionStorage,audioContext:bridge.audioContext,framePresenter:bridge.presenter()});
+  const result=await runApplicationStartupCase(data.payload,bridge.container,{updateCount:data.updateCount,virtualTime:data.virtualTime,speed:data.speed??1,deferredRefresh:data.deferredRefresh,closeAfterRun:data.closeAfterRun??false,trace:data.trace??false,optionStorage:bridge.optionStorage,audioContext:bridge.audioContext,framePresenter:bridge.presenter()});
   bridge.flush();self.postMessage({k:'done',result:plain(result)});
  }catch(error){bridge.flush();self.postMessage({k:'done',error:`${error?.message}\n${error?.stack}`});}
 };
-// Every static import has evaluated: the page may now go offline.
-self.postMessage({k:'ready'});
+// Install the handler first, then settle the asynchronous loader before the page
+// goes offline. Static import evaluation alone does not establish WASM readiness.
+const wasmMode=new URL(self.location.href).searchParams.get('wasm_mode')??'on';
+nativeWasmKernelsLoaded.then(()=>{
+ const wasm={ready:nativeWasmKernels.ready,simd:nativeWasmKernels.simd};
+ if(!['on','off'].includes(wasmMode)||wasm.ready!==(wasmMode==='on'))throw Error('Worker WASM readiness differs from requested mode');
+ self.postMessage({k:'ready',wasm});
+}).catch(error=>self.postMessage({k:'ready',error:error.message}));

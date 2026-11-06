@@ -16,7 +16,7 @@ export const BROWSER_CHEAT_CONTROLS=Object.freeze({
  'retake-picture':'retake_picture','retake-pictures':'retake_pictures',
 });
 export const browserCheatControlKey=action=>'menu.options.cheat_options.'+BROWSER_CHEAT_CONTROLS[action];
-const ARGUMENTS={'set-age':['value'],'grow-up':['value'],'set-need':['need','value'],'set-trait':['trait','value'],'set-mini-game':['game','wins','played'],'speed-up-pregnancy':['seconds'],'love':['partnerId'],'make-pregnant':['partnerId']};
+const ARGUMENTS={'set-age':['value'],'grow-up':['value'],'set-need':['need','value'],'set-trait':['trait','value'],'set-mini-game':['game','wins','played'],'speed-up-pregnancy':['seconds'],'love':['partnerId'],'make-pregnant':['partnerId','litterSize']};
 // Explicit player actions run at the Application's existing exclusive boundary.
 // Pet mutations remain in memory until the ordinary native save workflow runs.
 export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allowed=()=>true,actionAllowed=()=>true,run,inventory,pets,commit=()=>{}}={}){
@@ -44,7 +44,8 @@ export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allo
   if(Object.keys(request).some(key=>!keys.includes(key)))throw TypeError('Unsupported cheat argument.');
   if(isPet&&!allPets.has(action)&&(typeof request.petId!=='string'||!request.petId))throw TypeError('Select a pet first.');
   if((action==='set-age'||action==='grow-up')&&(!Number.isFinite(request.value)||!Number.isInteger(request.value)))throw TypeError('Enter a whole-number age / growth value.');
-  for(const key of keys.slice(2))if(key==='partnerId'?typeof request.partnerId!=='string'||!request.partnerId:!Number.isInteger(request[key]))throw TypeError(key==='partnerId'?'Select the other pet first.':'Enter whole numbers.');
+  if(action==='make-pregnant'&&request.litterSize!=null&&(!Number.isInteger(request.litterSize)||request.litterSize<1||request.litterSize>4))throw TypeError('Choose a litter size from 1 to 4, or natural.');
+  for(const key of keys.slice(2))if(key!=='litterSize'&&(key==='partnerId'?typeof request.partnerId!=='string'||!request.partnerId:!Number.isInteger(request[key])))throw TypeError(key==='partnerId'?'Select the other pet first.':'Enter whole numbers.');
   // Copy before queuing so changes to the caller's form cannot retarget an action.
   return{...request};
  }

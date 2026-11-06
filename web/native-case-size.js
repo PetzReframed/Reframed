@@ -19,7 +19,7 @@ export function createNativeCaseSize(world){
    const slots=world.nativeCaseSlots;if(slots)for(let k=2;k<slots.max;k++){const pet=slots.target(s,k);if(!nil(pet)){const state=(pet.execution??pet).field3d04;if(state>=13&&state<=16)return s.field3c60;}}} //port addition: the extra slot pets (native-case-slots.js)
   s.field3c60=value;
   if(value===2){for(const o of [0x3e36,0x3e32,0x3e34])s[`flag${o.toString(16)}`]=1;for(const o of [0x3e30,0x3e31,0x3e33,0x3e35,0x3e37,0x3e38,0x3e39])s[`flag${o.toString(16)}`]=0;s.field3d54=0;enableDoor(s.field3dc4,0);}
-  else if(value===0||value===1){for(const o of [0x3e30,0x3e31,0x3e33,0x3e35,0x3e36,0x3e38,0x3e39])s[`flag${o.toString(16)}`]=1;s.flag3e32=0;s.flag3e34=0;s.field3d54=2;s.flag3e37=value===1?1:0;enableDoor(s.field3dc4,1);}
+  else if(value===0||value===1){for(const o of [0x3e30,0x3e31,0x3e32,0x3e33,0x3e35,0x3e36,0x3e38,0x3e39])s[`flag${o.toString(16)}`]=1;s.flag3e34=0;s.field3d54=2;s.flag3e37=value===1?1:0;enableDoor(s.field3dc4,1);}
   const hostValue=s.field3c60===0?0:2,app=call('getNativeApplicationGlobals');if(!nil(app.field24)&&s.field353c!==hostValue){const fresh=call('getNativeApplicationGlobals');call('postMessage',fresh.field24,0x85d,0x84a50000,0);}s.field353c=hostValue;
   const discardedCast=()=>{const host=s.field3b64;if(!nil(host))castNativeStartupArea(host,world);};
   discardedCast();const before=s.field3c60;s.flag3e3a=0;s.flag3e3b=0;s.flag3e3c=0;const names=['SizeAA','SizeBA','SizeCA'];if(names[before]===undefined)throw Error('Native Case size requires original size-name table index.');playback.selectNamed(s.field3c24,names[before]);

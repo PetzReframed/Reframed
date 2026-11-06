@@ -50,6 +50,19 @@ export function createNativeSpriteStool(world,dispatch){
  function computeRectangle(out,input){const top=input.field4,left=(input.field0+5)|0,right=(input.field8-5)|0;out.field0=left;out.field4=top;out.field8=right;out.fieldc=(top+12)|0;return out;}
  function added(actor,host){return frame(actor,16,({views})=>{use('addNativeStoolBase',(a,h)=>createNativeToySceneMembership(world).added(a,h),actor,host);const area=cast(actor,host);if(nil(area))return;const rect=screen(views.record(0,16));for(const[offset,flag]of[[0x3c68,0],[0x3c6c,1]]){const p=allocate(48);let pending=true;try{const b=boundaries.construct(p,rect,0,flag);pending=false;actor.execution['field'+offset.toString(16)]=b;ledges.add(area,b);}catch(e){if(Number.isInteger(e?.nativeCode)&&pending)call('freeNativePetConstruction',p);throw e;}}});}
  function removed(actor,host,first,second){use('removeNativeStoolBase',(a,h,x,y)=>createNativeToySceneMembership(world).removed(a,h,x,y),actor,host,first,second);const area=cast(actor,host),s=actor.execution;if(nil(s.field3c68)||nil(area))return;for(const key of['field3c68','field3c6c']){ledges.remove(area,s[key]);const b=s[key];if(!nil(b)){const t=b.field0;if(world.invokeNativeStoolLedgeVirtual!==undefined)call('invokeNativeStoolLedgeVirtual',b,t,8,1);else createNativeLedgeDestruction(world).invoke(b,t,8,1);}s[key]=null;}}
+ // Original Stool destructors publish ToySprite before removal, leaking ledges
+ // after a shelf child moves to Crib. Retire only entries still registered in
+ // the actual parent Area: DownloadArea may already have deleted its entries.
+ function destroy(actor,destroyBase){const s=actor.execution,parent=s.field3b64,area=nil(parent)?null:cast(actor,parent);
+  if(!nil(area)&&!nil(area.field658)){const heap=nativeRuntimeMemoryFor(area);
+   for(const offset of [0x3c68,0x3c6c]){const bytes=heap.bytes(actor,offset,4),token=new DataView(bytes.buffer,bytes.byteOffset,4).getUint32(0,true);if(!token)continue;let boundary=null;
+    // Read the stored token without resolving a possibly already-retired owner.
+    for(let i=0;i<area.field65c;i++){const entry=heap.readPointer(area.field658,i*4);if(!nil(entry)&&heap.token(entry)===token){boundary=entry;break;}}
+    if(!nil(boundary)){ledges.remove(area,boundary);const table=boundary.field0;if(world.invokeNativeStoolLedgeVirtual!==undefined)call('invokeNativeStoolLedgeVirtual',boundary,table,8,1);else createNativeLedgeDestruction(world).invoke(boundary,table,8,1);s['field'+offset.toString(16)]=null;}
+   }
+  }
+  return destroyBase();
+ }
  function queryRiders(actor,wake){return frame(actor,wake?28:32,({heap,raw,views})=>{const base=wake?0:4;for(const o of[base,base+12,base+16,base+20,base+24])views.pointers.add(o);const vector=views.record(base,12),predicate=views.record(base+12,16),output=createNativeWorldFrameOutput(world),head=createNativeReferenceHeadDestruction(world);let stage=-1;
   try{vector.field0=null;vector.field4=0;vector.field8=0;vector.field0=allocate(0);stage=0;output.constructPredicate(predicate,0);stage=1;
    const adapter=new Proxy(world,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return output.invokePredicate;const r=o[k];return typeof r==='function'?r.bind(world):r;}});
@@ -71,5 +84,5 @@ export function createNativeSpriteStool(world,dispatch){
    f.release();
   }catch(e){if(Number.isInteger(e?.nativeCode))f.release();throw e;}}
  function invoke(actor,table,slot,...args){if(slot===0x1fc)return added(actor,...args);if(slot===0x200)return removed(actor,...args);if(slot===0x2e4)return properties(actor,args[0]);if(slot===0x2ec)return computeRectangle(...args);throw Error('Native Stool requires recovered slot.');}
- return{construct,properties,computeRectangle,added,removed,wakeRiders,updateRiders,runUpdateTask,runUpdate:(...a)=>runNativeSynchronousTask(runUpdateTask(...a)),invoke};
+ return{construct,properties,computeRectangle,added,removed,destroy,wakeRiders,updateRiders,runUpdateTask,runUpdate:(...a)=>runNativeSynchronousTask(runUpdateTask(...a)),invoke};
 }

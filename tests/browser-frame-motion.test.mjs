@@ -5,7 +5,7 @@ import {createBrowserFrameMotionCapture,composeBrowserFrameMotion,composeBrowser
 // One 24-bit top-down back surface and its display (offset 100,50).
 function fixture(width=20,height=8){
  const handle={},pixels=new Uint8Array(width*height*3),info={width,height,bitsPerPixel:24,stride:width*3,topDown:true};
- const surface={bitmapForSurface:()=>handle,describeBitmap:()=>info,bitmapPixels:()=>pixels};
+ const surface={bitmapForSurface:()=>handle,bitmapOriginForSurface:()=>({x:0,y:0}),describeBitmap:()=>info,bitmapPixels:()=>pixels};
  const capture=createBrowserFrameMotionCapture({surface}),canvas={},destination={};
  const fill=(x,y,w,h,v)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)pixels.set([v,v,v],(j*width+i)*3);};
  const rect=(l,t,r,b)=>({field0:l,field4:t,field8:r,fieldc:b});

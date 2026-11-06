@@ -236,12 +236,12 @@ test('ragdoll +40 recentres the draw rectangle on the point and returns the poin
  held.world.invokeUnknownNativeLightFrameVirtual=()=>assert.fail('module +40 must not fall back');
  createNativeLightFrameHost(held.world).invoke(held.actor,held.s.field0,0x40,{},25,25);assert.deepEqual([held.s.field140,held.s.field148],[20,30]);
 });
-test('ragdoll +200: Scarecrow keeps ToySprite removal with its groups; the ungrabbed Unicorn pushes AwayA on its Case filmstrip',()=>{
+test('ragdoll +200: Scarecrow keeps its groups; the ungrabbed Unicorn retains AwayA and restores its world resting frame',()=>{
  const uni=ragdoll('Unicorn'),{s}=uni;uni.world.invokeNativeToyAlpoRemoved=()=>uni.events.push(['alpo-removed']);s.field3c2c={fieldc:{}};
  uni.api.virtual(uni.actor,s.field0,0x200,{},0,0);
- assert.deepEqual(uni.events,[['alpo-removed'],['reset',0],['select','AwayA','away']]);
+ assert.deepEqual(uni.events,[['alpo-removed'],['reset',0],['select','AwayA','away'],['select','unicornReststill','main']]);
  // Scene removal reaches the same module body.
- uni.events.length=0;createNativeToySceneMembership(uni.world).removedBall(uni.actor,{},0,0);assert.deepEqual(uni.events.at(-1),['select','AwayA','away']);
+ uni.events.length=0;createNativeToySceneMembership(uni.world).removedBall(uni.actor,{},0,0);assert.deepEqual(uni.events.slice(-2),[['select','AwayA','away'],['select','unicornReststill','main']]);
  const grabbed=ragdoll('Unicorn');grabbed.world.invokeNativeToyAlpoRemoved=()=>{};grabbed.s.field3c2c={fieldc:{}};grabbed.s.field3320={pet:true};
  grabbed.world.invokeNativeToyClassVirtual=(a,table,slot,...args)=>slot===0x21c?grabbed.s.field3c2c.fieldc:slot===0x18c?grabbed.api.virtual(a,table,slot,...args):grabbed.events.push(['virtual',slot]);
  grabbed.api.virtual(grabbed.actor,grabbed.s.field0,0x200,{},0,0);

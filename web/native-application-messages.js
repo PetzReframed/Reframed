@@ -45,6 +45,9 @@ export function createNativeApplicationMessages(world){
   const stack=heap.registerStackStorage(bytes),v=createNativeHeapRecordViews(heap,stack),row=(at,size)=>v.record(at,size),span=(at,size)=>heap.bytes(stack,at,size),result=row(0x84,4);result.field0=0;
   const rect=at=>row(at,16),copy=(to,from)=>{for(const at of[0,8,4,12])to[`field${at.toString(16)}`]=from[`field${at.toString(16)}`];},shellRect=s=>{const sv=createNativeHeapRecordViews(heap,s);return sv.record(0x29c,16);};
   const def=()=>call('defWindowProcA',hwnd,message,wParam,lParam),blocked=()=>!nil(shell().field550)||shell().flag554!==0;
+  // Browser input preserves accepted button edges until an ordinary simulation tick.
+  const recordPointer=()=>{if(world.recordNativeApplicationPointerInput!==undefined)call('recordNativeApplicationPointerInput',app,hwnd,message,lParam);};
+  const cancelPointer=()=>{if(world.cancelNativeApplicationPointerInput!==undefined)call('cancelNativeApplicationPointerInput',app);};
   function* body(){
    if(nil(shell()))return def();
    if(!app.flag11&&(yield* resolveNativeTaskResultTask(invokeTask(0x4ce4b0,global('global66a810'),hwnd,message,wParam,lParam,result))))return result.field0;
@@ -56,21 +59,22 @@ export function createNativeApplicationMessages(world){
     case 5:{const width=lParam&65535,height=lParam>>>16;if(shell().flag2d)break;if(hwnd===shell().field540&&width>0&&height>0){const r=rect(0x74);r.field0=0;r.field4=0;r.field8=width;r.fieldc=height;if(world.nativeApplicationMessage479140===undefined)setNativeApplicationClientRectangle(world,shell(),r);else invoke(0x479140,shell(),r);}shell().flag29=wParam===1?1:0;invoke(0x48c830,shell().flag29);if(!shell().flag29&&hwnd===shell().field540&&app.fieldc===2)invoke(0x4ce3a0,global('global66a810'));break;}
     case 8:if(!nil(wParam)&&wParam===global('global658868').field38)call('setFocus',hwnd);break;
     case 15:{if(nil(global('global668e30'))||app.flag11)break;call('beginPaint',hwnd,span(0,64));const p=rect(8),r=rect(0x74);copy(r,p);const dy=-shell().field2c0,dx=-shell().field2bc;r.field0=(r.field0+dx)|0;r.field4=(r.field4+dy)|0;r.field8=(r.field8+dx)|0;r.fieldc=(r.fieldc+dy)|0;invoke(0x405340,global('global668e30'),r,0);call('endPaint',hwnd,span(0,64));return 0;}
-    case 16:{const notice=row(0x50,20);notice.field0=18;heap.writePointer(stack,0x58,hwnd);invoke(0x406280,global('global6587e0'),notice);return 0;}
+    case 16:{cancelPointer();const notice=row(0x50,20);notice.field0=18;heap.writePointer(stack,0x58,hwnd);invoke(0x406280,global('global6587e0'),notice);return 0;}
     case 20:if(hwnd===app.field3c){const r=rect(0x64);call('getClientRect',hwnd,span(0x64,16));call('fillRect',wParam,r,call('getStockObject',4));return 0;}if(app.fieldc===2)return 0;break;
     case 21:case 43:case 44:case 287:{const ui=global('global658868');return nil(ui)?0:invoke(0x406920,ui,hwnd,message,wParam,lParam);}
     case 26:if(wParam===47){call('nativeApplicationDiagnostic',4,0x63ae1c);const s=shell(),r=rect(0x64);call('systemParametersInfoA',48,0,span(0x64,16),0);copy(rect(0x40),r);copy(shellRect(s),rect(0x40));}break;
-    case 28:invoke(0x404450,app,wParam);return 0;
+    case 28:if(!wParam)cancelPointer();invoke(0x404450,app,wParam);return 0;
+    case 31:if(world.cancelNativeApplicationPointerInput!==undefined){cancelPointer();app.flag2c=app.flag2d=app.flag2e=app.flag2f=0;call('releaseCapture');return 0;}break; //Browser WM_CANCELMODE follows already-posted button messages.
     case 126:{let n=(shell().field288+(lParam&65535))|0;shell().field290=n;n=(shell().field294+(lParam>>>16))|0;shell().field294=n;const s=shell(),r=rect(0x74);call('systemParametersInfoA',48,0,span(0x74,16),0);copy(rect(0x54),r);copy(shellRect(s),rect(0x54));invoke(0x48dee0,global('global668e30'));const auxiliary=global('global659534');if(!nil(auxiliary))auxiliary.flag8=1;invoke(0x408db0,global('global658868'));if(!nil(shell())&&shell().flag2c)call('dispatchNativeApplicationMessageVirtual',global('global66a820'),0x64);break;}
     case 256:
      if(wParam===32&&shell().field274!==5&&!nil(options())&&!options().flag30){if(options().flag28&&hwnd===call('getForegroundWindow')&&!nil(options().field24)){call('setForegroundWindow',options().field24);const n=call('sendMessageA',options().field24,1024,0,0);if((n>>>16)===0x534b)call('postMessageA',options().field24,273,n&65535,0);}else options().flag29=1;}return 0;
     case 257:if(wParam===32)options().flag29=0;return 0;
-    case 273:if(invoke(0x4046b0,app,hwnd,wParam&65535,lParam))return 0;break;
+    case 273:cancelPointer();if(invoke(0x4046b0,app,hwnd,wParam&65535,lParam))return 0;break;
     case 275:if(hwnd===shell().field544&&call('isWindowVisible',shell().field540)&&wParam===1003){invoke(0x404310,app);return 0;}break;
-    case 279:try{if(invoke(0x4045c0,app,wParam,lParam&65535))return 0;}catch(error){if(!Number.isInteger(error?.nativeCode))throw error;const state=call('getRawMemoryErrorState'),code=state.code;state.code=0;world.global6696c4=code;}break;
-    case 513:case 516:{if(blocked())return 0;const flag=message===513?'flag2c':'flag2d';if(app[flag]){call('nativeApplicationDiagnostic',256,message===513?0x63adf8:0x63add4);app[flag]=0;yield* resolveNativeTaskResultTask(invokeTask(0x402f30,app));}app[flag]=1;call('setCapture',hwnd);return 0;}
-    case 514:case 517:if(!blocked()){app[message===514?'flag2c':'flag2d']=0;if(!app[message===514?'flag2d':'flag2c'])call('releaseCapture');}return 0;
-    case 515:case 518:if(!blocked()){app[message===515?'flag2e':'flag2f']=1;app[message===515?'flag2c':'flag2d']=0;}return 0;
+    case 279:cancelPointer();try{if(invoke(0x4045c0,app,wParam,lParam&65535))return 0;}catch(error){if(!Number.isInteger(error?.nativeCode))throw error;const state=call('getRawMemoryErrorState'),code=state.code;state.code=0;world.global6696c4=code;}break;
+    case 513:case 516:{if(blocked())return 0;const flag=message===513?'flag2c':'flag2d';if(app[flag]){call('nativeApplicationDiagnostic',256,message===513?0x63adf8:0x63add4);app[flag]=0;yield* resolveNativeTaskResultTask(invokeTask(0x402f30,app));}app[flag]=1;recordPointer();call('setCapture',hwnd);return 0;}
+    case 514:case 517:if(!blocked()){app[message===514?'flag2c':'flag2d']=0;recordPointer();if(!app[message===514?'flag2d':'flag2c'])call('releaseCapture');}return 0;
+    case 515:case 518:if(!blocked()){app[message===515?'flag2e':'flag2f']=1;app[message===515?'flag2c':'flag2d']=0;recordPointer();}return 0;
     // Port addition: 403590 has no WM_MOUSEWHEEL case (DefWindowProc). Its
     // signed delta is kept for the open Case inventory (native-case-phases.js).
     case 522:world.nativeMouseWheelDelta=((world.nativeMouseWheelDelta|0)+(wParam>>16))|0;break;

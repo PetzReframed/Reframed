@@ -24,3 +24,29 @@ class AlpoDestructionEvidence(unittest.TestCase):
   host={i.address:(i.mnemonic,i.op_str) for i in dis.disasm(e.get_data(0xc0620,360),0x4c0620)}
   for address,expected in [(0x4c069b,('mov','edx, dword ptr [edi]')),(0x4c06a0,('call','dword ptr [edx + 0x10]')),(0x4c06c9,('lea','ebp, [eax + edi*4]')),(0x4c06d6,('mov','dword ptr [ebp], 0')),(0x4c073b,('call','dword ptr [edx + 0x6c]')),(0x4c0749,('mov','eax, dword ptr [esi - 0x10c]'))]:self.assertEqual(host[address],expected)
   self.assertEqual(e.get_string_at_rva(0x1b68e0),b"Host %s's OnceOnly")
+
+ def test_persistent_host_save_does_not_propagate_into_deferred_children(self):
+  from capstone import Cs,CS_ARCH_X86,CS_MODE_32
+  e=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  body=e.get_data(0xc0620,360)
+  self.assertEqual(sha256(body).hexdigest(),'5213baa000e1949b7150f0d57797c3589c7bd1d37753bf607356fb4b2faefd9a')
+  host={i.address:(i.mnemonic,i.op_str) for i in Cs(CS_ARCH_X86,CS_MODE_32).disasm(body,0x4c0620)}
+  # Save checks shutdown or this Host's persist byte. The later delete-mode
+  # branch checks shutdown alone; child +6c(1) carries no persistence intent.
+  for address,expected in [
+   (0x4c0681,('mov','cl, byte ptr [eax + 0x2d]')),
+   (0x4c0686,('jne','0x4c0696')),
+   (0x4c0688,('mov','al, byte ptr [esi - 0x112]')),
+   (0x4c0690,('jne','0x4c0696')),
+   (0x4c0692,('xor','eax, eax')),
+   (0x4c0696,('mov','eax, 1')),
+   (0x4c069d,('push','eax')),
+   (0x4c06a0,('call','dword ptr [edx + 0x10]')),
+   (0x4c06a8,('mov','cl, byte ptr [eax + 0x2d]')),
+   (0x4c06ad,('je','0x4c06eb')),
+   (0x4c06eb,('mov','al, byte ptr [esi - 0x112]')),
+   (0x4c06f3,('jne','0x4c071e')),
+   (0x4c0719,('call','0x477fd0')),
+   (0x4c0739,('push','1')),
+   (0x4c073b,('call','dword ptr [edx + 0x6c]')),
+  ]:self.assertEqual(host[address],expected)

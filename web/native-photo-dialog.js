@@ -328,6 +328,8 @@ export function createNativePhotoDialog(world){
   if(world.writeNativeShellOption477ab0===undefined)createNativeOptionWriting(world).write(world.global6658d0,'Photo Dialog Position',heap().bytes(dlg(),0x3c,16),0x10,3);else call('writeNativeShellOption477ab0',world.global6658d0,'Photo Dialog Position',heap().bytes(dlg(),0x3c,16),0x10,3);
   dlg().flag28=0;dlg().field24=null;
   if(!nil(zero('global65975c'))){call('globalFree',world.global65975c);world.global65975c=0;}
+  // Original WM_DESTROY leaks this owned bitmap; painting only borrows it.
+  if(!nil(zero('global658fcc'))){call('deleteObject',world.global658fcc);world.global658fcc=0;}
  }
  const information=(dib,out)=>createNativeIntroBitmap(world,heap()).information(dib,out); //DibInfo 43ce10
  function paint(h){

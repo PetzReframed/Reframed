@@ -104,6 +104,10 @@ const call = (world, name, ...args) => {
 };
 // Module XTSmartPtr tables whose +0 and +c are byte copies of 406470 and the
 // 4098f0 RET (Arabia.env 4710/46fc: 10002390/10002380, 10002570/10002560).
+// Canonical module XDLink heads have only three slots and no +c payload.
+const moduleDetaching = new WeakSet();
+export const registerNativeModuleDetachingReferenceTable = table => { moduleDetaching.add(table); return table; };
+export const isNativeModuleDetachingReferenceTable = table => moduleDetaching.has(table);
 const moduleReleasing = new WeakSet();
 export const registerNativeModuleReleasingReferenceTable = table => { moduleReleasing.add(table); return table; };
 export const isNativeModuleReleasingReferenceTable = table => moduleReleasing.has(table);
@@ -162,7 +166,7 @@ export function createNativeReferenceLink(world) {
     if (record.field4 !== record) {
       const vtable = object(record.field0, "record vtable");
       if (releasing(vtable, record)) unlink(record);
-      else if (vtable === NATIVE_REFERENCE_LINK_BASE_VTABLE) detach(record, record.field4);
+      else if (vtable === NATIVE_REFERENCE_LINK_BASE_VTABLE || moduleDetaching.has(vtable)) detach(record, record.field4);
       else call(world, "unlinkReferenceLink", record, vtable);
     }
     const head = object(targetHead, "target head");

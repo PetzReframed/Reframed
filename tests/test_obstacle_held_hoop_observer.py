@@ -1,7 +1,9 @@
-import json, subprocess, unittest
+import json, subprocess, tempfile, unittest
+from types import SimpleNamespace
+from pathlib import Path
 from tests.check_browser_native_obstacle_held_hoop import (
     ROOT, BUDGET, filter_observer, plan_observer, build_run, EXTRA_INSTALL, PLACEMENT,
-    within_budget, imported_test_helpers)
+    within_budget, imported_test_helpers, CLIENT_BOUNDS, check_placement_bounds, cleanup_failure, wait_final_outcome, FINAL_BUDGET)
 
 
 class HeldHoopObserver(unittest.TestCase):
@@ -97,6 +99,82 @@ assert.deepEqual(obstacleHoopTrace.actions.map(a=>a.stage),['request','returned'
         node=ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'
         result=subprocess.run([str(node),'--input-type=module'],input=js,text=True,encoding='utf-8',capture_output=True)
         self.assertEqual(result.returncode,0,result.stderr)
+
+    def test_public_client_extent_matches_pointer_transform(self):
+        # Use the actual public POINT helper against a scaled client. Shell+2ac
+        # deliberately remains a rectangle object, reproducing the old failure.
+        from tests.check_browser_native_kitchen_interaction import POINT
+        js="const assert=(await import('node:assert/strict')).default;\n"+f"const bounds=({CLIENT_BOUNDS}),point=({POINT});"+"""
+const client={clientWidth:1024,clientHeight:768,getBoundingClientRect:()=>({left:31,top:47,width:512,height:384})};
+const shell={field540:{},field2ac:{left:0,top:0,right:1024,bottom:768}};
+const R={owners:{world:{getShlGlobals:()=>shell},windows:{clientElement:h=>{assert.equal(h,shell.field540);return client;}}}};
+assert.deepEqual(JSON.parse(JSON.stringify(bounds(R))),[0,0,1024,768]);
+assert.deepEqual(point(R,null,null,[1024,768]),{x:543,y:431});
+assert.deepEqual(point(R,null,null,[0,0]),{x:31,y:47});
+client.clientHeight=0;assert.throws(()=>bounds(R),/Positive game client dimensions/);
+"""
+        result=subprocess.run(['node','--input-type=module'],input=js,text=True,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+        placement={'screen':[0,0,1024,768],'x':512,'y':600}
+        check_placement_bounds(placement,[0,0,100,80])
+        with self.assertRaises(AssertionError):check_placement_bounds({**placement,'y':718},[0,0,100,80])
+
+    def test_setup_failure_releases_both_buttons_then_closes_and_retains_errors(self):
+        events=[]
+        page=SimpleNamespace(mouse=SimpleNamespace(up=lambda **kw:events.append(kw['button'])),evaluate=lambda _: 'playing')
+        error=TypeError('primary setup failure')
+        def close(page,poll):events.append('close');raise RuntimeError('cleanup failed')
+        with tempfile.TemporaryDirectory() as folder:
+            row=cleanup_failure(page,None,Path(folder),error,close)
+            self.assertEqual(events,['left','right','close'])
+            self.assertEqual(row['primaryError'],'primary setup failure')
+            self.assertEqual(row['closeError'],'cleanup failed')
+            self.assertEqual(json.loads((Path(folder)/'failure-cleanup.json').read_text()),row)
+        _,generated,_=build_run()
+        self.assertIn('cleanup_failure(page,poll,args.out,primary)',generated)
+        self.assertIn('  raise\n finally:context.close()',generated)
+
+    def test_success_close_uses_strict_owner_checks(self):
+        from tests.check_browser_native_family_mode_upgrade import close_game
+        run,_,_=build_run()
+        close=run.__globals__['close']
+        self.assertIs(close,close_game)
+        closed={'heap':{'heapAllocations':0},'watchers':{'threads':0},
+                'stack':{'frames':0,'bytes':0},'audio':{'interfaces':0,'comInitializations':0},
+                'mixers':0,'windows':{'classes':0,'windows':0},
+                'graphics':{'ownedBitmaps':0,'ownedBytes':0},
+                'messages':{'windows':0,'timers':0,'queued':0,'faulted':False,'scheduled':False},
+                'display':{'windows':0,'leases':0},'input':{'disposed':True}}
+        clicks=[]
+        page=SimpleNamespace(get_by_role=lambda *a,**kw:SimpleNamespace(click=lambda:clicks.append(kw['name'])),
+                             evaluate=lambda expression:'closed' if expression.endswith('.phase') else closed)
+        self.assertIs(close(page,None),closed)
+        closed['mixers']=1
+        with self.assertRaises(AssertionError):close(page,None)
+        self.assertEqual(clicks,['Close game','Close game'])
+
+    def test_final_pass_waits_through_grins_before_quit_decision(self):
+        phases=iter([3,4,4,6]);clock=[0];seen=[]
+        def read():
+            phase=next(phases);seen.append(phase)
+            return {'game':{'passed':4,'state':phase}}
+        def pause():clock[0]+=1
+        state,proof=wait_final_outcome({'game':{'passed':4,'state':5}},read,lambda:clock[0],lambda:clock[0]/20,pause)
+        self.assertEqual(seen,[3,4,4,6])
+        self.assertEqual(proof['states'],[5,3,4,6])
+        self.assertEqual(proof['reason'],'terminal')
+        self.assertFalse(state['game'] is not None and state['game']['state'] not in (6,7))
+        for by_time in (False,True):
+            clock[0]=0
+            def advance():clock[0]+=FINAL_BUDGET['wallSeconds'] if by_time else FINAL_BUDGET['updates']
+            state,proof=wait_final_outcome({'game':{'passed':4,'state':5}},lambda:{'game':{'passed':4,'state':4}},lambda:0 if by_time else clock[0],lambda:clock[0] if by_time else 0,advance)
+            self.assertEqual(proof['reason'],'budget')
+            self.assertTrue(state['game'] is not None and state['game']['state'] not in (6,7),'timeout still allows public quit')
+        _,generated,_=build_run()
+        self.assertLess(generated.index('wait_final_outcome(s,read'),generated.index('click(centre(QUIT))'))
+        self.assertLess(generated.index('wait_final_outcome(s,read'),generated.index('release_before=read()'))
+        self.assertLess(generated.index('release_before=read()'),generated.index('click(centre(QUIT))'))
+        self.assertIn("if reason!='game-transition':page.mouse.up();ticks(2)",generated)
 
     def test_generated_javascript_syntax(self):
         node=ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'

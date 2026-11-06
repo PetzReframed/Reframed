@@ -98,7 +98,7 @@ test('the arrows: press then release over an enabled arrow moves the page; the e
  const f=fixture(4),{s,slots,actor,world}=f;const shell={field514:0};world.getShlGlobals=()=>shell;
  s.flag3e30=1;s.flag3e31=1;const h=f.heap,d=new DataView(h.bytes(actor).buffer,h.bytes(actor).byteOffset);
  for(const[i,top]of[[0,100],[1,122]]){d.setInt32(0x3c74+i*16,10,true);d.setInt32(0x3c78+i*16,top,true);d.setInt32(0x3c7c+i*16,95,true);d.setInt32(0x3c80+i*16,top+22,true);}
- assert.deepEqual(slots.arrow(s,-1),{field0:97,field4:100,field8:110,fieldc:122});assert.deepEqual(slots.arrow(s,1),{field0:97,field4:122,field8:110,fieldc:144});
+ assert.deepEqual(slots.arrow(s,-1),{field0:95,field4:100,field8:108,fieldc:122});assert.deepEqual(slots.arrow(s,1),{field0:95,field4:122,field8:108,fieldc:144});
  let dirty=0;const redraw=()=>dirty++;
  assert.equal(slots.input(actor,100,130,true,false,false,redraw),false);assert.equal(dirty,0,'a disabled arrow takes no press');
  f.put(0,f.pets[0]);f.put(1,f.pets[1]);slots.run(actor);
@@ -110,24 +110,31 @@ test('the arrows: press then release over an enabled arrow moves the page; the e
 });
 test('the arrows draw into a bottom-up 24-bit (BGR) or 8-bit (nearest palette entry) surface, inside the clip',()=>{
  const f=fixture(4),{s,slots,actor,world}=f;s.flag3e30=1;s.flag3e31=1;const h=f.heap,d=new DataView(h.bytes(actor).buffer,h.bytes(actor).byteOffset);
- for(const[i,top]of[[0,10],[1,32]]){d.setInt32(0x3c74+i*16,0,true);d.setInt32(0x3c78+i*16,top,true);d.setInt32(0x3c7c+i*16,20,true);d.setInt32(0x3c80+i*16,top+22,true);}
- const palette=new Uint8Array(1024);const set=(i,r,g,b)=>{palette[i*4]=b;palette[i*4+1]=g;palette[i*4+2]=r;};set(1,0x0b,0x60,0x9e);set(2,0x58,0xc2,0xf3);set(3,255,255,255);set(4,0x0d,0x2f,0x3f);world.global662cd8=palette;
+ for(const[i,top]of[[0,10],[1,32]]){d.setInt32(0x3c74+i*16,0,true);d.setInt32(0x3c78+i*16,top,true);d.setInt32(0x3c7c+i*16,22,true);d.setInt32(0x3c80+i*16,top+22,true);}
+ const palette=new Uint8Array(1024);const set=(i,r,g,b)=>{palette[i*4]=b;palette[i*4+1]=g;palette[i*4+2]=r;};set(1,0x0b,0x60,0x9e);set(2,0x58,0xc2,0xf3);set(3,255,255,255);set(4,0x0d,0x2f,0x3f);set(5,0x47,0x7e,0x9e);world.global662cd8=palette;
  const W=64,H=64,pixels=new Uint8Array(W*H),surface={};
  Object.assign(world,{getNativeTextureBitDepth:()=>8,getNativeTextureRectangle:(_s,o)=>Object.assign(o,{field0:0,field4:0,field8:W,fieldc:H}),getNativeTextureOrigin:(_s,o)=>Object.assign(o,{field0:0,field4:0}),getNativeTextureStride:()=>W,lockNativeTexturePixels:()=>pixels,unlockNativeTexturePixels:()=>{}});
  const at=(x,y)=>pixels[(H-y-1)*W+x];
  slots.draw(actor,surface,{field0:0,field4:0,field8:W,fieldc:H});
- // Up arrow at x 22..34, y 10..31: edge row and column, fill, a disabled (edge-coloured) glyph.
- assert.equal(at(22,10),2);assert.equal(at(22,20),2);assert.equal(at(30,30),1);assert.equal(at(28,19),2);
+ // Up arrow at x 22..34, y 10..31: edge row and column, fill, a disabled muted-blue glyph and all four beveled edges.
+ assert.equal(at(22,10),2);assert.equal(at(22,20),2);assert.equal(at(30,30),1);assert.equal(at(28,19),5);assert.equal(at(34,20),4);assert.equal(at(28,31),4);
  f.put(0,f.pets[0]);f.put(1,f.pets[1]);slots.run(actor);pixels.fill(0);
  slots.draw(actor,surface,{field0:0,field4:0,field8:W,fieldc:50});
  assert.equal(at(28,51),0,'outside the clip');assert.equal(at(28,32),2,'top edge of the down arrow');assert.equal(at(28,34),1);
- // Down arrow glyph (enabled): white with its shadow one pixel right and down.
+ // Down arrow glyph (enabled): light blue with its shadow one pixel right and down.
  const rows=[];for(let y=32;y<50;y++){let r='';for(let x=22;x<35;x++)r+=at(x,y);rows.push(r);}
- assert.ok(rows.some(r=>r.includes('3333333')),rows.join('\n'));assert.ok(rows.some(r=>r.includes('4')),rows.join('\n'));
+ assert.ok(rows.some(r=>r.includes('2222222')),rows.join('\n'));assert.ok(rows.some(r=>r.includes('4')),rows.join('\n'));
+ // Pressing reverses both bevels and shifts the same tiny glyph by one pixel.
+ world.getShlGlobals=()=>({});
+ slots.input(actor,28,42,true,false,false,()=>{});pixels.fill(0);
+ slots.draw(actor,surface,{field0:0,field4:0,field8:W,fieldc:H});
+ assert.equal(at(22,32),4);assert.equal(at(34,40),2);assert.equal(at(28,53),2);
+ assert.equal(at(25,41),1);assert.equal(at(26,42),2);assert.equal(at(33,43),4);
+ slots.input(actor,0,0,false,false,true,()=>{});
  // The world's back buffer is 24-bit BGR: the colours themselves, three bytes a pixel.
  const rgb=new Uint8Array(W*3*H);Object.assign(world,{getNativeTextureBitDepth:()=>24,getNativeTextureStride:()=>W*3,lockNativeTexturePixels:()=>rgb});
  slots.draw(actor,surface,{field0:0,field4:0,field8:W,fieldc:H});const px=(x,y)=>Array.from(rgb.subarray((H-y-1)*W*3+x*3,(H-y-1)*W*3+x*3+3));
- assert.deepEqual(px(22,10),[0xf3,0xc2,0x58]);assert.deepEqual(px(30,30),[0x9e,0x60,0x0b]);assert.deepEqual(px(21,10),[0,0,0]);
+ assert.deepEqual(px(22,10),[0xf3,0xc2,0x58]);assert.deepEqual(px(30,30),[0x9e,0x60,0x0b]);assert.deepEqual(px(21,10),[0,0,0]);assert.deepEqual(px(25,41),[0xf3,0xc2,0x58],'enabled glyph is blue, not white');assert.deepEqual(px(28,19),[0x9e,0x7e,0x47],'disabled glyph is distinct muted blue');assert.deepEqual(px(34,40),[0x3f,0x2f,0x0d],'right bevel is dark');
  world.getNativeTextureBitDepth=()=>32;rgb.fill(0);slots.draw(actor,surface,{field0:0,field4:0,field8:W,fieldc:H});assert.equal(rgb.some(Boolean),false,'other depths draw nothing');
 });
 // The real Case phases (native-case-phases.js) with the slot list: input, run and history.

@@ -120,7 +120,12 @@ export function createNativeCaseHostAdd(world){
  // left out of its present stayed in the room for good, even through Cleanup. A lid that is
  // not on a present is admitted without a row: the present's own row brings a new lid back.
  // The Bubble Maker (flags 1, caseable at 10002879) gets the same fix.
- const stray=s=>{const k=nativeFamilyRoomToyKind(s.field0);return(k==='surpriselid'||k==='bubblemaker')&&nativeFamilyRoomToyHostKind(s.field3b64?.field0)!=='surprise';};
+ // Loose Paint Brushes are caseable but also have catalog flags 1. Remove them without adding a separate row.
+ const stray=s=>{
+  const k=nativeFamilyRoomToyKind(s.field0);
+  if(k==='paintbrush'){const area=world.global66a820;return area!=null&&area!==0&&s.field3b64===area;}
+  return(k==='surpriselid'||k==='bubblemaker')&&nativeFamilyRoomToyHostKind(s.field3b64?.field0)!=='surprise';
+ };
  function add(host,toyActor,second){
   if(nativeCaseRefusesToy(toyActor.execution))return 0;
   if(!(toyActor.execution.field39a8&2)&&!stray(toyActor.execution)||!low(child(toyActor,0x20)))return 0;

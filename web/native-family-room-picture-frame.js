@@ -1,3 +1,5 @@
+import {nativePersistentRetirement} from './native-persistent-retirement.js';
+import {nativeSavedToyReadIdentity} from './native-saved-toy-read-identity.js';
 import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
 import {nativeKitchenPropKind,nativeScenePropModule} from './native-kitchen-prop-tables.js';
 import {createNativeReferenceHeadDestruction} from './native-reference-head-destruction.js';
@@ -97,8 +99,8 @@ export function createNativeFamilyRoomPictureFrame(world){
  function automatic(actor,size){const heap=nativeRuntimeMemoryFor(actor),raw=call('getNativePictureFrameStackBytes',actor,size);if(!(raw instanceof Uint8Array)||raw.length!==size)fail('exact automatic byte storage');return heap.registerStackStorage(raw);}
  function formatOption(out,format,name,id){const text=format.replace('%s',ansi(name)).replace('%d',String(id));if(text.length>=out.length)fail('sprintf destination backing');for(let i=0;i<text.length;i++)out[i]=text.charCodeAt(i)&255;out[text.length]=0;}
  function initializeProperties(actor,_first,_host){
-  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),owner=heap.owner(actor),raw=automatic(actor,256),format=world.formatNativePictureFrameOption??formatOption,name=heap.bytes(owner,0x3696,256);
-  const write=pattern=>{const r=format.call(world,raw,pattern,name,s.field3694);if(r?.then)fail('synchronous option formatter');};
+  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),owner=heap.owner(actor),raw=automatic(actor,256),format=world.formatNativePictureFrameOption??formatOption,saved=nativeSavedToyReadIdentity(actor),name=saved?Uint8Array.from(saved.name+'\0',c=>c.charCodeAt(0)):heap.bytes(owner,0x3696,256);
+  const write=pattern=>{const r=format.call(world,raw,pattern,name,saved?.id??s.field3694);if(r?.then)fail('synchronous option formatter');};
   const read=(key,out,size,type)=>use('readNativePictureFrameOption',(owner,k,d,n,t,r)=>createNativeOptionStorage(world).read(owner,k,d,n,t,r),world.global6658d0,key,out,size,type,0);
   try{write("%s %d's Physical");read(raw,heap.bytes(owner,0x3669,1),1,3);if(!s.flag3669){use('selectNativePictureFrameSequence',(strip,n)=>createNativeFilmstripPlayback(world).selectNamed(strip,n),s.field3c24,'HangingA');s.field3b6c=-50000;s.flag3b78=1;}
    write("%s %d's PictFile");const destination=heap.bytes(owner,0x3c78,260);read(raw,destination,260,1);invoke(actor,s.field0,0x2ec,destination,0);heap.releaseStackStorage(raw);
@@ -132,7 +134,7 @@ export function createNativeFamilyRoomPictureFrame(world){
     if((physical&255)&&!(s.field39a8&0x200)){
      const physicalKey=heap.bytes(raw,260,256),fileKey=heap.bytes(raw,4,256),format=world.formatNativePictureFrameOption??formatOption,name=heap.bytes(actor,0x3696,256);
      format(physicalKey,"%s %d's Physical",name,(s.field3694<<16)>>16);format(fileKey,"%s %d's PictFile",name,(s.field3694<<16)>>16);
-     if(shell().flag2d){write(physicalKey,heap.bytes(actor,0x3669,1),1,3);const filename=heap.bytes(actor,0x3c78);const first=(filename[0]<<24)>>24;
+     if(shell().flag2d||nativePersistentRetirement(actor)){write(physicalKey,heap.bytes(actor,0x3669,1),1,3);const filename=heap.bytes(actor,0x3c78);const first=(filename[0]<<24)>>24;
       // Original compares a signed byte with0x2f30; even empty filenames take write.
       if(first!==0x2f30){const end=filename.indexOf(0);if(end<0)fail('terminated picture filename');write(fileKey,filename,end+1,1);}else remove(fileKey);
      }else{remove(physicalKey);remove(fileKey);}

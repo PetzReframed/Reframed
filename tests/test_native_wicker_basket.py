@@ -55,6 +55,33 @@ class WickerBasketSource(unittest.TestCase):
         self.assertEqual(self.slot(0x24ac,0x40),0x4a82b0)
         self.assertEqual(self.slot(0x24ac,0x2e0),0x4eb900)
 
+    def test_brush_added_predicate_uses_inherited_deleted_byte_and_adjective(self):
+        # Both canonical Basket roots retain the EXE getters; no color shortcut.
+        nest=pefile.PE(str(SOURCE.with_name('Nest Bed.toy')))
+        exports={e.ordinal:e.address+0x400000 for e in self.exe.DIRECTORY_ENTRY_EXPORT.symbols}
+        imports={i.address:exports.get(i.ordinal) for d in nest.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.ordinal}
+        for offset,target in [(0x68,0x420c90),(0x18c,0x4206c0)]:
+            self.assertEqual(self.slot(0x24ac,offset),target)
+            self.assertEqual(self.exe.get_dword_at_rva(0x1abcd0+offset),target)
+            pointer=nest.get_dword_at_rva(0x24fc+offset);thunk=nest.get_data(pointer-0x10000000,6)
+            self.assertEqual(thunk[:2],b'\xff\x25');self.assertEqual(imports[struct.unpack('<I',thunk[2:])[0]],target)
+        self.assertEqual(self.exe.get_data(0x20c90,7),bytes.fromhex('8a81c8010000c3'))
+        self.assertEqual(self.exe.get_data(0x206c0,14),bytes.fromhex('8b4424048b8481c43a0000c20400'))
+        md=Cs(CS_ARCH_X86,CS_MODE_32)
+        asm=lambda pe,address,size,base:{i.address:(i.mnemonic,i.op_str) for i in md.disasm(pe.get_data(address-base,size),address)}
+        properties=asm(self.pe,0x10001110,125,0x10000000)
+        for address in [0x1000111d,0x1000111f]:self.assertEqual(properties[address],('push','2'))
+        self.assertEqual(properties[0x10001121],('call','dword ptr [eax + 0x190]'))
+        added=asm(self.exe,0x49dc10,0x1b6,0x400000)
+        for address,expected in [(0x49dc97,('push','0x14')),(0x49dc99,('push','esi')),(0x49dc9a,('push','2')),(0x49dcb1,('call','0x49dea0')),(0x49dd85,('je','0x49ddb1')),(0x49dda2,('call','dword ptr [edx + 0x2ec]'))]:self.assertEqual(added[address],expected)
+        predicate=asm(self.exe,0x4ca170,0x8f,0x400000)
+        self.assertEqual(predicate[0x4ca189],('call','dword ptr [edx + 0x68]'))
+        self.assertEqual(predicate[0x4ca18e],('jne','0x4ca1d7'))
+        compare=asm(self.exe,0x4ca4b0,0x50,0x400000)
+        self.assertEqual(compare[0x4ca4e7],('call','dword ptr [edi + 0x18c]'))
+        self.assertEqual(self.slot(0x24ac,0x2ec),0x4932b0)
+        self.assertEqual(self.exe.get_data(0x932b0,6),bytes.fromhex('b802000000c3'))
+
     def test_foley_preserves_captured_root_and_separate_result_buffers(self):
         md=Cs(CS_ARCH_X86,CS_MODE_32)
         code=[f'{i.mnemonic} {i.op_str}' for i in md.disasm(self.pe.get_data(0x1190,163),0x10001190)]

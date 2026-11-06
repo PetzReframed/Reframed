@@ -17,7 +17,7 @@ import {createNativeBannerLoading} from './native-banner-loading.js';
 // the other module sound and property tables.
 const MODULES=Object.freeze({
  'Toyz/Scarecrow Ragdoll.toy':Object.freeze({virtualHold:true,name:'Chew_R1',grabbed:'ScarecrowGrabbedStill',drops:[['ScarecrowDropAnim','ScarecrowRestingStill']],resting:'ScarecrowRestingStill'}),
- // rand2(0,1) picks drops[1] (A) when nonzero; removal pushes AwayA on +3c60 instead of a resting group.
+ // rand2(0,1) picks drops[1] (A) when nonzero; original removal selects only AwayA (corrected below).
  'Toyz/Unicorn.toy':Object.freeze({virtualHold:false,name:'Chew_U1',grabbed:'unicornGrabstill',drops:[['unicornDropBanim','unicornRestBstill'],['unicornDropanim','unicornReststill']],resting:null})
 });
 export const NATIVE_TOY_RAGDOLL_MODULES=Object.freeze(Object.keys(MODULES));
@@ -81,6 +81,10 @@ export function createNativeToyRagdoll(world,invokeVirtual){
    return;
   }
   reset(s.field3c24,0);select(s.field3c60,'AwayA');
+  // Original 1000169c leaves the main queue empty, so Crib-to-room admission
+  // cannot publish visible/grab bounds. Use the existing A rest frame without
+  // a new random draw; actual drops retain their randomized A/B sequences.
+  select(s.field3c24,'unicornReststill');
  }
  // +2e0 (10001110): InitToyResources 4eb900 with the fixed name and the module's
  // filmstrip tables: both filmstrips, the sound list and the event banners.

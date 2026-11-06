@@ -1,3 +1,4 @@
+import {createNativeApplicationCommands} from '../web/native-application-commands.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';import {createBrowserWindowPlatform} from '../web/browser-window-platform.js';import {createBrowserMessagePlatform} from '../web/browser-message-platform.js';import {createBrowserApplicationWindowPlatform} from '../web/browser-application-window-platform.js';import {createNativeApplicationHiddenWindow,NATIVE_APPLICATION_WINDOW_PROC,NATIVE_APPLICATION_WINDOW_CLASS} from '../web/native-application-hidden-window.js';import {createNativeApplicationStorage} from '../web/native-application-construction.js';
 function setup(proc,surface,getSystemColor,uiConfiguration={}){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),children=[],container={ownerDocument:{defaultView:{CSSStyleSheet:class{replaceSync(){}}},adoptedStyleSheets:[],createElement:()=>({style:{},dataset:{},setAttribute(){},addEventListener(type,fn){(this.listeners??={})[type]=fn;},appendChild(){},focus(){},hasAttribute(){return false;},contains(){return false;},remove(){children.splice(children.indexOf(this),1);}})},appendChild(e){if(!children.includes(e))children.push(e);e.parentElement=container;}},message=createBrowserMessagePlatform(heap,{getCursorPosition:()=>({x:0,y:0})}),window=createBrowserWindowPlatform(heap),module={},shell={field518:module},events=[];let platform;platform=createBrowserApplicationWindowPlatform(heap,{container,surface,getSystemColor,uiConfiguration,menuPlatform:{attachMenu:()=>({dispose(){}})},windowPlatform:window,messagePlatform:message,viewport:()=>({left:0,top:0,right:800,bottom:600}),resolveProcedure:p=>{assert.equal(p,NATIVE_APPLICATION_WINDOW_PROC);return(...a)=>{events.push(a);return proc?proc(platform,...a):platform.hostServices.defWindowProcA(...a);};}});const world={...platform.hostServices,getShlGlobals:()=>shell,loadIconA:()=>null,loadCursorA:()=>null},app=createNativeApplicationStorage(heap.registerStaticStorage(new Uint8Array(0x48)));return{heap,children,container,message,window,platform,module,world,app,events};}
 test('original hidden initializer copies class before stack release and creates actual message/DOM owner',()=>{const f=setup();createNativeApplicationHiddenWindow(f.world).initialize(f.app);assert.ok(f.app.field3c);assert.deepEqual(f.events.map(e=>e[1]),[0x81,0x83,1,5,3]);assert.equal(f.events[3][3],(80<<16)|80);assert.equal(f.events[4][3],(-100&65535)<<16|(-100&65535));assert.equal(f.children.length,1);assert.equal(f.children[0].style.display,'none');assert.equal(f.children[0].style.width,'80px');assert.equal(f.platform.hostServices.isWindow(f.app.field3c),true);assert.equal(f.message.diagnostics().windows,1);assert.equal(f.heap.stackDiagnostics().frames,0);assert.throws(()=>f.heap.bytes(f.events[0][3]),/live|released|stack|freed/);f.platform.hostServices.destroyWindow(f.app.field3c);assert.deepEqual(f.events.slice(-2).map(e=>e[1]),[2,0x82]);assert.equal(f.children.length,0);assert.equal(f.message.diagnostics().windows,0);f.message.dispose();});
@@ -80,4 +81,29 @@ test('taskbar stand-in: a minimized main window shows a restore button that rest
   else{assert.equal(f.window.hostServices.isZoomed(h),true,'restores to the maximized state it was minimized from');assert.deepEqual(seen,[['pos'],['size',2]]);assert.equal(button().hidden,true);}
   f.platform.hostServices.destroyWindow(h);assert.equal(button(),undefined,'removed with its window');f.platform.hostServices.destroyWindow(f.app.field3c);f.message.dispose();
  }
+});
+
+
+test('camera request5 activates an existing shared modeless Photo owner without replacing it',()=>{
+ const f=setup();createNativeApplicationHiddenWindow(f.world).initialize(f.app);const main=f.app.field3c;
+ const photo=f.message.createWindow(()=>0),element=f.container.ownerDocument.createElement('div');let focused=0;
+ element.ownerDocument=f.container.ownerDocument;element.focus=()=>{focused++;f.container.ownerDocument.activeElement=element;};f.container.appendChild(element);
+ f.window.bindWindow(photo,{element,rect:{left:10,top:20,right:110,bottom:120},viewport:()=>({left:0,top:0,right:800,bottom:600}),repaint:()=>{},visible:true});
+ const options={flag30:0,flag28:1,flag29:0,field24:photo},sent=[],commands=f.heap.hostServices.allocateNativePetConstruction(20);commands.fill(0);new DataView(commands.buffer,commands.byteOffset,20).setInt32(0,5,true);
+ f.app.field20=commands;f.app.field24=1;f.app.field28=1;f.world.getShlGlobals().field540=main;f.container.ownerDocument.activeElement=f.children[0];
+ Object.assign(f.world,f.heap.hostServices,{getPetLifecycleGlobals:()=>options,sendMessageA:(...a)=>{sent.push(a);return 0;}});
+ const before=f.message.diagnostics().windows;createNativeApplicationCommands(f.world).processNativeApplicationCommands402fb0(f.app);
+ assert.equal(focused,1);assert.equal(f.container.ownerDocument.activeElement,element);assert.equal(options.field24,photo);assert.equal(options.flag29,0);assert.deepEqual(sent,[[photo,0x400,0,0]]);assert.equal(f.message.diagnostics().windows,before);
+ assert.equal(f.platform.hostServices.setForegroundWindow({}),false);
+ f.window.unbindWindow(photo);f.message.destroyWindow(photo);assert.equal(f.platform.hostServices.setForegroundWindow(photo),false);
+ f.heap.hostServices.freeNativePetConstruction(commands);f.platform.hostServices.destroyWindow(main);f.message.dispose();
+});
+
+test('foreground routing does not show hidden or minimized shared owners or alter inert state',()=>{
+ const f=setup();for(const state of[{visible:false,showCmd:1},{visible:true,showCmd:2}]){
+  const h=f.message.createWindow(()=>0),element=f.container.ownerDocument.createElement('div');let focused=0;element.focus=()=>focused++;element.inert=true;f.container.appendChild(element);
+  f.window.bindWindow(h,{element,rect:{left:0,top:0,right:50,bottom:50},viewport:()=>({left:0,top:0,right:800,bottom:600}),repaint:()=>{},...state});
+  assert.equal(f.platform.hostServices.setForegroundWindow(h),true);assert.equal(focused,0);assert.equal(element.inert,true);assert.equal(f.window.hostServices.isWindowVisible(h),state.visible);assert.equal(f.window.hostServices.isIconic(h),state.showCmd===2);
+  f.window.unbindWindow(h);f.message.destroyWindow(h);
+ }f.message.dispose();
 });

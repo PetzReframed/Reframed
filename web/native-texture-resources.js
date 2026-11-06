@@ -1,3 +1,17 @@
+import {NATIVE_CASE_TOY_RESOURCE_INVENTORY} from './native-case-toy-resource-inventory.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from './native-family-room-toy-resource-inventory.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY} from './native-enchanted-box-resource-inventory.js';
+import {NATIVE_GARMENT_RESOURCE_INVENTORY} from './native-garment-resource-inventory.js';
+// Existing fixed catalogs, not caller payload: keep only identity triples here.
+const publishedSnapshotModules=new Map();
+for(const rows of [NATIVE_CASE_TOY_RESOURCE_INVENTORY,NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY,NATIVE_TOY_RESOURCE_INVENTORY,NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY,NATIVE_GARMENT_RESOURCE_INVENTORY])for(const m of rows){
+ if(!/\.(toy|clo)$/i.test(m.container))continue;
+ const key=m.container.toLowerCase(),old=publishedSnapshotModules.get(key);
+ if(old&&(old.size!==m.size||old.sha256!==m.sha256))throw Error('Conflicting published snapshot module identity.');
+ if(!old)publishedSnapshotModules.set(key,{size:m.size,sha256:m.sha256});
+}
+import {isRuntimeFilesystemSnapshot} from './browser-runtime-filesystem.js';
 import {
   createBorrowedNativeResourceLibrary, createNativeResourceLibrary,
   NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE,
@@ -143,6 +157,37 @@ export function createNativeResourceModuleRegistry() {
   });
   moduleRegistries.set(registry, {modules, records});
   return registry;
+}
+
+// Optional post-validation deduplication. Only authenticated private filesystem
+// snapshots qualify; mutable leases and canonical handle identities are untouched.
+export async function shareVerifiedEnvironmentResourceSnapshots(registry,snapshots){return shareVerifiedSnapshots(registry,snapshots,false);}
+export async function shareVerifiedPublishedResourceSnapshots(registry,snapshots){return shareVerifiedSnapshots(registry,snapshots,true);}
+async function shareVerifiedSnapshots(registry,snapshots,published){
+ const state=moduleRegistries.get(registry);
+ if(!state)fail('explicit native resource module registry required');
+ const empty=()=>({modules:0,resources:0,bytes:0}),staged=[];
+ for(const {container,bytes:snapshot} of snapshots){
+  if(!isRuntimeFilesystemSnapshot(snapshot))fail('private filesystem snapshot required');
+  const module=state.modules.get(container.toLowerCase());
+  if(!module||!Object.isFrozen(module))continue;
+  const owner=state.records.get(module),environment=module.container.toLowerCase().endsWith('.env'),fixed=publishedSnapshotModules.get(module.container.toLowerCase());
+  if(!environment&&(!published||!owner.pinned||!fixed||fixed.size!==module.size||fixed.sha256!==module.sha256))continue;
+  if(snapshot.length!==module.size||await sha256(snapshot)!==module.sha256)return empty();
+  for(const [key,row] of owner.resources){
+   const r=row.resource,source=row.bytes;
+   if(row.port||r.port||r.conversion||r.restored||!source||!Object.isFrozen(r)||!Number.isSafeInteger(r.offset)||r.offset<0||!Number.isSafeInteger(r.size)||r.size<0||r.offset+r.size>snapshot.length)continue;
+   if(source.buffer===snapshot.buffer&&source.byteOffset===snapshot.byteOffset+r.offset&&source.length===r.size)continue;
+   const view=snapshot.subarray(r.offset,r.offset+r.size);
+   if(source.length!==r.size||!sameBytes(source,view)||await sha256(view)!==r.sha256)return empty();
+   staged.push({module,owner,key,row,resource:r,source,view});
+  }
+ }
+ // All awaits precede this atomic recheck/commit. A replaced namespace file is
+ // a new snapshot; existing captured snapshots and resource leases remain valid.
+ for(const p of staged)if(state.records.get(p.module)!==p.owner||p.owner.resources.get(p.key)!==p.row||p.row.resource!==p.resource||p.row.bytes!==p.source||!sameBytes(p.source,p.view))return empty();
+ for(const p of staged)p.row.bytes=p.view;
+ return{modules:new Set(staged.map(p=>p.module)).size,resources:staged.length,bytes:staged.reduce((n,p)=>n+p.view.length,0)};
 }
 
 // Providers call this only after all payload bytes and metadata are verified.

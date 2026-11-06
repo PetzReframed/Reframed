@@ -1,3 +1,5 @@
+import {markNativePersistentRetirement} from '../web/native-persistent-retirement.js';
+import {withNativeSavedToyReadIdentity} from '../web/native-saved-toy-read-identity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -52,12 +54,12 @@ test('decoration resources read saved hung/color/physics before selecting exact 
 });
 
 test('decoration destructor writes or removes exact signed-ID keys with captured callbacks before native base cleanup',()=>{
- for(const light of[false,true])for(const saving of[false,true]){
-  const f=fixture(light),prefix=light?'Light':'Ornament',trace=[],tables={root:{},host:{},member:{},head:{}},offset=light?0x3c78:0x3c70,views=createNativeHeapRecordViews(f.heap,f.actor);Object.defineProperty(f.s,'field'+offset.toString(16),{value:views.record(offset,12),configurable:true});f.s.field130={field4:offset-0x130};f.s.field3694=65535;f.s.field39a8=0;f.s.flag366a=1;f.s.flag3c6c=1;f.s.field3c68=2;f.s.flag3669=0;
+ for(const light of[false,true])for(const [saving,marked] of[[false,false],[true,false],[false,true]]){
+  const f=fixture(light),prefix=light?'Light':'Ornament',trace=[],tables={root:{},host:{},member:{},head:{}},offset=light?0x3c78:0x3c70,views=createNativeHeapRecordViews(f.heap,f.actor);Object.defineProperty(f.s,'field'+offset.toString(16),{value:views.record(offset,12),configurable:true});f.s.field130={field4:offset-0x130};if(marked)markNativePersistentRetirement(f.actor);f.s.field3694=65535;f.s.field39a8=0;f.s.flag366a=1;f.s.flag3c6c=1;f.s.field3c68=2;f.s.flag3669=0;
   Object.assign(f.world,createNativeApplicationSplashCrt().hostServices,{global6658d0:{},getShlGlobals:()=>({flag2c:1,flag2d:+saving,field30:1}),getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}})});
   f.world.writeNativeXmasDecorationOption=(_o,key,b,n,type)=>{assert.equal(type,3);trace.push(['write',ansi(key),[...b.subarray(0,n)]]);f.world.writeNativeXmasDecorationOption=()=>{throw Error('changed write');};};f.world.removeNativeXmasDecorationOption=(_o,key)=>{trace.push(['remove',ansi(key)]);f.world.removeNativeXmasDecorationOption=()=>{throw Error('changed remove');};};
   createNativeXmasDecoration(f.world,(a,t,slot,...args)=>slot===0x178?f.s.flag366a:f.dispatch(a,t,slot,...args)).destroy(f.actor,tables,(_a,inline)=>{assert.equal(inline,true);assert.equal(f.heap.stackDiagnostics().bytes,0x304);trace.push(['base']);});
-  assert.deepEqual(trace,saving?[['write',`${prefix} -1's HungKey`,[1]],['write',`${prefix} -1's ColorKey`,[2,0,0,0]],['write',`${prefix} -1's PhysicalKey`,[0]],['base']]:[['remove',`${prefix} -1's ColorKey`],['remove',`${prefix} -1's HungKey`],['remove',`${prefix} -1's PhysicalKey`],['base']]);f.close();
+  assert.deepEqual(trace,(saving||marked)?[['write',`${prefix} -1's HungKey`,[1]],['write',`${prefix} -1's ColorKey`,[2,0,0,0]],['write',`${prefix} -1's PhysicalKey`,[0]],['base']]:[['remove',`${prefix} -1's ColorKey`],['remove',`${prefix} -1's HungKey`],['remove',`${prefix} -1's PhysicalKey`],['base']]);f.close();
  }
 });
 
@@ -114,3 +116,5 @@ test('Light wall placement retains original speed threshold and manager virtual 
 test('Light wall-region native failure unwinds its extra snapshot and retired Match along with Tree predicates',()=>{
  const f=wallFixture(),before=f.heap.diagnostics().heapAllocations,error=Object.assign(Error('native region'),{nativeCode:41});f.world.getNativeXmasDecorationRegion=()=>{throw error;};assert.throws(()=>f.api.dropped(f.actor,'Fall','Rest'),e=>e===error);assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.trace.filter(row=>row[0]==='release').length,0);f.close();
 });
+
+test('both decoration resource readers use saved ID without changing their fixed prefixes',()=>{for(const light of[false,true]){const f=fixture(light),keys=[],error={nativeCode:72};f.s.field3694=133;f.world.sprintf=createNativeApplicationSplashCrt().hostServices.sprintf;f.world.readNativeXmasDecorationOption=(_o,key)=>{keys.push(Buffer.from(key.subarray(0,key.indexOf(0))).toString('latin1'));if(keys.length%3===0)throw error;return 1;};const run=()=>f.api().resources(f.actor,{});assert.throws(()=>withNativeSavedToyReadIdentity(f.actor,{name:'Unrelated saved display name',id:131},run),e=>e===error);const prefix=light?'Light':'Ornament';assert.deepEqual(keys,['Hung','Color','Physical'].map(k=>`${prefix} 131's ${k}Key`));assert.equal(f.s.field3694,133);assert.equal(f.heap.stackDiagnostics().frames,0);assert.throws(run,e=>e===error);assert.deepEqual(keys.slice(3),['Hung','Color','Physical'].map(k=>`${prefix} 133's ${k}Key`));f.close();}});

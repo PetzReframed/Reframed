@@ -3,7 +3,7 @@ import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js'
 import {createNativeEnchantedBoxDrawing} from './native-enchanted-box-drawing.js';
 import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {createNativeAdoptionDoor,NATIVE_DOOR_TABLES} from './native-adoption-door.js';
-import {createNativeCaseButtonFrames} from './native-case-button-frames.js';
+import {createNativeCaseButtonFrames,NATIVE_CASE_BUTTON_NAMES} from './native-case-button-frames.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativeSpriteBoundary} from './native-sprite-boundary.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
@@ -35,6 +35,25 @@ export function createNativeCaseGeometry(world){
    if((Number(invoke(actor,s.field0,0x238))&255)||(Number(force)&255)){
     invoke(actor,s.field0,0x23c,0);let strip=s.field3c24,r=frames.rectangle(strip,rect,strip.field112),table=s.field0,top=r.field4,left=r.field0;r=invoke(actor,table,0x28);const dy=(r.field4-top)|0,dx=(r.field0-left)|0;
     for(let i=0;i<10;i++){const index=buttons.frame(actor,i);r=frames.rectangle(s.field3c24,rect,(index<<16)>>16);const dest=numeric(heap,owner,0x3c74+i*16,16);copy(dest,r);translate(dest,dx,dy);}
+    // Port toolbar: keep Go To, both arrows and Camera inside normal/open Case.
+    // Stable slots cover both frame sizes (Camera 25/24 px, fold arrow 23/24 px tall).
+    if(s.field3c60===0||s.field3c60===1){let x=0,y=0,bottom=0;
+     for(const i of[3,2,6,5]){const base=frames.find(s.field3c24,NATIVE_CASE_BUTTON_NAMES[i]),normal=(base+(i===6||i===5&&s.field3c60===1?2:0))|0;
+      const r=frames.rectangle(s.field3c24,rect,(normal<<16)>>16),width=(r.field8-r.field0)|0,height=(r.fieldc-r.field4)|0;
+      if(i===3){x=(r.field0+dx-10)|0;y=(r.field4+dy)|0;}
+      const pressed=frames.rectangle(s.field3c24,second,((normal+1)<<16)>>16),dest=numeric(heap,owner,0x3c74+i*16,16);
+      dest.field0=x;dest.field4=y;dest.field8=(x+Math.max(width,(pressed.field8-pressed.field0)|0))|0;dest.fieldc=(y+Math.max(height,(pressed.fieldc-pressed.field4)|0))|0;x=dest.field8;bottom=Math.max(bottom,dest.fieldc);
+     }
+     for(const i of[3,2,6,5])numeric(heap,owner,0x3c74+i*16,16).fieldc=bottom;
+     const left=numeric(heap,owner,0x3ca4,16).field0,right=(x-(world.nativeCaseSlots?13:0))|0;
+     // The baked Case body extends one pixel below the last native button; cover it with the joined border.
+     for(let i=0;i<2;i++){
+      const slots=world.nativeCaseSlots,target=slots?slots.target(s,slots.visible(s,i)):s[i===0?'field3d98':'field3da8'].fieldc;
+      const row=numeric(heap,owner,0x3c74+i*16,16),icon=numeric(heap,owner,0x3c74+(i+8)*16,16);
+      const base=frames.find(s.field3c24,NATIVE_CASE_BUTTON_NAMES[i]),nativeRow=frames.rectangle(s.field3c24,rect,base),height=(nativeRow.fieldc-nativeRow.field4)|0;
+      row.field0=(left+(nil(target)?0:22))|0;row.field8=right;row.field4=bottom;row.fieldc=(bottom+height+(i===1?1:0))|0;icon.field0=left;icon.field8=(left+22)|0;icon.field4=row.field4;icon.fieldc=row.fieldc;bottom=row.fieldc;
+     }
+    }
     let door=s.field3dc4;if(!nil(door)&&s.field3c60!==2){strip=door.execution.field3c24;r=frames.rectangle(strip,second,strip.field112);copy(doorRect,r);translate(doorRect,(dx-9)|0,(dy-6)|0);door=s.field3dc4;invoke(door,door.execution.field0,0x2c,doorRect);door=s.field3dc4;invoke(door,door.execution.field0,0x1ac,0);}
     r=frames.namedRectangle(s.field3c24,second,'ToyzA');const grid=numeric(heap,owner,0x3de8,16);copy(grid,r);translate(grid,dx,dy);
     for(let i=0;i<s.field3e10;i++){const divisor=s.field3dfc,remainder=(i-div(i,divisor)*divisor)|0,height=s.field3e08,gridTop=s.field3dec,bottom=(Math.imul((remainder+1)|0,height)+gridTop)|0,relativeTop=Math.imul(remainder,height),column=div(i,divisor),width=s.field3e04,gridLeft=s.field3de8,right=(Math.imul((column+1)|0,width)+gridLeft)|0,relativeLeft=Math.imul(column,width),t=(relativeTop+s.field3dec)|0,l=(relativeLeft+s.field3de8)|0,dest=at(s.field3e0c,i,16);dest.field4=t;dest.field0=l;dest.field8=right;dest.fieldc=bottom;}

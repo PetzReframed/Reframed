@@ -138,13 +138,13 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   for(const x of [a,b]){set(x.actor,0,80);set(x.actor,1,80);}
   return `${pair.mother.row.name} and ${pair.father.row.name} are now in love (their last courtship stage).${keep}`;
  }
- async function makePregnant(a,b){
+ async function makePregnant(a,b,litterSize){
   const {mother,father}=couple(a,b,'A pregnancy');
   if(mother.row.pregnant)throw Error(`${mother.row.name} is already pregnant.`);
   if(mother.row.raisingLitter)throw Error(`${mother.row.name} is still raising a litter.`);
   if(typeof drive!=='function')throw Error('A pregnancy needs the game\'s pet storage, which is not available.');
   // 57f1b0 writes the pregnancy and saves the mother itself, as natural mating does.
-  const saved=await drive(mating.mate(a.actor,b.actor));
+  const saved=await drive(mating.mate(a.actor,b.actor,{litterSize}));
   if(!(Number(saved)&255))throw Error(nil(mother.info.field5bb90)?`${mother.row.name} could not be made pregnant; her pregnancy could not be saved.`:'The pregnancy was not created.');
   return `${mother.row.name} is now pregnant by ${father.row.name} with ${mother.info.field5bb8c} unborn. The pregnancy has been saved.`;
  }
@@ -224,12 +224,13 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   for(const x of saves){const id=x.actor.execution.field3694&65535,descriptor=descriptors.find(row=>(row.field0&65535)===id);if(await drive(createNativePetSaveCoordinator(world).save(descriptor,x.info,1)))saved++;else throw Error(`${x.row.name}'s new picture could not be saved.`);}
   return `Retook ${targets.length} picture${targets.length===1?'':'s'} and saved ${saved} pet${saved===1?'':'s'}. Pets in the Case get a new picture when they are next taken out and put away.`;
  }
- function apply({action,petId,partnerId,value,need,trait,game,wins,played,seconds}={}){
+ function apply({action,petId,partnerId,value,need,trait,game,wins,played,seconds,litterSize=null}={}){
+  if(action==='make-pregnant'&&litterSize!==null&&(!Number.isInteger(litterSize)||litterSize<1||litterSize>4))throw TypeError('Choose a litter size from 1 to 4, or natural.');
   if(action==='retake-pictures'){const all=live();if(!all.length)throw Error('No pets are out in the game.');return retake(all,all);}
   const all=reproductiveRows(live()),selected=all.find(x=>x.row.id===petId);
   if(!selected)throw Error('Choose a pet that is currently out in the game.');
   const {actor,info,row}=selected;
-  if(action==='love'||action==='make-pregnant'){const partner=all.find(x=>x.row.id===partnerId);return action==='love'?love(selected,partner):makePregnant(selected,partner);}
+  if(action==='love'||action==='make-pregnant'){const partner=all.find(x=>x.row.id===partnerId);return action==='love'?love(selected,partner):makePregnant(selected,partner,litterSize);}
   if(action==='satisfy-needs'){
    // Native LoadBiorhythms57db10 establishes these refreshed channels; do not
    // overwrite fatness2, fleas5, neglect7 or growth8.

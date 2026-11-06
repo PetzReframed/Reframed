@@ -1,3 +1,5 @@
+import {nativePersistentRetirement} from './native-persistent-retirement.js';
+import {nativeSavedToyReadIdentity} from './native-saved-toy-read-identity.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews,nativeActorRecordViews} from './native-actor-storage.js';
 import {createNativeFamilyRoomToyConstruction,registerNativeExeFamilyRoomToy} from './native-family-room-toy-construction.js';
@@ -35,12 +37,12 @@ export function createNativePaintLifecycle(world,virtual){
  }
  function constructModule(raw,kind,tables){const a=nativePaintActorView(raw,kind),s=a.execution,head=s['field'+NATIVE_PAINT_ACTORS[kind].head.toString(16)];s.field130=tables.vb;s.field3434=tables.hostVb;head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;head.field8=head;head.field4=head;head.field0=headBase;construct(a,kind,0);publish(a,tables);return a;}
  function factoryFrame(info,body){return frame(info,4,(_h,_r,views)=>{views.record(0,4).field0=0;return body();});}
- function optionKey(a,bytes){const s=a.execution,h=nativeRuntimeMemoryFor(a),name=h.bytes(a).subarray(0x3696),end=name.indexOf(0);if(end<0)fail('terminated actor name');const key=String.fromCharCode(...name.subarray(0,end))+' '+((s.field3694<<16)>>16)+"'s Paint Color";if(key.length>=bytes.length)fail('original option key capacity');bytes.set(Uint8Array.from(key+'\0',c=>c.charCodeAt(0)));return bytes;}
- function properties(a,kind){nativePaintActorView(a,kind);return frame(a,256,(h,r)=>{const key=optionKey(a,h.bytes(r)),offset=kind==='can'?0x3c7c:0x3c6c;use('readNativePaintColorOption',(owner,k,out,n,type,zero)=>createNativeOptionStorage(world).read(owner,k,out,n,type,zero),world.global6658d0,key,h.bytes(a,offset,4),4,3,0);return v(a,kind==='can'?0x2f0:0x2ec,a.execution['field'+offset.toString(16)]);});}
+ function optionKey(a,bytes,saved=null){const s=a.execution,h=nativeRuntimeMemoryFor(a),name=h.bytes(a).subarray(0x3696),end=name.indexOf(0);if(end<0)fail('terminated actor name');const key=(saved?.name??String.fromCharCode(...name.subarray(0,end)))+' '+(saved?.id??((s.field3694<<16)>>16))+"'s Paint Color";if(key.length>=bytes.length)fail('original option key capacity');bytes.set(Uint8Array.from(key+'\0',c=>c.charCodeAt(0)));return bytes;}
+ function properties(a,kind){nativePaintActorView(a,kind);return frame(a,256,(h,r)=>{const key=optionKey(a,h.bytes(r),nativeSavedToyReadIdentity(a)),offset=kind==='can'?0x3c7c:0x3c6c;use('readNativePaintColorOption',(owner,k,out,n,type,zero)=>createNativeOptionStorage(world).read(owner,k,out,n,type,zero),world.global6658d0,key,h.bytes(a,offset,4),4,3,0);return v(a,kind==='can'?0x2f0:0x2ec,a.execution['field'+offset.toString(16)]);});}
  function destroy(a,kind,base){nativePaintActorView(a,kind);if(typeof base!=='function')fail('native Toy destructor');return frame(a,260,(h,r)=>{h.writePointer(r,0,a);publish(a,NATIVE_PAINT_BASE_TABLES[kind]);
   const shell=()=>call('getShlGlobals');try{
    if(!nil(shell())&&shell().flag2c&&(nil(shell())||shell().field30!==0)&&!call('getNativeShellGlobalStorage').global668a84.flag10&&(Number(v(a,0x178))&255)&&!(a.execution.field39a8&0x200)){
-    const key=optionKey(a,h.bytes(r,4,256));if(shell().flag2d)use('writeNativePaintColorOption',(owner,k,b,n,type)=>createNativeOptionWriting(world).write(owner,k,b,n,type),world.global6658d0,key,h.bytes(a,kind==='can'?0x3c7c:0x3c6c,4),4,3);else use('removeNativePaintColorOption',(owner,k)=>createNativeCaseOptions(world).removeOption(owner,k),world.global6658d0,key);
+    const key=optionKey(a,h.bytes(r,4,256));if(shell().flag2d||nativePersistentRetirement(a))use('writeNativePaintColorOption',(owner,k,b,n,type)=>createNativeOptionWriting(world).write(owner,k,b,n,type),world.global6658d0,key,h.bytes(a,kind==='can'?0x3c7c:0x3c6c,4),4,3);else use('removeNativePaintColorOption',(owner,k)=>createNativeCaseOptions(world).removeOption(owner,k),world.global6658d0,key);
    }
   }catch(e){if(Number.isInteger(e?.nativeCode))base(a);throw e;}return base(a);
  });}

@@ -45,11 +45,31 @@ def observer_source(source):
     return source
 TRACE='(R,C,G)=>G.__yardRoomButterfly??{opportunities:[],branches:[],spawns:[]}'
 
+# Copies scalars while the successful capture/commit still owns the same task.
+# No actor/heap view survives in the observation; only the latest record is kept.
+CAPTURE_ROWS = r"""world=>{
+ const area=world.global66a820,manager=world.global66a810;
+ if(!area)return null;
+ const text=b=>{const end=b.indexOf(0);if(end<0)throw Error('Unterminated checkpoint actor text');return String.fromCharCode(...b.subarray(0,end));};
+ if(text(area.field32a)!=='Back Yard')return null;
+ const all=manager.actors.slice(0,manager.actorCount).filter(Boolean),stock=[],holes=[];
+ for(const actor of all){const s=actor.execution;if(s.field3b64!==area)continue;
+  const module=s.field0?.module?.container??null,hole=yardIsNativeHoleTable(s.field0);
+  if(!hole&&module!=='Toyz/Watering Can.toy'&&module!=='Toyz/Stick.toy')continue;
+  const row={rawPath:text(s.field3896),name:text(s.field3696),id:s.field3694&65535,selector:s.field399c,
+   rect:[s.field140,s.field144,s.field148,s.field14c],properties:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)]),
+   registered:true,inArea:true,saveable:!!s.flag366a,canonicalHole:hole,module};
+  (hole?holes:stock).push(row);
+ }
+ return{stock,holes};
+}"""
+
 def checkpoint_observer(source):
     old='if(result.captured)optionCheckpoint.commit();return result;'
-    new="if(result.captured){const committed=optionCheckpoint.commit();globalThis.__yardCheckpoint={tick:world.getShlGlobals().field368,captured:true,committed};}return result;"
+    new="if(result.captured){const committed=optionCheckpoint.commit();const rows=("+CAPTURE_ROWS+")(world);if(rows)globalThis.__yardCheckpoint={tick:world.getShlGlobals().field368,captured:true,committed,...rows,checkpoint:optionStorage.getItem(storageNamespace+':world-checkpoint.v1')};}return result;"
     assert source.count(old)==1
-    return source.replace(old,new)
+    assert 'yardIsNativeHoleTable' not in source
+    return "import {isNativeHoleTable as yardIsNativeHoleTable} from './native-sprite-hole.js';\n"+source.replace(old,new)
 
 def within_budget(updates,elapsed,opportunities,spawn_tick,start_tick):
     return (updates<=BUDGET['updates'] and elapsed<BUDGET['wallSeconds'] and
@@ -100,17 +120,16 @@ def run(browser,origin,out,proof):
                     if capture and capture['captured'] and capture['tick']>spawn['tick']:break
                     assert time.monotonic()<deadline,('No fresh ordinary checkpoint',capture)
                     page.wait_for_timeout(100)
-                checkpoint=page.evaluate("localStorage.getItem('petz-native.application.v1:world-checkpoint.v1')")
+                checkpoint=capture['checkpoint']
                 assert checkpoint,'Missing durable world checkpoint'
                 # Persist bytes before decoding or asserting: failed rows remain diagnosable.
                 (out/'checkpoint.json').write_text(checkpoint,encoding='utf-8')
-                current=native(page,CHECKPOINT_STATE,False)
                 saved=decode_alpo_info(checkpoint,'Back Yard')
-                stock=[r for r in current['toys'] if r['module'] in ('Toyz/Watering Can.toy','Toyz/Stick.toy')]
-                save('checkpoint',saved=saved,capture=capture,actualStock=stock,actualHoles=current['holes'])
+                stock=capture['stock']
+                save('checkpoint',saved=saved,capture=capture,actualStock=stock,actualHoles=capture['holes'])
                 assert sorted(r['module'] for r in stock)==['Toyz/Stick.toy','Toyz/Watering Can.toy'],stock
                 # An unchanged durable generation may make commit return false.
-                assert_saved_bijection(saved,stock,current['holes'])
+                assert_saved_bijection(saved,stock,capture['holes'])
                 assert not any(r['id']==spawn['id'] and r['selector']==1 for r in saved),saved
                 result['status']='accepted';break
             if count>=BUDGET['opportunities'] or updates>=BUDGET['updates'] or elapsed>=BUDGET['wallSeconds']:

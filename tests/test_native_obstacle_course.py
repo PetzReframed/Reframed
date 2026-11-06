@@ -220,4 +220,20 @@ class ObstacleCourseEvidence(unittest.TestCase):
    for address in bodies:self.assertIn(f'{address:x}',kids,kind)
   for token in['584b40','584b20','584b90','584bf0','584e50','584e40','585620','585080','5851c0','5853e0','585440','585650','5856d0','583230','586290','585bb0','585b90','585b60','586c80','586da0','586e90','588590','5885a0','4cfdc0','654cd0','654ce0']:self.assertIn(token,kids)
 
+ def test_original_remove_clears_actual_parent_even_when_receiver_does_not_contain_toy(self):
+  # Hoop5859c0 passes its saved Area even after the toy acquired another owner.
+  # RemAlpo's not-found branch still unlinks the toy's actual parent reference.
+  raw=self.data(0x4c21c0,258)
+  self.assertEqual(hashlib.sha256(raw).hexdigest(),'615fe9c5062eb53d6122ebe846ebd6a0f770cb3c40b4566d76d1ec3c69e29df6')
+  instructions={i.address:f'{i.mnemonic} {i.op_str}' for i in self.md.disasm(raw,0x4c21c0)}
+  for address,text in {
+   0x4c2238:'jl 0x4c222e',0x4c223a:'jmp 0x4c2243',
+   0x4c223c:'mov dword ptr [ebx + eax*4], 0',
+   0x4c2248:'call dword ptr [edx + 0x2c]',
+   0x4c224b:'mov ecx, dword ptr [edi + 0x3b64]',
+   0x4c2251:'lea eax, [edi + 0x3b58]',0x4c2259:'je 0x4c227e',
+   0x4c2277:'mov dword ptr [eax + 0xc], 0',
+   0x4c2287:'call dword ptr [eax + 0x200]',0x4c22bf:'ret 4',
+  }.items():self.assertEqual(instructions[address],text,hex(address))
+
 if __name__=='__main__':unittest.main()

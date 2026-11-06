@@ -1,3 +1,5 @@
+import {nativePersistentRetirement} from './native-persistent-retirement.js';
+import {nativeSavedToyReadIdentity} from './native-saved-toy-read-identity.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -60,7 +62,7 @@ export function createNativeXmasDecoration(world,dispatch){
  // Ornament1470 / Light14b0: three saved attributes precede the original
  // color-specific film. No Away film is allocated for these secondary actors.
  function resources(actor,module=actor.execution.field0.module){return frame(actor,0x304,(heap,raw,views)=>{
-  const s=actor.execution,isLight=light(actor),prefix=isLight?'Light':'Ornament',format=world.sprintf;if(typeof format!=='function')fail('sprintf');const keys=[4,0x104,0x204].map(o=>heap.bytes(raw,o,256));for(let i=0;i<3;i++)format.call(world,keys[i],`${prefix} %d's ${['Hung','Color','Physical'][i]}Key`,(s.field3694<<16)>>16);
+  const s=actor.execution,saved=nativeSavedToyReadIdentity(actor),isLight=light(actor),prefix=isLight?'Light':'Ornament',format=world.sprintf;if(typeof format!=='function')fail('sprintf');const keys=[4,0x104,0x204].map(o=>heap.bytes(raw,o,256));for(let i=0;i<3;i++)format.call(world,keys[i],`${prefix} %d's ${['Hung','Color','Physical'][i]}Key`,saved?.id??((s.field3694<<16)>>16));
   const firstOwner=world.global6658d0,read=readFn();for(const[i,offset,n]of[[0,0x3c6c,1],[1,0x3c68,4],[2,0x3669,1]])read.call(world,i===0?firstOwner:world.global6658d0,keys[i],heap.bytes(actor,offset,n),n,3,0);
   if(s.flag3c6c||(Number(v(actor,0x170))&255)===0){v(actor,0x190,4,100);const table=s.field0;s.flag366a=1;if(isLight){s.field3c70=(Number(dispatch(actor,table,0x2b8,50))&255)?0:-1;v(actor,0x190,28,0);}else dispatch(actor,table,0x190,28,0);}
   const allocated=call('allocateNativePetConstruction',0x150);heap.writePointer(raw,0,allocated);let strip=null;
@@ -75,7 +77,7 @@ export function createNativeXmasDecoration(world,dispatch){
   try{const getShell=world.getShlGlobals;if(typeof getShell!=='function')fail('getShlGlobals');const shell=()=>getShell.call(world),nil=x=>x===null||x===0;
    if(!nil(shell())&&shell().flag2c&&(nil(shell())||shell().field30!==0)&&!call('getNativeShellGlobalStorage').global668a84.flag10&&(Number(v(actor,0x178))&255)&&!(s.field39a8&0x200)){
     const format=world.sprintf;if(typeof format!=='function')fail('sprintf');const prefix=light(actor)?'Light':'Ornament',keys=[0x104,4,0x204].map(o=>heap.bytes(raw,o,256));for(let i=0;i<3;i++)format.call(world,keys[i],`${prefix} %d's ${['Hung','Color','Physical'][i]}Key`,(s.field3694<<16)>>16);
-    if(shell().flag2d){const write=writeFn();for(const[i,offset,n]of[[0,0x3c6c,1],[1,0x3c68,4],[2,0x3669,1]])write.call(world,world.global6658d0,keys[i],heap.bytes(actor,offset,n),n,3);}
+    if(shell().flag2d||nativePersistentRetirement(actor)){const write=writeFn();for(const[i,offset,n]of[[0,0x3c6c,1],[1,0x3c68,4],[2,0x3669,1]])write.call(world,world.global6658d0,keys[i],heap.bytes(actor,offset,n),n,3);}
     else{const remove=removeFn();for(const i of[1,0,2])remove.call(world,world.global6658d0,keys[i]);}
    }
   }catch(error){if(Number.isInteger(error?.nativeCode))base(actor,false);throw error;}return base(actor,true);

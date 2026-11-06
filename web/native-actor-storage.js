@@ -385,8 +385,14 @@ export function nativePlainHeapRecord(memory, owner, offset, length, pointers = 
 // freed storage keep the ordinary live-access path.
 export function nativeActorStorageExecution(actor) {
   const memory = nativeRuntimeMemoryFor(actor);
-  if (!memory || views.get(memory.owner(actor)) !== actor || Reflect.has(actor, 'backing')) return null;
+  if (!memory || Reflect.has(actor, 'backing')) return null;
+  const owner = memory.owner(actor), canonical = views.get(owner);
   const execution = Object.getOwnPropertyDescriptor(actor, 'execution')?.value;
+  // Native factories can expose their canonical execution on the raw base
+  // allocation (Snowflake does this). Accept only that exact data alias;
+  // foreign wrappers, interior views and observable accessors stay live.
+  if (canonical !== actor && (!(actor instanceof Uint8Array) || actor !== owner || !canonical ||
+      Reflect.has(canonical, 'backing') || Object.getOwnPropertyDescriptor(canonical, 'execution')?.value !== execution)) return null;
   return recordState(execution) ? execution : null;
 }
 // Direct fields are neither own (aliased or embedded) properties, inherited

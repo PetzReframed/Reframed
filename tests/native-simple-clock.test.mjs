@@ -1,3 +1,8 @@
+import {withNativeSavedToyReadIdentity} from '../web/native-saved-toy-read-identity.js';
+import {createBrowserOptionPlatform} from '../web/browser-option-platform.js';
+import {createNativeOptionStorage} from '../web/native-option-storage.js';
+import {createNativeOptionWriting} from '../web/native-option-writing.js';
+import {createNativeFamilyRoomToyInitialization} from '../web/native-family-room-toy-initialization.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -74,3 +79,5 @@ test('failed initial calloc reports original size0 before predicate construction
  assert.throws(()=>f.api.dropped(f.actor,'fall','rest'),e=>e.nativeCode===1);assert.deepEqual(state,{parameter:'0',code:1});assert.deepEqual(diagnostics,[[0x63ac58,0x640a98,0x16f,1]]);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.heap.diagnostics().heapAllocations,baseline);
 });
 
+
+test('clock Physical reads the saved identity only during collision restoration',()=>{const f=fixture(),saved=new Map(),platform=createBrowserOptionPlatform({storage:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,String(v)),removeItem:k=>saved.delete(k)},namespace:'clock-collision'});Object.assign(f.world,platform.hostServices);f.world.global6658d0=createNativeOptionStorage(f.world).initialize(f.heap.registerStaticStorage(new Uint8Array(0x3000)));f.world.getNativeClockPropertyStackBytes=(_a,n)=>new Uint8Array(n);f.s.field3694=133;f.heap.bytes(f.actor,0x3696).set(Buffer.from('Live Clock\0'));createNativeOptionWriting(f.world).write(f.world.global6658d0,"Saved Clock 131's Physical",new Uint8Array([1]),1,3);createNativeOptionWriting(f.world).write(f.world.global6658d0,"Live Clock 133's Physical",new Uint8Array([2]),1,3);const api=createNativeFamilyRoomToyInitialization(f.world);withNativeSavedToyReadIdentity(f.actor,{name:'Saved Clock',id:131},()=>api.clockProperties(f.actor,0,null));assert.equal(f.s.flag3669,1);assert.equal(f.s.field3694,133);api.clockProperties(f.actor,0,null);assert.equal(f.s.flag3669,2);assert.equal(f.heap.stackDiagnostics().frames,0);f.world.freeNativePetConstruction(f.raw);assert.equal(f.heap.diagnostics().heapAllocations,0);});

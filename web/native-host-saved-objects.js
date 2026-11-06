@@ -1,3 +1,4 @@
+import {withNativeSavedToyReadIdentity,nativeSavedHostReadName} from './native-saved-toy-read-identity.js';
 import {createNativePaintCan} from './native-paint-can.js';
 import {createNativeMarbleVase} from './native-marble-vase.js';
 import {createNativeXmasBox} from './native-xmas-box.js';
@@ -53,7 +54,7 @@ export function createNativeHostSavedObjects(world){
  function load(host){
   const heap=nativeRuntimeMemoryFor(host);if(!heap)fail('shared Host storage');const input=call('getNativeHostLoadStackBytes',0x120);if(!(input instanceof Uint8Array)||input.length!==0x120)fail('exact288 automatic bytes');
   const raw=heap.registerStackStorage(input),views=createNativeHeapRecordViews(heap,raw);views.pointers.add(0);views.pointers.add(12);const vector=views.record(0,12),cell=views.record(16,4),point=views.record(24,8);views.record(12,4).field0=host;let stage=-1;
-  const key=heap.bytes(raw,32,256),format=suffix=>{const value=`Host ${text(host.field9)}'s ${suffix}`;if(value.length>=key.length)fail('native256-byte option key');for(let i=0;i<value.length;i++)key[i]=value.charCodeAt(i);key[value.length]=0;return key;};
+  const key=heap.bytes(raw,32,256),format=suffix=>{const value=`Host ${nativeSavedHostReadName(host)??text(host.field9)}'s ${suffix}`;if(value.length>=key.length)fail('native256-byte option key');for(let i=0;i<value.length;i++)key[i]=value.charCodeAt(i);key[value.length]=0;return key;};
   const read=(name,dest,size)=>use('readNativeHostSavedOption',(owner,k,b,n,t,z)=>createNativeOptionStorage(world).read(owner,k,b,n,t,z),world.global6658d0,name,dest,size,3,0);
   try{vector.field0=null;vector.field4=0;vector.field8=0;vector.field0=allocate(0);stage=0;
    if(host.flag8){cell.field0=0;const name=format('ListSize');if(world.readNativeHostOption!==undefined)call('readNativeHostOption',host,text(name),cell,4,3,0);else read(name,heap.bytes(raw,16,4),4);
@@ -63,12 +64,12 @@ export function createNativeHostSavedObjects(world){
        if(text(row.subarray(0x104))!=='Hole'){
         const downloaded=use('loadNativeHostToyDownload',(type,path,selector)=>createNativeDownloadLoading(world,heap).load(type,path,selector),2,row,d.getInt32(0x208,true)),table=downloaded?.execution?.field0??downloaded?.field0;
         const actor=world.castNativeHostToyDownload===undefined&&(nil(downloaded)||known(table))?downloaded:call('castNativeHostToyDownload',downloaded,'XDownload','ToySprite');if(nil(actor))continue;
-        const live=heap.bytes(vector.field0,offset,0x2b4),ld=new DataView(live.buffer,live.byteOffset,live.length);actor.execution.field3694=ld.getInt16(0x20c,true);
+        const live=heap.bytes(vector.field0,offset,0x2b4),ld=new DataView(live.buffer,live.byteOffset,live.length);const savedIdentity={name:text(live.subarray(0x104)),id:ld.getInt16(0x20c,true)};actor.execution.field3694=savedIdentity.id;
         use('ensureNativeHostLoadedAlpoId',a=>createNativeAlpoInitialization(a,world).ensureUniqueId(),actor);
         const owner=heap.owner(live),base=live.byteOffset-heap.bytes(owner).byteOffset;toy(actor,0x2c,createNativeHeapRecordViews(heap,owner).record(base+0x210,16));
         for(let j=0;j<37;j++)toy(actor,0x190,j,ld.getInt32(0x220+j*4,true));
-        const receiver=views.record(12,4).field0;toy(actor,0x2d8,0,receiver);
-        const nested=actor.execution.field3430;use('loadNativeHostNestedObjects',h=>{const table=h.field0;if(nativeFamilyRoomToyHostKind(table)==='danc')return;/*Sprite_Danc LoadToyz 4098f0 RET: InitToyHostStuff makes a fresh Pom-Pom*/if(!inheritedHost(table))return call('invokeNativeHostLoadNestedVirtual',h,table,0xc);return load(h);},nested);parent(receiver,actor);
+        const receiver=views.record(12,4).field0;withNativeSavedToyReadIdentity(actor,savedIdentity,()=>{toy(actor,0x2d8,0,receiver);
+        const nested=actor.execution.field3430;use('loadNativeHostNestedObjects',h=>{const table=h.field0;if(nativeFamilyRoomToyHostKind(table)==='danc')return;/*Sprite_Danc LoadToyz 4098f0 RET: InitToyHostStuff makes a fresh Pom-Pom*/if(!inheritedHost(table))return call('invokeNativeHostLoadNestedVirtual',h,table,0xc);return load(h);},nested);});parent(receiver,actor);
        }else{
         const first=use('castNativeHostLoadArea',h=>castNativeStartupArea(h,world),views.record(12,4).field0);if(nil(first))continue;
         const live=heap.bytes(vector.field0,offset,0x2b4),ld=new DataView(live.buffer,live.byteOffset,live.length),y=Math.trunc(((ld.getInt32(0x21c,true)+ld.getInt32(0x214,true))|0)/2),x=Math.trunc(((ld.getInt32(0x218,true)+ld.getInt32(0x210,true))|0)/2);point.field0=x;point.field4=y;

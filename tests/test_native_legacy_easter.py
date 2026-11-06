@@ -73,6 +73,18 @@ class LegacyEasterSource(unittest.TestCase):
   self.assertEqual(p4.get_data(0x60fd0,4),bytes.fromhex('6689461a'))
   self.assertEqual(p5.get_data(0x34a28,7),bytes.fromhex('66899e12010000'))
   self.assertEqual(hashlib.sha256(p4.get_data(0x99ef0,144)).hexdigest(),'4273ee3cedf353501d8954f0a489c5036a7c720e360ec1f4751a1edacde95b5c')
+ def test_original_refill_drop_recenter_explains_nine_pixel_descent(self):
+  p4=pefile.PE(str(P4))
+  # Original Toy release passes false to Reset; false Update preserves bbox centre.
+  self.assertEqual(hashlib.sha256(p4.get_data(0x618e0,25)).hexdigest(),'b2b4f4f5b31af9f9636f8a04c9b022ffd75ddfcd36df5c60e3794983a3e41ce6')
+  self.assertEqual(hashlib.sha256(p4.get_data(0xe6480,130)).hexdigest(),'096031633e92b5ee235365378d0d5ec5f81c9fc354301bdbdf4b20a1bd239211')
+  self.assertEqual(hashlib.sha256(p4.get_data(0x61920,460)).hexdigest(),'02ba8796040d73c7df0733330b6af8010904c61f6cb567854ba8817d7beafb69')
+  self.assertEqual(p4.get_data(0xe64bf,7),bytes.fromhex('6a00e81ab4f7ff'))
+  p=PeFile(ROOT/'assets/source/Resource/Toyz/Easter Basket.toy')
+  frames=decode_legacy_filmstrip(p.get('FLH','EBASKET_X1'),p.get('FLM','EBASKET_X1'))['frames']
+  self.assertEqual([(i,f['name'])for i,f in enumerate(frames)if f['name']],[(0,'DroppedA'),(15,'GrabbedA'),(25,'RestingA')])
+  resting,dropped=frames[25],frames[0]
+  self.assertEqual((resting['top']+resting['bottom'])//2-(dropped['top']+dropped['bottom'])//2,9)
  def test_both_original_host_rtti_are_non_area_toys(self):
   expected=['ToySprite','AlpoSprite','ScriptSprite','XSprite','XSound','XDownload','XSmartObject','XDLink','Host','XSmartObject','XDLink','BannerAble']
   for name,root,own in [('Easter Basket',0x3448,'Sprite_EBasket_X1'),('Easter Egg',0x3480,'Sprite_Easter_Egg_X1')]:

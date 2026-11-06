@@ -99,7 +99,7 @@ class ServerTests(unittest.TestCase):
                    "/native-family-room-toy-resources.js",
                    "/native-circus-resources.js", "/native-wild-west-resources.js", "/native-wild-west-props.js", "/native-wild-west-poster.js", "/native-wild-west-hummingbird.js", "/native-wild-west-area-initialization.js", "/native-wild-west-area-destruction.js", "/native-wild-west-room-contents.js", "/native-circus-area-initialization.js", "/native-circus-area-lifecycle.js", "/native-circus-props.js",
                    *staged_wild_west, "/native-case-construction.js", "/native-case-resources.js",
-                   "/native-case-skin-loading.js", "/native-case-skin-frames.js",
+                   "/native-case-skin-loading.js", "/native-case-skin-frames.js", "/native-import-skin.js",
                    "/native-case-startup.js", "/native-case-toy-resources.js", "/native-case-toy-factory.js",
                    "/native-family-room-picture-frame.js", "/native-family-room-toy-factory.js",
                    "/browser-option-file-platform.js", "/browser-system-time.js",
@@ -137,8 +137,12 @@ class ServerTests(unittest.TestCase):
             visited.add(route)
             self.assertTrue(route in STATIC, f"Missing startup module route: {route}")
             filename, content_type = STATIC[route]
-            self.assertIn("javascript", content_type)
             source = (WEB_ROOT / filename).read_text(encoding="utf-8")
+            if route.endswith(".json"):
+                self.assertIn("application/json", content_type)
+                json.loads(source)
+                continue
+            self.assertIn("javascript", content_type)
             for dependency in re.findall(r'''\b(?:from\s*|import\(\s*|new URL\(\s*)["']([^"']+)["']''', source):
                 if dependency.startswith(("./", "../", "/")):
                     pending.append(urljoin(route, dependency))

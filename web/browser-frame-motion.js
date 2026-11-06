@@ -1,3 +1,4 @@
+import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {nativeWasmKernels} from './native-wasm-kernels.js';
 
 // In-between frames. Presentation only: the capture reads back-surface pixels
@@ -8,7 +9,8 @@ import {nativeWasmKernels} from './native-wasm-kernels.js';
 // pixels of its clip rectangle are compared before and after. Changed pixels are
 // the actor's layer; their previous values are its underlay; a per-pixel owner
 // map records the topmost painting actor (draw order). The bottom-centre of the
-// actor bounds (+140) gives its motion since the previous published frame.
+// actor bounds (+140) gives its motion unless direct unscaled sprite painting
+// supplies the drawing origin, so animation crop changes do not become motion.
 //
 // Compositor (page): a frame is shown one update late. Between its arrival and
 // the next expected update, each moving actor's frame-N pixels slide from its
@@ -36,7 +38,7 @@ export function browserFramePhase(t,fps=60){
 // loops; both give the same bytes).
 export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}){
  // Inactive (20 presented frames per second) the capture does nothing.
- const anchors=new WeakMap(),blits=new Map(),surfaces=new Map(),layerOf=new WeakMap();let pending=null,active=true,taken=0;
+ const frames=createNativeFilmstripFrames({}),anchors=new WeakMap(),blits=new Map(),surfaces=new Map(),layerOf=new WeakMap();let pending=null,active=true,taken=0;
  function bitmap(destination){
   const handle=surface.bitmapForSurface(destination),info=surface.describeBitmap(handle);
   return info.bitsPerPixel===24?{handle,info,pixels:surface.bitmapPixels(handle)}:null;
@@ -44,11 +46,21 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
  const row=(info,y)=>(info.topDown?y:info.height-1-y)*info.stride;
  function before(actor,destination,rect){
   pending=null;if(!active)return;const target=bitmap(destination);if(!target)return;
-  const {info,pixels}=target,left=Math.max(0,rect.field0),top=Math.max(0,rect.field4),right=Math.min(info.width,rect.field8),bottom=Math.min(info.height,rect.fieldc);
+  const {info,pixels}=target,origin=surface.bitmapOriginForSurface(destination),left=Math.max(0,(rect.field0+origin.x)|0),top=Math.max(0,(rect.field4+origin.y)|0),right=Math.min(info.width,(rect.field8+origin.x)|0),bottom=Math.min(info.height,(rect.fieldc+origin.y)|0);
   if(left>=right||top>=bottom)return;
   const width=right-left,copy=new Uint8Array(width*(bottom-top)*3);
   for(let y=top;y<bottom;y++){const at=row(info,y)+left*3;copy.set(pixels.subarray(at,at+width*3),(y-top)*width*3);}
-  pending={actor,handle:target.handle,left,top,right,bottom,copy};
+  pending={actor,destination,handle:target.handle,left,top,right,bottom,copy};
+ }
+ function sprite(actor,destination,film,bounds,originalPaint=true){
+  const p=pending;if(!active||!p||p.actor!==actor||p.destination!==destination||p.spriteInvalid)return;
+  const invalidate=()=>{p.anchor=null;p.spriteInvalid=true;};
+  if(!originalPaint||film.fieldc!==1){invalidate();return;}
+  const frame=frames.rectangle(film,{},film.field112),width=frame.field8-frame.field0,height=frame.fieldc-frame.field4;
+  if(width<=0||height<=0||bounds.field8-bounds.field0!==width||bounds.fieldc-bounds.field4!==height){invalidate();return;}
+  const anchor={kind:'sprite',x:(bounds.field0-frame.field0)|0,y:(bounds.field4-frame.field4)|0};
+  if(p.anchor&&(p.anchor.x!==anchor.x||p.anchor.y!==anchor.y)){invalidate();return;}
+  p.anchor=anchor;
  }
  function after(actor,destination,_rect,bounds){
   const p=pending;pending=null;if(!p||p.actor!==actor)return;
@@ -72,9 +84,10 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
     if(pixels[s]!==p.copy[c]||pixels[s+1]!==p.copy[c+1]||pixels[s+2]!==p.copy[c+2]){mask[y*width+x]=1;owner[(p.top+y)*info.width+p.left+x]=z;any=true;}
    }
   }}
-  const anchor={x:(bounds.field0+bounds.field8)>>1,y:bounds.fieldc},previous=anchors.get(actor);anchors.set(actor,anchor);
+  // Anchors stay logical: the display blit cancels a changed bitmap origin.
+  const anchor=p.anchor??{kind:'bounds',x:(bounds.field0+bounds.field8)>>1,y:bounds.fieldc},previous=anchors.get(actor);anchors.set(actor,anchor);
   if(!any){layerOf.delete(actor);return;}
-  const dx=previous?previous.x-anchor.x:0,dy=previous?previous.y-anchor.y:0;
+  const compatible=previous?.kind===anchor.kind,dx=compatible?previous.x-anchor.x:0,dy=compatible?previous.y-anchor.y:0;
   if(!color){color=new Uint8Array(width*height*3);
   for(let y=0;y<height;y++){const at=row(info,p.top+y)+p.left*3;color.set(pixels.subarray(at,at+width*3),y*width*3);}}
   const layer={z,left:p.left,top:p.top,width,height,mask,color,under:p.copy,dx,dy,moving:(dx!==0||dy!==0)&&Math.abs(dx)<=MAX_STEP&&Math.abs(dy)<=MAX_STEP,taken:0};
@@ -109,7 +122,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
  const offset=canvas=>blits.get(canvas)??null;
  // The slide of an actor's layer in the motion the last take returned, or null (it snaps or stays).
  const slide=actor=>{const l=layerOf.get(actor);return l&&l.taken===taken&&l.moving?{dx:l.dx,dy:l.dy}:null;};
- return {before,after,display,take,offset,slide,setActive(on){active=Boolean(on);if(!active){pending=null;for(const state of surfaces.values()){state.layers=[];state.depth=0;}}}};
+ return {before,sprite,after,display,take,offset,slide,setActive(on){active=Boolean(on);if(!active){pending=null;for(const state of surfaces.values()){state.layers=[];state.depth=0;}}}};
 }
 
 // Compositor state for one visible canvas. base: RGBA of the patch in frame N.

@@ -40,6 +40,20 @@ class PaintModuleSource(unittest.TestCase):
   for root in [0x356c,0x38cc]:
    for slot,target in [(0x10,0x4b2670),(0x28,0x420c10),(0x3c,0x4a8180),(0x40,0x4a82b0),(0x44,0x420840),(0x48,0x4207b0),(0x70,0x48d230),(0x74,0x4ac7e0),(0x10c,0x47f510),(0x224,0x4a88b0)]:
     pointer=self.p.get_dword_at_rva(root+slot);thunk=self.p.get_data(pointer-0x10000000,6);self.assertEqual(thunk[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',thunk[2:])[0]].ordinal],target)
+ def test_original_brush_caseability_conflicts_with_case_host_catalog_gate(self):
+  # The hidden paired Brush is caseable, but Host admission rejects its flags.
+  pe=PeFile(self.path);resource=next(r for r in pe.resources if str(r.kind)=='10' and str(r.name)=='1003')
+  data=self.raw[resource.offset:resource.offset+resource.size];self.assertEqual(len(data),148);self.assertEqual(struct.unpack_from('<I',data)[0],2)
+  rows=[]
+  for index in range(2):
+   row=data[4+72*index:4+72*(index+1)];rows.append((row[:32].split(b'\0')[0],row[32:64].split(b'\0')[0],*struct.unpack_from('<2I',row,64)))
+  self.assertEqual(rows,[(b'Sprite_PCan_X1',b'Paint Can',10034,3),(b'Sprite_PBru_X1',b'Paint Brush',10035,1)])
+  ctor={i.address:(i.mnemonic,i.op_str)for i in self.md.disasm(self.exe.get_data(0x9d3b0,0xef),0x49d3b0)}
+  self.assertEqual(ctor[0x49d3de],('mov','ebx, 1'));self.assertEqual(ctor[0x49d45a],('mov','byte ptr [esi + 0x365d], bl'))
+  self.assertEqual(self.exe.get_dword_at_rva(0x1b1218+0x144),0x4205b0)
+  self.assertEqual(self.exe.get_data(0x205b0,7),bytes.fromhex('8a815d360000c3'))
+  gate={i.address:(i.mnemonic,i.op_str)for i in self.md.disasm(self.exe.get_data(0xe2560,42),0x4e2560)}
+  self.assertEqual(gate[0x4e2569],('mov','al, byte ptr [ebx + 0x39a8]'));self.assertEqual(gate[0x4e2573],('test','al, 2'));self.assertEqual(gate[0x4e2575],('je','0x4e26b1'))
  def test_new_brush_uses_original_same_module_selector_one_and_dynamic_cast(self):
   code=self.p.get_data(0x19e0,42);self.assertEqual(hashlib.sha256(code).hexdigest(),'444e175665afe5cc463bf18a25bdf55454583021e01ea770ffec4c84fc5d3587')
   asm={i.address:(i.mnemonic,i.op_str)for i in self.md.disasm(code,0x100019e0)}

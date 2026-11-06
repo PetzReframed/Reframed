@@ -89,6 +89,23 @@ test('RunClicks: the lid rectangle asks for a toggle; the button of an open box 
  f.events.length=0;api.runClicks(box,()=>input++);assert.deepEqual(f.events,[],'the user-stop reference is now taken');assert.equal(input,4);
 });
 
+test('an open Music Box accepts a fresh double-click button edge but rejects held or unrelated edges',()=>{
+ for(const [label,edge,open,accepted]of[
+  ['fresh left double',{flag2ee:1,flag2ef:0},1,true],
+  ['held double history',{flag2ee:1,flag2ef:1},1,false],
+  ['closed box',{flag2ee:1,flag2ef:0},0,false],
+  ['right double only',{flag2e4:1,flag2e5:0},1,false],
+ ]){
+  const f=fixture(),{box,s,shell,world,api}=f;let base=0;
+  Object.assign(shell,{flag2da:0,flag2db:0,flag2ee:0,flag2ef:0,flag2e4:0,flag2e5:0,field2f8:30,field2fc:60},edge);
+  Object.assign(s,{field3c78:10,field3c7c:10,field3c80:50,field3c84:40,field3c88:20,field3c8c:50,field3c90:40,field3c94:70,flag3c71:open,field3ca8:2});
+  let randomCalls=0;world.nextRandom=()=>{randomCalls++;return 0;};api.runClicks(box,()=>base++);
+  assert.equal(base,1,label);assert.equal(f.songs.length,accepted?1:0,label);assert.equal(s.field3ca8,accepted?0:2,label);
+  assert.deepEqual(f.events.map(e=>e[0]),accepted?[0x11,0xd]:[],label);assert.equal(randomCalls,accepted?2:0,label);
+  assert.equal(world.global66a098.fieldc,accepted?box:null,label);assert.equal(s.flag3c70,0,label);
+ }
+});
+
 test('the button animation draws PushA frames over the box and wraps at the frame count',()=>{
  const f=fixture(),{box,s,world,api}=f,drawn=[];
  world.drawNativeMusicBoxAlpo=()=>drawn.push('alpo');world.drawNativeMusicBoxFilm=(_film,index)=>drawn.push(index);

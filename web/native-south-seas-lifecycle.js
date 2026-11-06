@@ -162,10 +162,10 @@ export function createNativeSouthSeasLifecycle(world){
   createNativeGoalInsertion(host,world).addGoal(manager,goal); //GoalManager +10
   const plan=goal.field40;for(const ref of[plan.fielde4,plan.fieldd0,plan.fieldc0,plan.field18,plan.field8,goal.field18,goal.field8,first,second])if(ref.field4!==ref){ref.field4.field8=ref.field8;ref.field8.field4=ref.field4;}}
  // 100022c5..10002348: DLLNew(2, gift, 0) cast to ToySprite, +2d8(1,0), MoveAlpoToHere, the
- // host holds it (+394 with its +e8(3,0) ball, -1, 0, 1, 0) and the gift's SetUsed(host).
+ // host holds it (+394: toy, +e8(3) ball, 0, -1, 0, 1, 0) and the gift's SetUsed(host).
  function giveGift(host,path){const toy=loadToy(nativeRuntimeMemoryFor(host),path);if(nil(toy))return null;
   toyVirtual(toy,0x2d8,1,0);here(toy);
-  const table=host.execution.field0,ball=createNativeFrameConstraints(world).invoke(host,table,0xe8,3,0);createNativePetPickupAttachment(world).invoke(host,table,0x394,toy,ball,-1,0,1,0);
+  const table=host.execution.field0,ball=createNativeFrameConstraints(world).invoke(host,table,0xe8,3);createNativePetPickupAttachment(world).invoke(host,table,0x394,toy,ball,0,-1,0,1,0);
   createNativeToyUpdateVirtuals(world)(toy,toy.execution.field0,0x274,host);return toy;}
  // KillHostCharacter 10002650: DetachSprites(5,0x29a), delete (+6c), clear the link and +c84, post 0x85d.
  function killHost(area){const host=area.fieldc6c.fieldc;if(nil(host))return;createNativeScriptSpriteAttachment(world).invoke(host,host.execution.field0,0x3a0,5,0x29a);

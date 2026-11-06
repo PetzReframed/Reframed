@@ -145,7 +145,9 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
   windowPlatform.invalidate(hwnd);if(!w.paintQueued){w.paintQueued=true;container.ownerDocument.defaultView.setTimeout(()=>{w.paintQueued=false;if(windows.has(hwnd))windowPlatform.hostServices.updateWindow(hwnd);},0);}
   return 2; //SIMPLEREGION
  }
- function setForegroundWindow(hwnd){if(!windows.get(hwnd)?.tree)fail('the Family Tree window for SetForegroundWindow');return windowPlatform.hostServices.bringWindowToTop(hwnd);}
+ // Modeless dialogs share placement ownership with application windows.
+ // Its live-handle and visibility checks also apply to foreground activation.
+ function setForegroundWindow(hwnd){return windowPlatform.hostServices.bringWindowToTop(hwnd);}
  function defWindowProcA(hwnd,message,wParam,lParam){
   const w=windows.get(hwnd);if(!w)fail('live default-procedure owner');if(message===0x81)return 1;
   if(message===0x83){if(wParam!==0)fail('initial NCCALCSIZE RECT');const b=memory.bytes(lParam,0,16),d=new DataView(b.buffer,b.byteOffset,16);for(const [i,amount]of [[0,w.insets.left],[1,w.insets.top],[2,-w.insets.right],[3,-w.insets.bottom]])d.setInt32(i*4,d.getInt32(i*4,true)+amount,true);return 0;}

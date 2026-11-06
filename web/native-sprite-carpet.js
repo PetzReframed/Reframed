@@ -1,3 +1,5 @@
+import {nativePersistentRetirement} from './native-persistent-retirement.js';
+import {nativeSavedToyReadIdentity} from './native-saved-toy-read-identity.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
@@ -57,7 +59,7 @@ export function createNativeSpriteCarpet(world,dispatch){
  //48fae0 keeps its12-byte automatic scope alive through vector reallocation.
  function append(actor,vector,target){return frame(actor,12,(heap,_raw,views)=>{const needed=(vector.field4+1)|0;if(needed>vector.field8){views.record(0,4).field0=1;views.record(4,4).field0=(vector.field8*2)|0;views.record(8,4).field0=needed;const old=vector.field0,capacity=Math.max(needed,views.record(4,4).field0,1);vector.field8=capacity;const raw=allocate(capacity*4);vector.field0=raw;heap.bytes(raw,0,vector.field4*4).fill(0);for(let i=0;i<vector.field4;i++)heap.writePointer(raw,i*4,heap.readPointer(old,i*4));free(old);}const count=(vector.field4+1)|0,raw=vector.field0;vector.field4=count;heap.writePointer(raw,(count-1)*4,null);heap.writePointer(raw,(count-1)*4,target);});}
  //498650 reads its four-byte option even when InitToy(first) is false.
- function baseProperties(actor){return frame(actor,256,(heap,raw)=>{const s=actor.execution,key=heap.bytes(raw);call('sprintf',key,"%s %d's rolled",heap.bytes(actor,0x3696,256),(s.field3694<<16)>>16);use('readNativeCarpetOption',(...args)=>createNativeOptionStorage(world).read(...args),world.global6658d0,key,heap.bytes(actor,0x3c70,4),4,3,0);if(s.field3c70===2){s.field3b6c=-50000;s.flag3b78=1;s.field3c6c=1;}else s.field3c6c=5;});}
+ function baseProperties(actor){return frame(actor,256,(heap,raw)=>{const s=actor.execution,key=heap.bytes(raw),saved=nativeSavedToyReadIdentity(actor);call('sprintf',key,"%s %d's rolled",saved?Uint8Array.from(saved.name+'\0',c=>c.charCodeAt(0)):heap.bytes(actor,0x3696,256),saved?.id??((s.field3694<<16)>>16));use('readNativeCarpetOption',(...args)=>createNativeOptionStorage(world).read(...args),world.global6658d0,key,heap.bytes(actor,0x3c70,4),4,3,0);if(s.field3c70===2){s.field3b6c=-50000;s.flag3b78=1;s.field3c6c=1;}else s.field3c6c=5;});}
  function properties(actor,first,host){baseProperties(actor);if(!low(first))return;
   // Green copied Blue's descriptor; original CRPT_G1 art and Green Flying
   // Disk establish green3. Restored descriptors and rolled options stay intact.
@@ -68,7 +70,7 @@ export function createNativeSpriteCarpet(world,dispatch){
  function destroy(actor,base){return frame(actor,0x104,(heap,raw)=>{heap.writePointer(raw,0,actor);publish(actor,BASE_TABLES);const s=actor.execution,shell=()=>call('getShlGlobals');try{
    if(!nil(shell())&&shell().flag2c&&(nil(shell())||shell().field30!==0)&&!call('getNativeShellGlobalStorage').global668a84.flag10&&low(use('invokeNativeCarpetDestructionVirtual',(a,t,slot)=>t===BASE_TABLES[0]?a.execution.flag366a:(dispatch??createNativeToyUpdateVirtuals(world))(a,t,slot),actor,s.field0,0x178))&&!(s.field39a8&0x200)){
     const key=heap.bytes(raw,4,256);call('sprintf',key,"%s %d's rolled",heap.bytes(actor,0x3696,256),(s.field3694<<16)>>16);
-    if(shell().flag2d){s.field3c70=s.field3c6c===5?1:2;use('writeNativeCarpetOption',(...a)=>createNativeOptionWriting(world).write(...a),world.global6658d0,key,heap.bytes(actor,0x3c70,4),4,3);}
+    if(shell().flag2d||nativePersistentRetirement(actor)){s.field3c70=s.field3c6c===5?1:2;use('writeNativeCarpetOption',(...a)=>createNativeOptionWriting(world).write(...a),world.global6658d0,key,heap.bytes(actor,0x3c70,4),4,3);}
     else use('removeNativeCarpetOption',(...a)=>createNativeCaseOptions(world).removeOption(...a),world.global6658d0,key);
    }
   }catch(e){if(Number.isInteger(e?.nativeCode))base(actor);throw e;}return base(actor);});}

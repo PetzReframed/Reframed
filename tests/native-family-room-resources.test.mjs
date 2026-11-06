@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import {createBrowserRuntimeFilesystem,shareNativeEnvironmentResourceSnapshots} from '../web/browser-runtime-filesystem.js';
 import {fileURLToPath} from 'node:url';
 import {createNativeFamilyRoomResourcesFromPayload as create} from '../web/native-family-room-resources.js';
 import {createFixedNativeResourceProvider} from '../web/native-fixed-resources.js';
@@ -28,4 +30,33 @@ test('Family Room exact-row exception does not loosen default limits or accept a
  for(const mutate of [p=>p.modules[0].resources[0].type='CODE',p=>p.modules[0].encoded='MZ',p=>p.modules[0].resources.pop(),p=>p.modules[0].resources.find(r=>r.name==='DAYTOCLOUDY').size++]){
   const p=structuredClone(payload);mutate(p);await assert.rejects(create({payload:p}),/Native Family Room resources/);
  }
+});
+
+
+test('verified Family Room resources share only private file snapshots; leases and later file writes stay isolated',async()=>{
+ const moduleRegistry=createNativeResourceModuleRegistry(),provider=await create({payload,moduleRegistry});
+ const original=new Uint8Array(readFileSync(new URL('../assets/source/Resource/Area/Family Room.env',import.meta.url)));
+ const path='C:/Petz/Resource/Area/Family Room.env';
+ const fs=createBrowserRuntimeFilesystem({files:[{path,bytes:original}],currentDirectory:'C:/Petz'});
+ const h=provider.hostServices,module=provider.modules[0],resource=h.findResource(module,'DAYTOCLOUDY','SPR');
+ const old=h.loadResource(module,resource),expected=h.lockResource(old).slice();
+ original.fill(0);fs.fileBytes(path).fill(0);
+ assert.deepEqual(await shareNativeEnvironmentResourceSnapshots(fs,moduleRegistry,'C:/Petz/Resource'),{modules:1,resources:45,bytes:15693582});
+ assert.equal(h.findResource(module,'DAYTOCLOUDY','SPR'),resource);
+ assert.deepEqual(h.lockResource(old),expected);h.lockResource(old).fill(0);
+ const verify=()=>{const lease=h.loadResource(module,resource);assert.deepEqual(h.lockResource(lease),expected);h.lockResource(lease).fill(1);h.freeResource(lease);};
+ verify();fs.mountFile({path,bytes:new Uint8Array(original.length).fill(9)});verify();
+ const output=fs.hostServices.fopen(path,'wb');fs.hostServices.fwrite(Uint8Array.of(4,5),1,2,output);fs.hostServices.fclose(output);verify();assert.deepEqual(fs.fileBytes(path),Uint8Array.of(4,5));
+ assert.equal(fs.moveFile(path,'C:/Petz/Resource/Area/moved.env'),1);verify();fs.removeFile('C:/Petz/Resource/Area/moved.env');verify();
+ h.freeResource(old);assert.equal(provider.diagnostics().outstandingLoads,0);
+});
+
+test('ENV sharing skips foreign filesystem and wrong original file without changing canonical resources',async()=>{
+ const moduleRegistry=createNativeResourceModuleRegistry(),provider=await create({payload,moduleRegistry});
+ assert.deepEqual(await shareNativeEnvironmentResourceSnapshots({},moduleRegistry,'C:/Petz/Resource'),{modules:0,resources:0,bytes:0});
+ const bytes=new Uint8Array(readFileSync(new URL('../assets/source/Resource/Area/Family Room.env',import.meta.url)));bytes[0]^=1;
+ const fs=createBrowserRuntimeFilesystem({files:[{path:'C:/Petz/Resource/Area/Family Room.env',bytes}],currentDirectory:'C:/Petz'});
+ assert.deepEqual(await shareNativeEnvironmentResourceSnapshots(fs,moduleRegistry,'C:/Petz/Resource'),{modules:0,resources:0,bytes:0});
+ const h=provider.hostServices,module=provider.modules[0],resource=h.findResource(module,'DAYTOCLOUDY','SPR'),lease=h.loadResource(module,resource);
+ assert.deepEqual(Buffer.from(h.lockResource(lease)),Buffer.from(payload.modules[0].resources.find(r=>r.name==='DAYTOCLOUDY').encoded,'base64'));h.freeResource(lease);
 });

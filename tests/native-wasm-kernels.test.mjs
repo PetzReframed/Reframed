@@ -75,18 +75,18 @@ test('display StretchBlt publishes identical RGBA through the SIMD, scalar and J
 });
 
 // Frame-motion capture over random paints: every path takes the same patches.
-function motionTakes(wasm){
- const width=41,height=17,handle={},pixels=new Uint8Array(width*height*3),info={width,height,bitsPerPixel:24,stride:width*3,topDown:false};
- const capture=createBrowserFrameMotionCapture({surface:{bitmapForSurface:()=>handle,describeBitmap:()=>info,bitmapPixels:()=>pixels},wasm}),canvas={},next=random(5),takes=[];
+function motionTakes(wasm,origin={x:0,y:0},topDown=false){
+ const width=41+origin.x,height=17+origin.y,handle={},pixels=new Uint8Array(width*height*3),info={width,height,bitsPerPixel:24,stride:width*3,topDown};
+ const capture=createBrowserFrameMotionCapture({surface:{bitmapForSurface:()=>handle,bitmapOriginForSurface:()=>origin,describeBitmap:()=>info,bitmapPixels:()=>pixels},wasm}),canvas={},next=random(5),takes=[];
  const actors=[{},{},{}];
  for(let frame=0;frame<8;frame++){
   actors.forEach((actor,i)=>{
    const l=(frame*3+i*7)%30-2,t=(i*4+frame)%10-1,rect={field0:l,field4:t,field8:l+5+i*4,fieldc:t+3+i*2};
    capture.before(actor,{},rect);
-   for(let k=0;k<20+i*15;k++){const x=Math.max(0,l)+next()%(5+i*4),y=Math.max(0,t)+next()%(3+i*2);if(x<width&&y<height)pixels[((height-1-y)*width+x)*3+next()%3]=next()%4;}
+   for(let k=0;k<20+i*15;k++){const x=Math.max(0,l+origin.x)+next()%(5+i*4),y=Math.max(0,t+origin.y)+next()%(3+i*2);if(x<width&&y<height)pixels[(((topDown?y:height-1-y)*width+x)*3)+next()%3]=next()%4;}
    capture.after(actor,{},rect,rect);
   });
-  capture.display(canvas,{source:handle,x:3,y:2,sourceX:0,sourceY:0,width,height});
+  capture.display(canvas,{source:handle,x:3,y:2,sourceX:origin.x,sourceY:origin.y,width,height});
   const patch=capture.take(canvas);takes.push(patch&&{...patch,owner:[...patch.owner],layers:patch.layers.map(l=>({...l,mask:[...l.mask],color:[...l.color],under:[...l.under]}))});
  }
  return takes;
@@ -94,4 +94,8 @@ function motionTakes(wasm){
 test('frame-motion capture takes identical patches through the SIMD, scalar and JS paths',()=>{
  const [first,...rest]=paths.map(([,wasm])=>motionTakes(wasm));
  assert.ok(first.some(Boolean),'the scene has motion');assert.ok(calls.motionMask>0);for(const takes of rest)assert.deepEqual(takes,first);
+});
+
+test('nonzero-origin capture has identical SIMD, scalar and JS masks in both row orientations',()=>{
+ for(const topDown of[true,false]){const[first,...rest]=paths.map(([,wasm])=>motionTakes(wasm,{x:128,y:128},topDown));assert.ok(first.some(Boolean));for(const result of rest)assert.deepEqual(result,first);}
 });

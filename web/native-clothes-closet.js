@@ -18,6 +18,8 @@ import {createNativeHostInitialization} from './native-host-initialization.js';
 import {createNativeOptionStorage} from './native-option-storage.js';
 import {createNativeOptionWriting} from './native-option-writing.js';
 import {createNativeCaseOptions} from './native-case-options.js';
+import {isNativeCaseTable} from './native-case-construction.js';
+import {createNativeCasePhases} from './native-case-phases.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
 import {createNativeDownloadFilmstrip} from './native-download-filmstrip.js';
 import {createNativeResourceLibrary} from './native-resource-library.js';
@@ -125,6 +127,11 @@ export function createNativeClothesCloset(world,updateScenePhase){
    for(let n=0;n<s.field3d00.field4;n++){const col=div(n,s.field3cf4),row=n-Math.imul(col,s.field3cf4),w=s.field3cf8,half=Math.trunc(w/2),c=cell(h,s,n);
     c.field0=(Math.imul(col,w)-half+inv.field0-2)|0;c.field8=(Math.imul(col+1,w)-half+inv.field0-2)|0;c.field4=(s.field3cd0.field4+Math.imul(row,s.field3cfc))|0;c.fieldc=(s.field3cd0.field4+Math.imul(row+1,s.field3cfc))|0;}
    for(let b=0;b<2;b++){const r=s['field'+(0x3c60+b*16).toString(16)];copy(r,frames.namedRectangle(film,v.record(0x30,16),BUTTONS[b]));move(r,dx,dy);}});}
+ // Shared by drawing and the narrow outer-cell hit allowance: exactly the displayed frame bounds.
+ function thumbnailBounds(s,n,strip,b,temp,c){const frame=(((frames.find(strip,'AwayA')<<16)>>16)+n%s.field3cf4)|0;
+  copy(b,frames.rectangle(strip,temp,frame));move(b,(div((c.field8+c.field0)|0,2)-div((b.field8+b.field0)|0,2))|0,(div((c.fieldc+c.field4)|0,2)-div((b.fieldc+b.field4)|0,2))|0);move(b,0,(c.fieldc-10-b.fieldc)|0);return frame;}
+ function visibleThumbnailHit(actor,n,row,x,y){const s=actor.execution,h=nativeRuntimeMemoryFor(actor);if(!inside(x,y,s.field3ce0))return false;const strip=thumbnail(h,s,row);if(nil(strip)||nil(strip.fieldc))return false;
+  return scratch(actor,0x20,(hh,raw,v)=>{const b=v.record(0,16);thumbnailBounds(s,n,strip,b,v.record(0x10,16),cell(h,s,n));return inside(x,y,b);});}
  const sound=(actor,index)=>scratch(actor,20,(h,raw,v)=>createNativeFamilyRoomBackgroundPhases(world).sound(actor,v.record(0,20),index,0,100,0,0)); //+2a4 PlaySoundIndex 4a8c90
  const dirtyRect=(actor,r)=>invoke(actor,actor.execution.field0,0x48,r,1);
  // LoadClotData 4e6670: the saved name list, the catalog's clothing rows (bit 2 of +314, ID 15000
@@ -169,9 +176,19 @@ export function createNativeClothesCloset(world,updateScenePhase){
  function runClicks(host,baseInput){const actor=host?.execution?host:owner(host),s=actor.execution,h=nativeRuntimeMemoryFor(actor);baseInput(actor);
   if(!nil(world.global66a094)||(!nil(world.global66a0a4)&&world.global66a0a4!==actor)){releaseButtons(actor);return;}
   const m=shell(),x=m.field2f8,y=m.field2fc;
+  // Port usability correction: the closet's constructor disables generic pointer input.
+  // Its custom cells can therefore run before a visible Case handle and take clothing.
+  // Leave that handle to the Case's ordinary input, regardless of their Host order.
+  const caseActor=world.global66ab54,k=caseActor?.execution;
+  if(k&&isNativeCaseTable(k.field0)&&k.flag3667&&nil(k.field3c38)&&
+     !nil(k.field3b64)&&k.field3b64===s.field3b64&&k.field3b64===world.global66a820&&
+     inside(x,y,createNativeCasePhases(world).root(caseActor,k.field0,0x228))){releaseButtons(actor);return;}
   if((m.flag2da&255)&&!(m.flag2db&255)){
-   if(inside(x,y,s.field3cd0))for(let i=0;i<s.field3d00.field4;i++){
+   // Original4e5c61 clips all cells to ToysA, hiding clickable outer thumbnail centers.
+   // Preserve ordinary inventory hits; outside it accept only the drawn, clipped cell footprint.
+   for(let i=0;i<s.field3d00.field4;i++){
     if(!inside(x,y,cell(h,s,i))||cooldown(h,s,i)!==0)continue;const row=(Math.imul(s.field3cf4,s.field3ccc)+i)|0;if(row<0||row>=s.field3ca4.field4)continue;
+    if(!inside(x,y,s.field3cd0)&&!visibleThumbnailHit(actor,i,row,x,y))continue;
     const info=nativeLoadInfoRows(s.field3ca4.field0)[row],download=use('loadNativeClothesClosetDownload',(type,p,sel)=>createNativeDownloadLoading(world,h).load(type,p,sel),2,info.field202,info.field308);
     const garment=nil(download)?null:cast(download);if(nil(garment))continue;
     take(actor,garment,i,row);break;}
@@ -214,8 +231,7 @@ export function createNativeClothesCloset(world,updateScenePhase){
  function draw(actor,dirty,bounds,port){actor=view(actor);const s=actor.execution,h=nativeRuntimeMemoryFor(actor),textures=createNativeTextureDrawing(world);
   const meets=r=>r.field0<dirty.field8&&r.field4<dirty.fieldc&&r.field8>dirty.field0&&r.fieldc>dirty.field4;
   return scratch(actor,0x20,(hh,raw,v)=>{for(let n=0;n<s.field3d00.field4;n++){const row=(Math.imul(s.field3ccc,s.field3cf4)+n)|0;if(row<0||row>=s.field3ca4.field4)continue;const strip=thumbnail(h,s,row);if(nil(strip)||nil(strip.fieldc)||cooldown(h,s,n)!==0)continue;
-    const frame=(((frames.find(strip,'AwayA')<<16)>>16)+n%s.field3cf4)|0,b=v.record(0,16),c=cell(h,s,n);copy(b,frames.rectangle(strip,v.record(0x10,16),frame));
-    move(b,(div((c.field8+c.field0)|0,2)-div((b.field8+b.field0)|0,2))|0,(div((c.fieldc+c.field4)|0,2)-div((b.fieldc+b.field4)|0,2))|0);move(b,0,(c.fieldc-10-b.fieldc)|0); //5ba930 {10,10,10}
+    const b=v.record(0,16),frame=thumbnailBounds(s,n,strip,b,v.record(0x10,16),cell(h,s,n));
     if(meets(b))textures.draw(strip,frame,port,b,s.field3ce0,0xfd);} //DrawFilmstripImage 435540
    for(let b=0;b<2;b++){const k=button(s,b);if(meets(k.rect))textures.draw(s.field3c24,(((frames.find(s.field3c24,BUTTONS[b])<<16)>>16)+((s[k.frame]<<16)>>16))|0,port,k.rect,k.rect,0xfd);}});}
  function invoke(actor,table,slot,...args){

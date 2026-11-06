@@ -75,3 +75,23 @@ test('native allocation failure inside a pass frees the cleanup vector',()=>{
  f.set(f.area,[f.toy('a')]);f.world.moveNativeAlpoInsideCase4e2560=()=>{throw Object.assign(Error('native'),{nativeCode:1});};
  assert.throws(()=>f.api.cleanUpPlaypen(f.caseActor,1),/native/);assert.ok(freed.length>=1);
 });
+
+import {nativeSalonTables,NATIVE_SALON_MODULE_SHA256} from '../web/native-salon-construction.js';
+import {createNativeFamilyRoomToyConstruction} from '../web/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../web/native-family-room-toy-resource-inventory.js';
+test('explicit Cleanup repairs direct Salon tool duplicates, retaining its exact pair and nested tools',()=>{
+ for(const mode of ['salon','other','missing','wrong-kind','cursor-held']){
+  const salon=mode!=='other';
+  const f=fixture();if(salon)f.area.field0=nativeSalonTables({container:'Area/Salon.env',sha256:NATIVE_SALON_MODULE_SHA256}).root;
+  const make=name=>{const module=inventory.find(m=>m.container===`Toyz/${name}.toy`),sample=createNativeFamilyRoomToyConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3c74),module),actor=f.toy(name,{caseable:0});actor.execution.field0=sample.execution.field0;return actor;};
+  const sponge=make('Sponge'),towel=make('Towel'),oldSponge=make('Sponge'),oldTowel=make('Towel'),nested=make('Sponge');
+  if(mode==='cursor-held')oldSponge.execution.field3c38={cursor:true};
+  const basket=f.toy('basket',{caseable:0});basket.execution.field3430.owner=basket;nested.execution.field3b64=basket.execution.field3430;f.set(basket.execution.field3430,[nested]);
+  f.area.fieldc6c=mode==='missing'?null:mode==='wrong-kind'?towel:sponge;f.area.fieldc70=mode==='missing'?undefined:mode==='wrong-kind'?sponge:towel;f.set(f.area,[sponge,towel,oldSponge,oldTowel,basket]);
+  f.api.cleanUpPlaypen(f.caseActor,1);assert.equal(oldSponge.execution.flag1c8,0,'ordinary internal cleanup unchanged');
+  f.api.command();
+  assert.deepEqual([sponge,towel,oldSponge,oldTowel,nested].map(a=>a.execution.flag1c8),mode==='salon'?[0,0,1,1,0]:mode==='cursor-held'?[0,0,0,1,0]:[0,0,0,0,0]);
+  if(mode==='salon'){assert.equal(f.area.fieldc6c,sponge);assert.equal(f.area.fieldc70,towel);}
+  assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});

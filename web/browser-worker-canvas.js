@@ -56,9 +56,18 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{}}){
   state.canvas=canvas;return canvas;
  }
  function presenter(options={}){
+  const pending=new WeakMap(),delivered=new WeakMap();
   const producer=createBrowserFrameProducer({...options,canvasFor:backing=>backing[WORKER_CANVAS].offscreen,
-   snapshot:(backing,visible,motion,frame,overlays,current)=>createImageBitmap(backing[WORKER_CANVAS].offscreen).then(image=>{if(current())send(visible,image,motion,frame,overlays);else image.close();}),sendPoses});
-  return Object.freeze({...producer,bind(backing,visible){if(!backing?.[WORKER_CANVAS]||!visible?.[WORKER_CANVAS])throw TypeError('Worker presenter requires worker canvases.');producer.bind(backing,visible);}});
+   snapshot(backing,visible,motion,frame,overlays,current){
+    // Carry unshown style changes before this frame's latest position/styles.
+    const previous=pending.get(backing),records=[...(previous?.records??[]).map(o=>({...o,dx:0,dy:0})),...(overlays??[])],token={records};pending.set(backing,token);
+    return createImageBitmap(backing[WORKER_CANVAS].offscreen).then(image=>{
+     if(!current()||frame<(delivered.get(backing)??-1)){image.close();return;}
+     delivered.set(backing,frame);if(pending.get(backing)===token)pending.delete(backing);
+     send(visible,image,motion,frame,records.length?records:null);
+    });
+   },sendPoses});
+  return Object.freeze({...producer,bind(backing,visible){if(!backing?.[WORKER_CANVAS]||!visible?.[WORKER_CANVAS])throw TypeError('Worker presenter requires worker canvases.');producer.bind(backing,visible);},unbind(backing){pending.delete(backing);delivered.delete(backing);producer.unbind(backing);}});
  }
 
  return {wrap,presenter};
