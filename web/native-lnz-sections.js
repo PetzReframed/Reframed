@@ -161,9 +161,11 @@ export function createNativeLnzSections(world) {
       const supplied = !nil(pointer(text));
       let next = name;
       do {
+        // Port switch (native-bunny-looks.js): a BN.lnz read, also bnkit.lnz's include, gets the merged looks; saved text comes first.
+        const source = supplied ? text : world?.nativeBunnyLooks?.text(next) ?? text;
         const buffer = pointer(world?.readNativeLnzSectionResource === undefined
-          ? resourceOps.read(section, next, pointer(libraries), text)
-          : call("readNativeLnzSectionResource", section, next, pointer(libraries), text));
+          ? resourceOps.read(section, next, pointer(libraries), source)
+          : call("readNativeLnzSectionResource", section, next, pointer(libraries), source));
         next = pointer(world?.parseNativeLnzSectionResource === undefined
           ? parser.parse(section, buffer) : call("parseNativeLnzSectionResource", section, buffer));
       } while (!supplied && !nil(next));

@@ -2,6 +2,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {nativeLoadInfoStorage,copyNativeLoadInfoBytes} from './native-breed-load-info.js';
 import {createNativeLoadInfoReading} from './native-load-info-reading.js';
 import {createNativePetRegistryIdentity} from './native-pet-registry-identity.js';
+import {nativePigsBunniesFilePath} from './native-pigs-bunnies.js';
 //4d96ac..4d9817: child registration inside4d93d0. The temporary descriptor
 // is fully copied before use. Registry owns the appended reference; no save
 // file is written.4c9140 rebuilds the breed path, not descriptor flags.
@@ -15,7 +16,9 @@ export function createNativePetRegistryOffspring(world){
  function rebuildPath(info){
   const species=info.field310,breed=string(info.field102),prefix=species===1?'\\Resource\\Dogz\\':'\\Resource\\Catz\\',extension=species===1?'.dog':'.cat';
   const output=info.field202;let at=0;const write=n=>{if(at>=output.length)fail('bounded breed path');output[at++]=n;};
-  for(const c of prefix)write(c.charCodeAt(0));for(let i=0;i<breed.length-1;i++)write(breed[i]);for(const c of extension)write(c.charCodeAt(0));write(0);return info;
+  //Port switch (native-pigs-bunnies.js): a saved dependent pig or bunny follows its moved breed file.
+  const path=nativePigsBunniesFilePath(`C:\\Petz${prefix}${String.fromCharCode(...breed.subarray(0,-1))}${extension}`,world.nativePigsBunnies===true).slice(7);
+  for(const c of path)write(c.charCodeAt(0));write(0);return info;
  }
  function appendTime(vector,modified){
   const needed=(vector.field4+1)|0;

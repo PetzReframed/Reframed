@@ -63,7 +63,7 @@ def main():
                     page.locator('[data-ui-control="menu.file"]').click()
                     expect(page.locator('[data-ui-command="20003"]')).to_be_visible()
                     expect(page.locator('[data-ui-command="20003"]')).to_be_disabled()
-                    # toolbar.import_pet still hides the import, now File > Import From > Petz 5 Pet.
+                    # toolbar.import_pet still hides the import, now File > Import From > Petz 5...
                     page.locator('[data-ui-control="menu.file.import_from"]').click()
                     expect(page.locator('[data-ui-command="20039"]')).to_be_visible()
                     expect(page.locator('[data-port-command="import-pet"]')).to_have_count(0)

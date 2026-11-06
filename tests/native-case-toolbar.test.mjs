@@ -13,6 +13,8 @@ import {createNativeAdoptionDoor} from '../web/native-adoption-door.js';
 import {createNativeAlpoInitialization} from '../web/native-alpo-initialization.js';
 import {NATIVE_CASE_BUTTON_NAMES} from '../web/native-case-button-frames.js';
 
+// The 108 px block's left edge, the same in both sizes: centred on the Door, body x 21..105.
+const LEFT=209,DOOR_CENTRE=263;
 function fixture(size=1){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0,getNativeCaseGeometryStackBytes:n=>new Uint8Array(n),getNativeCaseDrawingStackBytes:(_a,n)=>new Uint8Array(n),getNativeCaseInputStackBytes:n=>new Uint8Array(n)};
  const actor=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc)),s=actor.execution,v=createNativeHeapRecordViews(heap,actor);
@@ -29,7 +31,7 @@ function fixture(size=1){
  const rect=i=>{const r=v.record(0x3c74+i*16,16);return[r.field0,r.field4,r.field8,r.fieldc];};
  const geometry=createNativeCaseGeometry(world);return{heap,world,actor,s,v,rows,rect,geometry};
 }
-const expected=[[210,345,255,369],[255,345,280,369],[280,345,299,369],[299,345,318,369]],order=[3,2,6,5];
+const expected=[[209,344,254,369],[254,344,279,369],[279,344,298,369],[298,344,317,369]],order=[3,2,6,5];
 test('normal and open Case fit all four existing controls inside the130px body',()=>{
  for(const size of[0,1]){const f=fixture(size);f.geometry.update(f.actor,0);assert.deepEqual(order.map(f.rect),expected);const handle=f.v.record(0x3bb0,16);assert.ok(expected.every(r=>r[1]>=handle.fieldc));assert.equal(f.heap.stackDiagnostics().frames,0);}
 });
@@ -67,10 +69,10 @@ test('pet rows align with toolbar, reserving the slot arrows only when installed
  for(const slots of[false,true]){
   const f=fixture();if(slots)f.world.nativeCaseSlots={visible:(_s,i)=>i,target:()=>null};
   f.geometry.update(f.actor,0);
-  assert.deepEqual(f.rect(0),[210,369,slots?305:318,391]);
-  assert.deepEqual(f.rect(1),[210,391,slots?305:318,414]);
-  assert.deepEqual(f.rect(8),[210,369,232,391]);
-  assert.deepEqual(f.rect(9),[210,391,232,414]);
+  assert.deepEqual(f.rect(0),[209,369,slots?304:317,391]);
+  assert.deepEqual(f.rect(1),[209,391,slots?304:317,414]);
+  assert.deepEqual(f.rect(8),[209,369,231,391]);
+  assert.deepEqual(f.rect(9),[209,391,231,414]);
  }
 });
 
@@ -79,7 +81,7 @@ test('occupied row keeps22px icon and73px label body before small arrows',()=>{
  const f=fixture(),pet={execution:{field0:{},field4b64:{flag5bbb0:1}}};
  f.world.invokeNativeCaseButtonTargetVirtual=()=>1;
  f.world.nativeCaseSlots={visible:(_s,i)=>i,target:(_s,k)=>k===0?pet:null};f.geometry.update(f.actor,0);
- assert.deepEqual(f.rect(0),[232,369,305,391]);assert.deepEqual(f.rect(8),[210,369,232,391]);assert.deepEqual(f.rect(1),[210,391,305,414]);
+ assert.deepEqual(f.rect(0),[231,369,304,391]);assert.deepEqual(f.rect(8),[209,369,231,391]);assert.deepEqual(f.rect(1),[209,391,304,414]);
 });
 
 
@@ -97,11 +99,21 @@ test('actual compressed SPR row pixels stay within108px without repeated bevel s
   f.world.nativeCaseSlots={visible:(_s,i)=>i,target:()=>null,flag:()=>0,draw:()=>{}};f.s.field3d3c=pressed;f.geometry.update(f.actor,0);for(let i=0;i<10;i++)f.s['flag'+(0x3e30+i).toString(16)]=i===0?1:0;
   const clip=shifted?{field0:215,field4:373,field8:300,fieldc:388}:{field0:0,field4:0,field8:width,fieldc:surfaceHeight};createNativeCaseDrawing(f.world).draw(f.actor,clip,clip,destination,0);
   for(let y=365;y<402;y++)for(let x=0;x<width;x++){
-   const localX=x+(shifted?220:0),localY=y-(shifted?7:0),rx=localX-210,sourceX=rx<2?rx:rx>=106?sourceWidth-108+rx:2+(rx-2)%(sourceWidth-4);
-   const want=localX<Math.max(210,clip.field0)||localX>=Math.min(318,clip.field8)||localY<Math.max(369,clip.field4)||localY>=Math.min(391,clip.fieldc)||sourceX===5?99:rx<2?10+pressed:rx>=106?20+pressed:30+pressed;
+   const localX=x+(shifted?220:0),localY=y-(shifted?7:0),rx=localX-209,sourceX=rx<2?rx:rx>=106?sourceWidth-108+rx:2+(rx-2)%(sourceWidth-4);
+   const want=localX<Math.max(209,clip.field0)||localX>=Math.min(317,clip.field8)||localY<Math.max(369,clip.field4)||localY>=Math.min(391,clip.fieldc)||sourceX===5?99:rx<2?10+pressed:rx>=106?20+pressed:30+pressed;
    assert.deepEqual([...pixels.subarray((surfaceHeight-1-y)*stride+x*3,(surfaceHeight-1-y)*stride+x*3+3)],[want,want,want],`source${sourceWidth} pressed${pressed} x${x} y${y}`);
   }
  }
+});
+
+
+test('the 108px block sits in the same place in both sizes, centred on the Door',()=>{
+ for(const size of[0,1]){const f=fixture(size);f.geometry.update(f.actor,0);const left=f.rect(3)[0],right=f.rect(5)[2];assert.equal(right-left,108);assert.equal((left+right)/2,DOOR_CENTRE,`size${size}`);}
+});
+
+
+test('the toolbar cells take in the row the normal body bakes above the native buttons, in both sizes',()=>{
+ for(const size of[0,1]){const f=fixture(size);f.geometry.update(f.actor,0);for(const i of order)assert.deepEqual([f.rect(i)[1],f.rect(i)[3]],[344,369],`size${size} cell${i}`);assert.equal(f.rect(0)[1],369,'pet rows stay below the toolbar');}
 });
 
 
@@ -131,8 +143,8 @@ test('joined grid normalizes occupied second-row native92px origin and removes a
   for(let n=0;n<4;n++){if(n>=2)new DataView(lower.field18.buffer).setInt16(n*24+2,92,true);new DataView(icon.field18.buffer).setInt16(n*24+2,92,true);}
   f.world.invokeNativeCaseButtonTargetVirtual=()=>1;
   const slots=createNativeCaseSlots(f.world,10);f.world.nativeCaseSlots={...slots,target:(_s,k)=>occupied&&k===1?pet:null};f.s.field3d40=pressed;f.geometry.update(f.actor,0);
-  assert.deepEqual(f.rect(1),[occupied?232:210,391,305,414]);assert.deepEqual(f.rect(9),[210,391,232,414]);
-  assert.deepEqual(slots.arrow(f.s,1),{field0:305,field4:391,field8:318,fieldc:414});
+  assert.deepEqual(f.rect(1),[occupied?LEFT+22:LEFT,391,LEFT+95,414]);assert.deepEqual(f.rect(9),[LEFT,391,LEFT+22,414]);
+  assert.deepEqual(slots.arrow(f.s,1),{field0:LEFT+95,field4:391,field8:LEFT+108,fieldc:414});
   assert.equal(f.rect(0)[3],f.rect(1)[1]);for(const i of order)assert.equal(f.rect(i)[3],f.rect(0)[1]);slots.destroy(f.actor);
  }
 });

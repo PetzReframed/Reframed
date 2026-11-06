@@ -34,7 +34,7 @@ async function create({buffer,roots,uiConfiguration,storageNamespace,helpMenu,fr
   viewport:()=>viewport(),
   onFailure:error=>{publishSnapshot();post({k:'failure',e:failure(error)});},
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},
-  // File > Import From > Petz 5 Pet (port): the page owns the file picker.
+  // File > Import From > Petz 5... (port): the page owns the file picker.
   onImportRequest:()=>post({k:'importPet'}),
   onPictureRequest:intent=>new Promise((resolve,reject)=>{const id=nextPictureRequest++;pictureRequests.set(id,{resolve,reject});post({k:'pictureRequest',i:id,v:intent});}),
   // Import From's GetOpenFileNameA: the page's file picker answers {name,bytes,mtime} or null.

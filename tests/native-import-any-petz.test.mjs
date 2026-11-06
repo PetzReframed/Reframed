@@ -4,7 +4,8 @@ import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';
 import {createNativeApplicationSplashCrt} from '../web/native-application-splash-crt.js';
 import {runNativeTask,isNativeTaskContinuation,claimNativeTaskContinuation} from '../web/native-runtime-continuation.js';
-import {createNativeImportAnyPetz,initializeNativeImportAnyPetzGlobals,NATIVE_IMPORT_PETZ_DIALOGS,NATIVE_IMPORT_FIND_FILES_TABLE} from '../web/native-import-any-petz.js';
+import {createNativeImportAnyPetz,initializeNativeImportAnyPetzGlobals,NATIVE_IMPORT_PETZ_DIALOGS,NATIVE_IMPORT_FIND_FILES_TABLE,NATIVE_IMPORT_PETZ_4_COMMAND,NATIVE_IMPORT_AUTO_SEARCH_CONTROL} from '../web/native-import-any-petz.js';
+import {createUiAvailability} from '../web/ui-availability.js';
 import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../web/native-petz-profile.js';
 import {NATIVE_ADOPTION_DIALOGS} from '../web/native-adoption-dialogs.js';
 import {browserOpenFileFilter} from '../web/browser-open-file-picker.js';
@@ -12,7 +13,7 @@ import {browserOpenFileFilter} from '../web/browser-open-file-picker.js';
 // 4c3590/4c3770/4c5bb0/4c5d80/410f80 and the 0x4e46/0x4e47 arms (404b4b/404c05)
 // over a scripted platform. Strings are the original string table's texts.
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
-const STRINGS={0x1bc6:'Nothing Found',0x1bcc:'Put Petz Away',0x1bfb:'You must put away all Petz before importing any previous Petz.',0x1bbf:'Import Error',0x1bfc:'*.pet',0x1bfd:'Petz II Files@*.pet@@',0x1bfe:'Petz 5 did not find any Petz from Petz II on this computer.  Would you like to try searching yourself?',0x1c09:'Petz 3 Files@*.pet@@',0x1c0a:'Petz 5 did not find any Petz from Petz 3 on this computer.  Would you like to try searching yourself?',0x1c02:'unknown',0x1c03:'Please wait while your Petz is imported ...',0x1c04:'Please wait while your %d Petz are imported ...',0x1bff:"The file:  '%s' is not a valid Petz II file.",0x1c06:"You cannot import the file '%s' because you do not have the breed file (.CAT or .DOG file) that matches this Petz.",0x1c00:"You are trying to import a %s pet file, but you are running %s.\r\nSince that Petz won't work in this program, it will be skipped."};
+const STRINGS={0x1c0b:"The file:  '%s' is not a valid Petz 3 file.",0x1bc6:'Nothing Found',0x1bcc:'Put Petz Away',0x1bfb:'You must put away all Petz before importing any previous Petz.',0x1bbf:'Import Error',0x1bfc:'*.pet',0x1bfd:'Petz II Files@*.pet@@',0x1bfe:'Petz 5 did not find any Petz from Petz II on this computer.  Would you like to try searching yourself?',0x1c09:'Petz 3 Files@*.pet@@',0x1c0a:'Petz 5 did not find any Petz from Petz 3 on this computer.  Would you like to try searching yourself?',0x1c02:'unknown',0x1c03:'Please wait while your Petz is imported ...',0x1c04:'Please wait while your %d Petz are imported ...',0x1bff:"The file:  '%s' is not a valid Petz II file.",0x1c06:"You cannot import the file '%s' because you do not have the breed file (.CAT or .DOG file) that matches this Petz.",0x1c00:"You are trying to import a %s pet file, but you are running %s.\r\nSince that Petz won't work in this program, it will be skipped."};
 function legacy(name='Legacy'){const b=new Uint8Array(0x84e4),d=new DataView(b.buffer);b.set(ansi(name),2);b.set(ansi('Calico'),0x102);d.setInt16(0,3010,true);d.setInt32(0x314,0x19,true);d.setInt32(0x318,0x4d3,true);for(let i=0x320;i<b.length;i++)b[i]=(i*13+5)&255;d.setUint16(0x31c,b.subarray(0,800).reduce((a,v)=>a+v,0)&65535,true);return b;}
 function fixture({owner='Owner',species=2,files=[],scene={field114:0}}={}){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),root='C:\\Petz5';
@@ -70,6 +71,31 @@ test('Manual Search is GetOpenFileNameA with the Petz 3 filter and Flags 0x1000;
  assert.deepEqual(seen[1],{kind:'open-file',title:null,initialDirectory:null,initialFile:'*.pet',filter:'Petz 3 Files\0*.pet\0\0',flags:0x1000,maxFile:0x200,maxFileTitle:0x200});
  assert.deepEqual(browserOpenFileFilter(seen[1].filter),{rows:[{label:'Petz 3 Files',patterns:['*.pet']}],accept:'.pet'});
  assert.equal(f.shell.field550,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('Petz 4... (port command 61101) is the Petz 3 import without dialog 168: its picker says Petz 4, and Cancel imports nothing',()=>{
+ const f=fixture(),seen=[];assert.equal(NATIVE_IMPORT_PETZ_4_COMMAND,61101);
+ assert.equal(drive(f.api.command(61101),i=>{seen.push(i);return null;}),1);
+ assert.deepEqual(seen,[{kind:'open-file',title:null,initialDirectory:null,initialFile:'*.pet',filter:'Petz 4 Files\0*.pet\0\0',flags:0x1000,maxFile:0x200,maxFileTitle:0x200}]);
+ assert.equal(f.shell.field550,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('a file the Petz 4 row cannot read says "not a valid Petz 4 file"; the Petz 3 row keeps its own original text',()=>{
+ for(const [id,prior,product] of [[61101,[],'Petz 4'],[0x4e47,['dialog'],'Petz 3']]){
+  const f=fixture({files:[{path:'C:\Uploads\X.pet',bytes:new Uint8Array(16)}]}),kinds=[];
+  Object.assign(f.world,{constructNativePetSaveFileInput:()=>({fileDescriptor:-1}),destroyNativePetSaveFileInput:()=>{},getNativePetSaveFileOpenProtection:()=>0});
+  assert.equal(drive(f.api.command(id),i=>{kinds.push(i.kind);if(i.kind==='dialog')return 2;if(i.kind==='open-file')return 'C:\Uploads\X.pet';return box(i,['Import Error',`The file:  'C:\Uploads\X.pet' is not a valid ${product} file.`,0x10],1);}),1);
+  assert.deepEqual(kinds,[...prior,'open-file','message-box']);assert.equal(f.shell.field550,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+test('menu.file.import_from.auto_search takes Auto Search and its network box off dialog 168 for every type; Manual Search and Cancel stay',()=>{
+ assert.equal(NATIVE_IMPORT_AUTO_SEARCH_CONTROL,'menu.file.import_from.auto_search');
+ const key=NATIVE_IMPORT_AUTO_SEARCH_CONTROL,texts=new Map([[0x46f,'Dogz'],[0x470,'Catz'],[0x472,'Petz II'],[0x51e,'Petz 3'],[0x469,'%s'],[0x46a,'%s'],[0x491,'%s']]);
+ for(const [config,expected] of [[{},[]],[{disabled:[key]},[['enable',1,0],['enable',0x46e,0]]],[{disabled:['menu.file.import_from']},[['enable',1,0],['enable',0x46e,0]]],[{hidden:[key]},[['enable',1,0],['show',1,0],['enable',0x46e,0],['show',0x46e,0]]]])for(const type of[0,1,2,3]){
+  const f=fixture(),calls=[];f.world.nativeUiAvailability=createUiAvailability(config);
+  Object.assign(f.world,{getDlgItem:(_h,id)=>id,enableWindow:(id,on)=>{calls.push(['enable',id,on]);return 0;},showWindow:(id,on)=>{calls.push(['show',id,on]);return 1;},getDlgItemTextA:(_h,id,out,n)=>{out.set(ansi(texts.get(id).slice(0,n-1)));return 1;},setDlgItemTextA:()=>1,checkDlgButton:()=>1,isDlgButtonChecked:()=>1});
+  const {procedure}=f.api.resolve(NATIVE_IMPORT_PETZ_DIALOGS.choice),h={dialog:168};
+  assert.equal(procedure(h,0x110,0,type),1);assert.deepEqual(calls,expected,JSON.stringify(config));
+  f.events.length=0;procedure(h,0x111,0x471,0);procedure(h,0x111,2,0);assert.deepEqual(f.events,[['end',2],['end',3]],'Manual Search and Cancel still answer');
+ }
 });
 test('Petz II: dialog 171 with the name and Dogz flag, then the file with LoadInfo +314 sex bits and the 800-byte checksum; a taken name counts from 1',()=>{
  for(const [sex,bit] of [[6,0x400],[7,0x800]]){

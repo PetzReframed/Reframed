@@ -55,7 +55,7 @@ test('the loading indicator shows with the loading text, hides on failure and fo
  const disabled=mount({disabled:['toolbar.loading_indicator']},()=>new Promise(()=>{}));void disabled.session.start();assert.equal(disabled.seen(),true,'disabling has no effect on a display-only control');
 });
 test('the import menu keys and the toolbar.import_pet alias all restrict page import',async()=>{
- for(const config of [{hidden:['command.61100']},{disabled:['menu.file.import_from.petz_5_pet_pet']},{disabled:['toolbar.import_pet']},{disabled:['toolbar']},{hidden:['menu.file']}]){
+ for(const config of [{hidden:['command.61100']},{disabled:['menu.file.import_from.petz_5']},{disabled:['toolbar.import_pet']},{disabled:['toolbar']},{hidden:['menu.file']}]){
   const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:config});assert.equal(await session.importPet({arrayBuffer(){assert.fail('restricted file read');}}),undefined,JSON.stringify(config));
  }
 });
@@ -63,19 +63,31 @@ test('page failure disables game actions while retaining the error-copy action',
  const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:{hidden:['toolbar.import_pet']}});await session.start();assert.equal(session.snapshot().phase,'failed');const controls=buttons(root);assert.ok(controls.filter(x=>x.textContent!=='Copy error report').every(x=>x.disabled));const copy=controls.find(x=>x.textContent==='Copy error report');assert.equal(copy.disabled,false);assert.equal(copy.parentElement.hidden,false);
  const run=controls.find(x=>x.textContent==='Run');assert.equal(run.hidden,true);assert.equal(session.snapshot().loading,null);assert.equal(run.parentElement.style.display,'none');
 });
-test('File > Import From gains a port-only Petz 5 Pet item that asks the page for a file',()=>{
+test('File > Import From gains port-only Petz 4 and Petz 5 rows in one even column; Petz 5 asks the page for a file',()=>{
  let requests=0;const f=menu({},()=>requests++);f.root.children[0].listeners.click();const panel=f.root.children.at(-1);panel.children[0].listeners.click();
  const items=panel.children.find(x=>x.role==='menu').children,row=items.at(-1);
- assert.deepEqual(items.filter(x=>x.tag==='button').map(x=>x.textContent),['Saved pet','Petz 5 Pet (.pet)...']);assert.equal(items.at(-2).tag,'hr');
- assert.equal(row.dataset.uiCommand,'61100');assert.equal(row.dataset.uiControl,'menu.file.import_from.petz_5_pet_pet');assert.equal(row.dataset.portCommand,'import-pet');
+ assert.deepEqual(items.map(x=>[x.tag,x.textContent]),[['button','Saved pet'],['button','Petz 4...'],['button','Petz 5...']]);
+ assert.equal(row.dataset.uiCommand,'61100');assert.equal(row.dataset.uiControl,'menu.file.import_from.petz_5');assert.equal(row.dataset.portCommand,'import-pet');
  const sent=f.sent.length;row.listeners.click();assert.equal(requests,1);assert.ok(f.sent.slice(sent).every(([,message])=>message!==0x111),'no WM_COMMAND for the port command');
  assert.equal(f.root.children.includes(panel),false,'the menu closes');
 });
 test('the import item follows its menu key, command.61100 and the toolbar.import_pet alias',()=>{
  const item=(config,importPet=()=>assert.fail('restricted import'))=>{const f=menu(config,importPet);f.root.children[0].listeners.click();const panel=f.root.children.at(-1);panel.children[0].listeners.click();return panel.children.find(x=>x.role==='menu').children.find(x=>x.dataset.portCommand==='import-pet');};
- for(const key of ['menu.file.import_from.petz_5_pet_pet','command.61100','toolbar.import_pet','toolbar'])assert.equal(item({hidden:[key]}),undefined,key);
- for(const key of ['menu.file.import_from.petz_5_pet_pet','command.61100','toolbar.import_pet','toolbar']){const row=item({disabled:[key]});assert.equal(row.disabled,true,key);row.listeners.click();}
+ for(const key of ['menu.file.import_from.petz_5','command.61100','toolbar.import_pet','toolbar'])assert.equal(item({hidden:[key]}),undefined,key);
+ for(const key of ['menu.file.import_from.petz_5','command.61100','toolbar.import_pet','toolbar']){const row=item({disabled:[key]});assert.equal(row.disabled,true,key);row.listeners.click();}
  assert.equal(item({},null),undefined,'no row without a page import owner');
+});
+test('File > Import From > Petz 4... is WM_COMMAND 61101 and follows its menu key and command key',()=>{
+ const open=config=>{const f=menu(config,()=>{});f.root.children[0].listeners.click();const panel=f.root.children.at(-1);panel.children[0].listeners.click();return{f,panel,row:panel.children.find(x=>x.role==='menu').children.find(x=>x.dataset.uiCommand==='61101')};};
+ const {f,panel,row}=open({});assert.equal(row.textContent,'Petz 4...');assert.equal(row.dataset.uiControl,'menu.file.import_from.petz_4');assert.equal(row.role,'menuitem');
+ row.listeners.click();assert.deepEqual(f.sent.at(-1),[f.hwnd,0x111,61101,0]);assert.equal(f.root.children.includes(panel),false,'the menu closes');
+ for(const key of ['menu.file.import_from.petz_4','command.61101'])assert.equal(open({hidden:[key]}).row,undefined,key);
+ for(const key of ['menu.file.import_from.petz_4','command.61101']){const blocked=open({disabled:[key]}),sent=blocked.f.sent.length;assert.equal(blocked.row.disabled,true,key);blocked.row.listeners.click();assert.equal(blocked.f.sent.length,sent,key);}
+ assert.equal(open({hidden:['toolbar.import_pet']}).row.textContent,'Petz 4...','toolbar.import_pet is the Petz 5 row alone');
+});
+test('menu separators fill the row: an unstyled hr in a flex column collapses to a dot in a tall gap',()=>{
+ const f=menu();f.root.children[0].listeners.click();const separator=f.root.children.at(-1).children.find(x=>x.tag==='hr');
+ assert.equal(separator.style.alignSelf,'stretch');assert.equal(separator.style.margin,'3px 1px');
 });
 test('configuration loads once without caching and fails closed on HTTP or schema error',async()=>{
  const config={hidden:[],disabled:[]};assert.equal(await loadUiConfiguration(async(url,opts)=>{assert.equal(url,'/api/runtime-config');assert.equal(opts.cache,'no-store');return{ok:true,json:async()=>config};}),config);

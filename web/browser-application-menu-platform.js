@@ -2,10 +2,13 @@ import {createUiAvailability,menuControlKey} from './ui-availability.js';
 import {BROWSER_GAME_SPEED_MENU} from './browser-game-speed.js';
 // Keep the original menu graph and indices intact; restrictions affect rendering
 // and dispatch, including commands arriving through native accelerators.
-// Port addition: File > Import From > Petz 5 Pet (.pet)... (command 61100) asks
-// the page to pick a .pet file through importPet(); it never reaches the native
-// window procedure. toolbar.import_pet (the former page button) still restricts it.
-export const BROWSER_IMPORT_PET_COMMAND=Object.freeze({id:61100,text:'Petz 5 Pet (.pet)...',parent:'menu.file.import_from',alias:'toolbar.import_pet'});
+// Port additions: File > Import From > Petz 5... (command 61100) asks the page to
+// pick a .pet file through importPet(); it never reaches the native window
+// procedure. toolbar.import_pet (the former page button) still restricts it.
+// Petz 4... (command 61101) is a row like the original ones above it: a WM_COMMAND
+// that the menu arm runs (native-application-menu-command.js).
+export const BROWSER_IMPORT_PET_COMMAND=Object.freeze({id:61100,text:'Petz 5...',parent:'menu.file.import_from',alias:'toolbar.import_pet'});
+export const BROWSER_IMPORT_PETZ_4_COMMAND=Object.freeze({id:61101,text:'Petz 4...',parent:'menu.file.import_from',flags:0});
 export const browserImportPetKeys=()=>[menuControlKey(BROWSER_IMPORT_PET_COMMAND.parent,BROWSER_IMPORT_PET_COMMAND.text),'command.'+BROWSER_IMPORT_PET_COMMAND.id,BROWSER_IMPORT_PET_COMMAND.alias];
 export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null}={}){
  if(!resources?.menuItems||typeof sendMessage!=='function')throw Error('Browser application menu requires owned resources and synchronous dispatch.');
@@ -27,15 +30,17 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   function close(complete=true){const exiting=complete&&inMenuLoop;if(exiting)inMenuLoop=false;for(const p of panels)p.remove();panels.clear();if(exiting)send(hwnd,0x212,0,0);}
   const outside=event=>{if(!disposed&&panels.size&&![...panels,...bindings].some(node=>node.contains(event.target)))close();},blur=()=>{if(!disposed&&panels.size)close();};
   doc.addEventListener('pointerdown',outside,true);doc.addEventListener('focusin',outside,true);doc.defaultView.addEventListener('blur',blur);
+  // A flex column keeps an hr's auto side margins, which shrink it to a dot in a 14px gap: it fills the row instead.
+  function separator(parent){const hr=doc.createElement('hr');Object.assign(hr.style,{alignSelf:'stretch',margin:'3px 1px'});parent.appendChild(hr);}
   function button(item,row){const b=doc.createElement('button');b.type='button';b.textContent=label(item.text);b.dataset.uiControl=row.key;if(!item.children)b.dataset.uiCommand=String(item.id);b.disabled=Boolean(item.flags&3)||!row.allowed;b.setAttribute('role',item.flags&8?'menuitemcheckbox':'menuitem');if(item.flags&8)b.setAttribute('aria-checked','true');Object.assign(b.style,{font:'inherit',color:'inherit',background:'ButtonFace',border:'0',padding:'2px 8px',textAlign:'left'});return b;}
   function helpRows(parent,anchor){
-   let separator=false,hasRow=false;
+   let pending=false,hasRow=false;
    for(const entry of helpMenu.items){
-    if(entry.separator){if(hasRow)separator=true;continue;}
+    if(entry.separator){if(hasRow)pending=true;continue;}
     const key='menu.help.'+entry.key,command='command.'+entry.command;
     if(policy.hidden(key)||policy.hidden(command))continue;
     const allowed=()=>policy.allowed('menu.help')&&policy.allowed(key)&&allowsCommand(hwnd,entry.command)&&(entry.nativeCommand===undefined||allowsCommand(hwnd,entry.nativeCommand));
-    if(separator){parent.appendChild(doc.createElement('hr'));separator=false;}
+    if(pending){separator(parent);pending=false;}
     const item=button({text:entry.label,id:entry.command,flags:0},{key,allowed:allowed()});item.dataset.portCommand='help-content';
     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();if(entry.nativeCommand!==undefined)send(hwnd,0x111,entry.nativeCommand,0);else onHelpMenuRequest?.(entry);});parent.appendChild(item);hasRow=true;
    }
@@ -59,7 +64,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    const speeds=items.map(item=>({...item,key:menuControlKey(key,item.text),command:'command.'+item.id})).filter(row=>!policy.hidden(row.key)&&!policy.hidden(row.command));if(!speeds.length)return;
    const allowed=row=>policy.allowed(path)&&policy.allowed(key)&&(!row||policy.allowed(row.key)&&policy.allowed(row.command));
    const available=(row,s)=>allowed(row)&&(row.speed===0?s.canPause||s.paused:!s.paused||s.canResume);
-   parent.appendChild(doc.createElement('hr'));
+   separator(parent);
    const b=button({text,children:true,flags:0,id:0},{key,allowed:allowed()});b.setAttribute('aria-haspopup','menu');b.dataset.portCommand='game-speed';
    b.addEventListener('click',()=>{if(b.disabled||!allowed())return;const children=doc.createElement('div');children.setAttribute('role','menu');Object.assign(children.style,{display:'flex',flexDirection:'column',paddingLeft:'12px'});
     const now=gameSpeed.state();
@@ -72,7 +77,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   function importRow(parent,parentPath,anchor){
    const {id,text,parent:importParent}=BROWSER_IMPORT_PET_COMMAND,keys=browserImportPetKeys();
    if(typeof importPet!=='function'||parentPath!==importParent||keys.some(policy.hidden))return;
-   const allowed=()=>keys.every(policy.allowed),item=button({text,flags:0,id},{key:keys[0],hidden:false,allowed:allowed()});item.dataset.portCommand='import-pet';parent.appendChild(doc.createElement('hr'));
+   const allowed=()=>keys.every(policy.allowed),item=button({text,flags:0,id},{key:keys[0],hidden:false,allowed:allowed()});item.dataset.portCommand='import-pet';
    item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();importPet();});parent.appendChild(item);
   }
   function open(menu,anchor,index,path){
@@ -80,10 +85,10 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    close(false);if(nativeMenuLoop&&!inMenuLoop){inMenuLoop=true;send(hwnd,0x211,0,0);send(hwnd,0x116,handle,0);}send(hwnd,0x117,menu,index);const panel=doc.createElement('div');panel.setAttribute('role','menu');Object.assign(panel.style,{position:'absolute',top:'22px',left:`${anchor.offsetLeft}px`,minWidth:'180px',maxWidth:'100%',maxHeight:`${Math.max(0,container.parentElement.clientHeight-48)}px`,overflow:'auto',zIndex:'10',display:'flex',flexDirection:'column',padding:'2px',border:'1px solid ButtonShadow',background:'ButtonFace',boxShadow:'2px 2px 3px #0005'});
    function rows(parent,items,parentPath){
     let pendingSeparator=false,hasRow=false;
-    for(const [index,item]of items.entries()){
+    for(const [index,item]of(parentPath===BROWSER_IMPORT_PETZ_4_COMMAND.parent?[...items,BROWSER_IMPORT_PETZ_4_COMMAND]:items).entries()){
      if(!item.text&&item.id===0){if(hasRow)pendingSeparator=true;continue;}
      const row=state(item,parentPath);if(row.hidden)continue;
-     if(pendingSeparator){parent.appendChild(doc.createElement('hr'));pendingSeparator=false;}
+     if(pendingSeparator){separator(parent);pendingSeparator=false;}
      const b=button(item,row);hasRow=true;
      if(item.children){b.setAttribute('aria-haspopup','menu');b.addEventListener('click',()=>{if(b.disabled||!policy.allowed(row.key))return;const children=doc.createElement('div');children.setAttribute('role','menu');Object.assign(children.style,{display:'flex',flexDirection:'column',paddingLeft:'12px'});send(hwnd,0x117,item.children,index);rows(children,resources.menuItems(item.children),row.key);b.replaceWith(children);});}
      else b.addEventListener('click',()=>{if(b.disabled||!allowsCommand(hwnd,item.id))return;close();anchor.focus();send(hwnd,0x111,item.id,0);});

@@ -30,4 +30,8 @@ for(const size of [0,1])test('actual skin leaves no old blue strip below the joi
   const full=pixels.slice();
   createNativeCaseDrawing(w).draw(a,{field0:31,field4:70,field8:35,fieldc:74},bounds,surface,0);
   assert.deepEqual(pixels,full,'partial native body repaint restores identical joined grid and leaves lower body unchanged');
+  // The normal body bakes its blue panel from row 44; the open body from row 45. Nothing of it may show over the block.
+  const top=v.record(0x3ca4,16).field4,left=v.record(0x3ca4,16).field0,right=v.record(0x3cc4,16).field8,edge=read(left,top);
+  for(let x=left;x<right;x++){assert.deepEqual(read(x,top),edge,'joined top border at '+x);for(let y=top-4;y<top;y++){const[blue,,red]=read(x,y);assert.ok(red>blue+60,'old panel row above border at '+x+','+y);}}
+  assert.equal(top-bounds.field4,44);
 });

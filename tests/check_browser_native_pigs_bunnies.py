@@ -262,6 +262,23 @@ def run(browser, origin, breed, natural, reuse=False):
         durable = nat('(R,C)=>C.durableCheats(R)')
         out['durable'] = {k: {'children': v['children'], 'pregnant': v['pregnant'], 'spayed': v['spayed']} for k, v in durable.items()}
         assert durable[mother + '.pet']['children'] == count, out['durable']
+        # Restart: the registry rebuilds each saved kit's path (4c9140) from the mother's file,
+        # and taking the mother out restores her litter (4d1590) through that path.
+        page.evaluate('()=>entryModule.applicationSession.stop()'); poll('()=>entryModule.applicationSession.snapshot().application.loop.running===false'); page.close()
+        page, errors, poll, tick = start(context, origin, RUNTIME[0])
+        # A mother who was out returns with the restart, and her litter takes the game to the Nursery.
+        if not any(p['name'] == mother for p in nat('(R,C)=>C.inspectCheats(R)')['pets']):
+            if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            take_out(mother)
+        until = time.monotonic() + 240
+        while time.monotonic() < until:
+            if errors: raise RuntimeError('\n'.join(errors))
+            failed = page.evaluate("()=>{const e=entryModule.applicationSession.snapshot().error;return e?String(e.stack??e.message??e):null}")
+            if failed: raise RuntimeError(failed)
+            if sum(p['dependent'] for p in native(page, LIVE)) == count: break
+            page.wait_for_timeout(500)
+        else: raise AssertionError({'litter not restored': native(page, LIVE)})
+        debug('Pause')
         # Grow-up: a dependent kit grows through 57da00 to its young stage ([Little one]).
         kit = kits[0]['name']; cheat = panel()
         choose(cheat, 'Pet', next(p['id'] for p in cheats()['pets'] if p['name'] == kit)); choose(cheat, 'Grow up to', 12); act(cheat, 'Grow up'); dismiss(cheat)

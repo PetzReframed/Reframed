@@ -8,6 +8,9 @@ import {createNativeLnzAppearanceDescriptor} from './native-lnz-appearance-descr
 import {createNativePetLnzLibraries} from './native-pet-lnz-libraries.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {createNativePetLnzLoading} from './native-pet-lnz-loading.js';
+import {nativePigBunnyBreed,nativeSamePigBunnyBreed} from './native-pigs-bunnies.js';
+const PIG_LNZ='\\PtzFiles\\dog\\pg\\pg.lnz';
 // Complete4c7a30..4c7c9a with the recovered DoLnzMate coordinator.
 // The default XSexMixTraits coordinator and its recovered children are composed here.
 export function createNativeLnzOffspringAppearance(world){
@@ -19,7 +22,7 @@ export function createNativeLnzOffspringAppearance(world){
    eyeSelection=beginNativeEyePairSelection(selector);
    if(world.buildNativeLnzAppearanceDescriptor===undefined)createNativeLnzAppearanceDescriptor(world).build(body,selector,first,second,name);else call('buildNativeLnzAppearanceDescriptor',body,selector,first,second,name);
    const f=h.readPointer(raw,128);owner(m,m.execution.field0,0x494,aggregate,selector,f);owner(f,f.execution.field0,0x494,aggregate,selector,m);
-   if(!(Number(owner(m,m.execution.field0,0x498,aggregate,selector,f))&255)&&!(Number(owner(f,f.execution.field0,0x498,aggregate,selector,m))&255)){const trait=m.execution.field3080;if(world.doNativeLnzMate===undefined)createNativeLnzMate(world).mix(aggregate.field1e274,aggregate.field3c4e8,selector,trait);else call('doNativeLnzMate',aggregate.field1e274,aggregate.field3c4e8,selector,trait);applyNativeEyePairInheritance(world,eyeSelection,aggregate,m,f);}
+   if(!(Number(owner(m,m.execution.field0,0x498,aggregate,selector,f))&255)&&!(Number(owner(f,f.execution.field0,0x498,aggregate,selector,m))&255)){const trait=m.execution.field3080;/*port switch (native-pigs-bunnies.js): DoLnzMate needs [Fur Color Areas] and [Fur Markings], which PG.lnz lacks; each piglet is loaded from Pig's own LnZ with its seed.*/if(nativeSamePigBunnyBreed(world,m,f)&&nativePigBunnyBreed(world,m)==='Pig.dog'){if(world.loadNativePigOffspringLnz===undefined)createNativePetLnzLoading(m,world).loadMembers(aggregate,PIG_LNZ,seed,m.execution.field4,()=>null);else call('loadNativePigOffspringLnz',m,aggregate,PIG_LNZ,seed);}else{if(world.doNativeLnzMate===undefined)createNativeLnzMate(world).mix(aggregate.field1e274,aggregate.field3c4e8,selector,trait);else call('doNativeLnzMate',aggregate.field1e274,aggregate.field3c4e8,selector,trait);applyNativeEyePairInheritance(world,eyeSelection,aggregate,m,f);}}
    let pure=0;if(m.execution.field4b64.field5bbb4.flag30!==0&&f.execution.field4b64.field5bbb4.flag30!==0){const first=owner(m,m.execution.field0,0x188)&65535;pure=Number(first===(owner(f,f.execution.field0,0x188)&65535));}const output=h.readPointer(raw,132);if(output instanceof Uint8Array)output[0]=pure;else output.flag0=pure;const descriptors=aggregate.field5a760;if(world.prepareNativeOffspringLnzLibraries===undefined)createNativePetLnzLibraries(m,world).prepare(descriptors,0);else call('prepareNativeOffspringLnzLibraries',descriptors,0);
    ref.field0=NATIVE_PHENOTYPE_REFERENCE_TABLE;slot.field0=ref;const previous=ref.fieldc;stage=3;let next;
    if(!nil(previous)){next=ref.field4;if(next!==ref){previous.fieldc=(previous.fieldc-1)|0;next=ref.field4;if(next!==ref){next.field8=ref.field8;ref.field8.field4=ref.field4;ref.field8=ref;ref.field4=ref;next=ref;}}ref.fieldc=null;if(previous.fieldc<=0){const table=previous.field0;if((table?.address??table)===0x5aaa58)ancestors.deleteList(previous,1);else call('invokeNativePhenotypeAncestorVirtual',previous,table,8,1);next=ref.field4;}}else next=ref.field4;

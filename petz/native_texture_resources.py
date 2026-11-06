@@ -14,6 +14,7 @@ MAX_RESOURCE_BYTES = 4 * 1024 * 1024
 MAX_TOTAL_BYTES = 16 * 1024 * 1024
 MAX_MODULE_BYTES = 512 * 1024 * 1024
 MAX_RESOURCES = 768
+BUNNY_LOOK_TEXTURES = frozenset({"TERRYPINK", "BUNNYBROWN2", "BUNNYTAN", "BUNNYGREY"})
 
 
 def _encoded_resource(pe, resource, *, max_resource_bytes: int | None = None) -> dict:
@@ -98,6 +99,19 @@ def native_texture_resource_packet(assets: AssetStore, breed_id: str, *, allow_m
             "textures": [{"index": index, "name": name, "type": "BMP", "mode": mode}
                          for index, (name, mode) in enumerate(definitions)],
             "modules": modules, **({"restored": restored} if restored else {})}
+
+
+def native_bunny_look_resources(assets: AssetStore) -> dict:
+    """The Petz 5 Rez.dll textures of Bunny's three extra looks (web/native-bunny-looks.js).
+
+    BN.lnz names none of them, so the Bunny packet leaves them out. They travel
+    in their own small packet, used only with the pigs and bunnies switch on.
+    """
+    pe = assets.pe(assets.resource_root / "Petz 5 Rez.dll")
+    rows = [_encoded_resource(pe, r) for r in pe.resources if r.kind == "BMP" and r.name.upper() in BUNNY_LOOK_TEXTURES]
+    if {row["name"].upper() for row in rows} != BUNNY_LOOK_TEXTURES:
+        raise AssetError("Petz 5 Rez.dll lacks a Bunny look texture")
+    return {"version": 1, "container": "Petz 5 Rez.dll", "resources": rows}
 
 
 def _lnz_resource_name(path: str) -> str:

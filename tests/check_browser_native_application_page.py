@@ -6,7 +6,7 @@ be gone once the game plays.
 --fps N serves PETZ_FPS=N (General Options' Presentation FPS is checked by
 check_browser_general_options_port_settings).
 --import-pet imports a temporary copy of a sample pet through the port's
-File > Import From > Petz 5 Pet (.pet)... item and checks the stored copy."""
+File > Import From > Petz 5... item and checks the stored copy."""
 import json,shutil,sys,tempfile,threading,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -69,7 +69,7 @@ def main(skip=False,worker=False,fps=None,import_pet=False,viewport_width=1200,v
      with tempfile.TemporaryDirectory() as folder:
       copy=Path(folder)/'ImportedSample.pet';shutil.copyfile(SAMPLE_PET,copy)
       page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click();page.locator('[data-ui-control="menu.file.import_from"]').click()
-      item=page.locator('[data-port-command="import-pet"]');assert item.get_attribute('data-ui-command')=='61100' and item.inner_text()=='Petz 5 Pet (.pet)...'
+      item=page.locator('[data-port-command="import-pet"]');assert item.get_attribute('data-ui-command')=='61100' and item.inner_text()=='Petz 5...'
       with page.expect_file_chooser() as chooser:item.click()
       chooser.value.set_files(str(copy));page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for()
       stored=page.evaluate("""async name=>{const storage=await (await import('/browser-native-pet-storage.js')).openBrowserNativePetStorage();try{return (await storage.loadFiles()).filter(f=>f.name===name).map(f=>f.bytes.length);}finally{storage.close();}}""",copy.name)

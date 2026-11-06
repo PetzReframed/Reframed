@@ -22,7 +22,7 @@ import {createBrowserOpenFilePicker} from './browser-open-file-picker.js';
 // isolated; ?runtime=main, or a page without isolation, runs it on this thread.
 // Run is centred over the game area until launch; loading progress (loader
 // transport events, then startup phases) replaces it until the first update.
-// File > Import From > Petz 5 Pet (.pet)... asks this page to pick the file.
+// File > Import From > Petz 5... asks this page to pick the file.
 // WinHelpA (Help > Help... and the dialogs' Help buttons) asks this page to show its help viewer.
 // Back up and Restore (port additions) move every stored pet, Editor
 // playscene and photo through one ZIP (browser-player-backup.js, loaded on first use).

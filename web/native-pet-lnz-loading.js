@@ -146,6 +146,10 @@ export function createNativePetLnzLoading(actor, world) {
         }
       }
     }
+    loadMembers(root, name, seed, source, () => pointer(state().field3080));
+  }
+  // 4c7700's load, also for a pig offspring (port switch; native-lnz-offspring-appearance.js).
+  function loadMembers(root, name, seed, source, reference) {
     const libraries = createNativeResourceLibrary(world);
     function replace(lnz) {
       const old = pointer(lnz.field8b8);
@@ -162,10 +166,10 @@ export function createNativePetLnzLoading(actor, world) {
     replace(adult);
     const juvenile = record(root.field3c4e8, "juvenile LnZ");
     replace(juvenile);
-    loadMember(adult, nameBytes(name), pointer(state().field3080), dword(seed));
+    loadMember(adult, nameBytes(name), reference(), dword(seed));
     const littleName = littleOneName(adult, new Uint8Array(260));
-    const reference = pointer(state().field3080);
-    loadMember(juvenile, littleName, reference, getSeed(adult));
+    const juvenileReference = reference();
+    loadMember(juvenile, littleName, juvenileReference, getSeed(adult));
     root.field5a75c = getSeed(adult);
   }
   function load(name) {
@@ -199,5 +203,5 @@ export function createNativePetLnzLoading(actor, world) {
     if (world?.loadPetLnzSounds === undefined) createNativeSoundStartup(actor, world).load(sounds);
     else call("loadPetLnzSounds", sounds);
   }
-  return { load, loadAggregate, getBreedIndex, getSeed, littleOneName };
+  return { load, loadAggregate, loadMembers, getBreedIndex, getSeed, littleOneName };
 }

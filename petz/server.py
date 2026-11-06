@@ -1155,6 +1155,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-pigs-bunnies.js": ("native-pigs-bunnies.js", "text/javascript; charset=utf-8"),
           "/native-pig-bunny-sounds.js": ("native-pig-bunny-sounds.js", "text/javascript; charset=utf-8"),
           "/native-pig-bunny-icons.js": ("native-pig-bunny-icons.js", "text/javascript; charset=utf-8"),
+          "/native-bunny-looks.js": ("native-bunny-looks.js", "text/javascript; charset=utf-8"),
           "/native-special-breed-behavior.js": ("native-special-breed-behavior.js", "text/javascript; charset=utf-8"),
           "/native-adoption-area-update.js": ("native-adoption-area-update.js", "text/javascript; charset=utf-8"),
           "/native-adoption-post-rebuild.js": ("native-adoption-post-rebuild.js", "text/javascript; charset=utf-8"),

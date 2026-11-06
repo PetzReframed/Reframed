@@ -47,7 +47,7 @@ def main():
    assert any(t.startswith('Loading breeds (file ') and ' MB (' in t for t in texts) and any(t.startswith('Verifying resource strings') for t in texts),texts
    page.evaluate('window.fakeTick=1');page.wait_for_function(f"async()=>{session}.snapshot().loading===null")
    assert page.locator('[aria-label="Petz game"]+div').evaluate('e=>getComputedStyle(e).display')=='none'
-   # File > Import From > Petz 5 Pet asks the page to pick a file (the menu itself is checked in the real game).
+   # File > Import From > Petz 5... asks the page to pick a file (the menu itself is checked in the real game).
    with page.expect_file_chooser() as chooser:page.evaluate('requestImport()')
    chooser.value.set_files({'name':'Second.pet','mimeType':'application/octet-stream','buffer':fixture});page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for()
    page.get_by_role('button',name='Save pets',exact=True).click();page.get_by_role('status').filter(has_text='Saved 1 pet in this browser.').wait_for()
