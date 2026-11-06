@@ -1,3 +1,4 @@
+import {createNativeAlpoPhysics} from './native-alpo-physics.js';
 import {createNativeAdoptionStarterToyInitialization} from './native-adoption-starter-toy-initialization.js';
 import {createNativeAlpoDropTargets} from './native-alpo-drop-targets.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
@@ -56,6 +57,9 @@ export function createNativeCasePhases(world,updateScenePhase){
   if(slot===0x1bc||slot===0x1a4)return createNativeAlpoDropTargets(world,inventoryVirtual).invoke(actor,table,slot,...args);
   if(table===NATIVE_CASE_TABLES.root){
    const s=actor.execution;
+   if(slot===0x20)return 0; // IsToy4b2670: Case is not a Tree decoration.
+   if(slot===0x280||slot===0x288){const b=nativeRuntimeMemoryFor(actor).bytes(actor);new DataView(b.buffer,b.byteOffset,b.length).setFloat64(slot===0x280?0x3bd0:0x3bd8,args[0],true);return;} // SetSpeed420b60 / SetDirection420b80.
+   if(slot===0x2c0)return createNativeAlpoPhysics(world).run(actor,...args); // DoPhysics4a9ac0, including Tree rejection.
    if(slot===0x28)return createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),nativeRuntimeMemoryFor(actor).owner(actor)).record(0x140,16);
    if(slot===0x34)return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
    if(slot===0x194)return; //405ce0 RET

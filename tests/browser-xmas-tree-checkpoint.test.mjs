@@ -33,27 +33,36 @@ function fixture(){
  return{saved,durable,journal,heap,world,platform,shell,actor,s,module,make,capture,fresh,read,setRows};
 }
 
-test('live Tree checkpoint restores native Case rows exactly without touching live actors or shutdown flags',()=>{
- const f=fixture(),before=f.heap.bytes(f.actor).slice(),rows=f.heap.bytes(f.s.field3c68).slice();assert.equal(f.shell.flag2d,0);f.capture();assert.deepEqual(f.fresh(),{count:2,state:f.heap.bytes(f.actor,0x3c75,257).slice(),rows});assert.deepEqual(f.heap.bytes(f.actor).slice(),before);assert.deepEqual(f.heap.bytes(f.s.field3c68),rows);assert.equal(f.read('Tree IDCurrent Key'),0);assert.equal(f.read('Tree IDTotal Key'),-1);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.platform.diagnostics().openKeys,0);
-});
-test('native Close after a live snapshot overwrites the first record with the newest decorations',()=>{
- const f=fixture();f.capture();f.setRows(3,2);const expected=f.heap.bytes(f.s.field3c68).slice();f.shell.flag2d=1;
- f.journal.transaction(()=>{createNativeXmasTree(f.world,(a,t,slot)=>{assert.equal(slot,0x178);return a.execution.flag366a;}).destroy(f.actor,nativeFamilyRoomToyTables(f.module),()=>{});f.journal.commit();});
- assert.equal(f.read('Tree IDTotal Key'),1);assert.equal(f.fresh().count,3);assert.deepEqual(f.fresh().rows,expected);assert.equal(f.heap.stackDiagnostics().frames,0);
-});
-test('empty or retired Tree snapshots stop stale rows from attaching to a newly created Tree',()=>{
- const f=fixture();f.capture();f.setRows(0,0);f.capture();assert.equal(f.fresh().count,0);f.setRows(1,3);f.capture();f.world.global66a860=0;f.capture();assert.equal(f.fresh().count,0);
-});
-test('Tree hold deferral and failed commit keep the preceding complete generation',()=>{
- const f=fixture();f.capture();const before=[...f.saved],expected=f.fresh();f.setRows(4,3);f.world.global66a088.fieldc=f.actor;assert.deepEqual(f.capture(),{captured:false,reason:'pointer-capture'});assert.deepEqual([...f.saved],before);assert.deepEqual(f.fresh(),expected);f.world.global66a088.fieldc=null;f.durable.setItem=()=>{throw Error('quota');};assert.throws(f.capture,/quota/);assert.deepEqual([...f.saved],before);assert.deepEqual(f.fresh(),expected);assert.equal(f.heap.stackDiagnostics().frames,0);
+const {fixture:hostFixture,prepareCabinet,checkpoint:hostCheckpoint,savedHost,loadSavedHost}=await import('./fixtures/tree-host-persistence.mjs');
+const {snapshotTree}=await import('../web/native-tree-host-payload.js');
+function restoredTrees(f,host){return loadSavedHost(f,host,{onInitialize:a=>createNativeXmasTree(f.world).loadState(a)}).actors.map(a=>snapshotTree(a));}
+
+test('offroom empty live registry preserves durable Host-bound Tree state and restores actual loadState',()=>{
+ const f=hostFixture(),{host}=prepareCabinet(f);hostCheckpoint(f);const expected=snapshotTree(f.actor),before=savedHost(f,host);f.world.global66a860=0;hostCheckpoint(f);
+ assert.deepEqual(savedHost(f,host),before);assert.deepEqual(restoredTrees(f,host),[expected]);assert.equal(f.read('Tree IDCurrent Key'),null);assert.equal(f.read('Tree IDTotal Key'),null);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
-test('multiple positive Tree lists preserve native sequential order and terminate removed trailing records',()=>{
- const f=fixture(),second=f.make(),s=second.execution;s.flag3c75=1;s.field3430.flag8=0;f.heap.bytes(second,0x3c76,5).set(ansi('null'));f.world.freeNativePetConstruction(s.field3c68);s.field3c68=f.world.allocateNativePetConstruction(24);s.field3c6c=1;s.field3c70=1;f.heap.bytes(s.field3c68).set(f.heap.bytes(f.s.field3c68,0,24));new DataView(f.heap.bytes(s.field3c68).buffer,f.heap.bytes(s.field3c68).byteOffset,24).setInt32(4,3,true);
- f.world.freeNativePetConstruction(f.world.global66a85c);f.world.global66a85c=f.world.allocateNativePetConstruction(8);f.heap.writePointer(f.world.global66a85c,0,f.actor);f.heap.writePointer(f.world.global66a85c,4,second);f.world.global66a860=2;f.capture();const rows=f.fresh(2);assert.deepEqual(rows.map(r=>r.count),[2,1]);assert.equal(new DataView(rows[1].rows.buffer).getInt32(4,true),3);f.world.global66a860=1;f.capture();assert.deepEqual(f.fresh(2).map(r=>r.count),[2,0]);
+test('removing all decorations publishes explicit zero and does not revive earlier rows on offroom reload',()=>{
+ const f=hostFixture(),{host}=prepareCabinet(f);hostCheckpoint(f);f.setRows(0,0);hostCheckpoint(f);const expected=snapshotTree(f.actor);assert.ok(savedHost(f,host).payload);f.world.global66a860=0;hostCheckpoint(f);assert.deepEqual(restoredTrees(f,host),[expected]);assert.equal(expected.count,0);
+ const fresh=f.make();createNativeXmasTree(f.world).loadState(fresh);assert.equal(fresh.execution.field3c6c,0);
 });
-test('large native Tree rows survive the real LKV storage path without redundant durable rewrites',()=>{
- const f=fixture();f.setRows(100,2);let writes=0;const set=f.durable.setItem;f.durable.setItem=(...args)=>{writes++;return set(...args);};f.capture();assert.equal(writes,1);const expected=f.heap.bytes(f.s.field3c68).slice();assert.equal(f.fresh().count,100);assert.deepEqual(f.fresh().rows,expected);f.capture();assert.equal(writes,1);assert.equal(f.heap.stackDiagnostics().frames,0);
+
+test('Host Tree hold deferral and failed commit retain the preceding complete generation',()=>{
+ const f=hostFixture(),{host}=prepareCabinet(f);hostCheckpoint(f);const before=[...f.saved],expected=restoredTrees(f,host);f.setRows(4,3);f.world.global66a088.fieldc=f.actor;
+ assert.deepEqual(f.capture(),{captured:false,reason:'pointer-capture'});assert.deepEqual([...f.saved],before);f.world.global66a088.fieldc=null;f.durable.setItem=()=>{throw Error('quota');};assert.throws(()=>hostCheckpoint(f),/quota/);assert.deepEqual([...f.saved],before);assert.deepEqual(restoredTrees(f,host),expected);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('large Host-bound Tree rows restore through real LKV and unchanged checkpoints avoid durable rewrites',()=>{
+ const f=hostFixture(),{host}=prepareCabinet(f);f.setRows(100,2);let writes=0;const set=f.durable.setItem;f.durable.setItem=(...args)=>{writes++;return set(...args);};hostCheckpoint(f);assert.equal(writes,1);assert.deepEqual(restoredTrees(f,host),[snapshotTree(f.actor)]);hostCheckpoint(f);assert.equal(writes,1);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('two Host-bound Trees retain distinct rows when the live registry order changes',()=>{
+ const f=hostFixture(),{host,cab,membership}=prepareCabinet(f),second=f.make(),s=second.execution;for(const field of['flag366a','field39a8','field3670','field3674'])s[field]=f.s[field];s.field3694=141;s.field3430.flag8=0;s.flag3c75=1;
+ for(const [offset,size]of[[0x3696,256],[0x3896,260]])f.heap.bytes(second,offset,size).set(f.heap.bytes(f.actor,offset,size));
+ f.world.freeNativePetConstruction(s.field3c68);s.field3c68=f.world.allocateNativePetConstruction(24);s.field3c6c=s.field3c70=1;f.heap.bytes(s.field3c68).set(f.heap.bytes(f.s.field3c68,0,24));new DataView(f.heap.bytes(s.field3c68).buffer,f.heap.bytes(s.field3c68).byteOffset).setInt32(4,3,true);
+ const children=f.world.allocateNativePetConstruction(8);f.heap.writePointer(children,0,f.actor);f.heap.writePointer(children,4,null);f.world.freeNativePetConstruction(host.field110);host.field110=children;host.field114=2;membership.moveToArea(f.world.global66a810,second,host,1);const registry=f.world.allocateNativePetConstruction(12);f.world.freeNativePetConstruction(f.world.global66a85c);f.world.global66a85c=registry;f.world.global66a860=3;[f.actor,second,cab].forEach((actor,i)=>f.heap.writePointer(registry,i*4,actor));
+ hostCheckpoint(f);const expected=restoredTrees(f,host);assert.deepEqual(expected.map(x=>x.count).sort(),[1,2]);assert.equal(new DataView(expected.find(x=>x.count===1).rows.buffer).getInt32(4,true),3);
+ [second,cab,f.actor].forEach((actor,i)=>f.heap.writePointer(registry,i*4,actor));hostCheckpoint(f);assert.deepEqual(restoredTrees(f,host),expected);f.world.global66a860=0;hostCheckpoint(f);assert.deepEqual(restoredTrees(f,host),expected);
 });
 
 function wallLight(f){

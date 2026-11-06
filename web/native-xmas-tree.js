@@ -1,3 +1,5 @@
+import {treeRestoreFor,rememberLegacyOrdinal,decodeLegacyClaims,nextUnclaimedOrdinal} from './native-tree-host-payload.js';
+import {readBlob,claimsKey} from './native-tree-host-options.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -193,22 +195,28 @@ export function createNativeXmasTree(world,dispatch){
    if(nil(v(actor,0x21c))){const film=row(actor,index).fieldc.execution.field3c24,stack=film.field114;if((stack.field90|0)<=(stack.field98|0))capturePush()(film,'HungA');}
   }
  });}
- // 100015a0 uses sequential saved-tree counters, not actor IDs. The native
- // function advances counters only after a successfully read positive row count.
- function loadState(actor){return frame(actor,0x538,(heap,raw,views)=>{
+ // Saved Host rows supply authoritative state, including an empty list. Fresh
+ // catalog Trees do not consume old ordinal state; legacy Host rows migrate
+ // through the original positive-count reader, skipping already published claims.
+ function loadState(actor){const restored=treeRestoreFor(actor);if(restored===undefined)return;return frame(actor,0x538,(heap,raw,views)=>{
   const format=world.sprintf;if(typeof format!=='function')fail('sprintf');
   const currentKey=heap.bytes(raw,0x138,256),totalKey=heap.bytes(raw,0x38,256),countKey=heap.bytes(raw,0x238,256),stateKey=heap.bytes(raw,0x338,256),rowsKey=heap.bytes(raw,0x438,256),index=views.record(0,4),count=views.record(4,4),total=views.record(8,4);
-  format.call(world,currentKey,'Tree IDCurrent Key');format.call(world,totalKey,'Tree IDTotal Key');const read=readFn();
+  const read=readFn();
+  if(restored===null){
+  format.call(world,currentKey,'Tree IDCurrent Key');format.call(world,totalKey,'Tree IDTotal Key');
   read.call(world,world.global6658d0,currentKey,heap.bytes(raw,0,4),4,3,0);read.call(world,world.global6658d0,totalKey,heap.bytes(raw,8,4),4,3,0);
+  const claims=decodeLegacyClaims(readBlob(world,claimsKey));index.field0=nextUnclaimedOrdinal(index.field0,claims);
   if(index.field0===((total.field0-1)|0))total.field0=-1;
   format.call(world,countKey,"Tree %d's OrnamentListSizeKey",index.field0);format.call(world,stateKey,"Tree %d's TreeInfoKey",index.field0);format.call(world,rowsKey,"Tree %d's OrnamentInfoKey",index.field0);
   if(!(Number(read.call(world,world.global6658d0,countKey,heap.bytes(raw,4,4),4,3,0))&255))return;
+  }else count.field0=restored.count;
   const s=actor.execution,size=count.field0|0;
   if(size>s.field3c70){const capacity=frame(actor,8,(_h,_r,v)=>{v.record(0,4).field0=1;v.record(4,4).field0=(s.field3c70*2)|0;return Math.max(size,v.record(4,4).field0,1);}),old=s.field3c68;s.field3c70=capacity;const fresh=call('allocateNativePetConstruction',(capacity*24)|0);s.field3c68=fresh;const previous=s.field3c6c|0,b=heap.bytes(fresh);b.fill(0,0,previous*24);if(previous>0)b.set(heap.bytes(old,0,previous*24));if(!nil(old))call('freeNativePetConstruction',old);}
-  const previous=s.field3c6c|0;if(size>previous)heap.bytes(s.field3c68,previous*24,(size-previous)*24).fill(0);s.field3c6c=size;if(count.field0<=0)return;
-  read.call(world,world.global6658d0,stateKey,heap.bytes(actor,0x3c75,257),257,3,0);read.call(world,world.global6658d0,rowsKey,heap.bytes(s.field3c68,0,count.field0*24),count.field0*24,3,0);
+  const previous=s.field3c6c|0;if(size>previous)heap.bytes(s.field3c68,previous*24,(size-previous)*24).fill(0);s.field3c6c=size;if(restored!==null)heap.bytes(actor,0x3c75,257).set(restored.state);if(count.field0<=0)return;
+  if(restored===null){read.call(world,world.global6658d0,stateKey,heap.bytes(actor,0x3c75,257),257,3,0);read.call(world,world.global6658d0,rowsKey,heap.bytes(s.field3c68,0,count.field0*24),count.field0*24,3,0);}
+  else heap.bytes(s.field3c68,0,count.field0*24).set(restored.rows);
   for(let i=0;i<(s.field3c6c|0);i++){if(s.flag3c75)break;v(actor,0x304,views.record(32,24),i);if(!nil(row(actor,i).fieldc)){resetFilm(row(actor,i).fieldc.execution.field3c24);capturePush()(row(actor,i).fieldc.execution.field3c24,'HangingA');positionOrnament(actor,i,views.record(24,8),views.record(16,8));attach(row(actor,i).fieldc,actor);row(actor,i).fieldc.execution.flag3b78=1;}}
-  index.field0=(index.field0+1)|0;const write=writeFn();write.call(world,world.global6658d0,currentKey,heap.bytes(raw,0,4),4,3);write.call(world,world.global6658d0,totalKey,heap.bytes(raw,8,4),4,3);
+  if(restored===null){rememberLegacyOrdinal(actor,index.field0);index.field0=(index.field0+1)|0;const write=writeFn();write.call(world,world.global6658d0,currentKey,heap.bytes(raw,0,4),4,3);write.call(world,world.global6658d0,totalKey,heap.bytes(raw,8,4),4,3);}
  });}
  // 10001250 / EH4af0. Normal cleanup captures PetzDelete once for both vectors;
  // native unwind reloads imports and uses the temporary vector's own pointer.
@@ -219,12 +227,7 @@ export function createNativeXmasTree(world,dispatch){
   try{
    const temporary=call('allocateNativePetConstruction',0);heap.writePointer(raw,8,temporary);heap.writePointer(raw,16,temporary);stage=2;
    const getShell=world.getShlGlobals;if(typeof getShell!=='function')fail('getShlGlobals');const shell=()=>getShell.call(world);
-   if(!nil(shell())&&shell().flag2c&&(nil(shell())||shell().field30!==0)&&!call('getNativeShellGlobalStorage').global668a84.flag10&&(Number(v(actor,0x178))&255)&&!(s.field39a8&0x200)){
-    const format=world.sprintf;if(typeof format!=='function')fail('sprintf');const totalKey=heap.bytes(raw,32,256),countKey=heap.bytes(raw,288,256),rowsKey=heap.bytes(raw,544,256),stateKey=heap.bytes(raw,800,256),currentKey=heap.bytes(raw,1056,256);
-    format.call(world,currentKey,'Tree IDCurrent Key');format.call(world,totalKey,'Tree IDTotal Key');readFn().call(world,world.global6658d0,totalKey,heap.bytes(raw,0,4),4,3,0);if(index.field0<0)index.field0=0;
-    format.call(world,countKey,"Tree %d's OrnamentListSizeKey",index.field0);format.call(world,stateKey,"Tree %d's TreeInfoKey",index.field0);format.call(world,rowsKey,"Tree %d's OrnamentInfoKey",index.field0);views.record(4,4).field0=s.field3c6c;
-    if(shell().flag2d&&views.record(4,4).field0>0){const write=writeFn();write.call(world,world.global6658d0,countKey,heap.bytes(raw,4,4),4,3);write.call(world,world.global6658d0,stateKey,heap.bytes(actor,0x3c75,257),257,3);const count=s.field3c6c|0,pointer=s.field3c68;write.call(world,world.global6658d0,rowsKey,heap.bytes(pointer,0,count*24),count*24,3);index.field0=(index.field0+1)|0;views.record(12,4).field0=0;write.call(world,world.global6658d0,currentKey,heap.bytes(raw,12,4),4,3);write.call(world,world.global6658d0,totalKey,heap.bytes(raw,0,4),4,3);}
-   }
+   // HostSave publishes row-bound state before retirement; legacy ordinal payloads remain immutable.
    if(!shell().flag2d)for(let i=0;i<(s.field3c6c|0);i++){const child=row(actor,i).fieldc;if(!nil(child))v(child,0x6c,1);}
    const temporaryOwner=heap.readPointer(raw,8),free=world.freeNativePetConstruction;if(typeof free!=='function')fail('freeNativePetConstruction');stage=1;if(!nil(temporaryOwner))free.call(world,temporaryOwner);stage=0;const own=s.field3c68;if(!nil(own)){free.call(world,own);s.field3c68=null;}
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage===2){const p=heap.readPointer(raw,16);if(!nil(p)){call('freeNativePetConstruction',p);heap.writePointer(raw,16,null);}}if(stage>=1)destroyOwnVector();base(actor,false);}throw error;}

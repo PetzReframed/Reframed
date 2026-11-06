@@ -85,6 +85,25 @@ class LegacyEasterSource(unittest.TestCase):
   self.assertEqual([(i,f['name'])for i,f in enumerate(frames)if f['name']],[(0,'DroppedA'),(15,'GrabbedA'),(25,'RestingA')])
   resting,dropped=frames[25],frames[0]
   self.assertEqual((resting['top']+resting['bottom'])//2-(dropped['top']+dropped['bottom'])//2,9)
+ def test_original_saved_rectangle_precedes_resource_frame_zero_and_resting_origin(self):
+  from capstone import Cs,CS_ARCH_X86,CS_MODE_32
+  p=pefile.PE(str(P4));md=Cs(CS_ARCH_X86,CS_MODE_32)
+  def asm(address,size):return {i.address:(i.mnemonic,i.op_str)for i in md.disasm(p.get_data(address-p.OPTIONAL_HEADER.ImageBase,size),address)}
+  load=asm(0x4bddbe,0x58)
+  self.assertEqual(load[0x4bddc9],('call','dword ptr [edx + 0x2c]'))
+  self.assertEqual(load[0x4bddf7],('call','dword ptr [edx + 0x2dc]'))
+  self.assertEqual(load[0x4bde09],('call','dword ptr [eax + 0xc]'))
+  self.assertEqual(load[0x4bde13],('call','dword ptr [edx + 0x14]'))
+  resources=asm(0x4e62c8,0x1c)
+  self.assertEqual(resources[0x4e62c8],('call','0x461270'))
+  self.assertEqual(resources[0x4e62de],('mov','word ptr [eax + 0x1a], 0'))
+  source=PeFile(ROOT/'assets/source/Resource/Toyz/Easter Basket.toy')
+  frames=decode_legacy_filmstrip(source.get('FLH','EBASKET_X1'),source.get('FLM','EBASKET_X1'))['frames']
+  first,rest=frames[0],next(f for f in frames if f['name']=='RestingA')
+  self.assertEqual(tuple(first[k]for k in ('left','top','right','bottom')),(213,300,393,426))
+  self.assertEqual(tuple(rest[k]for k in ('left','top','right','bottom')),(214,310,393,435))
+  # Origin-preserving transition misinterprets saved resting bounds by this exact delta.
+  self.assertEqual((rest['left']-first['left'],rest['top']-first['top']),(1,10))
  def test_both_original_host_rtti_are_non_area_toys(self):
   expected=['ToySprite','AlpoSprite','ScriptSprite','XSprite','XSound','XDownload','XSmartObject','XDLink','Host','XSmartObject','XDLink','BannerAble']
   for name,root,own in [('Easter Basket',0x3448,'Sprite_EBasket_X1'),('Easter Egg',0x3480,'Sprite_Easter_Egg_X1')]:

@@ -1,3 +1,4 @@
+import {snapshotTree} from './native-tree-host-payload.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
@@ -118,7 +119,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   const cursor=world.global66a338,cs=cursor?.execution;
   // A popup opened by a press can leave the native flag set after release (403e2c); only a held button blocks.
   if((shell.flag2da&&buttonDown(1))||(shell.flag2d0&&buttonDown(2))||!nil(held)||(cs&&cs.field3430.field114>0))return{captured:false,reason:'pointer-capture'};
-  const targets=[],pictures=[],clocks=[],carpets=[],trees=[],lights=[],paints=[],seen=new Map(),temporary=new Set(),roots=[],unloaded=[];let areas=0,actors=0,hasTree=false,snowLoaded=false,liveDecoration=false;
+  const targets=[],pictures=[],clocks=[],carpets=[],lights=[],paints=[],seen=new Map(),temporary=new Set(),roots=[],unloaded=[];let areas=0,actors=0,snowLoaded=false,liveDecoration=false;
   const trusted=world.invokeNativeHostSaveVirtual===undefined&&world.invokeNativeSceneCandidateActorVirtual===undefined&&world.invokeUnknownNativeGoalTargetTypes===undefined;
   const last=trusted&&clean&&accepted?.cast===world.castNativeHost?accepted:null,next={cast:world.castNativeHost,areas:new Map(),actors:new Map(),hosts:new Map()};
   // place: an actor's reuse record, which keeps its Host's fixed owner and offset.
@@ -236,12 +237,6 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
     const bytes=new Uint8Array(4);new DataView(bytes.buffer).setInt32(0,s.field3c6c===5?1:2,true);
     carpets.push({key,bytes});
    }
-   if(kind==='xmastree'&&s.flag366a&&!(s.field39a8&0x200)){
-    hasTree=true;const size=count(s.field3c6c,s.field3c70);
-    // Original Tree retirement writes only positive lists. Its 24-byte rows
-    // include borrowed pointers that LoadState replaces with fresh children.
-    if(size)trees.push({size,state:heap.bytes(actor,0x3c75,257).slice(),rows:heap.bytes(s.field3c68,0,size*24).slice()});
-   }
    if(kind==='xmaslight'&&s.flag366a&&!(s.field39a8&0x200)){
     const prefix=`Light ${(s.field3694<<16)>>16}'s `;
     for(const [name,offset,size]of[['HungKey',0x3c6c,1],['ColorKey',0x3c68,4],['PhysicalKey',0x3669,1]])lights.push({key:prefix+name,bytes:heap.bytes(actor,offset,size).slice()});
@@ -281,7 +276,6 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
    return original.dispatchVirtual(actor,table,slot,...args);
   }});
   const saving=temporary.size?createNativeHostObjectSaving(scoped):original;
-  const previousTreeCount=new Uint8Array(4),hadTreeState=createNativeOptionStorage(world).read(world.global6658d0,"Tree 0's OrnamentListSizeKey",previousTreeCount,4,3,0);
   // The save inputs of host in Host::Save's read order (see Reuse above),
   // for the toys selection holds.
   function inputs(host,name,selection){
@@ -297,6 +291,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
     if(!put(text(s.field3896))||!put(text(s.field3696))||!put(s.field399c)||!put(s.field3694))return null;
     const r=nativePlainHeapRecord(heap,actor,0x140,16);if(!put(r.field0)||!put(r.field8)||!put(r.field4)||!put(r.fieldc))return null;
     for(const name of NATIVE_HOST_SAVE_PROPERTIES)if(!put(s[name]))return null;
+    if(nativeFamilyRoomToyKind(s.field0)==='xmastree'){const tree=snapshotTree(actor);out.push(tree.count);for(const b of tree.state)out.push(b);for(const b of tree.rows)out.push(b);}
    }
    return out;
   }
@@ -314,6 +309,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
     if(expected[k++]!==text(s.field3896)||expected[k++]!==text(s.field3696)||expected[k++]!==s.field399c||expected[k++]!==s.field3694)return false;
     const r=nativePlainHeapRecord(heap,actor,0x140,16);if(expected[k++]!==r.field0||expected[k++]!==r.field8||expected[k++]!==r.field4||expected[k++]!==r.fieldc)return false;
     if(!sameProperties(s,expected,k))return false;k+=37;
+    if(nativeFamilyRoomToyKind(s.field0)==='xmastree'){const tree=snapshotTree(actor);if(expected[k++]!==tree.count)return false;for(const b of tree.state)if(expected[k++]!==b)return false;for(const b of tree.rows)if(expected[k++]!==b)return false;}
    }
    return k===expected.length;
   }
@@ -370,20 +366,6 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   for(const carpet of carpets)options.write(world.global6658d0,carpet.key,carpet.bytes,4,3);
   for(const paint of paints)options.write(world.global6658d0,paint.key,paint.bytes,4,3);
   for(const light of lights)options.write(world.global6658d0,light.key,light.bytes,light.bytes.length,3);
-  if(hasTree||hadTreeState){
-   const word=value=>{const bytes=new Uint8Array(4);new DataView(bytes.buffer).setInt32(0,value,true);return bytes;};
-   for(let i=0;i<trees.length;i++){
-    const tree=trees[i];options.write(world.global6658d0,`Tree ${i}'s OrnamentListSizeKey`,word(tree.size),4,3);
-    options.write(world.global6658d0,`Tree ${i}'s TreeInfoKey`,tree.state,257,3);
-    options.write(world.global6658d0,`Tree ${i}'s OrnamentInfoKey`,tree.rows,tree.rows.length,3);
-   }
-   // Stop the original sequential reader before any stale later tree rows.
-   options.write(world.global6658d0,`Tree ${trees.length}'s OrnamentListSizeKey`,word(0),4,3);
-   options.write(world.global6658d0,'Tree IDCurrent Key',word(0),4,3);
-   // -1 is the native reset sentinel. The reader accepts it; a later normal
-   // Close starts its native writer at0 instead of appending behind stale data.
-   options.write(world.global6658d0,'Tree IDTotal Key',word(-1),4,3);
-  }
   proposed=next;
   return{captured:true,areas,actors};
  }

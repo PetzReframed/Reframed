@@ -49,6 +49,7 @@ import {randomSample} from './goal-selection.js';
 import {createNativePetHandleCatnipped} from './native-pet-handle-catnipped.js';
 import {createNativePetPickupApproach} from './native-pet-pickup-approach.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
@@ -67,7 +68,7 @@ export function createNativePetStateLocomotion(world){
   if(slot===0x28&&table===NATIVE_CASE_TABLES.root)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
   if(slot===0x38&&isNativeUtilitySpriteTable(table))return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
   if(slot===0x18c)return known(table)&&world.invokeNativePetLocomotionVirtual!==undefined?call('invokeNativePetLocomotionVirtual',actor,table,slot,...args):createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
-  if(!known(table)&&!(slot===0x27c&&([NATIVE_MOUSE_SPRITE_TABLES.root,NATIVE_DOOR_TABLES.root,NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,NATIVE_CURSOR_TABLES.root,NATIVE_UTILITY_SPRITE_VTABLES.root].includes(table)||nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||isNativeLairTable(table)||nativeKitchenPropKind(table)!==null||isNativeKitchenCabinetTable(table))))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
+  if(!known(table)&&!(slot===0x27c&&([NATIVE_MOUSE_SPRITE_TABLES.root,NATIVE_DOOR_TABLES.root,NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,NATIVE_CURSOR_TABLES.root,NATIVE_UTILITY_SPRITE_VTABLES.root].includes(table)||nativeFamilyRoomBackgroundKind(table)||nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||isNativeLairTable(table)||nativeKitchenPropKind(table)!==null||isNativeKitchenCabinetTable(table))))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
   if(slot===0x950)return createNativePetCaseKick(world).executeTask(actor);
   if(slot===0x81c)return createNativePetVocalizationSelection(world).invoke(actor,table,slot,...args);
   if(slot===0x924)return createNativePetVocalizationSelection(world).child(actor,table,slot,...args);

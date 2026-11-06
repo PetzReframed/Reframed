@@ -49,3 +49,10 @@ class NativeCasePhasesTests(unittest.TestCase):
   for address,size,digest in [(0x4e2090,23,'ed19213574921f75e5eebe178cfcf5ca77ef71aa1524b017394dab79956bc034'),(0x4e20b0,63,'5226e9af54c00243b0304a82a84fe5b4fe9d7f49dad39f70b0bf0df7d21055be')]:self.assertEqual(hashlib.sha256(read(address,size)).hexdigest(),digest)
   self.assertEqual(struct.unpack('<d',read(0x5ba538,8))[0],30)
   self.assertEqual(read(0x420920,22).hex(),'8b442404b980000000ba5a0000008908895004c20400')
+
+ def test_tree_rejection_inherited_case_slots(self):
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'));read=lambda a,n:p.get_data(a-0x400000,n)
+  for slot,target in [(0x20,0x4b2670),(0x280,0x420b60),(0x288,0x420b80),(0x2c0,0x4a9ac0)]:self.assertEqual(struct.unpack('<I',read(0x5ba5c8+slot,4))[0],target)
+  self.assertEqual(read(0x4b2670,3).hex(),'32c0c3') # IsToy false, no actor reads.
+  self.assertEqual(read(0x420b60,13).hex(),'dd442404dd91d03b0000c20800')
+  self.assertEqual(read(0x420b80,13).hex(),'dd442404dd91d83b0000c20800')

@@ -26,6 +26,21 @@ class FamilyBackgroundEvidence(unittest.TestCase):
   for host in [0x69e0,0x6d4c,0x666c,0x7090]:
    address=struct.unpack('<I',p.get_data(host+0x1c,4))[0];code=p.get_data(address-0x10000000,6);self.assertEqual(audit.exports[imports[struct.unpack('<I',code[2:])[0]]][1],0x519180)
 
+ def test_four_background_roots_inherit_stored_float64_speed(self):
+  import pefile
+  from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests
+  NativeBreedStartupValuesTests.setUpClass();audit=NativeBreedStartupValuesTests()
+  game=Path(os.environ['PETZ_GAME_DIR']);p=pefile.PE(str(game/'Resource'/'Area'/'Family Room.env'))
+  exe=pefile.PE(str(game/'Petz 5.exe'))
+  imports={x.address:x.ordinal for d in p.DIRECTORY_ENTRY_IMPORT for x in d.imports}
+  for root in (0x6a14,0x6d80,0x66a0,0x70c4):
+   address=struct.unpack('<I',p.get_data(root+0x27c,4))[0]
+   code=p.get_data(address-0x10000000,6)
+   self.assertEqual(code[:2],bytes.fromhex('ff25'))
+   self.assertEqual(audit.exports[imports[struct.unpack('<I',code[2:])[0]]][1],0x420b50)
+  # AlpoSprite::GetSpeed: fld qword ptr [ecx+3bd0]; ret. No constant or integer conversion.
+  self.assertEqual(exe.get_data(0x420b50-exe.OPTIONAL_HEADER.ImageBase,7),bytes.fromhex('dd81d03b0000c3'))
+
  def test_remaining_complete_initializer_bodies(self):
   import pefile
   p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Resource'/'Area'/'Family Room.env'))

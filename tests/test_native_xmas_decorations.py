@@ -67,6 +67,32 @@ class XmasDecorationSource(unittest.TestCase):
                     self.assertEqual(target(root,0x1ac),0x4ad580)
                     self.assertEqual(target(host,0x14),0x4c1c60)
 
+    def test_all_christmas_roots_inherit_set_used_and_real_art_has_no_used_group(self):
+        from petz.assets import PeFile
+        game=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
+        exe=pefile.PE(str(game/'Petz 5.exe'))
+        exports={e.ordinal:e.address+0x400000 for e in exe.DIRECTORY_ENTRY_EXPORT.symbols}
+        for name,roots in [('Xmas Ornament Box',(0x4fd0,0x4c74)),('Xmas Light Box',(0x5fec,0x5c88)),('Xmas Tree',(0x4560,))]:
+            path=game/'Resource/Toyz'/(name+'.toy');pe=pefile.PE(str(path));imports={i.address:exports.get(i.ordinal)for m in pe.DIRECTORY_ENTRY_IMPORT for i in m.imports}
+            for root in roots:
+                for offset,target in [(0x274,0x4a88f0),(0x220,0x4a86e0)]:
+                    pointer=pe.get_dword_at_rva(root+offset);thunk=pe.get_data(pointer-0x10000000,6)
+                    self.assertEqual(thunk[:2],b'\xff\x25');self.assertEqual(imports[struct.unpack('<I',thunk[2:])[0]],target)
+            resources=PeFile(path)
+            for resource in resources.resources:
+                if resource.kind!='SPR':continue
+                data=resources.get(resource.kind,resource.name);count=struct.unpack_from('<I',data)[0];base=4+4*count;names=[]
+                for offset in struct.unpack_from('<'+'I'*count,data,4):
+                    at=base+offset;length=data[at];names.append(data[at+1:at+1+length].decode('ascii'))
+                self.assertNotIn('UsedA',names,(name,resource.name))
+                self.assertIn('AwayA' if resource.name.endswith('_AWAY') else 'RestingA',names)
+        # Actual no-UsedA arm clears the holder with the source, then gates foley on speed.
+        body=exe.get_data(0xa88f0,0x9c)
+        self.assertEqual(hashlib.sha256(body).hexdigest(), 'b2c5460660b3233a9de6a9b6e88abf1df9f159b66aa65837c98a914aaf5962db')
+        asm={i.address:(i.mnemonic,i.op_str)for i in self.md.disasm(body,0x4a88f0)}
+        for address,expected in [(0x4a8956,('mov','eax, dword ptr [esp + 8]')),(0x4a895c,('push','eax')),(0x4a895d,('push','0')),(0x4a8961,('call','dword ptr [edx + 0x220]')),(0x4a8967,('fld','qword ptr [esi + 0x3bd0]')),(0x4a8982,('call','dword ptr [edx + 0x2a8]'))]:self.assertEqual(asm[address],expected)
+        self.assertEqual(struct.unpack('<d',exe.get_data(0x1b5490,8))[0],30.0)
+
     def test_box_and_decoration_embedded_hosts_have_no_area_base(self):
         for meta,pe in self.modules:
             base=pe.OPTIONAL_HEADER.ImageBase

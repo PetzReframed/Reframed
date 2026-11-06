@@ -1,3 +1,5 @@
+import {withTreeRestore,legacyOrdinalFor,encodeLegacyClaims} from '../web/native-tree-host-payload.js';
+import {claimsKey} from '../web/native-tree-host-options.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -128,6 +130,10 @@ const int=n=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,n,true
 function optionsFixture(options=new Map()){
  const f=attachmentFixture(),trace=[],freed=new Set(),free=f.world.freeNativePetConstruction,shell={flag2c:1,flag2d:1,field30:1};Object.assign(f.world,createNativeApplicationSplashCrt().hostServices,{getShlGlobals:()=>shell,getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}}),global6658d0:{}});
  f.s.field39a8=0;f.s.flag366a=1;
+ f.world.global6658d0=f.allocate(0x3000);f.heap.bytes(f.world.global6658d0).fill(0);f.heap.bytes(f.world.global6658d0,0x2000,2).set([120,0]);
+ f.world.regOpenKeyExA=(_a,_b,_c,_d,out)=>{out.field0=1;return 0;};f.world.regCloseKey=()=>0;
+ f.world.regQueryValueExA=(_h,key,_reserved,type,out,size)=>{const value=options.get(key);if(!value)return 2;if(type)type[0]=3;size[0]=value.length;if(out)out.set(value);return 0;};
+
  const name=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
  f.world.readNativeXmasTreeOption=(_o,key,out,n,type,defaultFlag)=>{assert.equal(type,3);assert.equal(defaultFlag,0);const k=name(key);trace.push(['read',k,n]);const b=options.get(k);if(!b)return false;out.set(b.subarray(0,n));return true;};
  f.world.writeNativeXmasTreeOption=(_o,key,value,n,type)=>{assert.equal(type,3);const k=name(key);trace.push(['write',k,n]);options.set(k,value.slice(0,n));};
@@ -136,17 +142,19 @@ function optionsFixture(options=new Map()){
  const tables={root:{},host:{},member:{},head:{}};
  return{...f,shell,options,trace,freed,tables,dispatch:(a,t,slot,...args)=>slot===0x178?f.s.flag366a:f.dispatch(a,t,slot,...args)};
 }
-test('decorated Case Tree saves exact native records and reloads them with sequential counters',()=>{
- const f=optionsFixture();f.s.flag3c75=1;f.heap.bytes(f.actor,0x3c76,5).set([110,117,108,108,0]);f.row(0).field4=5;f.row(0).field8=27;const expectedRows=f.heap.bytes(f.s.field3c68).slice(),expectedState=f.heap.bytes(f.actor,0x3c75,257).slice();let base=0;
- createNativeXmasTree(f.world,f.dispatch).destroy(f.actor,f.tables,(_a,inline)=>{assert.equal(inline,true);assert.equal(f.heap.stackDiagnostics().bytes,0x520);base++;});assert.equal(base,1);assert.deepEqual(f.options.get("Tree 0's OrnamentInfoKey"),expectedRows);assert.deepEqual(f.options.get("Tree 0's TreeInfoKey"),expectedState);assert.deepEqual(f.options.get('Tree IDCurrent Key'),int(0));assert.deepEqual(f.options.get('Tree IDTotal Key'),int(1));f.close();
- const g=optionsFixture(f.options);const previous=g.s.field3c68;g.world.freeNativePetConstruction(previous);g.s.field3c68=null;g.s.field3c6c=0;g.s.field3c70=0;const api=createNativeXmasTree(g.world,g.dispatch);api.loadState(g.actor);g.owned.push(g.s.field3c68);
- assert.equal(g.s.field3c6c,1);assert.equal(g.s.flag3c75,1);assert.deepEqual(g.heap.bytes(g.s.field3c68),expectedRows);assert.deepEqual(g.heap.bytes(g.actor,0x3c75,257),expectedState);assert.equal(g.calls.length,0);assert.deepEqual(g.options.get('Tree IDCurrent Key'),int(1));assert.deepEqual(g.options.get('Tree IDTotal Key'),int(-1));g.close();
+test('Close leaves immutable legacy records intact and explicit legacy Host restore consumes them',()=>{
+ const f=optionsFixture();f.s.flag3c75=1;f.heap.bytes(f.actor,0x3c76,5).set([110,117,108,108,0]);f.row(0).field4=5;f.row(0).field8=27;const expectedRows=f.heap.bytes(f.s.field3c68).slice(),expectedState=f.heap.bytes(f.actor,0x3c75,257).slice();
+ for(const[k,b]of [["Tree 0's OrnamentListSizeKey",int(1)],["Tree 0's OrnamentInfoKey",expectedRows],["Tree 0's TreeInfoKey",expectedState],['Tree IDCurrent Key',int(0)],['Tree IDTotal Key',int(1)]])f.options.set(k,b);
+ const before=new Map([...f.options].map(([k,v])=>[k,v.slice()]));let base=0;createNativeXmasTree(f.world,f.dispatch).destroy(f.actor,f.tables,(_a,inline)=>{assert.equal(inline,true);base++;});assert.equal(base,1);assert.deepEqual(f.options,before);assert.equal(f.trace.length,0);f.close();
+ const g=optionsFixture(f.options);const previous=g.s.field3c68;g.world.freeNativePetConstruction(previous);g.s.field3c68=null;g.s.field3c6c=0;g.s.field3c70=0;
+ withTreeRestore(g.actor,null,()=>createNativeXmasTree(g.world,g.dispatch).loadState(g.actor));g.owned.push(g.s.field3c68);
+ assert.equal(g.s.field3c6c,1);assert.equal(g.s.flag3c75,1);assert.deepEqual(g.heap.bytes(g.s.field3c68),expectedRows);assert.deepEqual(g.heap.bytes(g.actor,0x3c75,257),expectedState);assert.equal(g.calls.length,0);assert.equal(legacyOrdinalFor(g.actor),0);assert.deepEqual(g.options.get('Tree IDCurrent Key'),int(1));assert.deepEqual(g.options.get('Tree IDTotal Key'),int(-1));g.close();
 });
 test('missing or empty saved Tree list does not consume the sequential counter',()=>{
- for(const count of[null,0]){const f=optionsFixture();f.options.set('Tree IDCurrent Key',int(3));f.options.set('Tree IDTotal Key',int(4));if(count!==null)f.options.set("Tree 3's OrnamentListSizeKey",int(count));createNativeXmasTree(f.world,f.dispatch).loadState(f.actor);assert.deepEqual(f.options.get('Tree IDCurrent Key'),int(3));assert.deepEqual(f.options.get('Tree IDTotal Key'),int(4));assert.ok(!f.trace.some(c=>c[0]==='write'));assert.equal(f.s.field3c6c,count===null?1:0);f.close();}
+ for(const count of[null,0]){const f=optionsFixture();f.options.set('Tree IDCurrent Key',int(3));f.options.set('Tree IDTotal Key',int(4));if(count!==null)f.options.set("Tree 3's OrnamentListSizeKey",int(count));withTreeRestore(f.actor,null,()=>createNativeXmasTree(f.world,f.dispatch).loadState(f.actor));assert.deepEqual(f.options.get('Tree IDCurrent Key'),int(3));assert.deepEqual(f.options.get('Tree IDTotal Key'),int(4));assert.ok(!f.trace.some(c=>c[0]==='write'));assert.equal(f.s.field3c6c,count===null?1:0);f.close();}
 });
-test('Tree native option failure unwinds temporary and member vectors before non-inline Toy base',()=>{
- const f=optionsFixture(),error=Object.assign(Error('write'),{nativeCode:7}),member=f.s.field3c68;let bases=0;f.world.writeNativeXmasTreeOption=()=>{throw error;};assert.throws(()=>createNativeXmasTree(f.world,f.dispatch).destroy(f.actor,f.tables,(_a,inline)=>{assert.equal(inline,false);assert.equal(f.s.field3c68,null);assert.equal(f.heap.stackDiagnostics().bytes,0x520);bases++;}),e=>e===error);assert.equal(bases,1);assert.ok(f.freed.has(member));assert.equal(f.freed.size,2);f.close();
+test('Tree native child-retirement failure unwinds temporary and member vectors before non-inline Toy base',()=>{
+ const f=optionsFixture(),error=Object.assign(Error('write'),{nativeCode:7}),member=f.s.field3c68;let bases=0;f.shell.flag2d=0;const dispatch=(a,t,slot,...args)=>{if(slot===0x6c)throw error;return f.dispatch(a,t,slot,...args);};assert.throws(()=>createNativeXmasTree(f.world,dispatch).destroy(f.actor,f.tables,(_a,inline)=>{assert.equal(inline,false);assert.equal(f.s.field3c68,null);assert.equal(f.heap.stackDiagnostics().bytes,0x520);bases++;}),e=>e===error);assert.equal(bases,1);assert.ok(f.freed.has(member));assert.equal(f.freed.size,2);f.close();
 });
 test('Tree normal vector frees share a captured callback; non-saving retirement keeps old option records',()=>{
  const f=optionsFixture(),free=f.world.freeNativePetConstruction;let calls=0;f.shell.flag2d=0;f.options.set("Tree 8's TreeInfoKey",new Uint8Array([99]));f.world.freeNativePetConstruction=p=>{calls++;free(p);f.world.freeNativePetConstruction=()=>{throw Error('replacement free');};};
@@ -162,4 +170,14 @@ test('Tree clone predicate reads native automatic operator and threshold after a
   const dispatch=(a,t,slot,...args)=>{if(slot===0x68)return 0;if(slot===0x18c)return 42;return f.dispatch(a,t,slot,...args);};f.world.invokeNativeAdjectivePredicateActorVirtual=dispatch;createNativeXmasTree(f.world,dispatch).removeClones(f.actor,0);
   assert.equal(mutated,1);assert.equal(f.calls.filter(c=>c.slot===0x6c).length,0,'late native scalar change excludes the otherwise matching duplicate');assert.equal(f.heap.stackDiagnostics().frames,0);f.close();
  }
+});
+
+test('fresh Trees ignore legacy state; explicit empty payload is authoritative without cursor consumption',()=>{
+ const f=optionsFixture();f.options.set('Tree IDCurrent Key',int(7));const api=createNativeXmasTree(f.world,f.dispatch);api.loadState(f.actor);assert.equal(f.trace.length,0);assert.equal(f.s.field3c6c,1);
+ const state=new Uint8Array(257);state[0]=1;state[1]=88;withTreeRestore(f.actor,{count:0,state,rows:new Uint8Array()},()=>api.loadState(f.actor));assert.equal(f.s.field3c6c,0);assert.deepEqual(f.heap.bytes(f.actor,0x3c75,257),state);assert.equal(f.trace.length,0);assert.equal(legacyOrdinalFor(f.actor),null);assert.deepEqual(f.options.get('Tree IDCurrent Key'),int(7));f.close();
+});
+test('keyed Tree restore does not consume ordinal; subsequent legacy Host skips published claims',()=>{
+ const f=optionsFixture(),state=new Uint8Array(257);state[0]=1;const rows=f.heap.bytes(f.s.field3c68).slice();const claims=encodeLegacyClaims(new Set([0,1]));f.options.set(claimsKey,claims);f.options.set(claimsKey+' Size',int(claims.length));f.options.set('Tree IDCurrent Key',int(0));f.options.set('Tree IDTotal Key',int(3));f.options.set("Tree 2's OrnamentListSizeKey",int(1));f.options.set("Tree 2's TreeInfoKey",state);f.options.set("Tree 2's OrnamentInfoKey",rows);
+ const api=createNativeXmasTree(f.world,f.dispatch);withTreeRestore(f.actor,{count:1,state,rows},()=>api.loadState(f.actor));assert.equal(f.trace.length,0);assert.deepEqual(f.options.get('Tree IDCurrent Key'),int(0));assert.equal(legacyOrdinalFor(f.actor),null);
+ withTreeRestore(f.actor,null,()=>api.loadState(f.actor));assert.equal(legacyOrdinalFor(f.actor),2);assert.deepEqual(f.options.get('Tree IDCurrent Key'),int(3));assert.deepEqual(f.options.get('Tree IDTotal Key'),int(-1));assert.ok(!f.trace.some(c=>/Tree [01]'s/.test(c[1])));assert.deepEqual(f.options.get(claimsKey),claims);f.close();
 });

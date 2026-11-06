@@ -1,3 +1,5 @@
+import {snapshotTree,encodeTreeHostPayload,decodeLegacyClaims,encodeLegacyClaims,claimsForPublishedTrees} from './native-tree-host-payload.js';
+import {readBlob,writeBlob,removeBlob,treeHostKey,claimsKey,verifyTreeHostRows} from './native-tree-host-options.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeCaseGeometry,NATIVE_CASE_TOY_PREDICATE} from './native-case-geometry.js';
@@ -88,7 +90,7 @@ export function createNativeHostObjectSaving(world){
   const raw=heap.registerStackStorage(call('getNativeHostSaveStackBytes',0x3e0)),v=createNativeHeapRecordViews(heap,raw);
   for(const at of [0,12,28,32,36])v.pointers.add(at);
   const selected=v.record(0,12),saved=v.record(12,12),predicate=v.record(28,16),scratch=raw.subarray(0x12c,0x3e0);
-  let stage=-1;
+  let stage=-1;const treeEntries=[];
   const retire=vector=>{const p=vector.field0;if(!nil(p)){free(p);vector.field0=null;}};
   function name(suffix){return `Host ${text(host.field9)}'s ${suffix}`;}
   try{
@@ -104,6 +106,7 @@ export function createNativeHostObjectSaving(world){
        const actor=heap.readPointer(selected.field0,i*4);if(selection)selection.push(actor);
        if(allowed()&&(invoke(actor,0x178)&255)&&!(actor.execution.field39a8&0x200)){
         snapshot(scratch,heap.readPointer(selected.field0,i*4));copyRow(append(saved,heap),scratch);
+        if(nativeFamilyRoomToyKind(actor.execution.field0)==='xmastree')treeEntries.push({index:saved.field4-1,actor,...snapshotTree(actor)});
        }
       }
       if(saved.field4>0){
@@ -114,6 +117,18 @@ export function createNativeHostObjectSaving(world){
      }
     }
     if(saved.field4===0){remove(name('ListSize'));remove(name('AlpoInfo'));}
+    // Tree decorations belong to the exact saved Host row, including an empty
+    // decoration list. Publish alongside native rows in the caller's journal.
+    // Readback precedes migration claims because native option writes can fail.
+    const hostName=text(host.field9),key=treeHostKey(hostName);
+    if(treeEntries.length||readBlob(world,key)!==null){
+     const rows=saved.field4?heap.bytes(saved.field0,0,saved.field4*0x2b4):new Uint8Array(0);
+     verifyTreeHostRows(world,hostName,rows);
+     if(treeEntries.length){
+      const payload=encodeTreeHostPayload(rows,treeEntries),old=decodeLegacyClaims(readBlob(world,claimsKey)),claims=claimsForPublishedTrees(old,treeEntries.map(entry=>entry.actor));
+      writeBlob(world,key,payload);if(claims.size!==old.size)writeBlob(world,claimsKey,encodeLegacyClaims(claims));
+     }else removeBlob(world,key);
+    }
    }
    stage=0;retire(saved);stage=-1;retire(selected);heap.releaseStackStorage(raw);
   }catch(error){

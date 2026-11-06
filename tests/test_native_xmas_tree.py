@@ -81,6 +81,25 @@ class XmasTreeSource(unittest.TestCase):
         self.assertIn(b'.?AVAlpoSprite@@',names)
         self.assertNotIn(b'.?AVArea@@',names)
 
+    def test_ordinary_retirement_skips_decoration_writes_but_retires_children(self):
+        # Both the shutdown flag and a positive decoration count gate all five
+        # option writes; Cabinet retirement follows the ordinary child path.
+        self.assertEqual(self.asm(0x13d1, 0x15), [
+            'call ebp', 'cmp byte ptr [eax + 0x2d], bl',
+            'je 0x10001485', 'cmp dword ptr [esp + 0x14], ebx',
+            'jle 0x10001485',
+        ])
+        writer = self.asm(0x13e6, 0x9f)
+        self.assertEqual(writer.count('call edi'), 5)
+        self.assertEqual(self.imports[0x10004370], 0x477ab0)
+        ordinary = self.asm(0x1485, 0x2a)
+        self.assertEqual(ordinary[:3], [
+            'call ebp', 'cmp byte ptr [eax + 0x2d], bl', 'jne 0x100014bd',
+        ])
+        self.assertEqual(ordinary[-3:], [
+            'mov eax, dword ptr [ecx]', 'push 1', 'call dword ptr [eax + 0x6c]',
+        ])
+
     def test_serialized_state_is_257_bytes_and_rows_are_24_bytes(self):
         save = self.asm(0x1250, 810)
         load = self.asm(0x15a0, 763)

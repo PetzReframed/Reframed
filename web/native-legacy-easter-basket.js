@@ -1,5 +1,6 @@
 import {NATIVE_LEGACY_EASTER} from './native-legacy-easter-tables.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativeHeapRecordViews,nativeActorRecordViews} from './native-actor-storage.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
 import {createNativeHostInitialization} from './native-host-initialization.js';
@@ -25,6 +26,13 @@ export function createNativeLegacyEasterBasket(world,dispatch){
  function withConstructionFrame(raw,body){return frame(raw,8,(heap,stack,views)=>{views.record(0,4).field0=0;heap.writePointer(stack,4,raw);return body(()=>{views.record(0,4).field0=1;});});}
  function tail(actor){const s=actor.execution,views=nativeActorRecordViews(nativeRuntimeMemoryFor(actor),actor);for(const o of[0x3c68,0x3c6c,0x3c70,0x3c74])views.pointers.delete(o);for(const k of['flag365c','flag365d','flag365e','flag3660'])s[k]=1;for(const k of['field0','field4','field8','fieldc'])inner(actor)[k]=0;return actor;}
  function properties(actor,first,module=actor.execution.field0.module){const d=NATIVE_LEGACY_EASTER.basket;if(module?.container!==d.container||module.sha256!==d.sha256)fail('verified original module');if(!(Number(first)&255))return;for(const[i,n]of[[2,87],[6,0],[7,8],[8,100]])v(actor,0x190,i,n);const rand=world.nextRandom;if(typeof rand!=='function')fail('rand');for(const[i,base,mod]of[[9,60,11],[10,60,5],[19,30,11],[23,15,11],[24,20,11],[26,10,11]]){const table=actor.execution.field0,n=rand.call(world);if(!Number.isInteger(n)||n<0||n>32767)fail('MSVCRT rand');invoke(actor,table,0x190,i,base+((n>>2)%mod));}}
+ // Saved rows keep bounds but no animation frame. Interpret restored bounds
+ // against the resting artwork before the queued refill frames advance.
+ function restoreRestingFrame(actor){
+  const film=actor.execution.field3c24,index=createNativeFilmstripFrames(world).find(film,'RestingA');
+  if(index<0)fail('RestingA frame for restored Basket');
+  film.field112=index;
+ }
  function hold(_actor,out){out.field0=300;out.field4=300;return out;}
  function newEgg(actor,host=actor.execution.field3430){const heap=nativeRuntimeMemoryFor(actor),value=use('loadNativeEasterEgg',(t,p,s)=>createNativeDownloadLoading(world,heap).load(t,p,s),2,'\\Resource\\Toyz\\Easter Egg.toy',0);let egg;
   if(nil(value))egg=null;else if(world.castNativeHostToyDownload!==undefined)egg=call('castNativeHostToyDownload',value,'XDownload','ToySprite');else egg=nativeFamilyRoomToyKind(value?.execution?.field0)?value:null;
@@ -43,5 +51,5 @@ export function createNativeLegacyEasterBasket(world,dispatch){
   if(list.field4!==0){const child=heap.readPointer(list.field0,(list.field4-1)*4);v(child,0x22c,inner(actor));}stage=-1;if(!nil(list.field0))call('freeNativePetConstruction',list.field0);
  }catch(e){if(Number.isInteger(e?.nativeCode)){if(stage===1)head.destroy(p);if(stage>=0&&!nil(list.field0)){call('freeNativePetConstruction',list.field0);list.field0=null;}}throw e;}});}
  function destroy(actor,base){return frame(actor,4,(heap,raw)=>{heap.writePointer(raw,0,actor);return base(actor,true);});}
- return{withConstructionFrame,tail,properties,hold,newEgg,hostStuff,accepts,moveInside,count,removed,fixRects,destroy};
+ return{withConstructionFrame,tail,properties,restoreRestingFrame,hold,newEgg,hostStuff,accepts,moveInside,count,removed,fixRects,destroy};
 }

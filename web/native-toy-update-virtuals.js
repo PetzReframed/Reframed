@@ -124,6 +124,7 @@ export function createNativeToyUpdateVirtuals(world){
   if((xmasKind==='xmasornament'||xmasKind==='xmaslight')&&NATIVE_XMAS_DECORATION_SLOTS.includes(slot))return createNativeXmasDecoration(world,virtual).invoke(actor,table,slot,...args);
   if(['xmastree','xmasbox','xmasornament','xmaslight'].includes(xmasKind)){
    const s=actor.execution;
+   if(slot===0x274)return createNativeToyUse(world,virtual).use(actor,...args); //All five Christmas roots inherit Toy SetUsed 4a88f0, including pet bump reactions.
    if([0x3c,0x40].includes(slot))return createNativeLightFrameHost(world).invoke(actor,table,slot,...args);
    if([0x190,0x2d8,0x2e0,0x2e4,0x2e8,0x1ac].includes(slot))return createNativeAdoptionStarterToyInitialization(world).invoke(actor,table,slot,...args);
    if(slot===0x6c)return createNativeActorRemoval(world).invoke(actor,table,slot,...args);
