@@ -285,6 +285,9 @@ export function createNativePetState10(world){
    let heading=v(a,0x37c,{field0:sword(shell(),0x300),field4:sword(shell(),0x304)},{field0:sword(shell(),0x2f8),field4:sword(shell(),0x2fc)});if(heading===0x7fff)heading=0;
    if(above>Math.trunc(height/2)||onShelf||((heading>0x50||heading<-0x50)&&speed>0x32)){s.field4b30=0x84;v(a,0x8b8,0x84);}
    const nearBottom=((sword(shell(),0x2b8)-v(a,0x318,{},a).field4)|0)<(s.field3e08<<2);
+   // The original screen-bottom heuristic can classify visible floor as air
+   // in a tall viewport. Keep long feet-first landings above the scene floor.
+   const nearGround=nearBottom||above<=0;
    let cling=false;
    if(s.field4b30!==0x84&&v(a,0x18c,1)===0&&sword(shell(),0x30)!==0&&Math.abs(speed)>30){
     if(wall)cling=true;
@@ -303,7 +306,7 @@ export function createNativePetState10(world){
     if(sword(shell(),0x30)===0)v(a,0x8b8,0x257);
     else{
      let feet=false;
-     if(!nearBottom&&!low(v(a,0x47c))){
+     if(!nearGround&&!low(v(a,0x47c))){
       if(v(a,0x414,a,5)===0)feet=true;
       else if(v(a,0x72c,a,1)>0x62&&roll()<10)feet=true;
       else if(v(a,0x72c,a,2)>0x4b){const chance=v(a,0x40c,2,0,10);if(roll()<chance)feet=true;}

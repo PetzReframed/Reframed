@@ -25,7 +25,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
  }
  function attachMenu(handle,container,hwnd,{nativeMenuLoop=false}={}){
   const doc=container.ownerDocument,bindings=[],panels=new Set();resources.menuItems(handle);owners.set(hwnd,handle);
-  container.setAttribute('role','menubar');Object.assign(container.style,{display:'flex',height:'22px',background:'ButtonFace',color:'ButtonText',font:'12px Tahoma, sans-serif',position:'relative'});
+  container.setAttribute('role','menubar');Object.assign(container.style,{display:'flex',height:'22px',background:'ButtonFace',color:'ButtonText',font:'12px Tahoma, sans-serif',position:container.style.position||'relative'});
   let inMenuLoop=false,disposed=false;
   function close(complete=true){const exiting=complete&&inMenuLoop;if(exiting)inMenuLoop=false;for(const p of panels)p.remove();panels.clear();if(exiting)send(hwnd,0x212,0,0);}
   const outside=event=>{if(!disposed&&panels.size&&![...panels,...bindings].some(node=>node.contains(event.target)))close();},blur=()=>{if(!disposed&&panels.size)close();};

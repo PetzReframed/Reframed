@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
 import { createNativeActorStorage } from '../web/native-actor-storage.js';
 import { createNativePetUserTugging } from '../web/native-pet-user-tugging.js';
+import {createNativePetManagers} from '../web/native-pet-managers.js';
 import { constructNativeSpriteReference } from '../web/native-reference-link.js';
 function fixture() {
   const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
@@ -97,4 +98,33 @@ for(const fail of [false,true])test('tug completion propagates pending owner620 
 for(const kind of ['tug','bone'])test(`carried ${kind} starter toy classification reaches the live mouse-button return without a virtual stub`,()=>{
  const f=fixture(),world={...f.heap.hostServices,nextRandom:()=>0,nextUnixTime:()=>1,getNativeNullSprite:()=>null},toy=createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),kind);
  f.s.field32fc=toy;let reads=0;f.world.getScriptCallbackGlobals=()=>{reads++;return{flag2da:0};};f.ops.handleUserTugging(f.actor);assert.equal(reads,1);assert.equal(f.s.flag496c,0);
+});
+
+
+test('active user tugging queries the real GoalManager without an injected goal callback',()=>{
+ for(const priority of [99,100,101]){
+  const f=fixture();Object.assign(f.world,f.heap.hostServices,{nextUnixTime:()=>100,global66acf8:null});
+  const manager=f.world.allocateNativePetConstruction(0x174),managers=createNativePetManagers(f.actor,f.world);
+  managers.constructGoalManager(manager);managers.initGoalManager(manager);f.s.field3d50=manager;f.s.flag496c=1;
+  manager.field14[9].field4=105;manager.field14[9].field38=priority;
+  let ended=0;f.world.invokeNativePetUserTuggingVirtual=(actor,table,slot,value)=>{assert.equal(actor,f.actor);assert.equal(table,f.s.field0);assert.equal(slot,0x620);assert.equal(value,0);ended++;};
+  f.ops.handleUserTugging(f.actor);assert.equal(ended,priority>=100?1:0,'only an urgent native goal ends user tugging');
+  assert.equal(manager.field14[9].field38,priority);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+
+
+test('active tugging completes through real EndFloorPlay without optional dispatch callbacks',()=>{
+ for(const priority of [99,100,101]){
+  const f=fixture();Object.assign(f.world,f.heap.hostServices,{nextUnixTime:()=>100});
+  const manager=f.world.allocateNativePetConstruction(0x174),managers=createNativePetManagers(f.actor,f.world);
+  managers.constructGoalManager(manager);managers.initGoalManager(manager);
+  f.s.field3d50=manager;f.s.flag496c=1;f.s.field3cb4=59;
+  manager.field14[9].field4=105;manager.field14[9].field38=priority;
+  f.ops.handleUserTugging(f.actor);
+  assert.equal(f.s.flag496c,priority>=100?0:1);
+  assert.equal(f.s.field3cb4,priority>=100?-1:59);
+  assert.equal(manager.field14[9].field38,priority);
+  assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
 });

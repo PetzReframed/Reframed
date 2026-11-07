@@ -49,7 +49,7 @@ test('Back up and Restore follow toolbar.back_up, toolbar.restore and toolbar; b
 test('the loading indicator shows with the loading text, hides on failure and follows toolbar.loading_indicator',async()=>{
  const mount=(config,resume)=>{const {doc,root}=dom({AudioContext:class{resume(){return resume();}}}),session=mountNativeApplicationPage(root,{uiConfiguration:config}),find=e=>e.role==='status'&&e['aria-live']?e:(e.children??[]).map(find).find(Boolean),progress=find(root.children[0].children[0]),[ring,label]=progress.children;return{session,progress,ring,label,seen:()=>!progress.hidden&&!ring.hidden};};
  const loading=mount({},()=>new Promise(()=>{}));assert.equal(loading.ring.className,'petz-loading-indicator');assert.equal(loading.ring['aria-hidden'],'true');assert.equal(loading.ring.dataset.uiControl,'toolbar.loading_indicator');assert.equal(loading.seen(),false,'nothing loads before Run');
- void loading.session.start();assert.equal(loading.seen(),true);assert.equal(loading.label.textContent,'Loading game files…');assert.equal(loading.session.snapshot().loading,'Loading game files…');
+ void loading.session.start();assert.equal(loading.seen(),true);assert.equal(loading.label.textContent,'Loading game engine and files…');assert.equal(loading.session.snapshot().loading,'Loading game engine and files…');
  const failing=mount({},()=>Promise.reject(Error('audio blocked')));await failing.session.start();assert.equal(failing.session.snapshot().phase,'failed');assert.equal(failing.seen(),false);assert.equal(failing.session.snapshot().loading,null);
  for(const hidden of [['toolbar.loading_indicator'],['toolbar']]){const h=mount({hidden},()=>new Promise(()=>{}));void h.session.start();assert.equal(h.ring.hidden,true,String(hidden));assert.equal(h.progress.hidden,hidden[0]==='toolbar'?true:false,'the text stays unless Run itself is hidden');}
  const disabled=mount({disabled:['toolbar.loading_indicator']},()=>new Promise(()=>{}));void disabled.session.start();assert.equal(disabled.seen(),true,'disabling has no effect on a display-only control');
@@ -107,7 +107,7 @@ test('PETZ_SKIP_PREGAME unset leaves the page waiting for Run',()=>{
 test('PETZ_SKIP_PREGAME launches on mount and resumes audio on the first input instead of awaiting activation',async()=>{
  const {audio,view}=audioView(),{root}=dom(view),session=mountNativeApplicationPage(root,{uiConfiguration:{skipPregame:true}});
  assert.equal(session.snapshot().phase,'loading');assert.equal(audio.contexts.length,1);assert.equal(audio.contexts[0].resumed,0);
- const run=buttons(root).find(x=>x.textContent==='Run');assert.equal(run.disabled,true);assert.equal(run.hidden,true);assert.equal(session.snapshot().loading,'Loading game files…');
+ const run=buttons(root).find(x=>x.textContent==='Run');assert.equal(run.disabled,true);assert.equal(run.hidden,true);assert.equal(session.snapshot().loading,'Loading game engine and files…');
  const resume=audio.listeners.filter(x=>x.type!=='blur'&&x.type!=='focus'); //blur/focus: Sound Options' background mute
  assert.deepEqual(resume.map(x=>[x.type,x.options]),[['pointerdown',{once:true,capture:true}],['keydown',{once:true,capture:true}]]);
  resume[0].fn();resume[1].fn();assert.equal(audio.contexts[0].resumed,1);
@@ -146,4 +146,12 @@ test('a second pet import waits for the running one, then runs',async()=>{
  const first=session.importPet({name:'a.pet'}).then(r=>order.push(['a',r])),second=session.importPet({name:'b.pet'}).then(r=>order.push(['b',r]));
  await Promise.all([first,second]);assert.deepEqual(order,[['a',false],['b',false]]);
  assert.equal(await session.importPet({name:'c.pet'}),false,'the queue is empty again');
+});
+
+test('configuration accepts independent optional boolean neglect protections and rejects invalid types',async()=>{
+ const load=(key,value)=>loadUiConfiguration(async()=>({ok:true,json:async()=>({hidden:[],disabled:[],[key]:value})}));
+ for(const key of ['preventOfflineNeglect','preventPutAwayNeglect']){
+  for(const value of[undefined,true,false])assert.equal((await load(key,value))[key],value);
+  for(const value of['true',null,1])await assert.rejects(load(key,value),/away neglect setting/);
+ }
 });

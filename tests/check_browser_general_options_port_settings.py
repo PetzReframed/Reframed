@@ -1,25 +1,9 @@
-"""Port settings in General Options, the FPS / TPS overlay and the Go To website rows, with real input.
-
-PETZ_SKIP_PREGAME starts the page in the Adoption Center. The game area is
-at the top of the page with Save pets, Close game, Back up and Restore below
-it, and at phone width the page itself does not scroll sideways (the game area
-scrolls inside its viewport). Options > General
-Options opens the original dialog 128 (procedure 40b0b0) with the port's
-browser settings panel attached below its frame: Presentation FPS and the
-FPS / TPS overlay and voice command feedback switches. The original window
-must be pixel-identical with the panel shown or hidden, Debug Options no longer
-has a Presentation FPS select, and Options has no port Frame Rate submenu. The
-server sets PETZ_FPS=40, which Presentation FPS shows until a choice is made.
-The overlay is absent while off; switched on it shows FPS and TPS numbers that
-update after the dialog closes (TPS near the 20 Hz update rate), persists in
-localStorage and disappears when switched off. The voice command feedback
-switch is on by default, and switched off it is stored as false. After a
-reload the panel shows the stored rate and both switches as left. Go To lists
-www.petz.com and Petz Publisher by default; a second server with
-PETZ_UI_HIDDEN=goto.www_petz_com,goto.petz_publisher leaves both rows and their
-orphaned separator out while the other rows keep their command IDs.
-The page runs in its default worker runtime; --runtime main pins the
-main-thread runtime instead."""
+"""Integrated General Options settings, live preview/rollback and persistence.
+Real input checks desktop/small layout, FPS/overlay/voice/neglect choices,
+Cancel/Escape/titlebar rollback, OK persistence across reload, rate telemetry,
+website menu visibility and strict shutdown. Each run owns fresh browser storage
+and free-port servers. --runtime main selects main; default selects worker.
+"""
 import argparse, json, re, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -27,12 +11,20 @@ from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.check_browser_native_options import start, menu, open_general, control, DIALOG
 from tests.check_browser_native_goto import press
-from tests.native_application_context import application_worker
+from tests.native_application_context import application_worker, native, wait_native
+from tests.check_browser_native_snow_decoration import close_observed
 
 ROOT = Path(__file__).parents[1]
 OUT = ROOT / 'local' / 'fps-settings'
 OVERLAY = '[data-rate-overlay]'
 FEEDBACK = 'Show voice command feedback'
+PUT_AWAY = 'Prevent neglect while put away'
+OFFLINE = 'Prevent neglect while game is closed'
+NEGLECT_STATE = 'R=>[R.owners.world.nativeNeglectPutAway,R.owners.world.nativeNeglectOffline]'
+
+def neglect_state(page, expected):
+    wait_native(page, '(R,C,G,want)=>JSON.stringify([R.owners.world.nativeNeglectPutAway,R.owners.world.nativeNeglectOffline])===JSON.stringify(want)', expected)
+
 OPTIONS_ROWS = "()=>[...document.querySelector('[role=menubar] [role=menu]').children].map(e=>e.tagName==='HR'?'-':e.textContent)"
 EXTENSION = DIALOG + ' [data-port-general-options]'
 POPUP = "()=>[...document.querySelector('[data-native-track-popup]').children].map(e=>e.tagName==='HR'?'-':e.dataset.commandId??e.dataset.nativeSubmenu)"
@@ -93,27 +85,14 @@ def run(browser, origin, hidden_origin, runtime):
 
         open_general(page)
         extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)
-        dialog = page.locator(DIALOG); box = dialog.bounding_box(); panel = extension.bounding_box()
-        out['dialog'] = box; out['panel'] = panel
-        assert abs(panel['y'] - (box['y'] + box['height'])) < 1 and abs(panel['width'] - box['width']) < 1, out
-        shot = OUT / f'general-options-{runtime}.png'
-        page.screenshot(path=str(shot), clip={'x': box['x'] - 4, 'y': box['y'] - 4, 'width': box['width'] + 8, 'height': box['height'] + panel['height'] + 8})
-        out['screenshot'] = str(shot)
-        clip = {k: box[k] for k in ('x', 'y', 'width', 'height')}
-        def stable():   # the dialog paints after it opens; wait until two shots agree
-            shot = page.screenshot(clip=clip)
-            for _ in range(20):
-                page.wait_for_timeout(250); again = page.screenshot(clip=clip)
-                if again == shot: return shot
-                shot = again
-            raise AssertionError('the dialog did not settle')
-        with_panel = stable()
-        page.evaluate("s=>{document.querySelector(s).style.display='none';}", EXTENSION)
-        without_panel = stable()
-        page.evaluate("s=>{document.querySelector(s).style.display='';}", EXTENSION)
-        assert with_panel == without_panel, 'the original dialog must be pixel-identical with the port panel'
-        out['originalPixelIdentical'] = True
-
+        dialog = page.locator(DIALOG)
+        from tests.check_browser_classic_panels import general_layout
+        out['generalLayout'] = general_layout(page, runtime)
+        page.screenshot(path=str(OUT / f'general-options-{runtime}.png'), full_page=True)
+        page.set_viewport_size({'width': 700, 'height': 600})
+        out['generalSmallLayout'] = general_layout(page, runtime)
+        page.screenshot(path=str(OUT / f'general-options-small-{runtime}.png'), full_page=True)
+        page.set_viewport_size({'width': 1200, 'height': 900})
         fps = extension.get_by_label('Presentation FPS', exact=True)
         out['fpsBefore'] = fps.input_value(); assert out['fpsBefore'] == '40', out   # PETZ_FPS until a choice is made
         assert page.evaluate("()=>localStorage.getItem('petz-port.frame-rate')") is None
@@ -127,7 +106,49 @@ def run(browser, origin, hidden_origin, runtime):
         assert feedback.is_checked() and page.evaluate("()=>localStorage.getItem('petz-port.voice-feedback')") is None   # on by default
         feedback.uncheck(); poll("()=>localStorage.getItem('petz-port.voice-feedback')==='false'")
         poll("s=>document.querySelector(s)!==null", OVERLAY)
-        control(page, 2).click()   # Cancel: the original options stay; the browser settings applied at once
+        weather = extension.get_by_label('Fast weather', exact=True)
+        pigs = extension.get_by_label('Adoptable pigs and bunnies (on reload)', exact=True)
+        assert weather.is_checked() and not pigs.is_checked()
+        weather.uncheck(); pigs.check()
+        assert not extension.get_by_label(PUT_AWAY, exact=True).is_checked()
+        assert not extension.get_by_label(OFFLINE, exact=True).is_checked()
+        neglect_state(page, [False, False])
+        extension.get_by_label(PUT_AWAY, exact=True).check()
+        neglect_state(page, [True, False])
+        extension.get_by_label(OFFLINE, exact=True).check()
+        neglect_state(page, [True, True])
+        control(page, 2).click()
+        dialog.wait_for(state='detached', timeout=60000)
+        open_general(page)
+        extension = page.locator(EXTENSION)
+        poll("s=>document.querySelector(s+' select')!==null", EXTENSION)
+        assert extension.get_by_label('Presentation FPS', exact=True).input_value() == '40'
+        assert not extension.get_by_label('Show FPS / TPS overlay', exact=True).is_checked()
+        assert extension.get_by_label(FEEDBACK, exact=True).is_checked()
+        assert not extension.get_by_label(PUT_AWAY, exact=True).is_checked()
+        assert not extension.get_by_label(OFFLINE, exact=True).is_checked()
+        neglect_state(page, [False, False])
+        assert extension.get_by_label('Fast weather', exact=True).is_checked()
+        assert not extension.get_by_label('Adoptable pigs and bunnies (on reload)', exact=True).is_checked()
+        # Escape and titlebar X also restore a live preview.
+        for dismissal, label, expected in [('escape', PUT_AWAY, [True, False]), ('caption', OFFLINE, [False, True])]:
+            extension.get_by_label(label, exact=True).check()
+            neglect_state(page, expected)
+            if dismissal == 'escape': page.keyboard.press('Escape')
+            else: dialog.get_by_label('Close', exact=True).click()
+            dialog.wait_for(state='detached', timeout=60000)
+            open_general(page)
+            extension = page.locator(EXTENSION)
+            assert not extension.get_by_label(PUT_AWAY, exact=True).is_checked()
+            assert not extension.get_by_label(OFFLINE, exact=True).is_checked()
+            neglect_state(page, [False, False])
+        extension.get_by_label('Presentation FPS', exact=True).select_option('60')
+        extension.get_by_label('Show FPS / TPS overlay', exact=True).check()
+        extension.get_by_label(FEEDBACK, exact=True).uncheck()
+        extension.get_by_label(PUT_AWAY, exact=True).check()
+        extension.get_by_label(OFFLINE, exact=True).check()
+        neglect_state(page, [True, True])
+        control(page, 1).click()
         dialog.wait_for(state='detached', timeout=60000)
         assert page.evaluate("()=>localStorage.getItem('petz-port.frame-rate')") == '60'
         # The overlay's TPS must follow the native update counter: compare it with the
@@ -146,6 +167,7 @@ def run(browser, origin, hidden_origin, runtime):
         shot = OUT / f'overlay-{runtime}.png'; page.screenshot(path=str(shot)); out['overlayScreenshot'] = str(shot)
 
         assert not errors, errors
+        close_observed(page, poll, lambda value: out.setdefault('closed', []).append(value))
         page.close()
 
         # A reload keeps all three browser settings.
@@ -155,14 +177,23 @@ def run(browser, origin, hidden_origin, runtime):
         assert extension.get_by_label('Presentation FPS', exact=True).input_value() == '60'
         overlay_box = extension.get_by_label('Show FPS / TPS overlay', exact=True); assert overlay_box.is_checked()
         feedback = extension.get_by_label(FEEDBACK, exact=True); assert not feedback.is_checked()
-        out['reloaded'] = {'fps': '60', 'overlay': True, 'voiceFeedback': False}
+        assert extension.get_by_label(PUT_AWAY, exact=True).is_checked()
+        assert extension.get_by_label(OFFLINE, exact=True).is_checked()
+        neglect_state(page, [True, True])
+        assert page.evaluate("()=>['petz-port.neglect-put-away','petz-port.neglect-offline'].map(k=>localStorage.getItem(k))") == ['true','true']
+        extension.get_by_label(PUT_AWAY, exact=True).uncheck()
+        neglect_state(page, [False, True])
+        out['reloaded'] = {'fps': '60', 'overlay': True, 'voiceFeedback': False, 'neglectPutAway': True, 'neglectOffline': True}
         overlay_box.uncheck(); poll("s=>document.querySelector(s)===null", OVERLAY)
         feedback.check(); poll("()=>localStorage.getItem('petz-port.voice-feedback')==='true'")
         extension.get_by_label('Presentation FPS', exact=True).select_option(out['fpsBefore'])
         control(page, 1).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
         assert page.evaluate("()=>localStorage.getItem('petz-port.fps-overlay')") == 'false' and page.locator(OVERLAY).count() == 0
         assert page.evaluate("()=>localStorage.getItem('petz-port.frame-rate')") == out['fpsBefore']
+        assert page.evaluate("()=>['petz-port.neglect-put-away','petz-port.neglect-offline'].map(k=>localStorage.getItem(k))") == ['false','true']
+        neglect_state(page, [False, True])
         assert not errors, errors
+        close_observed(page, poll, lambda value: out.setdefault('closed', []).append(value))
         page.close()
 
         hidden_page, errors, poll, tick = start(context, hidden_origin, runtime)
@@ -170,6 +201,7 @@ def run(browser, origin, hidden_origin, runtime):
         default = out['gotoDefault']; i = default.index('11020')
         assert out['gotoHidden'] == default[:i - 1] + default[i + 2:], out   # the rows and the separator before them
         assert not errors, errors
+        close_observed(hidden_page, poll, lambda value: out.setdefault('closed', []).append(value))
         return out
     finally:
         context.close()

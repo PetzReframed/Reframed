@@ -24,6 +24,7 @@ export function createNativePetRegistryNormalization(world){
  // Original-bug correction: the wrapped DWORD difference continues past 2038.
  const days=(first,second)=>{const value=((first-second)|0)*0.000011574074074074073;return Number.isFinite(value)&&value>=-9223372036854775808&&value<9223372036854775808?Math.trunc(value)|0:0;};
  function* runTask(){
+  world.nativeNeglectProtection?.start?.();
   if(world.global66aa14<=0)return;
   const clock=world.nextUnixTime;if(typeof clock!=='function')fail('nextUnixTime');
   for(let index=0;;index++){
@@ -43,9 +44,10 @@ export function createNativePetRegistryNormalization(world){
    }
    for(const [oldKey,nextKey,limitKey,amountKey] of [['field30','field34','field20','fieldc'],['field38','field3c','field24','field10']]){
     const first=info(index),old=first[oldKey],next=first[nextKey];
-    if(days(next,old)>0){
+    const elapsed=(a,b)=>world.nativeNeglectProtection?.elapsedSeconds?Math.trunc(world.nativeNeglectProtection.elapsedSeconds(info(index),b,a)/86400):days(a,b);
+    if(elapsed(next,old)>0){
      const now=clock.call(world,null),deadline=info(index)[nextKey];
-     if(days(now,deadline)>0){
+     if(elapsed(now,deadline)>0){
       // Native reads the same info slot twice before calling Trait+0xc.
       const storage=world.global66aa10,heap=nativeRuntimeMemoryFor(storage),forTrait=heap.readPointer(storage,index*16+12),forLimit=heap.readPointer(storage,index*16+12);
       if(invoke(trait(forTrait,7),0xc)<forLimit[limitKey]){

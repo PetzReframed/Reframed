@@ -64,3 +64,21 @@ test('all four constructed Pump owners retain inherited parent exclusion and hal
   assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});assert.equal(f.heap.diagnostics().heapAllocations,0);
  }
 });
+
+
+test('animated pump parts keep the root ground depth after their normal bounds refresh',()=>{
+ for(const kind of ['handle','trough','water']){
+  const f=fixture(kind),root=f.make('pump');root.execution.field14c=690;
+  f.s[kind==='trough'?'field3c64':'field3c60']=root;f.s.field3c24=film();
+  f.world.getNativeWildWestPumpFilmBounds=(_a,out)=>Object.assign(out,{field0:10,field4:20,field8:30,fieldc:643});
+  f.world.invokeNativeWildWestPropVirtual=(_a,_t,slot)=>assert.equal(slot,0x1f8);
+  f.world.invokeNativeWildWestPumpVirtual=(_a,_t,slot,...args)=>{if(slot===0x2c){f.s.field14c=args[0].fieldc;return;}assert.equal(slot,0x1f8);};
+  for(const bottom of [600,625]){
+   f.s.flag3b78=0;const task=f.api.hostUpdateTask(f.actor,function*(){yield 'bounds pending';f.s.field14c=bottom;},'west'+kind);
+   assert.equal(task.next().value,'bounds pending');assert.equal(task.next().done,true);
+   assert.equal(f.s.field14c+f.s.field3b6c,690);assert.equal(f.s.flag3b78,1);
+  }
+  f.s.field3c24=null;f.heap.bytes(f.actor,0x3696,256).fill(0);f.heap.bytes(root,0x3696,256).fill(0);f.api.deleteActor(f.actor);f.api.deleteActor(root);
+  assert.equal(f.heap.diagnostics().heapAllocations,0);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ }
+});

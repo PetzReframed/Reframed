@@ -13,6 +13,20 @@ export const NATIVE_WILD_WEST_REGIONS=Object.freeze([
  [0xd0,Object.freeze([380,310,680,380])],
 ].map(Object.freeze));
 const nil=p=>p===null||p===0;
+// Original SRF/WILDWEST columns12..39 push feet down to624..688 beside
+// the pump. Continue the344-pixel floor shared by both adjoining columns;
+// leave the authored materials, artwork and separate ledge untouched.
+export function correctNativeWildWestPumpHorizon(map){
+ if(nil(map)||map===undefined)return;
+ const heap=nativeRuntimeMemoryFor(map);if(!heap)return;
+ const raw=heap.bytes(map),header=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);
+ if(header.getInt32(0x14,true)!==8||header.getInt32(0xc,true)!==96||header.getInt32(0x10,true)!==128)return;
+ const pointer=heap.readPointer(map,0x18);if(nil(pointer))return;
+ const bytes=heap.bytes(pointer);if(bytes.length<128*4)return;
+ const columns=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ for(let column=12;column<40;column++)columns.setInt32(column*4,344,true);
+ header.setInt32(4,-1,true);
+}
 export function createNativeWildWestAreaInitialization(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Wild West initialization requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native Wild West initialization requires synchronous ${name}.`);return result;};
  function allocate(size){
@@ -54,6 +68,7 @@ export function createNativeWildWestAreaInitialization(world){
   return frame(area,108,(heap,raw)=>{
    const view=createNativeHeapRecordViews(heap,raw);view.pointers.add(96);const pending=view.record(96,4),rect=view.record(80,16);
    if(world.initializeNativeWildWestDownloadArea!==undefined)call('initializeNativeWildWestDownloadArea',area);else createNativeDownloadAreaInitialization(world).initialize(area);
+   correctNativeWildWestPumpHorizon(area.fieldc28);
    // Project the receiver before publishing its native address into the EH
    // temporary. Otherwise the shared pointer token resolves to an unprojected
    // byte owner when later physics links references through the Ledge head.

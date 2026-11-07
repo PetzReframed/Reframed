@@ -14,6 +14,7 @@ import argparse,json,threading
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
+from tests.check_browser_native_cleanup import confirm_cleanup
 from tests.native_application_context import native,application_worker
 from tests.check_browser_native_options import start,menu
 from tests.check_browser_native_goto import AREA,BUTTON,SNAPSHOT,travel
@@ -72,7 +73,7 @@ def run(browser,origin,runtime):
    point=native(page,BUTTON,['global66ab54',0x3cc4]);page.mouse.move(point['x'],point['y']);page.mouse.down();wait(2);page.mouse.up();wait(10)
   assert native(page,CASE)['size']==1;rows=native(page,CASE)['rows']
   maker=take_out(420,600);result['takenOut']=maker;print(json.dumps({'stage':'bubble-maker-out','runtime':runtime,'maker':maker}),flush=True)
-  menu(page,r'^Clean');wait(25)
+  menu(page,r'^Clean');confirm_cleanup(page);wait(25)
   result['afterCleanup']=toys();print(json.dumps({'stage':'after-cleanup','runtime':runtime,'toys':result['afterCleanup']}),flush=True)
   assert not kinds('surprise'),{'presentAfterCleanup':result['afterCleanup']}
   assert not any(r['token']==maker['token']for r in result['afterCleanup']),{'makerAfterCleanup':result['afterCleanup']}

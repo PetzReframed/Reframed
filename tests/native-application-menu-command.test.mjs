@@ -96,3 +96,32 @@ test('Help arms: Help runs DoHelpThing(0); How To Order and Startup Screens run 
   assert.deepEqual(shown.slice(0,ids.length),ids);assert.equal(f.world.global658988,1);assert.equal(f.world.global658df8,0);
  }
 });
+
+test('Cleanup suspends before changing the room, defaults to Cancel, and only OK runs it once',()=>{
+ for(const answer of [2,0,7,1]){
+  const f=fixture(),queued=[];let cleaned=0;
+  f.world.queueNativeApplicationTask=task=>queued.push(task);
+  f.world.nativeApplicationCleanup4e2e=()=>{assert.equal(f.heap.stackDiagnostics().frames,1);cleaned++;};
+  assert.equal(f.api.dispatch(f.app,null,0x4e2e,0),1);assert.equal(cleaned,0);assert.equal(queued.length,1);assert.equal(f.heap.stackDiagnostics().frames,1);
+  const task=claimNativeTaskContinuation(queued[0]),intent=task.next().value;
+  assert.equal(intent.kind,'message-box');assert.equal(intent.flags,0x121);assert.equal(cleaned,0);
+  assert.deepEqual(task.next(answer),{value:1,done:true});assert.equal(cleaned,answer===1?1:0);assert.equal(f.heap.stackDiagnostics().frames,0);
+  assert.throws(()=>task.next(1),/pending task before resumption/);assert.equal(cleaned,answer===1?1:0);
+ }
+});
+
+test('Cleanup confirmation native failure unwinds its frame without cleaning the room',()=>{
+ const f=fixture(),queued=[];let cleaned=0;f.world.queueNativeApplicationTask=task=>queued.push(task);f.world.nativeApplicationCleanup4e2e=()=>cleaned++;
+ f.api.dispatch(f.app,null,0x4e2e,0);const task=claimNativeTaskContinuation(queued[0]);task.next();
+ const error=Object.assign(Error('confirmation failed'),{nativeCode:7});assert.throws(()=>task.throw(error),e=>e===error);
+ assert.equal(cleaned,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('Cleanup failures after OK preserve the native versus host error storage boundary',()=>{
+ for(const native of [true,false]){
+  const f=fixture(),queued=[],error=Object.assign(Error('cleanup failed'),native?{nativeCode:7}:{});let cleaned=0;
+  f.world.queueNativeApplicationTask=task=>queued.push(task);f.world.nativeApplicationCleanup4e2e=()=>{cleaned++;throw error;};
+  f.api.dispatch(f.app,null,0x4e2e,0);const task=claimNativeTaskContinuation(queued[0]);task.next();assert.equal(cleaned,0);
+  assert.throws(()=>task.next(1),e=>e===error);assert.equal(cleaned,1);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);
+ }
+});

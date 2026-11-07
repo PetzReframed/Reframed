@@ -65,5 +65,23 @@ export function createNativeAlpoPhysicsMotion(c){
  }
  //4abc15..4abca8.
  function mounted(){move(rect,integer(Math.cos(angle())*speed()),(s.field368c-rect.fieldc)|0);setSpeed(c.friction*speed()*0.5);if(speed()<1||Number.isNaN(speed()))stop();return false;}
- return{rolling,airborne,mounted,project,stop};
+ // A solid scene contact uses the same live rebound/material factors as the
+ // native floor bounce. Rolling has already applied friction this tick: retain
+ // tangential motion instead of applying friction twice or stopping every toy.
+ function contact(normal){
+  const restitution=c.material*c.rebound,x=Math.cos(angle())*speed(),y=Math.sin(angle())*speed(),toward=x*normal.x+y*normal.y;
+  if(toward<0){const scale=(1+restitution)*toward,vx=x-scale*normal.x,vy=y-scale*normal.y;setSpeed(Math.hypot(vx,vy));setAngle(Math.atan2(vy,vx));
+   const fx=number(0x3be0),fy=number(0x3be8),fraction=fx*normal.x+fy*normal.y;
+   if(fraction<0){setNumber(0x3be0,fx-(1+restitution)*fraction*normal.x);setNumber(0x3be8,fy-(1+restitution)*fraction*normal.y);}
+  }
+  const falling=s.field3c10===0||s.field3c10===3;
+  if(falling&&normal.y!==0&&number(0x3bf8)*normal.y<0)setNumber(0x3bf8,-number(0x3bf8)*restitution);
+  if(speed()<1&&(!falling||Math.abs(number(0x3bf8))<1)){
+   stop();setNumber(0x3bf0,0);setNumber(0x3bf8,0);s.field3c10=1;copy(c.physical,rect);
+  }else{
+   copy(c.physical,rect);if(falling)c.perspectiveShift();
+  }
+  if(toward<0){s.flag3b9c=1;s.flag3b9d=1;}
+ }
+ return{rolling,airborne,mounted,project,stop,contact};
 }

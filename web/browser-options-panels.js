@@ -9,7 +9,7 @@ import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style
 import {buildBrowserCheatPanel} from './browser-cheat-panel.js';
 export function createBrowserOptionsPanels({container,debug,sound,cheats,reset,onError}={}){
  if(!container?.ownerDocument)throw TypeError('Options panels require a DOM container.');
- const doc=container.ownerDocument;let active=null,disposed=false;
+ const doc=container.ownerDocument;let active=null,disposed=false,soundWrites=Promise.resolve();
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  function close(){const p=active;if(!p)return;active=null;p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();}
  function enabled(p){for(const {element,allowed}of p.controls)element.disabled=p.busy||!allowed();p.dialog.setAttribute('aria-busy',String(p.busy));}
@@ -17,37 +17,58 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,reset,o
  function button(p,label,action,allowed=()=>true){const b=classicPushButton(doc,label);p.controls.push({element:b,allowed});b.addEventListener('click',()=>{if(!b.disabled)void run(p,action);});return b;}
  function input(p,label,type,parent=p.body){const line=node('label'),e=node('input');e.type=type;e.style.font='inherit';if(type==='number'){e.className='nd-edit nd-sunken';e.style.height='21px';}e.setAttribute('aria-label',label);Object.assign(line.style,{display:'flex',alignItems:'center',gap:'4px',margin:'6px 0'});if(type==='checkbox'){line.appendChild(e);line.appendChild(node('span',label));}else{line.appendChild(node('span',label));line.appendChild(e);}p.controls.push({element:e,allowed:()=>true});parent.appendChild(line);return e;}
  function make(kind){
-  const previous=doc.activeElement,overlay=node('div'),name=kind==='debug'?'Debug Options':kind==='cheat'?'Cheat Options':'Sound Options',{dialog,body}=classicPortPanel(doc,name,close);overlay.dataset.browserOptions=kind;
+  const previous=doc.activeElement,overlay=node('div'),name=kind==='debug'?'Debug Options':kind==='cheat'?'Cheat Options':'Sound Options',{dialog,body}=classicPortPanel(doc,name,()=>active?.dismiss?active.dismiss():close());overlay.dataset.browserOptions=kind;
   Object.assign(overlay.style,{position:'absolute',inset:'0',zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',name);dialog.tabIndex=-1;
   const error=node('p');error.setAttribute('role','alert');Object.assign(error.style,{color:'#a00000',whiteSpace:'pre-wrap'});
   const p={kind,overlay,dialog,body,error,previous,controls:[],busy:false,status:null};
   for(const type of ['pointerdown','pointerup','pointermove','click','wheel','keyup'])overlay.addEventListener(type,e=>e.stopPropagation());
-  overlay.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close();return;}if(e.key==='Tab'){const elements=[...dialog.querySelectorAll('button,input,select,textarea')].filter(x=>!x.disabled&&x.tabIndex!==-1);if(!elements.length){e.preventDefault();dialog.focus();return;}const first=elements[0],last=elements.at(-1);if(e.shiftKey&&(doc.activeElement===first||doc.activeElement===dialog)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(doc.activeElement===last||doc.activeElement===dialog)){e.preventDefault();first.focus();}}});
+  overlay.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();if(p.dismiss)p.dismiss();else close();return;}if(e.key==='Tab'){const elements=[...dialog.querySelectorAll('button,input,select,textarea')].filter(x=>!x.disabled&&x.tabIndex!==-1);if(!elements.length){e.preventDefault();dialog.focus();return;}const first=elements[0],last=elements.at(-1);if(e.shiftKey&&(doc.activeElement===first||doc.activeElement===dialog)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(doc.activeElement===last||doc.activeElement===dialog)){e.preventDefault();first.focus();}}});
   overlay.appendChild(dialog);container.appendChild(overlay);active=p;dialog.focus();return p;
  }
- function footer(p,{cancel=false}={}){p.body.appendChild(p.error);const row=node('div');Object.assign(row.style,{display:'flex',justifyContent:'flex-end',gap:'6px',marginTop:'10px'});if(cancel){const b=classicPushButton(doc,'Cancel');b.addEventListener('click',close);row.appendChild(b);}const b=classicPushButton(doc,'Close');b.addEventListener('click',close);row.appendChild(b);p.body.appendChild(row);}
+ function footer(p,{cancel=false}={}){p.body.appendChild(p.error);const row=node('div');Object.assign(row.style,{display:'flex',justifyContent:'flex-end',gap:'6px',marginTop:'10px'});if(cancel){const b=classicPushButton(doc,'Cancel');b.addEventListener('click',()=>p.dismiss?p.dismiss():close());row.appendChild(b);}const b=classicPushButton(doc,'Close');b.addEventListener('click',()=>p.keep?p.keep():close());row.appendChild(b);p.body.appendChild(row);}
  async function open(kind){
   if(disposed)return;if(kind!=='debug'&&kind!=='sound'&&kind!=='cheat')throw TypeError('Unknown browser options panel.');close();const p=make(kind);
   if(kind==='sound'){
+   let initial=null,initialBackground=false,pending=null,flushing=null,changed=false,backgroundChanged=false,writeError=null;
+   const report=error=>{if(active!==p)return;p.error.textContent=String(error?.message??error);try{onError?.(error);}catch{}};
+   // One write at a time across panels; rapid input replaces the queued value.
+   // Never disable the sliders while a worker applies a preview.
+   function queue(value){pending=value;if(flushing)return flushing;writeError=null;
+    const previous=soundWrites;flushing=(async()=>{await previous;while(pending){const next=pending;pending=null;await sound.apply(next);}})();
+    soundWrites=flushing.catch(()=>{});flushing.then(()=>{flushing=null;},error=>{pending=null;flushing=null;writeError=error;report(error);});return flushing;
+   }
+   const values=()=>({...Object.fromEntries(Object.entries(sliders).map(([key,{control}])=>[key,Number(control.value)])),muted:fields.muted.checked});
+   function preview(){if(active!==p||!p.loaded||p.busy)return;changed=true;p.error.textContent='';void queue(values());}
+   function finish(cancel){if(active!==p)return;if(!p.loaded||(!changed&&!backgroundChanged&&!flushing)){close();return;}
+    return run(p,async()=>{if(cancel){
+      // Publish rollback before yielding so a reopened panel waits for it too.
+      const restored=soundWrites.then(async()=>{if(changed)await sound.apply(initial);if(backgroundChanged)sound.backgroundMute.set(initialBackground);});
+      soundWrites=restored.catch(()=>{});await restored;
+     }else if(flushing)await flushing;else if(writeError)await queue(values());if(active===p)close();});
+   }
+   p.dismiss=()=>finish(true);p.keep=()=>finish(false);
    const levels=node('fieldset');levels.appendChild(node('legend','Volume levels'));p.body.appendChild(levels);const sliders={};
    for(const {key,label}of [{key:'volume',label:'Master volume'},...BROWSER_SOUND_CHANNELS]){
     const control=input(p,label,'range',levels),level=node('output');control.min='0';control.max='100';control.step='1';control.style.width='100%';
     Object.assign(control.parentElement.style,{display:'grid',gridTemplateColumns:'minmax(0, 1.2fr) minmax(0, 1fr) 40px'});Object.assign(level.style,{textAlign:'right',fontVariantNumeric:'tabular-nums'});
-    control.parentElement.appendChild(level);control.addEventListener('input',()=>{level.textContent=`${control.value}%`;});sliders[key]={control,level};
+    control.parentElement.appendChild(level);control.addEventListener('input',()=>{level.textContent=`${control.value}%`;preview();});sliders[key]={control,level};
     // The wheel over a slider moves it as a trackbar does (browser-trackbar-wheel.js): one step a notch, shown like an arrow key's.
-    const wheel={wheel:0};control.addEventListener('wheel',e=>{if(control.disabled)return;e.preventDefault();const lines=trackbarWheelLines(wheel,browserWheelDelta(e)),value=Math.max(0,Math.min(100,Number(control.value)+lines));if(String(value)===control.value)return;control.value=String(value);level.textContent=`${control.value}%`;},{passive:false});
+    const wheel={wheel:0};control.addEventListener('wheel',e=>{if(control.disabled)return;e.preventDefault();const lines=trackbarWheelLines(wheel,browserWheelDelta(e)),value=Math.max(0,Math.min(100,Number(control.value)+lines));if(String(value)===control.value)return;control.value=String(value);level.textContent=`${control.value}%`;preview();},{passive:false});
    }
-   // The original Sound Effects options (ShlGlobals +3ec/+3ed/+3ee) are not shown
-   // (owner decision): their stored values stay as they are, and General Options'
-   // hidden boxes write them back unchanged. Port addition in their place:
-   // "Mute when the game is in the background" (browser-sound-options.js
-   // createBrowserBackgroundMute), applied with Apply like the rest of the panel.
+   // Original Sound Effects flags are not edited by this panel.
    const fields={muted:input(p,'Mute','checkbox')},background=sound.backgroundMute?input(p,'Mute when the game is in the background','checkbox'):null;
-   if(background)p.controls.find(c=>c.element===background).allowed=()=>sound.backgroundMute.allowed();
-   const show=value=>{if(active!==p)return;p.loaded=true;for(const[key,{control,level}]of Object.entries(sliders)){control.value=String(value[key]);level.textContent=`${value[key]}%`;}for(const [key,e]of Object.entries(fields))e.checked=Boolean(value[key]);if(background)background.checked=sound.backgroundMute.enabled();};
-   p.body.appendChild(button(p,'Apply',async()=>{const value=Object.fromEntries(Object.entries(sliders).map(([key,{control}])=>[key,Number(control.value)]));for(const [key,e]of Object.entries(fields))value[key]=e.checked;if(background&&sound.backgroundMute.allowed())sound.backgroundMute.set(background.checked);const result=await sound.apply(value);if(active===p)show(result??await sound.snapshot());},()=>Boolean(p.loaded)));footer(p,{cancel:true});
-   await run(p,async()=>show(await sound.snapshot()));
+   fields.muted.addEventListener('change',preview);
+   if(background){p.controls.find(c=>c.element===background).allowed=()=>p.loaded&&sound.backgroundMute.allowed();
+    background.addEventListener('change',()=>{if(active!==p||background.disabled||!p.loaded||p.busy)return;try{sound.backgroundMute.set(background.checked);backgroundChanged=true;}catch(error){report(error);}});
+   }
+   for(const {control}of Object.values(sliders))p.controls.find(c=>c.element===control).allowed=()=>Boolean(p.loaded);
+   p.controls.find(c=>c.element===fields.muted).allowed=()=>Boolean(p.loaded);
+   footer(p,{cancel:true});
+   await run(p,async()=>{await soundWrites;const value=await sound.snapshot();if(active!==p)return;
+    for(const[key,{control,level}]of Object.entries(sliders)){control.value=String(value[key]);level.textContent=`${value[key]}%`;}fields.muted.checked=Boolean(value.muted);
+    initial=values();if(background){initialBackground=sound.backgroundMute.enabled();background.checked=initialBackground;}p.loaded=true;
+   });
   }else if(kind==='cheat'){
    await buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive:()=>active===p,cheats});
   }else{

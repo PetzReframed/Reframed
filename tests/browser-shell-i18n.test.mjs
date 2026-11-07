@@ -24,7 +24,7 @@ test('English mounted shell preserves labels and original availability keys',()=
 
  const f=page(),session=mountNativeApplicationPage(f.root,{uiConfiguration:{hidden:['toolbar.back_up'],disabled:['toolbar.start']}});
 
- const buttons=f.elements.filter(e=>e.tag==='button');assert.deepEqual(buttons.map(e=>e.textContent),['Run','Save pets','Close game','Back up','Restore','Copy error report']);
+ const buttons=f.elements.filter(e=>e.tag==='button');assert.deepEqual(buttons.map(e=>e.textContent),['Run','Save pets','Close game','Back up','Restore','Copy error report','Download report (.log)','Send report']);
 
  const run=buttons[0],backup=buttons[3];assert.equal(run.dataset.uiControl,'toolbar.start');assert.equal(run.disabled,true);assert.equal(backup.dataset.uiControl,'toolbar.back_up');assert.equal(backup.hidden,true);assert.equal(session.snapshot().phase,'idle');assert.deepEqual([...f.saved],[['user.setting','keep']]);
 
@@ -62,4 +62,21 @@ test('denied localStorage access still mounts with the deployment pet-limit defa
  const f=page();Object.defineProperty(f.root.ownerDocument.defaultView,'localStorage',{get(){throw Error('storage blocked');}});
  const session=mountNativeApplicationPage(f.root,{uiConfiguration:{maxPets:4,disabled:['toolbar.start']}});
  assert.deepEqual(session.snapshot().petLimit,{current:4,next:4,pending:false});assert.equal(session.snapshot().phase,'idle');
+});
+
+test('failed page offers identical Copy/Download report and uploads only after manual Send',async()=>{
+ const f=page(),view=f.root.ownerDocument.defaultView,doc=f.root.ownerDocument;let copied,download,blob,requests=0;
+ view.console={error(){}};view.AudioContext=class{constructor(){throw Error('Startup test failure');}};
+ view.navigator.clipboard={writeText:async text=>{copied=text;}};view.navigator.userAgent='test-browser';
+ view.Blob=Blob;view.URL={createObjectURL:value=>{blob=value;return'blob:test';},revokeObjectURL(){}};
+ let id=0;const timers=new Map();view.setTimeout=fn=>{timers.set(++id,fn);return id;};view.clearTimeout=id=>timers.delete(id);
+ view.fetch=async(url,options)=>{requests++;assert.equal(url,'/api/crash-reports');assert.deepEqual(Object.keys(JSON.parse(options.body)),['code','report']);return{status:201,json:async()=>({id:'page_report'})};};
+ const create=doc.createElement;doc.createElement=tag=>{const node=create(tag);node.click=()=>{if(tag==='a')download=node.download;};return node;};
+ const session=mountNativeApplicationPage(f.root,{uiConfiguration:{buildId:'stable-build',frameInterpolation:'off',crashReports:{enabled:true,maxBytes:65536}}});
+ await session.start();assert.equal(session.snapshot().phase,'failed');assert.equal(requests,0);
+ const button=label=>f.elements.find(e=>e.tag==='button'&&e.textContent===label),text=f.elements.find(e=>e.tag==='textarea').value;
+ assert.ok(text.includes('Build: stable-build'));assert.ok(text.includes('Configured interpolation: off'));assert.ok(text.includes('Action: run'));assert.ok(text.includes('Startup test failure'));
+ await button('Copy error report').events.click();assert.equal(copied,text);
+ button('Download report (.log)').events.click();assert.match(download,/^petz-error-RF-[A-F0-9]{8}\.log$/);assert.equal(await blob.text(),text);
+ const send=button('Send report');assert.equal(send.hidden,false);await send.events.click();assert.equal(requests,1);assert.equal(send.disabled,true);await send.events.click();assert.equal(requests,1);
 });

@@ -134,3 +134,15 @@ test('4b2df0 reaches ErrorMessage 401380 type 6 for rundll32.exe when ShellExecu
  for(const [result,type,text] of [[8,1,'an unknown number of'],[31,0xb,'31'],[0,0xb,'0']]){const g=fixture();initializeNativeErrorMessageGlobals(g.world,g.heap);g.world.getNativeErrorMessageStackBytes=n=>new Uint8Array(n);g.world.shellExecuteA=()=>result;const t=createNativeScreenSaverOptions(g.world).open();t.next();assert.equal(g.world.global6696c0,type);assert.equal(ansi(g.world.global6444a8),text);}
  const ok=fixture();ok.world.shellExecuteA=()=>42;assert.equal(createNativeScreenSaverOptions(ok.world).open().next().done,true);
 });
+
+test('native OK and Cancel both return zero; explicit command intent commits only OK browser previews',async()=>{
+ const {createBrowserGeneralOptionsExtension}=await import('../web/browser-general-options-extension.js');
+ const doc={createElement:tag=>({tag,style:{},dataset:{},children:[],listeners:{},setAttribute(){},appendChild(child){this.children.push(child);},addEventListener(name,fn){this.listeners[name]=fn;}})};
+ for(const commandId of [1,2]){
+  const f=fixture(),setting={enabled:false,set(value){this.enabled=value;}},node=createBrowserGeneralOptionsExtension({neglectPutAway:setting})(doc);
+  const box=node.children.find(child=>child.tag==='label').children[0];box.checked=true;box.listeners.change();assert.equal(setting.enabled,true);
+  let returned=null;f.world.closeNativeIntroDialog401ef0=(_h,result)=>{returned=result;node.finish(result,null,{commandId});return 1;};
+  f.api.procedure('dialog',0x110,0,0);f.api.procedure('dialog',0x111,commandId,0);
+  assert.equal(returned,0,'native EndDialog result does not identify OK');assert.equal(setting.enabled,commandId===1);f.api.procedure('dialog',2,0,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});

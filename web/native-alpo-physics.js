@@ -1,5 +1,6 @@
 import {nativeEditorOutlineKind} from './native-editor-outline.js';
 import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
+import {constrainNativeWildWestPumpToy,isNativeWildWestAreaTable} from './native-wild-west-area-construction.js';
 import {nativeKitchenPropKind,nativeScenePropModule} from './native-kitchen-prop-tables.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
@@ -202,7 +203,13 @@ export function createNativeAlpoPhysics(world){
     bounds.field0=(screen.field0-100)|0;bounds.field4=(screen.field4-100)|0;bounds.field8=(screen.field8+100)|0;bounds.fieldc=(screen.fieldc+100)|0;
     const restart=s.field3c10===2?motion.mounted():s.field3c10===0||s.field3c10===3?motion.airborne():s.field3c10===1?motion.rolling():false;
     if(restart){free(candidates.field0);candidates.field0=null;candidateLive=false;continue;}
-    recoverOffscreen();if(rect.field0!==initial.field0||rect.field4!==initial.field4||rect.field8!==initial.field8||rect.fieldc!==initial.fieldc)v(0x2c,rect);free(candidates.field0);candidates.field0=null;candidateLive=false;destroyRetained();heap.releaseStackStorage(raw);return;
+    recoverOffscreen();
+    // Only loose toys gain the pump's lower solid footprint. Pet movement and
+    // the room horizon keep their normal behind-pump passage and ledge rules.
+    if(isNativeWildWestAreaTable(world.global66a820?.field0)&&(nativeFamilyRoomToyKind(s.field0)||nativeAdoptionBallKind(s.field0)||nativeStarterToyKind(s.field0)||isNativeEnchantedBoxTable(s.field0)||isNativePictureFrameTable(s.field0))){
+     const normal={x:0,y:0};if(constrainNativeWildWestPumpToy(world.global66a820,actor,initial,rect,normal))motion.contact(normal);
+    }
+    if(rect.field0!==initial.field0||rect.field4!==initial.field4||rect.field8!==initial.field8||rect.fieldc!==initial.fieldc)v(0x2c,rect);free(candidates.field0);candidates.field0=null;candidateLive=false;destroyRetained();heap.releaseStackStorage(raw);return;
    }
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(activeReference)links.destroy(activeReference,0);if(predicateActive)output.destroyPredicate(rec(0x160,16));if(candidateLive)free(candidates.field0);if(retainedLive)destroyRetained();heap.releaseStackStorage(raw);}throw error;}
  }

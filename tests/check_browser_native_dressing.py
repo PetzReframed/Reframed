@@ -40,6 +40,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets, ASSET_ROOT
 from petz.server import handler_for, PetzHTTPServer
+from tests.check_browser_native_cleanup import confirm_cleanup
 from tests.native_application_context import native
 from tests.native_case_admission_browser import admit_native_case_pet
 from tests.check_browser_native_goto import SAVED_PET, PET, AREA, SNAPSHOT, travel
@@ -330,6 +331,7 @@ def run(browser, origin, runtime, screenshot=None, flat_name=None, more_name=Non
         assert [g for g in out['onFloor']['garments'] if not g['deleted']], out
         page.get_by_role('menubar').get_by_role('menuitem', name='Options', exact=True).click()
         page.get_by_role('menuitem', name=re.compile(r'^Clean', re.I)).click()
+        confirm_cleanup(page)
         ticks(20)
         out['afterCleanup'] = native(page, WORN)
         assert not [g for g in out['afterCleanup']['garments'] if g['deleted'] == 0], out

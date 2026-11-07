@@ -52,3 +52,20 @@ test('Confirm Web Connection 40cc50 clears its box at WM_INITDIALOG and stores t
  f.world.isDlgButtonChecked=()=>0;assert.equal(procedure(h,0x10,0,0),0);assert.equal(f.dlg.field166,1);
  assert.deepEqual(f.calls,[['check',0x45d,0],['end',1],['end',2]]);assert.equal(f.api.resolve({address:0x40cc50}),null);
 });
+test('Go To Web distinguishes missing files, memory, association and other launch failures, then releases modal storage',()=>{
+ for(const [result,code] of [[2,0x17],[3,0x17],[8,0x16],[0x1b,0x15],[0x1f,0x15],[0,0x18],[5,0x18],[32,0x18]]){
+  const f=fixture({result}),{seen,value}=run(f.api.command(0x4e50));
+  assert.equal(value,1);assert.equal(seen.length,1);assert.equal(seen[0].kind,'message-box');
+  assert.equal(text(seen[0].title),'Error Accessing Web Site');assert.equal(seen[0].flags,0x2010);
+  assert.equal(f.world.global6696c4,code,`ShellExecuteA result ${result}`);
+  assert.equal(f.world.global6696c0,0);assert.equal(f.shell.field550,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+ const f=fixture({result:33});assert.deepEqual(run(f.api.command(0x4e50)).seen,[]);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('a native launch failure releases the automatic command frame and does not fabricate an error dialog',()=>{
+ for(const id of [0x4e21,0x4e4c,0x4e4f,0x4e50]){
+  const f=fixture(),error=Object.assign(Error('native failure'),{nativeCode:8});
+  f.world.shellExecuteA=()=>{throw error;};
+  assert.throws(()=>run(f.api.command(id)),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});

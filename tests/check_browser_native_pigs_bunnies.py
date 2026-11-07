@@ -69,7 +69,7 @@ def adopt_one(browser, origin, breed, taken):
         assert free >= 0, 'No free Adoption Center slot'
         press_adoption(page, poll, tick, free); poll("()=>document.querySelector('[data-native-popup=true]')!==null")
         rows = page.evaluate("()=>[...document.querySelectorAll('[data-native-popup] [data-command-id]')].map(e=>[Number(e.dataset.commandId),e.textContent])")
-        assert len(rows) == 32 and {'Pig', 'Bunny'} <= {r[1] for r in rows}, rows
+        assert len(rows) == 33 and rows[0] == [0xef01, 'Random'] and {'Pig', 'Bunny'} <= {r[1] for r in rows[1:]}, rows
         command = next(c for c, label in rows if label == breed)
         page.locator(f'[data-native-popup="true"] [data-command-id="{command}"]').click()
         until = time.monotonic() + 120

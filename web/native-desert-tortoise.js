@@ -1,6 +1,9 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeOberonSceneReferences} from './native-oberon-construction.js';
+import {isNativeWildWestAreaTable} from './native-wild-west-area-construction.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
+import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
 import {createNativeTextureBitmap} from './native-texture-bitmap.js';
 import {createNativeResourceLibrary} from './native-resource-library.js';
@@ -50,11 +53,24 @@ export function createNativeDesertTortoise(world,dispatch){
   format.call(world,path,'%s%s\\BEvent_%s.txt',prefix,name,name);const member=s.field364c,views=createNativeHeapRecordViews(f.heap,actor);use('loadNativeStarterToyBanner',(a,m,t,p,out)=>createNativeBannerLoading(world).loadNativeBreedBanner(a,m,t,p,out),actor,member,member.field0,path,views.record(0x3650,12));
   data(actor).setFloat64(0x3c78,chance(actor,50)?NATIVE_TORTOISE_ANGLES.left:NATIVE_TORTOISE_ANGLES.right,true);s.flag3669=0;
  });}
- function changeDirection(actor){const s=actor.execution;s.field3c24=left(actor)?s.field3c80:s.field3c84;reset(s.field3c24);}
+ // A directional film can change while held/dropped without queuing a frame.
+ // Step then returns false: the original leaves the old bounds and pixels.
+ // Reconcile the incoming frame around the same center and dirty both bounds;
+ // the normal Reset(0)/Step sequence retains its animation timing and center.
+ function selectDirection(actor){
+  const s=actor.execution,film=left(actor)?s.field3c80:s.field3c84;
+  if(s.field3c24===film)return;
+  s.field3c24=film;
+  const bounds=v(actor,0x28),next=createNativeFilmstripFrames(world).rectangle(film,{},film.field112),half=(a,b)=>Math.trunc(((a+b)|0)/2);
+  const dx=(half(bounds.field0,bounds.field8)-half(next.field0,next.field8))|0,dy=(half(bounds.field4,bounds.fieldc)-half(next.field4,next.fieldc))|0;
+  next.field0=(next.field0+dx)|0;next.field8=(next.field8+dx)|0;next.field4=(next.field4+dy)|0;next.fieldc=(next.fieldc+dy)|0;
+  v(actor,0x2c,next);
+ }
+ function changeDirection(actor){selectDirection(actor);reset(actor.execution.field3c24);}
  function hide(actor,resetFilm=null){const s=actor.execution;s.field3c68=40+rand()%40;v(actor,0x280,0);const film=s.field3c24;s.field3c6c=0;(resetFilm??captureReset())(film,0);push(s.field3c24,'In');}
  function changeState(actor){return frame(actor,32,f=>{const s=actor.execution,r=v(actor,0x28),x=r.field0,y=r.field4,right=r.field8,bottom=r.fieldc;f.views.record(28,4).field0=bottom;const shell=call('getShlGlobals'),l=shell.field2ac,top=shell.field2b0,end=shell.field2b4,down=shell.field2b8;f.views.record(4,4).field0=top;
   if(!(x<end&&y<down&&right>l&&bottom>top)){if(y>down)v(actor,0x6c,1);else data(actor).setFloat64(0x3c78,left(actor)?NATIVE_TORTOISE_ANGLES.right:NATIVE_TORTOISE_ANGLES.left,true);}
-  s.field3c24=left(actor)?s.field3c80:s.field3c84;const resetFilm=captureReset();resetFilm(s.field3c24,0);
+  selectDirection(actor);const resetFilm=captureReset();resetFilm(s.field3c24,0);
   switch(s.field3c6c){
    case 0:if(s.field3c68<0&&nil(v(actor,0x21c))){push(s.field3c24,'Out');s.field3c6c=5;}else s.field3c68=(s.field3c68-1)|0;break;
    case 1:push(s.field3c24,'Walk');s.field3c6c=2;break;
@@ -80,7 +96,19 @@ export function createNativeDesertTortoise(world,dispatch){
  }
  function grabbed(actor,name){const s=actor.execution;s.flag3669=1;createNativeToyPickup(world,dispatch).pickup(actor,name);s.field3c6c=7;}
  function dropped(actor,droppedName,restingName){actor.execution.field3c6c=6;return createNativeToyPickup(world,dispatch).release(actor,droppedName,restingName);}
- function destroy(actor,tables,base){return frame(actor,4,f=>{f.heap.writePointer(f.raw,0,actor);const s=actor.execution,vb=s.field130;s.field0=tables.root;s.field3430.field0=tables.host;s.field364c.field0=tables.member;s['field'+(vb.field4+0x130).toString(16)].field0=tables.head;s.field3c24=null;
+ // Wild West keeps a borrowed raw pointer, not a reference link. The turtle
+ // may retire before KillTemp (including after moving to another Host). Clear
+ // only slots naming this live allocation, before its destructor frees it.
+ function forgetRoomReference(actor){
+  const manager=world.global66a810;if(!manager||!manager.field38)return;
+  const heap=nativeRuntimeMemoryFor(actor),token=heap.token(actor),areas=nativeOberonSceneReferences(manager.field34);
+  for(let i=0;i<manager.field38;i++){
+   const area=areas[i].fieldc;if(nil(area)||!isNativeWildWestAreaTable(area.field0))continue;
+   const raw=heap.bytes(area,0xc98,4);
+   if(new DataView(raw.buffer,raw.byteOffset,4).getUint32(0,true)===token)area.fieldc98=null;
+  }
+ }
+ function destroy(actor,tables,base){return frame(actor,4,f=>{forgetRoomReference(actor);f.heap.writePointer(f.raw,0,actor);const s=actor.execution,vb=s.field130;s.field0=tables.root;s.field3430.field0=tables.host;s.field364c.field0=tables.member;s['field'+(vb.field4+0x130).toString(16)].field0=tables.head;s.field3c24=null;
   try{for(const field of['field3c80','field3c84']){const film=s[field];if(!nil(film)){use('destroyNativeTortoiseFilm',(a,_t)=>createNativeTextureBitmap(world).destroy(a,1),film,film.field0,1);s[field]=null;}}}catch(e){if(Number.isInteger(e?.nativeCode))base(actor,true);throw e;}base(actor,true);
  });}
  return{tail,properties,resources,changeDirection,changeState,hide,grabbed,dropped,destroy,runUpdateTask,runUpdate:(...a)=>runNativeSynchronousTask(runUpdateTask(...a))};

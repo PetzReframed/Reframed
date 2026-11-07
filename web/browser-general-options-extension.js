@@ -1,18 +1,5 @@
-// Port addition: browser settings at the foot of Options > General Options
-// (dialog 128, procedure 40b0b0). The original window, its controls, pixels and
-// procedure are unchanged: the dialog platform (browser-intro-dialog-platform.js
-// extension) attaches this panel below the window frame. Presentation FPS
-// (frameRate, keys menu.options.frame_rate and command.61020/61040/61060, kept
-// from the former Options > Frame Rate menu), the FPS / TPS overlay switch
-// (rateOverlay, key menu.options.general_options.fps_overlay) and the voice
-// command feedback switch (voiceFeedback, key
-// menu.options.general_options.voice_feedback, left out with Voice Commands)
-// apply at once; OK and Cancel decide only the original options. The fast
-// weather switch (weatherFast, key menu.options.general_options.weather_fast,
-// "Fast weather (port)", on by default; native-weather-dormancy.js) applies at
-// once as well; the pigs and bunnies switch (pigsBunnies, key
-// menu.options.general_options.pigs_bunnies) applies on reload. A hidden control
-// is left out, and with all hidden the dialog has no extension.
+// General Options keeps native controls/procedure and groups browser controls
+// in the same client area. Changes preview live; only OK keeps browser settings.
 import {createUiAvailability} from './ui-availability.js';
 export const BROWSER_FPS_OVERLAY_CONTROL='menu.options.general_options.fps_overlay';
 export const BROWSER_VOICE_FEEDBACK_CONTROL='menu.options.general_options.voice_feedback';
@@ -76,75 +63,71 @@ export function createBrowserPigsBunniesSetting({storage=null,fallback=true}={})
 }
 export const browserVoiceFeedbackHidden=policy=>[BROWSER_VOICE_FEEDBACK_CONTROL,'menu.options.voice_commands','command.61203'].some(key=>policy.hidden(key));
 const FPS_CONTROL='menu.options.frame_rate',rateCommand=n=>'command.'+(61000+n);
-// Port layout (owner requests): dialog 128 without the Studio Mythos logo and
-// without the Sound Effects group (the volumes and Mute in Sound Options cover it).
-// - The logo frame (static 0x405, 180,17 76x60 units) is hidden and moved below
-//   the client area, where the unchanged WM_PAINT preview (40a910,
-//   PaintDIBToDlgItem into 0x405) still draws it but nothing shows.
-// - Weather Effects (group 0x527, Enabled 0x40b) and Day-Night Effects (group
-//   0x528, radios 0x4f8 to 0x4fb) move up 118 units into its place: Weather
-//   Effects starts at y 4 like Supply Case, with the original 5-unit gap.
-// - The Sound Effects group and its check boxes 0x3f8, 0x401 and 0x403 are hidden
-//   but kept: WM_INITDIALOG still sets them from ShlGlobals +3ec/+3ed/+3ee and OK
-//   writes them back unchanged, so the stored values never change here.
-// - Camera Options, Startup and Warnings and Confirmations (with their controls)
-//   move up 56 units into its place, keeping the 4-unit gap between groups; OK,
-//   Cancel and Help move up 56 units too, so Help still ends level with the last
-//   group, and the dialog is 56 units shorter (225 units).
-// Every control ID, style bit other than WS_VISIBLE, and text is unchanged.
+// Coordinates are dialog units; native IDs and control procedures stay intact.
 export const BROWSER_GENERAL_OPTIONS_RAISED=Object.freeze([0x527,0x40b,0x528,0x4f8,0x4f9,0x4fa,0x4fb]);
 export const BROWSER_GENERAL_OPTIONS_LOGO=0x405;
 export const BROWSER_GENERAL_OPTIONS_SOUND=Object.freeze([0x3f8,0x401,0x403]);
-const LOWER_LEFT=Object.freeze([0x3fa,0x402,0x3ff,0x400,0x473,1,2,9]),LOWER_LEFT_TEXT=Object.freeze(['Camera Options','Startup','Warnings and Confirmations','Turn All Warnings && Confirmations On']);
+export const BROWSER_NEGLECT_PUT_AWAY_CONTROL='menu.options.general_options.neglect_put_away';
+export const BROWSER_NEGLECT_OFFLINE_CONTROL='menu.options.general_options.neglect_offline';
+export const BROWSER_NEGLECT_PUT_AWAY_KEY='petz-port.neglect-put-away';
+export const BROWSER_NEGLECT_OFFLINE_KEY='petz-port.neglect-offline';
+function neglectSetting(key,{storage=null,fallback=false}={}){
+ let enabled=fallback===true;try{const stored=storage?.getItem(key);if(stored==='true'||stored==='false')enabled=stored==='true';}catch{}
+ const listeners=new Set();
+ return Object.freeze({get enabled(){return enabled;},set(value){value=value===true;if(value===enabled)return;enabled=value;try{storage?.setItem(key,String(value));}catch{}for(const listener of listeners)listener(value);},subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);}});
+}
+export const createBrowserNeglectPutAwaySetting=options=>neglectSetting(BROWSER_NEGLECT_PUT_AWAY_KEY,options);
+export const createBrowserNeglectOfflineSetting=options=>neglectSetting(BROWSER_NEGLECT_OFFLINE_KEY,options);
 export function browserGeneralOptionsLayout(template){
- const height=template.height-56,unnamed=c=>c.id===0xffff,hide=c=>({...c,style:(c.style&~0x10000000)>>>0});
- return{...template,height,controls:template.controls.map(c=>{
-  if(BROWSER_GENERAL_OPTIONS_RAISED.includes(c.id))return{...c,y:c.y-118};
-  if(c.id===BROWSER_GENERAL_OPTIONS_LOGO)return{...hide(c),y:height+8};
-  if(BROWSER_GENERAL_OPTIONS_SOUND.includes(c.id)||unnamed(c)&&c.title==='Sound Effects')return hide(c);
-  if(LOWER_LEFT.includes(c.id)||unnamed(c)&&LOWER_LEFT_TEXT.includes(c.title))return{...c,y:c.y-56};
-  return c;
+ const hide=c=>({...c,style:(c.style&~0x10000000)>>>0});
+ const positions=new Map([[0x527,[182,64,170,50]],[0x40b,[190,75,154,12]],[0x528,[182,118,170,67]],
+  [0x4f8,[190,130,154,12]],[0x4f9,[190,143,154,12]],[0x4fa,[190,157,154,12]],[0x4fb,[190,170,154,12]],
+  [0x3fa,[8,147,160,12]],[0x402,[8,160,160,12]],[0x3ff,[8,190,160,12]],[0x400,[8,203,160,12]],
+  [0x473,[8,234,28,13]],[1,[130,262,70,15]],[2,[206,262,70,15]],[9,[282,262,70,15]],
+  [0x406,[4,34,170,39]]]);
+ const groups=new Map([['Supply Case',[4,4,170,26]],['Help',[4,77,170,56]],['Camera Options',[4,137,170,39]],['Startup',[4,180,170,39]],['Warnings and Confirmations',[4,223,170,27]],['Turn All Warnings && Confirmations On',[40,237,128,11]]]);
+ return{...template,width:360,height:285,controls:template.controls.map(c=>{
+  if(c.id===BROWSER_GENERAL_OPTIONS_LOGO)return{...hide(c),y:293};
+  if(BROWSER_GENERAL_OPTIONS_SOUND.includes(c.id)||[0x3fc,0x3fe,0x52f].includes(c.id)||c.id===0xffff&&c.title==='Sound Effects')return hide(c);
+  const at=positions.get(c.id)??(c.id===0xffff?groups.get(c.title):null);
+  return at?{...c,x:at[0],y:at[1],width:at[2],height:at[3]}:c;
  })};
 }
-export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,voiceFeedback=null,weatherFast=null,pigsBunnies=null}={}){
+export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,voiceFeedback=null,weatherFast=null,pigsBunnies=null,neglectPutAway=null,neglectOffline=null}={}){
  const policy=createUiAvailability(uiConfiguration);
- return function extension(doc){
+ return function extension(doc,{units={x:n=>n,y:n=>n}}={}){
   const rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
-  const fps=frameRate&&!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay=rateOverlay&&!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),feedback=voiceFeedback&&!browserVoiceFeedbackHidden(policy),weather=weatherFast&&!policy.hidden(BROWSER_WEATHER_FAST_CONTROL),pigs=pigsBunnies&&!policy.hidden(BROWSER_PIGS_BUNNIES_CONTROL);
-  if(!fps&&!overlay&&!feedback&&!weather&&!pigs)return null;
-  const node=doc.createElement('div'),group=doc.createElement('fieldset'),legend=doc.createElement('legend');
-  node.dataset.portGeneralOptions='true';node.className='nd-window nd-frame3';
-  Object.assign(node.style,{position:'absolute',left:'0',right:'0',top:'100%',padding:'4px 8px 8px'});
-  Object.assign(group.style,{margin:'0',padding:'2px 8px 6px',minWidth:'0'});
-  legend.textContent='Browser settings (apply at once)';group.appendChild(legend);node.appendChild(group);
-  const row=(control,text)=>{const label=doc.createElement('label'),span=doc.createElement('span');span.textContent=text;Object.assign(label.style,{display:'flex',alignItems:'center',gap:'4px',margin:'4px 0'});label.appendChild(control);label.appendChild(span);group.appendChild(label);};
+  const fps=frameRate&&!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay=rateOverlay&&!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),feedback=voiceFeedback&&!browserVoiceFeedbackHidden(policy),weather=weatherFast&&!policy.hidden(BROWSER_WEATHER_FAST_CONTROL),pigs=pigsBunnies&&!policy.hidden(BROWSER_PIGS_BUNNIES_CONTROL),putAway=neglectPutAway&&!policy.hidden(BROWSER_NEGLECT_PUT_AWAY_CONTROL),offline=neglectOffline&&!policy.hidden(BROWSER_NEGLECT_OFFLINE_CONTROL);
+  if(!fps&&!overlay&&!feedback&&!weather&&!pigs&&!putAway&&!offline)return null;
+  const node=doc.createElement('div'),controls=[],snapshots=[],unsubscribers=[];
+  node.dataset.portGeneralOptions='true';node.dataset.nativeDialogClient='true';
+  Object.assign(node.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
+  const place=(element,x,y,w,h)=>Object.assign(element.style,{position:'absolute',left:`${units.x(x)}px`,top:`${units.y(y)}px`,width:`${units.x(w)}px`,height:`${units.y(h)}px`,boxSizing:'border-box'});
+  const group=(title,x,y,w,h)=>{const box=doc.createElement('div'),frame=doc.createElement('span'),label=doc.createElement('span');box.className='nd-group';box.dataset.optionsGroup=title.toLowerCase();box.setAttribute('role','group');box.setAttribute('aria-label',title);frame.className='nd-frame';label.className='nd-label';label.textContent=title;box.appendChild(frame);box.appendChild(label);place(box,x,y,w,h);node.appendChild(box);};
+  if(fps||overlay)group('Display',182,4,170,56);
+  if(pigs||putAway||offline)group('Pets',182,189,170,65);
+  const row=(control,labelText,groupName,x,y,w)=>{const label=doc.createElement('label'),span=doc.createElement('span');span.textContent=labelText;label.dataset.optionsGroup=groupName;Object.assign(label.style,{display:'flex',alignItems:'center',gap:'4px',pointerEvents:'auto'});place(label,x,y,w,14);label.appendChild(control);label.appendChild(span);node.appendChild(label);controls.push(control);};
+  const observe=(service,read,update)=>{snapshots.push(()=>service.set(read));if(service.subscribe)unsubscribers.push(service.subscribe(update));};
   if(fps){
-   const select=doc.createElement('select');select.setAttribute('aria-label','Presentation FPS');select.className='nd-combo'; /*the classic combo box look, as in the port's other settings panels*/
+   const select=doc.createElement('select');select.setAttribute('aria-label','Presentation FPS');select.className='nd-combo';
    for(const n of rates){const option=doc.createElement('option');option.value=String(n);option.textContent=n===20?'20 (Original)':String(n);option.disabled=!policy.allowed(rateCommand(n));select.appendChild(option);}
-   select.value=String(frameRate.fps);select.disabled=!policy.allowed(FPS_CONTROL);
-   select.addEventListener('change',()=>{const n=Number(select.value);if(policy.allowed(FPS_CONTROL)&&policy.allowed(rateCommand(n)))frameRate.set(n);select.value=String(frameRate.fps);});
-   row(select,'Presentation FPS');
+   const update=()=>{select.value=String(frameRate.fps);};update();select.disabled=!policy.allowed(FPS_CONTROL);
+   select.addEventListener('change',()=>{const n=Number(select.value);if(policy.allowed(FPS_CONTROL)&&policy.allowed(rateCommand(n)))frameRate.set(n);update();});
+   observe(frameRate,frameRate.fps,update);row(select,'Presentation FPS','display',190,17,154);
   }
-  if(overlay){
-   const box=doc.createElement('input');box.type='checkbox';box.setAttribute('aria-label','Show FPS / TPS overlay');box.checked=rateOverlay.enabled;box.disabled=!policy.allowed(BROWSER_FPS_OVERLAY_CONTROL);
-   box.addEventListener('change',()=>{if(policy.allowed(BROWSER_FPS_OVERLAY_CONTROL))rateOverlay.set(box.checked);box.checked=rateOverlay.enabled;});
-   row(box,'Show FPS / TPS overlay');
-  }
-  if(feedback){
-   const box=doc.createElement('input');box.type='checkbox';box.setAttribute('aria-label','Show voice command feedback');box.checked=voiceFeedback.enabled;box.disabled=!policy.allowed(BROWSER_VOICE_FEEDBACK_CONTROL);
-   box.addEventListener('change',()=>{if(policy.allowed(BROWSER_VOICE_FEEDBACK_CONTROL))voiceFeedback.set(box.checked);box.checked=voiceFeedback.enabled;});
-   row(box,'Show voice command feedback');
-  }
-  if(weather){
-   const box=doc.createElement('input');box.type='checkbox';box.setAttribute('aria-label','Fast weather (port)');box.checked=weatherFast.enabled;box.disabled=!policy.allowed(BROWSER_WEATHER_FAST_CONTROL);
-   box.addEventListener('change',()=>{if(policy.allowed(BROWSER_WEATHER_FAST_CONTROL))weatherFast.set(box.checked);box.checked=weatherFast.enabled;});
-   row(box,'Fast weather (port)');
-  }
-  if(pigs){
-   const box=doc.createElement('input');box.type='checkbox';box.setAttribute('aria-label','Adoptable pigs and bunnies (port, on reload)');box.checked=pigsBunnies.enabled;box.disabled=!policy.allowed(BROWSER_PIGS_BUNNIES_CONTROL);
-   box.addEventListener('change',()=>{if(policy.allowed(BROWSER_PIGS_BUNNIES_CONTROL))pigsBunnies.set(box.checked);box.checked=pigsBunnies.enabled;});
-   row(box,'Adoptable pigs and bunnies (port, on reload)');
-  }
+  const check=(service,key,label,groupName,x,y,w=154)=>{
+   const box=doc.createElement('input');box.type='checkbox';box.setAttribute('aria-label',label);box.disabled=!policy.allowed(key);
+   const update=()=>{box.checked=service.enabled;};update();box.addEventListener('change',()=>{if(policy.allowed(key))service.set(box.checked);update();});
+   observe(service,service.enabled,update);row(box,label,groupName,x,y,w);
+  };
+  if(overlay)check(rateOverlay,BROWSER_FPS_OVERLAY_CONTROL,'Show FPS / TPS overlay','display',190,37);
+  if(feedback)check(voiceFeedback,BROWSER_VOICE_FEEDBACK_CONTROL,'Show voice command feedback','help',8,108,160);
+  if(weather)check(weatherFast,BROWSER_WEATHER_FAST_CONTROL,'Fast weather','weather',190,94);
+  if(pigs)check(pigsBunnies,BROWSER_PIGS_BUNNIES_CONTROL,'Adoptable pigs and bunnies (on reload)','pets',190,201);
+  if(putAway)check(neglectPutAway,BROWSER_NEGLECT_PUT_AWAY_CONTROL,'Prevent neglect while put away','pets',190,219);
+  if(offline)check(neglectOffline,BROWSER_NEGLECT_OFFLINE_CONTROL,'Prevent neglect while game is closed','pets',190,237);
+  node.focusable=()=>controls.filter(c=>!c.disabled);
+  let finished=false;node.finish=(_result,error,{commandId=null}={})=>{if(finished)return;finished=true;for(const stop of unsubscribers)stop();if(commandId!==1||error)for(const restore of snapshots)restore();};
   return node;
  };
 }

@@ -128,7 +128,13 @@ export function createNativePetState9(world){
    if(s.field3d08!==10){fudgers.setDriftTarget(0x1e0,0);s.flag214=1;const setup=createNativeFudgerSetup(a,world);setup.resetStackFudger(0x350);setup.resetStackFudger(0x298);}
    createNativeReferenceLink(world).assign(s.field3358,null);v(a,0x220,0,0);return;
   }
-  if(byte(a,0x490c)!==0||!held&&!low(shell().flag2d0)){v(a,0x84,2,5);v(a,0xbc);return (yield* resolveNativeTaskResultTask(createNativePetState(a,world).newStateTask(10)));}
+  const forcedDrop=byte(a,0x490c)!==0;
+  if(forcedDrop||!held&&!low(shell().flag2d0)){
+   // The generic grabbed update centers the body on the cursor first. Preserve
+   // the scruff-held position on release, as on every preceding held frame.
+   if(!forcedDrop)follow(a,false,size);
+   v(a,0x84,2,5);v(a,0xbc);return (yield* resolveNativeTaskResultTask(createNativePetState(a,world).newStateTask(10)));
+  }
   let spun=false;
   if(held){s.flag214=0;fudgers.setAimTarget(0x1e0,normalizePetzAngle((v(a,0x374,s.field3ee4)+0x40)|0));}
   else if(low(v(a,0x3e4))){s.flag214=0;fudgers.setAimTarget(0x1e0,v(a,0x374,a)<=0?-0x80:0x80);s.flag4b6c=0;spun=true;}

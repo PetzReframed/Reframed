@@ -68,6 +68,10 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
   const {info,pixels}=target,width=p.right-p.left,height=p.bottom-p.top;
   let state=surfaces.get(p.handle);
   if(!state||state.owner.length!==info.width*info.height){state={owner:new Uint16Array(info.width*info.height),layers:[],depth:0};surfaces.set(p.handle,state);}
+  // Motion is determined from logical anchors, independently of changed pixels.
+  const anchor=p.anchor??{kind:'bounds',x:(bounds.field0+bounds.field8)>>1,y:bounds.fieldc},previous=anchors.get(actor);
+  const compatible=previous?.kind===anchor.kind,dx=compatible?previous.x-anchor.x:0,dy=compatible?previous.y-anchor.y:0;
+  const moving=(dx!==0||dy!==0)&&Math.abs(dx)<=MAX_STEP&&Math.abs(dy)<=MAX_STEP;
   const {owner}=state,z=++state.depth;let mask,any=false,color=null;
   // WASM: the rectangle's current rows, its previous copy and owner rows go to
   // scratch (16 slack bytes after each pixel block for the SIMD reads).
@@ -75,22 +79,22 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
    const n=width*height,previous=n*3+16,maskAt=previous+n*3+16,ownerAt=(maskAt+n+1)>>1,{u8,u16}=wasm.reserve(ownerAt*2+n*2);
    for(let y=0;y<height;y++){const at=row(info,p.top+y)+p.left*3,o=(p.top+y)*info.width+p.left;u8.set(pixels.subarray(at,at+width*3),y*width*3);u16.set(owner.subarray(o,o+width),ownerAt+y*width);}
    u8.set(p.copy,previous);any=wasm.motionMask(0,previous,maskAt,ownerAt*2,n,z)!==0;
-   if(any){for(let y=0;y<height;y++)owner.set(u16.subarray(ownerAt+y*width,ownerAt+(y+1)*width),(p.top+y)*info.width+p.left);mask=u8.slice(maskAt,maskAt+n);color=u8.slice(0,n*3);}
-  }else{mask=new Uint8Array(width*height);
+   if(any){for(let y=0;y<height;y++)owner.set(u16.subarray(ownerAt+y*width,ownerAt+(y+1)*width),(p.top+y)*info.width+p.left);if(moving){mask=u8.slice(maskAt,maskAt+n);color=u8.slice(0,n*3);}}
+  }else{if(moving)mask=new Uint8Array(width*height);
   for(let y=0;y<height;y++){
    const at=row(info,p.top+y)+p.left*3,from=y*width*3;
    for(let x=0;x<width;x++){
     const s=at+x*3,c=from+x*3;
-    if(pixels[s]!==p.copy[c]||pixels[s+1]!==p.copy[c+1]||pixels[s+2]!==p.copy[c+2]){mask[y*width+x]=1;owner[(p.top+y)*info.width+p.left+x]=z;any=true;}
+    if(pixels[s]!==p.copy[c]||pixels[s+1]!==p.copy[c+1]||pixels[s+2]!==p.copy[c+2]){if(moving)mask[y*width+x]=1;owner[(p.top+y)*info.width+p.left+x]=z;any=true;}
    }
   }}
   // Anchors stay logical: the display blit cancels a changed bitmap origin.
-  const anchor=p.anchor??{kind:'bounds',x:(bounds.field0+bounds.field8)>>1,y:bounds.fieldc},previous=anchors.get(actor);anchors.set(actor,anchor);
-  if(!any){layerOf.delete(actor);return;}
-  const compatible=previous?.kind===anchor.kind,dx=compatible?previous.x-anchor.x:0,dy=compatible?previous.y-anchor.y:0;
+  anchors.set(actor,anchor);
+  // Static paint remains in the owner map and still occludes moving actors.
+  if(!any||!moving){layerOf.delete(actor);return;}
   if(!color){color=new Uint8Array(width*height*3);
   for(let y=0;y<height;y++){const at=row(info,p.top+y)+p.left*3;color.set(pixels.subarray(at,at+width*3),y*width*3);}}
-  const layer={z,left:p.left,top:p.top,width,height,mask,color,under:p.copy,dx,dy,moving:(dx!==0||dy!==0)&&Math.abs(dx)<=MAX_STEP&&Math.abs(dy)<=MAX_STEP,taken:0};
+  const layer={z,left:p.left,top:p.top,width,height,mask,color,under:p.copy,dx,dy,moving,taken:0};
   state.layers.push(layer);layerOf.set(actor,layer);
  }
  // Records the back surface and offset each display shows (from its blits).
@@ -114,8 +118,8 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
   const width=x1-x0,height=y1-y0,patchOwner=new Uint16Array(width*height);
   for(let y=0;y<height;y++)patchOwner.set(map.subarray((y0+y)*info.width+x0,(y0+y)*info.width+x1),y*width);
   map.fill(0);
-  // Layers that touch the patch: moving ones slide; the rest only occlude.
-  const inside=frame.filter(l=>l.left<x1&&l.left+l.width>x0&&l.top<y1&&l.top+l.height>y0);
+  // Only sliding layers need transport; the owner map retains static occluders.
+  const inside=frame.filter(l=>l.moving&&l.left<x1&&l.left+l.width>x0&&l.top<y1&&l.top+l.height>y0);
   return {x:x0+blit.dx,y:y0+blit.dy,width,height,owner:patchOwner,layers:inside.map(l=>({...l,left:l.left-x0,top:l.top-y0}))};
  }
  // Display offset (display - bitmap) and source bitmap of a display's blits.

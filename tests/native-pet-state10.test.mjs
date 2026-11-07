@@ -108,3 +108,20 @@ test('StateDropped routes Pet +364 to IsSpriteAboveHorizon1 (4b5e80)',()=>{
  f.world.invokeUnknownNativeBounceDockVirtual=(a,t,slot)=>{throw Error(`unrouted 0x${slot.toString(16)}`);};
  assert.equal(f.api.invoke(f.actor,f.s.field0,0x364,null),0);
 });
+
+// A tall viewport puts valid Kitchen floor above the original screen-bottom
+// heuristic (718 - 4*70 = 438). Trait 5 == 0 otherwise forces long feet-first.
+test('actual floor prevents long feet-first landings for cats/bunnies and dogs/pigs without suppressing airborne landings',()=>{
+ for(const species of [0,1])for(const [centre,onShelf,expected] of [[434,0,0x7d],[352,0,0x7d],[302,0,0x7e],[200,0,0x84],[434,1,0x84]]){
+  const f=fixture({returns:{species,centre,y:centre,floor:352,top:centre-89,bottom:centre+90,trait:0,[0x354]:onShelf},shell:{field2b8:718}});
+  f.s.field3e04=130;f.s.field3e08=70;
+  let floors=0,randoms=0;const area=f.world.invokeNativeState10AreaVirtual;
+  f.world.invokeNativeState10AreaVirtual=(...args)=>{floors++;return area(...args);};
+  f.world.nextRandom=()=>{randoms++;return 0;};
+  f.api.execute(f.actor,1,0);
+  assert.deepEqual(f.events.filter(e=>e[0]===0x8b8).map(e=>e[1]),[expected],`species ${species}, centre ${centre}, shelf ${onShelf}`);
+  assert.equal(floors,1);assert.equal(randoms,0);
+  assert.equal(f.s.field4b30,expected===0x84?0x84:0);
+  assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ }
+});

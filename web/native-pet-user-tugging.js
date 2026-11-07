@@ -1,3 +1,4 @@
+import {createNativeGoalManagerQueries} from './native-goal-manager-queries.js';
 import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
@@ -71,7 +72,8 @@ export function createNativePetUserTugging(world) {
     const s = actor.execution, v = (slot, ...args) => invoke(actor, s.field0, slot, ...args);
     if (flag(s, 0x496c)) {
       const manager = s.field3d50, table = manager.field0;
-      if (!nil(call('invokeNativePetUserTuggingGoalVirtual', actor, manager, table, 8, -1, 0, 0, 100))) yield* endTugTask(actor,s.field0,0);
+      const urgent=world.invokeNativePetUserTuggingGoalVirtual===undefined?createNativeGoalManagerQueries(world).invoke(manager,table,8,-1,0,0,100):call('invokeNativePetUserTuggingGoalVirtual',actor,manager,table,8,-1,0,0,100);
+      if (!nil(urgent)) yield* endTugTask(actor,s.field0,0);
       return;
     }
     const held = v(0x100);

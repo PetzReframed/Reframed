@@ -32,7 +32,7 @@ async function fixture(){
 test('export writes each pet, playscene and photo as its own named file with its exact bytes, and backup.json; restore hands each store its checked entries',{skip},async()=>{
  const {cat,garden,picture,postcard,petFiles,sceneFiles,photoFiles}=await fixture(),source=stores(petFiles,sceneFiles,photoFiles);
  const first=await exportBrowserPlayerBackup(source),again=await exportBrowserPlayerBackup(source);
- assert.equal(first.file.name,'petz-player-backup.zip');assert.equal(first.file.type,'application/zip');assert.deepEqual([first.pets,first.playscenes,first.photos],[3,1,2]);
+ assert.match(first.file.name,/^petz-player-backup-\d{8}T\d{6}\.\d{3}Z\.zip$/);assert.equal(first.file.type,'application/zip');assert.deepEqual([first.pets,first.playscenes,first.photos],[3,1,2]);
  assert.deepEqual(new Uint8Array(await first.file.arrayBuffer()),new Uint8Array(await again.file.arrayBuffer()));
  const members=await unzip(first.file),catId=await sha(cat),gardenId=await sha(garden);
  assert.deepEqual(Object.keys(members),['backup.json','Pets/Pouncer.pet','Pets/RunAway Petz/Pouncer2.pet','Pets/Petz Missing Breedz/'+euro+' Cat.pet','Playscenes/'+euro+' Park.env','Photos/petz0.bmp','Photos/petz1.bmp']);

@@ -7,7 +7,7 @@ import {openBrowserNativePetStorage} from './browser-native-pet-storage.js';
 import {loadNativeApplicationPayload} from './native-application-loader.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserRateOverlaySetting} from './browser-rate-overlay.js';
-import {createBrowserVoiceFeedbackSetting,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting} from './browser-general-options-extension.js';
+import {createBrowserVoiceFeedbackSetting,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting} from './browser-general-options-extension.js';
 
 let bridge=null,application=null,snapshotTimer=0,frameRate=null;
 const closeRequests=new Map();let nextCloseRequest=1;
@@ -16,7 +16,7 @@ const post=(message,transfer=[])=>self.postMessage(message,transfer);
 const failure=error=>({m:String(error?.message??error),n:error?.name??'Error',s:String(error?.stack??''),...(Number.isInteger(error?.nativeCode)?{nativeCode:error.nativeCode}:{})});
 function publishSnapshot(){if(application)post({k:'snapshot',v:JSON.parse(JSON.stringify(application.snapshot()))});}
 
-async function create({buffer,roots,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,voiceFeedback:feedback=true,weatherFast:fast=true,pigsBunnies:pigs=false}){
+async function create({buffer,roots,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,voiceFeedback:feedback=true,weatherFast:fast=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false}){
  bridge=connectBrowserWorkerPage({buffer,roots,post});
  const {container,optionStorage,audioContext,viewport}=bridge;
  // General Options' Presentation FPS changes the frame rate here; the page persists it and presents with it.
@@ -28,9 +28,11 @@ async function create({buffer,roots,uiConfiguration,storageNamespace,helpMenu,fr
  // Its fast weather switch (port setting, on by default): the page persists it; the game here applies it.
  const weatherFast=createBrowserWeatherFastSetting({storage:{getItem:()=>String(fast!==false),setItem(){}}});weatherFast.subscribe(value=>post({k:'weatherFast',v:value}));
  const pigsBunnies=createBrowserPigsBunniesSetting({storage:{getItem:()=>String(pigs===true),setItem(){}}});pigsBunnies.subscribe(value=>post({k:'pigsBunnies',v:value}));
+ const neglectOffline=createBrowserNeglectOfflineSetting({storage:{getItem:()=>String(protect===true),setItem(){}}});neglectOffline.subscribe(value=>post({k:'neglectOffline',v:value}));
+ const neglectPutAway=createBrowserNeglectPutAwaySetting({storage:{getItem:()=>String(protectPutAway===true),setItem(){}}});neglectPutAway.subscribe(value=>post({k:'neglectPutAway',v:value}));
  const [{createBrowserNativeApplication},payload,petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:progress=>post({k:'progress',v:progress})}),openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
- application=await createBrowserNativeApplication({uiConfiguration,helpMenu,payload,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,voiceFeedback,weatherFast,pigsBunnies,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation}),
+ application=await createBrowserNativeApplication({uiConfiguration,helpMenu,payload,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,voiceFeedback,weatherFast,pigsBunnies,neglectOffline,neglectPutAway,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation}),
   viewport:()=>viewport(),
   onFailure:error=>{publishSnapshot();post({k:'failure',e:failure(error)});},
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},

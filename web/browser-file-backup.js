@@ -26,6 +26,11 @@ function crc32(bytes) {
 }
 function invalid(message) { throw new Error(`Invalid file library backup: ${message}`); }
 
+// ISO 8601 basic UTC form keeps timestamps valid in Windows filenames.
+export function backupArchiveFilename(prefix) {
+  return `${prefix}-${new Date().toISOString().replace(/[-:]/g, "")}.zip`;
+}
+
 export function encodeFileBackup(manifest, files) {
   const members = {};
   for (const { id, bytes } of files) {
@@ -33,7 +38,7 @@ export function encodeFileBackup(manifest, files) {
     members[`files/${id}`] = bytes;
   }
   const bytes = encodeBackupArchive("manifest.json", manifest, members);
-  return new File([bytes], "petz-file-library.zip", { type: "application/zip", lastModified: 0 });
+  return new File([bytes], backupArchiveFilename("petz-file-library"), { type: "application/zip", lastModified: 0 });
 }
 
 // The same bounded container with named members ({path: bytes}) and a named

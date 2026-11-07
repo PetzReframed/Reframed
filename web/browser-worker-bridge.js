@@ -6,6 +6,14 @@ import {createBrowserRemoteWorkerObjects} from './browser-remote-objects.js';
 import {createBrowserWorkerCanvases} from './browser-worker-canvas.js';
 import {createBrowserRemoteAudioContext} from './browser-remote-audio.js';
 
+// Motion payload arrays are owned by this published frame; poses are not.
+export function browserFrameTransfers(bitmap,motion){
+ const transfers=[bitmap],seen=new Set(transfers);
+ const add=view=>{const buffer=view?.buffer;if(buffer instanceof ArrayBuffer&&!seen.has(buffer)){seen.add(buffer);transfers.push(buffer);}};
+ if(motion){add(motion.base);add(motion.patch?.owner);for(const layer of motion.patch?.layers??[]){add(layer.mask);add(layer.color);add(layer.under);}}
+ return transfers;
+}
+
 // Option storage is read every update; reads are cached in the worker. Writes go
 // through to the page synchronously (failures still reach native code) and
 // storage events from other documents drop the affected keys.
@@ -23,7 +31,7 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
  const channel=createBrowserRemoteWorkerChannel(buffer,{poke:()=>post({k:'poke'}),handle:request=>objects.invoke(request)});
  // A frame's overlays name their page elements by handle (the page presenter places them).
  const overlay=o=>({seq:o.seq,element:objects.handleOf(o.element),x:o.x,y:o.y,hidden:o.hidden,dx:o.dx,dy:o.dy,styles:o.styles.map(([e,k,v])=>[objects.handleOf(e),k,v])});
- const canvases=createBrowserWorkerCanvases({send:(canvas,bitmap,motion,frame,overlays)=>post({k:'frame',i:objects.handleOf(canvas),b:bitmap,m:motion,f:frame,o:overlays&&overlays.map(overlay)},[bitmap]),sendPoses:(canvas,poses)=>post({k:'poses',i:objects.handleOf(canvas),p:poses})});
+ const canvases=createBrowserWorkerCanvases({send:(canvas,bitmap,motion,frame,overlays)=>post({k:'frame',i:objects.handleOf(canvas),b:bitmap,m:motion,f:frame,o:overlays&&overlays.map(overlay)},browserFrameTransfers(bitmap,motion)),sendPoses:(canvas,poses)=>post({k:'poses',i:objects.handleOf(canvas),p:poses})});
  // Queued writes and later() calls left at the end of a task are posted.
  objects=createBrowserRemoteWorkerObjects({call:message=>channel.call(message),post:message=>channel.post(message),canvasFactory:proxy=>canvases.wrap(proxy)});
  const root=(name,info)=>roots[name]===undefined?undefined:objects.proxy(roots[name],info);

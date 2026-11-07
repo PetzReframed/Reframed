@@ -46,6 +46,51 @@ class NativePetState9EvidenceTests(unittest.TestCase):
         for constant in ("0x40000010", "0x40000063", "0x256", "0x29a"):
             self.assertTrue(any(constant in op for _, op in body), constant)
 
+    def test_original_grabbed_positioning_precedes_pet_state_update(self):
+        # RunUpdate receives actor+3430; its embedded machine is +8d0 (=3d00).
+        instructions = {i.address: (i.mnemonic, i.op_str) for i in
+                        self.disassembler.disasm(self.read(0x4D2D90, 0x504), 0x4D2D90)}
+        self.assertEqual(instructions[0x4D2DB1], ("call", "0x4a7670"))
+        self.assertEqual(instructions[0x4D31C2], ("mov", "edx, dword ptr [edi + 0x8d0]"))
+        self.assertEqual(instructions[0x4D31C8], ("lea", "ecx, [edi + 0x8d0]"))
+        self.assertEqual(instructions[0x4D31CE], ("call", "dword ptr [edx + 0x10]"))
+        # The base update tests the holder against Cursor and calls grabbed +1a0.
+        # There is no mouse-button/state9 exception in this complete branch.
+        self.assertEqual(self.body(0x4A7673, 0x4A7697), [
+            ("call", "0x4c0c20"), ("call", "0x4ba5a0"),
+            ("cmp", "dword ptr [esi + 0x808], eax"), ("jne", "0x4a7697"),
+            ("mov", "eax, dword ptr [esi - 0x3430]"),
+            ("lea", "ecx, [esi - 0x3430]"), ("call", "dword ptr [eax + 0x1a0]"),
+        ])
+        grabbed = self.body(0x4A7786, 0x4A77D4)
+        self.assertEqual(grabbed[:3], [("mov", "al, byte ptr [esi + 0x3bac]"),
+                                      ("test", "al, al"), ("je", "0x4a77d4")])
+        self.assertIn(("mov", "ecx, dword ptr [eax + 0x2f8]"), grabbed)
+        self.assertIn(("mov", "edx, dword ptr [eax + 0x2fc]"), grabbed)
+        self.assertIn(("call", "0x45e940"), grabbed)  # cursor graphic offset
+        self.assertIn(("call", "dword ptr [edx + 0x40]"), grabbed)  # SetHoldPoint
+
+    def test_original_cursor_release_jumps_past_scruff_follow(self):
+        self.assertEqual(self.body(0x508417, 0x50843C), [
+            ("mov", "al, byte ptr [esi + 0x490c]"), ("test", "al, al"),
+            ("jne", "0x508e4d"),  # forced release keeps its separate short circuit
+            ("test", "bl, bl"), ("jne", "0x50843c"),  # carried by another pet
+            ("call", "0x4783f0"), ("mov", "cl, byte ptr [eax + 0x2d0]"),
+            ("test", "cl, cl"), ("je", "0x508e4d"),  # cursor button released
+        ])
+        follow = self.body(0x508D65, 0x508E4D)
+        self.assertEqual(follow[:4], [("mov", "edi, dword ptr [esi]"), ("push", "2"),
+                                     ("mov", "ecx, esi"), ("call", "dword ptr [edi + 0xe8]")])
+        self.assertIn(("call", "dword ptr [edi + 0xf8]"), follow)
+        self.assertIn(("call", "dword ptr [edx + 0x328]"), follow)
+        self.assertEqual(follow[-2:], [("call", "dword ptr [eax + 0x2c]"),
+                                      ("jmp", "0x508e6e")])
+        release = self.body(0x508E4D, 0x508E6E)
+        self.assertEqual([operand for opcode, operand in release if opcode == "call"],
+                         ["dword ptr [edx + 0x84]", "dword ptr [eax + 0xbc]", "0x4d32f0"])
+        self.assertEqual(release[-3:], [("push", "0xa"), ("mov", "ecx, esi"),
+                                       ("call", "0x4d32f0")])
+
     def test_pet_helpers(self):
         for table in (0x5B7E28, 0x5B88C0, 0x5B92D8):
             self.assertEqual(self.dword(table + 0x3E4), 0x4B78C0)

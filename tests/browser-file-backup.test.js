@@ -89,7 +89,8 @@ export default async function runBrowserFileBackupTests(test, equal, assert) {
     equal(FILE_BACKUP_LIMITS, { archiveBytes: 268435456, fileBytes: 268435456,
       manifestBytes: 4194304, files: 4096, nameBytes: 1024, inflateStallBytes: 131072 });
     const first = encodeFileBackup(manifestFor([]), []), second = encodeFileBackup(manifestFor([]), []);
-    equal([first.name, first.type, first.lastModified], ["petz-file-library.zip", "application/zip", 0]);
+    assert(/^petz-file-library-\d{8}T\d{6}\.\d{3}Z\.zip$/.test(first.name), "Backup filename requires an ISO 8601 UTC timestamp.");
+    equal([first.type, first.lastModified], ["application/zip", 0]);
     await sameBytes(first, new Uint8Array(await second.arrayBuffer()));
     const decoded = await decodeFileBackup(first);
     equal(decoded.manifest, manifestFor([]));

@@ -20,6 +20,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
+from tests.check_browser_native_cleanup import confirm_cleanup
 from tests.native_application_context import native, application_worker
 from tests.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.check_browser_native_dressing import PAGE, CLOSET, module_of
@@ -132,6 +133,7 @@ def run(browser, origin, runtime):
                 results[module] = {k: g[k] for k in ('kind', 'rect', 'dog', 'cat', 'table')}
             page.get_by_role('menubar').get_by_role('menuitem', name='Options', exact=True).click()
             page.get_by_role('menuitem', name=re.compile(r'^Clean', re.I)).click()
+            confirm_cleanup(page)
             ticks(20)
             left = [g for g in native(page, GARMENTS) if not g.get('freed') and g['deleted'] == 0]
             assert not left, left

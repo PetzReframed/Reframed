@@ -4,10 +4,10 @@ import re
 from pathlib import Path
 
 ENV_PATH = Path(__file__).resolve().parent.parent / '.env'
-KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_SKIP_PREGAME', 'PETZ_FRAME_INTERPOLATION', 'PETZ_FPS', 'PETZ_PIGS_BUNNIES', 'PETZ_MAX_PETS')
+KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_SKIP_PREGAME', 'PETZ_FRAME_INTERPOLATION', 'PETZ_FPS', 'PETZ_PIGS_BUNNIES', 'PETZ_PREVENT_OFFLINE_NEGLECT', 'PETZ_PREVENT_PUT_AWAY_NEGLECT', 'PETZ_MAX_PETS')
 FRAME_INTERPOLATION = ('pose', 'translation', 'off')
 
-def load_runtime_config(path=ENV_PATH, environ=None):
+def load_environment_values(keys, path=ENV_PATH, environ=None):
     values = {}
     if Path(path).is_file():
         for number, line in enumerate(Path(path).read_text(encoding='utf-8-sig').splitlines(), 1):
@@ -16,7 +16,7 @@ def load_runtime_config(path=ENV_PATH, environ=None):
                 continue
             key, sep, value = line.removeprefix('export ').partition('=')
             key = key.strip()
-            if key not in KEYS:
+            if key not in keys:
                 continue
             if not sep:
                 raise ValueError(f'.env line {number}: expected KEY=VALUE')
@@ -31,7 +31,12 @@ def load_runtime_config(path=ENV_PATH, environ=None):
                 value = re.split(r'\s+#', value, maxsplit=1)[0].strip()
             values[key] = value
     env = os.environ if environ is None else environ
-    values.update({key: env[key] for key in KEYS if key in env})
+    values.update({key: env[key] for key in keys if key in env})
+    return values
+
+
+def load_runtime_config(path=ENV_PATH, environ=None):
+    values = load_environment_values(KEYS, path, environ)
     def controls(key):
         rows = [x.strip() for x in values.get(key, '').split(',') if x.strip()]
         for row in rows:
@@ -55,4 +60,6 @@ def load_runtime_config(path=ENV_PATH, environ=None):
     return {'hidden': controls('PETZ_UI_HIDDEN'), 'disabled': controls('PETZ_UI_DISABLED'),
             'skipPregame': boolean('PETZ_SKIP_PREGAME', 'false'), 'frameInterpolation': interpolation, 'fps': int(fps),
             # Adoptable pigs and bunnies (owner-approved deviation), on by default.
-            'pigsBunnies': boolean('PETZ_PIGS_BUNNIES', 'true'), 'maxPets': int(max_pets)}
+            'pigsBunnies': boolean('PETZ_PIGS_BUNNIES', 'true'),
+            'preventOfflineNeglect': boolean('PETZ_PREVENT_OFFLINE_NEGLECT', 'false'),
+            'preventPutAwayNeglect': boolean('PETZ_PREVENT_PUT_AWAY_NEGLECT', 'false'), 'maxPets': int(max_pets)}

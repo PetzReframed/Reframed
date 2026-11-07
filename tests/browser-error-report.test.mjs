@@ -1,8 +1,56 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserErrorReport} from '../web/browser-error-report.js';
+import {createBrowserErrorReport,sampleBrowserErrorContext,bindBrowserErrorReportUpload,BROWSER_ERROR_REPORT_MAX_BYTES} from '../web/browser-error-report.js';
 const reason=(host='127.0.0.1:8000',line=42)=>({name:'Error',message:'Case pickup failed',stack:`Error: Case pickup failed\n    at pickup (http://${host}/native-case-phases.js:${line}:5)`});
 test('reference codes identify message and failure site independently of local server port',()=>{const a=createBrowserErrorReport(reason()),b=createBrowserErrorReport(reason('127.0.0.1:49213'));assert.match(a.code,/^RF-[0-9A-F]{8}$/);assert.equal(a.code,b.code);assert.notEqual(a.code,createBrowserErrorReport(reason('127.0.0.1:8000',50)).code);assert.notEqual(a.code,createBrowserErrorReport({...reason(),message:'Different failure'}).code);});
-test('copy report retains real error, native code and selected context without serializing storage',()=>{const e={...reason(),nativeCode:-1073741819},r=createBrowserErrorReport(e,{phase:'playing',runtime:'worker',snapshot:{scene:'Kitchen',tick:123,state:'failed',pets:['PRIVATE PET DATA'],options:{private:'hidden'}},viewport:{width:2540,height:1253},now:new Date('2026-10-29T12:00:00Z')});for(const text of['Native code: 0xC0000005','Scene: Kitchen','Tick: 123','Runtime: worker','Phase: playing','Browser viewport: 2540 x 1253',e.stack,r.code])assert.ok(r.text.includes(text),text);assert.ok(!r.text.includes('PRIVATE'));assert.ok(!r.text.includes('hidden'));});
+test('copy report retains real error, native code and selected context without serializing storage',()=>{const e={...reason(),nativeCode:-1073741819},r=createBrowserErrorReport(e,{phase:'playing',runtime:'worker',snapshot:{scene:'Kitchen',tick:123,state:'failed',pets:['PRIVATE PET DATA'],options:{private:'hidden'}},viewport:{width:2540,height:1253},now:new Date('2026-10-29T12:00:00Z')});for(const text of['Native code: 0xC0000005','Scene: Kitchen','Tick: 123','Runtime: worker','Phase: playing','Browser viewport: 2540 x 1253','at pickup (/native-case-phases.js:42:5)',r.code])assert.ok(r.text.includes(text),text);assert.ok(!r.text.includes('PRIVATE'));assert.ok(!r.text.includes('hidden'));});
 test('non-Error and startup failures still produce a usable report',()=>{for(const reason of['Worker could not load',null,undefined]){const r=createBrowserErrorReport(reason);assert.match(r.code,/^RF-/);assert.ok(r.text.includes(r.message));assert.ok(r.text.includes('Runtime: unknown'));}});
 test('the last g_Case clear outside Case destruction is appended with its update, scene and stack',()=>{const r=createBrowserErrorReport(reason(),{snapshot:{scene:'Snow Scene',tick:6900,caseNull:{tick:6835,scene:'Snow Scene',stack:'Error: g_Case cleared\n    at unlink (native-reference-link.js:150:5)'}}});assert.ok(r.text.includes('g_Case cleared: tick 6835, scene Snow Scene'));assert.ok(r.text.includes('at unlink (native-reference-link.js:150:5)'));assert.equal(r.code,createBrowserErrorReport(reason()).code);assert.ok(!createBrowserErrorReport(reason(),{snapshot:{tick:1}}).text.includes('g_Case'));});
+
+test('report strips private paths, queries, authorization, controls and unapproved context',()=>{
+ const r=createBrowserErrorReport({message:'Failed C:\\Users\\PrivateName\\Pigo.pet',stack:'Error\u0000\u001b\n at fail (https://user:password@example.test/native-case.js?token=secret:12:4)\nAuthorization: Bearer abcDEF123\n/home/private/.config',cause:{message:'My Secret Pet.pet',nativeCode:5}},{snapshot:{scene:'Private named playscene',tick:2,heap:{heapBytes:4,petName:'Secret'}},breadcrumbs:[{action:'pointer',x:10,y:20,text:'PETNAME'},{action:'text',text:'typed password'}]});
+ for(const secret of ['PrivateName','Pigo.pet','password@example','token=secret','abcDEF123','/home/private','Secret','PETNAME','typed password','Private named'])assert.ok(!r.text.includes(secret),secret);
+ assert.ok(r.text.includes('heap.heapBytes: 4'));assert.ok(r.text.includes('Action: pointer x=10 y=20'));assert.ok(r.text.includes('Cause native code: 5'));assert.ok(!/[\u0000\u001b]/.test(r.text));
+});
+test('UTF-8 report and upload envelope stay bounded with multibyte diagnostics',()=>{
+ const giant=String.fromCodePoint(0x1f408).repeat(50000),r=createBrowserErrorReport({message:giant,stack:giant,cause:giant},{buildId:giant,environment:{userAgent:giant,platform:giant},loadingStage:giant,snapshot:{state:giant,caseNull:{stack:giant}}});
+ assert.ok(new TextEncoder().encode(r.text).length<=BROWSER_ERROR_REPORT_MAX_BYTES);assert.ok(new TextEncoder().encode(JSON.stringify({code:r.code,report:r.text})).length<65536);assert.ok(r.text.endsWith('[report truncated]'));
+});
+test('diagnostic failures are isolated and last scene/tick survives current snapshot failure',()=>{
+ const broken={get message(){throw Error('broken');},get stack(){throw Error('broken');},get cause(){throw Error('broken');}};
+ const snapshot=sampleBrowserErrorContext({snapshot(){throw Error('heap gone');},rateCounters(){throw Error('loop gone');},presentation:()=>({frames:7,private:'ignored'})},{scene:'Kitchen',tick:42,heap:{heapAllocations:3}});
+ const r=createBrowserErrorReport(broken,{snapshot,now:new Date(NaN)});for(const text of ['Tick: 42','Scene: Kitchen','heap.heapAllocations: 3','presentation.frames: 7'])assert.ok(r.text.includes(text));assert.ok(!r.text.includes('ignored'));assert.match(r.code,/^RF-/);
+ const counters={heapBytes:9,get heapAllocations(){throw Error('counter failed');}};assert.deepEqual(sampleBrowserErrorContext({snapshot:()=>({heap:counters})}).heap,{heapBytes:9});
+});
+function uploadFixture(fetch,configuration={enabled:true,maxBytes:65536}){
+ const button={hidden:false,disabled:false,addEventListener(type,fn){this[type]=fn;}},status={},timers=new Map();let next=0;
+ const report=createBrowserErrorReport(reason()),api=bindBrowserErrorReportUpload({button,status,t:(key,value)=>key+(value?.id?':'+value.id:''),configuration,getReport:()=>report,fetch,setTimeout:fn=>{timers.set(++next,fn);return next;},clearTimeout:id=>timers.delete(id)});return{button,status,timers,report,api};
+}
+test('Send is manual, single flight, sends exact contract, and success prevents another upload',async()=>{
+ let finish,calls=0,request;const f=uploadFixture((url,options)=>{calls++;request={url,options};return new Promise(resolve=>finish=resolve);});
+ assert.equal(calls,0);const pending=f.button.click();await Promise.resolve();await f.button.click();assert.equal(calls,1);assert.equal(f.button.disabled,true);
+ assert.equal(request.url,'/api/crash-reports');assert.deepEqual(JSON.parse(request.options.body),{code:f.report.code,report:f.report.text});assert.equal(request.options.redirect,'error');
+ finish({status:201,json:async()=>({id:'20261107T120000.123456Z-RF-1234ABCD-123abc'})});await pending;assert.equal(f.status.textContent,'error.sent:20261107T120000.123456Z-RF-1234ABCD-123abc');assert.equal(f.button.disabled,true);assert.equal(f.timers.size,0);await f.button.click();assert.equal(calls,1);
+});
+test('disabled deployment sends nothing and service failures require another explicit click',async()=>{
+ let calls=0;const off=uploadFixture(()=>calls++,{});assert.equal(off.button.hidden,true);await off.button.click();assert.equal(calls,0);
+ for(const [status,key]of [[429,'sendRateLimited'],[507,'sendFull'],[503,'sendBusy'],[400,'sendRejected'],[403,'sendRejected'],[413,'sendRejected']]){const f=uploadFixture(async()=>{calls++;return{status};});const before=calls;await f.button.click();assert.equal(calls,before+1);assert.equal(f.button.disabled,false);assert.equal(f.status.textContent,'error.'+key);await Promise.resolve();assert.equal(calls,before+1);}
+});
+test('timeout aborts without automatic retry; explicit retry can succeed',async()=>{
+ let calls=0,signal;const f=uploadFixture(async(_url,options)=>{signal=options.signal;if(++calls===1)return new Promise(()=>{});return{status:201,json:async()=>({id:'retry'})};});
+ const pending=f.button.click();await Promise.resolve();[...f.timers.values()][0]();await pending;assert.equal(signal.aborted,true);assert.equal(f.status.textContent,'error.sendTimeout');assert.equal(f.button.disabled,false);assert.equal(calls,1);await f.button.click();assert.equal(calls,2);assert.equal(f.button.disabled,true);
+});
+test('invalid success, network failure and oversized payload remain copyable and unsent',async()=>{
+ for(const send of [async()=>({status:201,json:async()=>({id:'<script>'})}),async()=>{throw Error('network');}]){const f=uploadFixture(send);await f.button.click();assert.equal(f.button.disabled,false);assert.ok(f.report.text.startsWith('Petz5Reframed error report'));}
+ let calls=0;const small=uploadFixture(()=>calls++,{enabled:true,maxBytes:10});await small.button.click();assert.equal(calls,0);assert.equal(small.status.textContent,'error.sendRejected');
+});
+
+test('lone UTF-16 surrogates become valid UTF-8 text without losing complete astral characters',()=>{
+ const r=createBrowserErrorReport({message:'bad \uD800 pair \uDC00 and \uD83D\uDC08'});
+ assert.ok(r.text.includes('bad \uFFFD pair \uFFFD and \uD83D\uDC08'));
+ assert.equal(new TextDecoder('utf-8',{fatal:true}).decode(new TextEncoder().encode(r.text)),r.text);
+});
+
+test('presentation FPS does not imply interpolation; only explicit configuration is reported',()=>{
+ const r=createBrowserErrorReport(reason(),{fps:60,frameInterpolation:'off'});assert.ok(r.text.includes('Presentation FPS: 60'));assert.ok(r.text.includes('Configured interpolation: off'));assert.ok(!r.text.includes('Interpolation: true'));assert.ok(!createBrowserErrorReport(reason(),{fps:60}).text.includes('interpolation'));
+});

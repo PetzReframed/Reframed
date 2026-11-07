@@ -58,6 +58,9 @@ def main():
                 assert all(e['published'] and e['phase'] == 'idle' for e in painted['events'] if e['message'] == 15), painted
                 dialog = page.locator('[data-native-dialog-id="252"]')
                 assert dialog.get_attribute('aria-modal') == 'false'
+                menu_bounds = dialog.evaluate("""e=>{const w=e.getBoundingClientRect(),bar=e.querySelector('[role=menubar]'),b=bar.getBoundingClientRect();return {window:[w.left,w.right],bar:[b.left,b.right],position:getComputedStyle(bar).position};}""")
+                assert menu_bounds['bar'] == [menu_bounds['window'][0]+3,menu_bounds['window'][1]-3], menu_bounds
+
                 page.locator('#main-input').click()
                 assert page.evaluate('editor.snapshot().mainClicks') == 1
                 combo = dialog.locator('[data-native-control-id="1379"]')
@@ -90,6 +93,11 @@ def main():
                 assert [e['message'] for e in teardown] == [2, 130], teardown
                 assert teardown[0]['children'] and not teardown[1]['children'], teardown
                 assert page.locator('[data-native-dialog-id="252"]').count() == 0
+                second_bounds = page.locator('[data-native-dialog-id="253"]').evaluate("""e=>{const w=e.getBoundingClientRect(),b=e.querySelector('[role=menubar]').getBoundingClientRect();return [b.left-w.left,w.right-b.right];}""")
+                assert second_bounds == [3,3], second_bounds
+                evidence=ROOT/'local'/'editor-menu-bounds';evidence.mkdir(parents=True,exist_ok=True)
+                page.locator('[data-native-dialog-id="253"]').screenshot(path=str(evidence/'editor-menu.png'))
+
                 page.wait_for_function("editor.snapshot().events.some(e=>e.message===15 && e.phase==='idle' && e.published)")
                 modal = page.evaluate('editor.modal()')
                 assert modal['ownerInert'], modal

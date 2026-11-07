@@ -12,8 +12,8 @@ function fixture(uiConfiguration={},{fps=20,overlay=false,withOverlay=true,feedb
  return{node,calls,frameRate,rateOverlay,voiceFeedback,fps:node&&find(node,'Presentation FPS'),box:node&&find(node,'Show FPS / TPS overlay'),feedback:node&&find(node,'Show voice command feedback')};
 }
 
-test('General Options gains a separate browser settings panel below the original dialog',()=>{
- const f=fixture();assert.equal(f.node.dataset.portGeneralOptions,'true');assert.equal(f.node.style.position,'absolute');assert.equal(f.node.style.top,'100%');
+test('General Options puts Display controls inside the native dialog',()=>{
+ const f=fixture();assert.equal(f.node.dataset.portGeneralOptions,'true');assert.equal(f.node.style.position,'absolute');assert.equal(f.node.dataset.nativeDialogClient,'true');assert.equal(f.node.style.inset,'0');
  assert.deepEqual(f.fps.children.map(o=>[o.value,o.textContent,o.disabled]),[['20','20 (Original)',false],['40','40',false],['60','60',false]]);assert.equal(f.fps.value,'20');assert.equal(f.box.type,'checkbox');assert.equal(f.box.checked,false);
  f.fps.value='60';f.fps.fire('change');assert.equal(f.frameRate.fps,60);f.box.checked=true;f.box.fire('change');assert.deepEqual(f.calls,[['fps',60],['overlay',true]]);
  assert.equal(fixture({},{fps:40,overlay:true}).box.checked,true);assert.equal(fixture({},{fps:40}).fps.value,'40');
@@ -32,19 +32,19 @@ test('the overlay switch has its own key, and with nothing to show there is no e
  assert.equal(fixture({hidden:[BROWSER_FPS_OVERLAY_CONTROL]}).box,undefined);
  const locked=fixture({disabled:[BROWSER_FPS_OVERLAY_CONTROL]});assert.equal(locked.box.disabled,true);locked.box.checked=true;locked.box.fire('change');assert.deepEqual(locked.calls,[]);assert.equal(locked.box.checked,false);
  assert.equal(fixture({hidden:['menu.options.frame_rate',BROWSER_FPS_OVERLAY_CONTROL]}).node,null);
- assert.equal(fixture({hidden:['menu.options.general_options']}).node.children.length,1,'the dialog key itself does not hide the FPS select');
+ assert.ok(fixture({hidden:['menu.options.general_options']}).fps,'the dialog key itself does not hide the FPS select');
  assert.equal(fixture({hidden:['menu.options.frame_rate']},{withOverlay:false}).node,null);
 });
 
 test('the voice command feedback switch (default on) has its own key and storage, and follows Voice Commands',()=>{
  assert.equal(BROWSER_VOICE_FEEDBACK_CONTROL,'menu.options.general_options.voice_feedback');
  const f=fixture({},{withFeedback:true});assert.equal(f.feedback.type,'checkbox');assert.equal(f.feedback.checked,true);
- assert.deepEqual(all(f.node).filter(c=>c.tag==='span').map(c=>c.textContent),['Presentation FPS','Show FPS / TPS overlay','Show voice command feedback']);
+ assert.deepEqual(all(f.node).filter(c=>c.tag==='span'&&c.textContent&&c.textContent!=='Display').map(c=>c.textContent),['Presentation FPS','Show FPS / TPS overlay','Show voice command feedback']);
  f.feedback.checked=false;f.feedback.fire('change');assert.deepEqual(f.calls,[['feedback',false]]);assert.equal(f.voiceFeedback.enabled,false);
  assert.equal(fixture({},{withFeedback:true,feedback:false}).feedback.checked,false);
  for(const key of [BROWSER_VOICE_FEEDBACK_CONTROL,'menu.options.voice_commands','command.61203'])assert.equal(fixture({hidden:[key]},{withFeedback:true}).feedback,undefined,key);
  const locked=fixture({disabled:[BROWSER_VOICE_FEEDBACK_CONTROL]},{withFeedback:true});assert.equal(locked.feedback.disabled,true);locked.feedback.checked=false;locked.feedback.fire('change');assert.deepEqual(locked.calls,[]);assert.equal(locked.feedback.checked,true);
- assert.equal(fixture({hidden:['menu.options.frame_rate']},{withOverlay:false,withFeedback:true}).node.children[0].children.length,2,'legend and the feedback row');
+ assert.equal(fixture({hidden:['menu.options.frame_rate']},{withOverlay:false,withFeedback:true}).node.children.length,1,'feedback row within existing Help group');
  assert.equal(fixture({hidden:['menu.options.frame_rate',BROWSER_VOICE_FEEDBACK_CONTROL]},{withOverlay:false,withFeedback:true}).node,null);
 });
 
@@ -72,20 +72,17 @@ test('the General Options port layout drops the logo and the Sound Effects group
   [0x527,'W',171,122,93,29,0x50000007],[0x528,'D',171,156,93,67,0x50020007],[0x40b,'Enabled',179,133,78,12,0x50010003],[0x4f8,'Radio1',177,166,75,12,0x50020009],[0x4f9,'Radio1',177,179,75,12,0x50020009],[0x4fa,'Radio1',177,193,75,12,0x50020009],[0x4fb,'Radio1',177,206,75,12,0x50020009]];
  const template=Object.freeze({width:268,height:281,style:0x90c808c0,controls:Object.freeze(rows.map(([id,title,x,y,width,height,style])=>Object.freeze({id,title,x,y,width,height,style})))});
  const out=browserGeneralOptionsLayout(template),at=(id,title)=>out.controls.find(c=>c.id===id&&(title===undefined||c.title===title)),shown=c=>Boolean(c.style&0x10000000);
- assert.equal(out.width,268);assert.equal(out.height,225);assert.equal(out.style,template.style);assert.deepEqual(out.controls.map(c=>[c.id,c.title,c.x,c.width,c.height]),template.controls.map(c=>[c.id,c.title,c.x,c.width,c.height]),'same controls, order, texts and sizes');
- assert.deepEqual(out.controls.map(c=>c.style&~0x10000000),template.controls.map(c=>c.style&~0x10000000),'only WS_VISIBLE changes');
- assert.deepEqual([0x527,0x40b,0x528,0x4f8,0x4f9,0x4fa,0x4fb].map(id=>at(id).y),[4,15,38,48,61,75,88]);
- assert.equal(at(0x527).y,at(0xffff,'Supply Case').y,'Weather Effects starts level with Supply Case');
- for(const c of [at(0x405),at(0x3f8),at(0x401),at(0x403),at(0xffff,'Sound Effects')])assert.equal(shown(c),false,c.title);
- assert.ok(at(0x405).y>=out.height,'the logo frame lies below the client area');
- assert.deepEqual(['Camera Options','Startup','Warnings and Confirmations','Turn All Warnings && Confirmations On'].map(t=>at(0xffff,t).y),[107,150,193,207]);
- assert.deepEqual([0x3fa,0x402,0x3ff,0x400,0x473,1,2,9].map(id=>at(id).y),[117,130,160,173,204,169,187,205]);
- assert.equal(at(0xffff,'Camera Options').y-(at(0xffff,'Help').y+at(0xffff,'Help').height),4,'the 4-unit gap between groups is kept');
- assert.equal(at(9).y+at(9).height,at(0xffff,'Warnings and Confirmations').y+at(0xffff,'Warnings and Confirmations').height,'Help ends level with the last group');
- assert.equal(out.height-(at(9).y+at(9).height),281-276,'the original bottom margin');
- assert.ok(at(0x528).y+at(0x528).height<at(1).y,'Day-Night Effects ends above OK');
- const visible=out.controls.filter(shown);assert.ok(visible.every(c=>c.y+c.height<=out.height),'nothing shown below the client area');
- for(const id of [0x404,0x3fb,0x3f9,0x3fd,0x406,0x52f,0x3fc,0x3fe])assert.equal(at(id),template.controls.find(c=>c.id===id),'unchanged');
+ assert.equal(out.width,360);assert.equal(out.height,285);assert.equal(out.style,template.style);
+ assert.deepEqual(out.controls.map(c=>[c.id,c.title]),template.controls.map(c=>[c.id,c.title]),'native IDs, labels and order retained');
+ assert.deepEqual(out.controls.map(c=>c.style&~0x10000000),template.controls.map(c=>c.style&~0x10000000),'only visibility styles change');
+ for(const id of [0x405,0x3f8,0x401,0x403,0x52f,0x3fc,0x3fe])assert.equal(shown(at(id)),false);
+ assert.ok(at(0x405).y>=out.height);
+ assert.deepEqual([1,2,9].map(id=>at(id).y),[262,262,262],'common footer');
+ assert.deepEqual([1,2,9].map(id=>at(id).x),[130,206,282]);
+ assert.ok(out.controls.filter(shown).every(c=>c.x>=0&&c.x+c.width<=out.width&&c.y+c.height<=out.height));
+ assert.equal(at(0xffff,'Help').height,56,'room for feedback');
+ assert.equal(at(0x527).height,50,'room for weather setting');
+ assert.ok(at(0xffff,'Warnings and Confirmations').y+at(0xffff,'Warnings and Confirmations').height<at(1).y);
  assert.equal(template.controls.find(c=>c.id===0x527).y,122,'the parsed template is not changed');
 });
 
@@ -94,12 +91,12 @@ test('the fast weather switch (default on) has its own key and storage, and appl
  assert.equal(BROWSER_WEATHER_FAST_CONTROL,'menu.options.general_options.weather_fast');assert.equal(BROWSER_WEATHER_FAST_KEY,'petz-port.weather-fast');
  const calls=[],weatherFast={enabled:true,set:v=>{calls.push(v);weatherFast.enabled=v;}};
  const make=(ui={})=>createBrowserGeneralOptionsExtension({uiConfiguration:ui,weatherFast})(doc);
- const node=make(),box=find(node,'Fast weather (port)');assert.equal(box.type,'checkbox');assert.equal(box.checked,true);
- assert.deepEqual(all(node).filter(c=>c.tag==='span').map(c=>c.textContent),['Fast weather (port)']);
+ const node=make(),box=find(node,'Fast weather');assert.equal(box.type,'checkbox');assert.equal(box.checked,true);
+ assert.deepEqual(all(node).filter(c=>c.tag==='span').map(c=>c.textContent),['Fast weather']);
  box.checked=false;box.fire('change');assert.deepEqual(calls,[false]);assert.equal(weatherFast.enabled,false);
  assert.equal(make({hidden:[BROWSER_WEATHER_FAST_CONTROL]}),null,'hidden, it is left out (here nothing else shows)');
- const locked=find(make({disabled:[BROWSER_WEATHER_FAST_CONTROL]}),'Fast weather (port)');assert.equal(locked.disabled,true);locked.checked=true;locked.fire('change');assert.deepEqual(calls,[false]);assert.equal(locked.checked,false);
- assert.equal(find(createBrowserGeneralOptionsExtension({frameRate:{fps:20,set(){}},weatherFast,uiConfiguration:{hidden:[BROWSER_WEATHER_FAST_CONTROL]}})(doc),'Fast weather (port)'),undefined);
+ const locked=find(make({disabled:[BROWSER_WEATHER_FAST_CONTROL]}),'Fast weather');assert.equal(locked.disabled,true);locked.checked=true;locked.fire('change');assert.deepEqual(calls,[false]);assert.equal(locked.checked,false);
+ assert.equal(find(createBrowserGeneralOptionsExtension({frameRate:{fps:20,set(){}},weatherFast,uiConfiguration:{hidden:[BROWSER_WEATHER_FAST_CONTROL]}})(doc),'Fast weather'),undefined);
  const store=(values={})=>{const map=new Map(Object.entries(values));return{map,getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v))};};
  assert.equal(createBrowserWeatherFastSetting().enabled,true);
  const storage=store(),setting=createBrowserWeatherFastSetting({storage}),seen=[];setting.subscribe(v=>seen.push(v));
@@ -107,4 +104,21 @@ test('the fast weather switch (default on) has its own key and storage, and appl
  assert.equal(createBrowserWeatherFastSetting({storage}).enabled,false,'a new page reads the stored choice');
  assert.equal(createBrowserWeatherFastSetting({storage:store({[BROWSER_WEATHER_FAST_KEY]:'no'})}).enabled,true,'only false switches it off');
  const throwing={getItem(){throw Error('denied');},setItem(){throw Error('denied');}},fallback=createBrowserWeatherFastSetting({storage:throwing});assert.equal(fallback.enabled,true);fallback.set(false);assert.equal(fallback.enabled,false);
+});
+
+test('Cancel/error restore live previews; OK keeps them; repeated close is inert',()=>{
+ const f=fixture({},{withFeedback:true});f.fps.value='60';f.fps.fire('change');f.box.checked=true;f.box.fire('change');f.feedback.checked=false;f.feedback.fire('change');
+ f.node.finish(2);assert.deepEqual([f.frameRate.fps,f.rateOverlay.enabled,f.voiceFeedback.enabled],[20,false,true]);const count=f.calls.length;f.node.finish(1);assert.equal(f.calls.length,count);
+ const ok=fixture();ok.fps.value='40';ok.fps.fire('change');ok.node.finish(0,null,{commandId:1});assert.equal(ok.frameRate.fps,40);
+ const failed=fixture();failed.fps.value='60';failed.fps.fire('change');failed.node.finish(0,Error('failure'),{commandId:1});assert.equal(failed.frameRate.fps,20);
+});
+test('Pets groups reload preference and neglect protection, with rollback and policy',()=>{
+ const pigs={enabled:true,set(v){this.enabled=v;}},neglect={enabled:false,set(v){this.enabled=v;}},offline={enabled:false,set(v){this.enabled=v;}};
+ const node=createBrowserGeneralOptionsExtension({pigsBunnies:pigs,neglectPutAway:neglect,neglectOffline:offline})(doc,{units:{x:n=>n*2,y:n=>n*3}});
+ const box=find(node,'Prevent neglect while put away'),pig=find(node,'Adoptable pigs and bunnies (on reload)');
+ box.checked=true;box.fire('change');pig.checked=false;pig.fire('change');assert.equal(neglect.enabled,true);assert.equal(pigs.enabled,false);assert.equal(offline.enabled,false,'independent offline choice');
+ const closed=find(node,'Prevent neglect while game is closed');closed.checked=true;closed.fire('change');assert.equal(offline.enabled,true);
+ assert.ok(node.children.some(c=>c.dataset.optionsGroup==='pets'&&c.style.left==='364px'));
+ node.finish(2);assert.equal(neglect.enabled,false);assert.equal(offline.enabled,false);assert.equal(pigs.enabled,true);
+ const hidden=createBrowserGeneralOptionsExtension({neglectPutAway:neglect,uiConfiguration:{hidden:['menu.options.general_options.neglect_put_away']}})(doc);assert.equal(hidden,null);
 });

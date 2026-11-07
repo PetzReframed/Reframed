@@ -3,6 +3,12 @@ import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction
 import {translateNativeShellLabel} from './native-shell-labels.js';
 import {createNativeCasePetPopup} from './native-case-pet-popup.js';
 import {createNativeApplicationNotice} from './native-application-notice.js';
+// Browser-only choice; original breed command IDs stay 3000 + descriptor row.
+export const NATIVE_ADOPTION_RANDOM_COMMAND=0xef01;
+export function nativeAdoptionEligibleBreedCount(world){
+ const skip=world.nativePigsBunnies===true?0:(world.getShlGlobals().field278===2?1:0)+1;
+ return Math.max(0,(world.global66a59c|0)-skip);
+}
 // Sprite_Adpt Pick A Pet 4dddc0..4ddfda. Builds one MENUITEMINFOA row per
 // installed breed (wID 3000+row) and queues command 9 at the button's top-right
 // corner. Both watcher events are paused here; only a chosen breed (4ddfe0)
@@ -38,6 +44,12 @@ export function createNativeAdoptionPetMenu(world){
     call('insertMenuItemA',heap.readPointer(raw,at(0x1c)),row,1,span(0x24,44));
     row++;
    }while(row<((global('global66a59c')|0)-d.getInt32(at(0x20),true)));
+   // Insert ahead of the original rows without changing their command IDs or thumbnails.
+   span(0x24,44).fill(0);const randomLabel=span(0x64,0xf0);randomLabel.set([82,97,110,100,111,109,0]);
+   use('translateNativeAdoptionMenuLabel47b0a0',(o,t)=>translateNativeShellLabel(o,t,world),shell(),randomLabel);
+   d.setUint32(at(0x24),44,true);d.setUint32(at(0x28),0x1b,true);d.setUint32(at(0x30),row===0?3:0,true);d.setUint32(at(0x34),NATIVE_ADOPTION_RANDOM_COMMAND,true);
+   heap.writePointer(raw,at(0x3c),null);heap.writePointer(raw,at(0x40),null);heap.writePointer(raw,at(0x48),randomLabel);d.setUint32(at(0x4c),randomLabel.indexOf(0),true);
+   call('insertMenuItemA',menu,0,1,span(0x24,44));
    const button=s.field3d04!==0?16:0;d.setInt32(at(0x14),s['field'+(0x3c68+button).toString(16)],true);d.setInt32(at(0x18),s['field'+(0x3c64+button).toString(16)],true);
    call('clientToScreen',shell().field540,span(0x14,8));
    const current=shell().field75c,x=d.getInt32(at(0x14),true),y=d.getInt32(at(0x18),true);d.setInt32(at(0x50),9,true);

@@ -7,6 +7,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
+from tests.check_browser_native_cleanup import confirm_cleanup
 from tests.check_browser_native_scene_soak import Session
 from tests.check_browser_native_back_yard_hole_checkpoint import start_reloaded_session
 from tests.check_browser_native_family_mode_upgrade import close_game
@@ -52,6 +53,7 @@ def run(browser,origin,runtime,out,legacy):
         canonical={p['token'] for p in before['canonical']};extras={p['token'] for p in before['tools']}-canonical;assert len(canonical)==len(extras)==2
         s.page.get_by_role('menubar').get_by_role('menuitem',name='Options',exact=True).click()
         s.page.get_by_role('menuitem',name=re.compile(r'^Clean',re.I)).click()
+        confirm_cleanup(s.page)
         s.wait(30);after=state();save('after-cleanup',state=after);one_pair(after)
         assert {p['token'] for p in after['canonical']}==canonical
         assert extras.isdisjoint(after['allTokens']),'Extra owners must actually retire, not just become unavailable'

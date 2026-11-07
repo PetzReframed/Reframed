@@ -1,3 +1,4 @@
+import {createNativeNeglectProtection} from '../web/native-neglect-protection.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativePetRegistry} from '../web/native-pet-registry.js';
@@ -16,3 +17,54 @@ test('the re-ID save suspends normalization on its durable write and resumes wit
 test('clock captured once and info pointer reloaded after each clock sample',()=>{const f=fixture(2);const old=f.pets[0];let n=0;f.world.nextUnixTime=()=>{n++;f.world.nextUnixTime=()=>{throw Error('replacement clock');};if(n===1)f.heap.writePointer(f.registry.infos.field0,12,f.pets[1]);return 400000;};f.api.run();assert.equal(old.field30,0);assert.equal(f.pets[1].field30,86400);assert.equal(f.traits[1][7].field4,21);assert.equal(n,2);});
 
 test('normalization resumes the live post-save watcher through the real event and dirty-byte body',()=>{for(const throws of[false,true]){const f=fixture(),old={field0:{},flag14:0,flag15:0},next={field0:{},flag14:1,flag15:0},events=[],error=Error('event');f.registry.descriptorRows()[0].field0=65535;f.world.getAlpoInitializationRegistry=()=>({actors:[],count:0,minimumId:0});f.world.global6597e4=old;f.world.resetEvent=event=>{assert.equal(event,old.field0);assert.equal(old.flag14,1);events.push('pause');};f.world.saveNativeRegistryPet4d9d20=()=>{events.push('save');f.world.global6597e4=next;};f.world.setEvent=event=>{assert.equal(event,next.field0);assert.equal(next.flag15,1);assert.equal(next.flag14,1);events.push('resume');if(throws)throw error;return false;};if(throws)assert.throws(()=>f.api.run(),e=>e===error);else f.api.run();assert.deepEqual(events,['pause','save','resume']);assert.equal(old.flag14,1);assert.equal(next.flag14,throws?1:0);assert.equal(next.flag15,1);}});
+
+
+test('protected elapsed gates preserve neglect, age and original timestamp updates',()=>{
+ const f=fixture();f.world.getShell=()=>({flag364:1});f.traits[0][7].field4=23;
+ f.world.nativeNeglectProtection={elapsedSeconds:(_info,start,end)=>Math.max(0,end-start-86400)};
+ f.api.run();assert.equal(f.traits[0][7].field4,23);assert.equal(f.traits[0][8].field4,13);
+ assert.equal(f.pets[0].field30,0);assert.equal(f.pets[0].field38,0);
+ assert.deepEqual(f.traits[0].slice(0,7).map(t=>t.field4),Array(7).fill(10));
+ // Credits remain available after the switches are off; unprotected time alone
+ // must meet both original day gates before the ordinary increment occurs.
+ f.pets[0].field34=172800;f.pets[0].field3c=172800;f.api.run();
+ assert.equal(f.traits[0][7].field4,34);assert.equal(f.pets[0].field30,172800);
+});
+
+test('native ledger distinguishes current-room pet from stored pet and ignores small toy actors',()=>{
+ const f=fixture(2),area={},toy=f.alloc(4),pet=f.alloc(4);let now=864000;
+ toy.execution={field0:{address:123},get field4b64(){throw Error('Toy PetzInfo offset must not be read');}};
+ pet.execution={field0:{address:0x5b7e28},flag1c8:0,field3b58:{fieldc:area},field4b64:f.pets[0]};
+ f.world.global66a820=area;f.world.global66a860=2;f.world.global66a85c=f.alloc(8);
+ f.heap.writePointer(f.world.global66a85c,0,toy);f.heap.writePointer(f.world.global66a85c,4,pet);
+ f.registry.descriptorRows()[1].field320[0]=1;
+ f.world.nativeNeglectPutAway=true;f.world.nativeNeglectOffline=false;
+ const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+ const ledger=createNativeNeglectProtection(f.world,{storage,key:'test',now:()=>now*1000});ledger.start();
+ now+=172800;ledger.checkpoint();
+ assert.equal(ledger.elapsedSeconds(f.pets[0],864000,now),172800,'room actor retains all elapsed time');
+ assert.equal(ledger.elapsedSeconds(f.pets[1],864000,now),0,'stored roster pet receives put-away credit');
+});
+
+for(const putAway of [false,true])for(const offline of [false,true])test(`real ledger and normalization put-away=${putAway} closed=${offline}`,()=>{
+ const f=fixture(),day=86400;let now=10*day;
+ const p=f.pets[0];p.field30=p.field38=10*day;p.field34=p.field3c=12*day;
+ f.world.nativeNeglectPutAway=putAway;f.world.nativeNeglectOffline=offline;
+ const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+ const make=()=>createNativeNeglectProtection(f.world,{storage,key:'timing',now:()=>now*1000});
+ const session=make();session.start();now=12*day;session.close();
+ now=15*day;f.world.nextUnixTime=()=>now;f.world.getShell=()=>({flag364:1});
+ f.world.nativeNeglectProtection=make();f.api.run();
+ assert.equal(f.traits[0][7].field4,putAway||offline?10:21);
+ assert.equal(f.traits[0][8].field4,13,'age advances regardless of protection');
+ assert.deepEqual(f.traits[0].slice(0,7).map(t=>t.field4),Array(7).fill(10));
+ assert.equal(f.world.nativeNeglectProtection.elapsedSeconds(p,10*day,12*day),putAway?0:2*day);
+ assert.equal(f.world.nativeNeglectProtection.elapsedSeconds(p,12*day,15*day),offline?0:3*day);
+});
+
+test('empty native roster starts and checkpoints before descriptor storage is populated',()=>{
+ const f=fixture(0),values=new Map();
+ const ledger=createNativeNeglectProtection(f.world,{storage:{getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)},key:'empty',now:()=>1000000});
+ ledger.start();ledger.checkpoint();ledger.close();
+ assert.deepEqual(JSON.parse(values.get('empty')).pets,{});
+});

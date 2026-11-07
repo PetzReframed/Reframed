@@ -16,3 +16,33 @@ import {NATIVE_DOWNLOAD_AREA_TABLES} from '../web/native-download-area-construct
   f.manager.field4.fieldc={field0:NATIVE_DOWNLOAD_AREA_TABLES.root};f.world.getScriptCallbackGlobals=()=>f.shell;f.world.getNativeAreaSystemMetric=n=>({32:2,33:2,15:22,4:24})[n];f.world.nativeApplicationDiagnostic=()=>{};f.world.systemParametersInfoA=(_a,_b,raw)=>{new Int32Array(raw.buffer,raw.byteOffset,4).set([0,0,1172,818]);return true;};
   assert.equal(f.api.dispatch(f.manager,{},36,0,info,f.output),1);assert.deepEqual([8,12,16,20,32,36].map(n=>d.getInt32(n,true)),[1028,818,72,0,1028,818]);assert.equal(f.heap.stackDiagnostics().frames,0);
  });
+
+
+import {NATIVE_ADOPTION_RANDOM_COMMAND} from '../web/native-adoption-pet-menu.js';
+function randomAdoptionFixture({count=6,mode=2,on=false,active=true,present=true}={}){
+ const f=setup(),scene={field32a:'Adoption Center'},sprite={adoption:true},calls=[];
+ f.manager.field34=present?[{fieldc:scene}]:[];f.manager.field38=present?1:0;f.manager.field4.fieldc=active&&present?scene:null;
+ f.shell.field278=mode;f.shell.field378=0;Object.assign(f.world,{global66a59c:count,nativePigsBunnies:on,global66aacc:sprite,
+  insertNativeAdoptionPet4ddfe0:(...args)=>calls.push(args),dispatchNativeApplicationMessageVirtual:()=>assert.fail('Random must not fall through to scene messages')});
+ return {...f,scene,sprite,calls};
+}
+test('Random uses one native random draw to select only visible breeds and preserves ordinary insertion flags',()=>{
+ for(const [count,mode,on] of [[6,2,false],[6,0,false],[6,1,false],[6,2,true]])for(const sample of [0,8191,8192,16384,32767]){
+  const f=randomAdoptionFixture({count,mode,on}),eligible=count-(on?0:mode===2?2:1);let draws=0;
+  f.world.nextRandom=()=>{draws++;assert.equal(f.heap.stackDiagnostics().frames,1);return sample;};
+  assert.equal(f.api.dispatch(f.manager,{},273,NATIVE_ADOPTION_RANDOM_COMMAND,0,f.output),1);
+  assert.equal(draws,1);assert.deepEqual(f.calls,[[f.sprite,3000+Math.floor(sample*eligible/32768),1,1]]);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+test('Random outside Adoption Center or with no eligible breeds consumes the command without RNG or insertion',()=>{
+ for(const options of [{active:false},{present:false},{count:2},{count:1},{count:0,on:true}]){
+  const f=randomAdoptionFixture(options);f.world.nextRandom=()=>assert.fail('no eligible active adoption');
+  assert.equal(f.api.dispatch(f.manager,{},273,NATIVE_ADOPTION_RANDOM_COMMAND,0,f.output),1);assert.deepEqual(f.calls,[]);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+test('explicit adoption breed commands remain deterministic and native random insertion failures unwind',()=>{
+ const f=randomAdoptionFixture();f.world.nextRandom=()=>assert.fail('explicit selection must not draw RNG');
+ assert.equal(f.api.dispatch(f.manager,{},273,3002,0,f.output),1);assert.deepEqual(f.calls,[[f.sprite,3002,1,1]]);
+ const g=randomAdoptionFixture(),error=Object.assign(Error('insert failed'),{nativeCode:7});g.world.nextRandom=()=>32767;g.world.insertNativeAdoptionPet4ddfe0=()=>{throw error;};
+ assert.throws(()=>g.api.dispatch(g.manager,{},273,NATIVE_ADOPTION_RANDOM_COMMAND,0,g.output),e=>e===error);assert.equal(g.heap.stackDiagnostics().frames,0);
+});

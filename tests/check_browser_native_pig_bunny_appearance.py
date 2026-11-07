@@ -1,0 +1,200 @@
+"""Controlled-seed public adoption appearance and saved-pet replay.
+
+One fresh profile per invocation; only the normal initializer's LnZ seed input
+is controlled. All selection, adoption, save and shutdown actions use the UI.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import threading
+import time
+import traceback
+
+from playwright.sync_api import sync_playwright
+from petz.import_assets import load_project_assets
+from petz.server import handler_for, PetzHTTPServer
+from tests.check_browser_native_options import start
+from tests.check_browser_native_pigs_bunnies import press_adoption
+from tests.check_browser_native_goto import AREA
+from tests.check_browser_native_pet_portrait import save_png
+from tests.check_browser_native_snow_decoration import close_observed
+from tests.check_browser_native_scene_soak import CASE_SLOT
+from tests.native_application_context import native, wait_native
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURE = '/tests/native-pig-bunny-appearance-fixture.mjs'
+FREE = "R=>{const s=R.owners.world.global66aacc.execution;return[0,1].find(i=>s['field'+(0x3cf0+i*16).toString(16)]===null)??-1;}"
+PICTURE = """async(R,C,G,slot)=>{const {world,heap}=R.owners,a=world.global66aacc.execution['field'+(0x3cf0+slot*16).toString(16)];const {createNativePetPicture}=await import('/native-pet-picture.js');createNativePetPicture(world).capture(a);const x=heap.readPointer(a.execution.field4b64,0x1404),h=heap.readPointer(x,4),b=Array.from(world.globalLock(h));world.globalUnlock(h);return b;}"""
+ROSTER = """async(R,C,G,name)=>{const {signatureForInfo}=await import('"""+FIXTURE+"""'),{world,heap}=R.owners,r=world.getNativePetRegistry(),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));const i=r.descriptorRows().slice(0,world.global66aa04).findIndex(row=>text(row.field2)===name);return i<0?null:signatureForInfo(r.infoRows()[i].fieldc,heap);} """
+
+
+def assert_appearance_equal(before, after):
+    # Native materialized LnZ text rounds PaintBall direction components;
+    # reading normalizes them again. All discrete appearance fields stay exact.
+    for age in ('adult', 'young'):
+        assert before[age].keys() == after[age].keys()
+        for key, expected in before[age].items():
+            actual = after[age][key]
+            if key != 'paint':
+                assert expected == actual, (age, key, expected, actual)
+                continue
+            assert len(expected) == len(actual), (age, key)
+            for old, new in zip(expected, actual):
+                assert old[:1] == new[:1] and old[4:] == new[4:], (age, key, old, new)
+                assert all(abs(a-b) <= 1e-6 for a, b in zip(old[1:4], new[1:4])), (age, key, old, new)
+
+
+def adopt(page, poll, tick, breed, name):
+    press_adoption(page, poll, tick, 2)
+    deadline = time.monotonic() + 120
+    adopted = False
+    while time.monotonic() < deadline:
+        if native(page, AREA) == 'Family Room':
+            assert adopted
+            return
+        dialogs = page.locator('[role=dialog][data-native-dialog-id]')
+        if dialogs.count():
+            node = dialogs.last
+            identity = node.get_attribute('data-native-dialog-id')
+            if identity == '163' and not node.get_attribute('data-appearance-answered'):
+                node.evaluate("e=>e.setAttribute('data-appearance-answered','1')")
+                heading = node.locator('[data-native-control-id="1108"]').text_content()
+                if heading.endswith(' ' + breed) and not adopted:
+                    for control, value in [('1102', name), ('1103', 'Appearance test')]:
+                        field = node.locator(f'[data-native-control-id="{control}"]')
+                        field.click(); page.keyboard.press('Control+A'); page.keyboard.type(value)
+                    node.locator('[data-native-control-id="1"]').click()
+                    confirm = page.locator('[data-native-dialog-id="164"]')
+                    confirm.wait_for(timeout=30000)
+                    confirm.locator('[data-native-control-id="1"]').click()
+                    adopted = True
+                else:
+                    node.locator('[data-native-control-id="2"]').click()
+        page.wait_for_timeout(100)
+    raise AssertionError('Public adoption did not complete')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--runtime', choices=['main', 'worker'], default='main')
+    parser.add_argument('--breed', choices=['Pig', 'Bunny'], required=True)
+    parser.add_argument('--seed', type=int, required=True)
+    parser.add_argument('--group', required=True)
+    parser.add_argument('--persist', action='store_true')
+    parser.add_argument('--out', type=Path, default=ROOT/'local/pig-bunny-appearance')
+    args = parser.parse_args()
+    assert args.seed > 0, 'Zero is the native random-seed sentinel'
+    out = args.out/args.runtime/(args.breed.lower()+'-'+args.group)
+    out.mkdir(parents=True, exist_ok=True)
+    sources = sorted((ROOT/'web').glob('*.js')) + [Path(__file__), ROOT/FIXTURE.lstrip('/')]
+    pins = lambda: {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
+    before = pins()
+    evidence = {'runtime': args.runtime, 'breed': args.breed, 'seed': args.seed, 'group': args.group, 'controlledSeed': True}
+    def record(stage, **values):
+        evidence.update(values)
+        (out/'evidence.json').write_text(json.dumps(evidence, indent=2), encoding='utf-8')
+        print(json.dumps({'stage': stage, 'breed': args.breed, 'seed': args.seed, 'group': args.group}), flush=True)
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True, 'pigsBunnies': True})
+    class Handler(base):
+        def log_message(self, *args): pass
+        def do_GET(self):
+            if self.path == FIXTURE:
+                payload = (ROOT/FIXTURE.lstrip('/')).read_text(encoding='utf-8').replace("'../web/", "'/").encode('utf-8')
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/javascript; charset=utf-8')
+                self.send_header('Content-Length', str(len(payload)))
+                self.end_headers(); self.wfile.write(payload)
+                return
+            super().do_GET()
+    server = PetzHTTPServer(('127.0.0.1', 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    origin = f'http://127.0.0.1:{server.server_port}'
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(channel='msedge', headless=True)
+            context = browser.new_context(viewport={'width': 1200, 'height': 900})
+            page = None
+            try:
+                record('starting', origin=origin)
+                page, errors, poll, tick = start(context, origin, args.runtime)
+                assert native(page, AREA) == 'Adoption Center'
+                slot = native(page, FREE); assert slot >= 0
+                native(page, "async(R,C,G,a)=>{const {installSeed}=await import('"+FIXTURE+"');installSeed(R,a);}", {'breed': args.breed, 'seed': args.seed})
+                try:
+                    press_adoption(page, poll, tick, slot)
+                    poll("()=>document.querySelector('[data-native-popup=true]')!==null", timeout=30)
+                    rows = page.locator('[data-native-popup=true] [data-command-id]')
+                    command = next(row for row in rows.all() if row.text_content() == args.breed)
+                    command.click()
+                    wait_native(page, "(R,C,G,i)=>R.owners.world.pigBunnyAppearanceSeed?.completed&&!!R.owners.world.global66aacc.execution['field'+(0x3cf0+i*16).toString(16)]?.execution.field4b64", slot, timeout=60)
+                    sample = native(page, "async(R,C,G,slot)=>{const {snapshotSample}=await import('"+FIXTURE+"');return snapshotSample(R,{slot});}", slot)
+                    record('generated', sample=sample)
+                finally:
+                    native(page, 'R=>R.owners.world.pigBunnyAppearanceSeed?.restore()')
+                assert sample['seed'] == args.seed, sample
+                assert sample['group'] == args.group, sample
+                adult, young = sample['signature']['adult'], sample['signature']['young']
+                assert adult['textures'] == young['textures']
+                assert [b[0] for b in adult['balls']] == [b[0] for b in young['balls']]
+                poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', tick()+10, timeout=30)
+                picture = native(page, PICTURE, slot)
+                save_png(picture, out/'portrait.png')
+                page.screenshot(path=str(out/'preview.png'))
+                record('appearance-captured', portraitHash=hashlib.sha256(bytes(picture)).hexdigest())
+                if args.persist:
+                    name = args.breed+'Look'
+                    adopt(page, poll, tick, args.breed, name)
+                    initial = native(page, ROSTER, name)
+                    assert initial == sample['signature'], {'preview':sample['signature'], 'adopted':initial}
+                    page.get_by_role('button', name='Save pets', exact=True).click()
+                    poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved \\d+ pets? in this browser\\.$/.test(e.textContent))", timeout=90)
+                    files = page.evaluate("async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),s=await openBrowserNativePetStorage();try{return(await s.loadFiles()).map(f=>({name:f.name,bytes:Array.from(f.bytes)}));}finally{s.close();}}")
+                    saved = next(f for f in files if f['name'] == name+'.pet')
+                    (out/(name+'.pet')).write_bytes(bytes(saved['bytes']))
+                    record('saved', savedFileHash=hashlib.sha256(bytes(saved['bytes'])).hexdigest(), adoptedSignature=initial)
+                    close_observed(page, poll, lambda value: record('closed-before-reload', closed=value))
+                    page.close()
+                    page, errors, poll, tick = start(context, origin, args.runtime)
+                    # Saved LnZ text is parsed lazily when the pet is admitted.
+                    # A roster-only PetzInfo has empty parsed arrays at startup.
+                    if not native(page, ROSTER, name)['adult']['balls']:
+                        target = native(page, CASE_SLOT); assert target
+                        page.mouse.move(target['x'], target['y']); page.mouse.down()
+                        poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', tick()+2)
+                        page.mouse.up()
+                        poll("()=>document.querySelector('[data-native-popup=true]')!==null", timeout=30)
+                        pet_id = native(page, "(R,C,G,name)=>{const w=R.owners.world,t=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));return w.getNativePetRegistry().descriptorRows().slice(0,w.global66aa04).find(r=>t(r.field2)===name).field0;}", name)
+                        page.locator(f'[data-native-popup=true] [data-command-id="{pet_id}"]').click()
+                        until = time.monotonic()+60
+                        while time.monotonic()<until:
+                            restored = native(page, ROSTER, name)
+                            if restored and restored['adult']['balls']: break
+                            page.wait_for_timeout(100)
+                    restored = native(page, ROSTER, name)
+                    record('readback-observed', restoredSignature=restored)
+                    assert_appearance_equal(initial, restored)
+                    record('reloaded', restoredSignature=restored)
+                assert not errors, errors
+                close_observed(page, poll, lambda value: record('closed', finalClosed=value))
+                record('passed', status='passed')
+            except BaseException as error:
+                record('failed', status='failed', error=repr(error), traceback=traceback.format_exc())
+                if page:
+                    try:
+                        page.screenshot(path=str(out/'failure.png'), timeout=5000)
+                        native(page, 'R=>R.owners.world.pigBunnyAppearanceSeed?.restore()')
+                        close_observed(page, poll, lambda value: record('failure-closed', failureClosed=value))
+                    except BaseException as close_error: record('failure-close-error', closeError=repr(close_error))
+                raise
+            finally:
+                context.close(); browser.close()
+    finally:
+        server.shutdown(); server.server_close()
+        after = pins()
+        (out/'pins.json').write_text(json.dumps({'before':before, 'after':after, 'unchanged':before==after}, indent=2), encoding='utf-8')
+        assert before == after, 'Sources changed during profile'
+
+
+if __name__ == '__main__':
+    main()

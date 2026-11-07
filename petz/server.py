@@ -8,10 +8,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import re
 import logging
+import socket
+import threading
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from petz.runtime_config import load_runtime_config
+from petz.crash_reports import CrashReportStore, ReportRejected, load_crash_report_config, report_build_id
 from petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from petz.audio import AUDIO_ROOT, SoundLibrary
 from petz.import_assets import ASSET_ROOT, load_project_assets
@@ -1027,6 +1030,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-pet-state-cat-moment.js": ("native-pet-state-cat-moment.js", "text/javascript; charset=utf-8"),
           "/native-pet-save-file-list.js": ("native-pet-save-file-list.js", "text/javascript; charset=utf-8"),
           "/native-pet-registry-normalization.js": ("native-pet-registry-normalization.js", "text/javascript; charset=utf-8"),
+          "/native-neglect-protection.js": ("native-neglect-protection.js", "text/javascript; charset=utf-8"),
           "/native-pet-registry-loading.js": ("native-pet-registry-loading.js", "text/javascript; charset=utf-8"),
           "/native-pet-registry-offspring.js": ("native-pet-registry-offspring.js", "text/javascript; charset=utf-8"),
           "/native-petz-info-destruction.js": ("native-petz-info-destruction.js", "text/javascript; charset=utf-8"),
@@ -1742,6 +1746,30 @@ LOG = logging.getLogger("petz")
 class PetzHTTPServer(ThreadingHTTPServer):
     # Cold module loading can overflow the standard five-connection backlog.
     request_queue_size = 128
+    max_request_threads = 64
+
+    def __init__(self, *args, **kwargs):
+        self._request_slots = threading.BoundedSemaphore(self.max_request_threads)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        # Bound workers before ThreadingMixIn creates a thread, including clients
+        # that have not sent their request headers yet.
+        if not self._request_slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            request.settimeout(10)
+            super().process_request(request, client_address)
+        except BaseException:
+            self._request_slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._request_slots.release()
 
 class RequestError(ValueError):
     """Invalid HTTP query parameters."""
@@ -1777,12 +1805,21 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                 font_packet_path: Path = ASSET_ROOT / "native-fonts.json",
                 application_bundle_root: Path | None = None, runtime_config: dict | None = None,
                 voice_root: Path = VOICE_ROOT, web_root: Path = WEB_ROOT,
-                content_images: Path = WEB_ROOT / "content" / "images") -> type[BaseHTTPRequestHandler]:
+                content_images: Path = WEB_ROOT / "content" / "images",
+                crash_report_config=None) -> type[BaseHTTPRequestHandler]:
     # web_root serves the STATIC game modules: web/ (checked source, the default
     # here and in tests) or the release build of tools/build_release.py.
     application_bundle_root = application_bundle_root or font_packet_path.parent / "native-application"
     help_packet = font_packet_path.parent / HELP_PACKET
-    runtime_config = load_runtime_config() if runtime_config is None else runtime_config
+    runtime_config = dict(load_runtime_config() if runtime_config is None else runtime_config)
+    build_id = report_build_id(web_root)
+    reports = CrashReportStore(crash_report_config or load_crash_report_config(),
+        served_roots=(web_root, ASSET_ROOT, content_images), build_id=build_id)
+    runtime_config['buildId'] = build_id
+    if reports.config.enabled:
+        runtime_config['crashReports'] = {'enabled': True, 'maxBytes': reports.config.max_bytes, 'buildId': build_id}
+    else:
+        runtime_config.pop('crashReports', None)
     scripts = ScriptLibrary(store)
     sounds = SoundLibrary(store, audio_root)
     textures = TextureLibrary(store, texture_root)
@@ -1790,6 +1827,39 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
     cursors = CursorAssets(store)
 
     class Handler(BaseHTTPRequestHandler):
+        header_timeout = 10
+        body_timeout = 5
+
+        def abort_request(self):
+            try:
+                self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+        def handle_one_request(self):
+            # Absolute header deadline, not an inactivity timeout a drip-fed
+            # request can extend indefinitely. Timer count is worker-bounded.
+            self._header_deadline = threading.Timer(self.header_timeout, self.abort_request)
+            self._header_deadline.daemon = True
+            self._header_deadline.start()
+            try:
+                super().handle_one_request()
+            except (ConnectionError, TimeoutError):
+                self.close_connection = True
+            finally:
+                self._header_deadline.cancel()
+
+        def parse_request(self):
+            try:
+                return super().parse_request()
+            finally:
+                self._header_deadline.cancel()
+
+        def log_request(self, code='-', size='-'):
+            # Rejected upload floods must not become an unbounded access log.
+            if getattr(self, 'path', '').partition('?')[0] != '/api/crash-reports':
+                super().log_request(code, size)
+
         def send_data(self, status: int, body: bytes, content_type: str) -> None:
             self.send_response(status)
             self.send_header("Content-Type", content_type)
@@ -1817,20 +1887,35 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
         def send_json(self, status: int, payload: dict) -> None:
             self.send_data(status, json.dumps(payload).encode(), "application/json")
 
-        def json_body(self, limit: int, label: str) -> object:
+        def json_body(self, limit: int, label: str, *, unique_keys=False) -> object:
             lengths = self.headers.get_all("Content-Length", [])
             if (len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit()
                     or len(lengths[0]) > len(str(limit)) or not 0 < int(lengths[0]) <= limit
-                    or self.headers.get("Transfer-Encoding")):
+                    or self.headers.get_all("Transfer-Encoding", [])):
                 raise RequestError(f"{label} requires a single Content-Length of 1 to {limit} bytes")
-            if self.headers.get_content_type() != "application/json":
+            if (len(self.headers.get_all('Content-Type', [])) != 1
+                    or self.headers.get_content_type() != "application/json"
+                    or self.headers.get_all('Content-Encoding', [])):
                 raise RequestError(f"{label} requires application/json")
-            self.connection.settimeout(5)
-            data = self.rfile.read(int(lengths[0]))
+            self.connection.settimeout(self.body_timeout)
+            deadline = threading.Timer(self.body_timeout, self.abort_request)
+            deadline.daemon = True
+            deadline.start()
+            try:
+                data = self.rfile.read(int(lengths[0]))
+            finally:
+                deadline.cancel()
             if len(data) != int(lengths[0]):
                 raise RequestError(f"Truncated {label.lower()} body")
             try:
-                return json.loads(data)
+                def object_pairs(rows):
+                    result = {}
+                    for key, value in rows:
+                        if key in result:
+                            raise ValueError('Duplicate JSON key')
+                        result[key] = value
+                    return result
+                return json.loads(data, object_pairs_hook=object_pairs if unique_keys else None)
             except (ValueError, RecursionError) as exc:
                 raise RequestError(f"Invalid {label.lower()} JSON") from exc
 
@@ -1844,6 +1929,9 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
         def do_POST(self) -> None:
             self.close_connection = True
             parsed = urlsplit(self.path)
+            if parsed.path == '/api/crash-reports':
+                self.crash_report(parsed)
+                return
             individual = parsed.path.startswith("/api/individual-preview/")
             prefix = "/api/individual-preview/" if individual else "/api/frames/"
             breed_id = parsed.path.removeprefix(prefix)
@@ -1902,6 +1990,37 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                 message = "Could not read individual preview assets" if individual else "Could not read requested frame assets"
                 LOG.exception(message)
                 self.send_json(500, {"error": message + "; see server log"})
+
+        def crash_report(self, parsed):
+            try:
+                if parsed.query:
+                    raise ReportRejected(400, 'Crash reports do not accept query parameters')
+                if not reports.config.enabled:
+                    raise ReportRejected(404, 'Crash reporting is disabled')
+                origins, hosts = self.headers.get_all('Origin', []), self.headers.get_all('Host', [])
+                if len(origins) != 1 or len(hosts) != 1:
+                    raise ReportRejected(403, 'Use the game page to send a report')
+                origin = urlsplit(origins[0])
+                if (origin.scheme not in ('http', 'https') or origin.netloc.lower() != hosts[0].lower()
+                        or origin.username or origin.password or origin.path or origin.query or origin.fragment
+                        or self.headers.get('Sec-Fetch-Site') not in (None, 'same-origin')):
+                    raise ReportRejected(403, 'Use the game page to send a report')
+                with reports.admission(self.client_address[0]):
+                    # Forwarded address headers are deliberately untrusted.
+                    lengths = self.headers.get_all('Content-Length', [])
+                    if len(lengths) == 1 and lengths[0].isascii() and lengths[0].isdigit() and len(lengths[0]) <= 10 and int(lengths[0]) > reports.config.max_bytes:
+                        raise ReportRejected(413, 'Crash report is too large')
+                    payload = self.json_body(reports.config.max_bytes, 'Crash report', unique_keys=True)
+                    receipt = reports.save(payload)
+                self.send_json(201, {'id': receipt})
+            except ReportRejected as error:
+                self.send_json(error.status, {'error': str(error)})
+            except (RequestError, ValueError):
+                self.send_json(400, {'error': 'Invalid crash report request'})
+            except TimeoutError:
+                self.send_json(408, {'error': 'Crash report upload timed out'})
+            except OSError:
+                self.send_json(503, {'error': 'Crash report storage is unavailable'})
 
         def do_GET(self) -> None:
             parsed = urlsplit(self.path)

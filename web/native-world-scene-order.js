@@ -1,3 +1,4 @@
+import {orderNativeWildWestPumpLedgePets} from './native-wild-west-area-construction.js';
 import { createNativeWorldFrameOutput } from './native-world-frame-output.js';
 import { createNativeHeapRecordViews, nativeActorStorageExecution, nativeHeapRecordHasDirectFields } from './native-actor-storage.js';
 import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots, nativeByteDataView } from './native-runtime-memory.js';
@@ -207,6 +208,7 @@ export function createNativeWorldSceneOrder(world) {
           const s = state(at(entries, i)); entries = null;
           if (s.flag3b90) { s.flag3b90 = 0; relative(vector, i); i = 0; processed++; }
         }
+        const pumpLedgePets=orderNativeWildWestPumpLedgePets(scene,vector);
         let count = 0;
         const directScene = nativeHeapRecordHasDirectFields(scene, SCENE_STORAGE);
         entries = null;
@@ -223,6 +225,9 @@ export function createNativeWorldSceneOrder(world) {
           state(at(scene.field110, count)).field3b74 = count;
           state(at(scene.field110, count)).flag3b78 = 0;
         }
+        // Re-run native depth/relative comparisons next tick even if the
+        // promoted pet exits support without moving its overlapping bounds.
+        for(const actor of pumpLedgePets)state(actor).flag3b78=1;
         if (count > scene.field118) {
           const old = scene.field110; scene.field118 = Math.max(count, 1, scene.field118 << 1);
           scene.field110 = allocate(Math.imul(scene.field118, 4));

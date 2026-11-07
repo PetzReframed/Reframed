@@ -8,6 +8,7 @@ from urllib.request import urlopen
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
+from tests.check_browser_native_cleanup import confirm_cleanup
 from tests.native_application_context import native,application_worker
 from tests.check_browser_native_options import start,menu
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
@@ -64,7 +65,7 @@ def run(browser,origin,runtime):
   assert state()['roster']==0
   # The published Family Room starts with Wool behind the open Case. Real
   # Cleanup returns it before unambiguous acquisition of each requested row.
-  menu(page,'^Cleanup');wait(30)
+  menu(page,'^Cleanup');confirm_cleanup(page);wait(30)
   assert not [r for r in state()['toys']if r['inArea']],state()
   before={}
   for index,name in enumerate(NAMES):

@@ -16,10 +16,10 @@ class RuntimeConfigTests(unittest.TestCase):
    return load_runtime_config(path,{} if env is None else env)
  def test_defaults_and_missing_file(self):
   with tempfile.TemporaryDirectory() as directory:
-   self.assertEqual(load_runtime_config(Path(directory)/'missing',{}),{'hidden':[],'disabled':[],'skipPregame':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'maxPets':2})
+   self.assertEqual(load_runtime_config(Path(directory)/'missing',{}),{'hidden':[],'disabled':[],'skipPregame':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'maxPets':2})
  def test_quotes_comments_containers_and_command_ids(self):
   config=self.load('# note\nPETZ_UI_HIDDEN="menu.web, toolbar.import_pet,menu.web" # comment\nexport PETZ_UI_DISABLED=menu.file.import_from,command.20003 # exit\nPETZ_ALLOW_PROTOTYPE=false')
-  self.assertEqual(config,{'hidden':['menu.web','toolbar.import_pet'],'disabled':['menu.file.import_from','command.20003'],'skipPregame':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'maxPets':2})
+  self.assertEqual(config,{'hidden':['menu.web','toolbar.import_pet'],'disabled':['menu.file.import_from','command.20003'],'skipPregame':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'maxPets':2})
  def test_player_backup_toolbar_controls(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=toolbar.back_up\nPETZ_UI_DISABLED=toolbar.restore')['hidden'],['toolbar.back_up'])
   self.assertEqual(self.load('PETZ_UI_DISABLED=toolbar.restore')['disabled'],['toolbar.restore'])
@@ -43,7 +43,7 @@ class RuntimeConfigTests(unittest.TestCase):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=menu.web',{'PETZ_UI_HIDDEN':'','PETZ_UI_DISABLED':'window.close'})['hidden'],[])
  def test_only_public_allowlisted_settings_are_exported(self):
   config=self.load('PASSWORD=secret\nAPI_TOKEN=private',{'PASSWORD':'secret','API_TOKEN':'private'})
-  self.assertEqual(set(config),{'hidden','disabled','skipPregame','frameInterpolation','fps','pigsBunnies','maxPets'})
+  self.assertEqual(set(config),{'hidden','disabled','skipPregame','frameInterpolation','fps','pigsBunnies','preventOfflineNeglect','preventPutAwayNeglect','maxPets'})
   self.assertNotIn('secret',json.dumps(config))
  def test_invalid_controls_and_booleans_fail_startup(self):
   for text in ['PETZ_FPS=30','PETZ_FPS=sixty','PETZ_FRAME_INTERPOLATION=smooth','PETZ_UI_HIDDEN=toolbar.typo','PETZ_UI_DISABLED=command.NaN','PETZ_SKIP_PREGAME=yes','PETZ_SKIP_PREGAME=','PETZ_UI_HIDDEN="menu.web']:
@@ -74,7 +74,9 @@ class RuntimeConfigTests(unittest.TestCase):
    try:
     base=f'http://127.0.0.1:{server.server_port}'
     with urlopen(base+'/api/runtime-config') as response:
-     self.assertEqual(json.load(response),config);self.assertEqual(response.headers['Cache-Control'],'no-store')
+     public=json.load(response)
+     self.assertRegex(public.pop('buildId'),r'^[0-9a-f]{20}$')
+     self.assertEqual(public,config);self.assertEqual(response.headers['Cache-Control'],'no-store')
     with self.assertRaises(HTTPError) as error:urlopen(base+'/.env')
     self.assertEqual(error.exception.code,404)
    finally:server.shutdown();thread.join()
@@ -111,3 +113,16 @@ class RuntimeConfigTests(unittest.TestCase):
      with self.subTest(path=path),self.assertRaises(HTTPError) as error:urlopen(base+path)
      self.assertEqual(error.exception.code,404)
    finally:server.shutdown();thread.join()
+
+ def test_independent_neglect_defaults_overrides_and_controls(self):
+  for env,field,control in [('PETZ_PREVENT_OFFLINE_NEGLECT','preventOfflineNeglect','neglect_offline'),('PETZ_PREVENT_PUT_AWAY_NEGLECT','preventPutAwayNeglect','neglect_put_away')]:
+   self.assertFalse(self.load()[field])
+   self.assertTrue(self.load(env+'=true')[field])
+   self.assertFalse(self.load(env+'=true',{env:'false'})[field])
+   key='menu.options.general_options.'+control
+   self.assertEqual(self.load('PETZ_UI_DISABLED='+key)['disabled'],[key])
+   self.assertEqual(self.load('PETZ_UI_HIDDEN='+key)['hidden'],[key])
+   for value in ['on','1','']:
+    with self.subTest(value=value),self.assertRaises(ValueError):self.load(env+'='+value)
+  split=self.load('PETZ_PREVENT_OFFLINE_NEGLECT=true\nPETZ_PREVENT_PUT_AWAY_NEGLECT=false')
+  self.assertTrue(split['preventOfflineNeglect']);self.assertFalse(split['preventPutAwayNeglect'])

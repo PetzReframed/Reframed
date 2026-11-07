@@ -1,4 +1,4 @@
-import {encodeBackupArchive,decodeBackupArchive} from './browser-file-backup.js';
+import {encodeBackupArchive,decodeBackupArchive,backupArchiveFilename} from './browser-file-backup.js';
 import {browserNativePetBackupEntries} from './browser-native-pet-storage.js';
 import {browserPlaysceneBackupEntries} from './browser-native-playscene-storage.js';
 import {browserPhotoBackupEntries} from './browser-native-photo-storage.js';
@@ -32,7 +32,7 @@ export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=
  for(const f of uploadFiles??[])add(uploadMember(f.folder,f.name),f.bytes);
  const manifest={format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:petFiles.map(f=>entry(f.directory+'\\'+f.name,f)),playscenes:sceneFiles.map(f=>entry('Resource\\Area\\'+f.name,f)),photos:photoFiles.map(f=>entry('PetzPix\\'+f.name,f)),...(uploadFiles?{uploads:uploadFiles.map(f=>entry(browserUploadBackupPath(f.folder,f.name),f))}:{})};
  const zip=encodeBackupArchive(BROWSER_PLAYER_BACKUP_LIST,manifest,members);
- return{file:new File([zip],'petz-player-backup.zip',{type:'application/zip',lastModified:0}),pets:petFiles.length,playscenes:sceneFiles.length,photos:photoFiles.length,...(uploadFiles?{uploads:uploadFiles.length}:{})};
+ return{file:new File([zip],backupArchiveFilename('petz-player-backup'),{type:'application/zip',lastModified:0}),pets:petFiles.length,playscenes:sceneFiles.length,photos:photoFiles.length,...(uploadFiles?{uploads:uploadFiles.length}:{})};
 }
 // Restore checks the whole archive, every section and every file's bytes before
 // it writes; every member must be the file its backup.json entry names. Each

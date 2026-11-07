@@ -96,3 +96,32 @@ test('a held mother far from her newborn finds it in the native pet list and pla
  f.api.execute(f.actor,0,0);
  assert.deepEqual(f.events.filter(e=>e[0]==='own'&&(e[1]===0x820||e[1]===0x8b8)).map(e=>e.slice(1)),[[0x820,0x15],[0x8b8,0x79]]);
 });
+
+
+test('cursor release preserves the scruff-held rectangle before State10; forced and carried drops keep their geometry',()=>{
+ for(const [held,forced,expectedTop] of [[false,false,360],[false,true,260],[true,true,260]]){
+  const f=fixture({held,shell:{flag2d0:0,field2f8:630,field2fc:360}});
+  Object.assign(f.actor,{kind:'pet',id:1,guidHex:'0'.repeat(32)});
+  // Alpo's generic grabbed update has just centered this 100x200 rectangle
+  // on the cursor. Its scruff is 10px below the top, with diameter20.
+  Object.assign(f.s,{field140:580,field144:260,field148:680,field14c:460});
+  f.heap.bytes(f.actor,0x490c,1)[0]=Number(forced);
+  const rectangle=()=>[f.s.field140,f.s.field144,f.s.field148,f.s.field14c];
+  const base=f.world.invokeNativeState9Virtual;let moves=0,randoms=0,transition;
+  f.world.nextRandom=()=>{randoms++;return 0;};
+  f.world.invokeNativeState9Virtual=(a,t,slot,...args)=>{
+   if(slot===0xe8)return args[0]===2?54:args[0];
+   if(slot===0xf8){assert.equal(args[1],54);Object.assign(args[0],{field0:f.s.field140+50,field4:f.s.field144+10});return args[0];}
+   if(slot===0x328){Object.assign(args[0],Object.fromEntries(['field0','field4','field8','fieldc'].map((k,i)=>[k,rectangle()[i]])));return args[0];}
+   if(slot===0x2c){moves++;Object.assign(f.s,{field140:args[0].field0,field144:args[0].field4,field148:args[0].field8,field14c:args[0].fieldc});return;}
+   return base(a,t,slot,...args);
+  };
+  f.world.petStateMachineNewState=(_actor,state)=>{transition={state,rect:rectangle()};};
+  f.api.execute(f.actor,0,0);
+  assert.deepEqual(transition,{state:10,rect:[580,expectedTop,680,expectedTop+200]});
+  assert.equal(moves,Number(!held&&!forced));assert.equal(randoms,0);
+  assert.deepEqual([f.shell.field2f8,f.shell.field2fc,f.shell.flag2d0],[630,360,0]);
+  assert.equal(f.events.some(e=>['rate','setCursor','command7'].includes(e[0])),false);
+  assert.equal(slots(f).includes(0x4a0),false);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ }
+});

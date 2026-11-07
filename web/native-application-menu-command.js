@@ -51,7 +51,12 @@ export function createNativeApplicationMenuCommand(world){
   if(command===0x4e38){yield* createNativeAboutDialogs(world).about();return 1;} //404d88: DoAboutDialog 40bef0
   if(command===0x4e39){yield* createNativeAboutDialogs(world).aboutArea();return 1;} //404da2: 40c350
   if(command>=0x4e44&&command<=0x4e47||command===NATIVE_IMPORT_PETZ_4_COMMAND)return yield* createNativeImportAnyPetz(world).command(command); //the Dogz 1.0/Catz 1.0 arms, 404b4b/404c05 and the port's Petz 4 row, all return 1
-  if(command===0x4e2e){use('nativeApplicationCleanup4e2e',()=>createNativeCaseCleanup(world).command());return 1;} //404a2d..404aec
+  if(command===0x4e2e){
+   // Browser confirmation precedes every effect of the original 404a2d..404aec arm.
+   const ansi=text=>Uint8Array.from(text+'\0',c=>c.charCodeAt(0));
+   const answer=yield Object.freeze({kind:'message-box',parent:call('getShlGlobals').field540,title:ansi('Cleanup'),message:ansi('Clean up this room? Toys and clothing will be put away.'),flags:0x121});
+   if(answer===1)use('nativeApplicationCleanup4e2e',()=>createNativeCaseCleanup(world).command());return 1;
+  }
   if(command===0x4e92){yield* createNativeImportSkin(world).open();return 1;} //404aef: DoImportSkin 40a2a0
   if(SHELL_LAUNCH.has(command))return yield* createNativeShellLaunchCommands(world).command(command); //4b2c80, 404ef0, 4050b0, GoToWeb(0x1eaf) 405950; all return 1
   return 0;

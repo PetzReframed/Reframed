@@ -4,7 +4,8 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeWildWestAreaConstruction,NATIVE_WILD_WEST_MODULE_SHA256} from '../web/native-wild-west-area-construction.js';
 import {createNativeWildWestRoomContents} from '../web/native-wild-west-room-contents.js';
-import {createNativeFamilyRoomToyConstruction} from '../web/native-family-room-toy-construction.js';
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables} from '../web/native-family-room-toy-construction.js';
+import {createNativeDesertTortoise} from '../web/native-desert-tortoise.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
 import {createNativeHostObjectSaving} from '../web/native-host-object-saving.js';
 import {createNativeHostSavedObjects} from '../web/native-host-saved-objects.js';
@@ -16,7 +17,7 @@ const ansi=s=>new TextEncoder().encode(s+'\0');
 // Run with the process-only Wild West candidate loader. Resource/Alpo initialization
 // is deliberately outside this serializer/loader ownership fixture.
 test('active Host snapshot can restore temporary Wild West owners; native KillTemp distinguishes exact slot ownership from same-class player toys',{skip:!NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.some(x=>x.container==='Toyz/Arrowhead.toy')},()=>{
- const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),saved=new Map(),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,String(v)),removeItem:k=>saved.delete(k)},platform=createBrowserOptionPlatform({storage,namespace:'west-checkpoint'}),files=createBrowserOptionFilePlatform({storage,namespace:'west-files',keysDirectory:'C:\\Petz\\Resource\\Keys'}),shell={flag2c:1,field30:1,field38:'C:\\Petz'},world={...heap.hostServices,...platform.hostServices,...files.hostServices,getShlGlobals:()=>shell,getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}}),getNativeAreaConstructionScratch:()=>new Uint8Array(52),getScriptCallbackGlobals:()=>({field4fc:3}),getNativeWildWestContentsStackBytes:(_a,n)=>new Uint8Array(n),getNativeHostSaveStackBytes:n=>new Uint8Array(n),getNativeHostLoadStackBytes:n=>new Uint8Array(n),getNativeModulePathBuffer:()=>new Uint8Array(260),nextRandom:()=>0};
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),saved=new Map(),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,String(v)),removeItem:k=>saved.delete(k)},platform=createBrowserOptionPlatform({storage,namespace:'west-checkpoint'}),files=createBrowserOptionFilePlatform({storage,namespace:'west-files',keysDirectory:'C:\\Petz\\Resource\\Keys'}),shell={flag2c:1,field30:1,field38:'C:\\Petz'},world={...heap.hostServices,...platform.hostServices,...files.hostServices,getShlGlobals:()=>shell,getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}}),getNativeAreaConstructionScratch:()=>new Uint8Array(52),getScriptCallbackGlobals:()=>({field4fc:3}),getNativeWildWestContentsStackBytes:(_a,n)=>new Uint8Array(n),getNativeDesertTortoiseStackBytes:(_a,n)=>new Uint8Array(n),getNativeHostSaveStackBytes:n=>new Uint8Array(n),getNativeHostLoadStackBytes:n=>new Uint8Array(n),getNativeModulePathBuffer:()=>new Uint8Array(260),nextRandom:()=>0};
  createNativeSharedWorldRouting(world,heap).install();const options=createNativeOptionStorage(world);world.global6658d0=options.initialize(heap.registerStaticStorage(new Uint8Array(0x3000)));
  const module={container:'Area/Wild West.env',sha256:NATIVE_WILD_WEST_MODULE_SHA256},area=createNativeWildWestAreaConstruction(world).construct(world.allocateNativePetConstruction(0xcb0),module);area.flag8=1;area.field9.fill(0);area.field9.set(ansi('Wild West'));
  const modules=new Map(NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.map(x=>[x.container,x]));
@@ -35,5 +36,19 @@ test('active Host snapshot can restore temporary Wild West owners; native KillTe
  createNativeHostObjectSaving(world).save(area,1);assert.equal(new DataView(read('ListSize',4).buffer).getInt32(0,true),1);assert.equal(new DataView(read('AlpoInfo',0x2b4).buffer).getUint16(0x20c,true),1001);
  // Exporting the original found owner changes native cleanup eligibility.
  area.fieldc90=temp;temp.execution.field3b64=null;removed.length=0;createNativeWildWestRoomContents(world).killTemp(area);assert.deepEqual(removed,[]);assert.equal(area.fieldc90,temp);
+ // A departing temporary turtle can die independently of room KillTemp.
+ // Its original room's raw slot must be cleared even after it has moved away,
+ // before the next browser checkpoint or room cleanup dereferences that slot.
+ const replacement=make('Desert Tortoise',1003);area.fieldc98=replacement;
+ createNativeDesertTortoise(world).destroy(tortoise,nativeFamilyRoomToyTables(tortoise.execution.field0.module),()=>{});
+ world.freeNativePetConstruction(tortoise);assert.equal(area.fieldc98,replacement,'destroying another turtle must not clear the room owner');
+ replacement.execution.field3b64=null;
+ createNativeDesertTortoise(world).destroy(replacement,nativeFamilyRoomToyTables(replacement.execution.field0.module),()=>{});
+ world.freeNativePetConstruction(replacement);world.global66a860=children.length;
+ assert.equal(createBrowserWorldCheckpoint(world).capture().captured,true,'checkpoint after turtle retirement retains live player toys');
+ assert.equal(area.fieldc98,null);
+ assert.equal(new DataView(read('ListSize',4).buffer).getInt32(0,true),1);
+ assert.equal(new DataView(read('AlpoInfo',0x2b4).buffer).getUint16(0x20c,true),1001);
+ createNativeWildWestRoomContents(world).killTemp(area);
  assert.deepEqual(heap.stackDiagnostics(),{frames:0,bytes:0});assert.equal(platform.diagnostics().openKeys,0);assert.equal(files.diagnostics().openFiles,0);
 });

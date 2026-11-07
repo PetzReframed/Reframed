@@ -53,14 +53,14 @@ function menu(mode,names,on){
  const shell={field75c:null,field278:mode,field540:{hwnd:1},field504:0,field508:0,flag50c:0};
  Object.assign(world,{getShlGlobals:()=>shell,global66a598:rows,global66a59c:names.length,global66a968:{},global6587e0:{},global6597f0:null,global6597f4:null,getNativeAdoptionPetMenuStackBytes:n=>new Uint8Array(n),
   createPopupMenu:()=>({}),translateNativeAdoptionMenuLabel47b0a0:()=>{},selectNativeAdoptionMenuIcon4d70a0:()=>({}),clientToScreen:()=>1,queueNativeAreaNotice:()=>{},
-  insertMenuItemA:(_m,_i,_b,mii)=>labels.push(String.fromCharCode(...(b=>b.subarray(0,b.indexOf(0)))(heap.readPointer(mii,36))))});
+  insertMenuItemA:(_m,index,byPosition,mii)=>{assert.equal(byPosition,1);labels.splice(index,0,String.fromCharCode(...(b=>b.subarray(0,b.indexOf(0)))(heap.readPointer(mii,36))));}});
  createNativeAdoptionPetMenu(world).request(actor,0);return labels;
 }
 test('Pick A Pet lists the trailing Pig and Bunny rows only with the switch on',()=>{
- assert.deepEqual(menu(2,['Alley Cat','Tabby','Bunny','Pig'],false),['Alley Cat','Tabby']);
- assert.deepEqual(menu(2,['Alley Cat','Tabby','Bunny','Pig'],true),['Alley Cat','Tabby','Bunny','Pig']);
- assert.deepEqual(menu(0,['Alley Cat','Bunny'],false),['Alley Cat']);
- assert.deepEqual(menu(0,['Alley Cat','Bunny'],true),['Alley Cat','Bunny']);
+ assert.deepEqual(menu(2,['Alley Cat','Tabby','Bunny','Pig'],false),['Random','Alley Cat','Tabby']);
+ assert.deepEqual(menu(2,['Alley Cat','Tabby','Bunny','Pig'],true),['Random','Alley Cat','Tabby','Bunny','Pig']);
+ assert.deepEqual(menu(0,['Alley Cat','Bunny'],false),['Random','Alley Cat']);
+ assert.deepEqual(menu(0,['Alley Cat','Bunny'],true),['Random','Alley Cat','Bunny']);
 });
 
 test('every gate keeps the original condition and adds only a switch-guarded pig/bunny path',()=>{

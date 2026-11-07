@@ -1,13 +1,13 @@
 import {createBrowserI18n} from './browser-i18n.js';
 import {createBrowserPetLimitSetting,BROWSER_PET_LIMIT_CONTROL} from './browser-pet-limit-setting.js';
 import {createUiAvailability} from './ui-availability.js';
-import {createBrowserErrorReport} from './browser-error-report.js';
+import {createBrowserErrorReport,sampleBrowserErrorContext,bindBrowserErrorReportUpload} from './browser-error-report.js';
 import {openBrowserNativePetStorage} from './browser-native-pet-storage.js';
 import {nativeUnixTime} from './browser-system-time.js';
 import {loadNativeApplicationPayload} from './native-application-loader.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserRateOverlaySetting,createBrowserRateOverlay} from './browser-rate-overlay.js';
-import {BROWSER_FPS_OVERLAY_CONTROL,createBrowserVoiceFeedbackSetting,browserVoiceFeedbackHidden,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting} from './browser-general-options-extension.js';
+import {BROWSER_FPS_OVERLAY_CONTROL,createBrowserVoiceFeedbackSetting,browserVoiceFeedbackHidden,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting} from './browser-general-options-extension.js';
 import {browserImportPetKeys} from './browser-application-menu-platform.js';
 import {createBrowserHelpViewer} from './browser-help-viewer.js';
 import {browserHelpPortTopic,loadBrowserHelpPage} from './browser-help-content.js';
@@ -57,8 +57,12 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // The page's CSP blocks <style> elements, so the rules are a constructed sheet adopted by the document.
  if(typeof view.CSSStyleSheet==='function'){const css=new view.CSSStyleSheet();css.replaceSync('.petz-loading-indicator{display:inline-block;box-sizing:border-box;width:16px;height:16px;margin:0 8px 0 0;vertical-align:-3px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;will-change:transform;animation:petz-loading-turn .9s linear infinite}.petz-loading-indicator[hidden]{display:none}@keyframes petz-loading-turn{to{transform:rotate(360deg)}}@keyframes petz-loading-pulse{to{opacity:.3}}@media (prefers-reduced-motion:reduce){.petz-loading-indicator{border-color:#fff;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,css];}
  overlay.append(start,progress);viewport.append(workspace,overlay);
- const errorPanel=doc.createElement('section'),copyError=doc.createElement('button'),copyStatus=doc.createElement('span'),errorDetails=doc.createElement('details'),errorSummary=doc.createElement('summary'),errorText=doc.createElement('textarea');
- errorPanel.hidden=true;errorPanel.setAttribute('aria-label',t('aria.errorPanel'));copyError.type='button';copyError.textContent=t('error.copy');copyStatus.setAttribute('role','status');copyStatus.style.marginLeft='8px';errorSummary.textContent=t('error.details');errorText.readOnly=true;errorText.rows=10;errorText.setAttribute('aria-label',t('aria.errorReport'));Object.assign(errorText.style,{width:'100%',boxSizing:'border-box',font:'12px monospace'});errorPanel.style.marginTop='12px';errorText.addEventListener('click',()=>errorText.select());errorDetails.append(errorSummary,errorText);errorPanel.append(copyError,copyStatus,errorDetails);
+ const errorPanel=doc.createElement('section'),copyError=doc.createElement('button'),downloadError=doc.createElement('button'),sendError=doc.createElement('button'),copyStatus=doc.createElement('span'),errorDetails=doc.createElement('details'),errorSummary=doc.createElement('summary'),errorText=doc.createElement('textarea');
+ errorPanel.hidden=true;errorPanel.setAttribute('aria-label',t('aria.errorPanel'));copyError.type='button';copyError.textContent=t('error.copy');copyStatus.setAttribute('role','status');copyStatus.style.marginLeft='8px';errorSummary.textContent=t('error.details');errorText.readOnly=true;errorText.rows=10;errorText.setAttribute('aria-label',t('aria.errorReport'));Object.assign(errorText.style,{width:'100%',boxSizing:'border-box',font:'12px monospace'});errorPanel.style.marginTop='12px';errorText.addEventListener('click',()=>errorText.select());errorDetails.append(errorSummary,errorText);errorPanel.append(copyError,downloadError,sendError,copyStatus,errorDetails);
+ downloadError.type=sendError.type='button';downloadError.textContent=t('error.download');sendError.textContent=t('error.send');
+ let currentErrorReport=null;
+ bindBrowserErrorReportUpload({button:sendError,status:copyStatus,t,configuration:uiConfiguration.crashReports,getReport:()=>currentErrorReport,fetch:(...args)=>view.fetch(...args),setTimeout:(...args)=>view.setTimeout(...args),clearTimeout:id=>view.clearTimeout(id),AbortController:view.AbortController??globalThis.AbortController});
+ downloadError.addEventListener('click',()=>{if(currentErrorReport)downloadFile({name:`petz-error-${currentErrorReport.code}.log`,bytes:new TextEncoder().encode(currentErrorReport.text)});});
  copyError.addEventListener('click',async()=>{try{if(typeof view.navigator.clipboard?.writeText!=='function')throw Error('Clipboard unavailable');await view.navigator.clipboard.writeText(errorText.value);copyStatus.textContent=t('error.copied');}catch{errorDetails.open=true;errorText.focus();errorText.select();copyStatus.textContent=t('error.copyManual');}});
  page.append(viewport,save,closeButton,backUp,restore,fileInput,status,errorPanel);root.replaceChildren(page);
  let started=false;
@@ -74,7 +78,14 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // Sound Options > Mute when the game is in the background (port setting, off by default; hidden key: never mutes).
  const backgroundMute=createBrowserBackgroundMute({view,doc,storage:optionStorage,active:()=>!availability.hidden(BROWSER_BACKGROUND_MUTE_CONTROL)});
  let phase='idle',application=null,error=null,audio=null,petStorage=null,playsceneStorage=null,photoStorage=null,uploadStorage=null,storagePromise=null,saving=false,importing=false;
- let optionsPanels=null;
+ let optionsPanels=null,lastErrorSnapshot=null,loadingStage=null;
+ const mountedAt=Date.now(),breadcrumbs=[];
+ const sampleErrorContext=()=>lastErrorSnapshot=sampleBrowserErrorContext(application,lastErrorSnapshot);
+ function breadcrumb(action,fields={}){breadcrumbs.push({action,ms:Date.now()-mountedAt,...fields});if(breadcrumbs.length>24)breadcrumbs.shift();sampleErrorContext();}
+ workspace.addEventListener('pointerdown',event=>{const rect=workspace.getBoundingClientRect?.();if(rect&&Number.isFinite(event.clientX)&&Number.isFinite(event.clientY))breadcrumb('pointer',{x:Math.round(event.clientX-rect.left),y:Math.round(event.clientY-rect.top)});},{capture:true});
+ workspace.addEventListener('click',event=>{const value=event.target?.closest?.('[data-command-id]')?.dataset?.commandId;if(value!==undefined&&/^\d+$/.test(value))breadcrumb('command',{command:Number(value)});},{capture:true});
+ function sampleWhilePlaying(){if(phase!=='playing')return;sampleErrorContext();view.setTimeout(sampleWhilePlaying,5000);}
+
  const picturePicker=createBrowserPicturePicker({container:doc.body,area:workspace}),openFilePicker=createBrowserOpenFilePicker({container:doc.body,area:workspace});
  function requestHelpContent(item){
   if(!availability.allowed('menu.help')||!availability.allowed('menu.help.'+item.key)||!availability.allowed('command.'+item.command))return;
@@ -88,6 +99,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  let voice=null,voicePanel=null,voiceFeedback=null;
  const weatherFastSetting=createBrowserWeatherFastSetting({storage:optionStorage}); //Fast weather (port setting, General Options)
  const pigsBunniesSetting=createBrowserPigsBunniesSetting({storage:optionStorage,fallback:uiConfiguration.pigsBunnies===true}); //Adoptable pigs and bunnies (port setting, General Options; read at load)
+ const neglectOfflineSetting=createBrowserNeglectOfflineSetting({storage:optionStorage,fallback:uiConfiguration.preventOfflineNeglect===true});
+ const neglectPutAwaySetting=createBrowserNeglectPutAwaySetting({storage:optionStorage,fallback:uiConfiguration.preventPutAwayNeglect===true});
  const voiceFeedbackSetting=createBrowserVoiceFeedbackSetting({storage:optionStorage}),voiceFeedbackShown=()=>voiceFeedbackSetting.enabled&&!browserVoiceFeedbackHidden(availability);
  voiceFeedbackSetting.subscribe(on=>{if(!on)voiceFeedback?.hide();});
  async function voiceController(){
@@ -102,6 +115,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(stored)await (await voiceController()).enable();
  }
  function requestOptions(kind){
+  breadcrumb('options');
   if(kind==='voice'){if(phase==='playing'&&!saving&&!importing&&voiceAllowed())void voiceController().then(()=>voicePanel.open()).catch(reason=>view.console.error(reason));return;}
   if(phase!=='playing'||saving||importing||!['debug','sound','cheat'].includes(kind)||!availability.allowed('menu.options')||!availability.allowed('menu.options.'+kind+'_options')||!availability.allowed('command.'+({sound:61200,debug:61201,cheat:61202}[kind])))return;
   // Options panels open centred in the game area (workspace), as DS_CENTER does for General Options.
@@ -131,11 +145,11 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  }
  // Startup phases sit at the bottom of the game area so the original splash
  // and Intro pages stay visible; resource loading is shown centred.
- function showProgress(text,bottom=false){label.textContent=text;progress.hidden=false;overlay.style.justifyContent=bottom?'flex-end':'center';controls();}
- function hideProgress(){progress.hidden=true;controls();}
+ function showProgress(text,bottom=false){loadingStage=phase==='loading'?(loadingStage??'files'):phase==='playing'?'scene-build':phase;label.textContent=text;progress.hidden=false;overlay.style.justifyContent=bottom?'flex-end':'center';controls();}
+ function hideProgress(){loadingStage=null;progress.hidden=true;controls();}
  const megabytes=n=>(n/1048576).toFixed(1),fileLabel=name=>({strings:t('progress.strings'),bytes:t('progress.bytes')})[name]??name.replace(/[A-Z]/g,c=>' '+c.toLowerCase());
  function loaderProgress(event){
-  if(phase!=='loading')return;if(event.stage==='prepare'){showProgress(t('progress.prepare'));return;}
+  if(phase!=='loading')return;loadingStage=event.stage;if(event.stage==='prepare'){showProgress(t('progress.prepare'));return;}
   const {files,bytes}=event,count=`${Math.min(files.done+1,files.count)}/${files.count}`;
   showProgress(event.stage==='verify'?t('progress.verify',{file:fileLabel(event.file),count}):t('progress.load',{file:fileLabel(event.file),count,loaded:megabytes(bytes.loaded),total:megabytes(bytes.total),percent:Math.floor(bytes.loaded*100/bytes.total)}));
  }
@@ -153,29 +167,31 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const painted=()=>new Promise(resolve=>view.requestAnimationFrame(()=>view.setTimeout(resolve,0)));
  function requestImport(){if(browserImportPetKeys().every(availability.allowed)&&(!importing||importingPet)&&!saving&&['idle','playing','stopped'].includes(phase))fileInput.click();}
  const storage=()=>storagePromise??=(openBrowserNativePetStorage().then(value=>petStorage=value));
- function failed(reason){if(phase==='failed')return;const previous=phase;error=reason;phase='failed';start.disabled=true;save.disabled=true;closeButton.disabled=true;progress.hidden=true;status.hidden=false;status.setAttribute('role','alert');let snapshot=null;try{snapshot=application?.snapshot()??null;}catch{}const report=createBrowserErrorReport(reason,{phase:previous,runtime:application?.runtime??(application?'main':'starting'),snapshot,viewport:{width:view.innerWidth,height:view.innerHeight}});status.textContent=t('error.failed',{code:report.code,message:report.message});errorText.value=report.text;copyStatus.textContent='';errorPanel.hidden=false;view.console.error(reason);controls();}
+ function failed(reason){if(phase==='failed')return;const previous=phase;error=reason;phase='failed';start.disabled=true;save.disabled=true;closeButton.disabled=true;progress.hidden=true;status.hidden=false;status.setAttribute('role','alert');const snapshot=sampleErrorContext(),environment={};for(const [key,read]of Object.entries({userAgent:()=>view.navigator.userAgent,platform:()=>view.navigator.platform,pixelRatio:()=>view.devicePixelRatio,crossOriginIsolated:()=>view.crossOriginIsolated===true,wasm:()=>typeof view.WebAssembly==='object'})){try{environment[key]=read();}catch{}}
+  const report=createBrowserErrorReport(reason,{phase:previous,runtime:application?.runtime??(application?'main':'starting'),snapshot,viewport:{width:view.innerWidth,height:view.innerHeight},buildId:uiConfiguration.buildId??uiConfiguration.crashReports?.buildId,environment,elapsedMs:Date.now()-mountedAt,fps:frameRate.fps,frameInterpolation:uiConfiguration.frameInterpolation,loadingStage,breadcrumbs});currentErrorReport=report;status.textContent=t('error.failed',{code:report.code,message:report.message});errorText.value=report.text;copyStatus.textContent='';errorPanel.hidden=false;view.console.error(reason);controls();}
  // Petz Profile Copy: the pet file's exact bytes as a browser download.
  function downloadFile({name,bytes}){const url=view.URL.createObjectURL(new view.Blob([bytes],{type:'application/octet-stream'})),link=doc.createElement('a');link.href=url;link.download=name;link.click();view.setTimeout(()=>view.URL.revokeObjectURL(url),60000);}
  async function launch(automatic=false){
-  if(!availability.allowed('toolbar.start')||phase!=='idle'||importing)return;phase='loading';start.disabled=true;showProgress(t('progress.files'));
+  if(!availability.allowed('toolbar.start')||phase!=='idle'||importing)return;breadcrumb('run');phase='loading';start.disabled=true;showProgress(t('progress.files'));
   try{
    audio=new view.AudioContext();if(automatic===true){const resume=()=>{if(audio.state==='suspended')void audio.resume();};for(const type of ['pointerdown','keydown'])view.addEventListener(type,resume,{once:true,capture:true});}else await audio.resume();
-   const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:optionStorage,audioContext:backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,voiceFeedback:voiceFeedbackSetting,weatherFast:weatherFastSetting,pigsBunnies:pigsBunniesSetting,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
+   const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:optionStorage,audioContext:backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,voiceFeedback:voiceFeedbackSetting,weatherFast:weatherFastSetting,pigsBunnies:pigsBunniesSetting,neglectOffline:neglectOfflineSetting,neglectPutAway:neglectPutAwaySetting,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)){await storage();application=await host.createBrowserNativeApplicationWorker({uiConfiguration:runtimeConfiguration,...owners});}
    else{const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:loaderProgress}),storage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()).then(value=>playsceneStorage=value),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()).then(value=>photoStorage=value),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage()).then(value=>uploadStorage=value)]);
     loaderProgress({stage:'prepare'});await painted();application=await createBrowserNativeApplication({uiConfiguration:runtimeConfiguration,payload,petStorage,playsceneStorage,photoStorage,uploadStorage,...owners});}
    if(phase==='failed')return;phase='initializing';showProgress(t('progress.start'),true);if(application.runtime!=='worker')await painted();if(phase==='failed')return;const initialized=await application.initialize();if(phase==='failed')return;if(initialized!==true)throw Error('Application initialization did not succeed.');
-   application.start();if(phase==='failed')return;phase='playing';started=true;save.hidden=false;closeButton.hidden=false;status.hidden=true;awaitFirstUpdate();void startVoice().catch(reason=>view.console.error(reason));
+   application.start();if(phase==='failed')return;phase='playing';started=true;save.hidden=false;closeButton.hidden=false;status.hidden=true;sampleWhilePlaying();awaitFirstUpdate();void startVoice().catch(reason=>view.console.error(reason));
   }catch(reason){failed(reason);}
  }
  async function savePets(){
-  if(!availability.allowed('toolbar.save_pets')||phase!=='playing'||saving)return;saving=true;save.disabled=true;controls();
+  if(!availability.allowed('toolbar.save_pets')||phase!=='playing'||saving)return;breadcrumb('save');saving=true;save.disabled=true;controls();
   try{const result=await application.savePets();status.hidden=false;status.setAttribute('role','status');status.textContent=result.cancelled?t('save.cancelled',{count:result.saved,cancelled:result.cancelled}):result.saved?t('save.complete',{count:result.saved}):t('save.none');return result;}
   catch(reason){status.hidden=false;status.setAttribute('role','alert');status.textContent=t('save.failed');view.console.error(reason);if(application.snapshot().state==='failed')failed(reason);}
   finally{saving=false;controls();}
  }
  async function closeGame(request=null,{reset=false}={}){
+  breadcrumb('close');
   if(!request&&!reset&&!availability.allowed('toolbar.close_game'))return false;
   if(!['playing','stopped'].includes(phase)||saving||importing){if(request){const reason=Error('Native Exit requires an available Application close boundary.');try{request.commands.fail(reason);}catch(error){failed(error);}}return false;}
   const previous=phase;phase='closing';controls();

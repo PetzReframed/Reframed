@@ -25,6 +25,7 @@ Page part, in the default worker runtime or with --runtime main:
 import argparse
 import io
 import json
+import re
 import threading
 import time
 import zipfile
@@ -170,7 +171,7 @@ def page_check(browser,origin,idle_origin,runtime):
   page.locator('input[type=file]').set_input_files({'name':SAVED_PET.name,'mimeType':'application/octet-stream','buffer':cat});wait_status(page,'Pet imported.')
   saved=save_playscene(page,poll);page.evaluate(STORE_PHOTO,list(PHOTO))
   name,data=back_up(page);out['backupStatus']=wait_status(page,'Backed up')
-  assert name=='petz-player-backup.zip' and out['backupStatus'].startswith('Backed up 1 pet, 1 playscene and 1 photo.'),out
+  assert re.fullmatch(r'petz-player-backup-\d{8}T\d{6}\.\d{3}Z\.zip',name) and out['backupStatus'].startswith('Backed up 1 pet, 1 playscene and 1 photo.'),out
   manifest,files=archive(data);out['manifest']=manifest
   out['members']=list(files);assert out['members']==['backup.json','Pets/'+SAVED_PET.name,'Playscenes/'+NAME+'.env','Photos/petz0.bmp'],out['members']
   assert files['Pets/'+SAVED_PET.name]==cat and list(files['Playscenes/'+NAME+'.env'])==saved and files['Photos/petz0.bmp']==PHOTO,'members hold the exact stored bytes'

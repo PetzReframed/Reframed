@@ -24,34 +24,38 @@ function fixture(){
  return{...f,api,calls,debug,sound,cheats,overlay,all,button,input};
 }
 
-test('Sound reads live settings, Cancel discards all category edits, and Apply alone writes independent volumes and Mute',async()=>{
- const f=fixture();await f.api.open('sound');assert.equal(f.input('Master volume').value,'72');assert.equal(f.input('Petz 5 Sounds On'),undefined,'the original Sound Effects options are not shown');
- for(const {label}of BROWSER_SOUND_CHANNELS){assert.equal(f.input(label).value,'100');f.input(label).value='0';}f.input('Master volume').value='12';f.input('Mute').checked=true;f.button('Cancel').fire('click');assert.deepEqual(f.calls,[]);assert.equal(f.doc.activeElement,f.prior);
- await f.api.open('sound');assert.equal(f.input('Master volume').value,'72');f.input('Master volume').value='33';f.input('Mute').checked=true;f.button('Apply').fire('click');await settle();
- assert.deepEqual(f.calls,[['apply',{volume:33,...categoryDefaults,muted:true}]]);f.api.close();await f.api.open('sound');assert.equal(f.input('Master volume').value,'33');for(const {label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).value,'100');f.api.dispose();
+test('Sound changes take effect immediately; Cancel restores the opening values and Close keeps edits',async()=>{
+ const f=fixture();await f.api.open('sound');assert.equal(f.button('Apply'),undefined);
+ const initial={volume:72,...categoryDefaults,muted:false};
+ f.input('Master volume').value='33';f.input('Master volume').fire('input');await settle();assert.deepEqual(f.calls.at(-1),['apply',{...initial,volume:33}]);
+ f.input('Mute').checked=true;f.input('Mute').fire('change');await settle();assert.equal((await f.sound.snapshot()).muted,true);
+ f.button('Cancel').fire('click');await settle();assert.deepEqual(await f.sound.snapshot(),initial);assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);
+ await f.api.open('sound');f.input('Master volume').value='48';f.input('Master volume').fire('input');f.button('Close').fire('click');await settle();
+ await f.api.open('sound');assert.equal(f.input('Master volume').value,'48');f.input('Master volume').value='12';f.input('Master volume').fire('input');await settle();
+ f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal((await f.sound.snapshot()).volume,48,'Escape restores this opening, not defaults');f.api.dispose();
 });
 
-test('every category has a distinct labeled range, percentage feedback and Apply mapping',async()=>{
- const f=fixture();await f.api.open('sound');const values={};for(const [index,{key,label}]of BROWSER_SOUND_CHANNELS.entries()){const e=f.input(label),value=index*20;assert.deepEqual([e.type,e.min,e.max,e.step],['range','0','100','1']);e.value=String(value);e.fire('input');assert.equal(e.parentElement.children.at(-1).textContent,`${value}%`);values[key]=value;}
- assert.deepEqual(f.calls,[]);f.button('Apply').fire('click');await settle();assert.deepEqual(f.calls[0],['apply',{volume:72,...values,muted:false}]);f.api.close();await f.api.open('sound');for(const {key,label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).value,String(values[key]));f.api.dispose();
+
+test('every category has immediate independent feedback and a matching sound gain request',async()=>{
+ const f=fixture();await f.api.open('sound');const values={};for(const [index,{key,label}]of BROWSER_SOUND_CHANNELS.entries()){const e=f.input(label),value=index*17;assert.deepEqual([e.type,e.min,e.max,e.step],['range','0','100','1']);e.value=String(value);e.fire('input');await settle();assert.equal(e.parentElement.children.at(-1).textContent,`${value}%`);values[key]=value;assert.equal((await f.sound.snapshot())[key],value);}
+ assert.deepEqual(f.calls.at(-1),['apply',{volume:72,...values,muted:false}]);f.button('Close').fire('click');await settle();await f.api.open('sound');for(const {key,label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).value,String(values[key]));f.api.dispose();
 });
 
-test('the wheel over a volume slider moves only it one step a notch, as a trackbar does, and Apply stores it',async()=>{
+
+test('wheel input previews only its slider and Cancel reverses the preview',async()=>{
  const f=fixture();await f.api.open('sound');const master=f.input('Master volume'),pets=f.input(BROWSER_SOUND_CHANNELS[0].label),level=e=>e.parentElement.children.at(-1).textContent;
- const away=master.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(away.prevented,true,'the page does not scroll');
- assert.equal(master.value,'71','a notch away from the user moves toward the start of the range');assert.equal(level(master),'71%');
- master.fire('wheel',{wheelDeltaY:-240,deltaY:200,deltaMode:0});assert.equal(master.value,'73');assert.equal(level(master),'73%');
- master.fire('wheel',{wheelDeltaY:0,deltaY:50,deltaMode:0});assert.equal(master.value,'73','60 of 120 moves nothing yet');master.fire('wheel',{wheelDeltaY:0,deltaY:50,deltaMode:0});assert.equal(master.value,'74','the two halves make a notch');
- master.fire('wheel',{wheelDeltaY:0,deltaY:-1,deltaMode:1});master.fire('wheel',{wheelDeltaY:0,deltaY:-2,deltaMode:1});assert.equal(master.value,'73','3 lines make a notch');
- for(let i=0;i<5;i++)pets.fire('wheel',{wheelDeltaY:-120,deltaY:100,deltaMode:0});assert.equal(pets.value,'100','clamped to the range');assert.equal(level(pets),'100%');
- pets.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(pets.value,'99');
- f.overlay().fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(master.value,'73','the wheel off the sliders moves none');assert.equal(pets.value,'99');
- assert.deepEqual(f.calls,[],'the setting is stored on Apply, as for a drag or an arrow key');f.button('Apply').fire('click');await settle();
- assert.deepEqual(f.calls,[['apply',{volume:73,...categoryDefaults,[BROWSER_SOUND_CHANNELS[0].key]:99,muted:false}]]);f.api.dispose();
+ const away=master.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(away.prevented,true);assert.equal(master.value,'71');assert.equal(level(master),'71%');await settle();assert.equal((await f.sound.snapshot()).volume,71);
+ master.fire('wheel',{wheelDeltaY:-240,deltaY:200,deltaMode:0});assert.equal(master.value,'73');
+ master.fire('wheel',{wheelDeltaY:0,deltaY:50,deltaMode:0});assert.equal(master.value,'73');master.fire('wheel',{wheelDeltaY:0,deltaY:50,deltaMode:0});assert.equal(master.value,'74');
+ master.fire('wheel',{wheelDeltaY:0,deltaY:-1,deltaMode:1});master.fire('wheel',{wheelDeltaY:0,deltaY:-2,deltaMode:1});assert.equal(master.value,'73');
+ for(let i=0;i<5;i++)pets.fire('wheel',{wheelDeltaY:-120,deltaY:100,deltaMode:0});assert.equal(pets.value,'100');pets.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(pets.value,'99');
+ f.overlay().fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(master.value,'73');await settle();assert.deepEqual(f.calls.at(-1),['apply',{volume:73,...categoryDefaults,[BROWSER_SOUND_CHANNELS[0].key]:99,muted:false}]);
+ f.button('Cancel').fire('click');await settle();assert.deepEqual(await f.sound.snapshot(),{volume:72,...categoryDefaults,muted:false});f.api.dispose();
 });
+
 
 test('a disabled volume slider ignores the wheel',async()=>{
- const f=fixture();let finish;f.sound.snapshot=()=>new Promise(resolve=>{finish=resolve;});const opening=f.api.open('sound'),master=f.input('Master volume');master.value='50';
+ const f=fixture();let finish;f.sound.snapshot=()=>new Promise(resolve=>{finish=resolve;});const opening=f.api.open('sound'),master=f.input('Master volume');master.value='50';await settle();
  const event=master.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(master.value,'50');assert.equal(event.prevented,undefined);finish({volume:72,...categoryDefaults,muted:false});await opening;f.api.dispose();
 });
 
@@ -70,14 +74,14 @@ test('Reset requires an explicit impact choice and forwards exactly that scope',
 });
 
 test('Pending reads disable actions; closed and replaced panels ignore stale completion',async()=>{
- const f=fixture();let finish;f.sound.snapshot=()=>new Promise(resolve=>{finish=resolve;});const opening=f.api.open('sound');assert.equal(f.button('Apply').disabled,true);assert.equal(f.input('Master volume').disabled,true);
+ const f=fixture();let finish;f.sound.snapshot=()=>new Promise(resolve=>{finish=resolve;});const opening=f.api.open('sound');assert.equal(f.button('Apply'),undefined);assert.equal(f.input('Master volume').disabled,true);await settle();
  for(const {label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).disabled,true);
  f.button('Close').fire('click');await f.api.open('debug');const current=f.overlay();finish({volume:9,muted:true,soundEffects:false,areaSounds:false,onlyWhenActive:true});await opening;assert.equal(f.overlay(),current);assert.equal(current.dataset.browserOptions,'debug');
  let complete;f.debug.pause=()=>new Promise(resolve=>{complete=resolve;});f.button('Pause').fire('click');assert.equal(f.button('Pause').disabled,true);f.button('Pause').fire('click');f.api.dispose();complete();await settle();assert.equal(f.overlay(),undefined);await f.api.open('sound');assert.equal(f.overlay(),undefined);
 });
 
 test('Failures stay local, failed Sound read cannot Apply, and denied clipboard selects diagnostics',async()=>{
- const f=fixture();f.sound.snapshot=async()=>{throw Error('Worker unavailable');};await f.api.open('sound');assert.equal(f.button('Apply').disabled,true);const body=f.overlay().children.find(e=>e.getAttribute('role')==='dialog').children[1];assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'Worker unavailable');
+ const f=fixture();f.sound.snapshot=async()=>{throw Error('Worker unavailable');};await f.api.open('sound');assert.equal(f.button('Apply'),undefined);assert.equal(f.input('Master volume').disabled,true);const body=f.overlay().children.find(e=>e.getAttribute('role')==='dialog').children[1];assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'Worker unavailable');
  await f.api.open('debug');f.doc.defaultView.navigator.clipboard.writeText=async()=>{throw Error('Denied');};f.button('Copy diagnostics').fire('click');await settle();assert.equal(f.input('Diagnostics').selected,true);assert.equal(f.doc.activeElement,f.input('Diagnostics'));assert.ok(f.input('Diagnostics').value.includes('"tick":5'));
  let copied;f.doc.defaultView.navigator.clipboard.writeText=async text=>{copied=text;};f.button('Copy diagnostics').fire('click');await settle();assert.equal(copied,f.input('Diagnostics').value);f.api.dispose();
 });
@@ -154,14 +158,56 @@ test('every panel is a classic dialog like General Options: frame, caption with 
 });
 
 
-test('Sound Options has Mute when the game is in the background in place of the original Sound Effects options, applied with Apply',async()=>{
+test('background mute previews immediately and Cancel restores its opening state; policy is retained',async()=>{
  const f=fixture();let enabled=false,allowed=true;const sets=[];f.sound.backgroundMute={enabled:()=>enabled,set:v=>{sets.push(v);enabled=v;},allowed:()=>allowed};
- await f.api.open('sound');const box=f.input('Mute when the game is in the background');assert.equal(box.type,'checkbox');assert.equal(box.checked,false,'off by default');
- for(const label of ['Petz 5 Sounds On','Play Environment Sounds','Play Sound Effects Only if Front Window','Sound effects','Area sounds','Only sound when active'])assert.equal(f.input(label),undefined,label);
- box.checked=true;f.button('Cancel').fire('click');assert.deepEqual(sets,[],'Cancel discards it');
- await f.api.open('sound');f.input('Mute when the game is in the background').checked=true;f.button('Apply').fire('click');await settle();assert.deepEqual(sets,[true]);
- assert.deepEqual(f.calls.at(-1),['apply',{volume:72,...categoryDefaults,muted:false}],'the native sound service gets only volumes and Mute');
- f.api.close();await f.api.open('sound');assert.equal(f.input('Mute when the game is in the background').checked,true);
- allowed=false;f.api.close();await f.api.open('sound');const locked=f.input('Mute when the game is in the background');assert.equal(locked.disabled,true);locked.checked=false;f.button('Apply').fire('click');await settle();assert.deepEqual(sets,[true],'a disabled control cannot change');
- f.sound.backgroundMute=null;f.api.close();await f.api.open('sound');assert.equal(f.input('Mute when the game is in the background'),undefined,'hidden by PETZ_UI_HIDDEN');f.api.dispose();
+ await f.api.open('sound');const box=f.input('Mute when the game is in the background');assert.equal(box.checked,false);box.checked=true;box.fire('change');assert.equal(enabled,true);f.button('Cancel').fire('click');await settle();assert.deepEqual(sets,[true,false]);
+ await f.api.open('sound');f.input('Mute when the game is in the background').checked=true;f.input('Mute when the game is in the background').fire('change');f.button('Close').fire('click');await settle();assert.equal(enabled,true);
+ allowed=false;await f.api.open('sound');const locked=f.input('Mute when the game is in the background');assert.equal(locked.disabled,true);locked.checked=false;locked.fire('change');assert.equal(enabled,true);f.api.dispose();
+});
+
+test('rapid input coalesces behind a pending write and Cancel waits before restoring',async()=>{
+ const f=fixture();let finish;const writes=[];f.sound.apply=value=>{writes.push({...value});return new Promise(resolve=>{finish=()=>resolve(value);});};await f.api.open('sound');const slider=f.input('Master volume');
+ slider.value='20';slider.fire('input');await settle();assert.equal(writes.length,1);assert.equal(slider.disabled,false);
+ slider.value='30';slider.fire('input');slider.value='40';slider.fire('input');assert.equal(writes.length,1);assert.equal(slider.value,'40');
+ f.button('Cancel').fire('click');assert.equal(slider.disabled,true);finish();await settle();assert.equal(writes[1].volume,40);assert.ok(f.overlay());finish();await settle();assert.equal(writes[2].volume,72);assert.ok(f.overlay());finish();await settle();assert.equal(f.overlay(),undefined);f.api.dispose();
+});
+
+test('a failed preview remains visible and Cancel can restore after the failure',async()=>{
+ const f=fixture();await f.api.open('sound');const apply=f.sound.apply;f.sound.apply=async()=>{throw Error('Write failed');};f.input('Master volume').value='9';f.input('Master volume').fire('input');await settle();
+ const body=f.overlay().children[0].children[1];assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'Write failed');assert.equal(f.input('Master volume').disabled,false);
+ f.sound.apply=apply;f.button('Cancel').fire('click');await settle();assert.equal((await f.sound.snapshot()).volume,72);assert.equal(f.overlay(),undefined);f.api.dispose();
+});
+
+test('reopening waits for a previous live write before taking its cancellation baseline',async()=>{
+ const f=fixture();const apply=f.sound.apply;let finish;f.sound.apply=value=>new Promise(resolve=>{finish=async()=>resolve(await apply(value));});await f.api.open('sound');f.input('Master volume').value='60';f.input('Master volume').fire('input');await settle();
+ f.api.close();const opening=f.api.open('sound');assert.equal(f.input('Master volume').disabled,true);finish();await opening;assert.equal(f.input('Master volume').value,'60');f.api.dispose();
+});
+
+test('Close retries a failed preview and keeps the displayed settings only after a successful write',async()=>{
+ const f=fixture(),apply=f.sound.apply;await f.api.open('sound');
+ f.sound.apply=async()=>{throw Error('Write failed');};f.input('Master volume').value='9';f.input('Master volume').fire('input');await settle();
+ f.button('Close').fire('click');await settle();assert.ok(f.overlay(),'a failed retry keeps the panel open');assert.equal((await f.sound.snapshot()).volume,72);
+ f.sound.apply=apply;f.button('Close').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal((await f.sound.snapshot()).volume,9);
+ await f.api.open('sound');assert.equal(f.input('Master volume').value,'9');f.api.dispose();
+});
+
+test('Close recovers the latest coalesced values after an earlier preview rejects',async()=>{
+ const f=fixture(),apply=f.sound.apply,writes=[];let reject;
+ f.sound.apply=value=>{writes.push({...value});return new Promise((_resolve,fail)=>{reject=fail;});};await f.api.open('sound');
+ const master=f.input('Master volume');master.value='20';master.fire('input');await settle();
+ master.value='30';master.fire('input');master.value='40';master.fire('input');f.input('Mute').checked=true;f.input('Mute').fire('change');
+ assert.equal(writes.length,1);reject(Error('First preview failed'));await settle();
+ f.sound.apply=async value=>{writes.push({...value});return apply(value);};f.button('Close').fire('click');await settle();
+ assert.deepEqual(writes.map(v=>[v.volume,v.muted]),[[20,false],[40,true]]);assert.equal(f.overlay(),undefined);
+ assert.deepEqual(await f.sound.snapshot(),{volume:40,...categoryDefaults,muted:true});f.api.dispose();
+});
+
+test('Cancel rollback completes before a concurrent reopen captures its baseline',async()=>{
+ const f=fixture(),apply=f.sound.apply,finish=[];
+ f.sound.apply=value=>new Promise(resolve=>finish.push(async()=>resolve(await apply(value))));
+ await f.api.open('sound');f.input('Master volume').value='60';f.input('Master volume').fire('input');await settle();
+ f.button('Cancel').fire('click');const opening=f.api.open('sound');
+ await finish.shift()();await settle();
+ assert.equal(f.input('Master volume').disabled,true,'new panel must still await rollback');
+ await finish.shift()();await opening;assert.equal(f.input('Master volume').value,'72');f.api.dispose();
 });

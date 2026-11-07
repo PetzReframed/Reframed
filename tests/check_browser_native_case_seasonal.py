@@ -15,11 +15,12 @@ row and the Case rows are restored. One more Egg is then dropped on the Case.
 
   .venv\\Scripts\\python.exe -m tests.check_browser_native_case_seasonal --runtime worker --port 8119
 """
-import argparse,json,threading,time
+import argparse,json,threading
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.native_application_context import native,application_worker
+from tests.check_browser_native_snow_decoration import close_observed
 from tests.check_browser_native_options import start,menu
 from tests.check_browser_native_goto import AREA,BUTTON,SNAPSHOT,travel
 from tests.check_browser_native_cleanup import CASE
@@ -129,14 +130,7 @@ def run(browser,origin,runtime):
   # The Basket and the Boxes still dispense.
   assert len([r for r in easter()['toys']if r['parent']==basket()['host']])==1
   # Close saves; then reload.
-  page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
-  while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
-   snap=page.evaluate(SNAPSHOT)
-   if snap['error']or errors:raise RuntimeError(snap['error']or errors)
-   alert=page.get_by_role('alertdialog')
-   if alert.count():alert.get_by_role('button',name='Yes',exact=True).click()
-   assert time.monotonic()<until,'Close timeout';page.wait_for_timeout(100)
-  closed=page.evaluate('entryModule.applicationSession.snapshot().application');assert all(v==0 for v in closed['heap'].values()),closed
+  result['firstClose']=close_observed(page,poll,lambda closed:print(json.dumps({'stage':'seasonal-first-close','runtime':runtime,'closed':closed}),flush=True))
   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);family()
   after=xmas();oldtree=next(t for t in before['toys']if t['tree']);tree=toy('Xmas Tree')
   assert tree['id']==oldtree['id']and [(r['type'],r['color'],r['offset'])for r in tree['rows']]==[(r['type'],r['color'],r['offset'])for r in oldtree['rows']]and len(tree['rows'])==1,{'tree':tree,'before':oldtree}
@@ -148,6 +142,8 @@ def run(browser,origin,runtime):
   result['restored']={'tree':tree,'basket':basket()}
   identity=take_egg();drop_on_case();gone('egg-put-away-after-reload',lambda:egg(identity)is None)
   assert not errors and not page.evaluate(SNAPSHOT)['error'],errors
+  result['finalClose']=close_observed(page,poll,lambda closed:print(json.dumps({'stage':'seasonal-final-close','runtime':runtime,'closed':closed}),flush=True))
+  assert not errors,errors
   print(json.dumps({'stage':'case-seasonal-accepted','result':result}),flush=True)
  except Exception:
   if 'page'in locals():

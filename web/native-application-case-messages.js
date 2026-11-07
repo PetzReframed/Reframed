@@ -1,3 +1,4 @@
+import {NATIVE_ADOPTION_RANDOM_COMMAND,nativeAdoptionEligibleBreedCount} from './native-adoption-pet-menu.js';
 import {createNativeAreaInitialization} from './native-area-initialization.js';
 import {createNativeApplicationAreaMessages} from './native-application-area-messages.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -30,6 +31,14 @@ export function createNativeApplicationCaseMessages(world){
     if(!nil(manager.field4.fieldc)){virtual(manager.field4.fieldc,0x48,heap.bytes(lParam,24,4),heap.bytes(lParam,28,4));virtual(manager.field4.fieldc,0x4c,heap.bytes(lParam,32,4),heap.bytes(lParam,36,4));virtual(manager.field4.fieldc,0x4c,heap.bytes(lParam,8,4),heap.bytes(lParam,12,4));virtual(manager.field4.fieldc,0x60,heap.bytes(lParam,16,4),heap.bytes(lParam,20,4),m.getInt32(8,true),m.getInt32(12,true));}return 1;
    }
    const command=wParam&65535;
+   if(message===273&&command===NATIVE_ADOPTION_RANDOM_COMMAND){
+    const adoption=createNativeAreaLookup(world).find(manager,'Adoption Center');
+    if(!nil(adoption)&&manager.field4.fieldc===adoption){
+     const count=nativeAdoptionEligibleBreedCount(world);
+     if(count>0){const random=call('nextRandom');if(!Number.isInteger(random)||random<0||random>32767)throw Error('Native random adoption requires a CRT random value.');call('insertNativeAdoptionPet4ddfe0',world.global66aacc,3000+Math.floor(random*count/32768),1,1);}
+    }
+    return 1;
+   }
    if(message===273&&command>=3000&&command<=3999){
     const adoption=createNativeAreaLookup(world).find(manager,'Adoption Center');
     if(manager.field4.fieldc===adoption)call('insertNativeAdoptionPet4ddfe0',world.global66aacc,command,1,1);

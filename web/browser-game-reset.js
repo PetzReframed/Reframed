@@ -2,7 +2,7 @@
 // The default scope preserves pets; all-pets deletion requires the all scope.
 import {BROWSER_FRAME_RATE_KEY} from './browser-frame-rate-setting.js';
 import {BROWSER_RATE_OVERLAY_KEY} from './browser-rate-overlay.js';
-import {BROWSER_VOICE_FEEDBACK_KEY,BROWSER_WEATHER_FAST_KEY} from './browser-general-options-extension.js';
+import {BROWSER_VOICE_FEEDBACK_KEY,BROWSER_WEATHER_FAST_KEY,BROWSER_NEGLECT_OFFLINE_KEY,BROWSER_NEGLECT_PUT_AWAY_KEY} from './browser-general-options-extension.js';
 import {BROWSER_BACKGROUND_MUTE_KEY} from './browser-sound-options.js';
 export async function resetBrowserGame({scope='rooms',storage,indexedDB=globalThis.indexedDB,close,reload,namespace='petz-native.application.v1'}){
  if(!['rooms','all'].includes(scope))throw Error('Choose what to reset.');
@@ -14,10 +14,18 @@ export async function resetBrowserGame({scope='rooms',storage,indexedDB=globalTh
   await clearPetStore(indexedDB,'petz-native.pet-heads.v1.blobs','files',false);
   await clearPetStore(indexedDB,'petz-online.file-library.v1','files',true);
  }
+ const timingKey=namespace+':neglect-timing';
+ if(scope==='rooms'){
+  // Keep credited care time with the pets; reset the future offline policy.
+  const stored=storage.getItem?.(timingKey);let timing;
+  try{timing=JSON.parse(stored??'null');}catch{}
+  if(timing?.version===1&&timing.offline===true){timing.offline=false;storage.setItem(timingKey,JSON.stringify(timing));}
+ }
  const keys=[];
  for(let i=0;i<storage.length;i++){
   const key=storage.key(i);
-  if(key?.startsWith(namespace+':')||key?.startsWith(namespace+'-files:')||key===BROWSER_FRAME_RATE_KEY||key===BROWSER_RATE_OVERLAY_KEY||key===BROWSER_VOICE_FEEDBACK_KEY||key===BROWSER_BACKGROUND_MUTE_KEY||key===BROWSER_WEATHER_FAST_KEY)keys.push(key);
+  if(scope==='rooms'&&key===timingKey)continue;
+  if(key?.startsWith(namespace+':')||key?.startsWith(namespace+'-files:')||key===BROWSER_FRAME_RATE_KEY||key===BROWSER_RATE_OVERLAY_KEY||key===BROWSER_VOICE_FEEDBACK_KEY||key===BROWSER_BACKGROUND_MUTE_KEY||key===BROWSER_WEATHER_FAST_KEY||key===BROWSER_NEGLECT_OFFLINE_KEY||key===BROWSER_NEGLECT_PUT_AWAY_KEY)keys.push(key);
  }
  for(const key of keys)storage.removeItem(key);
  reload();return true;

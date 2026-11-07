@@ -18,6 +18,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
+from tests.check_browser_native_cleanup import confirm_cleanup
 from tests.native_application_context import native,application_worker
 from tests.check_browser_native_options import start,menu
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
@@ -87,7 +88,7 @@ def run(browser,origin,runtime):
   assert not errors,errors
 
   page.get_by_role('menubar').get_by_role('menuitem',name='Options',exact=True).click()
-  page.get_by_role('menuitem',name=re.compile(r'^Clean',re.I)).click();wait(40)
+  page.get_by_role('menuitem',name=re.compile(r'^Clean',re.I)).click();confirm_cleanup(page);wait(40)
   live={t['token']:t for t in state()['toys']}
   left={n:[live[t]for t in ts if t in live and live[t]['inArea']]for n,ts in placed.items()}
   left={n:v for n,v in left.items()if v}

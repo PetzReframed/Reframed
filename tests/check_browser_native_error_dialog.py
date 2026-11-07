@@ -133,6 +133,48 @@ def main():
                     assert final['shellCount'] == 3 and final['errorCode'] == 0 and final['previousError'] == 0x33, final
                     assert final['stack'] == {'frames': 0, 'bytes': 0}, final
                     outcomes.append({'shutdownInput': action, 'result': 1})
+                # MB_OKCANCEL with MB_DEFBUTTON2: real browser keyboard defaults
+                # must dismiss safely, including Enter immediately after opening.
+                confirmation_cases = [
+                    (0x121, 'OK', 1, 'Cancel'), (0x121, 'Cancel', 2, 'Cancel'),
+                    (0x121, 'Escape', 2, 'Cancel'), (0x121, 'X', 2, 'Cancel'),
+                    (0x121, 'Enter', 2, 'Cancel'), (0x121, 'FocusOKEnter', 1, 'Cancel'),
+                    (0x21, 'Enter', 1, 'OK'),
+                    (0x24, 'Yes', 6, 'Yes'), (0x24, 'No', 7, 'Yes'),
+                    (0x124, 'Enter', 7, 'No'),
+                    (0x15, 'X', 2, 'Retry'), (0x115, 'Enter', 2, 'Cancel'),
+                ]
+                for flags, action, expected, focus in confirmation_cases:
+                    page.evaluate('flags=>errorCase.startMessage(flags)', flags)
+                    page.wait_for_function('errorCase.status().active || errorCase.status().error')
+                    state = page.evaluate('errorCase.status()')
+                    assert not state['error'] and state['modal'] and state['focus'] == focus, state
+                    modal = page.get_by_role('alertdialog', name='Confirmation test')
+                    assert modal.locator('.nd-msg-buttons .nd-default').inner_text() == focus
+                    assert modal.locator('.nd-msg-buttons button').count() == 2
+                    if (flags & 15) == 4:
+                        assert modal.locator('.nd-close').is_disabled()
+                        page.keyboard.press('Escape')
+                        assert page.evaluate('errorCase.status().active'), 'Yes/No must ignore Escape'
+                        assert page.evaluate('errorCase.status().result') is None
+                    if action == 'X':
+                        modal.locator('.nd-close').click()
+                    elif action == 'FocusOKEnter':
+                        modal.get_by_role('button', name='OK', exact=True).focus()
+                        assert modal.locator('.nd-msg-buttons .nd-default').inner_text() == 'OK'
+                        page.keyboard.press('Enter')
+                    elif action in ('Enter', 'Escape'):
+                        page.keyboard.press(action)
+                    else:
+                        modal.get_by_role('button', name=action, exact=True).click()
+                    page.wait_for_function('errorCase.status().result!==null || errorCase.status().error')
+                    final = page.evaluate('errorCase.status()')
+                    assert not final['error'] and final['result'] == expected, final
+                    assert not final['active'] and final['dialogs'] == 0 and final['restoredFocus'], final
+                    assert final['stack'] == {'frames': 0, 'bytes': 0}, final
+                    assert final['heap']['heapAllocations'] == 0 and final['resources']['outstandingLoads'] == 0, final
+                    outcomes.append({'messageFlags': flags, 'input': action, 'initialFocus': focus,
+                                     'result': final['result'], 'focusRestored': final['restoredFocus']})
                 assert not requests, requests
                 print(json.dumps({'outcomes': outcomes, 'sourceSha256': payload['sourceSha256'],
                                   'literalPetName': True, 'nativeCountersBalanced': True,

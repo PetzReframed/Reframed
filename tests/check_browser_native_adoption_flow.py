@@ -134,7 +134,7 @@ def adopt(browser, origin, breed, stray, worker=False, after=None):
             press(chosen)
             poll("()=>document.querySelector('[data-native-popup=true]')!==null")
             menu = page.evaluate("()=>[...document.querySelectorAll('[data-native-popup] [data-command-id]')].map(e=>[Number(e.dataset.commandId),e.textContent])")
-            assert len(menu) == 30 and menu[0] == [3000, 'Bulldog'] and [3015, 'Alley Cat'] in menu and 'Pig' not in [m[1] for m in menu], menu
+            assert len(menu) == 31 and menu[0] == [0xef01, 'Random'] and menu[1] == [3000, 'Bulldog'] and [3015, 'Alley Cat'] in menu and 'Pig' not in [m[1] for m in menu], menu
             command = next(c for c, label in menu if label == breed)
             page.locator(f'[data-native-popup="true"] [data-command-id="{command}"]').click()
             poll(occupied, chosen, where='native')

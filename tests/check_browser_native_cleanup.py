@@ -5,7 +5,9 @@ the Family Room through the Adoption Center's Go To button and the original Go
 To popup. With the Case inventory open (Case button 5 toggles it), it presses
 several Case toy rows (4e17a0, inventory part 4e1952) and releases each toy in
 the room with real mouse input, so the toys are live Family Room sprites. It
-then opens Options in the original menu bar and chooses Cleanup (WM_COMMAND
+then opens Options in the original menu bar and checks Cleanup confirmation:
+waiting, Cancel and Escape preserve the toys and Case rows; OK runs cleanup
+(WM_COMMAND
 0x4e2e -> 4046b0 -> Case +2ec CleanUpPlaypen(1) 4e2f70, NukeClot 4e6c20, Case
 +2f0 DestroyAllToys 4e31a0) and requires every placed toy to leave the scene,
 the Case rows to remain, and the game to keep running without errors.
@@ -41,6 +43,21 @@ ADDED = """(R,C,G,name)=>{const m=R.owners.manager,added=m.actors.slice(0,m.acto
 TOY_STATE = """(R,C,G)=>{const {world,manager}=R.owners,live=new Set(manager.actors.slice(0,manager.actorCount)),area=world.global66a820,c=world.global66ab54.execution;
  return(G.cleanupToys??[]).map(({actor,name})=>{if(!live.has(actor))return{name,live:false};const s=actor.execution;
   return{name,live:true,deleted:s.flag1c8,host:s.field3b64===area?'area':s.field3b64===c.field3430?'case':s.field3b64?'other':null,caseable:s.flag365d,order:s.field3b98};});}"""
+
+
+def cleanup_confirmation(page):
+    """Inspect only the Cleanup confirmation; never accept an unrelated dialog."""
+    dialog=page.get_by_role('alertdialog',name='Cleanup',exact=True)
+    dialog.wait_for(state='visible',timeout=60000)
+    assert dialog.get_by_role('button',name='OK',exact=True).count()==1
+    assert dialog.get_by_role('button',name='Cancel',exact=True).count()==1
+    return dialog
+
+
+def confirm_cleanup(page):
+    dialog=cleanup_confirmation(page)
+    dialog.get_by_role('button',name='OK',exact=True).click()
+    dialog.wait_for(state='detached',timeout=60000)
 
 
 def run(browser, origin, runtime):
@@ -100,8 +117,32 @@ def run(browser, origin, runtime):
         out['roomBefore'] = native(page, ROOM)
         page.get_by_role('menubar').get_by_role('menuitem', name='Options', exact=True).click()
         out['optionsMenu'] = page.get_by_role('menu').all_text_contents()
+        def unchanged():
+            state=native(page,TOY_STATE)
+            assert state==out['before'],state
+            assert native(page,CASE)['rows']==rows_before
+            return state
+
+        out['confirmation']={}
+        for dismissal in ('Cancel','Escape','Enter'):
+            if dismissal!='Cancel':
+                page.get_by_role('menubar').get_by_role('menuitem',name='Options',exact=True).click()
+            page.get_by_role('menuitem',name=re.compile(r'^Clean',re.I)).click()
+            dialog=cleanup_confirmation(page)
+            poll("()=>document.activeElement?.textContent==='Cancel'")
+            out['confirmation'][dismissal]={'pending':unchanged()}
+            # Keep the prompt open across page frames without relying on suspended native ticks.
+            page.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+            unchanged()
+            if dismissal=='Cancel':dialog.get_by_role('button',name='Cancel',exact=True).click()
+            else:page.keyboard.press(dismissal)
+            dialog.wait_for(state='detached');wait_ticks(5)
+            out['confirmation'][dismissal]['after']=unchanged()
+        page.get_by_role('menubar').get_by_role('menuitem',name='Options',exact=True).click()
+        page.get_by_role('menuitem',name=re.compile(r'^Clean',re.I)).click()
+        cleanup_confirmation(page);out['confirmation']['OK']={'pending':unchanged()}
         start = tick()
-        page.get_by_role('menuitem', name=re.compile(r'^Clean', re.I)).click()
+        confirm_cleanup(page)
         wait_ticks(20)
         out['after'] = native(page, TOY_STATE)
         out['actorsAfter'] = native(page, ACTORS)
@@ -118,6 +159,8 @@ def run(browser, origin, runtime):
         assert all(row in room for row in out['rowsAdded']), out
         assert out['area'] == 'Family Room' and out['ticksAfterCleanup'] >= 20, out
         assert not errors and not page.evaluate(SNAPSHOT)['error'], errors
+        from tests.check_browser_native_snow_decoration import close_observed
+        close_observed(page,poll,lambda value:out.update(closed=value))
         return out
     finally:
         context.close()
