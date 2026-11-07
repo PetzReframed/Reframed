@@ -38,3 +38,17 @@ test('Weather Enabled restores valid saved bytes through native option storage a
   assert.equal(platform.diagnostics().openKeys,0);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
 });
+
+
+import {createBrowserHostSettings} from '../web/browser-host-options.js';
+test('host policy migrates the restored legacy byte once before runtime initialization',()=>{
+ for(const disabled of [0,1]){
+  const f=fixture(1),records=new Map(),storage={getItem:k=>records.get(k)??null,setItem:(k,v)=>records.set(k,v)},platform=createBrowserOptionPlatform({namespace:'host-startup',storage});
+  Object.assign(f.world,platform.hostServices);delete f.world.readNativeShellOption477e40;delete f.world.writeNativeShellOption477ab0;
+  f.world.global6658d0=createNativeOptionStorage(f.world).initialize(f.heap.registerStaticStorage(new Uint8Array(0x3000)));
+  createNativeOptionWriting(f.world).write(f.world.global6658d0,'No Hosts in Scene',Uint8Array.of(disabled),1,3);
+  f.world.nativeHostOptions=createBrowserHostSettings({storage});f.world.initializeNativeRuntime4bbb70=()=>assert.equal(f.world.nativeHostOptions.get('backYard'),disabled?'none':'original');
+  f.api.initialize(f.shell);f.world.nativeHostOptions.set('backYard','all');f.world.initializeNativeRuntime4bbb70=()=>assert.equal(f.world.nativeHostOptions.get('backYard'),'all');f.api.initialize(f.shell);
+  assert.equal(platform.diagnostics().openKeys,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});

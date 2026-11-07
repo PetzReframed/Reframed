@@ -7,6 +7,7 @@
     {"key": "startup_screens", "label": "Startup Screens...", "command": 20022, "nativeCommand": 20022},
     {"separator": true},
     {"key": "about_area", "label": "About Area...", "command": 20025, "nativeCommand": 20025},
+    {"key": "about_host", "label": "About Host...", "command": 61310, "action": "about-host"},
     {"key": "about", "label": "About...", "command": 20024, "nativeCommand": 20024, "page": "about.md"}
   ]
 }

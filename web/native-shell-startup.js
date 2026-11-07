@@ -54,6 +54,8 @@ export function createNativeShellStartup(world){
    if(byte(0x1d)!==0)putWord(0x370,20);
    if(activeMode()){
     for(const [name,offset,size] of active)read(name,offset,size);
+    // Per-room host preferences replace the legacy global checkbox after its saved byte is read.
+    world.nativeHostOptions?.migrateLegacy(byte(0x3f0)!==0);
     // Original bug correction: General Options40b8d8 writes this byte but startup omits it.
     const weatherDefault=byte(0x4f8);if(!read('Weather Enabled',0x4f8,1)||byte(0x4f8)>1)putByte(0x4f8,weatherDefault);
     loadString(0x1c02,0x240,50);read('Last User Name Entered',0x240,50,1);

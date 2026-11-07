@@ -15,10 +15,10 @@ const FORMER={version:1,items:[
  {key:'about',label:'About...',command:20024,page:'about.md'},
  {key:'original_about',label:'Original Petz 5 About...',command:61301,nativeCommand:20024}]};
 
-test('shipped menu is the original Help menu: its rows, order and separators, with the Help and About pages',async()=>{
+test('shipped Help menu includes room host information beside About Area',async()=>{
  const menu=validateBrowserHelpMenu(JSON.parse(await readFile(new URL('../web/content/help-menu.json',import.meta.url),'utf8')));
  // Petz 5.exe MENU 120: &Help... (20020), -, How To &Order... (20021), &Startup Screens... (20022), -, About A&rea... (20025), &About... (20024).
- assert.deepEqual(menu.items.map(x=>x.separator?'-':[x.label,x.command,x.nativeCommand]),[['Help...',20020,20020],'-',['How To Order...',20021,20021],['Startup Screens...',20022,20022],'-',['About Area...',20025,20025],['About...',20024,20024]]);
+ assert.deepEqual(menu.items.map(x=>x.separator?'-':[x.label,x.command,x.nativeCommand]),[['Help...',20020,20020],'-',['How To Order...',20021,20021],['Startup Screens...',20022,20022],'-',['About Area...',20025,20025],['About Host...',61310,undefined],['About...',20024,20024]]);
  assert.equal(menu.helpPage,'help.md');assert.equal(menu.aboutPage,'about.md');
  const read=async page=>(await readFile(new URL(`../web/content/${page}`,import.meta.url),'utf8')).replace(/\r\n/g,'\n');
  assert.ok((await read(menu.helpPage)).startsWith('# '));assert.equal(browserAboutTitle(await read(menu.aboutPage)),'About Petz5 Reframed');assert.ok((await read(menu.aboutPage)).startsWith('---\ntitle: About Petz5 Reframed\n---\n'));
@@ -42,6 +42,12 @@ test('menu rejects ambiguous actions, ID collisions, native bypasses, paths, uns
  assert.throws(()=>validateBrowserHelpMenu(config([{separator:true,page:'help.md'}])));
  assert.throws(()=>validateBrowserHelpMenu(config([{key:'native',label:'Native',command:61302}])),/url or nativeCommand/);
  assert.equal(validateBrowserHelpMenu(config([{key:'link',label:'Link',command:61399,url:'https://example.test/a'}])).items.length,1);
+});
+
+test('About Host action uses only its reserved command and cannot hide another action',()=>{
+ const host={key:'about_host',label:'About Host...',command:61310,action:'about-host'};
+ assert.equal(validateBrowserHelpMenu(config([host])).items[0].action,'about-host');
+ for(const changes of [{action:'anything'},{command:61311},{nativeCommand:20025},{page:'help.md'},{url:'https://example.test'}])assert.throws(()=>validateBrowserHelpMenu(config([{...host,...changes}])));
 });
 
 test('menu and page loaders read current files without cache and report invalid or missing data',async()=>{

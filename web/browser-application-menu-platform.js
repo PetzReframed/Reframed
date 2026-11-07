@@ -10,7 +10,7 @@ import {BROWSER_GAME_SPEED_MENU} from './browser-game-speed.js';
 export const BROWSER_IMPORT_PET_COMMAND=Object.freeze({id:61100,text:'Petz 5...',parent:'menu.file.import_from',alias:'toolbar.import_pet'});
 export const BROWSER_IMPORT_PETZ_4_COMMAND=Object.freeze({id:61101,text:'Petz 4...',parent:'menu.file.import_from',flags:0});
 export const browserImportPetKeys=()=>[menuControlKey(BROWSER_IMPORT_PET_COMMAND.parent,BROWSER_IMPORT_PET_COMMAND.text),'command.'+BROWSER_IMPORT_PET_COMMAND.id,BROWSER_IMPORT_PET_COMMAND.alias];
-export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null}={}){
+export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null}={}){
  if(!resources?.menuItems||typeof sendMessage!=='function')throw Error('Browser application menu requires owned resources and synchronous dispatch.');
  const policy=createUiAvailability(uiConfiguration),owners=new Map();
  const label=text=>text.replace(/&&/g,'\0').replace(/&/g,'').replace(/\0/g,'&');
@@ -37,17 +37,18 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    let pending=false,hasRow=false;
    for(const entry of helpMenu.items){
     if(entry.separator){if(hasRow)pending=true;continue;}
+    if(entry.action==='about-host'&&!aboutHost?.available())continue;
     const key='menu.help.'+entry.key,command='command.'+entry.command;
     if(policy.hidden(key)||policy.hidden(command))continue;
     const allowed=()=>policy.allowed('menu.help')&&policy.allowed(key)&&allowsCommand(hwnd,entry.command)&&(entry.nativeCommand===undefined||allowsCommand(hwnd,entry.nativeCommand));
     if(pending){separator(parent);pending=false;}
     const item=button({text:entry.label,id:entry.command,flags:0},{key,allowed:allowed()});item.dataset.portCommand='help-content';
-    item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();if(entry.nativeCommand!==undefined)send(hwnd,0x111,entry.nativeCommand,0);else onHelpMenuRequest?.(entry);});parent.appendChild(item);hasRow=true;
+    item.addEventListener('click',()=>{if(item.disabled||!allowed()||(entry.action==='about-host'&&!aboutHost?.available()))return;close();anchor.focus();if(entry.action==='about-host')aboutHost.open();else if(entry.nativeCommand!==undefined)send(hwnd,0x111,entry.nativeCommand,0);else onHelpMenuRequest?.(entry);});parent.appendChild(item);hasRow=true;
    }
   }
   function optionsRows(parent,path,anchor){
    if(path!=='menu.options'||!optionsPanels)return;
-   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['debug',61201,'Debug Options...'],['cheat',61202,'Cheat Options...'],['voice',61203,'Voice Commands...']]){
+   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['debug',61201,'Debug Options...'],['cheat',61202,'Cheat Options...'],['voice',61203,'Voice Commands...'],['hosts',61204,'Hosts Options...']]){
     const key=menuControlKey(path,text),command='command.'+id;
     if(typeof optionsPanels[kind]!=='function'||policy.hidden(key)||policy.hidden(command))continue;
     const allowed=()=>policy.allowed(path)&&policy.allowed(key)&&policy.allowed(command);

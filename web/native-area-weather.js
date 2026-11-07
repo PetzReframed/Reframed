@@ -36,7 +36,22 @@ export function createNativeAreaWeather(world){
   else if(random(rand)%100<25)r.field8=2;
   return r.field8!==0;
  }
+ // Explicit room cheats reuse the native maker switches and particle retirement.
+ // They do not allocate weather resources or change the natural timing fields.
+ function setWeather(owner,mode){const {bytes,record:r}=storage(owner);
+  if(!['clear','rain','snow'].includes(mode))fail('supported explicit weather mode');
+  if(mode==='rain'&&(!bytes[0xf]||nil(r.field4))||mode==='snow'&&(!bytes[0xe]||nil(r.field0)))fail('weather supported by this room');
+  for(const [kind,offset,flag]of [['rain',4,0xc],['snow',0,0xd]]){
+   const maker=r['field'+offset.toString(16)],wanted=mode===kind;
+   if(bytes[flag]&&!wanted){invoke(maker,0x2dc);bytes[flag]=0;}
+   if(!bytes[flag]&&wanted){invoke(maker,0x2d8);bytes[flag]=1;}
+  }
+  r.field8=mode==='rain'?2:mode==='snow'?1:0;
+ }
  function update(owner){const {bytes,d,record:r}=storage(owner);if(nil(r.field4)&&nil(r.field0))return;
+  const override=world.nativeRoomWeatherMode?.(owner);
+  if(override!=null)setWeather(owner,override);
+  else{
   if(bytes[0xc]||bytes[0xd]){
    let stop=!(shell().field4f8&255);
    if(!stop){const now=time();if((d.getUint16(0x3e,true)+r.field1c|0)<now.getUint16(10,true)){const divide=divisor(r),sample=random();let minute=now.getUint16(10,true)+sample%divide;if(minute>=60)minute-=60;r.field20=minute;r.field8=0;stop=true;}}
@@ -47,8 +62,9 @@ export function createNativeAreaWeather(world){
    else if(r.field8===1){invoke(r.field0,0x2d8);bytes[0xd]=1;}
    else if(r.field8===0){if(!nil(r.field0))invoke(r.field0,0x2dc);if(!nil(r.field4))invoke(r.field4,0x2dc);bytes[0xd]=0;bytes[0xc]=0;}
   }
+  }
   function run(actor){const h=nativeRuntimeMemoryFor(actor);if(!h)fail('shared weather sprite');const host=h.bytes(actor,0x3430);invoke(host,8);}
   if(!nil(r.field4))run(r.field4);if(!nil(r.field0))run(r.field0);
  }
- return{construct,initialize,destroy,choose,update,hostServices:{constructNativeAreaSound4f18d0:construct,initializeNativeAreaSound4f1980:initialize,destroyNativeAreaSound4f1950:destroy,updateNativeAreaVideo:update}};
+ return{construct,initialize,destroy,choose,update,setWeather,hostServices:{constructNativeAreaSound4f18d0:construct,initializeNativeAreaSound4f1980:initialize,destroyNativeAreaSound4f1950:destroy,updateNativeAreaVideo:update}};
 }

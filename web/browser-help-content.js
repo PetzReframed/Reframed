@@ -17,11 +17,15 @@ export function validateBrowserHelpMenu(value){
   const fail=message=>{throw TypeError(`Help menu item ${index+1}: ${message}`);};
   if(!item||typeof item!=='object'||Array.isArray(item))fail('expected an object.');
   if(item.separator===true){if(Object.keys(item).length!==1)fail('separator cannot have an action.');return Object.freeze({separator:true});}
-  if(Object.keys(item).some(k=>!['key','label','command','page','url','nativeCommand'].includes(k)))fail('unknown field.');
+  if(Object.keys(item).some(k=>!['key','label','command','page','url','nativeCommand','action'].includes(k)))fail('unknown field.');
   if(typeof item.key!=='string'||!KEY.test(item.key)||keys.has(item.key))fail('key must be unique lowercase letters, digits and underscores.');
   if(typeof item.label!=='string'||!item.label.trim()||/[\u0000-\u001f\u007f]/.test(item.label))fail('label must be nonempty text.');
   if(!Number.isInteger(item.command)||(!NATIVE.has(item.command)&&(item.command<61300||item.command>61399))||commands.has(item.command))fail('command must be a unique native Help ID or an integer from 61300 to 61399.');
   const url=Object.hasOwn(item,'url'),page=Object.hasOwn(item,'page');
+  if(Object.hasOwn(item,'action')){
+   if(item.action!=='about-host'||item.command!==61310||url||page||Object.hasOwn(item,'nativeCommand'))fail('about-host must use command 61310 without another action.');
+   keys.add(item.key);commands.add(item.command);return Object.freeze({...item});
+  }
   if(url&&(page||Object.hasOwn(item,'nativeCommand')))fail('a url row cannot have a page or nativeCommand.');
   if(url&&!external(item.url))fail('url must be an absolute HTTP or HTTPS address without credentials.');
   const native=url?undefined:item.nativeCommand??(page&&(item.command===HELP||item.command===ABOUT)?item.command:undefined);

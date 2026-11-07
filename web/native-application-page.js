@@ -1,3 +1,4 @@
+import {BROWSER_HOST_ROOMS} from './browser-host-options.js';
 import {createBrowserI18n} from './browser-i18n.js';
 import {createBrowserPetLimitSetting,BROWSER_PET_LIMIT_CONTROL} from './browser-pet-limit-setting.js';
 import {createUiAvailability} from './ui-availability.js';
@@ -117,9 +118,9 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  function requestOptions(kind){
   breadcrumb('options');
   if(kind==='voice'){if(phase==='playing'&&!saving&&!importing&&voiceAllowed())void voiceController().then(()=>voicePanel.open()).catch(reason=>view.console.error(reason));return;}
-  if(phase!=='playing'||saving||importing||!['debug','sound','cheat'].includes(kind)||!availability.allowed('menu.options')||!availability.allowed('menu.options.'+kind+'_options')||!availability.allowed('command.'+({sound:61200,debug:61201,cheat:61202}[kind])))return;
+  if(phase!=='playing'||saving||importing||!['debug','sound','cheat','hosts'].includes(kind)||!availability.allowed('menu.options')||!availability.allowed('menu.options.'+kind+'_options')||!availability.allowed('command.'+({sound:61200,debug:61201,cheat:61202,hosts:61204}[kind])))return;
   // Options panels open centred in the game area (workspace), as DS_CENTER does for General Options.
-  optionsPanels??=createBrowserOptionsPanels({container:workspace,
+  optionsPanels??=createBrowserOptionsPanels({container:workspace,hosts:{rooms:BROWSER_HOST_ROOMS,snapshot:()=>application.hostOptions.snapshot(),apply:value=>application.hostOptions.apply(value)},i18n,
    sound:{snapshot:()=>application.soundOptions.snapshot(),apply:value=>application.soundOptions.apply(value),backgroundMute:availability.hidden(BROWSER_BACKGROUND_MUTE_CONTROL)?null:{enabled:()=>backgroundMute.enabled,set:value=>backgroundMute.set(value),allowed:()=>availability.allowed(BROWSER_BACKGROUND_MUTE_CONTROL)}},
    cheats:{snapshot:()=>application.cheatOptions.snapshot(),apply:value=>application.cheatOptions.apply(value),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)}),i18n,petLimit:{snapshot:petLimit.snapshot,set:value=>{if(!availability.allowed(BROWSER_PET_LIMIT_CONTROL))throw Error(t('petLimit.disabled'));try{return petLimit.set(value);}catch(error){throw Error(t('petLimit.saveFailed',{message:error.message}));}}}},
    debug:Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>application.debugOptions[name]()])),

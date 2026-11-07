@@ -1,3 +1,4 @@
+import {reconcileNativeRoomHost} from './native-room-host-reconciliation.js';
 import {isNativePrairieDogTable} from './native-mini-game-prairie-dog-storage.js';
 import {createNativePrairieDogInitialization} from './native-mini-game-prairie-dog-initialization.js';
 import {createNativeScarabCrunch,isNativeScarabCrunchTable} from './native-mini-game-scarab-crunch.js';
@@ -59,10 +60,11 @@ export function createNativeAreaUpdate(world, updateScenePhase) {
   function* runUpdateTask(area) {
     const option = new Int32Array(1);
     yield* resolveNativeTaskResultTask(updateScenePhase(area, 8));
+    reconcileNativeRoomHost(world,area);
     const data = raw(area);
     if (data.getUint8(0x694)) {
       const media = pointer(area, 0x690);
-      if (!nil(media)) call('updateNativeAreaAnimation', media); //4acf50
+      if (!nil(media)) call('updateNativeAreaAnimation', media, area); //4acf50
     }
     const video = pointer(area, 0x9b8);
     if (!nil(video) && (data.getUint8(0x9bc) || data.getUint8(0x9bd)))

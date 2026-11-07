@@ -69,7 +69,7 @@ class StrayRace(Exception):
     """The walk-in strays were admitted before the steering hook was installed."""
 
 
-def adopt(browser, origin, breed, stray, worker=False, after=None):
+def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=False, screenshot=None):
     """after(page, poll, tick, clothing), if given, runs in the Family Room once the adoption is
     saved, before the context closes; its result is reported as 'after'."""
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
@@ -148,7 +148,7 @@ def adopt(browser, origin, breed, stray, worker=False, after=None):
         if breed not in CLOTHED:
             assert clothing == {'flat': [], 'added': []}, clothing
         press(2)
-        adopted, declined, dialogs = None, [], []
+        adopted, declined, dialogs, suggestions = None, [], [], []
         deadline = time.monotonic() + 120
         while time.monotonic() < deadline:
             state = page.evaluate(snapshot)
@@ -161,7 +161,20 @@ def adopt(browser, origin, breed, stray, worker=False, after=None):
                 identity = dialog.last.get_attribute('data-native-dialog-id')
                 heading = page.locator('[role=dialog] [data-native-control-id="1108"]').last.text_content() if identity == '163' else ''
                 if identity == '163' and adopted is None and heading.endswith(' ' + breed):
-                    dialogs.append(heading); check_dialog_geometry(page, 163)
+                    dialogs.append(heading); check_dialog_geometry(page, 163, placed_by_procedure=(1102,))
+                    if random_name:
+                        field = page.locator('[role=dialog] [data-native-control-id="1102"]').last
+                        dice = page.get_by_role('button', name='Suggest a random name', exact=True)
+                        initial = field.input_value()
+                        assert native(page, f"R=>{WORLD}.global66aa04") == 0
+                        dice.click()
+                        poll("old=>document.querySelector('[data-native-dialog-id=\"163\"] [data-native-control-id=\"1102\"]').value!==old", initial)
+                        suggestion = field.input_value()
+                        assert suggestion and suggestion != initial
+                        assert page.locator('[data-native-dialog-id="163"]').count() == 1
+                        assert native(page, f"R=>{WORLD}.global66aa04") == 0, 'dice must not adopt'
+                        suggestions.append(suggestion)
+                        if screenshot: page.screenshot(path=str(screenshot))
                     for control, value in (('1102', TYPED), ('1103', OWNER)):
                         field = page.locator(f'[role=dialog] [data-native-control-id="{control}"]').last
                         field.click(); page.keyboard.press('Control+A'); page.keyboard.press('Delete'); page.keyboard.type(value)
@@ -192,7 +205,7 @@ def adopt(browser, origin, breed, stray, worker=False, after=None):
         return {'after': later, 'breed': breed, 'stray': stray is not None, 'steered': native(page, "(R,C,G)=>G.steeredStray??null"),
                 'slotsBeforeAdoptNow': before, 'clothing': {'flat': [{'file': r['file'], 'textures': r['textures'], 'balls': len(r['balls'])} for r in clothing['flat']],
                              'added': [r['file'] for r in clothing['added']]},
-                'namingHeadings': dialogs, 'declined': declined, 'result': result,
+                'nameSuggestions': suggestions, 'namingHeadings': dialogs, 'declined': declined, 'result': result,
                 'durableHead': {'name': heads[0]['name'], 'bytes': heads[0]['size']}, 'editor': editor, 'tick': tick()}
     finally:
         context.close()
@@ -205,6 +218,7 @@ def main():
     group.add_argument('--stray', help='breed of the steered walk-in stray to adopt')
     group.add_argument('--clothed', action='store_true', help='the five clothed breeds, then a clothed stray')
     parser.add_argument('--worker', action='store_true', help='the default worker runtime instead of ?runtime=main')
+    parser.add_argument('--random-name', action='store_true', help='click the adoption dice before testing manual name editing')
     args = parser.parse_args()
     cases = ([(b, None) for b in CLOTHED] + [('Scottie', 'Scottie')] if args.clothed
              else [(args.stray, args.stray)] if args.stray else [(args.breed, None)])
@@ -223,7 +237,7 @@ def main():
                 for breed, stray in cases:
                     for attempt in range(4):
                         try:
-                            print(json.dumps(adopt(browser, origin, breed, stray, args.worker)), flush=True); break
+                            print(json.dumps(adopt(browser, origin, breed, stray, args.worker, random_name=args.random_name)), flush=True); break
                         except StrayRace:
                             if attempt == 3: raise
                             print(json.dumps({'breed': breed, 'strayRace': attempt + 1}), flush=True)

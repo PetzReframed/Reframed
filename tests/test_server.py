@@ -210,6 +210,20 @@ class ServerTests(unittest.TestCase):
                 with self.fetch(path) as response:
                     self.assertEqual(response.status, 404, path)
 
+    def test_editable_pet_name_routes(self):
+        routes = [path for path in STATIC if path.startswith("/content/pet-names/en/")]
+        self.assertEqual(len(routes), 32)
+        for path in routes:
+            with self.fetch(path) as response:
+                self.assertEqual(response.status, 200, path)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+                value = json.load(response)
+                self.assertTrue(value["breed"])
+                self.assertGreaterEqual(len(value["names"]), 2)
+        for path in ("/content/pet-names/en/unknown.json", "/content/pet-names/en/../ui-en.json", "/content/pet-names/en/%2e%2e/ui-en.json"):
+            with self.fetch(path) as response:
+                self.assertEqual(response.status, 404, path)
+
     def test_health(self):
         with self.fetch("/api/health") as response:
             self.assertEqual(json.load(response)["status"], "ok")

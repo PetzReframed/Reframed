@@ -34,4 +34,22 @@ for(const size of [0,1])test('actual skin leaves no old blue strip below the joi
   const top=v.record(0x3ca4,16).field4,left=v.record(0x3ca4,16).field0,right=v.record(0x3cc4,16).field8,edge=read(left,top);
   for(let x=left;x<right;x++){assert.deepEqual(read(x,top),edge,'joined top border at '+x);for(let y=top-4;y<top;y++){const[blue,,red]=read(x,y);assert.ok(red>blue+60,'old panel row above border at '+x+','+y);}}
   assert.equal(top-bounds.field4,44);
+  // Occupied selector rows are two joined cells: icon and editable pet label.
+  // Exercise the real skin/raster path, not a hand-built grid input.
+  w.invokeNativeCaseButtonTargetVirtual=()=>0;
+  for(let i=0;i<2;i++){
+   const pet=w.allocateNativePetConstruction(0x3800);pet.field4b64={flag5bbb0:i};
+   f.heap.bytes(pet,0x3696,5).set([80,101,116,48+i,0]);f.heap.writePointer(a,0x3da4+i*16,pet);
+  }
+  createNativeCaseGeometry(w).update(a,1);
+  createNativeCaseDrawing(w).draw(a,bounds,bounds,surface,0);
+  for(let i=0;i<2;i++){
+   const row=v.record(0x3c74+i*16,16),icon=v.record(0x3c74+(i+8)*16,16);
+   assert.equal(icon.field8,row.field0,'icon and label cells meet');
+   for(let y=row.field4;y<row.fieldc;y++)assert.deepEqual(read(row.field0,y),edge,'continuous icon/name divider '+size+' row '+i+' y '+y);
+   for(let x=icon.field0;x<row.field8;x++)assert.deepEqual(read(x,row.field4),edge,'joined selector top '+x);
+  }
+  const occupied=pixels.slice();
+  createNativeCaseDrawing(w).draw(a,{field0:left+20,field4:top+25,field8:left+24,fieldc:top+28},bounds,surface,0);
+  assert.deepEqual(pixels,occupied,'dirty subrect retains complete occupied selector borders');
 });

@@ -88,7 +88,7 @@ export function browserGeneralOptionsLayout(template){
  const groups=new Map([['Supply Case',[4,4,170,26]],['Help',[4,77,170,56]],['Camera Options',[4,137,170,39]],['Startup',[4,180,170,39]],['Warnings and Confirmations',[4,223,170,27]],['Turn All Warnings && Confirmations On',[40,237,128,11]]]);
  return{...template,width:360,height:285,controls:template.controls.map(c=>{
   if(c.id===BROWSER_GENERAL_OPTIONS_LOGO)return{...hide(c),y:293};
-  if(BROWSER_GENERAL_OPTIONS_SOUND.includes(c.id)||[0x3fc,0x3fe,0x52f].includes(c.id)||c.id===0xffff&&c.title==='Sound Effects')return hide(c);
+  if(BROWSER_GENERAL_OPTIONS_SOUND.includes(c.id)||[0x3f9,0x3fc,0x3fe,0x52f].includes(c.id)||c.id===0xffff&&c.title==='Sound Effects')return hide(c);
   const at=positions.get(c.id)??(c.id===0xffff?groups.get(c.title):null);
   return at?{...c,x:at[0],y:at[1],width:at[2],height:at[3]}:c;
  })};

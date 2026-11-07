@@ -63,6 +63,8 @@ const commands={
  savePets:()=>application.savePets(),
  soundSnapshot:()=>application.soundOptions.snapshot(),
  soundApply:value=>application.soundOptions.apply(value),
+ hostSnapshot:()=>application.hostOptions.snapshot(),
+ hostApply:value=>application.hostOptions.apply(value),
  cheatSnapshot:()=>application.cheatOptions.snapshot(),
  cheatApply:value=>application.cheatOptions.apply(value),
  // Voice commands (port addition, off by default): one word per update, see native-voice-recognition.js.

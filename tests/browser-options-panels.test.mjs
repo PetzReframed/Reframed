@@ -1,3 +1,4 @@
+import {createBrowserHostSettings} from '../web/browser-host-options.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserOptionsPanels} from '../web/browser-options-panels.js';
@@ -19,9 +20,10 @@ function fixture(){
  const debug={status:async()=>status(),pause:async()=>{calls.push('pause');running=false;},resume:async()=>{calls.push('resume');running=true;},step:async()=>{calls.push('step');tick++;},diagnosticsText:async()=>JSON.stringify(status())};
  const cheats={snapshot:async()=>({ready:true,pets:[],inventory:{}}),apply:async value=>{calls.push(['cheat',value]);return cheats.snapshot();}};
  const sound={snapshot:async()=>({...settings}),apply:async value=>{calls.push(['apply',value]);settings={...value};return{...settings};}};
- const api=createBrowserOptionsPanels({container:f.container,debug,sound,cheats,reset:async scope=>calls.push(['reset',scope]),onError:error=>calls.push(['error',error.message])});
+ const hosts={...createBrowserHostSettings()};
+ const api=createBrowserOptionsPanels({container:f.container,debug,sound,cheats,hosts,reset:async scope=>calls.push(['reset',scope]),onError:error=>calls.push(['error',error.message])});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea')??[],button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
- return{...f,api,calls,debug,sound,cheats,overlay,all,button,input};
+ return{...f,api,calls,debug,sound,cheats,hosts,overlay,all,button,input};
 }
 
 test('Sound changes take effect immediately; Cancel restores the opening values and Close keeps edits',async()=>{
@@ -134,13 +136,13 @@ test('Pending pet changes retain their requested identity and closed panels igno
 
 test('Cheat travel unlock is disabled when every supported room is already available',async()=>{
  const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{toys:{available:8,total:30},rooms:{available:17,total:17}}});await f.api.open('cheat');assert.equal(f.button('Unlock travel rooms').disabled,true);assert.equal(f.button('Unlock supported toys').disabled,false);f.button('Unlock travel rooms').fire('click');assert.deepEqual(f.calls,[]);
- const inventory=f.overlay().children[0].children[1].children.find(e=>e.tag==='fieldset');assert.ok(inventory.children.some(e=>e.textContent.includes('All supported travel rooms are already available.')));f.api.dispose();
+ const inventory=f.overlay().querySelectorAll('fieldset').find(e=>e.children.some(n=>n.tag==='legend'&&n.textContent==='Room access'));assert.ok(inventory.children.some(e=>e.textContent.includes('All supported travel rooms are already available.')));f.api.dispose();
 });
 
 
 test('Cheat inventory readiness disables unlock controls and explains the unavailable native Case',async()=>{
  const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{ready:false,reason:'The native toy Case is not ready.',toys:{available:0,total:0},rooms:{available:17,total:17}}});await f.api.open('cheat');assert.equal(f.button('Unlock supported toys').disabled,true);assert.equal(f.button('Unlock travel rooms').disabled,true);
- const inventory=f.overlay().children[0].children[1].children.find(e=>e.tag==='fieldset');assert.ok(inventory.children.some(e=>e.textContent==='The native toy Case is not ready.'));f.button('Unlock supported toys').fire('click');assert.deepEqual(f.calls,[]);f.api.dispose();
+ const inventory=f.overlay().querySelectorAll('fieldset').find(e=>e.children.some(n=>n.tag==='legend'&&n.textContent==='Toy Case'));assert.ok(inventory.children.some(e=>e.textContent==='The native toy Case is not ready.'));f.button('Unlock supported toys').fire('click');assert.deepEqual(f.calls,[]);f.api.dispose();
 });
 
 test('every panel is a classic dialog like General Options: frame, caption with close button, dialog font and classic controls',async()=>{
@@ -210,4 +212,61 @@ test('Cancel rollback completes before a concurrent reopen captures its baseline
  await finish.shift()();await settle();
  assert.equal(f.input('Master volume').disabled,true,'new panel must still await rollback');
  await finish.shift()();await opening;assert.equal(f.input('Master volume').value,'72');f.api.dispose();
+});
+
+
+test('Hosts preview per room and restore on Cancel, Escape and panel replacement; OK persists',async()=>{
+ const f=fixture();await f.api.open('hosts');assert.equal(f.all().filter(e=>e.tag==='select').length,10);assert.equal(f.input('Wild West').children.find(e=>e.value==='modded').disabled,true);
+ f.input('Wild West').value='all';f.input('Wild West').fire('change');await settle();assert.equal(f.hosts.get('wildWest'),'all');assert.equal(f.hosts.get('southSeas'),'original');
+ f.button('Cancel').fire('click');await settle();assert.equal(f.hosts.get('wildWest'),'original');assert.equal(f.overlay(),undefined);
+ await f.api.open('hosts');f.input('South Seas').value='none';f.input('South Seas').fire('change');f.button('OK').fire('click');await settle();assert.equal(f.hosts.get('southSeas'),'none');
+ await f.api.open('hosts');f.input('South Seas').value='original';f.input('South Seas').fire('change');f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.hosts.get('southSeas'),'none');
+ await f.api.open('hosts');f.input('South Seas').value='all';f.input('South Seas').fire('change');await f.api.open('debug');assert.equal(f.hosts.get('southSeas'),'none');f.api.dispose();
+});
+
+
+test('Hosts Cancel drains pending worker previews before rollback and a concurrent reopen',async()=>{
+ const f=fixture(),apply=f.hosts.apply,pending=[];f.hosts.apply=value=>new Promise(resolve=>pending.push(()=>resolve(apply(value))));
+ await f.api.open('hosts');f.input('Wild West').value='none';f.input('Wild West').fire('change');await settle();
+ f.button('Cancel').fire('click');const reopen=f.api.open('hosts');assert.equal(pending.length,1);
+ pending.shift()();await settle();assert.equal(pending.length,1,'rollback queued after live preview');assert.equal(f.input('Wild West').disabled,true);f.input('Wild West').value='all';f.input('Wild West').fire('change');assert.equal(pending.length,1,'closing dialog cannot append a late preview');pending.shift()();await reopen;
+ assert.equal(f.input('Wild West').value,'original');assert.equal(f.hosts.get('wildWest'),'original');
+ f.hosts.apply=apply;f.api.dispose();await settle();
+});
+
+test('Hosts failed initial read leaves controls disabled and can close and reopen',async()=>{
+ const f=fixture(),snapshot=f.hosts.snapshot;f.hosts.snapshot=async()=>{throw Error('read unavailable');};await f.api.open('hosts');assert.equal(f.input('Wild West').disabled,true);
+ f.button('Cancel').fire('click');await settle();assert.equal(f.overlay(),undefined);f.hosts.snapshot=snapshot;await f.api.open('hosts');assert.equal(f.input('Wild West').disabled,false);f.api.dispose();await settle();
+});
+
+for(const dismissal of ['Cancel','Escape'])test(`Hosts failed OK followed by ${dismissal} restores opening policy`,async()=>{
+ const f=fixture(),apply=f.hosts.apply;await f.api.open('hosts');
+ f.input('Wild West').value='none';f.input('Wild West').fire('change');await settle();assert.equal(f.hosts.get('wildWest'),'none');
+ f.hosts.apply=async()=>{throw Error('storage quota');};f.button('OK').fire('click');await settle();
+ assert.ok(f.overlay(),'failed OK keeps the dialog open');assert.equal(f.input('Wild West').disabled,false);
+ f.hosts.apply=apply;if(dismissal==='Escape')f.overlay().fire('keydown',{key:'Escape'});else f.button('Cancel').fire('click');await settle();
+ assert.equal(f.overlay(),undefined);assert.equal(f.hosts.get('wildWest'),'original','dismissal must roll back even after a failed OK');f.api.dispose();
+});
+
+test('Hosts pending rollback cannot reopen a panel after disposal',async()=>{
+ const f=fixture(),apply=f.hosts.apply;await f.api.open('hosts');
+ f.input('Wild West').value='none';f.input('Wild West').fire('change');await settle();
+ let finish;f.hosts.apply=value=>new Promise(resolve=>{finish=()=>resolve(apply(value));});
+ const opening=f.api.open('debug');await settle();assert.equal(typeof finish,'function','replacement awaits rollback');
+ f.api.dispose();finish();await opening;await settle();
+ assert.equal(f.hosts.get('wildWest'),'original');assert.equal(Boolean(f.overlay()),false,'a disposed panel manager must not create the queued replacement');
+});
+
+
+test('Hosts visible previews and OK retain hidden room settings, and Cancel restores the full snapshot',async()=>{
+ const f=fixture();for(const key of ['adoptionCenter','familyRoom','nursery','kitchen','salon'])f.hosts.set(key,'none');const initial=f.hosts.snapshot();
+ await f.api.open('hosts');f.input('Wild West').value='all';f.input('Wild West').fire('change');await settle();
+ for(const key of ['adoptionCenter','familyRoom','nursery','kitchen','salon'])assert.equal(f.hosts.get(key),'none');
+ f.button('OK').fire('click');await settle();assert.deepEqual(f.hosts.snapshot(),{...initial,wildWest:'all'});
+ await f.api.open('hosts');f.input('South Seas').value='none';f.input('South Seas').fire('change');await settle();f.button('Cancel').fire('click');await settle();assert.deepEqual(f.hosts.snapshot(),{...initial,wildWest:'all'});f.api.dispose();
+});
+
+test('empty visible rooms expose only No hosts and omit explanatory rows',async()=>{
+ const f=fixture();await f.api.open('hosts');for(const label of ['Beach','Asian Temple','Fantasy Castle','Haunted Mansion']){const select=f.input(label);assert.equal(select.value,'none');assert.deepEqual(select.children.filter(e=>e.disabled).map(e=>e.value),['original','modded','all']);}
+ assert.equal(f.all().some(e=>e.textContent==='No hosts are assigned to this room.'),false);f.api.dispose();await settle();
 });

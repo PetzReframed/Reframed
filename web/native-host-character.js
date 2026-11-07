@@ -1,3 +1,4 @@
+import {nativeRoomHostAllowed} from './native-room-host-policy.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativeLoadInfoRows,nativeLoadInfoStorage,createNativeBreedLoadInfo,copyNativeLoadInfoBytes} from './native-breed-load-info.js';
@@ -22,9 +23,9 @@ import {createNativePetRestoredAdmission} from './native-pet-restored-admission.
 // world.acceptNativeHostCharacterRolls is true, the two CRT draws are still
 // made but each is accepted as if it were at least 85. Nothing else changes.
 // The Back Yard asks for the Fantasy Castle's pig and bunny (0x3fc/0x3fd), and the original
-// skips MoveAlpoToHere for those ids, so its host is never put in a scene. Port fix, only with
-// the pigs and bunnies switch on (native-pigs-bunnies.js): that host is moved into the scene
-// like every other host. Off keeps the original invisible host.
+// skips MoveAlpoToHere for those ids, so its host is never put in a scene. A room policy
+// allowing the existing visitors admits them independently of adoptable special breeds.
+// Legacy callers without a room policy retain the pigs-and-bunnies switch behavior.
 export function createNativeHostCharacter(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native host character requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native host character requires synchronous ${n}.`);return r;};
  const nil=x=>x===null||x===0,shell=()=>call('getShlGlobals'),draw=()=>(call('nextRandom')>>2)%100;
@@ -40,11 +41,12 @@ export function createNativeHostCharacter(world){
   let count;try{count=createNativeSceneCandidateQuery(world).query(world.global66a820,vector,predicate,0);}finally{frames.destroyPredicate(predicate);}
   if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);vector.field0=null;return count;}
  function create(area,folder,dogId,dogLnz,dogBanner,_dogKey,dogMix,catId,catLnz,catBanner,_catKey,catMix){
+  const allowed=nativeRoomHostAllowed(world,area);if(allowed===false)return null;
   const h=nativeRuntimeMemoryFor(area),bytes=call('getNativeHostCharacterStackBytes',area,0x660);if(!(bytes instanceof Uint8Array)||bytes.length!==0x660)throw Error('Native host character requires exact automatic bytes.');
   const raw=h.registerStackStorage(bytes);
   try{const v=createNativeHeapRecordViews(h,h.owner(raw)),info=nativeLoadInfoStorage(h.bytes(raw,0,0x430));createNativeBreedLoadInfo(world).construct(h.bytes(raw,0,0x430),-1,null);
    const lnz=h.bytes(raw,0x440,0x100),banner=h.bytes(raw,0x540,0x100);put(lnz,folder);put(banner,folder);
-   if(shell().flag3f0&255){h.releaseStackStorage(raw);return null;} //General Options "No Host Characters in Scene"
+   if(allowed===null&&(shell().flag3f0&255)){h.releaseStackStorage(raw);return null;} //General Options "No Host Characters in Scene"
    const count=petCount(h,v);if(count>0&&count>2){h.releaseStackStorage(raw);return null;}
    const accept=r=>r>=85||world.acceptNativeHostCharacterRolls===true;
    if(!accept(draw())||!accept(draw())){h.releaseStackStorage(raw);return null;}
@@ -63,7 +65,7 @@ export function createNativeHostCharacter(world){
     s.flag3e0c=0;s.flag32a0=0;s.field39a8|=0x200;s.flag490f=1;
     const fudgers=createNativeFudgerControls(pet,world);s.flage4c=1;fudgers.setFudgerNow(0xe18,0);s.flagf04=1;fudgers.setFudgerNow(0xed0,0);
     biorhythm.traitVirtual(trait(),trait().field0,0x10,100);
-    if((((dogId<<16)>>16)!==0x3fc&&((catId<<16)>>16)!==0x3fd)||world.nativePigsBunnies===true)createNativeSceneMembership(world).addToCurrent(world.global66a810,pet,-1); //Oberon::MoveAlpoToHere
+    if((((dogId<<16)>>16)!==0x3fc&&((catId<<16)>>16)!==0x3fd)||world.nativePigsBunnies===true||allowed===true)createNativeSceneMembership(world).addToCurrent(world.global66a810,pet,-1); //Oberon::MoveAlpoToHere
     createNativePetRestoredAdmission(world).invoke(pet,s.field0,0x91c); //SwitchToNewEnvironment
     if(!nil(s.field3d50)&&!(s.field3d50.flag20&255))s.field3d50.flag20=1;
     // The arrival banner: a random loaded event (idiv by the +3654 count) copied into s_BEvent 647d28.

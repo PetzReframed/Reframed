@@ -75,7 +75,7 @@ test('the General Options port layout drops the logo and the Sound Effects group
  assert.equal(out.width,360);assert.equal(out.height,285);assert.equal(out.style,template.style);
  assert.deepEqual(out.controls.map(c=>[c.id,c.title]),template.controls.map(c=>[c.id,c.title]),'native IDs, labels and order retained');
  assert.deepEqual(out.controls.map(c=>c.style&~0x10000000),template.controls.map(c=>c.style&~0x10000000),'only visibility styles change');
- for(const id of [0x405,0x3f8,0x401,0x403,0x52f,0x3fc,0x3fe])assert.equal(shown(at(id)),false);
+ for(const id of [0x405,0x3f8,0x401,0x403,0x52f,0x3fc,0x3fe,0x3f9])assert.equal(shown(at(id)),false);
  assert.ok(at(0x405).y>=out.height);
  assert.deepEqual([1,2,9].map(id=>at(id).y),[262,262,262],'common footer');
  assert.deepEqual([1,2,9].map(id=>at(id).x),[130,206,282]);

@@ -37,3 +37,15 @@ test('the registry answers the port icons for Pig.dog and Bunny.cat only, over l
  const [tabby]=registerNativeResourceModules(registry,[{module:{container:'Catz/Tabby.cat',size:10,sha256:'0'.repeat(64)},resources:[]}]);retainNativeResourceModule(registry,tabby);
  assert.equal(findResource(tabby,1050,2),null);
 });
+
+test('button silhouettes retain the small glyph and stay inside the cell when pressed',()=>{
+ for(const icons of Object.values(NATIVE_PIG_BUNNY_ICONS)){
+  const dib=icons.get('2:1050'),key=[...icons.keys()].find(key=>key.startsWith('SPR:')&&key.endsWith('F')),[normal,pushed]=frames(icons.get(key));
+  const small=(x,y)=>((dib[104+(15-y)*8+(x>>1)]>>(x&1?0:4))&15)===0;
+  for(let y=0;y<18;y++)for(let x=0;x<19;x++){
+   assert.equal(normal.rows[y][x]===70,x>=1&&x<17&&y>=1&&y<17&&small(x-1,y-1));
+   assert.equal(pushed.rows[y][x]===72,x>0&&y>0&&normal.rows[y-1][x-1]===70);
+   if(x===0||y===0||x===18||y===17){assert.notEqual(normal.rows[y][x],70);assert.notEqual(pushed.rows[y][x],72);}
+  }
+ }
+});

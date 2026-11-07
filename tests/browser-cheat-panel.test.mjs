@@ -27,8 +27,31 @@ function fixture(rows,{hidden=[],disabled=[]}={}){
  return{...f,api,calls,cheats,button,input,choose,type,legends};
 }
 const key=name=>'menu.options.cheat_options.'+name;
-test('Cheat Options groups Toys, Pet, Pregnancy and Pair; pet values fill from the selected pet',async()=>{
- const f=fixture([row('a','Pouncer',false),row('b','Jeep',true)]);await f.api.open('cheat');assert.deepEqual(f.legends(),['Toys','Pet','Pregnancy','Pair (Love / Pregnant)']);
+
+test('category tabs support keyboard navigation without resetting the selected pet or running actions',async()=>{
+ const f=fixture([row('a','Pouncer',false)]);await f.api.open('cheat');f.choose('Pet','a');
+ const tabs=f.container.querySelectorAll('button').filter(n=>n.getAttribute('role')==='tab'),panels=f.container.querySelectorAll('div').filter(n=>n.dataset.cheatPanel);
+ assert.deepEqual(tabs.map(n=>n.textContent),['Pets','Toys','Rooms']);assert.deepEqual(panels.map(n=>n.hidden),[false,true,true]);
+ tabs[0].fire('keydown',{key:'End'});assert.equal(f.doc.activeElement,tabs[2]);assert.deepEqual(panels.map(n=>n.hidden),[true,true,false]);
+ tabs[2].fire('keydown',{key:'ArrowRight'});assert.equal(f.doc.activeElement,tabs[0]);assert.equal(f.input('Pet').value,'a');assert.deepEqual(f.calls,[]);
+ assert.deepEqual(tabs.map(n=>n.tabIndex),[0,-1,-1]);f.api.dispose();
+});
+
+test('room dropdowns apply immediately without a pet and preserve the selected category',async()=>{
+ const f=fixture([]);let room={id:'backYard',name:'Back Yard',weather:{supported:true,enabled:true,mode:'natural',active:'clear',choices:[{value:'natural'},{value:'rain'}]},time:{supported:true,mode:'default',choices:[{value:'default'},{value:'night'}]}};
+ f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{},room});f.cheats.apply=async request=>{f.calls.push(request);room[request.action==='set-room-weather'?'weather':'time'].mode=request.mode;return f.cheats.snapshot();};
+ await f.api.open('cheat');const tab=f.container.querySelectorAll('button').find(n=>n.dataset.cheatTab==='rooms');tab.fire('click');f.choose('Weather','rain');await settle();f.choose('Time of day','night');await settle();
+ assert.deepEqual(f.calls,[{action:'set-room-weather',roomId:'backYard',mode:'rain'},{action:'set-room-time',roomId:'backYard',mode:'night'}]);assert.equal(tab.getAttribute('aria-selected'),'true');assert.equal(f.input('Pet').value,'');assert.equal(f.input('Weather').value,'rain');
+ room.weather.enabled=false;await f.button('Refresh').fire('click');await settle();assert.equal(f.input('Weather').children.find(n=>n.value==='rain').disabled,true);f.choose('Weather','rain');await settle();assert.equal(f.calls.length,2);f.choose('Weather','natural');await settle();assert.equal(f.calls.at(-1).mode,'natural');f.api.dispose();
+});
+
+test('unsupported, hidden and disabled room controls cannot send a cheat',async()=>{
+ for(const policy of [{hidden:[key('room_weather')]},{disabled:[key('room_weather')]},{}]){
+  const f=fixture([],policy);await f.api.open('cheat');if(policy.hidden)assert.equal(f.input('Weather'),undefined);else{assert.equal(f.input('Weather').disabled,true);f.choose('Weather','rain');}assert.deepEqual(f.calls,[]);f.api.dispose();
+ }
+});
+test('Cheat Options separates pet, toy and room groups; pet values fill from the selected pet',async()=>{
+ const f=fixture([row('a','Pouncer',false),row('b','Jeep',true)]);await f.api.open('cheat');assert.deepEqual(f.legends(),['Pet','Pregnancy','Pair (Love / Pregnant)','Toy Case','Room access','Weather','Time of day']);
  for(const label of ['Set need','Set trait','Spay / neuter','Award certificate','Set results','Speed up pregnancy','Love','Make pregnant'])assert.equal(f.button(label).disabled,true,label);
  f.choose('Pet','a');assert.equal(f.input('Need value (0–100)').value,'1');f.choose('Need','5');assert.equal(f.input('Need value (0–100)').value,'6');
  assert.equal(f.input('Trait value (0–100)').value,'40');f.choose('Personality trait','1');assert.equal(f.input('Trait value (0–100)').value,'');assert.equal(f.button('Set trait').disabled,true,'categorical trait');

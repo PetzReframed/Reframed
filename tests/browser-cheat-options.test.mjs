@@ -76,3 +76,12 @@ test('optional litter size is bounded and copied before a queued conception',asy
  let release;f.boundary.run=op=>new Promise(resolve=>{release=()=>resolve(op());});const request={action:'make-pregnant',petId:'p',partnerId:'q',litterSize:2},pending=f.api.apply(request);request.litterSize=4;release();await pending;
  assert.equal(f.calls.filter(Array.isArray).at(-1)[1].litterSize,2);
 });
+
+
+test('room cheats require exact room arguments, route without pet identity, and obey queued policy gates',async()=>{
+ const f=fixture(),calls=[],rooms={snapshot:()=>({id:'arabia'}),apply:r=>{calls.push(r);return 'Updated';}};let operation,enabled=true;
+ const api=createBrowserCheatOptions({runtimeSnapshot:()=>f.state,isBusy:()=>f.gates.busy,actionAllowed:()=>enabled,run:op=>new Promise((resolve,reject)=>{operation=()=>Promise.resolve().then(op).then(resolve,reject);}),inventory:f.inventory,pets:f.pets,rooms});
+ for(const request of [{action:'set-room-time',mode:'day'},{action:'set-room-weather',roomId:'arabia',mode:'rain',petId:'pet-1'}])assert.throws(()=>api.apply(request),TypeError);
+ const request={action:'set-room-time',roomId:'arabia',mode:'day'},pending=api.apply(request);request.mode='night';await assert.rejects(api.apply({action:'set-room-time',roomId:'arabia',mode:'night'}),/busy/);await operation();assert.equal((await pending).room.id,'arabia');assert.deepEqual(calls,[{action:'set-room-time',roomId:'arabia',mode:'day'}]);assert.deepEqual(f.calls,[]);
+ const denied=api.apply({action:'set-room-weather',roomId:'arabia',mode:'rain'});enabled=false;await operation();await assert.rejects(denied,/disabled/);assert.equal(calls.length,1);
+});

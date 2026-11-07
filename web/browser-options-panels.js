@@ -3,21 +3,26 @@
 // Each panel is drawn as a classic dialog like General Options
 // (browser-classic-dialog-style.js): caption, close button, frame, dialog font,
 // group boxes, check boxes, trackbars, combo boxes and push buttons.
+import {buildBrowserHostPanel} from './browser-host-options.js';
 import {BROWSER_SOUND_CHANNELS} from './browser-sound-options.js';
 import {browserWheelDelta,trackbarWheelLines} from './browser-trackbar-wheel.js';
 import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
 import {buildBrowserCheatPanel} from './browser-cheat-panel.js';
-export function createBrowserOptionsPanels({container,debug,sound,cheats,reset,onError}={}){
+export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,i18n,reset,onError}={}){
  if(!container?.ownerDocument)throw TypeError('Options panels require a DOM container.');
- const doc=container.ownerDocument;let active=null,disposed=false,soundWrites=Promise.resolve();
+ const doc=container.ownerDocument;let active=null,disposed=false,soundWrites=Promise.resolve(),hostWrites=Promise.resolve();
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
- function close(){const p=active;if(!p)return;active=null;p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();}
+ function close(){const p=active;if(!p)return true;if(p.closing)return p.closing;
+  const finish=()=>{if(active===p){active=null;p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();}return true;};
+  const failed=error=>{p.closing=null;p.closeFailed?.();if(active===p)p.error.textContent=String(error.message??error);try{onError?.(error);}catch{}return false;};
+  try{const result=p.beforeClose?.();if(result?.then)return p.closing=Promise.resolve(result).then(finish,failed);return finish();}catch(error){return failed(error);}
+ }
  function enabled(p){for(const {element,allowed}of p.controls)element.disabled=p.busy||!allowed();p.dialog.setAttribute('aria-busy',String(p.busy));}
  async function run(p,action){if(active!==p||p.busy)return;p.busy=true;p.error.textContent='';enabled(p);try{await action();}catch(error){if(active===p){p.error.textContent=String(error?.message??error);try{onError?.(error);}catch{}}}finally{if(active===p){p.busy=false;enabled(p);}}}
  function button(p,label,action,allowed=()=>true){const b=classicPushButton(doc,label);p.controls.push({element:b,allowed});b.addEventListener('click',()=>{if(!b.disabled)void run(p,action);});return b;}
  function input(p,label,type,parent=p.body){const line=node('label'),e=node('input');e.type=type;e.style.font='inherit';if(type==='number'){e.className='nd-edit nd-sunken';e.style.height='21px';}e.setAttribute('aria-label',label);Object.assign(line.style,{display:'flex',alignItems:'center',gap:'4px',margin:'6px 0'});if(type==='checkbox'){line.appendChild(e);line.appendChild(node('span',label));}else{line.appendChild(node('span',label));line.appendChild(e);}p.controls.push({element:e,allowed:()=>true});parent.appendChild(line);return e;}
  function make(kind){
-  const previous=doc.activeElement,overlay=node('div'),name=kind==='debug'?'Debug Options':kind==='cheat'?'Cheat Options':'Sound Options',{dialog,body}=classicPortPanel(doc,name,()=>active?.dismiss?active.dismiss():close());overlay.dataset.browserOptions=kind;
+  const previous=doc.activeElement,overlay=node('div'),name=kind==='debug'?'Debug Options':kind==='cheat'?'Cheat Options':kind==='hosts'?(i18n?.t('hosts.title')??'Hosts Options'):'Sound Options',{dialog,body}=classicPortPanel(doc,name,()=>active?.dismiss?active.dismiss():close());overlay.dataset.browserOptions=kind;
   Object.assign(overlay.style,{position:'absolute',inset:'0',zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',name);dialog.tabIndex=-1;
   const error=node('p');error.setAttribute('role','alert');Object.assign(error.style,{color:'#a00000',whiteSpace:'pre-wrap'});
@@ -26,9 +31,9 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,reset,o
   overlay.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();if(p.dismiss)p.dismiss();else close();return;}if(e.key==='Tab'){const elements=[...dialog.querySelectorAll('button,input,select,textarea')].filter(x=>!x.disabled&&x.tabIndex!==-1);if(!elements.length){e.preventDefault();dialog.focus();return;}const first=elements[0],last=elements.at(-1);if(e.shiftKey&&(doc.activeElement===first||doc.activeElement===dialog)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(doc.activeElement===last||doc.activeElement===dialog)){e.preventDefault();first.focus();}}});
   overlay.appendChild(dialog);container.appendChild(overlay);active=p;dialog.focus();return p;
  }
- function footer(p,{cancel=false}={}){p.body.appendChild(p.error);const row=node('div');Object.assign(row.style,{display:'flex',justifyContent:'flex-end',gap:'6px',marginTop:'10px'});if(cancel){const b=classicPushButton(doc,'Cancel');b.addEventListener('click',()=>p.dismiss?p.dismiss():close());row.appendChild(b);}const b=classicPushButton(doc,'Close');b.addEventListener('click',()=>p.keep?p.keep():close());row.appendChild(b);p.body.appendChild(row);}
+ function footer(p,{cancel=false,keepLabel='Close',cancelLabel='Cancel'}={}){p.body.appendChild(p.error);const row=node('div');Object.assign(row.style,{display:'flex',justifyContent:'flex-end',gap:'6px',marginTop:'10px'});if(cancel){const b=classicPushButton(doc,cancelLabel);b.addEventListener('click',()=>p.dismiss?p.dismiss():close());row.appendChild(b);}const b=classicPushButton(doc,keepLabel);b.addEventListener('click',()=>p.keep?p.keep():close());row.appendChild(b);p.body.appendChild(row);}
  async function open(kind){
-  if(disposed)return;if(kind!=='debug'&&kind!=='sound'&&kind!=='cheat')throw TypeError('Unknown browser options panel.');close();const p=make(kind);
+  if(disposed)return;if(kind!=='debug'&&kind!=='sound'&&kind!=='cheat'&&kind!=='hosts')throw TypeError('Unknown browser options panel.');const closing=close();if((closing?.then?await closing:closing)===false||disposed)return;const p=make(kind);
   if(kind==='sound'){
    let initial=null,initialBackground=false,pending=null,flushing=null,changed=false,backgroundChanged=false,writeError=null;
    const report=error=>{if(active!==p)return;p.error.textContent=String(error?.message??error);try{onError?.(error);}catch{}};
@@ -69,11 +74,14 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,reset,o
     for(const[key,{control,level}]of Object.entries(sliders)){control.value=String(value[key]);level.textContent=`${value[key]}%`;}fields.muted.checked=Boolean(value.muted);
     initial=values();if(background){initialBackground=sound.backgroundMute.enabled();background.checked=initialBackground;}p.loaded=true;
    });
+  }else if(kind==='hosts'){
+   const service={rooms:hosts.rooms,flush:()=>hostWrites,snapshot:async()=>{await hostWrites;return hosts.snapshot();},apply:value=>{const task=hostWrites.then(()=>hosts.apply(value));hostWrites=task.catch(()=>{});return task;}};
+   const loading=buildBrowserHostPanel(p,{node,hosts:service,close,isActive:()=>active===p,i18n});footer(p,{cancel:true,keepLabel:i18n?.t('hosts.ok')??'OK',cancelLabel:i18n?.t('hosts.cancel')??'Cancel'});await loading;
   }else if(kind==='cheat'){
    await buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive:()=>active===p,cheats});
   }else{
    const summary=node('p'),actions=node('div'),diagnostics=node('textarea');Object.assign(actions.style,{display:'flex',flexWrap:'wrap',gap:'6px'});diagnostics.readOnly=true;diagnostics.className='nd-edit nd-sunken nd-scroll';diagnostics.setAttribute('aria-label','Diagnostics');Object.assign(diagnostics.style,{boxSizing:'border-box',width:'100%',height:'170px',marginTop:'10px',font:'12px monospace'});p.body.appendChild(summary);p.body.appendChild(actions);
-   const refresh=async()=>{const state=await debug.status(),text=await debug.diagnosticsText();if(active!==p)return;p.status=state;summary.textContent=state.ready?(state.running?'Running':'Paused'):'Not ready';if(state.runtime?.tick!==undefined)summary.textContent+=` — tick ${state.runtime.tick}`;diagnostics.value=String(text);};
+   const refresh=async()=>{const state=await debug.status(),text=await debug.diagnosticsText();if(active!==p)return;p.status=state;summary.textContent=state.ready?(state.running?'Running':'Paused'):'Not ready';if(state.runtime?.tick!==undefined)summary.textContent+=` ג€” tick ${state.runtime.tick}`;diagnostics.value=String(text);};
    for(const [label,method,gate]of [['Pause','pause','canPause'],['Resume','resume','canResume'],['Step one tick','step','canStep']])actions.appendChild(button(p,label,async()=>{await debug[method]();if(active===p)await refresh();},()=>Boolean(p.status?.[gate])));
    actions.appendChild(button(p,'Refresh diagnostics',refresh));
    actions.appendChild(button(p,'Copy diagnostics',async()=>{const text=String(await debug.diagnosticsText());if(active!==p)return;diagnostics.value=text;try{const clipboard=doc.defaultView?.navigator?.clipboard;if(!clipboard?.writeText)throw Error('Clipboard unavailable');await clipboard.writeText(text);if(active===p)summary.textContent='Diagnostics copied.';}catch{if(active!==p)return;diagnostics.focus();diagnostics.select();summary.textContent='Diagnostics selected. Press Ctrl+C to copy.';}}));

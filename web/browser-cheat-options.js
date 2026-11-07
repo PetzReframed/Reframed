@@ -14,18 +14,19 @@ export const BROWSER_CHEAT_CONTROLS=Object.freeze({
  'speed-up-pregnancy':'speed_up_pregnancy','love':'love','make-pregnant':'make_pregnant',
  'stop-pregnancy':'stop_pregnancy','swap-sex':'swap_sex',
  'retake-picture':'retake_picture','retake-pictures':'retake_pictures',
+ 'set-room-weather':'room_weather','set-room-time':'room_time',
 });
 export const browserCheatControlKey=action=>'menu.options.cheat_options.'+BROWSER_CHEAT_CONTROLS[action];
 const ARGUMENTS={'set-age':['value'],'grow-up':['value'],'set-need':['need','value'],'set-trait':['trait','value'],'set-mini-game':['game','wins','played'],'speed-up-pregnancy':['seconds'],'love':['partnerId'],'make-pregnant':['partnerId','litterSize']};
 // Explicit player actions run at the Application's existing exclusive boundary.
 // Pet mutations remain in memory until the ordinary native save workflow runs.
-export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allowed=()=>true,actionAllowed=()=>true,run,inventory,pets,commit=()=>{}}={}){
+export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allowed=()=>true,actionAllowed=()=>true,run,inventory,pets,rooms=null,commit=()=>{}}={}){
  for(const [name,value]of Object.entries({runtimeSnapshot,isBusy,allowed,actionAllowed,run,commit}))if(typeof value!=='function')throw TypeError(`Cheat options requires ${name}.`);
  for(const [name,value]of Object.entries({inventory,pets}))if(typeof value?.snapshot!=='function'||typeof value?.apply!=='function')throw TypeError(`Cheat options requires ${name} controls.`);
- const inventoryActions=new Set(['unlock-toys','unlock-rooms']),allPets=new Set(['retake-pictures']),petActions=new Set(Object.keys(BROWSER_CHEAT_CONTROLS).filter(action=>!inventoryActions.has(action)));let pending=false;
+ const inventoryActions=new Set(['unlock-toys','unlock-rooms']),roomActions=new Set(['set-room-weather','set-room-time']),allPets=new Set(['retake-pictures']),petActions=new Set(Object.keys(BROWSER_CHEAT_CONTROLS).filter(action=>!inventoryActions.has(action)&&!roomActions.has(action)));let pending=false;
  function ready(){const s=runtimeSnapshot();return s?.state==='initialized'&&s.phase===2;}
  function current(message){
-  const active=ready(),result={ready:active,...(!active?{reason:'Start the game before using cheats.'}:{}),inventory:active?inventory.snapshot():null,pets:active?pets.snapshot():[]};
+  const active=ready(),result={ready:active,...(!active?{reason:'Start the game before using cheats.'}:{}),inventory:active?inventory.snapshot():null,pets:active?pets.snapshot():[],room:active?rooms?.snapshot()??null:null};
   if(message)result.message=message;
   return JSON.parse(JSON.stringify(result));
  }
@@ -38,8 +39,9 @@ export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allo
  }
  function validate(request){
   if(!request||typeof request!=='object'||Array.isArray(request))throw TypeError('Choose a cheat action.');
-  const {action}=request,isInventory=inventoryActions.has(action),isPet=petActions.has(action);
-  if(!isInventory&&!isPet)throw TypeError('Unknown cheat action.');
+  const {action}=request,isInventory=inventoryActions.has(action),isPet=petActions.has(action),isRoom=roomActions.has(action);
+  if(!isInventory&&!isPet&&!isRoom)throw TypeError('Unknown cheat action.');
+  if(isRoom){if(Object.keys(request).some(key=>!['action','roomId','mode'].includes(key))||typeof request.roomId!=='string'||!request.roomId||typeof request.mode!=='string'||!request.mode)throw TypeError('Choose a room and supported mode.');return{...request};}
   const keys=isInventory||allPets.has(action)?['action']:['action','petId',...(ARGUMENTS[action]??[])];
   if(Object.keys(request).some(key=>!keys.includes(key)))throw TypeError('Unsupported cheat argument.');
   if(isPet&&!allPets.has(action)&&(typeof request.petId!=='string'||!request.petId))throw TypeError('Select a pet first.');
@@ -54,7 +56,9 @@ export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allo
   apply(request){const command=validate(request);return perform(async()=>{
    if(!actionAllowed(command.action))throw Error('This cheat is disabled for this game.');
    if(!ready())throw Error('Start the game before using cheats.');
-   const message=await(inventoryActions.has(command.action)?inventory:pets).apply(command);
+   const target=roomActions.has(command.action)?rooms:inventoryActions.has(command.action)?inventory:pets;
+   if(!target)throw Error('Room controls are unavailable.');
+   const message=await target.apply(command);
    if(inventoryActions.has(command.action))await commit();
    return current(typeof message==='string'?message:message?.message);
   });},

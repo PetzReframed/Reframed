@@ -38,3 +38,18 @@ test('storage failure does not reload and hide an incomplete reset',async()=>{
 test('invalid reset scope cannot close the game or access storage',async()=>{
  await assert.rejects(resetBrowserGame({scope:'everything',close:()=>assert.fail('unexpected close'),storage:null,reload:()=>assert.fail('unexpected reload')}),/Choose what to reset/);
 });
+
+
+test('room/settings reset removes per-room host choices after successful Close',async()=>{
+ const f=fixture();f.values.set('petz-port.host-options','saved room choices');await resetBrowserGame({...f,close:async()=>true,reload(){}});assert.equal(f.values.has('petz-port.host-options'),false);
+});
+
+
+test('both reset scopes remove room weather and lighting without removing unrelated browser keys',async()=>{
+ for(const scope of ['rooms','all']){
+  const f=fixture();for(const key of ['petz-port.room-weather','petz-port.room-lighting','petz-port.room-lighting-other'])f.values.set(key,'saved');
+  const indexedDB={open(){const request={transaction:{abort(){queueMicrotask(()=>request.onerror());}}};queueMicrotask(()=>request.onupgradeneeded({oldVersion:0}));return request;}};
+  await resetBrowserGame({...f,scope,indexedDB,close:async()=>true,reload(){}});
+  assert.equal(f.values.has('petz-port.room-weather'),false);assert.equal(f.values.has('petz-port.room-lighting'),false);assert.equal(f.values.get('petz-port.room-lighting-other'),'saved');
+ }
+});

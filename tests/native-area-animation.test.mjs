@@ -41,3 +41,12 @@ test('switching into Compressed Time at every minute preserves the current phase
   assert.equal(f.d.getInt32(32,true),(deadline+20)%60);f.api.update(f.owner);assert.equal(f.owner[20],1-before,'one toggle at the matched minute');
  }
 });
+
+test('room override uses native lighting modes without modifying General Options or the clock',()=>{
+ const f=fixture(2,12,50),area={},other={};let mode=3;f.world.nativeRoomTimeMode=a=>a===area?mode:null;
+ f.api.construct(f.owner,area);assert.equal(f.shell.field4fc,2);assert.equal(f.owner[20],1);
+ mode=0;f.api.update(f.owner,area);assert.equal(f.owner[20],0);assert.equal(f.shell.field4fc,2);
+ mode=1;f.api.update(f.owner,area);assert.equal(f.d.getInt32(32,true),10);f.clock(13,10);f.api.update(f.owner,area);assert.equal(f.owner[20],1);
+ mode=null;f.api.update(f.owner,area);assert.equal(f.owner[20],0,'default resumes real time');
+ mode=3;f.api.update(f.owner,other);assert.equal(f.owner[20],0,'another room retains General Options');assert.equal(f.shell.field4fc,2);
+});

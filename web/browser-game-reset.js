@@ -1,3 +1,4 @@
+import {BROWSER_HOST_OPTIONS_KEY} from './browser-host-options.js';
 // Reset explicitly selected browser-owned state after native close completes.
 // The default scope preserves pets; all-pets deletion requires the all scope.
 import {BROWSER_FRAME_RATE_KEY} from './browser-frame-rate-setting.js';
@@ -25,7 +26,7 @@ export async function resetBrowserGame({scope='rooms',storage,indexedDB=globalTh
  for(let i=0;i<storage.length;i++){
   const key=storage.key(i);
   if(scope==='rooms'&&key===timingKey)continue;
-  if(key?.startsWith(namespace+':')||key?.startsWith(namespace+'-files:')||key===BROWSER_FRAME_RATE_KEY||key===BROWSER_RATE_OVERLAY_KEY||key===BROWSER_VOICE_FEEDBACK_KEY||key===BROWSER_BACKGROUND_MUTE_KEY||key===BROWSER_WEATHER_FAST_KEY||key===BROWSER_NEGLECT_OFFLINE_KEY||key===BROWSER_NEGLECT_PUT_AWAY_KEY)keys.push(key);
+  if(key?.startsWith(namespace+':')||key?.startsWith(namespace+'-files:')||key===BROWSER_FRAME_RATE_KEY||key===BROWSER_RATE_OVERLAY_KEY||key===BROWSER_VOICE_FEEDBACK_KEY||key===BROWSER_BACKGROUND_MUTE_KEY||key===BROWSER_WEATHER_FAST_KEY||key===BROWSER_NEGLECT_OFFLINE_KEY||key===BROWSER_NEGLECT_PUT_AWAY_KEY||key===BROWSER_HOST_OPTIONS_KEY||key==='petz-port.room-weather'||key==='petz-port.room-lighting')keys.push(key);
  }
  for(const key of keys)storage.removeItem(key);
  reload();return true;

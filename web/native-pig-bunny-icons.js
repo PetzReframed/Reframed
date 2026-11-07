@@ -1,6 +1,6 @@
-// Pig and bunny icons (port addition, owner-approved 2026-11-03; always on). Port-drawn
-// art in the style of the species icons, made here from the masks below; no original
-// image is copied or modified.
+// Pig and Bunny silhouettes in the stock species-icon pixel style. The masks
+// below supply popup bitmaps and coloured Case/Adoption sprites without changing
+// original image resources.
 // - Bitmap 1050 of Pig.dog and Bunny.cat, which the special-breed cache 4d6950 loads
 //   for PetzIcons::GetIcon 4d70a0 (Pick A Pet and Case rows): a 16x16 4-bit black
 //   full-body silhouette on white, like the cat and dog bitmaps 504/505. It replaces
@@ -10,28 +10,22 @@
 //   \PtzFiles\cat\bn\AdptIcon_NewBreed?.spr and CaseIcon_NewBreed?.spr), which show
 //   a star: a 19x18 full-body silhouette, pink for F and blue for M, on the blue
 //   NormA ground and the dithered PushA ground of the cat and dog icon sprites.
+// Small binary silhouettes keep the stock Cat/Dog visual weight: clear ears,
+// compact bodies and a readable gap between the feet, without interior shading.
 const PIG16 = [
   '................', '................', '................', '..........#.....',
-  '.........###....', '.#......#####...', '#.#.##########..', '#..###########.#',
-  '.##############.', '..#############.', '..############..', '..###########...',
-  '...##.##.##.##..', '...##.##.##.##..', '...##.##.##.##..', '................'];
+  '.........###....', '....#########...', '..###########...', '.#.###########..',
+  '.###########.##.', '..#############.', '...###########..', '....#########...',
+  '....##....##....', '....##....##....', '................', '................'];
 const BUNNY16 = [
-  '.........#.#....', '........##.##...', '........##.##...', '.........####...',
-  '........######..', '.......#######..', '........#####...', '......######....',
-  '....#########...', '...##########...', '..###########...', '..###########...',
-  '.############...', '.##.##########..', '..##..#########.', '................'];
-const PIG19 = [
-  '...................', '...................', '...................', '............#......',
-  '...........###.....', '..#.......######...', '.#.#..##########...', '.#..############...',
-  '..##############.#.', '...###############.', '...##############..', '...#############...',
-  '...############....', '....##.##..##.##...', '....##.##..##.##...', '....##.##..##.##...',
-  '...................', '...................'];
-const BUNNY19 = [
-  '..........#.#......', '.........##.##.....', '.........##.##.....', '.........##.##.....',
-  '..........####.....', '.........######....', '........########...', '.........######....',
-  '.......######......', '.....#########.....', '....##########.....', '...###########.....',
-  '..############.....', '..############.....', '..##.#########.....', '...##..#########...',
-  '...................', '...................'];
+  '................', '........#..#....', '........##.##...', '........##.##...',
+  '........#####...', '........######..', '........######..', '.......######...',
+  '.....#######....', '....########....', '...#########....', '.###########....',
+  '.###########....', '...###########..', '................', '................'];
+// Keep the same recognizable glyph in the coloured buttons, with enough clear
+// ground around it for both the normal and one-pixel-offset pressed frame.
+const buttonMask=mask=>['...................',...mask.map(row=>'.'+row+'..'),'...................'];
+const PIG19=buttonMask(PIG16),BUNNY19=buttonMask(BUNNY16);
 // The standard 16-colour table of the 4-bit species bitmaps (black 0, white 15).
 const VGA16 = [[0,0,0],[191,0,0],[0,191,0],[191,191,0],[0,0,191],[191,0,191],[0,191,191],[192,192,192],
   [128,128,128],[255,0,0],[0,255,0],[255,255,0],[0,0,255],[255,0,255],[0,255,255],[255,255,255]];

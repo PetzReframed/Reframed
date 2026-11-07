@@ -24,8 +24,8 @@ test('outside focus and browser blur dismiss menus; disposal releases every list
  const f=fixture();f.open();f.doc.fire('focusin',{target:{}});assert.equal(f.panel(),undefined);f.open();f.doc.defaultView.fire('blur');assert.equal(f.panel(),undefined);f.open();f.binding.dispose();assert.equal(f.panel(),undefined);for(const listeners of[f.doc.listeners,f.doc.defaultView.listeners])for(const handlers of listeners.values())assert.equal(handlers.size,0);
 });
 
-test('Sound, Debug and Cheat panels use page callbacks, close the menu, and honor deployment restrictions',()=>{
- for(const [kind,id] of [['sound',61200],['debug',61201],['cheat',61202]]){
+test('Sound, Debug, Cheat and Hosts panels use page callbacks, close the menu, and honor deployment restrictions',()=>{
+ for(const [kind,id] of [['sound',61200],['debug',61201],['cheat',61202],['hosts',61204]]){
   let calls=0;const setup=config=>{const f=fixture(false,{uiConfiguration:config,optionsPanels:{[kind]:()=>calls++}});f.root.children[1].fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind+'-options')];};
   const [f,row]=setup({});assert.ok(row);row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,message])=>message===0x111));
   for(const key of ['menu.options.'+kind+'_options','command.'+id]){
@@ -43,6 +43,15 @@ test('file-backed Help menu retains stable policy keys when labels change, runs 
  f.open();f.panel().children.at(-1).fire('click');assert.deepEqual(f.sent.at(-1).slice(1),[0x111,20025,0]);
  const hidden=setup({hidden:['menu.help.help']});hidden.open();assert.ok(!hidden.panel().children.some(n=>n.textContent==='Edited guide'));
  const disabled=setup({disabled:['command.20025']});disabled.open();const row=disabled.panel().children.at(-1);assert.equal(row.disabled,true);row.fire('click');assert.ok(!disabled.sent.some(([,m])=>m===0x111));
+});
+
+test('About Host follows the current room and policy without dispatching native commands',()=>{
+ const helpMenu=validateBrowserHelpMenu({version:1,items:[{key:'about_host',label:'About Host...',command:61310,action:'about-host'}]});
+ let present=false,opened=0;const aboutHost={available:()=>present,open:()=>opened++};
+ const f=fixture(false,{helpMenu,aboutHost});f.open();assert.equal(f.panel().children.length,0);
+ present=true;f.open();const row=f.panel().children[0];assert.equal(row.textContent,'About Host...');row.fire('click');assert.equal(opened,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,m])=>m===0x111));
+ f.open();present=false;f.panel().children[0].fire('click');assert.equal(opened,1);
+ present=true;for(const key of ['menu.help.about_host','command.61310']){const hidden=fixture(false,{helpMenu,aboutHost,uiConfiguration:{hidden:[key]}});hidden.open();assert.equal(hidden.panel().children.length,0);const disabled=fixture(false,{helpMenu,aboutHost,uiConfiguration:{disabled:[key]}});disabled.open();assert.equal(disabled.panel().children[0].disabled,true);disabled.panel().children[0].fire('click');assert.equal(opened,1);}
 });
 
 test('Options has only its own rows: the port Frame Rate submenu is gone (Presentation FPS is in General Options)',async()=>{

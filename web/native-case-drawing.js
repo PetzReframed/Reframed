@@ -100,7 +100,11 @@ export function createNativeCaseDrawing(world){
    if(world.nativeCaseSlots)world.nativeCaseSlots.draw(actor,destination,rowClip); //port addition: the slot list's arrows (native-case-slots.js)
    if((s.field3c60===0||s.field3c60===1)&&world.drawNativeCaseFilmstrip435540===undefined){
     const cells=[3,2,6,5].map(i=>at(0x3c74+i*16)),left=cells[0].field0;
-    for(let i=0;i<2;i++){const row=at(0x3c74+i*16);cells.push({field0:left,field4:row.field4,field8:row.field8,fieldc:row.fieldc});if(world.nativeCaseSlots)cells.push(world.nativeCaseSlots.arrow(s,i===0?-1:1));}
+    for(let i=0;i<2;i++){const row=at(0x3c74+i*16);
+     // Occupied rows have a separate icon cell. Preserve its shared divider
+     // instead of erasing it as an interior pixel of one full-width row.
+     if(row.field0>left)cells.push({field0:left,field4:row.field4,field8:row.field0,fieldc:row.fieldc});
+     cells.push(row);if(world.nativeCaseSlots)cells.push(world.nativeCaseSlots.arrow(s,i===0?-1:1));}
     grid.draw(s.field3c24,destination,rowClip,cells);
    }
    let registerEDI=10;

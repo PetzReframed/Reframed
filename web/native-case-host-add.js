@@ -41,7 +41,11 @@ export const nativeCaseRefusesToy=s=>nativeAdoptionBallKind(s.field0)==='crab';
 // light are not caseable (+365d stays 0 from 4a6700) and their LoadInfo flags lack bit 1, so the
 // original Case refuses them in 4e20f0 and here. One lying loose in the room is put away without a
 // Case row, as Cleanup's unsaveable pass removes it; the Basket and Boxes dispense new ones.
-export const nativeCasePutsAwayLoosePart=(s,world)=>{const area=world.global66a820;return['easteregg','xmasornament','xmaslight'].includes(nativeFamilyRoomToyKind(s.field0))&&area!=null&&area!==0&&s.field3b64===area;};
+export const nativeCasePutsAwayLoosePart=(s,world)=>{const area=world.global66a820;if(area==null||area===0||s.field3b64!==area)return false;const kind=nativeFamilyRoomToyKind(s.field0);
+ // Loose balloons have no Away strip. Retire them through normal Case removal,
+ // without a row; the Cart can dispense another. Never take its attached balloon.
+ if(kind==='balloon'){const heap=nativeRuntimeMemoryFor(s),pump=heap.readPointer(heap.owner(s),0x3c70);return pump===null||pump===0;}
+ return['easteregg','xmasornament','xmaslight'].includes(kind);};
 export function createNativeCaseHostAdd(world){
  const fail=n=>{throw Error(`Native Case host add requires ${n}.`);},nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0;
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
