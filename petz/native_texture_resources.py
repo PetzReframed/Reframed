@@ -9,6 +9,7 @@ import re
 from petz.assets import AssetError, AssetStore
 from petz.textures import MissingTextureError, indexed_bitmap, texture_list
 from petz.native_petz4_breed_resources import petz4_restored_rows
+from petz.native_bunny_sounds import bunny_sound_rows
 
 MAX_RESOURCE_BYTES = 4 * 1024 * 1024
 MAX_TOTAL_BYTES = 16 * 1024 * 1024
@@ -284,6 +285,11 @@ def native_startup_resource_packet(assets: AssetStore, breed_id: str) -> dict:
     if restored:
         packet["restored"] = restored
     total += sum(row["size"] for row in restored if row["type"] in ("6", "2"))
+    # Port addition (native_bunny_sounds.py): Bunny's own rabbit recordings, beside the unchanged module.
+    port = bunny_sound_rows(assets, packet["modules"][0]["container"], packet["modules"][0]["sha256"])
+    if port:
+        packet["port"] = port
+    total += sum(row["size"] for row in port)
     if total > MAX_TOTAL_BYTES:
         raise AssetError("Native startup packet exceeds resource budget")
     species_name = packet["species"].upper()

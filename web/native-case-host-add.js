@@ -37,6 +37,11 @@ import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js'
 // (4ebbe0 -> 435010) faults. The Case refuses it here and in its drop test, as it refuses a
 // toy whose LoadInfo flags lack bit 1; a crab row an older save holds still comes out.
 export const nativeCaseRefusesToy=s=>nativeAdoptionBallKind(s.field0)==='crab';
+// Owner-requested deviation (reported-bugs 2026-11-06): the Easter Egg and the Xmas ornament and
+// light are not caseable (+365d stays 0 from 4a6700) and their LoadInfo flags lack bit 1, so the
+// original Case refuses them in 4e20f0 and here. One lying loose in the room is put away without a
+// Case row, as Cleanup's unsaveable pass removes it; the Basket and Boxes dispense new ones.
+export const nativeCasePutsAwayLoosePart=(s,world)=>{const area=world.global66a820;return['easteregg','xmasornament','xmaslight'].includes(nativeFamilyRoomToyKind(s.field0))&&area!=null&&area!==0&&s.field3b64===area;};
 export function createNativeCaseHostAdd(world){
  const fail=n=>{throw Error(`Native Case host add requires ${n}.`);},nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0;
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -124,6 +129,7 @@ export function createNativeCaseHostAdd(world){
  const stray=s=>{
   const k=nativeFamilyRoomToyKind(s.field0);
   if(k==='paintbrush'){const area=world.global66a820;return area!=null&&area!==0&&s.field3b64===area;}
+  if(nativeCasePutsAwayLoosePart(s,world))return true;
   return(k==='surpriselid'||k==='bubblemaker')&&nativeFamilyRoomToyHostKind(s.field3b64?.field0)!=='surprise';
  };
  function add(host,toyActor,second){

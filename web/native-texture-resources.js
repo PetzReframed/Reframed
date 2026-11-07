@@ -18,6 +18,7 @@ import {
 } from "./native-resource-library.js";
 import { decodeNativeBase64, nativeEncodedLength } from "./native-base64.js";
 import { NATIVE_PIG_BUNNY_ICONS } from "./native-pig-bunny-icons.js";
+import { NATIVE_BUNNY_SOUND_FILES } from "./native-pig-bunny-sounds.js";
 
 // Imported resource bytes only. Await acquisition/verification before XLoad.
 // This is NOT an engine world: compose hostServices with the caller's allocator,
@@ -403,6 +404,26 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
       if (type === "BMP") found.add(name);
     }
   }
+  // Port addition (native-pig-bunny-sounds.js): Bunny's own rabbit recordings, accepted
+  // only beside the unchanged Petz 5 Bunny.cat and only with these exact bytes.
+  if (packet.port !== undefined) {
+    const pin = NATIVE_BUNNY_SOUND_FILES[modules[0].sha256];
+    if (!Array.isArray(packet.port) || !pin || pin[0] !== modules[0].container || !includeStartup) fail("unpinned port resources");
+    const identities = new Set();
+    for (const resource of packet.port) {
+      object(resource);
+      const name = nameKey(resource.name), key = `${resource.type}:${name}`, row = pin[1][name];
+      if (!row || resource.type !== "WAV" || identities.has(key) || row[0] !== resource.size || row[1] !== resource.sha256 ||
+          resource.language !== "1033") fail("unpinned port resource");
+      identities.add(key);
+      total += row[0];
+      if (total > TOTAL_LIMIT || ++count > 768) fail("packet exceeds resource budget");
+      if (nativeEncodedLength(resource.encoded) !== 4 * Math.ceil(row[0] / 3)) fail("invalid bounded base64");
+      jobs.push({ module: modules[0], name, key, encoded: resource.encoded, length: row[0], sha256: row[1], port: true,
+        metadata: Object.freeze({ name: resource.name, type: "WAV", language: resource.language,
+          offset: null, size: row[0], sha256: row[1], container: modules[0].container, port: resource.source }) });
+    }
+  }
   let breedEncoded = null, breedModuleBytes = null;
   if (includeStartup) {
     const size = integer(modules[0].size, 1, RESOURCE_LIMIT);
@@ -446,7 +467,7 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
     signal?.throwIfAborted();
     if (job.metadata.type === "BMP") validateNativeResourceBitmap(bytes);
     else if (job.metadata.type === "LNZ") job.lnz = lnzInventory(bytes);
-    if (includeStartup && job.module === modules[0] && !job.restored) {
+    if (includeStartup && job.module === modules[0] && !job.restored && !job.port) {
       for (let i = 0, at = job.metadata.offset; i < bytes.length; i++) {
         if (bytes[i] !== breedModuleBytes[at + i]) fail("breed resource differs from original module bytes");
       }

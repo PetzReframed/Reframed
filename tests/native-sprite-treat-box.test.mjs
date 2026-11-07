@@ -184,3 +184,34 @@ test('Healthy treats train without changing their original food adjectives or RN
   treat.execution.field3af4=100;treat.execution.field3acc=5;assert.equal(api.trainable({},treat),0);
  }
 });
+test('Reframed press fix: outside the Case the Olive, Popcorn and Cotton Candy treat reaches down over the visible treats',()=>{
+ // Original FixRects 4a4d50 and the module overrides (Olive 100014a0, Popcorn and Cotton Candy 100014b0) make the inner
+ // rectangle 5 or 10 rows high, and the treat takes it as its grab rectangle (+22c), so only the top of the box gives a
+ // treat. Reframed extends the treat's grab rectangle to the bottom of the visible treats (Olive 34 rows of its 44,
+ // Popcorn and Cotton Candy 25 of 71). The inner rectangle, the treat's position, the Case and other boxes are unchanged.
+ const expected={'Toyz/Olive Treat Dish.toy':[5,34,5],'Toyz/Popcorn Treat Box.toy':[10,25,5],'Toyz/Cotton Candy Treat Box.toy':[10,25,5],'Toyz/Beef Treat Box.toy':[25,25,20],'Toyz/Spider Snacks Box.toy':[25,25,20]};
+ for(const[container,[inner,press,caseInner]]of Object.entries(expected))for(const inCase of[false,true]){
+  const f=fixture(),box=f.make(container),treat=f.make(container,true),caseSprite=f.make('Toyz/Beef Treat Box.toy'),s=box.execution,height=inCase?caseInner:inner;
+  Object.assign(f.world,{global66ab54:caseSprite,castNativeHost:(_owner,host)=>host===caseSprite.execution.field3430?caseSprite:null,resolveReferenceLinkHead:(r,o)=>(r.execution??r)[`field${o.toString(16)}`]});
+  f.world.global66a810.field4={fieldc:null};
+  s.field3b64=inCase?caseSprite.execution.field3430:null;
+  Object.assign(s,{field3c68:100,field3c6c:200,field3c70:180,field3c74:200+height});treat.execution.field3acc=33;
+  assert.equal(createNativeSpriteTreatBox(f.world).moveInside(box,treat,null),1);
+  const t=treat.execution;
+  assert.deepEqual([t.field3bb0,t.field3bb4,t.field3bb8,t.field3bbc],[100,200,180,200+(inCase?caseInner:press)],`${container} ${inCase?'in the Case':'outside'}`);
+  assert.deepEqual([s.field3c68,s.field3c6c,s.field3c70,s.field3c74],[100,200,180,200+height]);
+ }
+});
+test('FixRects gives the last child the grab rectangle on every call, also when the box has not moved',()=>{
+ // 4a4d50 and the module bodies: the unmoved branch (4a4f2e, Olive 10001688, Popcorn 10001698) rejoins before the +22c call.
+ for(const[container,bottom]of[['Toyz/Beef Treat Box.toy',225],['Toyz/Olive Treat Dish.toy',234]]){
+  const f=fixture(),box=f.make(container),treat=f.make(container,true),caseSprite=f.make('Toyz/Beef Treat Box.toy'),s=box.execution;
+  Object.assign(f.world,{global66ab54:caseSprite,castNativeHost:()=>null,resolveReferenceLinkHead:(r,o)=>(r.execution??r)[`field${o.toString(16)}`]});
+  f.world.global66a810.field4={fieldc:null};
+  Object.assign(s,{field3b64:null,field3c68:100,field3c6c:200,field3c70:180,field3c74:200+(container==='Toyz/Olive Treat Dish.toy'?5:25)});treat.execution.field3acc=33;
+  createNativeSpriteTreatBox(f.world).moveInside(box,treat,null);
+  const t=treat.execution;Object.assign(t,{field3bb0:0,field3bb4:0,field3bb8:0,field3bbc:0});s.flag3bcc=0;
+  createNativeSpriteTreatBox(f.world,(a,table,slot)=>{if(slot===0x68)return 0;throw Error(`unexpected virtual ${slot.toString(16)}`);}).fixRects(box,0);
+  assert.deepEqual([t.field3bb0,t.field3bb4,t.field3bb8,t.field3bbc],[100,200,180,bottom],container);
+ }
+});

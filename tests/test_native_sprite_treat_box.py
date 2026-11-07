@@ -69,4 +69,22 @@ class SpriteTreatBoxEvidence(unittest.TestCase):
   # Every Family Room toy class keeps Alpo's +6c 4a85e0.
   for table in (0x5acb30,0x5ac7a8,0x5ad5ac,0x5b1d20,0x5b2098,0x5b0040,0x5b46a4,0x5b4350):self.assertEqual(self.slot(table,0x6c),0x4a85e0)
 
+ def test_fixrects_inner_heights_and_grab_rectangle_on_every_call(self):
+  # FixRects: inner height (Case, elsewhere), then the unmoved branch rejoins before the last child's +22c SetGrabRect.
+  from capstone import Cs,CS_ARCH_X86,CS_MODE_32
+  md=Cs(CS_ARCH_X86,CS_MODE_32)
+  def check(pe,va,heights):
+   base=pe.OPTIONAL_HEADER.ImageBase;ins=list(md.disasm(pe.get_data(va-base,0x260),va))
+   end=next(i.address for i in ins if i.mnemonic=='ret');ins=[i for i in ins if i.address<=end]
+   self.assertEqual([ins[k-1].op_str.split(', ')[1] for k,i in enumerate(ins) if i.op_str.startswith('dword ptr [esi + 0x3c74], ') and ins[k-1].mnemonic=='add'],heights,hex(va))
+   moved=next(k for k,i in enumerate(ins) if i.op_str=='dword ptr [edx + 0x238]' or i.op_str=='dword ptr [eax + 0x238]')
+   unmoved=int(next(i for i in ins[moved:] if i.mnemonic=='je').op_str,16)
+   rejoin=int(list(md.disasm(pe.get_data(unmoved-base,16),unmoved))[1].op_str,16)
+   grab=next(i.address for i in ins if i.mnemonic=='call' and i.op_str=='dword ptr [edx + 0x22c]')
+   loop=max(i.address for i in ins if i.mnemonic=='call' and i.op_str=='dword ptr [edx + 0x38]')
+   self.assertTrue(loop<rejoin<grab,(hex(va),hex(rejoin)))
+  check(self.exe,0x4a4d50,['0x14','0x19'])
+  for name,table,heights in [('Olive Treat Dish',0x3888,['5','5']),('Popcorn Treat Box',0x3880,['5','0xa']),('Cotton Candy Treat Box',0x3880,['5','0xa'])]:
+   pe=pefile.PE(str(self.root/'Resource/Toyz'/f'{name}.toy'));check(pe,struct.unpack('<I',pe.get_data(table+0x1ac,4))[0],heights)
+
 if __name__=='__main__':unittest.main()

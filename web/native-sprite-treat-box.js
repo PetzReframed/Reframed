@@ -40,6 +40,12 @@ import {NATIVE_LEGACY_SUNFLOWER_SEEDS as sunflower} from './native-legacy-sunflo
 // +2f0 that calls DLLNew(2, its own path, selector 1). Popcorn, Cotton Candy and
 // Olive override FixRects only to change the inner rectangle's height. Box
 // fields 3c68..3c74 hold that inner rectangle; the treat sits at its centre.
+// Reframed fix: the treat takes the inner rectangle as its grab rectangle, so in
+// those three only the top 5 or 10 rows give a treat although the treats drawn in
+// the box art reach further down. Outside the Case the treat's grab rectangle runs
+// to 'press' rows below the top instead: the last row of visible treats (olives
+// rows 1..33 of the 44-row dish) or the front flap's edge (popcorn and cotton
+// candy, rows 3..24 of 71). The inner rectangle itself is unchanged.
 const box=(six,seven)=>[[2,32],[6,six],[7,seven],[8,55,11],[9,55,11],[10,28,5],[11,90,11],[19,15,11],[26,5,11]];
 const treat=(six,seven,eleven=90,thirteen=90)=>[[2,33],[6,six],[7,seven],[8,5,6],[9,5,11],[10,28,5],[11,eleven,11],[12,100],[13,thirteen,11],[23,15,11],[26,15,11]];
 const art=(folder,name)=>({film:`${folder}Trea_${name}.spr`,banner:`${folder}BEvent_Trea_${name}.txt`});
@@ -62,11 +68,11 @@ const MODULES=Object.freeze({
  'Toyz/Bone Treat Box.toy':{box:box(0,1),treat:treat(0,1),...art(toyz('O1'),'O1'),films:L1},
  'Toyz/Candy Hearts.toy':{box:box(9,5),treat:[[2,33],['heart'],...treat(0,5).slice(2),[17,5]],film:null,hearts:['H1','H2','H3'].map(n=>`${toyz('H1')}Trea_${n}.spr`),banner:`${toyz('H1')}BEvent_Trea_H1.txt`,films:L1},
  'Toyz/Chicken Treat Box.toy':{box:box(9,0),treat:treat(9,0),...art(toyz('C1'),'C1'),films:L1},
- 'Toyz/Cotton Candy Treat Box.toy':{box:box(7,5),treat:treat(7,5,90,10),...art(toyz('P1'),'C2'),films:L2,inner:[5,10]},
+ 'Toyz/Cotton Candy Treat Box.toy':{box:box(7,5),treat:treat(7,5,90,10),...art(toyz('P1'),'C2'),films:L2,inner:[5,10],press:25},
  'Toyz/Fish Treat Box.toy':{box:box(4,2),treat:treat(4,2),...art(toyz('F1'),'F1'),films:L1},
  'Toyz/Healthy Treat Box.toy':{box:box(9,28),treat:treat(9,0,70),...art('\\Art\\NewDownloads\\Toyz\\TBox_L1\\','L1'),films:L1},
- 'Toyz/Olive Treat Dish.toy':{box:box(3,2),treat:treat(3,2),...art(toyz('O2'),'O2'),films:L2,inner:[5,5],dish:true},
- 'Toyz/Popcorn Treat Box.toy':{box:box(0,5),treat:treat(0,5,90,10),...art(toyz('P1'),'P1'),films:L2,inner:[5,10]},
+ 'Toyz/Olive Treat Dish.toy':{box:box(3,2),treat:treat(3,2),...art(toyz('O2'),'O2'),films:L2,inner:[5,5],press:34,dish:true},
+ 'Toyz/Popcorn Treat Box.toy':{box:box(0,5),treat:treat(0,5,90,10),...art(toyz('P1'),'P1'),films:L2,inner:[5,10],press:25},
  'Toyz/Bacon Treat Box.toy':{box:box(9,1),treat:treat(9,1),film:sdk('Trea_B2').film,sounds:sdk('Trea_B2').sounds,banner:sdk('Trea_B2').banner,boxArt:sdk('TBox_B2'),films:L2,grabs:{tbox:['toy','BaconTreatsBagGrabbedstill','BaconTreatsBagDropanim','BaconTreatsBagstill'],treat:['alpo','BaconTreatHeldstill','BaconTreatDropanim','BaconTreatstill']}},
  'Toyz/Spider Snacks Box.toy':{box:box(9,1),treat:treat(9,1),...art(toyz('S1'),'S1'),films:L2,grabs:{tbox:['alpo',...A],treat:['alpo',...A]}},
  // Daisy and Tulip Seeds: Sprite_SBox 4a2700..4a2c6b (tables 5b2e4c/5b2e18/5b2e08/5b2df8)
@@ -181,12 +187,16 @@ export function createNativeSpriteTreatBox(world,invokeVirtual){
   const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(8));
   try{
    createNativeAlpoDrawPoint(sprite,world).setDrawPoint(createNativeHeapRecordViews(heap,raw).record(0,8),half(s.field3c68+s.field3c70),half(s.field3c6c+s.field3c74));
-   grabRect(sprite,s);heap.releaseStackStorage(raw);
+   treatGrab(actor,sprite);heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
   createNativeSceneMembership(world).moveToArea(world.global66a810,sprite,s.field3430,-1);return 1;
  }
  // SetGrabRect 4209a0 copies the box's inner rectangle into the child's 3bb0.
  function grabRect(sprite,s){const heap=nativeRuntimeMemoryFor(sprite),base=heap.bytes(sprite).byteOffset-heap.bytes(heap.owner(sprite)).byteOffset,clip=createNativeHeapRecordViews(heap,heap.owner(sprite)).record(base+0x3bb0,16);clip.field0=s.field3c68;clip.field4=s.field3c6c;clip.field8=s.field3c70;clip.fieldc=s.field3c74;return clip;}
+ // Reframed fix (see MODULES 'press'): outside the Case the treat of the Olive,
+ // Popcorn and Cotton Candy boxes grabs down to the visible treats' last row.
+ function treatGrab(actor,sprite){const s=actor.execution,press=module(actor,'tbox').press,clip=grabRect(sprite,s);if(press&&!inTheCase(actor))clip.fieldc=(s.field3c6c+press)|0;return clip;}
+ const inTheCase=actor=>{const parent=castHost(actor.execution.field3b64),target=world.global66ab54;return nil(parent)?nil(target):parent===target;}; //FixRects' parent == g_Case
  // RemAlpoExtraCode 4a4d20 (before AlpoSprite's 4a7e00): an emptied box refills at once.
  function removed(actor){if(count(actor)===0)return virtual(actor,0x2ec);}
  function query(){
@@ -209,22 +219,24 @@ export function createNativeSpriteTreatBox(world,invokeVirtual){
  }
  // FixRects 4a4d50: when moved (or forced), recapture the draw rectangle, keep
  // the inner rectangle 20 high in the Case and 25 elsewhere, and recentre every
- // child; the last child also takes the rectangle as its grab rectangle.
+ // child. On every call, moved or not (the unmoved branch 4a4f2e rejoins at
+ // 4a4ee5), the last child takes the rectangle as its grab rectangle.
  function fixRects(actor,force){
   const s=actor.execution,data=module(actor,'tbox'),heap=nativeRuntimeMemoryFor(actor),scratch=heap.registerStackStorage(new Uint8Array(0x30)),views=createNativeHeapRecordViews(heap,scratch);
   views.pointers.add(0);const vector=views.record(0,12);vector.field4=0;vector.field8=0;vector.field0=call('allocateNativePetConstruction',0);
   try{
    query().enumerate(s.field3430,vector,match(),0); //GetHostList 4c0c90
-   if(!(Number(s.flag3bcc)&255)&&!(Number(force)&255))return;
-   s.flag3bcc=0; //+23c SetMoved(0)
-   const rect=virtual(actor,0x28);s.field3c68=rect.field0;s.field3c70=rect.field8;s.field3c6c=rect.field4;s.field3c74=rect.fieldc;
-   const parent=castHost(s.field3b64);for(const n of[16,20,24,28])views.pointers.add(n);
-   let inCase;if(data.directCase){const target=world.global66ab54;inCase=nil(parent)?nil(target):parent===target;} //P4 module: cmp [g_Case+c]
-   else{const temporary=createNativePetStartupWorldReferences(world).caseReference(views.record(16,16));inCase=parent===temporary.fieldc;createNativeReferenceLink(world).detach(temporary);}
-   const[caseHeight,height]=data.inner??[20,25];s.field3c74=(s.field3c6c+(inCase?caseHeight:height))|0;
    const listed=[];for(let i=0;i<(vector.field4|0);i++)listed.push(heap.readPointer(vector.field0,i*4));
-   for(const child of listed)createNativeAlpoDrawPoint(child,world).setDrawPoint(views.record(32,8),half(s.field3c68+s.field3c70),half(s.field3c6c+s.field3c74));
-   if(listed.length)grabRect(listed.at(-1),s);
+   if((Number(s.flag3bcc)&255)||(Number(force)&255)){
+    s.flag3bcc=0; //+23c SetMoved(0)
+    const rect=virtual(actor,0x28);s.field3c68=rect.field0;s.field3c70=rect.field8;s.field3c6c=rect.field4;s.field3c74=rect.fieldc;
+    const parent=castHost(s.field3b64);for(const n of[16,20,24,28])views.pointers.add(n);
+    let inCase;if(data.directCase){const target=world.global66ab54;inCase=nil(parent)?nil(target):parent===target;} //P4 module: cmp [g_Case+c]
+    else{const temporary=createNativePetStartupWorldReferences(world).caseReference(views.record(16,16));inCase=parent===temporary.fieldc;createNativeReferenceLink(world).detach(temporary);}
+    const[caseHeight,height]=data.inner??[20,25];s.field3c74=(s.field3c6c+(inCase?caseHeight:height))|0;
+    for(const child of listed)createNativeAlpoDrawPoint(child,world).setDrawPoint(views.record(32,8),half(s.field3c68+s.field3c70),half(s.field3c6c+s.field3c74));
+   }
+   if(listed.length)treatGrab(actor,listed.at(-1));
   }finally{if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);heap.releaseStackStorage(scratch);}
  }
  // GetDropTest 4a4bb0: 2 takes a TBoxable sprite (+15c 420610, flag3662) over

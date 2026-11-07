@@ -65,7 +65,13 @@ test('Paint selection target survives actual Shell pointer storage and clears it
  f.world.getShlGlobals=()=>shell;f.world.invokeNativeApplicationPaintColorVirtual=(a,t,slot,color)=>{assert.equal(a,actor);assert.equal(t,table);assert.equal(slot,0x2f0);assert.equal(color,13);};
  assert.equal(f.api.dispatch(f.app,null,113,0),1);assert.equal(shell.field510,null);assert.equal(f.heap.readPointer(shell,0x510),null);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
-test('native failures retire automatic storage, host failures and unrecovered commands remain explicit',()=>{for(const native of[true,false]){const f=fixture(),error=Object.assign(Error('post'),native?{nativeCode:9}:{});f.world.postMessageA=()=>{throw error;};assert.throws(()=>f.api.dispatch(f.app,null,0x4e23,0),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);}const f=fixture();assert.throws(()=>f.api.dispatch(f.app,null,0x4e21,0),/not recovered/);});
+test('File > Import From > Petz 4... (port command 61101) runs ImportAnyPetz like Petz 3..., not the unhandled return 0',()=>{
+ const f=fixture();assert.throws(()=>f.api.dispatch(f.app,null,61101,0),/Native Import From requires/);
+});
+test('File > Import From > Dogz 1.0... and Catz 1.0... (0x4e44/0x4e45) run ImportAnyPetz types 0 and 1, not the unrecovered command error',()=>{
+ for(const id of[0x4e44,0x4e45]){const f=fixture();assert.throws(()=>f.api.dispatch(f.app,null,id,0),/Native Import From requires/);}
+});
+test('native failures retire automatic storage and host failures remain explicit; the shell launch commands run native-shell-launch-commands.js',()=>{for(const native of[true,false]){const f=fixture(),error=Object.assign(Error('post'),native?{nativeCode:9}:{});f.world.postMessageA=()=>{throw error;};assert.throws(()=>f.api.dispatch(f.app,null,0x4e23,0),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);}for(const id of[0x4e21,0x2b0c,0x2b0e,0x4e4c,0x4e4f,0x4e50]){const f=fixture();assert.throws(()=>f.api.dispatch(f.app,null,id,0),/Native shell launch commands require/);}});
 test('Help arms: Help runs DoHelpThing(0); How To Order and Startup Screens run the Intro sequence; About and About Area queue their dialogs',async()=>{
  const {claimNativeTaskContinuation}=await import('../web/native-runtime-continuation.js');
  const {NATIVE_ABOUT_DIALOG,NATIVE_ABOUT_AREA_DIALOG}=await import('../web/native-about-dialogs.js');

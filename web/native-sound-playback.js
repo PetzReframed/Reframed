@@ -128,11 +128,14 @@ export function createNativeSoundPlayback(actor, world) {
       }
     }
     // Port addition (native-pig-bunny-sounds.js): a pig's or bunny's young rows and the
-    // pig's dog-voice rows play the closest row of its own list; young rows pitched up.
+    // pig's dog-voice rows play the closest row of its own list, and a bunny's voice and
+    // eating rows its own rabbit recordings; young rows pitched up.
     const pigBunny = nativePigBunnySoundRow(nativePigBunnyBreed(world, actor), soundId);
     if (pigBunny) soundId = pigBunny.row;
     try {
       const name = record(call("getSoundName", unsigned(soundId, "soundId")), "sound name buffer");
+      // A bunny row with its own rabbit recording keeps the row's path, with that file stem.
+      if (pigBunny?.file) name.value = name.value.slice(0, name.value.lastIndexOf("\\") + 1) + pigBunny.file + ".wav";
       const sourceFX = record(fx, "FX pointer");
       // The diagnostic is RET, but its pitch/volume arguments are still read.
       signed(sourceFX.fieldc, "FX.fieldc");

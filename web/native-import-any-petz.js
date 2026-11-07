@@ -24,6 +24,7 @@ import {createNativeDownloadRegistry} from './native-download-registry.js';
 import {createNativeModuleLoading} from './native-module-loading.js';
 import {NATIVE_IMPORT_CONFIRM_DIALOG} from './native-petz-profile.js';
 import {NATIVE_ADOPTION_DIALOGS} from './native-adoption-dialogs.js';
+import {createNativeImportLegacyPetz} from './native-import-legacy-petz.js';
 // File > Import From (main window 4046b0): Petz II... (0x4e46, 404b4b) and
 // Petz 3... (0x4e47, 404c05) hold the pet-folder monitor 6597e4 (+14, ResetEvent),
 // run ImportAnyPetz 4c4ed0 (type 2 or 3, not forced) and, when it imported a
@@ -31,9 +32,10 @@ import {NATIVE_ADOPTION_DIALOGS} from './native-adoption-dialogs.js';
 // DirSpyTask::UpdateAdoptedPets 41c510 on "\Adopted Petz", clear DlgGlobals
 // +168, mark the monitor (+15, SetEvent, +14 = 0), remove the 0x862 notice it
 // posted (PeekMessageA), JumpCutToCursor(0, true) and destroy the wait dialog.
-// Dogz 1.0... (0x4e44) and Catz 1.0... (0x4e45) run types 0 and 1, whose
-// importers 4c4160/4c3790 (INI reading and the 4c3a40/4c5ea0 pet creation) are
-// not recovered: those two commands still fail explicitly at the command.
+// Dogz 1.0... (0x4e44) and Catz 1.0... (0x4e45) only run types 0 and 1 (no
+// monitor, wait dialog or rescan): their importers 4c4160/4c3790 and the pet
+// creation 4c5ea0 are native-import-legacy-petz.js. The Dogz 1.0 picker takes
+// several files (Dogz.exe with its dogz.ini and saved.lnz), a browser boundary.
 // ImportAnyPetz: a pet in the current scene (Host::GetHostSize, PetzMatch,
 // flags 2) is warning 0x1bca/0x1bcb/0x1bfb ("Put Petz Away"); then
 // DoGetUserNameIfNeededDialog 411190 (dialog 189, 410f80), dialog 168 (4c3590):
@@ -63,6 +65,16 @@ import {NATIVE_ADOPTION_DIALOGS} from './native-adoption-dialogs.js';
 // fault; here a failed open sets ERROR_ACCESS_DENIED and takes the error 0x12 path.
 // FoundFileProgress's PeekMessageA/DispatchMessageA pump has no browser input
 // while the native task holds the save boundary, so it is not run.
+// Port addition: Petz 4... (command 61101; the original has no such row). A Petz 4
+// .pet is a Petz 3 .pet: both executables write 0xacb0002, and the LoadInfo,
+// PetzInfo, LnzInfo, Genome and VeterinaryHistory StreamIn of both read the same
+// sizes in the same order, so 4c4b70 takes it unchanged. The row runs the Petz 3
+// arm with ImportAnyPetz forced, which goes straight to Manual Search, and reads
+// "Petz 4" in the strings that name Petz 3 (filter 0x1c09, invalid file 0x1c0b).
+// Port addition: NATIVE_IMPORT_AUTO_SEARCH_CONTROL in PETZ_UI_HIDDEN or
+// PETZ_UI_DISABLED takes Auto Search and its network box off dialog 168, which
+// every import type shares; Manual Search and Cancel stay.
+export const NATIVE_IMPORT_PETZ_4_COMMAND=61101,NATIVE_IMPORT_AUTO_SEARCH_CONTROL='menu.file.import_from.auto_search';
 export const NATIVE_IMPORT_PETZ_DIALOGS=Object.freeze({choice:Object.freeze({address:0x4c3590}),progress:Object.freeze({address:0x4c3770}),petz3:Object.freeze({address:0x4c5bb0}),wait:Object.freeze({address:0x4c5d80}),userName:Object.freeze({address:0x410f80})});
 export const NATIVE_IMPORT_FIND_FILES_TABLE=Object.freeze({address:0x5b6fcc});
 export function initializeNativeImportAnyPetzGlobals(world){
@@ -77,7 +89,9 @@ export function createNativeImportAnyPetz(world){
  const length=p=>{const b=typeof p==='string'?ansi(p):bytes(p),n=b instanceof Uint8Array?b.indexOf(0):-1;if(n<0)fail('terminated ANSI text');return n;};
  const text=p=>{if(typeof p==='string')return p.split('\0')[0];const b=bytes(p);return String.fromCharCode(...b.subarray(0,length(b)));};
  const put=(out,s)=>{if(s.length+1>out.length)fail('bounded native string copy');for(let i=0;i<s.length;i++)out[i]=s.charCodeAt(i)&255;out[s.length]=0;return out;};
- const load=(id,out,n)=>call('loadStringA',shell().field518,id,out,n); //GetPetzString 441950
+ let petz4=false;
+ const loadString=(module,id,out,n)=>{const result=call('loadStringA',module,id,out,n),at=text(out).indexOf('Petz 3');if(petz4&&at>=0)out[at+5]=0x34;return result;};
+ const load=(id,out,n)=>loadString(shell().field518,id,out,n); //GetPetzString 441950
  const shellText=offset=>{const s=shell(),h=nativeRuntimeMemoryFor(s);if(h)return h.bytes(s,offset,0x100);const v=s[`field${offset.toString(16)}`];if(!(v instanceof Uint8Array))fail('Shell text bytes');return v;};
  const counter=(owner,key,delta)=>{owner[key]=(owner[key]+delta)|0;};
  const end=(h,result)=>world.closeNativeIntroDialog401ef0===undefined?createNativeIntroDialog(world,heap()).close(h,result):call('closeNativeIntroDialog401ef0',h,result); //401ef0
@@ -85,7 +99,7 @@ export function createNativeImportAnyPetz(world){
  const word=dog=>ansi(dog?'Dogz':'Catz'); //63ac44 / 63ac3c
  const owner=()=>nil(world.global66a6c8)?shell().field540:world.global66a6c8;
  function* frame(size,body){const memory=heap(),raw=memory.registerStackStorage(new Uint8Array(size));try{const result=yield* body(raw,(o,n)=>memory.bytes(raw,o,n));memory.releaseStackStorage(raw);return result;}catch(e){if(Number.isInteger(e?.nativeCode))memory.releaseStackStorage(raw);throw e;}}
- const smart=(hwnd,textId,titleId,flags,...args)=>createNativeSmartMessageBox(world).showTask(hwnd,textId,titleId,flags,...args); //WarnErr::SmartMessageBox 401df0
+ const smart=(hwnd,textId,titleId,flags,...args)=>createNativeSmartMessageBox(petz4?Object.assign(Object.create(world),{loadStringA:loadString}):world).showTask(hwnd,textId,titleId,flags,...args); //WarnErr::SmartMessageBox 401df0
  function* modal(id,parent,procedure,param){counter(dlg(),'field34',1);const result=yield Object.freeze({kind:'dialog',module:shell().field518,id,parent,procedure,param});if(!Number.isInteger(result))fail('DialogBoxParamA integer result');return result;}
  // GetFilenameWOExtension 490320: the text after the last '\' (all of it when
  // there is none or it ends the path), cut at its last '.'.
@@ -179,7 +193,7 @@ export function createNativeImportAnyPetz(world){
   });
  }
  function allocate(n){const value=call('allocateNativePetConstruction',n);if(!nil(value))return value;const error=call('getRawMemoryErrorState');error.parameter=String(n|0);error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native Import From allocation failed'),{nativeCode:error.code});} //PetzNew 463ff0
- const unrecovered=address=>fail(`the unrecovered Dogz 1.0 / Catz 1.0 importer ${address}`);
+ const legacy=createNativeImportLegacyPetz(world);
  // FindFiles subclass 5b6fcc: +218 drive "x:\", +224 import type, +228 "<game>\Adopted Petz\".
  function foundFileProgress(path){call('setDlgItemTextA',world.global66a6c8,0x472,path);call('updateWindow',world.global66a6c8);return Number(world.global66a680)&255?0:1;} //4c3270
  // 4c32e0: frame 0x200 (the path); always 0, so nothing is listed. Its
@@ -190,8 +204,8 @@ export function createNativeImportAnyPetz(world){
   const memory=heap(),at=(o,n)=>memory.bytes(raw,o,n),type=new DataView(at(0x224,4).buffer,at(0x224,4).byteOffset,4).getInt32(0,true),local=memory.registerStackStorage(new Uint8Array(0x200)),path=memory.bytes(local,0,0x200);
   try{
    put(path,text(at(0x218,12))+text(directory));
-   if(type===0)unrecovered('4c4160');
-   if(type===1){put(path,text(path)+text(name));unrecovered('4c3790');}
+   if(type===0)runNativeSynchronousTask(legacy.dogz(path,0));
+   if(type===1){put(path,text(path)+text(name));runNativeSynchronousTask(legacy.catz(path,0));}
    if(type===2||type===3)body:{
     if(call('stricmp',path,at(0x228,260))===0)break body;put(path,text(path)+text(name));
     const result=type===2?validateV2(path):validateV3(path);if(result===-1||result===5)break body;
@@ -233,11 +247,11 @@ export function createNativeImportAnyPetz(world){
     const record=views.record(0x68,0x4c);Object.assign(record,{field0:0x4c,field4:shell().field540,field8:shell().field518,fieldc:filter,field10:null,field14:0,field18:0,field1c:file,field20:0x200,field24:title,field28:0x200,field2c:null,field30:null,field34:0x1000});
     let accepted;
     if(world.getOpenFileNameATask!==undefined)accepted=Number(yield* resolveNativeTaskResultTask(call('getOpenFileNameATask',record)))!==0;
-    else{const chosen=yield Object.freeze({kind:'open-file',title:null,initialDirectory:null,initialFile:text(file),filter:String.fromCharCode(...filter.subarray(0,n)),flags:0x1000,maxFile:0x200,maxFileTitle:0x200});accepted=chosen!==null;
-     if(accepted){const path=String(chosen),cut=path.lastIndexOf('\\'),dot=path.lastIndexOf('.');if(path.length+1>0x200||cut<0)fail('a chosen path within nMaxFile');put(file,path);put(title,path.slice(cut+1));const v=new DataView(ofn.buffer,ofn.byteOffset,0x4c);v.setUint16(0x38,cut+1,true);v.setUint16(0x3a,dot>cut?dot+1:path.length,true);}}
+    else{const chosen=yield Object.freeze({kind:'open-file',title:null,initialDirectory:null,initialFile:text(file),filter:String.fromCharCode(...filter.subarray(0,n)),flags:0x1000,maxFile:0x200,maxFileTitle:0x200,...(type===0?{multiple:true}:{})});accepted=chosen!==null;
+     if(accepted){const paths=Array.isArray(chosen)?chosen.map(String):[String(chosen)],path=paths.find(p=>/\\dogz\.exe$/i.test(p))??paths[0],cut=path.lastIndexOf('\\'),dot=path.lastIndexOf('.');if(path.length+1>0x200||cut<0)fail('a chosen path within nMaxFile');put(file,path);put(title,path.slice(cut+1));const v=new DataView(ofn.buffer,ofn.byteOffset,0x4c);v.setUint16(0x38,cut+1,true);v.setUint16(0x3a,dot>cut?dot+1:path.length,true);}}
     if(accepted){
-     if(type===0){put(title,text(file));const cut=text(title).lastIndexOf('\\');if(cut>=0)title[cut+1]=0;unrecovered('4c4160');}
-     else if(type===1)unrecovered('4c3790');
+     if(type===0){put(title,text(file));const cut=text(title).lastIndexOf('\\');if(cut>=0)title[cut+1]=0;yield* legacy.dogz(title,1);}
+     else if(type===1)yield* legacy.catz(file,1);
      else if(type===2)yield* petzII(file,title,0,1,1);
      else{world.global66aa28=0xacb0002;yield* petz3(file,title,0,1,1);}
     }
@@ -305,7 +319,9 @@ export function createNativeImportAnyPetz(world){
    const memory=heap(),raw=memory.registerStackStorage(new Uint8Array(0x244)),at=(o,n)=>memory.bytes(raw,o,n);
    try{const name=at(0x10,0x32),template=at(0x44,0x100),out=at(0x140,0x100);call('getDlgItemTextA',h,[0x46f,0x470,0x472,0x51e][lp],name,0x32);
     for(const id of[0x469,0x46a,0x491]){call('getDlgItemTextA',h,id,template,0x100);call('sprintf',out,template,name);call('setDlgItemTextA',h,id,out);}
-    call('checkDlgButton',h,0x46e,1);memory.releaseStackStorage(raw);return 1;
+    call('checkDlgButton',h,0x46e,1);
+    const policy=world.nativeUiAvailability,key=NATIVE_IMPORT_AUTO_SEARCH_CONTROL;if(policy&&!policy.allowed(key))for(const id of[1,0x46e]){call('enableWindow',item(h,id),0);if(policy.hidden(key))call('showWindow',item(h,id),0);}
+    memory.releaseStackStorage(raw);return 1;
    }catch(e){if(Number.isInteger(e?.nativeCode))memory.releaseStackStorage(raw);throw e;}
   }
   if(message===0x111){const id=wp&65535;if(id===1)end(h,call('isDlgButtonChecked',h,0x46e)?1:0);else if(id===2)end(h,3);else if(id===9)help();else if(id===0x471)end(h,2);}
@@ -333,10 +349,13 @@ export function createNativeImportAnyPetz(world){
   try{load(0x1c03+(lp>1?1:0),format,0x100);if(lp>1)call('sprintf',out,format,lp);else put(out,text(format));call('setDlgItemTextA',h,0x490,out);memory.releaseStackStorage(raw);return 1;}
   catch(e){if(Number.isInteger(e?.nativeCode))memory.releaseStackStorage(raw);throw e;}
  }
- // 404b4b (Petz II) and 404c05 (Petz 3).
+ // 404b4b (Petz II) and 404c05 (Petz 3, and the port's Petz 4 row); the Dogz 1.0
+ // and Catz 1.0 arms (0x4e44/0x4e45) only run ImportAnyPetz(0 or 1, false).
  function* command(id){
+  petz4=id===NATIVE_IMPORT_PETZ_4_COMMAND;
+  if(id===0x4e44||id===0x4e45){yield* importTask(id-0x4e44,0);return 1;}
   const type=id===0x4e46?2:3,monitor=world.global6597e4;if(!nil(monitor)){monitor.flag14=1;call('resetEvent',monitor.field0);}
-  const count=yield* importTask(type,0);
+  const count=yield* importTask(type,petz4?1:0);
   if(count>0){
    counter(dlg(),'field34',1);const wait=call('createDialogParamA',shell().field518,0xb2,shell().field540,NATIVE_IMPORT_PETZ_DIALOGS.wait,count);call('showWindow',wait,5);call('updateWindow',wait); //DoImportPetzIIWaitDialog 4c5e40
    yield* resolveNativeTaskResultTask(world.updateNativeAdoptedPets41c510===undefined?createNativeAdoptedPetsDirectoryUpdate(world).updateTask(world.global6597e4,'\\Adopted Petz'):call('updateNativeAdoptedPets41c510',world.global6597e4,'\\Adopted Petz'));
@@ -350,5 +369,5 @@ export function createNativeImportAnyPetz(world){
   return 1;
  }
  const procedures=new Map([[NATIVE_IMPORT_PETZ_DIALOGS.choice,{procedure:choiceProcedure}],[NATIVE_IMPORT_PETZ_DIALOGS.progress,{procedure:progressProcedure}],[NATIVE_IMPORT_PETZ_DIALOGS.petz3,{procedure:petz3Procedure}],[NATIVE_IMPORT_PETZ_DIALOGS.wait,{procedure:waitProcedure}],[NATIVE_IMPORT_PETZ_DIALOGS.userName,{procedure:userNameProcedure,procedureAsync:userNameProcedureAsync}]]);
- return{command,importTask,petzII,petz3,validateV3,foundFileProgress,foundAFile,userName,resolve:entry=>procedures.get(entry)??null};
+ return{command,importTask,petzII,petz3,validateV3,foundFileProgress,foundAFile,userName,resolve:entry=>procedures.get(entry)??legacy.resolve(entry)};
 }

@@ -4,6 +4,7 @@
 // (browser-classic-dialog-style.js): caption, close button, frame, dialog font,
 // group boxes, check boxes, trackbars, combo boxes and push buttons.
 import {BROWSER_SOUND_CHANNELS} from './browser-sound-options.js';
+import {browserWheelDelta,trackbarWheelLines} from './browser-trackbar-wheel.js';
 import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
 import {buildBrowserCheatPanel} from './browser-cheat-panel.js';
 export function createBrowserOptionsPanels({container,debug,sound,cheats,reset,onError}={}){
@@ -34,6 +35,8 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,reset,o
     const control=input(p,label,'range',levels),level=node('output');control.min='0';control.max='100';control.step='1';control.style.width='100%';
     Object.assign(control.parentElement.style,{display:'grid',gridTemplateColumns:'minmax(0, 1.2fr) minmax(0, 1fr) 40px'});Object.assign(level.style,{textAlign:'right',fontVariantNumeric:'tabular-nums'});
     control.parentElement.appendChild(level);control.addEventListener('input',()=>{level.textContent=`${control.value}%`;});sliders[key]={control,level};
+    // The wheel over a slider moves it as a trackbar does (browser-trackbar-wheel.js): one step a notch, shown like an arrow key's.
+    const wheel={wheel:0};control.addEventListener('wheel',e=>{if(control.disabled)return;e.preventDefault();const lines=trackbarWheelLines(wheel,browserWheelDelta(e)),value=Math.max(0,Math.min(100,Number(control.value)+lines));if(String(value)===control.value)return;control.value=String(value);level.textContent=`${control.value}%`;},{passive:false});
    }
    // The original Sound Effects options (ShlGlobals +3ec/+3ed/+3ee) are not shown
    // (owner decision): their stored values stay as they are, and General Options'

@@ -36,6 +36,25 @@ test('every category has a distinct labeled range, percentage feedback and Apply
  assert.deepEqual(f.calls,[]);f.button('Apply').fire('click');await settle();assert.deepEqual(f.calls[0],['apply',{volume:72,...values,muted:false}]);f.api.close();await f.api.open('sound');for(const {key,label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).value,String(values[key]));f.api.dispose();
 });
 
+test('the wheel over a volume slider moves only it one step a notch, as a trackbar does, and Apply stores it',async()=>{
+ const f=fixture();await f.api.open('sound');const master=f.input('Master volume'),pets=f.input(BROWSER_SOUND_CHANNELS[0].label),level=e=>e.parentElement.children.at(-1).textContent;
+ const away=master.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(away.prevented,true,'the page does not scroll');
+ assert.equal(master.value,'71','a notch away from the user moves toward the start of the range');assert.equal(level(master),'71%');
+ master.fire('wheel',{wheelDeltaY:-240,deltaY:200,deltaMode:0});assert.equal(master.value,'73');assert.equal(level(master),'73%');
+ master.fire('wheel',{wheelDeltaY:0,deltaY:50,deltaMode:0});assert.equal(master.value,'73','60 of 120 moves nothing yet');master.fire('wheel',{wheelDeltaY:0,deltaY:50,deltaMode:0});assert.equal(master.value,'74','the two halves make a notch');
+ master.fire('wheel',{wheelDeltaY:0,deltaY:-1,deltaMode:1});master.fire('wheel',{wheelDeltaY:0,deltaY:-2,deltaMode:1});assert.equal(master.value,'73','3 lines make a notch');
+ for(let i=0;i<5;i++)pets.fire('wheel',{wheelDeltaY:-120,deltaY:100,deltaMode:0});assert.equal(pets.value,'100','clamped to the range');assert.equal(level(pets),'100%');
+ pets.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(pets.value,'99');
+ f.overlay().fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(master.value,'73','the wheel off the sliders moves none');assert.equal(pets.value,'99');
+ assert.deepEqual(f.calls,[],'the setting is stored on Apply, as for a drag or an arrow key');f.button('Apply').fire('click');await settle();
+ assert.deepEqual(f.calls,[['apply',{volume:73,...categoryDefaults,[BROWSER_SOUND_CHANNELS[0].key]:99,muted:false}]]);f.api.dispose();
+});
+
+test('a disabled volume slider ignores the wheel',async()=>{
+ const f=fixture();let finish;f.sound.snapshot=()=>new Promise(resolve=>{finish=resolve;});const opening=f.api.open('sound'),master=f.input('Master volume');master.value='50';
+ const event=master.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(master.value,'50');assert.equal(event.prevented,undefined);finish({volume:72,...categoryDefaults,muted:false});await opening;f.api.dispose();
+});
+
 test('Debug uses service gates and real actions without resuming on close; presentation FPS is in General Options',async()=>{
  const f=fixture();await f.api.open('debug');assert.equal(f.button('Pause').disabled,false);assert.equal(f.button('Resume').disabled,true);assert.equal(f.button('Step one tick').disabled,true);
  f.button('Pause').fire('click');await settle();assert.equal(f.button('Pause').disabled,true);assert.equal(f.button('Step one tick').disabled,false);

@@ -80,9 +80,9 @@ test('Petz 4... (port command 61101) is the Petz 3 import without dialog 168: it
 });
 test('a file the Petz 4 row cannot read says "not a valid Petz 4 file"; the Petz 3 row keeps its own original text',()=>{
  for(const [id,prior,product] of [[61101,[],'Petz 4'],[0x4e47,['dialog'],'Petz 3']]){
-  const f=fixture({files:[{path:'C:\Uploads\X.pet',bytes:new Uint8Array(16)}]}),kinds=[];
-  Object.assign(f.world,{constructNativePetSaveFileInput:()=>({fileDescriptor:-1}),destroyNativePetSaveFileInput:()=>{},getNativePetSaveFileOpenProtection:()=>0});
-  assert.equal(drive(f.api.command(id),i=>{kinds.push(i.kind);if(i.kind==='dialog')return 2;if(i.kind==='open-file')return 'C:\Uploads\X.pet';return box(i,['Import Error',`The file:  'C:\Uploads\X.pet' is not a valid ${product} file.`,0x10],1);}),1);
+  const f=fixture({files:[{path:'C:\\Uploads\\X.pet',bytes:new Uint8Array(16)}]}),kinds=[];
+  Object.assign(f.world,{getNativeModulePathBuffer:()=>new Uint8Array(260),constructNativePetSaveFileInput:()=>({fileDescriptor:-1}),destroyNativePetSaveFileInput:()=>{},getNativePetSaveFileOpenProtection:()=>0});
+  assert.equal(drive(f.api.command(id),i=>{kinds.push(i.kind);if(i.kind==='dialog')return 2;if(i.kind==='open-file')return 'C:\\Uploads\\X.pet';return box(i,['Import Error',`The file:  'C:\\Uploads\\X.pet' is not a valid ${product} file.`,0x10],1);}),1);
   assert.deepEqual(kinds,[...prior,'open-file','message-box']);assert.equal(f.shell.field550,0);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
 });

@@ -6,7 +6,7 @@ import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 import {castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from './native-scene-candidate-query.js';
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
-import {nativeCaseRefusesToy} from './native-case-host-add.js';
+import {nativeCaseRefusesToy,nativeCasePutsAwayLoosePart} from './native-case-host-add.js';
 // Case1a4 4e20f0..4e2245; Toy210 4a8620..4a86d9 counts pet children.
 // Both geometric tests are half-open and retain source reads across callbacks.
 // Every built toy module imports the same EXE +34/+144/+210 exports, so the
@@ -31,7 +31,7 @@ export function createNativeCaseDropTarget(world,childVirtual){
  function accept(actor,target){const heap=nativeRuntimeMemoryFor(actor);if(!heap)throw Error('Native Case drop requires shared actor.');const raw=heap.registerStackStorage(new Uint8Array(8)),point=createNativeHeapRecordViews(heap,raw).record(0,8),s=actor.execution,mouse=shell=>({get field0(){return shell.field2f8;},get field4(){return shell.field2fc;}}),rect={};for(const n of[0,4,8,12])Object.defineProperty(rect,'field'+n.toString(16),{get:()=>s['field'+(0x3de8+n).toString(16)]});
   const done=r=>{heap.releaseStackStorage(raw);return r;};
   try{const returned=child(target,target.execution.field0,0x34,point);let hit=inside(returned,child(actor,s.field0,0x28));if(!hit){const shell=call('getShlGlobals');hit=inside(mouse(shell),child(actor,s.field0,0x28));}if(!hit)return done(0);
-   if(low(child(target,target.execution.field0,0x144))&&!nativeCaseRefusesToy(target.execution)&&!low(child(target,target.execution.field0,0x210))){ /*port fix: the crab is not caseable (native-case-host-add.js)*/const next=child(target,target.execution.field0,0x34,point);if(inside(next,rect)||inside(mouse(call('getShlGlobals')),rect))return done(2);}
+   if((low(child(target,target.execution.field0,0x144))||nativeCasePutsAwayLoosePart(target.execution,world))&&!nativeCaseRefusesToy(target.execution)&&!low(child(target,target.execution.field0,0x210))){ /*port fix: the crab is not caseable; deviation: loose Eggs and Xmas decorations go in (native-case-host-add.js)*/const next=child(target,target.execution.field0,0x34,point);if(inside(next,rect)||inside(mouse(call('getShlGlobals')),rect))return done(2);}
    const host=s.field3b64;if(nil(host))return done(0);const area=areaCast(host);return done(nil(area)?0:1);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
