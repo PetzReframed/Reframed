@@ -60,7 +60,7 @@ def run(browser, origin, hidden_origin, runtime):
         assert page.locator(OVERLAY).count() == 0 and page.evaluate("()=>localStorage.getItem('petz-port.fps-overlay')") is None
         # The game area is at the top of the page; its buttons and status line are below it.
         game = page.get_by_label('Petz game', exact=True).bounding_box()
-        for name in ('Save pets', 'Close game', 'Back up', 'Restore'):
+        for name in ('Close game',):
             assert page.get_by_role('button', name=name, exact=True).bounding_box()['y'] >= game['y'] + game['height'], name
         shot = OUT / f'layout-{runtime}.png'; page.screenshot(path=str(shot), full_page=True); out['layoutScreenshot'] = str(shot)
         page.set_viewport_size({'width': 390, 'height': 844})

@@ -83,7 +83,7 @@ export function createNativeLegacySkateboard(world,dispatch,registration=createN
  // 1890 owns40B: point0, rect8, playpen top/right/bottom at28..36 (left stays in
  // a register). It is the P5 Sled move with named offsets.
  function move(actor){return frame(actor,40,(_h,_raw,views)=>{const s=actor.execution;data(actor).setFloat64(0x3bd0,speed(actor)-2,true);if(below(speed(actor),10)){for(const slot of[0x174,0x218,0x164])v(actor,slot,1);return;}
-  const rect=views.record(8,16),source=v(actor,0x28);for(const k of['field0','field4','field8','fieldc'])rect[k]=source[k];const screen=call('getShlGlobals').field2ac,left=screen.field0,bounds=views.record(24,16);for(const k of['field4','field8','fieldc'])bounds[k]=screen[k];
+  const rect=views.record(8,16),source=v(actor,0x28);for(const k of['field0','field4','field8','fieldc'])rect[k]=source[k];const screen=call('getShlGlobals').field2ac,left=screen.left,bounds=views.record(24,16);bounds.field4=screen.top;bounds.field8=screen.right;bounds.fieldc=screen.bottom;
   if(rect.field8<left||rect.field0>bounds.field8){s.flag3c8c=s.flag3c8c?0:1;data(actor).setFloat64(0x3bd8,pickAngle(actor),true);const table=s.field0,area=world.global66a810.field4.fieldc,areaTable=area.field0,out=views.record(0,8),point=virtual(actor,table,0x34,out),floor=use('getNativeLegacySkateboardFloor',(a,t,p)=>createNativePetRestoredAdmission(world).floor(a,t,p),area,areaTable,point),again=v(actor,0x34,out),span=((again.field4-floor)|0)-50|0;let y=floor;if(span>0)y=(floor+rand()%span)|0;
    const width=half((rect.field8-rect.field0)|0),x=s.flag3c8c?(bounds.field8+width+5)|0:(left-width-5)|0;v(actor,0x38,out,x,y);const n=rand();s.flag3c8d=1;s.field3c88=n%10+6;}
   push(s.field3c24,s.flag3c8c?'MoveL':'MoveR');

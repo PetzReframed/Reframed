@@ -10,6 +10,36 @@ public admission/FPS controls, natural behavior, screenshots and strict Close.
 """
 import argparse,hashlib,json,os,subprocess,sys,threading,time,traceback
 from pathlib import Path
+
+def autosave_snapshot(page):
+ return page.evaluate("()=>entryModule.applicationSession.snapshot().application.autosave")
+
+def disable_autosave_public(page):
+ from tests.check_browser_native_options import open_general,DIALOG
+ opening=autosave_snapshot(page)
+ assert opening is not None,'Runtime autosave diagnostics unavailable'
+ open_general(page)
+ checkbox=page.locator('[data-port-general-options]').get_by_label('Automatically save active pets',exact=True)
+ checkbox.wait_for(state='visible')
+ until=time.monotonic()+15
+ while not checkbox.is_enabled() or checkbox.is_checked()!=opening['enabled']:
+  assert time.monotonic()<until,'Autosave General control did not hydrate'
+  page.wait_for_timeout(50)
+ checkbox.set_checked(False)
+ page.locator(DIALOG+' [data-native-control-id="1"]').click()
+ page.locator(DIALOG).wait_for(state='detached')
+ page.wait_for_function("()=>{const a=entryModule.applicationSession.snapshot().application.autosave;return a&&!a.enabled&&a.state!=='saving';}")
+ committed=autosave_snapshot(page)
+ assert committed['intervalSeconds']==opening['intervalSeconds'],(opening,committed)
+ return {'opening':opening,'committed':committed}
+
+def assert_autosave_unchanged(before,after):
+ assert before is not None and after is not None,(before,after)
+ assert not before['enabled'] and not after['enabled'],(before,after)
+ assert before['state']!='saving' and after['state']!='saving',(before,after)
+ assert after['attempts']==before['attempts'],(before,after)
+ assert after['intervalSeconds']==before['intervalSeconds'],(before,after)
+
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
 from petz.server import handler_for,PetzHTTPServer
@@ -65,11 +95,13 @@ def child(a):
      s=None;row={'name':name,'phases':[]};result['subjects'].append(row)
      try:
       soak.ADOPTED=a.pet_dir;save(name+' loading');s=soak.Session(browser,f'http://127.0.0.1:{server.server_port}','worker',[name+'.pet'],print);assert s.runtime=='worker'
+      row['autosaveConfiguration']=disable_autosave_public(s.page)
       current=native(s.page,AREA)
       if current!='Family Room':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
       row['initial']=ready(s,name);s.rest();s.wait(20)
       for fps in a.fps:
        ready(s,name);open_general(s.page);s.page.get_by_label('Presentation FPS',exact=True).select_option(str(fps));s.page.locator('[data-native-dialog-id="128"] [data-native-control-id="1"]').click();s.wait(10);s.rest()
+       autosave_before=autosave_snapshot(s.page)
        phase={'fps':fps,'before':native(s.page,OBS),'pageBefore':s.page.evaluate(PAGE),'samples':[]};row['phases'].append(phase);save(f'{name} {fps} begin');start=time.monotonic()
        while time.monotonic()-start<a.seconds:
         s.check();snap=native(s.page,OBS);health=native(s.page,'R=>{const s=R.snapshot();return{state:s.state,stack:s.stack,messages:s.messages};}')
@@ -77,6 +109,7 @@ def child(a):
         phase['samples'].append({'seconds':time.monotonic()-start,'page':s.page.evaluate(PAGE),'native':snap,'residentPetCount':sum(p['inArea'] for p in snap['pets']),'health':health});save(f'{name} {fps} t{phase["samples"][-1]["seconds"]:.1f}')
         s.page.wait_for_timeout(min(5000,max(0,(a.seconds-(time.monotonic()-start))*1000)))
        phase['seconds']=time.monotonic()-start;phase['after']=native(s.page,OBS);phase['pageAfter']=s.page.evaluate(PAGE)
+       phase['autosaveBefore']=autosave_before;phase['autosaveAfter']=autosave_snapshot(s.page);assert_autosave_unchanged(phase['autosaveBefore'],phase['autosaveAfter'])
        elapsed=(phase['pageAfter']['time']-phase['pageBefore']['time'])/1000;phase['updatesPerSecond']=(phase['pageAfter']['ticks']-phase['pageBefore']['ticks'])/elapsed;phase['framesPerSecond']=(phase['pageAfter']['frames']-phase['pageBefore']['frames'])/elapsed
        phase['subjectResidentAllSamples']=all(any(p['name']==name and p['inArea']for p in sample['native']['pets'])for sample in phase['samples'])
        s.page.screenshot(path=str(out/f'{name}-{fps}.png'));save(f'{name} {fps} complete')

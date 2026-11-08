@@ -68,7 +68,7 @@ export function createNativeDesertTortoise(world,dispatch){
  }
  function changeDirection(actor){selectDirection(actor);reset(actor.execution.field3c24);}
  function hide(actor,resetFilm=null){const s=actor.execution;s.field3c68=40+rand()%40;v(actor,0x280,0);const film=s.field3c24;s.field3c6c=0;(resetFilm??captureReset())(film,0);push(s.field3c24,'In');}
- function changeState(actor){return frame(actor,32,f=>{const s=actor.execution,r=v(actor,0x28),x=r.field0,y=r.field4,right=r.field8,bottom=r.fieldc;f.views.record(28,4).field0=bottom;const shell=call('getShlGlobals'),l=shell.field2ac,top=shell.field2b0,end=shell.field2b4,down=shell.field2b8;f.views.record(4,4).field0=top;
+ function changeState(actor){return frame(actor,32,f=>{const s=actor.execution,r=v(actor,0x28),x=r.field0,y=r.field4,right=r.field8,bottom=r.fieldc;f.views.record(28,4).field0=bottom;const shell=call('getShlGlobals'),l=shell.field2ac.left,top=shell.field2b0,end=shell.field2b4,down=shell.field2b8;f.views.record(4,4).field0=top;
   if(!(x<end&&y<down&&right>l&&bottom>top)){if(y>down)v(actor,0x6c,1);else data(actor).setFloat64(0x3c78,left(actor)?NATIVE_TORTOISE_ANGLES.right:NATIVE_TORTOISE_ANGLES.left,true);}
   selectDirection(actor);const resetFilm=captureReset();resetFilm(s.field3c24,0);
   switch(s.field3c6c){

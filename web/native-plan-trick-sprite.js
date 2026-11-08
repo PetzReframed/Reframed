@@ -117,17 +117,17 @@ export function createNativePlanTrickSprite(world,id){
   // pick the wall side +bc (1 left, 2 right, 5 none) from mode +28, the
   // heading (+374) and the pet's +318 point; near walls jump to 8, else 4.
   function* slideEntry(){
-   const view=shell();plan.field90=view.field2ac;plan.field98=view.field2b4;plan.field94=view.field2b0;plan.field9c=view.field2b8;
+   const view=shell();plan.field90=view.field2ac.left;plan.field98=view.field2b4;plan.field94=view.field2b0;plan.field9c=view.field2b8;
    const heading=Number(v(0x374,actor))|0,point=v(0x318,{},actor),x=point.field0|0,y=point.field4|0,width2=(s.field3e04<<1)|0,mode=plan.field28;
    const near=angle=>Math.abs(angle|0)<0x32,jump=function*(phase){yield* m(0x68,plan,phase);};
    if(mode===1){plan.fieldbc=5;yield* jump(near(heading)?8:4);return false;}
    if(mode===3||mode===4){
-    plan.fieldbc=mode===3?1:2;const edge=mode===3?(x-shell().field2ac)|0:(shell().field2b4-x)|0;
+    plan.fieldbc=mode===3?1:2;const edge=mode===3?(x-shell().field2ac.left)|0:(shell().field2b4-x)|0;
     if(edge<width2){yield* jump(near((heading-0x40)|0)?8:4);return false;}
-    const wall=mode===3?(shell().field2ac+width2)|0:(shell().field2b4-width2)|0,helper=s.field4aec;
+    const wall=mode===3?(shell().field2ac.left+width2)|0:(shell().field2b4-width2)|0,helper=s.field4aec;
     createNativeAlpoDrawPoint(helper,world).setDrawPoint({},wall,y);return true;
    }
-   if(near((heading-0x40)|0)&&((x-shell().field2ac)|0)<width2){plan.fieldbc=1;yield* jump(8);return false;}
+   if(near((heading-0x40)|0)&&((x-shell().field2ac.left)|0)<width2){plan.fieldbc=1;yield* jump(8);return false;}
    if(near((heading+0x40)|0)&&((shell().field2b4-x)|0)<width2){plan.fieldbc=2;yield* jump(8);return false;}
    plan.fieldbc=5;yield* jump(near(heading)?8:4);return false;
   }
@@ -142,7 +142,7 @@ export function createNativePlanTrickSprite(world,id){
    else if(phase===12)return yield* finish();
    if(saved!==plan.field4)return;
    const remainder=plan.field38%4;
-   if(remainder===1){const view=shell();if(plan.field90!==view.field2ac||plan.field94!==view.field2b0||plan.field98!==view.field2b4||plan.field9c!==view.field2b8)yield* m(0x58);return;}
+   if(remainder===1){const view=shell();if(plan.field90!==view.field2ac.left||plan.field94!==view.field2b0||plan.field98!==view.field2b4||plan.field9c!==view.field2b8)yield* m(0x58);return;}
    if(remainder===2){plan.field34=5;yield* m(0x50,plan);}else if(remainder===3)yield* m(0x58);
   }
  }

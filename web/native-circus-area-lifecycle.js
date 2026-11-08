@@ -22,7 +22,7 @@ export function createNativeCircusAreaLifecycle(world){
  function call(name,...args){if(typeof world[name]!=='function')throw Error(`Native Circus lifecycle requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native Circus lifecycle requires synchronous ${name}.`);return result;}
  function automatic(area,size){const heap=nativeRuntimeMemoryFor(area),bytes=call('getNativeCircusLifecycleStackBytes',area,size);if(!(bytes instanceof Uint8Array)||bytes.length!==size)throw Error('Native Circus lifecycle requires exact automatic bytes.');const raw=heap.registerStackStorage(bytes);return{heap,raw,views:createNativeHeapRecordViews(heap,raw),release:()=>heap.releaseStackStorage(raw)};}
  function fillOnce(area,mode,explicit){const f=automatic(area,8);try{
-  const shell=call('getShlGlobals'),left=shell.field2ac,right=shell.field2b4,top=shell.field2b0,bottom=shell.field2b8,point=f.views.record(0,8);
+  const shell=call('getShlGlobals'),left=shell.field2ac.left,right=shell.field2b4,top=shell.field2b0,bottom=shell.field2b8,point=f.views.record(0,8);
   point.field0=Math.trunc(((left+right)|0)/2);point.field4=Math.trunc(((top+bottom)|0)/2);
   point.field0=invoke(area,area.field0,0xbc,point);point.field0=(bottom-250)|0;
   if(!(Number(explicit)&255)){

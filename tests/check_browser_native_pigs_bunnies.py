@@ -13,6 +13,7 @@ Options name its stage with the Petz 4 word, and Save pets keeps the litter in
 the mother's file. --breed Pig (default) or Bunny; --pair also tries the
 natural Mate first (a pig with a dog never qualifies: the unit tests pin that).
 """
+from tests.native_manual_save import save_petz
 import argparse
 import json
 import subprocess
@@ -105,7 +106,7 @@ def adopt_one(browser, origin, breed, taken):
         assert len(live) == 1 and live[0]['breed'] == breed and live[0]['spayed'] == 0, live
         assert live[0]['path'].lower().endswith('\\pigz\\pig.pig' if breed == 'Pig' else '\\bunnyz\\bunny.bunny'), live
         genes = [g for g in native(page, GENES) if g['name'] == name]; print(json.dumps({'stage': 'genes', 'genes': genes}), flush=True)
-        page.get_by_role('button', name='Save pets', exact=True).click()
+        save_petz(page)
         poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved \\d+ pets? in this browser\\.$/.test(e.textContent))", timeout=300)
         files = page.evaluate("async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>({name:f.name,bytes:Array.from(f.bytes)}));}finally{store.close();}}")
         mine = next(f for f in files if f['name'] == name + '.pet')
@@ -257,7 +258,7 @@ def run(browser, origin, breed, natural, reuse=False):
         stages = {p['name']: p for p in cheats()['pets']}
         assert all(stages[k['name']]['stage'] == 'Newborn' and [g['stage'] for g in stages[k['name']]['growUp']][:2] == ['Infant', STAGE[breed]] for k in kits), stages
         page.screenshot(path=str(OUT / f'{breed.lower()}-litter.png'))
-        page.get_by_role('button', name='Save pets', exact=True).click()
+        save_petz(page)
         poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved \\d+ pets? in this browser\\.$/.test(e.textContent))", timeout=300)
         durable = nat('(R,C)=>C.durableCheats(R)')
         out['durable'] = {k: {'children': v['children'], 'pregnant': v['pregnant'], 'spayed': v['spayed']} for k, v in durable.items()}

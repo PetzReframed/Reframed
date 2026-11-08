@@ -28,6 +28,10 @@ class LegacySkateboardSource(unittest.TestCase):
  def slot_name(self,pe,root,slot,iat):
   v=pe.get_dword_at_rva(root+slot)-0x10000000;b=pe.get_data(v,6)
   return iat[struct.unpack('<I',b[2:])[0]] if b[:2]==b'\xff\x25' else v
+ def test_move_reads_all_four_numeric_shell_viewport_edges(self):
+  # P4 Move1890 copies the playpen DWORDs before its strict outside test.
+  expected={0x190a:'81c2ac020000',0x1912:'8b2f',0x1914:'3bc5',0x1916:'8b5704',0x191d:'8b5708',0x1924:'8b7f0c',0x192b:'7c08',0x192d:'3bca',0x192f:'0f8ed7000000'}
+  for r,code in expected.items():self.assertEqual(self.pe.get_data(r,len(bytes.fromhex(code))).hex(),code,hex(r))
  def test_original_identity_complete_bodies_and_unwind_maps(self):
   self.assertEqual(hashlib.sha256(self.path.read_bytes()).hexdigest(),SHA);self.assertEqual(self.pe.FILE_HEADER.TimeDateStamp,0x389878ab)
   self.assertEqual(self.pe.get_dword_at_rva(0x6164),0x44000004)

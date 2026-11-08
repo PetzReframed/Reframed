@@ -34,12 +34,14 @@ export async function browserNativePetBackupEntries(list,files){
  }
  return entries;
 }
+export const browserNativePetStorageLockName=name=>'petz-native-pet-storage:'+name;
 export async function openBrowserNativePetStorage({library,name='petz-native.pet-heads.v1'}={}){
  if(!globalThis.indexedDB||typeof name!=='string'||!name)throw Error('Native pet storage requires IndexedDB and a database name.');
+ const locks=globalThis.navigator?.locks,coordinated=typeof locks?.request==='function';
  const owned=!library;library??=await openBrowserFileLibrary({name:name+'.blobs'});let db;
- try{db=await new Promise((resolve,reject)=>{const request=indexedDB.open(name,1);let failed=false;
-  const fail=e=>{failed=true;reject(e);};request.onblocked=()=>fail(Error('Native pet storage is blocked by another tab.'));request.onerror=()=>fail(request.error);
-  request.onupgradeneeded=()=>{if(failed){request.transaction.abort();return;}request.result.createObjectStore(STORE,{keyPath:'ordinal',autoIncrement:true}).createIndex('key','key',{unique:true});};
+ try{db=await new Promise((resolve,reject)=>{const request=indexedDB.open(name,coordinated?2:1);let failed=false;
+  const fail=e=>{failed=true;reject(e);};request.onblocked=()=>fail(Error('Native pet storage is blocked by another tab.'));request.onerror=()=>fail(!coordinated&&request.error?.name==='VersionError'?Error('Native pet storage requires Web Locks after its version-2 upgrade. Close older tabs and use a supported secure browser context.'):request.error);
+  request.onupgradeneeded=event=>{if(failed){request.transaction.abort();return;}if(event.oldVersion===0)request.result.createObjectStore(STORE,{keyPath:'ordinal',autoIncrement:true}).createIndex('key','key',{unique:true});};
   request.onsuccess=()=>{if(failed)request.result.close();else resolve(request.result);};
  });}catch(error){if(owned)library.close();throw error;}
  let closed=false;const active=new Set();
@@ -52,7 +54,7 @@ export async function openBrowserNativePetStorage({library,name='petz-native.pet
  });}
  function close(){if(closed)return;closed=true;for(const tx of active){try{tx.abort();}catch(e){if(e.name!=='InvalidStateError')throw e;}}db.close();if(owned)library.close();}
  db.onversionchange=close;
- async function loadFiles(){const rows=await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done));return Promise.all(rows.map(async row=>{const entry=record(row),file=await library.getFile(entry.id);return{...entry,bytes:new Uint8Array(await file.arrayBuffer())};}));}
+ async function loadFiles({budget=null}={}){if(budget){const rows=await transaction('readonly',(store,done,observe)=>{const out=[];observe(store.openCursor(),function next(cursor){if(!cursor){done(out);return;}budget.count();out.push(cursor.value);cursor.continue();});});const files=[];for(const row of rows){const entry=record(row),file=await library.getFile(entry.id,{budget});files.push({...entry,bytes:new Uint8Array(await file.arrayBuffer())});}return files;}const rows=await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done));return Promise.all(rows.map(async row=>{const entry=record(row),file=await library.getFile(entry.id);return{...entry,bytes:new Uint8Array(await file.arrayBuffer())};}));}
  async function commit({name,bytes,stat,expectedId}){
   if(closed)throw Error('Native pet storage is closed.');
   const key=filename(name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Native pet commit requires its expected prior content ID.');if(!(bytes instanceof Uint8Array))throw Error('Native pet commit requires exact serialized bytes.');
@@ -83,5 +85,18 @@ export async function openBrowserNativePetStorage({library,name='petz-native.pet
    next();
   });
  }
- return{loadFiles,commit,remove,move,restoreFiles,close};
+ let maintenanceError=null;
+ async function collect(){
+  if(!owned||!coordinated)return;
+  try{
+   const rows=await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done)),keep=new Set(rows.map(row=>record(row).id));
+   for(const entry of await library.listFiles())if(!keep.has(entry.id))await library.deleteFile(entry.id);
+   maintenanceError=null;
+  }catch(error){maintenanceError=String(error?.message??error);}
+ }
+ function boundary(mode,action,maintenance=false){return(...args)=>{
+  const run=async()=>{if(closed)throw Error('Native pet storage is closed.');const result=await action(...args);if(maintenance)await collect();return result;};
+  return coordinated?locks.request(browserNativePetStorageLockName(name),{mode},run):run();
+ };}
+ return{loadFiles:boundary('shared',loadFiles),commit:boundary('exclusive',commit,true),remove:boundary('exclusive',remove,true),move:boundary('exclusive',move,true),restoreFiles:boundary('exclusive',restoreFiles,true),close,diagnostics:()=>({version:db.version,coordinated,owned,maintenanceError})};
 }

@@ -145,11 +145,12 @@ client.clientHeight=0;assert.throws(()=>bounds(R),/Positive game client dimensio
                 'graphics':{'ownedBitmaps':0,'ownedBytes':0},
                 'messages':{'windows':0,'timers':0,'queued':0,'faulted':False,'scheduled':False},
                 'display':{'windows':0,'leases':0},'input':{'disposed':True}}
-        clicks=[]
-        page=SimpleNamespace(get_by_role=lambda *a,**kw:SimpleNamespace(click=lambda:clicks.append(kw['name'])),
-                             evaluate=lambda expression:'closed' if expression.endswith('.phase') else closed)
+        clicks=[];state={'phase':'playing','error':None,'application':closed}
+        def click(name):clicks.append(name);state['phase']='closed'
+        page=SimpleNamespace(get_by_role=lambda *a,**kw:SimpleNamespace(click=lambda:click(kw['name'])),
+                             evaluate=lambda expression:state)
         self.assertIs(close(page,None),closed)
-        closed['mixers']=1
+        state['phase']='playing';closed['mixers']=1
         with self.assertRaises(AssertionError):close(page,None)
         self.assertEqual(clicks,['Close game','Close game'])
 

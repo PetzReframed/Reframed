@@ -78,6 +78,44 @@ def wait_for(predicate, timeout=2):
         time.sleep(.01)
 
 
+class CrashReportPreparseIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        # Build asset services before the decoder spy; only request parsing is
+        # under observation, not unrelated server-startup manifest loading.
+        self.handler = handler_for(SimpleNamespace(breeds={}, scenes={}), runtime_config={},
+                                   crash_report_config=CrashReportConfig(enabled=False))
+
+    def parse(self, raw, *, crash=True):
+        import io
+        from email.message import Message
+        from petz.crash_reports import validate_crash_report_json
+        fields = Message()
+        fields['Content-Length'] = str(len(raw))
+        fields['Content-Type'] = 'application/json'
+        request = SimpleNamespace(headers=fields, rfile=io.BytesIO(raw), body_timeout=1,
+                                  connection=SimpleNamespace(settimeout=lambda _: None),
+                                  abort_request=lambda: None)
+        options = {'unique_keys': True, 'before_parse': validate_crash_report_json} if crash else {}
+        return self.handler.json_body(request, 4096, 'Crash report' if crash else 'Frame request', **options)
+
+    def test_crash_structure_is_rejected_before_real_handler_decodes_json(self):
+        from unittest.mock import patch
+        from petz.server import RequestError
+        with patch('petz.server.json.loads') as decoder:
+            for raw in (b'{"report":[{},{},{}]}', b'{"report":{"a":{}}}',
+                        b'{"a":0,"b":0,"c":0,"d":0,"e":0,"f":0}'):
+                with self.subTest(raw=raw), self.assertRaises(RequestError):
+                    self.parse(raw)
+            decoder.assert_not_called()
+
+    def test_valid_crash_and_default_frame_decoder_contracts(self):
+        original = {'code': 'RF-1234ABCD', 'report': 'Unicode חתול [] {} : \\"'}
+        for value in (original, {**original, 'attachments': {'screenshot': 'aA==', 'savedData': 'UEs='}}):
+            self.assertEqual(self.parse(json.dumps(value, ensure_ascii=False).encode()), value)
+        frames = {'frameIds': [0, 1, 2]}
+        self.assertEqual(self.parse(json.dumps(frames).encode(), crash=False), frames)
+
+
 class CrashReportSecurityTests(unittest.TestCase):
     def test_malformed_lengths_and_transfer_encoding_release_admission(self):
         with server_fixture() as (server, config):
@@ -94,8 +132,8 @@ class CrashReportSecurityTests(unittest.TestCase):
             self.assertEqual(len(list(config.directory.glob('*.log'))), 1)
 
     def test_oversized_request_is_rejected_without_reading_body(self):
-        with server_fixture() as (server, _):
-            result = exchange(server, headers(server, length=65537))
+        with server_fixture() as (server, config):
+            result = exchange(server, headers(server, length=config.max_request_bytes + 1))
             self.assertIn(b' 413 ', result.split(b'\r\n')[0])
             self.assertIn(b' 201 ', exchange(server, headers(server) + body()).split(b'\r\n')[0])
 

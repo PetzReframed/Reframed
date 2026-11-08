@@ -115,7 +115,7 @@ export function createNativePetState65(world){
    if(!low(s.flag4b88)){
     // 576958: keep the current rectangle inside the view and above the floor.
     const r=rect(actor),sh=shell();let left=r.left,top=r.top,right=r.right,bottom=r.bottom;
-    if(left<signed(sh.field2ac)){const d=(signed(sh.field2ac)-left)|0;s.field4b8c=0;left=(left+d)|0;right=(right+d)|0;}
+    if(left<signed(sh.field2ac.left)){const d=(signed(sh.field2ac.left)-left)|0;s.field4b8c=0;left=(left+d)|0;right=(right+d)|0;}
     if(right>signed(sh.field2b4)){const d=(signed(sh.field2b4)-right)|0;left=(left+d)|0;right=(right+d)|0;s.field4b8c=0;}
     if(top<floor(framePoint)){const d=(floor(framePoint)-top)|0;s.field4b8c=0;top=(top+d)|0;bottom=(bottom+d)|0;}
     if(bottom>signed(sh.field2b8)){const d=(signed(sh.field2b8)-bottom)|0;top=(top+d)|0;bottom=(bottom+d)|0;s.field4b8c=0;}
@@ -153,8 +153,8 @@ export function createNativePetState65(world){
     translateNativePoint490880(point,s.field4b90,s.field4b8c,()=>fail('490590 table index outside -128..128'));
     child(actor,0x38,{},point.field0,point.field4);
     let bounced=false;sh=shell();
-    if(r.left<signed(sh.field2ac)){
-     point.field0=(point.field0+Math.imul((signed(sh.field2ac)-r.left)|0,2))|0;s.field4b90=Math.imul(s.field4b90<=0?1:-1,s.field4b90);
+    if(r.left<signed(sh.field2ac.left)){
+     point.field0=(point.field0+Math.imul((signed(sh.field2ac.left)-r.left)|0,2))|0;s.field4b90=Math.imul(s.field4b90<=0?1:-1,s.field4b90);
      if(s.field4b8c<=0)stopped=true;bounced=true;
     }else if(r.right>signed(sh.field2b4)){
      point.field0=(point.field0+Math.imul((signed(sh.field2b4)-r.right)|0,2))|0;s.field4b90=Math.imul(s.field4b90>=0?1:-1,s.field4b90);

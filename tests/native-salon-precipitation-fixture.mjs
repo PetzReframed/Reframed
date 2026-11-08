@@ -1,0 +1,9 @@
+export const media=(R,C,G)=>{const{world:w,heap:h}=R.owners,a=w.global66a820;
+ const b=(p,o)=>h.bytes(p,o,1)[0],f=(p,o)=>{const x=h.bytes(p,o,4);return new DataView(x.buffer,x.byteOffset,4).getFloat32(0,true);};
+ return{tick:R.snapshot().tick,clock:G.__roomWallTime,mode:w.getShlGlobals().field4fc,night:b(a.field690,0x14),controller:(()=>{const x=h.bytes(a.field690,0x10,4);return new DataView(x.buffer,x.byteOffset,4).getInt32(0,true);})(),media:a.field6a4,pending:a.field9c4,cloud:a.field9c0,nightBackdrop:!!b(a,0x220),fade:f(a,0x9cc),fadeOut:b(a,0x9c8),fadeIn:b(a,0x9c9),lastTransition:(G.__roomMediaTrace?.rows??[]).filter(r=>r.area===h.token(a)).at(-1)??null,rendererFade:f(w.global668e30,0xb8),weather:[b(a.field9b8,0xc),b(a.field9b8,0xd)],
+ props:[a.fieldc84,a.fieldc88].map(p=>({token:h.token(p),day:!!p.execution.flag3c81,visible:!!p.execution.flag3c60})),
+ backdropTokens:[0x698,0x69c,0x6a0].map(o=>{const x=h.bytes(a,o,4);return new DataView(x.buffer,x.byteOffset,4).getUint32(0,true);})};};
+export function snapshot(R,C,G){const {world:w,heap:h}=R.owners,a=w.global66a820,sh=w.getShlGlobals(),m=media(R,C,G),b=h.bytes(a.field9b8),d=new DataView(b.buffer,b.byteOffset,b.length),screen=[sh.field288,sh.field28c,sh.field290,sh.field294];
+ const fixtures=[a.fieldc84,a.fieldc88,a.fieldc8c].map(p=>{const s=p.execution,f=s.field3c24;return {token:h.token(p),id:s.field3694&65535,rect:[s.field140,s.field144,s.field148,s.field14c],group:String.fromCharCode(...f.field10).split('\0')[0],frame:f.field112};});
+ return {media:m,inventory:{tick:m.tick,fixtures},weather:{weatherEnabled:h.bytes(sh,0x4f8,1)[0],constructionMinute:d.getUint16(0x3e,true),scheduledMinute:d.getInt32(0x20,true),duration:d.getInt32(0x1c,true),screen,draws:G.__salonWeatherDraws??[],observerError:G.__salonWeatherObserverError??null}};
+}

@@ -29,7 +29,7 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
   if(failIfExists&&filesystem.fileExists(path)){filesystem.setLastError(0x50);return 0;}
   const seconds=nativeUnixTime(now());filesystem.mountFile({path,bytes,stat:{ctime:seconds,mtime:seconds}});return 1;
  }
- async function save(iterator,{resolveRetry,resolveMessageBox,resolveDialog,resolvePicture,resolveSaveFile,resolveFileCopy,resolveOpenFile}={}){
+ async function save(iterator,{resolveRetry,resolveMessageBox,resolveDialog,resolvePicture,resolveSaveFile,resolveFileCopy,resolveOpenFile,resolveEditorPlaysceneDelete}={}){
   let step=iterator.next(),writeError=null;
   while(!step.done){const intent=step.value;
    if(intent.kind==='write'){
@@ -50,6 +50,9 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
     const prior=heads.get(pathKey(path));let removed;
     try{removed=await store.remove({path,expectedId:prior?.id??null});}catch(error){step=iterator.next(fileFailure(error));continue;}
     if(!removed){filesystem.setLastError(2);step=iterator.next(0);continue;}heads.delete(pathKey(path));if(!filesystem.removeFile(path))throw Error('Committed native deletion lost its exclusive filesystem ownership.');step=iterator.next(1);
+   }else if(intent.kind==='editor-playscene-delete'){
+    if(typeof resolveEditorPlaysceneDelete!=='function')throw Error('Editor deletion requires its durable storage owner.');
+    step=iterator.next(await resolveEditorPlaysceneDelete(intent));
    }else if(intent.kind==='retry-dialog'){
     if(typeof resolveRetry!=='function')throw Error('Native failed save requires its retry-dialog owner.');
     step=iterator.next(await resolveRetry(intent,writeError));

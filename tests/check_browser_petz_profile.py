@@ -17,6 +17,7 @@ in the Case), chosen through Pick A Pet in the first session, was returned: her 
 profile closed, and the reloads keep her returned.
 The comment is also read from the durable file through a fresh native reader.
 The page runs in its default worker runtime; --runtime main pins the main thread."""
+from tests.native_manual_save import save_petz
 import argparse
 import hashlib
 import json
@@ -160,7 +161,7 @@ def run(browser, origin, runtime):
         out['liveComment'] = native(page, LIVE_COMMENT)
         assert out['liveComment'] == COMMENT.replace('\n', '\r\n'), out['liveComment']
 
-        page.get_by_role('button', name='Save pets', exact=True).click()
+        save_petz(page)
         poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved [12] pets? in this browser\\.$/.test(e.textContent))")
         out['saved'] = native(page, READ_SAVED)
         assert out['saved']['comment'] == COMMENT.replace('\n', '\r\n'), out['saved']

@@ -183,7 +183,7 @@ def run(browser, origin, runtime, out):
         # window's menu bar (non-client, the Win32 arrow) and the page toolbar
         # keep their own cursors.
         for name, box in (('over-menu-bar', page.get_by_role('menubar').first.bounding_box()),
-                          ('over-page-toolbar', page.get_by_role('button', name='Save pets').bounding_box())):
+                          ('over-page-toolbar', page.get_by_role('button', name='Close game', exact=True).bounding_box())):
             px, py = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
             page.mouse.move(px, py, steps=4); page.wait_for_timeout(300)
             step = observe(name, px, py, over_game=False)

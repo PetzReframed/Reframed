@@ -238,3 +238,32 @@ test('Area destruction uses actual active Host and retires nested vectors before
 test('Area native owned-object failure runs exact member unwind while retaining body-only owner',()=>{const f=fixture(),area=createNativeAreaStorage(f.heap,f.world.allocateNativePetConstruction(0xaf4));f.api.construct(area,1);const child=f.world.allocateNativePetConstruction(4),owner={field0:{address:0x123456}};f.heap.bindView(owner,child);area.field21c=owner;const signal=Object.assign(Error('owned'),{nativeCode:9});f.world.destroyNativeAreaOwnedVirtual=()=>{throw signal;};assert.throws(()=>f.api.destroyConstructed(area),e=>e===signal);assert.equal(area.field21c,owner);for(const key of ['field680','field668','field658','field224','field110'])assert.equal(area[key],null);assert.equal(f.live.size,6,'Area, body-only owner and four Oberon vectors remain');assert.equal(f.heap.stackDiagnostics().frames,0);});
 
 test('Area host-contract failure retains native member ownership without fabricated unwind',()=>{const f=fixture(),area=createNativeAreaStorage(f.heap,f.world.allocateNativePetConstruction(0xaf4));f.api.construct(area,1);const child=f.world.allocateNativePetConstruction(4),owner={field0:{address:0x123456}};f.heap.bindView(owner,child);area.field21c=owner;const before=f.live.size;f.world.destroyNativeAreaOwnedVirtual=()=>{throw Error('host');};assert.throws(()=>f.api.destroyConstructed(area),/host/);assert.equal(f.live.size,before);assert.ok(area.field680);assert.ok(area.field110);});
+
+// Original RemArea owns only the registry references; callers own Areas.
+test('scene removal rebuilds interior references, preserves capacity and returns a live owner',()=>{
+ const f=fixture(),api=createNativeAreaRegistration(f.world);f.world.getShlGlobals=()=>f.shell;
+ const areas=['First','Middle','Last'].map(name=>{const a=f.api.construct(f.world.allocateNativePetConstruction(0xaf4),1);a.field32a.set(Uint8Array.from(name+'\0',c=>c.charCodeAt(0)));api.add(f.manager,a);return a;});
+ const old=f.manager.field34,capacity=f.manager.field3c,before=f.live.size;
+ assert.equal(api.remove(f.manager,'Middle'),areas[1]);
+ assert.equal(f.manager.field38,2);assert.equal(f.manager.field3c,capacity);assert.notEqual(f.manager.field34,old);assert.throws(()=>f.heap.bytes(old),/freed/);assert.equal(f.live.size,before);
+ assert.deepEqual(f.manager.sceneReferences.slice(0,2).map(r=>r.fieldc),[areas[0],areas[2]]);
+ assert.equal(areas[1].fieldae8.field4,areas[1].fieldae8);assert.equal(f.heap.bytes(areas[1]).length,0xaf4,'returned Area remains allocated');
+ for(const [i,a] of [[0,areas[0]],[1,areas[2]]]){const r=f.manager.sceneReferences[i];assert.equal(a.fieldae8.field4,r);assert.equal(r.field4.field8,r);assert.equal(r.field8.field4,r);}
+ const backing=f.manager.field34;assert.equal(api.remove(f.manager,'Last'),areas[2]);assert.equal(f.manager.field34,backing);assert.equal(f.manager.field38,1);
+ api.add(f.manager,areas[2]);assert.equal(f.manager.field34,backing);assert.equal(f.manager.sceneReferences[1].fieldc,areas[2]);assert.equal(areas[2].fieldae8.field4,f.manager.sceneReferences[1]);
+ assert.equal(api.remove(f.manager,'Missing'),null);assert.equal(f.manager.field38,2);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+
+test('scene removal translates names and preserves registry on interior allocation failure',()=>{
+ const f=fixture(),api=createNativeAreaRegistration(f.world);f.world.getShlGlobals=()=>({...f.shell,field378:1,field380:['Translated'],field374:['Crib']});
+ const first=f.api.createCrib(),last=f.api.construct(f.world.allocateNativePetConstruction(0xaf4),1);api.add(f.manager,last);
+ const old=f.manager.field34,rows=f.manager.sceneReferences.slice(0,2),error=Object.assign(Error('allocation'),{nativeCode:3});
+ f.world.allocateNativePetConstruction=()=>{throw error;};assert.throws(()=>api.remove(f.manager,'translated'),e=>e===error);
+ assert.equal(f.manager.field34,old);assert.equal(f.manager.field38,2);assert.equal(first.fieldae8.field4,rows[0]);assert.equal(last.fieldae8.field4,rows[1]);
+});
+
+test('original missing-name removal retires the first null hole without deleting another Area',()=>{
+ const f=fixture(),api=createNativeAreaRegistration(f.world);f.world.getShlGlobals=()=>f.shell;
+ const area=f.api.createCrib();api.add(f.manager,null);const old=f.manager.field34;
+ assert.equal(api.remove(f.manager,'Missing'),null);assert.equal(f.manager.field34,old);assert.equal(f.manager.field38,1);assert.equal(f.manager.sceneReferences[0].fieldc,area);
+});

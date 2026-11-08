@@ -1,3 +1,4 @@
+import {createBrowserI18n} from '../web/browser-i18n.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserHostAbout} from '../web/browser-host-about.js';
@@ -27,4 +28,11 @@ test('Close restores focus, Tab stays in the panel, and replacement does not lea
  const overlay=f.container.children.find(n=>n.dataset.hostAbout),close=overlay.querySelectorAll('button').find(n=>n.textContent==='Close');
  f.prior.focus();overlay.fire('keydown',{key:'Tab',shiftKey:true});assert.equal(f.doc.activeElement,close);
  close.fire('click');assert.equal(f.doc.activeElement,f.prior);assert.equal(f.container.children.length,1);api.dispose();
+});
+
+test('About Host caption translates without altering host data or dismissal',()=>{
+ const f=dom(),room=nativeRoomHostInfo('wildWest','original'),before=structuredClone(room);
+ const api=createBrowserHostAbout({container:f.container,info:()=>room,i18n:createBrowserI18n({messages:{'dialog.closeWindow':'Dismiss <host>'}})});api.open();
+ const overlay=f.container.children.find(n=>n.dataset.hostAbout),close=overlay.querySelectorAll('button').find(e=>e.className==='nd-close');
+ assert.equal(close.getAttribute('aria-label'),'Dismiss <host>');close.fire('click');assert.equal(f.doc.activeElement,f.prior);assert.equal(f.container.children.length,1);assert.deepEqual(room,before);api.dispose();
 });

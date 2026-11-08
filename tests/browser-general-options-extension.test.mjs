@@ -1,3 +1,4 @@
+import {createBrowserI18n} from '../web/browser-i18n.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserGeneralOptionsExtension,createBrowserVoiceFeedbackSetting,browserGeneralOptionsLayout,BROWSER_FPS_OVERLAY_CONTROL,BROWSER_VOICE_FEEDBACK_CONTROL,BROWSER_VOICE_FEEDBACK_KEY} from '../web/browser-general-options-extension.js';
@@ -72,12 +73,12 @@ test('the General Options port layout drops the logo and the Sound Effects group
   [0x527,'W',171,122,93,29,0x50000007],[0x528,'D',171,156,93,67,0x50020007],[0x40b,'Enabled',179,133,78,12,0x50010003],[0x4f8,'Radio1',177,166,75,12,0x50020009],[0x4f9,'Radio1',177,179,75,12,0x50020009],[0x4fa,'Radio1',177,193,75,12,0x50020009],[0x4fb,'Radio1',177,206,75,12,0x50020009]];
  const template=Object.freeze({width:268,height:281,style:0x90c808c0,controls:Object.freeze(rows.map(([id,title,x,y,width,height,style])=>Object.freeze({id,title,x,y,width,height,style})))});
  const out=browserGeneralOptionsLayout(template),at=(id,title)=>out.controls.find(c=>c.id===id&&(title===undefined||c.title===title)),shown=c=>Boolean(c.style&0x10000000);
- assert.equal(out.width,360);assert.equal(out.height,285);assert.equal(out.style,template.style);
+ assert.equal(out.width,360);assert.equal(out.height,335);assert.equal(out.style,template.style);
  assert.deepEqual(out.controls.map(c=>[c.id,c.title]),template.controls.map(c=>[c.id,c.title]),'native IDs, labels and order retained');
  assert.deepEqual(out.controls.map(c=>c.style&~0x10000000),template.controls.map(c=>c.style&~0x10000000),'only visibility styles change');
  for(const id of [0x405,0x3f8,0x401,0x403,0x52f,0x3fc,0x3fe,0x3f9])assert.equal(shown(at(id)),false);
  assert.ok(at(0x405).y>=out.height);
- assert.deepEqual([1,2,9].map(id=>at(id).y),[262,262,262],'common footer');
+ assert.deepEqual([1,2,9].map(id=>at(id).y),[312,312,312],'common footer');
  assert.deepEqual([1,2,9].map(id=>at(id).x),[130,206,282]);
  assert.ok(out.controls.filter(shown).every(c=>c.x>=0&&c.x+c.width<=out.width&&c.y+c.height<=out.height));
  assert.equal(at(0xffff,'Help').height,56,'room for feedback');
@@ -121,4 +122,56 @@ test('Pets groups reload preference and neglect protection, with rollback and po
  assert.ok(node.children.some(c=>c.dataset.optionsGroup==='pets'&&c.style.left==='364px'));
  node.finish(2);assert.equal(neglect.enabled,false);assert.equal(offline.enabled,false);assert.equal(pigs.enabled,true);
  const hidden=createBrowserGeneralOptionsExtension({neglectPutAway:neglect,uiConfiguration:{hidden:['menu.options.general_options.neglect_put_away']}})(doc);assert.equal(hidden,null);
+});
+
+test('pet autosave controls preview both fields and Cancel restores one complete preference',async()=>{
+ const {createBrowserPetAutosaveSettings}=await import('../web/browser-pet-autosave-settings.js');
+ const s=createBrowserPetAutosaveSettings(),node=createBrowserGeneralOptionsExtension({petAutosave:s})(doc),box=find(node,'Automatically save active pets'),select=find(node,'Save every');
+ assert.equal(box.checked,true);assert.equal(select.value,'60');assert.deepEqual(select.children.map(o=>[o.value,o.textContent]),[['30','30 seconds'],['60','1 minute'],['120','2 minutes'],['300','5 minutes']]);
+ select.value='120';select.fire('change');box.checked=false;box.fire('change');assert.deepEqual(s.snapshot(),{enabled:false,intervalSeconds:120});assert.equal(select.disabled,true);select.value='300';select.fire('change');assert.equal(s.snapshot().intervalSeconds,120);
+ node.finish(2);assert.deepEqual(s.snapshot(),{enabled:true,intervalSeconds:60});node.finish(0,null,{commandId:1});assert.equal(s.snapshot().intervalSeconds,60);
+ const ok=createBrowserGeneralOptionsExtension({petAutosave:s})(doc);find(ok,'Save every').value='300';find(ok,'Save every').fire('change');ok.finish(0,null,{commandId:1});assert.equal(s.snapshot().intervalSeconds,300);
+ const failure=createBrowserGeneralOptionsExtension({petAutosave:s})(doc);find(failure,'Automatically save active pets').checked=false;find(failure,'Automatically save active pets').fire('change');failure.finish(0,Error('closed'),{commandId:1});assert.deepEqual(s.snapshot(),{enabled:true,intervalSeconds:300});
+});
+test('autosave policy and subscription preserve stable native control identity',async()=>{
+ const {createBrowserPetAutosaveSettings}=await import('../web/browser-pet-autosave-settings.js');const s=createBrowserPetAutosaveSettings(),keys=['menu.options.general_options.pet_autosave','menu.options.general_options.pet_autosave_interval'];assert.equal(createBrowserGeneralOptionsExtension({petAutosave:s,uiConfiguration:{hidden:keys}})(doc),null);
+ const node=createBrowserGeneralOptionsExtension({petAutosave:s,uiConfiguration:{disabled:keys}})(doc),box=find(node,'Automatically save active pets'),select=find(node,'Save every');assert.ok(box.disabled&&select.disabled);box.checked=false;box.fire('change');select.value='30';select.fire('change');assert.deepEqual(s.snapshot(),{enabled:true,intervalSeconds:60});s.update({enabled:false,intervalSeconds:120});assert.equal(box.checked,false);assert.equal(select.value,'120');node.finish(0,null,{commandId:1});s.update({enabled:true});assert.equal(box.checked,false,'subscription removed on close');
+});
+
+test('General translated Display labels retain rate values, numeric writes, rollback and stable group',()=>{
+ const calls=[],frameRate={fps:20,set(v){calls.push(v);this.fps=v;}},rateOverlay={enabled:false,set(v){this.enabled=v;}};
+ const i18n=createBrowserI18n({messages:{'general.display.title':'<Display>','general.presentationFps':'Draw rate','general.originalRate':'Original speed','general.fpsOverlay':'Show counters'}});
+ const node=createBrowserGeneralOptionsExtension({frameRate,rateOverlay,i18n})(doc,{units:{x:n=>n*2,y:n=>n*3}}),fps=find(node,'Draw rate'),overlay=find(node,'Show counters');
+ assert.ok(fps&&overlay);assert.deepEqual(fps.children.map(o=>[o.value,o.textContent]),[['20','Original speed'],['40','40'],['60','60']]);
+ const group=node.children.find(c=>c.getAttribute('role')==='group');assert.equal(group.dataset.optionsGroup,'display');assert.equal(group.getAttribute('aria-label'),'<Display>');assert.equal(group.style.left,'364px');assert.equal(group.children[1].textContent,'<Display>');assert.equal(group.children[1].children.length,0);
+ fps.value='60';fps.fire('change');overlay.checked=true;overlay.fire('change');assert.equal(frameRate.fps,60);assert.equal(rateOverlay.enabled,true);node.finish(2);assert.deepEqual(calls,[60,20]);assert.equal(rateOverlay.enabled,false);
+});
+
+test('General translated checkboxes retain separate settings, subscriptions and OK/Cancel semantics',()=>{
+ const controls=[['rateOverlay','general.fpsOverlay'],['voiceFeedback','general.voiceFeedback'],['weatherFast','general.fastWeather'],['pigsBunnies','general.adoptablePigsBunnies'],['neglectPutAway','general.neglectPutAway'],['neglectOffline','general.neglectOffline']];
+ const calls=[],services={},messages={'general.pets.title':'Animals'};
+ for(const [key,id]of controls){const listeners=new Set();messages[id]='Label '+key;services[key]={enabled:false,set(value){this.enabled=value;calls.push([key,value]);for(const f of listeners)f();},subscribe(f){listeners.add(f);return()=>listeners.delete(f);}};}
+ const i18n=createBrowserI18n({messages}),node=createBrowserGeneralOptionsExtension({...services,i18n})(doc);
+ assert.equal(node.children.find(c=>c.getAttribute('aria-label')==='Animals').dataset.optionsGroup,'pets');
+ for(const [key]of controls){const box=find(node,'Label '+key);assert.ok(box);box.checked=true;box.fire('change');assert.deepEqual(calls.at(-1),[key,true]);}
+ services.neglectOffline.set(false);assert.equal(find(node,'Label neglectOffline').checked,false);assert.equal(services.neglectPutAway.enabled,true,'two neglect settings remain independent');
+ node.finish(2);assert.ok(Object.values(services).every(s=>!s.enabled));const prior=calls.length;node.finish(2);assert.equal(calls.length,prior);
+ services.rateOverlay.set(true);assert.equal(find(node,'Label rateOverlay').checked,true,'unsubscribed controls retain last visible value');
+ const kept=createBrowserGeneralOptionsExtension({...services,i18n})(doc);const box=find(kept,'Label neglectOffline');box.checked=true;box.fire('change');kept.finish(0,null,{commandId:1});assert.equal(services.neglectOffline.enabled,true);
+});
+
+test('General translated labels cannot bypass hidden and disabled stable policy keys',()=>{
+ const i18n=createBrowserI18n({messages:{'general.presentationFps':'Rate','general.neglectPutAway':'Protect stored pets','general.neglectOffline':'Protect closed game'}}),writes=[];
+ const frameRate={fps:20,set(v){writes.push(v);this.fps=v;}},neglectPutAway={enabled:false,set(){throw Error('disabled');}},neglectOffline={enabled:false,set(){throw Error('hidden');}};
+ const node=createBrowserGeneralOptionsExtension({i18n,frameRate,neglectPutAway,neglectOffline,uiConfiguration:{hidden:['command.61040','menu.options.general_options.neglect_offline'],disabled:['command.61060','menu.options.general_options.neglect_put_away']}})(doc);
+ const rate=find(node,'Rate');assert.ok(rate);assert.deepEqual(rate.children.map(o=>[o.value,o.disabled]),[['20',false],['60',true]]);rate.value='60';rate.fire('change');assert.equal(rate.value,'20');assert.deepEqual(writes,[]);
+ const box=find(node,'Protect stored pets');assert.ok(box.disabled);box.checked=true;box.fire('change');assert.equal(box.checked,false);assert.equal(find(node,'Protect closed game'),undefined);node.finish(0,null,{commandId:1});
+});
+
+test('General translated existing group titles preserve English dataset identities and fallback',async()=>{
+ const {createBrowserPetAutosaveSettings}=await import('../web/browser-pet-autosave-settings.js');
+ const i18n=createBrowserI18n({messages:{'general.language.title':'Locale choices','general.autosave.title':'Scheduled saving','general.display.title':'Screen'}}),language={locale:'en',set(){}};
+ const node=createBrowserGeneralOptionsExtension({i18n,language,petAutosave:createBrowserPetAutosaveSettings(),frameRate:{fps:20,set(){}}})(doc);
+ const groups=node.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,c.getAttribute('aria-label')]);assert.deepEqual(groups,[['display','Screen'],['language','Locale choices'],['pet autosave','Scheduled saving']]);
+ assert.ok(find(node,'Presentation FPS'));assert.ok(find(node,'Language'));assert.ok(find(node,'Automatically save active pets'));node.finish(0,null,{commandId:1});
 });

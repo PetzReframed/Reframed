@@ -40,6 +40,22 @@ class NativeGeneralOptionsTests(unittest.TestCase):
     def text(self, address):
         return self.read(address, address + 64).split(b"\0")[0]
 
+    def test_initialized_label_string_resources(self):
+        expected = {0x20ab: 'Weather Effects', 0x20ac: 'Day-Night Effects',
+                    0x20ad: 'Always Night', 0x20ae: 'Off',
+                    0x20af: 'Compressed Time', 0x20b0: 'Real Time'}
+        for resource, text in expected.items():
+            block = self.pe.get('6', str((resource >> 4) + 1))
+            at = 0
+            for index in range(16):
+                count = struct.unpack_from('<H', block, at)[0]
+                at += 2
+                actual = block[at:at + count * 2].decode('utf-16-le')
+                at += count * 2
+                if index == (resource & 15):
+                    with self.subTest(resource=hex(resource)):
+                        self.assertEqual(actual, text)
+
     def test_bodies_tables_and_imports(self):
         for start, end, digest in (
             (0x40A890, 0x40A90C, "3fb9c1a71447b7c4a3cb667111f527832362961f0b7d5340a3fb06e79b72790b"),

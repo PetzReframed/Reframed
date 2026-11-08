@@ -45,3 +45,34 @@ test('a failed durable commit is reported once, rejects settled and stops later 
  await assert.rejects(persistence.settled(),/Injected quota failure/);assert.deepEqual(failures,[quota]);assert.equal(s.commits.length,0);
  assert.deepEqual([...fs.hostServices.constructNativePetSaveFileInput(z('C:\\Petz\\Resource\\Area\\B.env'),0xa1,0x1a4,1).copyOriginal()],[2]);
 });
+
+const stored=(name,id='a'.repeat(64),bytes=Uint8Array.of(0,0,0,5))=>({name,key:name.toLowerCase(),id,path:BROWSER_PLAYSCENE_DIRECTORY+'\\'+name,bytes,stat:{ctime:1,mtime:2}});
+const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return{promise,resolve,reject};};
+test('delete waits for the queued native save and uses its newly committed head before removing mounted bytes',async()=>{
+ let persistence;const fs=filesystem(file=>persistence.closed(file)),gate=deferred(),events=[],old=stored('A.env');
+ const s={loadFiles:async()=>[old],commit:async write=>{events.push(['save',write.expectedId]);await gate.promise;return{...old,...write,id:'b'.repeat(64)};},remove:async arg=>{events.push(['delete',arg]);assert.equal(fs.fileExists(old.path),true);}};
+ persistence=await createBrowserNativePlayscenePersistence({store:s,filesystem:fs});
+ save(fs,old.path,Uint8Array.of(9));const deleting=persistence.remove('a.env');await Promise.resolve();assert.deepEqual(events,[['save',old.id]]);assert.equal(fs.fileExists(old.path),true);
+ gate.resolve();await deleting;await persistence.settled();assert.deepEqual(events,[['save',old.id],['delete',{name:'A.env',expectedId:'b'.repeat(64)}]]);assert.equal(fs.fileExists(old.path),false);
+ await assert.rejects(persistence.remove('A.env'),/owned browser-saved/);
+});
+test('durable deletion failure retains mounted bytes and the same head for an explicit retry; other files stay intact',async()=>{
+ const a=stored('A.env'),b=stored('B.env','b'.repeat(64),Uint8Array.of(7)),fs=filesystem(),failure=Error('durable delete aborted'),seen=[],errors=[];let reject=true;
+ const s={loadFiles:async()=>[a,b],remove:async arg=>{seen.push(arg);if(reject)throw failure;}};
+ const persistence=await createBrowserNativePlayscenePersistence({store:s,filesystem:fs,onFailure:e=>errors.push(e)});
+ await assert.rejects(persistence.remove(a.name),e=>e===failure);assert.deepEqual(fs.fileBytes(a.path),a.bytes);assert.deepEqual(fs.fileBytes(b.path),b.bytes);assert.deepEqual(errors,[],'recoverable Delete does not invoke fatal background-save callback');
+ assert.equal(persistence.owns('a.env'),true);reject=false;await persistence.remove(a.name);assert.equal(persistence.owns(a.name),false);assert.deepEqual(seen,[{name:a.name,expectedId:a.id},{name:a.name,expectedId:a.id}]);assert.equal(fs.fileExists(a.path),false);assert.deepEqual(fs.fileBytes(b.path),b.bytes);assert.deepEqual(fs.fileBytes(SHIPPED),Uint8Array.of(77,90));
+});
+test('shipped-name collision, unowned mounted custom file and unsafe filenames never reach durable deletion',async()=>{
+ const fs=filesystem(),foreign=stored('Foreign.env');fs.mountFile(foreign);let calls=0;
+ const persistence=await createBrowserNativePlayscenePersistence({store:{loadFiles:async()=>[stored('Kitchen.env')],remove:async()=>{calls++;}},filesystem:fs});
+ for(const name of['Kitchen.env','Foreign.env','Absent.env'])assert.equal(persistence.owns(name),false);
+ assert.equal(persistence.owns('../A.env'),false);
+ for(const name of['Kitchen.env','Foreign.env','Absent.env'])await assert.rejects(persistence.remove(name),/owned browser-saved/);
+ await assert.rejects(persistence.remove('../Kitchen.env'),/filename/);assert.equal(calls,0);assert.deepEqual(fs.fileBytes(SHIPPED),Uint8Array.of(77,90));assert.deepEqual(fs.fileBytes(foreign.path),foreign.bytes);
+});
+test('failed queued save prevents deletion and retains the mounted file',async()=>{
+ let persistence;const fs=filesystem(file=>persistence.closed(file)),a=stored('A.env'),failure=Error('save failed');let removes=0;
+ persistence=await createBrowserNativePlayscenePersistence({store:{loadFiles:async()=>[a],commit:async()=>{throw failure;},remove:async()=>{removes++;}},filesystem:fs});
+ save(fs,a.path,Uint8Array.of(9));await assert.rejects(persistence.remove(a.name),e=>e===failure);assert.equal(removes,0);assert.deepEqual(fs.fileBytes(a.path),Uint8Array.of(9));
+});

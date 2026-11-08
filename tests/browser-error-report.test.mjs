@@ -22,9 +22,9 @@ test('diagnostic failures are isolated and last scene/tick survives current snap
  const r=createBrowserErrorReport(broken,{snapshot,now:new Date(NaN)});for(const text of ['Tick: 42','Scene: Kitchen','heap.heapAllocations: 3','presentation.frames: 7'])assert.ok(r.text.includes(text));assert.ok(!r.text.includes('ignored'));assert.match(r.code,/^RF-/);
  const counters={heapBytes:9,get heapAllocations(){throw Error('counter failed');}};assert.deepEqual(sampleBrowserErrorContext({snapshot:()=>({heap:counters})}).heap,{heapBytes:9});
 });
-function uploadFixture(fetch,configuration={enabled:true,maxBytes:65536}){
+function uploadFixture(fetch,configuration={enabled:true,maxBytes:65536},options={}){
  const button={hidden:false,disabled:false,addEventListener(type,fn){this[type]=fn;}},status={},timers=new Map();let next=0;
- const report=createBrowserErrorReport(reason()),api=bindBrowserErrorReportUpload({button,status,t:(key,value)=>key+(value?.id?':'+value.id:''),configuration,getReport:()=>report,fetch,setTimeout:fn=>{timers.set(++next,fn);return next;},clearTimeout:id=>timers.delete(id)});return{button,status,timers,report,api};
+ const report=createBrowserErrorReport(reason()),api=bindBrowserErrorReportUpload({button,status,t:(key,value)=>key+(value?.id?':'+value.id:''),configuration,getReport:()=>report,fetch,setTimeout:fn=>{timers.set(++next,fn);return next;},clearTimeout:id=>timers.delete(id),...options});return{button,status,timers,report,api};
 }
 test('Send is manual, single flight, sends exact contract, and success prevents another upload',async()=>{
  let finish,calls=0,request;const f=uploadFixture((url,options)=>{calls++;request={url,options};return new Promise(resolve=>finish=resolve);});
@@ -53,4 +53,45 @@ test('lone UTF-16 surrogates become valid UTF-8 text without losing complete ast
 
 test('presentation FPS does not imply interpolation; only explicit configuration is reported',()=>{
  const r=createBrowserErrorReport(reason(),{fps:60,frameInterpolation:'off'});assert.ok(r.text.includes('Presentation FPS: 60'));assert.ok(r.text.includes('Configured interpolation: off'));assert.ok(!r.text.includes('Interpolation: true'));assert.ok(!createBrowserErrorReport(reason(),{fps:60}).text.includes('interpolation'));
+});
+
+test('chosen attachments prepare only on Send, retain exact payload, and share the single-flight boundary',async()=>{
+ let release,preparations=0,calls=0,body;const pendingStates=[];
+ const config={enabled:true,maxBytes:65536,maxRequestBytes:100000,screenshotEnabled:true,savedDataEnabled:true,maxScreenshotBytes:3,maxSavedDataBytes:2};
+ const f=uploadFixture(async(_url,options)=>{calls++;body=JSON.parse(options.body);return{status:201,json:async()=>({id:'with-files'})};},config,{getAttachments:()=>{preparations++;return new Promise(resolve=>release=resolve);},onPending:value=>pendingStates.push(value)});
+ assert.equal(preparations,0);const uploading=f.button.click();await Promise.resolve();await f.button.click();assert.equal(preparations,1);assert.equal(calls,0);assert.equal(f.button.disabled,true);
+ release({screenshot:'AQID',savedData:'BAU='});await uploading;
+ assert.deepEqual(body,{code:f.report.code,report:f.report.text,attachments:{screenshot:'AQID',savedData:'BAU='}});assert.equal(calls,1);assert.deepEqual(pendingStates,[true,false]);assert.equal(f.button.disabled,true);
+});
+
+test('unchecked selections send the original report-only envelope without attachment placeholders',async()=>{
+ let body;const f=uploadFixture(async(_url,options)=>{body=JSON.parse(options.body);return{status:201,json:async()=>({id:'plain'})};},{enabled:true,maxBytes:65536},{getAttachments:async()=>({})});
+ await f.button.click();assert.deepEqual(body,{code:f.report.code,report:f.report.text});
+});
+
+test('disabled, oversized and malformed selected attachments never reach the server',async()=>{
+ for(const [config,attachments]of [
+  [{screenshotEnabled:false},{screenshot:'AQID'}],
+  [{screenshotEnabled:true,maxScreenshotBytes:2},{screenshot:'AQID'}],
+  [{savedDataEnabled:true},{savedData:'data:application/zip;base64,AQID'}],
+  [{savedDataEnabled:true},{savedData:'A==='}],
+  [{savedDataEnabled:true},{other:'AQID'}],
+ ]){
+  let calls=0;const f=uploadFixture(()=>{calls++;},{enabled:true,maxBytes:65536,maxRequestBytes:100000,...config},{getAttachments:async()=>attachments});
+  await f.button.click();assert.equal(calls,0);assert.equal(f.status.textContent,'error.attachmentFailed');assert.equal(f.button.disabled,false);assert.equal(f.timers.size,0);
+ }
+ let calls=0;const f=uploadFixture(()=>{calls++;},{enabled:true,maxBytes:65536,maxRequestBytes:20},{getAttachments:async()=>({})});await f.button.click();assert.equal(calls,0);assert.equal(f.status.textContent,'error.sendRejected');
+});
+
+test('attachment preparation failure leaves the report copyable and permits explicit report-only retry',async()=>{
+ let chosen=true,calls=0,body;const f=uploadFixture(async(_url,options)=>{calls++;body=JSON.parse(options.body);return{status:201,json:async()=>({id:'retry-plain'})};},{enabled:true,maxBytes:65536},{getAttachments:async()=>{if(chosen)throw Error('Saved data exceeds the attachment limit.');return{};}});
+ await f.button.click();assert.equal(calls,0);assert.equal(f.status.textContent,'error.attachmentFailed');assert.ok(f.report.text.startsWith('Petz5Reframed error report'));assert.equal(f.button.disabled,false);
+ chosen=false;await f.button.click();assert.equal(calls,1);assert.ok(!Object.hasOwn(body,'attachments'));
+});
+
+test('preparation timeout aborts and a late attachment result cannot upload after report-only retry',async()=>{
+ let release,signal,chosen=true,calls=0;const states=[];
+ const f=uploadFixture(async()=>{calls++;return{status:201,json:async()=>({id:'plain-after-timeout'})};},{enabled:true,maxBytes:65536,screenshotEnabled:true},{getAttachments:({signal:s})=>{signal=s;return chosen?new Promise(resolve=>release=resolve):{};},onPending:value=>states.push(value)});
+ const first=f.button.click();await Promise.resolve();[...f.timers.values()][0]();await first;assert.equal(signal.aborted,true);assert.equal(calls,0);assert.equal(f.status.textContent,'error.sendTimeout');
+ chosen=false;await f.button.click();assert.equal(calls,1);release({screenshot:'AQID'});await new Promise(resolve=>setImmediate(resolve));assert.equal(calls,1);assert.equal(f.status.textContent,'error.sent:plain-after-timeout');assert.deepEqual(states,[true,false,true,false]);
 });

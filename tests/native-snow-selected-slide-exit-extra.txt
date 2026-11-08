@@ -1,0 +1,56 @@
+
+test('exit instrumentation matches exact original native calls, state bytes and released references for all exit predicates',async()=>{
+ const {createProbe}=await import(OBSERVER_URI),original=await import(ORIGINAL_URI);
+ for(const mode of ['none','update','case','floor','script','all','floor-mutates-threshold','fault']){
+  const outcomes=[];
+  for(const instrumented of [false,true]){
+   const f=fixture(),log=[],head=f.ref(null),oldResolve=f.w.resolveReferenceLinkHead,fault={nativeCode:731};
+   f.target.field130={field4:0};f.w.global66ab54=f.target;
+   f.w.resolveReferenceLinkHead=(a,o)=>a===f.target&&o===0x130?head:oldResolve(a,o);
+   f.s.field3d04=88;f.target.execution.field3c64=88;f.s.field3068=0;
+   f.w.nextRandom=()=>assert.fail('state must not draw RNG');
+   f.w.isNativeSnowRunAndSlideCued=(a,n)=>{log.push(['cue',n]);return 0;};
+   f.w.invokeNativeSnowRunAndSlideVirtual=(a,t,slot,...args)=>{
+    log.push(['virtual',slot,a===f.pet?'pet':'case']);
+    if(slot===0x4a0){args[0].field0=['script','all'].includes(mode)?1:0;return mode==='update'?1:0;}
+    if(slot===0x350)return ['case','all'].includes(mode)?1:0;
+    if(slot===0x28){const r={};for(const [key,value]of Object.entries({field0:0,field4:0,field8:20,fieldc:20}))Object.defineProperty(r,key,{get(){log.push(['rect-read',a===f.pet?'pet':'case',key]);return value;}});return r;}
+    if(slot===0x34){args[0].field0=10;args[0].field4=100;return args[0];}
+    return 0;
+   };
+   f.w.invokeNativeSnowRunAndSlideAreaVirtual=()=>{log.push(['floor']);if(mode==='floor-mutates-threshold')f.s.field3e04=101;return ['floor','all','fault'].includes(mode)?95:0;};
+   f.w.invokeNativeSnowRunAndSlideManagerVirtual=(a,m,t,slot,...args)=>{assert.equal(head.field4,head,'Case reference unlinked before manager');assert.equal(head.field8,head);log.push(['manager',slot,...args]);if(mode==='fault')throw fault;};
+   const p=instrumented?globalThis.__snowSlideProbe=createProbe(f.w,f.pet,f.target):null;
+   let thrown=null;
+   try{(instrumented?f.api:original.createNativeSnowSceneRunAndSlide(f.w)).executeState(f.descriptors.state,f.pet,0,0);}catch(e){assert.equal(e,fault);thrown=e.nativeCode;}finally{delete globalThis.__snowSlideProbe;}
+   outcomes.push({log,thrown,bytes:Array.from(f.h.bytes(f.pet,0x4b88,16)),stack:f.h.stackDiagnostics(),linked:head.field4!==head||head.field8!==head});
+   if(p){assert.equal(p.error,null);const reasons=p.rows.filter(r=>r.kind==='state-exit');const expected=mode==='all'?['case','floor','script']:mode==='floor-mutates-threshold'||mode==='fault'?['floor']:['case','floor','script'].includes(mode)?[mode]:[];assert.deepEqual(reasons.map(r=>r.input.reason),expected);
+    assert.equal(p.rows[0].kind,'state');assert.equal(p.rows[0].completed,mode!=='fault');assert.ok(reasons.every(r=>r.parent===p.rows[0].id&&r.completed===(mode!=='fault')));
+    if(mode==='floor-mutates-threshold'){const row=p.rows.find(r=>r.kind==='exit-test'&&r.input.reason==='floor-test');assert.deepEqual(row.input.details,{y:100,floor:0,delta:100,threshold:101});}
+   }
+  }
+  assert.deepEqual(outcomes[1],outcomes[0],mode);assert.deepEqual(outcomes[0].stack,{frames:0,bytes:0});assert.equal(outcomes[0].linked,false);
+ }
+});
+
+test('exit delegation preserves suspended original manager and abandonment never marks parent complete',async()=>{
+ const {createProbe}=await import(OBSERVER_URI);
+ for(const finish of ['return','throw','resume']){
+  const f=fixture(),p=globalThis.__snowSlideProbe=createProbe(f.w,f.pet,f.target),fault={nativeCode:741};let calls=0,finallyCalls=0;
+  f.w.invokeNativeSnowRunAndSlideAreaVirtual=()=>99;
+  f.w.invokeNativeSnowRunAndSlideManagerVirtual=function*(){calls++;try{yield 'native-manager';}finally{finallyCalls++;}};
+  try{const it=f.api.executeStateTask(f.descriptors.state,f.pet,0,0);assert.deepEqual(it.next(),{value:'native-manager',done:false});assert.equal(calls,1);const reason=p.rows.find(r=>r.kind==='state-exit');assert.equal(reason.completed,false);
+   if(finish==='return')it.return();else if(finish==='throw')assert.throws(()=>it.throw(fault),e=>e===fault);else assert.equal(it.next().done,true);
+   assert.equal(finallyCalls,1);assert.equal(reason.completed,finish==='resume');assert.equal(p.rows[0].completed,finish==='resume');assert.equal(p.error,null);assert.deepEqual(p.depth,[]);
+  }finally{delete globalThis.__snowSlideProbe;}
+ }
+});
+
+test('active exit transform preserves original phase8 draw and effect order with same RNG count',async()=>{
+ const original=await import(ORIGINAL_URI),{createProbe}=await import(OBSERVER_URI),results=[];
+ for(const instrumented of [false,true]){const f=fixture(),seen=[];f.w.nextRandom=()=>{seen.push('random');return 0;};f.w.getEmptySprite=()=>{seen.push('empty');return f.empty;};f.w.invokeNativeSnowRunAndSlideManagerVirtual=(a,m,t,slot)=>{seen.push(slot);if(slot===12)return{field14:f.target};};f.w.invokeNativeSnowRunAndSlideVirtual=(a,t,slot)=>{seen.push(slot);};
+  if(instrumented)globalThis.__snowSlideProbe=createProbe(f.w,f.pet,f.target);
+  try{(instrumented?f.api:original.createNativeSnowSceneRunAndSlide(f.w)).executePlan(f.descriptors.plan,f.pet,{field4:55,field34:1,field38:8,field50:7});results.push({seen,stack:f.h.stackDiagnostics()});}finally{delete globalThis.__snowSlideProbe;}
+ }
+ assert.deepEqual(results[0],results[1]);assert.deepEqual(results[0].seen,['random',12,'empty',0x8a8,0x54]);
+});

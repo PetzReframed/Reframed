@@ -10,6 +10,8 @@ import {createNativeMenuStrings} from '../web/native-menu-strings.js';
 import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';
 import {createNativePetSaveInput} from '../web/native-pet-save-input.js';
 import {NATIVE_RUNTIME_AREA_SIGNATURE} from '../web/native-runtime-area-file-filter.js';
+import {createNativeAreaRegistration} from '../web/native-area-registration.js';
+import {nativeOberonSceneReferences} from '../web/native-oberon-construction.js';
 import {createNativeEditorObjects} from '../web/native-editor-objects.js';
 
 // Real constructed Editor Area (verified Editor.env identity and tables), real
@@ -88,3 +90,17 @@ test('the saved file lists each interaction sound once after the area sounds (10
  const out=f.api.outputStream();f.api.stream(f.area,out,0);assert.deepEqual(listed,['Bell.wav','Moo.wav','Gong.wav']);
  const bytes=Array.from(h.bytes(out.storage).subarray(0,out.length)),need=[...rows[0],...rows[1]];out.release();
  const at=bytes.findIndex((_,i)=>need.every((x,j)=>bytes[i+j]===x));assert.ok(at>0);assert.deepEqual(bytes.slice(at-4,at),[2,0,0,0]);}); //the +d34 count, then both rows
+
+test('Save Now replaces a registered custom scene, retires its deleting head and keeps other scenes',()=>{
+ const f=fixture(),registration=createNativeAreaRegistration(f.world),manager=f.world.global66a810;
+ Object.assign(manager,{field34:null,field38:0,field3c:0});delete f.world.findNativeArea4ced30;
+ const name=ansi('Saved Garden');createNativeMenuStrings(f.world).assignText(f.slot(0xdbc),name);
+ const previous=createNativeEditorAreaConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x102c),module);
+ f.heap.bytes(previous,0x32a,260).set(name);previous.fielddd4=22;
+ registration.add(manager,previous);registration.add(manager,f.area);
+ const borrowed={fieldc:null,field0:manager.field34?nativeOberonSceneReferences(manager.field34)[0].field0:null};borrowed.field4=borrowed;borrowed.field8=borrowed;registration.assign(borrowed,previous);
+ let deleted=0,loaded=0;
+ f.world.destroyNativeEditorArea1000b610=target=>{assert.equal(target,previous);deleted++;assert.equal(manager.field38,1);assert.equal(nativeOberonSceneReferences(manager.field34)[0].fieldc,f.area);};
+ f.world.loadNativeEditorCustomScene1000bdc0=()=>{loaded++;assert.equal(deleted,1);assert.equal(borrowed.fieldc,null);assert.throws(()=>f.heap.bytes(previous),/freed/);};
+ assert.equal(drive(f.api.saveTask(f.area),[1]).result,1);assert.equal(deleted,1);assert.equal(loaded,1);assert.equal(f.heap.bytes(f.area).length,0x102c);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});

@@ -91,3 +91,10 @@ test('touch menu eligibility excludes authored pet, area and paint rows and foll
   const row=look.row(source);panel.appendChild(row);look.layout(panel);assert.equal(panel.dataset.nativePlainMenu,'false');row.remove();look.layout(panel);assert.equal(panel.dataset.nativePlainMenu,'true');
  }
 });
+
+test('paint-only menus receive their own mobile target while preserving original rows and mixed menu geometry',()=>{
+ const {doc,container}=dom(),look=createBrowserNativePopupLook({doc}),panel=look.panel('track',container,0,0);container.appendChild(panel);
+ for(let i=0;i<14;i++)panel.appendChild(look.row({id:100+i,text:`Colour ${i+1}`,type:0x100,state:0,paintColor:i}));
+ look.layout(panel);assert.equal(panel.dataset.nativePaintMenu,'true');assert.equal(panel.dataset.nativePlainMenu,'false');assert.ok(panel.children.every(row=>row.style.height==='18px'),'desktop/native measurement stays authored');
+ const pet=look.row({id:3000,text:'Pet',type:0,state:0});panel.appendChild(pet);look.layout(panel);assert.equal(panel.dataset.nativePaintMenu,'false');assert.equal(panel.dataset.nativePlainMenu,'false');pet.remove();look.layout(panel);assert.equal(panel.dataset.nativePaintMenu,'true');
+});

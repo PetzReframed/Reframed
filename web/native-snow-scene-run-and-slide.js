@@ -42,7 +42,7 @@ export function createNativeSnowSceneRunAndSlide(world){
   if(slot===0x4e8)return createNativePetActionViewport(world).adjust(a);
   if(slot===0x600)return createNativePetAreaExit(world).invoke(a,a,t,slot,...args);
   if(slot===0x6c)return createNativeActorRemoval(world).invoke(a,t,slot,...args);
-  if(slot===0x8b8)return createNativePetActionMapping(world).invoke(a,t,slot,...args);
+  if(slot===0x8b8||slot===0x8bc)return createNativePetActionMapping(world).invoke(a,t,slot,...args);
   if(slot===0x8c0||slot===0x8c4)return createNativePetStateLedgeEntry(world).invoke(a,t,slot,...args);
   if([0x84,0x690,0x6e0,0x8a8,0x3a0].includes(slot))return createNativePetGoalDispatch(world).ownerVirtualTask(a,t,slot,...args);
   return child(a,t,slot,...args);
@@ -63,7 +63,8 @@ export function createNativeSnowSceneRunAndSlide(world){
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(data)data.field0=0x5b6888;if(active)links.destroy(active,0);h.releaseStackStorage(raw);}throw e;}
  }
  function executeGoal(d,_owner,token){check(d,'goal');const state=token.field34|0;if(state!==0){if(state>2&&state<=4)token.field34=5;return;}token.flag138=1;token.field44=token.field14.execution.field3c60;token.field68=460;links.assign(token.field40?.field8??token.field48,token.field14);}
- function* invokePlanActionTask(d,slot,a,action,flag,target,other){check(d,'plan');if(slot!==12&&slot!==16)throw Error('Native RunAndSlide unknown plan action.');a.execution.flag4b88=flag;yield* task(a,a.execution.field0,0x84,0,5);a.execution.field4b30=0;links.assign(a.execution.field4b10,target);links.assign(a.execution.field4b20,other);v(a,slot===12?0x8c4:0x8c0,action);yield* resolveNativeTaskResultTask(world.newNativeSnowRunAndSlideState===undefined?createNativePetState(a,world).newStateTask(target.execution.field3c64):call('newNativeSnowRunAndSlideState',a,target.execution.field3c64));}
+ // Original Snow passes generic460 to a species-direct helper; map only that slide action.
+ function* invokePlanActionTask(d,slot,a,action,flag,target,other){check(d,'plan');if(slot!==12&&slot!==16)throw Error('Native RunAndSlide unknown plan action.');a.execution.flag4b88=flag;yield* task(a,a.execution.field0,0x84,0,5);a.execution.field4b30=0;links.assign(a.execution.field4b10,target);links.assign(a.execution.field4b20,other);v(a,slot===12?0x8c4:0x8c0,action===460?v(a,0x8bc,action):action);yield* resolveNativeTaskResultTask(world.newNativeSnowRunAndSlideState===undefined?createNativePetState(a,world).newStateTask(target.execution.field3c64):call('newNativeSnowRunAndSlideState',a,target.execution.field3c64));}
  function* executePlanTask(d,owner,plan){check(d,'plan');const{h,raw,views}=automatic(owner,16);try{const a=pet(owner),state=plan.field34,id=plan.field4;if(state===0){const initial=plan.field30;plan.field34=1;plan.field50=0;if(initial===1){yield* manager(a,0x68,plan,12);h.releaseStackStorage(raw);return;}}
    const phase=plan.field38|0;
    if(phase===0){yield* task(a,a.execution.field0,0x3a0,-1,666);const returned=v(a,0x318,views.record(8,8),a),point=views.record(0,8);point.field0=returned.field0;point.field4=returned.field4;let angle=v(a,0x374,a)|0;if(angle<0)angle=(-angle)|0;if(angle<=96||((point.field4-floor(point))|0)>=a.execution.field3e04){yield* manager(a,0x68,plan,4);h.releaseStackStorage(raw);return;}

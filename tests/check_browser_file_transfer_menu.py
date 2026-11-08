@@ -34,7 +34,7 @@ def run(browser, origin, runtime, out, with_editor=False):
   page,errors,poll,_=start(context,origin,runtime)
   print(runtime,'source-started',flush=True)
   assert page.get_by_text('Development build.',exact=False).count()==0
-  assert page.get_by_role('button',name='Back up',exact=True).count()==0
+  assert page.get_by_role('button',name='Back Up',exact=True).count()==0
   assert page.get_by_role('button',name='Restore',exact=True).count()==0
   # Existing storage boundary proof also covers playscenes, duplicate names,
   # rejected archives, exact bytes and signed file times.

@@ -4,6 +4,7 @@ Public unlock enables Paint Can acquisition; no native actor, trait, position,
 RNG, timer or color writes. Test-only source instrumentation records the reached
 original Sponge UsedA/foley branch without replacing it. Fixed input bounds, no rerolls.
 """
+from tests.native_manual_save import save_petz
 import argparse, hashlib, json, sys, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -202,7 +203,7 @@ def run(browser,origin,runtime,out,pet_name='Pouncer'):
   checkpoint=page.evaluate("localStorage.getItem('petz-native.application.v1:world-checkpoint.v1')")
   (out/'before-checkpoint.json').write_text(checkpoint,encoding='utf-8')
   modules=saved_modules(checkpoint);assert modules==['Toyz/Wood Cat Brush.toy'],modules
-  page.get_by_role('button',name='Save pets',exact=True).click()
+  save_petz(page)
   poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>e.textContent==='Saved 1 pet in this browser.')",timeout=120)
   saved=state();assert saved['restore']==precontact
   save('saved',state=saved,inventory=room,savedModules=modules)

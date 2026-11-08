@@ -205,7 +205,7 @@ export function createNativeSpecialBreedBehavior(world){
  // behind (+0x80), inside the Shell's +2ac rectangle.
  function rootingPoint(a,point){
   const s=a.execution,start=owner(a,0x318,{},a),x0=start.field0,y0=start.field4;point.field0=x0;point.field4=y0;
-  const heading=owner(a,0x374,a),bounds=()=>{const sh=shell();return[sh.field2ac,sh.field2b0,sh.field2b4,sh.field2b8];},inside=()=>{const [l,t,r,b]=bounds();return point.field0>=l&&point.field0<r&&point.field4>=t&&point.field4<b;};
+  const heading=owner(a,0x374,a),bounds=()=>{const sh=shell();return[sh.field2ac.left,sh.field2b0,sh.field2b4,sh.field2b8];},inside=()=>{const [l,t,r,b]=bounds();return point.field0>=l&&point.field0<r&&point.field4>=t&&point.field4<b;};
   translate(point,normalizePetzAngle((rand2(-15,15)+heading)|0),s.field3e04);
   if(!inside()){point.field0=x0;point.field4=y0;translate(point,normalizePetzAngle((rand2(-15,15)+heading+0x80)|0),s.field3e04);}
   return inside()?1:0;

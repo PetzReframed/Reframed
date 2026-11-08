@@ -4,6 +4,7 @@ The input is the unchanged native family exported by the ordinary birth check.
 Only its public import filename and the platform calendar differ. No live pet
 field, goal, randomness or native decision is supplied by this test.
 """
+from tests.native_manual_save import save_petz
 import hashlib
 import json
 import time
@@ -69,7 +70,7 @@ def run_duplicate(browser,origin,runtime,clock,metadata):
   def start():
    page.get_by_role('button',name='Run',exact=True).click();poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=30;}",timeout=240)
   def save_stop():
-   page.get_by_role('button',name='Save pets',exact=True).click();poll("()=>[...document.querySelectorAll('[role=status]')].some(n=>/^Saved [0-9]+ pets? in this browser\\.$/.test(n.textContent))")
+   save_petz(page);poll("()=>[...document.querySelectorAll('[role=status]')].some(n=>/^Saved [0-9]+ pets? in this browser\\.$/.test(n.textContent))")
    page.evaluate('()=>entryModule.applicationSession.stop()');poll('()=>entryModule.applicationSession.snapshot().application.loop.running===false')
   def reload():
    page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');}");start()

@@ -2,6 +2,7 @@
 Fresh original copies only; eye fixture is disclosed, not natural heterochromia emergence.
 One requested runtime per invocation; no browser retries.
 """
+from tests.native_manual_save import save_petz
 import argparse,hashlib,json,threading,time,traceback
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -49,9 +50,9 @@ def run(browser,origin,runtime,out):
         def apply(p,name):p.get_by_role('button',name=name,exact=True).click();settled()
         def capacity(value):assert len(slots()['slots'])==value,slots()
         def save_pets():
-            button=s.page.get_by_role('button',name='Save pets',exact=True)
-            button.evaluate("e=>{window.__saveCycle={disabled:false,enabled:false};window.__saveObserver?.disconnect();window.__saveObserver=new MutationObserver(rows=>{for(const r of rows)if(r.oldValue===null)window.__saveCycle.disabled=true;if(window.__saveCycle.disabled&&!e.disabled)window.__saveCycle.enabled=true;});window.__saveObserver.observe(e,{attributes:true,attributeFilter:['disabled'],attributeOldValue:true});}")
-            button.click();s.poll("()=>window.__saveCycle?.disabled&&window.__saveCycle?.enabled",timeout=120)
+            # Observe the new status mutation: the File command row closes on click.
+            s.page.evaluate("()=>{window.__manualSaveReported=false;window.__saveObserver?.disconnect();const status=document.querySelector('main > p[aria-live=polite]');window.__saveObserver=new MutationObserver(()=>{if(!status.hidden)window.__manualSaveReported=true;});window.__saveObserver.observe(status,{childList:true,subtree:true});}")
+            save_petz(s.page);s.poll("()=>window.__manualSaveReported",timeout=120)
             s.page.evaluate("()=>window.__saveObserver.disconnect()")
             s.page.get_by_role('status').filter(has_text='saved').first.wait_for(timeout=120000);s.check()
         def close():

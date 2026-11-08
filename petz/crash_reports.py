@@ -3,6 +3,14 @@ from collections import deque
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import base64
+import binascii
+import io
+import shutil
+import struct
+import tempfile
+import zipfile
+import zlib
 import hashlib
 import os
 from pathlib import Path
@@ -17,7 +25,9 @@ ROOT = ENV_PATH.parent
 KEYS = ('PETZ_CRASH_REPORTS_ENABLED', 'PETZ_CRASH_REPORTS_DIR',
         'PETZ_CRASH_REPORT_MAX_BYTES', 'PETZ_CRASH_REPORT_MAX_FILES',
         'PETZ_CRASH_REPORT_MAX_TOTAL_BYTES', 'PETZ_CRASH_REPORTS_PER_IP_10_MIN',
-        'PETZ_CRASH_REPORTS_PER_MINUTE')
+        'PETZ_CRASH_REPORTS_PER_MINUTE', 'PETZ_CRASH_SCREENSHOT_ENABLED',
+        'PETZ_CRASH_SCREENSHOT_MAX_BYTES', 'PETZ_CRASH_SAVED_DATA_ENABLED',
+        'PETZ_CRASH_SAVED_DATA_MAX_BYTES')
 
 
 @dataclass(frozen=True)
@@ -29,6 +39,17 @@ class CrashReportConfig:
     max_total_bytes: int = 16777216
     per_ip: int = 3
     per_minute: int = 20
+    screenshot_enabled: bool = True
+    saved_data_enabled: bool = True
+    max_screenshot_bytes: int = 2097152
+    max_saved_data_bytes: int = 8388608
+
+    @property
+    def max_request_bytes(self):
+        # UTF-8 report limit is separate from JSON escaping/base64 transport.
+        return (6 * self.max_bytes + 1024
+                + (4 * ((self.max_screenshot_bytes + 2) // 3) if self.screenshot_enabled else 0)
+                + (4 * ((self.max_saved_data_bytes + 2) // 3) if self.saved_data_enabled else 0))
 
 
 def load_crash_report_config(path=ENV_PATH, environ=None):
@@ -41,6 +62,11 @@ def load_crash_report_config(path=ENV_PATH, environ=None):
         if not re.fullmatch(r'[0-9]{1,10}', value) or not low <= int(value) <= high:
             raise ValueError(f'{key} must be an integer from {low} to {high}')
         return int(value)
+    def boolean(key):
+        value = values.get(key, 'true').lower()
+        if value not in ('true', 'false'):
+            raise ValueError(f'{key} must be true or false')
+        return value == 'true'
     directory = Path(values.get('PETZ_CRASH_REPORTS_DIR', 'local/crash-reports'))
     if not directory.is_absolute():
         directory = ROOT / directory
@@ -49,13 +75,151 @@ def load_crash_report_config(path=ENV_PATH, environ=None):
         integer('PETZ_CRASH_REPORT_MAX_FILES', 256, 1, 10000),
         integer('PETZ_CRASH_REPORT_MAX_TOTAL_BYTES', 16777216, 8192, 1073741824),
         integer('PETZ_CRASH_REPORTS_PER_IP_10_MIN', 3, 1, 20),
-        integer('PETZ_CRASH_REPORTS_PER_MINUTE', 20, 1, 120))
+        integer('PETZ_CRASH_REPORTS_PER_MINUTE', 20, 1, 120),
+        boolean('PETZ_CRASH_SCREENSHOT_ENABLED'), boolean('PETZ_CRASH_SAVED_DATA_ENABLED'),
+        integer('PETZ_CRASH_SCREENSHOT_MAX_BYTES', 2097152, 1024, 8388608),
+        integer('PETZ_CRASH_SAVED_DATA_MAX_BYTES', 8388608, 1024, 33554432))
 
 
 class ReportRejected(Exception):
     def __init__(self, status, message):
         self.status = status
         super().__init__(message)
+
+
+def validate_crash_report_json(data: bytes) -> None:
+    """Bound containers before decoding the UTF-8 browser upload envelope.
+
+    The report-only envelope has one object; attachments add one object and
+    at most two fields (five fields total). JSON syntax, escaped/duplicate keys
+    and decoded value validation remain the decoder/store's responsibility.
+    This scan does not allocate strings or containers proportional to fields.
+    """
+    start = 3 if data.startswith(b'\xef\xbb\xbf') else 0
+    while start < len(data) and data[start] in b' \t\r\n':
+        start += 1
+    if start == len(data) or data[start] != 123:  # UTF-8 object, not UTF-16/32.
+        raise ValueError('Crash report requires a UTF-8 JSON object')
+    quoted = escaped = False
+    openings = depth = fields = 0
+    for index in range(start, len(data)):
+        char = data[index]
+        if quoted:
+            if escaped:
+                escaped = False
+            elif char == 92:
+                escaped = True
+            elif char == 34:
+                quoted = False
+            continue
+        if char == 34:
+            quoted = True
+        elif char == 123:
+            openings += 1
+            depth += 1
+            if openings > 2 or depth > 2:
+                raise ValueError('Crash report JSON object budget exceeded')
+        elif char == 125:
+            depth -= 1
+            if depth < 0:
+                raise ValueError('Invalid crash report JSON object nesting')
+        elif char in (91, 93):
+            raise ValueError('Crash report JSON arrays are not supported')
+        elif char == 58:
+            fields += 1
+            if fields > 5:
+                raise ValueError('Crash report JSON field budget exceeded')
+        elif char < 32 and char not in (9, 10, 13):
+            raise ValueError('Crash report requires UTF-8 JSON')
+
+
+def _png(data):
+    if not data.startswith(b'\x89PNG\r\n\x1a\n'):
+        raise ValueError('PNG signature')
+    offset, chunks, image = 8, 0, False
+    while offset + 12 <= len(data):
+        length, kind = struct.unpack_from('>I4s', data, offset)
+        end = offset + 12 + length
+        if end > len(data) or chunks >= 4096:
+            raise ValueError('PNG chunk bounds')
+        body = data[offset + 8:end - 4]
+        if zlib.crc32(kind + body) & 0xffffffff != struct.unpack_from('>I', data, end - 4)[0]:
+            raise ValueError('PNG checksum')
+        if chunks == 0:
+            if kind != b'IHDR' or length != 13:
+                raise ValueError('PNG header')
+            width, height, depth, color, compression, filtering, interlace = struct.unpack('>IIBBBBB', body)
+            depths = {0: (1, 2, 4, 8, 16), 2: (8, 16), 3: (1, 2, 4, 8), 4: (8, 16), 6: (8, 16)}
+            if (not 0 < width <= 8192 or not 0 < height <= 8192 or width * height > 16777216
+                    or depth not in depths.get(color, ()) or compression or filtering or interlace not in (0, 1)):
+                raise ValueError('PNG dimensions or format')
+        elif kind == b'IHDR':
+            raise ValueError('Duplicate PNG header')
+        if kind == b'IDAT':
+            image = True
+        if kind == b'IEND':
+            if length or not image or end != len(data):
+                raise ValueError('PNG end')
+            return
+        chunks += 1
+        offset = end
+    raise ValueError('Incomplete PNG')
+
+
+def _zip(data):
+    # Inspect only bounded directory/header metadata. Never decompress or extract.
+    end = data.rfind(b'PK\x05\x06', max(0, len(data) - 65557))
+    if end < 0 or end + 22 > len(data) or not data.startswith((b'PK\x03\x04', b'PK\x05\x06')):
+        raise ValueError('ZIP signature')
+    disk, directory_disk, count_disk, count, size, offset, comment = struct.unpack_from('<4H2IH', data, end + 4)
+    if (disk or directory_disk or count != count_disk or count > 2048
+            or size > 2097152 or offset + size != end or end + 22 + comment != len(data)):
+        raise ValueError('ZIP directory bounds')
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        rows = archive.infolist()
+        if len(rows) != count or sum(row.file_size for row in rows) > 67108864:
+            raise ValueError('ZIP expanded budget')
+        names = set()
+        for row in rows:
+            parts = row.filename.replace('\\', '/').split('/')
+            if (row.filename in names or not row.filename or row.filename.startswith(('/', '\\'))
+                    or '..' in parts or ':' in row.filename or '\x00' in row.orig_filename
+                    or row.flag_bits & 1 or row.extract_version > 20 or row.compress_type not in (0, 8)
+                    or row.file_size > 67108864 or row.header_offset < 0 or row.header_offset + 30 > offset):
+                raise ValueError('ZIP entry')
+            names.add(row.filename)
+            if data[row.header_offset:row.header_offset + 4] != b'PK\x03\x04':
+                raise ValueError('ZIP local header')
+            name_length, extra_length = struct.unpack_from('<HH', data, row.header_offset + 26)
+            if row.header_offset + 30 + name_length + extra_length + row.compress_size > offset:
+                raise ValueError('ZIP entry bounds')
+
+
+def _attachments(payload, config):
+    if not isinstance(payload, dict) or set(payload) - {'screenshot', 'savedData'}:
+        raise ReportRejected(400, 'Invalid crash report attachments')
+    result = {}
+    for key, enabled, limit, suffix, validate in (
+            ('screenshot', config.screenshot_enabled, config.max_screenshot_bytes, '.png', _png),
+            ('savedData', config.saved_data_enabled, config.max_saved_data_bytes, '.zip', _zip)):
+        if key not in payload:
+            continue
+        if not enabled:
+            raise ReportRejected(400, 'This crash report attachment is disabled')
+        value = payload[key]
+        if not isinstance(value, str):
+            raise ReportRejected(400, 'Invalid crash report attachment encoding')
+        if len(value) > 4 * ((limit + 2) // 3):
+            raise ReportRejected(413, 'Crash report attachment is too large')
+        try:
+            decoded = base64.b64decode(value, validate=True)
+            if len(decoded) > limit:
+                raise ReportRejected(413, 'Crash report attachment is too large')
+            validate(decoded)
+        except (ValueError, binascii.Error, struct.error, zipfile.BadZipFile, NotImplementedError) as error:
+            raise ReportRejected(400, 'Invalid crash report attachment') from error
+        result[suffix] = decoded
+    return result
 
 
 def report_build_id(web_root):
@@ -151,25 +315,48 @@ class CrashReportStore:
                 finally:
                     fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
 
-    def _capacity(self, length):
+    def _capacity(self, length, files=1):
         count = total = 0
         with os.scandir(self.directory) as entries:
             for entry in entries:
                 if entry.name == '.reports.lock':
                     continue
-                if not entry.is_file(follow_symlinks=False):
+                if entry.is_file(follow_symlinks=False):
+                    count += 1
+                    total += entry.stat(follow_symlinks=False).st_size
+                elif entry.is_dir(follow_symlinks=False) and re.fullmatch(
+                        r'(?:\.pending-)?\d{8}T\d{6}\.\d{6}Z-RF-[0-9A-F]{8}-[0-9a-f]{24}(?:-[a-z0-9_]+)?', entry.name):
+                    # Include interrupted staging leftovers, never follow links.
+                    with os.scandir(entry.path) as children:
+                        for child in children:
+                            if not child.is_file(follow_symlinks=False):
+                                raise ReportRejected(503, 'Crash report storage is unavailable')
+                            count += 1
+                            total += child.stat(follow_symlinks=False).st_size
+                else:
                     raise ReportRejected(503, 'Crash report storage is unavailable')
-                count += 1
-                total += entry.stat(follow_symlinks=False).st_size
-                if count >= self.config.max_files or total + length > self.config.max_total_bytes:
-                    raise ReportRejected(507, 'Crash report storage is full')
-        if length > self.config.max_total_bytes:
+        if count + files > self.config.max_files or total + length > self.config.max_total_bytes:
             raise ReportRejected(507, 'Crash report storage is full')
+
+    @staticmethod
+    def _write(destination, contents):
+        fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        stream = None
+        try:
+            stream = os.fdopen(fd, 'wb')
+            with stream:
+                stream.write(contents)
+        except BaseException:
+            if stream is None:
+                os.close(fd)
+            destination.unlink(missing_ok=True)
+            raise
 
     def save(self, payload):
         if not self.config.enabled:
             raise ReportRejected(404, 'Crash reporting is disabled')
-        if (not isinstance(payload, dict) or set(payload) != {'code', 'report'}
+        if (not isinstance(payload, dict) or not {'code', 'report'} <= set(payload)
+                or set(payload) - {'code', 'report', 'attachments'}
                 or not isinstance(payload['code'], str) or not re.fullmatch(r'RF-[0-9A-F]{8}', payload['code'])
                 or not isinstance(payload['report'], str)):
             raise ReportRejected(400, 'Expected a generated game error report')
@@ -183,7 +370,11 @@ class CrashReportStore:
             raise ReportRejected(400, 'Invalid game error report text') from error
         if len(encoded) > self.config.max_bytes:
             raise ReportRejected(413, 'Crash report is too large')
-        digest = hashlib.sha256(encoded).digest()
+        attachments = _attachments(payload.get('attachments', {}), self.config)
+        identity = hashlib.sha256(encoded)
+        for suffix, data in sorted(attachments.items()):
+            identity.update(suffix.encode() + struct.pack('<Q', len(data)) + data)
+        digest = identity.digest()
         now = self.clock()
         with self._lock:
             self._duplicates = {key: value for key, value in self._duplicates.items() if value[0] > now - 600}
@@ -193,20 +384,25 @@ class CrashReportStore:
             receipt = f"{stamp}-{payload['code']}-{secrets.token_hex(12)}"
             contents = encoded + f'\n\nServer receipt: {receipt}\nServer build: {self.build_id}\n'.encode()
             with self._directory_lock():
-                self._capacity(len(contents))
-                destination = self.directory / (receipt + '.log')
-                # No user filename, overwrite, traversal or public download route.
-                fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-                stream = None
-                try:
-                    stream = os.fdopen(fd, 'wb')
-                    with stream:
-                        stream.write(contents)
-                except BaseException:
-                    if stream is None:
-                        os.close(fd)
-                    destination.unlink(missing_ok=True)
-                    raise
+                self._capacity(len(contents) + sum(map(len, attachments.values())), 1 + len(attachments))
+                if not attachments:
+                    self._write(self.directory / (receipt + '.log'), contents)
+                else:
+                    destination = self.directory / receipt
+                    if destination.exists() or destination.is_symlink():
+                        raise FileExistsError(destination)
+                    staging = Path(tempfile.mkdtemp(prefix='.pending-' + receipt + '-', dir=self.directory))
+                    try:
+                        for suffix, data in {'.log': contents, **attachments}.items():
+                            self._write(staging / (receipt + suffix), data)
+                        # Publish the complete bundle in one same-filesystem rename.
+                        staging.rename(destination)
+                    except BaseException:
+                        try:
+                            shutil.rmtree(staging)
+                        except OSError:
+                            pass  # Leftover staging bytes still count against quota.
+                        raise
             if len(self._duplicates) < 1200:
                 self._duplicates[digest] = (now, receipt)
             return receipt

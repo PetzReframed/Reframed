@@ -70,6 +70,22 @@ class TumbleweedEvidence(unittest.TestCase):
         self.assertEqual(sum(line.startswith(('jge 0x10001807','jle 0x10001807')) for line in code),4)
 
 
+    def test_viewport_left_is_numeric_shell_dword_with_strict_edge_rejection(self):
+        self.assertEqual(self.pe.get_data(0x1743, 6).hex(), '81c5ac020000')  # add ebp, 0x2ac
+        self.assertEqual(self.pe.get_data(0x1749, 3).hex(), 'ff5228')  # call dword ptr [edx + 0x28]
+        self.assertEqual(self.pe.get_data(0x174c, 2).hex(), '8b08')  # mov ecx, dword ptr [eax]
+        self.assertEqual(self.pe.get_data(0x174e, 3).hex(), '8b5508')  # mov edx, dword ptr [ebp + 8]
+        self.assertEqual(self.pe.get_data(0x1751, 2).hex(), '3bca')  # cmp ecx, edx
+        self.assertEqual(self.pe.get_data(0x1753, 6).hex(), '0f8dae000000')  # jge 0x10001807
+        self.assertEqual(self.pe.get_data(0x1759, 3).hex(), '8b5004')  # mov edx, dword ptr [eax + 4]
+        self.assertEqual(self.pe.get_data(0x175c, 3).hex(), '8b4d0c')  # mov ecx, dword ptr [ebp + 0xc]
+        self.assertEqual(self.pe.get_data(0x175f, 2).hex(), '3bd1')  # cmp edx, ecx
+        self.assertEqual(self.pe.get_data(0x1761, 6).hex(), '0f8da0000000')  # jge 0x10001807
+        self.assertEqual(self.pe.get_data(0x1767, 3).hex(), '8b4808')  # mov ecx, dword ptr [eax + 8]
+        self.assertEqual(self.pe.get_data(0x176a, 3).hex(), '8b5500')  # mov edx, dword ptr [ebp]
+        self.assertEqual(self.pe.get_data(0x176d, 2).hex(), '3bca')  # cmp ecx, edx
+        self.assertEqual(self.pe.get_data(0x176f, 6).hex(), '0f8e92000000')  # jle 0x10001807
+
     def test_native_film_constructor_unwind_and_destructor_map(self):
         self.assertEqual(struct.unpack('<2I',self.pe.get_data(0x3b38,8)),(0xffffffff,0x10002220))
         self.assertEqual(self.asm(0x2220,14),['mov eax, dword ptr [ebp - 0x210]','push eax','call 0x100019f0','pop ecx','ret '])

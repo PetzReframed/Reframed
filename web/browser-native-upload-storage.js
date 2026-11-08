@@ -60,7 +60,7 @@ export async function openBrowserNativeUploadStorage({name=BROWSER_UPLOAD_DATABA
  });}
  function close(){if(closed)return;closed=true;for(const tx of active){try{tx.abort();}catch(e){if(e.name!=='InvalidStateError')throw e;}}db.close();}
  db.onversionchange=close;
- async function loadFiles(){return Promise.all((await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done))).map(verified));}
+ async function loadFiles({budget=null}={}){if(budget){const records=await transaction('readonly',(store,done,observe)=>{const out=[];observe(store.openCursor(),function next(cursor){if(!cursor){done(out);return;}budget.count();budget.reserve(cursor.value.bytes?.byteLength);out.push(cursor.value);cursor.continue();});});const files=[];for(const row of records)files.push(await verified(row));return files;}return Promise.all((await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done))).map(verified));}
  async function commit({folder,name,bytes,stat,expectedId}){
   if(closed)throw Error('Upload storage is closed.');
   const key=keyOf(folder,name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Upload commit requires its expected prior content ID.');contents(folder,bytes);

@@ -111,7 +111,7 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
 
  const set=(actor,index,amount)=>{const trait=nativePetzInfoTraits(actor.execution.field4b64.field9b0.field0)[index];traits.traitVirtual(trait,trait.field0,0x10,amount);};
  const whole=(value,min,max,label)=>{if(!Number.isInteger(value)||value<min||value>max)throw Error(`${label} must be a whole number from ${min} to ${max}.`);return value;};
- const keep=' Use Save pets to keep the change.';
+ const keep=' Use File > Save Petz to keep the change.';
  // The checks of 57f1b0 (and the courtship gates of 52a630 that make a pair
  // eligible) as explicit refusals, so a cheat cannot write state the original
  // never reaches.
@@ -275,7 +275,7 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
    if(!row.growUp.length)throw Error(`${row.name} is already an adult.`);
    const target=row.growUp.find(t=>t.value===value);if(!target)throw Error(`Choose a later age stage for ${row.name}.`);
    if(row.age<value)set(actor,8,value);
-   const later=`The game makes it independent when ${row.mother??'its mother'}'s family next comes out: use Save pets, reload the page and take ${row.mother??'its mother'} out of the Case if she is not already out; the Growing Up message then appears.`;
+   const later=`The game makes it independent when ${row.mother??'its mother'}'s family next comes out: use File > Save Petz, reload the page and take ${row.mother??'its mother'} out of the Case if she is not already out; the Growing Up message then appears.`;
    if(row.dependent&&value>=12){const plan=roundTrip(selected,all);if(!plan)return `${row.name} is now old enough to be independent (growth ${value}). ${later}`;
     // Natural growth ages a litter together; the cheat restores the family once all of it is of age.
     const young=[0,1,2,3].map(i=>plan.mother.info['field'+(0x5bc10+i*16).toString(16)]).filter(c=>!nil(c)&&nativePetzInfoTraits(c.field9b0.field0)[8].field4<12).map(c=>text(c.field5bbb4.field8));

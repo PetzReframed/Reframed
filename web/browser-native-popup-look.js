@@ -77,8 +77,8 @@ const touchMenuDocuments=new WeakSet();
 function installTouchMenuStyle(doc){
  if(touchMenuDocuments.has(doc)||!doc.defaultView?.CSSStyleSheet)return;
  const sheet=new doc.defaultView.CSSStyleSheet();sheet.replaceSync(`@media(max-width:1055px){
- [data-native-plain-menu="true"]{width:max-content!important;box-sizing:border-box!important;touch-action:pan-y pinch-zoom}
- [data-native-plain-menu="true"]>button{width:100%!important;min-width:max-content;height:44px!important;font:16px Tahoma,"Microsoft Sans Serif",sans-serif!important;line-height:22px!important;padding:11px 22px 11px 22px!important;white-space:pre!important}
+ [data-native-plain-menu="true"],[data-native-paint-menu="true"]{width:max-content!important;box-sizing:border-box!important;touch-action:pan-y pinch-zoom}
+ [data-native-plain-menu="true"]>button,[data-native-paint-menu="true"]>button{width:100%!important;min-width:max-content;height:44px!important;font:16px Tahoma,"Microsoft Sans Serif",sans-serif!important;line-height:22px!important;padding:11px 22px 11px 22px!important;white-space:pre!important}
  [data-native-plain-menu="true"] [data-menu-check]{top:calc(50% - 3.5px)!important}
  [data-native-plain-menu="true"] [data-menu-arrow]{left:auto!important;right:7px!important;top:calc(50% - 3.5px)!important}
  }`);doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];touchMenuDocuments.add(doc);
@@ -139,6 +139,7 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=
     const r={el,kind:kindOf(bound.source),source:bound.source,text:bound.text,parts:{}};
     el.addEventListener('pointerenter',()=>{if(!state.hold)select(element,state.rows.indexOf(r),true);});el.addEventListener('focus',()=>{if(state.keyboard)select(element,state.rows.indexOf(r));});return r;});
   }
+  element.dataset.nativePaintMenu=String(state.rows.some(r=>r.kind==='paint')&&state.rows.every(r=>r.kind==='paint'||r.kind==='separator'));
   element.dataset.nativePlainMenu=String(state.rows.some(r=>r.kind==='text')&&state.rows.every(r=>r.kind==='text'||r.kind==='separator'));
   measure(element,state);
   const sizes=state.rows.map((r,i)=>size(state,r,i)),width=Math.max(0,...sizes.map(s=>s.width));state.width=width;

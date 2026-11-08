@@ -43,7 +43,9 @@ export function encodeFileBackup(manifest, files) {
 
 // The same bounded container with named members ({path: bytes}) and a named
 // manifest; the player backup (browser-player-backup.js) uses it.
-export function encodeBackupArchive(manifestName, manifest, members) {
+export function encodeBackupArchive(manifestName, manifest, members, {maxBytes=null}={}) {
+  const archiveLimit=maxBytes===null?FILE_BACKUP_LIMITS.archiveBytes:Math.min(FILE_BACKUP_LIMITS.archiveBytes,maxBytes);
+  if(!Number.isSafeInteger(archiveLimit)||archiveLimit<=0)invalid("archive size limit.");
   const metadata = encoder.encode(JSON.stringify(manifest));
   if (metadata.length > FILE_BACKUP_LIMITS.manifestBytes) invalid("manifest size limit exceeded.");
   const paths = Object.keys(members);
@@ -58,9 +60,9 @@ export function encodeBackupArchive(manifestName, manifest, members) {
   // STORE avoids costly recompression of original packages. Fixed ZIP metadata
   // makes repeated exports of the same snapshot byte-for-byte deterministic.
   const overhead = Object.keys(entries).reduce((sum, path) => sum + 76 + encoder.encode(path).length * 2, 22);
-  if (total + metadata.length + overhead > FILE_BACKUP_LIMITS.archiveBytes) invalid("archive size limit exceeded.");
+  if (total + metadata.length + overhead > archiveLimit) invalid("archive size limit exceeded.");
   const bytes = zipSync(entries, { level: 0, mtime: new Date(1980, 0, 1) });
-  if (bytes.length > FILE_BACKUP_LIMITS.archiveBytes) invalid("archive size limit exceeded.");
+  if (bytes.length > archiveLimit) invalid("archive size limit exceeded.");
   return bytes;
 }
 

@@ -1,0 +1,54 @@
+import {createNativeGoalInsertion} from '../web/native-goal-insertion.js';
+import {createNativePettingCleanup} from '../web/native-petting-cleanup.js';
+import {createNativeGoalManagerRequest} from '../web/native-goal-manager-request.js';
+import {createNativePetManagers} from '../web/native-pet-managers.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../web/native-reference-link.js';
+import {createProbe} from './native-snow-selected-slide-observer.mjs';
+import {filterTracked,produced,appendProbe,dispatchProbe,currentEpisode,destroyEventProbe} from './native-snow-selected-slide-tracking.mjs';
+test('first controlled event dispatch composes original request/winner and retains episode through actual pause copy/delete',()=>{
+ for(const [draw,queued] of [[0,false],[7,false],[0,true],[0,"tail"]]){
+  const f=fixture([3,5]),owner=f.owner,post=f.target,cursor={head:{},field130:{field4:0}};post.execution={};cursor.head.field4=cursor.head;cursor.head.field8=cursor.head;
+  Object.assign(owner.execution,{field3ce4:0,field3b7c:constructNativeSpriteReference({}),field3ef8:constructNativeSpriteReference({}),field3ef4:null,field3b8c:9});
+  f.world.nextUnixTime=()=>123;f.world.getShlGlobals=()=>({field368:60});f.world.global66a338=cursor;
+  const manager=f.heap.hostServices.allocateNativePetConstruction(0x174),managers=createNativePetManagers(owner,f.world);managers.constructGoalManager(manager);managers.initGoalManager(manager);owner.execution.field3d50=manager;if(queued){for(let i=0;i<(queued==="tail"?9:1);i++){manager.field14[i].field4=36+i;manager.field14[i].field38=98;}}
+  f.descriptors[0].field20=83;f.descriptors[1].field20=37;
+  const order=[];f.world.getNativeGoalManagerRequestStackBytes=n=>new Uint8Array(n);f.world.getNativeGoalManagerSelectionStackBytes=n=>new Uint8Array(n);
+  f.world.invokeNativeGoalRequestOwnerVirtual=()=>null;f.world.checkNativeGoalRequestRelationship5300d0=(_p,r)=>{order.push(r.fieldc===post?'known-post':'known-cursor');return true;};
+  f.world.nextRandom=()=>{order.push('rng');return draw*4;};
+  const links=createNativeReferenceLink(f.world);
+  f.world.invokeNativeGoalCandidateDescriptorVirtual=(d,t,slot,a,mode,event,out,first,second,x,y,z)=>{
+   const forward=()=>{order.push('filter'+d.field20);out.field0=25;x.field0=101;y.field0=102;z.field0=103;links.assign(second,null);return d.weight;};
+   return d.field20===83?filterTracked(p,d,()=>({first:first.fieldc===post?'utility':'other',second:'other',priority:out.field0}),forward):forward();
+  };
+  const raw=f.heap.hostServices.allocateNativePetConstruction(40);owner.execution.field4b48={field0:raw,field4:0};
+  const p=globalThis.__snowSlideProbe=createProbe(f.world,owner,post);
+  // Controlled producer/input is test data. The original request, chooser,
+  // insertion, reference copy/destruction and temporary pause are real native code.
+  produced(p,()=>appendProbe(f.world,owner,{field4:13,field8:{fieldc:post}},()=>{owner.execution.field4b48.field4=1;new DataView(raw.buffer,raw.byteOffset,40).setInt32(4,13,true);f.heap.writePointer(raw,20,post);f.heap.writePointer(raw,36,cursor);}));
+  const run=g=>{let r;do{r=g.next();}while(!r.done);return r.value;};
+  run(dispatchProbe(f.world,owner,13,post,cursor,()=>createNativeGoalManagerRequest(f.world).requestTask(manager,0,13,post,cursor,0)));
+  assert.equal(p.error,null);const r=p.requests[0];assert.equal(r.completed,true);assert.equal(p.request,null);assert.equal(p.winner,null);
+  assert.equal(r.filters[0].score,3);assert.deepEqual(r.candidates.map(r=>[r.goal,r.weight,r.priority]),[[83,6,25],[37,10,25]]);
+  assert.equal(r.winner.goal,draw===0?83:37);assert.equal(manager.field14[queued==="tail"?9:queued?1:0].field4,r.winner.goal);assert.equal(Boolean(p.episode),draw===0);assert.equal(currentEpisode(p)===1,draw===0&&!queued);
+  assert.deepEqual(order,['known-post','known-cursor','filter83','filter37','rng']);assert.equal(f.heap.stackDiagnostics().frames,0);
+  assert.equal(cursor.head.field4,cursor.head);assert.equal(cursor.head.field8,cursor.head);
+  if(draw===0&&!queued){
+   // Original pause Goal68 insertion moves current Wool to slot1, then its
+   // ordinary deletion copies the same logical Wool episode back to slot0.
+   const pause=manager.field24;pause.field4=68;pause.field38=99;const beforeEpisode=p.episode;
+   createNativeGoalInsertion(owner,f.world).addGoal(manager,pause);
+   assert.equal(manager.field14[0].field4,68);assert.equal(manager.field14[1].field4,83);
+   assert.equal(p.loss,null,'non-destructive native queue move is not replacement');assert.equal(p.episode,beforeEpisode);
+   createNativePettingCleanup(owner,f.world).deleteGoal(manager,0,false);
+   assert.equal(manager.field14[0].field4,83);assert.equal(p.loss,null);assert.equal(p.episode,beforeEpisode);assert.deepEqual(p.activities.filter(a=>a.generation===1).map(a=>a.slot),[0,1,0]);
+  }
+  if(draw===0){if(queued==='tail'){const pause=manager.field24;pause.field4=68;pause.field38=99;createNativeGoalInsertion(owner,f.world).addGoal(manager,pause);assert.equal(manager.field14.some(g=>g.field4===83&&g.field8.fieldc===post),false);assert.match(p.loss.reason,/evicted/);}else if(queued)createNativePettingCleanup(owner,f.world).deleteGoal(manager,1,false);else {
+    const generationA=p.episode;
+    destroyEventProbe(f.world,owner,raw,0,()=>{owner.execution.field4b48.field4=0;});
+    produced(p,()=>appendProbe(f.world,owner,{field4:13,field8:{fieldc:post}},()=>{owner.execution.field4b48.field4=1;new DataView(raw.buffer,raw.byteOffset,40).setInt32(4,13,true);f.heap.writePointer(raw,20,post);f.heap.writePointer(raw,36,cursor);}));
+    run(dispatchProbe(f.world,owner,13,post,cursor,()=>createNativeGoalManagerRequest(f.world).requestTask(manager,0,13,post,cursor,0)));
+    assert.equal(p.episodes.length,2);assert.equal(p.episodes[0],generationA);assert.equal(generationA.outcome,'duplicate replaced');
+    assert.equal(p.episode.generation,2);assert.equal(p.episode.request,2);assert.equal(p.episode.delivery,2);assert.equal(p.episode.outcome,null);assert.equal(currentEpisode(p),2);assert.equal(p.error,null);
+   }assert.ok(p.loss,'actual native deletion/reinsertion must retire original episode');}delete globalThis.__snowSlideProbe;
+ }
+});

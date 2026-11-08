@@ -4,6 +4,7 @@ Public unlock enables Paint Can acquisition; no native actor, trait, position,
 RNG, timer or color writes. Test-only source instrumentation records the reached
 original Towel restore call without replacing it. Fixed input bounds, no rerolls.
 """
+from tests.native_manual_save import save_petz
 import argparse, hashlib, json, threading, time, subprocess, sys, traceback
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
@@ -151,7 +152,7 @@ def run(browser,origin,runtime,out,pet_name='Pouncer'):
   assert contact,'Fixed Towel contact budget incomplete'
   restored(current['restore']);assert current['restore']['baseline']==baseline['baseline']
   drop(700,500);wait(5);page.screenshot(path=str(out/'restored-color.png'))
-  page.get_by_role('button',name='Save pets',exact=True).click()
+  save_petz(page)
   poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>e.textContent==='Saved 1 pet in this browser.')",timeout=120)
   saved=state();restored(saved['restore']);save('saved',state=saved)
   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")

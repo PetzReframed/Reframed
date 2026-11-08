@@ -104,7 +104,7 @@ test('Grow up takes a cheat-born litter to independence through the game, with t
    const children=s.pets().filter(a=>a.execution.field4b64.flag5bbb2);assert.equal(children.length,born.children.length);assert.ok(!notices(messages).includes(0x864));
    for(const child of children){
     const info=child.execution.field4b64,before=Uint8Array.from(heap.bytes(info)),row=s.api.snapshot().find(r=>r.name===text(info.field5bbb4.field8));assert.equal(row.age,0);
-    assert.match(s.api.apply({action:'grow-up',petId:row.id,value:12}),/old enough to be independent \(growth 12\).*Jeep's family.*Save pets/);
+    assert.match(s.api.apply({action:'grow-up',petId:row.id,value:12}),/old enough to be independent \(growth 12\).*Jeep's family.*Save Petz/);
     const after=Uint8Array.from(heap.bytes(info));assert.equal(age(info),12);assert.equal(info.flag5bbb2,1);
     const changed=[];for(let i=0;i<after.length;i++)if(after[i]!==before[i])changed.push(i);assert.deepEqual(changed,[],'growth lives in the trait allocation; PetzInfo itself is unchanged');
     assert.notEqual(child.execution.field3e44,12,'the size waits for the game');

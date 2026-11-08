@@ -14,7 +14,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from petz.runtime_config import load_runtime_config
-from petz.crash_reports import CrashReportStore, ReportRejected, load_crash_report_config, report_build_id
+from petz.crash_reports import CrashReportStore, ReportRejected, load_crash_report_config, report_build_id, validate_crash_report_json
 from petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from petz.audio import AUDIO_ROOT, SoundLibrary
 from petz.import_assets import ASSET_ROOT, load_project_assets
@@ -57,6 +57,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/": ("index.html", "text/html; charset=utf-8"),
           "/native-application-page.js": ("native-application-page.js", "text/javascript; charset=utf-8"),
           "/browser-i18n.js": ("browser-i18n.js", "text/javascript; charset=utf-8"),
+          "/browser-native-resource-labels.js": ("browser-native-resource-labels.js", "text/javascript; charset=utf-8"),
           "/browser-pet-limit-setting.js": ("browser-pet-limit-setting.js", "text/javascript; charset=utf-8"),
           "/content/ui-en.json": ("content/ui-en.json", "application/json; charset=utf-8"),
           "/browser-pet-names.js": ("browser-pet-names.js", "text/javascript; charset=utf-8"),
@@ -712,6 +713,10 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-native-pet-storage.js": ("browser-native-pet-storage.js", "text/javascript; charset=utf-8"),
           "/browser-native-pet-persistence.js": ("browser-native-pet-persistence.js", "text/javascript; charset=utf-8"),
           "/browser-native-save-pets.js": ("browser-native-save-pets.js", "text/javascript; charset=utf-8"),
+          "/browser-active-pet-save.js": ("browser-active-pet-save.js", "text/javascript; charset=utf-8"),
+          "/browser-pet-autosave.js": ("browser-pet-autosave.js", "text/javascript; charset=utf-8"),
+          "/browser-language-settings.js": ("browser-language-settings.js", "text/javascript; charset=utf-8"),
+          "/browser-pet-autosave-settings.js": ("browser-pet-autosave-settings.js", "text/javascript; charset=utf-8"),
           "/browser-native-playscene-storage.js": ("browser-native-playscene-storage.js", "text/javascript; charset=utf-8"),
           "/browser-native-photo-storage.js": ("browser-native-photo-storage.js", "text/javascript; charset=utf-8"),
           "/browser-native-upload-storage.js": ("browser-native-upload-storage.js", "text/javascript; charset=utf-8"),
@@ -1367,6 +1372,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-editor-area-state.js": ("native-editor-area-state.js", "text/javascript; charset=utf-8"),
           "/native-editor-page.js": ("native-editor-page.js", "text/javascript; charset=utf-8"),
           "/native-editor-dialog.js": ("native-editor-dialog.js", "text/javascript; charset=utf-8"),
+          "/native-editor-delete.js": ("native-editor-delete.js", "text/javascript; charset=utf-8"),
           "/native-editor-save.js": ("native-editor-save.js", "text/javascript; charset=utf-8"),
           "/native-editor-objects.js": ("native-editor-objects.js", "text/javascript; charset=utf-8"),
           "/native-editor-media.js": ("native-editor-media.js", "text/javascript; charset=utf-8"),
@@ -1382,6 +1388,8 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-editor-backdrop.js": ("native-editor-backdrop.js", "text/javascript; charset=utf-8"),
           "/native-editor-update.js": ("native-editor-update.js", "text/javascript; charset=utf-8"),
           "/browser-error-report.js": ("browser-error-report.js", "text/javascript; charset=utf-8"),
+          "/browser-crash-dialog.js": ("browser-crash-dialog.js", "text/javascript; charset=utf-8"),
+          "/browser-crash-attachments.js": ("browser-crash-attachments.js", "text/javascript; charset=utf-8"),
           "/native-case-null-watch.js": ("native-case-null-watch.js", "text/javascript; charset=utf-8"),
           "/native-editor-timer.js": ("native-editor-timer.js", "text/javascript; charset=utf-8"),
           "/native-pirate-flag.js": ("native-pirate-flag.js", "text/javascript; charset=utf-8"),
@@ -1864,7 +1872,13 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
         served_roots=(web_root, ASSET_ROOT, content_images), build_id=build_id)
     runtime_config['buildId'] = build_id
     if reports.config.enabled:
-        runtime_config['crashReports'] = {'enabled': True, 'maxBytes': reports.config.max_bytes, 'buildId': build_id}
+        runtime_config['crashReports'] = {
+            'enabled': True, 'maxBytes': reports.config.max_bytes, 'buildId': build_id,
+            'screenshotEnabled': reports.config.screenshot_enabled,
+            'savedDataEnabled': reports.config.saved_data_enabled,
+            'maxScreenshotBytes': reports.config.max_screenshot_bytes,
+            'maxSavedDataBytes': reports.config.max_saved_data_bytes,
+            'maxRequestBytes': reports.config.max_request_bytes}
     else:
         runtime_config.pop('crashReports', None)
     scripts = ScriptLibrary(store)
@@ -1934,7 +1948,7 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
         def send_json(self, status: int, payload: dict) -> None:
             self.send_data(status, json.dumps(payload).encode(), "application/json")
 
-        def json_body(self, limit: int, label: str, *, unique_keys=False) -> object:
+        def json_body(self, limit: int, label: str, *, unique_keys=False, before_parse=None) -> object:
             lengths = self.headers.get_all("Content-Length", [])
             if (len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit()
                     or len(lengths[0]) > len(str(limit)) or not 0 < int(lengths[0]) <= limit
@@ -1955,6 +1969,8 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
             if len(data) != int(lengths[0]):
                 raise RequestError(f"Truncated {label.lower()} body")
             try:
+                if before_parse is not None:
+                    before_parse(data)
                 def object_pairs(rows):
                     result = {}
                     for key, value in rows:
@@ -2055,9 +2071,10 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                 with reports.admission(self.client_address[0]):
                     # Forwarded address headers are deliberately untrusted.
                     lengths = self.headers.get_all('Content-Length', [])
-                    if len(lengths) == 1 and lengths[0].isascii() and lengths[0].isdigit() and len(lengths[0]) <= 10 and int(lengths[0]) > reports.config.max_bytes:
+                    if len(lengths) == 1 and lengths[0].isascii() and lengths[0].isdigit() and len(lengths[0]) <= 10 and int(lengths[0]) > reports.config.max_request_bytes:
                         raise ReportRejected(413, 'Crash report is too large')
-                    payload = self.json_body(reports.config.max_bytes, 'Crash report', unique_keys=True)
+                    payload = self.json_body(reports.config.max_request_bytes, 'Crash report', unique_keys=True,
+                                             before_parse=validate_crash_report_json)
                     receipt = reports.save(payload)
                 self.send_json(201, {'id': receipt})
             except ReportRejected as error:

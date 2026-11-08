@@ -1,3 +1,4 @@
+import {createNativeShellStorage} from '../web/native-shell-construction.js';
 import {createNativeOberonStorage} from '../web/native-oberon-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,7 +7,8 @@ import {createNativeActorStorage,createNativeHeapRecordViews} from '../web/nativ
 import {createNativeApplicationSplashCrt} from '../web/native-application-splash-crt.js';
 import {createNativeDesertTortoise,nativeDesertTortoiseView,NATIVE_DESERT_TORTOISE_SHA256,NATIVE_TORTOISE_ANGLES,isNativeDesertTortoiseFilmTable} from '../web/native-desert-tortoise.js';
 function fixture(){
- const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,...createNativeApplicationSplashCrt().hostServices,getNativeDesertTortoiseStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},module={container:'Toyz/Desert Tortoise.toy',sha256:NATIVE_DESERT_TORTOISE_SHA256},actor=nativeDesertTortoiseView(createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3c94),'alpo')),s=actor.execution,calls=[],groups=[],chances=[],reset=[],rect={field0:10,field4:20,field8:30,fieldc:40},shell={field2ac:0,field2b0:0,field2b4:100,field2b8:100,field2f8:1000,field2fc:1000},bytes=heap.bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,...createNativeApplicationSplashCrt().hostServices,getNativeDesertTortoiseStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},module={container:'Toyz/Desert Tortoise.toy',sha256:NATIVE_DESERT_TORTOISE_SHA256},actor=nativeDesertTortoiseView(createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3c94),'alpo')),s=actor.execution,calls=[],groups=[],chances=[],reset=[],rect={field0:10,field4:20,field8:30,fieldc:40},shell=createNativeShellStorage(heap.registerStaticStorage(new Uint8Array(0x764))),bytes=heap.bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+ Object.assign(shell.field2ac,{left:0,top:0,right:100,bottom:100});shell.field2f8=1000;shell.field2fc=1000;
  const film=name=>{const descriptor=new Uint8Array(24),d=new DataView(descriptor.buffer);d.setUint16(8,20,true);d.setUint16(10,20,true);return{fieldc:1,field112:0,field114:{field90:0,field98:0},field148:{field88:1,field84:[{field14:0,field1c:1,field18:descriptor}]},name};};
  s.field0={module};s.field3c80=film('left');s.field3c84=film('right');s.field3c24=s.field3c80;s.field3c60=null;world.global66a810=createNativeOberonStorage(heap,heap.registerStaticStorage(new Uint8Array(0x64)));const area=heap.registerStaticStorage(new Uint8Array(0x118)),areaView=createNativeHeapRecordViews(heap,area);areaView.pointers.add(0x110);const scene=areaView.record(0,0x118);scene.field110=null;scene.field114=0;world.global66a810.field4.fieldc=scene;world.getShlGlobals=()=>shell;world.nextRandom=()=>0;world.selectNativeTortoiseGroup=(f,n)=>groups.push(n);world.resetNativeTortoiseFilm=(f,n)=>{assert.equal(n,0);reset.push(f);};
  const dispatch=(a,t,slot,...args)=>{assert.equal(a,actor);calls.push({t,slot,args});if(slot===0x28)return rect;if(slot===0x21c)return null;if(slot===0x2b8){assert.ok(chances.length,'unexpected chance');return chances.shift();}if(slot===0x280)data.setFloat64(0x3bd0,args[0],true);if(slot===0x288)data.setFloat64(0x3bd8,args[0],true);};
@@ -79,5 +81,27 @@ test('second film failure frees only unconstructed allocation; published films r
   if(stage==='load')assert.equal(f.s.field3c84,pending[1]);
   assert.equal(f.heap.stackDiagnostics().frames,0);
   for(const p of pending)if(!freed.includes(p))free(p);
+ }
+});
+
+
+test('canonical Shell embedded viewport retains held facing inside and preserves strict original boundary turns',()=>{
+ for(const leftEdge of[-100,40])for(const heading of['left','right'])for(const [kind,relative,turn,retire]of[
+  ['inside',[10,10,30,30],false,false],['partial',[-10,10,10,30],false,false],
+  ['touch-left',[-20,10,0,30],true,false],['touch-right',[100,10,120,30],true,false],
+  ['touch-top',[10,-20,30,0],true,false],['touch-bottom',[10,100,30,120],true,false],
+  ['below',[10,101,30,121],false,true]]){
+  const f=fixture(),shell=createNativeShellStorage(f.heap.registerStaticStorage(new Uint8Array(0x764)));
+  Object.assign(shell.field2ac,{left:leftEdge,top:50,right:leftEdge+100,bottom:150});
+  shell.field2f8=1000;shell.field2fc=1000;f.world.getShlGlobals=()=>shell;
+  [f.rect.field0,f.rect.field4,f.rect.field8,f.rect.fieldc]=relative.map((n,i)=>n+(i%2?50:leftEdge));
+  f.s.field3c6c=7;f.s.field3c24=heading==='left'?f.s.field3c80:f.s.field3c84;f.data.setFloat64(0x3c78,NATIVE_TORTOISE_ANGLES[heading],true);
+  f.world.nextRandom=()=>{throw Error('unexpected RNG');};
+  for(let i=0;i<4;i++){
+   f.run();const expected=turn&&i%2===0?(heading==='left'?'right':'left'):heading;
+   assert.equal(f.data.getFloat64(0x3c78,true),NATIVE_TORTOISE_ANGLES[expected],kind);
+   assert.equal(f.s.field3c24,expected==='left'?f.s.field3c80:f.s.field3c84,kind);
+  }
+  assert.equal(f.calls.filter(c=>c.slot===0x6c).length,retire?4:0,kind);assert.equal(f.reset.length,4);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
 });

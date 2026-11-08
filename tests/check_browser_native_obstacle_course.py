@@ -15,6 +15,7 @@ the pet's own hoop goal. If an obstacle is not passed within --wait-ticks,
 the player quits through the selector's corner (585650). Native statistics
 are then saved, and --reload-outcome checks them after a reload.
 """
+from tests.native_manual_save import save_petz
 import argparse,hashlib,json,threading,time
 from pathlib import Path
 from urllib.request import urlopen
@@ -240,7 +241,7 @@ def run(browser,origin,args):
   persistence=None
   if args.reload_outcome:
    expected=complete['pet']['statistics']
-   page.get_by_role('button',name='Save pets',exact=True).click();poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 1 pet in this browser\\.$/.test(e.textContent))")
+   save_petz(page);poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 1 pet in this browser\\.$/.test(e.textContent))")
    saved=native(page,SAVED);assert saved['statistics']==expected,(saved,expected)
    persistence={'saved':saved}
    print(json.dumps({'stage':'obstacle-course-outcome-saved',**persistence}),flush=True)

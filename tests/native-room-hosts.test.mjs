@@ -38,14 +38,14 @@ test('callers without the service retain original global host suppression',()=>{
  const f=fixture();delete f.world.nativeHostOptions;let draws=0;f.world.nextRandom=()=>{draws++;return 0;};assert.equal(nativeRoomHostAllowed(f.world,f.area),null);assert.equal(createNativeHostCharacter(f.world).create(f.area,...NATIVE_ARABIA_HOST_ARGUMENTS),null);assert.equal(draws,0);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
-test('room policy executes native host detachment, deferred removal and smart-link retirement',()=>{
+for(const globalOverride of[false,true])test(`${globalOverride?'global disable':'room policy'} executes native host detachment, deferred removal and smart-link retirement`,()=>{
  const f=fixture(),host=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet');f.heap.bytes(host).fill(0);
  const s=host.execution;s.field0={address:0x5b7e28};s.field130={field4:0x4aa8};s.field39a8=0x200;
  const head=s.field4bd8;head.field0={address:0x5a76d0};head.field4=head;head.field8=head;
  f.world.resolveReferenceLinkHead=(actor,offset)=>actor.execution['field'+offset.toString(16)];
  createNativeReferenceLink(f.world).assign(f.area.fieldc6c,host);f.area.flagc84=1;
  const notices=[];f.world.getNativeApplicationGlobals=()=>({field24:17});f.world.postMessageA=(...args)=>notices.push(args);f.world.nextRandom=()=>assert.fail('unheld host retirement consumes no RNG');
- f.settings.set('arabia','none');assert.equal(reconcileNativeRoomHost(f.world,f.area),true);
+ if(globalOverride){f.settings.apply({...f.settings.snapshot(),disableAll:true});assert.equal(f.settings.snapshot().arabia,'original');}else f.settings.set('arabia','none');assert.equal(reconcileNativeRoomHost(f.world,f.area),true);
  assert.equal(s.flag1c8,1,'actual native actor removal marks the host for deferred deletion');assert.equal(f.area.fieldc6c.fieldc,null);assert.equal(f.area.flagc84,0);assert.equal(head.field4,head);assert.equal(head.field8,head);
  assert.deepEqual(notices,[[17,0x85d,0x84a50000,0]]);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(reconcileNativeRoomHost(f.world,f.area),false);
 });

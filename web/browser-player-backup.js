@@ -21,8 +21,13 @@ const petMember=(directory,name)=>'Pets/'+(directory==='Adopted Petz'?'':directo
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
 const entry=(path,file)=>({id:file.id,path,size:file.bytes.length,ctime:file.stat.ctime,mtime:file.stat.mtime});
-export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=null}){
- const [petFiles,sceneFiles,photoFiles,uploadFiles]=await Promise.all([pets.loadFiles(),playscenes.loadFiles(),photos.loadFiles(),uploads?uploads.loadFiles():null]),members={};
+export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=null,maxBytes=null,maxFiles=4096,signal=null}){
+ if(maxBytes!==null&&(!Number.isSafeInteger(maxBytes)||maxBytes<=0))throw Error('Saved game attachment requires a positive byte limit.');
+ if(!Number.isSafeInteger(maxFiles)||maxFiles<1||maxFiles>4096)throw Error('Saved game attachment requires a valid file count limit.');
+ signal?.throwIfAborted();
+ let remaining=maxBytes??Infinity,count=0;
+ const budget=maxBytes===null&&maxFiles===4096?null:{count(){signal?.throwIfAborted();if(++count>maxFiles)throw Error('The saved game ZIP exceeds the file count limit.');},reserve(bytes){signal?.throwIfAborted();if(!Number.isSafeInteger(bytes)||bytes<0||bytes>remaining)throw Error('The saved game ZIP exceeds the attachment size limit.');remaining-=bytes;}};
+ const [petFiles,sceneFiles,photoFiles,uploadFiles]=budget?[await pets.loadFiles({budget}),await playscenes.loadFiles({budget}),await photos.loadFiles({budget}),uploads?await uploads.loadFiles({budget}):null]:await Promise.all([pets.loadFiles(),playscenes.loadFiles(),photos.loadFiles(),uploads?uploads.loadFiles():null]),members={};
  // Stored names are unique within a folder (as Windows compares them), so two
  // members cannot share a name; if they ever did, the backup stops.
  const add=(member,bytes)=>{if(Object.hasOwn(members,member))throw Error('Player backup has two files named '+member+'.');members[member]=bytes;};
@@ -31,7 +36,8 @@ export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=
  for(const f of photoFiles)add(photoMember(f.name),f.bytes);
  for(const f of uploadFiles??[])add(uploadMember(f.folder,f.name),f.bytes);
  const manifest={format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:petFiles.map(f=>entry(f.directory+'\\'+f.name,f)),playscenes:sceneFiles.map(f=>entry('Resource\\Area\\'+f.name,f)),photos:photoFiles.map(f=>entry('PetzPix\\'+f.name,f)),...(uploadFiles?{uploads:uploadFiles.map(f=>entry(browserUploadBackupPath(f.folder,f.name),f))}:{})};
- const zip=encodeBackupArchive(BROWSER_PLAYER_BACKUP_LIST,manifest,members);
+ signal?.throwIfAborted();
+ const zip=encodeBackupArchive(BROWSER_PLAYER_BACKUP_LIST,manifest,members,{maxBytes});
  return{file:new File([zip],backupArchiveFilename('petz-player-backup'),{type:'application/zip',lastModified:0}),pets:petFiles.length,playscenes:sceneFiles.length,photos:photoFiles.length,...(uploadFiles?{uploads:uploadFiles.length}:{})};
 }
 // Restore checks the whole archive, every section and every file's bytes before

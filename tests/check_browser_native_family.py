@@ -6,6 +6,7 @@ Initial pregnancy comes from prepare_native_family_browser.test.mjs.
 With --independence, four next-day launches reach the original Growing Up
 dialog, separate native child saves, Case admission and another saved reload.
 """
+from tests.native_manual_save import save_petz
 import argparse
 import base64
 import struct
@@ -77,7 +78,7 @@ def run(browser,origin,runtime,clock,metadata,independence=False,export_family=F
    page.get_by_role('button',name='Run',exact=True).click()
    poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}",timeout=240)
   def save_and_stop():
-   page.get_by_role('button',name='Save pets',exact=True).click()
+   save_petz(page)
    poll("()=>[...document.querySelectorAll('[role=status]')].some(n=>/^Saved [0-9]+ pets? in this browser\\.$/.test(n.textContent))")
    print(json.dumps({'stage':'family-public-save','status':page.locator('[role=status]').all_text_contents()}),flush=True)
    page.evaluate('()=>entryModule.applicationSession.stop()');poll('()=>entryModule.applicationSession.snapshot().application.loop.running===false')

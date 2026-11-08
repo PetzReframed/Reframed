@@ -51,7 +51,7 @@ test('grow up writes growth through the native setter, leaves geometry to the ne
  assert.throws(()=>f.api.apply({action:'set-age',petId:f.id(),value:12}),/cannot be changed for a dependent youngster.*Use Grow up/);
  for(const value of[0,30,7])assert.throws(()=>f.api.apply({action:'grow-up',petId:f.id(),value}),/later age stage/);assert.equal(f.values[8].field4,0);
  assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:6}),/now an infant \(growth 6\)/);assert.equal(f.values[8].field4,6);
- assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:12}),/independent \(growth 12\).*Jeep's family next comes out.*Save pets/);
+ assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:12}),/independent \(growth 12\).*Jeep's family next comes out.*Save Petz/);
  assert.deepEqual([f.values[8].field4,f.info.flag5bbb2,f.actor.execution.field3e44,f.events],[12,1,60,[]],'growth only: dependency, cached growth and geometry stay for the game');
  assert.deepEqual(f.api.snapshot()[0].growUp.map(t=>t.value),[12],'at 12 a dependent can still be made independent');
  assert.match(f.api.apply({action:'grow-up',petId:f.id(),value:12}),/Jeep's family next comes out/,'without the game\'s pet storage the family comes out later');assert.equal(f.values[8].field4,12);
@@ -62,7 +62,7 @@ test('grow up writes growth through the native setter, leaves geometry to the ne
 
 test('swap sex changes both current identity bytes, preserves spay and historical ancestry, and allows settled phase -1',()=>{
  const f=fixture(),own=createNativePetIdentityInfo(f.world).constructAncestry(f.alloc(52),0,1);own.field0={flag31:1};own.field4={flag31:0};f.info.field5bbb4=own;f.info.flag5bbb0=0;f.info.flag5bbb1=1;f.actor.execution.field4bd0=-1;
- assert.equal(f.api.snapshot()[0].canSwapSex,true);assert.match(f.api.apply({action:'swap-sex',petId:f.id()}),/Save pets/);
+ assert.equal(f.api.snapshot()[0].canSwapSex,true);assert.match(f.api.apply({action:'swap-sex',petId:f.id()}),/Save Petz/);
  assert.deepEqual([f.info.flag5bbb0,own.flag31,f.info.flag5bbb1,own.field0.flag31,own.field4.flag31],[1,1,1,1,0]);
  f.api.apply({action:'swap-sex',petId:f.id()});assert.deepEqual([f.info.flag5bbb0,own.flag31],[0,0]);
 });

@@ -45,6 +45,21 @@ class NativePetState65EvidenceTests(unittest.TestCase):
         self.assertIn(("call", "0x4b8c10"), body)
         self.assertIn(("call", "0x490760"), body)
 
+    def test_ground_and_flight_left_edges_read_numeric_shell_dwords(self):
+        rows={i.address:(i.mnemonic,i.op_str) for i in self.disassembler.disasm(
+            self.read(0x576070,0x576b29-0x576070),0x576070)}
+        expected={0x576541:('cmp','edi, dword ptr [eax + 0x2ac]'),
+                  0x576547:('jge','0x576595'),
+                  0x57654e:('mov','ecx, dword ptr [eax + 0x2ac]'),
+                  0x576558:('sub','ecx, edi'),
+                  0x57655a:('lea','eax, [edx + ecx*2]'),
+                  0x576983:('mov','edx, dword ptr [eax + 0x2ac]'),
+                  0x576989:('cmp','ecx, edx'),
+                  0x57698b:('jge','0x5769b4'),
+                  0x576992:('mov','eax, dword ptr [eax + 0x2ac]'),
+                  0x57699c:('sub','eax, ecx')}
+        self.assertEqual({address:rows[address] for address in expected},expected)
+
     def test_pi_statics_and_plus8cc(self):
         self.assertEqual(struct.unpack("<dd", self.read(0x5BF5D0, 16)), (3.141592653589793, 1.5707963267948966))
         self.assertEqual(struct.unpack("<d", self.read(0x5AB4F0, 8))[0], 0.0078125)

@@ -11,6 +11,11 @@ function dom(){
 }
 
 const bytes=s=>new TextEncoder().encode(s+'\0');
+test('browser Editor confirmation preserves Unicode and defaults to No with explicit Escape cancellation',async()=>{
+ const f=dom(),api=createBrowserNativeErrorDialog({world:{},container:f.container});
+ const answer=api.messageBox({kind:'message-box',owner:'editor-delete',cancelResult:7,flags:0x124,title:'Delete Playscene',message:'Delete “Café {name}”?'}),dialog=f.container.children.find(e=>e.tag==='dialog');
+ assert.equal(dialog.querySelectorAll('p')[0].textContent,'Delete “Café {name}”?');assert.equal(f.doc.activeElement.textContent,'No');dialog.fire('cancel');assert.equal(await answer,7);assert.equal(f.doc.activeElement,f.prior);
+});
 test('responsive native message styles install once without changing response IDs, defaults or Escape',async()=>{
  const f=dom(),api=createBrowserNativeErrorDialog({world:{},container:f.container}),intent=flags=>({kind:'message-box',flags,title:bytes('Original title'),message:bytes('Original message')});
  for(const [flags,choice,expected] of [[0x104,'No',7],[4,'Yes',6],[5,'Retry',4],[1,'Escape',2],[0,'Escape',1]]){

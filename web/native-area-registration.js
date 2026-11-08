@@ -2,6 +2,7 @@ import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE } from './
 import { nativeOberonSceneReferences, NATIVE_OBERON_REFERENCE_VTABLE } from './native-oberon-construction.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
+import { createNativeAreaLookup } from './native-area-lookup.js';
 
 // Oberon::AddArea4cd430, reference initialization4cf1a0, reserve4cf390,
 // and assignment4cf150. The manager owns16-byte intrusive references, not
@@ -111,5 +112,30 @@ export function createNativeAreaRegistration(world) {
       throw error;
     }
   }
-  return { add, assign };
+  // Oberon::RemArea4cd710. Removing the final reference reuses the backing;
+  // removing an interior reference reconstructs the vector at its old capacity.
+  // This returns the Area without destroying it: the caller owns that decision.
+  function remove(manager, name) {
+    const scene = createNativeAreaLookup(world).find(manager, name);
+    const count = integer(manager.field38), old = manager.field34;
+    let index = 0;
+    while (index < count && !(entry(old, index).fieldc === scene ||
+      (nil(entry(old, index).fieldc) && nil(scene)))) index++;
+    if (index === count) return scene;
+    if (index === count - 1) {
+      manager.field38 = count - 1;
+      const row = entry(manager.field34, count - 1);
+      if (row.field0?.address === 0x5b5fec) links.destroy(row, 0);
+      else call('destroyRetainedReference', row, 0);
+    } else {
+      const next = call('allocateNativePetConstruction', (integer(manager.field3c) * 16) >>> 0);
+      manager.field34 = next; manager.field38 = count - 1;
+      initialize(next, 0, count - 1);
+      for (let i = 0; i < count - 1; i++) assign(entry(next, i), entry(old, i < index ? i : i + 1).fieldc);
+      destroyRows(old, count);
+      if (!nil(old)) call('freeNativePetConstruction', nativeRuntimeMemoryFor(old)?.owner(old) ?? old);
+    }
+    return scene;
+  }
+  return { add, assign, remove };
 }

@@ -169,11 +169,11 @@ export function classicDialogFont(font){
 // button. The caller adds the role, the controls and what Close does. The
 // caption moves the window inside its overlay, the game area
 // (browserCaptionMove); where the overlay placed it is the starting place.
-export function classicPortPanel(doc,title,close){
+export function classicPortPanel(doc,title,close,closeLabel='Close window'){
  installClassicDialogStyle(doc);const f=classicDialogFont(),dialog=doc.createElement('section'),caption=doc.createElement('div'),button=doc.createElement('button'),body=doc.createElement('div');
  dialog.className='nd-window nd-frame3';Object.assign(dialog.style,{position:'relative',display:'flex',flexDirection:'column',width:'480px',maxWidth:'100%',maxHeight:'100%',padding:'3px',font:f.css,letterSpacing:f.spacing,lineHeight:'13px'});
  caption.className='nd-caption nd-has-close';caption.textContent=title;Object.assign(caption.style,{position:'relative',flex:'none',marginBottom:'1px'});
- button.type='button';button.className='nd-close';button.tabIndex=-1;button.setAttribute('aria-label','Close window');button.addEventListener('click',close);caption.appendChild(button);
+ button.type='button';button.className='nd-close';button.tabIndex=-1;button.setAttribute('aria-label',closeLabel);button.addEventListener('click',close);caption.appendChild(button);
  body.className='nd-scroll';Object.assign(body.style,{flex:'1 1 auto',minHeight:'0',overflow:'auto',padding:'7px 10px 10px'});
  dialog.appendChild(caption);dialog.appendChild(body);browserCaptionMove(caption,dialog,{area:()=>dialog.parentElement,buttons:[button]});return{dialog,body};
 }

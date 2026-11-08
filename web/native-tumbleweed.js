@@ -49,7 +49,7 @@ export function createNativeTumbleweed(world,dispatch){
  function* runUpdateTask(actor,runAlpo){const f=automatic(actor,20),s=nativeTumbleweedView(actor).execution;try{
   if(!nil(v(actor,0x21c)))s.flag3669=1;yield*resolveNativeTaskResultTask(runAlpo(actor));
   if(s.flag3669){const q=s.field3c24.field114;if(q.field90<=q.field98&&(Number(v(actor,0x2b8,1))&255)){const speed=number(actor,0x3bd0);if(speed===0||Number.isNaN(speed))startRolling(actor);}}
-  else{const angle=number(actor,0x3bd8),motionTable=s.field0,speed=number(actor,0x3bd0);virtual(actor,motionTable,0x2c8,speed,angle);const q=s.field3c24.field114;if(q.field90<=q.field98){const shell=call('getShlGlobals'),rect=v(actor,0x28),intersects=rect.field0<shell.field2b4&&rect.field4<shell.field2b8&&rect.field8>shell.field2ac&&rect.fieldc>shell.field2b0;
+  else{const angle=number(actor,0x3bd8),motionTable=s.field0,speed=number(actor,0x3bd0);virtual(actor,motionTable,0x2c8,speed,angle);const q=s.field3c24.field114;if(q.field90<=q.field98){const shell=call('getShlGlobals'),rect=v(actor,0x28),intersects=rect.field0<shell.field2b4&&rect.field4<shell.field2b8&&rect.field8>shell.field2ac.left&&rect.fieldc>shell.field2b0;
     if(intersects){if(Number(v(actor,0x2b8,50))&255){const table=s.field0;virtual(actor,table,0x2a4,f.views.record(0,20),rand()%5,0,100,0,0);push(s.field3c24,s.field3c68===0?'RollingRight':'RollingLeft');}else s.flag3669=1;}
     else{s.flag3669=1;if(Number(v(actor,0x2b8,20))&255)v(actor,0x6c,1);}
   }}v(actor,0x1f8);f.release();

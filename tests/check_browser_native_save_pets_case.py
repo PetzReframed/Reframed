@@ -3,6 +3,7 @@
 SaveAdoptedPets 4da0f0 saves every non-dependent registry pet, so both files are
 committed again; the Case pet's file is its registry PetzInfo. Reload reads the
 same durable bytes without reimport. Run with --worker for the worker runtime."""
+from tests.native_manual_save import save_petz
 import base64,json,subprocess,sys,threading,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -93,7 +94,7 @@ def main():
     assert all(r['info'] and not r['dependent'] for r in roster),roster
     expected=[r['name']+'.pet' for r in roster if r['info'] and not r['dependent']]
     imported=heads();assert sorted(imported)==sorted(p['filename'] for p in PETS),list(imported)
-    page.get_by_role('button',name='Save pets',exact=True).click()
+    save_petz(page)
     poll(f"()=>[...document.querySelectorAll('[role=status]')].some(e=>!e.hidden&&e.textContent==='Saved {len(expected)} pets in this browser.')")
     evaluate('()=>entryModule.applicationSession.stop()')
     saved=heads()

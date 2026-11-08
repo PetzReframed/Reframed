@@ -213,6 +213,23 @@ class MusicBoxEvidence(unittest.TestCase):
             self.assertEqual(sum(i>=100000 for i in ids),new);self.assertTrue(all(a<100000+new for a in asked),name)
         self.assertEqual(struct.unpack_from('<i',res[('SCP','_DOG_MBOX_H1')],magic+12)[0],1)  # one downloaded pose: the dog script needs its frames
 
+    def test_plan_visibility_reads_rect_edges_and_requires_thirty_pixel_overlap(self):
+        rows={i.address:(i.mnemonic,i.op_str) for i in instructions(self.p,0x3991,0x3a3f)}
+        expected={0x1000399d:('add','ebp, 0x2ac'),
+                  0x100039a3:('call','dword ptr [eax + 0x28]'),
+                  0x100039a6:('mov','edx, dword ptr [ebp]'),
+                  0x100039b4:('mov','ecx, dword ptr [ebp + 4]'),
+                  0x100039c6:('mov','ebx, dword ptr [ebp + 8]'),
+                  0x100039cf:('mov','ebp, dword ptr [ebp + 0xc]'),
+                  0x10003a15:('cmp','eax, 0x1e'),
+                  0x10003a18:('jl','0x10003a25'),
+                  0x10003a1c:('cmp','ecx, 0x1e'),
+                  0x10003a1f:('jge','0x100036ba'),
+                  0x10003a25:('mov','byte ptr [edi + 0x6c], 1'),
+                  0x10003a2f:('push','8'),
+                  0x10003a34:('call','dword ptr [edx + 0x68]')}
+        self.assertEqual({address:rows[address] for address in expected},expected)
+
     def test_inventory_rows_come_from_the_module(self):
         row=next(r for r in INVENTORY if r['container']=='Toyz/Music Box.toy')
         data=(Path(GAME)/'Resource/Toyz/Music Box.toy').read_bytes()

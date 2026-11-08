@@ -9,6 +9,7 @@ with the real mouse and carries it so its centre lies on each shown colour in
 turn (the original 58e000 reads the one pet's +34 centre). Native RNG, the shown
 sequence, entry, comparison, prize selection and statistics are never assigned.
 """
+from tests.native_manual_save import save_petz
 import argparse,hashlib,json,os,threading,time
 from pathlib import Path
 from urllib.request import urlopen
@@ -223,7 +224,7 @@ def run(browser,origin,args):
   persistence=None
   if args.reload_outcome:
    expected=complete['pet']['statistics']
-   page.get_by_role('button',name='Save pets',exact=True).click();poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 1 pet in this browser\\.$/.test(e.textContent))")
+   save_petz(page);poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 1 pet in this browser\\.$/.test(e.textContent))")
    saved=native(page,SAVED);assert saved['statistics']==expected,(saved,expected)
    persistence={'saved':saved}
    if won and not missing:

@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {observe} from './native-cuckoo-clock-remount-observer.mjs';
+function setup(){const world={},actor={},p={world,actor,rows:[],error:null,overflow:false};let n=0;p.snapshot=()=>({token:1,overlay:n++?0:4});return{world,actor,p};}
+test('same-call reset snapshot and exact original return/arguments side effect',()=>{const{world,actor,p}=setup(),sentinel={};let calls=0;assert.equal(observe(p,world,actor,()=>{calls++;return sentinel;}),sentinel);assert.equal(calls,1);assert.equal(p.rows.length,1);assert.equal(p.rows[0].before.overlay,4);assert.equal(p.rows[0].after.overlay,0);assert.equal(p.rows[0].complete,true);});
+test('throw identity survives without completed snapshot',()=>{const{world,actor,p}=setup(),fault={};let calls=0;assert.throws(()=>observe(p,world,actor,()=>{calls++;throw fault;}),e=>e===fault);assert.equal(calls,1);assert.equal(p.rows[0].complete,false);assert.equal(p.rows[0].threw,true);assert.equal(p.rows[0].after,undefined);});
+test('metadata fault and row cap never prevent original delegation',()=>{const{world,actor,p}=setup();p.snapshot=()=>{throw Error('metadata');};assert.equal(observe(p,world,actor,()=>23),23);assert.match(p.error,/metadata/);p.rows=Array(128).fill({});p.error=null;assert.equal(observe(p,world,actor,()=>24),24);assert.equal(p.overflow,true);assert.equal(p.rows.length,128);});
+test('scoped world matches target while other world/actor delegates unobserved',()=>{const{world,actor,p}=setup(),scoped=new Proxy(world,{get:(t,k)=>k===Symbol.for('petz.native.scopedWorldTarget')?t:t[k]});observe(p,{},actor,()=>1);observe(p,world,{},()=>2);assert.equal(p.rows.length,0);observe(p,scoped,actor,()=>3);assert.equal(p.rows.length,1);});

@@ -113,3 +113,35 @@ test('timer reads old-shell timestamp after acquiring the destination shell',()=
 });
 
 test('Scottie actual default admission destructor preserves initialization exception and releases ownership',async context=>{const path=(process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Resource/Dogz/Scottie.dog';if(!existsSync(path)){context.skip('Original Scottie module required');return;}const f=fixture(),breed=await createNativeBreedStartupValues({},new Uint8Array(readFileSync(path)),f.world),error=Object.assign(Error('initialization'),{nativeCode:31});f.pet.execution.field0=breed.vtable;delete f.world.invokeNativeCasePetAdmissionVirtual;f.world.initializeNativeBreedNormal=()=>{throw error;};assert.throws(()=>f.admit(),e=>e===error);assert.equal(f.actor.execution.field3da8.fieldc,null);assert.throws(()=>f.heap.bytes(f.pet),/freed/);assert.throws(()=>f.heap.bytes(f.info),/freed/);assert.equal(f.heap.stackDiagnostics().frames,0);});
+
+import {createNativeBreedConstruction} from '../web/native-breed-construction.js';
+import {createNativeTextureBitmap} from '../web/native-texture-bitmap.js';
+async function realFailedBreed(name){
+ const f=fixture();createNativePetDestruction(f.world).deletePet(f.pet,1);
+ const factory=await createNativeBreedConstruction({},readFileSync(process.env.PETZ_GAME_DIR+'/Resource/'+(name.endsWith('.cat')?'Catz/':'Dogz/')+name),f.heap,f.world),pet=factory.construct();
+ f.world.loadNativeCasePetDownload=()=>pet;delete f.world.invokeNativeCasePetAdmissionVirtual;
+ const films=[];if(['Pig.dog','Bunny.cat'].includes(name)){pet.execution.field4bd8=111;const first=name==='Pig.dog'?0x4bf4:0x4bdc;for(let i=0;i<4;i++){const film=createNativeTextureBitmap(f.world).construct(f.alloc(0x150),null);pet.execution['field'+(first+i*4).toString(16)]=film;films.push(f.heap.owner(film));}}
+ return {...f,pet,films};
+}
+test('real special and ordinary Case failed admission keeps original exception and frees concrete owners',{skip:!process.env.PETZ_GAME_DIR},async()=>{
+ for(const name of ['Pig.dog','Bunny.cat','Sheepdog.dog','Scottie.dog','B+W Shorthair.cat']){
+  const f=await realFailedBreed(name),error=Object.assign(Error('original init failure'),{nativeCode:31});f.world.initializeNativeBreedNormal=()=>{throw error;};
+  assert.throws(()=>f.admit(),e=>e===error);assert.equal(f.actor.execution.field3da8.fieldc,null);assert.throws(()=>f.heap.bytes(f.pet),/freed/);for(const film of f.films)assert.throws(()=>f.heap.bytes(film),/freed/);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+test('Case failed Pig cleanup suspends durable write before preserving the original native error',{skip:!process.env.PETZ_GAME_DIR},async()=>{
+ const f=await realFailedBreed('Pig.dog'),s=f.pet.execution,error=Object.assign(Error('init after writable prefix'),{nativeCode:31});Object.assign(f.shell,{flag2c:1,flag2d:1,field30:1});
+ f.world.initializeNativeBreedNormal=()=>{Object.assign(s,{flag3b68:1,flag366a:1,field4902:-1,field4900:-1,field39a8:0,flag1c8:1});s.field4b64.flag5bbb2=0;throw error;};
+ f.world.getNativeShellGlobalStorage=()=>({global668a84:{flag10:0}});f.world.getNativeResourceLibraryModuleQueue=()=>({field4:0});f.world.performNativePetDestructionAction4d3620=()=>{};f.world.saveNativePet57f840=()=>{};let saves=0;const intent={kind:'write'};f.world.saveNativePet57f770=function*(){saves++;assert.equal(yield intent,true);return true;};
+ const task=f.api.admitTask(f.actor,3000,0,0,0);assert.equal(task.next().value,intent);assert.doesNotThrow(()=>f.heap.bytes(f.pet));assert.throws(()=>task.next(true),e=>e===error);assert.equal(saves,1);assert.equal(f.actor.execution.field3da8.fieldc,null);assert.throws(()=>f.heap.bytes(f.pet),/freed/);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('native cleanup failure through suspended write supersedes the original admission error and unwinds the frame',{skip:!process.env.PETZ_GAME_DIR},async()=>{
+ const f=await realFailedBreed('Pig.dog'),s=f.pet.execution,initial=Object.assign(Error('initial'),{nativeCode:31}),cleanup=Object.assign(Error('cleanup'),{nativeCode:42});Object.assign(f.shell,{flag2c:1,flag2d:1,field30:1});
+ f.world.initializeNativeBreedNormal=()=>{Object.assign(s,{flag3b68:1,flag366a:1,field4902:-1,field4900:-1,field39a8:0,flag1c8:1});s.field4b64.flag5bbb2=0;throw initial;};
+ f.world.getNativeShellGlobalStorage=()=>({global668a84:{flag10:0}});f.world.getNativeResourceLibraryModuleQueue=()=>({field4:0});f.world.performNativePetDestructionAction4d3620=()=>{};f.world.saveNativePet57f840=()=>{};let writes=0;f.world.saveNativePet57f770=function*(){writes++;yield{kind:'write'};assert.fail('failed write must not resume successfully');};
+ const task=f.api.admitTask(f.actor,3000,0,0,0);assert.equal(task.next().value.kind,'write');assert.throws(()=>task.throw(cleanup),e=>e===cleanup);assert.equal(writes,1);assert.equal(f.heap.stackDiagnostics().frames,0);assert.doesNotThrow(()=>f.heap.bytes(f.pet));
+});
+test('unrecognized base table still requires its explicit admission virtual instead of broadening deletion',()=>{
+ const f=fixture(),error=Object.assign(Error('initial'),{nativeCode:31});delete f.world.invokeNativeCasePetAdmissionVirtual;f.pet.execution.field0={address:0x5b7e28};f.world.initializeNativeBreedNormal=()=>{throw error;};assert.throws(()=>f.admit(),/invokeUnknownNativeCasePetAdmissionVirtual/);
+});

@@ -3,6 +3,13 @@
 One fresh profile per invocation; only the normal initializer's LnZ seed input
 is controlled. All selection, adoption, save and shutdown actions use the UI.
 """
+import os
+import subprocess
+import sys
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from tests.native_manual_save import save_petz
 import argparse
 import hashlib
 import json
@@ -14,7 +21,6 @@ import traceback
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
-from tests.check_browser_native_options import start
 from tests.check_browser_native_pigs_bunnies import press_adoption
 from tests.check_browser_native_goto import AREA
 from tests.check_browser_native_pet_portrait import save_png
@@ -28,6 +34,37 @@ FREE = "R=>{const s=R.owners.world.global66aacc.execution;return[0,1].find(i=>s[
 PICTURE = """async(R,C,G,slot)=>{const {world,heap}=R.owners,a=world.global66aacc.execution['field'+(0x3cf0+slot*16).toString(16)];const {createNativePetPicture}=await import('/native-pet-picture.js');createNativePetPicture(world).capture(a);const x=heap.readPointer(a.execution.field4b64,0x1404),h=heap.readPointer(x,4),b=Array.from(world.globalLock(h));world.globalUnlock(h);return b;}"""
 ROSTER = """async(R,C,G,name)=>{const {signatureForInfo}=await import('"""+FIXTURE+"""'),{world,heap}=R.owners,r=world.getNativePetRegistry(),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));const i=r.descriptorRows().slice(0,world.global66aa04).findIndex(row=>text(row.field2)===name);return i<0?null:signatureForInfo(r.infoRows()[i].fieldc,heap);} """
 
+
+def start(context,origin,runtime):
+ from tests.check_browser_native_goto import SNAPSHOT
+ from tests.native_application_context import application_worker
+ page=context.new_page();errors=[]
+ page.on('pageerror',lambda e:errors.append(getattr(e,'stack',None) or str(e)))
+ page.goto(origin+('/?runtime=main' if runtime=='main' else '/'))
+ page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+ def poll(expression,arg=None,timeout=180):
+  deadline=time.monotonic()+timeout
+  while time.monotonic()<deadline:
+   s=page.evaluate(SNAPSHOT)
+   if s['error'] or errors:raise RuntimeError(s['error'] or errors)
+   if page.evaluate(expression,arg):return
+   button=page.get_by_role('button',name='Start game',exact=True)
+   if button.is_visible():button.click()
+   page.wait_for_timeout(50)
+  raise AssertionError('Timed out: '+expression)
+ poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
+ assert ('worker' if application_worker(page) else 'main')==runtime,'Observed runtime differs'
+ return page,errors,poll,lambda:page.evaluate(SNAPSHOT)['tick']
+
+def original_rows(game_dir):
+ from petz.assets import PeFile
+ b=PeFile(game_dir/'Resource/Catz/Bunny.cat')
+ r=PeFile(game_dir/'Resource/Petz 5 Rez.dll')
+ rows={x.name.upper():b.data[x.offset:x.offset+x.size].decode('latin1') for x in b.resources if x.kind=='LNZ'}
+ texture=next(x for x in r.resources if x.kind=='BMP' and x.name.upper()=='TERRYPINK')
+ raw=r.data[texture.offset:texture.offset+texture.size]
+ assert hashlib.sha256(raw[54:1074]).hexdigest()=='1f9e15d73701d114f4eadb027e8667139d05039c604854ec6f32f9a3b1d7580e'
+ return {'profiles':rows,'authored':list(raw[54:1074])}
 
 def assert_appearance_equal(before, after):
     # Native materialized LnZ text rounds PaintBall direction components;
@@ -83,12 +120,36 @@ def main():
     parser.add_argument('--group', required=True)
     parser.add_argument('--persist', action='store_true')
     parser.add_argument('--out', type=Path, default=ROOT/'local/pig-bunny-appearance')
+    parser.add_argument('--verify-palette', action='store_true', help='Verify original Bunny palette colors; no effect on Pig/default workflows')
+    parser.add_argument('--game-dir', type=Path, default=Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')))
+    parser.add_argument('--baseline-evidence', type=Path, help='Optional retained white Bunny appearance evidence')
+    parser.add_argument('--child', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()
+    assert not args.verify_palette or args.breed == 'Bunny', 'Palette verification requires Bunny'
+    assert not args.baseline_evidence or args.breed == 'Bunny' and args.group == 'white', 'Baseline comparison is white Bunny only'
     assert args.seed > 0, 'Zero is the native random-seed sentinel'
     out = args.out/args.runtime/(args.breed.lower()+'-'+args.group)
+    if not args.child:
+        assert not out.exists(), 'Fresh output required; preserve previous evidence'
+        out.mkdir(parents=True)
+        (out/'checker.py').write_bytes(Path(__file__).read_bytes())
+        begun=time.monotonic(); timed=False
+        with (out/'run.log').open('w', encoding='utf8') as log:
+            child=subprocess.Popen([sys.executable,'-X','utf8','-u',str(Path(__file__).resolve()),*sys.argv[1:],'--child'],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT)
+            print(json.dumps({'pid':child.pid,'out':str(out)}),flush=True)
+            try: code=child.wait(timeout=600 if args.persist else 300)
+            except subprocess.TimeoutExpired:
+                timed=True
+                subprocess.run(['taskkill','/PID',str(child.pid),'/T','/F'],capture_output=True)
+                code=child.wait(timeout=30)
+        terminal={'exitCode':code,'watchdog':timed,'elapsedSeconds':time.monotonic()-begun}
+        (out/'terminal.json').write_text(json.dumps(terminal,indent=2),encoding='utf8')
+        print(json.dumps(terminal)); raise SystemExit(code if code else int(timed))
     out.mkdir(parents=True, exist_ok=True)
-    sources = sorted((ROOT/'web').glob('*.js')) + [Path(__file__), ROOT/FIXTURE.lstrip('/')]
-    pins = lambda: {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
+    sources = sorted((ROOT/'web').glob('*.js')) + sorted((ROOT/'web/content').rglob('*.json')) + sorted((ROOT/'petz').rglob('*.py')) + sorted((ROOT/'tests').glob('*.py')) + [Path(__file__), ROOT/FIXTURE.lstrip('/')]
+    if args.verify_palette: sources += [args.game_dir/name for name in ['Resource/Catz/Bunny.cat','Resource/Petz 5 Rez.dll','Petz 5.exe']]
+    if args.baseline_evidence: sources.append(args.baseline_evidence)
+    pins = lambda: {str(p.resolve()): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
     before = pins()
     evidence = {'runtime': args.runtime, 'breed': args.breed, 'seed': args.seed, 'group': args.group, 'controlledSeed': True}
     def record(stage, **values):
@@ -130,6 +191,13 @@ def main():
                     wait_native(page, "(R,C,G,i)=>R.owners.world.pigBunnyAppearanceSeed?.completed&&!!R.owners.world.global66aacc.execution['field'+(0x3cf0+i*16).toString(16)]?.execution.field4b64", slot, timeout=60)
                     sample = native(page, "async(R,C,G,slot)=>{const {snapshotSample}=await import('"+FIXTURE+"');return snapshotSample(R,{slot});}", slot)
                     record('generated', sample=sample)
+                    if args.verify_palette:
+                        oracle=native(page, "async(R,C,G,a)=>{const {verifyPalette}=await import('"+FIXTURE+"');return verifyPalette(R,a);}", {'slot':slot,'group':args.group,**original_rows(args.game_dir)})
+                        record('palette-verified', paletteOracle=oracle)
+                    if args.baseline_evidence:
+                        prior=json.loads(args.baseline_evidence.read_text(encoding='utf8'))['sample']
+                        assert_appearance_equal(prior['signature'],sample['signature'])
+                        record('baseline-verified', baselineEvidence=str(args.baseline_evidence))
                 finally:
                     native(page, 'R=>R.owners.world.pigBunnyAppearanceSeed?.restore()')
                 assert sample['seed'] == args.seed, sample
@@ -141,13 +209,13 @@ def main():
                 picture = native(page, PICTURE, slot)
                 save_png(picture, out/'portrait.png')
                 page.screenshot(path=str(out/'preview.png'))
-                record('appearance-captured', portraitHash=hashlib.sha256(bytes(picture)).hexdigest())
+                record('appearance-captured', portraitHash=hashlib.sha256(bytes(picture)).hexdigest(), observedRuntime=args.runtime)
                 if args.persist:
                     name = args.breed+'Look'
                     adopt(page, poll, tick, args.breed, name)
                     initial = native(page, ROSTER, name)
                     assert initial == sample['signature'], {'preview':sample['signature'], 'adopted':initial}
-                    page.get_by_role('button', name='Save pets', exact=True).click()
+                    save_petz(page)
                     poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved \\d+ pets? in this browser\\.$/.test(e.textContent))", timeout=90)
                     files = page.evaluate("async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),s=await openBrowserNativePetStorage();try{return(await s.loadFiles()).map(f=>({name:f.name,bytes:Array.from(f.bytes)}));}finally{s.close();}}")
                     saved = next(f for f in files if f['name'] == name+'.pet')

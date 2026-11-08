@@ -26,6 +26,10 @@ class NurseryInheritanceEvidence(unittest.TestCase):
    raw=self.env.get_data(rva,size);self.assertEqual(hashlib.sha256(raw).hexdigest(),digest)
    rows=list(dis.disasm(raw,0x10000000+rva));self.assertEqual(rows[-1].mnemonic,'ret');self.assertEqual(rows[-1].address+rows[-1].size,0x10000000+rva+size);bodies[rva]={i.address:(i.mnemonic,i.op_str) for i in rows}
   fill=bodies[0x2ba0]
+  # The first-fill viewport left is the actual DWORD, not an embedded RECT value.
+  self.assertEqual(fill[0x10002baf],('mov','ebx, dword ptr [eax + 0x2ac]'))
+  self.assertEqual(fill[0x10002bd0],('lea','eax, [edi + ebx]'))
+  self.assertEqual(fill[0x10002bf8],('call','dword ptr [eax + 0xbc]'))
   self.assertEqual(self.env.get_string_at_rva(0x779c),b'Enchanted Box')
   for at,op in {0x10002c27:('mov','al, byte ptr [esp + 0x3c]'),0x10002c30:('jne','0x10002c7c'),0x10002c63:('push','0'),0x10002c65:('push','0x1000779c'),0x10002c79:('call','dword ptr [edx + 0x20]')}.items():self.assertEqual(fill[at],op)
   init=bodies[0x2d20]

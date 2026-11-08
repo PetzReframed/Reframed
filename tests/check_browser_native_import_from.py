@@ -12,6 +12,7 @@ takes Female, the rescan converts her and the Case popup lists her. Both pets
 are in the roster, stored in browser storage as Petz 5 files, survive Save pets
 and an abrupt reload and are in the roster again. The page runs in its default worker runtime; --runtime
 main pins the main thread. The server is this check's own, on a free port."""
+from tests.native_manual_save import save_petz
 import argparse
 import json
 import struct
@@ -118,7 +119,7 @@ def run(browser, origin, runtime):
         assert out['female'] == [1, 1], out
         out['stored'] = native(page, STORED)
         assert [(s['path'], s['version']) for s in out['stored']] == [('C:\\Petz\\Adopted Petz\\Cotton.pet', 0x0acb0003), ('C:\\Petz\\Adopted Petz\\Legacy.pet', 0x0acb0003)], out
-        page.get_by_role('button', name='Save pets', exact=True).click()
+        save_petz(page)
         # Save pets saves the pets out in the world; these two are in the Case, already saved by the rescan's SaveAll.
         poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^(Saved \\d+ pets? in this browser|No pets are ready to save)\\.$/.test(e.textContent))")
         out['savePets'] = page.evaluate("()=>[...document.querySelectorAll('[role=status]')].map(e=>e.textContent).find(t=>/^(Saved|No pets)/.test(t))")

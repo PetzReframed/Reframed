@@ -2,6 +2,7 @@
 Build with python -m tests.prepare_native_paint_candidate. No native actor,
 trait, timer, RNG or color writes; only original resources and public inputs.
 """
+from tests.native_manual_save import save_petz
 import argparse,hashlib,json,threading,time
 from pathlib import Path
 from urllib.request import urlopen
@@ -99,7 +100,7 @@ def run(browser,origin,runtime):
   assert painted,{'paintContact':state()};drop(520,440);wait(20)
   result['paintedBalls']=[i for i,(a,b)in enumerate(zip(before,after))if a!=b];assert result['paintedBalls']
   # Room checkpoints never write pets; the public Save pets runs the original save.
-  page.get_by_role('button',name='Save pets',exact=True).click()
+  save_petz(page)
   poll("()=>[...document.querySelectorAll('[role=status],[role=alert]')].some(e=>!e.hidden&&(/Saved [1-9][0-9]* pets? in this browser\\./.test(e.textContent)||e.getAttribute('role')==='alert'||e.textContent==='No pets are ready to save.'))")
   status=page.locator('[role=status],[role=alert]').all_text_contents();assert any('Saved 1 pet in this browser.'in t for t in status),status
   # The original popup loop consumes WM_RBUTTONUP, so Application+2d stays set

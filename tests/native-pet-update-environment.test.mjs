@@ -89,3 +89,24 @@ test('reopening blink with a high biorhythm reaches Pet+820 alert(4) through the
  f.ops.handleMiscLayering(f.actor);
  assert.deepEqual(alerts,[[0x94,0],[0x824,4],[0x8c8,777,1,0]]);assert.equal(f.s.flag3e34,0);
 });
+
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {createNativeBreedConstruction} from '../web/native-breed-construction.js';
+import {nativePetzInfoTraits} from '../web/native-petz-info-storage.js';
+// Saved-world fixture clocks use the production monotonic DWORD pairing.
+const source=readFileSync(new URL('./native-saved-pet-world-fixture.js',import.meta.url),'utf8');
+function installSavedFixtureClock(world){const line='world.nextMilliseconds=()=>123;world.timeGetTime=()=>world.nextMilliseconds()>>>0;';assert.equal(source.split(line).length-1,1);assert.ok(source.indexOf(line)<source.indexOf('  admit();'));Function('world',line)(world);}
+test('fixture paired monotonic APIs preserve default and late override DWORD wrap',()=>{
+ const world={};installSavedFixtureClock(world);assert.equal(world.nextMilliseconds(),123);assert.equal(world.timeGetTime(),123);
+ for(const value of [0,0xffffffff,0x100000001,-1]){world.nextMilliseconds=()=>value;assert.equal(world.timeGetTime(),value>>>0);}
+});
+test('actual Pig environment consumes paired clock only after original deadline and retains original random schedule', {skip:!process.env.PETZ_GAME_DIR}, async()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0,nextUnixTime:()=>123,getNativeNullSprite:()=>null,resolveReferenceLinkHead:(actor,offset)=>actor.execution['field'+offset.toString(16)]},module={},bytes=readFileSync(join(process.env.PETZ_GAME_DIR,'Resource','Dogz','Pig.dog'));
+ const factory=await createNativeBreedConstruction(module,bytes,heap,world);Object.assign(world,factory.hostServices);const actor=factory.getSprite(new Uint8Array(0x430),null),s=actor.execution;s.field3b6c=0;s.flag4914=0;s.field3d04=0;s.field4c04=7;
+ const raw=world.allocateNativePetConstruction(9*0x2c),traits=nativePetzInfoTraits(raw);for(const trait of traits){trait.field0={address:0x5a95bc};trait.field4=65;}s.field4b64={field9b0:{field0:raw}};
+ let draws=0;world.nextRandom=()=>{draws++;return 0;};installSavedFixtureClock(world);const environment=createNativePetUpdateEnvironment(world);
+ environment.handleMiscEnvironment(actor);assert.equal(draws,0);assert.equal(s.field4c04,7);assert.equal(traits[1].field4,65);
+ world.nextMilliseconds=()=>136;environment.handleMiscEnvironment(actor);assert.equal(draws,1);assert.equal(s.field4c04,308);assert.equal(traits[1].field4,64);
+ environment.handleMiscEnvironment(actor);assert.equal(draws,1);world.nextMilliseconds=()=>0x100000000;environment.handleMiscEnvironment(actor);assert.equal(draws,1);assert.equal(s.field4c04,308);
+});

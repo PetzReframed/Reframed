@@ -55,5 +55,32 @@ export function snapshotSample(R,{slot}){
  requireValue(probe.observed.length>=2&&probe.observed.every(r=>r.resultSeed===seed&&!r.savedText),'Fresh adult and young use same seed, not saved appearance');
  const names=signature.adult.textures.map(p=>p.split('\\').at(-1));
  const group=probe.breed==='Bunny'?(names.includes('bunnybrown2.bmp')?'brown':names[0]==='cottonwhite.bmp'?'white':names[1]==='terrypink.bmp'?'pink':'albino'):({190:'large',170:'normal',140:'dark'}[signature.adult.scales[0]]??'unknown');
- return{breed:probe.breed,seed,slot,group,observed:probe.observed,signature};
+ return{breed:probe.breed,seed,slot,group,observed:probe.observed,signature,primaryColors:bunnyPrimaryColors(R,slot)};
+}
+
+function bunnyPrimaryColors(R,slot){const a=R.owners.world.global66aacc.execution[`field${(0x3cf0+slot*16).toString(16)}`],all=a.execution.field4b64.field1414;return Object.fromEntries([['adult',all.field1e274],['young',all.field3c4e8]].map(([name,l])=>[name,Array.from(l.fieldd7d4).slice(0,l.field8)]));}
+
+export function expectedBunnyPalette({group,profile,authored,palette,lookup}) {
+ const lines=profile.split(/\r?\n/),start=lines.findIndex(s=>s.trim()==='[Ballz Info]');if(start<0)throw Error('Original Ballz Info absent');const rows=[];
+ for(const line of lines.slice(start+1)){if(!line.trim()||line.trimStart().startsWith('['))break;if(/^\s*(;|\/\/)/.test(line))continue;rows.push((line.split(/;|\/\//)[0].match(/-?\d+(?:\.\d+)?/g)??[]).map(Number));}
+ if(rows.some(row=>row.length<2||row.some(n=>!Number.isFinite(n))))throw Error('Invalid original numeric Ballz row');
+ if(rows.length!==67)throw Error('Expected original67 Bunny base balls');
+ const definition=n=>({0:244,8:248,9:7,255:245}[n]??n);
+ const map=n=>{if(group==='white'||n<0||[0,8,9,255].includes(n))return definition(n);const o=n*4;if([0,1,2].every(c=>authored[o+c]===palette[o+c]))return n;return lookup[((authored[o]&240)<<4)|(authored[o+1]&240)|(authored[o+2]>>>4)];};
+ return {primary:rows.map(r=>map(r[0])),outline:rows.map(r=>map(r[1])),authoredHead:rows[24][0]};
+}
+
+export function assertBunnyPalette(expected,primary,signature) {
+ for(const age of ['adult','young']) {
+  if(JSON.stringify(primary[age])!==JSON.stringify(expected.primary))throw Error(`${age} original-palette primary colors differ`);
+  for(let i=0;i<67;i++)if(signature[age].balls[i][1]!==expected.outline[i])throw Error(`${age} outline${i} differs`);
+ }
+}
+export function verifyPalette(R,{slot,group,profiles,authored}) {
+ const {world}=R.owners,palette=world.getNativeBitmapDibPalette(),lookup=world.getNativeBitmapPaletteLookup();
+ const profile=profiles[({white:'BN',pink:'BUNNYPINK',brown:'BUNNYBROWN',albino:'BUNNYALBINO'})[group]];
+ const expected=expectedBunnyPalette({group,profile,authored,palette,lookup}),actual=bunnyPrimaryColors(R,slot),sample=snapshotSample(R,{slot});
+ assertBunnyPalette(expected,actual,sample.signature);
+ const index=expected.primary[24];
+ return {group,expectedPrimary:expected.primary,actualPrimary:actual,head24:{authoredIndex:expected.authoredHead,gameIndex:index,rgb:Array.from(palette.slice(index*4,index*4+3)).reverse()},scope:'original profile primary and outline colors, adult and young; controlled original LnZ seed'};
 }

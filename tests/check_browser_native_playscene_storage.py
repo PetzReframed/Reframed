@@ -69,13 +69,30 @@ SCRIPT=r"""async()=>{
  const mz=Uint8Array.of(77,90,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0),mzId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',mz)),x=>x.toString(16).padStart(2,'0')).join('');
  await reject(()=>empty.restoreBackup(one({...entry,id:mzId,size:mz.length},mz)),'Editor playscene');
  check((await empty.loadFiles()).length===0,'rejected restores change nothing');
+ // Deletion is a durable CAS, not just a virtual-directory edit.
+ const deletionName=name+'-delete',deletion=await openBrowserNativePlaysceneStorage({name:deletionName});
+ const da=await deletion.commit({name:'A.env',bytes:first,stat:{ctime:1,mtime:2},expectedId:null}),db=await deletion.commit({name:'B.env',bytes:second,stat:{ctime:3,mtime:4},expectedId:null});
+ const newer=await deletion.commit({name:'A.env',bytes:third,stat:{ctime:1,mtime:5},expectedId:da.id});
+ await reject(()=>deletion.remove({name:'A.env',expectedId:da.id}),'conflicts');
+ await reject(()=>deletion.remove({name:'Missing.env',expectedId:newer.id}),'conflicts');
+ await reject(()=>deletion.remove({name:'A.env',expectedId:null}),'expected prior');
+ await reject(()=>deletion.remove({name:'../A.env',expectedId:newer.id}),'filename');
+ check((await deletion.loadFiles())[0].id===newer.id,'stale delete keeps latest head');
+ const erase=IDBObjectStore.prototype.delete;IDBObjectStore.prototype.delete=function(...args){if(this.transaction.db.name===deletionName)throw new DOMException('Injected deletion failure','UnknownError');return erase.apply(this,args);};
+ try{await reject(()=>deletion.remove({name:'A.env',expectedId:newer.id}),'Injected deletion');}finally{IDBObjectStore.prototype.delete=erase;}
+ check((await deletion.loadFiles()).length===2&&(await deletion.loadFiles())[0].id===newer.id,'aborted delete preserves records');
+ const removed=await deletion.remove({name:'a.env',expectedId:newer.id});check(removed.id===newer.id,'delete returns exact removed head');deletion.close();
+ const deletedReopened=await openBrowserNativePlaysceneStorage({name:deletionName}),kept=await deletedReopened.loadFiles();
+ check(kept.length===1&&kept[0].id===db.id&&equal(kept[0].bytes,second)&&kept[0].stat.ctime===3&&kept[0].stat.mtime===4,'reload deletion absence and other record exact');
+ const deletedFs=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Petz\\Resource'],currentDirectory:'C:\\Petz'});await createBrowserNativePlayscenePersistence({store:deletedReopened,filesystem:deletedFs});
+ check(!deletedFs.fileExists(da.path)&&deletedFs.fileExists(db.path),'fresh runtime does not resurrect deleted scene');deletedReopened.close();
  // Startup restore cost: open, load and mount with an empty store and with five playscenes.
  const timing=async db=>{const samples=[];for(let i=0;i<7;i++){const fsys=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Petz\\Resource\\Area'],currentDirectory:'C:\\Petz'}),t=performance.now(),s=await openBrowserNativePlaysceneStorage({name:db});await createBrowserNativePlayscenePersistence({store:s,filesystem:fsys});samples.push(performance.now()-t);s.close();}samples.sort((a,b)=>a-b);return{median:samples[3],max:samples[6]};};
  const five=await openBrowserNativePlaysceneStorage({name:name+'-five'});for(let i=0;i<5;i++)await five.commit({name:`Scene ${i}.env`,bytes:scene(new Uint8Array(200).fill(i)),stat:{ctime:1,mtime:1},expectedId:null});five.close();
  const emptyTiming=await timing(name+'-timing-empty'),fiveTiming=await timing(name+'-five');
  for(const s of[store,target,shared,empty])s.close();
- for(const db of['','-restore','-shared','-empty','-five','-timing-empty'])indexedDB.deleteDatabase(name+db);
- return{exactBytes:true,conflictRollback:true,quotaRollback:true,crossConnectionCAS:true,validation:true,restoreOrder:names,shippedKept:true,backupRoundTrip:true,backupDuplicates:true,backupKeepsExisting:true,backupRejectsTraversal:true,timing:{empty:emptyTiming,five:fiveTiming}};
+ for(const db of['','-restore','-shared','-empty','-five','-timing-empty','-delete'])indexedDB.deleteDatabase(name+db);
+ return{deletionCAS:true,deletionAbortRetention:true,deletionReloadAbsence:true,exactBytes:true,conflictRollback:true,quotaRollback:true,crossConnectionCAS:true,validation:true,restoreOrder:names,shippedKept:true,backupRoundTrip:true,backupDuplicates:true,backupKeepsExisting:true,backupRejectsTraversal:true,timing:{empty:emptyTiming,five:fiveTiming}};
 }"""
 def main():
  def route(request):

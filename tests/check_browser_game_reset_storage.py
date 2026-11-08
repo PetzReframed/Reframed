@@ -17,7 +17,7 @@ def main():
         path=request.request.url.removeprefix(ORIGIN).split('?',1)[0]
         if path=='/':request.fulfill(content_type='text/html',body='<title>Isolated reset storage check</title>');return
         file=ROOT/path.lstrip('/')
-        if path.startswith('/web/') and file.is_file():request.fulfill(content_type='text/javascript',body=file.read_text('utf-8'))
+        if path.startswith('/web/') and file.is_file():request.fulfill(content_type='application/json' if path=='/web/content/ui-en.json' else 'application/wasm' if path.endswith('.wasm') else 'text/javascript',body=file.read_bytes())
         else:request.fulfill(status=404,body='Missing test resource')
     with sync_playwright() as p:
         browser=p.chromium.launch(channel='msedge',headless=True)
@@ -47,7 +47,7 @@ def main():
               const original=await snapshot(),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),events=[];
               // These are real IDB requests/transactions; observers only record
               // successful completion order and never replace results or work.
-              const audited={open(name){events.push('open:'+name);const r=indexedDB.open(name);r.addEventListener('success',()=>{const db=r.result,transaction=db.transaction.bind(db);db.transaction=(...args)=>{const tx=transaction(...args);tx.addEventListener('complete',()=>events.push('commit:'+name));return tx;};});return r;}};
+              const audited={open(name,...args){events.push('open:'+name);const r=indexedDB.open(name,...args);r.addEventListener('success',()=>{const db=r.result,transaction=db.transaction.bind(db);db.transaction=(...args)=>{const tx=transaction(...args);tx.addEventListener('complete',()=>events.push('commit:'+name));return tx;};});return r;}};
               localStorage.setItem('petz-native.application.v1:setting','native');localStorage.setItem('petz-native.application.v1-files:lkv:test','file');localStorage.setItem('petz-port.frame-rate','40');localStorage.setItem('unrelated','keep');
               check(await resetBrowserGame({scope:'all',storage:localStorage,indexedDB:audited,close:async()=>false,reload:()=>reloads++})===false,'cancel result');
               check(events.length===0&&same(await snapshot(),original),'cancel touched IDB');check(localStorage.getItem('petz-native.application.v1:setting')==='native','cancel touched options');

@@ -52,7 +52,8 @@ import { createNativePetInternalsDestruction } from '../web/native-pet-internals
 const base64 = value => Uint8Array.from(atob(value), c => c.charCodeAt(0));
 const encode = value => Uint8Array.from(value, c => c.charCodeAt(0) & 255);
 const decode = value => Array.from(value, c => String.fromCharCode(c)).join('');
-export async function runNativeStartupFixture({source,assert,digest,installAudioPlatform=null,observeAllocation=null}, fullBootstrap=false, withAdoption=false, afterStartup=null, shellMode=0, beforeStartup=null) {
+export async function runNativeStartupFixture({source,assert,digest,installAudioPlatform=null,observeAllocation=null,pigsBunnies=false}, fullBootstrap=false, withAdoption=false, afterStartup=null, shellMode=0, beforeStartup=null) {
+  const fixtureRoot=pigsBunnies?'C:\\Petz':'C:\\Petz5';
   const payload=source.startup;
   const provider = await createNativeStartupResourcesFromPayload({ payload, breedId: payload.breedId });
   const adoption = withAdoption ? await createNativeAdoptionResourcesFromPayload({payload:source.adoption,moduleRegistry:provider.moduleRegistry}) : null;
@@ -67,7 +68,7 @@ export async function runNativeStartupFixture({source,assert,digest,installAudio
   const random = new NativeRandom(1), error = { code: 0, previousCode: 0, parameter: '' };
   const cache = { field0: null, field4: 0, field8: 0 };
   let shell = null;
-  const world = { ...heap.hostServices, ...provider.hostServices, stackCommands: source.commands,
+  const world = { nativePigsBunnies:pigsBunnies, ...heap.hostServices, ...provider.hostServices, stackCommands: source.commands,
     getNativePetUpdateStackBytes: (_actor,n) => new Uint8Array(n).fill(0xa5),
     enablePrimaryActions: true,
     nextUnixTime: () => 123, nextRandom: () => { randomCounts.general++; return random.next(); }, getNativeNullSprite: () => null,
@@ -92,7 +93,7 @@ export async function runNativeStartupFixture({source,assert,digest,installAudio
   };
   const names = await loadNativeStateNameResources({ fetchImpl: async () => ({ ok: true, json: async () => source.names }) });
   const display = {width:1024,height:768,bits:8};
-  let currentDirectory = 'C:\\Petz5';
+  let currentDirectory = fixtureRoot;
   const putAnsi=(output,text)=>{output.set(encode(text+'\0'));return text.length;};
   Object.assign(world, {global668a80:null,global668a84:null,global668a88:null,
     getPettingGoalTime:()=>123,
@@ -100,7 +101,7 @@ export async function runNativeStartupFixture({source,assert,digest,installAudio
     getDeviceCaps(dc,index){assert.equal(dc,display);return ({8:display.width,10:display.height,12:display.bits})[index];},
     getNativeShellWorkAreaScratch:()=>new Uint8Array(16).fill(0xa5),
     systemParametersInfoA(action,_parameter,output){assert.equal(action,48);new Int32Array(output.buffer,output.byteOffset,4).set([0,0,display.width,display.height]);return true;},
-    getModuleFileNameA(module,output){assert.equal(module,names.module);return putAnsi(output,'C:\\Petz5\\Petz 5.exe');},
+    getModuleFileNameA(module,output){assert.equal(module,names.module);return putAnsi(output,fixtureRoot+'\\Petz 5.exe');},
     getCurrentDirectoryA(_capacity,output){return putAnsi(output,currentDirectory);},
     setCurrentDirectoryA(path){currentDirectory=decode(path.subarray(0,path.indexOf(0)));return true;},
   });

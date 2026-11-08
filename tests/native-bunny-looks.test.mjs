@@ -3,6 +3,8 @@
 // merges them into BN.lnz at load: BN's structure, sounds and [Little one], and each
 // look's colours, textures and paint under one #4.A choice of the pet's LnZ seed.
 import test from 'node:test';
+import {NativeRandom} from '../web/goal-selection.js';
+import {createNativePetLnzLoading} from '../web/native-pet-lnz-loading.js';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -95,4 +97,55 @@ test('a fresh BN.lnz read gets the merged text, also through bnkit.lnz\'s [Defau
  assert.deepEqual(run(undefined,kit),[['\ptzfiles\cat\bn\bnkit.lnz',null],['\ptzfiles\cat\bn\bn.lnz',null]],'the switch off reads the module');
  assert.deepEqual(run(undefined,kit,0),[['saved',0],['saved',0]],'the switch off hands on the caller\'s own null');
  assert.deepEqual(run(looks,kit,0),[['saved',0],['saved',merged]],'a name the looks do not answer keeps it too');
+});
+
+
+test('unused Bunny authored colours use their shared BMP palette before real Ballz Info materialization',{skip:!process.env.PETZ_GAME_DIR},async()=>{
+ const {createNativeBitmapPaletteTables}=await import('../web/native-texture-codec.js'),{createNativeLnzBallInfo}=await import('../web/native-lnz-ball-info.js'),{createNativeLnzLoading}=await import('../web/native-lnz-loading.js'),{createNativeLnzAddedBalls}=await import('../web/native-lnz-added-balls.js'),{createHash}=await import('node:crypto');
+ const root=fileURLToPath(new URL('..',import.meta.url)),python=process.env.PETZ_TEST_PYTHON??join(root,'.venv','Scripts','python.exe');
+ const result=spawnSync(python,['-c',`import json,base64;from pathlib import Path;from petz.assets import PeFile;p=Path(r'${process.env.PETZ_GAME_DIR}');b=PeFile(p/'Resource/Catz/Bunny.cat');r=PeFile(p/'Resource/Petz 5 Rez.dll');enc=lambda x:base64.b64encode(x).decode();print(json.dumps({'lnz':{x.name.upper():enc(b.data[x.offset:x.offset+x.size]) for x in b.resources if x.kind=='LNZ'},'bmp':{x.name.upper():enc(r.data[x.offset:x.offset+x.size]) for x in r.resources if x.kind=='BMP' and x.name.upper() in ['TERRYPINK','BUNNYBROWN2','BUNNYTAN','BUNNYGREY']},'palette':enc((p/'Petz 5.exe').read_bytes()[8233768+54:8233768+1078])}))`],{cwd:root,encoding:'utf8',maxBuffer:1<<24});assert.equal(result.status,0,result.stderr);
+ const data=JSON.parse(result.stdout),decode=s=>Uint8Array.from(Buffer.from(s,'base64')),palette=decode(data.palette),{lookup}=createNativeBitmapPaletteTables(palette),resources=Object.entries(data.bmp).map(([name,raw])=>({name,type:'BMP',encoded:decode(raw)}));
+ const authored=resources[0].encoded.subarray(54,1074);assert.equal(createHash('sha256').update(authored).digest('hex'),'1f9e15d73701d114f4eadb027e8667139d05039c604854ec6f32f9a3b1d7580e');for(const row of resources)assert.deepEqual(row.encoded.subarray(54,1074),authored);
+ const mapped=i=>{const b=authored[i*4],g=authored[i*4+1],r=authored[i*4+2];return lookup[((b&240)<<4)|(g&240)|(r>>>4)];};assert.deepEqual([...authored.subarray(884,887)].reverse(),[210,138,136]);assert.deepEqual([...palette.subarray(884,887)].reverse(),[151,100,66]);assert.notEqual(mapped(221),221);
+ let calls=0;const service=createNativeBunnyLooks([{modules:[{container:'Catz/Bunny.cat',resources:Object.entries(data.lnz).map(([name,raw])=>({name,type:'LNZ',encoded:decode(raw)}))}]}],{resources},{palette:()=>{calls++;return{palette,lookup};}});assert.equal(calls,0,'palette unavailable during construction');
+ const merged=service.text(nul('\\ptzfiles\\cat\\bn\\bn.lnz')),pink=parse(merged,0),whiteRows=parse(merged,3),rawWhite=parse(Uint8Array.from([...decode(data.lnz.BN),0]),0);assert.deepEqual(whiteRows,rawWhite,'original white BN remains byte-semantic unchanged');assert.equal(calls,1);assert.equal(service.text(nul('bn.lnz')),merged);assert.equal(calls,1,'resolved palette and merged text are cached');
+ const realPackets=[{modules:[{container:'Catz/Bunny.cat',resources:Object.entries(data.lnz).map(([name,raw])=>({name,type:'LNZ',encoded:decode(raw)}))}]}];
+ const make=(bundle={resources},tables={palette,lookup},packets=realPackets)=>createNativeBunnyLooks(packets,bundle,{palette:()=>tables});
+ assert.throws(()=>make({resources:resources.slice(1)}).text(nul('bn.lnz')),/authored palette/);
+ const mismatched=resources.map(row=>({...row,encoded:row.encoded.slice()}));mismatched[1].encoded[54]^=1;
+ assert.throws(()=>make({resources:mismatched}).text(nul('bn.lnz')),/disagree/);
+ const malformed=resources.map(row=>({...row,encoded:row.encoded.slice()}));malformed[0].encoded[28]=24;
+ assert.throws(()=>make({resources:malformed}).text(nul('bn.lnz')),/unsupported authored palette/);
+ assert.throws(()=>make(undefined,{palette:new Uint8Array(4),lookup}).text(nul('bn.lnz')),/initialized native palette/);
+ assert.throws(()=>make(undefined,{palette,lookup:new Uint8Array(4096).fill(8)}).text(nul('bn.lnz')),/cannot be represented/);
+ const invalidPackets=structuredClone(realPackets),invalid=invalidPackets[0].modules[0].resources.find(row=>row.name==='BUNNYPINK');invalid.encoded=ascii(String.fromCharCode(...invalid.encoded).replace('221','999'));
+ assert.throws(()=>make(undefined,undefined,invalidPackets).text(nul('bn.lnz')),/invalid colour index/);
+ const rows=pink['[Ballz Info]'].map(nul),section={index:0},lnz={field8:67,fieldc:0,field10:0,fieldffd4:0,fieldffd8:new Int32Array(15),field15110:new Int32Array(14),field8cc:{field0:[{},{},{}],field4:3,field8:3},field8dc:Array.from({length:512},()=>({field0:-1,field4:1,field8:{field0:null,field4:0,field8:0}}))};for(const key of['fieldd7d4','fielddfd4','fielde7d4','fieldefd4','field1ca70','field1d270','fieldf7d4'])lnz[key]=new Int32Array(512);
+ const world={getNativeLnzParserLocale:()=>'C'};createNativeLnzBallInfo(world,{nextLine:()=>rows[section.index++]??null,availableGroups:v=>createNativeLnzLoading(world).availableGroups(v),fixTextures:v=>createNativeLnzAddedBalls(world).fixTextures(v)}).loadBallInfo(lnz,section);
+ assert.equal(lnz.fieldd7d4[24],mapped(221),'pink head must retain authored pink rather than active-palette brown');assert.equal(lnz.fieldd7d4[14],mapped(65),'authored near-white eye must not become brown');assert.deepEqual(pink['[256 Eyelid Color]'],[String(mapped(221))]);
+ for(const [value,name]of[[0,'BUNNYPINK'],[1,'BUNNYBROWN'],[2,'BUNNYALBINO']]){const corrected=parse(merged,value),original=parse(Uint8Array.from([...decode(data.lnz[name]),0]),0);for(const[key,cols]of[['[Ballz Info]',[0,1]],['[Paint Ballz]',[5,6]],['[Add Ball]',[4,5]]]){const nums=line=>line.match(/-?\d+(?:\.\d+)?/g)?.map(Number)??[];const a=corrected[key].map(nums),b=original[key].map(nums);assert.equal(a.length,b.length);for(let i=0;i<a.length;i++)for(let k=0;k<b[i].length;k++)if(key==='[Ballz Info]'&&i===44&&k===7&&name!=='BUNNYALBINO')assert.equal(a[i][k],a[3][k],'tail puff texture matches body');else if(!cols.includes(k)||b[i][k]<0||[0,8,9,255].includes(b[i][k]))assert.equal(a[i][k],b[i][k],`${name} ${key} row${i} column${k}`);}}
+});
+
+function parsedMember(service,seed,{adopting=false,saved=null}={}){
+ const section={field0:new Uint8Array(260),field104:0,field194:0,field108:new Int32Array(26),field198:{field0:[],field4:0,field8:0},field170:{field0:[],field4:0,field8:0},field17c:{field0:[],field4:0,field8:0,fieldc:0,field10:null,field14:-1}},random=new NativeRandom(1);
+ const world={nativeBunnyLooks:service,getNativeLnzParserLocale:()=>'C',seedNativeLnzSectionRandom:n=>random.reseed(n),nextNativeLnzSectionRandom:()=>random.next(),getNativeLnzSectionTickCount:()=>170,allocateNativePetConstruction:n=>Array(n/4),freeNativePetConstruction(){},reportNativeLnzParserWarning(){},readNativeLnzSectionResource:(_s,_n,_l,source)=>source,parseNativeLnzSectionResource:(s,b)=>createNativeLnzParser(world).parse(s,b.slice())};
+ const load=()=>createNativeLnzSections(world).reload(section,nul('bn.lnz'),seed,{},saved);if(adopting)service.withAdoption(load);else load();
+ const ball=section.field17c.field0.slice(0,section.field17c.field4).find(e=>text(e.field0)==='[Ballz Info]');
+ return{section,look:text(ball.field4[0]).trim()};
+}
+test('actual native letter parser excludes pink only during adoption and stores a stable reload seed without changing existing pink',()=>{
+ const service=createNativeBunnyLooks([packet()],looks);let pinkSeed;
+ for(let seed=1;seed<60;seed++){
+  const old=parsedMember(service,seed),fresh=parsedMember(service,seed,{adopting:true});
+  assert.notEqual(fresh.look,'pink-ball');assert.equal(parsedMember(service,fresh.section.field104).look,fresh.look,'empty saved text reload uses published native seed');
+  if(old.look==='pink-ball'){pinkSeed??=seed;assert.notEqual(fresh.section.field104,seed);}else assert.equal(fresh.section.field104,seed,'enabled looks keep original seed');
+ }
+ assert.ok(pinkSeed);assert.equal(parsedMember(service,pinkSeed).look,'pink-ball');
+ const failure=Error('initializer failed');assert.throws(()=>service.withAdoption(()=>{throw failure;}),e=>e===failure);assert.equal(parsedMember(service,pinkSeed).look,'pink-ball','scope restored on failure');
+ const saved=mergeNativeBunnyLooks(ascii(white),ascii(base('albino')),ascii(base('brown')),ascii(base('pink'))),copy=saved.slice();
+ assert.equal(parsedMember(service,pinkSeed,{adopting:true,saved}).look,'pink-ball','caller-owned saved text wins');assert.deepEqual(saved,copy);
+ const member=()=>({field8b8:null,field8b0:{field0:nul('bn.lnz'),field104:0},field33a8:nul('bnkit.lnz')}),adult=member(),young=member(),root={field8b8:null,field1e274:adult,field3c4e8:young,field5a75c:0};
+ const world={loadPetLnzMember(_actor,lnz,_name,_ref,seed){const loaded=parsedMember(service,seed);lnz.field8b0=loaded.section;lnz.look=loaded.look;}};
+ service.withAdoption(()=>createNativePetLnzLoading({execution:{}},world).loadMembers(root,nul('bn.lnz'),pinkSeed,null,()=>null));
+ assert.notEqual(root.field5a75c,pinkSeed);assert.equal(root.field5a75c,adult.field8b0.field104);assert.equal(young.field8b0.field104,root.field5a75c);assert.equal(parsedMember(service,root.field5a75c).look,adult.look);
 });

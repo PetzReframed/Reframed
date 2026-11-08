@@ -3,14 +3,14 @@ import {createUiAvailability,menuControlKey,loadUiConfiguration,guardUiCommands}
 import {createBrowserApplicationMenuPlatform} from '../web/browser-application-menu-platform.js';
 import {mountNativeApplicationPage} from '../web/native-application-page.js';
 function dom(view={}){
- const doc={addEventListener(){},removeEventListener(){},defaultView:{addEventListener(){},removeEventListener(){},console:{error(){}},AudioContext:class{constructor(){throw Error('audio unavailable');}},...view},createElement(tag){const e={tag,ownerDocument:doc,style:{},dataset:{},children:[],listeners:{},disabled:false,hidden:false,offsetLeft:0,clientHeight:500,setAttribute(k,v){this[k]=v;},addEventListener(k,f){this.listeners[k]=f;},removeEventListener(k){delete this.listeners[k];},appendChild(child){child.parentElement=this;this.children.push(child);return child;},append(...children){children.forEach(c=>this.appendChild(c));},replaceChildren(...children){this.children=[];this.append(...children);},remove(){const p=this.parentElement;if(p)p.children.splice(p.children.indexOf(this),1);},replaceWith(other){const p=this.parentElement;other.parentElement=p;p.children.splice(p.children.indexOf(this),1,other);},focus(){doc.activeElement=this;},querySelector(){return this.children.find(x=>x.tag==='button'&&!x.disabled);}};return e;}};
+ const doc={documentElement:{lang:''},addEventListener(){},removeEventListener(){},defaultView:{MutationObserver:class{observe(){}disconnect(){}},innerWidth:1200,innerHeight:900,addEventListener(){},removeEventListener(){},console:{error(){}},AudioContext:class{constructor(){throw Error('audio unavailable');}},...view},createElement(tag){const e={tag,ownerDocument:doc,style:{},dataset:{},children:[],listeners:{},disabled:false,hidden:false,offsetLeft:0,clientHeight:500,setAttribute(k,v){this[k]=v;},addEventListener(k,f){this.listeners[k]=f;},removeEventListener(k){delete this.listeners[k];},appendChild(child){child.parentElement=this;this.children.push(child);return child;},append(...children){children.forEach(c=>this.appendChild(c));},replaceChildren(...children){this.children=[];this.append(...children);},remove(){const p=this.parentElement;if(p)p.children.splice(p.children.indexOf(this),1);},replaceWith(other){const p=this.parentElement;other.parentElement=p;p.children.splice(p.children.indexOf(this),1,other);},showModal(){this.open=true;},close(){this.open=false;},focus(){doc.activeElement=this;},getBoundingClientRect(){return{left:0,top:0,width:1024,height:768,right:1024,bottom:768};},querySelectorAll(){return[];},getAttribute(k){return this[k]??null;},removeAttribute(k){delete this[k];},select(){},querySelector(){return this.children.find(x=>x.tag==='button'&&!x.disabled);}};return e;}};
  const root=doc.createElement('div');root.parentElement={clientHeight:500};doc.body=doc.createElement('body');return{doc,root};
 }
 // Every button under an element, including the Run overlay inside the game frame.
 const buttons=e=>(e.children??[]).flatMap(c=>c.tag==='button'?[c,...buttons(c)]:buttons(c));
-function menu(config={},importPet=undefined){
+function menu(config={},importPet=undefined,playerFiles=null){
  const {root}=dom(),sent=[],handle={},file={},web={},nested={},hwnd={},trees=new Map([[handle,[{text:'&File',id:null,flags:0,children:file},{text:'&Web',id:null,flags:0,children:web}]],[file,[{text:'&Import From',id:null,flags:0,children:nested},{text:'',id:0,flags:0},{text:'E&xit',id:20003,flags:0},{text:'Native disabled',id:9,flags:3}]],[web,[{text:'Website',id:8,flags:0}]],[nested,[{text:'Saved pet',id:7,flags:0}]]]);
- const resources={menuItems:h=>trees.get(h)},platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:config,importPet,sendMessage:(...a)=>sent.push(a)}),binding=platform.attachMenu(handle,root,hwnd);return{root,sent,hwnd,platform,binding,trees,file};
+ const resources={menuItems:h=>trees.get(h)},platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:config,importPet,playerFiles,sendMessage:(...a)=>sent.push(a)}),binding=platform.attachMenu(handle,root,hwnd);return{root,sent,hwnd,platform,binding,trees,file};
 }
 test('containers inherit restrictions and deployment cannot undo runtime disabled state',()=>{
  const p=createUiAvailability({hidden:['menu.web'],disabled:['toolbar']});assert.equal(p.allowed('menu.website'),true);assert.equal(p.allowed('menu.web.links'),false);const e={dataset:{}};p.apply(e,'toolbar.start');assert.equal(e.disabled,true);assert.equal(e.hidden,false);p.apply(e,'menu.file',{disabled:true});assert.equal(e.disabled,true);assert.equal(menuControlKey('menu.file','&Import From...\tCtrl+I'),'menu.file.import_from');
@@ -32,36 +32,51 @@ test('native command click and accelerator share the same policy, unrelated mess
 test('enabled command dispatches original ID and native-disabled command cannot dispatch',()=>{
  const f=menu();f.root.children[0].listeners.click();const panel=f.root.children.at(-1),disabled=panel.children.find(x=>x.textContent==='Native disabled');disabled.listeners.click();assert.equal(f.sent.length,1);panel.children.find(x=>x.textContent==='Exit').listeners.click();assert.equal(f.sent.at(-1)[1],0x111);assert.equal(f.sent.at(-1)[2],20003);f.binding.dispose();assert.equal(f.root.children.length,0);
 });
-// Run lives in an overlay inside the game frame, which is the page's first child; the page has no title or Import pet button.
-test('page restrictions guard public toolbar methods before audio or file I/O',async()=>{
+// Run lives in the game overlay; File actions use real menu rows, never hidden toolbar proxies.
+test('page restrictions guard File save and toolbar methods before audio or file I/O',async()=>{
  const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:{hidden:['toolbar.import_pet'],disabled:['toolbar.start','toolbar.save_pets','toolbar.close_game']}}),controls=buttons(root);
- assert.deepEqual(controls.map(x=>x.textContent),['Run','Save pets','Close game','Back up','Restore','Copy error report']);assert.equal(controls.find(x=>x.textContent==='Copy error report').parentElement.hidden,true);assert.equal(root.children[0].children.some(x=>x.tag==='h1'),false);
- const run=controls.find(x=>x.textContent==='Run');assert.equal(run.disabled,true);assert.equal(run.hidden,false);assert.equal(run.parentElement.style.position,'absolute');assert.equal(run.parentElement.style.display,'flex');assert.equal(root.children[0].children[0],run.parentElement.parentElement,'the game area comes first, the page controls below it');
+ assert.equal(controls.some(x=>x.textContent==='Save pets'||x.textContent==='Save Petz'),false,'no external or hidden Save button');
+ const run=controls.find(x=>x.textContent==='Run');assert.equal(run.disabled,true);assert.equal(run.hidden,false);assert.equal(run.parentElement.style.position,'absolute');assert.equal(run.parentElement.style.display,'flex');
+ controls.find(x=>x.textContent==='File').listeners.click();const save=buttons(root).find(x=>x.dataset.portCommand==='save');assert.equal(save.textContent,'Save Petz');assert.equal(save.disabled,true);save.listeners.click();
  await session.start();await session.importPet({arrayBuffer(){assert.fail('restricted file read');}});await session.savePets();assert.equal(await session.close(),false);assert.equal(session.snapshot().phase,'idle');
 });
-test('Back up and Restore follow toolbar.back_up, toolbar.restore and toolbar; both are available before Run',()=>{
- const state=config=>{const {root}=dom();mountNativeApplicationPage(root,{uiConfiguration:config});return buttons(root).filter(x=>['Back up','Restore'].includes(x.textContent)).map(x=>[x.textContent,x.dataset.uiControl,x.hidden,x.disabled]);};
- assert.deepEqual(state({}),[['Back up','toolbar.back_up',false,false],['Restore','toolbar.restore',false,false]]);
- assert.deepEqual(state({disabled:['toolbar.back_up'],hidden:['toolbar.restore']}),[['Back up','toolbar.back_up',false,true],['Restore','toolbar.restore',true,true]]);
- assert.deepEqual(state({hidden:['toolbar']}).map(x=>x[2]),[true,true]);
+test('File Back Up and Restore preserve toolbar aliases and command/menu policies before Run',()=>{
+ const state=config=>{const {root}=dom();mountNativeApplicationPage(root,{uiConfiguration:config});buttons(root).find(x=>x.textContent==='File')?.listeners.click();return buttons(root).filter(x=>['backup','restore'].includes(x.dataset.portCommand));};
+ assert.deepEqual(state({}).map(x=>[x.textContent,x.dataset.uiControl,x.disabled]),[['Back Up...','menu.file.back_up',false],['Restore...','menu.file.restore',false]]);
+ for(const key of ['toolbar.back_up','menu.file.back_up','command.61400']){const rows=state({disabled:[key]});const backup=rows.find(x=>x.dataset.portCommand==='backup');assert.equal(backup.disabled,true,key);backup.listeners.click();assert.equal(state({hidden:[key]}).some(x=>x.dataset.portCommand==='backup'),false,key);}
+ for(const key of ['toolbar.restore','menu.file.restore','command.61401']){const row=state({disabled:[key]}).find(x=>x.dataset.portCommand==='restore');assert.equal(row.disabled,true,key);row.listeners.click();assert.equal(state({hidden:[key]}).some(x=>x.dataset.portCommand==='restore'),false,key);}
+ assert.deepEqual(state({hidden:['toolbar']}),[]);assert.deepEqual(state({hidden:['menu.file']}),[]);
 });
 // The ring is the loading line's first child: it is seen exactly while the line is, unless its key hides it.
-test('the loading indicator shows with the loading text, hides on failure and follows toolbar.loading_indicator',async()=>{
- const mount=(config,resume)=>{const {doc,root}=dom({AudioContext:class{resume(){return resume();}}}),session=mountNativeApplicationPage(root,{uiConfiguration:config}),find=e=>e.role==='status'&&e['aria-live']?e:(e.children??[]).map(find).find(Boolean),progress=find(root.children[0].children[0]),[ring,label]=progress.children;return{session,progress,ring,label,seen:()=>!progress.hidden&&!ring.hidden};};
- const loading=mount({},()=>new Promise(()=>{}));assert.equal(loading.ring.className,'petz-loading-indicator');assert.equal(loading.ring['aria-hidden'],'true');assert.equal(loading.ring.dataset.uiControl,'toolbar.loading_indicator');assert.equal(loading.seen(),false,'nothing loads before Run');
- void loading.session.start();assert.equal(loading.seen(),true);assert.equal(loading.label.textContent,'Loading game engine and files…');assert.equal(loading.session.snapshot().loading,'Loading game engine and files…');
- const failing=mount({},()=>Promise.reject(Error('audio blocked')));await failing.session.start();assert.equal(failing.session.snapshot().phase,'failed');assert.equal(failing.seen(),false);assert.equal(failing.session.snapshot().loading,null);
- for(const hidden of [['toolbar.loading_indicator'],['toolbar']]){const h=mount({hidden},()=>new Promise(()=>{}));void h.session.start();assert.equal(h.ring.hidden,true,String(hidden));assert.equal(h.progress.hidden,hidden[0]==='toolbar'?true:false,'the text stays unless Run itself is hidden');}
- const disabled=mount({disabled:['toolbar.loading_indicator']},()=>new Promise(()=>{}));void disabled.session.start();assert.equal(disabled.seen(),true,'disabling has no effect on a display-only control');
+test('File Save Petz dispatches the page callback once and all policy aliases block it',()=>{
+ const open=(config,callback)=>{const f=menu(config,undefined,callback);f.root.children[0].listeners.click();return{f,row:buttons(f.root).find(x=>x.dataset.portCommand==='save')};};
+ const calls=[],{f,row}=open({},kind=>calls.push(kind));const sent=f.sent.length;row.listeners.click();assert.deepEqual(calls,['save']);assert.ok(f.sent.slice(sent).every(([,message])=>message!==0x111),'port save never enters the native WM_COMMAND dispatcher');
+ for(const key of ['menu.file.save_petz','command.61402','toolbar.save_pets','toolbar']){
+  assert.equal(open({hidden:[key]},()=>assert.fail('hidden save')).row,undefined,key);
+  const blocked=open({disabled:[key]},()=>assert.fail('disabled save'));assert.equal(blocked.row.disabled,true,key);blocked.row.listeners.click();
+ }
+ const expected=Error('page save failure'),failed=open({},()=>{throw expected;});assert.throws(()=>failed.row.listeners.click(),e=>e===expected,'menu does not swallow its owner callback error');
+});
+
+test('the loading indicator follows policy during resource loading and hides on startup failure',async()=>{
+ const mount=config=>{const {view}=audioView(),{root}=dom(view),session=mountNativeApplicationPage(root,{uiConfiguration:config}),find=e=>e.role==='status'&&e['aria-live']?e:(e.children??[]).map(find).find(Boolean),progress=find(root),[ring,label]=progress.children;return{session,progress,ring,label};};
+ for(const config of [{},{hidden:['toolbar.loading_indicator']},{disabled:['toolbar.loading_indicator']}]){
+  const f=mount(config);assert.equal(f.progress.hidden,true);const pending=f.session.start();assert.equal(f.session.snapshot().phase,'loading');assert.equal(f.progress.hidden,false);assert.equal(f.label.textContent,'Loading game engine and files…');assert.equal(f.ring.hidden,Boolean(config.hidden));assert.equal(f.ring.dataset.uiControl,'toolbar.loading_indicator');
+  await pending;assert.equal(f.session.snapshot().phase,'failed','this unit has no IndexedDB/native engine owner');assert.equal(f.progress.hidden,true);assert.equal(f.session.snapshot().loading,null);
+ }
+ const restricted=mount({hidden:['toolbar']});await restricted.session.start();assert.equal(restricted.session.snapshot().phase,'idle');assert.equal(restricted.progress.hidden,true);
 });
 test('the import menu keys and the toolbar.import_pet alias all restrict page import',async()=>{
  for(const config of [{hidden:['command.61100']},{disabled:['menu.file.import_from.petz_5']},{disabled:['toolbar.import_pet']},{disabled:['toolbar']},{hidden:['menu.file']}]){
   const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:config});assert.equal(await session.importPet({arrayBuffer(){assert.fail('restricted file read');}}),undefined,JSON.stringify(config));
  }
 });
-test('page failure disables game actions while retaining the error-copy action',async()=>{
- const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:{hidden:['toolbar.import_pet']}});await session.start();assert.equal(session.snapshot().phase,'failed');const controls=buttons(root);assert.ok(controls.filter(x=>x.textContent!=='Copy error report').every(x=>x.disabled));const copy=controls.find(x=>x.textContent==='Copy error report');assert.equal(copy.disabled,false);assert.equal(copy.parentElement.hidden,false);
- const run=controls.find(x=>x.textContent==='Run');assert.equal(run.hidden,true);assert.equal(session.snapshot().loading,null);assert.equal(run.parentElement.style.display,'none');
+test('page failure disables game actions while retaining modal error copy and retry access',async()=>{
+ const {doc,root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:{hidden:['toolbar.import_pet']}});await session.start();assert.equal(session.snapshot().phase,'failed');
+ const run=buttons(root).find(x=>x.textContent==='Run'),close=buttons(root).find(x=>x.textContent==='Close game');assert.equal(run.disabled,true);assert.equal(close.disabled,true);assert.equal(run.hidden,true);assert.equal(session.snapshot().loading,null);assert.equal(run.parentElement.style.display,'none');
+ const findStatus=e=>e.dataset?.gameStatus==='true'?e:(e.children??[]).map(findStatus).find(Boolean);assert.equal(findStatus(root).hidden,true,'fatal crash uses the modal, not a duplicate game notice');
+ const dialog=doc.body.children.find(x=>x.tag==='dialog');assert.equal(dialog.open,true);const copy=buttons(dialog).find(x=>x.textContent==='Copy error report');assert.equal(copy.disabled,false);assert.equal(await session.close(),false);await session.savePets();assert.equal(session.snapshot().phase,'failed');
+ dialog.close();buttons(root).find(x=>x.textContent==='View error report').listeners.click();assert.equal(dialog.open,true);
 });
 test('File > Import From gains port-only Petz 4 and Petz 5 rows in one even column; Petz 5 asks the page for a file',()=>{
  let requests=0;const f=menu({},()=>requests++);f.root.children[0].listeners.click();const panel=f.root.children.at(-1);panel.children[0].listeners.click();
@@ -100,18 +115,17 @@ function audioView(){
 test('PETZ_SKIP_PREGAME unset leaves the page waiting for Run',()=>{
  for(const uiConfiguration of [{},{skipPregame:false}]){
   const {audio,view}=audioView(),{root}=dom(view),session=mountNativeApplicationPage(root,{uiConfiguration});
-  assert.equal(session.snapshot().phase,'idle');assert.equal(audio.contexts.length,0);assert.deepEqual(audio.listeners.filter(x=>x.type!=='blur'&&x.type!=='focus'),[],'no audio-resume listeners (blur/focus belong to the Sound Options background mute)');
+  assert.equal(session.snapshot().phase,'idle');assert.equal(audio.contexts.length,0);assert.deepEqual(audio.listeners.filter(x=>['pointerdown','pointerup','keydown'].includes(x.type)),[],'no audio-resume listeners (blur/focus belong to the Sound Options background mute)');
   const run=buttons(root).find(x=>x.textContent==='Run');assert.equal(run.disabled,false);assert.equal(run.hidden,false);assert.equal(session.snapshot().loading,null);
  }
 });
-test('PETZ_SKIP_PREGAME launches on mount and resumes audio on the first input instead of awaiting activation',async()=>{
- const {audio,view}=audioView(),{root}=dom(view),session=mountNativeApplicationPage(root,{uiConfiguration:{skipPregame:true}});
- assert.equal(session.snapshot().phase,'loading');assert.equal(audio.contexts.length,1);assert.equal(audio.contexts[0].resumed,0);
- const run=buttons(root).find(x=>x.textContent==='Run');assert.equal(run.disabled,true);assert.equal(run.hidden,true);assert.equal(session.snapshot().loading,'Loading game engine and files…');
- const resume=audio.listeners.filter(x=>x.type!=='blur'&&x.type!=='focus'); //blur/focus: Sound Options' background mute
- assert.deepEqual(resume.map(x=>[x.type,x.options]),[['pointerdown',{once:true,capture:true}],['keydown',{once:true,capture:true}]]);
- resume[0].fn();resume[1].fn();assert.equal(audio.contexts[0].resumed,1);
- await session.start();assert.equal(audio.contexts.length,1);
+test('PETZ_SKIP_PREGAME waits for audio and retries a rejected activation without duplicate startup',async()=>{
+ const {audio,view}=audioView(),{root}=dom(view);let rejected=true;view.AudioContext.prototype.resume=function(){this.resumed++;if(rejected)return Promise.reject(Error('activation denied'));this.state='running';return Promise.resolve();};
+ const session=mountNativeApplicationPage(root,{uiConfiguration:{skipPregame:true}});assert.equal(session.snapshot().phase,'awaiting-audio');assert.equal(audio.contexts.length,1);assert.equal(audio.contexts[0].resumed,0);
+ const run=buttons(root).find(x=>x.textContent==='Start game');assert.equal(run.disabled,false);assert.equal(run.hidden,false);
+ const resume=audio.listeners.filter(x=>['pointerdown','pointerup','keydown'].includes(x.type));assert.deepEqual(resume.map(x=>[x.type,x.options]),[['pointerdown',{capture:true}],['pointerup',{capture:true}],['keydown',{capture:true}]]);
+ await session.start();await new Promise(resolve=>setImmediate(resolve));assert.equal(session.snapshot().phase,'awaiting-audio');assert.equal(audio.contexts[0].resumed,1);
+ rejected=false;resume.find(x=>x.type==='pointerup').fn();await new Promise(resolve=>setImmediate(resolve));assert.equal(audio.contexts[0].resumed,2);assert.equal(audio.contexts.length,1);assert.notEqual(session.snapshot().phase,'awaiting-audio');
 });
 test('PETZ_SKIP_PREGAME respects a restricted Run control',()=>{
  const {audio,view}=audioView(),{root}=dom(view),session=mountNativeApplicationPage(root,{uiConfiguration:{skipPregame:true,disabled:['toolbar.start']}});

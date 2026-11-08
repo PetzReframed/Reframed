@@ -1,3 +1,4 @@
+import {createNativeShellStorage} from '../web/native-shell-construction.js';
 import {createNativeApplicationCaseMessages} from '../web/native-application-case-messages.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -143,11 +144,11 @@ test('MusicBox_plan phase 12 picks the downloaded action from biorhythm, traits 
 });
 
 test('MusicBox_plan phase 13 ends with the song and returns to the box when the pet is off screen',()=>{
- const {world,box,shell}=fixture(),tables=nativeMusicBoxBehaviorTables({container:'Toyz/Music Box.toy'}),descriptor={field0:tables.plan};
+ const {world,box,heap}=fixture(),shell=createNativeShellStorage(heap.registerStaticStorage(new Uint8Array(0x764))),tables=nativeMusicBoxBehaviorTables({container:'Toyz/Music Box.toy'}),descriptor={field0:tables.plan};world.getShlGlobals=()=>shell;
  const manager=[],pet={execution:{field0:{address:0x5b7e28},field3d50:{}}},rect={field0:100,field4:100,field8:200,fieldc:200};
  world.invokeNativeMusicBoxPlanVirtual=(_p,_t,slot,...args)=>{if(slot===0x28)return rect;if(slot===0x84)return manager.push(['reset',...args]);throw Error('slot '+slot.toString(16));};
  world.invokeNativeMusicBoxPlanManagerVirtual=(_m,_t,slot,...args)=>manager.push([slot,args[1]]);
- box.execution.field3acc=17;shell.field2ac={field0:0,field4:0,field8:640,fieldc:480};
+ box.execution.field3acc=17;Object.assign(shell.field2ac,{left:0,top:0,right:640,bottom:480});
  const plan=()=>({field34:2,field38:13,field4:9,field14:box,field24:null});
  box.execution.flag3c72=1;createNativeMusicBoxBehavior(world).executePlan(descriptor,pet,plan());assert.deepEqual(manager,[],'playing and on screen: stay');
  rect.field0=620;rect.field8=720;const p=plan();createNativeMusicBoxBehavior(world).executePlan(descriptor,pet,p);assert.deepEqual(manager,[[0x68,8]]);assert.equal(p.flag6c,1);
@@ -178,3 +179,19 @@ test('destruction clears pending selector before freeing the song vector',()=>{c
 test('escaped ampersands in long native filenames retain complete labels',()=>{const f=fixture(),name='&'.repeat(230)+'.wav';f.heap.bytes(f.s.field3cb4,0,256).fill(0);f.heap.bytes(f.s.field3cb4,0,256).set(ansi(name));openTracks(f);assert.equal(f.menus[0][0].text,'&&'.repeat(230));});
 
 test('catalog beyond reserved command range keeps native cycling, including muted behavior',()=>{for(const sound of [0,1]){const f=fixture();f.world.nextRandom=()=>0;f.s.field3cb0=257;f.s.field3ca8=0;f.shell.flag3ec=sound;openTracks(f);assert.equal(f.menus.length,0);assert.equal(f.s.field3ca8,sound?1:0);assert.equal(f.songs.length,sound);assert.equal(f.s.field3cac,675);}});
+
+for(const left of[0,-100,150])test(`Music Box dance viewport intersection uses numeric canonical edges at ${left}`,()=>{
+ const {world,box,heap}=fixture(),shell=createNativeShellStorage(heap.registerStaticStorage(new Uint8Array(0x764)));
+ Object.assign(shell.field2ac,{left,top:20,right:left+640,bottom:500});world.getShlGlobals=()=>shell;
+ const descriptor={field0:nativeMusicBoxBehaviorTables({container:'Toyz/Music Box.toy'}).plan};
+ const pet={execution:{field0:{address:0x5b7e28},field3d50:{}}};box.execution.field3acc=17;box.execution.flag3c72=1;
+ for(const [dx,y,w,h,away] of [[100,100,100,100,false],[-70,100,100,100,false],[-71,100,100,100,true],[610,100,100,100,false],[611,100,100,100,true],[100,-50,100,100,false],[100,-51,100,100,true],[100,470,100,100,false],[100,471,100,100,true],[640,100,100,100,true]]){
+  const rect={field0:left+dx,field4:y,field8:left+dx+w,fieldc:y+h},events=[];
+  world.nextRandom=()=>assert.fail('visibility gate must not consume RNG');
+  world.invokeNativeMusicBoxPlanVirtual=(_p,_t,slot)=>{assert.equal(slot,0x28);events.push('rect');return rect;};
+  world.invokeNativeMusicBoxPlanManagerVirtual=(_m,_t,slot,...args)=>events.push([slot,args[1]]);
+  const plan={field34:2,field38:13,field4:9,field14:box,field24:null,flag6c:0};
+  createNativeMusicBoxBehavior(world).executePlan(descriptor,pet,plan);
+  assert.deepEqual(events,away?['rect',[0x68,8]]:['rect'],JSON.stringify(rect));assert.equal(plan.flag6c,away?1:0);
+ }
+});

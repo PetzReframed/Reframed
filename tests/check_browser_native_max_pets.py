@@ -17,6 +17,7 @@ Real pointer input except where noted. With --max 4 (default):
 --max 2 checks the original: no arrows, two slots, and after round two only the two new pets
 hold slots.
 Default worker runtime; --runtime main runs the same input on the main thread."""
+from tests.native_manual_save import save_petz
 import argparse, json, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -190,7 +191,7 @@ def run(browser, origin, runtime, most, shots):
             if name == 'Kitchen': shot('kitchen')
         # Save pets, then reload the page: the same roster starts again.
         roster = sorted(state()['roster'])
-        page.get_by_role('button', name='Save pets', exact=True).click()
+        save_petz(page)
         page.get_by_role('status').filter(has_text='saved').first.wait_for(timeout=120000)
         page.reload(); page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")

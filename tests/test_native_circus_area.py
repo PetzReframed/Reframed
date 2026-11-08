@@ -130,6 +130,23 @@ class CircusAreaSource(unittest.TestCase):
                 self.assertEqual(exports[imports[struct.unpack('<I',thunk[2:])[0]]],address)
         self.assertEqual(exe.get_data(0x4098f0-exe.OPTIONAL_HEADER.ImageBase,1),b'\xc3')
 
+    def test_first_fill_reads_viewport_dwords_before_floor_and_explicit_gate(self):
+        a = self.asm(0x3ef0)
+        # Shell+2ac is the numeric left DWORD, not the RECT object itself.
+        reads = ['mov ecx, dword ptr [eax + 0x2ac]',
+                 'mov edx, dword ptr [eax + 0x2b4]',
+                 'mov ebx, dword ptr [eax + 0x2b0]',
+                 'mov edi, dword ptr [eax + 0x2b8]']
+        indices = [a.index(line) for line in reads]
+        self.assertEqual(indices, sorted(indices))
+        floor = a.index('call dword ptr [eax + 0xbc]')
+        self.assertLess(indices[-1], a.index('lea eax, [edx + ecx]'))
+        self.assertLess(a.index('lea eax, [edx + ecx]'), floor)
+        self.assertLess(a.index('lea eax, [ebx + edi]'), floor)
+        self.assertLess(floor, a.index('test al, al'))
+        self.assertLess(a.index('test al, al'),
+                        a.index('mov dword ptr [esp + 0x18], 0x320'))
+
     def test_first_fill_cannon_and_five_shelf_toys_ignore_mode(self):
         a = self.asm(0x3ef0)
         for line in ['mov al, byte ptr [esp + 0x1c]', 'jne 0x10003feb',

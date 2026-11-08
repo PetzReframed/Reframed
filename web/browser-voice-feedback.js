@@ -7,17 +7,17 @@
 // heard result reaches the game, and each result replaces the text and fades
 // out after about two seconds. It sits top centre, under the menu bar, clear
 // of the original's hint line at the foot of the game area.
-const LABELS=Object.freeze({userName:'Owner',positiveFeedback:'Praise',negativeFeedback:'Reprimand',getAttention:'Attention',beQuiet:'Be quiet',comeHere:'Come',fetchPrefix:'Fetch',
- sit:'Sit',rollover:'Roll over',playDead:'Play dead',hold:'Hold',speak:'Speak',up:'Up',down:'Down',hide:'Hide',beg:'Beg',
- ball:'Ball',stick:'Stick',milkBottle:'Milk bottle',tossToy:'Disk',foodBowl:'Food bowl',brush:'Brush',chewMan:'Doll',clothes:'Clothes',shell:'Shell'});
+import {createBrowserI18n} from './browser-i18n.js';
+const ENGLISH=createBrowserI18n();
+const CONCEPTS=new Set(["userName", "positiveFeedback", "negativeFeedback", "getAttention", "beQuiet", "comeHere", "fetchPrefix", "sit", "rollover", "playDead", "hold", "speak", "up", "down", "hide", "beg", "ball", "stick", "milkBottle", "tossToy", "foodBowl", "brush", "chewMan", "clothes", "shell"]);
 // matches: the recognizer's {id, text} list (base-list index, 1000 + i for a
 // pet name, -2 for speech that matched no word); words: the game's
 // {id, concept, text} vocabulary summary. Returns null for empty speech.
-export function browserVoiceFeedbackText({transcript,matches=[],words=[]}={}){
+export function browserVoiceFeedbackText({transcript,matches=[],words=[]}={},i18n=ENGLISH){
  const heard=String(transcript??'').trim();if(!heard)return null;
- const label=m=>m.id>=1000?`${m.text} (name)`:LABELS[words.find(w=>w.id===m.id)?.concept]??m.text;
+ const {t}=i18n,label=m=>{if(m.id>=1000)return t('voiceFeedback.name',{name:m.text});const concept=words.find(w=>w.id===m.id)?.concept;return CONCEPTS.has(concept)?t('voiceFeedback.concept.'+concept):m.text;};
  const taken=[...new Set(matches.filter(m=>m.id!==-2).map(label))];
- return `Heard: “${heard}” `+(taken.length?'→ '+taken.join(', '):'(no command)');
+ return t('voiceFeedback.heard',{transcript:heard,outcome:taken.length?t('voiceFeedback.commands',{commands:taken.join(t('list.separator'))}):t('voiceFeedback.noCommand')});
 }
 export function createBrowserVoiceFeedback({container,duration=2000,fade=400}){
  const doc=container?.ownerDocument,view=doc?.defaultView;

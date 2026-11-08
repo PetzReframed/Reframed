@@ -10,13 +10,13 @@ import {browserImportPetKeys} from '../web/browser-application-menu-platform.js'
 
 function page(){
 
- const elements=[],saved=new Map([['user.setting','keep']]);
+ const observers=[],elements=[],saved=new Map([['user.setting','keep']]);
 
- const view={localStorage:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)},addEventListener(){},innerWidth:1200,innerHeight:900,MutationObserver:class{observe(){}disconnect(){}},console,navigator:{}};
+ const view={requestAnimationFrame:()=>0,localStorage:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)},addEventListener(){},innerWidth:1200,innerHeight:900,MutationObserver:class{constructor(fn){observers.push(fn);}observe(){}disconnect(){}},console,navigator:{}};
 
- const doc={defaultView:view,addEventListener(){},hasFocus:()=>true,createElement(tag){const e={tag,ownerDocument:doc,style:{},dataset:{},children:[],events:{},attributes:{},querySelectorAll(){return[];},querySelector(){return this.children.find(e=>e.tag==='button'&&!e.disabled)??null;},remove(){},setAttribute(k,v){this.attributes[k]=v;},appendChild(row){this.children.push(row);row.parentElement=this;return row;},append(...rows){for(const row of rows)this.appendChild(row);},replaceChildren(...rows){this.children=rows;},addEventListener(k,fn){this.events[k]=fn;},focus(){},select(){}};Object.defineProperty(e,'innerHTML',{set(){throw Error('Translated markup must never use innerHTML');}});elements.push(e);return e;}};
+ const doc={documentElement:{lang:''},defaultView:view,addEventListener(){},hasFocus:()=>true,createElement(tag){const e={tag,ownerDocument:doc,style:{},dataset:{},children:[],events:{},attributes:{},querySelectorAll(selector){return selector==='[data-port-command]'?elements.filter(e=>e.dataset.portCommand):[];},querySelector(){return this.children.find(e=>e.tag==='button'&&!e.disabled)??null;},remove(){},setAttribute(k,v){this.attributes[k]=v;},appendChild(row){this.children.push(row);row.parentElement=this;return row;},append(...rows){for(const row of rows)this.appendChild(row);},replaceChildren(...rows){this.children=rows;},addEventListener(k,fn){this.events[k]=fn;},showModal(){this.open=true;},close(){this.open=false;},focus(){},select(){}};Object.defineProperty(e,'innerHTML',{set(){throw Error('Translated markup must never use innerHTML');}});elements.push(e);return e;}};
 
- view.document=doc;doc.body=doc.createElement('body');return {root:doc.body,elements,saved};
+ view.document=doc;doc.body=doc.createElement('body');return {root:doc.body,elements,saved,flush:()=>observers.forEach(fn=>fn())};
 
 }
 
@@ -24,7 +24,7 @@ test('English mounted shell preserves labels and original availability keys',()=
 
  const f=page(),session=mountNativeApplicationPage(f.root,{uiConfiguration:{hidden:['toolbar.back_up'],disabled:['toolbar.start']}});
 
- const buttons=f.elements.filter(e=>e.tag==='button');assert.deepEqual(buttons.map(e=>e.textContent),['Run','Save pets','Close game','Copy error report','Download report (.log)','Send report','Interact','Lift / right-click','File']);
+ assert.equal(f.root.ownerDocument.documentElement.lang,'en');const buttons=f.elements.filter(e=>e.tag==='button'&&e.className!=='nd-close');assert.equal(f.elements.find(e=>e.className==='nd-close').attributes['aria-label'],'Close window');assert.deepEqual(buttons.map(e=>e.textContent),['Run','Close game','Copy error report','Download report (.log)','Send report','Close report','View error report','Interact','Lift / right-click','Arrow keys','↑','↓','←','→','File']);
 
  const run=buttons[0];assert.equal(run.dataset.uiControl,'toolbar.start');assert.equal(run.disabled,true);buttons.at(-1).events.click();assert.equal(f.elements.some(e=>e.dataset.uiControl==='menu.file.back_up'),false);const restore=f.elements.find(e=>e.dataset.uiControl==='menu.file.restore');assert.equal(restore.textContent,'Restore...');assert.equal(restore.dataset.uiCommand,'61401');assert.equal(session.snapshot().phase,'idle');assert.deepEqual([...f.saved],[['user.setting','keep']]);
 
@@ -79,4 +79,15 @@ test('failed page offers identical Copy/Download report and uploads only after m
  await button('Copy error report').events.click();assert.equal(copied,text);
  button('Download report (.log)').events.click();assert.match(download,/^petz-error-RF-[A-F0-9]{8}\.log$/);assert.equal(await blob.text(),text);
  const send=button('Send report');assert.equal(send.hidden,false);await send.events.click();assert.equal(requests,1);assert.equal(send.disabled,true);await send.events.click();assert.equal(requests,1);
+});
+
+
+test('File Save Petz is the sole manual save control, localized and disabled before a game',async()=>{
+ const f=page(),i18n=createBrowserI18n({messages:{'action.save':'Keep Petz','action.backup':'Archive'}}),session=mountNativeApplicationPage(f.root,{i18n});
+ assert.ok(!f.elements.some(e=>e.dataset.uiControl==='toolbar.save_pets'));
+ f.elements.find(e=>e.dataset.uiControl==='menu.file').events.click();f.flush();
+ const save=f.elements.find(e=>e.dataset.portCommand==='save'),backup=f.elements.find(e=>e.dataset.portCommand==='backup');
+ assert.equal(save.textContent,'Keep Petz');assert.equal(save.dataset.uiCommand,'61402');assert.equal(save.disabled,true);
+ assert.equal(backup.textContent,'Archive...');assert.equal(backup.disabled,false);
+ await save.events.click();assert.equal(session.snapshot().phase,'idle');
 });

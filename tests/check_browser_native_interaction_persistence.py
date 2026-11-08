@@ -32,6 +32,7 @@ One native field is set, as in the hand-feeding check: the fullness biorhythm
 is lowered to 5 once the treat is in the hand. No goal, state, input field or
 random result is forced. Default worker; --runtime main runs the same flow.
 """
+from tests.native_manual_save import save_petz
 import argparse
 import hashlib
 import json
@@ -525,7 +526,7 @@ def run(browser, origin, runtime):
         page.wait_for_timeout(500)
         assert tick() == paused_tick, 'paused'
         before_save = nat(page, '(R,C)=>C.livePersistent(R)')
-        page.get_by_role('button', name='Save pets', exact=True).click()
+        save_petz(page)
         poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>!e.hidden&&e.textContent==='Saved 1 pet in this browser.')")
         live = nat(page, '(R,C)=>C.livePersistent(R)')
         saved = nat(page, '(R,C,G,name)=>C.savedPersistent(R,name)', FILENAME)

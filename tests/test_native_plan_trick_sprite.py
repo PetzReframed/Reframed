@@ -55,6 +55,19 @@ class NativePlanTrickSpriteEvidenceTests(unittest.TestCase):
         self.assertEqual(slots(0x56F900, 0x56FD60), [0xC, 0x38, 0x50, 0x54, 0x58, 0x68, 0x318, 0x374, 0x65C, 0x6A4, 0x6B8, 0x740, 0x8A8])
         self.assertEqual(slots(0x56FDD0, 0x5700CC), [0xC, 0x50, 0x54, 0x58, 0x68, 0xE8, 0x32C, 0x330, 0x358, 0x36C, 0x394, 0x3A0, 0x6E0, 0x82C, 0x8A8])
 
+    def test_slide_left_viewport_reads_are_numeric_dwords(self):
+        self.assertEqual(self.read(0x56f99c, 6).hex(), '8b88ac020000')  # mov ecx, dword ptr [eax + 0x2ac]
+        self.assertEqual(self.read(0x56f9a7, 6).hex(), '898f90000000')  # mov dword ptr [edi + 0x90], ecx
+        self.assertEqual(self.read(0x56fa3a, 6).hex(), '8b90ac020000')  # mov edx, dword ptr [eax + 0x2ac]
+        self.assertEqual(self.read(0x56fa40, 2).hex(), '2bca')  # sub ecx, edx
+        self.assertEqual(self.read(0x56fa83, 6).hex(), '8b90ac020000')  # mov edx, dword ptr [eax + 0x2ac]
+        self.assertEqual(self.read(0x56fa8d, 3).hex(), '8d044a')  # lea eax, [edx + ecx*2]
+        self.assertEqual(self.read(0x56fb97, 6).hex(), '8b90ac020000')  # mov edx, dword ptr [eax + 0x2ac]
+        self.assertEqual(self.read(0x56fb9d, 2).hex(), '2bca')  # sub ecx, edx
+        self.assertEqual(self.read(0x56fce2, 6).hex(), '8b88ac020000')  # mov ecx, dword ptr [eax + 0x2ac]
+        self.assertEqual(self.read(0x56fced, 2).hex(), '3bd1')  # cmp edx, ecx
+        self.assertEqual(self.read(0x56fcef, 2).hex(), '755d')  # jne 0x56fd4e
+
     def test_pet_finders(self):
         for table in (0x5B7E28, 0x5B88C0, 0x5B92D8):
             self.assertEqual([self.word(table + slot) for slot in (0x82C, 0x830, 0x768, 0x394, 0x18C)], [0x5713F0, 0x5715A0, 0x5755C0, 0x4B6C90, 0x4206C0])

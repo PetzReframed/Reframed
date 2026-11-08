@@ -7,7 +7,7 @@ export function createBrowserHostAbout({container,info,i18n=createBrowserI18n()}
  function available(){const room=info();return Boolean(room&&(room.original.length||room.modded.length));}
  function open(){
   const room=info();if(!room||!(room.original.length||room.modded.length))return false;close();
-  const previous=doc.activeElement,overlay=doc.createElement('div'),{dialog,body}=classicPortPanel(doc,t('hostAbout.title'),close);
+  const previous=doc.activeElement,overlay=doc.createElement('div'),{dialog,body}=classicPortPanel(doc,t('hostAbout.title'),close,t('dialog.closeWindow'));
   overlay.dataset.hostAbout='true';Object.assign(overlay.style,{position:'absolute',inset:'0',zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box'});
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',t('hostAbout.title'));dialog.tabIndex=-1;
   const line=(tag,text,parent=body)=>{const node=doc.createElement(tag);node.textContent=text;parent.appendChild(node);return node;};

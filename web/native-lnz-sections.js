@@ -151,6 +151,7 @@ export function createNativeLnzSections(world) {
       const source = bytes(name), target = section.field0;
       if (!(target instanceof Uint8Array) || target.length <= source.indexOf(0)) fail("writable resource-name bytes");
       target.set(source.subarray(0, source.indexOf(0) + 1));
+      if(nil(pointer(text))&&world?.nativeBunnyLooks?.adoptionSeed)seed=world.nativeBunnyLooks.adoptionSeed(name,seed);
       section.field104 = integer(seed);
       call("seedNativeLnzSectionRandom", (seed + 1) >>> 0);
       if (!(section.field108 instanceof Int32Array) || section.field108.length < 26) fail("live 26-DWORD random table");
@@ -162,7 +163,7 @@ export function createNativeLnzSections(world) {
       let next = name;
       do {
         // Port switch (native-bunny-looks.js): a BN.lnz read, also bnkit.lnz's include, gets the merged looks; saved text comes first.
-        const source = supplied ? text : world?.nativeBunnyLooks?.text(next) ?? text;
+        const source = supplied ? (world?.nativeBunnyLooks?.repairSaved?.(next,text) ?? text) : world?.nativeBunnyLooks?.text(next) ?? text;
         const buffer = pointer(world?.readNativeLnzSectionResource === undefined
           ? resourceOps.read(section, next, pointer(libraries), source)
           : call("readNativeLnzSectionResource", section, next, pointer(libraries), source));

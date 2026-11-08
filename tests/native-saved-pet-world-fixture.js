@@ -1,3 +1,5 @@
+import {nativePigsBunniesFilePath} from '../web/native-pigs-bunnies.js';
+import {createNativeShellMenuBitmap} from '../web/native-shell-menu-bitmap.js';
 import {loadNativeSavedCatalogForLaunchFixture} from './native-launch-day-fixture.js';
 import {createNativeActorStorage} from '../web/native-actor-storage.js';
 import {NATIVE_DOOR_TABLES} from '../web/native-adoption-door.js';
@@ -23,7 +25,7 @@ import {nativePetSaveOutputHostServices} from '../web/native-pet-save-output.js'
 import {createNativeLnzSaveStreamPlatform} from '../web/native-lnz-save-stream-platform.js';
 import {createNativeWorldUpdate} from '../web/native-world-update.js';
 import {createBrowserCursorPlatform} from '../web/browser-cursor-platform.js';
-import {createNativePetDestruction} from '../web/native-pet-destruction.js';
+import {createNativeActorDeletion} from '../web/native-actor-deletion.js';
 import {createNativeModuleUnloading} from '../web/native-module-unloading.js';
 import {installNativeWorldFrameScratch} from './native-world-frame-fixture.js';
 import {createNativeWorldRendererSurfaces} from '../web/native-world-renderer-surfaces.js';
@@ -66,9 +68,11 @@ async function installStartupMice({world,heap,provider,source}){
  // to ResetMouse (+468), and Area entry's mouse distribution (4af9b0) to Lair Host +14.
  delete world.invokeNativeAreaActivationVirtual;
 }
-export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat,assert,digest,audio,tickCount=55,createDisplayContext=null,displaySize=null,createWindowHandle=null,writable=false,inspectSavedBytes=null,afterLiveTicks=null,beforeCompanionAdmission=null,missingTextures=null,familyMode=1,launchDay=null,companion=null,observeAllocation=null,mice=false,petName='Pouncer',definitionPath='\\Resource\\Catz\\B+W Shorthair.cat'}){
+export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat,assert,digest,audio,tickCount=55,createDisplayContext=null,displaySize=null,createWindowHandle=null,writable=false,inspectSavedBytes=null,afterLiveTicks=null,beforeCompanionAdmission=null,missingTextures=null,familyMode=1,launchDay=null,companion=null,observeAllocation=null,mice=false,initialOptionValues=[],exportOptionValues=null,expectedCasePaths=null,pigsBunnies=false,petName='Pouncer',definitionPath='\\Resource\\Catz\\B+W Shorthair.cat'}){
  const publications=[],original=savedBytes.slice();let result;
- await runNativeFamilyRoomFixture({source,inputs:source,assert,digest,mode:familyMode,installAudioPlatform:audio.install,observeAllocation,createWindowHandle,displaySize,createDisplayContext:publish=>{const display=createDisplayContext??(observe=>({canvas:{width:displaySize?.[0]??640,height:displaySize?.[1]??480},createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData:observe}));return display((image,x,y)=>{publications.push({visible:image.data.some((v,i)=>i%4!==3&&v!==0),x,y});publish(image);});},afterEnter:async({world,heap,provider,libraries,shell,petRegistry,names,actor:alley,area,surface,scratchFrames})=>{
+ await runNativeFamilyRoomFixture({initialOptionValues,exportOptionValues,expectedCasePaths,pigsBunnies,source,inputs:source,assert,digest,mode:familyMode,installAudioPlatform:audio.install,observeAllocation,createWindowHandle,displaySize,createDisplayContext:publish=>{const display=createDisplayContext??(observe=>({canvas:{width:displaySize?.[0]??640,height:displaySize?.[1]??480},createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData:observe}));return display((image,x,y)=>{publications.push({visible:image.data.some((v,i)=>i%4!==3&&v!==0),x,y});publish(image);});},afterEnter:async({world,heap,provider,libraries,shell,petRegistry,names,actor:alley,area,surface,scratchFrames})=>{
+  const fixtureRoot=String.fromCharCode(...shell.field38.subarray(0,shell.field38.indexOf(0))),breedPath=path=>nativePigsBunniesFilePath('C:\\Petz'+path,pigsBunnies).slice(7);
+  assert.equal(world.nativePigsBunnies,pigsBunnies);assert.equal(fixtureRoot,pigsBunnies?'C:\\Petz':'C:\\Petz5');
   // Caller-owned getNative*Scratch frames (for example Nursery installation) end with the outer fixture.
   const stackFrames=heap.stackDiagnostics().frames,scratchBaseline=scratchFrames(),stackBaseline=()=>stackFrames+scratchFrames()-scratchBaseline;
   const bw=await createNativeStartupResourcesFromPayload({payload:source.pouncer,breedId:source.pouncer.breedId,moduleRegistry:provider.moduleRegistry});
@@ -81,21 +85,22 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   const sameBreed=companion&&source.companion.breedId===source.pouncer.breedId;
   if(companion&&sameBreed){companionProvider=bw;companionFactory=factory;}
   else if(companion){companionProvider=await createNativeStartupResourcesFromPayload({payload:source.companion,breedId:source.companion.breedId,moduleRegistry:provider.moduleRegistry});companionFactory=(await routing.registerStartupProvider(companionProvider)).factory;}
-  const platform=createNativeBreedModulePlatform({moduleRegistry:provider.moduleRegistry,resourceRoot:'C:\\Petz5\\Resource',breeds:[{provider:bw,factory},...(companion&&!sameBreed?[{provider:companionProvider,factory:companionFactory}]:[])],world});Object.assign(world,platform.hostServices);
+  const platform=createNativeBreedModulePlatform({moduleRegistry:provider.moduleRegistry,resourceRoot:fixtureRoot+'\\Resource',breeds:[{provider:bw,factory},...(companion&&!sameBreed?[{provider:companionProvider,factory:companionFactory}]:[])],world});Object.assign(world,platform.hostServices);
   const moduleQueue={shutdownFlags:0},exitHandlers=[];world.getNativeResourceLibraryModuleQueue=()=>moduleQueue;world.registerNativeExitHandler=f=>exitHandlers.push(f);const unloading=createNativeModuleUnloading(world);unloading.initialize();
   if(world.global647d28===undefined)createNativeBannerGlobals(world,heap).initialize();
   const breedWorld=Object.assign(Object.create(world),bw.hostServices),catalog={field0:null,field4:0,field8:0};
-  createNativeBreedLoadInfo(world,heap).getLoadInfo(catalog,0,definitionPath,createNativeResourceLibrary(breedWorld).clone(bw.library));
-  if(companion&&!sameBreed)createNativeBreedLoadInfo(world,heap).getLoadInfo(catalog,0,companion.definitionPath,createNativeResourceLibrary(Object.assign(Object.create(world),companionProvider.hostServices)).clone(companionProvider.library));
+  createNativeBreedLoadInfo(world,heap).getLoadInfo(catalog,0,breedPath(definitionPath),createNativeResourceLibrary(breedWorld).clone(bw.library));
+  if(companion&&!sameBreed)createNativeBreedLoadInfo(world,heap).getLoadInfo(catalog,0,breedPath(companion.definitionPath),createNativeResourceLibrary(Object.assign(Object.create(world),companionProvider.hostServices)).clone(companionProvider.library));
   world.global66a598=catalog.field0;world.global66a59c=catalog.field4;world.global66a5a0=catalog.field8;
-  shell.field278=2;world.getShell=()=>shell;world.getNativePetSaveStackBytes=n=>new Uint8Array(n).fill(0xa5);world.nextMilliseconds=()=>123;
+  for(const name of ['BreedInitialization','BreedFrame'])world['getNative'+name+'StackBytes']=n=>new Uint8Array(n);
+  shell.field278=2;world.getShell=()=>shell;world.getNativePetSaveStackBytes=n=>new Uint8Array(n).fill(0xa5);world.nextMilliseconds=()=>123;world.timeGetTime=()=>world.nextMilliseconds()>>>0;
   // CRT platform boundary for legacy breed mapping. This fixture reaches only
   // ASCII names; preserve C-locale byte comparison instead of locale collation.
   world.stricmp??=(a,b)=>{const bytes=x=>typeof x==='string'?Uint8Array.from(x+'\0',c=>c.charCodeAt(0)):x,x=bytes(a),y=bytes(b),lower=c=>c>=65&&c<=90?c+32:c;for(let i=0;;i++){assert.ok(i<x.length&&i<y.length,'bounded CRT names');assert.ok(x[i]<128&&y[i]<128,'fixture ASCII CRT boundary');const left=lower(x[i]),right=lower(y[i]);if(left!==right)return left-right;if(left===0)return 0;}};
   Object.assign(world,nativePetSaveInputHostServices,nativePetSaveOutputHostServices,createNativeLnzSaveStreamPlatform(world).hostServices);
   Object.assign(world,createBrowserCursorPlatform({style:{}}).hostServices);
   const text=b=>typeof b==='string'?b:String.fromCharCode(...b.subarray(0,b.indexOf(0)));
-  const files=createBrowserRuntimeFilesystem({files:[{path:`C:\\Petz5\\Adopted Petz\\${petName}.pet`,bytes:savedBytes,stat:savedStat},...(companion?[{path:`C:\\Petz5\\Adopted Petz\\${companion.name}.pet`,bytes:companion.bytes,stat:companion.stat}]:[])],currentDirectory:'C:\\Petz5'});for(const name of ['getCurrentDirectoryA','setCurrentDirectoryA','findFirstFileA','findNextFileA','findClose','getNativePetSaveFileOpenProtection','constructNativePetSaveFileInput','readNativePetSaveStream','closeNativePetSaveFileInput','destroyNativePetSaveFileInput','nativePetSaveFstat'])world[name]=files.hostServices[name];world.getNativeModulePathBuffer=()=>new Uint8Array(1024);
+  const files=createBrowserRuntimeFilesystem({files:[{path:`${fixtureRoot}\\Adopted Petz\\${petName}.pet`,bytes:savedBytes,stat:savedStat},...(companion?[{path:`${fixtureRoot}\\Adopted Petz\\${companion.name}.pet`,bytes:companion.bytes,stat:companion.stat}]:[])],currentDirectory:fixtureRoot});for(const name of ['getCurrentDirectoryA','setCurrentDirectoryA','findFirstFileA','findNextFileA','findClose','getNativePetSaveFileOpenProtection','constructNativePetSaveFileInput','readNativePetSaveStream','closeNativePetSaveFileInput','destroyNativePetSaveFileInput','nativePetSaveFstat'])world[name]=files.hostServices[name];world.getNativeModulePathBuffer=()=>new Uint8Array(1024);
   world.getNativePetRegistryIdentityStackBytes=n=>new Uint8Array(n).fill(0xa5);
   // Production platform services reached by duplicate-GUID repair (4d96ac → identity reconcile).
   world.queryPerformanceCounter??=createBrowserPerformanceCounter({now:()=>123}).queryPerformanceCounter;for(const[name,service]of Object.entries(createBrowserUuidPlatform().hostServices))world[name]??=service;if(world.global6656b0===undefined)world.global6656b0=heap.registerStaticStorage(new Uint8Array(16));
@@ -113,8 +118,9 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
    world.getNativeInactiveStateStackBytes=(_actor,n)=>new Uint8Array(n).fill(0xa5);
    world.getNativeDoorOpeningStackBytes=n=>new Uint8Array(n).fill(0xa5);
    shell.flag2b=0;world.getNativeApplicationCaseMessageStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeCasePetAdmissionStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeCasePetPopupStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeCaseIconCacheStackBytes=n=>new Uint8Array(n).fill(0xa5);
-   const media=await createNativeShellMediaResources({payload:source.shellMedia,module:shell.field518});const menuWorld=Object.assign(Object.create(world),createBrowserShellBitmapPlatform(heap,surface,media).hostServices,{getSystemMetrics:i=>source.metrics[i],getNativeShellMenuBitmapStackBytes:n=>new Uint8Array(n).fill(0xa5)});
+   const media=await createNativeShellMediaResources({payload:source.shellMedia,module:shell.field518});const menuWorld=Object.assign(Object.create(world),createBrowserShellBitmapPlatform(heap,surface,media,world).hostServices,{getSystemMetrics:i=>source.metrics[i],getNativeShellMenuBitmapStackBytes:n=>new Uint8Array(n).fill(0xa5)});
    world.getNativeShellMenuBitmapStackBytes=n=>new Uint8Array(n).fill(0xa5);
+   world.loadNativeShellMenuBitmap4d6bf0=(...args)=>createNativeShellMenuBitmap(menuWorld,heap).load(...args);
    menus=createBrowserMenuPlatform();Object.assign(world,menus.hostServices);
    world.global66a9a8=heap.registerStaticStorage(new Uint8Array(50));world.global66a968=heap.registerStaticStorage(new Uint8Array(12));createNativeShellStartupMedia(menuWorld).initializeBitmaps(world.global66a968);createNativeCaseIconCache(world).initialize(heap.registerStaticStorage(new Uint8Array(12)));
    if(!world.global6587e0)createNativeApplicationConstruction(world).initialize(heap.registerStaticStorage(new Uint8Array(0x48)));
@@ -167,7 +173,7 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   if(beforeCompanionAdmission)await beforeCompanionAdmission({world,heap,shell,petRegistry,filesystem:files});
   if(companion){assert.ok(writable);createNativeCasePetPopup(world).show(caseActor,0);companionHeader=petRegistry.descriptorRows().find(row=>text(row.field2)===companion.name);assert.ok(companionHeader);const out=heap.registerStackStorage(new Uint8Array(4));try{const task=createNativeApplicationCaseMessages(world).dispatchTask(world.global66a810,shell.field540,0x111,companionHeader.field0,0,out);let step=task.next();while(!step.done){assert.equal(step.value.kind,'dialog');step=task.next(world.dialogBoxParamA(step.value.module,step.value.id,step.value.parent,step.value.procedure,step.value.param));}assert.equal(step.value,1);}finally{heap.releaseStackStorage(out);}companionActor=heap.pointerWords(registry.field4c).slice(0,registry.field50).find(a=>a?.execution?.field0===companionFactory.tables.root&&text(a.execution.field4b64.field5bbb4.field8)===companion.name);assert.ok(companionActor);}
   const completion=afterLiveTicks?await afterLiveTicks({world,heap,actor:loaded,descriptor:header,info,original,area,companionActor,companionHeader,provider,libraries,shell,petRegistry,names,filesystem:files,source,modulePlatforms:[platform]}):null;
-  async function retire(actor){const task=createNativePetDestruction(world).deletePetTask(actor,1);let step=task.next();while(!step.done){const intent=step.value;assert.equal(intent.kind,'write');assert.equal(typeof completion?.commitNativeWrite,'function','Fixture needs a real write completion for asynchronous teardown');await completion.commitNativeWrite(intent);const now=world.nextUnixTime();files.mountFile({path:'C:\\Petz5'+intent.relativePath,bytes:intent.bytes,stat:{mtime:now,ctime:now}});step=task.next(true);}}
+  async function retire(actor){const task=createNativeActorDeletion(world).invokeTask(actor,actor.execution.field0,0,1);let step=task.next();while(!step.done){const intent=step.value;assert.equal(intent.kind,'write');assert.equal(typeof completion?.commitNativeWrite,'function','Fixture needs a real write completion for asynchronous teardown');await completion.commitNativeWrite(intent);const now=world.nextUnixTime();files.mountFile({path:fixtureRoot+intent.relativePath,bytes:intent.bytes,stat:{mtime:now,ctime:now}});step=task.next(true);}}
 
   // A callback may already have retired the companion through native pairing (4d0220 prelude).
   if(companionActor){if(!completion?.companionRetired)await retire(companionActor);unloading.flush();assert.equal(companionProvider.diagnostics().outstandingLoads,0);}

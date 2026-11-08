@@ -5,6 +5,9 @@ Uses the production page, formatter, runtime-config and HTTP upload/store. Only
 AudioContext construction is replaced to trigger a controlled startup failure;
 no game assets, native actors, user profile, or existing server are used.
 """
+import sys
+import subprocess
+import time
 import argparse
 from dataclasses import replace
 import hashlib
@@ -14,21 +17,62 @@ import tempfile
 import threading
 from types import SimpleNamespace
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
 from petz.crash_reports import CrashReportConfig
 from petz.server import PetzHTTPServer, handler_for
 
-ROOT = Path(__file__).parents[1]
+ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ['web/browser-error-report.js', 'web/native-application-page.js',
            'web/content/ui-en.json', 'petz/crash_reports.py', 'petz/server.py',
            'petz/runtime_config.py', 'tests/check_browser_crash_report_upload.py']
 
 
 def pins():
-    return {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in SOURCES}
+    paths=list((ROOT/'web').glob('*.js'))+list((ROOT/'web/content').rglob('*.json'))+list((ROOT/'petz').rglob('*.py'))+list((ROOT/'tests').glob('*.py'))
+    return {str(path.relative_to(ROOT)):hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(set(paths))}
 
+
+def assert_crash_modal(page,out):
+ panel=page.locator('dialog.petz-crash-dialog');assert panel.is_visible();assert panel.evaluate("e=>e.matches(':modal')")
+ rows=[]
+ for width,height in [(390,844),(844,390),(1200,900)]:
+  page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(100)
+  row=panel.evaluate("e=>{const r=e.getBoundingClientRect();return{rect:[r.left,r.top,r.right,r.bottom],font:getComputedStyle(e).fontSize,overflow:[e.scrollWidth,e.clientWidth],buttons:[...e.querySelectorAll('button')].filter(b=>!b.hidden).map(b=>({text:b.textContent,height:b.getBoundingClientRect().height}))};}")
+  left,top,right,bottom=row['rect'];assert left>=0 and top>=0 and right<=width+1 and bottom<=height+1,row
+  if width<=1055:
+   assert float(row['font'][:-2])>=16 and all(b['height']>=44 for b in row['buttons']),row
+   row['captionPaddingRight']=panel.locator('.nd-caption.nd-has-close').evaluate("e=>parseFloat(getComputedStyle(e).paddingRight)")
+   assert row['captionPaddingRight']>=48,row
+   row['hoveredActions']=[]
+   for button in panel.locator('.petz-crash-actions button').all():
+    if not button.is_visible():continue
+    button.hover()
+    hovered=button.evaluate("e=>({text:e.textContent,height:e.getBoundingClientRect().height,hover:e.matches(':hover')})")
+    row['hoveredActions'].append(hovered)
+    assert hovered['hover'] and hovered['height']>=44,row
+  else:assert float(row['font'][:-2])==11,row
+  assert panel.evaluate("e=>e.classList.contains('nd-window')&&e.classList.contains('nd-frame3')&&e.querySelector('.nd-caption.nd-has-close')!==null&&[...e.querySelectorAll('.petz-crash-actions button')].every(b=>b.classList.contains('nd-push'))"),row
+  assert row['overflow'][0]<=row['overflow'][1]+1,row
+  page.screenshot(path=str(out/f'modal-{width}x{height}.png'));rows.append(row)
+ inputs=panel.locator('input[type=checkbox]');assert all(not item.is_checked() for item in inputs.all()),'attachments must default off'
+ close=panel.get_by_role('button',name='Close report',exact=True);close.click();assert not panel.is_visible();page.get_by_role('button',name='View error report',exact=True).click();assert panel.is_visible();return rows
 
 def scenario(browser, output, enabled):
+    if not args.child:
+        assert not output.exists(),'Fresh output required; preserve previous evidence'
+        output.mkdir(parents=True)
+        (output/'checker.py').write_bytes(Path(__file__).read_bytes())
+        begun=time.monotonic();timed=False
+        with (output/'run.log').open('w',encoding='utf8') as log:
+            child=subprocess.Popen([sys.executable,'-X','utf8','-u',str(Path(__file__).resolve()),*sys.argv[1:],'--child'],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT)
+            print(json.dumps({'pid':child.pid,'out':str(output)}),flush=True)
+            try:code=child.wait(timeout=90)
+            except subprocess.TimeoutExpired:
+                timed=True;subprocess.run(['taskkill','/PID',str(child.pid),'/T','/F'],capture_output=True);code=child.wait(timeout=30)
+        terminal={'exitCode':code,'watchdog':timed,'elapsedSeconds':time.monotonic()-begun}
+        (output/'terminal.json').write_text(json.dumps(terminal,indent=2),encoding='utf8');print(json.dumps(terminal));raise SystemExit(code or int(timed))
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='petz-crash-ui-') as temporary:
         directory = Path(temporary) / 'reports'
@@ -63,13 +107,14 @@ def scenario(browser, output, enabled):
               const configuration=await (await fetch('/api/runtime-config')).json();
               const {mountNativeApplicationPage}=await import('/native-application-page.js');
               window.AudioContext=class{constructor(){throw Object.assign(Error('Controlled crash acceptance'),{nativeCode:5,cause:Error('Controlled cause')});}};
-              window.crashTestPage=mountNativeApplicationPage(document.getElementById('game'),{uiConfiguration:configuration});
+              window.crashTestPage=mountNativeApplicationPage(document.body,{uiConfiguration:configuration});
               return {configuration,isolated:crossOriginIsolated};
             }''')
             assert result['isolated'] is True
             page.get_by_role('button', name='Run', exact=True).click()
             page.get_by_role('button', name='Copy error report', exact=True).wait_for(state='visible')
             assert page.evaluate('window.crashTestPage.snapshot().phase') == 'failed'
+            layout=assert_crash_modal(page,output)
             page.get_by_text('Error details', exact=True).click()
             report = page.get_by_role('textbox', name='Error report', exact=True).input_value()
             assert report.startswith('Petz5Reframed error report\nCode: RF-')
@@ -131,7 +176,7 @@ def scenario(browser, output, enabled):
                 assert served.status == 200
                 assert hashlib.sha256(served.body()).hexdigest() == hashlib.sha256((ROOT / 'web' / source).read_bytes()).hexdigest()
             page.screenshot(path=str(output / 'failure-panel.png'), full_page=True)
-            evidence = {'status': 'passed', 'enabled': enabled, 'controlledFailure': 'AudioContext constructor before game loading',
+            evidence = {'status': 'passed', 'layout':layout, 'bodyRoot':True, 'enabled': enabled, 'controlledFailure': 'AudioContext constructor before game loading',
                         'runtimeConfig': result['configuration'], 'reportBytes': len(report.encode('utf-8')),
                         'postCount': len(posts), 'serverReceivedHeaders': sorted(received_headers[0]) if received_headers else [], 'receipt': receipt, 'storedLogs': 1 if enabled else 0,
                         'copyMatches': True, 'clipboardNewlines': 'CRLF' if '\r\n' in copied else 'LF', 'downloadMatches': True, 'pageErrors': errors}
@@ -147,6 +192,7 @@ def scenario(browser, output, enabled):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--out', type=Path, default=ROOT / 'local' / 'crash-report-acceptance')
+    parser.add_argument('--child',action='store_true',help=argparse.SUPPRESS)
     args = parser.parse_args()
     output = args.out.resolve()
     output.mkdir(parents=True, exist_ok=True)

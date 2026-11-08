@@ -1,3 +1,7 @@
+import {runNativeSynchronousTask} from '../web/native-runtime-continuation.js';
+import {createNativeShellStorage} from '../web/native-shell-construction.js';
+import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {createNativeSpecialBreedBehavior} from '../web/native-special-breed-behavior.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -78,6 +82,21 @@ for (const name of ['Bunny.cat', 'Pig.dog']) test(`${name} actual module tail ap
     assert.equal(goals.field0[109].field2c, 77);
     assert.equal(goals.field0[110].field1b, 1);
     assert.equal(states.field0[86].field10, 0x6200);
+  }
+
+  if(pig){
+   const shell=createNativeShellStorage(memory.registerStaticStorage(new Uint8Array(0x764))),behavior=createNativeSpecialBreedBehavior(world),descriptor=plans.field0.find(d=>d?.field0?.module===module&&d.field0.rva===0x8dbc);assert.ok(descriptor);
+   state.field3d50={field0:{address:0x5bf1ec}};const trace=[];world.getShlGlobals=()=>{trace.push('shell');return shell;};state.field3e04=10;
+   for(const left of [0,-100,150])for(const [x,y,heading,dx,dy,draws,pass]of [[50,50,64,40,50,1,true],[10,50,64,0,50,1,true],[0,50,64,10,50,2,true],[110,50,64,120,50,2,false],[50,90,0,50,80,2,true],[50,-10,0,50,0,1,true],[50,110,0,50,100,2,false]]){
+    Object.assign(shell.field2ac,{left,top:0,right:left+100,bottom:100});trace.length=0;let n=0;
+    world.nextRandom=()=>{trace.push('rand');n++;return 60;};
+    world.invokeNativeSpecialBreedOwnerVirtual=(a,t,slot,...args)=>{assert.equal(a,actor);trace.push(slot);if(slot===0x318)return Object.assign(args[0],{field0:left+x,field4:y});if(slot===0x374)return heading;};
+    world.invokeNativeSpecialBreedManagerVirtual=(a,m,t,slot)=>{assert.equal(a,actor);trace.push('manager'+slot);};
+    const raw=memory.registerStaticStorage(new Uint8Array(0xf4)),plan=createNativeHeapRecordViews(memory,raw).record(0,0xf4);plan.field4=111;plan.field34=1;plan.field38=0;
+    runNativeSynchronousTask(behavior.executePlanTask(descriptor,actor,plan));
+    assert.equal(n,draws,JSON.stringify({left,x,y,heading}));assert.deepEqual([plan.field70,plan.field74],[left+dx,dy]);
+    assert.deepEqual(trace,[0x318,0x374,'rand','shell',...(draws===2?['rand']:[]),'shell',...(pass?[0x740,0x3ac,0x6b4]:['manager88'])]);
+   }
   }
   assert.equal(events.filter(x => x.endsWith('.spr')).length, 4);
   assert.equal(memory.stackDiagnostics().frames, 0);

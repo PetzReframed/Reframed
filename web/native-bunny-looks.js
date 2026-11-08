@@ -1,5 +1,11 @@
+import {nativeDefinitionColor} from './color-state.js';
+import {createNativeLnzAddBallSections} from './native-lnz-add-ball-sections.js';
+import {createNativeLnzLinesPaint} from './native-lnz-lines-paint.js';
+import {createNativeLnzInputStream} from './native-lnz-texture-row.js';
+import {createNativeLnzTextOutput} from './native-lnz-text-output.js';
 // Bunny's three unused profiles as extra looks (port addition, owner decision
 // 2026-11-03; only with the pigs and bunnies switch, native-pigs-bunnies.js).
+// Pink remains loadable for saved compatibility but is excluded from new adoption.
 // Bunny.cat ships BUNNYALBINO, BUNNYBROWN and BUNNYPINK unreferenced, without a
 // [Sounds] or [Little one] row, and their textures sit in Petz 5 Rez.dll. At load
 // BN.lnz is merged with them: BN stays the structure (sounds, baby LnZ, scales,
@@ -9,6 +15,7 @@
 // the merged text to a BN.lnz read, but a saved pet's own LnZ text comes first, so
 // bunnies made before keep their fur. The module bytes stay untouched.
 import {decodeNativeBase64} from './native-base64.js';
+import {NativeRandom} from './goal-selection.js';
 
 const LOOK_SECTIONS = ['[256 Eyelid Color]', '[Texture List]', '[Ballz Info]', '[Paint Ballz]', '[Add Ball]'];
 const LOOKS = ['BN', 'BUNNYALBINO', 'BUNNYBROWN', 'BUNNYPINK'];
@@ -55,11 +62,153 @@ const isBnLnz = name => {
   const text = String.fromCharCode(...name.subarray(0, name.indexOf(0))).toLowerCase();
   return text.slice(text.lastIndexOf('\\') + 1) === 'bn.lnz';
 };
-// world.nativeBunnyLooks: undefined unless the switch is on and the bundle has the rows.
-export function createNativeBunnyLooks(packets, looks) {
+// Extra profiles and their textures were authored against the same foreign palette.
+// Convert only literal colour columns; LnZ control colours and geometry stay intact.
+function correctedLook(bytes, authored, palette, lookup) {
+  const rows = lines(bytes);
+  const sections = [['[256 Eyelid Color]', [0, 1]], ['[Ballz Info]', [0, 1]],
+    ['[Paint Ballz]', [5, 6]], ['[Add Ball]', [4, 5]]];
+  const reserved = value => [0, 8, 9, 255].includes(value);
+  for (const [name, columns] of sections) {
+    const [start, end] = sectionSpan(rows, name);
+    for (let i = start; i < end; i++) {
+      const comment = rows[i].search(/;|\/\//), split = comment < 0 ? rows[i].length : comment;
+      let column = 0;
+      rows[i] = rows[i].slice(0, split).replace(/-?\d+(?:\.\d+)?/g, token => {
+        if (!columns.includes(column++)) return token;
+        const value = Number(token);
+        if (!Number.isInteger(value) || value > 255) throw new Error('Native Bunny look has an invalid colour index.');
+        if (value < 0 || reserved(value)) return token;
+        if (value * 4 + 2 >= authored.length) throw new Error('Native Bunny look colour is outside its authored palette.');
+        const offset = value * 4;
+        if ([0, 1, 2].every(c => authored[offset + c] === palette[offset + c])) return token;
+        const mapped = lookup[((authored[offset] & 240) << 4) | (authored[offset + 1] & 240) | (authored[offset + 2] >>> 4)];
+        if (reserved(mapped)) throw new Error('Native Bunny palette colour cannot be represented as a literal LnZ colour.');
+        return String(mapped);
+      }) + rows[i].slice(split);
+    }
+  }
+  return Uint8Array.from(rows.join('\n'), c => c.charCodeAt(0));
+}
+// Tail2 is the visible puff: the unused brown/pink profiles assign texture 2
+// (tan/grey) while their body and remaining tail balls use texture 1.
+function matchingTail(bytes) {
+  const rows=lines(bytes),[start,end]=sectionSpan(rows,'[Ballz Info]');let ball=0;
+  for(let i=start;i<end;i++){
+    if(!rows[i].trim()||/^\s*(;|\/\/)/.test(rows[i]))continue;
+    if(ball++!==44)continue;
+    let column=0;rows[i]=rows[i].replace(/-?\d+(?:\.\d+)?/g,token=>++column===8?'1':token);break;
+  }
+  return Uint8Array.from(rows.join('\n'),c=>c.charCodeAt(0));
+}
+export function nativeBunnyAdoptionSeed(seed) {
+  // The letter A entry is the 26th draw from seed+1. Use an independent CRT
+  // instance: selecting an offered look consumes no additional game RNG.
+  for(let offset=0;offset<1024;offset++){
+    const candidate=(seed+offset)|0;if(candidate===0)continue;
+    const random=new NativeRandom((candidate+1)>>>0);let sample;
+    for(let i=0;i<26;i++)sample=random.next();
+    if(((sample>>2)%4)!==0)return candidate;
+  }
+  throw Error('Native Bunny adoption could not select an enabled look.');
+}
+function authoredPalette(looks) {
+  let result;
+  for (const name of ['TERRYPINK', 'BUNNYBROWN2', 'BUNNYTAN', 'BUNNYGREY']) {
+    const row = looks.resources.find(row => row.type === 'BMP' && row.name.toUpperCase() === name);
+    if (!row) throw new Error(`Native Bunny looks require ${name}'s authored palette.`);
+    const bytes = rowBytes(row), view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (bytes.length < 1074 || view.getUint16(0, true) !== 0x4d42 || view.getUint32(14, true) !== 40 ||
+        view.getUint16(28, true) !== 8 || view.getUint32(46, true) !== 255 || view.getUint32(10, true) < 1074)
+      throw new Error('Native Bunny texture has an unsupported authored palette.');
+    const current = bytes.slice(54, 1074);
+    if (result && !result.every((value, i) => value === current[i])) throw new Error('Native Bunny textures disagree on their authored palette.');
+    result = current;
+  }
+  return result;
+}
+// Resolve the active palette after native initialization, at the first BN read.
+export function createNativeBunnyLooks(packets, looks, {palette: resolvePalette} = {}) {
   const packet = packets.find(isBunny);
   if (!looks || !packet) return undefined;
   const rows = packet.modules[0].resources;
-  const merged = mergeNativeBunnyLooks(...LOOKS.map(name => rowBytes(rows.find(row => row.type === 'LNZ' && row.name.toUpperCase() === name))));
-  return { text: name => isBnLnz(name) ? merged : null };
+  let merged,adoptionDepth=0,savedProfiles=null,savedExpected=null;
+  return { withAdoption(callback){adoptionDepth++;try{return callback();}finally{adoptionDepth--;}},
+    adoptionSeed(name,seed){return adoptionDepth&&isBnLnz(name)?nativeBunnyAdoptionSeed(seed):seed;},
+    repairSaved(name,bytes){
+      const path=String.fromCharCode(...name.subarray(0,name.indexOf(0))).toLowerCase(),base=path.slice(path.lastIndexOf('\\')+1);
+      if(!['bn.lnz','bnkit.lnz'].includes(base)||!(bytes instanceof Uint8Array)||bytes.length>1024*1024)return bytes;
+      const candidate=sections(bytes);if(!candidate||candidate.map.get('[Ballz Info]')?.length!==67||candidate.map.get('[Add Ball]')?.length!==27)return bytes;
+      this.text(Uint8Array.of(98,110,46,108,110,122,0));
+      if(!savedExpected){const resources=looks.resources.map(row=>({name:row.name,bytes:rowBytes(row)}));savedExpected=savedProfiles.map(profile=>materializedBunnyLook(profile,resources));}
+      return repairMaterializedBunnyTail(bytes,savedExpected);
+    },
+    text(name) {
+    if (!isBnLnz(name)) return null;
+    if (!merged) {
+      let profiles = LOOKS.map(name => rowBytes(rows.find(row => row.type === 'LNZ' && row.name.toUpperCase() === name)));
+      profiles=profiles.map((profile,i)=>i>=2?matchingTail(profile):profile);
+      savedProfiles=profiles.slice(2);
+      if (resolvePalette) {
+        const {palette, lookup} = resolvePalette();
+        if (!(palette instanceof Uint8Array) || palette.length !== 1024 || !(lookup instanceof Uint8Array) || lookup.length !== 4096)
+          throw new Error('Native Bunny looks require initialized native palette tables.');
+        const authored = authoredPalette(looks);
+        profiles = profiles.map((profile, i) => i === 0 ? profile : correctedLook(profile, authored, palette, lookup));
+      }
+      savedProfiles.push(...profiles.slice(2));
+      merged = mergeNativeBunnyLooks(...profiles);
+    }
+    return merged;
+  } };
+}
+
+// Recognize native-generated saved profiles while preserving customized appearance.
+const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
+function sections(bytes){
+ const end=bytes.indexOf(0),text=Array.from(end<0?bytes:bytes.subarray(0,end),c=>String.fromCharCode(c)).join(''),rows=text.split('\n'),map=new Map();let current=null;
+ for(let i=0;i<rows.length;i++){
+  const line=rows[i].split(/;|\/\//)[0].trim();if(!line)continue;
+  if(line.startsWith('[')){if(map.has(line))return null;current=[];map.set(line,current);}
+  else if(current)current.push({text:line,index:i});
+ }
+ return {text,rows,map};
+}
+const numeric=line=>{const values=line.trim().split(/[\s,]+/);return values.every(v=>/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(v))?values.map(Number):null;};
+const same=(a,b)=>a.length===b.length&&a.every((v,i)=>Object.is(v,b[i])||v===b[i]);
+export function materializedBunnyLook(profile,resources){
+ const parsed=sections(profile);if(!parsed)throw Error('Duplicate Bunny profile section');
+ const rows=name=>parsed.map.get(name)?.map(r=>r.text)??[];
+ const numbers=line=>{const values=line.match(/-?\d+(?:\.\d+)?/g);return values?values.map(Number):[];};
+ const ball=rows('[Ballz Info]').map(line=>{const n=numbers(line).slice(0,8);n[0]=nativeDefinitionColor(n[0]);n[1]=nativeDefinitionColor(n[1]);n[2]=0;return n;});
+ const world={getNativeLnzParserLocale:()=>'C',getNativeLnzPaintColorScratch:()=>new Uint8Array(28)};
+ const add={fieldc:0,field10:0,field1510c:0,field15110:new Int32Array(512*14),field8:67};let index=0;const input=rows('[Add Ball]').map(ansi);
+ createNativeLnzAddBallSections(world,{nextLine:()=>input[index++]??null}).loadAddBall(add,{});
+ const added=Array.from({length:add.fieldc},(_,i)=>{const n=Array.from(add.field15110.subarray(i*14,i*14+14));return [...n.slice(0,6),0,...n.slice(6)];});
+ let output='';const formatter=createNativeLnzTextOutput({writeNativeLnzOutputStream(_s,b,n){output+=String.fromCharCode(...b.subarray(0,n));},flushNativeLnzOutputStream(){}});
+ const decimal=n=>{output='';formatter.double({},n);return Number(output);};
+ const paint=rows('[Paint Ballz]').map(line=>{
+  const stream=createNativeLnzInputStream(ansi(line)),parent={value:0},b=new Uint8Array(144),d=new DataView(b.buffer);stream.integer(parent);stream.skipComma();
+  try{createNativeLnzLinesPaint(world,{}).readPaint(d,stream);}finally{stream.destroy();}
+  return [parent.value,d.getInt32(24,true),decimal(d.getFloat64(0,true)),decimal(d.getFloat64(8,true)),decimal(d.getFloat64(16,true)),...[0x38,0x54,0x58,0x68,0x48,0x34].map(o=>d.getInt32(o,true)),d.getUint8(0x44)];
+ }).sort((a,b)=>a[0]-b[0]);
+ const textures=rows('[Texture List]').map(line=>{const [path,mode]=line.split(/\s+/),name=path.split('\\').pop().replace(/\.bmp$/i,'').toUpperCase(),resource=resources.find(r=>r.name.toUpperCase()===name);if(!resource)throw Error('Missing Bunny texture '+name);const b=resource.bytes,d=new DataView(b.buffer,b.byteOffset,b.byteLength);return [path.toLowerCase(),Number(mode),d.getInt32(18,true),Math.abs(d.getInt32(22,true))];});
+ return {ball,added,paint,textures};
+}
+export function repairMaterializedBunnyTail(bytes,expected){
+ if(!(bytes instanceof Uint8Array)||bytes.length>1024*1024)return bytes;
+ const saved=sections(bytes);if(!saved)return bytes;
+ const rows=name=>saved.map.get(name)??[];
+ const balls=rows('[Ballz Info]').map(r=>numeric(r.text)),added=rows('[Add Ball]').map(r=>numeric(r.text)),paint=rows('[Paint Ballz]').map(r=>numeric(r.text));
+ if(balls.length!==67||added.length!==27||[...balls,...added,...paint].some(n=>!n))return bytes;
+ const textures=rows('[Texture List]').map(r=>{const tokens=r.text.split(/\s+/);return [tokens[0].toLowerCase(),...tokens.slice(1).map(Number)];});
+ const match=expected.find(e=>same(textures.map(JSON.stringify),e.textures.map(JSON.stringify))&&added.length===e.added.length&&added.every((r,i)=>same(r,e.added[i]))&&paint.length===e.paint.length&&paint.every((r,i)=>same(r,e.paint[i]))&&balls.every((r,i)=>r.length===8&&r.every((v,k)=>i===44&&k===7?(v===2||v===1):v===e.ball[i][k])));
+ if(!match||balls[44][7]!==2)return bytes;
+ // Return an owned copy and change exactly the eighth numeric token of row44.
+ // Every other byte, including names, traits and unrelated sections, is retained.
+ const row=rows('[Ballz Info]')[44],original=saved.rows[row.index];
+ const tokens=[...original.matchAll(/-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/gi)],token=tokens[7];
+ if(!token||Number(token[0])!==2)return bytes;
+ const offset=saved.rows.slice(0,row.index).reduce((sum,line)=>sum+line.length+1,0)+token.index;
+ const result=new Uint8Array(bytes.length-token[0].length+1);result.set(bytes.subarray(0,offset));result[offset]=49;result.set(bytes.subarray(offset+token[0].length),offset+1);return result;
 }

@@ -1,3 +1,4 @@
+import {createNativeShellStorage} from '../web/native-shell-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -10,8 +11,8 @@ function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeCircusLifecycleStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)};
  const area=createNativeAreaStorage(heap,world.allocateNativePetConstruction(0xcc8),'circus');
  area.field0=nativeCircusAreaTables({container:'Area/Circus.env',sha256:NATIVE_CIRCUS_MODULE_SHA256}).root;area.fieldc78=null;area.fieldcb8=null;
- const shell=createNativeHeapRecordViews(heap,world.allocateNativePetConstruction(0x600)).record(0,0x600);
- Object.assign(shell,{field2ac:0,field2b0:0,field2b4:1024,field2b8:768,field368:60});world.getShlGlobals=()=>shell;
+ const shell=createNativeShellStorage(heap.registerStaticStorage(new Uint8Array(0x764)));
+ Object.assign(shell.field2ac,{left:0,top:0,right:1024,bottom:768});shell.field368=60;world.getShlGlobals=()=>shell;
  const actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3c6c),'alpo');
  Object.assign(actor.execution,{field0:{address:123},field140:-10,field144:20,field148:30,field14c:40});
  return{heap,world,area,shell,actor,api:createNativeCircusAreaLifecycle(world)};
@@ -107,4 +108,19 @@ test('native fill and update errors retire automatic frames without hiding the f
  const f=fixture(),error=Object.assign(Error('native'),{nativeCode:4});f.world.invokeNativeCircusLifecycleVirtual=()=>{throw error;};
  assert.throws(()=>f.api.fillOnce(f.area,0,0),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,0);
  f.world.runNativeCircusBaseAreaUpdateTask=function*(){throw error;};assert.throws(()=>f.api.runUpdate(f.area),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+for(const left of[0,-120,150])test(`Circus horizon query uses canonical viewport left ${left} before the explicit-fill gate`,()=>{
+ for(const mode of[0,1,2])for(const explicit of[0,1,256,257]){
+  const f=fixture(),events=[];Object.assign(f.shell.field2ac,{left,top:20,right:left+1024,bottom:788});
+  f.world.nextRandom=()=>assert.fail('Circus first fill consumes no RNG');
+  f.world.invokeNativeCircusLifecycleVirtual=(a,t,slot,...args)=>{
+   assert.equal(a,f.area);assert.equal(t,f.area.field0);
+   if(slot===0xbc){events.push('floor');assert.deepEqual([args[0].field0,args[0].field4],[left+512,404]);return 700;}
+   assert.equal(slot,0x20);assert.equal(Buffer.from(args[0]).toString(),'Circus Cannon\0');assert.equal(args[1],0);
+   assert.deepEqual([args[2].field0,args[2].field4],[800,500]);events.push('cannon');return null;
+  };
+  f.api.fillOnce(f.area,mode,explicit);assert.deepEqual(events,explicit&255?['floor']:['floor','cannon']);
+  assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ }
 });

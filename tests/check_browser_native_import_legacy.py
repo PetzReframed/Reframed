@@ -13,6 +13,7 @@ game runs a few hundred updates, Save pets saves them, and after an abrupt
 reload both are in the roster again. Runs the main and the worker runtime.
 No original Dogz 1.0 or Catz 1.0 file was available: the fixtures follow the
 decompiled readers. The server is this check's own, on port 8111."""
+from tests.native_manual_save import save_petz
 import argparse
 import json
 import threading
@@ -125,7 +126,7 @@ def run(browser, origin, runtime):
         start_tick = tick(); poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", start_tick + 300, timeout=600)
         out['ticks'] = tick() - start_tick; page.screenshot(path=str(OUT / f'playing-{runtime}.png'))
         assert not errors and not page.evaluate("()=>entryModule.applicationSession.snapshot().error"), errors
-        page.get_by_role('button', name='Save pets', exact=True).click()
+        save_petz(page)
         poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^(Saved \\d+ pets? in this browser|No pets are ready to save)\\.$/.test(e.textContent))")
         out['savePets'] = page.evaluate("()=>[...document.querySelectorAll('[role=status]')].map(e=>e.textContent).find(t=>/^(Saved|No pets)/.test(t))")
         out['stored'] = native(page, STORED)

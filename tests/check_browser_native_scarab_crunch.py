@@ -8,6 +8,7 @@ game by pressing the vase and catches each scarab only by moving the real
 mouse over it (the original 587940 cursor overlap). Native RNG, scarab motion,
 catch/miss decisions, prize selection and statistics are never assigned.
 """
+from tests.native_manual_save import save_petz
 import argparse,hashlib,json,os,threading,time
 from pathlib import Path
 from urllib.request import urlopen
@@ -178,7 +179,7 @@ def run(browser,origin,args):
   persistence=None
   if args.reload_outcome:
    expected=complete['pet']['statistics']
-   page.get_by_role('button',name='Save pets',exact=True).click();poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 1 pet in this browser\\.$/.test(e.textContent))")
+   save_petz(page);poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 1 pet in this browser\\.$/.test(e.textContent))")
    saved=native(page,READ_GAME_SAVED);assert saved['statistics']==expected,(saved,expected)
    persistence={'saved':saved}
    if won and not missing:

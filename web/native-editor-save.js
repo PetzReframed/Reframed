@@ -13,6 +13,9 @@ import {createNativeRawMemory} from './native-raw-memory.js';
 import {createNativeMemoryDestruction} from './native-memory-destruction.js';
 import {createNativeWorldCursor} from './native-world-cursor.js';
 import {createNativeAreaLookup} from './native-area-lookup.js';
+import {createNativeAreaRegistration} from './native-area-registration.js';
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
+import {createNativeAreaHeadDeletion} from './native-area-head-deletion.js';
 import {createNativeAreaDirectoryRefresh} from './native-area-directory-refresh.js';
 import {createNativeGotoMenu} from './native-goto-menu.js';
 import {createNativeEditorObjects} from './native-editor-objects.js';
@@ -28,8 +31,9 @@ import {createNativeEditorSounds} from './native-editor-sounds.js';
 // (the XLock pointer is ignored) and growth9810 adds max(increment,1).
 // The ofstream is the browser filesystem's explicit FILE output. The backdrop
 // bitmap row 1000d0d8 and the icon are native-editor-media.js, the sound files 1000d452 native-editor-sounds.js;
-// non-Outline object StreamOut slots, the name dialogs209/302 and
-// Oberon::RemArea remain explicit boundaries.
+// non-Outline object StreamOut slots and the name dialogs209/302 remain
+// explicit boundaries. Overwrite removes the old registry reference and deletes
+// only an Area_Editor, as the original RTTI guard10010baf requires.
 export const NATIVE_EDITOR_SIGNATURE='Playscene Editor (c) 2002 Ubi Soft Inc.';
 export function createNativeEditorSave(world){
  const nil=x=>x===null||x===0||x===undefined,fail=n=>{throw Error(`Native Editor save requires ${n}.`);};
@@ -145,7 +149,13 @@ export function createNativeEditorSave(world){
     call('writeNativeEditorFileOutput',output,out.storage===null?new Uint8Array(0):bytes(out.storage),out.length);call('closeNativeEditorFileOutput',output);
    }finally{call('destroyNativeEditorFileOutput',output);}
    const oberon=world.global66a810;
-   if(!nil(use('findNativeArea4ced30',(m,n)=>createNativeAreaLookup(world).find(m,n),oberon,name.field0)))call('removeNativeEditorSavedArea4cd710',oberon,name.field0);
+   if(!nil(use('findNativeArea4ced30',(m,n)=>createNativeAreaLookup(world).find(m,n),oberon,name.field0))){
+    const previous=use('removeNativeEditorSavedArea4cd710',(m,n)=>createNativeAreaRegistration(world).remove(m,n),oberon,name.field0);
+    if(!nil(previous)&&isNativeEditorAreaTable(previous.field0)){
+     const head=previous['field'+((previous.field4.field4+4)|0).toString(16)];
+     createNativeAreaHeadDeletion(world).invoke(previous,head,head.field0,8,1);
+    }
+   }
    use('loadNativeEditorCustomScene1000bdc0',(m,n)=>createNativeEditorCustomScene(world).load(m,n),area.field0.module,name.field0); //Area+98 is1000bdc0; its result is discarded.
    use('findNativeUserAreas4bb1b0',l=>createNativeAreaDirectoryRefresh(world).enumerate(l),world.global66a360);
    use('buildNativeOberonGotoMenu408db0',m=>createNativeGotoMenu(world).build(m),world.global658868);

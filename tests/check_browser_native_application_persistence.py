@@ -1,3 +1,4 @@
+from tests.native_manual_save import save_petz
 from tests.native_case_admission_browser import admit_native_case_pet
 from tests.native_application_context import native,stop_application,load_native_fixtures
 """Actual page startup, Case admission, durable save, and fresh native reload.
@@ -135,7 +136,7 @@ def main(worker=False):
      freed_tail=native(page,'(R,C,G)=>{G.registryTailFault=C.injectApplicationFreedRegistryTail(R);return G.registryTailFault.evidence;}')
      print('Freed registry capacity tail:',json.dumps(freed_tail),flush=True)
     try:
-     page.get_by_role('button',name='Save pets',exact=True).click()
+     save_petz(page)
      poll("()=>[...document.querySelectorAll('[role=status],[role=alert]')].some(e=>!e.hidden&&(/Saved [1-9][0-9]* pets? in this browser\\./.test(e.textContent)||e.getAttribute('role')==='alert'||e.textContent==='No pets are ready to save.'))")
      save_status=page.locator('[role=status],[role=alert]').all_text_contents();assert any('Saved ' in text and 'in this browser.' in text for text in save_status),save_status
      print('Public Save completed:',save_status,flush=True)

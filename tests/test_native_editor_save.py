@@ -48,6 +48,13 @@ class EditorSaveEvidence(unittest.TestCase):
   self.assertEqual(struct.unpack('<I',self.editor.get_data(0x202dc+0x98,4))[0],0x1000bdc0)
   catches=self.asm(0x10cf4,0x80)
   for p,v in {0x10010d09:'eax, 0x3f',0x10010d0e:'eax, 0x40',0x10010d13:'eax, 0x41',0x10010d18:'eax, 6',0x10010d1d:'eax, 0xe'}.items():self.assertEqual(catches[p],('cmp',v))
+ def test_overwrite_removes_registry_then_deletes_only_editor_area(self):
+  self.assertEqual(sha256(self.exe.get_data(0xcd710,0x227)).hexdigest(),'47071081b6248324215168893f8aed168dff14f44d62a63df38f92bea3fb4064')
+  r={i.address:(i.mnemonic,i.op_str) for i in self.md.disasm(self.exe.get_data(0xcd710,0x227),0x4cd710)}
+  for at,op in {0x4cd754:('call','0x47b130'),0x4cd800:('cmp','edi, eax'),0x4cd806:('mov','dword ptr [esi + 4], eax'),0x4cd818:('call','dword ptr [edx + 8]'),0x4cd834:('mov','eax, dword ptr [esi + 8]'),0x4cd841:('call','0x463ff0'),0x4cd858:('call','0x4cf1a0'),0x4cd877:('call','0x4cf150'),0x4cd90f:('call','dword ptr [edx + 8]'),0x4cd91d:('call','0x463fe0')}.items():self.assertEqual(r[at],op,hex(at))
+  a=self.asm(0x10b8f,0x50)
+  for at,op in {0x10010b98:('call','dword ptr [0x1001d150]'),0x10010ba5:('mov','ebx, eax'),0x10010baf:('call','0x10019d5a'),0x10010bb9:('je','0x10010bd2'),0x10010bc2:('push','1'),0x10010bcf:('call','dword ptr [edx + 8]'),0x10010bd9:('call','dword ptr [edx + 0x98]')}.items():self.assertEqual(a[at],op,hex(at))
+  self.assertEqual(self.editor.get_data(0x246a0,11),b'.?AVArea@@\0');self.assertEqual(self.editor.get_data(0x246b8,18),b'.?AVArea_Editor@@\0')
  def test_stream_and_header_layout(self):
   a=self.asm(0xcd50,0x88b)
   for p,op in {0x1000cda2:('lea','ecx, [ebx + 0xca0]'),0x1000cda8:('call','0x1000d670'),0x1000cdb3:('lea','edx, [ebx + 0xce4]'),0x1000cdc7:('lea','ecx, [ebx + 0xd40]'),0x1000cdcf:('lea','ecx, [ebx + 0xce8]'),0x1000cdd8:('lea','ebp, [ebx + 0xc84]'),0x1000ce11:('call','0x10018340'),0x1000ce16:('lea','ebp, [ebx + 0xc80]'),0x1000ce2b:('lea','ecx, [ebx + 0xcec]'),0x1000ce41:('call','dword ptr [edx + 0x2dc]'),0x1000cff9:('call','dword ptr [edx + 0x318]'),0x1000d038:('call','dword ptr [eax + 0x31c]'),0x1000d053:('lea','ebp, [eax + 0xd48]'),0x1000d094:('lea','edx, [ebx + 0xd74]'),0x1000d14b:('push','0x10024cb4'),0x1000d52b:('push','0x10024cac')}.items():self.assertEqual(a[p],op,hex(p))

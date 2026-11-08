@@ -1,3 +1,4 @@
+import {createNativeShellStorage} from '../web/native-shell-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativePetState65} from '../web/native-pet-state65.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -10,7 +11,7 @@ function fixture({rect={left:100,top:100,right:140,bottom:150},own={x:120,y:120}
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution;
  s.field0={address:0x5b88c0};s.field3d50={field0:{address:0x5bf123}};s.field4b30=77;s.field3c38=holder;s.flag4b88=flying;s.field3e1c=1;s.field4b8c=0;s.field4b90=0;
  const cursor={execution:{field0:{address:0x5bb7e0}}},events=[],floors=[],draws=[];let randoms=[];
- const sh={field2ac:0,field2b0:0,field2b4:640,field2b8:480,flag2da:0,flag2db:0,flag2d0:0,flag2d1:0,field2f8:0,field2fc:0,field300:0,field304:0,...shell};
+ const sh=createNativeShellStorage(heap.registerStaticStorage(new Uint8Array(0x764)));Object.assign(sh.field2ac,{left:0,top:0,right:640,bottom:480});Object.assign(sh,shell);
  const world={...heap.hostServices,global66a338:cursor,global66acf8:{empty:true},global66a820:{field0:{address:0x5b590c}},getShell:()=>sh,
   getNativeState65StackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),nextRandom:()=>randoms.length?randoms.shift():0,
   invokeNativeState65AreaVirtual:(_area,_t,slot,point)=>{floors.push([point.field0,point.field4]);return floorY;},
@@ -85,4 +86,19 @@ test('completed scripts end the goal on a 3% roll, otherwise start flying with 0
 test('Pet+8cc (57d620) is a cat no-op without the layered push',()=>{
  const f=fixture();delete f.world.invokeNativeState65Virtual;f.s.field3ac8=1;const api=createNativePetState65(f.world);
  assert.equal(api.invoke(f.actor,f.s.field0,0x8cc,0x583,1,2),undefined);
+});
+
+for(const left of[-120,150])test(`State65 ground clamp and flight reflection use canonical viewport left ${left}`,()=>{
+ for(const offset of[-10,0,10]){
+  const g=fixture({flying:0,rect:{left:left+offset,top:100,right:left+offset+40,bottom:150},floorY:50});
+  Object.assign(g.sh.field2ac,{left,right:left+640});g.s.field4b8c=9;g.api.execute(g.actor,0,0);
+  assert.deepEqual(g.events.filter(e=>e[1]===0x2c).map(e=>e[2]),[{field0:left+Math.max(offset,0),field4:100,field8:left+Math.max(offset,0)+40,fieldc:150}]);
+  assert.equal(g.s.field4b8c,offset<0?0:9);assert.equal(g.heap.stackDiagnostics().frames,0);
+  const f=fixture({rect:{left:left+offset,top:100,right:left+offset+40,bottom:150},own:{x:left+offset+20,y:120},floorY:50});
+  Object.assign(f.sh.field2ac,{left,right:left+640});f.s.field4b90=16;f.s.field4b8c=20;f.frames=0;f.setRandoms([0]);f.api.execute(f.actor,0,0);
+  assert.equal(f.s.field4b90,offset<0?-16:16);
+  assert.equal(f.events.filter(e=>e[1]===0x8cc&&e[2]===0x5b9).length,offset<0?1:0);
+  if(offset<0)assert.equal(f.draws[1][0]-f.draws[0][0],-2*offset);
+  assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ }
 });

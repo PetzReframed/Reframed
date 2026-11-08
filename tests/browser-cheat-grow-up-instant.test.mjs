@@ -67,7 +67,7 @@ test('the last of the litter at 12 repairs the sibling GUIDs as launch does and 
 
 test('without the game\'s storage or an empty Case slot the family comes out later (the reload path)',()=>{
  for(const options of[{drive:false},{slots:[{},{}]}]){const f=fixture({ages:[12,0],...options});
-  assert.match(f.api.apply({action:'grow-up',petId:f.row('Kit2').id,value:12}),/Jeep's family next comes out: use Save pets, reload the page/);assert.deepEqual(f.events,[]);assert.equal(f.kittens[1].values[8].field4,12);assert.deepEqual(f.guid(f.kittens[1].info),BIRTH);}
+  assert.match(f.api.apply({action:'grow-up',petId:f.row('Kit2').id,value:12}),/Jeep's family next comes out: use File > Save Petz, reload the page/);assert.deepEqual(f.events,[]);assert.equal(f.kittens[1].values[8].field4,12);assert.deepEqual(f.guid(f.kittens[1].info),BIRTH);}
 });
 
 test('a family that could not be put away is reported and the Case is not used',async()=>{

@@ -506,3 +506,27 @@ test('explicit Salon duplicate cleanup removes restored rows from the next nativ
  assert.equal(f.read("Host Family Room's AlpoInfo",4*0x2b4),null,'neither temporary pair nor unavailable extras can be restored');
  assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+
+import {createNativeNurseryPropConstruction} from '../web/native-nursery-prop-construction.js';
+import {NATIVE_NURSERY_MODULE_SHA256} from '../web/native-nursery-construction.js';
+function windowCheckpointFixture(kind='window'){
+ const f=fixture({checkpoint:true}),module={container:'Area/Nursery.env',sha256:NATIVE_NURSERY_MODULE_SHA256};
+ const actor=createNativeNurseryPropConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3c74),module,kind),s=actor.execution;
+ s.field3696.fill(0);s.field3696.set(ansi('Window'));s.field3694=-2;s.flag3c60=1;s.flag366a=0;s.field39a8=0x200;s.field3430.flag8=0;
+ const registry=f.world.allocateNativePetConstruction(20);for(let i=0;i<4;i++)f.heap.writePointer(registry,i*4,f.heap.readPointer(f.world.global66a85c,i*4));f.heap.writePointer(registry,16,actor);f.world.global66a85c=registry;f.world.global66a860=5;
+ const key="Window -2's Open",capture=()=>f.journal.transaction(()=>{const result=f.api.capture();assert.equal(result.captured,true);f.journal.commit();});
+ const fresh=()=>{const storage=createBrowserOptionCheckpoint({storage:f.durable,namespace:'checkpoint'}).storage,heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),platform=createBrowserOptionPlatform({storage,namespace:'checkpoint'}),world={...heap.hostServices,...platform.hostServices},reader=createNativeOptionStorage(world),root=reader.initialize(heap.registerStaticStorage(new Uint8Array(0x3000))),out=new Uint8Array(1);return reader.read(root,key,out,1,3,0)?out:null;};
+ return{...f,actor,s,key,capture,fresh};
+}
+test('live Nursery Window checkpoint restores exact signed-key byte without changing actor bytes',()=>{
+ const f=windowCheckpointFixture();f.shell.flag2d=0;const owner=f.heap.owner(f.actor),before=f.heap.bytes(f.actor).slice();f.capture();assert.deepEqual(f.fresh(),Uint8Array.of(1));assert.equal(f.heap.owner(f.actor),owner);assert.deepEqual(f.heap.bytes(f.actor).slice(),before);
+ f.api.accept();f.s.flag3c60=0;f.journal.transaction(()=>{f.api.capture({unchangedStorage:true});f.journal.commit();});assert.deepEqual(f.fresh(),Uint8Array.of(0));assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('Mobile and forged Window table do not write the Window option',()=>{
+ for(const kind of ['mobile','forged']){const f=windowCheckpointFixture(kind==='mobile'?'mobile':'window');if(kind==='forged')f.s.field0={...f.s.field0};f.world.castNativeHost=(actor)=>actor;f.capture();assert.equal(f.fresh(),null);}
+});
+test('Window malformed key and failed publication retain complete previous generation and native state',()=>{
+ const f=windowCheckpointFixture();f.capture();const generation=f.stored.get('checkpoint:world-checkpoint.v1');f.s.flag3c60=0;const before=f.heap.bytes(f.actor).slice();
+ const set=f.durable.setItem;f.durable.setItem=()=>{throw Error('quota');};assert.throws(f.capture,/quota/);assert.equal(f.stored.get('checkpoint:world-checkpoint.v1'),generation);assert.deepEqual(f.fresh(),Uint8Array.of(1));assert.deepEqual(f.heap.bytes(f.actor).slice(),before);f.durable.setItem=set;
+ f.s.field3696.fill(65);assert.throws(f.capture,/terminated Nursery Window/);assert.equal(f.stored.get('checkpoint:world-checkpoint.v1'),generation);f.s.field3696.fill(0);f.s.field3696.set(ansi('Window'));f.capture();assert.deepEqual(f.fresh(),Uint8Array.of(0));
+});

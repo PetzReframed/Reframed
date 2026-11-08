@@ -15,3 +15,12 @@ test('two shell pointers are captured before prior frame count is read',()=>{con
 test('insertion captures ResetEvent before publishing frame count, and reads failure text after Shell callback',()=>{const f=fixture();let resetReads=0,frame=0;Object.defineProperty(f.world,'resetEvent',{get:()=>{resetReads++;assert.equal(frame,0);return()=>{};}});Object.defineProperty(f.shell,'field36c',{get:()=>frame,set:value=>{assert.equal(resetReads,1);frame=value;}});let captured;f.world.loadNativeAdoptionInsertionPet=(_type,path)=>{captured=path;return null;};const original=f.world.getShlGlobals;f.world.getShlGlobals=()=>{if(captured)captured.set(Uint8Array.of(78,69,87,0));return original();};f.world.showNativeAdoptionInsertionFailure401430=(_flags,bytes)=>{assert.equal(String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0))),'C:\\Petz5NEW or B+W ShorthairX.cat');};assert.equal(f.insert(1,1),false);assert.equal(frame,123);});
 
 test('successful insertion captures the selected pet once for null check and initialization',()=>{const f=fixture();let reads=0,index=1;Object.defineProperty(f.actor.execution,'field3d04',{configurable:true,get:()=>{reads++;return index;},set:value=>{index=value;}});f.world.invokeNativeAdoptionInsertionVirtual=(receiver,table,slot)=>{if(slot===0x468){assert.equal(reads,2);assert.equal(receiver,f.pet);}};assert.equal(f.insert(),true);assert.equal(reads,3);assert.equal(index,-1);});
+
+test('new preview initializer alone enters Bunny adoption scope and restores it on failure',()=>{
+ for(const throws of[false,true]){const f=fixture(),failure=Error('init failed');let depth=0,entries=0;
+ f.world.nativeBunnyLooks={withAdoption(fn){entries++;depth++;try{return fn();}finally{depth--;}}};
+ f.world.invokeNativeAdoptionInsertionVirtual=(_actor,_table,slot)=>{assert.equal(depth,slot===0x468?1:0);if(slot===0x468&&throws)throw failure;};
+ if(throws)assert.throws(()=>f.insert(),e=>e===failure);else assert.equal(f.insert(),true);
+ assert.equal(entries,1);assert.equal(depth,0);
+ }
+});

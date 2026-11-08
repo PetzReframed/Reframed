@@ -1,0 +1,11 @@
+test('exact served public-drop/pickup/deletion observer tracks both actual allocation identities without changing calls or native bytes',()=>{
+ const run=observed=>{const f=mountFixture();f.s.flag3666=0;f.s.field3654=0;f.world.notifyNativeToyPickup=(...a)=>f.calls.push(['notify',a[0]]);let birds=[];const p={world:f.world,rows:[],retired:new Set(),tick:()=>5,identify:(a,k)=>k==='delete'?birds.find(b=>b.owner===f.heap.owner(a))?.id??null:f.heap.owner(a)===f.heap.owner(f.actor)?'feeder':null,snapshot:(a,k)=>k==='delete'?{depart:a.execution.flag3c7d}:{slots:[f.s.field3c9c,f.s.field3ca0].map(Boolean),depart:birds.map(b=>b.actor.execution.flag3c7d)}};
+ if(observed)globalThis.__feederDeparture=p;
+ f.api.dropped(f.actor,'fall','rest');birds=[f.s.field3c9c,f.s.field3ca0].map((actor,i)=>({actor,owner:f.heap.owner(actor),id:'bird'+i}));f.api.grabbed(f.actor,null);
+ const nativeBytes=Array.from(f.heap.bytes(f.actor)),birdBytes=birds.map(b=>Array.from(f.heap.bytes(b.actor)));
+ for(const b of birds){b.actor.execution.field3c24=null;f.api.deleteActor(b.actor,1);}
+ if(observed){assert.equal(p.error,undefined);assert.deepEqual(p.rows.map(r=>[r.kind,r.completed]),[['drop',true],['pickup',true],['delete',true],['delete',true]]);assert.deepEqual(p.rows[1].after,{slots:[false,false],depart:[1,1]});assert.equal(p.retired.size,2);}
+ delete globalThis.__feederDeparture;
+ return{nativeBytes,birdBytes,calls:f.calls.map(r=>r.map(v=>typeof v==='object'?'actor':v)),stack:f.heap.stackDiagnostics()};};
+ assert.deepEqual(run(true),run(false));
+});

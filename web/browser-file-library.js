@@ -40,9 +40,10 @@ function entryFor(record) {
   return { id, name, kind, size, importedAt };
 }
 
-async function verifiedFile(record, id) {
+async function verifiedFile(record, id, budget=null) {
   const entry = entryFor(record);
   if (entry.id !== id) throw new Error("Browser file library record identity mismatch.");
+  if(budget)budget.reserve(entry.size);
   const bytes = new Uint8Array(await record.blob.arrayBuffer());
   if (await digest(bytes) !== id) throw new Error("Browser file library content digest mismatch.");
   inspect(bytes, entry.kind);
@@ -192,9 +193,9 @@ export async function openBrowserFileLibrary({ name = "petz-online.file-library.
       if (saved.duplicate) await verifiedFile(saved.record, id);
       return { entry: entryFor(saved.record), duplicate: saved.duplicate };
     },
-    async getFile(id) {
+    async getFile(id, {budget=null}={}) {
       const record = await find(id, "readonly", (value, store, done) => done(value));
-      return verifiedFile(record, id);
+      return verifiedFile(record, id, budget);
     },
     async exportBackup() {
       const records = await transaction("readonly", (store, done, observe) => {

@@ -1,4 +1,5 @@
 """Two original pets through public import, native Case admission, save and reload."""
+from tests.native_manual_save import save_petz
 import base64,hashlib,json,os,subprocess,threading,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -138,7 +139,7 @@ def main():
       print('Completed pet updates at observation limit:',json.dumps(evaluate('()=>twoPetCounts()')),flush=True)
       raise AssertionError('No naturally changed peer relationship within bounded observation: '+json.dumps(nat('(R,C,G,ids)=>C.inspectPeerRelationships(R,ids)',[p['id'] for p in PETS])))
     live=nat('(R,C,G,ids)=>C.inspectTwoPets(R,ids)',[p['id'] for p in PETS]);assert all(p['live'] and p['writable'] and p['inCase'] for p in live),live
-    updates=nat('(R,C,G)=>G.twoPetCounts()');page.get_by_role('button',name='Save pets',exact=True).click();poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>!e.hidden&&e.textContent==='Saved 2 pets in this browser.')")
+    updates=nat('(R,C,G)=>G.twoPetCounts()');save_petz(page);poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>!e.hidden&&e.textContent==='Saved 2 pets in this browser.')")
     evaluate('()=>entryModule.applicationSession.stop()');saved=[]
     peer_saved=nat('(R,C,G,ids)=>C.inspectPeerRelationships(R,ids)',[p['id'] for p in PETS])
     peer_changes=nat('(R,C,G)=>G.peerRelationshipChanges?.()??null')

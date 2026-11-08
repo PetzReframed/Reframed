@@ -1,3 +1,4 @@
+import {createBrowserI18n} from '../web/browser-i18n.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {browserVoiceFeedbackText,createBrowserVoiceFeedback} from '../web/browser-voice-feedback.js';
@@ -79,4 +80,27 @@ test('Practice: the worker gets the target word and only its target check accept
  assert.equal(posted.at(-1).type,'target');
  voice.practice(false);assert.deepEqual(posted.at(-1),{type:'target',text:null});
  voice.dispose();
+});
+
+test('feedback catalog translates known concepts without changing vocabulary or matching data',()=>{
+ const concepts=['userName','positiveFeedback','negativeFeedback','getAttention','beQuiet','comeHere','fetchPrefix','sit','rollover','playDead','hold','speak','up','down','hide','beg','ball','stick','milkBottle','tossToy','foodBowl','brush','chewMan','clothes','shell'];
+ const messages={'voiceFeedback.heard':'Input “{transcript}”: {outcome}','voiceFeedback.commands':'Commands {commands}','list.separator':' | '};
+ for(const c of concepts)messages['voiceFeedback.concept.'+c]='Caption '+c;
+ const i18n=createBrowserI18n({messages});
+ const data={transcript:'raw user speech',words:concepts.map((concept,id)=>({id,concept,text:'original '+concept})),matches:concepts.map((concept,id)=>({id,text:'recognized '+concept}))};
+ const before=structuredClone(data);assert.equal(browserVoiceFeedbackText(data,i18n),'Input “raw user speech”: Commands '+concepts.map(c=>'Caption '+c).join(' | '));assert.deepEqual(data,before);
+});
+
+test('feedback preserves literal names/transcripts, deduplicates labels and falls back to English',()=>{
+ const i18n=createBrowserI18n({messages:{'voiceFeedback.name':'Pet {name}','voiceFeedback.heard':'{transcript} / {outcome}','voiceFeedback.concept.sit':'Rest'}});
+ const data={transcript:' <b>{outcome}</b> ',words,matches:[{id:1001,text:'<Rex>{name}'},{id:0,text:'sit'},{id:1,text:'sit down'},{id:2,text:'good'}]};
+ const text=browserVoiceFeedbackText(data,i18n);assert.equal(text,'<b>{outcome}</b> / → Pet <Rex>{name}, Rest, Praise');
+ const f=dom(),overlay=createBrowserVoiceFeedback({container:f.container});overlay.show(text);assert.equal(f.container.children[0].textContent,text);overlay.dispose();
+ assert.equal(browserVoiceFeedbackText({transcript:'  ',matches:[]},i18n),null);assert.equal(browserVoiceFeedbackText(undefined,i18n),null);
+});
+
+test('feedback translates no-command chrome and treats unknown concepts as literal recognized words',()=>{
+ const i18n=createBrowserI18n({messages:{'voiceFeedback.noCommand':'unrecognized'}});
+ assert.equal(browserVoiceFeedbackText({transcript:'noise',matches:[{id:-2,text:'general sound'}]},i18n),'Heard: “noise” unrecognized');
+ for(const concept of ['notInCatalog','constructor','__proto__'])assert.equal(browserVoiceFeedbackText({transcript:'word',words:[{id:7,concept}],matches:[{id:7,text:'literal {commands}'}]},i18n),'Heard: “word” → literal {commands}');
 });

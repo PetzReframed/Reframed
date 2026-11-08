@@ -43,3 +43,9 @@ class CasePetAdmissionEvidence(unittest.TestCase):
         self.assertEqual(code[0x100013c8],('lea','ecx, [esi + 0x4bd8]'))
         self.assertEqual(code[0x100013d4],('test','byte ptr [esp + 8], 1'))
         self.assertEqual(code[0x100013e8],('ret','4'))
+
+    def test_failed_admission_deletes_captured_concrete_actor_before_error_classification(self):
+        exe = pefile.PE(str(Path(os.environ['PETZ_GAME_DIR']) / 'Petz 5.exe'))
+        # Selected slot's actor -> captured root vtable -> slot0(flags1), then codes6/70/rethrow.
+        self.assertEqual(exe.get_data(0x4e3b97 - 0x400000, 0x33).hex(),
+                         '8b45ec8b4de4c1e0048d8408983d00008b480c85c974068b116a01ff128b75c883fe06740e83fe4674096a006a00e8f6060b00')

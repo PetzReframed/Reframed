@@ -6,6 +6,7 @@ remain unchanged. The observer only delegates calls and records native state.
 randomness and the full prize list remain unchanged; unavailable prizes fail
 the acceptance rather than being replaced.
 """
+from tests.native_manual_save import save_petz
 import hashlib,json,time,struct
 from collections import Counter
 from pathlib import Path
@@ -197,7 +198,7 @@ def run(browser,origin,args):
   if args.reload_outcome:
    assert args.win and rounds[-1]['terminal']==7,'Outcome reload requires an actual winning round'
    reward=rounds[-1]['prizes'][0];module=rounds[-1]['prizeActor']['module'];expected=rounds[-1]['complete']['pet']['statistics']
-   page.get_by_role('button',name='Save pets',exact=True).click();poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 1 pet in this browser\\.$/.test(e.textContent))")
+   save_petz(page);poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 1 pet in this browser\\.$/.test(e.textContent))")
    saved=native(page,READ_GAME_SAVED);assert saved['statistics']==expected,(saved,expected)
    before_outcome=native(page,OUTCOME_STATE,module);before_rows=reward_rows(page,reward['path'],reward['selector']);before_case=native(page,CASE)
    assert len(before_outcome['prizes'])==len(before_rows)==1,(before_outcome,before_rows)

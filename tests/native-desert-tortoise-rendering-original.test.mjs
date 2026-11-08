@@ -1,3 +1,4 @@
+import {createNativeShellStorage} from '../web/native-shell-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
@@ -18,7 +19,8 @@ test('original directional films invalidate and resize an empty-queue resting/he
   return {fieldc:1,field112:index,field118:1,field114:{field90:0,field98:0,words:[]},field148:{field88:groups.length,field84:groups}};
  }
  for(const [leftIndex,rightIndex] of [[79,52],[38,38]])for(const state of [0,6,7])for(const direction of ['left','right']){
-  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeDesertTortoiseStackBytes:(_a,n)=>new Uint8Array(n),getShlGlobals:()=>({field2ac:0,field2b0:0,field2b4:1024,field2b8:768}),nextRandom:()=>0},module={container:'Toyz/Desert Tortoise.toy',sha256:NATIVE_DESERT_TORTOISE_SHA256},actor=nativeDesertTortoiseView(createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c94),module)),s=actor.execution;
+  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeDesertTortoiseStackBytes:(_a,n)=>new Uint8Array(n),getShlGlobals:()=>shell,nextRandom:()=>0},module={container:'Toyz/Desert Tortoise.toy',sha256:NATIVE_DESERT_TORTOISE_SHA256},actor=nativeDesertTortoiseView(createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c94),module)),s=actor.execution;
+  const shell=createNativeShellStorage(heap.registerStaticStorage(new Uint8Array(0x764)));Object.assign(shell.field2ac,{left:0,top:0,right:1024,bottom:768});
   world.nextRandom=()=>{throw Error('direction reconciliation must not consume RNG');};assert.equal(s.field0,nativeFamilyRoomToyTables(module).root);
   s.field3b64=null;s.field3c80=film('TORT_X1',leftIndex);s.field3c84=film('TORT_X1_RIGHT',rightIndex);s.field3c24=direction==='left'?s.field3c84:s.field3c80;s.field3c6c=state;s.field3c10=0;
   const frames=createNativeFilmstripFrames(world),play=createNativeFilmstripPlayback(world),incoming=direction==='left'?s.field3c80:s.field3c84,source=frames.rectangle(incoming,{},incoming.field112),old=frames.rectangle(s.field3c24,{},s.field3c24.field112);

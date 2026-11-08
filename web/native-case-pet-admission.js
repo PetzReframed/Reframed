@@ -2,16 +2,16 @@ import {NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE} from './native-reference-link.js
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {isNativeCaseTable} from './native-case-construction.js';
-import {isNativeBreedVtable,getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
 import {createNativePetzInfoDestruction} from './native-petz-info-destruction.js';
-import {createNativePetDestruction} from './native-pet-destruction.js';
+import {createNativeActorDeletion} from './native-actor-deletion.js';
 import {createNativePetActionMapping} from './native-pet-action-mapping.js';
 import {NATIVE_IMPORT_CONFIRM_DIALOG} from './native-petz-profile.js';
-import {runNativeSynchronousTask} from './native-runtime-continuation.js';
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 
 const infoTable=NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE;
 // Case+2dc4e37b0..4e3d15. Admission retains the selected Case slot while
@@ -40,7 +40,7 @@ export function createNativeCasePetAdmission(world){
   if(known(t)){
    if(slot===0x468)return call('initializeNativeBreedNormal',actor,...args);
    if(slot===0x8c8)return createNativePetActionMapping(world).invoke(actor,t,slot,...args);
-   if(slot===0&&['B+W Shorthair.cat','Scottie.dog'].includes(getNativeBreedVtableEvidence(t)?.name))return createNativePetDestruction(world).deletePet(actor,...args);
+   if(slot===0&&isNativeBreedVtable(t))return createNativeActorDeletion(world).invokeTask(actor,t,slot,...args);
   }
   return call('invokeUnknownNativeCasePetAdmissionVirtual',actor,t,slot,...args);
  }
@@ -87,7 +87,7 @@ export function createNativeCasePetAdmission(world){
      virtual(reference.fieldc,0x468,row(index),Number(!low(startup)));
     }catch(e){
      if(!native(e))throw e;if(temporary!==null)links.destroy(temporary,0);
-     if(!nil(reference.fieldc))virtual(reference.fieldc,0,1);
+     if(!nil(reference.fieldc))yield* resolveNativeTaskResultTask(virtual(reference.fieldc,0,1));
      if(e.nativeCode!==6&&e.nativeCode!==70)throw e;
      if(low(showErrors))call('reportNativeCasePetAdmissionFailure4e3bd5',actor,e.nativeCode,index,span(0x53c,0x504));
      return finish(false);

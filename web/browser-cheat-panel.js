@@ -5,10 +5,10 @@ import {browserCheatControlKey} from './browser-cheat-options.js';
 // browser-options-panels.js (its helpers are passed in). Every action has its
 // own control key (browserCheatControlKey); a hidden action is left out and a
 // disabled one stays disabled. Tabs separate pet, toy and room actions.
-const NEEDS=['Energy','Fullness','Fatness','Sickness','Catnip effect','Fleas','Breeding drive','Neglect'];
-const STEPS=[[3600,'1 hour'],[21600,'6 hours'],[43200,'12 hours'],[86400,'1 day']];
-export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive,cheats}){
- const {t}=cheats.i18n??createBrowserI18n();
+const NEEDS=['energy','fullness','fatness','sickness','catnip','fleas','breeding','neglect'];
+const STEPS=[[3600,'hour1'],[21600,'hour6'],[43200,'hour12'],[86400,'day1']];
+export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive,cheats,i18n=cheats.i18n??createBrowserI18n()}){
+ const {t}=i18n;
  const control=action=>cheats.control?.(browserCheatControlKey(action))??{hidden:false,allowed:true};
  const add=(parent,element)=>{parent.appendChild(element);return element;};
  const act=(parent,label,action,handler,allowed)=>{const gate=control(action),b=button(p,label,handler,()=>gate.allowed&&allowed());if(gate.hidden){b.hidden=true;return b;}return add(parent,b);};
@@ -39,9 +39,9 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
   }
  }
  const toys=section(t('cheats.toyCase'),panels.toys),inventorySummary=add(toys,node('p'));
- act(toys,'Unlock supported toys','unlock-toys',async()=>show(await cheats.apply({action:'unlock-toys'})),()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false));
+ act(toys,t('cheats.unlockToys'),'unlock-toys',async()=>show(await cheats.apply({action:'unlock-toys'})),()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false));
  const roomSummary=add(panels.rooms,node('p')),roomAccess=section(t('cheats.roomAccess'),panels.rooms),roomAccessSummary=add(roomAccess,node('p'));
- act(roomAccess,'Unlock travel rooms','unlock-rooms',async()=>show(await cheats.apply({action:'unlock-rooms'})),()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false&&p.status.inventory?.rooms?.available!==p.status.inventory?.rooms?.total));
+ act(roomAccess,t('cheats.unlockRooms'),'unlock-rooms',async()=>show(await cheats.apply({action:'unlock-rooms'})),()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false&&p.status.inventory?.rooms?.available!==p.status.inventory?.rooms?.total));
  const roomFields={};
  for(const [kind,action]of [['weather','set-room-weather'],['time','set-room-time']]){const label=t('cheats.room.'+kind);
   const gate=control(action);if(gate.hidden)continue;
@@ -54,64 +54,64 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  function showRoom(){const room=p.status?.room;roomSummary.textContent=room?.name?t('cheats.room.current',{room:room.name}):t('cheats.room.unavailable');
   for(const [kind,{select,note}]of Object.entries(roomFields)){const value=room?.[kind];options(select,(value?.choices??[]).map(choice=>[choice.value,t('cheats.'+kind+'.'+choice.value)]),false);select.value=value?.mode??'';for(const option of select.children)option.disabled=value?.enabled===false&&option.value!=='natural';note.textContent=value?.reason??(kind==='weather'&&value?.active?t('cheats.weather.current',{weather:t('cheats.weather.'+value.active)}):'');}
  }
- const petSection=section('Pet');petSection.appendChild(node('p','Use Save pets to keep pet changes.'));
- const pet=combo(petSection,'Pet',()=>Boolean(p.status?.ready&&p.status.pets?.length)),details=add(petSection,node('p'));
+ const petSection=section(t('cheats.pet'));petSection.appendChild(node('p',t('cheats.saveNote')));
+ const pet=combo(petSection,t('cheats.pet'),()=>Boolean(p.status?.ready&&p.status.pets?.length)),details=add(petSection,node('p'));
  const selected=()=>p.status?.pets?.find(row=>String(row.id)===pet.value),canAct=()=>Boolean(p.status?.ready&&selected()),has=test=>()=>canAct()&&Boolean(test(selected()));
  const applyPet=async(action,values={})=>{const row=selected();if(!row)return;show(await cheats.apply({action,petId:row.id,...values}));};
  const basics=line(petSection);
- for(const [label,action]of [['Satisfy needs','satisfy-needs'],['Heal pet','heal']])act(basics,label,action,()=>applyPet(action),canAct);
- const ageLine=line(petSection),age=number(ageLine,'Age / growth (0–100)',100,has(row=>row.canSetAge));
- act(ageLine,'Set age','set-age',()=>applyPet('set-age',{value:Number(age.value)}),()=>has(row=>row.canSetAge)()&&valid(age));
- const growLine=line(petSection),grow=combo(growLine,'Grow up to',has(row=>row.growUp?.length));
- act(growLine,'Grow up','grow-up',()=>applyPet('grow-up',{value:Number(grow.value)}),has(row=>row.growUp?.some(t=>String(t.value)===grow.value)));
- const needLine=line(petSection),need=combo(needLine,'Need',canAct),needValue=number(needLine,'Need value (0–100)',100,canAct);options(need,NEEDS.map((name,i)=>[i,name]));
- act(needLine,'Set need','set-need',()=>applyPet('set-need',{need:Number(need.value),value:Number(needValue.value)}),()=>canAct()&&valid(needValue));
- const traitLine=line(petSection),trait=combo(traitLine,'Personality trait',has(row=>row.personality?.length)),traitValue=number(traitLine,'Trait value (0–100)',100,()=>Boolean(currentTrait()&&!currentTrait().categorical&&canAct()));
+ for(const [label,action]of [[t('cheats.satisfyNeeds'),'satisfy-needs'],[t('cheats.heal'),'heal']])act(basics,label,action,()=>applyPet(action),canAct);
+ const ageLine=line(petSection),age=number(ageLine,t('cheats.ageInput'),100,has(row=>row.canSetAge));
+ act(ageLine,t('cheats.setAge'),'set-age',()=>applyPet('set-age',{value:Number(age.value)}),()=>has(row=>row.canSetAge)()&&valid(age));
+ const growLine=line(petSection),grow=combo(growLine,t('cheats.growTo'),has(row=>row.growUp?.length));
+ act(growLine,t('cheats.grow'),'grow-up',()=>applyPet('grow-up',{value:Number(grow.value)}),has(row=>row.growUp?.some(t=>String(t.value)===grow.value)));
+ const needLine=line(petSection),need=combo(needLine,t('cheats.need'),canAct),needValue=number(needLine,t('cheats.needInput'),100,canAct);options(need,NEEDS.map((name,i)=>[i,t('cheats.need.'+name)]));
+ act(needLine,t('cheats.setNeed'),'set-need',()=>applyPet('set-need',{need:Number(need.value),value:Number(needValue.value)}),()=>canAct()&&valid(needValue));
+ const traitLine=line(petSection),trait=combo(traitLine,t('cheats.trait'),has(row=>row.personality?.length)),traitValue=number(traitLine,t('cheats.traitInput'),100,()=>Boolean(currentTrait()&&!currentTrait().categorical&&canAct()));
  const currentTrait=()=>selected()?.personality?.[Number(trait.value)];
- act(traitLine,'Set trait','set-trait',()=>applyPet('set-trait',{trait:Number(trait.value),value:Number(traitValue.value)}),()=>Boolean(canAct()&&currentTrait()&&!currentTrait().categorical&&valid(traitValue)));
+ act(traitLine,t('cheats.setTrait'),'set-trait',()=>applyPet('set-trait',{trait:Number(trait.value),value:Number(traitValue.value)}),()=>Boolean(canAct()&&currentTrait()&&!currentTrait().categorical&&valid(traitValue)));
  const flags=line(petSection);
- act(flags,'Spay / neuter','spay',()=>applyPet('spay'),has(row=>!row.spayed&&!row.pregnant));
- act(flags,'Reverse spay / neuter (cheat)','unspay',()=>applyPet('unspay'),has(row=>row.spayed));
- act(flags,'Swap sex','swap-sex',()=>applyPet('swap-sex'),has(row=>row.canSwapSex));
- act(flags,'Award certificate','award-certificate',()=>applyPet('award-certificate'),has(row=>!row.certificate));
- act(flags,'Remove certificate','revoke-certificate',()=>applyPet('revoke-certificate'),has(row=>row.certificate));
+ act(flags,t('cheats.spay'),'spay',()=>applyPet('spay'),has(row=>!row.spayed&&!row.pregnant));
+ act(flags,t('cheats.unspay'),'unspay',()=>applyPet('unspay'),has(row=>row.spayed));
+ act(flags,t('cheats.swapSex'),'swap-sex',()=>applyPet('swap-sex'),has(row=>row.canSwapSex));
+ act(flags,t('cheats.awardCertificate'),'award-certificate',()=>applyPet('award-certificate'),has(row=>!row.certificate));
+ act(flags,t('cheats.revokeCertificate'),'revoke-certificate',()=>applyPet('revoke-certificate'),has(row=>row.certificate));
  // CreateHeadShot (4d3620) for pets out in the game; the new pictures are saved.
  const pictures=line(petSection);
- act(pictures,'Retake picture','retake-picture',()=>applyPet('retake-picture'),canAct);
- act(pictures,'Retake all pictures','retake-pictures',async()=>show(await cheats.apply({action:'retake-pictures'})),()=>Boolean(p.status?.ready&&p.status.pets?.length));
- const gameLine=line(petSection),game=combo(gameLine,'Mini-game',has(row=>row.miniGames?.length)),wins=number(gameLine,'Wins',9999,has(row=>row.miniGames?.length)),played=number(gameLine,'Games played',9999,has(row=>row.miniGames?.length));
- act(gameLine,'Set results','set-mini-game',()=>applyPet('set-mini-game',{game:Number(game.value),wins:Number(wins.value),played:Number(played.value)}),()=>has(row=>row.miniGames?.length)()&&valid(wins,9999)&&valid(played,9999)&&Number(wins.value)<=Number(played.value));
- const pregnancy=section('Pregnancy'),pregnancyDetails=add(pregnancy,node('p')),pregnancyLine=line(pregnancy);
- act(pregnancyLine,'Finish current pregnancy','finish-pregnancy',()=>applyPet('finish-pregnancy'),has(row=>row.canFinishPregnancy));
- act(pregnancyLine,'Stop pregnancy','stop-pregnancy',()=>applyPet('stop-pregnancy'),has(row=>row.canStopPregnancy));
- pregnancy.appendChild(node('p','Stop pregnancy removes the unborn litter. Swapping a pregnant pet to male also stops the pregnancy.'));
- const step=combo(pregnancyLine,'Advance by',has(row=>row.canFinishPregnancy));options(step,STEPS);
- act(pregnancyLine,'Speed up pregnancy','speed-up-pregnancy',()=>applyPet('speed-up-pregnancy',{seconds:Number(step.value)}),()=>has(row=>row.canFinishPregnancy&&row.pregnancy&&row.pregnancy.elapsedSeconds+Number(step.value)<row.pregnancy.dueSeconds)());
- const pair=section('Pair (Love / Pregnant)');pair.appendChild(node('p','Two adult pets of the same species, a female and a male. Make pregnant runs the game’s own conception and saves the mother.'));
- const partner=combo(pair,'Partner',canAct),partnerRow=()=>p.status?.pets?.find(row=>String(row.id)===partner.value),pairLine=line(pair);
+ act(pictures,t('cheats.retakePicture'),'retake-picture',()=>applyPet('retake-picture'),canAct);
+ act(pictures,t('cheats.retakePictures'),'retake-pictures',async()=>show(await cheats.apply({action:'retake-pictures'})),()=>Boolean(p.status?.ready&&p.status.pets?.length));
+ const gameLine=line(petSection),game=combo(gameLine,t('cheats.miniGame'),has(row=>row.miniGames?.length)),wins=number(gameLine,t('cheats.wins'),9999,has(row=>row.miniGames?.length)),played=number(gameLine,t('cheats.gamesPlayed'),9999,has(row=>row.miniGames?.length));
+ act(gameLine,t('cheats.setResults'),'set-mini-game',()=>applyPet('set-mini-game',{game:Number(game.value),wins:Number(wins.value),played:Number(played.value)}),()=>has(row=>row.miniGames?.length)()&&valid(wins,9999)&&valid(played,9999)&&Number(wins.value)<=Number(played.value));
+ const pregnancy=section(t('cheats.pregnancy')),pregnancyDetails=add(pregnancy,node('p')),pregnancyLine=line(pregnancy);
+ act(pregnancyLine,t('cheats.finishPregnancy'),'finish-pregnancy',()=>applyPet('finish-pregnancy'),has(row=>row.canFinishPregnancy));
+ act(pregnancyLine,t('cheats.stopPregnancy'),'stop-pregnancy',()=>applyPet('stop-pregnancy'),has(row=>row.canStopPregnancy));
+ pregnancy.appendChild(node('p',t('cheats.stopPregnancyNote')));
+ const step=combo(pregnancyLine,t('cheats.advanceBy'),has(row=>row.canFinishPregnancy));options(step,STEPS.map(([value,id])=>[value,t('cheats.step.'+id)]));
+ act(pregnancyLine,t('cheats.speedPregnancy'),'speed-up-pregnancy',()=>applyPet('speed-up-pregnancy',{seconds:Number(step.value)}),()=>has(row=>row.canFinishPregnancy&&row.pregnancy&&row.pregnancy.elapsedSeconds+Number(step.value)<row.pregnancy.dueSeconds)());
+ const pair=section(t('cheats.pair'));pair.appendChild(node('p',t('cheats.pairNote')));
+ const partner=combo(pair,t('cheats.partner'),canAct),partnerRow=()=>p.status?.pets?.find(row=>String(row.id)===partner.value),pairLine=line(pair);
  const couple=()=>{const a=selected(),b=partnerRow();return Boolean(canAct()&&a&&b&&a.adult&&b.adult&&!a.spayed&&!b.spayed);};
  const mother=()=>[selected(),partnerRow()].find(row=>row?.female);
- act(pairLine,'Love','love',()=>applyPet('love',{partnerId:partnerRow().id}),couple);
+ act(pairLine,t('cheats.love'),'love',()=>applyPet('love',{partnerId:partnerRow().id}),couple);
  const pregnancyGate=control('make-pregnant'),canConceive=()=>couple()&&!mother().pregnant&&!mother().raisingLitter;
  let litter=null;
  if(!pregnancyGate.hidden){litter=combo(pair,t('litterSize.label'),()=>pregnancyGate.allowed&&canConceive());options(litter,[['',t('litterSize.natural')],...[1,2,3,4].map(n=>[n,String(n)])],false);pair.appendChild(node('p',t('litterSize.note')));}
- act(pairLine,'Make pregnant','make-pregnant',()=>applyPet('make-pregnant',{partnerId:partnerRow().id,...(litter?.value?{litterSize:Number(litter.value)}:{})}),()=>canConceive()&&Boolean(litter&&['','1','2','3','4'].includes(litter.value)));
+ act(pairLine,t('cheats.makePregnant'),'make-pregnant',()=>applyPet('make-pregnant',{partnerId:partnerRow().id,...(litter?.value?{litterSize:Number(litter.value)}:{})}),()=>canConceive()&&Boolean(litter&&['','1','2','3','4'].includes(litter.value)));
 
  function refill(){
   const row=selected();
   age.value=Number.isFinite(row?.age)?String(row.age):'';
-  options(grow,row?.growUp?.length?row.growUp.map(t=>[t.value,`${t.stage} (growth ${t.value}${row.dependent&&t.value>=12?', independent':''})`]):[['',!row?'Choose a pet first':'Already an adult']]);
+  options(grow,row?.growUp?.length?row.growUp.map(choice=>[choice.value,t(row.dependent&&choice.value>=12?'cheats.growthIndependent':'cheats.growth',{stage:choice.stage,value:choice.value})]):[['',!row?t('cheats.choosePetFirst'):t('cheats.alreadyAdult')]]);
   needValue.value=row?String(row.needs?.[Number(need.value)]??''):'';
-  options(trait,(row?.personality??[]).map((t,i)=>[i,t.categorical?`${t.name} (category)`:t.name]));traitValue.value=currentTrait()&&!currentTrait().categorical?String(currentTrait().value):'';
+  options(trait,(row?.personality??[]).map((choice,i)=>[i,choice.categorical?t('cheats.traitCategory',{trait:choice.name}):choice.name]));traitValue.value=currentTrait()&&!currentTrait().categorical?String(currentTrait().value):'';
   options(game,(row?.miniGames??[]).map((g,i)=>[i,g.name]));const score=row?.miniGames?.[Number(game.value)];wins.value=score?String(score.wins):'';played.value=score?String(score.played):'';
-  options(partner,[['',row?'Choose the other pet':'Choose a pet first'],...(p.status?.pets??[]).filter(other=>row&&other.id!==row.id&&other.species===row.species&&other.female!==row.female).map(other=>[other.id,other.name])]);
-  details.textContent=row?[row.name,[row.species,row.female?'female':row.female===false?'male':null].filter(Boolean).join(' '),Number.isFinite(row.age)?`Age / growth: ${row.age} of 100${row.stage?` (${row.stage})`:''}`:null,row.dependent?'Dependent youngster (use Grow up: Set age cannot run the game’s growing up)':null,row.spayed?(row.female?'Spayed':'Neutered'):null,row.certificate?'Happy Pet Certificate':null,row.reason].filter(Boolean).join(' · '):'Choose a pet to change its needs, health, age, personality or pregnancy.';
-  if(row?.needs)details.textContent+=' — '+NEEDS.map((name,i)=>`${name} ${row.needs[i]}`).join(', ');
-  const time=row?.pregnancy;pregnancyDetails.textContent=!row?'':typeof row.pregnant==='boolean'&&!row.pregnant?'Not pregnant.':time?`Pregnant: ${Math.floor(time.elapsedSeconds/3600)} of ${time.dueSeconds/3600} hours. Speed up never makes it due; Finish does.`:row.pregnant?'Pregnant; the litter is being delivered or is incomplete.':'';
+  options(partner,[['',row?t('cheats.choosePartner'):t('cheats.choosePetFirst')],...(p.status?.pets??[]).filter(other=>row&&other.id!==row.id&&other.species===row.species&&other.female!==row.female).map(other=>[other.id,other.name])]);
+  details.textContent=row?[row.name,[row.species,row.female?t('cheats.female'):row.female===false?t('cheats.male'):null].filter(Boolean).join(' '),Number.isFinite(row.age)?t(row.stage?'cheats.ageWithStage':'cheats.age',{age:row.age,stage:row.stage}):null,row.dependent?t('cheats.dependent'):null,row.spayed?(row.female?t('cheats.spayed'):t('cheats.neutered')):null,row.certificate?t('cheats.certificate'):null,row.reason].filter(Boolean).join(t('cheats.detailSeparator')):t('cheats.choosePetNote');
+  if(row?.needs)details.textContent=t('cheats.detailsWithNeeds',{details:details.textContent,needs:NEEDS.map((name,i)=>t('cheats.needValue',{need:t('cheats.need.'+name),value:row.needs[i]})).join(t('list.separator'))});
+  const time=row?.pregnancy;pregnancyDetails.textContent=!row?'':typeof row.pregnant==='boolean'&&!row.pregnant?t('cheats.notPregnant'):time?t('cheats.pregnancyProgress',{elapsed:Math.floor(time.elapsedSeconds/3600),due:time.dueSeconds/3600}):row.pregnant?t('cheats.incompletePregnancy'):'';
  }
- const show=state=>{if(!isActive())return;const previous=pet.value;p.status=state;showLimit();showRoom();const counts=(label,value)=>Number.isInteger(value?.available)&&Number.isInteger(value?.total)?`${label}: ${value.available} of ${value.total} available`:'';inventorySummary.textContent=counts('Toys',state.inventory?.toys);roomAccessSummary.textContent=counts('Travel rooms',state.inventory?.rooms);if(state.inventory?.rooms&&state.inventory.rooms.available===state.inventory.rooms.total)roomAccessSummary.textContent+=' — All supported travel rooms are already available.';if(state.inventory?.ready===false&&state.inventory.reason)inventorySummary.textContent=state.inventory.reason;summary.textContent=state.message||(state.ready?t('cheats.summary'):state.reason||'Cheats are not available right now.');
-  options(pet,[['',state.pets?.length?'Choose a pet':'No pets available'],...(state.pets??[]).map(row=>[row.id,row.name])],false);pet.value=(state.pets??[]).some(row=>String(row.id)===previous)?previous:'';refill();
+ const show=state=>{if(!isActive())return;const previous=pet.value;p.status=state;showLimit();showRoom();const counts=(label,value)=>Number.isInteger(value?.available)&&Number.isInteger(value?.total)?t('cheats.inventoryCount',{label,available:value.available,total:value.total}):'';inventorySummary.textContent=counts(t('cheats.tab.toys'),state.inventory?.toys);roomAccessSummary.textContent=counts(t('cheats.travelRooms'),state.inventory?.rooms);if(state.inventory?.rooms&&state.inventory.rooms.available===state.inventory.rooms.total)roomAccessSummary.textContent+=t('cheats.allRooms');if(state.inventory?.ready===false&&state.inventory.reason)inventorySummary.textContent=state.inventory.reason;summary.textContent=state.message||(state.ready?t('cheats.summary'):state.reason||t('cheats.unavailable'));
+  options(pet,[['',state.pets?.length?t('cheats.choosePet'):t('cheats.noPets')],...(state.pets??[]).map(row=>[row.id,row.name])],false);pet.value=(state.pets??[]).some(row=>String(row.id)===previous)?previous:'';refill();
  };
  const refresh=async()=>show(await cheats.snapshot());
- p.body.appendChild(button(p,'Refresh',refresh));footer(p);await run(p,refresh);
+ p.body.appendChild(button(p,t('cheats.refresh'),refresh));footer(p,{keepLabel:t('cheats.close')});await run(p,refresh);
 }

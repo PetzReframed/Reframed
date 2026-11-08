@@ -3,6 +3,11 @@ import {createBrowserDirectoryWatchPlatform} from '../web/browser-directory-watc
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createBrowserNativePetPersistence} from '../web/browser-native-pet-persistence.js';
 const prior={key:'pouncer.pet',name:'Pouncer.pet',path:'C:\\Petz\\Adopted Petz\\Pouncer.pet',id:'old',stat:{ctime:10,mtime:20},bytes:Uint8Array.of(1)};
+test('Editor deletion waits for its explicit durable owner exactly once without pet filesystem mutations',async()=>{
+ const p=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[]},filesystem:{mountFile:()=>assert.fail('no pet mutation')}});let resolve,calls=0,resumed=false;
+ const intent={kind:'editor-playscene-delete',name:'Café.env'},pending=p.save((function*(){const result=yield intent;resumed=true;return result;})(),{resolveEditorPlaysceneDelete:value=>{assert.equal(value,intent);calls++;return new Promise(done=>resolve=done);}});
+ assert.equal(resumed,false);assert.equal(calls,1);resolve({ok:false,error:'conflict'});assert.deepEqual(await pending,{ok:false,error:'conflict'});assert.equal(resumed,true);
+});
 
 test('picture selection suspends the native iterator until its committed path or cancellation arrives',async()=>{
  const p=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[]},filesystem:{mountFile:()=>assert.fail('picture resolver owns mounting')}});

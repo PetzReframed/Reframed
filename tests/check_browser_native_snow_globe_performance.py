@@ -11,6 +11,36 @@ import json
 import threading
 import time
 from pathlib import Path
+
+def autosave_snapshot(page):
+ return page.evaluate("()=>entryModule.applicationSession.snapshot().application.autosave")
+
+def disable_autosave_public(page):
+ from tests.check_browser_native_options import open_general,DIALOG
+ opening=autosave_snapshot(page)
+ assert opening is not None,'Runtime autosave diagnostics unavailable'
+ open_general(page)
+ checkbox=page.locator('[data-port-general-options]').get_by_label('Automatically save active pets',exact=True)
+ checkbox.wait_for(state='visible')
+ until=time.monotonic()+15
+ while not checkbox.is_enabled() or checkbox.is_checked()!=opening['enabled']:
+  assert time.monotonic()<until,'Autosave General control did not hydrate'
+  page.wait_for_timeout(50)
+ checkbox.set_checked(False)
+ page.locator(DIALOG+' [data-native-control-id="1"]').click()
+ page.locator(DIALOG).wait_for(state='detached')
+ page.wait_for_function("()=>{const a=entryModule.applicationSession.snapshot().application.autosave;return a&&!a.enabled&&a.state!=='saving';}")
+ committed=autosave_snapshot(page)
+ assert committed['intervalSeconds']==opening['intervalSeconds'],(opening,committed)
+ return {'opening':opening,'committed':committed}
+
+def assert_autosave_unchanged(before,after):
+ assert before is not None and after is not None,(before,after)
+ assert not before['enabled'] and not after['enabled'],(before,after)
+ assert before['state']!='saving' and after['state']!='saving',(before,after)
+ assert after['attempts']==before['attempts'],(before,after)
+ assert after['intervalSeconds']==before['intervalSeconds'],(before,after)
+
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
@@ -48,6 +78,7 @@ def run(browser,origin,runtime,out):
         page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
         close_game(page,poll);page.close();page,errors,poll,tick=start(context,origin,runtime)
         assert bool(application_worker(page))==(runtime=='worker')
+        result['autosaveConfiguration']=disable_autosave_public(page)
         state=lambda:native(page,STATE)
         def wait(n):poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n,timeout=60)
         def sample(label):
@@ -71,6 +102,7 @@ def run(browser,origin,runtime,out):
                 page.mouse.up();wait(3)
             raise AssertionError('Could not pick up the same Globe')
         def phase(label,updates,seconds,require_snow=False):
+            autosave_before=autosave_snapshot(page)
             begin=sample(label+'-start');end=begin;deadline=time.monotonic()+seconds
             if label=='baseline':assert not begin['state']['particles'] and not begin['state']['toys'],begin
             while end['state']['tick']-begin['state']['tick']<updates:
@@ -81,6 +113,8 @@ def run(browser,origin,runtime,out):
                     assert end['state']['particles'],end
                     assert any(r['active'] for r in end['state']['toys']),end
             tps=(end['state']['tick']-begin['state']['tick'])/(end['wall']-begin['wall'])
+            autosave_after=autosave_snapshot(page);assert_autosave_unchanged(autosave_before,autosave_after)
+            result.setdefault('autosaveWindows',[]).append({'phase':label,'before':autosave_before,'after':autosave_after})
             save(label+'-complete',throughput={'phase':label,'tps':tps})
             return tps
         menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
@@ -120,6 +154,7 @@ def run(browser,origin,runtime,out):
         pickup()
         case=native(page,"R=>{const s=R.owners.world.global66ab54.execution;return[s.field140,s.field144,s.field148,s.field14c];}")
         l,t,r,b=case;move((l+r)/2,(t+b)/2);page.mouse.up();wait(10)
+        drain_autosave_before=autosave_snapshot(page)
         returned=sample('case-return')
         assert not returned['state']['toys'],returned
         assert all(p['parent']==0 for p in returned['state']['particles']),returned
@@ -130,6 +165,8 @@ def run(browser,origin,runtime,out):
             assert time.monotonic()<deadline,'Particles did not drain after Case return'
             page.wait_for_timeout(1000);drained=sample('draining')
             assert not drained['state']['toys'] and all(p['parent']==0 for p in drained['state']['particles']),drained
+        drain_autosave_after=autosave_snapshot(page);assert_autosave_unchanged(drain_autosave_before,drain_autosave_after)
+        result.setdefault('autosaveWindows',[]).append({'phase':'draining','before':drain_autosave_before,'after':drain_autosave_after})
         drain_ticks=drained['state']['tick']-returned['state']['tick']
         if drain_ticks>=20:
             drain_tps=drain_ticks/(drained['wall']-returned['wall']);check_throughput(baseline,drain_tps)

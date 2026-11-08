@@ -59,7 +59,7 @@ export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_
  function close(){if(closed)return;closed=true;for(const tx of active){try{tx.abort();}catch(e){if(e.name!=='InvalidStateError')throw e;}}db.close();}
  db.onversionchange=close;
  const rows=()=>transaction('readonly',(store,done,observe)=>observe(store.getAll(),done));
- async function loadFiles(){return Promise.all((await rows()).map(verified));}
+ async function loadFiles({budget=null}={}){if(budget){const records=await transaction('readonly',(store,done,observe)=>{const out=[];observe(store.openCursor(),function next(cursor){if(!cursor){done(out);return;}budget.count();budget.reserve(cursor.value.bytes?.byteLength);out.push(cursor.value);cursor.continue();});});const files=[];for(const row of records)files.push(await verified(row));return files;}return Promise.all((await rows()).map(verified));}
  async function commit({name,bytes,stat,expectedId}){
   if(closed)throw Error('Playscene storage is closed.');
   const key=filename(name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Playscene commit requires its expected prior content ID.');playscene(bytes);
@@ -68,6 +68,13 @@ export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_
    const old=previous===undefined?null:record(previous);if((old?.id??null)!==expectedId)throw Error('Playscene save conflicts with a newer browser copy.');
    const next={key,name,id,bytes:owned,stat:times};if(old)next.ordinal=old.ordinal;
    observe(store.put(next),ordinal=>done(record({...next,ordinal})));
+  }));
+ }
+ async function remove({name,expectedId}){
+  const key=filename(name);if(!hash(expectedId))throw Error('Playscene removal requires its expected prior content ID.');
+  return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),previous=>{
+   const old=previous===undefined?null:record(previous);if(!old||old.id!==expectedId)throw Error('Playscene removal conflicts with a newer or missing browser copy.');
+   observe(store.delete(old.ordinal),()=>done(old));
   }));
  }
  async function exportBackup(){
@@ -95,7 +102,7 @@ export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_
    next();
   });
  }
- return{loadFiles,commit,exportBackup,restoreBackup,restoreFiles,close};
+ return{loadFiles,commit,remove,exportBackup,restoreBackup,restoreFiles,close};
 }
 // Startup restore and the Editor's ofstream close. Stored playscenes enter the
 // virtual Resource\Area folder before native startup, after the shipped
@@ -112,6 +119,25 @@ export async function createBrowserNativePlayscenePersistence({store,filesystem,
   queue=queue.then(async()=>{if(failure)return;const prior=heads.get(key);heads.set(key,await store.commit({name,bytes,stat:{ctime:prior?.stat.ctime??seconds,mtime:seconds},expectedId:prior?.id??null}));})
    .catch(error=>{failure=error;if(typeof onFailure==='function')onFailure(error);});
  }
+ // Resolve the head only after earlier ofstream commits have completed. Only
+ // files mounted/committed by this persistence owner are eligible, never a
+ // shipped module that startup deliberately left in place.
+ function owns(name){try{const prior=heads.get(filename(name));return !!prior&&filesystem.fileExists(prior.path);}catch{return false;}}
+ function remove(name){
+  let key;try{key=filename(name);}catch(error){return Promise.reject(error);}
+  const operation=queue.then(async()=>{
+   if(failure)throw failure;
+   const prior=heads.get(key);if(!prior)throw Error('Only an owned browser-saved playscene can be deleted.');
+   if(!filesystem.fileExists(prior.path))throw Error('The saved playscene is no longer mounted.');
+   await store.remove({name:prior.name,expectedId:prior.id});
+   if(filesystem.removeFile(prior.path)!==1)throw Error('The deleted playscene could not be removed from the running game.');
+   heads.delete(key);return prior;
+  });
+  // Keep the queue usable after a rejected delete; the caller receives the
+  // original rejection and no mounted state is removed before durable success.
+  queue=operation.catch(()=>{}); // The explicit Delete caller presents recoverable errors.
+  return operation;
+ }
  async function settled(){await queue;if(failure)throw failure;}
- return{closed,settled};
+ return{closed,owns,remove,settled};
 }

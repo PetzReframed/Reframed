@@ -4,6 +4,7 @@ Isolated browser profile and published resources. Real mouse input acquires the
 box/treat, shakes the cursor and drops the reward. Passive per-update reads
 observe training; no pet traits, goals, input fields or RNG are injected.
 """
+from tests.native_manual_save import save_petz
 import argparse, hashlib, json, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -198,7 +199,7 @@ def run(browser,origin,runtime):
   print(json.dumps({'stage':'paused','runtime':runtime}),flush=True)
   learned=native(page,TABLE)
   print(json.dumps({'stage':'saving','runtime':runtime}),flush=True)
-  page.get_by_role('button',name='Save pets',exact=True).click()
+  save_petz(page)
   poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>!e.hidden&&e.textContent==='Saved 1 pet in this browser.')",timeout=60)
   print(json.dumps({'stage':'saved','rows':len(learned),'runtime':runtime}),flush=True)
   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")

@@ -42,7 +42,8 @@ export function createNativeAdoptionPetInsertion(world){
   const selected=()=>s['field'+(0x3ce4+(s.field3d04<<4)).toString(16)].fieldc;
   const admitted=selected();
   if(!nil(admitted)){
-   virtual(admitted,0x468,descriptor,Number(!low(playAction)));
+   if(world.nativeBunnyLooks?.withAdoption)world.nativeBunnyLooks.withAdoption(()=>virtual(admitted,0x468,descriptor,Number(!low(playAction))));
+   else virtual(admitted,0x468,descriptor,Number(!low(playAction)));
    const live=selected();live.execution.field39a8|=0x200;
    if(low(playAction))virtual(selected(),0x8c8,0x265,1,2);
    s.field3d04=-1;h.releaseStackStorage(raw);return true;

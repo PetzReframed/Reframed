@@ -199,8 +199,8 @@ export function createNativeMusicBoxBehavior(world){
     if(adjective(toy,2)===17&&!low(toyCall(toy,0x2ec))){yield* v(0x84,0,5);yield* m(0x68,plan,16);return;}
     const screen=call('getShlGlobals').field2ac,rect=yield* v(0x28);
     let left=0,top=0,right=0,bottom=0;
-    if(screen.field0<rect.field8&&screen.field4<rect.fieldc&&screen.field8>rect.field0&&screen.fieldc>rect.field4){
-     left=Math.max(screen.field0,rect.field0);top=Math.max(screen.field4,rect.field4);right=Math.min(screen.field8,rect.field8);bottom=Math.min(screen.fieldc,rect.fieldc);
+    if(screen.left<rect.field8&&screen.top<rect.fieldc&&screen.right>rect.field0&&screen.bottom>rect.field4){
+     left=Math.max(screen.left,rect.field0);top=Math.max(screen.top,rect.field4);right=Math.min(screen.right,rect.field8);bottom=Math.min(screen.bottom,rect.fieldc);
     }
     if(((right-left)|0)<30||((bottom-top)|0)<30){plan.flag6c=1;yield* m(0x68,plan,8);return;}
     break;

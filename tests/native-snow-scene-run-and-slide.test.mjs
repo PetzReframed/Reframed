@@ -38,3 +38,51 @@ test('registered RunAndSlide goal, plan and state reach shared dispatch and pres
  let statusCalls=0;const base=f.w.invokeNativeSnowRunAndSlideVirtual;f.w.invokeNativeSnowRunAndSlideVirtual=(a,t,slot,...args)=>{if(slot===0x4a0){statusCalls++;return 1;}return base(a,t,slot,...args);};createNativePetStateDispatch(f.w).dispatch(f.pet,{field4:0},0,0);assert.equal(statusCalls,1);
  releaseNativeBehaviorRegistries(f.w);for(const d of registered)assert.throws(()=>f.h.bytes(d),/freed|released|retired/);assert.deepEqual(f.h.stackDiagnostics(),{frames:0,bytes:0});
 });
+
+// Observe the real stored-action entry without replacing direct helper guards.
+import {readFileSync} from 'node:fs';
+import {createNativePetActionMapping} from '../web/native-pet-action-mapping.js';
+const nativeSource=name=>readFileSync(new URL('../web/'+name,import.meta.url),'utf8').replace(/from ['"]\.\/([^'"]+)['"]/g,(_,p)=>`from '${new URL('../web/'+p,import.meta.url).href}'`);
+const sourceURL=text=>'data:text/javascript;base64,'+Buffer.from(text).toString('base64');
+const storedURL=new URL('../web/native-stored-actions.js',import.meta.url).href;
+const observedStored=sourceURL(`import {createNativeStoredActions as original} from '${storedURL}';export function createNativeStoredActions(actor,world){const api=original(actor,world),push=api.pushStoredAction;return {...api,pushStoredAction(...args){world.observedStoredCalls.push(['push',...args]);return push.apply(api,args);}};}`);
+const mappingURL=new URL('../web/native-pet-action-mapping.js',import.meta.url).href;
+const observedMapping=sourceURL(nativeSource('native-pet-action-mapping.js').replace(storedURL,observedStored));
+const {createNativePetStateLedgeEntry}=await import(sourceURL(nativeSource('native-pet-state-ledge-entry.js').replace(mappingURL,observedMapping)));
+function setup(species){
+ const f=fixture(),events=[];f.s.field3ac8=species;f.s.field339c=2000;f.w.observedStoredCalls=events;
+ f.s.field4b10=f.ref(f.empty);f.s.field4b20=f.ref(f.empty);
+ f.w.nextRandom=()=>assert.fail('mapping460 consumes no RNG');
+ const mapping=createNativePetActionMapping(f.w),direct=createNativePetStateLedgeEntry(f.w);
+ f.w.invokeNativePetActionMappingVirtual=(a,t,slot,...args)=>{
+  if(slot===0x18c)return a.execution.field3ac8;
+  if(slot===0xac){events.push(['push',...args]);return;}
+  assert.fail(`unexpected direct child ${slot}`);
+ };
+ f.w.invokeNativeSnowRunAndSlideVirtual=(a,t,slot,...args)=>{
+  if(slot===0x84){events.push(['reset',...args]);return;}
+  if(slot===0x8bc){events.push(['map',...args]);return mapping.invoke(a,t,slot,...args);}
+  if(slot===0x8c0||slot===0x8c4){events.push(['direct',slot,...args]);return direct.invoke(a,t,slot,...args);}
+  assert.fail(`unexpected Snow child ${slot}`);
+ };
+ f.w.newNativeSnowRunAndSlideState=()=>events.push(['state']);
+ return {...f,events};
+}
+function run(f,slot,action){const task=f.api.invokePlanActionTask(f.descriptors.plan,slot,f.pet,action,0,f.target,f.empty);while(!task.next().done){};}
+for(const [species,slot,mapped] of [[0,16,1672],[1,12,1621]])test(`Snow generic460 maps for species${species} before unchanged direct helper`,()=>{
+ const f=setup(species);run(f,slot,460);
+ assert.deepEqual(f.events,[['reset',0,5],['map',460],['direct',species?0x8c4:0x8c0,mapped],['push',mapped,-1,0],['state']]);
+ assert.equal(f.s.field4b10.fieldc,f.target);assert.equal(f.s.field4b20.fieldc,f.empty);
+});
+test('unrelated raw action retains direct ID and avoids mapping initialization',()=>{
+ const f=setup(1);run(f,12,459);assert.deepEqual(f.events,[['reset',0,5],['direct',0x8c4,459],['push',459,-1,0],['state']]);assert.equal(f.w.global66b770,undefined);
+});
+test('wrong species helper still refuses stored action',()=>{
+ const f=setup(0);run(f,12,460);assert.equal(f.events.some(r=>r[0]==='push'),false);assert.equal(f.events.at(-1)[0],'state');
+});
+test('mapping fault preserves identity and prevents direct call/state transition',()=>{
+ const f=setup(1),error={nativeCode:73},base=f.w.invokeNativeSnowRunAndSlideVirtual;
+ f.w.invokeNativeSnowRunAndSlideVirtual=(a,t,s,...args)=>{if(s===0x8bc)throw error;return base(a,t,s,...args);};
+ assert.throws(()=>run(f,12,460),e=>e===error);assert.deepEqual(f.events,[['reset',0,5]]);
+ assert.deepEqual(f.h.stackDiagnostics(),{frames:0,bytes:0});
+});

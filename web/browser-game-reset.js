@@ -1,4 +1,7 @@
+import {browserNativePetStorageLockName} from './browser-native-pet-storage.js';
 import {BROWSER_HOST_OPTIONS_KEY} from './browser-host-options.js';
+import {BROWSER_LANGUAGE_KEY} from './browser-language-settings.js';
+import {BROWSER_PET_AUTOSAVE_KEY} from './browser-pet-autosave-settings.js';
 // Reset explicitly selected browser-owned state after native close completes.
 // The default scope preserves pets; all-pets deletion requires the all scope.
 import {BROWSER_FRAME_RATE_KEY} from './browser-frame-rate-setting.js';
@@ -11,8 +14,15 @@ export async function resetBrowserGame({scope='rooms',storage,indexedDB=globalTh
  if(scope==='all'){
   // Filename heads go first so a partial failure cannot leave live filenames
   // pointing to deleted blobs. The separate import library retains breed files.
-  await clearPetStore(indexedDB,'petz-native.pet-heads.v1','heads',false);
-  await clearPetStore(indexedDB,'petz-native.pet-heads.v1.blobs','files',false);
+  const name='petz-native.pet-heads.v1',locks=globalThis.navigator?.locks,coordinated=typeof locks?.request==='function';
+  const clearNative=async()=>{
+   // Version 2 excludes legacy version-1 storage clients before touching blobs.
+   // Without locks, version 1 refuses access to an already-migrated database.
+   await clearPetStore(indexedDB,name,'heads',false,coordinated?2:1);
+   await clearPetStore(indexedDB,name+'.blobs','files',false);
+  };
+  if(coordinated)await locks.request(browserNativePetStorageLockName(name),{mode:'exclusive'},clearNative);
+  else await clearNative();
   await clearPetStore(indexedDB,'petz-online.file-library.v1','files',true);
  }
  const timingKey=namespace+':neglect-timing';
@@ -26,20 +36,21 @@ export async function resetBrowserGame({scope='rooms',storage,indexedDB=globalTh
  for(let i=0;i<storage.length;i++){
   const key=storage.key(i);
   if(scope==='rooms'&&key===timingKey)continue;
-  if(key?.startsWith(namespace+':')||key?.startsWith(namespace+'-files:')||key===BROWSER_FRAME_RATE_KEY||key===BROWSER_RATE_OVERLAY_KEY||key===BROWSER_VOICE_FEEDBACK_KEY||key===BROWSER_BACKGROUND_MUTE_KEY||key===BROWSER_WEATHER_FAST_KEY||key===BROWSER_NEGLECT_OFFLINE_KEY||key===BROWSER_NEGLECT_PUT_AWAY_KEY||key===BROWSER_HOST_OPTIONS_KEY||key==='petz-port.room-weather'||key==='petz-port.room-lighting')keys.push(key);
+  if(key?.startsWith(namespace+':')||key?.startsWith(namespace+'-files:')||key===BROWSER_FRAME_RATE_KEY||key===BROWSER_RATE_OVERLAY_KEY||key===BROWSER_VOICE_FEEDBACK_KEY||key===BROWSER_BACKGROUND_MUTE_KEY||key===BROWSER_WEATHER_FAST_KEY||key===BROWSER_NEGLECT_OFFLINE_KEY||key===BROWSER_NEGLECT_PUT_AWAY_KEY||key===BROWSER_HOST_OPTIONS_KEY||key===BROWSER_PET_AUTOSAVE_KEY||key===BROWSER_LANGUAGE_KEY||key==='petz-port.room-weather'||key==='petz-port.room-lighting')keys.push(key);
  }
  for(const key of keys)storage.removeItem(key);
  reload();return true;
 }
 
-async function clearPetStore(indexedDB,name,store,onlyPets){
+async function clearPetStore(indexedDB,name,store,onlyPets,version){
  const db=await new Promise((resolve,reject)=>{
-  let absent=false;const request=indexedDB.open(name);
+  let absent=false;const request=version===undefined?indexedDB.open(name):indexedDB.open(name,version);
   // Do not leave an empty version-1 database that prevents the owner's schema
   // upgrade from creating its stores when this library is first used later.
-  request.onupgradeneeded=event=>{if(event.oldVersion===0){absent=true;request.transaction.abort();}};
-  request.onerror=()=>absent?resolve(null):reject(request.error);
-  request.onsuccess=()=>resolve(request.result);
+  request.onupgradeneeded=event=>{if(blocked){request.transaction.abort();return;}if(event.oldVersion===0){absent=true;request.transaction.abort();}};
+  request.onerror=()=>absent?resolve(null):reject(version===1&&request.error?.name==='VersionError'?Error('Resetting migrated native pet storage requires Web Locks.'):request.error);
+  let blocked=false;request.onblocked=()=>{blocked=true;reject(Error('Pet reset is blocked by another tab.'));};
+  request.onsuccess=()=>{if(blocked)request.result.close();else resolve(request.result);};
  });
  if(!db)return;
  try{

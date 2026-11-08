@@ -1,3 +1,4 @@
+import {createBrowserI18n} from './browser-i18n.js';
 import {createUiAvailability,menuControlKey} from './ui-availability.js';
 import {BROWSER_GAME_SPEED_MENU} from './browser-game-speed.js';
 // Keep the original menu graph and indices intact; restrictions affect rendering
@@ -10,9 +11,9 @@ import {BROWSER_GAME_SPEED_MENU} from './browser-game-speed.js';
 export const BROWSER_IMPORT_PET_COMMAND=Object.freeze({id:61100,text:'Petz 5...',parent:'menu.file.import_from',alias:'toolbar.import_pet'});
 export const BROWSER_IMPORT_PETZ_4_COMMAND=Object.freeze({id:61101,text:'Petz 4...',parent:'menu.file.import_from',flags:0});
 export const browserImportPetKeys=()=>[menuControlKey(BROWSER_IMPORT_PET_COMMAND.parent,BROWSER_IMPORT_PET_COMMAND.text),'command.'+BROWSER_IMPORT_PET_COMMAND.id,BROWSER_IMPORT_PET_COMMAND.alias];
-export const BROWSER_PLAYER_FILE_COMMANDS=Object.freeze([{kind:'backup',id:61400,text:'Back up...',key:'menu.file.back_up',alias:'toolbar.back_up'},{kind:'restore',id:61401,text:'Restore...',key:'menu.file.restore',alias:'toolbar.restore'}].map(Object.freeze));
+export const BROWSER_PLAYER_FILE_COMMANDS=Object.freeze([{kind:'save',id:61402,text:'Save Petz',key:'menu.file.save_petz',alias:'toolbar.save_pets'},{kind:'backup',id:61400,text:'Back Up...',key:'menu.file.back_up',alias:'toolbar.back_up'},{kind:'restore',id:61401,text:'Restore...',key:'menu.file.restore',alias:'toolbar.restore'}].map(Object.freeze));
 export const browserPlayerFileKeys=kind=>{const row=BROWSER_PLAYER_FILE_COMMANDS.find(row=>row.kind===kind);return row?['menu.file',row.key,row.alias,'command.'+row.id]:[];};
-export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null}={}){
+export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null,editorFiles=null,i18n=createBrowserI18n()}={}){
  if(!resources?.menuItems||typeof sendMessage!=='function')throw Error('Browser application menu requires owned resources and synchronous dispatch.');
  const policy=createUiAvailability(uiConfiguration),owners=new Map();
  const label=text=>text.replace(/&&/g,'\0').replace(/&/g,'').replace(/\0/g,'&');
@@ -25,7 +26,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   function visit(menu,parent,ancestors){for(const item of resources.menuItems(menu)){const row=state(item,parent),enabled=ancestors&&row.allowed;if(item.children)visit(item.children,row.key,enabled);else if(item.id===id&&!enabled)allowed=false;}}
   visit(handle,'menu',true);for(const item of helpMenu?.items??[])if(item.command===id&&!policy.allowed('menu.help.'+item.key))allowed=false;return allowed;
  }
- function attachMenu(handle,container,hwnd,{nativeMenuLoop=false}={}){
+ function attachMenu(handle,container,hwnd,{nativeMenuLoop=false,editorFileMenu=false}={}){
   const doc=container.ownerDocument,bindings=[],panels=new Set();resources.menuItems(handle);owners.set(hwnd,handle);
   container.setAttribute('role','menubar');Object.assign(container.style,{display:'flex',height:'22px',background:'ButtonFace',color:'ButtonText',font:'12px Tahoma, sans-serif',position:container.style.position||'relative'});
   let inMenuLoop=false,disposed=false;
@@ -59,11 +60,19 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    }
   }
   function playerFileRows(parent,path,anchor){
-   if(path!=='menu.file'||typeof playerFiles!=='function')return;
+   if(editorFileMenu||path!=='menu.file'||typeof playerFiles!=='function')return;
    const rows=BROWSER_PLAYER_FILE_COMMANDS.filter(row=>!browserPlayerFileKeys(row.kind).some(policy.hidden));if(!rows.length)return;
    if(parent.children.length)separator(parent);
    for(const row of rows){const allowed=()=>browserPlayerFileKeys(row.kind).every(policy.allowed),item=button({text:row.text,id:row.id,flags:0},{key:row.key,allowed:allowed()});item.dataset.portCommand=row.kind;
     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();playerFiles(row.kind);});parent.appendChild(item);}
+  }
+  // Editor additions are presentation-only; the original menu graph stays intact.
+  function editorFileRows(parent,path,anchor){
+   if(!editorFileMenu||path!=='menu.file')return;
+   const id=61500,key='menu.editor.file.delete',allowed=()=>policy.allowed('menu.file')&&policy.allowed(key)&&policy.allowed('command.'+id)&&editorFiles?.canDelete()===true;
+   if(policy.hidden(key)||policy.hidden('command.'+id))return;
+   const item=button({text:i18n.t('editor.delete'),id,flags:0},{key,allowed:allowed()});item.dataset.portCommand='delete-playscene';
+   item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();send(hwnd,0x111,id,0);});parent.appendChild(item);
   }
   // Port addition: Options > Game Speed (browser-game-speed.js). Its radio rows
   // Pause, Normal, 2x and 3x (commands 61300-61303) never reach the native window
@@ -106,10 +115,11 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     }
     importRow(parent,parentPath,anchor);
    }
-   if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path);playerFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
+   if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
   }
-  for(const [index,item]of resources.menuItems(handle).entries()){
-   const row=state(item,'menu');if(row.hidden)continue;const b=button(item,row);b.setAttribute('aria-haspopup','menu');
+  for(const [index,original]of resources.menuItems(handle).entries()){
+   const editorFile=editorFileMenu&&index===2&&original.children&&label(original.text)==='Save',item=editorFile?{...original,text:'File'}:original;
+   const row=state(item,'menu');if(row.hidden)continue;const b=button(item,row);if(editorFile)b.textContent=i18n.t('editor.file');b.setAttribute('aria-haspopup','menu');
    b.addEventListener('click',()=>{if(b.disabled)return;if(item.children)open(item.children,b,index,row.key);else if(allowsCommand(hwnd,item.id))send(hwnd,0x111,item.id,0);});container.appendChild(b);bindings.push(b);
   }
   const key=event=>{if(event.key==='Escape'){const owned=nativeMenuLoop&&inMenuLoop;close();bindings.find(b=>!b.disabled)?.focus();event.preventDefault();if(owned)event.stopPropagation();}};container.addEventListener('keydown',key);

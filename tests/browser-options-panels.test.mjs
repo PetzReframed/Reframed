@@ -1,3 +1,4 @@
+import {createBrowserI18n} from '../web/browser-i18n.js';
 import {createBrowserHostSettings} from '../web/browser-host-options.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -5,6 +6,35 @@ import {createBrowserOptionsPanels} from '../web/browser-options-panels.js';
 import {BROWSER_SOUND_CHANNELS} from '../web/browser-sound-options.js';
 const categoryDefaults=Object.fromEntries(BROWSER_SOUND_CHANNELS.map(({key})=>[key,100]));
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
+test('Sound translated chrome preserves all stable numeric channel keys and Cancel snapshot',async()=>{
+ const messages={'soundOptions.title':'Audio controls','soundOptions.master':'Main level','soundOptions.levels':'Levels','soundOptions.mute':'Silence','soundOptions.cancel':'Undo changes','soundOptions.percent':'{value} percent'};
+ for(const {id}of BROWSER_SOUND_CHANNELS)messages['soundOptions.channel.'+id]='Channel '+id;
+ const f=fixture({i18n:createBrowserI18n({messages})});await f.api.open('sound');
+ const dialog=f.overlay().children.find(e=>e.getAttribute('role')==='dialog');assert.equal(dialog.getAttribute('aria-label'),'Audio controls');
+ const initial={volume:72,...categoryDefaults,muted:false},expected={...initial};
+ const sliders=[['volume','Main level'],...BROWSER_SOUND_CHANNELS.map(({id,key})=>[key,'Channel '+id])];
+ for(let i=0;i<sliders.length;i++){
+  const [key,label]=sliders[i],control=f.input(label);assert.equal(control.type,'range');control.value=String(20+i);control.fire('input');expected[key]=20+i;await settle();
+  assert.deepEqual(f.calls.at(-1),['apply',{...expected}]);assert.equal(control.parentElement.children.find(e=>e.tag==='output').textContent,`${20+i} percent`);
+ }
+ f.input('Silence').checked=true;f.input('Silence').fire('change');await settle();assert.equal((await f.sound.snapshot()).muted,true);
+ f.button('Undo changes').fire('click');await settle();assert.deepEqual(await f.sound.snapshot(),initial);assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
+});
+
+test('Sound partial catalog fallback, wheel format and translated Close keep exact edits',async()=>{
+ const f=fixture({i18n:createBrowserI18n({messages:{'soundOptions.close':'Keep audio','soundOptions.percent':'Level {value}'}})});await f.api.open('sound');
+ const control=f.input('Master volume'),output=control.parentElement.children.find(e=>e.tag==='output');assert.equal(output.textContent,'Level 72');assert.ok(f.input('Pets volume'));assert.ok(f.button('Cancel'));
+ control.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});await settle();assert.equal(output.textContent,`Level ${control.value}`);const edited=Number(control.value);assert.notEqual(edited,72);
+ f.button('Keep audio').fire('click');await settle();await f.api.open('sound');assert.equal(f.input('Master volume').value,String(edited));f.api.dispose();await settle();
+});
+
+test('Sound translated background mute rolls back and backend errors remain literal',async()=>{
+ const messages={'soundOptions.backgroundMute':'Silence background','soundOptions.cancel':'Restore audio'};
+ const f=fixture({i18n:createBrowserI18n({messages})});let muted=false;const writes=[];f.sound.backgroundMute={enabled:()=>muted,set:value=>{muted=value;writes.push(value);},allowed:()=>true};
+ await f.api.open('sound');const box=f.input('Silence background');box.checked=true;box.fire('change');assert.equal(muted,true);f.button('Restore audio').fire('click');await settle();assert.deepEqual(writes,[true,false]);
+ f.sound.apply=async()=>{throw Error('literal {value} <device>');};await f.api.open('sound');f.input('Master volume').value='11';f.input('Master volume').fire('input');await settle();assert.deepEqual(f.calls.at(-1),['error','literal {value} <device>']);
+ f.api.dispose();await settle();
+});
 function dom(){
  const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{navigator:{clipboard:{writeText:async()=>{}}},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
  doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,checked:false,tabIndex:0,value:'',textContent:'',parentElement:null,
@@ -14,14 +44,14 @@ function dom(){
   focus(){doc.activeElement=this;},select(){this.selected=true;},querySelectorAll(selector){const tags=selector.split(','),out=[];const visit=n=>{for(const c of n.children){if(tags.includes(c.tag))out.push(c);visit(c);}};visit(this);return out;}});
  doc.root=doc.createElement('main');const prior=doc.createElement('button');doc.root.appendChild(prior);prior.focus();return{doc,container:doc.root,prior};
 }
-function fixture(){
+function fixture({i18n}={}){
  const f=dom(),calls=[];let running=true,tick=5,settings={volume:72,...categoryDefaults,muted:false,soundEffects:true,areaSounds:true,onlyWhenActive:false};
  const status=()=>({ready:true,running,paused:!running,canPause:running,canResume:!running,canStep:!running,runtime:{tick}});
  const debug={status:async()=>status(),pause:async()=>{calls.push('pause');running=false;},resume:async()=>{calls.push('resume');running=true;},step:async()=>{calls.push('step');tick++;},diagnosticsText:async()=>JSON.stringify(status())};
  const cheats={snapshot:async()=>({ready:true,pets:[],inventory:{}}),apply:async value=>{calls.push(['cheat',value]);return cheats.snapshot();}};
  const sound={snapshot:async()=>({...settings}),apply:async value=>{calls.push(['apply',value]);settings={...value};return{...settings};}};
  const hosts={...createBrowserHostSettings()};
- const api=createBrowserOptionsPanels({container:f.container,debug,sound,cheats,hosts,reset:async scope=>calls.push(['reset',scope]),onError:error=>calls.push(['error',error.message])});
+ const api=createBrowserOptionsPanels({container:f.container,i18n,debug,sound,cheats,hosts,reset:async scope=>calls.push(['reset',scope]),onError:error=>calls.push(['error',error.message])});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea')??[],button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
  return{...f,api,calls,debug,sound,cheats,hosts,overlay,all,button,input};
 }
@@ -269,4 +299,52 @@ test('Hosts visible previews and OK retain hidden room settings, and Cancel rest
 test('empty visible rooms expose only No hosts and omit explanatory rows',async()=>{
  const f=fixture();await f.api.open('hosts');for(const label of ['Beach','Asian Temple','Fantasy Castle','Haunted Mansion']){const select=f.input(label);assert.equal(select.value,'none');assert.deepEqual(select.children.filter(e=>e.disabled).map(e=>e.value),['original','modded','all']);}
  assert.equal(f.all().some(e=>e.textContent==='No hosts are assigned to this room.'),false);f.api.dispose();await settle();
+});
+
+test('Hosts global disable follows Sound mute placement, previews and rolls back without replacing room choices',async()=>{
+ const f=fixture();await f.api.open('hosts');const initial=f.hosts.snapshot(),box=f.input('Disable all hosts'),room=f.input('Wild West');assert.equal(box.type,'checkbox');assert.equal(box.checked,false);assert.equal(box.parentElement.style.margin,'6px 0');assert.equal(box.parentElement.previousElementSibling?.className??box.parentElement.parentElement.children[1].className,'nd-scroll');
+ room.value='all';room.fire('change');await settle();box.checked=true;box.fire('change');await settle();assert.equal(f.hosts.snapshot().wildWest,'all');assert.equal(f.hosts.get('wildWest'),'none');assert.equal(room.value,'all');f.button('Cancel').fire('click');await settle();assert.deepEqual(f.hosts.snapshot(),initial);
+ await f.api.open('hosts');f.input('Disable all hosts').checked=true;f.input('Disable all hosts').fire('change');await settle();f.button('OK').fire('click');await settle();assert.equal(f.hosts.snapshot().disableAll,true);await f.api.open('hosts');assert.equal(f.input('Disable all hosts').checked,true);f.api.dispose();await settle();
+});
+
+test('Debug test-crash control exists only for supplied callback and respects its availability',async()=>{
+ const f=fixture();await f.api.open('debug');assert.equal(f.button('Test crash report'),undefined);f.api.close();let enabled=false;f.debug.testCrash=async()=>f.calls.push('intentional-crash');f.debug.canTestCrash=()=>enabled;await f.api.open('debug');assert.equal(f.button('Test crash report').disabled,true);enabled=true;f.button('Refresh diagnostics').fire('click');await settle();assert.equal(f.button('Test crash report').disabled,false);f.button('Test crash report').fire('click');await settle();assert.ok(f.calls.includes('intentional-crash'));f.api.dispose();
+});
+
+test('Debug translated actions preserve service gates, literal diagnostics and paused Close',async()=>{
+ const messages={'debug.title':'Test controls','debug.diagnostics':'Raw report','debug.running':'Active','debug.paused':'Stopped','debug.stateTick':'{tick}: {state}','debug.pause':'Hold','debug.resume':'Continue','debug.step':'Advance','debug.refresh':'Read status','debug.copy':'Copy report','debug.close':'Leave controls'};
+ const f=fixture({i18n:createBrowserI18n({messages})});const report='{"pet":"<Pigo> {tick}","state":"running","path":"Saved Petz/Pigo.pet"}';f.debug.diagnosticsText=async()=>report;await f.api.open('debug');
+ const dialog=f.overlay().children.find(e=>e.getAttribute('role')==='dialog'),summary=dialog.children[1].children[0];assert.equal(dialog.getAttribute('aria-label'),'Test controls');assert.equal(summary.textContent,'5: Active');assert.equal(f.input('Raw report').value,report);
+ assert.equal(f.button('Continue').disabled,true);assert.equal(f.button('Advance').disabled,true);f.button('Hold').fire('click');await settle();assert.equal(summary.textContent,'5: Stopped');assert.equal(f.button('Hold').disabled,true);assert.equal(f.button('Advance').disabled,false);
+ f.button('Advance').fire('click');await settle();assert.equal(summary.textContent,'6: Stopped');assert.equal(f.input('Raw report').value,report);f.button('Leave controls').fire('click');assert.deepEqual(f.calls,['pause','step']);assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
+});
+
+test('Debug translated reset choices preserve exact scopes and explicit selection',async()=>{
+ const messages={'debug.resetLabel':'Reset targets ','debug.resetScope':'Targets','debug.resetChoose':'Choose targets','debug.resetRooms':'Keep pets','debug.resetAll':'Remove saved pets too','debug.reset':'Reset selected'};
+ const f=fixture({i18n:createBrowserI18n({messages})});await f.api.open('debug');const choices=f.input('Targets'),reset=f.button('Reset selected');assert.ok(f.button('Pause'),'missing translations fall back to English');assert.deepEqual(choices.children.map(e=>[e.value,e.textContent]),[['','Choose targets'],['rooms','Keep pets'],['all','Remove saved pets too']]);assert.equal(reset.disabled,true);reset.fire('click');assert.deepEqual(f.calls,[]);
+ for(const scope of ['rooms','all']){choices.value=scope;choices.fire('change');assert.equal(reset.disabled,false);reset.fire('click');await settle();assert.deepEqual(f.calls.at(-1),['reset',scope]);}
+ f.api.close();await f.api.open('debug');assert.equal(f.input('Targets').value,'');assert.equal(f.button('Reset selected').disabled,true);assert.deepEqual(f.calls,[['reset','rooms'],['reset','all']]);f.api.dispose();
+});
+
+test('Debug translated copy feedback preserves raw bytes, fallback selection and backend errors',async()=>{
+ const messages={'debug.copy':'Copy report','debug.copied':'Copied report','debug.selected':'Select report to copy','debug.notReady':'Unavailable'};
+ const f=fixture({i18n:createBrowserI18n({messages})}),literal='<raw> {tick}\n{"locale":"en","status":"running"}';f.debug.diagnosticsText=async()=>literal;f.debug.status=async()=>({ready:false});await f.api.open('debug');const dialog=f.overlay().children.find(e=>e.getAttribute('role')==='dialog'),body=dialog.children[1],summary=body.children[0];assert.equal(summary.textContent,'Unavailable');
+ let copied;f.doc.defaultView.navigator.clipboard.writeText=async text=>{copied=text;};f.button('Copy report').fire('click');await settle();assert.equal(copied,literal);assert.equal(summary.textContent,'Copied report');
+ f.doc.defaultView.navigator.clipboard.writeText=async()=>{throw Error('denied');};f.button('Copy report').fire('click');await settle();assert.equal(f.input('Diagnostics').value,literal);assert.equal(f.input('Diagnostics').selected,true);assert.equal(summary.textContent,'Select report to copy');
+ f.debug.status=async()=>{throw Error('backend <literal> {tick}');};f.button('Refresh diagnostics').fire('click');await settle();assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'backend <literal> {tick}');assert.deepEqual(f.calls.at(-1),['error','backend <literal> {tick}']);f.api.dispose();
+});
+
+test('caption label translates for each Options panel while dismissal retains existing rollback',async()=>{
+ for(const kind of ['sound','debug','cheat','hosts']){
+  const f=fixture({i18n:createBrowserI18n({messages:{'dialog.closeWindow':'Dismiss <window>'}})});await f.api.open(kind);
+  const close=f.all().find(e=>e.className==='nd-close');assert.equal(close.getAttribute('aria-label'),'Dismiss <window>');
+  let original;if(kind==='sound'){original=f.sound.snapshot();f.input('Master volume').value='11';f.input('Master volume').fire('input');await settle();}
+  close.fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);
+  if(kind==='sound'){const actual=await f.sound.snapshot(),expected=await original;for(const key of ['volume',...Object.keys(categoryDefaults),'muted'])assert.equal(actual[key],expected[key]);}f.api.dispose();
+ }
+});
+test('Cheat caption follows the same service catalog precedence as its panel',async()=>{
+ const f=fixture({i18n:createBrowserI18n({messages:{'dialog.closeWindow':'Page close'}})});
+ f.cheats.i18n=createBrowserI18n({messages:{'dialog.closeWindow':'Cheat close'}});await f.api.open('cheat');
+ assert.equal(f.all().find(e=>e.className==='nd-close').getAttribute('aria-label'),'Cheat close');f.api.dispose();
 });

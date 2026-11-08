@@ -1,3 +1,4 @@
+import {createNativeShellStorage} from '../web/native-shell-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -5,7 +6,8 @@ import {createNativeActorStorage} from '../web/native-actor-storage.js';
 import {createNativeTumbleweed,nativeTumbleweedView,nativeTumbleweedFilmTables,isNativeTumbleweedFilmTable,NATIVE_TUMBLEWEED_SHA256} from '../web/native-tumbleweed.js';
 import {createNativeApplicationSplashCrt} from '../web/native-application-splash-crt.js';
 function fixture(){
- const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),module={container:'Toyz/Tumbleweedz.toy',sha256:NATIVE_TUMBLEWEED_SHA256},world={...heap.hostServices,...createNativeApplicationSplashCrt().hostServices,getNativeTumbleweedStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},actor=nativeTumbleweedView(createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3c7c),'alpo')),s=actor.execution,calls=[],groups=[],rect={field0:10,field4:20,field8:30,fieldc:40},shell={field2ac:0,field2b0:0,field2b4:100,field2b8:100};
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),module={container:'Toyz/Tumbleweedz.toy',sha256:NATIVE_TUMBLEWEED_SHA256},world={...heap.hostServices,...createNativeApplicationSplashCrt().hostServices,getNativeTumbleweedStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},actor=nativeTumbleweedView(createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3c7c),'alpo')),s=actor.execution,calls=[],groups=[],rect={field0:10,field4:20,field8:30,fieldc:40},shell=createNativeShellStorage(heap.registerStaticStorage(new Uint8Array(0x764)));
+ Object.assign(shell.field2ac,{left:0,top:0,right:100,bottom:100});
  s.field0={module};s.field3c60=null;s.field3c24={field114:{field90:0,field98:0}};const bytes=heap.bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),chances=[];world.getShlGlobals=()=>shell;world.nextRandom=()=>0;world.selectNativeTumbleweedGroup=(film,name)=>groups.push(name);
  const dispatch=(a,t,slot,...args)=>{assert.equal(a,actor);calls.push({t,slot,args});if(slot===0x21c)return null;if(slot===0x28)return rect;if(slot===0x2b8){assert.ok(chances.length,'unexpected chance');return chances.shift();}if(slot===0x280)data.setFloat64(0x3bd0,args[0],true);if(slot===0x288)data.setFloat64(0x3bd8,args[0],true);};
  return{heap,world,module,actor,s,calls,groups,rect,shell,data,chances,dispatch,api:()=>createNativeTumbleweed(world,dispatch),run:()=>createNativeTumbleweed(world,dispatch).runUpdate(actor,()=>calls.push({slot:'base'}))};
@@ -55,4 +57,16 @@ test('film construction native exception frees pending allocation before retirin
  const free=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=p=>{assert.equal(f.heap.stackDiagnostics().frames,1);freed.push(p);return free(p);};
  f.world.constructNativePetz5Filmstrip=p=>{pending=p;throw error;};const previous=f.s.field3c24,before=f.heap.diagnostics().heapAllocations;
  assert.throws(()=>f.api().resources(f.actor),e=>e===error);assert.deepEqual(freed,[pending]);assert.equal(f.s.field3c24,previous);assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+for(const left of[0,-90,160])test(`canonical Shell viewport controls rolling continuation and retirement at left ${left}`,()=>{
+ for(const direction of[0,1])for(const chance of[0,1])for(const [bounds,inside]of [[[left+10,20,left+30,40],true],[[left-10,20,left+1,40],true],[[left-10,20,left,40],false],[[left+100,20,left+110,40],false],[[left+10,-10,left+30,0],false],[[left+10,100,left+30,110],false]]){
+  const f=fixture(),shell=createNativeShellStorage(f.heap.registerStaticStorage(new Uint8Array(0x764)));
+  shell.field2ac.left=left;shell.field2ac.top=0;shell.field2ac.right=left+100;shell.field2ac.bottom=100;f.world.getShlGlobals=()=>shell;
+  Object.assign(f.rect,Object.fromEntries(['field0','field4','field8','fieldc'].map((k,i)=>[k,bounds[i]])));
+  f.s.flag3669=0;f.s.field3c68=direction;f.chances.push(chance);let draws=0;f.world.nextRandom=()=>{draws++;return 8;};f.run();
+  assert.deepEqual(f.calls.filter(c=>c.slot===0x2b8).map(c=>c.args[0]),[inside?50:20]);
+  assert.equal(f.calls.filter(c=>c.slot===0x6c).length,!inside&&chance?1:0);assert.deepEqual(f.groups,inside&&chance?[direction?'RollingLeft':'RollingRight']:[]);assert.equal(draws,inside&&chance?1:0);assert.equal(f.s.flag3669,inside&&chance?0:1);
+  assert.deepEqual(f.calls.slice(0,4).map(c=>c.slot),[0x21c,'base',0x2c8,0x28]);assert.equal(f.calls.at(-1).slot,0x1f8);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ }
 });

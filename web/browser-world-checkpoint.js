@@ -1,3 +1,4 @@
+import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {snapshotTree} from './native-tree-host-payload.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
@@ -119,7 +120,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   const cursor=world.global66a338,cs=cursor?.execution;
   // A popup opened by a press can leave the native flag set after release (403e2c); only a held button blocks.
   if((shell.flag2da&&buttonDown(1))||(shell.flag2d0&&buttonDown(2))||!nil(held)||(cs&&cs.field3430.field114>0))return{captured:false,reason:'pointer-capture'};
-  const targets=[],pictures=[],clocks=[],carpets=[],lights=[],paints=[],seen=new Map(),temporary=new Set(),roots=[],unloaded=[];let areas=0,actors=0,snowLoaded=false,liveDecoration=false;
+  const targets=[],pictures=[],nurseryWindows=[],clocks=[],carpets=[],lights=[],paints=[],seen=new Map(),temporary=new Set(),roots=[],unloaded=[];let areas=0,actors=0,snowLoaded=false,liveDecoration=false;
   const trusted=world.invokeNativeHostSaveVirtual===undefined&&world.invokeNativeSceneCandidateActorVirtual===undefined&&world.invokeUnknownNativeGoalTargetTypes===undefined;
   const last=trusted&&clean&&accepted?.cast===world.castNativeHost?accepted:null,next={cast:world.castNativeHost,areas:new Map(),actors:new Map(),hosts:new Map()};
   // place: an actor's reuse record, which keeps its Host's fixed owner and offset.
@@ -220,6 +221,14 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
    }
    const place=same?known:{actor,s,host,table,hostTable,owner:undefined,offset:undefined};next.actors.set(pointer,place);
    add(host,'actor',place);
+   // Nursery Window destruction writes this byte unconditionally, independently
+   // of Toy saveability. Capture the same key without retiring the live prop.
+   if(nativeNurseryPropKind(table)==='window'){
+    const name=heap.bytes(actor,0x3696,256),end=name.indexOf(0);if(end<0)fail('terminated Nursery Window name');
+    const key=String.fromCharCode(...name.subarray(0,end))+' '+((s.field3694<<16)>>16)+"'s Open";
+    if(key.length>=256)fail('bounded native Nursery Window option key');
+    nurseryWindows.push({key,bytes:heap.bytes(actor,0x3c60,1).slice()});
+   }
    const kind=nativeFamilyRoomToyKind(table);
    if(s.flag366a&&!(s.field39a8&0x200)&&(kind==='coal'||(kind==='seed'&&table.module.container==='Toyz/Carrot Seeds.toy'&&!s.flag3c68&&!s.flag3669)))liveDecoration=true;
    if(kind==='clock'&&s.flag366a&&!(s.field39a8&0x200)){
@@ -362,6 +371,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
    }
   }
   for(const picture of pictures){if(picture.physical)options.write(world.global6658d0,picture.physical.key,picture.physical.bytes,1,3);options.write(world.global6658d0,picture.key,picture.bytes,picture.bytes.length,1);}
+  for(const window of nurseryWindows)options.write(world.global6658d0,window.key,window.bytes,1,3);
   for(const clock of clocks)options.write(world.global6658d0,clock.key,clock.bytes,1,3);
   for(const carpet of carpets)options.write(world.global6658d0,carpet.key,carpet.bytes,4,3);
   for(const paint of paints)options.write(world.global6658d0,paint.key,paint.bytes,4,3);

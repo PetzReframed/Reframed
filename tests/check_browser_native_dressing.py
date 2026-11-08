@@ -35,6 +35,7 @@ the closet scrolling to them with real presses of its buttons; --pet PATH import
 (a dog, say) in place of the test cat.
 
 --runtime main pins the main-thread runtime (the default is the worker)."""
+from tests.native_manual_save import save_petz
 import argparse, json, re, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -285,7 +286,7 @@ def run(browser, origin, runtime, screenshot=None, flat_name=None, more_name=Non
         assert len(added) == 1 and added[0]['bound'] and added[0]['balls'] and added[0]['file'].replace('\\', '/').endswith(hat['path'].replace('\\', '/').split('/')[-1]), out
         assert len(out['hatted']['pet']['flat']) == 1 and all(g['deleted'] for g in out['hatted']['garments']), out
         # 2. Save, then refresh the page abruptly (the Application still running) and look again.
-        page.get_by_role('button', name='Save pets', exact=True).click()
+        save_petz(page)
         poll("()=>[...document.querySelectorAll('[role=status],[role=alert]')].some(e=>!e.hidden&&/Saved [1-9][0-9]* pets? in this browser\\./.test(e.textContent))")
         start(False)
         out['reloaded'] = native(page, WORN)

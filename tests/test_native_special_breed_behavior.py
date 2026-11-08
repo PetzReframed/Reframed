@@ -36,6 +36,21 @@ class SpecialBreedBehaviour(unittest.TestCase):
         self.assertEqual(sha256(PIG.read_bytes()).hexdigest(), "be9ef0311d2a7bea351b88704f6e7d54b755f94a323e281e4751ae8589ccd6e8")
         self.assertEqual(sha256(BUNNY.read_bytes()).hexdigest(), "8b41c1f2082bd1412e63945f289c2eca797df7cdf7fcb602faab90c3efdb243a")
 
+    def test_rooting_point_numeric_viewport_left_and_conditional_fallback(self):
+        _, base, img = image(PIG)
+        body = img[0x4780:0x48a2]
+        self.assertEqual(sha256(body).hexdigest(), "d5f58d9370675a00eec2142cc6e9e5fd4bd9b491b3d915f777c1ec8de56944bd")
+        self.assertEqual(img[0x4803:0x4809].hex(), '8b90ac020000')  # mov edx, dword ptr [eax + 0x2ac]
+        self.assertEqual(img[0x480e:0x4810].hex(), '3bca')  # cmp ecx, edx
+        self.assertEqual(img[0x4810:0x4812].hex(), '7c14')  # jl 0x10004826
+        self.assertEqual(img[0x4864:0x486a].hex(), '8b90ac020000')  # mov edx, dword ptr [eax + 0x2ac]
+        self.assertEqual(img[0x486f:0x4871].hex(), '3bca')  # cmp ecx, edx
+        self.assertEqual(img[0x4871:0x4873].hex(), '7c23')  # jl 0x10004896
+        self.assertEqual(img[0x4882:0x4885].hex(), '3b780c')  # cmp edi, dword ptr [eax + 0xc]
+        self.assertEqual(img[0x4885:0x4887].hex(), '7d0f')  # jge 0x10004896
+        self.assertEqual(img[0x4893:0x4896].hex(), 'c20800')  # ret 8
+        self.assertEqual(img[0x489f:0x48a2].hex(), 'c20800')  # ret 8
+
     def test_descriptor_tables(self):
         _, base, img = image(PIG)
         slots = lambda rva, n: [struct.unpack_from('<I', img, rva + 4 * k)[0] for k in range(n)]

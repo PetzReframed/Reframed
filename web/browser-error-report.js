@@ -50,20 +50,42 @@ export function createBrowserErrorReport(reason,{phase='unknown',runtime='unknow
 }
 // Bound to a button, never called by failure handling. Failure permits another
 // explicit click; success disables sending this report again.
-export function bindBrowserErrorReportUpload({button,status,t,configuration,getReport,fetch:send,setTimeout:schedule=globalThis.setTimeout,clearTimeout:cancel=globalThis.clearTimeout,AbortController:Controller=globalThis.AbortController}){
+export function bindBrowserErrorReportUpload({button,status,t,configuration,getReport,getAttachments=null,onPending=()=>{},fetch:send,setTimeout:schedule=globalThis.setTimeout,clearTimeout:cancel=globalThis.clearTimeout,AbortController:Controller=globalThis.AbortController}){
  button.hidden=configuration?.enabled!==true;button.disabled=false;let pending=false,sent=false;
  async function upload(){
   if(button.hidden||pending||sent)return;
-  const report=getReport(),body=JSON.stringify({code:report?.code,report:report?.text});
-  if(!/^RF-[0-9A-F]{8}$/.test(report?.code??'')||typeof report?.text!=='string'||!report.text.startsWith('Petz5Reframed error report\n')||new TextEncoder().encode(body).length>Math.min(configuration.maxBytes??65536,65536)){status.textContent=t('error.sendRejected');return;}
-  pending=true;button.disabled=true;status.textContent=t('error.sending');let timer,timeout=false;const controller=new Controller();
+  const report=getReport(),encoder=new TextEncoder(),textLimit=configuration.maxBytes??65536,requestLimit=configuration.maxRequestBytes??65536;
+  if(!/^RF-[0-9A-F]{8}$/.test(report?.code??'')||typeof report?.text!=='string'||!report.text.startsWith('Petz5Reframed error report\n')||encoder.encode(report.text).length>textLimit){status.textContent=t('error.sendRejected');return;}
+  pending=true;button.disabled=true;onPending(true);status.textContent=t('error.sending');let timer,timeout=false,preparing=Boolean(getAttachments);const controller=new Controller();
   try{
    const expired=new Promise((_,reject)=>{timer=schedule(()=>{timeout=true;controller.abort();reject(Error('timeout'));},15000);});
-   const result=await Promise.race([Promise.resolve().then(async()=>{const response=await send('/api/crash-reports',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',redirect:'error',body,signal:controller.signal});if(response.status!==201)return{status:response.status};const data=await response.json();return{status:201,id:data?.id};}),expired]);
+   const result=await Promise.race([Promise.resolve().then(async()=>{
+    const payload={code:report.code,report:report.text};
+    if(getAttachments){
+     const attachments=await getAttachments({signal:controller.signal});
+     if(!attachments||typeof attachments!=='object'||Array.isArray(attachments))throw Error('Invalid report attachments.');
+     const selected={};
+     for(const key of Object.keys(attachments)){
+      const spec=({screenshot:['screenshotEnabled','maxScreenshotBytes',2097152],savedData:['savedDataEnabled','maxSavedDataBytes',8388608]})[key],value=attachments[key];
+      if(!spec||configuration[spec[0]]!==true)throw Error('This report attachment is disabled.');
+      const limit=configuration[spec[1]]??spec[2];
+      if(typeof value!=='string'||!value.length||value.length>4*Math.ceil(limit/3)||value.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(value))throw Error('A report attachment is invalid or too large.');
+      const bytes=value.length/4*3-(value.endsWith('==')?2:value.endsWith('=')?1:0);
+      if(bytes>limit)throw Error('A report attachment is too large.');
+      selected[key]=value;
+     }
+     if(Object.keys(selected).length)payload.attachments=selected;
+    }
+    if(controller.signal.aborted)throw Error('Report preparation was cancelled.');
+    const body=JSON.stringify(payload);
+    if(encoder.encode(body).length>requestLimit)return{status:413};
+    preparing=false;
+    const response=await send('/api/crash-reports',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',redirect:'error',body,signal:controller.signal});if(response.status!==201)return{status:response.status};const data=await response.json();return{status:201,id:data?.id};
+   }),expired]);
    if(result.status===201&&typeof result.id==='string'&&/^[A-Za-z0-9_.-]{1,128}$/.test(result.id)){sent=true;status.textContent=t('error.sent',{id:result.id});}
    else status.textContent=t(({429:'error.sendRateLimited',507:'error.sendFull',503:'error.sendBusy'})[result.status]??'error.sendRejected');
-  }catch{status.textContent=t(timeout?'error.sendTimeout':'error.sendFailed');}
-  finally{cancel(timer);pending=false;button.disabled=sent;}
+  }catch(error){status.textContent=timeout?t('error.sendTimeout'):preparing?t('error.attachmentFailed',{message:String(error?.message??error)}):t('error.sendFailed');}
+  finally{cancel(timer);pending=false;button.disabled=sent;onPending(false);}
  }
  button.addEventListener('click',upload);return Object.freeze({upload});
 }

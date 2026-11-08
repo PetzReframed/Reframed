@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativePlanTrickSprite,NATIVE_TRICK_SPRITE_PLAN_TABLES} from '../web/native-plan-trick-sprite.js';
+import {createNativeShellStorage} from '../web/native-shell-construction.js';
 import {createNativePetTricks} from '../web/native-pet-tricks.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeHeapRecordViews,createNativeActorStorage} from '../web/native-actor-storage.js';
@@ -14,7 +15,7 @@ function fixture(id,{returns={},phase=0,status=1,field30=1}={}){
  const actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};actor.execution.field3e04=40;actor.execution.field3d50={field0:{address:0x5bf1ec}};
  const target=sprite({field3ae4:0}),second=sprite(),empty=sprite(),found=sprite(),helper=sprite(),goal={field14:target};
  actor.execution.field4aec=helper;constructNativeSpriteReference(actor.execution.field4b10);
- const view={field2ac:0,field2b0:0,field2b4:640,field2b8:480};
+ const view=createNativeShellStorage(heap.registerStaticStorage(new Uint8Array(0x764)));Object.assign(view.field2ac,{left:0,top:0,right:640,bottom:480});
  const world={...heap.hostServices,global66acf8:empty,global66a85c:[],global66a860:0,resolveReferenceLinkHead:t=>heads.get(t),getShlGlobals:()=>view};
  const raw=world.allocateNativePetConstruction(320),token=createNativePetGoalNotification(world).projectGoal(createNativeHeapRecordViews(heap,raw),0),links=createNativeReferenceLink(world);
  createNativeGoalTokens(actor,world).constructGoal(token);const plan=token.field40;links.assign(plan.field8,target);links.assign(plan.field18,second);
@@ -117,4 +118,15 @@ test('Pet+830 prefers +768 only when its host is an Area, else searches and fall
  const loose={execution:{field3b64:null}},b=finder({0x768:loose,0x380:0});assert.equal(b.tricks.invoke(b.actor,0x830),loose);
  assert.deepEqual(b.events.map(e=>e[0]===0x380?e.slice(4):e[0]),[0x768,[0x19,0,0x64,0x1a,0,0x64,-1],[0x13,1,1,-1],[0,0,6,-1]]);
  const none=finder({0x768:null,0x380:0,0x350:1,0x35c:1});assert.equal(none.tricks.invoke(none.actor,0x830),0);assert.deepEqual(none.events.at(-1),[0x35c,0]);
+});
+
+for(const left of [-120,150])test(`canonical Shell and native Plan104 retain numeric viewport at left ${left}`,()=>{
+ const f=fixture(104,{status:0,returns:{0x374:0,0x318:out=>Object.assign(out,{field0:left+300,field4:200})}});Object.assign(f.view.field2ac,{left,right:left+640});f.plan.field28=1;f.run();
+ assert.equal(f.plan.field90,left);f.events.length=0;f.plan.field38=1;f.run();assert.deepEqual(f.events,[],'unchanged viewport must not abort the native plan');
+ f.view.field2ac.left=left+1;f.run();assert.deepEqual(f.events,[['m',0x58]],'real left movement aborts');
+});
+for(const left of [-120,150])test(`canonical left wall distance and helper destination ${left}`,()=>{
+ const f=fixture(104,{status:0,returns:{0x374:0,0x318:out=>Object.assign(out,{field0:left+300,field4:200})}});Object.assign(f.view.field2ac,{left,right:left+640});f.plan.field28=3;
+ Object.assign(f.helper.execution,{field140:0,field144:0,field148:0,field14c:0});f.world.dispatchNativeAlpoDrawPoint=(a,t,slot)=>{f.events.push(['draw',slot]);};f.run();
+ assert.equal(f.plan.fieldbc,1);assert.deepEqual([f.helper.execution.field140,f.helper.execution.field144],[left+80,200]);assert.deepEqual(f.events.slice(-4),[['draw',0x4c],['draw',0x208],[0x740],[0x6b8,'H']]);
 });

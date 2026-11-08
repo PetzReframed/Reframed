@@ -1,18 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createBrowserLanguageSettings} from '../web/browser-language-settings.js';
 import {createBrowserI18n} from '../web/browser-i18n.js';
 const source=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
 // Execute the actual entry body, replacing only its module bindings with deferred services.
 const body=source.replace(/^import .*;\r?\n/gm,'').replace('export let applicationSession','let applicationSession').replace("import('./native-application-page.js')",'loadPage()');
-const execute=new (Object.getPrototypeOf(async function(){}).constructor)('document','console','createBrowserI18n','loadUiConfiguration','loadBrowserHelpMenu','loadIntroPages','loadPage',body+'\nreturn applicationSession;');
+const execute=new (Object.getPrototypeOf(async function(){}).constructor)('document','console','createBrowserLanguageSettings','createBrowserI18n','loadUiConfiguration','loadBrowserHelpMenu','loadIntroPages','loadPage',body+'\nreturn applicationSession;');
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function fixture(){
  const status={textContent:'Loading Petz5Reframed…',role:'status',setAttribute(k,v){this[k]=v;}},root={hidden:false,children:[status],replaceChildren(...children){this.children=children;}},document={body:root,documentElement:{},getElementById:id=>id==='bootstrap-status'?status:null};
  const gates=Array.from({length:4},deferred),calls=[],errors=[],i18n=createBrowserI18n({messages:{'progress.bootstrapSettings':'Settings pending','progress.bootstrapInterface':'Interface pending','error.bootstrap':'Bootstrap failed'}});
  const loaders=gates.map((gate,index)=>()=>{calls.push(index);return gate.promise;});
- const result=execute(document,{error:e=>errors.push(e)},()=>i18n,...loaders);
+ const result=execute(document,{error:e=>errors.push(e)},createBrowserLanguageSettings,()=>i18n,...loaders);
  return{status,root,document,gates,calls,errors,result,ready(){for(let i=0;i<3;i++)gates[i].resolve(i===0?{hidden:['toolbar.start']}:i===1?{topics:[]}:{pages:[]});}};
 }
 test('HTML provides a visible accessible fallback even before entry imports finish',()=>{
@@ -25,7 +26,7 @@ test('slow configuration keeps localized status visible and does not import or e
  f.gates[0].resolve({hidden:['toolbar.start']});f.gates[1].resolve({topics:[]});await settle();assert.deepEqual(f.calls,[0,1,2]);assert.deepEqual(f.root.children,[f.status]);
  f.gates[2].resolve({pages:[]});await settle();assert.deepEqual(f.calls,[0,1,2,3]);assert.equal(f.status.textContent,'Interface pending');assert.equal(f.root.hidden,false);
  let mounted;const session={};f.gates[3].resolve({mountNativeApplicationPage:(root,options)=>{mounted=options;root.replaceChildren({tag:'game'});return session;}});
- assert.equal(await f.result,session);assert.deepEqual(mounted.uiConfiguration,{hidden:['toolbar.start'],introPages:{pages:[]}});assert.deepEqual(mounted.helpMenu,{topics:[]});assert.deepEqual(f.root.children,[{tag:'game'}]);assert.deepEqual(f.errors,[]);
+ assert.equal(await f.result,session);assert.deepEqual(mounted.uiConfiguration,{hidden:['toolbar.start'],introPages:{pages:[]}});assert.deepEqual(mounted.helpMenu,{topics:[]});assert.equal(mounted.language.locale,'en');assert.equal(f.document.documentElement.lang,'en');assert.deepEqual(f.root.children,[{tag:'game'}]);assert.deepEqual(f.errors,[]);
 });
 for(const index of [0,1,2,3])test(`bootstrap dependency ${index} failure shows a localized alert without controls`,async()=>{
  const f=fixture(),error=Error('dependency failed');if(index===3){f.ready();await settle();}f.gates[index].reject(error);

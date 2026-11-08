@@ -5,6 +5,7 @@ public controls; native inspection only observes owners or reads saved bytes
 through a fresh native deserializer. Original installation files remain read only.
 Pregnancy eligibility is checked here; delivery has separate native fixture coverage.
 """
+from tests.native_manual_save import save_petz
 import argparse
 from collections import Counter
 import hashlib
@@ -110,7 +111,7 @@ def run(browser,origin,runtime):
         print(json.dumps({'stage':'cheat-pet-actions-accepted','runtime':runtime,'before':before,'after':changed}),flush=True)
         assert cheat.get_by_role('button',name='Finish current pregnancy',exact=True).is_disabled()
         screenshot=ROOT/f'local/cheat-options-{runtime}-pet.png';page.screenshot(path=str(screenshot));dismiss(cheat)
-        page.get_by_role('button',name='Save pets',exact=True).click();poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 1 pet in this browser\\.$/.test(e.textContent))")
+        save_petz(page);poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 1 pet in this browser\\.$/.test(e.textContent))")
         saved=native(page,READ_SAVED);assert saved['traits']==changed['traits'],(saved,changed);assert saved['id']!=digest
         result['pet']={'admission':route,'before':before,'needs':needs,'healed':healed,'changed':changed,'saved':saved,'screenshot':str(screenshot),'pregnancy':'nonpregnant eligibility gate only'}
         result['petClosed']=close_game();page.close();page,errors,poll,tick=start(context,origin,runtime);console_watch()
@@ -241,7 +242,7 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
             def retired():
                 return nat("(R,C,G)=>G.reproductiveOwners.map(p=>{try{R.owners.heap.bytes(p);return false;}catch(e){if(!/has not been freed/.test(e.message))throw e;return true;}})")
             def save(expected):
-                page.get_by_role('button',name='Save pets',exact=True).click()
+                save_petz(page)
                 poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 2 pets in this browser\\.$/.test(e.textContent))")
                 # A prior Save status may remain visible. Wait for the actual
                 # native serialized fields, not that stale presentation string.
@@ -320,7 +321,7 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
         changed={n:live(n) for n in ('Pouncer','Jeep')};j=changed['Jeep']
         assert j['needs'][3]==25 and j['personality'][0]==trait and j['games'][2:4]==[2,5] and j['certificate']==1,j
         page.screenshot(path=str(ROOT/f'local/cheat-options-{runtime}-pair.png'));dismiss(cheat)
-        page.get_by_role('button',name='Save pets',exact=True).click();poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 2 pets in this browser\\.$/.test(e.textContent))")
+        save_petz(page);poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 2 pets in this browser\\.$/.test(e.textContent))")
         saved=nat('(R,C)=>C.durableCheats(R)')
         for name in ('Pouncer','Jeep'):
             s=saved[name+'.pet'];c=changed[name]
@@ -334,7 +335,7 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
                 if key=='needs':continue  # the biorhythms keep running between the save and the fresh admission
                 assert fresh[name][key]==changed[name][key],(name,key,fresh[name][key],changed[name][key])
         cheat=panel();choose(cheat,'Pet',ids['Pouncer']);act(cheat,'Reverse spay / neuter (cheat)');assert live('Pouncer')['spayed']==0;dismiss(cheat)
-        page.get_by_role('button',name='Save pets',exact=True).click();poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 2 pets in this browser\\.$/.test(e.textContent))")
+        save_petz(page);poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 2 pets in this browser\\.$/.test(e.textContent))")
         assert nat('(R,C)=>C.durableCheats(R)')['Pouncer.pet']['spayed']==0
         # Birth with both cats already out in the Family Room (bug-fixes.md "A litter that
         # becomes due in the room goes to an empty Nursery"): they play for 100 ticks, Finish
@@ -365,7 +366,7 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
                 return p,errs,p_poll,lambda:p.evaluate(SNAPSHOT)['tick']
             def save(ready):
                 # The status line may still show an earlier save's text: wait for the durable files instead.
-                page.get_by_role('button',name='Save pets',exact=True).click();wait('(R,C)=>C.durableCheats(R).then(f=>'+ready+')',timeout=300)
+                save_petz(page);wait('(R,C)=>C.durableCheats(R).then(f=>'+ready+')',timeout=300)
                 return nat('(R,C)=>C.durableCheats(R)')
             def stop():
                 page.evaluate('()=>entryModule.applicationSession.stop()');poll('()=>entryModule.applicationSession.snapshot().application.loop.running===false');page.close()
