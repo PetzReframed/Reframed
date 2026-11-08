@@ -37,3 +37,37 @@ test('completion distinguishes held identity, non-attaching proximity and failur
 test('native exceptions retire automatic storage and preserve completed entry fields',()=>{
  const f=fixture();f.world.pushNativePickupStateTransition=()=>{throw{nativeCode:9};};assert.throws(()=>f.api.execute(f.actor,1,0),e=>e.nativeCode===9);assert.deepEqual([f.s.field3cc4,f.s.field3cc8],[123,456]);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });
+
+// Keep State18 and its target dispatcher real; only frame/attachment geometry is supplied.
+import {createNativeEnchantedBoxConstruction} from '../web/native-enchanted-box-construction.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as boxInventory} from '../web/native-enchanted-box-resource-inventory.js';
+function realBoxPickup(name,unknown=false){
+ const f=fixture();delete f.world.invokeNativePickupStateVirtual;
+ Object.assign(f.world,f.heap.hostServices,{getNativeEnchantedBoxConstructionStackBytes:(_a,n)=>new Uint8Array(n)});
+ const module=boxInventory.find(x=>x.container===`Toyz/${name}.toy`);
+ const box=createNativeEnchantedBoxConstruction(f.world).construct(f.world.allocateNativePetConstruction(name==='Haunted Box'?0x3cec:0x3cfc),module);
+ f.s.flag3c74=1;f.s.field4b1c=box;f.s.field4b64={flag5bbb2:0};f.s.field3080={field150:0};
+ f.actor.stackReset.activeStack=f.heap.hostServices.allocateNativePetConstruction(0x120);
+ Object.assign(f.world,{
+  getPetFrameUpdateTick:()=>1,getFrameUpdateDrawRect:()=>({left:0,top:0,right:10,bottom:10}),
+  saveStackPlaybackReference(){},stepStackCommands(){f.s.field3068=4;return{kind:'frame',continuation:0x484a86};},
+  updateFrameUpdateFrame(){},getFrameUpdateAlignment:()=>0,moveStackPlaybackRect(){},
+  getFrameUpdateHoldPoint:()=>({x:0,y:0}),constrainFrameUpdateRect(){},contactFrameUpdate(){},publishFrameUpdateRect(){},queueFrameUpdateAlignment(){},
+  invokeNativePickupAttachmentVirtual(a,t,slot){assert.equal(a,f.actor);assert.ok([0x38c,0x394].includes(slot));f.calls.push(['attachment',slot]);return slot===0x38c?1:undefined;},
+ });
+ if(unknown)box.execution.field0={module:{container:'Toyz/Unknown Box.toy'},rva:0x1234};
+ // Unknown target must get through the unrelated type query, not a replacement pickup dispatcher.
+ if(unknown)f.world.invokeNativeGoalCandidateOwnerVirtual=()=>0;
+ return{...f,box};
+}
+for(const name of ['Enchanted Box','Haunted Box'])test(`State18 real dispatch reaches ${name} native SetUsed no-op`,()=>{
+ const f=realBoxPickup(name),before=f.heap.bytes(f.box).slice();
+ f.api.execute(f.actor,0,0);
+ assert.deepEqual(f.calls.filter(x=>x[0]==='attachment').map(x=>x[1]),[0x38c,0x394]);
+ assert.deepEqual(f.heap.bytes(f.box),before);
+ assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+test('State18 unknown target still fails closed with slot and module identity',()=>{
+ const f=realBoxPickup('Enchanted Box',true);
+ assert.throws(()=>f.api.execute(f.actor,0,0),e=>/invokeUnknownNativePickupStateVirtual/.test(e.message)&&/274/.test(e.message)&&/Unknown Box/.test(e.message)&&/1234/.test(e.message));
+});

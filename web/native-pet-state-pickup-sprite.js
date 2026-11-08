@@ -13,6 +13,7 @@ import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativePettingCleanup} from './native-petting-cleanup.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 
 // State24/5bdf9c, StatePickUpSprite::Execute4fcc20..4fcef1.
 // Distinct from State18's approach pickup. Native owner-argument storage is
@@ -31,10 +32,11 @@ export function createNativePetStatePickupSprite(world){
    if(slot===0x26c)return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);
    if(slot===0x138){const info=actor.execution.field4b64,heap=nativeRuntimeMemoryFor(info);return heap?heap.bytes(info,0x5bbb2,1)[0]:info.flag5bbb2;}
   }
-  if(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))){ //every ball, chew, disc, doll, Plush, EdibleSprite and Auto-Rolling Ball module imports +c 4b2670, +38 4a80a0 and +18c 4206c0; +274 is per class
+  if(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||isNativeEnchantedBoxTable(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))){ //every ball, chew, disc, doll, Plush, EdibleSprite, Auto-Rolling Ball and Enchanted/Haunted Box imports +c 4b2670, +38 4a80a0 and +18c 4206c0; +274 is per class
    if(slot===0xc)return 0; //4b2670
    if([0x18c,0x274,0x38].includes(slot))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   }
+  if(typeof world.invokeUnknownNativePickupSpriteStateVirtual!=='function')fail(`invokeUnknownNativePickupSpriteStateVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
   return call('invokeUnknownNativePickupSpriteStateVirtual',actor,table,slot,...args);
  }
  const child=(actor,slot,...args)=>invoke(actor,actor.execution.field0,slot,...args);

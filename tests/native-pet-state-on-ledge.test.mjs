@@ -1,3 +1,4 @@
+import {createNativeCircusWagonShelves} from '../web/native-circus-wagon-shelves.js';
 import {createNativeWildWestPump} from '../web/native-wild-west-pump.js';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -47,4 +48,25 @@ test('actual Wild West Pump candidates inherit false on-ledge eligibility throug
  const rows=f.world.allocateNativePetConstruction(16);targets.forEach((a,i)=>f.heap.writePointer(rows,4*i,a));f.world.global66a820={field110:rows,field114:4,flag109:0};
  const prior=f.world.invokeNativeOnLedgeVirtual;let queries=0;f.world.invokeNativeOnLedgeVirtual=(a,t,slot,...args)=>{if(slot===0x1e4){queries++;return plain.invoke(a,t,slot,...args);}if(slot===0x4a0){args[0].field0=0;return 0;}return prior(a,t,slot,...args);};
  f.run();assert.equal(queries,4);assert.equal(f.s.field4bac,null);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+
+test('actual Circus Wagon candidate inherits false eligibility in State48 tail and retires temporary owners',()=>{
+ const f=fixture(),module={container:'Area/Circus.env',sha256:'3e38b03c3bc5c99e71a8027bbc93da3d1759b0eeafd5387427b52cfdcd632768'};
+ Object.assign(f.world,{getNativeCircusWagonStackBytes:(_a,n)=>new Uint8Array(n),global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1})});
+ const target=createNativeCircusWagonShelves(f.world).construct(f.world.allocateNativePetConstruction(0x3cac),module);
+ target.execution.field3ac4=5;
+ const rows=f.world.allocateNativePetConstruction(4);f.heap.writePointer(rows,0,target);
+ f.world.global66a820={field110:rows,field114:1,flag109:0};
+ const plain=createNativePetStateOnLedge({...f.world,invokeNativeOnLedgeVirtual:undefined}),prior=f.world.invokeNativeOnLedgeVirtual;
+ let queries=0;
+ f.world.invokeNativeOnLedgeVirtual=(a,t,slot,...args)=>{
+  if(slot===0x1e4){assert.equal(a,target);assert.equal(t,target.execution.field0);queries++;return plain.invoke(a,t,slot,...args);}
+  if(slot===0x4a0){args[0].field0=0;return 0;}
+  return prior(a,t,slot,...args);
+ };
+ const before=f.heap.diagnostics();
+ f.run();
+ assert.equal(queries,1);assert.equal(f.s.field4bac,null);
+ assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);
 });

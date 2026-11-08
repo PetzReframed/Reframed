@@ -1,3 +1,5 @@
+// Intentional policy update: open suspended/interrupted contexts can schedule
+// real sound graphs. Historical optimization/state-read behavior below remains unchanged.
 // Reference copy of web/browser-audio-platform.js before the tenth speed pass (one-call page sound
 // graph). browser-audio-graph-fast.test.mjs compares the current module with it.
 import {resumeSoundContext} from '../web/audio.js';
@@ -22,7 +24,7 @@ export function createBrowserAudioPlatform(heap,context){
  const own=handle=>{const r=objects.get(handle);if(!r||r.refs===0)fail('live owned audio interface');return r;};
  const put=(out,value)=>{if(!out||!('value'in out))fail('mutable native output cell');out.value=value;};
  const format=x=>{const d=data(x),tag=d.getUint16(0,true),channels=d.getUint16(2,true),rate=d.getUint32(4,true),align=d.getUint16(12,true),bits=d.getUint16(14,true);if(tag!==1||![1,2].includes(channels)||![8,16].includes(bits)||align!==channels*(bits/8)||rate<8000||rate>192000)fail('PCM8/16 mono/stereo with valid sample rate and block alignment');return {channels,rate,align,bits};};
- function ready(){if(context.state==='closed')fail('open AudioContext');if(context.state!=='running'&&typeof context.startRendering!=='function')fail('running AudioContext; call resume() from user activation');}
+ function ready(){if(context.state==='closed')fail('open AudioContext');if(!['running','suspended','interrupted'].includes(context.state)&&typeof context.startRendering!=='function')fail('known open AudioContext state');}
  function current(r){if(!r.playing||r.primary)return r.position;const frames=(context.currentTime-r.started)*r.frequency+r.position;return r.loop?frames%r.frames:Math.min(frames,r.frames);}
  function gains(r){if(!r.nodes)return;const volume=r.volume===-10000?0:10**(r.volume/2000),left=r.pan>0?10**(-r.pan/2000):1,right=r.pan<0?10**(r.pan/2000):1;r.nodes.left.gain.value=volume*left;r.nodes.right.gain.value=volume*right;}
  function signal(r){for(const event of r.notifications??[])services.setEvent(event);}

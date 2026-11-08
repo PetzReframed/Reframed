@@ -37,6 +37,17 @@ class NativeSpriteHoleEvidenceTests(unittest.TestCase):
     def text(self, address):
         return self.read(address, 48).split(b"\0")[0]
 
+    def test_carpet_overlap_uses_inherited_hole_type_rectangle_and_set_used(self):
+        self.assertEqual([self.dword(0x5B0040 + slot) for slot in (0x20, 0x28, 0x274, 0x278)],
+                         [0x4CFDB0, 0x420C10, 0x4A88F0, 0x594140])
+        self.assertEqual(self.read(0x4CFDB0, 3), b"\xb0\x01\xc3")
+        self.assertEqual(self.read(0x594140, 3), b"\xc2\x04\x00")
+        # Carpet4987f0 tests IsToy before overlap and invokes SetUsed on matches.
+        self.assertEqual(sha256(self.read(0x4987F0, 0x156)).hexdigest(),
+                         "267749606e6fd639721b8e72bcc2fdf0132ebb4bf28a53563bcc20973a6a6e9f")
+        self.assertEqual(self.read(0x498895, 3), b"\xff\x52\x20")
+        self.assertEqual(self.read(0x49890B, 6), b"\xff\x90\x74\x02\x00\x00")
+
     def test_bodies_are_unchanged(self):
         for (start, end), digest in BODIES.items():
             self.assertEqual(sha256(self.read(start, end - start)).hexdigest(), digest, hex(start))

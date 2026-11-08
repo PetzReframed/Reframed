@@ -1,3 +1,4 @@
+import {isNativeEditorSurfaceTable} from './native-editor-area-construction.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeLedgeDestruction} from './native-ledge-destruction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -30,7 +31,8 @@ export function createNativeDownloadAreaDestruction(world){
    if(!nil(map)){
     const captured=map.field0;
     if(world.destroyNativeDownloadAreaSurfaceMap!==undefined)call('destroyNativeDownloadAreaSurfaceMap',map,captured,1);
-    else if(captured===NATIVE_AREA_SURFACE_MAP_TABLE)createNativeAreaSurfaceMap(world).destroy(map,1);
+    // Editor surface +0 (1000c010) calls SurfaceMap::~SurfaceMap4eb1f0, then PetzDelete when flags&1.
+    else if(captured===NATIVE_AREA_SURFACE_MAP_TABLE||isNativeEditorSurfaceTable(captured))createNativeAreaSurfaceMap(world).destroy(map,1);
     else call('invokeNativeDownloadAreaOwnedDestructor',map,captured,0,1);
     area.fieldc28=null;
    }

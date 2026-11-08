@@ -8,6 +8,7 @@ import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {randomSample} from './goal-selection.js';
 
 // State29 StateLeanOnLedge (descriptor5bdfec, execute4fdaa0..4fdcdb), entered
@@ -30,7 +31,7 @@ export function createNativePetStateLeanOnLedge(world){
    if(slot===0x8c4)return createNativePetStateLedgeJump(world).invoke(actor,table,slot,...args);
    if([0xe8,0xf8,0x328,0x38c,0x394].includes(slot))return createNativePetPickupAttachment(world).invoke(actor,table,slot,...args);
   }
-  if(slot===0x274&&toy(table))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if(slot===0x274&&(toy(table)||isNativeEnchantedBoxTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   return call('invokeUnknownNativeLeanOnLedgeVirtual',actor,table,slot,...args);
  }
  const child=(actor,slot,...args)=>invoke(actor,actor.execution.field0,slot,...args);

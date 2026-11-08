@@ -52,3 +52,30 @@ test('state dispatch routes descriptor 5bdfec to State29',()=>{
  const dispatch=createNativePetStateDispatch({getNativeActionRegistry:()=>({field0:Object.assign([],{29:descriptor})}),invokeNativeLeanOnLedgeVirtual:(a,t,slot,...args)=>{events.push(slot);if(slot===0x4a0)return 1;}});
  dispatch.dispatch(actor,{field4:29},1,0);assert.deepEqual(events,[0x3ac,0x8c4,0x4a0]);assert.equal(actor.execution.flag4b6c,0);
 });
+
+// Actual State29 dispatch and canonical allocated Boxes; no hook for target+274.
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeActorStorage} from '../web/native-actor-storage.js';
+import {createNativeEnchantedBoxConstruction} from '../web/native-enchanted-box-construction.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as boxInventory} from '../web/native-enchanted-box-resource-inventory.js';
+function realBoxLedge(name){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution,calls=[];
+ const world={...heap.hostServices,getNativeEnchantedBoxConstructionStackBytes:(_a,n)=>new Uint8Array(n)};
+ const module=boxInventory.find(x=>x.container===`Toyz/${name}.toy`),box=createNativeEnchantedBoxConstruction(world).construct(world.allocateNativePetConstruction(name==='Haunted Box'?0x3cec:0x3cfc),module);
+ s.field0={address:0x5b7e28};s.field4b1c=box;s.field4b64={flag5bbb2:0};s.field3080={field150:0};actor.stackReset.activeStack=world.allocateNativePetConstruction(0x120);
+ // One remaining frame: cue2 fires without entering the separate completed-script branch.
+ heap.bytes(actor.stackReset.activeStack)[0x90]=1;
+ Object.assign(world,{getNativeActionRegistry:()=>({field0:Object.assign([],{29:{field0:{address:0x5bdfec}}})}),getPetFrameUpdateTick:()=>1,getFrameUpdateDrawRect:()=>({left:0,top:0,right:10,bottom:10}),saveStackPlaybackReference(){},stepStackCommands(){s.field3068=4;return{kind:'frame',continuation:0x484a86};},updateFrameUpdateFrame(){},getFrameUpdateAlignment:()=>0,moveStackPlaybackRect(){},getFrameUpdateHoldPoint:()=>({x:0,y:0}),constrainFrameUpdateRect(){},contactFrameUpdate(){},publishFrameUpdateRect(){},queueFrameUpdateAlignment(){},invokeNativePickupAttachmentVirtual(a,t,slot,...args){assert.equal(a,actor);assert.ok([0xe8,0x38c,0x394].includes(slot));calls.push([slot,...args]);return slot===0xe8?3:slot===0x38c?1:undefined;}});
+ return{heap,world,actor,box,calls,api:createNativePetStateLeanOnLedge(world),dispatch:createNativePetStateDispatch(world)};
+}
+for(const name of ['Enchanted Box','Haunted Box'])test(`State29 real cue2 dispatch reaches ${name} SetUsed without replacing the target route`,()=>{
+ const f=realBoxLedge(name),bytes=f.heap.bytes(f.box).slice();f.dispatch.dispatch(f.actor,{field4:29},0,0);
+ assert.deepEqual(f.calls.map(x=>x[0]),[0xe8,0x38c,0xe8,0x394]);assert.deepEqual(f.calls.at(-1).slice(1),[f.box,3,0,-1,0,1,0]);assert.deepEqual(f.heap.bytes(f.box),bytes);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+test('State29 Box allowance is captured canonical root and slot274 only; hooks retain precedence',()=>{
+ const f=realBoxLedge('Enchanted Box'),root=f.box.execution.field0,host=f.box.execution.field3430.field0;
+ for(const table of [{...root},host,{address:0x123456}])assert.throws(()=>f.api.invoke(f.box,table,0x274,f.actor),/invokeUnknownNativeLeanOnLedgeVirtual/);
+ assert.throws(()=>f.api.invoke(f.box,root,0x240),/invokeUnknownNativeLeanOnLedgeVirtual/);
+ f.box.execution.field0={...root};assert.equal(f.api.invoke(f.box,root,0x274,f.actor),undefined);
+ let observed;f.world.invokeNativeLeanOnLedgeVirtual=(...args)=>{observed=args;return 71;};assert.equal(f.api.invoke(f.box,root,0x274,f.actor),71);assert.deepEqual(observed,[f.box,root,0x274,f.actor]);
+});

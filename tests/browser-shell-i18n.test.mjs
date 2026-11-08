@@ -12,9 +12,9 @@ function page(){
 
  const elements=[],saved=new Map([['user.setting','keep']]);
 
- const view={localStorage:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)},addEventListener(){},console,navigator:{}};
+ const view={localStorage:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)},addEventListener(){},innerWidth:1200,innerHeight:900,MutationObserver:class{observe(){}disconnect(){}},console,navigator:{}};
 
- const doc={defaultView:view,addEventListener(){},hasFocus:()=>true,createElement(tag){const e={tag,ownerDocument:doc,style:{},dataset:{},children:[],events:{},attributes:{},setAttribute(k,v){this.attributes[k]=v;},append(...rows){this.children.push(...rows);},replaceChildren(...rows){this.children=rows;},addEventListener(k,fn){this.events[k]=fn;},focus(){},select(){}};Object.defineProperty(e,'innerHTML',{set(){throw Error('Translated markup must never use innerHTML');}});elements.push(e);return e;}};
+ const doc={defaultView:view,addEventListener(){},hasFocus:()=>true,createElement(tag){const e={tag,ownerDocument:doc,style:{},dataset:{},children:[],events:{},attributes:{},querySelectorAll(){return[];},querySelector(){return this.children.find(e=>e.tag==='button'&&!e.disabled)??null;},remove(){},setAttribute(k,v){this.attributes[k]=v;},appendChild(row){this.children.push(row);row.parentElement=this;return row;},append(...rows){for(const row of rows)this.appendChild(row);},replaceChildren(...rows){this.children=rows;},addEventListener(k,fn){this.events[k]=fn;},focus(){},select(){}};Object.defineProperty(e,'innerHTML',{set(){throw Error('Translated markup must never use innerHTML');}});elements.push(e);return e;}};
 
  view.document=doc;doc.body=doc.createElement('body');return {root:doc.body,elements,saved};
 
@@ -24,9 +24,9 @@ test('English mounted shell preserves labels and original availability keys',()=
 
  const f=page(),session=mountNativeApplicationPage(f.root,{uiConfiguration:{hidden:['toolbar.back_up'],disabled:['toolbar.start']}});
 
- const buttons=f.elements.filter(e=>e.tag==='button');assert.deepEqual(buttons.map(e=>e.textContent),['Run','Save pets','Close game','Back up','Restore','Copy error report','Download report (.log)','Send report']);
+ const buttons=f.elements.filter(e=>e.tag==='button');assert.deepEqual(buttons.map(e=>e.textContent),['Run','Save pets','Close game','Copy error report','Download report (.log)','Send report','Interact','Lift / right-click','File']);
 
- const run=buttons[0],backup=buttons[3];assert.equal(run.dataset.uiControl,'toolbar.start');assert.equal(run.disabled,true);assert.equal(backup.dataset.uiControl,'toolbar.back_up');assert.equal(backup.hidden,true);assert.equal(session.snapshot().phase,'idle');assert.deepEqual([...f.saved],[['user.setting','keep']]);
+ const run=buttons[0];assert.equal(run.dataset.uiControl,'toolbar.start');assert.equal(run.disabled,true);buttons.at(-1).events.click();assert.equal(f.elements.some(e=>e.dataset.uiControl==='menu.file.back_up'),false);const restore=f.elements.find(e=>e.dataset.uiControl==='menu.file.restore');assert.equal(restore.textContent,'Restore...');assert.equal(restore.dataset.uiCommand,'61401');assert.equal(session.snapshot().phase,'idle');assert.deepEqual([...f.saved],[['user.setting','keep']]);
 
 });
 
@@ -38,9 +38,9 @@ test('injected text affects presentation only, preserving commands, policy keys,
 
  const session=mountNativeApplicationPage(f.root,{i18n,helpMenu:help,uiConfiguration:{disabled:['toolbar.start'],hidden:['toolbar.restore']}});
 
- const run=f.elements.find(e=>e.dataset.uiControl==='toolbar.start'),restore=f.elements.find(e=>e.dataset.uiControl==='toolbar.restore');
+ f.elements.find(e=>e.dataset.uiControl==='menu.file').events.click();const run=f.elements.find(e=>e.dataset.uiControl==='toolbar.start');
 
- assert.equal(run.textContent,'<b>Begin</b>');assert.equal(run.children.length,0);assert.equal(run.disabled,true);assert.equal(restore.textContent,'Another label');assert.equal(restore.hidden,true);
+ assert.equal(run.textContent,'<b>Begin</b>');assert.equal(run.children.length,0);assert.equal(run.disabled,true);assert.equal(f.elements.some(e=>e.dataset.uiControl==='menu.file.restore'),false);assert.equal(f.elements.find(e=>e.dataset.uiControl==='menu.file.back_up').dataset.uiCommand,'61400');
 
  await session.start();assert.equal(session.snapshot().phase,'idle');
 

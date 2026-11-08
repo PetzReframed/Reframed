@@ -3,12 +3,12 @@ import {createBrowserNativePopupLook,customRowSize,gotoRowSize,placeCustomMenu,p
 // Values come from WinMenu in Petz 5.exe (pinned by tests/test_browser_native_popup_look.py)
 // and the Windows Classic metrics at 96 DPI (SM_CYMENU 19, SM_CXMENUCHECK 13).
 globalThis.ImageData??=class{constructor(data,width,height){Object.assign(this,{data,width,height});}};
-function dom(){
+function dom(scale=1){
  class Element{constructor(tag){this.tag=tag;this.tagName=tag.toUpperCase();this.children=[];this.style={};this.dataset={};this.events={};this.attributes={};}
   setAttribute(n,v){this.attributes[n]=v;}appendChild(x){this.children.push(x);x.parent=this;return x;}remove(){if(this.parent)this.parent.children=this.parent.children.filter(c=>c!==this);this.parent=null;}
   addEventListener(n,f){(this.events[n]??=[]).push(f);}fire(n){for(const f of this.events[n]??[])f({});}contains(x){return x===this||this.children.some(c=>c.contains(x));}
   get textContent(){return this.text??this.children.map(c=>c.textContent).join('');}set textContent(v){this.text=v;}
-  getBoundingClientRect(){return{width:6*(this.text??'').length};}getContext(){const c=this;return{putImageData(image){c.image=image;}};}}
+  get offsetWidth(){return 6*(this.text??'').length;}getBoundingClientRect(){return{width:this.offsetWidth*scale};}getContext(){const c=this;return{putImageData(image){c.image=image;}};}}
  const doc={createElement:t=>new Element(t)},container=new Element('div');container.clientWidth=1024;container.clientHeight=768;return{doc,container};
 }
 const bitmap=(width,height,rgb=[0,0,0])=>({width,height,data:Uint8ClampedArray.from({length:width*height*4},(_,i)=>i%4===3?255:rgb[i%4])});
@@ -75,4 +75,19 @@ test('Pick A Pet rows: species icon AND, sex box, top-aligned disabled text and 
  assert.deepEqual([...part(bulldog,'menuIcon').image.data.slice(0,8)],[0,0,0,255,0x0a,0x24,0x6a,255],'SRCAND over COLOR_HIGHLIGHT');
  assert.deepEqual([panel.style.left,panel.style.top],['500px','300px']);
  panel.fire('pointerleave');assert.deepEqual(panel.children.map(r=>r.style.height),['19px','19px']);assert.equal(part(bulldog,'menuPicture').style.display,'none');
+});
+
+test('popup labels retain logical widths inside a scaled native workspace',()=>{
+ const widths=[];for(const scale of [1,.365234375,.5]){const {doc,container}=dom(scale),look=createBrowserNativePopupLook({doc,readBitmap:()=>null}),panel=look.panel('track',container,0,0);container.appendChild(panel);panel.appendChild(look.row({id:11000,text:'Adoption Center',type:0x100,state:0}));look.layout(panel);widths.push(panel.style.width);}
+ assert.equal(widths[0],widths[1]);assert.equal(widths[0],widths[2]);
+});
+
+test('plain native checked rows expose and draw MFS_CHECKED without changing unchecked or bitmap rows',()=>{const{doc,container}=dom(),look=createBrowserNativePopupLook({doc,readBitmap:()=>bitmap(13,13,[0,0,0])}),panel=look.panel('custom',container,0,0);container.appendChild(panel);for(const source of[{id:1,text:'Current',state:8,type:0},{id:2,text:'Other',state:0,type:0},{id:3,text:'Unavailable',state:11,type:0},{id:3000,text:'Pet',state:8,type:0,uncheckedBitmap:'species'}])panel.appendChild(look.row(source));look.layout(panel);const[checked,plain,disabled,pet]=panel.children,mark=r=>r.children.find(e=>e.dataset.menuCheck);assert.equal(checked.attributes.role,'menuitemcheckbox');assert.equal(checked.attributes['aria-checked'],'true');assert.equal(mark(checked).attributes['aria-hidden'],'true');assert.equal(mark(checked).children.length,14);assert.equal(mark(checked).style.left,'5px');assert.equal(plain.attributes.role,'menuitem');assert.equal(mark(plain),undefined);assert.equal(disabled.disabled,true);assert.equal(disabled.attributes['aria-checked'],'true');assert.equal(disabled.style.color,C.shadow);checked.fire('pointerenter');assert.equal(checked.style.color,C.highlightText);assert.equal(mark(checked).children[0].style.background,'currentColor');assert.equal(pet.attributes.role,'menuitem');assert.equal(mark(pet),undefined);});
+
+test('touch menu eligibility excludes authored pet, area and paint rows and follows menu rebuilding',()=>{
+ const {doc,container}=dom(),look=createBrowserNativePopupLook({doc}),panel=look.panel('track',container,0,0);container.appendChild(panel);
+ panel.appendChild(look.row({id:1,text:'Track',type:0,state:8}));panel.appendChild(look.separator());look.layout(panel);assert.equal(panel.dataset.nativePlainMenu,'true');
+ for(const source of[{id:3000,text:'Pet',type:0,state:0},{id:11000,text:'Area',type:0x100,state:0},{id:1,text:'Paint',type:0,state:0,paintColor:1}]){
+  const row=look.row(source);panel.appendChild(row);look.layout(panel);assert.equal(panel.dataset.nativePlainMenu,'false');row.remove();look.layout(panel);assert.equal(panel.dataset.nativePlainMenu,'true');
+ }
 });

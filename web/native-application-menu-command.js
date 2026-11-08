@@ -12,6 +12,7 @@ import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeImportAnyPetz,NATIVE_IMPORT_PETZ_4_COMMAND} from './native-import-any-petz.js';
 import {createNativeImportSkin} from './native-import-skin.js';
 import {createNativeShellLaunchCommands} from './native-shell-launch-commands.js';
+import {createNativePetzProfile} from './native-petz-profile.js';
 //4046b0 entry, Exit arms 4049ae..4049d8 (0x4e23 and Go To 0x2b0d), the Go To
 //row range 0x2b5c..13999 (WinMenu::SetAreaByMenuText 409900) and the fixed
 //Go To rows that queue a named scene through 4ceb10. Options > General Options
@@ -33,7 +34,7 @@ export function createNativeApplicationMenuCommand(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native application commands require ${name}.`);const value=world[name](...args);if(value?.then)throw Error(`Native application commands require synchronous ${name}.`);return value;};
  const use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a);
  function* body(command){
-  if(command>27999&&command<29000)throw Error(`Native application command ${command} (DoPetProfileDialog) is not recovered.`);
+  if(command>27999&&command<29000){yield* createNativePetzProfile(world).runTask(command-28000);return 1;} //4046cd..4046ff: DoPetProfileDialog 415650, roster index (not a pet ID).
   if(command>0x2b5b&&command<14000){yield* resolveNativeTaskResultTask(use('setNativeAreaByMenuText409900',(menu,id)=>createNativeOberonPickArea(world).select(menu,id),world.global658868,command));return 1;}
   if(command>99&&command<0x72){ //404733..40477a: Paint Can, captured root +2f0.
    const actor=call('getShlGlobals').field510,table=actor.execution.field0;

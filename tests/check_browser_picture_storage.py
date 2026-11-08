@@ -20,6 +20,7 @@ def main():
     def route(request):
         path=request.request.url.removeprefix(ORIGIN).split('?',1)[0]
         if path=='/':request.fulfill(content_type='text/html',body='<body><button id="before">Before</button></body>')
+        elif path=='/content/ui-en.json':request.fulfill(content_type='application/json',body=(ROOT/'web/content/ui-en.json').read_bytes())
         elif re.fullmatch(r'/[a-z0-9-]+\.js',path) and (ROOT/'web'/path[1:]).is_file():request.fulfill(content_type='text/javascript',body=(ROOT/'web'/path[1:]).read_bytes())
         else:request.fulfill(status=404,body='No resource')
     with sync_playwright() as p:

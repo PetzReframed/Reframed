@@ -72,8 +72,21 @@ function embossed(image){
  return{width:w,height:h,data:out};
 }
 
+// Plain command menus can grow independently of authored icon and pet rows.
+const touchMenuDocuments=new WeakSet();
+function installTouchMenuStyle(doc){
+ if(touchMenuDocuments.has(doc)||!doc.defaultView?.CSSStyleSheet)return;
+ const sheet=new doc.defaultView.CSSStyleSheet();sheet.replaceSync(`@media(max-width:1055px){
+ [data-native-plain-menu="true"]{width:max-content!important;box-sizing:border-box!important;touch-action:pan-y pinch-zoom}
+ [data-native-plain-menu="true"]>button{width:100%!important;min-width:max-content;height:44px!important;font:16px Tahoma,"Microsoft Sans Serif",sans-serif!important;line-height:22px!important;padding:11px 22px 11px 22px!important;white-space:pre!important}
+ [data-native-plain-menu="true"] [data-menu-check]{top:calc(50% - 3.5px)!important}
+ [data-native-plain-menu="true"] [data-menu-arrow]{left:auto!important;right:7px!important;top:calc(50% - 3.5px)!important}
+ }`);doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];touchMenuDocuments.add(doc);
+}
+
 // selected(element, index, mouse), when given, follows every highlight change (Windows sends WM_MENUSELECT then).
 export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=()=>null,selected:onSelected=null}){
+ installTouchMenuStyle(doc);
  const panels=new WeakMap(),images=new Map(),sources=new WeakMap(),separators=new WeakSet();
  const image=handle=>{if(handle===null||handle===0||handle===undefined||!readBitmap)return null;if(!images.has(handle))images.set(handle,readBitmap(handle));return images.get(handle);};
  const css=(element,style)=>{Object.assign(element.style,style);return element;};
@@ -105,7 +118,7 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=
  function measure(element,state){
   const pending=state.rows.filter(r=>r.textWidth===undefined&&r.kind!=='separator');if(!pending.length)return;
   const probe=css(doc.createElement('span'),{position:'absolute',left:'0',top:'0',visibility:'hidden',whiteSpace:'pre'});element.appendChild(probe);
-  for(const r of pending){probe.style.font=r.kind==='text'?CLASSIC_MENU_FONTS.menu:CLASSIC_MENU_FONTS.gui;probe.textContent=r.text;r.textWidth=Math.ceil(probe.getBoundingClientRect().width);}
+  for(const r of pending){probe.style.font=r.kind==='text'?CLASSIC_MENU_FONTS.menu:CLASSIC_MENU_FONTS.gui;probe.textContent=r.text;r.textWidth=probe.offsetWidth;}
   probe.remove();
  }
  function size(state,r,index){
@@ -126,6 +139,7 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=
     const r={el,kind:kindOf(bound.source),source:bound.source,text:bound.text,parts:{}};
     el.addEventListener('pointerenter',()=>{if(!state.hold)select(element,state.rows.indexOf(r),true);});el.addEventListener('focus',()=>{if(state.keyboard)select(element,state.rows.indexOf(r));});return r;});
   }
+  element.dataset.nativePlainMenu=String(state.rows.some(r=>r.kind==='text')&&state.rows.every(r=>r.kind==='text'||r.kind==='separator'));
   measure(element,state);
   const sizes=state.rows.map((r,i)=>size(state,r,i)),width=Math.max(0,...sizes.map(s=>s.width));state.width=width;
   element.style.width=`${width}px`;
@@ -181,6 +195,13 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,runawayBitmap=
    r.el.style.background=selected?C.highlight:C.menu;
    labelAt(r,M.textIndent,((H-M.textHeight)/2)|0,selected,disabled,CLASSIC_MENU_FONTS.menu);
    if(selected&&disabled)r.el.style.color=C.shadow;
+   // Plain native string rows reserve this check cell already. Bitmap/pet rows
+   // have their own authored icon treatment and do not pass through here.
+   if(source.state&8){
+    r.el.setAttribute('role','menuitemcheckbox');r.el.setAttribute('aria-checked','true');
+    const check=part(r,'check',()=>{const c=css(doc.createElement('span'),{position:'absolute',left:'5px',width:'7px',height:'7px',pointerEvents:'none'});c.dataset.menuCheck='true';c.setAttribute('aria-hidden','true');for(const [x,y]of[[0,3],[0,4],[1,4],[1,5],[2,5],[2,6],[3,4],[3,5],[4,3],[4,4],[5,2],[5,3],[6,1],[6,2]])c.appendChild(css(doc.createElement('span'),{position:'absolute',left:`${x}px`,top:`${y}px`,width:'1px',height:'1px',background:'currentColor'}));return c;});
+    check.style.top=`${((H-7)/2)|0}px`;
+   }
   }
   if(source.children){
    // Windows draws the submenu arrow (DFCS_MENUARROW) in the row's right check-mark cell.

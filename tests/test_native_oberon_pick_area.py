@@ -49,6 +49,11 @@ class GotoEvidence(unittest.TestCase):
   self.assertIn(bytes.fromhex('c1e810f6c401'),b)              # MF_OWNERDRAW in the flags word
   self.assertIn(bytes.fromhex('663dffff'),b)                  # closing notification
   self.assertIn(bytes.fromhex('889854050000'),b)              # Shell +554
+ def test_application_profile_command_range(self):
+  # Application-owned WM_COMMAND: 28000 <= id < 29000 passes id-28000
+  # (a roster index) to DoPetProfileDialog 415650 and returns handled (AL=1).
+  # The profile dialog's own Family Tree command range has a different owner.
+  self.assertEqual(self.data(0x4046cd,0x35),bytes.fromhex('81fe606d0000577c2c81fe487100007d2481c6a092ffff56e8660f010083c404b0015f5e8b4c245864890d0000000083c464c20c00'))
  def test_command_arms(self):
   self.assertEqual(self.data(0x404702,0x1c),bytes.fromhex('81fe5c2b00007c2981feaf3600007f218b0d6888650056e8e2510000'))
   index=self.data(0x404e14,15);table=self.data(0x404df0,0x24)

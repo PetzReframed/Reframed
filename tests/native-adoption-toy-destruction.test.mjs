@@ -16,3 +16,23 @@ test('film failure reaches Alpo once and does not retry the already deleted LnZ'
 
 test('ball module publishes root before capturing virtual base while EXE edible captures it first',()=>{for(const kind of['star','yarn','milk','bone']){const f=fixture(kind),s=f.actor.execution,table=s.field0,events=[],root={get:()=>f.heap.readPointer(f.actor,0),set:v=>f.heap.writePointer(f.actor,0,v)},vb={get:()=>f.heap.readPointer(f.actor,0x130),set:v=>f.heap.writePointer(f.actor,0x130,v)};Object.defineProperty(s,'field0',{configurable:true,get:()=>root.get(),set:value=>{events.push('root');root.set(value);}});Object.defineProperty(s,'field130',{configurable:true,get:()=>{events.push('vb');return vb.get();},set:value=>vb.set(value)});f.world.destroyNativeFamilyToyAlpo=()=>{};f.api.invoke(f.actor,table,0,0);assert.deepEqual(events.slice(0,2),kind==='star'||kind==='yarn'?['root','vb']:['vb','root']);}});
 test('Auto-Rolling Ball deletes through Edible and releases its own reference head at +3d10',()=>{for(const flags of[0,1]){const f=fixture('autoroll'),s=f.actor.execution,ref=constructNativeSpriteReference({});ref.fieldc=f.actor;createNativeReferenceLink(f.world).link(ref,s.field3d10);s.field3c60=createNativeTextureBitmap(f.world).construct(f.world.allocateNativePetConstruction(0x150),null);s.field3c9c=createNativeLnzConstruction(f.world).construct(createNativeLnzStorage(f.heap,f.world.allocateNativePetConstruction(0x1e274)),null);const table=s.field0;s.field0={};assert.equal(f.api.invoke(f.actor,table,0,flags),f.actor);assert.equal(ref.fieldc,null);assert.equal(f.heap.diagnostics().heapAllocations,flags?0:1);assert.equal(f.heap.stackDiagnostics().frames,0);}});
+
+
+test('deleting dug Dirt clears the live Pet +4ac0 reference without freeing its owner',async()=>{
+ const {createNativeHeapRecordViews}=await import('../web/native-actor-storage.js');
+ const {NATIVE_PET_CONSTRUCTION_VTABLES}=await import('../web/native-pet-construction.js');
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>12345,getShlGlobals:()=>({flag2d:1}),global66a094:null,global66a810:{field4c:null,field50:0}};
+ const dirt=createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),'dirt');
+ const pet=world.allocateNativePetConstruction(0x4bfc),views=createNativeHeapRecordViews(heap,pet);
+ for(const offset of [0x4ac0,0x4ac4,0x4ac8,0x4acc])views.pointers.add(offset);
+ const reference=views.record(0x4ac0,16);reference.field0=NATIVE_PET_CONSTRUCTION_VTABLES.reference4ac0;reference.field4=reference;reference.field8=reference;reference.fieldc=null;
+ world.resolveReferenceLinkHead=(target,offset)=>target.execution["field"+offset.toString(16)];
+ const links=createNativeReferenceLink(world);links.assign(reference,dirt);
+ assert.equal(reference.fieldc,dirt);assert.equal(dirt.execution.field3ca8.field4,reference);
+ createNativeActorDeletion(world).invoke(dirt,dirt.execution.field0,0,1);
+ assert.equal(reference.fieldc,null);assert.equal(reference.field4,reference);assert.equal(reference.field8,reference);
+ assert.equal(reference.field0,NATIVE_PET_CONSTRUCTION_VTABLES.reference4ac0);
+ assert.equal(heap.bytes(pet).length,0x4bfc);assert.throws(()=>heap.bytes(dirt),/freed/);
+ assert.equal(heap.diagnostics().heapAllocations,1);assert.equal(heap.stackDiagnostics().frames,0);
+ links.assign(reference,null);world.freeNativePetConstruction(pet);assert.equal(heap.diagnostics().heapAllocations,0);
+});

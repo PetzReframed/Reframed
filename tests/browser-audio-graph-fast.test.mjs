@@ -81,6 +81,7 @@ function runCase(seed,name,script=null){
   end:()=>{const node=script||rand()<.75?page.sources.at(-1):pick(page.sources);if(node?.onended)node.onended.call(node,{type:'ended'});},
   refuse:()=>{page.refuseNextStart(Object.assign(Error('start refused'),{name:'InvalidStateError'}));return invoke(buffer,0x30,0,0,rand()<.5?1:0);},
   suspend:()=>{page.state='suspended';try{return invoke(buffer,0x30,0,0,0);}finally{page.state='running';}},
+  interrupt:()=>{page.state='interrupted';try{return invoke(buffer,0x30,0,0,0);}finally{page.state='running';}},
   refill:fill,
   destination:()=>{if(destinations.length)platform.setDestination(buffer,pick(destinations));},
  };
@@ -115,7 +116,7 @@ test('seeded buffer operations make identical page operations and state in every
   for(const entry of reference.log)seen.add(entry[1]);
  }
  // The cases reach every operation, failures, notifications and graph step.
- for(const required of ['play','stop','volume','pan','frequency','seek','end','refuse failed','suspend failed','refill','refill failed','destination','signaled','playing','connect','disconnect','start','start refused','stop','onended','gain','playbackRate','buffer','loop'])
+ for(const required of ['play','stop','volume','pan','frequency','seek','end','refuse failed','suspend','interrupt','refill','refill failed','destination','signaled','playing','connect','disconnect','start','start refused','stop','onended','gain','playbackRate','buffer','loop'])
   assert.ok(seen.has(required),`cases reach ${required}`);
  // Without page helpers the worker builds the graph with the former calls,
  // less the proxy invariant reads of the context.

@@ -46,3 +46,21 @@ class NativeGoalTargetClassQueriesTests(unittest.TestCase):
   col=struct.unpack('<I',pe.get_data(0x61c0-4,4))[0]-base;td=struct.unpack('<I',pe.get_data(col+12,4))[0]-base;self.assertEqual(pe.get_data(td+8,18),b'.?AVSprite_Cabn@@\0')
   for slot in (0x1e4,0x240):
    code=pe.get_data(struct.unpack('<I',pe.get_data(0x61c0+slot,4))[0]-base,6);self.assertEqual(code[:2],bytes.fromhex('ff25'));self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]].ordinal],0x4b2670)
+
+ def test_circus_wagon_shelves_inherits_inactive_query(self):
+  # State48 asks the canonical WagonShelves +1e4: imported AlpoSprite::GetActive,
+  # not a module-specific field reader. Resolve the exact thunk and ordinal.
+  root=Path(os.environ['PETZ_GAME_DIR']);path=root/'Resource/Area/Circus.env';raw=path.read_bytes()
+  self.assertEqual(hashlib.sha256(raw).hexdigest(),'3e38b03c3bc5c99e71a8027bbc93da3d1759b0eeafd5387427b52cfdcd632768')
+  pe=pefile.PE(data=raw);base=pe.OPTIONAL_HEADER.ImageBase
+  self.assertEqual(struct.unpack('<I',pe.get_data(0x664c,4))[0],base+0x7670)
+  self.assertEqual(struct.unpack('<I',pe.get_data(0x7670+12,4))[0],base+0x9608)
+  typename=b'.?AVSprite_WagonShelves@@\0';self.assertEqual(pe.get_data(0x9608+8,len(typename)),typename)
+  self.assertEqual(pe.get_data(0x6650+0x1e4,4),bytes.fromhex('ce500010'))
+  self.assertEqual(pe.get_data(0x50ce,6),bytes.fromhex('ff255c610010'))
+  imports={i.address:i for d in pe.DIRECTORY_ENTRY_IMPORT for i in d.imports}
+  imported=imports[base+0x615c];self.assertEqual(imported.ordinal,4105)
+  exe_path=root/'Petz 5.exe';self.assertEqual(hashlib.sha256(exe_path.read_bytes()).hexdigest(),'908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab')
+  exe=pefile.PE(str(exe_path));exports={e.ordinal:e for e in exe.DIRECTORY_ENTRY_EXPORT.symbols};target=exports[imported.ordinal]
+  self.assertEqual(target.name,b'?GetActive@AlpoSprite@@UBE_NXZ');self.assertEqual(target.address,0xb2670)
+  self.assertEqual(exe.get_data(target.address,3),bytes.fromhex('32c0c3'))

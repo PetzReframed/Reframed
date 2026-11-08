@@ -37,7 +37,9 @@ export function createBrowserAudioPlatform(heap,context){
  // state is read once per call, through the sound output and background-mute
  // context wrappers. A page AudioContext changes state only between tasks; a
  // worker reads the page's mirrored state word once instead of twice.
- function ready(){const state=context.state;if(state==='closed')fail('open AudioContext');if(state!=='running'&&typeof context.startRendering!=='function')fail('running AudioContext; call resume() from user activation');}
+ // Open suspended/interrupted graphs retain their real frozen audio clock.
+ // Source scheduling and cancellation remain valid; startup activation is gated by the page.
+ function ready(){const state=context.state;if(state==='closed')fail('open AudioContext');if(!['running','suspended','interrupted'].includes(state)&&typeof context.startRendering!=='function')fail('known open AudioContext state');}
  function current(r){if(!r.playing||r.primary)return r.position;const frames=(context.currentTime-r.started)*r.frequency+r.position;return r.loop?frames%r.frames:Math.min(frames,r.frames);}
  const startGraph=context[BROWSER_SOUND_GRAPH]??((...args)=>startBrowserSoundGraph(context,...args)),disconnectNodes=context[BROWSER_SOUND_DISCONNECT]??disconnectBrowserSoundNodes;
  function levels(r){const volume=r.volume===-10000?0:10**(r.volume/2000),left=r.pan>0?10**(-r.pan/2000):1,right=r.pan<0?10**(r.pan/2000):1;return [volume*left,volume*right];}

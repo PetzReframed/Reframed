@@ -45,3 +45,21 @@ test('default saved TBox and Nest Bed parent dispatch applies original containme
 test('nested Host dispatch reloads the table after initialization and rejects an unimplemented replacement',()=>{const f=fixture([row()]),table={},replacement={},child={execution:{field0:table,field3430:{field0:table}}};f.world.loadNativeHostToyDownload=()=>child;f.world.castNativeHostToyDownload=a=>a;f.world.ensureNativeHostLoadedAlpoId=()=>{};f.world.invokeNativeHostLoadToyVirtual=(_a,_t,slot)=>{if(slot===0x2d8)child.execution.field3430.field0=replacement;};f.world.invokeNativeHostLoadNestedVirtual=(h,t,slot)=>{assert.equal(h,child.execution.field3430);assert.equal(t,replacement);assert.equal(slot,0xc);throw Object.assign(Error('replacement child'),{nativeCode:31});};assert.throws(()=>f.api.load(f.host),{nativeCode:31});assert.equal(f.heap.stackDiagnostics().frames,0);});
 
 test('saved transient toy ID collision uses actual native unique-ID scan rather than retaining duplicate IDs',()=>{const f=fixture([row('Cheese',301)]),child={execution:{field0:{},field3430:{}}},other={execution:{field3694:301,flag1c8:0}};f.world.loadNativeHostToyDownload=()=>child;f.world.castNativeHostToyDownload=a=>a;f.world.getAlpoInitializationRegistry=()=>({actors:[other],count:1,minimumId:100});f.world.getReservedAlpoInitializationIds=()=>({entries:[],count:0});f.world.isAlpoRegistryActorUnavailable=()=>false;f.world.invokeNativeHostLoadToyVirtual=()=>{};f.world.loadNativeHostNestedObjects=()=>{};f.world.invokeNativeHostLoadParentVirtual=()=>{};f.api.load(f.host);assert.equal(child.execution.field3694,302);assert.equal(f.heap.diagnostics().heapAllocations,0);assert.equal(f.heap.stackDiagnostics().frames,0);});
+
+
+test('Hole reconstruction wraps signed DWORD sums before truncating negative odd midpoints',()=>{
+ const cases=[
+  {rect:[-5,-7,2,4],point:[-1,-1]},
+  {rect:[-9,-11,-4,-6],point:[-6,-8]},
+  {rect:[2147483645,-2147483648,2147483647,-2147483646],point:[-2,1]},
+  {rect:[-2147483648,2147483646,-2147483647,2147483647],point:[0,-1]},
+ ];
+ for(const {rect,point}of cases){
+  const saved=row('Hole'),d=new DataView(saved.buffer);
+  rect.forEach((value,i)=>d.setInt32(0x210+i*4,value,true));
+  const f=fixture([saved]),area={},before=f.heap.diagnostics();let count=0;
+  f.world.castNativeHostLoadArea=()=>area;
+  f.world.makeNativeHostSavedHole=(a,p)=>{count++;assert.equal(a,area);assert.deepEqual([p.field0,p.field4],point);};
+  f.api.load(f.host);assert.equal(count,1);assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});

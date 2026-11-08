@@ -28,13 +28,13 @@ for(const code of Object.keys(BROWSER_PC_KEYS))if(/^(Key|Digit)/.test(code))layo
 export function createBrowserApplicationClientInput({container,messagePlatform,inputPlatform,sendMessage}){
  const doc=container?.ownerDocument,fail=n=>{throw Error(`Browser application client input requires ${n}.`);};
  if(!doc?.addEventListener||!messagePlatform?.hostServices?.postMessageA||!inputPlatform?.observePointer||typeof sendMessage!=='function')fail('DOM container, message/input owners and synchronous window procedure');
- const windows=new Map(),keys=new Set(),listeners=[];let capture=null,pointerId=null,pointerButtons=0,disposed=false,active=false,suspended=false,altAlone=false;
+ const windows=new Map(),keys=new Set(),listeners=[];let capture=null,pointerId=null,pointerButtons=0,disposed=false,active=false,suspended=false,altAlone=false,touch=null,suppressMouse=false,lastTap=null;
  const live=()=>{if(disposed)fail('live input owner');};
  const send=(hwnd,message,wParam,lParam)=>{if(suspended){post(hwnd,message,wParam,lParam);return 0;}const r=sendMessage(hwnd,message,wParam,lParam);if(r?.then)fail('synchronous capture notification');return r;};
  const editable=e=>e?.closest?.('input,textarea,select,button,[contenteditable=true]');
  const hit=target=>{for(const [hwnd,w]of windows)if(w.client===target||w.client.contains(target))return hwnd;return null;};
  const post=(hwnd,id,wp,lp)=>{if(!messagePlatform.hostServices.postMessageA(hwnd,id,wp,lp))fail('live message HWND');};
- function bindWindow(hwnd,{client,classStyle}){live();if(windows.has(hwnd)||!messagePlatform.ownsWindow(hwnd)||!client?.addEventListener||!Number.isInteger(classStyle))fail('distinct live HWND and client');client.tabIndex=0;const onWheel=e=>wheel(hwnd,e);client.addEventListener('wheel',onWheel,{passive:false});windows.set(hwnd,{client,classStyle,onWheel});}
+ function bindWindow(hwnd,{client,classStyle}){live();if(windows.has(hwnd)||!messagePlatform.ownsWindow(hwnd)||!client?.addEventListener||!Number.isInteger(classStyle))fail('distinct live HWND and client');client.tabIndex=0;const previousTouchAction=client.style?.touchAction;if(client.style)client.style.touchAction='pinch-zoom';const onWheel=e=>wheel(hwnd,e);client.addEventListener('wheel',onWheel,{passive:false});windows.set(hwnd,{client,classStyle,onWheel,previousTouchAction});}
  // Port addition: WM_MOUSEWHEEL for the wheel over the client, which the page
  // then does not scroll. wParam: signed delta high word (WHEEL_DELTA 120 a
  // notch, positive away from the user), key state low word; lParam: screen
@@ -51,7 +51,7 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  }
  function setCapture(hwnd){live();if(!windows.has(hwnd))fail('owned capture HWND');return changeCapture(hwnd);}
  function releaseCapture(){live();changeCapture(null);return true;}
- function unbindWindow(hwnd){live();if(capture===hwnd)changeCapture(null);const w=windows.get(hwnd);w?.client.removeEventListener('wheel',w.onWheel);return windows.delete(hwnd);}
+ function unbindWindow(hwnd){live();if(capture===hwnd)changeCapture(null);const w=windows.get(hwnd);if(touch?.hwnd===hwnd)cancelTouch();if(w?.client.style)w.client.style.touchAction=w.previousTouchAction??'';w?.client.removeEventListener('wheel',w.onWheel);return windows.delete(hwnd);}
  const mask=e=>(e.buttons&1?1:0)|(e.buttons&2?2:0)|(e.shiftKey?4:0)|(e.ctrlKey?8:0)|(e.buttons&4?16:0)|(e.buttons&8?32:0)|(e.buttons&16?64:0);
  function mouse(e){live();inputPlatform.observePointer(e);pointerButtons=e.buttons;
   if(e.type!=='mousemove')inputPlatform.observeButton(e.button,e.type==='mousedown');
@@ -90,18 +90,32 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  function cancelPointerInput(){if(!inputPlatform.cancelApplicationPointers)return;inputPlatform.cancelApplicationPointers();for(const hwnd of windows.keys())post(hwnd,0x1f,0,0);}
  function activate(next){if(active===next)return;active=next;for(const hwnd of windows.keys())send(hwnd,0x1c,next?1:0,0);}
  function listen(owner,name,fn){owner.addEventListener(name,fn);listeners.push([owner,name,fn]);}
- listen(doc,'pointerdown',e=>{if(e.pointerType==='mouse'){pointerId=e.pointerId;pointerButtons=e.buttons;}});
- listen(doc,'pointerup',e=>{if(e.pointerId===pointerId)pointerButtons=e.buttons;});
- listen(doc,'pointercancel',e=>{if(e.pointerId===pointerId){cancelPointerInput();pointerButtons=0;changeCapture(null);pointerId=null;}});
- listen(doc,'lostpointercapture',e=>{if(pointerButtons&&e.pointerId===pointerId&&windows.get(capture)?.client===e.target){cancelPointerInput();changeCapture(null);}});
- for(const name of ['mousedown','mouseup','mousemove'])listen(doc,name,mouse);
+ // Touch owns one continuous native mouse gesture. The selected button stays
+ // fixed until release; secondary contacts never retarget a held pet or toy.
+ function touchMouse(e,type,buttons){const t=touch;if(!t)return;t.point={clientX:e.clientX,clientY:e.clientY};mouse({type,target:windows.get(t.hwnd)?.client??e.target,clientX:e.clientX,clientY:e.clientY,buttons,button:t.button,detail:t.detail,shiftKey:false,ctrlKey:false,preventDefault:()=>e.preventDefault()});}
+ function cancelTouch(){lastTap=null;if(!touch)return;const t=touch;touch=null;inputPlatform.observeButton(t.button,false);cancelPointerInput();pointerButtons=0;const client=windows.get(t.hwnd)?.client;if(client?.hasPointerCapture?.(t.id))client.releasePointerCapture(t.id);changeCapture(null);pointerId=null;}
+ listen(doc,'pointerdown',e=>{
+  if(e.pointerType==='mouse'){suppressMouse=false;pointerId=e.pointerId;pointerButtons=e.buttons;return;}
+  if(e.pointerType!=='touch'||touch||e.isPrimary===false||editable(e.target))return;
+  const hwnd=hit(e.target);if(hwnd===null)return;
+  const button=container.getAttribute?.('data-touch-mode')==='lift'?2:0;
+  const r=windows.get(hwnd).client.getBoundingClientRect(),sx=r.width?windows.get(hwnd).client.clientWidth/r.width:1,sy=r.height?windows.get(hwnd).client.clientHeight/r.height:1,x=(e.clientX-r.left)*sx,y=(e.clientY-r.top)*sy;
+  const double=lastTap&&lastTap.hwnd===hwnd&&lastTap.button===button&&e.timeStamp-lastTap.time>=0&&e.timeStamp-lastTap.time<=500&&Math.abs(x-lastTap.x)<=4&&Math.abs(y-lastTap.y)<=4;
+  touch={id:e.pointerId,hwnd,button,detail:double?2:1,start:{x,y},started:e.timeStamp,moved:false};lastTap=null;suppressMouse=true;pointerId=e.pointerId;pointerButtons=button===2?2:1;
+  windows.get(hwnd).client.setPointerCapture(e.pointerId);touchMouse(e,'mousedown',pointerButtons);
+ });
+ listen(doc,'pointermove',e=>{if(!touch){if(e.pointerType==='mouse')suppressMouse=false;return;}if(e.pointerId===touch.id){const r=windows.get(touch.hwnd).client.getBoundingClientRect(),w=windows.get(touch.hwnd).client;touch.moved||=Math.abs((e.clientX-r.left)*w.clientWidth/r.width-touch.start.x)>4||Math.abs((e.clientY-r.top)*w.clientHeight/r.height-touch.start.y)>4;touchMouse(e,'mousemove',touch.button===2?2:1);}else if(touch.point)inputPlatform.observePointer(touch.point);});
+ listen(doc,'pointerup',e=>{if(touch&&e.pointerId===touch.id){touchMouse(e,'mouseup',0);const t=touch;if(!t.moved&&t.detail===1&&e.timeStamp-t.started>=0&&e.timeStamp-t.started<=500)lastTap={hwnd:t.hwnd,button:t.button,...t.start,time:e.timeStamp};touch=null;pointerButtons=0;const client=windows.get(t.hwnd)?.client;if(client?.hasPointerCapture?.(t.id))client.releasePointerCapture(t.id);pointerId=null;return;}if(e.pointerId===pointerId)pointerButtons=e.buttons;});
+ listen(doc,'pointercancel',e=>{if(touch&&e.pointerId===touch.id){cancelTouch();return;}if(e.pointerId===pointerId){cancelPointerInput();pointerButtons=0;changeCapture(null);pointerId=null;}});
+ listen(doc,'lostpointercapture',e=>{if(touch&&e.pointerId===touch.id){cancelTouch();return;}if(pointerButtons&&e.pointerId===pointerId&&windows.get(capture)?.client===e.target){cancelPointerInput();changeCapture(null);}});
+ for(const name of ['mousedown','mouseup','mousemove'])listen(doc,name,e=>{if(suppressMouse||touch){if(hit(e.target)!==null&&!editable(e.target))e.preventDefault();return;}mouse(e);});
  for(const name of ['keydown','keyup'])listen(doc,name,keyboard);
  listen(doc,'contextmenu',e=>{if(capture!==null||hit(e.target)!==null)e.preventDefault();});
  listen(doc,'focusin',e=>{if(container.contains?.(e.target))activate(true);});
  listen(doc,'focusout',e=>{if(e.relatedTarget&&!container.contains?.(e.relatedTarget))activate(false);});
  listen(doc.defaultView,'focus',()=>{if(container.contains?.(doc.activeElement))activate(true);});
- listen(doc.defaultView,'blur',()=>{activate(false);cancelPointerInput();keys.clear();altAlone=false;pointerButtons=0;changeCapture(null);pointerId=null;});
+ listen(doc.defaultView,'blur',()=>{cancelTouch();activate(false);cancelPointerInput();keys.clear();altAlone=false;pointerButtons=0;changeCapture(null);pointerId=null;});
  function suspend(){live();if(suspended)fail('exclusive asynchronous input suspension');suspended=true;let released=false;return()=>{if(released)return;released=true;suspended=false;};}
- function dispose(){if(disposed)return;changeCapture(null);for(const [owner,name,fn]of listeners)owner.removeEventListener(name,fn);for(const w of windows.values())w.client.removeEventListener('wheel',w.onWheel);windows.clear();keys.clear();disposed=true;}
+ function dispose(){if(disposed)return;cancelTouch();changeCapture(null);for(const [owner,name,fn]of listeners)owner.removeEventListener(name,fn);for(const w of windows.values()){w.client.removeEventListener('wheel',w.onWheel);if(w.client.style)w.client.style.touchAction=w.previousTouchAction??'';}windows.clear();keys.clear();disposed=true;}
  return{bindWindow,unbindWindow,suspend,dispose,hostServices:{setCapture,releaseCapture,getCapture:()=>{live();return capture;}},diagnostics:()=>({windows:windows.size,captured:capture!==null,active,disposed})};
 }

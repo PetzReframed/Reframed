@@ -4,6 +4,34 @@ import {installClassicDialogStyle,classicDialogFrame,classicDialogFont,classicLa
 import {browserCaptionDrag,moveBrowserNativeWindow} from './browser-caption-drag.js';
 import {browserWheelDelta,trackbarWheelLines} from './browser-trackbar-wheel.js';
 
+// Convert displayed CSS pixels back to the original control/client coordinates.
+// Captured releases may be outside the control and must retain negative values.
+export function browserNativeDialogPoint(node,event,edge=0){
+ const box=node.getBoundingClientRect(),sx=box.width&&node.offsetWidth?node.offsetWidth/box.width:1,sy=box.height&&node.offsetHeight?node.offsetHeight/box.height:1;
+ const x=Math.trunc((event.clientX-box.left)*sx)-edge,y=Math.trunc((event.clientY-box.top)*sy)-edge;
+ return{x,y,lp:((y&0xffff)<<16)|(x&0xffff)};
+}
+
+// A trackbar release belongs to its press, even when the browser cancels a
+// touch gesture. Teardown removes the document listener before another dialog opens.
+export function browserTrackbarPointerRelease(input,doc,release){
+ let id=null;const view=doc.defaultView;
+ const clear=()=>{id=null;doc.removeEventListener('pointerup',up,true);doc.removeEventListener('pointercancel',cancel,true);view?.removeEventListener('blur',clear);};
+ const up=e=>{if(e.pointerId!==id)return;clear();e.nativeTrackbarRelease=true;release(e);};
+ const cancel=e=>{if(e.pointerId===id)clear();};
+ const down=e=>{if(id!==null||e.button!==0||e.isPrimary===false)return;id=e.pointerId;doc.addEventListener('pointerup',up,true);doc.addEventListener('pointercancel',cancel,true);view?.addEventListener('blur',clear);};
+ input.addEventListener('pointerdown',down);
+ return()=>{clear();input.removeEventListener('pointerdown',down);};
+}
+// Subclassed Editor lists have a native right-press action, while ordinary DOM
+// lists keep their usual touch selection and scrolling. The popup owns release.
+export function browserDialogTouchRight(node,{mode,allowed,press}){
+ let suppressed=false;
+ const down=e=>{if(e.isPrimary===false)return;if(e.pointerType==='mouse'){suppressed=false;return;}if(e.pointerType!=='touch')return;suppressed=false;if(mode()!=='lift'||!allowed())return;suppressed=true;e.preventDefault();press(e);};
+ node.addEventListener('pointerdown',down);
+ return{get suppressed(){return suppressed;},dispose(){node.removeEventListener('pointerdown',down);}};
+}
+
 // Browser dialog owner: original resources, DOM controls and native procedures.
 // Modal EndDialog resolves its continuation; modeless DestroyWindow retires a
 // synchronous handle. Modal descendants preserve their parent's disabled state.
@@ -111,7 +139,7 @@ export function createBrowserIntroDialogPlatform(memory,{container,resourceServi
  function finish(w,result,error){
   if(w.ending)return false;if(w.modal&&stack.at(-1)!==w)fail('top modal completion');if(w.paintDepth&&error){for(const [raw,p]of paints)if(p.w===w){surface.hostServices.releaseDC(w.hwnd,p.dc);paints.delete(raw);w.paintDepth--;}}if(w.paintDepth)fail('paint completion before EndDialog');w.ending=true;
   try{call(w,2);for(const child of [...dialogs.values()].filter(d=>d.host===w))finish(child,0);if(w.modal)call(w,130);}catch(e){error??=e;} //a WS_CHILD dialog (the Open window's hook) is destroyed after its host's WM_DESTROY
-  for(const c of w.children){if(c.canvas)surface.unbindWindow(c.hwnd);windowPlatform.unbindWindow(c.hwnd);messagePlatform.destroyWindow(c.hwnd);controls.delete(c.hwnd);}
+  for(const c of w.children){c.disposePointer?.();c.touchRight?.dispose();if(c.canvas)surface.unbindWindow(c.hwnd);windowPlatform.unbindWindow(c.hwnd);messagePlatform.destroyWindow(c.hwnd);controls.delete(c.hwnd);}
   w.children.length=0;if(!w.modal){try{call(w,130);}catch(e){error??=e;}}
   try{w.extension?.finish?.(result,error,{commandId:w.activeCommand??null});}catch(e){error??=e;}
   w.menu?.dispose();if(w.menuHandle)resourceServices.destroyMenu(w.menuHandle);
@@ -153,9 +181,10 @@ export function createBrowserIntroDialogPlatform(memory,{container,resourceServi
    if(kind===132){c.scroll=0;node.setAttribute('role','scrollbar');node.setAttribute('aria-orientation',item.style&1?'vertical':'horizontal');node.setAttribute('aria-valuenow','0');} //position set through SetScrollInfo; no browser scrolling input
    if(kind===133){if((item.style&3)!==3||item.style&0x100)fail('unsorted CBS_DROPDOWNLIST');c.combo=true;node.addEventListener('change',()=>{if(c.enabled)void command(w,(1<<16)|c.id,c);});}
    if(kind===131){if(item.style&2)fail('unsorted original ListBox');c.items=[];if(item.style&0x20){if(!(item.style&0x40)||item.style&0x808)fail('single-selection owner-draw variable ListBox with strings');setupOwnerList(c);}node.setAttribute('role','listbox');if(item.style&0x200000)node.style.overflowY='scroll';if(item.style&0x808){node.setAttribute('aria-multiselectable','true');node.addEventListener('scroll',()=>{const h=u.line,top=Math.round(node.scrollTop/h)*h;if(top!==node.scrollTop)node.scrollTop=top;});} /*a multiple-selection list scrolls by whole rows, as a ListBox does*/
-    const own=()=>c.wndproc===CONTROL_DEFAULTS.get(131)||c.wndproc===WINDOW_DEFAULT,at=event=>{const box=node.getBoundingClientRect(),edge=sunken?2:0,x=Math.trunc(event.clientX-box.left)-edge,y=Math.trunc(event.clientY-box.top)-edge;return{x,y,lp:((y&0xffff)<<16)|(x&0xffff)};},keys=(event,button)=>button|(event.shiftKey?4:0)|(event.ctrlKey?8:0);
-    node.addEventListener('contextmenu',event=>event.preventDefault());node.addEventListener('mousedown',event=>{c.double=false;if(!c.enabled||!interactive(w)||w.busy||(event.button!==0&&event.button!==2))return;const p=at(event),k=keys(event,event.button===0?1:2);c.double=doubleClick(c,event.button,k,event.timeStamp,p.x,p.y)&&event.button===0;if(own())return;event.preventDefault();try{subclassed(c,event.button===2?0x204:c.double?0x203:0x201,k,p.lp);}catch(error){finish(w,0,error);}});
-    node.addEventListener('mouseup',event=>{if(own()||!c.enabled||!interactive(w)||w.busy||event.button!==0)return;try{subclassed(c,0x202,keys(event,0),at(event).lp);}catch(error){finish(w,0,error);}});} //ListBox: LB_ADDSTRING rows; a click selects a row and, with LBS_NOTIFY, sends LBN_SELCHANGE; the second press of a double-click sends LBN_DBLCLK instead (LBS_NOTIFY) and selects nothing; with an installed GWL_WNDPROC (the Editor's sound list, 10017170) a left press is WM_LBUTTONDOWN, or WM_LBUTTONDBLCLK for the second of a double-click, and its release over the list WM_LBUTTONUP (no capture: the subclass keeps the press from the ListBox); a right press is WM_RBUTTONDOWN only (its popup takes the release); all in client coordinates
+    const own=()=>c.wndproc===CONTROL_DEFAULTS.get(131)||c.wndproc===WINDOW_DEFAULT,at=event=>browserNativeDialogPoint(node,event,sunken?2:0),keys=(event,button)=>button|(event.shiftKey?4:0)|(event.ctrlKey?8:0);
+    c.touchRight=browserDialogTouchRight(node,{mode:()=>container.getAttribute('data-touch-mode'),allowed:()=>!own()&&c.enabled&&interactive(w)&&!w.busy,press:event=>{c.double=false;try{subclassed(c,0x204,2,at(event).lp);}catch(error){finish(w,0,error);}}});
+    node.addEventListener('contextmenu',event=>event.preventDefault());node.addEventListener('mousedown',event=>{if(c.touchRight.suppressed){event.preventDefault();return;}c.double=false;if(!c.enabled||!interactive(w)||w.busy||(event.button!==0&&event.button!==2))return;const p=at(event),k=keys(event,event.button===0?1:2);c.double=doubleClick(c,event.button,k,event.timeStamp,p.x,p.y)&&event.button===0;if(own())return;event.preventDefault();try{subclassed(c,event.button===2?0x204:c.double?0x203:0x201,k,p.lp);}catch(error){finish(w,0,error);}});
+    node.addEventListener('mouseup',event=>{if(c.touchRight.suppressed){event.preventDefault();return;}if(own()||!c.enabled||!interactive(w)||w.busy||event.button!==0)return;try{subclassed(c,0x202,keys(event,0),at(event).lp);}catch(error){finish(w,0,error);}});} //ListBox: LB_ADDSTRING rows; a click selects a row and, with LBS_NOTIFY, sends LBN_SELCHANGE; the second press of a double-click sends LBN_DBLCLK instead (LBS_NOTIFY) and selects nothing; with an installed GWL_WNDPROC (the Editor's sound list, 10017170) a left press is WM_LBUTTONDOWN, or WM_LBUTTONDBLCLK for the second of a double-click, and its release over the list WM_LBUTTONUP (no capture: the subclass keeps the press from the ListBox); a right press is WM_RBUTTONDOWN only (its popup takes the release); all in client coordinates
    if(multiline){node.readOnly=Boolean(item.style&0x800);if(item.style&0x200000)node.style.overflowY='scroll';} //ES_MULTILINE Edit (ES_READONLY, WS_VSCROLL)
    if(kind===128&&!group){const box=(item.style&15)===3,radio=(item.style&15)===9;if(box||radio){c.checked=0;c.radio=radio;node.setAttribute('role',radio?'radio':'checkbox');node.setAttribute('aria-checked','false');} /*BS_AUTOCHECKBOX toggles and BS_AUTORADIOBUTTON checks itself and clears its group before BN_CLICKED*/node.addEventListener('click',()=>{if(!c.enabled)return;if(box)setCheck(c,c.checked?0:1);if(radio)checkRadio(c);void command(w,c.id,c);});if((item.style&15)===1)w.defaultId=item.id;}if(kind===129){c.wndproc=EDIT_DEFAULT;c.userData=0;if(multiline&&item.style&0x1000)node.dataset.nativeWantReturn='true';node.addEventListener('input',()=>{c.text=node.value;changed(c);});node.addEventListener('beforeinput',event=>{if(event.inputType!=='insertText'||(c.wndproc===EDIT_DEFAULT||c.wndproc===WINDOW_DEFAULT)||typeof event.data!=='string')return;event.preventDefault();try{for(const ch of event.data)subclassed(c,0x102,ch.charCodeAt(0)&255,0);}catch(error){finish(w,0,error);}});}}
    close?.addEventListener('click',()=>{if(!interactive(w)||w.busy)return;let handled;try{handled=call(w,16);}catch(error){finish(w,0,error);return;}if(!handled&&dialogs.has(w.hwnd)&&!w.ending){const cancel=lookup(w.hwnd,2);if(!cancel||cancel.enabled)void command(w,2,cancel);}}); //DefDlgProc: an unhandled WM_CLOSE sends WM_COMMAND IDCANCEL unless Cancel is disabled
@@ -214,16 +243,16 @@ function setupTrackbar(w,c){const input=doc.createElement('input');input.type='r
   // The slider dialog's own WM_LBUTTONUP (10015730 destroys itself on it): a release on its client or on a Static
   // without SS_NOTIFY (transparent to the mouse). Other dialogs receive no mouse messages here.
   if(!w.releaseHandled){w.releaseHandled=true;w.client.addEventListener('pointerup',event=>{if(event.nativeTrackbarRelease)return;const t=event.target,s=w.children.find(x=>x.node===t);if(t!==w.client&&t!==w.canvas&&!(s&&s.item.className?.ordinal===130&&!(s.item.style&0x100)))return;if(w.ending||!dialogs.has(w.hwnd))return;
-   const box=w.client.getBoundingClientRect(),x=Math.trunc(event.clientX-box.left),y=Math.trunc(event.clientY-box.top);try{call(w,0x202,0,((y&0xffff)<<16)|(x&0xffff));}catch(error){if(dialogs.has(w.hwnd))finish(w,0,error);}});}
+   const {lp}=browserNativeDialogPoint(w.client,event);try{call(w,0x202,0,lp);}catch(error){if(dialogs.has(w.hwnd))finish(w,0,error);}});}
   input.addEventListener('input',()=>{c.trackbar.pos=Number(input.value)|0;scroll(5);});input.addEventListener('change',()=>scroll(8));
   // Port addition (browser-trackbar-wheel.js): the wheel over the trackbar sends it WM_MOUSEWHEEL (wParam: the delta high
   // word, MK_SHIFT/MK_CONTROL low word; lParam: the screen point) through its GWL_WNDPROC; the page does not scroll.
   c.trackbar.scroll=scroll;c.node.addEventListener('wheel',event=>{event.preventDefault();if(!c.enabled||!interactive(w)||w.busy||w.ending||!dialogs.has(w.hwnd))return;const delta=browserWheelDelta(event);if(delta===0)return;
-   const r=new Uint8Array(16);getWindowRect(c.hwnd,r);const d=new DataView(r.buffer),box=c.node.getBoundingClientRect(),x=d.getInt32(0,true)+Math.trunc(event.clientX-box.left),y=d.getInt32(4,true)+Math.trunc(event.clientY-box.top),wp=((delta&0xffff)<<16)|(event.shiftKey?4:0)|(event.ctrlKey?8:0),lp=((y&0xffff)<<16)|(x&0xffff);
+   const r=new Uint8Array(16);getWindowRect(c.hwnd,r);const d=new DataView(r.buffer),point=browserNativeDialogPoint(c.node,event),x=d.getInt32(0,true)+point.x,y=d.getInt32(4,true)+point.y,wp=((delta&0xffff)<<16)|(event.shiftKey?4:0)|(event.ctrlKey?8:0),lp=((y&0xffff)<<16)|(x&0xffff);
    try{if(c.wndproc===CONTROL_DEFAULTS.get(TRACKBAR)||c.wndproc===WINDOW_DEFAULT)trackbarMessage(c,0x20a,wp,lp);else subclassed(c,0x20a,wp,lp);}catch(error){finish(w,0,error);}},{passive:false});
   // A press captures the mouse for the trackbar (as Windows' trackbar does), so its release goes to the trackbar wherever it is.
-  input.addEventListener('pointerdown',()=>{const up=event=>{doc.removeEventListener('pointerup',up,true);event.nativeTrackbarRelease=true;if(c.wndproc===CONTROL_DEFAULTS.get(TRACKBAR)||c.wndproc===WINDOW_DEFAULT||w.ending||!dialogs.has(w.hwnd))return;
-   const box=c.node.getBoundingClientRect(),x=Math.trunc(event.clientX-box.left),y=Math.trunc(event.clientY-box.top);try{subclassed(c,0x202,0,((y&0xffff)<<16)|(x&0xffff));}catch(error){finish(w,0,error);}};doc.addEventListener('pointerup',up,true);});}
+  c.disposePointer=browserTrackbarPointerRelease(input,doc,event=>{if(c.wndproc===CONTROL_DEFAULTS.get(TRACKBAR)||c.wndproc===WINDOW_DEFAULT||w.ending||!dialogs.has(w.hwnd))return;
+   const {lp}=browserNativeDialogPoint(c.node,event);try{subclassed(c,0x202,0,lp);}catch(error){finish(w,0,error);}});}
  // Tick marks (none with TBS_NOTICKS), in COLOR_3DDKSHADOW, 1 pixel wide: 4 pixels long at the first and last positions and,
  // with TBS_AUTOTICKS, 3 pixels long every TBM_SETTICFREQ positions between them (a tick on the last position is not
  // repeated). They start 2 pixels beyond the thumb on its bottom (right) side, its top (left) side for TBS_TOP, or both
@@ -269,7 +298,7 @@ function setupTrackbar(w,c){const input=doc.createElement('input');input.type='r
   // A modal dialog it owns (DialogBox inside one of its commands, the Editor's Add / Remove Sounds) dispatches the posted
   // WM_COMMAND of a TrackPopupMenu owned by it (the sound list's popup, 10015390) to its procedure again, re-entering it.
   if(w.busy){if(!stack.some(m=>m.parent===w.hwnd))fail('an idle dialog for a menu command');const release=messagePlatform.holdModal?.()??null;void (async()=>{try{await w.procedureAsync(w.hwnd,0x111,wp,lp);}catch(error){if(dialogs.has(w.hwnd))finish(w,0,error);}finally{release?.();}})();return 0;} /*one native call, as command() holds it*/
-  w.busy=true;const release=messagePlatform.holdModal?.()??null;void (async()=>{try{await w.procedureAsync(w.hwnd,0x111,wp,lp);}catch(error){if(dialogs.has(w.hwnd))finish(w,0,error);}finally{w.activeCommand=previous;release?.();w.busy=false;}})();return 0;}
+  w.busy=true;const release=messagePlatform.holdModal?.()??null,previous=w.activeCommand;w.activeCommand=wp&65535;void (async()=>{try{await w.procedureAsync(w.hwnd,0x111,wp,lp);}catch(error){if(dialogs.has(w.hwnd))finish(w,0,error);}finally{w.activeCommand=previous;release?.();w.busy=false;}})();return 0;}
  // A message posted to a modal dialog is dispatched by its own DialogBox loop; the page's message pump stays
  // suspended while a native task holds the save boundary. WM_COMMAND (TrackPopupMenu's row, the Petz Profile's
  // Family Tree generations) runs as one of the dialog's commands once the poster has returned.

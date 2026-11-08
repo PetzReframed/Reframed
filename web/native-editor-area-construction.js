@@ -17,6 +17,7 @@ export const isNativeEditorIconsTable=value=>Boolean(value?.module&&modules.get(
 export const isNativeEditorIconsDrawingTable=value=>Boolean(value?.module&&modules.get(value.module)?.iconsDrawing===value);
 export const isNativeEditorAreaTable=value=>roots.has(value);
 export const isNativeEditorTimerTable=value=>Boolean(value?.module&&modules.get(value.module)?.timer===value);
+export const isNativeEditorSurfaceTable=value=>Boolean(value?.module&&modules.get(value.module)?.surface===value);
 export const isNativeEditorDrawPortTable=value=>Boolean(value?.module&&modules.get(value.module)?.drawPort===value);
 export const isNativeEditorDownloadTable=value=>downloads.has(value);
 export const isNativeEditorBannerTable=value=>banners.has(value);

@@ -12,6 +12,7 @@ import {createNativeActionTransitions} from './native-action-transitions.js';
 import {createNativeStackScheduling} from './native-stack-scheduling.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativePetEndFloorPlay} from './native-pet-end-floor-play.js';
 import {createNativePetState} from './native-pet-state.js';
 import {randomSample} from './goal-selection.js';
@@ -40,7 +41,7 @@ export function createNativePetStateToss(world){
    if(slot===0x84)return createNativeStackReset(actor,world).resetStack(...args);
    if(slot===0xbc)return createNativeStoredActions(actor,world).suppressNextAutoTransition();
   }
-  if(slot===0x274&&nativeFamilyRoomToyKind(table))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if(slot===0x274&&(nativeFamilyRoomToyKind(table)||isNativeEnchantedBoxTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   return call('invokeUnknownNativeTossStateVirtual',actor,table,slot,...args);
  }
  const child=(actor,slot,...args)=>invoke(actor,actor.execution.field0,slot,...args);

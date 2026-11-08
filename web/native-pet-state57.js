@@ -8,6 +8,7 @@ import {createNativePetStateGaze} from './native-pet-state-gaze.js';
 import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativePetState} from './native-pet-state.js';
 import {createNativePetEndFloorPlay} from './native-pet-end-floor-play.js';
@@ -26,7 +27,7 @@ export function createNativePetState57(world){
  const known=table=>isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address),low=value=>(Number(value)&255)!==0,nil=value=>value===null||value===0;
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeState57Virtual!==undefined)return call('invokeNativeState57Virtual',actor,table,slot,...args);
-  if(nativeFamilyRoomToyKind(table)&&slot===0x274)return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if((nativeFamilyRoomToyKind(table)||isNativeEnchantedBoxTable(table))&&slot===0x274)return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   if(known(table)){
    if(slot===0x8b8)return createNativePetActionMapping(world).invoke(actor,table,slot,...args);
    if(slot===0x4a0||slot===0x3a0)return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);

@@ -1,3 +1,4 @@
+import {dispatchNativeMusicBoxTrackMessage} from './native-music-box.js';
 import {NATIVE_ADOPTION_RANDOM_COMMAND,nativeAdoptionEligibleBreedCount} from './native-adoption-pet-menu.js';
 import {createNativeAreaInitialization} from './native-area-initialization.js';
 import {createNativeApplicationAreaMessages} from './native-application-area-messages.js';
@@ -25,6 +26,7 @@ export function createNativeApplicationCaseMessages(world){
   const stack=heap.registerStackStorage(bytes),v=createNativeHeapRecordViews(heap,stack);for(const at of[0,4,8,12])v.pointers.add(at);const reference=v.record(0,16),links=createNativeReferenceLink(world);let held=false;
   const virtual=(receiver,slot,...args)=>{if(world.dispatchNativeApplicationMessageVirtual===undefined){if([0x48,0x4c,0x60].includes(slot)){const converted=args.map(a=>a instanceof Uint8Array?createNativeHeapRecordViews(heap,heap.owner(a)).record(heap.bytes(a).byteOffset-heap.bytes(heap.owner(a)).byteOffset,4):a);return createNativeAreaInitialization(world).invoke(receiver,receiver.field0,slot,...converted);}if(slot===0x88)return createNativeApplicationAreaMessages(world).invoke(receiver,slot,...args);if(slot===0x2dc&&isNativeCaseTable(receiver.execution?.field0))return createNativeCasePetAdmission(world).admitTask(receiver,...args);}return call('dispatchNativeApplicationMessageVirtual',receiver,slot,...args);},shell=()=>call('getShlGlobals');
   function* body(){
+   if(dispatchNativeMusicBoxTrackMessage(world,message,wParam))return 1;
    if(message===36){
     call('nativeApplicationDiagnostic',4,0x649938);const s=shell(),rect=heap.bytes(stack,16,16);call('systemParametersInfoA',48,0,rect,0);const d=new DataView(rect.buffer,rect.byteOffset,16),sv=createNativeHeapRecordViews(heap,s),target=sv.record(0x29c,16);for(const at of[0,8,4,12])target[`field${at.toString(16)}`]=d.getInt32(at,true);
     const bytes=heap.bytes(lParam,0,40),m=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);if(m.getInt32(16,true)<0)m.setInt32(16,0,true);if(m.getInt32(20,true)<0)m.setInt32(20,0,true);

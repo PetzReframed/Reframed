@@ -1,3 +1,7 @@
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {createNativeBreedStartupValues} from '../web/native-breed-startup-values.js';
+import {createNativeSpriteBoundary} from '../web/native-sprite-boundary.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativePetLedgeActions} from '../web/native-pet-ledge-actions.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -12,3 +16,51 @@ test('utility placement captures relative point and uses selected ledge edge',()
 test('occupant growth preserves earlier actor references across dispatcher instances',()=>{const f=fixture();f.run(0x6ac);const second=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet');Object.assign(second,{kind:'pet',id:2,guidHex:'b'.repeat(32),field130:{field4:0}});const s=second.execution;s.field0=f.s.field0;s.field31fc=0;s.field3200=0;constructNativeSpriteReference(s.field4b10);const r=s.field495c;r.field0=NATIVE_LEDGE_REFERENCE_TABLE;r.field4=r;r.field8=r;r.fieldc=null;createNativePetLedgeActions(f.world).action(second,0x6ac,f.target,7);assert.equal(f.ledge.field20,2);assert.ok(f.heap.readPointer(f.ledge.field1c,12)===f.actor);assert.ok(f.heap.readPointer(f.heap.owner(f.ledge.field1c),28)===second);f.run(0x6ac);assert.equal(f.ledge.field20,2);});
 test('utility selector5 preserves x but consumes shifted CRT sample for vertical target',()=>{const f=fixture();let samples=0;f.world.nextRandom=()=>{samples++;return 196;};f.world.invokeNativeLedgeActionVirtual=(_a,_t,slot,...args)=>{if(slot===0x318){args[0].field0=10;args[0].field4=300;return args[0];}f.events.push([slot,...args]);};createNativePetLedgeActions(f.world).utilityPoint(f.actor,{fieldc:f.ledge},5);assert.deepEqual(f.events.at(-1).slice(2),[10,101]);assert.equal(samples,1);});
 test('occupant allocation failure retains ledge binding and capacity prefix, retiring temporary actor reference',()=>{const f=fixture(),error={};f.world.allocateNativePetConstruction=()=>null;f.world.getRawMemoryErrorState=()=>error;f.world.reportRawMemoryDiagnostic=(...args)=>f.events.push(['diagnostic',...args]);assert.throws(()=>f.run(0x6ac),e=>e.nativeCode===1);assert.equal(error.parameter,'16');assert.equal(f.ledge.field24,1);assert.equal(f.ledge.field20,0);assert.ok(f.s.field4968===f.ledge);assert.ok(f.head.field4===f.s.field4b10);assert.ok(f.head.field8===f.s.field4b10);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.events.length,1);});
+
+
+test('real +6ac occupant registration passes the allocated Pet root to boundary notifications',()=>{
+ const f=fixture(),api=createNativeSpriteBoundary(f.world);
+ const boundary=api.construct(f.world.allocateNativePetConstruction(48),{field0:100,field4:200,field8:300,fieldc:250},0,1);
+ f.target.execution.field3678=boundary;
+ f.run(0x6ac);
+ assert.equal(boundary.field20,1);
+ assert.equal(f.heap.readPointer(boundary.field1c,12),f.actor);
+ assert.equal(f.actor.field0,undefined); // Canonical actor root lives in shared execution storage.
+ const notifications=[];
+ f.world.invokeNativeBoundaryTargetVirtual=(target,table,slot,owner)=>{notifications.push({target,table,slot,owner});};
+ api.setRectangle(boundary,{field0:110,field4:210,field8:310,fieldc:260});
+ assert.equal(notifications.length,1);
+ assert.equal(notifications[0].target,f.actor);
+ assert.equal(notifications[0].table,f.s.field0);
+ assert.equal(notifications[0].slot,0x1e8);
+ assert.equal(notifications[0].owner,boundary);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+
+test('real registered Pet inherits FixLedgeMove no-op without a host callback',()=>{
+ const f=fixture(),api=createNativeSpriteBoundary(f.world);
+ const boundary=api.construct(f.world.allocateNativePetConstruction(48),{field0:100,field4:200,field8:300,fieldc:250},0,1);
+ f.target.execution.field3678=boundary;f.run(0x6ac);
+ const before=Uint8Array.from(f.heap.bytes(f.actor)),owners=f.heap.diagnostics();
+ api.setRectangle(boundary,{field0:110,field4:210,field8:310,fieldc:260});
+ assert.deepEqual(f.heap.bytes(f.actor),before);
+ assert.deepEqual(f.heap.diagnostics(),owners);
+ assert.equal(f.heap.readPointer(boundary.field1c,12),f.actor);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+ f.s.field0={address:0x123456};
+ assert.throws(()=>api.setRectangle(boundary,{field0:120,field4:210,field8:310,fieldc:260}),/Native sprite boundary/);
+});
+
+
+test('registered original breed boundary notification preserves bytes and rejects copied module table',{skip:!process.env.PETZ_GAME_DIR},async()=>{
+ const f=fixture(),binding=await createNativeBreedStartupValues({},readFileSync(join(process.env.PETZ_GAME_DIR,'Resource','Catz','Calico.cat')),f.world);
+ f.s.field0=binding.vtable;
+ const api=createNativeSpriteBoundary(f.world),boundary=api.construct(f.world.allocateNativePetConstruction(48),{field0:100,field4:200,field8:300,fieldc:250},0,1);
+ f.target.execution.field3678=boundary;f.run(0x6ac);
+ const before=Uint8Array.from(f.heap.bytes(f.actor));
+ api.setRectangle(boundary,{field0:110,field4:210,field8:310,fieldc:260});
+ assert.deepEqual(f.heap.bytes(f.actor),before);
+ f.s.field0={...binding.vtable};
+ assert.throws(()=>api.setRectangle(boundary,{field0:120,field4:210,field8:310,fieldc:260}),/Native sprite boundary/);
+});

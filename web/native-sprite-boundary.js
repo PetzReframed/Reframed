@@ -1,6 +1,7 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE,nativeReferenceRow} from './native-reference-link.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
 export const NATIVE_SPRITE_BOUNDARY_TABLE=Object.freeze({address:0x5b6ffc});
 const headTable=Object.freeze({address:0x5a76d0});
 // Boundary4c6b50/4c6c00, scalar deleting4c6be0 and Alpo.SetBoundary4a7cd0.
@@ -25,7 +26,12 @@ export function createNativeSpriteBoundary(world){
  function setRectangle(b,rect){const left=rect.field0;
   if(b.fieldc!==left||b.field10!==rect.field4||b.field14!==rect.field8||b.field18!==rect.fieldc){
    b.fieldc=left;b.field14=rect.field8;b.field10=rect.field4;b.field18=rect.fieldc;
-   for(let i=0;i<b.field20;i++){const raw=b.field1c,heap=nativeRuntimeMemoryFor(raw),target=heap.readPointer(raw,i*16+12);if(!nil(target)){const table=target.field0;call('invokeNativeBoundaryTargetVirtual',target,table,0x1e8,b);}}
+   for(let i=0;i<b.field20;i++){const raw=b.field1c,heap=nativeRuntimeMemoryFor(raw),target=heap.readPointer(raw,i*16+12);if(!nil(target)){
+    const table=target.execution?.field0??target.field0??nativeRuntimeMemoryFor(target)?.readPointer(target,0);
+    // Pet/Cat/Dog and all 32 shipped breeds inherit FixLedgeMove4ad580:
+    // RET4, with no receiver writes. Other classes still need explicit dispatch.
+    if(world.invokeNativeBoundaryTargetVirtual!==undefined||!(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))call('invokeNativeBoundaryTargetVirtual',target,table,0x1e8,b);
+   }}
   }
   const heap=nativeRuntimeMemoryFor(b),owner=heap.owner(b),offset=heap.bytes(b).byteOffset-heap.bytes(owner).byteOffset;return createNativeHeapRecordViews(heap,owner).record(offset+12,16);
  }

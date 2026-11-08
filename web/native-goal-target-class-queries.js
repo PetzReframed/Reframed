@@ -21,13 +21,14 @@ export function getNativeGoalTargetClassTable(module,kind){
 //MouseSprite (EXE 5b7124) has the false 4b2670 at both slots: a mouse from the hole is never a basket.
 //Module-built Sprite_Bask roots (Wicker Basket 24ac, Nest Bed 24fc) import EXE 4cfdb0 at +240 and 4b2670 at +1e4, as the EXE root 5abcd0.
 function kind(table){const prop=nativeKitchenPropKind(table);return identities.get(table)??(table?.address===0x5abcd0||nativeFamilyRoomToyKind(table)==='bask'?'basket':table?.address===0x5ba5c8?'case':table?.address===0x5b7124?'mouse':prop==='salondoor'||prop==='window'?'salondoor':prop==='sink'?'sink':isNativeKitchenCabinetTable(table)?'cabinet':null);}
-// Wild West's four Pump roots import EXE4b2670 at +1e4. Match only
+// Wild West's four Pump roots and Circus WagonShelves import EXE4b2670
+// (AlpoSprite::GetActive, returns false) at +1e4. Match only
 // registered identities and this verified slot; never infer from a live receiver.
-const westFalse=(table,slot)=>slot===0x1e4&&['westpump','westhandle','westtrough','westwater'].includes(nativeKitchenPropKind(table));
-export function supportsNativeGoalTargetClassQuery(table,slot){return westFalse(table,slot)||((slot===0x1e4||slot===0x240)&&kind(table)!==null);}
+const sceneFalse=(table,slot)=>slot===0x1e4&&['westpump','westhandle','westtrough','westwater','circuswagon'].includes(nativeKitchenPropKind(table));
+export function supportsNativeGoalTargetClassQuery(table,slot){return sceneFalse(table,slot)||((slot===0x1e4||slot===0x240)&&kind(table)!==null);}
 export function createNativeGoalTargetClassQueries(world){
  function invoke(actor,table,slot,...args){
-  if(westFalse(table,slot))return 0;
+  if(sceneFalse(table,slot))return 0;
   const type=kind(table);if(type&&(slot===0x1e4||slot===0x240)){
    if(slot===0x240)return type==='basket'?1:0;
    if(type==='salondoor')return nativeRuntimeMemoryFor(actor).bytes(actor,0x3c60,1)[0]; //Salon window +1e4 100016c0, Kitchen window 10001210: its open byte

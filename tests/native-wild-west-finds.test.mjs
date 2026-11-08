@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeActorStorage} from '../web/native-actor-storage.js';
 import {createNativeWildWestFinds,NATIVE_WILD_WEST_FINDS} from '../web/native-wild-west-finds.js';
+import {createNativeWildWestAreaConstruction,NATIVE_WILD_WEST_MODULE_SHA256} from '../web/native-wild-west-area-construction.js';
 
 function fixture(name){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),container=`Toyz/${name}.toy`,module={container,sha256:NATIVE_WILD_WEST_FINDS[container].sha256};
@@ -45,3 +46,20 @@ test('DLL destructor owns its four-byte actor slot until the real base body retu
  }
 });
 test('same path with foreign module bytes is rejected',()=>{const f=fixture('Arrowhead');assert.throws(()=>f.api().properties(f.actor,1,{...f.module,sha256:'0'.repeat(64)}),/verified original/);assert.equal(f.calls.length,0);});
+
+for(const name of['Longhorn Skull','Arrowhead','Fossil','Rattlesnake Tail'])test(`${name} retirement clears only its exact borrowed Wild West slot before freeing`,()=>{
+ const f=fixture(name),{heap,world,actor}=f;
+ world.getNativeAreaConstructionScratch=()=>new Uint8Array(52);world.getScriptCallbackGlobals=()=>({field4fc:3});
+ const module={container:'Area/Wild West.env',sha256:NATIVE_WILD_WEST_MODULE_SHA256},make=()=>createNativeWildWestAreaConstruction(world).construct(world.allocateNativePetConstruction(0xcb0),module);
+ const home=make(),replacementRoom=make(),foreign=make();
+ const other=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3c74),'alpo');
+ home.fieldc90=actor;replacementRoom.fieldc90=other;foreign.fieldc90=actor;foreign.field0={...home.field0};
+ world.global66a810={field34:[{fieldc:null},{fieldc:home},{fieldc:replacementRoom},{fieldc:foreign}],field38:4};
+ // The find may already have left its original Host when it is destroyed.
+ actor.execution.field3b64=null;world.nextRandom=()=>assert.fail('retirement must not consume randomness');let calls=0;
+ const originalToken=heap.token(actor);
+ f.api().destroy(actor,(a,inline)=>{calls++;assert.equal(inline,true);assert.ok(home.fieldc90===null,'borrowed slot must clear before base destruction');assert.equal(replacementRoom.fieldc90,other);world.freeNativePetConstruction(a);});
+ assert.equal(calls,1);assert.equal(home.fieldc90,null);assert.equal(replacementRoom.fieldc90,other);
+ const raw=heap.bytes(foreign,0xc90,4);assert.equal(new DataView(raw.buffer,raw.byteOffset,4).getUint32(0,true),originalToken,'copied noncanonical Area table is not a Wild West owner');
+ assert.throws(()=>heap.bytes(actor),/freed/);assert.deepEqual(heap.stackDiagnostics(),{frames:0,bytes:0});
+});

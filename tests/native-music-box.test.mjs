@@ -1,3 +1,4 @@
+import {createNativeApplicationCaseMessages} from '../web/native-application-case-messages.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -7,7 +8,7 @@ import {createNativeFamilyRoomToyFactory} from '../web/native-family-room-toy-fa
 import {nativeFamilyRoomToyKind} from '../web/native-family-room-toy-construction.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
 import {constructNativeSpriteReference} from '../web/native-reference-link.js';
-import {createNativeMusicBox,NATIVE_MUSIC_BOX_SLOTS} from '../web/native-music-box.js';
+import {createNativeMusicBox,NATIVE_MUSIC_BOX_SLOTS,NATIVE_MUSIC_BOX_TRACK_COMMAND,dispatchNativeMusicBoxTrackMessage} from '../web/native-music-box.js';
 import {createNativeMusicBoxBehavior,nativeMusicBoxBehaviorTables,isNativeMusicBoxBehaviorTable} from '../web/native-music-box-behavior.js';
 import {createNativeToyUpdateVirtuals} from '../web/native-toy-update-virtuals.js';
 
@@ -21,6 +22,7 @@ function fixture(){
  const info=nativeLoadInfoStorage(world.allocateNativePetConstruction(0x430));info.field308=0;info.field0=123;
  const box=createNativeFamilyRoomToyFactory(world,heap).getSprite(module,info,null),s=box.execution;
  const reference=()=>constructNativeSpriteReference(createNativeHeapRecordViews(heap,heap.registerStaticStorage(new Uint8Array(16))).record(0,16));
+ const menus=[],notices=[];Object.assign(world,{createPopupMenu:()=>{const m=[];menus.push(m);return m;},destroyMenu(){},clientToScreen(){},insertMenuItemA:(m,i,_by,raw)=>{const d=new DataView(raw.buffer,raw.byteOffset,44),label=heap.readPointer(raw,36);m.splice(i,0,{id:d.getUint32(16,true),state:d.getUint32(12,true),text:String.fromCharCode(...label.subarray(0,label.indexOf(0)))});},queueNativeAreaNotice:(_app,r)=>notices.push(heap.readPointer(r,4))});
  const shell={flag2da:0,flag2db:0,field2f8:0,field2fc:0,field514:0,flag3ec:1,field38:ansi('C:\\Petz')};
  Object.assign(world,{global66a088:reference(),global66a098:reference(),getShlGlobals:()=>shell,resolveReferenceLinkHead:(actor,offset)=>(actor.execution??actor)[`field${offset.toString(16)}`],castNativeHost:(_a,host,type)=>host,
   notifyNativeToyEvent4cefd0:(event,first)=>events.push([event,first]),playNativeMusicBoxSong:(_a,_out,path,fx)=>songs.push([String.fromCharCode(...path.subarray(0,path.indexOf(0))),fx.flagc]),
@@ -32,7 +34,7 @@ function fixture(){
  s.field3c24={field10:ansi('RestA'),field114:{field90:0,field98:0}};s.field3b64={};
  const virtual=createNativeToyUpdateVirtuals(world),calls=[];
  const v=(actor,table,slot,...args)=>{calls.push(slot);if(slot===0x1f8||slot===0x48)return;return virtual(actor,table,slot,...args);};
- return{heap,world,box,s,shell,events,songs,sounds,groups,calls,api:createNativeMusicBox(world,v)};
+ return{heap,world,box,s,shell,events,songs,sounds,groups,calls,menus,notices,api:createNativeMusicBox(world,v)};
 }
 
 test('the Music Box is a Family Room ToySprite with its own tables, tail and slots',()=>{
@@ -76,13 +78,16 @@ test('RunUpdate opens the lid with a looping song, counts down with event 13 eve
  api.runUpdate(box,()=>{});assert.deepEqual([s.flag3c71,s.flag3c72,s.flag3c74],[0,0,0]);assert.deepEqual(f.groups,['reset1','ShutA']);
 });
 
-test('RunClicks: the lid rectangle asks for a toggle; the button of an open box plays the next song',()=>{
- const f=fixture(),{box,s,world,api,shell}=f;let input=0;
+test('RunClicks: the lid rectangle asks for a toggle; the button opens a track menu and selection plays through the native path',()=>{
+ const f=fixture(),{box,s,world,api,shell,heap}=f;let input=0;
  Object.assign(s,{field3c78:10,field3c7c:10,field3c80:50,field3c84:40,field3c88:20,field3c8c:50,field3c90:40,field3c94:70});
  shell.flag2da=1;shell.flag2db=0;shell.field2f8=15;shell.field2fc=20;
  api.runClicks(box,()=>input++);assert.equal(s.flag3c70,1);assert.equal(shell.field514,10);assert.equal(input,1);assert.deepEqual(f.events,[]);
  s.flag3c70=0;shell.field514=0;shell.field2f8=30;shell.field2fc=60;s.flag3c71=0;api.runClicks(box,()=>input++);assert.deepEqual(f.events,[],'a shut box ignores its button');
  s.flag3c71=1;s.field3ca8=2;world.nextRandom=draws([10,0]);api.runClicks(box,()=>input++);
+ assert.equal(s.field3ca8,2);assert.deepEqual(f.songs,[]);assert.deepEqual(f.menus[0].map(r=>[r.text,r.state]),[['Blinky',0],['LovePiano',0],['Rock',8]]);assert.equal(f.notices[0],f.menus[0]);
+ world.getNativeApplicationCaseMessageStackBytes=()=>new Uint8Array(48);const output=createNativeHeapRecordViews(heap,heap.registerStaticStorage(new Uint8Array(4))).record(0,4);
+ assert.equal(createNativeApplicationCaseMessages(world).dispatch({},null,273,NATIVE_MUSIC_BOX_TRACK_COMMAND,0,output),1);
  assert.equal(s.field3ca8,0);assert.deepEqual(f.songs,[['C:\\Petz\\Resource\\Songz\\Blinky.wav',1]]);assert.equal(s.flag3c98,1);assert.equal(s.field3ca0,0);
  assert.equal(s.field3cac,10+675);assert.deepEqual(f.sounds,[[0,0]]);assert.deepEqual(f.events.map(e=>e[0]),[0x11,0xd]);assert.equal(world.global66a098.fieldc,box);
  // A held box, or another sprite held or stopped by the user, takes no clicks.
@@ -100,6 +105,7 @@ test('an open Music Box accepts a fresh double-click button edge but rejects hel
   Object.assign(shell,{flag2da:0,flag2db:0,flag2ee:0,flag2ef:0,flag2e4:0,flag2e5:0,field2f8:30,field2fc:60},edge);
   Object.assign(s,{field3c78:10,field3c7c:10,field3c80:50,field3c84:40,field3c88:20,field3c8c:50,field3c90:40,field3c94:70,flag3c71:open,field3ca8:2});
   let randomCalls=0;world.nextRandom=()=>{randomCalls++;return 0;};api.runClicks(box,()=>base++);
+  assert.equal(f.menus.length,accepted?1:0,label);assert.equal(randomCalls,0,label);assert.deepEqual(f.songs,[],label);if(accepted)dispatchNativeMusicBoxTrackMessage(world,273,NATIVE_MUSIC_BOX_TRACK_COMMAND);
   assert.equal(base,1,label);assert.equal(f.songs.length,accepted?1:0,label);assert.equal(s.field3ca8,accepted?0:2,label);
   assert.deepEqual(f.events.map(e=>e[0]),accepted?[0x11,0xd]:[],label);assert.equal(randomCalls,accepted?2:0,label);
   assert.equal(world.global66a098.fieldc,accepted?box:null,label);assert.equal(s.flag3c70,0,label);
@@ -161,3 +167,14 @@ test('the Enchanted Box registers byte-identical MusicBox_behavior copies that r
  createNativeMusicBoxBehavior(world).executePlan({field0:copies.plan},pet,{field34:1,field38:12,field4:9,field14:box,field24:second});
  assert.deepEqual(pushed,[100012]);
 });
+
+function openTracks(f){Object.assign(f.s,{field3c78:0,field3c7c:0,field3c80:0,field3c84:0,field3c88:20,field3c8c:50,field3c90:40,field3c94:70,flag3c71:1});Object.assign(f.shell,{flag2da:1,field2f8:30,field2fc:60});f.api.runClicks(f.box,()=>{});}
+test('track cancellation and stale commands leave playback, choice and RNG unchanged',()=>{for(const cancel of [f=>dispatchNativeMusicBoxTrackMessage(f.world,0x861,0x84a50000),f=>dispatchNativeMusicBoxTrackMessage(f.world,273,123),f=>{f.s.field3b64={};},f=>{f.s.flag3c71=0;},f=>{f.shell.field75c=[];}]){const f=fixture();f.world.nextRandom=()=>{throw Error('unexpected selection RNG');};f.s.field3ca8=2;openTracks(f);cancel(f);dispatchNativeMusicBoxTrackMessage(f.world,273,NATIVE_MUSIC_BOX_TRACK_COMMAND+1);assert.equal(f.s.field3ca8,2);assert.deepEqual(f.songs,[]);assert.deepEqual(f.events,[]);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});}});
+test('muted explicit love track updates classification and resumes that same native song',()=>{const f=fixture();f.shell.flag3ec=0;f.world.nextRandom=()=>0;openTracks(f);dispatchNativeMusicBoxTrackMessage(f.world,273,NATIVE_MUSIC_BOX_TRACK_COMMAND+1);assert.equal(f.s.field3ca8,1);assert.equal(f.s.flag3c73,1);assert.equal(f.s.flag3c72,1);assert.equal(f.s.flag3c74,0);assert.deepEqual(f.songs,[]);f.shell.flag3ec=1;f.api.runUpdate(f.box,()=>{});assert.deepEqual(f.songs,[['C:\\Petz\\Resource\\Songz\\LovePiano.wav',1]]);});
+test('empty track vector does not queue a popup or consume random numbers',()=>{const f=fixture();f.s.field3cb0=0;f.world.nextRandom=()=>{throw Error('unexpected RNG');};openTracks(f);assert.equal(f.menus.length,0);assert.deepEqual(f.songs,[]);});
+
+test('selecting the current track restarts it and duplicate command cannot replay it',()=>{const f=fixture();f.world.nextRandom=()=>0;f.s.field3ca8=1;openTracks(f);dispatchNativeMusicBoxTrackMessage(f.world,273,NATIVE_MUSIC_BOX_TRACK_COMMAND+1);assert.equal(f.songs.length,1);assert.equal(f.s.field3ca8,1);dispatchNativeMusicBoxTrackMessage(f.world,273,NATIVE_MUSIC_BOX_TRACK_COMMAND+1);assert.equal(f.songs.length,1);});
+test('destruction clears pending selector before freeing the song vector',()=>{const f=fixture();f.world.nextRandom=()=>{throw Error('stale selection');};openTracks(f);const s=f.s,vector=s.field3cb4;f.api.destroyPrefix(f.box,{root:s.field0,host:s.field3430.field0,member:s.field364c.field0,head:s.field3ce8.field0});assert.throws(()=>f.heap.bytes(vector),/freed/);assert.equal(dispatchNativeMusicBoxTrackMessage(f.world,273,NATIVE_MUSIC_BOX_TRACK_COMMAND),true);assert.deepEqual(f.songs,[]);});
+test('escaped ampersands in long native filenames retain complete labels',()=>{const f=fixture(),name='&'.repeat(230)+'.wav';f.heap.bytes(f.s.field3cb4,0,256).fill(0);f.heap.bytes(f.s.field3cb4,0,256).set(ansi(name));openTracks(f);assert.equal(f.menus[0][0].text,'&&'.repeat(230));});
+
+test('catalog beyond reserved command range keeps native cycling, including muted behavior',()=>{for(const sound of [0,1]){const f=fixture();f.world.nextRandom=()=>0;f.s.field3cb0=257;f.s.field3ca8=0;f.shell.flag3ec=sound;openTracks(f);assert.equal(f.menus.length,0);assert.equal(f.s.field3ca8,sound?1:0);assert.equal(f.songs.length,sound);assert.equal(f.s.field3cac,675);}});

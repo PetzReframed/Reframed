@@ -1,0 +1,25 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createBrowserNativeErrorDialog} from '../web/browser-native-error-dialog.js';
+function dom(){
+ const doc={activeElement:null,adoptedStyleSheets:[],addEventListener(){},timers:[],defaultView:{navigator:{clipboard:{writeText:async()=>{}}},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
+ doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,checked:false,tabIndex:0,value:'',textContent:'',parentElement:null,
+  get classList(){return{add:()=>{},toggle:()=>{}};},replaceChildren(...children){for(const c of this.children)c.parentElement=null;this.children=[];this.append(...children);},get lastChild(){return this.children.at(-1);},querySelector(selector){return this.querySelectorAll(selector)[0]??null;},contains(e){return this===e||this.children.some(c=>c.contains(e));},scrollIntoView(){},append(...children){for(const child of children)this.appendChild(child);},insertBefore(child,before){child.parentElement=this;this.children.splice(this.children.indexOf(before),0,child);return child;},showModal(){this.open=true;},close(){this.open=false;},setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},appendChild(child){child.parentElement=this;this.children.push(child);return child;},remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(c=>c!==this);this.parentElement=null;},
+  get isConnected(){return this===doc.root||Boolean(this.parentElement?.isConnected);},addEventListener(type,fn){if(!this.listeners.has(type))this.listeners.set(type,[]);this.listeners.get(type).push(fn);},
+  fire(type,event={}){event.preventDefault??=()=>{event.prevented=true;};event.stopPropagation??=()=>{event.stopped=true;};for(const fn of this.listeners.get(type)??[])fn(event);return event;},
+  focus(){doc.activeElement=this;},select(){this.selected=true;},querySelectorAll(selector){const tags=selector.split(','),out=[];const visit=n=>{for(const c of n.children){if(tags.includes(c.tag)||selector==='[aria-selected]'&&c.attributes['aria-selected']!==undefined||selector==='[data-help-label]'&&c.dataset.helpLabel!==undefined)out.push(c);visit(c);}};visit(this);return out;}});
+ doc.defaultView.setTimeout=fn=>doc.timers.push(fn);doc.defaultView.getComputedStyle=e=>e.style;doc.root=doc.createElement('main');const prior=doc.createElement('button');doc.root.appendChild(prior);prior.focus();return{doc,container:doc.root,prior};
+}
+
+const bytes=s=>new TextEncoder().encode(s+'\0');
+test('responsive native message styles install once without changing response IDs, defaults or Escape',async()=>{
+ const f=dom(),api=createBrowserNativeErrorDialog({world:{},container:f.container}),intent=flags=>({kind:'message-box',flags,title:bytes('Original title'),message:bytes('Original message')});
+ for(const [flags,choice,expected] of [[0x104,'No',7],[4,'Yes',6],[5,'Retry',4],[1,'Escape',2],[0,'Escape',1]]){
+  const answer=api.messageBox(intent(flags)),d=f.container.children.find(e=>e.tag==='dialog'),buttons=d.querySelectorAll('button');
+  assert.equal(d.dataset.nativeErrorDialog,'true');assert.equal(d.getAttribute('aria-labelledby'),'native-error-title');assert.equal(d.getAttribute('aria-describedby'),'native-error-detail');
+  if(flags===0x104){assert.equal(f.doc.activeElement.textContent,'No');d.fire('cancel');assert.equal(api.diagnostics().active,true);assert.equal(buttons.find(e=>e.className==='nd-close').disabled,true);}
+  if(choice==='Escape')d.fire('cancel');else buttons.find(e=>e.textContent===choice).fire('click');
+  assert.equal(await answer,expected);assert.equal(f.doc.activeElement,f.prior);assert.equal(api.diagnostics().active,false);
+ }
+ assert.equal(f.doc.adoptedStyleSheets.length,2);const css=f.doc.adoptedStyleSheets[1].text;
+ assert.match(css,/@media\(max-width:1055px\)/);assert.match(css,/dialog\[data-native-error-dialog\]/);assert.match(css,/max-height:calc\(100dvh - 24px\)/);assert.match(css,/overflow-wrap:anywhere/);
+});

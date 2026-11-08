@@ -27,6 +27,15 @@ class DownloadAreaDestructionEvidence(unittest.TestCase):
         ]:
             self.assertEqual(sha256(self.read(start, end-start)).hexdigest(), digest)
 
+    def test_editor_surface_deleting_destructor_uses_shared_surface_body(self):
+        editor = pefile.PE(str(Path(os.environ['PETZ_GAME_DIR']) / 'Resource/Area/Editor.env'))
+        self.assertEqual(struct.unpack('<I', editor.get_data(0x2042c, 4))[0], 0x1000c010)
+        self.assertEqual(editor.get_data(0xc010, 32), bytes.fromhex('56 8b f1 ff 15 f0 d6 01 10 f6 44 24 08 01 74 0a 56 ff 15 ac d1 01 10 83 c4 04 8b c6 5e c2 04 00'))
+        for address, target in [(0x1001d6f0, 0x4eb1f0), (0x1001d1ac, 0x463fe0)]:
+            imported = next(i for m in editor.DIRECTORY_ENTRY_IMPORT for i in m.imports if i.address == address)
+            exported = next(e for e in self.pe.DIRECTORY_ENTRY_EXPORT.symbols if e.ordinal == imported.ordinal)
+            self.assertEqual(exported.address + 0x400000, target)
+
     def test_unwind_order_and_option_key(self):
         self.assertEqual(struct.unpack('<6i', self.read(0x5dcf88, 24)), (-1, 0x599080, 0, 0x599088, 1, 0x5990b2))
         self.assertEqual(struct.unpack('<2i', self.read(0x5dad88, 8)), (-1, 0x597300))

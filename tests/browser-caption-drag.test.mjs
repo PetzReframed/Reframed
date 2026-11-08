@@ -75,3 +75,15 @@ test('a native move step sends WM_MOVING with the proposed screen rectangle, mov
  messages.length=0;moveBrowserNativeWindow(heap,windows.hostServices,hwnd,send,{left:-5,top:10,right:195,bottom:110});
  assert.deepEqual(messages[1],[3,0,((10+22)<<16)|3]);assert.equal(element.style.left,'0px');assert.equal(element.style.width,'200px');
 });
+
+
+test('caption drag ignores secondary contacts and ends only for its captured pointer',()=>{
+ const f=setup();f.caption.fire('pointerdown',{pointerId:7,pointerType:'touch',clientX:100,clientY:100});
+ f.caption.fire('pointermove',{pointerId:8,clientX:400,clientY:400});
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])f.caption.fire(type,{pointerId:8});
+ assert.deepEqual(f.log,[['begin']]);
+ f.caption.fire('pointermove',{pointerId:7,clientX:110,clientY:120});
+ f.caption.fire('pointercancel',{pointerId:7});
+ assert.deepEqual(f.log,[['begin'],['move',10,20],['end']]);
+ const g=setup();g.caption.fire('pointerdown',{pointerId:8,pointerType:'touch',isPrimary:false});assert.deepEqual(g.log,[]);
+});

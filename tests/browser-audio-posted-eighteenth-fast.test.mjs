@@ -116,6 +116,7 @@ function runCase(seed,name,script=null){
   status:()=>{const out=cell();invoke(current.buffer,0x24,out);return out.value;},
   end:()=>{const node=script||rand()<.75?page.sources.at(-1):pick(page.sources);if(node?.onended)node.onended.call(node,{type:'ended'});},
   suspend:()=>{page.setState('suspended');try{return invoke(current.buffer,0x30,0,0,0);}finally{page.setState('running');}},
+  interrupt:()=>{page.setState('interrupted');try{return invoke(current.buffer,0x30,0,0,0);}finally{page.setState('running');}},
   close:()=>{page.setState('closed');try{return invoke(current.buffer,0x30,0,0,1);}finally{page.setState('running');}},
   refill:()=>current.fill(),
   destination:()=>platform.setDestination(current.buffer,pick(destinations)),
@@ -157,12 +158,12 @@ test('seeded buffer operations return the same values and make the same page com
   for(const step of reference.steps){seen.add(step.op+(step.error?' failed':''));if(step.signaled0||step.signaled1)seen.add('signaled');if(step.playing0||step.playing1)seen.add('playing');}
   for(const entry of referenceWorker.log)seen.add(entry[0]==='createBuffer'?'createBuffer':entry[1]);
  }
- for(const required of ['play','stop','volume','pan','frequency','seek','status','end','suspend failed','close failed','refill','refill failed','destination','replace','other','burst','signaled','playing','connect','disconnect','start','stop','onended','gain','playbackRate','buffer','loop','createBuffer','copyToChannel'])
+ for(const required of ['play','stop','volume','pan','frequency','seek','status','end','suspend','interrupt','close failed','refill','refill failed','destination','replace','other','burst','signaled','playing','connect','disconnect','start','stop','onended','gain','playbackRate','buffer','loop','createBuffer','copyToChannel'])
   assert.ok(seen.has(required),`cases reach ${required}`);
  // Posted: a play, a burst and a graph's end wait for no page call (a
  // replacement does when it stops a playing buffer: Stop reads the clock).
  for(const op of ['play','burst','end','close'])assert.ok(totals.worker[op].every(([calls])=>calls===0),`${op} makes no synchronous page call`);
- assert.ok(totals.worker.suspend.every(([calls])=>calls===1),'a suspended context reads startRendering from the page');
+ for(const op of ['suspend','interrupt'])assert.ok(totals.worker[op].every(([calls])=>calls===0),`${op} uses the mirrored open state without a page call`);
  for(const op of ['play','burst','end'])assert.ok(totals['worker without posting'][op].some(([calls])=>calls>0),`${op} waited for the page before`);
 });
 
@@ -213,10 +214,10 @@ test('the shared state word follows the page state; a page call refreshes it bef
  c.invoke(b.buffer,0x48);
  assert.throws(()=>c.invoke(b.buffer,0x30,0,0,1),/open AudioContext/,'the stop read refreshed the word');
  c.page.setState('interrupted');
- const calls=c.pair.counter.calls;assert.throws(()=>c.invoke(b.buffer,0x30,0,0,1),/running AudioContext/);
- assert.equal(c.pair.counter.calls-calls,1,'a state not running reads startRendering from the page');
+ const calls=c.pair.counter.calls;assert.equal(c.invoke(b.buffer,0x30,0,0,1),0);
+ assert.equal(c.pair.counter.calls-calls,0,'interrupted remains an open state without a startRendering probe');
  c.page.setState('custom');
- const custom=c.pair.counter.calls;assert.throws(()=>c.invoke(b.buffer,0x30,0,0,1),/running AudioContext/);
+ const custom=c.pair.counter.calls;assert.throws(()=>c.invoke(b.buffer,0x30,0,0,1),/known open AudioContext state/);
  assert.equal(c.pair.counter.calls-custom,2,'an unlisted state is read from the page (once per ready())');
 });
 

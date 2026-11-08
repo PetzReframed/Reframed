@@ -12,7 +12,8 @@ class BrowserI18nRoutesTests(unittest.TestCase):
         thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         try:
             base='http://127.0.0.1:'+str(server.server_port)
-            for path,mime in [('/browser-i18n.js','text/javascript'),('/content/ui-en.json','application/json')]:
+            for path,mime in [('/browser-i18n.js','text/javascript'),('/content/ui-en.json','application/json'),
+                              *[('/'+name,'text/javascript') for name in ('browser-mobile-controls.js','browser-mobile-layout.js','browser-audio-unlock.js','browser-player-transfer-panel.js')]]:
                 with urlopen(base+path) as response:
                     self.assertEqual(response.headers.get_content_type(),mime)
                     self.assertEqual(response.read(),(WEB_ROOT/path.lstrip('/')).read_bytes())

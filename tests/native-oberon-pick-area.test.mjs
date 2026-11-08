@@ -49,16 +49,14 @@ test('409900 copies the row string, prefers a Trn Area and queues the scene',ori
  const listed=[];f.world.showNativeGotoSceneList410f00=n=>listed.push(n);for(const n of[0x2cea,0x2ede,0x36ae])f.api.select(f.menu,n);assert.deepEqual(listed,[0x2cea,0x2ede,0x36ae]);
  assert.equal(f.heap.stackDiagnostics().frames,0);
 });
-test('4046b0 Go To arms: fixed scenes, the row range, Exit and unrecovered commands',original,async()=>{
+test('4046b0 Go To arms: fixed scenes, the row range, Exit and unknown commands',original,async()=>{
  const f=await fixture(),app=f.world.allocateNativePetConstruction(0x40),d=createNativeApplicationMenuCommand(f.world).dispatch;f.world.findNativeArea4ced30=()=>null;
  for(const [id,name] of [[11000,'Adoption Center'],[0x2afb,'Editor'],[0x2b04,'Family Room'],[0x2b5d,'Family Room']]){assert.equal(d(app,'main',id,0),1);assert.deepEqual(f.log.at(-1),['area',f.world.global66a810,name]);}
  for(const id of [0x2b0d,0x4e23]){assert.equal(d(app,'main',id,0),1);assert.deepEqual(f.log.at(-1),['post','main',0x10,0,0]);}
  assert.equal(d(app,'main',0x2afc,0),0);assert.equal(d(app,'main',0x4e24,0),0);
  assert.equal(f.heap.stackDiagnostics().frames,0);
- // Host failures keep the reached automatic frame, as every native boundary does.
- // 100..0x71 is the recovered Paint Can arm (404733) and www.petz.com (0x2b0c) and 0x4e21 are the shell
- // launch commands (native-shell-launch-commands.js), so 28000 stands for the remaining unrecovered arms.
- for(const id of [28000])assert.throws(()=>d(app,'main',id,0),/not recovered/);
+ // The adjacent profile range has separate continuation and roster-index coverage.
+ assert.equal(d(app,'main',29000,0),0);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('port limitation: the Desktop row (0x2b0b) is always disabled and its command does nothing',original,async()=>{
  const f=await fixture('Family Room'),row=()=>f.ui.menuItems(f.menu.field5c).find(r=>r.text==='Desktop');

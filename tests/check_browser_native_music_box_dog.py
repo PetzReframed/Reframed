@@ -84,7 +84,11 @@ def run(browser, origin, runtime, updates, log):
         while session.tick() - start < updates and not (len(frames) >= 60 and len(shots) >= 6):
             m = music(); b, d = m['box'], m['dog']
             if not b['playing'] and not b['toggle'] and not b['held']:
-                session.move(*centre(b['button'] if b['open'] else b['lid']), ticks=0); page.mouse.down(); session.wait(2); page.mouse.up(); session.wait(2); session.rest(); presses += 1
+                session.move(*centre(b['button'] if b['open'] else b['lid']), ticks=0); page.mouse.down()
+                if b['open']:
+                    menu=page.locator('[data-native-popup=true]');menu.wait_for(state='visible');page.mouse.up();menu.locator('[data-command-id]').first.click();menu.wait_for(state='detached')
+                else:session.wait(2);page.mouse.up()
+                session.wait(2);session.rest();presses+=1
                 continue
             for g in d['goals']:
                 if g['box'] and seen['chose'] is None: seen['chose'] = m['tick']

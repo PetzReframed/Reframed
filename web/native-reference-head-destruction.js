@@ -18,7 +18,7 @@ export function createNativeReferenceHeadDestruction(world){
    let reference=head.field4;
    while(reference!==head){
     const table=reference.field0;
-    if(isNativeLedgeReferenceTable(table,reference)||releasing.has(table)||isNativeModuleReleasingReferenceTable(table)||table?.address===0x5aa4ac||table?.address===0x5b5fec||table?.address===0x5aa8d0)links.unlink(reference); //5b5fec (Oberon) and 5aa8d0 (ScriptSprite) slot0 is the same406470
+    if(isNativeLedgeReferenceTable(table,reference)||releasing.has(table)||isNativeModuleReleasingReferenceTable(table)||table?.address===0x5aa4ac||table?.address===0x5b5fec||table?.address===0x5b9c78||table?.address===0x5aa8d0)links.unlink(reference); //5b5fec (Oberon), 5b9c78 (Pet Dirt target), and 5aa8d0 (ScriptSprite) slot0 is the same406470
     else if(table===NATIVE_REFERENCE_LINK_BASE_VTABLE||isNativeModuleDetachingReferenceTable(table))links.detach(reference);
     else{
      if(typeof world.unlinkReferenceLink!=='function')throw Error(`Native reference head destruction requires unknown virtual unlink (${table?.module?.container??'EXE'}:${Number.isInteger(table?.rva)?table.rva.toString(16):Number.isInteger(table?.address)?table.address.toString(16):'unknown'}, reference kind ${reference.nativeKind??reference.kind??'unknown'}).`);

@@ -319,6 +319,26 @@ test("secondary pickup uses native size division, mapped Cartesian ball, grab th
   assert.equal(f.actor.stateMachine.field4, 9);
 });
 
+test("public lift fixture finds a valid right-click when another ball completely hides the neck", async () => {
+  const {liftPoint} = await import('./native-back-yard-selected-dig-fixture.js');
+  const f = fixture(); f.state.field3694 = 3000;
+  f.resources.fieldc.field184.field8 = f.resources.field150 = 2;
+  f.resources.field9a20 = [0, 1]; f.resources.field184.field35cc = [0, 0];
+  f.frame.field144 = [10, 20]; f.frame.field544.points = [[50, 50, 0], [50, 50, 0]];
+  f.world.getShlGlobals = () => f.shell;
+  const client = {clientWidth:100,clientHeight:100,getBoundingClientRect:()=>({left:10,top:20,width:200,height:300})};
+  const R = {owners:{world:f.world,manager:{actors:[f.actor],actorCount:1},windows:{clientElement:()=>client}}};
+  const point = liftPoint(R,3000);
+  assert.equal(point.ball,0); assert.equal(point.picked,1);
+  assert.deepEqual(point.native,[50,50]); assert.deepEqual([point.x,point.y],[110,170]);
+  assert.equal(f.actor.stateMachine.field4,0); assert.equal(named(f).includes('grab'),false);
+  [f.shell.field2f8,f.shell.field2fc]=point.native; f.shell.flag2d0=1;
+  f.api.runInputPhase();
+  assert.equal(f.actor.stateMachine.field4,9); assert.equal(named(f).includes('grab'),true);
+  f.resources.field184.field35cc=[1,1];
+  assert.equal(liftPoint(R,3000).missing,true);
+});
+
 test("focus edges are half-open, size multiplication wraps and divide traps are not hidden", () => {
   for (const [mouse, expected] of [[0, true], [99, true], [100, false]]) {
     const f = fixture(); f.shell.flag2d0 = 1;

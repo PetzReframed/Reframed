@@ -8,6 +8,7 @@ import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtual
 import {createNativePetPickupAttachment} from './native-pet-pickup-attachment.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativePetEndFloorPlay} from './native-pet-end-floor-play.js';
 import {randomSample} from './goal-selection.js';
 
@@ -25,7 +26,7 @@ export function createNativePetState20(world){
  const rand2=(lo,hi)=>{const span=(hi-lo)|0;return span<=0?lo:((draw()%((span+1)|0))+lo)|0;};
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeState20Virtual!==undefined)return call('invokeNativeState20Virtual',actor,table,slot,...args);
-  if(nativeFamilyRoomToyKind(table)&&slot===0x274)return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if(slot===0x274&&(nativeFamilyRoomToyKind(table)||isNativeEnchantedBoxTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   if(known(table)){
    if(slot===0x90)return createNativeScriptQueue(actor,world).queueStackWords(args[0]);
    if(slot===0x8b8)return createNativePetActionMapping(world).invoke(actor,table,slot,...args);

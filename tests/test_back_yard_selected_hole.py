@@ -38,7 +38,7 @@ console.log(JSON.stringify(row));
     def test_capture_selection_is_inside_successful_same_generation_record(self):
         source=(ROOT/'web/browser-native-application.js').read_text()
         observed=checkpoint_observer(source)
-        self.assertIn('...rows,selected:globalThis.__yardSelectedObserve?.()??null,checkpoint:optionStorage.getItem',observed)
+        self.assertIn('...rows,selected:globalThis.__yardSelectedObserve?.()??null,storageKey:storageNamespace+":world-checkpoint.v1",checkpoint:optionStorage.getItem',observed)
         self.assertEqual(observed.count('selected:globalThis.__yardSelectedObserve'),1)
         with self.assertRaises(AssertionError):checkpoint_observer(observed)
         with self.assertRaises(AssertionError):checkpoint_observer('source drift')
@@ -47,13 +47,18 @@ console.log(JSON.stringify(row));
         self.assertEqual(BUDGET,{'updates':900,'wallSeconds':90})
         fixture=(ROOT/'tests/native-back-yard-selected-dig-fixture.js').read_text()
         self.assertEqual(fixture.count('.addGoal('),1)
-        self.assertNotIn('makeHoleHere',fixture)
+        ordinary=fixture.split('export function selectOnce',1)[1].split('// Deterministic integration setup',1)[0]
+        self.assertNotIn('makeHoleHere',ordinary)
+        controlled=fixture.split('export function selectControlledOnce',1)[1].split('export function setupState',1)[0]
+        self.assertEqual(controlled.count('.makeHoleHere('),1)
         self.assertNotIn('nextRandom(',fixture)
         self.assertIn('goal.field38=100',fixture)
         script="""import assert from 'node:assert/strict';
-import {selectOnce} from './tests/native-back-yard-selected-dig-fixture.js';
+import {selectOnce,selectControlledOnce} from './tests/native-back-yard-selected-dig-fixture.js';
 assert.throws(()=>selectOnce({debugOptions:{status:()=>({paused:false})}},{},1),/Debug pause/);
 assert.throws(()=>selectOnce({debugOptions:{status:()=>({paused:true})}},{__yardSelectedSetup:{}},1),/Only one/);
+assert.throws(()=>selectControlledOnce({debugOptions:{status:()=>({paused:false})}},{},1),/first public pause/);
+assert.throws(()=>selectControlledOnce({debugOptions:{status:()=>({paused:true})}},{__yardSelectedSetup:{}},1),/first public pause/);
 """
         result=subprocess.run(['node','--input-type=module','-e',script],cwd=ROOT,capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stderr)

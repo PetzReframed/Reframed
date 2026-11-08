@@ -35,7 +35,7 @@ test('cold filter releases both trigger references before tolerance rejection an
  const f=fixture();f.tolerance=75;assert.equal(f.filter(),0);assert.equal(f.first.fieldc,f.empty);assert.equal(f.second.fieldc,f.empty);assert.equal(f.out.field0,98);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
-test('cold scoring distinguishes juvenile multiplier and adult hunger thresholds without RNG',()=>{
+test('cold scoring distinguishes juvenile multiplier and adult biorhythm3 thresholds without RNG',()=>{
  for(const [age,hunger,expected]of[[29,100,88],[30,60,80],[30,61,104],[30,100,120]]){const f=fixture();f.rows[8].field4=age;f.rows[3].field4=hunger;assert.equal(f.filter(),expected);assert.equal(f.out.field0,98);assert.equal(f.heap.stackDiagnostics().frames,0);}
 });
 
@@ -43,7 +43,7 @@ test('cold filter native scoring failure unwinds automatic storage while retaini
  const f=fixture(),error={nativeCode:7};f.world.evaluateNativeSocialGoalTrait530a80=()=>{throw error;};assert.throws(()=>f.filter(),e=>e===error);assert.equal(f.first.fieldc,f.empty);assert.equal(f.second.fieldc,f.empty);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
-test('cold execution launches plan53 script459 and changes real energy/hunger with independently mapped divisors',()=>{
+test('cold execution launches plan53 script459 and changes real energy/sickness with independently mapped divisors',()=>{
  const f=fixture(),token={field34:0},base=f.world.invokeNativeGoalCandidateOwnerVirtual;let mappings=0;
  f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,slot,...args)=>slot===0x410?(assert.deepEqual(args,[14,1,50]),++mappings===1?20:25):base(a,t,slot,...args);
  f.api.executeGoal(f.descriptor,f.actor,token);assert.deepEqual(token,{field34:0,flag138:1,field44:53,field68:459,field6c:0,field70:0});assert.equal(f.rows[0].field4,45);assert.equal(f.rows[3].field4,54);assert.equal(mappings,2);assert.equal(f.rows[5].field4,50);
@@ -110,4 +110,71 @@ test('cold execution maps trait 14 through the pet itself when no candidate hook
  const mapped=createNativeTraitMapping(f.actor,f.world).map(14,1,50);assert.ok(mapped>=1&&mapped<=50,mapped);
  f.api.executeGoal(f.descriptor,f.actor,token);assert.deepEqual(token,{field34:0,flag138:1,field44:53,field68:459,field6c:0,field70:0});
  assert.equal(f.rows[0].field4,50-Math.trunc(100/mapped));assert.equal(f.rows[3].field4,Math.min(100,50+Math.trunc(100/mapped)));
+});
+
+import {createNativeSnowSceneConstruction} from '../web/native-snow-scene-construction.js';
+import {createNativeSnowSceneLifecycle} from '../web/native-snow-scene-lifecycle.js';
+import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {createNativePetEventDispatch} from '../web/native-pet-event-dispatch.js';
+import {nativePetEventRow} from '../web/native-pet-event-insertion.js';
+import {nativeGoalRequestRow} from '../web/native-goal-manager-candidates.js';
+import {createNativeGoalManagerRequest} from '../web/native-goal-manager-request.js';
+
+test('controlled Snow update queues original event13 and reaches the actual ActCold candidate with owned empty references',()=>{
+ for(const trigger of[false,true]){
+  const f=fixture(),{world:w,heap:h,actor,s}=f,allocate=n=>w.allocateNativePetConstruction(n);
+  const personality=allocate(24),attitudes=allocate(16),valuesRaw=allocate(15*32),values=nativeGenomeValues(valuesRaw,32);
+  h.writePointer(personality,20,actor);h.writePointer(attitudes,4,valuesRaw);s.field4b64.field5bb84=attitudes;f.tolerance=62;
+  Object.assign(values[14],{field0:0x5b68a0,field4:62,field8:0,fieldc:100,flag10:1,flag11:0,flag12:0,field14:0,field18:60,field1c:0});
+  delete w.evaluateNativeSocialGoalTrait530a80;w.getNativePersonalityTraitScoringStackBytes=n=>new Uint8Array(n);
+  const ownerVirtual=w.invokeNativeGoalCandidateOwnerVirtual;w.invokeNativeGoalCandidateOwnerVirtual=(a,t,slot,...args)=>slot===0x2ec?personality:ownerVirtual(a,t,slot,...args);
+  const ringSize=target=>{const head=w.resolveReferenceLinkHead(target);let count=0;for(let r=head.field4;r!==head;r=r.field4){assert.equal(r.field4.field8,r);assert.ok(++count<30);}return count;};
+  const originalRings=[ringSize(f.source),ringSize(f.empty)];
+  // Keep this test bounded at candidate selection. Physiology, relationship and
+  // willingness services are fixture inputs; lifecycle, notification, event
+  // queue, dispatch, request/enumeration and ActCold's filter are native code.
+  w.getNativeAreaConstructionScratch=()=>new Uint8Array(52);
+  w.getScriptCallbackGlobals=()=>({field4fc:0});
+  const area=createNativeSnowSceneConstruction(w).construct(allocate(0xcf4),f.module);
+  area.fieldcb4=f.source;area.fieldcb8=f.empty;area.fieldc78={};
+  area.fieldce0=null;area.fieldce4=null;area.flagc90=area.flagc91=area.flagc9c=0;
+  const shellRaw=h.registerStaticStorage(new Uint8Array(0x400)),shellViews=createNativeHeapRecordViews(h,shellRaw);
+  shellViews.pointers.add(0x30);const shell=shellViews.record(0,0x400);shell.field30=area;shell.field368=20;
+  area.field690={flag14:0};w.getShlGlobals=()=>shell;
+  Object.assign(s,{field3b64:area,field3ee4:null,flag3e0c:0,flag3ea0:0,flag3ea1:0,flag4b54:0,flag1c8:0,field39a8:0});
+  const events=s.field4b48;events.field0=allocate(1);events.field4=events.field8=0;
+  const manager={field0:{address:0x5bf1ec},field10:actor,field4:allocate(1),field8:0,fieldc:0};s.field3d50=manager;
+  w.global66a85c=[actor];w.global66a860=1;w.global66a338={};
+  initializeNativeBehaviorRegistryStorage(w);w.getNativeSnowSceneBehaviorStackBytes=n=>new Uint8Array(n);
+  const registration=createNativeSnowSceneBehaviorRegistration(w),raw=h.registerStackStorage(new Uint8Array(44)),descriptor=registration.project(raw,'goal'),globals=registration.globals(f.module,h);
+  registration.construct(descriptor,'goal',globals.field0,globals.fieldc,1,0x44454620);descriptor.field0=f.descriptor.field0;descriptor.flag18=descriptor.flag1b=1;
+  const goalId=registration.register('goal',descriptor,null);h.releaseStackStorage(raw);
+  w.getNativeSnowSceneLifecycleStackBytes=(_a,n)=>new Uint8Array(n);
+  w.runNativeSnowSceneBaseAreaUpdateTask=()=>undefined;
+  const draws=trigger?[99,99,0,0,99,99,99]:[99,99,99,99,99,99],seen=[];
+  w.nextRandom=()=>{assert.ok(draws.length,'no additional RNG');const n=draws.shift();seen.push(n);return n*4;};
+  createNativeSnowSceneLifecycle(w).runUpdate(area,()=>{});
+  assert.equal(draws.length,0);assert.equal(events.field4,Number(trigger));
+  if(trigger){
+   const event=nativePetEventRow(events.field0);assert.equal(event.field4,13);assert.equal(event.field8.fieldc,f.source);assert.equal(event.field18.fieldc,f.empty);
+   assert.equal(manager.field8,0,'notification queues, not immediate filtering');
+   w.getNativePetEventDispatchStackBytes=n=>new Uint8Array(n);
+   w.getNativeGoalManagerRequestStackBytes=n=>new Uint8Array(n);
+   w.getNativeGoalManagerCandidatesStackBytes=n=>new Uint8Array(n);
+   w.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>{
+    if(a===f.source&&slot===0x18c)return args[0]===0?5:0;
+    assert.equal(a,actor);assert.ok([0x47c,0x908,0x26c,0x270,0x798,0x18c].includes(slot),slot.toString(16));return slot===0x908?null:0;
+   };
+   w.invokeNativeGoalRequestOwnerVirtual=(_a,_table,slot)=>{assert.ok([0x908,0x2ec].includes(slot));return slot===0x908?null:{};};
+   w.checkNativeGoalRequestRelationship5300d0=(_p,ref)=>{assert.equal(ref.fieldc,f.source);return true;};
+   w.evaluateNativePersonalityGoalWillingness52fcd0=(_p,token)=>{assert.equal(token.field4,goalId);assert.equal(token.field14,f.empty);assert.equal(token.field24,f.empty);return 50;};
+   let selected=0;
+   w.chooseNativeGoalManagerRequest=(m,flag)=>{assert.equal(flag,0);assert.equal(m.field8,1);const candidate=nativeGoalRequestRow(m.field4);assert.equal(candidate.field4,goalId);assert.equal(candidate.field38,98);assert.equal(candidate.field34,19);assert.equal(candidate.field8.fieldc,f.empty);assert.equal(candidate.field18.fieldc,f.empty);selected++;};
+   createNativePetEventDispatch(w).handle(actor);assert.equal(selected,1);assert.equal(events.field4,0);
+   createNativeGoalManagerRequest(w).clear(manager);
+  }
+  assert.deepEqual([ringSize(f.source),ringSize(f.empty)],originalRings);assert.deepEqual(h.stackDiagnostics(),{frames:0,bytes:0});
+  assert.equal(manager.field8,0);w.freeNativePetConstruction(events.field0);w.freeNativePetConstruction(manager.field4);releaseNativeBehaviorRegistries(w);
+  assert.deepEqual(seen,trigger?[99,99,0,0,99,99,99]:[99,99,99,99,99,99]);
+ }
 });

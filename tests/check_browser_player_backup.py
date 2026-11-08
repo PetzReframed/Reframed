@@ -1,26 +1,8 @@
-"""The page's Back up and Restore controls (one ZIP of every stored pet,
-Editor playscene and photo) against real IndexedDB, with real page input.
+"""Combined player ZIP storage validation and File-menu browser acceptance.
 
-Storage part (no game): pets, playscenes and photos committed to fresh stores are
-exported and restored into empty ones with exact bytes, folders, order and
-times; a second restore is all duplicates, a changed same-name item is kept,
-and a rejected archive changes nothing.
-
-Page part, in the default worker runtime or with --runtime main:
-1. A fresh profile starts with PETZ_SKIP_PREGAME, imports the saved test male
-   cat (a read-only copy) through the page, saves a playscene in the original
-   Editor and presses Back up. The downloaded ZIP, read with Python's zipfile,
-   must hold backup.json, Pets/<the cat's file name> with its exact installed
-   bytes, Playscenes/<name>.env with the playscene's exact saved bytes and
-   Photos/petz0.bmp with the exact bytes of a photo in the game's photo store.
-2. A second fresh profile starts the game: Restore is disabled while it runs.
-   After Close game, Restore adds all three items; a second Restore keeps them.
-   After a reload the native filesystem holds the cat's exact bytes, Go To >
-   Custom Scenes lists the playscene, the Editor reads its exact bytes and
-   C:\\Petz\\PetzPix\\petz0.bmp holds the photo's exact bytes;
-   after another reload the cat is in the Case list and is admitted from it.
-3. A third fresh profile without PETZ_SKIP_PREGAME restores before Run, and
-   Back up then downloads a byte-identical archive.
+Storage checks cover exact bytes/times for pets, playscenes and photos, duplicate
+names and rejected archives. The page check delegates to the current File-menu
+checker, including invalid input, native Close, reload and duplicate restore.
 """
 import argparse
 import io
@@ -34,7 +16,6 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.native_application_context import native,application_worker
-from tests.native_case_admission_browser import admit_native_case_pet
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.check_browser_native_editor_save import EDITOR,FILE,NAME,session,find_again
 from tests.fixture_pets import fixture_pet_path
@@ -110,15 +91,26 @@ def wait_status(page,text,timeout=60000):
  return page.get_by_role('status').filter(has_text=text).inner_text()
 
 
+def file_panel(page,kind):
+ page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click()
+ page.locator('[data-port-command="'+kind+'"]').click()
+ panel=page.locator('[data-player-transfer="'+kind+'"]');panel.wait_for(state='visible');return panel
+
+
 def back_up(page):
- with page.expect_download(timeout=60000) as download:page.get_by_role('button',name='Back up',exact=True).click()
- data=Path(download.value.path()).read_bytes()
+ panel=file_panel(page,'backup')
+ with page.expect_download(timeout=60000) as download:panel.get_by_role('link',name='Download backup',exact=True).click()
+ data=Path(download.value.path()).read_bytes();panel.get_by_role('button',name='Close',exact=True).click()
  return download.value.suggested_filename,data
 
 
 def restore(page,data):
- with page.expect_file_chooser(timeout=30000) as chooser:page.get_by_role('button',name='Restore',exact=True).click()
- chooser.value.set_files({'name':'petz-player-backup.zip','mimeType':'application/zip','buffer':data})
+ panel=file_panel(page,'restore');panel.locator('input[type=file]').set_input_files({'name':'petz-player-backup.zip','mimeType':'application/zip','buffer':data})
+ playing=page.evaluate("entryModule.applicationSession.snapshot().phase") in ('playing','stopped')
+ with page.expect_navigation(wait_until='domcontentloaded',timeout=240000):
+  panel.get_by_role('button',name='Restore and reload',exact=True).click()
+  if playing:page.get_by_role('alertdialog').get_by_role('button',name='Yes',exact=True).click(timeout=150000)
+ page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
 
 
 def archive(data):
@@ -155,70 +147,10 @@ def play(page,poll,runtime,origin):
  return native(page,AREA)
 
 
-def close_game(page):
- page.get_by_role('button',name='Close game',exact=True).click()
- dialog=page.get_by_role('alertdialog');dialog.wait_for(state='visible',timeout=60000);dialog.get_by_role('button',name='Yes',exact=True).click()
- page.wait_for_function("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=120000);wait_status(page,'Game closed.')
-
-
 def page_check(browser,origin,idle_origin,runtime):
- cat=SAVED_PET.read_bytes();out={'runtime':runtime}
- # 1. Import the cat and save a playscene, then Back up.
- context=browser.new_context(viewport={'width':1200,'height':900},accept_downloads=True)
- try:
-  page,errors,poll=session(context);assert play(page,poll,runtime,origin)=='Adoption Center'
-  assert page.get_by_role('button',name='Restore',exact=True).is_disabled(),'Restore is disabled while the game runs'
-  page.locator('input[type=file]').set_input_files({'name':SAVED_PET.name,'mimeType':'application/octet-stream','buffer':cat});wait_status(page,'Pet imported.')
-  saved=save_playscene(page,poll);page.evaluate(STORE_PHOTO,list(PHOTO))
-  name,data=back_up(page);out['backupStatus']=wait_status(page,'Backed up')
-  assert re.fullmatch(r'petz-player-backup-\d{8}T\d{6}\.\d{3}Z\.zip',name) and out['backupStatus'].startswith('Backed up 1 pet, 1 playscene and 1 photo.'),out
-  manifest,files=archive(data);out['manifest']=manifest
-  out['members']=list(files);assert out['members']==['backup.json','Pets/'+SAVED_PET.name,'Playscenes/'+NAME+'.env','Photos/petz0.bmp'],out['members']
-  assert files['Pets/'+SAVED_PET.name]==cat and list(files['Playscenes/'+NAME+'.env'])==saved and files['Photos/petz0.bmp']==PHOTO,'members hold the exact stored bytes'
-  assert [(p['path'],p['size'],p['ctime'],p['mtime']) for p in manifest['photos']]==[('PetzPix\\petz0.bmp',len(PHOTO),1700000100,1700000200)],manifest
-  assert [p['path'] for p in manifest['pets']]==['Adopted Petz\\'+SAVED_PET.name] and [p['path'] for p in manifest['playscenes']]==['Resource\\Area\\'+NAME+'.env'],manifest
-  assert not errors,errors
- finally:context.close()
- (LOGS/f'player-backup-{runtime}.zip').write_bytes(data)
- # 2. Restore after Close game in an empty profile, then reload.
- context=browser.new_context(viewport={'width':1200,'height':900},accept_downloads=True)
- try:
-  page,errors,poll=session(context);play(page,poll,runtime,origin)
-  assert page.get_by_role('button',name='Restore',exact=True).is_disabled(),'Restore is disabled while the game runs'
-  close_game(page);restore(page,data)
-  out['restoreStatus']=wait_status(page,'Restored');assert out['restoreStatus']=='Restored 1 pet, 1 playscene and 1 photo. Reload this page to make them available.',out
-  stored=page.evaluate(STORES)
-  assert [(f['name'],bytes(f['bytes'])==cat,f['stat']) for f in stored['pets']]==[(SAVED_PET.name,True,{'ctime':manifest['pets'][0]['ctime'],'mtime':manifest['pets'][0]['mtime']})],stored['pets'][0]['stat']
-  assert [(f['name'],f['bytes']==saved) for f in stored['playscenes']]==[(NAME+'.env',True)],[f['name'] for f in stored['playscenes']]
-  assert [(f['name'],bytes(f['bytes'])==PHOTO,f['stat']) for f in stored['photos']]==[('petz0.bmp',True,{'ctime':1700000100,'mtime':1700000200})],stored['photos']
-  restore(page,data);out['secondRestoreStatus']=wait_status(page,'Restored 0')
-  assert out['secondRestoreStatus']=='Restored 0 pets, 0 playscenes and 0 photos. 3 items already stored under the same name were kept. Reload this page to make them available.',out
-  assert not errors,errors
-  page.close();page,errors,poll=session(context);out['reloadedArea']=play(page,poll,runtime,origin)
-  out['nativePetBytes']=native(page,NATIVE_FILE,'C:\\Petz\\Adopted Petz\\'+SAVED_PET.name)==list(cat);assert out['nativePetBytes'],out
-  out['nativePhotoBytes']=native(page,NATIVE_FILE,'C:\\Petz\\PetzPix\\petz0.bmp')==list(PHOTO);assert out['nativePhotoBytes'],out
-  tick=lambda:page.evaluate(SNAPSHOT)['tick']
-  if out['reloadedArea']!='Adoption Center':travel(page,poll,tick,'global66ab54',0x3ca4,'Adoption Center')
-  out['reloaded']=find_again(page,poll,saved);assert not errors,errors
-  page.close();page,errors,poll=session(context);area=play(page,poll,runtime,origin)
-  tick=lambda:page.evaluate(SNAPSHOT)['tick']
-  if area!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
-  slot,path,_=admit_native_case_pet(page,poll);out['caseAdmission']={'slot':slot['index'],'path':path}
-  page.screenshot(path=str(LOGS/f'player-backup-restored-{runtime}.png'));assert not errors,errors
- finally:context.close()
- # 3. Restore before Run (no skip-pregame); Back up then gives the same archive.
- context=browser.new_context(viewport={'width':1200,'height':900},accept_downloads=True)
- try:
-  page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-  page.goto(idle_origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
-  page.get_by_role('button',name='Run',exact=True).wait_for()
-  page.get_by_role('button',name='Back up',exact=True).click();wait_status(page,'There are no saved pets, playscenes or photos to back up.')
-  restore(page,data);out['idleRestoreStatus']=wait_status(page,'Restored')
-  assert out['idleRestoreStatus']=='Restored 1 pet, 1 playscene and 1 photo. Run the game to make them available.',out
-  _,again=back_up(page);out['idleReexportIdentical']=again==data;assert out['idleReexportIdentical'],out
-  assert page.evaluate("()=>entryModule.applicationSession.snapshot().phase")=='idle' and not errors,errors
- finally:context.close()
- return out
+ from tests.check_browser_file_transfer_menu import run
+ out=LOGS/runtime;out.mkdir(parents=True,exist_ok=True)
+ return run(browser,origin,runtime,out,with_editor=True)
 
 
 def main():

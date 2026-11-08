@@ -1,3 +1,4 @@
+import {createNativeApplicationNotice} from './native-application-notice.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {allocateNativeEnchantedBox} from './native-enchanted-box-construction.js';
@@ -35,6 +36,15 @@ export const NATIVE_MUSIC_BOX_SLOTS=Object.freeze([0x74,0x198,0x19c,0x1ac,0x1b0,
 const SONGS='\\Resource\\Songz\\',SOUNDS='\\Art\\Sprites\\Toyz\\MBox_H1\\Sounds_MBox_H1.txt';
 const nil=x=>x===null||x===0||x===undefined;
 const word=x=>(x<<16)>>16;
+// Port track choices use existing native menu messages in both runtimes.
+export const NATIVE_MUSIC_BOX_TRACK_COMMAND=0xe000;
+const trackMenus=new WeakMap();
+export function dispatchNativeMusicBoxTrackMessage(world,message,wParam){
+ const command=wParam&65535,pending=trackMenus.get(world);
+ if(message===273&&command>=NATIVE_MUSIC_BOX_TRACK_COMMAND&&command<NATIVE_MUSIC_BOX_TRACK_COMMAND+256){trackMenus.delete(world);if(pending)pending.select(command-NATIVE_MUSIC_BOX_TRACK_COMMAND);return true;}
+ if(message===273||message===0x861&&wParam>>>0===0x84a50000)trackMenus.delete(world);
+ return false;
+}
 export function createNativeMusicBox(world,invokeVirtual){
  const fail=n=>{throw Error(`Native Music Box requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -86,6 +96,7 @@ export function createNativeMusicBox(world,invokeVirtual){
  // Destructor 1310 before the inlined ToySprite tail: module tables, the playing
  // sound stopped, the song vector freed. Then ToySprite's film delete and Alpo.
  function destroyPrefix(actor,tables){
+  if(trackMenus.get(world)?.actor===actor)trackMenus.delete(world);
   const s=actor.execution,vb=s.field130;s.field0=tables.root;s.field3430.field0=tables.host;s.field364c.field0=tables.member;s[`field${(vb.field4+0x130).toString(16)}`].field0=tables.head;
   try{
    if(s.flag3c74!==0)stopMine(actor);
@@ -168,6 +179,7 @@ export function createNativeMusicBox(world,invokeVirtual){
  }
  // +1fc (23b0): ToySprite::AddInHostExtraCode, then inside a sprite host the box shuts.
  function added(actor,host){
+  if(trackMenus.get(world)?.actor===actor)trackMenus.delete(world);
   const s=actor.execution;createNativeToySceneMembership(world).added(actor,host);
   if(nil(call('castNativeHost',actor,host,'AlpoSprite')))return;
   if(s.flag3c74!==0)stopMine(actor);
@@ -178,8 +190,49 @@ export function createNativeMusicBox(world,invokeVirtual){
  function setUsed(actor){const s=actor.execution;s.flag3c70=1;if(s.field3cb0!==0)s.field3ca8=draw()%s.field3cb0;}
  // +2f0 (2330): a song file name starting with "love" (any case) marks a love song.
  function setLove(actor,path){const name=text(path),start=name.lastIndexOf('\\')+1;actor.execution.flag3c73=/^love/i.test(name.slice(start))?1:0;}
+ // Selection reuses the original button's playback, countdown, Foley and events.
+ function selectTrack(actor,index=null){
+  const t=actor.execution;
+  if(world.global66a098.fieldc!==actor)createNativeReferenceLink(world).assign(world.global66a098,actor);
+  t.flag3c72=t.field3cb0!==0?1:0;t.flag3c74=t.field3cb0!==0&&shell().flag3ec!==0?1:0;t.flag3c98=1;t.field3ca0=0;
+  stopMine(actor);
+  if(index!==null){t.field3ca8=index;setLove(actor,nativeRuntimeMemoryFor(actor).bytes(t.field3cb4,index<<8,256));}
+  if(t.flag3c72!==0&&t.flag3c74!==0){if(index===null)t.field3ca8=((t.field3ca8+1)|0)%t.field3cb0;playSong(actor);}
+  t.field3cac=draw()%225+675;
+  playIndex(actor,draw()%2);
+  shell().field514=10;notify(0xd,actor);
+ }
+ function requestTracks(actor){
+  const t=actor.execution,count=t.field3cb0|0;if(count<1)return;
+  // Larger user-added catalogs keep the original cycle behavior instead of losing rows.
+  if(count>256)return selectTrack(actor);
+  const host=t.field3b64,vector=t.field3cb4;
+  frame(actor,580,(h,raw)=>{
+   const old=shell().field75c;if(!nil(old))call('destroyMenu',old);
+   const menu=call('createPopupMenu');shell().field75c=menu;
+   const info=h.bytes(raw,0,44),d=new DataView(info.buffer,info.byteOffset,44),label=h.bytes(raw,44,512);
+   for(let i=0;i<count;i++){
+    const path=text(h.bytes(vector,i<<8,256)),name=path.slice(path.lastIndexOf('\\')+1).replace(/\.wav$/i,'').replaceAll('&','&&');
+    if(name.length>=label.length)fail('bounded track label');label.fill(0);label.set(Uint8Array.from(name,c=>c.charCodeAt(0)));
+    info.fill(0);for(const offset of[24,28,36])h.writePointer(info,offset,null);
+    d.setUint32(0,44,true);d.setUint32(4,0x1b,true);d.setUint32(12,i===t.field3ca8?8:0,true);d.setUint32(16,NATIVE_MUSIC_BOX_TRACK_COMMAND+i,true);h.writePointer(info,36,label);d.setUint32(40,name.length,true);
+    call('insertMenuItemA',menu,i,1,info);
+   }
+   const point=h.bytes(raw,556,8),pd=new DataView(point.buffer,point.byteOffset,8);pd.setInt32(0,t.field3c90,true);pd.setInt32(4,t.field3c8c,true);call('clientToScreen',shell().field540,point);
+   shell().field504=pd.getInt32(0,true);shell().field508=pd.getInt32(4,true);shell().flag50c=1;
+   const notice=h.bytes(raw,560,20);notice.fill(0);new DataView(notice.buffer,notice.byteOffset,20).setInt32(0,9,true);h.writePointer(notice,4,menu);
+   trackMenus.set(world,{actor,select:index=>{
+    if(shell().field75c!==menu||t.field3b64!==host||t.field3cb4!==vector||t.field3cb0!==count||index<0||index>=count||!t.flag3c71||!nil(v(actor,0x21c))||!nil(world.global66a088.fieldc)||(!nil(world.global66a098.fieldc)&&world.global66a098.fieldc!==actor)||t.flag1c8!==0||nil(call('castNativeHost',actor,host,'Area')))return;
+    selectTrack(actor,index);
+   }});
+   if(world.queueNativeAreaNotice===undefined)createNativeApplicationNotice(world).queue(world.global6587e0,notice);else call('queueNativeAreaNotice',world.global6587e0,notice);
+  });
+  if(world.global66a098.fieldc!==actor)createNativeReferenceLink(world).assign(world.global66a098,actor);
+  shell().field514=10;
+ }
  // Host +0 RunClicks (1a10): a click on the lid asks to toggle it; a click on the button of
- // an open box starts the next song and claims the user stop. Then AlpoSprite::RunClicks.
+ // an open box originally starts the next song. The port opens the native track
+ // menu instead, retaining the user stop so the same press cannot pick it up.
  // Also accept the second press reported as a double-click; the original ignores it.
  function runClicks(actor,baseInput){
   const t=actor.execution;
@@ -187,13 +240,7 @@ export function createNativeMusicBox(world,invokeVirtual){
    const inside=(l,tp,r,b)=>{const x=shell().field2f8,y=shell().field2fc;return x>=l&&x<r&&y>=tp&&y<b;};
    if(inside(t.field3c78,t.field3c7c,t.field3c80,t.field3c84)){t.flag3c70=1;shell().field514=10;}
    if(inside(t.field3c88,t.field3c8c,t.field3c90,t.field3c94)&&t.flag3c71!==0){
-    if(world.global66a098.fieldc!==actor)createNativeReferenceLink(world).assign(world.global66a098,actor);
-    t.flag3c72=t.field3cb0!==0?1:0;t.flag3c74=t.field3cb0!==0&&shell().flag3ec!==0?1:0;t.flag3c98=1;t.field3ca0=0;
-    stopMine(actor);
-    if(t.flag3c72!==0&&t.flag3c74!==0){const next=(t.field3ca8+1)|0;t.field3ca8=next%t.field3cb0;playSong(actor);}
-    t.field3cac=draw()%225+675;
-    playIndex(actor,draw()%2);
-    shell().field514=10;notify(0xd,actor);
+    requestTracks(actor);
    }
   }
   return baseInput(actor);

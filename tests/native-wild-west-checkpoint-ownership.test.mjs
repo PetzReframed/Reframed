@@ -4,6 +4,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeWildWestAreaConstruction,NATIVE_WILD_WEST_MODULE_SHA256} from '../web/native-wild-west-area-construction.js';
 import {createNativeWildWestRoomContents} from '../web/native-wild-west-room-contents.js';
+import {createNativeWildWestFinds} from '../web/native-wild-west-finds.js';
 import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables} from '../web/native-family-room-toy-construction.js';
 import {createNativeDesertTortoise} from '../web/native-desert-tortoise.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
@@ -36,6 +37,14 @@ test('active Host snapshot can restore temporary Wild West owners; native KillTe
  createNativeHostObjectSaving(world).save(area,1);assert.equal(new DataView(read('ListSize',4).buffer).getInt32(0,true),1);assert.equal(new DataView(read('AlpoInfo',0x2b4).buffer).getUint16(0x20c,true),1001);
  // Exporting the original found owner changes native cleanup eligibility.
  area.fieldc90=temp;temp.execution.field3b64=null;removed.length=0;createNativeWildWestRoomContents(world).killTemp(area);assert.deepEqual(removed,[]);assert.equal(area.fieldc90,temp);
+ // Case admission retires a found toy instead of retaining a live child.
+ // A subsequent checkpoint must not resolve the room's retired raw pointer.
+ world.getNativeWildWestFindStackBytes=(_a,n)=>new Uint8Array(n);
+ createNativeWildWestFinds(world).destroy(temp,a=>world.freeNativePetConstruction(a));
+ assert.equal(area.fieldc90,null);world.global66a860=children.length;
+ assert.equal(createBrowserWorldCheckpoint(world).capture().captured,true);
+ assert.equal(new DataView(read('ListSize',4).buffer).getInt32(0,true),1);
+ assert.equal(new DataView(read('AlpoInfo',0x2b4).buffer).getUint16(0x20c,true),1001);
  // A departing temporary turtle can die independently of room KillTemp.
  // Its original room's raw slot must be cleared even after it has moved away,
  // before the next browser checkpoint or room cleanup dereferences that slot.

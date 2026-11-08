@@ -1,4 +1,6 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeOberonSceneReferences} from './native-oberon-construction.js';
+import {isNativeWildWestAreaTable} from './native-wild-west-area-construction.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
 
@@ -41,6 +43,19 @@ export function createNativeWildWestFinds(world,invokeVirtual){
  }
  // The caller supplies the existing ToySprite table/film/Alpo destructor;
  // this DLL owns the additional automatic actor slot around that body.
- function destroy(actor,destroyToy){return frame(actor,4,(heap,raw)=>{heap.writePointer(raw,0,actor);return destroyToy(actor,true);});}
+ function destroy(actor,destroyToy){return frame(actor,4,(heap,raw)=>{
+  // The room borrows this raw pointer. Case admission can retire the find
+  // before room exit; checkpoints and KillTemp must not read freed storage.
+  const manager=world.global66a810;
+  if(manager?.field38){
+   const token=heap.token(actor),areas=nativeOberonSceneReferences(manager.field34);
+   for(let i=0;i<manager.field38;i++){
+    const area=areas[i].fieldc;if(area===null||area===0||!isNativeWildWestAreaTable(area.field0))continue;
+    const bytes=heap.bytes(area,0xc90,4);
+    if(new DataView(bytes.buffer,bytes.byteOffset,4).getUint32(0,true)===token)area.fieldc90=null;
+   }
+  }
+  heap.writePointer(raw,0,actor);return destroyToy(actor,true);
+ });}
  return{tail,properties,foley,destroy};
 }

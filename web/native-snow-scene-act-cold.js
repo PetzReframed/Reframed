@@ -12,8 +12,8 @@ import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
 import {createNativeTraitMapping} from './native-trait-mapping.js';
 
 // Snow Scene.env GoalActCold: Filter41a0..44d2, Execute44e0..45b5.
-// The filter consumes no RNG. Execute subtracts energy and adds hunger; it
-// does not directly change illness. PetzInfo::GetAdultAge4db2b0 returns30.
+// The filter consumes no RNG. Execute subtracts biorhythm0 (Energy) and adds
+// biorhythm3 (Sickness; original Sliders dialog111). GetAdultAge4db2b0 returns30.
 export const isNativeSnowSceneActColdTable=t=>isNativeSnowSceneBehaviorTable(t)&&t===nativeSnowSceneBehaviorTables(t.module).actCold;
 export function createNativeSnowSceneActCold(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native Snow ActCold requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native Snow ActCold requires synchronous ${n}.`);return r;};
@@ -58,8 +58,8 @@ export function createNativeSnowSceneActCold(world){
   if(status!==0){if(status>2&&status<=4)token.field34=5;return;}
   token.flag138=1;token.field44=53;token.field68=459;token.field6c=0;token.field70=0;
   const globals=()=>createNativeSnowSceneBehaviorRegistration(world).globals(module,nativeRuntimeMemoryFor(a));
-  const first=v(a,0x410,14,1,50),energy=divide(globals().field8,first),second=v(a,0x410,14,1,50),hunger=divide(globals().fielda,second);
-  value(a,0,0x18,energy);value(a,3,0x14,hunger);
+  const first=v(a,0x410,14,1,50),energy=divide(globals().field8,first),second=v(a,0x410,14,1,50),sickness=divide(globals().fielda,second);
+  value(a,0,0x18,energy);value(a,3,0x14,sickness);
  }
  return{filter,executeGoal};
 }

@@ -125,3 +125,32 @@ test('actual floor prevents long feet-first landings for cats/bunnies and dogs/p
   assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
  }
 });
+
+// 50a061..50a0c4: a failed trait-2 chance falls through to the cat roll.
+test('landing chance fallthrough preserves exact cat/dog RNG and short-circuit trait order',()=>{
+ const cases=[
+  {name:'cat final succeeds',species:0,draws:[30,24],traits:[19,81,19],action:0x7e,tail:[['species',0],['roll',24],['trait',0],['trait',1],['trait',2]]},
+  {name:'cat final roll fails at25',species:0,draws:[30,25],traits:[19,81,19],action:0x7d,tail:[['species',0],['roll',25]]},
+  {name:'cat first trait fails at20',species:0,draws:[30,0],traits:[20,81,19],action:0x7d,tail:[['species',0],['roll',0],['trait',0]]},
+  {name:'cat second trait fails at80',species:0,draws:[30,0],traits:[19,80,19],action:0x7d,tail:[['species',0],['roll',0],['trait',0],['trait',1]]},
+  {name:'cat third trait fails at20',species:0,draws:[30,0],traits:[19,81,20],action:0x7d,tail:[['species',0],['roll',0],['trait',0],['trait',1],['trait',2]]},
+  {name:'dog has no final roll',species:1,draws:[30],traits:[],action:0x7d,tail:[['species',1]]},
+  {name:'cat first chance succeeds',species:0,draws:[29],traits:[],action:0x7e,tail:[]},
+  {name:'dog first chance succeeds',species:1,draws:[29],traits:[],action:0x7e,tail:[]},
+ ];
+ for(const c of cases){
+  const f=fixture({returns:{species:c.species,centre:470,floor:500,y:300}}),base=f.world.invokeNativeState10Virtual,trace=[],draws=[...c.draws];let recording=false;
+  f.world.nextRandom=()=>{assert.ok(draws.length,`${c.name}: unexpected RNG`);const n=draws.shift();trace.push(['roll',n]);return n<<2;};
+  f.world.invokeNativeState10Virtual=(a,t,slot,...args)=>{
+   if(slot===0x72c){recording=true;trace.push(['metric',args[1]]);return args[1]===2?76:0;}
+   if(slot===0x40c){trace.push(['chance',...args]);return 30;}
+   if(slot===0x18c&&recording){trace.push(['species',c.species]);return c.species;}
+   if(slot===0x414&&recording){trace.push(['trait',args[1]]);return c.traits[args[1]];}
+   if(slot===0x8b8&&recording){trace.push(['action',args[0]]);recording=false;}
+   return base(a,t,slot,...args);
+  };
+  f.api.execute(f.actor,1,0);
+  assert.deepEqual(trace,[['metric',1],['metric',2],['chance',2,0,10],['roll',c.draws[0]],...c.tail,['action',c.action]],c.name);
+  assert.equal(draws.length,0,c.name);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ }
+});

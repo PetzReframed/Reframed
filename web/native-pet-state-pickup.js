@@ -14,6 +14,7 @@ import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {createNativePettingCleanup} from './native-petting-cleanup.js';
 import {createNativePetPickupAttachment} from './native-pet-pickup-attachment.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 
 // State18 descriptor5bdf3c: complete4fb880..4fba7c (508 bytes).
 // The eight local bytes hold the entry point. PopPetScript's output reuses
@@ -25,7 +26,7 @@ export function createNativePetStatePickup(world){
  const known=table=>isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address),low=value=>(Number(value)&255)!==0,nil=value=>value===null||value===0;
  function invoke(actor,table,slot,...args){
   if(world.invokeNativePickupStateVirtual!==undefined)return call('invokeNativePickupStateVirtual',actor,table,slot,...args);
-  if(nativeFamilyRoomToyKind(table)&&[0x18c,0x274].includes(slot))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if((nativeFamilyRoomToyKind(table)||isNativeEnchantedBoxTable(table))&&[0x18c,0x274].includes(slot))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //Both boxes inherit GetAdjValue; their own SetUsed is ret4.
   if((nativeAdoptionBallKind(table)||nativeStarterToyKind(table))&&slot===0x274)return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //4fba0b: the picked-up toy's class +274 (SetUsed 4a88f0, Sprite_Chew 495aa0 or the Plush body)
   if(known(table)){
    if([0x38c,0x390,0x394,0x738].includes(slot))return createNativePetPickupAttachment(world).invoke(actor,table,slot,...args);
@@ -36,6 +37,7 @@ export function createNativePetStatePickup(world){
    if(slot===0x26c)return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);
    if(slot===0x18c)return actor.execution[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];
   }
+  if(typeof world.invokeUnknownNativePickupStateVirtual!=='function')fail(`invokeUnknownNativePickupStateVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
   return call('invokeUnknownNativePickupStateVirtual',actor,table,slot,...args);
  }
  const child=(actor,slot,...args)=>invoke(actor,actor.execution.field0,slot,...args);

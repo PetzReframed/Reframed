@@ -38,7 +38,7 @@ export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=
 // it writes; every member must be the file its backup.json entry names. Each
 // store then adds the names it does not hold yet: pets, then playscenes, then
 // photos; a stored pet, playscene or photo with the same name is kept.
-export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads=null,file}){
+export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads=null,file,beforeRestore=async()=>true}){
  const {manifest,members}=await decodeBackupArchive(file,BROWSER_PLAYER_BACKUP_LIST,MEMBER);
  const withUploads=Object.hasOwn(manifest??{},'uploads');if(!exactKeys(manifest,['format','version','pets','playscenes','photos',...(withUploads?['uploads']:[])])||manifest.format!==BROWSER_PLAYER_BACKUP_FORMAT||manifest.version!==BROWSER_PLAYER_BACKUP_VERSION)throw Error('This file is not a supported player backup.');
  const ids=new Map(),files=new Map();
@@ -47,6 +47,9 @@ export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads
  if(uploadEntries.length&&!uploads)throw Error('This backup has uploaded files, which need the uploads store.');
  const listed=[...petEntries.map(e=>[petMember(e.directory,e.name),e.id]),...sceneEntries.map(e=>[sceneMember(e.name),e.id]),...photoEntries.map(e=>[photoMember(e.name),e.id]),...uploadEntries.map(e=>[uploadMember(e.folder,e.name),e.id])];
  if(listed.length!==members.size||listed.some(([member,id])=>ids.get(member)!==id))throw Error('Player backup files do not match its backup.json list.');
+ // File > Restore closes the running Application only after all validation.
+ // A cancelled native close leaves every store untouched.
+ if(!await beforeRestore())return null;
  const restoredPets=await pets.restoreFiles(petEntries),restoredScenes=await playscenes.restoreFiles(sceneEntries);
  const restoredPhotos=await photos.restoreFiles(photoEntries);
  return{pets:restoredPets,playscenes:restoredScenes,photos:restoredPhotos,...(uploads?{uploads:await uploads.restoreFiles(uploadEntries)}:{})};

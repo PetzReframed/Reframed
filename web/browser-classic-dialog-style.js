@@ -116,6 +116,24 @@ ${W} .nd-msg-buttons .nd-push{width:75px;height:23px}
 // blocks <style> elements and data: images, so the rules are a constructed
 // sheet adopted once per document and the glyphs are blob: URLs (made in the
 // runtime's own realm; a worker's blob: URLs load in its same-origin page).
+const filePickerDocuments=new WeakSet();
+// The page-owned native file/picture pickers share readable phone controls.
+// Scope every rule to these pickers; archive panels and resource dialogs keep their own styles.
+export function installFilePickerStyle(doc){
+ installClassicDialogStyle(doc);if(filePickerDocuments.has(doc))return;
+ const sheet=new doc.defaultView.CSSStyleSheet();sheet.replaceSync(`@media(max-width:1055px){
+ dialog[data-native-file-picker]{box-sizing:border-box;width:480px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;font-size:16px;line-height:22px}
+ dialog[data-native-file-picker] .nd-caption{height:auto;min-height:40px;padding:8px;font-size:16px;line-height:22px;white-space:normal;overflow-wrap:anywhere}
+ dialog[data-native-file-picker] .nd-msg-body{max-width:none;padding:12px}
+ dialog[data-native-file-picker] p,dialog[data-native-file-picker] label{font:inherit;overflow-wrap:anywhere}
+ dialog[data-native-file-picker] label{display:block}
+ dialog[data-native-file-picker] input[type=file]{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:44px;font:inherit}
+ dialog[data-native-file-picker] input::file-selector-button{min-height:44px;font:inherit;white-space:normal}
+ dialog[data-native-file-picker] .nd-msg-buttons{flex-wrap:wrap;padding:12px;gap:8px}
+ dialog[data-native-file-picker] .nd-push,dialog[data-native-file-picker] .nd-push:hover:not(:disabled){font:inherit;line-height:22px;min-height:44px;height:auto;min-width:96px;max-width:100%;padding:10px 12px;white-space:normal}
+ dialog[data-native-file-picker] .nd-msg-buttons .nd-push{flex:1 1 96px;width:auto;height:auto}
+ }`);doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];filePickerDocuments.add(doc);
+}
 const adopted=new WeakSet();
 export function installClassicDialogStyle(doc){
  if(adopted.has(doc))return;const view=doc.defaultView,urls=new Map(),sheet=new view.CSSStyleSheet();

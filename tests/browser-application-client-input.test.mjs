@@ -4,8 +4,8 @@ import {createBrowserApplicationInputPlatform} from '../web/browser-application-
 import {createBrowserMessagePlatform} from '../web/browser-message-platform.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 function setup(){const doc=new EventTarget();doc.defaultView=new EventTarget();const container={ownerDocument:doc,clientWidth:500,clientHeight:300,getBoundingClientRect:()=>({left:10,top:20,width:1000,height:600})},input=createBrowserApplicationInputPlatform({container}),jobs=[],received=[],sent=[],heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),messages=createBrowserMessagePlatform(heap,{getCursorPosition:()=>input.cursorPosition()??{x:0,y:0},schedule:fn=>{jobs.push(fn);return fn;},cancel:()=>{},now:()=>10});
- const client=new EventTarget();Object.assign(client,{clientWidth:200,clientHeight:100,getBoundingClientRect:()=>({left:50,top:80,width:400,height:200}),contains:t=>t===client,focus:()=>{doc.activeElement=client;},setPointerCapture:id=>captures.add(id),releasePointerCapture:id=>captures.delete(id),hasPointerCapture:id=>captures.has(id)});const captures=new Set(),hwnd=messages.createWindow(m=>received.push(m)),bridge=createBrowserApplicationClientInput({container,inputPlatform:input,messagePlatform:messages,sendMessage:(...a)=>{sent.push(a);return 0;}});bridge.bindWindow(hwnd,{client,classStyle:11});
- const event=(type,values={},target=client)=>{const e=new Event(type,{cancelable:true});Object.assign(e,{clientX:70,clientY:100,buttons:0,button:0,detail:1,shiftKey:false,ctrlKey:false,...values});Object.defineProperty(e,'target',{value:target});doc.dispatchEvent(e);return e;};const flush=()=>{while(jobs.length)jobs.shift()();};return{doc,client,captures,input,bridge,messages,received,sent,hwnd,event,flush};}
+ const client=new EventTarget();Object.assign(client,{style:{touchAction:'auto'},clientWidth:200,clientHeight:100,getBoundingClientRect:()=>({left:50,top:80,width:400,height:200}),contains:t=>t===client,focus:()=>{doc.activeElement=client;},setPointerCapture:id=>captures.add(id),releasePointerCapture:id=>captures.delete(id),hasPointerCapture:id=>captures.has(id)});const captures=new Set(),hwnd=messages.createWindow(m=>received.push(m)),bridge=createBrowserApplicationClientInput({container,inputPlatform:input,messagePlatform:messages,sendMessage:(...a)=>{sent.push(a);return 0;}});bridge.bindWindow(hwnd,{client,classStyle:11});
+ const event=(type,values={},target=client)=>{const e=new Event(type,{cancelable:true});const {eventTime,...fields}=values;if(eventTime!==undefined)Object.defineProperty(e,'timeStamp',{value:eventTime});Object.assign(e,{clientX:70,clientY:100,buttons:0,button:0,detail:1,shiftKey:false,ctrlKey:false,...fields});Object.defineProperty(e,'target',{value:target});doc.dispatchEvent(e);return e;};const flush=()=>{while(jobs.length)jobs.shift()();};return{container,doc,client,captures,input,bridge,messages,received,sent,hwnd,event,flush};}
 test('posts real scaled client coordinates and button/modifier masks, replacing only the second down for CS_DBLCLKS',()=>{const f=setup();f.event('mousedown',{buttons:1,shiftKey:true});f.event('mouseup');f.event('mousedown',{buttons:1,detail:2});f.event('mouseup');f.flush();assert.deepEqual(f.received.map(x=>[x.message,x.wParam,x.lParam]),[[513,5,655370],[514,0,655370],[515,1,655370],[514,0,655370]]);assert.deepEqual(f.received[0].x,30);assert.equal(f.input.hostServices.getAsyncKeyState(1),1);assert.equal(f.doc.activeElement,f.client);f.bridge.dispose();f.input.dispose();});
 test('native capture owns outside routing, sends synchronous loss notice and unbind retires capture',()=>{const f=setup();f.event('pointerdown',{pointerType:'mouse',pointerId:7,buttons:1});f.event('mousedown',{buttons:1});assert.equal(f.bridge.hostServices.setCapture(f.hwnd),null);assert.ok(f.captures.has(7));f.event('mousemove',{clientX:30,clientY:60,buttons:1},{});f.flush();assert.deepEqual(f.received.at(-1).lParam,(-10<<16)|65526);assert.equal(f.bridge.hostServices.setCapture(f.hwnd),f.hwnd);assert.equal(f.sent.length,0);f.bridge.unbindWindow(f.hwnd);assert.equal(f.bridge.hostServices.getCapture(),null);assert.deepEqual(f.sent,[[f.hwnd,0x215,0,null]]);assert.equal(f.captures.size,0);f.event('mouseup',{},{});f.flush();assert.equal(f.received.length,2);f.bridge.dispose();});
 test('focused keyboard preserves repeat, up transition and extended scan bits; unfocused keys stay outside native queue',()=>{const f=setup();f.event('keydown',{code:'Space',keyCode:32});f.flush();assert.equal(f.received.length,0);f.client.focus();f.event('keydown',{code:'ArrowRight',keyCode:39});f.event('keydown',{code:'ArrowRight',keyCode:39,repeat:true});f.event('keyup',{code:'ArrowRight',keyCode:39});f.flush();assert.deepEqual(f.received.map(m=>[m.message,m.wParam,m.lParam>>>0]),[[256,39,0x14d0001],[256,39,0x414d0001],[257,39,0xc14d0001]]);f.bridge.dispose();f.event('keydown',{code:'Space',keyCode:32});f.flush();assert.equal(f.received.length,3);});
@@ -14,7 +14,7 @@ test('browser cancellation releases native capture without inventing a button re
 
 test('save suspension queues synchronous capture loss behind posted client input',()=>{const f=setup(),resumeMessages=f.messages.suspend(),resumeInput=f.bridge.suspend();f.event('pointerdown',{pointerType:'mouse',pointerId:9,buttons:1});f.bridge.hostServices.setCapture(f.hwnd);f.event('mousedown',{buttons:1});f.event('pointercancel',{pointerId:9});f.flush();assert.deepEqual(f.sent,[]);assert.deepEqual(f.received,[]);resumeInput();resumeMessages();f.flush();assert.deepEqual(f.received.map(m=>m.message),[0x201,31,0x215]);f.bridge.dispose();});
 // Port addition: the wheel over the client posts WM_MOUSEWHEEL (signed delta, key state, screen point) and the page does not scroll.
-test('wheel over the client posts WM_MOUSEWHEEL with Windows deltas and key state and keeps the page still',()=>{const f=setup(),wheel=values=>{const e=new Event('wheel',{cancelable:true});Object.assign(e,{clientX:70,clientY:100,buttons:0,shiftKey:false,ctrlKey:false,deltaMode:0,deltaY:0,...values});f.client.dispatchEvent(e);return e;};
+test('wheel over the client posts WM_MOUSEWHEEL with Windows deltas and key state and keeps the page still',()=>{const f=setup(),wheel=values=>{const e=new Event('wheel',{cancelable:true});const {eventTime,...fields}=values;if(eventTime!==undefined)Object.defineProperty(e,'timeStamp',{value:eventTime});Object.assign(e,{clientX:70,clientY:100,buttons:0,shiftKey:false,ctrlKey:false,deltaMode:0,deltaY:0,...values});f.client.dispatchEvent(e);return e;};
  const events=[wheel({wheelDeltaY:-120,deltaY:100,buttons:1}),wheel({deltaMode:1,deltaY:-3,shiftKey:true}),wheel({deltaY:-50}),wheel({deltaY:0.2}),wheel({ctrlKey:true,wheelDeltaY:120})];f.flush();
  assert.ok(events.every(e=>e.defaultPrevented));
  const point=(40<<16)|30;assert.deepEqual(f.received.map(m=>[m.message,m.wParam>>>0,m.lParam]),[[0x20a,0xff880001,point],[0x20a,0x00780004,point],[0x20a,0x003c0000,point],[0x20a,0x00780008,point]]);
@@ -26,3 +26,61 @@ test('pointer cancellation, lost capture and blur order cancellation after poste
 });
 test('ordinary release preserves its queued click and posts no cancellation',()=>{const f=setup();let cancelled=0;f.input.cancelApplicationPointers=()=>cancelled++;f.event('pointerdown',{pointerType:'mouse',pointerId:7,buttons:1});f.event('mousedown',{buttons:1});f.bridge.hostServices.setCapture(f.hwnd);f.event('pointerup',{pointerId:7});f.event('mouseup');f.bridge.hostServices.releaseCapture();f.event('lostpointercapture',{pointerId:7});f.flush();assert.deepEqual(f.received.map(m=>m.message),[513,514]);assert.equal(cancelled,0);f.bridge.dispose();f.input.dispose();});
 test('legacy input adapter without cancellation API keeps capture-only cancellation',()=>{const f=setup();delete f.input.cancelApplicationPointers;f.event('pointerdown',{pointerType:'mouse',pointerId:7,buttons:1});f.event('mousedown',{buttons:1});f.bridge.hostServices.setCapture(f.hwnd);f.event('pointercancel',{pointerId:7});f.flush();assert.deepEqual(f.received.map(m=>m.message),[513]);f.bridge.dispose();f.input.dispose();});
+
+test('touch posts scaled left drag once, captures outside movement, and suppresses compatibility mouse',()=>{
+ const f=setup();f.event('pointerdown',{pointerType:'touch',pointerId:11,isPrimary:true,buttons:1});assert.ok(f.captures.has(11));
+ f.event('pointermove',{pointerType:'touch',pointerId:11,clientX:110,clientY:120,buttons:1},{});f.event('pointerup',{pointerType:'touch',pointerId:11,clientX:110,clientY:120});
+ f.event('mousedown',{buttons:1});f.event('mouseup');f.flush();assert.deepEqual(f.received.map(m=>[m.message,m.wParam,m.lParam]),[[513,1,655370],[512,1,1310750],[514,0,1310750]]);assert.equal(f.captures.size,0);assert.equal(f.input.buttonDown(1),false);
+ f.event('pointerdown',{pointerType:'mouse',pointerId:3,buttons:1});f.event('mousedown',{buttons:1});f.flush();assert.equal(f.received.at(-1).message,513);f.bridge.dispose();f.input.dispose();
+});
+
+test('Lift touch locks right button, ignores second contact, and cancellation clears held state',()=>{
+ for(const cause of ['pointercancel','lostpointercapture','blur']){
+  const f=setup();let mode='lift';f.client.ownerDocument=f.doc;
+  // The game container owns the mode; use the fixture container exposed below.
+  f.container.getAttribute=()=>mode;
+  f.event('pointerdown',{pointerType:'touch',pointerId:11,isPrimary:true,buttons:1});mode='interact';
+  f.event('pointerdown',{pointerType:'touch',pointerId:12,isPrimary:false,buttons:1});f.event('pointerup',{pointerType:'touch',pointerId:12});
+  assert.equal(f.input.buttonDown(2),true);const cursor=f.input.cursorPosition();f.event('pointermove',{pointerType:'touch',pointerId:12,clientX:900,clientY:800});assert.deepEqual(f.input.cursorPosition(),cursor,'secondary touch cannot move the native cursor');f.event('pointermove',{pointerType:'touch',pointerId:11,buttons:1});
+  if(cause==='blur')f.doc.defaultView.dispatchEvent(new Event('blur'));else f.event(cause,{pointerType:'touch',pointerId:11});f.flush();
+  assert.deepEqual(f.received.slice(0,2).map(m=>[m.message,m.wParam]),[[516,2],[512,2]]);assert.equal(f.received.some(m=>m.message===513),false);assert.equal(f.input.buttonDown(2),false);assert.equal(f.captures.size,0);assert.ok(f.received.some(m=>m.message===31));f.bridge.dispose();f.input.dispose();
+ }
+});
+
+test('touch on DOM controls is not captured or cancelled by the gameplay adapter',()=>{
+ const f=setup(),button={closest:()=>({}),};const e=f.event('pointerdown',{pointerType:'touch',pointerId:1,isPrimary:true},button);f.flush();assert.equal(e.defaultPrevented,false);assert.equal(f.received.length,0);assert.equal(f.captures.size,0);f.bridge.dispose();f.input.dispose();
+});
+
+test('touch double taps use native double-click messages but moved or changed-button gestures do not',()=>{
+ const f=setup();let mode='interact';f.container.getAttribute=()=>mode;
+ const tap=id=>{f.event('pointerdown',{pointerType:'touch',pointerId:id,isPrimary:true});f.event('pointerup',{pointerType:'touch',pointerId:id});};tap(1);tap(2);f.flush();assert.deepEqual(f.received.map(m=>m.message),[513,514,515,514]);
+ mode='lift';tap(3);tap(4);f.flush();assert.deepEqual(f.received.slice(-4).map(m=>m.message),[516,517,518,517]);
+ f.event('pointerdown',{pointerType:'touch',pointerId:5,isPrimary:true});f.event('pointermove',{pointerType:'touch',pointerId:5,clientX:110});f.event('pointerup',{pointerType:'touch',pointerId:5,clientX:110});tap(6);f.flush();assert.equal(f.received.at(-2).message,516);f.bridge.dispose();f.input.dispose();
+});
+
+
+test('stationary long hold is not the first half of a double tap; cancel and unbind retire touch state',()=>{
+ const f=setup();f.container.getAttribute=()=>'lift';
+ const pointer=(type,id,time)=>f.event(type,{pointerType:'touch',pointerId:id,isPrimary:true,eventTime:time});
+ pointer('pointerdown',1,1000);pointer('pointerup',1,3000);pointer('pointerdown',2,3100);pointer('pointerup',2,3200);f.flush();assert.deepEqual(f.received.map(m=>m.message),[516,517,516,517]);
+ pointer('pointerdown',3,4000);pointer('pointercancel',3,4050);pointer('pointerdown',4,4100);f.flush();assert.equal(f.received.at(-1).message,516);assert.equal(f.input.buttonDown(2),true);
+ f.bridge.unbindWindow(f.hwnd);assert.equal(f.input.buttonDown(2),false);assert.equal(f.captures.size,0);f.bridge.dispose();f.input.dispose();
+});
+
+
+test('game clients permit pinch zoom without single-finger page pan and restore prior style on disposal',()=>{
+ const f=setup();assert.equal(f.client.style.touchAction,'pinch-zoom');f.bridge.dispose();assert.equal(f.client.style.touchAction,'auto');f.input.dispose();
+});
+
+
+test('real mouse hover resumes after touch while compatibility mouse and active-touch interference stay suppressed',()=>{
+ const f=setup();try{
+  f.event('pointerdown',{pointerType:'touch',pointerId:11,isPrimary:true,buttons:1});
+  f.event('pointermove',{pointerType:'mouse',pointerId:1,clientX:200});f.event('mousemove',{clientX:200});
+  f.event('pointerup',{pointerType:'touch',pointerId:11});f.flush();assert.deepEqual(f.received.map(m=>m.message),[513,514]);
+  f.event('mousemove',{clientX:210});f.event('mousedown',{buttons:1});f.event('mouseup');f.flush();assert.equal(f.received.length,2,'compatibility mouse is still suppressed after release');
+  f.event('pointermove',{pointerType:'mouse',pointerId:1,clientX:110,clientY:120});f.event('mousemove',{clientX:110,clientY:120});f.flush();
+  assert.deepEqual(f.received.at(-1)&&[f.received.at(-1).message,f.received.at(-1).lParam],[512,1310750]);
+  assert.equal(f.received.length,3);assert.equal(f.input.buttonDown(1),false);
+ }finally{f.bridge.dispose();f.input.dispose();}
+});

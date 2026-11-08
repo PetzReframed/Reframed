@@ -60,6 +60,9 @@ class HauntedBoxEvidence(unittest.TestCase):
             a=target(self.p,self.pi,u32(self.p,0x1000696c+off));b=target(self.e,self.ei,u32(self.e,0x100065a8+off))
             if off in own:continue
             self.assertEqual(a,b,hex(off))
+        # Plan8 sends SetVelocity before SetUsed to either canonical Box.
+        self.assertEqual(target(self.p,self.pi,u32(self.p,0x1000696c+0x298)),0x4a89e0)
+        self.assertEqual(target(self.e,self.ei,u32(self.e,0x100065a8+0x298)),0x4a89e0)
         # +40 is AlpoSprite::SetHoldPoint here, the Enchanted Box has its own 100012a0.
         self.assertEqual(target(self.p,self.pi,u32(self.p,0x1000696c+0x40)),0x4a82b0)
         self.assertEqual(target(self.p,self.pi,u32(self.p,0x1000696c+0x268)),0x4b2670)

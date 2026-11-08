@@ -21,7 +21,7 @@ class SnowActColdEvidence(unittest.TestCase):
         self.assertEqual(struct.unpack('<ddd',read(0x9278,24)),(1.0,0.005,1.1))
         self.assertEqual(struct.unpack('<hh',read(0xb14c,4)),(100,100))
         self.assertIn(bytes.fromhex('ff5018'),read(0x44e0,0xd5))  # energy subtraction
-        self.assertIn(bytes.fromhex('ff5214'),read(0x44e0,0xd5))  # hunger addition
+        self.assertIn(bytes.fromhex('ff5214'),read(0x44e0,0xd5))  # biorhythm3 (Sickness) addition
         exe=PeFile(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe')
         self.assertEqual(sha256(exe.data).hexdigest(),'908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab')
         offset=exe.rva_offset(0xdb2b0,6)

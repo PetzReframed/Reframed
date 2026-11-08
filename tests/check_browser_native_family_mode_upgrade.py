@@ -105,15 +105,22 @@ def verify_restore(saved, state):
 
 
 def close_game(page, poll):
-    page.get_by_role('button',name='Close game',exact=True).click()
+    def snapshot():
+        current = page.evaluate('entryModule.applicationSession.snapshot()')
+        assert current['phase'] != 'failed' and not current.get('error'), current
+        return current
+
+    current = snapshot()
+    if current['phase'] != 'closed':
+        page.get_by_role('button',name='Close game',exact=True).click()
     until = time.monotonic()+150
-    while page.evaluate("entryModule.applicationSession.snapshot().phase") != 'closed':
-        assert time.monotonic() < until, 'native Close timeout'
+    while (current := snapshot())['phase'] != 'closed':
+        assert time.monotonic() < until, ('native Close timeout', current)
         yes = page.get_by_role('alertdialog').get_by_role('button',name='Yes',exact=True)
         if yes.count() and yes.is_visible():
             yes.click()
         page.wait_for_timeout(100)
-    closed = page.evaluate('entryModule.applicationSession.snapshot().application')
+    closed = current['application']
     assert all(v == 0 for v in closed['heap'].values()) and all(v == 0 for v in closed['watchers'].values()), closed
     assert closed['stack'] == {'frames':0,'bytes':0} and closed['audio'] == {'interfaces':0,'comInitializations':0}, closed
     assert closed['mixers'] == 0 and closed['windows'] == {'classes':0,'windows':0}, closed

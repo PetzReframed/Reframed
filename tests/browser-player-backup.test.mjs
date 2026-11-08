@@ -21,6 +21,14 @@ const archive=(manifest,members)=>new File([encodeBackupArchive('backup.json',ma
 const unzip=async zip=>unzipSync(new Uint8Array(await zip.arrayBuffer()));
 const euro=new TextDecoder('windows-1252').decode(Uint8Array.of(0x80));
 
+test('restore validates before asking to close the game, and cancellation writes nothing',async()=>{
+ const empty={format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:[],playscenes:[],photos:[]},target=stores();let confirmations=0;
+ const beforeRestore=async()=>{confirmations++;assert.equal(target.calls.length,0);return false;};
+ const result=await restoreBrowserPlayerBackup({...target,file:archive(empty,{}),beforeRestore});assert.equal(result,null);assert.equal(confirmations,1);assert.equal(target.calls.length,0);
+ await assert.rejects(()=>restoreBrowserPlayerBackup({...target,file:archive({...empty,format:'invalid'},{}),beforeRestore}));assert.equal(confirmations,1);assert.equal(target.calls.length,0);
+ const success=await restoreBrowserPlayerBackup({...target,file:archive(empty,{}),beforeRestore:async()=>true});assert.equal(success.pets.imported,0);assert.equal(target.calls.length,3);
+});
+
 async function fixture(){
  const cat=new Uint8Array(readFileSync(PET)),garden=scene([1,2,3]),picture=bmp([40,0,0,0,7,8,9]),postcard=bmp([40,0,0,0,1]);
  const petFiles=[await file('Adopted Petz','Pouncer.pet',cat,{ctime:-7,mtime:1700000000}),await file('RunAway Petz','Pouncer2.pet',cat,{ctime:5,mtime:6}),await file('Petz Missing Breedz',euro+' Cat.pet',cat,{ctime:8,mtime:9})];

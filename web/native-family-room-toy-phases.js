@@ -71,7 +71,7 @@ import {createNativeToySnakeBasket} from './native-toy-snake-basket.js';
 import {createNativeFlute} from './native-flute.js';
 import {createNativeToyGenieLamp} from './native-toy-genie-lamp.js';
 import {createNativeSpriteBask} from './native-sprite-bask.js';
-import {createNativeSpriteShel,nativeSpriteShelSparkles} from './native-sprite-shel.js';
+import {createNativeSpriteShel,nativeSpriteShelSparkles,nativeSpriteShelRolls} from './native-sprite-shel.js';
 import {createNativeToyNightLight,isNativeNightLightTable,isNativeNightLightHostTable} from './native-toy-night-light.js';
 
 // Canonical module Host tables select native bodies independently of live root changes.
@@ -202,6 +202,7 @@ export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
   if(slot===8&&kind==='snkb')return createNativeToySnakeBasket(world).runUpdate(actor,base,child); //Snake Basket 100013e0
   if(slot===8&&kind==='flute')return createNativeFlute(world,dispatch).runUpdate(actor,base,child); //Flute 10001890
   if(slot===8&&kind==='glmp')return createNativeToyGenieLamp(world,dispatch).runUpdate(actor,base,child); //Genie Lamp 10001760
+  if(slot===8&&kind==='shel'&&nativeSpriteShelRolls(actor.execution.field0))return createNativeSpriteShel(world,dispatch).runRollingUpdate(actor,base); //port: unused Skull rolling art
   if(slot===8&&kind==='shel'&&nativeSpriteShelSparkles(actor.execution.field0))return createNativeSpriteShel(world,dispatch).runUpdate(actor,base); //jewel modules 100011e0
   if(slot===8&&kind==='bask')return createNativeSpriteBask(world,dispatch).runUpdate(actor,base,child); //Sprite_Bask 493400
   if(slot===8&&kind==='brush'&&table.module.container==='Toyz/Towel.toy')return createNativeSalonToys(world,dispatch).runTowel(actor,base); //module10001110

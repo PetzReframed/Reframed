@@ -1,0 +1,46 @@
+import {installClassicDialogStyle} from './browser-classic-dialog-style.js';
+const responsiveDocuments=new WeakSet();
+function installTransferStyle(doc){
+ installClassicDialogStyle(doc);if(responsiveDocuments.has(doc))return;
+ const sheet=new doc.defaultView.CSSStyleSheet();
+ // Match the small-viewport policy without changing native dialogs or desktop controls.
+ sheet.replaceSync(`@media(max-width:1055px){
+ dialog[data-player-transfer]{font-size:16px;line-height:22px}
+ dialog[data-player-transfer] .nd-caption{font-size:16px;line-height:24px;height:auto;min-height:32px;white-space:normal;padding:4px 8px}
+ dialog[data-player-transfer] .nd-msg-body{padding:12px;max-width:none}
+ dialog[data-player-transfer] p,dialog[data-player-transfer] label{font:inherit;overflow-wrap:anywhere}
+ dialog[data-player-transfer] label{display:block}
+ dialog[data-player-transfer] input[type=file]{display:block;width:100%;box-sizing:border-box;min-width:0;min-height:44px;font:inherit}
+ dialog[data-player-transfer] input::file-selector-button{min-height:44px;font:inherit;white-space:normal}
+ dialog[data-player-transfer] .nd-msg-buttons{flex-wrap:wrap;padding:12px;gap:8px}
+ dialog[data-player-transfer] .nd-push,dialog[data-player-transfer] .nd-push:hover:not(:disabled){font:inherit;min-height:44px;height:auto;width:auto;min-width:96px;max-width:100%;padding:10px 12px;white-space:normal;overflow:visible;line-height:22px}
+ dialog[data-player-transfer] .nd-msg-buttons .nd-push{flex:1 1 140px;height:auto;width:auto}
+ }`);
+ doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];responsiveDocuments.add(doc);
+}
+
+// Page-owned controls preserve a direct user gesture for phone file selection
+// and download, including when the File menu runs in the worker.
+export function createBrowserPlayerTransferPanel({container,backup,restore,i18n}){
+ const doc=container.ownerDocument,view=doc.defaultView,{t}=i18n;let active=null;
+ function open(kind){
+  if(!['backup','restore'].includes(kind))return;if(active){active.dialog.focus();return;}
+  installTransferStyle(doc);const previous=doc.activeElement,dialog=doc.createElement('dialog'),caption=doc.createElement('h2'),body=doc.createElement('div'),description=doc.createElement('p'),status=doc.createElement('p'),buttons=doc.createElement('div'),cancel=doc.createElement('button');
+  dialog.className='nd-window nd-frame3';dialog.dataset.playerTransfer=kind;Object.assign(dialog.style,{width:'420px',maxWidth:'calc(100vw - 24px)',maxHeight:'calc(100dvh - 24px)',overflow:'auto',boxSizing:'border-box'});caption.className='nd-caption';caption.id='player-transfer-title';caption.textContent=t('action.'+kind);dialog.setAttribute('aria-labelledby',caption.id);body.className='nd-msg-body';body.style.display='block';description.textContent=t(kind+'.title');status.setAttribute('role','status');buttons.className='nd-msg-buttons';cancel.type='button';cancel.className='nd-push';cancel.textContent=t('transfer.close');buttons.append(cancel);body.append(description,status);dialog.append(caption,body,buttons);container.append(dialog);
+  const own={dialog,url:null,busy:false};active=own;
+  const finish=()=>{if(active!==own||own.busy)return;active=null;dialog.close();dialog.remove();if(own.url)view.URL.revokeObjectURL(own.url);if(previous?.isConnected)previous.focus();};
+  cancel.addEventListener('click',finish);dialog.addEventListener('cancel',event=>{event.preventDefault();finish();});dialog.showModal();cancel.focus();
+  if(kind==='backup'){
+   status.textContent=t('transfer.preparing');
+   void Promise.resolve().then(backup).then(result=>{if(active!==own)return;if(!result){status.textContent=t('backup.none');return;}own.url=view.URL.createObjectURL(result.file);const link=doc.createElement('a');link.href=own.url;link.download=result.file.name;link.textContent=t('transfer.download');link.className='nd-push';Object.assign(link.style,{display:'inline-block',padding:'8px',margin:'8px 0'});body.append(link);status.textContent=t('transfer.ready');link.focus();}).catch(error=>{if(active===own)status.textContent=error.message;});
+  }else{
+   const label=doc.createElement('label'),input=doc.createElement('input'),use=doc.createElement('button');label.textContent=t('transfer.file');input.type='file';input.accept='.zip,application/zip';input.style.maxWidth='100%';label.append(input);body.insertBefore(label,status);use.type='button';use.className='nd-push';use.textContent=t('transfer.restoreReload');use.disabled=true;buttons.insertBefore(use,cancel);
+   input.addEventListener('change',()=>{use.disabled=!input.files?.length;status.textContent='';});
+   use.addEventListener('click',()=>{if(own.busy||!input.files?.length)return;own.busy=true;use.disabled=true;dialog.close();
+    // Native close/save prompts must be reachable above the game, outside this
+    // browser modal. Failed validation or a cancelled close reopens the picker.
+    void Promise.resolve().then(()=>restore(input.files[0])).then(result=>{if(result){own.busy=false;finish();}else{own.busy=false;use.disabled=false;dialog.showModal();}}).catch(error=>{own.busy=false;use.disabled=false;status.textContent=error.message;dialog.showModal();});});
+  }
+ }
+ return{open};
+}

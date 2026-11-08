@@ -16,6 +16,7 @@ import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativePetLocomotionCase} from './native-pet-locomotion-case.js';
 import {createNativeFudgerControls} from './native-fudger-controls.js';
@@ -44,7 +45,7 @@ export function createNativePlanBounceOffShelf(world){
   const table=target.execution.field0;
   if(world.invokeNativeBounceOffShelfSpriteVirtual!==undefined)return call('invokeNativeBounceOffShelfSpriteVirtual',target,table,slot,...args);
   if(table===NATIVE_CASE_TABLES.root)return createNativeCasePhases(world).root(target,table,slot,...args);
-  if((nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table))&&(slot===0x298||slot===0x274))return createNativeToyUpdateVirtuals(world)(target,table,slot,...args);
+  if((nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativeEnchantedBoxTable(table))&&(slot===0x298||slot===0x274))return createNativeToyUpdateVirtuals(world)(target,table,slot,...args);
   if(known(table))return owner(target,table,slot,...args);
   return call('invokeUnknownNativeBounceOffShelfSpriteVirtual',target,table,slot,...args);
  }

@@ -1,6 +1,8 @@
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeTextureBitmapStorage} from './native-texture-bitmap.js';
+import {nativeStackStorage} from './native-stack-storage.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 // EXE Sprite_Shel (constructor 4a2dc0: ToySprite 4eb7d0, its tables 5b31c8,
 // +365c/+365d/+365e/+3660 set, +366c = 5) through the six gem modules Arabia's
@@ -36,6 +38,7 @@ const GEMS=Object.freeze({
  'Toyz/Pirate Skull.toy':{shell:true,adjective26:true,sparkle:false,adjective2:1,adjective6:0,adjective7:0x17,zeros:[11,12],conch:false}});
 export const NATIVE_SPRITE_SHEL_MODULES=Object.freeze(Object.keys(GEMS));
 export const nativeSpriteShelSparkles=table=>Boolean(GEMS[table?.module?.container]?.sparkle);
+export const nativeSpriteShelRolls=table=>table?.module?.container==='Toyz/Pirate Skull.toy';
 export const nativeSpriteShelDrops=table=>Boolean(GEMS[table?.module?.container]?.drops);
 export function createNativeSpriteShel(world,virtual){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native Sprite_Shel requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native Sprite_Shel requires synchronous ${n}.`);return r;};
@@ -62,8 +65,37 @@ export function createNativeSpriteShel(world,virtual){
  // not call the Host's +1f8.
  function runUpdate(actor,base){const s=actor.execution;base(actor);const stack=s.field3c24.field114;
   if((stack.field90|0)<=(stack.field98|0)&&(Number(v(actor,0x2b8,1))&255)&&(Number(v(actor,0x2b8,10))&255))createNativeFilmstripPlayback(world).selectNamed(s.field3c24,'HiLiteA');}
+ // Port activation of unused BALL_S3 RollA/RollB artwork, not a recovered
+ // native speed policy. One authored frame per native update; no extra RNG.
+ // The ordinary held, scripted, airborne and DroppedA paths remain unchanged.
+ function runRollingUpdate(actor,base){
+  base(actor);const s=actor.execution,film=s.field3c24;
+  if(!film||s.field3b64!==world.global66a820||s.field3b64===null||s.field3b64===0||
+     !(s.field3c10===1||s.field3c10===2)||!([null,0].includes(v(actor,0x21c)))||
+     v(actor,0x18c,4)!==-1||v(actor,0x18c,5)!==-1)return v(actor,0x1f8);
+  const f=film instanceof Uint8Array?createNativeTextureBitmapStorage(film):film,stack=nativeStackStorage(f.field114);
+  const nameBytes=f.field10,current=String.fromCharCode(...nameBytes.subarray(0,nameBytes.indexOf(0))),rolling=current==='RollA'||current==='RollB';
+  if(!rolling&&stack.field98<stack.field90)return v(actor,0x1f8);
+  const bytes=nativeRuntimeMemoryFor(actor).bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),speed=data.getFloat64(0x3bd0,true),angle=data.getFloat64(0x3bd8,true);
+  const next=speed>0&&Number.isFinite(speed)&&Number.isFinite(angle)?(Math.cos(angle)>=0?'RollA':'RollB'):'RestingA';
+  if(!rolling&&next==='RestingA')return v(actor,0x1f8);
+  const playback=createNativeFilmstripPlayback(world);
+  if(current!==next||stack.field98>=stack.field90){playback.reset(film,0);playback.selectNamed(film,next);}
+  // Roll frames use origins about 30px below RestingA. Keep the physical
+  // bottom-center, instead of inheriting that source-canvas displacement.
+  // This mirrors scene-owned ToySprite refresh, anchoring before SetDrawRect
+  // so neither damage publication nor FixRects sees an intermediate jump.
+  if(!s.flag3690)return;s.flag3690=0;
+  const r=v(actor,0x28),rect={field0:r.field0,field4:r.field4,field8:r.field8,fieldc:r.fieldc},cx=Math.trunc(((rect.field0+rect.field8)|0)/2),bottom=rect.fieldc;
+  if(playback.step(film,rect)){
+   const dx=cx-Math.trunc(((rect.field0+rect.field8)|0)/2),dy=bottom-rect.fieldc;
+   rect.field0=(rect.field0+dx)|0;rect.field8=(rect.field8+dx)|0;rect.field4=(rect.field4+dy)|0;rect.fieldc=bottom;
+   v(actor,0x2c,rect);
+  }
+  return v(actor,0x1ac,0);
+ }
  const chance=n=>(rand()%100)<n?1:0; //420b90
  // Doubloon RunClicksDropped 100011e0(dropped, resting): +2b8(10) DroppedA, else +2b8(50) DroppedB or DroppedC.
  function dropGroup(actor){return(Number(v(actor,0x2b8,10))&255)?'DroppedA':(Number(v(actor,0x2b8,50))&255)?'DroppedB':'DroppedC';}
- return{properties,foley,runUpdate,chance,dropGroup};
+ return{properties,foley,runUpdate,runRollingUpdate,chance,dropGroup};
 }

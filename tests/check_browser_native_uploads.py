@@ -94,8 +94,8 @@ def run(browser, origin, idle_origin, runtime):
         page, errors, poll = session(context)
         page.goto(idle_origin + ('/?runtime=main' if runtime == 'main' else '/')); page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
         page.get_by_role('button', name='Run', exact=True).wait_for()
-        restore(page, data); out['restoreStatus'] = wait_status(page, 'Restored')
-        assert out['restoreStatus'] == 'Restored 0 pets, 0 playscenes, 0 photos and 3 uploaded files. Run the game to make them available.', out
+        restore(page, data); out['restoreReloaded'] = page.evaluate("entryModule.applicationSession.snapshot().phase") == 'idle'
+        assert out['restoreReloaded'], out
         page.goto(idle_origin + '/browser-native-upload-storage.js'); rows = page.evaluate(LIST)
         out['restored'] = sorted((r['folder'], r['name'], r['stat']['ctime'], r['stat']['mtime']) for r in rows)
         assert out['restored'] == [('Playscene Editor', 'Bird1.wav', 103, 203), ('Playscene Editor', 'tone.wav', 102, 202), ('Uploads', 'kept.bmp', 100, 200)], out

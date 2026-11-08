@@ -1,3 +1,4 @@
+import {createBrowserI18n} from './browser-i18n.js';
 import {installClassicDialogStyle,classicDialogFont,CLASSIC_MESSAGE_FONT} from './browser-classic-dialog-style.js';
 import {browserCaptionDrag} from './browser-caption-drag.js';
 import {buildHelpWordList,helpWordListCurrent,findHelpTopics} from './browser-help-find.js';
@@ -39,7 +40,7 @@ const UNIT=96/144,HELP_FILE='petz5.hlp',FACE='#d4d0c8',SELECTED='#0a246a';
 const RAISED_TAB='inset 1px 1px #fff,inset -1px 0 #404040,inset -2px 0 #808080',TAB_PANEL='inset 1px 1px #fff,inset -1px -1px #404040,inset -2px -2px #808080';
 const MENU_EDGE='inset -1px -1px #404040,inset 1px 1px #d4d0c8,inset -2px -2px #808080,inset 2px 2px #fff',STATUS_EDGE='inset 1px 1px #808080,inset -1px -1px #fff';
 // WinHelp 4's Options menu (submenus marked); only Print Topic... is offered.
-const OPTIONS=[['Annotate...'],['Copy'],['Print Topic...','print'],['Font',null,true],['Keep Help on Top',null,true],['Use System Colors']];
+const OPTIONS=[['helpViewer.annotate'],['helpViewer.copy'],['helpViewer.printTopic','print'],['helpViewer.font',null,true],['helpViewer.keepOnTop',null,true],['helpViewer.systemColors']];
 // Print: only the printed topics, with the page's own content hidden while the
 // help prints (an ordinary print of the page is unchanged).
 const PRINT_CSS=`@media screen{[data-help-print]{display:none!important}}
@@ -55,7 +56,8 @@ const ICONS={
  open:'<path d="M1 3l7 2 7-2v10l-7 2-7-2z" fill="#000080"/><path d="M2 3.5l6 1.5v9l-6-1.5z" fill="#fff" stroke="#000" stroke-width=".5"/><path d="M14 3.5l-6 1.5v9l6-1.5z" fill="#fff" stroke="#000" stroke-width=".5"/><path d="M3 6.5l3.5 1M3 8.5l3.5 1M9.5 7.5l3.5-1M9.5 9.5l3.5-1" stroke="#808080"/>',
  topic:'<path d="M3 1h7l3 3v11H3z" fill="#fff" stroke="#000"/><path d="M10 1v3h3" fill="#c0c0c0" stroke="#000"/><text x="8" y="13" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="10" fill="#0000ff">?</text>',
 };
-export function createBrowserHelpViewer({container,load,portTopic=null}){
+export function createBrowserHelpViewer({container,load,portTopic=null,i18n=createBrowserI18n()}){
+ const {t}=i18n;
  const doc=container?.ownerDocument;if(!doc||typeof load!=='function')throw Error('Browser help viewer requires a game container and a help loader.');
  const el=(tag,style={},text)=>{const e=doc.createElement(tag);Object.assign(e.style,style);if(text!==undefined)e.textContent=text;return e;};
  const dialogFont=classicDialogFont(null),urls=new Map();
@@ -75,15 +77,15 @@ export function createBrowserHelpViewer({container,load,portTopic=null}){
  function build(){
   installClassicDialogStyle(doc);
   root=el('section',{position:'absolute',inset:'0',zIndex:'90',display:'none',pointerEvents:'none'});root.dataset.helpViewer='true';
-  ({window:topicWindow,text:titleText}=classicWindow({top:'40px',right:'24px',width:'560px',height:'600px',maxWidth:'calc(100% - 48px)',maxHeight:'calc(100% - 60px)',resize:'both',overflow:'hidden'},'Close',quit));
-  titleText.textContent='Petz 5 Help';
+  ({window:topicWindow,text:titleText}=classicWindow({top:'40px',right:'24px',width:'560px',height:'600px',maxWidth:'calc(100% - 48px)',maxHeight:'calc(100% - 60px)',resize:'both',overflow:'hidden'},t('helpViewer.close'),quit));
+  titleText.textContent=t('helpViewer.title');
   const tools=el('div',{display:'flex',gap:'1px',padding:'2px 0 3px',flex:'none'});
-  for(const [key,label,action] of [['topics','Help Topics',()=>showTopics(lastTab)],['back','Back',back],['options','Options',options],['previous','<<',()=>browse('prev')],['next','>>',()=>browse('next')]]){
+  for(const [key,label,action] of [['topics',t('helpViewer.topics'),()=>showTopics(lastTab)],['back',t('helpViewer.back'),back],['options',t('helpViewer.options'),options],['previous',t('helpViewer.previous'),()=>browse('prev')],['next',t('helpViewer.next'),()=>browse('next')]]){
    const b=push(label,{padding:'0 8px',minWidth:key==='previous'||key==='next'?'32px':'54px'});b.addEventListener('click',action);buttons[key]=b;tools.appendChild(b);
   }
-  optionsMenu=el('div',{position:'absolute',display:'none',zIndex:'2',padding:'3px',background:FACE,boxShadow:MENU_EDGE,font:CLASSIC_MESSAGE_FONT,letterSpacing:'normal'});optionsMenu.setAttribute('role','menu');optionsMenu.setAttribute('aria-label','Options');
+  optionsMenu=el('div',{position:'absolute',display:'none',zIndex:'2',padding:'3px',background:FACE,boxShadow:MENU_EDGE,font:CLASSIC_MESSAGE_FONT,letterSpacing:'normal'});optionsMenu.setAttribute('role','menu');optionsMenu.setAttribute('aria-label',t('helpViewer.options'));
   for(const [label,action,more] of OPTIONS){
-   const item=el('div',{position:'relative',height:'17px',lineHeight:'17px',padding:'0 21px 0 19px',whiteSpace:'nowrap',color:action?'#000':'#808080',textShadow:action?'':'1px 1px #fff'},label);
+   const item=el('div',{position:'relative',height:'17px',lineHeight:'17px',padding:'0 21px 0 19px',whiteSpace:'nowrap',color:action?'#000':'#808080',textShadow:action?'':'1px 1px #fff'},t(label));
    item.setAttribute('role','menuitem');if(!action)item.setAttribute('aria-disabled','true');
    if(more)item.appendChild(el('span',{position:'absolute',right:'6px',fontSize:'8px'},'▶'));
    if(action){
@@ -98,7 +100,7 @@ export function createBrowserHelpViewer({container,load,portTopic=null}){
   body=el('div',{flex:'1',overflow:'auto',background:'#fff',color:'#000',padding:'4px 8px',minHeight:'0'});body.dataset.helpRegion='body';body.className='nd-scroll';
   const page=el('div',{flex:'1',display:'flex',flexDirection:'column',minHeight:'0',padding:'2px',background:'#fff',letterSpacing:'normal',lineHeight:'normal'});page.className='nd-sunken';
   page.append(header,body);topicWindow.append(tools,page,optionsMenu);
-  ({window:topicsDialog,text:topicsTitle}=classicWindow({top:'100px',right:'99px',width:'410px',height:'446px',maxWidth:'calc(100% - 24px)',maxHeight:'calc(100% - 24px)',zIndex:'1'},'Close Help Topics',cancelTopics));
+  ({window:topicsDialog,text:topicsTitle}=classicWindow({top:'100px',right:'99px',width:'410px',height:'446px',maxWidth:'calc(100% - 24px)',maxHeight:'calc(100% - 24px)',zIndex:'1'},t('helpViewer.closeTopics'),cancelTopics));
   topicsDialog.dataset.helpTopics='true';
   topicsPanel=el('div',{flex:'1',display:'flex',flexDirection:'column',minHeight:'0',padding:'7px 7px 6px'});topicsDialog.appendChild(topicsPanel);
   root.append(topicWindow,topicsDialog);container.appendChild(root);
@@ -163,26 +165,26 @@ export function createBrowserHelpViewer({container,load,portTopic=null}){
  // A sunken white list in the dialog: the Contents tree, the Index and Topics Found lists.
  const whiteList=role=>{const l=el('div',{flex:'1',minHeight:'0',overflow:'auto',padding:'2px'});l.className='nd-list nd-sunken nd-scroll';l.setAttribute('role',role);return l;};
  function actions(primary,print=null){
-  const row=el('div',{display:'flex',justifyContent:'flex-end',gap:'6px',paddingTop:'8px',flex:'none'}),cancel=push('Cancel',{width:'75px'});
+  const row=el('div',{display:'flex',justifyContent:'flex-end',gap:'6px',paddingTop:'8px',flex:'none'}),cancel=push(t('helpViewer.cancel'),{width:'75px'});
   primary.classList.add('nd-default');Object.assign(primary.style,{width:'75px'});cancel.addEventListener('click',cancelTopics);
   row.append(primary,...(print?[print]:[]),cancel);return row;
  }
  // Help Topics: the Contents tab lists the .cnt books and topics; the Index tab
  // the keywords; the Find tab searches the words of every topic.
  function showTopics(tab){
-  lastTab=tab;topicsPanel.replaceChildren();topicsTitle.textContent=`Help Topics: ${help.title}`;topicsDialog.setAttribute('aria-label',topicsTitle.textContent);topicsDialog.style.display='flex';
+  lastTab=tab;topicsPanel.replaceChildren();topicsTitle.textContent=t('helpViewer.topicsTitle',{title:help.title});topicsDialog.setAttribute('aria-label',topicsTitle.textContent);topicsDialog.style.display='flex';
   const tabs=el('div',{display:'flex',alignItems:'flex-end',height:'20px',paddingLeft:'2px',flex:'none'}),panel=el('div',{flex:'1',minHeight:'0',display:'flex',flexDirection:'column',gap:'6px',padding:'10px 10px 9px',background:FACE,boxShadow:TAB_PANEL});
   tabs.setAttribute('role','tablist');panel.setAttribute('role','tabpanel');
-  for(const [key,label] of [['contents','Contents'],['index','Index'],['find','Find']]){
+  for(const [key,label] of [['contents',t('helpViewer.contents')],['index',t('helpViewer.index')],['find',t('helpViewer.find')]]){
    const on=key===tab,b=el('button',{position:'relative',zIndex:on?'1':'0',height:on?'20px':'18px',margin:on?'0 -2px -1px':'0',padding:'0 7px',border:'0',borderRadius:'2px 2px 0 0',background:FACE,color:'#000',font:'inherit',letterSpacing:'inherit',boxShadow:RAISED_TAB,cursor:'default'},label);
    b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(on));b.addEventListener('click',()=>showTopics(key));tabs.appendChild(b);
   }
-  let chosen=null,printing=null;const primary=push('Display'),print=push('Print...',{width:'75px'});primary.addEventListener('click',()=>chosen?.());
+  let chosen=null,printing=null;const primary=push(t('helpViewer.display')),print=push(t('helpViewer.print'),{width:'75px'});primary.addEventListener('click',()=>chosen?.());
   print.disabled=true;print.addEventListener('click',()=>printing&&printTopics(printing));
   // printed: the topics Print... prints for this row (none: greyed).
   const choose=(list,row,label,action,name,printed=null)=>{for(const r of list.querySelectorAll('[aria-selected]')){const on=r===row;r.setAttribute('aria-selected',String(on));const target=r.querySelector('[data-help-label]')??r;Object.assign(target.style,{background:on?SELECTED:'',color:on?'#fff':''});}chosen=action;primary.textContent=name;printing=printed?.length?printed:null;print.disabled=!printing;};
   if(tab==='contents'){
-   const list=whiteList('tree');list.setAttribute('aria-label','Contents');
+   const list=whiteList('tree');list.setAttribute('aria-label',t('helpViewer.contents'));
    const tree=el('div');list.appendChild(tree);const stack=[{level:0,parent:tree,topics:[]}]; //rows are not the list's own options (no whole-row selection)
    for(const row of help.contents){
     while(stack.length>1&&stack.at(-1).level>=row.level)stack.pop();
@@ -191,26 +193,26 @@ export function createBrowserHelpViewer({container,load,portTopic=null}){
     if(row.topic===null){
      const children=el('div',{display:row.open?'':'none',paddingLeft:'18px'});children.setAttribute('role','group');
      const mark=open=>{item.setAttribute('aria-expanded',String(open));item.replaceChildren(icon(open?'open':'closed'),label);};mark(Boolean(row.open));
-     const toggle=()=>{const open=children.style.display==='none';children.style.display=open?'':'none';mark(open);primary.textContent=open?'Close':'Open';};
-     const topics=[];item.addEventListener('click',()=>choose(list,item,label,toggle,children.style.display==='none'?'Open':'Close',topics));item.addEventListener('dblclick',toggle);
+     const toggle=()=>{const open=children.style.display==='none';children.style.display=open?'':'none';mark(open);primary.textContent=open?t('helpViewer.close'):t('helpViewer.open');};
+     const topics=[];item.addEventListener('click',()=>choose(list,item,label,toggle,children.style.display==='none'?t('helpViewer.open'):t('helpViewer.close'),topics));item.addEventListener('dblclick',toggle);
      stack.at(-1).parent.append(item,children);stack.push({level:row.level,parent:children,topics});
     }else{
      item.append(icon('topic'),label);const open=()=>show(row.topic,row.anchor);for(const book of stack)book.topics.push(row.topic);
-     item.addEventListener('click',()=>choose(list,item,label,open,'Display',[row.topic]));item.addEventListener('dblclick',open);stack.at(-1).parent.appendChild(item);
+     item.addEventListener('click',()=>choose(list,item,label,open,t('helpViewer.display'),[row.topic]));item.addEventListener('dblclick',open);stack.at(-1).parent.appendChild(item);
     }
    }
-   panel.append(el('div',{flex:'none'},'Click a book, and then click Open. Or click another tab, such as Index.'),list);
+   panel.append(el('div',{flex:'none'},t('helpViewer.contentsHint')),list);
   }else if(tab==='index'){
-   const input=el('input',{flex:'none',height:'21px'});input.className='nd-edit nd-sunken';input.setAttribute('aria-label','Type the first few letters of the word you are looking for');
-   const words=whiteList('listbox');words.setAttribute('aria-label','Index entries');
+   const input=el('input',{flex:'none',height:'21px'});input.className='nd-edit nd-sunken';input.setAttribute('aria-label',t('helpViewer.indexInput'));
+   const words=whiteList('listbox');words.setAttribute('aria-label',t('helpViewer.indexEntries'));
    const open=keyword=>{if(keyword.topics.length===1){show(keyword.topics[0]);return;}listFound(keyword);};
-   for(const keyword of help.keywords){const item=el('div',{cursor:'default'},keyword.text);item.setAttribute('role','option');item.setAttribute('aria-selected','false');item.addEventListener('click',()=>choose(words,item,item,()=>open(keyword),'Display',keyword.topics.length===1?keyword.topics:null));item.addEventListener('dblclick',()=>open(keyword));words.appendChild(item);}
-   input.addEventListener('input',()=>{const wanted=input.value.toLowerCase(),index=help.keywords.findIndex(k=>k.text.toLowerCase().startsWith(wanted));if(index>=0){const item=words.children[index],keyword=help.keywords[index];choose(words,item,item,()=>open(keyword),'Display',keyword.topics.length===1?keyword.topics:null);item.scrollIntoView({block:'nearest'});}});
-   panel.append(el('div',{flex:'none'},'1  Type the first few letters of the word you\'re looking for.'),input,el('div',{flex:'none',paddingTop:'4px'},'2  Click the index entry you want, and then click Display.'),words);
+   for(const keyword of help.keywords){const item=el('div',{cursor:'default'},keyword.text);item.setAttribute('role','option');item.setAttribute('aria-selected','false');item.addEventListener('click',()=>choose(words,item,item,()=>open(keyword),t('helpViewer.display'),keyword.topics.length===1?keyword.topics:null));item.addEventListener('dblclick',()=>open(keyword));words.appendChild(item);}
+   input.addEventListener('input',()=>{const wanted=input.value.toLowerCase(),index=help.keywords.findIndex(k=>k.text.toLowerCase().startsWith(wanted));if(index>=0){const item=words.children[index],keyword=help.keywords[index];choose(words,item,item,()=>open(keyword),t('helpViewer.display'),keyword.topics.length===1?keyword.topics:null);item.scrollIntoView({block:'nearest'});}});
+   panel.append(el('div',{flex:'none'},t('helpViewer.indexStep1')),input,el('div',{flex:'none',paddingTop:'4px'},t('helpViewer.indexStep2')),words);
   }else if(wordList)find(panel,choose);
   else{
    // WinHelp creates the word list the first time Find is used ("Creating Word List").
-   const building=el('div',{flex:'none'},'Creating word list...');building.dataset.helpFindBuilding='true';panel.appendChild(building);
+   const building=el('div',{flex:'none'},t('helpViewer.buildingWords'));building.dataset.helpFindBuilding='true';panel.appendChild(building);
    doc.defaultView.setTimeout(()=>{wordList??=buildHelpWordList(help);if(building.isConnected&&topicsDialog.style.display!=='none')showTopics('find');},0);
   }
   topicsPanel.append(tabs,panel,actions(primary,print));
@@ -220,10 +222,10 @@ export function createBrowserHelpViewer({container,load,portTopic=null}){
   if(!helpWordListCurrent(wordList,help))wordList=buildHelpWordList(help);
   const label=(text,area)=>el('div',{gridArea:area,alignSelf:'end'},text),side=(text,area,action)=>{const b=push(text,{gridArea:area,width:'82px',alignSelf:'start'});if(action)b.addEventListener('click',action);else b.disabled=true;return b;};
   const grid=el('div',{flex:'1',minHeight:'0',display:'grid',gridTemplateColumns:'minmax(0,1fr) 82px',gridTemplateRows:'auto 23px auto minmax(0,1fr) auto minmax(0,1.6fr)',gridTemplateAreas:'"l1 ." "input clear" "l2 ." "words options" "l3 ." "topics more"',columnGap:'8px',rowGap:'4px'});
-  const input=el('input',{gridArea:'input',height:'21px',alignSelf:'center',boxSizing:'border-box'});input.className='nd-edit nd-sunken';input.value=findText;input.setAttribute('aria-label','Type the word(s) you want to find');
-  const words=whiteList('listbox'),found=whiteList('listbox');words.setAttribute('aria-label','Matching words');words.setAttribute('aria-multiselectable','true');found.setAttribute('aria-label','Topics found');
+  const input=el('input',{gridArea:'input',height:'21px',alignSelf:'center',boxSizing:'border-box'});input.className='nd-edit nd-sunken';input.value=findText;input.setAttribute('aria-label',t('helpViewer.findInput'));
+  const words=whiteList('listbox'),found=whiteList('listbox');words.setAttribute('aria-label',t('helpViewer.matchingWords'));words.setAttribute('aria-multiselectable','true');found.setAttribute('aria-label',t('helpViewer.foundList'));
   Object.assign(words.style,{gridArea:'words'});Object.assign(found.style,{gridArea:'topics'});
-  const more=el('div',{gridArea:'more',display:'flex',flexDirection:'column',gap:'6px'}),count=el('div',{flex:'1',padding:'0 3px',boxShadow:STATUS_EDGE}),mode=el('div',{flex:'1',padding:'0 3px',boxShadow:STATUS_EDGE},'All words, Begin, Auto, Pause');
+  const more=el('div',{gridArea:'more',display:'flex',flexDirection:'column',gap:'6px'}),count=el('div',{flex:'1',padding:'0 3px',boxShadow:STATUS_EDGE}),mode=el('div',{flex:'1',padding:'0 3px',boxShadow:STATUS_EDGE},t('helpViewer.findMode'));
   count.dataset.helpFindCount='true';
   const status=el('div',{flex:'none',display:'flex',gap:'2px',height:'16px',lineHeight:'16px',whiteSpace:'nowrap',overflow:'hidden'});status.append(count,mode);
   let picked=new Set();
@@ -233,9 +235,9 @@ export function createBrowserHelpViewer({container,load,portTopic=null}){
    found.replaceChildren();
    for(const topic of result.topics){
     const item=el('div',{cursor:'default',whiteSpace:'nowrap'},help.topics[topic].title);item.setAttribute('role','option');item.setAttribute('aria-selected','false');item.dataset.helpTopic=String(topic);
-    item.addEventListener('click',()=>choose(found,item,item,()=>show(topic),'Display',[topic]));item.addEventListener('dblclick',()=>show(topic));found.appendChild(item);
+    item.addEventListener('click',()=>choose(found,item,item,()=>show(topic),t('helpViewer.display'),[topic]));item.addEventListener('dblclick',()=>show(topic));found.appendChild(item);
    }
-   count.textContent=`${result.topics.length} Topic${result.topics.length===1?'':'s'} Found`;choose(found,null,null,null,'Display');
+   count.textContent=t('helpViewer.foundCount',{count:result.topics.length});choose(found,null,null,null,t('helpViewer.display'));
   };
   // Typed text: the matching words (all marked until some are picked) and their topics.
   const search=()=>{
@@ -252,21 +254,21 @@ export function createBrowserHelpViewer({container,load,portTopic=null}){
    topics(result);
   };
   input.addEventListener('input',search);
-  more.append(side('Find Similar...','more'),side('Find Now','more',search),side('Rebuild...','more'));
-  grid.append(label('1  Type the word(s) you want to find','l1'),input,side('Clear','clear',()=>{input.value='';search();input.focus();}),
-   label('2  Select some matching words to narrow your search','l2'),words,side('Options...','options'),label('3  Click a topic, then click Display','l3'),found,more);
+  more.append(side(t('helpViewer.findSimilar'),'more'),side(t('helpViewer.findNow'),'more',search),side(t('helpViewer.rebuild'),'more'));
+  grid.append(label(t('helpViewer.findStep1'),'l1'),input,side(t('helpViewer.clear'),'clear',()=>{input.value='';search();input.focus();}),
+   label(t('helpViewer.findStep2'),'l2'),words,side(t('helpViewer.findOptions'),'options'),label(t('helpViewer.findStep3'),'l3'),found,more);
   panel.append(grid,status);search();doc.defaultView.setTimeout(()=>input.isConnected&&input.focus(),0);
  }
  // Topics Found: a keyword shared by several topics.
  function listFound(keyword){
-  topicsPanel.replaceChildren();topicsTitle.textContent='Topics Found';topicsDialog.setAttribute('aria-label','Topics Found');
-  const list=whiteList('listbox');list.setAttribute('aria-label','Topics Found');let chosen=null;
-  const display=push('Display');display.addEventListener('click',()=>chosen!==null&&show(chosen));
+  topicsPanel.replaceChildren();topicsTitle.textContent=t('helpViewer.foundTitle');topicsDialog.setAttribute('aria-label',t('helpViewer.foundTitle'));
+  const list=whiteList('listbox');list.setAttribute('aria-label',t('helpViewer.foundTitle'));let chosen=null;
+  const display=push(t('helpViewer.display'));display.addEventListener('click',()=>chosen!==null&&show(chosen));
   for(const topic of keyword.topics){const item=el('div',{cursor:'default'},help.topics[topic].title);item.setAttribute('role','option');item.setAttribute('aria-selected','false');item.addEventListener('dblclick',()=>show(topic));item.addEventListener('click',()=>{for(const r of list.children)r.setAttribute('aria-selected',String(r===item));chosen=topic;});list.appendChild(item);}
-  const row=actions(display);row.lastChild.replaceWith(Object.assign(push('Cancel',{width:'75px'}),{onclick:()=>showTopics('index')}));
-  topicsPanel.append(el('div',{flex:'none',paddingBottom:'6px'},'Click a topic, then click Display.'),list,row);
+  const row=actions(display);row.lastChild.replaceWith(Object.assign(push(t('helpViewer.cancel'),{width:'75px'}),{onclick:()=>showTopics('index')}));
+  topicsPanel.append(el('div',{flex:'none',paddingBottom:'6px'},t('helpViewer.foundHint')),list,row);
  }
- function failure(message){if(!root)build();titleText.textContent='Petz 5 Help';root.setAttribute('aria-label','Petz 5 Help');header.style.display='none';topicsDialog.style.display='none';topicWindow.style.display='flex';body.replaceChildren(el('p',{},message));for(const b of Object.values(buttons))b.disabled=true;}
+ function failure(message){if(!root)build();titleText.textContent=t('helpViewer.title');root.setAttribute('aria-label',t('helpViewer.title'));header.style.display='none';topicsDialog.style.display='none';topicWindow.style.display='flex';body.replaceChildren(el('p',{},message));for(const b of Object.values(buttons))b.disabled=true;}
  async function open(command){
   help??=await (loading??=Promise.resolve(load()));
   if(portTopic)await port();
@@ -276,24 +278,35 @@ export function createBrowserHelpViewer({container,load,portTopic=null}){
   if(command===9&&root.dataset.helpOpen!=='true'){
    history=[];current=null;topicWindow.style.display='none';optionsMenu.style.display='none';root.setAttribute('aria-label',help.title);delete root.dataset.helpTopic;showTopics(lastTab);
   }else if(command===3||!current){history=[];current=null;show(help.defaultTopic,null,false);}
-  root.dataset.helpOpen='true';root.style.display='block';
+  root.dataset.helpOpen='true';showRoot();
  }
  async function port(){
   original??={contents:help.contents,keywords:help.keywords};portIndex??=help.topics.length;
   const topic=await portTopic(help),keywords=[...original.keywords],at=keywords.findIndex(k=>k.text.localeCompare(topic.title,'en',{sensitivity:'base'})>0);
   help.topics[portIndex]=topic;
-  help.contents=[{level:1,text:'Petz5 Reframed',topic:null,anchor:null,context:null,open:true},{level:2,text:topic.title,topic:portIndex,anchor:null,context:null},
-   {level:1,text:'Petz5 Original',topic:null,anchor:null,context:null,open:true},...original.contents.map(row=>({...row,level:row.level+1}))];
+  help.contents=[{level:1,text:t('helpViewer.reframedBook'),topic:null,anchor:null,context:null,open:true},{level:2,text:topic.title,topic:portIndex,anchor:null,context:null},
+   {level:1,text:t('helpViewer.originalBook'),topic:null,anchor:null,context:null,open:true},...original.contents.map(row=>({...row,level:row.level+1}))];
   keywords.splice(at<0?keywords.length:at,0,{text:topic.title,topics:[portIndex]});help.keywords=keywords;
+ }
+ // Help is a separate window, including when requested from a native modal.
+ // Re-evaluate on every show: a nested dialog may have opened since last time.
+ function showRoot(){
+  let z=90;
+  for(const dialog of container.querySelectorAll('[data-native-dialog-id]')){
+   let overlay=dialog;while(overlay.parentElement&&overlay.parentElement!==container)overlay=overlay.parentElement;
+   const value=Number(doc.defaultView.getComputedStyle(overlay).zIndex);
+   if(Number.isFinite(value))z=Math.max(z,value+1);
+  }
+  root.style.zIndex=String(z);root.style.display='block';
  }
  function quit(){if(root){root.style.display='none';root.dataset.helpOpen='false';}}
  // WinHelpA's request, as browser-windows-shell-platform.js delivers it.
  async function request({file,command}){
   if(command===2){quit();return;}
   const name=file.slice(file.lastIndexOf('\\')+1).toLowerCase();
-  if(name!==HELP_FILE){failure(`Cannot find the ${file} file.`);root.style.display='block';return;}
-  if(root?.dataset.helpOpen==='true'&&command===9){root.style.display='block';return;}
-  try{await open(command);}catch(error){loading=null;failure(`Petz 5 Help could not be loaded (${error.message}). Import it with python -m petz.import_assets --help-only.`);root.style.display='block';root.dataset.helpOpen='true';}
+  if(name!==HELP_FILE){failure(t('helpViewer.missingFile',{file}));showRoot();return;}
+  if(root?.dataset.helpOpen==='true'&&command===9){showRoot();return;}
+  try{await open(command);}catch(error){loading=null;failure(t('helpViewer.loadError',{error:error.message}));showRoot();root.dataset.helpOpen='true';}
  }
  return{request,quit,diagnostics:()=>({open:root?.dataset.helpOpen==='true',topic:current?.topic??null,history:history.length})};
 }

@@ -10,7 +10,9 @@ import {BROWSER_GAME_SPEED_MENU} from './browser-game-speed.js';
 export const BROWSER_IMPORT_PET_COMMAND=Object.freeze({id:61100,text:'Petz 5...',parent:'menu.file.import_from',alias:'toolbar.import_pet'});
 export const BROWSER_IMPORT_PETZ_4_COMMAND=Object.freeze({id:61101,text:'Petz 4...',parent:'menu.file.import_from',flags:0});
 export const browserImportPetKeys=()=>[menuControlKey(BROWSER_IMPORT_PET_COMMAND.parent,BROWSER_IMPORT_PET_COMMAND.text),'command.'+BROWSER_IMPORT_PET_COMMAND.id,BROWSER_IMPORT_PET_COMMAND.alias];
-export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null}={}){
+export const BROWSER_PLAYER_FILE_COMMANDS=Object.freeze([{kind:'backup',id:61400,text:'Back up...',key:'menu.file.back_up',alias:'toolbar.back_up'},{kind:'restore',id:61401,text:'Restore...',key:'menu.file.restore',alias:'toolbar.restore'}].map(Object.freeze));
+export const browserPlayerFileKeys=kind=>{const row=BROWSER_PLAYER_FILE_COMMANDS.find(row=>row.kind===kind);return row?['menu.file',row.key,row.alias,'command.'+row.id]:[];};
+export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null}={}){
  if(!resources?.menuItems||typeof sendMessage!=='function')throw Error('Browser application menu requires owned resources and synchronous dispatch.');
  const policy=createUiAvailability(uiConfiguration),owners=new Map();
  const label=text=>text.replace(/&&/g,'\0').replace(/&/g,'').replace(/\0/g,'&');
@@ -56,6 +58,13 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();optionsPanels[kind]();});parent.appendChild(item);
    }
   }
+  function playerFileRows(parent,path,anchor){
+   if(path!=='menu.file'||typeof playerFiles!=='function')return;
+   const rows=BROWSER_PLAYER_FILE_COMMANDS.filter(row=>!browserPlayerFileKeys(row.kind).some(policy.hidden));if(!rows.length)return;
+   if(parent.children.length)separator(parent);
+   for(const row of rows){const allowed=()=>browserPlayerFileKeys(row.kind).every(policy.allowed),item=button({text:row.text,id:row.id,flags:0},{key:row.key,allowed:allowed()});item.dataset.portCommand=row.kind;
+    item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();playerFiles(row.kind);});parent.appendChild(item);}
+  }
   // Port addition: Options > Game Speed (browser-game-speed.js). Its radio rows
   // Pause, Normal, 2x and 3x (commands 61300-61303) never reach the native window
   // procedure; gameSpeed ({state, choose}) owns them and Pause is the Debug pause.
@@ -97,7 +106,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     }
     importRow(parent,parentPath,anchor);
    }
-   if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
+   if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path);playerFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
   }
   for(const [index,item]of resources.menuItems(handle).entries()){
    const row=state(item,'menu');if(row.hidden)continue;const b=button(item,row);b.setAttribute('aria-haspopup','menu');

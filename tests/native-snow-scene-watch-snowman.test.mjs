@@ -41,3 +41,66 @@ test('registered WatchSnowman accepts actual Carrot scalar adjective and dispatc
  createNativePetGoalDispatch(f.w).dispatchGoal(f.pet,0,token);assert.equal(planRef.fieldc,carrot);assert.deepEqual([token.field44,token.field68,token.field6c,token.field70],[34,-4,42,1]);
  releaseNativeBehaviorRegistries(f.w);assert.throws(()=>f.h.bytes(descriptor),/freed|released|retired/);assert.deepEqual(f.h.stackDiagnostics(),{frames:0,bytes:0});
 });
+
+import {createNativeActorStorage} from '../web/native-actor-storage.js';
+import {createNativeSnowSceneConstruction} from '../web/native-snow-scene-construction.js';
+import {createNativeCarrotSeed} from '../web/native-carrot-seed.js';
+import {createNativeToyUpdateVirtuals} from '../web/native-toy-update-virtuals.js';
+import {createNativePetEventDispatch} from '../web/native-pet-event-dispatch.js';
+import {nativePetEventRow} from '../web/native-pet-event-insertion.js';
+import {nativeGoalRequestRow} from '../web/native-goal-manager-candidates.js';
+import {createNativeGoalManagerRequest} from '../web/native-goal-manager-request.js';
+
+test('controlled Carrot decoration reaches native WatchSnowman candidate through owned event references',()=>{
+ const f=fixture(),{w,h}=f,allocate=n=>w.allocateNativePetConstruction(n);
+ const actor=createNativeActorStorage(h,allocate(0x4be4),'pet'),s=actor.execution;
+ Object.assign(s,{field0:{address:0x5b7e28},field4900:-1,field3ee4:null,flag3e0c:0,flag3ea0:0,flag3ea1:0,flag4b54:0,flag1c8:0,field39a8:0});
+ w.getNativeAreaConstructionScratch=()=>new Uint8Array(52);
+ const area=createNativeSnowSceneConstruction(w).construct(allocate(0xcf4),f.module);
+ area.field114=0;s.field3b64=area;w.global66a820=area;w.global66a338={};w.global66acf8=f.empty;
+ w.global66a85c=[actor];w.global66a860=1;w.getShlGlobals=()=>({flag2b:0,field30:area});
+ const events=s.field4b48;events.field0=allocate(1);events.field4=events.field8=0;
+ const manager={field0:{address:0x5bf1ec},field10:actor,field4:allocate(1),field8:0,fieldc:0};s.field3d50=manager;
+ const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container==='Toyz/Carrot Seeds.toy');
+ w.nextRandom=()=>0; // Known constructor-only seed input, outside decoration count.
+ const carrot=createNativeFamilyRoomToyConstruction(w).construct(allocate(0x3ca4),module,true),cs=carrot.execution;
+ Object.assign(cs,{field3b64:area,flag3c68:0,flag3c70:0,field3c90:0,field140:139,field144:71,field148:199,field14c:159});
+ new DataView(h.bytes(carrot,0x3bd0,8).buffer,h.bytes(carrot,0x3bd0,8).byteOffset,8).setFloat64(0,0,true);
+ const region=rect=>{const raw=allocate(16),d=new DataView(h.bytes(raw).buffer,h.bytes(raw).byteOffset,16);rect.forEach((v,i)=>d.setInt32(i*4,v,true));return{field0:raw,field4:1,field2c:null};};
+ // Actual authored Snow regions and valid center169,115. Rendering/audio and
+ // physiology/relationship/willingness are fixture services; notification,
+ // event ownership, dispatch, enumeration and descriptor filtering are native.
+ const regions=[region([113,83,210,273]),region([159,93,180,137])];
+ w.invokeNativeCarrotAreaVirtual=(_a,_t,slot,index)=>{assert.equal(slot,0xb0);return regions[index-11];};
+ w.getNativeCarrotSeedStackBytes=(_a,n)=>new Uint8Array(n);
+ const toy=createNativeToyUpdateVirtuals(w),released=[],sounds=[];
+ const virtual=(a,t,slot,...args)=>{if(slot===0x2a8){sounds.push(args);return;}return toy(a,t,slot,...args);};
+ w.releaseNativeCarrotToy=(a,...groups)=>{assert.equal(a,carrot);released.push(groups);};
+ let draws=0;w.nextRandom=()=>{draws++;return 4;};
+ const ringSize=a=>{const head=w.resolveReferenceLinkHead(a,(0x130+a.field130.field4)|0);let count=0;for(let r=head.field4;r!==head;r=r.field4){assert.equal(r.field4.field8,r);assert.ok(++count<30);}return count;};
+ const before=[ringSize(carrot),ringSize(f.empty)];
+ initializeNativeBehaviorRegistryStorage(w);w.getNativeSnowSceneBehaviorStackBytes=n=>new Uint8Array(n);
+ const goalId=createNativeSnowSceneBehaviorRegistration(w).register('goal',f.descriptor,null);
+ createNativeCarrotSeed(w,virtual).dropped(carrot,'GrabbedB','RestingB');
+ assert.equal(draws,1);assert.equal(cs.field3acc,47);assert.equal(cs.flag3669,0);assert.equal(cs.flag366a,1);
+ assert.deepEqual(released,[['UsedBE','UsedBE']]);assert.deepEqual(sounds,[[5,-1]]);
+ assert.equal(events.field4,1);assert.equal(manager.field8,0);
+ const event=nativePetEventRow(events.field0);assert.equal(event.field4,13);assert.equal(event.field8.fieldc,carrot);assert.equal(event.field18.fieldc,f.empty);
+ assert.deepEqual([ringSize(carrot),ringSize(f.empty)],before.map(n=>n+1));
+ w.getNativePetEventDispatchStackBytes=n=>new Uint8Array(n);
+ w.getNativeGoalManagerRequestStackBytes=n=>new Uint8Array(n);
+ w.getNativeGoalManagerCandidatesStackBytes=n=>new Uint8Array(n);
+ w.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>{if(a===carrot&&slot===0x18c)return toy(a,t,slot,...args);assert.equal(a,actor);assert.ok([0x47c,0x908,0x26c,0x270,0x798,0x18c].includes(slot),slot.toString(16));return slot===0x908?null:0;};
+ let readiness=0;const child=createNativeGoalGiftFilter(w).child;
+ w.invokeNativeWatchSnowmanVirtual=(a,t,slot,...args)=>{if(a===carrot)return child(a,t,slot,...args);assert.equal(a,actor);if(slot===0x7e8){readiness++;return 1;}assert.ok([0x47c,0x480,0x358].includes(slot));return 0;};
+ w.invokeNativeGoalRequestOwnerVirtual=(_a,_t,slot)=>{assert.ok([0x908,0x2ec].includes(slot));return slot===0x908?null:{};};
+ w.checkNativeGoalRequestRelationship5300d0=(_p,ref)=>{assert.equal(ref.fieldc,carrot);return true;};
+ w.evaluateNativePersonalityGoalWillingness52fcd0=(_p,token)=>{assert.equal(token.field4,goalId);assert.equal(token.field14,carrot);assert.equal(token.field24,f.empty);return 50;};
+ let choices=0;w.chooseNativeGoalManagerRequest=(m,flag)=>{assert.equal(flag,0);assert.equal(m.field8,1);const row=nativeGoalRequestRow(m.field4);assert.equal(row.field4,goalId);assert.equal(row.field38,99);assert.equal(row.field34,50);assert.equal(row.field8.fieldc,carrot);assert.equal(row.field18.fieldc,f.empty);choices++;};
+ createNativePetEventDispatch(w).handle(actor);
+ assert.equal(choices,1);assert.equal(readiness,1);assert.equal(draws,1);assert.equal(events.field4,0);
+ assert.deepEqual([ringSize(carrot),ringSize(f.empty)],before.map(n=>n+1),'candidate owns targets after event retirement');
+ createNativeGoalManagerRequest(w).clear(manager);
+ assert.equal(manager.field8,0);assert.deepEqual([ringSize(carrot),ringSize(f.empty)],before);assert.deepEqual(h.stackDiagnostics(),{frames:0,bytes:0});
+ w.freeNativePetConstruction(events.field0);w.freeNativePetConstruction(manager.field4);for(const r of regions)w.freeNativePetConstruction(r.field0);releaseNativeBehaviorRegistries(w);
+});

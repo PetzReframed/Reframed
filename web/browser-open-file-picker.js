@@ -1,4 +1,5 @@
-import {installClassicDialogStyle,browserCaptionMove} from './browser-classic-dialog-style.js';
+import {createBrowserI18n} from './browser-i18n.js';
+import {installFilePickerStyle,browserCaptionMove} from './browser-classic-dialog-style.js';
 // The page's answer to a native GetOpenFileNameA ({kind:'open-file'}, File >
 // Import From): a modal "Open" dialog (the lpstrTitle NULL default) with a
 // file input limited to the extensions of the OPENFILENAMEA filter, Open and
@@ -15,22 +16,22 @@ export function browserOpenFileFilter(filter){
  return{rows,accept:accept.join(',')};
 }
 // The caption moves the dialog inside area, the game area (browserCaptionMove).
-export function createBrowserOpenFilePicker({container,area=container}){
- const doc=container.ownerDocument;let active=null;
+export function createBrowserOpenFilePicker({container,area=container,i18n=createBrowserI18n()}){
+ const doc=container.ownerDocument,{t}=i18n;let active=null;
  function open(intent){
   if(intent?.kind!=='open-file'||active)throw Error('Open file picker requires one active file request.');
   const {rows,accept}=browserOpenFileFilter(intent.filter),previous=doc.activeElement,dialog=doc.createElement('dialog'),title=doc.createElement('h2'),body=doc.createElement('div'),label=doc.createElement('label'),input=doc.createElement('input'),status=doc.createElement('p'),buttons=doc.createElement('div'),use=doc.createElement('button'),cancel=doc.createElement('button');
-  installClassicDialogStyle(doc);dialog.className='nd-window nd-frame3';dialog.dataset.nativeOpenFile='true';title.className='nd-caption';title.id='native-open-file-title';title.textContent=intent.title||'Open';dialog.setAttribute('aria-labelledby',title.id);body.className='nd-msg-body';body.style.display='block';
-  label.textContent=(rows[0]?`${rows[0].label} (${rows[0].patterns.join(';')}) `:'File ');input.type='file';input.multiple=Boolean(intent.multiple);if(accept)input.accept=accept;label.append(input);status.setAttribute('role','status');status.textContent='Choose a file from this computer.';
-  buttons.className='nd-msg-buttons';use.type=cancel.type='button';use.className=cancel.className='nd-push';use.textContent='Open';use.disabled=true;cancel.textContent='Cancel';buttons.append(use,cancel);body.append(label,status);dialog.append(title,body,buttons);browserCaptionMove(title,dialog,{area:()=>area});container.append(dialog);
+  installFilePickerStyle(doc);dialog.className='nd-window nd-frame3';dialog.dataset.nativeOpenFile='true';dialog.dataset.nativeFilePicker='file';title.className='nd-caption';title.id='native-open-file-title';title.textContent=intent.title||t('filePicker.open');dialog.setAttribute('aria-labelledby',title.id);body.className='nd-msg-body';body.style.display='block';
+  label.textContent=(rows[0]?t('filePicker.filter',{label:rows[0].label,patterns:rows[0].patterns.join(';')}):t('filePicker.file'));input.type='file';input.multiple=Boolean(intent.multiple);if(accept)input.accept=accept;label.append(input);status.setAttribute('role','status');status.textContent=t('filePicker.choose');
+  buttons.className='nd-msg-buttons';use.type=cancel.type='button';use.className=cancel.className='nd-push';use.textContent=t('filePicker.open');use.disabled=true;cancel.textContent=t('filePicker.cancel');buttons.append(use,cancel);body.append(label,status);dialog.append(title,body,buttons);browserCaptionMove(title,dialog,{area:()=>area});container.append(dialog);
   return new Promise((resolve,reject)=>{active=dialog;let selected=null,version=0;const finish=value=>{if(active!==dialog)return;active=null;version++;dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();resolve(value);};
    input.addEventListener('change',async()=>{const current=++version;selected=null;use.disabled=true;const files=[...(input.files??[])];if(!files.length)return;
     try{
-     for(const file of files){if([...file.name].some(c=>c.charCodeAt(0)>255)||/[\\/:*?"<>|]/.test(file.name))throw Error('Choose a file whose name uses only Western (ANSI) letters.');
-      if(file.name.length+12>=Math.min(intent.maxFile??0x200,intent.maxFileTitle||0x200))throw Error('Choose a file with a shorter name.');
-      if(file.size>BROWSER_OPEN_FILE_MAX_BYTES)throw Error('Choose a file smaller than 16 MB.');}
-     if(intent.multiple&&files.map(f=>f.name).join('\0').length+12>=(intent.maxFile??0x200))throw Error('Choose fewer files.');
-     status.textContent='Reading file…';const read=[];for(const file of files)read.push({name:file.name,bytes:new Uint8Array(await file.arrayBuffer()),mtime:file.lastModified});if(active!==dialog||current!==version)return;
+     for(const file of files){if([...file.name].some(c=>c.charCodeAt(0)>255)||/[\\/:*?"<>|]/.test(file.name))throw Error(t('filePicker.ansiName'));
+      if(file.name.length+12>=Math.min(intent.maxFile??0x200,intent.maxFileTitle||0x200))throw Error(t('filePicker.shorterName'));
+      if(file.size>BROWSER_OPEN_FILE_MAX_BYTES)throw Error(t('filePicker.sizeLimit',{size:BROWSER_OPEN_FILE_MAX_BYTES/1024/1024}));}
+     if(intent.multiple&&files.map(f=>f.name).join('\0').length+12>=(intent.maxFile??0x200))throw Error(t('filePicker.fewerFiles'));
+     status.textContent=t('filePicker.reading');const read=[];for(const file of files)read.push({name:file.name,bytes:new Uint8Array(await file.arrayBuffer()),mtime:file.lastModified});if(active!==dialog||current!==version)return;
      selected=intent.multiple?read:read[0];status.textContent=read.map(f=>f.name).join(', ');use.disabled=false;
     }catch(error){if(active===dialog&&current===version)status.textContent=error.message;}});
    use.addEventListener('click',()=>{if(selected)finish(selected);});cancel.addEventListener('click',()=>finish(null));dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});

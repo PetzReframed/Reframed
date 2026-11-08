@@ -48,6 +48,17 @@ class NativePetState10EvidenceTests(unittest.TestCase):
             ("jmp", "0x509f6e"),
         ])
 
+    def test_failed_trait_two_chance_falls_through_to_cat_check(self):
+        # Only a successful first roll branches to feet-first action 0x7e.
+        # Failure immediately dispatches the species test and final cat roll.
+        self.assertEqual(self.body(0x50A061, 0x50A07D), [
+            ("cmp", "edx, esi"), ("jl", "0x50a0c6"),
+            ("mov", "edx, dword ptr [ebp]"), ("push", "1"),
+            ("mov", "ecx, ebp"), ("call", "dword ptr [edx + 0x18c]"),
+            ("test", "eax, eax"), ("sete", "al"), ("test", "al, al"),
+            ("je", "0x50a0d8"), ("call", "ebx"),
+        ])
+
     def test_original_dog_feet_sequence_contains_unanchored_frame_run(self):
         scp = ScpFile(PeFile(self.root / "Resource/Dogz 5 Rez.dll").get("SCP", "DOG"),
                       command_table(self.data))

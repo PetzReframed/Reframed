@@ -9,3 +9,15 @@ test('SetRect stores left/right/top/bottom in native alias order and propagates 
 // Destroying the rows through that canonical row keeps every ring write in the bytes.
 test('destroy writes row ring links through the canonical row, never as plain properties of the raw vector',()=>{const f=fixture();f.world.freeNativePetConstruction(f.b.field1c);const rows=f.world.allocateNativePetConstruction(32);f.b.field1c=rows;const v=createNativeHeapRecordViews(f.heap,rows);for(const o of [0,4,8,12,16,20,24,28])v.pointers.add(o);constructNativeSpriteReference(v.record(0,16));const second=constructNativeSpriteReference(v.record(16,16)),target=constructNativeSpriteReference({});createNativeReferenceLink(f.world).link(second,target);f.b.field20=2;
  f.api.destroy(f.b,0);for(const name of ['field4','field8'])assert.equal(Object.getOwnPropertyDescriptor(rows,name)?.value,undefined,name);assert.equal(target.field4,target);assert.equal(target.field8,target);});
+
+
+test('raw allocated notification receiver captures its root pointer and preserves hook precedence',()=>{
+ const f=fixture(),target=f.world.allocateNativePetConstruction(4),table={address:0x5b88c0},rows=f.world.allocateNativePetConstruction(16);
+ f.heap.writePointer(target,0,table);f.heap.writePointer(rows,12,target);
+ f.world.freeNativePetConstruction(f.b.field1c);f.b.field1c=rows;f.b.field20=1;
+ let calls=0;
+ f.world.invokeNativeBoundaryTargetVirtual=(a,t,slot,b)=>{calls++;assert.equal(a,target);assert.equal(t,table);assert.equal(slot,0x1e8);assert.equal(b,f.b);};
+ f.api.setRectangle(f.b,{field0:1,field4:2,field8:3,fieldc:4});assert.equal(calls,1);
+ delete f.world.invokeNativeBoundaryTargetVirtual;
+ f.api.setRectangle(f.b,{field0:2,field4:2,field8:3,fieldc:4});assert.equal(f.heap.readPointer(target,0),table);
+});

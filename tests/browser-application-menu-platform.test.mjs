@@ -8,7 +8,7 @@ function fixture(nativeMenuLoop=false,configuration={}){
  const doc={...target(),defaultView:target()};
  doc.createElement=tag=>({...target(),tag,ownerDocument:doc,style:{},dataset:{},children:[],disabled:false,offsetLeft:0,setAttribute(){},appendChild(child){child.parentElement=this;this.children.push(child);return child;},remove(){this.parentElement.children=this.parentElement.children.filter(c=>c!==this);},replaceWith(other){const p=this.parentElement;other.parentElement=p;p.children[p.children.indexOf(this)]=other;},contains(node){return node===this||this.children.some(c=>c.contains(node));},querySelector(){return null;},focus(){doc.fire('focusin',{target:this});}});
  const root=doc.createElement('div');root.parentElement={clientHeight:500};
- const menu={},help={},options={},sub={},hwnd={},sent=[],rows=new Map([[menu,[{text:'Help',children:help,flags:0},{text:'Options',children:options,flags:0}]],[help,[{text:'About...',id:1,flags:0}]],[options,[{text:'Nested',children:sub,flags:0}]],[sub,[{text:'Setting',id:2,flags:0}]]]);
+ const menu={},help={},options={},file={},sub={},hwnd={},sent=[],rows=new Map([[menu,[{text:'Help',children:help,flags:0},{text:'Options',children:options,flags:0},{text:'File',children:file,flags:0}]],[file,[{text:'Exit',id:9,flags:0}]],[help,[{text:'About...',id:1,flags:0}]],[options,[{text:'Nested',children:sub,flags:0}]],[sub,[{text:'Setting',id:2,flags:0}]]]);
  const platform=createBrowserApplicationMenuPlatform({menuItems:h=>rows.get(h)},{...configuration,sendMessage:(...args)=>sent.push(args)}),binding=platform.attachMenu(menu,root,hwnd,{nativeMenuLoop});
  const panel=()=>root.children.find(e=>e.tag==='div'),open=()=>{root.children[0].fire('click');return panel();};
  return{doc,root,sent,binding,open,panel};
@@ -52,6 +52,14 @@ test('About Host follows the current room and policy without dispatching native 
  present=true;f.open();const row=f.panel().children[0];assert.equal(row.textContent,'About Host...');row.fire('click');assert.equal(opened,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,m])=>m===0x111));
  f.open();present=false;f.panel().children[0].fire('click');assert.equal(opened,1);
  present=true;for(const key of ['menu.help.about_host','command.61310']){const hidden=fixture(false,{helpMenu,aboutHost,uiConfiguration:{hidden:[key]}});hidden.open();assert.equal(hidden.panel().children.length,0);const disabled=fixture(false,{helpMenu,aboutHost,uiConfiguration:{disabled:[key]}});disabled.open();assert.equal(disabled.panel().children[0].disabled,true);disabled.panel().children[0].fire('click');assert.equal(opened,1);}
+});
+
+test('File backup and restore close the menu, use page callbacks and retain legacy deployment restrictions',()=>{
+ for(const [kind,id,key,alias] of [['backup',61400,'menu.file.back_up','toolbar.back_up'],['restore',61401,'menu.file.restore','toolbar.restore']]){
+  let calls=0;const setup=config=>{const f=fixture(true,{uiConfiguration:config,playerFiles:action=>{assert.equal(action,kind);calls++;}});f.root.children.find(n=>n.textContent==='File')?.fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind)];};
+  const[f,row]=setup({});assert.ok(row);row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.equal(f.sent.filter(([,m])=>m===0x212).length,1);assert.ok(!f.sent.some(([,m])=>m===0x111));
+  for(const restriction of ['menu.file',key,alias,'command.'+id]){const[hidden,hiddenRow]=setup({hidden:[restriction]});assert.equal(hiddenRow,undefined);hidden.binding.dispose();const[disabled,disabledRow]=setup({disabled:[restriction]});if(disabledRow){assert.equal(disabledRow.disabled,true);disabledRow.fire('click');}assert.equal(calls,1);disabled.binding.dispose();}
+ }
 });
 
 test('Options has only its own rows: the port Frame Rate submenu is gone (Presentation FPS is in General Options)',async()=>{
