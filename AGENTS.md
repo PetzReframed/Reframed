@@ -63,3 +63,23 @@ For multi-step tasks, state a brief plan:
 2. [Step] → verify: [check]
 3. [Step] → verify: [check]
 ```
+
+## Deployment and CI
+
+- The game runs in the browser. Docker serves game files and optional bounded
+  crash reports; it does not run a simulation per player.
+- Compose contains the app only. HTTPS and reverse proxying belong to an external
+  Nginx deployment; do not add a bundled proxy. Preserve the loopback port default,
+  read-only asset mount, non-root process and persistent report volume.
+- Original assets, player files and `.env` are not image or engine-artifact inputs.
+  Keep `.pet`, `.dog` and `.cat` compatibility intact.
+- `.github/workflows/game-build.yml` owns source checks and GHCR publishing.
+  Registry writes require successful checks and a trusted default-branch or
+  version-tag run; PR jobs must not publish. Keep token permissions job-scoped.
+- Declare Python test dependencies in the workflow. Its diagnostics tests use
+  the real Playwright Error class, requiring the pinned Python package but no
+  browser download. Verify dependency changes in a clean virtual environment;
+  the existing development environment can conceal missing CI dependencies.
+- Local unit tests, YAML parsing and shell checks do not establish that a Docker
+  image built, a hosted workflow passed, or a package was published. Record those
+  outcomes only from the corresponding container or GitHub run.
