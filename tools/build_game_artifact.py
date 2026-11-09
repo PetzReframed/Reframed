@@ -25,8 +25,8 @@ def allowed(name):
             or name == 'wasm/native-wasm-kernels.ts'
             or name in {'tools/build_release.py', 'tools/verify-native-wasm.cjs', 'tools/vendor-fflate.cjs',
                         'package.json', 'package-lock.json', 'LICENSE',
-                        'README.md', 'Dockerfile', 'compose.yaml', 'compose.https.yaml',
-                        'deploy/server.py', 'deploy/healthcheck.py', 'deploy/smoke.py', 'deploy/Dockerfile.gateway', 'deploy/Caddyfile'})
+                        'README.md', 'Dockerfile', 'compose.yaml',
+                        'deploy/server.py', 'deploy/healthcheck.py', 'deploy/smoke.py'})
 
 def package(files, commit, out):
     if not re.fullmatch(r'[0-9a-f]{40}', commit):

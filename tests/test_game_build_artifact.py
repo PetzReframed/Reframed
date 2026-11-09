@@ -13,13 +13,14 @@ class GameBuildArtifactTests(unittest.TestCase):
         return {name: b'fixture' for name in ['petz/server.py', 'web/native-application-page.js',
                 'web/native-wasm-kernels.wasm', 'web/native-wasm-kernels-scalar.wasm',
                 'web/content/ui-en.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
-                'deploy/server.py', 'deploy/healthcheck.py', '.env.example']}
+                'deploy/server.py', 'deploy/healthcheck.py', '.env.example', 'Dockerfile', 'compose.yaml']}
 
     def test_deterministic_asset_free_archive_and_exact_contract(self):
         files = self.files()
         for name in ['assets/source/Resource/Dogz/Pig.dog', 'assets/native-application/data.bin',
                      'local/private.pet', '.env', '.env.production', '.env.example.local',
-                     'web/.secret.json', 'web/photo.png', 'tests/private.pet']:
+                     'web/.secret.json', 'web/photo.png', 'tests/private.pet',
+                     'compose.https.yaml', 'deploy/Dockerfile.gateway', 'deploy/Caddyfile']:
             files[name] = b'MUST NOT SHIP'
             self.assertFalse(allowed(name))
         with tempfile.TemporaryDirectory() as tmp:

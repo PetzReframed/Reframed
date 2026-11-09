@@ -69,7 +69,7 @@ def child(a):
         page.locator('[role=menubar] [data-ui-control="menu.help"]:visible').click()
         page.locator('[role=menubar] [data-ui-command="61311"]:visible').click()
         panel=page.locator('[data-licence=true]');panel.wait_for(state='visible')
-        assert 'Caddy 2.11.9' in panel.inner_text() and 'Python 3.12' in panel.inner_text()
+        assert 'Python 3.12' in panel.inner_text()
         page.screenshot(path=str(out/'licence.png'));panel.get_by_role('button',name='Close',exact=True).click();panel.wait_for(state='detached')
         record('before-close',errors=errors,badResponses=bad,testEndpointRequests=[u for u in requests if '/tests/'in u],requestCount=len(requests))
         record('closed',close=closed())

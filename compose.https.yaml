@@ -1,9 +1,0 @@
-# Use with compose.yaml. DNS must point the domain at this host; forward 80/443.
-services:
-  gateway:
-    environment:
-      PETZ_SITE_ADDRESS: ${PETZ_DOMAIN:?Set PETZ_DOMAIN to your HTTPS hostname}
-    ports:
-      - '80:8080'
-      - '443:8443'
-      - '443:8443/udp'

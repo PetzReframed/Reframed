@@ -1,4 +1,4 @@
-"""Game-only container backend; run behind the bundled reverse proxy."""
+"""Game-only container server; connect an external reverse proxy for public HTTPS."""
 from __future__ import annotations
 
 import argparse

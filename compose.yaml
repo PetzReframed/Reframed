@@ -4,7 +4,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: petz5reframed:local
+    image: ${PETZ_IMAGE:-petz5reframed:local}
     restart: unless-stopped
     init: true
     read_only: true
@@ -18,7 +18,7 @@ services:
         required: false
     environment:
       PETZ_CRASH_REPORTS_DIR: /data/reports
-      PETZ_TRUSTED_PROXY_HOST: gateway
+      PETZ_TRUSTED_PROXY_HOST: ${PETZ_TRUSTED_PROXY_HOST:-}
     volumes:
       - type: bind
         source: ${PETZ_ASSETS_DIR:-./assets}
@@ -29,42 +29,9 @@ services:
       - reports:/data
     tmpfs:
       - /tmp:size=32m,mode=1777
-    networks: [backend]
-    logging:
-      driver: json-file
-      options:
-        max-size: 10m
-        max-file: '3'
-  gateway:
-    build:
-      context: .
-      dockerfile: deploy/Dockerfile.gateway
-    image: petz5reframed-gateway:local
-    restart: unless-stopped
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    pids_limit: 128
-    mem_limit: 256m
-    depends_on:
-      app:
-        condition: service_healthy
-    healthcheck:
-      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8082/api/health']
-      interval: 30s
-      timeout: 5s
-      start_period: 10s
-      retries: 3
-    environment:
-      PETZ_SITE_ADDRESS: http://:8080
     ports:
-      - '127.0.0.1:${PETZ_HTTP_PORT:-8000}:8080'
-    volumes:
-      - gateway_data:/data
-      - gateway_config:/config
-    tmpfs:
-      - /tmp:size=16m,mode=1777
-    networks: [backend, edge]
+      - '127.0.0.1:${PETZ_HTTP_PORT:-8000}:8081'
+    networks: [backend]
     logging:
       driver: json-file
       options:
@@ -73,8 +40,5 @@ services:
 networks:
   backend:
     internal: true
-  edge: {}
 volumes:
   reports: {}
-  gateway_data: {}
-  gateway_config: {}

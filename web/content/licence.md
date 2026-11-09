@@ -34,7 +34,6 @@ Downloaded on 2026-11-07, edited into excerpts and converted to mono 22,050 Hz W
 
 ## Development and server tools
 
-- **Caddy 2.11.9** — Docker reverse proxy. [Apache 2.0 licence](https://github.com/caddyserver/caddy/blob/v2.11.9/LICENSE).
 - **Python 3.12** — Docker backend interpreter and standard library. [PSF licence and incorporated-software notices](https://docs.python.org/3.12/license.html).
 
 AssemblyScript, Binaryen and long are Apache-2.0 build tools; Node/npm, Playwright and optional pefile conversion tooling are not browser runtime dependencies. The pixel-processing WASM kernels are built from project source. The server uses Python’s standard library and project modules; the interpreter is supplied by the deployment environment, including the Python base image in Docker. See the [dependency inventory](https://github.com/PetzReframed/Petz5Reframed-Docs/blob/main/browser-dependencies.md) for versions and build details. Research references and generated test speech are not automatically bundled game components.

@@ -12,6 +12,14 @@ class Checks(unittest.TestCase):
   for change in [lambda x:x['volumes']['reports_ci'].update(name='production'),lambda x:x['services']['app']['volumes'][0].update(type='bind'),lambda x:x['services']['app']['environment'].update(PETZ_CRASH_REPORTS_DIR='/assets')]:
    row=self.config();change(row)
    with self.assertRaises(ValueError):c.guard(row,'petz-ci-12-3')
+ def test_direct_app_endpoint_requires_exact_loopback_publication(self):
+  config=self.config();config['services']['app']['ports']=[dict(host_ip='127.0.0.1',published='18080',target=8081)]
+  parts=c.validate_url('http://127.0.0.1:18080');c.guard_endpoint(config,parts)
+  for key,value in [('host_ip','0.0.0.0'),('published','18081'),('target',8080)]:
+   bad=copy.deepcopy(config);bad['services']['app']['ports'][0][key]=value
+   with self.assertRaises(ValueError):c.guard_endpoint(bad,parts)
+  bad=copy.deepcopy(config);bad['services']['gateway']={'ports':bad['services']['app'].pop('ports')}
+  with self.assertRaises(ValueError):c.guard_endpoint(bad,parts)
  def test_actual_store_reopen_byte_then_file_quotas(self):
   with tempfile.TemporaryDirectory() as d:
    config=CrashReportConfig(enabled=True,directory=Path(d),max_bytes=8192,max_files=2,max_total_bytes=8192,screenshot_enabled=False,saved_data_enabled=False)

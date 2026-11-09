@@ -50,15 +50,18 @@ def upload(url,size,marker,status):
     if actual!=status or len(body)>8192:raise AssertionError(('Unexpected synthetic upload response',actual,status))
     return json.loads(body)
 
+def guard_endpoint(config,parts):
+    ports=config['services']['app'].get('ports',[])
+    if not any(p.get('host_ip')=='127.0.0.1' and int(p.get('published',0))==(parts.port or 80) and int(p.get('target',0))==8081 for p in ports):
+        raise ValueError('URL must match the isolated Compose app loopback publication')
+
 def run(url,override):
     parts=validate_url(url)
     project=os.environ.get('COMPOSE_PROJECT_NAME','')
     compose=['docker','compose','-f','compose.yaml','-f',str(Path(override).resolve())]
     def command(args):return subprocess.run(args,check=True,capture_output=True,text=True,timeout=180).stdout
     config=json.loads(command(compose+['config','--format','json']));guard(config,project)
-    ports=config['services']['gateway'].get('ports',[])
-    if not any(p.get('host_ip')=='127.0.0.1' and int(p.get('published',0))==(parts.port or 80) and int(p.get('target',0))==8080 for p in ports):
-        raise ValueError('URL must match the isolated Compose gateway loopback publication')
+    guard_endpoint(config,parts)
     def container():
         ident=command(compose+['ps','-q','app']).strip()
         if not re.fullmatch(r'[a-f0-9]{12,64}',ident):raise AssertionError('One running app container required')
