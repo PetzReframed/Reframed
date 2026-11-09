@@ -39,6 +39,9 @@ jobs:
           npm run verify:wasm
           npm run vendor:fflate
           git diff --exit-code -- web/vendor/fflate.js web/vendor/fflate.LICENSE
+      - name: Install Python test dependencies
+        # Diagnostics tests exercise Playwright's real Error type; no browser download is needed.
+        run: python -m pip install 'playwright==1.63.0'
       - name: Asset-free unit gates
         env:
           PETZ_CRASH_REPORTS_ENABLED: 'false'
