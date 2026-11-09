@@ -80,6 +80,9 @@ For multi-step tasks, state a brief plan:
   the real Playwright Error class, requiring the pinned Python package but no
   browser download. Verify dependency changes in a clean virtual environment;
   the existing development environment can conceal missing CI dependencies.
+- Source unit gates must import without an original installation or assets.
+  Reusable browser helpers must not eagerly read original files at import time;
+  validate these gates in a sparse, asset-free checkout.
 - Local unit tests, YAML parsing and shell checks do not establish that a Docker
   image built, a hosted workflow passed, or a package was published. Record those
   outcomes only from the corresponding container or GitHub run.

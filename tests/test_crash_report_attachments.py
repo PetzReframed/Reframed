@@ -46,12 +46,13 @@ class AttachmentTests(unittest.TestCase):
 
     def test_bundle_exactbytes_atomic_visibility_and_attachment_sensitive_dedup(self):
         text=payload();first=self.store.save(text)
-        value=payload(screenshot=png(),savedData=archive());receipt=self.store.save(value)
+        submitted_zip=archive()
+        value=payload(screenshot=png(),savedData=submitted_zip);receipt=self.store.save(value)
         self.assertNotEqual(first,receipt);self.assertEqual(receipt,self.store.save(value))
         bundle=self.config.directory/receipt
         self.assertEqual({p.suffix for p in bundle.iterdir()},{'.log','.png','.zip'})
         self.assertEqual((bundle/(receipt+'.png')).read_bytes(),png())
-        self.assertEqual((bundle/(receipt+'.zip')).read_bytes(),archive())
+        self.assertEqual((bundle/(receipt+'.zip')).read_bytes(),submitted_zip)
         self.assertTrue((self.config.directory/(first+'.log')).is_file())
         self.assertFalse(list(self.config.directory.glob('.pending-*')))
 

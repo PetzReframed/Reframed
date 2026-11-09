@@ -21,6 +21,7 @@ class AssetFreeImportsTests(unittest.TestCase):
         script = r"""
 import importlib, os, pathlib, sys
 root = pathlib.Path.cwd().resolve()
+denied = []
 def audit(event, args):
     if event != 'open' or not isinstance(args[0], (str, bytes, os.PathLike)):
         return
@@ -29,6 +30,7 @@ def audit(event, args):
     if (path.suffix.lower() in {'.exe', '.dll', '.pet', '.dog', '.cat', '.env', '.toy'}
         or path.is_relative_to(root / 'assets')
         or '/others/petz ' in lower):
+        denied.append(str(path))
         raise AssertionError('Original/private asset access during CI import: ' + str(path))
 sys.addaudithook(audit)
 # Prove the guard is active even if an original installation happens to exist.
@@ -39,8 +41,11 @@ for forbidden in [root / 'assets/source/Petz 5.exe', pathlib.Path(os.environ['PE
         pass
     else:
         raise AssertionError('Asset-read guard was bypassed')
+assert len(denied) == 2, denied
+denied.clear()
 for name in sys.argv[1:]:
     importlib.import_module(name)
+assert not denied, 'Importers attempted original/private asset access: ' + repr(denied)
 assert 'tests.check_browser_native_photo' not in sys.modules
 print('Imported', len(sys.argv)-1, 'workflow modules without original assets')
 """
