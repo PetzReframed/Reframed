@@ -1,0 +1,10 @@
+// Explicit first-entry test hook only. Original InitTemp and RNG calls are unchanged.
+const themes=['Olive Treat Dish','Genie Lamp'];let binding=null;
+const fault=e=>{if(binding)binding.fault=String(e?.stack??e);};
+function safe(fn){try{return fn();}catch(e){fault(e);return null;}}
+function clearOwned(){if(!binding?.owned)return;const{world,theme}=binding;if(world.forceNativeArabiaThemedToy!==theme)throw Error('Owned theme hook changed unexpectedly');delete world.forceNativeArabiaThemedToy;binding.owned=false;binding.removed=true;}
+export function arm(R,theme){if(!themes.includes(theme))throw Error('Explicit eligible controlled theme required');if(binding)throw Error('Controlled first entry already armed');const{world,heap}=R.owners;if('forceNativeArabiaThemedToy' in world)throw Error('Preexisting theme hook is not owned');binding={world,heap,theme,owned:true,removed:false,row:null,fault:null};world.forceNativeArabiaThemedToy=theme;return read();}
+export function draw(world,area,drawn,index){if(!binding||world!==binding.world||!binding.owned)return;safe(()=>{const r=binding.row;if(!r||r.draw)throw Error('Ambiguous controlled draw');r.draw={drawn,index,requested:world.forceNativeArabiaThemedToy};});}
+export function observe(world,area,body){if(!binding||world!==binding.world||!binding.owned)return body();const r={completed:false};binding.row=r;try{const value=body();safe(()=>{const a=area.fieldc98.fieldc;binding.actor=a;binding.actorOwner=a?binding.heap.owner(a):null;r.actor=a?{token:binding.heap.token(a),module:a.execution.field0.module.container,id:a.execution.field3694&65535,selector:a.execution.field399c}:null;r.completed=true;});return value;}catch(e){r.error=String(e?.stack??e);throw e;}finally{safe(clearOwned);}}
+export function release(){if(binding)safe(clearOwned);return read();}
+export function read(){const sameOwner=binding?.actor?safe(()=>binding.heap.owner(binding.actor)===binding.actorOwner):null;return binding?structuredClone({sameOwner,theme:binding.theme,owned:binding.owned,removed:binding.removed,row:binding.row,fault:binding.fault}):null;}

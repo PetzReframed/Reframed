@@ -19,6 +19,8 @@ NAMES=['Propeller Plane']
 from tests.check_browser_native_flower_seeds import NAV,CASE_STATE
 STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0;return{tick:sh.field368,mouse:[sh.field2f8,sh.field2fc,sh.flag2da,sh.flag2db],hover:tok(w.global66a098.fieldc),roster:w.global66aa04,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},toys:m.actors.slice(0,m.actorCount).filter(a=>a&&['Toyz/Propeller Plane.toy'].includes(a.execution.field0.module?.container)).map(a=>{const s=a.execution;const raw=h.bytes(a),dv=new DataView(raw.buffer,raw.byteOffset,raw.length);return{canGrab:s.flag3667,grabRect:[s.field3bb0,s.field3bb4,s.field3bb8,s.field3bbc],physical:s.flag3669,speed:dv.getFloat64(0x3bd0,true),film:tok(s.field3c24),leftFilm:tok(s.field3c84),rightFilm:tok(s.field3c88),flightDelay:s.field3c68,id:s.field3694&65535,token:tok(a),module:s.field0.module.container,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),held:tok(s.field3c38)===tok(w.global66a338),frame:s.field3c24?.field112,group:String.fromCharCode(...s.field3c24.field10).split('\0')[0],adjectives:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)])};})};}"""
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'scope':'empty-roster real Case input, flight, player catch, refresh and cleanup'}
  try:
@@ -126,7 +128,7 @@ def run(browser,origin,runtime):
    assert r['rect']==previous['rect'],{'before':previous,'restored':r}
    pickup(filename);drop(350+index*160,600)
   result['before']=before;result['restored']=restored
-  page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+  request_close(page);until=time.monotonic()+180
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
    snap=page.evaluate(SNAPSHOT)
    if snap['error']or errors:raise RuntimeError(snap['error']or errors)

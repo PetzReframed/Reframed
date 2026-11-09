@@ -195,3 +195,43 @@ for(const left of[0,-100,150])test(`Music Box dance viewport intersection uses n
   assert.deepEqual(events,away?['rect',[0x68,8]]:['rect'],JSON.stringify(rect));assert.equal(plan.flag6c,away?1:0);
  }
 });
+
+
+test('Jukebox public button exposes actual tracks and rejects a retired owner without actor reads',()=>{
+ const f=fixture();let control;f.world.openNativeMusicBoxJukebox=api=>control=api;
+ f.s.flag3c71=1;f.s.field3c78=0;f.s.field3c80=1;f.s.field3c7c=0;f.s.field3c84=1;
+ f.s.field3c88=10;f.s.field3c90=30;f.s.field3c8c=10;f.s.field3c94=30;
+ f.shell.field2f8=20;f.shell.field2fc=20;f.shell.flag2da=1;
+ let base=0;f.api.runClicks(f.box,()=>base++);
+ assert.equal(base,1);assert.deepEqual(control.snapshot().tracks,['Blinky','LovePiano','Rock']);assert.equal(f.menus.length,0);
+ assert.throws(()=>control.command('select',3),RangeError);
+ f.world.castNativeHost=(_a,host,type)=>type==='AlpoSprite'?null:host;
+ f.s.flag3666=0; // Original no-visible-film-refresh branch; actual Added still runs.
+ f.api.invoke(f.box,f.s.field0,0x1fc,f.s.field3b64);assert.equal(f.s.flag3c71,1);assert.deepEqual(control.snapshot(),{available:false});
+ f.world.freeNativePetConstruction(f.box);
+ assert.deepEqual(control.snapshot(),{available:false});assert.deepEqual(control.command('next'),{available:false});
+});
+import {createNativeSoundBufferPool} from '../web/native-sound-mixer.js';
+import {nativeSoundCacheStorage} from '../web/native-sound-cache-storage.js';
+import {createNativeSoundPause} from '../web/native-sound-pause.js';
+test('Jukebox pause keeps actual native song/countdown and global pause never resumes the user-paused buffer',()=>{
+ const f=fixture(),pool=createNativeSoundBufferPool(f.heap.registerStaticStorage(new Uint8Array(80*0x15c))),g={field662058:{},field662070:{},field65b390:1,field65b4c0:pool};
+ const buffer={field0:{},playing:true,position:42},cache=nativeSoundCacheStorage(g),row=cache.slots[0],calls=[];
+ row.field120=buffer;row.handle.set?.([0,7,1,0,0]);for(let i=0;i<5;i++)row.handle[i]=[0,7,1,0,0][i];row.field14c=1;
+ let control;Object.assign(f.world,{getNativeSoundMixerGlobals:()=>g,openNativeMusicBoxJukebox:a=>control=a,enterCriticalSection(){},leaveCriticalSection(){},invokeNativeSoundBuffer:(b,_table,slot,...args)=>{calls.push(slot);if(slot===0x24)args[0].value=b.playing?1:0;if(slot===0x48)b.playing=false;if(slot===0x30)b.playing=true;if(slot===0x34)b.position=args[0];return 0;},playNativeMusicBoxSong:(_actor,out)=>{for(let i=0;i<5;i++)out['field'+(4*i).toString(16)]=row.handle[i];}});
+ f.s.flag18=1;f.shell.flag3ee=0;f.shell.flag28=0;f.s.flag3c70=1;f.api.runUpdate(f.box,()=>{});
+ f.s.field3c78=0;f.s.field3c80=1;f.s.field3c7c=0;f.s.field3c84=1;f.s.field3c88=10;f.s.field3c90=30;f.s.field3c8c=10;f.s.field3c94=30;f.shell.field2f8=20;f.shell.field2fc=20;f.shell.flag2da=1;
+ f.api.runClicks(f.box,()=>{});const left=f.s.field3cac;
+ assert.equal(control.command('pause').state,'paused');assert.equal(f.s.flag3c72,0);assert.equal(buffer.position,42);
+ f.api.runUpdate(f.box,()=>{});assert.equal(f.s.field3cac,left);assert.equal(buffer.playing,false);
+ const globalPause=createNativeSoundPause(f.world);globalPause.pause(1);globalPause.pause(0);assert.equal(buffer.playing,false);
+ assert.equal(control.command('play').state,'playing');assert.equal(buffer.playing,true);assert.equal(buffer.position,42);assert.equal(f.s.field3cac,left);
+ assert.deepEqual(calls,[0x48,0x24,0x30]);
+ control.command('pause');f.shell.flag3ee=1;assert.equal(control.command('play').state,'paused');f.shell.flag28=1;assert.equal(control.command('play').state,'playing');
+ globalPause.pause(1);assert.equal(pool[0].flag30,1);control.command('pause');assert.equal(pool[0].flag30,0);globalPause.pause(0);assert.equal(buffer.playing,false);control.command('play');
+ assert.equal(control.command('next').index,1);assert.equal(f.s.flag3c73,1);assert.equal(control.command('previous').index,0);assert.equal(control.command('previous').index,2);
+ globalPause.pause(1);assert.equal(pool[0].flag30,1);assert.equal(control.command('stop').state,'stopped');globalPause.pause(0);assert.equal(buffer.position,0);assert.equal(f.s.flag3c71,1);assert.equal(f.s.flag3c72,0);
+ f.api.runUpdate(f.box,()=>{});assert.equal(f.s.flag3c72,0);assert.equal(buffer.playing,false);
+ f.shell.flag3ec=0;control.command('play');const mutedLeft=f.s.field3cac;assert.equal(control.command('pause').state,'paused');f.api.runUpdate(f.box,()=>{});assert.equal(f.s.field3cac,mutedLeft);assert.equal(control.command('play').state,'playing');assert.equal(f.s.flag3c74,0);
+ control.command('pause');f.shell.flag3ec=1;assert.equal(control.command('play').state,'playing');assert.equal(f.s.field3cac,mutedLeft);assert.equal(f.s.flag3c74,1);
+});

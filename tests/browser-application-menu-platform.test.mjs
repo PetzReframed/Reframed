@@ -94,3 +94,10 @@ test('Editor labels can be translated without changing its File policy or Delete
  const file=f.root.children[2];assert.equal(file.textContent,'Files translated');assert.equal(file.dataset.uiControl,'menu.file');file.fire('click');
  const remove=f.panel().children.at(-1);assert.equal(remove.textContent,'Delete translated');assert.equal(remove.dataset.uiControl,'menu.editor.file.delete');remove.fire('click');assert.deepEqual(f.sent.at(-1).slice(1),[0x111,61500,0]);
 });
+
+test('Licence uses its port callback, translated label and stable Help policy without native About',()=>{
+ const helpMenu=validateBrowserHelpMenu({version:1,items:[{key:'licence',label:'Licence...',command:61311,action:'licence',page:'licence.md'}]});let calls=0;
+ const setup=uiConfiguration=>fixture(false,{helpMenu,uiConfiguration,i18n:{t:key=>key==='menu.help.licence'?'Licence label':key},onHelpMenuRequest:item=>{assert.equal(item,helpMenu.items[0]);calls++;}});
+ const f=setup({});f.open();const row=f.panel().children[0];assert.equal(row.textContent,'Licence label');row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,message])=>message===0x111));
+ for(const key of ['menu.help.licence','command.61311']){const hidden=setup({hidden:[key]});hidden.open();assert.equal(hidden.panel().children.length,0);const disabled=setup({disabled:[key]});disabled.open();const item=disabled.panel().children[0];assert.equal(item.disabled,true);item.fire('click');assert.equal(calls,1);}
+});

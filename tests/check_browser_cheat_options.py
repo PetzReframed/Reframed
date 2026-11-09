@@ -39,6 +39,8 @@ READ_SAVED=r"""async R=>{
 }"""
 
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime):
     original_path=fixture_pet_path('Pouncer')
     original=original_path.read_bytes();digest=hashlib.sha256(original).hexdigest()
@@ -59,7 +61,7 @@ def run(browser,origin,runtime):
         def dismiss(node):
             node.get_by_role('button',name='Close',exact=True).click();node.wait_for(state='detached')
         def close_game():
-            page.get_by_role('button',name='Close game',exact=True).click();alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000);alert.get_by_role('button',name='Yes',exact=True).click();poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=180)
+            request_close(page);alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000);alert.get_by_role('button',name='Yes',exact=True).click();poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=180)
             closed=page.evaluate('entryModule.applicationSession.snapshot().application');assert all(v==0 for v in closed['heap'].values()),closed
             assert closed['stack']=={'frames':0,'bytes':0} and closed['audio']=={'interfaces':0,'comInitializations':0},closed
             assert not errors,errors;return closed
@@ -201,7 +203,7 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
         def debug(label):
             node=panel('debug');node.get_by_role('button',name=label,exact=True).click();settled('debug');dismiss(node)
         def close_game():
-            page.get_by_role('button',name='Close game',exact=True).click();alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000);alert.get_by_role('button',name='Yes',exact=True).click();poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=180)
+            request_close(page);alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000);alert.get_by_role('button',name='Yes',exact=True).click();poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=180)
             closed=page.evaluate('entryModule.applicationSession.snapshot().application');assert all(v==0 for v in closed['heap'].values()),closed;assert not errors,errors
         def admit(name):
             take_out(name);wait('(R,C,G,name)=>C.inspectCheats(R).pets.some(p=>p.name===name)',name)

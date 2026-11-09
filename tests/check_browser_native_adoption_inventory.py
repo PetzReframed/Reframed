@@ -51,6 +51,8 @@ RETIRED=r"""(R,C,G)=>{const h=R.owners.heap,live=p=>{try{h.bytes(p);return true;
 POINT=r"""(R,C,G,[x,y])=>{const{world,windows}=R.owners,c=windows.clientElement(world.getShlGlobals().field540),r=c.getBoundingClientRect();return{x:r.left+x*r.width/c.clientWidth,y:r.top+y*r.height/c.clientHeight};}"""
 
 
+from tests.native_manual_close import request_close
+
 def validate(s, species=2):
     expected=STOCK if species==2 else STOCK[:2] if species==0 else STOCK[2:]
     assert s['scene']=='Adoption Center' and s['mode']==species and s['roster']==0,s
@@ -174,7 +176,7 @@ def run(browser,origin,runtime,species=2):
                     assert expected[2]>expected[0] and expected[3]>expected[1],trace
                     assert trace['after']['rect']==expected==restored[row['module']]['rect'],(row,trace,after)
                 else:assert restored[row['module']][key]==value,(key,row,restored[row['module']])
-        page.get_by_role('button',name='Close game',exact=True).click();poll("()=>entryModule.applicationSession.snapshot().phase==='closed'")
+        request_close(page);poll("()=>entryModule.applicationSession.snapshot().phase==='closed'")
         closed=page.evaluate('entryModule.applicationSession.snapshot().application')
         assert all(v==0 for v in closed['heap'].values()) and all(v==0 for v in closed['watchers'].values()),closed
         assert closed['stack']=={'frames':0,'bytes':0} and closed['windows']=={'classes':0,'windows':0},closed

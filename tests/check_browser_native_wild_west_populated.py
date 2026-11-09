@@ -28,8 +28,10 @@ from tests.prepare_native_wild_west_candidate import DEFAULT_DESTINATION,module_
 
 HELD="""R=>{const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,p=a.fieldc78;if(!p)return null;return{host:h.token(p),held:m.actors.slice(0,m.actorCount).filter(x=>x&&x.execution.field3c38===p).map(x=>({token:h.token(x),module:x.execution.field0?.module?.container??null,flags:x.execution.field39a8}))};}"""
 
+from tests.native_manual_close import request_close
+
 def close(page,poll):
-    page.get_by_role('button',name='Close game',exact=True).click()
+    request_close(page)
     alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000)
     alert.get_by_role('button',name='Yes',exact=True).click()
     poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=180)

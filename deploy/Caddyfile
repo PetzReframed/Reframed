@@ -1,0 +1,35 @@
+{
+	admin off
+	http_port 8080
+	https_port 8443
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 30s
+			write 2m
+			idle 2m
+		}
+	}
+}
+
+{$PETZ_SITE_ADDRESS:http://:8080} {
+	request_body {
+		max_size 96MB
+	}
+	encode zstd gzip
+	reverse_proxy app:8081 {
+		# Overwrite the client value; only the internal gateway is trusted.
+		header_up X-Petz-Client-IP {remote_host}
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 30s
+		}
+	}
+}
+
+# Container-only readiness, independent of the public HTTP/HTTPS address.
+http://127.0.0.1:8082 {
+	bind 127.0.0.1
+	rewrite * /api/health
+	reverse_proxy app:8081
+}

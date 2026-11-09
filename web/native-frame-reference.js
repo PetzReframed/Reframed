@@ -1,6 +1,6 @@
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
-import { createNativeHeapRecordViews, tryCopyNativeHeapRecordDwords, tryEqualNativeHeapRecordDwords, nativeHeapRecordDwordRuns, equalNativeHeapRecordDwordRuns, copyNativeHeapRecordDwordRuns } from './native-actor-storage.js';
-import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE } from "./native-reference-link.js";
+import { tryCopyNativeHeapRecordDwords, tryEqualNativeHeapRecordDwords, nativeHeapRecordDwordRuns, equalNativeHeapRecordDwordRuns, copyNativeHeapRecordDwordRuns } from './native-actor-storage.js';
+import { createNativeReferenceLink,nativeReferenceRow, NATIVE_REFERENCE_LINK_VTABLE } from "./native-reference-link.js";
 import { createNativeRetainedVector, nativeBallStateCapacity } from './native-retained-vector.js';
 
 // Original Petz 5.exe (8679424 bytes), SHA256:
@@ -94,13 +94,8 @@ const allocation = value => {
   value = owner;
   const bytes = memory.bytes(owner);
   if (retainedViews.has(value)) return retainedViews.get(value);
-  const views = createNativeHeapRecordViews(memory, value);
-  const result = Array.from({ length: Math.floor(bytes.length / 16) }, (_, index) => {
-    for (const offset of [0, 4, 8, 12]) views.pointers.add(index * 16 + offset);
-    const row = views.record(index * 16, 16);
-    const existing = memory.resolvePointer(memory.token(row));
-    return existing?.fieldc !== undefined && nativeRuntimeMemoryFor(existing) === memory ? existing : row;
-  });
+  // Canonical row identity without resolving stale unused resource pointers.
+  const result = Array.from({ length: Math.floor(bytes.length / 16) }, (_, index) => nativeReferenceRow(value,index));
   memory.bindView(result, value); retainedViews.set(value, result);
   return result;
 };

@@ -5,7 +5,7 @@ import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeActorStorage, createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {createNativeScriptSpriteConstruction, NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES as T} from '../web/native-script-sprite-construction.js';
 import {createNativeAlpoInitialization} from '../web/native-alpo-initialization.js';
-import {createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE} from '../web/native-reference-link.js';
+import {createNativeReferenceLink, nativeReferenceRow, constructNativeSpriteReference, NATIVE_REFERENCE_LINK_VTABLE} from '../web/native-reference-link.js';
 import {createNativeFrameRequests} from '../web/native-frame-requests.js';
 import {createNativeStackCommandStep} from '../web/native-stack-playback.js';
 import {createNativeFrameUpdate} from '../web/native-frame-update.js';
@@ -206,4 +206,36 @@ test('alignment accumulators read actual binary32 storage and preserve truncatio
   assert.deepEqual(rect,{left:11,top:20,right:31,bottom:40});
   assert.equal(view.getFloat32(0x2ddc,true),1.25);assert.equal(view.getFloat32(0x2de0,true),-0.75);
   assert.equal(f.s.field2de4,1);assert.equal(f.s.flag2dc4,1);
+});
+
+function seedRetainedClone(f, spare=false){
+ const r=f.s.field3168;f.world.freeNativePetConstruction(r.field0);r.field0=f.world.allocateNativePetConstruction(64);r.field4=1;r.field8=4;
+ const row=constructNativeSpriteReference(nativeReferenceRow(r.field0,0));createNativeReferenceLink({resolveReferenceLinkHead:()=>f.s.field3430}).assign(row,f.source);
+ if(spare){const dead=f.world.allocateNativePetConstruction(16);f.heap.writePointer(r.field0,44,dead);f.world.freeNativePetConstruction(dead);}
+ return r;
+}
+test('actual clone ignores freed spare resource and preserves deep retained resource',()=>{
+ const f=fixture(),r=seedRetainedClone(f,true),baseline=f.heap.diagnostics(),snapshot=f.api.clone(f.source,1);
+ assert.equal(f.heap.readPointer(snapshot.execution.field3168.field0,12),f.source);
+ f.s.field32ec=snapshot;f.api.restore(f.source,snapshot);assert.equal(f.heap.readPointer(r.field0,12),f.source);
+ f.api.destroy(snapshot,1);f.s.field32ec=null;assert.deepEqual(f.heap.diagnostics(),baseline);
+});
+test('actual restore into raw-first retained allocation preserves resource and ring after clone destruction',()=>{
+ const f=fixture(),r=seedRetainedClone(f),snapshot=f.api.clone(f.source,1),links=createNativeReferenceLink(f.world);
+ links.destroy(nativeReferenceRow(r.field0,0),0);f.world.freeNativePetConstruction(r.field0);
+ r.field0=f.world.allocateNativePetConstruction(64);r.field4=0;r.field8=4;
+ f.s.field32ec=snapshot;f.api.restore(f.source,snapshot);
+ assert.equal(r.field4,1);assert.equal(f.heap.readPointer(r.field0,12),f.source,'restore retained resource');
+ f.api.destroy(snapshot,1);f.s.field32ec=null;
+ const row=nativeReferenceRow(r.field0,0);assert.equal(row.fieldc,f.source);assert.equal(f.s.field3430.field4,row);assert.equal(f.s.field3430.field8,row);
+});
+
+test('actual restore growth skips freed spare destination rows before retained resize',()=>{
+ const f=fixture(),r=seedRetainedClone(f,true),snapshot=f.api.clone(f.source,1),s=snapshot.execution.field3168;
+ const links=createNativeReferenceLink({resolveReferenceLinkHead:()=>f.s.field3430});links.destroy(nativeReferenceRow(s.field0,0),0);f.world.freeNativePetConstruction(s.field0);
+ s.field0=f.world.allocateNativePetConstruction(128);s.field4=5;s.field8=8;
+ for(let i=0;i<5;i++){const row=constructNativeSpriteReference(nativeReferenceRow(s.field0,i));if(i===0)links.assign(row,f.source);}
+ f.s.field32ec=snapshot;f.api.restore(f.source,snapshot);
+ assert.equal(r.field4,5);assert.equal(f.heap.readPointer(r.field0,12),f.source);
+ f.api.destroy(snapshot,1);f.s.field32ec=null;assert.equal(f.heap.readPointer(r.field0,12),f.source);
 });

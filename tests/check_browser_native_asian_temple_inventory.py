@@ -33,6 +33,8 @@ STATE = r"""async(R,C,G,remember)=>{
 RETIRED = r"""(R,C,G)=>G.templeInventoryOwners.map(p=>{try{R.owners.heap.bytes(p);return false;}catch(e){if(!/has not been freed/.test(e.message))throw e;return true;}})"""
 
 
+from tests.native_manual_close import request_close
+
 def validate(s):
     assert s['roster'] == 0 and s['mode'] == 2 and s['canonical'], s
     assert s['miniGame'] and not s['host'], s
@@ -138,7 +140,7 @@ def run(browser, origin, runtime):
         for key, value in saved.items():
             assert box[key] == value, (key, value, box)
         result['restored'] = after
-        page.get_by_role('button', name='Close game', exact=True).click()
+        request_close(page)
         poll("()=>entryModule.applicationSession.snapshot().phase==='closed'")
         closed = page.evaluate('entryModule.applicationSession.snapshot().application')
         assert all(v == 0 for v in closed['heap'].values()) and all(v == 0 for v in closed['watchers'].values()), closed

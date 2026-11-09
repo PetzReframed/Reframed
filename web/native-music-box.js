@@ -1,3 +1,5 @@
+import {createMusicBoxSongTransport} from './browser-music-box-song-transport.js';
+import {nativeSoundCacheStorage} from './native-sound-cache-storage.js';
 import {createNativeApplicationNotice} from './native-application-notice.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -38,7 +40,7 @@ const nil=x=>x===null||x===0||x===undefined;
 const word=x=>(x<<16)>>16;
 // Port track choices use existing native menu messages in both runtimes.
 export const NATIVE_MUSIC_BOX_TRACK_COMMAND=0xe000;
-const trackMenus=new WeakMap();
+const trackMenus=new WeakMap(),jukeboxes=new WeakMap();
 export function dispatchNativeMusicBoxTrackMessage(world,message,wParam){
  const command=wParam&65535,pending=trackMenus.get(world);
  if(message===273&&command>=NATIVE_MUSIC_BOX_TRACK_COMMAND&&command<NATIVE_MUSIC_BOX_TRACK_COMMAND+256){trackMenus.delete(world);if(pending)pending.select(command-NATIVE_MUSIC_BOX_TRACK_COMMAND);return true;}
@@ -76,7 +78,8 @@ export function createNativeMusicBox(world,invokeVirtual){
   const s=actor.execution;
   frame(actor,36,(h,raw,views)=>{const fx=views.record(0,16);fx.field0=100;fx.field4=0;fx.field8=0;fx.flagc=1;
    const path=h.bytes(s.field3cb4,s.field3ca8<<8,256),out=views.record(16,20);
-   if(world.playNativeMusicBoxSong===undefined)createNativeSoundNamedPlayback(world).play(actor,out,path,fx,0);else call('playNativeMusicBoxSong',actor,out,path,fx,0);});
+   if(world.playNativeMusicBoxSong===undefined)createNativeSoundNamedPlayback(world).play(actor,out,path,fx,0);else call('playNativeMusicBoxSong',actor,out,path,fx,0);
+   if(typeof world.openNativeMusicBoxJukebox==='function')jukebox(actor).capture([out.field0,out.field4,out.field8,out.fieldc,out.field10]);});
   v(actor,0x2f0,nativeRuntimeMemoryFor(actor).bytes(s.field3cb4,s.field3ca8<<8,256));
   notify(0x11,actor);
  }
@@ -96,6 +99,7 @@ export function createNativeMusicBox(world,invokeVirtual){
  // Destructor 1310 before the inlined ToySprite tail: module tables, the playing
  // sound stopped, the song vector freed. Then ToySprite's film delete and Alpo.
  function destroyPrefix(actor,tables){
+  jukeboxes.get(actor)?.dispose();jukeboxes.delete(actor);
   if(trackMenus.get(world)?.actor===actor)trackMenus.delete(world);
   const s=actor.execution,vb=s.field130;s.field0=tables.root;s.field3430.field0=tables.host;s.field364c.field0=tables.member;s[`field${(vb.field4+0x130).toString(16)}`].field0=tables.head;
   try{
@@ -179,6 +183,7 @@ export function createNativeMusicBox(world,invokeVirtual){
  }
  // +1fc (23b0): ToySprite::AddInHostExtraCode, then inside a sprite host the box shuts.
  function added(actor,host){
+  jukeboxes.get(actor)?.dispose();jukeboxes.delete(actor);
   if(trackMenus.get(world)?.actor===actor)trackMenus.delete(world);
   const s=actor.execution;createNativeToySceneMembership(world).added(actor,host);
   if(nil(call('castNativeHost',actor,host,'AlpoSprite')))return;
@@ -187,11 +192,12 @@ export function createNativeMusicBox(world,invokeVirtual){
   s.flag3c70=0;s.flag3c71=0;s.flag3c72=0;s.flag3c74=0;
  }
  // +274 (2300): a pet's use toggles the lid and picks a random song.
- function setUsed(actor){const s=actor.execution;s.flag3c70=1;if(s.field3cb0!==0)s.field3ca8=draw()%s.field3cb0;}
+ function setUsed(actor){jukeboxes.get(actor)?.invalidate();const s=actor.execution;s.flag3c70=1;if(s.field3cb0!==0)s.field3ca8=draw()%s.field3cb0;}
  // +2f0 (2330): a song file name starting with "love" (any case) marks a love song.
  function setLove(actor,path){const name=text(path),start=name.lastIndexOf('\\')+1;actor.execution.flag3c73=/^love/i.test(name.slice(start))?1:0;}
  // Selection reuses the original button's playback, countdown, Foley and events.
  function selectTrack(actor,index=null){
+  jukeboxes.get(actor)?.invalidate();
   const t=actor.execution;
   if(world.global66a098.fieldc!==actor)createNativeReferenceLink(world).assign(world.global66a098,actor);
   t.flag3c72=t.field3cb0!==0?1:0;t.flag3c74=t.field3cb0!==0&&shell().flag3ec!==0?1:0;t.flag3c98=1;t.field3ca0=0;
@@ -202,7 +208,47 @@ export function createNativeMusicBox(world,invokeVirtual){
   playIndex(actor,draw()%2);
   shell().field514=10;notify(0xd,actor);
  }
+ function jukebox(actor){
+  let existing=jukeboxes.get(actor);if(existing?.snapshot().available)return existing;
+  const h=nativeRuntimeMemoryFor(actor),allocation=h.owner(actor),t=actor.execution,host=t.field3b64,vector=t.field3cb4,count=t.field3cb0;
+  let invalid=false;
+  function live(){
+   if(invalid)return false;
+   try{if(h.owner(actor)!==allocation)return false;h.bytes(actor);}catch{return false;}
+   return t.field3b64===host&&t.field3cb4===vector&&t.field3cb0===count&&t.flag1c8===0&&t.flag3c71!==0&&nil(v(actor,0x21c))&&!nil(call('castNativeHost',actor,host,'Area'));
+  }
+  const transport=createMusicBoxSongTransport({live,cache:()=>nativeSoundCacheStorage(call('getNativeSoundMixerGlobals')),invoke:(buffer,slot,...args)=>call('invokeNativeSoundBuffer',buffer,buffer.field0,slot,...args),canPlay:()=>t.flag18!==0&&shell().flag3ec!==0&&(shell().flag3ee===0||(shell().flag28!==0&&shell().field274!==5))&&(!world.canResumeNativeJukebox||world.canResumeNativeJukebox())});
+  let paused=false;
+  const resetFilm=()=>{films().reset(t.field3c24,1);films().selectNamed(t.field3c24,'RestingB');};
+  function snapshot(){if(!live())return{available:false};const tracks=[];for(let i=0;i<count;i++){const path=text(h.bytes(vector,i<<8,256));tracks.push(path.slice(path.lastIndexOf('\\')+1).replace(/\.wav$/i,''));}return{available:true,tracks,index:t.field3ca8,state:paused?'paused':t.flag3c72?'playing':'stopped',audible:t.flag3c74!==0};}
+  function command(action,index){
+   if(!live())return{available:false};
+   if(action==='pause'){if(t.flag3c72){if(t.flag3c74&&!transport.pause())return{available:false};paused=true;t.flag3c72=0;t.flag3c74=0;resetFilm();}}
+   else if(action==='stop'){transport.stop();paused=false;t.flag3c72=0;t.flag3c74=0;stopMine(actor);resetFilm();}
+   else if(action==='play'&&paused){
+    if(world.canResumeNativeJukebox&&!world.canResumeNativeJukebox())return snapshot();
+    if(shell().flag3ec===0){paused=false;transport.invalidate();t.flag3c72=1;t.flag3c74=0;}
+    else if(transport.snapshot().valid){if(transport.resume()){paused=false;t.flag3c72=1;t.flag3c74=1;}}
+    else{paused=false;t.flag3c72=1;t.flag3c74=1;playSong(actor);}
+   }
+   else if(['play','select','previous','next'].includes(action)){
+    const selected=action==='select'?index:action==='previous'?(t.field3ca8+count-1)%count:action==='next'?(t.field3ca8+1)%count:t.field3ca8;
+    if(!Number.isInteger(selected)||selected<0||selected>=count)throw RangeError('Invalid Music Box track.');
+    selectTrack(actor,selected);
+   }else throw TypeError('Unknown Music Box control.');
+   return snapshot();
+  }
+  const api={snapshot,command,capture:handle=>transport.capture(handle),invalidate:()=>{paused=false;transport.invalidate();},dispose:()=>{invalid=true;transport.invalidate();}};
+  jukeboxes.set(actor,api);return api;
+ }
  function requestTracks(actor){
+  if(typeof world.openNativeMusicBoxJukebox==='function'){
+   const api=jukebox(actor);if(!api.snapshot().tracks?.length)return;
+   world.openNativeMusicBoxJukebox(api);
+   if(world.global66a098.fieldc!==actor)createNativeReferenceLink(world).assign(world.global66a098,actor);
+   shell().field514=10;return;
+  }
+
   const t=actor.execution,count=t.field3cb0|0;if(count<1)return;
   // Larger user-added catalogs keep the original cycle behavior instead of losing rows.
   if(count>256)return selectTrack(actor);
@@ -255,6 +301,7 @@ export function createNativeMusicBox(world,invokeVirtual){
   if(t.flag3c70!==0){
    const film=t.field3c24,spinning=text(film.field10)==='SpinA';
    if(ended(film)||spinning){
+    jukeboxes.get(actor)?.invalidate();
     t.flag3c70=0;
     if(t.flag3c71!==0){t.flag3c71=0;t.flag3c72=0;t.flag3c74=0;stopMine(actor);}
     else{

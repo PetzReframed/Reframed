@@ -24,6 +24,8 @@ ROOT=Path(__file__).parents[1]
 from tests.check_browser_native_flower_seeds import NAV,CASE_STATE
 STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0;return{tick:sh.field368,roster:w.global66aa04,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},toys:m.actors.slice(0,m.actorCount).filter(a=>a&&['fishfood','goldfishbowl','goldfish'].includes(nativeFamilyRoomToyKind(a.execution.field0))).map(a=>{const s=a.execution,k=nativeFamilyRoomToyKind(s.field0);return{id:s.field3694&65535,token:tok(a),kind:k,module:s.field0.module.container,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),parent:tok(s.field3b64),host:tok(s.field3430),held:tok(s.field3c38)===tok(w.global66a338),frame:s.field3c24?.field112,group:s.field3c24?String.fromCharCode(...s.field3c24.field10).split('\0')[0]:null,feeding:k==='fishfood'?s.flag3c68:null,foodNearby:k==='goldfish'?s.flag3d9c:null,child:k==='goldfishbowl'?tok(s.field3c7c):null,direction:k==='goldfish'?s.flag3c68:null};})};}"""
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'scope':'empty-roster real player Case acquisition, Bowl carry, Food feeding, ordinary fish motion; unchanged native RNG'}
  try:
@@ -91,7 +93,7 @@ def run(browser,origin,runtime):
   restoredFish=fish();assert restoredFish['id']==beforeFish['id']and restoredFish['kind']=='goldfish',{'before':beforeFish,'after':restoredFish}
   assert len([r for r in state()['toys']if r['kind']=='goldfish'])==1,state()
   result['restored']=restored;result['restoredFish']=restoredFish;feed()
-  page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+  request_close(page);until=time.monotonic()+180
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
    snap=page.evaluate(SNAPSHOT)
    if snap['error']or errors:raise RuntimeError(snap['error']or errors)

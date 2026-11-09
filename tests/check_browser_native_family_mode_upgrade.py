@@ -42,6 +42,8 @@ INIT_TRACE = r"""if(modeTrace){const s=actor.execution;modeTrace.beforeInit={id:
  toy(actor,0x2d8,0,receiver);"""
 
 
+from tests.native_manual_close import request_close
+
 def observed_loader():
     source = (ROOT/'web/native-host-saved-objects.js').read_text(encoding='utf-8')
     for needle, replacement in ((ENSURE, TRACE), (INIT, INIT_TRACE)):
@@ -112,7 +114,7 @@ def close_game(page, poll):
 
     current = snapshot()
     if current['phase'] != 'closed':
-        page.get_by_role('button',name='Close game',exact=True).click()
+        request_close(page)
     until = time.monotonic()+150
     while (current := snapshot())['phase'] != 'closed':
         assert time.monotonic() < until, ('native Close timeout', current)

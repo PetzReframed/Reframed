@@ -36,9 +36,9 @@ def overlay_text(page):
 
 
 def rates(text):
-    m = re.fullmatch(r'FPS (\d+|–)\s+TPS (\d+|–)', text.strip())
+    m = re.fullmatch(r'FPS (\d+|ג€“)\s+TPS (\d+|ג€“)', text.strip())
     assert m, text
-    return [None if v == '–' else int(v) for v in m.groups()]
+    return [None if v == 'ג€“' else int(v) for v in m.groups()]
 
 
 def goto_rows(page, poll, tick):
@@ -58,10 +58,8 @@ def run(browser, origin, hidden_origin, runtime):
         page, errors, poll, tick = start(context, origin, runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime
         assert page.locator(OVERLAY).count() == 0 and page.evaluate("()=>localStorage.getItem('petz-port.fps-overlay')") is None
-        # The game area is at the top of the page; its buttons and status line are below it.
-        game = page.get_by_label('Petz game', exact=True).bounding_box()
-        for name in ('Close game',):
-            assert page.get_by_role('button', name=name, exact=True).bounding_box()['y'] >= game['y'] + game['height'], name
+        # The removed footer action must not return outside the game viewport.
+        assert page.get_by_role('button',name='Close game',exact=True).count()==0
         shot = OUT / f'layout-{runtime}.png'; page.screenshot(path=str(shot), full_page=True); out['layoutScreenshot'] = str(shot)
         page.set_viewport_size({'width': 390, 'height': 844})
         out['phone'] = page.evaluate("()=>({scrollWidth:document.documentElement.scrollWidth,innerWidth:innerWidth})")

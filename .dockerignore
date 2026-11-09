@@ -1,0 +1,19 @@
+# Allow only build/runtime inputs; never send private assets or local state.
+**
+!Dockerfile
+!.dockerignore
+!package.json
+!package-lock.json
+!LICENSE
+!petz/
+!petz/**
+!web/
+!web/**
+!wasm/
+!wasm/**
+!tools/
+!tools/verify-native-wasm.cjs
+!deploy/
+!deploy/**
+**/__pycache__
+**/*.pyc

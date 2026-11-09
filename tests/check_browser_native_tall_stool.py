@@ -18,6 +18,8 @@ from tests.prepare_native_tall_stool_candidate import ROOT,DEFAULT_DESTINATION,m
 STATE=r"""R=>{const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0,area=w.global66a820,ledges=[];for(let i=0;i<area.field65c;i++)ledges.push(tok(h.readPointer(area.field658,i*4)));const boundary=x=>x?{token:tok(x),rect:[x.fieldc,x.field10,x.field14,x.field18],flag:x.flag29,occupant:tok(x.field2c)}:null;return{tick:sh.field368,roster:w.global66aa04,screen:[sh.field2ac,sh.field2b0,sh.field2b4,sh.field2b8],ledges,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},toys:m.actors.slice(0,m.actorCount).filter(a=>a&&['Toyz/Tall Stool.toy','Toyz/Tennis Ball.toy'].includes(a.execution.field0.module?.container)).map(a=>{const s=a.execution;return{id:s.field3694&65535,token:tok(a),module:s.field0.module.container,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(area),held:tok(s.field3c38)===tok(w.global66a338),ledge:tok(s.field367c),rider:tok(s.field3b7c.fieldc),holder:tok(s.field3b88),grabbable:s.flag3667,caseable:s.flag365d,frame:s.field3c24?.field112,group:String.fromCharCode(...s.field3c24.field10).split('\0')[0],...(s.field0.module.container==='Toyz/Tall Stool.toy'?{boundaries:[boundary(s.field3c68),boundary(s.field3c6c)],resting:s.flag3c70,head:s.field3c78.field0.rva}:{})};})};}"""
 NAME='Tall Stool'
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime}
  try:
@@ -89,7 +91,7 @@ def run(browser,origin,runtime):
   restored=validate();assert restored['id']==before['id']and restored['module']==before['module'],restored;result['restored']=restored
   pickup(NAME);drop(650,450);validate()
   print(json.dumps({'stage':'stool-restored','runtime':runtime,'state':state()}),flush=True)
-  page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+  request_close(page);until=time.monotonic()+180
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
    snap=page.evaluate(SNAPSHOT)
    if snap['error']or errors:raise RuntimeError(snap['error']or errors)

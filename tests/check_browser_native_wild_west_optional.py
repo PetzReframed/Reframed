@@ -20,6 +20,8 @@ COMMITTED = """()=>{"""+EFFECTIVE_STORAGE+r"""
  return{count:read("Host Wild West's ListSize"),rows:read("Host Wild West's AlpoInfo"),generation:localStorage.getItem('petz-native.application.v1:world-checkpoint.v1')!==null};
 }"""
 
+from tests.native_manual_close import request_close
+
 def saved_rows(page,state):
     stored=page.evaluate(COMMITTED)
     assert stored['generation'] and stored['count'] is not None,stored
@@ -80,7 +82,7 @@ def run(browser,origin,args):
                 travel(page,poll,tick,'global66ab54',0x3ca4,'Family Room')
                 retired=native(page,inventory.RETIRED)
                 assert all(retired['freed']) and all(retired['clear']),retired
-        page.get_by_role('button',name='Close game',exact=True).click()
+        request_close(page)
         alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000);alert.get_by_role('button',name='Yes',exact=True).click()
         poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=150)
         closed=page.evaluate('entryModule.applicationSession.snapshot().application')

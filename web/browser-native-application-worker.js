@@ -1,3 +1,4 @@
+import {createBrowserPhotoFormatSettings} from './browser-photo-format-settings.js';
 // Dedicated worker that owns one native Application, its message queue, timers
 // and native drawing. Page objects (the game container, its document and
 // window, option storage, the viewport) are synchronous remote proxies; the page
@@ -33,7 +34,7 @@ function fatalRuntimeFailure(error){
 }
 
 
-async function create({buffer,roots,locale='en',petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,voiceFeedback:feedback=true,weatherFast:fast=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false}){
+async function create({buffer,roots,locale='en',photoFormat:photoPreference='bmp',petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,voiceFeedback:feedback=true,weatherFast:fast=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false}){
  bridge=connectBrowserWorkerPage({buffer,roots,post});
  const {container,optionStorage,audioContext,viewport}=bridge;
  // General Options' Presentation FPS changes the frame rate here; the page persists it and presents with it.
@@ -48,11 +49,12 @@ async function create({buffer,roots,locale='en',petAutosave:autosavePreferences,
  const neglectOffline=createBrowserNeglectOfflineSetting({storage:{getItem:()=>String(protect===true),setItem(){}}});neglectOffline.subscribe(value=>post({k:'neglectOffline',v:value}));
  const neglectPutAway=createBrowserNeglectPutAwaySetting({storage:{getItem:()=>String(protectPutAway===true),setItem(){}}});neglectPutAway.subscribe(value=>post({k:'neglectPutAway',v:value}));
  // Cached local preference; only explicit writes cross to the page's persistent owner.
+ const photoFormat=createBrowserPhotoFormatSettings({storage:{getItem:()=>photoPreference,setItem:(_key,value)=>post({k:'photoFormat',v:value})}});
  const language=createBrowserLanguageSettings({storage:{getItem:()=>locale,setItem:(_key,value)=>post({k:'language',v:value})}});
  const petAutosave=createBrowserPetAutosaveSettings();if(autosavePreferences)petAutosave.update(autosavePreferences);petAutosave.subscribe(value=>post({k:'petAutosave',v:value}));
  const [{createBrowserNativeApplication},payload,petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:progress=>post({k:'progress',v:progress})}),openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
- application=await createBrowserNativeApplication({language,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,voiceFeedback,weatherFast,pigsBunnies,neglectOffline,neglectPutAway,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation}),
+ application=await createBrowserNativeApplication({language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,voiceFeedback,weatherFast,pigsBunnies,neglectOffline,neglectPutAway,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation}),
   viewport:()=>viewport(),
   onFailure:reportRuntimeFailure,
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},
@@ -65,6 +67,7 @@ async function create({buffer,roots,locale='en',petAutosave:autosavePreferences,
   onFileDownload:({name,bytes})=>post({k:'fileDownload',v:{name,bytes}}),
   onOptionsRequest:kind=>post({k:'options',v:kind}),
   onHelpMenuRequest:item=>post({k:'helpMenu',v:item}),
+  onJukeboxRequest:value=>post({k:'jukebox',v:value}),
   onSceneLoad:load=>post({k:'sceneLoad',v:load}),
   // WinHelpA (Help > Help...): the page owns the help viewer window.
   onHelpRequest:request=>post({k:'help',v:request})});
@@ -83,6 +86,8 @@ const commands={
  stop:()=>application.stop(),
  savePets:()=>application.savePets(),
  setTouchArrow:(code,held)=>application.setTouchArrow(code,held),
+ jukeboxSnapshot:id=>application.jukebox.snapshot(id),
+ jukeboxCommand:(id,action,index)=>application.jukebox.command(id,action,index),
  soundSnapshot:()=>application.soundOptions.snapshot(),
  soundApply:value=>application.soundOptions.apply(value),
  hostSnapshot:()=>application.hostOptions.snapshot(),
@@ -96,7 +101,7 @@ const commands={
  voiceSnapshot:()=>application.voiceOptions.snapshot(),
  debug:name=>{if(!['status','pause','resume','step','diagnosticsText'].includes(name))throw Error('Unknown debug operation.');return application.debugOptions[name]();},
  close:async id=>{const request=id===null?null:closeRequests.get(id);try{return await application.close(request);}finally{closeRequests.delete(id);}},
- failCloseRequest:(id,error)=>{const request=closeRequests.get(id);closeRequests.delete(id);request.commands.fail(Object.assign(Error(error.m),{name:error.n}));},
+ failCloseRequest:(id,error)=>{const request=closeRequests.get(id);closeRequests.delete(id);const failure=Object.assign(Error(error.m),{name:error.n});if(request)request.commands.fail(failure);else application.fail(failure);},
 };
 
 self.onmessage=async({data})=>{

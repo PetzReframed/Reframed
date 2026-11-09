@@ -61,6 +61,8 @@ INSTALL = """async(R,C,G)=>{
 READ = '(R,C,G)=>G.circusInteractionObservation.read()'
 
 
+from tests.native_manual_close import request_close
+
 class Inputs:
     def __init__(self, page, errors, poll, tick):
         self.page, self.errors, self.poll, self.tick = page, errors, poll, tick
@@ -205,7 +207,7 @@ def run(browser, origin, runtime, attempt, published=False):
         assert final['runtime']['stack'] == {'frames': 0, 'bytes': 0} and final['runtime']['display']['leases'] == 0, final
         page.screenshot(path=f'local/circus-interactions-{"published-" if published else ""}{runtime}-{attempt}-{entry["layout"]}.png')
         native(page, '(R,C,G)=>G.circusInteractionObservation.restore()')
-        page.get_by_role('button', name='Close game', exact=True).click()
+        request_close(page)
         alert = page.get_by_role('alertdialog'); alert.wait_for(state='visible', timeout=60000)
         alert.get_by_role('button', name='Yes', exact=True).click()
         poll("()=>entryModule.applicationSession.snapshot().phase==='closed'", timeout=150)

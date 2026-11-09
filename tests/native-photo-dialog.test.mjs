@@ -184,3 +184,21 @@ test('photo dialog owns its 42x42 camera bitmap: repeated closes release it even
  assert.equal(new Set(loaded).size,4);
  assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+import {encodePhoto,validateEncodedPhoto} from '../web/browser-photo-encoding.js';
+function formatFixture(format){const f=fixture(),done=[],fs=createBrowserRuntimeFilesystem({files:[{path:`C:\\Petz\\PetzPix\\petz0.${format}`,bytes:Uint8Array.of(1)},{path:'C:\\Petz\\PetzPix\\petz1.bmp',bytes:Uint8Array.of(2)}],directories:['C:\\Petz'],currentDirectory:'C:\\Petz',onOutputClose:file=>done.push(file)});Object.assign(f.world,fs.hostServices,{getBrowserPhotoFormat:()=>format,encodeBrowserPhotoDib:encodePhoto});const handle=f.world.globalAlloc(0x42,52),b=f.world.globalLock(handle),v=new DataView(b.buffer,b.byteOffset,b.length);v.setUint32(0,40,true);v.setInt32(4,3,true);v.setInt32(8,1,true);v.setUint16(12,1,true);v.setUint16(14,24,true);b.set([1,2,3,4,5,6,7,8,9],40);f.world.globalUnlock(handle);return{...f,fs,done,handle,api:createNativePhotoDialog(f.world)};}
+test('native PNG/GIF free names, manual intents and writer use actual24-bit DIB and selected extension',()=>{
+ for(const format of ['png','gif']){const f=formatFixture(format),name=new Uint8Array(256);assert.equal(f.api.freeName(name),1);assert.equal(ansi(name),`C:\\Petz\\PetzPix\\petz1.${format}`);assert.equal(f.api.save(name,f.handle).next().done,true);validateEncodedPhoto(f.done[0].bytes,format);assert.deepEqual(f.done[0].bytes,encodePhoto(dib(f,f.handle),format));
+  const manual=new Uint8Array(256),task=f.api.chooseDestination(manual,f.shell.field540),intent=task.next().value;assert.equal(intent.defaultExtension,format);assert.equal(intent.initialFile,`petz2.${format}`);assert.ok(intent.filter.includes('*.'+format));const selected=`C:\\Petz\\PetzPix\\custom.${format.toUpperCase()}`;assert.deepEqual(task.next(selected),{done:true,value:1});assert.equal(ansi(manual),selected);assert.equal(f.api.save(manual,f.handle).next().done,true);validateEncodedPhoto(f.done.at(-1).bytes,format);
+  const cancel=f.api.chooseDestination(new Uint8Array(256),f.shell.field540);cancel.next();assert.deepEqual(cancel.next(null),{done:true,value:0});assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+test('actual requested filename overrides format preference; BMP keeps original complete block and encoded failures unlock/close',()=>{
+ const f=formatFixture('png'),name=new Uint8Array(256);put(name,'C:\\Petz\\PetzPix\\explicit.bmp');assert.equal(f.api.writeDib(name,f.handle),1);assert.deepEqual(f.done[0].bytes.subarray(14),dib(f,f.handle));
+ put(name,'C:\\Petz\\PetzPix\\explicit.gif');assert.equal(f.api.writeDib(name,f.handle),1);validateEncodedPhoto(f.done.at(-1).bytes,'gif');
+ let locks=0,closes=0;const lock=f.world.globalLock,unlock=f.world.globalUnlock,close=f.world.fclose;f.world.globalLock=x=>{locks++;return lock(x);};f.world.globalUnlock=x=>{locks--;return unlock(x);};f.world.fclose=x=>{closes++;return close(x);};f.world.encodeBrowserPhotoDib=()=>{throw Error('encode failed');};assert.throws(()=>f.api.writeDib(name,f.handle),/encode failed/);assert.equal(locks,0);assert.equal(closes,0);
+ f.world.encodeBrowserPhotoDib=encodePhoto;f.world.fwrite=()=>{throw Error('write failed');};assert.throws(()=>f.api.writeDib(name,f.handle),/write failed/);assert.equal(locks,0);assert.equal(closes,1);
+});
+import {readFileSync} from 'node:fs';
+test('retained browser FREE_NAME helper returns actual native index, not the destination buffer',async()=>{
+ const f=formatFixture('gif'),python=readFileSync(new URL('./check_browser_native_photo.py',import.meta.url),'utf8'),line=python.split(/\r?\n/).find(x=>x.startsWith('FREE_NAME = '));assert.ok(line);const source=JSON.parse(line.slice('FREE_NAME = '.length)).replace("'/native-photo-dialog.js'",JSON.stringify(new URL('../web/native-photo-dialog.js',import.meta.url).href));const probe=new Function('return ('+source+');')();const value=await probe({owners:{world:f.world}});assert.equal(typeof value,'number');assert.equal(value,1);assert.equal(f.heap.stackDiagnostics().frames,0);
+});

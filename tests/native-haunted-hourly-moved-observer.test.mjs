@@ -1,0 +1,8 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {observe} from './native-haunted-hourly-moved-observer.mjs';import {localTime,setMinute} from './native-haunted-hourly-moved-calendar.mjs';
+function probe(){return{rows:[],snapshot:()=>({tick:1}),captureFirst(){}};}
+test('calendar only changes minute after one original call and retains result',()=>{const bytes=new Uint8Array(16),result={};let calls=0;setMinute(0);assert.equal(localTime(bytes,()=>{calls++;bytes.fill(17);return result;}),result);assert.equal(calls,1);assert.equal(new DataView(bytes.buffer).getUint16(10,true),0);for(let i=0;i<16;i++)if(i!==10&&i!==11)assert.equal(bytes[i],17);});
+test('calendar preserves original error and does not overwrite failed output',()=>{const bytes=new Uint8Array(16).fill(21),error=Error('clock');assert.throws(()=>localTime(bytes,()=>{throw error;}),e=>e===error);assert(bytes.every(v=>v===21));});
+test('passive completed result identity and calls once',()=>{const p=probe(),sentinel={};let calls=0;assert.equal(observe(p,()=>{calls++;return sentinel;}),sentinel);assert.equal(calls,1);assert(p.rows[0].complete);});
+test('native failure cannot become completed snapshot',()=>{const p=probe(),error=Error('native');assert.throws(()=>observe(p,()=>{throw error;}),e=>e===error);assert(!p.rows[0].complete);assert.match(p.nativeFault,/native/);});
+test('metadata failure and overflow still delegate once and invalidate',()=>{const p=probe();p.snapshot=()=>{throw Error('metadata');};let n=0;assert.equal(observe(p,()=>++n),1);assert.match(p.error,/metadata/);const q=probe();q.rows.length=5000;assert.equal(observe(q,()=>++n),2);assert(q.overflow);});

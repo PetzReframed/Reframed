@@ -108,7 +108,7 @@ def centre(r):
 
 
 class Session:
-    def __init__(self, browser, origin, runtime, pets, log):
+    def __init__(self, browser, origin, runtime, pets, log, *, on_imported=None):
         self.context = browser.new_context(viewport={'width': 1200, 'height': 900})
         self.context.add_init_script('Error.stackTraceLimit=Infinity')
         self.page = self.context.new_page(); self.errors = []; self.notices = []; self.dialogs = []; self.log = log
@@ -122,6 +122,12 @@ class Session:
             self.page.locator('input[type=file]').set_input_files(str(ADOPTED / name))
             self.page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
             self.page.wait_for_function("async name=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).some(file=>file.name===name);}finally{store.close();}}", arg=name, timeout=30000)
+        if on_imported is not None:
+            try: on_imported(self)
+            except BaseException:
+                try: self.context.close()
+                except Exception: pass # Preserve the input-validation failure.
+                raise
         self.page.get_by_role('button', name='Run', exact=True).click()
         intro, until = [], time.monotonic() + 300
         while time.monotonic() < until:

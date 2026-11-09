@@ -32,6 +32,8 @@ OBSERVE=r"""async (R,C,G)=>{const{nativePlainHeapRecord}=await import('/native-a
   if(slot===8){const now=h.bytes(r.field94),before=G.dancerBefore;let changed=0;for(let i=0;i<now.length;i++)if(now[i]!==before[i])changed++;G.dancerBefore=null;G.dancerWireCount++;G.dancerWires.push({changed,width:r.field14,height:r.field18,origin:[r.fieldc,r.field10]});if(G.dancerWires.length>64)G.dancerWires.shift();return;}
   throw Error('Dancer wire observation reached an unexpected XDrawPort slot.');};return true;}"""
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'scope':'empty-roster real Case input, wand shaking, wire drawing, refresh and cleanup'}
  try:
@@ -104,7 +106,7 @@ def run(browser,origin,runtime):
   assert restored['rect']==before['rect'],{'before':before,'restored':restored}
   pom=check_pom(restored);assert [pom['adjectives'][i]for i in(2,4,6,7)]==[12,100,5,10],restored #InitToyHostStuff builds a fresh Pom-Pom (module 100011f0 fixed rows)
   result['before']=before;result['restored']=restored;result['restoredSettled']=settle(60);result['afterRefreshUse']=shake()
-  page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+  request_close(page);until=time.monotonic()+180
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
    snap=page.evaluate(SNAPSHOT)
    if snap['error']or errors:raise RuntimeError(snap['error']or errors)

@@ -26,6 +26,8 @@ STATE=r"""async (R,C,G)=>{const{isNativeSimpleClockTable}=await import('/native-
 OBSERVE=r"""async (R,C,G)=>{const{createNativeBallzWhiskers}=await import('/native-ballz-whiskers.js'),w=R.owners.world,original=w.drawNativeClockHand;G.clockHands=[];w.drawNativeClockHand=(...args)=>{const result=original?original.apply(w,args):createNativeBallzWhiskers(w).raster(...args);G.clockHands.push({from:[args[1].field0,args[1].field4],to:[args[2].field0,args[2].field4],color:args[3]});if(G.clockHands.length>256)G.clockHands.shift();return result;};return true;}"""
 NAMES=['Art Deco Clock','School Clock']
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'scope':'empty-roster real player input, passive delegated raster observation'}
  try:
@@ -101,7 +103,7 @@ def run(browser,origin,runtime):
   for i,name in enumerate(NAMES):
    row=toy(name);assert row['id']==before[name]['id']and row['module']==before[name]['module'];assert not row['held'];assert row['physical']==0 and row['depth']==-50000,row;row['hands']=hand_check(name);result['restored'][name]=row
    pickup(name);mount(name,i);hand_check(name)
-  page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+  request_close(page);until=time.monotonic()+180
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
    snap=page.evaluate(SNAPSHOT)
    if snap['error']or errors:raise RuntimeError(snap['error']or errors)

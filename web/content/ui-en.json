@@ -169,8 +169,7 @@
   "debug.close": "Close",
   "error.attachmentFailed": "Could not attach the selected files: {message} Uncheck the unavailable attachment to send the report without it.",
   "error.modalTitle": "The game stopped unexpectedly",
-  "error.closeReport": "Close report",
-  "error.viewReport": "View error report",
+  "error.reloadGame": "Reload game",
   "error.includeScreenshot": "Include a screenshot of the game",
   "error.includeSavedData": "Include saved game data (ZIP)",
   "debug.testCrashUnavailable": "The game could not pause safely. Try the crash test again when the current operation finishes.",
@@ -197,8 +196,14 @@
   "general.autosave.title": "Pet autosave",
   "general.autosave.enabled": "Automatically save active pets",
   "general.autosave.interval": "Save every",
-  "general.autosave.seconds": {"one": "{count} second", "other": "{count} seconds"},
-  "general.autosave.minutes": {"one": "{count} minute", "other": "{count} minutes"},
+  "general.autosave.seconds": {
+    "one": "{count} second",
+    "other": "{count} seconds"
+  },
+  "general.autosave.minutes": {
+    "one": "{count} minute",
+    "other": "{count} minutes"
+  },
   "action.close": "Close game",
   "action.backup": "Back Up",
   "action.restore": "Restore",
@@ -476,5 +481,24 @@
   "editor.delete": "Delete...",
   "editor.deleteTitle": "Delete Playscene",
   "editor.deleteConfirm": "Delete the custom playscene '{name}'? This cannot be undone.",
-  "editor.deleteFailed": "Could not delete this playscene: {message}"
+  "editor.deleteFailed": "Could not delete this playscene: {message}",
+  "licence.title": "Licence",
+  "licence.close": "Close",
+  "licence.loading": "Loading licence…",
+  "menu.help.licence": "Licence...",
+  "jukebox.title": "Jukebox",
+  "jukebox.tracks": "Tracks",
+  "jukebox.play": "Play",
+  "jukebox.pause": "Pause",
+  "jukebox.stop": "Stop",
+  "jukebox.previous": "Previous",
+  "jukebox.next": "Next",
+  "jukebox.close": "Close",
+  "jukebox.playing": "Playing",
+  "jukebox.paused": "Paused",
+  "jukebox.stopped": "Stopped",
+  "general.camera.format": "Format",
+  "general.camera.bmp": "BMP (Original)",
+  "general.camera.gif": "GIF",
+  "general.camera.png": "PNG"
 }

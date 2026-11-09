@@ -25,6 +25,8 @@ CASE_STATE="""R=>{const{world:w,heap:h}=R.owners,a=w.global66ab54,s=a.execution,
 STATE=r"""async R=>{const {nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const {world:w,heap:h,manager:m,windows}=R.owners,a=w.global66a820,shell=w.getShlGlobals(),client=windows.clientElement(shell.field540),b=client.getBoundingClientRect(),cursor=w.global66a338,rect=s=>[s.field140,s.field144,s.field148,s.field14c],all=m.actors.slice(0,m.actorCount).filter(Boolean),tok=x=>x?h.token(x):0;const row=x=>{const s=x.execution;return{token:tok(x),id:s.field3694&65535,module:s.field0.module?.container,rect:rect(s),inArea:tok(s.field3b64)===tok(a),held:tok(s.field3c38)===tok(cursor),frame:s.field3c24?.field112,...(nativeFamilyRoomToyKind(s.field0)==='seed'?{seed:s.flag3c68&255,live:s.flag3c70&255,stage:s.field3c78,percent:s.field3c7c,rush:s.field3c80,timer:s.field3c84,variety:s.field3c6c,group:String.fromCharCode(...s.field3c24.field10).split('\0')[0]}:{})};};const can=all.find(x=>nativeFamilyRoomToyKind(x.execution.field0)==='wcan'),k=w.global66ab54.execution;return{tick:shell.field368,roster:w.global66aa04,cursor:[shell.field2f8,shell.field2fc],case:rect(k),transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},can:can?{...row(can),pouring:can.execution.flag3c68&255}:null,boxes:all.filter(x=>nativeFamilyRoomToyKind(x.execution.field0)==='tbox').map(row),seeds:all.filter(x=>nativeFamilyRoomToyKind(x.execution.field0)==='seed').map(row)};}"""
 NAV=r"""async(R,C,G,name)=>{const {nativeLoadInfoRows}=await import('/native-breed-load-info.js'),{createNativeFilmstripFrames}=await import('/native-filmstrip-frames.js');const{world:w,heap:h}=R.owners,s=w.global66ab54.execution,rows=nativeLoadInfoRows(s.field3dc8),text=b=>String.fromCharCode(...b).split('\0')[0];let index=-1;for(let i=0;i<s.field3dcc;i++)if(text(rows[i].field202).endsWith(name)){index=i;break;}const f=createNativeFilmstripFrames(w),named={},frame={};f.namedRectangle(s.field3c24,named,'ToyzA');f.rectangle(s.field3c24,frame,s.field3c24.field112);const delta=s.field140-frame.field0,b=h.bytes(w.global66ab54,0x3ce4,16),d=new DataView(b.buffer,b.byteOffset,16);return{index,columns:s.field3dfc,row:s.field3de4,max:s.field3e40,start:delta+named.field0+8,end:delta+named.field8-12,knob:[d.getInt32(0,true),d.getInt32(4,true),d.getInt32(8,true),d.getInt32(12,true)]};}"""
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'scope':'empty-roster real player input'}
  try:
@@ -133,7 +135,7 @@ def run(browser,origin,runtime):
    assert s['live']and s['stage']==0 and s['percent']==100 and s['rect'][2]>s['rect'][0]and s['rect'][3]>s['rect'][1],s
    if s['module']in('Toyz/Carnation Seeds.toy','Toyz/Violet Seeds.toy'):assert s['group']=='Planted'+'ABC'[s['variety']]+'A',s
   result['mature']=mature;progress('flower-restored-maturity-accepted',seeds=mature)
-  page.get_by_role('button',name='Close game',exact=True).click()
+  request_close(page)
   until=time.monotonic()+180
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
    snap=page.evaluate(SNAPSHOT)

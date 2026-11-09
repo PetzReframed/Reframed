@@ -1,0 +1,113 @@
+name: Approved original-assets runtime smoke
+on:
+  workflow_dispatch:
+    inputs:
+      browser_acceptance:
+        description: Also run WORKER and MAIN public browser acceptance
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: approved-original-assets-runtime
+  cancel-in-progress: false
+jobs:
+  runtime:
+    # Only the protected default branch may execute with approved private assets.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    environment: original-assets-validation
+    runs-on: [self-hosted, linux, petz-original-assets]
+    timeout-minutes: 25
+    env:
+      COMPOSE_PROJECT_NAME: petz-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      PETZ_HTTP_PORT: '18080'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout: |
+            web
+            petz
+            tools
+            wasm
+            deploy
+      - name: Require explicitly configured approved asset bundle
+        env:
+          APPROVED_ASSETS: ${{ vars.PETZ_APPROVED_ASSETS_DIR }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          value = os.environ['APPROVED_ASSETS']
+          if not value or '\n' in value or '\r' in value or not Path(value).is_absolute():
+              raise SystemExit('Approved assets must be an absolute path without newlines')
+          root = Path(value)
+          if not (root/'source/manifest.json').is_file() or not (root/'native-application').is_dir():
+              raise SystemExit('Approved imported bundle is missing')
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf8') as output:
+              output.write('PETZ_ASSETS_DIR=' + value + '\n')
+          PY
+      - name: Prepare unique synthetic-report and browser validation configuration
+        run: |
+          cat > "$RUNNER_TEMP/compose-runtime-ci.yaml" <<'YAML'
+          # CI only: unique project volume; no player data or attachment upload.
+          services:
+            app:
+              environment:
+                PETZ_SKIP_PREGAME: 'true'
+                PETZ_UI_HIDDEN: ''
+                PETZ_UI_DISABLED: ''
+                PETZ_CRASH_REPORTS_ENABLED: 'true'
+                PETZ_CRASH_REPORTS_DIR: /data/reports
+                PETZ_CRASH_REPORT_MAX_BYTES: '8192'
+                PETZ_CRASH_REPORT_MAX_FILES: '2'
+                PETZ_CRASH_REPORT_MAX_TOTAL_BYTES: '8192'
+                PETZ_CRASH_REPORTS_PER_IP_10_MIN: '20'
+                PETZ_CRASH_REPORTS_PER_MINUTE: '120'
+                PETZ_CRASH_SCREENSHOT_ENABLED: 'false'
+                PETZ_CRASH_SAVED_DATA_ENABLED: 'false'
+              volumes:
+                - reports_ci:/data
+          volumes:
+            reports_ci:
+              name: ${COMPOSE_PROJECT_NAME:?CI project required}_reports_ci
+          YAML
+          printf 'CI_COMPOSE_OVERRIDE=%s\n' "$RUNNER_TEMP/compose-runtime-ci.yaml" >> "$GITHUB_ENV"
+          printf 'COMPOSE_FILE=%s:%s\n' "$GITHUB_WORKSPACE/compose.yaml" "$RUNNER_TEMP/compose-runtime-ci.yaml" >> "$GITHUB_ENV"
+      - name: Prepare clean pinned Chromium runner
+        if: inputs.browser_acceptance
+        run: |
+          test ! -e "$RUNNER_TEMP/petz-browser-venv"
+          python3 -m venv "$RUNNER_TEMP/petz-browser-venv"
+          "$RUNNER_TEMP/petz-browser-venv/bin/python" -m pip install 'playwright==1.63.0'
+          "$RUNNER_TEMP/petz-browser-venv/bin/python" -m playwright install chromium
+      - run: docker compose up --build -d --wait
+      - run: python3 deploy/smoke.py --url http://127.0.0.1:18080
+      - name: Synthetic report retention and byte/file quotas across app recreation
+        run: python3 deploy/check_report_persistence.py --url http://127.0.0.1:18080 --override "$CI_COMPOSE_OVERRIDE"
+      - name: Pin deployment build for both browser runtimes
+        if: inputs.browser_acceptance
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          from urllib.request import urlopen
+          with urlopen('http://127.0.0.1:18080/api/runtime-config', timeout=10) as response:
+              config = json.load(response)
+          build = config.get('buildId')
+          if not isinstance(build, str) or not re.fullmatch(r'[A-Za-z0-9._-]{1,128}', build):
+              raise SystemExit('Invalid runtime build ID')
+          if not config.get('skipPregame') or config.get('hidden') or config.get('disabled'):
+              raise SystemExit('Browser validation configuration was not applied')
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf8') as output:
+              output.write('BROWSER_BUILD_ID=' + build + '\n')
+          PY
+      - name: Public WORKER startup, Licence and Exit
+        if: inputs.browser_acceptance
+        run: '"$RUNNER_TEMP/petz-browser-venv/bin/python" -X utf8 deploy/check_browser.py --url http://127.0.0.1:18080 --expected-build-id "$BROWSER_BUILD_ID" --runtime worker --out "$RUNNER_TEMP/petz-browser-worker-${{ github.run_id }}-${{ github.run_attempt }}"'
+      - name: Public MAIN startup, Licence and Exit
+        if: inputs.browser_acceptance
+        run: '"$RUNNER_TEMP/petz-browser-venv/bin/python" -X utf8 deploy/check_browser.py --url http://127.0.0.1:18080 --expected-build-id "$BROWSER_BUILD_ID" --runtime main --out "$RUNNER_TEMP/petz-browser-main-${{ github.run_id }}-${{ github.run_attempt }}"'
+      - if: always()
+        run: docker compose down --volumes
+      # Never upload original bundles, player data, container exports or logs.

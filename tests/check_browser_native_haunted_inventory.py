@@ -36,6 +36,8 @@ REGISTRY = r"""R=>{const{heap:h,manager:m}=R.owners;return m.actors.slice(0,m.ac
 
 
 
+from tests.native_manual_close import request_close
+
 def observed_upgrade_loader():
     from tests.check_browser_native_family_mode_upgrade import observed_loader
     source = observed_loader().decode()
@@ -90,7 +92,7 @@ def check_inventory(s, observed_hourly):
 
 
 def close_and_check(page, poll):
-    page.get_by_role('button', name='Close game', exact=True).click()
+    request_close(page)
     poll("()=>entryModule.applicationSession.snapshot().phase==='closed'")
     closed = page.evaluate('entryModule.applicationSession.snapshot().application')
     assert all(v == 0 for v in closed['heap'].values()) and all(v == 0 for v in closed['watchers'].values()), closed

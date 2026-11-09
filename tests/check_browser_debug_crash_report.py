@@ -46,9 +46,21 @@ def debug(browser,out,runtime,trigger='debug'):
    def do_GET(self):
     if fault_source is not None and self.path.split('?',1)[0]=='/native-shell-timer.js':self.send_data(200,fault_source,'text/javascript');return
     super().do_GET()
-  server=PetzHTTPServer(('127.0.0.1',0),Handler);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start();context=browser.new_context(viewport={'width':1200,'height':900},accept_downloads=True);page=None
+  server=PetzHTTPServer(('127.0.0.1',0),Handler);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start();context=browser.new_context(viewport={'width':1200,'height':900},accept_downloads=True,has_touch=True);page=None
   try:
    page,errors,poll,tick=start(context,f'http://127.0.0.1:{server.server_port}',runtime)
+   # Controls stay inside the game in both phone orientations and desktop.
+   e['controlsLayout']=[]
+   for width,height in [(390,844),(844,390),(1200,900)]:
+    page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(100)
+    group=page.get_by_role('group',name='Touch controls',exact=True)
+    group.get_by_role('button',name='Lift / right-click',exact=True).tap()
+    assert page.locator('[aria-label="Petz game"]').get_attribute('data-touch-mode')=='lift'
+    group.get_by_role('button',name='Interact',exact=True).tap()
+    layout=page.evaluate("""()=>{const game=document.querySelector('[aria-label="Petz game"]'),viewport=game.parentElement,layer=document.querySelector('[data-game-controls]'),group=layer.querySelector('[data-mobile-controls]'),r=viewport.getBoundingClientRect(),g=group.parentElement.getBoundingClientRect();return{viewport:[r.left,r.top,r.right,r.bottom],controls:[g.left,g.top,g.right,g.bottom],contained:viewport.contains(layer)&&!game.contains(layer),external:[...document.querySelector('main').children].filter(e=>e!==viewport&&!e.hidden).length};}""")
+    a,b,c,d=layout['viewport'];x,y,z,w=layout['controls']
+    assert layout['contained'] and layout['external']==0 and x>=a and y>=b and z<=c+1 and w<=d+1,layout
+    e['controlsLayout'].append(layout)
    page.evaluate(SEED,list(PHOTO));before_files=page.evaluate(READ)
    posts=[];page.on('request',lambda req:posts.append(req.post_data) if req.method=='POST' and req.url.endswith('/api/crash-reports') else None)
    if trigger=='debug':
@@ -88,6 +100,19 @@ def debug(browser,out,runtime,trigger='debug'):
    e['pageErrors']=list(errors)
    if trigger=='runtime':assert len(errors)<=1 and all('Controlled native runtime timer failure' in error and 'native-shell-timer.js' in error for error in errors),errors
    else:assert not errors,errors
+   # Reload navigates directly; never run native Close/Save on a failed game.
+   reload_error_count=len(errors)
+   page.evaluate("()=>{globalThis.__crashReloadSentinel=true;}")
+   with page.expect_navigation(wait_until='domcontentloaded'):
+    panel.get_by_role('button',name='Reload game',exact=True).click()
+   page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+   page.wait_for_function("()=>entryModule.applicationSession && ['idle','awaiting-audio','playing'].includes(entryModule.applicationSession.snapshot().phase)",timeout=60000)
+   assert page.evaluate("()=>globalThis.__crashReloadSentinel===undefined")
+   assert not page.locator('dialog.petz-crash-dialog[open]').count()
+   assert page.evaluate(READ)==before_files,'reload must retain committed player files'
+   assert len(posts)==1,'reload must not resend the report'
+   assert not errors[reload_error_count:],errors[reload_error_count:]
+   e['reload']={'newDocument':True,'phase':page.evaluate('entryModule.applicationSession.snapshot().phase'),'storedFilesUnchanged':True,'posts':len(posts)}
    e.update(status='passed',receipt=receipt,posts=1,pixel=pixel,pngBytes=len(png),zipBytes=len(data),storedFileBytesUnchanged=True,nativeCloseClaimed=False);record()
   except BaseException as error:
    e.update(status='failed',error=repr(error),traceback=traceback.format_exc());record()

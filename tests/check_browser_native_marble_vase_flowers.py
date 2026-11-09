@@ -53,6 +53,8 @@ CASE_CELL=r"""R=>{const{world,heap}=R.owners,s=world.global66ab54.execution,b=he
 PROFILE=OUT/'flowers-planted-profile.json'
 MARKER=OUT/'flowers-planted.json'
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime,phase):
  options={}
  if phase=='vase':
@@ -188,7 +190,7 @@ def run(browser,origin,runtime,phase):
   drop(*VASE_AT);wait(20);result['restored']={'vase':vase(),'flowers':[(x['module'],x['id'],x['rect'],x['group'])for x in state()['toys']if x['host']==vase()['hostToken']]}
   progress('vase-flowers-restored',**result['restored'])
 
-  page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+  request_close(page);until=time.monotonic()+180
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
    snap=page.evaluate(SNAPSHOT)
    if snap['error']or errors:raise RuntimeError(snap['error']or errors)

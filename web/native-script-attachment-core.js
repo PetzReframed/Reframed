@@ -1,7 +1,6 @@
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
-import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_VTABLE} from './native-reference-link.js';
+import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_VTABLE,nativeReferenceRow} from './native-reference-link.js';
 import {createNativeRetainedVector,nativeBallStateCapacity} from './native-retained-vector.js';
 import {NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES as T} from './native-script-sprite-construction.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -27,8 +26,9 @@ export function createNativeScriptAttachmentCore(world){
  function rows(raw){
   if(Array.isArray(raw)||nil(raw))return raw;
   const heap=nativeRuntimeMemoryFor(raw),owner=heap.owner(raw);if(arrays.has(owner))return arrays.get(owner);
-  const views=createNativeHeapRecordViews(heap,owner),result=[];
-  for(let offset=0;offset<heap.bytes(owner).length;offset+=16){for(const rel of[0,4,8,12])views.pointers.add(offset+rel);const row=views.record(offset,16),live=heap.resolvePointer(heap.token(row));result.push(live!==null&&typeof live==='object'&&!ArrayBuffer.isView(live)?live:row);}
+  // Canonical row identity; accessor installation does not read stale capacity contents.
+  const result=[];
+  for(let offset=0;offset<heap.bytes(owner).length;offset+=16)result.push(nativeReferenceRow(owner,offset/16));
   heap.bindView(result,owner);arrays.set(owner,result);return result;
  }
  const services={

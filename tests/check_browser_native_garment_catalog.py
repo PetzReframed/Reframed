@@ -41,6 +41,8 @@ HELD = "R=>{const {world,manager}=R.owners;return manager.actors.slice(0,manager
 SPOTS = [(x, y) for y in (500, 590, 680) for x in (380, 450, 520, 590, 660)]
 
 
+from tests.native_manual_close import request_close
+
 def listed_modules():
     """The modules whose closet row exists: the catalog record's +314 bit 2, exactly those with an _Away strip."""
     return sorted(r['container'] for r in candidate_rows() if any(x['type'] == 'SPR' and x['name'].endswith('_AWAY') for x in r['resources']))
@@ -141,7 +143,7 @@ def run(browser, origin, runtime):
         assert sorted(results) == sorted(listed), sorted(results)
         out['lying'] = len(results)
         out['kinds'] = {k: sum(r['kind'] == k for r in results.values()) for k in ('flat', 'more')}
-        page.get_by_role('button', name='Close game', exact=True).click(); until = time.monotonic() + 180
+        request_close(page); until = time.monotonic() + 180
         while page.evaluate('entryModule.applicationSession.snapshot().phase') != 'closed':
             state = page.evaluate(SNAPSHOT)
             if state['error'] or errors: raise RuntimeError(state['error'] or '\n'.join(errors))

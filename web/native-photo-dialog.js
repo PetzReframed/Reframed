@@ -54,6 +54,7 @@ export function createNativePhotoDialog(world){
  const text=b=>{const n=b.indexOf(0);if(n<0)fail('terminated ANSI text');return String.fromCharCode(...b.subarray(0,n));};
  const put=(b,s)=>{if(s.length+1>b.length)fail('original buffer bounds');for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i)&255;b[s.length]=0;};
  const root=()=>text(heap().bytes(shell(),0x38,260));
+ const photoFormat=()=>{const value=world.getBrowserPhotoFormat?.()??'bmp';if(!['bmp','gif','png'].includes(value))fail('supported photo format');return value;};
  const item=(h,id)=>call('getDlgItem',h,id);
  const string=(id,b,size)=>call('loadStringA',shell().field518,id,b,size); //GetPetzString 441950
  const write=(name,offset,size)=>{const source=heap().bytes(shell(),offset,size);if(world.writeNativeShellOption477ab0===undefined)createNativeOptionWriting(world).write(world.global6658d0,name,source,size,3);else call('writeNativeShellOption477ab0',world.global6658d0,name,source,size,3);}; //CDataFile::SetInstData 477ab0
@@ -196,6 +197,13 @@ export function createNativePhotoDialog(world){
  // returns after GlobalLock leave the block locked, as the original does.
  function writeDib(path,dib){
   if(nil(dib))return 0;
+  const pathBytes=nativeRuntimeMemoryFor(path)?.bytes(path)??path,extension=text(pathBytes).split('.').at(-1).toLowerCase();
+  if(extension==='gif'||extension==='png'){
+   const locked=call('globalLock',dib);let encoded;try{encoded=call('encodeBrowserPhotoDib',heap().bytes(locked,0,call('globalSize',dib)),extension);}finally{call('globalUnlock',dib);}
+   if(!(encoded instanceof Uint8Array)||!encoded.length)fail('encoded photo bytes');
+   const output=call('fopen',path,Uint8Array.from('wb\0',c=>c.charCodeAt(0)));if(nil(output))return 0;
+   try{return call('fwrite',encoded,1,encoded.length,output)===encoded.length?1:0;}finally{call('fclose',output);}
+  }
   const file=call('fopen',path,Uint8Array.from('wb\0',c=>c.charCodeAt(0)));if(nil(file))return 0;
   const locked=call('globalLock',dib);
   return automatic(16,(raw,h)=>{
@@ -233,8 +241,8 @@ export function createNativePhotoDialog(world){
  // index DlgGlobals +2c + 50 stops the search), with <root>\PetzPix created first.
  function freeName(path){
   automatic(0x100,(raw,h)=>{const folder=h.bytes(raw,0,0x100);put(folder,`${root()}\\PetzPix\\.`);call('createDirectoryA',folder,null);});
-  let index=0;put(path,`${root()}\\PetzPix\\petz0.bmp`);let file=call('fopen',path,Uint8Array.from('rb\0',c=>c.charCodeAt(0)));
-  if(!nil(file)){let previous=0;do{call('fclose',file);if(previous===(dlg().field2c+0x32|0))break;index=(index+1)<<16>>16;previous=index;put(path,`${root()}\\PetzPix\\petz${previous}.bmp`);file=call('fopen',path,Uint8Array.from('rb\0',c=>c.charCodeAt(0)));}while(!nil(file));}
+  const extension=photoFormat();let index=0;put(path,`${root()}\\PetzPix\\petz0.${extension}`);let file=call('fopen',path,Uint8Array.from('rb\0',c=>c.charCodeAt(0)));
+  if(!nil(file)){let previous=0;do{call('fclose',file);if(previous===(dlg().field2c+0x32|0))break;index=(index+1)<<16>>16;previous=index;put(path,`${root()}\\PetzPix\\petz${previous}.${extension}`);file=call('fopen',path,Uint8Array.from('rb\0',c=>c.charCodeAt(0)));}while(!nil(file));}
   return index;
  }
  // 417b30(file, owner): GetSaveFileNameA for the next free petz<n>.bmp in PetzPix.
@@ -244,7 +252,7 @@ export function createNativePhotoDialog(world){
    const n=found.indexOf(0),cut=found.subarray(0,n).lastIndexOf(92),base=found.subarray(cut<0?0:cut+1,n+1);file.set(base);
    const initial=`${root()}\\PetzPix\\.`;
    if(world.getSaveFileNameATask!==undefined)fail('a photo GetSaveFileNameA host');
-   const chosen=yield Object.freeze({kind:'save-file',owner:'photo',title:'Select Photo Destination',filter:'Windows Bitmap\0*.bmp;\0\0',initialDirectory:initial,initialFile:text(file),defaultExtension:'bmp',flags:0xe,maxFile:0x100,hwndOwner:owner});
+   const chosen=yield Object.freeze({kind:'save-file',owner:'photo',title:'Select Photo Destination',filter:photoFormat()==='bmp'?'Windows Bitmap\0*.bmp;\0\0':photoFormat()==='gif'?'GIF Image\0*.gif;\0\0':'PNG Image\0*.png;\0\0',initialDirectory:initial,initialFile:text(file),defaultExtension:photoFormat(),flags:0xe,maxFile:0x100,hwndOwner:owner});
    if(chosen===null)return 0;const path=typeof chosen==='string'?chosen:text(chosen);if(path.length>=0x100)fail('a destination within nMaxFile');put(file,path);return 1;
   });
  }

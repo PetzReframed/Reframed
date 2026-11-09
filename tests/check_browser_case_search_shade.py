@@ -39,6 +39,8 @@ BUTTON = "()=>{const b=document.querySelector('[data-case-search-button=true]'),
 SKIP = 'R=>{const s=R.owners.world.global66ab54?.execution;return s?[s.field140,s.field144,s.field148,s.field14c]:null;}'
 
 
+from tests.native_manual_close import request_close
+
 def run(browser, origin, runtime):
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     result = {'runtime': runtime}
@@ -47,7 +49,7 @@ def run(browser, origin, runtime):
         for name in ('Pouncer', 'Jeep'):
             page.locator('input[type=file]').set_input_files({'name': name + '.pet', 'mimeType': 'application/octet-stream', 'buffer': fixture_pet_path(name).read_bytes()})
             page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
-        page.get_by_role('button', name='Close game', exact=True).click(); alert = page.get_by_role('alertdialog'); alert.wait_for(state='visible', timeout=60000)
+        request_close(page); alert = page.get_by_role('alertdialog'); alert.wait_for(state='visible', timeout=60000)
         alert.get_by_role('button', name='Yes', exact=True).click(); poll("()=>entryModule.applicationSession.snapshot().phase==='closed'", timeout=180); page.close()
         page, errors, poll, tick = start(context, origin, runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime

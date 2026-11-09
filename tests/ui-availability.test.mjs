@@ -72,11 +72,12 @@ test('the import menu keys and the toolbar.import_pet alias all restrict page im
  }
 });
 test('page failure disables game actions while retaining modal error copy and retry access',async()=>{
- const {doc,root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:{hidden:['toolbar.import_pet']}});await session.start();assert.equal(session.snapshot().phase,'failed');
- const run=buttons(root).find(x=>x.textContent==='Run'),close=buttons(root).find(x=>x.textContent==='Close game');assert.equal(run.disabled,true);assert.equal(close.disabled,true);assert.equal(run.hidden,true);assert.equal(session.snapshot().loading,null);assert.equal(run.parentElement.style.display,'none');
+ let reloads=0;const {doc,root}=dom({location:{reload(){reloads++;}}}),session=mountNativeApplicationPage(root,{uiConfiguration:{hidden:['toolbar.import_pet']}});await session.start();assert.equal(session.snapshot().phase,'failed');
+ const run=buttons(root).find(x=>x.textContent==='Run');assert.equal(run.disabled,true);assert.equal(buttons(root).some(x=>['Close game','View error report'].includes(x.textContent)),false);assert.equal(run.hidden,true);assert.equal(session.snapshot().loading,null);assert.equal(run.parentElement.style.display,'none');
  const findStatus=e=>e.dataset?.gameStatus==='true'?e:(e.children??[]).map(findStatus).find(Boolean);assert.equal(findStatus(root).hidden,true,'fatal crash uses the modal, not a duplicate game notice');
  const dialog=doc.body.children.find(x=>x.tag==='dialog');assert.equal(dialog.open,true);const copy=buttons(dialog).find(x=>x.textContent==='Copy error report');assert.equal(copy.disabled,false);assert.equal(await session.close(),false);await session.savePets();assert.equal(session.snapshot().phase,'failed');
- dialog.close();buttons(root).find(x=>x.textContent==='View error report').listeners.click();assert.equal(dialog.open,true);
+ let prevented=false;dialog.listeners.cancel({preventDefault(){prevented=true;}});assert.equal(prevented,true);assert.equal(dialog.open,true);
+ const reload=buttons(dialog).find(x=>x.textContent==='Reload game');assert.equal(reload.disabled,false);reload.listeners.click();reload.listeners.click();assert.equal(reloads,1);assert.equal(reload.disabled,true);assert.equal(session.snapshot().phase,'failed');
 });
 test('File > Import From gains port-only Petz 4 and Petz 5 rows in one even column; Petz 5 asks the page for a file',()=>{
  let requests=0;const f=menu({},()=>requests++);f.root.children[0].listeners.click();const panel=f.root.children.at(-1);panel.children[0].listeners.click();

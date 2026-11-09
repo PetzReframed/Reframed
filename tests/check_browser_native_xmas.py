@@ -16,6 +16,8 @@ from tests.check_browser_native_flower_seeds import NAV
 STATE=r"""(R,C,G)=>{const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0,area=w.global66a820;const region=h.bytes(area.field668,3*52,52),rd=new DataView(region.buffer,region.byteOffset,52),cells=h.readPointer(area.field668,3*52),walls=[];for(let i=0;i<rd.getInt32(4,true);i++){const z=h.bytes(cells,i*16,16),d=new DataView(z.buffer,z.byteOffset,16);walls.push([0,4,8,12].map(o=>d.getInt32(o,true)));}return{walls,obstacles:h.pointerWords(area.field110).slice(0,area.field114).filter(a=>a&&tok(a)!==tok(w.global66a338)).map(a=>({token:tok(a),rect:[a.execution.field140,a.execution.field144,a.execution.field148,a.execution.field14c]})),tick:sh.field368,roster:w.global66aa04,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},toys:m.actors.slice(0,m.actorCount).filter(a=>a?.execution?.field0?.module?.container?.startsWith('Toyz/Xmas ')).map(a=>{const s=a.execution,box=s.field0.module.container!=='Toyz/Xmas Tree.toy'&&h.bytes(a).length>0x3c90,tree=s.field0.module.container==='Toyz/Xmas Tree.toy',cells=[];if(box)for(let i=0;i<(s.field0.module.container.includes('Light')?4:3);i++){const raw=h.bytes(a,0x3c68+i*16,16),d=new DataView(raw.buffer,raw.byteOffset,16);cells.push([0,4,8,12].map(o=>d.getInt32(o,true)));}const rows=[];if(tree)for(let i=0;i<s.field3c6c;i++){const raw=h.bytes(s.field3c68,i*24,24),d=new DataView(raw.buffer,raw.byteOffset,24);rows.push({type:d.getUint16(0,true),id:d.getUint16(2,true),color:d.getInt32(4,true),delay:d.getInt32(8,true),child:tok(h.readPointer(s.field3c68,i*24+12)),offset:[d.getInt32(16,true),d.getInt32(20,true)]});}return{id:s.field3694&65535,token:tok(a),module:s.field0.module.container,box,tree,cells,rows,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(area),held:tok(s.field3c38)===tok(w.global66a338),physical:s.flag3669,saveable:s.flag366a,depth:s.field3b6c,speed:new DataView(h.bytes(a,0x3bd0,8).buffer,h.bytes(a,0x3bd0,8).byteOffset,8).getFloat64(0,true),attached:tok(s.field3b88),hung:tree||box?null:s.flag3c6c,color:tree||box?null:s.field3c68,frame:s.field3c24?.field112,group:s.field3c24?String.fromCharCode(...s.field3c24.field10).split('\0')[0]:null};})};}"""
 NAMES=['Xmas Ornament Box','Xmas Light Box','Xmas Tree']
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'scope':'real Case input, decorated Tree abrupt refresh, further decoration, native Close/relaunch'}
  try:
@@ -47,7 +49,7 @@ def run(browser,origin,runtime):
    assert row,{'case':native(page,NAV,filename)}
    move(row['x'],row['y']);page.mouse.down();wait(3);assert toy(name)['held']
   def close():
-   page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+   request_close(page);until=time.monotonic()+180
    while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
     snap=page.evaluate(SNAPSHOT)
     if snap['error']or errors:raise RuntimeError(snap['error']or errors)

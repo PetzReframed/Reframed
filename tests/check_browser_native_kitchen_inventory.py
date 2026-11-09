@@ -6,7 +6,7 @@ state, RNG or spawn overrides are installed.
 Original SPR descriptors independently supply fixture bounds. Starter bowls are
 created during startup, so their later entry coordinates are recorded, not
 compared with a different client rectangle's random-fill bounds.
---relaunch performs normal Close game/Yes and verifies exact durable room bytes
+--relaunch performs normal File > Exit/Yes and verifies exact durable room bytes
 before startup in a fresh page within the isolated context. Native startup may
 resave cabinet horizontal placements and write current-ID fixture defaults;
 all other saved bytes remain exact. Tap state follows its ID-qualified key.
@@ -109,6 +109,8 @@ ROOM_STORAGE = """()=>{
  values.sort((a,b)=>a.name.localeCompare(b.name));return{values,files};
 }"""
 
+
+from tests.native_manual_close import request_close
 
 def assert_room_storage_reload(before, after, restored):
     # Original startup4f23af calls Host+10(1), snapshotting current children.
@@ -287,7 +289,7 @@ def run(browser,origin,runtime,relaunch=False):
             # Normal close owns native room retirement and options writes. Keep
             # this isolated context's Web Storage, but destroy the first page.
             if os.environ.get('PETZ_KITCHEN_CLOSE_DIAGNOSTICS')=='1':native(page,CLOSE_DIAGNOSTICS)
-            page.get_by_role('button',name='Close game',exact=True).click()
+            request_close(page)
             dialog=page.get_by_role('alertdialog')
             poll("()=>!!document.querySelector('[role=alertdialog]')",timeout=30)
             dialog.get_by_role('button',name='Yes',exact=True).click()

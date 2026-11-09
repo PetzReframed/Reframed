@@ -28,6 +28,8 @@ DEBUG='R=>R.debugOptions.status()'
 PORT=DIALOG+' [data-port-general-options]'
 
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime):
     context=browser.new_context(viewport={'width':1200,'height':900})
     # An ordinary browser capability restriction, not a native/game-state hook.
@@ -193,7 +195,7 @@ def run(browser,origin,runtime):
 
         # Normal native close saves original preferences, then a new Application
         # in this isolated browser context must read the same master/native state.
-        page.get_by_role('button',name='Close game',exact=True).click()
+        request_close(page)
         alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000)
         alert.get_by_role('button',name='Yes',exact=True).click()
         poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=120)

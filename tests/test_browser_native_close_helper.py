@@ -13,8 +13,12 @@ class FailedClosePage:
     def evaluate(self, expression):
         return self.failure if self.failed else {'phase': 'playing', 'error': None}
 
+    def locator(self, selector):
+        assert selector=='[role=menubar] [data-ui-control="menu.file"]:visible'
+        return type('FileMenu',(),{'click':lambda _self:None})()
+
     def get_by_role(self, role, **kwargs):
-        assert role == 'button' and kwargs['name'] == 'Close game'
+        assert role == 'menuitem' and kwargs['name'].match('Exit')
         return self
 
     def click(self):

@@ -21,6 +21,8 @@ STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-
  return{tick:sh.field368,roster:w.global66aa04,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},area:tok(w.global66a820),
   toys:all.map(a=>{const s=a.execution,host=s.field3430;return{kind:nativeFamilyRoomToyKind(s.field0),id:s.field3694&65535,token:tok(a),hostToken:tok(host),inHost:tok(s.field3b64),inArea:tok(s.field3b64)===tok(w.global66a820),held:tok(s.field3c38)===tok(w.global66a338),state:host.field10c,children:host.field114>0?h.pointerWords(host.field110).slice(0,host.field114).map(tok):[],rect:[s.field140,s.field144,s.field148,s.field14c],band:nativeFamilyRoomToyKind(s.field0)==='surprise'?[s.field3c68,s.field3c6c,s.field3c70,s.field3c74]:null,frame:s.field3c24?.field112,group:s.field3c24?String.fromCharCode(...s.field3c24.field10).split('\0')[0]:null,saveable:s.flag366a,adjectives:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)])};})};}"""
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'scope':'empty-roster real Case input, lid, Bubble Maker, bubbles, refresh and cleanup'}
  try:
@@ -99,7 +101,7 @@ def run(browser,origin,runtime):
   result['before']=before;result['restored']=restored;print(json.dumps({'stage':'surprise-restored','runtime':runtime,'restored':restored}),flush=True)
   # Another real interaction after restoration: lift the restored lid again.
   pickup('surpriselid');drop(700,620);wait(10);assert one('surprise')['state']==3,state()
-  page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+  request_close(page);until=time.monotonic()+180
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
    snap=page.evaluate(SNAPSHOT)
    if snap['error']or errors:raise RuntimeError(snap['error']or errors)

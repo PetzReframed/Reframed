@@ -8,6 +8,7 @@
     {"separator": true},
     {"key": "about_area", "label": "About Area...", "command": 20025, "nativeCommand": 20025},
     {"key": "about_host", "label": "About Host...", "command": 61310, "action": "about-host"},
-    {"key": "about", "label": "About...", "command": 20024, "nativeCommand": 20024, "page": "about.md"}
+    {"key": "about", "label": "About...", "command": 20024, "nativeCommand": 20024, "page": "about.md"},
+    {"key": "licence", "label": "Licence...", "command": 61311, "action": "licence", "page": "licence.md"}
   ]
 }

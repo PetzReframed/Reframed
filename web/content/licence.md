@@ -1,0 +1,40 @@
+---
+title: Licence
+---
+
+## Petz5Reframed
+
+Petz5Reframed’s own code is licensed under the [MIT License](https://opensource.org/license/mit), Copyright (c) 2026 PetzReframed contributors. This does not relicense original game content, third-party components, user files or the separate documentation repository.
+
+## Original game and imported content
+
+Petz 5’s original Readme credits ©2002 Ubi Soft Entertainment, developed by Studio Mythos, with all rights reserved. Original Petz 4 and Petz 5 artwork, sprites, music, sounds, scripts and text remain the property of their respective rights holders. About retains the original game credits.
+
+Import manifests record provenance and checksums, not permission to redistribute. Converted Windows font glyphs and user-imported pets, scenes, clothes and pictures have separate rights; they are not covered by this project’s MIT licence.
+
+## Browser components
+
+- **fflate 0.8.2** — browser ZIP processing. MIT, Copyright 2023 Arjun Barrett. [Full notice](https://github.com/101arrowz/fflate/blob/v0.8.2/LICENSE).
+- **Vosk-browser 0.0.8** — optional speech recognition. Apache 2.0; Ciaran O’Reilly, Denis Treskunov and Alpha Cephei. [Licence](https://github.com/ccoreilly/vosk-browser/blob/adf09505c686e1be31dd3bcf1e1ab7604c27b4b9/COPYING) and [complete bundled notices](https://github.com/ccoreilly/vosk-browser/blob/adf09505c686e1be31dd3bcf1e1ab7604c27b4b9/NOTICE), including Kaldi, OpenFst, CLAPACK, zlib, libarchive, Emscripten and musl.
+- **Vosk small English model 0.15** — Copyright 2020 Alpha Cephei. Apache 2.0 according to the [official model list](https://alphacephei.com/vosk/models). The archive has a copyright README rather than its own licence file; the project retains that provenance note.
+- **CMU Pronouncing Dictionary** — pronunciation data, Copyright 1993–2015 Carnegie Mellon University. [BSD-style licence](https://github.com/cmusphinx/cmudict/blob/master/LICENSE). The game uses a converted compact table and retains the original notice.
+- **Moonshine Voice for the Web 0.1.5 and Base English model** — optional speech recognition, Copyright 2025 Useful Sensors, Inc. (Moonshine AI). [Licence at the pinned revision](https://github.com/moonshine-ai/moonshine/blob/234f60faa0eb388b01cdf7e60aca232af37aefda/LICENSE). Moonshine code and English models are MIT; its third-party code has separate terms.
+
+Moonshine’s [third-party source directory](https://github.com/moonshine-ai/moonshine/tree/234f60faa0eb388b01cdf7e60aca232af37aefda/core/third-party) contains Eigen (MPL2 subset), kaldi-native-fbank (Apache 2.0), KissFFT (BSD-3-Clause), nlohmann JSON and ONNX Runtime (MIT), utf-8 (Boost), and utf8proc (MIT/Unicode). See also [ONNX Runtime 1.23.2’s complete notices](https://github.com/microsoft/onnxruntime/blob/v1.23.2/ThirdPartyNotices.txt) and [Emscripten’s notices](https://github.com/emscripten-core/emscripten/blob/4.0.8/LICENSE). These upstream notices cover a source-distribution superset; the exact subset linked into the packaged WASM has not been independently established.
+
+## Added Bunny sounds
+
+The 25 added Bunny clips use six recordings dedicated under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/legalcode):
+
+- **kessir** — [Rabbit oinks and squeaks](https://freesound.org/people/kessir/sounds/372075/) and [Rabbit Thump on Soil](https://freesound.org/people/kessir/sounds/386007/).
+- **lucyve** — [bunny left ear](https://freesound.org/people/lucyve/sounds/205574/) and [bunny sneeze](https://freesound.org/people/lucyve/sounds/205576/).
+- **BeeProductive** — [Rabbit drinking.wav](https://freesound.org/people/BeeProductive/sounds/376187/) and [rabbit eating.wav](https://freesound.org/people/BeeProductive/sounds/380890/).
+
+Downloaded on 2026-11-07, edited into excerpts and converted to mono 22,050 Hz WAV. Five sources used public MP3 previews. The [recording and conversion record](https://github.com/PetzReframed/Petz5Reframed/blob/main/assets/source/bunny-sounds/LICENSE.md) retains authors, source hashes and exact excerpt windows. These are added recordings, not original Petz audio.
+
+## Development and server tools
+
+- **Caddy 2.11.9** — Docker reverse proxy. [Apache 2.0 licence](https://github.com/caddyserver/caddy/blob/v2.11.9/LICENSE).
+- **Python 3.12** — Docker backend interpreter and standard library. [PSF licence and incorporated-software notices](https://docs.python.org/3.12/license.html).
+
+AssemblyScript, Binaryen and long are Apache-2.0 build tools; Node/npm, Playwright and optional pefile conversion tooling are not browser runtime dependencies. The pixel-processing WASM kernels are built from project source. The server uses Python’s standard library and project modules; the interpreter is supplied by the deployment environment, including the Python base image in Docker. See the [dependency inventory](https://github.com/PetzReframed/Petz5Reframed-Docs/blob/main/browser-dependencies.md) for versions and build details. Research references and generated test speech are not automatically bundled game components.

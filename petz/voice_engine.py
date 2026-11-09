@@ -24,6 +24,9 @@ import zipfile
 from pathlib import Path
 
 VOICE_ROOT = Path(__file__).resolve().parent.parent / "assets" / "voice"
+MOONSHINE_NOTICES = VOICE_ROOT / "notices" / "moonshine-third-party.txt"
+MOONSHINE_NOTICES_SHA256 = "c112eb933a39db96f81768dd5bb27c83a459ee929f2051c28e6a5f79b36ba9bc"
+MOONSHINE_LICENSE_FILES = ("LICENSE", "THIRD_PARTY_NOTICES.txt")
 PACKAGE = {
     "name": "@moonshine-ai/moonshine-wasm",
     "version": "0.1.5",
@@ -67,13 +70,13 @@ def voice_engine_file(root: Path, path: str) -> tuple[Path, str] | None:
         target = root / "model" / MODEL_NAME / parts[4]
     else:
         return None
-    if not (root / "engine" / "LICENSE").is_file():
+    if not all((root / "engine" / name).is_file() for name in MOONSHINE_LICENSE_FILES):
         return None
     return (target, CONTENT_TYPES[target.suffix]) if target.is_file() else None
 
 
 def voice_engine_available(root: Path = VOICE_ROOT) -> bool:
-    return all((root / "engine" / name).is_file() for name in (*ENGINE_FILES, "LICENSE")) and all(
+    return all((root / "engine" / name).is_file() for name in (*ENGINE_FILES, *MOONSHINE_LICENSE_FILES)) and all(
         (root / "model" / MODEL_NAME / name).is_file() for name in MODEL_FILES)
 
 
@@ -99,6 +102,7 @@ def _write(path: Path, data: bytes) -> None:
 
 def fetch_voice_engine(root: Path = VOICE_ROOT, download=_download, log=print) -> None:
     """Downloads and verifies every pinned file; files already verified are kept."""
+    notices = _verified(MOONSHINE_NOTICES.read_bytes(), MOONSHINE_NOTICES_SHA256, "Moonshine third-party notices")
     package = _verified(download(PACKAGE["url"]), PACKAGE["sha256"], PACKAGE["url"])
     with tarfile.open(fileobj=io.BytesIO(package), mode="r:gz") as archive:
         for name in ENGINE_FILES:
@@ -107,6 +111,7 @@ def fetch_voice_engine(root: Path = VOICE_ROOT, download=_download, log=print) -
                 raise ValueError(f"{name} is not a regular file in the package")
             _write(root / "engine" / name, archive.extractfile(member).read())
     _write(root / "engine" / "LICENSE", _verified(download(LICENSE["url"]), LICENSE["sha256"], "LICENSE"))
+    _write(root / "engine" / "THIRD_PARTY_NOTICES.txt", notices)
     log(f"{PACKAGE['name']} {PACKAGE['version']} -> {root / 'engine'}")
     for name, (digest, size) in MODEL_FILES.items():
         target = root / "model" / MODEL_NAME / name

@@ -45,6 +45,8 @@ OPTIONS=r"""()=>{const result={},effective=new Map(Object.entries(localStorage))
  if(checkpoint){if(checkpoint.version!==1||!Array.isArray(checkpoint.entries))throw Error('Unexpected world checkpoint');for(const[key,value]of checkpoint.entries)value===null?effective.delete(key):effective.set(key,value);}
  for(const[key,value]of effective){if(!key.startsWith('petz-native.application.v1:80000002:'))continue;const record=JSON.parse(value);for(const row of record.values??[])if(/^(FIRE|WINDOW) \d+'S (BURN|OPEN)$/.test(row.name))result[row.name]=row.bytes;}return result;}"""
 
+from tests.native_manual_close import request_close
+
 def inventory(s):
     assert s['area']=='Family Room' and s['mode']==2 and s['roster']==0,s
     assert Counter(r['module'] for r in s['toys'])==Counter('Toyz/'+n+'.toy' for n in TOYS),s
@@ -95,7 +97,7 @@ def run(browser,origin,runtime):
         expected_second=restored(second,saved)
         page.screenshot(path=str(ROOT/f'local/family-inventory-{runtime}.png'))
         print(json.dumps({'stage':'family-reentry','state':second,'stored':saved}),flush=True)
-        page.get_by_role('button',name='Close game',exact=True).click();alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000);alert.get_by_role('button',name='Yes',exact=True).click()
+        request_close(page);alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000);alert.get_by_role('button',name='Yes',exact=True).click()
         poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=150)
         closed=page.evaluate('entryModule.applicationSession.snapshot().application');assert all(v==0 for v in closed['heap'].values()),closed
         assert closed['stack']=={'frames':0,'bytes':0} and closed['audio']=={'interfaces':0,'comInitializations':0},closed

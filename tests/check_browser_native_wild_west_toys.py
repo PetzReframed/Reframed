@@ -25,6 +25,8 @@ STATE=r"""async(R,C,G,names)=>{const{world:w,heap:h,manager:m,windows}=R.owners,
  const region=h.bytes(area.field668,3*52,52),rv=new DataView(region.buffer,region.byteOffset,52),rows=h.readPointer(area.field668,3*52),count=rv.getInt32(4,true),rects=[];for(let i=0;i<count;i++){const bytes=h.bytes(rows,i*16,16),d=new DataView(bytes.buffer,bytes.byteOffset,16);rects.push([0,4,8,12].map(o=>d.getInt32(o,true)));}
  return{tick:sh.field368,roster:w.global66aa04,wall:{rects,modifier:tok(h.readPointer(area.field668,3*52+44))},transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},toys:m.actors.slice(0,m.actorCount).filter(a=>a&&modules.includes(a.execution.field0?.module?.container)).map(a=>{const s=a.execution,feeder=s.field0.module.container==='Toyz/Bird Feeder.toy';return{id:s.field3694&65535,token:tok(a),module:s.field0.module.container,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(area),held:tok(s.field3c38)===tok(w.global66a338),physical:s.flag3669,depth:s.field3b6c,film:!!s.field3c24,group:s.field3c24?String.fromCharCode(...s.field3c24.field10).split('\0')[0]:null,birds:feeder&&h.bytes(h.owner(a)).length>=0x3ca4?[0x3c9c,0x3ca0].map(o=>live(h.readPointer(h.owner(a),o))):null,adjectives:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)])};})};}"""
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,args):
  runtime=args.runtime
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'scope':'empty-roster real Case input, use, refresh and cleanup'}
@@ -121,7 +123,7 @@ def run(browser,origin,args):
   for index,name in enumerate(FINDS):pickup(name);drop(420+index*150,600)
   pickup(FEEDER);drop(500,560);wait(20);floor=toy(FEEDER);assert floor['physical']!=0 and floor['birds']==[False,False],floor
   result.update(before=before,restored=restored,feederFloor=floor)
-  page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+  request_close(page);until=time.monotonic()+180
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
    snap=page.evaluate(SNAPSHOT)
    if snap['error']or errors:raise RuntimeError(snap['error']or errors)

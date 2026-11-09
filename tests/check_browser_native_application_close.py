@@ -10,6 +10,8 @@ from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.fixture_pets import fixture_pet_path
 
+from tests.native_manual_close import request_close as request_public_close
+
 def main(worker=False):
  populated=os.environ.get('PETZ_NATIVE_CLOSE_POPULATED')=='1'
  live_ticks=int(os.environ.get('PETZ_NATIVE_CLOSE_WORLD_TICKS','10'));assert live_ticks>=10
@@ -17,7 +19,7 @@ def main(worker=False):
  heap_audit=os.environ.get('PETZ_NATIVE_HEAP_AUDIT')=='1'
  # A closed worker Application has ended, so its heap cannot be inventoried.
  assert not (heap_audit and worker),'PETZ_NATIVE_HEAP_AUDIT requires the main-thread runtime'
- # The check exercises Close game and File > Exit, so a local .env that hides them must not apply.
+ # Both session-stopped and runtime-paused cases use public File > Exit.
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[]})
  class Handler(base):
   def log_message(self,*args):pass
@@ -120,7 +122,9 @@ def main(worker=False):
       assert not errors,errors
       page.get_by_role('menuitem',name=re.compile(r'^Exit(?:\s|$)',re.I)).click()
       page.evaluate('entryModule.applicationSession.runtime.start()')
-     else:page.get_by_role('button',name='Close game',exact=True).click()
+     else:
+      request_public_close(page)
+      page.evaluate('entryModule.applicationSession.runtime.start()')
     request_close()
     dialog=page.get_by_role('alertdialog')
     def wait_confirmation():

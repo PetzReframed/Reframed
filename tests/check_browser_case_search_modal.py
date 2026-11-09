@@ -5,7 +5,7 @@ search (browser-case-search.js, a port addition) is drawn in the game window's c
 the game canvas; any window, menu or panel drawn over the game must also be drawn over the
 search, so whatever covers or darkens the game covers or darkens the search alike. Real
 input on the production page, empty roster, the Family Room with the Case open:
-- General Options (a modal original dialog), the "Close game" message box (a modal
+- General Options (a modal original dialog), the "File > Exit" confirmation (a modal
   <dialog>), Help Topics (the help viewer) and the Options menu are each opened. A test
   backdrop (#0008) is given to the window's own layer (the dialog overlay, the message box's
   ::backdrop, the help viewer's layer; the shipped layers are transparent, as the original
@@ -40,6 +40,8 @@ UNDIM = r"""()=>{const d=window.caseDim;if(!d)return;if(d.length===2)d[0].style.
 # The rectangle of the open window(s) over the game: a sample point inside it shows the window, not the game.
 COVER = r"""s=>[...document.querySelectorAll(s)].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom];})"""
 
+
+from tests.native_manual_close import request_close
 
 def run(browser, origin, runtime):
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
@@ -106,8 +108,8 @@ def run(browser, origin, runtime):
         page.locator(f'{dialog} [data-native-control-id="2"]').click(); page.locator(dialog).wait_for(state='detached', timeout=60000); wait(4)
         bright_and_clickable('general-options-closed')
 
-        # The "Close game" message box (a modal <dialog> in the top layer): No keeps the game.
-        page.get_by_role('button', name='Close game', exact=True).click()
+        # The "File > Exit" confirmation (a modal <dialog> in the top layer): No keeps the game.
+        request_close(page)
         alert = page.get_by_role('alertdialog'); alert.wait_for(state='visible', timeout=60000); page.wait_for_timeout(300)
         dimmed('message-box', 'dialog', '[role=alertdialog]', True)
         alert.get_by_role('button', name='No', exact=True).click(); alert.wait_for(state='detached', timeout=60000); wait(4)

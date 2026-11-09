@@ -38,6 +38,8 @@ EXTRA = """async R=>{const {nativeKitchenPropKind}=await import('/native-kitchen
  return {hostName:text(a.field9),propCounts:Object.fromEntries(['snowground','snowlights','snowsmoke'].map(kind=>[kind,all.filter(x=>x.execution.field3b64===a&&nativeKitchenPropKind(x.execution.field0)===kind).length]))};}"""
 
 
+from tests.native_manual_close import request_close
+
 def decode_rows(stored):
     assert stored['checkpoint'] and stored['count'] is not None and stored['data'] is not None, stored
     count = int.from_bytes(bytes(stored['count']), 'little', signed=True)
@@ -146,7 +148,7 @@ def run(browser, origin, runtime, species=None):
         assert len([r for r in reentry['state']['toys'] if r['plantedSeed']]) == 2, reentry
         assert Counter(reentry['case']['rows']) == Counter(before['case']['rows']), reentry
         print(json.dumps({'stage': 'snow-refresh-reentry', 'runtime': runtime, 'retired': retired, **reentry}), flush=True)
-        page.get_by_role('button', name='Close game', exact=True).click()
+        request_close(page)
         alert = page.get_by_role('alertdialog'); alert.wait_for(state='visible', timeout=60000)
         alert.get_by_role('button', name='Yes', exact=True).click()
         poll("()=>entryModule.applicationSession.snapshot().phase==='closed'", timeout=150)

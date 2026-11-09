@@ -34,6 +34,8 @@ STATE=r"""async(R,C,G,remember)=>{
 EXIT=r"""(R,C,G)=>{const{world:w,heap:h,manager:m}=R.owners,o=G.editorInventoryOwners,live=p=>{try{h.bytes(p);return true;}catch(e){if(!/freed/.test(e.message))throw e;return false;}},app=w.global6587c0,list=Array.from({length:app.field4},(_,i)=>h.token(h.readPointer(app.field0,i*4))),nil=p=>p===null||p===0;return{temporary:o.temporary.map(p=>!live(p)),persistent:o.persistent.map(live),cleared:[0xcf0,0xf24,0xf60].map(x=>nil(h.readPointer(o.area,x))),counts:[0xcf4,0xd00,0xd0c,0xd18,0xd24,0xd30,0xd90].map(x=>{const b=h.bytes(o.area,x+4,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);}),listenerCount:list.filter(x=>x===o.listener).length};}"""
 
 
+from tests.native_manual_close import request_close
+
 def validate(s):
     assert s['canonical'] and s['mode']==0 and s['roster']==0,s
     assert len(s['lairs'])==1 and s['lairs'][0]['rect']==[1100,275,1101,276],s
@@ -80,7 +82,7 @@ def run(browser,origin,runtime):
         if native(page,AREA)!='Editor':go('Editor')
         restored=native(page,STATE,True);validate(restored)
         print(json.dumps({'stage':'editor-inventory-refreshed','state':restored}),flush=True)
-        page.get_by_role('button',name='Close game',exact=True).click();poll("()=>entryModule.applicationSession.snapshot().phase==='closed'")
+        request_close(page);poll("()=>entryModule.applicationSession.snapshot().phase==='closed'")
         closed=page.evaluate('entryModule.applicationSession.snapshot().application')
         assert all(v==0 for v in closed['heap'].values()) and all(v==0 for v in closed['watchers'].values()),closed
         assert closed['stack']=={'frames':0,'bytes':0} and closed['windows']=={'classes':0,'windows':0},closed

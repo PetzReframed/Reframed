@@ -47,6 +47,8 @@ OBSERVE=r"""async(R,C,G)=>{
   runtime:R.snapshot()};
 }"""
 
+from tests.native_manual_close import request_close
+
 class SnowSession(Session):
     def __init__(self,browser,origin,log):
         source=(ROOT/'web/native-pet-state-locomotion.js').read_text()
@@ -169,7 +171,7 @@ def run(browser,origin,updates):
         result['snowCaseReads']=final['caseReads']-initial['caseReads']
         assert result['actualUpdates']>=updates and result['snowCaseReads']>0 and not final['caseNullRead'],final
         result['threePetsObserved']=any(sum(p['inArea'] for p in r['pets'])>=3 for r in [*result['samples'],final])
-        s.page.get_by_role('button',name='Close game',exact=True).click()
+        request_close(s.page)
         s.poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=180)
         closed=s.page.evaluate('entryModule.applicationSession.snapshot().application')
         for name in ('heap','watchers'):assert all(v==0 for v in closed[name].values()),closed

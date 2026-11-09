@@ -84,6 +84,8 @@ EXIT_STATE = """(R,C,G)=>{
 }"""
 
 
+from tests.native_manual_close import request_close
+
 def assert_inventory(state, mode=2):
     assert state['area'] == 'Salon' and state['roster'] == 0, state
     assert state['mode'] == mode, state
@@ -198,7 +200,7 @@ def run(browser, origin, runtime, inspect=None):
                   'exit': exited, 'reentry': reentry, 'second': second, 'restored': restored,
                   'startupAreaAfterRefresh': startup_area, 'savedModules': saved_modules,
                   'originalHash': original_hash, 'screenshot': str(screenshot)}
-        page.get_by_role('button', name='Close game', exact=True).click()
+        request_close(page)
         confirmation = page.locator('dialog[role=alertdialog][open]')
         confirmation.get_by_role('button', name='Yes', exact=True).click(timeout=60000)
         print(json.dumps({'stage': 'salon-close-confirmed', 'snapshot': page.evaluate(SNAPSHOT)}), flush=True)

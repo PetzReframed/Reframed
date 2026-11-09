@@ -57,6 +57,8 @@ STOCK = Counter({'Toyz/Gold Hoop.toy': 1, 'Toyz/Short Stool.toy': 1,
                  'Toyz/Red And Yellow Circus Ball.toy': 1, 'Toyz/Confetti Ball.toy': 2})
 
 
+from tests.native_manual_close import request_close
+
 def validate(s):
     assert s['area'] == 'Circus' and s['canonical'] and s['roster'] == 0, s
     # Circus creates no Lairs. Toy-owned ledges (the Stool) may contribute to
@@ -123,7 +125,7 @@ def run(browser, origin, runtime, attempt, scope="candidate"):
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         fresh = enter(page, poll, tick)
         page.screenshot(path=f'local/circus-inventory-{scope}-{runtime}-{attempt}-{fresh["layout"]}.png')
-        page.get_by_role('button', name='Close game', exact=True).click()
+        request_close(page)
         alert = page.get_by_role('alertdialog'); alert.wait_for(state='visible', timeout=60000)
         alert.get_by_role('button', name='Yes', exact=True).click()
         poll("()=>entryModule.applicationSession.snapshot().phase==='closed'", timeout=150)

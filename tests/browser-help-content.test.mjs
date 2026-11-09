@@ -18,7 +18,7 @@ const FORMER={version:1,items:[
 test('shipped Help menu includes room host information beside About Area',async()=>{
  const menu=validateBrowserHelpMenu(JSON.parse(await readFile(new URL('../web/content/help-menu.json',import.meta.url),'utf8')));
  // Petz 5.exe MENU 120: &Help... (20020), -, How To &Order... (20021), &Startup Screens... (20022), -, About A&rea... (20025), &About... (20024).
- assert.deepEqual(menu.items.map(x=>x.separator?'-':[x.label,x.command,x.nativeCommand]),[['Help...',20020,20020],'-',['How To Order...',20021,20021],['Startup Screens...',20022,20022],'-',['About Area...',20025,20025],['About Host...',61310,undefined],['About...',20024,20024]]);
+ assert.deepEqual(menu.items.map(x=>x.separator?'-':[x.label,x.command,x.nativeCommand]),[['Help...',20020,20020],'-',['How To Order...',20021,20021],['Startup Screens...',20022,20022],'-',['About Area...',20025,20025],['About Host...',61310,undefined],['About...',20024,20024],['Licence...',61311,undefined]]);
  assert.equal(menu.helpPage,'help.md');assert.equal(menu.aboutPage,'about.md');
  const read=async page=>(await readFile(new URL(`../web/content/${page}`,import.meta.url),'utf8')).replace(/\r\n/g,'\n');
  assert.ok((await read(menu.helpPage)).startsWith('# '));assert.equal(browserAboutTitle(await read(menu.aboutPage)),'About Petz5 Reframed');assert.ok((await read(menu.aboutPage)).startsWith('---\ntitle: About Petz5 Reframed\n---\n'));

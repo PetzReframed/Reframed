@@ -34,6 +34,8 @@ STATE = r"""async(R,C,G,remember)=>{
 RETIRED = r"""(R,C,G)=>G.castleInventoryOwners.map(p=>{try{R.owners.heap.bytes(p);return false;}catch(e){if(!/has not been freed/.test(e.message))throw e;return true;}})"""
 
 
+from tests.native_manual_close import request_close
+
 def validate(s, mode=2):
     assert s['roster'] == 0 and s['mode'] == mode and s['canonical'] and not s['forced'], s
     assert s['miniGame'] and not s['host'] and s['linkCanonical'], s
@@ -135,7 +137,7 @@ def run(browser, origin, runtime, species=None):
         print(json.dumps({'stage': 'castle-after-refresh', 'runtime': runtime, 'state': after}), flush=True)
         validate(after, mode)
         result['restored'] = after
-        page.get_by_role('button', name='Close game', exact=True).click()
+        request_close(page)
         poll("()=>entryModule.applicationSession.snapshot().phase==='closed'")
         closed = page.evaluate('entryModule.applicationSession.snapshot().application')
         assert all(v == 0 for v in closed['heap'].values()) and all(v == 0 for v in closed['watchers'].values()), closed

@@ -55,6 +55,8 @@ ARABIA_RETIRED = r"""(R,C,G)=>{
 }"""
 
 
+from tests.native_manual_close import request_close
+
 def assert_arabia_inventory(state):
     assert state['registeredLids'] == 4 and len(state['lids']) == 4, state
     assert [p['index'] for p in state['lids']] == [0, 1, 2, 3], state
@@ -323,7 +325,7 @@ def run(browser, origin, runtime, scenes, species=None):
         # an unsaveable South Seas insect to obtain a preferred random branch.
         assert all(r['scene'] == 'Beach' or r['savedRows'] == 0 and len(r['after']['toys']) == 1 for r in result), result
         assert not errors, errors
-        page.get_by_role('button', name='Close game', exact=True).click()
+        request_close(page)
         poll("()=>entryModule.applicationSession.snapshot().phase==='closed'")
         closed = page.evaluate('entryModule.applicationSession.snapshot().application')
         assert all(v == 0 for v in closed['heap'].values()) and all(v == 0 for v in closed['watchers'].values()), closed

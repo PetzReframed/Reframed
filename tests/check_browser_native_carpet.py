@@ -25,6 +25,8 @@ STATE = r"""async R=>{const {createNativeOptionStorage}=await import("/native-op
 return{tick:sh.field368,roster:w.global66aa04,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},toys:m.actors.slice(0,m.actorCount).filter(a=>a&&['Toyz/Blue Carpet.toy','Toyz/Green Carpet.toy','Toyz/Genie Lamp.toy'].includes(a.execution.field0?.module?.container)).map(a=>{const s=a.execution,name=String.fromCharCode(...h.bytes(a,0x3696,256)).split("\0")[0],key=name+" "+((s.field3694<<16)>>16)+"'s rolled",data=new Uint8Array(4),has=createNativeOptionStorage(w).read(w.global6658d0,key,data,4,3,0);return{key,option:has?Array.from(data):null,kind:nativeFamilyRoomToyKind(s.field0),saveable:s.flag366a,flags:s.field39a8,id:s.field3694&65535,token:tok(a),module:s.field0.module.container,rect:[s.field140,s.field144,s.field148,s.field14c],state:s.field3c6c,saved:s.field3c70,rubTimer:s.field0.module.container==='Toyz/Genie Lamp.toy'?s.field3c68:null,rubbing:s.field0.module.container==='Toyz/Genie Lamp.toy'?s.flag3c6c:null,depth:s.field3b6c,grabbable:s.flag3667,inArea:tok(s.field3b64)===tok(w.global66a820),held:tok(s.field3c38)===tok(w.global66a338),frame:s.field3c24?.field112,group:s.field3c24?String.fromCharCode(...s.field3c24.field10).split('\0')[0]:null};})};}"""
 NAMES=['Blue Carpet','Green Carpet']
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime,lamp=False):
     context=browser.new_context(viewport={'width':1200,'height':900})
     result={'runtime':runtime,'scope':'empty-roster real carpet input and refresh'}
@@ -110,7 +112,7 @@ def run(browser,origin,runtime,lamp=False):
                 move(980,350);wait(12)
             assert floated,{'lamp':toy('Genie Lamp'),'carpets':[toy(name) for name in NAMES]}
             result['lampFloat']=[toy(name) for name in NAMES]
-        page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+        request_close(page);until=time.monotonic()+180
         while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
             snap=page.evaluate(SNAPSHOT)
             if snap['error'] or errors:raise RuntimeError(snap['error'] or errors)

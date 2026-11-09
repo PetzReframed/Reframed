@@ -20,6 +20,8 @@ NAMES=['Red Pillow','Red Round Pillow','Satin Pillow','Burlap Scratching Post','
 from tests.check_browser_native_flower_seeds import NAV,CASE_STATE
 STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0;return{tick:sh.field368,roster:w.global66aa04,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},toys:m.actors.slice(0,m.actorCount).filter(a=>a&&['Toyz/Red Pillow.toy','Toyz/Red Round Pillow.toy','Toyz/Satin Pillow.toy','Toyz/Burlap Scratching Post.toy','Toyz/Wool Scratching Post.toy'].includes(a.execution.field0.module?.container)).map(a=>{const s=a.execution;return{id:s.field3694&65535,token:tok(a),module:s.field0.module.container,rect:[s.field140,s.field144,s.field148,s.field14c],boundary:s.field3678?{token:tok(s.field3678),rect:[s.field3678.fieldc,s.field3678.field10,s.field3678.field14,s.field3678.field18],riders:s.field3678.field20}:null,inArea:tok(s.field3b64)===tok(w.global66a820),held:tok(s.field3c38)===tok(w.global66a338),frame:s.field3c24?.field112,group:String.fromCharCode(...s.field3c24.field10).split('\0')[0],adjectives:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)])};})};}"""
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'scope':'empty-roster real Case input, carry, refresh and cleanup'}
  try:
@@ -103,7 +105,7 @@ def run(browser,origin,runtime):
   for index,name in enumerate(NAMES):
    pickup(name+'.toy');drop(330+index*120,600)
   result['before']=before;result['restored']=restored
-  page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+  request_close(page);until=time.monotonic()+180
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
    snap=page.evaluate(SNAPSHOT)
    if snap['error']or errors:raise RuntimeError(snap['error']or errors)

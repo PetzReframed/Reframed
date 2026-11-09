@@ -1,0 +1,102 @@
+"""Package committed engine code, never imported assets or player data."""
+from __future__ import annotations
+import argparse
+import hashlib
+import io
+import json
+from pathlib import Path, PurePosixPath
+import re
+import subprocess
+import zipfile
+
+REPOSITORY = 'PetzReframed/Petz5Reframed'
+WEB_SUFFIXES = {'.js', '.css', '.html', '.json', '.wasm', '.md', '.LICENSE'}
+
+def allowed(name):
+    p = PurePosixPath(name)
+    if p.is_absolute() or '..' in p.parts or '\\' in name or ':' in name:
+        return False
+    if name in {'.dockerignore', '.env.example'}:
+        return True
+    if any(part.startswith('.') for part in p.parts):
+        return False
+    return ((p.parts[0] == 'web' and p.suffix in WEB_SUFFIXES)
+            or (p.parts[0] == 'petz' and p.suffix == '.py')
+            or name == 'wasm/native-wasm-kernels.ts'
+            or name in {'tools/build_release.py', 'tools/verify-native-wasm.cjs', 'tools/vendor-fflate.cjs',
+                        'package.json', 'package-lock.json', 'LICENSE',
+                        'README.md', 'Dockerfile', 'compose.yaml', 'compose.https.yaml',
+                        'deploy/server.py', 'deploy/healthcheck.py', 'deploy/smoke.py', 'deploy/Dockerfile.gateway', 'deploy/Caddyfile'})
+
+def package(files, commit, out):
+    if not re.fullmatch(r'[0-9a-f]{40}', commit):
+        raise ValueError('Expected full source commit SHA')
+    selected = {name: data for name, data in files.items() if allowed(name)}
+    required = {'petz/server.py', 'deploy/server.py', 'deploy/healthcheck.py',
+                'web/native-application-page.js',
+                'web/native-wasm-kernels.wasm', 'web/native-wasm-kernels-scalar.wasm',
+                'web/content/ui-en.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE'}
+    if not required <= selected.keys():
+        raise ValueError('Incomplete engine source tree: ' + ', '.join(sorted(required-selected.keys())))
+    digest = lambda data: hashlib.sha256(data).hexdigest()
+    inventory = [{'path': name, 'bytes': len(data), 'sha256': digest(data)} for name, data in sorted(selected.items())]
+    selected['engine-files.json'] = (json.dumps({'sourceCommit': commit, 'files': inventory}, sort_keys=True, indent=2)+'\n').encode()
+    buffer = io.BytesIO()
+    # ZIP_STORED avoids cross-zlib-version differences; upload transport may compress it.
+    with zipfile.ZipFile(buffer, 'w', compression=zipfile.ZIP_STORED) as archive:
+        for name, data in sorted(selected.items()):
+            item = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+            item.create_system = 3
+            item.external_attr = 0o100644 << 16
+            archive.writestr(item, data)
+    data = buffer.getvalue()
+    contract = {'contractVersion': 1, 'repository': REPOSITORY, 'sourceCommit': commit,
+                'engineVersion': 'git-'+commit, 'assetApi': 1, 'supportedAssetTypes': [],
+                'capabilities': {'validationStatus': 'no-runtime-adapters', 'externalOriginalAssetsRequired': True},
+                'artifacts': [{'path': 'petz5reframed-engine.zip', 'bytes': len(data), 'sha256': digest(data)}]}
+    out.mkdir(parents=True, exist_ok=False)
+    (out/'petz5reframed-engine.zip').write_bytes(data)
+    (out/'game-build-contract.json').write_text(json.dumps(contract, sort_keys=True, indent=2)+'\n', encoding='utf8', newline='\n')
+    return contract
+
+def committed_files(root, commit):
+    # Read Git blobs, not a possibly dirty worktree; reject symlinks/submodules.
+    records = subprocess.check_output(['git', 'ls-tree', '-rz', '--full-tree', commit], cwd=root).split(b'\0')
+    blobs = []
+    for record in filter(None, records):
+        header, raw_name = record.split(b'\t', 1)
+        mode, kind, oid = header.decode().split()
+        name = raw_name.decode('utf8')
+        if allowed(name):
+            if kind != 'blob' or mode not in {'100644', '100755'}:
+                raise ValueError('Unsupported source entry: '+name)
+            blobs.append((name, oid))
+    payload = subprocess.check_output(['git', 'cat-file', '--batch'], cwd=root,
+                                     input=''.join(oid+'\n' for _, oid in blobs).encode())
+    files = {}
+    offset = 0
+    for name, oid in blobs:
+        end = payload.index(b'\n', offset)
+        actual, kind, size = payload[offset:end].decode().split()
+        if actual != oid or kind != 'blob':
+            raise ValueError('Unexpected Git object response')
+        size = int(size)
+        start = end+1
+        files[name] = payload[start:start+size]
+        if len(files[name]) != size or payload[start+size:start+size+1] != b'\n':
+            raise ValueError('Truncated Git object response')
+        offset = start+size+1
+    if offset != len(payload):
+        raise ValueError('Unexpected trailing Git object response')
+    return files
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument('--out', type=Path, required=True)
+    args = parser.parse_args()
+    commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=args.root, text=True).strip()
+    print(json.dumps(package(committed_files(args.root, commit), commit, args.out), indent=2))
+
+if __name__ == '__main__':
+    main()

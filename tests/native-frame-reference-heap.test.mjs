@@ -177,3 +177,13 @@ test('replaced DataView reads retain interleaved scalar writes and failure prefi
   assert.deepEqual(seen,[0,4]);assert.equal(f.destination.field0,17);assert.equal(f.destination.field4,0);
  }finally{DataView.prototype.getInt32=original;}
 });
+
+test('actual frame copy/clear ignores freed resource outside live retained count',async()=>{
+ const {createNativeMouseSpriteConstruction}=await import('../web/native-mouse-sprite-construction.js');const {nativeReferenceRow,constructNativeSpriteReference,createNativeReferenceLink}=await import('../web/native-reference-link.js');
+ const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),w={...h.hostServices,getNativeRegionAddStackBytes:n=>new Uint8Array(n)};w.resolveReferenceLinkHead=(a,o)=>(a.execution??a)['field'+o.toString(16)];const make=()=>createNativeMouseSpriteConstruction(w).construct(w.allocateNativePetConstruction(0x3dd4)),actor=make(),toy=make();
+ const source=actor.execution.field329c,destination=actor.execution.field3168;
+ for(const list of [source,destination]){w.freeNativePetConstruction(list.field0);list.field0=w.allocateNativePetConstruction(64);list.field4=0;list.field8=4;}
+ const row=constructNativeSpriteReference(nativeReferenceRow(source.field0,0));createNativeReferenceLink(w).assign(row,toy);source.field4=1;
+ const dead=w.allocateNativePetConstruction(16);h.writePointer(source.field0,44,dead);h.writePointer(destination.field0,44,dead);w.freeNativePetConstruction(dead);
+ copyNativeBallStateRaw(actor.execution,0x3084,actor.execution,0x31b8,w);assert.equal(destination.field4,1);assert.ok(h.readPointer(h.owner(destination.field0),12)===toy);clearNativeBallStateRaw(actor.execution,0x3084,w);assert.equal(destination.field4,0);
+});

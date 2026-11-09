@@ -1,3 +1,5 @@
+import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
+import {createBrowserI18n} from './browser-i18n.js';
 // Editable Help and About (port addition). web/content/help-menu.json lists the
 // Help menu rows. The page of the Help action (20020, help.md) becomes one
 // extra topic of the original help window (browser-help-viewer.js), drawn like
@@ -23,6 +25,10 @@ export function validateBrowserHelpMenu(value){
   if(!Number.isInteger(item.command)||(!NATIVE.has(item.command)&&(item.command<61300||item.command>61399))||commands.has(item.command))fail('command must be a unique native Help ID or an integer from 61300 to 61399.');
   const url=Object.hasOwn(item,'url'),page=Object.hasOwn(item,'page');
   if(Object.hasOwn(item,'action')){
+   if(item.action==='licence'){
+    if(item.key!=='licence'||item.command!==61311||!page||typeof item.page!=='string'||!PAGE.test(item.page)||url||Object.hasOwn(item,'nativeCommand'))fail('licence must use key licence, command 61311 and a safe Markdown page only.');
+    keys.add(item.key);commands.add(item.command);return Object.freeze({...item});
+   }
    if(item.action!=='about-host'||item.command!==61310||url||page||Object.hasOwn(item,'nativeCommand'))fail('about-host must use command 61310 without another action.');
    keys.add(item.key);commands.add(item.command);return Object.freeze({...item});
   }
@@ -135,11 +141,11 @@ export function browserHelpPortTopic(source,help,page){
 // page's front-matter title (browserAboutTitle). Links open a new browser tab.
 export const BROWSER_ABOUT_TITLE='About Petz5 Reframed';
 export function browserAboutTitle(source){return (typeof source==='string'&&frontMatter(source).title)||BROWSER_ABOUT_TITLE;}
-export function createBrowserAboutBox(doc,source,open=url=>doc.defaultView.open(url,'_blank','noopener,noreferrer')){
+export function createBrowserAboutBox(doc,source,open=url=>doc.defaultView.open(url,'_blank','noopener,noreferrer'),{standalone=false,title='Petz5 Reframed'}={}){
  const node=(tag,style=null,text)=>{const e=doc.createElement(tag);if(style)Object.assign(e.style,style);if(text!==undefined)e.textContent=text;return e;}; //a worker reaches each page object by a synchronous call
  const group=(title,style)=>{const g=node('div',style),frame=node('span',{pointerEvents:'none'}),label=node('span',null,title);g.className='nd-group';frame.className='nd-frame';label.className='nd-label';g.setAttribute('role','group');g.setAttribute('aria-label',title);g.append(frame,label);return g;};
  const rest=typeof source==='string'?blocks(source):null,links=[];
- const box=node('div',{padding:'6px 3px 8px',zIndex:'1'}),ours=group('Petz5 Reframed',{position:'relative',padding:'13px 4px 6px 5px'});
+ const box=node('div',{padding:'6px 3px 8px',zIndex:'1'}),ours=group(title,{position:'relative',padding:'13px 4px 6px 5px'});
  const list=node('div',{position:'relative',height:'108px',overflowY:'scroll',boxSizing:'border-box',overflowWrap:'anywhere'}); //8 whole 13-pixel rows, as the list box below
  list.className='nd-list nd-sunken nd-scroll';box.dataset.portAbout='true';list.dataset.portAboutList='true';
  const write=(parent,inlines)=>{for(const x of inlines){
@@ -161,6 +167,34 @@ export function createBrowserAboutBox(doc,source,open=url=>doc.defaultView.open(
  });
  ours.append(list);box.append(ours);
  // "Petz5 Original": from 2 pixels above the client to 4 below the list box, 3 pixels in from each side.
- box.append(group('Petz5 Original',{position:'absolute',left:'3px',right:'3px',top:'calc(100% - 2px)',height:'193px',pointerEvents:'none'}));
+ if(!standalone)box.append(group('Petz5 Original',{position:'absolute',left:'3px',right:'3px',top:'calc(100% - 2px)',height:'193px',pointerEvents:'none'}));
+ if(standalone){Object.assign(list.style,{height:'auto',overflowY:'visible'});box.dataset.portAbout='licence';}
  return {node:box,focusable:links};
+}
+
+// A separate port-owned page; original About keeps its native credits and ID.
+export function createBrowserLicenceDialog({container,i18n=createBrowserI18n(),fetch:fetchImpl=(...args)=>container.ownerDocument.defaultView.fetch(...args)}={}){
+ const doc=container.ownerDocument,t=i18n.t;let active=null,revision=0;
+ function close(){revision++;if(!active)return;const {overlay,previous}=active;active=null;overlay.remove();if(previous?.isConnected)previous.focus();}
+ async function open(page='licence.md'){
+  if(!PAGE.test(page))throw TypeError('Licence page must be a lowercase Markdown basename.');
+  close();const current=revision,previous=doc.activeElement,overlay=doc.createElement('div'),{dialog,body}=classicPortPanel(doc,t('licence.title'),close,t('dialog.closeWindow'));
+  overlay.dataset.licence='true';Object.assign(overlay.style,{position:'absolute',inset:'0',zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box'});
+  dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',t('licence.title'));dialog.tabIndex=-1;
+  Object.assign(body.style,{display:'flex',flexDirection:'column',overflow:'hidden'});
+  const content=doc.createElement('div'),footer=doc.createElement('div'),done=classicPushButton(doc,t('licence.close'));
+  Object.assign(content.style,{overflow:'auto',minHeight:'0',flex:'1 1 auto',fontSize:'14px',lineHeight:'20px',overflowWrap:'anywhere'});content.className='nd-scroll';content.textContent=t('licence.loading');
+  Object.assign(footer.style,{display:'flex',justifyContent:'flex-end',flex:'none',paddingTop:'8px'});Object.assign(done.style,{minHeight:'44px',minWidth:'75px'});
+  done.addEventListener('click',close);footer.appendChild(done);body.appendChild(content);body.appendChild(footer);
+  let links=[];
+  for(const type of ['pointerdown','pointerup','pointermove','click','dblclick','contextmenu','wheel','keyup'])overlay.addEventListener(type,event=>event.stopPropagation());
+  overlay.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Escape'){event.preventDefault();close();}else if(event.key==='Tab'){event.preventDefault();const targets=[...links,done],index=targets.indexOf(doc.activeElement),next=index<0?(event.shiftKey?targets.length-1:0):(index+(event.shiftKey?-1:1)+targets.length)%targets.length;targets[next].focus();}});
+  overlay.appendChild(dialog);container.appendChild(overlay);active={overlay,previous};done.focus();
+  let source;try{source=await loadBrowserHelpPage(page,fetchImpl);}catch(error){source=error;}
+  if(current!==revision||active?.overlay!==overlay)return false;
+  const title=typeof source==='string'?(frontMatter(source).title||t('licence.title')):t('licence.title');
+  const rendered=createBrowserAboutBox(doc,source,undefined,{standalone:true,title});links=rendered.focusable;content.textContent='';content.appendChild(rendered.node);
+  return true;
+ }
+ return Object.freeze({open,close,dispose:close});
 }

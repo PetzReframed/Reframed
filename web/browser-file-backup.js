@@ -74,11 +74,34 @@ export async function decodeFileBackup(file) {
 
 // Reads a container whose member paths all match `pattern` (which must accept
 // `manifestName`); returns the parsed manifest and every other member's bytes.
-export async function decodeBackupArchive(file, manifestName, pattern) {
+export async function decodeBackupArchive(file, manifestName, pattern, options = {}) {
+  if (options===null || typeof options!=="object" || Array.isArray(options)) invalid("decoder options object required.");
+  const maxima = {...FILE_BACKUP_LIMITS, memberBytes:64 * 1024 * 1024};
+  const allowed = new Set(['archiveBytes','fileBytes','manifestBytes','files','nameBytes','memberBytes','methods','caseFoldPaths','includeManifestBytes','expectedSha256']);
+  for (const key of Object.keys(options)) if (!allowed.has(key)) invalid('unknown decoder option.');
+  const expectedSha256=options.expectedSha256;
+  if (Object.hasOwn(options,'expectedSha256') && (typeof expectedSha256!=='string'||!/^[a-f0-9]{64}$/.test(expectedSha256))) invalid('expected archive SHA-256 required.');
+  const limits = {...maxima};
+  for (const key of ['archiveBytes','fileBytes','manifestBytes','files','nameBytes','memberBytes']) {
+    if (!Object.hasOwn(options,key)) continue;
+    const value=options[key];
+    if (!Number.isSafeInteger(value)||value<=0||value>maxima[key]) invalid('decoder limits may only tighten defaults.');
+    limits[key]=value;
+  }
+  for (const key of ['caseFoldPaths','includeManifestBytes']) if (Object.hasOwn(options,key)&&typeof options[key]!=='boolean') invalid('boolean decoder policy required.');
+  const suppliedMethods=Object.hasOwn(options,"methods")?options.methods:[0,8];
+  const methods=Array.isArray(suppliedMethods)?[...suppliedMethods]:suppliedMethods;
+  if (!Array.isArray(methods)||!methods.length||methods.some(m=>m!==0&&m!==8)) invalid('unsupported decoder method policy.');
+  const caseFoldPaths=options.caseFoldPaths===true, includeManifestBytes=options.includeManifestBytes===true, nameBound=Object.hasOwn(options,"nameBytes");
+  const folded=new Set();
   if (!(file instanceof File)) invalid("restore requires a File.");
-  if (file.size < 22 || file.size > FILE_BACKUP_LIMITS.archiveBytes) invalid("archive size limit exceeded or truncated ZIP.");
+  if (file.size < 22 || file.size > limits.archiveBytes) invalid("archive size limit exceeded or truncated ZIP.");
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes.length !== file.size) invalid("archive byte length does not match the File.");
+  if (expectedSha256!==undefined) {
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+    if(digest!==expectedSha256) invalid('archive SHA-256 mismatch.');
+  }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const u16 = offset => view.getUint16(offset, true);
   const u32 = offset => view.getUint32(offset, true);
@@ -93,7 +116,7 @@ export async function decodeBackupArchive(file, manifestName, pattern) {
   const count = u16(end + 10), directorySize = u32(end + 12), directory = u32(end + 16);
   if (u16(end + 4) || u16(end + 6) || u16(end + 8) !== count ||
       count === 65535 || directory === 0xffffffff || directorySize === 0xffffffff) invalid("multidisk or ZIP64 is unsupported.");
-  if (!count || count > FILE_BACKUP_LIMITS.files + 1) invalid("entry count limit exceeded.");
+  if (!count || count > limits.files + 1) invalid("entry count limit exceeded.");
   if (directory + directorySize !== end) invalid("invalid ZIP directory bounds.");
   const entries = new Map(), spans = [];
   let cursor = directory, expanded = 0;
@@ -116,16 +139,22 @@ export async function decodeBackupArchive(file, manifestName, pattern) {
     const nameLength = u16(cursor + 28), extraLength = u16(cursor + 30), commentLength = u16(cursor + 32);
     const local = u32(cursor + 42), mode = u32(cursor + 38) >>> 16;
     if (u16(cursor + 6) > 20 || u16(cursor + 34) || (flags & ~0x080e) ||
-        ![0, 8].includes(method) || (method === 0 && (flags & 6)) ||
+        !methods.includes(method) || (method === 0 && (flags & 6)) ||
         (mode & 0xf000) && (mode & 0xf000) !== 0x8000 ||
         (u32(cursor + 38) & 0x10)) invalid("encrypted, non-file, or unsupported ZIP entry.");
+    if (nameBound && nameLength > limits.nameBytes) invalid("entry name size limit exceeded.");
     range(cursor + 46, nameLength + extraLength + commentLength, end);
     const path = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength));
     if (!pattern.test(path) || entries.has(path)) invalid("unsafe, unexpected, or duplicate ZIP path.");
-    const limit = path === manifestName ? FILE_BACKUP_LIMITS.manifestBytes : 64 * 1024 * 1024;
+    if (caseFoldPaths) {
+      const name=path.toLowerCase();
+      if (folded.has(name)||(name===manifestName.toLowerCase()&&path!==manifestName)) invalid('case-fold ZIP path collision.');
+      folded.add(name);
+    }
+    const limit = path === manifestName ? limits.manifestBytes : limits.memberBytes;
     if (size > limit || (method === 0 && compressed !== size)) invalid("entry size limit or stored size mismatch.");
-    if (path !== manifestName) expanded += size;
-    if (expanded > FILE_BACKUP_LIMITS.fileBytes) invalid("expanded size limit exceeded.");
+    if (path !== manifestName || includeManifestBytes) expanded += size;
+    if (expanded > limits.fileBytes) invalid("expanded size limit exceeded.");
     extras(cursor + 46 + nameLength, extraLength, end);
     range(local, 30, directory);
     if (u32(local) !== 0x04034b50 || u16(local + 4) > 20 ||
@@ -186,10 +215,10 @@ export async function decodeBackupArchive(file, manifestName, pattern) {
     if (crc32(output) !== entry.crc) invalid("ZIP CRC mismatch.");
     return output;
   }
-  let manifest;
-  try { manifest = JSON.parse(decoder.decode(extract(entries.get(manifestName)))); }
+  let manifest, manifestBytes;
+  try { manifestBytes = extract(entries.get(manifestName)); manifest = JSON.parse(decoder.decode(manifestBytes)); }
   catch (cause) { invalid(`manifest could not be read (${cause.message}).`); }
   const members = new Map();
   for (const [path, entry] of entries) if (path !== manifestName) members.set(path, extract(entry));
-  return { manifest, members };
+  return { manifest, manifestBytes, members };
 }

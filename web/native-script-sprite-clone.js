@@ -1,8 +1,8 @@
 import {nativeRuntimeMemoryFor, nativeRuntimeSpan} from './native-runtime-memory.js';
-import {createNativeActorStorage, createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeActorStorage} from './native-actor-storage.js';
 import {createNativeScriptSpriteConstruction, NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES as T} from './native-script-sprite-construction.js';
 import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
-import {createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE, NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
+import {createNativeReferenceLink, nativeReferenceRow, NATIVE_REFERENCE_LINK_VTABLE, NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
 import {copyNativeBallStateRaw} from './native-frame-reference.js';
 import {createNativeRetainedVector, nativeBallStateCapacity} from './native-retained-vector.js';
 import {nativeStackStorage} from './native-stack-storage.js';
@@ -35,12 +35,8 @@ export function createNativeScriptSpriteClone(world) {
     if (nil(raw) || Array.isArray(raw)) return raw;
     const heap = memory(raw), owner = heap.owner(raw);
     if (arrays.has(owner)) return arrays.get(owner);
-    const views = createNativeHeapRecordViews(heap, owner), rows = [];
-    for (let offset = 0; offset < heap.bytes(owner).length; offset += 16) {
-      for (const relative of [0, 4, 8, 12]) views.pointers.add(offset + relative);
-      const row = views.record(offset, 16), existing = heap.resolvePointer(heap.token(row));
-      rows.push(existing?.fieldc !== undefined ? existing : row);
-    }
+    const rows = [];
+    for (let offset = 0; offset < heap.bytes(owner).length; offset += 16) rows.push(nativeReferenceRow(owner, offset / 16));
     heap.bindView(rows, owner); arrays.set(owner, rows); return rows;
   }
   function list(raw) {

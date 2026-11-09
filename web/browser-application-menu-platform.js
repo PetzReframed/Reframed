@@ -13,7 +13,7 @@ export const BROWSER_IMPORT_PETZ_4_COMMAND=Object.freeze({id:61101,text:'Petz 4.
 export const browserImportPetKeys=()=>[menuControlKey(BROWSER_IMPORT_PET_COMMAND.parent,BROWSER_IMPORT_PET_COMMAND.text),'command.'+BROWSER_IMPORT_PET_COMMAND.id,BROWSER_IMPORT_PET_COMMAND.alias];
 export const BROWSER_PLAYER_FILE_COMMANDS=Object.freeze([{kind:'save',id:61402,text:'Save Petz',key:'menu.file.save_petz',alias:'toolbar.save_pets'},{kind:'backup',id:61400,text:'Back Up...',key:'menu.file.back_up',alias:'toolbar.back_up'},{kind:'restore',id:61401,text:'Restore...',key:'menu.file.restore',alias:'toolbar.restore'}].map(Object.freeze));
 export const browserPlayerFileKeys=kind=>{const row=BROWSER_PLAYER_FILE_COMMANDS.find(row=>row.kind===kind);return row?['menu.file',row.key,row.alias,'command.'+row.id]:[];};
-export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null,editorFiles=null,i18n=createBrowserI18n()}={}){
+export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null,editorFiles=null,exitPaused=null,i18n=createBrowserI18n()}={}){
  if(!resources?.menuItems||typeof sendMessage!=='function')throw Error('Browser application menu requires owned resources and synchronous dispatch.');
  const policy=createUiAvailability(uiConfiguration),owners=new Map();
  const label=text=>text.replace(/&&/g,'\0').replace(/&/g,'').replace(/\0/g,'&');
@@ -45,7 +45,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     if(policy.hidden(key)||policy.hidden(command))continue;
     const allowed=()=>policy.allowed('menu.help')&&policy.allowed(key)&&allowsCommand(hwnd,entry.command)&&(entry.nativeCommand===undefined||allowsCommand(hwnd,entry.nativeCommand));
     if(pending){separator(parent);pending=false;}
-    const item=button({text:entry.label,id:entry.command,flags:0},{key,allowed:allowed()});item.dataset.portCommand='help-content';
+    const item=button({text:entry.action==='licence'?i18n.t('menu.help.licence'):entry.label,id:entry.command,flags:0},{key,allowed:allowed()});item.dataset.portCommand='help-content';
     item.addEventListener('click',()=>{if(item.disabled||!allowed()||(entry.action==='about-host'&&!aboutHost?.available()))return;close();anchor.focus();if(entry.action==='about-host')aboutHost.open();else if(entry.nativeCommand!==undefined)send(hwnd,0x111,entry.nativeCommand,0);else onHelpMenuRequest?.(entry);});parent.appendChild(item);hasRow=true;
    }
   }
@@ -110,7 +110,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
      if(pendingSeparator){separator(parent);pendingSeparator=false;}
      const b=button(item,row);hasRow=true;
      if(item.children){b.setAttribute('aria-haspopup','menu');b.addEventListener('click',()=>{if(b.disabled||!policy.allowed(row.key))return;const children=doc.createElement('div');children.setAttribute('role','menu');Object.assign(children.style,{display:'flex',flexDirection:'column',paddingLeft:'12px'});send(hwnd,0x117,item.children,index);rows(children,resources.menuItems(item.children),row.key);b.replaceWith(children);});}
-     else b.addEventListener('click',()=>{if(b.disabled||!allowsCommand(hwnd,item.id))return;close();anchor.focus();send(hwnd,0x111,item.id,0);});
+     else b.addEventListener('click',()=>{if(b.disabled||!allowsCommand(hwnd,item.id))return;close();anchor.focus();if(item.id===0x4e23&&exitPaused?.(hwnd)===true)return;send(hwnd,0x111,item.id,0);});
      parent.appendChild(b);
     }
     importRow(parent,parentPath,anchor);

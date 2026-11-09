@@ -19,7 +19,7 @@ opens the Go To popup menu (Sprite_Adpt button 3), and requires at each point:
   whose decoded pixels equal the original resource (/api/ui/cursor/0);
 - over a popup menu row the arrow ("default");
 - over the page toolbar no game cursor image.
-It then closes the game (Close game, Yes) with the hand applied and requires a
+It then closes the game (File > Exit, Yes) with the hand applied and requires a
 clean close.
 Screenshots with the computed cursor image drawn at the pointer (headless
 screenshots have no OS pointer) are saved in --out. --runtime main pins the
@@ -65,6 +65,8 @@ PIXELS = """async([url,original])=>{const i=new Image();i.src=url;try{await i.de
 OVERLAY = """([x,y,css])=>{const m=/^url\\("([^"]+)"\\) (\\d+) (\\d+)/.exec(css);if(!m)return false;const i=document.createElement('img');i.src=m[1];i.id='pointer-hand-evidence';
  Object.assign(i.style,{position:'fixed',left:(x-+m[2])+'px',top:(y-+m[3])+'px',width:'32px',height:'32px',pointerEvents:'none',zIndex:2147483647,imageRendering:'pixelated'});document.body.appendChild(i);return i.decode().then(()=>true);}"""
 
+
+from tests.native_manual_close import request_close
 
 def run(browser, origin, runtime, out):
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
@@ -180,19 +182,18 @@ def run(browser, origin, runtime, out):
         assert back['native']['handle'].get('url'), back
 
         # Outside the client area the class cursor does not apply: the main
-        # window's menu bar (non-client, the Win32 arrow) and the page toolbar
-        # keep their own cursors.
-        for name, box in (('over-menu-bar', page.get_by_role('menubar').first.bounding_box()),
-                          ('over-page-toolbar', page.get_by_role('button', name='Close game', exact=True).bounding_box())):
+        # window's menu bar (non-client, the Win32 arrow) keeps its own cursor.
+        # The removed page toolbar is no longer a tested hover target.
+        for name, box in (('over-menu-bar', page.get_by_role('menubar').first.bounding_box()),):
             px, py = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
             page.mouse.move(px, py, steps=4); page.wait_for_timeout(300)
             step = observe(name, px, py, over_game=False)
             assert step['dom'] is not None and 'url(' not in step['dom']['cursor'], step
 
-        # Close game with the hand applied: ~XCursor (45eaf0) resets the cursor
+        # File > Exit with the hand applied: ~XCursor (45eaf0) resets the cursor
         # while Close destroys the main window, and closing must still succeed.
         page.mouse.move(x, y, steps=4); ticks(2)
-        page.get_by_role('button', name='Close game', exact=True).click()
+        request_close(page)
         dialog = page.get_by_role('alertdialog')
         dialog.get_by_role('button', name='Yes', exact=True).wait_for(timeout=60000)
         dialog.get_by_role('button', name='Yes', exact=True).click()

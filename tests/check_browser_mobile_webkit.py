@@ -9,6 +9,8 @@ from tests.check_browser_native_goto import AREA,BUTTON
 from tests.native_application_context import native
 from tests.check_browser_native_family_mode_upgrade import close_game
 ROOT=Path(__file__).parents[1]
+from tests.native_manual_close import request_close
+
 def run(browser,origin,out):
  context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1);result={'engine':'webkit','runtime':'main','scope':'WebKit mobile emulation; taps only, not physical Safari or continuous touch drag'};page=None
  def save():(out/'evidence.json').write_text(json.dumps(result,indent=2,default=str),encoding='utf-8')
@@ -25,7 +27,7 @@ def run(browser,origin,out):
   for kind,label in [('general','General Options...'),('hosts','Hosts Options...')]:
    menu('Options',label);panel=page.locator('[data-native-dialog-id="128"]') if kind=='general' else page.locator('[data-browser-options="hosts"] [role=dialog]');panel.wait_for(state='visible');page.wait_for_timeout(150);result['panels'].append({'kind':kind,'bounds':panel.bounding_box()});page.screenshot(path=str(out/(kind+'.png')));tap(panel.get_by_role('button',name='Cancel',exact=True));panel.wait_for(state='detached')
   tap(page.get_by_role('menubar').get_by_role('menuitem',name='Help',exact=True));page.get_by_role('menu').last.wait_for(state='visible');page.screenshot(path=str(out/'help.png'));page.keyboard.press('Escape')
-  tap(page.get_by_role('button',name='Close game',exact=True));until=time.monotonic()+150
+  request_close(page,activate=tap);until=time.monotonic()+150
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
    assert time.monotonic()<until
    yes=page.get_by_role('alertdialog').get_by_role('button',name='Yes',exact=True)

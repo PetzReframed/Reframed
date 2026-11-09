@@ -22,6 +22,8 @@ SOUNDS=r"""async(R,C,G)=>{const{world:w}=R.owners,audio=w.invokeNativeSoundBuffe
  if(route)w.routeNativeSoundBuffer=function(buffer,metadata){const r=route.call(this,buffer,metadata);names.set(buffer,String(metadata?.name));return r;};
  w.invokeNativeSoundBuffer=function(buffer,table,slot,...args){const r=audio.call(this,buffer,table,slot,...args);if(slot===0x30&&r===0)G.fluteSounds.push({tick:R.snapshot().tick,name:names.get(buffer)??null});return r;};return 0;}"""
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'scope':'empty-roster real Case input, pickup tunes, refresh and cleanup'}
  try:
@@ -94,7 +96,7 @@ def run(browser,origin,runtime):
   assert restored['rect']==before['rect'],{'before':before,'restored':restored}
   result['before']=before;result['restored']=restored
   observe();play('after-refresh',420,600)
-  page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+  request_close(page);until=time.monotonic()+180
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
    snap=page.evaluate(SNAPSHOT)
    if snap['error']or errors:raise RuntimeError(snap['error']or errors)

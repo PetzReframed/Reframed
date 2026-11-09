@@ -24,6 +24,8 @@ ROOT=Path(__file__).parents[1]
 from tests.check_browser_native_flower_seeds import NAV
 STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{nativeKitchenPropKind}=await import('/native-kitchen-prop-tables.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0,actors=m.actors.slice(0,m.actorCount).filter(Boolean);return{tick:sh.field368,roster:w.global66aa04,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},particles:actors.filter(a=>nativeKitchenPropKind(a.execution.field0)==='legacysnowflake').map(a=>{const s=a.execution;return{token:tok(a),parent:tok(s.field3c68.fieldc),frame:s.field3c24?.field112,melting:s.flag3c60,rect:[s.field140,s.field144,s.field148,s.field14c]};}),toys:actors.filter(a=>nativeFamilyRoomToyKind(a.execution.field0)==='legacyglobe').map(a=>{const s=a.execution;return{id:s.field3694&65535,token:tok(a),module:s.field0.module.container,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),held:tok(s.field3c38)===tok(w.global66a338),frame:s.field3c24?.field112,head:s.field3cf0.field0.rva,active:s.flag3cd0,duration:s.field3cd4,particleCount:s.field3ce0,viewportWidth:s.field3cdc,historyCount:s.field3c68,shakeTimer:s.field3cec,kind:nativeFamilyRoomToyKind(s.field0)};})};}"""
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'scope':'empty-roster real outdoor mouse shaking and original weather; explicit P4-to-P5 compatibility'}
  try:
@@ -101,7 +103,7 @@ def run(browser,origin,runtime):
    assert not state()['particles'],state()
    resting=sample(filename,False);pickup(filename);move(x,430);wait(15);held=sample(filename,True);drop(x,430)
    result['restored'][filename]={'toy':restored,'resting':resting,'held':held}
-  page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+  request_close(page);until=time.monotonic()+180
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
    snap=page.evaluate(SNAPSHOT)
    if snap['error']or errors:raise RuntimeError(snap['error']or errors)

@@ -53,6 +53,8 @@ RETIRED = """(R,C,G)=>{const {manager:m,heap:h}=R.owners,v=G.snowVisits.at(-1),a
   slotsClear:[v.area.fieldae4,v.area.fieldce4,v.area.fieldce0].every(p=>p===null||p===0),runtime:R.snapshot()};}"""
 
 
+from tests.native_manual_close import request_close
+
 def validate(state, mode=2):
     assert (state['area'], state['mode'], state['roster']) == ('Snow Scene', mode, 0), state
     assert state['canonicalArea'] and state['ledges'] == 0, state
@@ -142,7 +144,7 @@ def run(browser, origin, runtime, ground_drag=False, host_outfit=False):
                 print(json.dumps({'stage':'snow-exit','retired':retired}),flush=True)
             visits.append({'entry':state,'later':later,'hostClothing':host})
         if host_outfit:assert observed_host,'No natural host appeared in the bounded observation'
-        page.get_by_role('button',name='Close game',exact=True).click()
+        request_close(page)
         alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000)
         alert.get_by_role('button',name='Yes',exact=True).click()
         poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=150)

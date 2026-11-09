@@ -1,3 +1,4 @@
+import {validateEncodedPhoto} from './browser-photo-encoding.js';
 import {nativeUnixTime} from './browser-system-time.js';
 // Browser-saved Petz Photo files (C:\Petz\PetzPix\<name>.bmp: the photo and
 // postcard saves, 417920/WriteDIB 43cd10), kept apart from the native pet
@@ -17,16 +18,16 @@ const ansi=new Map(Array.from({length:256},(_,n)=>[new TextDecoder('windows-1252
 const nativeName=name=>Array.from(name,c=>String.fromCharCode(ansi.get(c))).join('');
 const hash=id=>typeof id==='string'&&/^[0-9a-f]{64}$/.test(id);
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-function filename(name){if(typeof name!=='string'||name.length>240||!/^.+\.bmp$/i.test(name)||/[\x00-\x1f\\/:*?"<>|]/.test(name)||[...name].some(c=>!ansi.has(c)))throw Error('Photo storage requires a bounded ANSI .bmp filename.');return name.toLowerCase();}
+function filename(name){if(typeof name!=='string'||name.length>240||!/^.+\.(?:bmp|gif|png)$/i.test(name)||/[\x00-\x1f\\/:*?"<>|]/.test(name)||[...name].some(c=>!ansi.has(c)))throw Error('Photo storage requires a bounded ANSI BMP, GIF or PNG filename.');return name.toLowerCase();}
 function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw Error('Photo storage requires explicit signed32-bit file times.');return{mtime:stat.mtime,ctime:stat.ctime};}
 // WriteDIB 43cd10 writes "BM", a size field of the whole file, then the DIB.
-function photo(bytes){if(!(bytes instanceof Uint8Array)||bytes.length<14||bytes.length>BROWSER_PHOTO_MAX_BYTES||bytes[0]!==0x42||bytes[1]!==0x4d||new DataView(bytes.buffer,bytes.byteOffset,14).getUint32(2,true)!==bytes.length)throw Error('Photo storage requires a saved Petz Photo bitmap of at most 64 MiB.');}
+function photo(bytes,name){const extension=name.split('.').at(-1).toLowerCase();if(extension!=='bmp'){validateEncodedPhoto(bytes,extension);return;}if(!(bytes instanceof Uint8Array)||bytes.length<14||bytes.length>BROWSER_PHOTO_MAX_BYTES||bytes[0]!==0x42||bytes[1]!==0x4d||new DataView(bytes.buffer,bytes.byteOffset,14).getUint32(2,true)!==bytes.length)throw Error('Photo storage requires a saved Petz Photo bitmap of at most 64 MiB.');}
 function record(row){if(!row||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||filename(row.name)!==row.key||!hash(row.id))throw Error('Invalid photo storage record.');return{ordinal:row.ordinal,key:row.key,name:row.name,id:row.id,stat:timestamps(row.stat),path:BROWSER_PHOTO_DIRECTORY+'\\'+nativeName(row.name)};}
-async function verified(row){const entry=record(row);photo(row.bytes);if(await digest(row.bytes)!==entry.id)throw Error('Stored photo checksum mismatch.');return{...entry,bytes:row.bytes.slice()};}
+async function verified(row){const entry=record(row);photo(row.bytes,row.name);if(await digest(row.bytes)!==entry.id)throw Error('Stored photo checksum mismatch.');return{...entry,bytes:row.bytes.slice()};}
 const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
 // A backup names each photo by its path below C:\Petz; only one PetzPix
 // component is accepted, so no entry can leave the photo folder.
-function backupName(path){const name=typeof path==='string'&&path.startsWith(PREFIX)?path.slice(PREFIX.length):null;try{filename(name);}catch{throw Error('Photo backup paths must be PetzPix\\<name>.bmp.');}return name;}
+function backupName(path){const name=typeof path==='string'&&path.startsWith(PREFIX)?path.slice(PREFIX.length):null;try{filename(name);}catch{throw Error('Photo backup paths must be PetzPix\\<name>.bmp, .gif or .png.');}return name;}
 // Checks a backup's photo entries and their bytes before anything is written
 // (the player backup, browser-player-backup.js).
 export async function browserPhotoBackupEntries(list,files){
@@ -35,7 +36,7 @@ export async function browserPhotoBackupEntries(list,files){
  for(const entry of list){
   if(!exactKeys(entry,['id','path','size','ctime','mtime'])||!hash(entry.id)||!files.has(entry.id))throw Error('Photo backup has missing or malformed entries.');
   const name=backupName(entry.path),key=filename(name),bytes=files.get(entry.id);if(keys.has(key))throw Error('Photo backup has duplicate filenames.');keys.add(key);
-  if(bytes.length!==entry.size)throw Error('Photo backup size mismatch.');photo(bytes);if(await digest(bytes)!==entry.id)throw Error('Photo backup checksum mismatch.');
+  if(bytes.length!==entry.size)throw Error('Photo backup size mismatch.');photo(bytes,name);if(await digest(bytes)!==entry.id)throw Error('Photo backup checksum mismatch.');
   entries.push({key,name,id:entry.id,bytes:bytes.slice(),stat:timestamps(entry)});
  }
  return entries;
@@ -60,7 +61,7 @@ export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE
  async function loadFiles({budget=null}={}){if(budget){const records=await transaction('readonly',(store,done,observe)=>{const out=[];observe(store.openCursor(),function next(cursor){if(!cursor){done(out);return;}budget.count();budget.reserve(cursor.value.bytes?.byteLength);out.push(cursor.value);cursor.continue();});});const files=[];for(const row of records)files.push(await verified(row));return files;}return Promise.all((await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done))).map(verified));}
  async function commit({name,bytes,stat,expectedId}){
   if(closed)throw Error('Photo storage is closed.');
-  const key=filename(name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Photo commit requires its expected prior content ID.');photo(bytes);
+  const key=filename(name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Photo commit requires its expected prior content ID.');photo(bytes,name);
   const owned=bytes.slice(),id=await digest(owned);
   return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),previous=>{
    const old=previous===undefined?null:record(previous);if((old?.id??null)!==expectedId)throw Error('Photo save conflicts with a newer browser copy.');

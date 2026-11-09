@@ -43,8 +43,8 @@ def assert_crash_modal(page,out):
   left,top,right,bottom=row['rect'];assert left>=0 and top>=0 and right<=width+1 and bottom<=height+1,row
   if width<=1055:
    assert float(row['font'][:-2])>=16 and all(b['height']>=44 for b in row['buttons']),row
-   row['captionPaddingRight']=panel.locator('.nd-caption.nd-has-close').evaluate("e=>parseFloat(getComputedStyle(e).paddingRight)")
-   assert row['captionPaddingRight']>=48,row
+   row['captionPaddingRight']=panel.locator('.nd-caption').evaluate("e=>parseFloat(getComputedStyle(e).paddingRight)")
+   assert row['captionPaddingRight']<48,row
    row['hoveredActions']=[]
    for button in panel.locator('.petz-crash-actions button').all():
     if not button.is_visible():continue
@@ -53,11 +53,17 @@ def assert_crash_modal(page,out):
     row['hoveredActions'].append(hovered)
     assert hovered['hover'] and hovered['height']>=44,row
   else:assert float(row['font'][:-2])==11,row
-  assert panel.evaluate("e=>e.classList.contains('nd-window')&&e.classList.contains('nd-frame3')&&e.querySelector('.nd-caption.nd-has-close')!==null&&[...e.querySelectorAll('.petz-crash-actions button')].every(b=>b.classList.contains('nd-push'))"),row
+  assert panel.evaluate("e=>e.classList.contains('nd-window')&&e.classList.contains('nd-frame3')&&e.querySelector('.nd-caption')!==null&&e.querySelector('.nd-close')===null&&[...e.querySelectorAll('.petz-crash-actions button')].every(b=>b.classList.contains('nd-push'))"),row
   assert row['overflow'][0]<=row['overflow'][1]+1,row
   page.screenshot(path=str(out/f'modal-{width}x{height}.png'));rows.append(row)
  inputs=panel.locator('input[type=checkbox]');assert all(not item.is_checked() for item in inputs.all()),'attachments must default off'
- close=panel.get_by_role('button',name='Close report',exact=True);close.click();assert not panel.is_visible();page.get_by_role('button',name='View error report',exact=True).click();assert panel.is_visible();return rows
+ assert panel.get_by_role('button',name='Close report',exact=True).count()==0
+ assert panel.locator('.nd-close').count()==0
+ assert page.get_by_role('button',name='View error report',exact=True).count()==0
+ assert page.get_by_role('button',name='Close game',exact=True).count()==0
+ assert panel.get_by_role('button',name='Reload game',exact=True).is_enabled()
+ page.keyboard.press('Escape');assert panel.is_visible(),'fatal report must retain recovery controls'
+ return rows
 
 def scenario(browser, output, enabled):
     if not args.child:

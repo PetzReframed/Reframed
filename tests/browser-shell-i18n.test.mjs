@@ -24,9 +24,9 @@ test('English mounted shell preserves labels and original availability keys',()=
 
  const f=page(),session=mountNativeApplicationPage(f.root,{uiConfiguration:{hidden:['toolbar.back_up'],disabled:['toolbar.start']}});
 
- assert.equal(f.root.ownerDocument.documentElement.lang,'en');const buttons=f.elements.filter(e=>e.tag==='button'&&e.className!=='nd-close');assert.equal(f.elements.find(e=>e.className==='nd-close').attributes['aria-label'],'Close window');assert.deepEqual(buttons.map(e=>e.textContent),['Run','Close game','Copy error report','Download report (.log)','Send report','Close report','View error report','Interact','Lift / right-click','Arrow keys','↑','↓','←','→','File']);
+ assert.equal(f.root.ownerDocument.documentElement.lang,'en');const buttons=f.elements.filter(e=>e.tag==='button'&&e.className!=='nd-close');assert.equal(f.elements.some(e=>e.className==='nd-close'),false);assert.deepEqual(buttons.map(e=>e.textContent),['Run','Copy error report','Download report (.log)','Send report','Reload game','Interact','Lift / right-click','Arrow keys','↑','↓','←','→','File']);
 
- const run=buttons[0];assert.equal(run.dataset.uiControl,'toolbar.start');assert.equal(run.disabled,true);buttons.at(-1).events.click();assert.equal(f.elements.some(e=>e.dataset.uiControl==='menu.file.back_up'),false);const restore=f.elements.find(e=>e.dataset.uiControl==='menu.file.restore');assert.equal(restore.textContent,'Restore...');assert.equal(restore.dataset.uiCommand,'61401');assert.equal(session.snapshot().phase,'idle');assert.deepEqual([...f.saved],[['user.setting','keep']]);
+ const main=f.elements.find(e=>e.tag==='main');assert.ok(main.children.every(e=>e.tag==='div'||e.hidden===true),'no visible controls outside the game viewport');const run=buttons[0];assert.equal(run.dataset.uiControl,'toolbar.start');assert.equal(run.disabled,true);buttons.at(-1).events.click();assert.equal(f.elements.some(e=>e.dataset.uiControl==='menu.file.back_up'),false);const restore=f.elements.find(e=>e.dataset.uiControl==='menu.file.restore');assert.equal(restore.textContent,'Restore...');assert.equal(restore.dataset.uiCommand,'61401');assert.equal(session.snapshot().phase,'idle');assert.deepEqual([...f.saved],[['user.setting','keep']]);
 
 });
 
@@ -65,7 +65,7 @@ test('denied localStorage access still mounts with the deployment pet-limit defa
 });
 
 test('failed page offers identical Copy/Download report and uploads only after manual Send',async()=>{
- const f=page(),view=f.root.ownerDocument.defaultView,doc=f.root.ownerDocument;let copied,download,blob,requests=0;
+ const f=page(),view=f.root.ownerDocument.defaultView,doc=f.root.ownerDocument;let copied,download,blob,requests=0;let reloads=0;view.location={reload(){reloads++;}};
  view.console={error(){}};view.AudioContext=class{constructor(){throw Error('Startup test failure');}};
  view.navigator.clipboard={writeText:async text=>{copied=text;}};view.navigator.userAgent='test-browser';
  view.Blob=Blob;view.URL={createObjectURL:value=>{blob=value;return'blob:test';},revokeObjectURL(){}};
@@ -79,6 +79,7 @@ test('failed page offers identical Copy/Download report and uploads only after m
  await button('Copy error report').events.click();assert.equal(copied,text);
  button('Download report (.log)').events.click();assert.match(download,/^petz-error-RF-[A-F0-9]{8}\.log$/);assert.equal(await blob.text(),text);
  const send=button('Send report');assert.equal(send.hidden,false);await send.events.click();assert.equal(requests,1);assert.equal(send.disabled,true);await send.events.click();assert.equal(requests,1);
+ const committed=[...f.saved];button('Reload game').events.click();button('Reload game').events.click();assert.equal(reloads,1);assert.deepEqual([...f.saved],committed);assert.equal(session.snapshot().phase,'failed');assert.equal(button('View error report'),undefined);assert.equal(button('Close game'),undefined);
 });
 
 

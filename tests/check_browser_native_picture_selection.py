@@ -26,6 +26,8 @@ PICTURE = """async(R)=>{const{world:w,heap:h}=R.owners,a=w.global66a820.fieldc94
 STORED = """async()=>{const{openBrowserPictureStorage}=await import('/browser-picture-storage.js'),s=await openBrowserPictureStorage();try{return(await s.loadFiles()).map(f=>({path:f.path,size:f.bytes.length}));}finally{s.close();}}"""
 
 
+from tests.native_manual_close import request_close
+
 def picture():
     width, height = 32, 24
     pixels = bytearray()
@@ -112,7 +114,7 @@ def run(browser, origin, runtime):
         enter(page, poll, tick)
         reentered = native(page, PICTURE)
         assert (reentered['file'],reentered['pixels']) == (selected['file'],selected['pixels']), reentered
-        page.get_by_role('button', name='Close game', exact=True).click()
+        request_close(page)
         alert = page.get_by_role('alertdialog')
         alert.wait_for(state='visible', timeout=60000)
         alert.get_by_role('button', name='Yes', exact=True).click()

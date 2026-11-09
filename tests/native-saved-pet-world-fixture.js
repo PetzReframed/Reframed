@@ -1,3 +1,5 @@
+import {captureFixtureDescriptorOwnership} from './native-fixture-descriptor-retirement.js';
+import {captureFixtureFailedAdmissionHeap} from './native-fixture-failed-admission-heap.js';
 import {nativePigsBunniesFilePath} from '../web/native-pigs-bunnies.js';
 import {createNativeShellMenuBitmap} from '../web/native-shell-menu-bitmap.js';
 import {loadNativeSavedCatalogForLaunchFixture} from './native-launch-day-fixture.js';
@@ -69,7 +71,7 @@ async function installStartupMice({world,heap,provider,source}){
  delete world.invokeNativeAreaActivationVirtual;
 }
 export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat,assert,digest,audio,tickCount=55,createDisplayContext=null,displaySize=null,createWindowHandle=null,writable=false,inspectSavedBytes=null,afterLiveTicks=null,beforeCompanionAdmission=null,missingTextures=null,familyMode=1,launchDay=null,companion=null,observeAllocation=null,mice=false,initialOptionValues=[],exportOptionValues=null,expectedCasePaths=null,pigsBunnies=false,petName='Pouncer',definitionPath='\\Resource\\Catz\\B+W Shorthair.cat'}){
- const publications=[],original=savedBytes.slice();let result;
+ const publications=[],original=savedBytes.slice();let result,disposeFixtureRegistries;
  await runNativeFamilyRoomFixture({initialOptionValues,exportOptionValues,expectedCasePaths,pigsBunnies,source,inputs:source,assert,digest,mode:familyMode,installAudioPlatform:audio.install,observeAllocation,createWindowHandle,displaySize,createDisplayContext:publish=>{const display=createDisplayContext??(observe=>({canvas:{width:displaySize?.[0]??640,height:displaySize?.[1]??480},createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData:observe}));return display((image,x,y)=>{publications.push({visible:image.data.some((v,i)=>i%4!==3&&v!==0),x,y});publish(image);});},afterEnter:async({world,heap,provider,libraries,shell,petRegistry,names,actor:alley,area,surface,scratchFrames})=>{
   const fixtureRoot=String.fromCharCode(...shell.field38.subarray(0,shell.field38.indexOf(0))),breedPath=path=>nativePigsBunniesFilePath('C:\\Petz'+path,pigsBunnies).slice(7);
   assert.equal(world.nativePigsBunnies,pigsBunnies);assert.equal(fixtureRoot,pigsBunnies?'C:\\Petz':'C:\\Petz5');
@@ -175,6 +177,9 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   const completion=afterLiveTicks?await afterLiveTicks({world,heap,actor:loaded,descriptor:header,info,original,area,companionActor,companionHeader,provider,libraries,shell,petRegistry,names,filesystem:files,source,modulePlatforms:[platform]}):null;
   async function retire(actor){const task=createNativeActorDeletion(world).invokeTask(actor,actor.execution.field0,0,1);let step=task.next();while(!step.done){const intent=step.value;assert.equal(intent.kind,'write');assert.equal(typeof completion?.commitNativeWrite,'function','Fixture needs a real write completion for asynchronous teardown');await completion.commitNativeWrite(intent);const now=world.nextUnixTime();files.mountFile({path:fixtureRoot+intent.relativePath,bytes:intent.bytes,stat:{mtime:now,ctime:now}});step=task.next(true);}}
 
+  const descriptorOwnership=captureFixtureDescriptorOwnership({world,heap,libraries,modules:[bw.modules[0],...(companion&&!sameBreed?[companionProvider.modules[0]]:[])],platform,unloading});
+  disposeFixtureRegistries=()=>descriptorOwnership.dispose();
+
   // A callback may already have retired the companion through native pairing (4d0220 prelude).
   if(companionActor){if(!completion?.companionRetired)await retire(companionActor);unloading.flush();assert.equal(companionProvider.diagnostics().outstandingLoads,0);}
 
@@ -184,20 +189,22 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   assert.ok(publications.length>0);assert.deepEqual(heap.bytes(ancestry,0x1c,16),guid);
   if(!primaryRetired)await retire(loaded);unloading.flush();
   for(const owner of privateOwners)assert.throws(()=>heap.bytes(owner),/freed/);assert.ok(!heap.pointerWords(area.field110).slice(0,area.field114).includes(loaded));assert.ok(!heap.pointerWords(registry.field4c).slice(0,registry.field50).includes(loaded));
-  assert.throws(()=>heap.bytes(loaded),/freed/);assert.equal(petRegistry.infoRows()[primaryIndex].fieldc,info);assert.equal(info.field1408.field4,petRegistry.infoRows()[primaryIndex]);assert.equal(info.field5bb7c,relationships);assert.deepEqual(heap.bytes(ancestry,0x1c,16),guid);assert.equal(platform.diagnostics().outstandingModules,0);assert.equal(heap.stackDiagnostics().frames,stackBaseline());
-  const beforeFailure=heap.diagnostics(),allocate=world.allocateNativePetConstruction,exportSprite=world.invokeNativeDownloadExport,signal=Object.assign(Error('GlobalPetStateMachine allocation fault'),{nativeCode:31});let armed=false,failedActor=null;
+  assert.throws(()=>heap.bytes(loaded),/freed/);assert.equal(petRegistry.infoRows()[primaryIndex].fieldc,info);assert.equal(info.field1408.field4,petRegistry.infoRows()[primaryIndex]);assert.equal(info.field5bb7c,relationships);assert.deepEqual(heap.bytes(ancestry,0x1c,16),guid);descriptorOwnership.verify();assert.equal(heap.stackDiagnostics().frames,stackBaseline());
+  const beforeFailure=captureFixtureFailedAdmissionHeap(heap,moduleQueue),allocate=world.allocateNativePetConstruction,exportSprite=world.invokeNativeDownloadExport,signal=Object.assign(Error('GlobalPetStateMachine allocation fault'),{nativeCode:31});let armed=false,failedActor=null;
   world.global6696c0=31;world.global6696c4=0;
   world.invokeNativeDownloadExport=(...args)=>{const actor=exportSprite(...args);failedActor=actor;armed=true;return actor;};
   world.allocateNativePetConstruction=n=>{if(armed&&n===0x54){armed=false;throw signal;}return allocate(n);};
   if(writable){let caught;try{admit();}catch(error){caught=error;}assert.equal(caught,signal);}else admit();
   world.allocateNativePetConstruction=allocate;world.invokeNativeDownloadExport=exportSprite;unloading.flush();
-  assert.ok(failedActor);assert.throws(()=>heap.bytes(failedActor),/freed/);if(writable){assert.equal(world.global6696c0,31);assert.equal(world.global6696c4,0);}else{assert.equal(world.global6696c0,0);assert.equal(world.global6696c4,31);}assert.deepEqual(heap.diagnostics(),beforeFailure);
-  assert.equal(petRegistry.infoRows()[primaryIndex].fieldc,info);assert.equal(info.field5bb7c,relationships);assert.deepEqual(heap.bytes(ancestry,0x1c,16),guid);assert.equal(heap.stackDiagnostics().frames,stackBaseline());assert.equal(platform.diagnostics().outstandingModules,0);
+  assert.ok(failedActor);assert.throws(()=>heap.bytes(failedActor),/freed/);if(writable){assert.equal(world.global6696c0,31);assert.equal(world.global6696c4,0);}else{assert.equal(world.global6696c0,0);assert.equal(world.global6696c4,31);}beforeFailure.verify();
+  assert.equal(petRegistry.infoRows()[primaryIndex].fieldc,info);assert.equal(info.field5bb7c,relationships);assert.deepEqual(heap.bytes(ancestry,0x1c,16),guid);assert.equal(heap.stackDiagnostics().frames,stackBaseline());descriptorOwnership.verify();
   admit();
   const retry=heap.pointerWords(registry.field4c).slice(0,registry.field50).find(a=>a?.execution?.field0===factory.tables.root&&a.execution.field4b64===info);assert.ok(retry);assert.equal(info.field5bb7c,relationships);
-  await retire(retry);unloading.flush();assert.equal(platform.diagnostics().outstandingModules,0);assert.equal(heap.stackDiagnostics().frames,stackBaseline());
+  await retire(retry);unloading.flush();descriptorOwnership.verify();assert.equal(heap.stackDiagnostics().frames,stackBaseline());
   assert.deepEqual(savedBytes,original);result={...saved,ticks:tickCount,petTicks:savedUpdateHosts.length,publications:publications.length-beforePublications,disposed:true,failureBalanced:true,retried:true};
  }});
+ // Terminal fixture registry disposal follows all outer startup cleanup. This is not Application Close.
+ assert.equal(typeof disposeFixtureRegistries,'function');disposeFixtureRegistries();
  assert.equal(audio.outstandingLoads,0);assert.ok(audio.played>0);assert.ok(audio.details.uploads.length>0);assert.ok(audio.details.uploads.every(upload=>upload.nonzero));
  return {...result,audioPlays:audio.played};
 }

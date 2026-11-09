@@ -21,6 +21,8 @@ STATE=r"""async R=>{const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShl
 
 FIRST=r"""R=>{const{world:w,heap:h,manager:m}=R.owners;if(!m||!w.global66a820)return null;const a=m.actors.slice(0,m.actorCount).find(a=>a&&a.execution.field0.module?.container==='Toyz/Red Toy Car.toy');if(!a)return null;const s=a.execution,raw=h.bytes(a),dv=new DataView(raw.buffer,raw.byteOffset,raw.length);return{tick:w.getShlGlobals().field368,id:s.field3694&65535,rect:[s.field140,s.field144,s.field148,s.field14c],speed:dv.getFloat64(0x3c88,true),goal:dv.getInt32(0x3c70,true),inArea:h.token(s.field3b64)===h.token(w.global66a820)};}"""
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'scope':'empty-roster real Case input, driving, player pickup, refresh and cleanup'}
  try:
@@ -133,7 +135,7 @@ def run(browser,origin,runtime):
   print(json.dumps({'stage':'red_toy_car-restored','runtime':runtime,'restored':restored,'before':parked}),flush=True)
   pickup();drop(420,600);result['restoredDrive']=drive()
   result['before']=parked
-  page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+  request_close(page);until=time.monotonic()+180
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
    snap=page.evaluate(SNAPSHOT)
    if snap['error']or errors:raise RuntimeError(snap['error']or errors)

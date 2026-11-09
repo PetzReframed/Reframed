@@ -48,6 +48,8 @@ STATE = r"""async(R,C,G,remember)=>{
 RETIRED = r"""(R,C,G)=>{const h=R.owners.heap,alive=p=>{try{h.bytes(p);return true;}catch(e){if(!/has not been freed/.test(e.message))throw e;return false;}};return{temporary:G.yardInventoryOwners.fixtures.map(p=>!alive(p)),permanent:G.yardInventoryOwners.permanent.map(alive)};}"""
 
 
+from tests.native_manual_close import request_close
+
 def validate(s, mode=2):
     assert s['roster'] == 0 and s['mode'] == mode and s['canonical'] and s['hostLinkCanonical'] and not s['forced'], s
     assert [p['rva'] for p in s['fixtures']] == [0x719c, 0x66d8, 0x66d8, 0x66d8], s
@@ -329,7 +331,7 @@ def run(browser, origin, runtime, species=None, upgrade_out=None):
                 else:
                     assert restored[r['id']][key]==value, (key,r,after)
         result['restored'] = after
-        page.get_by_role('button', name='Close game', exact=True).click()
+        request_close(page)
         poll("()=>entryModule.applicationSession.snapshot().phase==='closed'")
         closed = page.evaluate('entryModule.applicationSession.snapshot().application')
         assert all(v == 0 for v in closed['heap'].values()) and all(v == 0 for v in closed['watchers'].values()), closed

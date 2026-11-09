@@ -147,12 +147,13 @@ client.clientHeight=0;assert.throws(()=>bounds(R),/Positive game client dimensio
                 'display':{'windows':0,'leases':0},'input':{'disposed':True}}
         clicks=[];state={'phase':'playing','error':None,'application':closed}
         def click(name):clicks.append(name);state['phase']='closed'
-        page=SimpleNamespace(get_by_role=lambda *a,**kw:SimpleNamespace(click=lambda:click(kw['name'])),
+        page=SimpleNamespace(locator=lambda selector:SimpleNamespace(click=lambda:clicks.append('File')),
+                             get_by_role=lambda *a,**kw:SimpleNamespace(click=lambda:click('Exit')),
                              evaluate=lambda expression:state)
         self.assertIs(close(page,None),closed)
         state['phase']='playing';closed['mixers']=1
         with self.assertRaises(AssertionError):close(page,None)
-        self.assertEqual(clicks,['Close game','Close game'])
+        self.assertEqual(clicks,['File','Exit','File','Exit'])
 
     def test_final_pass_waits_through_grins_before_quit_decision(self):
         phases=iter([3,4,4,6]);clock=[0];seen=[]

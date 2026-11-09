@@ -25,6 +25,8 @@ STATE = r"""R=>{const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlob
 const actors=m.actors.slice(0,m.actorCount).filter(Boolean),basket=actors.find(a=>a.execution.field0?.module?.container==='Toyz/Wicker Basket.toy'&&tok(a.execution.field3b64)===tok(w.global66a820));
 return{tick:sh.field368,roster:w.global66aa04,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},toys:actors.filter(a=>['Toyz/Wicker Basket.toy','Toyz/Tennis Ball.toy'].includes(a.execution.field0?.module?.container)).map(a=>{const s=a.execution;return{id:s.field3694&65535,token:tok(a),module:s.field0.module.container,rect:[s.field140,s.field144,s.field148,s.field14c],inner:s.field0.module.container==='Toyz/Wicker Basket.toy'?[s.field3c68,s.field3c6c,s.field3c70,s.field3c74]:null,inArea:tok(s.field3b64)===tok(w.global66a820),inBasket:!!basket&&tok(s.field3b64)===tok(basket.execution.field3430),held:tok(s.field3c38)===tok(w.global66a338),frame:s.field3c24?.field112};})};}"""
 
+from tests.native_manual_close import request_close
+
 def run(browser, origin, runtime):
     context=browser.new_context(viewport={'width':1200,'height':900})
     result={'runtime':runtime,'scope':'empty-roster real player input and nested toy persistence'}
@@ -100,7 +102,7 @@ def run(browser, origin, runtime):
         child_before=child()['rect'];pickup();move(630,480);wait(8)
         assert child()['inBasket'] and child()['rect']!=child_before,state()
         page.mouse.up();wait(20);result['restored']=state()
-        page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+        request_close(page);until=time.monotonic()+180
         while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
             snap=page.evaluate(SNAPSHOT)
             if snap['error'] or errors:raise RuntimeError(snap['error'] or errors)

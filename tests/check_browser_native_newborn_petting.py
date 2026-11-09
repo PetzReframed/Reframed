@@ -42,6 +42,8 @@ PROBE = r"""async(R,C,G,arg)=>{
  return{mother:true,kids:kids.length,kid:s.field3694&65535,state:kid.stateMachine.field4,goals,point,ball:s.field4a4c};}"""
 
 
+from tests.native_manual_close import request_close
+
 def start(context, origin, runtime, timeout=900):
     """check_browser_native_options.start with a longer startup wait for a loaded machine."""
     page = context.new_page(); errors = []
@@ -102,7 +104,7 @@ def run(browser, origin, runtime, species):
         def debug(label):
             node = panel('debug'); node.get_by_role('button', name=label, exact=True).click(); settled('debug'); dismiss(node)
         def close_game():
-            page.get_by_role('button', name='Close game', exact=True).click(); alert = page.get_by_role('alertdialog'); alert.wait_for(state='visible', timeout=60000); alert.get_by_role('button', name='Yes', exact=True).click()
+            request_close(page); alert = page.get_by_role('alertdialog'); alert.wait_for(state='visible', timeout=60000); alert.get_by_role('button', name='Yes', exact=True).click()
             poll("()=>entryModule.applicationSession.snapshot().phase==='closed'", timeout=180); assert not errors, errors
         def admit(name):
             rows = nat('(R,C)=>C.inspectCheats(R)')['rows']; pet = next(r for r in rows if r['name'] == name)

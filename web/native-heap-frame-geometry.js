@@ -1,11 +1,11 @@
 import { createNativeRawFrameOffsets } from './native-raw-frame-offsets.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
-import { createNativeHeapRecordViews, nativeActorRetainedView } from './native-actor-storage.js';
+import { nativeActorRetainedView } from './native-actor-storage.js';
 import { nativeBallzCartesianStorage, nativeBallzDwords } from './native-ballz-storage.js';
 import { createNativeCartesianPoseCache, createNativeCartesianPoseState, nativeCartesianPoseStateWords } from './native-cartesian-pose-cache.js';
 import { createNativeCartesianBuffers } from './native-cartesian-buffers.js';
 import { createNativeRetainedVector } from './native-retained-vector.js';
-import { createNativeReferenceLink } from './native-reference-link.js';
+import { createNativeReferenceLink, nativeReferenceRow } from './native-reference-link.js';
 import { createNativeFrameData } from './native-frame-data.js';
 import { createNativeRawFrameComposition } from './native-raw-frame-composition.js';
 import { createNativeSpeciesPoseMods } from './native-species-pose-mods.js';
@@ -110,14 +110,8 @@ export function createNativeHeapFrameGeometry(world) {
     allocation = owner;
     if (vectors.has(allocation)) return vectors.get(allocation);
     const bytes = memory.bytes(allocation);
-    const views = createNativeHeapRecordViews(memory, allocation);
-    const result = Array.from({ length: Math.floor(bytes.length / 16) }, (_, index) => {
-      for (const relative of [0, 4, 8, 12]) views.pointers.add(index * 16 + relative);
-      // Rows past the count keep stale +c words that may name freed sprites (4929b0); 45aee0 never
-      // reads them, so the canonical row is chosen without reading its contents.
-      const row=views.record(index * 16,16),canonical=memory.resolvePointer(memory.token(row));
-      return canonical!==null&&typeof canonical==='object'&&'fieldc' in canonical?canonical:row;
-    });
+    // Preserve canonical self links without reading stale unused row contents.
+    const result = Array.from({ length: Math.floor(bytes.length / 16) }, (_, index) => nativeReferenceRow(allocation,index));
     Object.defineProperty(result, 'backing', { value: bytes });
     memory.bindView(result, allocation);
     vectors.set(allocation, result); vectors.set(result, result);

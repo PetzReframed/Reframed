@@ -160,7 +160,8 @@ export function createNativeSouthSeasLifecycle(world){
   const first=temporary(nil(toy)?empty:toy),second=temporary(world.global66a338),goal={};
   createNativeGoalTokens(host,world).constructParameterizedGoal(goal,0x2a,99,first,second,-1,-1,-1); //GoalToken 51a460
   createNativeGoalInsertion(host,world).addGoal(manager,goal); //GoalManager +10
-  const plan=goal.field40;for(const ref of[plan.fielde4,plan.fieldd0,plan.fieldc0,plan.field18,plan.field8,goal.field18,goal.field8,first,second])if(ref.field4!==ref){ref.field4.field8=ref.field8;ref.field8.field4=ref.field4;}}
+  // GoalToken51a460 already retires its by-value first/second arguments.
+  const plan=goal.field40;for(const ref of[plan.fielde4,plan.fieldd0,plan.fieldc0,plan.field18,plan.field8,goal.field18,goal.field8])if(ref.field4!==ref){ref.field4.field8=ref.field8;ref.field8.field4=ref.field4;}}
  // 100022c5..10002348: DLLNew(2, gift, 0) cast to ToySprite, +2d8(1,0), MoveAlpoToHere, the
  // host holds it (+394: toy, +e8(3) ball, 0, -1, 0, 1, 0) and the gift's SetUsed(host).
  function giveGift(host,path){const toy=loadToy(nativeRuntimeMemoryFor(host),path);if(nil(toy))return null;

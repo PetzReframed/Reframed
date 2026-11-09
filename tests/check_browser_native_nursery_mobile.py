@@ -48,6 +48,8 @@ RETIRED = r"""(R,C,G)=>G.nurseryFixtureOwners.map(p=>{try{R.owners.heap.bytes(p)
 CASE_SLOT = r"""R=>{const{world,heap,windows}=R.owners,s=world.global66ab54.execution,i=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(i===undefined)throw Error('No empty Case slot');const b=heap.bytes(world.global66ab54,0x3c74+i*16,16),d=new DataView(b.buffer,b.byteOffset,16),c=windows.clientElement(world.getShlGlobals().field540),r=c.getBoundingClientRect();return{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/c.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/c.clientHeight};}"""
 
 
+from tests.native_manual_close import request_close
+
 def check_inventory(s, metadata):
     f = s['family']; assert f['scene'] == 'Nursery', s
     assert [p['kind'] for p in s['fixtures']] == ['window', 'mobile'], s
@@ -161,7 +163,7 @@ def run(browser, origin, runtime, metadata):
         mobile('remove');enter();second=capture('nursery-reentry');fresh=mobile('install');assert fresh['current']['mode']==0
         assert nat('(R,C,G)=>G.nurseryFixtureOwners.every(p=>!G.mobilePriorAllocations.includes(R.owners.heap.owner(p)))'),'Nursery reused a retired allocation object'
         mobile('remove');page.screenshot(path=str(AUDIT_OUT/'fresh-idle.png'))
-        page.get_by_role('button',name='Close game',exact=True).click()
+        request_close(page)
         page.locator('dialog[role=alertdialog][open]').get_by_role('button',name='Yes',exact=True).click(timeout=60000)
         poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=60)
         closed=page.evaluate('entryModule.applicationSession.snapshot().application')

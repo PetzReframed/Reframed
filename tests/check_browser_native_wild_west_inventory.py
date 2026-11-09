@@ -39,6 +39,8 @@ STATE = """async(R,C,G,remember)=>{
 RETIRED = """(R,C,G)=>{const{heap:h}=R.owners,v=G.westVisit,freed=x=>{try{h.bytes(x);return false;}catch(e){if(!/freed/.test(e.message))throw e;return true;}};return{freed:v.temporary.map(freed),clear:['fieldc88','fieldc8c','fieldc98','field21c','fieldca0'].map(k=>!v.area[k]),runtime:R.snapshot()};}"""
 FINDS={'Toyz/Longhorn Skull.toy','Toyz/Arrowhead.toy','Toyz/Fossil.toy','Toyz/Rattlesnake Tail.toy'}
 
+from tests.native_manual_close import request_close
+
 def validate(s):
     assert s['canonical'] and s['area']=='Wild West' and s['roster']==0,s
     assert s['ledges']==[{'rect':[75,380,300,690],'flags':[1,1]}] and s['lairs']==0,s
@@ -106,7 +108,7 @@ def run(browser,origin,runtime,diagnostic=False):
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         fresh=enter(page,poll,tick)
         page.screenshot(path=f'local/wild-west-inventory-{runtime}-fresh.png')
-        page.get_by_role('button',name='Close game',exact=True).click()
+        request_close(page)
         alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000)
         alert.get_by_role('button',name='Yes',exact=True).click()
         poll("()=>entryModule.applicationSession.snapshot().phase==='closed'",timeout=150)

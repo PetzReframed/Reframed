@@ -28,6 +28,8 @@ ROOT=Path(__file__).parents[1]
 STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0,all=m.actors.slice(0,m.actorCount).filter(Boolean),kind=a=>nativeFamilyRoomToyKind(a.execution.field0),row=a=>{const s=a.execution;return{id:s.field3694&65535,token:tok(a),module:s.field0.module?.container,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),host:tok(s.field3b64),hostTable:(t=>t?(t.module?.container??'EXE')+':'+(t.rva??t.address)?.toString(16):null)(s.field3b64?.field0),held:tok(s.field3c38)===tok(w.global66a338),adjective:s.field3acc};};return{tick:sh.field368,roster:w.global66aa04,cursor:[sh.field2f8,sh.field2fc],transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},vacuums:all.filter(a=>kind(a)==='vacuum').map(a=>{const s=a.execution;return{...row(a),frame:s.field3c24?.field112,group:String.fromCharCode(...s.field3c24.field10).split('\0')[0],head:s.field3c80.field0.rva,root:s.field0.rva,suction:[s.field3c68,s.field3c6c,s.field3c70,s.field3c74],sucking:s.flag3c78,sucked:s.flag3c79};}),treats:all.filter(a=>kind(a)==='treat').map(row),boxes:all.filter(a=>kind(a)==='tbox').map(row)};}"""
 FRAME=r"""async(R,C,G,id)=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m}=R.owners,all=m.actors.slice(0,m.actorCount).filter(Boolean),v=all.find(a=>nativeFamilyRoomToyKind(a.execution.field0)==='vacuum').execution;return{tick:w.getShlGlobals().field368,held:!!v.field3c38&&h.token(v.field3c38)===h.token(w.global66a338),group:String.fromCharCode(...v.field3c24.field10).split('\0')[0],frame:v.field3c24.field112,treat:all.some(a=>nativeFamilyRoomToyKind(a.execution.field0)==='treat'&&(a.execution.field3694&65535)===id)};}"""
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'scope':'empty-roster real player input; explicit P4-to-P5 semantic compatibility'}
  try:
@@ -121,7 +123,7 @@ def run(browser,origin,runtime):
   restingAgain=sample(False);pickup(vacuum);move(760,430);wait(15);heldAgain=sample(True);drop(760,600)
   result['restored']={'vacuum':restored,'resting':restingAgain,'held':heldAgain}
   progress('vacuum-restored',restored=result['restored'])
-  page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+  request_close(page);until=time.monotonic()+180
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
    snap=page.evaluate(SNAPSHOT)
    if snap['error']or errors:raise RuntimeError(snap['error']or errors)

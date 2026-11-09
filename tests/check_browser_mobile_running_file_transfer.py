@@ -21,6 +21,8 @@ from tests.native_application_context import application_worker
 # Observe existing messages, never replace native commands or their results.
 WATCH="""(()=>{const Original=window.Worker;window.Worker=class extends Original{constructor(...args){super(...args);if(String(args[0]).includes('browser-native-application-worker.js'))this.addEventListener('message',({data})=>{if(data.k==='snapshot'&&data.v?.state==='closed')void window.__closedSnapshot(data.v);});}};addEventListener('pointerdown',e=>{if(e.pointerType==='touch')void window.__trustedTouch({trusted:e.isTrusted,type:e.pointerType});},true);})();"""
 
+from tests.native_manual_close import request_close
+
 def zero(s):
  assert s['state']=='closed',s
  assert all(v==0 for v in s['heap'].values()) and all(v==0 for v in s['watchers'].values()),s
@@ -63,9 +65,7 @@ def prompt(page):
 def close_touch(page):
  state=page.evaluate('entryModule.applicationSession.snapshot()')
  if state['phase']!='closed':
-  button=page.get_by_role('button',name='Close game',exact=True)
-  # Normal document scrolling exposes the footer; the activation remains a trusted touch.
-  button.scroll_into_view_if_needed();tap(page,button);tap(page,prompt(page).get_by_role('button',name='Yes',exact=True))
+  request_close(page,activate=lambda control:tap(page,control));tap(page,prompt(page).get_by_role('button',name='Yes',exact=True))
  page.wait_for_function("()=>['closed','failed'].includes(entryModule.applicationSession.snapshot().phase)",timeout=150000)
  s=page.evaluate('entryModule.applicationSession.snapshot()');assert s['phase']=='closed',s;zero(s['application']);return s['application']
 

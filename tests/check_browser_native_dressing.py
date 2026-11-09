@@ -91,6 +91,8 @@ HELD = "R=>{" + PAGE + "const {world,manager}=R.owners,g=manager.actors.slice(0,
 CASE_SLOT = "R=>{const {world,heap,windows}=R.owners,actor=world.global66ab54,s=actor.execution,shell=world.getShlGlobals(),index=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(index===undefined)return null;const b=heap.bytes(actor,0x3c74+index*16,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();return{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight};}"
 
 
+from tests.native_manual_close import request_close
+
 def admit_any(page, poll):
     """Admit the imported pet, whatever its registry ID: press the Case's empty slot and choose the
     first enabled pet row (3000..3999) of its menu."""
@@ -337,7 +339,7 @@ def run(browser, origin, runtime, screenshot=None, flat_name=None, more_name=Non
         out['afterCleanup'] = native(page, WORN)
         assert not [g for g in out['afterCleanup']['garments'] if g['deleted'] == 0], out
         # 5. Close the game: no native owner may remain.
-        page.get_by_role('button', name='Close game', exact=True).click(); until = time.monotonic() + 180
+        request_close(page); until = time.monotonic() + 180
         while page.evaluate('entryModule.applicationSession.snapshot().phase') != 'closed':
             state = page.evaluate(SNAPSHOT)
             if state['error'] or errors: raise RuntimeError(state['error'] or '\n'.join(errors))

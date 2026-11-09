@@ -55,6 +55,8 @@ STORED = r"""async(R,C,G,name)=>{
 MENU_PICTURE = r"""()=>{const c=document.querySelector('[data-native-popup=true] canvas[data-menu-picture]');if(!c)return null;const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,out=[];for(let i=0;i<d.length;i+=4)out.push(d[i],d[i+1],d[i+2]);return{width:c.width,height:c.height,rgb:out};}"""
 
 
+from tests.native_manual_close import request_close
+
 def pixel(dib, x, row):
     o = 40 + (row * W + x) * 3; return tuple(dib[o:o + 3])
 
@@ -151,7 +153,7 @@ def run(browser, origin, runtime):
         def debug(label):
             node = panel('debug'); node.get_by_role('button', name=label, exact=True).click(); settled('debug'); dismiss(node)
         def close_game():
-            page.get_by_role('button', name='Close game', exact=True).click(); alert = page.get_by_role('alertdialog'); alert.wait_for(state='visible', timeout=60000); alert.get_by_role('button', name='Yes', exact=True).click()
+            request_close(page); alert = page.get_by_role('alertdialog'); alert.wait_for(state='visible', timeout=60000); alert.get_by_role('button', name='Yes', exact=True).click()
             poll("()=>entryModule.applicationSession.snapshot().phase==='closed'", timeout=600); assert not errors, errors
         def open_case_popup():
             slot = native(page, """R=>{const{world,heap,windows}=R.owners,a=world.global66ab54,s=a.execution,i=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(i===undefined)throw Error('No empty Case slot');const b=heap.bytes(a,0x3c74+i*16,16),d=new DataView(b.buffer,b.byteOffset,16),c=windows.clientElement(world.getShlGlobals().field540),r=c.getBoundingClientRect();return{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/c.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/c.clientHeight};}""")

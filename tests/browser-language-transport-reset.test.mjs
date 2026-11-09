@@ -1,3 +1,4 @@
+import {createBrowserPhotoFormatSettings} from '../web/browser-photo-format-settings.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 const read=n=>readFileSync(new URL('../web/'+n,import.meta.url),'utf8');
 import {createBrowserLanguageSettings,BROWSER_LANGUAGE_KEY} from '../web/browser-language-settings.js';
@@ -17,8 +18,8 @@ test('actual host create payload and worker create cache forward explicit select
  const start=source.indexOf(' const [{createBrowserNativeApplication},payload,petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all('),end=source.indexOf(" post({k:'progress',v:{stage:'prepare'}});",start);assert.ok(start>0&&end>start);
  source=source.slice(0,start)+" const [{createBrowserNativeApplication},payload,petStorage,playsceneStorage,photoStorage,uploadStorage]=dependencies;"+source.slice(end);
  let actual;const setting=()=>({subscribe(){},update(){}}),deps=[{createBrowserNativeApplication:async o=>{actual=o;return{gameSpeed:{subscribe(){}}};}},{},{},{},{},{}];
- const names=['connectBrowserWorkerPage','createBrowserLanguageSettings','createBrowserFrameRateSetting','createBrowserRateOverlaySetting','createBrowserVoiceFeedbackSetting','createBrowserWeatherFastSetting','createBrowserPigsBunniesSetting','createBrowserNeglectOfflineSetting','createBrowserNeglectPutAwaySetting','createBrowserPetAutosaveSettings','dependencies','post','self','setInterval'];
- const create=new Function(...names,'let bridge,application,frameRate,snapshotTimer;const publishSnapshot=()=>{};'+source+';return create;')(()=>({container:{},optionStorage:{getItem(){assert.fail('remote preference read');}},viewport(){},presenter(){}}),createBrowserLanguageSettings,...Array(8).fill(setting),deps,m=>{if(m.k==='language')receive(m);},{},()=>0);
+ const names=['connectBrowserWorkerPage','createBrowserPhotoFormatSettings','createBrowserLanguageSettings','createBrowserFrameRateSetting','createBrowserRateOverlaySetting','createBrowserVoiceFeedbackSetting','createBrowserWeatherFastSetting','createBrowserPigsBunniesSetting','createBrowserNeglectOfflineSetting','createBrowserNeglectPutAwaySetting','createBrowserPetAutosaveSettings','dependencies','post','self','setInterval'];
+ const create=new Function(...names,'let bridge,application,frameRate,snapshotTimer;const publishSnapshot=()=>{};const reportRuntimeFailure=e=>{throw e;};'+source+';return create;')(()=>({container:{},optionStorage:{getItem(){assert.fail('remote preference read');}},viewport(){},presenter(){}}),createBrowserPhotoFormatSettings,createBrowserLanguageSettings,...Array(8).fill(setting),deps,m=>{if(m.k==='language')receive(m);},{},()=>0);
  await create(payload);assert.equal(actual.language.locale,'en');for(let i=0;i<100;i++)assert.equal(actual.language.locale,'en');assert.equal(writes,0);
  actual.language.set('en');assert.equal(writes,1);assert.equal(stored,'en');assert.equal(pageLanguage.locale,'en');assert.throws(()=>actual.language.set('fr'),/Unsupported/);assert.equal(writes,1);
 });

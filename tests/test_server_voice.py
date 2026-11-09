@@ -84,7 +84,7 @@ class VoiceServerTests(unittest.TestCase):
         engine, model = self.voice / 'engine', self.voice / 'model' / 'base-en'
         engine.mkdir(parents=True)
         model.mkdir(parents=True)
-        for name in (*voice_engine.ENGINE_FILES, 'LICENSE'):
+        for name in (*voice_engine.ENGINE_FILES, *voice_engine.MOONSHINE_LICENSE_FILES):
             (engine / name).write_bytes(b'// ' + name.encode())
         for name in voice_engine.MODEL_FILES:
             (model / name).write_bytes(b'model')
@@ -194,10 +194,25 @@ class FetchScriptTests(unittest.TestCase):
             voice_engine.fetch_voice_engine(root, download=files.__getitem__, log=lambda *_: None)
             self.assertTrue(voice_engine.voice_engine_available(root))
             self.assertEqual((root / 'engine' / 'transcriber.js').read_bytes(), b'// transcriber.js')
+            self.assertEqual((root / 'engine' / 'THIRD_PARTY_NOTICES.txt').read_bytes(), voice_engine.MOONSHINE_NOTICES.read_bytes())
+            (root / 'engine' / 'THIRD_PARTY_NOTICES.txt').unlink()
+            self.assertFalse(voice_engine.voice_engine_available(root))
+            self.assertIsNone(voice_engine.voice_engine_file(root, '/voice/engine/transcriber.js'))
             tampered = dict(files, **{voice_engine.PACKAGE['url']: self.package(b'!')})
             with self.assertRaisesRegex(ValueError, 'does not match the pinned'):
                 voice_engine.fetch_voice_engine(Path(directory) / 'other', download=tampered.__getitem__, log=lambda *_: None)
             self.assertFalse((Path(directory) / 'other').exists())
+
+    def test_tracked_notices_hash_and_tampering_fail_before_fetch_or_output(self):
+        self.assertEqual(hashlib.sha256(voice_engine.MOONSHINE_NOTICES.read_bytes()).hexdigest(), voice_engine.MOONSHINE_NOTICES_SHA256)
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'tampered.txt'
+            source.write_bytes(b'not the retained notices')
+            target = Path(directory) / 'output'
+            with patch.object(voice_engine, 'MOONSHINE_NOTICES', source):
+                with self.assertRaisesRegex(ValueError, 'Moonshine third-party notices.*does not match the pinned'):
+                    voice_engine.fetch_voice_engine(target, download=lambda _: self.fail('No network before notice validation'))
+            self.assertFalse(target.exists())
 
     def test_vosk_downloads_are_verified_and_only_the_engine_module_is_kept(self):
         worker = ('/* rollup-plugin-web-worker-loader */\nvar worker_code = (function (exports) {\n    var voskWasm = {exports: {}};\n'

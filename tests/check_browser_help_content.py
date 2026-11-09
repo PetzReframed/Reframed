@@ -25,7 +25,7 @@ import threading
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
-from tests.check_browser_native_options import start
+from tests.check_browser_native_salon_towel import activated_start as start
 from tests.check_browser_native_help_menu import help_viewer, converted_help, about_area, exe_strings, menu_rows, original_help_menu, port_topic, about_box, open_link, MODAL
 from tests.native_application_context import native, application_worker
 
@@ -62,9 +62,9 @@ def run(browser, origin, runtime, pages):
     config = json.loads((ROOT / 'web/content/help-menu.json').read_text())
     next(i for i in config['items'] if i.get('key') == 'help')['label'] = 'Browser guide...'
     config['items'].extend([
-        {'key': 'locked_guide', 'label': 'Renamed locked guide', 'command': 61310, 'url': 'https://example.com/locked'},
-        {'key': 'command_locked', 'label': 'Renamed command guide', 'command': 61311, 'url': 'https://example.com/command'},
-        {'key': 'hidden_guide', 'label': 'Renamed hidden guide', 'command': 61312, 'url': 'https://example.com/hidden'},
+        {'key': 'locked_guide', 'label': 'Renamed locked guide', 'command': 61320, 'url': 'https://example.com/locked'},
+        {'key': 'command_locked', 'label': 'Renamed command guide', 'command': 61321, 'url': 'https://example.com/command'},
+        {'key': 'hidden_guide', 'label': 'Renamed hidden guide', 'command': 61322, 'url': 'https://example.com/hidden'},
     ])
     context.route('**/content/help-menu.json', lambda r: r.fulfill(json=config))
     context.route(re.compile(r'^https://(github\.com|example\.com)/'), lambda r: r.fulfill(body='ok', content_type='text/plain'))  # link tabs, offline
@@ -81,10 +81,10 @@ def run(browser, origin, runtime, pages):
         hidden = {'How To Order...', 'Startup Screens...'}
         shown = ['Browser guide...' if row == 'Help...' else row for row in original_help_menu() if row not in hidden]
         shown = [row for i, row in enumerate(shown) if row != '-' or shown[i - 1] != '-']  # a hidden run leaves one separator
-        assert out['menu'] == shown + ['Renamed locked guide', 'Renamed command guide'], out
+        assert out['menu'] == shown + ['Licence...', 'Renamed locked guide', 'Renamed command guide'], out
         bar.get_by_role('menuitem', name='Help', exact=True).click()
-        assert bar.locator('[data-ui-command="61310"]').is_disabled() and bar.locator('[data-ui-command="61311"]').is_disabled(), out
-        assert bar.locator('[data-ui-command="61312"]').count() == 0 and bar.locator('[data-ui-command="20021"]').count() == 0, out
+        assert bar.locator('[data-ui-command="61320"]').is_disabled() and bar.locator('[data-ui-command="61321"]').is_disabled(), out
+        assert bar.locator('[data-ui-command="61322"]').count() == 0 and bar.locator('[data-ui-command="20021"]').count() == 0, out
         page.keyboard.press('Escape')
 
         # Help...: the shipped help.md, then the edited file on the next opening.
@@ -153,7 +153,7 @@ def main():
     for name in ('help.md', 'about.md'): shutil.copy(ROOT / 'web/content' / name, pages / name)
     base = handler_for(load_project_assets(), runtime_config={
         'hidden': ['menu.help.hidden_guide', *HIDDEN],
-        'disabled': ['menu.help.locked_guide', 'command.61311'], 'skipPregame': True})
+        'disabled': ['menu.help.locked_guide', 'command.61321'], 'skipPregame': True})
 
     class Handler(base):
         def log_message(self, *args): pass

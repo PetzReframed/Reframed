@@ -28,6 +28,8 @@ NAMES=['Blue Picture Frame','Brown Picture Frame','Green Picture Frame','Red Pic
 
 PHOTO=r"""async(R,C,G,name)=>{const{world:w,heap:h,manager:m}=R.owners,a=m.actors.slice(0,m.actorCount).find(a=>a&&a.execution.field0?.module?.container==='Toyz/'+name+'.toy'&&h.token(a.execution.field3b64)===h.token(w.global66a820));if(!a)throw Error('Frame absent');const s=a.execution,b=s.field3d7c,d=b.field11c,pixels=d.fieldc?new Uint8Array(d.fieldc):new Uint8Array();return{file:String.fromCharCode(...h.bytes(a,0x3c78,260)).split('\0')[0],type:b.fieldc,width:d.field4,height:d.field0,depth:d.field8,pixels:pixels.length?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pixels)),x=>x.toString(16).padStart(2,'0')).join(''):null,modal:w.getShlGlobals().field550};}"""
 
+from tests.native_manual_close import request_close
+
 def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'scope':'empty-roster real Case, wall/floor input and abrupt refresh; no native state or RNG writes'}
  try:
@@ -131,7 +133,7 @@ def run(browser,origin,runtime):
   for i,name in enumerate(NAMES):
    row=toy(name);old=before[name];assert row['id']==old['id']and row['module']==old['module'];assert row['rect']==old['rect'],{'restored':row,'before':old};assert not row['held'];assert row['physical']==old['physical']and row['depth']==old['depth'],{'restored':row,'before':old};assert row['file']==old['file'];result['restored'][name]=row
    pickup(name);floor(name,i)if i%2==0 else mount(name,i)
-  page.get_by_role('button',name='Close game',exact=True).click();until=time.monotonic()+180
+  request_close(page);until=time.monotonic()+180
   while page.evaluate('entryModule.applicationSession.snapshot().phase')!='closed':
    snap=page.evaluate(SNAPSHOT)
    if snap['error']or errors:raise RuntimeError(snap['error']or errors)
