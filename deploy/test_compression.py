@@ -1,0 +1,109 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from tools.prepare_http_compression import prepare, gzip_bytes, digest
+
+from deploy import compression
+
+
+class NegotiationTests(unittest.TestCase):
+    def test_quality_and_identity(self):
+        cases = [(None, 'identity'), ('', 'identity'), ('gzip', 'gzip'),
+                 ('br, gzip, deflate', 'gzip'), ('gzip;q=0', 'identity'),
+                 ('gzip;q=0.5', 'identity'), ('gzip;q=0.5,identity;q=0.1', 'gzip'),
+                 ('identity;q=0,gzip', 'gzip'), ('*;q=0', None),
+                 ('identity;q=0', None), ('br,identity;q=0', None),
+                 ('*;q=1', 'gzip'), ('gzip;q=0,*;q=1', 'identity'),
+                 ('*;q=0,identity;q=1', 'identity'), ('GZIP;Q=1.000', 'gzip'),
+                 ('gzip;q=invalid', 'identity'), ('gzip;q=1;q=0', 'identity'),
+                 ('gzip;q=0,gzip;q=1', 'identity'), ('gzip;q=1.001,identity;q=0', None)]
+        for header, expected in cases:
+            with self.subTest(header=header):
+                self.assertEqual(compression.negotiate_encoding(header, True), expected)
+        self.assertEqual(compression.negotiate_encoding('gzip', False), 'identity')
+        self.assertIsNone(compression.negotiate_encoding('gzip,identity;q=0', False))
+
+
+class IndexTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name) / 'raw'; self.root.mkdir()
+        self.out = Path(self.temp.name) / 'encoded'
+        self.path = self.root / 'app.js'; self.raw = b'original code ' * 400
+        self.path.write_bytes(self.raw)
+        self.manifest = prepare(self.root, self.out, 'engine')
+
+    def index(self):
+        return compression.CompressionIndex(self.root, self.out, 'engine')
+
+    def rewrite(self):
+        (self.out / compression.MANIFEST).write_text(json.dumps(self.manifest))
+
+    def test_validated_prepared_representation(self):
+        index = self.index()
+        self.assertEqual(index.encoded_body(self.path, self.raw), gzip_bytes(self.raw))
+        self.assertIsNone(index.encoded_body(self.root / 'unlisted.js', self.raw))
+
+    def test_same_length_source_mutation_falls_back_identity(self):
+        index = self.index(); changed = b'x' * len(self.raw)
+        self.path.write_bytes(changed)
+        self.assertIsNone(index.encoded_body(self.path, changed))
+        with self.assertRaisesRegex(ValueError, 'checksum'): self.index()
+
+    def test_encoded_mutation_or_deletion_falls_back_identity(self):
+        index = self.index(); encoded = self.out / self.manifest['entries'][0]['gzip']
+        encoded.write_bytes(b'x' * encoded.stat().st_size)
+        self.assertIsNone(index.encoded_body(self.path, self.raw))
+        with self.assertRaisesRegex(ValueError, 'checksum'): self.index()
+        encoded.unlink()
+        self.assertIsNone(index.encoded_body(self.path, self.raw))
+
+    def test_hashes_cannot_disguise_wrong_decoded_contents(self):
+        entry = self.manifest['entries'][0]; wrong = gzip_bytes(b'z' * len(self.raw))
+        entry.update(gzip=digest(wrong) + '.gz', gzipSha256=digest(wrong), gzipSize=len(wrong))
+        (self.out / entry['gzip']).write_bytes(wrong); self.rewrite()
+        with self.assertRaisesRegex(ValueError, 'does not match'): self.index()
+
+    def test_corrupt_gzip_with_matching_encoded_hash_fails_readiness(self):
+        entry = self.manifest['entries'][0]
+        invalid = b'not a gzip representation'
+        entry.update(gzip=digest(invalid) + '.gz', gzipSha256=digest(invalid), gzipSize=len(invalid))
+        (self.out / entry['gzip']).write_bytes(invalid); self.rewrite()
+        with self.assertRaisesRegex(ValueError, 'Invalid gzip'):
+            self.index()
+
+    def test_decompression_is_bounded_by_declared_raw_size(self):
+        entry = self.manifest['entries'][0]; wrong = gzip_bytes(b'z' * (len(self.raw) * 10))
+        entry.update(gzip=digest(wrong) + '.gz', gzipSha256=digest(wrong), gzipSize=len(wrong))
+        (self.out / entry['gzip']).write_bytes(wrong); self.rewrite()
+        with self.assertRaisesRegex(ValueError, 'does not match'): self.index()
+
+    def test_paths_duplicate_entries_and_dynamic_catalog_are_rejected(self):
+        original = json.loads(json.dumps(self.manifest))
+        changes = [lambda e: e.update(path='../app.js'), lambda e: e.update(gzip='../outside.gz'),
+                   lambda e: e.update(rawSize=True), lambda e: e.update(path='browser-i18n.js')]
+        (self.root / 'browser-i18n.js').write_bytes(self.raw)
+        for change in changes:
+            self.manifest = json.loads(json.dumps(original)); change(self.manifest['entries'][0]); self.rewrite()
+            with self.assertRaises(ValueError): self.index()
+        self.manifest = original; self.manifest['entries'].append(dict(original['entries'][0])); self.rewrite()
+        with self.assertRaisesRegex(ValueError, 'Duplicate'): self.index()
+
+    def test_bundle_requires_exact_source_manifest(self):
+        source = {'format': 'petz-native-application-v1', 'strings': {}, 'entries': []}
+        def descriptor(raw):
+            value = {'sha256': digest(raw), 'file': digest(raw) + '.json', 'size': len(raw)}
+            (self.root / value['file']).write_bytes(raw); return value
+        source['strings'] = descriptor(b'"strings"' * 400)
+        source['entries'] = [{'key': 'case', **descriptor(b'"packet"' * 400)}]
+        (self.root / 'manifest.json').write_text(json.dumps(source))
+        prepare(self.root, self.out, 'bundle')
+        compression.CompressionIndex(self.root, self.out, 'bundle')
+        (self.root / 'manifest.json').write_text(json.dumps(source) + ' ')
+        with self.assertRaisesRegex(ValueError, 'different application manifest'):
+            compression.CompressionIndex(self.root, self.out, 'bundle')
+
+
+if __name__ == '__main__': unittest.main()

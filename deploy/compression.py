@@ -1,0 +1,138 @@
+"""Verified offline gzip representations and HTTP content-coding negotiation."""
+from __future__ import annotations
+
+import gzip
+import hashlib
+import io
+import json
+from pathlib import Path, PurePosixPath
+import re
+import zlib
+
+
+MANIFEST = 'http-compression.json'
+HEX = re.compile(r'[a-f0-9]{64}')
+MAX_BYTES = 256 * 1024 * 1024
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def negotiate_encoding(value, gzip_available):
+    """Return gzip/identity, or None when neither available coding is accepted."""
+    if value is None or not value.strip():
+        return 'identity'
+    qualities = {}
+    for item in value.split(','):
+        pieces = [piece.strip() for piece in item.split(';')]
+        coding = pieces[0].lower()
+        if not re.fullmatch(r"[!#$%&'*+.^_`|~0-9a-z-]+", coding):
+            continue
+        quality = 1.0
+        if len(pieces) > 1:
+            match = re.fullmatch(r'q=(0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)', pieces[1], re.I)
+            quality = float(match[1]) if len(pieces) == 2 and match else 0.0
+        qualities[coding] = min(quality, qualities.get(coding, 1.0))
+    compressed = qualities.get('gzip', qualities.get('*', 0.0)) if gzip_available else 0.0
+    identity = qualities.get('identity', 0.0 if qualities.get('*') == 0 else 1.0)
+    if compressed > 0 and compressed >= identity:
+        return 'gzip'
+    return 'identity' if identity > 0 else None
+
+
+def source_path(root, relative):
+    if (not isinstance(relative, str) or not relative or '\\' in relative
+            or PurePosixPath(relative).is_absolute() or '..' in PurePosixPath(relative).parts
+            or PurePosixPath(relative).as_posix() != relative):
+        raise ValueError('Invalid compression path')
+    path = root / relative
+    if path.is_symlink() or not path.resolve().is_relative_to(root) or not path.is_file():
+        raise ValueError(f'Compression file escapes its root or is missing: {relative}')
+    return path
+
+
+def read_bounded(path, limit):
+    if path.stat().st_size > limit:
+        raise ValueError(f'Compression input exceeds size limit: {path.name}')
+    with path.open('rb') as stream:
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError('Compression input changed beyond size limit')
+    return data
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('Duplicate compression manifest field')
+        result[key] = value
+    return result
+
+
+class CompressionIndex:
+    def __init__(self, raw_root, encoded_root, kind):
+        raw_root, encoded_root = Path(raw_root).resolve(), Path(encoded_root).resolve()
+        manifest = source_path(encoded_root, MANIFEST)
+        value = json.loads(read_bounded(manifest, 8 * 1024 * 1024), object_pairs_hook=unique_object)
+        if (not isinstance(value, dict) or value.get('format') != 'petz-http-compression-v1'
+                or kind not in ('engine', 'bundle') or value.get('kind') != kind
+                or not isinstance(value.get('entries'), list) or len(value['entries']) > 10000):
+            raise ValueError('Invalid compression manifest')
+        if kind == 'bundle':
+            source = read_bounded(source_path(raw_root, 'manifest.json'), 1024 * 1024)
+            if value.get('sourceManifestSha256') != sha256(source):
+                raise ValueError('Compression belongs to a different application manifest')
+        records = {}
+        for entry in value['entries']:
+            if not isinstance(entry, dict):
+                raise ValueError('Invalid compression descriptor')
+            for name in ('rawSha256', 'gzipSha256'):
+                if not isinstance(entry.get(name), str) or not HEX.fullmatch(entry[name]):
+                    raise ValueError('Invalid compression checksum')
+            if any(type(entry.get(name)) is not int or not 0 < entry[name] <= MAX_BYTES
+                   for name in ('rawSize', 'gzipSize')) or entry['gzipSize'] >= entry['rawSize']:
+                raise ValueError('Invalid compression size')
+            path = source_path(raw_root, entry.get('path'))
+            if kind == 'engine':
+                if path.suffix not in ('.js', '.css', '.html', '.wasm') or path.name == 'browser-i18n.js':
+                    raise ValueError('Ineligible compressed engine input')
+            elif entry['path'] not in (entry['rawSha256'] + '.json', entry['rawSha256'] + '.bin'):
+                raise ValueError('Compressed bundle input is not content-addressed')
+            if entry.get('gzip') != entry['gzipSha256'] + '.gz':
+                raise ValueError('Compressed representation is not content-addressed')
+            encoded = source_path(encoded_root, entry['gzip'])
+            key = path.resolve()
+            if key in records:
+                raise ValueError('Duplicate compressed source path')
+            raw, body = read_bounded(path, entry['rawSize']), read_bounded(encoded, entry['gzipSize'])
+            if (len(raw) != entry['rawSize'] or sha256(raw) != entry['rawSha256']
+                    or len(body) != entry['gzipSize'] or sha256(body) != entry['gzipSha256']):
+                raise ValueError('Compression file size or checksum mismatch')
+            try:
+                with gzip.GzipFile(fileobj=io.BytesIO(body)) as stream:
+                    decoded = stream.read(entry['rawSize'] + 1)
+            except (OSError, EOFError, zlib.error) as error:
+                raise ValueError('Invalid gzip representation') from error
+            if decoded != raw:
+                raise ValueError('Compressed representation does not match its raw source')
+            records[key] = (encoded, entry['rawSize'], entry['rawSha256'], entry['gzipSize'], entry['gzipSha256'])
+        self.records = records
+        self.encoded_root = encoded_root
+
+    def encoded_body(self, path, raw):
+        record = self.records.get(Path(path).resolve())
+        if record is None:
+            return None
+        encoded, raw_size, raw_hash, encoded_size, encoded_hash = record
+        # A live source edit must never serve its previous prepared representation.
+        if len(raw) != raw_size or sha256(raw) != raw_hash:
+            return None
+        if encoded.is_symlink() or encoded.resolve().parent != self.encoded_root:
+            return None
+        try:
+            body = read_bounded(encoded, encoded_size)
+        except (OSError, ValueError):
+            return None
+        return body if len(body) == encoded_size and sha256(body) == encoded_hash else None

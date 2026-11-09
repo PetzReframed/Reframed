@@ -23,16 +23,21 @@ def allowed(name):
     return ((p.parts[0] == 'web' and p.suffix in WEB_SUFFIXES)
             or (p.parts[0] == 'petz' and p.suffix == '.py')
             or name == 'wasm/native-wasm-kernels.ts'
-            or name in {'tools/build_release.py', 'tools/verify-native-wasm.cjs', 'tools/vendor-fflate.cjs',
+            or name in {'tools/build_release.py', 'tools/build_web_release.mjs', 'tools/prepare_http_compression.py',
+                        'tools/verify-native-wasm.cjs', 'tools/vendor-fflate.cjs',
                         'package.json', 'package-lock.json', 'LICENSE',
                         'README.md', 'Dockerfile', 'compose.yaml', 'compose.local-data.yaml',
-                        'deploy/server.py', 'deploy/healthcheck.py', 'deploy/smoke.py'})
+                        'deploy/server.py', 'deploy/healthcheck.py', 'deploy/compression.py',
+                        'deploy/web_releases.py', 'deploy/smoke.py'})
 
 def package(files, commit, out):
     if not re.fullmatch(r'[0-9a-f]{40}', commit):
         raise ValueError('Expected full source commit SHA')
     selected = {name: data for name, data in files.items() if allowed(name)}
     required = {'petz/server.py', 'deploy/server.py', 'deploy/healthcheck.py',
+                'deploy/compression.py', 'deploy/web_releases.py',
+                'tools/build_web_release.mjs', 'tools/prepare_http_compression.py',
+                'tools/verify-native-wasm.cjs', 'package.json', 'package-lock.json',
                 'web/native-application-page.js',
                 'web/native-wasm-kernels.wasm', 'web/native-wasm-kernels-scalar.wasm',
                 'web/content/ui-en.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE'}

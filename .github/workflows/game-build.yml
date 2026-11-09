@@ -46,9 +46,9 @@ jobs:
         env:
           PETZ_CRASH_REPORTS_ENABLED: 'false'
         run: |
-          python -m unittest tests.test_asset_free_imports tests.test_browser_i18n_materialization tests.test_build_release tests.test_game_build_artifact tests.test_runtime_config tests.test_crash_reports tests.test_crash_report_attachments deploy.test_server deploy.test_admission deploy.test_logging deploy.test_browser deploy.test_report_persistence tests.test_mod_music_storage_watchdog tests.test_browser_import_checkpoint tests.test_native_back_yard_leaf_source tests.test_native_back_yard_leaf_oracle tests.test_native_pig_rooting_natural_oracle tests.test_native_arabia_contained_candidate tests.test_native_arabia_contained_persistence tests.test_native_arabia_contained_public_setup tests.test_native_arabia_contained_case_parking tests.test_native_arabia_contained_control_source tests.test_native_arabia_contained_target_pickup tests.test_native_arabia_host_gift_observer_source tests.test_native_arabia_host_gift_oracle tests.test_native_arabia_host_gift_diagnostics tests.test_native_arabia_gift_delivery_source tests.test_native_arabia_gift_delivery_oracle tests.test_native_south_seas_gift_completion_source tests.test_native_wild_west_host_gift_candidate tests.test_native_wild_west_host_gift_status tests.test_native_circus_host_gift_candidate tests.test_native_circus_host_gift_status
+          python -m unittest tests.test_asset_free_imports tests.test_browser_i18n_materialization tests.test_build_release tests.test_game_build_artifact tests.test_runtime_config tests.test_crash_reports tests.test_crash_report_attachments deploy.test_server deploy.test_cache deploy.test_web_releases deploy.test_release_activation deploy.test_compression deploy.test_http_compression tests.test_prepare_http_compression tests.test_runtime_assets tests.test_server_runtime_assets tests.test_production_image_inputs tests.test_private_image_destination deploy.test_admission deploy.test_logging deploy.test_browser deploy.test_report_persistence tests.test_mod_music_storage_watchdog tests.test_browser_import_checkpoint tests.test_native_back_yard_leaf_source tests.test_native_back_yard_leaf_oracle tests.test_native_pig_rooting_natural_oracle tests.test_native_arabia_contained_candidate tests.test_native_arabia_contained_persistence tests.test_native_arabia_contained_public_setup tests.test_native_arabia_contained_case_parking tests.test_native_arabia_contained_control_source tests.test_native_arabia_contained_target_pickup tests.test_native_arabia_host_gift_observer_source tests.test_native_arabia_host_gift_oracle tests.test_native_arabia_host_gift_diagnostics tests.test_native_arabia_gift_delivery_source tests.test_native_arabia_gift_delivery_oracle tests.test_native_south_seas_gift_completion_source tests.test_native_wild_west_host_gift_candidate tests.test_native_wild_west_host_gift_status tests.test_native_circus_host_gift_candidate tests.test_native_circus_host_gift_status
           node tests/native-pig-rooting-natural-prepare.mjs
-          node --test tests/browser-music-box-song-transport.test.mjs tests/browser-music-box-controller.test.mjs tests/browser-i18n.test.mjs tests/browser-mod-music-storage.test.mjs tests/browser-mod-music-active.test.mjs tests/browser-mod-music-mount-plan.test.mjs tests/browser-mod-music-active-mount-plan.test.mjs tests/native-mod-music-active-mount.test.mjs tests/browser-mod-music-idb-oracle.test.mjs tests/browser-mod-manifest-schema.test.mjs tests/browser-mod-archive-policy.test.mjs tests/browser-player-backup.test.mjs tests/browser-mod-music-archive-install.test.mjs tests/native-back-yard-leaf-observer.test.mjs tests/browser-debug-paused-close.test.mjs tests/native-pig-rooting-natural-observer.test.mjs tests/native-pig-rooting-natural-source.test.mjs tests/native-arabia-contained-control.test.mjs tests/native-arabia-contained-observer.test.mjs tests/native-arabia-contained-persistence.test.mjs tests/native-arabia-contained-genie-handle.test.mjs tests/native-host-gift-attachment.test.mjs tests/native-retained-canonical-lifetime.test.mjs tests/native-frame-reference-heap.test.mjs tests/native-script-sprite-clone.test.mjs tests/native-arabia-host-goal-ownership.test.mjs tests/native-arabia-host-gift-control.test.mjs tests/native-arabia-host-gift-persistence.test.mjs tests/native-arabia-gift-delivery-observer.test.mjs tests/native-south-seas-host-goal-ownership.test.mjs tests/native-wild-west-host-gift-control.test.mjs tests/native-wild-west-host-goal-ownership.test.mjs tests/native-circus-host-gift-control.test.mjs
+          node --test tests/build-web-release.test.mjs tests/native-application-loader.test.mjs tests/browser-music-box-song-transport.test.mjs tests/browser-music-box-controller.test.mjs tests/browser-i18n.test.mjs tests/browser-mod-music-storage.test.mjs tests/browser-mod-music-active.test.mjs tests/browser-mod-music-mount-plan.test.mjs tests/browser-mod-music-active-mount-plan.test.mjs tests/native-mod-music-active-mount.test.mjs tests/browser-mod-music-idb-oracle.test.mjs tests/browser-mod-manifest-schema.test.mjs tests/browser-mod-archive-policy.test.mjs tests/browser-player-backup.test.mjs tests/browser-mod-music-archive-install.test.mjs tests/native-back-yard-leaf-observer.test.mjs tests/browser-debug-paused-close.test.mjs tests/native-pig-rooting-natural-observer.test.mjs tests/native-pig-rooting-natural-source.test.mjs tests/native-arabia-contained-control.test.mjs tests/native-arabia-contained-observer.test.mjs tests/native-arabia-contained-persistence.test.mjs tests/native-arabia-contained-genie-handle.test.mjs tests/native-host-gift-attachment.test.mjs tests/native-retained-canonical-lifetime.test.mjs tests/native-frame-reference-heap.test.mjs tests/native-script-sprite-clone.test.mjs tests/native-arabia-host-goal-ownership.test.mjs tests/native-arabia-host-gift-control.test.mjs tests/native-arabia-host-gift-persistence.test.mjs tests/native-arabia-gift-delivery-observer.test.mjs tests/native-south-seas-host-goal-ownership.test.mjs tests/native-wild-west-host-gift-control.test.mjs tests/native-wild-west-host-goal-ownership.test.mjs tests/native-circus-host-gift-control.test.mjs
       - name: Compile optional release copy
         run: |
           python -m tools.build_release
@@ -75,7 +75,7 @@ jobs:
         run: |
           docker compose config --quiet
           docker compose -f compose.yaml -f compose.local-data.yaml config --quiet
-          docker build -t petz5reframed:local .
+          docker build --target runtime -t petz5reframed:local .
           docker run --rm --network none --entrypoint python petz5reframed:local -m deploy.server --help
       # PR outputs are test results only, never a trusted downstream engine artifact.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -95,72 +95,8 @@ jobs:
       github.event_name != 'pull_request' &&
       (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
        startsWith(github.ref, 'refs/tags/v'))
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
     permissions:
       contents: read
       packages: write
-    concurrency:
-      group: publish-game-container
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-          filter: blob:none
-          sparse-checkout: |
-            web
-            petz
-            tools
-            wasm
-            deploy
-      - name: Select registry tags
-        id: image
-        env:
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
-          if [[ "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]]; then
-            channel=main
-          elif [[ "$GITHUB_REF" =~ ^refs/tags/(v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?)$ ]]; then
-            channel="${BASH_REMATCH[1]}"
-            [[ ${#channel} -le 128 ]]
-          else
-            echo 'Only the default branch or a vX.Y.Z release tag can publish.' >&2
-            exit 1
-          fi
-          printf 'name=%s\nsha_tag=sha-%s\nchannel=%s\n' "$image" "$GITHUB_SHA" "$channel" >> "$GITHUB_OUTPUT"
-      - name: Build and verify the image to publish
-        env:
-          IMAGE: ${{ steps.image.outputs.name }}
-          SHA_TAG: ${{ steps.image.outputs.sha_tag }}
-          CHANNEL: ${{ steps.image.outputs.channel }}
-        run: |
-          docker build --platform linux/amd64 \
-            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --label "org.opencontainers.image.version=$CHANNEL" \
-            -t "$IMAGE:$SHA_TAG" -t "$IMAGE:$CHANNEL" .
-          test "$(docker image inspect --format '{{.Config.User}}' "$IMAGE:$SHA_TAG")" = '10001:10001'
-          docker run --rm --network none --entrypoint python "$IMAGE:$SHA_TAG" -m deploy.server --help
-          docker run --rm --network none --entrypoint python "$IMAGE:$SHA_TAG" -c "from pathlib import Path; assert not any(Path('/app/assets').iterdir()); assert not any(Path(p).exists() for p in ['/app/.env', '/app/local', '/app/.git']); import petz.server, deploy.server"
-      - name: Log in to GitHub Container Registry
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-      - name: Publish commit and channel tags
-        env:
-          IMAGE: ${{ steps.image.outputs.name }}
-          SHA_TAG: ${{ steps.image.outputs.sha_tag }}
-          CHANNEL: ${{ steps.image.outputs.channel }}
-        run: |
-          docker push "$IMAGE:$SHA_TAG"
-          docker push "$IMAGE:$CHANNEL"
-          digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$SHA_TAG")"
-          printf '### Game container\n\n- Commit: `%s`\n- Channel: `%s`\n- Digest: `%s`\n\nPlatform: linux/amd64. Original game assets are mounted separately.\n' "$IMAGE:$SHA_TAG" "$IMAGE:$CHANNEL" "$digest" >> "$GITHUB_STEP_SUMMARY"
-      - name: Log out
-        if: always()
-        run: docker logout ghcr.io
+    uses: ./.github/workflows/game-container.yml
+    secrets: inherit

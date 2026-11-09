@@ -1,5 +1,8 @@
 import ast,unittest,tempfile,json,sys
 from pathlib import Path
+from unittest.mock import Mock
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+from deploy.check_browser import request_start
 ROOT=Path(__file__).resolve().parents[1];HERE=Path(__file__).resolve().parent
 SOURCE=(HERE/'check_browser.py').read_text();TREE=ast.parse(SOURCE)
 class PortableContracts(unittest.TestCase):
@@ -21,4 +24,44 @@ class PortableContracts(unittest.TestCase):
                 else:
                     with self.assertRaises(AssertionError):exec(code,state)
                     self.assertEqual(state['e']['status'],'failed')
+class StartActionTests(unittest.TestCase):
+    def test_success_uses_public_click_without_force_or_runtime_mutation(self):
+        page=Mock()
+        self.assertEqual(request_start(page), {'clicked':True})
+        page.get_by_role.assert_called_once_with('button',name='Start game',exact=True)
+        page.get_by_role.return_value.click.assert_called_once_with()
+        page.evaluate.assert_not_called()
+
+    def test_timeout_requires_observed_forward_phase(self):
+        for phase in ('loading','initializing','playing'):
+            with self.subTest(phase=phase):
+                page=Mock();error=PlaywrightTimeoutError('Start disappeared during activation')
+                page.get_by_role.return_value.click.side_effect=error
+                state={'phase':phase,'error':None};page.evaluate.return_value=state
+                observer=Mock();result=request_start(page,on_timeout=observer)
+                self.assertFalse(result['clicked']);self.assertEqual(result['progressedSnapshot'],state)
+                observer.assert_called_once_with(state,error)
+                page.get_by_role.return_value.click.assert_called_once_with()
+                page.evaluate.assert_called_once_with('entryModule.applicationSession.snapshot()')
+
+    def test_timeout_with_stalled_failed_missing_or_error_state_remains_failure(self):
+        for state in ({'phase':'awaiting-audio'},{'phase':'idle'},{'phase':'failed'}, {},
+                      {'phase':'playing','error':'broken'}, {'phase':'closed'}):
+            with self.subTest(state=state):
+                page=Mock();error=PlaywrightTimeoutError('blocked')
+                page.get_by_role.return_value.click.side_effect=error;page.evaluate.return_value=state
+                observer=Mock()
+                with self.assertRaises(PlaywrightTimeoutError) as raised:request_start(page,on_timeout=observer)
+                self.assertIs(raised.exception,error);observer.assert_called_once_with(state,error)
+
+    def test_other_click_errors_are_never_suppressed(self):
+        page=Mock();page.get_by_role.return_value.click.side_effect=RuntimeError('browser gone')
+        with self.assertRaisesRegex(RuntimeError,'browser gone'):request_start(page)
+        page.evaluate.assert_not_called()
+
+    def test_failed_state_probe_is_not_treated_as_start_success(self):
+        page=Mock();page.get_by_role.return_value.click.side_effect=PlaywrightTimeoutError('timeout')
+        page.evaluate.side_effect=RuntimeError('snapshot unavailable')
+        with self.assertRaisesRegex(RuntimeError,'snapshot unavailable'):request_start(page)
+
 if __name__=='__main__':unittest.main()

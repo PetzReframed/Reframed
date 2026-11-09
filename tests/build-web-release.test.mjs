@@ -1,0 +1,114 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {buildWebRelease,auditOutput} from '../tools/build_web_release.mjs';
+
+const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
+async function fixture(t){
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'petz-web-build-'));
+ t.after(async()=>{assert.ok(path.resolve(root).startsWith(path.resolve(os.tmpdir())+path.sep));await fs.rm(root,{recursive:true,force:true});});
+ const web=path.join(root,'web');await fs.mkdir(path.join(web,'vendor'),{recursive:true});
+ const files={'app.js':"import {value} from './shared.js'; export {value}; export const later=()=>import('./lazy.js');",'shared.js':'export const value=42;', 'lazy.js':'export const lazy=7;', 'browser-native-application-worker.js':"import {value} from './shared.js'; globalThis.workerValue=value;", 'browser-voice-recognizer-worker.js':'globalThis.voiceReady=true;', 'style.css':'body{color:black}', 'index.html':'<link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script>', 'vendor/fflate.js':'export const untouched=()=>42;', 'vendor/fflate.LICENSE':'fixture licence', 'native-wasm-kernels.wasm':'wasm fixture', 'native-wasm-kernels-scalar.wasm':'scalar fixture'};
+ files['browser-voice-capture-worklet.js']="registerProcessor('fixture',class {});";
+ for(const [name,body]of Object.entries(files))await fs.writeFile(path.join(web,name),body);
+ return{root,web};
+}
+
+test('complete versioned graph is deterministic across output directories and binds exact emitted bytes',async t=>{
+ const {root,web}=await fixture(t),a=path.join(root,'a'),b=path.join(root,'deeper','b');
+ const first=await buildWebRelease({webRoot:web,outRoot:a}),second=await buildWebRelease({webRoot:web,outRoot:b});
+ assert.equal(first.release,second.release);assert.equal(first.inputs,6);
+ const directory=path.join(a,'releases',first.release),bytes=await fs.readFile(path.join(directory,'manifest.json'));
+ assert.equal(hash(bytes),first.release);
+ const manifest=JSON.parse(bytes);assert.equal(manifest.entries.worker,'browser-native-application-worker.js');
+ assert.deepEqual(await fs.readFile(path.join(directory,'fflate.js')),await fs.readFile(path.join(web,'vendor','fflate.js')));
+ for(const file of manifest.files){const data=await fs.readFile(path.join(directory,file.path));assert.equal(data.length,file.size);assert.equal(hash(data),file.sha256);assert.deepEqual(data,await fs.readFile(path.join(b,'releases',second.release,file.path)));}
+ assert.match(await fs.readFile(path.join(a,'index.html'),'utf8'),new RegExp('/releases/'+first.release+'/app.js'));
+ const maps=manifest.files.filter(f=>f.path.endsWith('.map'));assert.ok(maps.length);
+ for(const file of maps){const map=JSON.parse(await fs.readFile(path.join(directory,file.path)));assert.equal(map.sourceRoot,'petz-source:///');assert.ok(map.sources.every(s=>s.startsWith('web/')&&!s.includes('..')));}
+ assert.equal((await buildWebRelease({webRoot:web,outRoot:a})).release,first.release);
+ await fs.writeFile(path.join(web,'shared.js'),'export const value=43;');
+ const changed=await buildWebRelease({webRoot:web,outRoot:a});assert.notEqual(changed.release,first.release);
+ assert.equal(await fs.readFile(path.join(directory,'manifest.json'),'utf8'),bytes.toString());
+});
+
+test('nested update factories retain behavior without added function-name property writes',async t=>{
+ const {root,web}=await fixture(t);
+ const source=`
+ function createWorldUpdate(state){
+  const read=()=>state.tick;
+  function* updateTask(){state.tick=read()+1;yield state.tick;}
+  return {update:()=>Array.from(updateTask())[0]};
+ }
+ export function run(ticks){
+  const state={tick:0},scratch=new DataView(new ArrayBuffer(32));let sum=0;
+  for(let tick=0;tick<ticks;tick++){
+   const view=(at,names)=>{const result={};names.forEach((name,i)=>Object.defineProperty(result,name,{
+    enumerable:true,get:()=>scratch.getInt32(at+i*4,true),set:value=>scratch.setInt32(at+i*4,value,true)
+   }));return result;};
+   const origin=view(0,['x','y']),cursor=view(8,['x','y']),rect=view(16,['left','top','right','bottom']);
+   origin.x=createWorldUpdate(state).update();cursor.y=origin.x*2;rect.right=cursor.y+3;
+   sum+=rect.right;
+  }
+  return {tick:state.tick,sum,bytes:Array.from(new Uint8Array(scratch.buffer))};
+ }`;
+ await fs.writeFile(path.join(web,'app.js'),source);
+ const outRoot=path.join(root,'out'),result=await buildWebRelease({webRoot:web,outRoot});
+ const directory=path.join(outRoot,'releases',result.release);
+ const compiled=await fs.readFile(path.join(directory,'app.js'),'utf8');
+ assert.doesNotMatch(compiled,/\b__name\b|\b__defProp\b/);
+ const original=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+ const bundled=await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'));
+ const observe=run=>{
+  const defineProperty=Object.defineProperty;let writes=0,nameWrites=0;
+  Object.defineProperty=(target,key,descriptor)=>{writes++;if(typeof target==='function'&&key==='name')nameWrites++;return defineProperty(target,key,descriptor);};
+  try{return {value:run(30),writes,nameWrites};}finally{Object.defineProperty=defineProperty;}
+ };
+ const expected=observe(original.run),actual=observe(bundled.run);
+ assert.equal(expected.value.tick,30);assert.equal(expected.value.sum,1020);
+ assert.equal(expected.writes,240);assert.equal(expected.nameWrites,0);
+ assert.deepEqual(actual,expected);
+ const map=JSON.parse(await fs.readFile(path.join(directory,'app.js.map')));
+ assert.ok(map.sourcesContent.includes(source));assert.equal(map.sourceRoot,'petz-source:///');
+});
+
+test('unknown dynamic module imports fail before publication',async t=>{
+ const {root,web}=await fixture(t);await fs.writeFile(path.join(web,'app.js'),"export const load=name=>import(name);");
+ await assert.rejects(buildWebRelease({webRoot:web,outRoot:path.join(root,'out')}),/Unresolved source dynamic import/);
+ await assert.rejects(fs.access(path.join(root,'out','current.json')));
+});
+
+test('output graph audit rejects raw source and traversal imports',()=>{
+ for(const specifier of ['./missing.js','/app.js','../other.js'])assert.throws(()=>auditOutput(new Map([['app.js',Buffer.from(`import '${specifier}';`)]])),/escapes release/);
+ assert.throws(()=>auditOutput(new Map([['app.js',Buffer.from('import(window.module);')]])),/dynamic import/);
+ assert.throws(()=>auditOutput(new Map([['app.js',Buffer.from("new Worker('/unversioned-worker.js');")]])),/URL escapes release/);
+ assert.throws(()=>auditOutput(new Map([['app.js',Buffer.from("new URL('./missing-worker.js',import.meta.url);")]])),/URL escapes release/);
+ assert.throws(()=>auditOutput(new Map([['app.js',Buffer.from("context.audioWorklet.addModule('/raw-worklet.js');")]])),/Unversioned worklet/);
+});
+
+test('build-only transforms resolve crash-store imports and version the optional voice worker',async t=>{
+ const {root,web}=await fixture(t);
+ await fs.writeFile(path.join(web,'app.js'),"export {open} from './browser-crash-attachments.js';export {start} from './browser-voice-capture.js';");
+ await fs.writeFile(path.join(web,'browser-crash-attachments.js'),"export async function open(module){return import(module);}");
+ const names=['pet','playscene','photo','upload'];
+ for(const name of names)await fs.writeFile(path.join(web,'browser-native-'+name+'-storage.js'),'export const storage=true;');
+ await fs.writeFile(path.join(web,'browser-voice-capture.js'),"export function start(view,context){context.audioWorklet.addModule('/browser-voice-capture-worklet.js');return new view.Worker('/browser-voice-recognizer-worker.js',{type:'module'});}");
+ const result=await buildWebRelease({webRoot:web,outRoot:path.join(root,'out')});
+ assert.deepEqual(result.transformed,['browser-crash-attachments.js','browser-voice-capture.js']);
+ assert.match(await fs.readFile(path.join(web,'browser-crash-attachments.js'),'utf8'),/import\(module\)/);
+ const app=await fs.readFile(path.join(root,'out','releases',result.release,'app.js'),'utf8');assert.match(app,/new URL\("\.\/browser-voice-recognizer-worker\.js", import\.meta\.url\)/);
+ assert.match(app,/addModule\(new URL\("\.\/browser-voice-capture-worklet\.js", import\.meta\.url\)\)/);
+});
+
+test('corrupt existing immutable output cannot be silently overwritten',async t=>{
+ const {root,web}=await fixture(t),outRoot=path.join(root,'out'),first=await buildWebRelease({webRoot:web,outRoot});
+ await fs.writeFile(path.join(outRoot,'releases',first.release,'app.js'),'corrupted');
+ await assert.rejects(buildWebRelease({webRoot:web,outRoot}),/Existing immutable asset differs/);
+});
+
+test('output inside canonical source is rejected',async t=>{
+ const {web}=await fixture(t);await assert.rejects(buildWebRelease({webRoot:web,outRoot:path.join(web,'generated')}),/outside canonical/);
+});

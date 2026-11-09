@@ -13,7 +13,9 @@ class GameBuildArtifactTests(unittest.TestCase):
         return {name: b'fixture' for name in ['petz/server.py', 'web/native-application-page.js',
                 'web/native-wasm-kernels.wasm', 'web/native-wasm-kernels-scalar.wasm',
                 'web/content/ui-en.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
-                'deploy/server.py', 'deploy/healthcheck.py', '.env.example', 'Dockerfile', 'compose.yaml', 'compose.local-data.yaml']}
+                'deploy/server.py', 'deploy/healthcheck.py', 'deploy/compression.py', 'deploy/web_releases.py',
+                'tools/build_web_release.mjs', 'tools/prepare_http_compression.py', 'tools/verify-native-wasm.cjs',
+                'package.json', 'package-lock.json', '.env.example', 'Dockerfile', 'compose.yaml', 'compose.local-data.yaml']}
 
     def test_deterministic_asset_free_archive_and_exact_contract(self):
         files = self.files()
@@ -45,7 +47,10 @@ class GameBuildArtifactTests(unittest.TestCase):
             self.assertFalse(allowed(path))
 
     def test_each_deployment_entrypoint_is_required_before_output_creation(self):
-        for name in ['deploy/server.py', 'deploy/healthcheck.py']:
+        for name in ['deploy/server.py', 'deploy/healthcheck.py', 'deploy/compression.py',
+                     'deploy/web_releases.py', 'tools/build_web_release.mjs',
+                     'tools/prepare_http_compression.py', 'tools/verify-native-wasm.cjs',
+                     'package.json', 'package-lock.json']:
             with self.subTest(missing=name), tempfile.TemporaryDirectory() as tmp:
                 files = self.files()
                 del files[name]

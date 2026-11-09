@@ -37,7 +37,7 @@ jobs:
           APPROVED_ASSETS: ${{ vars.PETZ_APPROVED_ASSETS_DIR }}
         run: |
           python3 - <<'PY'
-          import os
+          import os, tempfile
           from pathlib import Path
           value = os.environ['APPROVED_ASSETS']
           if not value or '\n' in value or '\r' in value or not Path(value).is_absolute():
@@ -47,7 +47,12 @@ jobs:
               raise SystemExit('Approved imported bundle is missing')
           with open(os.environ['GITHUB_ENV'], 'a', encoding='utf8') as output:
               output.write('PETZ_ASSETS_DIR=' + value + '\n')
+              output.write('RUNTIME_CONTEXT=' + tempfile.mkdtemp(prefix='petz-smoke-assets-', dir=os.environ['RUNNER_TEMP']) + '\n')
           PY
+      - name: Export and compress the approved runtime assets
+        run: |
+          python3 -m petz.runtime_assets --assets-dir "$PETZ_ASSETS_DIR" --out "$RUNTIME_CONTEXT/assets"
+          python3 -m tools.prepare_http_compression --kind bundle --root "$RUNTIME_CONTEXT/assets/native-application" --out "$RUNTIME_CONTEXT/http-compression"
       - name: Prepare unique synthetic-report and browser validation configuration
         run: |
           cat > "$RUNNER_TEMP/compose-runtime-ci.yaml" <<'YAML'
@@ -58,6 +63,8 @@ jobs:
               build:
                 context: ${GITHUB_WORKSPACE:?CI checkout required}
                 dockerfile: Dockerfile
+                additional_contexts:
+                  runtime_assets: ${RUNTIME_CONTEXT:?Prepared runtime context required}
               pull_policy: never
               environment:
                 PETZ_TRUSTED_PROXY_HOST: ''
@@ -120,3 +127,16 @@ jobs:
       - if: always()
         run: docker compose down --volumes
       # Never upload original bundles, player data, container exports or logs.
+      - name: Remove this run's exported runtime context
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os, shutil
+          from pathlib import Path
+          value = os.environ.get('RUNTIME_CONTEXT')
+          if value:
+              context, parent = Path(value), Path(os.environ['RUNNER_TEMP']).resolve()
+              if context.is_symlink() or context.resolve().parent != parent or not context.name.startswith('petz-smoke-assets-'):
+                  raise SystemExit('Refusing cleanup outside this run temporary directory')
+              shutil.rmtree(context)
+          PY

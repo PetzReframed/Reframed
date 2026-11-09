@@ -3,7 +3,20 @@ import argparse,hashlib,json,os,re,signal,subprocess,sys,time,traceback
 from pathlib import Path
 from urllib.parse import urlsplit
 ROOT=Path(__file__).resolve().parents[1]
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
+
+def request_start(page, on_timeout=None):
+    """Use public Start once; accept a click timeout only after proven startup progress."""
+    try:
+        page.get_by_role('button', name='Start game', exact=True).click()
+    except PlaywrightTimeoutError as error:
+        state = page.evaluate('entryModule.applicationSession.snapshot()')
+        if on_timeout is not None:
+            on_timeout(state, error)
+        if state.get('error') or state.get('phase') not in ('loading', 'initializing', 'playing'):
+            raise
+        return {'clicked': False, 'clickTimeout': str(error), 'progressedSnapshot': state}
+    return {'clicked': True}
 def request_close(page, activate=None):
     """Click (or caller-provided touch) File and Exit; never confirm or call runtime APIs."""
     action = activate if activate is not None else lambda control: control.click()
@@ -49,13 +62,16 @@ def child(a):
         e['runtimeConfig']=config.json();build=e['runtimeConfig'].get('buildId');assert build and (not a.expected_build_id or build==a.expected_build_id)
         record('production-config-read',url=origin,buildId=build)
         page.goto(origin+('/?runtime=main'if a.runtime=='main'else'/'),wait_until='domcontentloaded')
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{const entry=document.querySelector('script[type=module][src]');if(!entry)throw Error('Missing application entry');window.entryModule=await import(entry.src);}")
         until=time.monotonic()+120
+        start_handled=False
         while True:
             state=page.evaluate('entryModule.applicationSession.snapshot()')
             assert not errors and not bad and not state.get('error') and state['phase']!='failed',(errors,bad,state)
             assert time.monotonic()<until,'Game startup timed out'
-            if state['phase']=='awaiting-audio':page.get_by_role('button',name='Start game',exact=True).click()
+            if state['phase']=='awaiting-audio' and not start_handled:
+                e['startAction']=request_start(page)
+                start_handled=True
             if state['phase']=='playing' and state['application']['tick']>=20:break
             page.wait_for_timeout(100)
         worker=any(w.url.split('?',1)[0].endswith('/browser-native-application-worker.js')for w in page.workers)

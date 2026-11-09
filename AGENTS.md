@@ -70,10 +70,18 @@ For multi-step tasks, state a brief plan:
   crash reports; it does not run a simulation per player.
 - Compose contains the app only. HTTPS and reverse proxying belong to an external
   Nginx deployment; do not add a bundled proxy. Preserve the loopback port default,
-  read-only asset mount, non-root process and persistent report volume.
-- Original assets, player files and `.env` are not image or engine-artifact inputs.
-  Keep `.pet`, `.dog` and `.cat` compatibility intact.
-- `.github/workflows/game-build.yml` owns source checks and GHCR publishing.
+  non-root process and persistent data/log volumes.
+- The published production image includes only the validated `petz.runtime_assets`
+  export and its offline HTTP compression sidecars through a named build context.
+  Original installation/source trees, player files and `.env` remain excluded.
+  Keep `.pet`, `.dog` and `.cat` compatibility intact. The canonical engine
+  artifact and intermediate `runtime` image used by source CI remain asset-free.
+- `.github/workflows/game-build.yml` owns source gates and invokes the reusable
+  `game-container.yml` publisher after they pass. Publish the same repository
+  GHCR package with assets included, without a separate prepared-image channel.
+  The GitHub-hosted publisher checks out the committed assets and exports only
+  runtime inputs. Publication requires actual image HTTP/browser
+  checks and verification that the registry package is private.
   Registry writes require successful checks and a trusted default-branch or
   version-tag run; PR jobs must not publish. Keep token permissions job-scoped.
 - Declare Python test dependencies in the workflow. Its diagnostics tests use

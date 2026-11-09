@@ -2,12 +2,15 @@
   "name": "petz5reframed-browser-vendors",
   "private": true,
   "scripts": {
+    "build:web": "node tools/build_web_release.mjs",
     "vendor:fflate": "node tools/vendor-fflate.cjs",
     "verify:wasm": "node tools/verify-native-wasm.cjs",
     "build:wasm": "asc wasm/native-wasm-kernels.ts -O3 --noAssert --runtime stub --initialMemory 32 --enable simd -o web/native-wasm-kernels.wasm && asc wasm/native-wasm-kernels.ts -O3 --noAssert --runtime stub --initialMemory 32 -o web/native-wasm-kernels-scalar.wasm"
   },
   "devDependencies": {
+    "acorn": "8.19.0",
     "assemblyscript": "^0.28.20",
+    "esbuild": "0.28.2",
     "fflate": "0.8.2"
   }
 }

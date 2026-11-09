@@ -1,0 +1,196 @@
+"""Prepare verified gzip sidecars offline; never change the raw input tree.
+
+The output manifest is published last. HTTP serving must negotiate encoding and
+validate these descriptors, using the gzip hash as its strong ETag. The mutable
+application manifest and dynamically materialized browser-i18n.js stay raw.
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+
+
+MANIFEST = 'http-compression.json'
+FORMAT = 'petz-http-compression-v1'
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def file_digest(path):
+    checksum = hashlib.sha256()
+    with path.open('rb') as source:
+        while block := source.read(1024 * 1024):
+            checksum.update(block)
+    return checksum.hexdigest()
+
+
+def checked_path(root, relative):
+    path = root / relative
+    if path.is_symlink() or not path.resolve().is_relative_to(root):
+        raise ValueError(f'Input escapes its root or is a symlink: {relative}')
+    if not path.is_file():
+        raise ValueError(f'Missing input: {relative}')
+    return path
+
+
+def bundle_inventory(root):
+    path = checked_path(root, 'manifest.json')
+    raw = path.read_bytes()
+    if len(raw) > 1024 * 1024:
+        raise ValueError('Application manifest is too large')
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError('Duplicate application manifest field')
+            result[key] = value
+        return result
+    value = json.loads(raw, object_pairs_hook=unique_object)
+    if not isinstance(value, dict) or value.get('format') != 'petz-native-application-v1':
+        raise ValueError('Unsupported application manifest')
+    entries = value.get('entries')
+    if not isinstance(entries, list) or not 1 <= len(entries) <= 256:
+        raise ValueError('Invalid application entries')
+    descriptors = [(value.get('strings'), '.json')]
+    keys = set()
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get('key'), str) or not entry['key'] or entry['key'] in keys:
+            raise ValueError('Invalid or duplicate application entry key')
+        keys.add(entry['key'])
+        descriptors.append((entry, '.json'))
+    if 'bytes' in value:
+        table = value['bytes']
+        if not isinstance(table, dict):
+            raise ValueError('Invalid byte table')
+        if 'parts' in table:
+            parts = table['parts']
+            if not isinstance(parts, list) or not 1 <= len(parts) <= 256:
+                raise ValueError('Invalid byte table parts')
+            if any(not isinstance(part, dict) or type(part.get('size')) is not int or part['size'] <= 0 for part in parts):
+                raise ValueError('Invalid byte table part size')
+            if type(table.get('size')) is not int or sum(part['size'] for part in parts) != table['size']:
+                raise ValueError('Byte table size mismatch')
+            descriptors.extend((part, '.bin') for part in parts)
+        else:
+            descriptors.append((table, '.bin'))
+    scenes = value.get('scenes', [])
+    if not isinstance(scenes, list) or len(scenes) > 256:
+        raise ValueError('Invalid deferred scenes')
+    seen_scenes = set()
+    for scene in scenes:
+        if (not isinstance(scene, dict) or not isinstance(scene.get('key'), str) or scene.get('key') not in keys
+                or scene['key'] in seen_scenes):
+            raise ValueError('Invalid deferred scene entry')
+        seen_scenes.add(scene['key'])
+        descriptors.extend(((scene.get('packet'), '.json'), (scene.get('bytes'), '.bin')))
+    inventory = {}
+    for entry, extension in descriptors:
+        if (not isinstance(entry, dict) or type(entry.get('size')) is not int
+                or not 0 < entry['size'] <= 256 * 1024 * 1024
+                or not isinstance(entry.get('sha256'), str)
+                or not re.fullmatch('[a-f0-9]{64}', entry['sha256'])
+                or entry.get('file') != entry['sha256'] + extension):
+            raise ValueError('Invalid content-addressed resource descriptor')
+        expected = (entry['size'], entry['sha256'])
+        previous = inventory.setdefault(entry['file'], expected)
+        if previous != expected:
+            raise ValueError('Conflicting resource descriptors')
+    return inventory, digest(raw)
+
+
+def atomic_write(out, relative, data):
+    target = out / relative
+    if not target.resolve().is_relative_to(out):
+        raise ValueError('Compression output escapes its root')
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=target.parent, prefix='.compression-', delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write(data)
+        os.replace(temporary, target)
+    finally:
+        if temporary is not None and temporary.exists():
+            temporary.unlink()
+
+
+def gzip_bytes(raw):
+    output = io.BytesIO()
+    # GzipFile fixes the header OS byte as well as excluding source names/times.
+    with gzip.GzipFile(filename='', mode='wb', fileobj=output, compresslevel=9, mtime=0) as stream:
+        stream.write(raw)
+    return output.getvalue()
+
+
+def engine_inventory(root):
+    return {path.relative_to(root).as_posix(): None for path in sorted(root.rglob('*'))
+            if path.is_file() and path.suffix in ('.js', '.css', '.wasm', '.html')
+            and path.name != 'browser-i18n.js'}
+
+
+def prepare(root, out, kind):
+    root, out = Path(root).resolve(), Path(out).resolve()
+    if not root.is_dir() or root == out or root.is_relative_to(out) or out.is_relative_to(root):
+        raise ValueError('Raw input and compression output must be separate directory trees')
+    if kind == 'bundle':
+        inventory, manifest_hash = bundle_inventory(root)
+    elif kind == 'engine':
+        inventory = engine_inventory(root)
+        manifest_hash = None
+    else:
+        raise ValueError('Compression kind must be engine or bundle')
+    out.mkdir(parents=True, exist_ok=True)
+    entries, observed = [], {}
+    for relative, expected in sorted(inventory.items()):
+        path = checked_path(root, relative)
+        raw = path.read_bytes()
+        identity = (len(raw), digest(raw))
+        if expected is not None and identity != expected:
+            raise ValueError(f'Resource size or checksum mismatch: {relative}')
+        observed[relative] = identity
+        encoded = gzip_bytes(raw)
+        if len(encoded) >= len(raw):
+            continue
+        # Content-addressed output cannot overwrite a representation referenced by
+        # the previous manifest if a later input fails validation.
+        encoded_path = digest(encoded) + '.gz'
+        atomic_write(out, encoded_path, encoded)
+        entries.append({'path': relative, 'rawSize': len(raw), 'rawSha256': identity[1],
+                        'gzip': encoded_path, 'gzipSize': len(encoded), 'gzipSha256': digest(encoded)})
+    # Do not commit a manifest assembled across a changing asset preparation.
+    for relative, identity in observed.items():
+        path = checked_path(root, relative)
+        if (path.stat().st_size, file_digest(path)) != identity:
+            raise ValueError(f'Input changed during compression: {relative}')
+    if kind == 'engine' and engine_inventory(root) != inventory:
+        raise ValueError('Engine inventory changed during compression')
+    if kind == 'bundle' and file_digest(checked_path(root, 'manifest.json')) != manifest_hash:
+        raise ValueError('Application manifest changed during compression')
+    result = {'format': FORMAT, 'kind': kind, 'entries': entries}
+    if manifest_hash is not None:
+        result['sourceManifestSha256'] = manifest_hash
+    atomic_write(out, MANIFEST, (json.dumps(result, sort_keys=True, separators=(',', ':')) + '\n').encode())
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--kind', choices=('engine', 'bundle'), required=True)
+    parser.add_argument('--root', type=Path, required=True)
+    parser.add_argument('--out', type=Path, required=True)
+    args = parser.parse_args()
+    result = prepare(args.root, args.out, args.kind)
+    print(f"Prepared {len(result['entries'])} gzip representations in {args.out}")
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,249 @@
+"""Synthetic immutable-release validation, retention and filesystem boundaries."""
+import copy
+import gzip
+import hashlib
+from http.client import HTTPConnection
+import json
+import os
+from pathlib import Path
+import tempfile
+import threading
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from deploy.web_releases import WebReleases, load_release
+from deploy.compression import CompressionIndex
+from deploy.server import GameServer, production_handler
+from petz.crash_reports import CrashReportConfig
+from petz.server import handler_for
+from tools.prepare_http_compression import prepare
+
+
+def make_image(root, revision='first', mutate=None, raw_manifest=None):
+    entries = {'app': 'app.js', 'worker': 'worker.js', 'voiceWorker': 'voice.js',
+               'voiceWorklet': 'worklet.js', 'style': 'style.css'}
+    bodies = {name: (revision + ':' + name).encode() for name in entries.values()}
+    bodies['module.js.map'] = b'{"version":3}'
+    bodies['library.LICENSE'] = b'synthetic license'
+    rows = [{'path': name, 'size': len(body), 'sha256': hashlib.sha256(body).hexdigest()}
+            for name, body in bodies.items()]
+    manifest = {'format': 'petz-web-release-v1', 'entries': entries, 'files': rows}
+    if mutate:
+        mutate(manifest)
+    raw = raw_manifest if raw_manifest is not None else json.dumps(manifest).encode()
+    identifier = hashlib.sha256(raw).hexdigest()
+    directory = root / 'releases' / identifier
+    directory.mkdir(parents=True)
+    for name, body in bodies.items():
+        (directory / name).write_bytes(body)
+    (directory / 'manifest.json').write_bytes(raw)
+    (root / 'current.json').write_text(json.dumps({'format': 'petz-web-current-v1', 'release': identifier}))
+    (root / 'index.html').write_text(f'<link href="/releases/{identifier}/style.css"><script type="module" src="/releases/{identifier}/app.js"></script>')
+    return identifier, directory, bodies
+
+
+class WebReleaseTests(unittest.TestCase):
+    def test_valid_release_resolves_only_manifest_files_and_exact_voice_worker(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            identifier, _, bodies = make_image(root)
+            releases = WebReleases(root)
+            for name, body in bodies.items():
+                selected = releases.resolve(f'/releases/{identifier}/{name}')
+                self.assertEqual(selected[0].read(selected[1])[0], body)
+            self.assertTrue(releases.voice_worker(f'/releases/{identifier}/voice.js'))
+            self.assertFalse(releases.voice_worker(f'/releases/{identifier}/worker.js'))
+            for tail in ('missing.js', 'manifest.json', '../app.js', '%2e%2e/app.js', 'app.js?x=1'):
+                self.assertIsNone(releases.resolve(f'/releases/{identifier}/{tail}'))
+
+    def test_manifest_tampering_and_duplicate_keys_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            identifier, directory, _ = make_image(root / 'tampered')
+            (directory / 'manifest.json').write_bytes(b'{}')
+            with self.assertRaisesRegex(ValueError, 'checksum'): load_release(directory, identifier)
+            identifier, directory, _ = make_image(root / 'duplicate', raw_manifest=b'{"format":"x","format":"y"}')
+            with self.assertRaisesRegex(ValueError, 'Duplicate'): load_release(directory, identifier)
+
+    def test_invalid_descriptors_inventory_and_traversal_are_rejected(self):
+        changes = [lambda m: m['files'][0].update(path='../outside.js'),
+                   lambda m: m['files'][0].update(path='C:\\outside.js'),
+                   lambda m: m['files'][0].update(path='.hidden.js'),
+                   lambda m: m['files'][0].update(size=True),
+                   lambda m: m['files'][0].update(size=257 * 1024 * 1024),
+                   lambda m: m['files'][0].update(sha256='0'),
+                   lambda m: m['files'].append(copy.deepcopy(m['files'][0])),
+                   lambda m: m['entries'].update(app='missing.js'),
+                   lambda m: m['entries'].pop('worker')]
+        with tempfile.TemporaryDirectory() as temporary:
+            for index, change in enumerate(changes):
+                identifier, directory, _ = make_image(Path(temporary) / str(index), mutate=change)
+                with self.subTest(index=index), self.assertRaises(ValueError):
+                    load_release(directory, identifier)
+
+    def test_payload_tampering_after_startup_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, directory, bodies = make_image(root)
+            releases = WebReleases(root)
+            (directory / 'app.js').write_bytes(b'x' * len(bodies['app.js']))
+            with self.assertRaisesRegex(ValueError, 'changed'): releases.current.read('app.js')
+
+    def test_oversized_payload_rejected_before_unbounded_read(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, directory, _ = make_image(root)
+            releases = WebReleases(root)
+            target = directory / 'app.js'
+            target.write_bytes(b'oversized' * 100)
+            with patch.object(Path, 'read_bytes', side_effect=AssertionError('unbounded read')):
+                with self.assertRaisesRegex(ValueError, 'changed'): releases.current.read('app.js')
+
+    def test_unlisted_files_and_wrong_current_index_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, directory, _ = make_image(root)
+            extra = directory / 'unlisted.js'
+            extra.write_text('extra')
+            with self.assertRaisesRegex(ValueError, 'Unexpected'): WebReleases(root)
+            extra.unlink()
+            (root / 'index.html').write_text('<script src="/app.js"></script>')
+            with self.assertRaisesRegex(ValueError, 'Index'): WebReleases(root)
+
+    def test_reparse_paths_are_rejected_for_metadata_payload_and_archive(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, directory, _ = make_image(root / 'image')
+            archive = root / 'archive'
+            archive.mkdir()
+            original = Path.lstat
+            for target in (root / 'image/current.json', directory, directory / 'manifest.json', directory / 'app.js', archive):
+                def metadata(path, *args, **kwargs):
+                    stat = original(path, *args, **kwargs)
+                    if path == target:
+                        return SimpleNamespace(st_file_attributes=1024, st_mode=stat.st_mode)
+                    return stat
+                with self.subTest(path=str(target)), patch.object(Path, 'lstat', metadata):
+                    with self.assertRaisesRegex(ValueError, 'reparse'):
+                        WebReleases(root / 'image', archive)
+
+    def test_retention_preserves_prior_release_and_unrelated_reports(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive = root / 'persistent'
+            reports = archive / 'reports'
+            reports.mkdir(parents=True)
+            (reports / 'report.log').write_bytes(b'leave this report alone')
+            invalid = archive / ('f' * 64)
+            invalid.mkdir()
+            (invalid / 'foreign.txt').write_bytes(b'leave invalid directory alone')
+            ids = []
+            for number in range(3):
+                image = root / f'image-{number}'
+                identifier, _, _ = make_image(image, str(number))
+                ids.append(identifier)
+                releases = WebReleases(image, archive, keep=2)
+                if number:
+                    self.assertEqual(releases.releases[ids[number - 1]].read('app.js')[0], f'{number - 1}:app.js'.encode())
+                os.utime(archive / identifier, ns=(1_000_000_000 + number, 1_000_000_000 + number))
+            self.assertEqual(set(releases.releases), set(ids[-2:]))
+            self.assertFalse((archive / ids[0]).exists())
+            self.assertEqual((reports / 'report.log').read_bytes(), b'leave this report alone')
+            self.assertEqual((invalid / 'foreign.txt').read_bytes(), b'leave invalid directory alone')
+            self.assertFalse(any(p.name.startswith('.pending-') for p in archive.iterdir()))
+
+    def test_corrupt_existing_archive_is_not_overwritten(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            identifier, _, _ = make_image(root / 'image')
+            WebReleases(root / 'image', root / 'archive')
+            payload = root / 'archive' / identifier / 'app.js'
+            payload.write_bytes(b'corrupt')
+            with self.assertRaises(ValueError): WebReleases(root / 'image', root / 'archive')
+            self.assertEqual(payload.read_bytes(), b'corrupt')
+
+    def test_retention_bounds_and_invalid_current_identifier(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            make_image(root)
+            for keep in (0, 11, True, 1.5):
+                with self.subTest(keep=keep), self.assertRaises(ValueError): WebReleases(root, keep=keep)
+            (root / 'current.json').write_text(json.dumps({'format': 'petz-web-current-v1', 'release': '../outside'}))
+            with self.assertRaisesRegex(ValueError, 'identifier'): WebReleases(root)
+
+
+class ReleaseHTTPTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        root = Path(self.temporary.name)
+        image = root / 'image'
+        identifier, self.directory, self.bodies = make_image(image, 'compressible' * 1000)
+        self.prefix = f'/releases/{identifier}/'
+        self.releases = WebReleases(image)
+        prepare(image, root / 'gzip', 'engine')
+        compressed = CompressionIndex(image, root / 'gzip', 'engine')
+        base = handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root),
+                           audio_root=root / 'audio', texture_root=root / 'textures',
+                           font_packet_path=root / 'fonts.json', web_root=image,
+                           runtime_config={}, crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'))
+        self.server = GameServer(('127.0.0.1', 0), production_handler(base, releases=self.releases, compression=(compressed,)))
+        self.thread = threading.Thread(target=self.server.serve_forever, kwargs={'poll_interval': .01}, daemon=True)
+        self.thread.start()
+        self.addCleanup(self.close)
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(3)
+        self.assertFalse(self.thread.is_alive())
+
+    def get(self, path, headers=None):
+        connection = HTTPConnection('127.0.0.1', self.server.server_port, timeout=5)
+        try:
+            connection.request('GET', path, headers=headers or {})
+            response = connection.getresponse()
+            return response.status, dict(response.getheaders()), response.read()
+        finally:
+            connection.close()
+
+    def test_release_gzip_immutable_and_representation_304(self):
+        route = self.prefix + 'app.js'
+        status, raw_headers, raw = self.get(route)
+        self.assertEqual((status, raw), (200, self.bodies['app.js']))
+        status, headers, body = self.get(route, {'Accept-Encoding': 'gzip'})
+        self.assertEqual(status, 200)
+        self.assertEqual(gzip.decompress(body), raw)
+        self.assertEqual(headers['Cache-Control'], 'public, max-age=31536000, immutable')
+        self.assertEqual(headers['Vary'], 'Accept-Encoding')
+        self.assertNotEqual(headers['ETag'], raw_headers['ETag'])
+        status, cached, body = self.get(route, {'Accept-Encoding': 'gzip', 'If-None-Match': headers['ETag']})
+        self.assertEqual((status, body), (304, b''))
+        self.assertNotIn('Content-Length', cached)
+        for key in ('ETag', 'Vary', 'Cache-Control', 'Cross-Origin-Opener-Policy', 'Cross-Origin-Embedder-Policy', 'Content-Security-Policy'):
+            self.assertEqual(cached[key], headers[key])
+        self.assertEqual(self.get(route, {'Accept-Encoding': 'gzip', 'If-None-Match': raw_headers['ETag']})[0], 200)
+
+    def test_selected_index_and_voice_worker_csp(self):
+        status, headers, body = self.get('/', {'Accept-Encoding': 'gzip'})
+        self.assertEqual(status, 200)
+        self.assertEqual(headers['Cache-Control'], 'no-cache')
+        self.assertEqual(gzip.decompress(body), self.releases.index)
+        self.assertIn((self.prefix + 'app.js').encode(), gzip.decompress(body))
+        for name in ('app.js', 'worker.js', 'voice.js', 'worklet.js'):
+            status, headers, _ = self.get(self.prefix + name)
+            self.assertEqual(status, 200)
+            self.assertEqual("'unsafe-eval'" in headers['Content-Security-Policy'], name == 'voice.js')
+
+    def test_changed_release_fails_closed_and_unknown_routes_stay_404(self):
+        (self.directory / 'app.js').write_bytes(b'changed')
+        status, headers, _ = self.get(self.prefix + 'app.js', {'Accept-Encoding': 'gzip'})
+        self.assertEqual(status, 503)
+        self.assertEqual(headers['Cache-Control'], 'no-store')
+        self.assertNotIn('ETag', headers)
+        for path in (self.prefix + 'unknown.js', self.prefix + '../app.js', '/releases/' + '0' * 64 + '/app.js'):
+            self.assertEqual(self.get(path)[0], 404)
+
+
+if __name__ == '__main__': unittest.main()

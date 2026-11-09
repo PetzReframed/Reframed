@@ -18,11 +18,14 @@ import socket
 import threading
 from urllib.parse import urlsplit
 
+from deploy.compression import CompressionIndex, negotiate_encoding
+from deploy.web_releases import WebReleases
 from petz.import_assets import load_project_assets
+from petz.runtime_assets import load_runtime_assets
 from petz.server import PetzHTTPServer, STATIC, WEB_ROOT, handler_for
 
 # Only routes needed by the game, not the server-side research renderers.
-GAME_APIS = frozenset(('/api/health', '/api/runtime-config', '/api/native-help',
+GAME_APIS = frozenset(('/favicon.ico', '/api/health', '/api/runtime-config', '/api/native-help',
                        '/api/voice-engine', '/api/voice-vocabulary'))
 
 
@@ -155,14 +158,56 @@ def proxy_client(peer, headers, proxy_host, resolver=socket.getaddrinfo):
     return str(ipaddress.ip_address(values[0]))
 
 
-def production_handler(base, proxy_host=''):
+def production_handler(base, proxy_host='', compression=(), releases=None):
     class Handler(base):
+        def is_voice_worker_response(self):
+            return (super().is_voice_worker_response() or
+                    bool(releases and releases.voice_worker(urlsplit(self.path).path)))
+
+        def send_file(self, path, content_type):
+            route = urlsplit(self.path).path
+            eligible = (route == '/' or (route in STATIC and route.endswith(('.js', '.css', '.wasm')))
+                        or (releases is not None and releases.resolve(route) is not None)
+                        or re.fullmatch(r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', route))
+            if not eligible:
+                return super().send_file(path, content_type)
+            raw = path.read_bytes()
+            return self.send_prepared_file(path, raw, content_type)
+
+        def send_prepared_file(self, path, raw, content_type):
+            encoded = next((body for index in compression
+                            if (body := index.encoded_body(path, raw)) is not None), None)
+            accepted = ','.join(self.headers.get_all('Accept-Encoding', []))
+            encoding = negotiate_encoding(accepted, encoded is not None)
+            if encoding is None:
+                self.send_data(406, b'{"error":"No acceptable content encoding"}', 'application/json', vary='Accept-Encoding')
+                return
+            self.send_data(200, encoded if encoding == 'gzip' else raw, content_type,
+                           content_encoding='gzip' if encoding == 'gzip' else None, vary='Accept-Encoding')
+
+        def response_cache(self, status, body, content_type):
+            parsed = urlsplit(self.path)
+            release_file = releases is not None and releases.resolve(parsed.path) is not None
+            if self.command != 'GET' or status != 200 or not (allowed_get(parsed.path) or release_file):
+                return 'no-store', None
+            if not parsed.query and (release_file or re.fullmatch(
+                    r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', parsed.path)):
+                return 'public, max-age=31536000, immutable', '"' + hashlib.sha256(body).hexdigest() + '"'
+            # Stable engine URLs must revalidate across deployments. Hash the
+            # actual response, including the materialized language catalog.
+            if parsed.path == '/' or (parsed.path in STATIC and
+                    parsed.path.endswith(('.js', '.css', '.wasm'))):
+                return 'no-cache', '"' + hashlib.sha256(body).hexdigest() + '"'
+            return 'no-store', None
+
         def log_request(self, code='-', size='-'):
             # Never persist the request line, query string, headers or body.
             try:
                 path = urlsplit(getattr(self, 'path', '')).path
             except ValueError:
                 path = '<invalid>'
+            if getattr(self, 'command', '') == 'GET' and path == '/api/health' and str(code) == '200':
+                return
             logging.getLogger('petz').info('HTTP %s %s %s %s',
                 safe_log_text(getattr(self, 'command', ''), 32), safe_log_text(path, 512),
                 safe_log_text(code, 16), safe_log_text(size, 16))
@@ -172,6 +217,24 @@ def production_handler(base, proxy_host=''):
             logging.getLogger('petz').info('HTTP diagnostic')
 
         def do_GET(self):
+            path = urlsplit(self.path).path
+            if releases is not None:
+                if path == '/':
+                    self.send_prepared_file(releases.index_path, releases.index, 'text/html; charset=utf-8')
+                    return
+                selected = releases.resolve(path)
+                if selected is not None:
+                    release, name = selected
+                    try:
+                        body, content_type = release.read(name)
+                        self.send_prepared_file(release.root / name, body, content_type)
+                    except (OSError, ValueError):
+                        self.send_json(503, {'error': 'Published engine file is unavailable'})
+                    return
+            if path == '/favicon.ico':
+                # No separate browser icon is shipped; answer its automatic probe.
+                self.send_data(204, b'', 'image/x-icon')
+                return
             if not allowed_get(urlsplit(self.path).path):
                 self.send_json(404, {'error': 'Not found'})
                 return
@@ -241,6 +304,10 @@ class GameServer(PetzHTTPServer):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--assets-dir', type=Path, default=Path('/app/assets'))
+    parser.add_argument('--engine-compression-dir', type=Path, help='Verified offline engine gzip directory')
+    parser.add_argument('--asset-compression-dir', type=Path, help='Verified offline application packet gzip directory')
+    parser.add_argument('--web-release-dir', type=Path, help='Validated versioned browser build')
+    parser.add_argument('--release-cache-dir', type=Path, help='Persistent directory retaining up to three browser releases')
     parser.add_argument('--bind', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=8081)
     args = parser.parse_args()
@@ -249,15 +316,31 @@ def main():
     except (OSError, ValueError) as error:
         parser.exit(1, f'Cannot configure game logging: {error}\n')
     try:
-        store = load_project_assets(args.assets_dir)
-        verify_bundle(args.assets_dir)
+        prepared = None
+        if (args.assets_dir / 'runtime-manifest.json').is_file():
+            prepared = load_runtime_assets(args.assets_dir)
+            store = None
+        else:
+            store = load_project_assets(args.assets_dir)
+            verify_bundle(args.assets_dir)
+        if args.release_cache_dir is not None and args.web_release_dir is None:
+            raise ValueError('Release retention requires a versioned browser build')
+        releases = WebReleases(args.web_release_dir, args.release_cache_dir) if args.web_release_dir is not None else None
         for name in ('native-wasm-kernels.wasm', 'native-wasm-kernels-scalar.wasm'):
             if (WEB_ROOT / name).read_bytes()[:8] != b'\x00asm\x01\x00\x00\x00':
                 raise ValueError(f'Invalid WebAssembly kernel: {name}')
-        base = handler_for(store, args.assets_dir / 'audio', args.assets_dir / 'textures',
-                           font_packet_path=args.assets_dir / 'native-fonts.json',
-                           voice_root=args.assets_dir / 'voice')
-        server = GameServer((args.bind, args.port), production_handler(base, os.environ.get('PETZ_TRUSTED_PROXY_HOST', '')))
+        compression = []
+        if args.engine_compression_dir is not None:
+            compression.append(CompressionIndex(args.web_release_dir or WEB_ROOT, args.engine_compression_dir, 'engine'))
+        if args.asset_compression_dir is not None:
+            compression.append(CompressionIndex(args.assets_dir / 'native-application', args.asset_compression_dir, 'bundle'))
+        if prepared is not None:
+            base = handler_for(None, prepared_runtime=prepared)
+        else:
+            base = handler_for(store, args.assets_dir / 'audio', args.assets_dir / 'textures',
+                               font_packet_path=args.assets_dir / 'native-fonts.json',
+                               voice_root=args.assets_dir / 'voice')
+        server = GameServer((args.bind, args.port), production_handler(base, os.environ.get('PETZ_TRUSTED_PROXY_HOST', ''), compression=compression, releases=releases))
     except (OSError, ValueError, KeyError, TypeError) as error:
         logging.error('Cannot start game backend: %s', error)
         close_logging(log_state)

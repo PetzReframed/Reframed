@@ -1861,21 +1861,33 @@ def query_variation_seed(query: dict[str, list[str]]) -> int | None:
     return seed
 
 
-def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
+def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 texture_root: Path = TEXTURE_ROOT, pet_sample_root: Path = PET_SAMPLE_ROOT,
                 font_packet_path: Path = ASSET_ROOT / "native-fonts.json",
                 application_bundle_root: Path | None = None, runtime_config: dict | None = None,
                 voice_root: Path = VOICE_ROOT, web_root: Path = WEB_ROOT,
                 content_images: Path = WEB_ROOT / "content" / "images",
-                crash_report_config=None) -> type[BaseHTTPRequestHandler]:
+                crash_report_config=None, prepared_runtime=None) -> type[BaseHTTPRequestHandler]:
     # web_root serves the STATIC game modules: web/ (checked source, the default
     # here and in tests) or the release build of tools/build_release.py.
-    application_bundle_root = application_bundle_root or font_packet_path.parent / "native-application"
-    help_packet = font_packet_path.parent / HELP_PACKET
+    if (store is None) == (prepared_runtime is None):
+        raise ValueError('Supply either imported source assets or a prepared runtime')
+    if prepared_runtime is not None:
+        from petz.runtime_assets import RuntimeAssets
+        if not isinstance(prepared_runtime, RuntimeAssets):
+            raise TypeError('Expected validated RuntimeAssets')
+        if application_bundle_root is not None:
+            raise ValueError('Prepared runtime owns its application bundle path')
+        application_bundle_root = prepared_runtime.application_bundle_root
+        help_packet = prepared_runtime.help_packet
+        voice_root = prepared_runtime.voice_root
+    else:
+        application_bundle_root = application_bundle_root or font_packet_path.parent / "native-application"
+        help_packet = font_packet_path.parent / HELP_PACKET
     runtime_config = dict(load_runtime_config() if runtime_config is None else runtime_config)
     build_id = report_build_id(web_root)
     reports = CrashReportStore(crash_report_config or load_crash_report_config(),
-        served_roots=(web_root, ASSET_ROOT, content_images), build_id=build_id)
+        served_roots=(web_root, prepared_runtime.root if prepared_runtime is not None else ASSET_ROOT, content_images), build_id=build_id)
     runtime_config['buildId'] = build_id
     if reports.config.enabled:
         runtime_config['crashReports'] = {
@@ -1887,15 +1899,18 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
             'maxRequestBytes': reports.config.max_request_bytes}
     else:
         runtime_config.pop('crashReports', None)
-    scripts = ScriptLibrary(store)
-    sounds = SoundLibrary(store, audio_root)
-    textures = TextureLibrary(store, texture_root)
-    toolbox = ToolboxAssets(store)
-    cursors = CursorAssets(store)
+    scripts = ScriptLibrary(store) if store is not None else None
+    sounds = SoundLibrary(store, audio_root) if store is not None else None
+    textures = TextureLibrary(store, texture_root) if store is not None else None
+    toolbox = ToolboxAssets(store) if store is not None else None
+    cursors = CursorAssets(store) if store is not None else None
 
     class Handler(BaseHTTPRequestHandler):
         header_timeout = 10
         body_timeout = 5
+
+        def is_voice_worker_response(self):
+            return urlsplit(self.path).path in VOICE_WORKER_SCRIPTS
 
         def abort_request(self):
             try:
@@ -1927,11 +1942,34 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
             if getattr(self, 'path', '').partition('?')[0] != '/api/crash-reports':
                 super().log_request(code, size)
 
-        def send_data(self, status: int, body: bytes, content_type: str) -> None:
+        def response_cache(self, status: int, body: bytes, content_type: str):
+            # Development responses stay fresh; production opts in per route.
+            return "no-store", None
+
+        def send_file(self, path: Path, content_type: str) -> None:
+            self.send_data(200, path.read_bytes(), content_type)
+
+        def send_data(self, status: int, body: bytes, content_type: str, *, content_encoding=None, vary=None) -> None:
+            cache_control, etag = self.response_cache(status, body, content_type)
+            if status == 200 and self.command == "GET" and etag is not None:
+                condition = ",".join(self.headers.get_all("If-None-Match", [])).strip()
+                tag = r'(?:W/)?"[\x21\x23-\x7e\x80-\xff]*"'
+                valid_list = re.fullmatch(r"\s*" + tag + r"(?:\s*,\s*" + tag + r")*\s*", condition)
+                if condition == "*" or (valid_list and any(
+                        match.group().removeprefix("W/") == etag
+                        for match in re.finditer(tag, condition))):
+                    status = 304
             self.send_response(status)
             self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            if content_encoding is not None:
+                self.send_header("Content-Encoding", content_encoding)
+            if vary is not None:
+                self.send_header("Vary", vary)
+            if status not in (204, 304):
+                self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", cache_control)
+            if etag is not None:
+                self.send_header("ETag", etag)
             self.send_header("X-Content-Type-Options", "nosniff")
             # Cross-origin isolation enables SharedArrayBuffer for the worker Application.
             self.send_header("Cross-Origin-Opener-Policy", "same-origin")
@@ -1941,7 +1979,7 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
             # (native-wasm-kernels.js), but never eval or the Function constructor.
             # Only the optional voice engine's own worker scripts also get
             # 'unsafe-eval', which the engine's Emscripten bindings need.
-            voice_worker = urlsplit(self.path).path in VOICE_WORKER_SCRIPTS
+            voice_worker = self.is_voice_worker_response()
             self.send_header("Content-Security-Policy",
                              "default-src 'self'; img-src 'self' blob:; "
                              + ("script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; " if voice_worker else "script-src 'self' 'wasm-unsafe-eval'; ")
@@ -1949,7 +1987,8 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
             # Only this origin may ask for the microphone (voice commands, off by default).
             self.send_header("Permissions-Policy", "microphone=(self)")
             self.end_headers()
-            self.wfile.write(body)
+            if status not in (204, 304):
+                self.wfile.write(body)
 
         def send_json(self, status: int, payload: dict) -> None:
             self.send_data(status, json.dumps(payload).encode(), "application/json")
@@ -2000,6 +2039,9 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
             parsed = urlsplit(self.path)
             if parsed.path == '/api/crash-reports':
                 self.crash_report(parsed)
+                return
+            if store is None:
+                self.send_json(404, {"error": "Not found"})
                 return
             individual = parsed.path.startswith("/api/individual-preview/")
             prefix = "/api/individual-preview/" if individual else "/api/frames/"
@@ -2094,6 +2136,19 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
 
         def do_GET(self) -> None:
             parsed = urlsplit(self.path)
+            if prepared_runtime is not None:
+                # The prepared package contains gameplay data only. Even when
+                # used without the deployment wrapper, never enter research
+                # handlers that require an imported source AssetStore.
+                public_api = parsed.path in {'/api/runtime-config', '/api/health', '/api/native-help',
+                    '/api/voice-engine', '/api/voice-vocabulary'} or re.fullmatch(
+                    r'/api/native-application/(?:manifest|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin', parsed.path)
+                static = STATIC.get(parsed.path)
+                filename = str(static[0]).replace('\\', '/') if static else ''
+                if (parsed.path.startswith('/api/') and not public_api or parsed.path.startswith('/tests/')
+                        or filename.startswith('../') or filename.endswith('.html') and parsed.path != '/'):
+                    self.send_json(404, {'error': 'Not found'})
+                    return
             try:
                 if parsed.path == "/api/runtime-config":
                     self.send_json(200, runtime_config)
@@ -2125,14 +2180,15 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     self.send_data(200, body, "text/javascript; charset=utf-8")
                 elif parsed.path in STATIC:
                     filename, content_type = STATIC[parsed.path]
-                    self.send_data(200, (web_root / filename).read_bytes(), content_type)
+                    self.send_file(web_root / filename, content_type)
                 elif parsed.path == "/api/health":
                     self.send_json(200, {"status": "ok", "mode": "native-browser"})
                 elif parsed.path == "/api/voice-vocabulary":
                     # Voice commands (off by default): the player's original resources.
                     if parsed.query:
                         raise RequestError("Voice vocabulary requests do not accept query parameters")
-                    self.send_json(200, {"resources": native_voice_resources(store.resource_root)})
+                    resources = prepared_runtime.voice_vocabulary if prepared_runtime is not None else native_voice_resources(store.resource_root)
+                    self.send_json(200, {"resources": resources})
                 elif parsed.path == "/api/voice-engine":
                     self.send_json(200, voice_engines(voice_root))
                 elif parsed.path.startswith("/voice/"):
@@ -2214,7 +2270,7 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                         raise RequestError("Native application resource escaped its bundle")
                     if not path.is_file():
                         raise AssetError("Native application resources are missing; run python -m petz.native_application_bundle")
-                    self.send_data(200, path.read_bytes(), "application/octet-stream" if name.endswith(".bin") else "application/json")
+                    self.send_file(path, "application/octet-stream" if name.endswith(".bin") else "application/json")
                 elif parsed.path == "/api/native-help":
                     # Help > Help...: the help viewer's packet, converted from the imported Petz5.hlp/Petz5.cnt.
                     if parsed.query:

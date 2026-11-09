@@ -18,12 +18,6 @@ services:
       PETZ_LOG_DIR: /var/log/petz
       PETZ_TRUSTED_PROXY_HOST: ${PETZ_TRUSTED_PROXY_HOST:-}
     volumes:
-      - type: bind
-        source: ${PETZ_ASSETS_DIR:-./assets}
-        target: /app/assets
-        read_only: true
-        bind:
-          create_host_path: false
       - reports:/data
       - logs:/var/log/petz
     tmpfs:

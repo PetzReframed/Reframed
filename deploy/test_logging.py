@@ -18,6 +18,24 @@ from petz.crash_reports import CrashReportConfig
 
 
 class LoggingTests(unittest.TestCase):
+    def test_only_successful_health_probes_are_silent(self):
+        stream = io.StringIO()
+        state = configure_logging({}, stream)
+        handler = production_handler(object)
+        try:
+            for code in (200, '200'):
+                handler.log_request(SimpleNamespace(command='GET', path='/api/health?probe=1'), code)
+            self.assertEqual(stream.getvalue(), '')
+            for code in (400, 404, 429, 500, 503):
+                handler.log_request(SimpleNamespace(command='GET', path='/api/health'), code)
+                self.assertIn(f'HTTP GET /api/health {code}', stream.getvalue())
+            handler.log_request(SimpleNamespace(command='GET', path='/app.js'), 200)
+            handler.log_request(SimpleNamespace(command='POST', path='/api/health'), 404)
+            self.assertIn('HTTP GET /app.js 200', stream.getvalue())
+            self.assertIn('HTTP POST /api/health 404', stream.getvalue())
+        finally:
+            close_logging(state)
+
     def test_disabled_and_console(self):
         stream = io.StringIO()
         state = configure_logging({}, stream)
@@ -95,7 +113,8 @@ class LoggingTests(unittest.TestCase):
     def test_http_privacy_and_bounded_exception(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            state = configure_logging({'PETZ_LOG_DIR': str(root/'logs')}, io.StringIO())
+            stream = io.StringIO()
+            state = configure_logging({'PETZ_LOG_DIR': str(root/'logs')}, stream)
             store = SimpleNamespace(breeds={}, scenes={}, resource_root=root)
             base = handler_for(store, root/'audio', root/'textures', font_packet_path=root/'fonts.json',
                 runtime_config={'hidden': [], 'disabled': []}, voice_root=root/'voice',
@@ -104,7 +123,9 @@ class LoggingTests(unittest.TestCase):
             thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
             try:
                 url = f'http://127.0.0.1:{server.server_port}'
-                with urlopen(Request(url+'/api/health?query-secret', headers={'X-Secret': 'header-secret'}), timeout=5) as response:
+                with urlopen(Request(url+'/api/runtime-config?query-secret', headers={'X-Secret': 'header-secret'}), timeout=5) as response:
+                    self.assertEqual(response.status, 200); response.read()
+                with urlopen(url+'/api/health', timeout=5) as response:
                     self.assertEqual(response.status, 200); response.read()
                 try:
                     urlopen(Request(url+'/api/crash-reports', data=b'body-secret', headers={'Content-Type':'application/json'}), timeout=5)
@@ -123,7 +144,9 @@ class LoggingTests(unittest.TestCase):
             text = (root/'logs/server.log').read_text()
             for secret in ['query-secret', 'header-secret', 'body-secret', 'secret-malformed', '\x1b']:
                 self.assertNotIn(secret, text)
-            self.assertIn('HTTP GET /api/health 200', text)
+            self.assertNotIn('HTTP GET /api/health 200', text)
+            self.assertNotIn('HTTP GET /api/health 200', stream.getvalue())
+            self.assertIn('HTTP GET /api/runtime-config 200', text)
             self.assertIn('HTTP POST /api/crash-reports 404', text)
             self.assertTrue(all(len(line.encode()) <= 4096 for line in text.splitlines()))
 

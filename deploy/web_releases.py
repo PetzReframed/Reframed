@@ -1,0 +1,208 @@
+"""Validated immutable browser releases and bounded retention across image updates."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+import json
+import os
+import time
+from pathlib import Path
+import re
+import shutil
+import uuid
+
+IDENTIFIER = re.compile(r'[a-f0-9]{64}')
+FILENAME = re.compile(r'[A-Za-z0-9_.-]+')
+MAX_FILES = 512
+MAX_BYTES = 256 * 1024 * 1024
+CONTENT_TYPES = {
+    '.js': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.wasm': 'application/wasm',
+    '.map': 'application/json; charset=utf-8',
+    '.LICENSE': 'text/plain; charset=utf-8',
+}
+
+
+def _plain(path: Path, root: Path):
+    if path.is_symlink() or getattr(path.lstat(), 'st_file_attributes', 0) & 1024:
+        raise ValueError('Release paths must not be links or reparse points')
+    if not path.resolve().is_relative_to(root.resolve()):
+        raise ValueError('Release path escapes its directory')
+
+
+def _json(path, limit):
+    if path.stat().st_size > limit:
+        raise ValueError('Release metadata is too large')
+    with path.open('rb') as source:
+        data = source.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError('Release metadata is too large')
+    def unique(rows):
+        value = {}
+        for key, item in rows:
+            if key in value:
+                raise ValueError('Duplicate release metadata key')
+            value[key] = item
+        return value
+    return json.loads(data, object_pairs_hook=unique), data
+
+
+@dataclass(frozen=True)
+class WebRelease:
+    identifier: str
+    root: Path
+    entries: dict
+    files: dict
+    manifest_bytes: bytes
+
+    def read(self, name):
+        descriptor = self.files.get(name)
+        if descriptor is None:
+            return None
+        path = self.root / name
+        _plain(path, self.root)
+        if path.stat().st_size != descriptor['size']:
+            raise ValueError('Published release file changed')
+        with path.open('rb') as source:
+            data = source.read(descriptor['size'] + 1)
+        if len(data) != descriptor['size'] or hashlib.sha256(data).hexdigest() != descriptor['sha256']:
+            raise ValueError('Published release file changed')
+        return data, CONTENT_TYPES[Path(name).suffix]
+
+
+def load_release(directory: Path, identifier: str) -> WebRelease:
+    if not isinstance(identifier, str) or not IDENTIFIER.fullmatch(identifier):
+        raise ValueError('Invalid release identifier')
+    directory = Path(directory)
+    _plain(directory, directory.parent)
+    manifest_path = directory / 'manifest.json'
+    _plain(manifest_path, directory)
+    manifest, raw = _json(manifest_path, 1024 * 1024)
+    if hashlib.sha256(raw).hexdigest() != identifier:
+        raise ValueError('Release manifest checksum mismatch')
+    if not isinstance(manifest, dict) or manifest.get('format') != 'petz-web-release-v1':
+        raise ValueError('Invalid release manifest')
+    rows, entries = manifest.get('files'), manifest.get('entries')
+    if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_FILES or not isinstance(entries, dict):
+        raise ValueError('Invalid release inventory')
+    required = {'app': '.js', 'worker': '.js', 'voiceWorker': '.js', 'voiceWorklet': '.js', 'style': '.css'}
+    if set(entries) != set(required):
+        raise ValueError('Incomplete release entrypoints')
+    files = {}
+    total = 0
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError('Invalid release file')
+        name, size, digest = row.get('path'), row.get('size'), row.get('sha256')
+        if (not isinstance(name, str) or not FILENAME.fullmatch(name) or name.startswith('.')
+                or Path(name).suffix not in CONTENT_TYPES or name in files
+                or type(size) is not int or not 0 <= size <= MAX_BYTES
+                or not isinstance(digest, str) or not IDENTIFIER.fullmatch(digest)):
+            raise ValueError('Invalid release file descriptor')
+        total += size
+        if total > MAX_BYTES:
+            raise ValueError('Release is too large')
+        files[name] = row
+    for key, suffix in required.items():
+        if not isinstance(entries[key], str) or entries[key] not in files or Path(entries[key]).suffix != suffix:
+            raise ValueError('Missing release entrypoint file')
+    if {p.name for p in directory.iterdir()} != set(files) | {'manifest.json'}:
+        raise ValueError('Unexpected release files')
+    release = WebRelease(identifier, directory, entries, files, raw)
+    for name in files:
+        release.read(name)
+    return release
+
+
+class WebReleases:
+    def __init__(self, image_root: Path, archive_root: Path | None = None, keep: int = 3):
+        if type(keep) is not int or not 1 <= keep <= 10:
+            raise ValueError('Release retention must be between 1 and 10')
+        image_root = Path(image_root)
+        _plain(image_root, image_root.parent)
+        current_path = image_root / 'current.json'
+        _plain(current_path, image_root)
+        current, _ = _json(current_path, 4096)
+        if not isinstance(current, dict) or current.get('format') != 'petz-web-current-v1':
+            raise ValueError('Invalid current release metadata')
+        identifier = current.get('release')
+        if not isinstance(identifier, str) or not IDENTIFIER.fullmatch(identifier):
+            raise ValueError('Invalid current release identifier')
+        releases_root = image_root / 'releases'
+        _plain(releases_root, image_root)
+        self.current = load_release(releases_root / identifier, identifier)
+        index_path = image_root / 'index.html'
+        _plain(index_path, image_root)
+        self.index_path = index_path
+        with index_path.open('rb') as source:
+            self.index = source.read(1024 * 1024 + 1)
+        if len(self.index) > 1024 * 1024:
+            raise ValueError('Release index is too large')
+        for name in ('app', 'style'):
+            expected = f'/releases/{identifier}/{self.current.entries[name]}'.encode()
+            if self.index.count(expected) != 1:
+                raise ValueError('Index does not select the current release')
+        self.releases = {identifier: self.current}
+        if archive_root is not None:
+            self._archive(Path(archive_root), keep)
+
+    def _archive(self, archive_root, keep):
+        archive_root.mkdir(parents=True, exist_ok=True)
+        _plain(archive_root, archive_root.parent)
+        destination = archive_root / self.current.identifier
+        if destination.exists():
+            load_release(destination, self.current.identifier)
+        else:
+            staging = archive_root / ('.pending-' + uuid.uuid4().hex)
+            try:
+                staging.mkdir()
+                for name in [*self.current.files, 'manifest.json']:
+                    shutil.copyfile(self.current.root / name, staging / name)
+                load_release(staging, self.current.identifier)
+                try:
+                    staging.rename(destination)
+                except OSError:
+                    if not destination.is_dir():
+                        raise
+                    load_release(destination, self.current.identifier)
+            finally:
+                if staging.exists():
+                    _plain(staging, archive_root)
+                    shutil.rmtree(staging)
+        prior = []
+        for path in archive_root.iterdir():
+            if path.name == self.current.identifier or not IDENTIFIER.fullmatch(path.name):
+                continue
+            # Invalid cache directories are never served or recursively removed.
+            try:
+                release = load_release(path, path.name)
+            except (OSError, ValueError, TypeError, KeyError):
+                continue
+            prior.append((path.stat().st_mtime_ns, release))
+        # Retain recently activated releases, including rollback/restarts, rather
+        # than the releases most recently copied into this archive. Only directory
+        # metadata changes; published module and manifest bytes stay immutable.
+        current_stat = destination.stat()
+        activation = max(time.time_ns(), current_stat.st_mtime_ns + 1_000_000,
+                         max((stamp for stamp, _ in prior), default=0) + 1_000_000)
+        os.utime(destination, ns=(current_stat.st_atime_ns, activation))
+        prior.sort(key=lambda row: (row[0], row[1].identifier), reverse=True)
+        for _, release in prior[:keep - 1]:
+            self.releases[release.identifier] = release
+        for _, release in prior[keep - 1:]:
+            _plain(release.root, archive_root)
+            shutil.rmtree(release.root)
+
+    def resolve(self, path):
+        match = re.fullmatch(r'/releases/([a-f0-9]{64})/([A-Za-z0-9_.-]+)', path)
+        if not match:
+            return None
+        release = self.releases.get(match[1])
+        if release is None or match[2] not in release.files:
+            return None
+        return release, match[2]
+
+    def voice_worker(self, path):
+        selected = self.resolve(path)
+        return bool(selected and selected[1] == selected[0].entries['voiceWorker'])

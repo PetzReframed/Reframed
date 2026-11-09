@@ -1,0 +1,160 @@
+name: Game container
+on:
+  workflow_call:
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+concurrency:
+  group: approved-original-assets-runtime
+  cancel-in-progress: false
+jobs:
+  prepared:
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
+       startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    env:
+      READY_CONTAINER: petz-ready-${{ github.run_id }}-${{ github.run_attempt }}
+      READY_IMAGE: petz-ready-ci:${{ github.run_id }}-${{ github.run_attempt }}
+      APPROVED_ASSETS: ${{ github.workspace }}/assets
+      OWNER_KIND: ${{ github.event.repository.owner.type }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout: |
+            web
+            petz
+            tools
+            tests
+            wasm
+            deploy
+            assets
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Select the production package and channel
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]]; then
+            channel=main
+          elif [[ "$GITHUB_REF" =~ ^refs/tags/(v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?)$ ]]; then
+            channel="${BASH_REMATCH[1]}"
+            [[ ${#channel} -le 128 ]]
+          else
+            echo 'Only the default branch or a vX.Y.Z release tag can publish.' >&2
+            exit 1
+          fi
+          printf 'PRODUCTION_IMAGE=%s\nPRODUCTION_CHANNEL=%s\n' "$image" "$channel" >> "$GITHUB_ENV"
+      - name: Require committed assets and isolate temporary output
+        run: |
+          python - <<'PY'
+          import os, tempfile
+          from pathlib import Path
+          value = os.environ['APPROVED_ASSETS']
+          root = Path(value)
+          if not value or '\n' in value or '\r' in value or not root.is_absolute():
+              raise SystemExit('Repository assets must name an absolute directory')
+          if not (root/'source/manifest.json').is_file() or not (root/'native-application/manifest.json').is_file():
+              raise SystemExit('Committed imported bundle is missing')
+          work = tempfile.mkdtemp(prefix='petz-ready-', dir=os.environ['RUNNER_TEMP'])
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf8') as output:
+              output.write('READY_WORK='+work+'\n')
+              output.write('PLAYWRIGHT_BROWSERS_PATH='+work+'/browsers\n')
+          PY
+      - name: Source checks in a clean environment
+        run: |
+          python -m venv "$READY_WORK/venv"
+          "$READY_WORK/venv/bin/python" -m pip install 'playwright==1.63.0' 'pefile==2024.8.26'
+          npm ci --ignore-scripts
+          npm run verify:wasm
+          node --test tests/build-web-release.test.mjs
+          "$READY_WORK/venv/bin/python" -m unittest tests.test_runtime_assets tests.test_server_runtime_assets tests.test_private_image_destination deploy.test_cache deploy.test_compression deploy.test_web_releases
+      - name: Export only prepared runtime files and compress offline
+        run: |
+          "$READY_WORK/venv/bin/python" -m petz.runtime_assets --assets-dir "$APPROVED_ASSETS" --out "$READY_WORK/context/assets"
+          "$READY_WORK/venv/bin/python" -m tools.prepare_http_compression --kind bundle --root "$READY_WORK/context/assets/native-application" --out "$READY_WORK/context/http-compression"
+          python - <<'PY'
+          import hashlib, os
+          from pathlib import Path
+          descriptor = Path(os.environ['READY_WORK'])/'context/assets/runtime-manifest.json'
+          digest = hashlib.sha256(descriptor.read_bytes()).hexdigest()
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf8') as output:
+              output.write('READY_ASSET_SHA='+digest+'\n')
+          PY
+      - name: Build the production image
+        run: |
+          docker buildx build --load --platform linux/amd64 \
+            --build-context "runtime_assets=$READY_WORK/context" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.petzreframed.assets.sha256=$READY_ASSET_SHA" \
+            -t "$READY_IMAGE" .
+          test "$(docker image inspect --format '{{.Config.User}}' "$READY_IMAGE")" = '10001:10001'
+          docker run --rm --network none --entrypoint python "$READY_IMAGE" -c "from pathlib import Path; from petz.runtime_assets import load_runtime_assets; load_runtime_assets(Path('/app/assets')); assert not any(Path(p).exists() for p in ['/app/assets/source', '/app/.env', '/app/local', '/app/.git'])"
+      - name: Validate the actual image over public routes in both runtimes
+        run: |
+          "$READY_WORK/venv/bin/python" -m playwright install --with-deps chromium
+          docker run -d --name "$READY_CONTAINER" --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --pids-limit 128 --memory 2g --cpus 2 \
+            --tmpfs /tmp:size=32m,mode=1777 -p 127.0.0.1:18080:8081 \
+            --mount "type=volume,source=$READY_CONTAINER-data,target=/data" \
+            --mount "type=volume,source=$READY_CONTAINER-logs,target=/var/log/petz" \
+            -e PETZ_SKIP_PREGAME=true -e PETZ_CRASH_REPORTS_ENABLED=false \
+            -e PETZ_UI_HIDDEN= -e PETZ_UI_DISABLED= -e PETZ_LOG_DIR=/var/log/petz "$READY_IMAGE"
+          for attempt in $(seq 1 90); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' "$READY_CONTAINER")"
+            if [ "$status" = healthy ]; then break; fi
+            if [ "$status" = unhealthy ]; then exit 1; fi
+            sleep 2
+          done
+          test "$status" = healthy
+          "$READY_WORK/venv/bin/python" deploy/smoke.py --url http://127.0.0.1:18080
+          "$READY_WORK/venv/bin/python" deploy/check_browser.py --url http://127.0.0.1:18080 --runtime worker --out "$READY_WORK/browser-worker"
+          "$READY_WORK/venv/bin/python" deploy/check_browser.py --url http://127.0.0.1:18080 --runtime main --out "$READY_WORK/browser-main"
+      - name: Require a private registry destination and publish validated tags
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          "$READY_WORK/venv/bin/python" -m tools.require_private_image --image "$PRODUCTION_IMAGE" --owner "$GITHUB_REPOSITORY_OWNER" --owner-kind "$OWNER_KIND"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          tag="sha-$GITHUB_SHA-assets-${READY_ASSET_SHA:0:12}"
+          docker tag "$READY_IMAGE" "$PRODUCTION_IMAGE:$tag"
+          docker tag "$READY_IMAGE" "$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL"
+          docker push "$PRODUCTION_IMAGE:$tag"
+          docker push "$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL"
+          digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$PRODUCTION_IMAGE:$tag")"
+          printf 'Production image: `%s:%s`\nSource/assets tag: `%s:%s`\nDigest: `%s`\nAssets included; no asset mount is needed.\n' "$PRODUCTION_IMAGE" "$PRODUCTION_CHANNEL" "$PRODUCTION_IMAGE" "$tag" "$digest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove only this run's container, data and local output
+        if: always()
+        run: |
+          docker rm -f "$READY_CONTAINER" 2>/dev/null || true
+          docker volume rm "$READY_CONTAINER-data" "$READY_CONTAINER-logs" 2>/dev/null || true
+          docker image rm "$READY_IMAGE" 2>/dev/null || true
+          docker logout ghcr.io || true
+          python - <<'PY'
+          import os, shutil
+          from pathlib import Path
+          value = os.environ.get('READY_WORK')
+          if value:
+              work, parent = Path(value), Path(os.environ['RUNNER_TEMP']).resolve()
+              if work.is_symlink() or work.resolve().parent != parent or not work.name.startswith('petz-ready-'):
+                  raise SystemExit('Refusing cleanup outside this run temporary directory')
+              shutil.rmtree(work)
+          PY
+      # Prepared assets, player data, container exports and logs are never workflow artifacts.
