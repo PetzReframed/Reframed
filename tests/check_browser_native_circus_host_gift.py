@@ -16,7 +16,6 @@ from tests.native_back_yard_blinds_travel import travel_room
 from tests.check_browser_native_snow_decoration import close_observed
 from tests.check_browser_native_pig_environment import strict_close
 from tests.native_application_context import native,application_worker
-from tests.check_browser_native_photo import wait_ticks
 INPUTS=sorted(HERE/name for name in ['check_browser_native_circus_host_gift.py', 'native_circus_host_gift_source.py', 'native_circus_host_gift_gameplay.py', 'native_circus_host_gift_oracle.py', 'native_circus_host_gift_public_setup.py', 'native-circus-host-gift-control.mjs', 'native-circus-host-gift-persistence.mjs', 'native-circus-host-gift-control.test.mjs', 'test_native_circus_host_gift_candidate.py', 'test_native_circus_host_gift_status.py', 'native_arabia_host_gift_source.py', 'native_arabia_host_gift_diagnostics.py', 'native-arabia-host-gift-control.mjs', 'native-arabia-host-gift-persistence.mjs'])
 
 def cleanup_status(before,after,errors):
