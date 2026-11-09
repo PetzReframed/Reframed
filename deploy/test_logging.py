@@ -1,0 +1,109 @@
+"""Asset-free production log rotation and HTTP privacy checks."""
+import io
+import logging
+from pathlib import Path
+import socket
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+from types import SimpleNamespace
+
+from deploy.server import configure_logging, close_logging, production_handler, GameServer
+from petz.server import handler_for
+from petz.crash_reports import CrashReportConfig
+
+
+class LoggingTests(unittest.TestCase):
+    def test_disabled_and_console(self):
+        stream = io.StringIO()
+        state = configure_logging({}, stream)
+        try:
+            self.assertEqual(len(state[0]), 1)
+            logging.info('console only')
+            self.assertRegex(stream.getvalue(), r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ INFO console only')
+        finally:
+            close_logging(state)
+        self.assertNotIn(state[0][0], logging.getLogger().handlers)
+
+    def test_rotation_bounds_and_reopen(self):
+        with tempfile.TemporaryDirectory() as folder:
+            env = {'PETZ_LOG_DIR': folder, 'PETZ_LOG_MAX_BYTES': '65536', 'PETZ_LOG_BACKUP_COUNT': '2'}
+            stream = io.StringIO()
+            state = configure_logging(env, stream)
+            try:
+                for i in range(90):
+                    logging.info('%s %s', i, ('x' if i % 2 else '\u263a') * 6000)
+                logging.info('recent-marker')
+            finally:
+                close_logging(state)
+            files = sorted(Path(folder).iterdir())
+            self.assertEqual([p.name for p in files], ['server.log', 'server.log.1', 'server.log.2'])
+            self.assertTrue(all(p.stat().st_size <= 65536 for p in files))
+            self.assertIn('recent-marker', stream.getvalue())
+            self.assertTrue(all(len(line.encode()) <= 4096 for p in files for line in p.read_text().splitlines()))
+            state = configure_logging(env, io.StringIO())
+            try:
+                logging.info('reopened-marker')
+            finally:
+                close_logging(state)
+            text = (Path(folder) / 'server.log').read_text()
+            self.assertIn('recent-marker', text)
+            self.assertIn('reopened-marker', text)
+
+    def test_invalid_configuration_and_paths(self):
+        for key, values in [('PETZ_LOG_MAX_BYTES', ['0', '65535', '104857601', '-1', '1.5', 'true']),
+                            ('PETZ_LOG_BACKUP_COUNT', ['0', '21', '-1', 'abc'])]:
+            for value in values:
+                with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                    configure_logging({key: value}, io.StringIO())
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'file'; path.write_text('existing')
+            with self.assertRaises(OSError):
+                configure_logging({'PETZ_LOG_DIR': str(path)}, io.StringIO())
+            before = list(logging.getLogger().handlers)
+            with patch('deploy.server.RotatingFileHandler', side_effect=PermissionError('read only')):
+                with self.assertRaises(PermissionError):
+                    configure_logging({'PETZ_LOG_DIR': folder}, io.StringIO())
+            self.assertEqual(logging.getLogger().handlers, before)
+
+    def test_http_privacy_and_bounded_exception(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            state = configure_logging({'PETZ_LOG_DIR': str(root/'logs')}, io.StringIO())
+            store = SimpleNamespace(breeds={}, scenes={}, resource_root=root)
+            base = handler_for(store, root/'audio', root/'textures', font_packet_path=root/'fonts.json',
+                runtime_config={'hidden': [], 'disabled': []}, voice_root=root/'voice',
+                crash_report_config=CrashReportConfig(enabled=False, directory=root/'reports'))
+            server = GameServer(('127.0.0.1', 0), production_handler(base))
+            thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
+            try:
+                url = f'http://127.0.0.1:{server.server_port}'
+                with urlopen(Request(url+'/api/health?query-secret', headers={'X-Secret': 'header-secret'}), timeout=5) as response:
+                    self.assertEqual(response.status, 200); response.read()
+                try:
+                    urlopen(Request(url+'/api/crash-reports', data=b'body-secret', headers={'Content-Type':'application/json'}), timeout=5)
+                except HTTPError as error:
+                    self.assertEqual(error.code, 404); error.close()
+                with socket.create_connection(server.server_address, timeout=5) as client:
+                    client.sendall(b'BAD\x1bsecret-malformed\r\n\r\n')
+                    client.recv(8192)
+                try:
+                    raise ValueError('bad\n\x1b' + 'z' * 8000)
+                except ValueError:
+                    logging.exception('bounded exception')
+            finally:
+                server.shutdown(); server.server_close(); thread.join(5); close_logging(state)
+            self.assertFalse(thread.is_alive())
+            text = (root/'logs/server.log').read_text()
+            for secret in ['query-secret', 'header-secret', 'body-secret', 'secret-malformed', '\x1b']:
+                self.assertNotIn(secret, text)
+            self.assertIn('HTTP GET /api/health 200', text)
+            self.assertIn('HTTP POST /api/crash-reports 404', text)
+            self.assertTrue(all(len(line.encode()) <= 4096 for line in text.splitlines()))
+
+
+if __name__ == '__main__':
+    unittest.main()
