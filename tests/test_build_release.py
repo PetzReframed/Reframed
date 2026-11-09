@@ -15,7 +15,7 @@ from tools import build_release
 from tools.build_release import BuildError, build, build_current, field_names
 
 ROOT = Path(__file__).resolve().parent.parent
-NODE = Path(r"C:\Users\Dvir.FITOUSSI\AppData\Roaming\Elgato\StreamDeck\NodeJS\20.20.2\node.exe")
+NODE = shutil.which('node')
 
 
 class ReleaseBuildTest(unittest.TestCase):
@@ -48,12 +48,18 @@ class ReleaseBuildTest(unittest.TestCase):
             self.assertEqual(name, ("flag" if flag else "field") + format(relative, "x"))
         self.assertEqual(len(re.findall(r'^\{name:"(?:field|flag)[0-9a-f]+",index:\d+,target:"field[0-9a-f]+"', text, re.M)), 59 * 46)
 
-    @unittest.skipUnless(NODE.exists(), "Node required")
+    @unittest.skipUnless(NODE, "Node required")
     def test_built_module_parses(self):
         result = subprocess.run([str(NODE), "--input-type=module", "-e",
                                  f"await import({(self.out / 'native-actor-storage.js').as_uri()!r});"],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(NODE, "Node required")
+    def test_generated_storage_matches_canonical_pointer_and_width_semantics(self):
+        result = subprocess.run([NODE, str(ROOT / "tests/check-release-storage-parity.mjs"), str(self.out)],
+                                capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_staleness_follows_source(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -74,6 +80,35 @@ class ReleaseBuildTest(unittest.TestCase):
             with self.assertRaises(BuildError):
                 build(web, Path(directory) / "out")
             self.assertFalse((Path(directory) / "out").exists())
+
+    def test_pointer_slot_guard_rejects_fast_path_and_fallback_drift(self):
+        original = (build_release.WEB_ROOT / "native-actor-storage.js").read_text(encoding="utf-8")
+        self.assertEqual(original.count(build_release.READ_POINTER_SLOT), 1)
+        for old, new in [
+            ("absolute + 4 <= s.slotLimit", "absolute + 4 < s.slotLimit"),
+            ("s.slotLimit < 0", "s.slotLimit <= 0"),
+            ("return s.memory.readPointer(s.backing, absolute);", "return null;"),
+        ]:
+            with self.subTest(changed=old):
+                changed = build_release.READ_POINTER_SLOT.replace(old, new)
+                self.assertNotEqual(changed, build_release.READ_POINTER_SLOT)
+                files = {"native-actor-storage.js": original.replace(build_release.READ_POINTER_SLOT, changed)}
+                with self.assertRaisesRegex(BuildError, "readPointerSlot changed"):
+                    build_release.pass_record_accessors(files)
+                self.assertNotIn("const RELEASE_FIELD_ACCESSORS", files["native-actor-storage.js"])
+
+    def test_accessor_body_drift_fails_before_transform(self):
+        original = (build_release.WEB_ROOT / "native-actor-storage.js").read_text(encoding="utf-8")
+        for old, new in [("kinds !== null", "kinds != null"),
+                         ("pointerMember(s.pointers, absolute)", "s.pointers.has(absolute)"),
+                         ("relative + 1 > s.layout.length", "relative + 1 >= s.layout.length")]:
+            with self.subTest(changed=old):
+                changed = build_release.ACCESSOR_BODIES.replace(old, new)
+                self.assertNotEqual(changed, build_release.ACCESSOR_BODIES)
+                files = {"native-actor-storage.js": original.replace(build_release.ACCESSOR_BODIES, changed)}
+                with self.assertRaisesRegex(BuildError, "accessor bodies changed"):
+                    build_release.pass_record_accessors(files)
+                self.assertEqual(files["native-actor-storage.js"], original.replace(build_release.ACCESSOR_BODIES, changed))
 
     def test_server_serves_the_given_module_root(self):
         import threading

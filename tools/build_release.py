@@ -96,11 +96,13 @@ def accessor_table(names: list[tuple[str, int, bool]]) -> str:
             get = head + 'return s.data.getUint8(absolute);'
             put = head + 's.data.setUint8(absolute,value);'
         else:
-            get = (head + 'if(kind===BYTE)return s.data.getUint8(absolute);if(kind===WORD)return s.data.getInt16(absolute,true);'
-                   'if(s.pointers.has(absolute))return readPointerSlot(s,absolute);'
+            get_head = (STATE_LOOKUP + LIFE + f'const kinds=s.kinds,kind=kinds!==null?({relative}<s.length?kinds[{relative}]:BYTE):kindOf(s.layout,{relative},false);'
+                        + f'if({relative}+(kind&7)>s.length)fail("allocated {name} backing");const absolute=s.offset+{relative};')
+            get = (get_head + 'if(kind===BYTE)return s.data.getUint8(absolute);if(kind===WORD)return s.data.getInt16(absolute,true);'
+                   'if(pointerMember(s.pointers,absolute))return readPointerSlot(s,absolute);'
                    'return kind===UNSIGNED?s.data.getUint32(absolute,true):s.data.getInt32(absolute,true);')
             put = (head + 'if(kind===BYTE)s.data.setUint8(absolute,value);else if(kind===WORD)s.data.setInt16(absolute,value,true);'
-                   'else if(value===null||typeof value==="object"||s.pointers.has(absolute)){s.pointers.add(absolute);s.memory.writePointer(s.backing,absolute,value);}'
+                   'else if(value===null||typeof value==="object"||pointerMember(s.pointers,absolute)){s.pointers.add(absolute);s.memory.writePointer(s.backing,absolute,value);}'
                    'else s.data.setInt32(absolute,value,true);')
         rows.append(f'["{name}",{{relative:{relative},flag:{f},get(){{{get}}},set(value){{{put}}}}}]')
     return ("// Release build: one accessor literal per canonical field name (tools/build_release.py).\n"
@@ -110,9 +112,56 @@ def accessor_table(names: list[tuple[str, int, bool]]) -> str:
 # The source's pointer-slot read, which the generated getters call.
 READ_POINTER_SLOT = """function readPointerSlot(s, absolute) {
   const base = s.base;
-  if (base && s.memory.readPointer === base.readPointer && !(absolute & 3) && !(typedOffset.call(s.backing) & 3) && absolute + 4 <= typedLength.call(s.backing)) return base.resolvePointer(s.data.getUint32(absolute, true));
+  if (base && s.memory.readPointer === base.readPointer && !(absolute & 3) && absolute + 4 <= s.slotLimit) return base.resolvePointer(s.data.getUint32(absolute, true));
+  if (base && s.slotLimit < 0 && s.memory.readPointer === base.readPointer && !(absolute & 3) && !(typedOffset.call(s.backing) & 3) && absolute + 4 <= typedLength.call(s.backing)) return base.resolvePointer(s.data.getUint32(absolute, true));
   return s.memory.readPointer(s.backing, absolute);
 }
+"""
+
+
+# Exact canonical bodies inlined by accessor_table; drift must fail closed.
+ACCESSOR_BODIES = """const byteAccessor = (property, relative) => ({ configurable: true, enumerable: false,
+  get() {
+    let s; if (typeof this === "object" && this !== null) s = this[STATE];
+    if (s === undefined) return fail("native heap record receiver");
+    const life = s.life; if (life === null || life.freed) s.access();
+    if (relative + 1 > s.layout.length) fail(`allocated ${property} backing`);
+    return s.data.getUint8(s.offset + relative);
+  },
+  set(value) {
+    let s; if (typeof this === "object" && this !== null) s = this[STATE];
+    if (s === undefined) return fail("native heap record receiver");
+    const life = s.life; if (life === null || life.freed) s.access();
+    if (relative + 1 > s.layout.length) fail(`allocated ${property} backing`);
+    s.data.setUint8(s.offset + relative, value);
+  },
+});
+const fieldAccessor = (property, relative) => ({ configurable: true, enumerable: false,
+  get() {
+    let s; if (typeof this === "object" && this !== null) s = this[STATE];
+    if (s === undefined) return fail("native heap record receiver");
+    const life = s.life; if (life === null || life.freed) s.access();
+    const kinds = s.kinds, kind = kinds !== null ? (relative < s.length ? kinds[relative] : BYTE) : kindOf(s.layout, relative, false);
+    if (relative + (kind & 7) > s.length) fail(`allocated ${property} backing`);
+    const absolute = s.offset + relative;
+    if (kind === BYTE) return s.data.getUint8(absolute);
+    if (kind === WORD) return s.data.getInt16(absolute, true);
+    if (pointerMember(s.pointers, absolute)) return readPointerSlot(s, absolute);
+    return kind === UNSIGNED ? s.data.getUint32(absolute, true) : s.data.getInt32(absolute, true);
+  },
+  set(value) {
+    let s; if (typeof this === "object" && this !== null) s = this[STATE];
+    if (s === undefined) return fail("native heap record receiver");
+    const life = s.life; if (life === null || life.freed) s.access();
+    const layout = s.layout, kind = layout.kinds ? (relative < layout.length ? layout.kinds[relative] : BYTE) : kindOf(layout, relative, false);
+    if (relative + (kind & 7) > layout.length) fail(`allocated ${property} backing`);
+    const absolute = s.offset + relative;
+    if (kind === BYTE) s.data.setUint8(absolute, value);
+    else if (kind === WORD) s.data.setInt16(absolute, value, true);
+    else if (value === null || typeof value === "object" || pointerMember(s.pointers, absolute)) { s.pointers.add(absolute); s.memory.writePointer(s.backing, absolute, value); }
+    else s.data.setInt32(absolute, value, true);
+  },
+});
 """
 
 
@@ -156,6 +205,8 @@ def fudger_table() -> str:
 def pass_record_accessors(files: dict[str, str]) -> None:
     where = "native-actor-storage.js"
     text = files[where]
+    if text.count(ACCESSOR_BODIES) != 1:
+        raise BuildError(f"{where}: accessor bodies changed; update ACCESSOR_BODIES and accessor_table")
     text = replace_once(text, DEFINE_ACCESSOR, DEFINE_ACCESSOR_RELEASE, where)
     if text.count(READ_POINTER_SLOT) != 1:
         raise BuildError(f"{where}: readPointerSlot changed; update READ_POINTER_SLOT")
