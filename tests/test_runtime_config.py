@@ -87,6 +87,12 @@ class RuntimeConfigTests(unittest.TestCase):
   self.assertEqual(config['disabled'],['intro','command.2000'])
   for text in ['PETZ_UI_HIDDEN=intro.','PETZ_UI_HIDDEN=intro.order','PETZ_UI_DISABLED=intro.how_to_order.x','PETZ_UI_HIDDEN=introx']:
    with self.subTest(text=text),self.assertRaises(ValueError):self.load(text)
+ def test_intro_next_button_control(self):
+  # Port key: the Intro pages' Next button (control 10001).
+  config=self.load('PETZ_UI_HIDDEN=intro.next\nPETZ_UI_DISABLED=intro.next,intro.how_to_order')
+  self.assertEqual(config['hidden'],['intro.next']);self.assertEqual(config['disabled'],['intro.next','intro.how_to_order'])
+  for text in ['PETZ_UI_DISABLED=intro.next.x','PETZ_UI_DISABLED=intro.nextpage','PETZ_UI_HIDDEN=intro.previous']:
+   with self.subTest(text=text),self.assertRaises(ValueError):self.load(text)
  def test_case_search_control(self):
   # Port key: the name search box above the open Case inventory (browser-case-search.js); case is its container.
   config=self.load('PETZ_UI_HIDDEN=case.search\nPETZ_UI_DISABLED=case')

@@ -3,7 +3,7 @@ import {readFileSync,existsSync} from 'node:fs';import {fixturePetPath} from './
 import {zipSync,unzipSync} from '../web/vendor/fflate.js';
 import {encodeBackupArchive} from '../web/browser-file-backup.js';
 import {NATIVE_RUNTIME_AREA_SIGNATURE} from '../web/native-runtime-area-file-filter.js';
-import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,BROWSER_PLAYER_BACKUP_FORMAT,BROWSER_PLAYER_BACKUP_VERSION} from '../web/browser-player-backup.js';
+import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,createBrowserSettingsBackupStore,BROWSER_PLAYER_BACKUP_FORMAT,BROWSER_PLAYER_BACKUP_VERSION,BROWSER_SETTINGS_BACKUP_MEMBER,BROWSER_SETTINGS_BACKUP_FORMAT} from '../web/browser-player-backup.js';
 // The archive layout (Pets/<name>.pet, Pets/<folder>/<name>.pet, Playscenes/<name>.env,
 // Photos/<name>.bmp and backup.json), its whole-archive validation and the restore order, with
 // recording stores. Real IndexedDB stores (duplicates, kept names, exact bytes
@@ -129,4 +129,68 @@ test('a malformed archive is rejected whole before any store is written',{skip},
  // The same pet name may exist in different pet folders, each in its own Pets/<folder>/.
  const target=stores();await restoreBrowserPlayerBackup({...target,file:archive({...base,pets:[pet,{...pet,path:'Invalid Petz II Petz\\Pouncer.pet'},{...pet,path:'Petz Missing Breedz\\Pouncer.pet'},{...pet,path:'Returned Petz\\Pouncer.pet'}]},{...both,'Pets/Invalid Petz II Petz/Pouncer.pet':cat,'Pets/Petz Missing Breedz/Pouncer.pet':cat,'Pets/Returned Petz/Pouncer.pet':cat})});
  assert.deepEqual(target.calls[0][1].map(e=>e.key),['pouncer.pet','invalid petz ii petz/pouncer.pet','petz missing breedz/pouncer.pet','returned petz/pouncer.pet']);
+});
+
+// Game settings, room contents and Case toys: the game's own localStorage keys, as Settings/storage.json.
+function webStorage(initial={},{refuse=()=>false}={}){const map=new Map(Object.entries(initial));return{map,get length(){return map.size;},key:i=>[...map.keys()][i]??null,getItem:k=>map.has(k)?map.get(k):null,setItem(k,v){if(refuse(k,v))throw Object.assign(Error('quota'),{name:'QuotaExceededError'});map.set(String(k),String(v));},removeItem(k){map.delete(k);}};}
+const NS='petz-native.application.v1',REGISTRY=NS+':80000002:SOFTWARE\\STUDIOMYTHOS\\PETZ 5\\4.00.00',CASE_FILE=NS+'-files:lkv:c:\\petz\\resource\\keys\\case.lkv';
+const roomCheckpoint=JSON.stringify({version:1,entries:[[REGISTRY,'{"version":1,"values":[{"name":"PLAY SOUND EFFECTS","type":3,"bytes":[1]}]}'],[CASE_FILE,'[1,2,3]']]});
+const played={'unrelated.site-key':'kept',[NS+':world-checkpoint.v1']:roomCheckpoint,'petz-port.room-weather':'{"rooms":{}}',[NS+':max-pets']:'4','petz-port.frame-rate':'60',[NS+'-files:directory:c:\\petz\\resource\\keys']:'1'};
+const playedEntries=Object.entries(played).filter(([key])=>key!=='unrelated.site-key').sort(([a],[b])=>a<b?-1:1);
+const emptyList={format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:[],playscenes:[],photos:[]};
+const settingsMember=async entries=>{const bytes=new TextEncoder().encode(JSON.stringify({format:BROWSER_SETTINGS_BACKUP_FORMAT,version:1,entries}));return{bytes,row:{id:await sha(bytes),size:bytes.length,keys:entries.length}};};
+
+test('export carries every game settings key in key order; restore replaces the set in this browser after the files and leaves other keys alone',async()=>{
+ const source=webStorage(played),settings=createBrowserSettingsBackupStore(source),first=await exportBrowserPlayerBackup({...stores(),settings}),again=await exportBrowserPlayerBackup({...stores(),settings});
+ assert.equal(first.settings,5);assert.deepEqual(new Uint8Array(await first.file.arrayBuffer()),new Uint8Array(await again.file.arrayBuffer()));
+ const members=await unzip(first.file),bytes=members[BROWSER_SETTINGS_BACKUP_MEMBER];
+ assert.deepEqual(Object.keys(members),['backup.json','Settings/storage.json']);assert.deepEqual(JSON.parse(new TextDecoder().decode(bytes)),{format:'petz-browser-settings',version:1,entries:playedEntries});
+ assert.deepEqual(JSON.parse(new TextDecoder().decode(members['backup.json'])),{...emptyList,settings:{id:await sha(bytes),size:bytes.length,keys:5}});
+ assert.deepEqual(Object.fromEntries(source.map),played,'export only reads');
+ // Another browser: its own rooms, an option the backup does not have, and another site's key.
+ const other=webStorage({[NS+':world-checkpoint.v1']:'{"version":1,"entries":[]}','petz-port.language':'en','unrelated.site-key':'theirs',[NS+':80000002:LEGACY']:'{"version":1,"values":[]}'}),target=stores(),store=createBrowserSettingsBackupStore(other);let order=null;
+ const result=await restoreBrowserPlayerBackup({...target,settings:{...store,restoreEntries(entries){order=target.calls.length;return store.restoreEntries(entries);}},file:first.file});
+ assert.deepEqual(result.settings,{keys:5});assert.equal(order,3,'settings are replaced after pets, playscenes and photos');
+ assert.deepEqual(Object.fromEntries(other.map),{'unrelated.site-key':'theirs',...Object.fromEntries(playedEntries)});
+});
+
+test('settings are left alone when declined, absent from the backup, or empty in this browser',async()=>{
+ const zip=(await exportBrowserPlayerBackup({...stores(),settings:createBrowserSettingsBackupStore(webStorage(played))})).file,mine={'petz-port.frame-rate':'20',[NS+':max-pets']:'2'};
+ // The player is asked once the archive is checked and before the game is closed; only true replaces.
+ for(const answer of[false,undefined]){
+  const declined=webStorage(mine),target=stores(),steps=[],kept=await restoreBrowserPlayerBackup({...target,settings:createBrowserSettingsBackupStore(declined),confirmSettings:async()=>{steps.push('ask');return answer;},beforeRestore:async()=>{steps.push('close');assert.equal(target.calls.length,0);return true;},file:zip});
+  assert.deepEqual(steps,['ask','close']);assert.equal(Object.hasOwn(kept,'settings'),false);assert.equal(target.calls.length,3,'files are still restored');assert.deepEqual(Object.fromEntries(declined.map),mine);
+ }
+ // A backup made before the section existed: nothing to ask.
+ const older=webStorage(mine),result=await restoreBrowserPlayerBackup({...stores(),settings:createBrowserSettingsBackupStore(older),confirmSettings:()=>assert.fail('no settings to confirm'),file:archive(emptyList,{})});
+ assert.equal(Object.hasOwn(result,'settings'),false);assert.deepEqual(Object.fromEntries(older.map),mine);
+ const none=await exportBrowserPlayerBackup({...stores(),settings:createBrowserSettingsBackupStore(webStorage({'unrelated.site-key':'x'}))});
+ assert.equal(Object.hasOwn(none,'settings'),false);assert.deepEqual(Object.keys(await unzip(none.file)),['backup.json']);
+ assert.throws(()=>createBrowserSettingsBackupStore(null),/requires Storage/);
+});
+
+test('a malformed settings section is rejected whole before the game closes or anything is written',async()=>{
+ const mine={'petz-port.frame-rate':'20'};
+ const rejects=async(manifest,members,text,options={})=>{const target=stores(),local=webStorage(mine);let asked=0;await assert.rejects(restoreBrowserPlayerBackup({...target,settings:createBrowserSettingsBackupStore(local),...options,file:archive(manifest,members),confirmSettings:async()=>{asked++;return true;},beforeRestore:async()=>{asked++;return true;}}),e=>{assert.match(e.message,text);return true;});assert.equal(asked,0);assert.deepEqual(target.calls,[]);assert.deepEqual(Object.fromEntries(local.map),mine);};
+ const {bytes,row}=await settingsMember(playedEntries),member={[BROWSER_SETTINGS_BACKUP_MEMBER]:bytes};
+ await restoreBrowserPlayerBackup({...stores(),settings:createBrowserSettingsBackupStore(webStorage()),file:archive({...emptyList,settings:row},member)});
+ await rejects({...emptyList,settings:row},member,/need the settings store/,{settings:null});
+ await rejects(emptyList,member,/files do not match its backup\.json list/);
+ await rejects({...emptyList,settings:row},{},/missing or malformed entry/);
+ for(const bad of[{...row,size:row.size+1},{...row,id:'f'.repeat(64)},{...row,keys:0},{...row,extra:1},{id:row.id,size:row.size},null,[]])await rejects({...emptyList,settings:bad},member,/missing or malformed entry/);
+ await rejects({...emptyList,settings:{...row,keys:4}},member,/supported settings list/);
+ const raw=async(text,keys)=>{const b=new TextEncoder().encode(text);return[{...emptyList,settings:{id:await sha(b),size:b.length,keys}},{[BROWSER_SETTINGS_BACKUP_MEMBER]:b}];};
+ await rejects(...await raw('not json',1),/not readable/);
+ await rejects(...await raw(JSON.stringify({format:'petz-browser-settings',version:2,entries:playedEntries}),5),/supported settings list/);
+ await rejects(...await raw(JSON.stringify({format:'petz-browser-settings',version:1,entries:playedEntries,extra:1}),5),/supported settings list/);
+ for(const entries of[[['unrelated.site-key','x']],[['petz-native.pet-heads.v1','x']],[['petz-port.frame-rate',60]],[['petz-port.frame-rate','60','x']],[['petz-port.frame-rate','60'],['petz-port.frame-rate','20']],['petz-port.frame-rate']]){const m=await settingsMember(entries);await rejects({...emptyList,settings:m.row},{[BROWSER_SETTINGS_BACKUP_MEMBER]:m.bytes},/malformed, foreign or duplicate key/);}
+ for(const checkpoint of['{','{"version":2,"entries":[]}',JSON.stringify({version:1,entries:[['unrelated.site-key','x']]})]){const m=await settingsMember([[NS+':world-checkpoint.v1',checkpoint]]);await rejects({...emptyList,settings:m.row},{[BROWSER_SETTINGS_BACKUP_MEMBER]:m.bytes},/unreadable room checkpoint/);}
+ for(const name of['Settings/other.json','Settings/sub/storage.json','settings/storage.json'])await rejects({...emptyList,settings:row},{[name]:bytes},/unsafe, unexpected, or duplicate ZIP path/);
+});
+
+test('a settings write that fails puts the previous keys of this browser back',async()=>{
+ const mine={'petz-port.frame-rate':'20',[NS+':max-pets']:'2','unrelated.site-key':'kept'},local=webStorage(mine,{refuse:(key,value)=>key==='petz-port.room-weather'&&value===played['petz-port.room-weather']});
+ const zip=(await exportBrowserPlayerBackup({...stores(),settings:createBrowserSettingsBackupStore(webStorage(played))})).file;
+ await assert.rejects(restoreBrowserPlayerBackup({...stores(),settings:createBrowserSettingsBackupStore(local),file:zip}),e=>e.name==='QuotaExceededError');
+ assert.deepEqual(Object.fromEntries(local.map),mine);
 });

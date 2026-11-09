@@ -1,16 +1,19 @@
-// Optional crash evidence: canvas pixels and already committed game files only.
-// No native callback/save or arbitrary browser storage enumeration is performed.
+// Optional crash evidence: canvas pixels, already committed game files and the game's own
+// localStorage keys (settings, room contents, Case toys), as in the player backup.
+// No native callback/save is performed and no other browser storage is read.
 const MiB=1024*1024,MAX_PIXELS=2*MiB;
 const budget=(value,fallback)=>Number.isSafeInteger(value)&&value>0?value:fallback;
 function base64(bytes){let text='';for(let i=0;i<bytes.length;i+=0x8000)text+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(text);}
-async function openPersistedStores(){
+async function openPersistedStores(view){
  const stores={};
  try{
   for(const[key,module,open]of[['pets','./browser-native-pet-storage.js','openBrowserNativePetStorage'],['playscenes','./browser-native-playscene-storage.js','openBrowserNativePlaysceneStorage'],['photos','./browser-native-photo-storage.js','openBrowserNativePhotoStorage'],['uploads','./browser-native-upload-storage.js','openBrowserNativeUploadStorage']])stores[key]=await(await import(module))[open]();
+  let storage=null;try{storage=view?.localStorage??null;}catch{}
+  if(storage)stores.settings=(await import('./browser-player-backup.js')).createBrowserSettingsBackupStore(storage);
   return stores;
  }catch(error){for(const store of Object.values(stores))store.close();throw error;}
 }
-export function createBrowserCrashAttachments({document,configuration={},openStores=openPersistedStores,exportBackup=null}={}){
+export function createBrowserCrashAttachments({document,configuration={},openStores=()=>openPersistedStores(document?.defaultView),exportBackup=null}={}){
  const limits={screenshot:budget(configuration.maxScreenshotBytes,2*MiB),savedData:budget(configuration.maxSavedDataBytes,8*MiB),request:budget(configuration.maxRequestBytes,16*MiB)};
  let preparing=false;let frozen=null,captureError='No visible game canvas was captured.';
  function dispose(){if(frozen){frozen.width=0;frozen.height=0;frozen=null;}}

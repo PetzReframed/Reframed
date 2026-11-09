@@ -1,6 +1,7 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-// Port addition: editable Intro pages and a deployment key for their How to
-// Order button. web/content/intro-page-<n>.md is Intro page n in the Startup
+import {createBrowserI18n} from './browser-i18n.js';
+// Port addition: editable Intro pages, deployment keys for their How to Order
+// and Next buttons, and the Welcome page's Discord link. web/content/intro-page-<n>.md is Intro page n in the Startup
 // Screens order (Intro string 1013, "2006 2007 2000"): 1 Welcome to Petz 5,
 // 2 the gift page, 3 How To Order. A file may start with front matter ("---",
 // "title: ...", "---"); the title is the dialog caption. A line holding only a
@@ -88,4 +89,29 @@ export function introHowToOrderLayout(template,policy){
  const hidden=INTRO_HOW_TO_ORDER_KEYS.some(key=>policy.hidden(key)),disabled=!hidden&&INTRO_HOW_TO_ORDER_KEYS.some(key=>!policy.allowed(key));
  if(!hidden&&!disabled||!template.controls.some(c=>c.id===HOW_TO_ORDER&&c.className?.ordinal===128))return null;
  return{...template,controls:template.controls.map(c=>c.id===HOW_TO_ORDER&&c.className?.ordinal===128?{...c,style:((hidden?c.style&~WS_VISIBLE:c.style)|WS_DISABLED)>>>0}:c)};
+}
+// Port key intro.next: the Intro pages' Next button (control 10001), disabled or hidden. The page then looks as
+// the original's last page does (419240, WM_INITDIALOG with lParam&1): Next is disabled and an ordinary push
+// button, and Done (10002) is the default button. The page after it is not reached from this page.
+export const INTRO_NEXT_KEY='intro.next';
+const NEXT=10001,DONE=10002;
+export function introNextLayout(template,policy){
+ const hidden=policy.hidden(INTRO_NEXT_KEY),disabled=!hidden&&!policy.allowed(INTRO_NEXT_KEY),button=c=>c.className?.ordinal===128;
+ if(!hidden&&!disabled||!template.controls.some(c=>c.id===NEXT&&button(c)))return null;
+ return{...template,controls:template.controls.map(c=>!button(c)?c:c.id===NEXT?{...c,style:(((hidden?c.style&~WS_VISIBLE:c.style)&~15)|WS_DISABLED)>>>0}:c.id===DONE?{...c,style:((c.style&~15)|1)>>>0}:c)};
+}
+// Both keys on one Intro page template; null keeps the original template.
+export function introPageLayout(template,policy){const order=introHowToOrderLayout(template,policy);return introNextLayout(order??template,policy)??order;}
+// Port addition: a Join our Discord link on the Welcome page (Intro dialog 2006), on the row above its
+// buttons. It is an ordinary link: the browser opens it in a new tab itself, in either runtime.
+export const INTRO_DISCORD_URL='https://discord.gg/6YS8SAqZsV';
+export function createIntroDiscordExtension(doc,{i18n=createBrowserI18n()}={}){
+ const panel=doc.createElement('div'),link=doc.createElement('a');let mounted=false;
+ panel.dataset.nativeDialogClient='true';panel.dataset.introDiscord='true';
+ Object.assign(panel.style,{position:'absolute',inset:'0',pointerEvents:'none'});
+ link.href=INTRO_DISCORD_URL;link.target='_blank';link.rel='noopener noreferrer';link.textContent=i18n.t('action.discord');
+ Object.assign(link.style,{position:'absolute',pointerEvents:'auto',padding:'4px 0',color:'#0000ff',textDecoration:'underline',cursor:'pointer',whiteSpace:'nowrap'});
+ panel.focusable=()=>mounted?[link]:[];
+ panel.mount=api=>{const next=api.control(NEXT);if(!next)return;Object.assign(link.style,{left:next.style.left,top:`${parseFloat(next.style.top)-28}px`});panel.appendChild(link);mounted=true;};
+ return panel;
 }

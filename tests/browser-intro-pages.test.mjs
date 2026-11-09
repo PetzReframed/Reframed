@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {INTRO_PAGES,introPageFile,parseIntroPage,loadIntroPages,introPictureDib,createIntroPictureDraw,introHowToOrderLayout} from '../web/browser-intro-pages.js';
+import {INTRO_PAGES,introPageFile,parseIntroPage,loadIntroPages,introPictureDib,createIntroPictureDraw,introHowToOrderLayout,introNextLayout,introPageLayout,createIntroDiscordExtension,INTRO_DISCORD_URL} from '../web/browser-intro-pages.js';
 import {createUiAvailability} from '../web/ui-availability.js';
 const content=name=>readFileSync(new URL('../web/content/'+name,import.meta.url),'utf8');
 test('pages are numbered in the Startup Screens order (Intro string 1013)',()=>{
@@ -88,4 +88,33 @@ test('intro.how_to_order (command.2000) hides or disables every Intro page\'s Ho
  const changed=introHowToOrderLayout(template,policy({disabled:['intro.how_to_order']}));
  assert.equal(changed.title,template.title);assert.equal(changed.controls[0],other);assert.equal(button.style,0x50010000);
  assert.equal(introHowToOrderLayout({controls:[other]},policy({hidden:['intro']})),null); // How To Order (2000) itself has no such button
+});
+test('intro.next disables or hides the Next button and makes Done the default, as on the original last page',()=>{
+ const push=(id,title,style)=>({id,className:{ordinal:128},style,title}),next=push(10001,'Next',0x50010001),previous=push(10000,'Previous',0x50010000),done=push(10002,'Done',0x50010000),order=push(2000,'How to Order',0x50010000),text={id:65535,className:{ordinal:130},style:0x50020000,title:'A'};
+ const template=Object.freeze({title:'Welcome to Petz 5',controls:Object.freeze([next,previous,done,order,text])}),policy=config=>createUiAvailability({hidden:[],disabled:[],...config});
+ assert.equal(introNextLayout(template,policy({})),null);assert.equal(introPageLayout(template,policy({})),null);
+ assert.equal(introNextLayout(template,policy({disabled:['intro.how_to_order','command.10001']})),null,'only its own key and the intro container');
+ for(const key of ['intro','intro.next']){
+  const disabled=introNextLayout(template,policy({disabled:[key]})),hidden=introNextLayout(template,policy({hidden:[key]}));
+  assert.deepEqual(disabled.controls.map(c=>c.style),[0x58010000,0x50010000,0x50010001,0x50010000,0x50020000],key); // Next: WS_DISABLED, BS_PUSHBUTTON; Done: BS_DEFPUSHBUTTON
+  assert.equal(hidden.controls[0].style,0x48010000,key);assert.equal(hidden.controls[2].style,0x50010001,key); // also without WS_VISIBLE
+  assert.equal(disabled.controls[1],previous);assert.equal(disabled.controls[4],text);assert.equal(disabled.title,template.title);
+ }
+ assert.equal(next.style,0x50010001);assert.equal(done.style,0x50010000);
+ assert.equal(introNextLayout({controls:[push(1,'OK',0x50010001)]},policy({disabled:['intro.next']})),null); // How To Order (2000) has no Next
+ // Both keys together, and each alone, through the one layout the application uses.
+ assert.deepEqual(introPageLayout(template,policy({hidden:['intro.how_to_order'],disabled:['intro.next']})).controls.map(c=>c.style),[0x58010000,0x50010000,0x50010001,0x48010000,0x50020000]);
+ assert.deepEqual(introPageLayout(template,policy({hidden:['intro.how_to_order']})).controls.map(c=>c.style),[0x50010001,0x50010000,0x50010000,0x48010000,0x50020000]);
+ assert.deepEqual(introPageLayout(template,policy({disabled:['intro.next']})).controls.map(c=>c.style),[0x58010000,0x50010000,0x50010001,0x50010000,0x50020000]);
+});
+test('the Welcome page gains a Join our Discord link above its button row',()=>{
+ const element=tag=>({tag,style:{},dataset:{},children:[],appendChild(child){this.children.push(child);return child;}}),doc={createElement:element};
+ const panel=createIntroDiscordExtension(doc),next={style:{left:'38px',top:'373px'}};
+ assert.equal(panel.dataset.nativeDialogClient,'true','shares the dialog client');assert.equal(panel.style.pointerEvents,'none');assert.deepEqual(panel.focusable(),[]);
+ panel.mount({control:id=>id===10001?next:null});const [link]=panel.children;
+ assert.equal(link.tag,'a');assert.equal(link.href,INTRO_DISCORD_URL);assert.equal(INTRO_DISCORD_URL,'https://discord.gg/6YS8SAqZsV');assert.equal(link.target,'_blank');assert.equal(link.rel,'noopener noreferrer');assert.equal(link.textContent,'Join our Discord');
+ assert.equal(link.style.left,'38px');assert.equal(link.style.top,'345px');assert.equal(link.style.pointerEvents,'auto');assert.deepEqual(panel.focusable(),[link],'joins the dialog keyboard cycle');
+ const without=createIntroDiscordExtension(doc);without.mount({control:()=>null});assert.deepEqual(without.children,[]);assert.deepEqual(without.focusable(),[]);
+ // The Run overlay no longer carries the link.
+ assert.equal(/discord/i.test(readFileSync(new URL('../web/native-application-page.js',import.meta.url),'utf8')),false);
 });

@@ -10,12 +10,14 @@ assert.ok(fixtureStart>=0&&fixtureEnd>fixtureStart);
 const dom=Function(fixtureSource.slice(fixtureStart,fixtureEnd)+';return dom;')();
 const source=readFileSync(new URL('../web/native-application-page.js',import.meta.url),'utf8');
 const descendants=node=>(node.children??[]).flatMap(child=>[child,...descendants(child)]);
-function mounted(){const f=dom({navigator:{maxTouchPoints:2}});f.session=mountNativeApplicationPage(f.root);f.page=f.root.children[0];f.layer=descendants(f.root).find(n=>n.dataset.gameControls==='true');f.viewport=f.layer.parentElement;f.workspace=f.viewport.children.find(n=>n['aria-label']==='Game area')??f.viewport.children[0];[f.nav,f.touch]=f.layer.children;return f;}
+function mounted(){const f=dom({matchMedia:query=>({matches:query==='(pointer: coarse)',addEventListener(){},removeEventListener(){}})});f.session=mountNativeApplicationPage(f.root);f.page=f.root.children[0];f.layer=descendants(f.root).find(n=>n.dataset.gameControls==='true');f.viewport=f.layer.parentElement;f.workspace=f.viewport.children.find(n=>n['aria-label']==='Game area')??f.viewport.children[0];[f.nav,f.touch]=f.layer.children;return f;}
 test('actual page owns File and touch controls inside stable game viewport across native workspace replacement',()=>{
  const f=mounted();assert.equal(f.viewport.parentElement,f.page);assert.equal(f.layer.parentElement,f.viewport);assert.notEqual(f.layer.parentElement,f.workspace);
  assert.equal(f.layer.style.pointerEvents,'none');assert.equal(f.layer.style.inset,'0');assert.equal(f.touch.style.bottom,'8px');assert.equal(f.touch.style.maxHeight,'45%');assert.equal(f.touch.style.overflow,'auto');
  assert.equal(f.nav.hidden,false);assert.equal(f.touch.hidden,true);assert.ok(descendants(f.nav).some(n=>n.textContent==='File'));
  const group=f.touch.children[0];assert.equal(group.dataset.mobileControls,'true');assert.equal(group.hidden,false);assert.equal(group.children[0].style.minHeight,'44px');
+ // The strip spans the game's bottom edge but only its buttons take presses, so the game below stays reachable.
+ assert.equal(f.touch.style.pointerEvents,'none');assert.equal(group.style.pointerEvents,'auto');assert.equal(group.style.width,'fit-content');
  const frame=f.doc.createElement('canvas');f.workspace.replaceChildren(frame);
  assert.equal(f.layer.parentElement,f.viewport);assert.ok(f.viewport.children.includes(f.layer));assert.equal(f.touch.children[0],group);assert.ok(descendants(f.nav).some(n=>n.textContent==='File'));
  assert.equal(descendants(f.root).some(n=>['Close game','View error report'].includes(n.textContent)),false);

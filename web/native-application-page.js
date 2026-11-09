@@ -36,7 +36,8 @@ import {createBrowserOpenFilePicker} from './browser-open-file-picker.js';
 // File > Import From > Petz 5... asks this page to pick the file.
 // WinHelpA (Help > Help... and the dialogs' Help buttons) asks this page to show its help viewer.
 // Back up and Restore (port additions) move every stored pet, Editor
-// playscene and photo through one ZIP (browser-player-backup.js, loaded on first use).
+// playscene and photo, and the game settings, room contents and Case toys kept in
+// localStorage, through one ZIP (browser-player-backup.js, loaded on first use).
 // The original reads its pet and playscene folders only at startup, and a
 // running game's own later saves would conflict with restored names, so
 // Restore validates the archive, closes the Application, then merges stored
@@ -92,9 +93,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const spinner=doc.createElement('span'),label=doc.createElement('span');spinner.className='petz-loading-indicator';spinner.setAttribute('aria-hidden','true');availability.apply(spinner,'toolbar.loading_indicator');progress.append(spinner,label);
  // The page's CSP blocks <style> elements, so the rules are a constructed sheet adopted by the document.
  if(typeof view.CSSStyleSheet==='function'){const css=new view.CSSStyleSheet();css.replaceSync('.petz-loading-indicator{display:inline-block;box-sizing:border-box;width:16px;height:16px;margin:0 8px 0 0;vertical-align:-3px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;will-change:transform;animation:petz-loading-turn .9s linear infinite}.petz-loading-indicator[hidden]{display:none}@keyframes petz-loading-turn{to{transform:rotate(360deg)}}@keyframes petz-loading-pulse{to{opacity:.3}}@media (prefers-reduced-motion:reduce){.petz-loading-indicator{border-color:#fff;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,css];}
- const discord=doc.createElement('a');discord.href='https://discord.gg/6YS8SAqZsV';discord.textContent=t('action.discord');discord.target='_blank';discord.rel='noopener noreferrer';
- Object.assign(discord.style,{pointerEvents:'auto',marginTop:'12px',padding:'12px',color:'#fff',font:'14px Tahoma, sans-serif',textDecoration:'underline'});
- overlay.append(start,discord,progress);viewport.append(workspace,overlay);
+ overlay.append(start,progress);viewport.append(workspace,overlay);
  const crashDialog=createBrowserCrashDialog({document:doc,t,configuration:uiConfiguration.crashReports,area:workspace,reload:()=>view.location.reload()}),crashAttachments=createBrowserCrashAttachments({document:doc,configuration:uiConfiguration.crashReports});
  const {copy:copyError,download:downloadError,send:sendError,status:copyStatus,details:errorDetails,text:errorText}=crashDialog;
  let currentErrorReport=null;
@@ -103,10 +102,11 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  copyError.addEventListener('click',async()=>{try{if(typeof view.navigator.clipboard?.writeText!=='function')throw Error('Clipboard unavailable');await view.navigator.clipboard.writeText(errorText.value);copyStatus.textContent=t('error.copied');}catch{errorDetails.open=true;errorText.focus();errorText.select();copyStatus.textContent=t('error.copyManual');}});
  const touchControls=doc.createElement('div'),idleMenu=doc.createElement('nav'),gameControls=doc.createElement('div');
  // Viewport-owned controls survive native workspace replacement and remain
- // unscaled touch targets inside the displayed game rectangle.
+ // unscaled touch targets inside the displayed game rectangle. The touch strip
+ // itself passes presses through to the game; only its buttons take them.
  gameControls.dataset.gameControls='true';Object.assign(gameControls.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'15'});
  Object.assign(idleMenu.style,{position:'absolute',left:'0',top:'0',right:'0',pointerEvents:'auto'});
- Object.assign(touchControls.style,{position:'absolute',left:'8px',right:'8px',bottom:'8px',maxHeight:'45%',overflow:'auto',pointerEvents:'auto',touchAction:'pan-y'});
+ Object.assign(touchControls.style,{position:'absolute',left:'8px',right:'8px',bottom:'8px',maxHeight:'45%',overflow:'auto',pointerEvents:'none',touchAction:'pan-y'});
  gameControls.append(idleMenu,touchControls);viewport.append(gameControls);page.append(viewport,fileInput);root.replaceChildren(page);
  const gameStatus=createBrowserGameStatus({status,viewport});
  const mobileControls=createBrowserMobileControls({container:workspace,controls:touchControls,i18n,onArrow:(code,held)=>{if(!application||phase!=='playing'||held&&workspace.querySelector('[aria-modal="true"]'))return;void Promise.resolve(application.setTouchArrow?.(code,held)).catch(reason=>view.console.error(reason));}});createBrowserMobileLayout({page,viewport,workspace});
@@ -212,7 +212,6 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(phase!=='playing')mobileControls.releaseArrows();
   idleMenu.hidden=!['idle','closed'].includes(phase);idleMenu.style.display=idleMenu.hidden?'none':'flex';
   availability.apply(start,'toolbar.start',{hidden:!['idle','awaiting-audio'].includes(phase),disabled:!['idle','awaiting-audio'].includes(phase)||importing});
-  discord.hidden=phase!=='idle'||start.hidden;
   syncFileControls();
   touchControls.hidden=phase!=='playing';
   overlay.style.display=start.hidden&&progress.hidden?'none':'flex';syncRateOverlay();
@@ -305,7 +304,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // game the page holds none. importing also blocks Run, saving and closing.
  async function playerBackup(work){
   importing=true;controls();let pets=null,playscenes=null,photos=null,uploads=null;
-  try{const [backup,scenes,pictures,files]=await Promise.all([import('./browser-player-backup.js'),import('./browser-native-playscene-storage.js'),import('./browser-native-photo-storage.js'),import('./browser-native-upload-storage.js')]);pets=await openBrowserNativePetStorage();playscenes=await scenes.openBrowserNativePlaysceneStorage();photos=await pictures.openBrowserNativePhotoStorage();uploads=await files.openBrowserNativeUploadStorage();return await work(backup,{pets,playscenes,photos,uploads});}
+  try{const [backup,scenes,pictures,files]=await Promise.all([import('./browser-player-backup.js'),import('./browser-native-playscene-storage.js'),import('./browser-native-photo-storage.js'),import('./browser-native-upload-storage.js')]);pets=await openBrowserNativePetStorage();playscenes=await scenes.openBrowserNativePlaysceneStorage();photos=await pictures.openBrowserNativePhotoStorage();uploads=await files.openBrowserNativeUploadStorage();return await work(backup,{pets,playscenes,photos,uploads,settings:optionStorage?backup.createBrowserSettingsBackupStore(optionStorage):null});}
   finally{pets?.close();playscenes?.close();photos?.close();uploads?.close();importing=false;controls();}
  }
  const count=(n,word)=>t('count.'+word.replace(' ','_'),{count:n}),report=(text,role='status',options)=>gameStatus.show(text,role,options);
@@ -313,13 +312,14 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  async function backUpPlayer(){
   if(!browserPlayerFileKeys('backup').every(availability.allowed)||importing||saving||!BACKUP_PHASES.includes(phase))return false;
   try{return await playerBackup(async(backup,stores)=>{const result=await backup.exportBrowserPlayerBackup(stores);
-   if(!result.pets&&!result.playscenes&&!result.photos&&!result.uploads){report(t('backup.none'));return false;}
-   report(t('backup.complete',{items:items([count(result.pets,'pet'),count(result.playscenes,'playscene'),count(result.photos,'photo'),...(result.uploads?[count(result.uploads,'uploaded file')]:[])]),savedNote:['playing','stopped'].includes(phase)?t('backup.savedNote'):''}),'status',{duration:6000});return result;});}
+   if(!result.pets&&!result.playscenes&&!result.photos&&!result.uploads&&!result.settings){report(t('backup.none'));return false;}
+   report(t('backup.complete',{items:items([count(result.pets,'pet'),count(result.playscenes,'playscene'),count(result.photos,'photo'),...(result.uploads?[count(result.uploads,'uploaded file')]:[]),...(result.settings?[t('backup.settings')]:[])]),savedNote:['playing','stopped'].includes(phase)?t('backup.savedNote'):''}),'status',{duration:6000});return result;});}
   catch(reason){report(t('backup.failed',{message:reason.message}),'alert');view.console.error(reason);throw reason;}
  }
+ // Files are only added. A backup's game settings, room contents and Case toys would replace this browser's, so the player is asked.
  async function restorePlayer(file){
   if(!browserPlayerFileKeys('restore').every(availability.allowed)||importing||saving||!RESTORE_PHASES.includes(phase))return false;
-  try{const result=await playerBackup((backup,stores)=>backup.restoreBrowserPlayerBackup({...stores,file,beforeRestore:()=>['playing','stopped'].includes(phase)?closeGame(null,{restore:true}):true}));
+  try{const result=await playerBackup((backup,stores)=>backup.restoreBrowserPlayerBackup({...stores,confirmSettings:()=>view.confirm(t('restore.settingsConfirm')),file,beforeRestore:()=>['playing','stopped'].includes(phase)?closeGame(null,{restore:true}):true}));
    if(!result)return false;
    view.location.reload();return result;}
   catch(reason){report(t('restore.failed',{message:reason.message}),'alert');view.console.error(reason);throw reason;}

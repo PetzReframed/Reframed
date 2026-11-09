@@ -40,7 +40,7 @@ def load_runtime_config(path=ENV_PATH, environ=None):
     def controls(key):
         rows = [x.strip() for x in values.get(key, '').split(',') if x.strip()]
         for row in rows:
-            if not re.fullmatch(r'(?:menu(?:\.[a-z0-9_]+)*|goto(?:\.[a-z0-9_]+)*|intro(?:\.how_to_order)?|case(?:\.search)?|command\.[0-9]+|toolbar(?:\.(?:start|save_pets|import_pet|close_game|back_up|restore|loading_indicator))?|window(?:\.(?:minimize|maximize|close))?)', row):
+            if not re.fullmatch(r'(?:menu(?:\.[a-z0-9_]+)*|goto(?:\.[a-z0-9_]+)*|intro(?:\.(?:how_to_order|next))?|case(?:\.search)?|command\.[0-9]+|toolbar(?:\.(?:start|save_pets|import_pet|close_game|back_up|restore|loading_indicator))?|window(?:\.(?:minimize|maximize|close))?)', row):
                 raise ValueError(f'{key}: invalid UI control {row!r}')
         return list(dict.fromkeys(rows))
     def boolean(key, default):

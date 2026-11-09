@@ -2,7 +2,8 @@
 export function createBrowserMobileControls({container,controls,i18n,onArrow=null}){
  const t=(key,fallback)=>i18n?.t(key)??fallback;
  const doc=container.ownerDocument,group=doc.createElement('div'),buttons=new Map();let mode='interact';
- group.setAttribute('role','group');group.setAttribute('aria-label',t('mobile.controls','Touch interaction'));group.dataset.mobileControls='true';Object.assign(group.style,{display:'flex',gap:'8px',flexWrap:'wrap'});
+ // Only the group takes presses: it is as wide as its buttons, and its labels cannot be selected.
+ group.setAttribute('role','group');group.setAttribute('aria-label',t('mobile.controls','Touch interaction'));group.dataset.mobileControls='true';Object.assign(group.style,{display:'flex',gap:'8px',flexWrap:'wrap',width:'fit-content',maxWidth:'100%',pointerEvents:'auto',userSelect:'none',webkitUserSelect:'none',webkitTouchCallout:'none'});
  function setMode(value){if(!['interact','lift'].includes(value))throw TypeError('Unknown touch interaction mode.');mode=value;container.setAttribute('data-touch-mode',mode);for(const [key,button]of buttons)button.setAttribute('aria-pressed',String(key===mode));}
  for(const [key,label]of [['interact','Interact'],['lift','Lift / right-click']]){const button=doc.createElement('button');button.type='button';button.textContent=t('mobile.'+key,label);Object.assign(button.style,{minHeight:'44px',minWidth:'88px',touchAction:'manipulation'});button.addEventListener('click',()=>setMode(key));buttons.set(key,button);group.appendChild(button);}
  let expanded=false;const pointers=new Map();
@@ -21,8 +22,10 @@ export function createBrowserMobileControls({container,controls,i18n,onArrow=nul
   group.appendChild(toggle);group.appendChild(pad);
  }
  doc.defaultView?.addEventListener?.('blur',releaseArrows);
- const view=doc.defaultView,media=view?.matchMedia?.('(any-pointer: coarse)');let observedTouch=false;
- const visibility=()=>{const visible=observedTouch||media?.matches||Number(view?.navigator?.maxTouchPoints)>0;group.hidden=!visible;group.style.display=visible?'flex':'none';};
+ // Shown where touch is the primary pointer (phones, tablets). A desktop that merely has a touchscreen
+ // (fine primary pointer, maxTouchPoints above zero) shows them only once the screen is actually touched.
+ const view=doc.defaultView,media=view?.matchMedia?.('(pointer: coarse)');let observedTouch=false;
+ const visibility=()=>{const visible=observedTouch||media?.matches===true;group.hidden=!visible;group.style.display=visible?'flex':'none';};
  const observe=event=>{if(event.pointerType==='touch'){observedTouch=true;visibility();}};
  doc.addEventListener?.('pointerdown',observe,{capture:true});media?.addEventListener?.('change',visibility);
  controls.appendChild(group);setMode('interact');visibility();
