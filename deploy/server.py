@@ -7,6 +7,7 @@ import ipaddress
 import json
 import logging
 from logging.handlers import RotatingFileHandler
+from http.server import ThreadingHTTPServer
 import sys
 import time
 import os
@@ -195,6 +196,46 @@ def production_handler(base, proxy_host=''):
 class GameServer(PetzHTTPServer):
     max_request_threads = 16
     request_queue_size = 32
+    admission_timeout = 10
+
+    def __init__(self, *args, **kwargs):
+        self._admission_stopping = threading.Event()
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        # Wait in the single accept thread, not in additional worker threads.
+        # Other connections stay in the bounded kernel backlog. A burst can
+        # reuse a finishing worker instead of being reset immediately.
+        deadline = time.monotonic() + self.admission_timeout
+        acquired = False
+        while not self._admission_stopping.is_set():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            if self._request_slots.acquire(timeout=min(.05, remaining)):
+                acquired = True
+                break
+        if not acquired or self._admission_stopping.is_set():
+            if acquired:
+                self._request_slots.release()
+            self.shutdown_request(request)
+            return
+        try:
+            request.settimeout(10)
+            # Admission already owns the slot; the inherited worker finally
+            # releases it. Do not run PetzHTTPServer's immediate-reject gate.
+            ThreadingHTTPServer.process_request(self, request, client_address)
+        except BaseException:
+            self._request_slots.release()
+            raise
+
+    def shutdown(self):
+        self._admission_stopping.set()
+        super().shutdown()
+
+    def server_close(self):
+        self._admission_stopping.set()
+        super().server_close()
 
 
 def main():

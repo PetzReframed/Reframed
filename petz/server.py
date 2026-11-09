@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from petz.runtime_config import load_runtime_config
+from petz.browser_i18n import browser_i18n_module
 from petz.crash_reports import CrashReportStore, ReportRejected, load_crash_report_config, report_build_id, validate_crash_report_json
 from petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from petz.audio import AUDIO_ROOT, SoundLibrary
@@ -2114,6 +2115,14 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                         self.send_json(404, {"error": "Help page not found"})
                         return
                     self.send_data(200, path.read_bytes(), "text/markdown; charset=utf-8")
+                elif parsed.path == "/browser-i18n.js":
+                    try:
+                        body = browser_i18n_module(web_root)
+                    except ValueError:
+                        LOG.exception("Could not materialize browser English catalog")
+                        self.send_json(500, {"error": "Could not load browser English catalog; see server log"})
+                        return
+                    self.send_data(200, body, "text/javascript; charset=utf-8")
                 elif parsed.path in STATIC:
                     filename, content_type = STATIC[parsed.path]
                     self.send_data(200, (web_root / filename).read_bytes(), content_type)
