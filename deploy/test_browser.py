@@ -68,6 +68,68 @@ class StartActionTests(unittest.TestCase):
         page.evaluate.side_effect=RuntimeError('snapshot unavailable')
         with self.assertRaisesRegex(RuntimeError,'snapshot unavailable'):request_start(page)
 
+class LicenceActionTests(unittest.TestCase):
+    def test_child_uses_licence_readiness_gate(self):
+        child=next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=='child')
+        calls=[n for n in ast.walk(child) if isinstance(n,ast.Call)]
+        self.assertTrue(any(isinstance(n.func,ast.Name) and n.func.id=='wait_for_licence' for n in calls))
+        self.assertFalse(any(isinstance(n.func,ast.Attribute) and n.func.attr=='inner_text' for n in calls))
+
+    def test_licence_content_uses_retrying_assertion(self):
+        panel=Mock()
+        with patch.object(check_browser,'expect') as expect:
+            check_browser.wait_for_licence(panel)
+        expect.assert_called_once_with(panel)
+        expect.return_value.to_contain_text.assert_called_once_with('Python 3.12',timeout=10000)
+        panel.inner_text.assert_not_called()
+
+    def test_missing_licence_content_remains_a_failure(self):
+        panel=Mock()
+        with patch.object(check_browser,'expect') as expect:
+            expect.return_value.to_contain_text.side_effect=AssertionError('licence content missing')
+            with self.assertRaisesRegex(AssertionError,'licence content missing'):
+                check_browser.wait_for_licence(panel)
+
+    def test_visible_licence_closes_through_public_button_before_detachment(self):
+        page=Mock();panel=page.locator.return_value;panel.is_visible.return_value=True
+        events=[]
+        panel.get_by_role.return_value.click.side_effect=lambda:events.append('click')
+        panel.wait_for.side_effect=lambda **kwargs:events.append(kwargs['state'])
+        check_browser.close_licence(page)
+        page.locator.assert_called_once_with('[data-licence=true]')
+        panel.get_by_role.assert_called_once_with('button',name='Close',exact=True)
+        panel.get_by_role.return_value.click.assert_called_once_with()
+        self.assertEqual(events,['click','detached'])
+        page.evaluate.assert_not_called()
+
+    def test_absent_licence_does_not_click_or_wait(self):
+        page=Mock();panel=page.locator.return_value;panel.is_visible.return_value=False
+        panel.count.return_value=0
+        check_browser.close_licence(page)
+        panel.get_by_role.assert_not_called();panel.wait_for.assert_not_called()
+
+    def test_licence_close_error_is_not_suppressed(self):
+        page=Mock();panel=page.locator.return_value;panel.is_visible.return_value=True
+        panel.get_by_role.return_value.click.side_effect=PlaywrightTimeoutError('Close blocked')
+        with self.assertRaisesRegex(PlaywrightTimeoutError,'Close blocked'):
+            check_browser.close_licence(page)
+
+    def test_cleanup_dismisses_licence_before_file_exit_and_keeps_strict_gate(self):
+        child=next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=='child')
+        closed=next(n for n in child.body if isinstance(n,ast.FunctionDef) and n.name=='closed')
+        code=compile(ast.fix_missing_locations(ast.Module(body=[closed],type_ignores=[])),'actual-closed','exec')
+        page=Mock();page.evaluate.side_effect=[{'phase':'playing'},{'phase':'closed','application':{'state':'invalid'}}]
+        events=[]
+        def strict(state):
+            events.append('strict')
+            check_browser.strict_close(state)
+        state={'page':page,'close_licence':lambda page:events.append('licence'),
+               'request_close':lambda page:events.append('exit'),'strict_close':strict,'time':Mock()}
+        state['time'].monotonic.return_value=1
+        exec(code,state)
+        with self.assertRaises(AssertionError):state['closed']()
+        self.assertEqual(events,['licence','exit','strict'])
+
 class ParentDiagnosticsTests(unittest.TestCase):
     def run_parent(self, out, evidence, log, exit_code, watchdog=False):
         proc=Mock(pid=12345)

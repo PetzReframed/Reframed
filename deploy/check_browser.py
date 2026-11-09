@@ -3,7 +3,7 @@ import argparse,hashlib,json,os,re,signal,subprocess,sys,time,traceback
 from pathlib import Path
 from urllib.parse import urlsplit
 ROOT=Path(__file__).resolve().parents[1]
-from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import sync_playwright, expect, TimeoutError as PlaywrightTimeoutError
 
 def request_start(page, on_timeout=None):
     """Use public Start once; accept a click timeout only after proven startup progress."""
@@ -17,6 +17,20 @@ def request_start(page, on_timeout=None):
             raise
         return {'clicked': False, 'clickTimeout': str(error), 'progressedSnapshot': state}
     return {'clicked': True}
+def wait_for_licence(panel):
+    """The modal opens before its Markdown fetch completes; wait for rendered content."""
+    panel.wait_for(state='visible')
+    expect(panel).to_contain_text('Python 3.12', timeout=10000)
+
+
+def close_licence(page):
+    """Dismiss the public Licence modal before interacting with the game menu."""
+    panel = page.locator('[data-licence=true]')
+    if panel.count() and panel.is_visible():
+        panel.get_by_role('button', name='Close', exact=True).click()
+        panel.wait_for(state='detached')
+
+
 def request_close(page, activate=None):
     """Click (or caller-provided touch) File and Exit; never confirm or call runtime APIs."""
     action = activate if activate is not None else lambda control: control.click()
@@ -82,6 +96,7 @@ def child(a):
     out=a.out;browser=context=page=pw=None;before=pins();(out/'pins-before.json').write_text(json.dumps(before,indent=2));e={'status':'running','runtime':a.runtime,'url':a.url,'browserChannel':a.browser_channel or 'chromium'};cleanup=[];errors=[];bad=[];requests=[];responses=[]
     def record(stage,**values):e.update(values);e['stage']=stage;(out/'evidence.json').write_text(json.dumps(e,indent=2));print(stage,flush=True)
     def closed():
+        close_licence(page)
         state=page.evaluate('entryModule.applicationSession.snapshot()')
         if state['phase']=='closed':strict_close(state['application']);return state['application']
         request_close(page);until=time.monotonic()+45
@@ -132,9 +147,8 @@ def child(a):
         page.screenshot(path=str(out/'playing.png'))
         page.locator('[role=menubar] [data-ui-control="menu.help"]:visible').click()
         page.locator('[role=menubar] [data-ui-command="61311"]:visible').click()
-        panel=page.locator('[data-licence=true]');panel.wait_for(state='visible')
-        assert 'Python 3.12' in panel.inner_text()
-        page.screenshot(path=str(out/'licence.png'));panel.get_by_role('button',name='Close',exact=True).click();panel.wait_for(state='detached')
+        panel=page.locator('[data-licence=true]');wait_for_licence(panel)
+        page.screenshot(path=str(out/'licence.png'));close_licence(page)
         record('before-close',errors=errors,badResponses=bad,testEndpointRequests=[u for u in requests if '/tests/'in u],requestCount=len(requests))
         record('closed',close=closed())
         assert not errors and not bad and not e['testEndpointRequests']
