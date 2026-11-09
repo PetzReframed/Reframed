@@ -1,0 +1,15 @@
+# Explicit host-folder mapping; default compose.yaml keeps named volumes.
+# Create both directories writable by container UID/GID 10001 before starting.
+services:
+  app:
+    volumes:
+      - type: bind
+        source: ${PETZ_DATA_DIR:-./data}
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PETZ_LOGS_DIR:-./logs}
+        target: /var/log/petz
+        bind:
+          create_host_path: false

@@ -13,7 +13,7 @@ class GameBuildArtifactTests(unittest.TestCase):
         return {name: b'fixture' for name in ['petz/server.py', 'web/native-application-page.js',
                 'web/native-wasm-kernels.wasm', 'web/native-wasm-kernels-scalar.wasm',
                 'web/content/ui-en.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
-                'deploy/server.py', 'deploy/healthcheck.py', '.env.example', 'Dockerfile', 'compose.yaml']}
+                'deploy/server.py', 'deploy/healthcheck.py', '.env.example', 'Dockerfile', 'compose.yaml', 'compose.local-data.yaml']}
 
     def test_deterministic_asset_free_archive_and_exact_contract(self):
         files = self.files()

@@ -18,6 +18,7 @@ services:
         required: false
     environment:
       PETZ_CRASH_REPORTS_DIR: /data/reports
+      PETZ_LOG_DIR: /var/log/petz
       PETZ_TRUSTED_PROXY_HOST: ${PETZ_TRUSTED_PROXY_HOST:-}
     volumes:
       - type: bind
@@ -27,6 +28,7 @@ services:
         bind:
           create_host_path: false
       - reports:/data
+      - logs:/var/log/petz
     tmpfs:
       - /tmp:size=32m,mode=1777
     ports:
@@ -42,3 +44,4 @@ networks:
     internal: true
 volumes:
   reports: {}
+  logs: {}

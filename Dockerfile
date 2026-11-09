@@ -12,7 +12,7 @@ FROM python:3.12-slim-bookworm AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app
 WORKDIR /app
 RUN groupadd --gid 10001 petz && useradd --uid 10001 --gid petz --no-create-home petz \
-    && mkdir -p /data/reports /app/assets && chown -R petz:petz /data
+    && mkdir -p /data/reports /app/assets /var/log/petz && chown -R petz:petz /data /var/log/petz
 COPY petz/ petz/
 COPY web/ web/
 COPY deploy/server.py deploy/healthcheck.py deploy/

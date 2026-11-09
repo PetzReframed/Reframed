@@ -70,9 +70,12 @@ jobs:
                 PETZ_CRASH_SAVED_DATA_ENABLED: 'false'
               volumes:
                 - reports_ci:/data
+                - logs_ci:/var/log/petz
           volumes:
             reports_ci:
               name: ${COMPOSE_PROJECT_NAME:?CI project required}_reports_ci
+            logs_ci:
+              name: ${COMPOSE_PROJECT_NAME:?CI project required}_logs_ci
           YAML
           printf 'CI_COMPOSE_OVERRIDE=%s\n' "$RUNNER_TEMP/compose-runtime-ci.yaml" >> "$GITHUB_ENV"
           printf 'COMPOSE_FILE=%s:%s\n' "$GITHUB_WORKSPACE/compose.yaml" "$RUNNER_TEMP/compose-runtime-ci.yaml" >> "$GITHUB_ENV"

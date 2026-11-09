@@ -6,6 +6,9 @@ import hashlib
 import ipaddress
 import json
 import logging
+from logging.handlers import RotatingFileHandler
+import sys
+import time
 import os
 from pathlib import Path
 import re
@@ -76,6 +79,65 @@ def verify_bundle(root):
         raise ValueError('Imported game Help is missing')
 
 
+
+# Keep each record bounded even when an exception or malformed request is large.
+def safe_log_text(value, limit=4096):
+    text = ''.join(c if c.isprintable() else '?' for c in str(value))
+    return text.encode('utf-8', errors='replace')[:limit].decode('utf-8', errors='ignore')
+
+
+class BoundedUTCFormatter(logging.Formatter):
+    converter = time.gmtime
+
+    def format(self, record):
+        # ASCII escaping keeps rotation's character count equal to encoded bytes.
+        text = safe_log_text(super().format(record))
+        return text.encode('ascii', errors='backslashreplace').decode('ascii')[:4096]
+
+
+def configure_logging(environ=None, stream=None):
+    env = os.environ if environ is None else environ
+    directory = env.get('PETZ_LOG_DIR', '').strip()
+    def integer(name, default, low, high):
+        raw = env.get(name, str(default))
+        if not isinstance(raw, str) or not raw.isascii() or not raw.isdigit():
+            raise ValueError(f'{name} must be an integer between {low} and {high}')
+        value = int(raw)
+        if not low <= value <= high:
+            raise ValueError(f'{name} must be between {low} and {high}')
+        return value
+    maximum = integer('PETZ_LOG_MAX_BYTES', 5 * 1024 * 1024, 64 * 1024, 100 * 1024 * 1024)
+    backups = integer('PETZ_LOG_BACKUP_COUNT', 5, 1, 20)
+    formatter = BoundedUTCFormatter('%(asctime)sZ %(levelname)s %(message)s', '%Y-%m-%dT%H:%M:%S')
+    handlers = [logging.StreamHandler(sys.stdout if stream is None else stream)]
+    try:
+        if directory:
+            path = Path(directory)
+            path.mkdir(parents=True, exist_ok=True)
+            handlers.append(RotatingFileHandler(path / 'server.log', mode='a', maxBytes=maximum,
+                                               backupCount=backups, encoding='utf-8', delay=False))
+        root = logging.getLogger()
+        previous_level = root.level
+        for handler in handlers:
+            handler.setFormatter(formatter)
+            root.addHandler(handler)
+        root.setLevel(logging.INFO)
+        return handlers, previous_level
+    except BaseException:
+        for handler in handlers:
+            handler.close()
+        raise
+
+
+def close_logging(state):
+    handlers, previous_level = state
+    root = logging.getLogger()
+    for handler in handlers:
+        root.removeHandler(handler)
+        handler.close()
+    root.setLevel(previous_level)
+
+
 def proxy_client(peer, headers, proxy_host, resolver=socket.getaddrinfo):
     """Only a configured internal proxy may supply the overwritten IP header."""
     if not proxy_host:
@@ -94,6 +156,20 @@ def proxy_client(peer, headers, proxy_host, resolver=socket.getaddrinfo):
 
 def production_handler(base, proxy_host=''):
     class Handler(base):
+        def log_request(self, code='-', size='-'):
+            # Never persist the request line, query string, headers or body.
+            try:
+                path = urlsplit(getattr(self, 'path', '')).path
+            except ValueError:
+                path = '<invalid>'
+            logging.getLogger('petz').info('HTTP %s %s %s %s',
+                safe_log_text(getattr(self, 'command', ''), 32), safe_log_text(path, 512),
+                safe_log_text(code, 16), safe_log_text(size, 16))
+
+        def log_message(self, format, *args):
+            # Base parse/error diagnostics can contain arbitrary request bytes.
+            logging.getLogger('petz').info('HTTP diagnostic')
+
         def do_GET(self):
             if not allowed_get(urlsplit(self.path).path):
                 self.send_json(404, {'error': 'Not found'})
@@ -127,7 +203,10 @@ def main():
     parser.add_argument('--bind', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=8081)
     args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format='%(levelname)s %(message)s')
+    try:
+        log_state = configure_logging()
+    except (OSError, ValueError) as error:
+        parser.exit(1, f'Cannot configure game logging: {error}\n')
     try:
         store = load_project_assets(args.assets_dir)
         verify_bundle(args.assets_dir)
@@ -139,6 +218,7 @@ def main():
                            voice_root=args.assets_dir / 'voice')
         server = GameServer((args.bind, args.port), production_handler(base, os.environ.get('PETZ_TRUSTED_PROXY_HOST', '')))
     except (OSError, ValueError, KeyError, TypeError) as error:
+        close_logging(log_state)
         parser.exit(1, f'Cannot start game backend: {error}\n')
     def stop(*_):
         threading.Thread(target=server.shutdown, daemon=True).start()
@@ -148,7 +228,10 @@ def main():
     try:
         server.serve_forever()
     finally:
-        server.server_close()
+        try:
+            server.server_close()
+        finally:
+            close_logging(log_state)
 
 
 if __name__ == '__main__':
