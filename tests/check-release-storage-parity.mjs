@@ -29,6 +29,10 @@ async function exercise(root){
   // The public pointer-set's native bitmap behavior must match even when an
   // intrinsic Set call bypasses its add/delete overrides.
   Set.prototype.delete.call(views.pointers,0);results.push(value(r.field0));
+  const originalWrite=memory.writePointer;let writes=0;
+  memory.writePointer=()=>{writes++;throw new Error('pointer write hook');};
+  results.push(failure(()=>{r.field0=19;}),writes,Array.from(raw));
+  memory.writePointer=originalWrite;
   views.pointers.clear();Set.prototype.add.call(views.pointers,0);results.push(value(r.field0));
   const calls=[];
   Object.defineProperty(views.pointers,'has',{configurable:true,get(){calls.push('get');return function(index){assert.equal(this,views.pointers);calls.push(index);return index===0;};}});
