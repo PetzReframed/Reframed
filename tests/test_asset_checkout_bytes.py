@@ -1,0 +1,67 @@
+"""Asset checksums survive Git add and checkout without original game files."""
+import hashlib
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@unittest.skipUnless(shutil.which('git'), 'Git is needed to exercise checkout conversion')
+class AssetCheckoutBytesTests(unittest.TestCase):
+    def test_assets_keep_exact_bytes_while_code_normalizes(self):
+        attributes = (ROOT / '.gitattributes').read_bytes()
+        resource = b':Title Synthetic help contents\r\n1 Fixture topic\r\n'
+        metadata = b'{\r\n  "fixture": "prepared resource"\r\n}\r\n'
+        digest = hashlib.sha256(metadata).hexdigest()
+        assets = {
+            'assets/source/Petz5.cnt': resource,
+            f'assets/native-application/{digest}.json': metadata,
+        }
+        code = b'export const fixture = true;\r\n'
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+
+            def git(directory, *args):
+                return subprocess.check_output(
+                    ['git', '-c', 'core.safecrlf=false', '-c', 'core.attributesFile=', *args],
+                    cwd=directory, stderr=subprocess.PIPE, timeout=30)
+
+            for add_crlf in ('false', 'true'):
+                with self.subTest(add_autocrlf=add_crlf):
+                    source = root / ('source-' + add_crlf)
+                    source.mkdir()
+                    git(source, 'init', '-q')
+                    git(source, 'config', 'core.autocrlf', add_crlf)
+                    git(source, 'config', 'core.eol', 'lf')
+                    for name, data in {'.gitattributes': attributes, 'web/fixture.js': code, **assets}.items():
+                        path = source / name
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_bytes(data)
+                    git(source, 'add', '.')
+                    for name, data in assets.items():
+                        self.assertEqual(git(source, 'show', ':' + name), data, name)
+                    self.assertEqual(git(source, 'show', ':web/fixture.js'), code.replace(b'\r\n', b'\n'))
+                    git(source, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                        '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Synthetic checkout fixtures')
+
+                    for checkout_crlf in ('false', 'true'):
+                        with self.subTest(checkout_autocrlf=checkout_crlf):
+                            checkout = root / ('checkout-' + add_crlf + '-' + checkout_crlf)
+                            git(root, 'clone', '-q', '--no-checkout', str(source), str(checkout))
+                            git(checkout, 'config', 'core.autocrlf', checkout_crlf)
+                            git(checkout, 'config', 'core.eol', 'lf')
+                            git(checkout, 'checkout', '-q', '--force', 'HEAD')
+                            for name, data in assets.items():
+                                actual = (checkout / name).read_bytes()
+                                self.assertEqual(actual, data, name)
+                                self.assertEqual(hashlib.sha256(actual).hexdigest(), hashlib.sha256(data).hexdigest(), name)
+                            expected_code = code if checkout_crlf == 'true' else code.replace(b'\r\n', b'\n')
+                            self.assertEqual((checkout / 'web/fixture.js').read_bytes(), expected_code)
+
+
+if __name__ == '__main__': unittest.main()

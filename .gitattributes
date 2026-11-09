@@ -1,2 +1,8 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Imported assets and content-addressed packets must retain their exact bytes.
+assets/** -text
+
+# Original source resources retain their original whitespace as well.
+assets/source/** -whitespace

@@ -76,6 +76,9 @@ For multi-step tasks, state a brief plan:
   Original installation/source trees, player files and `.env` remain excluded.
   Keep `.pet`, `.dog` and `.cat` compatibility intact. The canonical engine
   artifact and intermediate `runtime` image used by source CI remain asset-free.
+- Imported assets are byte-exact inputs: keep `assets/** -text` in Git attributes.
+  Validate packaging from committed blobs or a fresh checkout; a Windows working
+  copy can hide newline conversion. Do not rewrite manifest hashes to accept it.
 - `.github/workflows/game-build.yml` owns source gates and invokes the reusable
   `game-container.yml` publisher after they pass. Publish the same repository
   GHCR package with assets included, without a separate prepared-image channel.

@@ -84,7 +84,7 @@ jobs:
           npm ci --ignore-scripts
           npm run verify:wasm
           node --test tests/build-web-release.test.mjs
-          "$READY_WORK/venv/bin/python" -m unittest tests.test_runtime_assets tests.test_server_runtime_assets tests.test_private_image_destination deploy.test_cache deploy.test_compression deploy.test_web_releases
+          "$READY_WORK/venv/bin/python" -m unittest tests.test_asset_checkout_bytes tests.test_runtime_assets tests.test_server_runtime_assets tests.test_private_image_destination deploy.test_cache deploy.test_compression deploy.test_web_releases
       - name: Export only prepared runtime files and compress offline
         run: |
           "$READY_WORK/venv/bin/python" -m petz.runtime_assets --assets-dir "$APPROVED_ASSETS" --out "$READY_WORK/context/assets"
