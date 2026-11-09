@@ -54,6 +54,11 @@ jobs:
           # CI only: unique project volume; no player data or attachment upload.
           services:
             app:
+              image: petz5reframed:runtime-ci
+              build:
+                context: ${GITHUB_WORKSPACE:?CI checkout required}
+                dockerfile: Dockerfile
+              pull_policy: never
               environment:
                 PETZ_TRUSTED_PROXY_HOST: ''
                 PETZ_SKIP_PREGAME: 'true'

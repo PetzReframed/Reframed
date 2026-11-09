@@ -75,7 +75,7 @@ jobs:
         run: |
           docker compose config --quiet
           docker compose -f compose.yaml -f compose.local-data.yaml config --quiet
-          docker compose build app
+          docker build -t petz5reframed:local .
           docker run --rm --network none --entrypoint python petz5reframed:local -m deploy.server --help
       # PR outputs are test results only, never a trusted downstream engine artifact.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

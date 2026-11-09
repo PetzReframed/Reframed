@@ -1,10 +1,7 @@
 name: petz5reframed
 services:
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: ${PETZ_IMAGE:-petz5reframed:local}
+    image: ${PETZ_IMAGE:-ghcr.io/petzreframed/petz5reframed:main}
     restart: unless-stopped
     init: true
     read_only: true
