@@ -218,6 +218,7 @@ def main():
                            voice_root=args.assets_dir / 'voice')
         server = GameServer((args.bind, args.port), production_handler(base, os.environ.get('PETZ_TRUSTED_PROXY_HOST', '')))
     except (OSError, ValueError, KeyError, TypeError) as error:
+        logging.error('Cannot start game backend: %s', error)
         close_logging(log_state)
         parser.exit(1, f'Cannot start game backend: {error}\n')
     def stop(*_):

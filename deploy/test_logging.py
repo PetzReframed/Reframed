@@ -1,5 +1,6 @@
 """Asset-free production log rotation and HTTP privacy checks."""
 import io
+import contextlib
 import logging
 from pathlib import Path
 import socket
@@ -68,6 +69,28 @@ class LoggingTests(unittest.TestCase):
                 with self.assertRaises(PermissionError):
                     configure_logging({'PETZ_LOG_DIR': folder}, io.StringIO())
             self.assertEqual(logging.getLogger().handlers, before)
+
+    def test_startup_failure_is_logged_before_handlers_close(self):
+        from deploy.server import main
+        with tempfile.TemporaryDirectory() as folder:
+            previous = list(logging.getLogger().handlers)
+            level = logging.getLogger().level
+            stream = io.StringIO()
+            with patch.dict('os.environ', {'PETZ_LOG_DIR': folder}, clear=True), \
+                 patch('sys.argv', ['deploy.server']), \
+                 patch('deploy.server.load_project_assets', side_effect=ValueError('startup-sentinel')), \
+                 patch('deploy.server.GameServer') as listener, \
+                 contextlib.redirect_stdout(stream), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as result:
+                    main()
+                self.assertEqual(result.exception.code, 1)
+                listener.assert_not_called()
+            self.assertIn('ERROR Cannot start game backend: startup-sentinel', (Path(folder)/'server.log').read_text())
+            self.assertIn('startup-sentinel', stream.getvalue())
+            self.assertEqual(logging.getLogger().handlers, previous)
+            self.assertEqual(logging.getLogger().level, level)
+            # On Windows, successful deletion also proves the file handler closed.
+            (Path(folder)/'server.log').unlink()
 
     def test_http_privacy_and_bounded_exception(self):
         with tempfile.TemporaryDirectory() as folder:
