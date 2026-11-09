@@ -92,7 +92,9 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const spinner=doc.createElement('span'),label=doc.createElement('span');spinner.className='petz-loading-indicator';spinner.setAttribute('aria-hidden','true');availability.apply(spinner,'toolbar.loading_indicator');progress.append(spinner,label);
  // The page's CSP blocks <style> elements, so the rules are a constructed sheet adopted by the document.
  if(typeof view.CSSStyleSheet==='function'){const css=new view.CSSStyleSheet();css.replaceSync('.petz-loading-indicator{display:inline-block;box-sizing:border-box;width:16px;height:16px;margin:0 8px 0 0;vertical-align:-3px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;will-change:transform;animation:petz-loading-turn .9s linear infinite}.petz-loading-indicator[hidden]{display:none}@keyframes petz-loading-turn{to{transform:rotate(360deg)}}@keyframes petz-loading-pulse{to{opacity:.3}}@media (prefers-reduced-motion:reduce){.petz-loading-indicator{border-color:#fff;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,css];}
- overlay.append(start,progress);viewport.append(workspace,overlay);
+ const discord=doc.createElement('a');discord.href='https://discord.gg/6YS8SAqZsV';discord.textContent=t('action.discord');discord.target='_blank';discord.rel='noopener noreferrer';
+ Object.assign(discord.style,{pointerEvents:'auto',marginTop:'12px',padding:'12px',color:'#fff',font:'14px Tahoma, sans-serif',textDecoration:'underline'});
+ overlay.append(start,discord,progress);viewport.append(workspace,overlay);
  const crashDialog=createBrowserCrashDialog({document:doc,t,configuration:uiConfiguration.crashReports,area:workspace,reload:()=>view.location.reload()}),crashAttachments=createBrowserCrashAttachments({document:doc,configuration:uiConfiguration.crashReports});
  const {copy:copyError,download:downloadError,send:sendError,status:copyStatus,details:errorDetails,text:errorText}=crashDialog;
  let currentErrorReport=null;
@@ -210,6 +212,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(phase!=='playing')mobileControls.releaseArrows();
   idleMenu.hidden=!['idle','closed'].includes(phase);idleMenu.style.display=idleMenu.hidden?'none':'flex';
   availability.apply(start,'toolbar.start',{hidden:!['idle','awaiting-audio'].includes(phase),disabled:!['idle','awaiting-audio'].includes(phase)||importing});
+  discord.hidden=phase!=='idle'||start.hidden;
   syncFileControls();
   touchControls.hidden=phase!=='playing';
   overlay.style.display=start.hidden&&progress.hidden?'none':'flex';syncRateOverlay();

@@ -33,6 +33,51 @@ def pins():
     files=[Path(__file__)]
     return{str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest()for p in files if p.is_file() and '__pycache__' not in p.parts}
 
+def print_failure_diagnostics(out, result):
+    """Print bounded failure evidence before the workflow deletes its local output."""
+    print('Browser acceptance failed: '+json.dumps(result),flush=True)
+    evidence={}
+    try:
+        path=out/'evidence.json'
+        if path.stat().st_size>8*1024*1024:
+            raise ValueError('evidence exceeds diagnostic read limit')
+        evidence=json.loads(path.read_text(encoding='utf-8'))
+        if not isinstance(evidence,dict):raise ValueError('evidence is not an object')
+    except (OSError,ValueError) as exc:
+        print('Cannot read browser evidence: '+str(exc)[:500],flush=True)
+        evidence={}
+    summary={key:evidence[key] for key in
+             ('runtime','failureStage','stage','error','failureSnapshot','failureSnapshotError')
+             if key in evidence}
+    for key in ('cleanupErrors','errors','badResponses'):
+        if evidence.get(key):summary[key]=evidence[key][:5]
+    print('Failure evidence: '+json.dumps(summary,ensure_ascii=True)[:6000],flush=True)
+    trace=evidence.get('traceback')
+    if trace:
+        print('Original traceback (bounded):\n'+str(trace)[-6000:],flush=True)
+    else:
+        try:
+            with (out/'run.log').open('rb') as log:
+                log.seek(0,2);size=log.tell();log.seek(max(0,size-6000))
+                tail=log.read(6000).decode('utf-8',errors='replace')
+            print('Browser child log tail (bounded):\n'+tail,flush=True)
+        except OSError as exc:
+            print('Cannot read browser child log: '+str(exc)[:500],flush=True)
+
+
+def failure_snapshot(page):
+    """Read a small public-session snapshot with a short diagnostic deadline."""
+    handle=page.wait_for_function("""() => {
+        const session=globalThis.entryModule?.applicationSession;
+        if (!session) return {unavailable: 'Application session is not loaded'};
+        const state=session.snapshot(), app=state.application;
+        return {phase:state.phase, error:state.error,
+                application:app ? {state:app.state, tick:app.tick, error:app.error} : null};
+    }""",timeout=2000)
+    try:return handle.json_value()
+    finally:handle.dispose()
+
+
 def child(a):
     out=a.out;browser=context=page=pw=None;before=pins();(out/'pins-before.json').write_text(json.dumps(before,indent=2));e={'status':'running','runtime':a.runtime,'url':a.url,'browserChannel':a.browser_channel or 'chromium'};cleanup=[];errors=[];bad=[];requests=[];responses=[]
     def record(stage,**values):e.update(values);e['stage']=stage;(out/'evidence.json').write_text(json.dumps(e,indent=2));print(stage,flush=True)
@@ -61,6 +106,7 @@ def child(a):
         config=context.request.get(origin+'/api/runtime-config');e['configResponse']={'url':config.url,'status':config.status};assert config.status==200
         e['runtimeConfig']=config.json();build=e['runtimeConfig'].get('buildId');assert build and (not a.expected_build_id or build==a.expected_build_id)
         record('production-config-read',url=origin,buildId=build)
+        record('page-startup')
         page.goto(origin+('/?runtime=main'if a.runtime=='main'else'/'),wait_until='domcontentloaded')
         page.evaluate("async()=>{const entry=document.querySelector('script[type=module][src]');if(!entry)throw Error('Missing application entry');window.entryModule=await import(entry.src);}")
         until=time.monotonic()+120
@@ -77,10 +123,12 @@ def child(a):
         worker=any(w.url.split('?',1)[0].endswith('/browser-native-application-worker.js')for w in page.workers)
         assert worker==(a.runtime=='worker') and page.evaluate('crossOriginIsolated')
         record('playing',initial=state,isolated=True,actualRuntime='worker'if worker else'main')
+        record('ordinary-updates')
         start=state['application']['tick'];until=time.monotonic()+20
         while page.evaluate('entryModule.applicationSession.snapshot().application.tick')<start+60:
             assert time.monotonic()<until and not errors and not bad
             page.wait_for_timeout(100)
+        record('licence-check')
         page.screenshot(path=str(out/'playing.png'))
         page.locator('[role=menubar] [data-ui-control="menu.help"]:visible').click()
         page.locator('[role=menubar] [data-ui-command="61311"]:visible').click()
@@ -92,9 +140,13 @@ def child(a):
         assert not errors and not bad and not e['testEndpointRequests']
         e['status']='passed'
     except BaseException as exc:
-        record('failed',status='failed',error=repr(exc),traceback=traceback.format_exc())
+        failure_stage=e.get('stage','browser-setup')
+        record('failed',status='failed',failureStage=failure_stage,error=repr(exc),traceback=traceback.format_exc())
         if page and not page.is_closed():
-            try:page.screenshot(path=str(out/'failure.png'))
+            try:e['failureSnapshot']=failure_snapshot(page)
+            except BaseException as other:e['failureSnapshotError']=str(other)[:2000]
+            record('failed')
+            try:page.screenshot(path=str(out/'failure.png'),timeout=2000)
             except BaseException as other:cleanup.append(str(other))
             try:e['failureClose']=closed()
             except BaseException as other:cleanup.append(str(other))
@@ -109,7 +161,10 @@ def child(a):
             except BaseException as other:cleanup.append(str(other))
         after=pins();(out/'pins.json').write_text(json.dumps({'before':before,'after':after,'unchanged':before==after},indent=2))
         final_bad=bool(errors or bad or any('/tests/'in u for u in requests))
-        if before!=after or cleanup or final_bad:e['status']='failed'
+        if before!=after or cleanup or final_bad:
+            e['status']='failed'
+            e.setdefault('failureStage','cleanup')
+            e.setdefault('error','Source pins changed, browser errors, failed requests or cleanup errors')
         record('cleanup',cleanupErrors=cleanup,errors=errors,badResponses=bad,requests=requests,responses=responses,testEndpointRequests=[u for u in requests if '/tests/'in u])
         if sys.exc_info()[0] is None:assert before==after and not cleanup and not final_bad
 
@@ -128,5 +183,7 @@ def main():
             if os.name=='nt':subprocess.run(['taskkill','/PID',str(proc.pid),'/T','/F'],capture_output=True)
             else:os.killpg(proc.pid,signal.SIGKILL)
             code=proc.wait(timeout=20)
-    result={'exitCode':code,'watchdog':timed,'elapsedSeconds':time.monotonic()-started};(a.out/'terminal.json').write_text(json.dumps(result,indent=2));print(json.dumps(result));raise SystemExit(code or int(timed))
+    result={'exitCode':code,'watchdog':timed,'elapsedSeconds':time.monotonic()-started};(a.out/'terminal.json').write_text(json.dumps(result,indent=2));print(json.dumps(result))
+    if code or timed:print_failure_diagnostics(a.out,result)
+    raise SystemExit(code or int(timed))
 if __name__=='__main__':main()

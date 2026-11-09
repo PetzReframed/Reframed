@@ -186,6 +186,7 @@
   "picturePicker.dimensionsMismatch": "The BMP dimensions do not match its header.",
   "adoption.randomName": "Suggest a random name",
   "adoption.randomNameUnavailable": "Name suggestions are unavailable. You can still type a name.",
+  "action.discord": "Join our Discord",
   "action.run": "Run",
   "audio.start": "Start game",
   "audio.wait": "Tap Start game to enable sound and begin.",
