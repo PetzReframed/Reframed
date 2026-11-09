@@ -2,7 +2,9 @@
 import gzip
 import hashlib
 import json
+import os
 from pathlib import Path
+import stat
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -153,6 +155,56 @@ class CompressionTests(unittest.TestCase):
         self.assertTrue(targets[0].endswith('.gz'))
         self.assertEqual(targets[-1], tool.MANIFEST)
         self.assertFalse(list(self.out.glob('.compression-*')))
+
+    def test_permissions_are_set_before_each_atomic_publication(self):
+        (self.root / 'app.js').write_bytes(b'code ' * 200)
+        chmod, replace = tool.os.chmod, tool.os.replace
+        readable = set(); published = []
+        def make_readable(path, mode):
+            self.assertEqual(mode, 0o644)
+            self.assertTrue(Path(path).read_bytes())
+            chmod(path, mode)
+            readable.add(Path(path))
+        def publish(source, target):
+            self.assertIn(Path(source), readable)
+            published.append(Path(target).name)
+            return replace(source, target)
+        with patch.object(tool.os, 'chmod', side_effect=make_readable), \
+                patch.object(tool.os, 'replace', side_effect=publish):
+            result = tool.prepare(self.root, self.out, 'engine')
+        self.assertEqual(published, [entry['gzip'] for entry in result['entries']] + [tool.MANIFEST])
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX permission bits are required')
+    def test_gzip_and_manifest_are_readable_by_other_users_under_private_umask(self):
+        self.bundle()
+        (self.root / 'app.js').write_bytes(b'code ' * 200)
+        previous_umask = os.umask(0o077)
+        try:
+            for kind in ('engine', 'bundle'):
+                with self.subTest(kind=kind):
+                    result = tool.prepare(self.root, self.out, kind)
+                    self.assertTrue(result['entries'])
+                    for name in [entry['gzip'] for entry in result['entries']] + [tool.MANIFEST]:
+                        self.assertEqual(stat.S_IMODE((self.out / name).stat().st_mode), 0o644, name)
+        finally:
+            os.umask(previous_umask)
+
+    def test_permission_failure_preserves_target_and_removes_temporary_file(self):
+        self.out.mkdir()
+        target = self.out / tool.MANIFEST
+        for previous in (None, b'previous manifest'):
+            with self.subTest(existing=previous is not None):
+                if previous is not None: target.write_bytes(previous)
+                with patch.object(tool.os, 'chmod', side_effect=PermissionError('chmod failed')), \
+                        patch.object(tool.os, 'replace') as replace:
+                    with self.assertRaisesRegex(PermissionError, 'chmod failed'):
+                        tool.atomic_write(self.out.resolve(), tool.MANIFEST, b'new manifest')
+                    replace.assert_not_called()
+                if previous is None:
+                    self.assertFalse(target.exists())
+                else:
+                    self.assertEqual(target.read_bytes(), previous)
+                self.assertFalse(list(self.out.glob('.compression-*')))
 
 
 if __name__ == '__main__':

@@ -94,6 +94,9 @@ For multi-step tasks, state a brief plan:
 - Source unit gates must import without an original installation or assets.
   Reusable browser helpers must not eagerly read original files at import time;
   validate these gates in a sparse, asset-free checkout.
+- Validate generated image files as the non-root serving user. Temporary release
+  directories and compression files need public read/traverse permissions before
+  publication; retain startup diagnostics before CI container cleanup.
 - Local unit tests, YAML parsing and shell checks do not establish that a Docker
   image built, a hosted workflow passed, or a package was published. Record those
   outcomes only from the corresponding container or GitHub run.

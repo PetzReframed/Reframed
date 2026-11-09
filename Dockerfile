@@ -28,6 +28,8 @@ COPY --from=web-build /build/web/*.wasm web/
 COPY --from=web-build /build/web-release/ web-release/
 COPY --from=web-compression /build/web-compression/ web-compression/
 USER 10001:10001
+# Verify generated files as the serving user, not the root build user.
+RUN python -c "from pathlib import Path; from deploy.web_releases import WebReleases; from deploy.compression import CompressionIndex; WebReleases(Path('/app/web-release')); CompressionIndex(Path('/app/web-release'), Path('/app/web-compression'), 'engine')"
 EXPOSE 8081
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
     CMD ["python", "-m", "deploy.healthcheck"]
@@ -37,6 +39,7 @@ CMD ["python", "-m", "deploy.server", "--assets-dir", "/app/assets", "--web-rele
 FROM runtime AS ready
 COPY --link --from=runtime_assets /assets/ /app/assets/
 COPY --link --from=runtime_assets /http-compression/ /app/asset-compression/
+RUN python -c "from pathlib import Path; from petz.runtime_assets import load_runtime_assets; from deploy.compression import CompressionIndex; load_runtime_assets(Path('/app/assets')); CompressionIndex(Path('/app/assets/native-application'), Path('/app/asset-compression'), 'bundle')"
 CMD ["python", "-m", "deploy.server", "--assets-dir", "/app/assets", "--web-release-dir", "/app/web-release", "--engine-compression-dir", "/app/web-compression", "--release-cache-dir", "/data/engine-releases", "--asset-compression-dir", "/app/asset-compression", "--bind", "0.0.0.0", "--port", "8081"]
 
 # The published game includes its validated runtime assets.

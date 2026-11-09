@@ -84,7 +84,7 @@ jobs:
           npm ci --ignore-scripts
           npm run verify:wasm
           node --test tests/build-web-release.test.mjs
-          "$READY_WORK/venv/bin/python" -m unittest tests.test_asset_checkout_bytes tests.test_runtime_assets tests.test_server_runtime_assets tests.test_private_image_destination deploy.test_cache deploy.test_compression deploy.test_web_releases
+          "$READY_WORK/venv/bin/python" -m unittest tests.test_asset_checkout_bytes tests.test_runtime_assets tests.test_server_runtime_assets tests.test_private_image_destination deploy.test_container_readiness deploy.test_cache deploy.test_compression deploy.test_web_releases
       - name: Export only prepared runtime files and compress offline
         run: |
           "$READY_WORK/venv/bin/python" -m petz.runtime_assets --assets-dir "$APPROVED_ASSETS" --out "$READY_WORK/context/assets"
@@ -117,13 +117,7 @@ jobs:
             --mount "type=volume,source=$READY_CONTAINER-logs,target=/var/log/petz" \
             -e PETZ_SKIP_PREGAME=true -e PETZ_CRASH_REPORTS_ENABLED=false \
             -e PETZ_UI_HIDDEN= -e PETZ_UI_DISABLED= -e PETZ_LOG_DIR=/var/log/petz "$READY_IMAGE"
-          for attempt in $(seq 1 90); do
-            status="$(docker inspect --format '{{.State.Health.Status}}' "$READY_CONTAINER")"
-            if [ "$status" = healthy ]; then break; fi
-            if [ "$status" = unhealthy ]; then exit 1; fi
-            sleep 2
-          done
-          test "$status" = healthy
+          "$READY_WORK/venv/bin/python" -m deploy.wait_container "$READY_CONTAINER"
           "$READY_WORK/venv/bin/python" deploy/smoke.py --url http://127.0.0.1:18080
           "$READY_WORK/venv/bin/python" deploy/check_browser.py --url http://127.0.0.1:18080 --runtime worker --out "$READY_WORK/browser-worker"
           "$READY_WORK/venv/bin/python" deploy/check_browser.py --url http://127.0.0.1:18080 --runtime main --out "$READY_WORK/browser-main"

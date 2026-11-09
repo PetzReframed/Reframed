@@ -116,9 +116,10 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
   if((await fs.lstat(destination)).isSymbolicLink())throw Error('Existing release is a symlink');
   if(!(await fs.readFile(path.join(destination,'manifest.json'))).equals(manifestBytes))throw Error('Existing release manifest differs');
   for(const [name,bytes]of outputs){if((await fs.lstat(path.join(destination,name))).isSymbolicLink())throw Error('Existing release asset is a symlink');if(!(await fs.readFile(path.join(destination,name))).equals(bytes))throw Error('Existing immutable asset differs: '+name);}
+  await fs.chmod(destination,0o755);
  }else{
   const staging=await fs.mkdtemp(path.join(outRoot,'releases','.staging-'));
-  try{for(const [name,bytes]of outputs)await fs.writeFile(path.join(staging,name),bytes);await fs.writeFile(path.join(staging,'manifest.json'),manifestBytes);await fs.rename(staging,destination);}
+  try{for(const [name,bytes]of outputs)await fs.writeFile(path.join(staging,name),bytes);await fs.writeFile(path.join(staging,'manifest.json'),manifestBytes);await fs.chmod(staging,0o755);await fs.rename(staging,destination);}
   catch(error){if(!path.resolve(staging).startsWith(path.resolve(outRoot,'releases')+path.sep))throw Error('Invalid staging cleanup path');await fs.rm(staging,{recursive:true,force:true});throw error;}
  }
  let html=await fs.readFile(path.join(webRoot,'index.html'),'utf8');

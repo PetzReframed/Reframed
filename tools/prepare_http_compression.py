@@ -117,6 +117,8 @@ def atomic_write(out, relative, data):
         with tempfile.NamedTemporaryFile(dir=target.parent, prefix='.compression-', delete=False) as stream:
             temporary = Path(stream.name)
             stream.write(data)
+        # Temporary files start at 0600; the image serves these as a different UID.
+        os.chmod(temporary, 0o644)
         os.replace(temporary, target)
     finally:
         if temporary is not None and temporary.exists():

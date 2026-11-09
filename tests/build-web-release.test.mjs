@@ -112,3 +112,15 @@ test('corrupt existing immutable output cannot be silently overwritten',async t=
 test('output inside canonical source is rejected',async t=>{
  const {web}=await fixture(t);await assert.rejects(buildWebRelease({webRoot:web,outRoot:path.join(web,'generated')}),/outside canonical/);
 });
+
+// POSIX mkdtemp permissions survive Docker COPY across build/runtime users.
+test('published releases are traversable by the non-owner runtime, including reused output',{skip:process.platform==='win32'},async t=>{
+ const {root,web}=await fixture(t),outRoot=path.join(root,'out');
+ const first=await buildWebRelease({webRoot:web,outRoot});
+ const directory=path.join(outRoot,'releases',first.release);
+ assert.equal((await fs.stat(directory)).mode&0o777,0o755);
+ await fs.chmod(directory,0o700);
+ const second=await buildWebRelease({webRoot:web,outRoot});
+ assert.equal(second.release,first.release);
+ assert.equal((await fs.stat(directory)).mode&0o777,0o755);
+});
