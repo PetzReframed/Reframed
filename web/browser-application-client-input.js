@@ -25,6 +25,7 @@ Object.freeze(BROWSER_PC_KEYS);
 export const BROWSER_DROPPED_KEY_CODES=Object.freeze(['Fn','FnLock','Help','Eject','Power','WakeUp','Lang5','Hyper','Super','Turbo','Abort','Resume','Suspend','Again','Copy','Cut','Find','Open','Paste','Props','Select','Undo','Hiragana','Katakana','NumpadBackspace','NumpadClear','NumpadClearEntry','NumpadHash','NumpadMemoryAdd','NumpadMemoryClear','NumpadMemoryRecall','NumpadMemoryStore','NumpadMemorySubtract','NumpadParenLeft','NumpadParenRight','NumpadStar','Unidentified']);
 const layout=new Set(['Backquote','Backslash','BracketLeft','BracketRight','Comma','Equal','IntlBackslash','IntlRo','IntlYen','Minus','Period','Quote','Semicolon','Slash','KanaMode','Lang1','Lang2','Lang3','Lang4','Convert','NonConvert']);
 for(const code of Object.keys(BROWSER_PC_KEYS))if(/^(Key|Digit)/.test(code))layout.add(code);
+const TAP_SLOP=10,TAP_REPEAT=24;
 export function createBrowserApplicationClientInput({container,messagePlatform,inputPlatform,sendMessage}){
  const doc=container?.ownerDocument,fail=n=>{throw Error(`Browser application client input requires ${n}.`);};
  if(!doc?.addEventListener||!messagePlatform?.hostServices?.postMessageA||!inputPlatform?.observePointer||typeof sendMessage!=='function')fail('DOM container, message/input owners and synchronous window procedure');
@@ -92,6 +93,9 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  function listen(owner,name,fn){owner.addEventListener(name,fn);listeners.push([owner,name,fn]);}
  // Touch owns one continuous native mouse gesture. The selected button stays
  // fixed until release; secondary contacts never retarget a held pet or toy.
+ // A tap may wander TAP_SLOP and a double tap's second tap may land TAP_REPEAT
+ // away, both in CSS pixels: a fingertip is the same size whatever scale the
+ // game is shown at (4 native pixels were 1.5 CSS pixels on a phone).
  function touchMouse(e,type,buttons){const t=touch;if(!t)return;t.point={clientX:e.clientX,clientY:e.clientY};mouse({type,target:windows.get(t.hwnd)?.client??e.target,clientX:e.clientX,clientY:e.clientY,buttons,button:t.button,detail:t.detail,shiftKey:false,ctrlKey:false,preventDefault:()=>e.preventDefault()});}
  function cancelTouch(){lastTap=null;if(!touch)return;const t=touch;touch=null;inputPlatform.observeButton(t.button,false);cancelPointerInput();pointerButtons=0;const client=windows.get(t.hwnd)?.client;if(client?.hasPointerCapture?.(t.id))client.releasePointerCapture(t.id);changeCapture(null);pointerId=null;}
  listen(doc,'pointerdown',e=>{
@@ -99,12 +103,11 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
   if(e.pointerType!=='touch'||touch||e.isPrimary===false||editable(e.target))return;
   const hwnd=hit(e.target);if(hwnd===null)return;
   const button=container.getAttribute?.('data-touch-mode')==='lift'?2:0;
-  const r=windows.get(hwnd).client.getBoundingClientRect(),sx=r.width?windows.get(hwnd).client.clientWidth/r.width:1,sy=r.height?windows.get(hwnd).client.clientHeight/r.height:1,x=(e.clientX-r.left)*sx,y=(e.clientY-r.top)*sy;
-  const double=lastTap&&lastTap.hwnd===hwnd&&lastTap.button===button&&e.timeStamp-lastTap.time>=0&&e.timeStamp-lastTap.time<=500&&Math.abs(x-lastTap.x)<=4&&Math.abs(y-lastTap.y)<=4;
-  touch={id:e.pointerId,hwnd,button,detail:double?2:1,start:{x,y},started:e.timeStamp,moved:false};lastTap=null;suppressMouse=true;pointerId=e.pointerId;pointerButtons=button===2?2:1;
+  const double=lastTap&&lastTap.hwnd===hwnd&&lastTap.button===button&&e.timeStamp-lastTap.time>=0&&e.timeStamp-lastTap.time<=500&&Math.hypot(e.clientX-lastTap.clientX,e.clientY-lastTap.clientY)<=TAP_REPEAT;
+  touch={id:e.pointerId,hwnd,button,detail:double?2:1,start:{clientX:e.clientX,clientY:e.clientY},started:e.timeStamp,moved:false};lastTap=null;suppressMouse=true;pointerId=e.pointerId;pointerButtons=button===2?2:1;
   windows.get(hwnd).client.setPointerCapture(e.pointerId);touchMouse(e,'mousedown',pointerButtons);
  });
- listen(doc,'pointermove',e=>{if(!touch){if(e.pointerType==='mouse')suppressMouse=false;return;}if(e.pointerId===touch.id){const r=windows.get(touch.hwnd).client.getBoundingClientRect(),w=windows.get(touch.hwnd).client;touch.moved||=Math.abs((e.clientX-r.left)*w.clientWidth/r.width-touch.start.x)>4||Math.abs((e.clientY-r.top)*w.clientHeight/r.height-touch.start.y)>4;touchMouse(e,'mousemove',touch.button===2?2:1);}else if(touch.point)inputPlatform.observePointer(touch.point);});
+ listen(doc,'pointermove',e=>{if(!touch){if(e.pointerType==='mouse')suppressMouse=false;return;}if(e.pointerId===touch.id){touch.moved||=Math.hypot(e.clientX-touch.start.clientX,e.clientY-touch.start.clientY)>TAP_SLOP;touchMouse(e,'mousemove',touch.button===2?2:1);}else if(touch.point)inputPlatform.observePointer(touch.point);});
  listen(doc,'pointerup',e=>{if(touch&&e.pointerId===touch.id){touchMouse(e,'mouseup',0);const t=touch;if(!t.moved&&t.detail===1&&e.timeStamp-t.started>=0&&e.timeStamp-t.started<=500)lastTap={hwnd:t.hwnd,button:t.button,...t.start,time:e.timeStamp};touch=null;pointerButtons=0;const client=windows.get(t.hwnd)?.client;if(client?.hasPointerCapture?.(t.id))client.releasePointerCapture(t.id);pointerId=null;return;}if(e.pointerId===pointerId)pointerButtons=e.buttons;});
  listen(doc,'pointercancel',e=>{if(touch&&e.pointerId===touch.id){cancelTouch();return;}if(e.pointerId===pointerId){cancelPointerInput();pointerButtons=0;changeCapture(null);pointerId=null;}});
  listen(doc,'lostpointercapture',e=>{if(touch&&e.pointerId===touch.id){cancelTouch();return;}if(pointerButtons&&e.pointerId===pointerId&&windows.get(capture)?.client===e.target){cancelPointerInput();changeCapture(null);}});

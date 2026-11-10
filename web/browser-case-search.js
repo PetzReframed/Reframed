@@ -58,8 +58,11 @@ export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>
   live(0x4c,1);
  }
  // Case drawing: the open Case's grid (+3de8..+3df0) and bounds (+144 top, +14c bottom) when they changed.
+ // The Case's size buttons run after input in the same update, so a Case made smaller is drawn that way
+ // before input sees it: the search closes with this drawing, not an update (three 60 FPS frames) later.
  function drawn(actor){
-  if(!open)return;const s=actor.execution,left=s.field3de8,top=s.field3dec,right=s.field3df0,upper=s.field144,lower=s.field14c;
+  if(!open)return;const s=actor.execution;if(s.field3c60!==1){close();return;}
+  const left=s.field3de8,top=s.field3dec,right=s.field3df0,upper=s.field144,lower=s.field14c;
   if(at!==null&&at[0]===left&&at[1]===top&&at[2]===right&&at[3]===upper&&at[4]===lower)return;
   at=[left,top,right,upper,lower];place(left,top,right,upper,lower,actor);
  }

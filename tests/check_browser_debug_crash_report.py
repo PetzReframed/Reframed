@@ -49,17 +49,20 @@ def debug(browser,out,runtime,trigger='debug'):
   server=PetzHTTPServer(('127.0.0.1',0),Handler);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start();context=browser.new_context(viewport={'width':1200,'height':900},accept_downloads=True,has_touch=True);page=None
   try:
    page,errors,poll,tick=start(context,f'http://127.0.0.1:{server.server_port}',runtime)
-   # Controls stay inside the game in both phone orientations and desktop.
+   # Console errors and failed requests are kept with the evidence: a reload that cannot load says why.
+   e['console']=[];page.on('console',lambda m:e['console'].append([m.type,m.text[:500]]) if m.type=='error' else None);page.on('response',lambda r:e['console'].append(['http',r.status,r.url[-90:]]) if r.status>=400 else None);page.on('requestfailed',lambda r:e['console'].append(['requestfailed',r.url[-90:],str(r.failure)]))
+   # Controls stay outside the game, on the page, in both phone orientations and desktop.
    e['controlsLayout']=[]
    for width,height in [(390,844),(844,390),(1200,900)]:
     page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(100)
+    page.touchscreen.tap(2,2)  # emulation does not always report a coarse pointer; a touch shows the bar
     group=page.get_by_role('group',name='Touch controls',exact=True)
     group.get_by_role('button',name='Lift / right-click',exact=True).tap()
     assert page.locator('[aria-label="Petz game"]').get_attribute('data-touch-mode')=='lift'
     group.get_by_role('button',name='Interact',exact=True).tap()
-    layout=page.evaluate("""()=>{const game=document.querySelector('[aria-label="Petz game"]'),viewport=game.parentElement,layer=document.querySelector('[data-game-controls]'),group=layer.querySelector('[data-mobile-controls]'),r=viewport.getBoundingClientRect(),g=group.parentElement.getBoundingClientRect();return{viewport:[r.left,r.top,r.right,r.bottom],controls:[g.left,g.top,g.right,g.bottom],contained:viewport.contains(layer)&&!game.contains(layer),external:[...document.querySelector('main').children].filter(e=>e!==viewport&&!e.hidden).length};}""")
-    a,b,c,d=layout['viewport'];x,y,z,w=layout['controls']
-    assert layout['contained'] and layout['external']==0 and x>=a and y>=b and z<=c+1 and w<=d+1,layout
+    layout=page.evaluate("""()=>{const game=document.querySelector('[aria-label="Petz game"]'),group=document.querySelector('[data-touch-bar] [data-mobile-controls]'),r=game.getBoundingClientRect(),g=group.getBoundingClientRect();return{game:[r.left,r.top,r.right,r.bottom],controls:[g.left,g.top,g.right,g.bottom],inside:game.parentElement.contains(group),view:[innerWidth,innerHeight]};}""")
+    a,b,c,d=layout['game'];x,y,z,w=layout['controls']
+    assert not layout['inside'] and (z<=a or x>=c or w<=b or y>=d) and x>=0 and z<=layout['view'][0]+1 and w<=layout['view'][1]+1,layout
     e['controlsLayout'].append(layout)
    page.evaluate(SEED,list(PHOTO));before_files=page.evaluate(READ)
    posts=[];page.on('request',lambda req:posts.append(req.post_data) if req.method=='POST' and req.url.endswith('/api/crash-reports') else None)

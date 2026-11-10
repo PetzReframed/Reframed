@@ -24,6 +24,10 @@ READ="""d=>{const box=e=>{const r=e.getBoundingClientRect();return[Math.round(r.
  const link=d.querySelector('[data-intro-discord] a');
  return{caption:d.querySelector('.nd-caption')?.textContent,buttons,focus:document.activeElement?.textContent??null,dialog:box(d),link:link&&{text:link.textContent,href:link.href,target:link.target,rel:link.rel,box:box(link)}};}"""
 
+PHONE="""d=>{const box=e=>{const r=e.getBoundingClientRect();return[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)];},client=d.querySelector('canvas').parentElement,marker=d.querySelector('[data-native-control-id="6000"]'),canvas=client.querySelector(':scope > canvas'),progress=document.querySelector('p[role=status][aria-live=polite]:not([data-game-status])');
+ let picture=null;if(marker){const c=canvas.getBoundingClientRect(),k=c.width/parseFloat(canvas.width),x=parseFloat(marker.style.left),y=parseFloat(marker.style.top);picture=[Math.round(c.left+x*k),Math.round(c.top+y*k),Math.round(parseFloat(marker.style.width)*k),Math.round(parseFloat(marker.style.height)*k)];}
+ return{fonts:[...client.querySelectorAll(':scope > .nd-static')].filter(e=>e.textContent.trim()&&getComputedStyle(e).display!=='none'&&e!==marker).map(e=>getComputedStyle(e).fontSize),sideways:[getComputedStyle(client).overflowX,client.scrollLeft],picture,progress:progress&&!progress.hidden?getComputedStyle(progress).visibility:null};}"""
+
 def serve(hidden,disabled):
  base=handler_for(load_project_assets(),runtime_config={'hidden':hidden,'disabled':disabled,'skipPregame':False})
  class Handler(base):
@@ -65,8 +69,20 @@ def run(browser,runtime,out):
   assert gift.locator('[data-intro-discord]').count()==0,'only the Welcome page carries the link';assert not errors,errors;context.close()
   # A phone: the link opens by touch.
   context,page,dialog,errors=welcome(browser,f'http://127.0.0.1:{server.server_port}',runtime,viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
-  row=dialog.evaluate(READ);result['phone']={'dialog':row['dialog'],'link':row['link']['box']};assert row['dialog'][0]>=0 and row['dialog'][0]+row['dialog'][2]<=391,row
-  result['openedByTouch']=opens(context,page,dialog,touch=True);page.screenshot(path=str(out/'welcome-phone.png'));assert not errors,errors;context.close()
+  result['phone']={}
+  def phone(identity,name):
+   node=page.locator(PAGE%identity);node.wait_for(timeout=60000);page.wait_for_timeout(400);row=node.evaluate(READ);row.update(node.evaluate(PHONE));result['phone'][name]=row
+   # One readable column inside the screen: 16-pixel text, 44-pixel targets, the picture inside the panel, no startup line over it.
+   d=row['dialog'];assert d[0]>=0 and d[1]>=0 and d[0]+d[2]<=391 and d[1]+d[3]<=845,row
+   shown=[b for b in row['buttons'].values() if b['shown']];assert shown and all(b['box'][3]>=44 and b['box'][0]>=d[0] and b['box'][0]+b['box'][2]<=d[0]+d[2] for b in shown),row
+   assert row['fonts'] and all(f=='16px' for f in row['fonts']) and row['sideways']==['hidden',0] and row['progress'] in ('hidden',None),row
+   if row['picture']:assert row['picture'][0]>=d[0] and row['picture'][0]+row['picture'][2]<=d[0]+d[2]+1 and row['picture'][2]>200,row
+   page.screenshot(path=str(out/f'phone-{name}.png'));return node,row
+  dialog,row=phone(2006,'welcome');assert row['link']['box'][3]>=44 and row['link']['box'][1]+row['link']['box'][3]<=min(b['box'][1] for b in row['buttons'].values()),row
+  result['openedByTouch']=opens(context,page,dialog,touch=True)
+  dialog.get_by_role('button',name='How to Order',exact=True).tap();order,_=phone(2000,'order');order.get_by_role('button',name='OK',exact=True).tap();order.wait_for(state='detached',timeout=60000)
+  dialog.get_by_role('button',name='Next',exact=True).tap();gift,_=phone(2007,'gift');gift.get_by_role('button',name='Done',exact=True).tap();gift.wait_for(state='detached',timeout=60000)
+  assert not errors,errors;context.close()
  finally:server.shutdown();server.server_close()
  # intro.next disabled, then hidden: the Welcome page is the only startup page.
  for label,hidden,disabled in (('disabled',[],['intro.next']),('hidden',['intro.next'],[])):

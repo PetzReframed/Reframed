@@ -24,7 +24,7 @@ test('real touch pad drives original car keyboard branches without replacing nat
  core.clearGoals(actor);world.freeNativePetConstruction(actor);assert.equal(h.diagnostics().heapAllocations,0);assert.equal(h.stackDiagnostics().frames,0);input.dispose();
 });
 test('actual MAIN method and host/worker command transport reach the same held-key owner and preserve foreground',async()=>{
- const source=read('browser-native-application.js'),method=source.slice(source.indexOf('function setTouchArrow(code,held)'),source.indexOf('\nreturn Object.freeze({setTouchArrow'));
+ const source=read('browser-native-application.js'),methodStart=source.indexOf('function setTouchArrow(code,held)'),method=source.slice(methodStart,source.indexOf(String.fromCharCode(10),methodStart));
  const doc=dom(),input=createBrowserApplicationInputPlatform({container:doc.createElement()}),client={focus:o=>{assert.deepEqual(o,{preventScroll:true});focuses++;}};let focuses=0;
  let foreground=123,busy=false,running=true,frames=0;const main=new Function('input','windows','world','state','loop','debugBusy','heap','messages',method+';return setTouchArrow;')(input,{clientElement:()=>assert.fail('must not steal focus'),hostServices:{getForegroundWindow:()=>foreground}},{getShlGlobals:()=>({field540:123})},'initialized',{diagnostics:()=>({running})},()=>busy,{stackDiagnostics:()=>({frames})},{diagnostics:()=>({faulted:false})});
  const worker=read('browser-native-application-worker.js'),commands=new Function('application','const create=()=>{};'+worker.slice(worker.indexOf('const commands='),worker.indexOf('\nself.onmessage='))+';return commands;')({setTouchArrow:main});

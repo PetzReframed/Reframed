@@ -10,18 +10,19 @@ assert.ok(fixtureStart>=0&&fixtureEnd>fixtureStart);
 const dom=Function(fixtureSource.slice(fixtureStart,fixtureEnd)+';return dom;')();
 const source=readFileSync(new URL('../web/native-application-page.js',import.meta.url),'utf8');
 const descendants=node=>(node.children??[]).flatMap(child=>[child,...descendants(child)]);
-function mounted(){const f=dom({matchMedia:query=>({matches:query==='(pointer: coarse)',addEventListener(){},removeEventListener(){}})});f.session=mountNativeApplicationPage(f.root);f.page=f.root.children[0];f.layer=descendants(f.root).find(n=>n.dataset.gameControls==='true');f.viewport=f.layer.parentElement;f.workspace=f.viewport.children.find(n=>n['aria-label']==='Game area')??f.viewport.children[0];[f.nav,f.touch]=f.layer.children;return f;}
-test('actual page owns File and touch controls inside stable game viewport across native workspace replacement',()=>{
+function mounted(){const f=dom({matchMedia:query=>({matches:query==='(pointer: coarse)',addEventListener(){},removeEventListener(){}})});f.session=mountNativeApplicationPage(f.root);f.page=f.root.children[0];f.layer=descendants(f.root).find(n=>n.dataset.gameControls==='true');f.viewport=f.layer.parentElement;f.workspace=f.viewport.children.find(n=>n['aria-label']==='Game area')??f.viewport.children[0];[f.nav]=f.layer.children;f.touch=f.page.children.find(n=>n.dataset.touchBar==='true');return f;}
+test('actual page owns the File menu over the game and the touch bar outside it, across native workspace replacement',()=>{
  const f=mounted();assert.equal(f.viewport.parentElement,f.page);assert.equal(f.layer.parentElement,f.viewport);assert.notEqual(f.layer.parentElement,f.workspace);
- assert.equal(f.layer.style.pointerEvents,'none');assert.equal(f.layer.style.inset,'0');assert.equal(f.touch.style.bottom,'8px');assert.equal(f.touch.style.maxHeight,'45%');assert.equal(f.touch.style.overflow,'auto');
+ assert.equal(f.layer.style.pointerEvents,'none');assert.equal(f.layer.style.inset,'0');assert.deepEqual(f.layer.children,[f.nav]);
+ // The touch bar is the viewport's next sibling: in the page flow below the game, never over it.
+ assert.equal(f.touch.parentElement,f.page);assert.equal(f.page.children.indexOf(f.touch),f.page.children.indexOf(f.viewport)+1);assert.equal(descendants(f.viewport).includes(f.touch),false);
+ assert.equal(f.touch.style.position,undefined);assert.equal(f.touch.style.bottom,undefined);assert.equal(f.touch.style.maxWidth,'100%');
  assert.equal(f.nav.hidden,false);assert.equal(f.touch.hidden,true);assert.ok(descendants(f.nav).some(n=>n.textContent==='File'));
- const group=f.touch.children[0];assert.equal(group.dataset.mobileControls,'true');assert.equal(group.hidden,false);assert.equal(group.children[0].style.minHeight,'44px');
- // The strip spans the game's bottom edge but only its buttons take presses, so the game below stays reachable.
- assert.equal(f.touch.style.pointerEvents,'none');assert.equal(group.style.pointerEvents,'auto');assert.equal(group.style.width,'fit-content');
+ const group=f.touch.children[0];assert.equal(group.dataset.mobileControls,'true');assert.equal(group.hidden,false);assert.equal(group.children[0].style.minHeight,'44px');assert.equal(group.style.width,'fit-content');
  const frame=f.doc.createElement('canvas');f.workspace.replaceChildren(frame);
- assert.equal(f.layer.parentElement,f.viewport);assert.ok(f.viewport.children.includes(f.layer));assert.equal(f.touch.children[0],group);assert.ok(descendants(f.nav).some(n=>n.textContent==='File'));
+ assert.equal(f.layer.parentElement,f.viewport);assert.ok(f.viewport.children.includes(f.layer));assert.equal(f.touch.parentElement,f.page);assert.equal(f.touch.children[0],group);assert.ok(descendants(f.nav).some(n=>n.textContent==='File'));
  assert.equal(descendants(f.root).some(n=>['Close game','View error report'].includes(n.textContent)),false);
- assert.ok(f.page.children.every(n=>n===f.viewport||n.hidden),'no visible outside-game page controls');
+ assert.ok(f.page.children.every(n=>n===f.viewport||n===f.touch||n.hidden),'the touch bar is the only page control outside the game');
 });
 test('actual controls callback keeps idle menu and touch phases separate and releases held keys outside play',()=>{
  const f=mounted(),begin=source.indexOf(' function controls(){'),end=source.indexOf(' // Startup phases',begin);assert.ok(begin>=0&&end>begin);
@@ -29,6 +30,7 @@ test('actual controls callback keeps idle menu and touch phases separate and rel
  for(const phase of ['idle','loading','playing','stopped','failed','closed']){const before=releases;controls(phase);assert.equal(f.nav.hidden,!['idle','closed'].includes(phase),phase);assert.equal(f.touch.hidden,phase!=='playing',phase);assert.equal(releases-before,phase==='playing'?0:1,phase);}
  assert.equal(syncs,6);
 });
-test('real touch module preserves outer overlay geometry and native workspace ownership',()=>{
- const f=mounted(),group=f.touch.children[0],lift=group.children[1];lift.listeners.click();assert.equal(f.workspace['data-touch-mode'],'lift');assert.equal(f.touch.style.left,'8px');assert.equal(f.touch.style.right,'8px');assert.equal(f.touch.style.bottom,'8px');assert.equal(f.touch.style.position,'absolute');assert.equal(group.style.flexWrap,'wrap');
+test('real touch module selects the mode on the native workspace from the bar outside the game',()=>{
+ const f=mounted(),group=f.touch.children[0],[interact,lift]=group.children;lift.listeners.click();assert.equal(f.workspace['data-touch-mode'],'lift');assert.equal(lift['aria-pressed'],'true');assert.equal(lift.style.background,'#285b60');assert.equal(interact.style.background,'');assert.equal(group.style.flexWrap,'wrap');
+ assert.equal(f.session.snapshot().phase,'idle');
 });

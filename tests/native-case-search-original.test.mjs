@@ -165,6 +165,19 @@ test('Case search closes when no open Case ran input in a world update, and foll
  assert.equal(search.text(),'','text typed before it closed is dropped');
  search.close();search.close();assert.equal(calls.filter(c=>c==='hide').length,2,'a scene change closes it once');
 });
+// The size buttons (Case phases, buttons 5 and 6) change +3c60 after the search's input ran in that update.
+test('a Case drawn smaller in the update that pressed its size button closes the search with that drawing',()=>{
+ for(const smaller of[0,2]){
+  const calls=[],search=createNativeCaseSearch({},{show:()=>calls.push('show'),hide:()=>calls.push('hide'),place:(...a)=>calls.push(a.slice(0,5))});
+  const s={field3c60:1,field3de8:100,field3dec:200,field3df0:300,field144:150,field14c:400},actor={execution:s},live=()=>{};
+  search.input(actor,live);search.drawn(actor);search.endUpdate();
+  // Next update: input still sees the open Case, then the button makes it smaller and it is drawn.
+  search.input(actor,live);s.field3c60=smaller;s.field3de8=40;search.drawn(actor);
+  assert.deepEqual(calls,['show',[100,200,300,150,400],'hide'],'hidden with the smaller drawing, never placed on it');assert.equal(search.text(),'');assert.equal(search.view(actor),null);
+  search.drawn(actor);search.endUpdate();search.input(actor,live);search.endUpdate();assert.equal(calls.filter(c=>c==='hide').length,1,'closed once');
+  s.field3c60=1;search.input(actor,live);search.drawn(actor);assert.deepEqual(calls.slice(-2),['show',[40,200,300,150,400]],'reopening shows it again');
+ }
+});
 
 // The field sits just above the Case bounds (handle included), or below them near the top of the game area.
 test('the Case search field is placed above the Case, or below it at the top of the client',()=>{

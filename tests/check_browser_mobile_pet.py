@@ -67,11 +67,11 @@ def run(browser,origin,runtime,pet,out):
     next_admission=time.monotonic()+15
    wait(10)
   row=native(page,PET);assert row and row['inArea'] and row['state'] not in (13,15,16),row
-  tap(page.get_by_role('button',name='Lift / right-click',exact=True));attempts=[]
+  attempts=[]  # Lift lasts for one gesture, so each attempt selects it again
   for _ in range(8):
    point=native(page,SCRUFF)
    if point and not point.get('missing'):
-    touch('touchStart',[(2,point['x'],point['y'])]);wait(5);row=native(page,PET);attempts.append(row)
+    tap(page.get_by_role('button',name='Lift / right-click',exact=True));touch('touchStart',[(2,point['x'],point['y'])]);wait(5);row=native(page,PET);attempts.append(row)
     if row['held'] and row['state']==9:break
     touch('touchEnd',[])
    wait(5)

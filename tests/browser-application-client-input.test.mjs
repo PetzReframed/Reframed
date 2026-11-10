@@ -84,3 +84,17 @@ test('real mouse hover resumes after touch while compatibility mouse and active-
   assert.equal(f.received.length,3);assert.equal(f.input.buttonDown(1),false);
  }finally{f.bridge.dispose();f.input.dispose();}
 });
+
+// Tap tolerances are in CSS pixels, whatever scale the game is shown at (this client shows 200 native pixels in 400).
+test('a fingertip tap may wander and its double tap may land nearby, measured on the screen',()=>{
+ const f=setup();f.container.getAttribute=()=>'interact';
+ const down=(id,x,y,time)=>f.event('pointerdown',{pointerType:'touch',pointerId:id,isPrimary:true,clientX:x,clientY:y,eventTime:time}),move=(id,x,y,time)=>f.event('pointermove',{pointerType:'touch',pointerId:id,clientX:x,clientY:y,eventTime:time}),up=(id,x,y,time)=>f.event('pointerup',{pointerType:'touch',pointerId:id,clientX:x,clientY:y,eventTime:time});
+ const downs=()=>{f.flush();const rows=f.received.filter(m=>m.message===513||m.message===515).map(m=>m.message);f.received.length=0;return rows;};
+ // 8 pixels of wander within the tap, and the second tap 20 pixels from the first: a double click.
+ down(1,100,120,1000);move(1,106,125,1040);up(1,106,125,1080);down(2,116,132,1250);up(2,116,132,1300);assert.deepEqual(downs(),[513,515]);
+ // The second tap 30 pixels away is a new single tap, and a later tap near it then doubles.
+ down(3,100,120,2000);up(3,100,120,2050);down(4,130,120,2200);up(4,130,120,2250);assert.deepEqual(downs(),[513,513]);down(5,128,122,2400);up(5,128,122,2450);assert.deepEqual(downs(),[515]);
+ // A drag of more than 10 pixels is not a tap, even when it ends where it began.
+ down(6,100,120,3000);move(6,112,120,3040);move(6,100,120,3080);up(6,100,120,3100);down(7,100,120,3200);up(7,100,120,3250);assert.deepEqual(downs(),[513,513]);
+ f.bridge.dispose();f.input.dispose();
+});

@@ -92,7 +92,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // the main-thread runtime runs a long step; reduced motion pulses its opacity instead. No script drives it.
  const spinner=doc.createElement('span'),label=doc.createElement('span');spinner.className='petz-loading-indicator';spinner.setAttribute('aria-hidden','true');availability.apply(spinner,'toolbar.loading_indicator');progress.append(spinner,label);
  // The page's CSP blocks <style> elements, so the rules are a constructed sheet adopted by the document.
- if(typeof view.CSSStyleSheet==='function'){const css=new view.CSSStyleSheet();css.replaceSync('.petz-loading-indicator{display:inline-block;box-sizing:border-box;width:16px;height:16px;margin:0 8px 0 0;vertical-align:-3px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;will-change:transform;animation:petz-loading-turn .9s linear infinite}.petz-loading-indicator[hidden]{display:none}@keyframes petz-loading-turn{to{transform:rotate(360deg)}}@keyframes petz-loading-pulse{to{opacity:.3}}@media (prefers-reduced-motion:reduce){.petz-loading-indicator{border-color:#fff;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,css];}
+ // On a small screen the rows of the File, Options, Web and Help menus are 44-pixel touch targets (the bar itself keeps its height).
+ if(typeof view.CSSStyleSheet==='function'){const css=new view.CSSStyleSheet();css.replaceSync('.petz-loading-indicator{display:inline-block;box-sizing:border-box;width:16px;height:16px;margin:0 8px 0 0;vertical-align:-3px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;will-change:transform;animation:petz-loading-turn .9s linear infinite}.petz-loading-indicator[hidden]{display:none}@keyframes petz-loading-turn{to{transform:rotate(360deg)}}@keyframes petz-loading-pulse{to{opacity:.3}}@media (prefers-reduced-motion:reduce){.petz-loading-indicator{border-color:#fff;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}@media (max-width:1055px){[role=menubar] [role=menu] [role^=menuitem]{min-height:44px}}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,css];}
  overlay.append(start,progress);viewport.append(workspace,overlay);
  const crashDialog=createBrowserCrashDialog({document:doc,t,configuration:uiConfiguration.crashReports,area:workspace,reload:()=>view.location.reload()}),crashAttachments=createBrowserCrashAttachments({document:doc,configuration:uiConfiguration.crashReports});
  const {copy:copyError,download:downloadError,send:sendError,status:copyStatus,details:errorDetails,text:errorText}=crashDialog;
@@ -101,15 +102,17 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  downloadError.addEventListener('click',()=>{if(currentErrorReport)downloadFile({name:`petz-error-${currentErrorReport.code}.log`,bytes:new TextEncoder().encode(currentErrorReport.text)});});
  copyError.addEventListener('click',async()=>{try{if(typeof view.navigator.clipboard?.writeText!=='function')throw Error('Clipboard unavailable');await view.navigator.clipboard.writeText(errorText.value);copyStatus.textContent=t('error.copied');}catch{errorDetails.open=true;errorText.focus();errorText.select();copyStatus.textContent=t('error.copyManual');}});
  const touchControls=doc.createElement('div'),idleMenu=doc.createElement('nav'),gameControls=doc.createElement('div');
- // Viewport-owned controls survive native workspace replacement and remain
- // unscaled touch targets inside the displayed game rectangle. The touch strip
- // itself passes presses through to the game; only its buttons take them.
+ // Page-owned controls survive native workspace replacement. The idle File menu
+ // lies over the top of the game area; the touch bar is the viewport's next
+ // sibling, outside the game, so it never covers the play area: below the game,
+ // or beside it where the layout finds that leaves the game larger.
  gameControls.dataset.gameControls='true';Object.assign(gameControls.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'15'});
  Object.assign(idleMenu.style,{position:'absolute',left:'0',top:'0',right:'0',pointerEvents:'auto'});
- Object.assign(touchControls.style,{position:'absolute',left:'8px',right:'8px',bottom:'8px',maxHeight:'45%',overflow:'auto',pointerEvents:'none',touchAction:'pan-y'});
- gameControls.append(idleMenu,touchControls);viewport.append(gameControls);page.append(viewport,fileInput);root.replaceChildren(page);
+ touchControls.dataset.touchBar='true';Object.assign(touchControls.style,{boxSizing:'border-box',maxWidth:'100%'});
+ gameControls.append(idleMenu);viewport.append(gameControls);page.append(viewport,touchControls,fileInput);root.replaceChildren(page);
  const gameStatus=createBrowserGameStatus({status,viewport});
- const mobileControls=createBrowserMobileControls({container:workspace,controls:touchControls,i18n,onArrow:(code,held)=>{if(!application||phase!=='playing'||held&&workspace.querySelector('[aria-modal="true"]'))return;void Promise.resolve(application.setTouchArrow?.(code,held)).catch(reason=>view.console.error(reason));}});createBrowserMobileLayout({page,viewport,workspace});
+ let mobileLayout=null;
+ const mobileControls=createBrowserMobileControls({container:workspace,controls:touchControls,i18n,onChange:()=>mobileLayout?.refresh(),onArrow:(code,held)=>{if(!application||phase!=='playing'||held&&workspace.querySelector('[aria-modal="true"]'))return;void Promise.resolve(application.setTouchArrow?.(code,held)).catch(reason=>view.console.error(reason));}});mobileLayout=createBrowserMobileLayout({page,viewport,workspace,touchBar:{element:touchControls,capable:()=>mobileControls.capable}});
  // help-menu.json's Help page (help.md) is one more topic of the help window, reread at each opening.
  const helpPage=helpMenu?.helpPage??null,helpViewer=createBrowserHelpViewer({container:workspace,i18n,load:async()=>{const r=await view.fetch('/api/native-help');if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();},portTopic:helpPage&&(async help=>browserHelpPortTopic(await loadBrowserHelpPage(helpPage,(...args)=>view.fetch(...args)).catch(error=>error),help,helpPage))});
  // Options > General Options > Presentation FPS (port setting): the player's choice, else PETZ_FPS.
@@ -207,7 +210,10 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  }
  // Native menus may be constructed in the worker and mounted after controls().
  // Update their real command nodes; there is no hidden external Save button.
- const fileControlsObserver=typeof view.MutationObserver==='function'?new view.MutationObserver(syncFileControls):null;fileControlsObserver?.observe(page,{childList:true,subtree:true});
+ // The startup line gives way to an original dialog that waits for the player (the Intro pages): on a small
+ // screen it would lie over that dialog, and nothing is starting while the player reads it.
+ const syncProgress=()=>{progress.style.visibility=phase==='initializing'&&workspace.querySelector('[role=dialog][data-native-dialog-id]')?'hidden':'';};
+ const fileControlsObserver=typeof view.MutationObserver==='function'?new view.MutationObserver(()=>{syncFileControls();syncProgress();}):null;fileControlsObserver?.observe(page,{childList:true,subtree:true});
  function controls(){
   if(phase!=='playing')mobileControls.releaseArrows();
   idleMenu.hidden=!['idle','closed'].includes(phase);idleMenu.style.display=idleMenu.hidden?'none':'flex';
@@ -218,7 +224,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  }
  // Startup phases sit at the bottom of the game area so the original splash
  // and Intro pages stay visible; resource loading is shown centred.
- function showProgress(text,bottom=false){loadingStage=phase==='loading'?(loadingStage??'files'):phase==='playing'?'scene-build':phase;label.textContent=text;progress.hidden=false;overlay.style.justifyContent=bottom?'flex-end':'center';controls();}
+ function showProgress(text,bottom=false){loadingStage=phase==='loading'?(loadingStage??'files'):phase==='playing'?'scene-build':phase;label.textContent=text;progress.hidden=false;overlay.style.justifyContent=bottom?'flex-end':'center';controls();syncProgress();}
  function hideProgress(){loadingStage=null;progress.hidden=true;controls();}
  const megabytes=n=>(n/1048576).toFixed(1),fileLabel=name=>({strings:t('progress.strings'),bytes:t('progress.bytes')})[name]??name.replace(/[A-Z]/g,c=>' '+c.toLowerCase());
  function loaderProgress(event){

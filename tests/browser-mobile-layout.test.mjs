@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {browserMobileFit,browserMobileDialogFit,browserMobileViewport} from '../web/browser-mobile-layout.js';
+import {browserMobileFit,browserMobileDialogFit,browserMobileViewport,browserMobilePlacement,BROWSER_TOUCH_COLUMN} from '../web/browser-mobile-layout.js';
 test('native fit preserves aspect ratio and logical point mapping in both orientations',()=>{
  for(const [w,h]of [[374,700],[828,260],[1024,768],[1400,1000]]){
   const fit=browserMobileFit(w,h);assert.ok(fit.width<=w&&fit.height<=h);assert.ok(Math.abs(fit.width/fit.height-4/3)<1e-12);assert.ok(fit.scale<=1);
@@ -16,4 +16,18 @@ test('dialogs fit separately from the small game scale without enlarging desktop
 test('pinch zoom keeps layout viewport dimensions while ordinary keyboard resizing remains visible',()=>{
  const view={innerWidth:390,innerHeight:844,visualViewport:{width:195,height:422,scale:2}};assert.deepEqual(browserMobileViewport(view),{width:390,height:844,pinched:true});
  view.visualViewport={width:390,height:400,scale:1};assert.deepEqual(browserMobileViewport(view),{width:390,height:400,pinched:false});
+});
+
+test('the touch bar goes below the game, or beside it where that leaves the game larger',()=>{
+ assert.equal(BROWSER_TOUCH_COLUMN,148);
+ // No touch bar (a narrow desktop window): the fit the page always had, 64 pixels kept below.
+ for(const [w,h]of [[374,836],[828,382],[1008,760]]){const p=browserMobilePlacement(w,h);assert.equal(p.side,false);assert.equal(p.availableHeight,h-64);assert.deepEqual([p.scale,p.width,p.height],Object.values(browserMobileFit(w,h-64)));}
+ // A phone upright is limited by width: the bar stays below and the game keeps its size.
+ const upright=browserMobilePlacement(374,836,{bar:true});assert.equal(upright.side,false);assert.equal(upright.scale,374/1024);
+ // Sideways it is limited by height: the column beside the game gives back the 64 pixels below.
+ const sideways=browserMobilePlacement(828,382,{bar:true}),before=browserMobileFit(828,382-64);assert.equal(sideways.side,true);assert.equal(sideways.availableHeight,374);assert.equal(sideways.scale,374/768);assert.ok(sideways.scale>before.scale*1.17);
+ assert.ok(sideways.width+8+BROWSER_TOUCH_COLUMN<=828,'the game and the column fit side by side');
+ const small=browserMobilePlacement(651,367,{bar:true});assert.equal(small.side,true);assert.ok(small.width+8+BROWSER_TOUCH_COLUMN<=651);assert.ok(small.height<=359);
+ // A tablet near 4:3 loses more to the column than to the row below.
+ assert.equal(browserMobilePlacement(1008,760,{bar:true}).side,false);assert.equal(browserMobilePlacement(100,400,{bar:true}).side,false);
 });
