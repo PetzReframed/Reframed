@@ -15,6 +15,7 @@ services:
         required: false
     environment:
       PETZ_CRASH_REPORTS_DIR: /data/reports
+      PETZ_REHOMING_DIR: /data/rehoming
       PETZ_LOG_DIR: /var/log/petz
       PETZ_TRUSTED_PROXY_HOST: ${PETZ_TRUSTED_PROXY_HOST:-}
     volumes:

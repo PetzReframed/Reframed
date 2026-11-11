@@ -34,7 +34,7 @@ function fatalRuntimeFailure(error){
 }
 
 
-async function create({buffer,roots,locale='en',photoFormat:photoPreference='bmp',petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,voiceFeedback:feedback=true,weatherFast:fast=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false}){
+async function create({buffer,roots,locale='en',photoFormat:photoPreference='png',petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,voiceFeedback:feedback=true,weatherFast:fast=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false}){
  bridge=connectBrowserWorkerPage({buffer,roots,post});
  const {container,optionStorage,audioContext,viewport}=bridge;
  // General Options' Presentation FPS changes the frame rate here; the page persists it and presents with it.
@@ -68,6 +68,8 @@ async function create({buffer,roots,locale='en',photoFormat:photoPreference='bmp
   onOptionsRequest:kind=>post({k:'options',v:kind}),
   onHelpMenuRequest:item=>post({k:'helpMenu',v:item}),
   onJukeboxRequest:value=>post({k:'jukebox',v:value}),
+  onRehomeRequest:kind=>post({k:'rehome',v:kind}),
+  onRehomeConfirm:()=>new Promise((resolve,reject)=>{const id=nextPictureRequest++;pictureRequests.set(id,{resolve,reject});post({k:'rehomeConfirm',i:id});}),
   onSceneLoad:load=>post({k:'sceneLoad',v:load}),
   // WinHelpA (Help > Help...): the page owns the help viewer window.
   onHelpRequest:request=>post({k:'help',v:request})});
@@ -94,6 +96,14 @@ const commands={
  hostApply:value=>application.hostOptions.apply(value),
  cheatSnapshot:()=>application.cheatOptions.snapshot(),
  cheatApply:value=>application.cheatOptions.apply(value),
+ // Rehoming (port addition, native-adoption-rehome.js): pet files cross as base64 text.
+ rehomeSnapshot:()=>application.rehoming.snapshot(),
+ rehomeFile:id=>application.rehoming.file(id),
+ rehomeSurrender:id=>application.rehoming.surrender(id),
+ rehomeVisit:text=>application.rehoming.visit(text),
+ rehomeVisitor:()=>application.rehoming.visitor(),
+ rehomeSendHome:()=>application.rehoming.sendHome(),
+ rehomeForget:()=>application.rehoming.forget(),
  // Voice commands (port addition, off by default): one word per update, see native-voice-recognition.js.
  voiceEnable:value=>application.voiceOptions.enable(value),
  voiceDisable:()=>application.voiceOptions.disable(),
@@ -105,7 +115,7 @@ const commands={
 };
 
 self.onmessage=async({data})=>{
- if(data.k==='pictureResult'||data.k==='openFileResult'){const pending=pictureRequests.get(data.i);if(!pending)return;pictureRequests.delete(data.i);if(data.e)pending.reject(Object.assign(Error(data.e.m),{name:data.e.n}));else pending.resolve(data.v);return;}
+ if(data.k==='pictureResult'||data.k==='openFileResult'||data.k==='rehomeConfirmResult'){const pending=pictureRequests.get(data.i);if(!pending)return;pictureRequests.delete(data.i);if(data.e)pending.reject(Object.assign(Error(data.e.m),{name:data.e.n}));else pending.resolve(data.v);return;}
  if(data.w!==undefined){bridge.dispatch(data);return;}
  if(data.k!=='command')return;
  try{const value=await commands[data.name](...data.args);bridge?.flush();publishSnapshot();post({k:'result',i:data.i,v:value===undefined?null:JSON.parse(JSON.stringify(value))});}

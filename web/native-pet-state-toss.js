@@ -16,6 +16,9 @@ import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js'
 import {createNativePetEndFloorPlay} from './native-pet-end-floor-play.js';
 import {createNativePetState} from './native-pet-state.js';
 import {randomSample} from './goal-selection.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {createNativeToyUse} from './native-toy-use.js';
+import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
 
 // Toss states entered through Pet+714 (Plan98 tossSpriteWithPet):
 // State79 toss 5bdeec (4fb250..4fb388), State80 wait 5bdefc (4fb430..4fb52d)
@@ -42,6 +45,7 @@ export function createNativePetStateToss(world){
    if(slot===0xbc)return createNativeStoredActions(actor,world).suppressNextAutoTransition();
   }
   if(slot===0x274&&(nativeFamilyRoomToyKind(table)||isNativeEnchantedBoxTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x274,0x220,0x2a8].includes(slot))return slot===0x274?createNativeToyUse(world,invoke).use(actor,...args):slot===0x220?setNativeAlpoHolder(actor,world,...args):undefined; //State81 on a Mouse: MouseSprite 5b7124 keeps AlpoSprite::SetUsed 4a88f0, SetGrabbing 4a86e0 and the pets' RET 8 PlayFoleySound 519180
   return call('invokeUnknownNativeTossStateVirtual',actor,table,slot,...args);
  }
  const child=(actor,slot,...args)=>invoke(actor,actor.execution.field0,slot,...args);

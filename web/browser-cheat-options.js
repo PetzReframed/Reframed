@@ -15,6 +15,7 @@ export const BROWSER_CHEAT_CONTROLS=Object.freeze({
  'stop-pregnancy':'stop_pregnancy','swap-sex':'swap_sex',
  'retake-picture':'retake_picture','retake-pictures':'retake_pictures',
  'set-room-weather':'room_weather','set-room-time':'room_time',
+ 'neglect-pet':'neglect_pet','delete-pet':'delete_pet','reset-neglect':'reset_neglect','restore-pet':'restore_pet',
 });
 export const browserCheatControlKey=action=>'menu.options.cheat_options.'+BROWSER_CHEAT_CONTROLS[action];
 const ARGUMENTS={'set-age':['value'],'grow-up':['value'],'set-need':['need','value'],'set-trait':['trait','value'],'set-mini-game':['game','wins','played'],'speed-up-pregnancy':['seconds'],'love':['partnerId'],'make-pregnant':['partnerId','litterSize']};
@@ -26,7 +27,7 @@ export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allo
  const inventoryActions=new Set(['unlock-toys','unlock-rooms']),roomActions=new Set(['set-room-weather','set-room-time']),allPets=new Set(['retake-pictures']),petActions=new Set(Object.keys(BROWSER_CHEAT_CONTROLS).filter(action=>!inventoryActions.has(action)&&!roomActions.has(action)));let pending=false;
  function ready(){const s=runtimeSnapshot();return s?.state==='initialized'&&s.phase===2;}
  function current(message){
-  const active=ready(),result={ready:active,...(!active?{reason:'Start the game before using cheats.'}:{}),inventory:active?inventory.snapshot():null,pets:active?pets.snapshot():[],room:active?rooms?.snapshot()??null:null};
+  const active=ready(),result={ready:active,...(!active?{reason:'Start the game before using cheats.'}:{}),inventory:active?inventory.snapshot():null,pets:active?pets.snapshot():[],room:active?rooms?.snapshot()??null:null,...(active&&pets.stored?pets.stored():{})};
   if(message)result.message=message;
   return JSON.parse(JSON.stringify(result));
  }

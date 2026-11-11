@@ -10,6 +10,9 @@ import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {randomSample} from './goal-selection.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {createNativeToyUse} from './native-toy-use.js';
+import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
 
 // State29 StateLeanOnLedge (descriptor5bdfec, execute4fdaa0..4fdcdb), entered
 // only through Pet+6b0 LeanOnLedge2 (4f48b0), which Plan CaptureSprite (554e7e)
@@ -32,6 +35,7 @@ export function createNativePetStateLeanOnLedge(world){
    if([0xe8,0xf8,0x328,0x38c,0x394].includes(slot))return createNativePetPickupAttachment(world).invoke(actor,table,slot,...args);
   }
   if(slot===0x274&&(toy(table)||isNativeEnchantedBoxTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x274,0x220,0x2a8].includes(slot))return slot===0x274?createNativeToyUse(world,invoke).use(actor,...args):slot===0x220?setNativeAlpoHolder(actor,world,...args):undefined; //a Mouse taken from a ledge: MouseSprite 5b7124 keeps AlpoSprite::SetUsed 4a88f0, SetGrabbing 4a86e0 and the pets' RET 8 PlayFoleySound 519180
   return call('invokeUnknownNativeLeanOnLedgeVirtual',actor,table,slot,...args);
  }
  const child=(actor,slot,...args)=>invoke(actor,actor.execution.field0,slot,...args);

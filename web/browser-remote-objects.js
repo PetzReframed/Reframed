@@ -131,6 +131,10 @@ export function createBrowserRemoteWorkerObjects({call,post=null,canvasFactory=n
 // preventDefault applies; pointer movement and non-cancelable events do not.
 // The worker's only wheel listener (the game client's WM_MOUSEWHEEL) always
 // cancels, so the page cancels a wheel itself and does not wait.
+// Typed text (beforeinput insertText) into an edit marked data-native-subclassed
+// is inserted by the worker's WM_CHAR procedure (browser-intro-dialog-platform.js):
+// the page cancels the browser's insertion itself and still waits, so a worker
+// answering after the bound inserts it late but once, never twice.
 const ASYNC_EVENTS=new Set(['pointermove','pointerrawupdate','mousemove','wheel']);
 export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent,eventTimeoutMilliseconds=250,onEventTimeout=()=>{}}){
  const objects=new Map(),ids=new WeakMap(),stubs=new Map(),sent=new Map(),stubsReceived=new Map();let nextId=1,sequence=0,asyncError=null;
@@ -176,6 +180,7 @@ export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent
    if(isServing())return decode(nested(message));
    const event=args[0];
    if(typeof Event==='function'&&event instanceof Event&&event.type==='wheel')event.preventDefault();
+   if(typeof Event==='function'&&event instanceof Event&&event.type==='beforeinput'&&event.inputType==='insertText'&&typeof event.data==='string'&&event.target?.dataset?.nativeSubclassed==='true')event.preventDefault();
    if(typeof Event==='function'&&event instanceof Event&&event.cancelable&&!ASYNC_EVENTS.has(event.type)){
     message.e=++sequence;post(message);
     if(!awaitEvent(message.e,eventTimeoutMilliseconds))onEventTimeout(event);

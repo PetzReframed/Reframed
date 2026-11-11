@@ -95,3 +95,11 @@ test('SetWindowPos moves or resizes the normal rectangle without changing visibi
  assert.equal(f.host.setWindowPos(f.hwnd,null,0,0,120,80,0x16),true);assert.deepEqual([f.element.style.left,f.element.style.width,f.element.style.height],['40px','120px','80px']);
  assert.throws(()=>f.host.setWindowPos(f.hwnd,null,0,0,1,1,0x10),/NOZORDER/);assert.equal(f.host.setWindowPos({},null,0,0,1,1,0x15),false);
 });
+test('a window bound with shownTop is drawn no higher than that row while the game reads its own rectangle',()=>{
+ // The page shows the game area from row 26 (browser-game-area.js); a dialog the game puts above it is drawn at that row.
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),platform=createBrowserWindowPlatform(heap),host=platform.hostServices,hwnd={},element={style:{}},viewport=()=>({left:0,top:0,right:1024,bottom:768});
+ platform.bindWindow(hwnd,{element,rect:{left:40,top:0,right:340,bottom:200},viewport,repaint:()=>{},shownTop:26});assert.equal(element.style.top,'26px');assert.equal(element.style.height,'200px');
+ const out=heap.registerStaticStorage(new Uint8Array(16));host.getWindowRect(hwnd,out);assert.deepEqual(Array.from(new Int32Array(out.buffer,out.byteOffset,4)),[40,0,340,200]);
+ host.setWindowPos(hwnd,0,40,100,0,0,0x15);assert.equal(element.style.top,'100px');host.setWindowPos(hwnd,0,40,-30,0,0,0x15);assert.equal(element.style.top,'26px');
+ const other={},plain={style:{}};platform.bindWindow(other,{element:plain,rect:{left:0,top:0,right:10,bottom:10},viewport,repaint:()=>{}});assert.equal(plain.style.top,'0px');
+});

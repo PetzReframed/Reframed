@@ -173,6 +173,8 @@ def camera(page, poll, tick, name):
 def run(browser, origin, runtime):
     OUT.mkdir(parents=True, exist_ok=True)
     context = browser.new_context(viewport={'width': 1200, 'height': 900}, accept_downloads=True)
+    # This workflow checks the original's BMP files: the player has chosen BMP in the Petz Photo dialog.
+    context.add_init_script("try{localStorage.setItem('petz-port.photo-format','bmp');}catch{}")
     out = {'runtime': runtime}
     page = None; errors = []
     try:

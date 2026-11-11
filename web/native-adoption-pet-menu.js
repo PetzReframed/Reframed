@@ -5,6 +5,8 @@ import {createNativeCasePetPopup} from './native-case-pet-popup.js';
 import {createNativeApplicationNotice} from './native-application-notice.js';
 // Browser-only choice; original breed command IDs stay 3000 + descriptor row.
 export const NATIVE_ADOPTION_RANDOM_COMMAND=0xef01;
+// Port addition: "Petz Looking for a Home" after Random (native-adoption-rehome.js).
+export const NATIVE_ADOPTION_LOOKING_COMMAND=0xef02;
 export function nativeAdoptionEligibleBreedCount(world){
  const skip=world.nativePigsBunnies===true?0:(world.getShlGlobals().field278===2?1:0)+1;
  return Math.max(0,(world.global66a59c|0)-skip);
@@ -50,6 +52,9 @@ export function createNativeAdoptionPetMenu(world){
    d.setUint32(at(0x24),44,true);d.setUint32(at(0x28),0x1b,true);d.setUint32(at(0x30),row===0?3:0,true);d.setUint32(at(0x34),NATIVE_ADOPTION_RANDOM_COMMAND,true);
    heap.writePointer(raw,at(0x3c),null);heap.writePointer(raw,at(0x40),null);heap.writePointer(raw,at(0x48),randomLabel);d.setUint32(at(0x4c),randomLabel.indexOf(0),true);
    call('insertMenuItemA',menu,0,1,span(0x24,44));
+   const looking=world.nativeAdoptionRehome?.looking();
+   if(looking){span(0x24,44).fill(0);const text=span(0x64,0xf0);text.fill(0);text.set(looking.label.subarray(0,0xef));d.setUint32(at(0x24),44,true);d.setUint32(at(0x28),0x1b,true);d.setUint32(at(0x30),looking.state,true);d.setUint32(at(0x34),NATIVE_ADOPTION_LOOKING_COMMAND,true);
+    heap.writePointer(raw,at(0x3c),null);heap.writePointer(raw,at(0x40),null);heap.writePointer(raw,at(0x48),text);d.setUint32(at(0x4c),text.indexOf(0),true);call('insertMenuItemA',menu,1,1,span(0x24,44));}
    const button=s.field3d04!==0?16:0;d.setInt32(at(0x14),s['field'+(0x3c68+button).toString(16)],true);d.setInt32(at(0x18),s['field'+(0x3c64+button).toString(16)],true);
    call('clientToScreen',shell().field540,span(0x14,8));
    const current=shell().field75c,x=d.getInt32(at(0x14),true),y=d.getInt32(at(0x18),true);d.setInt32(at(0x50),9,true);

@@ -6,6 +6,8 @@ from pathlib import Path
 ENV_PATH = Path(__file__).resolve().parent.parent / '.env'
 KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_SKIP_PREGAME', 'PETZ_FRAME_INTERPOLATION', 'PETZ_FPS', 'PETZ_PIGS_BUNNIES', 'PETZ_PREVENT_OFFLINE_NEGLECT', 'PETZ_PREVENT_PUT_AWAY_NEGLECT', 'PETZ_MAX_PETS')
 FRAME_INTERPOLATION = ('pose', 'translation', 'off')
+# Earlier UI control names still accepted in .env files.
+RENAMED_CONTROLS = {'menu.options.general_options.photo_format': 'photo.format', 'menu.options.cheat_options.restore_runaway': 'menu.options.cheat_options.restore_pet'}
 
 def load_environment_values(keys, path=ENV_PATH, environ=None):
     values = {}
@@ -38,9 +40,9 @@ def load_environment_values(keys, path=ENV_PATH, environ=None):
 def load_runtime_config(path=ENV_PATH, environ=None):
     values = load_environment_values(KEYS, path, environ)
     def controls(key):
-        rows = [x.strip() for x in values.get(key, '').split(',') if x.strip()]
+        rows = [RENAMED_CONTROLS.get(x.strip(), x.strip()) for x in values.get(key, '').split(',') if x.strip()]
         for row in rows:
-            if not re.fullmatch(r'(?:menu(?:\.[a-z0-9_]+)*|goto(?:\.[a-z0-9_]+)*|intro(?:\.(?:how_to_order|next))?|case(?:\.search)?|command\.[0-9]+|toolbar(?:\.(?:start|save_pets|import_pet|close_game|back_up|restore|loading_indicator))?|window(?:\.(?:minimize|maximize|close))?)', row):
+            if not re.fullmatch(r'(?:menu(?:\.[a-z0-9_]+)*|goto(?:\.[a-z0-9_]+)*|intro(?:\.(?:how_to_order|next))?|case(?:\.search)?|photo(?:\.(?:format|options))?|adoption(?:\.(?:rehome(?:\.share)?|looking_for_home))?|command\.[0-9]+|toolbar(?:\.(?:start|save_pets|import_pet|close_game|back_up|restore|loading_indicator))?|window(?:\.(?:minimize|maximize|close|restore_minimized))?)', row):
                 raise ValueError(f'{key}: invalid UI control {row!r}')
         return list(dict.fromkeys(rows))
     def boolean(key, default):

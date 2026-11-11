@@ -46,9 +46,12 @@ export function createNativeAdoptionSpriteUpdate(world,updateScenePhase){
    const blocked=!nil(ref('global66a088'));const selected=blocked?null:ref('global66a098');
    if(blocked||(!nil(selected)&&selected!==actor)){
     for(let i=0;i<4;i++)if(s[state(i)]===1){s[state(i)]=0;if(flag(i))setFlag(i,0);else s[frame(i)]=(s[frame(i)]-1)|0;dirty(i);}
+    world.nativeAdoptionRehome?.input(actor,0,0,false,false,true,r=>virtual(actor,s.field0,0x48,r,1));
    }else{
     const mouse=shell(),x=mouse.field2f8,y=mouse.field2fc;
     const inside=i=>{const r=rect(i);return x>=r.field0&&x<r.field8&&y>=r.field4&&y<r.fieldc;};
+    // Port addition: the Rehome a Pet button beside Go To (native-adoption-rehome.js), with Go To's sound.
+    const rehome=world.nativeAdoptionRehome;if(rehome&&rehome.input(actor,x,y,byte(shell(),0x2da)&&!byte(shell(),0x2db),!byte(shell(),0x2da)&&byte(shell(),0x2db),false,r=>virtual(actor,s.field0,0x48,r,1)))virtual(actor,s.field0,0x2a4,stack.record(0x44,20),0,0,100,0,0);
     if(byte(shell(),0x2da)&&!byte(shell(),0x2db)){
      for(let i=0;i<4;i++){
       if(inside(i)){shell().field514=10;s[state(i)]=(s[state(i)]+1)|0;s[frame(i)]=(s[frame(i)]+1)|0;dirty(i);}

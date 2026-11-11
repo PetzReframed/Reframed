@@ -16,10 +16,11 @@ const isMouse=a=>a?.execution?.field0===NATIVE_MOUSE_SPRITE_TABLES.root;
 // Mouse traits (+3d4c): 44-byte rows, value at +4.
 const trait=(heap,mouse,index)=>{const b=heap.bytes(heap.readPointer(mouse,0x3d4c),index*44+4,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};
 const state=m=>`${m.execution.field3d00.field4}/${m.execution.field3d48.field4}`;
-// A point of `toy` that no other sprite in `cover` covers.
+// A point of `toy` that no other sprite in `cover` covers. Columns are 2% apart
+// from the left edge: a can placed beside the Case shows only a narrow strip.
 function freePoint(toy,cover){
  const inside=(p,b)=>p.x>=b.left&&p.x<b.right&&p.y>=b.top&&p.y<b.bottom,b=box(toy),others=cover.filter(a=>a!==toy).map(box);
- for(let fy=.5;fy<.95;fy+=.1)for(let fx=.1;fx<.95;fx+=.05){const p={x:Math.round(b.left+(b.right-b.left)*fx),y:Math.round(b.top+(b.bottom-b.top)*fy)};if(!others.some(o=>inside(p,o)))return p;}
+ for(let fy=.5;fy<.95;fy+=.1)for(let fx=.02;fx<.98;fx+=.02){const p={x:Math.round(b.left+(b.right-b.left)*fx),y:Math.round(b.top+(b.bottom-b.top)*fy)};if(!others.some(o=>inside(p,o)))return p;}
  return null;
 }
 
@@ -30,14 +31,16 @@ function freePoint(toy,cover){
 // 49cdd0). A Mouse out of its hole under the can's pour rectangle (Sprite_WCan
 // RunUpdate 4a62c6..4a633f) gets trait 1 = 100 and drops what it holds. A Mouse
 // still in its hole (GlobalMouseStateMachine +3d00 state 1) is skipped.
-// Synthetic: none; only the Shell's mouse fields change.
+// Synthetic: the General Options "No Host Characters in Scene" box is ticked
+// (Shell +3f0; the fixture installs only the test cat's breed, not the Back
+// Yard host's Pig 0x3fc or Bunny 0x3fd). Otherwise only the Shell's mouse fields change.
 test('Back Yard: the Mice come along through its Lairs, and the Watering Can poured on a Mouse frightens it',context=>observePlayerInteraction(context,async owners=>{
  const {world,heap,step,area}=owners,manager=world.global66a810;
  const scene=()=>heap.pointerWords(manager.field4c).slice(0,manager.field50).filter(Boolean),mice=()=>scene().filter(isMouse);
  assert.equal(mice().length,5,'startup builds five MouseSprites');
  assert.deepEqual(mice().map(m=>m.execution.flag3d5c),[0,0,1,1,1],'two Mice, then three Cockroaches');
  assert.ok(mice().every(m=>m.execution.field3b64===area),'all start in the Family Room');
- const yard=await installOriginalScene(owners,'backYard',{toys:['Watering Can','Flowers','Stick']});
+ owners.shell.flag3f0=1;const yard=await installOriginalScene(owners,'backYard',{toys:['Watering Can','Flowers','Stick']});
  yard.travel();for(let n=0;n<10&&manager.field4.fieldc!==yard.room;n++)step(`go${n}`,{x:100,y:100},false);
  assert.equal(manager.field4.fieldc,yard.room,'Go To enters the Back Yard');assert.equal(owners.actor.execution.field3b64,yard.room,'the pet comes along');
  // Each Mouse is now a child of one of the Back Yard's Lairs, in its hole (state 1).

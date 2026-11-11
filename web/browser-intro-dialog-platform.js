@@ -2,6 +2,7 @@ import {parseNativeDialogTemplate} from './native-dialog-template.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {installClassicDialogStyle,classicDialogFrame,classicDialogFont,classicLabel} from './browser-classic-dialog-style.js';
 import {browserCaptionDrag,moveBrowserNativeWindow} from './browser-caption-drag.js';
+import {BROWSER_GAME_TOP} from './browser-game-area.js';
 import {browserWheelDelta,trackbarWheelLines} from './browser-trackbar-wheel.js';
 
 // Convert displayed CSS pixels back to the original control/client coordinates.
@@ -167,7 +168,7 @@ export function createBrowserIntroDialogPlatform(memory,{container,resourceServi
   let resolve,reject;const promise=modal?new Promise((yes,no)=>{resolve=yes;reject=no;}):null,ownerElement=dialogs.get(parent)?.element??resolveWindowElement(parent),w={extension:extra,modal,module,id,parent,entry,param,template,units:u,frame,font:Object.freeze({css:u.font}),overlay,element,title,caption,client,canvas,procedure,procedureAsync,host,children:[],resolve,reject,promise,ending:false,busy:false,paintDepth:0,defaultId:0,ownerElement,ownerInert:ownerElement?.inert,ownerAria:ownerElement?.getAttribute('aria-disabled'),focusBefore:doc.activeElement};
   w.hwnd=messagePlatform.createWindow(event=>event.message===0x111&&!modal&&w.procedureAsync?sendFinalMessageA(w.hwnd,0x111,event.wParam,event.lParam):call(w,event.message,event.wParam,event.lParam)); /*a posted WM_COMMAND to a modeless dialog with an asynchronous procedure (the Editor's TrackPopupMenu rows, e.g. Load Bitmap) runs as one of its commands, as sendFinalMessageA does*/dialogs.set(w.hwnd,w);if(modal){stack.push(w);w.exitModal=messagePlatform.enterModal?.()??null;} /*DialogBox's modal loop keeps delivering WM_TIMER to the game (browser-message-platform.js)*/if(modal&&ownerElement){if(ownerElement===container||ownerElement.contains(container)){w.siblings=[...ownerElement.children].filter(child=>child!==container&&!child.contains(container)).map(child=>({child,inert:child.inert}));for(const {child}of w.siblings)child.inert=true;}else ownerElement.inert=true;ownerElement.setAttribute('aria-disabled','true');} /*a dialog hosted inside its owner keeps itself interactive*/changeTitle(w,displayTitle);
   const outerWidth=width+frame.left+frame.right,outerHeight=height+frame.top+frame.bottom,center=Boolean(template.style&0x800),left=host?u.x(template.x):center?bounds.left+Math.trunc((bounds.right-bounds.left-outerWidth)/2):bounds.left+u.x(template.x),top=host?u.y(template.y):center?bounds.top+Math.trunc((bounds.bottom-bounds.top-outerHeight)/2):bounds.top+u.y(template.y); //DS_CENTER: centred in the work area (the game viewport)
-  const initial={left,top,right:left+outerWidth,bottom:top+outerHeight};windowPlatform.bindWindow(w.hwnd,{element,rect:initial,viewport,visible:modal||Boolean(template.style&0x10000000),repaint:()=>paint(w),clientInsets:()=>({left:frame.left,top:frame.top,right:frame.right,bottom:frame.bottom})});surface.bindWindow(w.hwnd,canvas);
+  const initial={left,top,right:left+outerWidth,bottom:top+outerHeight};windowPlatform.bindWindow(w.hwnd,{element,rect:initial,viewport,visible:modal||Boolean(template.style&0x10000000),repaint:()=>paint(w),clientInsets:()=>({left:frame.left,top:frame.top,right:frame.right,bottom:frame.bottom}),shownTop:host?undefined:BROWSER_GAME_TOP});surface.bindWindow(w.hwnd,canvas);
   try{
    if(template.menu!==''){w.menuHandle=resourceServices.loadMenuA(module,template.menu.ordinal??template.menu);if(nil(w.menuHandle))fail('loaded dialog menu');const bar=doc.createElement('div');Object.assign(bar.style,{position:'absolute',left:`${frame.left}px`,right:`${frame.right}px`,top:`${frame.top-22}px`,zIndex:'1'});element.appendChild(bar);w.menu=menuPlatform.attachMenu(w.menuHandle,bar,w.hwnd,{nativeMenuLoop:true,editorFileMenu:(template.menu.ordinal??template.menu)===206&&(entry?.address??entry)===0x10017010});}
    if(!modal&&template.style&0x40){call(w,0x30,w.font,0);if(w.ending||!dialogs.has(w.hwnd))return null;}
@@ -210,6 +211,9 @@ export function createBrowserIntroDialogPlatform(memory,{container,resourceServi
  // Edit subclassing: typed characters reach an installed GWL_WNDPROC as WM_CHAR;
  // the default Edit procedure inserts them. Paste stays the Edit control's own
  // WM_PASTE path, as in Windows, and is not filtered by WM_CHAR procedures.
+ // A subclassed edit carries data-native-subclassed, so the worker runtime's page
+ // cancels the browser's own insertion even when the worker answers late
+ // (browser-remote-objects.js); the procedure then inserts each character once.
  // Double-click (Windows' message queue, as Wine's win32u message.c reimplements it): for a window whose class has
  // CS_DBLCLKS (LISTBOX has it) a second press of the same button on the same window less than GetDoubleClickTime
  // (500 ms) after the first, with the same key state (wParam), and less than SM_CXDOUBLECLK/2 and SM_CYDOUBLECLK/2
@@ -225,7 +229,7 @@ export function createBrowserIntroDialogPlatform(memory,{container,resourceServi
  function editText(c){return c.multiline?c.node.value.replace(/\r?\n/g,'\r\n'):c.node.value;}
  function editDefault(c,message,wp,lp){if(message===0x102){const n=c.node,start=n.selectionStart??n.value.length,end=n.selectionEnd??start;n.setRangeText(String.fromCharCode(wp),start,end,'end');c.text=n.value;changed(c);return 0;}return controlMessage(c,message,wp,lp);}
  function getWindowLongA(hwnd,index){const c=controls.get(hwnd);if(!c)return other('getWindowLongA',[hwnd,index]);if(index===-4)return c.wndproc;if(index===-21)return c.userData;fail('recovered control window long');}
- function setWindowLongA(hwnd,index,value){const c=controls.get(hwnd);if(!c)return other('setWindowLongA',[hwnd,index,value]);if(index===-4){const old=c.wndproc;c.wndproc=nil(value)?WINDOW_DEFAULT:value;return old;}if(index===-21){const old=c.userData;c.userData=value;return old;}fail('recovered control window long');}
+ function setWindowLongA(hwnd,index,value){const c=controls.get(hwnd);if(!c)return other('setWindowLongA',[hwnd,index,value]);if(index===-4){const old=c.wndproc;c.wndproc=nil(value)?WINDOW_DEFAULT:value;if(c.edit){if(c.wndproc===EDIT_DEFAULT||c.wndproc===WINDOW_DEFAULT)delete c.node.dataset.nativeSubclassed;else c.node.dataset.nativeSubclassed='true';}return old;}if(index===-21){const old=c.userData;c.userData=value;return old;}fail('recovered control window long');}
  function callWindowProcA(proc,hwnd,message,wp,lp){const c=controls.get(hwnd);if(c&&(proc===CONTROL_DEFAULTS.get(c.trackbar?TRACKBAR:c.item.className.ordinal)||proc===WINDOW_DEFAULT))return c.edit?editDefault(c,message,wp,lp):controlMessage(c,message,wp,lp);if(!c)return other('callWindowProcA',[proc,hwnd,message,wp,lp]);return subclassed({...c,wndproc:proc},message,wp,lp);}
  // Trackbar (TBS_BOTH|TBS_NOTICKS in dialog 224): a range input. TBM_GETPOS 0x400, TBM_SETPOS 0x405, TBM_SETRANGE 0x406
 // (MAKELONG(min, max)) and TBM_SETTICFREQ 0x414; dragging sends WM_HSCROLL (TB_THUMBTRACK with the

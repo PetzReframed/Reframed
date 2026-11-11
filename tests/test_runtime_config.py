@@ -23,6 +23,15 @@ class RuntimeConfigTests(unittest.TestCase):
  def test_player_backup_toolbar_controls(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=toolbar.back_up\nPETZ_UI_DISABLED=toolbar.restore')['hidden'],['toolbar.back_up'])
   self.assertEqual(self.load('PETZ_UI_DISABLED=toolbar.restore')['disabled'],['toolbar.restore'])
+ def test_photo_format_control_and_its_earlier_general_options_name(self):
+  self.assertEqual(self.load('PETZ_UI_HIDDEN=photo.format\nPETZ_UI_DISABLED=photo')['hidden'],['photo.format'])
+  self.assertEqual(self.load('PETZ_UI_DISABLED=photo')['disabled'],['photo'])
+  self.assertEqual(self.load('PETZ_UI_DISABLED=menu.options.general_options.photo_format,photo.format')['disabled'],['photo.format'])
+  self.assertEqual(self.load('PETZ_UI_HIDDEN=photo.options')['hidden'],['photo.options'])
+  with self.assertRaises(ValueError):self.load('PETZ_UI_HIDDEN=photo.size')
+ def test_cheat_restore_control_and_its_earlier_name(self):
+  self.assertEqual(self.load('PETZ_UI_HIDDEN=menu.options.cheat_options.restore_runaway')['hidden'],['menu.options.cheat_options.restore_pet'])
+  self.assertEqual(self.load('PETZ_UI_DISABLED=menu.options.cheat_options.restore_runaway,menu.options.cheat_options.restore_pet')['disabled'],['menu.options.cheat_options.restore_pet'])
  def test_loading_indicator_control(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=toolbar.loading_indicator')['hidden'],['toolbar.loading_indicator'])
   with self.assertRaises(ValueError):self.load('PETZ_UI_HIDDEN=toolbar.loading_spinner')
@@ -41,6 +50,8 @@ class RuntimeConfigTests(unittest.TestCase):
   with self.assertRaises(ValueError):self.load('PETZ_PIGS_BUNNIES=on')
  def test_process_environment_overrides_file_including_empty_value(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=menu.web',{'PETZ_UI_HIDDEN':'','PETZ_UI_DISABLED':'window.close'})['hidden'],[])
+  # Every documented window key loads, including the minimized window's Restore button.
+  self.assertEqual(sorted(self.load('PETZ_UI_HIDDEN=window.restore_minimized,window.minimize\nPETZ_UI_DISABLED=window.maximize,window')['hidden']),['window.minimize','window.restore_minimized'])
  def test_only_public_allowlisted_settings_are_exported(self):
   config=self.load('PASSWORD=secret\nAPI_TOKEN=private',{'PASSWORD':'secret','API_TOKEN':'private'})
   self.assertEqual(set(config),{'hidden','disabled','skipPregame','frameInterpolation','fps','pigsBunnies','preventOfflineNeglect','preventPutAwayNeglect','maxPets'})

@@ -100,14 +100,16 @@ export function createNativeAdoptionAdoptNow(world){
     kept[i]=1;const pet=slot(i).fieldc;
     if(nil(pet)||pet.execution.flag3e0c)continue;
     copyNativeLoadInfoBytes(descriptor,nativeLoadInfoStorage(heap.bytes(pet,0x3694,0x430)),0x430);
+    world.nativeAdoptionRehome?.naming(pet); //port addition: the naming dialog keeps a visitor's name
     if(!(yield* name(descriptor,pet.execution.field4b64,played)))continue;
+    if(world.nativeAdoptionRehome&&!(yield* world.nativeAdoptionRehome.adoptTask(pet)))continue; //port addition: a visitor from another player is adopted only once the server accepts it (native-adoption-rehome.js)
     kept[i]=0;adopted=true;
     const live=slot(i).fieldc;strcpy(heap.bytes(live,0x3696,0x100),descriptor.field2);petVirtual(live,0x474,0xf3);
     const info=()=>slot(i).fieldc.execution.field4b64;info().flag5bbb2=0;
     const counter=heap.registerStackStorage(new Uint8Array(8));try{call('queryPerformanceCounter',counter);info().field9bc=new DataView(counter.buffer,counter.byteOffset,8).getInt32(0,true);}finally{heap.releaseStackStorage(counter);}
     info().field5bbb4.field18=call('nextUnixTime',null);
     createNativePetIdentityInfo(world).adoptText(info().field5bbb8,shellText(0x240),-1);
-    const age=nativePetzInfoTraits(info().field9b0.field0)[8];createNativePetBiorhythmUpdate(world).traitVirtual(age,age.field0,0x10,12); //Age trait; 4db210 returns 12
+    if(!world.nativeAdoptionRehome?.isVisitor(slot(i).fieldc)){const age=nativePetzInfoTraits(info().field9b0.field0)[8];createNativePetBiorhythmUpdate(world).traitVirtual(age,age.field0,0x10,12);} //Age trait; 4db210 returns 12 (port addition: a visitor keeps its age)
     if(((descriptor.field314>>>3)&1)&&world.nativePigsBunnies!==true)info().flag5bbb1=1; //port switch: adopted pigs and bunnies can breed (native-pigs-bunnies.js)
     {const p=slot(i).fieldc.execution;if(p.field39a8&0x200)p.field39a8^=0x200;}
     const registry=call('getNativePetRegistry'),row=registry.appendDescriptor();copyNativeLoadInfoBytes(row,nativeLoadInfoStorage(heap.bytes(slot(i).fieldc,0x3694,0x430)),0x430);

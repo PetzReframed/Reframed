@@ -5,6 +5,7 @@
 // plus the choice of speech engine (port addition; browser-voice-capture.js).
 // Drawn as a classic dialog like General Options (browser-classic-dialog-style.js).
 import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
+import {BROWSER_GAME_TOP} from './browser-game-area.js';
 import {BROWSER_VOICE_ENGINES} from './browser-voice-capture.js';
 import {createBrowserI18n} from './browser-i18n.js';
 export function createBrowserVoicePanel({container,voice,i18n=createBrowserI18n()}){
@@ -16,7 +17,7 @@ export function createBrowserVoicePanel({container,voice,i18n=createBrowserI18n(
   close();
   const previous=doc.activeElement,overlay=node('div'),{dialog,body}=classicPortPanel(doc,t('voice.title'),close,t('dialog.closeWindow'));
   overlay.dataset.browserOptions='voice';
-  Object.assign(overlay.style,{position:'absolute',inset:'0',zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
+  Object.assign(overlay.style,{position:'absolute',inset:`${BROWSER_GAME_TOP}px 0 0`,zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',t('voice.title'));dialog.tabIndex=-1;
   const button=(label,action)=>{const b=classicPushButton(doc,label);b.addEventListener('click',()=>{if(!b.disabled)void action();});return b;};
   const intro=node('p',t('voice.intro'));

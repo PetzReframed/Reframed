@@ -5,7 +5,13 @@ export function createBrowserApplicationInputPlatform({container}){
  const down=new Set(),touchKeys=new Set(),pressed=new Set();let cursor=null,disposed=false,applicationPointers=new WeakMap(),pointerEpoch=0;
  const key=e=>Number.isInteger(e.keyCode)&&e.keyCode>0&&e.keyCode<256?e.keyCode:({Shift:16,Control:17,Alt:18})[e.key]??0;
  const keydown=e=>{const id=key(e);if(id){if(!down.has(id))pressed.add(id);down.add(id);}},keyup=e=>down.delete(key(e));
- const pointer=e=>{const rect=container.getBoundingClientRect(),sx=rect.width&&container.clientWidth?container.clientWidth/rect.width:1,sy=rect.height&&container.clientHeight?container.clientHeight/rect.height:1;cursor={x:Math.trunc((e.clientX-rect.left)*sx),y:Math.trunc((e.clientY-rect.top)*sy)};};
+ // A small-screen page may magnify the main window's picture (browser-mobile-layout.js). It then publishes
+ // data-view-zoom on the container: zoom, picture offset, then the window's left, top, width and height, all in
+ // container pixels. A pointer inside that window is over the picture point shown there, which is what the
+ // client's own mapping of the same pointer already reports.
+ const pointer=e=>{const rect=container.getBoundingClientRect(),sx=rect.width&&container.clientWidth?container.clientWidth/rect.width:1,sy=rect.height&&container.clientHeight?container.clientHeight/rect.height:1;let x=(e.clientX-rect.left)*sx,y=(e.clientY-rect.top)*sy;const view=container.getAttribute?.('data-view-zoom');
+  if(view){const [z,ox,oy,l,t,w,h]=view.split(' ').map(Number);if(z>1&&x>=l&&y>=t&&x<=l+w&&y<=t+h){x=l+(x-l-ox)/z;y=t+(y-t-oy)/z;}}
+  cursor={x:Math.trunc(x),y:Math.trunc(y)};};
  const button=(button,active)=>{const id={0:1,1:4,2:2}[button];if(id===undefined)return;if(active){if(!down.has(id))pressed.add(id);down.add(id);}else down.delete(id);};
  const blur=()=>{down.clear();touchKeys.clear();pointerEpoch++;};
  document.addEventListener('keydown',keydown);document.addEventListener('keyup',keyup);document.addEventListener('pointermove',pointer);document.defaultView.addEventListener('blur',blur);

@@ -21,7 +21,8 @@ export function createBrowserCrashAttachments({document,configuration={},openSto
   dispose();captureError='No visible game canvas was captured.';
   if(!configuration.screenshotEnabled)return{available:false,error:null};
   try{
-   const view=document.defaultView,rect=container.getBoundingClientRect(),left=Math.max(0,rect.left),top=Math.max(0,rect.top),right=Math.min(view.innerWidth,rect.right),bottom=Math.min(view.innerHeight,rect.bottom),width=Math.ceil(right-left),height=Math.ceil(bottom-top);
+   // The shot is the game as shown: inside the browser window and below the top of the page's game view (browser-game-area.js).
+   const view=document.defaultView,rect=container.getBoundingClientRect(),left=Math.max(0,rect.left),top=Math.max(0,rect.top,container.closest?.('[data-game-view]')?.getBoundingClientRect().top??0),right=Math.min(view.innerWidth,rect.right),bottom=Math.min(view.innerHeight,rect.bottom),width=Math.ceil(right-left),height=Math.ceil(bottom-top);
    if(width<=0||height<=0)throw Error(captureError);
    if(!Number.isFinite(width*height))throw Error('Game screenshot dimensions are invalid.');
    const scale=Math.min(1,Math.sqrt(MAX_PIXELS/(width*height)),4096/width,4096/height);

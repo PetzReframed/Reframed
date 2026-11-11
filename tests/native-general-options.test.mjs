@@ -146,3 +146,15 @@ test('native OK and Cancel both return zero; explicit command intent commits onl
   assert.equal(returned,0,'native EndDialog result does not identify OK');assert.equal(setting.enabled,commandId===1);f.api.procedure('dialog',2,0,0);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
 });
+test('IDOK leaves an option whose box the port layout hides at its current value instead of the box state',()=>{
+ // Auto Save Photos and Include Background In Photos (and Sound Effects) are hidden by browserGeneralOptionsLayout; the Petz Photo
+ // dialog may change them while General Options is open. OK must not write back what the hidden box was given at WM_INITDIALOG.
+ const f=fixture(),hidden=new Set([0x3fa,0x402,0x3f8,0x401,0x403]);f.world.isWindowVisible=c=>hidden.has(c.id)?0:1;f.api.procedure('dlg',0x110,0,0);
+ const before=Object.fromEntries(Object.entries(BOXES).map(([id,offset])=>[id,f.heap.bytes(f.shell,offset,1)[0]]));
+ for(const id of [0x3fa,0x402])f.heap.bytes(f.shell,BOXES[id],1)[0]^=1; //changed by the photo dialog meanwhile
+ for(const id of Object.keys(BOXES))f.control(+id).checked=1;
+ f.api.procedure('dlg',0x111,1,0);
+ for(const [id,offset] of Object.entries(BOXES))assert.equal(f.heap.bytes(f.shell,offset,1)[0],hidden.has(+id)?(+id===0x3fa||+id===0x402?before[id]^1:before[id]):1,Number(id).toString(16));
+ // Cancel stores nothing either way.
+ const g=fixture();g.world.isWindowVisible=()=>0;g.api.procedure('dlg',0x110,0,0);const kept=Object.values(BOXES).map(o=>g.heap.bytes(g.shell,o,1)[0]);for(const id of Object.keys(BOXES))g.control(+id).checked=1;g.api.procedure('dlg',0x111,2,0);assert.deepEqual(Object.values(BOXES).map(o=>g.heap.bytes(g.shell,o,1)[0]),kept);
+});

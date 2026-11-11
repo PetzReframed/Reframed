@@ -28,7 +28,7 @@ export function createNativeAdoptionSpriteDrawing(world){
    indexWord.field0=0;
    while((indexWord.field0|0)<4){const i=indexWord.field0|0;if(i<0||i>3){indexWord.field0=(i+1)|0;continue;}
     const button=viewsForActor().record(0x3c60+i*16,16),index=((frames.find(s.field3c24,strings[i])+readU16(actor,0x3cb0+i*4))<<16)>>16;
-    drawing.draw(s.field3c24,index,destination,button,button,253);
+    if(i===3&&world.nativeAdoptionRehome)world.nativeAdoptionRehome.drawGoTo(drawing,s.field3c24,index,destination,s);else drawing.draw(s.field3c24,index,destination,button,button,253); //port addition: the narrowed Go To (native-adoption-rehome.js)
     let source;
     if(i<2){const pet=heap.readPointer(actor,0x3cf0+i*16);
      if(pet!==null&&pet!==0){const offset=(0x3cb0+i*4),iconRect=viewsForActor().record(0x3cc4+i*16,16),frame=(readU16(actor,offset)<<16)>>16,film=virtual(pet,0x478);drawing.draw(film,frame,destination,iconRect,iconRect,253);const delta=readI32(actor,offset);placement.field8=button.field8;placement.field0=readI32(actor,0x3ccc+i*16);placement.field4=(button.field4+delta)|0;placement.fieldc=(button.fieldc+delta)|0;source=heap.bytes(pet,0x39c4);}
@@ -45,6 +45,7 @@ export function createNativeAdoptionSpriteDrawing(world){
     call('drawNativeAdoptionText440040',destination,text,textBounds,245,-1,1,1,width);
     indexWord.field0=(indexWord.field0+1)|0;
    }
+   world.nativeAdoptionRehome?.draw(drawing,s.field3c24,destination,s); //port addition: Rehome a Pet
    virtual(s.field3d1c,0x70,destination,0);
   }catch(error){if(!Number.isInteger(error?.nativeCode))retire=false;throw error;}finally{if(retire)heap.releaseStackStorage(raw);}
   function viewsForActor(){return createNativeHeapRecordViews(heap,heap.owner(actor));}

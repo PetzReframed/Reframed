@@ -1,0 +1,442 @@
+"""Rehoming server storage (petz/rehoming.py) and its strict pet reader (petz/pet_file.py).
+
+The pets are built here in the layout the game writes (native-petz-info-reading.js order), so no
+saved pet or original installation is needed; the browser check (check_browser_rehoming.py) uploads
+pets the game itself made."""
+from contextlib import contextmanager
+from dataclasses import replace
+import base64
+import http.client
+import json
+import os
+from pathlib import Path
+import struct
+import tempfile
+import threading
+from types import SimpleNamespace
+import unittest
+
+from petz.crash_reports import CrashReportConfig
+from petz.pet_file import PetFileError, read_pet, sanitize, STATE, FAMILY, PICTURE, LNZ_END
+from petz.rehoming import (CLAIM_MARGIN, CLAIM_SECONDS, RehomingConfig, RehomingRejected, RehomingStore, load_breeds,
+                          load_rehoming_config)
+from petz.server import PetzHTTPServer, handler_for
+
+BREEDS = frozenset({'Calico', 'Scottie'})
+
+
+def text(value):
+    return struct.pack('<i', len(value)) + value
+
+
+def ancestry(name, adopter, parents=()):
+    out = os.urandom(16) + text(name) + text(b'Calico') + text(adopter) + bytes(12) + b'\0'
+    for index in range(2):
+        out += (b'\1' + parents[index]) if index < len(parents) else b'\0'
+    return out
+
+
+def aggregate(lnz=b'[Species]\n1\n'):
+    return lnz + b'\0' + LNZ_END + lnz + b'\0' + LNZ_END + bytes(4 + 0xdc8) + struct.pack('<i', 0)
+
+
+def genome():
+    return b''.join(struct.pack('<i', n) + bytes(15 * n) for n in (41, 22, 25)) * 2
+
+
+def build_pet(name=b'Biscuit', breed=b'Calico', path=None, species=0, owner=b'Owner Alpha', comment=b'Likes yarn',
+              rows=(b'An old note',), lnz=b'[Species]\n1\n', brain=50, dependent=0, offspring=0, unborn=0, litter=0,
+              history=0, family=None, picture=None, tail=b'', guid=None):
+    header = bytearray(0x330)
+    struct.pack_into('<h', header, 0, 3000)
+    header[2:2 + len(name)] = name
+    header[0x102:0x102 + len(breed)] = breed
+    path = path if path is not None else b'\\Resource\\Catz\\' + breed + b'.cat'
+    header[0x202:0x202 + len(path)] = path
+    struct.pack_into('<iiI', header, 0x310, species, 0x10000, 0x0ACB0003)
+    header[0x320:0x330] = guid or os.urandom(16)
+    payload = STATE + bytes(1 + 32 + 1 + 32 + 0x960) + struct.pack('<9i', *([brain] * 9)) + bytes(4 + 6)
+    payload += struct.pack('<i', 512) + bytes(512) + struct.pack('<i', 15) + bytes(60) + struct.pack('<i', 512) + bytes(2048) + bytes(4)
+    payload += STATE + aggregate(lnz) + STATE + bytes([0, 0, dependent, unborn])
+    payload += struct.pack('<i', history) + b''.join(bytes(8) + struct.pack('<i', 0) * 2 for _ in range(history if 0 <= history < 100 else 0))
+    payload += struct.pack('<i', 0) + genome() + struct.pack('<i', litter)
+    if unborn:
+        payload += genome() + aggregate(lnz) * litter + ancestry(b'Kitten', b'Owner Alpha') + bytes(5)
+    payload += STATE + struct.pack('<i', 41) + bytes(41 * 23) + struct.pack('<i', 22) + bytes(22 * 23) + struct.pack('<5i', 0, 0, 0, 0, 0)
+    payload += FAMILY + bytes(4) + (family if family is not None else ancestry(name, owner, [ancestry(b'Mother', b'Owner Beta')]))
+    payload += text(owner) + text(comment) + bytes(4) + struct.pack('<i', len(rows)) + b''.join(text(r) + bytes(4) for r in rows)
+    payload += bytes([offspring]) + bytes(77) + struct.pack('<3i', 0, 0, 0)
+    struct.pack_into('<H', header, 0x31e, sum(payload) & 0xffff)
+    struct.pack_into('<H', header, 0x31c, sum(header) & 0xffff)
+    dib = picture if picture is not None else struct.pack('<IiiHHIIiiII', 40, 108, 80, 1, 24, 0, 25920, 0, 0, 0, 0) + bytes(25920) + bytes(5024)
+    return bytes(header) + payload + PICTURE + struct.pack('<i', len(dib)) + dib + tail
+
+
+def reseal(data):
+    """Recompute both checksums of a mutated synthetic pet (payload end found by the picture marker)."""
+    data = bytearray(data)
+    end = data.rindex(PICTURE)
+    struct.pack_into('<H', data, 0x31e, sum(data[0x330:end]) & 0xffff)
+    struct.pack_into('<H', data, 0x31c, 0)
+    struct.pack_into('<H', data, 0x31c, sum(data[:0x330]) & 0xffff)
+    return bytes(data)
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1_800_000_000.0
+
+    def __call__(self):
+        return self.now
+
+
+class PetFileTests(unittest.TestCase):
+    def test_valid_pet_reads_and_sanitizes(self):
+        pet = build_pet()
+        self.assertEqual({k: read_pet(pet, BREEDS)[k] for k in ('name', 'breed', 'species')}, {'name': 'Biscuit', 'breed': 'Calico', 'species': 'cat'})
+        clean = sanitize(pet, BREEDS)
+        for typed in (b'Owner Alpha', b'Owner Beta', b'Likes yarn', b'An old note'):
+            self.assertNotIn(typed, clean)
+        self.assertIn(b'Biscuit', clean)
+        self.assertIn(b'Mother', clean)
+        self.assertEqual(clean.count(b'Adoption Center'), 2)  # both adopters; the owner is emptied
+        cleaned = read_pet(clean, BREEDS)
+        self.assertEqual((cleaned['name'], cleaned['owner'][1], cleaned['comment'][1]), ('Biscuit', 0, 0))
+
+    def test_pregnant_pet_is_accepted(self):
+        read_pet(build_pet(unborn=1, litter=2), BREEDS)
+
+    def test_rejected_classes(self):
+        pet = build_pet()
+        end = pet.rindex(PICTURE)
+        family = pet.index(FAMILY)
+        cases = {
+            'empty': b'', 'garbage': os.urandom(len(pet)), 'png': b'\x89PNG\r\n\x1a\n' + bytes(2000),
+            'zip': b'PK\x03\x04' + bytes(2000), 'text': b'hello world' * 200,
+            'version': reseal(pet[:0x318] + struct.pack('<I', 0x0ACB0002) + pet[0x31c:]),
+            'header checksum': pet[:0x31c] + bytes([pet[0x31c] ^ 1]) + pet[0x31d:],
+            'payload checksum': pet[:0x400] + bytes([pet[0x400] ^ 1]) + pet[0x401:],
+            'trailing bytes': pet + b'\0',
+            'missing picture': pet[:end],
+            'picture size': reseal(build_pet(picture=struct.pack('<IiiHHIIiiII', 40, 4000, 4000, 1, 24, 0, 0, 0, 0, 0, 0) + bytes(25920))),
+            'picture depth': build_pet(picture=struct.pack('<IiiHHIIiiII', 40, 108, 80, 1, 8, 0, 0, 0, 0, 0, 0) + bytes(25920)),
+            'huge count': build_pet(history=0x7fffffff),
+            'negative count': build_pet(history=-1),
+            'brain range': build_pet(brain=101),
+            'long owner': build_pet(owner=b'x' * 300),
+            'control text': build_pet(comment=b'bad\x01text'),
+            'lnz too long': build_pet(lnz=b'A' * 70000),
+            'lnz binary': build_pet(lnz=b'[Species]\x7f\n'),
+            'dependent newborn': build_pet(dependent=1),
+            'mother of newborns': build_pet(offspring=1),
+            'litter count': build_pet(unborn=1, litter=5),
+            'path traversal': build_pet(path=b'\\Resource\\Catz\\..\\..\\Calico.cat'),
+            'path breed': build_pet(path=b'\\Resource\\Catz\\Siamese.cat'),
+            'species path': build_pet(species=1),
+            'unknown breed': build_pet(breed=b'Unicorn'),
+            'file name': build_pet(name=b'..\\evil'),
+            'name dots': build_pet(name=b'Biscuit.'),
+            'deep family': build_pet(family=self.deep(80)),
+            'family flag': build_pet(family=os.urandom(16) + text(b'A') + text(b'B') + text(b'C') + bytes(12) + b'\x09\0\0'),
+        }
+        for label, data in cases.items():
+            with self.subTest(label), self.assertRaises(PetFileError):
+                read_pet(data, BREEDS)
+        for cut in range(0, len(pet), 997):
+            with self.subTest(truncated=cut), self.assertRaises(PetFileError):
+                read_pet(pet[:cut], BREEDS)
+
+    @staticmethod
+    def deep(levels):
+        node = ancestry(b'Root', b'x')
+        for _ in range(levels):
+            node = ancestry(b'Kit', b'x', [node])
+        return node
+
+
+@contextmanager
+def store(**options):
+    with tempfile.TemporaryDirectory() as temporary:
+        clock = Clock()
+        config = replace(RehomingConfig(enabled=True, directory=Path(temporary) / 'rehoming'), **options)
+        yield RehomingStore(config, breeds=BREEDS, clock=clock), clock, Path(temporary) / 'rehoming'
+
+
+def upload(target, data, address='198.51.100.1'):
+    with target.admission('upload', address):
+        return target.upload({'pet': base64.b64encode(data).decode()})
+
+
+def claim(target, pet, address='203.0.113.9'):
+    with target.admission('visit', address):
+        return target.claim(pet, address)
+
+
+class StoreTests(unittest.TestCase):
+    def test_config(self):
+        default = load_rehoming_config(path='missing', environ={})
+        self.assertEqual((default.enabled, default.max_pets, default.max_total_bytes, default.max_pet_bytes, default.uploads_per_ip,
+                          default.adoptions_per_ip, default.visit_seconds, default.visits_per_ip), (False, 100, 33554432, 262144, 3, 5, 60, 20))
+        self.assertEqual(default.directory.parts[-2:], ('local', 'rehoming'))
+        config = load_rehoming_config(path='missing', environ={'PETZ_REHOMING_ENABLED': 'true', 'PETZ_REHOMING_UPLOADS_PER_IP_DAY': '7'})
+        self.assertTrue(config.enabled)
+        self.assertEqual(config.uploads_per_ip, 7)
+        for key, value in (('PETZ_REHOMING_ENABLED', 'yes'), ('PETZ_REHOMING_MAX_PETS', '0'), ('PETZ_REHOMING_MAX_PET_BYTES', '1'),
+                           ('PETZ_REHOMING_VISIT_SECONDS', '29'), ('PETZ_REHOMING_VISIT_SECONDS', '1801'), ('PETZ_REHOMING_VISITS_PER_IP_DAY', '0')):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                load_rehoming_config(path='missing', environ={key: value})
+        self.assertIn('B+W Shorthair', load_breeds(Path(__file__).resolve().parents[1] / 'web'))
+
+    def test_disabled_store_refuses_everything(self):
+        target = RehomingStore(RehomingConfig(enabled=False))
+        for action in (lambda: target.list(), lambda: target.admission('upload', 'x').__enter__()):
+            with self.assertRaises(RehomingRejected) as caught:
+                action()
+            self.assertEqual(caught.exception.status, 404)
+
+    def test_enabled_store_needs_private_directory_and_breeds(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaises(ValueError):
+                RehomingStore(RehomingConfig(enabled=True, directory=Path(temporary) / 'web' / 'x'), served_roots=[Path(temporary) / 'web'], breeds=BREEDS)
+            with self.assertRaises(ValueError):
+                RehomingStore(RehomingConfig(enabled=True, directory=Path(temporary) / 'x'))
+
+    def test_upload_list_claim_adopted(self):
+        with store() as (target, clock, root):
+            receipt = upload(target, build_pet())
+            listed = target.list()
+            self.assertEqual(listed, [{'id': receipt['id'], 'name': 'Biscuit', 'breed': 'Calico', 'species': 'cat'}])
+            stored = next((root / 'available').glob('*.pet')).read_bytes()
+            self.assertNotIn(b'Owner Alpha', stored)
+            self.assertNotIn(b'Likes yarn', stored)
+            result = claim(target, receipt['id'])
+            pet = base64.b64decode(result['pet'])
+            self.assertEqual(pet, stored)
+            self.assertEqual(target.list(), [])
+            with self.assertRaises(RehomingRejected) as caught:
+                claim(target, receipt['id'])
+            self.assertEqual((caught.exception.status, str(caught.exception)), (409, 'adopted'))
+            self.assertEqual(target.adopted(receipt['id'], {'claim': result['claim']}, '203.0.113.9'), {'adopted': True})
+            self.assertEqual(list(root.rglob('*.pet')), [])
+
+    def test_invalid_uploads_rejected_and_count_against_allowance(self):
+        with store(uploads_per_ip=3) as (target, clock, root):
+            for data in (b'not a pet', build_pet(history=-1)):
+                with self.assertRaises(RehomingRejected) as caught:
+                    upload(target, data)
+                self.assertEqual(caught.exception.status, 422)
+            with self.assertRaises(RehomingRejected):
+                with target.admission('upload', '198.51.100.1'):
+                    target.upload({'pet': '***'})
+            with self.assertRaises(RehomingRejected) as caught:
+                upload(target, build_pet())
+            self.assertEqual((caught.exception.status, str(caught.exception)), (429, 'upload-limit'))
+            self.assertEqual(list(root.rglob('*.pet')), [])
+
+    def test_quotas(self):
+        pet = build_pet()
+        with store(max_pet_bytes=65536) as (target, clock, root):
+            with self.assertRaises(RehomingRejected) as caught:
+                upload(target, pet + bytes(70000))
+            self.assertEqual(caught.exception.status, 413)
+        with store(max_pets=2) as (target, clock, root):
+            upload(target, build_pet(), '1.1.1.1')
+            upload(target, build_pet(), '1.1.1.2')
+            with self.assertRaises(RehomingRejected) as caught:
+                upload(target, build_pet(), '1.1.1.3')
+            self.assertEqual((caught.exception.status, str(caught.exception)), (507, 'full'))
+        with store(max_total_bytes=1048576) as (target, clock, root):
+            for index in range(1048576 // len(pet)):
+                upload(target, build_pet(), f'10.0.0.{index}')
+            with self.assertRaises(RehomingRejected) as caught:
+                upload(target, build_pet(), '10.0.1.1')
+            self.assertEqual(str(caught.exception), 'full')
+
+    def test_duplicate_pet_refused(self):
+        with store() as (target, clock, root):
+            guid = os.urandom(16)
+            upload(target, build_pet(guid=guid), '1.1.1.1')
+            with self.assertRaises(RehomingRejected) as caught:
+                upload(target, build_pet(guid=guid), '1.1.1.2')
+            self.assertEqual(str(caught.exception), 'duplicate')
+
+    def test_daily_limits_per_address(self):
+        with store(uploads_per_ip=3, adoptions_per_ip=2, visits_per_ip=4) as (target, clock, root):
+            ids = [upload(target, build_pet())['id'] for _ in range(3)]
+            with self.assertRaises(RehomingRejected) as caught:
+                upload(target, build_pet())
+            self.assertEqual(str(caught.exception), 'upload-limit')
+            upload(target, build_pet(), '198.51.100.2')
+            # Visits that end without an adoption use the visit allowance, not the adoption allowance.
+            for _ in range(4):
+                taken = claim(target, ids[0])
+                target.release(ids[0], {'claim': taken['claim']})
+            with self.assertRaises(RehomingRejected) as caught:
+                claim(target, ids[0])
+            self.assertEqual(str(caught.exception), 'visit-limit')
+            with self.assertRaises(RehomingRejected) as caught:
+                claim(target, 'f' * 24, '203.0.113.10')
+            self.assertEqual(caught.exception.status, 409)  # a failed claim is not a visit
+            for pet, address in ((ids[0], '203.0.113.10'), (ids[1], '203.0.113.10')):
+                taken = claim(target, pet, address)
+                target.adopted(pet, {'claim': taken['claim']}, address)
+            # Two adoptions used: no further visit, and no adoption, for that address today.
+            with self.assertRaises(RehomingRejected) as caught:
+                claim(target, ids[2], '203.0.113.10')
+            self.assertEqual(str(caught.exception), 'adoption-limit')
+            clock.now += 86401
+            upload(target, build_pet())
+            claim(target, ids[2], '203.0.113.10')
+
+    def test_concurrent_claims_take_the_pet_once(self):
+        with store(adoptions_per_ip=100) as (target, clock, root):
+            for _ in range(5):
+                pet = upload(target, build_pet(), '1.1.1.%d' % _)['id']
+                results, barrier = [], threading.Barrier(8)
+                def attempt(index):
+                    barrier.wait()
+                    try:
+                        results.append(claim(target, pet, f'2.2.2.{index}')['claim'])
+                    except RehomingRejected as error:
+                        results.append((error.status, str(error)))
+                threads = [threading.Thread(target=attempt, args=(i,)) for i in range(8)]
+                for thread in threads: thread.start()
+                for thread in threads: thread.join()
+                won = [r for r in results if isinstance(r, str)]
+                self.assertEqual(len(won), 1, results)
+                self.assertTrue(all(r[0] in (409, 503) for r in results if not isinstance(r, str)), results)
+
+    def test_claim_lives_while_renewed_up_to_its_cap(self):
+        with store(visit_seconds=180) as (target, clock, root):
+            pet = upload(target, build_pet())['id']
+            taken = claim(target, pet)
+            self.assertEqual((taken['renew'], taken['visitSeconds']), (30, 180))
+            # A page that keeps renewing keeps the pet out, even through a long pause...
+            for _ in range((180 + CLAIM_MARGIN) // 60 - 1):
+                clock.now += 60
+                self.assertEqual(target.renew(pet, {'claim': taken['claim']})['renewed'], True)
+                self.assertEqual(target.list(), [])
+            # ...but never past the visit limit plus the margin.
+            clock.now += 120
+            self.assertEqual([p['id'] for p in target.list()], [pet])
+            with self.assertRaises(RehomingRejected) as caught:
+                target.renew(pet, {'claim': taken['claim']})
+            self.assertEqual(str(caught.exception), 'adopted')
+
+    def test_unrenewed_claim_returns_and_cannot_be_confirmed(self):
+        with store() as (target, clock, root):
+            pet = upload(target, build_pet())['id']
+            first = claim(target, pet)
+            clock.now += CLAIM_SECONDS + 1
+            self.assertEqual([p['id'] for p in target.list()], [pet])
+            # The page went away: its confirmation is refused, so the game does not complete that adoption.
+            with self.assertRaises(RehomingRejected) as caught:
+                target.adopted(pet, {'claim': first['claim']}, '203.0.113.9')
+            self.assertEqual((caught.exception.status, str(caught.exception)), (409, 'adopted'))
+            self.assertEqual([p['id'] for p in target.list()], [pet])
+
+    def test_two_claimants_only_the_holder_adopts(self):
+        with store() as (target, clock, root):
+            pet = upload(target, build_pet())['id']
+            first = claim(target, pet, '203.0.113.1')
+            clock.now += CLAIM_SECONDS + 1  # the first page stopped renewing
+            second = claim(target, pet, '203.0.113.2')
+            with self.assertRaises(RehomingRejected):
+                target.adopted(pet, {'claim': first['claim']}, '203.0.113.1')
+            self.assertEqual(target.adopted(pet, {'claim': second['claim']}, '203.0.113.2'), {'adopted': True})
+            with self.assertRaises(RehomingRejected):
+                target.adopted(pet, {'claim': second['claim']}, '203.0.113.2')
+            self.assertEqual(list(root.rglob('*.pet')), [])
+
+    def test_claimed_files_of_the_earlier_layout_still_expire(self):
+        with store() as (target, clock, root):
+            pet = upload(target, build_pet())['id']
+            source = next((root / 'available').glob('*.pet'))
+            pet_id, withdraw, _, _ = source.name.split('.')
+            source.rename(root / 'claimed' / f'{pet_id}.{withdraw}.{"1" * 32}.{int(clock.now) - 1}.pet')
+            self.assertEqual([p['id'] for p in target.list()], [pet])
+
+    def test_release_and_withdraw(self):
+        with store() as (target, clock, root):
+            receipt = upload(target, build_pet())
+            taken = claim(target, receipt['id'])
+            with self.assertRaises(RehomingRejected):
+                target.release(receipt['id'], {'claim': '0' * 32})
+            self.assertEqual(target.release(receipt['id'], {'claim': taken['claim']}), {'released': True})
+            self.assertEqual(len(target.list()), 1)
+            with self.assertRaises(RehomingRejected):
+                target.withdraw(receipt['id'], {'withdraw': '0' * 32})
+            self.assertEqual(target.withdraw(receipt['id'], {'withdraw': receipt['withdraw']}), {'withdrawn': True})
+            self.assertEqual(target.list(), [])
+            with self.assertRaises(RehomingRejected):
+                target.adopted(receipt['id'], {'claim': 'nothex'}, '203.0.113.9')
+
+    def test_listing_exposes_only_name_breed_species(self):
+        with store() as (target, clock, root):
+            upload(target, build_pet())
+            listed = json.dumps(target.list())
+            for hidden in (str(root), 'available', '.pet', 'Owner', 'yarn', 'withdraw', 'claim'):
+                self.assertNotIn(hidden, listed)
+
+
+@contextmanager
+def http_server(enabled=True):
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        names = root / 'web' / 'content' / 'pet-names' / 'en'
+        names.mkdir(parents=True)
+        (names / 'calico.json').write_text('{"breed": "Calico", "names": ["A", "B"]}', encoding='utf-8')
+        handler = handler_for(SimpleNamespace(breeds={}, scenes={}), web_root=root / 'web', content_images=root / 'web' / 'images',
+                              runtime_config={}, crash_report_config=CrashReportConfig(enabled=False),
+                              rehoming_config=RehomingConfig(enabled=enabled, directory=root / 'rehoming'))
+        handler.log_message = lambda *args: None
+        server = PetzHTTPServer(('127.0.0.1', 0), handler)
+        thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .02}, daemon=True)
+        thread.start()
+        try:
+            yield server
+        finally:
+            server.shutdown(); server.server_close(); thread.join(2)
+
+
+def request(server, method, path, body=None, origin=True):
+    connection = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=10)
+    headers = {'Content-Type': 'application/json'}
+    if origin:
+        headers['Origin'] = f'http://127.0.0.1:{server.server_port}'
+    connection.request(method, path, body=None if body is None else json.dumps(body), headers=headers)
+    response = connection.getresponse()
+    data = json.loads(response.read() or b'null')
+    connection.close()
+    return response.status, data
+
+
+class HttpTests(unittest.TestCase):
+    def test_flag_off_endpoints_absent(self):
+        with http_server(False) as server:
+            self.assertNotIn('rehoming', request(server, 'GET', '/api/runtime-config')[1])
+            self.assertEqual(request(server, 'GET', '/api/rehoming/pets')[0], 404)
+            self.assertEqual(request(server, 'POST', '/api/rehoming/pets', {'pet': ''})[0], 404)
+            self.assertEqual(request(server, 'POST', '/api/rehoming/pets/' + 'a' * 24 + '/claim', {})[0], 404)
+
+    def test_round_trip_and_origin(self):
+        with http_server() as server:
+            self.assertEqual(request(server, 'GET', '/api/runtime-config')[1]['rehoming'], {'enabled': True, 'maxPetBytes': 262144, 'visitSeconds': 60})
+            pet = {'pet': base64.b64encode(build_pet(breed=b'Calico')).decode()}
+            self.assertEqual(request(server, 'POST', '/api/rehoming/pets', pet, origin=False)[0], 403)
+            status, receipt = request(server, 'POST', '/api/rehoming/pets', pet)
+            self.assertEqual(status, 201, receipt)
+            self.assertEqual(request(server, 'GET', '/api/rehoming/pets')[1]['pets'][0]['name'], 'Biscuit')
+            self.assertEqual(request(server, 'POST', f"/api/rehoming/pets/{receipt['id']}/claim", {'extra': 1})[0], 400)
+            status, taken = request(server, 'POST', f"/api/rehoming/pets/{receipt['id']}/claim", {})
+            self.assertEqual(status, 200)
+            self.assertEqual(request(server, 'POST', f"/api/rehoming/pets/{receipt['id']}/claim", {}), (409, {'error': 'adopted'}))
+            self.assertEqual(request(server, 'POST', f"/api/rehoming/pets/{receipt['id']}/renew", {'claim': taken['claim']}), (200, {'renewed': True, 'seconds': 120}))
+            self.assertEqual(request(server, 'POST', f"/api/rehoming/pets/{receipt['id']}/adopted", {'claim': taken['claim']}), (200, {'adopted': True}))
+            self.assertEqual(request(server, 'POST', f"/api/rehoming/pets/{receipt['id']}/renew", {'claim': taken['claim']}), (409, {'error': 'adopted'}))
+            self.assertEqual(request(server, 'GET', '/api/rehoming/pets?x=1')[0], 400)
+            self.assertEqual(request(server, 'POST', '/api/rehoming/pets/../../x/claim', {})[0], 404)
+
+
+if __name__ == '__main__':
+    unittest.main()

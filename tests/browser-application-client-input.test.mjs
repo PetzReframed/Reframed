@@ -98,3 +98,9 @@ test('a fingertip tap may wander and its double tap may land nearby, measured on
  down(6,100,120,3000);move(6,112,120,3040);move(6,100,120,3080);up(6,100,120,3100);down(7,100,120,3200);up(7,100,120,3250);assert.deepEqual(downs(),[513,513]);
  f.bridge.dispose();f.input.dispose();
 });
+test('a client scrolled by the page reports the content point under the pointer',()=>{
+ // The magnified small-screen view: the client's box is the shown part of the picture (here 100 of 200 wide, drawn 400 wide) and it is scrolled to that part.
+ const f=setup();f.client.clientWidth=100;f.client.clientHeight=50;f.client.scrollLeft=37;f.client.scrollTop=12.5;
+ f.event('mousedown',{buttons:1});f.event('mouseup');f.flush();assert.deepEqual(f.received.map(m=>[m.message,m.lParam]),[[513,(17<<16)|42],[514,(17<<16)|42]]);
+ f.client.scrollLeft=0;f.client.scrollTop=0;f.event('mousemove',{clientX:450,clientY:280});f.flush();assert.equal(f.received.at(-1).lParam,(50<<16)|100);f.bridge.dispose();
+});

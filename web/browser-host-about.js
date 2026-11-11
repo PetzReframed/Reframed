@@ -1,6 +1,8 @@
 import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
 import {createBrowserI18n} from './browser-i18n.js';
+import {BROWSER_GAME_TOP} from './browser-game-area.js';
 // Informational only: opening this panel never creates or summons a host.
+// It opens centred in the shown game area, below the rows the page cuts off (browser-game-area.js).
 export function createBrowserHostAbout({container,info,i18n=createBrowserI18n()}={}){
  const doc=container.ownerDocument,t=i18n.t;let active=null;
  function close(){if(!active)return;const {overlay,previous}=active;active=null;overlay.remove();if(previous?.isConnected)previous.focus();}
@@ -8,7 +10,7 @@ export function createBrowserHostAbout({container,info,i18n=createBrowserI18n()}
  function open(){
   const room=info();if(!room||!(room.original.length||room.modded.length))return false;close();
   const previous=doc.activeElement,overlay=doc.createElement('div'),{dialog,body}=classicPortPanel(doc,t('hostAbout.title'),close,t('dialog.closeWindow'));
-  overlay.dataset.hostAbout='true';Object.assign(overlay.style,{position:'absolute',inset:'0',zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box'});
+  overlay.dataset.hostAbout='true';Object.assign(overlay.style,{position:'absolute',inset:`${BROWSER_GAME_TOP}px 0 0`,zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box'});
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',t('hostAbout.title'));dialog.tabIndex=-1;
   const line=(tag,text,parent=body)=>{const node=doc.createElement(tag);node.textContent=text;parent.appendChild(node);return node;};
   const heading=line('h2',room.label);Object.assign(heading.style,{font:'inherit',fontWeight:'bold',margin:'0 0 8px'});

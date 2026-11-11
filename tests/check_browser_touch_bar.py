@@ -7,8 +7,12 @@ game: below it on a wide page, a tablet and an upright phone, and in a column
 beside it on a phone held sideways, where the game is then larger than with
 the bar below. Its labels are not selectable and the selected mode is filled.
 Engine (--runtime main|worker): during play a press on the game's bottom-left
-corner, where the bar used to lie, reaches the game canvas, and Lift returns
-to Interact after one touch gesture on the game.
+corner, where the bar used to lie, reaches the game canvas, the bar offers no
+Arrow keys while no Red Toy Car stands in the room, and Lift returns
+to being released after one touch gesture on the game (it is the one mode
+button: there is no Interact button). The Debug Options check box
+"Show phone controls" hides the bar on a touched screen and shows it on a
+mouse-only desktop.
 Chromium emulation only; a desktop touchscreen is simulated by overriding
 maxTouchPoints and dispatching a real touch event. No physical device.
 """
@@ -27,7 +31,7 @@ TOUCHSCREEN="Object.defineProperty(Navigator.prototype,'maxTouchPoints',{get:()=
 PROBE="""reveal=>{const game=document.querySelector('[aria-label="Petz game"]'),bar=document.querySelector('[data-touch-bar]'),group=bar.querySelector('[data-mobile-controls]');if(reveal)bar.hidden=false;
  const box=e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom];},g=box(game),b=box(group),shown=!bar.hidden&&!group.hidden&&getComputedStyle(group).display!=='none';
  const at=(x,y)=>{const e=document.elementFromPoint(x,y);return game.contains(e)?'game':group.contains(e)?'controls':String(e?.tagName);};
- const buttons=[...group.querySelectorAll(':scope > button')].map(e=>({text:e.textContent,pressed:e.getAttribute('aria-pressed'),background:getComputedStyle(e).backgroundColor,box:box(e)}));
+ const buttons=[...group.querySelectorAll(':scope > button')].filter(e=>e.getClientRects().length).map(e=>({text:e.textContent,pressed:e.getAttribute('aria-pressed'),background:getComputedStyle(e).backgroundColor,box:box(e)}));
  return{shown,barHidden:bar.hidden,inGame:game.contains(bar)||game.parentElement.contains(bar),coarse:matchMedia('(pointer: coarse)').matches,maxTouchPoints:navigator.maxTouchPoints,game:g,group:b,view:[innerWidth,innerHeight],scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],
   overlap:shown&&b[0]<g[2]&&b[2]>g[0]&&b[1]<g[3]&&b[3]>g[1],corner:at(g[0]+40,g[3]-20),buttons,select:getComputedStyle(group.children[0]).userSelect,mode:game.getAttribute('data-touch-mode')};}"""
 
@@ -46,7 +50,7 @@ def outside(row):
  # Shown, clear of the game, wholly inside the page, selected mode filled, labels not selectable.
  g,b=row['game'],row['group'];assert row['shown'] and not row['inGame'] and not row['overlap'] and row['corner']=='game' and row['select']=='none',row
  assert b[0]>=0 and b[2]<=row['view'][0]+1 and row['scroll'][0]<=row['view'][0],row
- interact,lift=row['buttons'][0],row['buttons'][1];assert interact['pressed']=='true' and lift['pressed']=='false' and interact['background']=='rgb(40, 91, 96)'!=lift['background'],row
+ lift=row['buttons'][0];assert lift['text']=='Lift / right-click' and lift['pressed']=='false' and lift['background']!='rgb(40, 91, 96)' and all(x['text']!='Interact' for x in row['buttons']),row
  assert all(x['box'][3]-x['box'][1]>=44 for x in row['buttons']),row
 
 def idle_page(browser,origin,out,result):
@@ -90,15 +94,29 @@ def engine(browser,origin,runtime,out,result):
  # The game's bottom-left corner, where the bar's buttons used to lie, belongs to the game.
  page.evaluate('presses.length=0');page.mouse.move(g[0]+40,g[3]-20);page.mouse.down();page.mouse.up();page.wait_for_timeout(200)
  presses=page.evaluate('presses');result['cornerPress']=presses;assert presses==[{'type':'mouse','game':True,'tag':'CANVAS'}],presses
- # Arrow keys open a cross below the row, still clear of the game.
- page.get_by_role('button',name='Arrow keys',exact=True).click();cross=page.evaluate("""()=>{const pad=document.querySelector('[data-mobile-controls] [role=group]'),box=e=>{const r=e.getBoundingClientRect();return[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)];};return{display:getComputedStyle(pad).display,keys:Object.fromEntries([...pad.children].map(b=>[b.getAttribute('aria-label'),box(b)]))};}""")
- result['cross']=cross;k=cross['keys'];assert cross['display']=='grid' and k['Up'][1]<k['Left'][1]<k['Down'][1] and k['Left'][0]<k['Up'][0]<k['Right'][0] and k['Left'][1]==k['Right'][1] and all(v[2]>=44 and v[3]>=44 for v in k.values()),cross
- assert not page.evaluate(PROBE,False)['overlap'];page.screenshot(path=str(out/'playing-cross.png'));page.get_by_role('button',name='Arrow keys',exact=True).click()
- # Lift is one gesture: selected, it stays through a menu tap, is used by one touch on the game and then returns to Interact.
+ # No Red Toy Car stands in this room, so the bar offers no Arrow keys (check_browser_mobile_arrows.py covers the car and the cross).
+ page.wait_for_timeout(700);names=[x['text'] for x in page.evaluate(PROBE,False)['buttons']];result['buttonsWithoutCar']=names;assert names[0]=='Lift / right-click' and 'Interact' not in names and 'Arrow keys' not in names and 'Zoom' not in names,names  # Zoom belongs to the small-screen layout
+ # Lift is one gesture: pressed, it stays through a menu tap, is used by one touch on the game and is then released.
  lift=page.get_by_role('button',name='Lift / right-click',exact=True).bounding_box();touch(context,page,lift['x']+lift['width']/2,lift['y']+lift['height']/2)
- row=page.evaluate(PROBE,False);assert row['mode']=='lift' and row['buttons'][1]['pressed']=='true' and row['buttons'][1]['background']=='rgb(40, 91, 96)',row
- touch(context,page,g[0]+700,g[1]+120,move=(g[0]+720,g[1]+130));row=page.evaluate(PROBE,False);result['afterLiftGesture']=row['mode'];assert row['mode']=='interact' and row['buttons'][0]['pressed']=='true',row
- assert not errors,errors;page.screenshot(path=str(out/'playing.png'));context.close()
+ row=page.evaluate(PROBE,False);assert row['mode']=='lift' and row['buttons'][0]['pressed']=='true' and row['buttons'][0]['background']=='rgb(40, 91, 96)',row
+ touch(context,page,g[0]+700,g[1]+120,move=(g[0]+720,g[1]+130));row=page.evaluate(PROBE,False);result['afterLiftGesture']=row['mode'];assert row['mode']=='interact' and row['buttons'][0]['pressed']=='false',row
+ page.screenshot(path=str(out/'playing.png'))
+ # Debug Options: the check box follows the bar, hides it even from a later touch, and shows it again.
+ box=debug_box(page);assert box.is_checked();box.uncheck();page.locator('[data-browser-options=debug] button.nd-push',has_text='Close').click()
+ row=page.evaluate(PROBE,False);assert not row['shown'] and row['mode']=='interact',row;touch(context,page,g[0]+500,g[1]+300);row=page.evaluate(PROBE,False);result['debugHidden']=row;assert not row['shown'],row
+ box=debug_box(page);assert not box.is_checked();box.check();page.locator('[data-browser-options=debug] button.nd-push',has_text='Close').click();outside(page.evaluate(PROBE,False))
+ assert not errors,errors;context.close()
+ # A mouse-only desktop: no bar until Debug Options asks for it.
+ context=browser.new_context(viewport={'width':1200,'height':900});page,errors,poll,tick=start(context,origin,runtime)
+ row=page.evaluate(PROBE,False);assert not row['shown'] and row['maxTouchPoints']==0 and not row['coarse'],row
+ box=debug_box(page);assert not box.is_checked();box.check();page.locator('[data-browser-options=debug] button.nd-push',has_text='Close').click()
+ row=page.evaluate(PROBE,False);result['debugShownOnMouseDesktop']=row;outside(row);assert row['game'][2]-row['game'][0]==1024 and row['group'][1]>=row['game'][3],row
+ page.get_by_role('button',name='Lift / right-click',exact=True).click();assert page.evaluate(PROBE,False)['mode']=='lift'
+ page.wait_for_timeout(300);page.screenshot(path=str(out/'debug-mouse-desktop.png'));assert not errors,errors;context.close()
+
+def debug_box(page):
+ page.get_by_role('menubar').get_by_role('menuitem',name='Options',exact=True).click();page.get_by_role('menuitem',name='Debug Options...',exact=True).click()
+ box=page.get_by_role('checkbox',name='Show phone controls',exact=True);box.wait_for();return box
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--out',type=Path);parser.add_argument('--idle-only',action='store_true')

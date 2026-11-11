@@ -116,8 +116,12 @@ export function createNativeGeneralOptions(world){
   if(!NATIVE_DESKTOP_SCENE_ENTERABLE)call('enableWindow',item(h,0x400),0); //port limitation: Desktop mode is not available in the browser port; OK still stores the unchanged box
   return 1;
  }
+ // Port: a box the port layout hides (Sound Effects, and Auto Save Photos and Include Background In
+ // Photos, which the Petz Photo dialog owns) is not read back, so OK keeps the game's current value
+ // instead of the one the hidden box was given at WM_INITDIALOG.
+ const shown=(h,id)=>world.isWindowVisible===undefined||Boolean(call('isWindowVisible',item(h,id)));
  function accept(h){
-  for(const [id,offset] of BOXES)byte(shell(),offset)[0]=call('isDlgButtonChecked',h,id)?1:0;
+  for(const [id,offset] of BOXES)if(shown(h,id))byte(shell(),offset)[0]=call('isDlgButtonChecked',h,id)?1:0;
   byte(shell(),0x4f8)[0]=call('isDlgButtonChecked',h,0x40b)?1:0;
   const write=(name,offset,size)=>{const source=heap().bytes(shell(),offset,size);if(world.writeNativeShellOption477ab0===undefined)createNativeOptionWriting(world).write(world.global6658d0,name,source,size,3);else call('writeNativeShellOption477ab0',world.global6658d0,name,source,size,3);}; //CDataFile::SetInstData 477ab0
   write('Weather Enabled',0x4f8,1);

@@ -258,7 +258,7 @@ export function createNativePhotoDialog(world){
  }
  // DoPhotoDialog 418900(type): 0 this pet, 1 the next pet, 2 every pet.
  function* photoTask(type){
-  type|=0;
+  type|=0;const requested=world.browserPhotoDialogRequested===true;world.browserPhotoDialogRequested=false; //port addition: the Case camera options tab (browser-camera-options.js) opens the dialog despite Auto Save
   yield* automaticTask(0x60,function*(raw,h){
    const pets=vector(raw,0),list=vector(raw,12),views=createNativeHeapRecordViews(h,raw),area=views.record(24,16),order=[];
    try{
@@ -297,7 +297,7 @@ export function createNativePhotoDialog(world){
     {const cursor=global('global66a338');createNativeAlpoDestruction(world).notify(0x30,emptySprite(),cursor,0);} //PushEventToAllPetz 4cefd0
     if(nil(world.global65975c)){if(shell().field550===0)yield* message(0x1e,undefined,0x10);return;}
     let open=true;
-    if(byte(shell(),0x3e4)[0]&&!(!nil(shell())&&shell().field30===0)){
+    if(byte(shell(),0x3e4)[0]&&!(!nil(shell())&&shell().field30===0)&&!requested){
      open=false;
      yield* automaticTask(0x100,function*(buffer,m){
       const file=m.bytes(buffer,0,0x100),index=freeName(file);

@@ -8,7 +8,7 @@ Build once with ``python -m tests.prepare_native_picture_frame_candidate``.
 Run this module with ``--runtime main`` or ``--runtime worker``. Both modes
 use a new temporary browser profile and a separate ephemeral HTTP server.
 """
-import argparse,hashlib,json,threading,time
+import argparse,hashlib,json,struct,threading,time,zlib
 from pathlib import Path
 from urllib.request import urlopen
 from playwright.sync_api import sync_playwright
@@ -29,6 +29,12 @@ NAMES=['Blue Picture Frame','Brown Picture Frame','Green Picture Frame','Red Pic
 PHOTO=r"""async(R,C,G,name)=>{const{world:w,heap:h,manager:m}=R.owners,a=m.actors.slice(0,m.actorCount).find(a=>a&&a.execution.field0?.module?.container==='Toyz/'+name+'.toy'&&h.token(a.execution.field3b64)===h.token(w.global66a820));if(!a)throw Error('Frame absent');const s=a.execution,b=s.field3d7c,d=b.field11c,pixels=d.fieldc?new Uint8Array(d.fieldc):new Uint8Array();return{file:String.fromCharCode(...h.bytes(a,0x3c78,260)).split('\0')[0],type:b.fieldc,width:d.field4,height:d.field0,depth:d.field8,pixels:pixels.length?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pixels)),x=>x.toString(16).padStart(2,'0')).join(''):null,modal:w.getShlGlobals().field550};}"""
 
 from tests.native_manual_close import request_close
+
+ENCODE="""async bytes=>{const {encodePhotoPng}=await import('/browser-photo-encoding.js');return [...encodePhotoPng(Uint8Array.from(bytes))];}"""
+UNREADABLE='This file is not a BMP or PNG picture the game can use.'
+def png_file(width,height,interlace=0):
+ chunk=lambda kind,data:struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data))
+ return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,8,2,0,0,interlace))+chunk(b'IDAT',zlib.compress(b''))+chunk(b'IEND',b'')
 
 def run(browser,origin,runtime):
  context=browser.new_context(viewport={'width':1200,'height':900});result={'runtime':runtime,'scope':'empty-roster real Case, wall/floor input and abrupt refresh; no native state or RNG writes'}
@@ -105,9 +111,20 @@ def run(browser,origin,runtime):
    dialog.get_by_role('button',name='Use picture',exact=True).click();wait(5);selected=native(page,PHOTO,name)
    assert(selected['type'],selected['width'],selected['height'],selected['depth'],selected['pixels'])==(2,32,24,24,digest),selected
    assert page.evaluate(STORED)==[{'path':selected['file'],'size':len(data)}]
+   # PNG (port addition): unusable files are refused in the picker and the frame keeps its picture; the same
+   # picture as the PNG the game saves for a photo (its photo encoder) is the same frame picture and stored file.
+   png=bytes(page.evaluate(ENCODE,list(data[14:])));result['png']={'size':len(png),'refused':[]}
+   for file,bad,message in[('notes.png',b'not a picture '*8,UNREADABLE),('frame.bmp',png,UNREADABLE),('cut.png',png[:len(png)//2],UNREADABLE),('lace.png',png_file(4,4,1),'Choose a PNG picture that is not interlaced.'),('huge.png',png_file(5000,1),'Choose a picture up to 4096 pixels on each side and 4 megapixels.')]:
+    dialog=open_picker();dialog.locator('input[type=file]').set_input_files({'name':file,'mimeType':'application/octet-stream','buffer':bad});dialog.get_by_role('status').get_by_text(message,exact=True).wait_for(timeout=30000)
+    assert dialog.get_by_role('button',name='Use picture',exact=True).is_disabled();dialog.get_by_role('button',name='Cancel',exact=True).click();wait(3);assert native(page,PHOTO,name)==selected;result['png']['refused'].append(file)
+   dialog=open_picker();dialog.locator('input[type=file]').set_input_files({'name':'frame-test.png','mimeType':'image/png','buffer':png})
+   poll("()=>{const d=document.querySelector('dialog[open]');return d&&[...d.querySelectorAll('button')].some(b=>b.textContent==='Use picture'&&!b.disabled);}")
+   dialog.get_by_role('button',name='Use picture',exact=True).click();wait(5);again=native(page,PHOTO,name);assert again==selected,{'png':again,'bmp':selected}
+   assert page.evaluate(STORED)==[{'path':selected['file'],'size':len(data)}];(ROOT/'local/photo-format-camera').mkdir(parents=True,exist_ok=True);page.screenshot(path=str(ROOT/f'local/photo-format-camera/frame-png-{runtime}.png'))
    return selected
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
+  if panel.locator('[data-cheat-tab="toys"]').count():panel.locator('[data-cheat-tab="toys"]').click() # the panel's Toys tab, where it has tabs
   panel.get_by_role('button',name='Unlock supported toys',exact=True).click();poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
   current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)

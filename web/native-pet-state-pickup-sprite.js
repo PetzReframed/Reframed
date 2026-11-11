@@ -14,6 +14,10 @@ import {createNativePettingCleanup} from './native-petting-cleanup.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {createNativeToyUse} from './native-toy-use.js';
+import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
+import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 
 // State24/5bdf9c, StatePickUpSprite::Execute4fcc20..4fcef1.
 // Distinct from State18's approach pickup. Native owner-argument storage is
@@ -35,6 +39,14 @@ export function createNativePetStatePickupSprite(world){
   if(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||isNativeEnchantedBoxTable(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))){ //every ball, chew, disc, doll, Plush, EdibleSprite, Auto-Rolling Ball and Enchanted/Haunted Box imports +c 4b2670, +38 4a80a0 and +18c 4206c0; +274 is per class
    if(slot===0xc)return 0; //4b2670
    if([0x18c,0x274,0x38].includes(slot))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  }
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root){ //MouseSprite 5b7124: +c GetIsChrz 4cfdb0, +18c GetAdjValue 4206c0, +38 SetDrawPoint 4a80a0, +274 AlpoSprite::SetUsed 4a88f0 with SetGrabbing 4a86e0 and the pets' RET 8 PlayFoleySound 519180
+   if(slot===0xc)return 1;
+   if(slot===0x18c)return actor.execution[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];
+   if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
+   if(slot===0x274)return createNativeToyUse(world,invoke).use(actor,...args);
+   if(slot===0x220)return setNativeAlpoHolder(actor,world,...args);
+   if(slot===0x2a8)return;
   }
   if(typeof world.invokeUnknownNativePickupSpriteStateVirtual!=='function')fail(`invokeUnknownNativePickupSpriteStateVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
   return call('invokeUnknownNativePickupSpriteStateVirtual',actor,table,slot,...args);
@@ -91,5 +103,5 @@ export function createNativePetStatePickupSprite(world){
   }catch(e){if(Number.isInteger(e?.nativeCode))heap.releaseStackStorage(raw);throw e;}
  }
  const execute=(...args)=>runNativeSynchronousTask(executeTask(...args));
- return{execute,executeTask};
+ return{execute,executeTask,invoke};
 }

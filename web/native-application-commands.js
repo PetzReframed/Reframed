@@ -11,6 +11,7 @@ import {createNativeWarningMessage} from './native-warning-message.js';
 import {runNativeTask} from './native-runtime-continuation.js';
 import {createNativeLoadStringA} from './native-load-string.js';
 import {createNativePetzProfile} from './native-petz-profile.js';
+import {createNativeLostPetReadoption} from './native-lost-pet-readoption.js';
 //402fb0..40328d,733bytes; c227d9076459e0720cc1e509c6cad44b3b130078918ff43c15c985a7d81edc05.
 // Copy20-byte commands via4063f0/4064c0, clear ONLY live source count, execute
 // snapshot in order, then free snapshot. Reentrant enqueues survive this pass.
@@ -94,7 +95,7 @@ export function createNativeApplicationCommands(world){
       if(world.invokeNativeApplicationCommand===undefined)createNativePetzProfile(world).refreshCaseNames(local.fieldc);else invoke(0x4e5050,local.fieldc);stage=0;links.destroy(local,0);local=null;break;
      case 15:if(world.invokeNativeApplicationCommand===undefined)yield* areaNotice(app,0,0x30);else invoke(0x41b170);break;
      case 16:if(world.invokeNativeApplicationCommand===undefined)yield* areaNotice(app,1,0);else invoke(0x41b1d0);break;
-     case 17:invoke(0x40a220,argument(16));break;
+     case 17:if(world.invokeNativeApplicationCommand===undefined)yield* createNativeLostPetReadoption(world).reAdopt(argument(16));else invoke(0x40a220,argument(16));break;
      case 18:{const window=argument(8),application=global('global6587c0');if(world.invokeNativeApplicationCommand===undefined&&typeof world.queueNativeApplicationClose==='function')yield {application,window};else invoke(0x405240,application,window);break;}
     }
    }

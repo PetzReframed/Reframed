@@ -39,9 +39,9 @@ def main():
      if m['font']<16 or any(b['height']<44 or b['font']<16 for b in m['buttons']):
       page.keyboard.press('Escape');continue
      assert m['inputHeight']>=44 and m['inputFont']>=16,m
-     input=page.locator('input[type=file]');assert input.get_attribute('accept')==('.pet' if kind=='file' else '.bmp,image/bmp')
+     input=page.locator('input[type=file]');assert input.get_attribute('accept')==('.pet' if kind=='file' else '.bmp,.png,image/bmp,image/png')
      if kind=='picture':
-      input.set_input_files({'name':'invalid.bmp','mimeType':'image/bmp','buffer':b'bad'});page.get_by_role('status').get_by_text('Choose a BMP picture smaller than 16 MB.',exact=True).wait_for();assert page.get_by_role('button',name=action,exact=True).is_disabled()
+      input.set_input_files({'name':'invalid.bmp','mimeType':'image/bmp','buffer':b'bad'});page.get_by_role('status').get_by_text('Choose a BMP or PNG picture smaller than 16 MB.',exact=True).wait_for();assert page.get_by_role('button',name=action,exact=True).is_disabled()
      payload=bmp() if kind=='picture' else bytes([1,2,255]);name=('Authored_{name}_'+'longfilename'*8)+('.bmp' if kind=='picture' else '.pet')
      input.set_input_files({'name':name,'mimeType':'image/bmp' if kind=='picture' else 'application/octet-stream','buffer':payload});page.wait_for_function("()=>!document.querySelector('.nd-msg-buttons button').disabled")
      page.evaluate('window.savedInput=document.querySelector("input");window.savedFile=savedInput.files[0];window.savedDialog=document.querySelector("dialog")')

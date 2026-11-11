@@ -57,11 +57,15 @@ import {createNativeGoalTokens} from './native-petting-cleanup.js';
 import {createNativeGoalInsertion} from './native-goal-insertion.js';
 import {constructNativeSpriteReference} from './native-reference-link.js';
 import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 //State1 descriptor5be0f8,504250..504d6a. Recovered entry/exit, ordinary
 //playback and common completion; nontrivial event branches remain explicit.
 //State12 descriptor5bf120,527cd0..5285a0 is the same body with a smaller frame
 //(0x74, +4a0 out at0x10, Case temporary at0), event6 always +274(pet), the
 //event18 peer-pet reset, an unconditional event13 and the Hair Ball event3.
+//Sprite_Util 5bbe20 and the EXE classes with its +18c/+2ac/+274/+2a8/+220/+280/+288 bodies: CursorSprite 5b64c8,
+//the Banner 5b60a0, the adoption Door 5bad18, footprints 5bb078, the Heart 5bb3d8 and the Lair 5b0ac0.
+const ALPO_UTIL_BODIES=[0x5bbe20,0x5b64c8,0x5b60a0,0x5bad18,0x5bb078,0x5bb3d8,0x5b0ac0];
 export function createNativePetStateAction(world){
  const fail=n=>{throw Error(`Native Pet action state requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const v=world[n](...a);if(v?.then)fail(`synchronous ${n}`);return v;};
@@ -75,13 +79,14 @@ export function createNativePetStateAction(world){
     if(slot===0x274&&nativeGarmentKind(table))return createNativeToyUse(world,(a,t,s,...rest)=>s===0x220?setNativeAlpoHolder(a,world,...rest):call('invokeUnknownNativePetActionStateVirtual',a,t,s,...rest)).use(owner,...args); //every garment's +274 is AlpoSprite::SetUsed 4a88f0 (Petz 4 ordinal 6290 at +278, Petz 3 SetUsed at +270)
     if([0x2a8,0x274].includes(slot)&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)))return createNativeFamilyRoomToyPhases(world).virtual(owner,table,slot,...args);
     if([0x2a8,0x274].includes(slot)&&isNativeCaseTable(table))return createNativeCasePhases(world).root(owner,table,slot,...args);
-    if(slot===0x2a8&&(isNativeUtilitySpriteTable(table)||table?.address===0x5bbe20)){ //Sprite_Util keeps PlayFoleySound 4a8ce0 (with GetAdjValue 4206c0 and 4a9320)
+    if(slot===0x2a8&&(isNativeUtilitySpriteTable(table)||ALPO_UTIL_BODIES.includes(table?.address))){ //Sprite_Util keeps PlayFoleySound 4a8ce0 (with GetAdjValue 4206c0 and 4a9320)
      const util=(a,t,o,...r)=>o===0x18c?a.execution['field'+(0x3ac4+Math.imul(r[0],4)).toString(16)]:o===0x2ac?createNativeAlpoEventSound(world,util).surface(a):call('invokeUnknownNativePetActionStateVirtual',a,t,o,...r);
      return createNativeAlpoEventSound(world,util).handle(owner,...args);}
-    if([0x280,0x288,0x274].includes(slot)&&(isNativeUtilitySpriteTable(table)||table?.address===0x5bbe20)){ //Sprite_Util (the Back Yard's DistantDog) keeps AlpoSprite SetSpeed 420b60, SetAngle 420b80 and SetUsed 4a88f0
+    if([0x280,0x288,0x274].includes(slot)&&(isNativeUtilitySpriteTable(table)||ALPO_UTIL_BODIES.includes(table?.address))){ //Sprite_Util (the Back Yard's DistantDog) keeps AlpoSprite SetSpeed 420b60, SetAngle 420b80 and SetUsed 4a88f0
      if(slot===0x274)return createNativeToyUse(world,(a,t,s,...rest)=>s===0x220?setNativeAlpoHolder(a,world,...rest):call('invokeUnknownNativePetActionStateVirtual',a,t,s,...rest)).use(owner,...args);
      const b=nativeRuntimeMemoryFor(owner).bytes(owner);new DataView(b.buffer,b.byteOffset,b.byteLength).setFloat64(slot===0x280?0x3bd0:0x3bd8,args[0],true);return args[0];}
-    if([0x280,0x288].includes(slot)&&(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))))return createNativePetPickupAttachment(world).invoke(owner,table,slot,...args); //AlpoSprite::SetSpeed 420b60 / SetAngle 420b80
+    if([0x280,0x288].includes(slot)&&(table===NATIVE_MOUSE_SPRITE_TABLES.root||nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))))return createNativePetPickupAttachment(world).invoke(owner,table,slot,...args); //AlpoSprite::SetSpeed 420b60 / SetAngle 420b80 (MouseSprite 5b7124 keeps both)
+    if([0x2a8,0x274].includes(slot)&&table===NATIVE_MOUSE_SPRITE_TABLES.root)return slot===0x2a8?undefined:createNativeToyUse(world,(a,t,s,...rest)=>s===0x220?setNativeAlpoHolder(a,world,...rest):s===0x2a8&&t===table?undefined:call('invokeUnknownNativePetActionStateVirtual',a,t,s,...rest)).use(owner,...args); //MouseSprite 5b7124: +2a8 is the pets' PlayFoleySound 519180 (RET 8), +274 AlpoSprite::SetUsed 4a88f0 (+220 SetGrabbing 4a86e0)
     if([0x2a8,0x274].includes(slot)&&(nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))))return createNativeToyUpdateVirtuals(world)(owner,table,slot,...args); //each module's +2a8 (or PlayFoleySound 4a8ce0) and +274 (SetUsed 4a88f0, Sprite_Chew 495aa0 or the Plush body)
     if([0x2a8,0x274].includes(slot)&&isNativeEnchantedBoxTable(table))return createNativeToyUpdateVirtuals(world)(owner,table,slot,...args); //both boxes import PlayFoleySound 4a8ce0; their own +274 (10002300, 10002860) is RET 4
     if(slot===0x10)return createNativeGoalTargetTypes(world).invoke(owner,table,slot,...args);

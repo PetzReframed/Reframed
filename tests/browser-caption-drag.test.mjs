@@ -55,6 +55,16 @@ test('a scaled game area converts page pixels to game pixels; cancel and lost ca
  const g=setup();g.caption.fire('pointerdown');g.caption.fire('lostpointercapture');assert.deepEqual(g.log,[['begin'],['end']]);
 });
 
+test('inside the page\'s game view a window stays below the view\'s top edge, the first row of the game area it shows',()=>{
+ // The page shows the game area from row 26 (browser-game-area.js): the view's top is 26 game pixels below the area's.
+ const f=setup(),view=node({left:50,top:40+26,width:1024,height:742});f.area.closest=selector=>selector==='[data-game-view]'?view:null;
+ f.caption.fire('pointerdown',{clientX:200,clientY:150});f.caption.fire('pointermove',{clientX:-2000,clientY:-2000});f.caption.fire('pointerup');
+ assert.deepEqual(f.log,[['begin'],['move',-100,-74],['end']]);
+ const g=setup({scale:2}),shown=node({left:50,top:40+13,width:512,height:371});g.area.closest=()=>shown;
+ g.caption.fire('pointerdown',{clientX:100,clientY:100});g.caption.fire('pointermove',{clientX:100,clientY:-2000});g.caption.fire('pointerup');
+ assert.deepEqual(g.log,[['begin'],['move',0,-74],['end']]);
+});
+
 test('a window larger than the game area keeps its left and top edges inside',()=>{
  const area=node({width:1024,height:768}),caption=node(),win=node({left:-50,top:-20,width:1200,height:900}),log=[];
  browserCaptionDrag(caption,{area:()=>area,parts:()=>[win,node({left:0,top:0,width:10,height:10})],move:(dx,dy)=>log.push([dx,dy])});

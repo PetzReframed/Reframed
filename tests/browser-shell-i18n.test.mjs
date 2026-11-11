@@ -24,7 +24,7 @@ test('English mounted shell preserves labels and original availability keys',()=
 
  const f=page(),session=mountNativeApplicationPage(f.root,{uiConfiguration:{hidden:['toolbar.back_up'],disabled:['toolbar.start']}});
 
- assert.equal(f.root.ownerDocument.documentElement.lang,'en');const buttons=f.elements.filter(e=>e.tag==='button'&&e.className!=='nd-close');assert.equal(f.elements.some(e=>e.className==='nd-close'),false);assert.deepEqual(buttons.map(e=>e.textContent),['Run','Copy error report','Download report (.log)','Send report','Reload game','Interact','Lift / right-click','Arrow keys','↑','↓','←','→','File']);
+ assert.equal(f.root.ownerDocument.documentElement.lang,'en');const buttons=f.elements.filter(e=>e.tag==='button'&&e.className!=='nd-close');assert.equal(f.elements.some(e=>e.className==='nd-close'),false);assert.deepEqual(buttons.map(e=>e.textContent),['Run','Copy error report','Download report (.log)','Send report','Reload game','Lift / right-click','Zoom','Arrow keys','↑','↓','←','→','File']);
 
  const main=f.elements.find(e=>e.tag==='main');assert.ok(main.children.every(e=>e.tag==='div'||e.hidden===true),'no visible controls outside the game viewport');const run=buttons[0];assert.equal(run.dataset.uiControl,'toolbar.start');assert.equal(run.disabled,true);buttons.at(-1).events.click();assert.equal(f.elements.some(e=>e.dataset.uiControl==='menu.file.back_up'),false);const restore=f.elements.find(e=>e.dataset.uiControl==='menu.file.restore');assert.equal(restore.textContent,'Restore...');assert.equal(restore.dataset.uiCommand,'61401');assert.equal(session.snapshot().phase,'idle');assert.deepEqual([...f.saved],[['user.setting','keep']]);
 

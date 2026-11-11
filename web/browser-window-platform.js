@@ -20,15 +20,17 @@ export function createBrowserWindowPlatform(memory){
  function data(raw,size){if(nativeRuntimeMemoryFor(raw)!==memory)fail('shared output storage');const b=memory.bytes(raw,0,size);return new DataView(b.buffer,b.byteOffset,b.byteLength);}
  function sync(fn,...args){const value=fn(...args);if(value?.then)fail('synchronous window callbacks');return value;}
  function current(w){return w.showCmd===3?(w.maximized??rectangle(sync(w.viewport))):w.normal;}
+ // A window bound with shownTop is drawn no higher than that row of the workspace, which the page shows from
+ // there down (browser-game-area.js); its rectangle, the one the game reads, is unchanged.
  function render(w){
-  const r=current(w),s=w.element.style;s.position='absolute';s.left=`${r.left}px`;s.top=`${r.top}px`;s.width=`${r.right-r.left}px`;s.height=`${r.bottom-r.top}px`;
+  const r=current(w),s=w.element.style;s.position='absolute';s.left=`${r.left}px`;s.top=`${Math.max(r.top,w.shownTop)}px`;s.width=`${r.right-r.left}px`;s.height=`${r.bottom-r.top}px`;
   s.display=w.visible&&w.showCmd!==2?w.display:'none';w.element.setAttribute?.('aria-hidden',w.visible&&w.showCmd!==2?'false':'true');
  }
- function bindWindow(hwnd,{element,rect,viewport,repaint,visible=true,showCmd=1,maximizeRectangle,resized,positionChanged,clientInsets=()=>({left:0,top:0,right:0,bottom:0})}={}){
+ function bindWindow(hwnd,{element,rect,viewport,repaint,visible=true,showCmd=1,maximizeRectangle,resized,positionChanged,clientInsets=()=>({left:0,top:0,right:0,bottom:0}),shownTop=-Infinity}={}){
   if(hwnd===null||hwnd===0||hwnd===undefined||windows.has(hwnd))fail('distinct non-NULL window handle');
   if(!element?.style||typeof viewport!=='function'||typeof repaint!=='function'||typeof clientInsets!=='function'||typeof visible!=='boolean'||![1,2,3].includes(showCmd))fail('DOM container, viewport, repaint and initial show state');
   rectangle(sync(viewport));
-  const w={element,viewport,repaint,clientInsets,maximizeRectangle,resized,positionChanged,lastSize:null,maximized:null,normal:rectangle(rect),visible,showCmd,restoreToMaximized:showCmd===3,display:element.style.display==='none'?'':element.style.display??'',dirty:false};
+  const w={element,viewport,repaint,clientInsets,maximizeRectangle,resized,positionChanged,lastSize:null,maximized:null,normal:rectangle(rect),visible,showCmd,restoreToMaximized:showCmd===3,shownTop,display:element.style.display==='none'?'':element.style.display??'',dirty:false};
   render(w);windows.set(hwnd,w);return hwnd;
  }
  function getWindowPlacement(hwnd,output){

@@ -1,6 +1,7 @@
 import {createBrowserI18n} from './browser-i18n.js';
 import {BROWSER_PET_LIMIT_CONTROL} from './browser-pet-limit-setting.js';
 import {browserCheatControlKey} from './browser-cheat-options.js';
+import {browserCheatConfirm} from './browser-cheat-confirm.js';
 // Options > Cheat Options: the controls of the classic port panel made by
 // browser-options-panels.js (its helpers are passed in). Every action has its
 // own control key (browserCheatControlKey); a hidden action is left out and a
@@ -55,11 +56,14 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
   for(const [kind,{select,note}]of Object.entries(roomFields)){const value=room?.[kind];options(select,(value?.choices??[]).map(choice=>[choice.value,t('cheats.'+kind+'.'+choice.value)]),false);select.value=value?.mode??'';for(const option of select.children)option.disabled=value?.enabled===false&&option.value!=='natural';note.textContent=value?.reason??(kind==='weather'&&value?.active?t('cheats.weather.current',{weather:t('cheats.weather.'+value.active)}):'');}
  }
  const petSection=section(t('cheats.pet'));petSection.appendChild(node('p',t('cheats.saveNote')));
- const pet=combo(petSection,t('cheats.pet'),()=>Boolean(p.status?.ready&&p.status.pets?.length)),details=add(petSection,node('p'));
- const selected=()=>p.status?.pets?.find(row=>String(row.id)===pet.value),canAct=()=>Boolean(p.status?.ready&&selected()),has=test=>()=>canAct()&&Boolean(test(selected()));
+ // Pets in the Case (awayPets) are listed too, for the neglect cheats only.
+ const owned=()=>[...(p.status?.pets??[]),...(p.status?.awayPets??[])];
+ const pet=combo(petSection,t('cheats.pet'),()=>Boolean(p.status?.ready&&owned().length)),details=add(petSection,node('p'));
+ const selected=()=>owned().find(row=>String(row.id)===pet.value),canOwn=()=>Boolean(p.status?.ready&&selected()),canAct=()=>canOwn()&&!selected().away,has=test=>()=>canAct()&&Boolean(test(selected()));
  const applyPet=async(action,values={})=>{const row=selected();if(!row)return;show(await cheats.apply({action,petId:row.id,...values}));};
  const basics=line(petSection);
  for(const [label,action]of [[t('cheats.satisfyNeeds'),'satisfy-needs'],[t('cheats.heal'),'heal']])act(basics,label,action,()=>applyPet(action),canAct);
+ act(basics,t('cheats.resetNeglect'),'reset-neglect',()=>applyPet('reset-neglect'),canOwn);
  const ageLine=line(petSection),age=number(ageLine,t('cheats.ageInput'),100,has(row=>row.canSetAge));
  act(ageLine,t('cheats.setAge'),'set-age',()=>applyPet('set-age',{value:Number(age.value)}),()=>has(row=>row.canSetAge)()&&valid(age));
  const growLine=line(petSection),grow=combo(growLine,t('cheats.growTo'),has(row=>row.growUp?.length));
@@ -81,6 +85,16 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  act(pictures,t('cheats.retakePictures'),'retake-pictures',async()=>show(await cheats.apply({action:'retake-pictures'})),()=>Boolean(p.status?.ready&&p.status.pets?.length));
  const gameLine=line(petSection),game=combo(gameLine,t('cheats.miniGame'),has(row=>row.miniGames?.length)),wins=number(gameLine,t('cheats.wins'),9999,has(row=>row.miniGames?.length)),played=number(gameLine,t('cheats.gamesPlayed'),9999,has(row=>row.miniGames?.length));
  act(gameLine,t('cheats.setResults'),'set-mini-game',()=>applyPet('set-mini-game',{game:Number(game.value),wins:Number(wins.value),played:Number(played.value)}),()=>has(row=>row.miniGames?.length)()&&valid(wins,9999)&&valid(played,9999)&&Number(wins.value)<=Number(played.value));
+ // Neglect and Delete pet cannot be undone: each asks first (browser-cheat-confirm.js).
+ // The panel steps aside while Neglect runs, for the game's Runaway Petz dialog.
+ const leaving=[['neglect','neglect-pet',row=>row.canNeglect],['delete','delete-pet',row=>row.canDelete]].filter(([,action])=>!control(action).hidden);
+ if(leaving.length){const danger=section(t('cheats.danger'));danger.children[0].style.color='#a00000';danger.appendChild(node('p',t('cheats.dangerNote')));const dangerLine=line(danger);
+  for(const [kind,action,allowed]of leaving)act(dangerLine,t('cheats.'+kind+'Pet'),action,async()=>{const row=selected();if(!row||!await browserCheatConfirm(p.overlay,{title:t('cheats.confirm.'+kind+'Title',{name:row.name}),message:t('cheats.confirm.'+kind,{name:row.name}),yes:t('cheats.confirm.yes'),no:t('cheats.confirm.no'),closeLabel:t('dialog.closeWindow')}))return;
+   if(kind==='neglect')p.overlay.style.visibility='hidden';try{show(await cheats.apply({action,petId:row.id}));}finally{p.overlay.style.visibility='';}},()=>canOwn()&&Boolean(allowed(selected())));
+ }
+ let gone=null;
+ if(!control('restore-pet').hidden){const leftPets=section(t('cheats.leftPets')),leftLine=line(leftPets),any=()=>Boolean(p.status?.ready&&p.status.leftPets?.length);gone=combo(leftLine,t('cheats.leftPet'),()=>control('restore-pet').allowed&&any());
+  act(leftLine,t('cheats.restore'),'restore-pet',async()=>show(await cheats.apply({action:'restore-pet',petId:gone.value})),()=>any()&&Boolean(gone.value));leftPets.appendChild(node('p',t('cheats.leftNote')));}
  const pregnancy=section(t('cheats.pregnancy')),pregnancyDetails=add(pregnancy,node('p')),pregnancyLine=line(pregnancy);
  act(pregnancyLine,t('cheats.finishPregnancy'),'finish-pregnancy',()=>applyPet('finish-pregnancy'),has(row=>row.canFinishPregnancy));
  act(pregnancyLine,t('cheats.stopPregnancy'),'stop-pregnancy',()=>applyPet('stop-pregnancy'),has(row=>row.canStopPregnancy));
@@ -105,12 +119,13 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
   options(trait,(row?.personality??[]).map((choice,i)=>[i,choice.categorical?t('cheats.traitCategory',{trait:choice.name}):choice.name]));traitValue.value=currentTrait()&&!currentTrait().categorical?String(currentTrait().value):'';
   options(game,(row?.miniGames??[]).map((g,i)=>[i,g.name]));const score=row?.miniGames?.[Number(game.value)];wins.value=score?String(score.wins):'';played.value=score?String(score.played):'';
   options(partner,[['',row?t('cheats.choosePartner'):t('cheats.choosePetFirst')],...(p.status?.pets??[]).filter(other=>row&&other.id!==row.id&&other.species===row.species&&other.female!==row.female).map(other=>[other.id,other.name])]);
-  details.textContent=row?[row.name,[row.species,row.female?t('cheats.female'):row.female===false?t('cheats.male'):null].filter(Boolean).join(' '),Number.isFinite(row.age)?t(row.stage?'cheats.ageWithStage':'cheats.age',{age:row.age,stage:row.stage}):null,row.dependent?t('cheats.dependent'):null,row.spayed?(row.female?t('cheats.spayed'):t('cheats.neutered')):null,row.certificate?t('cheats.certificate'):null,row.reason].filter(Boolean).join(t('cheats.detailSeparator')):t('cheats.choosePetNote');
+  details.textContent=row?[row.name,[row.species,row.female?t('cheats.female'):row.female===false?t('cheats.male'):null].filter(Boolean).join(' '),Number.isFinite(row.age)?t(row.stage?'cheats.ageWithStage':'cheats.age',{age:row.age,stage:row.stage}):null,row.away?t('cheats.inCase'):null,row.dependent?t('cheats.dependent'):null,row.spayed?(row.female?t('cheats.spayed'):t('cheats.neutered')):null,row.certificate?t('cheats.certificate'):null,row.reason].filter(Boolean).join(t('cheats.detailSeparator')):t('cheats.choosePetNote');
   if(row?.needs)details.textContent=t('cheats.detailsWithNeeds',{details:details.textContent,needs:NEEDS.map((name,i)=>t('cheats.needValue',{need:t('cheats.need.'+name),value:row.needs[i]})).join(t('list.separator'))});
   const time=row?.pregnancy;pregnancyDetails.textContent=!row?'':typeof row.pregnant==='boolean'&&!row.pregnant?t('cheats.notPregnant'):time?t('cheats.pregnancyProgress',{elapsed:Math.floor(time.elapsedSeconds/3600),due:time.dueSeconds/3600}):row.pregnant?t('cheats.incompletePregnancy'):'';
  }
  const show=state=>{if(!isActive())return;const previous=pet.value;p.status=state;showLimit();showRoom();const counts=(label,value)=>Number.isInteger(value?.available)&&Number.isInteger(value?.total)?t('cheats.inventoryCount',{label,available:value.available,total:value.total}):'';inventorySummary.textContent=counts(t('cheats.tab.toys'),state.inventory?.toys);roomAccessSummary.textContent=counts(t('cheats.travelRooms'),state.inventory?.rooms);if(state.inventory?.rooms&&state.inventory.rooms.available===state.inventory.rooms.total)roomAccessSummary.textContent+=t('cheats.allRooms');if(state.inventory?.ready===false&&state.inventory.reason)inventorySummary.textContent=state.inventory.reason;summary.textContent=state.message||(state.ready?t('cheats.summary'):state.reason||t('cheats.unavailable'));
-  options(pet,[['',state.pets?.length?t('cheats.choosePet'):t('cheats.noPets')],...(state.pets??[]).map(row=>[row.id,row.name])],false);pet.value=(state.pets??[]).some(row=>String(row.id)===previous)?previous:'';refill();
+  const rows=[...(state.pets??[]),...(state.awayPets??[])];options(pet,[['',rows.length?t('cheats.choosePet'):t('cheats.noPets')],...rows.map(row=>[row.id,row.away?t('cheats.petInCase',{name:row.name}):row.name])],false);pet.value=rows.some(row=>String(row.id)===previous)?previous:'';
+  if(gone)options(gone,state.leftPets?.length?state.leftPets.map(row=>[row.id,t(row.kind==='returned'?'cheats.leftReturned':'cheats.leftRunaway',{name:row.name})]):[['',t('cheats.noLeftPets')]]);refill();
  };
  const refresh=async()=>show(await cheats.snapshot());
  p.body.appendChild(button(p,t('cheats.refresh'),refresh));footer(p,{keepLabel:t('cheats.close')});await run(p,refresh);

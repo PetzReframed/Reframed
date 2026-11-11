@@ -14,14 +14,14 @@ test('large post captures shell import and readopts the actual selected owning i
  f.world.getNativeBackgroundFrameBounds=(_strip,out,index)=>{assert.equal(index,2);Object.assign(out,{field0:0,field4:0,field8:10,fieldc:10});return out;};
  let requested;f.world.requestNativePetReadoption409f40=value=>{requested=value;};f.api.invoke(f.post,s.field3430.field0,0);assert.equal(requested,info);assert.equal(calls,3);assert.equal(p.flag3c70,1);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
-test('small post preserves original unusual rectangle stores and live root reload after rebuild',()=>{
+test('small post translates the large board rectangle (stores after the argument push) and reloads live roots after rebuild',()=>{
  const f=fixture(),s=f.parent.execution,post=f.post.execution,host=s.field3430.field0,events=[];s.field3c64=1;post.field3c6c=100;post.field3c70=200;
  f.world.getShlGlobals=()=>({flag2da:1,flag2db:0,field2f8:5,field2fc:5});
  f.world.getNativeBackgroundFrameBounds=(_strip,out)=>Object.assign(out,{field0:0,field4:0,field8:10,fieldc:10});
  f.world.rebuildNativeBackgroundPost1870=actor=>{assert.equal(actor,f.post);post.field0={address:123};s.field0={address:456};};
  f.world.getNativeBackgroundBitmapBounds=(_strip,out)=>Object.assign(out,{field0:1,field4:2,field8:11,fieldc:22});
  f.world.invokeUnknownNativeAdoptionBackgroundUpdateVirtual=(actor,table,slot,value)=>{events.push([actor,table.address,slot,slot===0x2c?[value.field0,value.field4,value.field8,value.fieldc]:value]);};
- f.api.invoke(f.parent,host,0);assert.equal(s.flag3c70,1);assert.deepEqual(events,[[f.post,123,0x2c,[101,2,202,111]],[f.post,123,0x4c,1],[f.parent,456,0x4c,1]]);assert.equal(f.heap.stackDiagnostics().frames,0);
+ f.api.invoke(f.parent,host,0);assert.equal(s.flag3c70,1);assert.deepEqual(events,[[f.post,123,0x2c,[101,202,111,222]],[f.post,123,0x4c,1],[f.parent,456,0x4c,1]]);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
 

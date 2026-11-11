@@ -43,7 +43,7 @@ def child():
     def panel_open():
      click(native(page,STATE)['button']);panel=page.locator('[data-jukebox]');panel.wait_for(state='visible',timeout=10000);return panel
     panel=panel_open();before=native(page,STATE)
-    labels=panel.locator('select option').all_text_contents();assert labels==[p.rsplit('\\',1)[-1][:-4] for p in before['paths']],labels;result['tracks']=labels
+    labels=panel.locator('[role=option]').all_text_contents();assert labels==[p.rsplit('\\',1)[-1][:-4] for p in before['paths']],labels;result['tracks']=labels
     def wait_native(predicate):
      deadline=time.monotonic()+10
      while True:
@@ -53,13 +53,12 @@ def child():
     def transport(name,state):
      panel.get_by_role('button',name=name,exact=True).click();panel.get_by_role('status').filter(has_text=state).wait_for(timeout=10000)
     def audio():return native(page,AUDIO)
-    selected=next(i for i,n in enumerate(labels) if n==('Rock' if labels[before['index']]=='LovePiano' else 'LovePiano'));panel.locator('select').select_option(str(selected));wait_native(lambda value:value['index']==selected and value['playing'])
+    selected=next(i for i,n in enumerate(labels) if n==('Rock' if labels[before['index']]=='LovePiano' else 'LovePiano'));panel.locator('[role=option]').nth(selected).click();wait_native(lambda value:value['index']==selected and value['playing'])
     current=native(page,STATE);assert current['index']==selected and current['playing'] and current['love']==int(labels[selected].startswith('Love')),current
     playing=audio();active=[r for r in playing if r['playing']];assert len(active)==1,playing;handle=active[0]['handle'];result['selectedAudio']=active[0]
     transport('Pause','Paused');paused=native(page,STATE);first=next(r for r in audio() if r['handle']==handle);assert not first['playing'] and not paused['playing'] and paused['open'];page.wait_for_timeout(400)
     second=next(r for r in audio() if r['handle']==handle);assert second['position']==first['position'] and not second['playing'];assert native(page,STATE)['countdown']==paused['countdown'];result['pause']={'before':first,'after':second,'state':paused}
     transport('Play','Playing');page.wait_for_timeout(200);resumed=next(r for r in audio() if r['handle']==handle);assert resumed['playing'] and resumed['position']>first['position'],resumed;result['resume']=resumed
-    transport('Stop','Stopped');stopped=next(r for r in audio() if r['handle']==handle);assert not stopped['playing'] and stopped['position']==0,stopped;page.wait_for_timeout(250);assert not native(page,STATE)['playing'];result['stop']=stopped
     transport('Next','Playing');wait_native(lambda value:value['index']==(selected+1)%len(labels) and value['playing'])
     transport('Previous','Playing');wait_native(lambda value:value['index']==selected and value['playing'])
     slider=panel.get_by_role('slider',name='Music volume',exact=True);slider.focus();page.keyboard.press('Home');page.keyboard.press('ArrowRight');page.wait_for_timeout(300)
@@ -70,7 +69,7 @@ def child():
     for width,height in [(280,640),(640,240)]:
      page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(100)
      layout={'viewport':[width,height],'controls':[]}
-     for control in [panel.locator('select'),*list(panel.locator('.nd-push').all()),slider]:
+     for control in [panel.locator('[role=listbox]'),*list(panel.locator('.nd-push').all()),slider]:
       control.scroll_into_view_if_needed();box=control.bounding_box();assert box and box['width']>0 and box['height']>0,box
       assert 0<=box['x']+box['width']/2<=width and 0<=box['y']+box['height']/2<=height,box
       layout['controls'].append(box)

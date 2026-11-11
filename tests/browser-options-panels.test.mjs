@@ -348,3 +348,9 @@ test('Cheat caption follows the same service catalog precedence as its panel',as
  f.cheats.i18n=createBrowserI18n({messages:{'dialog.closeWindow':'Cheat close'}});await f.api.open('cheat');
  assert.equal(f.all().find(e=>e.className==='nd-close').getAttribute('aria-label'),'Cheat close');f.api.dispose();
 });
+test('Debug shows the phone controls check box only when the page offers it, and it follows and sets the bar',async()=>{
+ const plain=fixture();await plain.api.open('debug');assert.equal(plain.input('Show phone controls'),undefined);plain.api.dispose();
+ const f=fixture();let shown=true;f.debug.touchControls={shown:()=>shown,set:value=>{shown=value;f.calls.push(['touch',value]);}};await f.api.open('debug');const box=f.input('Show phone controls');
+ assert.equal(box.type,'checkbox');assert.equal(box.checked,true);box.checked=false;box.fire('change');assert.deepEqual(f.calls,[['touch',false]]);
+ f.api.close();await f.api.open('debug');assert.equal(f.input('Show phone controls').checked,false);f.api.dispose();
+});

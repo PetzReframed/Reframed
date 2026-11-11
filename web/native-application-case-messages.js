@@ -1,5 +1,5 @@
 import {dispatchNativeMusicBoxTrackMessage} from './native-music-box.js';
-import {NATIVE_ADOPTION_RANDOM_COMMAND,nativeAdoptionEligibleBreedCount} from './native-adoption-pet-menu.js';
+import {NATIVE_ADOPTION_RANDOM_COMMAND,NATIVE_ADOPTION_LOOKING_COMMAND,nativeAdoptionEligibleBreedCount} from './native-adoption-pet-menu.js';
 import {createNativeAreaInitialization} from './native-area-initialization.js';
 import {createNativeApplicationAreaMessages} from './native-application-area-messages.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -39,6 +39,12 @@ export function createNativeApplicationCaseMessages(world){
      const count=nativeAdoptionEligibleBreedCount(world);
      if(count>0){const random=call('nextRandom');if(!Number.isInteger(random)||random<0||random>32767)throw Error('Native random adoption requires a CRT random value.');call('insertNativeAdoptionPet4ddfe0',world.global66aacc,3000+Math.floor(random*count/32768),1,1);}
     }
+    return 1;
+   }
+   // Port addition: Petz Looking for a Home opens the page's list (native-adoption-rehome.js); the breed watchers resume as after a chosen breed (4ddfe0).
+   if(message===273&&command===NATIVE_ADOPTION_LOOKING_COMMAND){
+    const adoption=createNativeAreaLookup(world).find(manager,'Adoption Center');
+    if(!nil(adoption)&&manager.field4.fieldc===adoption){for(const name of ['global6597f0','global6597f4']){const watcher=world[name];if(!nil(watcher)){call('setEvent',watcher.field0);watcher.flag14=0;}}world.nativeAdoptionRehome?.choose();}
     return 1;
    }
    if(message===273&&command>=3000&&command<=3999){

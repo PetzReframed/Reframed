@@ -44,3 +44,12 @@ test('device and warning failures preserve only completed native side effects',(
  f.shell.field2cc=null;f.options.flag168=1;f.options.flag169=1;f.world.nativeApplicationMessage401b40=()=>{throw failure;};
  assert.throws(()=>f.api.activate({},1),e=>e===failure);assert.equal(f.shell.flag28,1);assert.equal(f.options.flag168,0);assert.equal(f.options.flag169,1);
 });
+test('with no warning service the pending warnings are consumed and posted to the message loop, once',()=>{
+ const f=setup(),hwnd={};f.shell.field540=hwnd;f.options.flag168=1;f.options.flag16a=1;f.world.postMessageA=(...a)=>{f.events.push(a);return 1;};
+ f.api.activate({},1);assert.deepEqual(f.events,[[hwnd,0x862,0x84a50000,1],[hwnd,0x862,0x84a50000,3]]);assert.equal(f.options.flag168,0);assert.equal(f.options.flag16a,0);
+ f.api.activate({},1);assert.equal(f.events.length,2,'a second activation does not show them again');
+ f.options.flag169=1;f.api.activate({},0);assert.equal(f.events.length,2,'deactivation shows nothing');assert.equal(f.options.flag169,1);
+ f.api.activate({},1);assert.deepEqual(f.events[2],[hwnd,0x862,0x84a50000,2]);
+ // Without either route the explicit boundary remains.
+ const bare=setup();bare.options.flag168=1;assert.throws(()=>bare.api.activate({},1),/requires nativeApplicationMessage401b40/);
+});

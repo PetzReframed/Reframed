@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlsplit
 from petz.runtime_config import load_runtime_config
 from petz.browser_i18n import browser_i18n_module
 from petz.crash_reports import CrashReportStore, ReportRejected, load_crash_report_config, report_build_id, validate_crash_report_json
+from petz.rehoming import RehomingRejected, RehomingStore, load_breeds, load_rehoming_config
 from petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from petz.audio import AUDIO_ROOT, SoundLibrary
 from petz.import_assets import ASSET_ROOT, load_project_assets
@@ -125,6 +126,9 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-cheat-inventory.js": ("browser-cheat-inventory.js", "text/javascript; charset=utf-8"),
           "/browser-cheat-pets.js": ("browser-cheat-pets.js", "text/javascript; charset=utf-8"),
           "/browser-cheat-panel.js": ("browser-cheat-panel.js", "text/javascript; charset=utf-8"),
+          "/browser-cheat-confirm.js": ("browser-cheat-confirm.js", "text/javascript; charset=utf-8"),
+          "/browser-cheat-neglect.js": ("browser-cheat-neglect.js", "text/javascript; charset=utf-8"),
+          "/native-pet-removal.js": ("native-pet-removal.js", "text/javascript; charset=utf-8"),
           "/browser-game-reset.js": ("browser-game-reset.js", "text/javascript; charset=utf-8"),
           "/browser-options-panels.js": ("browser-options-panels.js", "text/javascript; charset=utf-8"),
           "/browser-trackbar-wheel.js": ("browser-trackbar-wheel.js", "text/javascript; charset=utf-8"),
@@ -580,6 +584,8 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-picture-selection-command.js": ("native-picture-selection-command.js", "text/javascript; charset=utf-8"),
           "/browser-picture-storage.js": ("browser-picture-storage.js", "text/javascript; charset=utf-8"),
           "/browser-picture-picker.js": ("browser-picture-picker.js", "text/javascript; charset=utf-8"),
+          "/browser-picture-png.js": ("browser-picture-png.js", "text/javascript; charset=utf-8"),
+          "/browser-camera-options.js": ("browser-camera-options.js", "text/javascript; charset=utf-8"),
           "/native-wild-west-finds.js": ("native-wild-west-finds.js", "text/javascript; charset=utf-8"),
           "/native-tumbleweed.js": ("native-tumbleweed.js", "text/javascript; charset=utf-8"),
           "/native-desert-tortoise.js": ("native-desert-tortoise.js", "text/javascript; charset=utf-8"),
@@ -817,6 +823,9 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-native-popup-platform.js": ("browser-native-popup-platform.js", "text/javascript; charset=utf-8"),
           "/browser-native-popup-look.js": ("browser-native-popup-look.js", "text/javascript; charset=utf-8"),
           "/browser-case-search.js": ("browser-case-search.js", "text/javascript; charset=utf-8"),
+          "/browser-rehoming.js": ("browser-rehoming.js", "text/javascript; charset=utf-8"),
+          "/browser-rehoming-pet-file.js": ("browser-rehoming-pet-file.js", "text/javascript; charset=utf-8"),
+          "/native-adoption-rehome.js": ("native-adoption-rehome.js", "text/javascript; charset=utf-8"),
           "/browser-uuid-platform.js": ("browser-uuid-platform.js", "text/javascript; charset=utf-8"),
           "/native-world-cursor.js": ("native-world-cursor.js", "text/javascript; charset=utf-8"),
           "/native-world-scene-changes.js": ("native-world-scene-changes.js", "text/javascript; charset=utf-8"),
@@ -1209,6 +1218,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-alpo-update-phases.js": ("native-alpo-update-phases.js", "text/javascript; charset=utf-8"),
           "/native-pet-action-request.js": ("native-pet-action-request.js", "text/javascript; charset=utf-8"),
           "/native-adoption-lost-pets.js": ("native-adoption-lost-pets.js", "text/javascript; charset=utf-8"),
+          "/native-lost-pet-readoption.js": ("native-lost-pet-readoption.js", "text/javascript; charset=utf-8"),
           "/native-adoption-ball-update.js": ("native-adoption-ball-update.js", "text/javascript; charset=utf-8"),
           "/native-toy-update-virtuals.js": ("native-toy-update-virtuals.js", "text/javascript; charset=utf-8"),
           "/native-milk-update.js": ("native-milk-update.js", "text/javascript; charset=utf-8"),
@@ -1417,6 +1427,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-intro-pages.js": ("browser-intro-pages.js", "text/javascript; charset=utf-8"),
           "/browser-classic-dialog-style.js": ("browser-classic-dialog-style.js", "text/javascript; charset=utf-8"),
           "/browser-caption-drag.js": ("browser-caption-drag.js", "text/javascript; charset=utf-8"),
+          "/browser-game-area.js": ("browser-game-area.js", "text/javascript; charset=utf-8"),
           "/native-dialog-template.js": ("native-dialog-template.js", "text/javascript; charset=utf-8"),
           "/native-application-intro-sequence.js": ("native-application-intro-sequence.js", "text/javascript; charset=utf-8"),
           "/native-catalog-directory-refresh.js": ("native-catalog-directory-refresh.js", "text/javascript; charset=utf-8"),
@@ -1867,7 +1878,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 application_bundle_root: Path | None = None, runtime_config: dict | None = None,
                 voice_root: Path = VOICE_ROOT, web_root: Path = WEB_ROOT,
                 content_images: Path = WEB_ROOT / "content" / "images",
-                crash_report_config=None, prepared_runtime=None) -> type[BaseHTTPRequestHandler]:
+                crash_report_config=None, prepared_runtime=None, rehoming_config=None) -> type[BaseHTTPRequestHandler]:
     # web_root serves the STATIC game modules: web/ (checked source, the default
     # here and in tests) or the release build of tools/build_release.py.
     if (store is None) == (prepared_runtime is None):
@@ -1899,6 +1910,14 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             'maxRequestBytes': reports.config.max_request_bytes}
     else:
         runtime_config.pop('crashReports', None)
+    # Rehoming (port addition, off by default): pets given up for other players, petz/rehoming.py.
+    rehoming_config = rehoming_config or load_rehoming_config()
+    rehoming = RehomingStore(rehoming_config, served_roots=(web_root, prepared_runtime.root if prepared_runtime is not None else ASSET_ROOT, content_images),
+                             breeds=load_breeds(web_root) if rehoming_config.enabled else ())
+    if rehoming_config.enabled:
+        runtime_config['rehoming'] = {'enabled': True, 'maxPetBytes': rehoming_config.max_pet_bytes, 'visitSeconds': rehoming_config.visit_seconds}
+    else:
+        runtime_config.pop('rehoming', None)
     scripts = ScriptLibrary(store) if store is not None else None
     sounds = SoundLibrary(store, audio_root) if store is not None else None
     textures = TextureLibrary(store, texture_root) if store is not None else None
@@ -1939,7 +1958,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
 
         def log_request(self, code='-', size='-'):
             # Rejected upload floods must not become an unbounded access log.
-            if getattr(self, 'path', '').partition('?')[0] != '/api/crash-reports':
+            path = getattr(self, 'path', '').partition('?')[0]
+            if path != '/api/crash-reports' and not path.startswith('/api/rehoming/'):
                 super().log_request(code, size)
 
         def response_cache(self, status: int, body: bytes, content_type: str):
@@ -2040,6 +2060,9 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             if parsed.path == '/api/crash-reports':
                 self.crash_report(parsed)
                 return
+            if parsed.path.startswith('/api/rehoming/'):
+                self.rehoming_post(parsed)
+                return
             if store is None:
                 self.send_json(404, {"error": "Not found"})
                 return
@@ -2134,13 +2157,59 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             except OSError:
                 self.send_json(503, {'error': 'Crash report storage is unavailable'})
 
+        def rehoming_post(self, parsed):
+            try:
+                if parsed.query:
+                    raise RehomingRejected(400, 'Rehoming requests do not accept query parameters')
+                if not rehoming.config.enabled:
+                    raise RehomingRejected(404, 'Rehoming is disabled')
+                origins, hosts = self.headers.get_all('Origin', []), self.headers.get_all('Host', [])
+                origin = urlsplit(origins[0]) if len(origins) == 1 else None
+                if (origin is None or len(hosts) != 1 or origin.scheme not in ('http', 'https') or origin.netloc.lower() != hosts[0].lower()
+                        or origin.username or origin.password or origin.path or origin.query or origin.fragment
+                        or self.headers.get('Sec-Fetch-Site') not in (None, 'same-origin')):
+                    raise RehomingRejected(403, 'Use the game page')
+                # Forwarded address headers are untrusted here; deploy/server.py maps a trusted proxy's.
+                address = self.client_address[0]
+                if parsed.path == '/api/rehoming/pets':
+                    with rehoming.admission('upload', address):
+                        lengths = self.headers.get_all('Content-Length', [])
+                        if (len(lengths) == 1 and lengths[0].isascii() and lengths[0].isdigit() and len(lengths[0]) <= 10
+                                and int(lengths[0]) > rehoming.config.max_request_bytes):
+                            raise RehomingRejected(413, 'too-large')
+                        result = rehoming.upload(self.json_body(rehoming.config.max_request_bytes, 'Pet upload', unique_keys=True))
+                    self.send_json(201, result)
+                    return
+                match = re.fullmatch(r'/api/rehoming/pets/([0-9a-f]{24})/(claim|renew|adopted|release|withdraw)', parsed.path)
+                if match is None:
+                    raise RehomingRejected(404, 'Not found')
+                pet, action = match.groups()
+                if action == 'claim':
+                    with rehoming.admission('visit', address):
+                        if self.json_body(64, 'Adoption request', unique_keys=True) != {}:
+                            raise RehomingRejected(400, 'Expected an empty adoption request')
+                        result = rehoming.claim(pet, address)
+                elif action == 'adopted':
+                    result = rehoming.adopted(pet, self.json_body(256, 'Adoption request', unique_keys=True), address)
+                else:
+                    result = getattr(rehoming, action)(pet, self.json_body(256, 'Adoption request', unique_keys=True))
+                self.send_json(200, result)
+            except RehomingRejected as error:
+                self.send_json(error.status, {'error': str(error)})
+            except (RequestError, ValueError):
+                self.send_json(400, {'error': 'Invalid rehoming request'})
+            except TimeoutError:
+                self.send_json(408, {'error': 'Rehoming request timed out'})
+            except OSError:
+                self.send_json(503, {'error': 'Rehomed pet storage is unavailable'})
+
         def do_GET(self) -> None:
             parsed = urlsplit(self.path)
             if prepared_runtime is not None:
                 # The prepared package contains gameplay data only. Even when
                 # used without the deployment wrapper, never enter research
                 # handlers that require an imported source AssetStore.
-                public_api = parsed.path in {'/api/runtime-config', '/api/health', '/api/native-help',
+                public_api = parsed.path in {'/api/runtime-config', '/api/health', '/api/native-help', '/api/rehoming/pets',
                     '/api/voice-engine', '/api/voice-vocabulary'} or re.fullmatch(
                     r'/api/native-application/(?:manifest|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin', parsed.path)
                 static = STATIC.get(parsed.path)
@@ -2181,6 +2250,15 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 elif parsed.path in STATIC:
                     filename, content_type = STATIC[parsed.path]
                     self.send_file(web_root / filename, content_type)
+                elif parsed.path == "/api/rehoming/pets":
+                    try:
+                        if parsed.query:
+                            raise RehomingRejected(400, 'Rehoming requests do not accept query parameters')
+                        self.send_json(200, {'pets': rehoming.list()})
+                    except RehomingRejected as error:
+                        self.send_json(error.status, {'error': str(error)})
+                    except OSError:
+                        self.send_json(503, {'error': 'Rehomed pet storage is unavailable'})
                 elif parsed.path == "/api/health":
                     self.send_json(200, {"status": "ok", "mode": "native-browser"})
                 elif parsed.path == "/api/voice-vocabulary":

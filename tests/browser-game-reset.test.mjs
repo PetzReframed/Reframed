@@ -5,9 +5,9 @@ function fixture(){
  const values=new Map([['petz-native.application.v1:80000002:OPTIONS','registry'],['petz-native.application.v1-files:lkv:room.lkv','room'],['petz-native.application.v1:sound-output','sound'],['petz-port.frame-rate','40'],['petz-port.fps-overlay','true'],['petz-port.voice-feedback','false'],['petz-port.background-mute','true'],['petz-port.weather-fast','false'],['petz-port.neglect-offline','true'],['petz-port.neglect-put-away','true'],['unrelated','keep'],['petz-native.application.v10:OPTIONS','keep']]);
  return {values,storage:{get length(){return values.size;},key:i=>[...values.keys()][i],removeItem:key=>values.delete(key)}};
 }
-test('room/settings reset removes the autosave preference after successful Close',async()=>{
- const f=fixture();f.values.set('petz-port.pet-autosave','{"enabled":false,"intervalSeconds":300}');
- assert.equal(await resetBrowserGame({...f,close:async()=>true,reload(){}}),true);assert.equal(f.values.has('petz-port.pet-autosave'),false);assert.equal(f.values.get('unrelated'),'keep');
+test('room/settings reset removes the autosave preference and the Jukebox Loop choice after successful Close',async()=>{
+ const f=fixture();f.values.set('petz-port.pet-autosave','{"enabled":false,"intervalSeconds":300}');f.values.set('petz-port.jukebox-loop','false');f.values.set('petz-port.rehome-share','true');
+ assert.equal(await resetBrowserGame({...f,close:async()=>true,reload(){}}),true);assert.equal(f.values.has('petz-port.pet-autosave'),false);assert.equal(f.values.has('petz-port.jukebox-loop'),false);assert.equal(f.values.has('petz-port.rehome-share'),false);assert.equal(f.values.get('unrelated'),'keep');
 });
 test('reset waits for successful native close, including teardown writes, and removes only game settings',async()=>{
  const f=fixture();let finish,reloaded=0;const closing=new Promise(resolve=>finish=resolve);

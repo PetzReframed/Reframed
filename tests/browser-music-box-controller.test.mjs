@@ -16,3 +16,8 @@ test('native faults retain identity; disposal and unknown command cannot mutate'
  await assert.rejects(api.command(1,'stop'),e=>e===error);await assert.rejects(api.command(1,'invalid'),TypeError);
  api.dispose();assert.deepEqual(await api.command(1,'play'),{available:false});
 });
+test('Repeat takes 0 (off), 1 (all) or 2 (one) through the command path',async()=>{
+ const calls=[],api=createMusicBoxJukeboxController({onOpen(){},run:fn=>Promise.resolve().then(fn)});
+ api.open({snapshot:()=>({available:true,tracks:['Song'],index:0}),command:(...a)=>{calls.push(a);return{available:true,repeat:['off','all','one'][a[1]]};}});
+ assert.equal((await api.command(1,'repeat',2)).repeat,'one');await assert.rejects(api.command(1,'repeat',3),RangeError);await assert.rejects(api.command(1,'repeat'),RangeError);await assert.rejects(api.command(1,'loop',0),TypeError);assert.deepEqual(calls,[['repeat',2]]);
+});

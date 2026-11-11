@@ -20,7 +20,7 @@ from petz.crash_reports import CrashReportConfig
 class LoggingTests(unittest.TestCase):
     def test_only_successful_health_probes_are_silent(self):
         stream = io.StringIO()
-        state = configure_logging({}, stream)
+        state = configure_logging({'PETZ_LOG_CONSOLE_REQUESTS': 'true'}, stream)
         handler = production_handler(object)
         try:
             for code in (200, '200'):
@@ -35,6 +35,32 @@ class LoggingTests(unittest.TestCase):
             self.assertIn('HTTP POST /api/health 404', stream.getvalue())
         finally:
             close_logging(state)
+
+    def test_console_omits_successful_requests_unless_enabled(self):
+        for setting, successes_on_console in ((None, False), ('false', False), ('TRUE', True)):
+            with self.subTest(setting=setting), tempfile.TemporaryDirectory() as folder:
+                env = {'PETZ_LOG_DIR': folder}
+                if setting is not None:
+                    env['PETZ_LOG_CONSOLE_REQUESTS'] = setting
+                stream = io.StringIO()
+                state = configure_logging(env, stream)
+                handler = production_handler(object)
+                try:
+                    logging.info('startup-marker')
+                    logging.warning('warning-marker')
+                    for path, code in (('/ok', 200), ('/empty', 204), ('/moved', '304'),
+                                       ('/missing', 404), ('/broken', 500)):
+                        handler.log_request(SimpleNamespace(command='GET', path=path), code)
+                finally:
+                    close_logging(state)
+                console, text = stream.getvalue(), (Path(folder)/'server.log').read_text()
+                for line in ['INFO startup-marker', 'WARNING warning-marker',
+                             'HTTP GET /missing 404 -', 'HTTP GET /broken 500 -']:
+                    self.assertIn(line, console)
+                    self.assertIn(line, text)
+                for line in ['HTTP GET /ok 200 -', 'HTTP GET /empty 204 -', 'HTTP GET /moved 304 -']:
+                    self.assertIn(line, text)
+                    self.assertEqual(line in console, successes_on_console)
 
     def test_disabled_and_console(self):
         stream = io.StringIO()
@@ -74,7 +100,8 @@ class LoggingTests(unittest.TestCase):
 
     def test_invalid_configuration_and_paths(self):
         for key, values in [('PETZ_LOG_MAX_BYTES', ['0', '65535', '104857601', '-1', '1.5', 'true']),
-                            ('PETZ_LOG_BACKUP_COUNT', ['0', '21', '-1', 'abc'])]:
+                            ('PETZ_LOG_BACKUP_COUNT', ['0', '21', '-1', 'abc']),
+                            ('PETZ_LOG_CONSOLE_REQUESTS', ['', '1', 'yes', ' true'])]:
             for value in values:
                 with self.subTest(key=key, value=value), self.assertRaises(ValueError):
                     configure_logging({key: value}, io.StringIO())
@@ -147,7 +174,9 @@ class LoggingTests(unittest.TestCase):
             self.assertNotIn('HTTP GET /api/health 200', text)
             self.assertNotIn('HTTP GET /api/health 200', stream.getvalue())
             self.assertIn('HTTP GET /api/runtime-config 200', text)
+            self.assertNotIn('HTTP GET /api/runtime-config 200', stream.getvalue())
             self.assertIn('HTTP POST /api/crash-reports 404', text)
+            self.assertIn('HTTP POST /api/crash-reports 404', stream.getvalue())
             self.assertTrue(all(len(line.encode()) <= 4096 for line in text.splitlines()))
 
 

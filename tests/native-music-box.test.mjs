@@ -214,6 +214,49 @@ test('Jukebox public button exposes actual tracks and rejects a retired owner wi
 import {createNativeSoundBufferPool} from '../web/native-sound-mixer.js';
 import {nativeSoundCacheStorage} from '../web/native-sound-cache-storage.js';
 import {createNativeSoundPause} from '../web/native-sound-pause.js';
+function playlistFixture(){
+ const f=fixture(),pool=createNativeSoundBufferPool(f.heap.registerStaticStorage(new Uint8Array(80*0x15c))),g={field662058:{},field662070:{},field65b390:1,field65b4c0:pool};
+ const buffer={field0:{},playing:true,loop:true,position:42},cache=nativeSoundCacheStorage(g),row=cache.slots[0],calls=[];let draws=0;
+ for(let i=0;i<5;i++)row.handle[i]=[0,7,1,0,0][i];row.field14c=1;row.field120=buffer;
+ let control;Object.assign(f.world,{nextRandom:()=>{draws++;return 0;},getNativeSoundMixerGlobals:()=>g,openNativeMusicBoxJukebox:a=>control=a,enterCriticalSection(){},leaveCriticalSection(){},invokeNativeSoundBuffer:(b,_table,slot,...args)=>{calls.push([slot,...args.filter(a=>typeof a==='number')]);if(slot===0x24)args[0].value=b.playing?1|(b.loop?4:0):0;if(slot===0x48)b.playing=false;if(slot===0x30){b.playing=true;b.loop=!!(args[2]&1);}if(slot===0x34)b.position=args[0];return 0;},playNativeMusicBoxSong:(_actor,out,path,fx)=>{calls.push(['song',String.fromCharCode(...path.subarray(path.lastIndexOf(92)+1,path.indexOf(0))),fx.flagc]);buffer.playing=true;buffer.loop=!!fx.flagc;buffer.position=0;for(let i=0;i<5;i++)out['field'+(4*i).toString(16)]=row.handle[i];}});
+ f.s.flag18=1;f.shell.flag3ee=0;f.shell.flag28=0;f.s.flag3c70=1;f.api.runUpdate(f.box,()=>{});
+ f.s.field3c78=0;f.s.field3c80=1;f.s.field3c7c=0;f.s.field3c84=1;f.s.field3c88=10;f.s.field3c90=30;f.s.field3c8c=10;f.s.field3c94=30;f.shell.field2f8=20;f.shell.field2fc=20;f.shell.flag2da=1;
+ f.api.runClicks(f.box,()=>{});
+ const update=(n=1)=>{for(let i=0;i<n;i++)f.api.runUpdate(f.box,()=>{});};
+ return{...f,buffer,calls,update,get control(){return control;},get draws(){return draws;},quiet:()=>({sounds:f.sounds.length,events:f.events.length,draws})};
+}
+test('Jukebox: a song started from the lid keeps the original loop and play time; opening the panel changes nothing',()=>{
+ const f=playlistFixture(),c=f.control;assert.deepEqual(f.calls,[['song','Blinky.wav',1]],'the original looping song');
+ assert.equal(c.snapshot().driven,false);assert.equal(c.snapshot().repeat,'all');c.command('repeat',0);c.command('repeat',1);
+ const left=f.s.field3cac;f.buffer.playing=false;f.update(5);assert.deepEqual(f.calls,[['song','Blinky.wav',1]],'no buffer calls for a song the panel does not drive');
+ assert.equal(f.s.field3cac,left-5,'the original play time counts down');assert.equal(f.s.field3ca8,0);f.s.field3cac=1;f.update(2);assert.equal(f.s.flag3c72,0,'and ends the song');
+});
+test('Jukebox playlist: a track change while playing switches the song only; an ended track is followed by the next, wrapping with Repeat all',()=>{
+ const f=playlistFixture(),c=f.control;f.calls.length=0;const before=f.quiet(),left=f.s.field3cac;
+ const picked=c.command('select',1);assert.equal(picked.driven,true);assert.equal(picked.state,'playing');assert.equal(f.s.flag3c73,1,'LovePiano is a love song');
+ assert.deepEqual(f.calls.filter(x=>x[0]!==0x48&&x[0]!==0x34),[['song','LovePiano.wav',1],[0x24],[0x30,0,0,0]],'the new song, made to play once (after XSoundStopMine)');assert.deepEqual(f.quiet(),before,'no Foley, no events, no random draws');assert.equal(f.s.field3cac,left,'no new play time');
+ c.command('next');assert.equal(f.s.field3ca8,2);assert.deepEqual(f.quiet(),before);f.calls.length=0;
+ f.buffer.playing=false;f.update();assert.equal(f.s.field3ca8,2,'one silent update is not yet an end');f.update();
+ assert.equal(f.s.field3ca8,0,'after the last track the list starts again');assert.deepEqual(f.calls.filter(x=>x[0]==='song'),[['song','Blinky.wav',1]]);assert.deepEqual(f.quiet(),before,'the advance makes no Foley, events or draws');
+ f.s.field3cac=10;f.update();assert.ok(f.s.field3cac>600,'the box\'s play time does not end a driven playlist');assert.equal(c.snapshot().state,'playing');
+ c.command('next');c.command('previous');c.command('previous');assert.equal(f.s.field3ca8,2,'Previous wraps with Repeat all');c.command('next');assert.equal(f.s.field3ca8,0,'Next wraps with Repeat all');
+});
+test('Jukebox Repeat one keeps one track past the play time; Repeat off plays to the end of the list and stops',()=>{
+ const f=playlistFixture(),c=f.control;c.command('select',2);f.calls.length=0;
+ assert.equal(c.command('repeat',2).repeat,'one');assert.deepEqual(f.calls,[[0x24],[0x30,0,0,1]],'the playing track loops');
+ for(let i=0;i<30;i++){f.s.field3cac=1;f.update();}assert.equal(f.s.field3ca8,2);assert.equal(c.snapshot().state,'playing');assert.equal(f.buffer.playing,true);
+ assert.throws(()=>c.command('repeat',3),RangeError);
+ c.command('repeat',0);assert.equal(f.buffer.loop,false);c.command('select',1);f.buffer.playing=false;f.update(2);assert.equal(f.s.field3ca8,2,'Repeat off still advances');
+ f.buffer.playing=false;f.update(2);const end=c.snapshot();assert.equal(end.state,'stopped');assert.equal(end.driven,false);assert.equal(f.s.flag3c71,1,'the lid stays open');assert.equal(f.buffer.position,0);
+ c.command('play');assert.equal(c.snapshot().state,'playing');assert.equal(f.s.field3ca8,2);assert.equal(c.command('next').state,'stopped','Next on the last track ends the list with Repeat off');
+ c.command('select',0);f.calls.length=0;assert.equal(c.command('previous').index,0,'Previous on the first track restarts it');assert.deepEqual(f.calls.filter(x=>x[0]==='song'),[['song','Blinky.wav',1]]);
+});
+test('Jukebox: pause ends panel driving and Play resumes it; Play from stopped is the original button press',()=>{
+ const f=playlistFixture(),c=f.control;c.command('select',1);assert.equal(c.command('pause').driven,false);f.calls.length=0;
+ assert.equal(c.command('play').driven,true);assert.deepEqual(f.calls,[[0x30,0,0,0]],'resumes the same song, to play once');
+ c.command('stop');const before=f.quiet();c.command('play');const after=f.quiet();assert.equal(after.sounds,before.sounds+1,'the button\'s Foley');assert.deepEqual(f.events.slice(before.events).map(e=>e[0]),[0x11,0xd]);assert.equal(after.draws,before.draws+2,'new play time and Foley draws');
+ assert.equal(c.snapshot().driven,true);assert.equal(f.buffer.loop,false);
+});
 test('Jukebox pause keeps actual native song/countdown and global pause never resumes the user-paused buffer',()=>{
  const f=fixture(),pool=createNativeSoundBufferPool(f.heap.registerStaticStorage(new Uint8Array(80*0x15c))),g={field662058:{},field662070:{},field65b390:1,field65b4c0:pool};
  const buffer={field0:{},playing:true,position:42},cache=nativeSoundCacheStorage(g),row=cache.slots[0],calls=[];

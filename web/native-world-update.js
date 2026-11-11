@@ -297,6 +297,8 @@ export function createNativeWorldUpdate(shell, world) {
     else if (world.nativeMouseWheelDelta) world.nativeMouseWheelDelta = 0;
     // Port addition: a Case search no open Case ran input for this update closes (browser-case-search.js).
     if (world.nativeCaseSearch) world.nativeCaseSearch.endUpdate();
+    // Port addition: the camera options tab follows the Case that ran input (browser-camera-options.js).
+    if (world.nativeCameraOptions) world.nativeCameraOptions.endUpdate();
     if (voice) voice.endFrame();
     if (byte(shell, "flag2c4") !== 0) {
       shell.flag2c4 = 0;

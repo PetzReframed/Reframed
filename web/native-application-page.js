@@ -19,6 +19,7 @@ import {browserImportPetKeys,browserPlayerFileKeys,createBrowserApplicationMenuP
 import {createBrowserPlayerTransferPanel} from './browser-player-transfer-panel.js';
 import {createBrowserMobileControls} from './browser-mobile-controls.js';
 import {createBrowserMobileLayout} from './browser-mobile-layout.js';
+import {BROWSER_GAME_TOP} from './browser-game-area.js';
 import {createBrowserAudioUnlock} from './browser-audio-unlock.js';
 import {createBrowserHelpViewer} from './browser-help-viewer.js';
 import {browserHelpPortTopic,loadBrowserHelpPage,createBrowserLicenceDialog} from './browser-help-content.js';
@@ -27,6 +28,7 @@ import {createBrowserBackgroundMute,BROWSER_BACKGROUND_MUTE_CONTROL} from './bro
 import {resetBrowserGame} from './browser-game-reset.js';
 import {createBrowserPicturePicker} from './browser-picture-picker.js';
 import {createBrowserOpenFilePicker} from './browser-open-file-picker.js';
+import {createBrowserRehoming} from './browser-rehoming.js';
 // User activation creates/resumes audio before asynchronous resource preload.
 // skipPregame still skips native Intro screens, but waits for audio activation before constructing the runtime.
 // The Application runs in a dedicated worker when the page is cross-origin
@@ -83,7 +85,9 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // Native scene maps and backdrop coordinates cover1024x768. Keep that logical
  // desktop fixed; the outer viewport scrolls when the browser is narrower.
  // The game area is at the top; failures open a page-owned top-layer report dialog.
- Object.assign(page.style,{maxWidth:'1056px',boxSizing:'border-box',padding:'16px',margin:'0 auto'});Object.assign(viewport.style,{overflow:'auto',width:'100%',position:'relative',marginBottom:'8px'});Object.assign(workspace.style,{position:'relative',width:'1024px',height:'768px',background:'#285b60',overflow:'hidden'});workspace.setAttribute('aria-label',t('aria.game'));
+ // The viewport (the game view) shows the workspace from row BROWSER_GAME_TOP down: the workspace sits that far above
+ // the viewport's top, whose overflow clips the main window's caption strip, so the menu bar is the game's top edge.
+ Object.assign(page.style,{maxWidth:'1056px',boxSizing:'border-box',padding:'16px',margin:'0 auto'});Object.assign(viewport.style,{overflow:'auto',width:'100%',position:'relative',marginBottom:'8px'});viewport.dataset.gameView='true';Object.assign(workspace.style,{position:'relative',width:'1024px',height:'768px',marginTop:-BROWSER_GAME_TOP+'px',background:'#285b60',overflow:'hidden'});workspace.setAttribute('aria-label',t('aria.game'));
  Object.assign(overlay.style,{position:'absolute',inset:'0',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'16px',pointerEvents:'none',zIndex:'20'});
  Object.assign(start.style,{pointerEvents:'auto',font:'bold 20px Tahoma, sans-serif',padding:'12px 48px',cursor:'pointer'});
  Object.assign(progress.style,{margin:'0',padding:'8px 14px',maxWidth:'90%',background:'#000b',color:'#fff',font:'14px Tahoma, sans-serif',borderRadius:'4px',textAlign:'center'});
@@ -112,7 +116,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  gameControls.append(idleMenu);viewport.append(gameControls);page.append(viewport,touchControls,fileInput);root.replaceChildren(page);
  const gameStatus=createBrowserGameStatus({status,viewport});
  let mobileLayout=null;
- const mobileControls=createBrowserMobileControls({container:workspace,controls:touchControls,i18n,onChange:()=>mobileLayout?.refresh(),onArrow:(code,held)=>{if(!application||phase!=='playing'||held&&workspace.querySelector('[aria-modal="true"]'))return;void Promise.resolve(application.setTouchArrow?.(code,held)).catch(reason=>view.console.error(reason));}});mobileLayout=createBrowserMobileLayout({page,viewport,workspace,touchBar:{element:touchControls,capable:()=>mobileControls.capable}});
+ const mobileControls=createBrowserMobileControls({container:workspace,controls:touchControls,i18n,onChange:()=>mobileLayout?.refresh(),onZoom:()=>mobileLayout?.toggleZoom(),onArrow:(code,held)=>{if(!application||phase!=='playing'||held&&workspace.querySelector('[aria-modal="true"]'))return;void Promise.resolve(application.setTouchArrow?.(code,held)).catch(reason=>view.console.error(reason));}});mobileLayout=createBrowserMobileLayout({page,viewport,workspace,touchBar:{element:touchControls,capable:()=>mobileControls.capable},onZoom:value=>mobileControls.setZoom(value)});
  // help-menu.json's Help page (help.md) is one more topic of the help window, reread at each opening.
  const helpPage=helpMenu?.helpPage??null,helpViewer=createBrowserHelpViewer({container:workspace,i18n,load:async()=>{const r=await view.fetch('/api/native-help');if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();},portTopic:helpPage&&(async help=>browserHelpPortTopic(await loadBrowserHelpPage(helpPage,(...args)=>view.fetch(...args)).catch(error=>error),help,helpPage))});
  // Options > General Options > Presentation FPS (port setting): the player's choice, else PETZ_FPS.
@@ -132,10 +136,15 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  workspace.addEventListener('pointerdown',event=>{const rect=workspace.getBoundingClientRect?.();if(rect&&Number.isFinite(event.clientX)&&Number.isFinite(event.clientY))breadcrumb('pointer',{x:Math.round(event.clientX-rect.left),y:Math.round(event.clientY-rect.top)});},{capture:true});
  workspace.addEventListener('click',event=>{const value=event.target?.closest?.('[data-command-id]')?.dataset?.commandId;if(value!==undefined&&/^\d+$/.test(value))breadcrumb('command',{command:Number(value)});},{capture:true});
  function sampleWhilePlaying(){if(phase!=='playing')return;sampleErrorContext();view.setTimeout(sampleWhilePlaying,5000);}
+ // The touch bar's Arrow keys drive the Red Toy Car and nothing else, so they are offered only while one stands in the room.
+ function watchToyCar(){if(phase!=='playing')return;if(mobileControls.visible)mobileControls.setArrows(application.snapshot()?.redToyCar===true);view.setTimeout(watchToyCar,500);}
 
  const picturePicker=createBrowserPicturePicker({container:doc.body,area:workspace,i18n}),openFilePicker=createBrowserOpenFilePicker({container:doc.body,area:workspace,i18n});
  const licenceDialog=createBrowserLicenceDialog({container:viewport,i18n,fetch:(...args)=>view.fetch(...args)});
  const jukeboxPanel=createBrowserMusicBoxJukebox({container:viewport,runtime:()=>application.jukebox,sound:()=>application.soundOptions,i18n});
+ // Rehoming (port addition): the Adoption Center's Rehome a Pet and Petz Looking for a Home dialogs.
+ const rehomingPanel=createBrowserRehoming({container:workspace,runtime:()=>phase==='playing'&&!saving&&!importing?application?.rehoming??null:null,uiConfiguration,i18n,fetch:(...args)=>view.fetch(...args),storage:optionStorage,notify:(text,role='status')=>text===null?gameStatus.hide():gameStatus.show(text,role,{duration:role==='alert'?0:9000}),setInterval:(...args)=>view.setInterval(...args),clearInterval:id=>view.clearInterval(id)});
+ view.addEventListener?.('pagehide',()=>rehomingPanel.endVisit({keepalive:true})); //a visitor's claim is released as the page goes
  function requestHelpContent(item){
   if(!availability.allowed('menu.help')||!availability.allowed('menu.help.'+item.key)||!availability.allowed('command.'+item.command))return;
   if(item.action==='licence')return licenceDialog.open(item.page);
@@ -176,7 +185,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   optionsPanels??=createBrowserOptionsPanels({container:workspace,hosts:{rooms:BROWSER_HOST_ROOMS,snapshot:()=>application.hostOptions.snapshot(),apply:value=>application.hostOptions.apply(value)},i18n,
    sound:{snapshot:()=>application.soundOptions.snapshot(),apply:value=>application.soundOptions.apply(value),backgroundMute:availability.hidden(BROWSER_BACKGROUND_MUTE_CONTROL)?null:{enabled:()=>backgroundMute.enabled,set:value=>backgroundMute.set(value),allowed:()=>availability.allowed(BROWSER_BACKGROUND_MUTE_CONTROL)}},
    cheats:{snapshot:()=>application.cheatOptions.snapshot(),apply:value=>application.cheatOptions.apply(value),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)}),i18n,petLimit:{snapshot:petLimit.snapshot,set:value=>{if(!availability.allowed(BROWSER_PET_LIMIT_CONTROL))throw Error(t('petLimit.disabled'));try{return petLimit.set(value);}catch(error){throw Error(t('petLimit.saveFailed',{message:error.message}));}}}},
-   debug:{...Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>application.debugOptions[name]()])),testCrash:availability.hidden('menu.options.debug_options.test_crash')?undefined:requestTestCrash,canTestCrash:()=>availability.allowed('menu.options.debug_options.test_crash')},
+   debug:{...Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>application.debugOptions[name]()])),testCrash:availability.hidden('menu.options.debug_options.test_crash')?undefined:requestTestCrash,canTestCrash:()=>availability.allowed('menu.options.debug_options.test_crash'),touchControls:{shown:()=>mobileControls.visible,set:value=>mobileControls.setVisible(value)}},
    reset:resetGame});
   void optionsPanels.open(kind);
  }
@@ -215,7 +224,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const syncProgress=()=>{progress.style.visibility=phase==='initializing'&&workspace.querySelector('[role=dialog][data-native-dialog-id]')?'hidden':'';};
  const fileControlsObserver=typeof view.MutationObserver==='function'?new view.MutationObserver(()=>{syncFileControls();syncProgress();}):null;fileControlsObserver?.observe(page,{childList:true,subtree:true});
  function controls(){
-  if(phase!=='playing')mobileControls.releaseArrows();
+  if(phase!=='playing'){mobileControls.releaseArrows();mobileControls.setArrows(false);}
   idleMenu.hidden=!['idle','closed'].includes(phase);idleMenu.style.display=idleMenu.hidden?'none':'flex';
   availability.apply(start,'toolbar.start',{hidden:!['idle','awaiting-audio'].includes(phase),disabled:!['idle','awaiting-audio'].includes(phase)||importing});
   syncFileControls();
@@ -261,13 +270,13 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
     const running=await audioUnlock.waitUntilRunning();if(phase==='failed')return;if(!running)throw Error('Audio activation ended before startup.');
     phase='loading';start.textContent=t('action.run');spinner.style.display='';showProgress(t('progress.files'));
    }
-   const owners={container:workspace,language,photoFormat,petAutosave,onAutosaveStatus,helpMenu,onHelpMenuRequest:requestHelpContent,onJukeboxRequest:value=>jukeboxPanel.open(value),optionStorage:optionStorage,audioContext:backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,voiceFeedback:voiceFeedbackSetting,weatherFast:weatherFastSetting,pigsBunnies:pigsBunniesSetting,neglectOffline:neglectOfflineSetting,neglectPutAway:neglectPutAwaySetting,onCloseRequest:request=>closeGame(request,{nativeExit:true}),onFailure:failed,onImportRequest:requestImport,onPlayerFilesRequest:requestPlayerFiles,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
+   const owners={container:workspace,language,photoFormat,petAutosave,onAutosaveStatus,helpMenu,onHelpMenuRequest:requestHelpContent,onJukeboxRequest:value=>jukeboxPanel.open(value),onRehomeRequest:kind=>void rehomingPanel.open(kind),onRehomeConfirm:()=>rehomingPanel.confirmVisit(),optionStorage:optionStorage,audioContext:backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,voiceFeedback:voiceFeedbackSetting,weatherFast:weatherFastSetting,pigsBunnies:pigsBunniesSetting,neglectOffline:neglectOfflineSetting,neglectPutAway:neglectPutAwaySetting,onCloseRequest:request=>closeGame(request,{nativeExit:true}),onFailure:failed,onImportRequest:requestImport,onPlayerFilesRequest:requestPlayerFiles,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)){await storage();application=await host.createBrowserNativeApplicationWorker({uiConfiguration:runtimeConfiguration,...owners});}
    else{const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:loaderProgress}),storage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()).then(value=>playsceneStorage=value),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()).then(value=>photoStorage=value),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage()).then(value=>uploadStorage=value)]);
     loaderProgress({stage:'prepare'});await painted();application=await createBrowserNativeApplication({uiConfiguration:runtimeConfiguration,payload,petStorage,playsceneStorage,photoStorage,uploadStorage,...owners});}
    if(phase==='failed')return;phase='initializing';showProgress(t('progress.start'),true);if(application.runtime!=='worker')await painted();if(phase==='failed')return;const initialized=await application.initialize();if(phase==='failed')return;if(initialized!==true)throw Error('Application initialization did not succeed.');
-   application.start();if(phase==='failed')return;phase='playing';gameStatus.hide();sampleWhilePlaying();awaitFirstUpdate();void startVoice().catch(reason=>view.console.error(reason));
+   application.start();if(phase==='failed')return;phase='playing';gameStatus.hide();sampleWhilePlaying();watchToyCar();awaitFirstUpdate();void startVoice().catch(reason=>view.console.error(reason));
   }catch(reason){failed(reason);}
  }
  let autosaveFailureMessage=null;
@@ -293,7 +302,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!['playing','stopped'].includes(phase)||saving||(importing&&!restore)){if(request){const reason=Error('Native Exit requires an available Application close boundary.');try{request.commands.fail(reason);}catch(error){failed(error);}}return false;}
   const previous=phase;phase='closing';controls();
   try{const closed=await application.close(request);if(!closed){phase=previous;return false;}
-   jukeboxPanel.close();optionsPanels?.close();voicePanel?.close();voice?.dispose();voiceFeedback?.dispose();phase='closed';petStorage?.close();playsceneStorage?.close();photoStorage?.close();uploadStorage?.close();audioUnlock?.dispose();await audio.close();gameStatus.show(t('status.closed'));return true;
+   jukeboxPanel.close();rehomingPanel.close();rehomingPanel.endVisit();optionsPanels?.close();voicePanel?.close();voice?.dispose();voiceFeedback?.dispose();phase='closed';petStorage?.close();playsceneStorage?.close();photoStorage?.close();uploadStorage?.close();audioUnlock?.dispose();await audio.close();gameStatus.show(t('status.closed'));return true;
   }catch(reason){failed(reason);return false;}
   finally{controls();}
  }

@@ -20,8 +20,11 @@ export function browserCaptionDrag(caption,{area,parts,buttons=[],allowed=()=>tr
   if(active||e.button!==0||e.isPrimary===false||buttons.includes(e.target)||!allowed())return;
   e.preventDefault();e.stopPropagation();active=true;
   const game=area(),g=game.getBoundingClientRect(),s=g.width?game.offsetWidth/g.width:1,box=parts().map(n=>n.getBoundingClientRect()).reduce((a,b)=>({left:Math.min(a.left,b.left),top:Math.min(a.top,b.top),right:Math.max(a.right,b.right),bottom:Math.max(a.bottom,b.bottom)}));
+  // An area inside the page's game view (data-game-view) is shown only from the view's top down: the page cuts off
+  // the rows of the game area above it (browser-game-area.js), so the window stays below that edge.
+  const top=Math.max(g.top,game.closest?.('[data-game-view]')?.getBoundingClientRect().top??g.top);
   // A window larger than the game area keeps its left or top edge inside.
-  const range=(low,high)=>{const lo=Math.round(low*s);return[lo,Math.max(lo,Math.round(high*s))];},rx=range(g.left-box.left,g.right-box.right),ry=range(g.top-box.top,g.bottom-box.bottom);
+  const range=(low,high)=>{const lo=Math.round(low*s);return[lo,Math.max(lo,Math.round(high*s))];},rx=range(g.left-box.left,g.right-box.right),ry=range(top-box.top,g.bottom-box.bottom);
   const id=e.pointerId,x0=e.clientX,y0=e.clientY,clamp=(n,[lo,hi])=>Math.max(lo,Math.min(hi,n));let dx=0,dy=0;
   const follow=m=>{if(m.pointerId!==id)return;const x=clamp(Math.round((m.clientX-x0)*s),rx),y=clamp(Math.round((m.clientY-y0)*s),ry);if(!active||x===dx&&y===dy)return;dx=x;dy=y;move(dx,dy);};
   const stop=event=>{if(!active||event.pointerId!==id)return;active=false;for(const [name,fn]of events)caption.removeEventListener(name,fn);end();};

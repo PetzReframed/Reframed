@@ -76,3 +76,17 @@ test('a wheel reaching a worker listener is cancelled on the page and posted wit
  const wheel=new Event('wheel',{cancelable:true});fn(wheel);assert.equal(wheel.defaultPrevented,true);assert.equal(awaited.length,0);assert.equal(posted.length,1);
  const key=new Event('keydown',{cancelable:true});fn(key);assert.equal(key.defaultPrevented,false);assert.equal(awaited.length,1);assert.equal(posted.length,2);
 });
+// A subclassed edit's WM_CHAR procedure inserts typed text in the worker: the page cancels the browser's insertion itself
+// (still waiting, bounded), so a worker that answers after the bound inserts the text once, not a second time.
+test('typed text into a subclassed edit is cancelled on the page even when the worker answers late',()=>{
+ if(typeof EventTarget!=='function'||typeof Event!=='function')return;
+ const posted=[],awaited=[],page=createBrowserRemotePageObjects({nested:()=>null,isServing:()=>false,post:message=>posted.push(message),awaitEvent:sequence=>{awaited.push(sequence);return false;}});
+ const fn=page.decode({$:'w',i:1}),input=(type,init)=>Object.assign(new Event(type,{cancelable:true}),init);
+ const edit=dataset=>{const target=new EventTarget();target.dataset=dataset;target.addEventListener('beforeinput',fn);return target;};
+ const filtered=edit({nativeSubclassed:'true'}),plain=edit({});
+ const typed=input('beforeinput',{inputType:'insertText',data:'C'});filtered.dispatchEvent(typed);
+ assert.equal(typed.defaultPrevented,true,'the browser does not insert it');assert.equal(awaited.length,1,'the page still waits for the worker');assert.equal(posted.length,1,'the worker still receives it');
+ for(const init of [{inputType:'deleteContentBackward',data:null},{inputType:'insertFromPaste',data:'xy'}]){const other=input('beforeinput',init);filtered.dispatchEvent(other);assert.equal(other.defaultPrevented,false,`${init.inputType} stays the edit control's own`);}
+ const unfiltered=input('beforeinput',{inputType:'insertText',data:'C'});plain.dispatchEvent(unfiltered);assert.equal(unfiltered.defaultPrevented,false,'an edit without a WM_CHAR procedure inserts natively');
+ assert.equal(posted.length,4);assert.equal(awaited.length,4);
+});

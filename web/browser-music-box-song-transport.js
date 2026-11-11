@@ -20,8 +20,13 @@ export function createMusicBoxSongTransport({cache,invoke,live,canPlay}){
   saved={handle:h,buffer:row.field120};return true;
  }
  function pause(){const row=resolve();if(!row)return false;if(paused)return true;checked(row,0x48);row.flag150=0;paused=true;return true;}
- function resume(){const row=resolve();if(!row||!paused||!canPlay())return false;checked(row,0x30,0,0,1);row.flag150=0;paused=false;return true;}
+ // loop false resumes the song to play to its end once (DSBPLAY_LOOPING clear).
+ function resume(loop=true){const row=resolve();if(!row||!paused||!canPlay())return false;checked(row,0x30,0,0,loop?1:0);row.flag150=0;paused=false;return true;}
  function stop(){const row=resolve();if(!row){saved=null;paused=false;return false;}checked(row,0x48);row.flag150=0;checked(row,0x34,0);saved=null;paused=false;return true;}
  function invalidate(){saved=null;paused=false;}
- return Object.freeze({capture,pause,resume,stop,invalidate,snapshot:()=>({valid:!!resolve(),paused})});
+ // GetStatus (+24): DSBSTATUS_PLAYING; null when the song's buffer is gone.
+ function playing(){const row=resolve();if(!row)return null;const status={value:0};checked(row,0x24,status);return (status.value&1)!==0;}
+ // Play (+30) on a playing buffer changes only its looping flag; a stopped one is left stopped.
+ function setLoop(loop){if(paused||!playing())return false;checked(resolve(),0x30,0,0,loop?1:0);return true;}
+ return Object.freeze({capture,pause,resume,stop,invalidate,playing,setLoop,snapshot:()=>({valid:!!resolve(),paused})});
 }

@@ -69,14 +69,14 @@ export function createNativeWorldAdmission(world) {
   if(output.field4>0&&at(output,0).execution.flag3e0c===1&&(shell()===null||shell().flag2b===0))return 0;
   return result;
  }
- function threshold(info){ //4db3b0, including its conditional SYSTEMTIME write.
+ function threshold(info){ //4db3b0, including its conditional SYSTEMTIME write (GetSystemTime, UTC, 4db41a; the board's ENV2150 compares it with GetSystemTime).
   const trait=()=>nativePetzInfoTraits(info.field9b0.field0)[7];
   const initial=trait(),table=initial.field0,limit=info.field28;
   const value=table?.address===0x5a95bc?initial.field4:call('invokeNativeWorldAdmissionTrait',initial,table,0xc);
   const heap=heapFor(info),bytes=heap.bytes(info),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
   if(value<limit||data.getInt32(0x5bc6c,true)===2)return 0;
   if(data.getUint8(0x5bbb2)===0&&data.getUint32(0x5bc10,true)===0){
-   if([0,4,8,12].every(o=>data.getUint32(0x5bc70+o,true)===0))call('getLocalTime',heap.bytes(info,0x5bc70,16));
+   if([0,4,8,12].every(o=>data.getUint32(0x5bc70+o,true)===0))call('getSystemTime',heap.bytes(info,0x5bc70,16));
    return 1;
   }
   const receiver=trait(),captured=receiver.field0,half=((limit-(limit>>31))|0)>>1;

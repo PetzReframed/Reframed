@@ -9,6 +9,7 @@ import {BROWSER_SOUND_CHANNELS} from './browser-sound-options.js';
 import {browserWheelDelta,trackbarWheelLines} from './browser-trackbar-wheel.js';
 import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
 import {buildBrowserCheatPanel} from './browser-cheat-panel.js';
+import {BROWSER_GAME_TOP} from './browser-game-area.js';
 export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,i18n=createBrowserI18n(),reset,onError}={}){
  if(!container?.ownerDocument)throw TypeError('Options panels require a DOM container.');
  const {t}=i18n,doc=container.ownerDocument;let active=null,disposed=false,soundWrites=Promise.resolve(),hostWrites=Promise.resolve();
@@ -24,7 +25,8 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,i
  function input(p,label,type,parent=p.body){const line=node('label'),e=node('input');e.type=type;e.style.font='inherit';if(type==='number'){e.className='nd-edit nd-sunken';e.style.height='21px';}e.setAttribute('aria-label',label);Object.assign(line.style,{display:'flex',alignItems:'center',gap:'4px',margin:'6px 0'});if(type==='checkbox'){line.appendChild(e);line.appendChild(node('span',label));}else{line.appendChild(node('span',label));line.appendChild(e);}p.controls.push({element:e,allowed:()=>true});parent.appendChild(line);return e;}
  function make(kind){
   const previous=doc.activeElement,overlay=node('div'),name=kind==='debug'?t('debug.title'):kind==='cheat'?(cheats?.i18n??i18n).t('cheats.title'):kind==='hosts'?(i18n?.t('hosts.title')??'Hosts Options'):t('soundOptions.title'),{dialog,body}=classicPortPanel(doc,name,()=>active?.dismiss?active.dismiss():close(),(kind==='cheat'?(cheats?.i18n??i18n):i18n).t('dialog.closeWindow'));overlay.dataset.browserOptions=kind;
-  Object.assign(overlay.style,{position:'absolute',inset:'0',zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
+  // Centred in the shown game area, below the rows the page cuts off (browser-game-area.js).
+  Object.assign(overlay.style,{position:'absolute',inset:`${BROWSER_GAME_TOP}px 0 0`,zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',name);dialog.tabIndex=-1;
   const error=node('p');error.setAttribute('role','alert');Object.assign(error.style,{color:'#a00000',whiteSpace:'pre-wrap'});
   const p={kind,overlay,dialog,body,error,previous,controls:[],busy:false,status:null};
@@ -87,6 +89,8 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,i
    actions.appendChild(button(p,t('debug.refresh'),refresh));
    if(typeof debug.testCrash==='function')actions.appendChild(button(p,i18n?.t('debug.testCrash')??'Test crash report',()=>debug.testCrash(),()=>debug.canTestCrash?.()!==false));
    actions.appendChild(button(p,t('debug.copy'),async()=>{const text=String(await debug.diagnosticsText());if(active!==p)return;diagnostics.value=text;try{const clipboard=doc.defaultView?.navigator?.clipboard;if(!clipboard?.writeText)throw Error('Clipboard unavailable');await clipboard.writeText(text);if(active===p)summary.textContent=t('debug.copied');}catch{if(active!==p)return;diagnostics.focus();diagnostics.select();summary.textContent=t('debug.selected');}}));
+   // Shows or hides the page's touch bar whatever the device reports, until the page is reloaded.
+   if(debug.touchControls){const touch=input(p,i18n?.t('debug.touchControls')??'Show phone controls','checkbox');touch.checked=debug.touchControls.shown();touch.addEventListener('change',()=>{if(active===p&&!touch.disabled)debug.touchControls.set(touch.checked);});}
    p.body.appendChild(diagnostics);
    const resetLabel=node('label',t('debug.resetLabel')),scope=node('select');scope.setAttribute('aria-label',t('debug.resetScope'));scope.className='nd-combo';scope.style.maxWidth='100%';
    for(const [value,text]of [['',t('debug.resetChoose')],['rooms',t('debug.resetRooms')],['all',t('debug.resetAll')]]){const option=node('option',text);option.value=value;scope.appendChild(option);}scope.value='';resetLabel.appendChild(scope);p.body.appendChild(resetLabel);p.controls.push({element:scope,allowed:()=>true});scope.addEventListener('change',()=>enabled(p));

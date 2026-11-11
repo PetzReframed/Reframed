@@ -24,13 +24,13 @@ test('actual page owns the File menu over the game and the touch bar outside it,
  assert.equal(descendants(f.root).some(n=>['Close game','View error report'].includes(n.textContent)),false);
  assert.ok(f.page.children.every(n=>n===f.viewport||n===f.touch||n.hidden),'the touch bar is the only page control outside the game');
 });
-test('actual controls callback keeps idle menu and touch phases separate and releases held keys outside play',()=>{
+test('actual controls callback keeps idle menu and touch phases separate, and releases held keys and withdraws the arrow keys outside play',()=>{
  const f=mounted(),begin=source.indexOf(' function controls(){'),end=source.indexOf(' // Startup phases',begin);assert.ok(begin>=0&&end>begin);
- let releases=0,syncs=0;const controls=Function('mobileControls','idleMenu','touchControls','availability','start','syncFileControls','overlay','progress','syncRateOverlay',`let phase='idle',importing=false;${source.slice(begin,end)};return value=>{phase=value;controls();};`)({releaseArrows(){releases++;}},f.nav,f.touch,createUiAvailability({}),f.doc.createElement('button'),()=>syncs++,{style:{}},{hidden:true},()=>{});
+ let releases=0,syncs=0;const withdrawn=[];const controls=Function('mobileControls','idleMenu','touchControls','availability','start','syncFileControls','overlay','progress','syncRateOverlay',`let phase='idle',importing=false;${source.slice(begin,end)};return value=>{phase=value;controls();};`)({releaseArrows(){releases++;},setArrows(value){withdrawn.push(value);}},f.nav,f.touch,createUiAvailability({}),f.doc.createElement('button'),()=>syncs++,{style:{}},{hidden:true},()=>{});
  for(const phase of ['idle','loading','playing','stopped','failed','closed']){const before=releases;controls(phase);assert.equal(f.nav.hidden,!['idle','closed'].includes(phase),phase);assert.equal(f.touch.hidden,phase!=='playing',phase);assert.equal(releases-before,phase==='playing'?0:1,phase);}
- assert.equal(syncs,6);
+ assert.equal(syncs,6);assert.deepEqual(withdrawn,[false,false,false,false,false]);
 });
 test('real touch module selects the mode on the native workspace from the bar outside the game',()=>{
- const f=mounted(),group=f.touch.children[0],[interact,lift]=group.children;lift.listeners.click();assert.equal(f.workspace['data-touch-mode'],'lift');assert.equal(lift['aria-pressed'],'true');assert.equal(lift.style.background,'#285b60');assert.equal(interact.style.background,'');assert.equal(group.style.flexWrap,'wrap');
+ const f=mounted(),group=f.touch.children[0],[lift]=group.children;lift.listeners.click();assert.equal(f.workspace['data-touch-mode'],'lift');assert.equal(lift['aria-pressed'],'true');assert.equal(lift.style.background,'#285b60');assert.equal(group.style.flexWrap,'wrap');
  assert.equal(f.session.snapshot().phase,'idle');
 });

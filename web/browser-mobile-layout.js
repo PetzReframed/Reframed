@@ -1,8 +1,11 @@
-// Presentation-only fit: native window/client geometry remains 1024 by 768.
+import {BROWSER_GAME_TOP} from './browser-game-area.js';
+// Presentation-only fit: native window/client geometry remains 1024 by 768. The page shows the game area from row
+// BROWSER_GAME_TOP down (browser-game-area.js), so the box that is fitted is 1024 by 742.
+const SHOWN_HEIGHT=768-BROWSER_GAME_TOP;
 export function browserMobileFit(width,height){
  const w=Math.max(1,Number(width)||1),h=Math.max(1,Number(height)||1);
- const scale=Math.min(1,w/1024,h/768);
- return{scale,width:1024*scale,height:768*scale};
+ const scale=Math.min(1,w/1024,h/SHOWN_HEIGHT);
+ return{scale,width:1024*scale,height:SHOWN_HEIGHT*scale};
 }
 // Where the fitted game leaves room for the touch bar. Below the game the page always keeps 64 pixels
 // (one row of 44-pixel buttons and its margins). On a device that can show the bar, a column beside the
@@ -13,6 +16,15 @@ export function browserMobilePlacement(width,height,{bar=false}={}){
  if(!bar||width-BROWSER_TOUCH_COLUMN-8<1)return below;
  const full=Math.max(120,height-8),beside=browserMobileFit(width-BROWSER_TOUCH_COLUMN-8,full);
  return beside.scale>below.scale?{...beside,side:true,availableHeight:full}:below;
+}
+// The magnified view of the game's client area on a small screen. Lengths are native pixels of the client
+// (cw by ch at 1:1). The window onto the picture starts as the fitted client and grows with the picture into
+// the room the page has for it (aw by ah), so an upright phone uses the screen below the fitted game. x and y
+// are the picture's offset in the window (zero or negative), held so that the picture covers the window.
+export const BROWSER_MOBILE_ZOOM_STEP=2;
+export function browserMobileZoomView({scale=1,x=0,y=0}={},cw,ch,aw,ah,max=4){
+ const z=Math.min(Math.max(1,max),Math.max(1,Number(scale)||1)),width=Math.min(cw*z,Math.max(cw,aw)),height=Math.min(ch*z,Math.max(ch,ah));
+ return{scale:z,x:Math.min(0,Math.max(width-cw*z,x)),y:Math.min(0,Math.max(height-ch*z,y)),width,height};
 }
 export function browserMobileDialogFit(width,height,availableWidth,availableHeight){
  const scale=Math.min(1,Math.max(1,availableWidth-16)/Math.max(1,width),Math.max(1,availableHeight-16)/Math.max(1,height));
@@ -25,7 +37,7 @@ export function browserMobileViewport(view){
 // Browser-owned panels keep their original DOM and callbacks; only touch
 // presentation changes. Use the viewport width, not the height-limited game fit.
 function browserOptions(overlay,width,height,scale,style){
- style(overlay,{transformOrigin:'0 0',transform:`scale(${1/scale})`,width:width+'px',height:height+'px',right:'auto',bottom:'auto',padding:'8px'});
+ style(overlay,{transformOrigin:'0 0',transform:`scale(${1/scale})`,top:BROWSER_GAME_TOP+'px',width:width+'px',height:height+'px',right:'auto',bottom:'auto',padding:'8px'});
  const dialog=overlay.querySelector('[role=dialog]');if(!dialog)return;
  const body=dialog.querySelector(':scope > .nd-scroll'),caption=dialog.querySelector('.nd-caption');
  style(dialog,{width:Math.min(480,width-16)+'px',maxHeight:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'22px'});
@@ -61,7 +73,7 @@ function generalOptions(dialog,width,height,scale,style){
  const rows=nodes.filter(n=>!n.classList.contains('nd-group')&&!buttons.includes(n)&&(n.dataset.nativeControlId||n.tagName==='LABEL')).map(rect);
  groups.sort((a,b)=>a.x-b.x||a.y-b.y);
  const panelWidth=Math.min(480,width-16),panelHeight=Math.max(80,height-16),innerWidth=panelWidth-16;
- style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',lineHeight:'20px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale-dialog.offsetTop}px) scale(${1/scale})`});
+ style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',lineHeight:'20px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'36px',bottom:'8px',overflow:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
  const caption=dialog.querySelector('.nd-caption');if(caption)style(caption,{height:'30px',lineHeight:'30px',fontSize:'16px'});
  const close=dialog.querySelector('.nd-close');if(close)style(close,{width:'30px',height:'26px',backgroundPosition:'11px 9px'});
@@ -94,7 +106,7 @@ function petProfile(dialog,width,height,scale,style,scroll){
  const labels=[...client.querySelectorAll('.nd-static')].filter(n=>n!==picture&&n!==name&&n.textContent.trim());
  const labelFor=edit=>{const r=rect(edit);return labels.filter(n=>{const l=rect(n);return Math.abs(l.x-r.x)<8&&l.y<r.y;}).sort((a,b)=>rect(b).y-rect(a).y)[0];};
  const infoLabel=labelFor(info),commentLabel=labelFor(comments),panelWidth=Math.min(480,width-16),panelHeight=Math.max(80,height-16),inner=panelWidth-28;
- style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale-dialog.offsetTop}px) scale(${1/scale})`});
+ style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'52px',bottom:'8px',overflow:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
  const caption=dialog.querySelector('.nd-caption');if(caption)style(caption,{height:'46px',lineHeight:'46px',fontSize:'16px',paddingRight:'48px'});
  const close=dialog.querySelector('.nd-close');if(close)style(close,{width:'44px',height:'44px',backgroundPosition:'18px 18px'});
@@ -126,7 +138,7 @@ function namingDialog(dialog,width,height,scale,style,scroll){
  const labelFor=edit=>statics.filter(n=>n!==title&&n!==control(1104)).sort((a,b)=>Math.abs(top(a)-top(edit))-Math.abs(top(b)-top(edit)))[0];
  const petLabel=labelFor(pet),ownerLabel=labelFor(owner),notes=statics.filter(n=>![title,petLabel,ownerLabel].includes(n));
  const panelWidth=Math.min(480,width-16),inner=panelWidth-28,dice=dialog.querySelector('[data-adoption-name-suggestion] button');
- style(dialog,{width:panelWidth+'px',height:Math.min(540,Math.max(80,height-16))+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale-dialog.offsetTop}px) scale(${1/scale})`});
+ style(dialog,{width:panelWidth+'px',height:Math.min(540,Math.max(80,height-16))+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'6px',bottom:'8px',overflow:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
  let y=8;
  const text=node=>{if(!node)return;style(node,{left:'8px',top:y+'px',width:inner+'px',height:'auto',minHeight:'24px',fontSize:'16px',lineHeight:'22px',whiteSpace:'pre-wrap',overflowWrap:'anywhere',textAlign:'left',overflow:'visible'});y+=node.offsetHeight+8;};
@@ -148,7 +160,7 @@ function pledgeDialog(dialog,width,height,scale,style,scroll){
  const accept=dialog.querySelector('[data-native-control-id="1"]'),cancel=dialog.querySelector('[data-native-control-id="2"]'),client=accept?.parentElement,canvas=client?.querySelector(':scope > canvas');
  if(!accept||!cancel||!canvas)return false;
  const panelWidth=Math.min(480,width-16),panelHeight=Math.min(canvas.height*1.5+84,Math.max(120,height-16)),buttonWidth=(panelWidth-32)/2;
- style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale-dialog.offsetTop}px) scale(${1/scale})`});
+ style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'6px',bottom:'64px',overflow:'auto',touchAction:'pan-x pan-y pinch-zoom',overscrollBehavior:'contain'});
  style(canvas,{left:'0',top:'0',width:canvas.width*1.5+'px',height:canvas.height*1.5+'px'});
  for(const [i,button]of [accept,cancel].entries())style(button,{position:'fixed',left:(12+i*(buttonWidth+8))+'px',top:'auto',bottom:'8px',width:buttonWidth+'px',height:'44px',fontSize:'16px',zIndex:'1'});
@@ -169,7 +181,7 @@ function introPage(dialog,width,height,scale,style,scroll){
  const rect=node=>({x:parseFloat(node.style.left)||0,y:parseFloat(node.style.top)||0,w:parseFloat(node.style.width)||0,h:parseFloat(node.style.height)||0}),shown=node=>!node.hidden&&node.style.display!=='none'&&node.style.visibility!=='hidden';
  const picture=control(6000),buttons=[...client.querySelectorAll(':scope > button[data-native-control-id]')].filter(shown),texts=[...client.querySelectorAll(':scope > .nd-static')].filter(n=>n!==picture&&shown(n)),link=client.querySelector('[data-intro-discord] a');
  const panelWidth=Math.min(480,width-16),inner=panelWidth-28;
- style(dialog,{width:panelWidth+'px',height:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale-dialog.offsetTop}px) scale(${1/scale})`});
+ style(dialog,{width:panelWidth+'px',height:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'52px',bottom:'8px',overflowX:'hidden',overflowY:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
  const caption=dialog.querySelector('.nd-caption');if(caption)style(caption,{height:'46px',lineHeight:'46px',fontSize:'16px'});
  let y=8;
@@ -183,25 +195,132 @@ function introPage(dialog,width,height,scale,style,scroll){
  for(const [i,button]of buttons.entries()){style(button,{left:(8+(i%2)*(half+8))+'px',top:y+'px',width:(i===buttons.length-1&&i%2===0?inner:half)+'px',height:'44px',fontSize:'16px',lineHeight:'20px',whiteSpace:'normal',padding:'4px'});if(i%2===1||i===buttons.length-1)y+=52;}
  style(dialog,{height:Math.min(y+68,Math.max(80,height-16))+'px'});client.scrollTop=scroll?.top??0;return true;
 }
-export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null}){
- const doc=page.ownerDocument,view=doc.defaultView,saved=new Map();let disposed=false,scheduled=false,state;
+// Petz Photo (dialog 135) becomes one column: the size line, the photo (the native paint surface cropped to
+// the photo box at 1:1, as the profile picture is; the camera icon is left out), the Take and Postcards
+// buttons two to a row, the two option boxes and the port's Format select, then Save and Cancel, all as
+// 44-pixel targets with 16-pixel text. Control identities, commands and the native rectangles are unchanged.
+// The Case's camera options tab (browser-camera-options.js): its button is padded upward from the tab and to
+// both sides, centred on it, into a target of at least 44 pixels on screen, and the tab is drawn 44 pixels wide.
+function cameraOptions(workspace,scale,style){
+ for(const button of workspace.querySelectorAll('[data-camera-options-button]')){const size=Math.ceil(44/scale),w=parseFloat(button.firstElementChild?.style.width)||0,side=Math.max(0,(size-w)/2);
+  style(button,{paddingTop:Math.max(0,size-9)+'px',paddingLeft:side+'px',paddingRight:side+'px',left:-side+'px'});
+  if(w>0)style(button.firstElementChild,{transformOrigin:'50% 100%',transform:`scale(${size/w})`});}
+}
+function photoDialog(dialog,width,height,scale,style){
+ if(dialog.dataset.nativeDialogId!=='135')return false;
+ const control=id=>dialog.querySelector(`[data-native-control-id="${id}"]`),picture=control(1110),client=picture?.parentElement,canvas=client?.querySelector(':scope > canvas');
+ if(!picture||!canvas||!control(1)||!control(2))return false;
+ const box={x:parseFloat(picture.style.left)||0,y:parseFloat(picture.style.top)||0,w:parseFloat(picture.style.width)||0,h:parseFloat(picture.style.height)||0},panelWidth=Math.min(480,width-16),inner=panelWidth-28,half=(inner-8)/2,format=dialog.querySelector('[data-port-photo-format] label');
+ style(dialog,{width:panelWidth+'px',height:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'20px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
+ style(client,{left:'6px',right:'6px',top:'52px',bottom:'8px',overflowX:'hidden',overflowY:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
+ const caption=dialog.querySelector('.nd-caption');if(caption)style(caption,{height:'46px',lineHeight:'46px',fontSize:'16px',paddingRight:'48px'});
+ const close=dialog.querySelector('.nd-close');if(close)style(close,{width:'44px',height:'44px',backgroundPosition:'18px 18px'});
+ let y=8;const size=control(1109),icon=control(1310);if(icon)style(icon,{display:'none'});
+ if(size){style(size,{left:'8px',top:y+'px',width:inner+'px',height:'44px',fontSize:'16px',lineHeight:'22px',whiteSpace:'normal'});y+=52;}
+ const px=8+Math.max(0,(inner-box.w)/2);style(picture,{left:px+'px',top:y+'px'});
+ style(canvas,{left:px+'px',top:y+'px',width:box.w+'px',height:box.h+'px',objectFit:'none',objectPosition:`${-box.x}px ${-box.y}px`});y+=box.h+8;
+ const place=(node,left,w)=>{if(node)style(node,{left:left+'px',top:y+'px',width:w+'px',height:'44px',fontSize:'16px',lineHeight:'20px',whiteSpace:'normal',padding:'4px'});};
+ for(const ids of [[1052,1053],[1054,1267]]){place(control(ids[0]),8,half);place(control(ids[1]),16+half,half);y+=52;}
+ for(const id of [1055,1051]){place(control(id),8,inner);y+=52;}
+ if(format){style(format,{left:'8px',top:y+'px',width:inner+'px',height:'44px',fontSize:'16px',lineHeight:'20px',gap:'8px'});for(const select of format.querySelectorAll('select'))style(select,{height:'44px',fontSize:'16px'});for(const text of format.querySelectorAll('span'))style(text,{width:'auto'});y+=52;}
+ place(control(1),8,half);place(control(2),16+half,half);y+=52;
+ style(dialog,{height:Math.min(y+60,Math.max(80,height-16))+'px'});return true;
+}
+// Phone mode, for a fitted game on a device that can show the touch bar: below the game the bar is held at
+// the bottom of the screen, under the thumb, and the page does not answer a downward swipe by reloading.
+// The game's picture (the main window's client area, and nothing else: menus, dialogs and the bar stay where
+// they are) can be magnified: two fingers on it pinch and drag the view, toggleZoom steps between the whole
+// room and BROWSER_MOBILE_ZOOM_STEP, and a finger holding something near the window's edge moves the view
+// that way. The game is not told: its window and client keep their native size, and a touch is mapped
+// through the client's on-screen rectangle as before. onZoom(null|false|true) reports whether the view can
+// be magnified and whether it is.
+const MAIN_CLIENT='[data-native-window-class] > [role=menubar] + div',EDGE=28,EDGE_STEP=8;
+export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null,onZoom=null}){
+ const doc=page.ownerDocument,view=doc.defaultView,saved=new Map();let disposed=false,scheduled=false,refreshing=false,state,zoom={scale:1,x:0,y:0},geometry=null,reported;
  const remember=(node,key)=>{let values=saved.get(node);if(!values)saved.set(node,values=new Map());if(!values.has(key))values.set(key,node.style[key]);};
  const style=(node,values)=>{for(const [key,value]of Object.entries(values)){remember(node,key);node.style[key]=value;}};
  function restore(){for(const [node,values]of saved)for(const [key,value]of values)node.style[key]=value;saved.clear();}
+ const report=value=>{if(value===reported)return;reported=value;onZoom?.(value);};
+ // Magnified, the client becomes the window: its box is the shown part of the picture, scaled up about its
+ // corner, and the picture inside it is scrolled to the shown part. Its on-screen rectangle is then exactly
+ // the window, so nothing spills over the page, and the game's mapping of a pointer (the client rectangle,
+ // its width and its scroll offset: browser-application-client-input.js) lands on the picture point shown.
+ // The game's cursor position is mapped from the workspace instead, so that mapping is told the view
+ // (data-view-zoom, browser-application-input-platform.js). The window grows inside the stage (see arrange).
+ let published=false;const unpublish=()=>{if(published){published=false;workspace.removeAttribute('data-view-zoom');}};
+ const revert=node=>{const values=saved.get(node);if(!values)return;for(const [key,value]of values)node.style[key]=value;saved.delete(node);};
+ function applyZoom(){
+  const g=geometry;if(!g||!state?.mobile)return;const shown=browserMobileZoomView(zoom,g.cw,g.ch,g.aw,g.ah,g.max),z=shown.scale,pictures=[...g.client.children].filter(node=>node.tagName==='CANVAS');g.width=shown.width;g.height=shown.height;
+  if(z>1){
+   for(const picture of pictures)style(picture,{width:g.cw+'px',height:g.ch+'px'});
+   style(g.client,{right:'auto',bottom:'auto',width:shown.width/z+'px',height:shown.height/z+'px',transformOrigin:'0 0',transform:`scale(${z})`});
+   g.client.scrollLeft=-shown.x/z;g.client.scrollTop=-shown.y/z;zoom={scale:z,x:-g.client.scrollLeft*z,y:-g.client.scrollTop*z};
+   published=true;workspace.setAttribute('data-view-zoom',[z,zoom.x,zoom.y,g.left/state.scale,g.top/state.scale+BROWSER_GAME_TOP,shown.width,shown.height].join(' '));
+  }else{for(const node of [g.client,...pictures])revert(node);zoom={scale:1,x:0,y:0};unpublish();}
+  state.zoom=z;if(g.arranged&&(g.arranged[0]!==shown.width||g.arranged[1]!==shown.height))queue();
+ }
+ // The unmagnified client's corner on screen now; the page may have scrolled since the last refresh.
+ const corner=()=>{const v=viewport.getBoundingClientRect();return{left:v.left+geometry.left,top:v.top+geometry.top};};
+ function zoomAt(scale,clientX,clientY){if(!geometry)return;const c=corner(),px=(clientX-c.left)/state.scale,py=(clientY-c.top)/state.scale,k=Math.min(geometry.max,Math.max(1,scale))/zoom.scale;zoom={scale:zoom.scale*k,x:px-(px-zoom.x)*k,y:py-(py-zoom.y)*k};applyZoom();report(zoom.scale>1);}
+ function panBy(dx,dy){if(!geometry)return false;const before=zoom;zoom={...zoom,x:zoom.x+dx/state.scale,y:zoom.y+dy/state.scale};applyZoom();return zoom.x!==before.x||zoom.y!==before.y;}
+ function toggleZoom(){if(!geometry)return;if(zoom.scale>1){zoom={scale:1,x:0,y:0};applyZoom();report(false);return;}const c=corner();zoomAt(BROWSER_MOBILE_ZOOM_STEP,c.left+geometry.cw*state.scale/2,c.top+geometry.ch*state.scale/2);}
+ // Two fingers on the picture belong to the view. The first finger's native press is cancelled (the game's
+ // own cancellation path, as when the browser takes a touch), not released on whatever lies under it.
+ const fingers=new Map();let pinch=null,taking=false,edge=0;
+ const span=()=>{const [a,b]=[...fingers.values()];return{distance:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2};};
+ const drift=()=>{
+  edge=0;const held=fingers.size===1?[...fingers.entries()][0]:null;if(disposed||!geometry||zoom.scale<=1||!held||held[1].view)return;
+  const [id,f]=held,c=corner(),right=c.left+geometry.width*state.scale,bottom=c.top+geometry.height*state.scale;
+  const dx=f.x<c.left+EDGE?EDGE_STEP:f.x>right-EDGE?-EDGE_STEP:0,dy=f.y<c.top+EDGE?EDGE_STEP:f.y>bottom-EDGE?-EDGE_STEP:0;
+  // The picture moved under a still finger: tell the game where the finger now is.
+  if(!dx&&!dy)return;edge=view.requestAnimationFrame(drift);
+  // The picture moved under a still finger: tell the game where the finger now is.
+  if(panBy(dx,dy))geometry.client.dispatchEvent(new view.PointerEvent('pointermove',{pointerId:id,pointerType:'touch',isPrimary:true,bubbles:true,clientX:f.x,clientY:f.y,buttons:1}));
+ };
+ const down=e=>{
+  if(taking||e.pointerType!=='touch'||!geometry||!geometry.client.contains(e.target))return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,view:false});if(fingers.size!==2)return;
+  taking=true;try{for(const [id,f]of fingers){f.view=true;const cancel=new view.PointerEvent('pointercancel',{pointerId:id,pointerType:'touch',bubbles:true});cancel.viewGesture=true;geometry.client.dispatchEvent(cancel);}}finally{taking=false;}pinch=span();
+ };
+ const move=e=>{
+  const f=fingers.get(e.pointerId);if(!f)return;f.x=e.clientX;f.y=e.clientY;
+  if(pinch&&fingers.size>=2&&geometry){const next=span();zoomAt(zoom.scale*next.distance/pinch.distance,pinch.x,pinch.y);panBy(next.x-pinch.x,next.y-pinch.y);pinch=next;}
+  else if(!edge&&!f.view&&zoom.scale>1)drift();
+ };
+ const up=e=>{if(taking||!fingers.delete(e.pointerId))return;if(fingers.size<2&&pinch){pinch=null;if(zoom.scale<1.05){zoom={scale:1,x:0,y:0};applyZoom();report(false);}}};
+ const blur=()=>{fingers.clear();pinch=null;};
+ doc.addEventListener('pointerdown',down,true);doc.addEventListener('pointermove',move,true);for(const type of ['pointerup','pointercancel'])doc.addEventListener(type,up,true);view.addEventListener('blur',blur);
  function refresh(){
-  if(disposed)return;const {width,height,pinched}=browserMobileViewport(view);
+  if(disposed)return;if(refreshing){queue();return state;}refreshing=true;try{return arrange();}finally{refreshing=false;}
+ }
+ function arrange(){
+  const {width,height,pinched}=browserMobileViewport(view);
   // Browser pinch zoom magnifies the existing layout; fitting again would undo it.
   if(pinched&&state)return state;
   const dialogScroll=new Map();for(const dialog of workspace.querySelectorAll('[data-native-dialog-id="183"],[data-native-dialog-id="160"],[data-native-dialog-id="163"],[data-native-dialog-id="164"],[data-native-dialog-id="2006"],[data-native-dialog-id="2007"],[data-native-dialog-id="2000"]')){const client=dialog.querySelector('[data-native-control-id="1184"],[data-native-control-id="1102"],[data-native-control-id="10002"],[data-native-control-id="1"]')?.parentElement;if(client)dialogScroll.set(dialog,{top:client.scrollTop,left:client.scrollLeft,focused:doc.activeElement});}
   restore();
-  if(width>=1056){state={mobile:false,scale:1,width:1024,height:768};return state;}
+  if(width>=1056){state={mobile:false,scale:1,width:1024,height:768};geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);return state;}
   style(page,{padding:'8px',maxWidth:'100%',margin:'0 auto'});
-  const availableWidth=Math.max(1,viewport.clientWidth),place=browserMobilePlacement(availableWidth,height-Math.max(0,viewport.getBoundingClientRect().top),{bar:touchBar?.capable()===true}),{availableHeight,side}=place,fit={scale:place.scale,width:place.width,height:place.height};
-  state={mobile:true,...fit,side};style(viewport,{height:fit.height+'px',width:fit.width+'px',flex:'none',overflow:'visible'});style(workspace,{transformOrigin:'0 0',transform:`scale(${fit.scale})`,overflow:'visible'});
+  const phone=touchBar?.capable()===true,top=Math.max(0,viewport.getBoundingClientRect().top),availableWidth=Math.max(1,viewport.clientWidth),place=browserMobilePlacement(availableWidth,height-top,{bar:phone}),{availableHeight,side}=place,fit={scale:place.scale,width:place.width,height:place.height};
+  // The workspace is scaled and raised by its unshown rows; the viewport clips them at its top edge and nowhere
+  // else, since menus, popups and dialogs may reach past the fitted game.
+  state={mobile:true,...fit,side,zoom:1};style(viewport,{height:fit.height+'px',width:fit.width+'px',flex:'none',overflow:'visible',clipPath:'inset(0 -100vmax -100vmax)'});style(workspace,{transformOrigin:'0 0',transform:`scale(${fit.scale}) translateY(${-BROWSER_GAME_TOP}px)`,marginTop:'0',overflow:'visible'});
   if(side){style(page,{display:'flex',alignItems:'flex-end',gap:'8px'});style(viewport,{marginBottom:'0'});style(touchBar.element,{width:BROWSER_TOUCH_COLUMN+'px',flex:'none'});}
-  // The menu bar and its nested menus keep their normal CSS text size.
+  else if(phone){style(page,{display:'flex',flexDirection:'column',boxSizing:'border-box',minHeight:Math.max(0,height-Math.max(0,page.getBoundingClientRect().top))+'px'});style(touchBar.element,{marginTop:'auto'});}
+  if(phone)style(doc.documentElement,{overscrollBehavior:'none'});
+  // The magnified view: what the client measures unmagnified, and the room the page has for its window.
+  const client=phone?workspace.querySelector(MAIN_CLIENT):null;geometry=null;
+  if(client?.clientWidth>0&&client.clientHeight>0){
+   const v=viewport.getBoundingClientRect(),c=client.getBoundingClientRect(),bar=side?0:Math.max(0,(touchBar.element.offsetHeight||0)+20-64);
+   const roomWidth=Math.max(fit.width,side?availableWidth-BROWSER_TOUCH_COLUMN-8:availableWidth),roomHeight=Math.max(fit.height,availableHeight-bar);
+   // The stage: the viewport is all the room the game has, dark where the fitted game does not reach, so the
+   // magnified picture, a tall menu, a popup or a dialog is always inside the game's own area and never over the page.
+   style(viewport,{width:roomWidth+'px',height:roomHeight+'px',background:'#16181a'});
+   geometry={client,cw:client.clientWidth,ch:client.clientHeight,left:c.left-v.left,top:c.top-v.top,aw:(roomWidth-(fit.width-c.width))/fit.scale,ah:(roomHeight-(fit.height-c.height))/fit.scale,max:Math.max(BROWSER_MOBILE_ZOOM_STEP,1.5/fit.scale)};applyZoom();geometry.arranged=[geometry.width,geometry.height];
+  }else{zoom={scale:1,x:0,y:0};unpublish();}
+  // The menu bar and its nested menus keep their normal CSS text size; the bar is as wide as the shown game.
+  const shownWidth=geometry?fit.width+(geometry.width-geometry.cw)*fit.scale:fit.width;
   for(const bar of workspace.querySelectorAll('[role=menubar]')){
-   style(bar,{transformOrigin:'0 0',transform:`scale(${1/fit.scale})`,width:Math.max(1,fit.width-4)+'px',zIndex:'1'});
+   style(bar,{transformOrigin:'0 0',transform:`scale(${1/fit.scale})`,width:Math.max(1,shownWidth-4)+'px',zIndex:'1'});
    if(bar.parentElement)style(bar.parentElement,{overflow:'visible'});
    for(const menu of bar.querySelectorAll('[role=menu]'))if(menu.parentElement===bar)style(menu,{maxHeight:Math.max(80,availableHeight-50)+'px',maxWidth:Math.max(1,fit.width-8)+'px'});
   }
@@ -214,18 +333,24 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    if(namingDialog(dialog,availableWidth,availableHeight,fit.scale,style,dialogScroll.get(dialog)))continue;
    if(pledgeDialog(dialog,availableWidth,availableHeight,fit.scale,style,dialogScroll.get(dialog)))continue;
    if(introPage(dialog,availableWidth,availableHeight,fit.scale,style,dialogScroll.get(dialog)))continue;
+   if(photoDialog(dialog,availableWidth,availableHeight,fit.scale,style))continue;
    const target=browserMobileDialogFit(dialog.offsetWidth,dialog.offsetHeight,fit.width,availableHeight);
-   style(dialog,{transformOrigin:'0 0',transform:`translate(${target.left/fit.scale-dialog.offsetLeft}px,${target.top/fit.scale-dialog.offsetTop}px) scale(${target.scale/fit.scale})`});
+   style(dialog,{transformOrigin:'0 0',transform:`translate(${target.left/fit.scale-dialog.offsetLeft}px,${target.top/fit.scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${target.scale/fit.scale})`});
   }
+  cameraOptions(workspace,fit.scale,style);
   for(const popup of workspace.querySelectorAll('[data-native-popup],[data-native-submenu-panel]')){
-   const x=Math.min(Math.max(0,popup.offsetLeft*fit.scale),Math.max(0,fit.width-popup.offsetWidth)),y=Math.min(Math.max(0,popup.offsetTop*fit.scale),Math.max(0,availableHeight-popup.offsetHeight));
-   style(popup,{transformOrigin:'0 0',transform:`translate(${x/fit.scale-popup.offsetLeft}px,${y/fit.scale-popup.offsetTop}px) scale(${1/fit.scale})`,maxWidth:fit.width+'px',maxHeight:availableHeight+'px',overflow:'auto'});
+   // A popup the game opened at a point of its picture follows that point into the magnified view.
+   let left=popup.offsetLeft*fit.scale,up=(popup.offsetTop-BROWSER_GAME_TOP)*fit.scale;const g=geometry;
+   if(g&&zoom.scale>1&&left>=g.left&&up>=g.top&&left<=g.left+g.cw*fit.scale&&up<=g.top+g.ch*fit.scale){left=g.left+((left-g.left)*zoom.scale+zoom.x*fit.scale);up=g.top+((up-g.top)*zoom.scale+zoom.y*fit.scale);}
+   const x=Math.min(Math.max(0,left),Math.max(0,fit.width-popup.offsetWidth)),y=Math.min(Math.max(0,up),Math.max(0,availableHeight-popup.offsetHeight));
+   style(popup,{transformOrigin:'0 0',transform:`translate(${x/fit.scale-popup.offsetLeft}px,${y/fit.scale+BROWSER_GAME_TOP-popup.offsetTop}px) scale(${1/fit.scale})`,maxWidth:fit.width+'px',maxHeight:availableHeight+'px',overflow:'auto'});
   }
+  report(geometry?zoom.scale>1:null);
   return state;
  }
  const queue=()=>{if(disposed||scheduled)return;scheduled=true;view.requestAnimationFrame(()=>{scheduled=false;refresh();});};
  const mutation=new view.MutationObserver(queue);mutation.observe(workspace,{childList:true,subtree:true});
  const resize=typeof view.ResizeObserver==='function'?new view.ResizeObserver(queue):null;resize?.observe(viewport);
  view.addEventListener('resize',queue);view.visualViewport?.addEventListener('resize',queue);refresh();
- return{refresh,snapshot:()=>state,dispose(){if(disposed)return;disposed=true;mutation.disconnect();resize?.disconnect();view.removeEventListener('resize',queue);view.visualViewport?.removeEventListener('resize',queue);restore();}};
+ return{refresh,toggleZoom,zoomAt,panBy,snapshot:()=>state,dispose(){if(disposed)return;disposed=true;mutation.disconnect();resize?.disconnect();view.removeEventListener('resize',queue);view.visualViewport?.removeEventListener('resize',queue);doc.removeEventListener('pointerdown',down,true);doc.removeEventListener('pointermove',move,true);for(const type of ['pointerup','pointercancel'])doc.removeEventListener(type,up,true);view.removeEventListener('blur',blur);unpublish();restore();}};
 }

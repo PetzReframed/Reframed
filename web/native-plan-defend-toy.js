@@ -6,12 +6,13 @@ import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativePetState} from './native-pet-state.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 // Plan20 defendToy/table5beae8. Complete557e20..557f09, no jump table or
 // automatic frame. Phase0 defends against +24 while it holds a sprite (+330c).
 export function createNativePlanDefendToy(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native defendToy plan requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native defendToy plan requires synchronous ${n}.`);return r;},known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),nil=x=>x===null||x===0,base=createNativePlanFollowSprite(world),managers=createNativePlanPickUpSprite(world);
  const empty=()=>'global66acf8'in world?world.global66acf8:call('getNativeNullSprite');
- function sprite(held,slot,...args){const t=held.execution.field0;if(nativeFamilyRoomToyKind(t)&&slot===0x18c)return createNativeToyUpdateVirtuals(world)(held,t,slot,...args);return call('invokeUnknownNativeDefendToySpriteVirtual',held,t,slot,...args);}
+ function sprite(held,slot,...args){const t=held.execution.field0;if(nativeFamilyRoomToyKind(t)&&slot===0x18c)return createNativeToyUpdateVirtuals(world)(held,t,slot,...args);if(t===NATIVE_MOUSE_SPRITE_TABLES.root&&slot===0x18c)return held.execution[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`]; /*a stolen Mouse: MouseSprite 5b7124 GetAdjValue 4206c0*/return call('invokeUnknownNativeDefendToySpriteVirtual',held,t,slot,...args);}
  const alias=(s,field)=>({get field0(){return s[field];},set field0(value){s[field]=value;}});
  // Pet+718 4f57b0: stand down, retarget +4b10, align a held 100-kind sprite, state59.
  function* defendTask(a,peer){

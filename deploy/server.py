@@ -26,7 +26,7 @@ from petz.server import PetzHTTPServer, STATIC, WEB_ROOT, handler_for
 
 # Only routes needed by the game, not the server-side research renderers.
 GAME_APIS = frozenset(('/favicon.ico', '/api/health', '/api/runtime-config', '/api/native-help',
-                       '/api/voice-engine', '/api/voice-vocabulary'))
+                       '/api/voice-engine', '/api/voice-vocabulary', '/api/rehoming/pets'))
 
 
 def allowed_get(path):
@@ -112,8 +112,14 @@ def configure_logging(environ=None, stream=None):
         return value
     maximum = integer('PETZ_LOG_MAX_BYTES', 5 * 1024 * 1024, 64 * 1024, 100 * 1024 * 1024)
     backups = integer('PETZ_LOG_BACKUP_COUNT', 5, 1, 20)
+    console_requests = env.get('PETZ_LOG_CONSOLE_REQUESTS', 'false').lower()
+    if console_requests not in ('true', 'false'):
+        raise ValueError('PETZ_LOG_CONSOLE_REQUESTS must be true or false')
     formatter = BoundedUTCFormatter('%(asctime)sZ %(levelname)s %(message)s', '%Y-%m-%dT%H:%M:%S')
     handlers = [logging.StreamHandler(sys.stdout if stream is None else stream)]
+    if console_requests == 'false':
+        # Successful request lines go only to the file log; failures stay on the console.
+        handlers[0].addFilter(lambda record: not getattr(record, 'petz_routine_request', False))
     try:
         if directory:
             path = Path(directory)
@@ -210,7 +216,8 @@ def production_handler(base, proxy_host='', compression=(), releases=None):
                 return
             logging.getLogger('petz').info('HTTP %s %s %s %s',
                 safe_log_text(getattr(self, 'command', ''), 32), safe_log_text(path, 512),
-                safe_log_text(code, 16), safe_log_text(size, 16))
+                safe_log_text(code, 16), safe_log_text(size, 16),
+                extra={'petz_routine_request': str(code).isdigit() and int(code) < 400})
 
         def log_message(self, format, *args):
             # Base parse/error diagnostics can contain arbitrary request bytes.
@@ -242,7 +249,8 @@ def production_handler(base, proxy_host='', compression=(), releases=None):
 
         def do_POST(self):
             self.close_connection = True
-            if urlsplit(self.path).path != '/api/crash-reports':
+            path = urlsplit(self.path).path
+            if path != '/api/crash-reports' and not path.startswith('/api/rehoming/'):
                 self.send_json(404, {'error': 'Not found'})
                 return
             original = self.client_address

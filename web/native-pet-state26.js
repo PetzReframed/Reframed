@@ -7,6 +7,8 @@ import {createNativeCasePhases} from './native-case-phases.js';
 import {createNativePetEndFloorPlay} from './native-pet-end-floor-play.js';
 import {translateNativePoint490880} from './native-pet-locomotion-case.js';
 import {randomSample} from './goal-selection.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {setNativeAlpoVelocity} from './native-toy-update-virtuals.js';
 
 // State26 descriptor5bdfbc: complete4fd1d0..4fd2d5. Entered through Pet+710
 // (Plan65 playFetch drop). Entry requests +4b30. On +3068 bit3 it pauses with
@@ -21,6 +23,7 @@ export function createNativePetState26(world){
  const rand2=(lo,hi)=>{const span=(hi-lo)|0;return span<=0?lo:((draw()%((span+1)|0))+lo)|0;},either=(a,b)=>draw()%2===0?a:b;
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeState26Virtual!==undefined)return call('invokeNativeState26Virtual',actor,table,slot,...args);
+  if(slot===0x298&&table===NATIVE_MOUSE_SPRITE_TABLES.root)return setNativeAlpoVelocity(actor,...args); //a carried Mouse: MouseSprite 5b7124 keeps AlpoSprite::SetVelocity 4a89e0
   if(known(table)){
    if(slot===0x8b8)return createNativePetActionMapping(world).invoke(actor,table,slot,...args);
    if(slot===0x4a0||slot===0x3a0)return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);

@@ -15,6 +15,9 @@ import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.j
 import {createNativePettingCleanup} from './native-petting-cleanup.js';
 import {createNativePetPickupAttachment} from './native-pet-pickup-attachment.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {createNativeToyUse} from './native-toy-use.js';
+import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
 
 // State18 descriptor5bdf3c: complete4fb880..4fba7c (508 bytes).
 // The eight local bytes hold the entry point. PopPetScript's output reuses
@@ -28,6 +31,7 @@ export function createNativePetStatePickup(world){
   if(world.invokeNativePickupStateVirtual!==undefined)return call('invokeNativePickupStateVirtual',actor,table,slot,...args);
   if((nativeFamilyRoomToyKind(table)||isNativeEnchantedBoxTable(table))&&[0x18c,0x274].includes(slot))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //Both boxes inherit GetAdjValue; their own SetUsed is ret4.
   if((nativeAdoptionBallKind(table)||nativeStarterToyKind(table))&&slot===0x274)return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //4fba0b: the picked-up toy's class +274 (SetUsed 4a88f0, Sprite_Chew 495aa0 or the Plush body)
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x274,0x220,0x2a8].includes(slot))return slot===0x274?createNativeToyUse(world,invoke).use(actor,...args):slot===0x220?setNativeAlpoHolder(actor,world,...args):undefined; //4fba0b on a Mouse: MouseSprite 5b7124 keeps AlpoSprite::SetUsed 4a88f0, SetGrabbing 4a86e0 and the pets' RET 8 PlayFoleySound 519180
   if(known(table)){
    if([0x38c,0x390,0x394,0x738].includes(slot))return createNativePetPickupAttachment(world).invoke(actor,table,slot,...args);
    if(slot===0x318)return createNativePetRelativePoint(world).relativePoint(actor,...args);

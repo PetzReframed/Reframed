@@ -12,6 +12,9 @@ import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js'
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativePetState} from './native-pet-state.js';
 import {createNativePetEndFloorPlay} from './native-pet-end-floor-play.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {createNativeToyUse} from './native-toy-use.js';
+import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
 
 // State57 descriptor5bf7b4 (steal a held toy): complete57c6f0..57c8a6.
 // Entered through Pet+704 (Plan93 stealToy). Entry references the peer's held
@@ -28,6 +31,7 @@ export function createNativePetState57(world){
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeState57Virtual!==undefined)return call('invokeNativeState57Virtual',actor,table,slot,...args);
   if((nativeFamilyRoomToyKind(table)||isNativeEnchantedBoxTable(table))&&slot===0x274)return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x274,0x220,0x2a8].includes(slot))return slot===0x274?createNativeToyUse(world,invoke).use(actor,...args):slot===0x220?setNativeAlpoHolder(actor,world,...args):undefined; //a stolen Mouse: MouseSprite 5b7124 keeps AlpoSprite::SetUsed 4a88f0, SetGrabbing 4a86e0 and the pets' RET 8 PlayFoleySound 519180
   if(known(table)){
    if(slot===0x8b8)return createNativePetActionMapping(world).invoke(actor,table,slot,...args);
    if(slot===0x4a0||slot===0x3a0)return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);

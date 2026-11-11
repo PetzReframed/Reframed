@@ -10,7 +10,9 @@ export function createMusicBoxJukeboxController({run,onOpen}){
  });}
  function snapshot(id){return access(id,control=>control.snapshot());}
  function command(id,action,index){
-  if(!['play','pause','stop','previous','next','select'].includes(action))return Promise.reject(TypeError('Unknown Music Box control.'));
+  if(!['play','pause','stop','previous','next','select','repeat'].includes(action))return Promise.reject(TypeError('Unknown Music Box control.'));
+  // Repeat: 0 off, 1 all, 2 one.
+  if(action==='repeat'&&![0,1,2].includes(index))return Promise.reject(RangeError('Invalid Music Box repeat.'));
   if(action==='select'&&(!Number.isInteger(index)||index<0))return Promise.reject(RangeError('Invalid Music Box track.'));
   return access(id,control=>{const snapshot=control.snapshot();if(action==='select'&&index>=snapshot.tracks.length)return snapshot;return control.command(action,index);});
  }

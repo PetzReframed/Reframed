@@ -73,12 +73,12 @@ test('the General Options port layout drops the logo and the Sound Effects group
   [0x527,'W',171,122,93,29,0x50000007],[0x528,'D',171,156,93,67,0x50020007],[0x40b,'Enabled',179,133,78,12,0x50010003],[0x4f8,'Radio1',177,166,75,12,0x50020009],[0x4f9,'Radio1',177,179,75,12,0x50020009],[0x4fa,'Radio1',177,193,75,12,0x50020009],[0x4fb,'Radio1',177,206,75,12,0x50020009]];
  const template=Object.freeze({width:268,height:281,style:0x90c808c0,controls:Object.freeze(rows.map(([id,title,x,y,width,height,style])=>Object.freeze({id,title,x,y,width,height,style})))});
  const out=browserGeneralOptionsLayout(template),at=(id,title)=>out.controls.find(c=>c.id===id&&(title===undefined||c.title===title)),shown=c=>Boolean(c.style&0x10000000);
- assert.equal(out.width,360);assert.equal(out.height,355);assert.equal(out.style,template.style);
+ assert.equal(out.width,360);assert.equal(out.height,335);assert.equal(out.style,template.style);
  assert.deepEqual(out.controls.map(c=>[c.id,c.title]),template.controls.map(c=>[c.id,c.title]),'native IDs, labels and order retained');
  assert.deepEqual(out.controls.map(c=>c.style&~0x10000000),template.controls.map(c=>c.style&~0x10000000),'only visibility styles change');
  for(const id of [0x405,0x3f8,0x401,0x403,0x52f,0x3fc,0x3fe,0x3f9])assert.equal(shown(at(id)),false);
  assert.ok(at(0x405).y>=out.height);
- assert.deepEqual([1,2,9].map(id=>at(id).y),[332,332,332],'common footer');
+ assert.deepEqual([1,2,9].map(id=>at(id).y),[312,312,312],'common footer');
  assert.deepEqual([1,2,9].map(id=>at(id).x),[130,206,282]);
  assert.ok(out.controls.filter(shown).every(c=>c.x>=0&&c.x+c.width<=out.width&&c.y+c.height<=out.height));
  assert.equal(at(0xffff,'Help').height,56,'room for feedback');

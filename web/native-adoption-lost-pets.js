@@ -9,7 +9,8 @@ import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 const tables=new WeakMap();
 export function nativeAdoptionLostPetReferenceTable(module){if(!tables.has(module))tables.set(module,Object.freeze({module,rva:0x6120}));return tables.get(module);}
 // ENV2150..2438: refresh at most four runaway PetzInfo owners. Month lengths,
-// UTC-versus-local clocks and the seven-day test deliberately follow original.
+// UTC dates on both sides (GetSystemTime here and in 4db3b0) and the seven-day
+// test deliberately follow original.
 export function createNativeAdoptionLostPets(world){
  const fail=n=>{throw Error(`Native adoption lost pets requires ${n}.`);},nil=x=>x===null||x===0;
  const call=(n,...args)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...args);if(r?.then)fail(`synchronous ${n}`);return r;};

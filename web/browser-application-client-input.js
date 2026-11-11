@@ -58,7 +58,8 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
   if(e.type!=='mousemove')inputPlatform.observeButton(e.button,e.type==='mousedown');
   const hwnd=capture??hit(e.target);if(hwnd===null||editable(e.target)&&capture===null)return;
   const w=windows.get(hwnd),r=w.client.getBoundingClientRect(),sx=r.width?w.client.clientWidth/r.width:1,sy=r.height?w.client.clientHeight/r.height:1;
-  const x=Math.trunc((e.clientX-r.left)*sx),y=Math.trunc((e.clientY-r.top)*sy),lp=((y&65535)<<16)|(x&65535);let id=0x200;
+  // A client scrolled by the page (the magnified small-screen view, browser-mobile-layout.js) shows its content from that offset.
+  const x=Math.trunc((e.clientX-r.left)*sx+(w.client.scrollLeft||0)),y=Math.trunc((e.clientY-r.top)*sy+(w.client.scrollTop||0)),lp=((y&65535)<<16)|(x&65535);let id=0x200;
   if(e.type!=='mousemove'){
    const base={0:0x201,1:0x207,2:0x204}[e.button];if(base===undefined)return;
    if(e.type==='mousedown'){w.client.focus({preventScroll:true});id=base+((w.classStyle&8)&&e.detail>0&&e.detail%2===0?2:0);}else id=base+1;

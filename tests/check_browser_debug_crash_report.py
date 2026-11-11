@@ -59,7 +59,7 @@ def debug(browser,out,runtime,trigger='debug'):
     group=page.get_by_role('group',name='Touch controls',exact=True)
     group.get_by_role('button',name='Lift / right-click',exact=True).tap()
     assert page.locator('[aria-label="Petz game"]').get_attribute('data-touch-mode')=='lift'
-    group.get_by_role('button',name='Interact',exact=True).tap()
+    group.get_by_role('button',name='Lift / right-click',exact=True).tap();assert page.locator('[aria-label="Petz game"]').get_attribute('data-touch-mode')=='interact'  # the one mode button: a second press releases it
     layout=page.evaluate("""()=>{const game=document.querySelector('[aria-label="Petz game"]'),group=document.querySelector('[data-touch-bar] [data-mobile-controls]'),r=game.getBoundingClientRect(),g=group.getBoundingClientRect();return{game:[r.left,r.top,r.right,r.bottom],controls:[g.left,g.top,g.right,g.bottom],inside:game.parentElement.contains(group),view:[innerWidth,innerHeight]};}""")
     a,b,c,d=layout['game'];x,y,z,w=layout['controls']
     assert not layout['inside'] and (z<=a or x>=c or w<=b or y>=d) and x>=0 and z<=layout['view'][0]+1 and w<=layout['view'][1]+1,layout
@@ -85,7 +85,7 @@ def debug(browser,out,runtime,trigger='debug'):
    else:
     first=state['application']['tick'];page.wait_for_timeout(300);assert page.evaluate('entryModule.applicationSession.snapshot().application.tick')==first
    # Read frozen pixels before responsive layout checks resize the game canvas.
-   pixel=page.evaluate("""()=>{const w=document.querySelector('[aria-label="Petz game"]'),wr=w.getBoundingClientRect(),c=[...w.querySelectorAll('canvas')].filter(c=>c.width&&c.height&&c.getBoundingClientRect().width>0).sort((a,b)=>b.width*b.height-a.width*a.height)[0],r=c.getBoundingClientRect(),x=Math.floor(c.width/2),y=Math.floor(c.height/2);globalThis.__crashAcceptanceCanvas=c;return{x:Math.floor(r.left-wr.left+(x+.5)*r.width/c.width),y:Math.floor(r.top-wr.top+(y+.5)*r.height/c.height),rgba:[...c.getContext('2d').getImageData(x,y,1,1).data]};}""")
+   pixel=page.evaluate("""()=>{const w=document.querySelector('[aria-label="Petz game"]'),wr=w.getBoundingClientRect(),c=[...w.querySelectorAll('canvas')].filter(c=>c.width&&c.height&&c.getBoundingClientRect().width>0).sort((a,b)=>b.width*b.height-a.width*a.height)[0],r=c.getBoundingClientRect(),x=Math.floor(c.width/2),y=Math.floor(c.height/2);globalThis.__crashAcceptanceCanvas=c;return{x:Math.floor(r.left-Math.max(0,wr.left)+(x+.5)*r.width/c.width),y:Math.floor(r.top-Math.max(0,wr.top,w.parentElement.getBoundingClientRect().top)+(y+.5)*r.height/c.height),rgba:[...c.getContext('2d').getImageData(x,y,1,1).data]};}""")
    e['stoppedSnapshot']=state;e['layout']=assert_crash_modal(page,out);assert not posts
    assert page.evaluate('()=>globalThis.__crashAcceptanceCanvas?.isConnected===true'), 'original frozen canvas remains connected'
    panel.get_by_text('Error details',exact=True).click()

@@ -1,0 +1,85 @@
+// Port addition (rehoming, browser-rehoming.js): the strict reader a pet from
+// another player passes in this browser before the game sees it. It is the
+// server's petz/pet_file.py reader, step for step: the whole file in the native
+// StreamIn order (native-petz-info-reading.js and the readers it composes), the
+// exact fixed counts the game's writer produces, bounded variable counts and
+// strings, the section markers, both checksums, the picture marker, one 108x80
+// 24-bit picture and nothing after it. The native loader trusts counts and
+// lengths, so a file with valid checksums but a huge or negative count would
+// make it allocate or loop without bound; such a file stops here.
+const HEADER=0x330,VERSION=0x0acb0003,MAX_LNZ=65536,MAX_TEXT=255,MAX_ROWS=4096,MAX_RECORDS=1024,MAX_ANCESTRY=1024,MAX_DEPTH=64,PICTURE=[40+108*3*80,65536];
+const bytesOf=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),STATE=bytesOf('p.f.magicpetzIII\0'),FAMILY=bytesOf('PfMaGiCpEtZIII\0'),PICTURE_MARKER=bytesOf('PFMAGICPETZIII\0'),LNZ_END=Uint8Array.of(0xaa,0xcc,0xbb,0x03);
+const FOLDERS={Catz:['cat',0],Dogz:['dog',1],Pigz:['pig',null],Bunnyz:['bunny',null]},FILE_NAME=new Set([...'\\/:*?"<>|'].map(c=>c.charCodeAt(0)));
+const latin=bytes=>String.fromCharCode(...bytes);
+export class RehomingPetFileError extends Error{}
+const fail=message=>{throw new RehomingPetFileError(message);};
+const sum16=bytes=>{let sum=0;for(const b of bytes)sum+=b;return sum&0xffff;};
+const printable=(bytes,label,empty=false)=>{if(!bytes.length&&!empty)fail(`${label} is empty`);if(bytes.some(c=>c<0x20||c===0x7f))fail(`${label} has control characters`);};
+const cstring=(field,label)=>{const end=field.indexOf(0);if(end<=0)fail(`${label} is empty or not terminated`);return field.subarray(0,end);};
+function reader(data,start){
+ const view=new DataView(data.buffer,data.byteOffset,data.byteLength);let position=start;
+ const r={get position(){return position;},set position(v){position=v;},
+  take(count,label){if(count<0||position+count>data.length)fail(`Truncated ${label} at byte ${position}`);const at=position;position+=count;return at;},
+  int32(label){return view.getInt32(r.take(4,label),true);},
+  byte(label,allowed){const v=data[r.take(1,label)];if(allowed&&!allowed.includes(v))fail(`Unexpected ${label} value ${v}`);return v;},
+  count(label,high,{low=0,exact}={}){const v=r.int32(label+' count');if(exact!==undefined&&v!==exact)fail(`Unexpected ${label} count ${v}`);if(v<low||v>high)fail(`Invalid ${label} count ${v}`);return v;},
+  marker(expected,label){const at=r.take(expected.length,label);if(expected.some((b,i)=>data[at+i]!==b))fail(`Missing ${label} marker at byte ${at}`);},
+  text(label,high=MAX_TEXT){const length=r.count(label+' length',high),at=r.take(length,label);printable(data.subarray(at,at+length),label,true);return[at-4,length];}};
+ return r;
+}
+function lnz(r,data,label){
+ const start=r.position,end=data.subarray(start,start+MAX_LNZ+1).indexOf(0);if(end<0)fail(`${label} LnZ is unterminated or too long`);
+ for(let i=start;i<start+end;i++){const c=data[i];if(!(c>=0x20&&c<0x7f||c===9||c===10||c===13))fail(`${label} LnZ has characters the game does not write`);}
+ r.position=start+end+1;r.marker(LNZ_END,label+' LnZ end');
+}
+function aggregate(r,data){lnz(r,data,'adult');lnz(r,data,'juvenile');r.take(4+0xdc8,'appearance fields');for(let i=r.count('appearance record',MAX_RECORDS);i>0;i--){r.take(2,'appearance record id');r.text('appearance record',1024);}}
+function genome(r){for(let half=0;half<2;half++)for(const n of [41,22,25]){r.count('chromosome',n,{exact:n});r.take(n*15,'alleles');}}
+function ancestry(r,state,depth){
+ if(depth>MAX_DEPTH)fail('Family tree is too deep');if(++state.nodes>MAX_ANCESTRY)fail('Family tree is too large');
+ r.take(16,'ancestry GUID');r.text('ancestry name');r.text('ancestry breed');state.adopters.push(r.text('ancestry adopter'));r.take(12,'ancestry fields');r.byte('ancestry flags',[0,1,2,3]);
+ for(let i=0;i<2;i++)if(r.byte('ancestry parent',[0,1]))ancestry(r,state,depth+1);
+}
+function petzInfo(r,data,state){
+ r.marker(STATE,'state');r.take(1+4*8+1+4*8+0x960,'saved state');
+ for(let i=0;i<9;i++){const v=r.int32('brain value');if(v<0||v>100)fail(`Saved brain value ${i} is out of range`);}
+ r.take(4,'post-brain field');r.take(6,'saved-color fields');
+ for(const [n,stride] of [[512,1],[15,4],[512,4]]){r.count('saved-color',n,{exact:n});r.take(n*stride,'saved colors');}
+ r.take(4,'post-color field');r.marker(STATE,'appearance');aggregate(r,data);r.marker(STATE,'post-appearance');
+ r.byte('sex',[0,1]);r.byte('spayed flag',[0,1]);if(r.byte('dependent flag',[0,1]))fail('A dependent newborn is kept with its mother');
+ const unborn=r.byte('pregnancy flag',[0,1]);
+ for(let i=r.count('history',MAX_ROWS);i>0;i--){r.take(8,'history row');for(let k=0;k<2;k++)r.take(4*r.count('history value',MAX_ROWS),'history values');}
+ r.take(40*r.count('history event',MAX_ROWS),'history events');genome(r);
+ const litter=r.count('litter',4);if(unborn){genome(r);for(let i=0;i<litter;i++)aggregate(r,data);ancestry(r,state,0);r.take(5,'pregnancy fields');}
+ r.marker(STATE,'attitude');for(const n of [41,22]){r.count('attitude',n,{exact:n});r.take(n*23,'attitudes');}
+ for(let i=r.count('sprite association',MAX_ROWS);i>0;i--){r.take(4*r.count('relationship index',MAX_ROWS),'relationship indexes');r.take(18,'sprite association');}
+ for(let i=r.count('goal association',MAX_ROWS);i>0;i--){r.take(4*r.count('relationship index',MAX_ROWS),'relationship indexes');r.take(2,'goal association');}
+ for(const label of ['association value','association time'])r.take(4*r.count(label,MAX_ROWS),label+'s');
+ r.take(33*r.count('affinity',MAX_ROWS),'affinities');
+ r.marker(FAMILY,'family');r.take(4,'family field');ancestry(r,state,0);
+ state.owner=r.text('owner');state.comment=r.text('comment',4096);r.take(4,'comment field');
+ for(let i=r.count('comment row',MAX_ROWS);i>0;i--){r.text('comment row',4096);r.take(4,'comment row field');}
+ if(r.byte('offspring flag',[0,1]))fail('A mother with dependent newborns cannot be rehomed');
+ r.take(40+24+13,'game results');for(let i=0;i<3;i++)r.take(24*r.count('timed record',MAX_ROWS),'timed records');
+}
+// Whole-file check. breeds, when given, is the set of breed names this game has installed.
+export function readRehomingPet(data,{breeds=null}={}){
+ if(!(data instanceof Uint8Array))fail('Expected pet file bytes');
+ if(data.length<HEADER)fail('Truncated pet header');
+ const view=new DataView(data.buffer,data.byteOffset,data.byteLength);
+ if(view.getUint32(0x318,true)!==VERSION)fail('Not a Petz 5 pet file');
+ if(((sum16(data.subarray(0,HEADER))-data[0x31c]-data[0x31d])&0xffff)!==view.getUint16(0x31c,true))fail('Pet header checksum mismatch');
+ const name=cstring(data.subarray(2,0x102),'Pet name'),breed=cstring(data.subarray(0x102,0x202),'Breed name'),path=latin(cstring(data.subarray(0x202,0x306),'Breed path')),species=view.getInt32(0x310,true);
+ if(species!==0&&species!==1)fail('Unsupported species');
+ printable(name,'Pet name');if(name.length>64||name.some(c=>FILE_NAME.has(c))||[32,46].includes(name[0])||[32,46].includes(name[name.length-1]))fail('The pet name cannot be a file name');
+ printable(breed,'Breed name');
+ const match=/^\\Resource\\([^\\]+)\\([^\\]+)\.([^.\\]+)$/.exec(path),kind=match&&Object.hasOwn(FOLDERS,match[1])?FOLDERS[match[1]]:null;
+ if(!kind||kind[0]!==match[3]||match[2]!==latin(breed)||(kind[1]!==null&&kind[1]!==species))fail('Unexpected breed path');
+ if(breeds&&!breeds.has(latin(breed)))fail('Unknown breed');
+ const r=reader(data,HEADER),state={nodes:0,adopters:[]};petzInfo(r,data,state);
+ const end=r.position;if(sum16(data.subarray(HEADER,end))!==view.getUint16(0x31e,true))fail('Pet payload checksum mismatch');
+ r.marker(PICTURE_MARKER,'picture');const size=r.count('picture',PICTURE[1],{low:PICTURE[0]}),at=r.take(size,'picture');
+ const dib=[0,4,8].map(o=>view.getInt32(at+o,true)).concat([12,14].map(o=>view.getUint16(at+o,true)),[16,20,32,36].map(o=>view.getUint32(at+o,true)));
+ if(dib[0]!==40||dib[1]!==108||dib[2]!==80||dib[3]!==1||dib[4]!==24||dib[5]!==0||![0,108*3*80].includes(dib[6])||dib[7]||dib[8])fail('Unexpected pet picture format');
+ if(r.position!==data.length)fail('Unexpected bytes after the pet picture');
+ return Object.freeze({name:latin(name),breed:latin(breed),species:species?'dog':'cat'});
+}

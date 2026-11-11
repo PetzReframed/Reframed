@@ -8,12 +8,17 @@ import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
 import {createNativePetUpdate} from './native-pet-update.js';
 import {createNativePetUpdatePhases} from './native-pet-update-phases.js';
+import {createNativeLostPetReadoption} from './native-lost-pet-readoption.js';
 const counters=new WeakMap();
 // Original ENV SmallPost1f30/2090 and LargePost1390/1630 Host methods.
 // Root virtuals reload live tables; the Host method identity stays captured.
+// Opening the LargePost reads its Filmstrip's bounds through the XAbstractDraw
+// interface (+8 slot +c, 10001ff6): Petz5Filmstrip::GetBounds 439490, frame
+// zero of the loaded strip. Its pet press (10001456) is 409f40, Shell request
+// 17 (native-lost-pet-readoption.js).
 export function createNativeAdoptionBackgroundUpdate(world,updateScenePhase){
  const fail=n=>{throw Error(`Native adoption background update requires ${n}.`);};
- const call=(n,...args)=>{if(n==='rebuildNativeBackgroundPost1870'&&world[n]===undefined)return createNativeAdoptionPostRebuild(world).rebuild(...args);if(n==='refreshNativeBackgroundPets2150'&&world[n]===undefined)return createNativeAdoptionLostPets(world).refresh(...args);if(typeof world[n]!=='function')fail(n);const r=world[n](...args);if(r?.then)fail(`synchronous ${n}`);return r;};
+ const call=(n,...args)=>{if(n==='rebuildNativeBackgroundPost1870'&&world[n]===undefined)return createNativeAdoptionPostRebuild(world).rebuild(...args);if(n==='refreshNativeBackgroundPets2150'&&world[n]===undefined)return createNativeAdoptionLostPets(world).refresh(...args);if(n==='getNativeBackgroundBitmapBounds'&&world[n]===undefined)return frames.rectangle(args[0],args[1],0);if(n==='requestNativePetReadoption409f40'&&world[n]===undefined)return createNativeLostPetReadoption(world).request(...args);if(typeof world[n]!=='function')fail(n);const r=world[n](...args);if(r?.then)fail(`synchronous ${n}`);return r;};
  const frames=createNativeFilmstripFrames(world),nil=x=>x===null||x===0;
  function virtual(actor,slot,...args){const table=actor.execution.field0;if(nativeAdoptionBackgroundKind(table)){
   if(slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args);
@@ -55,9 +60,9 @@ export function createNativeAdoptionBackgroundUpdate(world,updateScenePhase){
     moved.field0=source.field0;moved.field8=source.field8;moved.field4=source.field4;moved.fieldc=source.fieldc;
     const x=ps.field3c6c,y=ps.field3c70,left=(moved.field0+x)|0,right=(moved.field8+x)|0,bottom=(moved.fieldc+y)|0,top=(moved.field4+y)|0;
     moved.field0=left;moved.fieldc=bottom;
-    // Native10002035/39 overwrite+8/+c with translated top/right;
-    // +4 remains the original, untranslated top. Preserve these stores.
-    moved.field8=top;moved.fieldc=right;
+    // 10002035/39 store after the argument push at 10002034, so their
+    // [esp+1c]/[esp+20] are +4/+8: the rectangle is fully translated.
+    moved.field4=top;moved.field8=right;
     virtual(post,0x2c,moved);virtual(s.field3c6c,0x4c,1);shell=shellGetter();
    }
    virtual(actor,0x4c,1);

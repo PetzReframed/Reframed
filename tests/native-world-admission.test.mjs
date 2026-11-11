@@ -41,7 +41,7 @@ function infoFixture(f){
 }
 test('threshold preserves conditional timestamp and reloads trait after threshold read callback',()=>{
  const f=fixture(),{info,trait}=infoFixture(f),bytes=f.heap.bytes(info),d=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);let times=0;
- f.world.getLocalTime=out=>{times++;out[0]=23;};trait.field4=50;
+ f.world.getSystemTime=out=>{times++;out[0]=23;};trait.field4=50;
  assert.equal(f.api.threshold(info),1);assert.equal(times,1);assert.equal(f.api.threshold(info),1);assert.equal(times,1);
  info.flag5bbb2=1;info.field28=-3;assert.equal(f.api.threshold(info),0);assert.equal(trait.field4,0);
  d.setInt32(0x5bc6c,2,true);trait.field4=80;assert.equal(f.api.threshold(info),0);assert.equal(trait.field4,80);

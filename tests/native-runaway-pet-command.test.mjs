@@ -18,7 +18,7 @@ function fixture(count=3){
  const fs=createBrowserRuntimeFilesystem({files,directories:['C:\\Petz','C:\\Petz\\Adopted Petz','C:\\Petz\\RunAway Petz'],currentDirectory:'C:\\Petz'});
  const ssv=createNativeHeapRecordViews(heap,heap.registerStaticStorage(new Uint8Array(32))).record(0,32);
  const world={...heap.hostServices,...fs.hostServices,getNativeRuntimeMemory:()=>heap,getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>options,getNativeShellGlobalStorage:()=>({global668a84:ssv}),nextUnixTime:()=>1000,nextRandom:()=>0,getNativeNullSprite:()=>null,
-  getNativeRunawayPetCommandStackBytes:n=>new Uint8Array(n).fill(0xa5),getNativeRunawayPetDialogStackBytes:n=>new Uint8Array(n).fill(0xa5),getLocalTime:out=>out.fill(1),
+  getNativeRunawayPetCommandStackBytes:n=>new Uint8Array(n).fill(0xa5),getNativeRunawayPetDialogStackBytes:n=>new Uint8Array(n).fill(0xa5),getSystemTime:out=>out.fill(1),
   writeNativeShellOption477ab0:(_store,key,bytes,size,type)=>{assert.deepEqual([key,size,type],['SSV Num Adopted',4,3]);events.push(['count',new DataView(bytes.buffer,bytes.byteOffset,4).getInt32(0,true)]);},
   sprintf:createNativeApplicationSplashCrt().hostServices.sprintf,global6658d0:{},global6626a8:null};
  const registry=createNativePetRegistry(world,heap.registerStaticStorage(new Uint8Array(28)));registry.bind();registry.constructDescriptors();registry.constructInfos();

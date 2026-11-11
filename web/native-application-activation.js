@@ -23,9 +23,13 @@ export function createNativeApplicationActivation(world){
    }
   }
   if(value===0)return;
-  for(const [flag,offset,id,title,message]of[['flag168',0x16b,0x2f,0x159c,0x159d],['flag169',0x174,0x45,0x1588,0x15b2],['flag16a',0x173,0x44,0x1588,0x15b2]]){
+  for(const [flag,offset,id,title,message,reason]of[['flag168',0x16b,0x2f,0x159c,0x159d,1],['flag169',0x174,0x45,0x1588,0x15b2,2],['flag16a',0x173,0x44,0x1588,0x15b2,3]]){
    if(!options()[flag])continue;
    options()[flag]=0;
+   // Port: activation is delivered synchronously and cannot run a modal warning, so with no warning service the
+   // same warning is shown from the message loop: the notice the Adopted Petz rescan posts when the game is in
+   // front (41c510 -> 0x862 with this reason; native-application-messages.js case 2146 shows 401b40 with these arguments).
+   if(world.nativeApplicationMessage401b40===undefined&&typeof world.postMessageA==='function'){world.postMessageA(shell().field540,0x862,0x84a50000,reason);continue;}
    const owner=options(),heap=nativeRuntimeMemoryFor(owner);if(!heap)throw Error('Native application activation requires live options storage.');
    call('nativeApplicationMessage401b40',id,title,message,heap.bytes(owner,offset),0,0,0,0);
   }

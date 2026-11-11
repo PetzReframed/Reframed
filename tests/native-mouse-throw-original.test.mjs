@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
+import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
 
 // Owner report RF-A98A51D5 (Family Room, worker runtime, update 1103): a Mouse
 // picked up and thrown reaches AlpoSprite::DoDefaultPhysics 4a9ac0 through
@@ -8,6 +9,9 @@ import {NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-constructio
 // MouseSprite's own table (EXE 5b7124) for +1d4 GetDropped 420740 (and that
 // asks +21c GetGrabbing 420960), +228 GetGrabRect 420970 and, on landing,
 // +2a8 519180 (RET 8). Synthetic: none; only the Shell's mouse fields change.
+// The player first closes the open Case (its button 5): it covers the floor
+// where a flung Mouse lands, and a Mouse under it cannot be pressed before it
+// runs back into its hole (+3d04 1), where Mouse input 4cb680 ignores presses.
 const box=a=>({left:a.execution.field140,top:a.execution.field144,right:a.execution.field148,bottom:a.execution.field14c});
 const centre=a=>({x:(a.execution.field140+a.execution.field148)>>1,y:(a.execution.field144+a.execution.field14c)>>1});
 const isMouse=a=>a?.execution?.field0===NATIVE_MOUSE_SPRITE_TABLES.root;
@@ -17,6 +21,9 @@ test('Family Room: a Mouse picked up and thrown falls and lands (RF-A98A51D5)',c
  const {world,heap,step,shell}=owners,manager=world.global66a810;
  const scene=()=>heap.pointerWords(manager.field4c).slice(0,manager.field50).filter(Boolean),mice=()=>scene().filter(isMouse);
  assert.equal(mice().length,5,'startup builds five MouseSprites');
+ const kase=scene().find(a=>a.execution.field0===NATIVE_CASE_TABLES.root);assert.ok(kase,'the Family Room has the Case');
+ if(kase.execution.field3c60!==0){const r=new Int32Array(heap.bytes(kase,0x3c74+5*16,16).slice().buffer),b={x:(r[0]+r[2])>>1,y:(r[1]+r[3])>>1};step('close',b,true);shell.flag2db=1;step('closed',b,false);shell.flag2db=0;}
+ assert.equal(kase.execution.field3c60,0,'the Case is closed');
  const screen=world.getShlGlobals().field2ac,visible=m=>{const b=box(m);return b.right>screen.left+60&&b.left<screen.right-60&&b.bottom>screen.top+60&&b.top<screen.bottom-60;};
  // A press on a point of the Mouse that no other sprite covers.
  const free=m=>{const inside=(p,b)=>p.x>=b.left&&p.x<b.right&&p.y>=b.top&&p.y<b.bottom,b=box(m),others=scene().filter(a=>a!==m&&a.execution.field3b64===m.execution.field3b64).map(box);

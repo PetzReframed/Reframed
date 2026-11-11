@@ -1,6 +1,8 @@
 """Trusted touch arrows and native Red Toy Car, empty roster, isolated MAIN/WORKER.
 Only the served input owner adds a passive touch-key snapshot; no native state,
 RNG, goal or toy write. Case acquisition/menu setup also uses ordinary public UI.
+The Arrow keys button is not offered while the car is in the Case, and is once
+the car has been taken out into the room.
 Chromium mobile emulation, not physical Safari/Android or soft keyboard coverage.
 """
 import sys
@@ -21,6 +23,8 @@ from tests.native_application_context import native,application_worker
 assert CAR.count('goal:dv.getInt32(0x3c70,true),')==1
 CAR=CAR.replace('goal:dv.getInt32(0x3c70,true),','goal:dv.getInt32(0x3c70,true),arrowHold:dv.getInt32(0x3c90,true),left:raw[0x3c94],')
 INPUT="R=>({keys:R.owners.input.touchArrowSnapshot(),tick:R.snapshot().tick,phase:R.snapshot().phase,stack:R.owners.heap.stackDiagnostics(),loop:R.snapshot().loop,foreground:R.owners.windows.hostServices.getForegroundWindow()===R.owners.world.getShlGlobals().field540})"
+# The engine's word for whether a Red Toy Car stands in the room; the page offers the Arrow keys button by it.
+OFFERED='R=>R.snapshot().redToyCar'
 def transformed():
  source=(ROOT/'web/browser-application-input-platform.js').read_bytes();old=b'return{setTouchArrow,recordApplicationPointer';assert source.count(old)==1
  return source.replace(old,b'return{touchArrowSnapshot:()=>[...touchKeys],setTouchArrow,recordApplicationPointer')
@@ -67,15 +71,15 @@ def run(a):
     # Public unlock, current Toys tab, public Go To; no direct factory or toy-list writes.
     menu(page,r'^Cheat Options');panel=page.locator('[data-browser-options=cheat]');panel.get_by_role('tab',name='Toys',exact=True).click();panel.get_by_role('button',name='Unlock supported toys',exact=True).click();poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert not panel.locator('[role=alert]').inner_text();panel.get_by_role('button',name='Close',exact=True).click()
     current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(20);assert native(page,'R=>R.owners.world.global66aa04')==0
-    page.locator('[data-case-search-button=true]').click();field=page.locator('[data-case-search-field=true] input');field.fill('Red Toy Car');wait(3);case=native(page,CASE);e['caseSelection']=case;record('filtered-case');slot=car_slot(case);x,y=case['cells'][slot];t=case['transform'];x=t['left']+x*t['sx'];y=t['top']+y*t['sy'];touch('touchStart',[(2,x,y)]);wait(3);assert car()['held'],car()
+    page.locator('[data-case-search-button=true]').click();field=page.locator('[data-case-search-field=true] input');field.fill('Red Toy Car');wait(3);case=native(page,CASE);e['caseSelection']=case;record('filtered-case');slot=car_slot(case);offered={'inCase':native(page,OFFERED)};x,y=case['cells'][slot];t=case['transform'];x=t['left']+x*t['sx'];y=t['top']+y*t['sy'];touch('touchStart',[(2,x,y)]);wait(3);assert car()['held'],car();page.wait_for_timeout(700);offered['held']=[native(page,OFFERED),page.get_by_role('button',name='Arrow keys',exact=True).is_visible()]
     tx=t['left']+500*t['sx'];ty=t['top']+560*t['sy']
     for step in range(1,11):touch('touchMove',[(2,x+(tx-x)*step/10,y+(ty-y)*step/10)]);page.wait_for_timeout(40)
-    touch('touchEnd',[]);wait(10);assert not car()['held'];assert car()['module']=='Toyz/Red Toy Car.toy';e['acquired']=car();record('car-publicly-dropped')
+    touch('touchEnd',[]);wait(10);assert not car()['held'];assert car()['module']=='Toyz/Red Toy Car.toy';e['acquired']=car();offered['dropped']=native(page,OFFERED);e['arrowKeysOffered']=offered;assert offered['inCase'] is False and offered['dropped'] is True and offered['held'][0]==offered['held'][1],offered;record('car-publicly-dropped')
     # Escape leaves the search field and returns native game focus; pad does not steal it.
     field.focus();page.keyboard.press('Escape');await_read(keys,lambda s:s['foreground']);toggle=page.get_by_role('button',name='Arrow keys',exact=True);tap(toggle)
     pad=page.get_by_role('group',name='Hold an arrow to drive the Red Toy Car',exact=True)
     point(pad.get_by_role('button',name='Up',exact=True))
-    e['padBounds']={name:pad.get_by_role('button',name=name,exact=True).bounding_box()for name in ['Up','Down','Left','Right']};assert all(r['width']>=44 and r['height']>=44 and r['x']>=0 and r['y']>=0 and r['x']+r['width']<=390 and r['y']+r['height']<=844 for r in e['padBounds'].values());page.screenshot(path=str(a.out/'portrait-pad.png'),full_page=True)
+    e['padBounds']={name:pad.get_by_role('button',name=name,exact=True).bounding_box()for name in ['Up','Down','Left','Right']};assert all(r['width']>=44 and r['height']>=44 and r['x']>=0 and r['y']>=0 and r['x']+r['width']<=390 and r['y']+r['height']<=844 for r in e['padBounds'].values());k=e['padBounds'];assert k['Up']['y']<k['Left']['y']==k['Right']['y']<k['Down']['y'] and k['Left']['x']<k['Up']['x']==k['Down']['x']<k['Right']['x'],k;page.screenshot(path=str(a.out/'portrait-pad.png'),full_page=True)
     up=pad.get_by_role('button',name='Up',exact=True);x,y=point(up);touch('touchStart',[(3,x,y)]);await_read(keys,lambda s:s['keys']==[38] and s['foreground']);initial=car();samples=[]
     def moving():r=car();samples.append(r);return r
     driven=await_read(moving,lambda r:r['goal']==1 and r['arrowHold']>0 and r['speed']>0 and r['rect']!=initial['rect'],seconds=20);e['up']={'initial':initial,'driven':driven,'samples':samples};touch('touchEnd',[]);await_read(keys,lambda s:not s['keys']);record('native-forward-drive')

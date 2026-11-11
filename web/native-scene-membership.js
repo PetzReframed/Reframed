@@ -319,7 +319,8 @@ export function createNativeSceneMembership(world) {
       if (nil(reference.fieldc)) return; // 4a7ef0/4a7e70 first actual branch
       // AlpoSprite, the pets and these EXE classes keep Added 4a7e70 / Removed 4a7ef0, so a held
       // sprite (a toy a pet carries, deleted by KillTempAlpo) completes there: the Case-host event.
-      if ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5bbe20, 0x5bad18].includes(state(actor).field0?.address) || isNativeBreedVtable(state(actor).field0))
+      // MouseSprite 5b7124 keeps them too: a pet taking a Mouse from the hand (+394 4b6c90) removes it with the cursor as holder.
+      if ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5bbe20, 0x5bad18].includes(state(actor).field0?.address) || isNativeBreedVtable(state(actor).field0) || state(actor).field0 === NATIVE_MOUSE_SPRITE_TABLES.root)
         return createNativeToySceneMembership(world).baseScene(actor, scene, offset === 0x1fc);
     }
     call("notifyNativeActorSceneMembership", actor, offset, ...args);

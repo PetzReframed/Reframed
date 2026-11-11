@@ -38,10 +38,11 @@ class ToySceneMembershipEvidence(unittest.TestCase):
 
     def test_held_alpo_generic_classes_keep_added_and_removed(self):
         # The scene-membership generic branch completes 4a7e70/4a7ef0 for AlpoSprite, the utility sprite, the
-        # pets, 5bbe20 and the Door, and for all 32 breeds. ~AlpoSprite (4a6bf0) stores AlpoSprite's root
+        # pets, 5bbe20, the Door and MouseSprite 5b7124 (a Mouse a pet takes from the hand), and for all
+        # 32 breeds. ~AlpoSprite (4a6bf0) stores AlpoSprite's root
         # 5b5510 first (4a6c24), so a deleted toy still held by a pet takes this branch.
         evidence = Evidence()
-        for table in [0x5b5510, 0x5b7648, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5bbe20, 0x5bad18]:
+        for table in [0x5b5510, 0x5b7648, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5bbe20, 0x5bad18, 0x5b7124]:
             self.assertEqual(struct.unpack('<II', evidence.read(table + 0x1fc, 8)), (0x4a7e70, 0x4a7ef0))
         self.assertEqual(evidence.read(0x4a6c24, 6).hex(), 'c70610555b00')
         root=Path(os.environ['PETZ_GAME_DIR']);exe=pefile.PE(str(root/'Petz 5.exe'))

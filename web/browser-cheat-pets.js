@@ -16,6 +16,7 @@ import {createNativePetSaveCoordinator} from './native-pet-save-coordinator.js';
 import {createNativeApplicationCaseMessages} from './native-application-case-messages.js';
 import {createNativePetLifecycle} from './native-pet-lifecycle.js';
 import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
+import {createBrowserCheatNeglect,BROWSER_CHEAT_NEGLECT_ACTIONS,browserCheatLeave} from './browser-cheat-neglect.js';
 
 // Biorhythms in the saved channel order (save-formats.md); age (8) is Set age.
 export const BROWSER_CHEAT_NEEDS=Object.freeze(['Energy','Fullness','Fatness','Sickness','Catnip effect','Fleas','Breeding drive','Neglect']);
@@ -66,7 +67,7 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
     species:dog?'dog':cat?'cat':world.nativePigsBunnies===true?pigBunny:null, /*port switch: pigs and bunnies breed with their own breed*/female:!!info.flag5bbb0,spayed:!!info.flag5bbb1,adult:values[8].field4>=30,raisingLitter:((s.field4900<<16)>>16)!==-1,certificate:!!info.flag5bc80,
     needs:BROWSER_CHEAT_NEEDS.map((_,i)=>values[i].field4),
     personality:raw?BEHAVIOR_TRAIT_NAMES.map((name,i)=>{const v=nativeGenomeValueAt(raw,32,i);return{name,value:v.field4,categorical:v.flag12!==0};}):[],
-    miniGames:BROWSER_CHEAT_MINI_GAMES.map((name,i)=>({name,wins:scores.getInt32(i*8,true),played:scores.getInt32(i*8+4,true)}))};
+    miniGames:BROWSER_CHEAT_MINI_GAMES.map((name,i)=>({name,wins:scores.getInt32(i*8,true),played:scores.getInt32(i*8+4,true)})),...browserCheatLeave(info)};
    // Grow up: the later stages; a dependent youngster only up to independence
    // (12 again when it is already that old, which makes it independent now).
    const stage=BROWSER_CHEAT_GROWTH_STAGES.findLastIndex(age=>row.age>=age);row.stage=stageName(stage,row.species??pigBunny);
@@ -224,7 +225,9 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   for(const x of saves){const id=x.actor.execution.field3694&65535,descriptor=descriptors.find(row=>(row.field0&65535)===id);if(await drive(createNativePetSaveCoordinator(world).save(descriptor,x.info,1)))saved++;else throw Error(`${x.row.name}'s new picture could not be saved.`);}
   return `Retook ${targets.length} picture${targets.length===1?'':'s'} and saved ${saved} pet${saved===1?'':'s'}. Pets in the Case get a new picture when they are next taken out and put away.`;
  }
+ const neglect=createBrowserCheatNeglect(world,{live,drive});
  function apply({action,petId,partnerId,value,need,trait,game,wins,played,seconds,litterSize=null}={}){
+  if(BROWSER_CHEAT_NEGLECT_ACTIONS.includes(action))return neglect.apply(action,petId);
   if(action==='make-pregnant'&&litterSize!==null&&(!Number.isInteger(litterSize)||litterSize<1||litterSize>4))throw TypeError('Choose a litter size from 1 to 4, or natural.');
   if(action==='retake-pictures'){const all=live();if(!all.length)throw Error('No pets are out in the game.');return retake(all,all);}
   const all=reproductiveRows(live()),selected=all.find(x=>x.row.id===petId);
@@ -313,5 +316,5 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   }
   throw Error('Unknown pet cheat action.');
  }
- return{snapshot,apply};
+ return{snapshot,apply,stored:neglect.stored};
 }

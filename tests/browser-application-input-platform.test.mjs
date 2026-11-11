@@ -41,3 +41,14 @@ test('queued double-click pulses preserve FIFO position and clear only on the ne
 });
 
 test('capture-loss cancellation invalidates every application queue without replaying held input',()=>{const f=fixture(),a=application(),b=application();record(f,a,513);record(f,b,516);f.api.cancelApplicationPointers();for(const app of[a,b])assert.deepEqual(f.api.sampleApplicationPointer(app,true,true),{left:0,right:0,doubleLeft:0,doubleRight:0,point:null});f.api.dispose();});
+test('the cursor of a pointer inside a magnified window is the picture point shown there; elsewhere it is unchanged',()=>{
+ const document=new EventTarget();document.defaultView=new EventTarget();let view=null;const container={ownerDocument:document,clientWidth:1024,clientHeight:768,getBoundingClientRect:()=>({left:8,top:8,width:512,height:384}),getAttribute:name=>name==='data-view-zoom'?view:null};
+ const api=createBrowserApplicationInputPlatform({container}),at=(clientX,clientY)=>{const e=new Event('pointermove');Object.assign(e,{clientX,clientY});document.dispatchEvent(e);return api.cursorPosition();};
+ assert.deepEqual(at(108,208),{x:200,y:400},'no view published: the container mapping');
+ // Zoom 2, picture moved 300 left and 100 up, in a window at 2,48 that is 1020 wide and 900 tall (it may be taller than the fitted client).
+ view='2 -300 -100 2 48 1020 900';
+ assert.deepEqual(at(108,208),{x:2+Math.trunc((200-2+300)/2),y:48+Math.trunc((400-48+100)/2)});
+ assert.deepEqual(at(108,8+440),{x:251,y:48+Math.trunc((880-48+100)/2)},'the part of the window below the fitted client is the picture too');
+ assert.deepEqual(at(108,18),{x:200,y:20},'above the window (the caption and menu bar) nothing changes');
+ view='1 0 0 2 48 1020 718';assert.deepEqual(at(108,208),{x:200,y:400});api.dispose();
+});

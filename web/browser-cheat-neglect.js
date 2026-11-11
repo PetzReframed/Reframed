@@ -1,0 +1,132 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeLoadInfoRows} from './native-breed-load-info.js';
+import {nativePetzInfoTraits} from './native-petz-info-storage.js';
+import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
+import {createNativeActorRemoval} from './native-actor-removal.js';
+import {createNativeWorldSceneChanges} from './native-world-scene-changes.js';
+import {createNativeRunawayPetCommand} from './native-runaway-pet-command.js';
+import {createNativePetSaveCoordinator} from './native-pet-save-coordinator.js';
+import {createNativeAdoptedPetsDirectoryUpdate} from './native-adopted-pets-directory-update.js';
+import {resolveNativeTaskResultTask} from './native-runtime-continuation.js';
+import {removeNativeRosterPetTask} from './native-pet-removal.js';
+
+// Cheat Options' neglect cheats (port addition), for a pet out in the game or
+// put away in the Case. What the game does, which these drive:
+// - PetzInfo::GetIsRunaway (4db3b0): a pet runs away once neglect (biorhythm
+//   7) reaches its own limit (PetzInfo +28, 80..100 from InitNewPetSprite
+//   57e7d0), unless +5bc6c is 2 (re-adopted twice, DoReAdoptPet 40a220). A
+//   dependent newborn (+5bbb2) or a mother of one (+5bc10) never does: the
+//   check halves her neglect instead.
+// - The check runs when the player takes a pet out of the Case
+//   (ThisPetIsStillHere 415900, native-runaway-pet-command.js): the Runaway
+//   Petz dialog (180), then the file moves to RunAway Petz and the roster rows
+//   are erased. A pet out in a room never leaves; it has to be put away first.
+// - Neglect grows at launch (4d982f, native-pet-registry-normalization.js)
+//   from the play (+30/+34) and feeding (+38/+3c) times. The two neglect
+//   protection options only discount time there, so they never stop these.
+// Neglect sets neglect to the pet's limit, puts a pet that is out away as the
+// game does (Pet +6c(1), then the scene changes save it, 4d0220; a pet already
+// in the Case is saved, as the next save would), then takes it out of the Case
+// through 415900: the player sees the original dialog and the pet ends in
+// RunAway Petz as a naturally neglected pet does. Delete pet puts a pet that
+// is out away the same way, then removes it for good (native-pet-removal.js).
+// Reset neglect gives a pet the state of one just played with and fed: neglect
+// 0 (a new pet's, LoadPetBiorhythms 57db10), both care times now, as
+// GotPlayedWith 520630 and PetJustAteSomething 4fe890 write them, and no
+// runaway date (+5bc70); the pet is saved. Restore takes a pet file from
+// RunAway Petz (415900's move) or Returned Petz (the Petz Profile's Return,
+// 40def0, which only moves the file and erases the roster rows) back to Adopted
+// Petz, lets the game load it as it loads any pet file found there
+// (DirSpyTask::UpdateAdoptedPets 41c510, watcher held as Import From does),
+// resets its neglect (its care times are old) and saves it: it is a pet in the
+// Case again. A file whose pet is in the roster again (same GUID) is not offered.
+export const BROWSER_CHEAT_NEGLECT_ACTIONS=Object.freeze(['neglect-pet','delete-pet','reset-neglect','restore-pet']);
+const nil=x=>x===null||x===0||x===undefined;
+const latin=bytes=>{const end=bytes.indexOf(0);return String.fromCharCode(...(end<0?bytes:bytes.subarray(0,end)));};
+const ansi=text=>Uint8Array.from(text+'\0',c=>c.charCodeAt(0)&255);
+const state=info=>{const b=nativeRuntimeMemoryFor(info).bytes(info,0x5bc6c,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};
+// Which of the two a pet allows (the rules above, and the Profile's Return's for Delete).
+export const browserCheatLeave=info=>{const canDelete=!info.flag5bbb2&&nil(info.field5bc10);return{canDelete,canNeglect:canDelete&&state(info)!==2};};
+export function createBrowserCheatNeglect(world,{live,drive}){
+ const traits=createNativePetBiorhythmUpdate(world),heap=x=>nativeRuntimeMemoryFor(x);
+ const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Neglect cheats require ${n}.`);return world[n](...a);};
+ const count=()=>world.global66aa04|0,descriptor=i=>nativeLoadInfoRows(world.global66aa00)[i],infoAt=i=>heap(world.global66aa10).readPointer(world.global66aa10,i*16+12),idAt=i=>descriptor(i).field0&65535;
+ const indexOf=id=>{for(let i=0;i<count();i++)if(idAt(i)===id)return i;return -1;};
+ const sceneIds=()=>{const ids=new Set(),scene=world.global66a85c;for(let i=0;i<(world.global66a860|0);i++){const pet=heap(scene).readPointer(scene,i*4);if(!nil(pet))ids.add(pet.execution.field3694&65535);}return ids;};
+ const root=()=>{const p=world.getShlGlobals().field38;return latin(heap(p)?.bytes(p)??p);};
+ const neglect=info=>nativePetzInfoTraits(info.field9b0.field0)[7];
+ const setNeglect=(info,value)=>{const trait=neglect(info);traits.traitVirtual(trait,trait.field0,0x10,value);return traits.traitVirtual(trait,trait.field0,0xc);};
+ // The pets in the Case: roster rows that are not out (the Profile's Return test, scene vector 66a85c).
+ function away(){const out=new Set(live().map(x=>x.actor.execution.field3694&65535)),scene=sceneIds(),rows=[];
+  for(let i=0;i<count();i++){const id=idAt(i);if(out.has(id)||scene.has(id))continue;const info=infoAt(i);rows.push({index:i,info,row:{id:`case:${heap(info).token(info)}:${id}`,name:latin(descriptor(i).field2),away:true,female:!!info.flag5bbb0,dependent:!!info.flag5bbb2,...browserCheatLeave(info)}});}
+  return rows;
+ }
+ // The pets that left: the files in RunAway Petz and Returned Petz, by name and kind.
+ const FOLDERS={runaway:'RunAway Petz',returned:'Returned Petz'};
+ function guid(path){const f=call('fopen',ansi(path),ansi('rb'));if(nil(f))return null;try{const header=new Uint8Array(0x330);return call('fread',header,1,0x330,f)===0x330?header.subarray(0x320):null;}finally{call('fclose',f);}}
+ function left(){
+  const out=new Uint8Array(320),view=new DataView(out.buffer),rows=[],roster=Array.from({length:count()},(_,i)=>descriptor(i).field320);
+  for(const [kind,folder]of Object.entries(FOLDERS)){const handle=call('findFirstFileA',`${root()}\\${folder}\\*.pet`,out);if(handle===-1)continue;
+   do{if(!(view.getUint32(0,true)&16)){const file=latin(out.subarray(44,304)),id=guid(`${root()}\\${folder}\\${file}`);if(!id||!roster.some(g=>id.every((b,k)=>b===g[k])))rows.push({id:`${kind}:${file}`,name:file.replace(/\.pet$/i,''),kind,folder,file});}}while(call('findNextFileA',handle,out));call('findClose',handle);}
+  return rows;
+ }
+ const stored=()=>({awayPets:away().map(x=>x.row),leftPets:left().map(({id,name,kind})=>({id,name,kind}))});
+ function target(petId){
+  const x=live().find(x=>x.row.id===petId);if(x)return{actor:x.actor,info:x.info,name:x.row.name,id:x.actor.execution.field3694&65535};
+  const y=away().find(y=>y.row.id===petId);return y?{actor:null,info:y.info,name:y.row.name,id:idAt(y.index)}:null;
+ }
+ const save=t=>drive(createNativePetSaveCoordinator(world).save(descriptor(indexOf(t.id)),t.info,1));
+ // Pet +6c(1), as Area::HidePetz (4af5f0) puts pets away; the scene changes (4ce070) delete the sprite and save the pet (4d0220).
+ async function putAway(t){
+  createNativeActorRemoval(world).invoke(t.actor,t.actor.execution.field0,0x6c,1);
+  await drive(createNativeWorldSceneChanges(world).resolveWorldSceneChangesTask(world.global66a810));
+  if(live().some(x=>(x.actor.execution.field3694&65535)===t.id)||sceneIds().has(t.id))throw Error(`${t.name} could not be put away.`);
+ }
+ function reset(info){
+  setNeglect(info,0);const now=world.nextUnixTime(null);for(const key of ['field30','field34','field38','field3c'])info[key]=now;heap(info).bytes(info,0x5bc70,16).fill(0);
+ }
+ async function restore(value){
+  const row=left().find(r=>r.id===value);if(!row)throw Error('That pet is no longer in RunAway Petz or Returned Petz.');
+  const before=new Set(Array.from({length:count()},(_,i)=>idAt(i)));
+  const moved=await drive((function*(){
+   let target=`${root()}\\Adopted Petz\\${row.name}.pet`;for(let n=2;;n++){const f=call('fopen',ansi(target),ansi('rb'));if(nil(f))break;call('fclose',f);target=`${root()}\\Adopted Petz\\${row.name}${n}.pet`;}
+   const monitor=world.global6597e4;if(!nil(monitor)){monitor.flag14=1;call('resetEvent',monitor.field0);}
+   try{if(!Number(yield* resolveNativeTaskResultTask(call('moveNativePetFileTask',ansi(`${root()}\\${row.folder}\\${row.file}`),ansi(target)))))return false;
+    yield* resolveNativeTaskResultTask(world.updateNativeAdoptedPets41c510===undefined?createNativeAdoptedPetsDirectoryUpdate(world).updateTask(world.global6597e4,'\\Adopted Petz'):call('updateNativeAdoptedPets41c510',world.global6597e4,'\\Adopted Petz'));
+    call('getNativeApplicationGlobals').flag168=0;} //as File > Import From does after its rescan (404c05): the player asked for this pet, so no "Petz changed" warning
+   finally{const after=world.global6597e4;if(!nil(after)){after.flag15=1;call('setEvent',after.field0);after.flag14=0;}}
+   return true;
+  })());
+  if(!moved)throw Error(`${row.name}'s file could not be moved back to Adopted Petz.`);
+  let index=-1;for(let i=0;i<count();i++)if(!before.has(idAt(i))){index=i;break;}
+  if(index<0)throw Error(`${row.name}'s file is back in Adopted Petz, but the game could not load it.`);
+  // Its saved id (LoadInfo +0) is free in the roster (the rescan sees to that), but a pet in the
+  // scene (a walk-in stray, an Adoption Center slot pet) may hold it since; then it takes a free
+  // one, as the launch's re-ID does (4d982f), and the save below writes it.
+  const scene=sceneIds();if(scene.has(idAt(index))){const taken=new Set([...Array.from({length:count()},(_,i)=>idAt(i)),...scene]);let free=3000;while(taken.has(free))free++;if(free>3999)throw Error('No free pet id is left.');descriptor(index).field0=free;}
+  const t={info:infoAt(index),id:idAt(index),name:latin(descriptor(index).field2)};reset(t.info);
+  if(!await save(t))throw Error(`${t.name} is back, but could not be saved.`);
+  return `${t.name} is back in the Case with its neglect reset. Take it out with the Case's pet list.`;
+ }
+ async function apply(action,petId){
+  if(typeof drive!=='function')throw Error('These cheats need the game\'s pet storage, which is not available.');
+  if(action==='restore-pet')return restore(petId);
+  const t=target(petId);if(!t)throw Error('Choose a pet you have, out in the game or in the Case.');
+  if(action==='reset-neglect'){reset(t.info);if(!await save(t))throw Error(`${t.name}'s neglect was reset, but the pet could not be saved.`);return `${t.name}'s neglect has been reset (as a pet just played with and fed) and the pet has been saved.`;}
+  if(!nil(world.getShlGlobals().field550))throw Error('Close the game\'s open window first.');
+  const leave=browserCheatLeave(t.info);
+  if(!leave.canDelete)throw Error(t.info.flag5bbb2?`${t.name} is a newborn that still depends on its mother; the game keeps it in her file.`:`${t.name} is caring for a newborn; ${action==='neglect-pet'?'the game never lets her run away then':'the game cannot remove her until the newborn is independent'}.`);
+  if(action==='delete-pet'){
+   if(t.actor)await putAway(t);
+   if(!await drive(removeNativeRosterPetTask(world,indexOf(t.id)))||indexOf(t.id)>=0)throw Error(`${t.name} could not be deleted.`);
+   return `${t.name} has been deleted: it is gone from the game and its file has been removed.`;
+  }
+  if(!leave.canNeglect)throw Error(`${t.name} was taken back after running away twice; the game never lets it run away again.`);
+  if(setNeglect(t.info,t.info.field28)<t.info.field28)throw Error(`${t.name}'s neglect cannot reach its limit.`);
+  if(t.actor)await putAway(t);else if(!await save(t))throw Error(`${t.name} could not be saved.`);
+  await drive(createNativeRunawayPetCommand(world).checkTask(t.id));
+  if(indexOf(t.id)>=0)throw Error(`${t.name} did not run away; its file could not be moved.`);
+  return `${t.name} was neglected and ran away: its file is in RunAway Petz. Restore it under Pets that left.`;
+ }
+ return{stored,apply};
+}

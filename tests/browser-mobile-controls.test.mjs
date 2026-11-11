@@ -3,13 +3,13 @@ import {createBrowserMobileControls} from '../web/browser-mobile-controls.js';
 function dom(view){const doc=new EventTarget();Object.assign(doc,{defaultView:view,createElement(){const e=new EventTarget();Object.assign(e,{ownerDocument:doc,style:{},dataset:{},attrs:new Map(),children:[],setAttribute(k,v){this.attrs.set(k,v);},removeAttribute(k){this.attrs.delete(k);},appendChild(child){this.children.push(child);child.parent=this;},remove(){this.parent.children=this.parent.children.filter(c=>c!==this);},contains(node){return node===this||this.children.some(c=>c.contains(node));},closest(){return null;}});return e;}});return{doc,container:doc.createElement(),controls:doc.createElement()};}
 const fire=(doc,type,values={})=>{const e=new Event(type);const {target,...fields}=values;if(target)Object.defineProperty(e,'target',{value:target});Object.assign(e,fields);doc.dispatchEvent(e);};
 const press=(doc,pointerType)=>fire(doc,'pointerdown',{pointerType});
-test('touch toolbar exposes explicit modes, a visible and accessible pressed state and reversible disposal',()=>{
+test('the one Lift button arms and disarms the right button with a visible and accessible pressed state; disposal is reversible',()=>{
  const {container,controls}=dom();
- const api=createBrowserMobileControls({container,controls}),group=controls.children[0],[interact,lift]=group.children;
- assert.equal(group.hidden,true,'mouse-only toolbar stays unchanged');assert.equal(api.mode,'interact');assert.equal(container.attrs.get('data-touch-mode'),'interact');assert.equal(interact.attrs.get('aria-pressed'),'true');assert.equal(lift.style.minHeight,'44px');
- assert.equal(interact.style.background,'#285b60');assert.equal(interact.style.color,'#fff');assert.equal(lift.style.background,'','only the selected mode is filled');
- lift.dispatchEvent(new Event('click'));assert.equal(api.mode,'lift');assert.equal(container.attrs.get('data-touch-mode'),'lift');assert.equal(interact.attrs.get('aria-pressed'),'false');assert.equal(lift.attrs.get('aria-pressed'),'true');
- assert.equal(lift.style.background,'#285b60');assert.equal(interact.style.background,'');
+ const api=createBrowserMobileControls({container,controls}),group=controls.children[0],[lift]=group.children;
+ assert.equal(group.hidden,true,'mouse-only toolbar stays unchanged');assert.equal(api.mode,'interact');assert.equal(container.attrs.get('data-touch-mode'),'interact');assert.equal(group.children.length,1,'there is no Interact button');assert.equal(lift.attrs.get('aria-pressed'),'false');assert.equal(lift.style.minHeight,'44px');
+ assert.equal(lift.style.background,'','released: a touch is the left button');
+ lift.dispatchEvent(new Event('click'));assert.equal(api.mode,'lift');assert.equal(container.attrs.get('data-touch-mode'),'lift');assert.equal(lift.attrs.get('aria-pressed'),'true');
+ assert.equal(lift.style.background,'#285b60');assert.equal(lift.style.color,'#fff');lift.dispatchEvent(new Event('click'));assert.equal(api.mode,'interact','a second press disarms it');assert.equal(lift.attrs.get('aria-pressed'),'false');lift.dispatchEvent(new Event('click'));
  assert.throws(()=>api.setMode('unknown'));assert.equal(api.mode,'lift');api.dispose();assert.equal(controls.children.length,0);assert.equal(container.attrs.has('data-touch-mode'),false);
 });
 test('toolbar shows for a coarse primary pointer or after a touch press, not for a desktop touchscreen alone',()=>{
@@ -26,17 +26,17 @@ test('toolbar shows for a coarse primary pointer or after a touch press, not for
  plain.dispose();press(mouseOnly.doc,'touch');assert.equal(mouseOnly.controls.children[0]??null,null,'disposal removes the bar and stops observing');
 });
 test('the bar is as wide as its buttons in a row and fills a narrow column; its labels cannot be selected',()=>{
- const {container,controls}=dom(),api=createBrowserMobileControls({container,controls,onArrow(){}}),group=controls.children[0],[interact,lift,toggle,pad]=group.children;
+ const {container,controls}=dom(),api=createBrowserMobileControls({container,controls,onArrow(){}}),group=controls.children[0],[lift,toggle,pad]=group.children;
  assert.equal(group.style.width,'fit-content');assert.equal(group.style.maxWidth,'100%');assert.equal(group.style.flexWrap,'wrap');
  assert.equal(group.style.userSelect,'none');assert.equal(group.style.webkitUserSelect,'none');assert.equal(group.style.webkitTouchCallout,'none');
- for(const button of[interact,lift,toggle])assert.equal(button.style.flex,'1 1 auto');
+ for(const button of[lift,toggle])assert.equal(button.style.flex,'1 1 auto');
  // The arrows are a cross of 44-pixel keys, in the DOM order up, down, left, right.
  assert.equal(pad.style.display,'none');toggle.dispatchEvent(new Event('click'));assert.equal(pad.style.display,'grid');assert.equal(pad.style.gridTemplateColumns,'repeat(3, 44px)');
  assert.deepEqual(pad.children.map(b=>[b.textContent,b.style.gridArea]),[['↑','1 / 2'],['↓','3 / 2'],['←','2 / 1'],['→','2 / 3']]);
  toggle.dispatchEvent(new Event('click'));assert.equal(pad.style.display,'none');api.dispose();
 });
-test('Lift lasts for one touch gesture in the game, then Interact returns',()=>{
- const {doc,container,controls}=dom(),api=createBrowserMobileControls({container,controls}),[interact,lift]=controls.children[0].children,canvas=doc.createElement(),menu=doc.createElement(),outside=doc.createElement();
+test('Lift lasts for one touch gesture in the game, then is released',()=>{
+ const {doc,container,controls}=dom(),api=createBrowserMobileControls({container,controls}),[lift]=controls.children[0].children,canvas=doc.createElement(),menu=doc.createElement(),outside=doc.createElement();
  container.appendChild(canvas);container.appendChild(menu);menu.closest=()=>menu;
  const down=(target,id,values={})=>fire(doc,'pointerdown',{pointerType:'touch',pointerId:id,isPrimary:true,target,...values}),up=(id,type='pointerup')=>fire(doc,type,{pointerType:'touch',pointerId:id});
  lift.dispatchEvent(new Event('click'));
@@ -45,12 +45,49 @@ test('Lift lasts for one touch gesture in the game, then Interact returns',()=>{
  assert.equal(api.mode,'lift');assert.equal(lift.attrs.get('aria-pressed'),'true');
  // The game gesture keeps it until its own release; another contact's release does not end it.
  down(canvas,4);assert.equal(api.mode,'lift','still the right button while the finger is down');down(canvas,5,{isPrimary:false});up(5);assert.equal(api.mode,'lift');
- up(4);assert.equal(api.mode,'interact');assert.equal(container.attrs.get('data-touch-mode'),'interact');assert.equal(interact.attrs.get('aria-pressed'),'true');assert.equal(lift.style.background,'');
+ up(4);assert.equal(api.mode,'interact');assert.equal(container.attrs.get('data-touch-mode'),'interact');assert.equal(lift.attrs.get('aria-pressed'),'false');assert.equal(lift.style.background,'');
  down(canvas,6);up(6);assert.equal(api.mode,'interact');
  // A cancelled gesture also uses it up; so does one whose end was never seen, at the next touch.
  lift.dispatchEvent(new Event('click'));down(canvas,7);up(7,'pointercancel');assert.equal(api.mode,'interact');
  lift.dispatchEvent(new Event('click'));down(canvas,8);down(canvas,9);assert.equal(api.mode,'interact');
- // Choosing Lift again during a lift gesture starts over.
- lift.dispatchEvent(new Event('click'));down(canvas,10);lift.dispatchEvent(new Event('click'));up(10);assert.equal(api.mode,'lift');down(canvas,11);up(11);assert.equal(api.mode,'interact');
+ // Pressing the button during a lift gesture disarms it.
+ lift.dispatchEvent(new Event('click'));down(canvas,10);lift.dispatchEvent(new Event('click'));assert.equal(api.mode,'interact');up(10);assert.equal(api.mode,'interact');
+ // A touch the layout takes for its two-finger zoom does not use Lift up; the next game touch does.
+ lift.dispatchEvent(new Event('click'));down(canvas,12);fire(doc,'pointercancel',{pointerType:'touch',pointerId:12,viewGesture:true});assert.equal(api.mode,'lift');up(12);assert.equal(api.mode,'lift');down(canvas,13);up(13);assert.equal(api.mode,'interact');
  api.dispose();lift.dispatchEvent(new Event('click'));
+});
+test('setVisible forces the bar shown or hidden whatever the device reports, and null returns to the device rule',()=>{
+ let changes=0;const mouseOnly=dom({navigator:{maxTouchPoints:0},matchMedia:()=>({matches:false,addEventListener(){},removeEventListener(){}})}),held=[],api=createBrowserMobileControls({...mouseOnly,onChange:()=>changes++,onArrow:(code,on)=>held.push([code,on])}),group=mouseOnly.controls.children[0];
+ assert.equal(api.visible,false);assert.equal(api.capable,false);const before=changes;
+ api.setVisible(true);assert.equal(group.hidden,false);assert.equal(group.style.display,'flex');assert.equal(api.visible,true);assert.equal(api.capable,true,'the page reserves room for a forced bar');assert.equal(changes,before+1);
+ api.setMode('lift');const up=group.children[2].children[0];up.dispatchEvent(Object.assign(new Event('pointerdown'),{button:0,pointerId:1}));assert.deepEqual(held,[[38,true]]);
+ api.setVisible(false);assert.equal(group.hidden,true);assert.equal(api.capable,false);assert.equal(api.mode,'interact','a hidden bar leaves no Lift selected');assert.deepEqual(held,[[38,true],[38,false]],'and no arrow held');
+ press(mouseOnly.doc,'touch');assert.equal(group.hidden,true,'a touch does not bring back a bar that was turned off');
+ api.setVisible(null);assert.equal(group.hidden,false,'the device rule applies again: the screen has been touched');api.dispose();
+});
+test('setArrows takes the Arrow keys button and pad away, releasing held arrows, and brings an open pad back',()=>{
+ let changes=0;const {container,controls}=dom(),held=[],api=createBrowserMobileControls({container,controls,onChange:()=>changes++,onArrow:(code,on)=>held.push([code,on])}),[,toggle,pad]=controls.children[0].children;
+ toggle.dispatchEvent(new Event('click'));assert.equal(pad.style.display,'grid');pad.children[0].dispatchEvent(Object.assign(new Event('pointerdown'),{button:0,pointerId:1}));assert.deepEqual(held,[[38,true]]);
+ const before=changes;api.setArrows(false);assert.equal(toggle.hidden,true);assert.equal(toggle.style.display,'none');assert.equal(pad.hidden,true);assert.equal(pad.style.display,'none');assert.deepEqual(held,[[38,true],[38,false]]);assert.equal(changes,before+1,'the page is told the bar changed size');
+ api.setArrows(false);assert.equal(changes,before+1,'an unchanged answer does nothing');
+ api.setArrows(true);assert.equal(toggle.hidden,false);assert.equal(toggle.style.display,'');assert.equal(pad.style.display,'grid','the pad the player had open is open again');assert.equal(changes,before+2);
+ toggle.dispatchEvent(new Event('click'));api.setArrows(false);api.setArrows(true);assert.equal(pad.style.display,'none','a closed pad stays closed');api.dispose();
+ const plain=dom(),none=createBrowserMobileControls(plain);none.setArrows(false);none.setArrows(true);none.dispose();
+});
+test('the Zoom button is offered and pressed as the layout says, and asks the layout to step the zoom',()=>{
+ let changes=0,asked=0;const {container,controls}=dom(),api=createBrowserMobileControls({container,controls,onChange:()=>changes++,onZoom:()=>asked++}),[lift,zoom]=controls.children[0].children;
+ assert.equal(zoom.textContent,'Zoom');assert.equal(zoom.hidden,true,'not offered until the small-screen layout says so');assert.equal(zoom.style.display,'none');const before=changes;
+ api.setZoom(false);assert.equal(zoom.hidden,false);assert.equal(zoom.attrs.get('aria-pressed'),'false');assert.equal(changes,before+1,'the bar changed size');
+ api.setZoom(true);assert.equal(zoom.attrs.get('aria-pressed'),'true');assert.equal(zoom.style.background,'#285b60');assert.equal(changes,before+1);api.setZoom(true);
+ zoom.dispatchEvent(new Event('click'));assert.equal(asked,1);assert.equal(api.mode,'interact','zooming is not a touch mode');
+ api.setZoom(null);assert.equal(zoom.hidden,true);assert.equal(changes,before+2);api.dispose();
+ const plain=dom(),none=createBrowserMobileControls(plain);assert.equal(plain.controls.children[0].children.length,1);none.setZoom(true);none.dispose();
+});
+test('Full screen is offered only where the browser allows it, and follows the document',async()=>{
+ const f=dom();let entered=0,left=0;f.doc.fullscreenEnabled=true;f.doc.fullscreenElement=null;f.doc.documentElement={requestFullscreen(options){entered++;assert.deepEqual(options,{navigationUI:'hide'});return Promise.resolve();}};f.doc.exitFullscreen=()=>{left++;return Promise.resolve();};
+ const api=createBrowserMobileControls(f),[lift,full]=f.controls.children[0].children;assert.equal(full.textContent,'Full screen');assert.equal(full.attrs.get('aria-pressed'),'false');
+ full.dispatchEvent(new Event('click'));assert.equal(entered,1);f.doc.fullscreenElement={};f.doc.dispatchEvent(new Event('fullscreenchange'));assert.equal(full.attrs.get('aria-pressed'),'true');
+ full.dispatchEvent(new Event('click'));assert.equal(left,1);f.doc.fullscreenElement=null;f.doc.dispatchEvent(new Event('fullscreenchange'));assert.equal(full.attrs.get('aria-pressed'),'false');
+ f.doc.documentElement.requestFullscreen=()=>Promise.reject(Error('denied'));full.dispatchEvent(new Event('click'));await new Promise(resolve=>setTimeout(resolve));api.dispose();
+ const refused=dom();refused.doc.fullscreenEnabled=false;refused.doc.documentElement={requestFullscreen(){}};createBrowserMobileControls(refused);assert.equal(refused.controls.children[0].children.length,1,'an iPhone browser offers no button');
 });

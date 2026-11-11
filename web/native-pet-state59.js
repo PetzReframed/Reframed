@@ -27,6 +27,7 @@ import {createNativePetState} from './native-pet-state.js';
 import {nativeRoundedPointDistance} from './native-sprite-kinematics.js';
 import {normalizePetzAngle} from './motion.js';
 import {randomSample} from './goal-selection.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 
 // State59 tug, descriptor5bf784: complete57bb40..57c39f, entered through Pet+718
 // (Plan20 defendToy) or user tugging. Pet+61c57cfc0 hands the toy to the peer
@@ -64,6 +65,7 @@ export function createNativePetState59(world){
    if(slot===0x624)return follow(actor,...args);
   }
   if(nativeFamilyRoomToyKind(table))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x18c,0x38,0x224].includes(slot))return slot===0x18c?actor.execution[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`]:slot===0x38?createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args):createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //a Mouse a dog holds: MouseSprite 5b7124 keeps GetAdjValue 4206c0, SetDrawPoint 4a80a0 and AttachedToGrabbing 4a88b0
   return call('invokeUnknownNativeState59Virtual',actor,table,slot,...args);
  }
  const invoke=(...args)=>runNativeSynchronousTask(invokeTask(...args));
