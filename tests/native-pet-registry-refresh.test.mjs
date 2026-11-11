@@ -55,7 +55,7 @@ test('failure during suspended deletion preserves source unwind and never publis
 
 test('default dispatcher captures a real portrait and deletes actual constructed owners through a live save intent',{skip:!process.env.PETZ_GAME_DIR},async()=>{
  const {createNativeHeapRecordViews}=await import('../web/native-actor-storage.js');
- const {createNativeBreedConstruction}=await import('../web/native-breed-construction.js');
+ const {createNativeBreedConstruction}=await import('../web/native-breed-construction.js'),{prepareNativeBallzStorage}=await import('../web/native-ballz-storage.js');
  const {readFileSync}=await import('node:fs'),{join}=await import('node:path');
  const {constructNativePetzInfo}=await import('../web/native-petz-info-construction.js');
  const {createNativePetzInfoDestruction}=await import('../web/native-petz-info-destruction.js');
@@ -75,10 +75,10 @@ test('default dispatcher captures a real portrait and deletes actual constructed
   const row=nativeLoadInfoRows(world.global66aa00)[0],views=createNativeHeapRecordViews(heap,world.global66aa10);for(const o of[0,4,8,12])views.pointers.add(o);
   const reference=views.record(0,16),links=createNativeReferenceLink(world);reference.field0=NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE;reference.field4=reference;reference.field8=reference;reference.fieldc=info;links.link(reference,info.field1408);
   world.loadNativeRegistryRefreshPet=()=>actor;
-  world.initializeNativeBreedNormal=(p,descriptor,load)=>{events.push('initialize');assert.equal(p,actor);assert.equal(descriptor,row);assert.equal(load,1);assert.equal(actor.execution.field4b64,info);assert.throws(()=>heap.bytes(old),/freed/);actor.execution.flag3b68=1;actor.execution.flag366a=1;actor.execution.field4902=-1;actor.execution.field4900=-1;actor.execution.field3080={};};
+  world.initializeNativeBreedNormal=(p,descriptor,load)=>{events.push('initialize');assert.equal(p,actor);assert.equal(descriptor,row);assert.equal(load,1);assert.equal(actor.execution.field4b64,info);assert.throws(()=>heap.bytes(old),/freed/);actor.execution.flag3b68=1;actor.execution.flag366a=1;actor.execution.field4902=-1;actor.execution.field4900=-1;actor.execution.field3080=prepareNativeBallzStorage(heap,world.allocateNativePetConstruction(0xb220));};
   world.computeNativePetPicturePose4564b0=(_p,state)=>{state.field104=-20;state.field108=-10;state.field10c=20;state.field110=10;};
   world.renderNativePetPicture45a960=()=>{events.push('portrait');const h=world.globalAlloc(2,40+108*80*3);world.globalLock(h).fill(0);world.globalUnlock(h);return h;};
-  world.createNativeSavedBitmapFromDib43d290=()=>{actor.execution.field3080=null;return{bitmap:true};};world.deleteObject=()=>{};
+  world.createNativeSavedBitmapFromDib43d290=()=>{const model=actor.execution.field3080;assert.equal(heap.bytes(model,0x78e8,1)[0],1,'the portrait asks the Ballz for its full depth sort (+78e8)');actor.execution.field3080=null;world.freeNativePetConstruction(model);return{bitmap:true};};world.deleteObject=()=>{};
   world.performNativePetDestructionAction4d3620=()=>events.push('destructor portrait');world.saveNativePet57f840=()=>events.push('synchronize');
   world.invokeNativeLivePetSaveVirtual=(p,table,slot,flag)=>{assert.equal(p,actor);assert.equal(slot,0x8fc);assert.equal(flag,1);return 0;};
   const intent=Object.freeze({kind:'write',relativePath:'\\Adopted Petz\\Legacy.pet',bytes:Uint8Array.of(1,2,3)});

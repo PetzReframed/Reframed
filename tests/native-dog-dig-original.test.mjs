@@ -22,13 +22,18 @@ import {createNativePetContainerSelection} from '../web/native-pet-container-sel
 // the move into the Area then runs the hole's inherited ToySprite +200 (4ebe10).
 // Synthetic: the player first closes the Case (its button 5), and only the
 // first goal (GoalDigUpSprite 5be290 at 100) is inserted into the dog's
-// manager; ordinary world updates do the rest. The player then drops a toy on
-// the full hole, which buries it (+1a4 2, Host +14 49bdd0).
-// The Beach sand (100,450..900,650) lies mostly below a 640x480 view, so the
-// player then enlarges the window to 1024x768 (Shell +2ac..+2b8, the client
-// rectangle WM_SIZE's 479140 writes; the Node renderer stays 640x480) and the
-// hole is in view. A second GoalDigUpSprite then digs the toy back up:
-// Plan 21 takes the hole through GetHoleToBuryInto (+3f0 4b7f00), digs
+// manager; ordinary world updates do the rest. With nothing in the hole, Plan 21
+// goes from its dig (phases 4..14, to depth 100) through phase 16 straight to the
+// refill (phases 28..34, action 275), so the hole is full (+1a8, depth 80 or more)
+// only until the refill has taken it below 80. The player drops a toy on the hole
+// in that time, as soon as the dog has passed phase 16 (or it would take the toy
+// out again in the same goal); the full hole buries it (+1a4 2, Host +14 49bdd0),
+// and the dog's refill then covers it.
+// The Beach sand (100,450..900,650) lies mostly below a 640x480 view, so once
+// the first hole is dug the player enlarges the window to 1024x768 (Shell
+// +2ac..+2b8, the client rectangle WM_SIZE's 479140 writes; the Node renderer
+// stays 640x480): the Banner no longer lies over the toys and the hole is in view. A second GoalDigUpSprite, given the hole as its second
+// target as its filter gives it, then digs the toy back up: Plan 21 digs
 // (action 274), picks the toy out through MyGet1AlpoByAdj(0, hole, -1) (+380
 // 4b61e0) and PickUpSprite4 (+6d0 4f4c10, action 277), and refills the hole
 // (action 275) to 0. In the 640x480 view the walk target is clamped to the
@@ -54,8 +59,9 @@ test('Beach: a dog given the dig goal digs a Sprite_Hole in the sand through ord
  closeCase(owners,contents().find(a=>a.execution.field0===NATIVE_CASE_TABLES.root));
  assert.ok(createNativeAreaPermissions(world).invoke(scene.room,scene.room.field0,0xb0,0).field4>0,'the Beach has dig rectangles (permission 0)');
  const registry=getNativeGoalRegistry(world),dig=Array.from({length:registry.field4},(_,i)=>i).find(i=>registry.field0[i]?.field0?.address===0x5be290);assert.ok(dig!==undefined,'GoalDigUpSprite is registered');
- const giveDigGoal=()=>{const notifications=createNativePetGoalNotification(world),links=createNativeReferenceLink(world),raw=world.allocateNativePetConstruction(320),goal=notifications.projectGoal(createNativeHeapRecordViews(heap,raw),0);
-  createNativeGoalTokens(actor,world).constructGoal(goal);goal.field4=dig;goal.field38=100;goal.field28=0;goal.field2c=0;goal.field30=-1;links.assign(goal.field8,world.global66acf8);
+ // second: the goal's second target, which GoalDigUpSprite's filter (53bad0) sets to the hole GetHoleToDigUp finds.
+ const giveDigGoal=(second=null)=>{const notifications=createNativePetGoalNotification(world),links=createNativeReferenceLink(world),raw=world.allocateNativePetConstruction(320),goal=notifications.projectGoal(createNativeHeapRecordViews(heap,raw),0);
+  createNativeGoalTokens(actor,world).constructGoal(goal);goal.field4=dig;goal.field38=100;goal.field28=0;goal.field2c=0;goal.field30=-1;links.assign(goal.field8,world.global66acf8);if(second)links.assign(goal.field18,second);
   createNativeGoalInsertion(actor,world).addGoal(s.field3d50,goal);notifications.destroyGoal(goal);world.freeNativePetConstruction(raw);
   assert.equal(s.field3d50.field14[0].field4,dig,'the dig goal is the top goal');};
  giveDigGoal();
@@ -66,31 +72,39 @@ test('Beach: a dog given the dig goal digs a Sprite_Hole in the sand through ord
   const g=s.field3d50.field14[0],row={goal:g.field4,phase:g.field40.field38,state:s.field3d04,action:s.field4b30,depth:hole?hole.execution.field3ae4:null},key=JSON.stringify(row);
   if(key!==last){journal.push({i,...row});last=key;}
   if(hole){deepest=Math.max(deepest,hole.execution.field3ae4|0);actions.add(s.field4b30);}
-  if(hole&&g.field4!==dig)break;
+  if(hole&&(g.field4!==dig||(row.depth===100&&row.phase>=20)))break;
  }
  context.diagnostic(JSON.stringify(journal));
  assert.ok(hole,'the dog makes a hole in the Beach');assert.equal(hole.execution.field3430.field0.address,0x5b000c,'with the Sprite_Hole Host table');
  assert.equal(createNativePetCasePosition(world).test(actor,hole,1),false,'the hole is not on the closed Case');
  assert.ok(deepest>0,`and digs it deeper (deepest ${deepest}, actions ${[...actions]})`);
  // The player drops a toy on the full hole: its +1a4 (49bcf0) answers 2 for a droppable sprite and
- // Host +14 (49bdd0) centres the toy and clips it to the hole before Host::AddChild.
+ // Host +14 (49bdd0) centres the toy and clips it to the hole before Host::AddChild. The drop is
+ // accepted for the toy's centre or else the cursor inside the hole's rectangle; the cursor is
+ // brought there, since a hole at the view's bottom edge keeps a carried toy's centre above it.
  const box=a=>({left:a.execution.field140,top:a.execution.field144,right:a.execution.field148,bottom:a.execution.field14c}),centre=a=>{const b=box(a);return{x:(b.left+b.right)>>1,y:(b.top+b.bottom)>>1};};
  const inside=(p,b)=>p.x>=b.left&&p.x<b.right&&p.y>=b.top&&p.y<b.bottom,cursor=world.global66a338,{shell}=owners;
- for(let i=0;i<60&&s.field3d50.field14[0].field4===dig;i++)step(`wait${i}`,{x:900,y:100},false);
+  // The player enlarges the window now: at 640x480 the Banner's strip along the bottom edge lies over the sand's toys.
+ Object.assign(owners.shell.field2ac,{left:0,top:0,right:1024,bottom:768});step('enlarge',{x:900,y:100},false);
  // A point of the toy that no other sprite in the scene covers (the press takes the topmost).
  const freePoint=(a,cover)=>{const b=box(a),others=cover.filter(o=>o!==a).map(box);for(let fy=.5;fy<.95;fy+=.1)for(let fx=.1;fx<.95;fx+=.05){const q={x:Math.round(b.left+(b.right-b.left)*fx),y:Math.round(b.top+(b.bottom-b.top)*fy)};if(!others.some(o=>inside(q,o)))return q;}return null;};
- const cover=contents().filter(a=>a!==hole),toy=cover.find(a=>a.execution.field0?.module?.container?.startsWith('Toyz/')&&(a.execution.flag365e&255)&&a.execution.field3b64===scene.room&&freePoint(a,cover));assert.ok(toy,'a droppable toy lies free on the Beach');
+ const cover=contents().filter(a=>a!==hole),toy=cover.find(a=>a.execution.field0?.module?.container?.startsWith('Toyz/')&&(a.execution.flag365e&255)&&(a.execution.field3ae4|0)!==100&&a.execution.field3b64===scene.room&&freePoint(a,cover));assert.ok(toy,'a droppable toy the dog can take in its mouth lies free on the Beach'); //CharacterSprite +38c (4b6b10) refuses a sprite whose adjective 8 is 100 (the Beach Ball): the dog takes it out of the hole (+4b2c) and the goal ends without a pick-up or a refill
  let point=freePoint(toy,cover);step('grab',point,true);assert.equal(toy.execution.field3c38,cursor,'a press picks the toy up');
- const want=centre(hole);for(let i=0;i<60;i++){const c=centre(toy);point={x:point.x+Math.max(-15,Math.min(15,want.x-c.x)),y:point.y+Math.max(-15,Math.min(15,want.y-c.y))};step(`carry${i}`,point,true);}
- for(let i=0;i<5;i++)step(`hold${i}`,point,true);
+ const want=centre(hole);for(let i=0;i<30&&(Math.abs(point.x-want.x)>1||Math.abs(point.y-want.y)>1);i++){point={x:point.x+Math.max(-40,Math.min(40,want.x-point.x)),y:point.y+Math.max(-40,Math.min(40,want.y-point.y))};step(`carry${i}`,point,true);}
+ for(let i=0;i<3;i++)step(`hold${i}`,point,true);
+ assert.ok(inside(point,box(hole))&&(hole.execution.field3ae4|0)>=80,`the cursor is on the hole while it is still full (depth ${hole.execution.field3ae4}, hole ${JSON.stringify(box(hole))}, cursor ${JSON.stringify(point)})`);
  shell.flag2db=1;step('drop',point,false);shell.flag2db=0;for(let i=0;i<10;i++)step(`dropped${i}`,{x:900,y:100},false);
  context.diagnostic(JSON.stringify({toy:toy.execution.field0.module.container,at:centre(toy),hole:box(hole),depth:hole.execution.field3ae4,parent:toy.execution.field3b64===hole.execution.field3430?'hole':toy.execution.field3b64===scene.room?'beach':'other'}));
  assert.equal(toy.execution.field3b64,hole.execution.field3430,'the dropped toy is buried in the hole');
- Object.assign(owners.shell.field2ac,{left:0,top:0,right:1024,bottom:768});
+ // The dog finishes its own goal first: it refills the hole over the toy.
+ for(let i=0;i<400&&s.field3d50.field14[0]?.field4===dig;i++)step(`refill${i}`,{x:900,y:100},false);
+ assert.equal(hole.execution.field3ae4|0,0,'the dog refills the hole it dug');assert.equal(toy.execution.field3b64,hole.execution.field3430,'with the toy still buried in it');
  assert.equal(createNativePetContainerSelection(world).select(actor),hole,'GetHoleToDigUp (+3f4 4b8110) finds the hole holding the toy');
- giveDigGoal();
+ // Refilled, the hole is no longer one GetHoleToBuryInto (+3f0 4b7f00) picks by its depth, so the goal carries it as the filter would.
+ giveDigGoal(hole);
  const redig=[];let picked=null,refilled=false;last='';
- for(let i=0;i<Number(process.env.DIG_UPDATES??900);i++){
+ // From the far side of the Beach the walk alone has taken over 400 updates; digging to 100, the pick and the refill follow.
+ for(let i=0;i<Number(process.env.DIG_UPDATES??900)+900;i++){
   step(`redig${i}`,{x:900,y:100},false);
   const g=s.field3d50.field14[0],row={goal:g.field4,phase:g.field40.field38,state:s.field3d04,action:s.field4b30,depth:hole.execution.field3ae4,inHole:toy.execution.field3b64===hole.execution.field3430,held:toy.execution.field3c38===actor},key=JSON.stringify(row);
   if(key!==last){redig.push({i,...row});last=key;}

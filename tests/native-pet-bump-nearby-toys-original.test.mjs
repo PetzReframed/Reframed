@@ -5,6 +5,7 @@ import {createNativePettingContact} from '../web/native-petting-contact.js';
 import {createNativeTraitMapping} from '../web/native-trait-mapping.js';
 import {createNativePetRelativePoint} from '../web/native-pet-relative-point.js';
 import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
+import {createNativePetRestoredAdmission} from '../web/native-pet-restored-admission.js';
 
 // A point over the topmost projected ball among `balls` (native picker 457d00), or null.
 function pointOver(world,actor,rect,balls){
@@ -29,6 +30,9 @@ const f64=(heap,a,o)=>{const b=heap.bytes(a);return new DataView(b.buffer,b.byte
 // the screen bottom, which the feet landing needs. Everything else is real mouse input and ordinary
 // world updates: the player lays the scene's toys along the landing row (left button), then carries
 // the cat by the scruff (right button) and lets go without moving the mouse.
+// Since the grounded-release correction (bug-fixes.md, State10 landing selection) a release with the
+// pet's centre at or below the room's floor line is on the ground and takes no feet landing, so the
+// player holds the cat with its centre a little above that line (Area +bc) before letting go.
 test('Snow Scene: a dropped cat lands on its feet and bumps the toys beside it (Pet +954 BumpNearbyToys)',context=>observePlayerInteraction(context,async owners=>{
  const {world,heap,actor,step,s,shell,rect,settle}=owners;
  {const b=heap.bytes(shell,0x2ac,16),d=new DataView(b.buffer,b.byteOffset,16);d.setInt32(8,1024,true);d.setInt32(12,768,true);}
@@ -65,6 +69,8 @@ test('Snow Scene: a dropped cat lands on its feet and bumps the toys beside it (
   for(let tick=0;tick<40&&!point;tick++){settle(300);const p=pointOver(world,actor,rect,[scruff]);if(p===null){step(`wait${round}_${tick}`,rect(),{});continue;}step(`grab${round}_${tick}`,p,{right:true});if(actor.stateMachine.field4===9)point=p;else step(`up${round}_${tick}`,p,{});}
   assert.ok(point,'a right press on the scruff enters held State 9');
   for(let t=0;t<80;t++){point={x:point.x+Math.max(-12,Math.min(12,drop.x-point.x)),y:point.y+Math.max(-12,Math.min(12,drop.y-point.y))};step(`carry${round}_${t}`,point,{right:true});}
+  for(let t=0;t<60;t++){const r=rect(),centre={field0:(r.left+r.right)>>1,field4:(r.top+r.bottom)>>1},above=createNativePetRestoredAdmission(world).floor(scene.room,scene.room.field0,centre)-centre.field4,half=(r.bottom-r.top)>>1;
+   if(above>half>>2&&above<half-(half>>2))break;point={x:point.x,y:point.y+(above<=half>>2?-6:6)};step(`level${round}_${t}`,point,{right:true});}
   for(let t=0;t<3;t++)step(`hold${round}_${t}`,point,{right:true});
   // Before the fix this landing stopped with "Native bounce docking requires invokeUnknownNativeBounceDockVirtual."
   step(`drop${round}`,point,{});const cues=[];

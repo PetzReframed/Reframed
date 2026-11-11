@@ -49,7 +49,7 @@ export async function observeBowlEating(context,{fullness=5,bowlName='Red Cat Fo
   const traits=nativePetzInfoTraits(pet.execution.field4b64.field9b0.field0);traits[1].field4=fullness;
   const transitions=[];let lastKey='';const s=pet.execution,b=bowl.execution,trace=[],seen=new Map(),events=[];
   const goal=()=>{const g=s.field3d50?.field14?.[0];return g?{goal:g.field4,plan:g.field44,phase:g.field40?.field38}:null;};
-  const point=()=>[b.field140,b.field144];let last=point(),moves=0,eatEntries=0,movesBeforeEating=0,eatGoalShoves=0,orderShoves=0,drinkEntries=0,eatEnds=new Map(),mouthHolds=0,wasEating=false;
+  const point=()=>[b.field140,b.field144];let last=point(),moves=0,eatEntries=0,movesBeforeEating=0,walkUpMoves=0,eatGoalShoves=0,orderShoves=0,drinkEntries=0,eatEnds=new Map(),mouthHolds=0,wasEating=false;
   const update=createNativeWorldUpdate(shell,world);let failure=null,ticks=0;
   // Bowls keep their amount (mugs their drunk flag) at 3c6c; the Cheese has none.
   const amount=()=>consumable?null:b.field3c6c,amount0=amount();
@@ -59,13 +59,13 @@ export async function observeBowlEating(context,{fullness=5,bowlName='Red Cat Fo
    await (async()=>{const task=update.updateTask();let step=task.next();while(!step.done)step=task.next(true);})();elapsed+=stepMs;
    if(consumable&&!alive()){eatenAt=ticks;break;}
    const g=goal(),state=s.field3d04,key=`${g?.goal}/${g?.plan}/${state}`;seen.set(key,(seen.get(key)??0)+1);
-   const p=point();if(p[0]!==last[0]||p[1]!==last[1]){moves++;if(eatEntries===0)movesBeforeEating++;if(g?.goal===23&&b.field3c10===3){eatGoalShoves++;if(s.field3b7c?.fieldc===bowl)orderShoves++;}if(g?.goal===23&&events.length<80)events.push({t:ticks,bottom:b.field14c,target:s.field3dd4===bowl,mode:b.field3c10,move:[last,p],pet:[s.field140,s.field144,s.field148,s.field14c,s.field3c84,s.field3c88,s.field3b8c],order:[s.field3b94,b.field3b94],goal:g,state,held:s.field330c===bowl});last=p;}
+   const p=point();if(p[0]!==last[0]||p[1]!==last[1]){moves++;if(eatEntries===0){movesBeforeEating++;if(g?.goal===23)walkUpMoves++;}if(g?.goal===23&&b.field3c10===3){eatGoalShoves++;if(s.field3b7c?.fieldc===bowl)orderShoves++;}if(g?.goal===23&&events.length<80)events.push({t:ticks,bottom:b.field14c,target:s.field3dd4===bowl,mode:b.field3c10,move:[last,p],pet:[s.field140,s.field144,s.field148,s.field14c,s.field3c84,s.field3c88,s.field3b8c],order:[s.field3b94,b.field3b94],goal:g,state,held:s.field330c===bowl});last=p;}
    if(s.field330c===bowl)mouthHolds++;
    {const k=`${g?.goal}/${g?.phase}/${state}`;if(k!==lastKey&&transitions.length<160){transitions.push(`${ticks}:${k}:${g?.goal===23?[s.field140,s.field14c,(g.field40?.field3c)]:''}`);lastKey=k;}}const eating=state===37;if(eating&&!wasEating){eatEntries++;if(s.field4b30===0x19d)drinkEntries++;}if(!eating&&wasEating){const k=`${g?.goal}/${g?.plan}/${g?.phase}`;eatEnds.set(k,(eatEnds.get(k)??0)+1);}wasEating=eating;
    if(ticks%250===0)trace.push(`${ticks}:${key}:${amount()}`);
   }}catch(error){failure=error;}
   const present=alive();
-  outcome={ticks,failure:failure?String(failure.message).slice(0,300):null,eatenAt,bites:present&&!consumable?amount0-amount():null,amount:present?amount():null,fullness:traits[1].field4,moves,movesBeforeEating,eatGoalShoves,orderShoves,mouthHolds,eatEntries,drinkEntries,eatEnds:[...eatEnds]};
+  outcome={ticks,failure:failure?String(failure.message).slice(0,300):null,eatenAt,bites:present&&!consumable?amount0-amount():null,amount:present?amount():null,fullness:traits[1].field4,moves,movesBeforeEating,walkUpMoves,eatGoalShoves,orderShoves,mouthHolds,eatEntries,drinkEntries,eatEnds:[...eatEnds]};
   context.diagnostic(JSON.stringify(outcome));{const sh=world.getShlGlobals?.()??shell,r=sh.field2ac;context.diagnostic('screen '+JSON.stringify({rect:[r.field0??r.left,r.field4??r.top,r.field8??r.right,r.fieldc??r.bottom],bannerHelp:sh.flag3f1,bowl:present?[b.field140,b.field144,b.field148,b.field14c]:null}));}context.diagnostic('transitions '+transitions.join(' '));context.diagnostic('trace '+trace.join(' '));
   context.diagnostic('goal/plan/state '+JSON.stringify([...seen].sort((a,b)=>b[1]-a[1]).slice(0,30)));
   context.diagnostic('bowl moves '+JSON.stringify(events.slice(0,80)));
@@ -83,8 +83,11 @@ test('a hungry saved test male cat with a real food bowl in the Family Room',asy
   assert.ok(outcome.bites>=1,'the cat takes bites from the bowl');
   // Bug fix (bug-fixes.md): the original keeps Plan 24's behind-the-bowl order
   // while the cat walks up in front of the bowl, so it shoves the bowl (136
-  // moves in this run before the fix). One move, before he takes goal 23, remains.
-  assert.ok(outcome.movesBeforeEating<=1,'the bowl is not shoved while the cat walks up');
+  // moves in this run before the fix). The walk up is goal 23 until the first
+  // State 37. Before he is hungry the cat may run across the bowl, and a moving
+  // pet kicks every GetAllToys (4b6530) toy under it except its own target
+  // (528c30, SetVelocity +298); those moves are not this bug.
+  assert.equal(outcome.walkUpMoves,0,'the bowl is not shoved while the cat walks up');
   assert.equal(outcome.eatGoalShoves,0,'no obstruction shove (Alpo state 3) during the eating goal');
  }
 });

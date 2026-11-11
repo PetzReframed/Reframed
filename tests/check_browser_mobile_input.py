@@ -32,9 +32,10 @@ def main():
     cdp=page.context.new_cdp_session(page)
     box=page.locator('#client').bounding_box();x,y=box['x']+40,box['y']+40
     def touch(kind,points):cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[{'x':px,'y':py,'id':i} for i,px,py in points]})
-    touch('touchStart',[(1,x,y)]);touch('touchMove',[(1,x+20,y+20)]);touch('touchEnd',[])
+    # The finger rests before it lifts: a drag that ends at speed is a fling, and Chromium gives no click to a tap that follows one.
+    touch('touchStart',[(1,x,y)]);touch('touchMove',[(1,x+20,y+20)]);page.wait_for_timeout(150);touch('touchEnd',[])
     rows=page.evaluate('events');assert [r['message'] for r in rows]==[513,512,514],rows;assert rows[0]['x']==80 and rows[0]['y']==80,rows
-    button=page.get_by_role('button',name='Lift / right-click').bounding_box();touch('touchStart',[(4,button['x']+button['width']/2,button['y']+button['height']/2)]);touch('touchEnd',[]);page.wait_for_function("document.querySelector('#stage').getAttribute('data-touch-mode')==='lift'",timeout=3000);page.evaluate('events=[]')
+    button=page.get_by_role('button',name='Lift / right-click').bounding_box();touch('touchStart',[(4,button['x']+button['width']/2,button['y']+button['height']/2)]);page.wait_for_timeout(60);touch('touchEnd',[]);page.wait_for_function("document.querySelector('#stage').getAttribute('data-touch-mode')==='lift'",timeout=3000);page.evaluate('events=[]')
     touch('touchStart',[(2,x,y)]);touch('touchMove',[(2,x+30,y+10)]);touch('touchEnd',[])
     lift=page.evaluate('events');assert [r['message'] for r in lift]==[516,512,517],lift;assert all(page.evaluate('trusted'))
     page.evaluate('events=[]');touch('touchStart',[(3,x,y)]);touch('touchCancel',[])

@@ -66,7 +66,8 @@ test('original writable Pouncer, matured by launch-day aging, is sprayed with th
   assert.equal(rig.adjective(rig.bottle,17),50,'the bottle publishes adjective 17 = 50');assert.equal(rig.adjective(rig.bottle,16),-1);assert.equal(rig.adjective(rig.bottle,18),-1);
   assert.deepEqual([rig.mist.execution.field3c70,rig.mist.execution.field3c74],[-40,-20]);
   assert.ok(rig.brain(actor,8)>=30,'launch-day aging matures the cat');
-  rig.spray('perfume',()=>rig.hits().length>0);
+  // As with the Flea Spray, the first mists can miss the cat (Event 13) where he stands after the corrected GetAllToys (4b6530); later rounds re-aim.
+  rig.spray('perfume',()=>rig.hits().length>0,6);
   const hit=rig.hits()[0];context.diagnostic(report(rig,actor,{}));
   assert.ok(hit,'the mist pushes Event 14 (bottle, cursor) on the cat');
   assert.equal(hit.after[6],Math.max(hit.before[6],50),'Pet+7a0 raises breeding drive to at least 50');

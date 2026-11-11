@@ -186,6 +186,7 @@ def return_pet(page, poll, tick, name, share, shot=None, remembered=False):
     if shot: page.screenshot(path=str(OUT / f'{shot}-dialog.png'))
     page.get_by_role('button', name='Return Pet...').click()
     page.locator('[data-rehoming=confirm-return] [role=dialog]').wait_for()
+    page.locator('[data-rehoming=confirm-return] p').first.wait_for()  # the text follows the pet's file, which a worker hands over a little later
     texts = page.locator('[data-rehoming=confirm-return] p').all_text_contents()
     assert any('cannot be undone' in t for t in texts) and any(name in t for t in texts), texts
     assert (any('Another player will be able to adopt' in t for t in texts)) == share, texts

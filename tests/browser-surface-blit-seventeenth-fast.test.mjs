@@ -48,7 +48,9 @@ function run(create, seed) {
     const near = target === source && chance(0.7), sx = int(-20, 60), sy = int(-20, 60);
     const w = int(-2, 60), h = int(-2, 60), args = [target < 0 ? leased : dcs[target], near ? sx + int(-3, 3) : int(-20, 60), near ? sy + int(-3, 3) : int(-20, 60), w, h, dcs[source], near ? Math.max(0, sx) : sx, near ? Math.max(0, sy) : sy];
     let outcome;
-    try { outcome = String(chance(0.6) ? gdi.bitBlt(...args, 0xcc0020) : gdi.stretchBlt(...args, chance(0.1) ? w + 1 : w, h, chance(0.03) ? 0x8800c6 : 0xcc0020)); }
+    // StretchBlt is called unscaled here: the reference refuses every scaled copy, and the current adapter
+    // draws them (the Petz Photo preview), so a scaled call has no staged result to match. The draw is kept.
+    try { outcome = String(chance(0.6) ? gdi.bitBlt(...args, 0xcc0020) : gdi.stretchBlt(...args, (chance(0.1), w), h, chance(0.03) ? 0x8800c6 : 0xcc0020)); }
     catch (error) { outcome = `${error.name}: ${error.message}`; }
     outcomes.push(outcome);
   }

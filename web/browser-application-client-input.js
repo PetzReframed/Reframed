@@ -34,6 +34,11 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  const send=(hwnd,message,wParam,lParam)=>{if(suspended){post(hwnd,message,wParam,lParam);return 0;}const r=sendMessage(hwnd,message,wParam,lParam);if(r?.then)fail('synchronous capture notification');return r;};
  const editable=e=>e?.closest?.('input,textarea,select,button,[contenteditable=true]');
  const hit=target=>{for(const [hwnd,w]of windows)if(w.client===target||w.client.contains(target))return hwnd;return null;};
+ // While a save waits for storage its boundary keeps the container inert (browser-native-save-boundary.js), and
+ // the browser gives a button event over the game to an ancestor of the container. Windows leaves input in the
+ // busy thread's queue, so the press belongs to the element under the pointer without that inertness. A worker
+ // hears of the event a little later, so the element is looked up when the event is handled.
+ const pointed=e=>{const t=e.target;if(t===container||!t?.contains?.(container)||typeof doc.elementFromPoint!=='function')return t;const inert=container.inert===true;if(inert)container.inert=false;try{return doc.elementFromPoint(e.clientX,e.clientY)??t;}finally{if(inert)container.inert=true;}};
  const post=(hwnd,id,wp,lp)=>{if(!messagePlatform.hostServices.postMessageA(hwnd,id,wp,lp))fail('live message HWND');};
  function bindWindow(hwnd,{client,classStyle}){live();if(windows.has(hwnd)||!messagePlatform.ownsWindow(hwnd)||!client?.addEventListener||!Number.isInteger(classStyle))fail('distinct live HWND and client');client.tabIndex=0;const previousTouchAction=client.style?.touchAction;if(client.style)client.style.touchAction='pinch-zoom';const onWheel=e=>wheel(hwnd,e);client.addEventListener('wheel',onWheel,{passive:false});windows.set(hwnd,{client,classStyle,onWheel,previousTouchAction});}
  // Port addition: WM_MOUSEWHEEL for the wheel over the client, which the page
@@ -56,7 +61,7 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  const mask=e=>(e.buttons&1?1:0)|(e.buttons&2?2:0)|(e.shiftKey?4:0)|(e.ctrlKey?8:0)|(e.buttons&4?16:0)|(e.buttons&8?32:0)|(e.buttons&16?64:0);
  function mouse(e){live();inputPlatform.observePointer(e);pointerButtons=e.buttons;
   if(e.type!=='mousemove')inputPlatform.observeButton(e.button,e.type==='mousedown');
-  const hwnd=capture??hit(e.target);if(hwnd===null||editable(e.target)&&capture===null)return;
+  let target=e.target,hwnd=capture??hit(target);if(hwnd===null&&e.type!=='mousemove')hwnd=hit(target=pointed(e));if(hwnd===null||editable(target)&&capture===null)return;
   const w=windows.get(hwnd),r=w.client.getBoundingClientRect(),sx=r.width?w.client.clientWidth/r.width:1,sy=r.height?w.client.clientHeight/r.height:1;
   // A client scrolled by the page (the magnified small-screen view, browser-mobile-layout.js) shows its content from that offset.
   const x=Math.trunc((e.clientX-r.left)*sx+(w.client.scrollLeft||0)),y=Math.trunc((e.clientY-r.top)*sy+(w.client.scrollTop||0)),lp=((y&65535)<<16)|(x&65535);let id=0x200;
@@ -102,7 +107,7 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  listen(doc,'pointerdown',e=>{
   if(e.pointerType==='mouse'){suppressMouse=false;pointerId=e.pointerId;pointerButtons=e.buttons;return;}
   if(e.pointerType!=='touch'||touch||e.isPrimary===false||editable(e.target))return;
-  const hwnd=hit(e.target);if(hwnd===null)return;
+  let hwnd=hit(e.target);if(hwnd===null){const target=pointed(e);if(editable(target))return;hwnd=hit(target);}if(hwnd===null)return;
   const button=container.getAttribute?.('data-touch-mode')==='lift'?2:0;
   const double=lastTap&&lastTap.hwnd===hwnd&&lastTap.button===button&&e.timeStamp-lastTap.time>=0&&e.timeStamp-lastTap.time<=500&&Math.hypot(e.clientX-lastTap.clientX,e.clientY-lastTap.clientY)<=TAP_REPEAT;
   touch={id:e.pointerId,hwnd,button,detail:double?2:1,start:{clientX:e.clientX,clientY:e.clientY},started:e.timeStamp,moved:false};lastTap=null;suppressMouse=true;pointerId=e.pointerId;pointerButtons=button===2?2:1;

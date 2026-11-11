@@ -104,3 +104,20 @@ test('a client scrolled by the page reports the content point under the pointer'
  f.event('mousedown',{buttons:1});f.event('mouseup');f.flush();assert.deepEqual(f.received.map(m=>[m.message,m.lParam]),[[513,(17<<16)|42],[514,(17<<16)|42]]);
  f.client.scrollLeft=0;f.client.scrollTop=0;f.event('mousemove',{clientX:450,clientY:280});f.flush();assert.equal(f.received.at(-1).lParam,(50<<16)|100);f.bridge.dispose();
 });
+test('a press the browser gives to an ancestor of the inert container during a save reaches the client under the pointer',()=>{
+ // browser-native-save-boundary.js keeps the container inert while a save waits; hit testing then skips everything inside it.
+ const f=setup(),ancestor={contains:x=>x===f.container},lookups=[];let under=f.client;f.container.inert=true;
+ f.doc.elementFromPoint=(x,y)=>{lookups.push([x,y,f.container.inert]);return under;};
+ const resumeMessages=f.messages.suspend(),resumeInput=f.bridge.suspend();
+ f.event('mousedown',{buttons:1},ancestor);assert.equal(f.container.inert,true);f.event('mouseup',{},ancestor);f.flush();assert.deepEqual(f.received,[]);
+ assert.deepEqual(lookups,[[70,100,false],[70,100,false]]); // looked up with the inertness lifted, which is then restored
+ resumeInput();resumeMessages();f.flush();assert.deepEqual(f.received.map(m=>[m.message,m.lParam]),[[513,655370],[514,655370]]);
+ // The worker handles the event after the save ended: the same lookup, with nothing to lift.
+ f.container.inert=false;f.event('mousedown',{buttons:1},ancestor);f.flush();assert.equal(f.received.at(-1).message,513);assert.equal(f.container.inert,false);
+ // A dialog, popup or page control under the pointer keeps the press, and movement is not looked up.
+ const before=f.received.length;under={closest:()=>null};f.container.inert=true;f.event('mousedown',{buttons:1},ancestor);f.event('mouseup',{},ancestor);under={closest:()=>({})};f.event('mousedown',{buttons:1},ancestor);
+ const count=lookups.length;f.event('mousemove',{buttons:0},ancestor);f.flush();assert.equal(f.received.length,before);assert.equal(lookups.length,count);assert.equal(f.container.inert,true);
+ // A touch during the save starts its gesture on the client as well.
+ under=f.client;f.event('pointerdown',{pointerType:'touch',pointerId:21,isPrimary:true,buttons:1},ancestor);f.event('pointerup',{pointerType:'touch',pointerId:21},ancestor);f.flush();assert.deepEqual(f.received.slice(before).map(m=>m.message),[513,514]);
+ f.bridge.dispose();f.input.dispose();
+});

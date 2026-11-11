@@ -207,7 +207,10 @@ test('StateDropped drops a cat released over a Wicker Basket into it (State 17)'
  assert.equal(entered.state,17,'StateDropped enters State 17');
  assert.ok(entered.basket,'the pet links the basket (+4b10)');
  assert.ok(entered.type>=1&&entered.type<=3,'+4ac gives a basket type');
- assert.equal(states[1]?.state,40,'the completed drop script hands the pet to the basket state');
+ // +4ac (4f9020) answers type 2 when the pet is released with its own point below the basket's, and type 1
+ // otherwise for a pet older than 30. A type 1 pet goes straight to the basket state (40); a type 2 or 3 pet,
+ // raised 20 above the basket by State 17 (its +38, AlpoSprite::SetDrawPoint), climbs in first (State 41).
+ assert.deepEqual(states.slice(1).map(x=>x.state),entered.type===1?[40]:[41,40],'the completed drop script hands the pet to the basket states');
  assert.ok(states[1].goals.includes('45/100'),'with goal 45 at priority 100');
 }));
 

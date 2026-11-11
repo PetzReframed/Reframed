@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import {existsSync} from 'node:fs';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeResourceLibrary,createBorrowedNativeResourceLibrary} from '../web/native-resource-library.js';
 import {createNativeBreedLoadInfo,nativeLoadInfoRows,nativeLoadInfoStorage} from '../web/native-breed-load-info.js';
@@ -15,7 +16,9 @@ import {createNativeCaseOptions} from '../web/native-case-options.js';
 import {createNativeOptionStorage} from '../web/native-option-storage.js';
 
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
-const original=JSON.parse(execFileSync('.venv/Scripts/python.exe',['-c',`
+// The import record is kept outside the repository (assets/imports is ignored); without it the tests skip, as native-legacy-filmstrip.test.mjs does.
+const skip=existsSync('assets/imports/legacy-petz/inventory.json')?false:'the legacy import record assets/imports/legacy-petz/inventory.json is not present';
+const original=skip?[]:JSON.parse(execFileSync('.venv/Scripts/python.exe',['-c',`
 from pathlib import Path
 import json,base64,hashlib
 from petz.assets import PeFile
@@ -47,7 +50,7 @@ function fixture(){
  return{heap,world,vector,native,parse,registry,rows:()=>nativeLoadInfoRows(vector.field0).slice(0,vector.field4),dispose(){if(vector.field0)world.freeNativePetConstruction(vector.field0);assert.equal(leases,0);assert.equal(heap.stackDiagnostics().frames,0);assert.equal(heap.diagnostics().allocatedBytes,0);}};
 }
 
-test('versioned IDs adapt only five exact source records, never arbitrary modules/selectors/names',()=>{
+test('versioned IDs adapt only five exact source records, never arbitrary modules/selectors/names',{skip},()=>{
  assert.equal(NATIVE_LEGACY_TOY_LOAD_INFO.length,12);
  const moved=NATIVE_LEGACY_TOY_LOAD_INFO.flatMap(module=>module.records.filter(r=>r.id!==r.originalId).map(r=>[module.container,r.selector,r.originalId,r.id]));
  assert.deepEqual(moved,[['Toyz/Dogbed.toy',0,10183,14000],['Toyz/Exotic Seeds I.toy',0,10185,14001],['Toyz/Skateboard.toy',0,10178,14002],['Toyz/Snow Globe.toy',0,10177,14003],['Toyz/Vacuum.toy',0,10184,14004]]);
@@ -62,7 +65,7 @@ test('versioned IDs adapt only five exact source records, never arbitrary module
  const roach=NATIVE_LEGACY_TOY_LOAD_INFO.find(r=>r.container==='Toyz/Roach Motel.toy');assert.equal(roach.records[0].id,11000);
 });
 
-test('real original resources coexist in either catalog order with stable IDs, original categories and unchanged bytes',()=>{
+test('real original resources coexist in either catalog order with stable IDs, original categories and unchanged bytes',{skip},()=>{
  const preserved=sources.map(s=>s.data.slice()),snapshots=[];
  for(const order of [sources,[...sources].reverse()]){
   const f=fixture();for(const source of order)assert.equal(f.parse(source),true,source.container);
@@ -78,13 +81,13 @@ test('real original resources coexist in either catalog order with stable IDs, o
  assert.deepEqual(snapshots[0],snapshots[1]);sources.forEach((s,i)=>assert.deepEqual(s.data,preserved[i]));
 });
 
-test('default native duplicate behavior remains unchanged; adapted duplicate is also rejected',()=>{
+test('default native duplicate behavior remains unchanged; adapted duplicate is also rejected',{skip},()=>{
  const f=fixture(),stock=sources.find(r=>r.container.endsWith('Scarecrow Ragdoll.toy')),dog=sources.find(r=>r.container==='Toyz/Dogbed.toy');
  assert.equal(f.parse(stock),true);assert.equal(f.parse(dog,false),false);assert.equal(f.vector.field4,1);
  assert.equal(f.parse(dog),true);assert.equal(f.parse(dog),false);assert.deepEqual(f.rows().map(r=>r.field0),[10183,14000]);f.dispose();
 });
 
-test('legacy flags2 retain the original shell eligibility gate independently of species mode',()=>{
+test('legacy flags2 retain the original shell eligibility gate independently of species mode',{skip},()=>{
  const source=sources.find(row=>row.container==='Toyz/Menorah.toy');
  for(const species of[0,1,2])for(const state of[0,1]){
   const f=fixture();f.world.getShlGlobals=()=>({field30:state,field278:species});
@@ -92,7 +95,7 @@ test('legacy flags2 retain the original shell eligibility gate independently of 
  }
 });
 
-test('native LoadInfo writer and fresh reader retain adapted ID, path and secondary selector',()=>{
+test('native LoadInfo writer and fresh reader retain adapted ID, path and secondary selector',{skip},()=>{
  const f=fixture();for(const source of sources)assert.equal(f.parse(source),true);f.registry();
  const writer=createNativePetSaveWriting(f.world),reader=createNativeLoadInfoReading(f.world);
  for(const row of f.rows()){
@@ -104,7 +107,7 @@ test('native LoadInfo writer and fresh reader retain adapted ID, path and second
  }f.dispose();
 });
 
-test('real Case option restore keeps colliding stock and adapted legacy rows by persisted filename',()=>{
+test('real Case option restore keeps colliding stock and adapted legacy rows by persisted filename',{skip},()=>{
  const f=fixture();for(const source of sources)assert.equal(f.parse(source),true);f.registry();
  const selected=f.rows().filter(r=>r.field314&2),names=[...new Set(selected.map(r=>text(r.field202)))],nameBytes=new Uint8Array(names.length*260);
  names.forEach((name,i)=>nameBytes.set(new TextEncoder().encode(name+'\0'),i*260));

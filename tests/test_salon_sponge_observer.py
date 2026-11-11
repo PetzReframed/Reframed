@@ -53,6 +53,7 @@ class SpongeObserver(unittest.TestCase):
                     calls.append((source,arg))
                     if 'No empty native Case slot' in source:return {'x':1,'y':2}
                     if 'return{pets:' in source:return {'pets':[{'id':ident,'flags':0,'info':True}],'slots':[ident,None]}
+                    if 'present:' in source:return {'present':True,'out':True,'state':4}
                     return True
                 with patch('tests.native_case_admission_browser.native',native),patch('tests.native_case_admission_browser.wait_native',lambda page,source,arg:waits.append((source,arg))):
                     result=admit_native_case_pet(page,lambda *a:None,ident) if ident==3000 else admit_native_case_pet(page,lambda *a:None)
@@ -61,6 +62,27 @@ class SpongeObserver(unittest.TestCase):
                 self.assertEqual(waits[0][1],ident);self.assertIn('===petId',waits[0][0])
                 self.assertEqual(calls[-1][1],ident);self.assertIn('includes(p[0])',calls[-1][0])
                 self.assertEqual(result[1],'native Case menu command' if enabled else 'native timer coordinator')
+
+    def test_pet_waiting_at_the_door_is_followed_until_it_is_out_or_readmitted(self):
+        # The game's own start-up admission leaves the pet waiting at the Door: it comes out later, or gives up and goes back into the Case.
+        for ending in ('out','gone'):
+            door=iter([{'present':True,'out':False,'state':15},{'present':True,'out':False,'state':15}]+([{'present':True,'out':True,'state':4}] if ending=='out' else [{'present':False,'out':False}]))
+            enabled=[False,True];clicked=[];waited=[]
+            command=SimpleNamespace(is_enabled=lambda:enabled.pop(0),click=lambda:clicked.append('command'))
+            popup=SimpleNamespace(wait_for=lambda **kw:None,is_visible=lambda:True,locator=lambda selector:command)
+            page=SimpleNamespace(mouse=SimpleNamespace(move=lambda *a:None,down=lambda:None,up=lambda:None),locator=lambda _:popup,wait_for_timeout=waited.append,
+                                 keyboard=SimpleNamespace(press=lambda key:clicked.append(key)),
+                                 evaluate=lambda js:[] if 'querySelectorAll' in js else {} if 'snapshot()' in js and not '.tick' in js else 1)
+            def native(_page,source,arg=None):
+                if 'No empty native Case slot' in source:return {'x':1,'y':2}
+                if 'return{pets:' in source:return {'pets':[{'id':3004,'flags':0,'info':True}],'slots':[3004,None]}
+                if 'present:' in source:return next(door)
+                return True
+            with patch('tests.native_case_admission_browser.native',native),patch('tests.native_case_admission_browser.wait_native',lambda page,source,arg:None):
+                result=admit_native_case_pet(page,lambda *a:None)
+            self.assertEqual(result[1],'native timer coordinator' if ending=='out' else 'native Case menu command')
+            self.assertEqual(clicked,['Escape'] if ending=='out' else ['Escape','command'])
+            self.assertEqual(len(waited),2)
 
 
 if __name__=='__main__':unittest.main()

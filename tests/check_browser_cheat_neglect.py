@@ -233,7 +233,9 @@ def main():
             browser = p.chromium.launch(channel='msedge', headless=True)
             try:
                 for runtime in (['main', 'worker'] if args.runtime == 'both' else [args.runtime]):
-                    print(json.dumps(run(browser, origin, runtime)), flush=True)
+                    try: print(json.dumps(run(browser, origin, runtime)), flush=True)
+                    except BaseException as error:  # the traceback alone does not say which runtime failed
+                        print(json.dumps({'runtime': runtime, 'status': 'failed', 'error': repr(error)}), flush=True); raise
             finally:
                 browser.close()
     finally:

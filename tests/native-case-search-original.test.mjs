@@ -58,8 +58,10 @@ function caseHarness({world,heap}){
   world.drawNativeCaseFilmstrip435540=(film,frame,_d,placed,limit)=>{paints.push({film,frame,rect:[placed.field0,placed.field4,placed.field8,placed.fieldc],cell:limit.field0===s.field3de8&&limit.field4===s.field3dec});};
   world.drawNativeCaseText440040=()=>0;world.measureNativeCaseText4405d0=(_d,out)=>{out.field0=0;out.field4=0;out.field8=10;out.fieldc=10;return out;};
   world.invokeNativeCaseDrawingVirtual=(a,t,slot,...args)=>slot===0x70?undefined:createNativeCaseGeometry(world).invoke(a,t,slot,...args); //the Door draws itself
+  // The Case composes its blank row backgrounds on the destination itself (paintRow), so the stand-in destination is a 24-bit surface.
+  const surface={getNativeTextureOrigin:(_s,o)=>Object.assign(o,{field0:0,field4:0}),getNativeTextureRectangle:(_s,o)=>Object.assign(o,{field0:0,field4:0,field8:1024,fieldc:768}),getNativeTextureStride:()=>1024*3,getNativeTextureBitDepth:()=>24,lockNativeTexturePixels:()=>surfacePixels,unlockNativeTexturePixels(){},castNativeTextureSpriteSurface:x=>x},surfacePixels=new Uint8Array(1024*768*3),priorSurface=Object.fromEntries(Object.keys(surface).map(k=>[k,world[k]]));Object.assign(world,surface);
   try{const all={field0:-100000,field4:-100000,field8:100000,fieldc:100000};createNativeCaseDrawing(world).draw(actor,all,all,{},0);}
-  finally{for(const [k,n]of[['paint','drawNativeCaseFilmstrip435540'],['text','drawNativeCaseText440040'],['measure','measureNativeCaseText4405d0'],['virtual','invokeNativeCaseDrawingVirtual']]){if(saved[k]===undefined)delete world[n];else world[n]=saved[k];}}
+  finally{for(const [k,v]of Object.entries(priorSurface)){if(v===undefined)delete world[k];else world[k]=v;}for(const [k,n]of[['paint','drawNativeCaseFilmstrip435540'],['text','drawNativeCaseText440040'],['measure','measureNativeCaseText4405d0'],['virtual','invokeNativeCaseDrawingVirtual']]){if(saved[k]===undefined)delete world[n];else world[n]=saved[k];}}
   return paints;
  }
  // A press on cell i (input 4e17a0's inventory part): the row DownloadInfo::Load is asked for.

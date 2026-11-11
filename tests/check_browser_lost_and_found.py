@@ -16,11 +16,11 @@ recorded date back one day through the engine: the one direct write in this chec
   the small board's refresh drops the cat.
 - File > Save Petz, then a reload: the saved cat keeps the new neglect and history, it
   comes out of the Case without the Runaway Petz dialog, and the board stays empty.
-The question is answered from the keyboard (Enter on the focused button). If the button-up
-of the press on the picture has not reached the game when the question appears, the game
-window keeps its mouse capture (the port's modal message box delivers only WM_TIMER and sends
-no WM_CANCELMODE), so a mouse click on Yes or No would also reach the game at that button's
-position once the box closes (closing the large board, or asking again over a picture).
+The question is asked with the press on the picture still held when it appears, and answered
+with a mouse click on No, then on Yes: the message box ends the game window's mouse capture
+when it opens (WM_CANCELMODE), so neither click reaches the game under the box (the large
+board stays open, no second question appears, no button is left held). It is also asked
+with a quick click and answered from the keyboard (Enter on the focused button).
 Screenshots go to local/lost-and-found/. --runtime main|worker (default: both)."""
 import argparse, json, threading
 from pathlib import Path
@@ -54,6 +54,7 @@ BOARD = """async R=>{const {createNativeFilmstripFrames}=await import('/native-f
  return{names,open:!!small.flag3c70,small:Array.from({length:count},(_,i)=>frame(small.field3c24,i)),board:frame(large.field3c24,0,large.field3c6c,large.field3c70),pets:Array.from({length:count},(_,i)=>frame(large.field3c24,i+2,large.field3c6c,large.field3c70))};}"""
 WHERE = "R=>{const w=R.owners.world,h=R.owners.heap,scene=[];for(let i=0;i<(w.global66a860|0);i++){const p=h.readPointer(w.global66a85c,i*4);if(p)scene.push(p.execution.field3694&65535);}return scene;}"
 QUESTION = 'dialog[role=alertdialog][open]'
+HELD = "R=>{const a=R.owners.application;return{captured:R.owners.clientInput.diagnostics().captured,buttons:[a.flag2c&255,a.flag2d&255]};}"
 
 
 def serve():
@@ -114,25 +115,34 @@ def run(browser, origin, runtime):
 
         question = page.locator(QUESTION)
 
-        def ask():
-            pet = native(page, BOARD)['pets'][0]; page.mouse.click(pet['x'], pet['y'])
+        def ask(held=False):
+            pet = native(page, BOARD)['pets'][0]
+            if held: page.mouse.move(pet['x'], pet['y']); page.mouse.down()
+            else: page.mouse.click(pet['x'], pet['y'])
             try:
                 poll(f"()=>document.querySelector('{QUESTION}')!==null", timeout=60)
             except (RuntimeError, AssertionError):
                 page.wait_for_timeout(1000); shot('failure'); print(json.dumps(native(page, BOARD))); raise
+            if held: page.mouse.up()
             return question.inner_text()
 
-        def answer(name):  # from the keyboard: see the module notes
-            question.get_by_role('button', name=name).focus(); page.keyboard.press('Enter'); question.wait_for(state='detached'); wait(5)
+        def answer(name, mouse=False):
+            if mouse: question.get_by_role('button', name=name).click()
+            else: question.get_by_role('button', name=name).focus(); page.keyboard.press('Enter')
+            question.wait_for(state='detached'); wait(10)
+            # Nothing of the answer reached the game: no new question, no capture, no held button.
+            assert question.count() == 0 and native(page, HELD) == {'captured': False, 'buttons': [0, 0]}, (name, native(page, HELD))
 
-        text = ask()
+        text = ask(held=True)
         result['question'] = text
         assert 'Do you want to re-adopt me? This will be your last chance!' in text and 'Warning!' in text, text
         shot('question')
-        answer('No')
+        answer('No', mouse=True)
         assert native(page, BOARD)['open'], 'the large board stays open after No'
         assert native(page, PET, 'Biscuit') == recorded | {'stamp': result['yesterday']}, 'No changes nothing'
-        ask(); answer('Yes')
+        ask(); answer('No')
+        assert native(page, BOARD)['open'] and native(page, PET, 'Biscuit') == recorded | {'stamp': result['yesterday']}, 'No from the keyboard changes nothing'
+        ask(held=True); answer('Yes', mouse=True)
         back = native(page, PET, 'Biscuit')
         assert back['neglect'] == biscuit['limit'] // 2 and back['history'] == 1 and back['stamp'] == [0] * 16 and back['limit'] == biscuit['limit'], back
         result['readopted'] = back

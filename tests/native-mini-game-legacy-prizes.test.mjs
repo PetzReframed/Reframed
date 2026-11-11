@@ -21,7 +21,8 @@ const list=(heap,raw)=>{const out=[];for(let i=0;;i++){const name=text(heap,heap
 const TABLES={1:'0x657d30',0:'0x657e08',2:'0x657ee4'};// Shell +278: 1 Dogz, 0 Catz, otherwise Petz (both)
 const original=key=>NATIVE_MINI_GAME_PRIZE_DATA[key].slice(0,-1).map(r=>r[1]);
 
-test('legacy prize names are the imported legacy toys except the Easter Basket child, each a real toy module',()=>{
+// The import record is kept outside the repository (assets/imports is ignored); without it this comparison skips, as native-legacy-filmstrip.test.mjs does.
+test('legacy prize names are the imported legacy toys except the Easter Basket child, each a real toy module',{skip:existsSync('assets/imports/legacy-petz/inventory.json')?false:'the legacy import record assets/imports/legacy-petz/inventory.json is not present'},()=>{
  const imported=JSON.parse(readFileSync('assets/imports/legacy-petz/inventory.json','utf8')).files.map(r=>r.destination).filter(d=>d.endsWith('.toy')).map(d=>d.split('/').pop().slice(0,-4)).sort();
  assert.equal(imported.length,12);
  assert.deepEqual(NATIVE_MINI_GAME_LEGACY_PRIZE_NAMES,imported.filter(n=>n!=='Easter Egg'));
@@ -52,7 +53,7 @@ test('all three borrowed tables keep the original rows, then the legacy rows, th
 function prizeFixture(names){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),picked=[];let random=0;
  const world={...heap.hostServices,nextRandom:()=>random,getNativeMiniGamePrizeStackBytes:(_a,n)=>new Uint8Array(n),getNativeMiniGameSmokeStackBytes:(_a,n)=>new Uint8Array(n),
-  invokeNativeMiniGamePrizeVirtual:(_a,_t,slot,...args)=>{if(slot===0x20)picked.push(text(heap,args[0]));}};
+  invokeNativeMiniGamePrizeVirtual:(_a,_t,slot,...args)=>{if(slot===0x20)picked.push(String.fromCharCode(...args[0].subarray(0,args[0].indexOf(0))));}}; //the delivered name: a borrowed table string, or GivePrize's own corrected one
  const actor=nativeMiniGameView(world.allocateNativePetConstruction(0x428c)),s=actor.execution,vector=world.allocateNativePetConstruction(names.length*4);s.field0=NATIVE_MINI_GAME_TABLES.root;
  names.forEach((n,i)=>heap.writePointer(vector,i*4,heap.registerStaticStorage(Uint8Array.from(n+'\0',c=>c.charCodeAt(0)))));
  s.field426c=vector;s.field4270=names.length;s.field3c64={field0:{}};s.field4278=createNativeMiniGameSmoke(world).construct(world.allocateNativePetConstruction(0x3c74));
@@ -65,7 +66,8 @@ test('every raw CRT rand value picks (rand>>2)%n: each original and legacy row k
   for(let r=0;r<=32767;r++){const name=f.give(r);counts.set(name,(counts.get(name)??0)+1);}
   assert.equal(f.picked.length,32768);
   // 8192 quotients over n rows: the first 8192%n rows get one more quotient (four rand values each).
-  names.forEach((name,i)=>assert.equal(counts.get(name),4*(Math.floor(8192/n)+(i<8192%n?1:0)),name));
+  // Bug fix (bug-fixes.md): the Dogz and Petz tables' "Yellow Flying Disc" row is delivered as the installed Yellow Flying Disk; the row keeps its draw.
+  names.forEach((name,i)=>assert.equal(counts.get(name==='Yellow Flying Disc'?'Yellow Flying Disk':name),4*(Math.floor(8192/n)+(i<8192%n?1:0)),name));
   for(const name of NATIVE_MINI_GAME_LEGACY_PRIZE_NAMES)assert.ok(counts.get(name)>=4*Math.floor(8192/n),name);
  }
 });

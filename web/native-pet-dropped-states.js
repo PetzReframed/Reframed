@@ -6,6 +6,7 @@ import {createNativeGoalManagerQueries} from './native-goal-manager-queries.js';
 import {createNativePettingCleanup} from './native-petting-cleanup.js';
 import {createNativePetBasketHelpers} from './native-pet-basket-helpers.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
+import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 
 // The two states StateDropped (State 10) hands a released pet to:
 // State 49 StateDroppedOntoLedge (descriptor 5bf324, execute 5240f0..52445f)
@@ -22,6 +23,7 @@ export function createNativePetDroppedStates(world){
  function invoke(a,t,slot,...args){
   if(world.invokeNativeDroppedStatesVirtual!==undefined)return call('invokeNativeDroppedStatesVirtual',a,t,slot,...args);
   if(known(t)&&slot===0xc4)return createNativeFramePointVirtuals(world).invoke(a,t,slot,...args); //SetHeadTarget, a POINT as {x, y}
+  if(known(t)&&slot===0x38)return createNativeAlpoDrawPoint(a,world).setDrawPoint(...args); //AlpoSprite::SetDrawPoint 4a80a0: State 17 raises a type 2 or 3 pet 20 above the basket
   if(known(t)&&[0x4ac,0x4b0,0x4bc].includes(slot))return basketHelpers.invoke(a,t,slot,...args);
   if(!known(t)&&[0x248,0x24c,0x220].includes(slot))return basketHelpers.invoke(a,t,slot,...args);
   return dropped.invoke(a,t,slot,...args);

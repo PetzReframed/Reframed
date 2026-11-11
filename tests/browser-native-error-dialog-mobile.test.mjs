@@ -28,3 +28,11 @@ test('responsive native message styles install once without changing response ID
  assert.equal(f.doc.adoptedStyleSheets.length,2);const css=f.doc.adoptedStyleSheets[1].text;
  assert.match(css,/@media\(max-width:1055px\)/);assert.match(css,/dialog\[data-native-error-dialog\]/);assert.match(css,/max-height:calc\(100dvh - 24px\)/);assert.match(css,/overflow-wrap:anywhere/);
 });
+test('every message box ends the capture mode once, before it is shown, and a failing cancellation shows no box',async()=>{
+ // Windows sends WM_CANCELMODE to the active window when a message box is displayed; the Application passes the sender as cancelMode.
+ const f=dom(),order=[],api=createBrowserNativeErrorDialog({world:{},container:f.container,cancelMode:()=>order.push(f.container.children.find(e=>e.tag==='dialog').open===true?'shown':'before')});
+ for(const flags of [0,1,4,5,0x24]){const answer=api.messageBox({kind:'message-box',flags,title:bytes('Title'),message:bytes('Message')}),dialog=f.container.children.find(e=>e.tag==='dialog');assert.equal(dialog.open,true);dialog.querySelectorAll('button').find(e=>e.className.startsWith('nd-push')).fire('click');await answer;}
+ assert.deepEqual(order,['before','before','before','before','before']);
+ const failing=createBrowserNativeErrorDialog({world:{},container:f.container,cancelMode:()=>{throw Error('window procedure failed');}});
+ await assert.rejects(failing.messageBox({kind:'message-box',flags:0,title:bytes('Title'),message:bytes('Message')}),/window procedure failed/);assert.equal(f.container.children.some(e=>e.tag==='dialog'),false);assert.equal(failing.diagnostics().active,false);
+});

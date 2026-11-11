@@ -1,5 +1,13 @@
-"""Actual pointer/menu admission shared by public persistence and close regressions."""
+"""Actual pointer/menu admission shared by public persistence and close regressions.
+
+A pet the game itself brought to the Case Door (the start-up admission) holds a slot and is
+disabled in Pick A Pet, but it is only waiting behind the closed Door (states 14 and 15): it
+may give up and go back into the Case, and travel puts it back. The helper therefore waits for
+that pet to come out into the scene, and admits it through the menu if it went back instead."""
+import time
 from tests.native_application_context import native,wait_native
+WAITING="""(R,C,G,petId)=>{const {world,manager}=R.owners,a=manager.actors.slice(0,manager.actorCount).find(a=>{try{return a&&a.execution.field0&&(a.execution.field3694&65535)===petId&&!(a.execution.field39a8&0x200);}catch{return false;}});
+ if(!a)return{present:false,out:false};const s=a.execution;return{present:true,out:s.field3b58?.fieldc===world.global66a820&&![13,14,15,16].includes(s.field3d04),state:s.field3d04};}"""
 def admit_native_case_pet(page,poll,pet_id=3004):
  assert isinstance(pet_id,int) and not isinstance(pet_id,bool) and 3000<=pet_id<=3999,pet_id
  slot=native(page,"""R=>{const {world,heap,windows}=R.owners,actor=world.global66ab54,s=actor.execution,shell=world.getShlGlobals(),index=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(index===undefined)throw Error('No empty native Case slot');const b=heap.bytes(actor,0x3c74+index*16,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();return{index,x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight,tick:shell.field368};}""")
@@ -14,6 +22,13 @@ def admit_native_case_pet(page,poll,pet_id=3004):
   assert len(existing['pets'])==1 and existing['pets'][0]['id']==pet_id and not existing['pets'][0]['flags']&0x200 and existing['pets'][0]['info'] and pet_id in existing['slots'],existing
   admission_path='native timer coordinator'
   page.keyboard.press('Escape')
+  until=time.monotonic()+240
+  while True:
+   waiting=native(page,WAITING,pet_id)
+   if waiting['out']:break
+   if not waiting['present']:return admit_native_case_pet(page,poll,pet_id) # it gave up and went back into the Case
+   assert time.monotonic()<until,{'petStillAtTheDoor':waiting}
+   page.wait_for_timeout(200)
  else:
   admission_path='native Case menu command'
   command.click()

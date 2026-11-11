@@ -11,7 +11,10 @@ once, through the original WM_CHAR filter:
 - typing over a selection replaces it; Backspace deletes one character each;
 - phone-keyboard style input: keydown "Unidentified" (keyCode 229) and the text only through
   beforeinput insertText (the page inserts when not cancelled, as the browser would) and input;
-- IME composition committed with Input.insertText (no doubling; composed text is not filtered).
+- IME composition committed with Input.insertText: no doubling, and the finished composition
+  goes through the same filter ("Ta/b:c&d" composed gives "Tabcd"; "x/y" composed inside
+  "Clover" gives "Cloxyver" with the caret after the y; a second composition right after a
+  filtered one is not disturbed).
 Then the pet is named "Clover" by key presses under the same load, with owner "Owner Alpha",
 and adopted: the roster holds exactly "Clover".
 --runtime main|worker (default: both)."""
@@ -95,6 +98,9 @@ def run(browser, origin, runtime):
         case('backspace', lambda: page.keyboard.type('Clover'), lambda: (page.keyboard.press('Backspace'), page.keyboard.press('Backspace')), 'Clov', 4)
         case('phone keyboard', None, lambda: field.evaluate(PHONE, 'Clover'), 'Clover', 6)
         case('composition', None, lambda: compose(page, field, 'Clover'), 'Clover', 6)
+        case('filtered composition', None, lambda: compose(page, field, 'Ta/b:c&d'), 'Tabcd', 5)
+        case('filtered composition inside text', lambda: (page.keyboard.type('Clover'), field.evaluate('e=>e.setSelectionRange(3,3)')), lambda: compose(page, field, 'x/y'), 'Cloxyver', 5)
+        case('composition after a filtered one', None, lambda: (compose(page, field, 'a?b'), compose(page, field, 'Clover')), 'abClover', 8)
 
         field.click(); page.keyboard.press('Control+A'); page.keyboard.press('Delete'); busy(); page.keyboard.type('Clover')
         owner = page.locator('[role=dialog][data-native-dialog-id="163"] [data-native-control-id="1103"]')

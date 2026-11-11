@@ -18,7 +18,9 @@ const kindOf=a=>nativeFamilyRoomToyKind(a?.execution?.field0);
 // The pet goes to the Back Yard with the Go To request; ordinary updates do the rest.
 async function toBackYard(owners){
  const {world,heap,step}=owners;
- const scene=await installOriginalScene(owners,'backYard',{toys:['Watering Can','Flowers','Stick']});
+ // No Host Characters in Scene (Shell +3f0), as the Snow Scene and South Seas tests set it: the Back Yard's
+ // MakeHostCharacter (10003970) otherwise asks for breed classes this world has not installed.
+ owners.shell.flag3f0=1;const scene=await installOriginalScene(owners,'backYard',{toys:['Watering Can','Flowers','Stick']});
  scene.travel();for(let n=0;n<10&&world.global66a810.field4.fieldc!==scene.room;n++)step(`go${n}`,{x:100,y:100},false);
  assert.equal(world.global66a810.field4.fieldc,scene.room,'Go To enters the Back Yard');assert.equal(owners.actor.execution.field3b64,scene.room,'the pet comes along');
  const m=world.global66a810,contents=()=>heap.pointerWords(m.field4c).slice(0,m.field50).filter(a=>a&&a.execution.field3b64===scene.room);
