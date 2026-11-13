@@ -9,7 +9,7 @@ for every ToyzA row and pins DOOR_EDGES in web/native-kitchen-cabinet.js.
 """
 import os, re, struct, unittest
 from pathlib import Path
-import capstone, pefile
+import pefile
 
 GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
 SOURCE = Path(__file__).parents[1] / 'web' / 'native-kitchen-cabinet.js'
@@ -109,6 +109,7 @@ class KitchenCabinetDoorEdges(unittest.TestCase):
         self.assertEqual(reach, {'A': 0, 'B': 5, 'C': 30, 'D': 125, 'E': 51})
 
     def test_draw_paints_the_cabinet_then_unclipped_toy_away_frames(self):
+        import capstone  # only this test disassembles; check helpers import this module without it
         md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
         code = self.exe.get_data(0x4e05b0 - 0x400000, 318)
         calls = [f'{i.mnemonic} {i.op_str}' for i in md.disasm(code, 0x4e05b0) if i.mnemonic == 'call']
