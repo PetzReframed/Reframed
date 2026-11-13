@@ -41,7 +41,10 @@ export function createNativeBallzDrawing(world){
  //XSprite::DrawStacked 48d230 is +70 of every AlpoSprite class in Petz 5.exe and the Resource modules
  //(a held toy, garment, caught Mouse or carried pet): +74(this+140, this+140, port, flags) through the
  //sprite +74 dispatch the world frame draws with (tests/test_native_held_sprite_drawing.py).
- const invoke=(actor,p,slot,...args)=>{const table=ptr(p,0);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0&&table?.address===0x5aa34c)return createNativeSurfaceDestruction(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&isNativeFrameActorTable(table)){const heap=nativeRuntimeMemoryFor(p),owner=heap.owner(p),rect=createNativeHeapRecordViews(heap,owner).record(heap.bytes(p).byteOffset-heap.bytes(owner).byteOffset+0x140,16);return (frameActors??=createNativeWorldFrameActorDrawing(world)).virtual(p,table,0x74,rect,rect,...args);}if(world.invokeNativeBallzDrawingVirtual===undefined)fail('invokeNativeBallzDrawingVirtual for '+(table?.module?.container??'EXE')+' table '+Number(table?.rva??table?.address??0).toString(16)+' slot '+Number(slot).toString(16)+' owner '+nativeRuntimeMemoryFor(p).token(p));return call('invokeNativeBallzDrawingVirtual',actor,p,table,slot,...args);};
+ const invokeOwn=(actor,p,slot,...args)=>{const table=ptr(p,0);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0&&table?.address===0x5aa34c)return createNativeSurfaceDestruction(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&isNativeFrameActorTable(table)){const heap=nativeRuntimeMemoryFor(p),owner=heap.owner(p),rect=createNativeHeapRecordViews(heap,owner).record(heap.bytes(p).byteOffset-heap.bytes(owner).byteOffset+0x140,16);return (frameActors??=createNativeWorldFrameActorDrawing(world)).virtual(p,table,0x74,rect,rect,...args);}if(world.invokeNativeBallzDrawingVirtual===undefined)fail('invokeNativeBallzDrawingVirtual for '+(table?.module?.container??'EXE')+' table '+Number(table?.rva??table?.address??0).toString(16)+' slot '+Number(slot).toString(16)+' owner '+nativeRuntimeMemoryFor(p).token(p));return call('invokeNativeBallzDrawingVirtual',actor,p,table,slot,...args);};
+ //Breed palettes (native-pet-palettes.js): what the pet carries or wears as a sprite (DrawStacked, slot 70) is drawn with
+ //the game's palette; a carried pet's own draw takes its own.
+ const invoke=(actor,p,slot,...args)=>slot===0x70&&world.nativePetPalettes!==undefined?world.nativePetPalettes.around(null,()=>invokeOwn(actor,p,slot,...args)):invokeOwn(actor,p,slot,...args);
  function allocate(n){const p=call('allocateNativePetConstruction',n);if(!nil(p)){bytes(p).fill(0);return p;}const s=call('getRawMemoryErrorState');s.parameter=String(n);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native Ballz drawing allocation failure'),{nativeCode:s.code});}
  const geometry=createNativeHeapFrameGeometry(world).hostServices;
  const scoped=new Proxy(world,{get(t,k){return geometry[k]??Reflect.get(t,k,t);}});
@@ -55,7 +58,13 @@ export function createNativeBallzDrawing(world){
    rect.fieldc=i(state,0xfc);rect.field8=bounds.field8;rect.field4=i(state,0xf4);rect.field0=i(state,0xf8);blit();memory.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(raw);throw error;}
  }
+ //Breed palettes (port addition; native-pet-palettes.js): a pet of a player's breed that names a palette is drawn
+ //with that palette's colours. world.nativePetPalettes exists only while such a breed is in the game.
  function draw(actor,ballz,destination,bounds,state){
+  const palettes=world.nativePetPalettes;
+  return palettes===undefined?drawBallz(actor,ballz,destination,bounds,state):palettes.around(actor,()=>drawBallz(actor,ballz,destination,bounds,state));
+ }
+ function drawBallz(actor,ballz,destination,bounds,state){
   const memory=nativeRuntimeMemoryFor(ballz);if(!memory)fail('actual Ballz receiver');
   const raw=call('getNativeBallzDrawingStackBytes',0x294);
   if(!(raw instanceof Uint8Array)||raw.length!==0x294)fail('explicit 0x294 stack bytes');

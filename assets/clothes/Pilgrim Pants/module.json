@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Pilgrim Pants.clo",
+  "origin": "installation",
+  "size": 116620,
+  "sha256": "d21468943ef8a8e8dee78819da92c1f49de4aebee470cdb853fa86b316a956b0",
+  "manifest": {
+    "source": "Resource/Clothes/Pilgrim Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 56296
+    },
+    "sha256": {
+      "pe/headers.bin": "bd8b500f61b557008543564d1444154a1a795067b2bd20fdc31440f114b7c68f",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "3ac868fead44834d1dc462ed266490f2fe926fa969c93bedbdff7f2c2455762e",
+      "pe/.data.bin": "87eda8ed5cddd66cfc3264013b71088b76c7861cb4952e2bff3bca55a8b8823a",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "e71ca54f10579ae1511eb592006c57e636d2f8e1ebece0f9817f9e7526b1b097"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSPILGRIM", "language": 1033, "codepage": 0, "rva": 17248, "size": 1353, "sha256": "96a9c8a062294151ff61e0b701d672192229f473e00d1341d39d7cc1d212173a", "kind": "lnz", "file": "lnz/CLOT_PANTSPILGRIM.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSPILGRIM", "language": 1033, "codepage": 0, "rva": 18608, "size": 48108, "sha256": "9e4908e14af46f3ef7ba3cdaab3cdb3ef82c7eee1a95629fe98990228f9ec67d", "kind": "sprites", "file": "sprites/CLOT_PANTSPILGRIM.spr", "note": {"label": "Pilgrim Pants", "preview": "sprites/CLOT_PANTSPILGRIM.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSPILGRIM_AWAY", "language": 1033, "codepage": 0, "rva": 66720, "size": 5682, "sha256": "5638ed4bb6537e1e5c964dc2d1270591fda104f056a96da328ed1f018ce5177b", "kind": "sprites", "file": "sprites/CLOT_PANTSPILGRIM_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSPILGRIM_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSPILGRIM", "language": 1033, "codepage": 0, "rva": 17200, "size": 42, "sha256": "19a3546a903e4831e70c52861d752bb5797718ad9aca69f5f1cd73228188982b", "kind": "text", "file": "text/BEVENT_CLOT_PANTSPILGRIM.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSPILGRIM", "language": 1033, "codepage": 0, "rva": 72408, "size": 71, "sha256": "ef286fc0304513a10da625ef7716c42b1ed727f5c722cdaeb1936cc7b47f961f", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSPILGRIM.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 72480, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 72560, "size": 118, "sha256": "b479d604f5afeb049f50cef4f574b0f1d55852c0474d9bb2c3552bb0de2ce60f", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17120, "size": 76, "sha256": "842e4e246807bd8880ddb6c89a4999a5c97a215ed36b9c90cc45b80413877dd2", "kind": "load info", "file": "load info.json"}
+  ]
+}

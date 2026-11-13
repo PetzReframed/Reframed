@@ -1,0 +1,4 @@
+Sounds root path=Art\Sprites\Toyz\Shel_W1\Sounds
+conchshell1.wav
+conchshell2.wav
+conchshell3.wav

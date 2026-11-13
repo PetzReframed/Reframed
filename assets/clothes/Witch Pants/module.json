@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Witch Pants.clo",
+  "origin": "installation",
+  "size": 116570,
+  "sha256": "a344a4b146c09986ccfb23afc587dededfde0c58e628a3ae2389c13275f8d0b5",
+  "manifest": {
+    "source": "Resource/Clothes/Witch Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 56264
+    },
+    "sha256": {
+      "pe/headers.bin": "f8f706f67081d737a7b06371ac892dd1dea2828816a91cf3147ba1e2bbcc3926",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "18e74b7b348e70d7ccd9f6e03cdac1a04c2ae03869db90770af568efb0ff5f2c",
+      "pe/.data.bin": "1800afd67726a3204b98f4955b12f8b00d752bc8c99f07717a8063fb7364520f",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "eb691bd5a742be1ddeb527d427253133e926a13a94f26dfdce65e07e9d13eef5"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSWITCH", "language": 1033, "codepage": 0, "rva": 17232, "size": 1347, "sha256": "f090648d03bee4e6b60668441848b004c14d47748dbc2059685e7edabc9120b6", "kind": "lnz", "file": "lnz/CLOT_PANTSWITCH.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSWITCH", "language": 1033, "codepage": 0, "rva": 18584, "size": 48108, "sha256": "105acde0f65e395f68b25a0946b74860474ff3897779d97251c15f84b890339a", "kind": "sprites", "file": "sprites/CLOT_PANTSWITCH.spr", "note": {"label": "Witch Pants", "preview": "sprites/CLOT_PANTSWITCH.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSWITCH_AWAY", "language": 1033, "codepage": 0, "rva": 66696, "size": 5682, "sha256": "cb0568384269a1ea3d55ab0e982d7e8e58cf428597f81ddd674bda643717dc83", "kind": "sprites", "file": "sprites/CLOT_PANTSWITCH_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSWITCH_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSWITCH", "language": 1033, "codepage": 0, "rva": 17184, "size": 42, "sha256": "888ec6b1b5876ed2bce026c25fa6e1db8659652f1523258943099cb50e646f26", "kind": "text", "file": "text/BEVENT_CLOT_PANTSWITCH.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSWITCH", "language": 1033, "codepage": 0, "rva": 72384, "size": 69, "sha256": "2c1e5aeec94bab609869128a0c8c31faed2a0eee4b3c3cf3d89589caa1ffbbb3", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSWITCH.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 72456, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 72536, "size": 106, "sha256": "c74badd87a12c60f43fdd0d88a27ff302460686bf1b95f66cd3672c7f5a856a8", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17104, "size": 76, "sha256": "5e36be77c9fb381d92988fe4c45067376fa7c23bc26dfa09982c2afb270b47b2", "kind": "load info", "file": "load info.json"}
+  ]
+}

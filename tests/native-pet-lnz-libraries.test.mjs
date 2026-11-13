@@ -173,3 +173,8 @@ test('descriptor preparation reads real shared eight-byte rows including interio
 });
 import {nativeAdoptionAreaTables} from '../web/native-download-area-construction.js';
 test('canonical Adoption Center contributes its DownloadArea library through ENV slot a8',()=>{const f=fixture(),areaLibrary=createNativeResourceLibrary(f.world).constructSmall({},'adoption',null),table=nativeAdoptionAreaTables({container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'}).root;delete f.world.getPetLnzFallbackLibrary;f.world.getScriptCallbackGlobals=()=>({flag2b:0});f.world.global66a820={field0:table,fieldaec:areaLibrary};const result=f.api.prepare(f.descriptors,f.source);assert.equal(result.field8,2);assert.equal(result.field4[1].field10,'adoption');assert.notEqual(result.field4[1],areaLibrary);});
+// A pet built while the player is in a custom playscene: the Editor Area's +a8 is the import thunk 1001a840 to
+// DownloadArea::GetAreaLibraryList 4afe80 (+aec).
+test('a custom playscene contributes its DownloadArea library through the Editor Area slot a8',async()=>{const {nativeEditorAreaTables}=await import('../web/native-editor-area-construction.js');
+ const f=fixture(),areaLibrary=createNativeResourceLibrary(f.world).constructSmall({},'playscene',null),table=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}).root;delete f.world.getPetLnzFallbackLibrary;f.world.getScriptCallbackGlobals=()=>({flag2b:0});f.world.global66a820={field0:table,fieldaec:areaLibrary};
+ const result=f.api.prepare(f.descriptors,f.source);assert.equal(result.field8,2);assert.equal(result.field4[1].field10,'playscene');});

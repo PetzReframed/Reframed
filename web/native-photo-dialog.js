@@ -45,6 +45,10 @@ import {createNativePostcardDialog,NATIVE_POSTCARD_DIALOG} from './native-postca
 export const NATIVE_PHOTO_DIALOG=Object.freeze({address:0x417d50});
 export {NATIVE_POSTCARD_DIALOG};
 const TITLE=0x158c,PREFIX=0x1589;
+// 418900 Take Other Petz (type 1): the scene's pets in roster row order (a row's +0 id against the pet's +3694), then
+// the host characters (AmIHostChar 4cfe90, +930). The original takes the first host and stops, so a second host would
+// read its uninitialized slot; every host follows here, in scene order (Most hosts at once, native-room-host-list.js).
+export function nativePhotoPetOrder(count,rowIds,petId,isHost){const order=[];for(const id of rowIds)for(let i=0;i<count;i++)if(petId(i)===id){order.push(i);break;}for(let i=0;i<count;i++)if(isHost(i))order.push(i);return order;}
 export function createNativePhotoDialog(world){
  const fail=n=>{throw Error(`Native photo dialog requires ${n}.`);},nil=x=>x===null||x===0||x===undefined;
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -278,9 +282,8 @@ export function createNativePhotoDialog(world){
     dlg().field34=-1;
     if(type===1&&pets.field4>1){
      const rows=global('global66aa04');
-     for(let row=0;row<rows;row++){const word=heap().bytes(global('global66aa00'),Math.imul(row,0x430),2),id=word[0]|word[1]<<8; //LoadInfo row +0
-      for(let i=0;i<pets.field4;i++)if((pointerAt(pets.field0,i).execution.field3694&65535)===id){order.push(i);break;}}
-     for(let i=0;i<pets.field4;i++)if(Number(pointerAt(pets.field0,i).execution.flag3e14)&255){order[order.length]=i;break;} //AmIHostChar 4cfe90 (+930); the slot after the adopted ones
+     const ids=Array.from({length:rows},(_,row)=>{const word=heap().bytes(global('global66aa00'),Math.imul(row,0x430),2);return word[0]|word[1]<<8;}); //LoadInfo row +0
+     order.push(...nativePhotoPetOrder(pets.field4,ids,i=>pointerAt(pets.field0,i).execution.field3694&65535,i=>Number(pointerAt(pets.field0,i).execution.flag3e14)&255));
      const slot=i=>{if(order[i]===undefined)fail('an initialized pet order slot (418900 reads its uninitialized stack array)');return order[i];};
      let i=0;for(;i<pets.field4;i++)if(pointerAt(pets.field0,slot(i))===target())break;
      i++;if(i>=pets.field4)i=0;setTarget(pointerAt(pets.field0,slot(i)));

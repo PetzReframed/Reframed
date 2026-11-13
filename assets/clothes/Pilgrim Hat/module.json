@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Pilgrim Hat.clo",
+  "origin": "installation",
+  "size": 86154,
+  "sha256": "a4f2aadba1dccdbd0f6a956ef80a34d0627a2b53634bc798009419a4dba7f5a3",
+  "manifest": {
+    "source": "Resource/Clothes/Pilgrim Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 17120
+    },
+    "sha256": {
+      "pe/headers.bin": "75e722cc0335c80202922f0a26f044b4f3771125200e15f30903fcf9abd18d52",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "b0f66775185dd67f18a09bd0d09e8eb5f72200e7e3c7c218aa09e6b53357bb41",
+      "pe/.data.bin": "2e8b802655733f2280b45478ce7b45477b15a89d44dae55f353e84c326afd057",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "41c1ebd0b36e246e574b221bf8d38f5c4c5df04f67f03418df230c183e97f1c2"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATPILGRIM", "language": 1033, "codepage": 0, "rva": 21280, "size": 10068, "sha256": "0667ae6188cf86456cdbbaf51cd5e327cbfef9b53610f02a614eadaaa3e08cf8", "kind": "lnz", "file": "lnz/CLOT_HATPILGRIM.clz"},
+    {"type": "SPR", "name": "CLOT_HATPILGRIM_AWAY", "language": 1033, "codepage": 0, "rva": 31352, "size": 5977, "sha256": "92b09050973d61b94d84effccf7b8d49451025fc04bf6f2b117b2ea7de705b39", "kind": "sprites", "file": "sprites/CLOT_HATPILGRIM_AWAY.spr", "note": {"preview": "sprites/CLOT_HATPILGRIM_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATPILGRIM", "language": 1033, "codepage": 0, "rva": 21232, "size": 42, "sha256": "3d66a74c5fc1d7c9459198da3b598532425d19c073fc26aabb382176a08078de", "kind": "text", "file": "text/BEVENT_CLOT_HATPILGRIM.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATPILGRIM", "language": 1033, "codepage": 0, "rva": 37336, "size": 69, "sha256": "c3695d96748ca48d242ac1fbca0342278343b7d8ec5c5f3b947f8392faba0f92", "kind": "text", "file": "text/SOUNDS_CLOT_HATPILGRIM.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 37408, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 37488, "size": 106, "sha256": "bf4a519a2f22993edf8607a487008505276d3cbca59cb0dab2717f07a9e3a1e8", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21152, "size": 76, "sha256": "8aeafa751dada134e70fe1aa09b26857e4ba3a4687d670964fe92f12a8b67e66", "kind": "load info", "file": "load info.json"}
+  ]
+}

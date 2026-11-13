@@ -1,0 +1,15 @@
+{
+ "AL_CHEWBONE01": {"file": "sounds/AL_CHEWBONE01.wav", "label": "al_chewbone01", "format": "IMA ADPCM, 22050 Hz, mono, 0.445 s", "lists": {"Toyz/Bone.toy SOUNDS_BONE_X1": [0]}},
+ "AL_CHEWBONE02": {"file": "sounds/AL_CHEWBONE02.wav", "label": "al_chewbone02", "format": "IMA ADPCM, 22050 Hz, mono, 0.286 s", "lists": {"Toyz/Bone.toy SOUNDS_BONE_X1": [1]}},
+ "AL_CHEWBONE03": {"file": "sounds/AL_CHEWBONE03.wav", "label": "al_chewbone03", "format": "IMA ADPCM, 22050 Hz, mono, 0.182 s", "lists": {"Toyz/Bone.toy SOUNDS_BONE_X1": [2]}},
+ "AL_CHEWBONE04": {"file": "sounds/AL_CHEWBONE04.wav", "label": "al_chewbone04", "format": "IMA ADPCM, 22050 Hz, mono, 0.219 s", "lists": {"Toyz/Bone.toy SOUNDS_BONE_X1": [3]}},
+ "AL_CHEWBONE05": {"file": "sounds/AL_CHEWBONE05.wav", "label": "al_chewbone05", "format": "IMA ADPCM, 22050 Hz, mono, 0.212 s", "lists": {"Toyz/Bone.toy SOUNDS_BONE_X1": [4]}},
+ "AL_CHEWBONE06": {"file": "sounds/AL_CHEWBONE06.wav", "label": "al_chewbone06", "format": "IMA ADPCM, 22050 Hz, mono, 0.127 s", "lists": {"Toyz/Bone.toy SOUNDS_BONE_X1": [5]}},
+ "AL_CHEWBONE07": {"file": "sounds/AL_CHEWBONE07.wav", "label": "al_chewbone07", "format": "IMA ADPCM, 22050 Hz, mono, 0.095 s", "lists": {"Toyz/Bone.toy SOUNDS_BONE_X1": [6]}},
+ "AL_CHEWBONE08": {"file": "sounds/AL_CHEWBONE08.wav", "label": "al_chewbone08", "format": "IMA ADPCM, 22050 Hz, mono, 0.548 s", "lists": {"Toyz/Bone.toy SOUNDS_BONE_X1": [7]}},
+ "AL_CHEWBONE09": {"file": "sounds/AL_CHEWBONE09.wav", "label": "al_chewbone09", "format": "IMA ADPCM, 22050 Hz, mono, 0.444 s", "lists": {"Toyz/Bone.toy SOUNDS_BONE_X1": [8]}},
+ "AL_CHEWBONE10": {"file": "sounds/AL_CHEWBONE10.wav", "label": "al_chewbone10", "format": "IMA ADPCM, 22050 Hz, mono, 0.311 s", "lists": {"Toyz/Bone.toy SOUNDS_BONE_X1": [9]}},
+ "AL_CHEWBONE11": {"file": "sounds/AL_CHEWBONE11.wav", "label": "al_chewbone11", "format": "IMA ADPCM, 22050 Hz, mono, 0.224 s", "lists": {"Toyz/Bone.toy SOUNDS_BONE_X1": [10]}},
+ "AL_CHEWBONE12": {"file": "sounds/AL_CHEWBONE12.wav", "label": "al_chewbone12", "format": "IMA ADPCM, 22050 Hz, mono, 0.235 s", "lists": {"Toyz/Bone.toy SOUNDS_BONE_X1": [11]}},
+ "AL_CHEWBONE13": {"file": "sounds/AL_CHEWBONE13.wav", "label": "al_chewbone13", "format": "IMA ADPCM, 22050 Hz, mono, 0.196 s", "lists": {"Toyz/Bone.toy SOUNDS_BONE_X1": [12]}}
+}

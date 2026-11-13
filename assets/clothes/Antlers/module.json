@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Antlers.clo",
+  "origin": "installation",
+  "size": 77958,
+  "sha256": "fa7efdb263915a240405ff63b6fabb6904a80ed3de9832d00ddfc1502988e8d0",
+  "manifest": {
+    "source": "Resource/Clothes/Antlers.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 9000
+    },
+    "sha256": {
+      "pe/headers.bin": "f38849df6154951c366d78dc7e8c9fdf04184467a86e29a31882e2b1d9f8da8d",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "76d50d0b8be7a0aa30872f774235cf4110dde0a55d55ff2dff1bf591458b21d6",
+      "pe/.data.bin": "8cffb5eb9f2ff2496207d81d65d7678d1f1b3de7c414a09d025e995eccc4cea9",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "88a8faac4dc3fdca83a7d7d0f3a3048f45a38700ff17fe0d917ce2bcc62e0d55"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATANTLERS", "language": 1033, "codepage": 0, "rva": 21280, "size": 4202, "sha256": "d6e94a9680a8272fa7068dbee8340f03fbe4149872163a64702dfe04e9051766", "kind": "lnz", "file": "lnz/CLOT_HATANTLERS.clz"},
+    {"type": "SPR", "name": "CLOT_HATANTLERS_AWAY", "language": 1033, "codepage": 0, "rva": 25488, "size": 3738, "sha256": "627d8fa23b3de2199e996172ea9e9310d5290de288a284689110a0703aed3a71", "kind": "sprites", "file": "sprites/CLOT_HATANTLERS_AWAY.spr", "note": {"preview": "sprites/CLOT_HATANTLERS_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATANTLERS", "language": 1033, "codepage": 0, "rva": 21232, "size": 42, "sha256": "f77c80dd9ed6379535e68f318e5bb441556d29a7b213897a9009d55b5326550c", "kind": "text", "file": "text/BEVENT_CLOT_HATANTLERS.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATANTLERS", "language": 1033, "codepage": 0, "rva": 29232, "size": 69, "sha256": "4133d9d020a5b1a054b9330cd7ef7cdad50bb29044507a65c08c8b28583270a9", "kind": "text", "file": "text/SOUNDS_CLOT_HATANTLERS.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 29304, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 29384, "size": 90, "sha256": "ad4e0d41d507e76e205ac6d9f46c71013f7110f79373c0fc6303d7496e40ae4b", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21152, "size": 76, "sha256": "9d5561f6977c98bc527f1fb0b1a735c329ab1fce0fdcba53c949f0a49d5bb535", "kind": "load info", "file": "load info.json"}
+  ]
+}

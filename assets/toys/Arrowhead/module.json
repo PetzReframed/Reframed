@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Arrowhead.toy",
+  "origin": "installation",
+  "size": 82968,
+  "sha256": "af5b6cfe562707dcd2e2b3cf809d58b7be3d6abed2d122d75465ac9be611823c",
+  "manifest": {
+    "source": "Resource/Toyz/Arrowhead.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 24576,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 22240
+    },
+    "sha256": {
+      "pe/headers.bin": "0873ca983ca5f2685eb500c127fff0d5b4730f73d675b7cab2c97a559954e0d3",
+      "pe/.text.bin": "07aaf36860fa953fec689001647ce559da437bc5e12a664c0bbfde000a4f7509",
+      "pe/.rdata.bin": "31564e2f725f5057cc905ba1c8b753606f5a664c74ab9b1464db17b1247ff708",
+      "pe/.data.bin": "ab8d0cae1a0a289ac3749182d7bfe66bf0d3440613e17a8890d6951e4a7ec2b2",
+      "pe/.reloc.bin": "4250dc72b4ba4251a98c976743df093664b912d026e1e4e1a4f5e24746da0bcc",
+      "pe/debug.bin": "b5c5aaa4a563ea1b71ce99aeea881c4aecc7c2e2761783c389b5467f806de8d0"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "ARRW_X1", "language": 1033, "codepage": 0, "rva": 17040, "size": 19144, "sha256": "fdf3b1106759361a69bc04225e5e1fed9d5a4e568575d8e9e73877bee167ca4c", "kind": "sprites", "file": "sprites/ARRW_X1.spr", "note": {"label": "Arrowhead", "preview": "sprites/ARRW_X1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "ARRW_X1_AWAY", "language": 1033, "codepage": 0, "rva": 36184, "size": 2162, "sha256": "9c3571f0e9477b7536ba2d7b54667b123f08591ba33e9b9c10fbbb83097a1a29", "kind": "sprites", "file": "sprites/ARRW_X1_AWAY.spr", "note": {"preview": "sprites/ARRW_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_ARRW_X1", "language": 1033, "codepage": 0, "rva": 38352, "size": 42, "sha256": "d88fba729263400a185af18be1852e08c3709a7ea0749afc3b9b63b6f56446e6", "kind": "text", "file": "text/BEVENT_ARRW_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_ARRW_X1", "language": 1033, "codepage": 0, "rva": 38400, "size": 56, "sha256": "5c8f19ec062a117dd9834d197be6a273fe1228e11f29f2abe2e42c5e653dfdc3", "kind": "text", "file": "text/SOUNDS_ARRW_X1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 38456, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 38536, "size": 82, "sha256": "055be63f81ebc8935cdb76c2a42351b9ca2d76a296e14a621b74c1bd7612eaf8", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 16960, "size": 76, "sha256": "c77d9ba1218cfccfa2e8e65dd1a62251fd4ac407eebcb6a802cdd8054898f0a6", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,34 @@
+[Add Clothing] ; Badge
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+NoseThing
+; textures                           isremapable    width height (optional)
+\art\textures\hair10.bmp             1
+end ; textures
+; petscale  ballscale  baseBallSize  numPetBalls numPetLines
+  90        103        85            -1          -1
+;bBall    offset    color   outCol  fuzz  colGroup  outType  size  texture
+#2.A ; Dog
+-50    35, 75,-65   160     165      0     0          1       35    -1
+#1 ; Cat
+-6    30, 20, -110   160     165     0     0          1       40    -1
+##
+0      0,-35, 0     160      160     0     0         -1       15    -1
+0     35,-10, 5     160     160     0     0          0       15    -1
+0     25, 35, 5    160     160     0     0         -1       15    -1
+0    -25, 35, -5     160     160     0     0          0       15    -1
+0    -35,-10, -5     160     160     0     0         -1       15    -1
+end ; add balls
+;start end  fuzz  col  lfCol  rtCol sThck eThick fulloutline
+0      1    0     162   165    19    100    97    1
+0      2    0     162   165    25    100    97    1
+0      3    0     162   165    19    100    97    1
+0      4    0     162   165    25    100    97    1
+0      5    0     162   165    24    100    97    1
+end ; linez
+; our_ballindex  ballindex_to_use_color_of
+;#2.A ; Dog
+;3               48
+;#1 ; Cat
+;3               2
+;##
+;end ; color override

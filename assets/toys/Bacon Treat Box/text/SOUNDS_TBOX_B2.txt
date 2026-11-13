@@ -1,0 +1,7 @@
+Sounds root path=Art\Sprites\Toyz\TBox_B2\Sounds
+baconsound_01.wav
+baconsound_02.wav
+baconsound_03.wav
+baconsound_04.wav
+baconsound_05.wav
+baconsound_06.wav

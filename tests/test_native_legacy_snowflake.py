@@ -8,7 +8,7 @@ BODIES=[(5712, 654, '8c604577dda04dae05829c631988c176b8baed819876087aa634dc61182
 class LegacySnowflakeSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.pe=pefile.PE(str(ROOT/'assets/source/Resource/Toyz/Snow Globe.toy'),fast_load=True);cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.pe=pefile.PE(str(ROOT/'build/assets/source/Resource/Toyz/Snow Globe.toy'),fast_load=True);cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def test_complete_original_particle_bodies(self):
   for r,n,h in BODIES:
    with self.subTest(rva=hex(r)):

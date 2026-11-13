@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Tie Dye Hat.clo",
+  "origin": "installation",
+  "size": 77954,
+  "sha256": "d29f27a86ff18f6da72bbc5f2812a648b6b9ddb64998a058bf250b611e46877f",
+  "manifest": {
+    "source": "Resource/Clothes/Tie Dye Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 11208
+    },
+    "sha256": {
+      "pe/headers.bin": "7ebc35ca45bf4bb1dbfd0d99f1c0b49f8b2275dc260d8af2438145aa6624105c",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "19acc41387b832bfdbf486667ed19c164fb21ae5ba75a1abc24edfb5d5ec4a1b",
+      "pe/.data.bin": "ff3540e06c3eae9e4d207c02152f5234d027b7bcccd30563a42974cd100b84de",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "3e667f033a9e60d3861436ef3d87120c5f34a8938fc458737cfd5e8249164df1"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "TIEDYE4", "language": 1033, "codepage": 0, "rva": 29400, "size": 2100, "sha256": "02e8102129f4d306ea16afa4ead9df074f7903b4538b28dc06b8b50fd453280c", "kind": "bitmaps", "file": "bitmaps/TIEDYE4.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATTIEDYE", "language": 1033, "codepage": 0, "rva": 21360, "size": 4395, "sha256": "05941201da8c9d3a3a19b6065cece3f254593024cc32bd172bf55833af58fd4c", "kind": "lnz", "file": "lnz/CLOT_HATTIEDYE.clz"},
+    {"type": "SPR", "name": "CLOT_HATTIEDYE_AWAY", "language": 1033, "codepage": 0, "rva": 25760, "size": 3563, "sha256": "a428d5a0264d2d865209c8ffd8db6fa7911d2dbe1f07222673dccab89cd4646d", "kind": "sprites", "file": "sprites/CLOT_HATTIEDYE_AWAY.spr", "note": {"preview": "sprites/CLOT_HATTIEDYE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATTIEDYE", "language": 1033, "codepage": 0, "rva": 21312, "size": 42, "sha256": "0894878e9ed0d229b84c2079bacabf5d23573031ab7f066cd1cc43ab2fa49b8e", "kind": "text", "file": "text/BEVENT_CLOT_HATTIEDYE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATTIEDYE", "language": 1033, "codepage": 0, "rva": 29328, "size": 68, "sha256": "048bc5fed1eef12d0eb092c01c781cdb79c64bb5359a04bf13ba3c61d9324340", "kind": "text", "file": "text/SOUNDS_CLOT_HATTIEDYE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 31504, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 31584, "size": 104, "sha256": "bd21287ed87f1055b319b57b8b1e11eb81d5dcaf27dcf8721bbc9d0c672b3a1c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21232, "size": 76, "sha256": "db71c211dd2a013a6ef746bf1028ac190a2bbea00e6f7260ab87246dfac7fb95", "kind": "load info", "file": "load info.json"}
+  ]
+}

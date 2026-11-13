@@ -1,0 +1,59 @@
+[Add Clothing] ; Zebra Mane
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,EarringL,EarringR,NoseThing,Glasses
+Hat2
+; textures                           isremapable    width height (optional)
+\art\textures\zebra2.bmp             0
+end ; textures
+; petscale  ballscale  baseBallSize
+  90        103        68
+;bBall offset		color  outCol  fuzz  colGroup  outType  size  texture
+#2.A ; Dog
+-52    0,-15,0		115     35      1     0         -1, 	0    0
+#1 ; Cat
+-24    0,-10,0		115     35      1     0         -1, 	0    0
+##             
+;Zebra1(partone)
+0, 	0, -35, -23, 	75, 	244, 	-1, 	1, 	-1, 	35, 	0
+0, 	0, -40,	 -7, 	75, 	244, 	-1, 	1, 	-1, 	35, 	0
+0, 	0, -40,	  4, 	75, 	244, 	-1, 	1, 	-1, 	35, 	0
+0, 	0, -40,	 15, 	75, 	244, 	-1, 	1, 	-1, 	35, 	0
+0, 	0, -35,	 30, 	75, 	244, 	-1, 	1, 	-1, 	35, 	0
+0, 	0, -20,	 45, 	75, 	244, 	-1, 	1, 	-1, 	35, 	0
+;ZebraTips7(parttwo)
+0, 	0, -105, -45, 	75, 	244, 	-1, 	1, 	0, 	 20, 	0
+0, 	0, -105, -20, 	75, 	244, 	-1, 	1, 	0, 	 20, 	0
+0, 	0, -105,   0,  	75, 	244, 	-1, 	1, 	0, 	 20, 	0
+0, 	0, -100,  25, 	75, 	244, 	-1, 	1, 	0, 	 20, 	0
+0, 	0, -85, 50,  75, 	244, 	-1, 	1, 	0, 	 20, 	0
+0, 	0, -60, 75, 	75, 	244, 	-1, 	1, 	0, 	 20, 	0
+end ; add balls
+;start end  	fuzz  	col  	lfCol  	rtCol 	sThck 	eThick 	fulloutline
+;0      1    	0     	-1   	25     	19    	40    	100    	0
+;Mohawk
+7,	1,	1, 	-1, 	244, 	244,	100,	100
+8,	2,	1, 	-1, 	244, 	244,	100,	100
+9,	3,	1, 	-1, 	244, 	244,	100,	100
+10,	4,	1, 	-1, 	244, 	244,	100,	100
+11,	5,	1, 	-1, 	244, 	244,	100,	100
+12,	6,	1, 	-1, 	244, 	244,	100,	100
+end ; linez
+; our_ballindex  ballindex_to_use_color_of
+#2.A ; Dog
+1               52
+2               52
+3               52
+4               52
+5               52
+6               52
+#1 ; Cat
+1               24
+2               24
+3               24
+4               24
+5               24
+6               24
+##
+end ; color override
+
+
+     

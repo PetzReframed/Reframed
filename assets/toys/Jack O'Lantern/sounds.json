@@ -1,0 +1,14 @@
+{
+ "TY_HALLOWEEN10": {"file": "sounds/TY_HALLOWEEN10.wav", "label": "ty_halloween10", "format": "IMA ADPCM, 22050 Hz, mono, 3.384 s", "lists": {"Toyz/Jack O'Lantern.toy SOUNDS_JACK_X1": [0]}},
+ "TY_HALLOWEEN16": {"file": "sounds/TY_HALLOWEEN16.wav", "label": "ty_halloween16", "format": "IMA ADPCM, 22050 Hz, mono, 5.466 s", "lists": {"Toyz/Jack O'Lantern.toy SOUNDS_JACK_X1": [1]}},
+ "TY_HALLOWEEN18": {"file": "sounds/TY_HALLOWEEN18.wav", "label": "ty_halloween18", "format": "IMA ADPCM, 22050 Hz, mono, 2.856 s", "lists": {"Toyz/Jack O'Lantern.toy SOUNDS_JACK_X1": [2]}},
+ "TY_HALLOWEEN18B": {"file": "sounds/TY_HALLOWEEN18B.wav", "label": "ty_halloween18b", "format": "IMA ADPCM, 22050 Hz, mono, 1.619 s", "lists": {"Toyz/Jack O'Lantern.toy SOUNDS_JACK_X1": [3]}},
+ "TY_HALLOWEEN26": {"file": "sounds/TY_HALLOWEEN26.wav", "label": "ty_halloween26", "format": "IMA ADPCM, 22050 Hz, mono, 3.249 s", "lists": {"Toyz/Jack O'Lantern.toy SOUNDS_JACK_X1": [4]}},
+ "TY_HALLOWEEN31": {"file": "sounds/TY_HALLOWEEN31.wav", "label": "ty_halloween31", "format": "IMA ADPCM, 22050 Hz, mono, 4.671 s", "lists": {"Toyz/Jack O'Lantern.toy SOUNDS_JACK_X1": [5]}},
+ "TY_HALLOWEEN40": {"file": "sounds/TY_HALLOWEEN40.wav", "label": "ty_halloween40", "format": "IMA ADPCM, 22050 Hz, mono, 1.700 s", "lists": {"Toyz/Jack O'Lantern.toy SOUNDS_JACK_X1": [6]}},
+ "TY_HALLOWEEN42": {"file": "sounds/TY_HALLOWEEN42.wav", "label": "ty_halloween42", "format": "IMA ADPCM, 22050 Hz, mono, 2.023 s", "lists": {"Toyz/Jack O'Lantern.toy SOUNDS_JACK_X1": [7]}},
+ "TY_HALLOWEEN43": {"file": "sounds/TY_HALLOWEEN43.wav", "label": "ty_halloween43", "format": "IMA ADPCM, 22050 Hz, mono, 2.813 s", "lists": {"Toyz/Jack O'Lantern.toy SOUNDS_JACK_X1": [8]}},
+ "TY_HALLOWEEN45": {"file": "sounds/TY_HALLOWEEN45.wav", "label": "ty_halloween45", "format": "IMA ADPCM, 22050 Hz, mono, 5.423 s", "lists": {"Toyz/Jack O'Lantern.toy SOUNDS_JACK_X1": [9]}},
+ "TY_TERROR34": {"file": "sounds/TY_TERROR34.wav", "label": "ty_terror34", "format": "PCM 16-bit, 22050 Hz, mono, 4.701 s", "lists": {"Toyz/Jack O'Lantern.toy SOUNDS_JACK_X1": [10]}},
+ "TY_TERROR35": {"file": "sounds/TY_TERROR35.wav", "label": "ty_terror35", "format": "PCM 16-bit, 22050 Hz, mono, 4.296 s", "lists": {"Toyz/Jack O'Lantern.toy SOUNDS_JACK_X1": [11]}}
+}

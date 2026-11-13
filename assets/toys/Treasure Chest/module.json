@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Treasure Chest.toy",
+  "origin": "installation",
+  "size": 625961,
+  "sha256": "75e8698206cd69c0fe0ca672e09a3c00c3d6f1f9c67daa507bcbee1b6d509475",
+  "manifest": {
+    "source": "Resource/Toyz/Treasure Chest.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 552960,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 577536,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 581632,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 549776
+    },
+    "sha256": {
+      "pe/headers.bin": "268bc12529f268af26f250de91141c9841dca78cc75f91616b5f8358916b67d2",
+      "pe/.text.bin": "a598000d1755597da6802d6bca1015aac5ffec8581bcc5639b64643ebdc060db",
+      "pe/.rdata.bin": "1480fb8750ebdf98ce4dc846a4d733ce4d60dceaa0daab566622ceb53d8eb964",
+      "pe/.data.bin": "748b54bd468fcc0f6a84b2a39b57be5188bcf9f89cdd61f708a18ecb940a5c9a",
+      "pe/.reloc.bin": "e019d4596307ca49344843504726291c5f75458555c9ac546424cf7800c4df6d",
+      "pe/debug.bin": "6cb2a75b87b33e2fad9ebce77ff975e8c95daa764afe981c2941ee4a5f9ccf0e"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "TCST_X1", "language": 1033, "codepage": 0, "rva": 25688, "size": 434396, "sha256": "d4d8a386e6527053dc6354f611a7fe51fb9cbca67dfc798b7fdb013b7a9ed18a", "kind": "sprites", "file": "sprites/TCST_X1.spr", "note": {"label": "Treasure Chest", "preview": "sprites/TCST_X1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_TCST_X1", "language": 1033, "codepage": 0, "rva": 25504, "size": 42, "sha256": "7888eed9c96734f80f1fb9b706f0ab5aef69262b025bcf6e415a35217362e4b2", "kind": "text", "file": "text/BEVENT_TCST_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_TCST_X1", "language": 1033, "codepage": 0, "rva": 25552, "size": 134, "sha256": "0dd873fa27a15e91aeb9a5efa42b1ced8c91b36aeda74c054034f6a8d8eb14df", "kind": "text", "file": "text/SOUNDS_TCST_X1.txt"},
+    {"type": "WAV", "name": "TREASCHEST_CL01", "language": 1033, "codepage": 0, "rva": 460088, "size": 27374, "sha256": "e4e7c1bb0ea330ee91482840d049d7701c699a08eabc95ec79ac95cd7ed49d22", "kind": "sounds", "file": "sounds/TREASCHEST_CL01.wav", "note": {"label": "treaschest_cl01"}},
+    {"type": "WAV", "name": "TREASCHEST_CL02", "language": 1033, "codepage": 0, "rva": 487464, "size": 17844, "sha256": "2dc01d6782eee39576bba46763d2c8205aea1b230fca2adf8f01e48881b23e03", "kind": "sounds", "file": "sounds/TREASCHEST_CL02.wav", "note": {"label": "treaschest_cl02"}},
+    {"type": "WAV", "name": "TREASCHEST_OP01", "language": 1033, "codepage": 0, "rva": 505312, "size": 31730, "sha256": "452ceb06eb4afb467e61389b1d833318dfc391b24c217d072726bd566712c01b", "kind": "sounds", "file": "sounds/TREASCHEST_OP01.wav", "note": {"label": "treaschest_op01"}},
+    {"type": "WAV", "name": "TREASCHEST_OP02", "language": 1033, "codepage": 0, "rva": 537048, "size": 37118, "sha256": "d3984dec93e561fd0c700288c935c13589f957deddc3cd59042dae1a120ee74e", "kind": "sounds", "file": "sounds/TREASCHEST_OP02.wav", "note": {"label": "treaschest_op02"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 574168, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 574248, "size": 102, "sha256": "75ebf7f9632457578ab4ab86caafa134333cf0bd92cae3c0ac57a912d24880d7", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25424, "size": 76, "sha256": "2adf8760ec4543721f4538d65b2bbf240f4f7e6065b2c54eb89f7bdb73dfeca1", "kind": "load info", "file": "load info.json"}
+  ]
+}

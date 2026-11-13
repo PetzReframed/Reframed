@@ -1,0 +1,5 @@
+Sounds root path=Art\Sprites\Toyz\Cnon_C1\Sounds
+cannon01.wav
+cannon02.wav
+cannon03.wav
+cannon04.wav

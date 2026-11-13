@@ -16,6 +16,8 @@ from petz.crash_reports import CrashReportConfig
 from petz.server import STATIC, handler_for
 
 
+FAVICON = b'\x00\x00\x01\x00synthetic icon'
+
 @contextmanager
 def fixture(production=True):
     with tempfile.TemporaryDirectory() as directory:
@@ -29,6 +31,8 @@ def fixture(production=True):
             '/native-wasm-kernels.wasm': b'\x00asm\x01\x00\x00\x00',
         }.items():
             (web / STATIC[route][0]).write_bytes(body)
+        (web / 'icons').mkdir()
+        (web / STATIC['/favicon.ico'][0]).write_bytes(FAVICON)
         (web / 'content').mkdir()
         (web / 'content/ui-en.json').write_text('{"hello":"First"}', encoding='utf-8')
         (web / 'browser-i18n.js').write_text(IMPORT + '\nexport default english;\n', encoding='utf-8')
@@ -71,12 +75,13 @@ def fixture(production=True):
 
 
 class CacheTests(unittest.TestCase):
-    def test_favicon_probe_is_empty_and_unknown_routes_still_fail(self):
+    def test_site_icon_is_served_and_revalidated_and_unknown_routes_still_fail(self):
         with fixture() as (_, _, request):
             status, headers, body = request('/favicon.ico')
-            self.assertEqual((status, body), (204, b''))
-            self.assertIsNone(headers['Content-Length'])
-            self.assertEqual(headers['Cache-Control'], 'no-store')
+            self.assertEqual((status, body), (200, FAVICON))
+            self.assertEqual(headers['Content-Type'], 'image/x-icon')
+            self.assertEqual(headers['Cache-Control'], 'no-cache')
+            self.assertEqual(headers['ETag'], '"' + sha256(FAVICON).hexdigest() + '"')
             self.assert_security(headers)
             for path in ('/unknown.ico', '/favicon.ico/unknown', '/missing.js'):
                 with self.subTest(path=path):
@@ -109,10 +114,19 @@ class CacheTests(unittest.TestCase):
                     self.assertEqual(cached['ETag'], headers['ETag'])
                     self.assert_security(cached)
 
+    def test_bundle_manifest_is_kept_and_revalidated(self):
+        with fixture() as (_, packets, request):
+            route = '/api/native-application/manifest.json'
+            status, headers, body = request(route)
+            self.assertEqual((status, headers['Cache-Control']), (200, 'no-cache'))
+            self.assertEqual(headers['ETag'], '"' + sha256(body).hexdigest() + '"')
+            status, cached, body = request(route, {'If-None-Match': headers['ETag']})
+            self.assertEqual((status, body, cached['ETag']), (304, b'', headers['ETag']))
+            self.assertEqual(request(route, {'If-None-Match': '"' + '0' * 64 + '"'})[0], 200)
+
     def test_mutable_apis_errors_and_reports_are_not_cached(self):
         with fixture() as (_, packets, request):
-            cases = [('/api/native-application/manifest.json', None),
-                     ('/api/runtime-config', None), ('/api/health', None),
+            cases = [('/api/runtime-config', None), ('/api/health', None),
                      ('/.env', None), ('/api/native-application/' + '0' * 64 + '.bin', None),
                      (next(iter(packets)) + '?unexpected=1', None),
                      ('/api/crash-reports', b'{}')]

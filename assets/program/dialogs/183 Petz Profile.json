@@ -1,0 +1,32 @@
+{
+  "template": "DIALOG",
+  "caption": "Petz Profile",
+  "x": 0,
+  "y": 0,
+  "width": 355,
+  "height": 254,
+  "style": "0x80C808C0",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 193, "y": 229, "width": 40, "height": 14, "style": "0x50010001", "exStyle": "0x00000000"},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 248, "y": 229, "width": 40, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 9, "class": "Button", "text": "Help", "x": 303, "y": 229, "width": 40, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 1182, "class": "Static", "text": "", "x": 39, "y": 18, "width": 77, "height": 55, "style": "0x50000007", "exStyle": "0x00000000"},
+    {"id": 1183, "class": "Static", "text": "%s the %s", "x": 11, "y": 82, "width": 133, "height": 11, "style": "0x50020001", "exStyle": "0x00000000"},
+    {"id": 1184, "class": "Edit", "text": "", "x": 20, "y": 116, "width": 152, "height": 127, "style": "0x50A11044", "exStyle": "0x00000000"},
+    {"id": 1185, "class": "Edit", "text": "", "x": 194, "y": 32, "width": 150, "height": 144, "style": "0x50A01804", "exStyle": "0x00000000"},
+    {"id": 65535, "class": "Static", "text": "Petz Info:", "x": 194, "y": 18, "width": 84, "height": 11, "style": "0x50020000", "exStyle": "0x00000000"},
+    {"id": 65535, "class": "Static", "text": "Your Comments:", "x": 20, "y": 104, "width": 61, "height": 8, "style": "0x50020000", "exStyle": "0x00000000"},
+    {"id": 1186, "class": "Button", "text": "Pick A Pet", "x": 127, "y": 39, "width": 45, "height": 12, "style": "0x50000000", "exStyle": "0x00000000"},
+    {"id": 1187, "class": "Button", "text": "Family Tree", "x": 127, "y": 61, "width": 45, "height": 12, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 1188, "class": "Button", "text": "Do Not Press", "x": 127, "y": 18, "width": 45, "height": 12, "style": "0x40010000", "exStyle": "0x00000000"},
+    {"id": 1315, "class": "Button", "text": "Rename", "x": 193, "y": 185, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 1268, "class": "Button", "text": "Return", "x": 244, "y": 185, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 1316, "class": "Button", "text": "Copy", "x": 295, "y": 185, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 1317, "class": "Button", "text": "Spay/Neuter", "x": 193, "y": 207, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 1318, "class": "Button", "text": "Restore Original Colors", "x": 259, "y": 207, "width": 86, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"}
+  ]
+}

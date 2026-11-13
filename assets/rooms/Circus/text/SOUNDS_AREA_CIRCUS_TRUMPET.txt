@@ -1,0 +1,3 @@
+Sounds root path=Art\Sprites\Area\Circus\Sounds
+Art\Sprites\Area\Circus\Sounds\trumpet1.wav
+Art\Sprites\Area\Circus\Sounds\trumpet2.wav

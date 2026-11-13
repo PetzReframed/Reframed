@@ -1,0 +1,9 @@
+Sounds root path=Art\Sprites\Toyz\Stic_D1\Sounds
+fowooddrop1.wav
+fowooddrop2.wav
+fowooddrop4.wav
+fowooddrop6.wav
+fowoodpick1.wav
+fowoodpick2.wav
+fowoodpick3.wav
+fowoodpick5.wav

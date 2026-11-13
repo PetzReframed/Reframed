@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Witch Sweater.clo",
+  "origin": "installation",
+  "size": 116620,
+  "sha256": "5dd4cdc2a7d972a289537bcc8c3edce401e1b55f7f02810330780a4935d54a72",
+  "manifest": {
+    "source": "Resource/Clothes/Witch Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 54968
+    },
+    "sha256": {
+      "pe/headers.bin": "3a9696705b129d19bfcf50ead3e3c93552f04162bf17d621dce947f50ad62ec7",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "035aa154a35e2e5568d15a4d39372aeb19abf5a4162188cb5bb725acba08e5b2",
+      "pe/.data.bin": "fc08fa3c327f0d003389a67fea298248456982baab282c150ca47de3967ea360",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "b42b67b0a73699a9cedaf44b94e77db22ca40d204227f13d5a163b363afbab95"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATERWITCH", "language": 1033, "codepage": 0, "rva": 17248, "size": 1581, "sha256": "c29067e42aedb0700d58a179aff800f1e93875bf72c4d6bf5c9cc33148fe2109", "kind": "lnz", "file": "lnz/CLOT_SWEATERWITCH.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERWITCH", "language": 1033, "codepage": 0, "rva": 18832, "size": 47153, "sha256": "1f9e46072036c0aa2fe4a6ee836f3cd59df162918412e6fdd4a9433c1fd16655", "kind": "sprites", "file": "sprites/CLOT_SWEATERWITCH.spr", "note": {"label": "Witch Sweater", "preview": "sprites/CLOT_SWEATERWITCH.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERWITCH_AWAY", "language": 1033, "codepage": 0, "rva": 65992, "size": 5086, "sha256": "eeb1ba830a48508378decf9cf48db68c07c539e1a8abf0b6357bfb371c63733c", "kind": "sprites", "file": "sprites/CLOT_SWEATERWITCH_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERWITCH_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERWITCH", "language": 1033, "codepage": 0, "rva": 17200, "size": 42, "sha256": "ab3063d5c5906f7cc6dbae6278b01aee0a91311d4f987eab64da710a5a75f568", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERWITCH.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERWITCH", "language": 1033, "codepage": 0, "rva": 71080, "size": 71, "sha256": "436bf97aeb8f50afd3a66620c55d8e9dc000c1929c70cbcaebcd37e64b5014d9", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERWITCH.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 71152, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 71232, "size": 118, "sha256": "467bec8142cdbd71a3b39e9b86886ffd28b3a672045ec638825cdb02a11f48b3", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17120, "size": 76, "sha256": "1b6d8f32622fbb30ed9fe6f43d092adab72db215a775fe1cab45bed1c2799ab4", "kind": "load info", "file": "load info.json"}
+  ]
+}

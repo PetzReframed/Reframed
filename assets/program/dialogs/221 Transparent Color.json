@@ -1,0 +1,25 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Transparent Color",
+  "x": 0,
+  "y": 0,
+  "width": 168,
+  "height": 119,
+  "style": "0x80C800C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 13, "y": 91, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 103, "y": 91, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Please enter the value for a transparent color:", "x": 7, "y": 13, "width": 153, "height": 10, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Red:", "x": 46, "y": 39, "width": 16, "height": 8, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Green:", "x": 40, "y": 52, "width": 22, "height": 8, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Blue:", "x": 45, "y": 67, "width": 17, "height": 8, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1302, "class": "Edit", "text": "", "x": 72, "y": 34, "width": 40, "height": 14, "style": "0x50810080", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1300, "class": "Edit", "text": "", "x": 72, "y": 49, "width": 40, "height": 14, "style": "0x50810080", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1301, "class": "Edit", "text": "", "x": 72, "y": 65, "width": 40, "height": 14, "style": "0x50810080", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

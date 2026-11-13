@@ -1,0 +1,5 @@
+Sounds root path=Art\NewDownloads\Toyz\Cloc_M1\Sounds
+ckhook1.wav
+ckhook2.wav
+ckhook3.wav
+tick.wav

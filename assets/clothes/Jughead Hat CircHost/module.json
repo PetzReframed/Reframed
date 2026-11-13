@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Jughead Hat CircHost.clo",
+  "origin": "installation",
+  "size": 164215,
+  "sha256": "0518619470cd2d0fbcbdda2a00d14eb2e19a33eefa64aba5fdd89f1d3aee805f",
+  "manifest": {
+    "source": "Resource/Clothes/Jughead Hat CircHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 98304,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 118784,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 122880,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 95936
+    },
+    "sha256": {
+      "pe/headers.bin": "51eb405b0b5044ad467b75c08a7ffb90eadac9cc48cd8e84e11848d7dca1b37c",
+      "pe/.text.bin": "75836a8c61714ff1bc778a371dbd38a96acf95342a00ad915b71f3c4676e468c",
+      "pe/.rdata.bin": "cf37a7dbd17c9add7116516df38ddac184240940e47f82a87eda93a8f2ee5e65",
+      "pe/.data.bin": "93cc5155e5782ff00fbda2eafe787de437a1e575543ec127124c0e585e7c3f4c",
+      "pe/.reloc.bin": "5a559eb23c1c56114c7c9320cf5dc035ee17c346d989bc169b8d564053311cfc",
+      "pe/debug.bin": "7b550b0dfa41858b758398041c66ea3bac7641322ee2c4ceb6bee7d711d6ae80"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Admiral Hat SouthHost/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Cowboy Hat WestHost/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "POLKAPLEASE4", "language": 1033, "codepage": 0, "rva": 21440, "size": 2100, "sha256": "ff25f3974d7fffc81520ea2aff982592bb2880b5c4fc68839c6b5b8de1ccd15d", "kind": "bitmaps", "file": "bitmaps/POLKAPLEASE4.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATJUGHEADCIRCHOST", "language": 1033, "codepage": 0, "rva": 23544, "size": 5025, "sha256": "8e3498f1d7f0c662b9354a3b2379e1855987e515a543c0ba71934b078f9b649a", "kind": "lnz", "file": "lnz/CLOT_HATJUGHEADCIRCHOST.clz"},
+    {"type": "SPR", "name": "CLOT_HATJUGHEADCIRCHOST", "language": 1033, "codepage": 0, "rva": 28576, "size": 71549, "sha256": "7b12d37148164ae869b733b5bad2f257768aa2a0931ad878171abd13412e576c", "kind": "sprites", "file": "sprites/CLOT_HATJUGHEADCIRCHOST.spr", "note": {"label": "Jughead Hat CircHost", "preview": "sprites/CLOT_HATJUGHEADCIRCHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_HATJUGHEADCIRCHOST_AWAY", "language": 1033, "codepage": 0, "rva": 100128, "size": 15947, "sha256": "b91c32aaebe50d9a1e81871c14536506c8148909602e9f89222c738b51e7598b", "kind": "sprites", "file": "sprites/CLOT_HATJUGHEADCIRCHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_HATJUGHEADCIRCHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATJUGHEADCIRCHOST", "language": 1033, "codepage": 0, "rva": 116080, "size": 42, "sha256": "81659f664d2db35e8b4d054e3170571ad13b5a09365340b2036a1e9483482b5b", "kind": "text", "file": "text/BEVENT_CLOT_HATJUGHEADCIRCHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATJUGHEADCIRCHOST", "language": 1033, "codepage": 0, "rva": 116128, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_HATJUGHEADCIRCHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 116176, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 116256, "size": 158, "sha256": "c90fe86e87d76d3a8992f83c3081c0e0cfbefb14a277e7af4440ba9000b69371", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21360, "size": 76, "sha256": "8d90a9368b20eca5992ee3cc9b82702887a48f37d1fd1b33c954fc7369c997cb", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Intro Retail.dll",
+  "origin": "installation",
+  "size": 1810432,
+  "sha256": "03d4be0eaf118a011dae1e6145a0691f3fa6ea4fd81f2d4db62ad278571c9804",
+  "manifest": {
+    "source": "Resource/Intro Retail.dll"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 1789952,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 1806336,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 16384,
+      "size": 1789896
+    },
+    "sha256": {
+      "pe/headers.bin": "64fc4122329b4f3c9e78ab7adffc12e866669730d77654bba7c6a48d53b74add",
+      "pe/.text.bin": "bebfa435a5cd54fe94deebd217f574043f398327a2a319718e29b0054dc12a6d",
+      "pe/.rdata.bin": "7e8dc3d256d58cc98c222e86c3a581d9d6fe30e54c75840cf931ae3f0997ae04",
+      "pe/.data.bin": "166d79d39266a0b1f18f14ae2ba9e125a550f9bc65901bdfd2bc2a337139a49f",
+      "pe/.reloc.bin": "86811b5cca7fce6766d64cf573584960e085422491592adde2a93a7003396404"
+    }
+  },
+  "shared": {
+    "pe/.data.bin": "common/pe/.data.bin"
+  },
+  "entries": [
+    {"type": 2, "name": 2030, "language": 1033, "codepage": 0, "rva": 24704, "size": 432042, "sha256": "82c1f6a96f0e147532e5da03b9fba5e86e5d2d2f77b29ef61f69d70dd8c84ae5", "kind": "bitmaps", "file": "bitmaps/2030.bmp"},
+    {"type": 2, "name": 2050, "language": 1033, "codepage": 0, "rva": 456752, "size": 432042, "sha256": "bee57b4a362aa353449b18fda133bd24844331a846ed7d67872e1f6f420f5105", "kind": "bitmaps", "file": "bitmaps/2050.bmp"},
+    {"type": 2, "name": 2060, "language": 1033, "codepage": 0, "rva": 888800, "size": 225858, "sha256": "949edfd56d3aa30742e40f2d52fda73eac2121233bdccdf398feaccc17a91f80", "kind": "bitmaps", "file": "bitmaps/2060.bmp"},
+    {"type": 2, "name": 2070, "language": 1033, "codepage": 0, "rva": 1114664, "size": 691242, "sha256": "2487580b4185a1ec8c2146552b69e78abb48cc6075189be3378b86f2955be4a7", "kind": "bitmaps", "file": "bitmaps/2070.bmp"},
+    {"type": 5, "name": 2000, "language": 1033, "codepage": 0, "rva": 17296, "size": 1274, "sha256": "820941de6675955f16cc152a81d575df5482cff70266489eb34bf0ab49572cbb", "kind": "dialogs", "file": "dialogs/2000 How To Order.json"},
+    {"type": 5, "name": 2001, "language": 1033, "codepage": 0, "rva": 18576, "size": 850, "sha256": "271d4e7b1b1a6982086e0ae3c33d7315cf041a8f8b9483dcc06885ad593ca116", "kind": "dialogs", "file": "dialogs/2001 Welcome to Dogz 5.json"},
+    {"type": 5, "name": 2002, "language": 1033, "codepage": 0, "rva": 19432, "size": 714, "sha256": "881193df8f57dca8cbfc289f2a8c613c87633accb68e332a76601ac10d775f41", "kind": "dialogs", "file": "dialogs/2002 Add More Breedz & Toyz!.json"},
+    {"type": 5, "name": 2003, "language": 1033, "codepage": 0, "rva": 20152, "size": 360, "sha256": "8eff77717842e46d1d873d98d2c5dfe8665cc7eba3017f715bf438d72ec8e811", "kind": "dialogs", "file": "dialogs/2003 Twice the Fun!.json"},
+    {"type": 5, "name": 2004, "language": 1033, "codepage": 0, "rva": 20512, "size": 850, "sha256": "5ccaff6b07667911bd30c45c52a7614bd8fd058b1c6dea0757f56818d5a8173e", "kind": "dialogs", "file": "dialogs/2004 Welcome to Catz 5.json"},
+    {"type": 5, "name": 2005, "language": 1033, "codepage": 0, "rva": 21368, "size": 360, "sha256": "036bbd688a02da661696555da586f96641c6172d8a888e84f0f304e1d189d353", "kind": "dialogs", "file": "dialogs/2005 Twice the Fun!.json"},
+    {"type": 5, "name": 2006, "language": 1033, "codepage": 0, "rva": 21728, "size": 850, "sha256": "977803fed795659f8f0aa42e816b2ae60ad35ee8e6982852784364a90dc8c8d5", "kind": "dialogs", "file": "dialogs/2006 Welcome to Petz 5.json"},
+    {"type": 5, "name": 2007, "language": 1033, "codepage": 0, "rva": 22584, "size": 646, "sha256": "ca888d1c8c2a62e9d9433fd499f99dce973b2ca20897b8f3329a4ac52c3c681e", "kind": "dialogs", "file": "dialogs/2007 Dogz 5 and Catz 5 are Great Gifts!.json"},
+    {"type": 5, "name": 2008, "language": 1033, "codepage": 0, "rva": 23232, "size": 730, "sha256": "3b033e0cc7181fccbbbd4efdc874047f92132909a322f7b35355aa84ac58ec7d", "kind": "dialogs", "file": "dialogs/2008 Add More Breedz & Toyz!.json"},
+    {"type": 5, "name": 2009, "language": 1033, "codepage": 0, "rva": 23968, "size": 730, "sha256": "e63e7151e326419884d32384fd3d9bd6aca545c1d0b8c6bfba49e2d442ce0331", "kind": "dialogs", "file": "dialogs/2009 Add More Breedz & Toyz!.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 1805912, "size": 186, "sha256": "89cb6fbc1901bd53f0aa9d1c540a20ea985cb9daa34267640ff433903106b689", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 64, "language": 1033, "codepage": 0, "rva": 1806104, "size": 116, "sha256": "56126ab4d1ac2e7cbcab11ffc8d56213238aa4342f94b393689a81627f216da9", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 66, "language": 1033, "codepage": 0, "rva": 1806224, "size": 56, "sha256": "a0b5888d5b120d1a2b481b21f92003d0795bc14e48211939f3da63fdd6a6a8f5", "kind": "strings", "file": "strings.json"}
+  ]
+}

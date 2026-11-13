@@ -1,0 +1,20 @@
+{
+  "template": "MENU",
+  "items": [
+    {"text": "Popup", "items": [
+      {"id": 11000, "text": "Adoption Center"},
+      {"id": 0, "text": ""},
+      {"id": 0, "text": ""},
+      {"id": 0, "text": ""},
+      {"id": 11003, "text": "Editor"},
+      {"id": 11008, "text": "Custom Scenes"},
+      {"id": 0, "text": ""},
+      {"id": 11019, "text": "Desktop"},
+      {"id": 0, "text": ""},
+      {"id": 11020, "text": "www.petz.com"},
+      {"id": 11022, "text": "Petz Publisher"},
+      {"id": 0, "text": ""},
+      {"id": 11021, "text": "Exit"}
+    ]}
+  ]
+}

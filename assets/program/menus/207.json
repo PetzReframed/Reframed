@@ -1,0 +1,28 @@
+{
+  "template": "MENU",
+  "items": [
+    {"text": "popup", "items": [
+      {"id": 20106, "text": "Select This Interaction"},
+      {"id": 0, "text": ""},
+      {"text": "Play Sound...", "items": [
+        {"id": 20081, "text": "Add / Remove Sounds ..."},
+        {"id": 0, "text": ""}
+      ]},
+      {"id": 0, "text": ""},
+      {"id": 20103, "text": "Load Bitmap..."},
+      {"id": 20107, "text": "Frame Rate"},
+      {"text": "Show Bitmap", "items": [
+        {"id": 20104, "text": "Toggle on Click"},
+        {"id": 20105, "text": "Show While Clicked"},
+        {"id": 20111, "text": "Play Animation Once"}
+      ]},
+      {"text": "Transparent Color", "items": [
+        {"id": 20108, "text": "None"},
+        {"id": 20109, "text": "Upper Left Corner"},
+        {"id": 20110, "text": "Specify..."}
+      ]},
+      {"id": 0, "text": ""},
+      {"id": 20102, "text": "Delete this Interaction"}
+    ]}
+  ]
+}

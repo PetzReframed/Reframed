@@ -1,4 +1,4 @@
-# Petz5Reframed
+# Petz 5 Reframed
 
 A ground-up remake of **Petz 5** for modern browsers, with client-side gameplay
 and compatibility with original `.pet`, `.dog` and `.cat` files as its target.

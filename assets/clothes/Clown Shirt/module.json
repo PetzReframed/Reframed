@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Clown Shirt.clo",
+  "origin": "installation",
+  "size": 116618,
+  "sha256": "027fd859bd099d35a30d80a51e2ff1a21ea892efe0f98757d60f1b03a53f76bf",
+  "manifest": {
+    "source": "Resource/Clothes/Clown Shirt.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 55536
+    },
+    "sha256": {
+      "pe/headers.bin": "e801d1b61d2f6337d2583e9236e48cb6d32fec0e564201a0585e0b44b30ba651",
+      "pe/.text.bin": "e2bb884ca9978a03b264fe3ea37d9f6676c0c6c8a4fc9fabf6bab810225bc5d8",
+      "pe/.rdata.bin": "d308dbe5f34c71dc96c7edeb75e8a4228e8a6c6266d80bdd49760c3db3492914",
+      "pe/.data.bin": "fa673f2829e9b4d88b1651e3b19595465c7196ab9bddf99bb4963b0046d32c5a",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "0aaf3865d76e485bd999797a1c148d06e8c0e209fef028031160843cf56b6a25"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Argyle Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATERPOLKA", "language": 1033, "codepage": 0, "rva": 17200, "size": 1583, "sha256": "006905275724c51d962c768d6b84a220bb187725c33e49ce78973402e9dbd887", "kind": "lnz", "file": "lnz/CLOT_SWEATERPOLKA.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERPOLKA", "language": 1033, "codepage": 0, "rva": 18784, "size": 47698, "sha256": "3306b0fee0c194666c38fd66f530892e60f80bbcc441d242d7fea0ab91bb4196", "kind": "sprites", "file": "sprites/CLOT_SWEATERPOLKA.spr", "note": {"label": "Clown Shirt", "preview": "sprites/CLOT_SWEATERPOLKA.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERPOLKA_AWAY", "language": 1033, "codepage": 0, "rva": 66488, "size": 5117, "sha256": "fbb655f11f7e7f52ee4e2c709059ccfaac013e8df94a11217f832870b67104a5", "kind": "sprites", "file": "sprites/CLOT_SWEATERPOLKA_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERPOLKA_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERPOLKA", "language": 1033, "codepage": 0, "rva": 71608, "size": 42, "sha256": "e9222da6158772772dcd9f953b1308629c2dad9243d8590a3bdf895dcab791d6", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERPOLKA.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERPOLKA", "language": 1033, "codepage": 0, "rva": 71656, "size": 66, "sha256": "7fdf52b99fa78be8872469cf75f6bc0f9af7d5e3d926c2e4617049bc2a70276e", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERPOLKA.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 71728, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 71808, "size": 110, "sha256": "d541eaf54132fdcdf11ebcfe432bdbe176775ef921a96103bbafa4f52d8f8456", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17120, "size": 76, "sha256": "a12a6307d6587ff4a972b5b1bb6e8b193bbe0d6eb885d38195ff3f0f344c596c", "kind": "load info", "file": "load info.json"}
+  ]
+}

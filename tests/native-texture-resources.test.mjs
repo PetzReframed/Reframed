@@ -387,7 +387,7 @@ test("fetch and cancellation complete before synchronous services are published"
 test("actual imported Python packet feeds synchronous native XLoad unchanged", async context => {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const python = process.env.PETZ_TEST_PYTHON ?? path.join(root, ".venv", "Scripts", "python.exe");
-  if (!existsSync(path.join(root, "assets", "source", "manifest.json")) || !existsSync(python)) {
+  if (!existsSync(path.join(root, "build", "assets", "source", "manifest.json")) || !existsSync(python)) {
     context.skip("Imported resources or project Python interpreter unavailable"); return;
   }
   const result = spawnSync(python, ["-c",

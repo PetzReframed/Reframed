@@ -106,4 +106,4 @@ test('original writable Pouncer suckles from a Milk Bottle taken from the Case a
  assert.ok(b.field3ca0===0||b.field3ca0===null,'the bottle has no drinking pet afterwards');
  assert.equal(verifyNativeLivePetSave({world,heap,actor,descriptor,original,assert}).reloaded,true);
  return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.match(intent.relativePath,/^\\Adopted Petz\\Pouncer\.pet$/);}};
-},{familyMode:2}));
+},{familyMode:2,primaryPet:{name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:20}}));

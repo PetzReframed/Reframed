@@ -1,0 +1,98 @@
+import {installBrowserCrashDialogStyle} from './browser-crash-dialog.js';
+import {createBrowserErrorReport,bindBrowserErrorReportUpload,cleanBrowserBugText,BROWSER_BUG_REPORT_LIMITS} from './browser-error-report.js';
+// Help > Report a Bug... (port addition; the Help menu's bug-report row, browser-help-content.js). The player says what
+// went wrong in a dialog with the crash popup's look (browser-crash-dialog.js): "What happened?" (required), what they
+// expected and the steps to make it happen again (optional), then Copy report, Download report (.log) or Send report.
+// The report is a crash report's (browser-error-report.js, kind 'bug'): open(context) is given what the page knows when
+// the dialog opens (game state, recent actions, room, runtime, browser and device, and the time), and the answers are
+// added as they are typed; Report details shows the text that is copied, downloaded and sent. Send works as the crash
+// popup's: shown only when the server takes reports, and nothing is sent before it is pressed. With the server's
+// attachment switches on, the player may add the picture of the game taken as the dialog opened (shown small) and the
+// saved game data ZIP the crash popup offers, measured as the dialog opens so that its size is shown (that ZIP is the
+// one sent); both start unticked. The game keeps running under the modal dialog. Its keys and pointer events stay in the
+// dialog: the game's input owners listen on the document (browser-application-input-platform.js,
+// browser-application-client-input.js; in the worker runtime the page's stubs of them, which hold a key for the worker),
+// so typing and clicks here never reach the game, and a key pressed while nothing in the dialog has focus is stopped
+// before the document as well.
+const OWN=['keydown','keyup','keypress','pointerdown','pointerup','pointermove','pointercancel','mousedown','mouseup','mousemove','click','dblclick','contextmenu','wheel'],KEYS=['keydown','keyup','keypress'],MARGIN=12;
+const styled=new WeakSet();
+function installStyle(doc){
+ installBrowserCrashDialogStyle(doc);const view=doc.defaultView;if(styled.has(doc)||typeof view?.CSSStyleSheet!=='function')return;
+ const sheet=new view.CSSStyleSheet();sheet.replaceSync(`.petz-bug-dialog.nd-window .nd-caption.nd-has-close{padding-right:21px}.petz-bug-dialog.nd-window .petz-bug-field{display:flex;flex-direction:column;align-items:stretch;gap:2px;margin-top:8px}.petz-bug-dialog.nd-window textarea.petz-bug-answer{min-height:0;font:inherit;line-height:16px;resize:vertical}.petz-bug-dialog.nd-window .petz-bug-choice{flex-wrap:wrap;margin-top:6px}.petz-bug-dialog.nd-window .petz-bug-choice>span{flex:1 1 160px}.petz-bug-dialog.nd-window .petz-bug-preview{flex:none;max-width:120px;max-height:90px;outline:1px solid #808080}.petz-bug-dialog.nd-window .petz-bug-note{margin:10px 0 0}@media(max-width:1055px){.petz-bug-dialog.nd-window .nd-caption.nd-has-close{padding-right:52px}.petz-bug-dialog.nd-window .nd-close,.petz-bug-dialog.nd-window .nd-close:hover:not(:disabled){top:0;right:0;width:44px;height:44px;background-position:18px 18px}.petz-bug-dialog.nd-window .petz-bug-field{gap:4px}.petz-bug-dialog.nd-window textarea.petz-bug-answer{font-size:16px;line-height:22px}}`);
+ doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];styled.add(doc);
+}
+// The saved game ZIP's size as its check box says it: whole kilobytes below a megabyte, else megabytes to one decimal.
+export function browserBugReportSize(bytes,t){return bytes<1048576?t('bugReport.sizeKb',{size:Math.max(1,Math.ceil(bytes/1024))}):t('bugReport.sizeMb',{size:(bytes/1048576).toFixed(1)});}
+const decodedBytes=value=>value.length/4*3-(value.endsWith('==')?2:value.endsWith('=')?1:0);
+export function createBrowserBugReportDialog({document:doc,i18n,configuration=null,area=null,attachments=null,download=()=>{},fetch:send=(...args)=>doc.defaultView.fetch(...args),setTimeout:schedule=(...args)=>doc.defaultView.setTimeout(...args),clearTimeout:unschedule=id=>doc.defaultView.clearTimeout(id),AbortController:Controller=doc.defaultView?.AbortController??globalThis.AbortController}={}){
+ const {t}=i18n,view=doc.defaultView,uploads=configuration?.enabled===true;let active=null,settling=Promise.resolve();
+ const node=(tag,text,className)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;};
+ // Inside the visible part of the page (an open on-screen keyboard leaves less of it), centred on the game area, with the
+ // field being typed in scrolled into view.
+ function place(s){
+  const {dialog}=s;if(!dialog.open)return;const v=view.visualViewport,width=v?.width??view.innerWidth,height=v?.height??view.innerHeight,x=v?.offsetLeft??0,y=v?.offsetTop??0;
+  if(!(width>0&&height>0))return;
+  Object.assign(dialog.style,{maxWidth:Math.max(80,Math.floor(width-2*MARGIN))+'px',maxHeight:Math.max(80,Math.floor(height-2*MARGIN))+'px'});
+  const box=dialog.getBoundingClientRect(),r=area?.getBoundingClientRect?.(),left=Math.max(x,r?.left??x),top=Math.max(y,r?.top??y),right=Math.min(x+width,r?.right??x+width),bottom=Math.min(y+height,r?.bottom??y+height);
+  const cx=right>left?(left+right)/2:x+width/2,cy=bottom>top?(top+bottom)/2:y+height/2;
+  Object.assign(dialog.style,{position:'fixed',margin:'0',left:Math.max(x+MARGIN,Math.min(x+width-box.width-MARGIN,cx-box.width/2))+'px',top:Math.max(y+MARGIN,Math.min(y+height-box.height-MARGIN,cy-box.height/2))+'px'});
+  reveal(s,doc.activeElement);
+ }
+ function reveal({dialog},target){
+  if(!target||target===dialog||!dialog.contains?.(target)||!target.matches?.('textarea,input'))return;
+  const d=dialog.getBoundingClientRect(),r=target.getBoundingClientRect();
+  if(r.bottom>d.bottom-MARGIN)dialog.scrollTop+=Math.min(r.bottom-d.bottom+MARGIN,r.top-d.top-MARGIN);else if(r.top<d.top+MARGIN)dialog.scrollTop-=d.top+MARGIN-r.top;
+ }
+ // context: createBrowserErrorReport's options as the dialog opens (now included). Each opening is a new report.
+ function open(context={}){
+  close({force:true,restore:false});installStyle(doc);
+  const previous=doc.activeElement,dialog=node('dialog',undefined,'petz-crash-dialog petz-bug-dialog nd-window nd-frame3'),caption=node('h2',t('bugReport.title'),'nd-caption nd-has-close'),closer=node('button',undefined,'nd-close'),body=node('div',undefined,'petz-crash-body');
+  dialog.setAttribute('aria-label',t('bugReport.title'));dialog.setAttribute('aria-modal','true');dialog.dataset.bugReport='true';dialog.tabIndex=-1;
+  closer.type='button';closer.tabIndex=-1;closer.setAttribute('aria-label',t('dialog.closeWindow'));caption.append(closer);dialog.append(caption,body);body.append(node('p',t('bugReport.intro')));
+  const field=(key,label,rows)=>{const row=node('label',undefined,'petz-bug-field'),input=node('textarea',undefined,'nd-edit nd-sunken petz-bug-answer');input.rows=rows;input.maxLength=BROWSER_BUG_REPORT_LIMITS[key];input.dataset.bugAnswer=key;row.append(node('span',label),input);body.append(row);return input;};
+  const happened=field('happened',t('bugReport.happened'),4),expected=field('expected',t('bugReport.expected'),2),steps=field('steps',t('bugReport.steps'),3);happened.required=true;happened.setAttribute('aria-required','true');
+  const s={dialog,previous,pending:false,sent:false,measure:null,listeners:[],observer:null},choices={};let measured=null,measuredReady=false;
+  // The picture and the saved game ZIP, offered as the crash popup offers them.
+  if(uploads&&configuration.screenshotEnabled===true&&attachments?.capture(area).available){
+   const row=node('label',undefined,'petz-bug-choice'),input=node('input'),preview=node('canvas',undefined,'petz-bug-preview');input.type='checkbox';input.dataset.bugAttachment='screenshot';preview.setAttribute('role','img');preview.setAttribute('aria-label',t('bugReport.picture'));attachments.preview(preview,160,120);
+   row.append(input,node('span',t('bugReport.includePicture')),preview);body.append(row);choices.screenshot=input;
+  }
+  if(uploads&&configuration.savedDataEnabled===true&&attachments){
+   const row=node('label',undefined,'petz-bug-choice'),input=node('input'),label=node('span',t('bugReport.measuringSavedData'));input.type='checkbox';input.disabled=true;input.dataset.bugAttachment='savedData';row.append(input,label);body.append(row);choices.savedData=input;
+   const measuring=new Controller();s.measure=measuring;
+   measured=settling.then(()=>attachments.prepare({savedData:true},{signal:measuring.signal})).then(result=>{if(active===s){label.textContent=t('bugReport.includeSavedData',{size:browserBugReportSize(decodedBytes(result.savedData),t)});measuredReady=true;input.disabled=s.pending||s.sent;}return result.savedData;},reason=>{if(active===s)label.textContent=t('bugReport.savedDataUnavailable',{message:String(reason?.message??reason)});return null;});
+   settling=measured.then(()=>{},()=>{});
+  }
+  const note=node('p',t(uploads?'bugReport.sendNote':'bugReport.uploadsOff'),'petz-bug-note'),actions=node('div',undefined,'petz-crash-actions'),copy=node('button',t('bugReport.copy'),'nd-push'),save=node('button',t('error.download'),'nd-push'),submit=node('button',t('error.send'),'nd-push'),cancel=node('button',t('bugReport.cancel'),'nd-push');
+  const status=node('p'),details=node('details'),text=node('textarea',undefined,'nd-edit nd-sunken');for(const button of [copy,save,submit,cancel])button.type='button';
+  status.setAttribute('role','status');text.readOnly=true;text.rows=10;text.setAttribute('aria-label',t('aria.bugReport'));actions.append(copy,save,submit,cancel);details.append(node('summary',t('bugReport.details')),text);body.append(note,actions,status,details);
+  const report=()=>createBrowserErrorReport(null,{...context,kind:'bug',bug:{happened:happened.value,expected:expected.value,steps:steps.value}});
+  // "What happened?" is required before the report is copied, downloaded or sent.
+  const ready=()=>{if(cleanBrowserBugText(happened.value,BROWSER_BUG_REPORT_LIMITS.happened))return true;happened.setAttribute('aria-invalid','true');status.textContent=t('bugReport.needHappened');happened.focus();return false;};
+  const refresh=()=>{text.value=report().text;};for(const input of [happened,expected,steps])input.addEventListener('input',refresh);happened.addEventListener('input',()=>happened.removeAttribute('aria-invalid'));refresh();
+  text.addEventListener('click',()=>text.select());
+  copy.addEventListener('click',async()=>{if(!ready())return;const current=report();text.value=current.text;try{if(typeof view.navigator?.clipboard?.writeText!=='function')throw Error('Clipboard unavailable');await view.navigator.clipboard.writeText(current.text);status.textContent=t('error.copied');}catch{details.open=true;text.focus();text.select();status.textContent=t('error.copyManual');}});
+  save.addEventListener('click',()=>{if(!ready())return;const current=report();download({name:`petz-bug-${current.code}.log`,bytes:new TextEncoder().encode(current.text)});});
+  bindBrowserErrorReportUpload({button:submit,status,t,configuration,getReport:report,ready,sentMessage:'bugReport.sent',fetch:send,setTimeout:schedule,clearTimeout:unschedule,AbortController:Controller,
+   getAttachments:Object.keys(choices).length?async({signal}={})=>{const chosen={screenshot:choices.screenshot?.checked===true,savedData:choices.savedData?.checked===true};if(!chosen.screenshot&&!chosen.savedData)return{};if(measured)await measured;signal?.throwIfAborted();const result=chosen.screenshot?await attachments.prepare({screenshot:true},{signal}):{};if(chosen.savedData){const value=await measured;if(!value)throw Error('Saved game data is not available.');result.savedData=value;}return result;}:null,
+   // While it sends, and once it is sent, the answers stay as sent; the report can still be copied or downloaded.
+   onPending:value=>{s.pending=value;if(!value)s.sent=submit.disabled;const locked=value||s.sent;for(const input of [happened,expected,steps])input.readOnly=locked;for(const input of Object.values(choices))input.disabled=locked||input===choices.savedData&&!measuredReady;cancel.disabled=closer.disabled=value;if(s.sent)cancel.textContent=t('bugReport.close');}});
+  cancel.addEventListener('click',()=>close());closer.addEventListener('click',()=>close());dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
+  const stop=event=>event.stopPropagation(),guard=event=>{let inside=false;try{inside=dialog.contains(event.target);}catch{}if(!inside)event.stopPropagation();},onResize=()=>place(s);
+  for(const type of OWN)dialog.addEventListener(type,stop,{passive:true});
+  for(const [target,type,fn,capture]of [...KEYS.map(type=>[view,type,guard,true]),[view,'resize',onResize,false],[view.visualViewport,'resize',onResize,false],[view.visualViewport,'scroll',onResize,false]])if(target?.addEventListener){target.addEventListener(type,fn,capture);s.listeners.push([target,type,fn,capture]);}
+  dialog.addEventListener('focusin',event=>reveal(s,event.target));details.addEventListener('toggle',onResize);
+  // Placed in the next frame, not in the observer's callback: a size change made there can end in a "loop" error event,
+  // which the page takes for a game failure.
+  s.observer=typeof view.ResizeObserver==='function'?new view.ResizeObserver(()=>view.requestAnimationFrame(onResize)):null;s.observer?.observe(dialog);
+  Object.assign(s,{caption,closer,happened,expected,steps,choices,note,copy,download:save,send:submit,cancel,status,details,text,report});active=s;
+  doc.body.append(dialog);if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
+  place(s);happened.focus({preventScroll:true});reveal(s,happened);return s;
+ }
+ // Cancel, the caption's close box and Escape close it, except while it sends; force (the game failed or closed) always does.
+ function close({force=false,restore=true}={}){
+  const s=active;if(!s||s.pending&&!force)return false;active=null;s.measure?.abort();s.observer?.disconnect();for(const [target,type,fn,capture]of s.listeners)target.removeEventListener(type,fn,capture);
+  if(s.dialog.open)s.dialog.close();s.dialog.remove();attachments?.dispose();if(restore&&!force&&s.previous?.isConnected)s.previous.focus?.({preventScroll:true});return true;
+ }
+ return Object.freeze({open,close,get active(){return active;}});
+}

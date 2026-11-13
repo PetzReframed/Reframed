@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Perfume Spray Bottle.toy",
+  "origin": "installation",
+  "size": 304763,
+  "sha256": "0b99873b2ac8b8ac6605315a4d89aa9fe4c2e35357b5ddab2d60f93b4ac4c9b4",
+  "manifest": {
+    "source": "Resource/Toyz/Perfume Spray Bottle.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 233472,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 258048,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 262144,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 229584
+    },
+    "sha256": {
+      "pe/headers.bin": "d7a238543a1382846a0399478180f751c13bb64c7e81e081cb476a8bf902d53a",
+      "pe/.text.bin": "b6214dde4b5ef3f1b0fddad4895034e73d23c35eb1976d5fcf2a7e283a7d5911",
+      "pe/.rdata.bin": "46298b67af079feba61e2cc8562c78cc67a3fe71187832b52ddb6bb513d56a7d",
+      "pe/.data.bin": "7913e05acb57b8b160517dc0601a007656d2034c181f310099d12459629140e2",
+      "pe/.reloc.bin": "eab8d0fc729fa293074d707648c436bfab4b4874f437c858fb925e27a67c3c79",
+      "pe/debug.bin": "60a95b691257d54e834a6328949b2cd0e3a890fd68feeead757762b447ee30c1"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "MIST_P1", "language": 1033, "codepage": 0, "rva": 25544, "size": 4317, "sha256": "aad2e8fffbc1f3307fe08081647197592b6f6559caa6ca294225061a3e473a56", "kind": "sprites", "file": "sprites/MIST_P1.spr", "note": {"label": "Perfume Mist", "preview": "sprites/MIST_P1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SPRA_P1", "language": 1033, "codepage": 0, "rva": 29864, "size": 16227, "sha256": "753aa86c92146ab07de2280f953203556a0fa3e157143330a0b7e7374176b67e", "kind": "sprites", "file": "sprites/SPRA_P1.spr", "note": {"label": "Perfume Spray Bottle", "preview": "sprites/SPRA_P1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SPRA_P1_AWAY", "language": 1033, "codepage": 0, "rva": 46096, "size": 10887, "sha256": "ea5fb59febedc6a25949e7c2e699aa77bbd895515fb3dba2d62b6fa4458e0bd0", "kind": "sprites", "file": "sprites/SPRA_P1_AWAY.spr", "note": {"preview": "sprites/SPRA_P1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_SPRA_P1", "language": 1033, "codepage": 0, "rva": 56984, "size": 42, "sha256": "8aea8abd9b8e36c012477009908f226227fc158a947a5f15e215e3d96d8a297e", "kind": "text", "file": "text/BEVENT_SPRA_P1.txt"},
+    {"type": "TXT", "name": "SOUNDS_SPRA_P1", "language": 1033, "codepage": 0, "rva": 57032, "size": 84, "sha256": "235b9a00f111511da4d966e624bf3ac85090c3dd5b0860b57109e1554433f974", "kind": "text", "file": "text/SOUNDS_SPRA_P1.txt"},
+    {"type": "WAV", "name": "PERFSPRAY01", "language": 1033, "codepage": 0, "rva": 57120, "size": 45896, "sha256": "c85c46d55e8a3e29484f1407b8cad07d75979ac44d2c900c45594234b10b6f28", "kind": "sounds", "file": "sounds/PERFSPRAY01.wav", "note": {"label": "perfspray01"}},
+    {"type": "WAV", "name": "PERFSPRAY02", "language": 1033, "codepage": 0, "rva": 103016, "size": 150934, "sha256": "667aa8d052487b106ebddd33bc92aac2ca7bb8ba7d29fdd06e408c92384210f0", "kind": "sounds", "file": "sounds/PERFSPRAY02.wav", "note": {"label": "perfspray02"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 253952, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 254032, "size": 126, "sha256": "2e58847d7afb92a144cfcb02fc3a6bd49f577c15874b1a5d87c540c4dc3542eb", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25392, "size": 148, "sha256": "17c5d673bbed4da0c80827339d78f19748230665b050fdfaefaedd15ed6710a3", "kind": "load info", "file": "load info.json"}
+  ]
+}

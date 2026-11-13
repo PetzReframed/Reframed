@@ -1,6 +1,7 @@
 """Genuine Edge Web Storage write/reload through original registry coordinators."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 ROOT=Path(__file__).parents[1];ORIGIN='http://127.0.0.1:49328'
 def main():
  def route(request):

@@ -138,12 +138,16 @@ test('configuration accepts an absent or boolean pre-game skip and rejects other
  assert.equal((await load({hidden:[],disabled:[]})).skipPregame,undefined);
  await assert.rejects(load({hidden:[],disabled:[],skipPregame:'true'}),/pre-game skip/);
 });
-// Port key PETZ_MAX_PETS (native-case-slots.js): an integer 2..10, absent meaning the original 2.
-test('configuration accepts an absent or 2..10 most pets out and rejects other values',async()=>{
+// Port keys PETZ_MAX_PETS and PETZ_MAX_PETS_CAP (browser-pet-limit-setting.js): the cap an integer 2..80 (absent: 10),
+// the default an integer 2..cap (absent: the original 2).
+test('configuration accepts an absent or 2..cap most pets out and a 2..80 cap, and rejects other values',async()=>{
  const load=config=>loadUiConfiguration(async()=>({ok:true,json:async()=>config}));
  assert.equal((await load({hidden:[],disabled:[]})).maxPets,undefined);
  for(const maxPets of[2,4,10])assert.equal((await load({hidden:[],disabled:[],maxPets})).maxPets,maxPets);
  for(const maxPets of[1,11,'4',4.5,null])await assert.rejects(load({hidden:[],disabled:[],maxPets}),/most pets out/);
+ for(const [maxPets,maxPetsCap] of[[2,2],[2,50],[50,50],[4,80],[80,80]])assert.deepEqual(await load({hidden:[],disabled:[],maxPets,maxPetsCap}),{hidden:[],disabled:[],maxPets,maxPetsCap});
+ for(const [maxPets,maxPetsCap] of[[2,1],[2,81],[2,1000],[2,'50'],[2,null],[2,49.5],[51,50],[20,19]])await assert.rejects(load({hidden:[],disabled:[],maxPets,maxPetsCap}),/most pets out/,`${maxPets} ${maxPetsCap}`);
+ await assert.rejects(load({hidden:[],disabled:[],maxPetsCap:81}),/most pets out/);
 });
 // Port keys: Go To rows (browser-native-popup-platform.js) and the General Options FPS / TPS overlay switch.
 test('Go To website rows and the FPS / TPS overlay switch have label keys under their containers',()=>{
@@ -168,5 +172,15 @@ test('configuration accepts independent optional boolean neglect protections and
  for(const key of ['preventOfflineNeglect','preventPutAwayNeglect']){
   for(const value of[undefined,true,false])assert.equal((await load(key,value))[key],value);
   for(const value of['true',null,1])await assert.rejects(load(key,value),/away neglect setting/);
+ }
+});
+// Port keys PETZ_LOCAL_FILES_MAX_MB and PETZ_LOCAL_FILES_MAX_FILES (File > Local Files...): the most the player's own
+// files may take together, an integer 16..4096 MiB, and the most files, 16..10000; absent, the Local Files modules
+// keep their 1024 MiB and 1000 files.
+test('configuration accepts absent or bounded local files limits and rejects other values',async()=>{
+ const load=(key,value)=>loadUiConfiguration(async()=>({ok:true,json:async()=>({hidden:[],disabled:[],[key]:value})}));
+ for(const [key,most] of [['localFilesMaxMb',4096],['localFilesMaxFiles',10000]]){
+  for(const value of[undefined,16,1000,most])assert.equal((await load(key,value))[key],value);
+  for(const value of[15,most+1,0,-16,64.5,'128',null,true,Infinity,NaN])await assert.rejects(load(key,value),/local files limit setting/,key+' '+value);
  }
 });

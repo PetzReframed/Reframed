@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Cuckoo Clock.toy",
+  "origin": "installation",
+  "size": 235939,
+  "sha256": "2eae3066807edd790ce7018ffd677e7aa8f84ddd0608a9b31a8ae6625043d476",
+  "manifest": {
+    "source": "Resource/Toyz/Cuckoo Clock.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 176128,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 192512,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 196608,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 175368
+    },
+    "sha256": {
+      "pe/headers.bin": "f10128f28af4f90caed0bd1a18cead3f841bd4903ac313911bfd383219f3d90a",
+      "pe/.text.bin": "24148058c9c459e1c965fd8bf40019c73a4d7011216e26822715724fd58e7110",
+      "pe/.rdata.bin": "5409f4eae8ad5bbe5857ebeb9ab3397a0978eb5a041883cd92ab3b4bb923bc8d",
+      "pe/.data.bin": "331fc3a0940da2e7b6c2a0d9725c49469a3662a001367d0557a290102750daae",
+      "pe/.reloc.bin": "2f5aaa78b7d5a7f9e82ff3246d156b36314b365f3941fa6ae28d649eb36dacd4",
+      "pe/debug.bin": "e2537dd9165a18e52e6788ee63ba4f3199b0a1a2028b5bdc0faff669b08888a5"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "CLOC_C1", "language": 1033, "codepage": 0, "rva": 17376, "size": 116558, "sha256": "c5f34a43ffde1747d06d4bd8eb11981069be8e828aa64ba74f2f77c8b324578b", "kind": "sprites", "file": "sprites/CLOC_C1.spr", "note": {"label": "Cuckoo Clock", "preview": "sprites/CLOC_C1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOC_C1_AWAY", "language": 1033, "codepage": 0, "rva": 133936, "size": 6156, "sha256": "d28a535d90ea8f58f7fe177096a2af38525c8c5dd4cfbaae51182d59483b2f70", "kind": "sprites", "file": "sprites/CLOC_C1_AWAY.spr", "note": {"preview": "sprites/CLOC_C1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOC_C1", "language": 1033, "codepage": 0, "rva": 140096, "size": 42, "sha256": "345797c5984c31b9c8dca5b8c4586c92497f55273a72eba307532cdc22e108e6", "kind": "text", "file": "text/BEVENT_CLOC_C1.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOC_C1", "language": 1033, "codepage": 0, "rva": 140144, "size": 112, "sha256": "189e2ec7bc6904da88e112cbe2c5ca65247242fbf5127dc32320f69e0f113025", "kind": "text", "file": "text/SOUNDS_CLOC_C1.txt"},
+    {"type": "WAV", "name": "CKHOOK1", "language": 1033, "codepage": 0, "rva": 140256, "size": 5688, "sha256": "38122db317fe361ca9e3ad6cea5cab285afd6482ed3785af532ff36d2abff721", "kind": "sounds", "file": "sounds/CKHOOK1.wav", "note": {"label": "ckhook1"}},
+    {"type": "WAV", "name": "CKHOOK2", "language": 1033, "codepage": 0, "rva": 145944, "size": 5932, "sha256": "4d6a62db108adb327e0414acbc9deea178769deca75602bc25915963f01a4df1", "kind": "sounds", "file": "sounds/CKHOOK2.wav", "note": {"label": "ckhook2"}},
+    {"type": "WAV", "name": "CKHOOK3", "language": 1033, "codepage": 0, "rva": 151880, "size": 5952, "sha256": "92d7f11ce52d261c20bd04febfcfae39fdf66557a776be3054adc027ab99b152", "kind": "sounds", "file": "sounds/CKHOOK3.wav", "note": {"label": "ckhook3"}},
+    {"type": "WAV", "name": "CUCKOO1", "language": 1033, "codepage": 0, "rva": 157832, "size": 24994, "sha256": "911feaa24894add00a09471cc233e81c756df6b6e833c01a8efb66dda0b9994b", "kind": "sounds", "file": "sounds/CUCKOO1.wav", "note": {"label": "cuckoo1"}},
+    {"type": "WAV", "name": "TICK", "language": 1033, "codepage": 0, "rva": 182832, "size": 8740, "sha256": "86a4734dc6534f1e7739a263caed79df55a26702e9da641db5f5690294295275", "kind": "sounds", "file": "sounds/TICK.wav", "note": {"label": "tick"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 191576, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 191656, "size": 94, "sha256": "a649f1bf39a9d727194183a6191c23295a2e90f26388ade42ca4ab301c8df0cd", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17296, "size": 76, "sha256": "e7d00c51fc27439b6afda509fd9bb948445aa9d7a3ad4151eaa20d9587ef7e91", "kind": "load info", "file": "load info.json"}
+  ]
+}

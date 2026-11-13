@@ -1,0 +1,30 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Background Sounds",
+  "x": 0,
+  "y": 0,
+  "width": 314,
+  "height": 154,
+  "style": "0x80C000C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": 206,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 10001, "class": "Button", "text": "Next", "x": 199, "y": 131, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 10000, "class": "Button", "text": "Prev", "x": 64, "y": 132, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4974, "class": "Static", "text": "", "x": 13, "y": 14, "width": 51, "height": 65, "style": "0x40000007", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Now you can describe some background sounds.  These are sounds that periodically play in your new playscene.", "x": 66, "y": 7, "width": 214, "height": 19, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1245, "class": "ListBox", "text": "", "x": 132, "y": 71, "width": 116, "height": 54, "style": "0x50A10901", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "You can define up to four groups of sounds.  For each group, select some sounds from the list, and adjust the slider to the desired periodicity.", "x": 66, "y": 27, "width": 227, "height": 19, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1265, "class": "msctls_trackbar32", "text": "Slider2", "x": 264, "y": 70, "width": 28, "height": 43, "style": "0x5001001A", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Once Every:", "x": 258, "y": 118, "width": 40, "height": 8, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1246, "class": "Static", "text": "Ten Seconds", "x": 257, "y": 127, "width": 51, "height": 8, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1272, "class": "Button", "text": "Group 1", "x": 73, "y": 75, "width": 41, "height": 10, "style": "0x50000009", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1273, "class": "Button", "text": "Group 2", "x": 73, "y": 86, "width": 41, "height": 10, "style": "0x50000009", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1274, "class": "Button", "text": "Group 3", "x": 73, "y": 97, "width": 41, "height": 10, "style": "0x50000009", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1275, "class": "Button", "text": "Group 4", "x": 73, "y": 108, "width": 41, "height": 10, "style": "0x50000009", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Note:  If you have \"Play Environment Sounds\" in General Options turned off, these sounds won't play.", "x": 66, "y": 48, "width": 220, "height": 16, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

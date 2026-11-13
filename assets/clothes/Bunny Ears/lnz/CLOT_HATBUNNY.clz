@@ -1,0 +1,68 @@
+[Add Clothing] ; Bunny Ears
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+Hat
+; textures                           isremapable    width height (optional)
+\art\textures\hair10.bmp             1
+end ; textures
+; petscale  ballscale  baseBallSize  numPetBalls numPetLines
+  90        103        50            -1          -1
+;bBall 	offset                 color  outCol  fuzz  colGroup  outType  size  texture
+#2.A ; Dog
+-52    0,	-70,	10	75	35	0	0	-1	0	0
+#1 ; Cat
+-24    0,	-75,	10	75	35	0	0	-1	0	0
+##
+;(1)left ear outline
+0     -20,	20,	5       75     35      0     0        -1        25    0
+0     -10,	-30,	5       75     35      0     0        -1        20    0
+0     -48,	-25,	8       75     35      0     0        -1        20    0
+0     -30,	-95,	2       75     35      0     0        -1        20    0
+;(5)left ear interior
+0     -25,	5,	-2	75     35      0     0        -1        13    0
+0     -25,	5,	10      75     35      0     0        -1        13    0
+0     -30,	-85,	-9	75     35      0     0        -1        13    0
+0     -32,	-85,	10      75     35      0     0        -1        13    0
+;(9)
+0     -28,	-30,	0       15     35      0     0        -1        22    0
+0     -28,	-30,	15      75     35      0     0        -1        27    0
+;(11)right ear outline
+0     20,	20,	5       75     35      0     0        -1        25    0
+0     10,	-30,	5       75     35      0     0        -1        20    0
+0     48,	-25,	8       75     35      0     0        -1        20    0
+0     30,	-95,	2       75     35      0     0        -1        20    0
+;(15)right ear interior
+0     25,	5,	-2	75     35      0     0        -1        13    0
+0     25,	5,	10      75     35      0     0        -1        13    0
+0     30,	-85,	-9	75     35      0     0        -1        13    0
+0     32,	-85,	10      75     35      0     0        -1        13    0
+;(19)
+0     28,	-30,	0       15     35      0     0        -1        22    0
+0     28,	-30,	15      75     35      0     0        -1        27    0
+end ; add balls
+;start end  fuzz  col  lfCol  rtCol sThck eThick fulloutline
+;left ear
+1      2    1     -1   21    21    100   100    0
+1      3    1     -1   21    21    100   100    0
+2      4    1     -1   21    21    100   100    0
+3      4    1     -1   21    21    100   100    0
+9      5    0     -1   21    21    100    70    0
+9      7    0     -1   21    21    100    70    0
+10     6    0     -1   -1    -1    100    70    0
+10     8    0     -1   -1    -1    100    70    0
+;right ear
+11      12    1     -1   21    21    100   100    0
+11      13    1     -1   21    21    100   100    0
+12      14    1     -1   21    21    100   100    0
+13      14    1     -1   21    21    100   100    0
+19      15    1     -1   21    21    100    70    0
+19      17    0     -1   21    21    100    70    0
+20      16    0     -1   -1    -1    100    70    0
+20      18    0     -1   -1    -1    100    70    0
+end ; linez
+; our_ballindex  ballindex_to_use_color_of
+;#2.A ; Dog
+;3               48
+;#1 ; Cat
+;3               2
+;##
+;end ; color override

@@ -20,7 +20,7 @@ PHOTO_OWNER="""R=>{const{world,heap}=R.owners,d=world.getNativeApplicationGlobal
 def centre(r):return((r[0]+r[2])/2,(r[1]+r[3])/2)
 def overlap(a,b):return a[0]<b[2] and b[0]<a[2] and a[1]<b[3] and b[1]<a[3]
 def hashes():
-    paths=[p for base in [ROOT/'web',ROOT/'assets/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'petz').glob('*.py'))+list((ROOT/'tests').glob('*.py'))+[fixture_pet_path('Pouncer')]
+    paths=[p for base in [ROOT/'web',ROOT/'build/assets/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'petz').glob('*.py'))+list((ROOT/'tests').glob('*.py'))+[fixture_pet_path('Pouncer')]
     return{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 def child(args,out):
     out.mkdir(parents=True,exist_ok=False);result={'status':'running','runtime':args.runtime,'scope':__doc__,'stages':[]};proof={'before':hashes()};s=None;closed=False
@@ -69,18 +69,43 @@ def child(args,out):
                         if equal>=3 and not v['held']:return v
                         s.check();s.page.wait_for_timeout(100)
                     raise AssertionError({'unstableCase':state()})
+                def over(point,pets):return [pet for pet in pets if pet['inCurrentArea'] and pet.get('rect') and pet['rect'][0]<=point[0]<pet['rect'][2] and pet['rect'][1]<=point[1]<pet['rect'][3]]
+                def move_case(record):
+                    # What a player does when a pet sits in front of the Case: drag the Case by its handle to the nearest
+                    # place where it is inside the room and clear of every pet, toy and the Petz Photo dialog.
+                    st=s.state();t=st['transform'];v=state();k=v['rect'];hx,hy=centre(v['handle'])
+                    busy=[pet['rect'] for pet in st['pets'] if pet['inCurrentArea'] and pet.get('rect')]+[toy['rect'] for toy in st['toys']]
+                    box=s.page.locator(DIALOG).bounding_box() if s.page.locator(DIALOG).count() else None
+                    if box:
+                        x0,y0=(box['x']-t['left'])/t['sx'],(box['y']-t['top'])/t['sy'];busy.append([x0,y0,x0+box['width']/t['sx'],y0+box['height']/t['sy']])
+                    def free(dx,dy):
+                        r=[k[0]+dx-20,k[1]+dy-20,k[2]+dx+20,k[3]+dy+20]
+                        return r[0]>=0 and r[1]>=0 and r[2]<=t['width'] and r[3]<=t['height'] and not any(overlap(r,other) for other in busy)
+                    places=[(dx,dy) for dy in range(-t['height'],t['height'],40) for dx in range(-t['width'],t['width'],40) if free(dx,dy)];assert places,{'noFreePlaceForTheCase':st}
+                    dx,dy=min(places,key=lambda d:abs(d[0])+abs(d[1]));s.move(hx,hy,ticks=1);s.page.mouse.down();s.wait(2);held=state()['held']
+                    if held:s.move(hx+dx,hy+dy,steps=8,ticks=2)
+                    s.page.mouse.up();s.wait(30);record['caseMoved']={'by':[dx,dy],'held':held,'from':k,'to':state()['rect']};save()
                 def press(index,label=None):
-                    v=stable_case();b=v['buttons'][index];assert b['enabled'];point=centre(b['rect'])
-                    pets=s.state()['pets'];record={'stage':'press','index':index,'label':label,'point':point,'before':v,'pets':pets};result['stages'].append(record);save()
-                    # Bounds are diagnostic only: shape and z-order determine the actual recipient.
-                    record['potentialBlockingPets']=[pet for pet in pets if pet['inCurrentArea'] and pet.get('rect') and pet['rect'][0]<=point[0]<pet['rect'][2] and pet['rect'][1]<=point[1]<pet['rect'][3]]
-                    s.move(*point,ticks=1);record['beforeDown']=state();s.page.mouse.down()
-                    try:
-                        s.wait(2);record['pressed']=state();save();assert record['pressed']['buttons'][index]['state']==1,record
-                        if label:capture(label)
-                    finally:
-                        s.page.mouse.up();s.page.wait_for_timeout(100)
-                        record['after']=state();save()
+                    # A pet in front of a Case button takes the press, as it would a player's. Its bounds are wider than its
+                    # shape, so they only say that it may be in front: the press is made, and only when the button did not
+                    # take it while a pet's bounds covered the point is the Case dragged clear of the pets and the press made
+                    # again (twice at most). A press that no pet could have taken must put the button down at once.
+                    for attempt in range(3):
+                        v=stable_case();b=v['buttons'][index];assert b['enabled'];point=centre(b['rect'])
+                        pets=s.state()['pets'];record={'stage':'press','index':index,'label':label,'attempt':attempt,'point':point,'before':v,'pets':pets};result['stages'].append(record);save()
+                        # Bounds are diagnostic only: shape and z-order determine the actual recipient.
+                        record['potentialBlockingPets']=over(point,pets)
+                        s.move(*point,ticks=1);record['beforeDown']=state();record['potentialBlockingPets']+=[pet for pet in over(point,s.state()['pets']) if pet['id'] not in [q['id'] for q in record['potentialBlockingPets']]];s.page.mouse.down();retry=False
+                        try:
+                            s.wait(2);record['pressed']=state();save();retry=record['pressed']['buttons'][index]['state']!=1 and attempt<2 and bool(record['potentialBlockingPets'])
+                            if not retry:
+                                assert record['pressed']['buttons'][index]['state']==1,record
+                                if label:capture(label)
+                        finally:
+                            s.page.mouse.up();s.page.wait_for_timeout(100)
+                            record['after']=state();save()
+                        if not retry:return
+                        record['petTookPress']=True;move_case(record)
                 def expect_size(size):
                     until=time.monotonic()+20
                     while state()['size']!=size:

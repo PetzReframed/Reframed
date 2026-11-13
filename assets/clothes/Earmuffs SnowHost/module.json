@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Earmuffs SnowHost.clo",
+  "origin": "installation",
+  "size": 123204,
+  "sha256": "7ee20d9beb94e123ef8f0bd889cd41ad63184a0959592cb4dc2dba968e9e2140",
+  "manifest": {
+    "source": "Resource/Clothes/Earmuffs SnowHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 56280
+    },
+    "sha256": {
+      "pe/headers.bin": "2a0bbdc6bc7979a2830fc7575db4bef1a4d18acc5e74505ae7092d8566e96684",
+      "pe/.text.bin": "66322ac29557c547c40b89894aa0045766292ecd55ce52c95d5253e5b1159c65",
+      "pe/.rdata.bin": "695647865bac33fd66d95f691adbad84946ffa3deab413d53ac6c7e1aee65907",
+      "pe/.data.bin": "c5ea69b76b4dbcf1e5e2faee950a4c418f7fb4dc2cfc1eddfe7795588d6fdae6",
+      "pe/.reloc.bin": "5a559eb23c1c56114c7c9320cf5dc035ee17c346d989bc169b8d564053311cfc",
+      "pe/debug.bin": "385875608b6b37e1bafb17782c51f04cd9c076cdc11b1788f825da99f8cb07d8"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Admiral Hat SouthHost/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Admiral Hat SouthHost/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21424, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "CLZ", "name": "CLOT_EARMUFFSSNOWHOST", "language": 1033, "codepage": 0, "rva": 30696, "size": 3869, "sha256": "4d9666abbe84a0c83b5ceb61f8161c4728eb4213f6c8c2cd4ff2d94862f0299f", "kind": "lnz", "file": "lnz/CLOT_EARMUFFSSNOWHOST.clz"},
+    {"type": "SPR", "name": "CLOT_EARMUFFSSNOWHOST", "language": 1033, "codepage": 0, "rva": 34568, "size": 27103, "sha256": "151cfd5f1ea554e42020314787a8a8296d1b0c9a4296728a8c46e4b1e315044b", "kind": "sprites", "file": "sprites/CLOT_EARMUFFSSNOWHOST.spr", "note": {"label": "Earmuffs SnowHost", "preview": "sprites/CLOT_EARMUFFSSNOWHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_EARMUFFSSNOWHOST_AWAY", "language": 1033, "codepage": 0, "rva": 61672, "size": 14763, "sha256": "d0453c3f810d78f2760dfa95fa5f4f2e8a8ab0fcc8e451000042ced6980c8b13", "kind": "sprites", "file": "sprites/CLOT_EARMUFFSSNOWHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_EARMUFFSSNOWHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_EARMUFFSSNOWHOST", "language": 1033, "codepage": 0, "rva": 76440, "size": 42, "sha256": "e974dc558f0f94784ea34005d7260d8df07baa508883a31f1bb6e2cb67f820f5", "kind": "text", "file": "text/BEVENT_CLOT_EARMUFFSSNOWHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_EARMUFFSSNOWHOST", "language": 1033, "codepage": 0, "rva": 76488, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_EARMUFFSSNOWHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 76536, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 76616, "size": 142, "sha256": "f3772b7d0ec774b9d9ea81d9e48f882eb739d8de42864cf1b5f917bfbffb40c5", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21344, "size": 76, "sha256": "3f1dc02c1880e0b1b302ea50ee2c89fd4ba0580d40f8e3f2e2e369a03fdeb11f", "kind": "load info", "file": "load info.json"}
+  ]
+}

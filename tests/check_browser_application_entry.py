@@ -20,7 +20,9 @@ def main():
     elif path=='/style.css':request.fulfill(content_type='text/css',body=(ROOT/'web'/'style.css').read_text('utf-8'))
     elif path=='/tests/browser-file-library.test.js':request.fulfill(content_type='text/javascript',body=(ROOT/path[1:]).read_text('utf-8'))
     elif path=='/api/runtime-config':request.fulfill(content_type='application/json',body=json.dumps({'hidden':[],'disabled':[]}))
-    elif path=='/browser-native-application.js':request.fulfill(content_type='text/javascript',body="export async function createBrowserNativeApplication(o){if(o.audioContext.state!=='running'||Object.keys(o.payload).length!=="+str(len(KEYS))+")throw Error('Entry ownership');if((await o.petStorage.loadFiles()).length!==1)throw Error('Imported pet head missing');window.entryEvents=['prepared'];const menu=document.createElement('nav');o.container.append(menu);const root={},file={};(await import('/browser-application-menu-platform.js')).createBrowserApplicationMenuPlatform({menuItems:h=>h===root?[{text:'File',children:file,flags:0}]:[]},{sendMessage:()=>0,playerFiles:o.onPlayerFilesRequest}).attachMenu(root,menu,root);window.requestImport=o.onImportRequest;window.reportAutosave=o.onAutosaveStatus;window.autosavePreference=o.petAutosave.snapshot();window.reportEntryFailure=o.onFailure;return{savePets:async()=>{window.manualSaveCalls=(window.manualSaveCalls??0)+1;if(window.failManualSave)throw Error('Retryable save failure');if(window.deferManualSave)await new Promise(resolve=>window.completeManualSave=resolve);return{saved:1,cancelled:false};},initialize:async()=>{entryEvents.push('initialized');if(window.failInitialization)o.onFailure(Error('Initialization callback failed'));return true;},start:()=>entryEvents.push('started'),stop:()=>{entryEvents.push('stopped');if(window.failStop)throw Error('Stop also failed');},snapshot:()=>({phase:2,tick:window.fakeTick??0,scene:'Family Room'})};}")
+    # The stand-in application puts its menu bar in a stand-in main window, below the rows the page cuts off at the top of
+    # the game (BROWSER_GAME_TOP: the real main window's border and caption strip), where the real menu bar is.
+    elif path=='/browser-native-application.js':request.fulfill(content_type='text/javascript',body="export async function createBrowserNativeApplication(o){if(o.audioContext.state!=='running'||Object.keys(o.payload).length!=="+str(len(KEYS))+")throw Error('Entry ownership');if((await o.petStorage.loadFiles()).length!==1)throw Error('Imported pet head missing');window.entryEvents=['prepared'];const {BROWSER_GAME_TOP}=await import('/browser-game-area.js'),win=document.createElement('div'),strip=document.createElement('div'),menu=document.createElement('nav');Object.assign(win.style,{position:'absolute',inset:'0'});strip.style.height=BROWSER_GAME_TOP+'px';win.append(strip,menu);o.container.append(win);const root={},file={};(await import('/browser-application-menu-platform.js')).createBrowserApplicationMenuPlatform({menuItems:h=>h===root?[{text:'File',children:file,flags:0}]:[]},{sendMessage:()=>0,playerFiles:o.onPlayerFilesRequest}).attachMenu(root,menu,root);window.requestImport=o.onImportRequest;window.reportAutosave=o.onAutosaveStatus;window.autosavePreference=o.petAutosave.snapshot();window.reportEntryFailure=o.onFailure;return{savePets:async()=>{window.manualSaveCalls=(window.manualSaveCalls??0)+1;if(window.failManualSave)throw Error('Retryable save failure');if(window.deferManualSave)await new Promise(resolve=>window.completeManualSave=resolve);return{saved:1,cancelled:false};},initialize:async()=>{entryEvents.push('initialized');if(window.failInitialization)o.onFailure(Error('Initialization callback failed'));return true;},start:()=>entryEvents.push('started'),stop:()=>{entryEvents.push('stopped');if(window.failStop)throw Error('Stop also failed');},snapshot:()=>({phase:2,tick:window.fakeTick??0,scene:'Family Room'})};}")
     elif path=='/api/native-application/manifest.json':request.fulfill(content_type='application/json',body=json.dumps(manifest))
     elif path.startswith('/api/native-application/') and path.rsplit('/',1)[1] in files:request.fulfill(content_type='application/json',body=files[path.rsplit('/',1)[1]])
     elif re.fullmatch(r'/content/[a-z0-9-]+\.(?:json|md)',path) and (ROOT/'web'/path[1:]).is_file():request.fulfill(content_type='application/json' if path.endswith('.json') else 'text/markdown',body=(ROOT/'web'/path[1:]).read_text('utf-8'))
@@ -32,7 +34,8 @@ def main():
    frame=page.get_by_label('Petz game').bounding_box();run=page.get_by_role('button',name='Run',exact=True).bounding_box()
    assert frame['width']==1024 and abs(frame['x']+frame['width']/2-1270)<2,frame
    assert page.get_by_label('Petz game').evaluate('(e)=>e.parentElement.scrollWidth===e.parentElement.clientWidth')
-   assert abs((run['x']+run['width']/2)-(frame['x']+frame['width']/2))<2 and abs((run['y']+run['height']/2)-(frame['y']+frame['height']/2))<2,(frame,run)
+   # Centred over the game area: the frame below its 26-pixel top strip (BROWSER_GAME_TOP, browser-game-area.js).
+   assert abs((run['x']+run['width']/2)-(frame['x']+frame['width']/2))<2 and abs((run['y']+run['height']/2)-(frame['y']+26+(frame['height']-26)/2))<2,(frame,run)
    page.evaluate("()=>{window.loadingTexts=[];new MutationObserver(()=>{const text=document.querySelector('[aria-label=\"Petz game\"]+div [role=status]');if(text&&!text.hidden&&loadingTexts.at(-1)!==text.textContent)loadingTexts.push(text.textContent);}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true});}")
    fixture=bytes(page.evaluate("async()=>Array.from((await import('/tests/browser-file-library.test.js')).petFixture())"))
    page.locator('input[type=file]').set_input_files({'name':'Mittens.pet','mimeType':'application/octet-stream','buffer':fixture});page.get_by_role('status').filter(has_text='Pet imported.').wait_for()
@@ -48,7 +51,8 @@ def main():
    assert any(t.startswith('Loading breeds (file ') and ' MB (' in t for t in texts) and any(t.startswith('Verifying resource strings') for t in texts),texts
    page.evaluate("async()=>{window.entryProbe=(await import('/app.js')).applicationSession;window.fakeTick=1;}");page.wait_for_function("()=>entryProbe.snapshot().loading===null")
    assert page.locator('[aria-label="Petz game"]+div').evaluate('e=>getComputedStyle(e).display')=='none'
-   # File > Import From > Petz 5... asks the page to pick a file (the menu itself is checked in the real game).
+   # File > Import From > Petz 5... asks the page to pick a file (the row is in the File menu where Local Files cannot be
+   # opened; its Petz folder imports otherwise; the menu itself is checked in the real game).
    with page.expect_file_chooser() as chooser:page.evaluate('requestImport()')
    chooser.value.set_files({'name':'Second.pet','mimeType':'application/octet-stream','buffer':fixture});page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for()
    assert page.get_by_role('button',name='Save Petz',exact=True).count()==0
@@ -69,10 +73,11 @@ def main():
    page.evaluate("reportAutosave({state:'saved',saved:2,failed:0})")
    assert page.get_by_role('alert').filter(has_text='Autosave could not save all active pets').is_hidden()
    count=len(requests);page.evaluate("window.failStop=true;window.dispatchEvent(new ErrorEvent('error',{error:Error('Runtime failure'),message:'Runtime failure'}))")
-   assert page.get_by_role('alert').is_visible();assert page.evaluate('entryEvents.at(-1)')=='stopped';assert len(requests)==count;assert page.evaluate("async()=>(await import('/app.js')).applicationSession.snapshot().error.message")=='Runtime failure'
+   # A fatal failure opens the crash popup over the stopped game (browser-crash-dialog.js); it names the code and the message.
+   crash=page.get_by_role('dialog',name='Game error report',exact=True);assert crash.is_visible();assert page.evaluate('entryEvents.at(-1)')=='stopped';assert len(requests)==count;assert page.evaluate("async()=>(await import('/app.js')).applicationSession.snapshot().error.message")=='Runtime failure'
    report=page.get_by_role('textbox',name='Error report',include_hidden=True);text=report.input_value()
    code=re.search(r'^Code: (RF-[0-9A-F]{8})$',text,re.MULTILINE).group(1)
-   assert code in page.get_by_role('alert').inner_text() and 'Runtime failure' in page.get_by_role('alert').inner_text()
+   assert code in crash.inner_text() and 'Runtime failure' in crash.inner_text()
    assert 'Scene: Family Room' in text and 'Phase: playing' in text and 'Stack:' in text,text
    page.context.grant_permissions(['clipboard-read','clipboard-write'])
    page.get_by_role('button',name='Copy error report',exact=True).click();page.get_by_role('status').filter(has_text='Copied.').wait_for()
@@ -94,7 +99,7 @@ def main():
    page.get_by_role('button',name='Copy error report',exact=True).wait_for()
    terminal=page.evaluate(f'async()=>({{snapshot:{session}.snapshot(),events:entryEvents}})')
    assert terminal['snapshot']['phase']=='failed' and terminal['events']==['prepared','initialized'],terminal
-   assert 'Initialization callback failed' in page.get_by_role('alert').inner_text()
+   assert 'Initialization callback failed' in page.get_by_role('dialog',name='Game error report',exact=True).inner_text()
    assert page.get_by_role('button',name='Save Petz',exact=True).count()==0
    assert 'Phase: initializing' in page.get_by_role('textbox',name='Error report',include_hidden=True).input_value()
    page.close()

@@ -1,0 +1,4 @@
+{
+ "LID1": {"file": "sounds/LID1.wav", "label": "lid1", "format": "IMA ADPCM, 22050 Hz, mono, 0.246 s", "lists": {"Toyz/Music Box.toy SOUNDS_MBOX_H1": [0]}},
+ "LID2": {"file": "sounds/LID2.wav", "label": "lid2", "format": "IMA ADPCM, 22050 Hz, mono, 0.286 s", "lists": {"Toyz/Music Box.toy SOUNDS_MBOX_H1": [1]}}
+}

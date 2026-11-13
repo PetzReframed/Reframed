@@ -1,5 +1,6 @@
 import {buildNativeVoiceDictionary,nativeVoiceVocabularySummary,NATIVE_VOICE_NAME_BASE,NATIVE_VOICE_NAME_LIMIT} from './native-voice-vocabulary.js';
 import {createNativeVoiceRecognition} from './native-voice-recognition.js';
+import {nativeAnsiDisplay} from './native-ansi-text.js';
 // Voice commands option (port addition, off by default), game side. Enabling
 // parses the player's original vocabulary resources and installs the Petz 4
 // pipeline as world.nativeVoiceRecognition; disabling removes it, so the world
@@ -11,7 +12,7 @@ export function createBrowserVoiceGame(world,{pets}){
  if(typeof pets?.descriptorRows!=='function')throw TypeError('Voice commands require the pet registry.');
  let voice=null,summary=null;
  const rows=()=>pets.descriptorRows().slice(0,NATIVE_VOICE_NAME_LIMIT);
- const names=()=>rows().map((row,i)=>({id:NATIVE_VOICE_NAME_BASE+i,text:latin1(row.field2)}));
+ const names=()=>rows().map((row,i)=>({id:NATIVE_VOICE_NAME_BASE+i,text:nativeAnsiDisplay(latin1(row.field2))}));
  function snapshot(){return{enabled:voice!==null,words:summary?.words??[],names:voice?names():[],...(voice?voice.snapshot():{})};}
  function enable({resources}={}){
   if(!Array.isArray(resources)||!resources.length)throw TypeError('Voice commands need the original vocabulary resources.');

@@ -8,7 +8,7 @@ class Control:
 class Page:
  def __init__(self):self.log=[]
  def locator(self,selector):
-  assert selector=='[role=menubar] [data-ui-control="menu.file"]:visible'
+  assert selector=='[role=menubar]:not([role=dialog] *) [data-ui-control="menu.file"]:visible'
   return Control('File',self.log)
  def get_by_role(self,role,**kw):
   assert role=='menuitem' and kw['name'].match('Exit\tAlt+F4') and kw['name'].match('Save Petz') is None

@@ -1,0 +1,33 @@
+[Flat Clothing] ; leopard pants
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,EarringL,EarringR,NoseThing,Glasses
+Pant
+; textures                           isremapable    width height (optional)
+\art\textures\leopard.bmp             0
+\art\textures\leopard.bmp			0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+49      35     -1      1     -1       1         0       1
+19      35     -1      1     -1      -1         1       1
+16      35     -1      1     -1       1         0       1
+43      35     -1      1     -1       1         0       1
+40      35     -1      1     -1       1         0       1
+0       35     -1      1     -1       1         0       1
+24      35     -1      1     -1       1         0       1
+#1 ; Cat
+3       35     -1      1     -1       1         0       1
+25      35     -1      1     -1       1         0       1
+32      35     -1      1     -1       1         0       1
+26      35     -1      1     -1       1         0       1
+33      35     -1      1     -1       1         0       1
+0       35     -1      1     -1       1         0       1
+1       35     -1      1     -1       1         0       1
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+;50     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+#1 ; Cat
+; 6     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+##
+end ; paintballs

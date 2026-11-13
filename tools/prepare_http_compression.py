@@ -1,8 +1,14 @@
-"""Prepare verified gzip sidecars offline; never change the raw input tree.
+"""Prepare verified gzip and brotli sidecars offline; never change the raw input tree.
 
 The output manifest is published last. HTTP serving must negotiate encoding and
-validate these descriptors, using the gzip hash as its strong ETag. The mutable
+validate these descriptors, using the representation's hash as its strong ETag. The mutable
 application manifest and dynamically materialized browser-i18n.js stay raw.
+
+Brotli (quality 11) comes from tools/http_brotli.mjs, because Python has no brotli in its standard
+library: `--brotli node` runs it with Node.js now, `--brotli DIR` takes what it prepared earlier in DIR
+(a build stage that has Node but no Python), `--brotli none` makes gzip only, and the default uses Node
+when it is installed. That tool decodes every representation it makes and compares it with the raw file.
+A file whose raw SHA-256 an earlier output (this --out, or --cache DIR) already lists is not compressed again.
 """
 from __future__ import annotations
 
@@ -14,11 +20,16 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import tempfile
 
 
 MANIFEST = 'http-compression.json'
 FORMAT = 'petz-http-compression-v1'
+BROTLI_SCRIPT = Path(__file__).resolve().parent / 'http_brotli.mjs'
+BROTLI_MANIFEST = 'brotli.json'
+HELP_PACKET = 'petz5-help.json'
 
 
 def digest(data):
@@ -55,7 +66,7 @@ def bundle_inventory(root):
             result[key] = value
         return result
     value = json.loads(raw, object_pairs_hook=unique_object)
-    if not isinstance(value, dict) or value.get('format') != 'petz-native-application-v1':
+    if not isinstance(value, dict) or value.get('format') not in ('petz-native-application-v1', 'petz-native-application-v2'):
         raise ValueError('Unsupported application manifest')
     entries = value.get('entries')
     if not isinstance(entries, list) or not 1 <= len(entries) <= 256:
@@ -71,9 +82,11 @@ def bundle_inventory(root):
         table = value['bytes']
         if not isinstance(table, dict):
             raise ValueError('Invalid byte table')
-        if 'parts' in table:
-            parts = table['parts']
-            if not isinstance(parts, list) or not 1 <= len(parts) <= 256:
+        # v2 lists one byte file per module (`files`); v1 the parts of one table.
+        listed = 'files' if value['format'].endswith('-v2') else 'parts'
+        if listed in table:
+            parts = table[listed]
+            if not isinstance(parts, list) or not 1 <= len(parts) <= 4096:
                 raise ValueError('Invalid byte table parts')
             if any(not isinstance(part, dict) or type(part.get('size')) is not int or part['size'] <= 0 for part in parts):
                 raise ValueError('Invalid byte table part size')
@@ -139,7 +152,53 @@ def engine_inventory(root):
             and path.name != 'browser-i18n.js'}
 
 
-def prepare(root, out, kind):
+def earlier(directory):
+    """Representations an earlier run left in directory, by raw SHA-256; an unreadable manifest lists none."""
+    try:
+        value = json.loads((directory / MANIFEST).read_bytes())
+        return {entry['rawSha256']: entry for entry in value['entries']} if value['format'] == FORMAT else {}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def earlier_gzip(caches, identity):
+    for directory, known in caches:
+        try:
+            entry = known[identity[1]]
+            body = (directory / entry['gzip']).read_bytes()
+            if entry['rawSize'] == identity[0] and entry['gzip'] == entry['gzipSha256'] + '.gz' == digest(body) + '.gz':
+                return body
+        except (OSError, KeyError, TypeError):
+            pass
+    return None
+
+
+def brotli_representations(root, out, names, source, cache):
+    """{path: its row of tools/http_brotli.mjs} and the directory holding the .br files."""
+    if source == 'node':
+        node = shutil.which('node')
+        if node is None:
+            raise ValueError('Brotli representations need Node.js (tools/http_brotli.mjs); or use --brotli DIR or --brotli none')
+        with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8') as listing:
+            json.dump(sorted(names), listing)
+        try:
+            command = [node, str(BROTLI_SCRIPT), '--root', str(root), '--out', str(out), '--list', listing.name]
+            if cache is not None:
+                command += ['--cache', str(cache)]
+            if subprocess.run(command, check=False).returncode:
+                raise ValueError('Brotli compression failed')
+        finally:
+            os.unlink(listing.name)
+        directory = out
+    else:
+        directory = Path(source).resolve()
+    value = json.loads(checked_path(directory, BROTLI_MANIFEST).read_bytes())
+    if not isinstance(value, dict) or value.get('format') != 'petz-http-brotli-v1' or not isinstance(value.get('entries'), list):
+        raise ValueError('Invalid brotli manifest')
+    return directory, {entry.get('path'): entry for entry in value['entries'] if isinstance(entry, dict)}
+
+
+def prepare(root, out, kind, brotli=None, cache=None):
     root, out = Path(root).resolve(), Path(out).resolve()
     if not root.is_dir() or root == out or root.is_relative_to(out) or out.is_relative_to(root):
         raise ValueError('Raw input and compression output must be separate directory trees')
@@ -148,9 +207,13 @@ def prepare(root, out, kind):
     elif kind == 'engine':
         inventory = engine_inventory(root)
         manifest_hash = None
+    elif kind == 'help':
+        # The help viewer's packet (/api/native-help), from the asset directory's help/ folder.
+        inventory, manifest_hash = {HELP_PACKET: None}, None
     else:
-        raise ValueError('Compression kind must be engine or bundle')
+        raise ValueError('Compression kind must be engine, bundle or help')
     out.mkdir(parents=True, exist_ok=True)
+    caches = [(directory, earlier(directory)) for directory in ([out] if cache is None else [out, Path(cache).resolve()])]
     entries, observed = [], {}
     for relative, expected in sorted(inventory.items()):
         path = checked_path(root, relative)
@@ -159,7 +222,7 @@ def prepare(root, out, kind):
         if expected is not None and identity != expected:
             raise ValueError(f'Resource size or checksum mismatch: {relative}')
         observed[relative] = identity
-        encoded = gzip_bytes(raw)
+        encoded = earlier_gzip(caches, identity) or gzip_bytes(raw)
         if len(encoded) >= len(raw):
             continue
         # Content-addressed output cannot overwrite a representation referenced by
@@ -168,6 +231,22 @@ def prepare(root, out, kind):
         atomic_write(out, encoded_path, encoded)
         entries.append({'path': relative, 'rawSize': len(raw), 'rawSha256': identity[1],
                         'gzip': encoded_path, 'gzipSize': len(encoded), 'gzipSha256': digest(encoded)})
+    if brotli is not None and entries:
+        directory, made = brotli_representations(root, out, [entry['path'] for entry in entries], brotli, cache)
+        for entry in entries:
+            row = made.get(entry['path'])
+            if (row is None or row.get('rawSha256') != entry['rawSha256'] or row.get('rawSize') != entry['rawSize']
+                    or not isinstance(row.get('brSha256'), str) or not re.fullmatch('[a-f0-9]{64}', row['brSha256'])
+                    or row.get('br') != row['brSha256'] + '.br' or type(row.get('brSize')) is not int):
+                raise ValueError(f"Missing or stale brotli representation: {entry['path']}")
+            body = checked_path(directory, row['br']).read_bytes()
+            if len(body) != row['brSize'] or digest(body) != row['brSha256']:
+                raise ValueError(f"Brotli representation size or checksum mismatch: {entry['path']}")
+            if len(body) >= entry['rawSize']:
+                continue
+            if directory != out:
+                atomic_write(out, row['br'], body)
+            entry.update(br=row['br'], brSize=len(body), brSha256=row['brSha256'])
     # Do not commit a manifest assembled across a changing asset preparation.
     for relative, identity in observed.items():
         path = checked_path(root, relative)
@@ -186,12 +265,17 @@ def prepare(root, out, kind):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--kind', choices=('engine', 'bundle'), required=True)
+    parser.add_argument('--kind', choices=('engine', 'bundle', 'help'), required=True)
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--brotli', default='auto', help='node, none, a directory prepared by tools/http_brotli.mjs, or auto (Node when installed)')
+    parser.add_argument('--cache', type=Path, help='An earlier output directory: representations of unchanged files are taken from it')
     args = parser.parse_args()
-    result = prepare(args.root, args.out, args.kind)
-    print(f"Prepared {len(result['entries'])} gzip representations in {args.out}")
+    brotli = ('node' if shutil.which('node') else None) if args.brotli == 'auto' else None if args.brotli == 'none' else args.brotli
+    if args.brotli == 'auto' and brotli is None:
+        print('Node.js is not installed: gzip representations only')
+    result = prepare(args.root, args.out, args.kind, brotli=brotli, cache=args.cache)
+    print(f"Prepared {len(result['entries'])} gzip and {sum('br' in entry for entry in result['entries'])} brotli representations in {args.out}")
 
 
 if __name__ == '__main__':

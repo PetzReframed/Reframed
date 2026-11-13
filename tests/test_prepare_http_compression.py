@@ -4,7 +4,9 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import stat
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -41,6 +43,22 @@ class CompressionTests(unittest.TestCase):
 
     def write_manifest(self, value):
         (self.root / 'manifest.json').write_text(json.dumps(value))
+
+    def test_v2_bundle_lists_every_named_byte_file(self):
+        value = self.bundle()
+        room, toy = self.entry(b'room bytes ' * 500, '.bin'), self.entry(b'toy bytes ' * 500, '.bin')
+        value.update(format='petz-native-application-v2', bytes={'size': room['size'] + toy['size'], 'files': [
+            {'name': 'Area/Room.env', **room}, {'name': 'Toyz/Ball.toy', **toy}]})
+        self.write_manifest(value)
+        result = tool.prepare(self.root, self.out, 'bundle')
+        self.assert_encoded(result)
+        self.assertLessEqual({room['file'], toy['file']}, {entry['path'] for entry in result['entries']})
+        value['bytes']['size'] += 1; self.write_manifest(value)
+        with self.assertRaisesRegex(ValueError, 'size mismatch'):
+            tool.prepare(self.root, self.out, 'bundle')
+        value['bytes'] = {'size': room['size'], 'parts': [room]}; self.write_manifest(value)
+        with self.assertRaisesRegex(ValueError, 'descriptor'):
+            tool.prepare(self.root, self.out, 'bundle')
 
     def assert_encoded(self, result):
         for entry in result['entries']:
@@ -205,6 +223,92 @@ class CompressionTests(unittest.TestCase):
                 else:
                     self.assertEqual(target.read_bytes(), previous)
                 self.assertFalse(list(self.out.glob('.compression-*')))
+
+
+@unittest.skipUnless(shutil.which('node'), 'Brotli representations are made by Node (tools/http_brotli.mjs)')
+class BrotliTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name) / 'raw'
+        self.out = Path(self.temp.name) / 'compressed'
+        self.root.mkdir()
+        (self.root / 'app.js').write_bytes(b'export const game = "petz";\n' * 300)
+        (self.root / 'style.css').write_bytes(b'.case{color:red}\n' * 300)
+        (self.root / 'browser-i18n.js').write_bytes(b'dynamic catalog' * 100)
+
+    def node(self, *args):
+        return subprocess.run(['node', str(tool.BROTLI_SCRIPT), *map(str, args)], capture_output=True, text=True)
+
+    def test_brotli_beside_gzip_decodes_to_the_raw_file_and_is_made_once(self):
+        first = tool.prepare(self.root, self.out, 'engine', brotli='node')
+        self.assertEqual([entry['path'] for entry in first['entries']], ['app.js', 'style.css'])
+        for entry in first['entries']:
+            body = (self.out / entry['br']).read_bytes()
+            self.assertEqual(entry['br'], hashlib.sha256(body).hexdigest() + '.br')
+            self.assertEqual((entry['brSize'], entry['brSha256']), (len(body), hashlib.sha256(body).hexdigest()))
+            self.assertLess(entry['brSize'], entry['gzipSize'])
+            self.assertEqual(stat.S_IMODE((self.out / entry['br']).stat().st_mode) & 0o444, 0o444)
+        # The tool that made them decodes each one and compares it with the raw file.
+        verified = self.node('--root', self.root, '--out', self.out, '--verify')
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertIn('Verified 2 brotli representations', verified.stdout)
+        # Unchanged files are not compressed again: neither gzip nor brotli.
+        with patch.object(tool, 'gzip_bytes', side_effect=AssertionError('compressed again')):
+            self.assertEqual(tool.prepare(self.root, self.out, 'engine', brotli='node'), first)
+        again = self.node('--root', self.root, '--out', self.out)
+        self.assertIn('(0 compressed, 2 reused)', again.stdout)
+        (self.root / 'app.js').write_bytes(b'export const game = "petz 5";\n' * 300)
+        changed = self.node('--root', self.root, '--out', self.out)
+        self.assertIn('(1 compressed, 1 reused)', changed.stdout)
+
+    def test_a_cache_directory_supplies_unchanged_files_to_a_fresh_output(self):
+        first = tool.prepare(self.root, self.out, 'engine', brotli='node')
+        fresh = Path(self.temp.name) / 'fresh'
+        with patch.object(tool, 'gzip_bytes', side_effect=AssertionError('compressed again')):
+            self.assertEqual(tool.prepare(self.root, fresh, 'engine', brotli='node', cache=self.out), first)
+        names = {name for entry in first['entries'] for name in (entry['gzip'], entry['br'])}
+        self.assertEqual({p.name for p in fresh.iterdir()}, names | {tool.MANIFEST, tool.BROTLI_MANIFEST})
+        for name in names:
+            self.assertEqual((fresh / name).read_bytes(), (self.out / name).read_bytes())
+
+    def test_representations_prepared_by_node_alone_are_taken_only_for_the_same_raw_files(self):
+        prepared = Path(self.temp.name) / 'brotli'
+        made = self.node('--root', self.root, '--out', prepared)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        listed = json.loads((prepared / tool.BROTLI_MANIFEST).read_text())
+        self.assertEqual([entry['path'] for entry in listed['entries']], ['app.js', 'style.css'])  # the engine inventory
+        result = tool.prepare(self.root, self.out, 'engine', brotli=prepared)
+        self.assertTrue(all((self.out / entry['br']).read_bytes() == (prepared / entry['br']).read_bytes() for entry in result['entries']))
+        self.assertFalse((self.out / tool.BROTLI_MANIFEST).exists())
+        (self.root / 'app.js').write_bytes(b'export const game = "changed";\n' * 300)
+        with self.assertRaisesRegex(ValueError, 'Missing or stale brotli'):
+            tool.prepare(self.root, self.out, 'engine', brotli=prepared)
+        damaged = prepared / listed['entries'][1]['br']
+        damaged.write_bytes(b'x' * damaged.stat().st_size)
+        (self.root / 'app.js').write_bytes(b'export const game = "petz";\n' * 300)
+        with self.assertRaisesRegex(ValueError, 'checksum mismatch'):
+            tool.prepare(self.root, self.out, 'engine', brotli=prepared)
+
+    def test_node_refuses_a_representation_that_does_not_decode_to_its_raw_file(self):
+        tool.prepare(self.root, self.out, 'engine', brotli='node')
+        listed = json.loads((self.out / tool.MANIFEST).read_text())
+        a, b = listed['entries']
+        a.update(br=b['br'], brSize=b['brSize'], brSha256=b['brSha256'])  # an intact file, of another raw file
+        (self.out / tool.MANIFEST).write_text(json.dumps(listed))
+        refused = self.node('--root', self.root, '--out', self.out, '--verify')
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn('does not decode to its raw file', refused.stderr)
+
+    def test_help_packet_kind_lists_only_the_help_packet(self):
+        help_root = Path(self.temp.name) / 'help'; help_root.mkdir()
+        (help_root / 'petz5-help.json').write_bytes(b'{"topics":"' + b'help ' * 400 + b'"}')
+        (help_root / 'other.json').write_bytes(b'{"other":"' + b'data ' * 400 + b'"}')
+        result = tool.prepare(help_root, self.out, 'help', brotli='node')
+        self.assertEqual([entry['path'] for entry in result['entries']], ['petz5-help.json'])
+        self.assertIn('br', result['entries'][0])
+        with self.assertRaisesRegex(ValueError, 'engine, bundle or help'):
+            tool.prepare(help_root, self.out, 'other')
 
 
 if __name__ == '__main__':

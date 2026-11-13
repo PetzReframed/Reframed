@@ -1,0 +1,6 @@
+{
+  "items": [
+    {"sprite": "Sprite_BagC_X1", "name": "Coal Bag", "id": 10089, "flags": "0x00000003"},
+    {"sprite": "Sprite_Coal_X1", "name": "Coal", "id": 10090, "flags": "0x00000001"}
+  ]
+}

@@ -27,14 +27,19 @@ def close_licence(page):
     """Dismiss the public Licence modal before interacting with the game menu."""
     panel = page.locator('[data-licence=true]')
     if panel.count() and panel.is_visible():
-        panel.get_by_role('button', name='Close', exact=True).click()
+        panel.get_by_role('button', name='OK', exact=True).click()
         panel.wait_for(state='detached')
+
+
+# The game window's own File menu. A native dialog with a menu of its own (the Playscene Editor: Goto, Advanced, File)
+# shows a second File beside it, as in the original, so menu bars inside a dialog are left out.
+GAME_FILE_MENU = '[role=menubar]:not([role=dialog] *) [data-ui-control="menu.file"]:visible'
 
 
 def request_close(page, activate=None):
     """Click (or caller-provided touch) File and Exit; never confirm or call runtime APIs."""
     action = activate if activate is not None else lambda control: control.click()
-    action(page.locator('[role=menubar] [data-ui-control="menu.file"]:visible'))
+    action(page.locator(GAME_FILE_MENU))
     action(page.get_by_role('menuitem', name=re.compile(r'^Exit(?:\s|$)', re.I)))
 
 def strict_close(c):

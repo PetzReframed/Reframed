@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Ski Pants.clo",
+  "origin": "installation",
+  "size": 116520,
+  "sha256": "41656567630ff656f5b7d4b1f05a9686cae45ccaadc9a5813e29af580bb0291b",
+  "manifest": {
+    "source": "Resource/Clothes/Ski Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 56392
+    },
+    "sha256": {
+      "pe/headers.bin": "a90eb1565f07e692e767086d8fd58f02fc3bc019d36bcf380b56c470774ea643",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "ee73113ae4608c0717a361dec4910b6dea8042429185838d65617fb84d7bbf41",
+      "pe/.data.bin": "a0f938f4f0ce9e8086a4d964957f1237e1cc21662d3365331f63791399cbcfc6",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "2d513cf917bb009f0498968cf711b411171d477684b9a213d43278edf271ea15"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSSKI", "language": 1033, "codepage": 0, "rva": 17216, "size": 1512, "sha256": "d5c5b0007a78fe1bf05a0ffbb17027ae646e4043bb153ececb8bba7315d292e6", "kind": "lnz", "file": "lnz/CLOT_PANTSSKI.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSSKI", "language": 1033, "codepage": 0, "rva": 18728, "size": 48108, "sha256": "fcc3377ff3c469b621b853df936d60c169867ef33486c7b8690962e09258010b", "kind": "sprites", "file": "sprites/CLOT_PANTSSKI.spr", "note": {"label": "Ski Pants", "preview": "sprites/CLOT_PANTSSKI.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSSKI_AWAY", "language": 1033, "codepage": 0, "rva": 66840, "size": 5682, "sha256": "f01191b2e85cad1cb1435dc6bce9174ce9b1dcf3e1d3880b073d1dc72d60674d", "kind": "sprites", "file": "sprites/CLOT_PANTSSKI_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSSKI_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSSKI", "language": 1033, "codepage": 0, "rva": 17168, "size": 42, "sha256": "3bbc95df11a3a0d64e9a20024e46ac587d017736b145aa0b7bbce3ca5349985d", "kind": "text", "file": "text/BEVENT_CLOT_PANTSSKI.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSSKI", "language": 1033, "codepage": 0, "rva": 72528, "size": 67, "sha256": "04924e5de4e3a9090e88397475616cc48dc226f95b431fc1ca76ca764a54b8ee", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSSKI.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 72600, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 72680, "size": 94, "sha256": "27449ffa3c90c7ccbe21cdab8a97fae204a260374c15a88f688973aaa7a8214c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17088, "size": 76, "sha256": "cb2eba1a68e7707f99c2882e6f5ea2aaad9697459cb4b80be7a70915a58f9b4b", "kind": "load info", "file": "load info.json"}
+  ]
+}

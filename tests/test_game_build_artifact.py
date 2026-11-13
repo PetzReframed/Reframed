@@ -14,12 +14,12 @@ class GameBuildArtifactTests(unittest.TestCase):
                 'web/native-wasm-kernels.wasm', 'web/native-wasm-kernels-scalar.wasm',
                 'web/content/ui-en.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
                 'deploy/server.py', 'deploy/healthcheck.py', 'deploy/compression.py', 'deploy/web_releases.py',
-                'tools/build_web_release.mjs', 'tools/prepare_http_compression.py', 'tools/verify-native-wasm.cjs',
-                'package.json', 'package-lock.json', '.env.example', 'Dockerfile', 'compose.yaml', 'compose.local-data.yaml']}
+                'tools/build_web_release.mjs', 'tools/prepare_http_compression.py', 'tools/http_brotli.mjs', 'tools/verify-native-wasm.cjs',
+                'package.json', 'package-lock.json', '.env.example', 'Dockerfile', 'compose.yaml']}
 
     def test_deterministic_asset_free_archive_and_exact_contract(self):
         files = self.files()
-        for name in ['assets/source/Resource/Dogz/Pig.dog', 'assets/native-application/data.bin',
+        for name in ['build/assets/source/Resource/Dogz/Pig.dog', 'build/assets/native-application/data.bin',
                      'local/private.pet', '.env', '.env.production', '.env.example.local',
                      'web/.secret.json', 'web/photo.png', 'tests/private.pet',
                      'compose.https.yaml', 'deploy/Dockerfile.gateway', 'deploy/Caddyfile']:
@@ -49,7 +49,7 @@ class GameBuildArtifactTests(unittest.TestCase):
     def test_each_deployment_entrypoint_is_required_before_output_creation(self):
         for name in ['deploy/server.py', 'deploy/healthcheck.py', 'deploy/compression.py',
                      'deploy/web_releases.py', 'tools/build_web_release.mjs',
-                     'tools/prepare_http_compression.py', 'tools/verify-native-wasm.cjs',
+                     'tools/prepare_http_compression.py', 'tools/http_brotli.mjs', 'tools/verify-native-wasm.cjs',
                      'package.json', 'package-lock.json']:
             with self.subTest(missing=name), tempfile.TemporaryDirectory() as tmp:
                 files = self.files()
@@ -68,7 +68,7 @@ class GameBuildArtifactTests(unittest.TestCase):
             git('config', 'user.email', 'fixture@example.invalid')
             git('config', 'user.name', 'Fixture')
             git('config', 'core.autocrlf', 'false')
-            files = self.files() | {'assets/source/original.dog': b'private'}
+            files = self.files() | {'build/assets/source/original.dog': b'private'}
             for name, data in files.items():
                 p = root/name
                 p.parent.mkdir(parents=True, exist_ok=True)

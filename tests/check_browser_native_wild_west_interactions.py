@@ -64,7 +64,10 @@ def run(browser,origin,args):
   original_level=initial['rows']['trough']['level'];strokes=[]
   for number in range(1,4):
    ready=wait(lambda s:idle(s['rows']['handle']) and not s['rows']['trough']['drinking'],'idle handle and available trough')
-   before_sounds=len(ready['sounds']);click(centre(ready['rows']['handle']['rect']))
+   # The handle does not claim the pointer, so the Case behind its lower part takes the same press, as in the original
+   # (quirks.md, "A press on the Wild West pump handle also presses the Case behind it"): at the handle's centre three
+   # strokes fold the Case, open it and press its camera button. The handle is pressed above the Case's top edge.
+   handle=ready['rows']['handle']['rect'];before_sounds=len(ready['sounds']);click((centre(handle)[0],handle[1]+20))
    expected=number%3
    done=wait(lambda s:s['rows']['pump']['stroke']==expected and len(s['sounds'])>before_sounds,'accepted handle stroke '+str(number))
    assert done['rows']['trough']['level']==(min(original_level+1,3) if number==3 else original_level),done

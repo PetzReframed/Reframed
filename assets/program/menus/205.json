@@ -1,0 +1,19 @@
+{
+  "template": "MENU",
+  "items": [
+    {"text": "Popup", "items": [
+      {"id": 20106, "text": "Select This Area"},
+      {"id": 0, "text": ""},
+      {"text": "Hangable", "items": [
+        {"id": 20077, "text": "Yes"},
+        {"id": 20078, "text": "No"}
+      ]},
+      {"text": "Gazeable", "items": [
+        {"id": 20079, "text": "Yes"},
+        {"id": 20080, "text": "No"}
+      ]},
+      {"id": 0, "text": ""},
+      {"id": 20048, "text": "Delete This Area"}
+    ]}
+  ]
+}

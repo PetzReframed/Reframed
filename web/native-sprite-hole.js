@@ -15,6 +15,8 @@ import {createNativeHostInitialization} from './native-host-initialization.js';
 import {createNativeAlpoIdAllocation} from './native-alpo-id-allocation.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
+import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
 import {createNativeToyDrawing} from './native-toy-drawing.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
@@ -182,7 +184,11 @@ export function createNativeSpriteHole(world){
   if(flags&1)call('freeNativePetConstruction',actor);return actor;
  }
  //4b06d0: surface1/2/11 names D1/G1/S1; other surfaces leave the buffer untouched.
+ // Area_Editor::GetHoleTypeName 1000e480 (Editor.env +128): the hole kind of the point (GetPropertyAt 1000e520, key 0: a
+ // below-horizon area's +3cc4 or the scene's +c88) indexes "\0SDG" (24d30); sprintf "%c1" (24d2c) names S1, D1 or G1 and
+ // kind 0 leaves the buffer untouched.
  function surfaceName(area,point,out){
+  if(world.invokeNativeHoleAreaVirtual===undefined&&isNativeEditorAreaTable(area.field0)){const letter='\0SDG\0'.charCodeAt(createNativeAlpoPhysicsArea(world).editorProperty(area,0,point));if(!letter)return 0;out.set([letter,0x31,0]);return 1;}
   const surface=world.invokeNativeHoleAreaVirtual!==undefined?call('invokeNativeHoleAreaVirtual',area,area.field0,0xb4,point):createNativeAlpoEventSound(world).areaVirtual(area,area.field0,0xb4,point);
   const name=SURFACE_NAMES[surface];if(name===undefined)return 0;
   out.set([...name].map(c=>c.charCodeAt(0)).concat(0));return 1;

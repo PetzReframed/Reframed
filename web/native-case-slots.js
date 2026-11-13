@@ -2,7 +2,8 @@
 // slots. Petz 5's Case (Sprite_Case) has exactly two pet slots: SpriteReferences
 // +3d98/+3da8 (targets +3da4/+3db4), roster indices +3db8/+3dbc, the selected
 // slot +3dc0 and the slot pets' leaving flags +3d6e/+3d6f. Deployment key
-// PETZ_MAX_PETS (2..10, default 2) sets the most slots; 2 creates nothing
+// PETZ_MAX_PETS (2..PETZ_MAX_PETS_CAP, at most 80; default 2) or the player's
+// Cheat Options limit sets the most slots; 2 creates nothing
 // here and every Case body runs its original code. Above 2 the Case keeps
 // a list of logical slots: 0 and 1 stay the native fields; 2..max-1 are
 // SpriteReferences of the same type (5b6400) in one extra heap allocation, with
@@ -21,8 +22,11 @@ import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {constructNativeSpriteReference,createNativeReferenceLink,NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE} from './native-reference-link.js';
 import {createNativeTextureDrawing} from './native-texture-drawing.js';
 
-export const NATIVE_CASE_MAX_PETS_LIMIT=10;
-// The deployment value: an integer 2..10; anything else is the original 2.
+// 1000: adopted pets take IDs 3000..3999 (4ddfe0 GetUniqueID(3000)), the only pet commands the
+// Oberon prefilter 4ce4b0 passes to the Case, so no more than 1000 pets can be taken out. The
+// settings allow at most 80 (memory: MAX_PETS_LIMIT in petz/runtime_config.py).
+export const NATIVE_CASE_MAX_PETS_LIMIT=1000;
+// The applied value: an integer 2..1000; anything else is the original 2.
 export function nativeCaseMaxPets(value){return Number.isInteger(value)&&value>=2&&value<=NATIVE_CASE_MAX_PETS_LIMIT?value:2;}
 
 // The arrow buttons: 13 x (slot button height) pixels, joined directly to each
@@ -36,7 +40,7 @@ const COLORS=Object.freeze({fill:[0x0b,0x60,0x9e],edge:[0x58,0xc2,0xf3],glyph:[0
 const UP=Object.freeze(['...X...','..XXX..','.XXXXX.','XXXXXXX']),DOWN=Object.freeze([...UP].reverse());
 
 export function createNativeCaseSlots(world,max){
- if(!Number.isInteger(max)||max<3||max>NATIVE_CASE_MAX_PETS_LIMIT)throw Error('Native Case slots require a maximum of 3..10 pets.');
+ if(!Number.isInteger(max)||max<3||max>NATIVE_CASE_MAX_PETS_LIMIT)throw Error(`Native Case slots require a maximum of 3..${NATIVE_CASE_MAX_PETS_LIMIT} pets.`);
  const states=new WeakMap(),links=createNativeReferenceLink(world),nil=x=>x===null||x===0||x===undefined;
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native Case slots require ${n}.`);return world[n](...a);};
  function state(s){

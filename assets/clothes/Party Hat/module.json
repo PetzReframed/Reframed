@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Party Hat.clo",
+  "origin": "installation",
+  "size": 77912,
+  "sha256": "6c79b8a5f1cb1f3be6232b53d1164a2f914a332d3103187a947d82ca5cf6098f",
+  "manifest": {
+    "source": "Resource/Clothes/Party Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 9992
+    },
+    "sha256": {
+      "pe/headers.bin": "9512b29686a592fdab1fa9c2acd9eefce93f497648fba948e6343a2d271bd921",
+      "pe/.text.bin": "867c0553dbc2ae8c7a148463efad50c3e6d702bf19e4bdd70339f8b7586f939f",
+      "pe/.rdata.bin": "9f1d3e96bfa8bfb8616c2f6d6e8759e6a043a855dd22923d5e7ec314834af873",
+      "pe/.data.bin": "2495e3682ae34ea982f6832d216ed3847b9263f2aef93c036e4e259ebf5386cc",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "8b85ccff60aed37b7c5b6ac05d8280a42cc0224935d606154551f1059a0b560c"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Clown Nose/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATPARTY", "language": 1033, "codepage": 0, "rva": 21216, "size": 4165, "sha256": "0d0a999ea235a884ed937a60a511e10077d963b08d58275bff0fd2ae9cb9ea37", "kind": "lnz", "file": "lnz/CLOT_HATPARTY.clz"},
+    {"type": "SPR", "name": "CLOT_HATPARTY_AWAY", "language": 1033, "codepage": 0, "rva": 25384, "size": 4753, "sha256": "37744c54f490649353db2f14df70445549bdf047ebccae46eae8269f682354ee", "kind": "sprites", "file": "sprites/CLOT_HATPARTY_AWAY.spr", "note": {"preview": "sprites/CLOT_HATPARTY_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATPARTY", "language": 1033, "codepage": 0, "rva": 30144, "size": 84, "sha256": "ca3ef0ba5b4966c0a434d4160541aaf0852ddb25e2a896037f3dd98b452d7bbc", "kind": "text", "file": "text/BEVENT_CLOT_HATPARTY.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATPARTY", "language": 1033, "codepage": 0, "rva": 30232, "size": 62, "sha256": "fd1273b56b02a02bd6d27168d7f3001e43bed3adb7351ad8d15c8cd586253bf8", "kind": "text", "file": "text/SOUNDS_CLOT_HATPARTY.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 30296, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 30376, "size": 94, "sha256": "100fc962d323b277bb8e4c3c81c79d0e4cbe6fded17230bf253b5db311aec050", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "5a3044d93dea92ffd273248e516b58ea4de86d5cf692ed034f53da3215e3ad0b", "kind": "load info", "file": "load info.json"}
+  ]
+}

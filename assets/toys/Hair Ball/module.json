@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Hair Ball.toy",
+  "origin": "installation",
+  "size": 140364,
+  "sha256": "d7e9d170eab3240b952ba20552c3458bd5882dad5fc6237a32af2699de337d56",
+  "manifest": {
+    "source": "Resource/Toyz/Hair Ball.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 81920,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 98304,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 102400,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 77840
+    },
+    "sha256": {
+      "pe/headers.bin": "b76234fa1e0cad0e93a881ff9de2e6ab1cb32752f476e95cc054ca5798b68797",
+      "pe/.text.bin": "f412f476af569de5ea917a1312671a3b52eac98a4e7a4f79bd3f184c26ed82d2",
+      "pe/.rdata.bin": "89d9104894bbe7460ffaa3707ca7feefd551b27f372e10ff9a532631d703e7d1",
+      "pe/.data.bin": "cd12674a9f67c8a81a883e2af4536e602a2d5027bb46c05175021f4039a32b3f",
+      "pe/.reloc.bin": "5bbb670e5848e65ec51e1d59544a2d51557fc8fa1a1a0750471018eeec4379af",
+      "pe/debug.bin": "0b971b1f57ef05d416d55422b5cb22f0dfa4a024dfabb2f2ed58ca90ec3277b2"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "BALL_H1", "language": 1033, "codepage": 0, "rva": 17360, "size": 59939, "sha256": "cb4a34c5ac20410ef5b004d9f2c79a26235f65238c61167da4ecd95b1f5c1d40", "kind": "sprites", "file": "sprites/BALL_H1.spr", "note": {"label": "Hair Ball", "preview": "sprites/BALL_H1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BALL_H1_AWAY", "language": 1033, "codepage": 0, "rva": 77304, "size": 1320, "sha256": "d22dda3f7154d68101fa61d85459f868df80225bf215269264dd4b7c803b66fa", "kind": "sprites", "file": "sprites/BALL_H1_AWAY.spr", "note": {"preview": "sprites/BALL_H1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BALL_H1", "language": 1033, "codepage": 0, "rva": 78624, "size": 42, "sha256": "ccab2defc1b978033576de59389886c9ae8ac64d1c901ced58920ec9875b6a93", "kind": "text", "file": "text/BEVENT_BALL_H1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BALL_H1", "language": 1033, "codepage": 0, "rva": 78672, "size": 122, "sha256": "d227809720695b505c9a8e4cde087fd9773e5e10684bb15e10d0494a84e0593d", "kind": "text", "file": "text/SOUNDS_BALL_H1.txt"},
+    {"type": "WAV", "name": "FOHAIRBDROP1", "language": 1033, "codepage": 0, "rva": 78800, "size": 2970, "sha256": "c51ae04f82c5aad3db0fb8d240d9d099c59cba427313365f3de64f89d85d3a47", "kind": "sounds", "file": "sounds/FOHAIRBDROP1.wav", "note": {"label": "fohairbdrop1", "shipped": {"riffSize": 2969, "dataSize": 2887}, "wavSha256": "ca78eca7e6102210a1f7455afadb9f34ea861e5d1247581e0f682388e3088194"}},
+    {"type": "WAV", "name": "FOHAIRBDROP2", "language": 1033, "codepage": 0, "rva": 81776, "size": 4846, "sha256": "382826ea72cecf9614ace0515453ac6a3031b6699b56d7c8df6757696e1cbafa", "kind": "sounds", "file": "sounds/FOHAIRBDROP2.wav", "note": {"label": "fohairbdrop2", "shipped": {"riffSize": 4846, "dataSize": 4751}, "wavSha256": "a1325f3190a0509deff63a1cbf13844117ead4f413a727ff3ba77813de3b16f6"}},
+    {"type": "WAV", "name": "FOHAIRBPICK1", "language": 1033, "codepage": 0, "rva": 86624, "size": 3488, "sha256": "ba0ce19b064ccbc0c6ae89656c791947e5c42b7cf3e6261e72e46c579d0ad241", "kind": "sounds", "file": "sounds/FOHAIRBPICK1.wav", "note": {"label": "fohairbpick1", "shipped": {"riffSize": 3487, "dataSize": 3402}, "wavSha256": "0ed801b884e1588ba88340bad495156a801443dd7ea2b9e85d37058a4651461f"}},
+    {"type": "WAV", "name": "FOHAIRBPICK2", "language": 1033, "codepage": 0, "rva": 90112, "size": 3938, "sha256": "0d4da20da64ee2a93cb3fcdbda5f780cc6d7de24bd4bb2119d7719b4d8eb9edf", "kind": "sounds", "file": "sounds/FOHAIRBPICK2.wav", "note": {"label": "fohairbpick2", "shipped": {"riffSize": 3938, "dataSize": 3849}, "wavSha256": "3a77d00ff560f17570708e2c15ba14a4cae3633b2a1c169bd3d0bf21fbdd7f03"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 94056, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 94136, "size": 82, "sha256": "ec9ec294b6fc4a8b00917f66be1061d70b8e090f743dbce09c17f9625b147097", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17280, "size": 76, "sha256": "e381ebf92f58c5e2f78161cb82a9eeccf08986da290fd70f2b6e62d99a521f55", "kind": "load info", "file": "load info.json"}
+  ]
+}

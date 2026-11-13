@@ -1,0 +1,9 @@
+Sounds root path=Art\NewDownloads\Toyz\Chew_L1\Sounds
+Leprechaun1.wav
+Leprechaun2.wav
+Leprechaun3.wav
+Leprechaun4.wav
+Leprechaun5.wav
+Leprechaun6.wav
+Leprechaun7.wav
+Leprechaun8.wav

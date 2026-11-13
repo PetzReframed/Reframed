@@ -96,6 +96,7 @@ import {createNativeCarrotSeed,isNativeCarrotSeedTable} from './native-carrot-se
 import {createNativeSpriteWateringCan,NATIVE_SPRITE_WATERING_CAN_SLOTS} from './native-sprite-watering-can.js';
 import {createNativeSpriteFlowers,NATIVE_FLOWERS_SLOTS,NATIVE_BUTTERFLY_SLOTS,isNativeFlowersTable} from './native-sprite-flowers.js';
 import {createNativeToyNightLight,isNativeNightLightTable,NATIVE_NIGHT_LIGHT_SLOTS} from './native-toy-night-light.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 const nil=value=>value===null||value===0;
 // AlpoSprite byte getters a drop test asks of the dropped sprite: +140 GetBaskable 4205a0, +144 GetCaseable 4205b0,
 // +14c 4205d0 (Hole), +150 4205e0 (Paint Can), +154 4205f0 (Surprise), +158 GetSBoxable 420600, +15c GetTBoxable 420610, +178 420680.
@@ -262,6 +263,7 @@ export function createNativeToyUpdateVirtuals(world){
     if(slot===0x274&&['pillow','post'].includes(nativeFamilyRoomToyKind(table)))return createNativeToyUse(world,virtual).use(actor,...args); //both modules jump to exe export 6290 (SetUsed 4a88f0)
     if(slot===0x274&&['legacyglobe','vacuum','jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','vase','bugbarn','legacyroach','medicine','dogbed','skateboard','carpet','plane','surprise','surpriselid','bubblemaker','bubble','redcar','easterbasket','easteregg','menorah','wwfind','flute','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','spra','mist','wcan','danc','hole'].includes(nativeFamilyRoomToyKind(table)))return createNativeToyUse(world,virtual).use(actor,...args); //Sprite_TBox 5b46a4, Sprite_Trea 5b4350, Sprite_Food 5af94c and Sprite_Crum 5af5f8 keep SetUsed 4a88f0
     if(slot===0x274&&(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)))return createNativeToyUse(world,virtual).use(actor,...args); //Nursery props import AlpoSprite::SetUsed 4a88f0, exe export 6290
+    if(slot===0x274&&(nativeFamilyRoomToyKind(table)==='clock'||isNativePictureFrameTable(table)))return createNativeToyUse(world,virtual).use(actor,...args); //Sprite_Cloc 5ad5ac and its six modules (Bird Feeder, Cuckoo, Art Deco and School Clock, Cat and Paw Night Light) and Sprite_Pict 5b1998 and its five frames keep AlpoSprite::SetUsed 4a88f0 (exe export 6290); StateSwatting62 asks it of a swatted toy
     if(slot===0x198)return createNativeToyPickup(world,virtual).pickup(actor,...args);
     // A refill replays the Basket's drop animation without a real drop; retain its drawing origin.
     if(slot===0x19c&&nativeFamilyRoomToyKind(table)==='easterbasket')return createNativeToyPickup(world,virtual).release(actor,args[0],args[1],s.field3c48===actor);
@@ -309,6 +311,8 @@ export function createNativeToyUpdateVirtuals(world){
    if(['fthr','snwb'].includes(nativeAdoptionBallKind(table))&&slot===0x2b8)return createNativeToyClassOverrides(world).virtual(actor,table,slot,...args); //percentChance 420b90
    if(slot===0x274&&['chew','ragdoll','fthr'].includes(nativeAdoptionBallKind(table)))return createNativeToyClassOverrides(world).virtual(actor,table,slot,...args); //Sprite_Chew SetUsed 495aa0, imported by the chew and doll modules
    if(slot===0x274&&(['star','yarn','toss','beach','hoop','flag','snwb'].includes(nativeAdoptionBallKind(table))||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))))return createNativeToyUse(world,virtual).use(actor,...args); //AlpoSprite::SetUsed 4a88f0, imported by the ball, disc and ToySprite3D modules
+   if(slot===0x274&&['dirt','clotmore'].includes(nativeStarterToyKind(table)))return createNativeToyUse(world,virtual).use(actor,...args); //Sprite_Dirt 5aeec0 and Sprite_Clot_More 5adcac (the 87 More garment modules) keep AlpoSprite::SetUsed 4a88f0
+   if(slot===0x2a8&&nativeStarterToyKind(table)==='dirt')return createNativeAlpoEventSound(world,virtual).handle(actor,...args); //Sprite_Dirt +2a8 is PlayFoleySound 4a8ce0, which SetUsed asks at speed 30 or more
    if(nativeAdoptionBallKind(table)==='ragdoll'&&NATIVE_TOY_RAGDOLL_SLOTS.includes(slot))return createNativeToyRagdoll(world,virtual).invoke(actor,table,slot,...args); //Scarecrow Ragdoll and Unicorn module bodies
    if(isNativeAutoRollingBallTable(table)&&[0x19c,0x208,0x2b0,0x334,0x338].includes(slot))return createNativeAutoRollingBall(world,virtual).invoke(actor,table,slot,...args); //module bodies
    if(isNativeAutoRollingBallTable(table)&&slot===0x2a8)return createNativeAlpoEventSound(world,virtual).handle(actor,...args); //PlayFoleySound 4a8ce0
@@ -326,6 +330,10 @@ export function createNativeToyUpdateVirtuals(world){
    if(slot===0x19c&&['star','yarn','chew','plush','crab','bttl','fthr','fbug'].includes(nativeAdoptionBallKind(table)))return createNativeToyPickup(world,virtual).release(actor,...args); //release4ebb50; Toss and Beach Ball override it
    if(slot===0x1f8)return createNativeToySceneMembership(world).refresh(actor);
   }
+  // Every breed table keeps XSprite::GetShouldIBeDeleted 420c90 (+68, byte +1c8) and AlpoSprite::GetAdjValue 4206c0 (+18c, +3ac4[i]), as do the
+  // Kitchen cabinet (Sprite_Cabn), Treasure Chest, Surprise present, Coal Bag and MouseSprite 5b7124: Sprite_PBru::AddInHostExtraCode 49dc10 screens
+  // the pet or other Host the Brush enters (ManyMatch::ScreenAlpo 4ca170, AdjMatch::Test 4ca4b0).
+  if((slot===0x68||slot===0x18c)&&(isNativeBreedVtable(table)||isNativeKitchenCabinetTable(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root||['chest','coalbag','surprise'].includes(nativeFamilyRoomToyKind(table))))return slot===0x68?actor.execution.flag1c8:actor.execution['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)];
   // Every scene prop class keeps XSprite::GetDrawPoint 48d490 at +34; a drop candidate asks it of a released clock hand.
   if(slot===0x34&&nativeKitchenPropKind(table)){const p=createNativeFramePointVirtuals(world).invoke(actor,table,slot);args[0].field0=p.x;args[0].field4=p.y;return args[0];}
   if(world.invokeUnknownNativeToyUpdateVirtual===undefined)throw Error(`Native toy update requires invokeUnknownNativeToyUpdateVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)}).`);

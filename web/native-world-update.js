@@ -196,8 +196,12 @@ export function createNativeWorldUpdate(shell, world) {
     const value = manager();
     const pending = resource(value, "field14");
     if (pending !== null && pending !== resource(value, "field4")) {
+      // Port addition (load on demand, native-asset-store.js): the pending room's files, before the old room is left.
+      if (world.nativeAssets) { const wait = world.nativeAssets.sceneGate(pending, isNativeEditorAreaTable(pending.field0)); if (wait) yield wait; }
       // Port addition: a scene change closes the Case search (browser-case-search.js).
       if (world.nativeCaseSearch) world.nativeCaseSearch.close();
+      // Port addition: and the clothes closet's search row (browser-clothes-closet-filter.js).
+      if (world.nativeClothesClosetFilter) world.nativeClothesClosetFilter.close();
       sceneLifecycle(currentScene(value), 0x74);
       yield* resolveSceneChangesTask(value);
       const previous = resource(value, "field4");
@@ -291,12 +295,15 @@ export function createNativeWorldUpdate(shell, world) {
     const voice = world.nativeVoiceRecognition;
     if (voice) voice.beginFrame(shell);
     yield* updateWorldTask();
-    // Port addition: a WM_MOUSEWHEEL delta no Case input kept this update is dropped, so a
-    // wheel turned where no Case runs never scrolls one later (native-case-phases.js wheel).
+    // Port addition: a WM_MOUSEWHEEL delta no Case or closet input kept this update is dropped, so a
+    // wheel turned where neither runs never scrolls one later (native-case-phases.js wheel,
+    // native-clothes-closet.js wheel).
     if (world.nativeMouseWheelKept) world.nativeMouseWheelKept = false;
     else if (world.nativeMouseWheelDelta) world.nativeMouseWheelDelta = 0;
     // Port addition: a Case search no open Case ran input for this update closes (browser-case-search.js).
     if (world.nativeCaseSearch) world.nativeCaseSearch.endUpdate();
+    // Port addition: a closet search row no closet ran input for this update closes (browser-clothes-closet-filter.js).
+    if (world.nativeClothesClosetFilter) world.nativeClothesClosetFilter.endUpdate();
     // Port addition: the camera options tab follows the Case that ran input (browser-camera-options.js).
     if (world.nativeCameraOptions) world.nativeCameraOptions.endUpdate();
     if (voice) voice.endFrame();

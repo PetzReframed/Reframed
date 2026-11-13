@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Tan Rib Mittens.clo",
+  "origin": "installation",
+  "size": 79798,
+  "sha256": "dc6848db32c709c35c147ce9aa8901a48ea1832a8c4c3a39723c569f7a3a460b",
+  "manifest": {
+    "source": "Resource/Clothes/Tan Rib Mittens.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 17464
+    },
+    "sha256": {
+      "pe/headers.bin": "e363a2b7f628ca4efd4808a1b96a498ad9995ea4ba4bcd90faa51a74f1804ddc",
+      "pe/.text.bin": "5962ff32aec521139e3fada574694ea7be4c6e233a115175d176f891400031cd",
+      "pe/.rdata.bin": "a5cf17848d0d3af6688e067b03ab747f6852c64ccb30a79d7cf5b261921e9fbb",
+      "pe/.data.bin": "4efbbd7e21848975b0751ee9684e1085ccca6ffc9bd6471254b32a9d738fc6f0",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "07bc98d7f469bca28bf707464259a4270d6653cb155a022f61c6555feed7416c"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Daredevil Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "WHITERIB", "language": 1033, "codepage": 0, "rva": 17296, "size": 2100, "sha256": "5d0177c3702ce7dd9a53fc6dc42c2f5fa0ed036d12d0d863c6c783878c8cfac1", "kind": "bitmaps", "file": "bitmaps/WHITERIB.bmp"},
+    {"type": "CLZ", "name": "CLOT_MITTENSTANRIB", "language": 1033, "codepage": 0, "rva": 19400, "size": 2582, "sha256": "d20bcc75c5653a6cfe724b2012b8b6d1741db85d7035362d36bb8ca33bbad3ed", "kind": "lnz", "file": "lnz/CLOT_MITTENSTANRIB.clz"},
+    {"type": "SPR", "name": "CLOT_MITTENSTANRIB", "language": 1033, "codepage": 0, "rva": 21984, "size": 9511, "sha256": "3d70f7d65c6854f80e635f4b91aa98836092d306f65fd4ffc1fefbc3cb3e57cc", "kind": "sprites", "file": "sprites/CLOT_MITTENSTANRIB.spr", "note": {"label": "Tan Rib Mittens", "preview": "sprites/CLOT_MITTENSTANRIB.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_MITTENSTANRIB_AWAY", "language": 1033, "codepage": 0, "rva": 31496, "size": 2020, "sha256": "1c97c5a9983934c2c55d62b88931cc9295c5ab1f26a046d8f4bed12ecda7eef3", "kind": "sprites", "file": "sprites/CLOT_MITTENSTANRIB_AWAY.spr", "note": {"preview": "sprites/CLOT_MITTENSTANRIB_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_MITTENSTANRIB", "language": 1033, "codepage": 0, "rva": 33520, "size": 42, "sha256": "2bfc163172223c44ab2213cc25218523d1257f3260bab05ddaef031340c9284c", "kind": "text", "file": "text/BEVENT_CLOT_MITTENSTANRIB.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_MITTENSTANRIB", "language": 1033, "codepage": 0, "rva": 33568, "size": 67, "sha256": "7c69d15311f9aa9ad06855fa07d7befb428277340414daf85ca2a099cc5bb005", "kind": "text", "file": "text/SOUNDS_CLOT_MITTENSTANRIB.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 33640, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 33720, "size": 128, "sha256": "863c3ebf483fc02643fbb6566a42817cdbe0bda1a3811e83183d8c7dd4fbba67", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17216, "size": 76, "sha256": "7ce2ab8210829d02620dd356f1c9c37727ae4da0f668cfb4c20bbe0d9711f210", "kind": "load info", "file": "load info.json"}
+  ]
+}

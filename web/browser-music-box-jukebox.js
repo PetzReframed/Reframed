@@ -65,13 +65,15 @@ export function createBrowserMusicBoxJukebox({container,runtime,sound,i18n,stora
   Object.assign(body.style,{minHeight:'0',overflow:'auto'});
   const allowed=action=>jukeboxAllowed(action,p.state.state);
   // The Play/Pause toggle shows what a press does: Pause while a song plays, otherwise Play.
+  // The status tells a box that plays without its song (the original's Play Sound Effects option is
+  // off, which stops the song: RunUpdate 10001d0e) from one that is heard.
   const face=(button,name,text)=>{button.innerHTML=icon(name);button.setAttribute('aria-label',text);button.title=text;};
   const toggleShows=()=>{const action=p.state.state==='playing'?'pause':'play';if(p.toggle.dataset.jukeboxControl!==action){p.toggle.dataset.jukeboxControl=action;face(p.toggle,action,t('jukebox.'+action));}};
   const mark=index=>{for(const [i,row] of [...list.children].entries())row.setAttribute('aria-selected',String(i===index));const row=list.children[index];if(row)list.setAttribute('aria-activedescendant',row.id);};
   const reveal=index=>{const row=list.children[index];if(!row||!(row.offsetHeight>0))return;const top=row.offsetTop,bottom=top+row.offsetHeight;if(top<list.scrollTop)list.scrollTop=top;else if(bottom>list.scrollTop+list.clientHeight)list.scrollTop=bottom-list.clientHeight;};
   function paint(snapshot){if(active!==p)return;if(!snapshot.available){close();return;}p.state=snapshot;
    const names=snapshot.tracks;if(names.join('\0')!==p.names){p.names=names.join('\0');p.shown=-1;list.replaceChildren(...names.map((name,index)=>{const row=doc.createElement('div');row.id='jukebox-track-'+index;row.setAttribute('role','option');row.textContent=name;return row;}));}
-   if(snapshot.index!==p.shown){p.shown=snapshot.index;mark(snapshot.index);reveal(snapshot.index);}status.textContent=t('jukebox.'+snapshot.state);toggleShows();
+   if(snapshot.index!==p.shown){p.shown=snapshot.index;mark(snapshot.index);reveal(snapshot.index);}status.textContent=t(snapshot.state==='playing'&&snapshot.audible===false?'jukebox.silent':'jukebox.'+snapshot.state);toggleShows();
   }
   // One command at a time; a newer request replaces a waiting one and is dropped if the state no longer allows it.
   // The Repeat choice waits separately, so a track choice cannot replace it.

@@ -10,7 +10,7 @@ EH={20768: [[429065504, 1, 268456256], [[-1, 268449664]]], 20808: [[429065504, 1
 class GoldfishBowlSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=ROOT/'assets/source/Resource/Toyz/Goldfish Bowl.toy';cls.p=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=ROOT/'build/assets/source/Resource/Toyz/Goldfish Bowl.toy';cls.p=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def test_complete_bodies_and_ownership_unwind_tables(self):
   self.assertEqual(hashlib.sha256(self.path.read_bytes()).hexdigest(),'6329fbc954685646569655b549eb2e8d9c585c01306a701f521c58be06a6646f')
   for a,(n,sha)in BODIES.items():
@@ -25,7 +25,7 @@ class GoldfishBowlSource(unittest.TestCase):
  def test_pair_candidate_preserves_all_original_data_resources(self):
   rows=json.loads((ROOT/'tests/fixtures/fish-pair-candidate/inventory.json').read_text());self.assertEqual(len(rows),2);self.assertEqual([len(r['resources'])for r in rows],[12,18])
   for row in rows:
-   pe=PeFile(ROOT/'assets/source/Resource'/row['container']);self.assertEqual(row['sha256'],hashlib.sha256(pe.data).hexdigest());self.assertEqual(row['size'],len(pe.data));self.assertEqual([(r['type'],r['name'],r['language'],r['offset'],r['size'])for r in row['resources']],[(r.kind,r.name,r.language,r.offset,r.size)for r in pe.resources])
+   pe=PeFile(ROOT/'build/assets/source/Resource'/row['container']);self.assertEqual(row['sha256'],hashlib.sha256(pe.data).hexdigest());self.assertEqual(row['size'],len(pe.data));self.assertEqual([(r['type'],r['name'],r['language'],r['offset'],r['size'])for r in row['resources']],[(r.kind,r.name,r.language,r.offset,r.size)for r in pe.resources])
    for r in row['resources']:self.assertEqual(hashlib.sha256(pe.data[r['offset']:r['offset']+r['size']]).hexdigest(),r['sha256'])
  def test_mask_frame_empty_path_and_complete_dirty_region_argument(self):
   asm={i.address:f'{i.mnemonic} {i.op_str}'.strip()for i in self.md.disasm(self.p.get_data(0x2840,0x2c01-0x2840),0x2840)}

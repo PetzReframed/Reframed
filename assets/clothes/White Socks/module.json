@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/White Socks.clo",
+  "origin": "installation",
+  "size": 83754,
+  "sha256": "8c388ed5d6cab5ae598b155b13c6dbcaf53bd9664ea93a768bd1fbca99744b03",
+  "manifest": {
+    "source": "Resource/Clothes/White Socks.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 24576,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 20560
+    },
+    "sha256": {
+      "pe/headers.bin": "0cff09c586201898c1e99e29037e6d2e79db65b6de04f8d23821fcb4e305b766",
+      "pe/.text.bin": "e2bb884ca9978a03b264fe3ea37d9f6676c0c6c8a4fc9fabf6bab810225bc5d8",
+      "pe/.rdata.bin": "2b609325a9741e62bbddadf5c509cb52be98c48bf0f08d88483292b89524ea75",
+      "pe/.data.bin": "1c535abc9b6f4eeb3390839b601ee0e18ca29bf22d9c42f68a21efdb74ff36a0",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "0f74c00d625340cbc0564da5798d205444141ee1a2f884327f30c4fbb4e5d3fa"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Argyle Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SOXWHITE", "language": 1033, "codepage": 0, "rva": 17168, "size": 5039, "sha256": "1dbca350ff3c392fbd85f045451b94e2fb0ef29524746e97064700b758dd67bb", "kind": "lnz", "file": "lnz/CLOT_SOXWHITE.clz"},
+    {"type": "SPR", "name": "CLOT_SOXWHITE", "language": 1033, "codepage": 0, "rva": 22208, "size": 12642, "sha256": "54a21319de71bc02a465a837ba021504b744067adfacd7f5989abc1e18f05533", "kind": "sprites", "file": "sprites/CLOT_SOXWHITE.spr", "note": {"label": "White Socks", "preview": "sprites/CLOT_SOXWHITE.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SOXWHITE_AWAY", "language": 1033, "codepage": 0, "rva": 34856, "size": 1787, "sha256": "043f3fc4ae1356ae95eeb574a239822f9af76cedc83c2c8f0f00357811bd9ad8", "kind": "sprites", "file": "sprites/CLOT_SOXWHITE_AWAY.spr", "note": {"preview": "sprites/CLOT_SOXWHITE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SOXWHITE", "language": 1033, "codepage": 0, "rva": 36648, "size": 42, "sha256": "9ec5403693c425b5f8ae64ac72b961350f3766c07aa96ea264b746da7e6efa18", "kind": "text", "file": "text/BEVENT_CLOT_SOXWHITE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SOXWHITE", "language": 1033, "codepage": 0, "rva": 36696, "size": 62, "sha256": "d61ad3e19a047d2d285c64cf88b85a276693559d40c9775e96a07fef4191c723", "kind": "text", "file": "text/SOUNDS_CLOT_SOXWHITE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 36760, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 36840, "size": 102, "sha256": "adc55ab9f8737db9bb20b713cc0eca70e364b9c13b6ceacada6eed8838975d0a", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17088, "size": 76, "sha256": "4206fa07f7db7554c7ff0192d44d9321079355ca69898d093a613b3860d9b2bb", "kind": "load info", "file": "load info.json"}
+  ]
+}

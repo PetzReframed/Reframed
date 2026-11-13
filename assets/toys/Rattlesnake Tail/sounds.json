@@ -1,0 +1,9 @@
+{
+ "RATTLE01": {"file": "sounds/RATTLE01.wav", "label": "rattle01", "format": "PCM 16-bit, 22050 Hz, mono, 1.125 s", "lists": {"Toyz/Rattlesnake Tail.toy SOUNDS_RTLE_X1": [2]}},
+ "RATTLE02": {"file": "sounds/RATTLE02.wav", "label": "rattle02", "format": "PCM 16-bit, 22050 Hz, mono, 0.653 s", "lists": {"Toyz/Rattlesnake Tail.toy SOUNDS_RTLE_X1": [3]}},
+ "RATTLE03": {"file": "sounds/RATTLE03.wav", "label": "rattle03", "format": "PCM 16-bit, 22050 Hz, mono, 1.586 s", "lists": {"Toyz/Rattlesnake Tail.toy SOUNDS_RTLE_X1": [4]}},
+ "RATTLE04": {"file": "sounds/RATTLE04.wav", "label": "rattle04", "format": "PCM 16-bit, 22050 Hz, mono, 1.784 s", "lists": {"Toyz/Rattlesnake Tail.toy SOUNDS_RTLE_X1": [5]}},
+ "RATTLE05": {"file": "sounds/RATTLE05.wav", "label": "rattle05", "format": "PCM 16-bit, 22050 Hz, mono, 1.883 s", "lists": {"Toyz/Rattlesnake Tail.toy SOUNDS_RTLE_X1": [6]}},
+ "RATTLEDR01": {"file": "sounds/RATTLEDR01.wav", "label": "rattledr01", "format": "PCM 16-bit, 22050 Hz, mono, 0.317 s", "lists": {"Toyz/Rattlesnake Tail.toy SOUNDS_RTLE_X1": [0]}},
+ "RATTLEDR02": {"file": "sounds/RATTLEDR02.wav", "label": "rattledr02", "format": "PCM 16-bit, 22050 Hz, mono, 0.312 s", "lists": {"Toyz/Rattlesnake Tail.toy SOUNDS_RTLE_X1": [1]}}
+}

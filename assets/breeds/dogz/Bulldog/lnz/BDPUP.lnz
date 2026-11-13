@@ -1,0 +1,50 @@
+; bulldog puppy
+
+[Default Linez File]
+\ptzfiles\dog\bd\bd.lnz
+
+[Default Scales]
+105 	;adult 144	normal pet scale
+115 	;adult 150	normal ball scale
+
+[Leg Extension];adult -5, -10
+-5
+-10
+
+[Body Extension];adult -5
+-15
+
+[Face Extension];adult -20
+-20
+
+[Ear Extension];adult 100
+100
+
+[Head Enlargement];adult 107
+120              		
+0
+
+[Feet Enlargement];adult 90, 0		
+100								
+10
+
+[Move]	
+8,	4, 13, 3
+32,	-4, 13, 3
+14,	4, 13, 3
+38,	-4, 13, 3
+18,	0, 0, 10
+42,	0, 0, 10
+
+[Ball Size Override]
+54,	-10
+8,	-3
+32,	-3
+14,	5
+38,	5
+57,	4
+58,	4
+59,	4
+60,	1
+61,	0
+62,	-11

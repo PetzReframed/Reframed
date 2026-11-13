@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Sphinx Pants ArabHost.clo",
+  "origin": "installation",
+  "size": 141260,
+  "sha256": "d768242c6082ef138b8f779d14ebcfa38ae72327034be5ca99c81b6a6cf43643",
+  "manifest": {
+    "source": "Resource/Clothes/Sphinx Pants ArabHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 81920,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 98304,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 102400,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 79872
+    },
+    "sha256": {
+      "pe/headers.bin": "de476a6077fa6b8f6aecd5ab7ae3d5a44b726cd0c97e2fb883d5b55c3258f06a",
+      "pe/.text.bin": "b7f20d10b0d974940735a30184b7c67763f448a3812fb4b27cf1db16d4326946",
+      "pe/.rdata.bin": "2cf022132c21bea3dd3291fe630e861776c17ea9cba856528d5b12187695e033",
+      "pe/.data.bin": "2a43bca6ee2132aa77a7a4e31e061451b2ac6f1c8d0799b88f7ff45616b0f4af",
+      "pe/.reloc.bin": "be75f6c579a74c6ce46b87b27d2cc00aa7fc6206dc4cb484916c026c8ecfa8ea",
+      "pe/debug.bin": "1cd1287b64479892edf5b4d0ce55b7cd4d1439f5103fb08bda366225ec615a7b"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Sox Dark CircHost/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 17376, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "BMP", "name": "JEWEL", "language": 1033, "codepage": 0, "rva": 26648, "size": 2100, "sha256": "02e1c8241753e2de1f0ec3b4aa527e5a3e08f7126ede3d4c036ace47b7764528", "kind": "bitmaps", "file": "bitmaps/JEWEL.bmp"},
+    {"type": "CLZ", "name": "CLOT_PANTSSXARABHOST", "language": 1033, "codepage": 0, "rva": 28752, "size": 1683, "sha256": "a1741b115ca27444e16086deaefadae3fe60a1ab3e0df827e90e9276161060ef", "kind": "lnz", "file": "lnz/CLOT_PANTSSXARABHOST.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSSXARABHOST", "language": 1033, "codepage": 0, "rva": 30440, "size": 53262, "sha256": "4c4b83897d07907c42a32ee90e08987586931e0ce05e1040461eb94a11bf1359", "kind": "sprites", "file": "sprites/CLOT_PANTSSXARABHOST.spr", "note": {"label": "Sphinx Pants ArabHost", "preview": "sprites/CLOT_PANTSSXARABHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSSXARABHOST_AWAY", "language": 1033, "codepage": 0, "rva": 83704, "size": 12212, "sha256": "acbc30095f6e7058080b9efd346e1f07789379db963e48c0acc5691be00bee1f", "kind": "sprites", "file": "sprites/CLOT_PANTSSXARABHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSSXARABHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSSXARABHOST", "language": 1033, "codepage": 0, "rva": 95920, "size": 42, "sha256": "e00a71f270e9bba44af602952d9d7c1aa757ff603731255de9d471f07fcc3756", "kind": "text", "file": "text/BEVENT_CLOT_PANTSSXARABHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSSXARABHOST", "language": 1033, "codepage": 0, "rva": 95968, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSSXARABHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 96016, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 96096, "size": 156, "sha256": "a0b3fe29343adf3ae1449f3a350819dbd5b48ae6ff73960915c48dd90c9e67f5", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17296, "size": 76, "sha256": "1bdfe1fc1d0253342f024f0196c6b31d2db6cdcbec4a3b12b19542d19db4d864", "kind": "load info", "file": "load info.json"}
+  ]
+}

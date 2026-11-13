@@ -68,6 +68,12 @@ def child(a):
      targetStored=next(r for r in stored if r['name']==TARGET+'.env');assert saved['bytes']==targetStored['bytes'];assert native(page,EDITOR)['description']==description
      replacements.append({'prior':prior,'after':after,'file':saved});record('overwritten-'+str(version),replacements=replacements)
     page.screenshot(path=str(out/'overwritten.png'));assert not errors,errors
+    # Each replaced room's destructor wrote the window's place (s_AreaLoc 66a0c8) to the options and emptied it
+    # (~DownloadArea 4aff81); the next room places the window from it (MoveMyWindow 4b0bb0). The place is as before.
+    place="R=>{const p=R.owners.world.global66a0c8;return[p.field0,p.field4,p.field8,p.fieldc];}";placed=native(page,place);assert placed[2]>placed[0] and placed[3]>placed[1],placed
+    travel(page,poll,tick,'global66ab54',0x3ca4,'Family Room');poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+20);assert native(page,place)==placed,(placed,native(page,place))
+    press(page,poll,tick,'global66ab54',0x3ca4);page.locator('[data-native-submenu="Custom Scenes"]').click();page.locator('[data-native-submenu-panel] [role=menuitem]').filter(has_text=TARGET).click();arrive(page,poll,tick,TARGET)
+    poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+20);assert native(page,place)==placed and not errors,(placed,native(page,place),errors);record('travelled-after-overwrite',windowPlace=placed)
     close_observed(page,poll,lambda c:closed('first-close',c));page.close()
     page,errors,poll,tick=activated_start(context,origin,a.runtime)
     assert ('worker' if application_worker(page) else 'main')==a.runtime

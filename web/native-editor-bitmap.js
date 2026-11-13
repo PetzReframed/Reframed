@@ -4,14 +4,26 @@ import {createNativeRawMemory} from './native-raw-memory.js';
 import {createNativeMemoryLoading} from './native-memory-loading.js';
 import {createNativeMemoryDestruction} from './native-memory-destruction.js';
 import {createNativeErrorMessage} from './native-error-message.js';
-import {runNativeSynchronousTask} from './native-runtime-continuation.js';
+import {runNativeTask,isNativeTaskContinuation,claimNativeTaskContinuation,failNativeTaskContinuation} from './native-runtime-continuation.js';
 
 // GetDepth4359b0 and CheckForValidBitmap436ef0..43759d BMP paths.
 // JPEG-specific libjpeg setup/read-header4370e0 remains an explicit dependency.
+const waiting=new WeakMap();
 export function createNativeEditorBitmap(world){
  const nil=x=>x===null||x===0,fail=n=>{throw Error(`Native Editor bitmap requires ${n}.`);},call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;},bytes=p=>nativeRuntimeMemoryFor(p)?.bytes(p)??p;
  function depth(bitmap,index){if(bitmap.fieldc===2)return bitmap.field11c.field8>>>0;if(bitmap.fieldc!==1)return 0;const shared=bitmap.field148,n=shared.field88>>>0,raw=shared.field84,h=nativeRuntimeMemoryFor(raw),at=i=>h?h.readPointer(raw,i*4):raw[i],frame=(index<<16)>>16;let i=1;while(i<n&&(frame>>>0)>=(at(i).field14>>>0))i++;const selected=at(i-1);if(i===n&&(frame>>>0)>=((selected.field1c+selected.field14)>>>0))return 0;return at(i-1).field0>>>0;}
- const notify=(code,path,clear)=>world.reportNativeEditorBitmapError401380===undefined?runNativeSynchronousTask(createNativeErrorMessage(world).show(code,bytes(path),0x15ad,0x1589,0x84a50000,clear)):call('reportNativeEditorBitmapError401380',code,path,0x15ad,0x1589,0x84a50000,clear);
+ // ErrorMessage 401380 (436f8f, 436fde, ...) is a modal MessageBox with one button, and nothing after the call reads its
+ // answer. The Editor's readers that validate a picture are not tasks, so a box that has to wait for the player is handed
+ // to the application's task owner, as a window procedure hands on a task that reached a modal: the boxes of one run
+ // are shown in their order, each with the text of its own file, and the reader goes on with the next picture at once.
+ // Inside DoWM_TIMER the original queues the error itself (6587d0) and nothing waits.
+ function notify(code,path,clear){
+  if(world.reportNativeEditorBitmapError401380!==undefined)return call('reportNativeEditorBitmapError401380',code,path,0x15ad,0x1589,0x84a50000,clear);
+  const box=runNativeTask(createNativeErrorMessage(world).show(code,bytes(path),0x15ad,0x1589,0x84a50000,clear));if(!isNativeTaskContinuation(box))return box;
+  const owner=call('getNativeRuntimeMemory');let boxes=waiting.get(owner);if(!boxes)waiting.set(owner,boxes=[]);boxes.push(box);if(boxes.length>1)return; // one list per game: callers pass scoped views of the world
+  const all=runNativeTask(function*(){while(boxes.length){try{yield* claimNativeTaskContinuation(boxes[0]);}finally{boxes.shift();}}}());
+  try{if(call('queueNativeApplicationTask',all)===false)fail('exclusive task ownership for the message');}catch(error){boxes.length=0;failNativeTaskContinuation(all,error);}
+ }
  function check(receiver,path,show=1,throwing=0){const h=nativeRuntimeMemoryFor(receiver),supplied=call('getNativeEditorBitmapStackBytes',receiver,0x3f0);if(!h||!(supplied instanceof Uint8Array)||supplied.length!==0x3f0)fail('actual0x3f0 automatic bytes');const raw=h.registerStackStorage(supplied),film=createNativeTextureBitmapStorage(h.bytes(raw,0x25c,0x150)),bitmap=createNativeTextureBitmap(world),memoryApi=createNativeRawMemory(world),destroyMemory=createNativeMemoryDestruction(world);let filmReady=false,memoryReady=false,memory;
   const retire=()=>{if(memoryReady){memoryReady=false;destroyMemory.destroy(memory);}if(filmReady){filmReady=false;bitmap.destroy(film,0);}};
   //490050 copies1023 bytes then writes its terminator at2045, outside the

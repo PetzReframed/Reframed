@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Music Box.toy",
+  "origin": "installation",
+  "size": 521008,
+  "sha256": "45bdbd508ef248243bb832af7bddb459cd7db3ca657f8dd84447dab43045c517",
+  "manifest": {
+    "source": "Resource/Toyz/Music Box.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 20480,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 24576,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 421888,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 458752,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 462848,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 418144
+    },
+    "sha256": {
+      "pe/headers.bin": "fefaefdf29cc1892f036c2ced4f36a024f9d6f4c2b59a82c0452d28f43562d48",
+      "pe/.text.bin": "13341658c723ea7dc10122125090bbffc46cf608880ae69dcf4ccdb20e25ea89",
+      "pe/.rdata.bin": "6089507f7403757e5faf3c618caf13c208fac6cdce135e5f5ceb48c31b1c521b",
+      "pe/.data.bin": "d933783d41bf9c151493e6fdab21dd31a264aa6b951c506f4d640a7a1b44e5b8",
+      "pe/.reloc.bin": "29478a101e69b6e0ca6d02c83228988d3b8d30462e88f049342151a6a92a5706",
+      "pe/debug.bin": "3a49ab76d5fde4a029b62fa9ca01591818bf1910dbaea70c22391927e38241a6"
+    }
+  },
+  "entries": [
+    {"type": "BDT", "name": "_DOG_MBOX_H10", "language": 1033, "codepage": 0, "rva": 417616, "size": 22004, "sha256": "cb3908f69215056362b97401eeca481ae45c0e2640b623a592caad6d5cb94438", "kind": "animations", "file": "animations/_DOG_MBOX_H10.bdt"},
+    {"type": "BHD", "name": "_DOG_MBOX_H1", "language": 1033, "codepage": 0, "rva": 439624, "size": 3302, "sha256": "b1771ef53a7bff7444371aa8875b760f3cd3ef2a35e75f7f1be1b693c5b476fa", "kind": "animations", "file": "animations/_DOG_MBOX_H1.bhd"},
+    {"type": "SCP", "name": "_CAT_MBOX_H1", "language": 1033, "codepage": 0, "rva": 448976, "size": 5860, "sha256": "1d191a3cc9f949182f72fdd128cb955b24fcba3071498d45c68cdb5abc8463ac", "kind": "scripts", "file": "scripts/_CAT_MBOX_H1.scp"},
+    {"type": "SCP", "name": "_DOG_MBOX_H1", "language": 1033, "codepage": 0, "rva": 442928, "size": 6044, "sha256": "e8f4c7bbd55fbd9c45201bc47abdeb58f66a61da2cbbde6da53644fb4e35c9f6", "kind": "scripts", "file": "scripts/_DOG_MBOX_H1.scp"},
+    {"type": "SPR", "name": "MBOX_H1", "language": 1033, "codepage": 0, "rva": 38032, "size": 369098, "sha256": "f60851633be61c3898d41e9910a8a799837df29495a2bfbabba43ae666352c0c", "kind": "sprites", "file": "sprites/MBOX_H1.spr", "note": {"label": "Music Box", "preview": "sprites/MBOX_H1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "MBOX_H1_AWAY", "language": 1033, "codepage": 0, "rva": 407136, "size": 4314, "sha256": "ded03b6db6da6e37e86ce57434b54e9ebf7a51d1cd74af988d5e6b1444d09141", "kind": "sprites", "file": "sprites/MBOX_H1_AWAY.spr", "note": {"preview": "sprites/MBOX_H1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_MBOX_H1", "language": 1033, "codepage": 0, "rva": 411456, "size": 42, "sha256": "ef02e940aa67bd77521796037d963ad227ba8a0481889acb4f5a3001e8dacbbf", "kind": "text", "file": "text/BEVENT_MBOX_H1.txt"},
+    {"type": "TXT", "name": "SOUNDS_MBOX_H1", "language": 1033, "codepage": 0, "rva": 411504, "size": 70, "sha256": "038d2a676eb8b16c2cf49aec728048bc1afb699b90d24a7634c421810f91e0ff", "kind": "text", "file": "text/SOUNDS_MBOX_H1.txt"},
+    {"type": "WAV", "name": "LID1", "language": 1033, "codepage": 0, "rva": 411576, "size": 2800, "sha256": "93d531aa09ff2df1f404ad2d00fea605aaab4147bb0b95409946b82b0872f187", "kind": "sounds", "file": "sounds/LID1.wav", "note": {"label": "lid1", "shipped": {"riffSize": 2799, "dataSize": 2717}, "wavSha256": "f394faaf7b431af0a69a6e38c25ff757a0094b2e6e9cf156d93eeda15deb1b95"}},
+    {"type": "WAV", "name": "LID2", "language": 1033, "codepage": 0, "rva": 414376, "size": 3236, "sha256": "80acebf469f1710fa167ade94b710491a1cceed320c9ca86e4bbb951f63b0558", "kind": "sounds", "file": "sounds/LID2.wav", "note": {"label": "lid2", "shipped": {"riffSize": 3235, "dataSize": 3150}, "wavSha256": "b83af36af18913c2eb6c65104031c0e3147628af0fbbd3a688040df6e54d48b9"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 454840, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 454920, "size": 82, "sha256": "17ef9dd70090d5e61c02be3fcceda3ee22125677e93bbc9c5872f418026a0b7c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 37952, "size": 76, "sha256": "40f300a8a117b171787cb022802646c5f46ae57a32e1ce3c85c363c8b5fd3078", "kind": "load info", "file": "load info.json"}
+  ]
+}

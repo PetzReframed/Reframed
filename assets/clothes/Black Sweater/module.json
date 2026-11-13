@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Black Sweater.clo",
+  "origin": "installation",
+  "size": 116620,
+  "sha256": "78081dc35e86d81a24b1835015e7c8c4f9813766293dc0ff8972b61a1c376eac",
+  "manifest": {
+    "source": "Resource/Clothes/Black Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 54904
+    },
+    "sha256": {
+      "pe/headers.bin": "1207eaa7104ef197c36408c831a4559770270772067180edc426794c8832819b",
+      "pe/.text.bin": "e2bb884ca9978a03b264fe3ea37d9f6676c0c6c8a4fc9fabf6bab810225bc5d8",
+      "pe/.rdata.bin": "3208b4fc93cce05e374876b27c2246ed289459bdc8a0a87b92301af8e8036ce6",
+      "pe/.data.bin": "63b246d42d2181e1dff925ca3ceeefce32a5480a31445893be87bc5ec6272d92",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "fd4d3e368f835d1f2428726a653069973b101fc704ff737a4db338ee00faa97d"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Argyle Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATERBLACK", "language": 1033, "codepage": 0, "rva": 17200, "size": 1418, "sha256": "9349427a62dc62efa3ae23bb968238715d8a3c6e6f2a5d67ab631f900ec1085d", "kind": "lnz", "file": "lnz/CLOT_SWEATERBLACK.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERBLACK", "language": 1033, "codepage": 0, "rva": 18624, "size": 47262, "sha256": "a7fe35b8864acfefff174cdf8ca6467037679d184adc7a66051507c63cfef051", "kind": "sprites", "file": "sprites/CLOT_SWEATERBLACK.spr", "note": {"label": "Black Sweater", "preview": "sprites/CLOT_SWEATERBLACK.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERBLACK_AWAY", "language": 1033, "codepage": 0, "rva": 65888, "size": 5080, "sha256": "554a4bce482d504f538f255057641ddc8f082d4c9fa2f80460d9cb185007de35", "kind": "sprites", "file": "sprites/CLOT_SWEATERBLACK_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERBLACK_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERBLACK", "language": 1033, "codepage": 0, "rva": 70968, "size": 42, "sha256": "56d3ae70ced2d662d134a257f9f92ad58c0ac51167a0a6cca61c861e6d05dd2c", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERBLACK.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERBLACK", "language": 1033, "codepage": 0, "rva": 71016, "size": 66, "sha256": "34bf422b353217ec650dc9e86829fb3c18472a027b25258b6feddec51c4476a1", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERBLACK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 71088, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 71168, "size": 118, "sha256": "dbd4424959dc76f9c751b3b0275ecdbfbef3c3c54f36de12a6d8607b08990089", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17120, "size": 76, "sha256": "dc728849b7208cea7adc40c6e0d0c6ddce115b8ddf3654c8f626921306c07e8d", "kind": "load info", "file": "load info.json"}
+  ]
+}

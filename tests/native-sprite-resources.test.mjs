@@ -13,7 +13,7 @@ const resourceHashes={bunnyF:'536c7b0468d5a6f3d692ba9a8e9ac9d20d89b798537a88fb5e
 let installed;
 function resources(context){
  if(installed)return installed;
- if(!existsSync(`${root}/.venv/Scripts/python.exe`)||!existsSync(`${root}/assets/source/manifest.json`)){context.skip('Imported original resources or project Python unavailable');return null;}
+ if(!existsSync(`${root}/.venv/Scripts/python.exe`)||!existsSync(`${root}/build/assets/source/manifest.json`)){context.skip('Imported original resources or project Python unavailable');return null;}
  const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c',String.raw`
 import json,base64,hashlib
 from petz.import_assets import load_project_assets

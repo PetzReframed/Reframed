@@ -1,12 +1,23 @@
-"""Trusted Chromium touch input through the production client adapter; no game boot."""
-import json, threading, argparse
+"""Trusted Chromium touch input through the production client adapter; no game boot.
+
+--engine webkit is skipped (evidence status "skipped", exit 0) unless the WebKit launch is allowed explicitly, with
+--launch-webkit or the launch guard's own switches PETZ_CHECK_WEBKIT=1 / PETZ_CHECK_GPU=1 (tests/browser_launch_guard.py):
+Playwright's WebKit cannot be kept off the machine's GPU.
+"""
+import json, os, threading, argparse
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 
 def main():
- args=argparse.ArgumentParser();args.add_argument('--engine',choices=['chromium','webkit'],default='chromium');engine=args.parse_args().engine
+ args=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);args.add_argument('--engine',choices=['chromium','webkit'],default='chromium');args.add_argument('--launch-webkit',action='store_true',help='allow the WebKit launch for this run (as PETZ_CHECK_WEBKIT=1)');args=args.parse_args();engine=args.engine
  out=Path('local/mobile-input')/engine;out.mkdir(parents=True,exist_ok=True)
+ if engine=='webkit':
+  if args.launch_webkit:os.environ['PETZ_CHECK_WEBKIT']='1'
+  if os.environ.get('PETZ_CHECK_WEBKIT')!='1' and os.environ.get('PETZ_CHECK_GPU')!='1':
+   reason="Playwright WebKit was not started: it cannot be kept off the machine's GPU. Pass --launch-webkit (or set PETZ_CHECK_WEBKIT=1) only where the GPU may be used."
+   (out/'evidence.json').write_text(json.dumps({'engine':'webkit','status':'skipped','reason':reason},indent=2),encoding='utf-8');print('SKIPPED: '+reason);return
  class Handler(SimpleHTTPRequestHandler):
   def log_message(self,*args):pass
  server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()

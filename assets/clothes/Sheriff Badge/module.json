@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Sheriff Badge.clo",
+  "origin": "installation",
+  "size": 73916,
+  "sha256": "e72eb0611b53d82b7075f8e778616996ad40e8d31c4429e350d1e8b9cc9b8958",
+  "manifest": {
+    "source": "Resource/Clothes/Sheriff Badge.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 32768,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 5048
+    },
+    "sha256": {
+      "pe/headers.bin": "a1b366143eea55761fb1eeb5df3c6efa6204f928c40edde993aa8c17929e8b80",
+      "pe/.text.bin": "801c3bcf7b816fa68989733066100a9c765dd4c1a326d6f7f7a5bbf216b82e69",
+      "pe/.rdata.bin": "350139cfd928330d6c0379cfcd9339a5fd906505cc574bacd46fe1e3abc3d4b0",
+      "pe/.data.bin": "637112e2ac7b9380852f52b95c8adf367ef257b80cb3d352518ced135c862d6c",
+      "pe/.reloc.bin": "8deb4a0292135560b3a1ed23e0281b5e3b5cf56a6aad074502d9f09c56ddb543",
+      "pe/debug.bin": "dd6b7c18c596ff1805c5fc8e36c04109f80a7d8ebccab29602c632abe89e0e9a"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Elephant Ears/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_BADGESHERIFF", "language": 1033, "codepage": 0, "rva": 21296, "size": 1507, "sha256": "e52b619de4bdf31909b7e3fe7f0ce92cfa1cd75c2a04d4dad1a7e1cf317fae4f", "kind": "lnz", "file": "lnz/CLOT_BADGESHERIFF.clz"},
+    {"type": "SPR", "name": "CLOT_BADGESHERIFF_AWAY", "language": 1033, "codepage": 0, "rva": 22808, "size": 2447, "sha256": "6d83de4ecdd9003490b3b2546d2c9d585f084d66881e214b63ffc70534bd0f60", "kind": "sprites", "file": "sprites/CLOT_BADGESHERIFF_AWAY.spr", "note": {"preview": "sprites/CLOT_BADGESHERIFF_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_BADGESHERIFF", "language": 1033, "codepage": 0, "rva": 21248, "size": 42, "sha256": "28958786849dba5d79f76c2551a86f841a8a5211bbbcb3675dedf4859fbcd9b3", "kind": "text", "file": "text/BEVENT_CLOT_BADGESHERIFF.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_BADGESHERIFF", "language": 1033, "codepage": 0, "rva": 25256, "size": 65, "sha256": "79a47d7837756639dd1cf87133904d40d996bc6db8ec36df5faf4de9c6a69cde", "kind": "text", "file": "text/SOUNDS_CLOT_BADGESHERIFF.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 25328, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 25408, "size": 118, "sha256": "578fbab7d3aec33b2fc6c2c7f5f9d4efd96410ad2abfaa67911170dbdcda3203", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21168, "size": 76, "sha256": "3ecf82b1c512dcdc52984d8360a319dba0c34c04aee56966f64fa33600b1bc1e", "kind": "load info", "file": "load info.json"}
+  ]
+}

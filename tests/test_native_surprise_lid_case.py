@@ -19,7 +19,7 @@ class SurpriseLidCase(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
   if not EXE.exists():raise unittest.SkipTest('Original Petz 5 executable is not installed')
-  cls.exe=pefile.PE(str(EXE));cls.toy=pefile.PE(str(ROOT/'assets/source/Resource/Toyz/Surprise.toy'))
+  cls.exe=pefile.PE(str(EXE));cls.toy=pefile.PE(str(ROOT/'build/assets/source/Resource/Toyz/Surprise.toy'))
   cls.u=lambda s,a:struct.unpack('<I',s.exe.get_data(a-0x400000,4))[0]
  def asm(self,a,n):return[f'{i.mnemonic} {i.op_str}'.strip()for i in md.disasm(self.exe.get_data(a-0x400000,n),a)]
  def test_lid_load_info_lacks_the_case_bit(self):

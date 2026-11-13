@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Devil Horns.clo",
+  "origin": "installation",
+  "size": 73938,
+  "sha256": "be66b69bf83aeb78693bc10c57e8bfbf58a9598dee9a05a4db05e9329bf496e6",
+  "manifest": {
+    "source": "Resource/Clothes/Devil Horns.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 32768,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 5392
+    },
+    "sha256": {
+      "pe/headers.bin": "cbe729a27174fc05a4acad4eae9ef0182d91e7afc0206890ca6f1b6382a4fdf7",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "59e6ad1451f012f0713309b7321ce9b70f3fda401d156149ca8d5da55d9ae1c9",
+      "pe/.data.bin": "f18c9119d16b62197a71fe06a2ee2b0c984f7228f4e3e0629ab31844ba0080f9",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "a7afd1a59b7cc33c62263dfd685818df65199cfeef737013911dd796b39eb854"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATDEVILHORNS", "language": 1033, "codepage": 0, "rva": 21296, "size": 2189, "sha256": "c6a9935730eb4d9471750e5383cc9dcb48ce7e7c74c09d1222416ab34187ac5e", "kind": "lnz", "file": "lnz/CLOT_HATDEVILHORNS.clz"},
+    {"type": "SPR", "name": "CLOT_HATDEVILHORNS_AWAY", "language": 1033, "codepage": 0, "rva": 23488, "size": 2120, "sha256": "83821f9c100561666698fc392b00bd8cf436682f73e476301cf0d4ebd33c9568", "kind": "sprites", "file": "sprites/CLOT_HATDEVILHORNS_AWAY.spr", "note": {"preview": "sprites/CLOT_HATDEVILHORNS_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATDEVILHORNS", "language": 1033, "codepage": 0, "rva": 21248, "size": 42, "sha256": "9b6d36e31c9ca730422ed42cd2b692721f45c811c19cb8580028b22622d6bd0d", "kind": "text", "file": "text/BEVENT_CLOT_HATDEVILHORNS.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATDEVILHORNS", "language": 1033, "codepage": 0, "rva": 25608, "size": 72, "sha256": "bf52c44a2f390999e1156c9866705fd86128a7482f949488528b4cf1dda98974", "kind": "text", "file": "text/SOUNDS_CLOT_HATDEVILHORNS.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 25680, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 25760, "size": 112, "sha256": "68d1099c713b763fb57d14675bab96289d88adb829ea72ca8943561e6506e4ca", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21168, "size": 76, "sha256": "1e9d1bc17e1cc67aa66de105e5e94e402e226331578bf674fdd736d40548253b", "kind": "load info", "file": "load info.json"}
+  ]
+}

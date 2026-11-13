@@ -1,0 +1,35 @@
+[Species]
+2
+
+[Key Balls]
+52		head
+50		chest
+54		neck
+53		jaw
+63		tongue1
+64		tongue2
+51		chin
+55		nose
+49		butt
+48		belly
+
+[Eyes]
+32, 8			RightEye/leftEye
+38, 14 			RightIris/leftIris
+
+[Z Shade Slope]
+100
+
+[Head Rotation Limits]
+-50, 50
+
+[Head Tilt Limits]
+-40, 45
+
+[Num Ballz]
+67
+
+[Fur Markings]
+; e_GroupType_Normal == 0, e_GroupType_BodyArea == 1, e_GroupType_Primary == 2, e_GroupType_Paw == 3
+; groupType, balls/paintballs which logically constitue a single marking (if e_GroupType_BodyArea replace entire area, used esp. with dog ears)
+3			9:0 10:0 11:0 13:0 33:0 34:0 35:0 37:0 44:0 45:0 46:0 36:0 20:0 21:0 22:0 12:0

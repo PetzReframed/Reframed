@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Jones Pants ArabHost.clo",
+  "origin": "installation",
+  "size": 96235,
+  "sha256": "d8ae6452e58d50bb125de04e52bcccab96de51107b90913214d9832a70f1670e",
+  "manifest": {
+    "source": "Resource/Clothes/Jones Pants ArabHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 36864,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 53248,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 57344,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 36568
+    },
+    "sha256": {
+      "pe/headers.bin": "969d8456aa8b1e513ef669076a9f810296b2760a9d2dd7517867471826276070",
+      "pe/.text.bin": "c2c66a6d66cb45d2e1612be7885a788b03f3200bd9886082e257258850cc9066",
+      "pe/.rdata.bin": "238c9876bbf5ac99505e1e5b7460a7cf854b6111466037bbd353aa71739566a9",
+      "pe/.data.bin": "3b9c28412c310682bf96647ce007419384f6ec235b08ce9eca069c714b044cf2",
+      "pe/.reloc.bin": "5965b70a240d3d9c51aaeb1d1ad352b35584de6868e3c01adc373d0cdff096f5",
+      "pe/debug.bin": "a810f32cb687daa4231abe05355e707b490c51ab9bcaddd327bc3737b8f67bc3"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Admiral Shirt SouthHost/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 17328, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "CLZ", "name": "CLOT_PANTSINDYARABHOST", "language": 1033, "codepage": 0, "rva": 26600, "size": 1525, "sha256": "14d72d14cf53eafac9c2dbe7f9a6955f6fee15344428a658b72693672e2d41e0", "kind": "lnz", "file": "lnz/CLOT_PANTSINDYARABHOST.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSINDYARABHOST", "language": 1033, "codepage": 0, "rva": 28128, "size": 12271, "sha256": "ba7a2a4bb452715ac65904a6772160f7918098d2f15d24c834c3737c541a18f6", "kind": "sprites", "file": "sprites/CLOT_PANTSINDYARABHOST.spr", "note": {"label": "Jones Pants ArabHost", "preview": "sprites/CLOT_PANTSINDYARABHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSINDYARABHOST_AWAY", "language": 1033, "codepage": 0, "rva": 40400, "size": 12212, "sha256": "0953583b4a8a6204c77728f718c3e73202c36abbbff431e251c96da7d8917d92", "kind": "sprites", "file": "sprites/CLOT_PANTSINDYARABHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSINDYARABHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSINDYARABHOST", "language": 1033, "codepage": 0, "rva": 52616, "size": 42, "sha256": "9d3a883920f20dbc4103db9bea8bdc2fd1bce7f10c11ac34097df2fcb2378f45", "kind": "text", "file": "text/BEVENT_CLOT_PANTSINDYARABHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSINDYARABHOST", "language": 1033, "codepage": 0, "rva": 52664, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSINDYARABHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 52712, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 52792, "size": 156, "sha256": "ea6f56aca070188aa0edfc31d6f2de1f40bbf31f9c921f649be1c2decfce86db", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17248, "size": 76, "sha256": "7381e3345b3df9d93bef7f0e4dd3fa808da78b1d41f58fef1d4e364288d605c1", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,5 @@
+Sounds root path=Art\Sprites\Toyz\Conf_X1\sounds
+load_cannon01.WAV
+load_cannon02.WAV
+poof01.wav
+poof02.wav

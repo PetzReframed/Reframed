@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Cheese.toy",
+  "origin": "installation",
+  "size": 95517,
+  "sha256": "192330eb7fda1ba5b326bc55b9305d8facdd666f22418d4e5162dfe2ef7838b0",
+  "manifest": {
+    "source": "Resource/Toyz/Cheese.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 24576,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 49152,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 53248,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 23040
+    },
+    "sha256": {
+      "pe/headers.bin": "ff32aed373386466ef6b16e468b62097080b3fe43af1518dd7d01c6aeea18b79",
+      "pe/.text.bin": "d973383127f62c805346d7312d1331551fcef780f6008dd64a01b9d3d94848b2",
+      "pe/.rdata.bin": "0de5944d9e12752ed9d5ed23c54217ec0ba995fc348570b9436d59bd861adacb",
+      "pe/.data.bin": "bc300bedfdb5c320d3c7032317d9d64dc210b548469f27635c66f154d6bff5bf",
+      "pe/.reloc.bin": "f8bd9f2e43793c7bc3daba8605fab3094f462687f07d6a9a576b14b3889e30d4",
+      "pe/debug.bin": "062dd720a00418f61664d3b59f633cd0214762ab91082786d7cfc26a3c68819b"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "CRUM_C1", "language": 1033, "codepage": 0, "rva": 25448, "size": 3507, "sha256": "becedb3be096133e1e520eef478e3c1d85d514b076e316762b6af6369c14378a", "kind": "sprites", "file": "sprites/CRUM_C1.spr", "note": {"label": "Cheese Crumb", "preview": "sprites/CRUM_C1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "FOOD_C1", "language": 1033, "codepage": 0, "rva": 28960, "size": 14052, "sha256": "dbaa572e54e46f10a258d7db8180514e304fad093a803cd18b80f26633c9b01b", "kind": "sprites", "file": "sprites/FOOD_C1.spr", "note": {"label": "Cheese", "preview": "sprites/FOOD_C1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "FOOD_C1_AWAY", "language": 1033, "codepage": 0, "rva": 43016, "size": 4290, "sha256": "6b0800c3872efa696fe8c4267f5920fa20eb1ba8a42e40f8a39a9bb9ed932915", "kind": "sprites", "file": "sprites/FOOD_C1_AWAY.spr", "note": {"preview": "sprites/FOOD_C1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CRUM_C1", "language": 1033, "codepage": 0, "rva": 47312, "size": 42, "sha256": "4996dfa8bcd69bfa9b36254aad2051068d7108f4f161e2722d937ec3642d9fd5", "kind": "text", "file": "text/BEVENT_CRUM_C1.txt"},
+    {"type": "TXT", "name": "BEVENT_FOOD_C1", "language": 1033, "codepage": 0, "rva": 47360, "size": 42, "sha256": "d6d5886fc1dfced39e3e8b4b767b78e5331cb48f497ba123feb616eab08017d2", "kind": "text", "file": "text/BEVENT_FOOD_C1.txt"},
+    {"type": "TXT", "name": "SOUNDS_FOOD_C1", "language": 1033, "codepage": 0, "rva": 47408, "size": 56, "sha256": "a2495611c6a3406d5a38c004216aebd8f21fc8a262ed12d5a05f721ffc8e6f6d", "kind": "text", "file": "text/SOUNDS_FOOD_C1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 47464, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 47544, "size": 70, "sha256": "44d61bc0a02610235503981476297399cb822cf6c790e64c297d9716567ae559", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25296, "size": 148, "sha256": "c93765be8b40c466a024ceb21f6b307b42c7e8d162abba63af1b72b44181278f", "kind": "load info", "file": "load info.json"}
+  ]
+}

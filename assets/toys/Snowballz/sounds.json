@@ -1,0 +1,14 @@
+{
+ "SNOWBALL_DROP01": {"file": "sounds/SNOWBALL_DROP01.wav", "label": "snowball_drop01", "format": "PCM 16-bit, 22050 Hz, mono, 0.576 s", "lists": {"Toyz/Snowballz.toy SOUNDS_SNWB_B1": [0]}},
+ "SNOWBALL_DROP02": {"file": "sounds/SNOWBALL_DROP02.wav", "label": "snowball_drop02", "format": "PCM 16-bit, 22050 Hz, mono, 0.179 s", "lists": {"Toyz/Snowballz.toy SOUNDS_SNWB_B1": [1]}},
+ "SNOWBALL_HIT01": {"file": "sounds/SNOWBALL_HIT01.wav", "label": "snowball_hit01", "format": "PCM 16-bit, 22050 Hz, mono, 0.269 s", "lists": {"Toyz/Snowballz.toy SOUNDS_SNWB_B1": [2]}},
+ "SNOWBALL_HIT02": {"file": "sounds/SNOWBALL_HIT02.wav", "label": "snowball_hit02", "format": "PCM 16-bit, 22050 Hz, mono, 0.152 s", "lists": {"Toyz/Snowballz.toy SOUNDS_SNWB_B1": [3]}},
+ "SNOWBALL_HIT03": {"file": "sounds/SNOWBALL_HIT03.wav", "label": "snowball_hit03", "format": "PCM 16-bit, 22050 Hz, mono, 0.272 s", "lists": {"Toyz/Snowballz.toy SOUNDS_SNWB_B1": [4]}},
+ "SNOWBALL_HIT04": {"file": "sounds/SNOWBALL_HIT04.wav", "label": "snowball_hit04", "format": "PCM 16-bit, 22050 Hz, mono, 0.216 s", "lists": {"Toyz/Snowballz.toy SOUNDS_SNWB_B1": [5]}},
+ "SNOWBALL_MAKE01": {"file": "sounds/SNOWBALL_MAKE01.wav", "label": "snowball_make01", "format": "PCM 16-bit, 22050 Hz, mono, 0.562 s", "lists": {"Toyz/Snowballz.toy SOUNDS_SNWB_B1": [6]}},
+ "SNOWBALL_MAKE02": {"file": "sounds/SNOWBALL_MAKE02.wav", "label": "snowball_make02", "format": "PCM 16-bit, 22050 Hz, mono, 0.604 s", "lists": {"Toyz/Snowballz.toy SOUNDS_SNWB_B1": [7]}},
+ "SNOWBALL_MAKE03": {"file": "sounds/SNOWBALL_MAKE03.wav", "label": "snowball_make03", "format": "PCM 16-bit, 22050 Hz, mono, 1.093 s", "lists": {"Toyz/Snowballz.toy SOUNDS_SNWB_B1": [8]}},
+ "SNOWBALL_MAKE04": {"file": "sounds/SNOWBALL_MAKE04.wav", "label": "snowball_make04", "format": "PCM 16-bit, 22050 Hz, mono, 0.730 s", "lists": {"Toyz/Snowballz.toy SOUNDS_SNWB_B1": [9]}},
+ "SNOWBALL_PICKUP01": {"file": "sounds/SNOWBALL_PICKUP01.wav", "label": "snowball_pickup01", "format": "PCM 16-bit, 22050 Hz, mono, 0.229 s", "lists": {"Toyz/Snowballz.toy SOUNDS_SNWB_B1": [10]}},
+ "SNOWBALL_PICKUP02": {"file": "sounds/SNOWBALL_PICKUP02.wav", "label": "snowball_pickup02", "format": "PCM 16-bit, 22050 Hz, mono, 0.325 s", "lists": {"Toyz/Snowballz.toy SOUNDS_SNWB_B1": [11]}}
+}

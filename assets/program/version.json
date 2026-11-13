@@ -1,0 +1,35 @@
+{
+  "fixed": {
+    "signature": "0xFEEF04BD",
+    "structVersion": "0x00010000",
+    "fileVersion": "5.0.0.1",
+    "productVersion": "5.0.0.1",
+    "fileFlagsMask": "0x0000003F",
+    "fileFlags": "0x00000000",
+    "fileOS": "0x00040004",
+    "fileType": "0x00000001",
+    "fileSubtype": "0x00000000",
+    "fileDate": "0x0000000000000000"
+  },
+  "StringFileInfo": {
+    "040904b0": {
+      "Comments": "DO NOT rename this file from \"Petz 5.exe.\"  Otherwise, Petz 5 will not run. But this will not affect Petz II.",
+      "CompanyName": "Studio Mythos, Inc.",
+      "FileDescription": "Petz 5",
+      "FileVersion": "5.00.01",
+      "InternalName": "PETZ 5",
+      "LegalCopyright": "Copyright © 2002 Ubi Soft Entertainment",
+      "LegalTrademarks": "Petz©, Dogz©, and Catz© are registered trademarks of Ubi Soft Entertainment",
+      "OriginalFilename": "Petz 5.exe",
+      "PrivateBuild": "",
+      "ProductName": "Petz 5, Your virtual Petz",
+      "ProductVersion": "5.00.01",
+      "SpecialBuild": ""
+    }
+  },
+  "VarFileInfo": {
+    "Translation": [
+      [1033, 1200]
+    ]
+  }
+}

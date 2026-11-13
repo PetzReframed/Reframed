@@ -1,0 +1,13 @@
+Sounds root path=Art\NewDownloads\Toyz\Jack_X1\Sounds
+ty_halloween10.wav
+ty_halloween16.wav
+ty_halloween18.wav
+ty_halloween18b.wav
+ty_halloween26.wav
+ty_halloween31.wav
+ty_halloween40.wav
+ty_halloween42.wav
+ty_halloween43.wav
+ty_halloween45.wav
+ty_terror34.wav
+ty_terror35.wav

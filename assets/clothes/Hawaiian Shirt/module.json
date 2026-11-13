@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Hawaiian Shirt.clo",
+  "origin": "installation",
+  "size": 120805,
+  "sha256": "fe8f385a7abf745253d9d165ffeeb17730af008e48f31c961f756bdd3b31e8e2",
+  "manifest": {
+    "source": "Resource/Clothes/Hawaiian Shirt.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 58376
+    },
+    "sha256": {
+      "pe/headers.bin": "918bc31557d48d9f32fb2d37a56e7ba3ed17ddf409eb5bc61f0aca9afe379db9",
+      "pe/.text.bin": "f9dca88e8478b84996a4fc9e8d34b5c0d6f9d6deb60ccd22b0fc37ce72f4aa43",
+      "pe/.rdata.bin": "ec0cc347b145ec4f5a0abe00d20b95a88f192dbf7e0ebd02549518acb41167ad",
+      "pe/.data.bin": "ee20e9bb66f071f2e6f53e21d43e5a8e29dfac9aa423c43c494a6b2bd11d112a",
+      "pe/.reloc.bin": "16e20f35f3263e0855ace92b5521eabfa1fb10840ae0acd8a07d17e2ba8c9de6",
+      "pe/debug.bin": "bb35806c05822fa965db6d7df1a314428a5653521eb1503cfb3dba1198990fb3"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Easter Sweater/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAWAIIAN", "language": 1033, "codepage": 0, "rva": 17312, "size": 2100, "sha256": "26621ebaedc956edaf37ed80a852f368d4356f51c1743704199be0a80a827b00", "kind": "bitmaps", "file": "bitmaps/HAWAIIAN.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERHAWAIIAN", "language": 1033, "codepage": 0, "rva": 19416, "size": 1882, "sha256": "3f3be2742920d7e14981a435d26166cade6e462b77fcfb1bf3b4a94feec5f38a", "kind": "lnz", "file": "lnz/CLOT_SWEATERHAWAIIAN.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERHAWAIIAN", "language": 1033, "codepage": 0, "rva": 21304, "size": 47952, "sha256": "8c5b17a9edbdb7b3bb906b9954e28a65186e695839ce551aa5635a658db5a44f", "kind": "sprites", "file": "sprites/CLOT_SWEATERHAWAIIAN.spr", "note": {"label": "Hawaiian Shirt", "preview": "sprites/CLOT_SWEATERHAWAIIAN.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERHAWAIIAN_AWAY", "language": 1033, "codepage": 0, "rva": 69256, "size": 5172, "sha256": "a5ee9fef1d6556e32a303ef714c136081eabca40c323c425ff98c8db8a7adfe0", "kind": "sprites", "file": "sprites/CLOT_SWEATERHAWAIIAN_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERHAWAIIAN_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERHAWAIIAN", "language": 1033, "codepage": 0, "rva": 74432, "size": 42, "sha256": "25e4744b56f6c86f425908a1ac1b7e1ae11322a5ec31b1b19a4a2683bc1c851c", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERHAWAIIAN.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERHAWAIIAN", "language": 1033, "codepage": 0, "rva": 74480, "size": 69, "sha256": "15e2cc8d2c72bdf84ab4c2279d88fec9c21c5cae704824294f9d8b81982ad422", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERHAWAIIAN.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 74552, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 74632, "size": 128, "sha256": "6d962099bb0543a2749dfcdb5e4133ee3f7218cb7c02039863394db60ba4e92a", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17232, "size": 76, "sha256": "92836f4e2637ddf66f03bbc61bc99c83ed0f65f8519c7e98accca4cc4e514590", "kind": "load info", "file": "load info.json"}
+  ]
+}

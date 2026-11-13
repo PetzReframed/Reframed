@@ -16,10 +16,10 @@ class RuntimeConfigTests(unittest.TestCase):
    return load_runtime_config(path,{} if env is None else env)
  def test_defaults_and_missing_file(self):
   with tempfile.TemporaryDirectory() as directory:
-   self.assertEqual(load_runtime_config(Path(directory)/'missing',{}),{'hidden':[],'disabled':[],'skipPregame':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'maxPets':2})
+   self.assertEqual(load_runtime_config(Path(directory)/'missing',{}),{'hidden':[],'disabled':[],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'maxPets':2,'maxPetsCap':10,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all'})
  def test_quotes_comments_containers_and_command_ids(self):
   config=self.load('# note\nPETZ_UI_HIDDEN="menu.web, toolbar.import_pet,menu.web" # comment\nexport PETZ_UI_DISABLED=menu.file.import_from,command.20003 # exit\nPETZ_ALLOW_PROTOTYPE=false')
-  self.assertEqual(config,{'hidden':['menu.web','toolbar.import_pet'],'disabled':['menu.file.import_from','command.20003'],'skipPregame':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'maxPets':2})
+  self.assertEqual(config,{'hidden':['menu.web','toolbar.import_pet'],'disabled':['menu.file.import_from','command.20003'],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'maxPets':2,'maxPetsCap':10,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all'})
  def test_player_backup_toolbar_controls(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=toolbar.back_up\nPETZ_UI_DISABLED=toolbar.restore')['hidden'],['toolbar.back_up'])
   self.assertEqual(self.load('PETZ_UI_DISABLED=toolbar.restore')['disabled'],['toolbar.restore'])
@@ -32,9 +32,19 @@ class RuntimeConfigTests(unittest.TestCase):
  def test_cheat_restore_control_and_its_earlier_name(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=menu.options.cheat_options.restore_runaway')['hidden'],['menu.options.cheat_options.restore_pet'])
   self.assertEqual(self.load('PETZ_UI_DISABLED=menu.options.cheat_options.restore_runaway,menu.options.cheat_options.restore_pet')['disabled'],['menu.options.cheat_options.restore_pet'])
+ def test_host_visit_controls_and_their_earlier_cheat_names(self):
+  # Most hosts at once and Hosts visit even with many pets out moved from Cheat Options to Hosts Options.
+  config=self.load('PETZ_UI_HIDDEN=menu.options.cheat_options.max_hosts,menu.options.hosts_options.many_pets\nPETZ_UI_DISABLED=menu.options.cheat_options.hosts_many_pets,menu.options.hosts_options.many_pets')
+  self.assertEqual(config['hidden'],['menu.options.hosts_options.most_hosts','menu.options.hosts_options.many_pets'])
+  self.assertEqual(config['disabled'],['menu.options.hosts_options.many_pets'])
+  self.assertEqual(self.load('PETZ_UI_DISABLED=menu.options.hosts_options.most_hosts')['disabled'],['menu.options.hosts_options.most_hosts'])
  def test_loading_indicator_control(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=toolbar.loading_indicator')['hidden'],['toolbar.loading_indicator'])
   with self.assertRaises(ValueError):self.load('PETZ_UI_HIDDEN=toolbar.loading_spinner')
+ def test_saved_data_note_control(self):
+  self.assertEqual(self.load('PETZ_UI_HIDDEN=notice.saved_data')['hidden'],['notice.saved_data'])
+  self.assertEqual(self.load('PETZ_UI_HIDDEN=notice')['hidden'],['notice'])
+  with self.assertRaises(ValueError):self.load('PETZ_UI_HIDDEN=notice.other')
  def test_go_to_website_rows_and_general_options_overlay_control(self):
   # Port keys: Go To rows by label (goto.<label>) or command, and the FPS / TPS overlay switch in General Options.
   config=self.load('PETZ_UI_HIDDEN=goto.www_petz_com,goto.petz_publisher\nPETZ_UI_DISABLED=menu.options.general_options.fps_overlay,goto')
@@ -54,11 +64,29 @@ class RuntimeConfigTests(unittest.TestCase):
   self.assertEqual(sorted(self.load('PETZ_UI_HIDDEN=window.restore_minimized,window.minimize\nPETZ_UI_DISABLED=window.maximize,window')['hidden']),['window.minimize','window.restore_minimized'])
  def test_only_public_allowlisted_settings_are_exported(self):
   config=self.load('PASSWORD=secret\nAPI_TOKEN=private',{'PASSWORD':'secret','API_TOKEN':'private'})
-  self.assertEqual(set(config),{'hidden','disabled','skipPregame','frameInterpolation','fps','pigsBunnies','preventOfflineNeglect','preventPutAwayNeglect','maxPets'})
+  self.assertEqual(set(config),{'hidden','disabled','skipPregame','introAlways','frameInterpolation','fps','pigsBunnies','preventOfflineNeglect','preventPutAwayNeglect','maxPets','maxPetsCap','localFilesMaxMb','localFilesMaxFiles','maxHosts','hostsWithManyPets','assetDelivery'})
   self.assertNotIn('secret',json.dumps(config))
  def test_invalid_controls_and_booleans_fail_startup(self):
   for text in ['PETZ_FPS=30','PETZ_FPS=sixty','PETZ_FRAME_INTERPOLATION=smooth','PETZ_UI_HIDDEN=toolbar.typo','PETZ_UI_DISABLED=command.NaN','PETZ_SKIP_PREGAME=yes','PETZ_SKIP_PREGAME=','PETZ_UI_HIDDEN="menu.web']:
    with self.subTest(text=text),self.assertRaises(ValueError):self.load(text)
+ def test_local_files_total_is_16_to_4096_megabytes_and_their_number_16_to_10000_defaulting_to_1024_and_1000(self):
+  # File > Local Files...: the most a player's own files may take together, in MiB, and the most files.
+  self.assertEqual({k:v for k,v in self.load('').items() if k.startswith('localFiles')},{'localFilesMaxMb':1024,'localFilesMaxFiles':1000})
+  for value in ('16','128','4096'):self.assertEqual(self.load('PETZ_LOCAL_FILES_MAX_MB='+value)['localFilesMaxMb'],int(value))
+  for value in ('16','256','10000'):self.assertEqual(self.load('PETZ_LOCAL_FILES_MAX_FILES='+value)['localFilesMaxFiles'],int(value))
+  config=self.load('PETZ_LOCAL_FILES_MAX_MB=512\nPETZ_LOCAL_FILES_MAX_FILES=64',{'PETZ_LOCAL_FILES_MAX_MB':'32','PETZ_LOCAL_FILES_MAX_FILES':'20'})
+  self.assertEqual((config['localFilesMaxMb'],config['localFilesMaxFiles']),(32,20))
+  for key,bounds,values in [('PETZ_LOCAL_FILES_MAX_MB','16 to 4096 (megabytes)',['15','4097','0','016','01024','1024.0','1e3','ten','','-16',' ','1024MB','10000']),
+                            ('PETZ_LOCAL_FILES_MAX_FILES','16 to 10000',['15','10001','0','016','01000','1000.0','1e3','ten','','-16',' ','100000'])]:
+   for value in values:
+    with self.subTest(key=key,value=value),self.assertRaises(ValueError) as error:self.load(key+'='+value)
+    self.assertIn(key+' must be an integer from '+bounds,str(error.exception))
+   with self.assertRaises(ValueError):self.load('',{key:'99999'})
+  # The example file's lines load as they are, at the defaults.
+  example=(Path(__file__).resolve().parent.parent/'.env.example').read_text(encoding='utf-8')
+  lines='\n'.join(line for line in example.splitlines() if line.startswith(('PETZ_LOCAL_FILES_MAX_MB=','PETZ_LOCAL_FILES_MAX_FILES=')))
+  self.assertEqual(lines,'PETZ_LOCAL_FILES_MAX_MB=1024\nPETZ_LOCAL_FILES_MAX_FILES=1000')
+  self.assertEqual({k:v for k,v in self.load(lines).items() if k.startswith('localFiles')},{'localFilesMaxMb':1024,'localFilesMaxFiles':1000})
  def test_fps_default_is_20_and_accepts_20_40_60(self):
   self.assertEqual(self.load('')['fps'],20)
   self.assertEqual(self.load('PETZ_FPS=20')['fps'],20)
@@ -67,12 +95,49 @@ class RuntimeConfigTests(unittest.TestCase):
   self.assertEqual(self.load('')['frameInterpolation'],'pose')
   self.assertEqual(self.load('PETZ_FRAME_INTERPOLATION=Translation')['frameInterpolation'],'translation')
   self.assertEqual(self.load('PETZ_FRAME_INTERPOLATION=pose',{'PETZ_FRAME_INTERPOLATION':'off'})['frameInterpolation'],'off')
- def test_max_pets_is_an_integer_from_2_to_10_defaulting_to_the_original_2(self):
+ def test_max_pets_is_an_integer_from_2_to_the_cap_defaulting_to_the_original_2(self):
+  # Without PETZ_MAX_PETS_CAP the cap is 10, so a deployment that sets nothing behaves as before.
   self.assertEqual(self.load('')['maxPets'],2)
   self.assertEqual(self.load('PETZ_MAX_PETS=10')['maxPets'],10)
   self.assertEqual(self.load('PETZ_MAX_PETS=4',{'PETZ_MAX_PETS':'3'})['maxPets'],3)
   for value in ['1','11','0','02','3.5','ten','','-2']:
    with self.subTest(value=value),self.assertRaises(ValueError):self.load('PETZ_MAX_PETS='+value)
+ def test_max_pets_cap_is_an_integer_from_2_to_80_defaulting_to_10(self):
+  # 80: one page cannot hold many more pets out (the game's JavaScript heap, about 35 MB a pet out).
+  self.assertEqual(self.load('')['maxPetsCap'],10)
+  for value in ('2','50','80'):self.assertEqual(self.load('PETZ_MAX_PETS_CAP='+value)['maxPetsCap'],int(value))
+  self.assertEqual(self.load('PETZ_MAX_PETS_CAP=50',{'PETZ_MAX_PETS_CAP':'20'})['maxPetsCap'],20)
+  for value in ['1','0','81','100','1000','10000','0100','3.5','ten','','-2',' ']:
+   with self.subTest(value=value),self.assertRaises(ValueError) as error:self.load('PETZ_MAX_PETS_CAP='+value)
+   self.assertIn('PETZ_MAX_PETS_CAP must be an integer from 2 to 80',str(error.exception))
+ def test_a_default_above_the_cap_is_refused(self):
+  config=self.load('PETZ_MAX_PETS=80\nPETZ_MAX_PETS_CAP=80')
+  self.assertEqual((config['maxPets'],config['maxPetsCap']),(80,80))
+  self.assertEqual(self.load('PETZ_MAX_PETS=4\nPETZ_MAX_PETS_CAP=80')['maxPets'],4)
+  for text,env in [('PETZ_MAX_PETS=11',None),('PETZ_MAX_PETS=51\nPETZ_MAX_PETS_CAP=50',None),('PETZ_MAX_PETS=20',{'PETZ_MAX_PETS_CAP':'19'}),('PETZ_MAX_PETS_CAP=3',{'PETZ_MAX_PETS':'4'})]:
+   with self.subTest(text=text,env=env),self.assertRaises(ValueError) as error:self.load(text,env)
+   self.assertIn('(PETZ_MAX_PETS_CAP)',str(error.exception))
+  # The example file's lines load as they are.
+  example=(Path(__file__).resolve().parent.parent/'.env.example').read_text(encoding='utf-8')
+  lines='\n'.join(line for line in example.splitlines() if line.startswith(('PETZ_MAX_PETS=','PETZ_MAX_PETS_CAP=')))
+  self.assertEqual({k:v for k,v in self.load(lines).items() if k in ('maxPets','maxPetsCap')},{'maxPets':2,'maxPetsCap':10})
+ def test_most_hosts_at_once_is_1_or_2_defaulting_to_the_original_1_and_many_pets_is_off(self):
+  self.assertEqual({k:v for k,v in self.load('').items() if k in ('maxHosts','hostsWithManyPets')},{'maxHosts':1,'hostsWithManyPets':False})
+  self.assertEqual(self.load('PETZ_MAX_HOSTS=2')['maxHosts'],2)
+  self.assertEqual(self.load('PETZ_MAX_HOSTS=2',{'PETZ_MAX_HOSTS':'1'})['maxHosts'],1)
+  self.assertTrue(self.load('PETZ_HOSTS_WITH_MANY_PETS=true')['hostsWithManyPets'])
+  for text in ['PETZ_MAX_HOSTS=0','PETZ_MAX_HOSTS=3','PETZ_MAX_HOSTS=01','PETZ_MAX_HOSTS=two','PETZ_MAX_HOSTS=','PETZ_HOSTS_WITH_MANY_PETS=yes']:
+   with self.subTest(text=text),self.assertRaises(ValueError):self.load(text)
+  # The example file's lines load as they are, at the original values.
+  example=(Path(__file__).resolve().parent.parent/'.env.example').read_text(encoding='utf-8')
+  lines='\n'.join(line for line in example.splitlines() if line.startswith(('PETZ_MAX_HOSTS=','PETZ_HOSTS_WITH_MANY_PETS=')))
+  self.assertEqual({k:v for k,v in self.load(lines).items() if k in ('maxHosts','hostsWithManyPets')},{'maxHosts':1,'hostsWithManyPets':False})
+ def test_asset_delivery_is_all_unless_set(self):
+  self.assertEqual(self.load('')['assetDelivery'],'all');self.assertEqual(self.load('PETZ_ASSET_DELIVERY=Shadow')['assetDelivery'],'shadow')
+  for text in ['PETZ_ASSET_DELIVERY=','PETZ_ASSET_DELIVERY=none','PETZ_ASSET_DELIVERY=true','PETZ_ASSET_DELIVERY=rooms']:
+   with self.subTest(text=text),self.assertRaises(ValueError):self.load(text)
+  example=(Path(__file__).resolve().parent.parent/'.env.example').read_text(encoding='utf-8')
+  self.assertEqual(self.load(chr(10).join(line for line in example.splitlines() if line.startswith('PETZ_ASSET_DELIVERY=')))['assetDelivery'],'all')
  def test_skip_pregame_is_an_opt_in_boolean_overridable_by_process_env(self):
   self.assertTrue(self.load('PETZ_SKIP_PREGAME=TRUE')['skipPregame'])
   self.assertFalse(self.load('PETZ_SKIP_PREGAME=false')['skipPregame'])
@@ -109,6 +174,12 @@ class RuntimeConfigTests(unittest.TestCase):
   config=self.load('PETZ_UI_HIDDEN=case.search\nPETZ_UI_DISABLED=case')
   self.assertEqual(config['hidden'],['case.search']);self.assertEqual(config['disabled'],['case'])
   for text in ['PETZ_UI_HIDDEN=case.','PETZ_UI_HIDDEN=case.find','PETZ_UI_DISABLED=case.search.x','PETZ_UI_HIDDEN=cases']:
+   with self.subTest(text=text),self.assertRaises(ValueError):self.load(text)
+ def test_clothes_closet_filter_controls(self):
+  # Port keys: the Salon clothes closet's search field and kind list (browser-clothes-closet-filter.js); closet is their container.
+  config=self.load('PETZ_UI_HIDDEN=closet.search\nPETZ_UI_DISABLED=closet.category,closet')
+  self.assertEqual(config['hidden'],['closet.search']);self.assertEqual(config['disabled'],['closet.category','closet'])
+  for text in ['PETZ_UI_HIDDEN=closet.','PETZ_UI_HIDDEN=closet.wheel','PETZ_UI_DISABLED=closet.search.x','PETZ_UI_HIDDEN=closets']:
    with self.subTest(text=text),self.assertRaises(ValueError):self.load(text)
  def test_intro_page_files_are_served_uncached_from_web_content(self):
   # Port addition: the Intro pages' Markdown (web/content/intro-page-<n>.md) and their

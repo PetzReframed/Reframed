@@ -418,7 +418,8 @@ def main():
     overlays, bundle = {}, args.assets_dir / 'native-application'
     if args.candidate:
         from tests.prepare_native_garment_candidate import DEFAULT_DESTINATION, saved_overlays
-        overlays, bundle = saved_overlays(), DEFAULT_DESTINATION
+        from tests.native_candidate_bundle import require_complete
+        overlays, bundle = saved_overlays(), require_complete(DEFAULT_DESTINATION, 'python -m tests.prepare_native_garment_candidate')
     base = handler_for(load_project_assets(args.assets_dir), application_bundle_root=bundle, runtime_config={'hidden': [], 'disabled': [], 'skipPregame': args.bow})
 
     class Handler(base):

@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Crown.clo",
+  "origin": "installation",
+  "size": 73812,
+  "sha256": "4159e861357a217bfded36434ae363517f853a78e0811ef2318deb99f8a463bc",
+  "manifest": {
+    "source": "Resource/Clothes/Crown.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 32768,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 7584
+    },
+    "sha256": {
+      "pe/headers.bin": "faac9b282a0c34c348be1862784eaa16fa7bf02ba26b75d9a543f00aebb88909",
+      "pe/.text.bin": "fc2638c5d003af58a4604b23e98e5dfd48a155b6b7647de6bfd8376e86062a0b",
+      "pe/.rdata.bin": "12d0f0d0f053a59131cec8705373ca007e4e7fb88bd6d8efb61056463f530a52",
+      "pe/.data.bin": "ca487778e1c441caec341828e2eb824bb543be9c1e3c622e30bef0d833631da2",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "228149fee73d1bbb606435030a179ef25564a10da14ffefea205135273c32645"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATCROWN", "language": 1033, "codepage": 0, "rva": 21216, "size": 2108, "sha256": "8b4d3daa9ee355499330dcd038b9abf5b84d30dbea708f596457f4fa71e7b5cf", "kind": "lnz", "file": "lnz/CLOT_HATCROWN.clz"},
+    {"type": "SPR", "name": "CLOT_HATCROWN_AWAY", "language": 1033, "codepage": 0, "rva": 23328, "size": 4422, "sha256": "94cb648148988d8a9b96e2647e2aced810c6cfa8e1cdc5b60962b98491d28a0f", "kind": "sprites", "file": "sprites/CLOT_HATCROWN_AWAY.spr", "note": {"preview": "sprites/CLOT_HATCROWN_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATCROWN", "language": 1033, "codepage": 0, "rva": 27752, "size": 84, "sha256": "8231cf30f2b8535a90cb50a4e80a373d78b47d41c69f560f38d22a2b81f9c21c", "kind": "text", "file": "text/BEVENT_CLOT_HATCROWN.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATCROWN", "language": 1033, "codepage": 0, "rva": 27840, "size": 62, "sha256": "306bf42f1148675ecb1777ff87860773bb2e15504d2ccbf604d38af5145cdc41", "kind": "text", "file": "text/SOUNDS_CLOT_HATCROWN.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 27904, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 27984, "size": 78, "sha256": "8c1b5259f00291c103bbaecfdc5e2f27e0d608f3a0d7109de045626c3673db44", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "980aa2c8835c74291d91bde85ce5dfc31a2908990b64b167eda71de2d5369357", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,8 @@
+{
+ "TDANCER3_A": {"file": "sounds/TDANCER3_A.wav", "label": "TDancer3_A", "format": "IMA ADPCM, 22050 Hz, mono, 0.428 s", "lists": {"Toyz/Yellow Cat Dancer.toy SOUNDS_DANC_Y1": [0]}},
+ "TDANCER3_B": {"file": "sounds/TDANCER3_B.wav", "label": "TDancer3_B", "format": "IMA ADPCM, 22050 Hz, mono, 0.506 s", "lists": {"Toyz/Yellow Cat Dancer.toy SOUNDS_DANC_Y1": [1]}},
+ "TDANCER3_C": {"file": "sounds/TDANCER3_C.wav", "label": "TDancer3_C", "format": "IMA ADPCM, 22050 Hz, mono, 0.306 s", "lists": {"Toyz/Yellow Cat Dancer.toy SOUNDS_DANC_Y1": [2]}},
+ "TDANCER3_D": {"file": "sounds/TDANCER3_D.wav", "label": "TDancer3_D", "format": "IMA ADPCM, 22050 Hz, mono, 0.428 s", "lists": {"Toyz/Yellow Cat Dancer.toy SOUNDS_DANC_Y1": [3]}},
+ "TDANCER3_E": {"file": "sounds/TDANCER3_E.wav", "label": "TDancer3_E", "format": "IMA ADPCM, 22050 Hz, mono, 0.506 s", "lists": {"Toyz/Yellow Cat Dancer.toy SOUNDS_DANC_Y1": [4]}},
+ "TDANCER3_F": {"file": "sounds/TDANCER3_F.wav", "label": "TDancer3_F", "format": "IMA ADPCM, 22050 Hz, mono, 0.306 s", "lists": {"Toyz/Yellow Cat Dancer.toy SOUNDS_DANC_Y1": [5]}}
+}

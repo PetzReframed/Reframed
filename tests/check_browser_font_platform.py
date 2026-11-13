@@ -2,6 +2,7 @@
 from pathlib import Path
 import re
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 from petz.native_font_resources import native_font_resource_packet
 ROOT=Path(__file__).parents[1];ORIGIN='http://127.0.0.1:49329'
 def main():

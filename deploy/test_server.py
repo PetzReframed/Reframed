@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 
 from deploy.server import GameServer, allowed_get, production_handler, proxy_client, verify_bundle
 from petz.crash_reports import CrashReportConfig
+from petz.rehoming import RehomingConfig
 from petz.server import handler_for
 
 
@@ -23,11 +24,13 @@ class DeploymentTests(unittest.TestCase):
                      '/browser-native-application-host.js', '/native-wasm-kernels.wasm',
                      '/browser-voice-recognizer-worker.js', '/content/help.md',
                      '/content/images/intro.png', '/voice/vosk/model.tar.gz',
-                     '/api/native-application/manifest.json'):
+                     '/api/native-application/manifest.json', '/api/rehoming/pets', '/api/rehoming/pets/' + 'a1' * 12 + '/preview',
+                     '/api/rehoming/name-rules'):
             self.assertTrue(allowed_get(path), path)
         for path in ('/.env', '/LICENSE', '/api/pet-samples', '/api/catalog', '/api/frames/cat-test',
                      '/api/individual-preview/cat-test', '/api/scenes/test', '/tests/native-application-persistence-fixture.js',
-                     '/api/native-application/../../.env', '/voice/../.env'):
+                     '/api/native-application/../../.env', '/voice/../.env', '/api/rehoming/pets/' + 'a1' * 12, '/api/rehoming/pets/' + 'a1' * 12 + '/claim',
+                     '/api/rehoming/pets/x/preview', '/api/rehoming/pets/' + 'a1' * 12 + '/preview/..'):
             self.assertFalse(allowed_get(path), path)
 
     def test_proxy_identity_only_trusted_peer(self):
@@ -55,6 +58,36 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(handler.observed, ('203.0.113.4', 10))
         self.assertEqual(handler.client_address, ('172.19.0.2', 10))
 
+    def test_bug_reports_pass_the_production_gate_on_the_crash_report_route(self):
+        # Help > Report a Bug... sends to /api/crash-reports, the route the gate already lets through; it has no route of its own.
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            base=handler_for(SimpleNamespace(breeds={},scenes={},resource_root=root),root/'audio',root/'textures',font_packet_path=root/'native-fonts.json',
+                             runtime_config={'hidden':[],'disabled':[]},voice_root=root/'voice',
+                             crash_report_config=CrashReportConfig(enabled=True,directory=root/'reports',screenshot_enabled=False,saved_data_enabled=False))
+            server=GameServer(('127.0.0.1',0),production_handler(base))
+            thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+            url=f'http://127.0.0.1:{server.server_port}'
+            def post(path,payload):
+                request=Request(url+path,data=json.dumps(payload).encode(),headers={'Content-Type':'application/json','Origin':url})
+                try:
+                    with urlopen(request,timeout=5) as answer:return answer.status,json.load(answer)
+                except HTTPError as error:
+                    with error:return error.code,json.load(error)
+            try:
+                code='BUG-1A2B3C4D';report=f'Petz 5 Reframed bug report\nCode: {code}\nKind: bug report written by the player; the game did not stop\n'
+                status,answer=post('/api/crash-reports',{'code':code,'report':report})
+                self.assertEqual(status,201,answer);self.assertRegex(answer['id'],r'^\d{8}T\d{6}\.\d{6}Z-BUG-1A2B3C4D-[0-9a-f]{24}$')
+                self.assertTrue((root/'reports'/(answer['id']+'.log')).read_text(encoding='utf-8').startswith(report))
+                status,answer=post('/api/crash-reports',{'code':'RF-1234ABCD','report':'Petz5Reframed error report\nCode: RF-1234ABCD\nError: old page\n'})
+                self.assertEqual(status,201,answer);self.assertIn('-RF-1234ABCD-',answer['id'])
+                for path in ('/api/bug-reports','/api/crash-reports/bug'):
+                    self.assertEqual(post(path,{'code':code,'report':report}),(404,{'error':'Not found'}),path)
+                self.assertFalse(allowed_get('/api/crash-reports'))
+                self.assertEqual(len(list((root/'reports').glob('*.log'))),2)
+            finally:
+                server.shutdown();server.server_close();thread.join(timeout=5)
+
     def test_bundle_readiness_hashes_every_payload(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp); bundle=root/'native-application';bundle.mkdir()
@@ -75,13 +108,42 @@ class DeploymentTests(unittest.TestCase):
             target.write_text('[]')
             with self.assertRaisesRegex(ValueError,'format'):verify_bundle(root)
 
+    def test_small_responses_are_not_delayed_by_nagle(self):
+        from petz.server import handler_for
+        from petz.crash_reports import CrashReportConfig
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            base=handler_for(SimpleNamespace(breeds={},scenes={},resource_root=root),root/'audio',root/'textures',font_packet_path=root/'native-fonts.json',
+                             runtime_config={},crash_report_config=CrashReportConfig(enabled=False,directory=root/'reports'))
+            self.assertTrue(base.disable_nagle_algorithm);self.assertTrue(production_handler(base).disable_nagle_algorithm)
+
+    def test_bundle_readiness_hashes_every_byte_file_of_a_v2_bundle(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp); bundle=root/'native-application';bundle.mkdir()
+            (root/'help').mkdir();(root/'help/petz5-help.json').write_text('{}')
+            def entry(data,extension='.json'):
+                digest=sha256(data).hexdigest();name=digest+extension;(bundle/name).write_bytes(data)
+                return {'file':name,'sha256':digest,'size':len(data)}
+            room,toy=entry(b'room bytes','.bin'),entry(b'toy bytes!','.bin')
+            manifest={'format':'petz-native-application-v2','strings':entry(b'["test"]'),'entries':[entry(b'{"test":true}')],
+                      'bytes':{'size':20,'files':[{'name':'Area/Room.env',**room},{'name':'Toyz/Ball.toy',**toy}]}}
+            target=bundle/'manifest.json';target.write_text(json.dumps(manifest));verify_bundle(root)
+            (bundle/toy['file']).write_bytes(b'toy bytes?')
+            with self.assertRaisesRegex(ValueError,'checksum'):verify_bundle(root)
+            (bundle/toy['file']).write_bytes(b'toy bytes!');manifest['bytes']['size']=21;target.write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError,'size mismatch'):verify_bundle(root)
+            manifest['bytes']={'size':20,'parts':[room,toy]};target.write_text(json.dumps(manifest))  # a v2 table lists `files`
+            with self.assertRaisesRegex(ValueError,'byte table'):verify_bundle(root)
+
     def test_http_headers_and_route_gates(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
             store=SimpleNamespace(breeds={},scenes={},resource_root=root)
             base=handler_for(store,root/'audio',root/'textures',font_packet_path=root/'native-fonts.json',
                              runtime_config={'hidden':[],'disabled':[]},voice_root=root/'voice',
-                             crash_report_config=CrashReportConfig(enabled=False,directory=root/'reports'))
+                             crash_report_config=CrashReportConfig(enabled=False,directory=root/'reports'),
+                             rehoming_config=RehomingConfig(enabled=True,directory=root/'rehoming'))
             server=GameServer(('127.0.0.1',0),production_handler(base))
             thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
             url=f'http://127.0.0.1:{server.server_port}'
@@ -100,6 +162,14 @@ class DeploymentTests(unittest.TestCase):
                 with self.assertRaises(HTTPError) as result:
                     urlopen(Request(url+'/api/frames/example',data=b'{}',headers={'Content-Type':'application/json'}),timeout=5)
                 self.assertEqual(result.exception.code,404);result.exception.close()
+                # Rehoming: the listing and a listed pet's preview pass the gate and are answered by the store (no such pet here);
+                # no other GET under the listing does.
+                with urlopen(url+'/api/rehoming/pets',timeout=5) as answer:self.assertEqual(json.load(answer),{'pets':[]})
+                # The rules of the name check of shared pets, for the page's own check (petz/name_filter.py).
+                with urlopen(url+'/api/rehoming/name-rules',timeout=5) as answer:self.assertEqual(set(json.load(answer)),{'maxLength','cp1252','letters','symbols','anywhere','word','allowed'})
+                for path,error in (('/api/rehoming/pets/'+'a1'*12+'/preview','adopted'),('/api/rehoming/pets/'+'a1'*12+'/claim','Not found'),('/api/rehoming/pets/'+'a1'*12,'Not found')):
+                    with self.assertRaises(HTTPError) as result:urlopen(url+path,timeout=5)
+                    self.assertEqual((result.exception.code,json.load(result.exception)),(404,{'error':error}),path);result.exception.close()
             finally:
                 server.shutdown();server.server_close();thread.join(timeout=5)
                 self.assertFalse(thread.is_alive())

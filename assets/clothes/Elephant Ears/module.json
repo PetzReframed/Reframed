@@ -1,0 +1,71 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Elephant Ears.clo",
+  "origin": "installation",
+  "size": 86220,
+  "sha256": "fb3e08e71bfdc7988e73cde6781773a180ab2917cf65b4011830f6efda4e3697",
+  "manifest": {
+    "source": "Resource/Clothes/Elephant Ears.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 17336
+    },
+    "sha256": {
+      "pe/headers.bin": "dee2161b78660078b27a0aaed8d5916e1f5382e5bc6990d861209919a383f1aa",
+      "pe/.text.bin": "19ecfbbfbed34df5f4757a66295d241809028551785b106bf090894694c88e9e",
+      "pe/.rdata.bin": "e756ca4c8ced9a80df9c2c48569b40df2e30275f6b3c6276b3d269e51711498c",
+      "pe/.data.bin": "d144e382d4ef231324e5130f594f70bb301a59e185d2e244ca98c1c4ce09e461",
+      "pe/.reloc.bin": "8deb4a0292135560b3a1ed23e0281b5e3b5cf56a6aad074502d9f09c56ddb543",
+      "pe/debug.bin": "20e26f97bce790be9882082a2b9c945730ce4ab8cc600b8f0bb59c5f6a20e452"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "ELEPHANT2", "language": 1033, "codepage": 0, "rva": 35440, "size": 2100, "sha256": "b615e00c97b9af5c3a5fcb0fd858bb153748ad80dddd2e53e28ba5529ee4d1c6", "kind": "bitmaps", "file": "bitmaps/ELEPHANT2.bmp"},
+    {"type": "CLZ", "name": "CLOT_EARSELEPHANT", "language": 1033, "codepage": 0, "rva": 21392, "size": 5950, "sha256": "ab674e1cc711eb6bb14463ed36e018f2953edc6af839ff37c8a2b162a59ae9ea", "kind": "lnz", "file": "lnz/CLOT_EARSELEPHANT.clz"},
+    {"type": "SPR", "name": "CLOT_EARSELEPHANT_AWAY", "language": 1033, "codepage": 0, "rva": 27344, "size": 8096, "sha256": "24f947089f18178c59095fc5184528d6711f04e33b7304de32802ad02912bf9d", "kind": "sprites", "file": "sprites/CLOT_EARSELEPHANT_AWAY.spr", "note": {"preview": "sprites/CLOT_EARSELEPHANT_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_EARSELEPHANT", "language": 1033, "codepage": 0, "rva": 21344, "size": 42, "sha256": "84ebf9ed062bdcd30091d3bfaa24fa89185bc1020df143a190fd6cee8ec7123b", "kind": "text", "file": "text/BEVENT_CLOT_EARSELEPHANT.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_EARSELEPHANT", "language": 1033, "codepage": 0, "rva": 37544, "size": 66, "sha256": "25d47d1d1660b83023001ad6fe292be8e86afea302412168ddd66b3b440d68bc", "kind": "text", "file": "text/SOUNDS_CLOT_EARSELEPHANT.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 37616, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 37696, "size": 118, "sha256": "f5f5c1dd705524d2c67d2eca5672a27def2cb48266280a297338fe2ffc3b76d5", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21264, "size": 76, "sha256": "9a17fb4d52d15460e8b4c89e682ed48a31a6c4428a9370065b1bb62a0ce64706", "kind": "load info", "file": "load info.json"}
+  ]
+}

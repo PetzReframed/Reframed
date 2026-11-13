@@ -1,0 +1,3 @@
+Sounds root path=Art\Sprites\Toyz\HotC_S1\Sounds
+Tbolwater2.WAV
+Tbolwater3.WAV

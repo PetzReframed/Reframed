@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Ripped Pants.clo",
+  "origin": "installation",
+  "size": 116523,
+  "sha256": "55534be170eb7e48ecb7dfb16bbbcfd6f7e085fad39ea83d6c08349385f66245",
+  "manifest": {
+    "source": "Resource/Clothes/Ripped Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 56816
+    },
+    "sha256": {
+      "pe/headers.bin": "155d302c6c86a2d4ce071704d005c89f75aa8660f11aec3b16513c04fb208679",
+      "pe/.text.bin": "e22db57e4fe1642e8484803ecadf875f64f3c117b5081a529670f816215feb38",
+      "pe/.rdata.bin": "6a9e69f090339c8602c2c8497b2ebfa341f8e035565df33ab96ff2b4879a1caa",
+      "pe/.data.bin": "8e107f3bb29aa23b609ecd440fc22667de062f98e7644606c5b4f6068d7bce51",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "8b01f31b09f484b5c88e5d6abdbb0f8d4a4b86e31c2043f547bbafbb4c4143cc"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Circus Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSRIP", "language": 1033, "codepage": 0, "rva": 17216, "size": 2070, "sha256": "ffe1930cd6b919f8dd611f68d055d860c46346873f694486cce921ae54b38be9", "kind": "lnz", "file": "lnz/CLOT_PANTSRIP.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSRIP", "language": 1033, "codepage": 0, "rva": 19288, "size": 47984, "sha256": "f36498c83b3f38cd9fdb316dce8fb6ed69a1d1fc134558921afe5f4227c4464b", "kind": "sprites", "file": "sprites/CLOT_PANTSRIP.spr", "note": {"label": "Ripped Pants", "preview": "sprites/CLOT_PANTSRIP.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSRIP_AWAY", "language": 1033, "codepage": 0, "rva": 67272, "size": 5668, "sha256": "6b76458b61bd7201109029dff0234cc0c51ac326493c53acdd013463f411f754", "kind": "sprites", "file": "sprites/CLOT_PANTSRIP_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSRIP_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSRIP", "language": 1033, "codepage": 0, "rva": 17168, "size": 42, "sha256": "ea9bd674250b0d76d0c817289c148efd612ac9bf2c8b8dbdb3287aee97db29ee", "kind": "text", "file": "text/BEVENT_CLOT_PANTSRIP.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSRIP", "language": 1033, "codepage": 0, "rva": 72944, "size": 62, "sha256": "e60383059657498fc978ac54872ee3c41858b4e44046e4f97115f4eeb95066cd", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSRIP.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 73008, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 73088, "size": 106, "sha256": "a840519d0d8a17565703a61ed9061255ff71f2ae721af65f56c892b0d928e38e", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17088, "size": 76, "sha256": "bee5250badbd6885c9f57ce477e9b901e1eb8b41afc8b2da5c7e8634af51807b", "kind": "load info", "file": "load info.json"}
+  ]
+}

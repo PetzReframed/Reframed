@@ -1,0 +1,98 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Dogbed.toy",
+  "origin": "legacy download",
+  "size": 770048,
+  "sha256": "1dbd4854e90debee9b8e0b899f2334ea66e94ab73f0476503538552b179e1ecc",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:dogbed",
+      "numericConflicts": [
+        {
+          "conflictsWith": "Resource/Toyz/Scarecrow Ragdoll.toy",
+          "numericId": 10183
+        }
+      ],
+      "originalNumericId": 10183,
+      "runtimeSupported": true
+    },
+    "loadIdentity": {
+      "category": 2,
+      "displayName": "Dogbed",
+      "internalName": "Sprite_Dogbed_X1",
+      "numericId": 10183,
+      "records": [
+        {
+          "category": 2,
+          "displayName": "Dogbed",
+          "internalName": "Sprite_Dogbed_X1",
+          "numericId": 10183
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Toyz\\Dogbed.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 12288,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 16384,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 24576,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 28672,
+        "size": 737280,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 765952,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 28672,
+      "size": 734632
+    },
+    "sha256": {
+      "pe/headers.bin": "25efc1ad21a6e6e964a8fd8f8e3c3c2c44da38c5c3918edaec8ab46d7bb3b32b",
+      "pe/.text.bin": "611d0ff94138b38fae8f83dd380d30797f2107ee015cae31636a828f0ee4c7b3",
+      "pe/.rdata.bin": "0f1f581233194ada6990ce344d16d4d5882c005cbfb026d1212f7ff5f9a3a565",
+      "pe/.data.bin": "2c04b82ab435b9ee3a51d485d3605caf3f6a12ba83a0ad38011211653d387a5e",
+      "pe/.reloc.bin": "b873e3e1e2396576d5c918b6e78816a0db79539a9476482ab1d95b339d2faab8"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "DOGBED_X1", "language": 1033, "codepage": 0, "rva": 29888, "size": 1492, "sha256": "b9af4b63d6496d9195858f26433c960fc0e7d356adeae3fccc640ec7ae3e46ed", "kind": "filmstrips", "file": "filmstrips/DOGBED_X1.flh", "note": {"label": "Dogbed"}},
+    {"type": "FLH", "name": "DOGBED_X1_AWAY", "language": 1033, "codepage": 0, "rva": 31384, "size": 212, "sha256": "38b5f621afd44bcbc2d542bf68ef04d510d0c56aa741440ccd4e725bcc91c7a9", "kind": "filmstrips", "file": "filmstrips/DOGBED_X1_AWAY.flh"},
+    {"type": "FLM", "name": "DOGBED_X1", "language": 1033, "codepage": 0, "rva": 31600, "size": 701328, "sha256": "148f647393f7353e105ade53bbbcbdf2ba00910ffe0c68e89c0205807ae3c437", "kind": "filmstrips", "file": "filmstrips/DOGBED_X1.bmp", "note": {"frames": "filmstrips/DOGBED_X1.flh", "palette": "game", "label": "Dogbed"}},
+    {"type": "FLM", "name": "DOGBED_X1_AWAY", "language": 1033, "codepage": 0, "rva": 732928, "size": 3656, "sha256": "34ccc1693bcc9d6191fa86eeff7d93ebbc71c03af9cbe3ccac26a7bfad166fea", "kind": "filmstrips", "file": "filmstrips/DOGBED_X1_AWAY.bmp", "note": {"frames": "filmstrips/DOGBED_X1_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_DOGBED_X1", "language": 1033, "codepage": 0, "rva": 736584, "size": 52, "sha256": "2ce5a34c72bf935610f4db34df29f05af751a19a442f662d19f1fe24e5dcdcb1", "kind": "text", "file": "text/BEVENT_DOGBED_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_DOGBED_X1", "language": 1033, "codepage": 0, "rva": 736640, "size": 147, "sha256": "66e43e83b9d60432a713043212c869310eea9b1ddaa145c8828386c59a415cf3", "kind": "text", "file": "text/SOUNDS_DOGBED_X1.txt"},
+    {"type": "WAV", "name": "FO_DROPWIKR01", "language": 1033, "codepage": 0, "rva": 736792, "size": 2716, "sha256": "d6cda9880cb3c5ddcff4f782a0150d10d051b4930a1b495b6a92d8ab24a93f79", "kind": "sounds", "file": "sounds/FO_DROPWIKR01.wav", "note": {"label": "fo_dropwikr01", "shipped": {"riffSize": 2716, "dataSize": 2635}, "wavSha256": "89a678628d5688a87daa77cc4ad76db1c809faa42bfbf400ad0fdee67f463b08"}},
+    {"type": "WAV", "name": "FO_DROPWIKR02", "language": 1033, "codepage": 0, "rva": 739512, "size": 5056, "sha256": "093c546c47b886ad1fab2b8b4c7327dc976a10acb74f6f8986f84578cc89fbbf", "kind": "sounds", "file": "sounds/FO_DROPWIKR02.wav", "note": {"label": "fo_dropwikr02", "shipped": {"riffSize": 5055, "dataSize": 4960}, "wavSha256": "5173168b264515f57a8bc579dfbd710cd80ce6a696b67578c4d5f2a7aa79f390"}},
+    {"type": "WAV", "name": "FO_DROPWIKR03", "language": 1033, "codepage": 0, "rva": 744568, "size": 4084, "sha256": "24ba415f07af760678ce42d9c526dcc484dace9d767cec8550862468786dc672", "kind": "sounds", "file": "sounds/FO_DROPWIKR03.wav", "note": {"label": "fo_dropwikr03", "shipped": {"riffSize": 4084, "dataSize": 3995}, "wavSha256": "2bd7004d8d669aa0a77cdf30577904c6739ba810529248018c8215a30a214635"}},
+    {"type": "WAV", "name": "FO_PICKWIKR01", "language": 1033, "codepage": 0, "rva": 748656, "size": 6414, "sha256": "d1f661cf6b7c672858239b706f08c8b8578459d089647bf54cce678e36a0d51d", "kind": "sounds", "file": "sounds/FO_PICKWIKR01.wav", "note": {"label": "fo_pickwikr01", "shipped": {"riffSize": 6414, "dataSize": 6308}, "wavSha256": "626171e7bad455bca59d5f01129cde0795d547921cf998cd5165e2eeced11165"}},
+    {"type": "WAV", "name": "FO_PICKWIKR02", "language": 1033, "codepage": 0, "rva": 755072, "size": 8068, "sha256": "6f44d152b4c3eaed3a7be1e88372cdce618db57bae2978a17320782f1f85d9f5", "kind": "sounds", "file": "sounds/FO_PICKWIKR02.wav", "note": {"label": "fo_pickwikr02", "shipped": {"riffSize": 8068, "dataSize": 7952}, "wavSha256": "0c7902c721c1579b2ad76544f8071bd477a8ad029827c5c9e4f501a464d8703c"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 763144, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 763224, "size": 74, "sha256": "ac31ea570ded0cd057e0eab11ba319ce34f491c05447ca8fa53837b78516c086", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 29808, "size": 76, "sha256": "618d2d2b6e26ce6676245634ed35aabbb857c2f22a63ca5a4371dfe1ee5dd2ba", "kind": "load info", "file": "load info.json"}
+  ]
+}

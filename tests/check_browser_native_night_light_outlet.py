@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.native_application_context import native,application_worker
-from tests.check_browser_native_options import start,menu,open_general,control,DIALOG
+from tests.check_browser_native_options import start,menu,open_general,control,DIALOG,unlock_supported_toys
 from tests.check_browser_native_goto import AREA,BUTTON,travel,SNAPSHOT
 from tests.check_browser_native_cleanup import CASE
 from tests.check_browser_native_held_toy_position import STATE as VIEW
@@ -107,7 +107,7 @@ def run(browser,origin,runtime,out):
    page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}");poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}");family()
    s=state();assert canonical_rows([{k:r[k] for k in FIELDS} for r in s['toys']])==canonical_rows(expected),(label,s,expected);save('reloaded',label=label,state=s);return s
   family();day(False)
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options=cheat]');panel.wait_for(state='visible');poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");panel.get_by_role('button',name='Unlock supported toys',exact=True).click();poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert not panel.locator('[role=alert]').inner_text();panel.get_by_role('button',name='Close',exact=True).click()
+  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options=cheat]');panel.wait_for(state='visible');poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");unlock_supported_toys(panel);poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert not panel.locator('[role=alert]').inner_text();panel.get_by_role('button',name='Close',exact=True).click()
   for name,point in [('Cat Night Light',(450,500)),('Paw Night Light',(650,500))]:
    prefix='cat' if name.startswith('Cat') else 'paw';acquire(name);off(name,point);checkpoint(prefix+'-initial-off')
    def protected():
@@ -142,7 +142,7 @@ def run(browser,origin,runtime,out):
 def main():
  parser=argparse.ArgumentParser();parser.add_argument('--runtime',choices=['main','worker'],required=True);parser.add_argument('--evidence-prefix',required=True);args=parser.parse_args();out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
  def hashes():
-  paths=[p for directory in ['web','assets/native-application','tests','petz'] for p in (ROOT/directory).rglob('*') if p.is_file() and (directory in ['web','assets/native-application'] or p.suffix in ['.py','.js','.mjs'])]+[Path(__file__),ROOT/'assets/native-application-fonts.json']
+  paths=[p for directory in ['web','build/assets/native-application','tests','petz'] for p in (ROOT/directory).rglob('*') if p.is_file() and (directory in ['web','build/assets/native-application'] or p.suffix in ['.py','.js','.mjs'])]+[Path(__file__),ROOT/'build/assets/native-application-fonts.json']
   return{str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(set(paths))}
  proof={'before':hashes()};base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
  class Handler(base):

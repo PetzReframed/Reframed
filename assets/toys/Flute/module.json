@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Flute.toy",
+  "origin": "installation",
+  "size": 605068,
+  "sha256": "68d8f28419f12009a7b9651e50021fa179a8cc510e66a27e4ceb1d38acb5c2ea",
+  "manifest": {
+    "source": "Resource/Toyz/Flute.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 532480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 557056,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 561152,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 530216
+    },
+    "sha256": {
+      "pe/headers.bin": "ac919970bc42e4b051f942e535ec5e00d39625114183438edba798dc86d191c2",
+      "pe/.text.bin": "3aca252a858d94fdf7a33811072c01c1801989bb8fa606acb694f7c1c6392fd9",
+      "pe/.rdata.bin": "a39b2df84fc5c942e8a0457e4327193a522087a9703992f130e41740796ac2b0",
+      "pe/.data.bin": "b63360f7b231ab8976cfbdb306411d85633aebe843f75e27c56d45036f168d15",
+      "pe/.reloc.bin": "8db34b87d5c801d08e7c8a0d1a39f21e46e616be056b20569aa3f9d8808821f2",
+      "pe/debug.bin": "b7afdecec05944237b368bfb1d667b4004672569bd322d4ddc299cd3ff6902e8"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "FLTE_X1", "language": 1033, "codepage": 0, "rva": 25568, "size": 69899, "sha256": "871fb945ddf15f295c0a9b04b593532312c61495a5b3c1c255523656b769ca78", "kind": "sprites", "file": "sprites/FLTE_X1.spr", "note": {"label": "Flute", "preview": "sprites/FLTE_X1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "FLTE_X1_AWAY", "language": 1033, "codepage": 0, "rva": 95472, "size": 1426, "sha256": "3286182d7a6351284893896b2e30d20d0542ec485d82fd6f97e0f0550f9b47bc", "kind": "sprites", "file": "sprites/FLTE_X1_AWAY.spr", "note": {"preview": "sprites/FLTE_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_FLTE_X1", "language": 1033, "codepage": 0, "rva": 25520, "size": 42, "sha256": "1d16b27853625e461842036160585f54067928979fd27c163d313f3511ecf171", "kind": "text", "file": "text/BEVENT_FLTE_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_FLTE_X1", "language": 1033, "codepage": 0, "rva": 96904, "size": 102, "sha256": "d8c1afb0d44e45d0f8e6f88a58aafdb21e1b4075d140ce4c770019f5cf0de50e", "kind": "text", "file": "text/SOUNDS_FLTE_X1.txt"},
+    {"type": "WAV", "name": "FLUTE01", "language": 1033, "codepage": 0, "rva": 97008, "size": 77622, "sha256": "6a4219dc7b26526890976c0b18d835fe7e0c892ae9e02ad16284326cd65ed494", "kind": "sounds", "file": "sounds/FLUTE01.wav", "note": {"label": "flute01"}},
+    {"type": "WAV", "name": "FLUTE02", "language": 1033, "codepage": 0, "rva": 174632, "size": 130990, "sha256": "5dc335ab9476eb55aab2a86caf76f7961bf299b1b6b681d2d699c9be959d0c9c", "kind": "sounds", "file": "sounds/FLUTE02.wav", "note": {"label": "flute02"}},
+    {"type": "WAV", "name": "FLUTE03", "language": 1033, "codepage": 0, "rva": 305624, "size": 115952, "sha256": "e4f8b30136928e6d531874432c78d20895c0dbffa4035fee18e333b1587791ea", "kind": "sounds", "file": "sounds/FLUTE03.wav", "note": {"label": "flute03"}},
+    {"type": "WAV", "name": "FLUTE04", "language": 1033, "codepage": 0, "rva": 421576, "size": 133060, "sha256": "cbb09c40d2eceb5631e02ef486c498cf8d44cb61da2e86ace0fec4cff7f5bb61", "kind": "sounds", "file": "sounds/FLUTE04.wav", "note": {"label": "flute04"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 554640, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 554720, "size": 66, "sha256": "ff6697d481a111424face265d98d0a23a363f572c1dd31f58964493f083b73bb", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25440, "size": 76, "sha256": "239934857d0a942c361ac547f6e033c2b05bf2cc7fee557f21f5437ab2e97aca", "kind": "load info", "file": "load info.json"}
+  ]
+}

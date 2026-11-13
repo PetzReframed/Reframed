@@ -129,6 +129,7 @@ export function installFilePickerStyle(doc){
  dialog[data-native-file-picker] label{display:block}
  dialog[data-native-file-picker] input[type=file]{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:44px;font:inherit}
  dialog[data-native-file-picker] input::file-selector-button{min-height:44px;font:inherit;white-space:normal}
+ dialog[data-native-file-picker] select{display:block;box-sizing:border-box;width:100%;height:44px;font:inherit;background-position:right 2px center}
  dialog[data-native-file-picker] .nd-msg-buttons{flex-wrap:wrap;padding:12px;gap:8px}
  dialog[data-native-file-picker] .nd-push,dialog[data-native-file-picker] .nd-push:hover:not(:disabled){font:inherit;line-height:22px;min-height:44px;height:auto;min-width:96px;max-width:100%;padding:10px 12px;white-space:normal}
  dialog[data-native-file-picker] .nd-msg-buttons .nd-push{flex:1 1 96px;width:auto;height:auto}
@@ -169,9 +170,10 @@ export function classicDialogFont(font){
 // button. The caller adds the role, the controls and what Close does. The
 // caption moves the window inside its overlay, the game area
 // (browserCaptionMove); where the overlay placed it is the starting place.
+// The window is marked data-port-panel: while the game has a modal dialog open it lies under it, unavailable (browser-port-window-stacking.js).
 export function classicPortPanel(doc,title,close,closeLabel='Close window'){
  installClassicDialogStyle(doc);const f=classicDialogFont(),dialog=doc.createElement('section'),caption=doc.createElement('div'),button=doc.createElement('button'),body=doc.createElement('div');
- dialog.className='nd-window nd-frame3';Object.assign(dialog.style,{position:'relative',display:'flex',flexDirection:'column',width:'480px',maxWidth:'100%',maxHeight:'100%',padding:'3px',font:f.css,letterSpacing:f.spacing,lineHeight:'13px'});
+ dialog.className='nd-window nd-frame3';dialog.dataset.portPanel='true';Object.assign(dialog.style,{position:'relative',display:'flex',flexDirection:'column',width:'480px',maxWidth:'100%',maxHeight:'100%',padding:'3px',font:f.css,letterSpacing:f.spacing,lineHeight:'13px'});
  caption.className='nd-caption nd-has-close';caption.textContent=title;Object.assign(caption.style,{position:'relative',flex:'none',marginBottom:'1px'});
  button.type='button';button.className='nd-close';button.tabIndex=-1;button.setAttribute('aria-label',closeLabel);button.addEventListener('click',close);caption.appendChild(button);
  body.className='nd-scroll';Object.assign(body.style,{flex:'1 1 auto',minHeight:'0',overflow:'auto',padding:'7px 10px 10px'});

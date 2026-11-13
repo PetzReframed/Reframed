@@ -146,7 +146,10 @@ def run(browser, origin, runtime, config):
         shelves = [g[0] - 2, g[1] - 6, g[2] - 3, g[3]]
         for other in s['controls'] + [shelves] + ([s['door']] if s['door'] else []):
             assert not overlap(b, other), (b, other)
-        assert b[1] == s['goTo'][1] and b[3] - b[1] == s['goTo'][3] - s['goTo'][1], (b, s['goTo'])
+        # In line with the Go To row. Since the port's Case toolbar (2026-11-06, native-case-geometry.js) the Go To cell
+        # (+3ca4) is the drawn button: it takes in the light row baked into the Case body above the buttons and reaches
+        # down to the row's tallest button, a row below Go To's own 23-row frame. The button lies one row inside it at both ends.
+        assert b[1] == s['goTo'][1] + 1 and b[3] == s['goTo'][3] - 1, (b, s['goTo'])
         assert (u['button']['background'], u['button']['top'], u['button']['left'], u['button']['right'], u['button']['bottom']) == ('rgb(11, 96, 158)', 'rgb(88, 194, 243)', 'rgb(88, 194, 243)', '0px', '0px'), u['button']
         page.mouse.move(5, 5); os.makedirs(OUT, exist_ok=True)
         page.screenshot(path=f'{OUT}/closed-{runtime}.png')

@@ -1,0 +1,77 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Pirate Shirt SouthHost.clo",
+  "origin": "installation",
+  "size": 133121,
+  "sha256": "8851c833c2999e7f4684c3a728e4c6de57ca1acc59ce716bf88fca303060b289",
+  "manifest": {
+    "source": "Resource/Clothes/Pirate Shirt SouthHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 73728,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 90112,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 94208,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 69656
+    },
+    "sha256": {
+      "pe/headers.bin": "6389ca1247ed5ee919d1c1c6c3eb9a058fe325cc49e62647a239c9f1b9b0607d",
+      "pe/.text.bin": "396a4e780e29c9117c335aac40c0b1aaa690682f1394d967ccb1b37513084607",
+      "pe/.rdata.bin": "f42c688c17561d76c8c0d152e9c4352cbe441ab5b887ad8971511aac6aeca5ea",
+      "pe/.data.bin": "e9d56af78060fe94d9ad5e540a1292d722b21c3820649c2c9c7f86783dd63bd6",
+      "pe/.reloc.bin": "5965b70a240d3d9c51aaeb1d1ad352b35584de6868e3c01adc373d0cdff096f5",
+      "pe/debug.bin": "be07ec91de18db947f884dd8d8e6aad794ba404f646bf4352f66817b9f31b90a"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Admiral Shirt SouthHost/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Admiral Shirt SouthHost/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 17408, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "BMP", "name": "POLKAPLEASE4", "language": 1033, "codepage": 0, "rva": 26680, "size": 2100, "sha256": "ff25f3974d7fffc81520ea2aff982592bb2880b5c4fc68839c6b5b8de1ccd15d", "kind": "bitmaps", "file": "bitmaps/POLKAPLEASE4.bmp"},
+    {"type": "CLZ", "name": "CLOT_SHIRTPRTSOUTHHOST", "language": 1033, "codepage": 0, "rva": 28784, "size": 1899, "sha256": "e915b742d59d04bfafdb197cefae4f0d50608d49204fee5866c33f1b37b60189", "kind": "lnz", "file": "lnz/CLOT_SHIRTPRTSOUTHHOST.clz"},
+    {"type": "SPR", "name": "CLOT_SHIRTPRTSOUTHHOST", "language": 1033, "codepage": 0, "rva": 30688, "size": 43821, "sha256": "b33597db838530e4c1f889de688aaa995086f41e41d4fc00028d2a2289d6c5d1", "kind": "sprites", "file": "sprites/CLOT_SHIRTPRTSOUTHHOST.spr", "note": {"label": "Pirate Shirt SouthHost", "preview": "sprites/CLOT_SHIRTPRTSOUTHHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SHIRTPRTSOUTHHOST_AWAY", "language": 1033, "codepage": 0, "rva": 74512, "size": 11177, "sha256": "763c2c86af6e36acca394f067620ef742c8902cf06804e02a164f6aa30f0e7f5", "kind": "sprites", "file": "sprites/CLOT_SHIRTPRTSOUTHHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_SHIRTPRTSOUTHHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SHIRTPRTSOUTHHOST", "language": 1033, "codepage": 0, "rva": 85696, "size": 42, "sha256": "b236b925b9e23f07dfe9418a283bbc59a97de957f88c1bfd39ba7c7f0bea3342", "kind": "text", "file": "text/BEVENT_CLOT_SHIRTPRTSOUTHHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SHIRTPRTSOUTHHOST", "language": 1033, "codepage": 0, "rva": 85744, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_SHIRTPRTSOUTHHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 85792, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 85872, "size": 164, "sha256": "8bf874c1be3859c44f64c9fa062b7b5d2192bd4167276d17abd9f724ebe3be60", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17328, "size": 76, "sha256": "84b188e0f6542b89ced0de044f4592ea5588da98c4a1d24208ec251cf87eaa8f", "kind": "load info", "file": "load info.json"}
+  ]
+}

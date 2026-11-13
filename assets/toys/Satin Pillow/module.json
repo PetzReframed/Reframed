@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Satin Pillow.toy",
+  "origin": "installation",
+  "size": 364111,
+  "sha256": "7d4cf40accd097f5e75d7fc5cbe30db6ad22819d9b09ba86ed06dd30d6df5abf",
+  "manifest": {
+    "source": "Resource/Toyz/Satin Pillow.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 299008,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 319488,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 323584,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 296088
+    },
+    "sha256": {
+      "pe/headers.bin": "5cc3e8d0a85c3dc9aa11e44f859413a65e14bf0b4169302fb085a9eff303b852",
+      "pe/.text.bin": "13372da62aee88684bcafaf107c0d258614e91a80f0fd0272282a5afae04b870",
+      "pe/.rdata.bin": "09af1b78b27073b81ee393aeee8d4edc11be7ede40c4b5d9018cee95b67ef81a",
+      "pe/.data.bin": "6b6a9f20bbd0f35360c0be09320db4d87b299c65055338d8c3a6c90d1bd621bd",
+      "pe/.reloc.bin": "70684402fa1b33e8829d354bc7318f17703ee4c93f39df5dfd42427a6a2fd53c",
+      "pe/debug.bin": "695eebde76fa33f663c0f3a5da38947170e47ae6c4efae7faa4570db221a3b13"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Blue Pillow/pe/.reloc.bin",
+    "pe/.text.bin": "toys/Blue Pillow/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "PILL_H1", "language": 1033, "codepage": 0, "rva": 21056, "size": 287975, "sha256": "bd20deaabfdecad545eef16b0f8f3104a255bc1c47a8e6802abba3a3c8ba7f7f", "kind": "sprites", "file": "sprites/PILL_H1.spr", "note": {"label": "Satin Pillow", "preview": "sprites/PILL_H1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "PILL_H1_AWAY", "language": 1033, "codepage": 0, "rva": 309032, "size": 7310, "sha256": "72610d475b8e025a3d44c2cea1f60eebdff84c0d26f4b3861908759ccfcc18bc", "kind": "sprites", "file": "sprites/PILL_H1_AWAY.spr", "note": {"preview": "sprites/PILL_H1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_PILL_H1", "language": 1033, "codepage": 0, "rva": 316344, "size": 42, "sha256": "03d0cf9c636d48b577401bc08b70e7bcc4b721f7c4e9e3c348b79314489954a3", "kind": "text", "file": "text/BEVENT_PILL_H1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 316392, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 316472, "size": 94, "sha256": "510e423b1749dc0342880337c00228be2947eda1bb84571ef835aa56ba38b9b3", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 20976, "size": 76, "sha256": "3bf919ade13b7ee9e9a26b8357c7167203e6b906e4dd2e167c6a47c5754b0905", "kind": "load info", "file": "load info.json"}
+  ]
+}

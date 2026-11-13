@@ -1,0 +1,56 @@
+; Jack Russel puppy
+
+[Default Linez File]
+\ptzfiles\dog\jr\jr.lnz
+
+[Default Scales];adult 150 145
+98 	normal pet scale
+115 	normal ball scale
+		
+[Leg Extension];adult 10, 6
+0
+-4
+
+[Body Extension];adult 0
+-10
+
+[Face Extension];adult 0
+0
+
+[Ear Extension];adult 100
+100
+
+[Head Enlargement];adult 98
+110             		
+-3						
+
+[Feet Enlargement];adult 110, 0
+128
+1
+
+[Ball Size Override]
+54,	-10
+8,	2		
+14,	5
+32,	2
+38,	5
+49,	-19
+48,	-17
+50,	3
+23,	-1
+47,	-1
+0,	2
+24,	2
+56,	-18
+54,	-26
+80,	28
+81,	28
+57,	7
+58,	8
+59,	8
+60,	8
+61,	7
+62,	8
+7,	-3
+31,	-3
+52,	0

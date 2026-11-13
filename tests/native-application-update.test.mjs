@@ -24,3 +24,13 @@ test('actual timer/application/world transition suspends with DC and reentrancy 
 test('failure resumed through the real timer/world stack preserves native versus host application prefixes and skips listeners',()=>{for(const native of[true,false]){const f=suspendedTimerFixture(),error=Object.assign(Error('durable write'),native?{nativeCode:7}:{});f.timer.dispatch(f.app);const task=claimNativeTaskContinuation(f.getContinuation());task.next();assert.throws(()=>task.throw(error),e=>e===error);assert.equal(f.app.flag10,native?0:1);assert.equal(f.world.global6626b0,f.dc);assert.equal(f.manager.field4.fieldc,f.old);assert.equal(f.events.includes('listener'),false);assert.equal(f.events.some(x=>Array.isArray(x)&&x[0]==='release'),false);}});
 
 test('rejected browser task ownership throws through the existing native application frame',()=>{const f=suspendedTimerFixture(),error=Object.assign(Error('queue rejected'),{nativeCode:9});f.world.queueNativeApplicationTask=()=>{throw error;};assert.throws(()=>f.timer.dispatch(f.app),e=>e===error);assert.equal(f.app.flag10,0);assert.equal(f.world.global6626b0,f.dc);assert.equal(f.events.includes('listener'),false);});
+test('an abandoned press comes up without acting: off the window with nothing held, at the last point with a held sprite',()=>{
+ for(const held of [null,{}]){const f=fixture(),d=new DataView(f.s.buffer,f.s.byteOffset,f.s.length);
+  for(let i=0;i<10;i++){d.setUint8(0x2da+i,1);d.setInt32(0x2f8+i*8,100,true);d.setInt32(0x2fc+i*8,200,true);}
+  f.world.global66a094=held;f.world.sampleNativeApplicationPointerInput=()=>({left:0,right:0,doubleLeft:0,doubleRight:0,point:null,abandoned:true});
+  f.api.inputPrelude(f.app,true);
+  assert.deepEqual([d.getUint8(0x2da),d.getUint8(0x2db)],[0,1],'the button comes up');
+  assert.deepEqual([d.getInt32(0x300,true),d.getInt32(0x304,true)],[100,200],'the last point moves into the history');
+  assert.deepEqual([f.s.field2f8,f.s.field2fc],held?[100,200]:[-1000,-1000],held?'a held sprite is let go where it hangs, not thrown':'nothing under the finger is released on');
+ }
+});

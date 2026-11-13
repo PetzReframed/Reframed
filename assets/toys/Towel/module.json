@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Towel.toy",
+  "origin": "installation",
+  "size": 338404,
+  "sha256": "c03afd740d4ce7da8d315740d7c1759848bfc0c28856f5c55fe5beb65893c70c",
+  "manifest": {
+    "source": "Resource/Toyz/Towel.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 270336,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 290816,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 294912,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 268080
+    },
+    "sha256": {
+      "pe/headers.bin": "1628533ee41e29a6c9e7cc529c760fa4c90b9de5140b0ca745439593a104e550",
+      "pe/.text.bin": "95a0acf53c77be2e584d779943bb983e98b3545e1a4c9690a9b9381212b23798",
+      "pe/.rdata.bin": "8150fe12e1cbc41c23cd0f131b637191d071dc6aca5cd67693cc3776b679fc18",
+      "pe/.data.bin": "4ba1085f04279f563b6a1eec70aa88c27ec9d0ed90ab14c663504df1387be31d",
+      "pe/.reloc.bin": "a7e381b7101f61f36bdcb08d5024bd1a800218f848f34750290263cda06933ad",
+      "pe/debug.bin": "cd9a57a122fba77858f3925915a3fc3838edfbaad2b9de8674c3f8f1b674d8b8"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "TOWL_T1", "language": 1033, "codepage": 0, "rva": 21424, "size": 189429, "sha256": "0d138f093d0ddbc2a939e3cbf7b0a985b3f84962806b6357b46c1284688c86ba", "kind": "sprites", "file": "sprites/TOWL_T1.spr", "note": {"label": "Towel", "preview": "sprites/TOWL_T1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "TOWL_T1_AWAY", "language": 1033, "codepage": 0, "rva": 210856, "size": 54995, "sha256": "6bc5d113077e218e7f838e05951cf4ffe8431dcfdb8824fbcefb8c13e1eccc76", "kind": "sprites", "file": "sprites/TOWL_T1_AWAY.spr", "note": {"preview": "sprites/TOWL_T1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_TOWL_T1", "language": 1033, "codepage": 0, "rva": 265856, "size": 42, "sha256": "a3d15af75fe85dd95c4692a2eca27abcd26b72b07dde5cb608e687b245958790", "kind": "text", "file": "text/BEVENT_TOWL_T1.txt"},
+    {"type": "TXT", "name": "SOUNDS_TOWL_T1", "language": 1033, "codepage": 0, "rva": 265904, "size": 105, "sha256": "379968d25e5a4b94d087fcd28ef5f77de6590ff71ebd9978484cf6443c9065a9", "kind": "text", "file": "text/SOUNDS_TOWL_T1.txt"},
+    {"type": "WAV", "name": "TBRUSH1", "language": 1033, "codepage": 0, "rva": 266016, "size": 5212, "sha256": "ef2ab46d056f9423cf86b85c8f7cd796309b3969c3e68d81639102dd1d9f2c85", "kind": "sounds", "file": "sounds/TBRUSH1.wav", "note": {"label": "TBrush1", "shipped": {"riffSize": 5211, "dataSize": 5112}, "wavSha256": "f9de2ee20b771af7d3f2680c19cd22b57d2f35308bac7c00c02c1cc1c0c5f9c9"}},
+    {"type": "WAV", "name": "TBRUSH2", "language": 1033, "codepage": 0, "rva": 271232, "size": 6146, "sha256": "7bb95081ac2c44f42004648f60dc1b3dcc404bbda1e770f452a497e6f58286f3", "kind": "sounds", "file": "sounds/TBRUSH2.wav", "note": {"label": "TBrush2", "shipped": {"riffSize": 6146, "dataSize": 6044}, "wavSha256": "704152f491ceb2fb33f3849d0b70a6e530efdc472ea3016697a9712e5111df56"}},
+    {"type": "WAV", "name": "TBRUSH3", "language": 1033, "codepage": 0, "rva": 277384, "size": 5482, "sha256": "bdd7e208040ec80b84a249034c4e0d6103026643cdea5eb93dada43d15dedcb5", "kind": "sounds", "file": "sounds/TBRUSH3.wav", "note": {"label": "TBrush3", "shipped": {"riffSize": 5481, "dataSize": 5382}, "wavSha256": "3bd6eaa8c44c4dd7b4bc23e3a31f637809a40203083a1159620b8a3b897f5227"}},
+    {"type": "WAV", "name": "TBRUSH4", "language": 1033, "codepage": 0, "rva": 282872, "size": 5534, "sha256": "63494bea9b8574aa6dcd5107cce7b9b56e2984318f07343012fef11ea210a482", "kind": "sounds", "file": "sounds/TBRUSH4.wav", "note": {"label": "TBrush4", "shipped": {"riffSize": 5533, "dataSize": 5434}, "wavSha256": "6cec5bc0c13db4f20a4e91baa647c83af6cf7f9eb8349d1fa78a02c47e3e2a8f"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 288408, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 288488, "size": 66, "sha256": "135a8a5482b74874337808882ad008c03c8b50f787117c0acebf019d37217f63", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21344, "size": 76, "sha256": "adc3f10f76aa9b37634962e9f9401945cab04336d27319cf18779399402f5c66", "kind": "load info", "file": "load info.json"}
+  ]
+}

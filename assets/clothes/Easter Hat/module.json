@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Easter Hat.clo",
+  "origin": "installation",
+  "size": 77961,
+  "sha256": "64e0b77268337e7d5340f80f37cdeb85253c5b44bc569937e8e52c176b3f06b7",
+  "manifest": {
+    "source": "Resource/Clothes/Easter Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 9128
+    },
+    "sha256": {
+      "pe/headers.bin": "7637f142cef331b2413a320ec3db3acc30f9275df1f9bb757ee2308a684a5116",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "b9efa774e8fc957f42e6797fea468de19f2c2dfebc15110b73bdca79a2de72a5",
+      "pe/.data.bin": "54c35ad0f5e3151113da352ec37d5820fa554a6c9a390bd9c475ffbf91ecd148",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "8f3d68a657db7e3773ef0584fe317ab63e246b79813a141f912ffcf6ed15c279"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATFLOWER2", "language": 1033, "codepage": 0, "rva": 21280, "size": 4702, "sha256": "f0707745abe440bdad0ab4cdbce371daa0fb81f498e9177a34bedcab8125b414", "kind": "lnz", "file": "lnz/CLOT_HATFLOWER2.clz"},
+    {"type": "SPR", "name": "CLOT_HATFLOWER2_AWAY", "language": 1033, "codepage": 0, "rva": 25984, "size": 3367, "sha256": "776ebbbe982c24e766198cd87c2d7900470bedbb9b05c06ad58157c75d63c4cb", "kind": "sprites", "file": "sprites/CLOT_HATFLOWER2_AWAY.spr", "note": {"preview": "sprites/CLOT_HATFLOWER2_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATFLOWER2", "language": 1033, "codepage": 0, "rva": 21232, "size": 42, "sha256": "303b812dfc7504509a615aef52dd2aad07b728d701824a5cdb5a445a23b1ebf7", "kind": "text", "file": "text/BEVENT_CLOT_HATFLOWER2.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATFLOWER2", "language": 1033, "codepage": 0, "rva": 29352, "size": 69, "sha256": "9c8f3973657ff8b8a677d3ba5dc4216decfa018b9e3addb748166d580c045d52", "kind": "text", "file": "text/SOUNDS_CLOT_HATFLOWER2.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 29424, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 29504, "size": 102, "sha256": "caf0c83b765657409311484a98d7a524387b956722d6a0ea03c589a4557ebdca", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21152, "size": 76, "sha256": "873c1c7be10a0e3bce3bf1890de71d945e7a3b8b340f2b8eb162945f13de8a17", "kind": "load info", "file": "load info.json"}
+  ]
+}

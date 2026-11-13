@@ -1,0 +1,81 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Goldfish Bowl.toy",
+  "origin": "installation",
+  "size": 682336,
+  "sha256": "6329fbc954685646569655b549eb2e8d9c585c01306a701f521c58be06a6646f",
+  "manifest": {
+    "source": "Resource/Toyz/Goldfish Bowl.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 12288,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 16384,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 24576,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 28672,
+        "size": 602112,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 630784,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 634880,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 28672,
+      "size": 601360
+    },
+    "sha256": {
+      "pe/headers.bin": "6f52405c274f74b5f3b6d9251cd68e344abf3dd818450ce92bb435dc2aa9d252",
+      "pe/.text.bin": "36fe1eab70c7c4eac63d6b6b36f0cda036885b20e574392edddfa59270e2da83",
+      "pe/.rdata.bin": "d52ac6d8fac23ee22d4ad9993a07035c6e7c7a9176fac909b3d38226db520751",
+      "pe/.data.bin": "e3696b6c7470b767db961ba2fbbf6225ff1ac922b2c582aed17e1f8144796d34",
+      "pe/.reloc.bin": "7e0e0556701f94f4eefcdbba47dd10e79f26402f0594b0fe452eabee408c788a",
+      "pe/debug.bin": "40704114aba7e29e171af73a59ab6e44d2205c823eacbc24619477a8cdc41c2b"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "FISH_G1", "language": 1033, "codepage": 0, "rva": 30424, "size": 195186, "sha256": "afdf19412b0b0108410dad82a52cfa45ed6f2077d636af5c2c596cce24cf3097", "kind": "sprites", "file": "sprites/FISH_G1.spr", "note": {"label": "Goldfish Bowl", "preview": "sprites/FISH_G1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "FISH_G1_AWAY", "language": 1033, "codepage": 0, "rva": 225616, "size": 6604, "sha256": "820df456db41c4c14a8a01213ed65ff30f6ba879006a3a9632d59eb6df15b564", "kind": "sprites", "file": "sprites/FISH_G1_AWAY.spr", "note": {"preview": "sprites/FISH_G1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "FSHL_G1", "language": 1033, "codepage": 0, "rva": 232224, "size": 39413, "sha256": "1c2d50f5d11aa88aacf8ac016adda550669e858c9fb41ca560254cb44736d14e", "kind": "sprites", "file": "sprites/FSHL_G1.spr", "note": {"preview": "sprites/FSHL_G1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "FSHR_G1", "language": 1033, "codepage": 0, "rva": 271640, "size": 39323, "sha256": "b2f2ffbc16f2869c425c9c4f2af9114c96528beb1d4966ca29bd05bbca2a3968", "kind": "sprites", "file": "sprites/FSHR_G1.spr", "note": {"preview": "sprites/FSHR_G1.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_FISH_G1", "language": 1033, "codepage": 0, "rva": 310968, "size": 42, "sha256": "b5243a20aea32f3c5c8bf2ac2ee60ef3cae9681241ace4db9489bdf1d6f4c7a2", "kind": "text", "file": "text/BEVENT_FISH_G1.txt"},
+    {"type": "TXT", "name": "SOUNDS_FISH_G1", "language": 1033, "codepage": 0, "rva": 311016, "size": 312, "sha256": "b28a33b996a8b25d887adc6ed0b2499eb269e4001c1dad3f789add8ab5778119", "kind": "text", "file": "text/SOUNDS_FISH_G1.txt"},
+    {"type": "WAV", "name": "TY_GOLDFISHBOWL-DROP01", "language": 1033, "codepage": 0, "rva": 311328, "size": 40596, "sha256": "0a5c0d49b237032b217a48abf4a711de7927ea65b84b40c8bf3867bb39cedcc2", "kind": "sounds", "file": "sounds/TY_GOLDFISHBOWL-DROP01.wav", "note": {"label": "ty_goldfishbowl-drop01"}},
+    {"type": "WAV", "name": "TY_GOLDFISHBOWL-DROP02", "language": 1033, "codepage": 0, "rva": 351928, "size": 44458, "sha256": "ef4930e8fca7fba418ca1b23fbb50630237d070299bec83a45590747321b3129", "kind": "sounds", "file": "sounds/TY_GOLDFISHBOWL-DROP02.wav", "note": {"label": "ty_goldfishbowl-drop02"}},
+    {"type": "WAV", "name": "TY_GOLDFISHBOWL-PICK01", "language": 1033, "codepage": 0, "rva": 396392, "size": 36734, "sha256": "dff76d6ad027234c7fd4527e07b0b5b7279b18a38a6a6259cf9a70cfacab87b2", "kind": "sounds", "file": "sounds/TY_GOLDFISHBOWL-PICK01.wav", "note": {"label": "ty_goldfishbowl-pick01"}},
+    {"type": "WAV", "name": "TY_GOLDFISHBOWL-PICK02", "language": 1033, "codepage": 0, "rva": 433128, "size": 45136, "sha256": "ac5f6fa5f22b12797fbc448f5554a18b88932e608296f16a6d93b766f17750ce", "kind": "sounds", "file": "sounds/TY_GOLDFISHBOWL-PICK02.wav", "note": {"label": "ty_goldfishbowl-pick02"}},
+    {"type": "WAV", "name": "TY_GOLDFISHBOWL-SPLASH01", "language": 1033, "codepage": 0, "rva": 478264, "size": 27754, "sha256": "dd7f3a557b615d5cf9e5411c6482d9ecd413b944c798d4830c10a3a15dd7d1b4", "kind": "sounds", "file": "sounds/TY_GOLDFISHBOWL-SPLASH01.wav", "note": {"label": "ty_goldfishbowl-splash01"}},
+    {"type": "WAV", "name": "TY_GOLDFISHBOWL-SPLASH02", "language": 1033, "codepage": 0, "rva": 506024, "size": 32018, "sha256": "810915ddff417ff9ea2166e42f41ab35409901e31e2a67f5c0676aaa53d64588", "kind": "sounds", "file": "sounds/TY_GOLDFISHBOWL-SPLASH02.wav", "note": {"label": "ty_goldfishbowl-splash02"}},
+    {"type": "WAV", "name": "TY_GOLDFISHBOWL-SPLASH03", "language": 1033, "codepage": 0, "rva": 538048, "size": 34150, "sha256": "8769345d8e972fbb0c57df57ea1c984cc81c40599f1e89df3d0e68f6f2a9f369", "kind": "sounds", "file": "sounds/TY_GOLDFISHBOWL-SPLASH03.wav", "note": {"label": "ty_goldfishbowl-splash03"}},
+    {"type": "WAV", "name": "TY_GOLDFISHBOWL-SPLASH04", "language": 1033, "codepage": 0, "rva": 572200, "size": 27756, "sha256": "1802913256089069b0168418a0169429e76cb791b9dd33860df02d5b354cd7bf", "kind": "sounds", "file": "sounds/TY_GOLDFISHBOWL-SPLASH04.wav", "note": {"label": "ty_goldfishbowl-splash04"}},
+    {"type": "WAV", "name": "TY_GOLDFISHBOWL-SPLASH05", "language": 1033, "codepage": 0, "rva": 599960, "size": 29886, "sha256": "41c66c746092da78579467b587ed41ee8079c57ec459b77e8a29bb8a946447ab", "kind": "sounds", "file": "sounds/TY_GOLDFISHBOWL-SPLASH05.wav", "note": {"label": "ty_goldfishbowl-splash05"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 629848, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 629928, "size": 98, "sha256": "d4a97f58fab0fffadf967b1e7634b8a86da6624a2e819f91dda3f4154beaacd4", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 30272, "size": 148, "sha256": "ccd586359f3142ed8c3462b7778ced66a4baaf93f4c8d2186cfe423f80ad293a", "kind": "load info", "file": "load info.json"}
+  ]
+}

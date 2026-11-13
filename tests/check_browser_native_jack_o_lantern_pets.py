@@ -19,7 +19,7 @@ from petz.import_assets import load_project_assets, ASSET_ROOT
 from petz.server import handler_for, PetzHTTPServer
 from tests.native_application_context import native
 from tests.check_browser_native_scene_soak import Session, PAIRS, centre
-from tests.check_browser_native_options import menu
+from tests.check_browser_native_options import menu,unlock_supported_toys
 from tests.check_browser_native_garden import CASE_ROW
 from tests.check_browser_native_flower_seeds import NAV
 
@@ -38,7 +38,7 @@ def run(browser, origin, runtime, reactions, minutes, log):
         session.admit_all(2); session.rest(); session.wait(40)
         menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible')
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
-        session.poll(busy); panel.get_by_role('button', name='Unlock supported toys', exact=True).click(); session.poll(busy)
+        session.poll(busy); unlock_supported_toys(panel); session.poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close', exact=True).click()
         name = "Jack O'Lantern.toy"
 

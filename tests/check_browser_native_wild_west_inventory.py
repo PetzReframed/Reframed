@@ -19,7 +19,7 @@ from tests.native_application_context import native, application_worker
 from tests.check_browser_native_options import start
 from tests.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.check_browser_native_room_inventory import ORIGINAL
-from tests.prepare_native_wild_west_candidate import DEFAULT_DESTINATION, module_overlays
+from tests.prepare_native_wild_west_candidate import module_overlays, served
 
 STATE = """async(R,C,G,remember)=>{
  const {isNativeWildWestAreaTable}=await import('/native-wild-west-area-construction.js');
@@ -127,12 +127,12 @@ def run(browser,origin,runtime,diagnostic=False):
     finally:context.close()
 
 def main(*,run_case=None,configure=None):
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--bundle',type=Path,default=DEFAULT_DESTINATION);parser.add_argument('--diagnostic',action='store_true')
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--bundle',type=Path,help='a prepared bundle folder; default: the shared bundle once it carries the candidate');parser.add_argument('--diagnostic',action='store_true')
     if configure:configure(parser)
     args=parser.parse_args()
     sources=[ORIGINAL,ORIGINAL.parent/'Resource/Area/Wild West.env']
     before={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
-    overlays=module_overlays();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=args.bundle)
+    args.bundle,overlays=(args.bundle,module_overlays()) if args.bundle else served();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=args.bundle)
     class Handler(base):
         def log_message(self,*args):pass
         def do_GET(self):

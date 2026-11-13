@@ -7,6 +7,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 import pefile
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 
 def child(a):
  original=Path(r'D:\Others\Petz 5\Petz 5.exe');pe=pefile.PE(str(original));entry=next(x for t in pe.DIRECTORY_ENTRY_RESOURCE.entries if t.id==5 for n in t.directory.entries if n.id==183 for x in n.directory.entries);raw=pe.get_data(entry.data.struct.OffsetToData,entry.data.struct.Size)

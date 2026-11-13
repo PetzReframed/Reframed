@@ -1,0 +1,90 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Area/Adoption Center.env",
+  "origin": "installation",
+  "size": 10492434,
+  "sha256": "45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6",
+  "manifest": {
+    "source": "Resource/Area/Adoption Center.env"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 16384,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 20480,
+        "size": 12288,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 10366976,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 10403840,
+        "size": 20480,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 10424320,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 10366328
+    },
+    "sha256": {
+      "pe/headers.bin": "157e86e43f0e549d8063e01f62cdd518b88b4b2e25e12ea87267d00ccfe1a353",
+      "pe/.text.bin": "2a54479175f367375b4e4641c23bfb477832c6b2c43910ab238bc46b514f52aa",
+      "pe/.rdata.bin": "edafc53af7cc7189a64a4f6598277aba60612e35c8ad22553cfad8b1fc341283",
+      "pe/.data.bin": "f5b8d3e4fda0a72aac1ee635e0bc886cb52e118af84d85a349f351b93290d658",
+      "pe/.reloc.bin": "dd00430f705c62f5493ff5c6c42a32e2c482ab76ad6738503a33a26a856a4e04",
+      "pe/debug.bin": "269f9af492ee85fd67ebbe6f2403ee49dabe3c336f2293313fde7312509a9bbe"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "ADOPTIONCENTER", "language": 1033, "codepage": 0, "rva": 39344, "size": 2359352, "sha256": "3550f02bf19d1a9dd07d4e04297039f6e93c1c58528f9f9b027c31d4e0cac2fb", "kind": "bitmaps", "file": "bitmaps/ADOPTIONCENTER.bmp"},
+    {"type": "BMP", "name": "ADOPTIONCENTERN", "language": 1033, "codepage": 0, "rva": 2398696, "size": 2359352, "sha256": "9f32b45a8c6c3b560d77bf488d4cf72ef38e83a1f1781ea8b867c1a62a5aaa9c", "kind": "bitmaps", "file": "bitmaps/ADOPTIONCENTERN.bmp"},
+    {"type": "BMP", "name": "ADOPTIONCENTERR", "language": 1033, "codepage": 0, "rva": 4758048, "size": 2359352, "sha256": "0ad638238b21eb6df49ada3edcbb614d8887b6042f12ef7f0311231e83975f0e", "kind": "bitmaps", "file": "bitmaps/ADOPTIONCENTERR.bmp"},
+    {"type": "BMP", "name": "ICON_ADOPTIONCENTER", "language": 1033, "codepage": 0, "rva": 7117400, "size": 1776, "sha256": "a2d1a4322ace971ec9704cbd922f3d77b94b3bfe004d25773ba1524e29700270", "kind": "bitmaps", "file": "bitmaps/ICON_ADOPTIONCENTER.bmp"},
+    {"type": "BMP", "name": "OLDADOPTIONCENTER", "language": 1033, "codepage": 0, "rva": 7119176, "size": 787510, "sha256": "146389c03479285505ea176e8d9c2e4a60c05e242ecf38f0e5d6b4f7d4f5321f", "kind": "bitmaps", "file": "bitmaps/OLDADOPTIONCENTER.bmp"},
+    {"type": "SPR", "name": "LARGEPOST", "language": 1033, "codepage": 0, "rva": 7906688, "size": 2082812, "sha256": "2aa2b1c6ebf7f2271a1e12b6738b59daa9447d7696fe8e59a4795b24fa97a0f3", "kind": "sprites", "file": "sprites/LARGEPOST.spr", "note": {"preview": "sprites/LARGEPOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SMALLPOST", "language": 1033, "codepage": 0, "rva": 9989504, "size": 18078, "sha256": "029096c9e637e9c2b997e0a40e5f5961d4633332f8c2482ffd8179811be41933", "kind": "sprites", "file": "sprites/SMALLPOST.spr", "note": {"preview": "sprites/SMALLPOST.preview.png (all frames, game palette)"}},
+    {"type": "SRF", "name": "ADOPTIONCENTER", "language": 1033, "codepage": 0, "rva": 10007584, "size": 13324, "sha256": "803ddc60d3ab996b07ce0f45db8b81b7330e88a730e8febb20823157a2119e5a", "kind": "surface maps", "file": "surface maps/ADOPTIONCENTER.json"},
+    {"type": "TXT", "name": "ABOUT_ADOPTIONCENTER", "language": 1033, "codepage": 0, "rva": 10020912, "size": 5, "sha256": "38110cce6f4a81a5622ff013dc5c7b05cc5642d7f14774ce1d2d81f2450d2831", "kind": "text", "file": "text/ABOUT_ADOPTIONCENTER.txt"},
+    {"type": "TXT", "name": "BEVENT_ADOPTIONCENTER", "language": 1033, "codepage": 0, "rva": 10020920, "size": 87, "sha256": "6bd15fd276c74e2288f2f95af95063e7fb8dd72bdef6b0afcda115903b20b90f", "kind": "text", "file": "text/BEVENT_ADOPTIONCENTER.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_ADOPTIONCENTER", "language": 1033, "codepage": 0, "rva": 10021008, "size": 11536, "sha256": "7fa51041bc6840ab94757756700cd4c6896c9ff6bf906573a7e62caccfd8b58c", "kind": "text", "file": "text/SOUNDS_AREA_ADOPTIONCENTER.txt"},
+    {"type": "WAV", "name": "ADPT_BIRDSCHIRP03", "language": 1033, "codepage": 0, "rva": 10032544, "size": 13996, "sha256": "be1f1fb7a01f454846efdba19c5eadd15cc80f330993d3be018540b7ae8e8276", "kind": "sounds", "file": "sounds/ADPT_BIRDSCHIRP03.wav", "note": {"label": "adpt_birdschirp03"}},
+    {"type": "WAV", "name": "ADPT_BIRDSCHIRP18", "language": 1033, "codepage": 0, "rva": 10046544, "size": 21804, "sha256": "ba29ee8231a5ad67704e5c2bf88f8e57a03f1efca8e8e053a823a7d8bb2eed0c", "kind": "sounds", "file": "sounds/ADPT_BIRDSCHIRP18.wav", "note": {"label": "adpt_birdschirp18"}},
+    {"type": "WAV", "name": "ADPT_BIRDSCHIRP19", "language": 1033, "codepage": 0, "rva": 10068352, "size": 5420, "sha256": "bbf75f47313b9b2e2b5b275fbdd7f16569c6a57e34385551fde8eeb3a8c1f7a8", "kind": "sounds", "file": "sounds/ADPT_BIRDSCHIRP19.wav", "note": {"label": "adpt_birdschirp19"}},
+    {"type": "WAV", "name": "ADPT_BIRDSCHIRPING23", "language": 1033, "codepage": 0, "rva": 10073776, "size": 14124, "sha256": "4a76e659336c18e2841473e63b4c919217654b1d0ca78d5524d51fa6b852fad3", "kind": "sounds", "file": "sounds/ADPT_BIRDSCHIRPING23.wav", "note": {"label": "adpt_birdschirping23"}},
+    {"type": "WAV", "name": "ADPT_BIRDSCHIRPING24", "language": 1033, "codepage": 0, "rva": 10087904, "size": 41516, "sha256": "428925e98dc2ea24a12302adf8eef51846cbd7f71c8ce13b1ec3d0fc295c00e0", "kind": "sounds", "file": "sounds/ADPT_BIRDSCHIRPING24.wav", "note": {"label": "adpt_birdschirping24"}},
+    {"type": "WAV", "name": "ADPT_BIRDSCHIRPING25", "language": 1033, "codepage": 0, "rva": 10129424, "size": 51116, "sha256": "f79c6351701acf319da9794b0ec90cde304b4586349683b49b5e755c4e00cbd0", "kind": "sounds", "file": "sounds/ADPT_BIRDSCHIRPING25.wav", "note": {"label": "adpt_birdschirping25"}},
+    {"type": "WAV", "name": "ADPT_BIRDSCHIRPING26", "language": 1033, "codepage": 0, "rva": 10180544, "size": 35372, "sha256": "df3d5824ca3640055434840e632c20d6c94b6a2099965241a9775595259952ef", "kind": "sounds", "file": "sounds/ADPT_BIRDSCHIRPING26.wav", "note": {"label": "adpt_birdschirping26"}},
+    {"type": "WAV", "name": "ADPT_BIRDSCHIRPING27", "language": 1033, "codepage": 0, "rva": 10215920, "size": 40108, "sha256": "0b5f0ba815b7d7ab46fc2d9a2f857671d965751aefb2b971c201b41ca1afb933", "kind": "sounds", "file": "sounds/ADPT_BIRDSCHIRPING27.wav", "note": {"label": "adpt_birdschirping27"}},
+    {"type": "WAV", "name": "ADPT_BIRDSCHIRPING28", "language": 1033, "codepage": 0, "rva": 10256032, "size": 20034, "sha256": "0456e296da8c2cdcf920ef7754a8b0f2b3bb70dc5496e33af5b1abc60a942e3c", "kind": "sounds", "file": "sounds/ADPT_BIRDSCHIRPING28.wav", "note": {"label": "adpt_birdschirping28"}},
+    {"type": "WAV", "name": "ADPT_BIRDSCHIRPING29", "language": 1033, "codepage": 0, "rva": 10276072, "size": 23084, "sha256": "e8ac8234e5c58e68172abcd63f72f6c1ccf682f85fb2f0436a331a81313f65b8", "kind": "sounds", "file": "sounds/ADPT_BIRDSCHIRPING29.wav", "note": {"label": "adpt_birdschirping29"}},
+    {"type": "WAV", "name": "ADPT_BIRDSCHIRPING30", "language": 1033, "codepage": 0, "rva": 10299160, "size": 26480, "sha256": "dae84e26667dd4e199661c90d07c961f53a4f91cf6c2838421b31f5c69de3c25", "kind": "sounds", "file": "sounds/ADPT_BIRDSCHIRPING30.wav", "note": {"label": "adpt_birdschirping30"}},
+    {"type": "WAV", "name": "ADPT_BIRDSCHIRPING31", "language": 1033, "codepage": 0, "rva": 10325640, "size": 28972, "sha256": "2d6c2931f7932580035b135d530f3ff9b4a2240304888be473b6a186b640291e", "kind": "sounds", "file": "sounds/ADPT_BIRDSCHIRPING31.wav", "note": {"label": "adpt_birdschirping31"}},
+    {"type": "WAV", "name": "ADPT_BIRDSCHIRPING32", "language": 1033, "codepage": 0, "rva": 10354616, "size": 48372, "sha256": "ab9ed94eb5d29e6eae149f9d281f184ee0bd8161303aeddc825c9beef95ee1bd", "kind": "sounds", "file": "sounds/ADPT_BIRDSCHIRPING32.wav", "note": {"label": "adpt_birdschirping32"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 10402992, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 10403072, "size": 120, "sha256": "425e7f44af0be034ea9fa0d6b3b562790cb0abf397f4e298dfa04b4ac334c447", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 39264, "size": 76, "sha256": "ebb2a2dfe249187b688c7af363182fb43831cecf85fbe944f00589845a96c131", "kind": "load info", "file": "load info.json"}
+  ]
+}

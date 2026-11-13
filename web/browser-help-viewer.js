@@ -33,8 +33,8 @@ import {buildHelpWordList,helpWordListCurrent,findHelpTopics} from './browser-he
 // Content-Security-Policy allows no data: images).
 // Port addition: portTopic(help), when given, returns one more topic (the
 // deployment's own help page, browser-help-content.js). Each time the window
-// opens it is reread; Contents then has two open books, "Petz5 Reframed" with
-// that topic and "Petz5 Original" with the file's own books and topics, and the
+// opens it is reread; Contents then has two open books, "Petz 5 Reframed" with
+// that topic and "Petz 5 Original" with the file's own books and topics, and the
 // Index lists it under its title. It has no browse sequence.
 const UNIT=96/144,HELP_FILE='petz5.hlp',FACE='#d4d0c8',SELECTED='#0a246a';
 const RAISED_TAB='inset 1px 1px #fff,inset -1px 0 #404040,inset -2px 0 #808080',TAB_PANEL='inset 1px 1px #fff,inset -1px -1px #404040,inset -2px -2px #808080';

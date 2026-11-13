@@ -90,3 +90,25 @@ test('typed text into a subclassed edit is cancelled on the page even when the w
  const unfiltered=input('beforeinput',{inputType:'insertText',data:'C'});plain.dispatchEvent(unfiltered);assert.equal(unfiltered.defaultPrevented,false,'an edit without a WM_CHAR procedure inserts natively');
  assert.equal(posted.length,4);assert.equal(awaited.length,4);
 });
+// While the worker owes typed text to a subclassed edit (it did not insert it within the bound), later events on that edit
+// wait for the worker up to the hold bound, so Backspace, paste, caret keys and presses apply after the text, in the order made.
+test('events on an edit the worker owes typed text to are held until the worker has caught up',()=>{
+ if(typeof EventTarget!=='function'||typeof Event!=='function')return;
+ const waits=[],answers=[],page=createBrowserRemotePageObjects({nested:()=>null,isServing:()=>false,post(){},awaitEvent:(sequence,timeout)=>{waits.push(timeout);return answers.shift();},eventTimeoutMilliseconds:250,eventHoldMilliseconds:5000});
+ const fn=page.decode({$:'w',i:1}),input=(type,init)=>Object.assign(new Event(type,{cancelable:true}),init);
+ const edit=()=>{const target=new EventTarget();target.dataset={nativeSubclassed:'true'};for(const type of ['beforeinput','keydown','pointerdown'])target.addEventListener(type,fn);return target;};
+ const name=edit(),other=edit(),send=(target,type,init,answer)=>{answers.push(answer);const event=input(type,init);target.dispatchEvent(event);return [waits.at(-1),event.defaultPrevented];};
+ const letter={inputType:'insertText',data:'c'},back={inputType:'deleteContentBackward',data:null},paste={inputType:'insertFromPaste',data:'xy'};
+ assert.deepEqual(send(name,'beforeinput',letter,true),[250,true],'the worker answers: the usual bound');
+ assert.deepEqual(send(name,'beforeinput',back,true),[250,false],'nothing owed: no hold');
+ assert.deepEqual(send(name,'beforeinput',letter,false),[250,true],'typed text the worker has not inserted yet');
+ assert.deepEqual(send(other,'keydown',{key:'a'},false),[250,false],'another target is not held');
+ assert.deepEqual(send(name,'beforeinput',back,true),[5000,false],'Backspace waits for the owed text, then is still the browser action');
+ assert.deepEqual(send(name,'keydown',{key:'ArrowLeft'},true),[250,false],'the worker caught up: no more hold');
+ assert.deepEqual(send(name,'beforeinput',letter,false),[250,true]);assert.deepEqual(send(name,'beforeinput',paste,true),[5000,false],'paste is held too');
+ assert.deepEqual(send(name,'beforeinput',letter,false),[250,true]);assert.deepEqual(send(name,'pointerdown',{},true),[5000,false],'and a press that would move the caret');
+ // A worker that does not answer within the hold is not waited for like that again until it answers.
+ assert.deepEqual(send(name,'beforeinput',letter,false),[250,true]);assert.deepEqual(send(name,'keydown',{key:'Backspace'},false),[5000,false],'held in vain');
+ assert.deepEqual(send(name,'beforeinput',letter,false),[250,true]);assert.deepEqual(send(name,'keydown',{key:'Backspace'},false),[250,false],'no second long wait');
+ assert.deepEqual(send(name,'keydown',{key:'a'},true),[250,false]);assert.deepEqual(send(name,'beforeinput',letter,false),[250,true]);assert.deepEqual(send(name,'beforeinput',back,true),[5000,false],'answering again: held again');
+});

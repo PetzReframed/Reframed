@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Arrow Hat.clo",
+  "origin": "installation",
+  "size": 73816,
+  "sha256": "1ba26590ba606c1083536ce4233d35b0a1c845e2f13f57cbedd95d8404f17ce3",
+  "manifest": {
+    "source": "Resource/Clothes/Arrow Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 32768,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 6792
+    },
+    "sha256": {
+      "pe/headers.bin": "bc244ede9d746c8da830e8f738e225457ce6fae135c6fba19f47b21d902ce272",
+      "pe/.text.bin": "dac5d6a227a995f22dcac1b232d66b906642cf14aa755aafb678a7f8bfc5ccce",
+      "pe/.rdata.bin": "e1c14e080c26e8c25e4e5968b9c48cdc3298c7a2a603a29360a85ee120aeb325",
+      "pe/.data.bin": "a8a18dbc9bd3acba95c6704650d4833ec30a68a41f104fd323d17e59ada5ab76",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "ee6e700f1ad3ba0322c1778d987b9db477146d2ab004a19a26ac76649fed84ae"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATARROW", "language": 1033, "codepage": 0, "rva": 21216, "size": 3437, "sha256": "d53e7766e6ab1efaa71ebba7f77e8f0756508c309fcc9725ac9d16c50c5eae03", "kind": "lnz", "file": "lnz/CLOT_HATARROW.clz"},
+    {"type": "SPR", "name": "CLOT_HATARROW_AWAY", "language": 1033, "codepage": 0, "rva": 24656, "size": 2323, "sha256": "198bd9d60208399b09c73e993d91c3b5cb5d07483d65f98deb68622c969151cc", "kind": "sprites", "file": "sprites/CLOT_HATARROW_AWAY.spr", "note": {"preview": "sprites/CLOT_HATARROW_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATARROW", "language": 1033, "codepage": 0, "rva": 26984, "size": 42, "sha256": "67598f7c4024664f9ef3e29f385c82a983662d5178de33cf8886f1e0e21f56fb", "kind": "text", "file": "text/BEVENT_CLOT_HATARROW.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATARROW", "language": 1033, "codepage": 0, "rva": 27032, "size": 62, "sha256": "72f4af47a071856bbdcb62cb88ac83e8e8d7a4bb164b1ee393236c84665fe17f", "kind": "text", "file": "text/SOUNDS_CLOT_HATARROW.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 27096, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 27176, "size": 94, "sha256": "4841292569fa6371f6739234d33f0edc568c1047222e6f7d85405e88c6fc87bc", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "6964d658e21105b676fad2f7095adb6219650de0fb6423fc1f07f73515355323", "kind": "load info", "file": "load info.json"}
+  ]
+}

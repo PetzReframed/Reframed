@@ -1,0 +1,8 @@
+{
+ "TDROPA1": {"file": "sounds/TDROPA1.wav", "label": "TDropA1", "format": "IMA ADPCM, 22050 Hz, mono, 0.779 s", "lists": {"Toyz/Jingle Ball.toy SOUNDS_BALL_J1": [0]}},
+ "TDROPA2": {"file": "sounds/TDROPA2.wav", "label": "TDropA2", "format": "IMA ADPCM, 22050 Hz, mono, 1.053 s", "lists": {"Toyz/Jingle Ball.toy SOUNDS_BALL_J1": [1]}},
+ "TROLLA1": {"file": "sounds/TROLLA1.wav", "label": "TRollA1", "format": "IMA ADPCM, 22050 Hz, mono, 1.022 s", "lists": {"Toyz/Jingle Ball.toy SOUNDS_BALL_J1": [2]}},
+ "TROLLA2": {"file": "sounds/TROLLA2.wav", "label": "TRollA2", "format": "IMA ADPCM, 22050 Hz, mono, 0.697 s", "lists": {"Toyz/Jingle Ball.toy SOUNDS_BALL_J1": [3]}},
+ "TROLLA3": {"file": "sounds/TROLLA3.wav", "label": "TRollA3", "format": "IMA ADPCM, 22050 Hz, mono, 0.697 s", "lists": {"Toyz/Jingle Ball.toy SOUNDS_BALL_J1": [4]}},
+ "TROLLA4": {"file": "sounds/TROLLA4.wav", "label": "TRollA4", "format": "IMA ADPCM, 22050 Hz, mono, 0.460 s", "lists": {"Toyz/Jingle Ball.toy SOUNDS_BALL_J1": [5]}}
+}

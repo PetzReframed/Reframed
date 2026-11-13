@@ -1,0 +1,25 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Import Petz",
+  "x": 0,
+  "y": 0,
+  "width": 268,
+  "height": 147,
+  "style": "0x80C008C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 33, "y": 123, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1131, "class": "Static", "text": "Petz 5 has found a %s named \"%s\" on your computer.  Would you like to import %s? If yes, please select the gender of your new %s and click the OK button.", "x": 7, "y": 15, "width": 254, "height": 32, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1132, "class": "Static", "text": "Please be aware that %s may look slightly different in the new world of Petz 5.", "x": 7, "y": 68, "width": 254, "height": 16, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1133, "class": "Static", "text": "Also make sure that you take proper care of %s because if abused or neglected, %s will run away.", "x": 7, "y": 89, "width": 254, "height": 29, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 110, "y": 123, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 9, "class": "Button", "text": "Help", "x": 183, "y": 124, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1206, "class": "Button", "text": "Male", "x": 48, "y": 50, "width": 50, "height": 10, "style": "0x50000009", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1207, "class": "Button", "text": "Female", "x": 109, "y": 50, "width": 50, "height": 10, "style": "0x50000009", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1208, "class": "Button", "text": "Don't Know", "x": 170, "y": 50, "width": 50, "height": 10, "style": "0x50000009", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

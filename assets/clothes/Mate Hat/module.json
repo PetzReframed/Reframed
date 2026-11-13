@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Mate Hat.clo",
+  "origin": "installation",
+  "size": 77887,
+  "sha256": "e6808c837a57e5503cbc0f75b04905531dac61abfa349c3d257babae9e874bf0",
+  "manifest": {
+    "source": "Resource/Clothes/Mate Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 9736
+    },
+    "sha256": {
+      "pe/headers.bin": "70c1a32e4a9dfe7d4e88f097114e0893a2ae5e6d4fe27d1cf565a71c2ea37fa4",
+      "pe/.text.bin": "b0a687be8879de74b119e038f9c05589cdd95f7e4fe4b2a63301940f9624d463",
+      "pe/.rdata.bin": "a409e66df0c8a8d086690ec8a9b6c77f617c8db5e0a7ba3d8141eeddefcfed9a",
+      "pe/.data.bin": "bb2609fdf1ac6590b01a81de8a0b1af48798a77dc453cba48bcaeaeeb7149251",
+      "pe/.reloc.bin": "95e29cbc1a8d8261443ad9d8783ff5be2f31124089ff8fc93a2378183d640303",
+      "pe/debug.bin": "4daadd42764d535b4e17ee9fe908130348cb84adb2cbf047840e4e8af5c9a135"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Daredevil Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Bowler Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATMATE", "language": 1033, "codepage": 0, "rva": 21248, "size": 4209, "sha256": "df1c5ea1f17e90dbc369a6f91b5ba8f02c377e97bd7bae1f8f83bb0c1dc04bee", "kind": "lnz", "file": "lnz/CLOT_HATMATE.clz"},
+    {"type": "SPR", "name": "CLOT_HATMATE_AWAY", "language": 1033, "codepage": 0, "rva": 25464, "size": 4514, "sha256": "e7ab1774fe9197c8d33a9ae04724bbc755f3628b4275365570bc02d7780dba79", "kind": "sprites", "file": "sprites/CLOT_HATMATE_AWAY.spr", "note": {"preview": "sprites/CLOT_HATMATE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATMATE", "language": 1033, "codepage": 0, "rva": 21200, "size": 42, "sha256": "68d81770bc5ec72e9853318ece823651b41d8d55b93a5b4df746995ac5dc9d9c", "kind": "text", "file": "text/BEVENT_CLOT_HATMATE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATMATE", "language": 1033, "codepage": 0, "rva": 29984, "size": 61, "sha256": "a17d973dc53116f695eaa5182416c15c2ae4b2a9d7f9120d4ee4b15865b20fee", "kind": "text", "file": "text/SOUNDS_CLOT_HATMATE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 30048, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 30128, "size": 88, "sha256": "0f4f7dc0cccbe951a491a4e6379963afe3d85b70b5972c83e368bc1bfad60c42", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21120, "size": 76, "sha256": "c09866fa4574e67999315143a04c18c25546ac561eca1259e43ad3c2bc8d0059", "kind": "load info", "file": "load info.json"}
+  ]
+}

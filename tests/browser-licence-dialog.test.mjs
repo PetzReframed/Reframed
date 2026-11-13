@@ -13,7 +13,7 @@ function dom(){
 }
 
 
-const messages={'licence.title':'Licence','licence.close':'Close','licence.loading':'Loading licence…','dialog.closeWindow':'Close window'};
+const messages={'licence.title':'Licence','licence.ok':'OK','licence.loading':'Loading licence…','dialog.closeWindow':'Close window'};
 const i18n={t:key=>{assert.ok(Object.hasOwn(messages,key),key);return messages[key];}};
 const nodes=n=>[n,...n.children.flatMap(nodes)];
 test('the concise editable licence preserves component credits and authoritative links',async()=>{
@@ -36,9 +36,14 @@ test('Licence reloads editable text, preserves safe renderer, traps focus and re
  const api=createBrowserLicenceDialog({container:f.container,i18n,fetch:async(...args)=>{calls.push(args);return{ok:true,text:async()=>source};}});
  assert.equal(await api.open(),true);let overlay=f.container.children.find(n=>n.dataset.licence),all=nodes(overlay);
  assert.equal(overlay.parentElement,f.container);assert.equal(all.filter(n=>n.attributes.role==='dialog').length,1);
- const scrolling=all.find(n=>n.style.fontSize==='14px');assert.equal(scrolling.style.overflow,'auto');assert.equal(scrolling.style.minHeight,'0');
- assert.equal(all.filter(n=>n.className==='nd-group').length,1);assert.ok(!all.some(n=>n.tag==='script'));
- const link=all.find(n=>n.tag==='a'),done=all.find(n=>n.textContent==='Close');assert.equal(f.doc.activeElement,done);assert.equal(done.style.minHeight,'44px');
+ // About's look: About's window size and box (createBrowserAboutBox), its list the one scrolling element, the dialog font, and OK as About's default button.
+ const dialog=all.find(n=>n.attributes.role==='dialog'),list=all.find(n=>n.dataset.portAboutList==='true'),scrolls=all.filter(n=>[n.style.overflow,n.style.overflowY].some(v=>v==='auto'||v==='scroll'));
+ assert.deepEqual([dialog.style.width,dialog.style.height,dialog.className],['438px','429px','nd-window nd-frame3']);assert.deepEqual(scrolls,[list]);
+ assert.deepEqual([list.className,list.style.overflowY,list.style.flex,list.style.minHeight],['nd-list nd-sunken nd-scroll','scroll','1 1 0','0']);assert.ok(!all.some(n=>n.style.fontSize||n.style.lineHeight&&n!==dialog));
+ assert.equal(all.filter(n=>n.className==='nd-group').length,1);assert.ok(!all.some(n=>n.tag==='script'));assert.ok(!all.some(n=>n.textContent==='Loading licence…'));
+ const link=all.find(n=>n.tag==='a'),done=all.find(n=>n.tag==='button'&&n.textContent==='OK');assert.equal(f.doc.activeElement,done);assert.equal(done.className,'nd-push nd-default');
+ // Small screens: 14-pixel text and a 44-pixel OK, from the constructed sheet.
+ const sheet=f.doc.adoptedStyleSheets.find(s=>s.text.includes('[data-licence]'));assert.match(sheet.text,/\.nd-push\{width:78px;height:28px\}@media\(max-width:1055\.98px\)\{.*font-size:14px;line-height:20px.*height:44px/);
  overlay.fire('keydown',{key:'Tab'});assert.equal(f.doc.activeElement,link);overlay.fire('keydown',{key:'Tab',shiftKey:true});assert.equal(f.doc.activeElement,done);
  overlay.fire('keydown',{key:'Escape'});assert.equal(f.doc.activeElement,f.prior);
  source='# Changed';await api.open();overlay=f.container.children.find(n=>n.dataset.licence);assert.ok(nodes(overlay).some(n=>n.textContent==='Changed'));

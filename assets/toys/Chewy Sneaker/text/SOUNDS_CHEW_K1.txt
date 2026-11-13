@@ -1,0 +1,5 @@
+Sounds root path=Art\NewDownloads\Toyz\Chew_K1\Sounds
+drop_shoe01.wav
+drop_shoe02.wav
+pick_shoe01.wav
+pick_shoe02.wav

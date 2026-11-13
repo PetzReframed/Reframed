@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Fez.clo",
+  "origin": "installation",
+  "size": 77858,
+  "sha256": "106a71556a757cb51d004dbd7fee93a1613fcd60d7ba24d85e1219a95f9aab74",
+  "manifest": {
+    "source": "Resource/Clothes/Fez.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 8304
+    },
+    "sha256": {
+      "pe/headers.bin": "354428e404b4bf441f93832e3deb51d1549f16a46a81365fe41b3e9444121b0d",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "d6a96b8fa4ebd615d5902a853b3cd810a52919438ebe0ac7958ea2a9c001490c",
+      "pe/.data.bin": "b6213ad1b60c97debbe7785ec196ae9ec9acadb09a22f93c21dc51c0993e2bb7",
+      "pe/.reloc.bin": "95e29cbc1a8d8261443ad9d8783ff5be2f31124089ff8fc93a2378183d640303",
+      "pe/debug.bin": "70769d63866bea8912c4cb51d309e0df3520186bb934be76b0cb1975bf55cccb"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Daredevil Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATFEZ", "language": 1033, "codepage": 0, "rva": 21248, "size": 3143, "sha256": "edd07f28616cf2b46c7d2472bee50b26d7dc2e0f8ce310b08bf12c2d67d66329", "kind": "lnz", "file": "lnz/CLOT_HATFEZ.clz"},
+    {"type": "SPR", "name": "CLOT_HATFEZ_AWAY", "language": 1033, "codepage": 0, "rva": 24392, "size": 4164, "sha256": "3117130ddf0fb620a47a7597f935d198eac8ddc0acaad00065cbfcdd3ea908c9", "kind": "sprites", "file": "sprites/CLOT_HATFEZ_AWAY.spr", "note": {"preview": "sprites/CLOT_HATFEZ_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATFEZ", "language": 1033, "codepage": 0, "rva": 21200, "size": 42, "sha256": "15c4f9a2a9174a2881d89c4109242073afcd5f9ae8e9d643ca634f29bbea0610", "kind": "text", "file": "text/BEVENT_CLOT_HATFEZ.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATFEZ", "language": 1033, "codepage": 0, "rva": 28560, "size": 65, "sha256": "618867484c93d34631183ce6c93f2d2c1a2f35efed0b441c7cfde9042910d8d3", "kind": "text", "file": "text/SOUNDS_CLOT_HATFEZ.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 28632, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 28712, "size": 66, "sha256": "97f9f1c26b5501a76cf46077e2fa95a5d7773cb8f4338d4fb83e31dc4777d925", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21120, "size": 76, "sha256": "15d01f0ab282022ae77c280dc18c12ecbf8c8c1672113adee55e4f1338aed9e2", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,5 @@
+Sounds root path=Art\Sprites\Toyz\Chew_R1\Sounds
+TYscrow_haypickup.wav
+TYscrow_hayputdown.wav
+TYscrow_giggle01.wav
+TYscrow_giggle02.wav

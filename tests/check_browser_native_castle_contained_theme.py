@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.native_application_context import native,application_worker
-from tests.check_browser_native_options import start,menu
+from tests.check_browser_native_options import start,menu,unlock_supported_toys
 from tests.check_browser_native_goto import AREA,BUTTON,travel,SNAPSHOT
 from tests.native_castle_notice import acknowledge
 from tests.native_case_clear_subject import clear_case_subject
@@ -103,7 +103,7 @@ def run(browser,origin,runtime,out,species=1):
         ack('before-basket-unlock')
         menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-        panel.get_by_role('button',name='Unlock supported toys',exact=True).click()
+        unlock_supported_toys(panel)
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
         if native(page,CASE)['size']!=1:
@@ -207,8 +207,8 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['worker','main'],default='worker');parser.add_argument('--evidence-prefix',required=True);parser.add_argument('--species',type=int,choices=[0,1],default=1);args=parser.parse_args()
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
     def hashes():
-        paths=[p for directory in ['web','assets/native-application','tests','petz'] for p in (ROOT/directory).rglob('*') if p.is_file() and (directory in ['web','assets/native-application'] or p.suffix in ['.py','.js','.mjs'])]
-        paths += [ROOT/'assets/native-application-fonts.json',Path(__file__),ROOT/'tests/native_castle_notice.py']
+        paths=[p for directory in ['web','build/assets/native-application','tests','petz'] for p in (ROOT/directory).rglob('*') if p.is_file() and (directory in ['web','build/assets/native-application'] or p.suffix in ['.py','.js','.mjs'])]
+        paths += [ROOT/'build/assets/native-application-fonts.json',Path(__file__),ROOT/'tests/native_castle_notice.py']
         return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(set(paths))}
     proof={'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'helperHashes':{name:hashlib.sha256((ROOT/'tests'/name).read_bytes()).hexdigest() for name in ['check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_cleanup.py','check_browser_native_held_toy_position.py','check_browser_case_search.py','check_browser_native_family_mode_upgrade.py','native_application_context.py','native_checkpoint_options.py']}}
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})

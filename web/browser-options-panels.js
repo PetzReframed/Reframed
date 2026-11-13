@@ -78,7 +78,7 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,i
     initial=values();if(background){initialBackground=sound.backgroundMute.enabled();background.checked=initialBackground;}p.loaded=true;
    });
   }else if(kind==='hosts'){
-   const service={rooms:hosts.rooms,flush:()=>hostWrites,snapshot:async()=>{await hostWrites;return hosts.snapshot();},apply:value=>{const task=hostWrites.then(()=>hosts.apply(value));hostWrites=task.catch(()=>{});return task;}};
+   const service={rooms:hosts.rooms,control:hosts.control,flush:()=>hostWrites,snapshot:async()=>{await hostWrites;return hosts.snapshot();},apply:value=>{const task=hostWrites.then(()=>hosts.apply(value));hostWrites=task.catch(()=>{});return task;}};
    const loading=buildBrowserHostPanel(p,{node,hosts:service,close,isActive:()=>active===p,i18n});footer(p,{cancel:true,keepLabel:i18n?.t('hosts.ok')??'OK',cancelLabel:i18n?.t('hosts.cancel')??'Cancel'});await loading;
   }else if(kind==='cheat'){
    await buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive:()=>active===p,cheats,i18n:cheats.i18n??i18n});

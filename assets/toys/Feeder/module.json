@@ -1,0 +1,93 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Feeder.toy",
+  "origin": "legacy download",
+  "size": 1740800,
+  "sha256": "8125389f06340a0533c4b4072f9c525ba3d98492e45f0ee0069b963df521e40f",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:feeder",
+      "numericConflicts": [],
+      "originalNumericId": 10189,
+      "runtimeSupported": true
+    },
+    "loadIdentity": {
+      "category": 2,
+      "displayName": "Feeder",
+      "internalName": "Sprite_Feeder_X1",
+      "numericId": 10189,
+      "records": [
+        {
+          "category": 2,
+          "displayName": "Feeder",
+          "internalName": "Sprite_Feeder_X1",
+          "numericId": 10189
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Toyz\\Feeder.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 1712128,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 1732608,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 20480,
+      "size": 1708456
+    },
+    "sha256": {
+      "pe/headers.bin": "3571e17d5b532b04b81d1614d5fbfb128d9371e95f547f614ccaadf7b5233164",
+      "pe/.text.bin": "8ec8366bad7975ff8ff1796989dff05c1db0ffd1411d34984fa96c48708dd4bc",
+      "pe/.rdata.bin": "a759d0697699dafbbf0ac966bac1df21acca599a10bc32e20a837c370d30ec6a",
+      "pe/.data.bin": "28fb50c5da07eb4d45fd1b6204df8e3a83c3bc4eb25f9b684ecf8a2f35db3963",
+      "pe/.reloc.bin": "eb1f2900d5448f72873151aab94e0557cd8284f6aff8f6f4ba30925e1fdfa45c"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "FEEDER_X1", "language": 1033, "codepage": 0, "rva": 21648, "size": 3332, "sha256": "4846f3b8da084032448cd7cdc69cedbed4418c1f6f1ae13cec3328f2e5c4226b", "kind": "filmstrips", "file": "filmstrips/FEEDER_X1.flh", "note": {"label": "Feeder"}},
+    {"type": "FLH", "name": "FEEDER_X1_AWAY", "language": 1033, "codepage": 0, "rva": 24984, "size": 212, "sha256": "09c80b06ccf5150a0783a907e119bd3599f8e3e74cbec39752f73f9f3e274394", "kind": "filmstrips", "file": "filmstrips/FEEDER_X1_AWAY.flh"},
+    {"type": "FLM", "name": "FEEDER_X1", "language": 1033, "codepage": 0, "rva": 25200, "size": 1593896, "sha256": "130e5e0f7d9a63023dc1f2677829ac08e27389f5695167002ca8c095e9634a13", "kind": "filmstrips", "file": "filmstrips/FEEDER_X1.bmp", "note": {"frames": "filmstrips/FEEDER_X1.flh", "palette": "game", "label": "Feeder"}},
+    {"type": "FLM", "name": "FEEDER_X1_AWAY", "language": 1033, "codepage": 0, "rva": 1619096, "size": 8024, "sha256": "111719ff11698a59f26fdb3a5d4abe6dd4a407d28d6ccbff437cb2f590f226c7", "kind": "filmstrips", "file": "filmstrips/FEEDER_X1_AWAY.bmp", "note": {"frames": "filmstrips/FEEDER_X1_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_FEEDER_X1", "language": 1033, "codepage": 0, "rva": 1627120, "size": 104, "sha256": "e21a55a5ebca6ecadaeb67b293024885cd23a8efedf84f3934d5a5e623dcd475", "kind": "text", "file": "text/BEVENT_FEEDER_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_FEEDER_X1", "language": 1033, "codepage": 0, "rva": 1627224, "size": 126, "sha256": "d71452772d58a85ed0c8a4695178a59f26c41611a894ebb0624d55a420744dcc", "kind": "text", "file": "text/SOUNDS_FEEDER_X1.txt"},
+    {"type": "WAV", "name": "BOWLDROP", "language": 1033, "codepage": 0, "rva": 1627352, "size": 5442, "sha256": "b07f9075014734d7fe329648ba07b1b5a5a45fd44561a8958aee13eeac225567", "kind": "sounds", "file": "sounds/BOWLDROP.wav", "note": {"label": "bowldrop", "shipped": {"riffSize": 5441, "dataSize": 5342}, "wavSha256": "ec32ab7bb7db74d1a0c12f96843b4244ff03c01f2e7f4aac38206bffd9d1334d"}},
+    {"type": "WAV", "name": "FOODFALL1", "language": 1033, "codepage": 0, "rva": 1632800, "size": 28990, "sha256": "3bf16bb1b52317bbde9cfb26244ce56c8f1ed5cafd947f2ce51f1178f1e3cede", "kind": "sounds", "file": "sounds/FOODFALL1.wav", "note": {"label": "foodfall1"}},
+    {"type": "WAV", "name": "FOODFALL2", "language": 1033, "codepage": 0, "rva": 1661792, "size": 32464, "sha256": "693a6e2d0871f724cd765dea5539603b62a333dfebcdab41637ffc5790f2dcb2", "kind": "sounds", "file": "sounds/FOODFALL2.wav", "note": {"label": "foodfall2"}},
+    {"type": "WAV", "name": "FOODFALL3", "language": 1033, "codepage": 0, "rva": 1694256, "size": 18570, "sha256": "20a3075397a6aa2a3875798c72827908bfbe985b4b7812743422ed9720acc94a", "kind": "sounds", "file": "sounds/FOODFALL3.wav", "note": {"label": "foodfall3"}},
+    {"type": "WAV", "name": "FOODFALL4", "language": 1033, "codepage": 0, "rva": 1712832, "size": 15942, "sha256": "333c6735d70e1e2114ec56ce8abf2de47f16a49f0e547f1a71469bac0cbd90e3", "kind": "sounds", "file": "sounds/FOODFALL4.wav", "note": {"label": "foodfall4"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 1728776, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 1728856, "size": 74, "sha256": "60f2d33061e2339c4f308ab0b758d741e546fb51dc4b6e09460e253c29858c0b", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21568, "size": 76, "sha256": "a44ff96986cb4fc94a8bf0f04ed058b3b9e86c9bb5cc69c5c709fbff60a620ed", "kind": "load info", "file": "load info.json"}
+  ]
+}

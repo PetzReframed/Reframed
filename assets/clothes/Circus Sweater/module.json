@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Circus Sweater.clo",
+  "origin": "installation",
+  "size": 116661,
+  "sha256": "9b18004b7d6529522ec149ace0a8b359de965a584d6d82aef14baf7d9d61fec6",
+  "manifest": {
+    "source": "Resource/Clothes/Circus Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 56248
+    },
+    "sha256": {
+      "pe/headers.bin": "edb5f5f2ea635a125f8b40b45f724bc646b16f45668e6fa598ecc733a37442f0",
+      "pe/.text.bin": "e22db57e4fe1642e8484803ecadf875f64f3c117b5081a529670f816215feb38",
+      "pe/.rdata.bin": "a1e1e7b946a5ff22e90bfa8f37efe7fb1c29418ef9e5bce0669534199c0194ac",
+      "pe/.data.bin": "281c87d5748621bdb7951255eea681a167b53ddda3542ed15bbde53891ac3f57",
+      "pe/.reloc.bin": "53a77443a8d60c6fbed7fdd184b86d915668529b980f302a0a93e9c7b1579039",
+      "pe/debug.bin": "3016c2d5cff94d1a32aee7b10b406b964408021241cd3d7357c85124e320caa1"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Vest/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Circus Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "TIGHTS2", "language": 1033, "codepage": 0, "rva": 71328, "size": 1092, "sha256": "66cf30a35a4a8b617d44fa668464c4ef6ffd6a678744b4f85674cc782108984d", "kind": "bitmaps", "file": "bitmaps/TIGHTS2.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERCIRCUS", "language": 1033, "codepage": 0, "rva": 17344, "size": 1832, "sha256": "626659b3fb42ebe0a27971d986581ef0bfbc14625db09c50704c780099bcda85", "kind": "lnz", "file": "lnz/CLOT_SWEATERCIRCUS.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERCIRCUS", "language": 1033, "codepage": 0, "rva": 19176, "size": 46997, "sha256": "0a83efa2f346d304f44ee3fc869febab20cad0a5d443162c09ef69e7bb6f09a8", "kind": "sprites", "file": "sprites/CLOT_SWEATERCIRCUS.spr", "note": {"label": "Circus Sweater", "preview": "sprites/CLOT_SWEATERCIRCUS.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERCIRCUS_AWAY", "language": 1033, "codepage": 0, "rva": 66176, "size": 5075, "sha256": "27b058ce5399bc9b141b802fa58e75d39f169972ef03fbb7887bdba6835afdbb", "kind": "sprites", "file": "sprites/CLOT_SWEATERCIRCUS_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERCIRCUS_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERCIRCUS", "language": 1033, "codepage": 0, "rva": 17296, "size": 42, "sha256": "da4c24d1e7c713f1f48a9a09111dc7a9f1fb6f7718fa50cfba13c6bc07502553", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERCIRCUS.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERCIRCUS", "language": 1033, "codepage": 0, "rva": 71256, "size": 67, "sha256": "168ede5671c8f287ee6e525a7d9278c4ca8c295f257ddf8426ebe5a25957e2c0", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERCIRCUS.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 72424, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 72504, "size": 124, "sha256": "89e63f33b2ee3c79c1960ecdad9c68ac8ac011e41b3fbb3d2e7a0b1b809d78b1", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17216, "size": 76, "sha256": "de9def81a04a2e71c93a563247f9b4366ff4ef672473bb197eb29b970f5457b7", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "items": [
+    {"sprite": "Sprite_Fish_G1", "name": "Goldfish Bowl", "id": 10082, "flags": "0x00000003"},
+    {"sprite": "Sprite_FshX_G1", "name": "Goldfish", "id": 10083, "flags": "0x00000001"}
+  ]
+}

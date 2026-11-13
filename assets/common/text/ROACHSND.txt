@@ -1,0 +1,26 @@
+Sounds root path=ptzfiles\mouse\sounds
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav
+roach.wav

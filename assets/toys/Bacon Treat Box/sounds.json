@@ -1,0 +1,8 @@
+{
+ "BACONSOUND_01": {"file": "sounds/BACONSOUND_01.wav", "label": "baconsound_01", "format": "IMA ADPCM, 22050 Hz, mono, 0.287 s", "lists": {"Toyz/Bacon Treat Box.toy SOUNDS_TBOX_B2": [0]}},
+ "BACONSOUND_02": {"file": "sounds/BACONSOUND_02.wav", "label": "baconsound_02", "format": "IMA ADPCM, 22050 Hz, mono, 0.287 s", "lists": {"Toyz/Bacon Treat Box.toy SOUNDS_TBOX_B2": [1]}},
+ "BACONSOUND_03": {"file": "sounds/BACONSOUND_03.wav", "label": "baconsound_03", "format": "IMA ADPCM, 22050 Hz, mono, 0.287 s", "lists": {"Toyz/Bacon Treat Box.toy SOUNDS_TBOX_B2": [2]}},
+ "BACONSOUND_04": {"file": "sounds/BACONSOUND_04.wav", "label": "baconsound_04", "format": "IMA ADPCM, 22050 Hz, mono, 0.287 s", "lists": {"Toyz/Bacon Treat Box.toy SOUNDS_TBOX_B2": [3]}},
+ "BACONSOUND_05": {"file": "sounds/BACONSOUND_05.wav", "label": "baconsound_05", "format": "IMA ADPCM, 22050 Hz, mono, 0.287 s", "lists": {"Toyz/Bacon Treat Box.toy SOUNDS_TBOX_B2": [4]}},
+ "BACONSOUND_06": {"file": "sounds/BACONSOUND_06.wav", "label": "baconsound_06", "format": "IMA ADPCM, 22050 Hz, mono, 0.287 s", "lists": {"Toyz/Bacon Treat Box.toy SOUNDS_TBOX_B2": [5]}}
+}

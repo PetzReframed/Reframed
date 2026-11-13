@@ -1,20 +1,20 @@
 // Port addition (owner request): rehoming at the Adoption Center. Petz 5 has
-// none. A small "Rehome a Pet" button takes the left end of the Adoption
+// none. A small "Rehome or adopt a pet" button takes the left end of the Adoption
 // Center's Go To row (Sprite_Adpt button 3, rect +3c90): Go To is narrowed by
 // the button's width and keeps its own hit test, press and label; the new
 // button runs its own press beside the four originals. Both are drawn from the
 // Go To art (ButtD and its pressed frame ButtD+1): the new button takes the
 // art's left part and its right bevel, the narrowed Go To the art's left bevel
 // and the rest, so each keeps the original edges. A white house with a heart
-// is drawn on the new button. Pressing it asks the page to open the rehoming
-// dialog (browser-rehoming.js). Deployment key adoption.rehome: hidden leaves
-// the Go To row unchanged; disabled draws the button greyed and inert.
-// When the deployment allows other players to adopt rehomed pets
-// (PETZ_REHOMING_ENABLED), Pick A Pet's breed menu gets a "Petz Looking for a
-// Home" row after Random (NATIVE_ADOPTION_LOOKING_COMMAND, key adoption.looking_for_home);
-// choosing it opens the page's list of those pets for the slot Pick A Pet was
-// pressed on (+3d04).
-// A pet chosen there comes out as a visitor: the slot's adoption pet, made as
+// is drawn on the new button. Pressing it asks the page (browser-rehoming.js)
+// what the player wants: return one of their own pets (deployment key
+// adoption.rehome) or, when the deployment allows other players to adopt
+// rehomed pets (PETZ_REHOMING_ENABLED), adopt a pet that is looking for a home
+// (key adoption.looking_for_home). The button is there while either use is
+// shown, and greyed and inert while neither can be used; with both hidden the
+// Go To row is unchanged.
+// A pet chosen from the page's list comes out as a visitor into the first free
+// adoption slot: the slot's adoption pet, made as
 // 4ddfe0 makes one, except that its LoadInfo and PetzInfo are the pet file's,
 // read by the game's own pet-file loader (4d8eb0) and bound to the new actor
 // as the Case binds a roster pet (4e37b0), and it takes a fresh adoption id
@@ -39,6 +39,9 @@
 // confirmation, so its rules stay the original's: a pet out in a room, a
 // dependent newborn and a mother of one cannot be returned. Its file is deleted
 // instead of moved to Returned Petz, so it cannot come back.
+// describe() words a pet for the page's side panel as the Petz Profile words it (dialog 183, 4140d0): the profile's
+// own Petz Info template and strings, filled from the roster pet's PetzInfo or from the facts a server read in a
+// listed pet's file, of which only the lines about the pet itself are given out.
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {removeNativeRosterPetTask} from './native-pet-removal.js';
 import {createNativeTextureDrawing} from './native-texture-drawing.js';
@@ -48,6 +51,7 @@ import {createNativeAreaLookup} from './native-area-lookup.js';
 import {nativeLoadInfoStorage,createNativeBreedLoadInfo} from './native-breed-load-info.js';
 import {runNativeSynchronousTask} from './native-runtime-continuation.js';
 import {readRehomingPet} from './browser-rehoming-pet-file.js';
+import {createNativePetIdentityInfo} from './native-pet-identity-info.js';
 import {constructNativePetzInfo} from './native-petz-info-construction.js';
 import {createNativePetzInfoDestruction} from './native-petz-info-destruction.js';
 import {createNativePetSaveFileLoading} from './native-pet-save-file-loading.js';
@@ -57,10 +61,13 @@ import {createNativeAlpoIdAllocation} from './native-alpo-id-allocation.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativePetActionMapping} from './native-pet-action-mapping.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {nativePigsBunniesSkip} from './native-pigs-bunnies.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeGoalTokens} from './native-petting-cleanup.js';
 import {createNativePetGoalNotification} from './native-pet-goal-notification.js';
 import {createNativeGoalInsertion} from './native-goal-insertion.js';
+import {nativePetzInfoTraits} from './native-petz-info-storage.js';
+import {createNativeCaseIconCache} from './native-case-icon-cache.js';
 
 export const NATIVE_ADOPTION_REHOME_CONTROL='adoption.rehome',NATIVE_ADOPTION_REHOME_SHARE_CONTROL='adoption.rehome.share',NATIVE_ADOPTION_LOOKING_CONTROL='adoption.looking_for_home';
 const WIDTH=30,LEFT_BEVEL=6,RIGHT_BEVEL=5;
@@ -76,16 +83,16 @@ export const decodeNativeRehomingFile=text=>Uint8Array.from(atob(text),c=>c.char
 // dialog intent the application resolves with 1 (the server accepted) or 0.
 export const NATIVE_REHOMING_CONFIRM=Object.freeze({address:0,port:'rehoming-confirm'});
 
-export function createNativeAdoptionRehome(world,{policy,shared=false,label='Petz Looking for a Home',visitSeconds=60,open=()=>{}}={}){
- const button=!!policy&&!policy.hidden(NATIVE_ADOPTION_REHOME_CONTROL),lookingShown=!!policy&&shared&&!policy.hidden(NATIVE_ADOPTION_LOOKING_CONTROL);
- if(!button&&!lookingShown)return null;
- const states=new WeakMap(),frames=createNativeFilmstripFrames(world);let textures=null,pending=-1,visitor=null;
+export function createNativeAdoptionRehome(world,{policy,shared=false,visitSeconds=60,open=()=>{}}={}){
+ const returns=!!policy&&!policy.hidden(NATIVE_ADOPTION_REHOME_CONTROL),adopts=!!policy&&shared&&!policy.hidden(NATIVE_ADOPTION_LOOKING_CONTROL);
+ if(!returns&&!adopts)return null;
+ const states=new WeakMap(),frames=createNativeFilmstripFrames(world);let textures=null,visitor=null;
  const state=s=>{let st=states.get(s);if(!st){st={full:null,pressed:false};states.set(s,st);}return st;};
  const rect=(l,t,r,b)=>({field0:l,field4:t,field8:r,fieldc:b});
  // Geometry (4ddbb0), after the four button rectangles: the Go To row's art rectangle is kept, Go To is narrowed.
- function layout(s){if(!button)return;const st=state(s);st.full=rect(s.field3c90,s.field3c94,s.field3c98,s.field3c9c);s.field3c90=(st.full.field0+WIDTH)|0;}
+ function layout(s){const st=state(s);st.full=rect(s.field3c90,s.field3c94,s.field3c98,s.field3c9c);s.field3c90=(st.full.field0+WIDTH)|0;}
  function bounds(s){const f=state(s).full;return f&&rect(f.field0,f.field4,(f.field0+WIDTH)|0,f.fieldc);}
- const enabled=()=>policy.allowed(NATIVE_ADOPTION_REHOME_CONTROL);
+ const enabled=()=>(returns&&policy.allowed(NATIVE_ADOPTION_REHOME_CONTROL))||(adopts&&policy.allowed(NATIVE_ADOPTION_LOOKING_CONTROL));
  // Sprite_Adpt input (4dd770), beside its button loop: press, then release over the button.
  function input(actor,x,y,down,up,blocked,dirty){
   tick(actor);
@@ -93,7 +100,7 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,label='Pet
   const inside=x>=r.field0&&x<r.field8&&y>=r.field4&&y<r.fieldc;
   if(blocked||!enabled()){if(st.pressed){st.pressed=false;dirty(r);}return false;}
   if(down&&inside){st.pressed=true;world.getShlGlobals().field514=10;dirty(r);return false;}
-  if(up&&st.pressed){st.pressed=false;dirty(r);if(inside){open('rehome');return true;}}
+  if(up&&st.pressed){st.pressed=false;dirty(r);if(inside){open('choose');return true;}}
   return false;
  }
  // Pixel access to the drawing destination (the world's 24-bit bottom-up back buffer, BGR; or 8-bit).
@@ -136,10 +143,6 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,label='Pet
     else if(pass===2&&c==='H')put(gx+i,gy+j,on?colors.heart:colors.disabled);}
   });
  }
- // Pick A Pet's breed menu (4dddc0): the row's label and state (greyed while a visitor is out), or null for no row.
- function looking(){if(!lookingShown)return null;return{label:Uint8Array.from(label+'\0',c=>c.charCodeAt(0)&255),state:policy.allowed(NATIVE_ADOPTION_LOOKING_CONTROL)&&!live()?0:3};}
- // The row was chosen: Pick A Pet's slot (+3d04) waits for the page's pet; 4ddfe0 would clear +3d04 too.
- function choose(){if(!lookingShown||!policy.allowed(NATIVE_ADOPTION_LOOKING_CONTROL)||live())return;const s=world.global66aacc?.execution;pending=s?s.field3d04:-1;if(s)s.field3d04=-1;open('adopt');}
  const slotRef=(s,i)=>s['field'+(0x3ce4+i*16).toString(16)];
  // The visitor is out while it holds an Adoption Center slot of the current sprite.
  function live(){if(!visitor||visitor.outcome)return false;const s=world.global66aacc?.execution;if(nil(s)||![0,1].some(i=>slotRef(s,i).fieldc===visitor.pet)){visitor.outcome='home';return false;}return true;}
@@ -172,7 +175,7 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,label='Pet
  // The visitor comes out (operations below): the slot pet of 4ddfe0, made from the loaded LoadInfo and PetzInfo.
  function bringOut(descriptor,info,name){
   const a=world.global66aacc,s=a?.execution,h=nativeRuntimeMemoryFor(a);if(nil(s)||!h||live())return false;
-  const slot=[pending,0,1].find(i=>(i===0||i===1)&&nil(slotRef(s,i).fieldc));if(slot===undefined)return false;
+  const slot=[0,1].find(i=>nil(slotRef(s,i).fieldc));if(slot===undefined)return false;
   const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Rehoming requires ${n}.`);return world[n](...args);},links=createNativeReferenceLink(world);
   const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
   s.field3d04=slot;createNativeAlpoDrawPoint(a,world).dirty(1);
@@ -189,10 +192,19 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,label='Pet
   ps.field39a8|=0x200;createNativePetActionMapping(world).invoke(pet,ps.field0,0x8c8,0x265,1,2);
   visitor={pet,name,ticks:0,leaving:false,outcome:null};return true;
  }
+ // A free adoption slot for a visitor to come out into.
+ function room(){const s=world.global66aacc?.execution;return!nil(s)&&[0,1].some(i=>nil(slotRef(s,i).fieldc));}
  function status(){if(!visitor)return null;live();return{name:visitor.name,outcome:visitor.outcome,leaving:visitor.leaving,seconds:Math.floor(visitor.ticks/20)};}
- return{layout,bounds,input,drawGoTo,draw,looking,choose,pressed:s=>state(s).pressed,width:WIDTH,adoptTask,isVisitor,naming,namingVisitor:()=>namingVisitor,bringOut,sendHome,status,forget:()=>{if(visitor?.outcome)visitor=null;}};
+ return{layout,bounds,input,drawGoTo,draw,room,pressed:s=>state(s).pressed,width:WIDTH,adoptTask,isVisitor,naming,namingVisitor:()=>namingVisitor,bringOut,sendHome,status,forget:()=>{if(visitor?.outcome)visitor=null;}};
 }
 
+// A visitor arrives as the adoption pets of 4ddfe0 do, with no owner. Adopt Now's naming coordinator (40fef0) offers as
+// "Your Name" the owner text of the pet's own PetzInfo when it has one, and only otherwise the name the player entered last
+// (Shell +240, "Last User Name Entered"; "unknown", string 0x1c02, until one is entered). An adoption pet has none; a pet
+// file's owner text is another player's (the server stores shared pets without one, but a file stored by an earlier version
+// or handed over by any other server may carry one), and OK would also make it this player's remembered name. So the loaded
+// PetzInfo's owner text is emptied before the pet comes out: the dialog then offers what it offers for any adoption.
+export function clearNativeRehomingOwner(world,info){const text=info?.field5bbb8;if(text!==null&&text!==0&&text!==undefined)createNativePetIdentityInfo(world).adoptText(text,null,0);}
 // The page's operations on the roster. run(task) drives a native task through
 // durable pet storage at an idle boundary (browser-native-application.js).
 export function createNativeRehomingOperations(world,{manager,filesystem,run}){
@@ -204,13 +216,14 @@ export function createNativeRehomingOperations(world,{manager,filesystem,run}){
  function inAdoptionCenter(){const area=createNativeAreaLookup(world).find(manager,'Adoption Center');return!nil(area)&&manager.field4.fieldc===area;}
  function scenePets(){const ids=new Set(),scene=world.global66a85c;for(let i=0;i<(world.global66a860|0);i++){const pet=heap().readPointer(scene,i*4);if(!nil(pet))ids.add((pet.execution.field3694<<16)>>16);}return ids;}
  const indexOf=value=>{for(let i=0;i<count();i++)if(id(i)===value)return i;return -1;};
- // Breeds this game can take in: Pick A Pet's rows (the hidden Pig and Bunny only when they are on).
- function breeds(){const rows=world.global66a598,skip=world.nativePigsBunnies===true?0:(world.getShlGlobals().field278===2?1:0)+1,out=[];for(let i=0;i<Math.max(0,(world.global66a59c|0)-skip);i++)out.push(latin(nativeRuntimeMemoryFor(rows).bytes(rows,i*0x430+0x102,0x100)));return out;}
+ // Breeds this game can take in: Pick A Pet's rows (the hidden Pig and Bunny only when they are on; none the player
+ // switched off in Local Files, native-content-switch.js).
+ function breeds(){const rows=world.global66a598,skip=nativePigsBunniesSkip(world,world.getShlGlobals().field278),out=[];for(let i=0;i<Math.max(0,(world.global66a59c|0)-skip);i++)if(!world.nativeContentSwitch?.breedOff(i))out.push(latin(nativeRuntimeMemoryFor(rows).bytes(rows,i*0x430+0x102,0x100)));return out;}
  function snapshot(){
-  if(!inAdoptionCenter())return{available:false,pets:[],breeds:[]};
+  if(!inAdoptionCenter())return{available:false,pets:[],breeds:[],room:false};
   const out=scenePets(),popup=createNativeCasePetPopup(world),pets=[];
   for(let i=0;i<count();i++){const pet=info(i),reason=pet.flag5bbb2?'newborn':!nil(pet.field5bc10)?'mother':out.has(rowId(i))?'out':null;pets.push({id:id(i),name:name(i),breed:latin(bytes(popup.displayName(i))),female:!!pet.flag5bbb0,reason});}
-  return{available:true,pets,breeds:breeds()};
+  return{available:true,pets,breeds:breeds(),room:world.nativeAdoptionRehome?.room()??false};
  }
  const path=petName=>`${root()}\\Adopted Petz\\${petName}.pet`;
  // The pet's saved file (a put-away pet was saved when it was put away).
@@ -234,10 +247,44 @@ export function createNativeRehomingOperations(world,{manager,filesystem,run}){
   const info=constructNativePetzInfo(infoRaw,world);let out=false;
   try{
    const valid=yield* createNativePetSaveFileLoading(world).loadTask(ansi(target),descriptor,info,null,false);
-   if(valid)out=rehome.bringOut(descriptor,info,petName);
+   if(valid){clearNativeRehomingOwner(world,info);out=rehome.bringOut(descriptor,info,petName);}
   }finally{filesystem.removeFile(target);if(!out)createNativePetzInfoDestruction(world).invoke(info,info.field0,0,1);call('freeNativePetConstruction',headerRaw);}
   return out?{out:true,name:petName}:{out:false,reason:'busy'};
  }
+ // The Petz Profile's own words. Its initialization (4140d0, native-petz-profile.js) fills the Petz Info template (string 0x1bdd)
+ // with: owner, breed (the row's +330 for a purebred, else string 0x1be3), gender (0x1be4/5), "Adopted:"/"Born:" (0x1bdf/0x1be0)
+ // and the date (the family record's +14 or else +18, "%B %#d, %#Y"), the age word (4d7170: four words of the species, or of the
+ // breed where the row's flags say so; the age trait picks one: to 5, to 11, to 29, older), "Spayed"/"Neutered" (0x1be1/2) and
+ // Yes/No (0x1be6/7), MatchStatus, for a female whose row lacks flag bit 3 "Pregnant:" (0x1be8) and Yes/No, the certificate and
+ // ten mini-game numbers. The same template is filled here, with a blank for the owner, MatchStatus and the certificate, and the
+ // lines 1 to 5 and 7 (breed, gender, adopted or born, age, spayed or neutered, pregnant) are returned as [label, value] rows.
+ // pet: {id} for a roster pet (its PetzInfo, as the profile reads it), or {species, breed, facts} with the facts a server's
+ // strict reader found in a listed pet's file (petz/pet_file.py); those are checked here, being another computer's answer.
+ const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ function describe(pet){
+  let index=-1,species,breed,f;
+  if(typeof pet?.id==='string'){index=indexOf(pet.id);if(index<0)return null;const i=info(index),a=i.field5bbb4,data=new DataView(row(index).buffer,row(index).byteOffset,0x430),flags=data.getUint32(0x314,true);
+   species=data.getInt32(0x310,true)===0?'cat':'dog';breed=latin(row(index).subarray(0x330));
+   f={age:nativePetzInfoTraits(i.field9b0?.field0)?.[8]?.field4|0,female:i.flag5bbb0!==0,fixed:i.flag5bbb1!==0,pregnant:!nil(i.field5bb90),born:!nil(a.field0),date:(a.field14||a.field18)|0,purebred:!!a.flag30,noPregnancyLine:((flags>>>3)&1)===1};}
+  else{const g=pet?.facts;if(!g||!['cat','dog'].includes(pet.species)||typeof pet.breed!=='string'||pet.breed.length<1||pet.breed.length>255||/[^\x20-\x7e\xa0-\xff]/.test(pet.breed))return null;
+   if(['female','fixed','pregnant','born','purebred','noPregnancyLine'].some(k=>typeof g[k]!=='boolean')||!Number.isInteger(g.age)||g.age<0||g.age>100||!Number.isInteger(g.date)||g.date<-0x80000000||g.date>0x7fffffff)return null;
+   species=pet.species;breed=pet.breed;f=g;}
+  const h=heap(),raw=h.registerStackStorage(new Uint8Array(0x2400)),at=(o,n)=>h.bytes(raw,o,n),ansi0=(o,text)=>{const out=at(o,0x100);out.fill(0);out.set(Uint8Array.from(text.slice(0,0xff),c=>c.charCodeAt(0)&255));return out;};
+  try{
+   const shell=world.getShlGlobals(),load=(id,o,n=0x40)=>{call('loadStringA',shell.field518,id,at(o,n),n);return at(o,n);};
+   // 4d7170: the species' four age words, or the breed's own from the Case icon cache.
+   const type=f.born?1:0;let text=h.readPointer(world.global66a948,(species==='cat'?8:0)+type*4);
+   if(index>=0){const flags=new DataView(row(index).buffer,row(index).byteOffset,0x430).getUint32(0x314,true);if((flags&8)||!(flags&1)||(flags&16)){const own=h.readPointer(createNativeCaseIconCache(world).get(world.global66a920,row(index)),8+type*4);if(bytes(own)[0]!==0)text=own;}}
+   const words=latin(bytes(text)).split(/[\x09-\x0d ]+/).filter(Boolean),category=f.age>=0&&f.age<=5?0:f.age>=6&&f.age<=11?1:f.age>29?3:2;
+   const time=at(0,4);new DataView(time.buffer,time.byteOffset,4).setInt32(0,f.date,true);const tm=call('localtime',time),t=nil(tm)?null:bytes(tm),td=t&&new DataView(t.buffer,t.byteOffset,t.length),month=td?td.getInt32(16,true):-1;
+   const date=month>=0&&month<12?`${MONTHS[month]} ${td.getInt32(12,true)}, ${td.getInt32(20,true)+1900}`:'';
+   const blank=ansi0(0x100,' '),pregnant=f.female&&!f.noPregnancyLine;
+   const out=at(0x1400,0x1000);out.fill(0);
+   call('sprintf',out,load(0x1bdd,0xa00,0x200),blank,f.purebred?ansi0(0x200,breed):load(0x1be3,0x200),load(f.female?0x1be4:0x1be5,0x300),load(f.born?0x1be0:0x1bdf,0x340),ansi0(0x400,date),ansi0(0x500,words[category]??''),load(f.female?0x1be1:0x1be2,0x380),load(f.fixed?0x1be6:0x1be7,0x3c0),blank,pregnant?load(0x1be8,0x600):blank,pregnant?load(f.pregnant?0x1be6:0x1be7,0x640):blank,blank,0,0,0,0,0,0,0,0,0,0);
+   const lines=latin(out).split('\r\n'),rows=[];for(const n of [1,2,3,4,5,7]){const m=/^\s*(.*?)\s*\t+\s*(.*?)\s*$/.exec(lines[n]??'');if(m&&m[1]&&m[2])rows.push([m[1],m[2]]);}
+   return{rows};
+  }finally{h.releaseStackStorage(raw);}
+ }
  const visitor=()=>world.nativeAdoptionRehome?.status()??null;
- return{snapshot,file,visitor,surrender:value=>run(()=>surrenderTask(value)),visit:text=>run(()=>visitTask(decodeNativeRehomingFile(text))),sendHome:()=>run(function*(){return world.nativeAdoptionRehome?.sendHome()??false;}),forget:()=>world.nativeAdoptionRehome?.forget()};
+ return{snapshot,file,describe,visitor,surrender:value=>run(()=>surrenderTask(value)),visit:text=>run(()=>visitTask(decodeNativeRehomingFile(text))),sendHome:()=>run(function*(){return world.nativeAdoptionRehome?.sendHome()??false;}),forget:()=>world.nativeAdoptionRehome?.forget()};
 }

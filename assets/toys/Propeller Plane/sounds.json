@@ -1,0 +1,9 @@
+{
+ "PLANE-BANK01": {"file": "sounds/PLANE-BANK01.wav", "label": "plane-bank01", "format": "PCM 16-bit, 22050 Hz, mono, 1.121 s", "lists": {"Toyz/Propeller Plane.toy SOUNDS_PLAN_B1": [3]}},
+ "PLANE-BANK02": {"file": "sounds/PLANE-BANK02.wav", "label": "plane-bank02", "format": "PCM 16-bit, 22050 Hz, mono, 2.207 s", "lists": {"Toyz/Propeller Plane.toy SOUNDS_PLAN_B1": [4]}},
+ "PLANE-FLY01": {"file": "sounds/PLANE-FLY01.wav", "label": "plane-fly01", "format": "PCM 16-bit, 22050 Hz, mono, 1.385 s", "lists": {"Toyz/Propeller Plane.toy SOUNDS_PLAN_B1": [0]}},
+ "PLANE-FLY02": {"file": "sounds/PLANE-FLY02.wav", "label": "plane-fly02", "format": "PCM 16-bit, 22050 Hz, mono, 0.721 s", "lists": {"Toyz/Propeller Plane.toy SOUNDS_PLAN_B1": [1]}},
+ "PLANE-FLY03": {"file": "sounds/PLANE-FLY03.wav", "label": "plane-fly03", "format": "PCM 16-bit, 22050 Hz, mono, 2.121 s", "lists": {"Toyz/Propeller Plane.toy SOUNDS_PLAN_B1": [2]}},
+ "PLANE-STOP01": {"file": "sounds/PLANE-STOP01.wav", "label": "plane-stop01", "format": "PCM 16-bit, 22050 Hz, mono, 1.466 s", "lists": {"Toyz/Propeller Plane.toy SOUNDS_PLAN_B1": [5]}},
+ "PLANE-STOP02": {"file": "sounds/PLANE-STOP02.wav", "label": "plane-stop02", "format": "PCM 16-bit, 22050 Hz, mono, 1.398 s", "lists": {"Toyz/Propeller Plane.toy SOUNDS_PLAN_B1": [6]}}
+}

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Clown Hat.clo",
+  "origin": "installation",
+  "size": 77928,
+  "sha256": "421b2353637cd0eee43d1b847e1c2bba046c8d113d60a0c4958267ea6e93e2d0",
+  "manifest": {
+    "source": "Resource/Clothes/Clown Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 10512
+    },
+    "sha256": {
+      "pe/headers.bin": "978dc36c486c5aee32b8da6655b2a844108bb80bd046bb82fc233613cd3cbc6e",
+      "pe/.text.bin": "a0d6d56d6e38b88ea27f24960dfec390bd70fdc2f7a7e3c270b3d53f50ecd38c",
+      "pe/.rdata.bin": "956e704d80422851f1c9f6dfd702c1eb9d1a5335f963c0a1289edc5d1252ce75",
+      "pe/.data.bin": "72730fb7c7468b6204824b428fc17ca053f70f0dcc1dcb7f8997432bb013a873",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "4eff1df27a3f358a1adce9264ada238e6639c704a26e753bae9ae12494ac9493"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "POLKA2", "language": 1033, "codepage": 0, "rva": 28648, "size": 2100, "sha256": "06abfa1f480af4d306273790de66f7b060c5cfe20de8f8e9343e1f835a9d4eda", "kind": "bitmaps", "file": "bitmaps/POLKA2.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATCLOWN", "language": 1033, "codepage": 0, "rva": 21360, "size": 2570, "sha256": "d9e21642537c5c52daa7c926b01bae0f77ce6ca9d2fa5fafec5278a6fe99d1cf", "kind": "lnz", "file": "lnz/CLOT_HATCLOWN.clz"},
+    {"type": "SPR", "name": "CLOT_HATCLOWN_AWAY", "language": 1033, "codepage": 0, "rva": 23936, "size": 4711, "sha256": "6888866785a581856640e55a9d9e01b59e3bf5b9e2b0e5191c14488a3be5bf06", "kind": "sprites", "file": "sprites/CLOT_HATCLOWN_AWAY.spr", "note": {"preview": "sprites/CLOT_HATCLOWN_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATCLOWN", "language": 1033, "codepage": 0, "rva": 21312, "size": 42, "sha256": "b56b3e3e2eeb7c80c347b88914c43ac43825331f6f5cdd0d0ee0dfab9608455d", "kind": "text", "file": "text/BEVENT_CLOT_HATCLOWN.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATBOWLER", "language": 1033, "codepage": 0, "rva": 30752, "size": 63, "sha256": "79db4b9d194b90c7f854a694af36b2a8d075798fee372fe9645dcdb32734cde5", "kind": "text", "file": "text/SOUNDS_CLOT_HATBOWLER.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 30816, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 30896, "size": 94, "sha256": "3828a7af67e188c40adfda4064faa8782f2746cada85fb3771fae27467d9505d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21232, "size": 76, "sha256": "6c6edbfa73b9f7ade14024d28b7529b538d90bac52271dbd82223b589fb44ab2", "kind": "load info", "file": "load info.json"}
+  ]
+}

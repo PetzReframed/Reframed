@@ -6,19 +6,22 @@ __pycache__/
 node_modules/
 .claude/
 .vscode/
-# Run-time assets are tracked: assets/source (the server verifies it at
-# startup), assets/native-application (its byte table is split into parts
-# of at most 50 MiB), assets/help, the Vosk engine and model and the
-# pronouncing dictionary. Import records, regenerable caches, the bundle's
-# font input and the optional Moonshine engine (its decoder is over
-# GitHub's 100 MB limit) stay out.
-assets/audio/
+# assets/ holds the game's assets as named files (see the docs'
+# asset-layout.md) and, in assets/voice, the Vosk engine and model and the
+# pronouncing dictionary; all of it is tracked. Everything else the runtime
+# reads is built from it into build/assets, kept out by build/ above
+# (python -m tools.assets build; the server does it at startup when assets/
+# changed): the source tree, the application bundle (its byte table in parts
+# of at most 50 MiB for the browser loader), the help and font packets, the
+# build record and the viewer's audio and texture conversions. Import records
+# and the optional Moonshine engine (its decoder is over GitHub's 100 MB
+# limit) stay out too.
 assets/imports/
-assets/textures/
 assets/.importing
-assets/native-application-fonts.json
 assets/voice/engine/
 assets/voice/model/
+# Pictures made for viewing (python -m tools.assets previews); the build never reads them.
+assets/**/*.preview.*
 # Temporary files of interrupted atomic writes and fetches.
 assets/**/.audio-*
 assets/**/*.part

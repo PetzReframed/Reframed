@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Leopard Pants.clo",
+  "origin": "installation",
+  "size": 128924,
+  "sha256": "40baca1a6c36325b7a2d57a99503f315e24291e8ffef30b87fd26d9bfacb4070",
+  "manifest": {
+    "source": "Resource/Clothes/Leopard Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 69632,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 86016,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 90112,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 65832
+    },
+    "sha256": {
+      "pe/headers.bin": "0bd0918ac411477ce2bab0c09ff896f656bef77cba51e13c287abda15f54bd2b",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "03ac937575342fe486ae49a5992024b432a59a3c5aba6cefe854062598e0ca68",
+      "pe/.data.bin": "ce67c9949d9652dc85cc3f5b3913ce2248bce7ec4726483a4d4e898c54c611fb",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "5cd58e17b5cf930366cc6d866175d6a2cdae8ea003d33241a2891e6c5c9e6644"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "LEOPARD", "language": 1033, "codepage": 0, "rva": 72672, "size": 9270, "sha256": "c172e8bc15a7e808dee2bc825783f1b42f0c47e3de41d28b87d759b335f270f9", "kind": "bitmaps", "file": "bitmaps/LEOPARD.bmp"},
+    {"type": "CLZ", "name": "CLOT_PANTSLEOPARD", "language": 1033, "codepage": 0, "rva": 17344, "size": 1526, "sha256": "259524b7e6af2c5a097b877053160e1a8f4d4e3fc5681565ab8a6d005808ef56", "kind": "lnz", "file": "lnz/CLOT_PANTSLEOPARD.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSLEOPARD", "language": 1033, "codepage": 0, "rva": 18872, "size": 48108, "sha256": "185a1221c032fc2176255aeb76a03a9d133be409ea8aa812624bf17f64f40e2a", "kind": "sprites", "file": "sprites/CLOT_PANTSLEOPARD.spr", "note": {"label": "Leopard Pants", "preview": "sprites/CLOT_PANTSLEOPARD.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSLEOPARD_AWAY", "language": 1033, "codepage": 0, "rva": 66984, "size": 5682, "sha256": "6229c957ae6a351e43117a4e63fdec4b4d096f6180730e27e7c67f4409c0387a", "kind": "sprites", "file": "sprites/CLOT_PANTSLEOPARD_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSLEOPARD_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSLEOPARD", "language": 1033, "codepage": 0, "rva": 17296, "size": 42, "sha256": "724c722c3dc3826986449bfdc7a8f9484a15e0fcae66072995193e9d762744b1", "kind": "text", "file": "text/BEVENT_CLOT_PANTSLEOPARD.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSLEOPARD", "language": 1033, "codepage": 0, "rva": 81944, "size": 71, "sha256": "b53974afbda5bb5a06dc54c426f9c89d866f732a9b31825af7133c5a8c833ddb", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSLEOPARD.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 82016, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 82096, "size": 118, "sha256": "040d174d24c9bbe494d86f887cca5db52fd3d6e4318c567f5e5958e531bd7dbe", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17216, "size": 76, "sha256": "1216e13425a48a01258aed30a5956236b64dc1636bfe270c78e279f57932efe5", "kind": "load info", "file": "load info.json"}
+  ]
+}

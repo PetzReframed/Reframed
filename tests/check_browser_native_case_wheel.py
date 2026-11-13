@@ -22,7 +22,7 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.native_application_context import native, application_worker
-from tests.check_browser_native_options import start, menu
+from tests.check_browser_native_options import start, menu, unlock_supported_toys
 from tests.check_browser_native_goto import AREA, travel
 
 STATE = r"""async R=>{const{createNativeFilmstripFrames}=await import('/native-filmstrip-frames.js');const{world:w,heap:h,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect();
@@ -60,7 +60,7 @@ def run(browser, origin, runtime):
         assert native(page, AREA) == 'Family Room'
         menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible')
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
-        poll(busy); panel.get_by_role('button', name='Unlock supported toys', exact=True).click(); poll(busy)
+        poll(busy); unlock_supported_toys(panel); poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close', exact=True).click()
         wait(10)
         s = state(); result['case'] = {k: s[k] for k in ('open', 'rows', 'row', 'max', 'start', 'end', 'knob', 'grid', 'rect')}

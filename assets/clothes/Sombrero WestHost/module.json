@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Sombrero WestHost.clo",
+  "origin": "installation",
+  "size": 151852,
+  "sha256": "6c46f560e6ed46003ccc3ad49c69b483b4865ca23a93840c68bf67c86ff3889e",
+  "manifest": {
+    "source": "Resource/Clothes/Sombrero WestHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 86016,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 106496,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 110592,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 84112
+    },
+    "sha256": {
+      "pe/headers.bin": "23d6431335fa144b20fc4247fe838eface592a1dbd3eacc5406db2f336a59e03",
+      "pe/.text.bin": "487ea49e70b3698d2ec6928fd8b4ec0db1aff74dea79f6d170930d00a7c0f220",
+      "pe/.rdata.bin": "1852c8f1d9b63e1bb656f838c676096985b58194b960d366ea00d914c6afc832",
+      "pe/.data.bin": "4bc79e20df95d991d6b48d4c414a4dd8c40714eb44c57c2348829ead6d64c2e8",
+      "pe/.reloc.bin": "4eea33270f5072ce39eeee15c624eefe61854d1191ede09661dbf136838e6e66",
+      "pe/debug.bin": "efb1f9e94fa8e37d1ae2065c24b062431b7e6787bacd171049d966f353daa7e5"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Ski Goggles/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21408, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATSOMBWESTHOST", "language": 1033, "codepage": 0, "rva": 30680, "size": 7842, "sha256": "418df92c5e6deb31a062cf4f228d2959f95df73e9df9c9879c51dcfaa6e02740", "kind": "lnz", "file": "lnz/CLOT_HATSOMBWESTHOST.clz"},
+    {"type": "SPR", "name": "CLOT_HATSOMBWESTHOST", "language": 1033, "codepage": 0, "rva": 38528, "size": 56990, "sha256": "889a50f21b097e96ddd142b0cf1a8482e29a9d6c169fe774e85f4ac760ea331a", "kind": "sprites", "file": "sprites/CLOT_HATSOMBWESTHOST.spr", "note": {"label": "Sombrero WestHost", "preview": "sprites/CLOT_HATSOMBWESTHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_HATSOMBWESTHOST_AWAY", "language": 1033, "codepage": 0, "rva": 95520, "size": 8752, "sha256": "cda03b8eab75d885c28f0c99222786459b516bfb76a467d7a396f9a9ecd2364a", "kind": "sprites", "file": "sprites/CLOT_HATSOMBWESTHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_HATSOMBWESTHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATSOMBWESTHOST", "language": 1033, "codepage": 0, "rva": 104272, "size": 42, "sha256": "2cb129f82b363ef7409fa4b2a2d167ac0a8ae2139124b3f09829f9dae0f4fd59", "kind": "text", "file": "text/BEVENT_CLOT_HATSOMBWESTHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATSOMBWESTHOST", "language": 1033, "codepage": 0, "rva": 104320, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_HATSOMBWESTHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 104368, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 104448, "size": 140, "sha256": "4eeb6303b9d7782612d4e912510a9f6f461b780d7f8d9206699769c5d9d9352b", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21328, "size": 76, "sha256": "dacce33446b8ec0864e81d2d16615e982b0c573c9ca62393449bd63a3825b5da", "kind": "load info", "file": "load info.json"}
+  ]
+}

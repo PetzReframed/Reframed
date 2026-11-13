@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Pirate Flag.toy",
+  "origin": "installation",
+  "size": 1372438,
+  "sha256": "d3145a0070b40b0bf0d6d166bbf2e593085327498208b0dec502c6f33c2952a6",
+  "manifest": {
+    "source": "Resource/Toyz/Pirate Flag.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 1294336,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 1318912,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 1327104,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 1291280
+    },
+    "sha256": {
+      "pe/headers.bin": "5e2694203f24a49fec9c1fbc88ef82948ce851ff9a223b6bc9d46de0ca400048",
+      "pe/.text.bin": "4adea35fff3e0a8832c31ec3523632ae941999c416b9b20c42e90dad49c63567",
+      "pe/.rdata.bin": "d12d2f772053aef0d5ebee36032d02beec5b06c118821180cf71a23566c6136e",
+      "pe/.data.bin": "2f38218ea20caadd741076bcf765c890b7901514c8fe075fdfeec012126997c0",
+      "pe/.reloc.bin": "7055a323e7c94171d5a93fc40a4a5085146655565503bdab7051031f2e31d781",
+      "pe/debug.bin": "b663935ec3994ebb7a2d6ab29eca5b5bb1af74a9e71cae703bf4d0063b7e7f17"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "FLAG_P1", "language": 1033, "codepage": 0, "rva": 25600, "size": 536193, "sha256": "e62a48738f596b00a191fe13ae61f38592fb0eb72b3cf5ae2aac3bf0ff4e4a63", "kind": "sprites", "file": "sprites/FLAG_P1.spr", "note": {"label": "Pirate Flag", "preview": "sprites/FLAG_P1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "FLAG_P1_FLAPLARGE", "language": 1033, "codepage": 0, "rva": 561800, "size": 374441, "sha256": "4dc661ecc5194fcffd609d811844b0b1e9ebd96762822978def06aa0e2df89d5", "kind": "sprites", "file": "sprites/FLAG_P1_FLAPLARGE.spr", "note": {"preview": "sprites/FLAG_P1_FLAPLARGE.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_FLAG_P1", "language": 1033, "codepage": 0, "rva": 25552, "size": 42, "sha256": "177bf99052d5efac3f2c881494b213e9cc3e80f973bb9a0db24de81de7147b24", "kind": "text", "file": "text/BEVENT_FLAG_P1.txt"},
+    {"type": "TXT", "name": "SOUNDS_FLAG_P1", "language": 1033, "codepage": 0, "rva": 936248, "size": 112, "sha256": "e468b725d1fbd2f56c831db6158483b40a0e48c6cbce1da34cd15ea53d6e3259", "kind": "text", "file": "text/SOUNDS_FLAG_P1.txt"},
+    {"type": "WAV", "name": "FLAG_DR01", "language": 1033, "codepage": 0, "rva": 936360, "size": 51182, "sha256": "1124c4107e80818864d3db1243eda09c385ed832b39b086a6a85fe44b931ef75", "kind": "sounds", "file": "sounds/FLAG_DR01.wav", "note": {"label": "flag_dr01"}},
+    {"type": "WAV", "name": "FLAG_DR02", "language": 1033, "codepage": 0, "rva": 987544, "size": 43142, "sha256": "705cc0da3c0aee0460712a7cfe5f0a36e39c19a5d13015d083d7f29e878e31c6", "kind": "sounds", "file": "sounds/FLAG_DR02.wav", "note": {"label": "flag_dr02"}},
+    {"type": "WAV", "name": "FLAG_LOOP01", "language": 1033, "codepage": 0, "rva": 1030688, "size": 142492, "sha256": "251c0431b30628e59e625475975d89e9753d5fbe6d40861797af29ba09e68ab5", "kind": "sounds", "file": "sounds/FLAG_LOOP01.wav", "note": {"label": "flag_loop01"}},
+    {"type": "WAV", "name": "FLAG_LOOP02", "language": 1033, "codepage": 0, "rva": 1173184, "size": 142492, "sha256": "0e755ad65fa9ec75d64ea9e391feaaa7d6a26a228993ddb03860fc2075348354", "kind": "sounds", "file": "sounds/FLAG_LOOP02.wav", "note": {"label": "flag_loop02"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 1315680, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 1315760, "size": 90, "sha256": "05e27f416e5032ba7c924bf2434cba1c8489e8380733508174029736f4a3d42c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25472, "size": 76, "sha256": "abb4500250433d495c0d7d9bfd99d9fb8037c023c4f3da08dc3493606c3fab81", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Sorcerer Shirt.clo",
+  "origin": "installation",
+  "size": 116645,
+  "sha256": "5755d4996ab5bbb424dddebb79c5baf31f7199f4f734677b365522c3e8cb8e19",
+  "manifest": {
+    "source": "Resource/Clothes/Sorcerer Shirt.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 55616
+    },
+    "sha256": {
+      "pe/headers.bin": "debd49f5c8722504032b46dff5bc2c7307cb59470963e5fafd45d24a84fc9159",
+      "pe/.text.bin": "e2bb884ca9978a03b264fe3ea37d9f6676c0c6c8a4fc9fabf6bab810225bc5d8",
+      "pe/.rdata.bin": "f9faf0f59316b07037ab583217b0e1f7cd6eea9f2276547c62c579cbab52b273",
+      "pe/.data.bin": "ef90f8b8b4a1764b4b2e89b0332c035f110bc99b67c29a83391ec4973cacff01",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "9fdfec063ea36da632a84ff81e802b0edd00026a44e9b4d04989cda3bbfe6f14"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Argyle Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATERWIZARD", "language": 1033, "codepage": 0, "rva": 17200, "size": 1644, "sha256": "f119f85d1e4c45f1bcab5a5d23143ae5aaa6047bc389697c247f474d2e16b1e0", "kind": "lnz", "file": "lnz/CLOT_SWEATERWIZARD.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERWIZARD", "language": 1033, "codepage": 0, "rva": 18848, "size": 47698, "sha256": "0988dcf7f43a48f0b040bdb6058cde2746d19c6b4574b28b288cf54fd93d5ba1", "kind": "sprites", "file": "sprites/CLOT_SWEATERWIZARD.spr", "note": {"label": "Sorcerer Shirt", "preview": "sprites/CLOT_SWEATERWIZARD.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERWIZARD_AWAY", "language": 1033, "codepage": 0, "rva": 66552, "size": 5117, "sha256": "f8fc4a22fd5d104df89c49e992d326c99b5862b0a824cb76e3c28c6b0620898e", "kind": "sprites", "file": "sprites/CLOT_SWEATERWIZARD_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERWIZARD_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERWIZARD", "language": 1033, "codepage": 0, "rva": 71672, "size": 42, "sha256": "9d086933b950da4fb28d9b1da6a4a3d5f3e520b0a490c9c67e10e16b0394f4d4", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERWIZARD.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERWIZARD", "language": 1033, "codepage": 0, "rva": 71720, "size": 67, "sha256": "d9f7244cd97f4781c2104d3b43875f4c10f68b01a1bedf93e2806f7a066951ab", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERWIZARD.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 71792, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 71872, "size": 124, "sha256": "3565fb50e9b05fe78133c7f7e87f9cff83ad69b09cd6f048ae6bad73dd5aadc2", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17120, "size": 76, "sha256": "69d57e7b1c68045963250276574a70e8d4990ee77c016806d0884089d11a4f8e", "kind": "load info", "file": "load info.json"}
+  ]
+}

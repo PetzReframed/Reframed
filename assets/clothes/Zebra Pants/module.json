@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Zebra Pants.clo",
+  "origin": "installation",
+  "size": 120682,
+  "sha256": "8a2e8a1589a8d09e6191a59c6c8be9984e0e96d166d95bd75c833ad6c2b61577",
+  "manifest": {
+    "source": "Resource/Clothes/Zebra Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 60488
+    },
+    "sha256": {
+      "pe/headers.bin": "965c7fe3b71e25a3d9e801740d412622aba9f3f673f962f956fc46ca2e073f5c",
+      "pe/.text.bin": "7745fbc58569a6b526d87bfebc7e006d9aa8e0d7aa7ffdffa671a9aa12de41ff",
+      "pe/.rdata.bin": "ee179beaf1992de7d4defe3114819d99295805d60d2adf5e7f6f04287f76074a",
+      "pe/.data.bin": "fb1f3cec11364ec7284a346571e18bda61841750305805d21e2a22cf55907de0",
+      "pe/.reloc.bin": "53a77443a8d60c6fbed7fdd184b86d915668529b980f302a0a93e9c7b1579039",
+      "pe/debug.bin": "1be5594994ff9fcc47743e97f47630c8f8f7ab77d61479dad290b0fc8f5bbf4e"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Vest/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Mittens/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "ZEBRA2", "language": 1033, "codepage": 0, "rva": 74576, "size": 2100, "sha256": "3c49278815750522e833a4e25915b5ac9e8fd64fa8ef6995b27d2420b39bef68", "kind": "bitmaps", "file": "bitmaps/ZEBRA2.bmp"},
+    {"type": "CLZ", "name": "CLOT_PANTSZEBRA", "language": 1033, "codepage": 0, "rva": 17328, "size": 3292, "sha256": "672c0c89e247b3e9babdc474b41a402a41f5ccb0e8aedc613ffd541fd8cb7dd3", "kind": "lnz", "file": "lnz/CLOT_PANTSZEBRA.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSZEBRA", "language": 1033, "codepage": 0, "rva": 20624, "size": 47855, "sha256": "c9c511b4f0f64d2ffb19ba9954bd358009f8070f28a7421c5537025b0700c372", "kind": "sprites", "file": "sprites/CLOT_PANTSZEBRA.spr", "note": {"label": "Zebra Pants", "preview": "sprites/CLOT_PANTSZEBRA.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSZEBRA_AWAY", "language": 1033, "codepage": 0, "rva": 68480, "size": 6032, "sha256": "38f129d599e020bf20e3f9b9b66abe23753a3ad158959d61e2492b12faf84f47", "kind": "sprites", "file": "sprites/CLOT_PANTSZEBRA_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSZEBRA_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSZEBRA", "language": 1033, "codepage": 0, "rva": 17280, "size": 42, "sha256": "baa73d97ca7fa91b8baf5bdce6e4b0810f490cee4f281218a5aea4c98b387ba2", "kind": "text", "file": "text/BEVENT_CLOT_PANTSZEBRA.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSZEBRA", "language": 1033, "codepage": 0, "rva": 74512, "size": 64, "sha256": "c6ef6dd6de3ed0eb7915d84bbdaee06381077e0c9aa25954b6e4069a6108e1fc", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSZEBRA.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 76680, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 76760, "size": 106, "sha256": "e0237adc1ab95f4b517fd1834a6b909dcae0a0febce97b747eac6f8460ed86a2", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17200, "size": 76, "sha256": "26669df2d83af12a65addedb354f0300acd399b82f4caa47defe0be38bedb90a", "kind": "load info", "file": "load info.json"}
+  ]
+}

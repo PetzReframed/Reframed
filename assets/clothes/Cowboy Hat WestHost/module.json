@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Cowboy Hat WestHost.clo",
+  "origin": "installation",
+  "size": 151870,
+  "sha256": "5127e246998c401cbe0f3c9d164a06b6eace2007d673a4b766e64c9015527bfb",
+  "manifest": {
+    "source": "Resource/Clothes/Cowboy Hat WestHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 86016,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 106496,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 110592,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 85000
+    },
+    "sha256": {
+      "pe/headers.bin": "1b2dd380a970b0634e2b7eb5ba02184a692f4f703e088714241303d27d364245",
+      "pe/.text.bin": "75836a8c61714ff1bc778a371dbd38a96acf95342a00ad915b71f3c4676e468c",
+      "pe/.rdata.bin": "6c476ec2773fadbb5b689d6ed1e867f26788e94f44a5cf723f66cde4fc0ad354",
+      "pe/.data.bin": "181fbd42faa5645e22c82f4602a57d23c7f7db74f587b6fe0a6fdba1584f1414",
+      "pe/.reloc.bin": "4eea33270f5072ce39eeee15c624eefe61854d1191ede09661dbf136838e6e66",
+      "pe/debug.bin": "bbb90368d20685e2307928762e6d225c9f50163f7148f26b4bdeee7a37df5a53"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Ski Goggles/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21472, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "BMP", "name": "MOTTLED2", "language": 1033, "codepage": 0, "rva": 30744, "size": 17462, "sha256": "0f0acaf333f164fbcb3349f109a25ac8afa70dbafa00e8b94b96c720d533a144", "kind": "bitmaps", "file": "bitmaps/MOTTLED2.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATCOWBWESTHOST", "language": 1033, "codepage": 0, "rva": 48208, "size": 6397, "sha256": "4488880126e4273970b85499d7ff43be02a654f81899be7418ace185ccbd30fe", "kind": "lnz", "file": "lnz/CLOT_HATCOWBWESTHOST.clz"},
+    {"type": "SPR", "name": "CLOT_HATCOWBWESTHOST", "language": 1033, "codepage": 0, "rva": 54608, "size": 41495, "sha256": "d5283d2f00100068d17b7cfcd74a64f193e670e2314f3602e097e5b0a0a8fe50", "kind": "sprites", "file": "sprites/CLOT_HATCOWBWESTHOST.spr", "note": {"label": "Cowboy Hat WestHost", "preview": "sprites/CLOT_HATCOWBWESTHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_HATCOWBWESTHOST_AWAY", "language": 1033, "codepage": 0, "rva": 96104, "size": 9047, "sha256": "8cb69f27862e79e13545b362b46579317612ee5c4748552bcd3adeb854d48a1e", "kind": "sprites", "file": "sprites/CLOT_HATCOWBWESTHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_HATCOWBWESTHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATCOWBWESTHOST", "language": 1033, "codepage": 0, "rva": 105152, "size": 42, "sha256": "7f56f2d7a861efd168df055b3a8fb4f1b35b1a6a0de550f46e9d7fda6ff09320", "kind": "text", "file": "text/BEVENT_CLOT_HATCOWBWESTHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATCOWBWESTHOST", "language": 1033, "codepage": 0, "rva": 105200, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_HATCOWBWESTHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 105248, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 105328, "size": 148, "sha256": "df678fdcaa2d43b9d03440e7f023083bbea6b030d27b1e1e8f8f684038288b00", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21392, "size": 76, "sha256": "77c92fd80c9d212c84ee676eea42abdeb81619f53f7f21957bf1df0764558bbd", "kind": "load info", "file": "load info.json"}
+  ]
+}

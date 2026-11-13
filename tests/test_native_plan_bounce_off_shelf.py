@@ -60,6 +60,22 @@ class NativePlanBounceOffShelfEvidenceTests(unittest.TestCase):
         self.assertEqual(self.read(0x4EACE0, 6), bytes.fromhex("a1f8ac6600c3"))
         self.assertEqual(self.read(0x480A60, 8), bytes.fromhex("c681153000000" "1c3"))
 
+    def test_phase60_sound_handle_is_twenty_bytes_of_the_plan_frame(self):
+        # 0xb8 bytes of locals below the SEH record, then four saved registers: locals are [esp+0x10, esp+0xc8).
+        # With the five arguments of Case +2a4 pushed, lea edx,[esp+0xc8] is [esp+0xb4]: the frame's last 20 bytes.
+        code = [(i.address, i.mnemonic, i.op_str) for i in self.disassembler.disasm(self.read(0x5543D0, 0x682), 0x5543D0)]
+        self.assertEqual([c[1:] for c in code[5:10]], [("sub", "esp, 0xb8"), ("mov", "eax, dword ptr [esp + 0xc8]"),
+                                                      ("push", "ebx"), ("push", "ebp"), ("push", "esi")])
+        call = code.index((0x5546CD, "call", "dword ptr [ebp + 0x2a4]"))
+        start = code.index((0x554699, "push", "0"))
+        self.assertEqual([c[2] for c in code[start:call] if c[1] == "push"], ["0", "0", "0x64", "0", "edx", "edx"])
+        self.assertEqual([c[1:] for c in code[call - 2:call]], [("lea", "edx, [esp + 0xc8]"), ("push", "edx")])
+        # Case +2a4 is AlpoSprite::PlaySoundIndex 4a8c90: it passes that pointer to XSoundPlay 48c040 as the
+        # result buffer (push esi) and returns it (mov eax, esi; ret 0x18).
+        self.assertEqual(self.dword(0x5BA5C8 + 0x2A4), 0x4A8C90)
+        self.assertEqual(self.read(0x4A8CB0, 4), bytes.fromhex("8b742418"))
+        self.assertEqual(self.read(0x4A8CC4, 15), bytes.fromhex("56e87633feff8bc65e83c410c21800"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/DoubloonC.toy",
+  "origin": "installation",
+  "size": 87292,
+  "sha256": "9d13911ba076d8a50620a682cf2a1d80a0a674b9201d0986690aa5eeb0b2e847",
+  "manifest": {
+    "source": "Resource/Toyz/DoubloonC.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 28672,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 45056,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 49152,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 27856
+    },
+    "sha256": {
+      "pe/headers.bin": "7dff168b9010f8be047570e494ebf65baeae91fa996f1c859472dd99924f9493",
+      "pe/.text.bin": "abf3bc72743891de197f50bceb57c742f6a77135edf05bd1934a8e3c8f7d7229",
+      "pe/.rdata.bin": "ea15beffa0f421f283903b59fe1fe293eb3980fd2b7f0bbdc1d4ba82fe987242",
+      "pe/.data.bin": "cbf30925e1cfec29f765766de79166ecb662a37243fc54b5ee6d08e55db7f7a0",
+      "pe/.reloc.bin": "c0d74a64ecddb44c034e6514799f91e5c2740e7badb6623bf3f0314deb5015e1",
+      "pe/debug.bin": "bd37c2a484d4407394dc3c05e8659fbbb56fda48c1eefe949e81ace72e432df2"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/DoubloonA/pe/.reloc.bin",
+    "pe/.text.bin": "toys/DoubloonA/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "SHEL_C3", "language": 1033, "codepage": 0, "rva": 17304, "size": 20516, "sha256": "a6d3d3565a055f69101610e0529c8a7aead04a9ae13491c9fcd482c9f20e34da", "kind": "sprites", "file": "sprites/SHEL_C3.spr", "note": {"label": "DoubloonC", "preview": "sprites/SHEL_C3.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SHEL_C3_AWAY", "language": 1033, "codepage": 0, "rva": 37824, "size": 1327, "sha256": "f4f5cf72b1d67112932e27999d3d0847e47c7dcc88b2d82c2e86f383b0ebd01d", "kind": "sprites", "file": "sprites/SHEL_C3_AWAY.spr", "note": {"preview": "sprites/SHEL_C3_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_SHEL_C3", "language": 1033, "codepage": 0, "rva": 17136, "size": 168, "sha256": "1e858dd05f9d4007e19d8f682e2a87fb8aebd3373ed06d17fc88bea3f841ac64", "kind": "text", "file": "text/BEVENT_SHEL_C3.txt"},
+    {"type": "TXT", "name": "SOUNDS_SHEL_C3", "language": 1033, "codepage": 0, "rva": 39152, "size": 65, "sha256": "3440e9c105073241e4d9cff38ae8a41cbd2e3c6ae5f6593fa04eb00096a280ad", "kind": "text", "file": "text/SOUNDS_SHEL_C3.txt"},
+    {"type": "WAV", "name": "COIN_PK01", "language": 1033, "codepage": 0, "rva": 39224, "size": 4846, "sha256": "b694d71bddc181ba6bdae95cca7c0cded167060e2218302abee0e96c456bf890", "kind": "sounds", "file": "sounds/COIN_PK01.wav", "note": {"label": "coin_pk01"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 44072, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 44152, "size": 82, "sha256": "e5dc2e8817ff228a3afeeaedca396d6ffccc5247093ebd43e904e608fc1955f3", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17056, "size": 76, "sha256": "8dd5fe571c872f7f430400c4e97318659eec9147ea3e2576ab213b9c3bd58dd7", "kind": "load info", "file": "load info.json"}
+  ]
+}

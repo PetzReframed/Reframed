@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Argyle Sweater.clo",
+  "origin": "installation",
+  "size": 116661,
+  "sha256": "45915aa92950b30548eba690d0e6e66824bc12280bad3ee208726485dbbb7e8e",
+  "manifest": {
+    "source": "Resource/Clothes/Argyle Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 57104
+    },
+    "sha256": {
+      "pe/headers.bin": "00032ca98b0621a3f414046b23d4fe970c712fab3e59c4f70a4197e70ff78369",
+      "pe/.text.bin": "e2bb884ca9978a03b264fe3ea37d9f6676c0c6c8a4fc9fabf6bab810225bc5d8",
+      "pe/.rdata.bin": "d77c189656c1117d0626884520b280ff006c98f6269b6d0b71b852903a05d641",
+      "pe/.data.bin": "37670062a2a3072cd2f5156951c36e5b2b987917c88a6fd6f39bb5131afbd15f",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "90c83c86fb6f62610911e0fb483134b2a906722d36cd302f304799b53df64e57"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "ARGILE", "language": 1033, "codepage": 0, "rva": 17296, "size": 1336, "sha256": "3215028467cd0eac6a13500c48d2a6605941273d13cce4a852b7144a9ab60f95", "kind": "bitmaps", "file": "bitmaps/ARGILE.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERARGILE", "language": 1033, "codepage": 0, "rva": 18632, "size": 1701, "sha256": "cac2e75b25b0a1bfa47a4d9cb5e62d28e360496b0abbc399c001e9ce292d8d28", "kind": "lnz", "file": "lnz/CLOT_SWEATERARGILE.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERARGILE", "language": 1033, "codepage": 0, "rva": 20336, "size": 47698, "sha256": "c9eb5b403a5e10e206cda603c40dc318e4114a823b8251c370b93f8a60bb0156", "kind": "sprites", "file": "sprites/CLOT_SWEATERARGILE.spr", "note": {"label": "Argyle Sweater", "preview": "sprites/CLOT_SWEATERARGILE.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERARGILE_AWAY", "language": 1033, "codepage": 0, "rva": 68040, "size": 5117, "sha256": "068d6c1c20f873bc6983af432f73339cf38db2e2297c16a48dc6f83514175aad", "kind": "sprites", "file": "sprites/CLOT_SWEATERARGILE_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERARGILE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERARGILE", "language": 1033, "codepage": 0, "rva": 73160, "size": 42, "sha256": "7ca53af26c0e25557740a472ed1b7edd833254c5d3eb07182d631ff75e4848c3", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERARGILE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERARGILE", "language": 1033, "codepage": 0, "rva": 73208, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERARGILE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 73280, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 73360, "size": 124, "sha256": "bc3bf09b73c5074a8749c05a16c328787206eaa5e867bab328d91297b96a27ab", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17216, "size": 76, "sha256": "d1729cb7f2edd8e9f860c3a1672c43af6123ac39fe3c8e21452e163fa918c7b3", "kind": "load info", "file": "load info.json"}
+  ]
+}

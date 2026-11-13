@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Pilgrim Sweater.clo",
+  "origin": "installation",
+  "size": 116666,
+  "sha256": "f228e633d1bd5144bcbb3e2afa5b150697affd2360e9c5342cae83bbd043906b",
+  "manifest": {
+    "source": "Resource/Clothes/Pilgrim Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 55296
+    },
+    "sha256": {
+      "pe/headers.bin": "edc545817f3bb3c8ffe44020ce03fefc92917a4841ad8f59498fcc8c75833520",
+      "pe/.text.bin": "9a35fc79d8feabf479b820aaa76543a2252afe649fce8068e64b7c0953eeed1c",
+      "pe/.rdata.bin": "5e2fed57e5a030339ba4c3082b3da5fee92302ea8ea18bfc46e0f3428dc1556b",
+      "pe/.data.bin": "d23532aa4e6044e413fb766a9f57612742c2849beceb1fad8f432c79411afa49",
+      "pe/.reloc.bin": "16e20f35f3263e0855ace92b5521eabfa1fb10840ae0acd8a07d17e2ba8c9de6",
+      "pe/debug.bin": "ba55ef1d6842025339000474c42c601e806203341411759a2f9b4013f1ec4562"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Easter Sweater/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Easter Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATERPILGRIM", "language": 1033, "codepage": 0, "rva": 17264, "size": 1869, "sha256": "9c5381fec51bcb17906f38a67907a9d534d7e42bdad18550f58a75687634a38b", "kind": "lnz", "file": "lnz/CLOT_SWEATERPILGRIM.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERPILGRIM", "language": 1033, "codepage": 0, "rva": 19136, "size": 47153, "sha256": "2dcab420eca38c82827e64cf1b934c8d46f453598756edad50f7308777cfa20d", "kind": "sprites", "file": "sprites/CLOT_SWEATERPILGRIM.spr", "note": {"label": "Pilgrim Sweater", "preview": "sprites/CLOT_SWEATERPILGRIM.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERPILGRIM_AWAY", "language": 1033, "codepage": 0, "rva": 66296, "size": 5086, "sha256": "8cda05efb63d079a59c268133aef821fba928af576a14904565bef8caf10d13c", "kind": "sprites", "file": "sprites/CLOT_SWEATERPILGRIM_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERPILGRIM_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERPILGRIM", "language": 1033, "codepage": 0, "rva": 17216, "size": 42, "sha256": "916c3dd55e6669136a8aad4933b0af73a7f30e58dec4027d5191902d6c463e5c", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERPILGRIM.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERPILGRIM", "language": 1033, "codepage": 0, "rva": 71384, "size": 73, "sha256": "fedf1201600e8385382d9eebcdf5937dd9cbb617c7dcfdaff3d5551bd9a66f12", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERPILGRIM.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 71464, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 71544, "size": 130, "sha256": "9b8be46ffc0c38e2af2e27719ad3f2ffa160e0cc3165b2a342a1bac5e6a456da", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17136, "size": 76, "sha256": "fd98d8c60b2c9f84c1b86169350f97e240e54f486c07055e55eea9db39ab4938", "kind": "load info", "file": "load info.json"}
+  ]
+}

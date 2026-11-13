@@ -1,0 +1,8 @@
+Sounds root path=Art\Sprites\Toyz\Ball_T1\Sounds
+tumblePickup01.wav
+tumblePickup02.wav
+tumblePickup03.wav
+tumbleweed01.wav
+tumbleweed02.wav
+env_wildwind01.wav
+env_wildwind02.wav

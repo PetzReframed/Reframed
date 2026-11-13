@@ -24,6 +24,7 @@ import {createNativeFudgerControls} from './native-fudger-controls.js';
 // Plan8 bounceOffShelf5543d0..554a52, table5beba8; phases56..64 via554a54.
 // Case temporaries (4e0950) retire as base links (5a76ac, unlink if linked).
 // Phase60 moves a Case-held sprite out only during Goal46 with a closed Case.
+// Its Case sound returns a DxSHandle into 20 bytes of this frame (5546c5 lea edx,[esp+0xc8] under five pushed arguments).
 export function createNativePlanBounceOffShelf(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native bounceOffShelf plan requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native bounceOffShelf plan requires synchronous ${n}.`);return r;};
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),low=x=>(Number(x)&255)!==0,nil=x=>x===null||x===0,fallback=createNativePlanSocialApproach(world),manager=createNativePlanGoToSprite(world);
@@ -55,8 +56,9 @@ export function createNativePlanBounceOffShelf(world){
   const v=(slot,...args)=>owner(actor,s.field0,slot,...args),vTask=(slot,...args)=>ownerTask(actor,s.field0,slot,...args),m=(slot,...args)=>managerTask(actor,slot,...args);
   const sample=()=>call('nextRandom')>>2,random=(lo,hi)=>{const span=(hi-lo)|0;return span<=0?lo:((sample()%((span+1)|0))+lo)|0;},either=(a,b)=>(sample()%2)!==0?b:a;
   const empty=()=>('global66acf8'in world)?world.global66acf8:call('getNativeNullSprite');
-  let temporary=null,vector=null;
+  let temporary=null,vector=null,handle=null;
   const retire=()=>{const r=temporary;temporary=null;links.destroy(r,0);};
+  const frame=()=>{const heap=nativeRuntimeMemoryFor(actor);if(!heap)throw Error('Native bounceOffShelf plan requires shared actor.');return heap;},releaseHandle=()=>{const raw=handle;handle=null;nativeRuntimeMemoryFor(raw).releaseStackStorage(raw);};
   function retireVector(){const pointer=vector.field0,count=vector.field4;vector=null;for(let i=0;i<(count>>>0);i++){const ref=at(pointer,i);if(ref.field0===NATIVE_SPRITE_REFERENCE_LINK_VTABLE||ref.field0?.address===0x5b1524)links.destroy(ref,0);else call('invokeNativeBounceOffShelfReferenceVirtual',ref,ref.field0,8,0);}if(!nil(pointer))call('freeNativePetConstruction',pointer);}
   function at(pointer,i){const h=nativeRuntimeMemoryFor(pointer),base=h.bytes(pointer).byteOffset-h.bytes(h.owner(pointer)).byteOffset+i*16,views=createNativeHeapRecordViews(h,h.owner(pointer));for(const n of[0,4,8,12])views.pointers.add(base+n);return views.record(base,16);}
   function* tail(){if(plan.field4!==8)return;const phase=plan.field38%4;if(phase===2){plan.field34=5;yield* m(0x50,plan);}else if(phase===3)yield* m(0x58);}
@@ -93,7 +95,7 @@ export function createNativePlanBounceOffShelf(world){
     case 60:{
      const point={field0:0,field4:0};createNativePetLocomotionCase(world).translate(point,v(0x374,actor),25);
      temporary=refs.caseReference();sprite(temporary.fieldc,0x298,{},point.field0,point.field4);retire();
-     temporary=refs.caseReference();const shelf=temporary.fieldc,sound=(sample()%7+5)|0;sprite(shelf,0x2a4,{},sound,0,100,0,0);retire();
+     temporary=refs.caseReference();const shelf=temporary.fieldc,sound=(sample()%7+5)|0;handle=frame().registerStackStorage(new Uint8Array(20));sprite(shelf,0x2a4,handle,sound,0,100,0,0);releaseHandle();retire();
      const goal=yield* m(0xc);
      if(goal.field4===46&&!low(v(0x34c)))shelfHit();
      v(0x84,2,5);v(0xbc);const angle=v(0x374,actor);
@@ -106,7 +108,7 @@ export function createNativePlanBounceOffShelf(world){
    }
    yield* tail();
   }
-  try{yield* body();}catch(error){if(Number.isInteger(error?.nativeCode)){if(temporary)retire();if(vector)retireVector();}throw error;}
+  try{yield* body();}catch(error){if(Number.isInteger(error?.nativeCode)){if(handle)releaseHandle();if(temporary)retire();if(vector)retireVector();}throw error;}
  }
  const execute=(...args)=>runNativeSynchronousTask(executeTask(...args));
  return{execute,executeTask,ownerVirtual:owner,ownerVirtualTask:ownerTask};

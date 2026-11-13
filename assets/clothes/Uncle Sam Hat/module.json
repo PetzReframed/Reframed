@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Uncle Sam Hat.clo",
+  "origin": "installation",
+  "size": 82084,
+  "sha256": "f3b812174063574cfe512fb94b7b87de2dbd13c54613002a18db4b3549503bfa",
+  "manifest": {
+    "source": "Resource/Clothes/Uncle Sam Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 13984
+    },
+    "sha256": {
+      "pe/headers.bin": "ca49f86832e9daa38b0bc012576da5445a94c2fc7cab19ab00532a8d43678a92",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "6fe6b51cb4e6322aa2eaf3da08ae8fb0b85a44d1f9e826b8a499d4dd2a494fe9",
+      "pe/.data.bin": "e54090d11a852d2f44bcd95c33e6e8d08e0af46ecbd2758f74eb47d23f7244ba",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "707853d54c9fcba687c6c5cd0dba882968a0e82ede25d46070813e5d1a45269b"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATUNCLESAM", "language": 1033, "codepage": 0, "rva": 21280, "size": 4158, "sha256": "dcc70cb9232dd186235b6d8e392256a28721a884168e212437bca642367081e2", "kind": "lnz", "file": "lnz/CLOT_HATUNCLESAM.clz"},
+    {"type": "SPR", "name": "CLOT_HATUNCLESAM_AWAY", "language": 1033, "codepage": 0, "rva": 25440, "size": 8746, "sha256": "894fa226245d77f7d3ebe75f96d7dc21253c6c0e3192cde94f8d35879f989b99", "kind": "sprites", "file": "sprites/CLOT_HATUNCLESAM_AWAY.spr", "note": {"preview": "sprites/CLOT_HATUNCLESAM_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATUNCLESAM", "language": 1033, "codepage": 0, "rva": 21232, "size": 42, "sha256": "7c2e785d308ffb772c5d952440d230cb0a3efa0fb700f83cb0ae771525b21640", "kind": "text", "file": "text/BEVENT_CLOT_HATUNCLESAM.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATUNCLESAM", "language": 1033, "codepage": 0, "rva": 34192, "size": 70, "sha256": "2557f4b2b17831cd605f7ce5bd1ef7de56e78d312aa0bc192f683c03d14bde95", "kind": "text", "file": "text/SOUNDS_CLOT_HATUNCLESAM.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 34264, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 34344, "size": 116, "sha256": "ac2ed5e876df3962cd002ef0211cccab6152f1cfa6edbb756e81dc2759d3a39e", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21152, "size": 76, "sha256": "b90212f2b563895a88786df3eb0efeed2b1f5447dc19ae972f16510ed0a83a57", "kind": "load info", "file": "load info.json"}
+  ]
+}

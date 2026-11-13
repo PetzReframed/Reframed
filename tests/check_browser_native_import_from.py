@@ -1,14 +1,15 @@
 """File > Import From > Petz 3... and Petz II... (ImportAnyPetz 4c4ed0) through the page.
 
-An isolated browser profile with no pets opens the original File > Import From
-menu with the pointer. Petz 3... first answers the user name dialog 189 by
-keyboard (a fresh profile's owner is "unknown"), then Cancel in dialog 168
-imports nothing, and Manual Search with the page's "Open" file picker cancelled
-imports nothing. Manual Search later picks a read-only copy of a real Petz 4 female cat
-(0xacb0002, the Petz 3 format) from local/import-from/pets, dialog 192 names her
-and OK copies her into Adopted Petz; the arm's rescan (41c510) publishes and
-saves her. Petz II... picks a synthetic Petz II (0x4d3) Calico first, dialog 171
-takes Female, the rescan converts her and the Case popup lists her. Both pets
+An isolated browser profile with no pets adds its pet files with Upload... in File >
+Local Files (the Petz folder), where these imports are now: each file runs its
+game's import with the file already chosen, so dialog 168 and the file picker are
+not shown. A read-only copy of a real Petz 4 female cat (0xacb0002, the Petz 3
+format) from local/import-from/pets goes to the Petz 3 import: the user name
+dialog 189 comes first and is answered by keyboard (a fresh profile's owner is
+"unknown"), then Cancel in dialog 192 imports nothing. A synthetic Petz II (0x4d3)
+Calico goes to the Petz II import: dialog 171 takes Female, the rescan converts
+her and the Case popup lists her. The Petz 4 cat again: dialog 192 names her and
+OK copies her into Adopted Petz; the arm's rescan (41c510) publishes and saves her. Both pets
 are in the roster, stored in browser storage as Petz 5 files, survive Save pets
 and an abrupt reload and are in the roster again. The page runs in its default worker runtime; --runtime
 main pins the main thread. The server is this check's own, on a free port."""
@@ -53,10 +54,28 @@ def run(browser, origin, runtime):
         page, errors, poll, tick = start(context, origin, runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime
 
-        def command(label):
-            page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
-            page.get_by_role('menuitem', name='Import From', exact=True).click()
-            page.get_by_role('menuitem', name=label, exact=True).click()
+        files = page.locator('[data-browser-options=local-files]')
+
+        def idle_files():
+            page.wait_for_function("()=>{const d=document.querySelector('[data-browser-options=local-files] [role=dialog]');return !d||d.getAttribute('aria-busy')==='false';}", timeout=240000)
+
+        def open_files():
+            if not files.count():
+                page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
+                page.get_by_role('menuitem', name='Local Files...', exact=True).click(); files.wait_for(state='visible', timeout=30000)
+            idle_files()
+
+        def close_files():
+            """The window is closed once its import has ended, before the game area or the menus are used."""
+            if files.count():
+                idle_files(); files.get_by_role('button', name='Close', exact=True).last.click(); files.wait_for(state='detached', timeout=30000)
+
+        def upload(paths):
+            """Upload... in File > Local Files: each pet file goes to its game's import with the file already chosen."""
+            open_files(); files.locator('input[type=file]').set_input_files([str(p) for p in paths])
+
+        def line(name):
+            idle_files(); return files.locator(f'[data-local-files-results] [data-name="{name}"]').get_attribute('data-code')
 
         if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
 
@@ -69,31 +88,20 @@ def run(browser, origin, runtime):
         def closed(box):
             box.wait_for(state='detached', timeout=60000)
 
-        def choose(path):
-            picker = page.locator('dialog[data-native-open-file="true"]'); picker.wait_for(state='visible', timeout=60000)
-            out.setdefault('picker', {'title': picker.locator('h2').inner_text(), 'accept': picker.locator('input[type=file]').get_attribute('accept')})
-            if path is None: picker.get_by_role('button', name='Cancel', exact=True).click()
-            else:
-                picker.locator('input[type=file]').set_input_files(str(path))
-                picker.get_by_role('button', name='Open', exact=True).wait_for(state='visible'); poll("()=>!document.querySelector('dialog[data-native-open-file] button.nd-push').disabled")
-                picker.get_by_role('button', name='Open', exact=True).click()
-            picker.wait_for(state='detached', timeout=60000)
-
-        # Petz 3...: without an owner name (empty or "unknown") dialog 189 comes first (typed, OK).
-        # (A pet in the scene, such as the Adoption Center's sample pet, would stop at "Put Petz Away";
-        # the Family Room of a profile without pets has none.)
-        command('Petz 3...')
-        page.locator('[data-native-dialog-id="189"],[data-native-dialog-id="168"]').first.wait_for(state='visible', timeout=60000)
+        # The Petz 4 cat (the Petz 3 import): without an owner name (empty or "unknown") dialog 189 comes first (typed,
+        # OK); Cancel in dialog 192 imports nothing. (A pet in the scene, such as the Adoption Center's sample pet,
+        # would stop at "Put Petz Away"; the Family Room of a profile without pets has none.)
+        upload([PETZ4_CAT])
+        page.locator('[data-native-dialog-id="189"],[data-native-dialog-id="192"]').first.wait_for(state='visible', timeout=60000)
         out['owner'] = native(page, "R=>{const s=R.owners.world.getShlGlobals(),b=R.owners.heap.bytes(s,0x240,256);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));}")
         if page.locator('[data-native-dialog-id="189"]').count():
             name = dialog(189); out['userNameDefault'] = name.locator('[data-native-control-id="1211"]').input_value(); name.locator('[data-native-control-id="1211"]').click(); page.keyboard.press('Control+A'); page.keyboard.type('Robin'); button(name, 1); closed(name)
             out['userNameDialog'] = True
-        choice = dialog(168); out['choiceText'] = choice.locator('[data-native-control-id="1129"]').inner_text()
-        page.screenshot(path=str(OUT / f'choice-{runtime}.png')); button(choice, 2); closed(choice)
-        assert native(page, ROSTER) == [], 'Cancel imports nothing'
-        command('Petz 3...'); choice = dialog(168); button(choice, 1137); closed(choice); choose(None)
-        assert native(page, ROSTER) == [], 'a cancelled picker imports nothing'
+        confirm = dialog(192); assert page.locator('[data-native-dialog-id="168"]').count() == 0, 'the file is chosen already: no dialog 168'
+        page.screenshot(path=str(OUT / f'petz3-cancel-{runtime}.png')); button(confirm, 2); closed(confirm)
+        assert native(page, ROSTER) == [] and line(PETZ4_CAT.name) == 'pet-not-imported', 'Cancel imports nothing'
         def case_rows():
+            close_files()
             slot = native(page, CASE_SLOT); page.mouse.move(slot['x'], slot['y']); page.mouse.down()
             poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 2); page.mouse.up()
             popup = page.locator('[data-native-popup="true"]'); popup.wait_for(state='visible', timeout=60000)
@@ -101,7 +109,7 @@ def run(browser, origin, runtime):
             page.screenshot(path=str(OUT / f'case-{runtime}.png')); page.keyboard.press('Escape'); popup.wait_for(state='detached', timeout=60000)
             return rows
         # Petz II...: dialog 171 takes Female (0x4b7); the converted pet is listed in the Case popup.
-        command('Petz II...'); choice = dialog(168); button(choice, 1137); closed(choice); choose(legacy)
+        upload([legacy])
         confirm = dialog(171); out['petz2Text'] = confirm.locator('[data-native-control-id="1131"]').inner_text()
         button(confirm, 1207); page.screenshot(path=str(OUT / f'petz2-confirm-{runtime}.png')); button(confirm, 1); closed(confirm)
         wait_native(page, "R=>R.owners.world.global66aa04===1", timeout=240)
@@ -110,16 +118,17 @@ def run(browser, origin, runtime):
         # Petz 3...: the Petz 4 cat (a Bunny). Her Case icon (a special breed's bitmap 0x41a from its own
         # module) is not loadable by the browser bitmap platform, so the Case popup is not opened with her
         # in the roster (a separate port limitation, reported with this check).
-        command('Petz 3...'); choice = dialog(168); button(choice, 1137); closed(choice); choose(PETZ4_CAT)
+        upload([PETZ4_CAT])
         confirm = dialog(192); out['petz3Text'] = confirm.locator('[data-native-control-id="1131"]').inner_text()
         page.screenshot(path=str(OUT / f'petz3-confirm-{runtime}.png')); button(confirm, 1); closed(confirm)
         wait_native(page, "R=>R.owners.world.global66aa04===2", timeout=240)
         out['roster'] = native(page, ROSTER); assert sorted(out['roster']) == ['Cotton', 'Legacy'], out
+        assert line(PETZ4_CAT.name) == 'pet-imported-now'
         out['female'] = native(page, "R=>{const {world,heap}=R.owners;return Array.from({length:world.global66aa04},(_,i)=>heap.readPointer(world.global66aa10,i*16+12).flag5bbb0);}")
         assert out['female'] == [1, 1], out
         out['stored'] = native(page, STORED)
         assert [(s['path'], s['version']) for s in out['stored']] == [('C:\\Petz\\Adopted Petz\\Cotton.pet', 0x0acb0003), ('C:\\Petz\\Adopted Petz\\Legacy.pet', 0x0acb0003)], out
-        save_petz(page)
+        close_files(); save_petz(page)
         # Save pets saves the pets out in the world; these two are in the Case, already saved by the rescan's SaveAll.
         poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^(Saved \\d+ pets? in this browser|No pets are ready to save)\\.$/.test(e.textContent))")
         out['savePets'] = page.evaluate("()=>[...document.querySelectorAll('[role=status]')].map(e=>e.textContent).find(t=>/^(Saved|No pets)/.test(t))")

@@ -1,7 +1,8 @@
 import {createBrowserI18n} from './browser-i18n.js';
-import {BROWSER_PET_LIMIT_CONTROL} from './browser-pet-limit-setting.js';
+import {BROWSER_PET_LIMIT_CONTROL,BROWSER_PET_LIMIT_DEFAULT_CAP} from './browser-pet-limit-setting.js';
 import {browserCheatControlKey} from './browser-cheat-options.js';
 import {browserCheatConfirm} from './browser-cheat-confirm.js';
+import {buildBrowserCheatHostSection} from './browser-cheat-hosts-panel.js';
 // Options > Cheat Options: the controls of the classic port panel made by
 // browser-options-panels.js (its helpers are passed in). Every action has its
 // own control key (browserCheatControlKey); a hidden action is left out and a
@@ -32,9 +33,10 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  if(cheats.petLimit){
   const gate=cheats.control?.(BROWSER_PET_LIMIT_CONTROL)??{hidden:false,allowed:true};
   if(!gate.hidden){
-   const group=section(t('petLimit.group')),allowed=()=>gate.allowed&&Boolean(p.status?.ready),limit=combo(group,t('petLimit.label'),allowed),status=add(group,node('p'));
-   status.setAttribute('role','status');status.setAttribute('aria-live','polite');options(limit,Array.from({length:9},(_,i)=>[i+2,String(i+2)]),false);
-   const validLimit=()=>/^(?:[2-9]|10)$/.test(limit.value);
+   // 2 up to the deployment's cap (PETZ_MAX_PETS_CAP, browser-pet-limit-setting.js).
+   const cap=cheats.petLimit.cap??BROWSER_PET_LIMIT_DEFAULT_CAP,group=section(t('petLimit.group')),allowed=()=>gate.allowed&&Boolean(p.status?.ready),limit=combo(group,t('petLimit.label',{max:cap}),allowed),status=add(group,node('p'));
+   status.setAttribute('role','status');status.setAttribute('aria-live','polite');options(limit,Array.from({length:cap-1},(_,i)=>[i+2,String(i+2)]),false);
+   const validLimit=()=>/^[1-9][0-9]*$/.test(limit.value)&&Number(limit.value)>=2&&Number(limit.value)<=cap;
    showLimit=()=>{const value=cheats.petLimit.snapshot();limit.value=String(value.next);status.textContent=t('petLimit.current',value)+' '+t(value.pending?'petLimit.pending':'petLimit.note');};
    group.appendChild(button(p,t('petLimit.save'),async()=>{await cheats.petLimit.set(Number(limit.value));showLimit();},()=>allowed()&&validLimit()));showLimit();
   }
@@ -52,8 +54,10 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
   select.addEventListener('change',()=>{if(select.disabled||!isActive())return;const roomId=p.status?.room?.id,mode=select.value;if(!roomId||![...select.children].some(option=>option.value===mode&&!option.disabled)){showRoom();return;}void run(p,async()=>{try{show(await cheats.apply({action,roomId,mode}));}catch(error){showRoom();throw error;}});});
  }
  add(panels.rooms,node('p',t('cheats.room.note')));
+ const hostSection=buildBrowserCheatHostSection(p,{node,button,run,enabled,isActive,visible:()=>!panels.rooms.hidden,cheats,t,control,section:label=>section(label,panels.rooms),summary,show:state=>show(state),refresh:()=>refresh()});
  function showRoom(){const room=p.status?.room;roomSummary.textContent=room?.name?t('cheats.room.current',{room:room.name}):t('cheats.room.unavailable');
   for(const [kind,{select,note}]of Object.entries(roomFields)){const value=room?.[kind];options(select,(value?.choices??[]).map(choice=>[choice.value,t('cheats.'+kind+'.'+choice.value)]),false);select.value=value?.mode??'';for(const option of select.children)option.disabled=value?.enabled===false&&option.value!=='natural';note.textContent=value?.reason??(kind==='weather'&&value?.active?t('cheats.weather.current',{weather:t('cheats.weather.'+value.active)}):'');}
+  hostSection.show();
  }
  const petSection=section(t('cheats.pet'));petSection.appendChild(node('p',t('cheats.saveNote')));
  // Pets in the Case (awayPets) are listed too, for the neglect cheats only.
@@ -85,9 +89,9 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  act(pictures,t('cheats.retakePictures'),'retake-pictures',async()=>show(await cheats.apply({action:'retake-pictures'})),()=>Boolean(p.status?.ready&&p.status.pets?.length));
  const gameLine=line(petSection),game=combo(gameLine,t('cheats.miniGame'),has(row=>row.miniGames?.length)),wins=number(gameLine,t('cheats.wins'),9999,has(row=>row.miniGames?.length)),played=number(gameLine,t('cheats.gamesPlayed'),9999,has(row=>row.miniGames?.length));
  act(gameLine,t('cheats.setResults'),'set-mini-game',()=>applyPet('set-mini-game',{game:Number(game.value),wins:Number(wins.value),played:Number(played.value)}),()=>has(row=>row.miniGames?.length)()&&valid(wins,9999)&&valid(played,9999)&&Number(wins.value)<=Number(played.value));
- // Neglect and Delete pet cannot be undone: each asks first (browser-cheat-confirm.js).
+ // Neglect cannot be undone: it asks first (browser-cheat-confirm.js).
  // The panel steps aside while Neglect runs, for the game's Runaway Petz dialog.
- const leaving=[['neglect','neglect-pet',row=>row.canNeglect],['delete','delete-pet',row=>row.canDelete]].filter(([,action])=>!control(action).hidden);
+ const leaving=[['neglect','neglect-pet',row=>row.canNeglect]].filter(([,action])=>!control(action).hidden);
  if(leaving.length){const danger=section(t('cheats.danger'));danger.children[0].style.color='#a00000';danger.appendChild(node('p',t('cheats.dangerNote')));const dangerLine=line(danger);
   for(const [kind,action,allowed]of leaving)act(dangerLine,t('cheats.'+kind+'Pet'),action,async()=>{const row=selected();if(!row||!await browserCheatConfirm(p.overlay,{title:t('cheats.confirm.'+kind+'Title',{name:row.name}),message:t('cheats.confirm.'+kind,{name:row.name}),yes:t('cheats.confirm.yes'),no:t('cheats.confirm.no'),closeLabel:t('dialog.closeWindow')}))return;
    if(kind==='neglect')p.overlay.style.visibility='hidden';try{show(await cheats.apply({action,petId:row.id}));}finally{p.overlay.style.visibility='';}},()=>canOwn()&&Boolean(allowed(selected())));

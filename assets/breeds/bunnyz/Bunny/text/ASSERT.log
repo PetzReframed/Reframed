@@ -1,0 +1,1972 @@
+Unhandled Exception
+
+  Code: c00000fd
+
+  Description: EXCEPTION_STACK_OVERFLOW
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\BABYZ\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   5402B7
+
+  no debug information
+
+    address:   55A3BB
+
+  no debug information
+
+    address:   54B16A
+
+  no debug information
+
+    address:   53EAA7
+
+  no debug information
+
+    address:   4E3D89
+
+  no debug information
+
+    address:   468179
+
+  no debug information
+
+    address:   46AAAE
+
+  no debug information
+
+    address:   46D971
+
+  no debug information
+
+    address:   45141C
+
+  no debug information
+
+    address:   4EEF9C
+
+  no debug information
+
+    address:   4DCFE4
+
+  no debug information
+
+    address:   4DC255
+
+  no debug information
+
+    address:   4EB23D
+
+  no debug information
+
+    address:   4FE390
+
+  no debug information
+
+    address:   5A9C96
+
+  no debug information
+
+    address:   5A9584
+
+  no debug information
+
+    address:   5A7129
+
+  no debug information
+
+    address:   5A75C5
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF73663
+
+  no debug information
+
+    address: BFF92894
+
+------------------------------------------------------------------
+
+
+Unhandled Exception
+
+  Code: 80000003
+
+  Description: EXCEPTION_BREAKPOINT
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\BABYZ\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   53EE25
+
+  no debug information
+
+    address:   48A6D9
+
+  no debug information
+
+    address:   491F4C
+
+  no debug information
+
+    address:   48E78B
+
+  no debug information
+
+    address:   4FB641
+
+  no debug information
+
+    address:   4EFC64
+
+  no debug information
+
+    address:   4F9AE7
+
+  no debug information
+
+    address:   5A567B
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF73663
+
+  no debug information
+
+    address: BFF92894
+
+Module: 
+
+  module not accessible
+
+    address:   A18BDA
+
+------------------------------------------------------------------
+
+
+Unhandled Exception
+
+  Code: c0000005
+
+  Description: EXCEPTION_ACCESS_VIOLATION
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF715A9
+
+  no debug information
+
+    address: BFF7241D
+
+Module: C:\PROGRAM FILES\MICROSOFT HARDWARE\POINT32.DLL
+
+  no debug information
+
+    address:  C2C3406
+
+------------------------------------------------------------------
+
+
+Unhandled Exception
+
+  Code: 80000003
+
+  Description: EXCEPTION_BREAKPOINT
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\BABYZ PRODUCTION\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   53EE25
+
+  no debug information
+
+    address:   4157E3
+
+  no debug information
+
+    address:   40EA73
+
+  no debug information
+
+    address:   490DCC
+
+  no debug information
+
+    address:   48E78B
+
+  no debug information
+
+    address:   4FB641
+
+  no debug information
+
+    address:   4EFC64
+
+  no debug information
+
+    address:   4F9AE7
+
+  no debug information
+
+    address:   5A567B
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF73663
+
+  no debug information
+
+    address: BFF92894
+
+Module: 
+
+  module not accessible
+
+    address:   A18BDA
+
+------------------------------------------------------------------
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:11 1999
+
+  Expression: ii < m_KeyBalls.GetN() || (lcache.GetNextLine() == NULL)
+
+  File: D:\Projects\Alpo\Source\Engine\XSkeleton.cpp
+
+  Line: 420
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   4DC8F5
+
+  no debug information
+
+    address:   4948C2
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:26 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:31 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:32 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:32 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:33 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:33 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:34 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:35 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:40 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:40 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:41 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:41 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:42 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:42 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:43 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:43 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:43 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:44 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:44 1999
+
+  Expression: Color area does not match any fur pattern?!
+
+  File: D:\Projects\Alpo\Source\Engine\XFurInfo.cpp
+
+  Line: 406
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48405C
+
+  no debug information
+
+    address:   490087
+
+  no debug information
+
+    address:   48FEAA
+
+  no debug information
+
+    address:   49726A
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504867
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:45 1999
+
+  Expression: ii < m_KeyBalls.GetN() || (lcache.GetNextLine() == NULL)
+
+  File: D:\Projects\Alpo\Source\Engine\XSkeleton.cpp
+
+  Line: 420
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   4DC8F5
+
+  no debug information
+
+    address:   4948C2
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504BA4
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:47 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504BA4
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:48 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504BA4
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:48 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504BA4
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+
+
+ASSERTION FAILED
+
+  Time: Fri Jul 23 12:49:49 1999
+
+  Expression: GetBodyArea( otherball ) == eBodyArea_rEar || GetBodyArea( otherball ) == eBodyArea_lEar || GetBodyArea( otherball ) == eBodyArea_jowl || GetBodyArea( otherball ) == eBodyArea_tong
+
+  File: D:\Projects\Alpo\Source\Engine\XLinez.cpp
+
+  Line: 337
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   48F75C
+
+  no debug information
+
+    address:   496D8B
+
+  no debug information
+
+    address:   493747
+
+  no debug information
+
+    address:   504BA4
+
+  no debug information
+
+    address:   4F85F0
+
+  no debug information
+
+    address:   502C73
+
+  no debug information
+
+    address:   5901AB
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+Module: 
+
+  module not accessible
+
+    address:   9F8BC2
+
+
+Unhandled Exception
+
+  Code: e06d7363
+
+  Description unavailable
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\DEV2\ALPO\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   52C589
+
+  no debug information
+
+    address:   50C1B0
+
+  no debug information
+
+    address:   50D152
+
+  no debug information
+
+    address:   522452
+
+  no debug information
+
+    address:   599854
+
+  no debug information
+
+    address:   599F81
+
+  no debug information
+
+    address:   5902F1
+
+  no debug information
+
+    address:   5952AB
+
+  no debug information
+
+    address:   5944C1
+
+  no debug information
+
+    address:   594444
+
+  no debug information
+
+    address:   591FE9
+
+  no debug information
+
+    address:   592485
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF735D9
+
+  no debug information
+
+    address: BFF9222F
+
+------------------------------------------------------------------
+
+

@@ -1,0 +1,12 @@
+Sounds root path=Art\Sprites\Toyz\Snow_Globe_X1\Sounds
+ty_sg_sleighbells01.wav
+ty_sg_sleighbells02.wav
+ty_sg_sleighbells03.wav
+ty_sg_wind01.wav
+ty_sg_wind02.wav
+ty_sg_wind03.wav
+ty_sg_wind04.wav
+ty_snowglobe01.wav
+ty_snowglobe02.wav
+ty_snowglobe03.wav
+ty_snowglobe04.wav

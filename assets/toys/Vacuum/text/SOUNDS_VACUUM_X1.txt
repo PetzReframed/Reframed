@@ -1,0 +1,6 @@
+Sounds root path=Art\Sprites\Toyz\Vacuum_X1\Sounds
+vacuumon.wav
+vacuumdrop1.wav
+vacuumdrop2.wav
+vacuumdrop3.wav
+vacuumdrop4.wav

@@ -18,7 +18,7 @@ from tests.fixture_pets import FIXTURE_PETS
 from tests.native_application_context import native
 from tests.check_browser_native_scene_soak import Session, CASE_SLOT, centre
 from tests.check_browser_native_goto import AREA, SNAPSHOT, travel
-from tests.check_browser_native_options import menu
+from tests.check_browser_native_options import menu,unlock_supported_toys
 from tests.check_browser_case_search import STATE as CASE
 
 ROOT=Path(__file__).parents[1]
@@ -142,7 +142,7 @@ def run(browser,origin,updates):
         s.open_case()
         menu(s.page,'^Cheat Options');panel=s.page.locator('[data-browser-options=cheat]');panel.wait_for(state='visible')
         busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
-        s.poll(busy);panel.get_by_role('button',name='Unlock supported toys',exact=True).click();s.poll(busy)
+        s.poll(busy);unlock_supported_toys(panel);s.poll(busy)
         assert panel.locator('[role=alert]').inner_text()==''
         panel.get_by_role('button',name='Close',exact=True).click();s.wait(10)
         s.go('Snow Scene');s.open_case();start=s.tick();s.rest()

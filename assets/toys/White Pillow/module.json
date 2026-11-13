@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/White Pillow.toy",
+  "origin": "installation",
+  "size": 331343,
+  "sha256": "b593e318817202d08a28b4911588a6e27da1c3a4d26fa1491fa497727a8832bf",
+  "manifest": {
+    "source": "Resource/Toyz/White Pillow.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 266240,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 286720,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 290816,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 262944
+    },
+    "sha256": {
+      "pe/headers.bin": "4ed0044f2638fea1c3ec4dabd95f9505f98f1023e1b8e3cf0538a64cf0667f77",
+      "pe/.text.bin": "ae7dfe76528d4658a2375e52053342e6bd602c47d66593c1996aa33b974f90b8",
+      "pe/.rdata.bin": "08df67ee57588f588106fec2727af92af37bb28f031e37cfd1d5ccdeedfc294e",
+      "pe/.data.bin": "87c45dae102d4b19789e272f6025c86410edf964ba71743d001daa087f49e5b8",
+      "pe/.reloc.bin": "70684402fa1b33e8829d354bc7318f17703ee4c93f39df5dfd42427a6a2fd53c",
+      "pe/debug.bin": "4ad153bfda3946aae6e1aa949186be025500736d936c0f5ec5f77dd6943b3041"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Blue Pillow/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "PILL_W1", "language": 1033, "codepage": 0, "rva": 21056, "size": 258185, "sha256": "d5239886f2661650b0dc3c594768742a4c9af3ddcd345172a26fcee70dc6cc60", "kind": "sprites", "file": "sprites/PILL_W1.spr", "note": {"label": "White Pillow", "preview": "sprites/PILL_W1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "PILL_W1_AWAY", "language": 1033, "codepage": 0, "rva": 279248, "size": 3950, "sha256": "0cd510060c94ef8d7516c1a86400b682aaa6918b8942b2d729e5625764916f84", "kind": "sprites", "file": "sprites/PILL_W1_AWAY.spr", "note": {"preview": "sprites/PILL_W1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_PILL_W1", "language": 1033, "codepage": 0, "rva": 283200, "size": 42, "sha256": "dd4fc128a525696c63a256a864883e46aae3d4b08996b95b59b99d251d897883", "kind": "text", "file": "text/BEVENT_PILL_W1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 283248, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 283328, "size": 94, "sha256": "ca09866b4c9daf4481060273549bfc21121536544becef2b622fda1a586c14b0", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 20976, "size": 76, "sha256": "0d6a6dfdbde6a2d78af907d3161796a2520cf04df910cb5fdf635986438515ee", "kind": "load info", "file": "load info.json"}
+  ]
+}

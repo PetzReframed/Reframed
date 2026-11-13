@@ -2,9 +2,12 @@
 
 An isolated browser profile imports read-only copies of the saved test male cat
 and the two saved female cats through the page's import control, reloads,
-and, when the page did not start there, travels to the Family Room. Unless the
-Case's door timer has already brought the Calico female cat out, the check takes
-her out of the Case with the pointer (an empty door slot's popup). She has not
+and, when the page did not start there, travels to the Family Room. A pet the
+game brings to the Case's Door by itself holds a Case slot while it waits behind
+the closed Door, then comes out or goes back into the Case: the check waits for
+the Calico female cat to be in the room, or for her certificate, and takes her
+out of the Case with the pointer (Pick A Pet from an empty slot) if she is in the
+Case or went back (the photo check's admit). She has not
 earned the certificate (PetzInfo +5bc80 is 0), and her brain +134 is at most 10
 and +160 at least 50, so her first PetSprite::RunUpdate (4d2d90) outside the
 Adoption Center takes the certificate branch 4d2e0a..4d2f12: it
@@ -26,7 +29,8 @@ from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.check_browser_native_options import start
 from tests.check_browser_native_goto import AREA, travel
-from tests.native_application_context import native, application_worker, wait_native
+from tests.native_application_context import native, application_worker
+from tests.check_browser_native_photo import admit
 from tests.fixture_pets import fixture_pet_path
 
 ROOT = Path(__file__).parents[1]
@@ -44,24 +48,6 @@ ROSTER = r"""async R=>{const {world,heap}=R.owners,{getNativePetUpdateBrainValue
 
 JESTER = 3001  # the Calico female cat's saved registry id
 TEXT = "R=>{const {world}=R.owners,b=world.global65898c;return{buffer:String.fromCharCode(...b.subarray(0,b.indexOf(0))),index:world.global659098,bitmap:world.global6590c4!==null};}"
-EMPTY_SLOT = """R=>{const {world,heap,windows}=R.owners,actor=world.global66ab54,s=actor.execution,shell=world.getShlGlobals(),index=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(index===undefined)throw Error('No empty native Case slot');const b=heap.bytes(actor,0x3c74+index*16,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();return{index,x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight};}"""
-OUT_OF_CASE = "(R,C,G,id)=>R.owners.manager.actors.slice(0,R.owners.manager.actorCount).some(a=>a&&(a.execution.field3694&65535)===id&&!(a.execution.field39a8&0x200))"
-
-
-def admit(page, poll, pet_id):
-    """Takes the pet out of the Case with the pointer: an empty door slot's popup lists the pets by registry id.
-    The Case's door timer may already have brought her out (her row is then disabled): the popup is closed."""
-    if native(page, OUT_OF_CASE, pet_id): return 'already out'
-    slot = native(page, EMPTY_SLOT)
-    page.mouse.move(slot['x'], slot['y']); page.mouse.down()
-    pressed = page.evaluate("()=>entryModule.applicationSession.snapshot().application.tick")
-    poll("tick=>entryModule.applicationSession.snapshot().application.tick>=tick+2", pressed)
-    page.mouse.up(); poll("()=>document.querySelector('[data-native-popup=true]')!==null")
-    row = page.locator(f'[data-native-popup="true"] [data-command-id="{pet_id}"]')
-    if not row.is_enabled():
-        page.keyboard.press('Escape'); wait_native(page, OUT_OF_CASE, pet_id); return 'door timer'
-    row.click(); wait_native(page, OUT_OF_CASE, pet_id)
-    return 'Case slot %d' % slot['index']
 
 
 def run(browser, origin, runtime):
@@ -83,7 +69,7 @@ def run(browser, origin, runtime):
         # The saved pets wait at the Family Room's Petz door, where RunUpdate reaches them.
         if page.locator(DIALOG).count() == 0:
             if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
-            out['admitted'] = admit(page, poll, JESTER)
+            out['admitted'] = admit(page, poll, tick, [JESTER], done=lambda: page.locator(DIALOG).count() > 0)[0]
         poll("()=>document.querySelector('[data-native-dialog-id=\"235\"]')!==null", timeout=480)
         page.screenshot(path=str(OUT / f'certificate-{runtime}.png'))
         # Control 0x52c is hidden (0x40000007): 40a480 paints its text itself.

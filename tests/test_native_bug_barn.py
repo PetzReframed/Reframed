@@ -8,7 +8,7 @@ class BugBarnSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
   cls.bug=pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Resource/Toyz/Bug Barn.toy'))
-  cls.roach=pefile.PE(str(ROOT/'assets/source/Resource/Toyz/Roach Motel.toy'))
+  cls.roach=pefile.PE(str(ROOT/'build/assets/source/Resource/Toyz/Roach Motel.toy'))
   cls.exe=pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Petz 5.exe'))
   cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,p,r,n):return {i.address-0x10000000:(i.mnemonic+' '+i.op_str).strip() for i in self.md.disasm(p.get_data(r,n),0x10000000+r)}

@@ -1,0 +1,16 @@
+; voice rec words for this toy
+; This file has the following format:
+; anything from a semicolon to the end of a line is considered comments.
+; otherwise, whitespace (including end of line) is ignored, so you can put as many
+; tokens as you like on a line.
+; a word is specified as follows:
+;	[conceptTag] [voice rec string list]
+;
+;	Where:
+;		[conceptTag] exactly matches a string defined in CustomDictionary::WordConceptIndex2String().
+;		[voice rec string list] is a list of strings in double quotes separated by whitespace and/or commas, and terminated by an empty string ("").
+;
+;	A concept may be specified more than once, in which case each entry is treated as a separate DictionaryWordToken associated with the same concept.
+
+eWordConceptIndex_milkBottle
+"milk" "get the milk" "get your milk" "wheres your milk" "wheres the milk" "bring the milk" "bring your milk" ""

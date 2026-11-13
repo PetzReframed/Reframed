@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Zebra Mane.clo",
+  "origin": "installation",
+  "size": 77953,
+  "sha256": "aa723a5cdd0b4cbfb0f57333961dcbb6126a6e4613d18d91722021b7818f4497",
+  "manifest": {
+    "source": "Resource/Clothes/Zebra Mane.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 11656
+    },
+    "sha256": {
+      "pe/headers.bin": "fcbf46433c029e27eee224c19c63ec9b1a3db97a42db32b54bb8394574b69d1d",
+      "pe/.text.bin": "1f7b897d5c12a439590e8684227ee978a50e3260e35be81dd69806dfbab7ddcb",
+      "pe/.rdata.bin": "3d7474c14fc1e690803591ff81cd1be8cfb06bc215b4c28e8679139f908f7f1a",
+      "pe/.data.bin": "b453f8db9b6dba5b81269dc5dd35bee9abfa57a2a585d5c50ebeea9f8f4d7984",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "eb9544a8c0425106ff5387b5b76f5ffce6756126a7a65ec50e36e9d0a4377175"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Daredevil Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "ZEBRA2", "language": 1033, "codepage": 0, "rva": 29848, "size": 2100, "sha256": "3c49278815750522e833a4e25915b5ac9e8fd64fa8ef6995b27d2420b39bef68", "kind": "bitmaps", "file": "bitmaps/ZEBRA2.bmp"},
+    {"type": "CLZ", "name": "CLOT_MANEZEBRA", "language": 1033, "codepage": 0, "rva": 21360, "size": 1959, "sha256": "565f00938d3134943d1a95ccc78e3633c39a19495471004b95aa979dac83272d", "kind": "lnz", "file": "lnz/CLOT_MANEZEBRA.clz"},
+    {"type": "SPR", "name": "CLOT_MANEZEBRA_AWAY", "language": 1033, "codepage": 0, "rva": 23320, "size": 6462, "sha256": "7bed3d883b224f1e56ea5818260a3f0341b2965272dddfefbbb507a34c681cf5", "kind": "sprites", "file": "sprites/CLOT_MANEZEBRA_AWAY.spr", "note": {"preview": "sprites/CLOT_MANEZEBRA_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_MANEZEBRA", "language": 1033, "codepage": 0, "rva": 21312, "size": 42, "sha256": "c6f1f78ac00dc2c1cc55a42f6f79b81d35922f74c0b14816fcde7e2b75bb0496", "kind": "text", "file": "text/BEVENT_CLOT_MANEZEBRA.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_MANEZEBRA", "language": 1033, "codepage": 0, "rva": 29784, "size": 63, "sha256": "9c237b8243fb70e91ae82b9d5b92cb1df19f20f4676806c5ef5a5c1866658cfc", "kind": "text", "file": "text/SOUNDS_CLOT_MANEZEBRA.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 31952, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 32032, "size": 100, "sha256": "c5fbc53503827c407ab692b3e930089f08382e1ffd216d8333d12a0c400ec544", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21232, "size": 76, "sha256": "0f565e968be827d756d307694dc9aa23d142d72dc80b0b4a0327490dd8d00f1f", "kind": "load info", "file": "load info.json"}
+  ]
+}

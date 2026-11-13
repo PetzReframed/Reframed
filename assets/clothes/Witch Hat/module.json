@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Witch Hat.clo",
+  "origin": "installation",
+  "size": 82008,
+  "sha256": "b08fe45bf3632f262ee68efcd42aa2bd9ec519ee7e57e47ec363ae1b7e9a16b5",
+  "manifest": {
+    "source": "Resource/Clothes/Witch Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 12392
+    },
+    "sha256": {
+      "pe/headers.bin": "7e64879049192d6cd82e398415b577374670bd34554a468669a5b51f3808ffa3",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "19e1e232b39383f99b277f9f3f93da5618f963b1d35ecd8f0e6839ed3c1ecf50",
+      "pe/.data.bin": "51807eb645fe8c3754bf874b36f37fefe86789f2c362826c1de166fbe7115100",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "36f90770ecb2d96ce87d00a16ace0d7a1c1b9366bddfc9bfd064a9d971091c9b"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATWITCH", "language": 1033, "codepage": 0, "rva": 21264, "size": 6569, "sha256": "a365e1e6010042218e226d2af6b16a2ae5b10a571eea63a9fc7a861d7437ce3f", "kind": "lnz", "file": "lnz/CLOT_HATWITCH.clz"},
+    {"type": "SPR", "name": "CLOT_HATWITCH_AWAY", "language": 1033, "codepage": 0, "rva": 27840, "size": 4780, "sha256": "73f86266a482b8e998c96cf009ccc0ffb5d3cf0aaffb930d0d5397e2088a87b0", "kind": "sprites", "file": "sprites/CLOT_HATWITCH_AWAY.spr", "note": {"preview": "sprites/CLOT_HATWITCH_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATWITCH", "language": 1033, "codepage": 0, "rva": 21216, "size": 42, "sha256": "83190731fab4083728da27adb27976c07b1844d8e4fad799748b268c1cb8423c", "kind": "text", "file": "text/BEVENT_CLOT_HATWITCH.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATWITCH", "language": 1033, "codepage": 0, "rva": 32624, "size": 67, "sha256": "df384000b37ad07d7f788403026fe8f5589a7598bf7b6bc6ca2da595162059a3", "kind": "text", "file": "text/SOUNDS_CLOT_HATWITCH.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 32696, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 32776, "size": 94, "sha256": "b7f14914af748a66cc2ca716c8274c8e1584527e375abcc1e0dd0a0b7ef659c1", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "84ce7bd5e706bcc61879808bbf7d6dc69ef3492023e713d9d6176ed6dd065e88", "kind": "load info", "file": "load info.json"}
+  ]
+}

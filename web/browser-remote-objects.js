@@ -135,9 +135,16 @@ export function createBrowserRemoteWorkerObjects({call,post=null,canvasFactory=n
 // is inserted by the worker's WM_CHAR procedure (browser-intro-dialog-platform.js):
 // the page cancels the browser's insertion itself and still waits, so a worker
 // answering after the bound inserts it late but once, never twice.
+// Until the worker has inserted such text, the edit owes the player letters that are not in it yet,
+// and anything the browser did to the edit meanwhile (Backspace, paste, a caret key, a press) would
+// land before them. So while text is owed, later events aimed at that edit wait for the worker up to
+// eventHoldMilliseconds instead: the worker runs events in the order posted, so when it has answered
+// the held event the text is in and the browser's action follows it, as on the main thread, where a
+// busy game holds every key back. A worker that does not answer within the hold is not waited for like
+// that again until it answers an event (a dead worker cannot freeze the page key after key).
 const ASYNC_EVENTS=new Set(['pointermove','pointerrawupdate','mousemove','wheel']);
-export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent,eventTimeoutMilliseconds=250,onEventTimeout=()=>{}}){
- const objects=new Map(),ids=new WeakMap(),stubs=new Map(),sent=new Map(),stubsReceived=new Map();let nextId=1,sequence=0,asyncError=null;
+export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent,eventTimeoutMilliseconds=250,eventHoldMilliseconds=5000,onEventTimeout=()=>{}}){
+ const objects=new Map(),ids=new WeakMap(),stubs=new Map(),sent=new Map(),stubsReceived=new Map();let nextId=1,sequence=0,asyncError=null,owed=null,answering=true;
  // A stub is held weakly when the page can observe its collection; the
  // worker then drops its function unless it sent it again meanwhile (the new
  // copy builds a fresh stub here).
@@ -180,10 +187,11 @@ export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent
    if(isServing())return decode(nested(message));
    const event=args[0];
    if(typeof Event==='function'&&event instanceof Event&&event.type==='wheel')event.preventDefault();
-   if(typeof Event==='function'&&event instanceof Event&&event.type==='beforeinput'&&event.inputType==='insertText'&&typeof event.data==='string'&&event.target?.dataset?.nativeSubclassed==='true')event.preventDefault();
+   const typed=typeof Event==='function'&&event instanceof Event&&event.type==='beforeinput'&&event.inputType==='insertText'&&typeof event.data==='string'&&event.target?.dataset?.nativeSubclassed==='true';if(typed)event.preventDefault();
    if(typeof Event==='function'&&event instanceof Event&&event.cancelable&&!ASYNC_EVENTS.has(event.type)){
-    message.e=++sequence;post(message);
-    if(!awaitEvent(message.e,eventTimeoutMilliseconds))onEventTimeout(event);
+    message.e=++sequence;post(message);const held=owed!==null&&event.target===owed;
+    if(awaitEvent(message.e,held?eventHoldMilliseconds:eventTimeoutMilliseconds)){owed=null;answering=true;}
+    else{if(held){owed=null;answering=false;}else if(typed&&answering)owed=event.target;onEventTimeout(event);}
     return undefined;
    }
    post(message);return undefined;

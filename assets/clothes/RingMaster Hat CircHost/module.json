@@ -1,0 +1,77 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/RingMaster Hat CircHost.clo",
+  "origin": "installation",
+  "size": 143706,
+  "sha256": "8cab127ccbd0502df4d21b94bbd0e171624ed5e0ff0de09245ac57145ec00159",
+  "manifest": {
+    "source": "Resource/Clothes/RingMaster Hat CircHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 77824,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 98304,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 102400,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 75912
+    },
+    "sha256": {
+      "pe/headers.bin": "b0ba07c4eb081a46987b017d698b2c41076422e46fd0d639ead0db2c40cf28b9",
+      "pe/.text.bin": "75836a8c61714ff1bc778a371dbd38a96acf95342a00ad915b71f3c4676e468c",
+      "pe/.rdata.bin": "1ef3f68881af952996f68b6706054e245853dbcb8184cde9705b62aa5d885188",
+      "pe/.data.bin": "8e6cedc6afa4fc1a83dc6b5bf653d7cc04d0297b637156d38abbae110f076df0",
+      "pe/.reloc.bin": "5a559eb23c1c56114c7c9320cf5dc035ee17c346d989bc169b8d564053311cfc",
+      "pe/debug.bin": "44cced49649b8a3d65642cce460dd3fdeb07870f31e00206e75ed4ced922a94e"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Admiral Hat SouthHost/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Cowboy Hat WestHost/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "FLEKS3", "language": 1033, "codepage": 0, "rva": 21488, "size": 2100, "sha256": "2491290300817ed696e135f3804f5a6c6b7feed2c608a4488e5536b8b88bcfed", "kind": "bitmaps", "file": "bitmaps/FLEKS3.bmp"},
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 23592, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATRINGMCIRCHOST", "language": 1033, "codepage": 0, "rva": 32864, "size": 5789, "sha256": "d831fa3f0e085b87b2fb93a63332d5f30892ee2f80c65a69fb14d59d537a754e", "kind": "lnz", "file": "lnz/CLOT_HATRINGMCIRCHOST.clz"},
+    {"type": "SPR", "name": "CLOT_HATRINGMCIRCHOST", "language": 1033, "codepage": 0, "rva": 38656, "size": 46971, "sha256": "db5903743c739f6dc773a491691fbfc0bba7dc916962bbb37eeda202cce208fd", "kind": "sprites", "file": "sprites/CLOT_HATRINGMCIRCHOST.spr", "note": {"label": "RingMaster Hat CircHost", "preview": "sprites/CLOT_HATRINGMCIRCHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_HATRINGMCIRCHOST_AWAY", "language": 1033, "codepage": 0, "rva": 85632, "size": 10412, "sha256": "d7628b08c18f57f7d43a50b5cfd9122aadb1dbebc346f45524385cbabb46ac0a", "kind": "sprites", "file": "sprites/CLOT_HATRINGMCIRCHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_HATRINGMCIRCHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATRINGMCIRCHOST", "language": 1033, "codepage": 0, "rva": 96048, "size": 42, "sha256": "3b71c712d0d700e656004d09af49b210c0156df883746c8a8fac5a4550a3b26e", "kind": "text", "file": "text/BEVENT_CLOT_HATRINGMCIRCHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATRINGMCIRCHOST", "language": 1033, "codepage": 0, "rva": 96096, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_HATRINGMCIRCHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 96144, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 96224, "size": 166, "sha256": "53ed979fbad4377879aa81f23c859eac0f039ff0442729380cc67f67f5164e3e", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21408, "size": 76, "sha256": "d36493c14311f488763cae02aed63578f3d41986287ca4ae3ea148a7b3419cae", "kind": "load info", "file": "load info.json"}
+  ]
+}

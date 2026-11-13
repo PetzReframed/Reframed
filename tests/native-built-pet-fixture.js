@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';import {fileURLToPath} from 'node:url';import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';import {fileURLToPath} from 'node:url';import {createHash} from 'node:crypto';import {readFileSync} from 'node:fs';
 import {createAdoptionAudioFixture,createAdoptionTestAudioContext} from './native-adoption-audio-fixture.js';
 import {runNativeSavedPetWorldFixture} from './native-saved-pet-world-fixture.js';
 import {createNativeAdoptionPetInsertion} from '../web/native-adoption-pet-insertion.js';
@@ -11,6 +11,11 @@ import {createNativePetSaveCoordinator} from '../web/native-pet-save-coordinator
 import {nativePetzInfoTraits} from '../web/native-petz-info-storage.js';
 import {nativeLoadInfoRows} from '../web/native-breed-load-info.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../web/browser-system-time.js';
+import {createNativeScreenSurface} from '../web/native-screen-surface.js';
+import {createNativeWorldRendererSurfaces} from '../web/native-world-renderer-surfaces.js';
+import {createNativeLineScanlines} from '../web/native-line-scanlines.js';
+import {createNativeBallzDrawing} from '../web/native-ballz-drawing.js';
+import {installNativeWorldFrameScratch} from './native-world-frame-fixture.js';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
 export const nativeSavedPetWorldPython=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;
@@ -44,13 +49,24 @@ async function adopt({name,species='cat',breed,sex,age=null,traits={}}){
   world.initializePetStartupPetzInfo=(pet,mode)=>createNativePetNewInfo(pet,chosen).initialize(mode);
   for(const n of['AdoptionPetInsertion','AdoptionAdoptNow','PetSaveCoordinator','PetPicture','SurfaceDibExport','PetRegistryIdentity'])world['getNative'+n+'StackBytes']=(...a)=>new Uint8Array(a.at(-1)).fill(0xa5);
   world.getNativeBallzBitmapStackBytes=(_actor,n)=>new Uint8Array(n).fill(0xa5);world.getNativeRuntimeMemory=()=>heap;
+  // Production's other automatic-stack providers (each takes its size last), as the startup Mice install them.
+  const application=readFileSync(new URL('../web/browser-native-application.js',import.meta.url),'utf8');
+  for(const n of new Set([...[...application.matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1))),...[...application.matchAll(/getNative(\w+)StackBytes[=:]/g)].map(m=>m[1])]))world[`getNative${n}StackBytes`]??=(...a)=>new Uint8Array(a.at(-1)).fill(0xa5);
+  // The drawing globals the saved-pet world sets after its admission; Adopt Now draws the pet's picture.
+  world.global663328=createNativeScreenSurface(world).constructGlobals(heap.registerStaticStorage(new Uint8Array(96)));world.global663530=heap.registerStaticStorage(new Uint8Array(8385));world.global66561c=0;world.global668e20=128;world.global6443bc=0x3f800000;
+  createNativeWorldRendererSurfaces(world).initialize(world.global668e30,1,1);installNativeWorldFrameScratch(world);createNativeLineScanlines(world).constructGlobals(heap.registerStaticStorage(new Uint8Array(12)),heap.registerStaticStorage(new Uint8Array(96)));Object.assign(world,createNativeBallzDrawing(world).hostServices);
+  // The naming dialog is answered at its yield below; its fonts (40e6f0) are presentation only.
+  world.nativeAdoptionDialogGdi??={createFonts:()=>({}),destroyFonts:()=>{}};
   for(const n of['global6597e4','global6597f0','global6597f4'])world[n]??=null;
   const owner=heap.registerStaticStorage(new Uint8Array(256));world.global658e10=heap.bytes(owner,0,64);world.global659104=heap.bytes(owner,64,64);world.global659424=heap.bytes(owner,128,128);
   const adoption=world.global66aacc,catalog=nativeLoadInfoRows(world.global66a598);
   const index=catalog.findIndex(row=>String.fromCharCode(...row.field202.subarray(0,row.field202.indexOf(0)))===definitionPath);assert.ok(index>=0,definitionPath);
-  shell.field274=0;shell.flag2b=1;adoption.execution.field3d04=0;
+  // Outside screen saver mode (Shell +2b), where a pet's ID would start at 4000 (InitAlpo) and the Case's pet
+  // commands take 3000..3999 only. The new pet then waits to walk in through the Door (+3e0c, pet bootstrap);
+  // that entrance is not run here, so the byte Adopt Now tests is cleared as the entrance state clears it.
+  shell.field274=0;shell.flag2b=0;adoption.execution.field3d04=0;
   assert.equal(createNativeAdoptionPetInsertion(world).insert(adoption,3000+index,1,1),true);
-  const pet=adoption.execution.field3ce4.fieldc;
+  const pet=adoption.execution.field3ce4.fieldc;pet.execution.flag3e0c=0;
   let bytes=null;
   const task=createNativeAdoptionAdoptNow(world).adopt(adoption);
   world.setNativeAdoptionArea4ceb10=()=>{};world.countNativeAdoptedPets47a460=()=>{};

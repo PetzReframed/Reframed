@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Daredevil Sweater.clo",
+  "origin": "installation",
+  "size": 124828,
+  "sha256": "fc7c94aef3bb1d36afe46d8511186a453ae6a6c3e8f4ab5b8cb629977d51bc21",
+  "manifest": {
+    "source": "Resource/Clothes/Daredevil Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 65536,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 81920,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 86016,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 62352
+    },
+    "sha256": {
+      "pe/headers.bin": "2924c400e6b73f56d1393bfe3f051002f173f5ee6082e5e28456eba5b601ac59",
+      "pe/.text.bin": "5962ff32aec521139e3fada574694ea7be4c6e233a115175d176f891400031cd",
+      "pe/.rdata.bin": "ca0605bb4855ba7334ac58095f800c30b654abefbe1397905874196c7e977ebc",
+      "pe/.data.bin": "27666c9748a09b3536495731798b6ead599de86d8df682f10e2607c545683a16",
+      "pe/.reloc.bin": "53a77443a8d60c6fbed7fdd184b86d915668529b980f302a0a93e9c7b1579039",
+      "pe/debug.bin": "fc3c1766077c440e224f04895a3838f506228bfad94d3390a88739e0976b2d8e"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Vest/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "STARS2", "language": 1033, "codepage": 0, "rva": 71400, "size": 2068, "sha256": "0e68f5ecbd83aaf6ea3d4ca5abd9816b3f4406cf48b07a88bfdcef196d26681d", "kind": "bitmaps", "file": "bitmaps/STARS2.bmp"},
+    {"type": "BMP", "name": "STARS3", "language": 1033, "codepage": 0, "rva": 73472, "size": 5044, "sha256": "54449e788cd73acd2ac9699de7313975829dfc5759ebf2f87cdc508804bdb9a5", "kind": "bitmaps", "file": "bitmaps/STARS3.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERDARE", "language": 1033, "codepage": 0, "rva": 17392, "size": 1854, "sha256": "16cbcb38d9081b774c45b53ae194188d0c7930de139cc9829710f43b34b71326", "kind": "lnz", "file": "lnz/CLOT_SWEATERDARE.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERDARE", "language": 1033, "codepage": 0, "rva": 19248, "size": 46997, "sha256": "5abbc712bfb51ef49c4cf115565d9580edb240f073900abf3ba670afd52900c2", "kind": "sprites", "file": "sprites/CLOT_SWEATERDARE.spr", "note": {"label": "Daredevil Sweater", "preview": "sprites/CLOT_SWEATERDARE.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERDARE_AWAY", "language": 1033, "codepage": 0, "rva": 66248, "size": 5075, "sha256": "1dff20b93e6d35ff6abe6e0750d0ed725bff79f9b9a17f501ad9b1eeb5eb7e92", "kind": "sprites", "file": "sprites/CLOT_SWEATERDARE_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERDARE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERDARE", "language": 1033, "codepage": 0, "rva": 17344, "size": 42, "sha256": "494ac6ab65d2f61e8c2a578332b73ca1e12257f53e3bc1a5b01e7ff30dc93552", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERDARE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERDARE", "language": 1033, "codepage": 0, "rva": 71328, "size": 70, "sha256": "2f9ce47f1c68b9248312d6309315de5e0f4c5149eedf6bde9ec11af3bc69ab32", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERDARE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 78520, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 78600, "size": 132, "sha256": "0e82b3e4c6cfffc98dfc340c9c5d31790559026056eccebd6466e9a63ab6f55a", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17264, "size": 76, "sha256": "9ccada397f5cdcc45e6b632ef56642c70055d68d746d2b566c9e95a53a7a2648", "kind": "load info", "file": "load info.json"}
+  ]
+}

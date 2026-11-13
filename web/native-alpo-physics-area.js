@@ -1,5 +1,5 @@
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
-import {isNativeSceneAreaTable,nativeSceneExtendsWorldTop} from './native-scene-area-tables.js';
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -8,9 +8,11 @@ import {createNativeAreaSurfaceMap} from './native-area-surface-map.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {createNativeEditorOutline,nativeEditorOutlineKind} from './native-editor-outline.js';
+import {createNativeAreaWorldBoundary} from './native-area-world-boundary.js';
 export {NATIVE_LEDGE_REFERENCE_TABLE} from './native-reference-link.js';
 // Area GetLedgeList4ae420..4ae589, vector children4b1d10/4b1d80,
-// Area boundaries4aeab0, DownloadArea floor4afda0 and bounce4afe40.
+// DownloadArea floor4afda0 and bounce4afe40. The world boundary (+f0) is
+// answered by native-area-world-boundary.js for every Area.
 // The Area tables whose virtuals invoke answers itself (the rest go to invokeNativeAlpoPhysicsAreaVirtual).
 export const isNativeAlpoPhysicsAreaTable=table=>isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)||isNativeAdoptionAreaTable(table)||isNativeEditorAreaTable(table);
 export function createNativeAlpoPhysicsArea(world,actorVirtual){
@@ -67,9 +69,7 @@ export function createNativeAlpoPhysicsArea(world,actorVirtual){
   if(slot===0xc0)return surface.lowestHorizon(area.fieldc28,...args);
   if(slot===0xc4)return surface.averageHorizon(area.fieldc28); //4afe60, imported by all three area modules
   if(slot===0xd8){if(isNativeEditorAreaTable(table)){const value=(editorProperty(area,-9911,args[0])+1)|0;return (value*0.009900990099009901)*(args[1]*0.01);}return surface.bounceAt(area.fieldc28,...args);}
-  if(slot===0xf0){const r=call('getShlGlobals').field2ac,out=args[0];out.field0=((r.field0??r.left)-200)|0;out.field8=((r.field8??r.right)+200)|0;out.field4=((r.field4??r.top)-200)|0;out.fieldc=((r.fieldc??r.bottom)+200)|0;
-   // Adoption100031e0 calls Area4aeab0, then extends only the top by1000.
-   if(isNativeAdoptionAreaTable(table)||isNativeEditorAreaTable(table)||nativeSceneExtendsWorldTop(table))out.field4=(out.field4-1000)|0;return out;} //Arabia 10001850 likewise
+  if(slot===0xf0)return createNativeAreaWorldBoundary(world).invoke(area,table,args[0]); //GetWorldBoundary: the Area's own body, or Area 4aeab0
   return call('invokeNativeAlpoPhysicsAreaVirtual',area,table,slot,...args);
  }
  return{invoke,ledges,destroy,assign,editorProperty};

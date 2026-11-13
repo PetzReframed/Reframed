@@ -1,0 +1,7 @@
+{
+ "BOTTLE01": {"file": "sounds/BOTTLE01.wav", "label": "bottle01", "format": "PCM 16-bit, 22050 Hz, mono, 0.156 s", "lists": {"Toyz/Brown Message Bottle.toy SOUNDS_BTTL_B1": [2], "Toyz/Clear Message Bottle.toy SOUNDS_BTTL_C1": [2], "Toyz/Green Message Bottle.toy SOUNDS_BTTL_G1": [2]}},
+ "BOTTLE02": {"file": "sounds/BOTTLE02.wav", "label": "bottle02", "format": "PCM 16-bit, 22050 Hz, mono, 0.116 s", "lists": {"Toyz/Brown Message Bottle.toy SOUNDS_BTTL_B1": [3], "Toyz/Clear Message Bottle.toy SOUNDS_BTTL_C1": [3], "Toyz/Green Message Bottle.toy SOUNDS_BTTL_G1": [3]}},
+ "BOTTLE03": {"file": "sounds/BOTTLE03.wav", "label": "bottle03", "format": "PCM 16-bit, 22050 Hz, mono, 0.224 s", "lists": {"Toyz/Brown Message Bottle.toy SOUNDS_BTTL_B1": [4], "Toyz/Clear Message Bottle.toy SOUNDS_BTTL_C1": [4], "Toyz/Green Message Bottle.toy SOUNDS_BTTL_G1": [4]}},
+ "BOTTLE_CORK01": {"file": "sounds/BOTTLE_CORK01.wav", "label": "bottle_cork01", "format": "PCM 16-bit, 22050 Hz, mono, 0.151 s", "lists": {"Toyz/Brown Message Bottle.toy SOUNDS_BTTL_B1": [0], "Toyz/Clear Message Bottle.toy SOUNDS_BTTL_C1": [0], "Toyz/Green Message Bottle.toy SOUNDS_BTTL_G1": [0]}},
+ "BOTTLE_CORK02": {"file": "sounds/BOTTLE_CORK02.wav", "label": "bottle_cork02", "format": "PCM 16-bit, 22050 Hz, mono, 0.151 s", "lists": {"Toyz/Brown Message Bottle.toy SOUNDS_BTTL_B1": [1], "Toyz/Clear Message Bottle.toy SOUNDS_BTTL_C1": [1], "Toyz/Green Message Bottle.toy SOUNDS_BTTL_G1": [1]}}
+}

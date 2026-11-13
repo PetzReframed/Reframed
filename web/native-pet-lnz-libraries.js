@@ -1,4 +1,5 @@
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {createNativeDownloadRegistry} from './native-download-registry.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
@@ -240,7 +241,7 @@ export function createNativePetLnzLibraries(actor, world) {
       if (world?.getPetLnzFallbackLibrary !== undefined) fallback = pointer(call("getPetLnzFallbackLibrary", actor));
       else {
         const table = world?.global66a820?.field0;
-        if ((isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)||isNativeAdoptionAreaTable(table))) fallback=pointer(world.global66a820.fieldaec); //Family/Adoption+a8 -> import7066 ->4afe80.
+        if ((isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)||isNativeAdoptionAreaTable(table)||isNativeEditorAreaTable(table))) fallback=pointer(world.global66a820.fieldaec); //Family/Adoption+a8 -> import7066 ->4afe80; Editor.env +a8 thunk 1001a840 likewise.
         else {if (table !== NATIVE_AREA_TABLES.root && table !== NATIVE_AREA_TABLES.crib) fail("getPetLnzFallbackLibrary");
         fallback = null;} // Area/Crib+a8 ->494610: XOR EAX,EAX;RET.
       }

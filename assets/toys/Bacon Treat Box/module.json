@@ -1,0 +1,78 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Bacon Treat Box.toy",
+  "origin": "installation",
+  "size": 217530,
+  "sha256": "efc3cd00c8238a5fa856302b4fa9765ac9668711737944a9d083a57aa89a0774",
+  "manifest": {
+    "source": "Resource/Toyz/Bacon Treat Box.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 143360,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 167936,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 172032,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 139688
+    },
+    "sha256": {
+      "pe/headers.bin": "138afbf76c71a542d38c856150f4a566ff21a48582484ea4bff3c44484459509",
+      "pe/.text.bin": "fed332fbc5bd546204fe923854cabd7583cf45bd143091c4e686adb5c99a3b16",
+      "pe/.rdata.bin": "10cdd6a8861651558093beb97bdda6c9be21d1d09a6f2e400fea1b2862023c3d",
+      "pe/.data.bin": "c847e87bbcccd6ae9e8f87c241bb2516fd0c31099ab8458cdf9950b7ac26e003",
+      "pe/.reloc.bin": "cb169f3bd74c6c17efc9c31783f28f5505ae4c1a01ca3512a992efd82a31f3b3",
+      "pe/debug.bin": "545770b5495db9221cc3e580512dcf53385b4975d24d64bdb9ae10808cd123a3"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "TBOX_B2", "language": 1033, "codepage": 0, "rva": 25928, "size": 95663, "sha256": "3e02d008ccb68331b59eddcd9dd5c30a085d7a45d58ae83ea21fe5018ddcabe7", "kind": "sprites", "file": "sprites/TBOX_B2.spr", "note": {"label": "Bacon Treat Box", "preview": "sprites/TBOX_B2.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "TBOX_B2_AWAY", "language": 1033, "codepage": 0, "rva": 121592, "size": 12757, "sha256": "1a46f2673805c28409db4e6289f8266e414ed6e7d3a31991f8ec13565e5b3828", "kind": "sprites", "file": "sprites/TBOX_B2_AWAY.spr", "note": {"preview": "sprites/TBOX_B2_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "TREA_B2", "language": 1033, "codepage": 0, "rva": 134352, "size": 9963, "sha256": "832a8b9257dd2a6de1a2582881c2f627e52b844078ef7da2a109d0447e44be4b", "kind": "sprites", "file": "sprites/TREA_B2.spr", "note": {"label": "Bacon Treat", "preview": "sprites/TREA_B2.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_TBOX_B2", "language": 1033, "codepage": 0, "rva": 144320, "size": 42, "sha256": "ce6ff53e5373cb6995e0e76714302563e3a675296ba71a978fb8078967cf7023", "kind": "text", "file": "text/BEVENT_TBOX_B2.txt"},
+    {"type": "TXT", "name": "BEVENT_TREA_B2", "language": 1033, "codepage": 0, "rva": 144368, "size": 42, "sha256": "ce6ff53e5373cb6995e0e76714302563e3a675296ba71a978fb8078967cf7023", "kind": "text", "file": "text/BEVENT_TREA_B2.txt"},
+    {"type": "TXT", "name": "SOUNDS_TBOX_B2", "language": 1033, "codepage": 0, "rva": 144416, "size": 164, "sha256": "a04f4b7002621dbc1fff6de4952614177f65d76e4641d7eec1edfdf4636c42ae", "kind": "text", "file": "text/SOUNDS_TBOX_B2.txt"},
+    {"type": "WAV", "name": "BACONSOUND_01", "language": 1033, "codepage": 0, "rva": 144584, "size": 3244, "sha256": "8afa5a3f6d9e5e9006d77a0503f31225ce9277ecbb0ba08f070491e8cc73b9f5", "kind": "sounds", "file": "sounds/BACONSOUND_01.wav", "note": {"label": "baconsound_01", "shipped": {"riffSize": 3244, "dataSize": 3159}, "wavSha256": "d646ebe16479a05c8bdfda3e91845fba825064c24e64ea1d2427dd8c89d10b52"}},
+    {"type": "WAV", "name": "BACONSOUND_02", "language": 1033, "codepage": 0, "rva": 147832, "size": 3244, "sha256": "8afa5a3f6d9e5e9006d77a0503f31225ce9277ecbb0ba08f070491e8cc73b9f5", "kind": "sounds", "file": "sounds/BACONSOUND_02.wav", "note": {"label": "baconsound_02", "shipped": {"riffSize": 3244, "dataSize": 3159}, "wavSha256": "d646ebe16479a05c8bdfda3e91845fba825064c24e64ea1d2427dd8c89d10b52"}},
+    {"type": "WAV", "name": "BACONSOUND_03", "language": 1033, "codepage": 0, "rva": 151080, "size": 3244, "sha256": "8afa5a3f6d9e5e9006d77a0503f31225ce9277ecbb0ba08f070491e8cc73b9f5", "kind": "sounds", "file": "sounds/BACONSOUND_03.wav", "note": {"label": "baconsound_03", "shipped": {"riffSize": 3244, "dataSize": 3159}, "wavSha256": "d646ebe16479a05c8bdfda3e91845fba825064c24e64ea1d2427dd8c89d10b52"}},
+    {"type": "WAV", "name": "BACONSOUND_04", "language": 1033, "codepage": 0, "rva": 154328, "size": 3244, "sha256": "8afa5a3f6d9e5e9006d77a0503f31225ce9277ecbb0ba08f070491e8cc73b9f5", "kind": "sounds", "file": "sounds/BACONSOUND_04.wav", "note": {"label": "baconsound_04", "shipped": {"riffSize": 3244, "dataSize": 3159}, "wavSha256": "d646ebe16479a05c8bdfda3e91845fba825064c24e64ea1d2427dd8c89d10b52"}},
+    {"type": "WAV", "name": "BACONSOUND_05", "language": 1033, "codepage": 0, "rva": 157576, "size": 3244, "sha256": "8afa5a3f6d9e5e9006d77a0503f31225ce9277ecbb0ba08f070491e8cc73b9f5", "kind": "sounds", "file": "sounds/BACONSOUND_05.wav", "note": {"label": "baconsound_05", "shipped": {"riffSize": 3244, "dataSize": 3159}, "wavSha256": "d646ebe16479a05c8bdfda3e91845fba825064c24e64ea1d2427dd8c89d10b52"}},
+    {"type": "WAV", "name": "BACONSOUND_06", "language": 1033, "codepage": 0, "rva": 160824, "size": 3244, "sha256": "8afa5a3f6d9e5e9006d77a0503f31225ce9277ecbb0ba08f070491e8cc73b9f5", "kind": "sounds", "file": "sounds/BACONSOUND_06.wav", "note": {"label": "baconsound_06", "shipped": {"riffSize": 3244, "dataSize": 3159}, "wavSha256": "d646ebe16479a05c8bdfda3e91845fba825064c24e64ea1d2427dd8c89d10b52"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 164072, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 164152, "size": 106, "sha256": "bc59e3a8dce3bd140e3589b93390edb6bd8aeabe42d9937333bba11b9e28f085", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25776, "size": 148, "sha256": "32364f39c0aa80f9b676c613d7fc6e757abf80bf81c38a9f7bf9309152badb47", "kind": "load info", "file": "load info.json"}
+  ]
+}

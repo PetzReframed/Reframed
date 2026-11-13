@@ -10,17 +10,18 @@ import { createNativeFilmstripPlayback } from '../web/native-filmstrip-playback.
 import { createNativeTextureBitmap } from '../web/native-texture-bitmap.js';
 
 test('converted legacy toy art loads, plays every original frame and releases native owners', {
-  skip: !existsSync('assets/imports/legacy-petz/inventory.json'),
+  skip: !existsSync('build/assets/source/manifest.json') && 'the built asset directory (python -m tools.assets build) is missing',
 }, () => {
   const prepared = spawnSync('.venv/Scripts/python.exe', ['-c', String.raw`
 import base64,json
 from pathlib import Path
 from petz.assets import PeFile
 from petz.legacy_filmstrip import decode_legacy_filmstrip,legacy_filmstrip_sprite
+from tests.legacy_downloads import legacy_downloads
 out=[]
-for row in json.loads(Path('assets/imports/legacy-petz/inventory.json').read_text())['files']:
+for row in legacy_downloads():
  if not row['destination'].endswith('.toy'):continue
- pe=PeFile(Path('assets/source')/row['destination'])
+ pe=PeFile(Path('build/assets/source')/row['destination'])
  for resource in pe.resources:
   if resource.kind!='FLH':continue
   header,pixels=pe.get('FLH',resource.name),pe.get('FLM',resource.name)

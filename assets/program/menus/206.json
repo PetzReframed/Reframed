@@ -1,0 +1,35 @@
+{
+  "template": "MENU",
+  "items": [
+    {"text": "Goto", "items": [
+      {"id": 21500, "text": "Introduction"},
+      {"id": 21501, "text": "Import Bitmap"},
+      {"id": 21502, "text": "Define Horizon"},
+      {"id": 21503, "text": "Define Ledges"},
+      {"id": 21504, "text": "Describe Your Playscene"},
+      {"id": 21505, "text": "Footprint Type"},
+      {"id": 21506, "text": "Hole Type"},
+      {"id": 21507, "text": "Contact Sound"},
+      {"id": 21508, "text": "Bounciness"},
+      {"id": 21509, "text": "Roll"},
+      {"id": 21510, "text": "Grow"},
+      {"id": 21511, "text": "All Properties Below Horizon"},
+      {"id": 21512, "text": "Areas Below Horizon"},
+      {"id": 21513, "text": "Areas Above Horizon"},
+      {"id": 21514, "text": "Define Paths"},
+      {"id": 21515, "text": "Define Interactions"},
+      {"id": 21516, "text": "Background Sounds"},
+      {"id": 21517, "text": "Define Mousehole"},
+      {"id": 21518, "text": "Import Icon"},
+      {"id": 21519, "text": "Write About Your Playscene"},
+      {"id": 21520, "text": "Save Your Playscene"}
+    ]},
+    {"text": "Advanced", "items": [
+      {"id": 20052, "text": "Advanced Options On"},
+      {"id": 20053, "text": "Advanced Options Off"}
+    ]},
+    {"text": "Save", "items": [
+      {"id": 20054, "text": "Save Now"}
+    ]}
+  ]
+}

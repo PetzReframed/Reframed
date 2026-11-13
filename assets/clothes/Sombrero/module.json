@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Sombrero.clo",
+  "origin": "installation",
+  "size": 82079,
+  "sha256": "cd5e6073c36ec552d84474101a86383e829f1fef81c60c403713d82ac6ff2d8b",
+  "manifest": {
+    "source": "Resource/Clothes/Sombrero.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 13600
+    },
+    "sha256": {
+      "pe/headers.bin": "28fc9654f58b737c517844452b1f5549c06f74722e9cbc5d323d5543e76d1867",
+      "pe/.text.bin": "b0a687be8879de74b119e038f9c05589cdd95f7e4fe4b2a63301940f9624d463",
+      "pe/.rdata.bin": "5c3866f4ec14ebe63f173b62f6aed719c0d9ad7f5603ba6fcc63dbd286ed1ea7",
+      "pe/.data.bin": "52d28ae30e90a0dbaf7b6a9c0dfd9930ab27b9beb70dd9613322d3099fb586fa",
+      "pe/.reloc.bin": "8deb4a0292135560b3a1ed23e0281b5e3b5cf56a6aad074502d9f09c56ddb543",
+      "pe/debug.bin": "09e41200716c2cf088ef48c5b722b7aa483f9e2ae1d63b383c09ba7110645f4d"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Elephant Ears/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Bowler Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATSOMBRERO", "language": 1033, "codepage": 0, "rva": 21280, "size": 8350, "sha256": "e9f1d75c666140663b390bd21710864a958c264fef4658caa8c2b12b0d6c9ae4", "kind": "lnz", "file": "lnz/CLOT_HATSOMBRERO.clz"},
+    {"type": "SPR", "name": "CLOT_HATSOMBRERO_AWAY", "language": 1033, "codepage": 0, "rva": 29632, "size": 4199, "sha256": "8b1b1a320ab75d40fc1b4f248bd5cd9d7c7b0d2faf582f1d18e0752afc956e0f", "kind": "sprites", "file": "sprites/CLOT_HATSOMBRERO_AWAY.spr", "note": {"preview": "sprites/CLOT_HATSOMBRERO_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATSOMBRERO", "language": 1033, "codepage": 0, "rva": 21232, "size": 42, "sha256": "78b1d19aa788dff1df105314c054472f79019ae0fcadf043bebbbecde1581dbb", "kind": "text", "file": "text/BEVENT_CLOT_HATSOMBRERO.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATSOMBRERO", "language": 1033, "codepage": 0, "rva": 33832, "size": 65, "sha256": "b0e04732b67743d99169f086514f4dd766ea2918a077386eb32660db251b210a", "kind": "text", "file": "text/SOUNDS_CLOT_HATSOMBRERO.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 33904, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 33984, "size": 96, "sha256": "f9ccff1657f89be5f785435915b7591451ff8752b35b009f691a3f84e5933d99", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21152, "size": 76, "sha256": "4059ec8f011d90de16cc7f80af168366eeb1c33ee47697da33e5d507cd9d3e8e", "kind": "load info", "file": "load info.json"}
+  ]
+}

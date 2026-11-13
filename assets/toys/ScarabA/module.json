@@ -1,0 +1,71 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/ScarabA.toy",
+  "origin": "installation",
+  "size": 78866,
+  "sha256": "2daa285d20b1ef559ae8de3d74d552e43682a7a2b050324f55862246fe48973d",
+  "manifest": {
+    "source": "Resource/Toyz/ScarabA.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 19912
+    },
+    "sha256": {
+      "pe/headers.bin": "57d569b98804269aa8ac13255fdb198212f6daa00f0a9258f075f08d31a49de8",
+      "pe/.text.bin": "32f552297773325c4a62d8de811ea0fd59525d8e633283ea30cba3974f58048c",
+      "pe/.rdata.bin": "a29d55840135367699db72ee6ce8e301c43bcdc70366e675d20fd83185b6aa52",
+      "pe/.data.bin": "d416f5609fdc0c33e27d64bdc3d1b501702884668c8a7c3af3e8fc9ec8a711c6",
+      "pe/.reloc.bin": "57e2cacc324dec989b40e8cc8a483a37f40da83121c93dbad531fe9c97c03ce9",
+      "pe/debug.bin": "5aa5ca68984f59b1080ffbc4529bbaf2e4314c073584b6f8f8bf6c0ffc64c802"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "SHEL_S1", "language": 1033, "codepage": 0, "rva": 17184, "size": 12462, "sha256": "0bff6160085e9af56375ecae9ca085fc0b8688b98babcdd03bff3c5aad590370", "kind": "sprites", "file": "sprites/SHEL_S1.spr", "note": {"label": "ScarabA", "preview": "sprites/SHEL_S1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SHEL_S1_AWAY", "language": 1033, "codepage": 0, "rva": 29648, "size": 1568, "sha256": "37a4c160a20b39d5133d036f56de5bd732553693dc161999e27a04707d4d9483", "kind": "sprites", "file": "sprites/SHEL_S1_AWAY.spr", "note": {"preview": "sprites/SHEL_S1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_SHEL_S1", "language": 1033, "codepage": 0, "rva": 17136, "size": 42, "sha256": "b805cb5475217b9442ba5b8d65d19fdf29692965f1968f61939e561d85d947ae", "kind": "text", "file": "text/BEVENT_SHEL_S1.txt"},
+    {"type": "TXT", "name": "SOUNDS_SHEL_S1", "language": 1033, "codepage": 0, "rva": 31216, "size": 65, "sha256": "e567e49efa460f37e978e4fce726a6ada4c837fdd9998e974eec42acf75ee1f5", "kind": "text", "file": "text/SOUNDS_SHEL_S1.txt"},
+    {"type": "WAV", "name": "COIN_PK01", "language": 1033, "codepage": 0, "rva": 31288, "size": 4846, "sha256": "b694d71bddc181ba6bdae95cca7c0cded167060e2218302abee0e96c456bf890", "kind": "sounds", "file": "sounds/COIN_PK01.wav", "note": {"label": "coin_pk01"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 36136, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 36216, "size": 74, "sha256": "e25a31f29ce04bf582cd32b6e361f2435f5ac30e5e6bf197896c5774b84be75c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17056, "size": 76, "sha256": "a25d12b5cdce9c2dfd87a63649ab62ccf00fb8983adcc213d5b5ef6e8637c2a1", "kind": "load info", "file": "load info.json"}
+  ]
+}

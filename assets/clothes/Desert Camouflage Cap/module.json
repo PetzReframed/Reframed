@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Desert Camouflage Cap.clo",
+  "origin": "installation",
+  "size": 77940,
+  "sha256": "0482555c7fbe1f751773240019bf513c9511dee3a58c0083e239644573576303",
+  "manifest": {
+    "source": "Resource/Clothes/Desert Camouflage Cap.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 11904
+    },
+    "sha256": {
+      "pe/headers.bin": "0a86db84a53c134f566f64c2d0a86f2b18b6437fb06eff7d9f7455ad8a1a5537",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "5b2d1e63d21aacc9ce00db16d00241ecd2ccc2339c8a2c9839dade52c6fe4938",
+      "pe/.data.bin": "f7753ec3615ac7541fa74fc1d93eed80d6aad0ed2fd15754461ed0692e99decd",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "771fe6efea453a82e250263ea868759ca817f0378431fea44eeb0617cc0fca71"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "CAMOD", "language": 1033, "codepage": 0, "rva": 21360, "size": 2100, "sha256": "5b92c8efa137bdbd47eb28411ac4076e6374d57e62777f8d7eb18ecdb1bbb8a6", "kind": "bitmaps", "file": "bitmaps/CAMOD.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATCAMOD", "language": 1033, "codepage": 0, "rva": 23464, "size": 4383, "sha256": "3f41fd1dbe59d402379f1fec27812bd307885caec98b3b9a4cf9234dc88f55b6", "kind": "lnz", "file": "lnz/CLOT_HATCAMOD.clz"},
+    {"type": "SPR", "name": "CLOT_HATCAMOD_AWAY", "language": 1033, "codepage": 0, "rva": 27848, "size": 4240, "sha256": "e225a66b17930d92f67759944648f771e0cce69ef9158a74f0a4afe08b0a2bdd", "kind": "sprites", "file": "sprites/CLOT_HATCAMOD_AWAY.spr", "note": {"preview": "sprites/CLOT_HATCAMOD_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATCAMOD", "language": 1033, "codepage": 0, "rva": 21312, "size": 42, "sha256": "3445e461d4e36d583565d292fe2c4de9a6107653b15e46edce1fb8fa2bb34bfd", "kind": "text", "file": "text/BEVENT_CLOT_HATCAMOD.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATCAMOD", "language": 1033, "codepage": 0, "rva": 32088, "size": 67, "sha256": "5e3a67238f614c28505ce3869fc2d70e0f2e949a56959ef4ec8fce3390bcc2d4", "kind": "text", "file": "text/SOUNDS_CLOT_HATCAMOD.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 32160, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 32240, "size": 142, "sha256": "3e80f59bbe72cd91c0a75984b0d3981e7c98ca3650cb1f5af5041cd40fe6b851", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21232, "size": 76, "sha256": "30f1bbd8e9b65cedab04339159917df0d8731341ae75e293076e6752e11f9069", "kind": "load info", "file": "load info.json"}
+  ]
+}

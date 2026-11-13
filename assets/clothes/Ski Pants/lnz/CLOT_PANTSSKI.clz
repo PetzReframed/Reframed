@@ -1,0 +1,33 @@
+[Flat Clothing] ; Ski Pants
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,EarringL,EarringR,NoseThing,Glasses
+Pant
+; textures                           isremapable    width height (optional)
+\art\textures\hAIR10.bmp             0
+\art\textures\hair10.bmp		1
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+49      15     -1      0     -1       1         0       1
+19      15     -1      0     -1       1         0       1
+16      15     -1      0     -1       1         0       1
+43      15     -1      0     -1       1         0       1
+40      15     -1      0     -1       1         0       1
+0       15     -1      0     -1       1         0       1
+24      15     -1      0     -1       1         0       1
+#1 ; Cat
+3      15     -1      0     -1       1         0       1
+25     15     -1      0     -1       1         0       1
+32     15     -1      0     -1       1         0       1
+26     15     -1      0     -1       1         0       1
+33     15     -1      0     -1       1         0       1
+0      15     -1      0     -1       1         0       1
+1      15     -1      0     -1       1         0       1
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+;50     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+#1 ; Cat
+; 6     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+##
+end ; paintballs

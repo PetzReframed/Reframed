@@ -8,7 +8,7 @@ BODIES=[[4320, 232, 'f6e89622968741b872fc66976f0acdc6fec4b6c87ba0af244221e5ff886
 class LegacyVacuumSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=ROOT/'assets/source/Resource/Toyz/Vacuum.toy';cls.pe=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=ROOT/'build/assets/source/Resource/Toyz/Vacuum.toy';cls.pe=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def test_original_hash_and_full_bodies(self):
   self.assertEqual(hashlib.sha256(self.path.read_bytes()).hexdigest(),'fb20c86c07901e1b927cf3512465e19516c98f6e2e2e0cebf2f50873921ad91e')
   for r,n,h in BODIES:

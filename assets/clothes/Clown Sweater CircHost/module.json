@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Clown Sweater CircHost.clo",
+  "origin": "installation",
+  "size": 108525,
+  "sha256": "e07bcc40421b29b991fba3e712e4143e17dee2ffddaf9ce8e2aaf22452fddc92",
+  "manifest": {
+    "source": "Resource/Clothes/Clown Sweater CircHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 49152,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 65536,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 69632,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 48328
+    },
+    "sha256": {
+      "pe/headers.bin": "ca0503b0a7b391d28ce2bedb374dff8a458d2a445b183fe7b701a9f85c69dba0",
+      "pe/.text.bin": "2238a1f8bbcb54d9ce9f5289e83eae09926d719a24d1167b6636136a9117c67a",
+      "pe/.rdata.bin": "ad05e335621aa03ceb2a9e88c7775fd3d7e4567559cd4d6900201f4280929746",
+      "pe/.data.bin": "66d8cc33e146736102494f13fa7d3f105a8e76126cf0487e90c4ac2dfe85b661",
+      "pe/.reloc.bin": "5965b70a240d3d9c51aaeb1d1ad352b35584de6868e3c01adc373d0cdff096f5",
+      "pe/debug.bin": "605a3b49a21f643f08d245f4bc4318ea70e402786728bbd5c9f88e90009bad5f"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Admiral Shirt SouthHost/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Clown Pants CircHost/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "POLKAPLEASE4", "language": 1033, "codepage": 0, "rva": 17344, "size": 2100, "sha256": "ff25f3974d7fffc81520ea2aff982592bb2880b5c4fc68839c6b5b8de1ccd15d", "kind": "bitmaps", "file": "bitmaps/POLKAPLEASE4.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWTRCLOWNCIRCHOST", "language": 1033, "codepage": 0, "rva": 19448, "size": 1697, "sha256": "0d44396c72c0ed18454aeb69379c2991978923931af67bc988976f1a4e3c2877", "kind": "lnz", "file": "lnz/CLOT_SWTRCLOWNCIRCHOST.clz"},
+    {"type": "SPR", "name": "CLOT_SWTRCLOWNCIRCHOST", "language": 1033, "codepage": 0, "rva": 21152, "size": 32767, "sha256": "69eafc11c75fd499f73c508a88dad0a00c7c7842305ad492f44e36d307f8bcbe", "kind": "sprites", "file": "sprites/CLOT_SWTRCLOWNCIRCHOST.spr", "note": {"label": "Clown Sweater CircHost", "preview": "sprites/CLOT_SWTRCLOWNCIRCHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWTRCLOWNCIRCHOST_AWAY", "language": 1033, "codepage": 0, "rva": 53920, "size": 10447, "sha256": "a56affecef4a9b1f8ae979c859b47d19099f9d15232ecd9cd6567bf32d0e247a", "kind": "sprites", "file": "sprites/CLOT_SWTRCLOWNCIRCHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_SWTRCLOWNCIRCHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWTRCLOWNCIRCHOST", "language": 1033, "codepage": 0, "rva": 64368, "size": 42, "sha256": "64c175162ce77fb1dc1a06051d85429c5cd3a42a1a3b895995254e3d92be1f2d", "kind": "text", "file": "text/BEVENT_CLOT_SWTRCLOWNCIRCHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWTRCLOWNCIRCHOST", "language": 1033, "codepage": 0, "rva": 64416, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_SWTRCLOWNCIRCHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 64464, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 64544, "size": 164, "sha256": "ec6c58ca8658d8151639f1cb6ae6e2efc49e7c6977ff8eb109a518c985d229da", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17264, "size": 76, "sha256": "a88fb08e66a21db94b83aaffbdc205a7429d17eb4942707470d83cf65c8a629c", "kind": "load info", "file": "load info.json"}
+  ]
+}

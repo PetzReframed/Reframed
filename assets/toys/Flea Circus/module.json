@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Flea Circus.toy",
+  "origin": "installation",
+  "size": 2008522,
+  "sha256": "9b6cdd5b5286f6b8b0a0c3b36ad17a14d4bfaf4e71887a3437dcbd71890af549",
+  "manifest": {
+    "source": "Resource/Toyz/Flea Circus.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 1945600,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 1961984,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 1970176,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 1942280
+    },
+    "sha256": {
+      "pe/headers.bin": "d9e862b0f717cd79b5501e3e735157e60165aec40181ca8a37b7ea8cbe34e0bb",
+      "pe/.text.bin": "9b60009b89b21faa1901093b13563653a797a2de5e892892ab9067d14302f793",
+      "pe/.rdata.bin": "25b683353e71f99aa136c2c15b9a7e57d33e7185b2e8293690e6ce0f0b31d53f",
+      "pe/.data.bin": "79a4b879f1639debff1b67e3c9dc3d348a0d3a4df1d96ea691923fee2014c14d",
+      "pe/.reloc.bin": "7d416c79352577ac71a4ca424069f44d06984ebe579b78351d4ff4946263c346",
+      "pe/debug.bin": "b89799d0b65d00b688b3588af1b32af4097f7a90260c1921d0816290cc283467"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "FLEA_X1", "language": 1033, "codepage": 0, "rva": 17296, "size": 789668, "sha256": "ccd153bc84de3827bccda28a84cca3b544fda786787c9431a57de6f4445586ce", "kind": "sprites", "file": "sprites/FLEA_X1.spr", "note": {"label": "Flea Circus", "preview": "sprites/FLEA_X1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "FLEA_X1_AWAY", "language": 1033, "codepage": 0, "rva": 806968, "size": 2366, "sha256": "7f4314fcfc60069ec626e1f12c6de021481bed40943e64e0f02630ce2f1e2705", "kind": "sprites", "file": "sprites/FLEA_X1_AWAY.spr", "note": {"preview": "sprites/FLEA_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_FLEA_X1", "language": 1033, "codepage": 0, "rva": 17248, "size": 42, "sha256": "f39d7b143c8424ea7c33c22737dab4cbfaf3f1be1300dcf0a6c0bb5e8407a385", "kind": "text", "file": "text/BEVENT_FLEA_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_FLEA_X1", "language": 1033, "codepage": 0, "rva": 809336, "size": 86, "sha256": "5664f127e8741f274b258e1f66ee316394ad75023cb2f59927f253a7f67d072b", "kind": "text", "file": "text/SOUNDS_FLEA_X1.txt"},
+    {"type": "WAV", "name": "FLEAC1", "language": 1033, "codepage": 0, "rva": 809424, "size": 266044, "sha256": "960fb0b92fae743f3cb0ba37b67814e40eea345f30d1ecb98ef781a40a225929", "kind": "sounds", "file": "sounds/FLEAC1.wav", "note": {"label": "fleac1"}},
+    {"type": "WAV", "name": "FLEAC2", "language": 1033, "codepage": 0, "rva": 1075472, "size": 528004, "sha256": "2918b170d680582aeba9244df1bdd38ea384e008f45659e3b97e3e99a68b0e6f", "kind": "sounds", "file": "sounds/FLEAC2.wav", "note": {"label": "fleac2"}},
+    {"type": "WAV", "name": "FLEAC3", "language": 1033, "codepage": 0, "rva": 1603480, "size": 355004, "sha256": "28357e3e7153f4d02db9869f6a502053865728f24f93305de39bc8a4aa58f739", "kind": "sounds", "file": "sounds/FLEAC3.wav", "note": {"label": "fleac3"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 1958488, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 1958568, "size": 90, "sha256": "2b30505ac1c82d8b34ae58f0a7f9d0e17b4720e0d9f3c96427cf4cb549dc7137", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17168, "size": 76, "sha256": "3172c73655b484b159c50739be67460022dc5ea2303ae55bc24ffb593f725192", "kind": "load info", "file": "load info.json"}
+  ]
+}

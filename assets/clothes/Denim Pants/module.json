@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Denim Pants.clo",
+  "origin": "installation",
+  "size": 124778,
+  "sha256": "8770962eb8e6bd89852ffce776ca24ccdbf2d0378cc14c8bd161b8a5cdcb927b",
+  "manifest": {
+    "source": "Resource/Clothes/Denim Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 65536,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 81920,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 86016,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 61544
+    },
+    "sha256": {
+      "pe/headers.bin": "7d265e4909c7d3548bf8db04ca0009f6f9e055854023879d44aad24c3713586b",
+      "pe/.text.bin": "7745fbc58569a6b526d87bfebc7e006d9aa8e0d7aa7ffdffa671a9aa12de41ff",
+      "pe/.rdata.bin": "3e2dc287e753e813bed5cabfecc863da79bcbbd2ca1c1ba141a7068af3ffc2b0",
+      "pe/.data.bin": "80b3120d5d40a50b3d8f310745781514da62f55e458f8ac0e8b761d3ac0d2290",
+      "pe/.reloc.bin": "53a77443a8d60c6fbed7fdd184b86d915668529b980f302a0a93e9c7b1579039",
+      "pe/debug.bin": "ec694afa372134908f05f41d62d0ff2bfbf05df5178f6ece745b10f1c4e2a696"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Vest/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Mittens/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "DENIM4", "language": 1033, "codepage": 0, "rva": 72496, "size": 5172, "sha256": "257f39e8ea1dde5217c9077bb39ea82941aed97a0fc40ae1eb23c7e49e63f7f0", "kind": "bitmaps", "file": "bitmaps/DENIM4.bmp"},
+    {"type": "CLZ", "name": "CLOT_PANTSDENIM", "language": 1033, "codepage": 0, "rva": 17328, "size": 1505, "sha256": "475f41de73ed0db07982e7e78839cc2131407201c961fb7de8c5ffb11bf62a68", "kind": "lnz", "file": "lnz/CLOT_PANTSDENIM.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSDENIM", "language": 1033, "codepage": 0, "rva": 18840, "size": 47984, "sha256": "1c969a65a1d91f1f17b0b22c870437fa3ed4c67ec299bb0105bc2cb45ac44036", "kind": "sprites", "file": "sprites/CLOT_PANTSDENIM.spr", "note": {"label": "Denim Pants", "preview": "sprites/CLOT_PANTSDENIM.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSDENIM_AWAY", "language": 1033, "codepage": 0, "rva": 66824, "size": 5668, "sha256": "d273aaa343746069c89fc45de8474a4453516aa9a7347db89344c35f79724d17", "kind": "sprites", "file": "sprites/CLOT_PANTSDENIM_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSDENIM_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSDENIM", "language": 1033, "codepage": 0, "rva": 17280, "size": 42, "sha256": "fd795a84f4ddf3c3a73807b6547864b0bbe9fcf951deb95ec730a92d4e12400c", "kind": "text", "file": "text/BEVENT_CLOT_PANTSDENIM.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSDENIM", "language": 1033, "codepage": 0, "rva": 77672, "size": 64, "sha256": "a50742a2c802181983f73157d96614a0b0f28a384574c8d80232f3eaff71db09", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSDENIM.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 77736, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 77816, "size": 106, "sha256": "8a4605928005beee7cca0b67505b4b747e37af885a238bdccafb7d1d6266488d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17200, "size": 76, "sha256": "fa723830b452569a205f2a649a9dd3bef583ac29bf191267226c6e1036e69932", "kind": "load info", "file": "load info.json"}
+  ]
+}

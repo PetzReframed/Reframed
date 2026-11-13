@@ -1,0 +1,4 @@
+Sounds root path=.
+Art\Sprites\Area\WildWest\Sounds\poster01.wav
+Art\Sprites\Area\WildWest\Sounds\poster02.wav
+Art\Sprites\Area\WildWest\Sounds\poster03.wav

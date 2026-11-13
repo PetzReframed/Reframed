@@ -77,7 +77,7 @@ def native_inventory(root):
     """Return only files referenced by the native manifest, including deferred scenes."""
     manifest_path = checked_path(root, 'native-application/manifest.json')
     manifest = read_json(manifest_path)
-    if not isinstance(manifest, dict) or manifest.get('format') != 'petz-native-application-v1':
+    if not isinstance(manifest, dict) or manifest.get('format') not in ('petz-native-application-v1', 'petz-native-application-v2'):
         raise ValueError('Invalid native runtime manifest')
     entries, scenes = manifest.get('entries'), manifest.get('scenes', [])
     if not isinstance(entries, list) or not 1 <= len(entries) <= 256 or not isinstance(scenes, list) or len(scenes) > 256:
@@ -87,9 +87,11 @@ def native_inventory(root):
     if table is not None:
         if not isinstance(table, dict):
             raise ValueError('Invalid native byte table')
-        if 'parts' in table:
-            parts = table['parts']
-            if not isinstance(parts, list) or not 1 <= len(parts) <= 256:
+        # v2 lists one byte file per module (`files`); v1 the parts of one table.
+        listed = 'files' if manifest['format'].endswith('-v2') else 'parts'
+        if listed in table:
+            parts = table[listed]
+            if not isinstance(parts, list) or not 1 <= len(parts) <= 4096:
                 raise ValueError('Invalid native byte parts')
             if any(not isinstance(p, dict) or type(p.get('size')) is not int for p in parts) or sum(p['size'] for p in parts) != table.get('size'):
                 raise ValueError('Native byte table size mismatch')

@@ -1,0 +1,51 @@
+[Flat Clothing] ; Giraffe Pants
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,EarringL,EarringR,NoseThing,Glasses
+Pant_Long
+; textures										isremapable    width height (optional)
+\art\textures\giraffe2.bmp							0
+\art\textures\giraffe3.bmp							0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+49      19     19     1     -1       1         0       1
+19      19     19     1     -1       1         0       1
+16      19     19     1     -1       1         0       0
+43      19     19     1     -1       1         0       1
+40      19     19     1     -1       1         0       0
+0      19     19     1     -1       1         0        0
+24      19     19     1     -1       1         0       0
+36      95    244     1     -1       1         0       -1
+46      95    244     1     -1       1         0       -1
+45      95    244    1     -1       1         0       -1
+44      95    244    1     -1       1         0       -1
+12      95    244    1     -1       1         0       -1
+20      95    244    1     -1       1         0       -1
+21      95    244    1     -1       1         0       -1
+22      95     244    1     -1       1         0      -1
+#1 ; Cat
+3      19     19     1     -1       1         0       1
+25      19     19     1     -1       1         0       1
+32      19     19     1     -1       1         0       0
+26      19     19     1     -1       1         0       1
+33      19     19     1     -1       1         0       0
+0      19     19     1     -1       1         0       0
+1      19     19     1     -1       1         0       0
+41      19     19     1     -1       1         0       0
+34      95    244    1     -1       1         0       -1
+49      95    244    1     -1       1         0       -1
+50      95    244    1     -1       1         0       -1
+51      95    244     1     -1       1         0      -1
+42      19     19     1     -1       1         0      0
+35      95    244     1     -1       1         0      -1
+52      95    244    1     -1       1         0       -1
+53      95    244    1     -1       1         0       -1
+54      95    244     1     -1       1         0      -1
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+;50     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+#1 ; Cat
+; 6     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+##
+end ; paintballs

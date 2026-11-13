@@ -1,0 +1,78 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Xmas Ornament Box.toy",
+  "origin": "installation",
+  "size": 206688,
+  "sha256": "7fc3c66d61cc42389b14d792f2cc597ee2b6dd3be9da8977e9f835446d96bb96",
+  "manifest": {
+    "source": "Resource/Toyz/Xmas Ornament Box.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 12288,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 16384,
+        "size": 12288,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 114688,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 147456,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 151552,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 112080
+    },
+    "sha256": {
+      "pe/headers.bin": "f65ade6dbb25ba2f3a33b29cafd224b14422d86888585d428c8ab20aaf8af6d3",
+      "pe/.text.bin": "0e60c949dde4aad8f58156fee7f45aee29bea70bd559428c594a7876168d8b9a",
+      "pe/.rdata.bin": "dfffeb67fae5b8f24ae6cc9960cef1a77493830f8bdfd2331a02e8f23661d72f",
+      "pe/.data.bin": "6396d84b4a8b9d85dabbae6f9e7c4e65cd785274d251adfd299e0858b1f02882",
+      "pe/.reloc.bin": "f6c697fa46d82f3bc6eeb14832e1fbfe1fe6c51bc853f00c47e5beb40b6f2781",
+      "pe/debug.bin": "e38aef9dd0d019faf08d19f19ca361bb1f98170598e092acb75534cdb146ce6d"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "XMAS_B1", "language": 1033, "codepage": 0, "rva": 34368, "size": 13521, "sha256": "c3f95727b0fe81deb7889cc20d909612c908b0a0ad04f0eed31b11beb88c78c5", "kind": "sprites", "file": "sprites/XMAS_B1.spr", "note": {"label": "Xmas Ornament", "preview": "sprites/XMAS_B1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "XMAS_B2", "language": 1033, "codepage": 0, "rva": 47896, "size": 13551, "sha256": "02853930936e03add26c6d7d1100352f283ff95c4b62d5db07a3df36f0cc3750", "kind": "sprites", "file": "sprites/XMAS_B2.spr", "note": {"preview": "sprites/XMAS_B2.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "XMAS_B3", "language": 1033, "codepage": 0, "rva": 61448, "size": 13253, "sha256": "ff2a98cc06b22f3310f5c6f2bf963ac6595cd3be91bd6b2d6d728cc44efb0f94", "kind": "sprites", "file": "sprites/XMAS_B3.spr", "note": {"preview": "sprites/XMAS_B3.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "XMAS_O1", "language": 1033, "codepage": 0, "rva": 74704, "size": 45548, "sha256": "a8f30b5e1a5861199c94457e71ac88c7b1a242b69b0748037aedd3cb52a5d945", "kind": "sprites", "file": "sprites/XMAS_O1.spr", "note": {"label": "Xmas Ornament Box", "preview": "sprites/XMAS_O1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "XMAS_O1_AWAY", "language": 1033, "codepage": 0, "rva": 120256, "size": 5248, "sha256": "e648be356cb857b645848f32c41a924a073dcfefa7010004de50fa9872498ec4", "kind": "sprites", "file": "sprites/XMAS_O1_AWAY.spr", "note": {"preview": "sprites/XMAS_O1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_XMAS_B1", "language": 1033, "codepage": 0, "rva": 34088, "size": 42, "sha256": "e78dfe153a73ef4a0f6c4b05612632aa0a1307c1b9dde5484707c1ba92030685", "kind": "text", "file": "text/BEVENT_XMAS_B1.txt"},
+    {"type": "TXT", "name": "BEVENT_XMAS_O1", "language": 1033, "codepage": 0, "rva": 34136, "size": 42, "sha256": "789e23884889cbc51055e44feb287cf38fda88dc6cafa21b4298947447918273", "kind": "text", "file": "text/BEVENT_XMAS_O1.txt"},
+    {"type": "TXT", "name": "SOUNDS_XMAS_B1", "language": 1033, "codepage": 0, "rva": 34184, "size": 105, "sha256": "f4a76dd6291dd23edf23e308deb33c66c48bcc8cfaf25122ed808739762fee67", "kind": "text", "file": "text/SOUNDS_XMAS_B1.txt"},
+    {"type": "TXT", "name": "SOUNDS_XMAS_O1", "language": 1033, "codepage": 0, "rva": 34296, "size": 67, "sha256": "9042961ab7ef06cb6ea1b940b6be699a88ded083ee6c36676c9bc79fa925466d", "kind": "text", "file": "text/SOUNDS_XMAS_O1.txt"},
+    {"type": "WAV", "name": "GLASSDROP1", "language": 1033, "codepage": 0, "rva": 125504, "size": 9924, "sha256": "ec30bee331d8f41dae31dd0d841d3be8a21eeb61a5ea31069aac561e57231e91", "kind": "sounds", "file": "sounds/GLASSDROP1.wav", "note": {"label": "glassdrop1"}},
+    {"type": "WAV", "name": "GLASSDROP2", "language": 1033, "codepage": 0, "rva": 135432, "size": 4846, "sha256": "c8b5a33d8df5bb1a5a0c0b1e64dc02754516fee9d81a0611e22fa2a8b9db8727", "kind": "sounds", "file": "sounds/GLASSDROP2.wav", "note": {"label": "glassdrop2"}},
+    {"type": "WAV", "name": "GLASSDROP3", "language": 1033, "codepage": 0, "rva": 140280, "size": 4362, "sha256": "9b1dd3fba1c906c06cbab2f7347b9d95584dcc908ca16f194dd7b2bf26996f60", "kind": "sounds", "file": "sounds/GLASSDROP3.wav", "note": {"label": "glassdrop3"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 144648, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 144728, "size": 114, "sha256": "42e63566d1ef5a3c9cf5d47c979873ac0e5c7ad6c5ef3d215b352a4332530ba5", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33936, "size": 148, "sha256": "a2841bf4da6c8b69d40aa30acf141b61afe7c0cf814fc538e96e0b1393715f17", "kind": "load info", "file": "load info.json"}
+  ]
+}

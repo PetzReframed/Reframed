@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Plate of Leftovers.toy",
+  "origin": "installation",
+  "size": 210669,
+  "sha256": "b7c799452c24cb73a34e2aa2c2e1f449e9e6c1bf3fe2ab379748d5d79c7a38e8",
+  "manifest": {
+    "source": "Resource/Toyz/Plate of Leftovers.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 151552,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 167936,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 172032,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 147512
+    },
+    "sha256": {
+      "pe/headers.bin": "d42311b860bc93643f6ce3f689c3f4ef68def8c56b7e0d5346ea8a436cefd523",
+      "pe/.text.bin": "73feb3ca5537d949504e7ed54dd2f948ef76f71acae41b0ff7270ee432aba943",
+      "pe/.rdata.bin": "3201829415ea6dae83c2e4c93df21c7cb2bda2c70008fa854fea1e0172a0dbcd",
+      "pe/.data.bin": "be781e1f06c2b610c9e8c1c75811bbcafe7d67d5cef158dee67a943d2de3b011",
+      "pe/.reloc.bin": "a8c1990885c5ea17000695d8b2f88ed34e4939b684af5657774417e9d5c90e1d",
+      "pe/debug.bin": "2ef9638388d707b743f47301c4836205bfd4ccde44f2a4be93320d59409c381f"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Blue Dog Food Bowl/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "BOWL_T1", "language": 1033, "codepage": 0, "rva": 17136, "size": 138948, "sha256": "729a5f91cbc758cb465904f8e95921166979fd137a1753da2a3526cd1283a4c0", "kind": "sprites", "file": "sprites/BOWL_T1.spr", "note": {"label": "Plate of Leftovers", "preview": "sprites/BOWL_T1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BOWL_T1_AWAY", "language": 1033, "codepage": 0, "rva": 156088, "size": 2813, "sha256": "352f3c7b0f082f39e2a7bbd742ac19d6828aae6f05d81846693fe30e89493d9d", "kind": "sprites", "file": "sprites/BOWL_T1_AWAY.spr", "note": {"preview": "sprites/BOWL_T1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BOWL_T1", "language": 1033, "codepage": 0, "rva": 158904, "size": 42, "sha256": "bf280d1d8e90f7f69014e020c19b645f968e9e327b97f01d34825cf8c337d4f5", "kind": "text", "file": "text/BEVENT_BOWL_T1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BOWL_T1", "language": 1033, "codepage": 0, "rva": 158952, "size": 65, "sha256": "89585ef58ac535442e52bc87d261b9123ec25c29b988bc610663a7ce437de9d3", "kind": "text", "file": "text/SOUNDS_BOWL_T1.txt"},
+    {"type": "WAV", "name": "PLATEDROP", "language": 1033, "codepage": 0, "rva": 159024, "size": 4668, "sha256": "7eff71dd9b8aa4a1ceaef899252766257c0f81506ee8a520e532543d0d2c3def", "kind": "sounds", "file": "sounds/PLATEDROP.wav", "note": {"label": "platedrop"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 163696, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 163776, "size": 118, "sha256": "d6071ec25e0fbb63593a746c48d439e0df1dc4ef49f2ed06ffdae39fa8046037", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17056, "size": 76, "sha256": "cac16327bfee2b6ae2e61c92dba9172d6bd26e0eb80ad6bb2c94bb113cb0e379", "kind": "load info", "file": "load info.json"}
+  ]
+}

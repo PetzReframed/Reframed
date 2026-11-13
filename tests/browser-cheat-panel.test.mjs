@@ -52,7 +52,7 @@ test('unsupported, hidden and disabled room controls cannot send a cheat',async(
  }
 });
 test('Cheat Options separates pet, toy and room groups; pet values fill from the selected pet',async()=>{
- const f=fixture([row('a','Pouncer',false),row('b','Jeep',true)]);await f.api.open('cheat');assert.deepEqual(f.legends(),['Pet','Cannot be undone','Pets that left','Pregnancy','Pair (Love / Pregnant)','Toy Case','Room access','Weather','Time of day']);
+ const f=fixture([row('a','Pouncer',false),row('b','Jeep',true)]);await f.api.open('cheat');assert.deepEqual(f.legends(),['Pet','Cannot be undone','Pets that left','Pregnancy','Pair (Love / Pregnant)','Toy Case','Room access','Weather','Time of day','Hosts']);
  for(const label of ['Set need','Set trait','Spay / neuter','Award certificate','Set results','Speed up pregnancy','Love','Make pregnant'])assert.equal(f.button(label).disabled,true,label);
  f.choose('Pet','a');assert.equal(f.input('Need value (0–100)').value,'1');f.choose('Need','5');assert.equal(f.input('Need value (0–100)').value,'6');
  assert.equal(f.input('Trait value (0–100)').value,'40');f.choose('Personality trait','1');assert.equal(f.input('Trait value (0–100)').value,'');assert.equal(f.button('Set trait').disabled,true,'categorical trait');
@@ -120,6 +120,19 @@ test('pet limit saves a restart-only preference without applying any native chea
  await f.api.open('cheat');assert.equal(f.input('Maximum pets out (2–10)').value,'2');
  f.choose('Maximum pets out (2–10)','10');f.button('Save pet limit').fire('click');await settle();
  assert.deepEqual(saved,[10]);assert.deepEqual(f.calls,[]);assert.equal(f.cheats.petLimit.snapshot().current,2);assert.equal(f.input('Maximum pets out (2–10)').value,'10');f.api.dispose();
+});
+// PETZ_MAX_PETS_CAP (browser-pet-limit-setting.js): the list offers 2 up to the deployment's cap and nothing above it.
+test('pet limit offers 2 up to the deployment cap, and a value above it cannot be saved',async()=>{
+ for(const cap of[2,10,80]){
+  const f=fixture([]),saved=[];let next=2;
+  f.cheats.petLimit={cap,snapshot:()=>({current:2,next,pending:next!==2}),set:value=>{saved.push(value);next=value;return f.cheats.petLimit.snapshot();}};
+  await f.api.open('cheat');const label=`Maximum pets out (2–${cap})`,select=f.input(label);
+  assert.deepEqual(select.children.map(o=>Number(o.value)),Array.from({length:cap-1},(_,i)=>i+2));assert.equal(select.value,'2');
+  f.choose(label,String(cap));f.button('Save pet limit').fire('click');await settle();assert.deepEqual(saved,[cap]);
+  // An altered value outside 2..cap leaves Save disabled and is never written.
+  for(const value of[String(cap+1),'1','0','03','1e2','']){f.choose(label,value);assert.equal(f.button('Save pet limit').disabled,true,value);f.button('Save pet limit').fire('click');await settle();}
+  assert.deepEqual(saved,[cap]);assert.deepEqual(f.calls,[]);f.api.dispose();
+ }
 });
 test('pet limit policy hides or disables both selection and save, including synthetic click',async()=>{
  for(const mode of ['hidden','disabled']){

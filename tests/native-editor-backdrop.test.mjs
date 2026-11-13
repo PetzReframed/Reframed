@@ -44,3 +44,26 @@ test('Editor entry +9c invokes actual backdrop update with force0 and retains in
 test('the next scene retires the Editor draw-port backdrop through the surface virtual (+0 is1000c710)',()=>{const f=fixture(),{api,area,heap,world,renderer,gdi}=f,baseline=heap.diagnostics().heapAllocations;api.update(area,1);const old=renderer.field4,table=heap.readPointer(old,0);assert.equal(isNativeEditorDrawPortTable(table),true);
  // World backdrop clear (48df40) dispatches slot0 with flags1 on whatever surface the renderer holds.
  assert.equal(createNativeSurfaceDestruction(world).invoke(old,table,0,1),old);assert.equal(gdi.diagnostics().ownedBitmaps,0);assert.equal(heap.diagnostics().heapAllocations,baseline);assert.throws(()=>createNativeSurfaceDestruction(world).invoke(old,table,4,0),/invokeUnknownNativeRendererSurfaceVirtual/);});
+
+// A picture file that is not there, outside DoWM_TIMER: CheckForValidBitmap 436ef0 shows ErrorMessage 401380, a modal box
+// with one button whose answer nothing reads. The readers are not tasks, so the box is handed to the application's task
+// owner and the reader goes on; the boxes of one run come in their order, each with its own file name.
+test('a failed validation hands its message to the application task owner and goes on',async()=>{
+ const {initializeNativeErrorMessageGlobals}=await import('../web/native-error-message.js'),{claimNativeTaskContinuation,isNativeTaskContinuation}=await import('../web/native-runtime-continuation.js');
+ const f=fixture(new Uint8Array(8)),w=f.world,queued=[],decode=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));delete w.reportNativeEditorBitmapError401380;
+ const shell=w.getShlGlobals();Object.assign(shell,{flag2b:0,field550:0});const app={field34:0};
+ Object.assign(w,{getNativeRuntimeMemory:()=>f.heap,getNativeErrorMessageStackBytes:n=>new Uint8Array(n),getNativeShellGlobalStorage:()=>({global668a84:null}),getNativeApplicationGlobals:()=>app,global6587d0:0,
+  loadStringA(module,id,out){const s=({0x15ad:'Error loading BMP',0x1589:'Sorry:  ',[0x15df+0x41]:'Bad picture %s.'})[id];out.set(Uint8Array.from(s+'\0',c=>c.charCodeAt(0)));return s.length;},
+  queueNativeApplicationTask(task){assert.ok(isNativeTaskContinuation(task));queued.push(task);return true;}});
+ initializeNativeErrorMessageGlobals(w,f.heap);const check=name=>createNativeEditorBitmap(w).check(f.area,Buffer.from(name+'\0'),1,0);
+ assert.equal(check('A.bmp'),0x41);assert.equal(check('B.bmp'),0x41);assert.equal(queued.length,1);assert.equal(shell.field550,2);
+ const task=claimNativeTaskContinuation(queued[0]);let step=task.next();assert.equal(step.done,false);assert.equal(step.value.kind,'message-box');assert.equal(decode(step.value.title),'Error loading BMP');assert.equal(decode(step.value.message),'Sorry:  Bad picture A.bmp.');
+ step=task.next(1);assert.equal(decode(step.value.message),'Sorry:  Bad picture B.bmp.');assert.equal(shell.field550,1);
+ assert.equal(check('C.bmp'),0x41);assert.equal(queued.length,1); // a box raised while the others wait joins them
+ step=task.next(1);assert.equal(decode(step.value.message),'Sorry:  Bad picture C.bmp.');assert.deepEqual(task.next(1),{done:true,value:undefined});
+ assert.equal(shell.field550,0);assert.equal(w.global6696c0,0);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ assert.equal(check('D.bmp'),0x41);assert.equal(queued.length,2);const last=claimNativeTaskContinuation(queued[1]);assert.equal(decode(last.next().value.message),'Sorry:  Bad picture D.bmp.');assert.equal(last.next(1).done,true);
+ // Inside DoWM_TIMER (6587d0) the original queues the error itself: no box, no task.
+ w.global6587d0=1;w.global6587e0={};const notices=[];w.queueNativeApplicationError406280=(queue,row)=>notices.push(new DataView(row.buffer,row.byteOffset,4).getInt32(0,true));
+ assert.equal(check('E.bmp'),0x41);assert.equal(queued.length,2);assert.deepEqual(notices,[6]);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});

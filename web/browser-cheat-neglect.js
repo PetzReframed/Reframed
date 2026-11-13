@@ -28,8 +28,10 @@ import {removeNativeRosterPetTask} from './native-pet-removal.js';
 // game does (Pet +6c(1), then the scene changes save it, 4d0220; a pet already
 // in the Case is saved, as the next save would), then takes it out of the Case
 // through 415900: the player sees the original dialog and the pet ends in
-// RunAway Petz as a naturally neglected pet does. Delete pet puts a pet that
-// is out away the same way, then removes it for good (native-pet-removal.js).
+// RunAway Petz as a naturally neglected pet does. File > Local Files' Petz folder
+// deletes a pet with remove (browser-local-files-pets.js): a pet that is out is
+// put away the same way, then removed for good (native-pet-removal.js); owned
+// lists the pets it may choose from, out or in the Case, by roster id.
 // Reset neglect gives a pet the state of one just played with and fed: neglect
 // 0 (a new pet's, LoadPetBiorhythms 57db10), both care times now, as
 // GotPlayedWith 520630 and PetJustAteSomething 4fe890 write them, and no
@@ -40,13 +42,14 @@ import {removeNativeRosterPetTask} from './native-pet-removal.js';
 // (DirSpyTask::UpdateAdoptedPets 41c510, watcher held as Import From does),
 // resets its neglect (its care times are old) and saves it: it is a pet in the
 // Case again. A file whose pet is in the roster again (same GUID) is not offered.
-export const BROWSER_CHEAT_NEGLECT_ACTIONS=Object.freeze(['neglect-pet','delete-pet','reset-neglect','restore-pet']);
+export const BROWSER_CHEAT_NEGLECT_ACTIONS=Object.freeze(['neglect-pet','reset-neglect','restore-pet']);
 const nil=x=>x===null||x===0||x===undefined;
 const latin=bytes=>{const end=bytes.indexOf(0);return String.fromCharCode(...(end<0?bytes:bytes.subarray(0,end)));};
 const ansi=text=>Uint8Array.from(text+'\0',c=>c.charCodeAt(0)&255);
 const state=info=>{const b=nativeRuntimeMemoryFor(info).bytes(info,0x5bc6c,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};
-// Which of the two a pet allows (the rules above, and the Profile's Return's for Delete).
-export const browserCheatLeave=info=>{const canDelete=!info.flag5bbb2&&nil(info.field5bc10);return{canDelete,canNeglect:canDelete&&state(info)!==2};};
+// Which of the two a pet allows (the rules above, and the Profile's Return's for removal).
+export const browserCheatRemovable=info=>!info.flag5bbb2&&nil(info.field5bc10);
+export const browserCheatLeave=info=>{const canDelete=browserCheatRemovable(info);return{canDelete,canNeglect:canDelete&&state(info)!==2};};
 export function createBrowserCheatNeglect(world,{live,drive}){
  const traits=createNativePetBiorhythmUpdate(world),heap=x=>nativeRuntimeMemoryFor(x);
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Neglect cheats require ${n}.`);return world[n](...a);};
@@ -80,7 +83,7 @@ export function createBrowserCheatNeglect(world,{live,drive}){
  async function putAway(t){
   createNativeActorRemoval(world).invoke(t.actor,t.actor.execution.field0,0x6c,1);
   await drive(createNativeWorldSceneChanges(world).resolveWorldSceneChangesTask(world.global66a810));
-  if(live().some(x=>(x.actor.execution.field3694&65535)===t.id)||sceneIds().has(t.id))throw Error(`${t.name} could not be put away.`);
+  return !live().some(x=>(x.actor.execution.field3694&65535)===t.id)&&!sceneIds().has(t.id);
  }
  function reset(info){
   setNeglect(info,0);const now=world.nextUnixTime(null);for(const key of ['field30','field34','field38','field3c'])info[key]=now;heap(info).bytes(info,0x5bc70,16).fill(0);
@@ -115,18 +118,27 @@ export function createBrowserCheatNeglect(world,{live,drive}){
   if(action==='reset-neglect'){reset(t.info);if(!await save(t))throw Error(`${t.name}'s neglect was reset, but the pet could not be saved.`);return `${t.name}'s neglect has been reset (as a pet just played with and fed) and the pet has been saved.`;}
   if(!nil(world.getShlGlobals().field550))throw Error('Close the game\'s open window first.');
   const leave=browserCheatLeave(t.info);
-  if(!leave.canDelete)throw Error(t.info.flag5bbb2?`${t.name} is a newborn that still depends on its mother; the game keeps it in her file.`:`${t.name} is caring for a newborn; ${action==='neglect-pet'?'the game never lets her run away then':'the game cannot remove her until the newborn is independent'}.`);
-  if(action==='delete-pet'){
-   if(t.actor)await putAway(t);
-   if(!await drive(removeNativeRosterPetTask(world,indexOf(t.id)))||indexOf(t.id)>=0)throw Error(`${t.name} could not be deleted.`);
-   return `${t.name} has been deleted: it is gone from the game and its file has been removed.`;
-  }
+  if(!leave.canDelete)throw Error(t.info.flag5bbb2?`${t.name} is a newborn that still depends on its mother; the game keeps it in her file.`:`${t.name} is caring for a newborn; the game never lets her run away then.`);
   if(!leave.canNeglect)throw Error(`${t.name} was taken back after running away twice; the game never lets it run away again.`);
   if(setNeglect(t.info,t.info.field28)<t.info.field28)throw Error(`${t.name}'s neglect cannot reach its limit.`);
-  if(t.actor)await putAway(t);else if(!await save(t))throw Error(`${t.name} could not be saved.`);
+  if(t.actor){if(!await putAway(t))throw Error(`${t.name} could not be put away.`);}else if(!await save(t))throw Error(`${t.name} could not be saved.`);
   await drive(createNativeRunawayPetCommand(world).checkTask(t.id));
   if(indexOf(t.id)>=0)throw Error(`${t.name} did not run away; its file could not be moved.`);
   return `${t.name} was neglected and ran away: its file is in RunAway Petz. Restore it under Pets that left.`;
  }
- return{stored,apply};
+ // The player's pets by roster id, out in the game or in the Case.
+ const owned=()=>[...live().map(x=>({id:x.actor.execution.field3694&65535,out:true})),...away().map(y=>({id:idAt(y.index),out:false}))];
+ // A pet removed for good. Refusals are codes: window (a game window is open), newborn, mother (the Profile's Return's
+ // rules), missing (not the player's pet now), put-away, failed.
+ async function remove(id){
+  if(typeof drive!=='function')return{ok:false,code:'failed'};
+  const x=live().find(x=>(x.actor.execution.field3694&65535)===id),y=x?null:away().find(y=>idAt(y.index)===id);
+  const t=x?{actor:x.actor,info:x.info,name:x.row.name,id}:y?{actor:null,info:y.info,name:y.row.name,id}:null;if(!t)return{ok:false,code:'missing'};
+  if(!nil(world.getShlGlobals().field550))return{ok:false,code:'window'};
+  if(!browserCheatLeave(t.info).canDelete)return{ok:false,code:t.info.flag5bbb2?'newborn':'mother'};
+  if(t.actor&&!await putAway(t))return{ok:false,code:'put-away'};
+  if(!await drive(removeNativeRosterPetTask(world,indexOf(t.id)))||indexOf(t.id)>=0)return{ok:false,code:'failed'};
+  return{ok:true,name:t.name};
+ }
+ return{stored,apply,owned,remove};
 }

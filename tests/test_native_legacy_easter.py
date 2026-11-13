@@ -12,10 +12,10 @@ BODIES={'Easter Basket': {'0x10e0': [233, 'c1bb1dbc9ff07592116ade2b30234c7443e78
 EH={'Easter Basket': {'0x3988': [[429065504, 1, 268450216], [4294967295, 268443552]], '0x39b0': [[429065504, 1, 268450256], [4294967295, 268443600]], '0x39d8': [[429065504, 2, 268450296], [4294967295, 268443632, 0, 268443640]]}, 'Easter Egg': {'0x3a80': [[429065504, 1, 268450464], [4294967295, 268445648]], '0x3aa8': [[429065504, 1, 268450504], [4294967295, 268445696]], '0x3ad0': [[429065504, 2, 268450544], [4294967295, 268445728, 0, 268445736]], '0x3b00': [[429065504, 1, 268450592], [4294967295, 268445760]], '0x3b28': [[429065504, 1, 268450632], [4294967295, 268445792]]}}
 
 class LegacyEasterSource(unittest.TestCase):
- def pe(self,name):return pefile.PE(str(ROOT/'assets/source/Resource/Toyz'/(name+'.toy')))
+ def pe(self,name):return pefile.PE(str(ROOT/'build/assets/source/Resource/Toyz'/(name+'.toy')))
  def test_complete_owned_bodies_and_module_identity(self):
   for name,entries in BODIES.items():
-   p=self.pe(name);self.assertEqual(hashlib.sha256((ROOT/'assets/source/Resource/Toyz'/(name+'.toy')).read_bytes()).hexdigest(),SHA[name])
+   p=self.pe(name);self.assertEqual(hashlib.sha256((ROOT/'build/assets/source/Resource/Toyz'/(name+'.toy')).read_bytes()).hexdigest(),SHA[name])
    for address,(size,sha)in entries.items():
     with self.subTest(module=name,body=address):self.assertEqual(hashlib.sha256(p.get_data(int(address,16),size)).hexdigest(),sha)
  def test_all_constructor_destructor_vector_and_resource_unwind_maps(self):
@@ -46,13 +46,13 @@ class LegacyEasterSource(unittest.TestCase):
   for address,name in [(0x521c,b'Smash'),(0x5224,b'Trans'),(0x522c,b'RestingA'),(0x5238,b'DroppedA')]:self.assertEqual(egg.get_data(address,len(name)+1),name+b'\0')
   for address,value in [(0x3418,256),(0x3780,.707),(0x3788,0),(0x3790,3)]:self.assertEqual(struct.unpack('<d',egg.get_data(address,8))[0],value)
   for name,count,total in [('Easter Basket',2,31),('Easter Egg',10,260)]:
-   p=PeFile(ROOT/'assets/source/Resource/Toyz'/(name+'.toy'));films=[r for r in p.resources if r.kind=='FLH'];self.assertEqual(len(films),count);self.assertEqual(sum(len(decode_legacy_filmstrip(p.get('FLH',r.name),p.get('FLM',r.name))['frames'])for r in films),total)
-  p=PeFile(ROOT/'assets/source/Resource/Toyz/Easter Egg.toy');self.assertEqual([r.name for r in p.resources if r.kind=='WAV'],['EGGBREAK1','EGGBREAK2','EGGBREAK3','EGGBREAK4','EGGBREAK5'])
+   p=PeFile(ROOT/'build/assets/source/Resource/Toyz'/(name+'.toy'));films=[r for r in p.resources if r.kind=='FLH'];self.assertEqual(len(films),count);self.assertEqual(sum(len(decode_legacy_filmstrip(p.get('FLH',r.name),p.get('FLM',r.name))['frames'])for r in films),total)
+  p=PeFile(ROOT/'build/assets/source/Resource/Toyz/Easter Egg.toy');self.assertEqual([r.name for r in p.resources if r.kind=='WAV'],['EGGBREAK1','EGGBREAK2','EGGBREAK3','EGGBREAK4','EGGBREAK5'])
  def test_candidate_retains_every_original_resource_and_verifies_each_derived_sprite(self):
   rows=json.loads((ROOT/'tests/fixtures/legacy-easter-candidates/inventory.json').read_text());self.assertEqual([len(r['resources'])for r in rows],[11,40])
   self.assertEqual(sum(r['size']for m in rows for r in m['resources']),2696875)
   for row in rows:
-   p=PeFile(ROOT/'assets/source/Resource'/row['container']);self.assertEqual(hashlib.sha256(p.data).hexdigest(),row['sha256'])
+   p=PeFile(ROOT/'build/assets/source/Resource'/row['container']);self.assertEqual(hashlib.sha256(p.data).hexdigest(),row['sha256'])
    originals=[r for r in row['resources']if 'conversion'not in r];self.assertEqual(len(originals),len(p.resources))
    for r in row['resources']:
     if 'conversion'in r:
@@ -80,7 +80,7 @@ class LegacyEasterSource(unittest.TestCase):
   self.assertEqual(hashlib.sha256(p4.get_data(0xe6480,130)).hexdigest(),'096031633e92b5ee235365378d0d5ec5f81c9fc354301bdbdf4b20a1bd239211')
   self.assertEqual(hashlib.sha256(p4.get_data(0x61920,460)).hexdigest(),'02ba8796040d73c7df0733330b6af8010904c61f6cb567854ba8817d7beafb69')
   self.assertEqual(p4.get_data(0xe64bf,7),bytes.fromhex('6a00e81ab4f7ff'))
-  p=PeFile(ROOT/'assets/source/Resource/Toyz/Easter Basket.toy')
+  p=PeFile(ROOT/'build/assets/source/Resource/Toyz/Easter Basket.toy')
   frames=decode_legacy_filmstrip(p.get('FLH','EBASKET_X1'),p.get('FLM','EBASKET_X1'))['frames']
   self.assertEqual([(i,f['name'])for i,f in enumerate(frames)if f['name']],[(0,'DroppedA'),(15,'GrabbedA'),(25,'RestingA')])
   resting,dropped=frames[25],frames[0]
@@ -97,7 +97,7 @@ class LegacyEasterSource(unittest.TestCase):
   resources=asm(0x4e62c8,0x1c)
   self.assertEqual(resources[0x4e62c8],('call','0x461270'))
   self.assertEqual(resources[0x4e62de],('mov','word ptr [eax + 0x1a], 0'))
-  source=PeFile(ROOT/'assets/source/Resource/Toyz/Easter Basket.toy')
+  source=PeFile(ROOT/'build/assets/source/Resource/Toyz/Easter Basket.toy')
   frames=decode_legacy_filmstrip(source.get('FLH','EBASKET_X1'),source.get('FLM','EBASKET_X1'))['frames']
   first,rest=frames[0],next(f for f in frames if f['name']=='RestingA')
   self.assertEqual(tuple(first[k]for k in ('left','top','right','bottom')),(213,300,393,426))

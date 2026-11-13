@@ -1,0 +1,34 @@
+[Flat Clothing] ; Reindeer pants
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,EarringL,EarringR,NoseThing,Glasses
+Pant
+; textures                           isremapable    width height (optional)
+\art\textures\hair10.bmp		1
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+49      95     -1      2        -1       1         0       0       
+19      95     -1      2        -1       1         0       0       
+16      95     -1      2        -1       1         0       0       
+43      95     -1      2        -1       1         0       0       
+40      95     -1      2        -1       1         0       0       
+0       95     -1      2        -1       1         0       0       
+24      95     -1      2        -1       1         0       0   
+#1 ; Cat
+3      95     -1      2         -1       1         0       0       
+25     95     -1      2         -1       1         0       0       
+32     95     -1      2         -1       1         0       0       
+26     95     -1      2         -1       1         0       0      
+33     95     -1      2         -1       1         0       0      
+0      95     -1      2         -1       1         0       0      
+1      95     -1      2         -1       1         0       0      
+41     95     -1      2         -1       1         0       0  
+42     95     -1      2         -1       1         0       0      
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+;50     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+#1 ; Cat
+; 6     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+##
+end ; paintballs

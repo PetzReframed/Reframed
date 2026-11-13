@@ -51,6 +51,24 @@ class RuntimeAssetsTests(unittest.TestCase):
                 if row['path'] != runtime.VOCABULARY:self.assertEqual((first.root/row['path']).read_bytes(),(source/row['path']).read_bytes())
             self.assertEqual(first.voice_vocabulary[0]['resource'],'VOICEREC_GLOBAL')
 
+    def test_v2_native_manifest_exports_every_named_byte_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp)/'imported'; self.fixture(source)
+            bundle = source/'native-application'; manifest = json.loads((bundle/'manifest.json').read_bytes())
+            def blob(data):
+                digest = hashlib.sha256(data).hexdigest(); (bundle/(digest+'.bin')).write_bytes(data)
+                return {'file': digest+'.bin', 'size': len(data), 'sha256': digest}
+            room, toy = blob(b'room bytes'), blob(b'toy bytes!')
+            manifest.update(format='petz-native-application-v2', bytes={'size': 20, 'files': [{'name': 'Area/Room.env', **room}, {'name': 'Toyz/Ball.toy', **toy}]})
+            (bundle/'manifest.json').write_bytes(runtime.canonical(manifest))
+            names = runtime.native_inventory(source)
+            self.assertLessEqual({'native-application/'+room['file'], 'native-application/'+toy['file']}, names)
+            (bundle/toy['file']).write_bytes(b'toy bytes?')
+            with self.assertRaisesRegex(ValueError, 'integrity'): runtime.native_inventory(source)
+            (bundle/toy['file']).write_bytes(b'toy bytes!'); manifest['bytes']['size'] = 21
+            (bundle/'manifest.json').write_bytes(runtime.canonical(manifest))
+            with self.assertRaisesRegex(ValueError, 'size mismatch'): runtime.native_inventory(source)
+
     def test_corruption_extra_files_and_traversal_are_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); source=root/'input'; self.fixture(source); exported=self.export(source,root/'out')

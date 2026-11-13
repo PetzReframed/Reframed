@@ -1,0 +1,10 @@
+{
+  "template": "MENU",
+  "items": [
+    {"text": "Popup", "items": [
+      {"id": 20106, "text": "Select This Ledge"},
+      {"id": 0, "text": ""},
+      {"id": 20047, "text": "Delete This Ledge"}
+    ]}
+  ]
+}

@@ -1,0 +1,10 @@
+Sounds root path=Art\Sprites\Toyz\HBox_A1\Sounds
+TYhbox_open.wav
+TYhbox_close.wav
+TYhbox_tune.wav
+TYhbox_pickup.wav
+TYhbox_putdown.wav
+TYhbox_ghostgiggle01.wav
+TYhbox_ghostgiggle02.wav
+TYhbox_ghostgroan01.wav
+TYhbox_ghostgroan02.wav

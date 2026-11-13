@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Red Socks.clo",
+  "origin": "installation",
+  "size": 83704,
+  "sha256": "220426b826a60b6f2cecc0224ebf0677fcb69fbfc57d25ef069ba80333979b1c",
+  "manifest": {
+    "source": "Resource/Clothes/Red Socks.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 24576,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 20608
+    },
+    "sha256": {
+      "pe/headers.bin": "0e8fe8c2c439c51fb4667a67f263422b39bf785deb07458fc4916904b642cf64",
+      "pe/.text.bin": "e2bb884ca9978a03b264fe3ea37d9f6676c0c6c8a4fc9fabf6bab810225bc5d8",
+      "pe/.rdata.bin": "85dfe98b1cb44adf95d29a591697d0e134a30322d8a070347f26973b7f061166",
+      "pe/.data.bin": "5c77c193dbbd3add93e53d8c1f47e40a0e6a6c203fc02ce4ff40272db444f65a",
+      "pe/.reloc.bin": "d1693d7093d81d133910bfbd176ddcdf5818b4b6c3cec11873235c96440ab7ad",
+      "pe/debug.bin": "5429700879b53c882e617f1c6c166ff1eaadf876f03a8de2257e8f5f0b68f02f"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Socks/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Argyle Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SOXRED", "language": 1033, "codepage": 0, "rva": 17152, "size": 5112, "sha256": "3c820ca69b459ee2bd1d98b77d43af5e867d0b474d6e2de01b60d4857aab5dc9", "kind": "lnz", "file": "lnz/CLOT_SOXRED.clz"},
+    {"type": "SPR", "name": "CLOT_SOXRED", "language": 1033, "codepage": 0, "rva": 22264, "size": 12642, "sha256": "a40a00cf00ea457c7d1041a5e52c2512c382ad9eddaac10e1b665895230f37e5", "kind": "sprites", "file": "sprites/CLOT_SOXRED.spr", "note": {"label": "Red Socks", "preview": "sprites/CLOT_SOXRED.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SOXRED_AWAY", "language": 1033, "codepage": 0, "rva": 34912, "size": 1787, "sha256": "659f7f4de6bf454e0f5249e2d321e934fb7d601b6e4a6cfb43ed83f3ae2176f9", "kind": "sprites", "file": "sprites/CLOT_SOXRED_AWAY.spr", "note": {"preview": "sprites/CLOT_SOXRED_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SOXRED", "language": 1033, "codepage": 0, "rva": 36704, "size": 42, "sha256": "67bbcf0a2992c23fe8224ecdc1aecebec9d25a6d18f9ac63cfffb7597eeb7d83", "kind": "text", "file": "text/BEVENT_CLOT_SOXRED.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SOXRED", "language": 1033, "codepage": 0, "rva": 36752, "size": 60, "sha256": "f935bbcad0cdcbbe5f84bbc4c7dd4b468cb1439fd094269c5ed692e9bf84f0e3", "kind": "text", "file": "text/SOUNDS_CLOT_SOXRED.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 36816, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 36896, "size": 90, "sha256": "0bc82d87fe7d1ec3a3c2a75e68ff4866d1fbf6d7cdab03d2ca3a99c287dcff04", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17072, "size": 76, "sha256": "2b7afa42493d605124772569d7f9fdbd5cf0dda8e5086b12258861c6e685bef1", "kind": "load info", "file": "load info.json"}
+  ]
+}

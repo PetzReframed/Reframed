@@ -14,6 +14,7 @@
 !tools/
 !tools/verify-native-wasm.cjs
 !tools/build_web_release.mjs
+!tools/http_brotli.mjs
 !tools/prepare_http_compression.py
 !deploy/
 !deploy/**

@@ -1,0 +1,12 @@
+{
+ "FOPBRUSHIN": {"file": "sounds/FOPBRUSHIN.wav", "label": "fopbrushin", "format": "IMA ADPCM, 22050 Hz, mono, 0.464 s", "lists": {"Toyz/Paint Can.toy SOUNDS_PCAN_X1": [0]}},
+ "FOPBRUSHOUT": {"file": "sounds/FOPBRUSHOUT.wav", "label": "fopbrushout", "format": "IMA ADPCM, 22050 Hz, mono, 0.498 s", "lists": {"Toyz/Paint Can.toy SOUNDS_PCAN_X1": [1]}},
+ "FOPCANDROP1": {"file": "sounds/FOPCANDROP1.wav", "label": "fopcandrop1", "format": "IMA ADPCM, 22050 Hz, mono, 0.395 s", "lists": {"Toyz/Paint Can.toy SOUNDS_PCAN_X1": [2]}},
+ "FOPCANDROP2": {"file": "sounds/FOPCANDROP2.wav", "label": "fopcandrop2", "format": "IMA ADPCM, 22050 Hz, mono, 0.449 s", "lists": {"Toyz/Paint Can.toy SOUNDS_PCAN_X1": [3]}},
+ "FOPCANPICK1": {"file": "sounds/FOPCANPICK1.wav", "label": "fopcanpick1", "format": "IMA ADPCM, 22050 Hz, mono, 0.319 s", "lists": {"Toyz/Paint Can.toy SOUNDS_PCAN_X1": [4]}},
+ "FOPCANPICK2": {"file": "sounds/FOPCANPICK2.wav", "label": "fopcanpick2", "format": "IMA ADPCM, 22050 Hz, mono, 0.381 s", "lists": {"Toyz/Paint Can.toy SOUNDS_PCAN_X1": [5]}},
+ "FOPCANPICK3": {"file": "sounds/FOPCANPICK3.wav", "label": "fopcanpick3", "format": "IMA ADPCM, 22050 Hz, mono, 0.444 s", "lists": {"Toyz/Paint Can.toy SOUNDS_PCAN_X1": [6]}},
+ "FOPCANPICK4": {"file": "sounds/FOPCANPICK4.wav", "label": "fopcanpick4", "format": "IMA ADPCM, 22050 Hz, mono, 0.407 s", "lists": {"Toyz/Paint Can.toy SOUNDS_PCAN_X1": [7]}},
+ "PBRUSH1": {"file": "sounds/PBRUSH1.wav", "label": "pbrush1", "format": "IMA ADPCM, 22050 Hz, mono, 0.329 s", "lists": {"Toyz/Paint Can.toy SOUNDS_PCAN_X1": [8]}},
+ "PBRUSH2": {"file": "sounds/PBRUSH2.wav", "label": "pbrush2", "format": "IMA ADPCM, 22050 Hz, mono, 0.384 s", "lists": {"Toyz/Paint Can.toy SOUNDS_PCAN_X1": [9]}}
+}

@@ -172,3 +172,19 @@ body.game-window{background:#202020;color:#222}
 [data-browser-options] button:hover:not(:disabled){background:#d4d0c8}
 [data-browser-options] button:active:not(:disabled){border-color:#666 #fff #fff #666}
 [data-browser-options] textarea{border:2px inset #d4d0c8;border-radius:0;background:#fff;color:#000}
+/* The start button: the game icon on a raised key that lifts under the pointer and goes down when pressed. */
+.run-button.run-icon{width:140px;height:128px;padding:0!important;font-size:0!important;color:transparent;background:url(/icons/icon-96.png) center/96px 96px no-repeat,linear-gradient(#fffef4,#efe9cf)!important;image-rendering:pixelated;border:2px solid #1b1b1b;border-radius:16px;box-shadow:0 6px 0 #173b3d,0 12px 20px rgba(0,0,0,.3);transition:transform .08s,box-shadow .08s,filter .08s}
+.run-button.run-icon:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 0 #173b3d,0 16px 24px rgba(0,0,0,.32);filter:brightness(1.05)}
+.run-button.run-icon:active:not(:disabled){transform:translateY(5px);box-shadow:0 1px 0 #173b3d,0 3px 6px rgba(0,0,0,.3)}
+.run-button.run-icon:focus-visible{outline:3px solid #ff0;outline-offset:4px}
+.run-button.run-icon:disabled{filter:grayscale(.7);opacity:.75;cursor:default}
+@media(prefers-reduced-motion:reduce){.run-button.run-icon{transition:none}}
+/* The first loading line (web/index.html), and any message that takes its place before the game page is shown, stands
+   where the game window will appear: the middle of the 1024 by 742 game area at the top of a wide page, or of the
+   fitted game on a page narrower than 1056 pixels (browserMobilePlacement in browser-mobile-layout.js: an 8-pixel
+   margin, 64 pixels kept below for the touch bar, or a 148-pixel column beside it on a touch screen held sideways). */
+#bootstrap-status{position:fixed;left:50%;top:min(387px,calc(100vh - 40px));transform:translate(-50%,-50%);margin:0;width:max-content;max-width:min(560px,calc(100vw - 32px));text-align:center}
+@media (max-width:1055.98px){#bootstrap-status{left:calc(8px + min(512px,(100vw - 16px) / 2,(100vh - 72px) * 0.6900));top:calc(8px + min(371px,(100vw - 16px) * 0.3623,(100vh - 72px) / 2))}}
+@media (max-width:1055.98px) and (any-pointer:coarse) and (orientation:landscape){#bootstrap-status{left:calc(8px + min(512px,(100vw - 172px) / 2,(100vh - 16px) * 0.6900));top:calc(8px + min(371px,(100vw - 172px) * 0.3623,(100vh - 16px) / 2))}}
+/* Port: the start-up Intro pages minimize the main window, as the original does; its taskbar-style restore button (window.restore_minimized) is not shown while an Intro page is open. */
+body:has([role=dialog]:is([data-native-dialog-id="2006"],[data-native-dialog-id="2007"],[data-native-dialog-id="2000"])) [data-native-taskbar-button]{display:none!important}

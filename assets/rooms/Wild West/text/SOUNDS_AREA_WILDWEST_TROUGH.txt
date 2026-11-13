@@ -1,0 +1,9 @@
+Sounds root path=.
+Art\Sprites\Area\WildWest\Sounds\pumpdrops01.wav
+Art\Sprites\Area\WildWest\Sounds\pumpsingledrop01.wav
+Art\Sprites\Area\WildWest\Sounds\pumpsingledrop02.wav
+Art\Sprites\Area\WildWest\Sounds\waterdrop01.wav
+Art\Sprites\Area\WildWest\Sounds\waterdrop02.wav
+Art\Sprites\Area\WildWest\Sounds\pumpwater01.wav
+Art\Sprites\Area\WildWest\Sounds\pumpwater02.wav
+Art\Sprites\Area\WildWest\Sounds\pumpwater03.wav

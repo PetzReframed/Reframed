@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Green Flying Disk.toy",
+  "origin": "installation",
+  "size": 111980,
+  "sha256": "a79aeca1d39dc412fca638fa59dd43abc532d09a865124e52fc85bde98cd6663",
+  "manifest": {
+    "source": "Resource/Toyz/Green Flying Disk.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 53248,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 69632,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 73728,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 52112
+    },
+    "sha256": {
+      "pe/headers.bin": "e1e340fb2443b7cd7f0f66d7975b622165c0454b8a889e206b24541754a45803",
+      "pe/.text.bin": "4b30a42fec9a5554753f3c7331f31be1fdf947ba5cb43c4f39e3fa3779eb27a0",
+      "pe/.rdata.bin": "94a8da88534f1401eb5365837b21dee9651fb5da51e116585d0ac132b6e04c75",
+      "pe/.data.bin": "c2bf59083176a7d950798f669c204c0155ed4352934a89d3a31645c5594493c7",
+      "pe/.reloc.bin": "9d0c200a4bd71241c25cf76af99c5af30d1a2712285e7b6672b23add1ae2f4ae",
+      "pe/debug.bin": "bcd05222b96de332e2631036a10dbc6f82cff99ce51a5954c6f0cf2c6779137d"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "TOSS_G1", "language": 1033, "codepage": 0, "rva": 17568, "size": 22630, "sha256": "65e6f2494861994ef841faca5526ce34b7517dd36ae48995d8a11d7a61e334e0", "kind": "sprites", "file": "sprites/TOSS_G1.spr", "note": {"label": "Green Flying Disk", "preview": "sprites/TOSS_G1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "TOSS_G1_AWAY", "language": 1033, "codepage": 0, "rva": 40200, "size": 2254, "sha256": "90819723e89c2be7868ec9f5e400a37f460b1aa6471db98131e9255356c925f4", "kind": "sprites", "file": "sprites/TOSS_G1_AWAY.spr", "note": {"preview": "sprites/TOSS_G1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_TOSS_G1", "language": 1033, "codepage": 0, "rva": 42456, "size": 42, "sha256": "396348c2fbf621b9a48d2a0e645cf27a77dc0f34de17b62e92f0fca28ad9d464", "kind": "text", "file": "text/BEVENT_TOSS_G1.txt"},
+    {"type": "TXT", "name": "SOUNDS_TOSS_G1", "language": 1033, "codepage": 0, "rva": 42504, "size": 182, "sha256": "24f32a226b9d886a5182d4f4de024505aed656b3a02d460563b1c240549b11b2", "kind": "text", "file": "text/SOUNDS_TOSS_G1.txt"},
+    {"type": "WAV", "name": "TY_FRISBEELAND01", "language": 1033, "codepage": 0, "rva": 42688, "size": 4372, "sha256": "db4b60ccc6f6b922f7445b05e6f7b54a341605f10c4f3ce7678da19ed769ca80", "kind": "sounds", "file": "sounds/TY_FRISBEELAND01.wav", "note": {"label": "ty_frisbeeland01", "shipped": {"riffSize": 4372, "dataSize": 4280}, "wavSha256": "c7debbc537eb0c0f111b6bdcd71b9f25bfbbb2e53f022c964c359820586270ac"}},
+    {"type": "WAV", "name": "TY_FRISBEELAND02", "language": 1033, "codepage": 0, "rva": 47064, "size": 3564, "sha256": "d9469feee54556b37eed3d6607fe5e3b0fa662cc7301f908ff10754d291f0e52", "kind": "sounds", "file": "sounds/TY_FRISBEELAND02.wav", "note": {"label": "ty_frisbeeland02", "shipped": {"riffSize": 3563, "dataSize": 3478}, "wavSha256": "ddc15d8ec4fe8c9640d743f00d5581bd3e1044f43b14ccac50678cfc06665cc2"}},
+    {"type": "WAV", "name": "TY_FRISBEELAND03", "language": 1033, "codepage": 0, "rva": 50632, "size": 4132, "sha256": "0671976765ebf83a11f2b254602a04f4d7b9a6ee54973c20720577a73a568fb9", "kind": "sounds", "file": "sounds/TY_FRISBEELAND03.wav", "note": {"label": "ty_frisbeeland03", "shipped": {"riffSize": 4131, "dataSize": 4042}, "wavSha256": "0ad77c2f3a6f10c364adbfadc72fd72d8c0bbbadae75bd1a4fade9ddb4e323c1"}},
+    {"type": "WAV", "name": "TY_FRISBEEPICK", "language": 1033, "codepage": 0, "rva": 54768, "size": 2658, "sha256": "125d799d5b8cc6e79f6a653c6146dcb85381e46212c43843e0a75d9e47faed6a", "kind": "sounds", "file": "sounds/TY_FRISBEEPICK.wav", "note": {"label": "ty_frisbeepick", "shipped": {"riffSize": 2657, "dataSize": 2575}, "wavSha256": "955a844c86c621ca9949785efe74ee9978cd74b9c22a36f8582546e8aecef2aa"}},
+    {"type": "WAV", "name": "TY_FRISBEETHROW02", "language": 1033, "codepage": 0, "rva": 57432, "size": 6544, "sha256": "87ca32b1a4b0a9ce0670955c72c11d9b9fdfe081313c8671e496b7f15cf2781e", "kind": "sounds", "file": "sounds/TY_FRISBEETHROW02.wav", "note": {"label": "ty_frisbeethrow02", "shipped": {"riffSize": 6543, "dataSize": 6437}, "wavSha256": "a2d0355b0afc2005260411ad0803c0bb59e1aa60a3a57a03029f4f09a2ae6694"}},
+    {"type": "WAV", "name": "TY_FRISBEETHROW03", "language": 1033, "codepage": 0, "rva": 63976, "size": 4314, "sha256": "af412bb362f737d16dffacb39a882a4fdc7b1a325c878dd7479f0cc4c2c63c6e", "kind": "sounds", "file": "sounds/TY_FRISBEETHROW03.wav", "note": {"label": "ty_frisbeethrow03", "shipped": {"riffSize": 4313, "dataSize": 4221}, "wavSha256": "acb9d8b069c9e069ad89ac420a656c508c25cee08cc73e841599549d150a0f63"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 68296, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 68376, "size": 114, "sha256": "7bbc062b0e3daee38732a2890a8a4a57b65814b87cb43319b6a6d8377023f8f7", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17488, "size": 76, "sha256": "086429c78f0c8f478a9c2ebac1d1afa257bc89f749eae38eebb25cb3ec8f3b13", "kind": "load info", "file": "load info.json"}
+  ]
+}

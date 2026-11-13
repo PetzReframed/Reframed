@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Reindeer Sweater.clo",
+  "origin": "installation",
+  "size": 116695,
+  "sha256": "6b7ddf791ff17960485b417fe2356aebb55608099cc3e4a3bca4e4f3c952c4c6",
+  "manifest": {
+    "source": "Resource/Clothes/Reindeer Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 55296
+    },
+    "sha256": {
+      "pe/headers.bin": "71b21ed5676c95add17222bb114233f33ea9e7b8e113877eb7fc95242d0d3e22",
+      "pe/.text.bin": "9a35fc79d8feabf479b820aaa76543a2252afe649fce8068e64b7c0953eeed1c",
+      "pe/.rdata.bin": "2652ebc89cd016bf4f4d91c555c11d656f7055f9d254b09c6400c497d343cf8b",
+      "pe/.data.bin": "5b33e926914b53080b2f90d8e7ebf6ab92d74dc74094282d75bfc262b02572d7",
+      "pe/.reloc.bin": "0c770741f948dc27e47862260e424e3478420d37d3d2654f53549f48677a0182",
+      "pe/debug.bin": "39885ab325f8c1908b5aab6db68ee76d7c4cb94c1b2987fe0019e86bdc382df1"
+    }
+  },
+  "shared": {
+    "pe/.text.bin": "clothes/Easter Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATERREINDEER", "language": 1033, "codepage": 0, "rva": 17264, "size": 1866, "sha256": "018d4a8def13ef955353fcd351ed6fb828ada0b32c214141b09a83c25aa4f4fd", "kind": "lnz", "file": "lnz/CLOT_SWEATERREINDEER.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERREINDEER", "language": 1033, "codepage": 0, "rva": 19136, "size": 47153, "sha256": "fdfbe015562fe3530ebc34eca089dad29aa4576469aa65da77ddc70a28a8b453", "kind": "sprites", "file": "sprites/CLOT_SWEATERREINDEER.spr", "note": {"label": "Reindeer Sweater", "preview": "sprites/CLOT_SWEATERREINDEER.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERREINDEER_AWAY", "language": 1033, "codepage": 0, "rva": 66296, "size": 5086, "sha256": "71f41b115d7602bc60bdaa70ebaa3e36d2add1416cccc84cbc384739a1340c16", "kind": "sprites", "file": "sprites/CLOT_SWEATERREINDEER_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERREINDEER_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERREINDEER", "language": 1033, "codepage": 0, "rva": 17216, "size": 42, "sha256": "9f87045bdcc02b205b04f2a905e48efcbdfac026d2dd1d6cf1908972bc74be81", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERREINDEER.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERREINDEER", "language": 1033, "codepage": 0, "rva": 71384, "size": 74, "sha256": "083f335d30a03fca6ebe4d5d7bb63d8caa36a12cfca3c8899807eba4514e437c", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERREINDEER.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 71464, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 71544, "size": 136, "sha256": "4ccc29c064dc2e39caf71fd183861013b82516834cfb18e1bc4c549ee93a25bd", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17136, "size": 76, "sha256": "71c532d35282e713b08856014aaee9742fd85250c4d284dc35803b0705615d79", "kind": "load info", "file": "load info.json"}
+  ]
+}

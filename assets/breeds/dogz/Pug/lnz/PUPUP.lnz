@@ -1,0 +1,54 @@
+; pug puppy
+
+[Default Linez File]
+\ptzfiles\dog\pu\pu.lnz
+
+[Default Scales];adult 100 100
+85 		normal pet scale
+90		normal ball scale
+
+[Leg Extension];adult 10, 6
+0
+-4
+
+[Body Extension];adult 0
+-10
+
+[Face Extension];adult 0
+-20
+
+[Ear Extension];adult 100
+100
+
+[Head Enlargement];adult 107
+125             		
+-3						
+
+[Feet Enlargement];adult 110, 0
+115
+0
+
+[Ball Size Override]
+54,	-10
+8,	2		
+14,	5
+32,	2
+38,	5
+49,	-19
+48,	-17
+50,	3
+23,	-1
+47,	-1
+0,	2
+24,	2
+56,	5
+54,	-26
+80,	50
+81,	50
+57,	7
+58,	8
+59,	8
+60,	8
+61,	7
+62,	8
+7,	-3

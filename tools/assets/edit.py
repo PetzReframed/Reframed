@@ -1,0 +1,570 @@
+"""python -m tools.assets accept <path>...: take edited files of the asset tree into its records, so the build makes
+the game's files from them.
+
+Each named file is read back by the kind converter that wrote it and checked (tools/assets/validate.py: a bitmap is
+still an uncompressed Windows bitmap with the original's colour depth and palette, a sound is a WAVE the game's
+decoder plays, JSON and every other kind make resource bytes that convert back to the same file). The module is then
+put together again: a resource that changed size gets a new place in the resource section (pe.relayout) and the parts
+of the module that move are stored beside the original ones under pe/edited/, so the original parts stay as they
+were. module.json and index.json record the new sizes and SHA-256 and, under "edited", the original ones; when every
+edited file of a module is back to its original bytes, accept restores the original records.
+
+The game's code pins the original bytes of most modules and of many files (tools/assets/pins.py finds where): an
+edit there cannot reach the game until that code follows accepted edits, so accept refuses it unless --force (for a
+scratch tree). Code (pe/) is not an asset and cannot be accepted.
+"""
+
+from __future__ import annotations
+
+from hashlib import sha256
+import json
+from pathlib import Path, PurePosixPath
+
+from tools.assets import fonts as font_files, tables
+from tools.assets.add import load_index, mark_same, text_entries
+from tools.assets.build import read_file
+from tools.assets.extract import asset_row, entry_row, module_json, put
+from tools.assets.index import write_index
+from tools.assets.kinds import RAW, Entry, is_preview, kinds as registered_kinds
+from tools.assets.pe import read_pe, relayout, split
+from tools.assets.pins import pin_index, runtime_files
+from tools.assets.tree import GAME_ROOT, order_key
+from tools.assets.validate import check_plain, check_resource
+
+
+class AcceptError(ValueError):
+    """An edited file the records cannot take (yet)."""
+
+
+def digest(data: bytes) -> str:
+    return sha256(data).hexdigest()
+
+
+def tree_relative(path: str | Path, game: Path) -> str:
+    candidate = Path(path)
+    for base in (Path.cwd(), game):
+        full = (candidate if candidate.is_absolute() else base / candidate).resolve()
+        if full.is_relative_to(game) and full.exists():
+            return full.relative_to(game).as_posix()
+    raise AcceptError(f"{path} is not a file of the asset tree {game}")
+
+
+def kind_files(game: Path, folder: str, kind, shared: dict) -> dict:
+    """Every file of a kind in a module folder, as the build reads them (previews left out)."""
+    names = set()
+    directory = game / folder / kind.KIND
+    if directory.is_dir():
+        names |= {p.relative_to(game / folder).as_posix() for p in directory.rglob("*")
+                  if p.is_file() and not is_preview(p.name) and not p.name.endswith(".part")}
+    if (game / folder / f"{kind.KIND}.json").is_file():
+        names.add(f"{kind.KIND}.json")
+    names |= {path for path in shared if path.startswith(kind.KIND + "/") or path == kind.KIND + ".json"}
+    return {path: read_file(game, folder, path, shared) for path in sorted(names)}
+
+
+def module_entries(doc: dict, folder: str) -> list:
+    entries = [Entry(row["type"], row["name"], row["language"], row["codepage"], None, row["file"],
+                     json.loads(json.dumps(row.get("note", {}))), folder, doc["install"], row["size"], row["sha256"],
+                     rva=row["rva"]) for row in doc["entries"]]
+    for entry in entries:
+        entry.module_entries = entries
+    return entries
+
+
+class Session:
+    """One accept run over the tree: the index, the kinds, the pins and what changed."""
+
+    def __init__(self, game: Path, built: Path | None, force: bool, log):
+        self.game, self.force, self.log = game, force, log
+        self.index = load_index(game)
+        self.registered = registered_kinds()
+        self.kinds = {kind.KIND: kind for kind in self.registered} | {RAW.KIND: RAW}
+        self.pins = pin_index()
+        self.built = built
+        self.accepted: list = []
+        self.context = None
+        self.touched: set = set()  # module folders accepted in this run (their text is read from their edits)
+        self.pending: dict = {}  # path -> bytes to write, or None to remove; nothing is written before every check passed
+
+    def write(self, path: Path, data: bytes) -> None:
+        self.pending[path] = data
+
+    def delete(self, path: Path) -> None:
+        self.pending[path] = None
+
+    def commit(self) -> None:
+        for path, data in sorted(self.pending.items()):
+            if data is None:
+                path.unlink(missing_ok=True)
+            elif not path.is_file() or path.read_bytes() != data:
+                put(path, data, set())
+        for path in sorted({path.parent for path in self.pending}, reverse=True):
+            if path.is_dir() and path.name == 'edited' and not any(path.iterdir()):
+                path.rmdir()
+
+    # --- what a path is -------------------------------------------------------------------------------------------
+    def classify(self, paths) -> tuple[dict, list, bool, list]:
+        modules = {row["tree"]: row for row in self.index["modules"]}
+        plain = {row["tree"]: row for row in self.index["files"]}
+        assets = {row["path"]: row for row in self.index["assets"]}
+        fonts = {f"fonts/{name}" for name in self.index["fonts"]["files"]}
+        touched, files, font, table_files = {}, [], False, []
+        for path in paths:
+            name = tree_relative(path, self.game)
+            if name in plain:
+                files.append(plain[name])
+            elif name in fonts:
+                font = True
+            elif name in assets:
+                row = assets[name]
+                if row["kind"] == "pe":
+                    raise AcceptError(f"{name} is code or headers of the original module, not an asset")
+                if row["kind"] == "tables":
+                    table_files.append(name)
+                    continue
+                touched.setdefault(row["module"], set()).add(name.removeprefix(row["module"] + "/"))
+            elif any(name.startswith(tree + "/") for tree in modules):
+                raise AcceptError(f"{name} is not one of its module's files (index.json lists them)")
+            else:
+                raise AcceptError(f"{name} is not a file of the asset tree's index")
+        return touched, files, font, table_files
+
+    # --- the game's code ----------------------------------------------------------------------------------------
+    def pinned(self, label: str, checksums: list) -> None:
+        places = sorted({place for checksum in checksums for place in runtime_files(self.pins.get(checksum, []))})
+        if not places:
+            return
+        message = (f"{label}: the game's code checks the original bytes here ({', '.join(places[:6])}"
+                   f"{' ...' if len(places) > 6 else ''}); the game would refuse the edited file until that code "
+                   "follows accepted edits (asset-layout.md, Editing an asset)")
+        if not self.force:
+            raise AcceptError(message + ". --force accepts it anyway (for a scratch tree).")
+        self.log("warning: " + message)
+
+    def previous(self, target: str | None, checksum: str) -> bytes | None:
+        """The built file as the records describe it now (for comparing an edit with what it replaces)."""
+        if self.built is None or target is None:
+            return None
+        path = self.built / target
+        if path.is_file():
+            data = path.read_bytes()
+            if digest(data) == checksum:
+                return data
+        return None
+
+    def prepare(self, tree: str, entries: list) -> None:
+        """Give the kinds' prepare hooks what extract gives them (sound lists, the palette), once per run; the module
+        being accepted contributes its edited text."""
+        if self.context is None:
+            self.context = text_entries(self.game, self.index, self.registered, skip=self.touched)
+        context = dict(self.context)
+        context[tree] = [entry for entry in entries if entry.type == "TXT" or (entry.type, entry.name) == ("BMP", "PALETTE")]
+        everything = [entry for name in sorted(context, key=order_key) for entry in context[name]]
+        for kind in self.registered:
+            if hasattr(kind, "prepare"):
+                kind.prepare(everything)
+
+    # --- a module -----------------------------------------------------------------------------------------------
+    def module(self, tree: str, named: set) -> None:
+        game = self.game
+        doc = json.loads((game / tree / "module.json").read_text(encoding="utf-8"))
+        row = next(r for r in self.index["modules"] if r["tree"] == tree)
+        shared = doc.get("shared", {})
+        entries = module_entries(doc, tree)
+        rows = {entry: r for entry, r in zip(entries, doc["entries"])}
+        groups: dict = {}
+        for entry in entries:
+            groups.setdefault(rows[entry]["kind"], []).append(entry)
+        named_kinds = {kind for kind, members in groups.items() if any(self.owns(kind, path) for path in named)}
+        payloads, changed = {}, {}
+        for kind_name, members in groups.items():
+            kind = self.kinds[kind_name]
+            try:
+                result = kind.from_files(kind_files(game, tree, kind, shared), members)
+            except Exception as error:  # a converter that cannot read an edited file says why
+                raise AcceptError(f"{tree}: the {kind_name} converter cannot read its files: {error}") from error
+            for entry in members:
+                data = result.get(entry)
+                if data is None:
+                    raise AcceptError(f"{tree}: {entry.file} makes no bytes for resource {entry.key}")
+                payloads[entry] = data
+                if digest(data) != entry.sha256:
+                    if entry.file not in named:
+                        raise AcceptError(f"{tree}/{entry.file} changed too; name it to accept it")
+                    changed[entry] = data
+        original_doc = (doc.get("edited") or {}).get("original")
+        original_rows = {(r["type"], r["name"], r["language"]): r for r in (original_doc or doc)["entries"]}
+        built_module = self.previous(row.get("target"), doc["sha256"]) if doc["pe"] is not None else None
+        before = {e.key: e.data for e in read_pe(built_module).entries} if built_module else {}
+        for entry, data in changed.items():
+            problems, notes = check_resource(rows[entry]["kind"], entry.type, data, before.get(entry.key))
+            if problems:
+                raise AcceptError(f"{tree}/{entry.file}: " + "; ".join(problems))
+            for note in notes:
+                self.log(f"{tree}/{entry.file}: {note}")
+        if changed:
+            original = (original_doc or doc)
+            self.pinned(f"{tree} ({', '.join(sorted({e.file for e in changed}))})",
+                        [original["sha256"], *(original_rows[e.key]["sha256"] for e in changed)])
+        # Every named kind is written again by its converter from the new bytes and must read back the same.
+        full = [Entry(e.type, e.name, e.language, e.codepage, payloads[e], None, {}, tree, doc["install"],
+                      len(payloads[e]), digest(payloads[e]), rva=e.rva) for e in entries]
+        for copy in full:
+            copy.module_entries = full
+        copies = dict(zip(entries, full))
+        self.prepare(tree, full)
+        new_files: dict = {}
+        renames: dict = {}  # entry -> its new file (a converter names it after text the edit changed)
+        for kind_name in sorted(named_kinds):
+            kind, members = self.kinds[kind_name], groups[kind_name]
+            made = kind.to_files([copies[e] for e in members])
+            for entry in members:
+                if copies[entry].file != entry.file:
+                    if entry.file not in named:  # a name taken from text another edited file changed
+                        raise AcceptError(f"{tree}: the {kind_name} converter now names {entry.file} "
+                                          f"{copies[entry].file!r}; name that file too")
+                    renames[entry] = copies[entry].file
+            blank = [Entry(e.type, e.name, e.language, e.codepage, None, copies[e].file,
+                           json.loads(json.dumps(copies[e].note)), tree, doc["install"], len(payloads[e]),
+                           digest(payloads[e])) for e in members]
+            for copy in blank:
+                copy.module_entries = blank
+            back = kind.from_files(dict(made), blank)
+            if any(back.get(copy) != payloads[e] for e, copy in zip(members, blank)):
+                raise AcceptError(f"{tree}: the {kind_name} files do not convert back to the same resources")
+            new_files.update(made)
+        notes = {entry: copies[entry].note for entry in entries if rows[entry]["kind"] in named_kinds}
+        self.write_module(tree, doc, row, entries, rows, payloads, changed, new_files, notes, original_doc, renames)
+
+    @staticmethod
+    def owns(kind: str, path: str) -> bool:
+        return path.startswith(kind + "/") or path == kind + ".json"
+
+    def write_module(self, tree, doc, row, entries, rows, payloads, changed, new_files, notes, original_doc, renames):
+        game = self.game
+        if original_doc is None:
+            original_doc = {"size": doc["size"], "sha256": doc["sha256"], "pe": doc["pe"],
+                            "shared": doc.get("shared", {}), "entries": json.loads(json.dumps(doc["entries"]))}
+        original_rows = {(r["type"], r["name"], r["language"]): r for r in original_doc["entries"]}
+        reverted = all(digest(payloads[e]) == original_rows[e.key]["sha256"] for e in entries)
+        # The files: what the converters wrote (previews too, untracked), and the tree's records of them.
+        for path, payload in sorted(new_files.items()):
+            self.write(game / tree / path, payload)
+        assets = [r for r in self.index["assets"] if r["module"] == tree]
+        recorded = {r["path"].removeprefix(tree + "/"): r for r in assets}
+        for entry, new in renames.items():
+            old, current = entry.file, recorded.pop(entry.file)
+            if new in recorded:
+                raise AcceptError(f"{tree}: {new} is already a file of the module")
+            first_path = (current.get("edited") or {}).get("originalPath", old)
+            current["path"] = f"{tree}/{new}"
+            recorded[new] = current
+            if new != first_path:
+                current.setdefault("edited", {"originalSize": current["size"], "originalSha256": current["sha256"]})
+                current["edited"]["originalPath"] = first_path
+            elif current.get("edited"):
+                current["edited"].pop("originalPath", None)
+            rows[entry]["file"] = new
+            if old not in new_files and all(rows[e]["file"] != old for e in entries):
+                self.delete(game / tree / old)
+                stale = old.rsplit(".", 1)[0] + ".preview.png"
+                if (game / tree / stale).is_file():
+                    self.delete(game / tree / stale)
+        for path, payload in sorted(new_files.items()):
+            if is_preview(path):
+                continue
+            current = recorded.get(path)
+            if current is None:
+                raise AcceptError(f"{tree}: the converter wrote {path}, which the module did not have")
+            first = (current.get("edited") or {}).get("originalSha256", current["sha256"])
+            first_size = (current.get("edited") or {}).get("originalSize", current["size"])
+            current.update(size=len(payload), sha256=digest(payload))
+            current.pop("sameAs", None)
+            moved = (current.get("edited") or {}).get("originalPath")
+            if digest(payload) == first and not moved:
+                current.pop("edited", None)
+            else:
+                current["edited"] = {"originalSize": first_size, "originalSha256": first,
+                                     **({"originalPath": moved} if moved else {})}
+        for entry in entries:
+            if entry in notes:
+                rows[entry]["note"] = notes[entry]
+                if not notes[entry]:
+                    rows[entry].pop("note", None)
+        if reverted:
+            doc["pe"] = original_doc["pe"]
+            doc["entries"] = original_doc["entries"]
+            doc.pop("shared", None)
+            if original_doc.get("shared"):
+                doc["shared"] = original_doc["shared"]
+            doc["size"], doc["sha256"] = original_doc["size"], original_doc["sha256"]
+            doc.pop("edited", None)
+            row.update(size=doc["size"], sha256=doc["sha256"])
+            row.pop("edited", None)
+            self.drop_edited_parts(tree, doc)
+            self.log(f"{tree}: back to its original bytes")
+        elif doc["pe"] is None:
+            for entry in entries:  # Petz 5.exe is not rebuilt: its resources go into the packets
+                rows[entry].update(size=len(payloads[entry]), sha256=digest(payloads[entry]))
+            doc["edited"] = {"original": original_doc}
+        else:
+            shared = doc.get("shared", {})
+            parts = {path: read_file(game, tree, path, shared) for path in doc["pe"]["sha256"]}
+            data = relayout(doc["pe"], parts, entries, payloads)
+            module = read_pe(data)
+            got = {entry.key: entry for entry in module.entries}
+            if set(got) != {e.key for e in entries} or any(got[e.key].data != payloads[e] for e in entries):
+                raise AcceptError(f"{tree}: the module put together again does not hold the edited resources")
+            description, new_parts = split(module)
+            renamed, keep = {}, {}
+            for path, payload in new_parts.items():
+                if parts.get(path) == payload:
+                    keep[path] = path
+                else:
+                    renamed[path] = "pe/edited/" + path.removeprefix("pe/")
+            description = remap(description, renamed)
+            for old, new in renamed.items():
+                self.write(game / tree / new, new_parts[old])
+            doc["pe"] = description
+            doc["shared"] = {path: copy for path, copy in shared.items() if path in keep}
+            if not doc["shared"]:
+                doc.pop("shared")
+            for entry in entries:
+                rows[entry].update(rva=got[entry.key].rva, size=len(payloads[entry]), sha256=digest(payloads[entry]))
+            doc["size"], doc["sha256"] = len(data), digest(data)
+            doc["edited"] = {"original": original_doc}
+            row.update(size=doc["size"], sha256=doc["sha256"],
+                       edited={"originalSize": original_doc["size"], "originalSha256": original_doc["sha256"]})
+            self.drop_edited_parts(tree, doc)
+            existing = {r["path"]: r for r in self.index["assets"] if r["module"] == tree}
+            for old, new in renamed.items():
+                payload = new_parts[old]
+                if f"{tree}/{new}" in existing:
+                    existing[f"{tree}/{new}"].update(size=len(payload), sha256=digest(payload))
+                else:
+                    self.index["assets"].append(asset_row(tree, new, "pe", payload, []))
+            self.order_assets()
+        self.order_assets()
+        self.write(game / tree / "module.json", module_json(doc))
+        self.accepted += [{"file": f"{tree}/{entry.file}", "resource": list(entry.key), "size": len(payloads[entry]),
+                           "originalSize": original_rows[entry.key]["size"]} for entry in changed]
+        if changed or reverted:
+            self.log(f"{tree}: accepted {len(changed)} changed resources" + (" (all original again)" if reverted else ""))
+
+    def drop_edited_parts(self, tree: str, doc: dict) -> None:
+        """Remove pe/edited/ files (and their index rows) the module no longer uses."""
+        used = set(doc["pe"]["sha256"]) if doc["pe"] else set()
+        for asset in [r for r in self.index["assets"] if r["module"] == tree and r["kind"] == "pe"]:
+            path = asset["path"].removeprefix(tree + "/")
+            if path.startswith("pe/edited/") and path not in used:
+                self.delete(self.game / asset["path"])
+                self.index["assets"].remove(asset)
+
+    def order_assets(self) -> None:
+        position = {row["tree"]: at for at, row in enumerate(self.index["modules"])}
+        self.index["assets"].sort(key=lambda r: (position[r["module"]], r["path"].removeprefix(r["module"] + "/").lower()))
+
+    # --- plain files, fonts, tables -------------------------------------------------------------------------------
+    def plain(self, row: dict) -> None:
+        data = (self.game / row["tree"]).read_bytes()
+        first = (row.get("edited") or {}).get("originalSha256", row["sha256"])
+        first_size = (row.get("edited") or {}).get("originalSize", row["size"])
+        if digest(data) == row["sha256"]:
+            self.log(f"{row['tree']}: unchanged")
+            return
+        problems, notes = check_plain(row["tree"], data, self.previous(row.get("target"), row["sha256"]))
+        if problems:
+            raise AcceptError(f"{row['tree']}: " + "; ".join(problems))
+        for note in notes:
+            self.log(f"{row['tree']}: {note}")
+        if digest(data) != first:
+            self.pinned(row["tree"], [first])
+        row.update(size=len(data), sha256=digest(data))
+        if digest(data) == first:
+            row.pop("edited", None)
+        else:
+            row["edited"] = {"originalSize": first_size, "originalSha256": first}
+        self.accepted.append({"file": row["tree"], "size": len(data), "originalSize": first_size})
+        self.log(f"{row['tree']}: accepted")
+
+    def fonts(self) -> None:
+        files = {path: (self.game / "fonts" / path).read_bytes() for path in self.index["fonts"]["files"]}
+        try:
+            made = font_files.join(files)
+        except Exception as error:
+            raise AcceptError(f"fonts/: the font files do not make the font packets: {error}") from error
+        for packet in self.index["fonts"]["packets"]:
+            data = made[packet["target"]]
+            if digest(data) == packet["sha256"]:
+                continue
+            first = (packet.get("edited") or {}).get("originalSha256", packet["sha256"])
+            first_size = (packet.get("edited") or {}).get("originalSize", packet["size"])
+            if digest(data) != first:
+                self.pinned(f"fonts/ ({packet['target']})", [first])
+            packet.update(size=len(data), sha256=digest(data))
+            if digest(data) == first:
+                packet.pop("edited", None)
+            else:
+                packet["edited"] = {"originalSize": first_size, "originalSha256": first}
+            self.accepted.append({"file": f"fonts/ -> {packet['target']}", "size": len(data), "originalSize": first_size})
+            self.log(f"fonts/: accepted {packet['target']}")
+
+    def tables(self, names: list) -> None:
+        doc_path = self.game / "program" / "module.json"
+        doc = json.loads(doc_path.read_text(encoding="utf-8"))
+        for name in names:
+            path = name.removeprefix("program/")
+            table = next(r for r in doc["tables"] if r["file"] == path)
+            try:
+                data = tables.CODECS[path]((self.game / name).read_bytes())
+            except Exception as error:
+                raise AcceptError(f"{name}: the table converter cannot read it: {error}") from error
+            if digest(data) == table["sha256"]:
+                continue
+            first = (table.get("edited") or {}).get("originalSha256", table["sha256"])
+            first_size = (table.get("edited") or {}).get("originalSize", table["size"])
+            if len(data) != first_size:
+                raise AcceptError(f"{name}: the table is read at a fixed place in Petz 5.exe; it must keep {first_size} bytes")
+            self.pinned(name, [first])
+            table.update(size=len(data), sha256=digest(data))
+            if digest(data) == first:
+                table.pop("edited", None)
+            else:
+                table["edited"] = {"originalSize": first_size, "originalSha256": first}
+            self.accepted.append({"file": name, "size": len(data), "originalSize": first_size})
+        self.write(doc_path, module_json(doc))
+
+
+def remap(description: dict, renamed: dict) -> dict:
+    """A pe description with part paths renamed (path -> new path)."""
+    text = json.dumps(description)
+    result = json.loads(text)
+    result["headers"] = renamed.get(result["headers"], result["headers"])
+    for row in result["sections"]:
+        if "file" in row:
+            row["file"] = renamed.get(row["file"], row["file"])
+    for gap in result.get("gaps", []):
+        if "file" in gap:
+            gap["file"] = renamed.get(gap["file"], gap["file"])
+    for key in ("debug", "overlay"):
+        if key in result:
+            result[key]["file"] = renamed.get(result[key]["file"], result[key]["file"])
+    result["sha256"] = {renamed.get(path, path): checksum for path, checksum in result["sha256"].items()}
+    return result
+
+
+def accept(paths, game: Path = GAME_ROOT, *, built: Path | None = None, force: bool = False, log=print) -> list:
+    """Accept edited tree files (see the module docstring); returns what was accepted."""
+    game = Path(game).resolve()
+    if built is None:
+        from petz.asset_root import ASSET_ROOT
+        built = ASSET_ROOT
+    session = Session(game, Path(built).resolve(), force, log)
+    touched, files, font, table_files = session.classify(paths)
+    session.touched = set(touched)
+    before = {name: (game / name).read_bytes() for name in ("index.json", "index.md", "README.md")}
+    for tree, named in sorted(touched.items(), key=lambda item: order_key(item[0])):
+        session.module(tree, named)
+    for row in files:
+        session.plain(row)
+    if font:
+        session.fonts()
+    if table_files:
+        session.tables(table_files)
+    mark_same(session.index)
+    made = write_index(session.index, session.registered)
+    for name, payload in made.items():
+        if before.get(name) != payload:
+            session.write(game / name, payload)
+    session.commit()
+    return session.accepted
+
+
+def edits(game: Path = GAME_ROOT) -> list:
+    """The accepted edits the tree records: [{"path", "size", "originalSize"}] (modules, files, font packets, tables)."""
+    index = load_index(Path(game))
+    found = []
+    for row in index["modules"] + index["files"]:
+        if row.get("edited"):
+            found.append({"path": row["tree"], "size": row["size"], "originalSize": row["edited"]["originalSize"]})
+    for row in index["assets"]:
+        if row.get("edited"):
+            found.append({"path": row["path"], "size": row["size"], "originalSize": row["edited"]["originalSize"]})
+    for row in index["fonts"]["packets"]:
+        if row.get("edited"):
+            found.append({"path": "fonts/ -> " + row["target"], "size": row["size"],
+                          "originalSize": row["edited"]["originalSize"]})
+    program = json.loads((Path(game) / "program" / "module.json").read_text(encoding="utf-8"))
+    for row in program.get("tables", []):
+        if row.get("edited"):
+            found.append({"path": "program/" + row["file"], "size": row["size"],
+                          "originalSize": row["edited"]["originalSize"]})
+    return found
+
+
+def overlay(game: Path, out: Path) -> dict | None:
+    """What the build writes as accepted-edits.json beside the files it makes, when the tree records accepted edits:
+    for each edited container (by its path under Resource/, as the game's inventories name it), file, program
+    resource, font packet and table, the original size and SHA-256 next to the edited ones; for containers also every
+    resource whose place, size or bytes differ (file offsets, as the inventories give them). This is what the game's
+    code would read to follow accepted edits instead of refusing them (asset-layout.md, Editing an asset)."""
+    from tools.assets.pe import _section_from_headers
+    game, out = Path(game), Path(out)
+    index = load_index(game)
+    result = {"format": "petz-accepted-edits-v1", "containers": {}, "files": {}, "program": [], "fonts": {}, "tables": {}}
+
+    def label(value) -> str:
+        return str(value)
+
+    for row in index["modules"]:
+        doc = json.loads((game / row["tree"] / "module.json").read_text(encoding="utf-8"))
+        original = (doc.get("edited") or {}).get("original")
+        if not original:
+            continue
+        before = {(r["type"], r["name"], r["language"]): r for r in original["entries"]}
+        if doc["pe"] is None:
+            for entry in doc["entries"]:
+                old = before[(entry["type"], entry["name"], entry["language"])]
+                if old["sha256"] != entry["sha256"]:
+                    result["program"].append({"type": label(entry["type"]), "name": label(entry["name"]),
+                                              "language": label(entry["language"]),
+                                              "original": {"size": old["size"], "sha256": old["sha256"]},
+                                              "size": entry["size"], "sha256": entry["sha256"]})
+            continue
+        module = read_pe((out / row["target"]).read_bytes())
+        offsets = {}
+        for entry in module.entries:
+            section = module.sections[module.resource_section]
+            offsets[entry.key] = section.offset + entry.rva - section.rva
+        headers = read_file(game, row["tree"], original["pe"]["headers"], original.get("shared", {}))
+        index_of = next(i for i, s in enumerate(original["pe"]["sections"]) if s.get("resources"))
+        section = _section_from_headers(headers, index_of)
+        resources = []
+        for entry in doc["entries"]:
+            key = (entry["type"], entry["name"], entry["language"])
+            old = before[key]
+            then = {"offset": section.offset + old["rva"] - section.rva, "size": old["size"], "sha256": old["sha256"]}
+            now = {"offset": offsets[key], "size": entry["size"], "sha256": entry["sha256"]}
+            if then != now:
+                resources.append({"type": label(key[0]), "name": label(key[1]), "language": label(key[2]),
+                                  "original": then, **now})
+        result["containers"][doc["install"].removeprefix("Resource/")] = {
+            "original": {"size": original["size"], "sha256": original["sha256"]},
+            "size": doc["size"], "sha256": doc["sha256"], "resources": resources}
+    for row in index["files"]:
+        if row.get("edited") and row.get("install"):
+            result["files"][row["install"]] = {"original": {"size": row["edited"]["originalSize"],
+                                                            "sha256": row["edited"]["originalSha256"]},
+                                               "size": row["size"], "sha256": row["sha256"]}
+    for row in index["fonts"]["packets"]:
+        if row.get("edited"):
+            result["fonts"][row["target"]] = {"original": {"size": row["edited"]["originalSize"],
+                                                           "sha256": row["edited"]["originalSha256"]},
+                                              "size": row["size"], "sha256": row["sha256"]}
+    program = json.loads((game / "program" / "module.json").read_text(encoding="utf-8"))
+    for row in program.get("tables", []):
+        if row.get("edited"):
+            result["tables"][row["file"]] = {"original": {"size": row["edited"]["originalSize"],
+                                                          "sha256": row["edited"]["originalSha256"]},
+                                             "size": row["size"], "sha256": row["sha256"]}
+    return result if any(result[key] for key in ("containers", "files", "program", "fonts", "tables")) else None

@@ -1,0 +1,20 @@
+{
+  "template": "DIALOGEX",
+  "caption": "About Current Area",
+  "x": 10,
+  "y": 20,
+  "width": 288,
+  "height": 162,
+  "style": "0x90C808C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 219, "y": 134, "width": 52, "height": 17, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1212, "class": "Edit", "text": "", "x": 5, "y": 8, "width": 278, "height": 114, "style": "0x50A01804", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1213, "class": "Static", "text": "Information about the %s Area.", "x": 32, "y": 139, "width": 176, "height": 12, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1214, "class": "Static", "text": "", "x": 5, "y": 135, "width": 18, "height": 18, "style": "0x40000007", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

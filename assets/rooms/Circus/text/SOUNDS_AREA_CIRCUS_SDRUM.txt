@@ -1,0 +1,5 @@
+Sounds root path=Art\Sprites\Area\Circus\Sounds
+Art\Sprites\Area\Circus\Sounds\drum01.wav
+Art\Sprites\Area\Circus\Sounds\drum02.wav
+Art\Sprites\Area\Circus\Sounds\drum03.wav
+Art\Sprites\Area\Circus\Sounds\drum04.wav

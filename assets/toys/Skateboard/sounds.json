@@ -1,0 +1,13 @@
+{
+ "TY_SKATEBOARD_DROP_1": {"file": "sounds/TY_SKATEBOARD_DROP_1.wav", "label": "ty_skateboard_drop_1", "format": "PCM 16-bit, 22050 Hz, stereo, 0.418 s", "lists": {"Toyz/Skateboard.toy SOUNDS_SKATEBOARD_X1": [0]}},
+ "TY_SKATEBOARD_DROP_2": {"file": "sounds/TY_SKATEBOARD_DROP_2.wav", "label": "ty_skateboard_drop_2", "format": "PCM 16-bit, 22050 Hz, stereo, 0.281 s", "lists": {"Toyz/Skateboard.toy SOUNDS_SKATEBOARD_X1": [1]}},
+ "TY_SKATEBOARD_DROP_3": {"file": "sounds/TY_SKATEBOARD_DROP_3.wav", "label": "ty_skateboard_drop_3", "format": "PCM 16-bit, 22050 Hz, stereo, 0.207 s", "lists": {"Toyz/Skateboard.toy SOUNDS_SKATEBOARD_X1": [2]}},
+ "TY_SKATEBOARD_DROP_4": {"file": "sounds/TY_SKATEBOARD_DROP_4.wav", "label": "ty_skateboard_drop_4", "format": "PCM 16-bit, 22050 Hz, stereo, 0.283 s", "lists": {"Toyz/Skateboard.toy SOUNDS_SKATEBOARD_X1": [3]}},
+ "TY_SKATEBOARD_DROP_5": {"file": "sounds/TY_SKATEBOARD_DROP_5.wav", "label": "ty_skateboard_drop_5", "format": "PCM 16-bit, 22050 Hz, stereo, 0.279 s", "lists": {"Toyz/Skateboard.toy SOUNDS_SKATEBOARD_X1": [4]}},
+ "TY_SKATEBOARD_PICKUP_1": {"file": "sounds/TY_SKATEBOARD_PICKUP_1.wav", "label": "ty_skateboard_pickup_1", "format": "PCM 16-bit, 22050 Hz, stereo, 0.269 s", "lists": {"Toyz/Skateboard.toy SOUNDS_SKATEBOARD_X1": [5]}},
+ "TY_SKATEBOARD_PICKUP_2": {"file": "sounds/TY_SKATEBOARD_PICKUP_2.wav", "label": "ty_skateboard_pickup_2", "format": "PCM 16-bit, 22050 Hz, stereo, 0.267 s", "lists": {"Toyz/Skateboard.toy SOUNDS_SKATEBOARD_X1": [6]}},
+ "TY_SKATEBOARD_PICKUP_3": {"file": "sounds/TY_SKATEBOARD_PICKUP_3.wav", "label": "ty_skateboard_pickup_3", "format": "PCM 16-bit, 22050 Hz, stereo, 0.331 s", "lists": {"Toyz/Skateboard.toy SOUNDS_SKATEBOARD_X1": [7]}},
+ "TY_SKATEBOARD_PICKUP_4": {"file": "sounds/TY_SKATEBOARD_PICKUP_4.wav", "label": "ty_skateboard_pickup_4", "format": "PCM 16-bit, 22050 Hz, stereo, 0.325 s", "lists": {"Toyz/Skateboard.toy SOUNDS_SKATEBOARD_X1": [8]}},
+ "TY_SKATEBOARD_PICKUP_5": {"file": "sounds/TY_SKATEBOARD_PICKUP_5.wav", "label": "ty_skateboard_pickup_5", "format": "PCM 16-bit, 22050 Hz, stereo, 0.224 s", "lists": {"Toyz/Skateboard.toy SOUNDS_SKATEBOARD_X1": [9]}},
+ "TY_SKATEBOARD_ROLL_1": {"file": "sounds/TY_SKATEBOARD_ROLL_1.wav", "label": "ty_skateboard_roll_1", "format": "PCM 16-bit, 44100 Hz, mono, 5.005 s", "lists": {"Toyz/Skateboard.toy SOUNDS_SKATEBOARD_X1": [10]}}
+}

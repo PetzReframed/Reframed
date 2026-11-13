@@ -14,11 +14,18 @@
 import {BROWSER_SOUND_GRAPH,BROWSER_SOUND_DISCONNECT,startBrowserSoundGraph,disconnectBrowserSoundNodes} from './browser-audio-platform.js';
 import {browserRemoteCopy} from './browser-remote-objects.js';
 const LOCAL=Symbol('worker audio buffer');
+// Samples cross to the page as text in one shared slot of 16 MiB (browser-remote-channel.js). A channel of at most
+// this many samples crosses in one call, as every sound of the game does; a longer one (a player's song, File >
+// Local Files... or a mod) crosses in pieces of this size, each delivered (flush) before the next is queued, so no
+// message outgrows the slot. The page writes each piece at its place (copyToChannel's start offset).
+export const BROWSER_REMOTE_AUDIO_CHUNK=1<<20;
 // The shared state word: an index here, or -1 for a state not listed.
 const STATES=['suspended','running','closed','interrupted'];
 export function mirrorBrowserAudioState(context,word){const refresh=()=>word.write(STATES.indexOf(context.state));refresh();context.addEventListener('statechange',refresh);return refresh;}
-export function createBrowserRemoteAudioContext(remote,sound,{later=null,state=null}={}){
- const pageBuffers=new WeakMap();
+export function createBrowserRemoteAudioContext(remote,sound,{later=null,state=null,flush=null}={}){
+ const pageBuffers=new WeakMap(),CHUNK=BROWSER_REMOTE_AUDIO_CHUNK;
+ const copyLater=(page,samples,channel)=>{if(samples.length<=CHUNK||!flush){later(page,'copyToChannel',[samples,channel]);return;}for(let at=0;at<samples.length;at+=CHUNK){flush();later(page,'copyToChannel',[samples.subarray(at,at+CHUNK),channel,at]);}flush();};
+ const copyNow=(page,samples,channel)=>{if(samples.length<=CHUNK){page.copyToChannel(samples,channel);return;}for(let at=0;at<samples.length;at+=CHUNK)page.copyToChannel(samples.subarray(at,at+CHUNK),channel,at);};
  function localBuffer(numberOfChannels,length,sampleRate){
   if(!Number.isInteger(numberOfChannels)||numberOfChannels<1||!Number.isInteger(length)||length<1)throw RangeError('AudioBuffer requires positive channel and frame counts.');
   const channels=Array.from({length:numberOfChannels},()=>new Float32Array(length));
@@ -26,8 +33,8 @@ export function createBrowserRemoteAudioContext(remote,sound,{later=null,state=n
  }
  function pageBuffer(buffer){
   let page=pageBuffers.get(buffer);
-  if(!page&&later){page=later(remote,'createBuffer',[buffer.numberOfChannels,buffer.length,buffer.sampleRate],1);buffer[LOCAL].forEach((samples,channel)=>later(page,'copyToChannel',[samples,channel]));pageBuffers.set(buffer,page);}
-  if(!page){page=remote.createBuffer(buffer.numberOfChannels,buffer.length,buffer.sampleRate);buffer[LOCAL].forEach((samples,channel)=>page.copyToChannel(samples,channel));pageBuffers.set(buffer,page);}
+  if(!page&&later){page=later(remote,'createBuffer',[buffer.numberOfChannels,buffer.length,buffer.sampleRate],1);buffer[LOCAL].forEach((samples,channel)=>copyLater(page,samples,channel));pageBuffers.set(buffer,page);}
+  if(!page){page=remote.createBuffer(buffer.numberOfChannels,buffer.length,buffer.sampleRate);buffer[LOCAL].forEach((samples,channel)=>copyNow(page,samples,channel));pageBuffers.set(buffer,page);}
   return page;
  }
  function bufferSource(){

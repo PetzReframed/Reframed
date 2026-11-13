@@ -1,4 +1,5 @@
-"""Public Hosts Options, About Host visibility, rollback and persisted worker policy."""
+"""Public Hosts Options, About Host visibility, rollback and persisted worker policy, with Most hosts at once and Hosts
+visit even with many pets out (their lines, preview, Cancel, Escape, OK and reload)."""
 import argparse, hashlib, json, re, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -11,6 +12,13 @@ from tests.check_browser_native_snow_decoration import close_observed
 
 POLICY='R=>R.owners.world.nativeHostOptions.snapshot()'
 PANEL='[data-browser-options="hosts"]'
+# Most hosts at once and Hosts visit even with many pets out as the game reads them.
+VISITS='R=>({limit:R.owners.world.nativeHostLimit,manyPets:R.owners.world.nativeHostsWithManyPets})'
+# Their two lines: right below Disable all hosts, one each, each label beside its control.
+LAYOUT="""()=>{const p=document.querySelector('[data-browser-options=hosts]'),box=p.querySelector('input[aria-label="Disable all hosts"]'),most=p.querySelector('select[aria-label="Most hosts at once"]'),many=p.querySelector('input[aria-label="Hosts visit even with many pets out"]');
+ const line=e=>e.closest('label'),r=e=>e.getBoundingClientRect(),text=e=>line(e).querySelector('span'),level=(a,b)=>Math.max(r(a).top,r(b).top)<Math.min(r(a).bottom,r(b).bottom);
+ return{order:[line(box).nextElementSibling===line(most),line(most).nextElementSibling===line(many)],mostBeside:level(text(most),most)&&r(text(most)).right<=r(most).left,manyBeside:level(text(many),many)&&r(many).right<=r(text(many)).left,
+  below:r(line(most)).top>=r(line(box)).bottom-1&&r(line(many)).top>=r(line(most)).bottom-1};}"""
 
 def run(browser, origin, runtime, out):
     context=browser.new_context(viewport={'width':1200,'height':900},service_workers='block')
@@ -33,7 +41,7 @@ def run(browser, origin, runtime, out):
             page.wait_for_function("()=>{const s=document.querySelector('[data-host-room=wildWest]');return s&&!s.disabled}")
             return panel,panel.locator('[data-host-room="wildWest"]')
         panel,select=opened()
-        assert panel.locator('select').count()==10
+        assert panel.locator('select[data-host-room]').count()==10
         assert panel.locator('option[value="modded"]:disabled').count()==10
         assert panel.get_by_text('No hosts are assigned to this room.',exact=True).count()==0
         page.screenshot(path=str(out/'hosts-options.png'))
@@ -43,8 +51,20 @@ def run(browser, origin, runtime, out):
         assert native(page,POLICY)['wildWest']=='original'
         panel,select=opened();select.select_option('all');page.keyboard.press('Escape');panel.wait_for(state='detached')
         assert native(page,POLICY)['wildWest']=='original'
-        panel,select=opened();select.select_option('none');panel.get_by_role('button',name='OK',exact=True).click();panel.wait_for(state='detached')
-        assert native(page,POLICY)['wildWest']=='none'
+        # Most hosts at once and Hosts visit even with many pets out: the game has a change at once; Cancel and Escape
+        # put the opening values back.
+        panel,select=opened();most,many=panel.get_by_label('Most hosts at once',exact=True),panel.get_by_label('Hosts visit even with many pets out',exact=True)
+        layout=page.evaluate(LAYOUT);visits={'most':most.input_value(),'manyPets':many.is_checked(),'game':native(page,VISITS)}
+        assert layout=={'order':[True,True],'mostBeside':True,'manyBeside':True,'below':True} and visits=={'most':'1','manyPets':False,'game':{'limit':1,'manyPets':False}},(layout,visits)
+        most.select_option('2');many.check();wait_native(page,"R=>R.owners.world.nativeHostLimit===2&&R.owners.world.nativeHostsWithManyPets===true")
+        page.screenshot(path=str(out/'hosts-options-visits.png'))
+        panel.get_by_role('button',name='Cancel',exact=True).click();panel.wait_for(state='detached')
+        assert native(page,VISITS)=={'limit':1,'manyPets':False}
+        panel,select=opened();panel.get_by_label('Hosts visit even with many pets out',exact=True).check();wait_native(page,"R=>R.owners.world.nativeHostsWithManyPets===true");page.keyboard.press('Escape');panel.wait_for(state='detached')
+        assert native(page,VISITS)=={'limit':1,'manyPets':False}
+        save('visits',layout=layout,visits=visits)
+        panel,select=opened();select.select_option('none');panel.get_by_label('Most hosts at once',exact=True).select_option('2');panel.get_by_role('button',name='OK',exact=True).click();panel.wait_for(state='detached')
+        assert native(page,POLICY)['wildWest']=='none' and native(page,VISITS)=={'limit':2,'manyPets':False}
         save('preferences',policy=native(page,POLICY))
         for room,has_about in [('Wild West',True),('Fantasy Castle',False),('AsianTemple',False),('Haunted Mansion',False)]:
             current=native(page,AREA)
@@ -64,8 +84,8 @@ def run(browser, origin, runtime, out):
             save('room',room=room,about=has_about)
         close_observed(page,poll,lambda result:save('close',counters=result));closed=True;page.close()
         page,errors,poll,tick=start(context,origin,runtime);closed=False
-        assert native(page,POLICY)['wildWest']=='none'
-        panel,select=opened();assert select.input_value()=='none';page.screenshot(path=str(out/'hosts-reloaded.png'))
+        assert native(page,POLICY)['wildWest']=='none' and native(page,VISITS)=={'limit':2,'manyPets':False}
+        panel,select=opened();assert select.input_value()=='none' and panel.get_by_label('Most hosts at once',exact=True).input_value()=='2';page.screenshot(path=str(out/'hosts-reloaded.png'))
         panel.get_by_role('button',name='Cancel',exact=True).click();panel.wait_for(state='detached')
         close_observed(page,poll,lambda result:save('reload-close',counters=result));closed=True
         save('passed')

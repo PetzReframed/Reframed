@@ -1,0 +1,78 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Area/Haunted Mansion.env",
+  "origin": "installation",
+  "size": 3637854,
+  "sha256": "68806b18bd2afa3a3ad2d128b23e7d1f912eda746a3bba529ff351082b7c0c5b",
+  "manifest": {
+    "source": "Resource/Area/Haunted Mansion.env"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 16384,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 20480,
+        "size": 16384,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 40960,
+        "size": 3506176,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 3547136,
+        "size": 16384,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 3563520,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 45056,
+      "size": 3503304
+    },
+    "sha256": {
+      "pe/headers.bin": "0c05dfff75151c00ef9b5ff3fb95cf46ef2248dbe24617110545b4cbb630315e",
+      "pe/.text.bin": "5ea79ce7665813ff15df64d6b84e5786691b6240d998b0f667a4c9f152e2bc9b",
+      "pe/.rdata.bin": "2b0b07b112e305319de545f99df0b01946f714fbea048acb2e8347029f4e635d",
+      "pe/.data.bin": "4eca599f5d86084609d6def56db4df3ebbed316d70a5d745e1274c20cd79ef95",
+      "pe/.reloc.bin": "5f4ed30b293ff19db7309b3fe4d707bd5f05077653bc4b117f2a37b26f066759",
+      "pe/debug.bin": "d4886f4b21085031cc37f55fc8e8f0fd0591672d56e655e944da82a1513f1308"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAUNTEDMANSION", "language": 1033, "codepage": 0, "rva": 46432, "size": 2359352, "sha256": "9ddab5c3c40c72f127bccd465ee19b319658103067c01a15c8d0a8b17006edc4", "kind": "bitmaps", "file": "bitmaps/HAUNTEDMANSION.bmp"},
+    {"type": "BMP", "name": "ICON_HAUNTEDMANSION", "language": 1033, "codepage": 0, "rva": 2405784, "size": 1784, "sha256": "ec46ea7d6257dd101a1a779662b734bb2b636275af5c4c7e3aeb82fa38afc570", "kind": "bitmaps", "file": "bitmaps/ICON_HAUNTEDMANSION.bmp"},
+    {"type": "SPR", "name": "BAT", "language": 1033, "codepage": 0, "rva": 2407568, "size": 28517, "sha256": "d8a141d4e0662927c34ecbe5784aa2e6b6a35452e385f0c1f370615614e771f6", "kind": "sprites", "file": "sprites/BAT.spr", "note": {"preview": "sprites/BAT.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "EYES", "language": 1033, "codepage": 0, "rva": 2436088, "size": 4524, "sha256": "52204a2c85963f6f0f40f33a4630704bcdf73faa2c78c5e16083c47c61d77520", "kind": "sprites", "file": "sprites/EYES.spr", "note": {"preview": "sprites/EYES.preview.png (all frames, game palette)"}},
+    {"type": "SRF", "name": "HAUNTEDMANSION", "language": 1033, "codepage": 0, "rva": 2440616, "size": 13324, "sha256": "a10369bb1688d1b09ba6669cbfdd34d4b200d4c1c4a775784daa5a83fdec61bf", "kind": "surface maps", "file": "surface maps/HAUNTEDMANSION.json"},
+    {"type": "TXT", "name": "ABOUT_HAUNTEDMANSION", "language": 1033, "codepage": 0, "rva": 2453944, "size": 10, "sha256": "cbb722e0aa5f8c1b390c22034c16339dff59590a53735436a6339177783375e1", "kind": "text", "file": "text/ABOUT_HAUNTEDMANSION.txt"},
+    {"type": "TXT", "name": "BEVENT_HAUNTEDMANSION", "language": 1033, "codepage": 0, "rva": 2453960, "size": 86, "sha256": "f59fa7489f203c776651e3fb9cd56f0f962936d16373be652269ef3594771a27", "kind": "text", "file": "text/BEVENT_HAUNTEDMANSION.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_HAUNTEDMANSION", "language": 1033, "codepage": 0, "rva": 2454048, "size": 10815, "sha256": "676f8c04349babf2c5206da87689917e58e56f2083cb233b57f9bc38ee50c89b", "kind": "text", "file": "text/SOUNDS_AREA_HAUNTEDMANSION.txt"},
+    {"type": "WAV", "name": "ENVHM_CHAINS", "language": 1033, "codepage": 0, "rva": 2464864, "size": 186382, "sha256": "91efc1e5899fef97b34e2ca1e964bb7c6dc24884c18a11c55655aa810ee2e6c4", "kind": "sounds", "file": "sounds/ENVHM_CHAINS.wav", "note": {"label": "ENVhm_chains"}},
+    {"type": "WAV", "name": "ENVHM_CHUCKLE", "language": 1033, "codepage": 0, "rva": 2651248, "size": 188066, "sha256": "ddde83badeca36932d7ffc05495fb0ee6aa65da67baebbdb6e5c7c9b78c5e3d9", "kind": "sounds", "file": "sounds/ENVHM_CHUCKLE.wav", "note": {"label": "ENVhm_chuckle"}},
+    {"type": "WAV", "name": "ENVHM_CLOCKTICK", "language": 1033, "codepage": 0, "rva": 2839320, "size": 429936, "sha256": "d4398e47a9050bd9b94fcaf2138a4f6ed59139123780a492061f8ede85fb48a6", "kind": "sounds", "file": "sounds/ENVHM_CLOCKTICK.wav", "note": {"label": "ENVhm_clocktick"}},
+    {"type": "WAV", "name": "ENVHM_LIGHTNING", "language": 1033, "codepage": 0, "rva": 3269256, "size": 278902, "sha256": "7be8b33d2ba094e110ec8ee0a835ae1b29758abd5f3408d2d65018973b0f0468", "kind": "sounds", "file": "sounds/ENVHM_LIGHTNING.wav", "note": {"label": "ENVhm_lightning"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 3548160, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 3548240, "size": 120, "sha256": "4f92d5e05f92c367b72cc0738e8cf5cdf9c49d8cc9282013f5ab432604dd6a82", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 46352, "size": 76, "sha256": "f5882f31b8c081932e0c218ac339d22966aa9b1dbb695d59f3f98e65cd4e4e60", "kind": "load info", "file": "load info.json"}
+  ]
+}

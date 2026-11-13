@@ -3,12 +3,11 @@ import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction
 import {translateNativeShellLabel} from './native-shell-labels.js';
 import {createNativeCasePetPopup} from './native-case-pet-popup.js';
 import {createNativeApplicationNotice} from './native-application-notice.js';
+import {nativePigsBunniesSkip} from './native-pigs-bunnies.js';
 // Browser-only choice; original breed command IDs stay 3000 + descriptor row.
 export const NATIVE_ADOPTION_RANDOM_COMMAND=0xef01;
-// Port addition: "Petz Looking for a Home" after Random (native-adoption-rehome.js).
-export const NATIVE_ADOPTION_LOOKING_COMMAND=0xef02;
 export function nativeAdoptionEligibleBreedCount(world){
- const skip=world.nativePigsBunnies===true?0:(world.getShlGlobals().field278===2?1:0)+1;
+ const skip=nativePigsBunniesSkip(world,world.getShlGlobals().field278);
  return Math.max(0,(world.global66a59c|0)-skip);
 }
 // Sprite_Adpt Pick A Pet 4dddc0..4ddfda. Builds one MENUITEMINFOA row per
@@ -31,9 +30,9 @@ export function createNativeAdoptionPetMenu(world){
    const menu=call('createPopupMenu');heap.writePointer(raw,at(0x1c),menu);owner.field75c=menu;
    span(0x24,44).fill(0);
    for(const name of ['global6597f0','global6597f4']){const watcher=global(name);if(!nil(watcher)){const event=watcher.field0;watcher.flag14=1;call('resetEvent',event);}}
-   //Port switch (native-pigs-bunnies.js): every sorted breed is listed, Pig and Bunny included, as in Petz 4.
-   const skip=world.nativePigsBunnies===true?0:(shell().field278===2?1:0)+1;d.setInt32(at(0x20),skip,true);
-   let row=0;
+   //Port switches (native-pigs-bunnies.js): the pig and the bunny are listed while each is on, as in Petz 4.
+   const skip=nativePigsBunniesSkip(world,shell().field278);d.setInt32(at(0x20),skip,true);
+   let row=0,shown=0;const unoffered=world.nativeContentSwitch; //port addition (Local Files' check boxes, native-content-switch.js): a breed the player switched off gets no row; the others keep their command IDs
    if(((global('global66a59c')|0)-skip)>0)do{
     const rows=global('global66a598'),name=nativeRuntimeMemoryFor(rows).bytes(rows,row*0x430+0x330,0x100),end=name.indexOf(0);if(end<0)fail('terminated breed name');
     const local=span(0x64,0xf0);if(end+1>local.length)fail('bounded breed name');local.set(name.subarray(0,end+1));
@@ -43,18 +42,15 @@ export function createNativeAdoptionPetMenu(world){
     const live=global('global66a598'),descriptor=nativeRuntimeMemoryFor(live).bytes(live,row*0x430,0x430);
     heap.writePointer(raw,at(0x40),use('selectNativeAdoptionMenuIcon4d70a0',(o,desc)=>createNativeCasePetPopup(world).selectIcon(o,desc),global('global66a968'),descriptor));
     d.setUint32(at(0x4c),local.indexOf(0),true);d.setUint32(at(0x44),0,true);heap.writePointer(raw,at(0x48),local);
-    call('insertMenuItemA',heap.readPointer(raw,at(0x1c)),row,1,span(0x24,44));
+    if(!(unoffered&&unoffered.breedOff(row)))call('insertMenuItemA',heap.readPointer(raw,at(0x1c)),shown++,1,span(0x24,44));
     row++;
    }while(row<((global('global66a59c')|0)-d.getInt32(at(0x20),true)));
    // Insert ahead of the original rows without changing their command IDs or thumbnails.
    span(0x24,44).fill(0);const randomLabel=span(0x64,0xf0);randomLabel.set([82,97,110,100,111,109,0]);
    use('translateNativeAdoptionMenuLabel47b0a0',(o,t)=>translateNativeShellLabel(o,t,world),shell(),randomLabel);
-   d.setUint32(at(0x24),44,true);d.setUint32(at(0x28),0x1b,true);d.setUint32(at(0x30),row===0?3:0,true);d.setUint32(at(0x34),NATIVE_ADOPTION_RANDOM_COMMAND,true);
+   d.setUint32(at(0x24),44,true);d.setUint32(at(0x28),0x1b,true);d.setUint32(at(0x30),shown===0?3:0,true);d.setUint32(at(0x34),NATIVE_ADOPTION_RANDOM_COMMAND,true);
    heap.writePointer(raw,at(0x3c),null);heap.writePointer(raw,at(0x40),null);heap.writePointer(raw,at(0x48),randomLabel);d.setUint32(at(0x4c),randomLabel.indexOf(0),true);
    call('insertMenuItemA',menu,0,1,span(0x24,44));
-   const looking=world.nativeAdoptionRehome?.looking();
-   if(looking){span(0x24,44).fill(0);const text=span(0x64,0xf0);text.fill(0);text.set(looking.label.subarray(0,0xef));d.setUint32(at(0x24),44,true);d.setUint32(at(0x28),0x1b,true);d.setUint32(at(0x30),looking.state,true);d.setUint32(at(0x34),NATIVE_ADOPTION_LOOKING_COMMAND,true);
-    heap.writePointer(raw,at(0x3c),null);heap.writePointer(raw,at(0x40),null);heap.writePointer(raw,at(0x48),text);d.setUint32(at(0x4c),text.indexOf(0),true);call('insertMenuItemA',menu,1,1,span(0x24,44));}
    const button=s.field3d04!==0?16:0;d.setInt32(at(0x14),s['field'+(0x3c68+button).toString(16)],true);d.setInt32(at(0x18),s['field'+(0x3c64+button).toString(16)],true);
    call('clientToScreen',shell().field540,span(0x14,8));
    const current=shell().field75c,x=d.getInt32(at(0x14),true),y=d.getInt32(at(0x18),true);d.setInt32(at(0x50),9,true);

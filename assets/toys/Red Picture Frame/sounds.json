@@ -1,0 +1,5 @@
+{
+ "R1HOOK1": {"file": "sounds/R1HOOK1.wav", "label": "r1hook1", "format": "PCM 16-bit, 22050 Hz, mono, 0.128 s", "lists": {"Toyz/Red Picture Frame.toy SOUNDS_PICT_R1": [0]}},
+ "R1HOOK2": {"file": "sounds/R1HOOK2.wav", "label": "r1hook2", "format": "PCM 16-bit, 22050 Hz, mono, 0.134 s", "lists": {"Toyz/Red Picture Frame.toy SOUNDS_PICT_R1": [1]}},
+ "R1HOOK3": {"file": "sounds/R1HOOK3.wav", "label": "r1hook3", "format": "PCM 16-bit, 22050 Hz, mono, 0.134 s", "lists": {"Toyz/Red Picture Frame.toy SOUNDS_PICT_R1": [2]}}
+}

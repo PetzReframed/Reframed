@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Bunny Ears.clo",
+  "origin": "installation",
+  "size": 77913,
+  "sha256": "0548fc01cc128779cfa20bd607e8e0f0a0374bb2fa536043e3c1762eeecffbf6",
+  "manifest": {
+    "source": "Resource/Clothes/Bunny Ears.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 9888
+    },
+    "sha256": {
+      "pe/headers.bin": "cd91b4f4558e715d9e243e162bf92192810c51319d68977155b00dade7a885a0",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "5911af8c751a9cdca9168d1992f3f05867c9f1c9946d90bb864bdefaed613e0b",
+      "pe/.data.bin": "3ab0abf47020afbe7e262906b4f95cbcf6bce967866743001ab6774b8e3c75c5",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "3d97dacd5210a3a5a3137890370273d40cccf83f5ae23a885aea23efc3f7dcb7"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATBUNNY", "language": 1033, "codepage": 0, "rva": 21264, "size": 3204, "sha256": "e0d51f99f1c2723da578f012f947376f33a4594826dcd047d2c38b8716daeeb2", "kind": "lnz", "file": "lnz/CLOT_HATBUNNY.clz"},
+    {"type": "SPR", "name": "CLOT_HATBUNNY_AWAY", "language": 1033, "codepage": 0, "rva": 24472, "size": 5639, "sha256": "17be33ebfc6d0c88e426529c10a3e2776c7f5fe43759f8651faa63199c81c299", "kind": "sprites", "file": "sprites/CLOT_HATBUNNY_AWAY.spr", "note": {"preview": "sprites/CLOT_HATBUNNY_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATBUNNY", "language": 1033, "codepage": 0, "rva": 21216, "size": 42, "sha256": "5ee9c51443062dd4e086bdcbf0567d004564c874e6e1853491c4fe81aa1fecd6", "kind": "text", "file": "text/BEVENT_CLOT_HATBUNNY.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATBUNNY", "language": 1033, "codepage": 0, "rva": 30112, "size": 67, "sha256": "c3391f102f08952bdcf1d07970e96101b5e834d90b622cb6dae340618436ac9b", "kind": "text", "file": "text/SOUNDS_CLOT_HATBUNNY.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 30184, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 30264, "size": 98, "sha256": "b899072b6f9514dbb54d8f4576197896cf1999ce0ad4597bc84aed988566a834", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "11f9e7b286456ae483dafa9fef9c1588f81047c11831862377355ee6514a20e3", "kind": "load info", "file": "load info.json"}
+  ]
+}

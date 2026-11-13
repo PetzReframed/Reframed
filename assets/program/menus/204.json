@@ -1,0 +1,39 @@
+{
+  "template": "MENU",
+  "items": [
+    {"text": "Popup", "items": [
+      {"id": 20106, "text": "Select This Area"},
+      {"id": 0, "text": ""},
+      {"id": 20076, "text": "Bounciness"},
+      {"text": "Footprint", "items": [
+        {"id": 20055, "text": "NONE"},
+        {"id": 0, "text": ""},
+        {"id": 20056, "text": "Light"},
+        {"id": 20057, "text": "Dirt"},
+        {"id": 20058, "text": "Sand"},
+        {"id": 20059, "text": "Water"}
+      ]},
+      {"text": "Hole", "items": [
+        {"id": 20062, "text": "NONE"},
+        {"id": 0, "text": ""},
+        {"id": 20063, "text": "Light"},
+        {"id": 20064, "text": "Dark"},
+        {"id": 20065, "text": "Grassy"}
+      ]},
+      {"text": "Rollable", "items": [
+        {"id": 20066, "text": "Yes"},
+        {"id": 20067, "text": "No"}
+      ]},
+      {"text": "Growable", "items": [
+        {"id": 20068, "text": "Yes"},
+        {"id": 20069, "text": "No"}
+      ]},
+      {"text": "Contact Soundz", "items": [
+        {"id": 20075, "text": "Add / Remove Sounds..."},
+        {"id": 0, "text": ""}
+      ]},
+      {"id": 0, "text": ""},
+      {"id": 20048, "text": "Delete This Area"}
+    ]}
+  ]
+}

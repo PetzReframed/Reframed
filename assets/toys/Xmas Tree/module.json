@@ -1,0 +1,77 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Xmas Tree.toy",
+  "origin": "installation",
+  "size": 818240,
+  "sha256": "778fe3fc7c5eb6200ee9d965906d5a945f09dc501a51bb04a018c5d6df7f1151",
+  "manifest": {
+    "source": "Resource/Toyz/Xmas Tree.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 12288,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 16384,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 24576,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 28672,
+        "size": 737280,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 765952,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 770048,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 28672,
+      "size": 734296
+    },
+    "sha256": {
+      "pe/headers.bin": "b9313d57abc4c6ae079729ba6bc769f5afff21b018f22557bb9953938befd548",
+      "pe/.text.bin": "04fade124688264c8bae4ab827a05383844f5a1d7ec0cbcb3823e20336641df5",
+      "pe/.rdata.bin": "7931a041fc64ab87fe3c2c71a02b87d786441e4c339476611342e2e105212972",
+      "pe/.data.bin": "ae5eb09e09c42c75b9c9f669e394f51e7c6772d16c91a0afc560742ed6b144f0",
+      "pe/.reloc.bin": "de013b0d4fb168c1a54acf484af7286f92b7b06206b52d72c58b48e844ec66b7",
+      "pe/debug.bin": "cd8397c0d998d94663e9fd41a9e42badfe90bdeea3926195c6d9aef397c79847"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "XMAS_T1", "language": 1033, "codepage": 0, "rva": 29960, "size": 445116, "sha256": "c5613661002696cfdbd9e3d6fb893b0133a36be6b5feb6222f74517e241aa201", "kind": "sprites", "file": "sprites/XMAS_T1.spr", "note": {"label": "Xmas Tree", "preview": "sprites/XMAS_T1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "XMAS_T1_AWAY", "language": 1033, "codepage": 0, "rva": 475080, "size": 3854, "sha256": "5a75451aec4c20ddca511a18a4c23695ae838a1c2b6b8090d0a77390102168ff", "kind": "sprites", "file": "sprites/XMAS_T1_AWAY.spr", "note": {"preview": "sprites/XMAS_T1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_XMAS_T1", "language": 1033, "codepage": 0, "rva": 29776, "size": 42, "sha256": "b8cd2707b2892bfd5fc5ff1e5f8752b74d298d5ce0437d03c773dbc1f090ab3f", "kind": "text", "file": "text/BEVENT_XMAS_T1.txt"},
+    {"type": "TXT", "name": "SOUNDS_XMAS_T1", "language": 1033, "codepage": 0, "rva": 29824, "size": 136, "sha256": "6fc913e9ac9bcacae682b7b1216ea1ef05c5ceb7ae96d6f2e8bf91b319584dd5", "kind": "text", "file": "text/SOUNDS_XMAS_T1.txt"},
+    {"type": "WAV", "name": "XMAS2", "language": 1033, "codepage": 0, "rva": 478936, "size": 48044, "sha256": "c00835f4ee0548a9f01b5c4415e0a16996e6cb1336f10bfb96cfcde48e78cf63", "kind": "sounds", "file": "sounds/XMAS2.wav", "note": {"label": "xmas2"}},
+    {"type": "WAV", "name": "XMAS3", "language": 1033, "codepage": 0, "rva": 526984, "size": 33880, "sha256": "c9cf0dc512b545a9e069fe63ab6d60100f7dc3a5978782958527cb613febaa0e", "kind": "sounds", "file": "sounds/XMAS3.wav", "note": {"label": "xmas3"}},
+    {"type": "WAV", "name": "XMAS4", "language": 1033, "codepage": 0, "rva": 560864, "size": 77472, "sha256": "08a51394c8a5b7fdf98bbe3bb02af20feb9236ed7acd96112b7e79219880bc9c", "kind": "sounds", "file": "sounds/XMAS4.wav", "note": {"label": "xmas4"}},
+    {"type": "WAV", "name": "XMAS5", "language": 1033, "codepage": 0, "rva": 638336, "size": 32252, "sha256": "7a45ef996e0b2658e54ec72d9b76bad617c40fdf828461adbf7d543d2c4e3e46", "kind": "sounds", "file": "sounds/XMAS5.wav", "note": {"label": "xmas5"}},
+    {"type": "WAV", "name": "XMAS6", "language": 1033, "codepage": 0, "rva": 670592, "size": 30560, "sha256": "11bb24c6dec75883af3949855975e2ba54d1d5526a362c0bcb1c12ae1062cf25", "kind": "sounds", "file": "sounds/XMAS6.wav", "note": {"label": "xmas6"}},
+    {"type": "WAV", "name": "XMAS7", "language": 1033, "codepage": 0, "rva": 701152, "size": 29204, "sha256": "fca2092af38f3939f67bd05cc2572c6f72884130f517a7af66688457d962fd07", "kind": "sounds", "file": "sounds/XMAS7.wav", "note": {"label": "xmas7"}},
+    {"type": "WAV", "name": "XMAS8", "language": 1033, "codepage": 0, "rva": 730360, "size": 32440, "sha256": "b9fd0b12352c056ea18c72399eb80b70ccec8665698d95216651dffa13ea25b5", "kind": "sounds", "file": "sounds/XMAS8.wav", "note": {"label": "xmas8"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 762800, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 762880, "size": 82, "sha256": "29dba3d07d6d32bf09b4af1407edb8de75ff4f9ee06583088b5a0efefceb42ac", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 29696, "size": 76, "sha256": "22b75f72a72df8bde20547203db099e90ebfcaf5283d139a29da07c6ec260e5d", "kind": "load info", "file": "load info.json"}
+  ]
+}

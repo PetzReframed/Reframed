@@ -17,7 +17,7 @@ PETS=ROOT/'local/pig-bunny/browser/pets'
 PET_HASH='f1503670255a4e5c4121ed359bc41e05595fb4ea19812f810f8877efda8b40f7'
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def hashes():
-    paths=[p for base in [ROOT/'web',ROOT/'assets/native-application'] for p in base.rglob('*') if p.is_file()]
+    paths=[p for base in [ROOT/'web',ROOT/'build/assets/native-application'] for p in base.rglob('*') if p.is_file()]
     paths+=list((ROOT/'petz').glob('*.py'))+list((ROOT/'tests').glob('*.py'))+[ROOT/FIXTURE.lstrip('/'),PETS/'Boar.pet']
     return {str(p.relative_to(ROOT)):digest(p) for p in paths}
 def strict_close(c):

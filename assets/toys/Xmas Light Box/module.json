@@ -1,0 +1,78 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Xmas Light Box.toy",
+  "origin": "installation",
+  "size": 178501,
+  "sha256": "4876e7e0221b4435d069f5fc28499119ab27db958d101b082daf24e238e521be",
+  "manifest": {
+    "source": "Resource/Toyz/Xmas Light Box.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 16384,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 20480,
+        "size": 12288,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 81920,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 118784,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 122880,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 81752
+    },
+    "sha256": {
+      "pe/headers.bin": "a7edf06bcafb55c7ad0b815b526d4750c3d56f723657771bd05b9f0bca05c364",
+      "pe/.text.bin": "96497cd0ed060f04fdcfd1e3543f688f7ed5ec7f6d5fbba4c808a2cd97453e9a",
+      "pe/.rdata.bin": "1ac28ebb3bab20b8e97dd1da2e58b4903e0cec3ebbb0dec2bde9944315ac949f",
+      "pe/.data.bin": "9ff83a5eb94c75c9c22e3e6ab88767216d2535590f9c3c99070d57b26d7ba7e0",
+      "pe/.reloc.bin": "9ebfa78f5f5fc3259a71616599ea409367be17f9e4ae809fb9c04ad438c54971",
+      "pe/debug.bin": "5246618bbd046eee81a13a0cceb08bfec93ecebf8b0bbcaaf8012a9087209996"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "XMAS_L1", "language": 1033, "codepage": 0, "rva": 38432, "size": 9629, "sha256": "46082467e6720bd32a8ea59ead96c1afbdafc7013d9942f74e8b0c45514758c8", "kind": "sprites", "file": "sprites/XMAS_L1.spr", "note": {"label": "Xmas Light", "preview": "sprites/XMAS_L1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "XMAS_L2", "language": 1033, "codepage": 0, "rva": 48064, "size": 9518, "sha256": "af0a103033989e673963f08df04447618dac54013bac6e1e0373a951b80c59ed", "kind": "sprites", "file": "sprites/XMAS_L2.spr", "note": {"preview": "sprites/XMAS_L2.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "XMAS_L3", "language": 1033, "codepage": 0, "rva": 57584, "size": 9514, "sha256": "5307dd06d1f1527780b428f1b3756646f7e756cb603dd8e368bca44291be02ec", "kind": "sprites", "file": "sprites/XMAS_L3.spr", "note": {"preview": "sprites/XMAS_L3.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "XMAS_L4", "language": 1033, "codepage": 0, "rva": 67104, "size": 9594, "sha256": "d54e85cff186e3c3702d1b372c36deb54d2efd68aba05389253bdfb767a8f66b", "kind": "sprites", "file": "sprites/XMAS_L4.spr", "note": {"preview": "sprites/XMAS_L4.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "XMAS_O2", "language": 1033, "codepage": 0, "rva": 76704, "size": 26695, "sha256": "539d15002799fd60d7839c3879c02497d396d63415338fececa1ad7db0e2120c", "kind": "sprites", "file": "sprites/XMAS_O2.spr", "note": {"label": "Xmas Light Box", "preview": "sprites/XMAS_O2.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "XMAS_O2_AWAY", "language": 1033, "codepage": 0, "rva": 103400, "size": 5661, "sha256": "1afed568b60b0b0036dfb29a31afa4fe2b1ec31c14428bed651e61220b233d20", "kind": "sprites", "file": "sprites/XMAS_O2_AWAY.spr", "note": {"preview": "sprites/XMAS_O2_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_XMAS_L1", "language": 1033, "codepage": 0, "rva": 38168, "size": 44, "sha256": "cc8fcd4358b335f84350484557fb85b440e47e867116048c562ffd181055689e", "kind": "text", "file": "text/BEVENT_XMAS_L1.txt"},
+    {"type": "TXT", "name": "BEVENT_XMAS_O2", "language": 1033, "codepage": 0, "rva": 38216, "size": 44, "sha256": "d6297cb870d2d3cb5edf57b6c6139cd3f30d11a8139349c7df3b3ed29ed58295", "kind": "text", "file": "text/BEVENT_XMAS_O2.txt"},
+    {"type": "TXT", "name": "SOUNDS_XMAS_L1", "language": 1033, "codepage": 0, "rva": 38264, "size": 91, "sha256": "3cfe1d5192b2299699732c43819d253a6701f4914a233cf9c576cfcd6f382f7c", "kind": "text", "file": "text/SOUNDS_XMAS_L1.txt"},
+    {"type": "TXT", "name": "SOUNDS_XMAS_O2", "language": 1033, "codepage": 0, "rva": 38360, "size": 67, "sha256": "e7e798e94f13bacaa89fc2e7e8024376952c79ffbff1323a1f76bf1cc38beb23", "kind": "text", "file": "text/SOUNDS_XMAS_O2.txt"},
+    {"type": "WAV", "name": "BULBBUZZ1", "language": 1033, "codepage": 0, "rva": 109064, "size": 4678, "sha256": "9b14159730c718c3a899b78800bb476e0f5aec043e9e62b4f0d70f64b6760e49", "kind": "sounds", "file": "sounds/BULBBUZZ1.wav", "note": {"label": "bulbbuzz1"}},
+    {"type": "WAV", "name": "BULBBUZZ2", "language": 1033, "codepage": 0, "rva": 113744, "size": 4688, "sha256": "e38579476756bc9a03c857b0fa9d700dbaf9daf8ad0bfdf10d3a6da64ac795cb", "kind": "sounds", "file": "sounds/BULBBUZZ2.wav", "note": {"label": "bulbbuzz2"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 118432, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 118512, "size": 102, "sha256": "b92abe06463575e53cd389c376088829e1d61a7723af61a15b6416fe3cd2c51b", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 38016, "size": 148, "sha256": "d330ce20711dd5eb525ad24fd1a45892f14416e931525af2fa8a6ee71a110433", "kind": "load info", "file": "load info.json"}
+  ]
+}

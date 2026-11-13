@@ -1,0 +1,80 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Haunted Box.toy",
+  "origin": "installation",
+  "size": 3799766,
+  "sha256": "c241fcacac1126ecbdb8a8052532ec81a84784877b284d704aace63a7696d883",
+  "manifest": {
+    "source": "Resource/Toyz/Haunted Box.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 20480,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 24576,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 3682304,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 3719168,
+        "size": 16384,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 3735552,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 3679168
+    },
+    "sha256": {
+      "pe/headers.bin": "cddcd1b26dc2ac9814e90c484c3c73eab9d6e3c85accd4e6313f20e9df6b193c",
+      "pe/.text.bin": "12ecf02716b611e259372ae6aec5fd1714b312d0382f7089a4f5026dfbe48295",
+      "pe/.rdata.bin": "86c8a7f3800e5513788ee2fb4308af8dd5020189f8bf15a9e9a1091f9b9b5e50",
+      "pe/.data.bin": "6fcdce69fcd8d81d6e65f5eab8621851281509e18edc8a2fc2f5bf9be7670f01",
+      "pe/.reloc.bin": "d090f812ec18c323c75a9d74e79dd176193d72e8f2867cb2ad9170f6c68350d9",
+      "pe/debug.bin": "5afd945cfe9544d286ccec0060968bf4a9c75e659a2aa7fff390a65e4f43193b"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "GHOST", "language": 1033, "codepage": 0, "rva": 38336, "size": 636955, "sha256": "58e94b64ab368e0267ad906720819d7dc0566487d41abf245c902fc281e17fa2", "kind": "sprites", "file": "sprites/GHOST.spr", "note": {"preview": "sprites/GHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "HBOX_A1", "language": 1033, "codepage": 0, "rva": 675296, "size": 1615920, "sha256": "911d512420d9c69581b821b00cc58eeb0a495499a7bcb8132c126dc3b4151d63", "kind": "sprites", "file": "sprites/HBOX_A1.spr", "note": {"label": "Haunted Box", "preview": "sprites/HBOX_A1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "HBOX_A1_AWAY", "language": 1033, "codepage": 0, "rva": 2291216, "size": 17682, "sha256": "b843c98162834523e417b5a474b0e5eee5236b15208ce2cd541d1ccb4deb375a", "kind": "sprites", "file": "sprites/HBOX_A1_AWAY.spr", "note": {"preview": "sprites/HBOX_A1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_HBOX_A1", "language": 1033, "codepage": 0, "rva": 2308904, "size": 42, "sha256": "1dc1592ba24411d84cd25ae2cbd18df852571b344b350922cfa09f501829d2f8", "kind": "text", "file": "text/BEVENT_HBOX_A1.txt"},
+    {"type": "TXT", "name": "SOUNDS_HBOX_A1", "language": 1033, "codepage": 0, "rva": 2308952, "size": 243, "sha256": "fe4620b851842f063ff6fe27dee74933e3db178a4aa055c38b1ab2e48e94fddf", "kind": "text", "file": "text/SOUNDS_HBOX_A1.txt"},
+    {"type": "WAV", "name": "TYHBOX_CLOSE", "language": 1033, "codepage": 0, "rva": 2309200, "size": 38916, "sha256": "fd2770dd2aa63b30e8cc7b5492e56e0b18a75a4448d52c061784b6307208f8cd", "kind": "sounds", "file": "sounds/TYHBOX_CLOSE.wav", "note": {"label": "TYhbox_close"}},
+    {"type": "WAV", "name": "TYHBOX_GHOSTGIGGLE01", "language": 1033, "codepage": 0, "rva": 2348120, "size": 193176, "sha256": "7e8bc48623d6ab715f69e815bb8c1097e0aeb3b4fa1497c25197893c4985d0a4", "kind": "sounds", "file": "sounds/TYHBOX_GHOSTGIGGLE01.wav", "note": {"label": "TYhbox_ghostgiggle01"}},
+    {"type": "WAV", "name": "TYHBOX_GHOSTGIGGLE02", "language": 1033, "codepage": 0, "rva": 2541296, "size": 212622, "sha256": "eb334cac00e3843ab9bf3d2bc1bec607e3b0305543f9f5554fc7180592122c5f", "kind": "sounds", "file": "sounds/TYHBOX_GHOSTGIGGLE02.wav", "note": {"label": "TYhbox_ghostgiggle02"}},
+    {"type": "WAV", "name": "TYHBOX_GHOSTGROAN01", "language": 1033, "codepage": 0, "rva": 2753920, "size": 335516, "sha256": "0a0a505ec06b7d9b0945600b1ae2f428d9f064fa2fb4ebb50d6a439fb1fc7387", "kind": "sounds", "file": "sounds/TYHBOX_GHOSTGROAN01.wav", "note": {"label": "TYhbox_ghostgroan01"}},
+    {"type": "WAV", "name": "TYHBOX_GHOSTGROAN02", "language": 1033, "codepage": 0, "rva": 3089440, "size": 244930, "sha256": "f139feafadd974df5df8a777e4bc923ffcf45c58306c0e774511acf1d14db98a", "kind": "sounds", "file": "sounds/TYHBOX_GHOSTGROAN02.wav", "note": {"label": "TYhbox_ghostgroan02"}},
+    {"type": "WAV", "name": "TYHBOX_OPEN", "language": 1033, "codepage": 0, "rva": 3334376, "size": 90890, "sha256": "b38640ad706b7ea155084972f523fc56d239bf714d7d0982031f1c441278da3a", "kind": "sounds", "file": "sounds/TYHBOX_OPEN.wav", "note": {"label": "TYhbox_open"}},
+    {"type": "WAV", "name": "TYHBOX_PICKUP", "language": 1033, "codepage": 0, "rva": 3425272, "size": 9314, "sha256": "88b9565c7fd96d9e40f98847303a502be3f279b9198c07f1d487b825ca0e8df3", "kind": "sounds", "file": "sounds/TYHBOX_PICKUP.wav", "note": {"label": "TYhbox_pickup"}},
+    {"type": "WAV", "name": "TYHBOX_PUTDOWN", "language": 1033, "codepage": 0, "rva": 3434592, "size": 8940, "sha256": "e9dd1d103d5004ff1d45f08791ec81869f91c92123035ba6f25162e416af4480", "kind": "sounds", "file": "sounds/TYHBOX_PUTDOWN.wav", "note": {"label": "TYhbox_putdown"}},
+    {"type": "WAV", "name": "TYHBOX_TUNE", "language": 1033, "codepage": 0, "rva": 3443536, "size": 272320, "sha256": "f02012ba67b74e4354303c684efd10dc7272581a3043ca1735c6ae2606dc3b69", "kind": "sounds", "file": "sounds/TYHBOX_TUNE.wav", "note": {"label": "TYhbox_tune"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 3715856, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 3715936, "size": 90, "sha256": "51028e7948d0cc8d49f9df2c261b05996ffa8f9be640c52905bea9fce58dd464", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 38256, "size": 76, "sha256": "9d1a280ef87fe98ee3ad1d7461b2fb7de76e50113f521bf02f19213ef76a18c9", "kind": "load info", "file": "load info.json"}
+  ]
+}

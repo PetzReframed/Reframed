@@ -9,7 +9,7 @@ GAME=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
 class TallStoolSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=ROOT/'assets/source/Resource/Toyz/Tall Stool.toy';cls.pe=pefile.PE(str(cls.path));cls.short=pefile.PE(str(ROOT/'assets/source/Resource/Toyz/Short Stool.toy'));cls.exe=pefile.PE(str(GAME/'Petz 5.exe'))
+  cls.path=ROOT/'build/assets/source/Resource/Toyz/Tall Stool.toy';cls.pe=pefile.PE(str(cls.path));cls.short=pefile.PE(str(ROOT/'build/assets/source/Resource/Toyz/Short Stool.toy'));cls.exe=pefile.PE(str(GAME/'Petz 5.exe'))
  def resources(self):
   return {(str(t.name if t.name is not None else t.id),str(n.name if n.name is not None else n.id),str(lang.id)):(lang.data.struct,self.pe.get_data(lang.data.struct.OffsetToData,lang.data.struct.Size))for t in self.pe.DIRECTORY_ENTRY_RESOURCE.entries for n in t.directory.entries for lang in n.directory.entries}
  def test_complete_original_code_and_imports_are_identical_to_short_stool(self):

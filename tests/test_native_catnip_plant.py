@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class CatnipSource(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.pe = pefile.PE(str(ROOT / 'assets/source/Resource/Toyz/Catnip Plant.toy'))
+        cls.pe = pefile.PE(str(ROOT / 'build/assets/source/Resource/Toyz/Catnip Plant.toy'))
         cls.exe = pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')) / 'Petz 5.exe'))
         cls.md = Cs(CS_ARCH_X86, CS_MODE_32)
 

@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Epaulets Left SouthHost.clo",
+  "origin": "installation",
+  "size": 86374,
+  "sha256": "a3fa06c62b187a86298fb09c962d62a66731b9a8b522d04eb7f27c20d6a4e699",
+  "manifest": {
+    "source": "Resource/Clothes/Epaulets Left SouthHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 17016
+    },
+    "sha256": {
+      "pe/headers.bin": "945619265178052b6954f930e5d35c10ec17b0a22066837efdee5f20844a26b0",
+      "pe/.text.bin": "66322ac29557c547c40b89894aa0045766292ecd55ce52c95d5253e5b1159c65",
+      "pe/.rdata.bin": "8b1e95db8f0368d136d58a825596e966f283c82cfefa952c42d036f8c2534276",
+      "pe/.data.bin": "cbfd8c49dc8d947157b423cd84e713fc67241dd09489fa40d7d4f0d9b298cf71",
+      "pe/.reloc.bin": "5a559eb23c1c56114c7c9320cf5dc035ee17c346d989bc169b8d564053311cfc",
+      "pe/debug.bin": "1093d8d8cda81496811d5f724e5311c9cb2199a06cb2ac7309d592a89b4a76e0"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Admiral Hat SouthHost/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Admiral Hat SouthHost/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21312, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "BMP", "name": "JOWL1", "language": 1033, "codepage": 0, "rva": 30584, "size": 5174, "sha256": "cc79a269c95fcde64c1cb8b1213653a3d5aeb8814e379ea8ff0681d1fa0b832c", "kind": "bitmaps", "file": "bitmaps/JOWL1.bmp"},
+    {"type": "CLZ", "name": "CLOT_EARLEPLTSSOUTHHOST", "language": 1033, "codepage": 0, "rva": 35760, "size": 1381, "sha256": "06f4275020c028b7c0a39a1fc99846e6a63486fff5b96c0f0e30d559ead343d7", "kind": "lnz", "file": "lnz/CLOT_EARLEPLTSSOUTHHOST.clz"},
+    {"type": "TXT", "name": "BEVENT_CLOT_EARLEPLTSSOUTHHOST", "language": 1033, "codepage": 0, "rva": 37144, "size": 42, "sha256": "98992eafd80ad7670a52b69f4e01a72c345cd88847daa9083b2dcc2d88860fec", "kind": "text", "file": "text/BEVENT_CLOT_EARLEPLTSSOUTHHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_EARLEPLTSSOUTHHOST", "language": 1033, "codepage": 0, "rva": 37192, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_EARLEPLTSSOUTHHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 37240, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 37320, "size": 170, "sha256": "b1058d43ffe747a34ccf40014d94ae2ac3b34220459646cab3f60d1f751c21f7", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21232, "size": 76, "sha256": "bac80ccf8a08196cf4af948b40a7807ee455a1ba2d1cdda534bb3b55c44eece5", "kind": "load info", "file": "load info.json"}
+  ]
+}

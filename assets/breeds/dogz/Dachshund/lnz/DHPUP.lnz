@@ -1,0 +1,41 @@
+; Dachshund puppy
+
+[Default Linez File]
+\ptzfiles\dog\dh\dh.lnz
+
+[Default Scales];adult 150 145
+75 	normal pet scale
+100 	normal ball scale
+
+[Ear Extension]
+100
+
+[Head Enlargement];was 118, -3
+125
+0
+
+[Face Extension]
+5
+
+[Body Extension]
+-5				
+
+[Feet Enlargement];124 8
+116
+10
+
+[Ball Size Override]
+8,	-6
+32,	-6
+50,	-5
+54,	-14
+52,	-16
+56,	-14
+14,	0
+38,	0
+8,	-5
+32,	-5
+
+
+
+

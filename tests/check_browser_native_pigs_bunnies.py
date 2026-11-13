@@ -21,7 +21,7 @@ from pathlib import Path
 import threading
 import time
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.check_browser_native_options import start, menu
@@ -172,11 +172,20 @@ def run(browser, origin, breed, natural, reuse=False):
         def dismiss(node): node.get_by_role('button', name='Close', exact=True).click(); node.wait_for(state='detached')
         def act(node, label): node.get_by_role('button', name=label, exact=True).click(); settled()
         def choose(node, label, value): node.get_by_label(label, exact=True).select_option(str(value))
-        def debug(label):
+        def debug(label, answer=None):
             menu(page, '^Debug Options'); node = page.locator('[data-browser-options="debug"]'); node.wait_for(state='visible', timeout=60000)
             node.get_by_role('button', name=label, exact=True).click()
             poll("()=>document.querySelector('[data-browser-options=debug] [role=dialog]')?.getAttribute('aria-busy')==='false'", timeout=300)
-            node.get_by_role('button', name='Close', exact=True).click(); node.wait_for(state='detached')
+            # Resumed, the game may open a modal dialog at once (the litter's, 188). It comes above this panel, which takes
+            # no input until the dialog is answered (web/browser-port-window-stacking.js), so answer() answers it first
+            # and the panel is closed after.
+            until = time.monotonic() + 120
+            while node.count():
+                assert time.monotonic() < until, ('Debug Options did not close', label)
+                if answer and page.locator('[role=dialog][data-native-dialog-id]').count():
+                    answer(); page.wait_for_timeout(200); continue
+                try: node.get_by_role('button', name='Close', exact=True).click(timeout=5000); node.wait_for(state='detached', timeout=5000)
+                except PlaywrightTimeout: pass
         def cheats(): return native(page, 'R=>R.cheatOptions.snapshot()')
         debug('Pause')
         state = cheats(); ids = {p['name']: p['id'] for p in state['pets']}
@@ -216,8 +225,6 @@ def run(browser, origin, breed, natural, reuse=False):
             assert 'now pregnant' in cheat.locator('[role=status]').first.inner_text()
         count = next(p for p in nat('(R,C)=>C.inspectCheats(R)')['pets'] if p['name'] == mother)['offspringCount']
         choose(cheat, 'Pet', ids[mother]); act(cheat, 'Finish current pregnancy'); dismiss(cheat)
-        debug('Resume')
-
         answered = []
         def respond():
             nodes = page.locator('[role=dialog][data-native-dialog-id]')
@@ -236,6 +243,7 @@ def run(browser, origin, breed, natural, reuse=False):
                     button = node.locator(f'[data-native-control-id="{key}"]')
                     if button.count() and button.is_enabled(): button.click(); return
             else: raise AssertionError({'unexpected dialog': identity, 'text': node.inner_text()})
+        debug('Resume', answer=respond)
         until = time.monotonic() + 900
         while time.monotonic() < until:
             if errors: raise RuntimeError('\n'.join(errors))
@@ -290,7 +298,7 @@ def run(browser, origin, breed, natural, reuse=False):
                 out['grownNotice'] = node.last.inner_text().strip(); node.last.locator('[data-native-control-id="1"]').click()
         settle = time.monotonic() + 3
         while time.monotonic() < settle: notice(); page.wait_for_timeout(200)
-        debug('Resume'); settle = time.monotonic() + 10
+        debug('Resume', answer=notice); settle = time.monotonic() + 10
         while time.monotonic() < settle: notice(); page.wait_for_timeout(200)
         debug('Pause')
         out['grown'] = next(p['stage'] for p in cheats()['pets'] if p['name'] == kit)

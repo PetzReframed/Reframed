@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Beach Ball.toy",
+  "origin": "installation",
+  "size": 1246793,
+  "sha256": "d409d4a7dfe7f80b6baa7f5357894fe562ce84d1c06099afbbbfff781397f443",
+  "manifest": {
+    "source": "Resource/Toyz/Beach Ball.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 1175552,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 1196032,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 1204224,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 1174600
+    },
+    "sha256": {
+      "pe/headers.bin": "8d5a1dd9d0815f1fd74c8a5149bd74f0ec9b98732243b2870281f5d43fd25ffa",
+      "pe/.text.bin": "0784c583639b12bff5b5a29fcff9218e2e65efba2d0032f89235ceaae03dca28",
+      "pe/.rdata.bin": "8b91f91c2b8f9b141e2062831b60bbec77ee82876d00bde5db2ddd42f618430e",
+      "pe/.data.bin": "cb7d51e5fe4c6fd8fa52fe5c211b7f64417a5b59afc454eeafa264b3287d9d30",
+      "pe/.reloc.bin": "f9f8d224e97c1f3c3ea067407433f9e0aecb4af351a64cd6dbb1e70f6fe41c01",
+      "pe/debug.bin": "a0c5113003ac44d4cdf020ab1e00ec4e21eb2ed3aff9e9e8f672b7976112527f"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "BALL_B2", "language": 1033, "codepage": 0, "rva": 21424, "size": 1141421, "sha256": "58b9b143dfb0068207a1be4921d46b011deeac024352d3232e62f6803857128e", "kind": "sprites", "file": "sprites/BALL_B2.spr", "note": {"label": "Beach Ball", "preview": "sprites/BALL_B2.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "BALL_B2_AWAY", "language": 1033, "codepage": 0, "rva": 1162848, "size": 16167, "sha256": "9f98cb63118ae13abda69ae26b46d5aa0f762c4194274927f41fa82736f4c978", "kind": "sprites", "file": "sprites/BALL_B2_AWAY.spr", "note": {"preview": "sprites/BALL_B2_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BALL_B2", "language": 1033, "codepage": 0, "rva": 1179016, "size": 42, "sha256": "7315eeefa79bbd610c2358fd1c753404d4eea6a669ba94b9ebdcd73cdae933b0", "kind": "text", "file": "text/BEVENT_BALL_B2.txt"},
+    {"type": "TXT", "name": "SOUNDS_BALL_B2", "language": 1033, "codepage": 0, "rva": 1179064, "size": 102, "sha256": "e83c70529e97c79e63796566d4d0549a2524ceef67d3b61fcc3c4d1aec6ba75a", "kind": "text", "file": "text/SOUNDS_BALL_B2.txt"},
+    {"type": "WAV", "name": "BBDROP1", "language": 1033, "codepage": 0, "rva": 1179168, "size": 3162, "sha256": "194d9a774c1761fac63aa7a2cb1f8e7092a54c83637a35a74b943fe6c715f994", "kind": "sounds", "file": "sounds/BBDROP1.wav", "note": {"label": "BBDrop1"}},
+    {"type": "WAV", "name": "BBDROP2", "language": 1033, "codepage": 0, "rva": 1182336, "size": 3162, "sha256": "d6a638da43e0c86d220815d4aa84974596815d166b08e2a175723bd595d8e20b", "kind": "sounds", "file": "sounds/BBDROP2.wav", "note": {"label": "BBDrop2"}},
+    {"type": "WAV", "name": "BBGRAB1", "language": 1033, "codepage": 0, "rva": 1185504, "size": 3674, "sha256": "139948defe5d3f552d073d657b05edeec4b40791ea1222efd7f6fad6bc51f8ee", "kind": "sounds", "file": "sounds/BBGRAB1.wav", "note": {"label": "BBGrab1"}},
+    {"type": "WAV", "name": "BBGRAB2", "language": 1033, "codepage": 0, "rva": 1189184, "size": 5722, "sha256": "d25fd4763010787538bcfe7a6d7f8063126c7f2c7bd0a39cc70c4adaaafd1245", "kind": "sounds", "file": "sounds/BBGRAB2.wav", "note": {"label": "BBGrab2"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 1194912, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 1194992, "size": 86, "sha256": "c516adf8182c1a6c384af01fa33e10af8109b419105c0ad30f8ea5db943b7603", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21344, "size": 76, "sha256": "d73e32bfcb924fa4d5a6669bfdc33f4440a5f9b682da3f42af610bd027e9eff8", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,5 @@
+{
+ "B1HOOK1": {"file": "sounds/B1HOOK1.wav", "label": "b1hook1", "format": "PCM 16-bit, 22050 Hz, mono, 0.128 s", "lists": {"Toyz/Blue Picture Frame.toy SOUNDS_PICT_B1": [0], "Toyz/Brown Picture Frame.toy SOUNDS_PICT_D1": [0], "Toyz/Green Picture Frame.toy SOUNDS_PICT_D2": [0]}},
+ "B1HOOK2": {"file": "sounds/B1HOOK2.wav", "label": "b1hook2", "format": "PCM 16-bit, 22050 Hz, mono, 0.134 s", "lists": {"Toyz/Blue Picture Frame.toy SOUNDS_PICT_B1": [1], "Toyz/Brown Picture Frame.toy SOUNDS_PICT_D1": [1], "Toyz/Green Picture Frame.toy SOUNDS_PICT_D2": [1]}},
+ "B1HOOK3": {"file": "sounds/B1HOOK3.wav", "label": "b1hook3", "format": "PCM 16-bit, 22050 Hz, mono, 0.134 s", "lists": {"Toyz/Blue Picture Frame.toy SOUNDS_PICT_B1": [2], "Toyz/Brown Picture Frame.toy SOUNDS_PICT_D1": [2], "Toyz/Green Picture Frame.toy SOUNDS_PICT_D2": [2]}}
+}

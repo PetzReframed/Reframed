@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Dark Ski Goggles.clo",
+  "origin": "installation",
+  "size": 78063,
+  "sha256": "d121d7e88d345d9feca3f25e2b2afc1b32545cb44a3c7a6fe46be2aee3b61f65",
+  "manifest": {
+    "source": "Resource/Clothes/Dark Ski Goggles.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 8568
+    },
+    "sha256": {
+      "pe/headers.bin": "d378782966fb84d7800d81a133b53ca6bfba544ea888b46a89a077e5f0ac0533",
+      "pe/.text.bin": "e08f12f4ccf0ac67d7befd2e1c9d15692e4f88e4cb580d6b49e6d94be2378c93",
+      "pe/.rdata.bin": "57ccbca241197d818202e8afdd38f6f45064b3b511abe06d89e002cd6a98fee0",
+      "pe/.data.bin": "bd211c23432af242619654fb9ce6bbfea73ad66106ad2cc8335472e9362e8eb8",
+      "pe/.reloc.bin": "4eea33270f5072ce39eeee15c624eefe61854d1191ede09661dbf136838e6e66",
+      "pe/debug.bin": "3a7c1943cf520b12d272b4eea37ab4f9a1430efce5535ebf83632140d441f979"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Ski Goggles/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_GOGGLESSKIDARK", "language": 1033, "codepage": 0, "rva": 21264, "size": 4700, "sha256": "106288ba0f297920aa711d1f588507c57ed7b9dc04a1b7df58a45a2735031d28", "kind": "lnz", "file": "lnz/CLOT_GOGGLESSKIDARK.clz"},
+    {"type": "SPR", "name": "CLOT_GOGGLESSKIDARK_AWAY", "language": 1033, "codepage": 0, "rva": 25968, "size": 2739, "sha256": "c79e95e344498d2f6e2241eff45cf47bbc3feaea9aa8c045e010b9bc3a96d87f", "kind": "sprites", "file": "sprites/CLOT_GOGGLESSKIDARK_AWAY.spr", "note": {"preview": "sprites/CLOT_GOGGLESSKIDARK_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_GOGGLESSKIDARK", "language": 1033, "codepage": 0, "rva": 28712, "size": 42, "sha256": "7bf34a45d91cc18023d13108025a87fda89c9069c5db5d7a1a17d8eff63cb0e6", "kind": "text", "file": "text/BEVENT_CLOT_GOGGLESSKIDARK.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_GOGGLESSKIDARK", "language": 1033, "codepage": 0, "rva": 28760, "size": 68, "sha256": "052b9f96485adf84e4df1ce5f72a3ea66d10e12d5c469bb3de1208506c36c79f", "kind": "text", "file": "text/SOUNDS_CLOT_GOGGLESSKIDARK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 28832, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 28912, "size": 134, "sha256": "967d5df9a2b29c7ba9b9756223ea13e1d9a7080b59f985b97ece24d4dfd0f2ec", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21184, "size": 76, "sha256": "66026e021eb783d85a4377e2660d9c9c74bb1cf683bbb036c0f46c49e0a07e70", "kind": "load info", "file": "load info.json"}
+  ]
+}

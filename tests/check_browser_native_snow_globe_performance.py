@@ -45,7 +45,7 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.check_browser_native_legacy_snow_globe import STATE
-from tests.check_browser_native_options import start, menu
+from tests.check_browser_native_options import start, menu, unlock_supported_toys
 from tests.check_browser_native_goto import AREA, travel
 from tests.check_browser_case_search import STATE as SEARCH_CASE
 from tests.native_application_context import native, application_worker
@@ -119,7 +119,7 @@ def run(browser,origin,runtime,out):
             return tps
         menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-        panel.get_by_role('button',name='Unlock supported toys',exact=True).click()
+        unlock_supported_toys(panel)
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         assert panel.locator('[role=alert]').inner_text()==''
         panel.get_by_role('button',name='Close',exact=True).click()
@@ -194,7 +194,7 @@ def main():
     parser.add_argument('--runtime',choices=['main','worker'],default='worker')
     parser.add_argument('--evidence-prefix',required=True)
     args=parser.parse_args();out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
-    paths=sorted((ROOT/'web').rglob('*.js'))+[Path(__file__),ROOT/'tests/check_browser_native_legacy_snow_globe.py',ROOT/'tests/check_browser_case_search.py',ROOT/'tests/native_case_admission_browser.py',ROOT/'tests/native_application_context.py',ROOT/'tests/check_browser_native_family_mode_upgrade.py',ROOT/'tests/check_browser_native_options.py',ROOT/'tests/check_browser_native_goto.py',ROOT/'tests/fixture_pets.py',ROOT/'petz/server.py',ROOT/'assets/native-application/manifest.json',fixture_pet_path('Pouncer')]
+    paths=sorted((ROOT/'web').rglob('*.js'))+[Path(__file__),ROOT/'tests/check_browser_native_legacy_snow_globe.py',ROOT/'tests/check_browser_case_search.py',ROOT/'tests/native_case_admission_browser.py',ROOT/'tests/native_application_context.py',ROOT/'tests/check_browser_native_family_mode_upgrade.py',ROOT/'tests/check_browser_native_options.py',ROOT/'tests/check_browser_native_goto.py',ROOT/'tests/fixture_pets.py',ROOT/'petz/server.py',ROOT/'build/assets/native-application/manifest.json',fixture_pet_path('Pouncer')]
     hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     proof={'before':hashes()};(out/'provenance.json').write_text(json.dumps(proof,indent=2))
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})

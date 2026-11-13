@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Sphinx Hat ArabHost.clo",
+  "origin": "installation",
+  "size": 176382,
+  "sha256": "0ff17bf0b448f84f21956d847ebb8b481d0b9c2df87d154586ed360ca61dcbc6",
+  "manifest": {
+    "source": "Resource/Clothes/Sphinx Hat ArabHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 110592,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 131072,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 135168,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 106616
+    },
+    "sha256": {
+      "pe/headers.bin": "0ff5bd15a2b29886d1ed68676c62d6535943534566f81fce1d2b9478de9b9336",
+      "pe/.text.bin": "a0d6d56d6e38b88ea27f24960dfec390bd70fdc2f7a7e3c270b3d53f50ecd38c",
+      "pe/.rdata.bin": "b55f9dc59d77584861de3ed21146847a451713833077dd45b66269cce002f469",
+      "pe/.data.bin": "a587f84914aabf6dea1c67180b94961751033fd3e62dd22b0012110470cbf6cb",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "82527df49cec5bdc357b368f84964f6b48a5df20ded438eff4fdb89279fa46e2"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Clown Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21392, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATSXARABHOST", "language": 1033, "codepage": 0, "rva": 30664, "size": 8531, "sha256": "0dbd9b24bb40d29e30b4cadb9a31a423d0dde3d912a1842fe53270418fe87a4b", "kind": "lnz", "file": "lnz/CLOT_HATSXARABHOST.clz"},
+    {"type": "SPR", "name": "CLOT_HATSXARABHOST", "language": 1033, "codepage": 0, "rva": 39200, "size": 71908, "sha256": "7bc01937b01d6e8b10688591c80bb79549576235a2ae5309807892949f4873d6", "kind": "sprites", "file": "sprites/CLOT_HATSXARABHOST.spr", "note": {"label": "Sphinx Hat ArabHost", "preview": "sprites/CLOT_HATSXARABHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_HATSXARABHOST_AWAY", "language": 1033, "codepage": 0, "rva": 111112, "size": 15662, "sha256": "e50941458684f79f713c8bfef755d20a75f10b293ecc3559f3ae51f6b2c35a07", "kind": "sprites", "file": "sprites/CLOT_HATSXARABHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_HATSXARABHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATSXARABHOST", "language": 1033, "codepage": 0, "rva": 126776, "size": 42, "sha256": "53610515a0a5752cb332ca7a0a2522696fe5f1c625dfde460b8388cff0744cef", "kind": "text", "file": "text/BEVENT_CLOT_HATSXARABHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATSXARABHOST", "language": 1033, "codepage": 0, "rva": 126824, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_HATSXARABHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 126872, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 126952, "size": 144, "sha256": "0e5776b80297b0e33ef8abe65eea24f0b646b9267acf622572859da261b622e0", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21312, "size": 76, "sha256": "2f19546c3ee4ce1cb1d03d4cd325883903f7ef9833ef332422d20ad6d1173fe3", "kind": "load info", "file": "load info.json"}
+  ]
+}

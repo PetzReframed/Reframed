@@ -1,0 +1,4 @@
+Sounds root path=Art\Sprites\Kennel\Sounds
+KennelClick.wav
+KennelDoorOpen.wav
+KennelDoorClose.wav

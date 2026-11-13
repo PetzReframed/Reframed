@@ -7,13 +7,14 @@ import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeCircusHost} from './native-circus-host.js';
 import {createNativeHostCharacter} from './native-host-character.js';
 import {createNativeCircusRoomContents} from './native-circus-room-contents.js';
-import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
+import {createNativeAreaWorldBoundary} from './native-area-world-boundary.js';
 import {createNativeAreaRestoredPets} from './native-area-restored-pets.js';
 import {createNativeFamilyRoomLifecycle} from './native-family-room-lifecycle.js';
 import {createNativeHostToyInitialization} from './native-host-toy-initialization.js';
 import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
 import {createNativeDownloadAreaSound} from './native-download-area-sound.js';
 import {resolveNativeTaskResultTask,runNativeSynchronousTask} from './native-runtime-continuation.js';
+import {createNativeRoomHostList} from './native-room-host-list.js';
 
 // Complete Circus first fill3ef0, KillTemp3ed0, Update3160 and Exit33a0.
 // InitTemp composes the room's shelves and persistent band or balloon machine.
@@ -43,7 +44,7 @@ export function createNativeCircusAreaLifecycle(world){
   const getShell=world.getShlGlobals;if(typeof getShell!=='function')throw Error('Native Circus lifecycle requires getShlGlobals.');
   const shell=getShell.call(world);nativeRuntimeMemoryFor(shell).bytes(shell,1,1)[0]=0;
   if(world.runNativeCircusBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeCircusBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
-  if((getShell.call(world).field368|0)%20===0&&nil(area.fieldc78)&&(getShell.call(world).field368|0)>50){
+  if((getShell.call(world).field368|0)%20===0&&createNativeRoomHostList(world).vacancy(area,area.fieldc6c)&&(getShell.call(world).field368|0)>50){
    if(world.invokeNativeCircusLifecycleVirtual!==undefined)yield*resolveNativeTaskResultTask(invoke(area,area.field0,0x138));
    else yield*createNativeCircusHost(world).makeHostTask(area);
   }
@@ -60,10 +61,10 @@ export function createNativeCircusAreaLifecycle(world){
    if(slot===0x84)return createNativeAreaRestoredPets(world).restore(area);
    if(slot===0x54)return 2;if(slot===0x3c||slot===0x40)return 1;
    if(slot===0xcc||slot===0xe4||slot===0xe8)return 0;
-   if(slot===0xf0)return createNativeAlpoPhysicsArea(world).invoke(area,table,slot,...args); //3330: inherited boundary, top -=1000.
+   if(slot===0xf0)return createNativeAreaWorldBoundary(world).invoke(area,table,...args); //3330: Area4aeab0, then top -=1000.
    if(slot===0x1c)return fillOnce(area,...args);if(slot===0x90)return killTemp(area);if(slot===0x7c)return exit(area);
    if(slot===0x8c)return createNativeCircusRoomContents(world).initTemp(area);
-   if(slot===0x138)return createNativeCircusHost(world).makeHost(area);if(slot===0x13c)return createNativeCircusHost(world).killHost(area);if(slot===0xf8)return createNativeCircusHost(world).setHostInfo(area,...args);
+   if(slot===0x138)return createNativeCircusHost(world).makeHost(area);if(slot===0x13c)return createNativeRoomHostList(world).killAll(area,area.fieldc6c,()=>createNativeCircusHost(world).killHost(area));if(slot===0xf8)return createNativeCircusHost(world).setHostInfo(area,...args);
    if(slot===0x134)return createNativeHostCharacter(world).create(area,...args);
    if(slot===0xbc)return createNativePetRestoredAdmission(world).floor(area,table,...args);
    if(slot===0x20)return createNativeHostToyInitialization(world).initialize(area,...args);

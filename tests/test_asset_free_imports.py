@@ -28,7 +28,7 @@ def audit(event, args):
     path = pathlib.Path(os.fsdecode(args[0])).resolve()
     lower = str(path).replace('\\', '/').lower()
     if (path.suffix.lower() in {'.exe', '.dll', '.pet', '.dog', '.cat', '.env', '.toy'}
-        or path.is_relative_to(root / 'assets')
+        or path.is_relative_to(root / 'assets') or path.is_relative_to(root / 'build' / 'assets')
         or '/others/petz ' in lower):
         denied.append(str(path))
         raise AssertionError('Original/private asset access during CI import: ' + str(path))

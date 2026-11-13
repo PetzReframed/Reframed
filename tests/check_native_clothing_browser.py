@@ -15,6 +15,7 @@ from pathlib import Path
 import sys
 
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from petz.assets import PeFile

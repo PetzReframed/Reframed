@@ -44,14 +44,27 @@ export const NATIVE_BREED_STARTUP_EVIDENCE = Object.freeze([
   {"name":"Sheepdog.dog","sha256":"a431cb3e6241d6e37214777f3af5cad0eb51fddd44ce7212f15527fec70e09cc","getSpriteRva":4880,"vtableRva":15632,"bodyRva":5184,"bodySize":1,"bodySha256":"ae3f4619b0413d70d3004b9131c3752153074e45725be13b9a148978895e359e","chanceRva":8684,"kind":"noop"}
 ].map(row => Object.freeze(row)));
 const moduleTables = new WeakMap();
+// Players' breed files (port addition; custom-breed-file.js, native-custom-breeds.js): a file whose program
+// sections were proven equal to a shipped module's is that module's child, and resolves to its evidence.
+// Only complete-file digests are held; the proof is the caller's, made before it admits the child.
+const children = new Map();
+export function admitNativeBreedChild(digest, parentDigest) {
+  if (typeof digest !== "string" || !/^[0-9a-f]{64}$/.test(digest) || !NATIVE_BREED_STARTUP_EVIDENCE.some(row => row.sha256 === parentDigest)) fail("child and shipped parent digests");
+  if (NATIVE_BREED_STARTUP_EVIDENCE.some(row => row.sha256 === digest) || (children.has(digest) && children.get(digest) !== parentDigest)) fail("unchanging child parentage");
+  children.set(digest, parentDigest);
+}
+// The evidence row for a complete-file digest: the shipped module's own, or its admitted child's parent's.
+export function nativeBreedEvidenceForDigest(digest) {
+  return NATIVE_BREED_STARTUP_EVIDENCE.find(row => row.sha256 === digest) ?? (children.has(digest) ? NATIVE_BREED_STARTUP_EVIDENCE.find(row => row.sha256 === children.get(digest)) : null) ?? null;
+}
+export const isNativeBreedChildDigest = digest => children.has(digest);
 // Identity only; equal preferred RVAs do not prove module provenance.
 export function isNativeBreedVtable(value) {
   return Boolean(value?.module && moduleTables.get(value.module)?.vtable === value);
 }
 export function getNativeBreedVtableEvidence(value) {
   if (!isNativeBreedVtable(value)) return null;
-  const digest = moduleTables.get(value.module).digest;
-  return NATIVE_BREED_STARTUP_EVIDENCE.find(row => row.sha256 === digest) ?? null;
+  return nativeBreedEvidenceForDigest(moduleTables.get(value.module).digest);
 }
 const fail = detail => { throw new Error(`Native breed startup requires ${detail}.`); };
 
@@ -60,7 +73,7 @@ export async function createNativeBreedStartupValues(moduleOwner, moduleBytes, w
   if (!(moduleBytes instanceof Uint8Array)) fail("original module bytes");
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", moduleBytes));
   const digest = Array.from(hash, value => value.toString(16).padStart(2, "0")).join("");
-  const evidence = NATIVE_BREED_STARTUP_EVIDENCE.find(row => row.sha256 === digest);
+  const evidence = nativeBreedEvidenceForDigest(digest);
   if (!evidence) fail("verified shipped breed module");
   const prior = moduleTables.get(moduleOwner);
   if (prior && prior.digest !== digest) fail("unchanging module owner provenance");

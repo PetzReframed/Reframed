@@ -23,7 +23,7 @@ from tests.check_browser_native_kitchen_interaction import POINT,centre
 from tests.check_browser_native_prairie_dog import SCRUFF
 from tests.native_case_admission_browser import admit_native_case_pet
 from tests.native_application_context import native,application_worker
-from tests.prepare_native_mr_bonez_candidate import DEFAULT_DESTINATION
+from tests.prepare_native_mr_bonez_candidate import served
 import struct
 from tests.check_browser_native_scarab_crunch import CASE_STATE,READ_GAME_SAVED,PRIZE_STATE,COMMITTED,overlaps
 
@@ -265,10 +265,10 @@ def run(browser,origin,args):
  finally:context.close()
 
 def main():
- parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--bundle',type=Path,default=DEFAULT_DESTINATION)
+ parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--bundle',type=Path,help='a prepared bundle folder; default: the shared bundle once it carries this packet')
  parser.add_argument('--require-win',action='store_true',help='Fail unless the placement play reaches the native win and prize');parser.add_argument('--reload-outcome',action='store_true',help='Save, close and relaunch; verify statistics and any prize')
  parser.add_argument('--require-yellow',action='store_true',help='Fail unless the (time-seeded) game shows the Yellow tile at least once')
- args=parser.parse_args()
+ args=parser.parse_args();args.bundle=args.bundle or served()[0]
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=args.bundle)
  class Handler(base):
   def log_message(self,*a):pass

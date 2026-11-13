@@ -154,8 +154,11 @@ export function createNativeWorldFramePublication(world) {
           if (nil(shell()) || shell().flag2b === 0) {
             world.global6443bc = state.fieldb8;
             call('scaleNativeFramePublicationSurface', state.fieldc, state.fieldb8); //43e770 raw float bits
-            // Port addition: the Case search (browser-case-search.js) is shaded as this frame is.
+            // Port addition: the Case search (browser-case-search.js) and the camera options tab
+            // (browser-camera-options.js) are shaded as this frame is.
             world.nativeCaseSearch?.shade(state.fieldb8);
+            world.nativeCameraOptions?.shade(state.fieldb8);
+            world.nativeClothesClosetFilter?.shade(state.fieldb8); // the clothes closet's search row (browser-clothes-closet-filter.js)
           }
         }
         for (let i = 0; i < count(pending); i++) {

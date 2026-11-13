@@ -1,0 +1,84 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Red Boomerang.toy",
+  "origin": "installation",
+  "size": 224040,
+  "sha256": "f7902418a6fa77a614df8f509f3b3652cc0242ce0ec88adfaec846b2bc8bb658",
+  "manifest": {
+    "source": "Resource/Toyz/Red Boomerang.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 159744,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 180224,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 184320,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 158048
+    },
+    "sha256": {
+      "pe/headers.bin": "1c749dde3055d6cb17eb3c884b17dc7b0f545e0dcb0bb3b82f2bc843caa6941e",
+      "pe/.text.bin": "e1132bf09b83ab2e7a2656fc73bfead0a0396ab6f11a7ff408bd3917d7b4aaf3",
+      "pe/.rdata.bin": "ed35776573b38284133ca4296b6606bb178faa87ad861068e238c242639c8ba4",
+      "pe/.data.bin": "18181bf9a882b87d14a6ef4fb28ed2607f8e21191e7ff97eacf963b002193f84",
+      "pe/.reloc.bin": "026ec3d5c1db0997a85164d4ee9c4987abf1d814853cae20f10976e7a2fcd434",
+      "pe/debug.bin": "b4ba7607447677017f048bbdfdbe2061e039235de1133f474cef91725ac89b9b"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "TOSS_B1", "language": 1033, "codepage": 0, "rva": 22176, "size": 14280, "sha256": "b9edc8305ecd16f1b5368e217ba0725a65f867c37fd06e7344ec2dbe5ceb4194", "kind": "sprites", "file": "sprites/TOSS_B1.spr", "note": {"label": "Red Boomerang", "preview": "sprites/TOSS_B1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "TOSS_B1_AWAY", "language": 1033, "codepage": 0, "rva": 36456, "size": 3036, "sha256": "e1756364dad8adbce3dce170db7eb37161c0a7c70b170d5d982a206863248583", "kind": "sprites", "file": "sprites/TOSS_B1_AWAY.spr", "note": {"preview": "sprites/TOSS_B1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_TOSS_B1", "language": 1033, "codepage": 0, "rva": 39496, "size": 42, "sha256": "327d486d4a79ed9b88479167bd4d2ff07746cae7f9397cd34053d458c3d84306", "kind": "text", "file": "text/BEVENT_TOSS_B1.txt"},
+    {"type": "TXT", "name": "SOUNDS_TOSS_B1", "language": 1033, "codepage": 0, "rva": 39544, "size": 286, "sha256": "e982443ea247a9f13af471f8cb7ac16253e6b101bb1255b9c55dd860006788fd", "kind": "text", "file": "text/SOUNDS_TOSS_B1.txt"},
+    {"type": "WAV", "name": "BOOMPIC2", "language": 1033, "codepage": 0, "rva": 174120, "size": 2108, "sha256": "fc93cc5d336a9086d106778a9547fd4d735883e25f8f0d6d2f98b0ef71a27787", "kind": "sounds", "file": "sounds/BOOMPIC2.wav", "note": {"label": "BOOMPIC2"}},
+    {"type": "WAV", "name": "BOOMPIC5", "language": 1033, "codepage": 0, "rva": 176232, "size": 2108, "sha256": "b5594e8d816f62f6d820a0c4c9b7e40572dd7e4d02b98be8db94a74ddaff5919", "kind": "sounds", "file": "sounds/BOOMPIC5.wav", "note": {"label": "BOOMPIC5"}},
+    {"type": "WAV", "name": "BOOM_AMBIENT00", "language": 1033, "codepage": 0, "rva": 39832, "size": 42556, "sha256": "fac22d20dc7511a62680619698e80a0da8dce3409130b75b342e2e84eca6feeb", "kind": "sounds", "file": "sounds/BOOM_AMBIENT00.wav", "note": {"label": "boom_ambient00"}},
+    {"type": "WAV", "name": "BOOM_AMBIENT01", "language": 1033, "codepage": 0, "rva": 82392, "size": 46140, "sha256": "0d6ddb1c16cc321b8c35751e66e289400b02860d35e8e60a0893b1bcba01931b", "kind": "sounds", "file": "sounds/BOOM_AMBIENT01.wav", "note": {"label": "boom_ambient01"}},
+    {"type": "WAV", "name": "BOOM_FLY03", "language": 1033, "codepage": 0, "rva": 128536, "size": 5180, "sha256": "518be8f59518ef745c8c12e608bc8fa65ba81deb2b40174e3a3c48e870cf7a58", "kind": "sounds", "file": "sounds/BOOM_FLY03.wav", "note": {"label": "boom_fly03"}},
+    {"type": "WAV", "name": "BOOM_FLY04", "language": 1033, "codepage": 0, "rva": 133720, "size": 6204, "sha256": "69fa8b83cfc3a4b2dc74b86142e79237bdd6d2534fd56547c92f49892f691456", "kind": "sounds", "file": "sounds/BOOM_FLY04.wav", "note": {"label": "boom_fly04"}},
+    {"type": "WAV", "name": "BOOM_FLY05", "language": 1033, "codepage": 0, "rva": 139928, "size": 5692, "sha256": "b88f66eb55be74e705f3cc53a186b78ae6b8e60e08857d9f9347090d5861a4cd", "kind": "sounds", "file": "sounds/BOOM_FLY05.wav", "note": {"label": "boom_fly05"}},
+    {"type": "WAV", "name": "BOOM_FLY06", "language": 1033, "codepage": 0, "rva": 145624, "size": 5196, "sha256": "86ce8a0f0a0920bbecd1268f1fcf71910784a6ad8098f5c45726b9a769ac6d38", "kind": "sounds", "file": "sounds/BOOM_FLY06.wav", "note": {"label": "boom_fly06"}},
+    {"type": "WAV", "name": "BOOM_LAND00", "language": 1033, "codepage": 0, "rva": 150824, "size": 5180, "sha256": "dd451ad03e1fcc809b1191b9cc66e939aeb7e9fae2380f5f69ee736117479b86", "kind": "sounds", "file": "sounds/BOOM_LAND00.wav", "note": {"label": "boom_land00"}},
+    {"type": "WAV", "name": "BOOM_LAND04", "language": 1033, "codepage": 0, "rva": 156008, "size": 4156, "sha256": "91c31499b759faef83de74de1549498d588e82bcd6899d3bd34d3e5f6c8cbc64", "kind": "sounds", "file": "sounds/BOOM_LAND04.wav", "note": {"label": "boom_land04"}},
+    {"type": "WAV", "name": "BOOM_LAND05", "language": 1033, "codepage": 0, "rva": 160168, "size": 2992, "sha256": "43bb50475becfd43cb093cbf6e40691708e749ab6bf4504411c81dca749c2983", "kind": "sounds", "file": "sounds/BOOM_LAND05.wav", "note": {"label": "boom_land05", "shipped": {"riffSize": 2992, "dataSize": 2910}, "wavSha256": "5d287650e9a4818fb31b12245236dac1c0ca9692d7c359f2afc608ab8bc0c836"}},
+    {"type": "WAV", "name": "BOOM_LAND08", "language": 1033, "codepage": 0, "rva": 163160, "size": 3644, "sha256": "3b3fc9cd8dda9ba50714ff463be7d9eb941bcdaef2d78b97d0eef87710984450", "kind": "sounds", "file": "sounds/BOOM_LAND08.wav", "note": {"label": "boom_land08"}},
+    {"type": "WAV", "name": "BOOM_THROW01", "language": 1033, "codepage": 0, "rva": 166808, "size": 4172, "sha256": "cb026c2845b8c08bce571d45cabfafb2ff1c57fc4a7429a6d73f5aa1a6c727df", "kind": "sounds", "file": "sounds/BOOM_THROW01.wav", "note": {"label": "boom_throw01"}},
+    {"type": "WAV", "name": "BOOM_THROW02", "language": 1033, "codepage": 0, "rva": 170984, "size": 3132, "sha256": "2e0828a503c4bf8e84558a3656c954c15722c93f52497a2fcb18ecbe120d2b2d", "kind": "sounds", "file": "sounds/BOOM_THROW02.wav", "note": {"label": "boom_throw02"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 178344, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 178424, "size": 98, "sha256": "f47abad216de364b72e07306cdf7cf3f4c3b1b0226a67da6e883cfc50a09524a", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 22096, "size": 76, "sha256": "7285ca0cbd7dee4b65e56fe295e3071ea7eff691d5ec769cd044cbc6a9fd8cd1", "kind": "load info", "file": "load info.json"}
+  ]
+}

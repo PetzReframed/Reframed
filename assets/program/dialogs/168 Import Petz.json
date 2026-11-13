@@ -1,0 +1,30 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Import Petz",
+  "x": 60,
+  "y": 60,
+  "width": 204,
+  "height": 194,
+  "style": "0x80C008C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "Auto Search", "x": 34, "y": 147, "width": 62, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 34, "y": 168, "width": 62, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1129, "class": "Static", "text": "Press \"Auto Search\" to have Petz 5 search all your hard disks for previous versions of %s.", "x": 21, "y": 31, "width": 159, "height": 18, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1134, "class": "Button", "text": "Don't search network drives", "x": 43, "y": 126, "width": 113, "height": 10, "style": "0x50010003", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1135, "class": "Static", "text": "Dogz", "x": 177, "y": 169, "width": 18, "height": 8, "style": "0x40020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1136, "class": "Static", "text": "Catz", "x": 180, "y": 179, "width": 15, "height": 8, "style": "0x40020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1130, "class": "Static", "text": "You will be asked to confirm before each %s from the previous version is imported into Petz 5.", "x": 21, "y": 77, "width": 151, "height": 18, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "NOTE:  \"Auto Search\" may take several minutes.  Please be patient.", "x": 21, "y": 101, "width": 161, "height": 21, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1137, "class": "Button", "text": "Manual Search", "x": 108, "y": 147, "width": 62, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 9, "class": "Button", "text": "Help", "x": 108, "y": 168, "width": 62, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Or, press \"Manual Search\" to look for previous versions yourself.", "x": 21, "y": 53, "width": 173, "height": 21, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1169, "class": "Static", "text": "Here's how to import your %s into Petz 5:", "x": 22, "y": 12, "width": 162, "height": 10, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1138, "class": "Static", "text": "Petz II", "x": 177, "y": 158, "width": 21, "height": 8, "style": "0x40020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1310, "class": "Static", "text": "Petz 3", "x": 177, "y": 147, "width": 21, "height": 8, "style": "0x40020000", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

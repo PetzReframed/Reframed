@@ -1,4 +1,4 @@
-"""Verified offline gzip representations and HTTP content-coding negotiation."""
+"""Verified offline gzip and brotli representations and HTTP content-coding negotiation."""
 from __future__ import annotations
 
 import gzip
@@ -19,8 +19,8 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def negotiate_encoding(value, gzip_available):
-    """Return gzip/identity, or None when neither available coding is accepted."""
+def negotiate_encoding(value, gzip_available, br_available=False):
+    """Return br/gzip/identity, or None when no available coding is accepted. Brotli wins a tie with gzip."""
     if value is None or not value.strip():
         return 'identity'
     qualities = {}
@@ -35,7 +35,10 @@ def negotiate_encoding(value, gzip_available):
             quality = float(match[1]) if len(pieces) == 2 and match else 0.0
         qualities[coding] = min(quality, qualities.get(coding, 1.0))
     compressed = qualities.get('gzip', qualities.get('*', 0.0)) if gzip_available else 0.0
+    brotli = qualities.get('br', qualities.get('*', 0.0)) if br_available else 0.0
     identity = qualities.get('identity', 0.0 if qualities.get('*') == 0 else 1.0)
+    if brotli > 0 and brotli >= compressed and brotli >= identity:
+        return 'br'
     if compressed > 0 and compressed >= identity:
         return 'gzip'
     return 'identity' if identity > 0 else None
@@ -77,7 +80,7 @@ class CompressionIndex:
         manifest = source_path(encoded_root, MANIFEST)
         value = json.loads(read_bounded(manifest, 8 * 1024 * 1024), object_pairs_hook=unique_object)
         if (not isinstance(value, dict) or value.get('format') != 'petz-http-compression-v1'
-                or kind not in ('engine', 'bundle') or value.get('kind') != kind
+                or kind not in ('engine', 'bundle', 'help') or value.get('kind') != kind
                 or not isinstance(value.get('entries'), list) or len(value['entries']) > 10000):
             raise ValueError('Invalid compression manifest')
         if kind == 'bundle':
@@ -88,16 +91,22 @@ class CompressionIndex:
         for entry in value['entries']:
             if not isinstance(entry, dict):
                 raise ValueError('Invalid compression descriptor')
-            for name in ('rawSha256', 'gzipSha256'):
+            brotli = 'br' in entry
+            for name in ('rawSha256', 'gzipSha256', *(['brSha256'] if brotli else [])):
                 if not isinstance(entry.get(name), str) or not HEX.fullmatch(entry[name]):
                     raise ValueError('Invalid compression checksum')
             if any(type(entry.get(name)) is not int or not 0 < entry[name] <= MAX_BYTES
-                   for name in ('rawSize', 'gzipSize')) or entry['gzipSize'] >= entry['rawSize']:
+                   for name in ('rawSize', 'gzipSize', *(['brSize'] if brotli else []))) or entry['gzipSize'] >= entry['rawSize']:
                 raise ValueError('Invalid compression size')
+            if brotli and (entry['brSize'] >= entry['rawSize'] or entry['br'] != entry['brSha256'] + '.br'):
+                raise ValueError('Invalid brotli representation descriptor')
             path = source_path(raw_root, entry.get('path'))
             if kind == 'engine':
                 if path.suffix not in ('.js', '.css', '.html', '.wasm') or path.name == 'browser-i18n.js':
                     raise ValueError('Ineligible compressed engine input')
+            elif kind == 'help':
+                if entry['path'] != 'petz5-help.json':
+                    raise ValueError('Ineligible compressed help input')
             elif entry['path'] not in (entry['rawSha256'] + '.json', entry['rawSha256'] + '.bin'):
                 raise ValueError('Compressed bundle input is not content-addressed')
             if entry.get('gzip') != entry['gzipSha256'] + '.gz':
@@ -117,15 +126,40 @@ class CompressionIndex:
                 raise ValueError('Invalid gzip representation') from error
             if decoded != raw:
                 raise ValueError('Compressed representation does not match its raw source')
-            records[key] = (encoded, entry['rawSize'], entry['rawSha256'], entry['gzipSize'], entry['gzipSha256'])
+            codings = {'gzip': (encoded, entry['gzipSize'], entry['gzipSha256'], stamp(encoded))}
+            if brotli:
+                # Python cannot decode brotli: tools/http_brotli.mjs decoded this representation and compared it
+                # with the raw file when it made it (and does so again with --verify). Here it must be exactly the
+                # file that tool recorded for exactly this raw file.
+                compact = source_path(encoded_root, entry['br'])
+                packed = read_bounded(compact, entry['brSize'])
+                if len(packed) != entry['brSize'] or sha256(packed) != entry['brSha256']:
+                    raise ValueError('Compression file size or checksum mismatch')
+                codings['br'] = (compact, entry['brSize'], entry['brSha256'], stamp(compact))
+            records[key] = (path, entry['rawSize'], entry['rawSha256'], stamp(path), codings)
         self.records = records
         self.encoded_root = encoded_root
+        self.kind = kind
 
-    def encoded_body(self, path, raw):
+    def transfer_sizes(self, accepted):
+        """{file name: bytes on the wire} of every prepared file for a request's Accept-Encoding value."""
+        sizes = {}
+        for path, raw_size, _, _, codings in self.records.values():
+            coding = negotiate_encoding(accepted, True, 'br' in codings)
+            sizes[path.name] = raw_size if coding in (None, 'identity') else codings[coding][1]
+        return sizes
+
+    def codings(self, path):
+        """The content codings prepared for path (besides identity)."""
         record = self.records.get(Path(path).resolve())
-        if record is None:
+        return () if record is None else tuple(record[4])
+
+    def encoded_body(self, path, raw, coding='gzip'):
+        record = self.records.get(Path(path).resolve())
+        if record is None or coding not in record[4]:
             return None
-        encoded, raw_size, raw_hash, encoded_size, encoded_hash = record
+        _, raw_size, raw_hash, _, codings = record
+        encoded, encoded_size, encoded_hash, _ = codings[coding]
         # A live source edit must never serve its previous prepared representation.
         if len(raw) != raw_size or sha256(raw) != raw_hash:
             return None
@@ -136,3 +170,28 @@ class CompressionIndex:
         except (OSError, ValueError):
             return None
         return body if len(body) == encoded_size and sha256(body) == encoded_hash else None
+
+    def verified_body(self, path, coding):
+        """(body, its SHA-256) of a representation ('identity' is the raw file) without hashing it again.
+
+        Every file was hashed (and gzip decoded) when this index was made. A request trusts that as long as the raw
+        file and the representation still have the size and modification time they had then; otherwise None, and
+        the caller serves the file as an unprepared one. For immutable content-addressed files, whose raw bytes
+        would otherwise be hashed on every request."""
+        record = self.records.get(Path(path).resolve())
+        if record is None or (coding != 'identity' and coding not in record[4]):
+            return None
+        source, raw_size, raw_hash, raw_stamp, codings = record
+        target, size, digest, known = (source, raw_size, raw_hash, raw_stamp) if coding == 'identity' else codings[coding]
+        try:
+            if stamp(source) != raw_stamp or stamp(target) != known or target.is_symlink():
+                return None
+            body = read_bounded(target, size)
+        except (OSError, ValueError):
+            return None
+        return (body, digest) if len(body) == size else None
+
+
+def stamp(path):
+    status = path.stat()
+    return status.st_size, status.st_mtime_ns

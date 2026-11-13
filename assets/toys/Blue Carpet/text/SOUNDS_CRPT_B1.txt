@@ -1,0 +1,1 @@
+Sounds root path=Art\Sprites\Toyz\Crpt_B1\sounds

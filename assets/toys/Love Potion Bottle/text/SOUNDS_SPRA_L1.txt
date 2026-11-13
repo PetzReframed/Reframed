@@ -1,0 +1,4 @@
+Sounds root path=Art\Sprites\Toyz\Spra_L1\Sounds
+lovespray01.wav
+lovespray02.wav
+

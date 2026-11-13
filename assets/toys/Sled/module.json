@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Sled.toy",
+  "origin": "installation",
+  "size": 705531,
+  "sha256": "25e0fa04e8bb2d7c8b6f1a2fb8ad2cbe9ce5567482da9241dea2e79983932335",
+  "manifest": {
+    "source": "Resource/Toyz/Sled.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 16384,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 20480,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 614400,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 647168,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 651264,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 614136
+    },
+    "sha256": {
+      "pe/headers.bin": "3e27b3e224ca5d4f3f79f08c6a86d9e9395b9cf5dfbf7dfbeabd762bdbed2f72",
+      "pe/.text.bin": "926870c60d28239bd519e3bceb1577918fdf985968229180b16601815b16f1d7",
+      "pe/.rdata.bin": "701d511eeb90be08a5b89a59a40b997b1af474e5a209913a0ae2e559c832a7cf",
+      "pe/.data.bin": "36ac63f44652ec0bb7284853ca864289cbe4b11def9dae69cd301f333f1da1b1",
+      "pe/.reloc.bin": "144d2fca203c69dda70d22cf4cd2f814b0fa2cf2aa990fd94c6762c144bc7ea9",
+      "pe/debug.bin": "3fd2a844c71b99dbb9706ce41c03a8673c86e51074a234659efe3ce01fc5cdd6"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "SLED_X1", "language": 1033, "codepage": 0, "rva": 33776, "size": 179554, "sha256": "dd34086a16cceccf64d2e1bef2c7f42e4194d80fac4ba014a99e1d78d6523434", "kind": "sprites", "file": "sprites/SLED_X1.spr", "note": {"label": "Sled", "preview": "sprites/SLED_X1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SLED_X1_AWAY", "language": 1033, "codepage": 0, "rva": 213336, "size": 3067, "sha256": "0521f67ce352f38837d9554661a4a269bf648d526394b77e21c091f252a5a49c", "kind": "sprites", "file": "sprites/SLED_X1_AWAY.spr", "note": {"preview": "sprites/SLED_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_SLED_X1", "language": 1033, "codepage": 0, "rva": 216408, "size": 42, "sha256": "4a9e6548d8352fd26575a44bd9191e772d4a105f70943cc499fe8fda893e1570", "kind": "text", "file": "text/BEVENT_SLED_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_SLED_X1", "language": 1033, "codepage": 0, "rva": 216456, "size": 120, "sha256": "50b608fd667bc5ff5ae92194a4382644bb9adbc4d8eb1e1fe664fc88f2e6fa00", "kind": "text", "file": "text/SOUNDS_SLED_X1.txt"},
+    {"type": "WAV", "name": "SLED-LOOP01", "language": 1033, "codepage": 0, "rva": 441576, "size": 121568, "sha256": "6f4c97704e21542e87ea7ad29c644b410407d183e9f8324cfe5a457526fce153", "kind": "sounds", "file": "sounds/SLED-LOOP01.wav", "note": {"label": "sled-loop01"}},
+    {"type": "WAV", "name": "SLED-LOOP02", "language": 1033, "codepage": 0, "rva": 563144, "size": 83616, "sha256": "ce92ea0c9e0b2e75d07ead6b75c081443caa350695c4dad9459af3de46c0f098", "kind": "sounds", "file": "sounds/SLED-LOOP02.wav", "note": {"label": "sled-loop02"}},
+    {"type": "WAV", "name": "SLED01", "language": 1033, "codepage": 0, "rva": 216576, "size": 54432, "sha256": "fc73ad6965187d9fc4df9d8cf026ecca2afbe4cec668563ea56c681a3cb6c0a8", "kind": "sounds", "file": "sounds/SLED01.wav", "note": {"label": "sled01"}},
+    {"type": "WAV", "name": "SLED02", "language": 1033, "codepage": 0, "rva": 271008, "size": 81496, "sha256": "69c998c6b439182525b7ea47436d706022e0efee733b69ff0eb9e482879a2957", "kind": "sounds", "file": "sounds/SLED02.wav", "note": {"label": "sled02"}},
+    {"type": "WAV", "name": "SLED03", "language": 1033, "codepage": 0, "rva": 352504, "size": 89066, "sha256": "4af09416413a6467b106b69ad2a166bdfce4d11869b0daa661c101d8fb8fcde7", "kind": "sounds", "file": "sounds/SLED03.wav", "note": {"label": "sled03"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 646760, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 646840, "size": 62, "sha256": "4880dddfd5b128b01908806b2e5b54b52abee3317e66eb8271063ed92bf2b320", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33696, "size": 76, "sha256": "5d3c4750b29403d3be4f167ceb5c26daea5b354bde0f2b8bf8c14337bb87e456", "kind": "load info", "file": "load info.json"}
+  ]
+}

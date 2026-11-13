@@ -6,11 +6,12 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {isNativeAdoptionAreaTable,NATIVE_DOWNLOAD_AREA_TABLES} from './native-download-area-construction.js';
 import {createNativeSoundPlayback} from './native-sound-playback.js';
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 // DownloadArea1304b0dc0 gates on live shell3ed;12c4b0d70 builds16-byte FX.
 export function createNativeDownloadAreaSound(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native DownloadArea sound requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native DownloadArea sound requires synchronous ${name}.`);return r;};
  function invoke(area,table,slot,out,id,loop,volume,pan,frequency){
-  if(!(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)))))return call('invokeUnknownNativeDownloadAreaSoundVirtual',area,table,slot,out,id,loop,volume,pan,frequency);
+  if(!(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)))||isNativeEditorAreaTable(table)))return call('invokeUnknownNativeDownloadAreaSoundVirtual',area,table,slot,out,id,loop,volume,pan,frequency);
   const heap=nativeRuntimeMemoryFor(area);
   if(slot===0x130){const shell=call('getShlGlobals');if(heap.bytes(shell,0x3ed,1)[0]){invoke(area,area.field0,0x12c,out,id,loop,volume,pan,frequency);return out;}out.field0=0;out.field4=0;out.flag8=0;out.fieldc=0;out.field10=0;return out;}
   if(slot!==0x12c)return call('invokeUnknownNativeDownloadAreaSoundVirtual',area,table,slot,out,id,loop,volume,pan,frequency);

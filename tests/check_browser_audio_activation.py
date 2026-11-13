@@ -2,6 +2,7 @@
 import argparse,hashlib,json,threading,time,traceback
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 parser=argparse.ArgumentParser();parser.add_argument('--runtime',choices=['main','worker'],default='main');args=parser.parse_args();out=Path('local/audio-autoplay-final')/args.runtime;out.mkdir(parents=True,exist_ok=True);result={'runtime':args.runtime};root=Path(__file__).parents[1]

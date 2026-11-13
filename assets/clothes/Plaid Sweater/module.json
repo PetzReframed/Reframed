@@ -1,0 +1,71 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Plaid Sweater.clo",
+  "origin": "installation",
+  "size": 116620,
+  "sha256": "2fc691d6bd8f513a6718666e732278c3f15c3a3f0cf60322430cc84c3119eae2",
+  "manifest": {
+    "source": "Resource/Clothes/Plaid Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 56024
+    },
+    "sha256": {
+      "pe/headers.bin": "1dc6bac0970da232ebf1fe8fda6cea316ced7ee54b342fc706aa9ac0c81f45e3",
+      "pe/.text.bin": "d8f36a99328f564262e0b2ed813b745ef8434587d50a54e0d710b3ba54225e26",
+      "pe/.rdata.bin": "7e9aa77b251388b22115edc2faa5f4c34184cf6bcc63ba4e478a2c885e8f6c55",
+      "pe/.data.bin": "b077c3fb19fdd842e022531b0422842ef85d1ccea40291d9459b397ed672284c",
+      "pe/.reloc.bin": "4a6749eb3d20d27aafb1f80f10d72e04f867c205bcf4b06ab99f572d0ea27eb6",
+      "pe/debug.bin": "44de316e42b833796ee11da94f5a37ead40337c6ae35aeca97a5e67183f29da7"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATERPLAID", "language": 1033, "codepage": 0, "rva": 17200, "size": 2098, "sha256": "5cfd9f72324464e4aefbaf94dc4e9e191942e00c4eb4b31aed2a800c6071a459", "kind": "lnz", "file": "lnz/CLOT_SWEATERPLAID.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERPLAID", "language": 1033, "codepage": 0, "rva": 19304, "size": 47641, "sha256": "c02860218c440cfc96307a87d3d89d9697dc42265bebb27dcf8e53a87acfe7fd", "kind": "sprites", "file": "sprites/CLOT_SWEATERPLAID.spr", "note": {"label": "Plaid Sweater", "preview": "sprites/CLOT_SWEATERPLAID.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERPLAID_AWAY", "language": 1033, "codepage": 0, "rva": 66952, "size": 5131, "sha256": "ca13046ebb6143a9289dbd18c6a8730760d695eb441e3ec798e9ff5f4e428e49", "kind": "sprites", "file": "sprites/CLOT_SWEATERPLAID_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERPLAID_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERPLAID", "language": 1033, "codepage": 0, "rva": 72088, "size": 42, "sha256": "5d5e51b30e03acb84309c9414ba9fe0cea6d3ffd88598ca4e7c52b1e8d77e217", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERPLAID.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERPLAID", "language": 1033, "codepage": 0, "rva": 72136, "size": 66, "sha256": "490661539d42a777f8794363624c34f017da88e3e7c2210880ff357ca2372594", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERPLAID.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 72208, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 72288, "size": 118, "sha256": "46738c502d72bdbaba6a583a64fe19b4caaeab530ee6073a9fcb081626a466b0", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17120, "size": 76, "sha256": "84424d8427d9b95131035fc27b60a3a7455a412cd2820a9c7df951266401717b", "kind": "load info", "file": "load info.json"}
+  ]
+}

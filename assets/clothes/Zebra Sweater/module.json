@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Zebra Sweater.clo",
+  "origin": "installation",
+  "size": 124828,
+  "sha256": "011748ff9312e8404af0cf04d9fbcef9ace58e151bac82056dd86be930fb477d",
+  "manifest": {
+    "source": "Resource/Clothes/Zebra Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 65536,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 81920,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 86016,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 62328
+    },
+    "sha256": {
+      "pe/headers.bin": "c89dbc2a6df5a11bf44145b030014b9593efeb1727047d53bb77a467eab3d3b6",
+      "pe/.text.bin": "7745fbc58569a6b526d87bfebc7e006d9aa8e0d7aa7ffdffa671a9aa12de41ff",
+      "pe/.rdata.bin": "ad5f26a976d7307e4106e1c9f6d84dc4aefa773631e085174ea220bd3d1260b4",
+      "pe/.data.bin": "99d57b822a0470b5289bb90532a6d8b391815b62695cbfab7b66c535d0aa5b24",
+      "pe/.reloc.bin": "53a77443a8d60c6fbed7fdd184b86d915668529b980f302a0a93e9c7b1579039",
+      "pe/debug.bin": "5a02a549e091794ef878228ccf7645cf3c1a34b129d2ffecf02630a52cc16cb5"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Vest/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Mittens/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "ZEBRA2", "language": 1033, "codepage": 0, "rva": 76408, "size": 2100, "sha256": "3c49278815750522e833a4e25915b5ac9e8fd64fa8ef6995b27d2420b39bef68", "kind": "bitmaps", "file": "bitmaps/ZEBRA2.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERZEBRA", "language": 1033, "codepage": 0, "rva": 17344, "size": 2713, "sha256": "86e698d9d15625a6a665f93eb1e411887e55e4af0125572cdebd121396aabc49", "kind": "lnz", "file": "lnz/CLOT_SWEATERZEBRA.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERZEBRA", "language": 1033, "codepage": 0, "rva": 20064, "size": 50910, "sha256": "57826edea377ce06fa397ede2663bc66235c70b42861e97484658f4dd6d4c11a", "kind": "sprites", "file": "sprites/CLOT_SWEATERZEBRA.spr", "note": {"label": "Zebra Sweater", "preview": "sprites/CLOT_SWEATERZEBRA.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERZEBRA_AWAY", "language": 1033, "codepage": 0, "rva": 70976, "size": 5354, "sha256": "52f452df1413a9024ba7545fadf2e7bac897e6e5e5fff9c61ae7d191d039e1e3", "kind": "sprites", "file": "sprites/CLOT_SWEATERZEBRA_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERZEBRA_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERZEBRA", "language": 1033, "codepage": 0, "rva": 17296, "size": 42, "sha256": "c397f0438c627e4da896a4e3e79ad1014ecee885bb61c4a364adc75f926961d4", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERZEBRA.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERZEBRA", "language": 1033, "codepage": 0, "rva": 76336, "size": 66, "sha256": "4edfef8ee688860ec42bf25a69cab59334ff7f54b44e89d3656ec2ae9315ef44", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERZEBRA.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 78512, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 78592, "size": 118, "sha256": "1e4f787ecbe6c7f4fed6c1a5e05d1c1c9cbea451c6edfe25d763543673f083fe", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17216, "size": 76, "sha256": "c63abaf850146e0f81c6fdd32cf9684f7da5d03291e3d1252e22f4a45f3de07f", "kind": "load info", "file": "load info.json"}
+  ]
+}

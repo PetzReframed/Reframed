@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Explorer Pants.clo",
+  "origin": "installation",
+  "size": 116597,
+  "sha256": "a1f1c6972418a29e715679809cf78fdac4ce2f9b1b6799ac915ed8d7c3ed7e74",
+  "manifest": {
+    "source": "Resource/Clothes/Explorer Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 56280
+    },
+    "sha256": {
+      "pe/headers.bin": "ce54d4fdbe0ac90565557cfd3ed8e5ca29683d374c6dfea32ae0cb108f78c7c5",
+      "pe/.text.bin": "7745fbc58569a6b526d87bfebc7e006d9aa8e0d7aa7ffdffa671a9aa12de41ff",
+      "pe/.rdata.bin": "a417720f66a8729e521c61da4b6a50a30d65491c520549f4f38f696b5c29fb8f",
+      "pe/.data.bin": "b3034c4af81300c4bcd74af3a76fb6e159f97e7ad09b6a87ad37503779dba1e4",
+      "pe/.reloc.bin": "53a77443a8d60c6fbed7fdd184b86d915668529b980f302a0a93e9c7b1579039",
+      "pe/debug.bin": "d11243ab7e355bf2494e92967975286fae7ed1185d49301a5fcca769c3c4890d"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Vest/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Mittens/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSEXPLOR", "language": 1033, "codepage": 0, "rva": 17232, "size": 1504, "sha256": "afe5391d4df26a24a05dd4a8974ad468365246a659a35ad35a0be9fce86a39a7", "kind": "lnz", "file": "lnz/CLOT_PANTSEXPLOR.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSEXPLOR", "language": 1033, "codepage": 0, "rva": 18736, "size": 47984, "sha256": "d3369160d894ae7f13ebccd42cc15e99091325f4cce5eef90d0623045b52c3d1", "kind": "sprites", "file": "sprites/CLOT_PANTSEXPLOR.spr", "note": {"label": "Explorer Pants", "preview": "sprites/CLOT_PANTSEXPLOR.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSEXPLOR_AWAY", "language": 1033, "codepage": 0, "rva": 66720, "size": 5668, "sha256": "685c0188481581455df7c15144e87b35779042607431008d445844fd55f1a413", "kind": "sprites", "file": "sprites/CLOT_PANTSEXPLOR_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSEXPLOR_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSEXPLOR", "language": 1033, "codepage": 0, "rva": 17184, "size": 42, "sha256": "06c205f77d10c27c865cd360c1812728284f1ac177f722cb27a5e1dae5269c4e", "kind": "text", "file": "text/BEVENT_CLOT_PANTSEXPLOR.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSEXPLOR", "language": 1033, "codepage": 0, "rva": 72392, "size": 65, "sha256": "876d33d08cc8566161405b9caa7ebe2f67fe25ef22587296dd6c4a3f44428521", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSEXPLOR.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 72464, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 72544, "size": 120, "sha256": "44c149ce920ee567876d3f858e68f5984d37344ed8530a8ac554ad3b9b384d78", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17104, "size": 76, "sha256": "bed15f7d1cb1cbac4cbbcffd722aa08c1d46b1c1907c3177ea66b6e109446b91", "kind": "load info", "file": "load info.json"}
+  ]
+}

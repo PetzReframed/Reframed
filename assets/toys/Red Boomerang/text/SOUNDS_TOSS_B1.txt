@@ -1,0 +1,15 @@
+Sounds root path=Art\Sprites\Toyz\Toss_B1\Sounds
+BOOMPIC2.WAV
+BOOMPIC5.WAV
+boom_land00.WAV
+boom_land04.WAV
+boom_land05.WAV
+boom_land08.WAV
+boom_throw01.WAV
+boom_throw02.WAV
+boom_fly03.WAV
+boom_fly04.WAV
+boom_fly05.WAV
+boom_fly06.WAV
+boom_ambient00.WAV
+boom_ambient01.WAV

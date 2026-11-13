@@ -9,13 +9,13 @@ function fixture({phase=56,status=1,owner={},randoms=[],goalId=46,rect={field0:1
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[],heads=new Map();
  const head=()=>{const h={};h.field4=h;h.field8=h;return h;};
  const caseSprite={execution:{field0:NATIVE_CASE_TABLES.root},field130:{field4:0}},caseHead=head();heads.set(caseSprite,caseHead);
- const actor={execution:{field0:{address:0x5b88c0},field3d50:{field0:{address:0x5bf1ec}}}},empty={name:'empty'};
+ const actor=heap.bindView({execution:{field0:{address:0x5b88c0},field3d50:{field0:{address:0x5bf1ec}}}},heap.hostServices.allocateNativePetConstruction(4)),empty={name:'empty'};
  const plan={field4:8,field34:status,field38:phase,field40:0,field14:{name:'first'},field24:{name:'second'}},goal={field4:goalId,field14:{name:'goal target'}};
  const name=x=>x===caseSprite?'Case':x===actor?'A':x===empty?'E':x===plan?'P':x;
  const world={...heap.hostServices,global66ab54:caseSprite,global66acf8:empty,global66a810:{name:'oberon'},resolveReferenceLinkHead:t=>heads.get(t),nextRandom:()=>randoms.length?randoms.shift():0,
   invokeNativeBounceOffShelfVirtual:(a,t,slot,...args)=>{events.push(['own',slot,...args.map(name)]);if(slot===0x6b8)events.push(['linked',caseHead.field4!==caseHead]);const value=owner[slot];return typeof value==='function'?value(...args):value??0;},
   invokeNativeBounceOffShelfManagerVirtual:(a,m,t,slot,...args)=>{events.push(['m',slot,...args.map(name)]);return slot===0xc?goal:undefined;},
-  invokeNativeBounceOffShelfSpriteVirtual:(target,t,slot,...args)=>{events.push(['sprite',name(target),slot,...args.map(name)]);return slot===0x28?rect:undefined;}};
+  invokeNativeBounceOffShelfSpriteVirtual:(target,t,slot,...args)=>{events.push(['sprite',name(target),slot,...args.map(name)]);if(slot===0x2a4)events.push(['handle',heap.bytes(args[0],0,20).length,heap.stackDiagnostics()]);return slot===0x28?rect:undefined;}};
  return{heap,world,actor,plan,goal,events,caseSprite,caseHead,api:createNativePlanBounceOffShelf(world)};
 }
 const run=f=>f.api.execute(f.actor,f.plan);
@@ -46,6 +46,8 @@ test('phase60 moves and sounds the Case, aims the head and performs action62',()
   const [move,sound]=f.events.filter(e=>e[0]==='sprite');
   assert.deepEqual([move[1],move[2],...move.slice(4)],['Case',0x298,...expected[angle]]);
   assert.deepEqual([sound[1],sound[2],...sound.slice(4)],['Case',0x2a4,(9%7)+5,0,100,0,0]);
+  // PlaySoundIndex 4a8c90 writes its DxSHandle through the first argument: 20 bytes of the plan's own frame, live for the call.
+  assert.deepEqual(f.events.filter(e=>e[0]==='handle'),[['handle',20,{frames:1,bytes:20}]]);assert.throws(()=>f.heap.bytes(sound[3]),/has not been freed/);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
   assert.equal(fudger.field10,aim===null?undefined:aim);
   assert.deepEqual(f.events.filter(e=>e[0]==='own'&&e[1]!==0x374),[['own',0x84,2,5],['own',0xbc],['own',0x6e0,0x3e,0,{name:'first'},{name:'second'},1]]);
  }

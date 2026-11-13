@@ -1,0 +1,19 @@
+Sounds root path=Art\Sprites\Toyz\Curs\Sounds
+fo_comeout01.WAV
+fo_comeout02.WAV
+whistle2.WAV
+kisskiss1.WAV
+kisskiss2.WAV
+fo_fftgesturehere.WAV
+fo_fftgesturelft.WAV
+fo_fftgesturerit.WAV
+fo_fftgestureup.WAV
+fo_fftgesturedown.WAV
+fo_petfur01.WAV
+fo_petfur04.wav
+fo_petfur02.WAV
+fo_petfur03.WAV
+fo_petchfur01.WAV
+fo_petchfur02.WAV
+fo_petchfur03.WAV
+fo_petchfur04.WAV

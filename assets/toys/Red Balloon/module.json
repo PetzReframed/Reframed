@@ -1,0 +1,79 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Red Balloon.toy",
+  "origin": "installation",
+  "size": 722582,
+  "sha256": "c44cf9c1906271b067ceebe42b38528718e13b86f85b0321a6685ab215ba9cb1",
+  "manifest": {
+    "source": "Resource/Toyz/Red Balloon.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 663552,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 679936,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 684032,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 660496
+    },
+    "sha256": {
+      "pe/headers.bin": "5058299f2da1ca84359ccb3613c17d90fbfa60f54657bcfb1704a450694733b0",
+      "pe/.text.bin": "ec093f3cb3b6c8566523ec516a7c05c517855ce722eff05bfa70146da16ab62a",
+      "pe/.rdata.bin": "0ee2cbe9c5edb62ffc1f5fb25fd9528a2fb1a82c60f61951f610d09cebe93aa5",
+      "pe/.data.bin": "c42dcca7453d34880634be020f3d8a1a8a49e63dc8cfcb7bb295402e511c5056",
+      "pe/.reloc.bin": "1d990d75943329af8f837f4336baa88bcff971d3237a1c121672a75fe6ccffd7",
+      "pe/debug.bin": "3a30605aff03ed9e844926ebddc91bfe841ef70b4c6fee972669897aa5fad973"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Green Balloon/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "BLLN_R1", "language": 1033, "codepage": 0, "rva": 17616, "size": 432186, "sha256": "3ee8f049cd9e60991a00d1de2447a3f25a288457860401db3d171a8d26fc4e10", "kind": "sprites", "file": "sprites/BLLN_R1.spr", "note": {"label": "Red Balloon", "preview": "sprites/BLLN_R1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BLLN_R1", "language": 1033, "codepage": 0, "rva": 17568, "size": 42, "sha256": "ea07beaee8f038ac1a8ce492a55c890c884b4e184680b061cbd2d0169a767611", "kind": "text", "file": "text/BEVENT_BLLN_R1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BLLN_R1", "language": 1033, "codepage": 0, "rva": 449808, "size": 202, "sha256": "7fa8853b53ee3089d09daf91a36dc7cbb33ad53f4a0ca7faa8d75b5531464f75", "kind": "text", "file": "text/SOUNDS_BLLN_R1.txt"},
+    {"type": "WAV", "name": "BALLOON_INFLATE01", "language": 1033, "codepage": 0, "rva": 450016, "size": 48802, "sha256": "23d73f9fe853638b2abb0c65419a827be6f5f49c3a0c645f224c8f264a268002", "kind": "sounds", "file": "sounds/BALLOON_INFLATE01.wav", "note": {"label": "balloon_inflate01"}},
+    {"type": "WAV", "name": "BALLOON_INFLATE02", "language": 1033, "codepage": 0, "rva": 498824, "size": 43424, "sha256": "fc312e6dcea435012d398de47e614d3729ff7e627be7b8249f1928df99f5cac5", "kind": "sounds", "file": "sounds/BALLOON_INFLATE02.wav", "note": {"label": "balloon_inflate02"}},
+    {"type": "WAV", "name": "BALLOON_INFLATE03", "language": 1033, "codepage": 0, "rva": 542248, "size": 61280, "sha256": "761914d5f2bed0f7c800004671315cc0b4cf1256587e941a9e8a9e0b4b1f1887", "kind": "sounds", "file": "sounds/BALLOON_INFLATE03.wav", "note": {"label": "balloon_inflate03"}},
+    {"type": "WAV", "name": "BALLOON_PICKUP01", "language": 1033, "codepage": 0, "rva": 603528, "size": 23228, "sha256": "297668c4d8eb785de5b496980228df1fabe35601095e23827c74f6c152cb50eb", "kind": "sounds", "file": "sounds/BALLOON_PICKUP01.wav", "note": {"label": "balloon_pickup01"}},
+    {"type": "WAV", "name": "BALLOON_PICKUP02", "language": 1033, "codepage": 0, "rva": 626760, "size": 17880, "sha256": "deeb75ebda9319627caf4d12d8f3ab943705b956378f8c5092d33ccebb0328a4", "kind": "sounds", "file": "sounds/BALLOON_PICKUP02.wav", "note": {"label": "balloon_pickup02"}},
+    {"type": "WAV", "name": "BALLOON_PICKUP03", "language": 1033, "codepage": 0, "rva": 644640, "size": 15874, "sha256": "fbfe412db099ae0d3f45e889e2d779a55c74bcd8f9ca142573286c29d6f57efc", "kind": "sounds", "file": "sounds/BALLOON_PICKUP03.wav", "note": {"label": "balloon_pickup03"}},
+    {"type": "WAV", "name": "BALLOON_POP01", "language": 1033, "codepage": 0, "rva": 660520, "size": 16180, "sha256": "5570ef7879cb93b565c466a8531db44cd1e811d326a224125e3fc84e3d3c842c", "kind": "sounds", "file": "sounds/BALLOON_POP01.wav", "note": {"label": "balloon_pop01"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 676704, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 676784, "size": 90, "sha256": "507cb7eeb096f19edac156c89d80008e278ad303b90e47da31cc0d43fad5fb1f", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17488, "size": 76, "sha256": "90d267a561a663f38d05e0a02984d8a93e01e9fbbb4b9a6d570b575a045f588f", "kind": "load info", "file": "load info.json"}
+  ]
+}

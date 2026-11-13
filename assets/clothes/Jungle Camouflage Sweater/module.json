@@ -1,0 +1,100 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Jungle Camouflage Sweater.clo",
+  "origin": "legacy download",
+  "size": 87552,
+  "sha256": "aea84687b6ae58a58b3ddb971cb76739e43545921503a1bee25ea135aefbc454",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:jungle-camouflage-sweater",
+      "numericConflicts": [],
+      "originalNumericId": 16051,
+      "runtimeSupported": true
+    },
+    "loadIdentity": {
+      "category": 2,
+      "displayName": "Jungle Camouflage Sweater",
+      "internalName": "Sprite_Clot_SweaterCamoJ",
+      "numericId": 16051,
+      "records": [
+        {
+          "category": 2,
+          "displayName": "Jungle Camouflage Sweater",
+          "internalName": "Sprite_Clot_SweaterCamoJ",
+          "numericId": 16051
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Clothes\\Jungle Camo\\Jungle Camouflage Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 1024,
+        "size": 3584,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 4608,
+        "size": 13824,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 18432,
+        "size": 512,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 18944,
+        "size": 67072,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 86016,
+        "size": 1536,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 28672,
+      "size": 66888,
+      "patch": [
+        [
+          4999,
+          "ea"
+        ]
+      ]
+    },
+    "sha256": {
+      "pe/headers.bin": "37008736d6967d8ad28f074b4cad08206abc228be6188eb467e0b20d51710a1b",
+      "pe/.text.bin": "acefb0ad5c318ba3c6f69f404d8df3bb8f15193a1e78c93d6a0dc4c2bf95ae96",
+      "pe/.rdata.bin": "436061d134811883701743ecb47054aaee367f56348f234209744313f6311f06",
+      "pe/.data.bin": "6b62b526caa0901280350bae82fcad80552ccc7dacb01722cf69f35503660cd2",
+      "pe/.reloc.bin": "9d8be4d96623fc06844b580aea69c4d2166e401322b8e95eea2bec8bace4eef6"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Desert Camouflage Sweater/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Desert Camouflage Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "CAMOJ", "language": 1033, "codepage": 0, "rva": 29712, "size": 2100, "sha256": "2feefeb6d1d3cdf3c07ead396d4b6b0db6322f5393404d431b9b1756cb94bcc3", "kind": "bitmaps", "file": "bitmaps/CAMOJ.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERCAMOJ", "language": 1033, "codepage": 0, "rva": 31816, "size": 1849, "sha256": "efa36d0656be94637953a0568237670595e67fdd4ac249e975d25331ac80977e", "kind": "lnz", "file": "lnz/CLOT_SWEATERCAMOJ.clz"},
+    {"type": "FLH", "name": "CLOT_SWEATERCAMOJ", "language": 1033, "codepage": 0, "rva": 33672, "size": 852, "sha256": "ca396a5287f5ad491f4468cdb43c5f27dca04c5b5824bd007ed0b21c27abc645", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERCAMOJ.flh", "note": {"label": "Jungle Camouflage Sweater"}},
+    {"type": "FLH", "name": "CLOT_SWEATERCAMOJ_AWAY", "language": 1033, "codepage": 0, "rva": 34528, "size": 212, "sha256": "65755eaf6577af7be3cd8160221447165ee2aecbcd5431c18d0931a37fb4b416", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERCAMOJ_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SWEATERCAMOJ", "language": 1033, "codepage": 0, "rva": 34744, "size": 53732, "sha256": "8df7d94b65c100e7e33e772b6b88bc159fe9f0483367fec4150365b2df752481", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERCAMOJ.bmp", "note": {"frames": "filmstrips/CLOT_SWEATERCAMOJ.flh", "palette": "game", "label": "Jungle Camouflage Sweater"}},
+    {"type": "FLM", "name": "CLOT_SWEATERCAMOJ_AWAY", "language": 1033, "codepage": 0, "rva": 88480, "size": 6672, "sha256": "62008f2cb3a02a8fb88a3ac002d5856d3bafc24de7d8c61d4051a934cf06af5d", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERCAMOJ_AWAY.bmp", "note": {"frames": "filmstrips/CLOT_SWEATERCAMOJ_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERCAMOJ", "language": 1033, "codepage": 0, "rva": 95152, "size": 83, "sha256": "e883c1904deef430aae0021b202a0b4e722f0c1126dafbc85b159f7f39299d19", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERCAMOJ.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERCAMOJ", "language": 1033, "codepage": 0, "rva": 95240, "size": 71, "sha256": "7ed4798fcf85e429c3dbffa05520e4445c2052152379ee591b670c08b5006723", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERCAMOJ.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 95312, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 95392, "size": 166, "sha256": "573b3bdeccbe1a03167bed72a7915a862302a84000cd319b67b2ef7263a2e056", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 29632, "size": 76, "sha256": "038728490237931d7f60687c7f54eda1b005bee65d6fc7cd153dc7ed12cc4543", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -16,10 +16,10 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.native_application_context import native,application_worker
-from tests.check_browser_native_options import start,menu
+from tests.check_browser_native_options import start,menu,unlock_supported_toys
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.check_browser_native_garden import CASE_ROW,centre
-from tests.prepare_native_legacy_exotic_seeds_candidate import DEFAULT_DESTINATION,module_overlays
+from tests.prepare_native_legacy_exotic_seeds_candidate import served
 ROOT=Path(__file__).parents[1]
 NAMES=['Exotic Seeds I','Exotic Seeds II']
 CASE_STATE="""R=>{const{world:w,heap:h}=R.owners,a=w.global66ab54,s=a.execution,b=h.bytes(a,0x3bb0,16),d=new DataView(b.buffer,b.byteOffset,16);return{handle:[0,4,8,12].map(i=>d.getInt32(i,true)),rect:[s.field140,s.field144,s.field148,s.field14c],held:s.field3c38===w.global66a338,holder:!!s.field3c38};}"""
@@ -39,9 +39,15 @@ def run(browser,origin,runtime):
   def move(x,y,steps=8):
    t=state()['transform'];page.mouse.move(t['left']+x*t['sx'],t['top']+y*t['sy'],steps=steps);wait(2)
   def pickup(which):
-   r=which()['rect'];l,t,rr,b=r
+   # What is picked up may still be moving (a box dropped onto another toy slides off it, and a mouse or another
+   # animal of the yard can push it), so its place is read again for every try, after it has been the same for two reads.
    for fx,fy in [(0.5,0.5),(0.4,0.7),(0.6,0.7),(0.3,0.5),(0.7,0.5),(0.5,0.8),(0.5,0.3)]:
-    move(l+(rr-l)*fx,t+(b-t)*fy);page.mouse.down();wait(3)
+    r=which()['rect']
+    for _ in range(20):
+     wait(2);again=which()['rect']
+     if again==r:break
+     r=again
+    l,t,rr,b=r;move(l+(rr-l)*fx,t+(b-t)*fy);page.mouse.down();wait(3)
     if which()['held']:return
     page.mouse.up();wait(3)
    raise AssertionError({'pickup':which(),'state':state()})
@@ -60,7 +66,7 @@ def run(browser,origin,runtime):
   # The public menu adds only entries present in this candidate's verified catalog.
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-  panel.get_by_role('button',name='Unlock supported toys',exact=True).click()
+  unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
   current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Back Yard');wait(25)
@@ -134,7 +140,9 @@ def run(browser,origin,runtime):
   wait(40);mature=[s for s in state()['seeds']if any(s['module']==o['module']and s['id']==o['id']for o in grown)]
   for s in mature:
    assert s['live']and s['stage']==0 and s['percent']==100 and s['rect'][2]>s['rect'][0]and s['rect'][3]>s['rect'][1],s
-   assert s['variety']==0 and s['group']in('BloomAA','UsedAA'),s # growth BloomAA, or the original Used group when the can waters a mature plant
+   # Growth gives BloomAA; the can watering a mature plant pushes Used (SetRush 4a23f0); an animal of the yard that uses
+   # it (a visiting pig in one run) pushes Used and then Planted (SetUsed 4a2360).
+   assert s['variety']==0 and s['group']in('BloomAA','UsedAA','PlantedAA'),s
   result['mature']=mature;progress('exotic-restored-maturity-accepted',seeds=mature)
   request_close(page)
   until=time.monotonic()+180
@@ -155,8 +163,8 @@ def run(browser,origin,runtime):
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');args=parser.parse_args()
- protected=[ROOT/'assets/source/Resource/Toyz'/(n+'.toy')for n in NAMES];hashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in protected}
- overlays=module_overlays();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=DEFAULT_DESTINATION)
+ protected=[ROOT/'build/assets/source/Resource/Toyz'/(n+'.toy')for n in NAMES];hashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in protected}
+ bundle,overlays=served();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=bundle)
  class Handler(base):
   def log_message(self,*a):pass
   def do_GET(self):
@@ -165,10 +173,10 @@ def main():
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  try:
   origin=f'http://127.0.0.1:{server.server_port}'
-  with urlopen(origin+'/api/native-application/manifest.json')as r:assert json.load(r)==json.loads((DEFAULT_DESTINATION/'manifest.json').read_text())
+  with urlopen(origin+'/api/native-application/manifest.json')as r:assert json.load(r)==json.loads((bundle/'manifest.json').read_text())
   for path,data in overlays.items():
    with urlopen(origin+path)as r:assert r.read()==data,path
-  print(json.dumps({'stage':'exotic-candidate-provenance','manifestSha256':hashlib.sha256((DEFAULT_DESTINATION/'manifest.json').read_bytes()).hexdigest(),'overlayHashes':{p:hashlib.sha256(b).hexdigest()for p,b in overlays.items()}}),flush=True)
+  print(json.dumps({'stage':'exotic-candidate-provenance','manifestSha256':hashlib.sha256((bundle/'manifest.json').read_bytes()).hexdigest(),'overlayHashes':{p:hashlib.sha256(b).hexdigest()for p,b in overlays.items()}}),flush=True)
   with sync_playwright()as p:
    browser=p.chromium.launch(channel='msedge',headless=True)
    try:run(browser,origin,args.runtime)

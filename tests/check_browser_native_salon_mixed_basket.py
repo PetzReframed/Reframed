@@ -4,6 +4,7 @@ Empty roster, public Unlock supported toys and real pointer input only. The
 checkpoint must capture the actual nested graph after placement; no native
 actor, parent, RNG or timing mutation. A missed bounded drop is a setup failure.
 """
+from tests.check_browser_native_options import unlock_supported_toys
 from tests.check_browser_native_south_seas_contained_theme import (
  argparse,hashlib,json,threading,Path,sync_playwright,load_project_assets,
  handler_for,PetzHTTPServer,native,application_worker,start,menu,AREA,BUTTON,
@@ -57,7 +58,7 @@ def run(browser,origin,runtime,out,sources):
         before=page.evaluate("localStorage.getItem('petz-native.application.v1:world-checkpoint.v1')")
         menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
         ready="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
-        poll(ready);panel.get_by_role('button',name='Unlock supported toys',exact=True).click();poll(ready)
+        poll(ready);unlock_supported_toys(panel);poll(ready)
         assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
         if native(page,CASE)['size']!=1:
             p=native(page,BUTTON,['global66ab54',0x3cc4]);page.mouse.move(p['x'],p['y']);page.mouse.down();wait(2);page.mouse.up();wait(10)

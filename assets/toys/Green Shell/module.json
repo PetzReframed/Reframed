@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Green Shell.toy",
+  "origin": "installation",
+  "size": 70658,
+  "sha256": "139fa973bcd57bfdb113c63d8d658e7fd947c03efe57074d246b88dddc82671e",
+  "manifest": {
+    "source": "Resource/Toyz/Green Shell.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 32768,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 10096
+    },
+    "sha256": {
+      "pe/headers.bin": "b754cb02a0980262f1bda2f4410e006d248de980671b1c29a2d92403d233fac5",
+      "pe/.text.bin": "a78b9755bc6cbce6db4cd71046e62fef14a62b693d36131d5eefc5a26ded1084",
+      "pe/.rdata.bin": "24d4f2844232f7dcdbf1f1c3d556e0d04dd47db328815b3e22c16877ef843964",
+      "pe/.data.bin": "ad8f08bb59368afd5ff584b56c3940c4beb0a2f1072b82ec002296ede17a4edf",
+      "pe/.reloc.bin": "1983189c3ba44bfeca855b4e9fce86ea8471d727fd942d83f54c4d93a0a3a292",
+      "pe/debug.bin": "b907c2c18e332398f7ef2f4531f7d229c54f091f0aabe515151bf51293a0cc95"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Coconut/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "SHEL_G1", "language": 1033, "codepage": 0, "rva": 17040, "size": 7799, "sha256": "64f88c05050345164b3086d10444a182a050e912f250df0e0aa54d722077855d", "kind": "sprites", "file": "sprites/SHEL_G1.spr", "note": {"label": "Green Shell", "preview": "sprites/SHEL_G1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SHEL_G1_AWAY", "language": 1033, "codepage": 0, "rva": 24840, "size": 1355, "sha256": "ebf6254ec56074fd07694e001fb9a7667c675dc99bb86ca275e40c8c003175a1", "kind": "sprites", "file": "sprites/SHEL_G1_AWAY.spr", "note": {"preview": "sprites/SHEL_G1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_SHEL_G1", "language": 1033, "codepage": 0, "rva": 26200, "size": 42, "sha256": "1f00428a17e01d6ebfbda24750475380009f4ae9ad030d912ac5b3f2c0a88ecb", "kind": "text", "file": "text/BEVENT_SHEL_G1.txt"},
+    {"type": "TXT", "name": "SOUNDS_SHEL_G1", "language": 1033, "codepage": 0, "rva": 26248, "size": 50, "sha256": "a84448e6195a33b893ed398520b559161c93c2e1bec3c5b6c13be18d3adc1084", "kind": "text", "file": "text/SOUNDS_SHEL_G1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 26304, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 26384, "size": 90, "sha256": "5a5a1330bacfa9fcd83f8be3eb7d2c5bcfbb8109cfb2d11f80fbe1f953662557", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 16960, "size": 76, "sha256": "974d2eb5cc00a5370ac58ffe4572bed8200355c5c581b844fe6a1d216f0c3d39", "kind": "load info", "file": "load info.json"}
+  ]
+}

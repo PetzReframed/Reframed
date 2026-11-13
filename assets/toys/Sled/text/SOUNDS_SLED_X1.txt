@@ -1,0 +1,6 @@
+Sounds root path=Art\Sprites\Toyz\Sled_X1\Sounds
+sled01.wav
+sled02.wav
+sled03.wav
+sled-loop01.wav
+sled-loop02.wav

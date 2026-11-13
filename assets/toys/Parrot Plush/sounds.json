@@ -1,0 +1,8 @@
+{
+ "PARROT01": {"file": "sounds/PARROT01.wav", "label": "parrot01", "format": "PCM 16-bit, 22050 Hz, mono, 0.722 s", "lists": {"Toyz/Parrot Plush.toy SOUNDS_CHEW_P1": [0]}},
+ "PARROT02": {"file": "sounds/PARROT02.wav", "label": "parrot02", "format": "PCM 16-bit, 22050 Hz, mono, 1.052 s", "lists": {"Toyz/Parrot Plush.toy SOUNDS_CHEW_P1": [1]}},
+ "PARROT03": {"file": "sounds/PARROT03.wav", "label": "parrot03", "format": "PCM 16-bit, 22050 Hz, mono, 1.175 s", "lists": {"Toyz/Parrot Plush.toy SOUNDS_CHEW_P1": [2]}},
+ "PARROT04": {"file": "sounds/PARROT04.wav", "label": "parrot04", "format": "PCM 16-bit, 22050 Hz, mono, 1.051 s", "lists": {"Toyz/Parrot Plush.toy SOUNDS_CHEW_P1": [3]}},
+ "PARROT05": {"file": "sounds/PARROT05.wav", "label": "parrot05", "format": "PCM 16-bit, 22050 Hz, mono, 0.756 s", "lists": {"Toyz/Parrot Plush.toy SOUNDS_CHEW_P1": [4]}},
+ "PARROT06": {"file": "sounds/PARROT06.wav", "label": "parrot06", "format": "PCM 16-bit, 22050 Hz, mono, 1.106 s", "lists": {"Toyz/Parrot Plush.toy SOUNDS_CHEW_P1": [5]}}
+}

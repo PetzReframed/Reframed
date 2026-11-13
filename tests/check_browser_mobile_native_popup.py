@@ -6,6 +6,7 @@ import argparse,hashlib,json,subprocess,threading,time,traceback
 from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 FIXTURE=Path(__file__).with_name('browser-mobile-popup-fixture.mjs')
 def child(a):
  paths=[*ROOT.joinpath('web').rglob('*.js'),FIXTURE,Path(__file__)];pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths};proof={'before':pins()};result={'status':'running','scope':__doc__,'views':[]}

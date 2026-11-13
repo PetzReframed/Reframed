@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Hat SnowHost.clo",
+  "origin": "installation",
+  "size": 123079,
+  "sha256": "23a02c6d43850eb0c880bd6a517222633f393a07f2ee8a651cc00d643b342fcb",
+  "manifest": {
+    "source": "Resource/Clothes/Hat SnowHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 54072
+    },
+    "sha256": {
+      "pe/headers.bin": "cc186720f93439c024d6f47776ab17e016f3646a071070f0c09160314eb73ffa",
+      "pe/.text.bin": "dac5d6a227a995f22dcac1b232d66b906642cf14aa755aafb678a7f8bfc5ccce",
+      "pe/.rdata.bin": "b016ef13b680e2fc8f5201a4bee950a92b6c2c487a32bc7cf588695fdb5c997e",
+      "pe/.data.bin": "ec858ab0326a934160ebf06b9285dab2f296773663fd79176ae8d74404da5fb6",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "8892fb6d6a878e0aa33304d82897420797e9e8f6748dc67d6b1f91078acdb663"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Arrow Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21376, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATSNOWHOST", "language": 1033, "codepage": 0, "rva": 30648, "size": 2552, "sha256": "0d09d1a2ec2b7d40d05df8f688ba43d4807fb0036f74c262add23b15e9f9cd01", "kind": "lnz", "file": "lnz/CLOT_HATSNOWHOST.clz"},
+    {"type": "SPR", "name": "CLOT_HATSNOWHOST", "language": 1033, "codepage": 0, "rva": 33200, "size": 33536, "sha256": "ba35dc839837d438e60e03db70e3cce84435d5c63e4f9ee1e7860c04b274282a", "kind": "sprites", "file": "sprites/CLOT_HATSNOWHOST.spr", "note": {"label": "Hat SnowHost", "preview": "sprites/CLOT_HATSNOWHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_HATSNOWHOST_AWAY", "language": 1033, "codepage": 0, "rva": 66736, "size": 7527, "sha256": "60feb7370e6b74e38c6a0bb6f7936bbb81b32e0468b8682176c2c2f93e37b910", "kind": "sprites", "file": "sprites/CLOT_HATSNOWHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_HATSNOWHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATSNOWHOST", "language": 1033, "codepage": 0, "rva": 74264, "size": 42, "sha256": "138da27da253afff66f21da74d187336424f87ae1e8ed68d988044d27e50ac39", "kind": "text", "file": "text/BEVENT_CLOT_HATSNOWHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATSNOWHOST", "language": 1033, "codepage": 0, "rva": 74312, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_HATSNOWHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 74360, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 74440, "size": 112, "sha256": "af7b190ddf6b5d01ce3e179f814b72d3928d251e2d5878357463584a31589f7a", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21296, "size": 76, "sha256": "ae119705b14bc4b5b97f5a13822902dc86c093c8cfe3bd125590d023bb3dc586", "kind": "load info", "file": "load info.json"}
+  ]
+}

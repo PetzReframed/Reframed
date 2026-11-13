@@ -17,6 +17,7 @@ from petz.runtime_config import load_runtime_config
 from petz.browser_i18n import browser_i18n_module
 from petz.crash_reports import CrashReportStore, ReportRejected, load_crash_report_config, report_build_id, validate_crash_report_json
 from petz.rehoming import RehomingRejected, RehomingStore, load_breeds, load_rehoming_config
+from petz.mods import load_mods_config
 from petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from petz.audio import AUDIO_ROOT, SoundLibrary
 from petz.import_assets import ASSET_ROOT, load_project_assets
@@ -57,6 +58,14 @@ PET_SAMPLE_ROOT = WEB_ROOT.parent / "local" / "pet-samples"
 PET_SAMPLES = {"chip": "Chip.pet", "jester": "Jester.pet"}
 STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charset=utf-8"),
           "/": ("index.html", "text/html; charset=utf-8"),
+          # The site icon: the paw in a frame, drawn by tools/make_site_icons.py. The other files in web/icons
+          # (larger sizes and the logo on a background) are kept for the project and are not served.
+          "/favicon.ico": ("icons/favicon.ico", "image/x-icon"),
+          "/icons/favicon-16.png": ("icons/favicon-16.png", "image/png"),
+          "/icons/favicon-32.png": ("icons/favicon-32.png", "image/png"),
+          "/icons/icon-192.png": ("icons/icon-192.png", "image/png"),
+          "/icons/icon-512.png": ("icons/icon-512.png", "image/png"),
+          "/icons/icon-96.png": ("icons/icon-96.png", "image/png"),
           "/native-application-page.js": ("native-application-page.js", "text/javascript; charset=utf-8"),
           "/browser-i18n.js": ("browser-i18n.js", "text/javascript; charset=utf-8"),
           "/browser-native-resource-labels.js": ("browser-native-resource-labels.js", "text/javascript; charset=utf-8"),
@@ -64,17 +73,26 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/content/ui-en.json": ("content/ui-en.json", "application/json; charset=utf-8"),
           "/browser-pet-names.js": ("browser-pet-names.js", "text/javascript; charset=utf-8"),
           "/browser-audio-unlock.js": ("browser-audio-unlock.js", "text/javascript; charset=utf-8"),
+          "/browser-capabilities.js": ("browser-capabilities.js", "text/javascript; charset=utf-8"),
+          "/browser-saved-data.js": ("browser-saved-data.js", "text/javascript; charset=utf-8"),
+          "/diagnostics.html": ("diagnostics.html", "text/html; charset=utf-8"),
+          "/diagnostics.js": ("diagnostics.js", "text/javascript; charset=utf-8"),
+          "/diagnostics-syntax.js": ("diagnostics-syntax.js", "text/javascript; charset=utf-8"),
           "/browser-mobile-controls.js": ("browser-mobile-controls.js", "text/javascript; charset=utf-8"),
           "/browser-mobile-layout.js": ("browser-mobile-layout.js", "text/javascript; charset=utf-8"),
           "/browser-player-transfer-panel.js": ("browser-player-transfer-panel.js", "text/javascript; charset=utf-8"),
+          "/browser-back-up-now.js": ("browser-back-up-now.js", "text/javascript; charset=utf-8"),
           "/browser-cheat-rooms.js": ("browser-cheat-rooms.js", "text/javascript; charset=utf-8"),
           "/browser-cheat-room-context.js": ("browser-cheat-room-context.js", "text/javascript; charset=utf-8"),
           "/browser-cheat-room-time.js": ("browser-cheat-room-time.js", "text/javascript; charset=utf-8"),
           "/browser-cheat-room-weather.js": ("browser-cheat-room-weather.js", "text/javascript; charset=utf-8"),
+          "/browser-cheat-hosts.js": ("browser-cheat-hosts.js", "text/javascript; charset=utf-8"),
+          "/browser-cheat-hosts-panel.js": ("browser-cheat-hosts-panel.js", "text/javascript; charset=utf-8"),
           "/browser-host-about.js": ("browser-host-about.js", "text/javascript; charset=utf-8"),
           "/browser-host-options.js": ("browser-host-options.js", "text/javascript; charset=utf-8"),
           "/native-room-hosts.js": ("native-room-hosts.js", "text/javascript; charset=utf-8"),
           "/native-room-host-reconciliation.js": ("native-room-host-reconciliation.js", "text/javascript; charset=utf-8"),
+          "/native-room-host-list.js": ("native-room-host-list.js", "text/javascript; charset=utf-8"),
           "/native-room-host-policy.js": ("native-room-host-policy.js", "text/javascript; charset=utf-8"),
           "/browser-adoption-name.js": ("browser-adoption-name.js", "text/javascript; charset=utf-8"),
           "/content/pet-names/en/alley-cat.json": ("content/pet-names/en/alley-cat.json", "application/json; charset=utf-8"),
@@ -131,6 +149,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-pet-removal.js": ("native-pet-removal.js", "text/javascript; charset=utf-8"),
           "/browser-game-reset.js": ("browser-game-reset.js", "text/javascript; charset=utf-8"),
           "/browser-options-panels.js": ("browser-options-panels.js", "text/javascript; charset=utf-8"),
+          "/browser-port-window-stacking.js": ("browser-port-window-stacking.js", "text/javascript; charset=utf-8"),
           "/browser-trackbar-wheel.js": ("browser-trackbar-wheel.js", "text/javascript; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"),
           "/browser-file-library.js": ("browser-file-library.js", "text/javascript; charset=utf-8"),
@@ -694,6 +713,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-alpo-physics.js": ("native-alpo-physics.js", "text/javascript; charset=utf-8"),
           "/native-alpo-physics-motion.js": ("native-alpo-physics-motion.js", "text/javascript; charset=utf-8"),
           "/native-alpo-physics-area.js": ("native-alpo-physics-area.js", "text/javascript; charset=utf-8"),
+          "/native-area-world-boundary.js": ("native-area-world-boundary.js", "text/javascript; charset=utf-8"),
           "/native-plan-sharpen-claws.js": ("native-plan-sharpen-claws.js", "text/javascript; charset=utf-8"),
           "/native-pet-locomote-point-query.js": ("native-pet-locomote-point-query.js", "text/javascript; charset=utf-8"),
           "/native-pet-pickup-attachment.js": ("native-pet-pickup-attachment.js", "text/javascript; charset=utf-8"),
@@ -736,6 +756,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-native-save-boundary.js": ("browser-native-save-boundary.js", "text/javascript; charset=utf-8"),
           "/browser-native-application.js": ("browser-native-application.js", "text/javascript; charset=utf-8"),
           "/native-application-loader.js": ("native-application-loader.js", "text/javascript; charset=utf-8"),
+          "/native-asset-store.js": ("native-asset-store.js", "text/javascript; charset=utf-8"),
           "/native-application-activation.js": ("native-application-activation.js", "text/javascript; charset=utf-8"),
           "/browser-application-input-platform.js": ("browser-application-input-platform.js", "text/javascript; charset=utf-8"),
           "/native-shell-progress.js": ("native-shell-progress.js", "text/javascript; charset=utf-8"),
@@ -753,6 +774,32 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-import-skin.js": ("native-import-skin.js", "text/javascript; charset=utf-8"),
           "/native-shell-launch-commands.js": ("native-shell-launch-commands.js", "text/javascript; charset=utf-8"),
           "/browser-open-file-picker.js": ("browser-open-file-picker.js", "text/javascript; charset=utf-8"),
+          "/browser-mod-boot.js": ("browser-mod-boot.js", "text/javascript; charset=utf-8"),
+          "/browser-mod-catalog.js": ("browser-mod-catalog.js", "text/javascript; charset=utf-8"),
+          "/browser-mod-content-types.js": ("browser-mod-content-types.js", "text/javascript; charset=utf-8"),
+          "/browser-mod-manifest-schema.js": ("browser-mod-manifest-schema.js", "text/javascript; charset=utf-8"),
+          "/browser-mod-music-profile.js": ("browser-mod-music-profile.js", "text/javascript; charset=utf-8"),
+          "/browser-mod-music-storage.js": ("browser-mod-music-storage.js", "text/javascript; charset=utf-8"),
+          "/browser-mod-pack.js": ("browser-mod-pack.js", "text/javascript; charset=utf-8"),
+          "/browser-mod-resolver.js": ("browser-mod-resolver.js", "text/javascript; charset=utf-8"),
+          "/browser-mod-runtime.js": ("browser-mod-runtime.js", "text/javascript; charset=utf-8"),
+          "/browser-mod-service.js": ("browser-mod-service.js", "text/javascript; charset=utf-8"),
+          "/browser-mod-store.js": ("browser-mod-store.js", "text/javascript; charset=utf-8"),
+          "/browser-mods-panel.js": ("browser-mods-panel.js", "text/javascript; charset=utf-8"),
+          "/browser-local-files-types.js": ("browser-local-files-types.js", "text/javascript; charset=utf-8"),
+          "/browser-local-files-store.js": ("browser-local-files-store.js", "text/javascript; charset=utf-8"),
+          "/browser-local-files-runtime.js": ("browser-local-files-runtime.js", "text/javascript; charset=utf-8"),
+          "/browser-local-files-panel.js": ("browser-local-files-panel.js", "text/javascript; charset=utf-8"),
+          "/browser-local-pet-files.js": ("browser-local-pet-files.js", "text/javascript; charset=utf-8"),
+          "/browser-local-files-pets.js": ("browser-local-files-pets.js", "text/javascript; charset=utf-8"),
+          "/native-content-switch.js": ("native-content-switch.js", "text/javascript; charset=utf-8"),
+          "/browser-playscene-file.js": ("browser-playscene-file.js", "text/javascript; charset=utf-8"),
+          "/native-playscene-files.js": ("native-playscene-files.js", "text/javascript; charset=utf-8"),
+          "/custom-breed-file.js": ("custom-breed-file.js", "text/javascript; charset=utf-8"),
+          "/native-breed-code-evidence.js": ("native-breed-code-evidence.js", "text/javascript; charset=utf-8"),
+          "/browser-custom-breed-store.js": ("browser-custom-breed-store.js", "text/javascript; charset=utf-8"),
+          "/native-custom-breeds.js": ("native-custom-breeds.js", "text/javascript; charset=utf-8"),
+          "/native-pet-palettes.js": ("native-pet-palettes.js", "text/javascript; charset=utf-8"),
           "/native-application-hidden-window.js": ("native-application-hidden-window.js", "text/javascript; charset=utf-8"),
           "/native-application-icon-resources.js": ("native-application-icon-resources.js", "text/javascript; charset=utf-8"),
           "/native-application-window-procedure.js": ("native-application-window-procedure.js", "text/javascript; charset=utf-8"),
@@ -823,9 +870,13 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-native-popup-platform.js": ("browser-native-popup-platform.js", "text/javascript; charset=utf-8"),
           "/browser-native-popup-look.js": ("browser-native-popup-look.js", "text/javascript; charset=utf-8"),
           "/browser-case-search.js": ("browser-case-search.js", "text/javascript; charset=utf-8"),
+          "/browser-clothes-closet-filter.js": ("browser-clothes-closet-filter.js", "text/javascript; charset=utf-8"),
           "/browser-rehoming.js": ("browser-rehoming.js", "text/javascript; charset=utf-8"),
           "/browser-rehoming-pet-file.js": ("browser-rehoming-pet-file.js", "text/javascript; charset=utf-8"),
+          "/browser-rehoming-name-filter.js": ("browser-rehoming-name-filter.js", "text/javascript; charset=utf-8"),
           "/native-adoption-rehome.js": ("native-adoption-rehome.js", "text/javascript; charset=utf-8"),
+          "/browser-vase-send.js": ("browser-vase-send.js", "text/javascript; charset=utf-8"),
+          "/native-vase-send.js": ("native-vase-send.js", "text/javascript; charset=utf-8"),
           "/browser-uuid-platform.js": ("browser-uuid-platform.js", "text/javascript; charset=utf-8"),
           "/native-world-cursor.js": ("native-world-cursor.js", "text/javascript; charset=utf-8"),
           "/native-world-scene-changes.js": ("native-world-scene-changes.js", "text/javascript; charset=utf-8"),
@@ -1263,6 +1314,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-adoption-resources.js": ("native-adoption-resources.js", "text/javascript; charset=utf-8"),
           "/native-fixed-resources.js": ("native-fixed-resources.js", "text/javascript; charset=utf-8"),
           "/native-base64.js": ("native-base64.js", "text/javascript; charset=utf-8"),
+          "/native-ansi-text.js": ("native-ansi-text.js", "text/javascript; charset=utf-8"),
           "/native-toy-resources.js": ("native-toy-resources.js", "text/javascript; charset=utf-8"),
           "/native-toy-resource-inventory.js": ("native-toy-resource-inventory.js", "text/javascript; charset=utf-8"),
           "/native-adoption-resource-inventory.js": ("native-adoption-resource-inventory.js", "text/javascript; charset=utf-8"),
@@ -1271,6 +1323,8 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-adoption-geometry.js": ("native-adoption-geometry.js", "text/javascript; charset=utf-8"),
           "/browser-surface-platform.js": ("browser-surface-platform.js", "text/javascript; charset=utf-8"),
           "/browser-frame-presenter.js": ("browser-frame-presenter.js", "text/javascript; charset=utf-8"),
+          "/browser-frame-gpu.js": ("browser-frame-gpu.js", "text/javascript; charset=utf-8"),
+          "/browser-gpu-detection.js": ("browser-gpu-detection.js", "text/javascript; charset=utf-8"),
           "/browser-frame-producer.js": ("browser-frame-producer.js", "text/javascript; charset=utf-8"),
           "/browser-frame-rate-setting.js": ("browser-frame-rate-setting.js", "text/javascript; charset=utf-8"),
           "/browser-game-speed.js": ("browser-game-speed.js", "text/javascript; charset=utf-8"),
@@ -1406,7 +1460,8 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-error-report.js": ("browser-error-report.js", "text/javascript; charset=utf-8"),
           "/browser-crash-dialog.js": ("browser-crash-dialog.js", "text/javascript; charset=utf-8"),
           "/browser-crash-attachments.js": ("browser-crash-attachments.js", "text/javascript; charset=utf-8"),
-          "/native-case-null-watch.js": ("native-case-null-watch.js", "text/javascript; charset=utf-8"),
+          "/browser-bug-report-dialog.js": ("browser-bug-report-dialog.js", "text/javascript; charset=utf-8"),
+          "/native-case-null-watch.js":("native-case-null-watch.js", "text/javascript; charset=utf-8"),
           "/native-editor-timer.js": ("native-editor-timer.js", "text/javascript; charset=utf-8"),
           "/native-pirate-flag.js": ("native-pirate-flag.js", "text/javascript; charset=utf-8"),
           "/native-treasure-chest.js": ("native-treasure-chest.js", "text/javascript; charset=utf-8"),
@@ -1878,7 +1933,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 application_bundle_root: Path | None = None, runtime_config: dict | None = None,
                 voice_root: Path = VOICE_ROOT, web_root: Path = WEB_ROOT,
                 content_images: Path = WEB_ROOT / "content" / "images",
-                crash_report_config=None, prepared_runtime=None, rehoming_config=None) -> type[BaseHTTPRequestHandler]:
+                crash_report_config=None, prepared_runtime=None, rehoming_config=None, mods_config=None) -> type[BaseHTTPRequestHandler]:
     # web_root serves the STATIC game modules: web/ (checked source, the default
     # here and in tests) or the release build of tools/build_release.py.
     if (store is None) == (prepared_runtime is None):
@@ -1916,8 +1971,18 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                              breeds=load_breeds(web_root) if rehoming_config.enabled else ())
     if rehoming_config.enabled:
         runtime_config['rehoming'] = {'enabled': True, 'maxPetBytes': rehoming_config.max_pet_bytes, 'visitSeconds': rehoming_config.visit_seconds}
+        if rehoming.names is not None:
+            # The name check of shared pets is on: the page fetches its rules (/api/rehoming/name-rules) when a player may share a pet.
+            runtime_config['rehoming']['nameFilter'] = True
     else:
         runtime_config.pop('rehoming', None)
+    # Mods (port addition, off by default): the page's installer settings and the origins it may fetch from, petz/mods.py.
+    mods_config = mods_config or load_mods_config()
+    if mods_config.enabled:
+        runtime_config['mods'] = mods_config.public()
+    else:
+        runtime_config.pop('mods', None)
+    mods_connect = "connect-src 'self' " + ' '.join(mods_config.connect_sources()) + '; ' if mods_config.connect_sources() else ''
     scripts = ScriptLibrary(store) if store is not None else None
     sounds = SoundLibrary(store, audio_root) if store is not None else None
     textures = TextureLibrary(store, texture_root) if store is not None else None
@@ -1962,9 +2027,18 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             if path != '/api/crash-reports' and not path.startswith('/api/rehoming/'):
                 super().log_request(code, size)
 
+        # Headers and body are two writes: with Nagle's algorithm a small body waits for the client's delayed
+        # acknowledgement of the headers (tens to hundreds of milliseconds per small file).
+        disable_nagle_algorithm = True
+
         def response_cache(self, status: int, body: bytes, content_type: str):
             # Development responses stay fresh; production opts in per route.
             return "no-store", None
+
+        def shared_cache(self, status: int):
+            # What a CDN or caching proxy in front of the server may do (CDN-Cache-Control), when that differs
+            # from what the browser is told in Cache-Control; production opts in per route.
+            return None
 
         def send_file(self, path: Path, content_type: str) -> None:
             self.send_data(200, path.read_bytes(), content_type)
@@ -1988,6 +2062,9 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             if status not in (204, 304):
                 self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", cache_control)
+            shared = self.shared_cache(status)
+            if shared is not None:
+                self.send_header("CDN-Cache-Control", shared)
             if etag is not None:
                 self.send_header("ETag", etag)
             self.send_header("X-Content-Type-Options", "nosniff")
@@ -2001,7 +2078,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             # 'unsafe-eval', which the engine's Emscripten bindings need.
             voice_worker = self.is_voice_worker_response()
             self.send_header("Content-Security-Policy",
-                             "default-src 'self'; img-src 'self' blob:; "
+                             "default-src 'self'; img-src 'self' blob:; " + mods_connect
                              + ("script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; " if voice_worker else "script-src 'self' 'wasm-unsafe-eval'; ")
                              + "style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
             # Only this origin may ask for the microphone (voice commands, off by default).
@@ -2209,13 +2286,14 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 # The prepared package contains gameplay data only. Even when
                 # used without the deployment wrapper, never enter research
                 # handlers that require an imported source AssetStore.
-                public_api = parsed.path in {'/api/runtime-config', '/api/health', '/api/native-help', '/api/rehoming/pets',
+                public_api = parsed.path in {'/api/runtime-config', '/api/health', '/api/native-help', '/api/rehoming/pets', '/api/rehoming/name-rules',
                     '/api/voice-engine', '/api/voice-vocabulary'} or re.fullmatch(
-                    r'/api/native-application/(?:manifest|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin', parsed.path)
+                    r'/api/native-application/(?:manifest|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin'
+                    r'|/api/rehoming/pets/[0-9a-f]{24}/preview', parsed.path)
                 static = STATIC.get(parsed.path)
                 filename = str(static[0]).replace('\\', '/') if static else ''
                 if (parsed.path.startswith('/api/') and not public_api or parsed.path.startswith('/tests/')
-                        or filename.startswith('../') or filename.endswith('.html') and parsed.path != '/'):
+                        or filename.startswith('../') or filename.endswith('.html') and parsed.path not in ('/', '/diagnostics.html')):
                     self.send_json(404, {'error': 'Not found'})
                     return
             try:
@@ -2255,6 +2333,24 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                         if parsed.query:
                             raise RehomingRejected(400, 'Rehoming requests do not accept query parameters')
                         self.send_json(200, {'pets': rehoming.list()})
+                    except RehomingRejected as error:
+                        self.send_json(error.status, {'error': str(error)})
+                    except OSError:
+                        self.send_json(503, {'error': 'Rehomed pet storage is unavailable'})
+                elif parsed.path == "/api/rehoming/name-rules":
+                    # Rehoming: the rules of the name check, for the page's own check before an upload (petz/name_filter.py).
+                    try:
+                        if parsed.query:
+                            raise RehomingRejected(400, 'Rehoming requests do not accept query parameters')
+                        self.send_json(200, rehoming.name_rules())
+                    except RehomingRejected as error:
+                        self.send_json(error.status, {'error': str(error)})
+                elif listed := re.fullmatch(r'/api/rehoming/pets/([0-9a-f]{24})/preview', parsed.path):
+                    # Rehoming: the facts and picture of one listed pet (petz/rehoming.py preview).
+                    try:
+                        if parsed.query:
+                            raise RehomingRejected(400, 'Rehoming requests do not accept query parameters')
+                        self.send_json(200, rehoming.preview(listed[1]))
                     except RehomingRejected as error:
                         self.send_json(error.status, {'error': str(error)})
                     except OSError:
@@ -2341,7 +2437,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     self.send_json(200, store.texture_model(breed_id, animation, variation_seed=query_variation_seed(query)))
                 elif parsed.path.startswith("/api/native-application/"):
                     name = parsed.path.removeprefix("/api/native-application/")
-                    if parsed.query or not re.fullmatch(r"(?:manifest|[a-f0-9]{64})\.json|[a-f0-9]{64}\.bin", name):
+                    # <file>?nostore is the same file for a loader that keeps its own verified copy (deploy/server.py answers it no-store).
+                    if (parsed.query and (parsed.query != "nostore" or name == "manifest.json")) or not re.fullmatch(r"(?:manifest|[a-f0-9]{64})\.json|[a-f0-9]{64}\.bin", name):
                         raise RequestError("Invalid native application resource name")
                     path = (application_bundle_root / name).resolve()
                     if not path.is_relative_to(application_bundle_root.resolve()):
@@ -2632,6 +2729,11 @@ def main() -> None:
         except BuildError as exc:
             LOG.warning("Release build failed, serving the checked source: %s", exc)
     try:
+        if not args.game_dir:
+            # Made from the named tree (assets/) when the directory has no source tree yet or is a generated
+            # one older than the tree; an imported source tree is left as it is.
+            from tools.assets.build import ensure_built
+            ensure_built(args.assets_dir, log=LOG.info)
         store = AssetStore(args.game_dir) if args.game_dir else load_project_assets(args.assets_dir)
         audio_root = AUDIO_ROOT if args.game_dir else args.assets_dir / "audio"
         texture_root = TEXTURE_ROOT if args.game_dir else args.assets_dir / "textures"

@@ -14,7 +14,7 @@ from petz.assets import AssetError, unpack
 HELP_FILE = "Petz5.hlp"
 HELP_CONTENTS_FILE = "Petz5.cnt"
 HELP_FORMAT = "petz-help-v1"
-# The converted help, beside (not inside) the imported originals in assets/source.
+# The converted help, beside (not inside) the source tree of the asset directory.
 HELP_PACKET = "help/petz5-help.json"
 
 _TOPIC_BLOCK = 4096

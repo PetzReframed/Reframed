@@ -1,0 +1,2 @@
+Sounds root path=Art\Sprites\Toyz\Shel_C1\Sounds
+coin_pk01.wav

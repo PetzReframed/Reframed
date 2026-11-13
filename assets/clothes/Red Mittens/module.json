@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Red Mittens.clo",
+  "origin": "installation",
+  "size": 79722,
+  "sha256": "5c541c940d2e8ba22525a1b24adc712c548feb2b8cc8376cd0d4ebdc3296748e",
+  "manifest": {
+    "source": "Resource/Clothes/Red Mittens.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 17512
+    },
+    "sha256": {
+      "pe/headers.bin": "f434261c664c1234954c9b1bff1829886e059a556a50947e8488b399142ccf93",
+      "pe/.text.bin": "e2bb884ca9978a03b264fe3ea37d9f6676c0c6c8a4fc9fabf6bab810225bc5d8",
+      "pe/.rdata.bin": "e078eda876cfab355b8f35896053ca7c9a7853f4dc8e124670700e1c9ac1744f",
+      "pe/.data.bin": "095550eff497057a3b81e1bb9a24bbf38f9f41e5f78e816c8b592f0698fcb141",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "f9007d193579ec191e9a7026e064828f6117c3e9bbbed02597d3ceeabae1d04c"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Argyle Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "GREENRIB2", "language": 1033, "codepage": 0, "rva": 17280, "size": 2100, "sha256": "86f2d1eb70e225b7d1292ef9ad13828dd0f4389f8ec2cf053e25ce8eeb1b9081", "kind": "bitmaps", "file": "bitmaps/GREENRIB2.bmp"},
+    {"type": "CLZ", "name": "CLOT_MITTENSRED", "language": 1033, "codepage": 0, "rva": 19384, "size": 2576, "sha256": "c4bf292239453484fba99d071d7980e322e9ff18b6661fca8c1a295be0b3096d", "kind": "lnz", "file": "lnz/CLOT_MITTENSRED.clz"},
+    {"type": "SPR", "name": "CLOT_MITTENSRED", "language": 1033, "codepage": 0, "rva": 21960, "size": 9602, "sha256": "3009378f31c7e5cc0b1920fe37cc0d3980c32b5f33b4176d075cb58fd76c10f8", "kind": "sprites", "file": "sprites/CLOT_MITTENSRED.spr", "note": {"label": "Red Mittens", "preview": "sprites/CLOT_MITTENSRED.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_MITTENSRED_AWAY", "language": 1033, "codepage": 0, "rva": 31568, "size": 2020, "sha256": "e6da8083e63d98e45dc7a6e5b9d805e0a4d03d82099cc07326b3b1a4bdb5ee29", "kind": "sprites", "file": "sprites/CLOT_MITTENSRED_AWAY.spr", "note": {"preview": "sprites/CLOT_MITTENSRED_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_MITTENSRED", "language": 1033, "codepage": 0, "rva": 33592, "size": 42, "sha256": "a2ff77d18525d583fbfcda7cc3d8b7f04bbc524c5c43d753e9fa5a39e4fc1109", "kind": "text", "file": "text/BEVENT_CLOT_MITTENSRED.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_MITTENSRED", "language": 1033, "codepage": 0, "rva": 33640, "size": 64, "sha256": "cda2fcfaa3a50b9f0833380f9192168a5416496f27fd0e544c8a1981f5490d0a", "kind": "text", "file": "text/SOUNDS_CLOT_MITTENSRED.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 33704, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 33784, "size": 106, "sha256": "dd856f594727419352cadb4dd6b279e18fd39484f62f64a4382e3017e9f17b4e", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17200, "size": 76, "sha256": "b3c8a76583f1883feb8496c54f6bd46b6686fe8cfce3ea882f4099d90a723a37", "kind": "load info", "file": "load info.json"}
+  ]
+}

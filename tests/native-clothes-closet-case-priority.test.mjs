@@ -50,7 +50,8 @@ test('disabled, absent, differently attached, or already held Case does not rese
 });
 
 test('uncovered scroll arrow remains active and existing third-party hover still blocks clothes',()=>{
- const f=fixture();f.rect(f.s.field3c60,[110,10,130,30]);f.s.field3ccc=-3;f.shell.field2f8=120;f.shell.field2fc=20;
+ const f=fixture();f.rect(f.s.field3c60,[110,10,130,30]);f.s.field3ccc=0;f.shell.field2f8=120; //the left end (corrected: column 0), where the press moves nothing
+ f.shell.field2fc=20;
  f.world.invokeNativeClothesClosetVirtual=(_actor,_table,slot)=>{assert.equal(slot,0x48);};
  f.clickCloset();assert.equal(f.s.field3c80,1);assert.equal(f.s.field3c88,1);assert.equal(f.loads.length,0);
  const other=fixture();other.world.global66a0a4=other.world.global66a338;other.clickCloset();assert.equal(other.loads.length,0);

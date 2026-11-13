@@ -123,6 +123,23 @@ class MusicBoxEvidence(unittest.TestCase):
         love=[(i.mnemonic,i.op_str) for i in instructions(self.p,0x2330,0x23a3)]
         for c in ['0x5c','0x4c','0x6c','0x4f','0x6f','0x56','0x76','0x45','0x65']:self.assertTrue(any(op.endswith(c) for _,op in love),c)
 
+    def test_song_owner_word_and_the_shared_sound_cache(self):
+        # Original defect behind "a shut Music Box keeps playing": each of the three song starts passes owner 0 (a zeroed
+        # register, the first of the four pushes), the cache hit compares that owner word and never the row's mixer, and
+        # XSoundStopMine stops only rows of the caller's mixer. The port passes the box's own mixer as the owner word.
+        rows={i.address:(i.mnemonic,i.op_str) for body in ((0x1a10,0x1cf0),(0x1cf0,0x20ad)) for i in instructions(self.p,*body)}
+        for zero,push,call in [(0x10001bed,0x10001bf0,0x10001c33),(0x10001d08,0x10001d6b,0x10001d92),(0x10001d08,0x10001eeb,0x10001f1b)]:
+            register=rows[push][1];self.assertEqual(rows[push][0],'push');self.assertEqual(rows[zero],('xor',f'{register}, {register}'))
+            self.assertEqual(rows[call],('call','dword ptr [0x100063cc]'))
+            self.assertEqual(len([a for a in rows if push<=a<call and rows[a][0]=='push']),4,'owner, effects, file name, result')
+        self.assertEqual(self.iat[0x100063cc],0x48c680);self.assertEqual(self.iat[0x10006350],0x48c930)
+        exe=pefile.PE(str(Path(GAME)/'Petz 5.exe'));body=lambda start,end:{i.address:(i.mnemonic,i.op_str) for i in MD.disasm(exe.get_data(start-0x400000,end-start),start)}
+        hit=body(0x42f520,0x42f744)  # CDxSound::PlayCachedSound
+        self.assertEqual([hit[a] for a in (0x42f584,0x42f589,0x42f58c,0x42f58f,0x42f591)],[('mov','edi, 0x65b4cc'),('mov','eax, dword ptr [ebp + 0x14]'),('mov','ecx, dword ptr [edi + 0x18]'),('cmp','eax, ecx'),('jne','0x42f5f2')])
+        self.assertFalse(any('0x65b4e8' in operands for _,operands in hit.values()),'a hit never reads the mixer of the row')
+        stop=body(0x4315a0,0x43168f)  # CDxSound::StopMySounds
+        self.assertEqual([stop[a] for a in (0x4315a9,0x4315c5,0x4315ca,0x4315ce,0x4315d0,0x4315d2)],[('mov','dword ptr [esp + 8], ecx'),('mov','edi, 0x65b4e8'),('mov','eax, dword ptr [esp + 0x10]'),('mov','ecx, dword ptr [edi]'),('cmp','eax, ecx'),('jne','0x431669')])
+
     def test_original_double_click_is_separate_from_music_box_left_edge(self):
         exe=pefile.PE(str(Path(GAME)/'Petz 5.exe'))
         # WM_LBUTTONDBLCLK replaces the ordinary down state with a separate pulse.

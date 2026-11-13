@@ -1,0 +1,10 @@
+{
+ "FOSTICKDROP1": {"file": "sounds/FOSTICKDROP1.wav", "label": "fostickdrop1", "format": "IMA ADPCM, 22050 Hz, mono, 0.553 s", "lists": {"Toyz/Stick.toy SOUNDS_STIC_X1": [0]}},
+ "FOSTICKDROP2": {"file": "sounds/FOSTICKDROP2.wav", "label": "fostickdrop2", "format": "IMA ADPCM, 22050 Hz, mono, 0.507 s", "lists": {"Toyz/Stick.toy SOUNDS_STIC_X1": [1]}},
+ "FOSTICKDROP4": {"file": "sounds/FOSTICKDROP4.wav", "label": "fostickdrop4", "format": "IMA ADPCM, 22050 Hz, mono, 0.323 s", "lists": {"Toyz/Stick.toy SOUNDS_STIC_X1": [2]}},
+ "FOSTICKDROP6": {"file": "sounds/FOSTICKDROP6.wav", "label": "fostickdrop6", "format": "IMA ADPCM, 22050 Hz, mono, 0.415 s", "lists": {"Toyz/Stick.toy SOUNDS_STIC_X1": [3]}},
+ "FOSTICKPICK1": {"file": "sounds/FOSTICKPICK1.wav", "label": "fostickpick1", "format": "IMA ADPCM, 22050 Hz, mono, 0.277 s", "lists": {"Toyz/Stick.toy SOUNDS_STIC_X1": [4]}},
+ "FOSTICKPICK2": {"file": "sounds/FOSTICKPICK2.wav", "label": "fostickpick2", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Stick.toy SOUNDS_STIC_X1": [5]}},
+ "FOSTICKPICK3": {"file": "sounds/FOSTICKPICK3.wav", "label": "fostickpick3", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Stick.toy SOUNDS_STIC_X1": [6]}},
+ "FOSTICKPICK5": {"file": "sounds/FOSTICKPICK5.wav", "label": "fostickpick5", "format": "IMA ADPCM, 22050 Hz, mono, 0.446 s", "lists": {"Toyz/Stick.toy SOUNDS_STIC_X1": [7]}}
+}

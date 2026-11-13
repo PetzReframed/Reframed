@@ -49,11 +49,15 @@ class LegacyFilmstripTests(unittest.TestCase):
             source = Path(row["sourcePath"])
             if not source.exists():
                 folder = "Clothes" if source.suffix.lower() == ".clo" else "Toyz"
-                source = root / "assets/source/Resource" / folder / source.name
+                source = root / "build/assets/source/Resource" / folder / source.name
                 if not source.exists():
                     continue
             old = PeFile(source)
-            new = PeFile(Path(row["semanticDuplicates"][-1]["sourcePath"]))
+            new = Path(row["semanticDuplicates"][-1]["sourcePath"])
+            if not new.exists() and new.is_relative_to(root / "assets" / "source"):
+                # The audit was written when the built source tree was assets/source; it is build/assets/source now.
+                new = root / "build/assets/source" / new.relative_to(root / "assets" / "source")
+            new = PeFile(new)
             asset_matches = 0
             for resource in old.resources:
                 if resource.kind != "FLH":
@@ -95,14 +99,14 @@ class LegacyFilmstripTests(unittest.TestCase):
 
     def test_all_audited_unique_download_frames(self):
         root = Path(__file__).resolve().parents[1]
-        audit = root / "assets/imports/legacy-petz/inventory.json"
-        if not audit.exists():
-            self.skipTest("Local downloaded-asset audit unavailable")
+        if not (root / "build/assets/source/manifest.json").is_file():
+            self.skipTest("The built asset directory (python -m tools.assets build) is missing")
+        from tests.legacy_downloads import legacy_downloads
         count = pairs = 0
-        for row in json.loads(audit.read_text())["files"]:
+        for row in legacy_downloads(root):
             if not row['destination'].endswith(('.toy', '.clo')):
                 continue
-            source = root / 'assets/source' / row['destination']
+            source = root / 'build/assets/source' / row['destination']
             self.assertTrue(source.exists(), str(source))
             pe = PeFile(source)
             for resource in pe.resources:

@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Orange Sweater.clo",
+  "origin": "installation",
+  "size": 116645,
+  "sha256": "6278c003bd4b0c144dc32b4db9229a4c985fd3a10a09398eab9f5e327fc78a64",
+  "manifest": {
+    "source": "Resource/Clothes/Orange Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 54912
+    },
+    "sha256": {
+      "pe/headers.bin": "f91633818369900030eea8492e599ba48df5c8b63c60cbd8e8c2b9f5b1d1bc7e",
+      "pe/.text.bin": "e2bb884ca9978a03b264fe3ea37d9f6676c0c6c8a4fc9fabf6bab810225bc5d8",
+      "pe/.rdata.bin": "4b5851262990bec741db567e6fc3adbcf506481108f281147b1210a00c34e642",
+      "pe/.data.bin": "29d7dfc08f5b1ba42f305a6006d3e8830e86c1f2ba428b6e28d25d8dee097538",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "c343952675870a0fcab1812ffab8554360eff1e6a3c02be2b26c19eecde42061"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Argyle Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATERORANGE", "language": 1033, "codepage": 0, "rva": 17200, "size": 1419, "sha256": "38e22572760142488ad124b72d79ad170ace1353fef2e0d6a72b55f01afa4914", "kind": "lnz", "file": "lnz/CLOT_SWEATERORANGE.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERORANGE", "language": 1033, "codepage": 0, "rva": 18624, "size": 47262, "sha256": "30cad107d080f5ce5bdef9b1e3f70c099ed615755d61a90be3d198e41911d05a", "kind": "sprites", "file": "sprites/CLOT_SWEATERORANGE.spr", "note": {"label": "Orange Sweater", "preview": "sprites/CLOT_SWEATERORANGE.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERORANGE_AWAY", "language": 1033, "codepage": 0, "rva": 65888, "size": 5080, "sha256": "a9ea1add2b00ab0a83f107282010500e22ad688a93be9de277b1c343b7a35cbc", "kind": "sprites", "file": "sprites/CLOT_SWEATERORANGE_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERORANGE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERORANGE", "language": 1033, "codepage": 0, "rva": 70968, "size": 42, "sha256": "9b22acfbd4d0f351d37d6e0e817206270cb660e6edffaf8b47d0f04454b4afdc", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERORANGE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERORANGE", "language": 1033, "codepage": 0, "rva": 71016, "size": 67, "sha256": "e21a0bb48f2fd78fb366e31d6547fea0930bce8abacf86ac4c8ef9eee8be7d8f", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERORANGE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 71088, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 71168, "size": 124, "sha256": "4e2faef8047059a0c12085dc802d07e385ec58e0ae598fb6c8c9c18607415a7c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17120, "size": 76, "sha256": "12784f484ea8321a6eec5ae7543f93a82fab19e21e145eb4792bf4a62fd1ec9f", "kind": "load info", "file": "load info.json"}
+  ]
+}

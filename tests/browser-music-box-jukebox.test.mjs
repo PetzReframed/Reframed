@@ -110,6 +110,12 @@ test('a click or key selects a track at once; rapid choices send the latest only
  list.fire('dblclick',{target:rows[2]});await settle();assert.equal(f.sent().length,2,'double-click does not restart a playing track');f.api.close();
  const g=setup({state:'stopped'});g.api.open(g.state);await settle();g.list().fire('dblclick',{target:g.rows()[0]});await settle();assert.deepEqual(g.sent(),[[1,'play',undefined]]);g.api.close();
 });
+test('a box that plays with the game sounds off is shown as silent, not as Playing; the toggle still offers Pause',async()=>{
+ const f=setup(),status=()=>f.all().find(n=>n.attributes.role==='status').textContent;f.api.open(f.state);await settle();assert.equal(status(),'jukebox.playing','a snapshot without the field is audible');
+ Object.assign(f.state,{audible:false});await [...f.timers.values()][0]();assert.equal(status(),'jukebox.silent');assert.ok(f.button('jukebox.pause'),'the box is playing for the game: Pause stops it');
+ Object.assign(f.state,{audible:true});await [...f.timers.values()][0]();assert.equal(status(),'jukebox.playing');
+ Object.assign(f.state,{state:'paused',audible:false});await [...f.timers.values()][0]();assert.equal(status(),'jukebox.paused','only a playing box can be silent');f.api.close();
+});
 test('Tab cycles inside the window, starting from the window itself; a press beside the window keeps the focus',async()=>{
  const f=setup();f.api.open(f.state);await settle();const overlay=f.container.children.at(-1),dialog=overlay.children[0];
  const outside=overlay.fire('mousedown',{target:overlay});assert.equal(outside.prevented,true);const inside=overlay.fire('mousedown',{target:dialog});assert.equal(inside.prevented,undefined);

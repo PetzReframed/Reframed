@@ -1,0 +1,79 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Daisy Seeds.toy",
+  "origin": "installation",
+  "size": 286866,
+  "sha256": "03a540f07729c54e84e6e23ba55df07b92a726953841daf9f3082a4416beb225",
+  "manifest": {
+    "source": "Resource/Toyz/Daisy Seeds.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 212992,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 237568,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 241664,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 209856
+    },
+    "sha256": {
+      "pe/headers.bin": "ad03cbb0bbfde627ad31785f079d947f54253967e42e35f457e3989452ce9c0b",
+      "pe/.text.bin": "eefea3b22320d83f85f955f4cf62faddee0f5d2e7e9bf7f1bb8dc6b9cd99b891",
+      "pe/.rdata.bin": "88e959c65e8374a13fb7f74dc6cbbcd771cbb978770d413a0e802950f9136d30",
+      "pe/.data.bin": "e4173536bd27e120126c4a8d311e248890a11e0cfba1b3a4a2a8447fb6983dd5",
+      "pe/.reloc.bin": "fd24dd247e61b20937c2d313aac61992d1bda48216f45b178daf1c2dd1fd5857",
+      "pe/debug.bin": "396caf445868ce931a44f9162476efb5c2e4169cf3be25efc5494b30eb8a8a14"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "SBOX_D1", "language": 1033, "codepage": 0, "rva": 25992, "size": 25974, "sha256": "6dc918a87a8a9bbcfca3cb5d48eae18aeeef9b05a6d91b87a34f53ff2633d2f0", "kind": "sprites", "file": "sprites/SBOX_D1.spr", "note": {"label": "Daisy Seeds", "preview": "sprites/SBOX_D1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SBOX_D1_AWAY", "language": 1033, "codepage": 0, "rva": 51968, "size": 5797, "sha256": "80b914ad4f39cf0bf19df2e498c6024b60485ad48789eb34d06c09904e0a5717", "kind": "sprites", "file": "sprites/SBOX_D1_AWAY.spr", "note": {"preview": "sprites/SBOX_D1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SEED_D1", "language": 1033, "codepage": 0, "rva": 57768, "size": 144192, "sha256": "49834406c73074eedf9fcee1ddbc55aa34785668f8b6a3dc877d5f7865b65e15", "kind": "sprites", "file": "sprites/SEED_D1.spr", "note": {"label": "Daisy", "preview": "sprites/SEED_D1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SEED_D1_AWAY", "language": 1033, "codepage": 0, "rva": 201960, "size": 2402, "sha256": "662fcec69c6ac5754e2970dcb035ffa661ae5d691f4387b8fa8748683bfe2998", "kind": "sprites", "file": "sprites/SEED_D1_AWAY.spr", "note": {"preview": "sprites/SEED_D1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_SBOX_D1", "language": 1033, "codepage": 0, "rva": 204368, "size": 42, "sha256": "cb4e18a7e4d70f53c9f8d122a85d30faafab1353e94a859790ae97e5b1615b66", "kind": "text", "file": "text/BEVENT_SBOX_D1.txt"},
+    {"type": "TXT", "name": "BEVENT_SEED_D1", "language": 1033, "codepage": 0, "rva": 204416, "size": 42, "sha256": "e3bb977e3132e90ce52c9c266af537db2f77087876438a4f29679da6c87f24f8", "kind": "text", "file": "text/BEVENT_SEED_D1.txt"},
+    {"type": "TXT", "name": "SOUNDS_SBOX_D1", "language": 1033, "codepage": 0, "rva": 204464, "size": 158, "sha256": "c6b1d04c94f5677351778c1f18379a6f0033842d09784c1a7334d05522b6e142", "kind": "text", "file": "text/SOUNDS_SBOX_D1.txt"},
+    {"type": "WAV", "name": "TY_DROPBOX01", "language": 1033, "codepage": 0, "rva": 204624, "size": 5904, "sha256": "ab271ab6b80a91f8f1442a419ea1ba74a41ebfeb87d385566e9bd61e038dc102", "kind": "sounds", "file": "sounds/TY_DROPBOX01.wav", "note": {"label": "ty_dropbox01", "shipped": {"riffSize": 5904, "dataSize": 5802}, "wavSha256": "ddad7371d532a8a962eec2ae08701795d99cc734dabd0d88dd40107c614e67cc"}},
+    {"type": "WAV", "name": "TY_DROPBOX02", "language": 1033, "codepage": 0, "rva": 210528, "size": 4050, "sha256": "799464b778c82f7c68e16de6735ceb7132e8a8e991fb0c72bd7f5030c2c90689", "kind": "sounds", "file": "sounds/TY_DROPBOX02.wav", "note": {"label": "ty_dropbox02", "shipped": {"riffSize": 4049, "dataSize": 3961}, "wavSha256": "31da40ffcede17c9c8f85103e11f760a60ad34fe4d96ffa62d26282080cac7e2"}},
+    {"type": "WAV", "name": "TY_DROPBOX03", "language": 1033, "codepage": 0, "rva": 214584, "size": 4124, "sha256": "c4d59d1e9aed6c431c7dcaf27c436a4ac24a3594d6e6e029448224d86edaf05e", "kind": "sounds", "file": "sounds/TY_DROPBOX03.wav", "note": {"label": "ty_dropbox03", "shipped": {"riffSize": 4123, "dataSize": 4035}, "wavSha256": "f6c086f0c291a68dff742df95a099346e7f77985af7a85d511406dd32cfb6876"}},
+    {"type": "WAV", "name": "TY_DROPBOX04", "language": 1033, "codepage": 0, "rva": 218712, "size": 3676, "sha256": "3bb2c3bce7ff49f843bd6e4d43bef864da66038485ffa1443a3905479d84f3a5", "kind": "sounds", "file": "sounds/TY_DROPBOX04.wav", "note": {"label": "ty_dropbox04", "shipped": {"riffSize": 3675, "dataSize": 3587}, "wavSha256": "51c9f7ade8d3565a1d73957e3450012a9313934198145d87c02e8ded83ea034b"}},
+    {"type": "WAV", "name": "TY_PICKBOX01", "language": 1033, "codepage": 0, "rva": 222392, "size": 5300, "sha256": "ca683a8bb73e5ef9168d01b41ff1aef19498553cc6f35a59849e9a68cbc1c979", "kind": "sounds", "file": "sounds/TY_PICKBOX01.wav", "note": {"label": "ty_pickbox01", "shipped": {"riffSize": 5299, "dataSize": 5200}, "wavSha256": "d0374b42d8380cd532067168dfe304ff9588cd5db1ef6b1740007ce593eeac62"}},
+    {"type": "WAV", "name": "TY_PICKBOX02", "language": 1033, "codepage": 0, "rva": 227696, "size": 6558, "sha256": "70fd44cc6111706131a55c37ec7cfe81bcfba07c1610eb5af0c76cbc4685de42", "kind": "sounds", "file": "sounds/TY_PICKBOX02.wav", "note": {"label": "ty_pickbox02", "shipped": {"riffSize": 6558, "dataSize": 6452}, "wavSha256": "550226e43d1f2d3cd87b4be92ab9070f0a87d954ed391baca55dca7a6ed97fad"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 234256, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 234336, "size": 90, "sha256": "7a34ab6c6d000221a158b350a2cba618a1fc15dc2b2392313b49e95669d52967", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25840, "size": 148, "sha256": "300e0c30d956bd1e3d44b47ba143e204e9c85ee30a094e3a45d817673049dfd0", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Blue Ski Goggles.clo",
+  "origin": "installation",
+  "size": 78063,
+  "sha256": "ec74d142b3bb153e797eb86aa49d8e831a649a6b21816043ab7d4d8db96a9af6",
+  "manifest": {
+    "source": "Resource/Clothes/Blue Ski Goggles.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 8568
+    },
+    "sha256": {
+      "pe/headers.bin": "17446a22040bcf381201b6517d95895375fd614aedfb15efd066ce85761973d8",
+      "pe/.text.bin": "3d9cb574917b89bc445d84b2ea561dc3e05e02c50b7d2f01133a08684a4a446b",
+      "pe/.rdata.bin": "87a6ae3e00c12d12a4c116d3128d2b3ea35737f4fcdd545e93f4eec45d94ab02",
+      "pe/.data.bin": "1486a0443e89de47c87602911e5db7c04d79814f240fe565d78686885b5b8f2a",
+      "pe/.reloc.bin": "4eea33270f5072ce39eeee15c624eefe61854d1191ede09661dbf136838e6e66",
+      "pe/debug.bin": "6f140f7b6660caf39a3929fa514308bde5cb2f06ab0949a539edb1a33c8f6659"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_GOGGLESSKIBLUE", "language": 1033, "codepage": 0, "rva": 21264, "size": 4700, "sha256": "fc3411e58d292af60094efc2b44e551b1956949ebcee2145d683b7d3ac35e63a", "kind": "lnz", "file": "lnz/CLOT_GOGGLESSKIBLUE.clz"},
+    {"type": "SPR", "name": "CLOT_GOGGLESSKIBLUE_AWAY", "language": 1033, "codepage": 0, "rva": 25968, "size": 2739, "sha256": "2eb81f9e97513a3cac1c540efccd1e7f7b0fc0a607ab6be5c53242ac89f26896", "kind": "sprites", "file": "sprites/CLOT_GOGGLESSKIBLUE_AWAY.spr", "note": {"preview": "sprites/CLOT_GOGGLESSKIBLUE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_GOGGLESSKIBLUE", "language": 1033, "codepage": 0, "rva": 28712, "size": 42, "sha256": "a6f32102bada323e5f4b18a93b24ae61a2598bc95f1ac4c7c18aa610aa7b3a04", "kind": "text", "file": "text/BEVENT_CLOT_GOGGLESSKIBLUE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_GOGGLESSKIBLUE", "language": 1033, "codepage": 0, "rva": 28760, "size": 68, "sha256": "3b997dde57804157e64de8826d438d080497f11ddded8900a88f23442f483c23", "kind": "text", "file": "text/SOUNDS_CLOT_GOGGLESSKIBLUE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 28832, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 28912, "size": 134, "sha256": "720028aba41317aa733830774b077a72b7d06181e052e83b2b2705550769dc24", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21184, "size": 76, "sha256": "6924386e795cfa28d90756f9a8baf2bac21f8c0f2e9ac76288c7ec0a71c80150", "kind": "load info", "file": "load info.json"}
+  ]
+}

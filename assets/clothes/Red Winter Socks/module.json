@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Red Winter Socks.clo",
+  "origin": "installation",
+  "size": 83871,
+  "sha256": "b83028f1a51d0cfc8b23742951cde96db4326a6494ef106de9f24339f6e4bc67",
+  "manifest": {
+    "source": "Resource/Clothes/Red Winter Socks.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 24576,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 22712
+    },
+    "sha256": {
+      "pe/headers.bin": "0cb3273d305d2a11720f233d6de71ac4989c993282f1b01ee7b83c38108ad394",
+      "pe/.text.bin": "e2bb884ca9978a03b264fe3ea37d9f6676c0c6c8a4fc9fabf6bab810225bc5d8",
+      "pe/.rdata.bin": "e060309799ebc631f69f6ba9b9f04ec6ee99601393b291de05e5790275f6b1f3",
+      "pe/.data.bin": "d8a34062899ab21d410e34f0209512bcc4e7a87eced568a1e70a1ead557c9531",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "1fef6d283eeb00f5ba93c911399c56e67617e63676af16e6dfa6ed41570cec37"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Argyle Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "REDSOCKS", "language": 1033, "codepage": 0, "rva": 17296, "size": 5174, "sha256": "04ed0d4e7e6bf32496124d657ad315a8e43f8ebdbec177423faa6454e000b55b", "kind": "bitmaps", "file": "bitmaps/REDSOCKS.bmp"},
+    {"type": "CLZ", "name": "CLOT_SOXREDWINTER", "language": 1033, "codepage": 0, "rva": 22472, "size": 5188, "sha256": "590699af33abc34ebc251ddcd0554706ff25205a427bcc1fa622d241bbf81306", "kind": "lnz", "file": "lnz/CLOT_SOXREDWINTER.clz"},
+    {"type": "SPR", "name": "CLOT_SOXREDWINTER", "language": 1033, "codepage": 0, "rva": 27664, "size": 9183, "sha256": "5fea3fc933668cb6d4cf778cbde748b59695f33a78748c22ade01a74be609b2c", "kind": "sprites", "file": "sprites/CLOT_SOXREDWINTER.spr", "note": {"label": "Red Winter Socks", "preview": "sprites/CLOT_SOXREDWINTER.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SOXREDWINTER_AWAY", "language": 1033, "codepage": 0, "rva": 36848, "size": 1918, "sha256": "2e486a9c870d687ad3c247808ebde9e93d3bd459202721a4adfa88af4b58cad9", "kind": "sprites", "file": "sprites/CLOT_SOXREDWINTER_AWAY.spr", "note": {"preview": "sprites/CLOT_SOXREDWINTER_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SOXREDWINTER", "language": 1033, "codepage": 0, "rva": 38768, "size": 42, "sha256": "c1f7338d172d6b02427468548690d459d135d96bff5caa1c2eda9fc441356ce8", "kind": "text", "file": "text/BEVENT_CLOT_SOXREDWINTER.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SOXREDWINTER", "language": 1033, "codepage": 0, "rva": 38816, "size": 63, "sha256": "850c0fe6a4d9b6f78bcf1c0f658804270c378473d06db3c61c983892e1c14c7c", "kind": "text", "file": "text/SOUNDS_CLOT_SOXREDWINTER.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 38880, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 38960, "size": 130, "sha256": "65c00c24701b6eaffb77d1098cd092e805b4daaf592bf37206c6725e78538ab4", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17216, "size": 76, "sha256": "93a0691993094ec09e0ec4c39683695d4d4815f2b25e3272d0f444a49d1bebd5", "kind": "load info", "file": "load info.json"}
+  ]
+}

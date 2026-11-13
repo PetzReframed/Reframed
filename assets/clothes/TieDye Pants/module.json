@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/TieDye Pants.clo",
+  "origin": "installation",
+  "size": 124803,
+  "sha256": "f27b41999dc18e1545e88e315170dc4721a823c802bb035900d85feb4a5e15ff",
+  "manifest": {
+    "source": "Resource/Clothes/TieDye Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 65536,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 81920,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 86016,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 61896
+    },
+    "sha256": {
+      "pe/headers.bin": "0b204731d4e92a8551b51e8c629779cceb5ad6c76955ed9a6aeff06bf8cbe1b9",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "284f999257521df2bd57456a4f41a3a2c65c79d4208a37e51aea102c5ab4da17",
+      "pe/.data.bin": "7aa5bb515b3c2c9805a354e0278000385748b7347db5c3ba092b7046b1f86a6c",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "38d4db60fd021fc3b6c21ba02e323bbd17e71f08a908e3ec4bd743754e90d564"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "TIEDYE2", "language": 1033, "codepage": 0, "rva": 72912, "size": 5172, "sha256": "5f390a8fade1b6b0dfc0408570c226b78886156d9c22375cc9200b242d3b5275", "kind": "bitmaps", "file": "bitmaps/TIEDYE2.bmp"},
+    {"type": "CLZ", "name": "CLOT_PANTSTIEDYE", "language": 1033, "codepage": 0, "rva": 17328, "size": 1509, "sha256": "fd243fb0839a7dcc9554170007fe3f6b7266fd9da74ae8e9489da175fdf77f6e", "kind": "lnz", "file": "lnz/CLOT_PANTSTIEDYE.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSTIEDYE", "language": 1033, "codepage": 0, "rva": 18840, "size": 48293, "sha256": "be2e3dde5e3b4fd7194587df33acdac59268090f6433df31b9d4ab0c1953b296", "kind": "sprites", "file": "sprites/CLOT_PANTSTIEDYE.spr", "note": {"label": "TieDye Pants", "preview": "sprites/CLOT_PANTSTIEDYE.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSTIEDYE_AWAY", "language": 1033, "codepage": 0, "rva": 67136, "size": 5698, "sha256": "146614c9e41925c9d88b6b5018227b59aedd0c6801f9082cda4dbdb06325011d", "kind": "sprites", "file": "sprites/CLOT_PANTSTIEDYE_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSTIEDYE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSTIEDYE", "language": 1033, "codepage": 0, "rva": 17280, "size": 42, "sha256": "e5b8f0e5659c3ddb88f37f202f8111f8539f08ede204cc9a50c0028a9e688e99", "kind": "text", "file": "text/BEVENT_CLOT_PANTSTIEDYE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSTIEDYE", "language": 1033, "codepage": 0, "rva": 72840, "size": 70, "sha256": "3df36894e08c7ae2dea58073581cc0b7c614f0d20c6425eac58880b86eb1c294", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSTIEDYE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 78088, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 78168, "size": 112, "sha256": "b5427e29972efbfb7bf3e63f81556da7b714615c05d21b6cda6834daa617b4b1", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17200, "size": 76, "sha256": "f8021366f5145d5d41977c61908a9a23fcddab60fa6fcedc77879f8bbf7fade4", "kind": "load info", "file": "load info.json"}
+  ]
+}

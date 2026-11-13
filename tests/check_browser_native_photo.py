@@ -21,20 +21,32 @@ Picture takes a 432 by 306 BMP through the page's file picker as the
 background, and Save writes petz1.bmp (the postcard, 432 by 306) and downloads
 it; the photo dialog then shows again. After a reload both files are back in
 C:\\Petz\\PetzPix with their exact bytes and the next free name is petz2.bmp.
+A pet over a Case button takes the press, as it takes a player's
+(Sprite_Case::RunClicks 4e17a0 leaves its buttons alone while another sprite
+holds s_UserStop): each Case press waits for the button to be clear and is
+repeated when a pet covered it (press_until). A pet the game brought to the
+Case's Door by itself holds a Case slot while it waits behind the closed Door,
+then comes out or goes back into the Case, and the Case does not fold while a
+pet of its slots is at its Door (Sprite_Case::SetSize 4e2b90, states 13 to 16):
+the pets are taken out until both are in the room, and each fold waits until no
+slot pet is at the Door. An arrow moves the photo 4
+pixels only as far as the postcard keeps the photo inside it (417010).
 The page runs in its default worker runtime; --runtime main pins the main thread."""
 import argparse
 import hashlib
 import os
 import json
 import threading
+import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.check_browser_native_options import start, open_general, checked
-from tests.check_browser_native_goto import AREA, travel, press
+from tests.check_browser_native_goto import AREA, travel, press_until
 from tests.native_application_context import native, application_worker, wait_native
+from tests.native_case_admission_browser import WAITING
 from tests.fixture_pets import fixture_pet_path
 
 ROOT = Path(__file__).parents[1]
@@ -47,7 +59,10 @@ DIALOG = '[data-native-dialog-id="135"]'
 STORED_NAMES = r"""async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return (await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}"""
 IDS = r"""R=>{const {world,heap}=R.owners,rows=[];for(let i=0;i<world.global66aa04;i++){const b=heap.bytes(world.global66aa00,i*0x430,0x102),d=new DataView(b.buffer,b.byteOffset,2);rows.push({name:String.fromCharCode(...b.subarray(2,b.indexOf(0,2))),id:d.getUint16(0,true)});}return rows;}"""
 EMPTY_SLOT = """R=>{const {world,heap,windows}=R.owners,actor=world.global66ab54,s=actor.execution,shell=world.getShlGlobals(),index=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(index===undefined)throw Error('No empty native Case slot');const b=heap.bytes(actor,0x3c74+index*16,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();return{index,x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight};}"""
-OUT_OF_CASE = "(R,C,G,id)=>R.owners.manager.actors.slice(0,R.owners.manager.actorCount).some(a=>a&&(a.execution.field3694&65535)===id&&!(a.execution.field39a8&0x200))"
+# The states (+3d04) of the Case's slot pets, extra slots included: Sprite_Case::SetSize (4e2b90) does not fold the Case
+# while one of them is at its Door, in states 13 to 16 (going out, brought there, coming out).
+SLOT_STATES = "R=>{const {world}=R.owners,s=world.global66ab54.execution,slots=world.nativeCaseSlots,pets=[s.field3d98.fieldc,s.field3da8.fieldc];if(slots)for(let k=2;k<slots.max;k++)pets.push(slots.target(s,k));return pets.filter(p=>p!==null&&p!==0&&p!==undefined).map(p=>(p.execution??p).field3d04);}"
+POPUP = "()=>document.querySelector('[data-native-popup=true]')!==null"
 # The photo handle 65975c as a BMP file would hold it, the DlgGlobals photo state and the two Shell options.
 PHOTO = r"""R=>{const {world,heap}=R.owners,d=world.getNativeApplicationGlobals(),s=world.getShlGlobals(),h=world.global65975c;let dib=null;
  if(h!==null&&h!==0){const size=world.globalSize(h),p=world.globalLock(h),b=heap.bytes(p,0,40),v=new DataView(b.buffer,b.byteOffset,40);dib={size,width:v.getInt32(4,true),height:v.getInt32(8,true),bits:v.getUint16(14,true),image:v.getUint32(20,true)};world.globalUnlock(h);}
@@ -72,6 +87,12 @@ def picture_bytes(width, height, bgr):
     return b'BM' + (54 + len(image)).to_bytes(4, 'little') + bytes(4) + (54).to_bytes(4, 'little') + (40).to_bytes(4, 'little') + width.to_bytes(4, 'little') + height.to_bytes(4, 'little') + (1).to_bytes(2, 'little') + (24).to_bytes(2, 'little') + bytes(24) + image
 
 
+def kept(offset, half, limit):
+    """An arrow's move as 417010 keeps the photo inside the postcard (native-postcard-dialog.js move): the offset is
+    raised to half - limit, then lowered to limit - half (limit 212 across, 149 down)."""
+    return min(max(offset, half - limit), limit - half)
+
+
 def postcards(page, poll, out, runtime):
     """Dialog 225 from the open photo dialog, then Save: returns the downloaded postcard."""
     run = native
@@ -91,9 +112,10 @@ def postcards(page, poll, out, runtime):
     wait_native(page, "R=>R.owners.world.global63b474===0&&(R.owners.world.global658acc??[]).indexOf(R.owners.world.global659764)===1")
     chosen = run(page, CARD); out['postcardChosen'] = chosen
     assert chosen['card']['first'] == list(FRAME_229[40:46]) and chosen['file'] == 0, out
-    # > scrolls the strip (index 2); Right moves the photo 4 pixels.
+    # > scrolls the strip (index 2); Right moves the photo 4 pixels, less when the photo nearly fills the postcard.
+    right, down = kept(4, int(photo['width'] / 2), 0xd4), kept(4, int(photo['height'] / 2), 0x95)
     page.locator(f'{POSTCARD} [data-native-control-id="1268"]').click(); wait_native(page, "R=>R.owners.world.global6590c0===2")
-    page.locator(f'{POSTCARD} [data-native-control-id="1315"]').click(); wait_native(page, "R=>R.owners.world.global659770===4")
+    page.locator(f'{POSTCARD} [data-native-control-id="1315"]').click(); wait_native(page, f"R=>R.owners.world.global659770==={right}")
     # Browse For Picture: the page's file picker; a 432 by 306 picture becomes the background (65976c).
     before_browse = run(page, CWD); page.locator(f'{POSTCARD} [data-native-control-id="1304"]').click()
     picker = page.locator('[data-native-open-file="true"]'); picker.wait_for(state='visible', timeout=60000)
@@ -101,7 +123,7 @@ def postcards(page, poll, out, runtime):
     picker.locator('input[type=file]').set_input_files({'name': 'card.bmp', 'mimeType': 'image/bmp', 'buffer': picture_bytes(432, 306, (30, 200, 10))})
     picker.get_by_role('button', name='Open').click(); picker.wait_for(state='detached', timeout=60000)
     wait_native(page, "R=>R.owners.world.global65976c===1")
-    page.locator(f'{POSTCARD} [data-native-control-id="1314"]').click(); wait_native(page, "R=>R.owners.world.global63b474===0&&R.owners.world.global659774===4")
+    page.locator(f'{POSTCARD} [data-native-control-id="1314"]').click(); wait_native(page, f"R=>R.owners.world.global63b474===0&&R.owners.world.global659774==={down}")
     browsed = run(page, CARD); out['postcardBrowsed'] = browsed
     assert browsed['card']['first'] == [30, 200, 10, 30, 200, 10], out
     out['currentDirectory'] = [before_browse, run(page, CWD)]
@@ -117,18 +139,28 @@ def postcards(page, poll, out, runtime):
     return card
 
 
-def admit(page, poll, pet_id):
-    if native(page, OUT_OF_CASE, pet_id): return 'already out'
-    slot = native(page, EMPTY_SLOT)
-    page.mouse.move(slot['x'], slot['y']); page.mouse.down()
-    pressed = page.evaluate(TICK)
-    poll("tick=>entryModule.applicationSession.snapshot().application.tick>=tick+2", pressed)
-    page.mouse.up(); poll("()=>document.querySelector('[data-native-popup=true]')!==null")
-    row = page.locator(f'[data-native-popup="true"] [data-command-id="{pet_id}"]')
-    if not row.is_enabled():
-        page.keyboard.press('Escape'); wait_native(page, OUT_OF_CASE, pet_id); return 'door timer'
-    row.click(); wait_native(page, OUT_OF_CASE, pet_id)
-    return 'Case slot %d' % slot['index']
+def admit(page, poll, tick, ids, done=lambda: False):
+    """Brings the pets out into the room through the Case's Pick A Pet, with the pointer. A pet the game brought to the
+    Case's Door by itself holds a Case slot and is disabled in Pick A Pet while it waits behind the closed Door (states 14
+    and 15), then comes out or goes back into the Case: it is waited for (four minutes at most for all) and taken out
+    through Pick A Pet if it went back, as admit_native_case_pet does. done() ends the wait early (the certificate check's
+    dialog). Answers how each pet came out."""
+    paths, until = {pet_id: [] for pet_id in ids}, time.monotonic() + 240
+    while True:
+        states = {pet_id: native(page, WAITING, pet_id) for pet_id in ids}
+        for pet_id, state in states.items():
+            if state['present'] and not state['out'] and not paths[pet_id]: paths[pet_id].append('at the Door')  # or coming out of it
+        if all(state['out'] for state in states.values()) or done(): return [', '.join(paths[pet_id]) or 'already out' for pet_id in ids]
+        assert time.monotonic() < until, {'notOut': states, 'paths': paths}
+        for pet_id, state in states.items():
+            if state['present']: continue
+            slot = native(page, EMPTY_SLOT)  # Case button 0 or 1
+            press_until(page, poll, tick, 'global66ab54', 0x3c74 + slot['index'] * 16, lambda: page.evaluate(POPUP))
+            row = page.locator(f'[data-native-popup="true"] [data-command-id="{pet_id}"]')
+            if row.is_enabled(): row.click(); paths[pet_id].append('Case slot %d' % slot['index'])
+            else: page.keyboard.press('Escape')  # brought to the Door meanwhile
+            poll("()=>document.querySelector('[data-native-popup=true]')===null")
+        page.wait_for_timeout(200)
 
 
 def control(page, id):
@@ -151,19 +183,34 @@ ENABLED = "R=>{const {world,heap}=R.owners;return [...heap.bytes(world.global66a
 
 FLAGS = "R=>{const {world,heap}=R.owners,d=world.getNativeApplicationGlobals(),s=world.global66ab54.execution;return{tick:R.owners.world.global6587c0?null:null,f28:d.flag28,f29:d.flag29,f30:d.flag30,f34:d.field34,f38:d.field38,dialog:d.field24,photo:world.global65975c!==0&&world.global65975c!==null&&world.global65975c!==undefined,states:[0,1,2,3].map(i=>s['field'+(0x3d14+i*4).toString(16)]),pressCount:s.field3d3c};}"
 SIZE = "R=>R.owners.world.global66ab54.execution.field3c60"
+FOLDED = "R=>R.owners.world.global66ab54.execution.field3c60===2"
+UNFOLDED = "R=>R.owners.world.global66ab54.execution.field3c60!==2"
+# The camera press took: Shell request 5 set DlgGlobals +29, or 418900 has already opened the dialog (+28).
+CAMERA_TAKEN = "R=>{const d=R.owners.world.getNativeApplicationGlobals();return d.flag28!==0||d.flag29!==0;}"
+
+
+def at_door(page):
+    return [state for state in native(page, SLOT_STATES) if 13 <= state <= 16]
 
 
 def camera(page, poll, tick, name):
     """Intentionally tests the folded Case camera (button 2, +3c94).
-    Size 2 retains buttons 2, 4 and 6; the separate camera-bar check covers sizes 0/1."""
-    if native(page, SIZE) != 2:
-        press(page, poll, tick, 'global66ab54', 0x3cd4)
-        wait_native(page, "R=>R.owners.world.global66ab54.execution.field3c60===2")
+    Size 2 retains buttons 2, 4 and 6; the separate camera-bar check covers sizes 0/1. The Case does not fold while a
+    pet of its slots is at its Door: a fold press waits until none is (four minutes at most), and one the Case refused
+    because a pet came to the Door meanwhile is repeated (eight presses at most)."""
+    door = set()
+    for _ in range(8):
+        if native(page, SIZE) == 2: break
+        until = time.monotonic() + 240
+        while waiting := at_door(page):
+            assert time.monotonic() < until, {'petsAtTheCaseDoor': waiting}
+            door.update(waiting); page.wait_for_timeout(200)
+        press_until(page, poll, tick, 'global66ab54', 0x3cd4, lambda: native(page, FOLDED) or bool(at_door(page)))
     rects = native(page, RECTS); enabled = native(page, ENABLED)
-    print(json.dumps({'stage': 'case-buttons', 'rects': rects, 'enabled': enabled}), flush=True)
-    assert enabled[2] == 1 and enabled[3] == 0, enabled
+    print(json.dumps({'stage': 'case-buttons', 'rects': rects, 'enabled': enabled, 'doorStates': sorted(door)}), flush=True)
+    assert native(page, SIZE) == 2 and enabled[2] == 1 and enabled[3] == 0, {'enabled': enabled, 'doorStates': sorted(door)}
     page.screenshot(path=str(OUT / f'case-{name}.png'))
-    press(page, poll, tick, 'global66ab54', 0x3c94)
+    press_until(page, poll, tick, 'global66ab54', 0x3c94, lambda: native(page, CAMERA_TAKEN))
     for _ in range(20):
         state = native(page, FLAGS); print(json.dumps({'stage': 'camera-pressed', **state}), flush=True)
         if state['dialog'] or state['photo']: break
@@ -190,7 +237,7 @@ def run(browser, origin, runtime):
         page.close(); page, errors, poll, tick = start(context, origin, runtime)
         ids = {row['name']: row['id'] for row in native(page, IDS)}; out['ids'] = ids
         if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
-        out['admitted'] = [admit(page, poll, ids[name]) for name in PETS]
+        out['admitted'] = admit(page, poll, tick, [ids[name] for name in PETS])
         wait_ticks(page, poll, 40)
 
         # The Case camera: request 5 -> DlgGlobals +29 -> 418900(0) on the next WM_TIMER -> dialog 135.
@@ -251,8 +298,7 @@ def run(browser, origin, runtime):
         page.locator('[data-native-dialog-id="128"]').wait_for(state='detached', timeout=60000)
 
         # The Circus: the same camera press with Auto Save off opens the dialog again; Cancel closes it.
-        press(page, poll, tick, 'global66ab54', 0x3cd4)  # the open Case again: Go To (button 3) is enabled there
-        wait_native(page, "R=>R.owners.world.global66ab54.execution.field3c60!==2")
+        press_until(page, poll, tick, 'global66ab54', 0x3cd4, lambda: native(page, UNFOLDED))  # the open Case again: Go To (button 3) is enabled there
         travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Circus')
         wait_ticks(page, poll, 60)
         camera(page, poll, tick, 'circus-' + runtime)

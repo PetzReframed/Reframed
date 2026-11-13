@@ -6,6 +6,7 @@ import struct
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 
 ROOT = "http://127.0.0.1:8000"
 SAMPLES = Path(__file__).resolve().parents[1] / "local" / "pet-samples"

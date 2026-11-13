@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Golf Pants.clo",
+  "origin": "installation",
+  "size": 120657,
+  "sha256": "a034491dbbca7bed44e0b5555a38958a568f543ffe09e3639affe65d2ab8058a",
+  "manifest": {
+    "source": "Resource/Clothes/Golf Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 58544
+    },
+    "sha256": {
+      "pe/headers.bin": "f168c1b80759e353c7adeb084742b2f54d5b4d7383dec3b44fe49c13bf6a7c89",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "b1d9b2c4ea6966e68b9069a0b44b5ef3dad8d250d607ad62b47da1f205a007dd",
+      "pe/.data.bin": "71af65af49623aae2e27883d2dab6862564c7acac4cae512a40de6c763c677a9",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "dd53a9d5953ac2b05318b38b5ceda7b1cf23cadf6ca547e28b12997140c09fbb"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "GOLF", "language": 1033, "codepage": 0, "rva": 72568, "size": 2100, "sha256": "4137e85d610fa2705522dd1f26081940497233cd53e534d55f2f8a8b33e07594", "kind": "bitmaps", "file": "bitmaps/GOLF.bmp"},
+    {"type": "CLZ", "name": "CLOT_PANTSGOLF", "language": 1033, "codepage": 0, "rva": 17312, "size": 1455, "sha256": "2cfbbef54a6d8b437ee2ab33e2b8e76bfa8153357285d69a5ef98b6651c81d34", "kind": "lnz", "file": "lnz/CLOT_PANTSGOLF.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSGOLF", "language": 1033, "codepage": 0, "rva": 18768, "size": 48108, "sha256": "038b2b709e9fadcee817ba4dc1a6337bb2fe716e5823b9e95701176806ceac06", "kind": "sprites", "file": "sprites/CLOT_PANTSGOLF.spr", "note": {"label": "Golf Pants", "preview": "sprites/CLOT_PANTSGOLF.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSGOLF_AWAY", "language": 1033, "codepage": 0, "rva": 66880, "size": 5682, "sha256": "038062fc5c60c6eff330c1c0ad13214b51ecf10d16a050ed0da89598d0f16edb", "kind": "sprites", "file": "sprites/CLOT_PANTSGOLF_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSGOLF_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSGOLF", "language": 1033, "codepage": 0, "rva": 17264, "size": 42, "sha256": "e704f05a56885e12e69519b7080845170716782af0955d4965f9486c46297c44", "kind": "text", "file": "text/BEVENT_CLOT_PANTSGOLF.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSGOLF", "language": 1033, "codepage": 0, "rva": 74672, "size": 68, "sha256": "e2bdb7a1449d662579fc4b4cf3decf25a002e68c3f3415dcc7f6c53c271c91ae", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSGOLF.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 74744, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 74824, "size": 100, "sha256": "fe7422ce5ce64d372843620d2573d4402e16aae7e8b833df29bca68f2050199a", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17184, "size": 76, "sha256": "55fed5ab81201d81901eeb3659fcf2891afbd2974a7af475106e34afaf6a574d", "kind": "load info", "file": "load info.json"}
+  ]
+}

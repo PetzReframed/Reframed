@@ -1,0 +1,4 @@
+Sounds root path=Art\Sprites\Toyz\Flea_X1\sounds
+fleac1.wav
+fleac2.wav
+fleac3.wav

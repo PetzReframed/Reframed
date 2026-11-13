@@ -1,0 +1,8 @@
+Sounds root path=Art\Sprites\Toyz\Milk_X1\Sounds
+ty_milkbottle02.wav
+ty_milkbottle03.wav
+ty_milkbottle04.wav
+ty_milkbottle01.wav
+ty_milkbottle05.wav
+ty_milkbottle06.wav
+popout.wav

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Coyboy Hat.clo",
+  "origin": "installation",
+  "size": 77937,
+  "sha256": "11f554dcc4443579966e670c1b306c0dfa38bcd764d730225fb06e0ad4a45d4c",
+  "manifest": {
+    "source": "Resource/Clothes/Coyboy Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 11792
+    },
+    "sha256": {
+      "pe/headers.bin": "3071d92a960fa5e400b60f50bcd3e762646635c51a45a588e8253588b2eeb67e",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "2690b2fc662c250a3d0d706c73add87bc8a383aeabb27b302510d7f30f60097b",
+      "pe/.data.bin": "601fbcc87d1c8ed0552e53e8025975ec69e4089a9f4166e768c36d8364d305c6",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "8dfded4d04cbc27d3380a3c569234228b8265eccf895f61be9e4dc922ff252fc"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATCOWBOY", "language": 1033, "codepage": 0, "rva": 21264, "size": 5545, "sha256": "466e7e2a2f05a8728f4bd0fa2e7ed5e30ff1e0e47009b34a499e2cf168d46dbd", "kind": "lnz", "file": "lnz/CLOT_HATCOWBOY.clz"},
+    {"type": "SPR", "name": "CLOT_HATCOWBOY_AWAY", "language": 1033, "codepage": 0, "rva": 26816, "size": 5195, "sha256": "d5f63e0000913bd74d67840625b007e3adbfe123fd8cfd80955fa69024af0f8e", "kind": "sprites", "file": "sprites/CLOT_HATCOWBOY_AWAY.spr", "note": {"preview": "sprites/CLOT_HATCOWBOY_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATCOWBOY", "language": 1033, "codepage": 0, "rva": 21216, "size": 42, "sha256": "3f12f364161296c66220ee41e55a068d8617ceab8d320dfee6a5d8dc8e79a363", "kind": "text", "file": "text/BEVENT_CLOT_HATCOWBOY.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATCOWBOY", "language": 1033, "codepage": 0, "rva": 32016, "size": 68, "sha256": "1f2631ae79be5d8080087bfcfe319bdd622714027ee07bac796e732865f1d6e8", "kind": "text", "file": "text/SOUNDS_CLOT_HATCOWBOY.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 32088, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 32168, "size": 100, "sha256": "17ae0ad4de66c2b2dd4dc8a19128e4b26486fd6bac32864534c88fc23a841f37", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "fff31880a3659f0acc2348678a1984a02caaa3e7ad13278bed637c78c409df5a", "kind": "load info", "file": "load info.json"}
+  ]
+}

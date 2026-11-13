@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Cotton Socks.clo",
+  "origin": "installation",
+  "size": 79699,
+  "sha256": "5656414d90c73a1d5e8f2895f95d4618e273a255fafd0faa5539fb331d6c1ff6",
+  "manifest": {
+    "source": "Resource/Clothes/Cotton Socks.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 19784
+    },
+    "sha256": {
+      "pe/headers.bin": "fc2e0d12f8fc3a3c5e655d987d6cc7cabd0a496f82dc3155d15803f09e40bbba",
+      "pe/.text.bin": "878f402a3d28f139d68f188b5e866a55632c1aa9afd6d4bb9d23d87c944af09a",
+      "pe/.rdata.bin": "3d68fa4aa4b079845c453e25ac524071bc5a69572712ac9ecd7c63174c4a5683",
+      "pe/.data.bin": "10be0e78a8841950dcd0685a6282392ce314fa8366dda8a4282b7b8dbcd8c053",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "a0efe6b2a7ed524a1d26c1ce685365554373d0233fd5975ae61ebfbfdf08bdb7"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Chaps/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "COTTON", "language": 1033, "codepage": 0, "rva": 17264, "size": 2100, "sha256": "2cc1ba8b4ecf85d0e6499d21038160bac49c10cd848d808fadc12df6eb5b8909", "kind": "bitmaps", "file": "bitmaps/COTTON.bmp"},
+    {"type": "CLZ", "name": "CLOT_SOXCOTTON", "language": 1033, "codepage": 0, "rva": 19368, "size": 5443, "sha256": "e24cffc28cd062ffd0ba51e2010a60ab7c2b67ec85f2cd11cea0befa280a2f71", "kind": "lnz", "file": "lnz/CLOT_SOXCOTTON.clz"},
+    {"type": "SPR", "name": "CLOT_SOXCOTTON", "language": 1033, "codepage": 0, "rva": 24816, "size": 9123, "sha256": "f3095905ae0891983731584a8987533d1c5d9609f6bb2cd27308cd57588aeafc", "kind": "sprites", "file": "sprites/CLOT_SOXCOTTON.spr", "note": {"label": "Cotton Socks", "preview": "sprites/CLOT_SOXCOTTON.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SOXCOTTON_AWAY", "language": 1033, "codepage": 0, "rva": 33944, "size": 1918, "sha256": "78a6c6fff01aa884bd3974e5ff2b7cec60ac51ca4ed843845c0c763f766c6ecd", "kind": "sprites", "file": "sprites/CLOT_SOXCOTTON_AWAY.spr", "note": {"preview": "sprites/CLOT_SOXCOTTON_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SOXCOTTON", "language": 1033, "codepage": 0, "rva": 35864, "size": 42, "sha256": "f1a077b6fa7a7e4c2bd94e6a6ec7ad920590c653c6e86bf2e698752b6eb8fa5b", "kind": "text", "file": "text/BEVENT_CLOT_SOXCOTTON.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SOXCOTTON", "language": 1033, "codepage": 0, "rva": 35912, "size": 63, "sha256": "850c0fe6a4d9b6f78bcf1c0f658804270c378473d06db3c61c983892e1c14c7c", "kind": "text", "file": "text/SOUNDS_CLOT_SOXCOTTON.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 35976, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 36056, "size": 108, "sha256": "091a519ab33c6eea5e75640acc18f1aec82b0ee63e6b7c24aa36ddb12cb532b6", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17184, "size": 76, "sha256": "e83abca30380da4ccd1efc71b36a79a90a2c2873f004f37524a12eacc0c06669", "kind": "load info", "file": "load info.json"}
+  ]
+}

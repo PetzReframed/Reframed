@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Brown Picture Frame.toy",
+  "origin": "installation",
+  "size": 185598,
+  "sha256": "99482c125565352773baaac56be288df8e45c2367865f7283fbf9fdff0dbc2a7",
+  "manifest": {
+    "source": "Resource/Toyz/Brown Picture Frame.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 126976,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 143360,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 147456,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 126376
+    },
+    "sha256": {
+      "pe/headers.bin": "36ce733012cece35d151c7ae1a1bfb116ce2dcd0e8de01a49e48e342fa1e4d04",
+      "pe/.text.bin": "f1df63f515d8ef2945b430ee575dd5dd72a7630f1c1475134e7ce1143af4356f",
+      "pe/.rdata.bin": "ac826279c9f88cc18da39f173327ba73f93c939ac51e1a1721ce457f3c06a804",
+      "pe/.data.bin": "2010a6d632f15d9377bc612e01b5bddd9dcaa33051362f6a446f09a5c93978f5",
+      "pe/.reloc.bin": "faf2ec5c7d0f00e774678000286ac3ed1ff31f73917279e0a1f8bf08a775194d",
+      "pe/debug.bin": "38a87a0df53ffd394d0c0d45ac853c1664bade1e0f68e0a12ae18d0b9badd0c6"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Blue Picture Frame/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "PICT_D1", "language": 1033, "codepage": 0, "rva": 17312, "size": 103935, "sha256": "4cebd99419bad056da033c728c0c76f6d16c0a69d056f971ad984b742c78365e", "kind": "sprites", "file": "sprites/PICT_D1.spr", "note": {"label": "Brown Picture Frame", "preview": "sprites/PICT_D1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "PICT_D1_AWAY", "language": 1033, "codepage": 0, "rva": 121248, "size": 3627, "sha256": "26380d23d4bf3a2e8f80fd4340deafb15ac80c360e2033f562febf1413920f4d", "kind": "sprites", "file": "sprites/PICT_D1_AWAY.spr", "note": {"preview": "sprites/PICT_D1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_PICT_D1", "language": 1033, "codepage": 0, "rva": 17264, "size": 42, "sha256": "9b0e9d379b78cc5586238b80f3d44394db87ace4d7ec7994dc1a8795b6ed6960", "kind": "text", "file": "text/BEVENT_PICT_D1.txt"},
+    {"type": "TXT", "name": "SOUNDS_PICT_D1", "language": 1033, "codepage": 0, "rva": 124880, "size": 94, "sha256": "0c1e6a07949a8ad0273e052e89ca6b0ddcf599100218ab8f215dc231a2d8f434", "kind": "text", "file": "text/SOUNDS_PICT_D1.txt"},
+    {"type": "WAV", "name": "B1HOOK1", "language": 1033, "codepage": 0, "rva": 124976, "size": 5688, "sha256": "38122db317fe361ca9e3ad6cea5cab285afd6482ed3785af532ff36d2abff721", "kind": "sounds", "file": "sounds/B1HOOK1.wav", "note": {"label": "b1hook1"}},
+    {"type": "WAV", "name": "B1HOOK2", "language": 1033, "codepage": 0, "rva": 130664, "size": 5932, "sha256": "4d6a62db108adb327e0414acbc9deea178769deca75602bc25915963f01a4df1", "kind": "sounds", "file": "sounds/B1HOOK2.wav", "note": {"label": "b1hook2"}},
+    {"type": "WAV", "name": "B1HOOK3", "language": 1033, "codepage": 0, "rva": 136600, "size": 5952, "sha256": "92d7f11ce52d261c20bd04febfcfae39fdf66557a776be3054adc027ab99b152", "kind": "sounds", "file": "sounds/B1HOOK3.wav", "note": {"label": "b1hook3"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 142552, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 142632, "size": 122, "sha256": "2fc7564aeebcb4c6633531f0aab10427119339fc5aa2363cff8b5fc066ee689d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17184, "size": 76, "sha256": "e4de923d67b6bf74c9cebccf7fd9cacd0e4dea18fdc60c4d9eb53efd2c531961", "kind": "load info", "file": "load info.json"}
+  ]
+}

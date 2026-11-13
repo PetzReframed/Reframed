@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Blue Butterfly.toy",
+  "origin": "installation",
+  "size": 295369,
+  "sha256": "945d1e12f2a637dda40a796264e0ecc4bd2d9c58d54ce81e5b0430e33a91dca5",
+  "manifest": {
+    "source": "Resource/Toyz/Blue Butterfly.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 237568,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 253952,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 258048,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 233800
+    },
+    "sha256": {
+      "pe/headers.bin": "5c162a0714ec11776b99e492ff4c1686826a817fe97326653c9598e2c56181d2",
+      "pe/.text.bin": "3f62d9ff176a5082e45506a7a2076f1e72af77bcf6aa82b2cee16e29e71ec3f4",
+      "pe/.rdata.bin": "e5b6356764e21a1602a4c75999b604c1ceb8e08e976dc2cc30c4efb948eec2dc",
+      "pe/.data.bin": "701837ec388f5ef3b0f2250d39dcab24308cfe50e0ae15e8b9930c37f32f29aa",
+      "pe/.reloc.bin": "b05227eb576f1a144696bdb6753f2159e7a27d9d0b171160352ee2e037a96f1c",
+      "pe/debug.bin": "bf5b3c98483de2e635f18e710b7f1e9256536d82562e8cd03d8de2e10cb698fb"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Beetle/pe/.reloc.bin",
+    "pe/.text.bin": "toys/Beetle/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "FBUG_B2", "language": 1033, "codepage": 0, "rva": 17008, "size": 232932, "sha256": "272a84ef8c538ca2f70fd9cf6db28415f0ee0313c0b8edfe9a9460a259c27cea", "kind": "sprites", "file": "sprites/FBUG_B2.spr", "note": {"label": "Blue Butterfly", "preview": "sprites/FBUG_B2.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_FBUG_B2", "language": 1033, "codepage": 0, "rva": 16960, "size": 42, "sha256": "84d19ed3fb0e49b9e9d0556394021ce2180debc0c20d826da47025b322cd3c4b", "kind": "text", "file": "text/BEVENT_FBUG_B2.txt"},
+    {"type": "TXT", "name": "SOUNDS_FBUG_B2", "language": 1033, "codepage": 0, "rva": 249944, "size": 50, "sha256": "d34944e1e7b634b769972e6992c74906c0d69fe2d8a3b42f7b0e8fe3e5f75649", "kind": "text", "file": "text/SOUNDS_FBUG_B2.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 250000, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 250080, "size": 102, "sha256": "167ac57fc044835b5303b16ba0ec5e2530365a2afdf6bcd77cc6ad754242c45c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 16880, "size": 76, "sha256": "83b45cb108a4f384cd3ed4c28646f2589318d157260bdbcea8cfe085dba37956", "kind": "load info", "file": "load info.json"}
+  ]
+}

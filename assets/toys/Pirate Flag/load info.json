@@ -1,0 +1,5 @@
+{
+  "items": [
+    {"sprite": "Sprite_Flag_P1", "name": "Pirate Flag", "id": 10164, "flags": "0x00000001"}
+  ]
+}

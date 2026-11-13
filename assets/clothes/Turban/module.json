@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Turban.clo",
+  "origin": "installation",
+  "size": 82045,
+  "sha256": "6602a0c78102b626b8015813cac36eb7826314a812e08475b43704ec6db49cdc",
+  "manifest": {
+    "source": "Resource/Clothes/Turban.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 14008
+    },
+    "sha256": {
+      "pe/headers.bin": "740f3c06f5f9126cde8ce8952d82a921b68e43947973f40d8b5f06c74e69c161",
+      "pe/.text.bin": "1f7b897d5c12a439590e8684227ee978a50e3260e35be81dd69806dfbab7ddcb",
+      "pe/.rdata.bin": "895c489e62f66badd12a696ea66730a41f26823f9c8c082ff8a81b6199a62e97",
+      "pe/.data.bin": "fbfc9a93cd76197ffaca862fb9901ba1f08470ffcc678e4a5a7d2708c28e1074",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "5dd715c786663b61a5dbf9240d920677c233c5c17d0b368adff4fdbd64fc011a"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Daredevil Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "TURB", "language": 1033, "codepage": 0, "rva": 32216, "size": 2100, "sha256": "3ec47b224b72df1c07be97a83994021a8e10a3521d3cdae667aa95595b61b7af", "kind": "bitmaps", "file": "bitmaps/TURB.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATTURBAN", "language": 1033, "codepage": 0, "rva": 21360, "size": 1911, "sha256": "0638c79030074367efdc1b65c3b6369b6ae074f7750248fe0c9faca8ead2a0f2", "kind": "lnz", "file": "lnz/CLOT_HATTURBAN.clz"},
+    {"type": "SPR", "name": "CLOT_HATTURBAN_AWAY", "language": 1033, "codepage": 0, "rva": 23272, "size": 8873, "sha256": "7320be12eb95c99f3d5681a0452dfbd681f684abee0da13bf91da077ce687091", "kind": "sprites", "file": "sprites/CLOT_HATTURBAN_AWAY.spr", "note": {"preview": "sprites/CLOT_HATTURBAN_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATTURBAN", "language": 1033, "codepage": 0, "rva": 21312, "size": 42, "sha256": "15d83ea4e780d37a580e7df5f8deec1be6ff503016b5cccc66dd05fb06be2324", "kind": "text", "file": "text/BEVENT_CLOT_HATTURBAN.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATTURBAN", "language": 1033, "codepage": 0, "rva": 32152, "size": 63, "sha256": "79db4b9d194b90c7f854a694af36b2a8d075798fee372fe9645dcdb32734cde5", "kind": "text", "file": "text/SOUNDS_CLOT_HATTURBAN.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 34320, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 34400, "size": 84, "sha256": "8311908dfe42f722e5059de31538dd547ac47c1a74dadcd3b5f2c6c172cf1f02", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21232, "size": 76, "sha256": "a98a720003cbf59c0006d156ca03cd7433533e0bcfb49237667675080f478137", "kind": "load info", "file": "load info.json"}
+  ]
+}

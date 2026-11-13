@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Purple Feather.toy",
+  "origin": "installation",
+  "size": 110949,
+  "sha256": "52c452faf34c36dd47d74678a7a8ee65650775a99580aa16885eb8c35f22e57f",
+  "manifest": {
+    "source": "Resource/Toyz/Purple Feather.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 53248,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 69632,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 73728,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 51224
+    },
+    "sha256": {
+      "pe/headers.bin": "afa32aa272fe1a3a182cf965ec5667e5138136e0e08314fd20be5b7057501329",
+      "pe/.text.bin": "e6c027d908018c12c2107edd46d82bb4d9f157de160265a966531005cb6472ba",
+      "pe/.rdata.bin": "2be7f1def057fe29237c75a3753c43ad2a714516e8562e07585574f258ef6b6f",
+      "pe/.data.bin": "2d39379a127cf934cf5f9656da5c79c818d7b8990800a044ebd60a8957ebf906",
+      "pe/.reloc.bin": "f801b75c87b1e97f514fec98f89b3db5ef7e2594660d8226f2368dd587979852",
+      "pe/debug.bin": "ee8b0ac058ffde67a874e7a7f70bd5cf4020b273b5338aa3904530093c04192e"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Blue Feather/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "FTHR_P1", "language": 1033, "codepage": 0, "rva": 17088, "size": 49013, "sha256": "20ceb173f6abaa61fe947e259d6058c2a6a39a3a53063774aae2155de128626e", "kind": "sprites", "file": "sprites/FTHR_P1.spr", "note": {"label": "Purple Feather", "preview": "sprites/FTHR_P1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "FTHR_P1_AWAY", "language": 1033, "codepage": 0, "rva": 66104, "size": 1264, "sha256": "b014a95e2c9451c0ebf3fc83b7a0de5ebab225852a90594f09ca83f605ca6200", "kind": "sprites", "file": "sprites/FTHR_P1_AWAY.spr", "note": {"preview": "sprites/FTHR_P1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_FTHR_P1", "language": 1033, "codepage": 0, "rva": 17040, "size": 42, "sha256": "0ba5dc909c9eedfadd25d522ac9dd3b6fe5957f732091583bb3c85afdcd6bed7", "kind": "text", "file": "text/BEVENT_FTHR_P1.txt"},
+    {"type": "TXT", "name": "SOUNDS_FTHR_P1", "language": 1033, "codepage": 0, "rva": 67368, "size": 54, "sha256": "13d7edd01cf955dda869a71eed6b7ddafd220a9dd98c4e9ad3cd130d08b450cb", "kind": "text", "file": "text/SOUNDS_FTHR_P1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 67424, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 67504, "size": 102, "sha256": "a8971e9ddfcb08da5691721460b18b72b62e2a6975fddf78715c418691b31f02", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 16960, "size": 76, "sha256": "b6cd4951361f686f3958baaf5bc63cd01f5766022333afadc9e42e0258143212", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -123,7 +123,7 @@ export function createNativeSpriteSeed(world,invokeVirtual){
  // Playscene Editor's tiles) or a point inside the bounds and one of its rectangles (4a2c70).
  function plantable(area,point,custom=true){
   const region=createNativeAreaPermissions(world).invoke(area,area.field0,0xb0,2);
-  if(custom&&!nil(region.field2c))return Number(call('invokeNativeSeedRegionTest',region.field2c,region.field30,point))&255;
+  if(custom&&!nil(region.field2c))return Number(world.invokeNativeSeedRegionTest===undefined?createNativeAreaPermissions(world).modifier(region.field2c,region.field2c.field0,4,region.field30,point):call('invokeNativeSeedRegionTest',region.field2c,region.field30,point))&255; // +4: the Editor's 1000e4e0
   if(point.field0<region.field1c||point.field0>=region.field24||point.field4<region.field20||point.field4>=region.field28)return 0;
   const heap=nativeRuntimeMemoryFor(area);
   for(let i=0;i<(region.field4|0);i++){const b=heap.bytes(region.field0,i*16,16),d=new DataView(b.buffer,b.byteOffset,16);if(point.field0>=d.getInt32(0,true)&&point.field0<d.getInt32(8,true)&&point.field4>=d.getInt32(4,true)&&point.field4<d.getInt32(12,true))return 1;}

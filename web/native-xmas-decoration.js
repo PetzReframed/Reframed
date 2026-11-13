@@ -141,7 +141,7 @@ export function createNativeXmasDecoration(world,dispatch){
    cleanup.pop()();
   }
   function covers(region,rect){
-   const manager=region.field2c;if(!nil(manager))return (Number(call('invokeNativeXmasDecorationRegionVirtual',manager,manager.field0,0,region.field30,rect))&255)!==0;
+   const manager=region.field2c;if(!nil(manager))return (Number(world.invokeNativeXmasDecorationRegionVirtual===undefined?createNativeAreaPermissions(world).modifier(manager,manager.field0,0,region.field30,rect):call('invokeNativeXmasDecorationRegionVirtual',manager,manager.field0,0,region.field30,rect))&255)!==0;
    if(rect.field0<region.field1c||rect.field0>region.field24||rect.field4<region.field20||rect.field4>region.field28||rect.field8<region.field1c||rect.field8>region.field24||rect.fieldc<region.field20||rect.fieldc>region.field28)return false;
    const needed=Math.imul((rect.fieldc-rect.field4)|0,(rect.field8-rect.field0)|0);word(12,0);word(8,0);if((region.field4|0)<=0)return false;word(4,0);for(const o of[0xc0,0xc4,0xc8])views.pointers.delete(o);const out=views.record(0xc0,16);
    while(word(8)<(region.field4|0)){const cells=region.field0,cell=createNativeHeapRecordViews(heap,cells).record(word(4),16);

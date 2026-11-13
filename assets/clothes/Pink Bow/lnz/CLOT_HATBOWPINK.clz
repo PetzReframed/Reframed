@@ -1,0 +1,38 @@
+[Add Clothing] ; Pink Bow
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+Hat
+; textures                           isremapable    width height (optional)
+\art\textures\hair10.bmp             1
+end ; textures
+; petscale  ballscale  baseBallSize  numPetBalls numPetLines
+  90        103        60            -1          -1
+;bBall offset       color  outCol  fuzz  colGroup  outType  size  texture
+#2.A ; Dog
+-52    0,-66,-36    71     35      1     0         1        42    0
+#1 ; Cat
+-24    0,-74,-23    71     35      1     0         1        42    0
+##
+0      50,20,3      75     25      0     0         -2       19    0
+0      -50,20,3     75     25      0     0         0        19    0
+0      53,-30,13    75     25      0     0         -2       19    0
+0      -53,-30,13   75     25      0     0         0        19    0
+0      31,-5,13     79     25      0     0         -1       38    0
+0      -31,-5,13    79     25      0     0         -1       38    0
+end ; add balls
+;start end  fuzz  col  lfCol  rtCol sThck eThick fulloutline
+0      1    0     -1   25     19    40    100    0
+0      2    0     -1   19     25    40    100    0
+0      3    0     -1   25     19    40    100    0
+0      4    0     -1   19     25    40    100    0
+5      1    0     -1   244    24    100   100    0
+6      2    0     -1   244    244   100   100    0
+5      3    0     -1   244    244   100   100    0
+6      4    0     -1   244    244   100   100    0
+end ; linez
+; our_ballindex  ballindex_to_use_color_of
+;#2.A ; Dog
+;3               48
+;#1 ; Cat
+;3               2
+;##
+;end ; color override

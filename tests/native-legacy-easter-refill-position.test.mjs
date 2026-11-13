@@ -19,7 +19,7 @@ from pathlib import Path
 import base64, hashlib
 from petz.assets import PeFile
 from petz.legacy_filmstrip import legacy_filmstrip_sprite
-path=Path('assets/source/Resource/Toyz/Easter Basket.toy')
+path=Path('build/assets/source/Resource/Toyz/Easter Basket.toy')
 assert hashlib.sha256(path.read_bytes()).hexdigest()=='00d9a19cbb441e49e642c6868f09e58de2c9b3f47866eeafb3d83509ac92f639'
 pe=PeFile(path)
 print(base64.b64encode(legacy_filmstrip_sprite(pe.get('FLH','EBASKET_X1'),pe.get('FLM','EBASKET_X1'))).decode())

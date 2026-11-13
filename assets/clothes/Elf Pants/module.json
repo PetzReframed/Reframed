@@ -1,0 +1,89 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Elf Pants.clo",
+  "origin": "legacy download",
+  "size": 94208,
+  "sha256": "ec18983dadc88e001b2cfc4f956e7372925bbda8f80837fb2081008f0580915f",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:elf-pants",
+      "numericConflicts": [],
+      "originalNumericId": 15196,
+      "runtimeSupported": true
+    },
+    "loadIdentity": {
+      "category": 3,
+      "displayName": "Elf Pants",
+      "internalName": "Sprite_Clot_Pants_Elf",
+      "numericId": 15196,
+      "records": [
+        {
+          "category": 3,
+          "displayName": "Elf Pants",
+          "internalName": "Sprite_Clot_Pants_Elf",
+          "numericId": 15196
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Clothes\\Elf Costume\\Elf Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 73728,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 90112,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 16384,
+      "size": 72256
+    },
+    "sha256": {
+      "pe/headers.bin": "59c509efb56f0d21a2cb6af24045bf7e850e6e2dbce60f8a6f2f95e9a4880d41",
+      "pe/.text.bin": "d787517055d11d290f7095138c26babad1cbd2bf62f8d35b42222ec11cf2c4ad",
+      "pe/.rdata.bin": "75a7f8548927f96c8faf9c678f863963d8ca735082b56859ba903f9bdb479952",
+      "pe/.data.bin": "5a699a4cbc413d3f6e3650fa11143f036747bfef36e261ff4f5f5942c53326f9",
+      "pe/.reloc.bin": "0d291153f9fc6aef4d40eb8668e771d73876cf8ed2e37fc15071514fea6d7ca7"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTS_ELF", "language": 1033, "codepage": 0, "rva": 17296, "size": 2052, "sha256": "557279e7680ed8e1e2263d2688d7f44cf7c9dbb311cc03f7541f2ced10bb6eef", "kind": "lnz", "file": "lnz/CLOT_PANTS_ELF.clz"},
+    {"type": "FLH", "name": "CLOT_PANTS_ELF", "language": 1033, "codepage": 0, "rva": 19352, "size": 732, "sha256": "7852b6a6630110d6d09691383038f8f98057732947e95cc59835aa04ebfe3291", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTS_ELF.flh", "note": {"label": "Elf Pants"}},
+    {"type": "FLH", "name": "CLOT_PANTS_ELF_AWAY", "language": 1033, "codepage": 0, "rva": 20088, "size": 212, "sha256": "16b91049cd8071504d4963ccdda56bf83aba1bca6730870a3627a6f9cd85072d", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTS_ELF_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_PANTS_ELF", "language": 1033, "codepage": 0, "rva": 20304, "size": 60632, "sha256": "7d790957d3f0533c7c9a5a7912e324849d7542c500ca130ea8c0a7b324a7279e", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTS_ELF.bmp", "note": {"frames": "filmstrips/CLOT_PANTS_ELF.flh", "palette": "game", "label": "Elf Pants"}},
+    {"type": "FLM", "name": "CLOT_PANTS_ELF_AWAY", "language": 1033, "codepage": 0, "rva": 80936, "size": 7348, "sha256": "67ef70ee4b0ad91cae0056e8b007b31bedad865b7264cae7f0ca53b0ea83b419", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTS_ELF_AWAY.bmp", "note": {"frames": "filmstrips/CLOT_PANTS_ELF_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTS_ELF", "language": 1033, "codepage": 0, "rva": 88288, "size": 105, "sha256": "822fcc76144ae1e9dee8de7ab91bfa86b2846053d9656290b6c7507463abdf68", "kind": "text", "file": "text/BEVENT_CLOT_PANTS_ELF.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTS_ELF", "language": 1033, "codepage": 0, "rva": 88400, "size": 63, "sha256": "d46f6c36f34efbc5f436bdbd0e30a2edfe8d92cc0ae76139ff233cc44436dc2f", "kind": "text", "file": "text/SOUNDS_CLOT_PANTS_ELF.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 88464, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 88544, "size": 96, "sha256": "d372f82b649d8dc9f7676029df2c2ba985826874d30699a28b2cf8f001db5846", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17216, "size": 76, "sha256": "88c18f27a318adfcdaa6c46d01a6a113492f4e95190c4c15c76d37d9b6e6e5a5", "kind": "load info", "file": "load info.json"}
+  ]
+}

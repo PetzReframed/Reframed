@@ -1,0 +1,5 @@
+Sounds root path=Art\Sprites\Toyz\Brus_C1\Sounds
+TBrush1.wav
+TBrush2.wav
+TBrush3.wav
+TBrush4.wav

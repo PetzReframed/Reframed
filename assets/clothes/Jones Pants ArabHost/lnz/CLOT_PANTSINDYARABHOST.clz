@@ -1,0 +1,33 @@
+[Flat Clothing] ; Desert Camo Pants
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,EarringL,EarringR,NoseThing,Glasses
+Pant
+; textures                           isremapable    width height (optional)
+\art\textures\Hair10.bmp	1
+\art\textures\Hair10.bmp	1
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+49      125     -1      0     -1       1         0       1
+19      125     -1      0     -1       1         0       1
+16      125     -1      0     -1       1         0       1
+43      125     -1      0     -1       1         0       1
+40      125     -1      0     -1       1         0       1
+0      125     -1      0     -1       1         0       0
+24      125     -1      0     -1       1         0       0
+#1 ; Cat
+3       125     -1      0     -1       1         0       1
+25      125     -1      0     -1       1         0       1
+32      125     -1      0     -1       1         0       1
+26      125     -1      0     -1       1         0       1
+33      125     -1      0     -1       1         0       1
+0      125     -1      0     -1       1         0       0
+1      125     -1      0     -1       1         0       0
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+;50     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+#1 ; Cat
+; 6     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+##
+end ; paintballs

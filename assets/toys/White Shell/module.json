@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/White Shell.toy",
+  "origin": "installation",
+  "size": 181450,
+  "sha256": "f6b4e131cbd17d6f55491918df6ebdd3b1912000c7c7c4cc58214796e9e609cf",
+  "manifest": {
+    "source": "Resource/Toyz/White Shell.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 122880,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 139264,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 143360,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 119416
+    },
+    "sha256": {
+      "pe/headers.bin": "df774bb150a8591c3fc68d93aaa73c45fe93515b08a4aac5128821a9704265df",
+      "pe/.text.bin": "ddb9a25e31088c4a17acc2786f7813fceacb7606f35e3efd71533bd2a1a0252d",
+      "pe/.rdata.bin": "647988f846bd3d52d22b4c1a13a1033dc7732372ab3c7b356e5f791848a51079",
+      "pe/.data.bin": "3368e90af7aac024f821ba94ee7a4f6986b8f1333f5c41a1034a48bff8cbe67e",
+      "pe/.reloc.bin": "d3d32c30c3572d314ccd61c9782a381af48088587a015131f4688130c4b5d97d",
+      "pe/debug.bin": "1a9712da0f19dd3ebc1ca1befe9d3536c924e719ec3729498ae08bc72cfe7e9e"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "SHEL_W1", "language": 1033, "codepage": 0, "rva": 17280, "size": 21597, "sha256": "e09fa37b25bcb00e1a6c1030ff7c3c1f6b7ab7a1da012350e5d6551f84bb0485", "kind": "sprites", "file": "sprites/SHEL_W1.spr", "note": {"label": "White Shell", "preview": "sprites/SHEL_W1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SHEL_W1_AWAY", "language": 1033, "codepage": 0, "rva": 38880, "size": 6497, "sha256": "0c4c1d14ecd6452777f6f882f5401f1949b171a3cbb2c4eec9dcc10e2229d646", "kind": "sprites", "file": "sprites/SHEL_W1_AWAY.spr", "note": {"preview": "sprites/SHEL_W1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_SHEL_W1", "language": 1033, "codepage": 0, "rva": 45384, "size": 42, "sha256": "cc94a48c08d14cc68f55507fc9214ef78d111d16ed13950b50f42c045eb8ae68", "kind": "text", "file": "text/BEVENT_SHEL_W1.txt"},
+    {"type": "TXT", "name": "SOUNDS_SHEL_W1", "language": 1033, "codepage": 0, "rva": 45432, "size": 101, "sha256": "ba8e6accbbe57f7450b2f475f364e69b5571c4782e26e9bd4d7cd4f397171bb3", "kind": "text", "file": "text/SOUNDS_SHEL_W1.txt"},
+    {"type": "WAV", "name": "CONCHSHELL1", "language": 1033, "codepage": 0, "rva": 45536, "size": 27036, "sha256": "69bfaa6bae4c1174caf2e284b475882ec5e98f7bac43c9c8e808ccec0da87cd1", "kind": "sounds", "file": "sounds/CONCHSHELL1.wav", "note": {"label": "conchshell1"}},
+    {"type": "WAV", "name": "CONCHSHELL2", "language": 1033, "codepage": 0, "rva": 72576, "size": 29304, "sha256": "7bb1356d06f2a3bd80e2839d355df4c29c6dee6b2ec753033ba72834c00046fa", "kind": "sounds", "file": "sounds/CONCHSHELL2.wav", "note": {"label": "conchshell2"}},
+    {"type": "WAV", "name": "CONCHSHELL3", "language": 1033, "codepage": 0, "rva": 101880, "size": 33744, "sha256": "266a0986ec5fe7c6d7b4b492410ef06bcf79e511d280212dbceaafd0a1f331f5", "kind": "sounds", "file": "sounds/CONCHSHELL3.wav", "note": {"label": "conchshell3"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 135624, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 135704, "size": 90, "sha256": "c3fcb85b967e79aa853db5fc9a708c760ecc67d9917c4d3a7d27c2e0bc966272", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17200, "size": 76, "sha256": "3ed23233bc4af093b2637190b6db04bf0c6e4cadf6bfccc61b6b9428c87a7b7d", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Flowered Kerchief.clo",
+  "origin": "installation",
+  "size": 77984,
+  "sha256": "7983d9bc72d165c75b03aba17d608dfca0013556fdb9e1601a826e5f7380417f",
+  "manifest": {
+    "source": "Resource/Clothes/Flowered Kerchief.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 11736
+    },
+    "sha256": {
+      "pe/headers.bin": "2fb8e640da62b003051f31839a84e9058c80f29c8a6cdc38bce734f29534cbbc",
+      "pe/.text.bin": "1f7b897d5c12a439590e8684227ee978a50e3260e35be81dd69806dfbab7ddcb",
+      "pe/.rdata.bin": "1775ec79dd90b9a4d6e56fa917d578ef4092289f5c2a3315bb11a5d5ce395aa6",
+      "pe/.data.bin": "af34a9779c767101a95f3ab5f735e9ffb5818cd3ca660a8e31a43dae80e5fae5",
+      "pe/.reloc.bin": "8deb4a0292135560b3a1ed23e0281b5e3b5cf56a6aad074502d9f09c56ddb543",
+      "pe/debug.bin": "519dce4fa4d7da781c07cf4eadd209f98b49e4b4263fce73ac4eedd19e63696b"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Elephant Ears/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Daredevil Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "FLOWER3", "language": 1033, "codepage": 0, "rva": 26760, "size": 5172, "sha256": "e265006dc43862db05d8555c696408836cafab155789d9919e688d7c84f76da1", "kind": "bitmaps", "file": "bitmaps/FLOWER3.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATKERFLOW", "language": 1033, "codepage": 0, "rva": 21376, "size": 3265, "sha256": "4322cfdf613f693a104746edba4f809e4f811e657f10efcce23137f91349ca78", "kind": "lnz", "file": "lnz/CLOT_HATKERFLOW.clz"},
+    {"type": "SPR", "name": "CLOT_HATKERFLOW_AWAY", "language": 1033, "codepage": 0, "rva": 24648, "size": 2109, "sha256": "2dcc047471545f255006eceb2c94505246fcb3de359161125bbe1b8466c8698d", "kind": "sprites", "file": "sprites/CLOT_HATKERFLOW_AWAY.spr", "note": {"preview": "sprites/CLOT_HATKERFLOW_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATKERFLOW", "language": 1033, "codepage": 0, "rva": 21328, "size": 42, "sha256": "9d9c48669410e38257aa647d261f902fb0ec6c5558a0b46e4437bf2fed2552d4", "kind": "text", "file": "text/BEVENT_CLOT_HATKERFLOW.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATKERFLOW", "language": 1033, "codepage": 0, "rva": 31936, "size": 64, "sha256": "2b9ede4e5252f8df343b4493ade1b3fb4fcec6bba279b3418ba3104848526228", "kind": "text", "file": "text/SOUNDS_CLOT_HATKERFLOW.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 32000, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 32080, "size": 130, "sha256": "fb814940f4b45a412be056b09e4981ad503bf7275258eba5aa94ee2fd88546db", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21248, "size": 76, "sha256": "19682538d87b62cdd6c0554e66d595a10f5d80bc4f9b001f7c6e866dcdee1281", "kind": "load info", "file": "load info.json"}
+  ]
+}

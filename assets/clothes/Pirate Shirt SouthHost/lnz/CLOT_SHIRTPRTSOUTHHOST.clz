@@ -1,0 +1,37 @@
+[Flat Clothing] ; Plaid Sweater
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+Shirt
+; textures                           isremapable    width height (optional)
+\art\textures\hair10.bmp             1
+\art\textures\polkaplease4.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+18      34, 	-1      1     -1       1         0       0       
+42      34, 	-1      1     -1       1         0       0       
+50      34, 	-1      1     -1       1         0       0       
+48      34, 	-1      1     -1       1         0       0       
+ 7      34, 	-1      1     -1       1         0       0       
+31      34, 	-1      1     -1       1         0       0       
+23      34, 	-1      1     -1       1         0       0       
+47      34, 	-1      1     -1       1         0       0       
+54      15     -1      1     -1       1         0       1       
+#1 ; Cat
+38     35     -1      1     -1       1         0       -1       
+39      35     -1      1     -1       1         0       -1       
+ 6      35     -1      1     -1       1         0       -1       
+ 2      35     -1      1     -1       1         0       -1       
+12      35     -1      1     -1       1         0       -1       
+13      35     -1      1     -1       1         0       -1       
+;63      15     -1      1     -1       1         0       -1       
+;64      15     -1      1     -1       1         0       -1       
+36      15     -1      1     -1       1         0       1       
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+;50     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+#1 ; Cat
+;6     82    -.1,.9,-.7  15    -1      4     -1       1       -1       0
+##
+end ; paintballs

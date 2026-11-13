@@ -2,9 +2,9 @@
 title: Licence
 ---
 
-## Petz5Reframed
+## Petz 5 Reframed
 
-Petz5Reframed’s own code is licensed under the [MIT License](https://opensource.org/license/mit), Copyright (c) 2026 PetzReframed contributors. This does not relicense original game content, third-party components, user files or the separate documentation repository.
+Petz 5 Reframed’s own code is licensed under the [MIT License](https://opensource.org/license/mit), Copyright (c) 2026 PetzReframed contributors. This does not relicense original game content, third-party components, user files or the separate documentation repository.
 
 ## Original game and imported content
 
@@ -19,6 +19,7 @@ Import manifests record provenance and checksums, not permission to redistribute
 - **Vosk small English model 0.15** — Copyright 2020 Alpha Cephei. Apache 2.0 according to the [official model list](https://alphacephei.com/vosk/models). The archive has a copyright README rather than its own licence file; the project retains that provenance note.
 - **CMU Pronouncing Dictionary** — pronunciation data, Copyright 1993–2015 Carnegie Mellon University. [BSD-style licence](https://github.com/cmusphinx/cmudict/blob/master/LICENSE). The game uses a converted compact table and retains the original notice.
 - **Moonshine Voice for the Web 0.1.5 and Base English model** — optional speech recognition, Copyright 2025 Useful Sensors, Inc. (Moonshine AI). [Licence at the pinned revision](https://github.com/moonshine-ai/moonshine/blob/234f60faa0eb388b01cdf7e60aca232af37aefda/LICENSE). Moonshine code and English models are MIT; its third-party code has separate terms.
+- **Word lists of the name check for shared pets** — compiled for this project; most of their entries are also entries of [cuss 2.2.0](https://www.npmjs.com/package/cuss/v/2.2.0) (MIT, Copyright 2016 Titus Wormer) and of the English preset of [obscenity 0.4.6](https://www.npmjs.com/package/obscenity/v/0.4.6) (MIT, Copyright 2025 Joseph Liu). No code of either is used; both notices are kept with the lists.
 
 Moonshine’s [third-party source directory](https://github.com/moonshine-ai/moonshine/tree/234f60faa0eb388b01cdf7e60aca232af37aefda/core/third-party) contains Eigen (MPL2 subset), kaldi-native-fbank (Apache 2.0), KissFFT (BSD-3-Clause), nlohmann JSON and ONNX Runtime (MIT), utf-8 (Boost), and utf8proc (MIT/Unicode). See also [ONNX Runtime 1.23.2’s complete notices](https://github.com/microsoft/onnxruntime/blob/v1.23.2/ThirdPartyNotices.txt) and [Emscripten’s notices](https://github.com/emscripten-core/emscripten/blob/4.0.8/LICENSE). These upstream notices cover a source-distribution superset; the exact subset linked into the packaged WASM has not been independently established.
 

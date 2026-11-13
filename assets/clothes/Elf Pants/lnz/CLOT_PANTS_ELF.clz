@@ -1,0 +1,39 @@
+[Flat Clothing] ; Elf pants
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,EarringL,EarringR,NoseThing,Glasses
+Pant
+; textures                           isremapable    width height (optional)
+\art\textures\hair10.bmp		0
+\resource\Downloaded_Textures\CottonRed.bmp		0
+\resource\Downloaded_Textures\burlapGreen.bmp		0
+\resource\Downloaded_Textures\CottonGreen.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+49       139     -1      1        -1       1         0       2       
+19       139     -1      1        -1       1         0       2       
+16       139     -1      1        -1       1         0       2       
+43       139     -1      1        -1       1         0       2       
+40       139     -1      1        -1       1         0       2       
+0        136     35      4        -2      17         0       1       
+24       136     35      4        -2      17         0       3       
+;57      85      35      4        -1      10         0       2  
+#1 ; Cat
+3      139     -1      1         -1       1         0       2       
+25     139     -1      1         -1       1         0       2       
+32     139     -1      1         -1       1         0       2       
+26     139     -1      1         -1       1         0       2      
+33     139     -1      1         -1       1         0       2      
+0      139     -1      4         -2      17         0       1      
+1      139     -1      4         -2      17         0       3      
+;41     136     -1      4         -1      14         0       2  
+;42     136     -1      4         -1      14         0       3      
+;43     15      35      4         -1      10         0       2  
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+;50     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+#1 ; Cat
+; 6     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+##
+end ; paintballs

@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Jones Hat ArabHost.clo",
+  "origin": "installation",
+  "size": 82185,
+  "sha256": "163286afac9d490e964260ebb6314d92bf8dea383cfae324ee03f01ff304660c",
+  "manifest": {
+    "source": "Resource/Clothes/Jones Hat ArabHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 15936
+    },
+    "sha256": {
+      "pe/headers.bin": "d98c33c82804c11f83a9100c522e0171fbfe499a885fe00db645f1fb89af3332",
+      "pe/.text.bin": "96e8991151e99154cb938b1a5fa7cd5726e93942d4a25d93caa4627a6f583d8d",
+      "pe/.rdata.bin": "a2f82e47671769b6fe1797de10e10b5b8fd5abadf225c52c8381ce09458e103a",
+      "pe/.data.bin": "ab93547a2563a7619403e0591a5db7b11c9414d42a56be240f5ce9e041c08767",
+      "pe/.reloc.bin": "4eea33270f5072ce39eeee15c624eefe61854d1191ede09661dbf136838e6e66",
+      "pe/debug.bin": "554c55d7c63d6918e7b8098811a711df095aa81fd9831ca44b0be2d7176c5c31"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Ski Goggles/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21232, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATINDYARABHOST", "language": 1033, "codepage": 0, "rva": 30504, "size": 5586, "sha256": "783921559d77300bfa0e7eec01ad481d0e31ab5138827c13b5d7e375ec046a01", "kind": "lnz", "file": "lnz/CLOT_HATINDYARABHOST.clz"},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATINDYARABHOST", "language": 1033, "codepage": 0, "rva": 36096, "size": 42, "sha256": "b2c5ff322be7bff76ec16a06c62e9356abce09a0149f80d345a23a5c346935c8", "kind": "text", "file": "text/BEVENT_CLOT_HATINDYARABHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATINDYARABHOST", "language": 1033, "codepage": 0, "rva": 36144, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_HATINDYARABHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 36192, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 36272, "size": 144, "sha256": "7debb1941665bd7cb3f8ce9bc5c44295b5a0798d8cfe88d34f4fb10d4ff3ac71", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21152, "size": 76, "sha256": "00098bfb9baed4b8bcd76a7870b88f44de386190c804cbe2db638c27f84e836a", "kind": "load info", "file": "load info.json"}
+  ]
+}

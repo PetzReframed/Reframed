@@ -8,6 +8,7 @@ import argparse
 import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 
 ROOT = Path(__file__).parents[1]
 HELPERS = {name for name in ('native-startup-fixture.js', 'native-world-frame-fixture.js', 'native-fixture-assert.js')}

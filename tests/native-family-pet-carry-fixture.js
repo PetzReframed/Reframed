@@ -13,6 +13,9 @@ import {createNativeFrameConstraints} from '../web/native-frame-constraints.js';
 import {createNativeAlpoDrawPoint} from '../web/native-alpo-draw-point.js';
 import {createNativeWorldUpdate} from '../web/native-world-update.js';
 import {createNativeScriptSpriteAttachment} from '../web/native-script-sprite-attachment.js';
+import {createNativePetPickupApproach} from '../web/native-pet-pickup-approach.js';
+import {createNativeActionTransitions} from '../web/native-action-transitions.js';
+import {createNativeFrameUpdate} from '../web/native-frame-update.js';
 // Deterministic Plan64 input at phase4, or full phase0 initiation. Subsequent
 // approach, scripts and state updates use the admitted pet and original brush.
 export function exerciseNativeFamilyPetCarry({world,heap,shell,actor,toy:pillow,area,assert,mode,initiated=false,userTake=false}){
@@ -27,15 +30,19 @@ export function exerciseNativeFamilyPetCarry({world,heap,shell,actor,toy:pillow,
  assert.ok(t.field3ae4>=40&&t.field3ae4<=50);
  world.getNativeScriptSpriteAttachmentStackBytes=n=>new Uint8Array(n).fill(0xa5);
  for(let tick=0;tick<20;tick++)createNativeWorldUpdate(shell,world).update();
- // Place the actual geometry for the pickup animation: mode0 bends downward;
- // mode2 moves its mouth right before the native attachment opcode.
+ // Place the actual geometry for the pickup animation: mode0 bends downward.
+ // Plan64 562960 enters phase4 only after CheckForBlendAlign 5294a0 has set +3d88: the pet's motion, blended
+ // into the pickup posture (+84(1,5), PushTransitionToNeutralPos, PopScript to its end), must leave the mouth
+ // within 30 of the target. A cat that enters at a run slides on, so a forced phase4 puts the Brush where that
+ // same prediction ends, not at the mouth of the moment. An initiated plan gets there through its own approach.
  createNativeAlpoDrawPoint(actor,world).setDrawPoint({},320,mode===0?310:360);
  const geometry=createNativeFrameConstraints(world),ball=geometry.invoke(actor,s.field0,0xe8,3),mouth=geometry.invoke(actor,s.field0,0xf8,ball);
  const p=pillow.execution,oldPillow={x:(p.field140+p.field148)>>1,y:(p.field144+p.field14c)>>1},attachment=createNativePetPickupAttachment(world);
  createNativeAlpoDrawPoint(pillow,world).setDrawPoint({},mouth.x,mouth.y);
  assert.equal(attachment.positionSafe(actor,pillow,ball,30),1);assert.equal(attachment.safe(actor,pillow,ball,30),0);
  createNativeAlpoDrawPoint(pillow,world).setDrawPoint({},oldPillow.x,oldPillow.y);
- createNativeAlpoDrawPoint(toy,world).setDrawPoint({},mouth.x+(mode===2?90:0),mouth.y);
+ let landing=mouth;if(!initiated){const blend=createNativePetPickupApproach(world),frames=createNativeFrameUpdate(actor,world);blend.save(actor,0);blend.invoke(actor,s.field0,0x84,1,5);createNativeActionTransitions(actor,world).pushTransitionToAction(blend.invoke(actor,s.field0,0x8b4,1));while(!(frames.popScript()&1)){}landing=geometry.invoke(actor,s.field0,0xf8,ball);blend.restore(actor);}
+ createNativeAlpoDrawPoint(toy,world).setDrawPoint({},initiated?mouth.x+(mode===2?90:0):landing.x,mouth.y);
  createNativeGoalTokens(actor,world).initializePlan(plan);plan.field4=64;plan.field34=initiated?0:1;plan.field38=initiated?0:4;plan.field2c=0;
  createNativeReferenceLink(world).assign(plan.field8,toy);
  const before=heap.stackDiagnostics().frames;
@@ -46,7 +53,10 @@ export function exerciseNativeFamilyPetCarry({world,heap,shell,actor,toy:pillow,
   trace.push({state:s.field3d04,action:s.field302c,flags:s.field3068,phase:plan.field38,held:s.field32fc===toy,holder:t.field3c38===actor,mouth:geometry.invoke(actor,s.field0,0xf8,ball),toy:[t.field140,t.field144,t.field148,t.field14c],safe:createNativePetPickupAttachment(world).safe(actor,toy,ball,30)});
   if(s.field32fc===toy)break;
  }
- if(initiated){assert.ok(trace.some(x=>x.phase===1));if(mode===2){assert.ok(trace.some(x=>x.phase===9&&x.state===19),JSON.stringify(trace));assert.ok(trace.some(x=>x.state===24),JSON.stringify(trace));}else if(mode===0){assert.ok(trace.some(x=>x.state===4));assert.ok(trace.some(x=>x.state===32),JSON.stringify(trace));}else{assert.ok(trace.some(x=>x.state===4));assert.ok(trace.some(x=>x.phase===5&&x.state===18));}}
+ // In modes 1 and 2 the cat enters at a run (GoalIdle or its mode2 goal, a metascript), which carries it past the
+ // Brush while State3 ends, so no blend is found and phase2 takes the docking branch: phase8 State19, then the
+ // phase12 pickup in State24. In mode0 it walks (State4) and pounces (phase16, State32).
+ if(initiated){assert.ok(trace.some(x=>x.phase===1));if(mode!==0){assert.ok(trace.some(x=>x.phase===9&&x.state===19),JSON.stringify(trace));assert.ok(trace.some(x=>x.state===24),JSON.stringify(trace));}else{assert.ok(trace.some(x=>x.state===4));assert.ok(trace.some(x=>x.state===32),JSON.stringify(trace));}}
  assert.ok(s.field32fc===toy,`Actual pickup state attaches the brush: ${JSON.stringify(trace)}`);
  assert.ok(s.field330c===toy);assert.ok(t.field3320===actor);assert.ok(t.field3c38===null);assert.ok(t.field3b64===s.field3430);
  assert.ok(s.field329c.field4>ball);assert.ok(heap.readPointer(heap.owner(s.field329c.field0),ball*16+12)===toy);

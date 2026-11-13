@@ -1,0 +1,27 @@
+[Flat Clothing] ; Duck PJ Pants
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,EarringL,EarringR,NoseThing,Glasses
+Pant
+; textures                           isremapable    width height (optional)
+\art\textures\PJduck.bmp	0
+\art\textures\PJduck.bmp	0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+49      85     -1      1     -1       1         0       1
+19      85     -1      1     -1       1         0       1
+16      85     -1      1     -1       1         0       1
+43      85     -1      1     -1       1         0       1
+40      85     -1      1     -1       1         0       1
+0      85     -1      1     -1       1         0       0
+24      85     -1      1     -1       1         0       0
+#1 ; Cat
+3      85     -1      1     -1       1         0       1
+25      85     -1      1     -1       1         0       1
+32      85     -1      1     -1       1         0       1
+26      85     -1      1     -1       1         0       1
+33      85     -1      1     -1       1         0       1
+0      85     -1      1     -1       1         0       0
+1      85     -1      1     -1       1         0       0
+##
+end ; ballinfo
+

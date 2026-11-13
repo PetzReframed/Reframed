@@ -1,0 +1,6 @@
+{
+  "items": [
+    {"sprite": "Sprite_PCan_X1", "name": "Paint Can", "id": 10034, "flags": "0x00000003"},
+    {"sprite": "Sprite_PBru_X1", "name": "Paint Brush", "id": 10035, "flags": "0x00000001"}
+  ]
+}

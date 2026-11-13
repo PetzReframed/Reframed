@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Lion Sweater.clo",
+  "origin": "installation",
+  "size": 120691,
+  "sha256": "a3bce6ba7dd76a1c357afd24f8acdfef6de155e986d91e7a7b44b1a3bfa8e2bf",
+  "manifest": {
+    "source": "Resource/Clothes/Lion Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 59560
+    },
+    "sha256": {
+      "pe/headers.bin": "2ae56bc2b45c75926432b5b93589e2f8efc9f3fd5c2725a5dcea847477248ec4",
+      "pe/.text.bin": "7745fbc58569a6b526d87bfebc7e006d9aa8e0d7aa7ffdffa671a9aa12de41ff",
+      "pe/.rdata.bin": "43b450bee7b8ba78aeeb331790f1a446e10feaf63ba415fdbc899e9522f093d9",
+      "pe/.data.bin": "59a79604203f50ef1ca47d295532e58ca15c4c119ff1b0db765ecfa1c00d8f77",
+      "pe/.reloc.bin": "53a77443a8d60c6fbed7fdd184b86d915668529b980f302a0a93e9c7b1579039",
+      "pe/debug.bin": "5e86f3634906a86d891fb2a296b9a1b3cb4cbff07325e4c44a2af91afb066a85"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Vest/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Mittens/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATERLION", "language": 1033, "codepage": 0, "rva": 17232, "size": 2717, "sha256": "609507163c5d1b2b8ae1d6a64a8d48b87cf1d5074f14c8af3e82ba04a037eae5", "kind": "lnz", "file": "lnz/CLOT_SWEATERLION.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERLION", "language": 1033, "codepage": 0, "rva": 19952, "size": 50435, "sha256": "8f86d24f0a687f99036ad82c9430b1a4b54bbdc58499bbf76bb8b39c86e7a36a", "kind": "sprites", "file": "sprites/CLOT_SWEATERLION.spr", "note": {"label": "Lion Sweater", "preview": "sprites/CLOT_SWEATERLION.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERLION_AWAY", "language": 1033, "codepage": 0, "rva": 70392, "size": 5281, "sha256": "67077b4ef388baec1affb5d24b54d4eafcb32703b36a0b7ba8441b539f0ab40c", "kind": "sprites", "file": "sprites/CLOT_SWEATERLION_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERLION_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERLION", "language": 1033, "codepage": 0, "rva": 17184, "size": 42, "sha256": "05da8e6e87d947e9bfd9233471a1e836f403845f232e749d8a837e6e7e800775", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERLION.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERLION", "language": 1033, "codepage": 0, "rva": 75680, "size": 65, "sha256": "42a10a82ec305b7458ddceb13158f3c0e8ddd1df96eb301bec798c39fdb881c4", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERLION.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 75752, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 75832, "size": 112, "sha256": "e7fdc6b6eea78f5f8db2b2fa7704373ac99d9e5b9e98520d2b0e3af285ee720c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17104, "size": 76, "sha256": "1c89603fb35a355dcedc115a22469f2c31093fc4090a7d0832acd6c2bab44312", "kind": "load info", "file": "load info.json"}
+  ]
+}

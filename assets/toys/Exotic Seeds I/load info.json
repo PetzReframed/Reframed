@@ -1,0 +1,6 @@
+{
+  "items": [
+    {"sprite": "Sprite_FlowerBox_E1", "name": "Exotic Seeds I", "id": 10185, "flags": "0x00000002"},
+    {"sprite": "Sprite_Flower_E1", "name": "Exotic Flower I", "id": 10186, "flags": "0x00000000"}
+  ]
+}

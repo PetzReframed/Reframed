@@ -18,3 +18,40 @@ test('closing binds UserStop and rereads opened flag after sound callback before
 test('live SpinA group forces queue reset, and dirty rectangle forwards original embedded address after refresh',()=>{const f=updateFixture(),s=f.actor.execution;f.film.field10.set(new TextEncoder().encode('SpinA\0'));f.stack.field90=3;f.stack.field98=0;s.flag3c90=1;s.flag3c91=0;f.world.playNativeEnchantedBoxNamedSound=()=>{};let dirty=false;f.world.invokeNativeEnchantedBoxPhaseVirtual=(_a,_t,slot,...args)=>{if(slot===0x1f8)s.field3cbc=4;if(slot===0x48){dirty=true;assert.equal(f.heap.bytes(args[0]).byteOffset-f.heap.bytes(f.actor).byteOffset,0x3ca4);assert.equal(args[1],1);}};f.api.update(f.actor);assert.equal(f.stack.field90,1);assert.equal(f.film.field118,1);assert.ok(dirty);});
 test('base update suspension retains automatic frame and derived body executes exactly once on resume',()=>{const f=updateFixture(),marker={};let entries=0;f.world.runNativeEnchantedBoxBaseUpdate=function*(){entries++;yield marker;};const task=f.api.updateTask(f.actor);assert.deepEqual(task.next(),{value:marker,done:false});assert.equal(f.heap.stackDiagnostics().frames,1);assert.equal(f.events.length,0);assert.equal(task.next().done,true);assert.equal(entries,1);assert.equal(f.events.filter(Array.isArray).length,1);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('opening group is selected before live film getter can change opened flag',()=>{const f=updateFixture(),s=f.actor.execution;let reads=0;s.flag3c90=1;s.flag3c91=0;Object.defineProperty(s,'field3c24',{configurable:true,get(){if(++reads===2)s.flag3c91=0;return f.film;}});f.world.global66a098={fieldc:f.actor};f.api.update(f.actor);assert.equal(f.stack.words[0],0,'captured OpenA survives film getter mutation');assert.equal(s.flag3c91,0);});
+import {createNativeSoundBufferPool} from '../web/native-sound-mixer.js';
+import {nativeSoundCacheStorage} from '../web/native-sound-cache-storage.js';
+// Two (and a third, later) Enchanted Boxes over the real sound cache: the named playback (48c680), the file playback (42f3e0)
+// with its cache hit (42f520) and XSoundStopMine (48c930/4315a0) run as recovered; only the WaveFile load and the cache miss
+// (42f840) are stand-ins that fill the next cache row as the original does (owner word, the creating mixer as identity).
+function jingleFixture(){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeEnchantedBoxConstructionStackBytes:(_a,n)=>new Uint8Array(n)},ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),path='C:\\Petz\\Resource\\Songz\\TYenchbx_jingle.wav';
+ const pool=createNativeSoundBufferPool(heap.registerStaticStorage(new Uint8Array(80*0x15c))),g={field662058:{},field662070:{},field65b390:0,field65b4c0:pool},cache=nativeSoundCacheStorage(g),raw=heap.owner(pool[0]),buffers=[],shell={flag2b:0,flag2e:0,flag3ec:1,flag3ee:0,flag28:0,field274:0};
+ const ref={field0:NATIVE_SPRITE_REFERENCE_LINK_VTABLE,fieldc:null};ref.field4=ref;ref.field8=ref;
+ Object.assign(world,{global66a098:ref,resolveReferenceLinkHead:(a,n)=>a.execution['field'+n.toString(16)],getShlGlobals:()=>shell,getNativeSoundMixerGlobals:()=>g,enterCriticalSection(){},leaveCriticalSection(){},reportSoundError(){},
+  getNativeEnchantedBoxPhaseStackBytes:(_a,n)=>new Uint8Array(n),getNativeEnchantedBoxDestructionStackBytes:(_a,n)=>new Uint8Array(n),getNativeSoundNamedPlaybackStackBytes:(_a,n)=>new Uint8Array(n),getNativeSoundFilePlaybackStackBytes:n=>new Uint8Array(n),
+  runNativeEnchantedBoxBaseUpdate(){},invokeNativeEnchantedBoxPhaseVirtual(){},loadNativeWaveFilePath:()=>1,
+  invokeNativeSoundBuffer:(b,_table,slot,...args)=>{if(slot===0x24)args[0].value=b.playing?1|(b.loop?4:0):0;if(slot===0x48)b.playing=false;if(slot===0x30){b.playing=true;b.loop=!!(args[2]&1);}return 0;},
+  playNativeWaveMixer42f840:(mixer,_out,_wave,fx,owner)=>{const i=g.field65b390++,row=cache.slots[i],name=heap.bytes(raw,i*0x15c+8,0x120);name.fill(0);name.set(ansi(path));
+   const buffer={field0:{},playing:true,loop:!!fx.flagc,slot:i};buffers.push(buffer);row.field120=buffer;row.field124=fx.field0;row.field128=fx.field4;row.field12c=fx.field8;row.field14c=0;
+   const handle=[i,1,1,owner|0,heap.token(mixer)|0];for(let k=0;k<5;k++)row.handle[k]=handle[k];return handle;}});
+ const api=createNativeEnchantedBoxPhases(world);
+ const box=()=>{const actor=createNativeEnchantedBoxConstruction(world).construct(world.allocateNativePetConstruction(0x3cfc),inventory[0]),s=actor.execution,film=createNativeTextureBitmapStorage(world.allocateNativePetConstruction(0x150)),stack=nativeStackStorage(world.allocateNativePetConstruction(0xa4));
+  stack.words=world.allocateNativePetConstruction(128);film.field114=stack;film.field112=-1;film.field148={field88:4,field84:['OpenA','CloseA','SpinA','RestA'].map((name,i)=>({field10:new TextEncoder().encode(name+'\0'),field14:i,field1c:1}))};film.field10.set(new TextEncoder().encode('RestA\0'));
+  const song=world.allocateNativePetConstruction(256);heap.bytes(song).fill(0);heap.bytes(song).set(ansi(path));Object.assign(s,{field3c24:film,field3ce0:song,field28:world.allocateNativePetConstruction(0x29c),flag18:1});return actor;};
+ // A press on the box: the lid request the next update acts on once the running animation has ended.
+ const toggle=actor=>{const s=actor.execution,stack=s.field3c24.field114;stack.field90=0;stack.field98=0;s.flag3c90=1;api.update(actor);return s.flag3c91;};
+ return{heap,world,api,box,toggle,cache,g,buffers,sounding:()=>buffers.filter(b=>b.playing).map(b=>b.slot),mixer:actor=>heap.token(actor.execution.field28)|0};
+}
+test('two Enchanted Boxes: a box that is shut always stops its own jingle, also after another box loaded it (original defect fixed)',()=>{
+ const f=jingleFixture(),a=f.box(),b=f.box();
+ // A opens (the looping jingle) and shuts. B opens and shuts: with the original's owner word 0, B replayed A's cache row (42f520
+ // never looks at the mixer), 4315a0 found no row of B's mixer and the jingle looped on with both boxes shut.
+ assert.equal(f.toggle(a),1);assert.deepEqual(f.sounding(),[0]);assert.equal(f.buffers[0].loop,true,'the jingle loops');assert.equal(f.toggle(a),0);assert.deepEqual(f.sounding(),[],'A shut');
+ assert.equal(f.toggle(b),1);assert.equal(f.sounding().length,1,'B plays');assert.equal(f.toggle(b),0);assert.deepEqual(f.sounding(),[],'B shut: no jingle left playing');
+ assert.deepEqual([0,1].map(i=>[f.cache.slots[i].handle[3],f.cache.slots[i].handle[4]]),[[f.mixer(a),f.mixer(a)],[f.mixer(b),f.mixer(b)]],'each box plays a row of its own: owner word and identity are its mixer');
+ // The same box again replays its own row; both at once are two sounds, and shutting one leaves the other.
+ assert.equal(f.toggle(b),1);assert.deepEqual(f.sounding(),[1]);assert.equal(f.g.field65b390,2,'no new row for the same box');
+ assert.equal(f.toggle(a),1);assert.deepEqual(f.sounding(),[0,1]);assert.equal(f.toggle(a),0);assert.deepEqual(f.sounding(),[1],'A shut leaves B\'s jingle');assert.equal(f.toggle(b),0);assert.deepEqual(f.sounding(),[]);
+ // A box taken out after another was put away is a new sprite with a new mixer: its own row, so its own stop reaches it.
+ const c=f.box();assert.equal(f.toggle(c),1);assert.deepEqual(f.sounding(),[2]);assert.equal(f.cache.slots[2].handle[4],f.mixer(c));assert.equal(f.toggle(c),0);assert.deepEqual(f.sounding(),[]);
+});

@@ -1,0 +1,10 @@
+{
+ "FOWOODDROP1": {"file": "sounds/FOWOODDROP1.wav", "label": "fowooddrop1", "format": "IMA ADPCM, 22050 Hz, mono, 0.553 s", "lists": {"Toyz/Driftwood.toy SOUNDS_STIC_D1": [0]}},
+ "FOWOODDROP2": {"file": "sounds/FOWOODDROP2.wav", "label": "fowooddrop2", "format": "IMA ADPCM, 22050 Hz, mono, 0.507 s", "lists": {"Toyz/Driftwood.toy SOUNDS_STIC_D1": [1]}},
+ "FOWOODDROP4": {"file": "sounds/FOWOODDROP4.wav", "label": "fowooddrop4", "format": "IMA ADPCM, 22050 Hz, mono, 0.323 s", "lists": {"Toyz/Driftwood.toy SOUNDS_STIC_D1": [2]}},
+ "FOWOODDROP6": {"file": "sounds/FOWOODDROP6.wav", "label": "fowooddrop6", "format": "IMA ADPCM, 22050 Hz, mono, 0.415 s", "lists": {"Toyz/Driftwood.toy SOUNDS_STIC_D1": [3]}},
+ "FOWOODPICK1": {"file": "sounds/FOWOODPICK1.wav", "label": "fowoodpick1", "format": "IMA ADPCM, 22050 Hz, mono, 0.277 s", "lists": {"Toyz/Driftwood.toy SOUNDS_STIC_D1": [4]}},
+ "FOWOODPICK2": {"file": "sounds/FOWOODPICK2.wav", "label": "fowoodpick2", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Driftwood.toy SOUNDS_STIC_D1": [5]}},
+ "FOWOODPICK3": {"file": "sounds/FOWOODPICK3.wav", "label": "fowoodpick3", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Driftwood.toy SOUNDS_STIC_D1": [6]}},
+ "FOWOODPICK5": {"file": "sounds/FOWOODPICK5.wav", "label": "fowoodpick5", "format": "IMA ADPCM, 22050 Hz, mono, 0.446 s", "lists": {"Toyz/Driftwood.toy SOUNDS_STIC_D1": [7]}}
+}

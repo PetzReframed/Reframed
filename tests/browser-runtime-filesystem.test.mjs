@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../web/browser-runtime-filesystem.js';
 const str=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 
 test('authenticated filesystem ifstreams do not copy whole files on each open',()=>{
@@ -61,4 +61,48 @@ test('one private copy per mounted file serves both the CRT and the namespace',(
  assert.equal(copies,2);
  const read=name=>{const h=fs.hostServices,file=h.fopen(name+'\0','rb'),out=new Uint8Array(4096);assert.equal(h.fread(out,1,4096,file),4096);h.fclose(file);return out;};
  assert.ok(read('C:/Game/big.bin').every(v=>v===7));assert.ok(read('C:/Game/more.bin').every(v=>v===9));
+});
+// Memory (iPhone report, 2026-11-11): a start decoded each file into a fresh array and the filesystem copied it
+// again (2 x 288 MB beside the payload). A start-up record marked owned gives its array away instead.
+test('a start-up record marked owned is kept as the snapshot without a copy; any other record is still copied',()=>{
+ const given=new Uint8Array(4096).fill(5),kept=new Uint8Array(4096).fill(6);
+ const NativeArray=Uint8Array;let copies=0;globalThis.Uint8Array=new Proxy(NativeArray,{construct(target,args){if(args[0] instanceof NativeArray&&args[0].length===4096)copies++;return Reflect.construct(target,args);}});
+ let fs;try{fs=createBrowserRuntimeFilesystem({files:[{path:'C:/Game/given.bin',bytes:given,owned:true},{path:'C:/Game/kept.bin',bytes:kept},{path:'C:/Game/flag.bin',bytes:new Uint8Array(4096),owned:1}],currentDirectory:'C:/Game'});}finally{globalThis.Uint8Array=NativeArray;}
+ assert.equal(copies,2,'only the records not marked owned:true are copied');
+ assert.equal(isRuntimeFilesystemSnapshot(given),true);assert.equal(isRuntimeFilesystemSnapshot(kept),false);
+ kept.fill(9); //the caller's own array is not the file
+ const read=name=>{const h=fs.hostServices,file=h.fopen(name+'\0','rb'),out=new Uint8Array(4096);assert.equal(h.fread(out,1,4096,file),4096);h.fclose(file);return out;};
+ assert.ok(read('C:/Game/given.bin').every(v=>v===5));assert.ok(read('C:/Game/kept.bin').every(v=>v===6));
+});
+
+// Load on demand (native-asset-store.js): a room file that is not loaded has no bytes in the filesystem, only its head.
+test('a deferred file with a head is listed, lets an ifstream read inside the head, and yields no byte past it by any service',()=>{
+ const head=Uint8Array.from({length:64},(_,i)=>i===0?0x4d:i===1?0x5a:i),lastError={value:0};
+ const fs=createBrowserRuntimeFilesystem({files:[{path:'C:/Game/Area/Room.env',size:5000,bytes:null,head},{path:'C:/Game/Area/Bare.env',size:70,bytes:null},{path:'C:/Game/Area/Here.env',bytes:new Uint8Array(100).fill(9)}],currentDirectory:'C:/Game',lastError}),h=fs.hostServices;
+ const found=new Uint8Array(320),search=h.findFirstFileA('C:\\Game\\Area\\*.env',found),sizes={};
+ do{sizes[str(found.subarray(44))]=new DataView(found.buffer).getUint32(32,true);}while(h.findNextFileA(search,found));h.findClose(search);
+ assert.deepEqual(sizes,{'Room.env':5000,'Bare.env':70,'Here.env':100}); // listed with their sizes
+ const input=h.constructNativePetSaveFileInput('C:\\Game\\Area\\Room.env',0x81,h.getNativePetSaveFileOpenProtection(),1),word=new Uint8Array(4);
+ h.readNativePetSaveStream(input,word,4);assert.deepEqual([...word],[0x4d,0x5a,2,3]);assert.equal(input.length,5000);assert.equal(input.failed,false);
+ assert.equal(input.get(),4);const rest=new Uint8Array(59);input.read(rest,59);assert.equal(rest[58],63); // up to the head's last byte
+ assert.throws(()=>input.get(),/deferred file .*Room\.env to be loaded/);assert.throws(()=>input.read(new Uint8Array(1),1),/deferred file/);
+ assert.throws(()=>input.copyOriginal(),/deferred file/);assert.throws(()=>input.copyRemaining(),/deferred file/);
+ h.closeNativePetSaveFileInput(input);
+ const line=h.constructNativePetSaveFileInput('C:\\Game\\Area\\Room.env',0x81,h.getNativePetSaveFileOpenProtection(),1);
+ assert.throws(()=>line.getInto(()=>true,0xff),/deferred file/,'a string that runs past the head'); // no 0xff inside the head
+ assert.throws(()=>h.constructNativePetSaveFileInput('C:\\Game\\Area\\Bare.env',0x81,h.getNativePetSaveFileOpenProtection(),1),/deferred file/); // no head: nothing can be read
+ assert.throws(()=>h.fopen('C:\\Game\\Area\\Room.env','rb'),/deferred file/);assert.throws(()=>fs.fileBytes('C:\\Game\\Area\\Room.env'),/deferred file/);
+ assert.equal(fs.fileBytes('C:\\Game\\Area\\Here.env').length,100);assert.equal(fs.fileBytes('C:\\Game\\Area\\None.env'),null);
+});
+test('the asset guard is told of every open and of each read past the head of a guarded file, and changes nothing',()=>{
+ const bytes=Uint8Array.from({length:200},(_,i)=>i),fs=createBrowserRuntimeFilesystem({files:[{path:'C:/Game/Area/Room.env',bytes},{path:'C:/Game/Area/Free.env',bytes:new Uint8Array(50)}],currentDirectory:'C:/Game'}),h=fs.hostServices,seen=[];
+ assert.throws(()=>fs.guardAssetFiles({head(){}}),/asset guard/);
+ fs.guardAssetFiles({head:key=>key==='c:\\game\\area\\room.env'?64:null,beyond:(key,service)=>seen.push([key,service])});
+ const input=h.constructNativePetSaveFileInput('C:\\Game\\Area\\Room.env',0x81,h.getNativePetSaveFileOpenProtection(),1),word=new Uint8Array(4);
+ h.readNativePetSaveStream(input,word,4);assert.deepEqual([...word],[0,1,2,3]);assert.deepEqual(seen,[]); // inside the head: silent
+ const more=new Uint8Array(100);input.read(more,100);assert.equal(more[99],103);assert.deepEqual(seen,[['c:\\game\\area\\room.env','ifstream']]); // past it: reported, and read
+ const file=h.fopen('C:\\Game\\Area\\Room.env','rb');assert.ok(file);h.fclose(file);assert.equal(fs.fileBytes('C:\\Game\\Area\\Room.env').length,200);
+ assert.deepEqual(seen.slice(1),[['c:\\game\\area\\room.env','fopen'],['c:\\game\\area\\room.env','fileBytes']]);
+ const free=h.constructNativePetSaveFileInput('C:\\Game\\Area\\Free.env',0x81,h.getNativePetSaveFileOpenProtection(),1);free.read(new Uint8Array(50),50);h.fclose(h.fopen('C:\\Game\\Area\\Free.env','rb'));assert.equal(seen.length,3);
+ fs.guardAssetFiles(null);h.fclose(h.fopen('C:\\Game\\Area\\Room.env','rb'));assert.equal(seen.length,3);
 });

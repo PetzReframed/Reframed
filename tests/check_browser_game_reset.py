@@ -18,14 +18,15 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.check_browser_native_options import start, menu, open_general, control, DIALOG
-from tests.native_application_context import native, application_worker
+from tests.native_application_context import native, application_worker, wait_native
 from tests.fixture_pets import fixture_pet_path
 
 ROOT=Path(__file__).parents[1]
 SOUND='R=>R.soundOptions.snapshot()'
 DEBUG='R=>R.debugOptions.status()'
 PORT=DIALOG+' [data-port-general-options]'
-MARKERS={'reset-acceptance-unrelated':'keep','petz-native.application.v10:keep':'unrelated-prefix','petz-native.application.v1:reset-fixture':'remove','petz-native.application.v1-files:reset-fixture':'[1,2,3]'}
+# The last one is Local Files' on/off choices (one song switched off): Reset removes it, so everything is on again.
+MARKERS={'reset-acceptance-unrelated':'keep','petz-native.application.v10:keep':'unrelated-prefix','petz-native.application.v1:reset-fixture':'remove','petz-native.application.v1-files:reset-fixture':'[1,2,3]','petz-port.local-files-off':'{"version":1,"off":["songz\\\\pop.wav"]}'}
 SEED=r"""async data=>{
  const bytes=Uint8Array.from(atob(data.pet),c=>c.charCodeAt(0)),{openBrowserFileLibrary}=await import('/browser-file-library.js'),{openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js');
  const library=await openBrowserFileLibrary(),store=await openBrowserNativePetStorage();
@@ -95,11 +96,16 @@ def run(browser,origin,runtime):
         sound=panel('sound');volume=sound.get_by_label('Master volume',exact=True);volume.focus();volume.press('Home')
         for _ in range(37):volume.press('ArrowRight')
         sound.get_by_label('Mute',exact=True).check();sound.get_by_label('Mute when the game is in the background',exact=True).check()
-        sound.get_by_role('button',name='Apply',exact=True).click();settled('sound');changed=native(page,SOUND)
+        # Sound Options has no Apply button: every change is live at once (in the worker the write follows a moment
+        # later) and Close keeps them, where Cancel, Escape and the title-bar X would restore the opening values.
+        assert sound.get_by_role('button',name='Apply',exact=True).count()==0;settled('sound')
+        wait_native(page,'R=>{const s=R.soundOptions.snapshot();return s.volume===37&&s.muted===true;}');changed=native(page,SOUND)
         assert changed['volume']==37 and changed['muted'] and page.evaluate('()=>localStorage.getItem("petz-port.background-mute")')=='true'
-        sound.get_by_role('button',name='Close',exact=True).click()
+        sound.get_by_role('button',name='Close',exact=True).click();sound.wait_for(state='detached');assert native(page,SOUND)==changed,'Close keeps the changes'
+        # General Options previews a Presentation FPS choice at once; OK keeps it, Cancel would restore the opening value.
         open_general(page);fps=page.locator(PORT).get_by_label('Presentation FPS',exact=True);default_fps=fps.input_value();chosen_fps='20' if default_fps!='20' else '40';fps.select_option(chosen_fps)
-        poll('f=>localStorage.getItem("petz-port.frame-rate")===f',chosen_fps);control(page,2).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
+        poll('f=>localStorage.getItem("petz-port.frame-rate")===f',chosen_fps);control(page,1).click();page.locator(DIALOG).wait_for(state='detached',timeout=60000)
+        assert page.evaluate('()=>localStorage.getItem("petz-port.frame-rate")')==chosen_fps,'OK keeps the Presentation FPS choice'
         debug=panel('debug')
         debug.get_by_role('button',name='Pause',exact=True).click();settled('debug');paused=native(page,DEBUG)
         assert paused['paused'] and paused['canResume'];page.wait_for_timeout(500);assert native(page,DEBUG)['runtime']['tick']==paused['runtime']['tick']

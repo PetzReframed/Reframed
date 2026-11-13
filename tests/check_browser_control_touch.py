@@ -3,6 +3,7 @@ import json, threading
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 
 def main():
  out=Path('local/mobile-control-touch');out.mkdir(parents=True,exist_ok=True)

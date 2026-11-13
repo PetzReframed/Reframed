@@ -20,6 +20,7 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 from petz.crash_reports import CrashReportConfig
 from petz.server import PetzHTTPServer, handler_for
 
@@ -66,19 +67,6 @@ def assert_crash_modal(page,out):
  return rows
 
 def scenario(browser, output, enabled):
-    if not args.child:
-        assert not output.exists(),'Fresh output required; preserve previous evidence'
-        output.mkdir(parents=True)
-        (output/'checker.py').write_bytes(Path(__file__).read_bytes())
-        begun=time.monotonic();timed=False
-        with (output/'run.log').open('w',encoding='utf8') as log:
-            child=subprocess.Popen([sys.executable,'-X','utf8','-u',str(Path(__file__).resolve()),*sys.argv[1:],'--child'],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT)
-            print(json.dumps({'pid':child.pid,'out':str(output)}),flush=True)
-            try:code=child.wait(timeout=90)
-            except subprocess.TimeoutExpired:
-                timed=True;subprocess.run(['taskkill','/PID',str(child.pid),'/T','/F'],capture_output=True);code=child.wait(timeout=30)
-        terminal={'exitCode':code,'watchdog':timed,'elapsedSeconds':time.monotonic()-begun}
-        (output/'terminal.json').write_text(json.dumps(terminal,indent=2),encoding='utf8');print(json.dumps(terminal));raise SystemExit(code or int(timed))
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='petz-crash-ui-') as temporary:
         directory = Path(temporary) / 'reports'
@@ -123,7 +111,7 @@ def scenario(browser, output, enabled):
             layout=assert_crash_modal(page,output)
             page.get_by_text('Error details', exact=True).click()
             report = page.get_by_role('textbox', name='Error report', exact=True).input_value()
-            assert report.startswith('Petz5Reframed error report\nCode: RF-')
+            assert report.startswith('Petz 5 Reframed error report\nCode: RF-')
             for text in ('Controlled crash acceptance', 'Native code: 0x00000005', 'Cause: Controlled cause',
                          'Presentation FPS: 60', 'Configured interpolation: off', 'Action: run', 'userAgent:', 'crossOriginIsolated: true',
                          'Build: ' + result['configuration']['buildId']):
@@ -201,6 +189,20 @@ def main():
     parser.add_argument('--child',action='store_true',help=argparse.SUPPRESS)
     args = parser.parse_args()
     output = args.out.resolve()
+    if not args.child:
+        # Watchdog: the check itself runs as a child process, killed with its browsers if it hangs.
+        assert not output.exists(),'Fresh output required; preserve previous evidence'
+        output.mkdir(parents=True)
+        (output/'checker.py').write_bytes(Path(__file__).read_bytes())
+        begun=time.monotonic();timed=False
+        with (output/'run.log').open('w',encoding='utf8') as log:
+            child=subprocess.Popen([sys.executable,'-X','utf8','-u',str(Path(__file__).resolve()),*sys.argv[1:],'--child'],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT)
+            print(json.dumps({'pid':child.pid,'out':str(output)}),flush=True)
+            try:code=child.wait(timeout=300)
+            except subprocess.TimeoutExpired:
+                timed=True;subprocess.run(['taskkill','/PID',str(child.pid),'/T','/F'],capture_output=True);code=child.wait(timeout=30)
+        terminal={'exitCode':code,'watchdog':timed,'elapsedSeconds':time.monotonic()-begun}
+        (output/'terminal.json').write_text(json.dumps(terminal,indent=2),encoding='utf8');print(json.dumps(terminal));raise SystemExit(code or int(timed))
     output.mkdir(parents=True, exist_ok=True)
     before = pins()
     (output / 'pins.json').write_text(json.dumps(before, indent=2), encoding='utf-8')

@@ -1,0 +1,15 @@
+{
+  "template": "MENU",
+  "items": [
+    {"text": "Popup", "items": [
+      {"id": 20082, "text": "Change Picture", "flags": ["GRAYED"]},
+      {"id": 0, "text": ""},
+      {"id": 20083, "text": "Insert Page", "flags": ["GRAYED"]},
+      {"id": 20084, "text": "Delete Page", "flags": ["GRAYED"]},
+      {"id": 0, "text": ""},
+      {"id": 20085, "text": "Insert Pair of Pages"},
+      {"id": 20086, "text": "Delete Pair of Pages"},
+      {"id": 20087, "text": "Add Pair of Pages at End"}
+    ]}
+  ]
+}

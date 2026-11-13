@@ -6,12 +6,13 @@ from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.check_browser_native_options import start
 from tests.check_browser_native_family_mode_upgrade import close_game
+from tests.native_manual_close import GAME_FILE_MENU
 from tests.check_browser_player_backup import STORES, STORE_PHOTO, PHOTO, STORAGE, SAVED_PET
 
 ROOT=Path(__file__).parents[1]
 
 def file_panel(page, kind):
- page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click()
+ page.locator(GAME_FILE_MENU).click()
  page.locator('[data-port-command="'+kind+'"]').click()
  panel=page.locator('[data-player-transfer="'+kind+'"]');panel.wait_for(state='visible');return panel
 
@@ -27,7 +28,7 @@ def run(browser, origin, runtime, out, with_editor=False):
                      'menus':page.locator('[role=menubar],[role=menu]').evaluate_all('(rows)=>rows.map(e=>e.outerHTML)'),
                      'dialogs':page.locator('[role=dialog],[role=alertdialog]').evaluate_all('(rows)=>rows.map(e=>({text:e.textContent,visible:!!e.getClientRects().length,html:e.outerHTML}))'),
                      'focus':page.evaluate('document.activeElement?.outerHTML'),
-                     'report':page.locator('textarea[aria-label="Error report"]').input_value()}
+                     'report':page.locator('textarea[aria-label="Error report"]').evaluate_all('rows=>rows.map(e=>e.value)')}
   (out/'failure.json').write_text(json.dumps(result,indent=2,default=str),encoding='utf-8')
  context=browser.new_context(viewport={'width':1200,'height':900},accept_downloads=True)
  try:
@@ -40,7 +41,8 @@ def run(browser, origin, runtime, out, with_editor=False):
   # rejected archives, exact bytes and signed file times.
   result['storage']=page.evaluate(STORAGE,list(SAVED_PET.read_bytes()))
   page.locator('input[type=file][accept=".pet"]').set_input_files(SAVED_PET)
-  page.wait_for_function("()=>document.querySelector('main > p')?.textContent.includes('Pet imported.')")
+  # The page shows its notices in the game's status box (createBrowserGameStatus): a visible role=status panel over the game area.
+  page.locator('[data-game-status][role=status]').filter(has_text='Pet imported. Reload this page to make it available.').wait_for(state='visible',timeout=60000)
   saved_scene=None
   if with_editor:
    from tests.check_browser_player_backup import save_playscene

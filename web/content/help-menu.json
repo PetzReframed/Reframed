@@ -2,6 +2,7 @@
   "version": 1,
   "items": [
     {"key": "help", "label": "Help...", "command": 20020, "nativeCommand": 20020, "page": "help.md"},
+    {"key": "report_a_bug", "label": "Report a Bug...", "command": 61312, "action": "bug-report"},
     {"separator": true},
     {"key": "how_to_order", "label": "How To Order...", "command": 20021, "nativeCommand": 20021},
     {"key": "startup_screens", "label": "Startup Screens...", "command": 20022, "nativeCommand": 20022},

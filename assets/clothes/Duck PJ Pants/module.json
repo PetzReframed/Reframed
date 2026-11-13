@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Duck PJ Pants.clo",
+  "origin": "installation",
+  "size": 120708,
+  "sha256": "66cd6dbf8a1b75cb9f9cde1b46dd4e0b332630222a61268af00f719f18837af3",
+  "manifest": {
+    "source": "Resource/Clothes/Duck PJ Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 58552
+    },
+    "sha256": {
+      "pe/headers.bin": "caa667fbed63360be7be4324b8c82a9cf964a7998196183e2b59b9dbc7fb32d6",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "06d0fdc23e61405be186adbe74d6ad7c658599fc995c397a007fe444b1026826",
+      "pe/.data.bin": "e260dbb7aa40e59ed36e647579571532c83502f06c36020f9449220901c67d5c",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "3716379af20bafdc356655d541f2b44aceff3bd265b4fdb37a6692059374e803"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "PJDUCK", "language": 1033, "codepage": 0, "rva": 72560, "size": 2100, "sha256": "dde9340bdae8ed9c5ca9cd23fa6f419e8570598d4003cd7b48bb5fefba433e66", "kind": "bitmaps", "file": "bitmaps/PJDUCK.bmp"},
+    {"type": "CLZ", "name": "CLOT_PANTSPJDUCK", "language": 1033, "codepage": 0, "rva": 17328, "size": 1230, "sha256": "c0e3c612dc33580170d47108d3169e42968778c739b59777465218a7a62951cb", "kind": "lnz", "file": "lnz/CLOT_PANTSPJDUCK.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSPJDUCK", "language": 1033, "codepage": 0, "rva": 18560, "size": 48293, "sha256": "bf9a8227ee0af58a88fd0d3a4735d449a7871254f673841f3f2dccc510179e5f", "kind": "sprites", "file": "sprites/CLOT_PANTSPJDUCK.spr", "note": {"label": "Duck PJ Pants", "preview": "sprites/CLOT_PANTSPJDUCK.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSPJDUCK_AWAY", "language": 1033, "codepage": 0, "rva": 66856, "size": 5698, "sha256": "aced7e883ef382725f5d331198394e04d13b1d40eb23530bc0f83fc43626cc09", "kind": "sprites", "file": "sprites/CLOT_PANTSPJDUCK_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSPJDUCK_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSPJDUCK", "language": 1033, "codepage": 0, "rva": 17280, "size": 42, "sha256": "c62705c4ec0fa6dc816224115bb6e0e633e6f277d2d6eafcd1fbe8d0a4dafa29", "kind": "text", "file": "text/BEVENT_CLOT_PANTSPJDUCK.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSPJDUCK", "language": 1033, "codepage": 0, "rva": 74664, "size": 70, "sha256": "0c0f7746d8dc51f1ba86e0fcbca5d7682362c9e9f09e492a441abbb5ec618724", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSPJDUCK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 74736, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 74816, "size": 116, "sha256": "a26de6f810be7275d140e474350ebbad2c6d10dc8c113839373afbe93b364488", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17200, "size": 76, "sha256": "337c68fd20a3e7a81eb2e9cfc91ccaeee9625d81a8ec5d629b616ec5ac8d860a", "kind": "load info", "file": "load info.json"}
+  ]
+}

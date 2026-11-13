@@ -1,0 +1,89 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Winter Sweater.clo",
+  "origin": "legacy download",
+  "size": 81920,
+  "sha256": "2e4e8ba0c1e4a0e6fbe071cfbd1997c0f17b7e480d5f36104abc004a5d2231df",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:winter-sweater",
+      "numericConflicts": [],
+      "originalNumericId": 15194,
+      "runtimeSupported": true
+    },
+    "loadIdentity": {
+      "category": 3,
+      "displayName": "Winter Sweater",
+      "internalName": "Sprite_Clot_Sweater_Winter",
+      "numericId": 15194,
+      "records": [
+        {
+          "category": 3,
+          "displayName": "Winter Sweater",
+          "internalName": "Sprite_Clot_Sweater_Winter",
+          "numericId": 15194
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Clothes\\Winter Outfit\\Winter Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 16384,
+      "size": 59832
+    },
+    "sha256": {
+      "pe/headers.bin": "3fd8339a1576ea38b456fb7d1f7670b0ae8b045ba25d9724325b61b7fd4c63dd",
+      "pe/.text.bin": "8865727a1b1b7401542e8cd1bcc2d2c636b6784b3a52d617389654edcbb3c4a8",
+      "pe/.rdata.bin": "cb00fa836da463e092636e0c254ab06583ab18279ce629704e7c0cd04fb885d5",
+      "pe/.data.bin": "b0c0f40bced4a7675ef581a20ce328f540ef720afb2671ed348f8710e46d0da8",
+      "pe/.reloc.bin": "89c0ff4b8fa6b4f225efef49f7aabcd5e7e4359e7b648578a270884e71114bde"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATER_WINTER", "language": 1033, "codepage": 0, "rva": 17344, "size": 1973, "sha256": "6c5186e1fb2dbc13b9d6d0ae76f2cc4b8889ef5a9236316aed018da82190a366", "kind": "lnz", "file": "lnz/CLOT_SWEATER_WINTER.clz"},
+    {"type": "FLH", "name": "CLOT_SWEATER_WINTER", "language": 1033, "codepage": 0, "rva": 19320, "size": 652, "sha256": "2e5cd3ad2a432bb28832bfd37c35a9aff13ed9cbef560f0092097011d9938f88", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATER_WINTER.flh", "note": {"label": "Winter Sweater"}},
+    {"type": "FLH", "name": "CLOT_SWEATER_WINTER_AWAY", "language": 1033, "codepage": 0, "rva": 19976, "size": 212, "sha256": "d7937b02682590063daebe4e2e59f442b9b9f9bc12a7f89eba77d703e814334b", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATER_WINTER_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SWEATER_WINTER", "language": 1033, "codepage": 0, "rva": 20192, "size": 48756, "sha256": "e26fa145c41c40e24569a4a4fbe8329e69b5923d5b55e9f9eb2df618986a5f36", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATER_WINTER.bmp", "note": {"frames": "filmstrips/CLOT_SWEATER_WINTER.flh", "palette": "game", "label": "Winter Sweater"}},
+    {"type": "FLM", "name": "CLOT_SWEATER_WINTER_AWAY", "language": 1033, "codepage": 0, "rva": 68952, "size": 6888, "sha256": "aa250d189072e6f9dc0d75528b39695ffdeafaf93160cfa2d9353c35f2e6031c", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATER_WINTER_AWAY.bmp", "note": {"frames": "filmstrips/CLOT_SWEATER_WINTER_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATER_WINTER", "language": 1033, "codepage": 0, "rva": 75840, "size": 93, "sha256": "1857c07481eb7f7e45c00a5b73bf0fef884dcaa148f8b7212af3b582b91c4ec6", "kind": "text", "file": "text/BEVENT_CLOT_SWEATER_WINTER.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATER_WINTER", "language": 1033, "codepage": 0, "rva": 75936, "size": 68, "sha256": "2a433622fbb7b055cc44bdfa28911e8ba9d89dbcabeb60c2ef3965de4d9e74b3", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATER_WINTER.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 76008, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 76088, "size": 126, "sha256": "91c842a19c18604329ba7c863bbce00aac076c43bc0e21e3f9e54220a0848a5d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17264, "size": 76, "sha256": "44798d98448bb26b5293dca7b5ea9e2033f07a05962fe6e98fb9a9acf0d2989c", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "template": "DIALOG",
+  "caption": "How To Order",
+  "x": 94,
+  "y": 70,
+  "width": 228,
+  "height": 210,
+  "style": "0x90C000C0",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 45, "y": 127, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000"},
+    {"id": 9, "class": "Button", "text": "Help", "x": 131, "y": 127, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 65535, "class": "Static", "text": "\nCatz and Dogz make great gifts!", "x": 14, "y": 10, "width": 198, "height": 25, "style": "0x50820001", "exStyle": "0x00000000"},
+    {"id": 65535, "class": "Static", "text": "Dogz 5 and Catz 5 are available for Windows® 98/ME/2000/XP.\n\nThese and other great games are available for purchase online at the Ubi shop, www.ubi.com.", "x": 19, "y": 46, "width": 191, "height": 46, "style": "0x50020000", "exStyle": "0x00000000"},
+    {"id": 65535, "class": "Static", "text": "©2002 Ubi Soft Entertainment. Ubi Soft and the Ubi Soft Entertainment logo are registered trademarks.  Petz is a trademark, and Catz and Dogz are registered trademarks of Ubi Soft Entertainment, Inc.  Developed by Studio Mythos. All rights reserved.", "x": 19, "y": 148, "width": 184, "height": 47, "style": "0x50021000", "exStyle": "0x00000000"},
+    {"id": 65535, "class": "Static", "text": "VISA, Mastercard, American Express and Discover cards accepted.", "x": 19, "y": 98, "width": 182, "height": 19, "style": "0x50020000", "exStyle": "0x00000000"},
+    {"id": 65535, "class": "Static", "text": "", "x": 10, "y": 199, "width": 208, "height": 8, "style": "0x50020000", "exStyle": "0x00000000"}
+  ]
+}

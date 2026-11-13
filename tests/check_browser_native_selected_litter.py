@@ -51,7 +51,7 @@ def run(browser,origin,runtime,out):
         def capacity(value):assert len(slots()['slots'])==value,slots()
         def save_pets():
             # Observe the new status mutation: the File command row closes on click.
-            s.page.evaluate("()=>{window.__manualSaveReported=false;window.__saveObserver?.disconnect();const status=document.querySelector('main > p[aria-live=polite]');window.__saveObserver=new MutationObserver(()=>{if(!status.hidden)window.__manualSaveReported=true;});window.__saveObserver.observe(status,{childList:true,subtree:true});}")
+            s.page.evaluate("()=>{window.__manualSaveReported=false;window.__saveObserver?.disconnect();const status=document.querySelector('[data-game-status][aria-live=polite]');window.__saveObserver=new MutationObserver(()=>{if(!status.hidden)window.__manualSaveReported=true;});window.__saveObserver.observe(status,{childList:true,subtree:true});}")
             save_petz(s.page);s.poll("()=>window.__manualSaveReported",timeout=120)
             s.page.evaluate("()=>window.__saveObserver.disconnect()")
             s.page.get_by_role('status').filter(has_text='saved').first.wait_for(timeout=120000);s.check()
@@ -142,7 +142,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],required=True);p.add_argument('--evidence-prefix',required=True);a=p.parse_args()
     out=ROOT/a.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
     def hashes():
-        files=[p for directory in ('web','tests','petz','assets/native-application') for p in (ROOT/directory).rglob('*') if p.is_file() and '__pycache__' not in p.parts]+[fixture_pet_path(n) for n in ('Pouncer','Jeep','Chip')]
+        files=[p for directory in ('web','tests','petz','build/assets/native-application') for p in (ROOT/directory).rglob('*') if p.is_file() and '__pycache__' not in p.parts]+[fixture_pet_path(n) for n in ('Pouncer','Jeep','Chip')]
         return {str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     before=hashes();served={url:(ROOT/url.lstrip('/')).read_text(encoding='utf-8').replace("from '../web/","from '/").encode() for url in (EYES,CHEATS)};counts={k:0 for k in served}
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'maxPets':2})

@@ -1,0 +1,88 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Easter Basket.toy",
+  "origin": "legacy download",
+  "size": 626688,
+  "sha256": "00d9a19cbb441e49e642c6868f09e58de2c9b3f47866eeafb3d83509ac92f639",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:easter-basket",
+      "numericConflicts": [],
+      "originalNumericId": 10193,
+      "runtimeSupported": true
+    },
+    "loadIdentity": {
+      "category": 2,
+      "displayName": "Easter Basket",
+      "internalName": "Sprite_EBasket_X1",
+      "numericId": 10193,
+      "records": [
+        {
+          "category": 2,
+          "displayName": "Easter Basket",
+          "internalName": "Sprite_EBasket_X1",
+          "numericId": 10193
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Toyz\\Easter Basket.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 602112,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 622592,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 20480,
+      "size": 598616
+    },
+    "sha256": {
+      "pe/headers.bin": "9273d1ec485d756bd6c24214c734dd9662540df5ace192df4d852069304d18ec",
+      "pe/.text.bin": "eefde79e31d33941d641956761f58d1de4aff9a62a22f009b2f2ee5a8e5c8c2a",
+      "pe/.rdata.bin": "6584f288fabee910d6db0a4337d9e5d0b610e47c478e51e35aa6023713997508",
+      "pe/.data.bin": "097599493311c976b318f444d52c6de73cbdfdf3a711e8d8ca2b8ac3f076de23",
+      "pe/.reloc.bin": "73736f5c146a26dd3a5030e860a698284291683887d1ee4e1b567cad78eb800e"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "EBASKET_X1", "language": 1033, "codepage": 0, "rva": 21280, "size": 1052, "sha256": "311aaa275d85420d95ea9c01e46b2c6a63238de55f6ffc39727656ca2639dcc4", "kind": "filmstrips", "file": "filmstrips/EBASKET_X1.flh", "note": {"label": "Easter Basket"}},
+    {"type": "FLH", "name": "EBASKET_X1_AWAY", "language": 1033, "codepage": 0, "rva": 22336, "size": 212, "sha256": "781faf5c63cd97db67f9a046f464e9b8743e09c18f883eb7f8c4efbe1a293582", "kind": "filmstrips", "file": "filmstrips/EBASKET_X1_AWAY.flh"},
+    {"type": "FLM", "name": "EBASKET_X1", "language": 1033, "codepage": 0, "rva": 22552, "size": 586260, "sha256": "dd918477e090c234ceedc28ffc9d620484d5eae6cfa25e257f94aba9c001d96a", "kind": "filmstrips", "file": "filmstrips/EBASKET_X1.bmp", "note": {"frames": "filmstrips/EBASKET_X1.flh", "palette": "game", "label": "Easter Basket"}},
+    {"type": "FLM", "name": "EBASKET_X1_AWAY", "language": 1033, "codepage": 0, "rva": 608816, "size": 9924, "sha256": "54efdcceb4fd2fa3c101f62975b4c8de0c05b208479db7d0a024cb9c91e7b46f", "kind": "filmstrips", "file": "filmstrips/EBASKET_X1_AWAY.bmp", "note": {"frames": "filmstrips/EBASKET_X1_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_EBASKET_X1", "language": 1033, "codepage": 0, "rva": 618744, "size": 100, "sha256": "eee9225bf976da4de822ab11c9e60c94b32919767f26ef8fd98c7d0ac36fc638", "kind": "text", "file": "text/BEVENT_EBASKET_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_EBASKET_X1", "language": 1033, "codepage": 0, "rva": 618848, "size": 59, "sha256": "4c376bcdf08881bc9204957979f58666969f82fdb806c7eaca9a3c598cb0422e", "kind": "text", "file": "text/SOUNDS_EBASKET_X1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 618912, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 618992, "size": 104, "sha256": "776d3cf876fb25a053ed4aac41dd307c71e2ae316887240abf706ccf7ebb4ef1", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21200, "size": 76, "sha256": "97f3e81726d7b2b34fe89077f92738c6524cfccbebc94f2dbe9372c67dc752db", "kind": "load info", "file": "load info.json"}
+  ]
+}

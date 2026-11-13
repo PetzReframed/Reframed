@@ -7,6 +7,7 @@ from hashlib import sha256
 import json
 from pathlib import Path, PurePosixPath
 
+from petz.asset_root import ASSET_ROOT
 from petz.assets import AssetError, AssetStore
 from petz.audio import AudioAssets, atomic_write, export_audio
 from petz.cursor import CURSOR_BUNDLE_FILE, ORIGINAL_SHA256, decode_cursor_resources, extract_cursor_resources
@@ -34,7 +35,6 @@ from petz.native_petz4_breed_resources import (
     PETZ4_BREED_BUNDLE_FILE, decode_petz4_breed_resources, extract_petz4_breed_resources,
 )
 
-ASSET_ROOT = Path(__file__).resolve().parent.parent / "assets"
 BUNDLE_VERSION = 2
 
 

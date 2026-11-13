@@ -11,7 +11,7 @@ import {buildNativePet,nativeSavedPetWorldSource,nativeSavedPetWorldPython} from
 // Without them the named pet is read from the pinned fixture folder.
 export async function runSavedPetWorldOriginal(writable,context,{tickCount=Number(process.env.PETZ_SAVED_PET_TICKS??55),afterLiveTicks=null,beforeCompanionAdmission=null,familyMode=1,launchDay=null,companionName=null,companionSavedBytes=null,companionSavedStat=null,createWindowHandle=null,displaySize=null,primaryName='Pouncer',primaryBreed=null,primaryDefinitionPath=null,companionBreed='Siamese',companionDefinitionPath='\\Resource\\Catz\\Siamese.cat',mice=false,missingTextures=null,primaryPet=null,companionPet=null}={}){
  const root=fileURLToPath(new URL('..',import.meta.url));
- if(!existsSync(nativeSavedPetWorldPython)||!existsSync(`${root}/assets/source/manifest.json`)||(!primaryPet&&!existsSync(fixturePetPath(primaryName)))){context.skip(`Imported originals, ${primaryName} and project Python required`);return;}
+ if(!existsSync(nativeSavedPetWorldPython)||!existsSync(`${root}/build/assets/source/manifest.json`)||(!primaryPet&&!existsSync(fixturePetPath(primaryName)))){context.skip(`Imported originals, ${primaryName} and project Python required`);return;}
  const primary=primaryPet?await buildNativePet(primaryPet):null,built=companionPet?await buildNativePet(companionPet):null;
  if(primary){primaryName=primary.name;primaryBreed=primary.breed;primaryDefinitionPath=primary.definitionPath;}
  if(built){companionName=built.name;companionBreed=built.breed;companionDefinitionPath=built.definitionPath;companionSavedBytes??=built.bytes;companionSavedStat??=built.stat;}

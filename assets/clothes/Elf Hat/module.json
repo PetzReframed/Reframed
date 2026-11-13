@@ -1,0 +1,87 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Elf Hat.clo",
+  "origin": "legacy download",
+  "size": 40960,
+  "sha256": "f8b346256a9c4d75945c0b15ee69877e12d9a07d2e37f2a42b3c49b9f152fb3c",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:elf-hat",
+      "numericConflicts": [],
+      "originalNumericId": 15195,
+      "runtimeSupported": true
+    },
+    "loadIdentity": {
+      "category": 3,
+      "displayName": "Elf Hat",
+      "internalName": "Sprite_Clot_Hat_Elf",
+      "numericId": 15195,
+      "records": [
+        {
+          "category": 3,
+          "displayName": "Elf Hat",
+          "internalName": "Sprite_Clot_Hat_Elf",
+          "numericId": 15195
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Clothes\\Elf Costume\\Elf Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 20480,
+      "size": 14024
+    },
+    "sha256": {
+      "pe/headers.bin": "2e05ba841b0b82778dba46dfe43c5d53fdb596669996f08789777067cff2442f",
+      "pe/.text.bin": "e6bb2eb05b45659177b5bb850817255ddbaada5a86356d3bc96c4b687c40da1a",
+      "pe/.rdata.bin": "ede7caf88d399e9cedf18dc95bda505da9de9849e02b37456976f7cc6495b6cb",
+      "pe/.data.bin": "3104e1a95a83dac690c321c4232d309480246d96a3d668586d915242fca425c5",
+      "pe/.reloc.bin": "3fda13387fb0f76bb1c791057f9a984f945cfe0474689512f9be9a3d37c2fabe"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HAT_ELF", "language": 1033, "codepage": 0, "rva": 21280, "size": 4409, "sha256": "d459da008b2c7f264c0183076537d21f4f763d01e1e9886c253fd03dcb943d2f", "kind": "lnz", "file": "lnz/CLOT_HAT_ELF.clz"},
+    {"type": "FLH", "name": "CLOT_HAT_ELF_AWAY", "language": 1033, "codepage": 0, "rva": 25696, "size": 212, "sha256": "866f3731fd1d0c46590400801a48942577e00f8a1c1a40b709cbe3535e9c1e8d", "kind": "filmstrips", "file": "filmstrips/CLOT_HAT_ELF_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HAT_ELF_AWAY", "language": 1033, "codepage": 0, "rva": 25912, "size": 8272, "sha256": "e5bf6b569e32faf0ea3088b8b336507a8c471c234ce16e4410b86d56b1ef434b", "kind": "filmstrips", "file": "filmstrips/CLOT_HAT_ELF_AWAY.bmp", "note": {"frames": "filmstrips/CLOT_HAT_ELF_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HAT_ELF", "language": 1033, "codepage": 0, "rva": 34184, "size": 88, "sha256": "5ba748c6d3c96126c2ab8e79594f59006c1c6b423fcc8a3f428cd814769d8197", "kind": "text", "file": "text/BEVENT_CLOT_HAT_ELF.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HAT_ELF", "language": 1033, "codepage": 0, "rva": 34272, "size": 61, "sha256": "1631689ef5dfd56a4fc05f42a2784be460ab7c24211165185072ff85abd76779", "kind": "text", "file": "text/SOUNDS_CLOT_HAT_ELF.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 34336, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 34416, "size": 84, "sha256": "14ed443adf2aead9c3de3b9dac962ea3f6cfc5426379678db089e0527a541d20", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21200, "size": 76, "sha256": "d94a140d3f25b89a8aba7d766a205a60ac93f008b0c1dacf1ee43f14cf4f0b01", "kind": "load info", "file": "load info.json"}
+  ]
+}

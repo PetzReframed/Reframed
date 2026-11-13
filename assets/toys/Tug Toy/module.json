@@ -1,0 +1,71 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Tug Toy.toy",
+  "origin": "installation",
+  "size": 73110,
+  "sha256": "22b741b5c8320091ce926f4a217ee8bbd649a6b958f7b5fbc4cc09b5182affc0",
+  "manifest": {
+    "source": "Resource/Toyz/Tug Toy.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 32768,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 11840
+    },
+    "sha256": {
+      "pe/headers.bin": "fa122e10d1ccddd765f47f4acc5e6f204cf2ae3a2df443e735982c4a29396916",
+      "pe/.text.bin": "e1a18e8c63bb7045d48051ca0a69b654833b32a042faae1cd35eb99c34d018e2",
+      "pe/.rdata.bin": "fdf344d4251217c06911ec7767276dc23f9899f0a35a263d23180ab9f597be7e",
+      "pe/.data.bin": "1b7a6b5a60daeee42515ab0c0129018a2eca6e6256c98a1b017e3280f8c4c5de",
+      "pe/.reloc.bin": "340426cfe5aa8671697267fcc5c7684d066c50f81d78a683216b8335064cb18a",
+      "pe/debug.bin": "90e1fbf48f91a22f0bd8544161cd843af7413c49245ef5f80be21ba218d4ce4d"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "TUGS_X1", "language": 1033, "codepage": 0, "rva": 17120, "size": 2961, "sha256": "27f769ac0c8b4b3b5724e623f128c042386ea58e59ac10ef095eb4cf4366aa84", "kind": "sprites", "file": "sprites/TUGS_X1.spr", "note": {"label": "Tug Toy", "preview": "sprites/TUGS_X1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "TUGS_X1_AWAY", "language": 1033, "codepage": 0, "rva": 20088, "size": 3590, "sha256": "b2c414a96e8088cd4fa7511c44e6f16f62ae0b886e4f6b41ce762163a764bf52", "kind": "sprites", "file": "sprites/TUGS_X1_AWAY.spr", "note": {"preview": "sprites/TUGS_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_TUGS_X1", "language": 1033, "codepage": 0, "rva": 23680, "size": 42, "sha256": "ac4aeb9cb3f1ec2f4b00145dfbccb5a53ec3e3a104c3baf613c6b911675b215b", "kind": "text", "file": "text/BEVENT_TUGS_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_TUGS_X1", "language": 1033, "codepage": 0, "rva": 23728, "size": 60, "sha256": "f912215d8216fe215f38eb5b2537ec723c87cef40e18c66db303fe5f1accb5df", "kind": "text", "file": "text/SOUNDS_TUGS_X1.txt"},
+    {"type": "WAV", "name": "TUGS", "language": 1033, "codepage": 0, "rva": 23792, "size": 4272, "sha256": "9bd93935eceb5843106ee5d823dedd62a9815710dd45d56167337d8d30d75b7a", "kind": "sounds", "file": "sounds/TUGS.wav", "note": {"label": "tugs"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 28064, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 28144, "size": 74, "sha256": "cb9b953183f0ea230b9e60acd68ed1320b1b34b9c8f8a5732dff07ee0b02b441", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17040, "size": 76, "sha256": "3da4d984b4de14b889faeb825c63c02297c4cd77ebb95a496a49fa45901c55ef", "kind": "load info", "file": "load info.json"}
+  ]
+}

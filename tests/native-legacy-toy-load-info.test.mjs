@@ -16,20 +16,20 @@ import {createNativeCaseOptions} from '../web/native-case-options.js';
 import {createNativeOptionStorage} from '../web/native-option-storage.js';
 
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
-// The import record is kept outside the repository (assets/imports is ignored); without it the tests skip, as native-legacy-filmstrip.test.mjs does.
-const skip=existsSync('assets/imports/legacy-petz/inventory.json')?false:'the legacy import record assets/imports/legacy-petz/inventory.json is not present';
+// The legacy downloads are the tree's tracked record of them (tests/legacy_downloads.py: assets/index.json); their files are read from the built asset directory.
+const skip=existsSync('build/assets/source/manifest.json')?false:'the built asset directory (python -m tools.assets build) is missing';
 const original=skip?[]:JSON.parse(execFileSync('.venv/Scripts/python.exe',['-c',`
 from pathlib import Path
 import json,base64,hashlib
 from petz.assets import PeFile
 from petz.additional_assets import load_identity
-plan=json.loads(Path('assets/imports/legacy-petz/inventory.json').read_text())
-names=[Path(r['destination']).name for r in plan['files'] if r['destination'].endswith('.toy')]
+from tests.legacy_downloads import legacy_downloads
+names=[Path(r['destination']).name for r in legacy_downloads() if r['destination'].endswith('.toy')]
 names += ['Scarecrow Ragdoll.toy','Nest Bed.toy','Surprise.toy','Unicorn.toy','Bug Barn.toy']
-if Path('assets/source/Resource/Toyz/Roach Motel.toy').exists(): names.append('Roach Motel.toy')
+if Path('build/assets/source/Resource/Toyz/Roach Motel.toy').exists(): names.append('Roach Motel.toy')
 out=[]
 for name in dict.fromkeys(names):
- p=Path('assets/source/Resource/Toyz')/name;pe=PeFile(p)
+ p=Path('build/assets/source/Resource/Toyz')/name;pe=PeFile(p)
  out.append(dict(container='Toyz/'+name,sha256=hashlib.sha256(pe.data).hexdigest(),records=load_identity(p)['records'],strings=base64.b64encode(pe.get('6','63')).decode(),data=base64.b64encode(pe.get('10','1003')).decode()))
 print(json.dumps(out))
 `],{encoding:'utf8'}));

@@ -106,4 +106,79 @@ class IndexTests(unittest.TestCase):
             compression.CompressionIndex(self.root, self.out, 'bundle')
 
 
+class BrotliIndexTests(unittest.TestCase):
+    """Python cannot decode brotli: these use a stand-in file, since the index checks identity, not content."""
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name) / 'raw'; self.root.mkdir()
+        self.out = Path(self.temp.name) / 'encoded'
+        self.path = self.root / 'app.js'; self.raw = b'original code ' * 400
+        self.path.write_bytes(self.raw)
+        self.manifest = prepare(self.root, self.out, 'engine')
+        self.packed = b'stand-in for a brotli stream'
+        self.manifest['entries'][0].update(br=digest(self.packed) + '.br', brSize=len(self.packed), brSha256=digest(self.packed))
+        (self.out / (digest(self.packed) + '.br')).write_bytes(self.packed)
+        self.rewrite()
+
+    def rewrite(self):
+        (self.out / compression.MANIFEST).write_text(json.dumps(self.manifest))
+
+    def index(self):
+        return compression.CompressionIndex(self.root, self.out, 'engine')
+
+    def test_negotiation_prefers_brotli_then_gzip_then_identity(self):
+        cases = [('br, gzip, deflate', 'br'), ('gzip, br', 'br'), ('gzip', 'gzip'), ('br;q=0.5, gzip', 'gzip'),
+                 ('br;q=0, gzip;q=0', 'identity'), ('br', 'br'), ('*', 'br'), ('br;q=0,*', 'gzip'),
+                 ('br,identity;q=0', 'br'), ('identity', 'identity'), (None, 'identity'), ('br;q=0.2,identity;q=0.5', 'identity'),
+                 ('*;q=0', None), ('BR;Q=1', 'br')]
+        for header, expected in cases:
+            with self.subTest(header=header):
+                self.assertEqual(compression.negotiate_encoding(header, True, True), expected)
+        self.assertEqual(compression.negotiate_encoding('br, gzip', True, False), 'gzip')
+        self.assertEqual(compression.negotiate_encoding('br', False, False), 'identity')
+
+    def test_both_representations_are_indexed_and_checked_against_the_raw_bytes(self):
+        index = self.index()
+        self.assertEqual(set(index.codings(self.path)), {'gzip', 'br'})
+        self.assertEqual(index.codings(self.root / 'unlisted.js'), ())
+        self.assertEqual(index.encoded_body(self.path, self.raw, 'br'), self.packed)
+        self.assertEqual(index.encoded_body(self.path, self.raw), gzip_bytes(self.raw))
+        self.assertIsNone(index.encoded_body(self.path, b'x' * len(self.raw), 'br'))
+
+    def test_a_brotli_file_that_is_not_the_recorded_one_fails_readiness(self):
+        entry = self.manifest['entries'][0]
+        (self.out / entry['br']).write_bytes(b'y' * len(self.packed))
+        with self.assertRaisesRegex(ValueError, 'checksum'): self.index()
+        (self.out / entry['br']).write_bytes(self.packed)
+        for change in (lambda e: e.update(br='../outside.br'), lambda e: e.update(brSize=e['rawSize']),
+                       lambda e: e.update(brSha256='0' * 64), lambda e: e.pop('brSize')):
+            original = dict(entry); change(entry); self.rewrite()
+            with self.assertRaises(ValueError): self.index()
+            entry.clear(); entry.update(original)
+
+    def test_verified_body_serves_from_the_start_check_until_a_file_changes(self):
+        index = self.index(); entry = self.manifest['entries'][0]
+        self.assertEqual(index.verified_body(self.path, 'identity'), (self.raw, entry['rawSha256']))
+        self.assertEqual(index.verified_body(self.path, 'gzip'), (gzip_bytes(self.raw), entry['gzipSha256']))
+        self.assertEqual(index.verified_body(self.path, 'br'), (self.packed, entry['brSha256']))
+        self.assertIsNone(index.verified_body(self.root / 'unlisted.js', 'identity'))
+        self.assertIsNone(index.verified_body(self.path, 'deflate'))
+        encoded = self.out / entry['br']; encoded.write_bytes(self.packed + b'!')
+        self.assertIsNone(index.verified_body(self.path, 'br'))
+        self.assertIsNotNone(index.verified_body(self.path, 'gzip'))
+        self.path.write_bytes(self.raw + b'!')  # the raw file changed: none of its representations is served
+        for coding in ('identity', 'gzip', 'br'):
+            self.assertIsNone(index.verified_body(self.path, coding))
+
+    def test_help_packet_index(self):
+        help_root = Path(self.temp.name) / 'help'; help_root.mkdir(); out = Path(self.temp.name) / 'help-encoded'
+        (help_root / 'petz5-help.json').write_bytes(b'{"topics":"' + b'help ' * 400 + b'"}')
+        manifest = prepare(help_root, out, 'help')
+        index = compression.CompressionIndex(help_root, out, 'help')
+        self.assertEqual(index.codings(help_root / 'petz5-help.json'), ('gzip',))
+        manifest['entries'][0]['path'] = 'other.json'; (help_root / 'other.json').write_bytes((help_root / 'petz5-help.json').read_bytes())
+        (out / compression.MANIFEST).write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, 'help'): compression.CompressionIndex(help_root, out, 'help')
+
+
 if __name__ == '__main__': unittest.main()

@@ -11,7 +11,7 @@ EH={14824: ([429065504, 1, 268450312], [[-1, 268444416]]), 14864: ([429065504, 1
 class MedicineBottleSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=ROOT/'assets/source/Resource/Toyz/Medicine Bottle.toy';cls.p=pefile.PE(str(cls.path));cls.exe=pefile.PE(r'D:\Others\Petz 5\Petz 5.exe');cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=ROOT/'build/assets/source/Resource/Toyz/Medicine Bottle.toy';cls.p=pefile.PE(str(cls.path));cls.exe=pefile.PE(r'D:\Others\Petz 5\Petz 5.exe');cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def test_exact_identity_complete_bodies_and_eh(self):
   self.assertEqual(hashlib.sha256(self.path.read_bytes()).hexdigest(),'1e2c450aa14095b2990e1664b478712d04c6a1c77cf858d7dc7706fa1b6a81c7')
   for a,(n,sha)in BODIES.items():

@@ -1,0 +1,78 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Milk Bottle.toy",
+  "origin": "installation",
+  "size": 106006,
+  "sha256": "82d67511974b7fc800da6090d969c97929a4fd4e904e17573ee047875b30c278",
+  "manifest": {
+    "source": "Resource/Toyz/Milk Bottle.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 45056,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 61440,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 65536,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 41096
+    },
+    "sha256": {
+      "pe/headers.bin": "10724c63c4e7ee298b1b2b38e03da4b4d6c5d547611fcff356f10aa17b872574",
+      "pe/.text.bin": "020371efdbc7326688f7d7510c5cdc6e70c8c50838a21cfc15f710987a6963a5",
+      "pe/.rdata.bin": "b55c8b44e7cba7a9e9b03454a1bd34f52265bdb3c06896d28f1fbf5e1b1e9797",
+      "pe/.data.bin": "5871d8a19c7a66fbaf858fce9d9d3698d064812c2d65f8a725c8e4a67a6eb4e0",
+      "pe/.reloc.bin": "53ad9393a61b271a8df48a8b6005f63c8ae56d76785da783e44511796dc31ae1",
+      "pe/debug.bin": "dce9ca40434b2b8ccad1d29ebe090962d2067e25b196deb5d62d44344f7ccb34"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "MILK_X1", "language": 1033, "codepage": 0, "rva": 17696, "size": 2517, "sha256": "59db74245b4f9a1c8617184b705d346f93884aa4789b0f80cd09243e43c37519", "kind": "sprites", "file": "sprites/MILK_X1.spr", "note": {"label": "Milk Bottle", "preview": "sprites/MILK_X1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "MILK_X1_AWAY", "language": 1033, "codepage": 0, "rva": 20216, "size": 7641, "sha256": "a47163a679e9dbc709bef1be0b9e22224de6cd0f01887819f4207c46f2d302f6", "kind": "sprites", "file": "sprites/MILK_X1_AWAY.spr", "note": {"preview": "sprites/MILK_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_MILK_X1", "language": 1033, "codepage": 0, "rva": 27864, "size": 42, "sha256": "9e3879f26b9e481825ffb2752406786f0a37003e5d36ab7c884572675635c54e", "kind": "text", "file": "text/BEVENT_MILK_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_MILK_X1", "language": 1033, "codepage": 0, "rva": 27912, "size": 188, "sha256": "cd1c1adcf1a839dd72b5677a543d05854bbe49d5778c1eba21b54b86429e5fb5", "kind": "text", "file": "text/SOUNDS_MILK_X1.txt"},
+    {"type": "TXT", "name": "VOICEREC_MILK_X1", "language": 1033, "codepage": 0, "rva": 28104, "size": 892, "sha256": "af9718501c839c59ed44919f2ac328f923b48e94ee5a9d52727094a9dbf0b1a3", "kind": "text", "file": "text/VOICEREC_MILK_X1.txt"},
+    {"type": "WAV", "name": "POPOUT", "language": 1033, "codepage": 0, "rva": 29000, "size": 3260, "sha256": "992fcb6abb9a260a0070b917c0ec5df3c9d48b069db7f87ede8f3f66768d5406", "kind": "sounds", "file": "sounds/POPOUT.wav", "note": {"label": "popout", "shipped": {"riffSize": 3260, "dataSize": 3175}, "wavSha256": "337d7fabf096982a1ef9651bbbf9792e242f29ac02e9548568b525be593eca5f"}},
+    {"type": "WAV", "name": "TY_MILKBOTTLE01", "language": 1033, "codepage": 0, "rva": 32264, "size": 4198, "sha256": "db1bf66aa46b029c0fc037ef0653097e161e2dbc891babfe7faf1ea02c234b95", "kind": "sounds", "file": "sounds/TY_MILKBOTTLE01.wav", "note": {"label": "ty_milkbottle01", "shipped": {"riffSize": 4197, "dataSize": 4105}, "wavSha256": "a9be7386e7b73c976cea26f4d5806ce87e9445b0bd7cb37111fbcaba8500915f"}},
+    {"type": "WAV", "name": "TY_MILKBOTTLE02", "language": 1033, "codepage": 0, "rva": 36464, "size": 3610, "sha256": "c34953c4ef009968eaf3fad3a36783a22d36eff24a25adeb3e58c5671365d292", "kind": "sounds", "file": "sounds/TY_MILKBOTTLE02.wav", "note": {"label": "ty_milkbottle02", "shipped": {"riffSize": 3610, "dataSize": 3525}, "wavSha256": "c12de225f5d54c3ef7b43094aa65078b65d407fc61099459383ae109eea669ee"}},
+    {"type": "WAV", "name": "TY_MILKBOTTLE03", "language": 1033, "codepage": 0, "rva": 40080, "size": 3792, "sha256": "9be638945630455dc15156f87355e8d2e37a20a701c4425a4ec44eb6bec0952f", "kind": "sounds", "file": "sounds/TY_MILKBOTTLE03.wav", "note": {"label": "ty_milkbottle03", "shipped": {"riffSize": 3792, "dataSize": 3703}, "wavSha256": "0706dc5db661005b934a447ea1dbc5bd707cfae51e7a65ff39eb61ebc194253c"}},
+    {"type": "WAV", "name": "TY_MILKBOTTLE04", "language": 1033, "codepage": 0, "rva": 43872, "size": 4644, "sha256": "7e189b17e41892824ee19f7a9a6f0792014ef0f639880bffa6da60ca552686e4", "kind": "sounds", "file": "sounds/TY_MILKBOTTLE04.wav", "note": {"label": "ty_milkbottle04", "shipped": {"riffSize": 4643, "dataSize": 4551}, "wavSha256": "96171443c9c151b5cac00a13bd1e7a85a192c59da2d9c115d6f03fe6ce29ca66"}},
+    {"type": "WAV", "name": "TY_MILKBOTTLE05", "language": 1033, "codepage": 0, "rva": 48520, "size": 4826, "sha256": "d7c5466478a9a04c6cc6e26ec2649cf9e2937b7eea37916c122ed6b8e7bec6b4", "kind": "sounds", "file": "sounds/TY_MILKBOTTLE05.wav", "note": {"label": "ty_milkbottle05", "shipped": {"riffSize": 4825, "dataSize": 4730}, "wavSha256": "299b1d2669f841f347f44dc215e42be2b4cdf5a116d9e1010a99995719ae91a9"}},
+    {"type": "WAV", "name": "TY_MILKBOTTLE06", "language": 1033, "codepage": 0, "rva": 53352, "size": 3952, "sha256": "d857c37178c2fb62504ce0e75cda74bd447d05f3e8e7d197450ed69719222ed1", "kind": "sounds", "file": "sounds/TY_MILKBOTTLE06.wav", "note": {"label": "ty_milkbottle06", "shipped": {"riffSize": 3951, "dataSize": 3862}, "wavSha256": "2e6a7629ce638555c92cbb6f47474c9905b537e40d34bcbea469c00439c41c8f"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 57304, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 57384, "size": 90, "sha256": "49cb55a7174c6dd915fa152dc8e36a1275955bb3a929ad66702040a00bf036c4", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17616, "size": 76, "sha256": "7f11bb7ebf1ef1cb8f5eeef171a767b3396add95233221b0dbe1af911f34bfae", "kind": "load info", "file": "load info.json"}
+  ]
+}

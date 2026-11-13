@@ -35,7 +35,7 @@ from tests.check_browser_native_goto import SAVED_PET, PET, AREA, SNAPSHOT, trav
 from tests.check_browser_native_carrying import ACTOR, PAGE
 from tests.check_browser_native_garden import CASE_ROW, centre
 from tests.check_browser_native_flower_seeds import NAV
-from tests.check_browser_native_options import menu
+from tests.check_browser_native_options import menu,unlock_supported_toys
 
 OFFER_UPDATES = 120
 EAT_UPDATES = 2400
@@ -156,7 +156,7 @@ def run(browser, origin, runtime):
         # The default Case has no treat box: Cheat Options adds the supported toys to it.
         menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible')
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
-        poll(busy); panel.get_by_role('button', name='Unlock supported toys', exact=True).click(); poll(busy)
+        poll(busy); unlock_supported_toys(panel); poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close', exact=True).click()
         # The Beef Treat Box from the Case (scrolling the Case's toy row as the vacuum check does).
         name = BOX.split('/')[-1]

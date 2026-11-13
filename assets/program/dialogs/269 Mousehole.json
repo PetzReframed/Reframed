@@ -1,0 +1,24 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Mousehole",
+  "x": 0,
+  "y": 0,
+  "width": 314,
+  "height": 154,
+  "style": "0x80C000C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": 206,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 10001, "class": "Button", "text": "Next", "x": 199, "y": 131, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 10000, "class": "Button", "text": "Prev", "x": 64, "y": 132, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4974, "class": "Static", "text": "", "x": 13, "y": 14, "width": 51, "height": 65, "style": "0x40000007", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Now you can define a mousehole.  Mice come in and out of mouseholes -- unless they're covered up.  You can have as many mouseholes as you like.", "x": 70, "y": 14, "width": 214, "height": 27, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Click the \"New Mousehole\" button, and then place the mousehole where you want it.", "x": 68, "y": 44, "width": 220, "height": 21, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Be sure to place the mousehole below the horizon, or mice won't be able to get to it!", "x": 69, "y": 68, "width": 227, "height": 19, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1247, "class": "Button", "text": "New Mousehole", "x": 89, "y": 101, "width": 64, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1236, "class": "Button", "text": "Clear All", "x": 193, "y": 101, "width": 64, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

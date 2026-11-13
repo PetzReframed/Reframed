@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Elephant Sweater.clo",
+  "origin": "installation",
+  "size": 128999,
+  "sha256": "e0ee97794129c5b076bc2c51b6430abc3e623e942cccae58815b5ddd95ca6714",
+  "manifest": {
+    "source": "Resource/Clothes/Elephant Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 69632,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 86016,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 90112,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 66136
+    },
+    "sha256": {
+      "pe/headers.bin": "cfe5b566128f45981b65235c528f832caf5428139b2cba3c77cd001a914f7eb8",
+      "pe/.text.bin": "da00765d27fde48a04a650f277840e1ca27eef93dffed3bdd9409f4321e404d4",
+      "pe/.rdata.bin": "20c03f5a87652cd49a3792919444828323f2b49f2006b61164d7d5c6eb06e8d9",
+      "pe/.data.bin": "b651450977f1ffc7ad23f968f563f51c2468ebe6b69a1783ff52426025c55db6",
+      "pe/.reloc.bin": "16e20f35f3263e0855ace92b5521eabfa1fb10840ae0acd8a07d17e2ba8c9de6",
+      "pe/debug.bin": "2450a831a700be3f5d178885415f069c876150e183932e19d4f3a7b3c5efc841"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Easter Sweater/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "ELEPHANT2", "language": 1033, "codepage": 0, "rva": 80128, "size": 2100, "sha256": "b615e00c97b9af5c3a5fcb0fd858bb153748ad80dddd2e53e28ba5529ee4d1c6", "kind": "bitmaps", "file": "bitmaps/ELEPHANT2.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERELEPHANT", "language": 1033, "codepage": 0, "rva": 17376, "size": 3582, "sha256": "e2569fa4e05848c830a01dc5e423f057b702e445ac296abba1700406b441f630", "kind": "lnz", "file": "lnz/CLOT_SWEATERELEPHANT.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERELEPHANT", "language": 1033, "codepage": 0, "rva": 20960, "size": 53535, "sha256": "7e439b10340cbc6f8d055358f0db9831c2cd7bfd8035ba30a93d81097bc8013d", "kind": "sprites", "file": "sprites/CLOT_SWEATERELEPHANT.spr", "note": {"label": "Elephant Sweater", "preview": "sprites/CLOT_SWEATERELEPHANT.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERELEPHANT_AWAY", "language": 1033, "codepage": 0, "rva": 74496, "size": 5632, "sha256": "197d7727f23c069c4a975c11b15cdc751d1ead19fc007494d682ba3577652ae5", "kind": "sprites", "file": "sprites/CLOT_SWEATERELEPHANT_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERELEPHANT_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERELEPHANT", "language": 1033, "codepage": 0, "rva": 17328, "size": 42, "sha256": "64371a2f6709a430ff17d47479fe9ce5867373f28fd80cb10b7774e32df47f57", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERELEPHANT.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERELEPHANT", "language": 1033, "codepage": 0, "rva": 82232, "size": 69, "sha256": "49f1d2071ce729202bed5b80c7dc8ec455230059dc8f99ffc9734c8af5775266", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERELEPHANT.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 82304, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 82384, "size": 136, "sha256": "4d17777ebecf9869376ea041e23cae83fb5e564627fc126ab984ccd1c4b5620d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17248, "size": 76, "sha256": "70990200aea084c5d432f1a3a945a1ef44e692289988d1b1dc7f753872ea3080", "kind": "load info", "file": "load info.json"}
+  ]
+}

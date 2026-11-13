@@ -1,0 +1,5 @@
+{
+ "TYUNIC_CLIPCLOPPUTDOWN": {"file": "sounds/TYUNIC_CLIPCLOPPUTDOWN.wav", "label": "TYunic_clipclopputdown", "format": "PCM 16-bit, 22050 Hz, mono, 0.455 s", "lists": {"Toyz/Unicorn.toy SOUNDS_CHEW_U1": [0]}},
+ "TYUNIC_NAYPICKUP": {"file": "sounds/TYUNIC_NAYPICKUP.wav", "label": "TYunic_naypickup", "format": "PCM 16-bit, 22050 Hz, mono, 3.952 s", "lists": {"Toyz/Unicorn.toy SOUNDS_CHEW_U1": [1]}},
+ "TYUNIC_SNORTPICKUP": {"file": "sounds/TYUNIC_SNORTPICKUP.wav", "label": "TYunic_snortpickup", "format": "PCM 16-bit, 22050 Hz, mono, 3.983 s", "lists": {"Toyz/Unicorn.toy SOUNDS_CHEW_U1": [2]}}
+}

@@ -98,3 +98,18 @@ test('Plan 21 Area +100 reaches MakeHoleHere on DownloadArea-derived areas and s
  const dig=createNativePlanDig(f.world);assert.equal(dig.areaVirtual(area,area.field0,0x100,{field0:9,field4:8}),null);assert.deepEqual(calls,[[true,0xb4,9]]);
  for(const address of[0x5b590c,0x5b7c54])assert.equal(dig.areaVirtual({field0:{address}},{address},0x100,{field0:0,field4:0}),null);assert.equal(calls.length,1);
 });
+// A pet digs in a custom playscene: the Editor Area's own +128 (Area_Editor::GetHoleTypeName 1000e480) names the hole by
+// the hole kind the author chose for the point (the scene's +c88 here), not by the surface map.
+test('the Editor Area names a hole by the hole kind of the point: S1, D1, G1, and none for kind 0',async()=>{const {nativeEditorAreaTables}=await import('../web/native-editor-area-construction.js');
+ const f=fixture(),area=f.world.allocateNativePetConstruction(0x102c);f.heap.bytes(area).fill(0);area.field0=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}).root;
+ const kind=n=>new DataView(f.heap.bytes(area).buffer,f.heap.bytes(area).byteOffset).setInt32(0xc88,n,true);
+ for(const [value,name] of [[1,'S1'],[2,'D1'],[3,'G1']]){kind(value);const out=new Uint8Array(4).fill(0x55);assert.equal(f.api.surfaceName(area,{field0:1,field4:2},out),1);assert.equal(Buffer.from(out.subarray(0,3)).toString('latin1'),name+'\0');}
+ for(const value of [0,4]){kind(value);const out=new Uint8Array(4).fill(0x55);assert.equal(f.api.surfaceName(area,{field0:1,field4:2},out),0);assert.deepEqual([...out],[0x55,0x55,0x55,0x55]);}
+ kind(2);f.world.global66a810={manager:1};const events=[];f.world.allocateNativeHoleId4ac930=()=>2017;f.world.initializeNativeHole49ba90=(hole,id,point,name)=>events.push(Buffer.from(name.subarray(0,3)).toString('latin1'));f.world.addNativeHole4cdf00=(m,hole,scene)=>events.push(scene===area);
+ assert.equal(f.api.makeHoleHere(area,{field0:40,field4:50}).execution.field0,NATIVE_HOLE_TABLES.root);assert.deepEqual(events,['D1\0',true]);kind(0);assert.equal(f.api.makeHoleHere(area,{field0:40,field4:50}),null);
+});
+test('Plan 21 Area +100 reaches MakeHoleHere in a custom playscene: the Editor Area keeps DownloadArea::MakeHoleHere 4b0740',async()=>{
+ const {createNativePlanDig}=await import('../web/native-plan-dig.js'),{nativeEditorAreaTables}=await import('../web/native-editor-area-construction.js'),f=fixture(),area=f.world.allocateNativePetConstruction(0x102c);f.heap.bytes(area).fill(0);
+ area.field0=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}).root;f.world.invokeUnknownNativeDigPlanAreaVirtual=()=>assert.fail('unrecovered Area +100');
+ assert.equal(createNativePlanDig(f.world).areaVirtual(area,area.field0,0x100,{field0:9,field4:8}),null); // hole kind 0: no hole here
+});

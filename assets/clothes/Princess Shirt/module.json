@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Princess Shirt.clo",
+  "origin": "installation",
+  "size": 112597,
+  "sha256": "a936a51837f40f5d4f86b93c947f8d09360980537e47dbe5da900655a5516bd8",
+  "manifest": {
+    "source": "Resource/Clothes/Princess Shirt.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 53248,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 69632,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 73728,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 50840
+    },
+    "sha256": {
+      "pe/headers.bin": "6878eaec473cbea3c4718371a499c4fb2193f8de004d546c93daf877ac78fee6",
+      "pe/.text.bin": "da00765d27fde48a04a650f277840e1ca27eef93dffed3bdd9409f4321e404d4",
+      "pe/.rdata.bin": "486e0cc4fbc8b5fce8e0d685f066988f490e39055fc96ee06f64640ca63ddb0a",
+      "pe/.data.bin": "0a9046e8389d6cbf762246f3d0f17ddcde633a88608c4a8e4033689f60644da1",
+      "pe/.reloc.bin": "16e20f35f3263e0855ace92b5521eabfa1fb10840ae0acd8a07d17e2ba8c9de6",
+      "pe/debug.bin": "6d45b93960d583da44cccea1bb704ed9b3959675062099026a6b3d478d09209f"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Easter Sweater/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Elephant Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATERPRINCESS", "language": 1033, "codepage": 0, "rva": 17264, "size": 1886, "sha256": "a90d3675f6a4fcb3dfcba483ee06b0e5855ae9d487614c1d64676b1022bda2ac", "kind": "lnz", "file": "lnz/CLOT_SWEATERPRINCESS.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERPRINCESS", "language": 1033, "codepage": 0, "rva": 19152, "size": 43038, "sha256": "f2c2b516da51b0a9c41161b2d784ad3c063dcf07dcfda3575977a189bc674367", "kind": "sprites", "file": "sprites/CLOT_SWEATERPRINCESS.spr", "note": {"label": "Princess Shirt", "preview": "sprites/CLOT_SWEATERPRINCESS.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERPRINCESS_AWAY", "language": 1033, "codepage": 0, "rva": 62192, "size": 4746, "sha256": "f26d4dedce8d6f5e2db0b1e9cc48ffb06164a2abf085b8722b0b96a4e1b2d77f", "kind": "sprites", "file": "sprites/CLOT_SWEATERPRINCESS_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERPRINCESS_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERPRINCESS", "language": 1033, "codepage": 0, "rva": 17216, "size": 42, "sha256": "533710bc18d03de2c1e3472a56e8a11448b6d29ea177a6af3689477ee2d05239", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERPRINCESS.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERPRINCESS", "language": 1033, "codepage": 0, "rva": 66944, "size": 69, "sha256": "90231cd162b34f01f067df6e78a7cedb64bcaa2b60df2c79354d1277918665df", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERPRINCESS.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 67016, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 67096, "size": 128, "sha256": "f6d00f1b333824341359a1b1bbe8cafd48a2876111baae1840ea10e6fb3c8cdf", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17136, "size": 76, "sha256": "a1d59e5d53cf3de63cfdf81178fae41428ebb636ed3770cd55e6f282e5543ae6", "kind": "load info", "file": "load info.json"}
+  ]
+}

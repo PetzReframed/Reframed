@@ -39,7 +39,7 @@ def run(browser, origin, runtime):
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and not m.text.startswith('Failed to load resource:') else None)
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
         page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
-        status = page.locator('main > p[role]')
+        status = page.locator('[data-game-status][role=status]')  # the game's status box (createBrowserGameStatus), inside the game viewport
 
         def pick(stage, files, message):
             names = [n for n, _ in files]; page.evaluate(PICK, [[n, encode(b)] for n, b in files])

@@ -29,8 +29,8 @@ def text(value):
     return struct.pack('<i', len(value)) + value
 
 
-def ancestry(name, adopter, parents=()):
-    out = os.urandom(16) + text(name) + text(b'Calico') + text(adopter) + bytes(12) + b'\0'
+def ancestry(name, adopter, parents=(), dates=(0, 0), flags=0):
+    out = os.urandom(16) + text(name) + text(b'Calico') + text(adopter) + struct.pack('<iii', dates[0], dates[1], 0) + bytes([flags])
     for index in range(2):
         out += (b'\1' + parents[index]) if index < len(parents) else b'\0'
     return out
@@ -46,7 +46,7 @@ def genome():
 
 def build_pet(name=b'Biscuit', breed=b'Calico', path=None, species=0, owner=b'Owner Alpha', comment=b'Likes yarn',
               rows=(b'An old note',), lnz=b'[Species]\n1\n', brain=50, dependent=0, offspring=0, unborn=0, litter=0,
-              history=0, family=None, picture=None, tail=b'', guid=None):
+              history=0, family=None, picture=None, tail=b'', guid=None, sex=0, fixed=0, age=None):
     header = bytearray(0x330)
     struct.pack_into('<h', header, 0, 3000)
     header[2:2 + len(name)] = name
@@ -55,9 +55,9 @@ def build_pet(name=b'Biscuit', breed=b'Calico', path=None, species=0, owner=b'Ow
     header[0x202:0x202 + len(path)] = path
     struct.pack_into('<iiI', header, 0x310, species, 0x10000, 0x0ACB0003)
     header[0x320:0x330] = guid or os.urandom(16)
-    payload = STATE + bytes(1 + 32 + 1 + 32 + 0x960) + struct.pack('<9i', *([brain] * 9)) + bytes(4 + 6)
+    payload = STATE + bytes(1 + 32 + 1 + 32 + 0x960) + struct.pack('<9i', *([brain] * 8 + [brain if age is None else age])) + bytes(4 + 6)
     payload += struct.pack('<i', 512) + bytes(512) + struct.pack('<i', 15) + bytes(60) + struct.pack('<i', 512) + bytes(2048) + bytes(4)
-    payload += STATE + aggregate(lnz) + STATE + bytes([0, 0, dependent, unborn])
+    payload += STATE + aggregate(lnz) + STATE + bytes([sex, fixed, dependent, unborn])
     payload += struct.pack('<i', history) + b''.join(bytes(8) + struct.pack('<i', 0) * 2 for _ in range(history if 0 <= history < 100 else 0))
     payload += struct.pack('<i', 0) + genome() + struct.pack('<i', litter)
     if unborn:
@@ -99,12 +99,29 @@ class PetFileTests(unittest.TestCase):
             self.assertNotIn(typed, clean)
         self.assertIn(b'Biscuit', clean)
         self.assertIn(b'Mother', clean)
-        self.assertEqual(clean.count(b'Adoption Center'), 2)  # both adopters; the owner is emptied
+        self.assertEqual(clean.count(b'unknown'), 2)  # both adopters; the owner is emptied
         cleaned = read_pet(clean, BREEDS)
         self.assertEqual((cleaned['name'], cleaned['owner'][1], cleaned['comment'][1]), ('Biscuit', 0, 0))
 
     def test_pregnant_pet_is_accepted(self):
         read_pet(build_pet(unborn=1, litter=2), BREEDS)
+
+    def test_facts_are_read_where_the_game_reads_them(self):
+        # The default synthetic pet: a male with a known first parent (born), no dates, not purebred, age = its ninth trait.
+        self.assertEqual(read_pet(build_pet(), BREEDS)['facts'], {'age': 50, 'female': False, 'fixed': False, 'pregnant': False, 'born': True, 'date': 0, 'purebred': False, 'noPregnancyLine': False})
+        adopted = build_pet(sex=1, fixed=1, age=12, family=ancestry(b'Biscuit', b'Owner Alpha', dates=(1_700_000_000, 1_650_000_000), flags=1))
+        self.assertEqual(read_pet(adopted, BREEDS)['facts'], {'age': 12, 'female': True, 'fixed': True, 'pregnant': False, 'born': False, 'date': 1_650_000_000, 'purebred': True, 'noPregnancyLine': False})
+        flagged = bytearray(adopted); struct.pack_into('<I', flagged, 0x314, 0x10008); self.assertTrue(read_pet(reseal(flagged), BREEDS)['facts']['noPregnancyLine'])
+        # The date is +14 (the second value) or, when that is zero, +18 (the first); bit 1 of the flags is not the purebred bit.
+        first_only = build_pet(family=ancestry(b'Biscuit', b'x', dates=(1_700_000_000, 0), flags=2))
+        self.assertEqual({k: read_pet(first_only, BREEDS)['facts'][k] for k in ('date', 'purebred', 'born')}, {'date': 1_700_000_000, 'purebred': False, 'born': False})
+        # A pregnant pet: the facts are the mother's, not those of the unborn litter's family record.
+        mother = build_pet(sex=1, unborn=1, litter=1, family=ancestry(b'Biscuit', b'x', dates=(5, 7), flags=1))
+        self.assertEqual({k: read_pet(mother, BREEDS)['facts'][k] for k in ('pregnant', 'date', 'purebred', 'born')}, {'pregnant': True, 'date': 7, 'purebred': True, 'born': False})
+        # The facts survive the sanitizing copy, and the picture block starts at its marker.
+        clean = sanitize(adopted, BREEDS); pet = read_pet(clean, BREEDS)
+        self.assertEqual(pet['facts'], read_pet(adopted, BREEDS)['facts']); self.assertEqual(clean[pet['picture']:pet['picture'] + len(PICTURE)], PICTURE)
+        self.assertEqual(len(clean) - pet['picture'], len(PICTURE) + 4 + 40 + 25920 + 5024)
 
     def test_rejected_classes(self):
         pet = build_pet()
@@ -371,6 +388,31 @@ class StoreTests(unittest.TestCase):
             with self.assertRaises(RehomingRejected):
                 target.adopted(receipt['id'], {'claim': 'nothex'}, '203.0.113.9')
 
+    def test_preview_of_a_listed_pet_gives_facts_and_the_picture_block_only(self):
+        with store() as (target, clock, root):
+            dib = struct.pack('<IiiHHIIiiII', 40, 108, 80, 1, 24, 0, 25920, 0, 0, 0, 0) + bytes(range(256)) * 101 + bytes(64) + bytes(5024)
+            receipt = upload(target, build_pet(sex=1, fixed=1, age=30, picture=dib, family=ancestry(b'Biscuit', b'Owner Alpha', dates=(9, 1_650_000_000), flags=1)))
+            stored = next((root / 'available').glob('*.pet')); os.utime(stored, (clock.now - 3600, clock.now - 3600))
+            shown = target.preview(receipt['id'])
+            self.assertEqual({k: shown[k] for k in ('id', 'name', 'breed', 'species', 'since', 'facts')}, {'id': receipt['id'], 'name': 'Biscuit', 'breed': 'Calico', 'species': 'cat',
+                             'since': int(clock.now - 3600), 'facts': {'age': 30, 'female': True, 'fixed': True, 'pregnant': False, 'born': False, 'date': 1_650_000_000, 'purebred': True, 'noPregnancyLine': False}})
+            block = base64.b64decode(shown['picture'])
+            self.assertEqual(block, PICTURE + struct.pack('<i', len(dib)) + dib, 'the marker, the size and the DIB, nothing else of the file')
+            text = json.dumps(shown)
+            for hidden in (str(root), 'available', '.pet', 'Owner', 'yarn', 'withdraw', 'claim'):
+                self.assertNotIn(hidden, text)
+            self.assertEqual(set(shown), {'id', 'name', 'breed', 'species', 'since', 'facts', 'picture'})
+            # Only a listed pet: not one out on a visit, not an unknown or malformed id; nothing when rehoming is off.
+            claim(target, receipt['id'])
+            for pet_id in (receipt['id'], 'a' * 24, 'nothex', '../x'):
+                with self.assertRaises(RehomingRejected) as caught:
+                    target.preview(pet_id)
+                self.assertEqual((caught.exception.status, str(caught.exception)), (404, 'adopted'))
+        with store(enabled=False) as (target, clock, root):
+            with self.assertRaises(RehomingRejected) as caught:
+                target.preview('a' * 24)
+            self.assertEqual(caught.exception.status, 404)
+
     def test_listing_exposes_only_name_breed_species(self):
         with store() as (target, clock, root):
             upload(target, build_pet())
@@ -418,15 +460,20 @@ class HttpTests(unittest.TestCase):
             self.assertEqual(request(server, 'GET', '/api/rehoming/pets')[0], 404)
             self.assertEqual(request(server, 'POST', '/api/rehoming/pets', {'pet': ''})[0], 404)
             self.assertEqual(request(server, 'POST', '/api/rehoming/pets/' + 'a' * 24 + '/claim', {})[0], 404)
+            self.assertEqual(request(server, 'GET', '/api/rehoming/pets/' + 'a' * 24 + '/preview')[0], 404)
 
     def test_round_trip_and_origin(self):
         with http_server() as server:
-            self.assertEqual(request(server, 'GET', '/api/runtime-config')[1]['rehoming'], {'enabled': True, 'maxPetBytes': 262144, 'visitSeconds': 60})
+            self.assertEqual(request(server, 'GET', '/api/runtime-config')[1]['rehoming'], {'enabled': True, 'maxPetBytes': 262144, 'visitSeconds': 60, 'nameFilter': True})
             pet = {'pet': base64.b64encode(build_pet(breed=b'Calico')).decode()}
             self.assertEqual(request(server, 'POST', '/api/rehoming/pets', pet, origin=False)[0], 403)
             status, receipt = request(server, 'POST', '/api/rehoming/pets', pet)
             self.assertEqual(status, 201, receipt)
             self.assertEqual(request(server, 'GET', '/api/rehoming/pets')[1]['pets'][0]['name'], 'Biscuit')
+            status, shown = request(server, 'GET', f"/api/rehoming/pets/{receipt['id']}/preview")
+            self.assertEqual((status, shown['name'], shown['facts']['female'], base64.b64decode(shown['picture'])[:len(PICTURE)]), (200, 'Biscuit', False, PICTURE))
+            self.assertEqual(request(server, 'GET', f"/api/rehoming/pets/{receipt['id']}/preview?x=1")[0], 400)
+            self.assertEqual(request(server, 'GET', '/api/rehoming/pets/' + 'b' * 24 + '/preview'), (404, {'error': 'adopted'}))
             self.assertEqual(request(server, 'POST', f"/api/rehoming/pets/{receipt['id']}/claim", {'extra': 1})[0], 400)
             status, taken = request(server, 'POST', f"/api/rehoming/pets/{receipt['id']}/claim", {})
             self.assertEqual(status, 200)

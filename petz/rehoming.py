@@ -5,6 +5,12 @@ return to the Adoption Center; another player adopts it from "Petz Looking for
 a Home". Off by default. Every upload is read in full by petz/pet_file.py and
 stored only after the previous owner's typed text is replaced.
 
+The pet keeps its name, which strangers then see. With the name check on (the default,
+petz/name_filter.py) an upload whose pet name fails it is refused ('name-blocked') and nothing
+is stored; a relative's name or breed text in its family tree that fails is stored as "Unknown".
+A stored pet that fails the check (stored before it existed, or before a word was added) is
+kept but not listed, previewed or handed out; `python -m petz.name_filter` lists such pets.
+
 Choosing a pet is a claim: the file moves to claimed/ under a random claim token
 in one rename, so a second claim finds nothing. The pet then visits the
 chooser's Adoption Center. While the visit lasts, the page renews the claim; a
@@ -26,6 +32,7 @@ import base64
 import binascii
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -33,13 +40,20 @@ import secrets
 import threading
 import time
 
-from petz.pet_file import HEADER, PetFileError, read_pet, sanitize
+from petz.name_filter import load_name_filter
+from petz.pet_file import HEADER, PetFileError, read_pet, sanitize, shared_texts
 from petz.runtime_config import ENV_PATH, load_environment_values
 
 ROOT = ENV_PATH.parent
 KEYS = ('PETZ_REHOMING_ENABLED', 'PETZ_REHOMING_DIR', 'PETZ_REHOMING_MAX_PETS', 'PETZ_REHOMING_MAX_TOTAL_BYTES',
         'PETZ_REHOMING_MAX_PET_BYTES', 'PETZ_REHOMING_UPLOADS_PER_IP_DAY', 'PETZ_REHOMING_ADOPTIONS_PER_IP_DAY',
-        'PETZ_REHOMING_VISIT_SECONDS', 'PETZ_REHOMING_VISITS_PER_IP_DAY')
+        'PETZ_REHOMING_VISIT_SECONDS', 'PETZ_REHOMING_VISITS_PER_IP_DAY', 'PETZ_REHOMING_NAME_FILTER',
+        'PETZ_REHOMING_BLOCKED_WORDS_FILE', 'PETZ_REHOMING_ALLOWED_WORDS_FILE')
+LOG = logging.getLogger('petz.rehoming')
+# Name check work for one pet: each distinct text costs its length plus four for every character that is not a
+# letter (those make the check slower). The largest family tree the reader accepts, with ordinary names, costs about
+# half of this; a crafted one that would cost more is not read further and its remaining texts count as failing.
+NAME_WORK = 16384
 # A visiting pet's claim lives CLAIM_SECONDS past its last renewal (the page renews
 # every RENEW_SECONDS) and never longer than the visit limit plus CLAIM_MARGIN,
 # which covers a game paused or held in a dialog during the visit.
@@ -65,6 +79,10 @@ class RehomingConfig:
     adoptions_per_ip: int = 5
     visit_seconds: int = 60
     visits_per_ip: int = 20
+    # The name check of shared pets (petz/name_filter.py) and the owner's two optional word files.
+    name_filter: bool = True
+    blocked_words: Path | None = None
+    allowed_words: Path | None = None
 
     @property
     def max_request_bytes(self):
@@ -76,6 +94,12 @@ def load_rehoming_config(path=ENV_PATH, environ=None):
     enabled = values.get('PETZ_REHOMING_ENABLED', 'false').lower()
     if enabled not in ('true', 'false'):
         raise ValueError('PETZ_REHOMING_ENABLED must be true or false')
+    name_filter = values.get('PETZ_REHOMING_NAME_FILTER', 'true').lower()
+    if name_filter not in ('true', 'false'):
+        raise ValueError('PETZ_REHOMING_NAME_FILTER must be true or false')
+    def words(key):
+        value = values.get(key, '')
+        return (ROOT / value).resolve() if value else None
     def integer(key, default, low, high):
         value = values.get(key, str(default))
         if not re.fullmatch(r'[0-9]{1,10}', value) or not low <= int(value) <= high:
@@ -91,7 +115,8 @@ def load_rehoming_config(path=ENV_PATH, environ=None):
         integer('PETZ_REHOMING_UPLOADS_PER_IP_DAY', 3, 1, 100),
         integer('PETZ_REHOMING_ADOPTIONS_PER_IP_DAY', 5, 1, 100),
         integer('PETZ_REHOMING_VISIT_SECONDS', 60, 30, 1800),
-        integer('PETZ_REHOMING_VISITS_PER_IP_DAY', 20, 1, 500))
+        integer('PETZ_REHOMING_VISITS_PER_IP_DAY', 20, 1, 500), name_filter == 'true',
+        words('PETZ_REHOMING_BLOCKED_WORDS_FILE'), words('PETZ_REHOMING_ALLOWED_WORDS_FILE'))
 
 
 def load_breeds(web_root):
@@ -128,6 +153,9 @@ class RehomingStore:
         self._lock = threading.Lock()
         self._in_flight = threading.BoundedSemaphore(2)
         self._clients = {'upload': {}, 'visit': {}, 'adoption': {}}
+        # The name check; a missing or malformed word file stops the start. Verdicts of stored pets, by id.
+        self.names = load_name_filter(config.blocked_words, config.allowed_words) if config.enabled and config.name_filter else None
+        self._verdicts = {}
 
     # Per-client daily allowances: in memory, per process, like crash reports.
     def _allowance(self, kind, address, take):
@@ -221,6 +249,41 @@ class RehomingStore:
         with open(path, 'rb') as stream:
             return stream.read(HEADER)
 
+    def name_rules(self):
+        """The rules of the name check, for the page's own check before an upload."""
+        if not self.config.enabled or self.names is None:
+            raise RehomingRejected(404, 'The name check is off')
+        return self.names.rules()
+
+    def _name_check(self):
+        """blocked(text) for the texts of one pet (its own name first), within NAME_WORK."""
+        seen, work = {}, [NAME_WORK]
+        def blocked(text):
+            if text not in seen:
+                work[0] -= len(text) + 4 * sum(1 for character in text if not ('a' <= character.lower() <= 'z'))
+                seen[text] = work[0] < 0 or self.names.blocked(text)
+            return seen[text]
+        return blocked
+
+    def _hidden(self, pet_id, path):
+        """Whether a stored pet fails the name check (read once per pet; the file is kept). Call with the lock held."""
+        if self.names is None:
+            return False
+        verdict = self._verdicts.get(pet_id)
+        if verdict is None:
+            try:
+                with open(path, 'rb') as stream:
+                    data = stream.read(self.config.max_pet_bytes + 1)
+                verdict = any(map(self._name_check(), shared_texts(data, read_pet(data))))
+            except PetFileError:
+                verdict = False  # not a readable pet: preview and the adopting browser refuse it
+            if len(self._verdicts) >= self.config.max_pets:
+                self._verdicts.clear()
+            self._verdicts[pet_id] = verdict
+            if verdict:
+                LOG.warning('Rehoming: stored pet %s is hidden by the name check', pet_id)
+        return verdict
+
     def list(self):
         if not self.config.enabled:
             raise RehomingRejected(404, 'Rehoming is disabled')
@@ -229,11 +292,36 @@ class RehomingStore:
             rows = sorted(self._scan('available', AVAILABLE), key=lambda row: (row[1].stat().st_mtime_ns, row[0][1]))
             pets = []
             for match, entry in rows:
+                if self._hidden(match[1], entry.path):
+                    continue
                 header = self._header(entry.path)
                 text = lambda start: header[start:header.index(b'\0', start)].decode('latin-1')
                 pets.append({'id': match[1], 'name': text(2), 'breed': text(0x102),
                              'species': 'dog' if header[0x310] == 1 else 'cat'})
             return pets
+
+    def preview(self, pet_id):
+        """What a player may see of a listed pet before meeting it: the facts the strict reader finds in its
+        stored (sanitized) file, how long it has been listed, and its picture block (marker, size, DIB) for the
+        browser's own picture reader. The file itself is handed over only by a claim."""
+        if not self.config.enabled:
+            raise RehomingRejected(404, 'Rehoming is disabled')
+        if not ID.fullmatch(pet_id):
+            raise RehomingRejected(404, 'adopted')
+        with self._locked():
+            self._expire()
+            match, entry = self._find('available', AVAILABLE, pet_id)
+            if match is None or self._hidden(pet_id, entry.path):
+                raise RehomingRejected(404, 'adopted')
+            since = int(entry.stat(follow_symlinks=False).st_mtime)
+            with open(entry.path, 'rb') as stream:
+                data = stream.read(self.config.max_pet_bytes + 1)
+        try:
+            pet = read_pet(data, self.breeds)
+        except PetFileError as error:
+            raise RehomingRejected(422, 'invalid') from error
+        return {'id': pet_id, 'name': pet['name'], 'breed': pet['breed'], 'species': pet['species'], 'since': since,
+                'facts': pet['facts'], 'picture': base64.b64encode(data[pet['picture']:]).decode('ascii')}
 
     def upload(self, payload):
         if not isinstance(payload, dict) or set(payload) != {'pet'} or not isinstance(payload['pet'], str):
@@ -248,7 +336,12 @@ class RehomingStore:
             raise RehomingRejected(413, 'too-large')
         try:
             pet = read_pet(data, self.breeds)
-            clean = sanitize(data, self.breeds)
+            # The pet's own name is shown to strangers: refused when it fails the name check (the name is not logged).
+            blocked = self._name_check() if self.names is not None else None
+            if blocked is not None and any(map(blocked, shared_texts(data, pet)[:2])):
+                LOG.info('Rehoming: an upload was refused by the name check')
+                raise RehomingRejected(422, 'name-blocked')
+            clean = sanitize(data, self.breeds, blocked)
         except PetFileError as error:
             raise RehomingRejected(422, 'invalid') from error
         if len(clean) > self.config.max_pet_bytes:
@@ -289,13 +382,20 @@ class RehomingStore:
         with self._locked():
             self._expire()
             match, entry = self._find('available', AVAILABLE, pet_id)
-            if match is None:
+            if match is None or self._hidden(pet_id, entry.path):
                 raise RehomingRejected(409, 'adopted')
             cap = now + self.config.visit_seconds + CLAIM_MARGIN
             target = self.directory / 'claimed' / f'{pet_id}.{match[2]}.{_hash(token)}.{min(now + CLAIM_SECONDS, cap)}.{cap}.pet'
             # One rename takes the pet; a second claim no longer finds it.
             os.rename(entry.path, target)
             data = target.read_bytes()
+        # Handed over as this version stores pets, also a pet stored by an earlier one: no owner name or comments,
+        # "unknown" adopters, no relative's name the name check refuses. A file that cannot be read goes as it is;
+        # the adopting browser refuses it.
+        try:
+            data = sanitize(data, None, self._name_check() if self.names is not None else None)
+        except PetFileError:
+            pass
         self._allowance('visit', address, True)
         return {'claim': token, 'renew': RENEW_SECONDS, 'visitSeconds': self.config.visit_seconds,
                 'pet': base64.b64encode(data).decode('ascii')}

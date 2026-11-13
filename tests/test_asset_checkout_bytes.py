@@ -15,11 +15,11 @@ class AssetCheckoutBytesTests(unittest.TestCase):
     def test_assets_keep_exact_bytes_while_code_normalizes(self):
         attributes = (ROOT / '.gitattributes').read_bytes()
         resource = b':Title Synthetic help contents\r\n1 Fixture topic\r\n'
-        metadata = b'{\r\n  "fixture": "prepared resource"\r\n}\r\n'
-        digest = hashlib.sha256(metadata).hexdigest()
+        metadata = b'{\r\n  "fixture": "named asset record"\r\n}\r\n'
+        # The tracked assets are the named tree under assets/ (the docs' asset-layout.md).
         assets = {
-            'assets/source/Petz5.cnt': resource,
-            f'assets/native-application/{digest}.json': metadata,
+            'assets/help/Petz5.cnt': resource,
+            'assets/rooms/Kitchen/module.json': metadata,
         }
         code = b'export const fixture = true;\r\n'
 

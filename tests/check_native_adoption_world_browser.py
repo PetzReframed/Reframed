@@ -2,6 +2,7 @@
 import argparse,json,base64,sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 ROOT=Path(__file__).parents[1]
 if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
 if __package__:

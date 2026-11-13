@@ -1,0 +1,25 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Import Icon",
+  "x": 0,
+  "y": 0,
+  "width": 314,
+  "height": 154,
+  "style": "0x80C000C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": 206,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 10001, "class": "Button", "text": "Next", "x": 199, "y": 131, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 10000, "class": "Button", "text": "Prev", "x": 64, "y": 132, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4974, "class": "Static", "text": "", "x": 13, "y": 14, "width": 51, "height": 65, "style": "0x40000007", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Choose an Icon for your playscene.", "x": 70, "y": 17, "width": 132, "height": 12, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1221, "class": "Button", "text": "Browse...", "x": 69, "y": 41, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1374, "class": "Static", "text": "No Icon Selected", "x": 69, "y": 65, "width": 200, "height": 11, "style": "0x50020000", "exStyle": "0x00020000", "helpId": 0},
+    {"id": 1375, "class": "Static", "text": "", "x": 217, "y": 11, "width": 58, "height": 47, "style": "0x50001012", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "To make your icon a miniature version of your background, simply press below", "x": 72, "y": 84, "width": 193, "height": 16, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1276, "class": "Button", "text": "Copy From Background", "x": 71, "y": 106, "width": 86, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Beetle.toy",
+  "origin": "installation",
+  "size": 156097,
+  "sha256": "438dab751d551000e426ef25794fd0fd561e88d4271a8b7686c0c9691a51cb05",
+  "manifest": {
+    "source": "Resource/Toyz/Beetle.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 98304,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 114688,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 118784,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 94792
+    },
+    "sha256": {
+      "pe/headers.bin": "eb1f0645670ba2a3ee8db5f3d80d73723e327c43d3fe8d2eccc359ce37500891",
+      "pe/.text.bin": "3f62d9ff176a5082e45506a7a2076f1e72af77bcf6aa82b2cee16e29e71ec3f4",
+      "pe/.rdata.bin": "0b622bdb26bf9aaa8a4a0299433348e9b5c0296739615292634fa6d0981efd95",
+      "pe/.data.bin": "46898357d637db8e10f3375d16fc6e29a1d236e5bbbe0d264a53defa6750e3f4",
+      "pe/.reloc.bin": "b05227eb576f1a144696bdb6753f2159e7a27d9d0b171160352ee2e037a96f1c",
+      "pe/debug.bin": "bbb631d41d5a6a7d8ee71f738587c51a6b0e9115466f4b72e447cde25fd2778b"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "FBUG_B1", "language": 1033, "codepage": 0, "rva": 17008, "size": 93959, "sha256": "62d5751bd4c1e6f6f69a91263ffbe00e03bdaaa5f990de75cbba8e6139fc1c82", "kind": "sprites", "file": "sprites/FBUG_B1.spr", "note": {"label": "Beetle", "preview": "sprites/FBUG_B1.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_FBUG_B1", "language": 1033, "codepage": 0, "rva": 16960, "size": 42, "sha256": "bf3fcc521df4c28f06637adae57716d0c7427dc784e9b92743455fbb3d9e542a", "kind": "text", "file": "text/BEVENT_FBUG_B1.txt"},
+    {"type": "TXT", "name": "SOUNDS_FBUG_B1", "language": 1033, "codepage": 0, "rva": 110968, "size": 50, "sha256": "4916560b89220d4b28c5eda1dfcd46fc75a970e3ad38ed46263b046ec27b4991", "kind": "text", "file": "text/SOUNDS_FBUG_B1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 111024, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 111104, "size": 70, "sha256": "928fadedde33828e438b8f5041dc1996c60d409567de4b5a1723aeabb2c8d202", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 16880, "size": 76, "sha256": "c760081c75fe8f62068d5cab8dd03cfc6afade3ad4d1f763db54e13787f5a5b2", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/TieDye Sweater.clo",
+  "origin": "installation",
+  "size": 120757,
+  "sha256": "524c0234bf3efcc6ea345a2009c96f05b10608a038702325f421363b741c5958",
+  "manifest": {
+    "source": "Resource/Clothes/TieDye Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 60688
+    },
+    "sha256": {
+      "pe/headers.bin": "1a98580beb603d16dde7862905438bb8bb91702bc385524a42048a84a98a5dad",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "7f0d56af9edcc0e58029356eb8b58b560d29079dfb7014715f67704459af63ff",
+      "pe/.data.bin": "d62cc25838e5b6fa8e007a0adda18b90ec1fef17eca1efb77265a1c67dbbc6bb",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "2cc59c650ee0cca86287668f1f7792f3b227c097e1ca2997bb4879b94bcaf932"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "TIEDYE2", "language": 1033, "codepage": 0, "rva": 71688, "size": 5172, "sha256": "5f390a8fade1b6b0dfc0408570c226b78886156d9c22375cc9200b242d3b5275", "kind": "bitmaps", "file": "bitmaps/TIEDYE2.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERTIEDYE", "language": 1033, "codepage": 0, "rva": 17344, "size": 1884, "sha256": "75f777debf76f2930aa9bde33c6cf83edc6e97329dfa9f0b5f8fdb1ef2e3d4f2", "kind": "lnz", "file": "lnz/CLOT_SWEATERTIEDYE.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERTIEDYE", "language": 1033, "codepage": 0, "rva": 19232, "size": 47262, "sha256": "4a3b81cbc68a906ec23caa1db92e1255a6f6526bce8ad02f8c78ab80b533f4fe", "kind": "sprites", "file": "sprites/CLOT_SWEATERTIEDYE.spr", "note": {"label": "TieDye Sweater", "preview": "sprites/CLOT_SWEATERTIEDYE.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERTIEDYE_AWAY", "language": 1033, "codepage": 0, "rva": 66496, "size": 5117, "sha256": "5b5645e5ccfafc0bfa5de914cca67705a29097c96c0d0e8bd4caf07969a8c215", "kind": "sprites", "file": "sprites/CLOT_SWEATERTIEDYE_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERTIEDYE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERTIEDYE", "language": 1033, "codepage": 0, "rva": 17296, "size": 42, "sha256": "19b961c9298ded550a3ebf29bd76159cdf530d0ad953aaf8ac8f02b3be22a0d9", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERTIEDYE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERTIEDYE", "language": 1033, "codepage": 0, "rva": 71616, "size": 72, "sha256": "8976582cf9bb9519b3070aac1c0a2f42121666e67bf7d3a44e28b57bcecf5ed1", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERTIEDYE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 76864, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 76944, "size": 124, "sha256": "6d52524ee45040a4b9b561c2402fbfd99d558ab38a1b629d56282bc79cc71adb", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17216, "size": 76, "sha256": "376e04a7dfc901ad5a0f7499307f73e4d092d152f697b5e53d5c4c1adf7945d5", "kind": "load info", "file": "load info.json"}
+  ]
+}

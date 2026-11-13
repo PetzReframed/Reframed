@@ -1,0 +1,8 @@
+Sounds root path=Art\Sprites\Toyz\Plan_B1\Sounds
+plane-fly01.wav
+plane-fly02.wav
+plane-fly03.wav
+plane-bank01.wav
+plane-bank02.wav
+plane-stop01.wav
+plane-stop02.wav

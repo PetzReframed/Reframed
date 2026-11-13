@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Desert Camouflage Sock.clo",
+  "origin": "installation",
+  "size": 83781,
+  "sha256": "a2bf910e7aff2b8de63cdd0c4f1fe54faf519d9b1910f15622593e00d45512c1",
+  "manifest": {
+    "source": "Resource/Clothes/Desert Camouflage Sock.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 24576,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 22456
+    },
+    "sha256": {
+      "pe/headers.bin": "db9537ba6a51413db7bdc281fd1a449b11db1ffbccb327478ef1ca575106888e",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "00d69fd022d841feaa7fca729ae19a92530f7c71ca573e18edb5a928e804f1b2",
+      "pe/.data.bin": "d3cc9752a2059397b281df175e408c892998fa2969bbc73248b0e3e794f4dfc7",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "4d1e91c43075f552d08ba932d93b343686de86cb71054c606464ddeb1d14b61b"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "CAMOD", "language": 1033, "codepage": 0, "rva": 17312, "size": 2100, "sha256": "5b92c8efa137bdbd47eb28411ac4076e6374d57e62777f8d7eb18ecdb1bbb8a6", "kind": "bitmaps", "file": "bitmaps/CAMOD.bmp"},
+    {"type": "CLZ", "name": "CLOT_SOXCAMOD", "language": 1033, "codepage": 0, "rva": 19416, "size": 4723, "sha256": "6bc5b482070c66f976f11def9dac3b252f52cc6e85fb99a2006f6b026e7f695e", "kind": "lnz", "file": "lnz/CLOT_SOXCAMOD.clz"},
+    {"type": "SPR", "name": "CLOT_SOXCAMOD", "language": 1033, "codepage": 0, "rva": 24144, "size": 12571, "sha256": "f0bdc8462a79805cb5337b26eab9fdf846692a7f3d4e58ae3b4049c82abd0611", "kind": "sprites", "file": "sprites/CLOT_SOXCAMOD.spr", "note": {"label": "Desert Camouflage Sock", "preview": "sprites/CLOT_SOXCAMOD.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SOXCAMOD_AWAY", "language": 1033, "codepage": 0, "rva": 36720, "size": 1811, "sha256": "eaad4d244254bbd134161d016e326d5fea6f8b64f577e3519529394578b24525", "kind": "sprites", "file": "sprites/CLOT_SOXCAMOD_AWAY.spr", "note": {"preview": "sprites/CLOT_SOXCAMOD_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SOXCAMOD", "language": 1033, "codepage": 0, "rva": 17264, "size": 42, "sha256": "842b283442404e1b2ec0405406527bc0ebce5deef90b66d7adeff33af46e5bf7", "kind": "text", "file": "text/BEVENT_CLOT_SOXCAMOD.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SOXCAMOD", "language": 1033, "codepage": 0, "rva": 38536, "size": 67, "sha256": "0b0078a5edea6591b26ceadaa1bfb13586e0281c13d6a1fd18e79ccf40c5e268", "kind": "text", "file": "text/SOUNDS_CLOT_SOXCAMOD.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 38608, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 38688, "size": 146, "sha256": "d1bddb19509226a42a56ef7e858626e8361f06c8ed1652064c1b1b422b899e34", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17184, "size": 76, "sha256": "abe9ee88d744239c7186db77b0a5ff12b5a22567165a951dabb38a275687e795", "kind": "load info", "file": "load info.json"}
+  ]
+}

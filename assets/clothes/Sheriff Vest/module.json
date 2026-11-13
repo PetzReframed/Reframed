@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Sheriff Vest.clo",
+  "origin": "installation",
+  "size": 116667,
+  "sha256": "14f81dca5228e9f8de8207784e217204e1afc4e77fe4f3037217e1440f52df5e",
+  "manifest": {
+    "source": "Resource/Clothes/Sheriff Vest.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 54856
+    },
+    "sha256": {
+      "pe/headers.bin": "994de9e31fb4fad29a5758cc81f66055a21747a24d5694a94519f01d40bc2caa",
+      "pe/.text.bin": "6f85c48db91cd1c2a7519a120ade8e6d247bd393e1d79171a919871ace96d0d3",
+      "pe/.rdata.bin": "a78d6457361d3371647da217a0212aa8f6c0b55e5cc1257a5e4d78478b581fbc",
+      "pe/.data.bin": "52d75cba063d0d6665f6a21d59494a6fa0c9e64bb5bfe97c4af530a7ce716b8b",
+      "pe/.reloc.bin": "16e20f35f3263e0855ace92b5521eabfa1fb10840ae0acd8a07d17e2ba8c9de6",
+      "pe/debug.bin": "9de5ad50b7852e219f03b1e295081871ccc4652e3e1d1fe73f2b399db6517191"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Easter Sweater/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Giraffe Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATERSHERIFF", "language": 1033, "codepage": 0, "rva": 17264, "size": 1618, "sha256": "e428afada0e713a9222a4643297814877358d63ec3ee86b26f1a8371dd923e85", "kind": "lnz", "file": "lnz/CLOT_SWEATERSHERIFF.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERSHERIFF", "language": 1033, "codepage": 0, "rva": 18888, "size": 46997, "sha256": "db2653714b521734f0315023a9b23da274a7828a2b6a186c76e3b2de35255088", "kind": "sprites", "file": "sprites/CLOT_SWEATERSHERIFF.spr", "note": {"label": "Sheriff Vest", "preview": "sprites/CLOT_SWEATERSHERIFF.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERSHERIFF_AWAY", "language": 1033, "codepage": 0, "rva": 65888, "size": 5075, "sha256": "41fe7873ff39c4d7cecb7b973790bf2349eabbd6d155b706bd0f7de55045acc1", "kind": "sprites", "file": "sprites/CLOT_SWEATERSHERIFF_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERSHERIFF_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERSHERIFF", "language": 1033, "codepage": 0, "rva": 17216, "size": 42, "sha256": "b65265903194dcbf407296d1062cd9c1270a34e0b36ab6e7e63b7a950bc8ba80", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERSHERIFF.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERSHERIFF", "language": 1033, "codepage": 0, "rva": 70968, "size": 68, "sha256": "93eaf866923bd8a7c59622a4b3d8d4a144f1411d409d9383762480698f997034", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERSHERIFF.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 71040, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 71120, "size": 118, "sha256": "e6e8187a12a8ef9ffc810e196cb8c9d469f15fd306e1338134f73d9dc009ed45", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17136, "size": 76, "sha256": "8a868e76eb3aabbadb8282d0f370f5d0e5cac48972dd70f07b2e7975fce76384", "kind": "load info", "file": "load info.json"}
+  ]
+}

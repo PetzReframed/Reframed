@@ -130,7 +130,9 @@ export function createNativeWorldAdmission(world) {
   if(shell().field274===0){
    const count=pets.field4;if(sample()%100>=(count!==0?5:50))return;
    const size=(integer(global('global66a59c'),'global66a59c')-2)|0;if(size<=0)return;
-   const maximum=(size-1)|0;selected.field0=maximum<=0?0:sample()%(maximum+1);return;
+   const maximum=(size-1)|0;selected.field0=maximum<=0?0:sample()%(maximum+1);
+   if(world.nativeContentSwitch)selected.field0=world.nativeContentSwitch.breedOffered(selected.field0,size); //port addition (Local Files' check boxes, native-content-switch.js): a stray is of a breed that is on, and none comes when none is
+   return;
   }
   if(output.field4<=0)return;
   let absent=false;

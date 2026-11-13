@@ -3,7 +3,7 @@
 Petz 5's Bunny.cat, like Petz 4's, ships no WAV of its own: its sound list BNSND names
 shared adult cat and kitten recordings. Under the pigs and bunnies option the port plays
 these real rabbit recordings instead (web/native-pig-bunny-sounds.js). They are CC0 port
-assets (assets/source/bunny-sounds/LICENSE.md), not installation files, so they are
+assets (assets/sounds/bunny/LICENSE.md), not installation files, so they are
 pinned here rather than in the import manifest. They travel as "port" WAV rows of the
 unchanged Bunny.cat startup packet, where XLoad's resource search (FindResource 442300,
 by file stem) finds them in the breed's own module like Pig.dog's PG_* recordings.

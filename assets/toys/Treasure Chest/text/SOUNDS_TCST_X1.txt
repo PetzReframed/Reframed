@@ -1,0 +1,5 @@
+Sounds root path=Art\Sprites\Toyz\Tcst_X1\sounds
+treaschest_cl01.WAV
+treaschest_cl02.WAV
+treaschest_op01.WAV
+treaschest_op02.WAV

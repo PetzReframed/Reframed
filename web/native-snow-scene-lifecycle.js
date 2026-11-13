@@ -1,5 +1,5 @@
 import {createNativeSnowSprite,NATIVE_SNOW_SPRITE_TABLES} from './native-snow-sprite.js';
-import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
+import {createNativeAreaWorldBoundary} from './native-area-world-boundary.js';
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import {createNativeDownloadedScripts} from './native-downloaded-scripts.js';
@@ -20,6 +20,7 @@ import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {isNativeCarrotSeedTable} from './native-carrot-seed.js';
 import {createNativeReferenceLink,constructNativeSpriteReference} from './native-reference-link.js';
 import {createNativeHostCharacter} from './native-host-character.js';
+import {createNativeRoomHostList} from './native-room-host-list.js';
 import {createNativePetAreaExit} from './native-pet-area-exit.js';
 import {createNativeGoalTokens} from './native-petting-cleanup.js';
 import {createNativeGoalInsertion} from './native-goal-insertion.js';
@@ -78,7 +79,7 @@ export function createNativeSnowSceneLifecycle(world){
     else if(draw()%100<30){const value=draw(),table=area.field0,pan=range.call(world,-100,100);sound(table,0xf8+value%3,pan);range=world.rand2??rand2;getShell=world.getShlGlobals;}area.flagc90=Number(draw()%100<50);
    }else area.flagc90=Number(draw()%100<2);
    if(draw()%100<3)event(area,'fieldcb8');if(draw()%100<1&&draw()%100<20)event(area,'fieldcb4');
-   if(nil(area.fieldc78)&&getShell.call(world).field368>50)invoke(area,area.field0,0x138);
+   if(createNativeRoomHostList(world).vacancy(area,area.fieldc6c)&&getShell.call(world).field368>50)invoke(area,area.field0,0x138);
    if(area.flagc91){if(area.fieldc94<getShell.call(world).field368){area.fieldc94=(getShell.call(world).field368+160)|0;const keep=draw()%100<10,pan=area.fieldc98,table=area.field0;area.flagc91=Number(keep);sound(table,0xfb,pan);}}
    else area.flagc91=Number(draw()%100<1&&draw()%100<20);
    if(area.flagc9c){if(area.fieldca0<getShell.call(world).field368){area.fieldca0=(getShell.call(world).field368+200)|0;area.flagc9c=Number(draw()%100<10);const value=draw(),pan=area.fieldca4,table=area.field0;sound(table,0x101+value%3,pan);}}
@@ -120,9 +121,9 @@ export function createNativeSnowSceneLifecycle(world){
  });}
  function invoke(area,table,slot,...args){if(world.invokeNativeSnowSceneLifecycleVirtual!==undefined)return call('invokeNativeSnowSceneLifecycleVirtual',area,table,slot,...args);
   if(isNativeSnowSceneAreaTable(table)){
-   if(slot===0xf0)return createNativeAlpoPhysicsArea(world).invoke(area,table,slot,...args); //2cb0: Area4aeab0, then top -=1000.
+   if(slot===0xf0)return createNativeAreaWorldBoundary(world).invoke(area,table,...args); //2cb0: Area4aeab0, then top -=1000.
    if(slot===0x8c)return initTemp(area);if(slot===0x90)return killTemp(area);if(slot===0x1c)return fillOnce(area,...args);
-   if(slot===0x11c)return patch(area,...args);if(slot===0x138)return makeHost(area);if(slot===0x13c)return killHost(area);if(slot===0xf8)return setHostInfo(area,...args);
+   if(slot===0x11c)return patch(area,...args);if(slot===0x138)return makeHost(area);if(slot===0x13c)return createNativeRoomHostList(world).killAll(area,area.fieldc6c,()=>killHost(area));if(slot===0xf8)return setHostInfo(area,...args);
    if(slot===0x78)return createNativeFamilyRoomLifecycle(world).enter(area);if(slot===0x7c){invoke(area,area.field0,0x13c);return createNativeFamilyRoomLifecycle(world).exit(area);}
    if(slot===0x70)return invoke(area,area.field0,0x78);if(slot===0x74)return invoke(area,area.field0,0x7c);
    if([0xcc,0xe4,0xe8].includes(slot))return 0;if(slot===0x134)return createNativeHostCharacter(world).create(area,...args);if(slot===0x84)return createNativeAreaRestoredPets(world).restore(area);

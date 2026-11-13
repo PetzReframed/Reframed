@@ -157,7 +157,7 @@ test("Color Override later destination failure retains its fill store and skips 
 test("installed cat and dog Ballz Info plus Color Override rows retain their native columns", context => {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const python = process.env.PETZ_TEST_PYTHON ?? path.join(root, ".venv", "Scripts", "python.exe");
-  if (!existsSync(path.join(root, "assets", "source", "manifest.json")) || !existsSync(python)) {
+  if (!existsSync(path.join(root, "build", "assets", "source", "manifest.json")) || !existsSync(python)) {
     context.skip("Imported resources or project Python interpreter unavailable"); return;
   }
   const result = spawnSync(python, ["-c", [

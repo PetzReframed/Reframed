@@ -499,3 +499,12 @@ test('deleting an interaction frees its sounds, then runs the Outline destructor
  createNativeActorDeletion(world).invoke(actor,actor.execution.field0,0,1);for(const p of[...rows,data,points,actor])assert.ok(freed.includes(p));assert.equal(f.rand.length,draws+2);assert.equal(heap.stackDiagnostics().frames,0);
  const allocate=world.allocateNativePetConstruction;let raw=null;world.allocateNativePetConstruction=n=>{if(n===0x3cec)return raw=allocate(n);return raw&&n===1?null:allocate(n);};world.getRawMemoryErrorState=()=>({});world.reportRawMemoryDiagnostic=()=>{};
  freed.length=0;assert.throws(()=>f.objects.newInteraction(editor),e=>e.nativeCode===1);assert.ok(freed.includes(raw));assert.equal(editor.fieldd34,1);assert.equal(heap.stackDiagnostics().frames,0);});
+// The Editor reads a saved playscene's file with flag 1 (1000fc80 -> 100101a0(1)); the file carries a flying sprite's
+// embedded bitmaps, and 1000620c..10006262 neither keeps nor deletes the XMemory it read each one into (an original
+// leak, fixed): reading leaves no allocation behind beyond the path itself.
+test('the Editor (flag 1) reads a flying sprite\'s embedded bitmaps and deletes them',async()=>{const f=paths(),{editor,world}=f;world.updateInitGasGuage=()=>{};world.getNativeEditorMenuIconStackBytes??=n=>new Uint8Array(n);
+ const tail=Uint8Array.of(0xa7,0x5a,1,0,2,0,0,0,5,6),plain=f.row({points:[[0,75],[1024,75]],memories:0}),input=f.row({points:[[0,75],[1024,75]],memories:2});input.bytes=Uint8Array.from([...input.bytes,...tail,...tail]);
+ const count=()=>{const d=f.heap.diagnostics();return[d.heapAllocations,d.globalAllocations];},start=count();f.objects.readPath(editor,plain,1,f.readStrings(plain));const one=count();
+ f.objects.readPath(editor,input,1,f.readStrings(input));assert.equal(input.at,input.bytes.length);const two=count(),path=f.list().at(-1);
+ assert.equal(f.i32(path,0x3cdc),0);assert.equal(two[1],one[1]);assert.ok(two[0]-one[0]<=one[0]-start[0]); // no XMemory and no buffer of one stays: no more than a path without embedded bitmaps
+});

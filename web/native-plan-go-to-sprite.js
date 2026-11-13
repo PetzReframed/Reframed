@@ -10,8 +10,8 @@ import {createNativePetState} from './native-pet-state.js';
 import {createNativeActorRemoval} from './native-actor-removal.js';
 import {createNativeFudgerControls} from './native-fudger-controls.js';
 import {normalizePetzAngle} from './motion.js';
-import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
-import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
+import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides} from './native-scene-area-virtuals.js';
+import {castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {randomSample} from './goal-selection.js';
 
 // Plan34 goToSprite55bcc0..55c1d2, seven shared branch entries. Native
@@ -42,7 +42,7 @@ export function createNativePlanGoToSprite(world){
   function isEmpty(target){const value=empty();for(const n of[16,20,24,28])views.pointers.add(n);retained=constructNativeSpriteReference(views.record(16,16));links.assign(retained,value);const equal=target()===retained.fieldc,r=retained;retained=null;r.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;links.detach(r);return equal;}
   const edge=(sh,offset)=>{const memory=nativeRuntimeMemoryFor(sh);if(memory){const bytes=memory.bytes(sh,offset,4);return new DataView(bytes.buffer,bytes.byteOffset,4).getInt32(0,true);}if(typeof sh.field2ac==='object')return sh.field2ac[['left','top','right','bottom'][(offset-0x2ac)/4]];return sh['field'+offset.toString(16)];};
   function outside(){const sh=shell(),bounds=v(0x28);return edge(sh,0x2ac)>=bounds.field8||edge(sh,0x2b0)>=bounds.fieldc||edge(sh,0x2b4)<=bounds.field0||edge(sh,0x2b8)<=bounds.field4;}
-  function remove(){const area=world.global66a820;if(!area)fail('global66a820');if(world.invokeNativeGoToPlanAreaVirtual===undefined&&isNativeSceneAreaTable(area.field0))createNativeSceneAreaVirtuals(world).invoke(area,area.field0,0xf8,actor);else call('invokeNativeGoToPlanAreaVirtual',area,area.field0,0xf8,actor);v(0x6c,1);const application=call('getNativeApplicationGlobals');if(!nil(application.field24)){const live=call('getNativeApplicationGlobals');call('postMessageA',live.field24,0x85d,0x84a50000,0);}}
+  function remove(){const area=world.global66a820;if(!area)fail('global66a820');if(world.invokeNativeGoToPlanAreaVirtual===undefined&&nativeSceneAreaOverrides(area.field0,0xf8))createNativeSceneAreaVirtuals(world).invoke(area,area.field0,0xf8,actor);else if(world.invokeNativeGoToPlanAreaVirtual!==undefined||castNativeStartupArea(area,world)!==area)call('invokeNativeGoToPlanAreaVirtual',area,area.field0,0xf8,actor);/*else Host's 4ad580: ret 4*/v(0x6c,1);const application=call('getNativeApplicationGlobals');if(!nil(application.field24)){const live=call('getNativeApplicationGlobals');call('postMessageA',live.field24,0x85d,0x84a50000,0);}}
   function* finish(){if(id!==plan.field4)return;
    if(low(v(0x930))&&s.flag4b8a&&plan.field38%4===1){const sh=shell();for(const[at,offset]of[[0x90,0x2ac],[0x94,0x2b0],[0x98,0x2b4],[0x9c,0x2b8]])if(plan['field'+at.toString(16)]!==edge(sh,offset)){(yield* mTask(0x58));return;}}
    const phase=plan.field38%4;if(phase===2){plan.field34=5;(yield* mTask(0x50,plan));}else if(phase===3)(yield* mTask(0x58));

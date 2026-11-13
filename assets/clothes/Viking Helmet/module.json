@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Viking Helmet.clo",
+  "origin": "installation",
+  "size": 77940,
+  "sha256": "f16928e7b37c8bee111d79bf16c7a3fe1cc77fc0c1bb612606acfd23c219ac27",
+  "manifest": {
+    "source": "Resource/Clothes/Viking Helmet.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 11528
+    },
+    "sha256": {
+      "pe/headers.bin": "6eceed9644f244959c0940e95d8154551cf1cb1b0df29530dc70d5ace64f07bc",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "a7cea852fea8915f113df6c7c17e22cb1d8cd8fa56398f0292e6bc2bd49cf452",
+      "pe/.data.bin": "55df7886fc947cc975923f4e4742bc54bef194a1aa358a7c20910b78172c4bfa",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "eb4db85a2fdec9497b2973c5662a7655b50f8587b2871b957820a41cc1b9b1fe"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATVIKING", "language": 1033, "codepage": 0, "rva": 21264, "size": 5018, "sha256": "d7ea26077f0be046f8b43a3587ef551c004d48d397b6a396391c28c8cdac2492", "kind": "lnz", "file": "lnz/CLOT_HATVIKING.clz"},
+    {"type": "SPR", "name": "CLOT_HATVIKING_AWAY", "language": 1033, "codepage": 0, "rva": 26288, "size": 5454, "sha256": "c466f06966f38618f4129b26b557b0850ac8ead85a18703d04f0a7ceda66b9aa", "kind": "sprites", "file": "sprites/CLOT_HATVIKING_AWAY.spr", "note": {"preview": "sprites/CLOT_HATVIKING_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATVIKING", "language": 1033, "codepage": 0, "rva": 21216, "size": 42, "sha256": "a497fdf48181a571077406a600a8be9d0ab92bb441eed29a0d8befd01b3a501e", "kind": "text", "file": "text/BEVENT_CLOT_HATVIKING.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATVIKING", "language": 1033, "codepage": 0, "rva": 31744, "size": 68, "sha256": "9ccd4f055118cff52e9960446907717b75be9b374ffd2224b7342a7b7e8faa7b", "kind": "text", "file": "text/SOUNDS_CLOT_HATVIKING.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 31816, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 31896, "size": 112, "sha256": "a5f3a7a861b4d459310e912382d52afd556e1e4ccb1ae591e2999e081ff379ea", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "9926f65edca43475ad23225fad40a1bffd4fa789402428e59389ec46cace04b6", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -2,7 +2,8 @@ import {isNativeMiniGameTable} from './native-mini-game-tables.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {nativeEditorOutlineKind} from './native-editor-outline.js';
 import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
-import {isNativeSceneAreaTable,nativeSceneExtendsWorldTop} from './native-scene-area-tables.js';
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
+import {createNativeAreaWorldBoundary} from './native-area-world-boundary.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
@@ -176,14 +177,10 @@ export function createNativeAlpoDrawPoint(actor, world) {
         (table !== NATIVE_AREA_TABLES.root && table !== NATIVE_AREA_TABLES.crib && !isNativeAdoptionAreaTable(table) && !isNativeEditorAreaTable(table) && !(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))))) {
       return call('invokeNativeDrawPointVirtual', scene, table, 0xf0, bounds);
     }
-    // Area4aeab0 copies the live shell RECT in left/right/top/bottom order,
-    // then inflates each edge by200 with signed DWORD wrap.
+    // The room's GetWorldBoundary (+f0): its own body, or Area4aeab0, which copies the live shell RECT in
+    // left/right/top/bottom order and inflates each edge by200 with signed DWORD wrap (native-area-world-boundary.js).
     const shellRect = object(object(call('getScriptCallbackGlobals', actor)).field2ac);
-    bounds.field0 = integer(shellRect.left); bounds.field8 = integer(shellRect.right);
-    bounds.field4 = integer(shellRect.top); bounds.fieldc = integer(shellRect.bottom);
-    bounds.field0 = (bounds.field0 - 200) | 0; bounds.field8 = (bounds.field8 + 200) | 0;
-    bounds.field4 = (bounds.field4 - 200) | 0; bounds.fieldc = (bounds.fieldc + 200) | 0;
-    if(isNativeAdoptionAreaTable(table)||isNativeEditorAreaTable(table)||nativeSceneExtendsWorldTop(table))bounds.field4=(bounds.field4-1000)|0; //ENV100031e0, Editor1000f010 (Arabia10001850) extends only the top after base4aeab0.
+    createNativeAreaWorldBoundary(world).invoke(scene, table, bounds, { left: integer(shellRect.left), right: integer(shellRect.right), top: integer(shellRect.top), bottom: integer(shellRect.bottom) });
   }
   function clip() {
     const enabled = virtual(0x160);

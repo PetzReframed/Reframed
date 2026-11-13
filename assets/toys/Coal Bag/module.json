@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Coal Bag.toy",
+  "origin": "installation",
+  "size": 132319,
+  "sha256": "8b81d614413a8c98996be47b45c85e0af4dfc74ba4bcde3658eb4b42428c4199",
+  "manifest": {
+    "source": "Resource/Toyz/Coal Bag.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 12288,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 16384,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 24576,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 28672,
+        "size": 49152,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 28672,
+      "size": 47232
+    },
+    "sha256": {
+      "pe/headers.bin": "483c3168e94153f61a2fc8296dc97f79a22b8dc2b6fec7daaa8e127d0bfc7256",
+      "pe/.text.bin": "0ceb4c5303e2f58acdd1ca5f5a0d0d45159f38fcaf0ce7b3f6a369bdc5d95a05",
+      "pe/.rdata.bin": "dbb5dabb03fb3a8ec9c279748b941844eed3714a5b4d30a216d99a18f047af72",
+      "pe/.data.bin": "3da2b7897fe9395c86c76e87e6456aefdb6e70d9196308e22aea67659e707e7e",
+      "pe/.reloc.bin": "074cd1571c394ce42ae2167581a76561bb7883b9a7f1787b681669291297d937",
+      "pe/debug.bin": "a30c75977509da31f268354d717cdaa6cc6d5c6bfea41222edc96379cb715fe9"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "BAGC_X1", "language": 1033, "codepage": 0, "rva": 29544, "size": 33246, "sha256": "7da1c9850983d38974147eaa2bf339f9d7095338fcff9166c8da52bd14ffdcf9", "kind": "sprites", "file": "sprites/BAGC_X1.spr", "note": {"label": "Coal Bag", "preview": "sprites/BAGC_X1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BAGC_X1_AWAY", "language": 1033, "codepage": 0, "rva": 62792, "size": 9693, "sha256": "8655c79352495dc02bfdef16c14560f6e7a236515a193d734529e92e4b0c3cee", "kind": "sprites", "file": "sprites/BAGC_X1_AWAY.spr", "note": {"preview": "sprites/BAGC_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "COAL_X1", "language": 1033, "codepage": 0, "rva": 72488, "size": 3093, "sha256": "c924f08bbf30d83a53294f24395adab55af6683f38c88108e16783bef5104d54", "kind": "sprites", "file": "sprites/COAL_X1.spr", "note": {"label": "Coal", "preview": "sprites/COAL_X1.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BAGC_X1", "language": 1033, "codepage": 0, "rva": 75584, "size": 42, "sha256": "e69d497b5314c56a06e80616a078dafcfe0331bd382c40e56c543065b21dd4fb", "kind": "text", "file": "text/BEVENT_BAGC_X1.txt"},
+    {"type": "TXT", "name": "BEVENT_COAL_X1", "language": 1033, "codepage": 0, "rva": 75632, "size": 42, "sha256": "342e9729049d5ad6bcd57a09026e509dfa529881749b3612a568da98527edee4", "kind": "text", "file": "text/BEVENT_COAL_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BAGC_X1", "language": 1033, "codepage": 0, "rva": 75680, "size": 61, "sha256": "e8d398d53f747852422a356a8f5e8f05244eaf24957bd80fcdcdd8f92234ca98", "kind": "text", "file": "text/SOUNDS_BAGC_X1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 75744, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 75824, "size": 78, "sha256": "a857b937f4bff7736dc8beda8f2a1c04900b4b5173c69262438e7316e6499014", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 29392, "size": 148, "sha256": "90b8958b240bc63d2160ca2fd45ce1a239d504f74c559c49350ef63ba8395207", "kind": "load info", "file": "load info.json"}
+  ]
+}

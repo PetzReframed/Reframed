@@ -1,0 +1,5 @@
+{
+  "items": [
+    {"sprite": "Sprite_Hoop_G1", "name": "Gold Hoop", "id": 10100, "flags": "0x00000003"}
+  ]
+}

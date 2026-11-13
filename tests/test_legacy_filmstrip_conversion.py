@@ -50,14 +50,14 @@ class LegacyFilmstripConversionTests(unittest.TestCase):
 
     def test_all_imported_toy_frames_keep_exact_group_lengths_and_pixels(self):
         root = Path(__file__).resolve().parents[1]
-        inventory = root / 'assets/imports/legacy-petz/inventory.json'
-        if not inventory.exists():
-            self.skipTest('Local legacy source inventory unavailable')
+        if not (root / 'build/assets/source/manifest.json').is_file():
+            self.skipTest('The built asset directory (python -m tools.assets build) is missing')
+        from tests.legacy_downloads import legacy_downloads
         count = toys = groups = 0
-        for row in json.loads(inventory.read_text())['files']:
+        for row in legacy_downloads(root):
             if not row['destination'].endswith('.toy'):
                 continue
-            path = root / 'assets/source' / row['destination']
+            path = root / 'build/assets/source' / row['destination']
             self.assertTrue(path.exists(), str(path))
             pe = PeFile(path)
             toys += 1

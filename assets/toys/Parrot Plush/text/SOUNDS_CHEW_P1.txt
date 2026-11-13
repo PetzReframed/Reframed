@@ -1,0 +1,7 @@
+Sounds root path=Art\Sprites\Toyz\Chew_P1\Sounds
+parrot01.wav
+parrot02.wav
+parrot03.wav
+parrot04.wav
+parrot05.wav
+parrot06.wav

@@ -1,0 +1,24 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Define Ledges",
+  "x": 0,
+  "y": 0,
+  "width": 314,
+  "height": 154,
+  "style": "0x80C000C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": 206,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 10001, "class": "Button", "text": "Next", "x": 199, "y": 131, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 10000, "class": "Button", "text": "Prev", "x": 64, "y": 132, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4974, "class": "Static", "text": "", "x": 13, "y": 14, "width": 51, "height": 65, "style": "0x40000007", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Very good so far!  Now it's time to define ledges.  Ledges are anything that Petz can jump onto, or that you can place toyz on.", "x": 67, "y": 10, "width": 217, "height": 20, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Click on the \"New Ledge\" button below to define a new ledge.  Then drag it into place.  Click on the endpoints to set its size.", "x": 66, "y": 36, "width": 230, "height": 20, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1238, "class": "Button", "text": "New Ledge", "x": 59, "y": 93, "width": 69, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "To delete a ledge, simply drag it offscreen, or drag one endpoint over the other.  To remove all ledges, click the button below.", "x": 66, "y": 62, "width": 229, "height": 26, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1236, "class": "Button", "text": "Remove All Ledges", "x": 168, "y": 93, "width": 80, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

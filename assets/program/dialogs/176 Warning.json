@@ -1,0 +1,21 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Warning",
+  "x": 49,
+  "y": 62,
+  "width": 244,
+  "height": 143,
+  "style": "0x90C808C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 95, "y": 109, "width": 55, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 6, "class": "Button", "text": "YES", "x": 40, "y": 109, "width": 55, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 7, "class": "Button", "text": "NO", "x": 149, "y": 109, "width": 55, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1106, "class": "Static", "text": "The required Audio Compression Manager PCM converter is not installed.\n\nTo install it, look at the Add\\Remove Programs Properties Dialog box now open.\n -- Click OK again and follow any (reasonable) instructions that come up.\n", "x": 7, "y": 6, "width": 228, "height": 95, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1105, "class": "Button", "text": "Don't Show this Message Again", "x": 65, "y": 129, "width": 114, "height": 9, "style": "0x50010003", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

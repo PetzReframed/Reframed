@@ -1,0 +1,16 @@
+{
+ "BOOMPIC2": {"file": "sounds/BOOMPIC2.wav", "label": "BOOMPIC2", "format": "IMA ADPCM, 22050 Hz, mono, 0.138 s", "lists": {"Toyz/Red Boomerang.toy SOUNDS_TOSS_B1": [0]}},
+ "BOOMPIC5": {"file": "sounds/BOOMPIC5.wav", "label": "BOOMPIC5", "format": "IMA ADPCM, 22050 Hz, mono, 0.178 s", "lists": {"Toyz/Red Boomerang.toy SOUNDS_TOSS_B1": [1]}},
+ "BOOM_AMBIENT00": {"file": "sounds/BOOM_AMBIENT00.wav", "label": "boom_ambient00", "format": "IMA ADPCM, 22050 Hz, mono, 3.782 s", "lists": {"Toyz/Red Boomerang.toy SOUNDS_TOSS_B1": [12]}},
+ "BOOM_AMBIENT01": {"file": "sounds/BOOM_AMBIENT01.wav", "label": "boom_ambient01", "format": "IMA ADPCM, 22050 Hz, mono, 4.105 s", "lists": {"Toyz/Red Boomerang.toy SOUNDS_TOSS_B1": [13]}},
+ "BOOM_FLY03": {"file": "sounds/BOOM_FLY03.wav", "label": "boom_fly03", "format": "IMA ADPCM, 22050 Hz, mono, 0.431 s", "lists": {"Toyz/Red Boomerang.toy SOUNDS_TOSS_B1": [8]}},
+ "BOOM_FLY04": {"file": "sounds/BOOM_FLY04.wav", "label": "boom_fly04", "format": "IMA ADPCM, 22050 Hz, mono, 0.509 s", "lists": {"Toyz/Red Boomerang.toy SOUNDS_TOSS_B1": [9]}},
+ "BOOM_FLY05": {"file": "sounds/BOOM_FLY05.wav", "label": "boom_fly05", "format": "IMA ADPCM, 22050 Hz, mono, 0.473 s", "lists": {"Toyz/Red Boomerang.toy SOUNDS_TOSS_B1": [10]}},
+ "BOOM_FLY06": {"file": "sounds/BOOM_FLY06.wav", "label": "boom_fly06", "format": "IMA ADPCM, 22050 Hz, mono, 0.448 s", "lists": {"Toyz/Red Boomerang.toy SOUNDS_TOSS_B1": [11]}},
+ "BOOM_LAND00": {"file": "sounds/BOOM_LAND00.wav", "label": "boom_land00", "format": "IMA ADPCM, 22050 Hz, mono, 0.415 s", "lists": {"Toyz/Red Boomerang.toy SOUNDS_TOSS_B1": [2]}},
+ "BOOM_LAND04": {"file": "sounds/BOOM_LAND04.wav", "label": "boom_land04", "format": "IMA ADPCM, 22050 Hz, mono, 0.323 s", "lists": {"Toyz/Red Boomerang.toy SOUNDS_TOSS_B1": [3]}},
+ "BOOM_LAND05": {"file": "sounds/BOOM_LAND05.wav", "label": "boom_land05", "format": "IMA ADPCM, 22050 Hz, mono, 0.264 s", "lists": {"Toyz/Red Boomerang.toy SOUNDS_TOSS_B1": [4]}},
+ "BOOM_LAND08": {"file": "sounds/BOOM_LAND08.wav", "label": "boom_land08", "format": "IMA ADPCM, 22050 Hz, mono, 0.277 s", "lists": {"Toyz/Red Boomerang.toy SOUNDS_TOSS_B1": [5]}},
+ "BOOM_THROW01": {"file": "sounds/BOOM_THROW01.wav", "label": "boom_throw01", "format": "IMA ADPCM, 22050 Hz, mono, 0.359 s", "lists": {"Toyz/Red Boomerang.toy SOUNDS_TOSS_B1": [6]}},
+ "BOOM_THROW02": {"file": "sounds/BOOM_THROW02.wav", "label": "boom_throw02", "format": "IMA ADPCM, 22050 Hz, mono, 0.261 s", "lists": {"Toyz/Red Boomerang.toy SOUNDS_TOSS_B1": [7]}}
+}

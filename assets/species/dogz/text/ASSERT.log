@@ -1,0 +1,194 @@
+
+
+ASSERTION FAILED
+
+  Time: Mon Apr 29 14:53:13 2002
+
+  Expression: XColorRamps::IsInColorRamp(color)
+
+  File: D:\PetzVC6\Alpo\Source\Engine\XTEXTURE.CPP
+
+  Line: 394
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\PetzVC6\Alpo\Ballcram II Debug.exe
+
+  no debug information
+
+    address:   501103
+
+  no debug information
+
+    address:   500A95
+
+  no debug information
+
+    address:   4870FA
+
+  no debug information
+
+    address:   483F50
+
+  no debug information
+
+    address:   4665A4
+
+  no debug information
+
+    address:   464184
+
+  no debug information
+
+    address:   464F18
+
+  no debug information
+
+    address:   50A811
+
+  no debug information
+
+    address:   4FA1D5
+
+  no debug information
+
+    address:   4F96F3
+
+  no debug information
+
+    address:   507D7F
+
+  no debug information
+
+    address:   51A9FE
+
+Module: I:\WINNT\System32\MFC42D.DLL
+
+  no debug information
+
+    address: 5F42F3A6
+
+  no debug information
+
+    address: 5F42EC88
+
+  no debug information
+
+    address: 5F42C829
+
+  no debug information
+
+    address: 5F42CCC5
+
+  no debug information
+
+    address: 5F49021D
+
+Module: I:\WINNT\system32\USER32.dll
+
+  no debug information
+
+    address: 77E11B60
+
+  no debug information
+
+    address: 77E11CCA
+
+  no debug information
+
+    address: 77E183F1
+
+Module: I:\WINNT\System32\MFC42D.DLL
+
+  no debug information
+
+    address: 5F438E20
+
+  no debug information
+
+    address: 5F439AD4
+
+  no debug information
+
+    address: 5F43360E
+
+Module: D:\PetzVC6\Alpo\Ballcram II Debug.exe
+
+  no debug information
+
+    address:   53D278
+
+  no debug information
+
+    address:   53CCB3
+
+Module: I:\WINNT\system32\KERNEL32.dll
+
+  no debug information
+
+    address: 77E8D326
+
+
+
+
+ASSERTION FAILED
+
+  Time: Mon Apr 29 14:53:27 2002
+
+  Expression: ! m_Head.IsAttached()
+
+  File: D:\PetzVC6\Alpo\Source\Engine\XBallz.cpp
+
+  Line: 153
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\PetzVC6\Alpo\Ballcram II Debug.exe
+
+  no debug information
+
+    address:   469D86
+
+  no debug information
+
+    address:   45A2B2
+
+Module: I:\WINNT\System32\MSVCRTD.dll
+
+  no debug information
+
+    address: 1020ACAF
+
+  no debug information
+
+    address: 1020ABD0
+
+Module: D:\PetzVC6\Alpo\verbassert.dll
+
+  file: unknown
+
+f()= void ShowDialog(void *)
+
+  line: <unknown>
+
+Module: I:\WINNT\System32\MSVCRTD.dll
+
+  no debug information
+
+    address: 1020BD68
+
+Module: I:\WINNT\system32\KERNEL32.dll
+
+  no debug information
+
+    address: 77E96523
+
+

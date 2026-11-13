@@ -9,7 +9,7 @@ import {claimNativeTaskContinuation,failNativeTaskContinuation,nativeTaskContinu
 // is not stopped (keepTimer). A task queued from such a delivery is nested: it
 // runs inside the same boundary, and the outer task resumes only after it ends,
 // as a DialogBox cannot return while a modal loop above it runs.
-export function createBrowserNativeTaskDriver({messages,boundary,persistence,resolveRetry,resolveMessageBox,resolveDialog,resolvePicture,resolveOpenFile,resolveEditorPlaysceneDelete,handleError,onFailure}){
+export function createBrowserNativeTaskDriver({messages,boundary,persistence,resolveRetry,resolveMessageBox,resolveDialog,resolvePicture,resolveOpenFile,resolveEditorPlaysceneDelete,resolveAssets,handleError,onFailure}){
  if(typeof onFailure!=='function')throw Error('Native task driver requires a host failure owner.');
  const completions=new WeakMap(),nested=new Map(),running=[];let pending=null;
  async function idle(request){for(let set=nested.get(request);set?.size;)await Promise.allSettled([...set]);}
@@ -20,7 +20,7 @@ export function createBrowserNativeTaskDriver({messages,boundary,persistence,res
   try{
    const task=claimNativeTaskContinuation(request);
    const iterator={next:value=>resume(()=>task.next(value)),throw:error=>resume(()=>task.throw(error))};
-   return await persistence.save(iterator,{resolveRetry:modal(resolveRetry),resolveMessageBox:modal(resolveMessageBox),resolveDialog:modal(resolveDialog),resolvePicture:modal(resolvePicture),resolveOpenFile:modal(resolveOpenFile),resolveEditorPlaysceneDelete});
+   return await persistence.save(iterator,{resolveRetry:modal(resolveRetry),resolveMessageBox:modal(resolveMessageBox),resolveDialog:modal(resolveDialog),resolvePicture:modal(resolvePicture),resolveOpenFile:modal(resolveOpenFile),resolveEditorPlaysceneDelete,resolveAssets});
   }catch(error){
    if(nativeTaskContinuationPending(request))try{resume(()=>failNativeTaskContinuation(request,error));}catch(unwound){error=unwound;}
    if(typeof handleError!=='function')throw error;

@@ -1,0 +1,3 @@
+Sounds root path=Art\Sprites\Toyz\MBox_H1\Sounds
+lid1.wav
+lid2.wav

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Golf Hat.clo",
+  "origin": "installation",
+  "size": 77903,
+  "sha256": "1e87037b71a6b7fd43639ffc7ba46848e986a5867c02908bc200a34487ae1a41",
+  "manifest": {
+    "source": "Resource/Clothes/Golf Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 11608
+    },
+    "sha256": {
+      "pe/headers.bin": "e95d7d1a6729c7c5a4caeef6992a5f5d9a297431c8fca247dd08369ae1b1b3cc",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "6b32dab651fa7cc64eb4eb0c02f0406e71364b2b043e36c740824e95d4a2ba0b",
+      "pe/.data.bin": "35c9153242911572ceebd5ea352452d1b1336a5d6f5dedcb0211a20f16471f1b",
+      "pe/.reloc.bin": "1f1a9080ac20bec79232cbd07fd8835e9515fbd28a1149f2799a77efbb78d0ab",
+      "pe/debug.bin": "97792a052cddc8daff75d3c49715cc75cf67892f58cba20bf83f8a1ba3019089"
+    }
+  },
+  "shared": {
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "GOLFHAT", "language": 1033, "codepage": 0, "rva": 29744, "size": 2100, "sha256": "65623318a87f93742fe62fcb32033a7c842bd0fe1f9eae8466189c2e814b991e", "kind": "bitmaps", "file": "bitmaps/GOLFHAT.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATGOLF", "language": 1033, "codepage": 0, "rva": 21344, "size": 4244, "sha256": "2524706e7386b0ea5b6b97d76ef106af24cfcd78e45ef85941635f33a3f6cd3b", "kind": "lnz", "file": "lnz/CLOT_HATGOLF.clz"},
+    {"type": "SPR", "name": "CLOT_HATGOLF_AWAY", "language": 1033, "codepage": 0, "rva": 25592, "size": 4149, "sha256": "28e502c7e7ae3cb8f1959018eea4571e7b574230ad88b103ac223c1b760d2704", "kind": "sprites", "file": "sprites/CLOT_HATGOLF_AWAY.spr", "note": {"preview": "sprites/CLOT_HATGOLF_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATGOLF", "language": 1033, "codepage": 0, "rva": 21296, "size": 42, "sha256": "5736ee48b01e6abb797b5e1ceb8f80c73bec66f76cd55e17fb9f7142b6b3266d", "kind": "text", "file": "text/BEVENT_CLOT_HATGOLF.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATGOLF", "language": 1033, "codepage": 0, "rva": 31848, "size": 66, "sha256": "54e17c27af5a326fa64f10aa023750a7d4193d4774956e9ef03cb083b71f42c4", "kind": "text", "file": "text/SOUNDS_CLOT_HATGOLF.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 31920, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 32000, "size": 88, "sha256": "c9c06d9aee5caebb30fc02df5d470ce5d8353333c24aa554f040cf952ec20f09", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21216, "size": 76, "sha256": "d548b353186e5eecab7e7f66074ba22eea481ae191e72eedb435a26aa95682df", "kind": "load info", "file": "load info.json"}
+  ]
+}

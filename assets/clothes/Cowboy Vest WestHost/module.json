@@ -1,0 +1,77 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Cowboy Vest WestHost.clo",
+  "origin": "installation",
+  "size": 145407,
+  "sha256": "19de326de29b0fa318bd24677a98688cf17717a09d2fc0215d0e96414e300342",
+  "manifest": {
+    "source": "Resource/Clothes/Cowboy Vest WestHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 86016,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 102400,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 106496,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 85968
+    },
+    "sha256": {
+      "pe/headers.bin": "445bf0b8cf89897cb9f6b9972306fd061b210c98fa8794c1e95ceba2fc3d67f1",
+      "pe/.text.bin": "2238a1f8bbcb54d9ce9f5289e83eae09926d719a24d1167b6636136a9117c67a",
+      "pe/.rdata.bin": "798b00117f476c4e96aa3d89ce9cecb4033e41543d369508ce03a929eb80cb5e",
+      "pe/.data.bin": "dd38698eb794db8353819ef89928d8178ccbe1588abc1e6e9cad01c2f8e3caf3",
+      "pe/.reloc.bin": "5965b70a240d3d9c51aaeb1d1ad352b35584de6868e3c01adc373d0cdff096f5",
+      "pe/debug.bin": "c16c3e0afeeb5ae72f71f86aa8c2483889a5936ec765f1dbd57fd2086da6dbc8"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Admiral Shirt SouthHost/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Clown Pants CircHost/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 17392, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "BMP", "name": "MOTTLED2", "language": 1033, "codepage": 0, "rva": 26664, "size": 17462, "sha256": "0f0acaf333f164fbcb3349f109a25ac8afa70dbafa00e8b94b96c720d533a144", "kind": "bitmaps", "file": "bitmaps/MOTTLED2.bmp"},
+    {"type": "CLZ", "name": "CLOT_SHIRTVESTWESTHOST", "language": 1033, "codepage": 0, "rva": 44128, "size": 1902, "sha256": "7893107a452f67f2230bcc044b437bfde4f31fd6e518125c4c0f978530b76675", "kind": "lnz", "file": "lnz/CLOT_SHIRTVESTWESTHOST.clz"},
+    {"type": "SPR", "name": "CLOT_SHIRTVESTWESTHOST", "language": 1033, "codepage": 0, "rva": 46032, "size": 43326, "sha256": "c791fe3c8b4f5e3e34fdbdaf674aa0455a526f8dbe517cd6824e107cfad8a8a8", "kind": "sprites", "file": "sprites/CLOT_SHIRTVESTWESTHOST.spr", "note": {"label": "Cowboy Vest WestHost", "preview": "sprites/CLOT_SHIRTVESTWESTHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SHIRTVESTWESTHOST_AWAY", "language": 1033, "codepage": 0, "rva": 89360, "size": 12652, "sha256": "59a7362451d63aa3b18578873e4805cf6cbecd844e3fa3719f10cf8ebf47c355", "kind": "sprites", "file": "sprites/CLOT_SHIRTVESTWESTHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_SHIRTVESTWESTHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SHIRTVESTWESTHOST", "language": 1033, "codepage": 0, "rva": 102016, "size": 42, "sha256": "7322a3c226d0753fafa559131a2334aeee48858558b421b55342d12b7ed071d8", "kind": "text", "file": "text/BEVENT_CLOT_SHIRTVESTWESTHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SHIRTVESTWESTHOST", "language": 1033, "codepage": 0, "rva": 102064, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_SHIRTVESTWESTHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 102112, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 102192, "size": 156, "sha256": "0406ae83c60d74497782c30fd4d6e27760b800fe2bb82739d525ffb9fd950cc0", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17312, "size": 76, "sha256": "bd146cefb51b13169bef14ebc746c2f44a4930f613644b6071b66f221c629be7", "kind": "load info", "file": "load info.json"}
+  ]
+}

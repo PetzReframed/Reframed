@@ -72,7 +72,7 @@ def start(context, origin, runtime):
         while time.monotonic() < until:
             state = page.evaluate(SNAPSHOT)
             if state['error'] or errors: raise RuntimeError(state['error'] or '\n'.join(errors))
-            if page.evaluate(expression, arg): return
+            if state['phase'] is not None and page.evaluate(expression, arg): return  # None: the session is not published yet
             page.wait_for_timeout(50)
         raise AssertionError('Timed out waiting for ' + expression)
 
@@ -84,6 +84,14 @@ def start(context, origin, runtime):
 def menu(page, item):
     page.get_by_role('menubar').get_by_role('menuitem', name='Options', exact=True).click()
     page.get_by_role('menuitem', name=re.compile(item, re.I)).click()
+
+
+def unlock_supported_toys(panel, **click):
+    """Cheat Options' "Unlock supported toys" on an open panel. The panel opens on its Pets tab and the button is on
+    the Toys tab, so that tab is chosen first and must be the selected one; `click` goes to the button's click."""
+    tab = panel.get_by_role('tab', name='Toys', exact=True)
+    tab.click(); assert tab.get_attribute('aria-selected') == 'true', tab.get_attribute('aria-selected')
+    panel.get_by_role('button', name='Unlock supported toys', exact=True).click(**click)
 
 
 def open_general(page):

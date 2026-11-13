@@ -1,0 +1,10 @@
+Sounds root path=Art\Sprites\Toyz\Fish_G1\Sounds
+ty_goldfishbowl-drop01.wav
+ty_goldfishbowl-drop02.wav
+ty_goldfishbowl-pick01.wav
+ty_goldfishbowl-pick02.wav
+ty_goldfishbowl-splash01.wav
+ty_goldfishbowl-splash02.wav
+ty_goldfishbowl-splash03.wav
+ty_goldfishbowl-splash04.wav
+ty_goldfishbowl-splash05.wav

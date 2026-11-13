@@ -1,0 +1,10 @@
+Sounds root path=.
+Art\Sprites\Area\Kitchen\Sounds\env_fridgeopen00.wav
+Art\Sprites\Area\Kitchen\Sounds\env_fridgeopen01.wav
+Art\Sprites\Area\Kitchen\Sounds\env_fridgeopen08.wav
+Art\Sprites\Area\Kitchen\Sounds\env_fridgeopen08.wav
+Art\Sprites\Area\Kitchen\Sounds\env_fridgeclose00.wav
+Art\Sprites\Area\Kitchen\Sounds\env_fridgeclose02.wav
+Art\Sprites\Area\Kitchen\Sounds\env_fridgeclose13.wav
+Art\Sprites\Area\Kitchen\Sounds\env_fridgegrating01.wav
+Art\Sprites\Area\Kitchen\Sounds\env_fridgegrating02.wav

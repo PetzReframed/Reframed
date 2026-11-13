@@ -29,7 +29,7 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
   if(failIfExists&&filesystem.fileExists(path)){filesystem.setLastError(0x50);return 0;}
   const seconds=nativeUnixTime(now());filesystem.mountFile({path,bytes,stat:{ctime:seconds,mtime:seconds}});return 1;
  }
- async function save(iterator,{resolveRetry,resolveMessageBox,resolveDialog,resolvePicture,resolveSaveFile,resolveFileCopy,resolveOpenFile,resolveEditorPlaysceneDelete}={}){
+ async function save(iterator,{resolveRetry,resolveMessageBox,resolveDialog,resolvePicture,resolveSaveFile,resolveFileCopy,resolveOpenFile,resolveEditorPlaysceneDelete,resolveAssets}={}){
   let step=iterator.next(),writeError=null;
   while(!step.done){const intent=step.value;
    if(intent.kind==='write'){
@@ -77,6 +77,10 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
    }else if(intent.kind==='dialog'){
     if(typeof resolveDialog!=='function')throw Error('Native modal dialog requires its dialog owner.');
     step=iterator.next(await resolveDialog(intent));
+   }else if(intent.kind==='assets'){
+    // Load on demand (native-asset-store.js): a room's files, awaited with the native stack suspended.
+    if(typeof resolveAssets!=='function')throw Error('Native asset wait requires its asset store.');
+    step=iterator.next(await resolveAssets(intent));
    }else throw Error('Unknown native save intent.');
   }
   return step.value;

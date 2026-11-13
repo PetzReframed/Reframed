@@ -1,0 +1,6 @@
+{
+  "items": [
+    {"sprite": "Sprite_Spra_F1", "name": "Flea Spray Bottle", "id": 10059, "flags": "0x00000003"},
+    {"sprite": "Sprite_Mist_F1", "name": "Flea Mist", "id": 10060, "flags": "0x00000001"}
+  ]
+}

@@ -35,7 +35,7 @@ NATIVE_FILE="""(R,C,G,path)=>{const{world}=R.owners,z=s=>Uint8Array.from(s+'\\0'
 STORAGE=r"""async petBytes=>{
  const [{openBrowserNativePetStorage},{openBrowserNativePlaysceneStorage},{exportBrowserPlayerBackup,restoreBrowserPlayerBackup},{decodeBackupArchive,encodeBackupArchive},{openBrowserNativePhotoStorage}]=await Promise.all(['/browser-native-pet-storage.js','/browser-native-playscene-storage.js','/browser-player-backup.js','/browser-file-backup.js','/browser-native-photo-storage.js'].map(m=>import(m)));
  const id=crypto.randomUUID(),check=(v,n)=>{if(!v)throw Error(n);},equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),cat=Uint8Array.from(petBytes);
- const sig='Playscene Editor (c) 2002 Ubi Soft Inc.',scene=tail=>{const b=new Uint8Array(8+sig.length+tail.length),d=new DataView(b.buffer);b.set([0,0,0,5]);d.setInt32(4,sig.length,true);for(let i=0;i<sig.length;i++)b[8+i]=sig.charCodeAt(i);b.set(tail,8+sig.length);return b;};
+ const sig='Playscene Editor (c) 2002 Ubi Soft Inc.',scene=tail=>{const out=[0,0,0,5],i32=v=>out.push(v&255,v>>8&255,v>>16&255,v>>>24),text=s=>{i32(s.length);for(const c of s)out.push(c.charCodeAt(0));};text(sig);out.push(0);text('');text(Array.from(tail,v=>v.toString(16).padStart(2,'0')).join(''));out.push(0);text('');text('Scene');i32(1);out.push(1);text('');text('');i32(0);i32(0);out.push(0,0);i32(50);i32(0);out.push(0,0);i32(0);i32(2);i32(0);i32(256);i32(1024);i32(256);out.push(0);for(let i=0;i<10;i++)i32(0);for(const v of[15,42,62,85])i32(v);out.push(0);text('done');return Uint8Array.from(out);};
  const photo=tail=>{const b=new Uint8Array(54+tail.length),d=new DataView(b.buffer);b.set([0x42,0x4d]);d.setUint32(2,b.length,true);d.setUint32(10,54,true);d.setUint32(14,40,true);b.set(tail,54);return b;};
  const open=async suffix=>({pets:await openBrowserNativePetStorage({name:'player-backup-pets-'+id+suffix}),playscenes:await openBrowserNativePlaysceneStorage({name:'player-backup-scenes-'+id+suffix}),photos:await openBrowserNativePhotoStorage({name:'player-backup-photos-'+id+suffix})});
  const files=async store=>(await store.loadFiles()).map(f=>({path:f.path,id:f.id,stat:f.stat,bytes:f.bytes})),list=async s=>({pets:await files(s.pets),playscenes:await files(s.playscenes),photos:await files(s.photos)});
@@ -64,18 +64,25 @@ STORAGE=r"""async petBytes=>{
  const removed=await reopened.pets.remove({name:'Backup Cat.pet',expectedId:after.pets[0].id});check(removed,'removed one pet');
  check(JSON.stringify(await restoreBrowserPlayerBackup({...reopened,file:backup.file}))===JSON.stringify({pets:{imported:1,duplicates:1,kept:0,total:2},playscenes:{imported:0,duplicates:1,kept:1,total:2},photos:{imported:0,duplicates:1,kept:1,total:2}}),'a missing pet returns and a changed playscene or photo is kept');
  check(equal((await reopened.playscenes.loadFiles())[0].bytes,scene([7]))&&equal((await reopened.photos.loadFiles())[1].bytes,photo([6])),'kept playscene and photo bytes unchanged');
- // A rejected archive changes nothing: a bad playscene section stops the valid pets too.
- const empty=await open('-empty'),bad=scene([9]);bad[10]^=1;const badId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bad)),x=>x.toString(16).padStart(2,'0')).join('');
- const broken=new File([encodeBackupArchive('backup.json',{...manifest,playscenes:[{id:badId,path:'Resource\\Area\\Bad.env',size:bad.length,ctime:1,mtime:1}]},{[names[0]]:members.get(names[0]),[names[1]]:members.get(names[1]),'Playscenes/Bad.env':bad})],'broken.zip');
- let message=null;try{await restoreBrowserPlayerBackup({...empty,file:broken});}catch(e){message=e.message;}check(message?.includes('Editor playscene'),'rejected '+message);
+ // A playscene the game cannot read is left out by name and everything else is restored: the pets, the good playscene, the photos.
+ const digest=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
+ const bad=scene([9]).slice(0,-6),badId=await digest(bad);
+ const partly=new File([encodeBackupArchive('backup.json',{...manifest,playscenes:[manifest.playscenes[0],{id:badId,path:'Resource\\Area\\Bad.env',size:bad.length,ctime:1,mtime:1}]},{...Object.fromEntries([...members].filter(([n])=>n!=='Playscenes/Park.env')),'Playscenes/Bad.env':bad})],'partly.zip');
+ const skipping=await open('-skip'),partial=await restoreBrowserPlayerBackup({...skipping,file:partly});
+ check(JSON.stringify(partial)===JSON.stringify({pets:{imported:2,duplicates:0,kept:0,total:2},playscenes:{imported:1,duplicates:0,kept:0,total:1,skipped:[{name:'Bad.env',reason:'damaged'}]},photos:{imported:2,duplicates:0,kept:0,total:2}}),'one playscene left out '+JSON.stringify(partial));
+ const arrived=await list(skipping);check(same(arrived.pets,before.pets)&&same(arrived.photos,before.photos)&&same(arrived.playscenes,[before.playscenes[0]]),'the pets, the photos and the good playscene arrived; the bad one did not');
+ // A rejected archive changes nothing: a playscenes section that does not describe the archive stops the valid pets too.
+ const empty=await open('-empty');
+ const broken=new File([encodeBackupArchive('backup.json',{...manifest,playscenes:[{...manifest.playscenes[0],size:manifest.playscenes[0].size+1},manifest.playscenes[1]]},Object.fromEntries(members))],'broken.zip');
+ let message=null;try{await restoreBrowserPlayerBackup({...empty,file:broken});}catch(e){message=e.message;}check(message?.includes('Playscene backup size mismatch'),'rejected '+message);
  // A bad photo section stops the valid pets and playscenes too.
  const notPhoto=scene([8]),notPhotoId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',notPhoto)),x=>x.toString(16).padStart(2,'0')).join('');
  const brokenPhoto=new File([encodeBackupArchive('backup.json',{...manifest,photos:[{id:notPhotoId,path:'PetzPix\\petz9.bmp',size:notPhoto.length,ctime:1,mtime:1}]},{...Object.fromEntries([...members].filter(([n])=>!n.startsWith('Photos/'))),'Photos/petz9.bmp':notPhoto})],'broken-photo.zip');
  let photoMessage=null;try{await restoreBrowserPlayerBackup({...empty,file:brokenPhoto});}catch(e){photoMessage=e.message;}check(photoMessage?.includes('saved Petz Photo bitmap'),'rejected photo '+photoMessage);
  const untouched=await list(empty);check(!untouched.pets.length&&!untouched.playscenes.length&&!untouched.photos.length,'rejected restore changes nothing');
- for(const s of[source,reopened,empty])for(const store of Object.values(s))store.close();
- for(const suffix of['','-restore','-empty'])for(const db of['player-backup-pets-'+id+suffix,'player-backup-pets-'+id+suffix+'.blobs','player-backup-scenes-'+id+suffix,'player-backup-photos-'+id+suffix])indexedDB.deleteDatabase(db);
- return{roundTrip:true,folders:before.pets.map(f=>f.path),archiveMembers:[...members.keys()],reexportIdentical:true,duplicates:true,kept:true,rejectedUnchanged:message,rejectedPhoto:photoMessage};
+ for(const s of[source,reopened,empty,skipping])for(const store of Object.values(s))store.close();
+ for(const suffix of['','-restore','-empty','-skip'])for(const db of['player-backup-pets-'+id+suffix,'player-backup-pets-'+id+suffix+'.blobs','player-backup-scenes-'+id+suffix,'player-backup-photos-'+id+suffix])indexedDB.deleteDatabase(db);
+ return{roundTrip:true,folders:before.pets.map(f=>f.path),archiveMembers:[...members.keys()],reexportIdentical:true,duplicates:true,kept:true,skippedPlayscenes:partial.playscenes.skipped,rejectedUnchanged:message,rejectedPhoto:photoMessage};
 }"""
 
 

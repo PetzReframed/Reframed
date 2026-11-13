@@ -1,0 +1,12 @@
+Sounds root path=Art\Sprites\Toyz\Skateboard_X1\Sounds
+ty_skateboard_drop_1.wav
+ty_skateboard_drop_2.wav
+ty_skateboard_drop_3.wav
+ty_skateboard_drop_4.wav
+ty_skateboard_drop_5.wav
+ty_skateboard_pickup_1.wav
+ty_skateboard_pickup_2.wav
+ty_skateboard_pickup_3.wav
+ty_skateboard_pickup_4.wav
+ty_skateboard_pickup_5.wav
+ty_skateboard_roll_1.wav

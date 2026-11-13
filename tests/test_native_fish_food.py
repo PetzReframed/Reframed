@@ -8,7 +8,7 @@ BODIES={4368: (241, '10fc886bf2ff6dfa9055585594b4ce2b7d2deccc61c664201aed52574be
 class FishFoodSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=ROOT/'assets/source/Resource/Toyz/Fish Food.toy';cls.p=pefile.PE(str(cls.path));cls.bowl=pefile.PE(str(ROOT/'assets/source/Resource/Toyz/Goldfish Bowl.toy'));cls.exe=pefile.PE(r'D:\Others\Petz 5\Petz 5.exe');cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=ROOT/'build/assets/source/Resource/Toyz/Fish Food.toy';cls.p=pefile.PE(str(cls.path));cls.bowl=pefile.PE(str(ROOT/'build/assets/source/Resource/Toyz/Goldfish Bowl.toy'));cls.exe=pefile.PE(r'D:\Others\Petz 5\Petz 5.exe');cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def test_complete_source_identity_bodies_and_boundaries(self):
   self.assertEqual(hashlib.sha256(self.path.read_bytes()).hexdigest(),'bd2d5166de2f48f9a14548c839ae5fcd142378f2aff70700a5de52a1c0b0c29d')
   for r,(n,sha) in BODIES.items():

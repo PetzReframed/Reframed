@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Black Cap.clo",
+  "origin": "installation",
+  "size": 77928,
+  "sha256": "b3960bc422450be919c36065dacc00c688c78b1e415716cc24c7957f33335b82",
+  "manifest": {
+    "source": "Resource/Clothes/Black Cap.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 9416
+    },
+    "sha256": {
+      "pe/headers.bin": "8a33edfbceb13a229a728c69bec8c5c44bd2ae49d0a3287fb2a0fd1cf86e3d77",
+      "pe/.text.bin": "a66edbf4b6a61d1ac2b19e91ebd0dfae527665bb6f55fd7cab38dcb3efb2d8d7",
+      "pe/.rdata.bin": "2ef2833efe3a387ecbc3eaacec9de418d8bda06177ae128d42534459307dcc7d",
+      "pe/.data.bin": "b3ec489b9ea0a9e7474741c9d6295e6a0b9606b88528269d34bc5fa6b6e70e10",
+      "pe/.reloc.bin": "5a2f9c4619d24b139de0a7999e03d19ac1c8acd78bf88438f852dbdc34926026",
+      "pe/debug.bin": "788ba63c99c50a993ded49b4b3c53dfa6ded361a4fea39fb0e0ca437a7722203"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATCAPBLACK", "language": 1033, "codepage": 0, "rva": 21232, "size": 4243, "sha256": "ee948e2293dfd8457fab7c52f423c8c6ed0093df3f716d0aa9fae9f5bd7690fb", "kind": "lnz", "file": "lnz/CLOT_HATCAPBLACK.clz"},
+    {"type": "SPR", "name": "CLOT_HATCAPBLACK_AWAY", "language": 1033, "codepage": 0, "rva": 25480, "size": 4110, "sha256": "a5b499cdd1b0b9ed40028d26fb16a8e4015b0acdacd8b01cb53b17704dea86ff", "kind": "sprites", "file": "sprites/CLOT_HATCAPBLACK_AWAY.spr", "note": {"preview": "sprites/CLOT_HATCAPBLACK_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATCAPBLACK", "language": 1033, "codepage": 0, "rva": 29592, "size": 42, "sha256": "0b404845099e3cab803008c52eb3c9f9737a9614caedabd9874e266c6f603cb6", "kind": "text", "file": "text/BEVENT_CLOT_HATCAPBLACK.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATCAPBLACK", "language": 1033, "codepage": 0, "rva": 29640, "size": 65, "sha256": "79a47d7837756639dd1cf87133904d40d996bc6db8ec36df5faf4de9c6a69cde", "kind": "text", "file": "text/SOUNDS_CLOT_HATCAPBLACK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 29712, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 29792, "size": 100, "sha256": "0c842d5d54bfba7f869488bec777a21805aa52b5666520a7ee8c592ff8e7ebbe", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21152, "size": 76, "sha256": "f97811174eddba389f3505a2f529f6c5a9f276d75f28505d64ab5d873e2b01d9", "kind": "load info", "file": "load info.json"}
+  ]
+}

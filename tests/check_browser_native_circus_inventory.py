@@ -22,7 +22,8 @@ from tests.native_application_context import native, application_worker
 from tests.check_browser_native_options import start
 from tests.check_browser_native_goto import AREA, travel
 from tests.check_browser_native_room_inventory import ORIGINAL
-from tests.prepare_native_circus_candidate import DEFAULT_DESTINATION, family_inventory_overlay
+from tests.prepare_native_circus_candidate import DEFAULT_DESTINATION, family_inventory_overlay, served
+from tests.native_candidate_bundle import SHARED_BUNDLE, require_complete
 
 STATE = """async(R,C,G,remember)=>{
  const {isNativeCircusAreaTable}=await import('/native-circus-area-construction.js');
@@ -159,8 +160,11 @@ def main():
     args = parser.parse_args()
     sources = [ORIGINAL, ORIGINAL.parent/'Resource/Area/Circus.env']
     before = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
+    # Without --published or --bundle the shared bundle is served once it carries the Circus candidate (served()).
+    if not args.published and args.bundle is None: args.published = served()[0] == SHARED_BUNDLE
+    if not args.published: require_complete(args.bundle or DEFAULT_DESTINATION, 'python -m tests.prepare_native_circus_candidate')
     scope = 'published' if args.published else 'candidate'
-    bundle = Path(__file__).parents[1]/'assets/native-application' if args.published else args.bundle or DEFAULT_DESTINATION
+    bundle = Path(__file__).parents[1]/'build/assets/native-application' if args.published else args.bundle or DEFAULT_DESTINATION
     bundle_args = {} if args.published else {'application_bundle_root': bundle}
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True}, **bundle_args)
     overlay = None if args.published else family_inventory_overlay()

@@ -1,0 +1,9 @@
+Sounds root path=Art\Sprites\Toyz\Post_B1\Sounds
+ty_scratchpost01.wav
+ty_scratchpost02.wav
+ty_scratchpost03.wav
+ty_scratchpost04.wav
+ty_scratchpost05.wav
+ty_scratchpost06.wav
+ty_scratchpost07.wav
+ty_scratchpost08.wav

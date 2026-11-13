@@ -1,0 +1,19 @@
+{
+  "template": "DIALOGEX",
+  "caption": "",
+  "x": 0,
+  "y": 0,
+  "width": 164,
+  "height": 38,
+  "style": "0x80040044",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1246, "class": "msctls_trackbar32", "text": "Slider1", "x": 7, "y": 7, "width": 150, "height": 15, "style": "0x50010018", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1265, "class": "Static", "text": "Static", "x": 17, "y": 23, "width": 72, "height": 8, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1266, "class": "Static", "text": "Static", "x": 100, "y": 23, "width": 57, "height": 8, "style": "0x50020002", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

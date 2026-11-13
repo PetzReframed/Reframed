@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Uncle Sam Beard.clo",
+  "origin": "installation",
+  "size": 74038,
+  "sha256": "a483cbf323c4aecf47f64e48ec6683819cc86c3573f74910f3464924ea5ee3c1",
+  "manifest": {
+    "source": "Resource/Clothes/Uncle Sam Beard.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 32768,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 6816
+    },
+    "sha256": {
+      "pe/headers.bin": "09c626c024743a1575a73315974895632f4e02e70e56558c3882ff29c8b0e03f",
+      "pe/.text.bin": "09a2e300dc47ae07bfa46a40f397700e8d1faa575dc0e389d1ce7117f5cb8641",
+      "pe/.rdata.bin": "93dcded71e58926b4657fed5f4b316abae298d97edc8961792a467f55f171af5",
+      "pe/.data.bin": "108213a4d87baa5cb4bde995a3d3f97dc7ec2eb42fd3c324b1dcbbf79376121d",
+      "pe/.reloc.bin": "b4191024687855de8d86f4255995cb2b90d869120e7eee9a5911a3219c643e59",
+      "pe/debug.bin": "29c3141d2e1daf4524f731171b19775f4e4f627abb63c87e628d17e85421e9c1"
+    }
+  },
+  "shared": {
+    "pe/.text.bin": "clothes/Santa Beard/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_FACEUNCLESAMBEARD", "language": 1033, "codepage": 0, "rva": 21328, "size": 1278, "sha256": "a261861b366ec0445ac39a816b8b35408055a07288b3acbd1850ddf1728907a9", "kind": "lnz", "file": "lnz/CLOT_FACEUNCLESAMBEARD.clz"},
+    {"type": "SPR", "name": "CLOT_FACEUNCLESAMBEARD_AWAY", "language": 1033, "codepage": 0, "rva": 22608, "size": 4392, "sha256": "2309e55f18bbf1ebe372d19142a53f6897dd376c35db71c12df0e114e79f53ae", "kind": "sprites", "file": "sprites/CLOT_FACEUNCLESAMBEARD_AWAY.spr", "note": {"preview": "sprites/CLOT_FACEUNCLESAMBEARD_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_FACEUNCLESAMBEARD", "language": 1033, "codepage": 0, "rva": 21280, "size": 42, "sha256": "820efae1879eead34a427be2cb1f9e1f39822b8b313555b64970af0408be51da", "kind": "text", "file": "text/BEVENT_CLOT_FACEUNCLESAMBEARD.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_FACEUNCLESAMBEARD", "language": 1033, "codepage": 0, "rva": 27000, "size": 76, "sha256": "be256913bc67a58ff80cfa2f7d9b9b9a9dd655def1e301e3f8435912a4c3e675", "kind": "text", "file": "text/SOUNDS_CLOT_FACEUNCLESAMBEARD.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 27080, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 27160, "size": 136, "sha256": "2f90810df5f9ea05eb801dce178d0c41a99e3293a6884290097ebb3a791aff29", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21200, "size": 76, "sha256": "6c963ee37b9c123f2282fbad7f67d145c147ea4735a6e68f83248e31ed0e332e", "kind": "load info", "file": "load info.json"}
+  ]
+}

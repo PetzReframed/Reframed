@@ -1,0 +1,5 @@
+{
+ "BALL_MOVE1": {"file": "sounds/BALL_MOVE1.wav", "label": "ball_move1", "format": "Microsoft ADPCM, 22050 Hz, mono, 1.144 s", "lists": {"Toyz/Auto-Rolling Ball.toy SOUNDS_BALL_A1": [0]}},
+ "BALL_MOVE2": {"file": "sounds/BALL_MOVE2.wav", "label": "ball_move2", "format": "Microsoft ADPCM, 22050 Hz, mono, 1.001 s", "lists": {"Toyz/Auto-Rolling Ball.toy SOUNDS_BALL_A1": [1]}},
+ "BALL_TURN": {"file": "sounds/BALL_TURN.wav", "label": "ball_turn", "format": "Microsoft ADPCM, 22050 Hz, mono, 1.176 s", "lists": {"Toyz/Auto-Rolling Ball.toy SOUNDS_BALL_A1": [2]}}
+}

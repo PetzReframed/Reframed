@@ -1,0 +1,2 @@
+Sounds root path=..\AlpoAddIn\Circus\Toyz\Hoop_S1\sounds
+NONE

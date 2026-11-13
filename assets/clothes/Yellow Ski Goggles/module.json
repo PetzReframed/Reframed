@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Yellow Ski Goggles.clo",
+  "origin": "installation",
+  "size": 78041,
+  "sha256": "2c1fb45955037a849770238d9eb6e0887ad56fb3f9601d881974b2df219e357b",
+  "manifest": {
+    "source": "Resource/Clothes/Yellow Ski Goggles.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 8560
+    },
+    "sha256": {
+      "pe/headers.bin": "7436e08baf7f4169d41a93b535609c469e36ef0934ae98c7d6f3dc733577e83d",
+      "pe/.text.bin": "dd4c84642f7877dd2a55053002edea0448450e7d154c85620e7a32bc9b14a45a",
+      "pe/.rdata.bin": "4aa110cd3c773603a3071fc46f5e39aa7ca019a3003320d272384e0cde78b8bd",
+      "pe/.data.bin": "3b189de296687364b6d963569c9e86aefa3506b7f07fd8383faa875984630d13",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "03f67d0c34c4f41652b245e6bdb79f4fb8f2a6d5b4031d391cd3256a75aaeba1"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_GOGGLESSKIYLW", "language": 1033, "codepage": 0, "rva": 21248, "size": 4702, "sha256": "ce3930dc29225098e6b70dc350529fb7e6e4255de55425e3d26ff8ac94844bb6", "kind": "lnz", "file": "lnz/CLOT_GOGGLESSKIYLW.clz"},
+    {"type": "SPR", "name": "CLOT_GOGGLESSKIYLW_AWAY", "language": 1033, "codepage": 0, "rva": 25952, "size": 2739, "sha256": "a9e85d8dabdc47202fda046cccfd511f15e1d15c362834b8c89ba5b64f0c5e4d", "kind": "sprites", "file": "sprites/CLOT_GOGGLESSKIYLW_AWAY.spr", "note": {"preview": "sprites/CLOT_GOGGLESSKIYLW_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_GOGGLESSKIYLW", "language": 1033, "codepage": 0, "rva": 28696, "size": 42, "sha256": "f569517caa2b7e495c43f52fe3c4f404453841133469255b409712e745035bf3", "kind": "text", "file": "text/BEVENT_CLOT_GOGGLESSKIYLW.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_GOGGLESSKIYLW", "language": 1033, "codepage": 0, "rva": 28744, "size": 67, "sha256": "b6179695e7535af3e7dbf5ad4d998c75928a40391145e336225847095535b4aa", "kind": "text", "file": "text/SOUNDS_CLOT_GOGGLESSKIYLW.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 28816, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 28896, "size": 140, "sha256": "576cbc54e7d600f692a4259bac4b007a390bfeb6dbcf7e85ad2598e3b4b3f9ba", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21168, "size": 76, "sha256": "7c5328257e648ce55f04c6bd19685bdbdc8ef5e87bb51e0da02398363248412e", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Green Cat Food Bowl.toy",
+  "origin": "installation",
+  "size": 288494,
+  "sha256": "0b542b9bf4fab04e0310d2ed2686b09e5827959088deb9452369271415ef58cc",
+  "manifest": {
+    "source": "Resource/Toyz/Green Cat Food Bowl.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 229376,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 245760,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 249856,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 225856
+    },
+    "sha256": {
+      "pe/headers.bin": "d49f40f163d528dfe32baf248c4b7a01e1bd76227bb94ccea9868474b3d91d2b",
+      "pe/.text.bin": "796d0652bb0267d3f12664f6cdbfc18af6599ccc5d60c514ee5639388927568e",
+      "pe/.rdata.bin": "9a36090f8eb0445baef9e09d4da04ef5f0266b5a44dc71bb7b76384fa2abd93a",
+      "pe/.data.bin": "5ab79ae58b8f73215203454abcee30a6da3cff4c101f1939c68b265e8471b839",
+      "pe/.reloc.bin": "a8c1990885c5ea17000695d8b2f88ed34e4939b684af5657774417e9d5c90e1d",
+      "pe/debug.bin": "c86feabfb013929016a3d2dc48765c73ffc6e9c9aad76b2f73b19d7be804d6fc"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Blue Dog Food Bowl/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "BOWL_C2", "language": 1033, "codepage": 0, "rva": 17136, "size": 215996, "sha256": "17bdbc63b4b947666247c74b19706457b89b1015c33c4ab6ecc601e2f681e394", "kind": "sprites", "file": "sprites/BOWL_C2.spr", "note": {"label": "Green Cat Food Bowl", "preview": "sprites/BOWL_C2.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BOWL_C2_AWAY", "language": 1033, "codepage": 0, "rva": 233136, "size": 3332, "sha256": "dced00375af77a4d524f987713b41eeb0529f92f07743479c92f8a5010f09cf7", "kind": "sprites", "file": "sprites/BOWL_C2_AWAY.spr", "note": {"preview": "sprites/BOWL_C2_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BOWL_C2", "language": 1033, "codepage": 0, "rva": 236472, "size": 42, "sha256": "c5c38dc04925c81ffa9441bdd29345e813387879c00d72dac7b849a547b2e7ff", "kind": "text", "file": "text/BEVENT_BOWL_C2.txt"},
+    {"type": "TXT", "name": "SOUNDS_BOWL_C2", "language": 1033, "codepage": 0, "rva": 236520, "size": 64, "sha256": "3b7cc5a9ba0f957dcffd2f08b51e6bbc0a1eae3208a3ab6b2a35e2d082dc2f7b", "kind": "text", "file": "text/SOUNDS_BOWL_C2.txt"},
+    {"type": "WAV", "name": "BOWLDROP", "language": 1033, "codepage": 0, "rva": 236584, "size": 5442, "sha256": "b07f9075014734d7fe329648ba07b1b5a5a45fd44561a8958aee13eeac225567", "kind": "sounds", "file": "sounds/BOWLDROP.wav", "note": {"label": "bowldrop", "shipped": {"riffSize": 5441, "dataSize": 5342}, "wavSha256": "ec32ab7bb7db74d1a0c12f96843b4244ff03c01f2e7f4aac38206bffd9d1334d"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 242032, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 242112, "size": 122, "sha256": "3661422a6a63006737cbc4d1d6a869f678e37ceae5fa29ff549adde3f7cdf2ed", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17056, "size": 76, "sha256": "9f83dfcb397958bf848e76b37c7ae93565adfdc63cd7e8c6b721bc681bff9f8e", "kind": "load info", "file": "load info.json"}
+  ]
+}

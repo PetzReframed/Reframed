@@ -62,5 +62,7 @@ export function createBrowserCrashAttachments({document,configuration={},openSto
   return result;
   }finally{preparing=false;}
  }
- return{capture,prepare,dispose};
+ // A small copy of the frozen shot, for a page to show beside its check box (the bug report's); false without a shot.
+ function preview(target,width=160,height=120){if(!frozen)return false;const k=Math.min(1,width/frozen.width,height/frozen.height);target.width=Math.max(1,Math.round(frozen.width*k));target.height=Math.max(1,Math.round(frozen.height*k));const ctx=target.getContext('2d');if(!ctx)return false;ctx.drawImage(frozen,0,0,target.width,target.height);return true;}
+ return{capture,prepare,dispose,preview};
 }

@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Outlaw Hat.clo",
+  "origin": "installation",
+  "size": 82033,
+  "sha256": "b76a9ca81de9d0721724109aab7f712a194c885f575583ba7f58e7bac605d6a3",
+  "manifest": {
+    "source": "Resource/Clothes/Outlaw Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 12736
+    },
+    "sha256": {
+      "pe/headers.bin": "26b043d86124535e7aeb62768bb20444e4bec212b0e29c822ac49c01db200771",
+      "pe/.text.bin": "66c1de878245971fd76fa16caf122619b515447575e320a4656b7eac1e2d1ddd",
+      "pe/.rdata.bin": "34f9bf055d3d836af9a7794199bc7e224b59539899dc0f119e1b94a87bbb884c",
+      "pe/.data.bin": "da0d2042dfce8614fcead57f103e1d907b065c9f37472fd2665ecce82d38f5fd",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "9fb3073c8743cd2601ae1fd09684ee73fe06d02577cc08fdfb070dc1cda926e1"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATOUTLAW", "language": 1033, "codepage": 0, "rva": 21264, "size": 5551, "sha256": "76ce38bff8b3e7ad976d4eb243ab5e7718a40125a96107948939404ff6868a6e", "kind": "lnz", "file": "lnz/CLOT_HATOUTLAW.clz"},
+    {"type": "SPR", "name": "CLOT_HATOUTLAW_AWAY", "language": 1033, "codepage": 0, "rva": 26816, "size": 6151, "sha256": "98165217b63e3eb4ccfad6721c5ca5f0bceb6a07e798cee7f04e73d3bffe8247", "kind": "sprites", "file": "sprites/CLOT_HATOUTLAW_AWAY.spr", "note": {"preview": "sprites/CLOT_HATOUTLAW_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATOUTLAW", "language": 1033, "codepage": 0, "rva": 21216, "size": 42, "sha256": "a030f6389dc96896d58e2e797596c7194a652c91062b9eafc5df81325f567c14", "kind": "text", "file": "text/BEVENT_CLOT_HATOUTLAW.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATOUTLAW", "language": 1033, "codepage": 0, "rva": 32968, "size": 63, "sha256": "dca7013e23e869fddff7f67a2adb5219d1ee556a74454d590efcee804f18adb6", "kind": "text", "file": "text/SOUNDS_CLOT_HATOUTLAW.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 33032, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 33112, "size": 100, "sha256": "7fdad960ad451f41c4711a91374c67b76d72c2866e5945c6fc287851cd1937f9", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "540c3a69b6b0045c29cb554c179069c3c62ea4db161ccf6fecaff3c603e224f3", "kind": "load info", "file": "load info.json"}
+  ]
+}

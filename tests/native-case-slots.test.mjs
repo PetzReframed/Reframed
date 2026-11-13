@@ -11,21 +11,23 @@ import {nativeOberonSceneReferences} from '../web/native-oberon-construction.js'
 
 // PETZ_MAX_PETS (port addition): the Case's logical slot list. Other Cases stand in
 // for the slot pets: each has a WORD ID (+3694) and a reference head (+43b0).
-function fixture(max=4){
+// light: plain stand-ins (the WORD ID and the reference head +43b0 only), for hundreds of slot pets.
+function fixture(max=4,{light=false}={}){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0,resolveReferenceLinkHead:(a,o)=>a.execution['field'+o.toString(16)]};
  const make=()=>createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc));
- const actor=make(),pets=Array.from({length:max+1},(_,i)=>{const p=make();p.execution.field3694=3000+i;return p;});
+ const stand=i=>{const head={};head.field4=head;head.field8=head;return{field130:{field4:0x4280},execution:{field3694:3000+i,field43b0:head}};};
+ const actor=make(),pets=Array.from({length:max+1},(_,i)=>{if(light)return stand(i);const p=make();p.execution.field3694=3000+i;return p;});
  world.global66aa00=world.allocateNativePetConstruction(0x430*(max+1));world.global66aa04=max+1;nativeLoadInfoRows(world.global66aa00).forEach((r,i)=>{r.field0=3000+i;});
  const slots=createNativeCaseSlots(world,max);world.nativeCaseSlots=slots;const links=createNativeReferenceLink(world),s=actor.execution;
  const put=(k,pet)=>{links.assign(slots.ref(s,k),pet);slots.setIndex(s,k,pet?(pet.execution.field3694-3000):-1);};
  const ids=()=>Array.from({length:max},(_,k)=>slots.target(s,k)?.execution.field3694??null);
  return{heap,world,actor,s,pets,slots,links,put,ids};
 }
-test('the deployment value is an integer 2..10; anything else is the original 2',()=>{
- for(const v of[2,3,9,10])assert.equal(nativeCaseMaxPets(v),v);
- for(const v of[undefined,null,1,11,'4',4.5,NaN])assert.equal(nativeCaseMaxPets(v),2);
+test('the applied value is an integer 2..1000; anything else is the original 2',()=>{
+ for(const v of[2,3,9,10,11,100,1000])assert.equal(nativeCaseMaxPets(v),v);
+ for(const v of[undefined,null,1,1001,'4',4.5,NaN])assert.equal(nativeCaseMaxPets(v),2);
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
- for(const v of[2,11,'5'])assert.throws(()=>createNativeCaseSlots({...heap.hostServices},v),/3\.\.10/);
+ for(const v of[2,1001,'5'])assert.throws(()=>createNativeCaseSlots({...heap.hostServices},v),/3\.\.1000/);
 });
 test('slots 0 and 1 are the native fields; the extra slots are real 5b6400 references in one allocation',()=>{
  const f=fixture(4),{s,slots}=f;
@@ -139,8 +141,8 @@ test('the arrows draw into a bottom-up 24-bit (BGR) or 8-bit (nearest palette en
 });
 // The real Case phases (native-case-phases.js) with the slot list: input, run and history.
 import {createNativeCasePhases} from '../web/native-case-phases.js';
-function phases(max=4){
- const f=fixture(max),{world,s,heap,actor}=f,calls=[];world.invokeNativeCasePhaseVirtual=(a,t,slot,...args)=>{calls.push([slot,a===actor?'case':a.execution.field3694,...args.filter(x=>typeof x==='number')]);return slot===0x13c?1:undefined;};
+function phases(max=4,options){
+ const f=fixture(max,options),{world,s,heap,actor}=f,calls=[];world.invokeNativeCasePhaseVirtual=(a,t,slot,...args)=>{calls.push([slot,a===actor?'case':a.execution.field3694,...args.filter(x=>typeof x==='number')]);return slot===0x13c?1:undefined;};
  world.getNativeCaseInputStackBytes=n=>new Uint8Array(n);world.getNativeCaseHistoryStackBytes=n=>new Uint8Array(n);world.runNativeCaseBaseInput=()=>{};world.runNativeCaseBaseUpdate=()=>{};world.runNativeCaseBaseHistory=()=>{};
  world.global66a094=null;world.global66a0a4=null;const shell={field2f8:0,field2fc:0,flag2da:0,flag2db:0,field514:0};world.getShlGlobals=()=>shell;
  const d=new DataView(heap.bytes(actor).buffer,heap.bytes(actor).byteOffset);
@@ -167,4 +169,47 @@ test('Case run closes gaps and history reads each extra slot pet +13c; without t
  calls.length=0;api.history(actor);assert.deepEqual(calls.filter(c=>c[0]===0x13c).map(c=>c[1]),[3000,3003]);
  f.put(1,f.pets[2]);calls.length=0;api.history(actor);assert.deepEqual(calls.filter(c=>c[0]===0x13c).map(c=>c[1]),[3000,3002,3003]);assert.equal(slots.flag(s,2),1);
  delete f.world.nativeCaseSlots;calls.length=0;api.history(actor);assert.deepEqual(calls.filter(c=>c[0]===0x13c).map(c=>c[1]),[3000,3002]);
+});
+// Large counts (PETZ_MAX_PETS_CAP up to 1000).
+test('1000 slots: one allocation of 998 references, one ready slot at a time, and a page for every slot',()=>{
+ const max=1000,f=fixture(max,{light:true}),{s,slots,actor,heap}=f;
+ const before=heap.diagnostics();slots.ref(s,999);const after=heap.diagnostics();
+ assert.equal(after.heapAllocations,before.heapAllocations+1);assert.equal(after.allocatedBytes-before.allocatedBytes,998*16);
+ assert.equal(slots.ref(s,1000),undefined);
+ for(let n=0;n<max;n++){
+  const k=slots.firstEmpty(s);assert.equal(k,n);f.put(k,f.pets[n]);slots.run(actor);
+  assert.equal(slots.length(s),Math.max(2,Math.min(max,n+2)),`${n+1} pets`);
+ }
+ assert.equal(slots.firstEmpty(s),-1);assert.deepEqual(f.ids(),Array.from({length:max},(_,i)=>3000+i));
+ const pages=[slots.page(s)];while(slots.scroll(actor,1))pages.push(slots.page(s));
+ assert.deepEqual(pages,Array.from({length:999},(_,i)=>i));assert.deepEqual([slots.visible(s,0),slots.visible(s,1)],[998,999]);
+ assert.equal(slots.enabled(s,1),false);assert.equal(slots.enabled(s,-1),true);assert.equal(slots.target(s,slots.visible(s,1)),f.pets[999]);
+ while(slots.scroll(actor,-1));assert.equal(slots.page(s),0);assert.equal(slots.enabled(s,-1),false);
+});
+test('1000 slots: gaps close across the list with roster indices and flags, and the saved vector restores every slot',()=>{
+ const max=1000,f=fixture(max,{light:true}),{s,slots,actor,world}=f;for(let k=0;k<max;k++)f.put(k,f.pets[k]);slots.run(actor);
+ while(slots.scroll(actor,1));assert.equal(slots.page(s),998);slots.setFlag(s,998,1);
+ for(const k of[999,500,0])f.put(k,null);
+ // N=997 wants 998 slots: the trailing empty goes, then the highest gap below a pet closes; the gap at 0 stays the ready slot.
+ assert.equal(slots.run(actor),true);assert.equal(slots.length(s),998);assert.equal(slots.page(s),996);
+ const want=[null,...Array.from({length:999},(_,i)=>3001+i).filter(id=>id!==3500&&id!==3999),null,null],ids=f.ids();
+ assert.deepEqual(ids,want);assert.equal(slots.index(s,997),998,'pet 3998 moved down from slot 998 to 997 with its roster index');
+ assert.equal(slots.flag(s,997),1);assert.equal(slots.flag(s,998),0);assert.equal(slots.index(s,998),-1);
+ for(let k=1;k<998;k++)assert.equal(slots.index(s,k),ids[k]-3000);
+ const output={field0:world.allocateNativePetConstruction(16),field4:0,field8:1};
+ createNativeCaseSavedPets(world).save(actor,output);assert.equal(output.field4,998);
+ const other=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc));
+ createNativeCaseRestoredObjects(world).invoke(other,NATIVE_CASE_TABLES.root,0x2e4,output);
+ assert.deepEqual(Array.from({length:max},(_,k)=>slots.target(other.execution,k)?.execution.field3694??null),want);
+ assert.deepEqual(Array.from({length:998},(_,k)=>slots.index(other.execution,k)),want.slice(0,998).map(id=>id===null?-1:id-3000));
+});
+test('Case input pages through 100 slots one slot per arrow press and release, with the slot buttons sound',()=>{
+ const f=phases(100,{light:true}),{s,slots,actor,shell,calls,api}=f;
+ for(let k=0;k<99;k++)f.put(k,f.pets[k]);api.run(actor);assert.equal(slots.length(s),100);calls.length=0;
+ const press=(x,y)=>{Object.assign(shell,{field2f8:x,field2fc:y,flag2da:1,flag2db:0});api.input(actor);Object.assign(shell,{flag2da:0,flag2db:1});api.input(actor);Object.assign(shell,{flag2db:0});};
+ const shown=[[slots.visible(s,0),slots.visible(s,1)]];
+ for(let i=0;i<120;i++){press(100,130);const now=[slots.visible(s,0),slots.visible(s,1)];if(now[0]===shown.at(-1)[0])break;shown.push(now);}
+ assert.deepEqual(shown,Array.from({length:99},(_,i)=>[i,i+1]),'every page once, then the disabled arrow');
+ assert.equal(slots.target(s,99),null,'the last button shows the ready slot');assert.equal(calls.filter(c=>c[0]===0x2a4).length,98,'one click per page');
+ for(let i=0;i<120&&slots.page(s)>0;i++)press(100,105);assert.equal(slots.page(s),0);assert.equal(slots.enabled(s,-1),false);
 });

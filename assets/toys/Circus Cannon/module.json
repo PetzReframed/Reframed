@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Circus Cannon.toy",
+  "origin": "installation",
+  "size": 1241056,
+  "sha256": "d9f2c133a76fb4dda9b99d6d7dd3a7bc8719a418e2b44cfb4efb1077115473ce",
+  "manifest": {
+    "source": "Resource/Toyz/Circus Cannon.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 1163264,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 1187840,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 1196032,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 1159904
+    },
+    "sha256": {
+      "pe/headers.bin": "58efdaa07635dd842dbc51e78888c68f34e77ae82161292063d127fd9f263af5",
+      "pe/.text.bin": "34977f5c3cc09335837e69405f336da4740e8a95d203179065f59679def4a55f",
+      "pe/.rdata.bin": "2fe7811d6a1a816e04249b2f2a6bdc4be23f036afa0d35c8e10078260b8f1704",
+      "pe/.data.bin": "afac29acbe432b851f89d742343ebbe6d64dca9a558c418717a531c27bf1b2ff",
+      "pe/.reloc.bin": "090affb784a8d7ad02fd04f5f298f26adf97f862e18cbed387cd5510a3cde333",
+      "pe/debug.bin": "dce6ffafcbe2f3893e513118feb5d6fdd1eb10cb00c38b953a7c9333eeaf7cfd"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "CNON_C1", "language": 1033, "codepage": 0, "rva": 25544, "size": 1108483, "sha256": "03553ef4c7ce447d17e53c726b1991ad117238c91685b78baa8f6fd7fce69d6f", "kind": "sprites", "file": "sprites/CNON_C1.spr", "note": {"label": "Circus Cannon", "preview": "sprites/CNON_C1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CNON_C1", "language": 1033, "codepage": 0, "rva": 25456, "size": 84, "sha256": "08f960925a5cdfbb694775ae8f5882ecc2907668375aa5e05d8ef0993dde74f2", "kind": "text", "file": "text/BEVENT_CNON_C1.txt"},
+    {"type": "TXT", "name": "SOUNDS_CNON_C1", "language": 1033, "codepage": 0, "rva": 1134032, "size": 106, "sha256": "0485ff1ca4c2d4efa8ca629723f84e1f5295a74b13807fa740fd9c3f8bf71745", "kind": "text", "file": "text/SOUNDS_CNON_C1.txt"},
+    {"type": "WAV", "name": "CANNON01", "language": 1033, "codepage": 0, "rva": 1134144, "size": 10348, "sha256": "befffc2815c85a1711b161fd8f0e9a52362f989516b86c514ec4ee87e7620cdc", "kind": "sounds", "file": "sounds/CANNON01.wav", "note": {"label": "cannon01"}},
+    {"type": "WAV", "name": "CANNON02", "language": 1033, "codepage": 0, "rva": 1144496, "size": 10348, "sha256": "86ec750f8df2b7d108c56e37d9698a471d1a512bfe2f251139f0ae3e04200759", "kind": "sounds", "file": "sounds/CANNON02.wav", "note": {"label": "cannon02"}},
+    {"type": "WAV", "name": "CANNON03", "language": 1033, "codepage": 0, "rva": 1154848, "size": 18198, "sha256": "46e9f8f388805717b863bde571c6655fc8734ba2ad89a933d97333b142d80b0f", "kind": "sounds", "file": "sounds/CANNON03.wav", "note": {"label": "cannon03"}},
+    {"type": "WAV", "name": "CANNON04", "language": 1033, "codepage": 0, "rva": 1173048, "size": 11242, "sha256": "d2106d8bb8949f5d2a02cb9a462b0754d870afc4810d3cf571404f4cce3dca7e", "kind": "sounds", "file": "sounds/CANNON04.wav", "note": {"label": "cannon04"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 1184296, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 1184376, "size": 98, "sha256": "ee44e9c5d2ee04776bab3a059a84ee7bb913b5385780bfa48377c11784ae07eb", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25376, "size": 76, "sha256": "823c87807a7cb0fe5b336fb17b0bbc886536f3be927185e3af07c8862e5c1e74", "kind": "load info", "file": "load info.json"}
+  ]
+}

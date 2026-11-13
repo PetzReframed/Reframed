@@ -1,0 +1,93 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Elf Sweater.clo",
+  "origin": "legacy download",
+  "size": 86016,
+  "sha256": "269b1558e9966a8ea66d1571a3aaca92b723d58d085fef576a68bae3fbf641d8",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:elf-sweater",
+      "numericConflicts": [],
+      "originalNumericId": 15197,
+      "runtimeSupported": true
+    },
+    "loadIdentity": {
+      "category": 3,
+      "displayName": "Elf Sweater",
+      "internalName": "Sprite_Clot_Sweater_Elf",
+      "numericId": 15197,
+      "records": [
+        {
+          "category": 3,
+          "displayName": "Elf Sweater",
+          "internalName": "Sprite_Clot_Sweater_Elf",
+          "numericId": 15197
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Clothes\\Elf Costume\\Elf Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 65536,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 81920,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 16384,
+      "size": 62264
+    },
+    "sha256": {
+      "pe/headers.bin": "710360297388c571e622b1d0859dc4f79267227af6ed5244283f0c13bd849201",
+      "pe/.text.bin": "d787517055d11d290f7095138c26babad1cbd2bf62f8d35b42222ec11cf2c4ad",
+      "pe/.rdata.bin": "ea72be2c95b69c0a24dc33316a52457f3bb4aa3f920b889d7f03d05822774d56",
+      "pe/.data.bin": "f7fd617b62311d4525e4c4b9ceac641d4cf882d12257c5eacab3281ab1b64ae6",
+      "pe/.reloc.bin": "0d291153f9fc6aef4d40eb8668e771d73876cf8ed2e37fc15071514fea6d7ca7"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Elf Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Elf Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATER_ELF", "language": 1033, "codepage": 0, "rva": 17312, "size": 2017, "sha256": "a95d61b6566a918235d7bd61eab10701f5dd848dc390ec9dd2e89be8c1f15576", "kind": "lnz", "file": "lnz/CLOT_SWEATER_ELF.clz"},
+    {"type": "FLH", "name": "CLOT_SWEATER_ELF", "language": 1033, "codepage": 0, "rva": 19336, "size": 652, "sha256": "f5263dbdd132efde0c7dac0da6e75226c1c69b4e59143c806e2567e9a32e2d5c", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATER_ELF.flh", "note": {"label": "Elf Sweater"}},
+    {"type": "FLH", "name": "CLOT_SWEATER_ELF_AWAY", "language": 1033, "codepage": 0, "rva": 19992, "size": 212, "sha256": "615c267dd7eaa42cfeb2d2549b1ff4b8af26c8f207629ac052635e224b1d9d45", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATER_ELF_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SWEATER_ELF", "language": 1033, "codepage": 0, "rva": 20208, "size": 51172, "sha256": "b94cdaee2d0857898ec76c42d625e82c5288cef6c61e17bf9c6ac8cbf2cdd717", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATER_ELF.bmp", "note": {"frames": "filmstrips/CLOT_SWEATER_ELF.flh", "palette": "game", "label": "Elf Sweater"}},
+    {"type": "FLM", "name": "CLOT_SWEATER_ELF_AWAY", "language": 1033, "codepage": 0, "rva": 71384, "size": 6888, "sha256": "2a55d0711e20c1e11de87194b3c2d0fda6bfb7e326e9b731cff59f5b9c17f5a9", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATER_ELF_AWAY.bmp", "note": {"frames": "filmstrips/CLOT_SWEATER_ELF_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATER_ELF", "language": 1033, "codepage": 0, "rva": 78272, "size": 105, "sha256": "2b5b69f4473e6b5808786d5e73fdb997a800dad0e40e781d4ac54a1a05150e75", "kind": "text", "file": "text/BEVENT_CLOT_SWEATER_ELF.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATER_ELF", "language": 1033, "codepage": 0, "rva": 78384, "size": 65, "sha256": "5213523883899ecd36d1db407cfedcba7d8db6f45da1df73cb6e82f11beb6b52", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATER_ELF.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 78456, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 78536, "size": 108, "sha256": "4a129b4a4e3b33cc69c58d3b008325e0e3660678855352bb286d099c8a420779", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17232, "size": 76, "sha256": "e117abb83a2db22fd74d5a5cfcc1275dccfbc1ec940935c708bb739cf698280e", "kind": "load info", "file": "load info.json"}
+  ]
+}

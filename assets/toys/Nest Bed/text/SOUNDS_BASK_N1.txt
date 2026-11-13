@@ -1,0 +1,6 @@
+Sounds root path=Art\Sprites\Toyz\Bask_N1\Sounds
+fo_dropwikr01.wav
+fo_dropwikr02.wav
+fo_dropwikr03.wav
+fo_pickwikr01.wav
+fo_pickwikr02.wav

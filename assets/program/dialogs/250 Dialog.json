@@ -1,0 +1,24 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Dialog",
+  "x": 0,
+  "y": 0,
+  "width": 361,
+  "height": 154,
+  "style": "0x54C804C4",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1119, "class": "Static", "text": "", "x": 7, "y": 7, "width": 246, "height": 126, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1375, "class": "Static", "text": "", "x": 262, "y": 41, "width": 87, "height": 65, "style": "0x50001012", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Width:", "x": 274, "y": 110, "width": 22, "height": 8, "style": "0x50020002", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Height:", "x": 272, "y": 120, "width": 24, "height": 8, "style": "0x50020002", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 8270, "class": "Static", "text": "%d pixels", "x": 302, "y": 110, "width": 38, "height": 8, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 8269, "class": "Static", "text": "%d pixels", "x": 302, "y": 120, "width": 37, "height": 8, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1231, "class": "Button", "text": "Preview Bitmap", "x": 273, "y": 131, "width": 68, "height": 10, "style": "0x50010003", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 31882, "class": "Static", "text": "", "x": 261, "y": 13, "width": 88, "height": 26, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

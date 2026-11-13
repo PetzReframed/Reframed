@@ -78,6 +78,14 @@ test('Petz 4... (port command 61101) is the Petz 3 import without dialog 168: it
  assert.deepEqual(seen,[{kind:'open-file',title:null,initialDirectory:null,initialFile:'*.pet',filter:'Petz 4 Files\0*.pet\0\0',flags:0x1000,maxFile:0x200,maxFileTitle:0x200}]);
  assert.equal(f.shell.field550,0);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+test('a row sent with its file already chosen (the Petz folder of File > Local Files: world.nativeImportFileChosen) runs forced: no dialog 168, its file question first',()=>{
+ for(const id of [0x4e44,0x4e45,0x4e46,0x4e47]){
+  const f=fixture(),seen=[];f.world.nativeImportFileChosen=()=>true;
+  assert.equal(drive(f.api.command(id),i=>{seen.push(i.kind);return null;}),1);assert.deepEqual(seen,['open-file'],String(id));
+  assert.equal(f.shell.field550,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+  const plain=fixture(),kinds=[];plain.world.nativeImportFileChosen=()=>false;drive(plain.api.command(id),i=>{kinds.push(i.kind);return i.kind==='dialog'?3:null;});assert.deepEqual(kinds,['dialog'],'without a chosen file the row keeps dialog 168');
+ }
+});
 test('a file the Petz 4 row cannot read says "not a valid Petz 4 file"; the Petz 3 row keeps its own original text',()=>{
  for(const [id,prior,product] of [[61101,[],'Petz 4'],[0x4e47,['dialog'],'Petz 3']]){
   const f=fixture({files:[{path:'C:\\Uploads\\X.pet',bytes:new Uint8Array(16)}]}),kinds=[];

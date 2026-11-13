@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Plaid Socks.clo",
+  "origin": "installation",
+  "size": 79674,
+  "sha256": "39545b7f76c059d42f6a9d65ba316dc1584be3d8fa6f7644bd61d2e3dd970f48",
+  "manifest": {
+    "source": "Resource/Clothes/Plaid Socks.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 20408
+    },
+    "sha256": {
+      "pe/headers.bin": "2befe050764639dfab8e4d77f99ea940078600c51449d823e3296b59610357f0",
+      "pe/.text.bin": "5962ff32aec521139e3fada574694ea7be4c6e233a115175d176f891400031cd",
+      "pe/.rdata.bin": "41db29429942fd162c3c4dd1796ed687364b47f39794f724314552b47cc5ff83",
+      "pe/.data.bin": "58840c53865cacacb4c3824ce4fe033b04ac22af9eb4a609dedf5d77f982224e",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "ed7ae49b35e3b1594ba719ed56d69332fa6f3a79a2532f957825c1b25637a7c4"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Daredevil Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "BLUESOCKS", "language": 1033, "codepage": 0, "rva": 17264, "size": 2100, "sha256": "b561ab7ca8ab9cacf06099b0421703610d272d13740950c50e657b67a80e0031", "kind": "bitmaps", "file": "bitmaps/BLUESOCKS.bmp"},
+    {"type": "CLZ", "name": "CLOT_SOXPLAID", "language": 1033, "codepage": 0, "rva": 19368, "size": 5434, "sha256": "0a2e78e960c6f6274e71227a308afaf3fc48be6ba429fa328d4e224f230d9aa2", "kind": "lnz", "file": "lnz/CLOT_SOXPLAID.clz"},
+    {"type": "SPR", "name": "CLOT_SOXPLAID", "language": 1033, "codepage": 0, "rva": 24808, "size": 9767, "sha256": "b2afa4fc875f21781b35a69db2c7802f7edc543975e5c1c077acc04ac29dbe96", "kind": "sprites", "file": "sprites/CLOT_SOXPLAID.spr", "note": {"label": "Plaid Socks", "preview": "sprites/CLOT_SOXPLAID.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SOXPLAID_AWAY", "language": 1033, "codepage": 0, "rva": 34576, "size": 1918, "sha256": "71079aae229475a42a93db54477871d84a634c9e05d8537b988cb8e958950499", "kind": "sprites", "file": "sprites/CLOT_SOXPLAID_AWAY.spr", "note": {"preview": "sprites/CLOT_SOXPLAID_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SOXPLAID", "language": 1033, "codepage": 0, "rva": 36496, "size": 42, "sha256": "13256bb0ae6221109d179279f6eb310baee277513c5a8a6e6563a421e08c6f5b", "kind": "text", "file": "text/BEVENT_CLOT_SOXPLAID.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SOXPLAID", "language": 1033, "codepage": 0, "rva": 36544, "size": 62, "sha256": "c995f264df2fd4cf45a6b691eb902993e5ef40e0e4fc85a8ef4165fd0ee25296", "kind": "text", "file": "text/SOUNDS_CLOT_SOXPLAID.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 36608, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 36688, "size": 102, "sha256": "f00e919fcfcb141f8226b725a1fab59c1820bcd165d08295b4cbdd506988aa24", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17184, "size": 76, "sha256": "ba0fb5cc54389fa8ad196eb3c50e2fee99ac1650390e2ba08f481eaecabf67e7", "kind": "load info", "file": "load info.json"}
+  ]
+}

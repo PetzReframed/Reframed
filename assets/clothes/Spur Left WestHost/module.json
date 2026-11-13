@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Spur Left WestHost.clo",
+  "origin": "installation",
+  "size": 115061,
+  "sha256": "d451b87d3311f0dc376b1663632bac4d7fc91ad97edbf0e3c61486ab40d9cc38",
+  "manifest": {
+    "source": "Resource/Clothes/Spur Left WestHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 49152,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 69632,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 73728,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 47320
+    },
+    "sha256": {
+      "pe/headers.bin": "eb73c643a67c10f670dec682bb16d234238f05dd977ad99baf945ebf3fd669f3",
+      "pe/.text.bin": "2bbd432a1839df6533905b75c294e263ffe68accca521aae1fc2caa7d348cefe",
+      "pe/.rdata.bin": "a00874909523a6ad071616548c7e988577186c6085fcbab7d1382b4ddec2af2e",
+      "pe/.data.bin": "bc7c6d832b06f0b546ddc4acef2d4001845b843215c2df1380fd5a955584665e",
+      "pe/.reloc.bin": "5a559eb23c1c56114c7c9320cf5dc035ee17c346d989bc169b8d564053311cfc",
+      "pe/debug.bin": "4c0f68fcb7fa586aa8c907eb52639b0a2994240627e0fa2708f779ef0798b2ec"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Admiral Hat SouthHost/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21440, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "CLZ", "name": "CLOT_ERINGLSPURWESTHOST", "language": 1033, "codepage": 0, "rva": 30712, "size": 1745, "sha256": "482305ccddff91a752c2c298d7c8d56215f8b2548bbe0b8cd4b8b957f88a9c59", "kind": "lnz", "file": "lnz/CLOT_ERINGLSPURWESTHOST.clz"},
+    {"type": "SPR", "name": "CLOT_ERINGLSPURWESTHOST", "language": 1033, "codepage": 0, "rva": 32464, "size": 23104, "sha256": "57fc0e7597cf20ad23bc5e3ee1aee8087873539fbe81e12826c7b523ac6daa87", "kind": "sprites", "file": "sprites/CLOT_ERINGLSPURWESTHOST.spr", "note": {"label": "Spur Left WestHost", "preview": "sprites/CLOT_ERINGLSPURWESTHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_ERINGLSPURWESTHOST_AWAY", "language": 1033, "codepage": 0, "rva": 55568, "size": 11900, "sha256": "7b1119f9979e2c399ec32dcf462a2e0e3114f0936cff76c5ab85f46c190292e3", "kind": "sprites", "file": "sprites/CLOT_ERINGLSPURWESTHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_ERINGLSPURWESTHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_ERINGLSPURWESTHOST", "language": 1033, "codepage": 0, "rva": 67472, "size": 42, "sha256": "76e6a5bfffba3e6b1b57533c1cc553ea546b77c1c44acd10c21fb961d83407cf", "kind": "text", "file": "text/BEVENT_CLOT_ERINGLSPURWESTHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_ERINGLSPURWESTHOST", "language": 1033, "codepage": 0, "rva": 67520, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_ERINGLSPURWESTHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 67568, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 67648, "size": 150, "sha256": "f444b211af2fd80444108686395142fbcecd6122815046f06c740d9f9d826c8a", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21360, "size": 76, "sha256": "2755ac9a10216454c0ad5374c39a5c9c8698efd3f6aabbfc59848113ecdba242", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -613,12 +613,15 @@ export function createNativeEditorObjects(world){
   if(byte(flag))for(let i=0;i<bitmaps.field4;i++){const name=strings().row(bitmaps.field0,i).field0,valid=world.validateNativeEditorPathBitmap436ef0===undefined?createNativeEditorBitmap(world).check(actor,name,1,0):call('validateNativeEditorPathBitmap436ef0',name,1,0);
    if(valid!==0){for(let j=0;j<bitmaps.field4;j++){const row=strings().row(bitmaps.field0,j);if(!nil(row.field0)){free(row.field0);row.field0=null;}}bitmaps.field4=0;break;}} //10019010(0) per row
   // The embedded bitmaps (100061d5): PetzNew(0x20), XMemory(0) with the Editor's table 1f804 and XMemory::StreamIn; flag 0
-  // appends it to +3cd8 (growth 100196a0/100196e0, the null row 10019040); flag 1 keeps it nowhere (an original finding:
-  // unreachable, as the flag-1 StreamOut writes no embedded bitmap).
+  // appends it to +3cd8 (growth 100196a0/100196e0, the null row 10019040); flag 1 (1000620c..10006262) keeps it nowhere. The Editor
+  // reads a saved playscene's file with flag 1 (1000fc80 -> 100101a0(1)), and that file carries the embedded bitmaps, so
+  // the original loses one XMemory for each picture of a flying sprite whenever a playscene is chosen; here it is deleted
+  // through its own +0 (10006300), as the path's destructor deletes the kept ones.
   rd(h.bytes(raw,4,4),4);for(let i=0;i<local(4);i++){const p=allocate(0x20);let memory;try{memory=createNativeRawMemory(world).construct(nativeMemoryStorage(p),null);memory.field0=NATIVE_EDITOR_MEMORY_VTABLE;}catch(e){if(Number.isInteger(e?.nativeCode))free(p);throw e;}
    createNativeEditorMenuIcon(world).streamMemory(memory,input);
    if(!byte(flag)){const v=pathVector(actor,0x3cd8),wanted=(v.field4+1)|0;if(wanted>v.field8){const capacity=Math.max(wanted,v.field8<<1>=1?v.field8<<1:1),old=v.field0;v.field8=capacity;const fresh=allocate(capacity<<2);heap(fresh).bytes(fresh,0,v.field4*4).fill(0);v.field0=fresh;for(let k=0;k<v.field4;k++)heap(fresh).writePointer(fresh,k*4,heap(old).readPointer(old,k*4));free(old);}
-    v.field4=wanted;heap(v.field0).writePointer(v.field0,(wanted-1)*4,null);heap(v.field0).writePointer(v.field0,(wanted-1)*4,memory);}}
+    v.field4=wanted;heap(v.field0).writePointer(v.field0,(wanted-1)*4,null);heap(v.field0).writePointer(v.field0,(wanted-1)*4,memory);}
+   else createNativeActorDeletion(world).invoke(memory,memory.field0,0,1);}
   const ms=(pauseMs(s)+1)|0,r=call('nextRandom');if(ms===0)fail('nonzero native IDIV divisor');s.field3cf4=((r%ms)+(call('getTickCount')>>>0))|0; //CRT rand, then GetTickCount
   table=s.field0;outline().invoke(actor,table,0x2c,outline().invoke(actor,table,0x2fc,record(raw,0x18,16)));
  });}

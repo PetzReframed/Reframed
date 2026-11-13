@@ -1,0 +1,36 @@
+{
+  "template": "MENU",
+  "items": [
+    {"text": "&File", "items": [
+      {"id": 20001, "text": "&Activate Screen Saver Now"},
+      {"text": "Import From", "items": [
+        {"id": 20036, "text": "Dogz 1.0..."},
+        {"id": 20037, "text": "Catz 1.0..."},
+        {"id": 20038, "text": "Petz II..."},
+        {"id": 20039, "text": "Petz 3..."}
+      ]},
+      {"id": 20114, "text": "Select Skinz..."},
+      {"id": 20003, "text": "E&xit"}
+    ]},
+    {"text": "&Options", "items": [
+      {"id": 20010, "text": "&General Options..."},
+      {"id": 20012, "text": "&Screen Saver Options..."},
+      {"id": 0, "text": ""},
+      {"id": 20014, "text": "&Cleanup"}
+    ]},
+    {"text": "&Web", "items": [
+      {"id": 20044, "text": "Go To Petz &Publisher"},
+      {"id": 20047, "text": "Go To Web &Fun Pack"},
+      {"id": 20048, "text": "Go To &www.petz.com"}
+    ]},
+    {"text": "&Help", "items": [
+      {"id": 20020, "text": "&Help..."},
+      {"id": 0, "text": ""},
+      {"id": 20021, "text": "How To &Order..."},
+      {"id": 20022, "text": "&Startup Screens..."},
+      {"id": 0, "text": ""},
+      {"id": 20025, "text": "About A&rea..."},
+      {"id": 20024, "text": "&About..."}
+    ]}
+  ]
+}

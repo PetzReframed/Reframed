@@ -1,0 +1,1 @@
+Place seeds in the ground to grow these Tropical Flowers.	X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	70	0

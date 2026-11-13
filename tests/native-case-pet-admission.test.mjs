@@ -11,6 +11,7 @@ import {createNativePetDestruction} from '../web/native-pet-destruction.js';
 import {createNativeCasePetAdmission} from '../web/native-case-pet-admission.js';
 import {nativeLoadInfoRows} from '../web/native-breed-load-info.js';
 import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../web/native-petz-profile.js';
+import {initializeNativeErrorMessageGlobals} from '../web/native-error-message.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[],shell={flag2c:0,flag2d:1,field2c8:null,field278:0,field368:123};
@@ -144,4 +145,24 @@ test('native cleanup failure through suspended write supersedes the original adm
 });
 test('unrecognized base table still requires its explicit admission virtual instead of broadening deletion',()=>{
  const f=fixture(),error=Object.assign(Error('initial'),{nativeCode:31});delete f.world.invokeNativeCasePetAdmissionVirtual;f.pet.execution.field0={address:0x5b7e28};f.world.initializeNativeBreedNormal=()=>{throw error;};assert.throws(()=>f.admit(),/invokeUnknownNativeCasePetAdmissionVirtual/);
+});
+
+test('a pet whose breed file is not installed is named with that file in the original error message (4e3c8d)',()=>{
+ for(const [flags,code] of [[1,0x2d],[0,0x2e]]){
+  const f=fixture(),put=(bytes,text)=>{for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);bytes[text.length]=0;},text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
+  f.world.loadNativeCasePetDownload=()=>null;put(f.row.field2,'Hexa');put(f.row.field202,'\\Resource\\Catz\\Hexcat.cat');f.row.field314=flags;
+  Object.assign(f.shell,{flag2b:0,field518:{},field550:0,field38:Uint8Array.from('C:\\Petz\0',c=>c.charCodeAt(0))});
+  initializeNativeErrorMessageGlobals(f.world,f.heap);
+  const strings={0x159a:'Petz',0x159b:'Sorry: ',[0x15df+code]:'breed %s of %s'};
+  Object.assign(f.world,{getNativeRuntimeMemory:()=>f.heap,getNativeErrorMessageStackBytes:n=>new Uint8Array(n),getNativeShellGlobalStorage:()=>({global668a84:null}),getNativeApplicationGlobals:()=>null,
+   loadStringA:(module,id,buffer)=>{assert.equal(module,f.shell.field518);put(buffer,strings[id]);return strings[id].length;}});
+  // Silent while the game starts (no errors asked for), as the original.
+  assert.equal(f.admit(1,0),false);assert.equal(f.heap.stackDiagnostics().frames,0);
+  f.actor.execution.field3dc0=1;
+  const task=f.api.admitTask(f.actor,3000,0,1,0),step=task.next();
+  assert.equal(step.done,false);assert.equal(step.value.kind,'message-box');assert.equal(text(step.value.title),'Petz');
+  assert.equal(text(step.value.message),'Sorry: breed C:\\Petz\\Resource\\Catz\\Hexcat.cat of Hexa');assert.equal(f.world.global6696c0,code);
+  assert.deepEqual(task.next(1),{value:false,done:true});
+  assert.equal(f.actor.execution.field3da8.fieldc,null);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.shell.field550,0);
+ }
 });

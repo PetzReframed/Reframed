@@ -1,0 +1,17 @@
+{
+  "template": "DIALOGEX",
+  "caption": "",
+  "x": 0,
+  "y": 0,
+  "width": 302,
+  "height": 60,
+  "style": "0x80040840",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1168, "class": "Static", "text": "Please wait while %s is imported ...", "x": 7, "y": 26, "width": 288, "height": 8, "style": "0x50020001", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

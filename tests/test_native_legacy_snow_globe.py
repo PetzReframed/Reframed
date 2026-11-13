@@ -8,7 +8,7 @@ BODIES=[(0x1fa0,527,'fefdb8b7e8415e0de58e6983b1bfb10453466c5299ace3364a7649922a8
 class LegacySnowGlobeSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=ROOT/'assets/source/Resource/Toyz/Snow Globe.toy';cls.pe=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=ROOT/'build/assets/source/Resource/Toyz/Snow Globe.toy';cls.pe=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def test_named_rand2_import_has_identical_inclusive_crt_semantics_in_both_engines(self):
   imported=[i for d in self.pe.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.address==0x10004340]
   self.assertEqual([(i.name,i.ordinal) for i in imported],[(None,6832)])

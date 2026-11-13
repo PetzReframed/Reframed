@@ -8,7 +8,7 @@ BODIES=[(4320, 299, 'bc743af8507c59682b91a1556d84f13fb7c394debf8b32e9f5e1a575ecf
 class LegacyFeederSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=ROOT/'assets/source/Resource/Toyz/Feeder.toy';cls.pe=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=ROOT/'build/assets/source/Resource/Toyz/Feeder.toy';cls.pe=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def test_exact_original_and_complete_source_bodies(self):
   self.assertEqual(hashlib.sha256(self.path.read_bytes()).hexdigest(),'8125389f06340a0533c4b4072f9c525ba3d98492e45f0ee0069b963df521e40f')
   for r,n,h in BODIES:

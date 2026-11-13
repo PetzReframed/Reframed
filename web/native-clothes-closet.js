@@ -132,7 +132,7 @@ export function createNativeClothesCloset(world,updateScenePhase){
   copy(b,frames.rectangle(strip,temp,frame));move(b,(div((c.field8+c.field0)|0,2)-div((b.field8+b.field0)|0,2))|0,(div((c.fieldc+c.field4)|0,2)-div((b.fieldc+b.field4)|0,2))|0);move(b,0,(c.fieldc-10-b.fieldc)|0);return frame;}
  function visibleThumbnailHit(actor,n,row,x,y){const s=actor.execution,h=nativeRuntimeMemoryFor(actor);if(!inside(x,y,s.field3ce0))return false;const strip=thumbnail(h,s,row);if(nil(strip)||nil(strip.fieldc))return false;
   return scratch(actor,0x20,(hh,raw,v)=>{const b=v.record(0,16);thumbnailBounds(s,n,strip,b,v.record(0x10,16),cell(h,s,n));return inside(x,y,b);});}
- const sound=(actor,index)=>scratch(actor,20,(h,raw,v)=>createNativeFamilyRoomBackgroundPhases(world).sound(actor,v.record(0,20),index,0,100,0,0)); //+2a4 PlaySoundIndex 4a8c90
+ const sound=(actor,index)=>use('playNativeClothesClosetSound',(a,i)=>scratch(a,20,(h,raw,v)=>createNativeFamilyRoomBackgroundPhases(world).sound(a,v.record(0,20),i,0,100,0,0)),actor,index); //+2a4 PlaySoundIndex 4a8c90
  const dirtyRect=(actor,r)=>invoke(actor,actor.execution.field0,0x48,r,1);
  // LoadClotData 4e6670: the saved name list, the catalog's clothing rows (bit 2 of +314, ID 15000
  // and above) split into listed and unlisted, rows ordered as the first half of the listed, the
@@ -160,6 +160,7 @@ export function createNativeClothesCloset(world,updateScenePhase){
    for(let i=0;i<s.field3ca4.field4;i++){const info=nativeLoadInfoRows(s.field3ca4.field0)[i],download=createNativeDownloadLoading(world,h).load(3,info.field202,info.field308),strip=createNativeDownloadFilmstrip(world,h).cast(download);
     reserve(h,s.field3cbc,(s.field3cbc.field4+1)|0,4,true);const n=(s.field3cbc.field4+1)|0;s.field3cbc.field4=n;h.writePointer(s.field3cbc.field0,(n-1)*4,strip);}
    s.field3ccc=(div(div(s.field3ca4.field4,s.field3cf4),2)-div(s.field3cf0,2))|0;shell().flag2c4=1;
+   if(!world.nativeClothesClosetOriginalScroll)s.field3ccc=Math.max(0,Math.min(lastColumn(s,s.field3ca4.field4),s.field3ccc)); //Reframed correction: inside the corrected ends (step below)
    free(names.field0);
   }catch(e){if(Number.isInteger(e?.nativeCode))free(names.field0);throw e;}});}
  function dropThumbnails(actor){const s=actor.execution,h=nativeRuntimeMemoryFor(actor),bitmaps=createNativeTextureBitmap(world);for(let i=0;i<s.field3cbc.field4;i++){const strip=thumbnail(h,s,i);if(!nil(strip))bitmaps.destroy(strip,1);h.writePointer(s.field3cbc.field0,i*4,null);}s.field3cbc.field4=0;} //42c660
@@ -167,13 +168,16 @@ export function createNativeClothesCloset(world,updateScenePhase){
  // and thumbnails dropped, LoadClotData, SetDirty), then each cell's cooldown counts down, with
  // CaseOpen01 (sound 1) as it reaches 1.
  function* runAlwaysTask(host,base){const actor=host?.execution?host:owner(host),s=actor.execution,h=nativeRuntimeMemoryFor(actor);yield* base(actor);
-  if(s.flag3cc8){s.flag3cc8=0;for(let i=0;i<s.field3d0c.field4;i++)cooldown(h,s,i,0);s.field3ca4.field4=0;s.field3cb0.field4=0;dropThumbnails(actor);loadClotData(actor);invoke(actor,s.field0,0x4c,1);}
+  if(s.flag3cc8){s.flag3cc8=0;for(let i=0;i<s.field3d0c.field4;i++)cooldown(h,s,i,0);s.field3ca4.field4=0;s.field3cb0.field4=0;dropThumbnails(actor);loadClotData(actor);if(world.nativeClothesClosetFilter)world.nativeClothesClosetFilter.changed();invoke(actor,s.field0,0x4c,1);} //port addition: the closet filter reads the new rows (browser-clothes-closet-filter.js)
   for(let i=0;i<s.field3d0c.field4;i++){if(cooldown(h,s,i)===1){sound(actor,1);invoke(actor,s.field0,0x4c,1);}cooldown(h,s,i,Math.max((cooldown(h,s,i)-1)|0,0));}}
  // A button press frame step: state 1, frame +1, dirty (4e5bf0 press, release and hover paths).
  const button=(s,b)=>({state:'field'+(0x3c80+b*4).toString(16),frame:'field'+(0x3c88+b*4).toString(16),out:'flag'+(0x3c90+b).toString(16),rect:s['field'+(0x3c60+b*16).toString(16)]});
  function releaseButtons(actor){const s=actor.execution;for(let b=0;b<2;b++){const k=button(s,b);if(s[k.state]!==1)continue;s[k.state]=0;if(s[k.out])s[k.out]=0;else{s[k.frame]=(s[k.frame]-1)|0;dirtyRect(actor,k.rect);}}}
  // RunClicks 4e5bf0 (Host receiver).
  function runClicks(host,baseInput){const actor=host?.execution?host:owner(host),s=actor.execution,h=nativeRuntimeMemoryFor(actor);baseInput(actor);
+  const filter=world.nativeClothesClosetFilter;if(filter)filter.input(actor,()=>{for(let i=0;i<s.field3d0c.field4;i++)cooldown(h,s,i,0);invoke(actor,s.field0,0x4c,1);}); //port addition: the closet's search and kind filter (browser-clothes-closet-filter.js)
+  if(world.nativeMouseWheelDelta)wheel(actor); //port addition: the mouse wheel over the shelves
+  const narrowed=filter?filter.view(actor):null; //port addition: the filtered rows and their own column
   if(!nil(world.global66a094)||(!nil(world.global66a0a4)&&world.global66a0a4!==actor)){releaseButtons(actor);return;}
   const m=shell(),x=m.field2f8,y=m.field2fc;
   // Port usability correction: the closet's constructor disables generic pointer input.
@@ -187,7 +191,7 @@ export function createNativeClothesCloset(world,updateScenePhase){
    // Original4e5c61 clips all cells to ToysA, hiding clickable outer thumbnail centers.
    // Preserve ordinary inventory hits; outside it accept only the drawn, clipped cell footprint.
    for(let i=0;i<s.field3d00.field4;i++){
-    if(!inside(x,y,cell(h,s,i))||cooldown(h,s,i)!==0)continue;const row=(Math.imul(s.field3cf4,s.field3ccc)+i)|0;if(row<0||row>=s.field3ca4.field4)continue;
+    if(!inside(x,y,cell(h,s,i))||cooldown(h,s,i)!==0)continue;const at=(Math.imul(s.field3cf4,narrowed?narrowed.column:s.field3ccc)+i)|0;if(at<0||at>=(narrowed?narrowed.count:s.field3ca4.field4))continue;const row=narrowed?narrowed.rows[at]:at;
     if(!inside(x,y,s.field3cd0)&&!visibleThumbnailHit(actor,i,row,x,y))continue;
     const info=nativeLoadInfoRows(s.field3ca4.field0)[row],download=use('loadNativeClothesClosetDownload',(type,p,sel)=>createNativeDownloadLoading(world,h).load(type,p,sel),2,info.field202,info.field308);
     const garment=nil(download)?null:cast(download);if(nil(garment))continue;
@@ -199,8 +203,35 @@ export function createNativeClothesCloset(world,updateScenePhase){
   for(let b=0;b<2;b++){const k=button(s,b);if(s[k.state]!==1)continue;const over=inside(x,y,k.rect);
    if(over&&s[k.out]){s[k.out]=0;s[k.frame]=(s[k.frame]+1)|0;dirtyRect(actor,k.rect);}else if(!over&&!s[k.out]){s[k.out]=1;s[k.frame]=(s[k.frame]-1)|0;dirtyRect(actor,k.rect);}}
   // The scroll buttons repeat every fourth update while held: left down to 2-columns, right up to rows/3-1.
-  for(let b=0;b<2;b++){const k=button(s,b);if(s[k.state]===1){if(s.field3c94%4===0){const old=s.field3ccc;s.field3ccc=b===0?Math.max((s.field3ccc-1)|0,(2-s.field3cf0)|0):Math.min((s.field3ccc+1)|0,(div(s.field3ca4.field4,s.field3cf4)-1)|0);
-     if(old!==s.field3ccc){sound(actor,0);dirtyRect(actor,s.field3ce0);}for(let i=0;i<s.field3d0c.field4;i++)cooldown(h,s,i,0);}s.field3c94=(s.field3c94+1)|0;}if(s[k.state]===2)s[k.state]=0;}}
+  for(let b=0;b<2;b++){const k=button(s,b);if(s[k.state]===1){if(s.field3c94%4===0)step(actor,b===0?-1:1);s.field3c94=(s.field3c94+1)|0;}if(s[k.state]===2)s[k.state]=0;}}
+ // Reframed correction (owner request, 2026-11-11; bug-fixes.md "The clothes closet scrolls into empty shelves"): the
+ // original ends are 2-columns on the left and rows/3-1 on the right, so its last steps show three and four bare columns
+ // (4e5bf0). Corrected, the column runs 0 to the one that puts the last garment in the last shown column: no bare column
+ // at either end, and a closet smaller than one view does not scroll. An arrow that can move nothing is not drawn (the
+ // strip has only a normal and a pressed frame for each). world.nativeClothesClosetOriginalScroll keeps the original ends.
+ const lastColumn=(s,count)=>Math.max(0,(Math.ceil(count/s.field3cf4)-s.field3cf0)|0);
+ function movable(actor,direction){const s=actor.execution,narrowed=world.nativeClothesClosetFilter?world.nativeClothesClosetFilter.view(actor):null,column=narrowed?narrowed.column:s.field3ccc;
+  if(narrowed)return direction<0?column>0:column<narrowed.last;if(world.nativeClothesClosetOriginalScroll)return true;return direction<0?column>0:column<lastColumn(s,s.field3ca4.field4);}
+ // One arrow step (4e5bf0's held-button body), times over: a column left down to 2-columns or right up to rows/3-1,
+ // CaseButt01 and the shelves dirty when the column moved, every cooldown cleared. Port addition: with a closet
+ // filter the step moves the filtered view's own column, 0 to its last, and +3ccc stays (browser-clothes-closet-filter.js);
+ // the wheel's steps are silent.
+ function step(actor,direction,times=1,silent=false){const s=actor.execution,h=nativeRuntimeMemoryFor(actor),narrowed=world.nativeClothesClosetFilter?world.nativeClothesClosetFilter.view(actor):null,old=narrowed?narrowed.column:s.field3ccc;
+  for(let n=0;n<times;n++){if(narrowed)narrowed.column=Math.max(0,Math.min(narrowed.last,narrowed.column+direction));
+   else if(world.nativeClothesClosetOriginalScroll)s.field3ccc=direction<0?Math.max((s.field3ccc-1)|0,(2-s.field3cf0)|0):Math.min((s.field3ccc+1)|0,(div(s.field3ca4.field4,s.field3cf4)-1)|0);
+   else s.field3ccc=Math.max(0,Math.min(lastColumn(s,s.field3ca4.field4),(s.field3ccc+direction)|0));}
+  const moved=old!==(narrowed?narrowed.column:s.field3ccc);if(moved){if(!silent)sound(actor,0);dirtyRect(actor,s.field3ce0);for(let b=0;b<2;b++)dirtyRect(actor,button(s,b).rect);}for(let i=0;i<s.field3d0c.field4;i++)cooldown(h,s,i,0);return moved;}
+ // Port addition (owner request, 2026-11-11): Petz 5 has no wheel input. Over the shelves (SizeA +3ce0, the two
+ // arrows included) each whole 120-unit WM_MOUSEWHEEL notch is one arrow step: toward the user the right arrow's
+ // (later garments), away from the user the left arrow's, stopping where the arrows stop, without the arrows'
+ // sound (owner decision, 2026-11-11: a turned wheel repeated it too fast). It also works while
+ // something is on the cursor, as the Case's wheel does (native-case-phases.js wheel). A same-room Case under the
+ // pointer keeps the wheel (it is drawn over the shelves). Partial notches carry over while the pointer stays on
+ // the shelves (+Kept); a delta nothing takes is dropped at the end of the update (native-world-update.js).
+ function wheel(actor){const s=actor.execution,m=shell(),x=m.field2f8,y=m.field2fc;if(!inside(x,y,s.field3ce0))return;
+  const k=world.global66ab54?.execution;if(k&&isNativeCaseTable(k.field0)&&k.flag3667&&!nil(k.field3b64)&&k.field3b64===s.field3b64&&k.field3b64===world.global66a820&&inside(x,y,{field0:k.field140,field4:k.field144,field8:k.field148,fieldc:k.field14c}))return;
+  const pending=world.nativeMouseWheelDelta|0,notches=Math.trunc(pending/120);world.nativeMouseWheelDelta=pending-notches*120;if(world.nativeMouseWheelDelta)world.nativeMouseWheelKept=true;
+  if(notches!==0)step(actor,notches>0?-1:1,Math.abs(notches),true);}
  // A garment taken from cell i (4e5d8a..4e5e8f): InitToy(1, 0), its banner events, the cursor
  // holds it, its foley, the cursor's grab transition, into the closet's Host then the current
  // Area, a 14-update cooldown, the row no longer new.
@@ -230,10 +261,11 @@ export function createNativeClothesCloset(world,updateScenePhase){
  // cell, 10 above the cell bottom, clipped to SizeA; then both buttons at their pressed frame.
  function draw(actor,dirty,bounds,port){actor=view(actor);const s=actor.execution,h=nativeRuntimeMemoryFor(actor),textures=createNativeTextureDrawing(world);
   const meets=r=>r.field0<dirty.field8&&r.field4<dirty.fieldc&&r.field8>dirty.field0&&r.fieldc>dirty.field4;
-  return scratch(actor,0x20,(hh,raw,v)=>{for(let n=0;n<s.field3d00.field4;n++){const row=(Math.imul(s.field3ccc,s.field3cf4)+n)|0;if(row<0||row>=s.field3ca4.field4)continue;const strip=thumbnail(h,s,row);if(nil(strip)||nil(strip.fieldc)||cooldown(h,s,n)!==0)continue;
+  const narrowed=world.nativeClothesClosetFilter?world.nativeClothesClosetFilter.view(actor):null; //port addition: the closet filter's rows and column (browser-clothes-closet-filter.js)
+  return scratch(actor,0x20,(hh,raw,v)=>{for(let n=0;n<s.field3d00.field4;n++){const at=(Math.imul(narrowed?narrowed.column:s.field3ccc,s.field3cf4)+n)|0;if(at<0||at>=(narrowed?narrowed.count:s.field3ca4.field4))continue;const row=narrowed?narrowed.rows[at]:at,strip=thumbnail(h,s,row);if(nil(strip)||nil(strip.fieldc)||cooldown(h,s,n)!==0)continue;
     const b=v.record(0,16),frame=thumbnailBounds(s,n,strip,b,v.record(0x10,16),cell(h,s,n));
     if(meets(b))textures.draw(strip,frame,port,b,s.field3ce0,0xfd);} //DrawFilmstripImage 435540
-   for(let b=0;b<2;b++){const k=button(s,b);if(meets(k.rect))textures.draw(s.field3c24,(((frames.find(s.field3c24,BUTTONS[b])<<16)>>16)+((s[k.frame]<<16)>>16))|0,port,k.rect,k.rect,0xfd);}});}
+   for(let b=0;b<2;b++){const k=button(s,b);if(meets(k.rect)&&movable(actor,b===0?-1:1))textures.draw(s.field3c24,(((frames.find(s.field3c24,BUTTONS[b])<<16)>>16)+((s[k.frame]<<16)>>16))|0,port,k.rect,k.rect,0xfd);}});}
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeClothesClosetVirtual!==undefined)return call('invokeNativeClothesClosetVirtual',actor,table,slot,...args);
   if(!isNativeClothesClosetTable(table))return call('invokeUnknownNativeClothesClosetVirtual',actor,table,slot,...args);
@@ -262,6 +294,6 @@ export function createNativeClothesCloset(world,updateScenePhase){
   s.field0=t.root;s.field3430.field0=t.host;s.field364c.field0=t.member;s.field3d28.field0=t.head;
   s.field3ca4.field4=0;s.field3cb0.field4=0;dropThumbnails(actor);for(const o of[0x3d18,0x3d0c,0x3d00,0x3cbc,0x3cb0,0x3ca4,0x3c98]){const v=s['field'+o.toString(16)];free(v.field0);v.field0=null;}
   createNativeAlpoDestruction(localWorld()).destroy(actor);createNativeReferenceHeadDestruction(world).destroy(s.field3d28);if(Number(flags)&1)call('freeNativePetConstruction',actor);return actor;}
- return{construct,init,fixRects,loadClotData,runAlwaysTask,runClicks,runUpdateTask,dropTest,moveInside,draw,invoke,deleteActor,view,allocate,take};
+ return{construct,init,fixRects,loadClotData,runAlwaysTask,runClicks,runUpdateTask,dropTest,moveInside,draw,invoke,deleteActor,view,allocate,take,step,wheel,movable};
 }
 registerNativeScenePropModule('salonclosetcase',{view:nativeClothesClosetView,factory:createNativeClothesCloset});

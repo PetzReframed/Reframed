@@ -9,7 +9,7 @@ BODIES={4368: (231, '762a2ff56ad820628cfec48b22af59f081ae9dc769a95fa30391b8554ca
 class JackOLanternSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=ROOT/'assets/source/Resource/Toyz'/"Jack O'Lantern.toy";cls.p=pefile.PE(str(cls.path));cls.exe=pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=ROOT/'build/assets/source/Resource/Toyz'/"Jack O'Lantern.toy";cls.p=pefile.PE(str(cls.path));cls.exe=pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def code(self,r):return {i.address:f'{i.mnemonic} {i.op_str}'.strip() for i in self.md.disasm(self.p.get_data(r,BODIES[r][0]),r)}
  def test_original_complete_bodies(self):
   self.assertEqual(hashlib.sha256(self.path.read_bytes()).hexdigest(),'59b817249e88868fc71fa7cb98e0a26475933cb9527090ccfd250018a4bc5235')

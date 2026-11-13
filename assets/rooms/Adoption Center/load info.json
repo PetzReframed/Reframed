@@ -1,0 +1,5 @@
+{
+  "items": [
+    {"sprite": "Area_AdoptionCenter", "name": "Adoption Center", "id": 5000, "flags": "0x00000005"}
+  ]
+}

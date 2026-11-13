@@ -1,6 +1,7 @@
 import { createNativeResourceModuleRegistry, registerNativeResourceModules } from './native-texture-resources.js';
 import { createBorrowedNativeResourceLibrary } from './native-resource-library.js';
 import { decodeNativeBase64, nativeEncodedLength } from './native-base64.js';
+import { nativeApplicationBytesProof, nativeApplicationPacketSpent, takeNativeApplicationBytes } from './native-application-loader.js';
 
 export function createFixedNativeResourceProvider({inventory,scope,label,endpoint,maxResourceBytes=4*1024*1024,maxTotalBytes=16*1024*1024,maxResources=768}) {
 const fail = message => { throw new Error(`${label}: ${message}.`); };
@@ -12,6 +13,11 @@ async function digest(bytes) {
 }
 async function fromPayload({payload, moduleRegistry = createNativeResourceModuleRegistry(), signal}) {
   signal?.throwIfAborted();
+  // The loader's proof of a transported array's SHA-256 belongs to that array, not to its clone below.
+  const proofs = Array.isArray(payload?.modules) ? payload.modules.map(row => Array.isArray(row?.resources) ? row.resources.map(source => nativeApplicationBytesProof(source?.encoded)) : []) : [];
+  // A packet handed over for keeps: an array the loaded payload refers to from one row only is taken, not copied
+  // (the loader clears that row), and joins the clone below as that row's bytes; a start never holds it twice.
+  const taken = nativeApplicationPacketSpent(payload) && Array.isArray(payload.modules) ? payload.modules.map(row => Array.isArray(row?.resources) ? row.resources.map(source => takeNativeApplicationBytes(source, 'encoded')) : []) : [];
   // Isolate metadata and encodings before the first asynchronous digest.
   payload = structuredClone(payload);
   keys(payload,['version','scope','modules']);
@@ -25,6 +31,7 @@ async function fromPayload({payload, moduleRegistry = createNativeResourceModule
     const resources=[];
     for (let j=0;j<expected.resources.length;j++) {
       const source=row.resources[j], metadata=expected.resources[j];
+      if (taken[i]?.[j]) source.encoded = taken[i][j];
       const converted=Object.hasOwn(metadata,'conversion');
       keys(source,['type','name','language','offset','size','sha256','encoded',...(converted?['conversion']:[])]);
       // bhd14-to-bhd15-v1 (petz/ballz_version_conversion.py) replaces its version-14 source row.
@@ -45,7 +52,7 @@ async function fromPayload({payload, moduleRegistry = createNativeResourceModule
       const bytes=own?(source.encoded.length===source.size?source.encoded:'size'):decodeNativeBase64(source.encoded,source.size);
       if (bytes==='shape') fail('invalid bounded base64');
       if (typeof bytes==='string') fail('noncanonical base64');
-      if (await digest(bytes)!==metadata.sha256) fail('resource SHA-256 mismatch');
+      if (proofs[i]?.[j]!==metadata.sha256 && await digest(bytes)!==metadata.sha256) fail('resource SHA-256 mismatch');
       signal?.throwIfAborted();
       resources.push({metadata:Object.freeze({...metadata,container:expected.container}),bytes});
     }

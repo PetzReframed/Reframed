@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Fish Bone.toy",
+  "origin": "installation",
+  "size": 72872,
+  "sha256": "16a12dc42ee91fcc18c94a45a28c6026a481c5352ba4b925ae863395bc7d39e1",
+  "manifest": {
+    "source": "Resource/Toyz/Fish Bone.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 32768,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 10472
+    },
+    "sha256": {
+      "pe/headers.bin": "9aaf37a345827a168f1ddc96ab72450ca1dcce19833f875ad1ada8a8716b2c49",
+      "pe/.text.bin": "9f54277cc5a5f5f575252ea1f7076c7368f76a2fc5b36efb1471f16bde854e45",
+      "pe/.rdata.bin": "70d3e6f4e0e996248b2c60732eaee2e75edb1d1687747f001bd3cbb39fbde118",
+      "pe/.data.bin": "0e552f940e6a07666e955a827888561e6a6524904e638a794a3986430bf07d9b",
+      "pe/.reloc.bin": "71c0bbdc82ffbc543ee83355cc4f0f2f584907d84b51a656c91f09840d000588",
+      "pe/debug.bin": "8aff45183c54ec94c358d7a900f65440816c94845e394c629cfcada9ca75b016"
+    }
+  },
+  "entries": [
+    {"type": "BDT", "name": "BONE_F10", "language": 1033, "codepage": 0, "rva": 20176, "size": 170, "sha256": "180df8d437b75acd1547c29650b764be2d3ceb2cbcc9ccefc9b4b178f008cfe6", "kind": "animations", "file": "animations/BONE_F10.bdt"},
+    {"type": "BHD", "name": "BONE_F1", "language": 1033, "codepage": 0, "rva": 20352, "size": 3178, "sha256": "64ddf579f6c7957ba940838509326b6985db082f95922766622f077515fe9957", "kind": "animations", "file": "animations/BONE_F1.bhd"},
+    {"type": "LNZ", "name": "BONE_F1", "language": 1033, "codepage": 0, "rva": 23536, "size": 2939, "sha256": "1b492118c08965e37e7ff913f213cded1d3c25a0b80faaa4ec10397854fa65e5", "kind": "lnz", "file": "lnz/BONE_F1.lnz"},
+    {"type": "SCP", "name": "BONE_F1", "language": 1033, "codepage": 0, "rva": 26480, "size": 204, "sha256": "805cc464274041bcdb1d7011a134a90fda088dc1edd8403dca20542494abb639", "kind": "scripts", "file": "scripts/BONE_F1.scp"},
+    {"type": "SPR", "name": "BONE_F1_AWAY", "language": 1033, "codepage": 0, "rva": 17328, "size": 2737, "sha256": "4363b958433291347eba3972b32b56d3082625a88833b337380094fe95f57108", "kind": "sprites", "file": "sprites/BONE_F1_AWAY.spr", "note": {"preview": "sprites/BONE_F1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BONE_F1", "language": 1033, "codepage": 0, "rva": 20072, "size": 42, "sha256": "c931a6977ae97f7cc9f85c23613973e366eabc53b71b8a1f50e8ac36ad17d469", "kind": "text", "file": "text/BEVENT_BONE_F1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BONE_F1", "language": 1033, "codepage": 0, "rva": 20120, "size": 50, "sha256": "ff149927ffc1769768352d29a1205dcb32caadc582bb4257d3a7263d6fb6e3d9", "kind": "text", "file": "text/SOUNDS_BONE_F1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 26688, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 26768, "size": 82, "sha256": "699f197cc642ed56098c6eb11ea9e2438f8a784648a740d1726b57801a30fe62", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17248, "size": 76, "sha256": "30776d0fdd66b1081b03654dc502825182913cff9822267b4c93de9ff2afc824", "kind": "load info", "file": "load info.json"}
+  ]
+}

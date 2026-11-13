@@ -18,6 +18,11 @@ DEFAULT_DESTINATION=ROOT/'local/circus-scene-candidate'
 def candidate_rows():
     return json.loads(ROWS.read_text())
 
+def served():
+    """(bundle, overlays) for the browser checks: the shared bundle once it carries this candidate (tests/native_candidate_bundle.py)."""
+    from tests.native_candidate_bundle import served as decide
+    return decide(DEFAULT_DESTINATION,lambda:{'/native-family-room-toy-resource-inventory.js':family_inventory_overlay()},'python -m tests.prepare_native_circus_candidate',[ROWS],('circus',))
+
 def family_inventory_overlay():
     source=(ROOT/'web/native-family-room-toy-resource-inventory.js').read_bytes().decode()
     prefix,encoded=source.split('export const NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY = ',1)
@@ -58,9 +63,9 @@ def prepare(destination=DEFAULT_DESTINATION):
     from petz.native_font_transport import load_native_font_packet
     destination=Path(destination).resolve()
     # Publishing is deliberately outside this test helper's contract.
-    if destination==ROOT/'assets/native-application' or ROOT/'assets' in destination.parents:
+    if destination==ROOT/'build/assets/native-application' or ROOT/'assets' in destination.parents or ROOT/'build/assets' in destination.parents:
         raise ValueError('Circus candidate must be outside published assets')
-    protected=[ROOT/'assets/native-application/manifest.json',ROOT/'assets/source/manifest.json',
+    protected=[ROOT/'build/assets/native-application/manifest.json',ROOT/'build/assets/source/manifest.json',
                ROOT/'web/native-family-room-toy-resource-inventory.js',ROOT/'petz/native_family_room_toy_inventory.py']
     before={p:sha256(p.read_bytes()).hexdigest() for p in protected}
     original=list(INVENTORY)
@@ -71,7 +76,7 @@ def prepare(destination=DEFAULT_DESTINATION):
             if same is not None: assert same==row,row['container']
             else: INVENTORY.append(row)
         assets=load_project_assets()
-        fonts=load_native_font_packet(ROOT/'assets/native-application-fonts.json')
+        fonts=load_native_font_packet(ROOT/'build/assets/native-application-fonts.json')
         payload=candidate_payload(assets,fonts)
         bundle.BYTE_KEYS=original_byte_keys|{'circus'}
         manifest=bundle.export_application_bundle(payload,destination)

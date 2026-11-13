@@ -3,6 +3,7 @@ import argparse,re,json,threading,tempfile
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 from native_application_startup_payload import application_startup_payload
 from petz.native_application_bundle import export_application_bundle
 
@@ -31,8 +32,10 @@ def main():
         run_startup(update_count,virtual_time,worker,bundle,arguments.deferred_refresh,arguments.speed,wasm_mode=arguments.wasm_mode)
 
 
-def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,speed=1,travel=None,*,wasm_mode='on',close_after_run=False,trace=False):
-    """travel (main runtime): {at, scene, report}, see browser-application-startup-fixture.mjs."""
+def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,speed=1,travel=None,*,wasm_mode='on',close_after_run=False,trace=False,delivery=None):
+    """travel (main runtime): {at, scene, report}, see browser-application-startup-fixture.mjs.
+    delivery (main runtime): 'all' or 'rooms' through web/native-asset-store.js, with a pet store and the network
+    left open (a room's files are fetched in the update that builds it); None is the plain loader, offline."""
     if wasm_mode not in ('on','off'):
         raise ValueError('wasm_mode must be on or off')
     # Default on exercises the shipped kernels; off proves the real load-failure fallback.
@@ -54,8 +57,10 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
                     status,body=404,b'WASM disabled for fallback test'
             elif path == '/':
                 content_type, body = 'text/html', b'<div id="game" style="width:1024px;height:768px;position:relative"></div>'
-            elif re.fullmatch(r'/(web|tests)/[a-z0-9-]+\.(js|mjs)', path) and (ROOT / path[1:]).is_file():
+            elif re.fullmatch(r'/(web|tests)/(vendor/)?[a-z0-9-]+\.(js|mjs)', path) and (ROOT / path[1:]).is_file():
                 content_type, body = 'text/javascript', (ROOT / path[1:]).read_bytes()
+            elif re.fullmatch(r'/web/content/[a-z0-9-]+\.json', path) and (ROOT / path[1:]).is_file():
+                content_type, body = 'application/json', (ROOT / path[1:]).read_bytes()  # browser-i18n.js imports its catalog as a JSON module
             else:
                 status, content_type, body = 404, 'text/plain', b'No test resource'
             self.send_response(status)
@@ -77,15 +82,16 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
             page = browser.new_page(viewport={"width":1200,"height":900})
             page.on('requestfailed', lambda request: print('Request failed:',request.url,request.failure,flush=True))
             page.goto(f'http://127.0.0.1:{server.server_port}')
-            page.evaluate('''async mode=>{
+            page.evaluate('''async ([mode,delivery])=>{
                 const wasm=await import('/web/native-wasm-kernels.js');
                 await wasm.nativeWasmKernelsLoaded;
                 window.startupWasm={ready:wasm.nativeWasmKernels.ready,simd:wasm.nativeWasmKernels.simd};
                 if(startupWasm.ready!==(mode==='on'))throw Error('Main WASM readiness differs from requested mode');
-                window.startupPacket=await (await import('/web/native-application-loader.js')).loadNativeApplicationPayload();
+                if(delivery){const loaded=await (await import('/web/native-asset-store.js')).loadNativeApplicationAssets({delivery,unreleased:true});window.startupPacket=loaded.payload;window.startupAssets=loaded.assets;}
+                else window.startupPacket=await (await import('/web/native-application-loader.js')).loadNativeApplicationPayload();
                 window.startupModule=await import('/tests/browser-application-startup-fixture.mjs');
                 await import('/web/native-renderer-margin-initialization.js');
-            }''',wasm_mode)
+            }''',[wasm_mode,delivery])
             if worker:
                 # The worker loads every module before the page goes offline.
                 page.evaluate('''async mode=>{
@@ -100,8 +106,9 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
             def block(route):
                 requests.append(route.request.url)
                 route.abort()
-            page.context.route('**/*',block)
-            page.context.set_offline(True)
+            if delivery is None:
+                page.context.route('**/*',block)
+                page.context.set_offline(True)
             page.evaluate('''([updateCount,virtualTime,worker,deferredRefresh,speed,travel,closeAfterRun,trace])=>{
                 window.startupStatus={done:false};
                 if(worker){
@@ -110,7 +117,7 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
                     startupWorker.postMessage({k:'run',buffer:bridge.buffer,roots:bridge.roots,payload:startupPacket,updateCount,virtualTime,deferredRefresh,speed,closeAfterRun,trace});
                     return;
                 }
-                startupModule.runApplicationStartupCase(startupPacket,document.querySelector('#game'),{updateCount,virtualTime,deferredRefresh,speed,travel,closeAfterRun,trace}).then(
+                startupModule.runApplicationStartupCase(startupPacket,document.querySelector('#game'),{updateCount,virtualTime,deferredRefresh,speed,travel,closeAfterRun,trace,...(window.startupAssets!==undefined?{assets:window.startupAssets,petStore:true}:{})}).then(
                     result=>{startupStatus={done:true,result};},
                     error=>{startupStatus={done:true,error:error.message+'\\n'+error.stack};});
             }''',[update_count,virtual_time,worker,deferred_refresh,speed,travel,close_after_run,trace])
@@ -124,7 +131,7 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
                         raise RuntimeError(status['error'])
                     status['result']['wasm']={'mode':wasm_mode,**wasm_state}
                     assert status['result']['phase']==2,status
-                    assert status['result']['resourcePackets']==43 and status['result']['scenes']==19,status
+                    assert status['result']['resourcePackets']==44 and status['result']['scenes']==19,status  # 44 keyed packets in the bundle
                     assert status['result']['snowSceneRegistered'] and status['result']['circusRegistered'],status
                     assert status['result']['updates']==update_count,status
                     assert status['result']['speed']==speed,status

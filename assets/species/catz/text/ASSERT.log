@@ -1,0 +1,629 @@
+
+
+ASSERTION FAILED
+
+  Time: Mon Nov 19 15:43:43 2001
+
+  Expression: IsValidBallIndex(ballindex)
+
+  File: d:\projects\alpo\source\engine\xskeleton.h
+
+  Line: 241
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\PETZ4 SOURCE\PETZUSA\ALPO\SOURCE\BALLCRAM II\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   419CEE
+
+  no debug information
+
+    address:   4BB37D
+
+  no debug information
+
+    address:   4BBBD6
+
+  no debug information
+
+    address:   4BA3A8
+
+  no debug information
+
+    address:   4F9FD5
+
+  no debug information
+
+    address:   51DA43
+
+  no debug information
+
+    address:   51D5D6
+
+  no debug information
+
+    address:   599854
+
+  no debug information
+
+    address:   599F81
+
+  no debug information
+
+    address:   5902F1
+
+  no debug information
+
+    address:   5952AB
+
+  no debug information
+
+    address:   5944C1
+
+  no debug information
+
+    address:   594444
+
+  no debug information
+
+    address:   591FE9
+
+  no debug information
+
+    address:   592485
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF7363B
+
+  no debug information
+
+    address: BFF94407
+
+
+
+
+ASSERTION FAILED
+
+  Time: Mon Nov 19 15:43:46 2001
+
+  Expression: IsValidBallIndex(ballindex)
+
+  File: d:\projects\alpo\source\engine\xskeleton.h
+
+  Line: 241
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\PETZ4 SOURCE\PETZUSA\ALPO\SOURCE\BALLCRAM II\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   419CEE
+
+  no debug information
+
+    address:   4BB37D
+
+  no debug information
+
+    address:   4BBBFD
+
+  no debug information
+
+    address:   4BA3A8
+
+  no debug information
+
+    address:   4F9FD5
+
+  no debug information
+
+    address:   51DA43
+
+  no debug information
+
+    address:   51D5D6
+
+  no debug information
+
+    address:   599854
+
+  no debug information
+
+    address:   599F81
+
+  no debug information
+
+    address:   5902F1
+
+  no debug information
+
+    address:   5952AB
+
+  no debug information
+
+    address:   5944C1
+
+  no debug information
+
+    address:   594444
+
+  no debug information
+
+    address:   591FE9
+
+  no debug information
+
+    address:   592485
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF7363B
+
+  no debug information
+
+    address: BFF94407
+
+
+
+
+ASSERTION FAILED
+
+  Time: Mon Nov 19 15:43:46 2001
+
+  Expression: IsValidBallIndex(ballindex)
+
+  File: d:\projects\alpo\source\engine\xskeleton.h
+
+  Line: 241
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\PETZ4 SOURCE\PETZUSA\ALPO\SOURCE\BALLCRAM II\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   419CEE
+
+  no debug information
+
+    address:   4BB37D
+
+  no debug information
+
+    address:   4BBBD6
+
+  no debug information
+
+    address:   4BA3A8
+
+  no debug information
+
+    address:   4F9FD5
+
+  no debug information
+
+    address:   51DA43
+
+  no debug information
+
+    address:   51D5D6
+
+  no debug information
+
+    address:   599854
+
+  no debug information
+
+    address:   599F81
+
+  no debug information
+
+    address:   5902F1
+
+  no debug information
+
+    address:   5952AB
+
+  no debug information
+
+    address:   5944C1
+
+  no debug information
+
+    address:   594444
+
+  no debug information
+
+    address:   591FE9
+
+  no debug information
+
+    address:   592485
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF7363B
+
+  no debug information
+
+    address: BFF94407
+
+
+
+
+ASSERTION FAILED
+
+  Time: Mon Nov 19 15:43:46 2001
+
+  Expression: IsValidBallIndex(ballindex)
+
+  File: d:\projects\alpo\source\engine\xskeleton.h
+
+  Line: 241
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\PETZ4 SOURCE\PETZUSA\ALPO\SOURCE\BALLCRAM II\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   419CEE
+
+  no debug information
+
+    address:   4BB37D
+
+  no debug information
+
+    address:   4BBBFD
+
+  no debug information
+
+    address:   4BA3A8
+
+  no debug information
+
+    address:   4F9FD5
+
+  no debug information
+
+    address:   51DA43
+
+  no debug information
+
+    address:   51D5D6
+
+  no debug information
+
+    address:   599854
+
+  no debug information
+
+    address:   599F81
+
+  no debug information
+
+    address:   5902F1
+
+  no debug information
+
+    address:   5952AB
+
+  no debug information
+
+    address:   5944C1
+
+  no debug information
+
+    address:   594444
+
+  no debug information
+
+    address:   591FE9
+
+  no debug information
+
+    address:   592485
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF7363B
+
+  no debug information
+
+    address: BFF94407
+
+
+
+
+ASSERTION FAILED
+
+  Time: Mon Nov 19 15:43:47 2001
+
+  Expression: IsValidBallIndex(ballindex)
+
+  File: d:\projects\alpo\source\engine\xskeleton.h
+
+  Line: 241
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\PETZ4 SOURCE\PETZUSA\ALPO\SOURCE\BALLCRAM II\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   419CEE
+
+  no debug information
+
+    address:   4BB37D
+
+  no debug information
+
+    address:   4BBBD6
+
+  no debug information
+
+    address:   4BA3A8
+
+  no debug information
+
+    address:   4F9FD5
+
+  no debug information
+
+    address:   51DA43
+
+  no debug information
+
+    address:   51D5D6
+
+  no debug information
+
+    address:   599854
+
+  no debug information
+
+    address:   599F81
+
+  no debug information
+
+    address:   5902F1
+
+  no debug information
+
+    address:   5952AB
+
+  no debug information
+
+    address:   5944C1
+
+  no debug information
+
+    address:   594444
+
+  no debug information
+
+    address:   591FE9
+
+  no debug information
+
+    address:   592485
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF7363B
+
+  no debug information
+
+    address: BFF94407
+
+
+
+
+ASSERTION FAILED
+
+  Time: Mon Nov 19 15:43:47 2001
+
+  Expression: IsValidBallIndex(ballindex)
+
+  File: d:\projects\alpo\source\engine\xskeleton.h
+
+  Line: 241
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\PETZ4 SOURCE\PETZUSA\ALPO\SOURCE\BALLCRAM II\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   419CEE
+
+  no debug information
+
+    address:   4BB37D
+
+  no debug information
+
+    address:   4BBBFD
+
+  no debug information
+
+    address:   4BA3A8
+
+  no debug information
+
+    address:   4F9FD5
+
+  no debug information
+
+    address:   51DA43
+
+  no debug information
+
+    address:   51D5D6
+
+  no debug information
+
+    address:   599854
+
+  no debug information
+
+    address:   599F81
+
+  no debug information
+
+    address:   5902F1
+
+  no debug information
+
+    address:   5952AB
+
+  no debug information
+
+    address:   5944C1
+
+  no debug information
+
+    address:   594444
+
+  no debug information
+
+    address:   591FE9
+
+  no debug information
+
+    address:   592485
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF7363B
+
+  no debug information
+
+    address: BFF94407
+
+
+
+
+ASSERTION FAILED
+
+  Time: Mon Nov 19 15:44:17 2001
+
+  Expression: *path
+
+  File: D:\Projects\Alpo\Source\Engine\WSystem.cpp
+
+  Line: 100
+
+
+
+Call stack:
+
+------------------------------------------------------------------
+
+Module: D:\PETZ4 SOURCE\PETZUSA\ALPO\SOURCE\BALLCRAM II\BALLCRAM II DEBUG.EXE
+
+  no debug information
+
+    address:   43D737
+
+  no debug information
+
+    address:   43D8E6
+
+  no debug information
+
+    address:   50DB2D
+
+  no debug information
+
+    address:   50CF0D
+
+  no debug information
+
+    address:   522452
+
+  no debug information
+
+    address:   599854
+
+  no debug information
+
+    address:   599F81
+
+  no debug information
+
+    address:   5902F1
+
+  no debug information
+
+    address:   5952AB
+
+  no debug information
+
+    address:   5944C1
+
+  no debug information
+
+    address:   594444
+
+  no debug information
+
+    address:   591FE9
+
+  no debug information
+
+    address:   592485
+
+Module: C:\WINDOWS\SYSTEM\KERNEL32.DLL
+
+  no debug information
+
+    address: BFF7363B
+
+  no debug information
+
+    address: BFF94407
+
+

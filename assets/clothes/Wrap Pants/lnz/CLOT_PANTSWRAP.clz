@@ -1,0 +1,24 @@
+[Flat Clothing] ; Loin-Cloth
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,EarringL,EarringR,NoseThing,Glasses
+Pant
+; textures                           isremapable    width height (optional)
+\art\textures\Hair10.bmp	1
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+19      15     -1      1     -1       1         0       0
+43      15     -1      1     -1       1         0       0
+49      19     -1      1     -1       1         0       0
+#1 ; Cat
+3      19     -1      1     -1       1         0      0
+25      15     -1      1     -1       1         0       0
+26     15    -1      1     -1       1         0       0
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+;50     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+#1 ; Cat
+; 6     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+##
+end ; paintballs

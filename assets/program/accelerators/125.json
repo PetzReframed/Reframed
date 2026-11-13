@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {"key": "^A", "id": 11000, "flags": ["NOINVERT"]},
+    {"key": "^E", "id": 11003, "flags": ["NOINVERT"]},
+    {"key": "^B", "id": 11009, "flags": ["NOINVERT"]},
+    {"key": "^Y", "id": 11010, "flags": ["NOINVERT"]},
+    {"key": "^K", "id": 11011, "flags": ["NOINVERT"]},
+    {"key": "^F", "id": 11012, "flags": ["NOINVERT"]},
+    {"key": "^N", "id": 20035, "flags": ["NOINVERT"]},
+    {"key": "^W", "id": 11013, "flags": ["NOINVERT"]},
+    {"key": "^R", "id": 11014, "flags": ["NOINVERT"]},
+    {"key": "^O", "id": 11015, "flags": ["NOINVERT"]},
+    {"key": "^S", "id": 11016, "flags": ["NOINVERT"]},
+    {"key": "^G", "id": 11017, "flags": ["NOINVERT"]}
+  ]
+}

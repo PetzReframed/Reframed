@@ -1,0 +1,24 @@
+[Add Clothing] ; Clown Nose
+;kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,EarringL,EarringR,NoseThing,Glasses
+NoseThing
+; textures                           isremapable    width height (optional)
+\art\textures\hair10.bmp             1
+end ; textures
+; petscale  ballscale  baseBallSize
+  110        104        10
+;bBall 		offset       color  outCol  fuzz  colGroup  outType  size  texture
+#2.A ; Dog
+-55    0,	-5,	-10   85     15      0     0         -1      35    -1
+#1 ; Cat
+-37   0,	-5,	-10   85     15      0     0         -1      35    -1
+##  
+;
+;0   	-20,	7,	-10    15     25      3     0         0     30    0
+;0   	0,	10,	-5    15     25      3     0        -1     30    0
+end ; add balls
+;start end  	fuzz  	col  	lfCol  	rtCol 	sThck 	eThick 	fulloutline
+;1    	7      0     	-1   	25   	25   	50    	50    	0, 0, 
+;3    	9      0     	-1   	25   	25   	50    	50    	0, 0, 
+end ; linez
+
+

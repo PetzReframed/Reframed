@@ -6,10 +6,15 @@ be gone once the game plays.
 --fps N serves PETZ_FPS=N (General Options' Presentation FPS is checked by
 check_browser_general_options_port_settings).
 --import-pet imports a temporary copy of a sample pet through the port's
-File > Import From > Petz 5... item and checks the stored copy."""
+File > Import From > Petz 5... item and checks the stored copy. That row is in the
+File menu where Local Files cannot be opened, so the page is served with Local
+Files hidden then (the import runs once the game is stopped and the page offline,
+where the window could not open anyway); the Petz folder's upload of a Petz 5 pet
+is tests/check_browser_local_files_petz.py's."""
 import json,shutil,sys,tempfile,threading,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 
@@ -17,7 +22,7 @@ SAMPLE_PET=Path(__file__).parents[1]/'local'/'pet-samples'/'Chip.pet'
 LOADING_TEXTS="""()=>{window.loadingTexts=[];new MutationObserver(()=>{const text=document.querySelector('[aria-label="Petz game"]+div [role=status]');if(text&&!text.hidden&&loadingTexts.at(-1)!==text.textContent)loadingTexts.push(text.textContent);}).observe(document,{subtree:true,childList:true,characterData:true,attributes:true});}"""
 
 def main(skip=False,worker=False,fps=None,import_pet=False,viewport_width=1200,viewport_height=900):
- base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':skip,'fps':fps or 60})
+ base=handler_for(load_project_assets(),runtime_config={'hidden':['menu.file.local_files'] if import_pet else [],'disabled':[],'skipPregame':skip,'fps':fps or 60})
  class Handler(base):
   def log_message(self,*args):pass
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();origin=f'http://127.0.0.1:{server.server_port}'
@@ -65,7 +70,7 @@ def main(skip=False,worker=False,fps=None,import_pet=False,viewport_width=1200,v
     assert page.evaluate('()=>entryModule.applicationSession.snapshot().loading') is None
     imported=None
     if import_pet:
-     # Port item: the worker's menu asks the page, which opens the file picker and stores the pet.
+     # Port item: the worker's menu asks the page, which opens the file picker and stores the pet (Local Files hidden).
      with tempfile.TemporaryDirectory() as folder:
       copy=Path(folder)/'ImportedSample.pet';shutil.copyfile(SAMPLE_PET,copy)
       page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click();page.locator('[data-ui-control="menu.file.import_from"]').click()

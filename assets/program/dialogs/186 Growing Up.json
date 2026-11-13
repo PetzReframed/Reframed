@@ -1,0 +1,21 @@
+{
+  "template": "DIALOG",
+  "caption": "Growing Up",
+  "x": 0,
+  "y": 0,
+  "width": 346,
+  "height": 169,
+  "style": "0x80C008C0",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 151, "y": 138, "width": 40, "height": 14, "style": "0x50010001", "exStyle": "0x00000000"},
+    {"id": 1193, "class": "Static", "text": "", "x": 8, "y": 17, "width": 77, "height": 55, "style": "0x50000007", "exStyle": "0x00000000"},
+    {"id": 1194, "class": "Static", "text": "%s's offspring have grown up enough to come out all alone! Now you can select them with the Pick a Pet buttons.", "x": 105, "y": 95, "width": 135, "height": 37, "style": "0x50020001", "exStyle": "0x00000000"},
+    {"id": 1195, "class": "Static", "text": "", "x": 91, "y": 17, "width": 77, "height": 55, "style": "0x50000007", "exStyle": "0x00000000"},
+    {"id": 1196, "class": "Static", "text": "", "x": 174, "y": 17, "width": 77, "height": 55, "style": "0x50000007", "exStyle": "0x00000000"},
+    {"id": 1197, "class": "Static", "text": "", "x": 257, "y": 17, "width": 77, "height": 55, "style": "0x50000007", "exStyle": "0x00000000"}
+  ]
+}

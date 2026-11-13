@@ -144,7 +144,7 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('--runtime',choices=['main','worker'],required=True);p.add_argument('--output',required=True);p.add_argument('--trace-small-allocations',action='store_true');a=p.parse_args()
     out=Path(a.output).resolve();assert out.is_relative_to((ROOT/'local').resolve()),'Evidence must be in local/'
     out.mkdir(parents=True,exist_ok=False)
-    paths=sorted({p for folder in ['web','tests','petz','assets/native-application'] for p in (ROOT/folder).rglob('*') if p.is_file() and '__pycache__' not in p.parts}|{Path(__file__).resolve(),ORIGINAL,ORIGINAL.parent/'Resource/Area/Circus.env'})
+    paths=sorted({p for folder in ['web','tests','petz','build/assets/native-application'] for p in (ROOT/folder).rglob('*') if p.is_file() and '__pycache__' not in p.parts}|{Path(__file__).resolve(),ORIGINAL,ORIGINAL.parent/'Resource/Area/Circus.env'})
     def hashes():
         def digest(p):
             h=hashlib.sha256()

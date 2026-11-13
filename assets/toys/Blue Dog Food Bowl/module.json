@@ -1,0 +1,71 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Blue Dog Food Bowl.toy",
+  "origin": "installation",
+  "size": 358125,
+  "sha256": "ded0b73cce9e054f8e3b727fb17cfc61428b01a8f7d3b69d50014d35b90df089",
+  "manifest": {
+    "source": "Resource/Toyz/Blue Dog Food Bowl.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 299008,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 315392,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 319488,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 296472
+    },
+    "sha256": {
+      "pe/headers.bin": "2c8f66dfa8eb8790eab7856007d6aa2e1360f44ba252b1ab588fc3a2bd2a818f",
+      "pe/.text.bin": "899ed87541ed246179ce3a98dfc990165827c45a4de6f44661182185ad3d15f5",
+      "pe/.rdata.bin": "05542b3bd745b2c8e9ba7e624ab093101c6c3dbc9a0bbf3a1292aadd7b5c4c79",
+      "pe/.data.bin": "d69178086f404f85155b1ab44f73d1582fabc271b71ab2080fa3f3c037a17287",
+      "pe/.reloc.bin": "a8c1990885c5ea17000695d8b2f88ed34e4939b684af5657774417e9d5c90e1d",
+      "pe/debug.bin": "cd16faa6b6662f8665e37a41a8ff8ef828db7acebc3a2b342c38574717d9cb9e"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "BOWL_D2", "language": 1033, "codepage": 0, "rva": 17136, "size": 286895, "sha256": "60769e1cdceb858acb412c0daeade4aa02afeec19e8227c6e8f8ec6045d3134c", "kind": "sprites", "file": "sprites/BOWL_D2.spr", "note": {"label": "Blue Dog Food Bowl", "preview": "sprites/BOWL_D2.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "BOWL_D2_AWAY", "language": 1033, "codepage": 0, "rva": 304032, "size": 3062, "sha256": "c5c594b8c50ad926870886c550c2e19c5983c16ec60b3aab0c21dfe8ab6cac30", "kind": "sprites", "file": "sprites/BOWL_D2_AWAY.spr", "note": {"preview": "sprites/BOWL_D2_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BOWL_D2", "language": 1033, "codepage": 0, "rva": 307096, "size": 42, "sha256": "dc7bff66ddcd331706d013e7998be6d7011d8c6674745e3237cf87ec29675bbc", "kind": "text", "file": "text/BEVENT_BOWL_D2.txt"},
+    {"type": "TXT", "name": "SOUNDS_BOWL_D2", "language": 1033, "codepage": 0, "rva": 307144, "size": 64, "sha256": "5b89d1bce289479b46b7a7e8f296b7f0cef994afb66ce8f261ccf2656ea04a0e", "kind": "text", "file": "text/SOUNDS_BOWL_D2.txt"},
+    {"type": "WAV", "name": "BOWLDROP", "language": 1033, "codepage": 0, "rva": 307208, "size": 5442, "sha256": "b07f9075014734d7fe329648ba07b1b5a5a45fd44561a8958aee13eeac225567", "kind": "sounds", "file": "sounds/BOWLDROP.wav", "note": {"label": "bowldrop", "shipped": {"riffSize": 5441, "dataSize": 5342}, "wavSha256": "ec32ab7bb7db74d1a0c12f96843b4244ff03c01f2e7f4aac38206bffd9d1334d"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 312656, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 312736, "size": 118, "sha256": "d33ba3a266e5dfcb4e5af1c8b95514bac8e2a2f2a14deb6a5d574bd44393334e", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17056, "size": 76, "sha256": "3895f81301e1dd73de1caa2394c45b7de5e11fcab248ebffe1e8e614fde1f672", "kind": "load info", "file": "load info.json"}
+  ]
+}

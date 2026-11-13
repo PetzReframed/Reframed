@@ -1,0 +1,24 @@
+{
+  "template": "DIALOG",
+  "caption": "Welcome to Dogz 5",
+  "x": 9,
+  "y": 22,
+  "width": 338,
+  "height": 253,
+  "style": "0x90C000C0",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 10001, "class": "Button", "text": "Next", "x": 24, "y": 230, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000"},
+    {"id": 10000, "class": "Button", "text": "Previous", "x": 84, "y": 230, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 10002, "class": "Button", "text": "Exit", "x": 144, "y": 230, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 9, "class": "Button", "text": "Help", "x": 204, "y": 230, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 2000, "class": "Button", "text": "How to Order", "x": 264, "y": 230, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 6000, "class": "Static", "text": "2010", "x": 61, "y": 11, "width": 214, "height": 117, "style": "0x4002000B", "exStyle": "0x00000000"},
+    {"id": 65535, "class": "Static", "text": "NEW LITTERZ - Dogz and Catz can now have 1-4 unique Puppyz and Kittenz.", "x": 27, "y": 173, "width": 267, "height": 13, "style": "0x50020000", "exStyle": "0x00000000"},
+    {"id": 65535, "class": "Static", "text": "MINI GAMES - Now you can play 5 different mini games with your Petz!", "x": 27, "y": 198, "width": 264, "height": 13, "style": "0x50020000", "exStyle": "0x00000000"},
+    {"id": 65535, "class": "Static", "text": "DAY & NIGHT CYCLES - Spend Day and Night playing with your petz in all the scenes.", "x": 27, "y": 148, "width": 273, "height": 13, "style": "0x50020000", "exStyle": "0x00000000"}
+  ]
+}

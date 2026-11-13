@@ -1,0 +1,7 @@
+Sounds root path=Art\Sprites\Toyz\Danc_Y1\Sounds
+TDancer3_A.wav
+TDancer3_B.wav
+TDancer3_C.wav
+TDancer3_D.wav
+TDancer3_E.wav
+TDancer3_F.wav

@@ -1,0 +1,4 @@
+Sounds root path=Art\Sprites\Toyz\Ball_A1\Sounds
+ball_move1.wav
+ball_move2.wav
+ball_turn.wav

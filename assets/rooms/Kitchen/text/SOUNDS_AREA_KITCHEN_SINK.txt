@@ -1,0 +1,7 @@
+Sounds root path=.
+Art\Sprites\Area\Kitchen\Sounds\env_sinkon1.wav
+Art\Sprites\Area\Kitchen\Sounds\env_sinkwaterflowing03.wav
+Art\Sprites\Area\Kitchen\Sounds\env_sinkoff1.wav
+Art\Sprites\Area\Kitchen\Sounds\env_sinkoff2.wav
+Art\Sprites\Area\Kitchen\Sounds\env_sinkdrip01.wav
+Art\Sprites\Area\Kitchen\Sounds\env_sinkdrip02.wav

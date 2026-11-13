@@ -50,7 +50,7 @@ from tests.check_browser_native_carrying import ACTOR, PAGE, SCRUFF, DOOR
 from tests.check_browser_native_calling import POINT, FLOOR
 from tests.check_browser_native_garden import CASE_ROW, centre
 from tests.check_browser_native_flower_seeds import NAV
-from tests.check_browser_native_options import menu
+from tests.check_browser_native_options import menu,unlock_supported_toys
 from tests.check_browser_native_hand_feeding import STATE as FEED_STATE, HUNGRY, BOX
 
 FIX = '/tests/browser-interaction-persistence-fixture.js'
@@ -194,7 +194,7 @@ def run(browser, origin, runtime):
         panel.wait_for(state='visible')
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(busy)
-        panel.get_by_role('button', name='Unlock supported toys', exact=True).click()
+        unlock_supported_toys(panel)
         poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''
         panel.get_by_role('button', name='Close', exact=True).click()

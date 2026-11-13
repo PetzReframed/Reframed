@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Wedding Veil.clo",
+  "origin": "installation",
+  "size": 77959,
+  "sha256": "b53035ae7ee6964e15400b3bbcee00500d614cf5dfb5982fe820233bb6696572",
+  "manifest": {
+    "source": "Resource/Clothes/Wedding Veil.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 9976
+    },
+    "sha256": {
+      "pe/headers.bin": "9787c14e9542ac6f68777dea7fbbe0e6efb8d97abc02f1f515a618ef118aba5f",
+      "pe/.text.bin": "46601a9564f81e6ac53aa1cb431610a9ef9bbd650ed0884587be6846646e4756",
+      "pe/.rdata.bin": "79521bf5340620675d61f94dae298005ac029973476bb8258f9226763360065e",
+      "pe/.data.bin": "8fe72c68b9845b93db087582a3ddc9611b3d9964806dbcded465c770b4297173",
+      "pe/.reloc.bin": "38194cb60815957e63af245d611997a06ba4e9e1ef97e5a28aacd2fb88472154",
+      "pe/debug.bin": "f424442bcd798d3bb5a596619311e5e7504271f56b9a633a03c661b484b9c1ea"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATWEDDINGVEIL", "language": 1033, "codepage": 0, "rva": 21264, "size": 4422, "sha256": "d3e837706537f3f98517cb8f8484460feebf779035741b40b2aaa4a00f5d66fa", "kind": "lnz", "file": "lnz/CLOT_HATWEDDINGVEIL.clz"},
+    {"type": "SPR", "name": "CLOT_HATWEDDINGVEIL_AWAY", "language": 1033, "codepage": 0, "rva": 25688, "size": 4446, "sha256": "555fb34f541291a12e316cbf46bdc98f7b1610dd91c91157698cfa0291a0f026", "kind": "sprites", "file": "sprites/CLOT_HATWEDDINGVEIL_AWAY.spr", "note": {"preview": "sprites/CLOT_HATWEDDINGVEIL_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATWEDDINGVEIL", "language": 1033, "codepage": 0, "rva": 30136, "size": 42, "sha256": "93c950fbbee0e281f0a686f7d549838286084d95fe836515213f02fafbfa080a", "kind": "text", "file": "text/BEVENT_CLOT_HATWEDDINGVEIL.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATWEDDINGVEIL", "language": 1033, "codepage": 0, "rva": 30184, "size": 68, "sha256": "0654eac546e6954902a79aa5a624d94c07d67ad67b359a0c4b4baf46c77bde78", "kind": "text", "file": "text/SOUNDS_CLOT_HATWEDDINGVEIL.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 30256, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 30336, "size": 118, "sha256": "9e7c7a4c7f376586207826b3db90e60717df0acf3afc6872323afab9e58e700d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21184, "size": 76, "sha256": "ef679e9055babec9cbab39e66cf997cdd6f0448565c4ed33ad8916bea9fb15d9", "kind": "load info", "file": "load info.json"}
+  ]
+}

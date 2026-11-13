@@ -1,0 +1,18 @@
+{
+  "template": "DIALOG",
+  "caption": "Exiting Petz 5",
+  "x": 0,
+  "y": 0,
+  "width": 183,
+  "height": 73,
+  "style": "0x80C800C0",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 65535, "class": "Static", "text": "Are you sure you want to exit Petz 5?", "x": 26, "y": 16, "width": 134, "height": 16, "style": "0x50020001", "exStyle": "0x00000000"},
+    {"id": 1325, "class": "Button", "text": "Yes, Exit", "x": 23, "y": 41, "width": 54, "height": 18, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 1268, "class": "Button", "text": "No, Cancel", "x": 95, "y": 41, "width": 54, "height": 18, "style": "0x50010000", "exStyle": "0x00000000"}
+  ]
+}

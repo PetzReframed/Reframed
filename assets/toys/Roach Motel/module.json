@@ -1,0 +1,96 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Roach Motel.toy",
+  "origin": "legacy download",
+  "size": 57344,
+  "sha256": "225e937434c952962f51012946dddd4c29aabbd4258e5c9ca918806d3f9e232b",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:roach-motel",
+      "internalConflicts": [
+        {
+          "conflictsWith": "Resource/Toyz/Bug Barn.toy",
+          "internalName": "Sprite_Bugs_X1",
+          "sha256": "240e72548e95df60e5af6b7fc99c67152097679aa5ad9fa47dbae80256e19c96"
+        }
+      ],
+      "numericConflicts": [],
+      "originalNumericId": 11000,
+      "runtimeSupported": true,
+      "variantReason": "Original Roach Motel runs its manager loop every 15 updates versus Bug Barn at 21, and preserves four additional edge pixels in its legacy artwork."
+    },
+    "loadIdentity": {
+      "category": 2,
+      "displayName": "Roach Motel",
+      "internalName": "Sprite_Bugs_X1",
+      "numericId": 11000,
+      "records": [
+        {
+          "category": 2,
+          "displayName": "Roach Motel",
+          "internalName": "Sprite_Bugs_X1",
+          "numericId": 11000
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Toyz\\Roach Motel.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 1024,
+        "size": 3584,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 4608,
+        "size": 13824,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 18432,
+        "size": 1536,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 19968,
+        "size": 35328,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 55296,
+        "size": 2048,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 28672,
+      "size": 35320
+    },
+    "sha256": {
+      "pe/headers.bin": "8cdf8ab4c737bec4b1ca0db44df76d0cecedc047ae9593e769e409d4ca84a951",
+      "pe/.text.bin": "6d33b396f050eafebf3f34083c55d719c077b8e693689cb8c6da47048c2c9c55",
+      "pe/.rdata.bin": "51deb274231a9adaa94914063a45225bb61690e7905520715ef25a97cc60c4fe",
+      "pe/.data.bin": "04e95ef0dd9d4a2fd7cbd86ffa96bd27f754dc4d8f13a4d14ead63ded11dfadc",
+      "pe/.reloc.bin": "4b4568652545d0c97a8c13314b90ea7e869d744ef262d677a57a09014b355bbb"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "BUGS_X1", "language": 1033, "codepage": 0, "rva": 29456, "size": 892, "sha256": "95228c4b4fb870b742ffc3318d729f78a284295eceee6034a6e0dd634587c625", "kind": "filmstrips", "file": "filmstrips/BUGS_X1.flh", "note": {"label": "Roach Motel"}},
+    {"type": "FLH", "name": "BUGS_X1_AWAY", "language": 1033, "codepage": 0, "rva": 30352, "size": 212, "sha256": "cab3d2f989448146773003d5ed20601d1b7b1c3f22d49c45b64864a2892fac1c", "kind": "filmstrips", "file": "filmstrips/BUGS_X1_AWAY.flh"},
+    {"type": "FLM", "name": "BUGS_X1", "language": 1033, "codepage": 0, "rva": 30568, "size": 29292, "sha256": "b353a299efced5b19f49eb699ef3ab2651597ec247dd670a6843d216c2b439d8", "kind": "filmstrips", "file": "filmstrips/BUGS_X1.bmp", "note": {"frames": "filmstrips/BUGS_X1.flh", "palette": "game", "label": "Roach Motel"}},
+    {"type": "FLM", "name": "BUGS_X1_AWAY", "language": 1033, "codepage": 0, "rva": 59864, "size": 3772, "sha256": "02e4e8cada903cea7a24b74f9745670a9105b7a841b452dd457d0d1a0d2ba03e", "kind": "filmstrips", "file": "filmstrips/BUGS_X1_AWAY.bmp", "note": {"frames": "filmstrips/BUGS_X1_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_BUGS_X1", "language": 1033, "codepage": 0, "rva": 63640, "size": 106, "sha256": "0550426ec0ec5f2a7494e49d5d1017a21562ec48d872b80cb48b2cf00489da80", "kind": "text", "file": "text/BEVENT_BUGS_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BUGS_X1", "language": 1033, "codepage": 0, "rva": 63752, "size": 61, "sha256": "f780b398cab0a57cc33f72e37ce94f15faaf1d7f6922aeac9d53d9620341daa6", "kind": "text", "file": "text/SOUNDS_BUGS_X1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 63816, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 63896, "size": 90, "sha256": "bbd4d2ef9472ee5b230a832be52872ef5ca0f7aa408c59932c2d8f7a2116d4e0", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 29376, "size": 76, "sha256": "bb80b5d97773378619eda4a3e1ee03a672ddd9331fa3e2989d70dbde67265173", "kind": "load info", "file": "load info.json"}
+  ]
+}

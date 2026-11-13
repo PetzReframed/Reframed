@@ -1,0 +1,6 @@
+{
+ "TBRUSH1": {"file": "sounds/TBRUSH1.wav", "label": "TBrush1", "format": "IMA ADPCM, 22050 Hz, mono, 0.464 s", "lists": {"Toyz/Blue Dog Brush.toy SOUNDS_BRUS_D1": [0], "Toyz/Sponge.toy SOUNDS_SPON_S1": [0], "Toyz/Towel.toy SOUNDS_TOWL_T1": [0], "Toyz/Wood Cat Brush.toy SOUNDS_BRUS_C1": [0]}},
+ "TBRUSH2": {"file": "sounds/TBRUSH2.wav", "label": "TBrush2", "format": "IMA ADPCM, 22050 Hz, mono, 0.548 s", "lists": {"Toyz/Blue Dog Brush.toy SOUNDS_BRUS_D1": [1], "Toyz/Sponge.toy SOUNDS_SPON_S1": [1], "Toyz/Towel.toy SOUNDS_TOWL_T1": [1], "Toyz/Wood Cat Brush.toy SOUNDS_BRUS_C1": [1]}},
+ "TBRUSH3": {"file": "sounds/TBRUSH3.wav", "label": "TBrush3", "format": "IMA ADPCM, 22050 Hz, mono, 0.488 s", "lists": {"Toyz/Blue Dog Brush.toy SOUNDS_BRUS_D1": [2], "Toyz/Sponge.toy SOUNDS_SPON_S1": [2], "Toyz/Towel.toy SOUNDS_TOWL_T1": [2], "Toyz/Wood Cat Brush.toy SOUNDS_BRUS_C1": [2]}},
+ "TBRUSH4": {"file": "sounds/TBRUSH4.wav", "label": "TBrush4", "format": "IMA ADPCM, 22050 Hz, mono, 0.493 s", "lists": {"Toyz/Blue Dog Brush.toy SOUNDS_BRUS_D1": [3], "Toyz/Sponge.toy SOUNDS_SPON_S1": [3], "Toyz/Towel.toy SOUNDS_TOWL_T1": [3], "Toyz/Wood Cat Brush.toy SOUNDS_BRUS_C1": [3]}}
+}

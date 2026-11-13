@@ -1,4 +1,4 @@
-# Playing Petz5Reframed
+# Playing Petz 5 Reframed
 
 Use the original game menus to adopt pets, visit rooms and play with toys. This page belongs to the browser port; the other topics of **Help** are the original game manual, with its Contents and Index. **About Area** describes the current room.
 
@@ -8,7 +8,7 @@ Use **Save pets** to save the current pets in this browser. Follow the game's pr
 
 ## Sound and General Options
 
-Open **Options > Sound Options** for master volume and separate sliders for pets, toys and effects, ambience, music, interface sounds and mini-games. Each slider runs from 0–100%; Mute silences all sound. Choose **Apply** to change the sound levels and save them for future sessions; Cancel discards unapplied edits.
+Open **Options > Sound Options** for master volume and separate sliders for pets, toys and effects, ambience, music, interface sounds and mini-games. Each slider runs from 0–100%; Mute silences all sound. Changes are heard at once and kept for future sessions when you choose **Close**; **Cancel** puts every setting back as it was when you opened the panel.
 
 The same panel controls sound effects, area sounds and playback while inactive. General Options retains the original game settings. Starting Petz when Windows starts is unavailable in the browser.
 

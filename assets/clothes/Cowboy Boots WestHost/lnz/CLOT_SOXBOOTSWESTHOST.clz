@@ -1,0 +1,61 @@
+[Flat Clothing] ; sock blue
+; left foot
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,EarringL,EarringR,NoseThing,Glasses
+Sock_BackL
+; textures                           isremapable    width height (optional)
+\art\textures\mottled2.bmp     1
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+0      51, 	-1     0         -1       0         0        0        
+12      51, 	-1      0         -1       0         0       0        
+20      51, 	-1       0         -1       0         0       0        
+21      51, 	-1      0         -1       0         0       0        
+22      51, 	-1       0         -1       0         0       0        
+#1 ; Cat
+41      109, 	-1     0         1       0         0        0        
+34      109, 	-1      0         1       0         0       0        
+49      109, 	-1       0        1       0         0       0        
+50      109, 	-1      0         1       0         0       0        
+51      109, 	-1       0        1       0         0       0  
+1       109, 	35       0        1       0         0       0          
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+;50     51, 	-.1,.9,-.7  245    -1      0         -1       1       -1       0
+#1 ; Cat
+; 6     51, 	-.1,.9,-.7  245    -1      0         -1       1       -1       0
+##
+end ; paintballs
+end ; linez
+; right foot
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,EarringL,EarringR,NoseThing,Glasses
+Sock_BackR
+; textures                           isremapable    width height (optional)
+\art\textures\mottled2.bmp     1
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+24      51, 	-1     0         -1       0         0        0        
+36      51, 	-1      0         -1       0         0       0        
+44      51, 	-1       0         -1       0         0       0        
+45      51, 	-1      0         -1       0         0       0        
+46      51, 	-1       0         -1       0         0       0        
+#1 ; Cat
+42      109, 	-1     0         1       0         0        0        
+35      109, 	-1      0         1       0         0       0        
+52     109, 	-1       0         1       0         0       0        
+53      109, 	-1      0         1       0         0       0        
+54      109, 	-1       0         1       0         0       0      
+0       109, 	35      0         1       0         0       0      
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+;50     51, 	-.1,.9,-.7  245    -1      0         -1       1       -1       0
+#1 ; Cat
+; 6     51, 	-.1,.9,-.7  245    -1      0         -1       1       -1       0
+##
+end ; paintballs
+end ; linez

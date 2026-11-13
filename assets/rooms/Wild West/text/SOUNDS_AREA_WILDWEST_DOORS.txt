@@ -1,0 +1,11 @@
+Sounds root path=.
+Art\Sprites\Area\WildWest\Sounds\batclose01.wav
+Art\Sprites\Area\WildWest\Sounds\batclose02.wav
+Art\Sprites\Area\WildWest\Sounds\batclose03.wav
+Art\Sprites\Area\WildWest\Sounds\batclose04.wav
+Art\Sprites\Area\WildWest\Sounds\batopen01.wav
+Art\Sprites\Area\WildWest\Sounds\batopen02.wav
+Art\Sprites\Area\WildWest\Sounds\batopen03.wav
+Art\Sprites\Area\WildWest\Sounds\batopen04.wav
+Art\Sprites\Area\WildWest\Sounds\batuse02.wav
+Art\Sprites\Area\WildWest\Sounds\batuse03.wav

@@ -27,19 +27,35 @@ async function verified(row){const entry=record(row);playscene(row.bytes);if(awa
 const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
 // A backup names each file by its game-relative path; only one Resource\Area
 // component is accepted, so no entry can leave the playscene folder.
-function backupName(path){const name=typeof path==='string'&&path.startsWith(PREFIX)?path.slice(PREFIX.length):null;try{filename(name);}catch{throw Error('Playscene backup paths must be Resource\\Area\\<name>.env.');}return name;}
+function backupName(path){const name=typeof path==='string'&&path.startsWith(PREFIX)?path.slice(PREFIX.length):null;if(name===null||!/^[^\\/]+\.env$/i.test(name))throw Error('Playscene backup paths must be Resource\\Area\\<name>.env.');return name;}
+// Why a playscene of a backup is left out, from the strict reader's refusal (browser-playscene-file.js), in the
+// words the page has a sentence for (restore.skipped.reason.<reason>): damaged, picture, sound, size, name.
+const SKIPPED=Object.freeze({size:'size',picture:'picture',icon:'picture',sound:'sound','sound-missing':'sound'});
 // Checks a backup's playscene entries and their bytes before anything is
-// written; also used by the player backup (browser-player-backup.js).
+// written; also used by the player backup (browser-player-backup.js). Answers
+// {entries, skipped}. Two kinds of fault are told apart:
+// - the section does not describe the archive (not a list of exact entries, a file that is not in the archive, a
+//   size, checksum, time or path that is wrong, two entries of one name): the backup is refused, as for every other
+//   section, because an archive that disagrees with its own list is not one Back Up wrote;
+// - the archive is whole but one playscene's content is not something the game can use (the strict reader refuses
+//   it, it lacks the Editor's header, or its name is not one the store can hold): that playscene is left out with
+//   its reason ({name, id, reason} in skipped) and the others are restored.
 export async function browserPlaysceneBackupEntries(list,files){
  if(!Array.isArray(list))throw Error('Playscene backup has missing or malformed entries.');
- const entries=[],keys=new Set();
+ // A backup is a file the player supplies: each playscene is read whole by the strict reader.
+ const {readEditorPlayscene}=list.length?await import('./browser-playscene-file.js'):{};
+ const entries=[],skipped=[],keys=new Set();
  for(const entry of list){
   if(!exactKeys(entry,['id','path','size','ctime','mtime'])||!hash(entry.id)||!files.has(entry.id))throw Error('Playscene backup has missing or malformed entries.');
-  const name=backupName(entry.path),key=filename(name),bytes=files.get(entry.id);if(keys.has(key))throw Error('Playscene backup has duplicate filenames.');keys.add(key);
-  if(bytes.length!==entry.size)throw Error('Playscene backup size mismatch.');playscene(bytes);if(await digest(bytes)!==entry.id)throw Error('Playscene backup checksum mismatch.');
-  entries.push({key,name,id:entry.id,bytes:bytes.slice(),stat:timestamps(entry)});
+  const name=backupName(entry.path),bytes=files.get(entry.id);let key=null;try{key=filename(name);}catch{}
+  if(keys.has(key??name.toLowerCase()))throw Error('Playscene backup has duplicate filenames.');keys.add(key??name.toLowerCase());
+  if(bytes.length!==entry.size)throw Error('Playscene backup size mismatch.');if(await digest(bytes)!==entry.id)throw Error('Playscene backup checksum mismatch.');
+  const stat=timestamps(entry);let reason=key===null?'name':null;
+  if(!reason)try{playscene(bytes);}catch{reason=bytes.length>BROWSER_PLAYSCENE_MAX_BYTES?'size':'damaged';}
+  if(!reason)try{readEditorPlayscene(bytes);}catch(error){reason=SKIPPED[error?.reason]??'damaged';}
+  if(reason)skipped.push({name,id:entry.id,reason});else entries.push({key,name,id:entry.id,bytes:bytes.slice(),stat});
  }
- return entries;
+ return{entries,skipped};
 }
 export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_DATABASE,indexedDB=globalThis.indexedDB}={}){
  if(!indexedDB||typeof name!=='string'||!name)throw Error('Playscene storage requires IndexedDB and a database name.');
@@ -86,13 +102,15 @@ export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_
  }
  // Restore validates the whole archive first, then adds every new filename in
  // one transaction. A stored file with the same name and other content is kept.
+ // A playscene the game cannot use is left out and named in the result's skipped.
  async function restoreBackup(file){
   if(closed)throw Error('Playscene storage is closed.');
   const {decodeFileBackup}=await import('./browser-file-backup.js'),{manifest,files}=await decodeFileBackup(file);
   if(!exactKeys(manifest,['format','version','playscenes'])||manifest.format!==BROWSER_PLAYSCENE_BACKUP_FORMAT||manifest.version!==BROWSER_PLAYSCENE_BACKUP_VERSION||!Array.isArray(manifest.playscenes))throw Error('Unsupported or malformed playscene backup manifest.');
-  const entries=await browserPlaysceneBackupEntries(manifest.playscenes,files);
-  if(new Set(entries.map(e=>e.id)).size!==files.size)throw Error('Playscene backup has extra file entries.');
-  return restoreFiles(entries);
+  const {entries,skipped}=await browserPlaysceneBackupEntries(manifest.playscenes,files);
+  if(new Set([...entries,...skipped].map(e=>e.id)).size!==files.size)throw Error('Playscene backup has extra file entries.');
+  const restored=await restoreFiles(entries);
+  return skipped.length?{...restored,skipped:skipped.map(({name,reason})=>({name,reason}))}:restored;
  }
  // Adds every checked entry whose name is not stored yet, in one transaction.
  function restoreFiles(entries){
@@ -123,6 +141,25 @@ export async function createBrowserNativePlayscenePersistence({store,filesystem,
  // files mounted/committed by this persistence owner are eligible, never a
  // shipped module that startup deliberately left in place.
  function owns(name){try{const prior=heads.get(filename(name));return !!prior&&filesystem.fileExists(prior.path);}catch{return false;}}
+ // Local Files (port addition, native-playscene-files.js): the stored playscenes this game holds, one of them by name,
+ // and put(), which stores a checked playscene and then adds it to the folder, or with replace takes the place of the
+ // stored one of that name. As for remove(), nothing of the running game changes before the store holds the change.
+ const shown=head=>({name:head.name,id:head.id,path:head.path});
+ const list=()=>[...heads.values()].filter(head=>filesystem.fileExists(head.path)).map(shown);
+ function find(name){try{const head=heads.get(filename(name));return head&&filesystem.fileExists(head.path)?shown(head):null;}catch{return null;}}
+ function put(name,bytes,{replace=false}={}){
+  let key;try{key=filename(name);}catch(error){return Promise.reject(error);}
+  const operation=queue.then(async()=>{
+   if(failure)throw failure;
+   const prior=heads.get(key)??null,path=BROWSER_PLAYSCENE_DIRECTORY+'\\'+nativeName(name);
+   if(prior?!replace:filesystem.fileExists(path))throw Error('A playscene or a file of the game already has that name.');
+   const seconds=nativeUnixTime(now()),head=await store.commit({name,bytes,stat:{ctime:prior?.stat.ctime??seconds,mtime:seconds},expectedId:prior?.id??null});
+   if(prior&&prior.path!==head.path)filesystem.removeFile(prior.path);
+   filesystem.mountFile({path:head.path,bytes,stat:head.stat});heads.set(key,head);return shown(head);
+  });
+  queue=operation.catch(()=>{});
+  return operation;
+ }
  function remove(name){
   let key;try{key=filename(name);}catch(error){return Promise.reject(error);}
   const operation=queue.then(async()=>{
@@ -139,5 +176,5 @@ export async function createBrowserNativePlayscenePersistence({store,filesystem,
   return operation;
  }
  async function settled(){await queue;if(failure)throw failure;}
- return{closed,owns,remove,settled};
+ return{closed,owns,remove,settled,list,find,put};
 }

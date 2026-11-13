@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Ski Sweater.clo",
+  "origin": "installation",
+  "size": 116586,
+  "sha256": "b21ccfb2e8e8f24263062266777cedba745f7dffcb80d27f45968012831cac34",
+  "manifest": {
+    "source": "Resource/Clothes/Ski Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 56976
+    },
+    "sha256": {
+      "pe/headers.bin": "55103599b57d8742d22e31c89cdcdf5bc2782f81322997d4d7cdab08b539cede",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "54cd1907704e74f49eb537ddc35ba31a72d911392b9ffb54bb9c7d75af9c45f5",
+      "pe/.data.bin": "7aefd236133b3518fd14c4af3086e02555679580b6eed356a0c178f91dbaca4b",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "fefdcab746c4a9128b30cedeaa93b6a94a4c3b00eea3bb179947e9dfb03d8037"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "SKI2", "language": 1033, "codepage": 0, "rva": 70992, "size": 2100, "sha256": "d1db06ad5327f05b332ea7e8de57d84b933c34ff624061523e253c3fcb200592", "kind": "bitmaps", "file": "bitmaps/SKI2.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERSKI", "language": 1033, "codepage": 0, "rva": 17312, "size": 1429, "sha256": "661a66429dee6ecce03eebb4c7c68e99cf73670a6b29a03e045d8f3b44039bdf", "kind": "lnz", "file": "lnz/CLOT_SWEATERSKI.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERSKI", "language": 1033, "codepage": 0, "rva": 18744, "size": 47153, "sha256": "d345fc3d081e110a785f8992736b6d14e7689b2e7578c199591e0e505ab729f7", "kind": "sprites", "file": "sprites/CLOT_SWEATERSKI.spr", "note": {"label": "Ski Sweater", "preview": "sprites/CLOT_SWEATERSKI.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERSKI_AWAY", "language": 1033, "codepage": 0, "rva": 65904, "size": 5086, "sha256": "9e99b8ecfc8224be2277f574f678ea790305d706660de81eefd33b2aecc2f5f9", "kind": "sprites", "file": "sprites/CLOT_SWEATERSKI_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERSKI_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERSKI", "language": 1033, "codepage": 0, "rva": 17264, "size": 42, "sha256": "dd9d560278899a17f6c6ab1cf67860725efcb731c3c300c467c1f84063c16193", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERSKI.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERSKI", "language": 1033, "codepage": 0, "rva": 73096, "size": 69, "sha256": "0d30aa310b7abbbbaa0d2186182bb56760f7bd3ca4966c905f3cf130a37166d2", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERSKI.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 73168, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 73248, "size": 106, "sha256": "5f8f9ca81db4223a89a90e94da6bd07c0fa443153592d1fe79c69f1040ad875c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17184, "size": 76, "sha256": "50ccce23b5016bbff99a6e06febd63806f17c7d4f5800559b50b073191a8c588", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,4 +1,17 @@
-"""Actual WebKit MAIN boot and touch-tap menus; no physical Safari or drag claim."""
+"""Actual WebKit MAIN boot and touch-tap menus; no physical Safari or drag claim.
+
+Skipped unless --launch-webkit is given (or the launch guard's switches PETZ_CHECK_WEBKIT=1 / PETZ_CHECK_GPU=1 are set;
+tests/browser_launch_guard.py refuses a WebKit launch without one). Playwright's Windows WebKit draws WebGL through ANGLE on Direct3D 11, on the
+machine's real graphics card: the launcher passes --disable-accelerated-compositing and has no switch that turns WebGL
+off or selects a software renderer, and the game asks for a WebGL2 context at every start. On a machine whose GPU must
+not be used the browser is therefore not started at all (testing.md, "Mobile WebKit check"). What an iPhone's browser
+lacks or does differently is covered instead by tests/browser-capabilities.test.mjs and
+tests/check_browser_capabilities.py (Chromium with capabilities removed).
+
+With --launch-webkit the check first opens /diagnostics.html in WebKit: when that build lacks something the game
+requires (the Windows build has no Web Audio) it stops there and names what is missing, instead of failing somewhere
+inside the game's start.
+"""
 import argparse,hashlib,json,threading,time,traceback
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -49,8 +62,20 @@ def run(browser,origin,out):
    except Exception:pass
   raise
  finally:save();context.close()
+SKIP='Playwright WebKit was not started: on Windows it draws WebGL on the real GPU and has no software-rendering switch. Pass --launch-webkit (or set PETZ_CHECK_WEBKIT=1) only where the GPU may be used.'
+def missing(browser,origin):
+ """What this WebKit build lacks of the game's required capabilities, read from the diagnostics page."""
+ context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
+ try:
+  page=context.new_page();page.goto(origin+'/diagnostics.html');page.wait_for_selector('#diagnostics-verdict')
+  return page.evaluate("()=>({runtime:document.getElementById('diagnostics-verdict').dataset.runtime,required:petzBrowserCapabilities.probe(window).missing.required,report:document.getElementById('diagnostics-report').value})")
+ finally:context.close()
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,default=ROOT/'local/mobile-webkit');args=p.parse_args();out=args.out;out.mkdir(parents=True,exist_ok=True)
+ p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);p.add_argument('--out',type=Path,default=ROOT/'local/mobile-webkit');p.add_argument('--launch-webkit',action='store_true',help='start Playwright WebKit (it may use the real GPU)');args=p.parse_args();out=args.out;out.mkdir(parents=True,exist_ok=True)
+ import os
+ if args.launch_webkit:os.environ['PETZ_CHECK_WEBKIT']='1'  # the launch guard reads it at the launch
+ if os.environ.get('PETZ_CHECK_WEBKIT')!='1' and os.environ.get('PETZ_CHECK_GPU')!='1':
+  (out/'evidence.json').write_text(json.dumps({'engine':'webkit','status':'skipped','reason':SKIP},indent=2),encoding='utf-8');print('SKIPPED: '+SKIP);return
  pins={str(f.relative_to(ROOT)):hashlib.sha256(f.read_bytes()).hexdigest() for f in (ROOT/'web').rglob('*.js')};(out/'pins.json').write_text(json.dumps(pins,indent=2),encoding='utf-8')
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
  class Handler(base):
@@ -60,7 +85,12 @@ def main():
   with sync_playwright() as p:
    try:browser=p.webkit.launch(headless=True)
    except Exception:(out/'launch-error.txt').write_text(traceback.format_exc(),encoding='utf-8');raise
-   try:run(browser,f'http://127.0.0.1:{server.server_port}',out)
+   try:
+    origin=f'http://127.0.0.1:{server.server_port}';lacking=missing(browser,origin)
+    if lacking['runtime']=='none':
+     (out/'evidence.json').write_text(json.dumps({'engine':'webkit','status':'unsupported','missing':lacking['required'],'diagnostics':lacking['report']},indent=2),encoding='utf-8')
+     raise SystemExit('This WebKit build cannot run the game. Missing: '+', '.join(lacking['required']))
+    run(browser,origin,out)
    finally:browser.close()
  finally:
   server.shutdown();server.server_close();changed=[f for f,h in pins.items() if hashlib.sha256((ROOT/f).read_bytes()).hexdigest()!=h];(out/'source-changes.json').write_text(json.dumps(changed),encoding='utf-8');assert not changed,changed

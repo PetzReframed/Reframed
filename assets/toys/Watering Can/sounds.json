@@ -1,0 +1,10 @@
+{
+ "TY_WATERINGCANDROP04": {"file": "sounds/TY_WATERINGCANDROP04.wav", "label": "ty_wateringcandrop04", "format": "IMA ADPCM, 22050 Hz, mono, 0.931 s", "lists": {"Toyz/Watering Can.toy SOUNDS_WCAN_X1": [0]}},
+ "TY_WATERINGCANDROP06": {"file": "sounds/TY_WATERINGCANDROP06.wav", "label": "ty_wateringcandrop06", "format": "IMA ADPCM, 22050 Hz, mono, 0.657 s", "lists": {"Toyz/Watering Can.toy SOUNDS_WCAN_X1": [1]}},
+ "TY_WATERINGCANDROP07": {"file": "sounds/TY_WATERINGCANDROP07.wav", "label": "ty_wateringcandrop07", "format": "IMA ADPCM, 22050 Hz, mono, 1.452 s", "lists": {"Toyz/Watering Can.toy SOUNDS_WCAN_X1": [2]}},
+ "TY_WATERINGCANPICKUP00": {"file": "sounds/TY_WATERINGCANPICKUP00.wav", "label": "ty_wateringcanpickup00", "format": "IMA ADPCM, 22050 Hz, mono, 0.951 s", "lists": {"Toyz/Watering Can.toy SOUNDS_WCAN_X1": [3]}},
+ "TY_WATERINGCANPICKUP02": {"file": "sounds/TY_WATERINGCANPICKUP02.wav", "label": "ty_wateringcanpickup02", "format": "IMA ADPCM, 22050 Hz, mono, 0.575 s", "lists": {"Toyz/Watering Can.toy SOUNDS_WCAN_X1": [4]}},
+ "TY_WATERINGCANPICKUP03": {"file": "sounds/TY_WATERINGCANPICKUP03.wav", "label": "ty_wateringcanpickup03", "format": "IMA ADPCM, 22050 Hz, mono, 0.659 s", "lists": {"Toyz/Watering Can.toy SOUNDS_WCAN_X1": [5]}},
+ "WATERPOUR": {"file": "sounds/WATERPOUR.wav", "label": "waterpour", "format": "PCM 16-bit, 22050 Hz, mono, 1.107 s", "lists": {"Toyz/Watering Can.toy SOUNDS_WCAN_X1": [6]}},
+ "WATERPOUREND": {"file": "sounds/WATERPOUREND.wav", "label": "waterpourend", "format": "IMA ADPCM, 22050 Hz, mono, 0.917 s", "lists": {"Toyz/Watering Can.toy SOUNDS_WCAN_X1": [7]}}
+}

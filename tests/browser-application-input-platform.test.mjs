@@ -52,3 +52,20 @@ test('the cursor of a pointer inside a magnified window is the picture point sho
  assert.deepEqual(at(108,18),{x:200,y:20},'above the window (the caption and menu bar) nothing changes');
  view='1 0 0 2 48 1020 718';assert.deepEqual(at(108,208),{x:200,y:400});api.dispose();
 });
+test('a press the two-finger view takes ends with one abandoned release once the game saw it; other cancellations release plainly',()=>{
+ const f=fixture(),a=application(),plain={left:0,right:0,doubleLeft:0,doubleRight:0,point:null};
+ // The game saw the press; the view's cancellation, then its WM_CANCELMODE: one abandoned release, then plain samples.
+ record(f,a,513);assert.equal(f.api.sampleApplicationPointer(a,true,true).left,1);
+ f.api.cancelApplicationPointers(true);f.api.cancelApplicationPointer(a);
+ assert.deepEqual(f.api.sampleApplicationPointer(a,true,true),{...plain,abandoned:true});assert.deepEqual(f.api.sampleApplicationPointer(a,true,true),plain);
+ // Taken before any update saw it: the press is discarded and there is nothing to abandon.
+ record(f,a,513);f.api.cancelApplicationPointers(true);assert.deepEqual(f.api.sampleApplicationPointer(a,true,true),plain);
+ // A right press (Lift) is abandoned the same way, and a press made after it waits behind the abandoned release.
+ record(f,a,516);assert.equal(f.api.sampleApplicationPointer(a,true,true).right,1);f.api.cancelApplicationPointers(true);a.flag2d=0;record(f,a,513);
+ assert.deepEqual(f.api.sampleApplicationPointer(a,true,true),{...plain,abandoned:true});assert.equal(f.api.sampleApplicationPointer(a,true,true).left,1);record(f,a,514);f.api.sampleApplicationPointer(a,true,true);
+ // Lost capture, a blur and the game's inactive sampling stay plain cancellations.
+ record(f,a,513);f.api.sampleApplicationPointer(a,true,true);f.api.cancelApplicationPointers();assert.deepEqual(f.api.sampleApplicationPointer(a,true,true),plain);
+ record(f,a,513);f.api.sampleApplicationPointer(a,true,true);f.document.defaultView.dispatchEvent(new Event('blur'));assert.deepEqual(f.api.sampleApplicationPointer(a,true,true),plain);
+ record(f,a,513);f.api.sampleApplicationPointer(a,true,true);f.api.cancelApplicationPointers(true);assert.equal(f.api.sampleApplicationPointer(a,true,false),null);assert.deepEqual(f.api.sampleApplicationPointer(a,true,true),plain);
+ f.api.dispose();
+});

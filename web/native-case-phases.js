@@ -208,10 +208,11 @@ export function createNativeCasePhases(world,updateScenePhase){
  // 120-unit WM_MOUSEWHEEL notch moves the scroll row +3de4 one step within the
  // rows a slider drag reaches: 4e4880 runs at the middle of the track span that
  // drag maps to that row, so the knob, row and redraw are the drag's own.
- // Partial notches carry over while the pointer stays there (+Kept); a delta no
- // Case input takes is dropped at the end of the update (native-world-update.js).
+ // Partial notches carry over while the pointer stays there (+Kept); a delta the
+ // Case does not take stays for the Salon's clothes closet (native-clothes-closet.js
+ // wheel) and is dropped at the end of the update (native-world-update.js).
  function wheel(actor){
-  const s=actor.execution,pending=world.nativeMouseWheelDelta|0,mouse=call('getShlGlobals'),x=mouse.field2f8,y=mouse.field2fc;world.nativeMouseWheelDelta=0;
+  const s=actor.execution,pending=world.nativeMouseWheelDelta|0,mouse=call('getShlGlobals'),x=mouse.field2f8,y=mouse.field2fc;
   if(s.field3c60!==1)return;
   const frames=createNativeFilmstripFrames(world),named=frames.namedRectangle(s.field3c24,{},'ToyzA'),frameLeft=frames.rectangle(s.field3c24,{},s.field3c24.field112).field0,delta=(root(actor,s.field0,0x28).field0-frameLeft)|0,start=(delta+named.field0+8)|0,end=(delta+named.field8-12)|0;
   const at=o=>createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),nativeRuntimeMemoryFor(actor).owner(actor)).record(o,16),grid=at(0x3de8),knob=at(0x3ce4);

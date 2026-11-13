@@ -8,11 +8,42 @@ import {BROWSER_GAME_SPEED_MENU} from './browser-game-speed.js';
 // procedure. toolbar.import_pet (the former page button) still restricts it.
 // Petz 4... (command 61101) is a row like the original ones above it: a WM_COMMAND
 // that the menu arm runs (native-application-menu-command.js).
+// File > Import From itself is in the menu only where Local Files cannot be opened
+// (BROWSER_LOCAL_FILES_COMMAND): its Petz folder imports pets, with these same imports.
 export const BROWSER_IMPORT_PET_COMMAND=Object.freeze({id:61100,text:'Petz 5...',parent:'menu.file.import_from',alias:'toolbar.import_pet'});
 export const BROWSER_IMPORT_PETZ_4_COMMAND=Object.freeze({id:61101,text:'Petz 4...',parent:'menu.file.import_from',flags:0});
 export const browserImportPetKeys=()=>[menuControlKey(BROWSER_IMPORT_PET_COMMAND.parent,BROWSER_IMPORT_PET_COMMAND.text),'command.'+BROWSER_IMPORT_PET_COMMAND.id,BROWSER_IMPORT_PET_COMMAND.alias];
+// File > Import From's rows by the game each imports, in the menu's order (the original's Dogz 1.0... to Petz 3...,
+// then the port's Petz 4... and Petz 5...); browserImportFromKeys(version): the control keys that restrict that import
+// wherever it is offered (the row's key, which its submenu's restriction covers, its command, and for Petz 5 the
+// former page button). File > Local Files' Petz folder runs the same imports under the same keys.
+export const BROWSER_IMPORT_FROM=Object.freeze({key:BROWSER_IMPORT_PET_COMMAND.parent,rows:Object.freeze([['dogz1',0x4e44,'Dogz 1.0...'],['catz1',0x4e45,'Catz 1.0...'],['petz2',0x4e46,'Petz II...'],['petz3',0x4e47,'Petz 3...'],['petz4',BROWSER_IMPORT_PETZ_4_COMMAND.id,BROWSER_IMPORT_PETZ_4_COMMAND.text],['petz5',BROWSER_IMPORT_PET_COMMAND.id,BROWSER_IMPORT_PET_COMMAND.text]].map(([version,id,text])=>Object.freeze({version,id,text})))});
+export const browserImportFromKeys=version=>{const row=BROWSER_IMPORT_FROM.rows.find(r=>r.version===version);return row?[menuControlKey(BROWSER_IMPORT_FROM.key,row.text),'command.'+row.id,...(version==='petz5'?[BROWSER_IMPORT_PET_COMMAND.alias]:[])]:[];};
 export const BROWSER_PLAYER_FILE_COMMANDS=Object.freeze([{kind:'save',id:61402,text:'Save Petz',key:'menu.file.save_petz',alias:'toolbar.save_pets'},{kind:'backup',id:61400,text:'Back Up...',key:'menu.file.back_up',alias:'toolbar.back_up'},{kind:'restore',id:61401,text:'Restore...',key:'menu.file.restore',alias:'toolbar.restore'}].map(Object.freeze));
+// Port addition: File > Local Files... (command 61403, browser-local-files-panel.js); it asks the page for its window
+// through optionsPanels.localFiles and never reaches the window procedure. Its Skinz folder chooses the Case's skin
+// (the original's Select Skinz command, sent by the game with the file already chosen), so the row takes the place
+// of File > Select Skinz... (20114). Select Skinz... stays in the menu only where Local Files cannot be opened: the
+// page gives no window, or a deployment hides or disables Local Files, which would otherwise leave no way to choose
+// a skin. A deployment's restriction of Select Skinz (browserSelectSkinzKeys) also restricts the window's choice.
+// File > Import From follows the same rule: its Petz folder imports pets (browserImportFromKeys restricts each game's
+// import there too), so the submenu is in the menu only where Local Files cannot be opened. That folder's Delete,
+// which was Cheat Options' Delete pet..., keeps that button's key (BROWSER_LOCAL_PET_DELETE_KEY).
+export const BROWSER_LOCAL_PET_DELETE_KEY='menu.options.cheat_options.delete_pet';
+export const BROWSER_LOCAL_FILES_COMMAND=Object.freeze({id:61403,text:'Local Files...',parent:'menu.file',after:20114});
+export const browserSelectSkinzKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.parent+'.select_skinz','command.'+BROWSER_LOCAL_FILES_COMMAND.after];
+export const browserLocalFilesKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,menuControlKey(BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.text),'command.'+BROWSER_LOCAL_FILES_COMMAND.id];
 export const browserPlayerFileKeys=kind=>{const row=BROWSER_PLAYER_FILE_COMMANDS.find(row=>row.kind===kind);return row?['menu.file',row.key,row.alias,'command.'+row.id]:[];};
+// Port additions: two icons (browser-back-up-now.js) end the main window's menu bar (attachMenu's main), side by side at
+// its right end. The download icon makes the backup of File > Back Up... and downloads it (Back up now); the save icon
+// right of it (a floppy disk) runs File > Save Petz. Each asks the page through playerFiles ('back-up-now', 'save-now');
+// the page keeps their state and look. Each icon's own key restricts it together with every key of its File action. The
+// save icon takes the place of File > Save Petz, so that row is in a File menu only where its bar has no save icon a press
+// can use (a deployment hides or disables the icon, or the bar is not the main window's), which keeps one way to save.
+export const BROWSER_SAVE_NOW=Object.freeze({kind:'save-now',key:'menu.save_now'});
+export const browserSaveNowKeys=()=>[...browserPlayerFileKeys('save'),BROWSER_SAVE_NOW.key];
+export const BROWSER_BACK_UP_NOW=Object.freeze({kind:'back-up-now',key:'menu.back_up_now'});
+export const browserBackUpNowKeys=()=>[...browserPlayerFileKeys('backup'),BROWSER_BACK_UP_NOW.key];
 export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null,editorFiles=null,exitPaused=null,i18n=createBrowserI18n()}={}){
  if(!resources?.menuItems||typeof sendMessage!=='function')throw Error('Browser application menu requires owned resources and synchronous dispatch.');
  const policy=createUiAvailability(uiConfiguration),owners=new Map();
@@ -26,7 +57,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   function visit(menu,parent,ancestors){for(const item of resources.menuItems(menu)){const row=state(item,parent),enabled=ancestors&&row.allowed;if(item.children)visit(item.children,row.key,enabled);else if(item.id===id&&!enabled)allowed=false;}}
   visit(handle,'menu',true);for(const item of helpMenu?.items??[])if(item.command===id&&!policy.allowed('menu.help.'+item.key))allowed=false;return allowed;
  }
- function attachMenu(handle,container,hwnd,{nativeMenuLoop=false,editorFileMenu=false}={}){
+ function attachMenu(handle,container,hwnd,{nativeMenuLoop=false,editorFileMenu=false,main=false}={}){
   const doc=container.ownerDocument,bindings=[],panels=new Set();resources.menuItems(handle);owners.set(hwnd,handle);
   container.setAttribute('role','menubar');Object.assign(container.style,{display:'flex',height:'22px',background:'ButtonFace',color:'ButtonText',font:'12px Tahoma, sans-serif',position:container.style.position||'relative'});
   let inMenuLoop=false,disposed=false;
@@ -51,7 +82,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   }
   function optionsRows(parent,path,anchor){
    if(path!=='menu.options'||!optionsPanels)return;
-   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['debug',61201,'Debug Options...'],['cheat',61202,'Cheat Options...'],['voice',61203,'Voice Commands...'],['hosts',61204,'Hosts Options...']]){
+   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['debug',61201,'Debug Options...'],['cheat',61202,'Cheat Options...'],['voice',61203,'Voice Commands...'],['hosts',61204,'Hosts Options...'],['mods',61205,'Mods...']]){
     const key=menuControlKey(path,text),command='command.'+id;
     if(typeof optionsPanels[kind]!=='function'||policy.hidden(key)||policy.hidden(command))continue;
     const allowed=()=>policy.allowed(path)&&policy.allowed(key)&&policy.allowed(command);
@@ -61,7 +92,8 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   }
   function playerFileRows(parent,path,anchor){
    if(editorFileMenu||path!=='menu.file'||typeof playerFiles!=='function')return;
-   const rows=BROWSER_PLAYER_FILE_COMMANDS.filter(row=>!browserPlayerFileKeys(row.kind).some(policy.hidden));if(!rows.length)return;
+   const saveIcon=main&&browserSaveNowKeys().every(policy.allowed); //this bar's save icon, usable: it takes Save Petz's place (BROWSER_SAVE_NOW)
+   const rows=BROWSER_PLAYER_FILE_COMMANDS.filter(row=>!(row.kind==='save'&&saveIcon)&&!browserPlayerFileKeys(row.kind).some(policy.hidden));if(!rows.length)return;
    if(parent.children.length)separator(parent);
    for(const row of rows){const allowed=()=>browserPlayerFileKeys(row.kind).every(policy.allowed),item=button({text:row.text,id:row.id,flags:0},{key:row.key,allowed:allowed()});item.dataset.portCommand=row.kind;
     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();playerFiles(row.kind);});parent.appendChild(item);}
@@ -99,6 +131,14 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    const allowed=()=>keys.every(policy.allowed),item=button({text,flags:0,id},{key:keys[0],hidden:false,allowed:allowed()});item.dataset.portCommand='import-pet';
    item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();importPet();});parent.appendChild(item);
   }
+  const localFilesUsable=parentPath=>!editorFileMenu&&parentPath===BROWSER_LOCAL_FILES_COMMAND.parent&&typeof optionsPanels?.localFiles==='function'&&browserLocalFilesKeys().every(key=>!policy.hidden(key)&&policy.allowed(key));
+  function localFilesRow(parent,parentPath,anchor,separate){
+   const {id,text,parent:fileMenu}=BROWSER_LOCAL_FILES_COMMAND,keys=browserLocalFilesKeys();
+   if(editorFileMenu||parentPath!==fileMenu||typeof optionsPanels?.localFiles!=='function'||keys.some(policy.hidden))return false;
+   if(separate)separator(parent);
+   const allowed=()=>keys.every(policy.allowed),item=button({text,flags:0,id},{key:keys[1],allowed:allowed()});item.dataset.portCommand='local-files';
+   item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();optionsPanels.localFiles();});parent.appendChild(item);return true;
+  }
   function open(menu,anchor,index,path){
    if(anchor.disabled||!policy.allowed(path))return;
    close(false);if(nativeMenuLoop&&!inMenuLoop){inMenuLoop=true;send(hwnd,0x211,0,0);send(hwnd,0x116,handle,0);}send(hwnd,0x117,menu,index);const panel=doc.createElement('div');panel.setAttribute('role','menu');Object.assign(panel.style,{position:'absolute',top:'22px',left:`${anchor.offsetLeft}px`,minWidth:'180px',maxWidth:'100%',maxHeight:`${Math.max(0,container.parentElement.clientHeight-48)}px`,overflow:'auto',zIndex:'10',display:'flex',flexDirection:'column',padding:'2px',border:'1px solid ButtonShadow',background:'ButtonFace',boxShadow:'2px 2px 3px #0005'});
@@ -106,13 +146,17 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     let pendingSeparator=false,hasRow=false;
     for(const [index,item]of(parentPath===BROWSER_IMPORT_PETZ_4_COMMAND.parent?[...items,BROWSER_IMPORT_PETZ_4_COMMAND]:items).entries()){
      if(!item.text&&item.id===0){if(hasRow)pendingSeparator=true;continue;}
-     const row=state(item,parentPath);if(row.hidden)continue;
+     const row=state(item,parentPath),moved=localFilesUsable(parentPath)&&(item.id===BROWSER_LOCAL_FILES_COMMAND.after||Boolean(item.children)&&row.key===BROWSER_IMPORT_FROM.key); //Select Skinz... and Import From are in Local Files
+     if(row.hidden||moved){if(item.id===BROWSER_LOCAL_FILES_COMMAND.after&&localFilesRow(parent,parentPath,anchor,pendingSeparator)){pendingSeparator=false;hasRow=true;}continue;}
      if(pendingSeparator){separator(parent);pendingSeparator=false;}
      const b=button(item,row);hasRow=true;
      if(item.children){b.setAttribute('aria-haspopup','menu');b.addEventListener('click',()=>{if(b.disabled||!policy.allowed(row.key))return;const children=doc.createElement('div');children.setAttribute('role','menu');Object.assign(children.style,{display:'flex',flexDirection:'column',paddingLeft:'12px'});send(hwnd,0x117,item.children,index);rows(children,resources.menuItems(item.children),row.key);b.replaceWith(children);});}
      else b.addEventListener('click',()=>{if(b.disabled||!allowsCommand(hwnd,item.id))return;close();anchor.focus();if(item.id===0x4e23&&exitPaused?.(hwnd)===true)return;send(hwnd,0x111,item.id,0);});
-     parent.appendChild(b);
+     parent.appendChild(b);if(item.id===BROWSER_LOCAL_FILES_COMMAND.after)localFilesRow(parent,parentPath,anchor,false);
     }
+    // A File menu with no Select Skinz... of its own (the page's File menu before Run and after Close) has Local Files
+    // first, so a player can delete or switch off files without a running game.
+    if(!items.some(item=>item.id===BROWSER_LOCAL_FILES_COMMAND.after))localFilesRow(parent,parentPath,anchor,false);
     importRow(parent,parentPath,anchor);
    }
    if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
@@ -122,6 +166,11 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    const row=state(item,'menu');if(row.hidden)continue;const b=button(item,row);if(editorFile)b.textContent=i18n.t('editor.file');b.setAttribute('aria-haspopup','menu');
    b.addEventListener('click',()=>{if(b.disabled)return;if(item.children)open(item.children,b,index,row.key);else if(allowsCommand(hwnd,item.id))send(hwnd,0x111,item.id,0);});container.appendChild(b);bindings.push(b);
   }
+  // The download and save icons (BROWSER_BACK_UP_NOW, BROWSER_SAVE_NOW) on the main window's bar, after its menus and in
+  // that order: each made whole, then added.
+  if(main&&typeof playerFiles==='function')for(const [icon,keys,text]of [[BROWSER_BACK_UP_NOW,browserBackUpNowKeys(),i18n.t('backup.now')],[BROWSER_SAVE_NOW,browserSaveNowKeys(),i18n.t('action.save')]]){
+   if(keys.some(policy.hidden))continue;const b=doc.createElement('button'),glyph=doc.createElement('span'),allowed=()=>keys.every(policy.allowed);b.type='button';b.setAttribute('role','menuitem');b.dataset.uiControl=icon.key;b.dataset.portCommand=icon.kind;b.title=text;b.setAttribute('aria-label',text);b.disabled=!allowed();glyph.setAttribute('aria-hidden','true');b.appendChild(glyph);
+   b.addEventListener('click',()=>{if(b.disabled||!allowed())return;close();playerFiles(icon.kind);});container.appendChild(b);bindings.push(b);}
   const key=event=>{if(event.key==='Escape'){const owned=nativeMenuLoop&&inMenuLoop;close();bindings.find(b=>!b.disabled)?.focus();event.preventDefault();if(owned)event.stopPropagation();}};container.addEventListener('keydown',key);
   return{height:22,dispose(){disposed=true;doc.removeEventListener('pointerdown',outside,true);doc.removeEventListener('focusin',outside,true);doc.defaultView.removeEventListener('blur',blur);close(false);inMenuLoop=false;owners.delete(hwnd);container.removeEventListener('keydown',key);for(const b of bindings)b.remove();},resources};
  }

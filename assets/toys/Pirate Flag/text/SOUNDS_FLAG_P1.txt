@@ -1,0 +1,5 @@
+Sounds root path=Art\Sprites\Toyz\Flag_P1\Sounds
+flag_dr01.wav
+flag_dr02.wav
+flag_loop01.wav
+flag_loop02.wav

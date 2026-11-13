@@ -8,6 +8,7 @@ the media-player row is Previous, one Play/Pause toggle that follows the game, N
 (no Stop); panel playback outlasts the box's own play time; Repeat all (default) starts the list
 again after the last track without the lid's sound, Repeat one keeps a track past its end, Repeat
 off stops at the end of the list; a song started from the lid keeps its original play time; the
+room's Mouse is kept in its holes (General Options, Mouse Holes Closed) so that only the check shuts the box; the
 mode survives a reload and an old Loop value migrates; the volume trackbar takes the wheel, and at 390x844 and 844x390 with touch the panel fits the screen with reachable
 44-pixel controls. Run once per runtime:
   .venv\\Scripts\\python.exe -X utf8 tests/check_browser_jukebox_layout.py --runtime worker --out local/jukebox-ui/check-worker
@@ -24,7 +25,8 @@ from tests.check_browser_native_goto import travel
 from tests.check_browser_native_scene_soak import Session
 from tests.check_browser_native_garden import CASE_ROW,centre
 from tests.check_browser_native_flower_seeds import NAV
-from tests.native_application_context import native, application_worker
+from tests.native_application_context import native, application_worker, wait_native
+from tests.check_browser_native_options import open_general, DIALOG
 from tests.check_browser_native_family_mode_upgrade import close_game
 from tests.check_browser_native_music_box_tracks import STATE
 COUNTDOWN=r"""async(R,C,G,left)=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{manager:m}=R.owners;const a=m.actors.slice(0,m.actorCount).find(a=>a&&nativeFamilyRoomToyKind(a.execution?.field0)==='musicbox');a.execution.field3cac=left;return true;}"""
@@ -32,6 +34,11 @@ COUNTDOWN=r"""async(R,C,G,left)=>{const{nativeFamilyRoomToyKind}=await import('/
 JUKEBOX=r"""async R=>{for(let i=200;i>0;i--){const s=await R.jukebox.snapshot(i);if(s.available)return s;}return null;}"""
 # Sounds of the box other than its song (the lid and button Foley) that are playing now.
 FOLEY=r"""async R=>{const{nativeSoundCacheStorage}=await import('/native-sound-cache-storage.js');const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m,audio}=R.owners;const a=m.actors.slice(0,m.actorCount).find(a=>a&&nativeFamilyRoomToyKind(a.execution?.field0)==='musicbox');const mixer=h.token(a.execution.field28)>>>0,c=nativeSoundCacheStorage(w.getNativeSoundMixerGlobals()),rows=[];for(let i=0;i<c.count;i++){const row=c.slots[i],handle=Array.from(row.handle);if(!(handle[2]&255)||(handle[4]>>>0)!==mixer||String(row.field0).toLowerCase().includes('songz'))continue;if(audio.inspect(row.field120).playing)rows.push(String(row.field0));}return rows;}"""
+# Records the events the Music Box pushes to the pets (PushEventToAllPetz 4cefd0) through the seam the toy modules read; off returns them.
+EVENTS=r"""async(R,C,G,on)=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{createNativeAlpoDestruction}=await import('/native-alpo-destruction.js');const w=R.owners.world;
+if(!on){const log=w.notifyNativeToyEvent4cefd0?.log??null;delete w.notifyNativeToyEvent4cefd0;return log;}
+const log=[];w.notifyNativeToyEvent4cefd0=(event,actor,other,value)=>{if(nativeFamilyRoomToyKind(actor?.execution?.field0)==='musicbox')log.push(event);return createNativeAlpoDestruction(w).notify(event,actor,other,value);};w.notifyNativeToyEvent4cefd0.log=log;return true;}"""
+HOLES="R=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3ef,1)[0]===1"
 SHUT=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{manager:m}=R.owners;const a=m.actors.slice(0,m.actorCount).find(a=>a&&nativeFamilyRoomToyKind(a.execution?.field0)==='musicbox');a.execution.flag3c70=1;return true;}"""
 # Rectangles of the laid-out panel (page pixels). The list's frame is its parent (the sunken edge).
 LAYOUT=r"""()=>{const o=document.querySelector('[data-jukebox]');if(!o)return null;const d=o.querySelector('[role=dialog]'),R=b=>({left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height}),r=e=>R(e.getBoundingClientRect());
@@ -59,6 +66,13 @@ def child():
     page,errors,poll,tick=start(context,f'http://127.0.0.1:{server.server_port}',args.runtime);result['observedRuntime']='worker' if application_worker(page) is not None else 'main';assert result['observedRuntime']==args.runtime
     session=Session.__new__(Session);session.page=page;session.context=context;session.errors=errors;session.notices=[];session.dialogs=[];session.log=print;session.limited=True;session.runtime=args.runtime
     def prepare():
+     # The room's Mouse bumps the toys it runs into and uses one in four of them (MouseSprite::BumpAnyToys 52e200); for the Music Box
+     # that shuts the lid and picks a random song, which ended this check's playback steps in some runs. General Options' Mouse Holes
+     # Closed (the original's own box, Shell +3ef) keeps the Mouse in; the choice is saved with the profile, so it holds after the
+     # reload too. Nothing else here can use the box: the profile has no pets and the Family Room has no host characters.
+     if not native(page,HOLES):
+      open_general(page);box=page.locator(DIALOG+' [data-native-control-id="1019"]');box.wait_for(state='visible');box.click()
+      page.locator(DIALOG+' [data-native-control-id="1"]').click();page.locator(DIALOG).wait_for(state='detached');wait_native(page,HOLES)
      travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
      if (native(page,STATE) or {}).get('inArea'):return
      row=native(page,CASE_ROW,'Music Box.toy')
@@ -76,7 +90,7 @@ def child():
     assert native(page,STATE)['open']
     panel=page.locator('[data-jukebox]');listbox=panel.locator('[role=listbox]');track=lambda name:panel.get_by_role('option',name=name,exact=True);button=lambda name:panel.get_by_role('button',name=name,exact=True)
     def open_panel():
-     if not native(page,STATE)['open']:click(native(page,STATE)['lid']);engine(lambda s:s['open'],'lid reopened',limit=15)  # the room's mouse can shut the box
+     st=native(page,STATE);assert st['open'] and native(page,HOLES),('the box shut without this check or a Mouse shutting it',st)
      click(native(page,STATE)['button']);panel.wait_for(state='visible',timeout=10000);page.wait_for_timeout(400);return layout()
     def layout():return page.evaluate(LAYOUT)
     def engine(predicate,what,limit=10):
@@ -121,15 +135,37 @@ def child():
     button('Play').click();l=settled(lambda l:l['status']=='Playing' and 'pause' in l['buttons'],'resumed shows Pause');assert native(page,JUKEBOX)['driven'] is True
     native(page,COUNTDOWN,5);page.wait_for_timeout(1500);st=native(page,STATE);assert layout()['status']=='Playing' and st['playing'] and st['countdown']>60,('the box play time does not end panel playback',st)
     check('one Play/Pause toggle, no Stop; panel playback outlasts the box play time',st['countdown'])
-    last=len(names)-1;track(names[last]).click();engine(lambda s:s['index']==last and s['playing'],'last track plays');shot('desktop-repeat-all')
+    last=len(names)-1;native(page,EVENTS,True);track(names[last]).click();engine(lambda s:s['index']==last and s['playing'],'last track plays');shot('desktop-repeat-all')
     deadline=time.monotonic()+25;foley=[]
     while True:
      st=native(page,STATE);foley+=native(page,FOLEY)
      if st['index']==0 and st['playing']:break
      assert time.monotonic()<deadline,('Repeat all wraps to the first track',st);page.wait_for_timeout(50)
     for _ in range(10):foley+=native(page,FOLEY);page.wait_for_timeout(50)
-    assert not foley and layout()['status']=='Playing',('no lid or button sound when the playlist moves on',foley)
-    check('Repeat all: after the 6.2-second last track the list starts again, without the lid sound',None)
+    seen=native(page,EVENTS,False);assert not foley and layout()['status']=='Playing',('no lid or button sound when the playlist moves on',foley)
+    assert seen.count(17)==1 and all(e in (13,17) for e in seen),('event 17 for the picked track only: the list moving on between two ordinary songs tells the pets nothing',seen)
+    check('Repeat all: after the 6.2-second last track the list starts again, without the lid sound or an event 17',seen)
+    # The pets are told of a song start (event 17) when the player starts one, and when the list moves on by itself only if the love
+    # class changes: not from one love song to the next, but from an ordinary song to a love song.
+    one='LovePiano';i1=names.index(one);assert names[i1+1].lower().startswith('love'),names;settled(lambda l:l['selected']['text']==names[0],'wrap shown');native(page,EVENTS,True);track(one).click();engine(lambda s:s['index']==i1 and s['playing'] and s['love'],'love song picked')
+    st=engine(lambda s:s['index']==i1+1 and s['playing'],'the list moves on from the 5.8-second love song',limit=20);seen=native(page,EVENTS,False)
+    assert st['love'] and seen.count(17)==1 and all(e in (13,17) for e in seen),('event 17 for the picked love song, none for the love song after it; event 13 only from the play time',seen,st)
+    before=names[i1-2];assert not before.lower().startswith('love') and names[i1-1].lower().startswith('love'),names;settled(lambda l:l['selected']['text']==names[i1+1],'advance shown');native(page,EVENTS,True)
+    track(before).click();engine(lambda s:s['index']==i1-2 and s['playing'] and not s['love'],'the song before the love songs picked');st=engine(lambda s:s['index']==i1-1 and s['playing'],'the list reaches the first love song by itself',limit=30);told=native(page,EVENTS,False)
+    assert st['love'] and told.count(17)==2 and all(e in (13,17) for e in told),('event 17 for the picked song and for the love song the list reached',told,st)
+    check('the list moving on tells the pets only of a change of the love class (event 17)',[seen,told])
+    # The original's Play Sound Effects option stops the song (the port shows no control for it; a stored value still applies): the box plays
+    # silently, the status says so and the list waits. Sound Options' Mute and volumes are page output only and do not hold the list.
+    quiet=native(page,'R=>R.soundOptions.snapshot()');assert quiet['soundEffects'] is True and quiet['muted'] is False,quiet
+    try:
+     settled(lambda l:l['selected']['text']==names[i1-1],'advance shown');native(page,'R=>R.soundOptions.apply({soundEffects:false})');track(one).click();st=engine(lambda s:s['index']==i1 and s['playing'] and not s['sound'],'silent box')
+     l=settled(lambda l:l['status']=='Playing (game sounds are off)' and 'pause' in l['buttons'],'silent status');shot('desktop-game-sounds-off');page.wait_for_timeout(8000);st=native(page,STATE)
+     assert st['index']==i1 and st['playing'] and not st['sound'] and layout()['status']=='Playing (game sounds are off)',('with the game sounds off the 5.8-second track is not followed',st)
+    finally:native(page,'R=>R.soundOptions.apply({soundEffects:true})')
+    settled(lambda l:l['status']=='Playing','sound back on');native(page,'R=>R.soundOptions.apply({muted:true,effectsVolume:0})')
+    try:engine(lambda s:s['index']==i1+1 and s['playing'] and s['sound'],'muted output: the list still moves on',limit=20)
+    finally:native(page,'R=>R.soundOptions.apply({muted:false,effectsVolume:%d})'%quiet['effectsVolume'])
+    check('game sounds off: silent, said so, list waits; sound back on or Mute: the list moves on',None)
     button('Repeat: all').click();assert settled(lambda l:l['buttons']['repeat']['repeat']=='one','Repeat one')['buttons']['repeat']['label']=='Repeat: one'
     assert page.evaluate("localStorage.getItem('petz-port.jukebox-loop')")=='one' and native(page,JUKEBOX)['repeat']=='one'
     one='LovePiano';i1=names.index(one);track(one).click();engine(lambda s:s['index']==i1 and s['playing'],'Repeat one track plays');native(page,COUNTDOWN,5);shot('desktop-repeat-one')

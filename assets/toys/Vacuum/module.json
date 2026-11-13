@@ -1,0 +1,98 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Vacuum.toy",
+  "origin": "legacy download",
+  "size": 557056,
+  "sha256": "fb20c86c07901e1b927cf3512465e19516c98f6e2e2e0cebf2f50873921ad91e",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:vacuum",
+      "numericConflicts": [
+        {
+          "conflictsWith": "Resource/Toyz/Unicorn.toy",
+          "numericId": 10184
+        }
+      ],
+      "originalNumericId": 10184,
+      "runtimeSupported": true
+    },
+    "loadIdentity": {
+      "category": 2,
+      "displayName": "Vacuum",
+      "internalName": "Sprite_Vacuum_X1",
+      "numericId": 10184,
+      "records": [
+        {
+          "category": 2,
+          "displayName": "Vacuum",
+          "internalName": "Sprite_Vacuum_X1",
+          "numericId": 10184
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Toyz\\Vacuum.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 532480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 552960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 20480,
+      "size": 531768
+    },
+    "sha256": {
+      "pe/headers.bin": "c037d068d1484846d58de8558303dc11ef058850cb590c0ba4d624955ebdea49",
+      "pe/.text.bin": "97e607c65acaf9a6e1128b57abe43d62308c85fcb3f6aaba8c842854360f545c",
+      "pe/.rdata.bin": "7e406484be73f8593335c8f33b916791e520aa11b8684eccb03bbea62c258f8a",
+      "pe/.data.bin": "502cef581ee00f0ea5b8907773ea90dd82e77424bc23ca2c6b20d2dfe66e2537",
+      "pe/.reloc.bin": "755aa5fd82932eb22bf6fd9f6e168d03fa60a664cadce07c765dd4756e133021"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "VACUUM_X1", "language": 1033, "codepage": 0, "rva": 21664, "size": 1652, "sha256": "8fa96679f6d25cd9ab81b58ebaa08780288867586bb1b1f34cf40186e64ece38", "kind": "filmstrips", "file": "filmstrips/VACUUM_X1.flh", "note": {"label": "Vacuum"}},
+    {"type": "FLH", "name": "VACUUM_X1_AWAY", "language": 1033, "codepage": 0, "rva": 23320, "size": 212, "sha256": "f14b444713bcb854b3ca98d7dfe37060ebdbb946277085822fb71ba28333ae62", "kind": "filmstrips", "file": "filmstrips/VACUUM_X1_AWAY.flh"},
+    {"type": "FLM", "name": "VACUUM_X1", "language": 1033, "codepage": 0, "rva": 23536, "size": 372100, "sha256": "3696795a4392e12e69071cd843976cd2a62bb06b6289031f1c05660e4faa3332", "kind": "filmstrips", "file": "filmstrips/VACUUM_X1.bmp", "note": {"frames": "filmstrips/VACUUM_X1.flh", "palette": "game", "label": "Vacuum"}},
+    {"type": "FLM", "name": "VACUUM_X1_AWAY", "language": 1033, "codepage": 0, "rva": 395640, "size": 4000, "sha256": "f4896cd691f1a511fb0d077b179f3d24bcb7d4d5fe399746269c62c0a9a3e928", "kind": "filmstrips", "file": "filmstrips/VACUUM_X1_AWAY.bmp", "note": {"frames": "filmstrips/VACUUM_X1_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_VACUUM_X1", "language": 1033, "codepage": 0, "rva": 399640, "size": 60, "sha256": "3986d4c1885ac9963b6732780a32e52548f6de7d4f6f75a9131dcded65b63a50", "kind": "text", "file": "text/BEVENT_VACUUM_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_VACUUM_X1", "language": 1033, "codepage": 0, "rva": 399704, "size": 134, "sha256": "d50d48b78f9f76903cc71fda52d275e978660a4473acf2fc509980a72883a442", "kind": "text", "file": "text/SOUNDS_VACUUM_X1.txt"},
+    {"type": "WAV", "name": "VACUUMDROP1", "language": 1033, "codepage": 0, "rva": 399840, "size": 8966, "sha256": "5bbef788df2f51c4f8f394cb4ef09e4116c276a709524cfbed524a05e5624b3c", "kind": "sounds", "file": "sounds/VACUUMDROP1.wav", "note": {"label": "vacuumdrop1"}},
+    {"type": "WAV", "name": "VACUUMDROP2", "language": 1033, "codepage": 0, "rva": 408808, "size": 10454, "sha256": "b72ae5e86285c8568f0dc476cc7d0e4b0af1468cb740d307c31d6ae34637b552", "kind": "sounds", "file": "sounds/VACUUMDROP2.wav", "note": {"label": "vacuumdrop2"}},
+    {"type": "WAV", "name": "VACUUMDROP3", "language": 1033, "codepage": 0, "rva": 419264, "size": 8966, "sha256": "6af302c796ffc72ed85ca5681356e690e9f0905321e20d418c6543b9e2400151", "kind": "sounds", "file": "sounds/VACUUMDROP3.wav", "note": {"label": "vacuumdrop3"}},
+    {"type": "WAV", "name": "VACUUMDROP4", "language": 1033, "codepage": 0, "rva": 428232, "size": 12932, "sha256": "c307a49e420bef407aead597d238105529853fedb6714bd1c3c6f608b21270e4", "kind": "sounds", "file": "sounds/VACUUMDROP4.wav", "note": {"label": "vacuumdrop4"}},
+    {"type": "WAV", "name": "VACUUMON", "language": 1033, "codepage": 0, "rva": 441168, "size": 110920, "sha256": "b1868a06edb94993801950ac994883e95b200783324a50230165122b6fda1f75", "kind": "sounds", "file": "sounds/VACUUMON.wav", "note": {"label": "vacuumon"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 552088, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 552168, "size": 74, "sha256": "e9850dcc65f5faa586f04fd52d3246844899727cc59c5215f881523dd2fedbc5", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21584, "size": 76, "sha256": "38f07355b0f73df1aec6fe0846148b6c34a66e7c6419efc7d4fd760bde7a0421", "kind": "load info", "file": "load info.json"}
+  ]
+}

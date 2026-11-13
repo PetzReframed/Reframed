@@ -1,0 +1,6 @@
+{
+  "items": [
+    {"sprite": "Sprite_Spra_W1", "name": "Water Spray Bottle", "id": 10063, "flags": "0x00000003"},
+    {"sprite": "Sprite_Mist_W1", "name": "Water Mist", "id": 10064, "flags": "0x00000001"}
+  ]
+}

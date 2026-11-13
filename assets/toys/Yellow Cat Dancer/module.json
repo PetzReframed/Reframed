@@ -1,0 +1,78 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Yellow Cat Dancer.toy",
+  "origin": "installation",
+  "size": 122556,
+  "sha256": "d64a1caab0a99d1b8f209ec84c6eb620bb6cae2d96b6a01955e5307ac0b328be",
+  "manifest": {
+    "source": "Resource/Toyz/Yellow Cat Dancer.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 49152,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 46400
+    },
+    "sha256": {
+      "pe/headers.bin": "72986c10c924d9fdce8afecea80dfbb068e5dabbbecb2366af4792164f755f12",
+      "pe/.text.bin": "cf18c5a308b49c583aa6f73ca9f839dd97d46166096545fc8f27b60ea3ee4078",
+      "pe/.rdata.bin": "2180a7dfefa4b784d67ca323390e91db4d62123677a9fa7d5ac1ae11f32fd57b",
+      "pe/.data.bin": "91b2f2954ab73e559cb599b42da55694e2d50041c2538f8997840ef6f6292e33",
+      "pe/.reloc.bin": "5385e3c934ae79f041a8a065b802f130d92b0cdfa206bcc59c96ced53e73f707",
+      "pe/debug.bin": "1d537c76be40b5db2fb5110e15c2c9c360209158b36088fb541c7ad5bead8e45"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "DANC_Y1", "language": 1033, "codepage": 0, "rva": 25896, "size": 9899, "sha256": "b20678d0a1203c6953b3e3cc928b3ecbff4c2060dd57ba25c63b1893549e5654", "kind": "sprites", "file": "sprites/DANC_Y1.spr", "note": {"label": "Yellow Cat Dancer", "preview": "sprites/DANC_Y1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "DANC_Y1_AWAY", "language": 1033, "codepage": 0, "rva": 35800, "size": 4735, "sha256": "3ddbf1e2c94fded8cc0e6f7c7e99afb4d7bf33385f0a9540f3dd792584051077", "kind": "sprites", "file": "sprites/DANC_Y1_AWAY.spr", "note": {"preview": "sprites/DANC_Y1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "PPOM_Y1", "language": 1033, "codepage": 0, "rva": 40536, "size": 2100, "sha256": "d18946be532cc583adee6768b43bd4c1fd30d0a32629fadd59d42784da56f8f8", "kind": "sprites", "file": "sprites/PPOM_Y1.spr", "note": {"label": "Pom-Pom", "preview": "sprites/PPOM_Y1.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_DANC_Y1", "language": 1033, "codepage": 0, "rva": 42640, "size": 42, "sha256": "acb75ed48fbd1aece69cab9db7dd6b5768b28bb42cf2b241f179a8f5a58ca3a6", "kind": "text", "file": "text/BEVENT_DANC_Y1.txt"},
+    {"type": "TXT", "name": "BEVENT_PPOM_Y1", "language": 1033, "codepage": 0, "rva": 42688, "size": 42, "sha256": "d2515d8aa18f5551e8553f80a34c3dd141e4172c0b7f35756ca91b3fa7f2a2c4", "kind": "text", "file": "text/BEVENT_PPOM_Y1.txt"},
+    {"type": "TXT", "name": "SOUNDS_DANC_Y1", "language": 1033, "codepage": 0, "rva": 42736, "size": 146, "sha256": "91da4d0e13310bfcab1117917f95e7c83d72e3137d11827761bfdc1dde8288f7", "kind": "text", "file": "text/SOUNDS_DANC_Y1.txt"},
+    {"type": "WAV", "name": "TDANCER3_A", "language": 1033, "codepage": 0, "rva": 42888, "size": 4810, "sha256": "dd934b1a2b87a7ed46a4db5a2a885d01f00b77bc6ab33bf1c6173c0b67542ffd", "kind": "sounds", "file": "sounds/TDANCER3_A.wav", "note": {"label": "TDancer3_A", "shipped": {"riffSize": 4809, "dataSize": 4714}, "wavSha256": "2089aa5a938aa6f4d6d2af49b0f11c1a0e22099daa00f1ae680facedbae796e3"}},
+    {"type": "WAV", "name": "TDANCER3_B", "language": 1033, "codepage": 0, "rva": 47704, "size": 5672, "sha256": "c17bdc22fb1e806ae5bc033cc03e9dc822bbd35787bf879d0d74f31be5806699", "kind": "sounds", "file": "sounds/TDANCER3_B.wav", "note": {"label": "TDancer3_B", "shipped": {"riffSize": 5672, "dataSize": 5573}, "wavSha256": "723208f268ea0570809fa4286672722f53f207b1c1c0c9deaa3f3546dcf339e4"}},
+    {"type": "WAV", "name": "TDANCER3_C", "language": 1033, "codepage": 0, "rva": 53376, "size": 3456, "sha256": "789c32e7310debc875dda4779e33fa12bce510f927a230d3d49731a5e3f13146", "kind": "sounds", "file": "sounds/TDANCER3_C.wav", "note": {"label": "TDancer3_C", "shipped": {"riffSize": 3455, "dataSize": 3370}, "wavSha256": "dc5104d48e54be3356725e678a10dffa94e6695c731f55442be981c977cb31ac"}},
+    {"type": "WAV", "name": "TDANCER3_D", "language": 1033, "codepage": 0, "rva": 56832, "size": 4810, "sha256": "8c93f3b2367d64f298481309409d547155605eae8d4905be1738adc4bf48fef1", "kind": "sounds", "file": "sounds/TDANCER3_D.wav", "note": {"label": "TDancer3_D", "shipped": {"riffSize": 4809, "dataSize": 4714}, "wavSha256": "ada9cc95d84876c1d0b82ef2ffcce3ffb294bc16d4811232400bb99e347e29dd"}},
+    {"type": "WAV", "name": "TDANCER3_E", "language": 1033, "codepage": 0, "rva": 61648, "size": 5672, "sha256": "9f90ed9e08d38b852010cf3e92ec528943a85a1fe40a27acaa978c43237ec857", "kind": "sounds", "file": "sounds/TDANCER3_E.wav", "note": {"label": "TDancer3_E", "shipped": {"riffSize": 5672, "dataSize": 5573}, "wavSha256": "41b6ee8a47321427d6b6609c1bb2338629e53b044b347d83f29bd6c57e2eb256"}},
+    {"type": "WAV", "name": "TDANCER3_F", "language": 1033, "codepage": 0, "rva": 67320, "size": 3456, "sha256": "f3ebedcbcaabf9db0d69b50597d67a218e17e9b484b48c24cb2170e067cce4b8", "kind": "sounds", "file": "sounds/TDANCER3_F.wav", "note": {"label": "TDancer3_F", "shipped": {"riffSize": 3455, "dataSize": 3370}, "wavSha256": "eb0cec4af512ab9cd094e04d757da7041f8bfe41b7e87805cb08f29f1d67dc0c"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 70776, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 70856, "size": 114, "sha256": "69e7d5be338acdfdfa5626c67234d2f482edb46f09eeee4af81befb6616b196f", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25744, "size": 148, "sha256": "7c43f7317dbe3f76b5db0a5cd2db946d8bceb12d15f0d305555854dd57e04961", "kind": "load info", "file": "load info.json"}
+  ]
+}

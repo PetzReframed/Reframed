@@ -1,0 +1,13 @@
+{
+ "TY_SG_SLEIGHBELLS01": {"file": "sounds/TY_SG_SLEIGHBELLS01.wav", "label": "ty_sg_sleighbells01", "format": "IMA ADPCM, 22050 Hz, mono, 5.508 s", "lists": {"Toyz/Snow Globe.toy SOUNDS_SNOW_GLOBE_X1": [0]}},
+ "TY_SG_SLEIGHBELLS02": {"file": "sounds/TY_SG_SLEIGHBELLS02.wav", "label": "ty_sg_sleighbells02", "format": "IMA ADPCM, 22050 Hz, mono, 3.046 s", "lists": {"Toyz/Snow Globe.toy SOUNDS_SNOW_GLOBE_X1": [1]}},
+ "TY_SG_SLEIGHBELLS03": {"file": "sounds/TY_SG_SLEIGHBELLS03.wav", "label": "ty_sg_sleighbells03", "format": "IMA ADPCM, 22050 Hz, mono, 2.916 s", "lists": {"Toyz/Snow Globe.toy SOUNDS_SNOW_GLOBE_X1": [2]}},
+ "TY_SG_WIND01": {"file": "sounds/TY_SG_WIND01.wav", "label": "ty_sg_wind01", "format": "IMA ADPCM, 22050 Hz, mono, 5.007 s", "lists": {"Toyz/Snow Globe.toy SOUNDS_SNOW_GLOBE_X1": [3]}},
+ "TY_SG_WIND02": {"file": "sounds/TY_SG_WIND02.wav", "label": "ty_sg_wind02", "format": "IMA ADPCM, 22050 Hz, mono, 5.348 s", "lists": {"Toyz/Snow Globe.toy SOUNDS_SNOW_GLOBE_X1": [4]}},
+ "TY_SG_WIND03": {"file": "sounds/TY_SG_WIND03.wav", "label": "ty_sg_wind03", "format": "IMA ADPCM, 22050 Hz, mono, 14.733 s", "lists": {"Toyz/Snow Globe.toy SOUNDS_SNOW_GLOBE_X1": [5]}},
+ "TY_SG_WIND04": {"file": "sounds/TY_SG_WIND04.wav", "label": "ty_sg_wind04", "format": "IMA ADPCM, 22050 Hz, mono, 11.746 s", "lists": {"Toyz/Snow Globe.toy SOUNDS_SNOW_GLOBE_X1": [6]}},
+ "TY_SNOWGLOBE01": {"file": "sounds/TY_SNOWGLOBE01.wav", "label": "ty_snowglobe01", "format": "IMA ADPCM, 22050 Hz, mono, 0.349 s", "lists": {"Toyz/Snow Globe.toy SOUNDS_SNOW_GLOBE_X1": [7]}},
+ "TY_SNOWGLOBE02": {"file": "sounds/TY_SNOWGLOBE02.wav", "label": "ty_snowglobe02", "format": "IMA ADPCM, 22050 Hz, mono, 0.270 s", "lists": {"Toyz/Snow Globe.toy SOUNDS_SNOW_GLOBE_X1": [8]}},
+ "TY_SNOWGLOBE03": {"file": "sounds/TY_SNOWGLOBE03.wav", "label": "ty_snowglobe03", "format": "IMA ADPCM, 22050 Hz, mono, 0.220 s", "lists": {"Toyz/Snow Globe.toy SOUNDS_SNOW_GLOBE_X1": [9]}},
+ "TY_SNOWGLOBE04": {"file": "sounds/TY_SNOWGLOBE04.wav", "label": "ty_snowglobe04", "format": "IMA ADPCM, 22050 Hz, mono, 0.173 s", "lists": {"Toyz/Snow Globe.toy SOUNDS_SNOW_GLOBE_X1": [10]}}
+}

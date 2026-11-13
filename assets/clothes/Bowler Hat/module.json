@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Bowler Hat.clo",
+  "origin": "installation",
+  "size": 77937,
+  "sha256": "f0310d6b608d25d1c53a4c3e40ae85db966a8930be5b31e09a5190f103f3de40",
+  "manifest": {
+    "source": "Resource/Clothes/Bowler Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 12048
+    },
+    "sha256": {
+      "pe/headers.bin": "a2c0d3ef899f3dfad4bd3be4bc2d3341d5cc44b0cb4045b7058b2a9ce77dc5a0",
+      "pe/.text.bin": "b0a687be8879de74b119e038f9c05589cdd95f7e4fe4b2a63301940f9624d463",
+      "pe/.rdata.bin": "e05cc19c72d9dc1becae10831cad5ef37c5049d015db65a1554bd64c4fec7b5e",
+      "pe/.data.bin": "8aaa9f94cb5b44f57f860ce541eedcac2beb778612a5ec41b1a4d0cc65954d6d",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "e42e3a2d207257f1ec81ec8118fbcb0242b1629771623f4e992eb9f46689d2f8"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATBOWLER", "language": 1033, "codepage": 0, "rva": 21264, "size": 2611, "sha256": "3d71f4764a1b2c1b55274864bfbd39e7386f20347dfa1d2b19fda2e2c0e47213", "kind": "lnz", "file": "lnz/CLOT_HATBOWLER.clz"},
+    {"type": "SPR", "name": "CLOT_HATBOWLER_AWAY", "language": 1033, "codepage": 0, "rva": 23880, "size": 8393, "sha256": "9b590e21e9b7488607c1c5feef967406e5ce2d2495828949345b8bfb9535c02f", "kind": "sprites", "file": "sprites/CLOT_HATBOWLER_AWAY.spr", "note": {"preview": "sprites/CLOT_HATBOWLER_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATBOWLER", "language": 1033, "codepage": 0, "rva": 21216, "size": 42, "sha256": "2dd048f46810044bcef3bbdbd477be2607839e786675ee9acb7493aa51ecd078", "kind": "text", "file": "text/BEVENT_CLOT_HATBOWLER.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATBOWLER", "language": 1033, "codepage": 0, "rva": 32280, "size": 63, "sha256": "79db4b9d194b90c7f854a694af36b2a8d075798fee372fe9645dcdb32734cde5", "kind": "text", "file": "text/SOUNDS_CLOT_HATBOWLER.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 32344, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 32424, "size": 100, "sha256": "92eeace335b0155ae18664bf79cf2e16d8b5943b00912ef1a2114b7bd9d828c2", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "2a284b15287dcc4876e75912a2940e025e6614fc469f99c0841cacf4ed5f8a68", "kind": "load info", "file": "load info.json"}
+  ]
+}

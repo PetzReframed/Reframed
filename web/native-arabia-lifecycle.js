@@ -19,6 +19,7 @@ import {createNativeAdoptionStarterToyInitialization} from './native-adoption-st
 import {createNativeActorRemoval} from './native-actor-removal.js';
 import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
 import {createNativeHostCharacter} from './native-host-character.js';
+import {createNativeRoomHostList} from './native-room-host-list.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
@@ -50,7 +51,7 @@ export const NATIVE_ARABIA_THEMED_TOYS=Object.freeze(TOYS);
 export const NATIVE_ARABIA_HOST_ARGUMENTS=Object.freeze(HOST);
 export function createNativeArabiaLifecycle(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native Arabia lifecycle requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native Arabia lifecycle requires synchronous ${n}.`);return r;},nil=x=>x===null||x===0;
- const shell=()=>call('getShlGlobals'),rand=()=>call('nextRandom')>>2,links=createNativeReferenceLink(world);
+ const shell=()=>call('getShlGlobals'),rand=()=>call('nextRandom')>>2,links=createNativeReferenceLink(world),hosts=createNativeRoomHostList(world);
  function allocate(n){const p=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(p)){nativeRuntimeMemoryFor(p).bytes(p).fill(0);return p;}const e=call('getRawMemoryErrorState');e.parameter=String(n|0);e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native Arabia allocation failed.'),{nativeCode:e.code});}
  function frame(area,n,body){const h=nativeRuntimeMemoryFor(area),b=call('getNativeArabiaLifecycleStackBytes',area,n);if(!(b instanceof Uint8Array)||b.length!==n)throw Error('Native Arabia lifecycle requires exact automatic bytes.');const raw=h.registerStackStorage(b);try{const r=body(h,raw,createNativeHeapRecordViews(h,raw));h.releaseStackStorage(raw);return r;}catch(e){if(Number.isInteger(e?.nativeCode))h.releaseStackStorage(raw);throw e;}}
  const lidKey=i=>'field'+(0xc88+i*4).toString(16),lids=createNativeArabiaVaseLid(world);
@@ -135,7 +136,7 @@ export function createNativeArabiaLifecycle(world){
  // RunUpdate 10001680.
  function* runUpdateTask(area,updateScenePhase){h0(area);
   if(world.runNativeArabiaBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeArabiaBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
-  const controller=area.field9d4;if(!nil(controller)&&!(controller.flag14&255)&&(shell().field368%20)===0&&nil(area.fieldc6c.fieldc)&&shell().field368>50)invoke(area,area.field0,0x138);
+  const controller=area.field9d4;if(!nil(controller)&&!(controller.flag14&255)&&(shell().field368%20)===0&&hosts.vacancy(area,area.fieldc6c)&&shell().field368>50)invoke(area,area.field0,0x138);
   streetSounds(area);}
  function h0(area){nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0;} //Shell +1 = 0
  // MakeHostCharacter 10001cf0.
@@ -183,7 +184,7 @@ export function createNativeArabiaLifecycle(world){
    if(slot===0x120)return checkMiniGame(area,...args);
    if(slot===0x134)return createNativeHostCharacter(world).create(area,...args);
    if(slot===0x138)return makeHost(area);
-   if(slot===0x13c)return killHost(area);
+   if(slot===0x13c)return hosts.killAll(area,area.fieldc6c,()=>killHost(area));
    if(slot===0xf8)return setHostInfo(area,...args);
    if(slot===0x84)return createNativeAreaRestoredPets(world).restore(area);
    if(slot===0x54)return 2;

@@ -1,0 +1,4 @@
+{
+ "TBOLWATER2": {"file": "sounds/TBOLWATER2.wav", "label": "TBolWater2", "format": "IMA ADPCM, 22050 Hz, mono, 0.511 s", "lists": {"Toyz/Brown Water Bowl.toy SOUNDS_BOWL_W2": [0], "Toyz/Hearts Mug.toy SOUNDS_HOTC_H1": [0], "Toyz/Stars Mug.toy SOUNDS_HOTC_S1": [0], "Toyz/Striped Mug.toy SOUNDS_HOTC_S2": [0], "Toyz/White Water Bowl.toy SOUNDS_BOWL_W1": [0]}},
+ "TBOLWATER3": {"file": "sounds/TBOLWATER3.wav", "label": "TBolWater3", "format": "IMA ADPCM, 22050 Hz, mono, 0.535 s", "lists": {"Toyz/Brown Water Bowl.toy SOUNDS_BOWL_W2": [1], "Toyz/Hearts Mug.toy SOUNDS_HOTC_H1": [1], "Toyz/Stars Mug.toy SOUNDS_HOTC_S1": [1], "Toyz/Striped Mug.toy SOUNDS_HOTC_S2": [1], "Toyz/White Water Bowl.toy SOUNDS_BOWL_W1": [1]}}
+}

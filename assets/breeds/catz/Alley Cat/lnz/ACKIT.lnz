@@ -1,0 +1,35 @@
+; Alley Cat kitten
+
+[Default Linez File]
+\ptzfiles\cat\ac\ac.lnz
+
+
+[Head Enlargement];adult 110
+116               		
+0				
+
+
+[Body Extension];adult 0
+0
+			
+
+[Feet Enlargement];adult 80, 10
+104
+0
+
+
+
+[Default Scales];adult 110, 110
+105 		; normal pet scale
+100 		; normal ball scale
+
+
+[Ball Size Override]
+27,	13
+28,	13
+36,	3
+6,	-18
+63, -2
+64, -2
+0, 6
+1, 6

@@ -1,0 +1,13 @@
+"""The game's assets as named files (assets/) and the tools that turn them back into the exact bytes the runtime reads.
+
+python -m tools.assets extract --game-dir PATH   original installation (+ project additions) -> assets/
+python -m tools.assets build [--out DIR]         assets/ -> build/assets/ (or DIR): modules, packets, bundle (generated)
+python -m tools.assets verify [--game-dir PATH]  every built byte against its build record (and the installation)
+python -m tools.assets previews                  write the derived previews (*.preview.png, not tracked) again
+python -m tools.assets accept FILE...             take edited tree files into the records (checked; see Editing an asset)
+python -m tools.assets pins [PATH...]            which code checks the original bytes of tree files
+python -m tools.assets fonts --packets DIR       take newly converted font packets (petz.native_font_resources) into fonts/
+python -m petz.additional_assets --plan PLAN     add reviewed legacy downloads to assets/ (tools/assets/add.py) and build
+
+Layout and formats: Petz5Reframed-Docs/asset-layout.md.
+"""

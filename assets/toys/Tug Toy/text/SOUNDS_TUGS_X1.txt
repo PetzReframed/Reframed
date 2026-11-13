@@ -1,0 +1,2 @@
+Sounds root path=Art\Sprites\Toyz\Tugs_X1\Sounds
+tugs.wav

@@ -1,0 +1,23 @@
+AUTO 0
+NONE 1
+stand 2
+!!!!!!!!!!!!!!!
+#frontfeetdig
+stand stand 0 0 0 3
+
+startPos,
+sequence2, g_dirt00_0, g_dirt00_21, 
+endPos
+
+#
+
+#backfeetfill
+stand stand 0 0 -1 3
+
+startPos, 
+sequence2, g_dirt01_0, g_dirt01_12, 
+endPos,
+
+#
+
+#

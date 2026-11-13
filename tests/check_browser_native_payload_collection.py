@@ -16,7 +16,7 @@ source=(ROOT/'web/browser-native-application.js').read_text()
 anchor=" if(!payload||!container?.ownerDocument"
 assert source.count(anchor)==1
 observed=source.replace(anchor," globalThis.__transportPayloadWeak=new WeakRef(payload);\n"+anchor)
-paths=sorted(p for d in ('web','assets/native-application') for p in (ROOT/d).rglob('*') if p.is_file())
+paths=sorted(p for d in ('web','build/assets/native-application') for p in (ROOT/d).rglob('*') if p.is_file())
 paths += [ROOT/p for p in ('tests/check_browser_native_options.py','tests/check_browser_native_family_mode_upgrade.py','tests/check_browser_native_goto.py','tests/native_application_context.py','petz/server.py')]+[Path(__file__)]
 def hashes():return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 proof={'before':hashes(),'servedObserverSha256':hashlib.sha256(observed.encode()).hexdigest(),'explicitGC':True,'pets':[]}

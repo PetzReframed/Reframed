@@ -143,8 +143,8 @@ def from_files(shown):
     return out
 
 
-def run(browser, origin, runtime, config):
-    out = {}
+def run(browser, runtime, serve):
+    out = {}; origin = serve()
     out['edited'] = walk(browser, origin, runtime, EDITED_FILES, 'open')
     expect(out['edited'], EDITED, {'visible': True, 'disabled': False})
     red, blue = out['edited'][2006]['picture']['red'], out['edited'][2007]['picture']['blue']
@@ -152,19 +152,19 @@ def run(browser, origin, runtime, config):
     assert box and [box[2] - box[0], box[3] - box[1]] == [120, 60] and abs((box[0] + box[2]) - w) <= 1 and abs((box[1] + box[3]) - h) <= 1, red
     (w, h), box = blue['control'], blue['box']
     assert box and box[2] - box[0] == w - 4 and box[3] - box[1] == round(200 * (w - 4) / 1000) and abs((box[1] + box[3]) - h) <= 1, blue
-    config.update(hidden=[], disabled=['intro.how_to_order'])
+    origin = serve(disabled=['intro.how_to_order'])
     out['blank'] = walk(browser, origin, runtime, BLANK_FILES, 'script')
     expect(out['blank'], {id: original(id) for id in (2006, 2007)}, {'visible': True, 'disabled': True})
     original_picture(out['blank'], 2006); original_picture(out['blank'], 2007)
     assert any('cannot show images/missing-box.png' in w for w in out['blank']['warnings']), out['blank']['warnings']
-    config.update(hidden=[], disabled=[])
+    origin = serve()
     out['shipped'] = walk(browser, origin, runtime, {}, 'open')
     expect(out['shipped'], from_files(out['shipped']), {'visible': True, 'disabled': False})
     assert out['shipped'][2000]['title'] == original(2000)[0] and out['shipped'][2000]['texts'] == original(2000)[1], out['shipped'][2000]
-    config.update(hidden=['intro.how_to_order'], disabled=[])
+    origin = serve(hidden=['intro.how_to_order'])
     out['hidden'] = walk(browser, origin, runtime, {}, 'script')
     expect(out['hidden'], {id: from_files(out['hidden'])[id] for id in (2006, 2007)}, {'visible': False, 'disabled': True})
-    config.update(hidden=[], disabled=[])
+    origin = serve()
     return out
 
 
@@ -172,23 +172,29 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     args = parser.parse_args()
-    config = {'hidden': [], 'disabled': [], 'skipPregame': False}  # read by the handler at each request
-    base = handler_for(load_project_assets(), runtime_config=config)
+    assets = load_project_assets(); servers = []
 
-    class Handler(base):
-        def log_message(self, *a): pass
+    # The server takes its settings when its handler is made, so each set of settings gets a server of its own.
+    def serve(hidden=(), disabled=()):
+        base = handler_for(assets, runtime_config={'hidden': list(hidden), 'disabled': list(disabled), 'skipPregame': False})
 
-    server = PetzHTTPServer(('127.0.0.1', 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+        class Handler(base):
+            def log_message(self, *a): pass
+
+        server = PetzHTTPServer(('127.0.0.1', 0), Handler); servers.append(server)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        return f'http://127.0.0.1:{server.server_port}'
+
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(channel='msedge', headless=True)
             try:
-                print(json.dumps({'runtime': args.runtime, **run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, config)}), flush=True)
+                print(json.dumps({'runtime': args.runtime, **run(browser, args.runtime, serve)}), flush=True)
             finally:
                 browser.close()
     finally:
-        server.shutdown(); server.server_close()
+        for server in servers:
+            server.shutdown(); server.server_close()
 
 
 if __name__ == '__main__':

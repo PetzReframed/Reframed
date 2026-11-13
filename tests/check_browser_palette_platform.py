@@ -2,6 +2,7 @@
 from pathlib import Path
 import re
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 from petz.native_palette_resources import decode_palette_resources
 
 ROOT = Path(__file__).parents[1]
@@ -9,7 +10,7 @@ ORIGIN = 'http://127.0.0.1:49320'
 
 
 def main():
-    bitmap, _ = decode_palette_resources((ROOT / 'assets' / 'source' / 'palette-resources.bin').read_bytes())
+    bitmap, _ = decode_palette_resources((ROOT / 'build' / 'assets' / 'source' / 'palette-resources.bin').read_bytes())
 
     def route(request):
         path = request.request.url.removeprefix(ORIGIN).split('?', 1)[0]

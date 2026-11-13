@@ -1,0 +1,19 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Add/Remove Sounds",
+  "x": 0,
+  "y": 0,
+  "width": 186,
+  "height": 132,
+  "style": "0x80C800C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 26, "y": 111, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 109, "y": 111, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1245, "class": "ListBox", "text": "", "x": 41, "y": 15, "width": 100, "height": 82, "style": "0x50A10901", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

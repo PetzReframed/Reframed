@@ -10,6 +10,7 @@ sys.path.insert(0,str(ROOT))
 import argparse,hashlib,io,json,threading,zipfile,subprocess,time,traceback
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 

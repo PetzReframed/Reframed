@@ -1,0 +1,32 @@
+[Flat Clothing] ; Red Fishin' Vest
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+Shirt
+; textures                           isremapable    width height (optional)
+\art\textures\plaidred.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+18      55    -1      1     -1       1         0       0       
+42      55    -1      1     -1       1         0       0      
+50      55    -1      1     -1       1         0       0      
+;54      55    -1      1     -1       1         0       0       
+48      55    -1      1     -1       1         0       0       
+;7      55    -1      1     -1       1         0       0    
+;31      55    -1      1     -1       1         0       0          
+#1 ; Cat
+38     58    -1      1     -1       1         0       0     
+39      58    -1      1     -1       1         0       0       
+6      58    -1      1     -1       1         0       0          
+2      58    -1      1     -1       1         0       0      
+;12      15    -1      1     -1       1         0       0       
+;13      15    -1      1     -1       1         0       0      
+;36      58    -1      1     -1       1         0       0      
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+;50     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+#1 ; Cat
+;6     82    -.1,.9,-.7  15    -1      4     -1       1       -1       0
+##
+end ; paintballs

@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Chainmail Sock.clo",
+  "origin": "installation",
+  "size": 83773,
+  "sha256": "63b7d162aaddd4d3bdeea567ad9876b68c9e03c444041a076acdfc2eee13f902",
+  "manifest": {
+    "source": "Resource/Clothes/Chainmail Sock.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 24576,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 22344
+    },
+    "sha256": {
+      "pe/headers.bin": "e7a6901e398559dc1be358717223da0cccedc45e070a5e33e610a4c7e3c29fd2",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "eb3b538f33c04e864e6f8287b25dd10d392cd0c6c593fa32e1446567ddb6c5f6",
+      "pe/.data.bin": "e0bdd3e7cc202698d951ead2963870e7417f421ea3bf2c922f3d8cb6fb3b25ab",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "a50b36eee465ba41ad698fe0ef6b0cd4d141cff4a84fb5bf2435c4467d240e82"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "CHAINMAIL2", "language": 1033, "codepage": 0, "rva": 17312, "size": 2100, "sha256": "1654315570fcabe63f7b009dddef73326ca888010bde350581464b4e002304cf", "kind": "bitmaps", "file": "bitmaps/CHAINMAIL2.bmp"},
+    {"type": "CLZ", "name": "CLOT_SOXCHAIN", "language": 1033, "codepage": 0, "rva": 19416, "size": 4697, "sha256": "3d759c5da7b8db8204e2cf15e003a56a9de72f829c16d33bc33bc8419118f761", "kind": "lnz", "file": "lnz/CLOT_SOXCHAIN.clz"},
+    {"type": "SPR", "name": "CLOT_SOXCHAIN", "language": 1033, "codepage": 0, "rva": 24120, "size": 12538, "sha256": "e53729c1d99e2b4371d71f6d002e5fad8d1ed769d7cbb89b0c05ef7b6ca675a0", "kind": "sprites", "file": "sprites/CLOT_SOXCHAIN.spr", "note": {"label": "Chainmail Sock", "preview": "sprites/CLOT_SOXCHAIN.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SOXCHAIN_AWAY", "language": 1033, "codepage": 0, "rva": 36664, "size": 1792, "sha256": "a384792eedbf619a69c521e6f5cc1bbc0d3d3f23b2174bd630d88327e47e3f65", "kind": "sprites", "file": "sprites/CLOT_SOXCHAIN_AWAY.spr", "note": {"preview": "sprites/CLOT_SOXCHAIN_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SOXCHAIN", "language": 1033, "codepage": 0, "rva": 17264, "size": 42, "sha256": "2c1c4570863bc7426f0b42ff8b9358b3165d55fd3e04a975034d3d150aae3bbd", "kind": "text", "file": "text/BEVENT_CLOT_SOXCHAIN.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SOXCHAIN", "language": 1033, "codepage": 0, "rva": 38456, "size": 67, "sha256": "45e8c3c1187c8ef8cc3bb4c13b980bdc585dfcebbbda545d9823e2ed98add5bb", "kind": "text", "file": "text/SOUNDS_CLOT_SOXCHAIN.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 38528, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 38608, "size": 114, "sha256": "42d436eb4aa5e91c0267d95d187717d99e3e0a4b1914739c415d1a33221b42e1", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17184, "size": 76, "sha256": "58a8e574363f8f4303bbbaae404bb7971bb8215a3eceb4de624ada318cfe2c1c", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Sheriff Hat.clo",
+  "origin": "installation",
+  "size": 82058,
+  "sha256": "4c9e529972d7974fdad1770a13d4440406da2ab59d8dfd50cb89810c3d597a06",
+  "manifest": {
+    "source": "Resource/Clothes/Sheriff Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 12760
+    },
+    "sha256": {
+      "pe/headers.bin": "adee35d731701a8888d23c4d4a82ee62dc1305b7cfda3016d8d6a81f0414112c",
+      "pe/.text.bin": "b0a687be8879de74b119e038f9c05589cdd95f7e4fe4b2a63301940f9624d463",
+      "pe/.rdata.bin": "eba426ea0a9ea19065bbae235f5c8c528ab75d488cef9995c72ab0ab59eff7b4",
+      "pe/.data.bin": "c1e646a398ad14b44e7504aca7c49efc9277239be9f930f676b1a3e14c20c798",
+      "pe/.reloc.bin": "8deb4a0292135560b3a1ed23e0281b5e3b5cf56a6aad074502d9f09c56ddb543",
+      "pe/debug.bin": "902b458b4088f07a8150c403d77c76b63cdf54824f95d6d5f76c20ed7842355d"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Elephant Ears/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Bowler Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATSHERIFF", "language": 1033, "codepage": 0, "rva": 21280, "size": 5533, "sha256": "c1847089d7a744a75557b02b2dc25b9c08efff7b4445925a23ea01c643c37707", "kind": "lnz", "file": "lnz/CLOT_HATSHERIFF.clz"},
+    {"type": "SPR", "name": "CLOT_HATSHERIFF_AWAY", "language": 1033, "codepage": 0, "rva": 26816, "size": 6168, "sha256": "9d7723892644fe8e69e85254d2a43e4fa4d0becbce70cff4f458c38d36fe7f32", "kind": "sprites", "file": "sprites/CLOT_HATSHERIFF_AWAY.spr", "note": {"preview": "sprites/CLOT_HATSHERIFF_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATSHERIFF", "language": 1033, "codepage": 0, "rva": 21232, "size": 42, "sha256": "ecdea67d6db16ea925d45c5dee3e9a450a83bb89c0cf3651900fda8725813f89", "kind": "text", "file": "text/BEVENT_CLOT_HATSHERIFF.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATSHERIFF", "language": 1033, "codepage": 0, "rva": 32984, "size": 64, "sha256": "709b6b3f9cae89842dc7ead528d06211ecf2f1c5d8eb09b3ce6697ca29d05643", "kind": "text", "file": "text/SOUNDS_CLOT_HATSHERIFF.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 33048, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 33128, "size": 106, "sha256": "40660099b0465a613834b95a9348d1a2167c3616e37e5abf531bbe7bf8e72b4b", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21152, "size": 76, "sha256": "92e8154ec8297689acb9c11e8dbf20c63ed5dccb29c8dbe1c3066a77c1e2dc45", "kind": "load info", "file": "load info.json"}
+  ]
+}

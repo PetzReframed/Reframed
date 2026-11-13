@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Sorcerer Hat.clo",
+  "origin": "installation",
+  "size": 77939,
+  "sha256": "cd382827908966598546eac5af8bfaf5a10985acb9e8d96a6905fc6ea430aa81",
+  "manifest": {
+    "source": "Resource/Clothes/Sorcerer Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 9336
+    },
+    "sha256": {
+      "pe/headers.bin": "3963b506e3b78b36993b8b5b3672828243647a393e6ec45df75146ccbd539084",
+      "pe/.text.bin": "867c0553dbc2ae8c7a148463efad50c3e6d702bf19e4bdd70339f8b7586f939f",
+      "pe/.rdata.bin": "afe56f73d9792dd969ece2938fd8930625f4e65b6642699038e1e74525b2fb23",
+      "pe/.data.bin": "9547b06ef3e16f9515f4000ef75323a5240e047fd5ce22b3d03d37f0138f9513",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "84d93cba6cb979a67ac5b9fa728b002cf703ac5cef4cba9a0e70081e07b49bfb"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Clown Nose/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATWIZARD", "language": 1033, "codepage": 0, "rva": 21216, "size": 3728, "sha256": "c3cd3d27d2639e702d22337ff25f96f4d941537237d9cdac2a3e1aad23ce6168", "kind": "lnz", "file": "lnz/CLOT_HATWIZARD.clz"},
+    {"type": "SPR", "name": "CLOT_HATWIZARD_AWAY", "language": 1033, "codepage": 0, "rva": 24944, "size": 4563, "sha256": "98494d7a53a14c797441c0912ac04b63d30c6c17e8410b86be6691f491cd2656", "kind": "sprites", "file": "sprites/CLOT_HATWIZARD_AWAY.spr", "note": {"preview": "sprites/CLOT_HATWIZARD_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATWIZARD", "language": 1033, "codepage": 0, "rva": 29512, "size": 42, "sha256": "3a5e320cdb72aa32c06b443743ecb98d988f20e082852587ff434d750d0d3e8f", "kind": "text", "file": "text/BEVENT_CLOT_HATWIZARD.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATWIZARD", "language": 1033, "codepage": 0, "rva": 29560, "size": 63, "sha256": "7e63d6545f12bca4fb5db888b0a2c4d57c13da777d59ac0878c19e1b18099bed", "kind": "text", "file": "text/SOUNDS_CLOT_HATWIZARD.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 29624, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 29704, "size": 108, "sha256": "7be606fd98a97f33fd4ec06573cc82da9ebd82bf26d5b3ab661862b331449231", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "ddd97eedabf01b9d09d9ae356a0cca0451b391a86918db4cfafbc9eade4ff2ad", "kind": "load info", "file": "load info.json"}
+  ]
+}

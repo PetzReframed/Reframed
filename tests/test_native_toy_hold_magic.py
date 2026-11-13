@@ -9,7 +9,7 @@ from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 ROOT=Path(__file__).resolve().parents[1]
-TOYZ=ROOT/'assets/source/Resource/Toyz'
+TOYZ=ROOT/'build/assets/source/Resource/Toyz'
 EXES={'P3':Path('D:/Others/Petz 3/Petz 3.exe'),'P4':Path('D:/Others/Petz 4/Petz 4.exe'),'P5':Path('D:/Others/Petz 5/Petz 5.exe')}
 MAGIC=lambda x,y:['mov eax, dword ptr [esp + 4]',f'mov ecx, 0x{x:x}',f'mov edx, 0x{y:x}' if y!=x else 'mov edx, ecx','mov dword ptr [eax], ecx','mov dword ptr [eax + 4], edx','ret 4']
 # (module, primary table RVA, GetHoldMagic slot, local body RVA or None for an import, the answer).

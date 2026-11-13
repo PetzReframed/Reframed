@@ -1,0 +1,8 @@
+{
+  "items": [
+    {"sprite": "Sprite_Pres_W1", "name": "Surprise", "id": 10045, "flags": "0x00000003"},
+    {"sprite": "Sprite_PLid_W1", "name": "Surprise Lid", "id": 10177, "flags": "0x00000001"},
+    {"sprite": "Sprite_Bubl_B1", "name": "Bubble Maker", "id": 10178, "flags": "0x00000001"},
+    {"sprite": "Sprite_Bubl_B2", "name": "Bubble", "id": 10179, "flags": "0x00000001"}
+  ]
+}

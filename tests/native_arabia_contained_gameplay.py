@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.native_application_context import native,application_worker
-from tests.check_browser_native_options import menu
+from tests.check_browser_native_options import menu,unlock_supported_toys
 from tests.check_browser_native_salon_towel import activated_start as start
 from tests.native_back_yard_blinds_travel import travel_room
 from tests.check_browser_native_snow_decoration import close_observed
@@ -85,7 +85,7 @@ def run(browser,origin,runtime,out,theme_name):
         menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible');owned_panels.add('cheat')
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         select_toys(panel)
-        panel.get_by_role('button',name='Unlock supported toys',exact=True).click(timeout=5000)
+        unlock_supported_toys(panel,timeout=5000)
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click();owned_panels.discard('cheat')
         if native(page,CASE)['size']!=1:

@@ -1,0 +1,17 @@
+{
+  "names": [
+    "==========eMouseState_NOTASTATE",
+    "==========eMouseState_waitInHole",
+    "==========eMouseState_mightComeOut",
+    "==========eMouseState_locomote",
+    "==========eMouseState_sniffingInterest",
+    "==========eMouseState_lookAround",
+    "==========eMouseState_dangling",
+    "==========eMouseState_postDangling",
+    "==========eMouseState_suckedIntoFunnel",
+    "==========eMouseState_playDead",
+    "==========eMouseState_squashedByBall",
+    "==========eMouseState_shotByRaygun",
+    "==========eMouseState_enterGrubHole"
+  ]
+}

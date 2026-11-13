@@ -13,7 +13,7 @@ from petz.server import handler_for, PetzHTTPServer
 from tests.check_browser_native_salon_towel import STATE as TOWEL_STATE
 from tests.check_browser_native_room_inventory import STATE as ROOM_STATE
 from tests.native_checkpoint_options import checkpoint_option
-from tests.check_browser_native_options import start, menu
+from tests.check_browser_native_options import start, menu, unlock_supported_toys
 from tests.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.check_browser_native_garden import CASE_ROW, centre
 from tests.check_browser_native_flower_seeds import NAV
@@ -121,7 +121,7 @@ def run(browser,origin,runtime,out,pet_name='Pouncer'):
   if current!='Family Room':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-  panel.get_by_role('button',name='Unlock supported toys',exact=True).click()
+  unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
   acquire('Paint Can.toy',650,440)
@@ -237,8 +237,8 @@ def run(browser,origin,runtime,out,pet_name='Pouncer'):
 def main():
  args=parser().parse_args()
  out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False);observed=observer_source()
- paths=sorted(p for folder in ('web','assets/native-application') for p in (ROOT/folder).rglob('*') if p.is_file())
- paths+=[Path(__file__),fixture_pet_path(args.pet),ROOT/'assets/native-application-fonts.json']
+ paths=sorted(p for folder in ('web','build/assets/native-application') for p in (ROOT/folder).rglob('*') if p.is_file())
+ paths+=[Path(__file__),fixture_pet_path(args.pet),ROOT/'build/assets/native-application-fonts.json']
  paths+=sorted({Path(m.__file__).resolve() for n,m in sys.modules.copy().items() if n.startswith('tests.') and getattr(m,'__file__',None)})
  hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
  proof={'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'servedObserverSha256':hashlib.sha256(observed).hexdigest(),'helpers':{n:hashlib.sha256((ROOT/'tests'/n).read_bytes()).hexdigest() for n in ['check_browser_native_carrying.py','check_browser_native_salon_towel.py','check_browser_native_room_inventory.py','native_checkpoint_options.py','check_browser_native_paint.py','check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_garden.py','check_browser_native_flower_seeds.py','native_case_admission_browser.py','check_browser_native_family_mode_upgrade.py','native_application_context.py']}}

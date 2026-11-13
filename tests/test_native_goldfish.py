@@ -35,7 +35,7 @@ BODIES={4368: (292,
 class GoldfishSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=ROOT/'assets/source/Resource/Toyz/Goldfish Bowl.toy';cls.p=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=ROOT/'build/assets/source/Resource/Toyz/Goldfish Bowl.toy';cls.p=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,a,n):return {i.address:f'{i.mnemonic} {i.op_str}'.strip() for i in self.md.disasm(self.p.get_data(a,n),a)}
  def test_complete_original_bodies_and_unwind_ownership(self):
   self.assertEqual(hashlib.sha256(self.path.read_bytes()).hexdigest(),'6329fbc954685646569655b549eb2e8d9c585c01306a701f521c58be06a6646f')

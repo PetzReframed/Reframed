@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Clown Nose.clo",
+  "origin": "installation",
+  "size": 69745,
+  "sha256": "145dd0db925b0121a91f7780081431d99f3e183c0cb22b7118ee766f6388578c",
+  "manifest": {
+    "source": "Resource/Clothes/Clown Nose.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 4096,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 24576,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 28672,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 2848
+    },
+    "sha256": {
+      "pe/headers.bin": "e28961ba7fe6c3476d9feaee6fb9b74929748382c101888e454bf7d3d7960774",
+      "pe/.text.bin": "867c0553dbc2ae8c7a148463efad50c3e6d702bf19e4bdd70339f8b7586f939f",
+      "pe/.rdata.bin": "07c05c5a8ee7c9c62d3d669591d025e2066d3270d871d055a38539c74953e92d",
+      "pe/.data.bin": "7d92d80fa4db3dd21ad3b4892b8371d7e278acec0e2d02c58c7fc167eaedacae",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "603a9261e66f400e0f6e72bdf4e14ffde8924472cfbd9df7cf3b44a07f92bc32"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_NOSECLOWN", "language": 1033, "codepage": 0, "rva": 21264, "size": 950, "sha256": "be599a39e3142d8323affec4f9e24d2ae43c73a0bf7195609f0e2fec704f92f2", "kind": "lnz", "file": "lnz/CLOT_NOSECLOWN.clz"},
+    {"type": "SPR", "name": "CLOT_NOSECLOWN_AWAY", "language": 1033, "codepage": 0, "rva": 22216, "size": 857, "sha256": "e639b594a3654f76f81ed706addb9e4e312fb14dd23b9c42fd8dd9960e849183", "kind": "sprites", "file": "sprites/CLOT_NOSECLOWN_AWAY.spr", "note": {"preview": "sprites/CLOT_NOSECLOWN_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_NOSECLOWN", "language": 1033, "codepage": 0, "rva": 21216, "size": 42, "sha256": "48655db5b1aaa2d8acc1ee57a06d2901e324f93f46d47e3aac5649cd854849e8", "kind": "text", "file": "text/BEVENT_CLOT_NOSECLOWN.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_NOSECLOWN", "language": 1033, "codepage": 0, "rva": 23080, "size": 63, "sha256": "ccd37416f17bc8c89d2049c44638a0d5a98357f0c091cab55f8713c357c4390f", "kind": "text", "file": "text/SOUNDS_CLOT_NOSECLOWN.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 23144, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 23224, "size": 100, "sha256": "225bbebb977112005fd1c96209a2dbce58f2b73461bca94c8fc45cc067219f85", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "f50771f6bd97a5711da0b7edf805b1a362182f8474fc2667181d4564d19d3283", "kind": "load info", "file": "load info.json"}
+  ]
+}

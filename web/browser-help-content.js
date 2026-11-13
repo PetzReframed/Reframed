@@ -1,4 +1,4 @@
-import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
+import {classicPortPanel} from './browser-classic-dialog-style.js';
 import {createBrowserI18n} from './browser-i18n.js';
 // Editable Help and About (port addition). web/content/help-menu.json lists the
 // Help menu rows. The page of the Help action (20020, help.md) becomes one
@@ -27,6 +27,11 @@ export function validateBrowserHelpMenu(value){
   if(Object.hasOwn(item,'action')){
    if(item.action==='licence'){
     if(item.key!=='licence'||item.command!==61311||!page||typeof item.page!=='string'||!PAGE.test(item.page)||url||Object.hasOwn(item,'nativeCommand'))fail('licence must use key licence, command 61311 and a safe Markdown page only.');
+    keys.add(item.key);commands.add(item.command);return Object.freeze({...item});
+   }
+   // Report a Bug... (port addition): the page's bug report dialog (browser-bug-report-dialog.js).
+   if(item.action==='bug-report'){
+    if(item.key!=='report_a_bug'||item.command!==61312||url||page||Object.hasOwn(item,'nativeCommand'))fail('bug-report must use key report_a_bug and command 61312 without another action.');
     keys.add(item.key);commands.add(item.command);return Object.freeze({...item});
    }
    if(item.action!=='about-host'||item.command!==61310||url||page||Object.hasOwn(item,'nativeCommand'))fail('about-host must use command 61310 without another action.');
@@ -132,16 +137,16 @@ export function browserHelpPortTopic(source,help,page){
 }
 
 // About: the About Petz 5 window (dialog 129) becomes two classic group boxes,
-// "Petz5 Reframed" with the page in a scrolling white box like the credits list
-// box 0x437 below it, and "Petz5 Original" around that list box. The window is
+// "Petz 5 Reframed" with the page in a scrolling white box like the credits list
+// box 0x437 below it, and "Petz 5 Original" around that list box. The window is
 // placed by browser-intro-dialog-platform.js banner above the original client
 // area: the boxes line up with list box 0x437 (5,8,278,114 dialog units: 8 and
-// 13 pixels in, 417 wide, 173 tall as whole rows). The "Petz5 Original" frame
+// 13 pixels in, 417 wide, 173 tall as whole rows). The "Petz 5 Original" frame
 // is drawn over the client's margins, never over a control. The caption is the
 // page's front-matter title (browserAboutTitle). Links open a new browser tab.
-export const BROWSER_ABOUT_TITLE='About Petz5 Reframed';
+export const BROWSER_ABOUT_TITLE='About Petz 5 Reframed';
 export function browserAboutTitle(source){return (typeof source==='string'&&frontMatter(source).title)||BROWSER_ABOUT_TITLE;}
-export function createBrowserAboutBox(doc,source,open=url=>doc.defaultView.open(url,'_blank','noopener,noreferrer'),{standalone=false,title='Petz5 Reframed'}={}){
+export function createBrowserAboutBox(doc,source,open=url=>doc.defaultView.open(url,'_blank','noopener,noreferrer'),{standalone=false,title='Petz 5 Reframed'}={}){
  const node=(tag,style=null,text)=>{const e=doc.createElement(tag);if(style)Object.assign(e.style,style);if(text!==undefined)e.textContent=text;return e;}; //a worker reaches each page object by a synchronous call
  const group=(title,style)=>{const g=node('div',style),frame=node('span',{pointerEvents:'none'}),label=node('span',null,title);g.className='nd-group';frame.className='nd-frame';label.className='nd-label';g.setAttribute('role','group');g.setAttribute('aria-label',title);g.append(frame,label);return g;};
  const rest=typeof source==='string'?blocks(source):null,links=[];
@@ -166,25 +171,36 @@ export function createBrowserAboutBox(doc,source,open=url=>doc.defaultView.open(
   list.append(line);
  });
  ours.append(list);box.append(ours);
- // "Petz5 Original": from 2 pixels above the client to 4 below the list box, 3 pixels in from each side.
- if(!standalone)box.append(group('Petz5 Original',{position:'absolute',left:'3px',right:'3px',top:'calc(100% - 2px)',height:'193px',pointerEvents:'none'}));
- if(standalone){Object.assign(list.style,{height:'auto',overflowY:'visible'});box.dataset.portAbout='licence';}
+ // "Petz 5 Original": from 2 pixels above the client to 4 below the list box, 3 pixels in from each side.
+ if(!standalone)box.append(group('Petz 5 Original',{position:'absolute',left:'3px',right:'3px',top:'calc(100% - 2px)',height:'193px',pointerEvents:'none'}));
+ // The Licence window (standalone): its one group box fills the window above OK, and only the list scrolls.
+ if(standalone){const fill={display:'flex',flexDirection:'column',flex:'1 1 0',minHeight:'0'};Object.assign(box.style,fill);Object.assign(ours.style,fill);Object.assign(list.style,{flex:'1 1 0',minHeight:'0',height:'auto'});box.dataset.portAbout='licence';}
  return {node:box,focusable:links};
 }
 
-// A separate port-owned page; original About keeps its native credits and ID.
+// Help > Licence... (port addition): a separate port-owned page in the About window's look; the original About
+// keeps its native credits and ID. The window has About's size (438 by 429) and the box of createBrowserAboutBox
+// (standalone): one group box, titled by the page's front matter, whose scrolling white box fills the window
+// above OK; OK is where About has its OK (78 by 28, 25 pixels in from the right and 17 up from the bottom of the
+// client). Small screens (a page narrower than 1056 pixels, docs game-ui.md "Small-screen game layout"): the same
+// window fits the game's area with 8-pixel margins, as About's fitted window does, with 14-pixel text and OK 44
+// pixels tall.
+// The page's Content-Security-Policy blocks <style> elements, so these rules are a constructed sheet.
+const LICENCE_STYLE='[data-licence] .nd-window .nd-push{width:78px;height:28px}@media(max-width:1055.98px){[data-licence] [data-port-about-list]{font-size:14px;line-height:20px}[data-licence] .nd-window .nd-push{height:44px;font-size:14px}}';
+const licenceStyled=new WeakSet();
+function installLicenceStyle(doc){if(licenceStyled.has(doc))return;const sheet=new doc.defaultView.CSSStyleSheet();sheet.replaceSync(LICENCE_STYLE);doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];licenceStyled.add(doc);}
 export function createBrowserLicenceDialog({container,i18n=createBrowserI18n(),fetch:fetchImpl=(...args)=>container.ownerDocument.defaultView.fetch(...args)}={}){
  const doc=container.ownerDocument,t=i18n.t;let active=null,revision=0;
  function close(){revision++;if(!active)return;const {overlay,previous}=active;active=null;overlay.remove();if(previous?.isConnected)previous.focus();}
  async function open(page='licence.md'){
   if(!PAGE.test(page))throw TypeError('Licence page must be a lowercase Markdown basename.');
-  close();const current=revision,previous=doc.activeElement,overlay=doc.createElement('div'),{dialog,body}=classicPortPanel(doc,t('licence.title'),close,t('dialog.closeWindow'));
-  overlay.dataset.licence='true';Object.assign(overlay.style,{position:'absolute',inset:'0',zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box'});
-  dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',t('licence.title'));dialog.tabIndex=-1;
-  Object.assign(body.style,{display:'flex',flexDirection:'column',overflow:'hidden'});
-  const content=doc.createElement('div'),footer=doc.createElement('div'),done=classicPushButton(doc,t('licence.close'));
-  Object.assign(content.style,{overflow:'auto',minHeight:'0',flex:'1 1 auto',fontSize:'14px',lineHeight:'20px',overflowWrap:'anywhere'});content.className='nd-scroll';content.textContent=t('licence.loading');
-  Object.assign(footer.style,{display:'flex',justifyContent:'flex-end',flex:'none',paddingTop:'8px'});Object.assign(done.style,{minHeight:'44px',minWidth:'75px'});
+  close();const current=revision,previous=doc.activeElement,overlay=doc.createElement('div'),{dialog,body}=classicPortPanel(doc,t('licence.title'),close,t('dialog.closeWindow'));installLicenceStyle(doc);
+  overlay.dataset.licence='true';Object.assign(overlay.style,{position:'absolute',inset:'0',zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'8px',boxSizing:'border-box'});
+  dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',t('licence.title'));dialog.tabIndex=-1;Object.assign(dialog.style,{width:'438px',height:'429px'});
+  Object.assign(body.style,{display:'flex',flexDirection:'column',overflow:'hidden',padding:'0'});
+  const content=doc.createElement('div'),loading=doc.createElement('div'),footer=doc.createElement('div'),done=doc.createElement('button');done.type='button';done.className='nd-push nd-default';done.textContent=t('licence.ok');
+  Object.assign(content.style,{display:'flex',flexDirection:'column',flex:'1 1 0',minHeight:'0'});loading.style.padding='8px 11px';loading.textContent=t('licence.loading');content.appendChild(loading);
+  Object.assign(footer.style,{display:'flex',justifyContent:'flex-end',flex:'none',padding:'19px 25px 17px 0'});
   done.addEventListener('click',close);footer.appendChild(done);body.appendChild(content);body.appendChild(footer);
   let links=[];
   for(const type of ['pointerdown','pointerup','pointermove','click','dblclick','contextmenu','wheel','keyup'])overlay.addEventListener(type,event=>event.stopPropagation());
@@ -193,7 +209,7 @@ export function createBrowserLicenceDialog({container,i18n=createBrowserI18n(),f
   let source;try{source=await loadBrowserHelpPage(page,fetchImpl);}catch(error){source=error;}
   if(current!==revision||active?.overlay!==overlay)return false;
   const title=typeof source==='string'?(frontMatter(source).title||t('licence.title')):t('licence.title');
-  const rendered=createBrowserAboutBox(doc,source,undefined,{standalone:true,title});links=rendered.focusable;content.textContent='';content.appendChild(rendered.node);
+  const rendered=createBrowserAboutBox(doc,source,undefined,{standalone:true,title});links=rendered.focusable;loading.remove();content.appendChild(rendered.node);
   return true;
  }
  return Object.freeze({open,close,dispose:close});

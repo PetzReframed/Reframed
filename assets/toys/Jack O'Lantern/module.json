@@ -1,0 +1,82 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Jack O'Lantern.toy",
+  "origin": "installation",
+  "size": 1038333,
+  "sha256": "59b817249e88868fc71fa7cb98e0a26475933cb9527090ccfd250018a4bc5235",
+  "manifest": {
+    "source": "Resource/Toyz/Jack O'Lantern.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 12288,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 16384,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 24576,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 28672,
+        "size": 954368,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 983040,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 991232,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 28672,
+      "size": 953672
+    },
+    "sha256": {
+      "pe/headers.bin": "cf8773d0efed8f089106872445d0826d46fbdab89412a65d519c56230c33710f",
+      "pe/.text.bin": "91fce4513585092330630013ea8612add8471ef728382af818e67a9321d051ba",
+      "pe/.rdata.bin": "2a0dbd99b776d7517a57446339cbea5a02374fc7730815087e15a1080f7c3ff0",
+      "pe/.data.bin": "e09422c778d73c596a82d0691768cbf278eea88d94af137edc394dd8c013f211",
+      "pe/.reloc.bin": "aee078dd6974a2f53e0a783d5c61d12994ff6dd898c42e4d3bacf4ed3d03e9d9",
+      "pe/debug.bin": "bfe889992932a7f159c6ed58fc55d584c6bd147334f11f493b33700a77086598"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "JACK_X1", "language": 1033, "codepage": 0, "rva": 30336, "size": 177321, "sha256": "ded7045fbbabf25827039378afc7a8905956d97f9fa6fdac06af7bf1bee5eef5", "kind": "sprites", "file": "sprites/JACK_X1.spr", "note": {"label": "Jack O'Lantern", "preview": "sprites/JACK_X1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "JACK_X1_AWAY", "language": 1033, "codepage": 0, "rva": 207664, "size": 7557, "sha256": "d49a746608e927590d3ff814ffe757f17c615b622cafd349f1b0687a82bdd5b6", "kind": "sprites", "file": "sprites/JACK_X1_AWAY.spr", "note": {"preview": "sprites/JACK_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_JACK_X1", "language": 1033, "codepage": 0, "rva": 30288, "size": 42, "sha256": "d90d8e19f93794ac67c586a07356bc7a4a56238a7fd1e82a39f5c96c68af793e", "kind": "text", "file": "text/BEVENT_JACK_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_JACK_X1", "language": 1033, "codepage": 0, "rva": 215224, "size": 290, "sha256": "541be39ee8698427e22014f9b8846b1ee9e82e6b15738bd19740a1173911a0ca", "kind": "text", "file": "text/SOUNDS_JACK_X1.txt"},
+    {"type": "WAV", "name": "TY_HALLOWEEN10", "language": 1033, "codepage": 0, "rva": 215520, "size": 37628, "sha256": "0be71130c68a237ae9450262a40638a1298aefcd269bfaa3c3f9f6cd46973038", "kind": "sounds", "file": "sounds/TY_HALLOWEEN10.wav", "note": {"label": "ty_halloween10"}},
+    {"type": "WAV", "name": "TY_HALLOWEEN16", "language": 1033, "codepage": 0, "rva": 253152, "size": 60744, "sha256": "a7521dad47965c0ea3b45fdc9bb947db88177e15f4b4d4b4ae274446457d2e25", "kind": "sounds", "file": "sounds/TY_HALLOWEEN16.wav", "note": {"label": "ty_halloween16"}},
+    {"type": "WAV", "name": "TY_HALLOWEEN18", "language": 1033, "codepage": 0, "rva": 313896, "size": 31768, "sha256": "7bcce778d188dce3ff46067e52ff080da697a14423d841691c6db8051a706e2f", "kind": "sounds", "file": "sounds/TY_HALLOWEEN18.wav", "note": {"label": "ty_halloween18"}},
+    {"type": "WAV", "name": "TY_HALLOWEEN18B", "language": 1033, "codepage": 0, "rva": 345664, "size": 18036, "sha256": "89cecfd16a3dd0b019732f0b59ec4a434cec7e6b017d5570c4c0e70a1c1180a6", "kind": "sounds", "file": "sounds/TY_HALLOWEEN18B.wav", "note": {"label": "ty_halloween18b"}},
+    {"type": "WAV", "name": "TY_HALLOWEEN26", "language": 1033, "codepage": 0, "rva": 363704, "size": 36132, "sha256": "028693820c9f5cd7a7e1c21579003b85b902114d9a4bb50d4fb535b413b187d0", "kind": "sounds", "file": "sounds/TY_HALLOWEEN26.wav", "note": {"label": "ty_halloween26"}},
+    {"type": "WAV", "name": "TY_HALLOWEEN31", "language": 1033, "codepage": 0, "rva": 399840, "size": 51916, "sha256": "2cce608376d3db92c9a0e28a59b7a756c7d15f835035e31743c31cfcb6e8f625", "kind": "sounds", "file": "sounds/TY_HALLOWEEN31.wav", "note": {"label": "ty_halloween31"}},
+    {"type": "WAV", "name": "TY_HALLOWEEN40", "language": 1033, "codepage": 0, "rva": 451760, "size": 18932, "sha256": "bd490fd4c2567ec3dc74bda91b0463220f84697b6d851d7cae1f9b678fd623e9", "kind": "sounds", "file": "sounds/TY_HALLOWEEN40.wav", "note": {"label": "ty_halloween40"}},
+    {"type": "WAV", "name": "TY_HALLOWEEN42", "language": 1033, "codepage": 0, "rva": 470696, "size": 22520, "sha256": "bb0acd8f53f28123c7a8aadee5d1301c01f589b58002092a3b0ced21e6bffcd4", "kind": "sounds", "file": "sounds/TY_HALLOWEEN42.wav", "note": {"label": "ty_halloween42"}},
+    {"type": "WAV", "name": "TY_HALLOWEEN43", "language": 1033, "codepage": 0, "rva": 493216, "size": 31804, "sha256": "c457f8faa34e9a9463af2259af905a75301ca4d4f46e53295b4d7d64bc1f866c", "kind": "sounds", "file": "sounds/TY_HALLOWEEN43.wav", "note": {"label": "ty_halloween43"}},
+    {"type": "WAV", "name": "TY_HALLOWEEN45", "language": 1033, "codepage": 0, "rva": 525024, "size": 60260, "sha256": "da7cab1904350b3446cd9cc134b2b0f3fedc9a908f44c54826b7b99a4c8ebf0e", "kind": "sounds", "file": "sounds/TY_HALLOWEEN45.wav", "note": {"label": "ty_halloween45"}},
+    {"type": "WAV", "name": "TY_TERROR34", "language": 1033, "codepage": 0, "rva": 585288, "size": 207354, "sha256": "d23096904ed33e7311e9ef7a4dc0a2716e8c5d8d568a05485a711f8b0c0a726a", "kind": "sounds", "file": "sounds/TY_TERROR34.wav", "note": {"label": "ty_terror34"}},
+    {"type": "WAV", "name": "TY_TERROR35", "language": 1033, "codepage": 0, "rva": 792648, "size": 189510, "sha256": "9e045fa7b6371d9d6265c175beb580513a3a175663b6d6b1c08d8157706ff66f", "kind": "sounds", "file": "sounds/TY_TERROR35.wav", "note": {"label": "ty_terror35"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 982160, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 982240, "size": 102, "sha256": "e18670c9c3aedb3cbb7d9eb5eeb40bb822a497bffa997776152de73395835ac7", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 30208, "size": 76, "sha256": "532922030f54b3dd0e02a1f40b1d5afac745266d339f9c6ab27f7ee70e64cad6", "kind": "load info", "file": "load info.json"}
+  ]
+}

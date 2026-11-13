@@ -1,0 +1,6 @@
+{
+  "items": [
+    {"sprite": "Sprite_Food_C1", "name": "Cheese", "id": 10030, "flags": "0x00000003"},
+    {"sprite": "Sprite_Crum_C1", "name": "Cheese Crumb", "id": 10176, "flags": "0x00000001"}
+  ]
+}

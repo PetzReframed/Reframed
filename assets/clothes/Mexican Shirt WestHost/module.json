@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Mexican Shirt WestHost.clo",
+  "origin": "installation",
+  "size": 120809,
+  "sha256": "72446bd89d908432a809e72e58bd3cfeaa5864044244351c00b1cf22cf34a9cc",
+  "manifest": {
+    "source": "Resource/Clothes/Mexican Shirt WestHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 60000
+    },
+    "sha256": {
+      "pe/headers.bin": "9bfa152c8a96b59ff9d2534a18e4ff1a3c8bfc7fedf15293d23833f608db6877",
+      "pe/.text.bin": "e053b73a6b4bd6d03f590d58f6d3dc10ff416862fda18b6214b6d578f0392eaf",
+      "pe/.rdata.bin": "4a5ec79aa85557e4687e9246adfc3058116869846af08048642832609bd9fc83",
+      "pe/.data.bin": "a20e29cf4e476406fc83ddec70b33dbc6a79bf30a50cd24301d9c2baf23527ce",
+      "pe/.reloc.bin": "5965b70a240d3d9c51aaeb1d1ad352b35584de6868e3c01adc373d0cdff096f5",
+      "pe/debug.bin": "5b333506a17ffb8681e0db0100bf9f576cb15dd401c5e4b27aa8ce6cef30be04"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Admiral Shirt SouthHost/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "JOWL1", "language": 1033, "codepage": 0, "rva": 17376, "size": 5174, "sha256": "cc79a269c95fcde64c1cb8b1213653a3d5aeb8814e379ea8ff0681d1fa0b832c", "kind": "bitmaps", "file": "bitmaps/JOWL1.bmp"},
+    {"type": "BMP", "name": "MEXI03", "language": 1033, "codepage": 0, "rva": 22552, "size": 1652, "sha256": "84de910c0c37dd21882ee0b9128326ac00faf7630c384988e44248ed4f06d2db", "kind": "bitmaps", "file": "bitmaps/MEXI03.bmp"},
+    {"type": "CLZ", "name": "CLOT_SHIRTMEXWESTHOST", "language": 1033, "codepage": 0, "rva": 24208, "size": 2104, "sha256": "1a7b1a31c7fa41067f3255ac6b93e707dbe2c56964994efb6bd8a6bf22f95a45", "kind": "lnz", "file": "lnz/CLOT_SHIRTMEXWESTHOST.clz"},
+    {"type": "SPR", "name": "CLOT_SHIRTMEXWESTHOST", "language": 1033, "codepage": 0, "rva": 26312, "size": 39814, "sha256": "695ccbff8edc1f6ac1ed7fa546bd5b09875871287fe38cb33ab3828a87be6ff0", "kind": "sprites", "file": "sprites/CLOT_SHIRTMEXWESTHOST.spr", "note": {"label": "Mexican Shirt WestHost", "preview": "sprites/CLOT_SHIRTMEXWESTHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SHIRTMEXWESTHOST_AWAY", "language": 1033, "codepage": 0, "rva": 66128, "size": 9912, "sha256": "d00f3a26244081bf4f2863714aacf73d845caf0ffe32b1caae59a02f45485af7", "kind": "sprites", "file": "sprites/CLOT_SHIRTMEXWESTHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_SHIRTMEXWESTHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SHIRTMEXWESTHOST", "language": 1033, "codepage": 0, "rva": 76040, "size": 42, "sha256": "caeea9b5cc44b5cbfa71cd30f23aceb73e0b6aae8b2b548d1e89b464cc662267", "kind": "text", "file": "text/BEVENT_CLOT_SHIRTMEXWESTHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SHIRTMEXWESTHOST", "language": 1033, "codepage": 0, "rva": 76088, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_SHIRTMEXWESTHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 76136, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 76216, "size": 162, "sha256": "69820eefcba67898631021e6878e171f1220602a0660fcd1163dde6bc91f229d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17296, "size": 76, "sha256": "47c7033821c1c3838d0373f09cd8019e3bb363ff490fa66afcb0a78b6d9373af", "kind": "load info", "file": "load info.json"}
+  ]
+}

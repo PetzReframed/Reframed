@@ -47,9 +47,35 @@ export function createNativeCaseDrawing(world){
    const slice=(left,right,sourceLeft)=>{
     // Seed all decoded pixels from this span's destination. Transparent and
     // blended custom-skin runs therefore preserve their real background.
-    for(let y=0;y<height;y++)for(let x=0;x<width;x++){const to=(height-y)*pitch+x*3,from=offset(origin.field0+left+x-sourceLeft,origin.field4+row.field4+y);if(from<0){data[to]=0;data[to+1]=0;data[to+2]=0;}else{data[to]=pixels[from];data[to+1]=pixels[from+1];data[to+2]=pixels[from+2];}}
+    const seed=y=>{for(let x=0;x<width;x++){const to=(height-y)*pitch+x*3,from=offset(origin.field0+left+x-sourceLeft,origin.field4+row.field4+y);if(from<0){data[to]=0;data[to+1]=0;data[to+2]=0;}else{data[to]=pixels[from];data[to+1]=pixels[from+1];data[to+2]=pixels[from+2];}}};
+    const store=(y,top)=>{for(let x=Math.max(left,rowClip.field0);x<Math.min(right,rowClip.field8);x++){const to=offset(origin.field0+x,origin.field4+top);if(to<0)continue;const from=(height-y)*pitch+(sourceLeft+x-left)*3;pixels[to]=data[from];pixels[to+1]=data[from+1];pixels[to+2]=data[from+2];}};
+    // Speed (port): a row's in-screen pixels are one run of the surface, so
+    // each loop moves it whole (rowSteady below); the per-pixel bodies above
+    // remain for every other surface, record and out-of-range row.
+    if(rowSteady(pixels,stride,screenWidth,screenHeight,width,height,left,right,sourceLeft,origin,row,null)){
+     const base=origin.field0+left-sourceLeft,first=Math.max(0,-base),last=Math.max(first,Math.min(width,screenWidth-base)),size=(last-first)*3,total=typedLength.call(pixels);
+     for(let y=0;y<height;y++){
+      const to=(height-y)*pitch,line=origin.field4+row.field4+y;
+      if(line<0||line>=screenHeight||size===0){typedFill.call(data,0,to,to+width*3);continue;}
+      const from=(screenHeight-1-line)*stride+(base+first)*3;
+      if(from<0||from+size>total){seed(y);continue;}
+      if(first>0)typedFill.call(data,0,to,to+first*3);
+      typedSet.call(data,typedSubarray.call(pixels,from,from+size),to+first*3);
+      if(last<width)typedFill.call(data,0,to+last*3,to+width*3);
+     }
+    }else for(let y=0;y<height;y++)seed(y);
     renderer.draw(s.field3c24,frame,scratch,area,area,253);
-    for(let y=0;y<Math.min(height,row.fieldc-row.field4);y++){const top=row.field4+y;if(top<rowClip.field4||top>=rowClip.fieldc)continue;for(let x=Math.max(left,rowClip.field0);x<Math.min(right,rowClip.field8);x++){const to=offset(origin.field0+x,origin.field4+top);if(to<0)continue;const from=(height-y)*pitch+(sourceLeft+x-left)*3;pixels[to]=data[from];pixels[to+1]=data[from+1];pixels[to+2]=data[from+2];}}
+    if(rowSteady(pixels,stride,screenWidth,screenHeight,width,height,left,right,sourceLeft,origin,row,rowClip)){
+     const x0=origin.field0,y0=origin.field4,rowTop=row.field4,rows=Math.min(height,row.fieldc-rowTop),clipTop=rowClip.field4,clipBottom=rowClip.fieldc;
+     const first=Math.max(left,rowClip.field0,-x0),last=Math.min(right,rowClip.field8,screenWidth-x0),size=(last-first)*3,total=typedLength.call(pixels);
+     for(let y=0;y<rows;y++){
+      const top=rowTop+y,line=y0+top;
+      if(top<clipTop||top>=clipBottom||line<0||line>=screenHeight||size<=0)continue;
+      const to=(screenHeight-1-line)*stride+(x0+first)*3,from=(height-y)*pitch+(sourceLeft+first-left)*3;
+      if(to<0||to+size>total||from<0||from+size>data.length){store(y,top);continue;}
+      typedSet.call(pixels,typedSubarray.call(data,from,from+size),to);
+     }
+    }else for(let y=0;y<Math.min(height,row.fieldc-row.field4);y++){const top=row.field4+y;if(top<rowClip.field4||top>=rowClip.fieldc)continue;store(y,top);}
    };
    try{slice(row.field0,row.field0+2,0);for(let x=row.field0+2;x<row.field8-2;){const end=Math.min(row.field8-2,x+width-4);slice(x,end,2);x=end;}slice(row.field8-2,row.field8,width-2);}finally{textures.unlock(destination);}
   };
@@ -120,6 +146,21 @@ export function createNativeCaseDrawing(world){
  return{draw,invoke};
 }
 
+// Whole-row copies of a Case row slice (paintRow) stand for its per-pixel
+// loops only while nothing they read can change or be observed between
+// pixels: the surface is an intrinsic Uint8Array (its length, set and subarray
+// are the intrinsics'), every size and position is an integer, and origin, row
+// and the clip (when given) are stable scalar records (gridData) with integer
+// fields. The loops then only read those values and store bytes into the
+// private scratch or the surface, neither of which can back them.
+const TYPED_ARRAY_PROTOTYPE=Object.getPrototypeOf(Uint8Array.prototype),typedLength=Object.getOwnPropertyDescriptor(TYPED_ARRAY_PROTOTYPE,'length').get,typedSet=TYPED_ARRAY_PROTOTYPE.set,typedSubarray=TYPED_ARRAY_PROTOTYPE.subarray,typedFill=TYPED_ARRAY_PROTOTYPE.fill;
+const rowIntegers=(value,names,pixelBuffer)=>{if(!gridData(value,names,pixelBuffer))return false;for(const name of names)if(!Number.isInteger(value[name]))return false;return true;};
+function rowSteady(pixels,stride,screenWidth,screenHeight,width,height,left,right,sourceLeft,origin,row,clip){
+ if(!ArrayBuffer.isView(pixels)||Object.getPrototypeOf(pixels)!==Uint8Array.prototype||Object.hasOwn(pixels,'buffer'))return false;
+ const buffer=pixels.buffer;if(!(buffer instanceof ArrayBuffer)&&!(typeof SharedArrayBuffer==='function'&&buffer instanceof SharedArrayBuffer))return false;
+ if(!Number.isInteger(stride)||!Number.isInteger(screenWidth)||!Number.isInteger(screenHeight)||!Number.isInteger(width)||!Number.isInteger(height)||!Number.isInteger(left)||!Number.isInteger(right)||!Number.isInteger(sourceLeft))return false;
+ return rowIntegers(origin,gridPointFields,buffer)&&rowIntegers(row,gridRectFields,buffer)&&(clip===null||rowIntegers(clip,gridRectFields,buffer));
+}
 // The expanded Case controls share one border. Original button interiors and
 // icons remain native artwork; their separate bevels must not leave seams.
 const gridRectFields=['field0','field4','field8','fieldc'],gridPointFields=['field0','field4'];

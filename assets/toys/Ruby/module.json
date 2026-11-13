@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Ruby.toy",
+  "origin": "installation",
+  "size": 91455,
+  "sha256": "4097f476b3592680ca47afac6bf6d0ed4bd5d89cfd0b6b8a518438344a7c7634",
+  "manifest": {
+    "source": "Resource/Toyz/Ruby.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 32768,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 49152,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 53248,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 28688
+    },
+    "sha256": {
+      "pe/headers.bin": "dc4c288d9c779f6ca917a6181b11b899182f1bd71a85b579d0d81c87f4e5db20",
+      "pe/.text.bin": "2711ca9f6264a952d46aa12d836dfe6f92dfb2705926ef15a7c3ece4242ad31f",
+      "pe/.rdata.bin": "2240f24e8a186d47d0239d505b69f22c4c8da77f760fb38e4aa559f57b9c0e48",
+      "pe/.data.bin": "e52e7838c8a91dd94e4e7a9bcfbb3e09fc9c7796cbba7ba1eca656e9e7af989a",
+      "pe/.reloc.bin": "9323a1b315ddc1dc5036ec91692dd5554cec692366fc554cc3c40e7455bf0b40",
+      "pe/debug.bin": "a23c2f43b9352f8fb86bffe7dd5abd7c0d3195aa44840afabf956dd65cc8e5e8"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Diamond/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "SHEL_J3", "language": 1033, "codepage": 0, "rva": 17368, "size": 7259, "sha256": "65738561954cff8a89486e02568cecb5419d035f4d37b43f771dd27ef18e8f12", "kind": "sprites", "file": "sprites/SHEL_J3.spr", "note": {"label": "Ruby", "preview": "sprites/SHEL_J3.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SHEL_J3_AWAY", "language": 1033, "codepage": 0, "rva": 24632, "size": 1041, "sha256": "7a65f0390ef620784cee584c275c5f17408c85c1064d3ed70ab184775939747c", "kind": "sprites", "file": "sprites/SHEL_J3_AWAY.spr", "note": {"preview": "sprites/SHEL_J3_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_SHEL_J3", "language": 1033, "codepage": 0, "rva": 17280, "size": 84, "sha256": "b7382c4cb00124aa1e5c833a5322e28089d626c55d16b459f57b94657ae7a888", "kind": "text", "file": "text/BEVENT_SHEL_J3.txt"},
+    {"type": "TXT", "name": "SOUNDS_SHEL_J3", "language": 1033, "codepage": 0, "rva": 25680, "size": 98, "sha256": "d6e25c493e6733dc18a065a43d0fe159c451640466826771bbb7b86042450669", "kind": "text", "file": "text/SOUNDS_SHEL_J3.txt"},
+    {"type": "WAV", "name": "GLASSDROP1", "language": 1033, "codepage": 0, "rva": 25784, "size": 9924, "sha256": "ec30bee331d8f41dae31dd0d841d3be8a21eeb61a5ea31069aac561e57231e91", "kind": "sounds", "file": "sounds/GLASSDROP1.wav", "note": {"label": "glassdrop1"}},
+    {"type": "WAV", "name": "GLASSDROP2", "language": 1033, "codepage": 0, "rva": 35712, "size": 4846, "sha256": "c8b5a33d8df5bb1a5a0c0b1e64dc02754516fee9d81a0611e22fa2a8b9db8727", "kind": "sounds", "file": "sounds/GLASSDROP2.wav", "note": {"label": "glassdrop2"}},
+    {"type": "WAV", "name": "GLASSDROP3", "language": 1033, "codepage": 0, "rva": 40560, "size": 4362, "sha256": "9b1dd3fba1c906c06cbab2f7347b9d95584dcc908ca16f194dd7b2bf26996f60", "kind": "sounds", "file": "sounds/GLASSDROP3.wav", "note": {"label": "glassdrop3"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 44928, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 45008, "size": 62, "sha256": "4371c41358ecaf3276c487cf47258546a3b5461ea4fabb605626a9bfbe9893c8", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17200, "size": 76, "sha256": "0d6f78796c796752c4d2e45c34a5955caad05bde6689236ee5a2143f5defb7e2", "kind": "load info", "file": "load info.json"}
+  ]
+}

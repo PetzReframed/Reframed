@@ -1,0 +1,33 @@
+[Flat Clothing] ; Sherriff Vest
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+Shirt
+; textures                           isremapable    width height (optional)
+\art\textures\bluesocks.bmp		0
+\art\textures\tanrib.bmp		1
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+18      39    -1      1     -1       1         0       1      
+42      39    -1      1     -1       1         0       1       
+50      39    -1      1     -1       1         0       1       
+;54     39    -1      1     -1       1         0       1       
+48      39    -1      1     -1       1         0       1       
+7      15    -1      1     -1       1         0       -1       
+31      15    -1      1     -1       1         0       -1          
+#1 ; Cat
+38     39    -1      1     -1       1         0       1      
+39      39    -1      1     -1       1         0       1       
+ 6      39    -1      1     -1       1         0       1          
+2      39    -1      1     -1       1         0       1       
+12      15    -1      1     -1       1         0       -1       
+13      15    -1      1     -1       1         0       -1       
+36      39    -1      1     -1       1         0       1      
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+;50     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+#1 ; Cat
+;6     82    -.1,.9,-.7  15    -1      4     -1       1       -1       0
+##
+end ; paintballs

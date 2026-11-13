@@ -1,0 +1,14 @@
+Sounds root path=Art\Sprites\Toyz\Bone_X1\Sounds
+al_chewbone01.wav
+al_chewbone02.wav
+al_chewbone03.wav
+al_chewbone04.wav
+al_chewbone05.wav
+al_chewbone06.wav
+al_chewbone07.wav
+al_chewbone08.wav
+al_chewbone09.wav
+al_chewbone10.wav
+al_chewbone11.wav
+al_chewbone12.wav
+al_chewbone13.wav

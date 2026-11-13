@@ -22,16 +22,20 @@ export const BROWSER_GAME_SPEED_MENU=Object.freeze({parent:'menu.options',text:'
  Object.freeze({id:61302,text:'2x',speed:2}),Object.freeze({id:61303,text:'3x',speed:3})])});
 export function createBrowserGameSpeed({now}){
  if(typeof now!=='function')throw TypeError('Game speed requires a monotonic clock.');
- let rate=1,realAt=0,gameAt=0;const listeners=new Set();
- const clock=()=>gameAt+(now()-realAt)*rate;
+ let rate=1,realAt=0,gameAt=0,frozen=null,holds=0;const listeners=new Set();
+ const clock=()=>frozen??gameAt+(now()-realAt)*rate;
  return Object.freeze({
   get rate(){return rate;},
   now:clock,
   delay:ms=>ms/rate,
-  reach(target){if(rate!==1&&clock()<target){gameAt=target;realAt=now();}},
+  reach(target){if(frozen===null&&rate!==1&&clock()<target){gameAt=target;realAt=now();}},
+  // Port addition (load on demand, native-asset-store.js): while the world is held for a room's files the tick
+  // clock stands still and then goes on from where it stopped; calendar time stays real. Holds nest.
+  freeze(){if(holds++===0)frozen=clock();},
+  thaw(){if(holds===0)throw Error('Game speed has no hold to end.');if(--holds===0){gameAt=frozen;realAt=now();frozen=null;}},
   set(value){
    if(!BROWSER_GAME_SPEEDS.includes(value))throw RangeError('Game speed must be 1, 2 or 3.');
-   if(value===rate)return;gameAt=clock();realAt=now();rate=value;
+   if(value===rate)return;if(frozen===null){gameAt=clock();realAt=now();}rate=value;
    for(const listener of listeners)listener(value);
   },
   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},

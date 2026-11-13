@@ -17,6 +17,7 @@ import {
   NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE,
 } from "./native-resource-library.js";
 import { decodeNativeBase64, nativeEncodedLength } from "./native-base64.js";
+import { nativeApplicationBytesProof } from "./native-application-loader.js";
 import { NATIVE_PIG_BUNNY_ICONS } from "./native-pig-bunny-icons.js";
 import { NATIVE_BUNNY_SOUND_FILES } from "./native-pig-bunny-sounds.js";
 
@@ -125,7 +126,9 @@ export function createNativeResourceModuleRegistry() {
     return value;
   };
   // A deferred row (a scene packet not fetched yet) has metadata only.
-  const loaded = value => value.bytes ?? fail(`deferred resource ${value.resource.container ?? ""}:${value.resource.type}:${value.resource.name} is not loaded`);
+  // Port addition (native-asset-store.js, shadow mode only): told of each row a native call reads.
+  let observer = null;
+  const loaded = value => { if (observer !== null) observer(value.resource); return value.bytes ?? fail(`deferred resource ${value.resource.container ?? ""}:${value.resource.type}:${value.resource.name} is not loaded`); };
   const lease = handle => {
     const bytes = leases.get(handle);
     if (!bytes) fail("foreign or released resource handle");
@@ -156,8 +159,15 @@ export function createNativeResourceModuleRegistry() {
     hostServices,
     diagnostics: () => ({loads, releases, outstandingLoads: leases.size}),
   });
-  moduleRegistries.set(registry, {modules, records});
+  moduleRegistries.set(registry, {modules, records, observe(callback) { observer = callback; }});
   return registry;
+}
+
+// observer(resource) is called for every row SizeofResource/LoadResource read from then on (null: none).
+export function observeNativeResourceReads(registry, observer) {
+  const state = moduleRegistries.get(registry);
+  if (!state || (observer !== null && typeof observer !== "function")) fail("explicit registry and read observer");
+  state.observe(observer);
 }
 
 // Optional post-validation deduplication. Only authenticated private filesystem
@@ -302,6 +312,8 @@ function lnzInventory(bytes) {
   }
   return { adult, references };
 }
+// The packet builder for a player's breed file applies the same rule (custom-breed-file.js).
+export { lnzInventory as nativeLnzInventory };
 
 export function createNativeTextureResourcesFromPayload(options) {
   return createNativeResourcesFromPayload(options, false);
@@ -461,7 +473,8 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
     if (bytes === "shape" || bytes === "size") fail("invalid bounded base64");
     if (bytes === "noncanonical") fail("noncanonical base64 or size mismatch");
     if (!reuse) {
-      if (await sha256(bytes) !== job.sha256) fail("resource SHA-256 mismatch");
+      // The bundle's builder and the loader already proved this digest for a transported array (bytes is its copy).
+      if (nativeApplicationBytesProof(job.encoded) !== job.sha256 && await sha256(bytes) !== job.sha256) fail("resource SHA-256 mismatch");
       if (transported) verifiedTransported.set(job.encoded, { sha256: job.sha256, bytes });
     }
     signal?.throwIfAborted();

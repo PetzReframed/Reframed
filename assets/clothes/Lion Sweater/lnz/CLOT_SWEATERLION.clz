@@ -1,0 +1,53 @@
+[Flat Clothing] ; Lion Sweater
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+Shirt
+; textures                           isremapable    width height (optional)
+\art\textures\hair10.bmp             1
+\art\textures\hair6.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+54      15     244      1     -1       1         0       1
+18      15     244      1     -1       1         0       1
+42      15     244      1     -1       1         0       1
+50      15     244      1     -1       1         0       1
+48      15     244      1     -1       1         0       1
+ 7      15     244      1     -1       1         0       1
+31      15     244      1     -1       1         0       1
+23      55     244      4     -1       5         0       -1
+47      55     244      4     -1       5         0       -1
+37      19     244      1     -1       1         0       1
+33      19     244      1     -1       1         0       1
+34      19     244      1     -1       1         0       1
+35      19     244      1     -1       1         0       1
+13      19     244      1     -1       1         0       1
+9       19     244      1     -1       1         0       1
+10      19     244      1     -1       1         0       1
+11      19     244      1     -1       1         0       1
+#1 ; Cat
+38      19     244     1     -1       1         0       1
+39      19     244    1     -1       1         0       1
+ 6      19     244    1     -1       1         0       1
+ 2      15     244    1     -1       1         0       1
+12      19     244    1     -1       1         0       1
+63      55     244    4     -1       5         0      -1
+22      19     244    1     -1       1         0      1
+16      19     244    1     -1       1         0      1
+17      19     244    1     -1       1         0      1
+18      19    244    1     -1       1         0       1
+13      19     244    1     -1       1         0       1
+64      55     244    4     -1      5         0       -1
+23      19    244    1     -1       1         0       1
+19      19    244    1     -1       1         0       1
+20      19     244     1     -1       1         0       1
+21      19     244     1     -1       1         0       1
+36      19     244    1     -1       1         0       1
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+;50     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+#1 ; Cat
+; 6     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+##
+end ; paintballs

@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Sherrif Star WestHost.clo",
+  "origin": "installation",
+  "size": 78116,
+  "sha256": "28ca861d7dbe0f0056fb2d6104f4103f226a824776d5af060d36fa9fd0e72cc0",
+  "manifest": {
+    "source": "Resource/Clothes/Sherrif Star WestHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 12032
+    },
+    "sha256": {
+      "pe/headers.bin": "5ade3af04b344c1e10959055c40489a4bcec83d988314e9d2120d22936e8ad33",
+      "pe/.text.bin": "4028bc273aaea55a1f592ee07cacb83d3a708fb6e39397795dacf3f75b19e4f6",
+      "pe/.rdata.bin": "35211b564638b1dbb6913e7bf34d880a044ae9cb03304ef0974f85e71fde9686",
+      "pe/.data.bin": "bbfa3d525ec948a356c8218a5e132790e137066bdad02080e862cb9d5861cb95",
+      "pe/.reloc.bin": "5a559eb23c1c56114c7c9320cf5dc035ee17c346d989bc169b8d564053311cfc",
+      "pe/debug.bin": "198dc12cc579f61df5a3bbf7bc1f2f9fc0b24409c270a111d5d41d830089e7f7"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Admiral Hat SouthHost/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21232, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "CLZ", "name": "CLOT_NOSESTARWESTHOST", "language": 1033, "codepage": 0, "rva": 30504, "size": 1669, "sha256": "de2fc90df7eeff1ef23d1821b2150cc6f3212cfd588149b19512fca3bd981667", "kind": "lnz", "file": "lnz/CLOT_NOSESTARWESTHOST.clz"},
+    {"type": "TXT", "name": "BEVENT_CLOT_NOSESTARWESTHOST", "language": 1033, "codepage": 0, "rva": 32176, "size": 42, "sha256": "23ba21ce809147c4d3d82141134dcb0f3b69a9cabc8a377de1a50515054bc8e1", "kind": "text", "file": "text/BEVENT_CLOT_NOSESTARWESTHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_NOSESTARWESTHOST", "language": 1033, "codepage": 0, "rva": 32224, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_NOSESTARWESTHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 32272, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 32352, "size": 158, "sha256": "4610c2da4ca352df20d1f0d808cf05c7c2a0a833e330399ca6cefa57da09da48", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21152, "size": 76, "sha256": "896cbfc19cae5231b69c69fa1d6fef035a64d456e82c5c8c7adf66a7bdf6e94b", "kind": "load info", "file": "load info.json"}
+  ]
+}

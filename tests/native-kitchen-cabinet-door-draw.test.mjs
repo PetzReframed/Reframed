@@ -25,7 +25,7 @@ import {createNativePictureFrameBitmap} from '../web/native-picture-frame-bitmap
 // transparent seam between the door and the interior.
 const W=1024,H=400,NODE='Toyz/';
 const resources={};
-const add=(file,inventory,names)=>{const bytes=readFileSync(new URL(`../assets/source/Resource/${file}`,import.meta.url));for(const name of names){const r=inventory.resources.find(x=>x.name===name);resources[name]=new Uint8Array(bytes.buffer,bytes.byteOffset+r.offset,r.size);}};
+const add=(file,inventory,names)=>{const bytes=readFileSync(new URL(`../build/assets/source/Resource/${file}`,import.meta.url));for(const name of names){const r=inventory.resources.find(x=>x.name===name);resources[name]=new Uint8Array(bytes.buffer,bytes.byteOffset+r.offset,r.size);}};
 add('Area/Kitchen.env',NATIVE_KITCHEN_RESOURCE_INVENTORY[0],['KITCHEN_CABINETD','KITCHEN_CABINETE']);
 const TOYS={'Candy Hearts':'TBOX_H1_AWAY','Green Picture Frame':'PICT_D2_AWAY'},row=name=>NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container===NODE+name+'.toy');
 for(const [name,away] of Object.entries(TOYS))add(NODE+name+'.toy',row(name),[away]);

@@ -11,6 +11,7 @@ import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 const MISSPELLED_DISK=Uint8Array.from('Yellow Flying Disc\0',c=>c.charCodeAt(0));
 
 // MiniGame::GivePrize593b70. A borrowed filename is selected from the native
@@ -23,7 +24,7 @@ export function createNativeMiniGamePrize(world){
  function invoke(a,t,slot,...args){
   if(world.invokeNativeMiniGamePrizeVirtual!==undefined)return call('invokeNativeMiniGamePrizeVirtual',a,t,slot,...args);
   if(slot===0x2a4&&isNativeMiniGameTable(t))return createNativeMiniGameSound(world).play(...args);
-  if(slot===0x20&&(t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib||isNativeSceneAreaTable(t)||isNativeAdoptionAreaTable(t)||isNativeFamilyRoomAreaTable(t)||isNativeNurseryAreaTable(t)))return createNativeHostToyInitialization(world).initialize(a,...args);
+  if(slot===0x20&&(t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib||isNativeSceneAreaTable(t)||isNativeAdoptionAreaTable(t)||isNativeFamilyRoomAreaTable(t)||isNativeNurseryAreaTable(t)||isNativeEditorAreaTable(t)))return createNativeHostToyInitialization(world).initialize(a,...args);
   if(slot===0x38&&t===NATIVE_MINI_GAME_SMOKE_TABLES.root)return createNativeAlpoDrawPoint(a,world).setDrawPoint(...args);
   return call('invokeUnknownNativeMiniGamePrizeVirtual',a,t,slot,...args);
  }

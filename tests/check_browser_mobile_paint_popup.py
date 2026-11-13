@@ -6,6 +6,7 @@ import argparse,hashlib,json,subprocess,threading,time,traceback
 from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 from petz.assets import PeFile,AssetStore
 from petz.native_application_ui_resources import native_application_ui_sources
 FIXTURE=Path(__file__).with_name('browser-mobile-paint-popup-fixture.mjs')

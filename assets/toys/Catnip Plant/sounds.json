@@ -1,0 +1,5 @@
+{
+ "BOWLDROP": {"file": "sounds/BOWLDROP.wav", "label": "bowldrop", "format": "IMA ADPCM, 22050 Hz, mono, 0.485 s", "lists": {"Toyz/Blue Dog Food Bowl.toy SOUNDS_BOWL_D2": [0], "Toyz/Catnip Plant.toy SOUNDS_BOWL_N1": [0], "Toyz/Feeder.toy SOUNDS_FEEDER_X1": [0], "Toyz/Gray Dog Food Bowl.toy SOUNDS_BOWL_D1": [0], "Toyz/Green Cat Food Bowl.toy SOUNDS_BOWL_C2": [0], "Toyz/Red Cat Food Bowl.toy SOUNDS_BOWL_C1": [0]}},
+ "TCATNIP2": {"file": "sounds/TCATNIP2.wav", "label": "tcatnip2", "format": "IMA ADPCM, 22050 Hz, mono, 3.380 s", "lists": {"Toyz/Catnip Plant.toy SOUNDS_BOWL_N1": [1]}},
+ "TCATNIP3": {"file": "sounds/TCATNIP3.wav", "label": "tcatnip3", "format": "IMA ADPCM, 22050 Hz, mono, 2.618 s", "lists": {"Toyz/Catnip Plant.toy SOUNDS_BOWL_N1": [2]}}
+}

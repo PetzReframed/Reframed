@@ -1,0 +1,20 @@
+{
+ "FO_COMEOUT01": {"file": "sounds/FO_COMEOUT01.wav", "label": "fo_comeout01", "format": "IMA ADPCM, 22050 Hz, mono, 0.816 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [0]}},
+ "FO_COMEOUT02": {"file": "sounds/FO_COMEOUT02.wav", "label": "fo_comeout02", "format": "IMA ADPCM, 22050 Hz, mono, 0.674 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [1]}},
+ "FO_FFTGESTUREDOWN": {"file": "sounds/FO_FFTGESTUREDOWN.wav", "label": "fo_fftgesturedown", "format": "IMA ADPCM, 22050 Hz, mono, 0.291 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [9]}},
+ "FO_FFTGESTUREHERE": {"file": "sounds/FO_FFTGESTUREHERE.wav", "label": "fo_fftgesturehere", "format": "IMA ADPCM, 22050 Hz, mono, 0.342 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [5]}},
+ "FO_FFTGESTURELFT": {"file": "sounds/FO_FFTGESTURELFT.wav", "label": "fo_fftgesturelft", "format": "IMA ADPCM, 22050 Hz, mono, 0.304 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [6]}},
+ "FO_FFTGESTURERIT": {"file": "sounds/FO_FFTGESTURERIT.wav", "label": "fo_fftgesturerit", "format": "IMA ADPCM, 22050 Hz, mono, 0.297 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [7]}},
+ "FO_FFTGESTUREUP": {"file": "sounds/FO_FFTGESTUREUP.wav", "label": "fo_fftgestureup", "format": "IMA ADPCM, 22050 Hz, mono, 0.298 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [8]}},
+ "FO_PETCHFUR01": {"file": "sounds/FO_PETCHFUR01.wav", "label": "fo_petchfur01", "format": "IMA ADPCM, 22050 Hz, mono, 0.425 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [14]}},
+ "FO_PETCHFUR02": {"file": "sounds/FO_PETCHFUR02.wav", "label": "fo_petchfur02", "format": "IMA ADPCM, 22050 Hz, mono, 0.641 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [15]}},
+ "FO_PETCHFUR03": {"file": "sounds/FO_PETCHFUR03.wav", "label": "fo_petchfur03", "format": "IMA ADPCM, 22050 Hz, mono, 0.763 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [16]}},
+ "FO_PETCHFUR04": {"file": "sounds/FO_PETCHFUR04.wav", "label": "fo_petchfur04", "format": "IMA ADPCM, 22050 Hz, mono, 0.581 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [17]}},
+ "FO_PETFUR01": {"file": "sounds/FO_PETFUR01.wav", "label": "fo_petfur01", "format": "IMA ADPCM, 22050 Hz, mono, 0.512 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [10]}},
+ "FO_PETFUR02": {"file": "sounds/FO_PETFUR02.wav", "label": "fo_petfur02", "format": "IMA ADPCM, 22050 Hz, mono, 0.551 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [12]}},
+ "FO_PETFUR03": {"file": "sounds/FO_PETFUR03.wav", "label": "fo_petfur03", "format": "IMA ADPCM, 22050 Hz, mono, 0.409 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [13]}},
+ "FO_PETFUR04": {"file": "sounds/FO_PETFUR04.wav", "label": "fo_petfur04", "format": "IMA ADPCM, 22050 Hz, mono, 0.403 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [11]}},
+ "KISSKISS1": {"file": "sounds/KISSKISS1.wav", "label": "kisskiss1", "format": "IMA ADPCM, 22050 Hz, mono, 0.566 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [3]}},
+ "KISSKISS2": {"file": "sounds/KISSKISS2.wav", "label": "kisskiss2", "format": "IMA ADPCM, 22050 Hz, mono, 0.308 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [4]}},
+ "WHISTLE2": {"file": "sounds/WHISTLE2.wav", "label": "whistle2", "format": "IMA ADPCM, 22050 Hz, mono, 0.421 s", "lists": {"Petz 5 Rez.dll SOUNDS_CURSOR": [2]}}
+}

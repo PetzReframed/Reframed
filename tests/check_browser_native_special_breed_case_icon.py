@@ -9,7 +9,9 @@ life-stage string 1100 beside them (owner-approved, always on, from
 python -m petz.import_assets --petz4-breeds-only). An isolated profile with no
 pets, with the pigs and bunnies switch off, imports read-only
 copies of a Petz 4 Bunny cat and a Petz 4 Pig dog from local/import-from/pets
-with File > Import From > Petz 3... (Manual Search), opens the Case popup with
+by uploading each in File > Local Files... (the Petz folder: identified as a Petz 3
+or Petz 4 pet and imported by the Petz 3 importer with the file already chosen,
+which File > Import From > Petz 3... was), opens the Case popup with
 the pointer and checks both rows: listed, the cache holds both breeds with the
 restored bitmap and life-stage words, each row's icon is that bitmap and draws
 non-empty, and the game keeps running. The server is this check's own, on a free port."""
@@ -57,23 +59,36 @@ def run(browser, origin, runtime):
         def dialog(template):
             box = page.locator(f'[data-native-dialog-id="{template}"]'); box.wait_for(state='visible', timeout=60000); return box
 
+        files = page.locator('[data-browser-options=local-files]')
+
+        def idle_files():
+            page.wait_for_function("()=>{const d=document.querySelector('[data-browser-options=local-files] [role=dialog]');return !d||d.getAttribute('aria-busy')==='false';}", timeout=240000)
+
+        def open_files():
+            if not files.count():
+                page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
+                page.get_by_role('menuitem', name='Local Files...', exact=True).click(); files.wait_for(state='visible', timeout=30000)
+            idle_files()
+
+        def close_files():
+            """The window is closed once its import has ended, before the game area or the menus are used."""
+            if files.count():
+                idle_files(); files.get_by_role('button', name='Close', exact=True).last.click(); files.wait_for(state='detached', timeout=30000)
+
+
         def import_pet(path, count):
-            page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
-            page.get_by_role('menuitem', name='Import From', exact=True).click()
-            page.get_by_role('menuitem', name='Petz 3...', exact=True).click()
-            page.locator('[data-native-dialog-id="189"],[data-native-dialog-id="168"]').first.wait_for(state='visible', timeout=60000)
+            """Uploaded in the Petz folder: the owner's name first when the game asks it (dialog 189), then dialog 192."""
+            open_files(); files.locator('input[type=file]').set_input_files(str(path))
+            page.locator('[data-native-dialog-id="189"],[data-native-dialog-id="192"]').first.wait_for(state='visible', timeout=60000)
             if page.locator('[data-native-dialog-id="189"]').count():
                 name = dialog(189); name.locator('[data-native-control-id="1211"]').click(); page.keyboard.press('Control+A'); page.keyboard.type('Robin')
                 name.locator('[data-native-control-id="1"]').click(); name.wait_for(state='detached', timeout=60000)
-            choice = dialog(168); choice.locator('[data-native-control-id="1137"]').click(); choice.wait_for(state='detached', timeout=60000)
-            picker = page.locator('dialog[data-native-open-file="true"]'); picker.wait_for(state='visible', timeout=60000)
-            picker.locator('input[type=file]').set_input_files(str(path))
-            poll("()=>!document.querySelector('dialog[data-native-open-file] button.nd-push').disabled")
-            picker.get_by_role('button', name='Open', exact=True).click(); picker.wait_for(state='detached', timeout=60000)
             confirm = dialog(192); confirm.locator('[data-native-control-id="1"]').click(); confirm.wait_for(state='detached', timeout=60000)
             wait_native(page, f"R=>R.owners.world.global66aa04==={count}", timeout=240)
+            idle_files(); line = files.locator(f'[data-local-files-results] [data-name="{path.name}"]')
+            assert line.get_attribute('data-code') == 'pet-imported-now', line.inner_text()
 
-        import_pet(PETS / 'Cotton.pet', 1); import_pet(PETS / 'Wilbur.pet', 2)
+        import_pet(PETS / 'Cotton.pet', 1); import_pet(PETS / 'Wilbur.pet', 2); close_files()
         out['roster'] = sorted(native(page, ROSTER)); assert out['roster'] == ['Cotton', 'Wilbur'], out
         out['adoption'] = native(page, ADOPTION)
         out['genes'] = native(page, GENES)

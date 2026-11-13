@@ -1,0 +1,77 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Leather Pants.clo",
+  "origin": "installation",
+  "size": 120752,
+  "sha256": "89a1079d4bed631f1fb601d9f9338177648fdda94ab2976151fb770b693c2f87",
+  "manifest": {
+    "source": "Resource/Clothes/Leather Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 60672
+    },
+    "sha256": {
+      "pe/headers.bin": "3dca7acd132678f4bf5ca748a23baa8c623057b4545a52601aa0aa746b959131",
+      "pe/.text.bin": "e22db57e4fe1642e8484803ecadf875f64f3c117b5081a529670f816215feb38",
+      "pe/.rdata.bin": "cf7a4ee5c661deb9ea9992ff8db66db954266c1278bb901c57a5dcfb8496ee2d",
+      "pe/.data.bin": "2a5606dc9c27404be54da18bfd9a4634bbeb170337895bf85a1454ab823be03e",
+      "pe/.reloc.bin": "53a77443a8d60c6fbed7fdd184b86d915668529b980f302a0a93e9c7b1579039",
+      "pe/debug.bin": "48e0e0fa570346446b78babc97db50b9d0320f304c6df43ba86fe7952c846e95"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Vest/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Circus Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "LEATHER2", "language": 1033, "codepage": 0, "rva": 72576, "size": 2100, "sha256": "3bb2f966e690ce3f1214563a2d2a286f38db360db97ad26cb307a0a7f68cb8ac", "kind": "bitmaps", "file": "bitmaps/LEATHER2.bmp"},
+    {"type": "BMP", "name": "TIGHTS", "language": 1033, "codepage": 0, "rva": 74752, "size": 2100, "sha256": "af67b380e8de80f95c7a5cc475ae3e73a1084540daf1a1225fa801310b788ea4", "kind": "bitmaps", "file": "bitmaps/TIGHTS.bmp"},
+    {"type": "CLZ", "name": "CLOT_PANTSLEATHER", "language": 1033, "codepage": 0, "rva": 17408, "size": 1510, "sha256": "796fdbf42cf72635bc92623bfb13111b1e821d7ea821a80144e8da4e94d39cfb", "kind": "lnz", "file": "lnz/CLOT_PANTSLEATHER.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSLEATHER", "language": 1033, "codepage": 0, "rva": 18920, "size": 47984, "sha256": "467333580fe4e618542086b98afc2d147fc4a04b335f61b44fbcff28cf6de677", "kind": "sprites", "file": "sprites/CLOT_PANTSLEATHER.spr", "note": {"label": "Leather Pants", "preview": "sprites/CLOT_PANTSLEATHER.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSLEATHER_AWAY", "language": 1033, "codepage": 0, "rva": 66904, "size": 5668, "sha256": "c4025409f7eba9a83b7a1c2f5efb01b48dab262754d016632141878ea367b593", "kind": "sprites", "file": "sprites/CLOT_PANTSLEATHER_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSLEATHER_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSLEATHER", "language": 1033, "codepage": 0, "rva": 17360, "size": 42, "sha256": "a946ddfc5fca8a07b86bd8869a54f603baa05d1867885928997df08dadffd589", "kind": "text", "file": "text/BEVENT_CLOT_PANTSLEATHER.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSLEATHER", "language": 1033, "codepage": 0, "rva": 74680, "size": 66, "sha256": "0b65c16b4f81b7d8092310a08b7aa2413382e7bf223bfceb51d6908e7119b115", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSLEATHER.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 76856, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 76936, "size": 118, "sha256": "bb25ba6dccb6526764da4717b18f1eb02cdc4da2f9f0f30e5a938ae77ee1e86d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17280, "size": 76, "sha256": "0b139dcdec8239ff2bf5f580301e9b4c45e2d917d860c14dcb6cace3cc6743ae", "kind": "load info", "file": "load info.json"}
+  ]
+}

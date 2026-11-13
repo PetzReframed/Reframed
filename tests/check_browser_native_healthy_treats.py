@@ -13,7 +13,7 @@ from petz.server import handler_for, PetzHTTPServer
 from tests.fixture_pets import fixture_pet_path
 from tests.native_application_context import native, application_worker
 from tests.check_browser_native_goto import AREA, PET as CAT_PET, BUTTON, SNAPSHOT, travel
-from tests.check_browser_native_options import menu
+from tests.check_browser_native_options import menu,unlock_supported_toys
 from tests.check_browser_native_garden import CASE_ROW, centre
 from tests.check_browser_native_flower_seeds import NAV
 from tests.check_browser_native_hand_feeding import STATE as FEED_STATE, POINT, BOX as FEED_BOX
@@ -112,7 +112,7 @@ def run(browser,origin,runtime):
   admit();print(json.dumps({'stage':'ready','runtime':runtime,'tick':tick()}),flush=True)
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
   busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
-  poll(busy);panel.get_by_role('button',name='Unlock supported toys',exact=True).click();poll(busy)
+  poll(busy);unlock_supported_toys(panel);poll(busy)
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
   name=BOX.split('/')[-1];row=native(page,CASE_ROW,name)
   for _ in range(6):

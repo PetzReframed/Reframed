@@ -2,6 +2,8 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
 import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
+// The test's own cat, adopted through the port's code (native-built-pet-fixture.js); no saved pet file is read.
+const BUILT_CAT={name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33};
 
 // Owner report RF-A98A51D5 (Family Room, worker runtime, update 1103): a Mouse
 // picked up and thrown reaches AlpoSprite::DoDefaultPhysics 4a9ac0 through
@@ -57,4 +59,4 @@ test('Family Room: a Mouse picked up and thrown falls and lands (RF-A98A51D5)',c
  };
  fling('side',60,0);
  fling('again',60,0);
-},{mice:true}));
+},{mice:true,primaryPet:BUILT_CAT}));

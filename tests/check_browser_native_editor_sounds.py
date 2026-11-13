@@ -214,7 +214,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     store = load_project_assets()
     # The application bundle from this tree (it carries the Playscene Editor sounds), built into a private folder so the
-    # shared assets/native-application bundle is left as it is.
+    # shared build/assets/native-application bundle is left as it is.
     bundle = OUT / 'bundle'
     if args.rebuild or not (bundle / 'manifest.json').exists():
         payload = application_startup_payload(store, fonts=load_native_font_packet(ASSET_ROOT / 'native-application-fonts.json'))

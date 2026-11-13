@@ -1,0 +1,18 @@
+{
+  "template": "DIALOG",
+  "caption": "Dialog",
+  "x": 0,
+  "y": 0,
+  "width": 329,
+  "height": 250,
+  "style": "0x80C808C0",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 140, "y": 221, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000"},
+    {"id": 1321, "class": "Static", "text": "", "x": 7, "y": 3, "width": 315, "height": 240, "style": "0x50000007", "exStyle": "0x00000000"},
+    {"id": 1324, "class": "Static", "text": "", "x": 61, "y": 93, "width": 207, "height": 52, "style": "0x40000007", "exStyle": "0x00000000"}
+  ]
+}

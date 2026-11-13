@@ -1,0 +1,24 @@
+{
+  "template": "DIALOGEX",
+  "caption": "",
+  "x": 158,
+  "y": 175,
+  "width": 171,
+  "height": 132,
+  "style": "0x800008C0",
+  "exStyle": "0x00000200",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 4294967295, "class": "Static", "text": "Petz Name:", "x": 24, "y": 63, "width": 48, "height": 9, "style": "0x50020002", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1102, "class": "Edit", "text": "", "x": 76, "y": 60, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Your Name:", "x": 25, "y": 85, "width": 47, "height": 9, "style": "0x50020002", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1103, "class": "Edit", "text": "", "x": 76, "y": 82, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1, "class": "Button", "text": "OK", "x": 16, "y": 108, "width": 50, "height": 14, "style": "0x50030001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 100, "y": 108, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1104, "class": "Static", "text": "Now that you have decided to adopt this %s, what name would you like it to have?", "x": 5, "y": 32, "width": 161, "height": 19, "style": "0x50020001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1108, "class": "Static", "text": "Name Your %s %s", "x": 9, "y": 11, "width": 153, "height": 11, "style": "0x50020001", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

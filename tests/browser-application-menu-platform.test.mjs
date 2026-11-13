@@ -101,3 +101,11 @@ test('Licence uses its port callback, translated label and stable Help policy wi
  const f=setup({});f.open();const row=f.panel().children[0];assert.equal(row.textContent,'Licence label');row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,message])=>message===0x111));
  for(const key of ['menu.help.licence','command.61311']){const hidden=setup({hidden:[key]});hidden.open();assert.equal(hidden.panel().children.length,0);const disabled=setup({disabled:[key]});disabled.open();const item=disabled.panel().children[0];assert.equal(item.disabled,true);item.fire('click');assert.equal(calls,1);}
 });
+
+test('Report a Bug asks the page for its dialog under its stable Help policy, without a native command',()=>{
+ const helpMenu=validateBrowserHelpMenu({version:1,items:[{key:'help',label:'Help...',command:20020,nativeCommand:20020},{key:'report_a_bug',label:'Report a Bug...',command:61312,action:'bug-report'}]});let calls=0;
+ const setup=uiConfiguration=>fixture(false,{helpMenu,uiConfiguration,onHelpMenuRequest:item=>{assert.equal(item,helpMenu.items[1]);calls++;}});
+ const f=setup({});f.open();assert.deepEqual(f.panel().children.map(n=>n.textContent),['Help...','Report a Bug...']);const row=f.panel().children[1];
+ assert.equal(row.dataset.uiControl,'menu.help.report_a_bug');assert.equal(row.dataset.uiCommand,'61312');row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,message])=>message===0x111));
+ for(const key of ['menu.help.report_a_bug','command.61312']){const hidden=setup({hidden:[key]});hidden.open();assert.deepEqual(hidden.panel().children.map(n=>n.textContent),['Help...']);const disabled=setup({disabled:[key]});disabled.open();const item=disabled.panel().children[1];assert.equal(item.disabled,true);item.fire('click');assert.equal(calls,1);assert.ok(!disabled.sent.some(([,message])=>message===0x111));}
+});

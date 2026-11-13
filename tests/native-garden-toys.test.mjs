@@ -49,6 +49,8 @@ test('seed adjectives, rooting in region 2 only, rushed growth, eating and picki
  s.field3c84=2000;assert.equal(api.invoke(seed,s.field0,0x2f8,3),3);assert.equal(s.field3c84,330);s.field3c78=2;assert.equal(api.setRush(seed,3),2);
  // Full bloom (stage 0) is grabbable; Eat takes 10 and shrinks a stage per 20 percent.
  s.field3c78=1;s.field3c84=1;s.field3c80=0;f.rolls.splice(0,f.rolls.length,r(0));api.afterHistory(seed);assert.deepEqual([s.field3c78,s.field3c7c,s.flag3667],[0,100,1]);assert.equal(f.pushes.at(-1),'BloomAA');
+ // At full bloom SetRush(3) is 0 (4a23f0: the lesser of the count and the stages left): the can cannot rush it, and only a shorter growth timer is taken.
+ s.field3c84=5000;f.rolls.splice(0,f.rolls.length,r(9));assert.equal(api.setRush(seed,3),0);assert.deepEqual([s.field3c78,s.field3c80,s.field3c84],[0,0,1289]);
  assert.equal(api.eat(seed),0);assert.deepEqual([s.field3c7c,s.field3c78],[90,0]);
  s.field3c7c=10;assert.equal(api.eat(seed),1);assert.deepEqual([s.field3c7c,s.field3c78],[0,5]);
  // Correct the original variety-A stage4/5 names to groups present in every seed film.

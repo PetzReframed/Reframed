@@ -1,0 +1,6 @@
+Sounds root path=Art\Sprites\Toyz\Cloc_C1\Sounds
+ty_goldfishfood-drop01.wav
+ty_goldfishfood-pick01.wav
+ty_goldfishfood-shake01.wav
+ty_goldfishfood-shake02.wav
+ty_goldfishfood-shake03.wav

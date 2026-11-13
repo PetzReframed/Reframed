@@ -3,6 +3,7 @@
 import re
 
 from playwright.sync_api import expect, sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 
 
 with sync_playwright() as p:

@@ -15,13 +15,13 @@ const FORMER={version:1,items:[
  {key:'about',label:'About...',command:20024,page:'about.md'},
  {key:'original_about',label:'Original Petz 5 About...',command:61301,nativeCommand:20024}]};
 
-test('shipped Help menu includes room host information beside About Area',async()=>{
+test('shipped Help menu includes Report a Bug after Help and room host information beside About Area',async()=>{
  const menu=validateBrowserHelpMenu(JSON.parse(await readFile(new URL('../web/content/help-menu.json',import.meta.url),'utf8')));
  // Petz 5.exe MENU 120: &Help... (20020), -, How To &Order... (20021), &Startup Screens... (20022), -, About A&rea... (20025), &About... (20024).
- assert.deepEqual(menu.items.map(x=>x.separator?'-':[x.label,x.command,x.nativeCommand]),[['Help...',20020,20020],'-',['How To Order...',20021,20021],['Startup Screens...',20022,20022],'-',['About Area...',20025,20025],['About Host...',61310,undefined],['About...',20024,20024],['Licence...',61311,undefined]]);
+ assert.deepEqual(menu.items.map(x=>x.separator?'-':[x.label,x.command,x.nativeCommand]),[['Help...',20020,20020],['Report a Bug...',61312,undefined],'-',['How To Order...',20021,20021],['Startup Screens...',20022,20022],'-',['About Area...',20025,20025],['About Host...',61310,undefined],['About...',20024,20024],['Licence...',61311,undefined]]);
  assert.equal(menu.helpPage,'help.md');assert.equal(menu.aboutPage,'about.md');
  const read=async page=>(await readFile(new URL(`../web/content/${page}`,import.meta.url),'utf8')).replace(/\r\n/g,'\n');
- assert.ok((await read(menu.helpPage)).startsWith('# '));assert.equal(browserAboutTitle(await read(menu.aboutPage)),'About Petz5 Reframed');assert.ok((await read(menu.aboutPage)).startsWith('---\ntitle: About Petz5 Reframed\n---\n'));
+ assert.ok((await read(menu.helpPage)).startsWith('# '));assert.equal(browserAboutTitle(await read(menu.aboutPage)),'About Petz 5 Reframed');assert.ok((await read(menu.aboutPage)).startsWith('---\ntitle: About Petz 5 Reframed\n---\n'));
  assert.equal(Object.isFrozen(menu.items[0]),true);
 });
 
@@ -48,6 +48,13 @@ test('About Host action uses only its reserved command and cannot hide another a
  const host={key:'about_host',label:'About Host...',command:61310,action:'about-host'};
  assert.equal(validateBrowserHelpMenu(config([host])).items[0].action,'about-host');
  for(const changes of [{action:'anything'},{command:61311},{nativeCommand:20025},{page:'help.md'},{url:'https://example.test'}])assert.throws(()=>validateBrowserHelpMenu(config([{...host,...changes}])));
+});
+
+test('Report a Bug action uses only its reserved key and command and cannot run another action',()=>{
+ const bug={key:'report_a_bug',label:'Report a Bug...',command:61312,action:'bug-report'},menu=validateBrowserHelpMenu(config([bug]));
+ assert.deepEqual({...menu.items[0]},bug);assert.equal(Object.isFrozen(menu.items[0]),true);
+ for(const changes of [{key:'bug'},{command:61313},{command:61310},{nativeCommand:20020},{page:'help.md'},{url:'https://example.test'}])assert.throws(()=>validateBrowserHelpMenu(config([{...bug,...changes}])),/bug-report must use key report_a_bug and command 61312/);
+ assert.throws(()=>validateBrowserHelpMenu(config([bug,{...bug}])),/key must be unique/);
 });
 
 test('menu and page loaders read current files without cache and report invalid or missing data',async()=>{
@@ -100,7 +107,7 @@ test('About: two classic group boxes, the page in a scrolling white list box; fr
  const opened=[],{node:box,focusable}=createBrowserAboutBox(dom(),'---\ntitle: My About\n---\n# Port\n\nHello **bold** *it*.\n\n## Part\n\n- [site](https://example.test) and [About](help.md)\n\n<script>alert(1)</script> [bad](javascript:alert)',url=>opened.push(url));
  assert.equal(browserAboutTitle('---\ntitle: My About\n---\nx'),'My About');for(const source of ['---\ntitle:\n---\nx','# x','---\ntitle: x',Error('HTTP 404')])assert.equal(browserAboutTitle(source),BROWSER_ABOUT_TITLE); //blank, missing, unclosed front matter, or no page
  assert.equal(box.dataset.portAbout,'true');const nodes=all(box),groups=nodes.filter(n=>n.className==='nd-group');
- assert.deepEqual(groups.map(g=>g.attributes['aria-label']),['Petz5 Reframed','Petz5 Original']);assert.deepEqual(groups.map(g=>g.children.map(c=>c.className)),[['nd-frame','nd-label','nd-list nd-sunken nd-scroll'],['nd-frame','nd-label']]);
+ assert.deepEqual(groups.map(g=>g.attributes['aria-label']),['Petz 5 Reframed','Petz 5 Original']);assert.deepEqual(groups.map(g=>g.children.map(c=>c.className)),[['nd-frame','nd-label','nd-list nd-sunken nd-scroll'],['nd-frame','nd-label']]);
  assert.ok(groups.every(g=>g.children[0].style.pointerEvents==='none')); //the frame never covers the links
  const list=nodes.find(n=>n.dataset.portAboutList==='true');assert.deepEqual([list.style.height,list.style.overflowY],['108px','scroll']);assert.equal(groups[1].style.pointerEvents,'none');
  assert.ok(!words(box).includes('title:'));assert.match(words(list),/^PortHello bold it\./);

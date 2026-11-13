@@ -146,3 +146,13 @@ test('Game Speed follows PETZ_UI_HIDDEN and PETZ_UI_DISABLED',()=>{
  const all=harness({config:{disabled:['menu.options.game_speed']}}),sub=all.open().children.find(c=>c.dataset?.uiControl==='menu.options.game_speed');
  assert.equal(sub.disabled,true);
 });
+
+test("a held world's wait does not pass on the tick clock: it stands still, then goes on from where it stopped",()=>{
+ let real=1000;const speed=createBrowserGameSpeed({now:()=>real});
+ assert.equal(speed.now(),1000);speed.freeze();real=1400;assert.equal(speed.now(),1000);real=9000;assert.equal(speed.now(),1000);
+ speed.thaw();assert.equal(speed.now(),1000);real=9050;assert.equal(speed.now(),1050);
+ // holds nest; a speed chosen during a hold applies from its end; reach() cannot move a held clock
+ speed.set(2);real=9100;assert.equal(speed.now(),1150);speed.freeze();speed.freeze();real=9500;speed.reach(5000);assert.equal(speed.now(),1150);speed.set(3);speed.thaw();real=9900;assert.equal(speed.now(),1150);
+ speed.thaw();assert.equal(speed.now(),1150);real=10000;assert.equal(speed.now(),1450);
+ assert.throws(()=>speed.thaw(),/no hold to end/);
+});

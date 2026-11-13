@@ -1,0 +1,35 @@
+[Flat Clothing] ; Red Sweater
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+Shirt
+; textures                           isremapable    width height (optional)
+\art\textures\hair10.bmp             0
+\art\textures\Hair10.bmp		1
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+18      85    -1      1     -1       1         0       1       
+42      85    -1      1     -1       1         0       1       
+50      85    -1      1     -1       1         0       1       
+48      85    -1      1     -1       1         0       1       
+ 7      85    -1      1     -1       1         0       1       
+31      85    -1      1     -1       1         0       1       
+23      85    -1      1     -1       1         0       1       
+47      85    -1      1     -1       1         0       1       
+;54     85    -1      1     -1       1         0       1       
+#1 ; Cat
+38     85    -1      1     -1       1         0       1       
+39      85    -1      1     -1       1         0       1       
+ 6      85    -1      1     -1       1         0       1       
+ 2      85    -1      1     -1       1         0       1       
+12      85    -1      1     -1       1         0       1       
+13      85    -1      1     -1       1         0       1       
+36      85    -1      1     -1       1         0       1       
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+;50     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+#1 ; Cat
+;6     82    -.1,.9,-.7  15    -1      4     -1       1       -1       0
+##
+end ; paintballs

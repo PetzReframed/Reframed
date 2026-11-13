@@ -1,0 +1,11 @@
+{
+ "TYHBOX_CLOSE": {"file": "sounds/TYHBOX_CLOSE.wav", "label": "TYhbox_close", "format": "PCM 16-bit, 22050 Hz, mono, 0.881 s", "lists": {"Toyz/Haunted Box.toy SOUNDS_HBOX_A1": [1]}},
+ "TYHBOX_GHOSTGIGGLE01": {"file": "sounds/TYHBOX_GHOSTGIGGLE01.wav", "label": "TYhbox_ghostgiggle01", "format": "PCM 16-bit, 22050 Hz, mono, 4.379 s", "lists": {"Toyz/Haunted Box.toy SOUNDS_HBOX_A1": [5]}},
+ "TYHBOX_GHOSTGIGGLE02": {"file": "sounds/TYHBOX_GHOSTGIGGLE02.wav", "label": "TYhbox_ghostgiggle02", "format": "PCM 16-bit, 22050 Hz, mono, 4.820 s", "lists": {"Toyz/Haunted Box.toy SOUNDS_HBOX_A1": [6]}},
+ "TYHBOX_GHOSTGROAN01": {"file": "sounds/TYHBOX_GHOSTGROAN01.wav", "label": "TYhbox_ghostgroan01", "format": "PCM 16-bit, 22050 Hz, mono, 7.607 s", "lists": {"Toyz/Haunted Box.toy SOUNDS_HBOX_A1": [7]}},
+ "TYHBOX_GHOSTGROAN02": {"file": "sounds/TYHBOX_GHOSTGROAN02.wav", "label": "TYhbox_ghostgroan02", "format": "PCM 16-bit, 22050 Hz, mono, 5.553 s", "lists": {"Toyz/Haunted Box.toy SOUNDS_HBOX_A1": [8]}},
+ "TYHBOX_OPEN": {"file": "sounds/TYHBOX_OPEN.wav", "label": "TYhbox_open", "format": "PCM 16-bit, 22050 Hz, mono, 2.060 s", "lists": {"Toyz/Haunted Box.toy SOUNDS_HBOX_A1": [0]}},
+ "TYHBOX_PICKUP": {"file": "sounds/TYHBOX_PICKUP.wav", "label": "TYhbox_pickup", "format": "PCM 16-bit, 22050 Hz, mono, 0.210 s", "lists": {"Toyz/Haunted Box.toy SOUNDS_HBOX_A1": [3]}},
+ "TYHBOX_PUTDOWN": {"file": "sounds/TYHBOX_PUTDOWN.wav", "label": "TYhbox_putdown", "format": "PCM 16-bit, 22050 Hz, mono, 0.202 s", "lists": {"Toyz/Haunted Box.toy SOUNDS_HBOX_A1": [4]}},
+ "TYHBOX_TUNE": {"file": "sounds/TYHBOX_TUNE.wav", "label": "TYhbox_tune", "format": "PCM 16-bit, 22050 Hz, mono, 6.174 s", "lists": {"Toyz/Haunted Box.toy SOUNDS_HBOX_A1": [2]}}
+}

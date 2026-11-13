@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Wrap Pants.clo",
+  "origin": "installation",
+  "size": 108353,
+  "sha256": "395125515fa14e7a140ad87c23a2ccb8c1915b7ef5c455222ee713b44fc983b3",
+  "manifest": {
+    "source": "Resource/Clothes/Wrap Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 49152,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 65536,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 69632,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 47224
+    },
+    "sha256": {
+      "pe/headers.bin": "22c3e676ec92e6807f6c8747c51d95b4ef49fa934aaf3086ea3e2ae31e507f2a",
+      "pe/.text.bin": "7745fbc58569a6b526d87bfebc7e006d9aa8e0d7aa7ffdffa671a9aa12de41ff",
+      "pe/.rdata.bin": "4aec9a133a7f26df7c80abf9f80715c1c16bea2d87e817b42a8bd27fb7ff5d56",
+      "pe/.data.bin": "245d8931eceadbf361a85950c34e745abef05c3983beec1c1450b4dbe402adf0",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "417b87519db0ce57e4e7eb5ec038173e6f17a5d4e7f4c7887c8a8a95779c1a00"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Mittens/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSWRAP", "language": 1033, "codepage": 0, "rva": 17216, "size": 1003, "sha256": "6ad381ca1f5bbd9ca1c3a482042309c9cb29f6b70c22b0045ad598d42dbb8aae", "kind": "lnz", "file": "lnz/CLOT_PANTSWRAP.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSWRAP", "language": 1033, "codepage": 0, "rva": 18224, "size": 40019, "sha256": "47034a8f9e83e9d56ac8249bb6537c88f8f33514f3d3230d052e3f994b436422", "kind": "sprites", "file": "sprites/CLOT_PANTSWRAP.spr", "note": {"label": "Wrap Pants", "preview": "sprites/CLOT_PANTSWRAP.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSWRAP_AWAY", "language": 1033, "codepage": 0, "rva": 58248, "size": 5109, "sha256": "d927f0d76998f32ecb50e0558dea31b9846dd6f99f64e4a4dc8078f4a6ff051b", "kind": "sprites", "file": "sprites/CLOT_PANTSWRAP_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSWRAP_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSWRAP", "language": 1033, "codepage": 0, "rva": 17168, "size": 42, "sha256": "8088a45ab08720466f5d8b6cfc168e839685169d64f3b0829d491954318d677c", "kind": "text", "file": "text/BEVENT_CLOT_PANTSWRAP.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSWRAP", "language": 1033, "codepage": 0, "rva": 63360, "size": 62, "sha256": "46e9a1e3e0d50e0e9e0294e5b881f0f6920c25778fab93607fa5c92cfb4606d6", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSWRAP.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 63424, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 63504, "size": 100, "sha256": "c60006374da4224772ce069cb48d29679ef45f9625b584536caeb1b70989aee6", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17088, "size": 76, "sha256": "03b7b6d3657ea94571dca99070e9f56c865b9e7f22b13a6302c4a6135c2861da", "kind": "load info", "file": "load info.json"}
+  ]
+}

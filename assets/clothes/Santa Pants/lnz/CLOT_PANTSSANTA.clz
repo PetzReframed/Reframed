@@ -1,0 +1,36 @@
+[Flat Clothing] ; santa pants
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,EarringL,EarringR,NoseThing,Glasses
+Pant_Long
+; textures                           isremapable    width height (optional)
+\art\textures\hair10.bmp		1
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+49      85     -1      1         -1       1         0      0       
+19      85     -1     1         -1        1       0         0       
+16      85     -1      1         -1       1         0       0       
+43      85     -1      1         -1       1         0       0       
+40      85     -1      1         -1       1         0       0       
+0      15     244      4         1       17         0       0       
+24      15     244      4         1       17         0       0       
+;57       85     35      4     1       10         0       0  
+#1 ; Cat
+3      85     -1      1         -1       1         0       0       
+25      85     -1      1         -1       1         0      0       
+32      85     -1      1         -1       1         0       0       
+26      85     -1      1         -1       1         0      0      
+33      85     -1      1         -1       1         0      0      
+0      85     -1      1         -1       1         0      0      
+1      85     -1      1         -1       1         0      0      
+41      15     244      4     1       17         0       0  
+42       15     244      4     1       17         0       0      
+;43       15     35      4     1       10         0       0  
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+;50     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+#1 ; Cat
+; 6     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+##
+end ; paintballs

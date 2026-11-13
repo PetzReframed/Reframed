@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Sphinx Beard ArabHost.clo",
+  "origin": "installation",
+  "size": 86320,
+  "sha256": "2ecc55fe40200ad813d382c0a643efbd7c049099bb954513268f32f4bb0eb4ba",
+  "manifest": {
+    "source": "Resource/Clothes/Sphinx Beard ArabHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 18576
+    },
+    "sha256": {
+      "pe/headers.bin": "d7d96a35c89fc35404263202270c9bfb5f1e3d0c20791718ad48838b127ca0ae",
+      "pe/.text.bin": "e789b137dfbb173688b1ca5f713c02d743f1aca7639fc3ce5377308b75265de0",
+      "pe/.rdata.bin": "c97a69653ad4a79271a0bc8d6bc6f3ee104acb6a3514a47472104c4022f9cf13",
+      "pe/.data.bin": "664137d3a6b63df15cbc1d22d34d20e343b722f9ae48f2189835a156e9074a8b",
+      "pe/.reloc.bin": "4eea33270f5072ce39eeee15c624eefe61854d1191ede09661dbf136838e6e66",
+      "pe/debug.bin": "68d22a931898a9823aec87c5eb76466fda7abe12088f5928768af7e32057135c"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Ski Goggles/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21456, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "CLZ", "name": "CLOT_BEARDSXARABHOST", "language": 1033, "codepage": 0, "rva": 30728, "size": 1509, "sha256": "44c86f1c572217960ca147b8ae38f61af255e05b820c01a2977a24726612706f", "kind": "lnz", "file": "lnz/CLOT_BEARDSXARABHOST.clz"},
+    {"type": "SPR", "name": "CLOT_BEARDSXARABHOSTSPR", "language": 1033, "codepage": 0, "rva": 34152, "size": 4562, "sha256": "af263034b2208eb8274b453e6b3964f79758078f9602972330f6b918146909fa", "kind": "sprites", "file": "sprites/CLOT_BEARDSXARABHOSTSPR.spr", "note": {"preview": "sprites/CLOT_BEARDSXARABHOSTSPR.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_BEARDSXARABHOST_AWAY", "language": 1033, "codepage": 0, "rva": 32240, "size": 1908, "sha256": "d384bfee7269d050f58243dc276d50c274a3e2ceb319f37d7ac7f0000e43c001", "kind": "sprites", "file": "sprites/CLOT_BEARDSXARABHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_BEARDSXARABHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_BEARDSXARABHOST", "language": 1033, "codepage": 0, "rva": 38720, "size": 42, "sha256": "59aacf4b5dcd630d6145d8ead5b6ebec9d00a06772ec7f40830750a6524f4bd8", "kind": "text", "file": "text/BEVENT_CLOT_BEARDSXARABHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_BEARDSXARABHOST", "language": 1033, "codepage": 0, "rva": 38768, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_BEARDSXARABHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 38816, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 38896, "size": 156, "sha256": "0b6982d56de5f3ece2d4379d2e4f7333718c49aeb719dd17073f17a8785f9ec5", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21376, "size": 76, "sha256": "6554ba7a06ad5069aefa701acba487b04e780622eee50cc0f88f2ac8986ef31a", "kind": "load info", "file": "load info.json"}
+  ]
+}

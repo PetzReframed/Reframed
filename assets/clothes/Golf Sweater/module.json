@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Golf Sweater.clo",
+  "origin": "installation",
+  "size": 120707,
+  "sha256": "1c4a502950e56829d2ec06086301b64a99269212ecd9842d77399a98f966af66",
+  "manifest": {
+    "source": "Resource/Clothes/Golf Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 57432
+    },
+    "sha256": {
+      "pe/headers.bin": "631e3c136cd539b394b7e9f569fe45f6f1d295d992dee32c4807fc477beab5fc",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "53485f77498cbdef27620df60ceaa7555cb59ef80197c0f152c2bf1fa9406eb4",
+      "pe/.data.bin": "9932760116a85f0a4f3e6af00e729de1675c205f63d39c9d438f0c0b79d769f6",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "3d42fe3603e56f23dccbd3cc996cf4cafda52926a17515adfacc65880c95db7d"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "YELLOWDIAMOND", "language": 1033, "codepage": 0, "rva": 71520, "size": 2100, "sha256": "0796d93218d2ac8184150b2f1febd5f4a081b532125579b8434d479668cc7ab9", "kind": "bitmaps", "file": "bitmaps/YELLOWDIAMOND.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERGOLF", "language": 1033, "codepage": 0, "rva": 17344, "size": 1853, "sha256": "666d3b38d350b84f63720b1b19acef3c0c8676ef2149f442053680bf91479deb", "kind": "lnz", "file": "lnz/CLOT_SWEATERGOLF.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERGOLF", "language": 1033, "codepage": 0, "rva": 19200, "size": 47153, "sha256": "1174688ab4e49d420f324bed4e3b8032ae34c7bcdaa4f18b6aaeb2fd0c85435b", "kind": "sprites", "file": "sprites/CLOT_SWEATERGOLF.spr", "note": {"label": "Golf Sweater", "preview": "sprites/CLOT_SWEATERGOLF.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERGOLF_AWAY", "language": 1033, "codepage": 0, "rva": 66360, "size": 5086, "sha256": "1a741f5f627cbfbd33e5f325186b0c0a27fbc8bf31493d3acc3b56eba902f320", "kind": "sprites", "file": "sprites/CLOT_SWEATERGOLF_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERGOLF_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERGOLF", "language": 1033, "codepage": 0, "rva": 17296, "size": 42, "sha256": "100ccadd7686fbe9c744e9a890874ffa61ac293c001d171519725c72390fffe7", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERGOLF.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERGOLF", "language": 1033, "codepage": 0, "rva": 71448, "size": 70, "sha256": "1fafc3491932896e3a8507fc68e8c425a0449bd13d6d62a6868177eb16b228c6", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERGOLF.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 73624, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 73704, "size": 112, "sha256": "22c94fd39730434c805477b4893862613f4d36eacf3ca0aee2e491258af15ea2", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17216, "size": 76, "sha256": "13ff5d599890877c92d8b32b63606886dc09452509b3e37777abe90fafb2a5c7", "kind": "load info", "file": "load info.json"}
+  ]
+}

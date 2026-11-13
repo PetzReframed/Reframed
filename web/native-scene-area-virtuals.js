@@ -1,4 +1,5 @@
 import {createNativeWildWestAreaLifecycle} from './native-wild-west-area-lifecycle.js';
+import {createNativeAreaWorldBoundary} from './native-area-world-boundary.js';
 import {createNativeSnowSceneInitialization} from './native-snow-scene-initialization.js';
 import {createNativeCircusAreaInitialization} from './native-circus-area-initialization.js';
 import {createNativeCircusAreaLifecycle} from './native-circus-area-lifecycle.js';
@@ -57,6 +58,7 @@ const OVERRIDES=Object.freeze({wildWest:new Set([0,8,0x1c,0x30,0x78,0x7c,0x8c,0x
 export const nativeSceneAreaOverrides=(table,slot)=>Boolean(OVERRIDES[nativeSceneOfAreaTable(table)]?.has(slot));
 export function createNativeSceneAreaVirtuals(world){
  function invoke(area,table,slot,...args){const scene=nativeSceneOfAreaTable(table);
+  if(slot===0xf0&&scene!==null)return createNativeAreaWorldBoundary(world).invoke(area,table,...args); //GetWorldBoundary: one owner for every Area
   if(scene==='wildWest')return createNativeWildWestAreaLifecycle(world).invoke(area,table,slot,...args);
   if(scene==='circus'){if(slot===0x30||slot===0xf4)return createNativeCircusAreaInitialization(world).invoke(area,table,slot,...args);return createNativeCircusAreaLifecycle(world).invoke(area,table,slot,...args);}
   if(scene==='snowScene'){if(slot===0x30||slot===0xf4)return createNativeSnowSceneInitialization(world).invoke(area,table,slot,...args);return createNativeSnowSceneLifecycle(world).invoke(area,table,slot,...args);}

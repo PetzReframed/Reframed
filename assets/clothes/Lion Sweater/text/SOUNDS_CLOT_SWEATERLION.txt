@@ -1,0 +1,2 @@
+Sounds root path=Art\Sprites\Toyz\Clot_SweaterLion\Sounds
+NONE

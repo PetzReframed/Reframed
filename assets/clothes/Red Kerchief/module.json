@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Red Kerchief.clo",
+  "origin": "installation",
+  "size": 77955,
+  "sha256": "10772c00ce32165951bec8b9b044927b98beff331d6d3150873eb5deb664c76e",
+  "manifest": {
+    "source": "Resource/Clothes/Red Kerchief.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 8472
+    },
+    "sha256": {
+      "pe/headers.bin": "46bc9a15b57d39ccce01df785136ed17aefe988b160e038cb6dbba136802ad1a",
+      "pe/.text.bin": "867c0553dbc2ae8c7a148463efad50c3e6d702bf19e4bdd70339f8b7586f939f",
+      "pe/.rdata.bin": "e1ef5581a4d71c35b99f1b204e7ce288e7347338b304f1c73e5f0169e6491bf0",
+      "pe/.data.bin": "ad508239125a4cd8f53d0f0c18deca373c25ec77dc081275f090a39e0f95f711",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "8c8cc22e6cdfc3256edc812a8d5f5f392f09af0b12b88994ebe22befbf3e2641"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Clown Nose/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "DOTS2", "language": 1033, "codepage": 0, "rva": 26592, "size": 2100, "sha256": "747275c1e28a9e95f0e66b59b53c071b143e723c54ac7d43635045fa3f75eb30", "kind": "bitmaps", "file": "bitmaps/DOTS2.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATKERRED", "language": 1033, "codepage": 0, "rva": 21360, "size": 3264, "sha256": "1c1587e60f4bb95e4e0d7c1b2b2e11dff8e0ca14d9eac2ac499372c7ea524d54", "kind": "lnz", "file": "lnz/CLOT_HATKERRED.clz"},
+    {"type": "SPR", "name": "CLOT_HATKERRED_AWAY", "language": 1033, "codepage": 0, "rva": 24624, "size": 1962, "sha256": "93b0e5c6bcb81db568b786526ceb8a1eb1dbed433d8f0d9098ea87c22bdbf72d", "kind": "sprites", "file": "sprites/CLOT_HATKERRED_AWAY.spr", "note": {"preview": "sprites/CLOT_HATKERRED_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATKERRED", "language": 1033, "codepage": 0, "rva": 21312, "size": 42, "sha256": "7f61d71913e4df9834c1764da2cc7c3c2afd4150333db0a44159cadad4db3495", "kind": "text", "file": "text/BEVENT_CLOT_HATKERRED.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATKERRED", "language": 1033, "codepage": 0, "rva": 28696, "size": 63, "sha256": "303d7da5df18b17d212f72dd88dec67edd3d4cf4d31d76e732dcca9c11aec911", "kind": "text", "file": "text/SOUNDS_CLOT_HATKERRED.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 28760, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 28840, "size": 108, "sha256": "3712c7567d8fefd7b6ddc1d541d6e191d491a57635113c84aa683723bc2b43c7", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21232, "size": 76, "sha256": "87499978751554d75cbdff1eb4896bed39b3fbc15304c2351186272712b9f3dd", "kind": "load info", "file": "load info.json"}
+  ]
+}

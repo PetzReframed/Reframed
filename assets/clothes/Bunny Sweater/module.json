@@ -1,0 +1,89 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Bunny Sweater.clo",
+  "origin": "legacy download",
+  "size": 106496,
+  "sha256": "c9f45351641234357413d567fb8d48927495c907e9fad8d38fdc45c0c3391c49",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:bunny-sweater",
+      "numericConflicts": [],
+      "originalNumericId": 16049,
+      "runtimeSupported": true
+    },
+    "loadIdentity": {
+      "category": 2,
+      "displayName": "Bunny Sweater",
+      "internalName": "Sprite_Clot_SweaterBunny",
+      "numericId": 16049,
+      "records": [
+        {
+          "category": 2,
+          "displayName": "Bunny Sweater",
+          "internalName": "Sprite_Clot_SweaterBunny",
+          "numericId": 16049
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Clothes\\Bunny Costume\\Bunny Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 16384,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 24576,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 28672,
+        "size": 73728,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 102400,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 28672,
+      "size": 70072
+    },
+    "sha256": {
+      "pe/headers.bin": "77cbaa6486f615bdf67d63ebec45b7addae24d4d597c3eebd43a6e6fd0ba8418",
+      "pe/.text.bin": "a6c9c72d651f13933de3964e0f881437f32207d429dcf3600c98803667bc5a09",
+      "pe/.rdata.bin": "147d7112c73b3d926f4ec834207a0fedf3aa024b8e1646af19c1d0a717e36f53",
+      "pe/.data.bin": "a5baf0c4d6c05985a7c38d2061fac172ea507e1872850ea08426393b1a70a383",
+      "pe/.reloc.bin": "668199d7147d0245848549e9a3d44e6e7d99ef4a37ba36e0d5a79c313eabc910"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATERBUNNY", "language": 1033, "codepage": 0, "rva": 29616, "size": 2836, "sha256": "a43f753d17efdd6e4496d6907815dcece2c34bacbbedd7088fbdc193ca21e56c", "kind": "lnz", "file": "lnz/CLOT_SWEATERBUNNY.clz"},
+    {"type": "FLH", "name": "CLOT_SWEATERBUNNY", "language": 1033, "codepage": 0, "rva": 32456, "size": 852, "sha256": "7e2d2bcc4ee47085f0c6f31262083b434e6b10e9c159729284e693ec655c3006", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERBUNNY.flh", "note": {"label": "Bunny Sweater"}},
+    {"type": "FLH", "name": "CLOT_SWEATERBUNNY_AWAY", "language": 1033, "codepage": 0, "rva": 33312, "size": 212, "sha256": "45b95618a54826fb5daa8e1c69c17e6569c4f2f56eb08bffee8961a6a2250a91", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERBUNNY_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SWEATERBUNNY", "language": 1033, "codepage": 0, "rva": 33528, "size": 60364, "sha256": "615c79b7f36258fc390841b203bccb3ccd4a24066a03a3eacb05f1e1a7b7ac40", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERBUNNY.bmp", "note": {"frames": "filmstrips/CLOT_SWEATERBUNNY.flh", "palette": "game", "label": "Bunny Sweater"}},
+    {"type": "FLM", "name": "CLOT_SWEATERBUNNY_AWAY", "language": 1033, "codepage": 0, "rva": 93896, "size": 4480, "sha256": "b8c0704808563ecbf6726d14f8af450207fe9f4d539099728220f54da2db4b43", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERBUNNY_AWAY.bmp", "note": {"frames": "filmstrips/CLOT_SWEATERBUNNY_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERBUNNY", "language": 1033, "codepage": 0, "rva": 98376, "size": 95, "sha256": "aaadbb94b59c3a1716fc7e81a96ce15a5738a73dc414d2a8b84d65d14016c9b8", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERBUNNY.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERBUNNY", "language": 1033, "codepage": 0, "rva": 98472, "size": 71, "sha256": "be3c06609d711cb6b4b0b673b4ca48c88d00d80d3795dba5222cc1f3cd1ddba0", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERBUNNY.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 98544, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 98624, "size": 118, "sha256": "614e37eb950caf66f2803420e33c3a1fe6ce2731d9440cece32b3e95fdb33150", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 29536, "size": 76, "sha256": "5c5c14511357bc88212c657adbb8cba62b8d4f5b5bfe0e895dc2dfedfbaa5e17", "kind": "load info", "file": "load info.json"}
+  ]
+}

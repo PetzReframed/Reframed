@@ -1,0 +1,78 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Area/Fantasy Castle.env",
+  "origin": "installation",
+  "size": 10065157,
+  "sha256": "b207f8ccfa6d69a8b964524dc589e79e1112cf236ca7372c980015cebb1a71d6",
+  "manifest": {
+    "source": "Resource/Area/Fantasy Castle.env"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 12288,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 16384,
+        "size": 12288,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 9940992,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 9973760,
+        "size": 24576,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 9998336,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 9940136
+    },
+    "sha256": {
+      "pe/headers.bin": "67b5b91c5068e5773908988db9d71998c15796d4f25bd1ffe3c1f7e68b5349cb",
+      "pe/.text.bin": "ffb093a6303c9cfe5a53aa63f2bf4035faddfe94617c9f24e7742b42ff431eb1",
+      "pe/.rdata.bin": "14cca4283a5fb1f11dc117df83aaa7358f9726ebaaaa18c4ee52501a68a13a08",
+      "pe/.data.bin": "f2333d745491e8e577fb077d578d5de61643a433e510d0b35e037382b4d83fec",
+      "pe/.reloc.bin": "f5353e012eab270ab70db49a7f6d1b4d1411dc98371494cb3dd989bb36cf19f7",
+      "pe/debug.bin": "05f61533575ea6f09a39ca22cfba8783f2e2fcd2b2accfdfc193b66ee86bcc3b"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "FANTASYCASTLE", "language": 1033, "codepage": 0, "rva": 34224, "size": 2359352, "sha256": "cfed453b54052062a945b43db68853d8c5e6b72cd18458790fec0bd5472d0629", "kind": "bitmaps", "file": "bitmaps/FANTASYCASTLE.bmp"},
+    {"type": "BMP", "name": "FANTASYCASTLEN", "language": 1033, "codepage": 0, "rva": 2393576, "size": 2359352, "sha256": "352d9753398382a55f65f7476fe98451c29aa2f5a5af1c304c21abfed3fe5068", "kind": "bitmaps", "file": "bitmaps/FANTASYCASTLEN.bmp"},
+    {"type": "BMP", "name": "ICON_FANTASYCASTLE", "language": 1033, "codepage": 0, "rva": 4752928, "size": 1784, "sha256": "987e63ed2cd8f80c6b6c7e35831532730e2323742f0e0cbc9131f359aaf7673a", "kind": "bitmaps", "file": "bitmaps/ICON_FANTASYCASTLE.bmp"},
+    {"type": "LNZ", "name": "BN-FANTCASTHOST", "language": 1033, "codepage": 0, "rva": 4754712, "size": 13437, "sha256": "7b46d0f9e7a69e10e1cabfd294ac3e84ac49e6daca8b727788bd1221bc242e24", "kind": "lnz", "file": "lnz/BN-FANTCASTHOST.lnz"},
+    {"type": "LNZ", "name": "PG-FANTCASTHOST", "language": 1033, "codepage": 0, "rva": 4768152, "size": 21947, "sha256": "737f7dd31b6a2a2bc7a4e401f27d8da0b00dab2ada53ad339334369173164cad", "kind": "lnz", "file": "lnz/PG-FANTCASTHOST.lnz"},
+    {"type": "SPR", "name": "MAGICBOOK", "language": 1033, "codepage": 0, "rva": 4790104, "size": 5156992, "sha256": "7db91f7a7b00bb6b2d16d00712854f37b46edaca4bc0123d6181e04d0b0e9f8c", "kind": "sprites", "file": "sprites/MAGICBOOK.spr", "note": {"preview": "sprites/MAGICBOOK.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SRF", "name": "FANTASYCASTLE", "language": 1033, "codepage": 0, "rva": 9947096, "size": 13324, "sha256": "3f405d75bf56aa36601a7fa819c248620ab73ecc029725ecf7dcf13cc98b175e", "kind": "surface maps", "file": "surface maps/FANTASYCASTLE.json"},
+    {"type": "TXT", "name": "ABOUT_FANTASYCASTLE", "language": 1033, "codepage": 0, "rva": 9960424, "size": 10, "sha256": "759144433bc88a02dd57645ddf25897134c69bb32f5219091c3a7d060345beca", "kind": "text", "file": "text/ABOUT_FANTASYCASTLE.txt"},
+    {"type": "TXT", "name": "BEVENT_CAT_BN_FANTCASTHOST", "language": 1033, "codepage": 0, "rva": 9960440, "size": 43, "sha256": "e4959520500fd709ee63ff9bd87af8562ec2b4439da4675c3764c4e423350130", "kind": "text", "file": "text/BEVENT_CAT_BN_FANTCASTHOST.txt"},
+    {"type": "TXT", "name": "BEVENT_DOG_PG_FANTCASTHOST", "language": 1033, "codepage": 0, "rva": 9960488, "size": 43, "sha256": "74b8b36b373a82b70f903a2b389cc6e0e5d347800bfe5e5ecdb891a4bc71779c", "kind": "text", "file": "text/BEVENT_DOG_PG_FANTCASTHOST.txt"},
+    {"type": "TXT", "name": "BEVENT_FANTASYCASTLE", "language": 1033, "codepage": 0, "rva": 9960536, "size": 86, "sha256": "9f98f865e0b704e7d4e8a8743f83d68ab0763ca4f097ba25e9b6a3a500bc22e5", "kind": "text", "file": "text/BEVENT_FANTASYCASTLE.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_FANTASYCASTLE", "language": 1033, "codepage": 0, "rva": 9960624, "size": 12080, "sha256": "96aa714033dcf623d1fd9d005fb99041b6440d9a8ae0255d910e5e4da1887589", "kind": "text", "file": "text/SOUNDS_AREA_FANTASYCASTLE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 9972704, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 9972784, "size": 114, "sha256": "121b167e9900ab4e496579152983d52ac6baf1bf1f49ab54b7d7fd8a0d27c072", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 34144, "size": 76, "sha256": "8975090eda6a589a471335aa0b6411042cf7bb1056d4729750a70d1f326aa3ab", "kind": "load info", "file": "load info.json"}
+  ]
+}

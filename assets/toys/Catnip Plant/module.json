@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Catnip Plant.toy",
+  "origin": "installation",
+  "size": 456183,
+  "sha256": "7d12c5cace0f6556ce5770e81b40b6e4ad8a1208626b713b45217cdd834ee369",
+  "manifest": {
+    "source": "Resource/Toyz/Catnip Plant.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 393216,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 409600,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 413696,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 391192
+    },
+    "sha256": {
+      "pe/headers.bin": "02da04401d4444ee5c8c49870fe0a6037b14aa8e641e22ecb7918e7d63e3c1d6",
+      "pe/.text.bin": "2bd0103328eef7c3c97364449526ba48980ade54256cb8944cb05ca4d1defc73",
+      "pe/.rdata.bin": "f0a53ba8ed87347a256b7e333dda9229c27aad7a943281124f2364c2d8118cdf",
+      "pe/.data.bin": "514d6f6fce3d21b79d125355a1d6bc28082147128792ab69dd8a3fb39eafef34",
+      "pe/.reloc.bin": "27ded295b18f180b924c0dd7d09dd30144c334e9ff4201195e7d5daa4f41aaea",
+      "pe/debug.bin": "349d383a6aa2917530cb84a61ac41cf27a7cb5400f5571bae2f3c8c0f6f17714"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "BOWL_N1", "language": 1033, "codepage": 0, "rva": 17264, "size": 306193, "sha256": "f59e6a40c77e1c1763269f128520411d58e06b6943ad7f8e0ce0413496f8ccbd", "kind": "sprites", "file": "sprites/BOWL_N1.spr", "note": {"label": "Catnip Plant", "preview": "sprites/BOWL_N1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "BOWL_N1_AWAY", "language": 1033, "codepage": 0, "rva": 323464, "size": 11637, "sha256": "458aeabb85c85c73401874655b1c8ed2d552ff690de8687fc3a633c73d3ad44e", "kind": "sprites", "file": "sprites/BOWL_N1_AWAY.spr", "note": {"preview": "sprites/BOWL_N1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BOWL_N1", "language": 1033, "codepage": 0, "rva": 335104, "size": 42, "sha256": "887b56d845ca2856afe624fd5d2910f48df84cb111a4c7ea33ad1578c35c13f1", "kind": "text", "file": "text/BEVENT_BOWL_N1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BOWL_N1", "language": 1033, "codepage": 0, "rva": 335152, "size": 92, "sha256": "ba7ebd36a2f021caf75c1b4b95258df2d0fa86cc6125d01ab417c17d432219e3", "kind": "text", "file": "text/SOUNDS_BOWL_N1.txt"},
+    {"type": "WAV", "name": "BOWLDROP", "language": 1033, "codepage": 0, "rva": 335248, "size": 5442, "sha256": "b07f9075014734d7fe329648ba07b1b5a5a45fd44561a8958aee13eeac225567", "kind": "sounds", "file": "sounds/BOWLDROP.wav", "note": {"label": "bowldrop", "shipped": {"riffSize": 5441, "dataSize": 5342}, "wavSha256": "ec32ab7bb7db74d1a0c12f96843b4244ff03c01f2e7f4aac38206bffd9d1334d"}},
+    {"type": "WAV", "name": "TCATNIP2", "language": 1033, "codepage": 0, "rva": 340696, "size": 37584, "sha256": "557c650f6efe3f82c351ef8fec6e595ece8a18944afdfcd3d6bdb54ed0040ac0", "kind": "sounds", "file": "sounds/TCATNIP2.wav", "note": {"label": "tcatnip2", "shipped": {"riffSize": 37583, "dataSize": 37264}, "wavSha256": "5f7e6967495a4485ea5a583cda5d316d0c909d6f62624115d29a594643abb115"}},
+    {"type": "WAV", "name": "TCATNIP3", "language": 1033, "codepage": 0, "rva": 378280, "size": 29118, "sha256": "bc3fc7bfbe346843037610de6d7fab2721dfccb1717a91d5ace194c9067ac6b1", "kind": "sounds", "file": "sounds/TCATNIP3.wav", "note": {"label": "tcatnip3", "shipped": {"riffSize": 29118, "dataSize": 28858}, "wavSha256": "f3944c8b560ddf439d27c7c77d2f5d8d071ea524606022d2e4cf079a3d2ce46b"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 407400, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 407480, "size": 94, "sha256": "947e8263dadcfeaad53e73fd1ab3c62fa03f041f3823d262ab9780e0f2a1409c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17184, "size": 76, "sha256": "509b3611e4684f43949db0874c760042220893a9a2a65f67fdd42b546ad30626", "kind": "load info", "file": "load info.json"}
+  ]
+}

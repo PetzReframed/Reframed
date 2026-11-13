@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Longhorn Skull.toy",
+  "origin": "installation",
+  "size": 164893,
+  "sha256": "22d3b79dfad09e11c7c34cc562d4d38d639ec60944e5620653a3f92096134f36",
+  "manifest": {
+    "source": "Resource/Toyz/Longhorn Skull.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 106496,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 122880,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 126976,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 105112
+    },
+    "sha256": {
+      "pe/headers.bin": "81df90fd5e2bf9a565833bdbc76625f441ccd1db9b79a90cf2c4aa38d6ad7386",
+      "pe/.text.bin": "ef1447146071129e308127fd5bfaa3e4ef9ce100f322c4011c2d25d5bf1ab130",
+      "pe/.rdata.bin": "e82119c523a2d72beb90f4a32883af29d53d51a6d36ab1a35e4582c8fff8838e",
+      "pe/.data.bin": "8e197c48f1f6e64bc9ef4388cb7d4b7ff627d0b8c981a7ba15a06f8f269d337c",
+      "pe/.reloc.bin": "9b0091f075e450c0f762960848a13ae02e679232ab6d860e1caf3b46212b2764",
+      "pe/debug.bin": "7c39960cddb613fdd5c2ed2c7a4b1d4d057134adfe6a9677621302fadfb4fff8"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Fossil/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "LONG_X1", "language": 1033, "codepage": 0, "rva": 17040, "size": 101273, "sha256": "4a8445315f89ab932e91b17196246bd17fd1fc31bfc4bdfe5e4bd2a4df5745f1", "kind": "sprites", "file": "sprites/LONG_X1.spr", "note": {"label": "Longhorn Skull", "preview": "sprites/LONG_X1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "LONG_X1_AWAY", "language": 1033, "codepage": 0, "rva": 118320, "size": 2882, "sha256": "cf2a56e53f7f69e2207878d36566e62cd1da5d4915df2c9154b4b50c0e4b3149", "kind": "sprites", "file": "sprites/LONG_X1_AWAY.spr", "note": {"preview": "sprites/LONG_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_LONG_X1", "language": 1033, "codepage": 0, "rva": 121208, "size": 42, "sha256": "c57c485ff5571b22d523660fcdbfcd5f0834d849950aaa7a79889a9a471a279d", "kind": "text", "file": "text/BEVENT_LONG_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_LONG_X1", "language": 1033, "codepage": 0, "rva": 121256, "size": 56, "sha256": "44796386d2516cbdbb17fd241b9e51d32c233d905f3f3ab5b4bac72b673d02e8", "kind": "text", "file": "text/SOUNDS_LONG_X1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 121312, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 121392, "size": 102, "sha256": "78c0a5700a4346ad2d4ed6aef2ec0414abfdfbff0e42cfaf87dfdfb94f05e4fd", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 16960, "size": 76, "sha256": "5bdd2fee2a55227e30b25b68cff5f35a45bd5457138ecacd4a7997f730786963", "kind": "load info", "file": "load info.json"}
+  ]
+}

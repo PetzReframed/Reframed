@@ -1,0 +1,71 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Tennis Ball.toy",
+  "origin": "installation",
+  "size": 160794,
+  "sha256": "13acbb9128e620a77802a21ebfcf2bb4baddc77a20fcd9ed462c3c497153a23b",
+  "manifest": {
+    "source": "Resource/Toyz/Tennis Ball.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 102400,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 118784,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 122880,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 102240
+    },
+    "sha256": {
+      "pe/headers.bin": "39bd333324965d01ba72a4452594094729087e63ba6266d10ee319988c7cfa99",
+      "pe/.text.bin": "f13457a3d750195c4aaa773e43bc44d34f7a45dbe4b0533c82d0c54442e76029",
+      "pe/.rdata.bin": "b3bfafc8e50bee36ee22126537a6cdce5ab821698448859bf706d3f7afcaa67f",
+      "pe/.data.bin": "a2691cc747fe3ebdc9957506e50dbd9271acdd740d09d65e0915c372d0ca7226",
+      "pe/.reloc.bin": "49c4a7d3bd22188ea61a32f728f2421e3464aedc4d4cdf67cd54b3520164011f",
+      "pe/debug.bin": "d10f188b204cd8c056b320807db76e67457b8e42f6cbf34605f36db7d764f8b8"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "BALL_T1", "language": 1033, "codepage": 0, "rva": 17120, "size": 91741, "sha256": "d2f7275fdf9e7442d71d9a9d9416e0ef383250bb1a09067ded7960280dbfda47", "kind": "sprites", "file": "sprites/BALL_T1.spr", "note": {"label": "Tennis Ball", "preview": "sprites/BALL_T1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BALL_T1_AWAY", "language": 1033, "codepage": 0, "rva": 108864, "size": 5187, "sha256": "bda36c75ef7e9722287785427124563777fd12df83da41c215b95bd2879bed69", "kind": "sprites", "file": "sprites/BALL_T1_AWAY.spr", "note": {"preview": "sprites/BALL_T1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BALL_T1", "language": 1033, "codepage": 0, "rva": 114056, "size": 42, "sha256": "25c206dc7120345d848474919bc348aec6623bf5a5a4f15517f79c7e6c530155", "kind": "text", "file": "text/BEVENT_BALL_T1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BALL_T1", "language": 1033, "codepage": 0, "rva": 114104, "size": 65, "sha256": "86d2032b3d0d912ea67d3776b5f41df102be4c8cbfdd994a680b557f30ed2e89", "kind": "text", "file": "text/SOUNDS_BALL_T1.txt"},
+    {"type": "WAV", "name": "BALL", "language": 1033, "codepage": 0, "rva": 114176, "size": 4272, "sha256": "9bd93935eceb5843106ee5d823dedd62a9815710dd45d56167337d8d30d75b7a", "kind": "sounds", "file": "sounds/BALL.wav", "note": {"label": "ball"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 118448, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 118528, "size": 90, "sha256": "4cfc90e06e3301c70c0e0b5dbe42609b4536e46a141666366a3037e70ca928f8", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17040, "size": 76, "sha256": "c33940c2beb99400b92716d0a4aa58f363648498d9b3a5c55bc506e8b278eced", "kind": "load info", "file": "load info.json"}
+  ]
+}

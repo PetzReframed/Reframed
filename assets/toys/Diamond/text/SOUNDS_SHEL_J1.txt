@@ -1,0 +1,4 @@
+Sounds root path=Art\Sprites\Toyz\Shel_J1\Sounds
+glassdrop1.wav
+glassdrop2.wav
+glassdrop3.wav

@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Short Stool.toy",
+  "origin": "installation",
+  "size": 181374,
+  "sha256": "42ddefd7e7d736447ebe5ab978de5139a42c91c5a2db2098b2746a0c0e045065",
+  "manifest": {
+    "source": "Resource/Toyz/Short Stool.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 122880,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 139264,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 143360,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 122856
+    },
+    "sha256": {
+      "pe/headers.bin": "756bd5788dab852513ffabc5870afec87326ac8270af80d09191b86ea4f6d0ba",
+      "pe/.text.bin": "addca55e70ba1a312688524939367764baff13ec8df653efe263d1613a3eb303",
+      "pe/.rdata.bin": "bd7dbca5231a1fe0f41a5b432ae895ebc3aec06a4fdaa78d44f998d62a7f1de0",
+      "pe/.data.bin": "773138ce14c6e904bc4c7ee08a7de5919743d6a1bed03d44d6fb9098af5f9d16",
+      "pe/.reloc.bin": "4fd29a17f7d8812d86a1206d5b3ef5dd725a0c101797a93901fa5cd45405d18b",
+      "pe/debug.bin": "9b198f4186ceb4a395e47f69722a52b464c0c4319b55384a64646b2f19cb15de"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "STOL_S1", "language": 1033, "codepage": 0, "rva": 17144, "size": 119028, "sha256": "b59d6a5421b97cbb295f07c90a4355ea3b936bf62e7525c60123cfe50de14bff", "kind": "sprites", "file": "sprites/STOL_S1.spr", "note": {"label": "Short Stool", "preview": "sprites/STOL_S1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "STOL_S1_AWAY", "language": 1033, "codepage": 0, "rva": 136176, "size": 2883, "sha256": "54a82247851c7e2abe8b889ed9ff38cdb939aa8dbf25fc2fed1f0308db3eaf46", "kind": "sprites", "file": "sprites/STOL_S1_AWAY.spr", "note": {"preview": "sprites/STOL_S1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_STOL_S1", "language": 1033, "codepage": 0, "rva": 17040, "size": 42, "sha256": "858dfa37c63de139c660fa79a03e4d23fce16710946cd7513071a44845edc61b", "kind": "text", "file": "text/BEVENT_STOL_S1.txt"},
+    {"type": "TXT", "name": "SOUNDS_STOL_S1", "language": 1033, "codepage": 0, "rva": 17088, "size": 56, "sha256": "50f722436e31422ae6428feed72ddba761566d3dbae8ec5d3ffd397c64429a0b", "kind": "text", "file": "text/SOUNDS_STOL_S1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 139064, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 139144, "size": 90, "sha256": "a2e84158f546a57e74f75679c6b3f4b8346149b5da195f7cb593046f177d48c9", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 16960, "size": 76, "sha256": "86691148e2f5498c904051399d951aede4f9a55d13a45ee0a9dd943393f60efb", "kind": "load info", "file": "load info.json"}
+  ]
+}

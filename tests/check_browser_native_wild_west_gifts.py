@@ -109,10 +109,10 @@ def run(browser,origin,runtime,visits,arrivals,updates):
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--bundle',type=Path,default=base.DEFAULT_DESTINATION);parser.add_argument('--visits',type=int,default=16);parser.add_argument('--arrivals',type=int,default=12);parser.add_argument('--updates',type=int,default=600);args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--bundle',type=Path,help='a prepared bundle folder; default: the shared bundle once it carries the candidate');parser.add_argument('--visits',type=int,default=16);parser.add_argument('--arrivals',type=int,default=12);parser.add_argument('--updates',type=int,default=600);args=parser.parse_args()
     if not(1<=args.visits<=16 and 1<=args.arrivals<=12 and 100<=args.updates<=600):parser.error('Caps:16 visits,12 arrivals,600 updates per visit')
     sources=[base.ORIGINAL,base.ORIGINAL.parent/'Resource/Area/Wild West.env',Path(base.SAVED_PET)];before={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
-    overlays=base.module_overlays();handler=base.handler_for(base.load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=args.bundle)
+    args.bundle,overlays=(args.bundle,base.module_overlays()) if args.bundle else base.served();handler=base.handler_for(base.load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=args.bundle)
     class Handler(handler):
         def log_message(self,*args):pass
         def do_GET(self):

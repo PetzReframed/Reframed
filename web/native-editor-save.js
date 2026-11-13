@@ -153,7 +153,13 @@ export function createNativeEditorSave(world){
     const previous=use('removeNativeEditorSavedArea4cd710',(m,n)=>createNativeAreaRegistration(world).remove(m,n),oberon,name.field0);
     if(!nil(previous)&&isNativeEditorAreaTable(previous.field0)){
      const head=previous['field'+((previous.field4.field4+4)|0).toString(16)];
+     // The replaced room's destructor ends in ~DownloadArea (4aff81..4affdb), which writes the window's place s_AreaLoc
+     // 66a0c8 to the options and empties it. The new room is initialized by Area::RealInitArea 4ad790 (1000bed7), which
+     // does not fill it again, and the original's next WM_WINDOWPOSCHANGED measures the unmoved window into it (4aee50).
+     // No such message follows a save here, so the place is kept for the next room's MoveMyWindow 4b0bb0.
+     const place=world.global66a0c8,kept=place?[place.field0,place.field4,place.field8,place.fieldc]:null;
      createNativeAreaHeadDeletion(world).invoke(previous,head,head.field0,8,1);
+     if(kept)[place.field0,place.field4,place.field8,place.fieldc]=kept;
     }
    }
    use('loadNativeEditorCustomScene1000bdc0',(m,n)=>createNativeEditorCustomScene(world).load(m,n),area.field0.module,name.field0); //Area+98 is1000bdc0; its result is discarded.

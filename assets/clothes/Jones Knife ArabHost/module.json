@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Jones Knife ArabHost.clo",
+  "origin": "installation",
+  "size": 106847,
+  "sha256": "80e801f7d6553364153bf3034a773db60e0ccbe0c5c56009e66daaacc11a60e3",
+  "manifest": {
+    "source": "Resource/Clothes/Jones Knife ArabHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 40960,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 61440,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 65536,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 37784
+    },
+    "sha256": {
+      "pe/headers.bin": "1e8ccd3bd98d74a9054f19ed4d928a0a9b7e391fed1af38291e229b3dcf65aca",
+      "pe/.text.bin": "96e8991151e99154cb938b1a5fa7cd5726e93942d4a25d93caa4627a6f583d8d",
+      "pe/.rdata.bin": "fc042f0bab68543605c50175d0a7792562b4007f6fa7620baaeb52ea38a1d055",
+      "pe/.data.bin": "f82b32d6dec29d425dff5a176eab6fddbe29274a9a0c1c14130d7ba3284ec36b",
+      "pe/.reloc.bin": "5a559eb23c1c56114c7c9320cf5dc035ee17c346d989bc169b8d564053311cfc",
+      "pe/debug.bin": "c40e8c24b33baa443684a8105d499bb18b716ade0c59674ad720894d5ad14c7d"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Admiral Hat SouthHost/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Jones Hat ArabHost/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21424, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "CLZ", "name": "CLOT_KNIFEINDYARABHOST", "language": 1033, "codepage": 0, "rva": 30696, "size": 1653, "sha256": "7f723bf4455dc2d145e0d7a1bb9987f404652a648802af2ea233c170e0bc5c77", "kind": "lnz", "file": "lnz/CLOT_KNIFEINDYARABHOST.clz"},
+    {"type": "SPR", "name": "CLOT_KNIFEINDYARABHOST", "language": 1033, "codepage": 0, "rva": 32352, "size": 18413, "sha256": "4e60dbdc0fd11799f03a5431fa54737c54229eb2a08c9188d9eb664572598425", "kind": "sprites", "file": "sprites/CLOT_KNIFEINDYARABHOST.spr", "note": {"label": "Jones Knife ArabHost", "preview": "sprites/CLOT_KNIFEINDYARABHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_KNIFEINDYARABHOST_AWAY", "language": 1033, "codepage": 0, "rva": 50768, "size": 7160, "sha256": "af665545a52e1369a0e912edbc76adf0374e35abf0829a9c9c848719c45be3c4", "kind": "sprites", "file": "sprites/CLOT_KNIFEINDYARABHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_KNIFEINDYARABHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_KNIFEINDYARABHOST", "language": 1033, "codepage": 0, "rva": 57928, "size": 42, "sha256": "91f295c48e7d07faca90acc8b8fff3bc4cab2be730facdd20949d01b864f15d2", "kind": "text", "file": "text/BEVENT_CLOT_KNIFEINDYARABHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_KNIFEINDYARABHOST", "language": 1033, "codepage": 0, "rva": 57976, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_KNIFEINDYARABHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 58024, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 58104, "size": 156, "sha256": "1a5f3fa865ac789fde4459af24097c26de1916c0683031f0f11c240d71926218", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21344, "size": 76, "sha256": "9e8c4b2dfcd372126dba6af92ab26b60e06905f784614c48ddb7e06303bf3b24", "kind": "load info", "file": "load info.json"}
+  ]
+}

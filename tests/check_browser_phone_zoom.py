@@ -6,7 +6,9 @@ and never over the game. The game's area (the stage) reaches from the top of
 the screen to the bar, dark below the fitted game, and the Go To popup opens
 wholly inside it. Lift is one button that arms and disarms the native
 right button. Two fingers on the game cancel the first finger's native press,
-then pinch and drag the picture; the window onto it grows into the screen
+then pinch and drag the picture; a press the second finger takes does not act
+(the first finger on Adopt Now until the game has the button down: it comes up
+at rest and nothing opens); the window onto it grows into the screen
 below the fitted game while the menu bar and the touch bar stay where they
 are. A tap in the magnified view reaches the game at the native point that is
 shown under the finger (computed here from the unmagnified client rectangle
@@ -28,7 +30,8 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.check_browser_native_options import start
-from tests.native_application_context import native
+from tests.native_application_context import native,wait_native
+from tests.check_browser_native_goto import BUTTON
 
 CLIENT='[data-native-window-class] > [role=menubar] + div'
 VIEW="""()=>{const client=document.querySelector('[data-native-window-class] > [role=menubar] + div'),game=document.querySelector('[aria-label="Petz game"]'),viewport=game.parentElement,group=document.querySelector('[data-mobile-controls]'),bar=document.querySelector('[role=menubar]');
@@ -37,6 +40,9 @@ VIEW="""()=>{const client=document.querySelector('[data-native-window-class] > [
   buttons:[...group.querySelectorAll(':scope > button')].filter(e=>e.getClientRects().length).map(e=>({text:e.textContent,pressed:e.getAttribute('aria-pressed')})),overscroll:getComputedStyle(document.documentElement).overscrollBehaviorY};}"""
 CURSOR="R=>R.owners.input.cursorPosition()"
 DOWN="R=>R.owners.input.buttonDown(1)"
+# The Adoption Center's four buttons (Sprite_Adpt +3ca0: Pick A Pet twice, Adopt Now, Go To) and what the game opened.
+ADOPTION="R=>{const s=R.owners.world.global66aacc.execution;return[0,1,2,3].map(i=>s['field'+(0x3ca0+4*i).toString(16)]);}"
+OPENED="()=>[...document.querySelectorAll('[data-native-dialog-id],[role=alertdialog],[data-native-popup],[data-native-track-popup]')].filter(e=>e.getClientRects().length).map(e=>e.dataset.nativeDialogId??e.getAttribute('role')??'popup')"
 
 def serve():
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
@@ -76,6 +82,15 @@ def phone(browser,origin,runtime,out,result):
  # Lift is one button.
  lift=page.get_by_role('button',name='Lift / right-click',exact=True);lift.tap();row=page.evaluate(VIEW);assert row['mode']=='lift' and row['buttons'][0]['pressed']=='true',row
  lift.tap();row=page.evaluate(VIEW);assert row['mode']=='interact' and row['buttons'][0]['pressed']=='false',row
+ # A press the second finger takes does not act: the first finger stays on Adopt Now until the game has the button down,
+ # then a second finger lands on the picture beside it and the button is back at rest while both fingers are still down
+ # (the view took the press); after they lift the game has opened nothing (no adoption, no "No Petz to Adopt!"), where a
+ # release on the button would have adopted, and the view is still the whole room.
+ adopt=native(page,BUTTON,['global66aacc',0x3c60+2*16,None]);ax,ay=adopt['x'],adopt['y'];fingers.send('touchStart',[(1,ax,ay)]);wait_native(page,"R=>R.owners.world.global66aacc.execution.field3ca8===1",timeout=10)
+ fingers.send('touchStart',[(1,ax,ay),(2,ax+60,ay-40)]);wait_native(page,"R=>R.owners.world.global66aacc.execution.field3ca8===0",timeout=10)
+ fingers.send('touchEnd',[]);page.wait_for_timeout(1000);row=page.evaluate(VIEW)
+ result['cancelledPress']={'buttons':native(page,ADOPTION),'opened':page.evaluate(OPENED),'zoom':row['zoom'],'viewport':row['viewport'],'browserZoom':page.evaluate('()=>visualViewport.scale')}
+ assert result['cancelledPress']=={'buttons':[0,0,0,0],'opened':[],'zoom':1,'viewport':base['viewport'],'browserZoom':1},result['cancelledPress']
  # The unmagnified mapping, as the reference for the cursor's coordinate system.
  c=base['client'];mid=((c[0]+c[2])/2,(c[1]+c[3])/2);one=tapped(page,fingers,base,base,mid[0]-40,mid[1]+30);two=tapped(page,fingers,base,base,mid[0]+60,mid[1]-20);result['fittedTaps']=[one,two]
  origin_x=one['after']['x']-one['want'][0];origin_y=one['after']['y']-one['want'][1];assert abs(two['after']['x']-two['want'][0]-origin_x)<=1.5 and abs(two['after']['y']-two['want'][1]-origin_y)<=1.5,[one,two]

@@ -1,0 +1,4 @@
+Sounds root path=.
+Art\Sprites\Area\Salon\Sounds\ENVsalon_petin.wav
+Art\Sprites\Area\Salon\Sounds\ENVsalon_petout.wav
+Art\Sprites\Area\Salon\Sounds\ENVsalon_shower.wav

@@ -1,0 +1,26 @@
+Sounds root path=ptzfiles\mouse\sounds
+MSeat1.WAV
+MSeat2.WAV
+MSeat3.WAV
+none.wav
+none.wav
+none.wav
+MSfear1.WAV
+MSfear2.WAV
+MSfear3.WAV
+none.wav
+none.wav
+none.wav
+MSidle1.WAV
+none.wav
+MSidle3.WAV
+MSidle4.WAV
+MSidle5.WAV
+none.wav
+MSidle7.WAV
+none.wav
+none.wav
+MSstrug1.WAV
+MSstrug2.WAV
+MSstrug3.WAV
+MSstrug4.WAV

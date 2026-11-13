@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Flowers.toy",
+  "origin": "installation",
+  "size": 652730,
+  "sha256": "595f17e71c03412bdf6f4ba057d82c98bdb5a8cec4e9084fee506b2256e8ba4b",
+  "manifest": {
+    "source": "Resource/Toyz/Flowers.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 16384,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 20480,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 552960,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 585728,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 593920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 551360
+    },
+    "sha256": {
+      "pe/headers.bin": "335e3d4f373a12ba2570d6858e5f475fa6f71ba7b822614b1007e39af868a6a8",
+      "pe/.text.bin": "52a60a6578662101e1db6490f2c29df9cfac6e515c65ded1d93e37b168b74efa",
+      "pe/.rdata.bin": "eb7eb99dd15ba975dfc0ad01d80b8e4141be0527b33e564673fd1b5342e8a46c",
+      "pe/.data.bin": "5e5ebbbf4a696133a08af34cd9c3285b47f3f847e3ab3c48ec890080f5607686",
+      "pe/.reloc.bin": "23ae5d05a3bee3219c0940884d81e6cb07e21353173ffc996144c1a5e0587ad3",
+      "pe/debug.bin": "4267da9ecd001d79d9683571b59f5b9eb0cb95f2eddb5cc10d614db46775fcbc"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "BFLY_O1", "language": 1033, "codepage": 0, "rva": 33624, "size": 41172, "sha256": "a6b591789179addca450e027ba8019370fe49a8b9edb6a3d45cbf0d46b08535a", "kind": "sprites", "file": "sprites/BFLY_O1.spr", "note": {"preview": "sprites/BFLY_O1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BFLY_Y1", "language": 1033, "codepage": 0, "rva": 74800, "size": 51695, "sha256": "f2d340a7d7b4acb59f1f4adf2fd07d3220ad63fb7170b7d6185e327f6b60ecb9", "kind": "sprites", "file": "sprites/BFLY_Y1.spr", "note": {"preview": "sprites/BFLY_Y1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BOWL_F1", "language": 1033, "codepage": 0, "rva": 126496, "size": 440347, "sha256": "a432dfebb55c60023e228fe4edd916cb925cc2d8b87f7e1276a71df30cce36e0", "kind": "sprites", "file": "sprites/BOWL_F1.spr", "note": {"label": "Flowers", "preview": "sprites/BOWL_F1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "BOWL_F1_AWAY", "language": 1033, "codepage": 0, "rva": 566848, "size": 17013, "sha256": "10e4edd65970847209464c9bc56548869e3649ad8117348e9423cfab78517cae", "kind": "sprites", "file": "sprites/BOWL_F1_AWAY.spr", "note": {"preview": "sprites/BOWL_F1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BOWL_F1", "language": 1033, "codepage": 0, "rva": 583864, "size": 42, "sha256": "c0f28535bef7a8a5d4682bd6cf857452d850a0bc3204deba06e89cab0976d1d9", "kind": "text", "file": "text/BEVENT_BOWL_F1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BOWL_F1", "language": 1033, "codepage": 0, "rva": 583912, "size": 50, "sha256": "ea029ae0bcee28e8e7de1bd44b85a109c5ce39c84aeed0c8368ad6edfadd0185", "kind": "text", "file": "text/SOUNDS_BOWL_F1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 583968, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 584048, "size": 74, "sha256": "12b7adaab72f963ae414c15373724660c8cb5aa664c2a4a1934b08123852898d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33472, "size": 148, "sha256": "834048940638f946b9828d4b57caf1c62ce761bfe794c2af6cae8c9bc0b4e9db", "kind": "load info", "file": "load info.json"}
+  ]
+}

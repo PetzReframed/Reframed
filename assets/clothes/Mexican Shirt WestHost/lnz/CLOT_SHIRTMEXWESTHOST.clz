@@ -1,0 +1,42 @@
+[Flat Clothing] ; Plaid Sweater
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+Shirt
+; textures                           isremapable    width height (optional)
+\art\textures\MEXi03.bmp	            0
+\art\textures\jowl1.bmp		1
+\art\textures\jowl1.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+18      19     35      0     -2       1         0       1
+42      19     35      0     0       1         0      1
+50      19     -1      0     -1       1         0       1
+48      19     -1      0     -1       1         0       1
+ 7      19     -1      0     -1       1         0       1
+31      19     35      0     1       1         0       1
+23      55, 	35      0     1       13         0       1
+47      55, 	35      0     1       13         0       1       
+;54      165, 	-1      0     -1       1         0       1       
+#1 ; Cat
+38     19     35      0     -2       1         0       1
+39      19     35      0     0       1         0      1
+ 6      19     -1      0      -1       1         0       1
+ 2      19     -1      0     -1       1         0       1
+12      19     -1      0     -1       1         0       1
+13      19     35      0     -1       1         0       1 
+63      55     35      0     -1       13         0       1
+64      55     35      0     -1       13         0       1       
+;36      55     -1      1     -1       1         0       -1       
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+50    20    0, .1,-.7  55    -1      0     -1       1       -1       0
+50    20    0, .4,-.7  55    -1      0     -1       1       -1       0
+50    20    0, .9,-.7  55    -1      0     -1       1       -1       0
+#1 ; Cat
+6    20    0, .1,-.7  55    -1      0     -1       1       -1       0
+6    20    0, .4,-.7  55    -1      0     -1       1       -1       0
+6    20    0, .9,-.7  55    -1      0     -1       1       -1       0
+##
+end ; paintballs

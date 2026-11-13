@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Princess Pants.clo",
+  "origin": "installation",
+  "size": 120741,
+  "sha256": "e50a8525563b84c57a859d80ac22062b9725e66e0baecc3e1334fe2e2bd411a0",
+  "manifest": {
+    "source": "Resource/Clothes/Princess Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 60944
+    },
+    "sha256": {
+      "pe/headers.bin": "ce105127d2c6704a64579eceb7a2ee6413980e8cbf393f968403855d65f55b9b",
+      "pe/.text.bin": "7745fbc58569a6b526d87bfebc7e006d9aa8e0d7aa7ffdffa671a9aa12de41ff",
+      "pe/.rdata.bin": "c2ec75048c0d8f6170bca7976cb778af03d45dffd4c43bfc2a8fb32beb7d4c6f",
+      "pe/.data.bin": "653c128c96fa3e238997e6f77388463137fe76f09413b1f192ff7e6afa0a0322",
+      "pe/.reloc.bin": "53a77443a8d60c6fbed7fdd184b86d915668529b980f302a0a93e9c7b1579039",
+      "pe/debug.bin": "a07fed79eef10f8d40e9f96c4b471b6408824595287d8c1d95df8a0f0fb98008"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Vest/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Mittens/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSPRINCESS", "language": 1033, "codepage": 0, "rva": 17248, "size": 1510, "sha256": "46032f4ce295bff39c209df98ae61eeecc1ca9ce60715c27540979d1826a01e1", "kind": "lnz", "file": "lnz/CLOT_PANTSPRINCESS.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSPRINCESS", "language": 1033, "codepage": 0, "rva": 18760, "size": 52274, "sha256": "b03953c94cd016bfcf77b21943f83f116164d23526d044952a6fd51a119084a7", "kind": "sprites", "file": "sprites/CLOT_PANTSPRINCESS.spr", "note": {"label": "Princess Pants", "preview": "sprites/CLOT_PANTSPRINCESS.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSPRINCESS_AWAY", "language": 1033, "codepage": 0, "rva": 71040, "size": 6008, "sha256": "e111e0d570384dfde8636f8f450a5d15ba3c49c109e432f16ff2988dd13d7088", "kind": "sprites", "file": "sprites/CLOT_PANTSPRINCESS_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSPRINCESS_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSPRINCESS", "language": 1033, "codepage": 0, "rva": 17200, "size": 42, "sha256": "3fe5b4aa2d5846e846b2e13861183644462d774e12313482e9c2a774093044a4", "kind": "text", "file": "text/BEVENT_CLOT_PANTSPRINCESS.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSPRINCESS", "language": 1033, "codepage": 0, "rva": 77048, "size": 67, "sha256": "4b6913ca5980bbee942739a242d2101b6c533b0a31fd6be6f4764a9ca8ea9d0e", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSPRINCESS.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 77120, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 77200, "size": 124, "sha256": "114b63c650ee46949877f52307617d1c0af884ecfe3cd5cd9ad808deb4206b24", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17120, "size": 76, "sha256": "3783f281885455eb3f0b13c58e6b0d3cbdb1af094a2aacbde591140adf93dd75", "kind": "load info", "file": "load info.json"}
+  ]
+}

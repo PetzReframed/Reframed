@@ -10,11 +10,12 @@ from pathlib import Path
 from collections import Counter
 
 from playwright.sync_api import expect, sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 
 from petz.assets import PeFile
 
 ROOT = "http://127.0.0.1:8000"
-RESOURCES = Path(__file__).resolve().parents[1] / "assets" / "source" / "Resource"
+RESOURCES = Path(__file__).resolve().parents[1] / "build" / "assets" / "source" / "Resource"
 checksum_file = ctypes.WinDLL("imagehlp").MapFileAndCheckSumW
 checksum_file.argtypes = [ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32)]
 checksum_file.restype = ctypes.c_uint32

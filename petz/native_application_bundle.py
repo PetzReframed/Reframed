@@ -12,15 +12,80 @@ from petz.import_assets import ASSET_ROOT, load_project_assets
 from petz.native_application_resources import application_startup_payload
 from petz.native_font_transport import load_native_font_packet
 
-FORMAT = 'petz-native-application-v1'
+FORMAT = 'petz-native-application-v2'
 # Packets whose resource loaders accept transported bytes in place of their
 # canonical base64 `encoded` text (web/native-base64.js).
 BYTE_KEYS = frozenset({'breeds', 'case', 'family', 'adoption', 'nursery', 'kitchen', 'arabia', 'backYard', 'asianTemple', 'fantasyCastle', 'beach', 'salon', 'hauntedMansion', 'southSeas', 'snowScene', 'circus', 'miniGames', 'scarabCrunch', 'mrBonez', 'mrKnight', 'obstacleCourse', 'garments', 'enchantedBox', 'wildWest', 'familyToys',
                        'adoptionToys', 'sounds', 'files', 'gotoIcons', 'intro', 'editor', 'suitcase',
                        'mouse', 'clothes'})
-# The byte table is published as consecutive parts of at most this size, so no
-# bundle file reaches a Git host's 100 MB per-file limit.
-BYTE_PART_SIZE = 50 * 1024 * 1024
+# Modules shipped whole in the `files` packet. Each is one byte file; a verified resource inside one is a range of it.
+CONTAINERS = ('.env', '.toy', '.clo', '.cat', '.dog')
+RESOURCE_ROOT = 'C:/Petz/Resource/'
+# Toys and garments under this size share one byte file per folder ('Toyz', 'Clothes') instead of one each: 286 of
+# the 430 modules are that small, a browser pays a round trip (and a cache entry) per file, and brotli finds in the
+# joined file what the modules have in common (3.5 MB less). A change in one of them re-sends its folder's file.
+GROUPED_FOLDERS = ('Toyz', 'Clothes')
+GROUP_BELOW = 256 * 1024
+# The delivery plan: modules that are not shipped whole and are published in several byte files ("segments"),
+# '<module>#<segment>'. A resource row goes to the segment its plan names for the row ('TYPE:NAME' in `rows`), else
+# for the first packet that refers to it (`packets`), else `default`; later packets refer into that same place.
+# Petz 5 Rez.dll holds the art of every mini-game and scene host beside what every start needs, so each of those
+# packets has its own segment and a start need not fetch them (load on demand, Phase 2). Moving a row changes the
+# two segment files it leaves and enters, nothing else.
+DELIVERY = {'segments': {'Petz 5 Rez.dll': {'default': 'core', 'rows': {}, 'packets': {
+    key: key for key in ('miniGames', 'obstacleCourse', 'hauntedMansion', 'scarabCrunch', 'asianTemple', 'mrKnight',
+                         'fantasyCastle', 'wildWest', 'mrBonez')}}}}
+
+
+# Head rows (load on demand, web/native-asset-store.js): what every start reads of a room whose byte files it does
+# not load (its surface map, text lists and Go To icon; the Salon's closet buttons, the Editor's icons), and the same
+# kinds of rows in the planned segments. Each is published a second time as a `files` row under HEADS_ROOT, so the
+# copies share the small byte file '@heads' of the start set; the rows themselves stay where they are. The browser
+# never mounts these rows as files.
+HEADS_ROOT = RESOURCE_ROOT + '@heads/'
+FILE_HEAD = 64
+
+
+def head_row(kind, name):
+    return kind in ('SRF', 'TXT', '6', '10') or (kind == 'BMP' and name.startswith('ICON_')) or (kind == 'SPR' and name in ('CLOSETBUTTONS', 'ICONS'))
+
+
+def head_rows(payload, segments):
+    rows, seen = [], set()
+
+    def visit(value, key):
+        if isinstance(value, list):
+            for item in value:
+                visit(item, key)
+        elif isinstance(value, dict):
+            container = value.get('container')
+            if isinstance(container, str) and isinstance(value.get('resources'), list) and (
+                    (container.startswith('Area/') and container.lower().endswith('.env'))
+                    or key in segments.get(container, {}).get('packets', {})):
+                for row in value['resources']:
+                    kind, name, text = (row.get('type'), row.get('name'), row.get('encoded')) if isinstance(row, dict) else (None, None, None)
+                    if (isinstance(kind, str) and isinstance(name, str) and isinstance(text, str) and len(text) >= 256
+                            and head_row(kind.upper(), name.upper()) and canonical_bytes(text) is not None):
+                        path = HEADS_ROOT + '|'.join((container.replace('/', '>'), kind, name))
+                        if path not in seen:
+                            seen.add(path)
+                            rows.append({'path': path, 'encoded': text})
+            for item in value.values():
+                visit(item, key)
+
+    for key, packet in payload.items():
+        if key in BYTE_KEYS and key != 'files':
+            visit(packet, key)
+    # The first bytes of every room file: UserAreaFindFiles::Accept 4bb290 opens each Area\\*.env and reads its first
+    # DWORD (a saved playscene starts with 0x05000000 and its signature string; a room module with 'MZ').
+    for row in payload['files']:
+        path, text = (row.get('path'), row.get('encoded')) if isinstance(row, dict) else (None, None)
+        if isinstance(path, str) and path.startswith(RESOURCE_ROOT + 'Area/') and path.lower().endswith('.env') and isinstance(text, str):
+            data = canonical_bytes(text)
+            if data is not None and len(data) >= FILE_HEAD:
+                rows.append({'path': HEADS_ROOT + path.removeprefix(RESOURCE_ROOT).replace('/', '>') + '|FILE|HEAD',
+                             'encoded': base64.b64encode(data[:FILE_HEAD]).decode('ascii')})
+    return rows
 
 
 def canonical_bytes(text):
@@ -46,10 +111,10 @@ def verified_module_ranges(payload):
                 if not isinstance(module, dict) or excluded.intersection(module):
                     continue
                 container = module.get('container')
-                if (isinstance(container, str) and container.lower().endswith(('.env', '.toy', '.clo'))
+                if (isinstance(container, str) and container.lower().endswith(CONTAINERS)
                         and not container.startswith('/') and '\\' not in container
                         and '..' not in container.split('/')):
-                    modules.setdefault('C:/Petz/Resource/' + container, []).append(module)
+                    modules.setdefault(RESOURCE_ROOT + container, []).append(module)
             for key, item in value.items():
                 if key not in ('modules', 'files', 'restored', 'port', 'conversion'):
                     visit(item)
@@ -101,44 +166,129 @@ def verified_module_ranges(payload):
                     continue
                 ranges.append((offset, length, resource_hash))
         if ranges:
-            yield data, ranges
+            yield path, data, ranges
 
 
-def export_application_bundle(payload, destination):
-    """Publish immutable packets first, then atomically replace the manifest."""
+def byte_files(manifest):
+    """The byte files a manifest lists: v2 `bytes.files`, or a v1 table's parts (or its one file)."""
+    table = manifest.get('bytes') or {}
+    return table.get('files') or table.get('parts') or ([table] if 'file' in table else [])
+
+
+def manifest_files(manifest):
+    """Every content-addressed file a manifest lists, deferred scene packets included."""
+    scenes = [row for scene in manifest.get('scenes', []) for row in (scene['packet'], scene['bytes'])]
+    return [manifest['strings'], *manifest['entries'], *byte_files(manifest), *scenes]
+
+
+def read_reference(root, manifest, reference):
+    """The bytes a packet's $nativeBytes reference names, read from a published bundle (v2, or a v1 table)."""
+    if isinstance(reference[0], str):
+        row = next(row for row in manifest['bytes']['files'] if row['name'] == reference[0])
+        with open(Path(root) / row['file'], 'rb') as blob:
+            blob.seek(reference[1])
+            return blob.read(reference[2])
+    (offset, size), data, at = reference, b'', 0
+    for part in byte_files(manifest):
+        if offset < at + part['size'] and at < offset + size:
+            with open(Path(root) / part['file'], 'rb') as blob:
+                blob.seek(max(offset - at, 0))
+                data += blob.read(offset + size - max(offset, at))
+        at += part['size']
+    return data
+
+
+def export_application_bundle(payload, destination, plan=None):
+    """Publish immutable packets first, then atomically replace the manifest.
+
+    Resource bytes travel in byte files, one per module: a shipped container (.env, .toy, .clo, .cat, .dog) is its
+    own file and its verified resources are ranges of it (toys and garments under GROUP_BELOW share their folder's
+    file); resources of a module that is not shipped whole (the resource DLLs) are joined in a file named after
+    it; loose files share one file per folder; anything else goes to a file per packet ('@key'). A reference is {'$nativeBytes': [file name, offset, size]} with a fourth
+    element 1 when the bytes' SHA-256 is the 'sha256' beside it. References name files, never positions in a
+    joined table, so a change inside one module changes that module's file and the packets that refer into it.
+
+    The manifest also lists, for load on demand: `modules` (every shipped module: its byte file, offset, size and
+    SHA-256, by installation path under Resource/) and, per packet entry, `refers` (the byte files it refers into).
+    """
     destination = Path(destination)
-    strings, blob, offsets = {}, bytearray(), {}
-    # Containing files must precede their aliases, even if packets precede files.
-    for data, ranges in verified_module_ranges(payload):
-        identity = sha256(data).hexdigest()
-        if identity not in offsets:
-            offsets[identity] = len(blob)
-            blob.extend(data)
-        base = offsets[identity]
-        for offset, size, identity in ranges:
-            offsets.setdefault(identity, base + offset)
+    segments = (DELIVERY if plan is None else plan).get('segments', {})
+    if isinstance(payload.get('files'), list):
+        heads = head_rows(payload, segments)
+        if heads:
+            payload = {**payload, 'files': [*payload['files'], *heads]}
+    strings, files, order = {}, {}, []
+    whole, inside, placed, split, modules, refers = {}, {}, {}, {}, {}, {}
 
-    def compact(value, binary=False, key=None):
+    def add(name, data, identity):
+        if name not in files:
+            files[name] = bytearray()
+            order.append(name)
+        offset = placed.setdefault((name, identity), len(files[name]))
+        if offset == len(files[name]):
+            files[name].extend(data)
+        return offset
+
+    # Containing files must precede their aliases, even if packets precede files.
+    shipped = set()
+    for path, data, ranges in verified_module_ranges(payload):
+        name, identity = path.removeprefix(RESOURCE_ROOT), sha256(data).hexdigest()
+        if identity in whole or name in shipped:
+            continue
+        folder = name.partition('/')[0]
+        target = folder if folder in GROUPED_FOLDERS and len(data) < GROUP_BELOW else name
+        base = add(target, data, identity)
+        whole[identity] = (target, base)
+        modules[name] = [target, base, len(data), identity]
+        shipped.add(name)
+        for offset, size, resource in ranges:
+            inside.setdefault((name, resource), (target, base + offset))
+
+    def group(value, current, key):
+        container, path = value.get('container'), value.get('path')
+        if isinstance(container, str) and isinstance(value.get('resources'), list):
+            return container if container in shipped or not container.lower().endswith(CONTAINERS) else '@' + key
+        if isinstance(path, str) and path.startswith(RESOURCE_ROOT):
+            name = path.removeprefix(RESOURCE_ROOT)
+            return name if name.lower().endswith(CONTAINERS) else name.rpartition('/')[0] or '@' + key
+        return current
+
+    def compact(value, binary=False, key=None, current=None, packet=None, parent=None):
         # Breed packets repeat common/species resources. Keep one serialized
         # copy of each large string; restore it before resource providers run.
         # Canonical base64 resource text travels once as raw bytes instead.
         data = canonical_bytes(value) if binary and key == 'encoded' and isinstance(value, str) and len(value) >= 256 else None
         if data is not None:
             identity = sha256(data).hexdigest()
-            if identity not in offsets:
-                offsets[identity] = len(blob)
-                blob.extend(data)
-            return {'$nativeBytes': [offsets[identity], len(data)]}
+            if (current, identity) in inside:
+                name, offset = inside[current, identity]
+            elif identity in whole:
+                name, offset = whole[identity]
+            elif current in segments:
+                if (current, identity) not in split:
+                    rule = segments[current]
+                    row = f"{parent.get('type')}:{parent.get('name')}" if isinstance(parent, dict) else None
+                    name = current + '#' + (rule.get('rows', {}).get(row) or rule.get('packets', {}).get(packet) or rule['default'])
+                    split[current, identity] = (name, add(name, data, identity))
+                name, offset = split[current, identity]
+            else:
+                # Only a verified range may point into a shipped container: other bytes of its module go to '@key'.
+                name = '@' + packet if current is None or current in shipped else current
+                offset = add(name, data, identity)
+            refers.setdefault(packet, set()).add(name)
+            proven = isinstance(parent, dict) and parent.get('sha256') == identity
+            return {'$nativeBytes': [name, offset, len(data), 1] if proven else [name, offset, len(data)]}
         if isinstance(value, str) and len(value) >= 256:
             identity = sha256(value.encode('utf-8')).hexdigest()
             strings[identity] = value
             return {'$nativeString': identity}
         if isinstance(value, list):
-            return [compact(item, binary) for item in value]
+            return [compact(item, binary, None, current, packet) for item in value]
         if isinstance(value, dict):
             if '$nativeString' in value or '$nativeBytes' in value:
                 raise AssetError('Reserved native bundle string marker')
-            return {name: compact(item, binary, name) for name, item in value.items()}
+            current = group(value, current, packet)
+            return {name: compact(item, binary, name, current, packet, value) for name, item in value.items()}
         return value
 
     def publish(value, extension='.json'):
@@ -150,12 +300,16 @@ def export_application_bundle(payload, destination):
             atomic_write(target, data)
         return {'file': filename, 'size': len(data), 'sha256': digest}
 
-    entries = [{'key': key, **publish(compact(value, key in BYTE_KEYS))} for key, value in payload.items()]
+    entries = [{'key': key, **publish(compact(value, key in BYTE_KEYS, packet=key))} for key, value in payload.items()]
+    for entry in entries:
+        if entry['key'] in refers:
+            entry['refers'] = sorted(refers[entry['key']])
     manifest = {'format': FORMAT, 'strings': publish(strings), 'entries': entries}
-    if blob:
-        # $nativeBytes offsets index the parts joined in order.
-        parts = [publish(bytes(blob[at:at + BYTE_PART_SIZE]), '.bin') for at in range(0, len(blob), BYTE_PART_SIZE)]
-        manifest['bytes'] = {'size': len(blob), 'parts': parts}
+    if files:
+        rows = [{'name': name, **publish(bytes(files[name]), '.bin')} for name in order]
+        manifest['bytes'] = {'size': sum(row['size'] for row in rows), 'files': rows}
+    if modules:
+        manifest['modules'] = modules
     atomic_write(destination / 'manifest.json', json.dumps(manifest, separators=(',', ':')).encode('utf-8'))
     return manifest
 

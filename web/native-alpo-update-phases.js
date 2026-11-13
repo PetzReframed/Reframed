@@ -77,7 +77,7 @@ export function createNativeAlpoUpdatePhases(actor,world,updateScenePhase,invoke
      let mouse=shell(),rect=virtual(actor,0x28);
      if(inside(mouse,rect)){
       if(!nil(s.field3b64)&&!nil(castNativeStartupArea(s.field3b64,world)))links.assign(global('global66a098'),actor);
-      if(byte(shell().flag2d0)!==0&&byte(shell().flag2d1)===0)virtual(actor,0x194);
+      if(byte(shell().flag2d0)!==0&&byte(shell().flag2d1)===0){virtual(actor,0x194);if(world.nativeSpriteRightClicked!==undefined)world.nativeSpriteRightClicked(actor);} //port addition (native-vase-send.js): the application is told which sprite got the right press, after its own +194
      }
      mouse=shell();rect=virtual(actor,0x228);
      if(inside(mouse,rect)&&byte(shell().flag2da)!==0&&byte(shell().flag2db)===0){

@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Scarecrow Ragdoll.toy",
+  "origin": "installation",
+  "size": 402124,
+  "sha256": "b73175e77b93ca0f9ff4f6e08fb1e10b7e1b2a4858b6c96d4bf86e6707887105",
+  "manifest": {
+    "source": "Resource/Toyz/Scarecrow Ragdoll.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 331776,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 356352,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 360448,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 329128
+    },
+    "sha256": {
+      "pe/headers.bin": "aeb55e426c50f8c86ec6d0818ea653ef497b9023b68972c05613f7aadb0095e9",
+      "pe/.text.bin": "f595dee04aeff2617a117a3a0a6d91bf83c33d41be0d4353dc6751fc01e757b3",
+      "pe/.rdata.bin": "cfb57be10641610340183848e952c8741e4ff1cccd27ff2d97e177e028ae3d88",
+      "pe/.data.bin": "7600baa01c1a07951567ea12603e44253eb911b189e7459ca7551f2ba564c07f",
+      "pe/.reloc.bin": "285155c649dc47b1cf3990ce1b237a5d5d62667c3297db94b7323cab0711f4c4",
+      "pe/debug.bin": "a6c11ec46f93f2bf5fd0a4c6a359c4538aeb10ac2c9fa8ede2fa33fcd9fb749c"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "CHEW_R1", "language": 1033, "codepage": 0, "rva": 25648, "size": 125543, "sha256": "30d9a9c16d6e88457aa90ab1403c141b9ac13c0545992dad0edbcae3cf8dca1a", "kind": "sprites", "file": "sprites/CHEW_R1.spr", "note": {"label": "Scarecrow Ragdoll", "preview": "sprites/CHEW_R1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CHEW_R1_AWAY", "language": 1033, "codepage": 0, "rva": 151192, "size": 23452, "sha256": "d80bfa59d654e5054699fb25c11eb627e2683b6a2e5183cae333ae5edd4450cd", "kind": "sprites", "file": "sprites/CHEW_R1_AWAY.spr", "note": {"preview": "sprites/CHEW_R1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "HAY", "language": 1033, "codepage": 0, "rva": 174648, "size": 6267, "sha256": "17f0de633b5cdfa4bd7c6db2aa1eb013bed1c9215aeb8c1b44cc813971f9f6e0", "kind": "sprites", "file": "sprites/HAY.spr", "note": {"preview": "sprites/HAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CHEW_R1", "language": 1033, "codepage": 0, "rva": 180920, "size": 42, "sha256": "e49ae0846e950c9587c2492beddc21a24e776cd978e5933fda93b35e9de76427", "kind": "text", "file": "text/BEVENT_CHEW_R1.txt"},
+    {"type": "TXT", "name": "SOUNDS_CHEW_R1", "language": 1033, "codepage": 0, "rva": 180968, "size": 141, "sha256": "129851377e964ea6c97ed3da24581467f3a2ee7ee292d68dd0541fe06494bbee", "kind": "text", "file": "text/SOUNDS_CHEW_R1.txt"},
+    {"type": "WAV", "name": "TYSCROW_GIGGLE01", "language": 1033, "codepage": 0, "rva": 181112, "size": 77040, "sha256": "470c7cf137a59ac6c5db3dea5ed21434b8f99afa01e03c04cfca9c72f4d840f6", "kind": "sounds", "file": "sounds/TYSCROW_GIGGLE01.wav", "note": {"label": "TYscrow_giggle01"}},
+    {"type": "WAV", "name": "TYSCROW_GIGGLE02", "language": 1033, "codepage": 0, "rva": 258152, "size": 46826, "sha256": "300dc282d9fa54095ef688058e03fe9123823203d0952cb24b96d9ed082d6e36", "kind": "sounds", "file": "sounds/TYSCROW_GIGGLE02.wav", "note": {"label": "TYscrow_giggle02"}},
+    {"type": "WAV", "name": "TYSCROW_HAYPICKUP", "language": 1033, "codepage": 0, "rva": 304984, "size": 24390, "sha256": "5ce972be688bb861c8651aac927108ef5219e6abf8477d1778977bda8c6e3e8a", "kind": "sounds", "file": "sounds/TYSCROW_HAYPICKUP.wav", "note": {"label": "TYscrow_haypickup"}},
+    {"type": "WAV", "name": "TYSCROW_HAYPUTDOWN", "language": 1033, "codepage": 0, "rva": 329376, "size": 24128, "sha256": "075201927eee052e27e9e2429426a4c5c13774685884bfcca75a34883b21ed5e", "kind": "sounds", "file": "sounds/TYSCROW_HAYPUTDOWN.wav", "note": {"label": "TYscrow_hayputdown"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 353504, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 353584, "size": 114, "sha256": "170f3642d3c9ba8a9c853070fa0cc7ea2d087283ee10f6a0f8d74ff54d9c6595", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25568, "size": 76, "sha256": "d30098ab9d585180d29c6cb4043a5616ba64c1d78aead27e763454483a46a24e", "kind": "load info", "file": "load info.json"}
+  ]
+}

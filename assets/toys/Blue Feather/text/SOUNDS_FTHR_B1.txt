@@ -1,0 +1,2 @@
+Sounds root path=Art\Sprites\Toyz\Fthr_B1\sounds
+NONE

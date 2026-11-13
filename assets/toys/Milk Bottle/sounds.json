@@ -1,0 +1,9 @@
+{
+ "POPOUT": {"file": "sounds/POPOUT.wav", "label": "popout", "format": "IMA ADPCM, 22050 Hz, mono, 0.288 s", "lists": {"Petz 5 Rez.dll SOUNDS_MINIGAME": [10], "Toyz/Milk Bottle.toy SOUNDS_MILK_X1": [6]}},
+ "TY_MILKBOTTLE01": {"file": "sounds/TY_MILKBOTTLE01.wav", "label": "ty_milkbottle01", "format": "IMA ADPCM, 22050 Hz, mono, 0.372 s", "lists": {"Toyz/Milk Bottle.toy SOUNDS_MILK_X1": [3]}},
+ "TY_MILKBOTTLE02": {"file": "sounds/TY_MILKBOTTLE02.wav", "label": "ty_milkbottle02", "format": "IMA ADPCM, 22050 Hz, mono, 0.320 s", "lists": {"Toyz/Milk Bottle.toy SOUNDS_MILK_X1": [0]}},
+ "TY_MILKBOTTLE03": {"file": "sounds/TY_MILKBOTTLE03.wav", "label": "ty_milkbottle03", "format": "IMA ADPCM, 22050 Hz, mono, 0.336 s", "lists": {"Toyz/Milk Bottle.toy SOUNDS_MILK_X1": [1]}},
+ "TY_MILKBOTTLE04": {"file": "sounds/TY_MILKBOTTLE04.wav", "label": "ty_milkbottle04", "format": "IMA ADPCM, 22050 Hz, mono, 0.413 s", "lists": {"Toyz/Milk Bottle.toy SOUNDS_MILK_X1": [2]}},
+ "TY_MILKBOTTLE05": {"file": "sounds/TY_MILKBOTTLE05.wav", "label": "ty_milkbottle05", "format": "IMA ADPCM, 22050 Hz, mono, 0.429 s", "lists": {"Toyz/Milk Bottle.toy SOUNDS_MILK_X1": [4]}},
+ "TY_MILKBOTTLE06": {"file": "sounds/TY_MILKBOTTLE06.wav", "label": "ty_milkbottle06", "format": "IMA ADPCM, 22050 Hz, mono, 0.350 s", "lists": {"Toyz/Milk Bottle.toy SOUNDS_MILK_X1": [5]}}
+}

@@ -1,0 +1,123 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Dogz/Golden Retriever.dog",
+  "origin": "installation",
+  "size": 489507,
+  "sha256": "3ff27c32909845fc2e4885c2148357fd5311bde5d081f2d94729ca01ac535ac0",
+  "manifest": {
+    "source": "Resource/Dogz/Golden Retriever.dog"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 12288,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 24576,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 28672,
+        "size": 344064,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 372736,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 376832,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 28672,
+      "size": 341912
+    },
+    "sha256": {
+      "pe/headers.bin": "7abd9b5e85e0e8e419c6e95985425e770dde62a4a03ef0cfa060f3567cf1144e",
+      "pe/.text.bin": "805ebb271430b3af701387bc1c0a4bebdf8382f10fea3221071ac73a18c3e7db",
+      "pe/.rdata.bin": "ae10965a6405fa5899904c38c8ac75fb1db4d70b028fa2c4d7f62557b7f03942",
+      "pe/.data.bin": "7fb1157ab594946b9dc4e5323ead4b9a2774937739c2dfa1bf9af0ef9cec6e70",
+      "pe/.reloc.bin": "ce6bcefcfe70af6d0ab95fbf95520e88111be2026d6edf31f2eaaf326af31ab6",
+      "pe/debug.bin": "a1e9e51ae7783edc19e0b85da9e1c4abb747e2ce95a162c6ecc2c31d1d86de0c"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "GOLDIE", "language": 1033, "codepage": 0, "rva": 33296, "size": 10692, "sha256": "57d746acfc654444b0e4b325b5b537090c470ed17393e7448512f72cb9e3fdc1", "kind": "bitmaps", "file": "bitmaps/GOLDIE.bmp"},
+    {"type": "LNZ", "name": "GR", "language": 1033, "codepage": 0, "rva": 43992, "size": 19298, "sha256": "3bf7c4a85e92e6c03c7170fd56b408248bb289d2058db4086dc6eef9bc162717", "kind": "lnz", "file": "lnz/GR.lnz"},
+    {"type": "LNZ", "name": "GRPUP", "language": 1033, "codepage": 0, "rva": 63296, "size": 610, "sha256": "cbae3e7aa3b19c4e2300aedda5e99a6e6b3f663ebf05fe84dad3ea00186d6743", "kind": "lnz", "file": "lnz/GRPUP.lnz"},
+    {"type": "SCP", "name": "GR", "language": 1033, "codepage": 0, "rva": 63912, "size": 31148, "sha256": "5e4744cd83987814b25ce417df167f37c46044bb63fac026ec8ed6fc15574694", "kind": "scripts", "file": "scripts/GR.scp"},
+    {"type": "TXT", "name": "BEVENT_DOG_GR", "language": 1033, "codepage": 0, "rva": 95064, "size": 43, "sha256": "67a437e3226c702a75a3ae8d37676dae66a9199a49040e36be0bb14e70b341d2", "kind": "text", "file": "text/BEVENT_DOG_GR.txt"},
+    {"type": "TXT", "name": "GRSND", "language": 1033, "codepage": 0, "rva": 95112, "size": 19590, "sha256": "34b685da7af40712e033f1f40cae23a254bc4f7bc9b4193eb4b9d5d0bbc51f31", "kind": "text", "file": "text/GRSND.txt"},
+    {"type": "WAV", "name": "DMFLEEI1", "language": 1033, "codepage": 0, "rva": 114704, "size": 7228, "sha256": "d9e65a97b2a8f42b4e37348e8deba6f879d69b7a920a476182a432766b3c34f9", "kind": "sounds", "file": "sounds/DMFLEEI1.wav", "note": {"label": "dmfleei1"}},
+    {"type": "WAV", "name": "DMFLEEI2", "language": 1033, "codepage": 0, "rva": 121936, "size": 5692, "sha256": "54e3c2f107b0f2852dd81fadf3c61ae773b20eb2fd9ebbfa5234492f36027db5", "kind": "sounds", "file": "sounds/DMFLEEI2.wav", "note": {"label": "dmfleei2"}},
+    {"type": "WAV", "name": "DMFLEEI3", "language": 1033, "codepage": 0, "rva": 127632, "size": 12860, "sha256": "f814da4b2058357ab86350d96471c5651dd662017320f975f05492987b9dc066", "kind": "sounds", "file": "sounds/DMFLEEI3.wav", "note": {"label": "dmfleei3"}},
+    {"type": "WAV", "name": "DMFLEEI4", "language": 1033, "codepage": 0, "rva": 140496, "size": 10544, "sha256": "fa0be38705f45879218e5607bd8c9288e5ad869fb18c06dec8bb8513ba3fa762", "kind": "sounds", "file": "sounds/DMFLEEI4.wav", "note": {"label": "dmfleei4", "shipped": {"riffSize": 10544, "dataSize": 10410}, "wavSha256": "d6ee47d466295aaee37c061f36629168c95fe4b69b18103fa6248db8418d4313"}},
+    {"type": "WAV", "name": "DMFLEEI5", "language": 1033, "codepage": 0, "rva": 151040, "size": 8564, "sha256": "553e909972db9ae18d00a3aa13f9370b07f2614b3620a90e28ab921647bfa748", "kind": "sounds", "file": "sounds/DMFLEEI5.wav", "note": {"label": "dmfleei5", "shipped": {"riffSize": 8563, "dataSize": 8443}, "wavSha256": "4586edcbd962bee3f6a991bbc0499101b60a9424bb38a0d577dfb6a6b0694bb4"}},
+    {"type": "WAV", "name": "GR_BARKANGRY01", "language": 1033, "codepage": 0, "rva": 159608, "size": 2620, "sha256": "a7913ded63855b4649e16c62dc29a18e964916ebc59125c342cfd4d9d47c3c57", "kind": "sounds", "file": "sounds/GR_BARKANGRY01.wav", "note": {"label": "gr_barkangry01"}},
+    {"type": "WAV", "name": "GR_BARKANGRY02", "language": 1033, "codepage": 0, "rva": 162232, "size": 3132, "sha256": "4968d37f0091a296b8455309736310255cd077b2b2e08e34a454e5c460eefb73", "kind": "sounds", "file": "sounds/GR_BARKANGRY02.wav", "note": {"label": "gr_barkangry02"}},
+    {"type": "WAV", "name": "GR_BARKANGRY03", "language": 1033, "codepage": 0, "rva": 165368, "size": 2108, "sha256": "5a2f91045893b5f32f91cbe3ed3bf22251d25df33f9fdb56a25177c81d7a92ae", "kind": "sounds", "file": "sounds/GR_BARKANGRY03.wav", "note": {"label": "gr_barkangry03"}},
+    {"type": "WAV", "name": "GR_BARKANGRY04", "language": 1033, "codepage": 0, "rva": 167480, "size": 5692, "sha256": "a714f2cb178c3da1d5c198a9bd1893cca6210b541a52d8c42df0852f4f69a4a9", "kind": "sounds", "file": "sounds/GR_BARKANGRY04.wav", "note": {"label": "gr_barkangry04"}},
+    {"type": "WAV", "name": "GR_BARKHAPPY00", "language": 1033, "codepage": 0, "rva": 173176, "size": 3644, "sha256": "07ed0ce94b1816bc34571f8d7ca66d79b71af4cc01f049899a947920c80523fe", "kind": "sounds", "file": "sounds/GR_BARKHAPPY00.wav", "note": {"label": "GR_BARKHAPPY00"}},
+    {"type": "WAV", "name": "GR_BARKHAPPY01", "language": 1033, "codepage": 0, "rva": 176824, "size": 2620, "sha256": "ba91e9fdacbaa4fa47e7645c756d376d9c2ec68d09ef8e967d24f277460b1adb", "kind": "sounds", "file": "sounds/GR_BARKHAPPY01.wav", "note": {"label": "GR_BARKHAPPY01"}},
+    {"type": "WAV", "name": "GR_BARKHAPPY02", "language": 1033, "codepage": 0, "rva": 179448, "size": 2620, "sha256": "75d4f7ce6e66be9d7b5ba0e3ec5ce6854805fb87afb8cb6a6fa4e8b3fe616aca", "kind": "sounds", "file": "sounds/GR_BARKHAPPY02.wav", "note": {"label": "GR_BARKHAPPY02"}},
+    {"type": "WAV", "name": "GR_BARKHAPPY03", "language": 1033, "codepage": 0, "rva": 182072, "size": 2108, "sha256": "574efc21659907fb0a41e67cb17abe60ec6152bf5338ea7bf6e59eef5b3c5674", "kind": "sounds", "file": "sounds/GR_BARKHAPPY03.wav", "note": {"label": "GR_BARKHAPPY03"}},
+    {"type": "WAV", "name": "GR_BARKHAPPY04", "language": 1033, "codepage": 0, "rva": 184184, "size": 2108, "sha256": "f3bf5435b17be9b80c0ba7212eef1e380559cb5e0105c3127efe0b708e2eb05f", "kind": "sounds", "file": "sounds/GR_BARKHAPPY04.wav", "note": {"label": "GR_BARKHAPPY04"}},
+    {"type": "WAV", "name": "GR_BARKHAPPY05", "language": 1033, "codepage": 0, "rva": 186296, "size": 2620, "sha256": "58c33259bc535b52d92b35c887d490f003a26f3ca3688c5509fccf24b41c5623", "kind": "sounds", "file": "sounds/GR_BARKHAPPY05.wav", "note": {"label": "GR_BARKHAPPY05"}},
+    {"type": "WAV", "name": "GR_BARKHELLO00", "language": 1033, "codepage": 0, "rva": 188920, "size": 2108, "sha256": "e31bf87f3fe4888656479b40270eb9f15dbfc2454b61aac142a5c16a302e0ac8", "kind": "sounds", "file": "sounds/GR_BARKHELLO00.wav", "note": {"label": "gr_BarkHello00"}},
+    {"type": "WAV", "name": "GR_BARKHELLO01", "language": 1033, "codepage": 0, "rva": 191032, "size": 2620, "sha256": "de29a129f85ed1ed69eb0d93a2e1689c5e25e35b932043b6a09493f35850ce87", "kind": "sounds", "file": "sounds/GR_BARKHELLO01.wav", "note": {"label": "gr_BarkHello01"}},
+    {"type": "WAV", "name": "GR_BARKHELLO02", "language": 1033, "codepage": 0, "rva": 193656, "size": 3644, "sha256": "68c0db2b61a2ad2519f1ef981e19aed44bc8035c9eb18b6fe8ed64e5de2a1fb4", "kind": "sounds", "file": "sounds/GR_BARKHELLO02.wav", "note": {"label": "gr_BarkHello02"}},
+    {"type": "WAV", "name": "GR_BARKHELLO03", "language": 1033, "codepage": 0, "rva": 197304, "size": 2620, "sha256": "dad35ec90cc71c47f417e7aa9a3fab0edf4d4c05ca4e925613ec2224f777d7fc", "kind": "sounds", "file": "sounds/GR_BARKHELLO03.wav", "note": {"label": "gr_BarkHello03"}},
+    {"type": "WAV", "name": "GR_BARKHELLO04", "language": 1033, "codepage": 0, "rva": 199928, "size": 3132, "sha256": "affe5e537b750ce2aa57ef0281dc2d6eaf2c597047228e89a417e98666011f26", "kind": "sounds", "file": "sounds/GR_BARKHELLO04.wav", "note": {"label": "gr_BarkHello04"}},
+    {"type": "WAV", "name": "GR_BARKHELLO05", "language": 1033, "codepage": 0, "rva": 203064, "size": 2620, "sha256": "3f364dfffedd24fea00694452d1fb8f29847fc6e89ce98d4eebdbd2edbf10518", "kind": "sounds", "file": "sounds/GR_BARKHELLO05.wav", "note": {"label": "gr_BarkHello05"}},
+    {"type": "WAV", "name": "GR_BARKLOW00", "language": 1033, "codepage": 0, "rva": 205688, "size": 3132, "sha256": "6161ade5f2d586239aa5688f53f8af476c0f6aca9e13cea55e65066ce6bd4286", "kind": "sounds", "file": "sounds/GR_BARKLOW00.wav", "note": {"label": "gr_barklow00"}},
+    {"type": "WAV", "name": "GR_BARKLOW01", "language": 1033, "codepage": 0, "rva": 208824, "size": 2620, "sha256": "47a5d0c12d21eca6b3e06b86921719691ffec08e5016679e0703d0c469484c1a", "kind": "sounds", "file": "sounds/GR_BARKLOW01.wav", "note": {"label": "gr_barklow01"}},
+    {"type": "WAV", "name": "GR_BARKLOW02", "language": 1033, "codepage": 0, "rva": 211448, "size": 2620, "sha256": "a63facb1f8d240f1d212e4bdfa769dbb51bade227acaa781ae527a9cca951aa8", "kind": "sounds", "file": "sounds/GR_BARKLOW02.wav", "note": {"label": "gr_barklow02"}},
+    {"type": "WAV", "name": "GR_BARKLOW03", "language": 1033, "codepage": 0, "rva": 214072, "size": 3644, "sha256": "f4f1ea463655cf8c62ee335b67428b45358d3bee4e36714eda7111db1a883b53", "kind": "sounds", "file": "sounds/GR_BARKLOW03.wav", "note": {"label": "gr_barklow03"}},
+    {"type": "WAV", "name": "GR_BARKLOW04", "language": 1033, "codepage": 0, "rva": 217720, "size": 4668, "sha256": "110ae5a5f381f1eead8e9c6fe29ed7833a857d2a7da00de863b3b2d4ee6886ac", "kind": "sounds", "file": "sounds/GR_BARKLOW04.wav", "note": {"label": "GR_BARKLOW04"}},
+    {"type": "WAV", "name": "GR_BARKPLAY01", "language": 1033, "codepage": 0, "rva": 222392, "size": 5180, "sha256": "0a01da413b09748579686f83bd906e5a0fac238661cb7e232596470537bd34ed", "kind": "sounds", "file": "sounds/GR_BARKPLAY01.wav", "note": {"label": "gr_barkplay01"}},
+    {"type": "WAV", "name": "GR_BARKPLAY02", "language": 1033, "codepage": 0, "rva": 227576, "size": 4668, "sha256": "eb7d36ac676d64d3271b63aeaf914ae29f069c22f0d681f9bbaf36309526a146", "kind": "sounds", "file": "sounds/GR_BARKPLAY02.wav", "note": {"label": "gr_barkplay02"}},
+    {"type": "WAV", "name": "GR_BARKPLAY03", "language": 1033, "codepage": 0, "rva": 232248, "size": 4668, "sha256": "2fd282f101adb33b941d12a420a89a50779b2c00161df678e2d45a189324988b", "kind": "sounds", "file": "sounds/GR_BARKPLAY03.wav", "note": {"label": "gr_barkplay03"}},
+    {"type": "WAV", "name": "GR_BARKPLAY04", "language": 1033, "codepage": 0, "rva": 236920, "size": 5692, "sha256": "656cd7cd3216ffe6b6d2986d444a022a73dad6a40ec86a591cac72879da21e91", "kind": "sounds", "file": "sounds/GR_BARKPLAY04.wav", "note": {"label": "gr_barkplay04"}},
+    {"type": "WAV", "name": "GR_BARKPLAY05", "language": 1033, "codepage": 0, "rva": 242616, "size": 7228, "sha256": "18de3aab404e15d8d9773a0b1027afe6293fb632f09f48c90770b571c39b2eb7", "kind": "sounds", "file": "sounds/GR_BARKPLAY05.wav", "note": {"label": "gr_barkplay05"}},
+    {"type": "WAV", "name": "GR_BREED01", "language": 1033, "codepage": 0, "rva": 249848, "size": 6204, "sha256": "f10a0fcd1653b085f8f7c7b0d492c68b221bbb506387bea9b61732019809f304", "kind": "sounds", "file": "sounds/GR_BREED01.wav", "note": {"label": "GR_BREED01"}},
+    {"type": "WAV", "name": "GR_BREED02", "language": 1033, "codepage": 0, "rva": 256056, "size": 6204, "sha256": "9cf95b8059db8c1f53de3dada3a2a528c7aeb57ca4b28cf3f1cb38b372ce9aef", "kind": "sounds", "file": "sounds/GR_BREED02.wav", "note": {"label": "GR_BREED02"}},
+    {"type": "WAV", "name": "GR_CURIOUS01", "language": 1033, "codepage": 0, "rva": 262264, "size": 5180, "sha256": "478ffedbed3402cb56aca90cc40ebb7c2050a09ecd80d732f3e02a1e280ba54e", "kind": "sounds", "file": "sounds/GR_CURIOUS01.wav", "note": {"label": "gr_curious01"}},
+    {"type": "WAV", "name": "GR_CURIOUS02", "language": 1033, "codepage": 0, "rva": 267448, "size": 2620, "sha256": "45ead8cffb5169cb4d049fb856064fc402235bd369d9aa7599aaf72b026b741c", "kind": "sounds", "file": "sounds/GR_CURIOUS02.wav", "note": {"label": "gr_curious02"}},
+    {"type": "WAV", "name": "GR_CURIOUS03", "language": 1033, "codepage": 0, "rva": 270072, "size": 3132, "sha256": "a2b33fe6f20d732636ec7a527af0d4f59d60e9d2f09599d5e8dcc40e401b297f", "kind": "sounds", "file": "sounds/GR_CURIOUS03.wav", "note": {"label": "gr_curious03"}},
+    {"type": "WAV", "name": "GR_HOWL00", "language": 1033, "codepage": 0, "rva": 273208, "size": 2620, "sha256": "ac5ab2af11f1714103de69a04f93b2e7a2907029400029084973afb73527f49f", "kind": "sounds", "file": "sounds/GR_HOWL00.wav", "note": {"label": "gr_HOWL00"}},
+    {"type": "WAV", "name": "GR_HOWL01", "language": 1033, "codepage": 0, "rva": 275832, "size": 2620, "sha256": "8bba8f3798f6af605e11bea4c9471c39b93a19f890ccc6e299b847a80f641a42", "kind": "sounds", "file": "sounds/GR_HOWL01.wav", "note": {"label": "gr_HOWL01"}},
+    {"type": "WAV", "name": "GR_HOWL02", "language": 1033, "codepage": 0, "rva": 278456, "size": 2620, "sha256": "52c60f4c366d953073f1f244404ce879df673754b063ff4e67a65d9947aae86e", "kind": "sounds", "file": "sounds/GR_HOWL02.wav", "note": {"label": "gr_HOWL02"}},
+    {"type": "WAV", "name": "GR_HOWL03", "language": 1033, "codepage": 0, "rva": 281080, "size": 4668, "sha256": "354da35d6172a6ebc2f6abeff2b3d4eb2132e556832facaa6ddfbcf01702d988", "kind": "sounds", "file": "sounds/GR_HOWL03.wav", "note": {"label": "gr_HOWL03"}},
+    {"type": "WAV", "name": "GR_HOWLYIPHIGH02", "language": 1033, "codepage": 0, "rva": 285752, "size": 2620, "sha256": "b1026ad955cdac0715d0de6fe245ebd58154409404462c0bdda4e9c61392cdf6", "kind": "sounds", "file": "sounds/GR_HOWLYIPHIGH02.wav", "note": {"label": "gr_howlyiphigh02"}},
+    {"type": "WAV", "name": "GR_HOWLYIPLOW01", "language": 1033, "codepage": 0, "rva": 288376, "size": 3132, "sha256": "cefcb6b704c5e0a4f1879533f1fcbb4fc3265ffa01635f0b533bd54b8f64d235", "kind": "sounds", "file": "sounds/GR_HOWLYIPLOW01.wav", "note": {"label": "gr_howlyiplow01"}},
+    {"type": "WAV", "name": "GR_HOWLYIPLOW02", "language": 1033, "codepage": 0, "rva": 291512, "size": 10300, "sha256": "f58ae43a00edda0052693159a8eb0e022619b3ca18cc1decab886d48b0f2c8aa", "kind": "sounds", "file": "sounds/GR_HOWLYIPLOW02.wav", "note": {"label": "gr_howlyiplow02"}},
+    {"type": "WAV", "name": "GR_HOWLYIPLOW03", "language": 1033, "codepage": 0, "rva": 301816, "size": 19516, "sha256": "4e76b7fa75604111ce77e8e7e3176571e2c1070b28a3a7a617a6af9159f315f4", "kind": "sounds", "file": "sounds/GR_HOWLYIPLOW03.wav", "note": {"label": "gr_howlyiplow03"}},
+    {"type": "WAV", "name": "GR_MOAN01", "language": 1033, "codepage": 0, "rva": 321336, "size": 20028, "sha256": "79727d140154ccd374cb3921a2f552c4e03459fee5f85d503a8c7284fbf11492", "kind": "sounds", "file": "sounds/GR_MOAN01.wav", "note": {"label": "gr_moan01"}},
+    {"type": "WAV", "name": "GR_PICKEDUP01", "language": 1033, "codepage": 0, "rva": 341368, "size": 2620, "sha256": "6a7c6a8ccd6e95ae5a21d9165ac4b8684c851d8cdd9b3c486dca2a403541f7de", "kind": "sounds", "file": "sounds/GR_PICKEDUP01.wav", "note": {"label": "gr_pickedup01"}},
+    {"type": "WAV", "name": "GR_PICKEDUP02", "language": 1033, "codepage": 0, "rva": 343992, "size": 3132, "sha256": "e0390547b4ebb9669c39cc0549ecf7c46a33455d1325f5209eab0793b565afd3", "kind": "sounds", "file": "sounds/GR_PICKEDUP02.wav", "note": {"label": "gr_pickedup02"}},
+    {"type": "WAV", "name": "GR_PICKEDUP03", "language": 1033, "codepage": 0, "rva": 347128, "size": 3132, "sha256": "c37c3da7acb05b62e8be151f2bcd9684905b30476176da13115a04d3434a3ef5", "kind": "sounds", "file": "sounds/GR_PICKEDUP03.wav", "note": {"label": "gr_pickedup03"}},
+    {"type": "WAV", "name": "GR_PICKEDUP04", "language": 1033, "codepage": 0, "rva": 350264, "size": 3644, "sha256": "61e38e2a2b0e6be11fec09094070e6d2cc7778f2b9e8df63d1f2982a6e91143b", "kind": "sounds", "file": "sounds/GR_PICKEDUP04.wav", "note": {"label": "gr_pickedup04"}},
+    {"type": "WAV", "name": "GR_SURPRISED01", "language": 1033, "codepage": 0, "rva": 353912, "size": 11324, "sha256": "0e0036ea3d3d69cc8ebf944428e801cc4625df774d301ff938979dfcf4c20881", "kind": "sounds", "file": "sounds/GR_SURPRISED01.wav", "note": {"label": "gr_surprised01"}},
+    {"type": "WAV", "name": "GR_SURPRISED02", "language": 1033, "codepage": 0, "rva": 365240, "size": 5180, "sha256": "83a733346a6abc78a0b9a7911ed4d55c9d171edf4148205e97e735b3ca83ccbe", "kind": "sounds", "file": "sounds/GR_SURPRISED02.wav", "note": {"label": "gr_surprised02"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 370424, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 370504, "size": 80, "sha256": "400fa5119adae07f3f8da32059c16944e6e81c5d302a7cd5d87659e23a18d0c3", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33216, "size": 76, "sha256": "5ddacf9ffadf2df626fd29c84a904eb0c44dd0a6412ebe990f45decb83410e62", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Striped Mug.toy",
+  "origin": "installation",
+  "size": 521970,
+  "sha256": "9e0714875d7e86272b9983966e6833e384d8617955d7d2f68b2b03bed78c0bbd",
+  "manifest": {
+    "source": "Resource/Toyz/Striped Mug.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 462848,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 479232,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 483328,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 460816
+    },
+    "sha256": {
+      "pe/headers.bin": "961d44f83aeb4873ac11698148adbae6fadcb843c366f667dbc3b5cc81400aa0",
+      "pe/.text.bin": "0066a4feeebcef54e730311f94cdbcf78b7d622cbe84738c67cbc513cfdd422e",
+      "pe/.rdata.bin": "e4f9c8585064bd5bc29977a93da424db9208e2e19b428977f8d985f8a34c2829",
+      "pe/.data.bin": "f82448c142055df8bc7377dc1716f529c180984391a902a63b5d7df2f2d38dd4",
+      "pe/.reloc.bin": "6da73e12f3ee28c08b78b363a7104df19124e28e8c9c10d29021030c6f873285",
+      "pe/debug.bin": "a232c03f5fdc421edce7e423ab22e2f640190b0672066983d6b9709a7928ab10"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Stars Mug/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "HOTC_S2", "language": 1033, "codepage": 0, "rva": 17216, "size": 444206, "sha256": "c990b76ec64ea3574edb09567e14adf5d1d72069546d9a65827f41df2a88de2d", "kind": "sprites", "file": "sprites/HOTC_S2.spr", "note": {"label": "Striped Mug", "preview": "sprites/HOTC_S2.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "HOTC_S2_AWAY", "language": 1033, "codepage": 0, "rva": 461424, "size": 3723, "sha256": "c2820a527c64399c0e4b4145fca4615fde5e9688ab1d4d932e1af95b2503cae9", "kind": "sprites", "file": "sprites/HOTC_S2_AWAY.spr", "note": {"preview": "sprites/HOTC_S2_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_HOTC_S2", "language": 1033, "codepage": 0, "rva": 465152, "size": 42, "sha256": "d0abb4a3804c0c2686ddc6710402eb8e0772dd5eed882eee0ba4954a7f013778", "kind": "text", "file": "text/BEVENT_HOTC_S2.txt"},
+    {"type": "TXT", "name": "SOUNDS_HOTC_S2", "language": 1033, "codepage": 0, "rva": 465200, "size": 82, "sha256": "97d0bcf783f064f12028cd218f465d895c4f4b16d161881b33b30308220cc083", "kind": "text", "file": "text/SOUNDS_HOTC_S2.txt"},
+    {"type": "WAV", "name": "TBOLWATER2", "language": 1033, "codepage": 0, "rva": 465288, "size": 5732, "sha256": "98fd5996a717ca601e0344d8528396af32a2ffb50be33273014ba5d77d16a00a", "kind": "sounds", "file": "sounds/TBOLWATER2.wav", "note": {"label": "TBolWater2", "shipped": {"riffSize": 5731, "dataSize": 5629}, "wavSha256": "189c1e6fbf22f2a92bccd7f14c566443292ea02e5529c4f18e1da20bb8863ba9"}},
+    {"type": "WAV", "name": "TBOLWATER3", "language": 1033, "codepage": 0, "rva": 471024, "size": 6000, "sha256": "e59d1fe9fb5fb642951de3da72f945bdf24de1d5956d94461f17adf77f3b05cc", "kind": "sounds", "file": "sounds/TBOLWATER3.wav", "note": {"label": "TBolWater3", "shipped": {"riffSize": 6000, "dataSize": 5898}, "wavSha256": "f6d9562a65d2427d6b0799769c31cfa87821046a90c5e83012d28220d068ce38"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 477024, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 477104, "size": 90, "sha256": "1a50be1b5275687f844de574c5aa12ac359417df5cd8052f506e0a4813d81e4d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17136, "size": 76, "sha256": "1cd0461c4132f07e61100c18d01d6f7aa24ddd1f3710ad9ce53963a26ab202d6", "kind": "load info", "file": "load info.json"}
+  ]
+}

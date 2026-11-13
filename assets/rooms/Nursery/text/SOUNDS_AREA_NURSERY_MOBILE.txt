@@ -1,0 +1,5 @@
+Sounds root path=.
+Art\Sprites\Area\nursery\Sounds\TYmobile_turnon.wav
+Art\Sprites\Area\nursery\Sounds\TYmobile_jingle01.wav
+Art\Sprites\Area\nursery\Sounds\TYmobile_jingle02.wav
+Art\Sprites\Area\nursery\Sounds\TYmobile_turnoff.wav

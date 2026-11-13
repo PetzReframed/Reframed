@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Santa Beard.clo",
+  "origin": "installation",
+  "size": 73962,
+  "sha256": "d3d8a2ca0f3edae9b9b00049f18be5deaf271db2ec58fe4aa25fac66b535ea2c",
+  "manifest": {
+    "source": "Resource/Clothes/Santa Beard.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 32768,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 6144
+    },
+    "sha256": {
+      "pe/headers.bin": "f334944ff9781c22b6a648419312c2b303f99a85f5c475e162a3370a60677d5d",
+      "pe/.text.bin": "09a2e300dc47ae07bfa46a40f397700e8d1faa575dc0e389d1ce7117f5cb8641",
+      "pe/.rdata.bin": "604852edd1ee91d5c049105a68d1aa9d7aa0a3d6a04f405bd08685dcc64134e7",
+      "pe/.data.bin": "71e604a6ea3cd118ec04f1e0eaa914702193fad55c1e4d60550497d850e2fc37",
+      "pe/.reloc.bin": "4eea33270f5072ce39eeee15c624eefe61854d1191ede09661dbf136838e6e66",
+      "pe/debug.bin": "b651e5fd7f8b3a927d1d13af395051ff4fa5dc25e3b656cc76041890b82b6fdb"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Ski Goggles/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_FACESANTABEARD", "language": 1033, "codepage": 0, "rva": 21312, "size": 1603, "sha256": "586dfe31a60a3dec0ddfd0bde330ea108ed6d1228e466d25e8f3bc3cecd1cc47", "kind": "lnz", "file": "lnz/CLOT_FACESANTABEARD.clz"},
+    {"type": "SPR", "name": "CLOT_FACESANTABEARD_AWAY", "language": 1033, "codepage": 0, "rva": 22920, "size": 3422, "sha256": "ede6675b06b3d10a2e44eb2fce5d98fc691cfe928693a62ebe25278310f12682", "kind": "sprites", "file": "sprites/CLOT_FACESANTABEARD_AWAY.spr", "note": {"preview": "sprites/CLOT_FACESANTABEARD_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_FACESANTABEARD", "language": 1033, "codepage": 0, "rva": 21264, "size": 42, "sha256": "f4545b0b1873a799890fcab517f08ab5c0accea87d4cfe12ca64ec851fc16090", "kind": "text", "file": "text/BEVENT_CLOT_FACESANTABEARD.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_FACESANTABEARD", "language": 1033, "codepage": 0, "rva": 26344, "size": 73, "sha256": "bb4b7502130905c1165323dee41ac12f10bb83054317a1c1f074fb4cbb998558", "kind": "text", "file": "text/SOUNDS_CLOT_FACESANTABEARD.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 26424, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 26504, "size": 114, "sha256": "b2de8ee93b7cbc757b1dab0ae0c0551d8a171b5987e3e2a4442f3e421da8c478", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21184, "size": 76, "sha256": "0338ffba259c959dc434db5384bb0e2910c74bbfbb0cc17d1bc935497f45e227", "kind": "load info", "file": "load info.json"}
+  ]
+}

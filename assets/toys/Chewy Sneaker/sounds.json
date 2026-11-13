@@ -1,0 +1,6 @@
+{
+ "DROP_SHOE01": {"file": "sounds/DROP_SHOE01.wav", "label": "drop_shoe01", "format": "IMA ADPCM, 22050 Hz, mono, 0.307 s", "lists": {"Toyz/Chewy Sneaker.toy SOUNDS_CHEW_K1": [0]}},
+ "DROP_SHOE02": {"file": "sounds/DROP_SHOE02.wav", "label": "drop_shoe02", "format": "IMA ADPCM, 22050 Hz, mono, 0.256 s", "lists": {"Toyz/Chewy Sneaker.toy SOUNDS_CHEW_K1": [1]}},
+ "PICK_SHOE01": {"file": "sounds/PICK_SHOE01.wav", "label": "pick_shoe01", "format": "IMA ADPCM, 22050 Hz, mono, 0.138 s", "lists": {"Toyz/Chewy Sneaker.toy SOUNDS_CHEW_K1": [2]}},
+ "PICK_SHOE02": {"file": "sounds/PICK_SHOE02.wav", "label": "pick_shoe02", "format": "IMA ADPCM, 22050 Hz, mono, 0.199 s", "lists": {"Toyz/Chewy Sneaker.toy SOUNDS_CHEW_K1": [3]}}
+}

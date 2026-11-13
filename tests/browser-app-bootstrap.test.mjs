@@ -10,7 +10,7 @@ const execute=new (Object.getPrototypeOf(async function(){}).constructor)('docum
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function fixture(){
- const status={textContent:'Loading Petz5Reframed…',role:'status',setAttribute(k,v){this[k]=v;}},root={hidden:false,children:[status],replaceChildren(...children){this.children=children;}},document={body:root,documentElement:{},getElementById:id=>id==='bootstrap-status'?status:null};
+ const status={textContent:'Loading Petz 5 Reframed…',role:'status',setAttribute(k,v){this[k]=v;}},root={hidden:false,children:[status],replaceChildren(...children){this.children=children;}},document={body:root,documentElement:{},getElementById:id=>id==='bootstrap-status'?status:null};
  const gates=Array.from({length:4},deferred),calls=[],errors=[],i18n=createBrowserI18n({messages:{'progress.bootstrapSettings':'Settings pending','progress.bootstrapInterface':'Interface pending','error.bootstrap':'Bootstrap failed'}});
  const loaders=gates.map((gate,index)=>()=>{calls.push(index);return gate.promise;});
  const result=execute(document,{error:e=>errors.push(e)},createBrowserLanguageSettings,()=>i18n,...loaders);
@@ -18,7 +18,7 @@ function fixture(){
 }
 test('HTML provides a visible accessible fallback even before entry imports finish',()=>{
  const html=readFileSync(new URL('../web/index.html',import.meta.url),'utf8');
- assert.match(html,/<p id="bootstrap-status" role="status" aria-live="polite">Loading Petz5Reframed…<\/p>/);
+ assert.match(html,/<p id="bootstrap-status" role="status" aria-live="polite">Loading Petz 5 Reframed…<\/p>/);
  assert.doesNotMatch(html,/<body[^>]*hidden|<button|<input/);
 });
 test('slow configuration keeps localized status visible and does not import or expose controls',async()=>{

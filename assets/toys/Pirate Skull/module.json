@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Pirate Skull.toy",
+  "origin": "installation",
+  "size": 250883,
+  "sha256": "02a54af5199add937273b03064f29f0f192e6ef52222de58affdd6d046f6ae90",
+  "manifest": {
+    "source": "Resource/Toyz/Pirate Skull.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 192512,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 208896,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 212992,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 192264
+    },
+    "sha256": {
+      "pe/headers.bin": "f1e2c15187a4edd9d6587a20d7d5e6e833bfafdda038d6151d503dd2d1916415",
+      "pe/.text.bin": "54367476cb021572da71edd9452080c2286f024d034ecfccf90d94124c717e85",
+      "pe/.rdata.bin": "a2fc27a057130dd75624f51196a11c10a0596b98e85eded49b0736745779a209",
+      "pe/.data.bin": "21f0e6640dd071238b7e13cfe72aca95de321e61283d5be311d4fd9cf143f727",
+      "pe/.reloc.bin": "f13045204f8f08fad4b5a4935e7459fde4c4d637828f4be178e74dae3753861c",
+      "pe/debug.bin": "a21244b5bcb84984daa6e0132edd16742ec57bd7ffb87ef41fc3f1a471d2fed9"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "BALL_S3", "language": 1033, "codepage": 0, "rva": 17040, "size": 185764, "sha256": "6c4b31fd5632d25af6d3339c6b0457374155eba1ee56e62249c72fd73c6c2acb", "kind": "sprites", "file": "sprites/BALL_S3.spr", "note": {"label": "Pirate Skull", "preview": "sprites/BALL_S3.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BALL_S3_AWAY", "language": 1033, "codepage": 0, "rva": 202808, "size": 5557, "sha256": "d6f2a6ac754014251db74609e4f5f47cc6ea3ec91910e8e47f786d2c4f7e3261", "kind": "sprites", "file": "sprites/BALL_S3_AWAY.spr", "note": {"preview": "sprites/BALL_S3_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BALL_S3", "language": 1033, "codepage": 0, "rva": 208368, "size": 42, "sha256": "746eb4a5d3bca5ea39a44f616f7fddc614929520c55e14bfb0d2a5c001b00caf", "kind": "text", "file": "text/BEVENT_BALL_S3.txt"},
+    {"type": "TXT", "name": "SOUNDS_BALL_S3", "language": 1033, "codepage": 0, "rva": 208416, "size": 52, "sha256": "88ed69ceeff0256570de19fc37839e743f407989fb5ac3dbfd4bac2acb837e99", "kind": "text", "file": "text/SOUNDS_BALL_S3.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 208472, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 208552, "size": 94, "sha256": "c0d1f598fb182db8ee219462a3e385d85d095b63a6b77936ae955a740f081043", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 16960, "size": 76, "sha256": "03798f564d33aa5a82ff1d1d8c559ae4ba98547ab73bc0644029072fdac0c4fc", "kind": "load info", "file": "load info.json"}
+  ]
+}

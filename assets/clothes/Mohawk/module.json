@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Mohawk.clo",
+  "origin": "installation",
+  "size": 77933,
+  "sha256": "8bc72a736e5a1a6a771f59c1782a78040669e5ac56a02b6944bc422644ee0608",
+  "manifest": {
+    "source": "Resource/Clothes/Mohawk.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 9424
+    },
+    "sha256": {
+      "pe/headers.bin": "4eb4148d6cb671b2d26a4b1b6bfe5151d41dee2b10879772a8483be21bcba40e",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "4861a5cc437a38981cc51596a531ef4e5b2d2f521f110d51fa0423890457bb22",
+      "pe/.data.bin": "7bbc57c1bca11ad99bf04df0311e957c6c3eaa07f618a8da631011aa75b53f48",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "1c57424c6634f1632debaa173b4909e354491345fae6f3fbb0de12b1696b77d6"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATMOHAWK", "language": 1033, "codepage": 0, "rva": 21264, "size": 1975, "sha256": "54b30759a4b5467276cba4690721b268cd445023ba7d5ec534ec965ccfeb8a66", "kind": "lnz", "file": "lnz/CLOT_HATMOHAWK.clz"},
+    {"type": "SPR", "name": "CLOT_HATMOHAWK_AWAY", "language": 1033, "codepage": 0, "rva": 23240, "size": 6417, "sha256": "c1ddf041cca9b2257d5db2985aaf5fdfcb944c85893afffb918705990f9f5ff5", "kind": "sprites", "file": "sprites/CLOT_HATMOHAWK_AWAY.spr", "note": {"preview": "sprites/CLOT_HATMOHAWK_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATMOHAWK", "language": 1033, "codepage": 0, "rva": 21216, "size": 42, "sha256": "0db974d5aa5135047c26cfff3c6ce823a5f2bc8b325186db29cb1191a931e237", "kind": "text", "file": "text/BEVENT_CLOT_HATMOHAWK.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATMOHAWK", "language": 1033, "codepage": 0, "rva": 29664, "size": 68, "sha256": "27786a7b63685fe18c4eae16c5c5a3fa6f7a543f1cd53f3a7149f3041a5806f3", "kind": "text", "file": "text/SOUNDS_CLOT_HATMOHAWK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 29736, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 29816, "size": 84, "sha256": "2c502d3f8c7b020b611c11f329641de59ac4a6180e1365c0c9e6b232566d8cd0", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "d9278047f26366a425e334edc289c312fcd3c635db8a76736efc118a3b1be305", "kind": "load info", "file": "load info.json"}
+  ]
+}

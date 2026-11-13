@@ -1,0 +1,78 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Watering Can.toy",
+  "origin": "installation",
+  "size": 320667,
+  "sha256": "f658c7c68d19a6f3ea150879c9e834602dbcfd02697654b446e4fe0ee29f256a",
+  "manifest": {
+    "source": "Resource/Toyz/Watering Can.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 262144,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 278528,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 282624,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 259280
+    },
+    "sha256": {
+      "pe/headers.bin": "279f8aee67cf89657d15f3b61e89fc412f50e49e5827dc35a17074cf8ba82a33",
+      "pe/.text.bin": "5472f7533ba3b2c475b4531ce0f6db7511be5ec88b8b70af27edda93577890cd",
+      "pe/.rdata.bin": "6421d257f2f0df362f5540269ac74b11e9d9ae40b4cbcf419fb6de0119bdaf27",
+      "pe/.data.bin": "466066703b44fb54d2f13f2b7ff5ed94d203cc4e88b1c5931fd42f8600c65777",
+      "pe/.reloc.bin": "e5fcb33d355fb94a2e182ce8919d6edac936cd11fd9ceb89ee2c03e7e598504a",
+      "pe/debug.bin": "c29b9427131bdf6e8141a2573133a8ccff56a2b56f9cc0cb4e1db04b20b302bd"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "WCAN_X1", "language": 1033, "codepage": 0, "rva": 17760, "size": 125905, "sha256": "16471c7479ca6667c09e98dc15a246432ca52883ba09c8c6ec9483e9998f8ebd", "kind": "sprites", "file": "sprites/WCAN_X1.spr", "note": {"label": "Watering Can", "preview": "sprites/WCAN_X1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "WCAN_X1_AWAY", "language": 1033, "codepage": 0, "rva": 143672, "size": 14001, "sha256": "4ff1b0a07d6780491e0294be3b0809859e5fd8566c3e138957e170f8a5d4a4aa", "kind": "sprites", "file": "sprites/WCAN_X1_AWAY.spr", "note": {"preview": "sprites/WCAN_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_WCAN_X1", "language": 1033, "codepage": 0, "rva": 157680, "size": 42, "sha256": "5fd3ac381d89cc474a5a8cd08fdbaff109d613b28c6e02c059f2e87efd515a16", "kind": "text", "file": "text/BEVENT_WCAN_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_WCAN_X1", "language": 1033, "codepage": 0, "rva": 157728, "size": 245, "sha256": "fe37f40ba89fb5367a0899efa101c776f69f98d889c36f60a09a93c5760490b6", "kind": "text", "file": "text/SOUNDS_WCAN_X1.txt"},
+    {"type": "WAV", "name": "TY_WATERINGCANDROP04", "language": 1033, "codepage": 0, "rva": 157976, "size": 10400, "sha256": "5431c11095bfec740defb9d99faf66f3983665ece1ad29a2ee030f6b741434b6", "kind": "sounds", "file": "sounds/TY_WATERINGCANDROP04.wav", "note": {"label": "ty_wateringcandrop04"}},
+    {"type": "WAV", "name": "TY_WATERINGCANDROP06", "language": 1033, "codepage": 0, "rva": 168376, "size": 7364, "sha256": "c4a9a309da773b936dcfe9b03127683e17f299ce8ddf384fe22e4fc5c64f5a88", "kind": "sounds", "file": "sounds/TY_WATERINGCANDROP06.wav", "note": {"label": "ty_wateringcandrop06"}},
+    {"type": "WAV", "name": "TY_WATERINGCANDROP07", "language": 1033, "codepage": 0, "rva": 175744, "size": 16188, "sha256": "103670324da776530c066a532114af54ed65d0211646a341298d07f82e59eb17", "kind": "sounds", "file": "sounds/TY_WATERINGCANDROP07.wav", "note": {"label": "ty_wateringcandrop07"}},
+    {"type": "WAV", "name": "TY_WATERINGCANPICKUP00", "language": 1033, "codepage": 0, "rva": 191936, "size": 10616, "sha256": "f5da9b266adb2fe262f70741ea2b20b63a22817b72c3b85efaece8273c221ad1", "kind": "sounds", "file": "sounds/TY_WATERINGCANPICKUP00.wav", "note": {"label": "ty_wateringcanpickup00"}},
+    {"type": "WAV", "name": "TY_WATERINGCANPICKUP02", "language": 1033, "codepage": 0, "rva": 202552, "size": 6448, "sha256": "c90545fbe2b3ca466513a40e529dfe5e66b38048666e06c823ab27b27027e2cd", "kind": "sounds", "file": "sounds/TY_WATERINGCANPICKUP02.wav", "note": {"label": "ty_wateringcanpickup02"}},
+    {"type": "WAV", "name": "TY_WATERINGCANPICKUP03", "language": 1033, "codepage": 0, "rva": 209000, "size": 7380, "sha256": "0a0eec083879388163be70d6b704fd4abacb70dca8da72686b5fd0089f29724a", "kind": "sounds", "file": "sounds/TY_WATERINGCANPICKUP03.wav", "note": {"label": "ty_wateringcanpickup03"}},
+    {"type": "WAV", "name": "WATERPOUR", "language": 1033, "codepage": 0, "rva": 216384, "size": 48860, "sha256": "304469ff680da700ba422060a75b8ab99164bfed480e11434045fc53d85ff0fd", "kind": "sounds", "file": "sounds/WATERPOUR.wav", "note": {"label": "waterpour"}},
+    {"type": "WAV", "name": "WATERPOUREND", "language": 1033, "codepage": 0, "rva": 265248, "size": 10240, "sha256": "ceef2c88bb4ee705a6a6bde80d5e9ac5c3dc92a06b647fb89fd7f3ab14859963", "kind": "sounds", "file": "sounds/WATERPOUREND.wav", "note": {"label": "waterpourend"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 275488, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 275568, "size": 94, "sha256": "812f052072cda5061209732684d68a9a402a6a8e626e54bd1705e0f9d911c6f7", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17680, "size": 76, "sha256": "e75f3abfaa01dbb2c8dcc34d88ce36d87d6a1530fe9e2a1cda35b750dee7f41a", "kind": "load info", "file": "load info.json"}
+  ]
+}

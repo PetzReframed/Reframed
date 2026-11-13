@@ -5,15 +5,18 @@ COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY wasm/ wasm/
 COPY web/ web/
-COPY tools/verify-native-wasm.cjs tools/build_web_release.mjs tools/
+COPY tools/verify-native-wasm.cjs tools/build_web_release.mjs tools/http_brotli.mjs tools/
 RUN npm run verify:wasm
 RUN npm run build:web -- --out /build/web-release
+# Brotli comes from Node (Python has none): made and decoded back here, listed by the compression stage.
+RUN node tools/http_brotli.mjs --root /build/web-release --out /build/web-brotli
 
 FROM python:3.12-slim-bookworm AS web-compression
 WORKDIR /build
 COPY tools/prepare_http_compression.py tools/prepare_http_compression.py
 COPY --from=web-build /build/web-release/ web-release/
-RUN python tools/prepare_http_compression.py --kind engine --root /build/web-release --out /build/web-compression
+COPY --from=web-build /build/web-brotli/ web-brotli/
+RUN python tools/prepare_http_compression.py --kind engine --root /build/web-release --out /build/web-compression --brotli /build/web-brotli
 
 FROM python:3.12-slim-bookworm AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app
@@ -35,11 +38,22 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
     CMD ["python", "-m", "deploy.healthcheck"]
 CMD ["python", "-m", "deploy.server", "--assets-dir", "/app/assets", "--web-release-dir", "/app/web-release", "--engine-compression-dir", "/app/web-compression", "--release-cache-dir", "/data/engine-releases", "--bind", "0.0.0.0", "--port", "8081"]
 
+# The server (Python) cannot decode brotli: Node decodes every prepared brotli file of the supplied context and
+# compares it with its raw file before the image may contain it.
+FROM web-build AS asset-brotli-check
+COPY --from=runtime_assets /assets/native-application/ /check/assets/native-application/
+COPY --from=runtime_assets /assets/help/ /check/assets/help/
+COPY --from=runtime_assets /http-compression/ /check/http-compression/
+RUN node tools/http_brotli.mjs --root /check/assets/native-application --out /check/http-compression --verify \
+    && node tools/http_brotli.mjs --root /check/assets/help --out /check/http-compression/help --verify \
+    && echo verified > /check/brotli-verified
+
 # Prepared original resources enter only through an explicitly supplied context.
 FROM runtime AS ready
 COPY --link --from=runtime_assets /assets/ /app/assets/
 COPY --link --from=runtime_assets /http-compression/ /app/asset-compression/
-RUN python -c "from pathlib import Path; from petz.runtime_assets import load_runtime_assets; from deploy.compression import CompressionIndex; load_runtime_assets(Path('/app/assets')); CompressionIndex(Path('/app/assets/native-application'), Path('/app/asset-compression'), 'bundle')"
+COPY --from=asset-brotli-check /check/brotli-verified /app/asset-compression-brotli-verified
+RUN python -c "from pathlib import Path; from petz.runtime_assets import load_runtime_assets; from deploy.compression import CompressionIndex; load_runtime_assets(Path('/app/assets')); CompressionIndex(Path('/app/assets/native-application'), Path('/app/asset-compression'), 'bundle'); CompressionIndex(Path('/app/assets/help'), Path('/app/asset-compression/help'), 'help')"
 CMD ["python", "-m", "deploy.server", "--assets-dir", "/app/assets", "--web-release-dir", "/app/web-release", "--engine-compression-dir", "/app/web-compression", "--release-cache-dir", "/data/engine-releases", "--asset-compression-dir", "/app/asset-compression", "--bind", "0.0.0.0", "--port", "8081"]
 
 # The published game includes its validated runtime assets.

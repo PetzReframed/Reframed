@@ -4,6 +4,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 ROOT=Path(__file__).parents[1]
 SETUP=r"""async()=>{
  const {createBrowserOpenFilePicker}=await import('/browser-open-file-picker.js'),{createBrowserPicturePicker}=await import('/browser-picture-picker.js');

@@ -29,7 +29,12 @@ export function retireNativeEditorSavedArea(world,target,manager){
  for(let i=index;i<count-1;i++)registration.assign(rows[i],rows[i+1].fieldc);
  createNativeReferenceLink(world).destroy(rows[count-1],0);manager.field38=count-1;
  const head=target['field'+((target.field4.field4+4)|0).toString(16)];
+ // The Area's destructor ends in ~DownloadArea, which writes the window's place s_AreaLoc 66a0c8 to the options and
+ // empties it, as when the game closes. Here the game goes on and the next room places the window from it
+ // (Area::ShowMyWindow, native-area-activation.js), so the place is kept.
+ const place=world.global66a0c8,kept=place?[place.field0,place.field4,place.field8,place.fieldc]:null;
  createNativeAreaHeadDeletion(world).invoke(target,head,head.field0,8,1);
+ if(kept)[place.field0,place.field4,place.field8,place.fieldc]=kept;
 }
 export function createNativeEditorDelete(world,{owns,translate}){
  const nil=x=>x===null||x===0||x===undefined;

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Scout Hat.clo",
+  "origin": "installation",
+  "size": 77908,
+  "sha256": "262cea984ab2fe1efd75ad9f6da9091b2d585cd6fede3b3e0ec4ee66f184d09e",
+  "manifest": {
+    "source": "Resource/Clothes/Scout Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 9800
+    },
+    "sha256": {
+      "pe/headers.bin": "a2888919318e05a1db878e348b0aa82ebad62819c1957e0dd1924b2e4ed1ad0c",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "0b874848bdff7d8409489e48c43a66ff8d5be7a0d869b44d6319ee91a35bf613",
+      "pe/.data.bin": "cf415f16a8705b26d9f07e85087c31ca7620641e44b969c8178e7464533b1900",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "fbf702d89a9e68ca8c3b1ee3b4079dfb57bd0807c90e1e4c2c683dc8e3c5f585"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATSCOUT", "language": 1033, "codepage": 0, "rva": 21264, "size": 4902, "sha256": "55c036ae29a40a06a0113adb7e73cd2e3a3dac72eb12d732464d4e758adfae47", "kind": "lnz", "file": "lnz/CLOT_HATSCOUT.clz"},
+    {"type": "SPR", "name": "CLOT_HATSCOUT_AWAY", "language": 1033, "codepage": 0, "rva": 26168, "size": 3860, "sha256": "815f9e83d2021db99d51b653f41263ea542b210d78b3a9243142695ef6e3e348", "kind": "sprites", "file": "sprites/CLOT_HATSCOUT_AWAY.spr", "note": {"preview": "sprites/CLOT_HATSCOUT_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATSCOUT", "language": 1033, "codepage": 0, "rva": 21216, "size": 42, "sha256": "100a47a4d16ad2eddff2cba137ff007ff50e625e548431f5baa67c14502d4814", "kind": "text", "file": "text/BEVENT_CLOT_HATSCOUT.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATSCOUT", "language": 1033, "codepage": 0, "rva": 30032, "size": 67, "sha256": "8f2002864daa7ffe6b273d2921b4800db79d3b25b1d500578e615335d090b073", "kind": "text", "file": "text/SOUNDS_CLOT_HATSCOUT.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 30104, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 30184, "size": 94, "sha256": "de4eacd5f6cd3b9969c7e0c5376db041713f42968b287f53bc7a42c81e79d173", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "3ce6a46400a9ebc3f0779b1ab8f7621997d26cc234b97f26bc01db0caefa25ab", "kind": "load info", "file": "load info.json"}
+  ]
+}

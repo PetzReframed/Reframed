@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Diamond.toy",
+  "origin": "installation",
+  "size": 91458,
+  "sha256": "ff959b8dc88c47df24c8008fb42a613e1a727bb554397059b18623b46c0b5bac",
+  "manifest": {
+    "source": "Resource/Toyz/Diamond.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 32768,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 49152,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 53248,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 32096
+    },
+    "sha256": {
+      "pe/headers.bin": "f8e1c99415ac846781afd155c36e2d30a170a5bb52cb3c20ee0aff6962eea7ae",
+      "pe/.text.bin": "34f5b83eb7ec09e307a679ccd6237acd51f67d466bb4c6873f45cb83e58cc3cd",
+      "pe/.rdata.bin": "3f2f874b2326569d8f06bac0dd1defd646668e43ef7e76a65847a2425ff19c53",
+      "pe/.data.bin": "baebe934271fb33d0c0dda4a037769a32aff34a0a8d2c9279b9e0c629ef1bc50",
+      "pe/.reloc.bin": "9323a1b315ddc1dc5036ec91692dd5554cec692366fc554cc3c40e7455bf0b40",
+      "pe/debug.bin": "b856de3a6d422855e1bf35e6f16a23d91ca7ff612c6abe575cc905a39fe804f1"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "SHEL_J1", "language": 1033, "codepage": 0, "rva": 17368, "size": 10801, "sha256": "09d503d6ecec1258cc395d23dc21886b2d72264e0e4d54713d2702a124c4b793", "kind": "sprites", "file": "sprites/SHEL_J1.spr", "note": {"label": "Diamond", "preview": "sprites/SHEL_J1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SHEL_J1_AWAY", "language": 1033, "codepage": 0, "rva": 28176, "size": 895, "sha256": "9b458faa83336592b0b88f1e9885977994c75a4ddb07ee3bf2117b1d144613c0", "kind": "sprites", "file": "sprites/SHEL_J1_AWAY.spr", "note": {"preview": "sprites/SHEL_J1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_SHEL_J1", "language": 1033, "codepage": 0, "rva": 17280, "size": 84, "sha256": "cd03023c5011e5a4f514b940cea1959be55f88236a488647923f99c2e1e935dc", "kind": "text", "file": "text/BEVENT_SHEL_J1.txt"},
+    {"type": "TXT", "name": "SOUNDS_SHEL_J1", "language": 1033, "codepage": 0, "rva": 29072, "size": 98, "sha256": "186643ea15a93ee278ba9c89ce8ba462f99847685f25dccf8d25f031d63fd799", "kind": "text", "file": "text/SOUNDS_SHEL_J1.txt"},
+    {"type": "WAV", "name": "GLASSDROP1", "language": 1033, "codepage": 0, "rva": 29176, "size": 9924, "sha256": "ec30bee331d8f41dae31dd0d841d3be8a21eeb61a5ea31069aac561e57231e91", "kind": "sounds", "file": "sounds/GLASSDROP1.wav", "note": {"label": "glassdrop1"}},
+    {"type": "WAV", "name": "GLASSDROP2", "language": 1033, "codepage": 0, "rva": 39104, "size": 4846, "sha256": "c8b5a33d8df5bb1a5a0c0b1e64dc02754516fee9d81a0611e22fa2a8b9db8727", "kind": "sounds", "file": "sounds/GLASSDROP2.wav", "note": {"label": "glassdrop2"}},
+    {"type": "WAV", "name": "GLASSDROP3", "language": 1033, "codepage": 0, "rva": 43952, "size": 4362, "sha256": "9b1dd3fba1c906c06cbab2f7347b9d95584dcc908ca16f194dd7b2bf26996f60", "kind": "sounds", "file": "sounds/GLASSDROP3.wav", "note": {"label": "glassdrop3"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 48320, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 48400, "size": 74, "sha256": "52f9d7241e36a2126ba281e3131276ecae5316074a98e928c1dfb0b4195d7f17", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17200, "size": 76, "sha256": "a1585017f7452ed14a442d1c570085832c6021f51a15d6ffe4d40b7c8cc51288", "kind": "load info", "file": "load info.json"}
+  ]
+}

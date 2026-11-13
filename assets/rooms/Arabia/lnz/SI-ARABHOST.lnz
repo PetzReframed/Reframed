@@ -1,0 +1,419 @@
+; siamese
+
+[Default Linez File]
+\ptzfiles\cat\catmaster.lnz
+
+[Little one]
+si-arabhost.lnz
+
+[Sounds]
+\ptzfiles\cat\si\sisnd.txt
+
+[Breed Name]
+Siamese
+
+[256 Eyelid Color]
+29, 2
+
+
+
+[Head Enlargement]
+101             		
+0								
+
+[Face Extension]
+2
+
+[Body Extension]			
+6
+
+[Leg Extension]			
+20								
+10								
+
+[Feet Enlargement]
+86							
+0							
+
+[Ear Extension]			
+95
+
+[Move]	
+;face
+30, 	-5, 7, -3
+31, 	5, 7, -3
+14,	6, 0, 3
+15,	-6, 0, 3
+27,	6, 0, 3
+28,	-6, 0, 3
+4,	3, -19, 18
+5,	-3, -19, 18
+40,	0, 6, -3
+7,	0, 5, 0
+;ears
+9,	-5, 0, -20
+11,	5, 0, -20
+;body
+2,	 0, 4, -2
+3,	0, 5, -6
+6,	0, -5, 9
+38,	0, 0, 20
+39,	0, 0, 20
+32,	0, 0, 20
+33,	0, 0, 20
+;
+25,	0, 4, -14
+26,	0, 4, -14
+
+
+[Project Ball]
+;tail
+3, 43, 85	
+43, 44, 60		
+44, 45, 60		
+45, 46, 60		
+46, 47, 60		
+47, 48, 60		
+;feet
+41, 34, 60
+42, 35, 60
+63, 22, 60
+64, 23, 60
+;legs
+38, 12, 60
+39, 13, 60
+63, 12, 75
+64, 13, 75
+0, 32, 80
+1, 33, 80
+12, 63, 70
+13, 64, 70
+63, 12, 90
+64, 13, 90
+;
+22, 16,  90
+22, 17,  90
+22, 18,  90
+23, 19,  90
+23, 20,  90
+23, 21,  90
+;
+3, 2,  88
+2, 3,  90
+
+
+[Default Scales];was 118 118;
+110		; normal pet scale
+118		; normal ball scale
+
+
+[Omissions]
+65		eBall_zorient,			// 65
+66		eBall_ztrans,			// 66
+37
+67		utility addball for andrew
+68      utility addball for andrew
+69      utility addball for andrew
+70      utility addball for andrew
+71      utility addball for andrew
+72      utility addball for andrew
+73      utility addball for andrew
+74      utility addball for andrew
+75      utility addball for andrew
+76      utility addball for andrew
+8
+9
+10
+11
+
+
+[Add Ball]
+; first ball is 67
+; GROUP ONE, containing ballz 67-76, ARE UTILITY ADDBALLZ FOR ANDREW
+;base	x	y	z	color otlnCol spckCol  fuzz   group  outline ballsize bodyarea   addGroup     texture
+; mount align ball 67
+2,	 	3,-12,-258	55		0		0		0		-1		-1		50		0			1			-1
+; steal captured toy align ball 68
+19, 	20,-20,-125	65		0		0		0		-1		-1		50		0			1			-1
+; steal toy standing align ball 69
+2,		0,0,-230	75		0		0		0		-1		-1		50		0			1			-1
+; dig align ball 70
+19, 	50,40,-60	85		0		0		0		-1		-1		50		0			1			-1
+; fill in hole align ball 71
+42, 	50,40,250	95		0		0		0		-1		-1		50		0			1			-1
+; rest on pillow align ball 72
+2,	 	0,80,0		105		0		0		0		-1		-1		50		0			1			-1
+; drop object at point align ball 73
+19, 	50,150,-80	115		0		0		0		-1		-1		50		0			1			-1
+; utility ball 74
+2,		0,0,0		15		0		0		0		-1		-1		50		0			1			-1
+; utility ball 75
+2,		0,0,0		15		0		0		0		-1		-1		50		0			1			-1
+; utility ball 76
+2,		0,0,0		15		0		0		0		-1		-1		50		0			1			-1
+; ### From here down are animator's addballz 77.
+;nose77
+37, 	3, 	8, 	-6, 	244, 	0, 	0, 	0, 	-1, 	 -1, 		10, 		0,          0,	0 
+37, 	-3, 	8, 	-6, 	244, 	0, 	0, 	0, 	-1, 	 -1, 		10, 		0,          0,	0 
+37, 	0, 	14, 	-6, 	244, 	0, 	0, 	0, 	-1, 	 -1, 		12, 		0,          0,	0 
+;eyecorners 80
+14, 	26, 	-4, 	10, 	35, 	0, 	0, 	0, 	0, 	 -1, 		10, 		0,          0,	0 
+15, 	-26, 	-4, 	10, 	35, 	0, 	0, 	0, 	0, 	 -1, 		10, 		0,          0,	0 
+;
+14, 	-24, 	0, 	10, 	35, 	0, 	0, 	0, 	0, 	 -1, 		10, 		0,          0,	0 
+15, 	24, 	0, 	10, 	35, 	0, 	0, 	0, 	0, 	 -1, 		10, 		0,          0,	0 
+
+[Default Linez Thickness]
+90
+
+; -1 mean use the associated ball color
+; Only the first three fields need to be specefied
+;srt	end	fuzz	col	lfCol	rtCol	sThck	eThick
+[Linez]
+2, 	3, 	1, 	-1,	244, 	244,	90,	90  	
+6,   	36,	1,	-1,	244, 	244,	90,	95	
+24,   	36,	1,	-1,	244, 	244,	95,	95	
+6, 	2, 	1, 	-1, 	244, 	244,	85,	90	
+43, 	3,     1, 	-1, 	244, 	244,	100,	50  	
+44, 	43, 	1, 	-1, 	35, 	35, 	100,	100  	1 1
+44, 	45, 	1, 	-1, 	35, 	35, 	100,	100  	1 1
+45, 	46, 	1, 	-1, 	35, 	35, 	100,	100  	1 1
+46, 	47, 	1, 	-1, 	35, 	35, 	100,	100  	1 1
+47, 	48,     1, 	-1, 	35, 	35, 	100,	100  	1 1
+32, 	0, 	1, 	-1, 	35, 	35, 	100,	95	
+33, 	1,    1, 	-1, 	35, 	35, 	100,	95	
+41, 	0,    1, 	-1, 	35, 	35, 	85,	95	
+42, 	1,    1, 	-1, 	244, 	244,	85,	95	
+25, 	32, 	1, 	-1, 	244, 	244,	90,	95	
+26,   	33,   1, 	-1, 	-1, 	-1,	90,	95 	
+22,   	63,   1, 	-1, 	244, 	244,	90,	85 	
+23, 	64, 	1, 	-1, 	244, 	244,	90,	85
+12,   	63,   1, 	-1, 	244, 	244,	95,	100 	
+13, 	64, 	1, 	-1, 	244, 	244,	95,	100
+12, 	38,   1, 	-1, 	244, 	244,	100,	100	
+13, 	39,   1, 	-1, 	244, 	244,	100,	100	
+55, 	56,   1, 	-1, 	244, 	244,	100,	100  	
+29, 	7,      1, 	-1, 	244, 	244,	90,	100 
+77, 	40,   	1, 	-1, 	-1, 	-1,	100,	100	
+78, 	40,   	1, 	-1, 	-1, 	-1,	100,	100  
+79, 	40,   	1, 	-1, 	-1, 	-1,	100,	100  
+4, 	7,   	1, 	-1, 	-1, 	-1,	70,	100	
+5, 	7,   	1, 	-1, 	-1, 	-1,	70,	100  
+4, 	40,   	1, 	-1, 	-1, 	-1,	70,	100	
+5, 	40,   	1, 	-1, 	-1, 	-1,	70,	100  
+4, 	30,   	1, 	-1, 	-1, 	-1,	70,	100	
+5, 	31,   	1, 	-1, 	-1, 	-1,	70,	100  
+30, 	77,   	1, 	-1, 	-1, 	-1,	100,	100	
+31, 	78,   	1, 	-1, 	-1, 	-1,	100,	100  
+; 	
+80, 	14,     0, 	-1, 	244, 	25,	100,	100  	
+81, 	15,     0, 	-1, 	244, 	25,	100,	100  	
+82, 	14,     0, 	-1, 	244, 	25,	100,	100  	
+83, 	15,     0, 	-1, 	244, 	25,	100,	100  
+
+
+[Paint Ballz]
+;base ball	diameter(% of baseball)	direction	     color outlinecolor fuzz  outline  group   texture
+;paws
+16,		50			0, 1, .3		27	-1	0	-1	-1	-1
+17,		50			0, 1, .3		27	-1	0	-1	-1	-1
+18,		50			0, 1, .3		27	-1	0	-1	-1	-1
+22,		55			0, 1, 0			27	-1	0	-1	-1	-1
+19,		50			0, 1, .3		27	-1	0	-1	-1	-1
+20,		50			0, 1, .3		27	-1	0	-1	-1	-1
+21,		50			0, 1, .3		27	-1	0	-1	-1	-1
+23,		55			0, 1, 0			27	-1	0	-1	-1	-1
+49,		50			0, 1, .3		27	-1	0	-1	-1	-1
+50,		50			0, 1, .3		27	-1	0	-1	-1	-1
+51,		50			0, 1, .3		27	-1	0	-1	-1	-1
+34,		55			0, 1, 0			27	-1	0	-1	-1	-1
+52,		50			0, 1, .3		27	-1	0	-1	-1	-1
+53,		50			0, 1, .3		27	-1	0	-1	-1	-1
+54,		50			0, 1, .3		27	-1	0	-1	-1	-1
+35,		55			0, 1, 0			27	-1	0	-1	-1	-1
+
+
+[Color Info Override]
+;individual variation
+0, 45, 3, 1 
+1, 45, 3, 1 
+3, 45, 3, 1 
+2, 45, 1, 1
+4, 45, 0, 1
+5, 45, 0, 1
+6, 45, 1, 1
+;7, 45, 0, 1
+8, 45, 0, 1
+10, 45, 0, 1
+12, 45, 1, 1
+13, 45, 1, 1 
+24, 45, 0, 1
+25, 45, 3, 1 
+26, 45, 3, 1 
+29, 45, 0, 1
+32, 45, 3,  1
+33, 45, 3, 1
+36, 45, 0, 1
+38, 45, 1, 1 
+39, 45, 1, 1
+40, 45, 0, 1
+43, 45, 4,  1
+44, 45, 4,  1
+45, 45, 4, 1
+46, 45, 4, 1
+47, 45, 4, 1
+48, 45, 4, 1 
+57, 25, -1, 1
+58, 25, -1, 1
+59, 25, -1, 1 
+60, 25, -1, 1 
+61, 25, -1, 1 
+62, 25, -1, 1 
+63, 45, 1, 1 
+64, 45, 1, 1 
+
+
+[Thin/Fat]
+4,	-15,	16
+5,	-15,	16
+7,	0,	5
+2,	-5,	25
+6,	-5,	20
+3,	-5,	20
+43,	0,	15
+44,	0,	11
+45,	0,	11
+46,	0,	10
+47,	0,	9
+48,	0,	9
+36,	-10,	20
+12,	-5,	15
+13,	-5,	15
+38,	-10,	20
+39,	-10,	20
+25,	-10,	12
+26,	-10,	12
+32,	-5,	15
+33,	-5,	15
+0,	0,	9
+1,	0,	9
+63,	0,	5
+64,	0,	5
+41,	0,	5
+42,	0,	5
+
+
+
+[Head Shot];si
+0			frame number
+51				rotation
+0				roll
+0				tilt
+-51				head rotation
+2				head tilt
+16				head cock
+43, 43			R / L eyelid height
+-12, -12			R / L eyelid tilt
+0, 0			(X, Y) eye target
+
+
+
+; First argument is name of texture.
+; Second argument is whether texture is single color (1) or multi-color (0)
+; This texture list is used both here and in add ballz
+[Texture List]
+\art\textures\hair10.bmp        1
+\art\textures\hair4.bmp         1
+\art\textures\hair10.bmp        1
+
+
+;FUZZ --> -1 = no outline, 0 = half outline, > 0 = outline thickness
+;OUTLINE --> -1 = no outline, 0 = half outline, > 0 = outline thickness
+;col       outCol    spklCl    fuzz      otlntTyp  sizeDif   group     texture 
+[Ballz Info]
+ 103,      244,      244,        1,        -1,        -3,        3,       0    0eBall_ankleL,
+ 103,      244,      244,        1,        -1,        -3,        3,       0    1eBall_ankleR,
+ 107,      244,      244,        2,       -1,      -8,        1,       0    2eBall_belly,
+ 107,      244,      244,        2,        -1,      -12,        3,       0    3eBall_butt,
+ 105,      244,      244,        2,       -2,      -16,        0,       0    4eBall_cheekL,
+ 105,      244,      244,        2,       0,      -16,        0,       0    5eBall_cheekR,
+ 107,      244,      244,        3,       -1,      6,        1,       0    6eBall_chest,
+ 25,      244,      244,        0,        1,       -2,        0,       0    7eBall_chin,
+ 105,      244,      244,        1,       -1,       -22,        0,       0    8eBall_earL1,
+ 35,      244,      244,         1,       -1,       15,        2,       0    9eBall_earL2,
+ 105,      244,      244,        1,       -1,       -22,        0,       0    10eBall_earR1,
+ 35,      244,      244,         1,       -1,       15,        2,       0    11eBall_earR2,
+ 103,      244,      244,        1,        -1,      -8,        1,      0    12eBall_elbowL,
+ 103,      244,      244,        1,       -1,       -8,        1,       0    13eBall_elbowR,
+ 201,      244,       -1,        0,        3,       3,        -1,       -1    14eBall_eyeL,
+ 201,      244,       -1,        0,        3,       3,        -1,       -1    15eBall_eyeR,
+ 45,      244,      244,        0,        -2,       5,        2,       0    16eBall_fingerL1,
+ 45,      244,      244,        0,        0,       5,        2,       0    17eBall_fingerL2,
+ 45,      244,      244,        0,        -1,       5,        2,      0    18eBall_fingerL3,
+ 45,      244,      244,        0,        0,       5,        2,       0    19eBall_fingerR1,
+ 45,      244,      244,        0,        -2,       5,        2,       0    20eBall_fingerR2,
+ 45,      244,      244,        0,        -1,       5,        2,       0    21eBall_fingerR3,
+ 45,      244,      244,        0,        0,       2,        2,       0    22eBall_handL,
+ 45,      244,      244,        0,        0,       2,        2,       0    23eBall_handR,
+ 105,      244,      244,        1,       -1,       -9,        0,       0    24eBall_head,
+ 103,      244,      244,        1,        -1,      -21,        3,       0   25eBall_hipL,
+ 103,      244,      244,        1,        -1,      -21,        3,       0    26eBall_hipR,
+ 244,      203,      244,        0,        3,      9,        -1,       -1    27eBall_irisL,
+ 244,     203,      244,        0,        3,      9,         -1,       -1    28eBall_irisR,
+ 105,      244,      244,        0,        -1,       19,        0,       0    29eBall_jaw,
+ 20,      244,      244,        1,        1,       -9,        2,       0    30eBall_jowlL,
+ 20,      244,      244,        1,        1,       -9,        2,       0    31eBall_jowlR,
+ 103,      244,      244,        1,        0,      -14,        3,       0    32eBall_kneeL,
+ 103,      244,      244,        1,        -2,      -14,        3,       0    33eBall_kneeR,
+ 35,      244,      244,        0,        0,      4,        2,       0    34eBall_knuckleL,
+ 35,      244,      244,        0,        0,      4,        2,       0    35eBall_knuckleR,
+ 106,      244,      244,        1,       -1,       8,        0,       0    36eBall_neck,
+244,      244,      244,        0,       -1,      -29,         -1,       0    37eBall_nose,
+ 105,      244,      244,        1,        -1,      -2,        1,       0    38eBall_shoulderL,
+ 105,     244,      244,        1,        -1,      -2,        1,       0    39eBall_shoulderR,
+ 105,      244,      244,        0,      -1,      -12,        0,       0    40eBall_snout,
+ 35,      244,      244,        0,        0,       -5,        2,       0    41eBall_soleL,
+ 35,      244,      244,        0,        0,       -5,        2,       0    42eBall_soleR,
+ 103,     35,      35,      1,       1,        -7,        4,       0    43eBall_tail1,
+ 103,      35,      35,      1,       1,        -9,        4,       0    44eBall_tail2,
+ 103,     35,      35,      1,       1,        -11,        4,       0    45eBall_tail3,
+ 35,      35,      35,      1,       1,       -9,        2,       0    46eBall_tail4,
+35,      35,      35,      1,       1,       -8,        2,       0    47eBall_tail5,
+ 35,      35,      35,      1,       1,       -6,        2,       0    48eBall_tail6,
+ 35,      244,      244,        0,       -2,       5,        2,       0    49eBall_toeL1,
+ 35,      244,      244,        0,        0,       5,        2,       0    50eBall_toeL2,
+ 35,      244,      244,        0,       -1,       5,        2,       0    51eBall_toeL3,
+ 35,      244,      244,        0,        0,       5,        2,       0    52eBall_toeR1,
+ 35,      244,      244,        0,       -2,       5,        2,       0    53eBall_toeR2,
+ 35,      244,      244,        0,       -1,       5,        2,       0    54eBall_toeR3,
+75,      244,      244,        0,       -1,       5,          -1,       0    55eBall_tongue1,
+75,      244,      244,        0,       -1,       5,          -1,       0    56eBall_tongue2,
+ 19,      244,      244,        0,        0,      -15,        -1,      -1    57eBall_whiskerL1,
+ 19,      244,      244,        0,        0,      -15,        -1,      -1    58eBall_whiskerL2,
+ 19,      244,      244,        0,        0,      -15,        -1,      -1    59eBall_whiskerL3,
+ 19,      244,      244,        0,        0,      -15,        -1,      -1    60eBall_whiskerR1,
+ 19,      244,      244,        0,        0,      -15,        -1,      -1    61eBall_whiskerR2,
+ 19,      244,      244,        0,        0,      -15,        -1,      -1    62eBall_whiskerR3,
+ 103,      244,      244,        0,       -1,      -8,        1,       0    63eBall_wristL,
+ 103,      244,      244,        0,       -1,      -8,        1,       0    64eBall_wristR,
+  7,      244,      244,        0,        0,       5,        -1,      -1    65eBall_zorient,
+  7,      244,      244,        0,        0,       5,        -1,      -1    66eBall_ztrans
+
+[Fur Color Areas]
+; (1-4, 5 - jowls)
+;FurColorTrait	ballWithBaseColor	colorAreas
+1				2					0, 1, 3, 4
+2				22					2
+
+[Flat Clothing]
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+; kind         toy_dll                                lnz file
+Pant            "\Resource\Clothes\Sphinx Pants ArabHost.clo" "\Art\Sprites\Toyz\Clot_PantsSxArabHost\Clot_PantsSxArabHost.clz"
+
+[Add Clothing]; kind         toy_dll                          lnz file
+EarringR       "\Resource\Clothes\Sphinx Beard ArabHost.clo" "\Art\Sprites\Toyz\Clot_BeardSxArabHost\Clot_BeardSxArabHost.clz"
+Hat        "\Resource\Clothes\Sphinx Hat ArabHost.clo" "\Art\Sprites\Toyz\Clot_HatSxArabHost\Clot_HatSxArabHost.clz"
+
+
+[Lnz Version]
+2

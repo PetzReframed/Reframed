@@ -1,0 +1,16 @@
+Sounds root path=.
+Art\Sprites\Area\nursery\Sounds\ktch_birdschirp03.wav
+Art\Sprites\Area\nursery\Sounds\ktch_birdschirp18.wav
+Art\Sprites\Area\nursery\Sounds\ktch_birdschirp19.wav
+Art\Sprites\Area\nursery\Sounds\ktch_birdschirping23.wav
+Art\Sprites\Area\nursery\Sounds\ktch_birdschirping24.wav
+Art\Sprites\Area\nursery\Sounds\ktch_birdschirping25.wav
+Art\Sprites\Area\nursery\Sounds\ktch_birdschirping26.wav
+Art\Sprites\Area\nursery\Sounds\ktch_birdschirping27.wav
+Art\Sprites\Area\nursery\Sounds\ktch_birdschirping28.wav
+Art\Sprites\Area\nursery\Sounds\ktch_birdschirping29.wav
+Art\Sprites\Area\nursery\Sounds\ktch_birdschirping30.wav
+Art\Sprites\Area\nursery\Sounds\ktch_birdschirping31.wav
+Art\Sprites\Area\nursery\Sounds\ktch_birdschirping32.wav
+Art\Sprites\Area\nursery\Sounds\ktch_windowopen.wav
+Art\Sprites\Area\nursery\Sounds\ktch_windowclose.wav

@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Pirate Shirt.clo",
+  "origin": "installation",
+  "size": 124851,
+  "sha256": "63a5fefeebeffc46cd973984ee2daebc1f41e965cc315ccc715daaafebacb66b",
+  "manifest": {
+    "source": "Resource/Clothes/Pirate Shirt.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 65536,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 81920,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 86016,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 62520
+    },
+    "sha256": {
+      "pe/headers.bin": "f75c0f08a6d3c1a41ce6d1694b7c8e408097f0eafc4f4c9e9cfd5efebef839d9",
+      "pe/.text.bin": "7745fbc58569a6b526d87bfebc7e006d9aa8e0d7aa7ffdffa671a9aa12de41ff",
+      "pe/.rdata.bin": "918ebaf803efa55d36f159fb266d5cb40d13ce6c85f81d09cdd7532f7d955c6f",
+      "pe/.data.bin": "02ce3346b6f336f2ccff5dadc477921970a49f94d7b955634f7d14ba4b527a63",
+      "pe/.reloc.bin": "53a77443a8d60c6fbed7fdd184b86d915668529b980f302a0a93e9c7b1579039",
+      "pe/debug.bin": "4a83103032ed81e0d825585053c8888f59d037bd8d7954a7bdf1cb2e5e73c45d"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Vest/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Mittens/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "STITCH", "language": 1033, "codepage": 0, "rva": 77112, "size": 1588, "sha256": "15c101525c0468404c6ff2aec2afe58072985d334079bcb36865de0918d541b7", "kind": "bitmaps", "file": "bitmaps/STITCH.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERPIRATE", "language": 1033, "codepage": 0, "rva": 17344, "size": 1700, "sha256": "8fc95827c8e41c04a1f75dc0ce71b2062a6032036cf8fd1c053dc368807b43f0", "kind": "lnz", "file": "lnz/CLOT_SWEATERPIRATE.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERPIRATE", "language": 1033, "codepage": 0, "rva": 19048, "size": 52467, "sha256": "1bf1f597fc1b98a0b1c943e5b65cbde8742bb4e70905b0ebbc8e0a0e2e9a407a", "kind": "sprites", "file": "sprites/CLOT_SWEATERPIRATE.spr", "note": {"label": "Pirate Shirt", "preview": "sprites/CLOT_SWEATERPIRATE.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERPIRATE_AWAY", "language": 1033, "codepage": 0, "rva": 71520, "size": 5513, "sha256": "fd135dad1d0689eea151efefe31c23567a6509ba8195421d9724d050feb5dbf9", "kind": "sprites", "file": "sprites/CLOT_SWEATERPIRATE_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERPIRATE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERPIRATE", "language": 1033, "codepage": 0, "rva": 17296, "size": 42, "sha256": "b2d2dc6fa2744425c9e398f6fe8b60e252c5adc7679b7959a96532af6e0560f3", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERPIRATE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERPIRATE", "language": 1033, "codepage": 0, "rva": 77040, "size": 67, "sha256": "e0549e576e9a0c15868ad63ef1ac08004bc4932ff9306424b3f3f018f10104f0", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERPIRATE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 78704, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 78784, "size": 116, "sha256": "74c70299c5b894338a21397d92a86bf7b0b239324f5585fd762382bf11441bc0", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17216, "size": 76, "sha256": "256217b2764dee6fb26e0924b242716582d32b8a271ee8961d18208a46d70251", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,12 @@
+AUTO 0
+NONE 1
+!!!!!!!!!
+#all
+NONE NONE 0 0 0
+
+startPos,
+endPos
+
+#
+
+#

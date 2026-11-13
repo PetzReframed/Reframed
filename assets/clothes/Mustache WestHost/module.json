@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Mustache WestHost.clo",
+  "origin": "installation",
+  "size": 79876,
+  "sha256": "b27150855afe617cf6440a8c35a94914c4333833c6a7fcceed18924884b71493",
+  "manifest": {
+    "source": "Resource/Clothes/Mustache WestHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 18072
+    },
+    "sha256": {
+      "pe/headers.bin": "f943d617586d17dc258bbbcf1c9009daaa03f8a6132babdb612491bf703fb6d9",
+      "pe/.text.bin": "2238a1f8bbcb54d9ce9f5289e83eae09926d719a24d1167b6636136a9117c67a",
+      "pe/.rdata.bin": "8085106f501835bced8dcbe3b2b4e5fceb059151f7102906b8d8d4a68a7e828b",
+      "pe/.data.bin": "34c0dca9d85450d1deed40717448903874cc1e4d446c21b8ebe9a8a6a37c5ba3",
+      "pe/.reloc.bin": "5965b70a240d3d9c51aaeb1d1ad352b35584de6868e3c01adc373d0cdff096f5",
+      "pe/debug.bin": "7ae11f9623354aa8815ab72106cfda5fe9ee7bdf0ce19eb1deb4cd0c88ba4696"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Admiral Shirt SouthHost/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Clown Pants CircHost/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 17344, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "CLZ", "name": "CLOT_NOSEMSTCHEWESTHOST", "language": 1033, "codepage": 0, "rva": 26616, "size": 1722, "sha256": "c06be0d66e840cfa61f590f8f75b7415fb70b0a0f9c8a7c9a28aa8dbfee7cc00", "kind": "lnz", "file": "lnz/CLOT_NOSEMSTCHEWESTHOST.clz"},
+    {"type": "SPR", "name": "CLOT_NOSEMSTCHEWESTHOST", "language": 1033, "codepage": 0, "rva": 28344, "size": 3490, "sha256": "822e9d4e4c83c222aeec22f9fbbe64a0042bf9e2e8431bd2dd014ac1bc20ad33", "kind": "sprites", "file": "sprites/CLOT_NOSEMSTCHEWESTHOST.spr", "note": {"label": "Mustache WestHost", "preview": "sprites/CLOT_NOSEMSTCHEWESTHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_NOSEMSTCHEWESTHOST_AWAY", "language": 1033, "codepage": 0, "rva": 31840, "size": 2287, "sha256": "c54afa0c3255913940ee3c9b82bca414bfef5e3fa1ee2db2809209ccf5ae980d", "kind": "sprites", "file": "sprites/CLOT_NOSEMSTCHEWESTHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_NOSEMSTCHEWESTHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_NOSEMSTCHEWESTHOST", "language": 1033, "codepage": 0, "rva": 34128, "size": 42, "sha256": "c49064ffad070ecf9bed235c3f3d354fb2df14f15249f02ded314c1a61041e53", "kind": "text", "file": "text/BEVENT_CLOT_NOSEMSTCHEWESTHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_NOSEMSTCHEWESTHOST", "language": 1033, "codepage": 0, "rva": 34176, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_NOSEMSTCHEWESTHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 34224, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 34304, "size": 146, "sha256": "092fdf1ca62e6b0d5251f020b2b8d6bcad70989cf169fd865e829334d4fb7aa1", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17264, "size": 76, "sha256": "01ca9002c4894623e18599f86356355dac07042912667e05a249a74a13419c23", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,7 @@
+Sounds root path=Art\Sprites\Toyz\Toss_Y1\Sounds
+ty_frisbeeland01.wav
+ty_frisbeeland02.wav
+ty_frisbeeland03.wav
+ty_frisbeepick.wav
+ty_frisbeethrow02.wav
+ty_frisbeethrow03.wav

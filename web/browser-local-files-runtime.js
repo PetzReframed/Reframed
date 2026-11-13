@@ -1,0 +1,92 @@
+// Local Files (port addition): the game's side, on the page or in its worker (browser-native-application.js).
+// - start(), as a game starts with stored files: each skin and song that is on is added to the virtual filesystem
+//   under its own name before native startup; one that is off is never read. In a worker (readSync, its
+//   FileReaderSync) a file is listed with its size and read only when the game first opens it: the store checks its
+//   record, size and header first (handles), which for a skin or a song decides what checking the whole file decides.
+//   The game opens files synchronously (the Music Box's songs at the lid, its countdown, a pet's use), and only a
+//   worker can read a Blob synchronously; on the page each file is read now instead, verified against its content ID
+//   and checked again as its kind, one after the other, and kept without a second copy. A file named like one of the
+//   game's own takes its place for this game; the game's file comes from the server again at every start, so removing
+//   the player's file brings it back. A file that fails any check is left out and named in failed; whatever goes
+//   wrong, the game starts.
+// - snapshot(), for the window: what each folder held before the player's files entered it (the game's own files),
+//   which of the player's files this game has, and which were left out.
+// - sync(), after the window changed a stored file of a folder a running game may take from (Skinz, read only by
+//   the Select Skinz picker): the game's folder is made to match the store for that one name. A name the game has a
+//   file of its own for, and every other folder (the Music Box lists its songs once), waits for the next start.
+// - skins(): the player's skins this game has, for the Select Skinz picker's list.
+// - off: the content the player switched off (localFilesOff). start() does not add a stored file that is off, and
+//   takes a file of the game's that is off out of its folder before native startup: the game then finds the folder
+//   without it, exactly as if the file had never been there (the Music Box lists the songs it finds). Nothing is
+//   deleted, and a name that cannot be switched off (localFileKept) is left alone. snapshot() names what was left out.
+// - Breed and palette files (prepared folders) are not mounted here: the breed loader took them from the store before
+//   this start (native-custom-breeds.js; breeds(): its snapshot, or null when it did not run) and put each breed it
+//   accepted in its folder. They are listed as held by this game when the loader ran, and a breed the player added is
+//   kept out of the game's own files of its folder.
+// - The Playscenes folder is external: its files are the game's playscene store's (playscenes: its owner in this game,
+//   browser-native-playscene-storage.js). snapshot() lists them as the player's, with the game's own scenes beside
+//   them; they are changed through native-playscene-files.js, never mounted or synced here.
+// - Petz holds the player's pet files, the game's pet storage's: browser-local-files-pets.js lists them; nothing here.
+// Loaded only when the settings key says the store holds files, or when File > Local Files... is opened.
+import {LOCAL_FILE_FOLDERS,LocalFileError,checkStoredLocalFile,localFileFolder,localFilesOff,localFileOffKey,localFileKept} from './browser-local-files-types.js';
+import {localFileKey,openBrowserLocalFilesStore} from './browser-local-files-store.js';
+// The files of one folder of the virtual filesystem, through the game's own directory search.
+export function listLocalFilesFolder(filesystem,path){
+ const host=filesystem.hostServices,out=new Uint8Array(320),data=new DataView(out.buffer),rows=[];
+ if(!filesystem.directoryExists(path))return rows;
+ const handle=host.findFirstFileA(path+'\\*.*',out);if(handle===-1)return rows;
+ do{if(!(data.getUint32(0,true)&16))rows.push({name:String.fromCharCode(...out.subarray(44,44+out.subarray(44,304).indexOf(0))),size:data.getUint32(32,true)});}while(rows.length<4096&&host.findNextFileA(handle,out));
+ host.findClose(handle);return rows;
+}
+// readSync(blob): a synchronous read of a stored file's Blob (a worker's FileReaderSync); null where there is none.
+const workerRead=typeof globalThis.FileReaderSync==='function'?blob=>new globalThis.FileReaderSync().readAsArrayBuffer(blob):null;
+export function createBrowserLocalFilesRuntime({filesystem,open=()=>openBrowserLocalFilesStore(),playscenes=null,off=null,breeds=()=>null,readSync=workerRead}={}){
+ if(!filesystem||!['directoryExists','mountFile','removeFile'].every(k=>typeof filesystem[k]==='function')||typeof filesystem.hostServices?.findFirstFileA!=='function')throw TypeError('Local files require the game filesystem.');
+ const mounted=new Map(),failed=[],hidden=[],unticked=localFilesOff(off),isOff=(folder,name)=>localFileFolder(folder)?.switch===true&&unticked.has(localFileOffKey(folder,name))&&localFileKept(folder,name)===null; /*a folder whose boxes switch off an offer keeps every file (native-content-switch.js)*/let originals=null,started=false;
+ // A breed the player added is in its folder already (the breed loader put it there): it is not one of the game's own.
+ const added=()=>new Set((breeds()?.mounted??[]).filter(breed=>breed.replaces===null).map(breed=>String(breed.fileName).toLowerCase()));
+ const capture=()=>originals??=new Map(LOCAL_FILE_FOLDERS.filter(f=>f.accepts&&!f.external).map(f=>{const mine=f.prepared?added():null;return[f.id,listLocalFilesFolder(filesystem,f.path).filter(row=>!mine?.has(row.name.toLowerCase()))];}));
+ const original=(folder,name)=>capture().get(folder).some(row=>row.name.toLowerCase()===name.toLowerCase());
+ // file: a stored file the store has verified and checked (read), whose bytes nothing else keeps; or, lazy, one
+ // checked by its record and header (handles), whose Blob is read when the game first opens it. A read that fails
+ // then, or bytes that are not the file that was checked, open as a missing file and are named in failed.
+ function place(file,lazy=false){
+  const folder=localFileFolder(file.folder),path=folder?.path+'\\'+file.name;
+  if(!folder?.accepts||folder.external||folder.prepared||!filesystem.directoryExists(folder.path)||filesystem.directoryExists(path))throw new LocalFileError('folder',file.folder);
+  if(!lazy)checkStoredLocalFile(file.folder,file.name,file.bytes);
+  if(lazy)filesystem.mountFile({path,size:file.size,load:()=>{try{const bytes=new Uint8Array(readSync(file.blob));if(bytes.length!==file.size)throw new LocalFileError('stored','size');checkStoredLocalFile(file.folder,file.name,bytes);return bytes;}catch(error){failed.push({folder:file.folder,name:file.name,code:error instanceof LocalFileError?error.code:'read'});mounted.delete(file.key);return null;}}});
+  else filesystem.mountFile({path,bytes:file.bytes,owned:true});
+  mounted.set(file.key,{key:file.key,folder:file.folder,name:file.name,id:file.id,size:file.size});
+ }
+ // The stored playscenes this game holds, with their sizes from the folder; rest: the folder's other files (the game's).
+ function scenes(){
+  const folder=LOCAL_FILE_FOLDERS.find(f=>f.accepts==='playscene'),listed=listLocalFilesFolder(filesystem,folder.path),own=new Map((playscenes?.list()??[]).map(head=>[head.path.slice(head.path.lastIndexOf('\\')+1).toLowerCase(),head]));
+  return{id:folder.id,rows:listed.filter(row=>own.has(row.name.toLowerCase())).map(row=>{const head=own.get(row.name.toLowerCase());return{key:localFileKey(folder.id,head.name),folder:folder.id,name:head.name,id:head.id,size:row.size};}),rest:listed.filter(row=>!own.has(row.name.toLowerCase()))};
+ }
+ function snapshot(){
+  const external=scenes();
+  return{started,folders:LOCAL_FILE_FOLDERS.map(f=>({id:f.id,originals:(f.pets?[]:f.id===external.id?external.rest:f.accepts?capture().get(f.id):listLocalFilesFolder(filesystem,f.path)).map(row=>({...row}))})),mounted:[...mounted.values()].map(row=>({...row})),failed:failed.map(row=>({...row})),hidden:hidden.map(row=>({...row})),playscenes:external.rows};
+ }
+ async function start(){
+  if(started)return snapshot();started=true;capture();let store=null;
+  try{store=await open();const wanted=[],placed=(file,lazy)=>{try{place(file,lazy);}catch(error){failed.push({folder:file.folder,name:file.name,code:error instanceof LocalFileError?error.code:'mount'});}};
+   // A breed or palette file was handed to the breed loader when the game started (breeds() says what became of it).
+   const {rows,damaged}=await store.records();failed.push(...damaged);
+   for(const row of rows){if(isOff(row.folder,row.name))hidden.push({folder:row.folder,name:row.name,size:row.size});else if(localFileFolder(row.folder)?.prepared){if(breeds()!==null)mounted.set(row.key,{key:row.key,folder:row.folder,name:row.name,id:row.id,size:row.size});}else wanted.push(row);}
+   if(readSync){const {files,damaged}=await store.handles(wanted.map(row=>row.key));failed.push(...damaged);for(const file of files)placed(file,true);}
+   else for(const row of wanted){let file=null;try{file=await store.read(row.key);}catch(error){failed.push({folder:row.folder,name:row.name,code:error?.code??'stored'});}if(file)placed(file,false);}
+  }catch(error){failed.push({folder:'',name:'',code:error instanceof LocalFileError?error.code:'store'});}
+  finally{try{store?.close();}catch{}}
+  // The game's own files that are off leave their folder (a stored file of the same name that is on has taken the place).
+  for(const folder of LOCAL_FILE_FOLDERS)if(folder.switch===true)for(const row of capture().get(folder.id)??[]){if(!isOff(folder.id,row.name)||[...mounted.values()].some(m=>m.folder===folder.id&&m.name.toLowerCase()===row.name.toLowerCase()))continue;try{if(filesystem.removeFile(folder.path+'\\'+row.name)&&!hidden.some(h=>h.folder===folder.id&&h.name.toLowerCase()===row.name.toLowerCase()))hidden.push({folder:folder.id,name:row.name,size:row.size});}catch{}}
+  return snapshot();
+ }
+ async function sync({folder,name}={}){
+  const where=localFileFolder(folder);if(!where?.live||typeof name!=='string'||original(folder,name))return{applied:false};
+  const key=localFileKey(folder,name);let store=null,file;try{store=await open();file=await store.read(key);}finally{try{store?.close();}catch{}}
+  if(file)place(file);else if(mounted.has(key)){filesystem.removeFile(where.path+'\\'+mounted.get(key).name);mounted.delete(key);}
+  return{applied:true};
+ }
+ const skins=()=>[...mounted.values()].filter(row=>row.folder==='skinz').map(row=>({label:row.name.replace(/\.bmp$/i,''),path:localFileFolder('skinz').path+'\\'+row.name})).sort((a,b)=>a.label.localeCompare(b.label,'en',{sensitivity:'base'}));
+ return Object.freeze({start,snapshot,sync,skins});
+}

@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Bunny Pants.clo",
+  "origin": "installation",
+  "size": 120666,
+  "sha256": "daeb97a4f58ead60d924191a8173579f7f6c7cb154c1ae13948c04794eab39d6",
+  "manifest": {
+    "source": "Resource/Clothes/Bunny Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 58464
+    },
+    "sha256": {
+      "pe/headers.bin": "4f52dcba870f490e7ba2e332d9ff8bdad7f9182bc70f61f5041a0bee5de4cd3e",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "f55e7a7e0475699c00d81c3d36f4dfd414a415cecbfe4c69820e39a04cc763e2",
+      "pe/.data.bin": "42f344dbb91720188b5efdda0669226c263b0773caf690fa09e305a64f738e93",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "3147e49448125d16b4e77400fb0b4ac26ff3c09a313547dbde97eed35992af01"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSBUNNY", "language": 1033, "codepage": 0, "rva": 17232, "size": 2889, "sha256": "88e18b5f344fa805457fd3d21397d4ba44b8277904c2564ed0536301f917d927", "kind": "lnz", "file": "lnz/CLOT_PANTSBUNNY.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSBUNNY", "language": 1033, "codepage": 0, "rva": 20128, "size": 48765, "sha256": "daab6c0f99d63733609a007077b0194ccfff4a48818aa277184ecaa4c16c62ba", "kind": "sprites", "file": "sprites/CLOT_PANTSBUNNY.spr", "note": {"label": "Bunny Pants", "preview": "sprites/CLOT_PANTSBUNNY.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSBUNNY_AWAY", "language": 1033, "codepage": 0, "rva": 68896, "size": 5682, "sha256": "cc568f4f077e20258b9c1afb6f3f13a13b9656f379b4d9f7361a80b9c4fd06cf", "kind": "sprites", "file": "sprites/CLOT_PANTSBUNNY_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSBUNNY_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSBUNNY", "language": 1033, "codepage": 0, "rva": 17184, "size": 42, "sha256": "9c5559c388fd69ee674f7e1841dda30cbf323ade097dd8d124b41fde24474abe", "kind": "text", "file": "text/BEVENT_CLOT_PANTSBUNNY.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSBUNNY", "language": 1033, "codepage": 0, "rva": 74584, "size": 69, "sha256": "93301eb1aa3fedd5bf6c382dbbd5f9b92d8715744b71d5012da1b53d2bbfe01f", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSBUNNY.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 74656, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 74736, "size": 106, "sha256": "08f0936f5c93327e754d8a4a68b4d45ed7771406a0b8ec054a5b076fb5c6cbe2", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17104, "size": 76, "sha256": "3b769d9ae6f3c5e6a8bdbcff0bc2bef2aa2ad03dbe232e2f1910320cc253a0a9", "kind": "load info", "file": "load info.json"}
+  ]
+}

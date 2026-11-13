@@ -70,8 +70,11 @@ async function installStartupMice({world,heap,provider,source}){
  // to ResetMouse (+468), and Area entry's mouse distribution (4af9b0) to Lair Host +14.
  delete world.invokeNativeAreaActivationVirtual;
 }
-export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat,assert,digest,audio,tickCount=55,createDisplayContext=null,displaySize=null,createWindowHandle=null,writable=false,inspectSavedBytes=null,afterLiveTicks=null,beforeCompanionAdmission=null,missingTextures=null,familyMode=1,launchDay=null,companion=null,observeAllocation=null,mice=false,initialOptionValues=[],exportOptionValues=null,expectedCasePaths=null,pigsBunnies=false,petName='Pouncer',definitionPath='\\Resource\\Catz\\B+W Shorthair.cat'}){
- const publications=[],original=savedBytes.slice();let result,disposeFixtureRegistries;
+export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat,assert,digest,audio,tickCount=55,createDisplayContext=null,displaySize=null,createWindowHandle=null,writable=false,inspectSavedBytes=null,afterLiveTicks=null,beforeCompanionAdmission=null,missingTextures=null,familyMode=1,launchDay=null,companion=null,observeAllocation=null,mice=false,initialOptionValues=[],exportOptionValues=null,expectedCasePaths=null,pigsBunnies=false,petName='Pouncer',definitionPath='\\Resource\\Catz\\B+W Shorthair.cat',buildPet=null}){
+ // buildPet (native-built-pet-fixture.js): no saved pet is read. The hook runs once the breed catalog and the
+ // empty pet registry stand, makes its pet through the port's adoption path, and its return value is this
+ // fixture's result. That world is not torn down: it ends with the test process.
+ const publications=[],original=buildPet?null:savedBytes.slice();let result,disposeFixtureRegistries;
  await runNativeFamilyRoomFixture({initialOptionValues,exportOptionValues,expectedCasePaths,pigsBunnies,source,inputs:source,assert,digest,mode:familyMode,installAudioPlatform:audio.install,observeAllocation,createWindowHandle,displaySize,createDisplayContext:publish=>{const display=createDisplayContext??(observe=>({canvas:{width:displaySize?.[0]??640,height:displaySize?.[1]??480},createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData:observe}));return display((image,x,y)=>{publications.push({visible:image.data.some((v,i)=>i%4!==3&&v!==0),x,y});publish(image);});},afterEnter:async({world,heap,provider,libraries,shell,petRegistry,names,actor:alley,area,surface,scratchFrames})=>{
   const fixtureRoot=String.fromCharCode(...shell.field38.subarray(0,shell.field38.indexOf(0))),breedPath=path=>nativePigsBunniesFilePath('C:\\Petz'+path,pigsBunnies).slice(7);
   assert.equal(world.nativePigsBunnies,pigsBunnies);assert.equal(fixtureRoot,pigsBunnies?'C:\\Petz':'C:\\Petz5');
@@ -102,11 +105,12 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   Object.assign(world,nativePetSaveInputHostServices,nativePetSaveOutputHostServices,createNativeLnzSaveStreamPlatform(world).hostServices);
   Object.assign(world,createBrowserCursorPlatform({style:{}}).hostServices);
   const text=b=>typeof b==='string'?b:String.fromCharCode(...b.subarray(0,b.indexOf(0)));
-  const files=createBrowserRuntimeFilesystem({files:[{path:`${fixtureRoot}\\Adopted Petz\\${petName}.pet`,bytes:savedBytes,stat:savedStat},...(companion?[{path:`${fixtureRoot}\\Adopted Petz\\${companion.name}.pet`,bytes:companion.bytes,stat:companion.stat}]:[])],currentDirectory:fixtureRoot});for(const name of ['getCurrentDirectoryA','setCurrentDirectoryA','findFirstFileA','findNextFileA','findClose','getNativePetSaveFileOpenProtection','constructNativePetSaveFileInput','readNativePetSaveStream','closeNativePetSaveFileInput','destroyNativePetSaveFileInput','nativePetSaveFstat'])world[name]=files.hostServices[name];world.getNativeModulePathBuffer=()=>new Uint8Array(1024);
+  const files=createBrowserRuntimeFilesystem({files:[...(buildPet?[]:[{path:`${fixtureRoot}\\Adopted Petz\\${petName}.pet`,bytes:savedBytes,stat:savedStat}]),...(companion?[{path:`${fixtureRoot}\\Adopted Petz\\${companion.name}.pet`,bytes:companion.bytes,stat:companion.stat}]:[])],directories:[`${fixtureRoot}\\Adopted Petz`],currentDirectory:fixtureRoot});for(const name of ['getCurrentDirectoryA','setCurrentDirectoryA','findFirstFileA','findNextFileA','findClose','getNativePetSaveFileOpenProtection','constructNativePetSaveFileInput','readNativePetSaveStream','closeNativePetSaveFileInput','destroyNativePetSaveFileInput','nativePetSaveFstat'])world[name]=files.hostServices[name];world.getNativeModulePathBuffer=()=>new Uint8Array(1024);
   world.getNativePetRegistryIdentityStackBytes=n=>new Uint8Array(n).fill(0xa5);
   // Production platform services reached by duplicate-GUID repair (4d96ac → identity reconcile).
   world.queryPerformanceCounter??=createBrowserPerformanceCounter({now:()=>123}).queryPerformanceCounter;for(const[name,service]of Object.entries(createBrowserUuidPlatform().hostServices))world[name]??=service;if(world.global6656b0===undefined)world.global6656b0=heap.registerStaticStorage(new Uint8Array(16));
   if(launchDay)loadNativeSavedCatalogForLaunchFixture({world,heap,shell,petRegistry,launchDay,assert});else createNativePetRegistryLoading(world,petRegistry).load();assert.equal(files.diagnostics().openInputs,0);assert.equal(files.diagnostics().activeSearches,0);
+  if(buildPet){result=await buildPet({world,heap,shell,petRegistry,provider,libraries,area,filesystem:files});return;}
   const primaryIndex=petRegistry.descriptorRows().findIndex(row=>text(row.field2)===petName);assert.ok(primaryIndex>=0);
   const info=petRegistry.infoRows()[primaryIndex].fieldc,header=petRegistry.descriptorRows()[primaryIndex];assert.equal(text(header.field2),petName);assert.equal(text(info.field5bbb4.field8),petName);
   const genome=info.field5bb88,ancestry=info.field5bbb4,relationships=info.field5bb7c,attitudes=info.field5bb80,guid=heap.bytes(ancestry,0x1c,16).slice();
@@ -203,6 +207,7 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   await retire(retry);unloading.flush();descriptorOwnership.verify();assert.equal(heap.stackDiagnostics().frames,stackBaseline());
   assert.deepEqual(savedBytes,original);result={...saved,ticks:tickCount,petTicks:savedUpdateHosts.length,publications:publications.length-beforePublications,disposed:true,failureBalanced:true,retried:true};
  }});
+ if(buildPet)return result;
  // Terminal fixture registry disposal follows all outer startup cleanup. This is not Application Close.
  assert.equal(typeof disposeFixtureRegistries,'function');disposeFixtureRegistries();
  assert.equal(audio.outstandingLoads,0);assert.ok(audio.played>0);assert.ok(audio.details.uploads.length>0);assert.ok(audio.details.uploads.every(upload=>upload.nonzero));

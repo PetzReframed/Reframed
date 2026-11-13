@@ -6,9 +6,10 @@
 2. DeleteFileA of a kept upload removes it from the store too, so after a reload it is still gone (the original
    behaviour for a deleted file); the other upload is still there.
 3. Back up (during play) downloads a ZIP whose Uploads/<name> and Playscene Editor/<name> members hold the exact
-   bytes, listed in backup.json's uploads section.
-4. A second fresh profile, before Run, restores that ZIP: the uploads store then holds both files with their exact
-   bytes and file times.
+   bytes, listed in backup.json's uploads section. The notice names the uploads and the game settings the backup
+   also holds (file-storage.md, Backing up and restoring).
+4. A second fresh profile, before Run, restores that ZIP, asked once whether to replace its game settings (it keeps
+   its own): the uploads store then holds both files with their exact bytes and file times.
 
 The Editor's own flows (Load Bitmap kept across a reload, Add Sound Files kept across a reload) are in
 tests/check_browser_native_editor_media.py and tests/check_browser_native_editor_sounds.py.
@@ -76,10 +77,10 @@ def run(browser, origin, idle_origin, runtime):
         assert native(page, DELETE, path('Uploads', 'gone.bmp')) == 1 and native(page, BYTES, path('Uploads', 'gone.bmp')) is None
         native(page, SETTLED)
         name, data = back_up(page); out['backupStatus'] = wait_status(page, 'Backed up')
-        assert out['backupStatus'].startswith('Backed up 0 pets, 0 playscenes, 0 photos and 3 uploaded files.'), out
+        assert out['backupStatus'].startswith('Backed up 0 pets, 0 playscenes, 0 photos, 3 uploaded files and game settings, room contents and Case toys.'), out
         manifest, members = archive(data)
         out['members'] = sorted(k for k in members if k != 'backup.json')
-        assert out['members'] == ['Playscene Editor/Bird1.wav', 'Playscene Editor/tone.wav', 'Uploads/kept.bmp'], out
+        assert out['members'] == ['Playscene Editor/Bird1.wav', 'Playscene Editor/tone.wav', 'Settings/storage.json', 'Uploads/kept.bmp'], out
         assert members['Uploads/kept.bmp'] == FILES[('Uploads', 'kept.bmp')] and members['Playscene Editor/tone.wav'] == FILES[('Playscene Editor', 'tone.wav')], out
         assert sorted(e['path'] for e in manifest['uploads']) == ['Resource\\Playscene Editor\\Bird1.wav', 'Resource\\Playscene Editor\\tone.wav', 'Uploads\\kept.bmp'], manifest
         # Reload: the kept bitmap and sound return; the deleted one stays gone.
@@ -94,8 +95,9 @@ def run(browser, origin, idle_origin, runtime):
         page, errors, poll = session(context)
         page.goto(idle_origin + ('/?runtime=main' if runtime == 'main' else '/')); page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
         page.get_by_role('button', name='Run', exact=True).wait_for()
+        asked = []; page.on('dialog', lambda d: (asked.append([d.type, d.message]), d.dismiss()))
         restore(page, data); out['restoreReloaded'] = page.evaluate("entryModule.applicationSession.snapshot().phase") == 'idle'
-        assert out['restoreReloaded'], out
+        assert out['restoreReloaded'] and len(asked) == 1 and asked[0][0] == 'confirm', (out, asked)
         page.goto(idle_origin + '/browser-native-upload-storage.js'); rows = page.evaluate(LIST)
         out['restored'] = sorted((r['folder'], r['name'], r['stat']['ctime'], r['stat']['mtime']) for r in rows)
         assert out['restored'] == [('Playscene Editor', 'Bird1.wav', 103, 203), ('Playscene Editor', 'tone.wav', 102, 202), ('Uploads', 'kept.bmp', 100, 200)], out

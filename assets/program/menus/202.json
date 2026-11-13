@@ -1,0 +1,10 @@
+{
+  "template": "MENU",
+  "items": [
+    {"text": "popup", "items": [
+      {"id": 20106, "text": "Select This Mousehole"},
+      {"id": 0, "text": ""},
+      {"id": 20049, "text": "Delete This Mousehole"}
+    ]}
+  ]
+}

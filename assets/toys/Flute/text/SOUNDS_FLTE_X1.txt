@@ -1,0 +1,5 @@
+Sounds root path=Art\Sprites\Toyz\Flte_X1\sounds
+flute01.wav
+flute02.wav
+flute03.wav
+flute04.wav

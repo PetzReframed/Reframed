@@ -121,14 +121,14 @@ test('region union failure stops at the reached operation without clearing prior
   assert.equal(f.vector.field4, 1); assert.equal(f.memory.stackDiagnostics().frames, 1);
 });
 
-test('a scaled frame passes its brightness to the Case search shade right after 43e770 (port addition)', () => {
+test('a scaled frame passes its brightness to the Case search and camera options tab shades right after 43e770 (port addition)', () => {
   const f = fixture(); f.renderer.record.field8 = f.buffer; f.renderer.record.flag10 = 1; f.renderer.record.fieldb8 = 0x3f000000;
   f.shell.field2ac = 0; f.shell.field2b0 = 0; f.shell.field2b4 = 100; f.shell.field2b8 = 80;
   f.world.scaleNativeFramePublicationSurface = (surface, bits) => f.log.push(['scale', surface === f.screen, bits]);
-  f.world.nativeCaseSearch = { shade: bits => f.log.push(['shade', bits]) };
+  f.world.nativeCaseSearch = { shade: bits => f.log.push(['shade', bits]) }; f.world.nativeCameraOptions = { shade: bits => f.log.push(['tab', bits]) };
   f.api.publish(f.renderer.raw, f.vector);
-  const rows = f.log.filter(row => ['scale', 'shade', 'blit'].includes(row[0])).map(row => row.slice(0, 3));
-  assert.deepEqual(rows.slice(0, 2), [['scale', true, 0x3f000000], ['shade', 0x3f000000]]);
-  assert.equal(rows[2][0], 'blit');
+  const rows = f.log.filter(row => ['scale', 'shade', 'tab', 'blit'].includes(row[0])).map(row => row.slice(0, 3));
+  assert.deepEqual(rows.slice(0, 3), [['scale', true, 0x3f000000], ['shade', 0x3f000000], ['tab', 0x3f000000]]);
+  assert.equal(rows[3][0], 'blit');
   assert.equal(f.world.global6443bc, 0x3f000000);
 });

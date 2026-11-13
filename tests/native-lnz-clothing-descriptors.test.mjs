@@ -162,7 +162,7 @@ test('completed section destruction is not repeated when its final free throws a
 
 test('original saved descriptors load verified modules and CLZ into flat/added containers with real library ownership', async context => {
   const root = fileURLToPath(new URL('..', import.meta.url)), python = join(root, '.venv', 'Scripts', 'python.exe');
-  if (!existsSync(join(root, 'assets', 'source', 'manifest.json')) || !existsSync(python)) { context.skip('Imported original resources unavailable'); return; }
+  if (!existsSync(join(root, 'build', 'assets', 'source', 'manifest.json')) || !existsSync(python)) { context.skip('Imported original resources unavailable'); return; }
   const result = spawnSync(python, ['-c', "import json; from petz.import_assets import load_project_assets; from petz.native_clothing_resources import native_clothing_catalog,native_clothing_resource_packet; s=load_project_assets(); names=['Argyle Sweater','Bowler Hat']; c=native_clothing_catalog(s)['clothes']; print(json.dumps([native_clothing_resource_packet(s,next(row['id'] for row in c if row['name']==name)) for name in names]))"], { cwd: root, encoding: 'utf8', maxBuffer: 24 * 1024 * 1024 });
   assert.equal(result.status, 0, result.stderr);
   const moduleRegistry = createNativeResourceModuleRegistry(), providers = [];

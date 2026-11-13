@@ -1,0 +1,23 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Describe Your Playscene",
+  "x": 0,
+  "y": 0,
+  "width": 314,
+  "height": 154,
+  "style": "0x80C000C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": 206,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 10001, "class": "Button", "text": "Next", "x": 199, "y": 131, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 10000, "class": "Button", "text": "Prev", "x": 64, "y": 132, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4974, "class": "Static", "text": "", "x": 13, "y": 14, "width": 51, "height": 65, "style": "0x40000007", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "You created it.  Now describe it.  ", "x": 70, "y": 8, "width": 214, "height": 12, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1269, "class": "Edit", "text": "", "x": 69, "y": 50, "width": 225, "height": 72, "style": "0x50811004", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Your Name:", "x": 72, "y": 28, "width": 41, "height": 8, "style": "0x50020002", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1211, "class": "Edit", "text": "", "x": 121, "y": 26, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

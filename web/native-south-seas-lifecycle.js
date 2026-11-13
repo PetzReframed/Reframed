@@ -17,6 +17,7 @@ import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeAreaPermissions} from './native-area-permissions.js';
 import {createNativeSpriteHole} from './native-sprite-hole.js';
 import {createNativeHostCharacter} from './native-host-character.js';
+import {createNativeRoomHostList} from './native-room-host-list.js';
 import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
 import {createNativeActorRemoval} from './native-actor-removal.js';
 import {createNativePetAreaExit} from './native-pet-area-exit.js';
@@ -142,7 +143,7 @@ export function createNativeSouthSeasLifecycle(world){
   if(world.runNativeSouthSeasBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeSouthSeasBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
   if((area.fieldc88|0)!==0)area.fieldc88=Math.max((area.fieldc88-1)|0,0);
   else if(rand()%100<100){ship(area.fieldc8c,0x2dc);frame(area,0x14,(h,raw,v)=>sound(area,v.record(0,20),0xf0+rand()%2,0));}
-  if(tick()%20===0&&nil(area.fieldc6c.fieldc)&&tick()>50)invoke(area,area.field0,0x138);
+  if(tick()%20===0&&createNativeRoomHostList(world).vacancy(area,area.fieldc6c)&&tick()>50)invoke(area,area.field0,0x138);
   ambience(area);}
  // MakeHostCharacter 100021c0: after a host this visit, 80% nothing; CreateHostCharacter with the
  // Bulldog (0x3f2) and Tabby (0x3ee) arguments (both mix 0) into the host link. With a host,
@@ -192,7 +193,7 @@ export function createNativeSouthSeasLifecycle(world){
    if(slot===0xe8)return 1; //10001660
    if(slot===0x134)return createNativeHostCharacter(world).create(area,...args);
    if(slot===0x138)return makeHost(area);
-   if(slot===0x13c)return killHost(area);
+   if(slot===0x13c)return createNativeRoomHostList(world).killAll(area,area.fieldc6c,()=>killHost(area));
    if(slot===0xf8)return setHostInfo(area,...args);
    if(slot===0x84)return createNativeAreaRestoredPets(world).restore(area);
    if(slot===0x54)return 2;

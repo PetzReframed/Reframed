@@ -1,0 +1,13 @@
+Sounds root path=Art\NewDownloads\Toyz\SnwB_B1\Sounds
+snowball_drop01.wav
+snowball_drop02.wav
+snowball_hit01.wav
+snowball_hit02.wav
+snowball_hit03.wav
+snowball_hit04.wav
+snowball_make01.wav
+snowball_make02.wav
+snowball_make03.wav
+snowball_make04.wav
+snowball_pickup01.wav
+snowball_pickup02.wav

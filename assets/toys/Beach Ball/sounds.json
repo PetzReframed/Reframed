@@ -1,0 +1,6 @@
+{
+ "BBDROP1": {"file": "sounds/BBDROP1.wav", "label": "BBDrop1", "format": "Microsoft ADPCM, 22050 Hz, mono, 0.229 s", "lists": {"Toyz/Beach Ball.toy SOUNDS_BALL_B2": [2], "Toyz/Soccer Ball.toy SOUNDS_BALL_S2": [2]}},
+ "BBDROP2": {"file": "sounds/BBDROP2.wav", "label": "BBDrop2", "format": "Microsoft ADPCM, 22050 Hz, mono, 0.229 s", "lists": {"Toyz/Beach Ball.toy SOUNDS_BALL_B2": [3], "Toyz/Soccer Ball.toy SOUNDS_BALL_S2": [3]}},
+ "BBGRAB1": {"file": "sounds/BBGRAB1.wav", "label": "BBGrab1", "format": "Microsoft ADPCM, 22050 Hz, mono, 0.275 s", "lists": {"Toyz/Beach Ball.toy SOUNDS_BALL_B2": [0], "Toyz/Soccer Ball.toy SOUNDS_BALL_S2": [0]}},
+ "BBGRAB2": {"file": "sounds/BBGRAB2.wav", "label": "BBGrab2", "format": "Microsoft ADPCM, 22050 Hz, mono, 0.459 s", "lists": {"Toyz/Beach Ball.toy SOUNDS_BALL_B2": [1], "Toyz/Soccer Ball.toy SOUNDS_BALL_S2": [1]}}
+}

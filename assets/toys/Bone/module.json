@@ -1,0 +1,83 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Bone.toy",
+  "origin": "installation",
+  "size": 110027,
+  "sha256": "559076922e909179faf98434b84f7654dc2540aff2dbbb007fe006ba614d4c53",
+  "manifest": {
+    "source": "Resource/Toyz/Bone.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 49152,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 65536,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 69632,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 46920
+    },
+    "sha256": {
+      "pe/headers.bin": "0476208ce9701fbb42c83e44025f136e392c7c8805216f34470c2150f513331a",
+      "pe/.text.bin": "00af365d17e5f63125d5a52c683ac14f207dc7aaaaa3577d59a65eec4d265547",
+      "pe/.rdata.bin": "97a7bb11ede0a81f1da38da79ba5cea1ccc79a8f9e50542545627284d919aa0e",
+      "pe/.data.bin": "b45557073f720ad898e6e17b97ee3190b9e201b4e8963e5d791c5fccacea34b4",
+      "pe/.reloc.bin": "280e86a4ad771b7b6ddcf54e6781a803848bc999a9787ab2d0b1e2b16cdfd2a8",
+      "pe/debug.bin": "00514961ccc21695c186519e63c655112579baa936e27f154addfa51dc161b38"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "BONE_X1", "language": 1033, "codepage": 0, "rva": 18064, "size": 2150, "sha256": "e629960e3516904a486f6d164a07165fae5226e006fd47d6fb5946abd61a590d", "kind": "sprites", "file": "sprites/BONE_X1.spr", "note": {"label": "Bone", "preview": "sprites/BONE_X1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BONE_X1_AWAY", "language": 1033, "codepage": 0, "rva": 20216, "size": 2578, "sha256": "cb4b03f98e8ba2acdc8e817d5d0604aafe82dac761ec7f6c5ea7a7031f5a7dc6", "kind": "sprites", "file": "sprites/BONE_X1_AWAY.spr", "note": {"preview": "sprites/BONE_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BONE_X1", "language": 1033, "codepage": 0, "rva": 22800, "size": 42, "sha256": "9958dd6ea70a266336dd3b3992f35e4b15c75cc1883893b9a62e4874770fda53", "kind": "text", "file": "text/BEVENT_BONE_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BONE_X1", "language": 1033, "codepage": 0, "rva": 22848, "size": 297, "sha256": "3b05f118cca52b719ec5ab32a007a4f3ea9f693820cc8488395285307e16fd0f", "kind": "text", "file": "text/SOUNDS_BONE_X1.txt"},
+    {"type": "WAV", "name": "AL_CHEWBONE01", "language": 1033, "codepage": 0, "rva": 23152, "size": 5006, "sha256": "e6371afc9119fbe6d02ba0c1012909fda7ec28481e65de25905fb65f1328976f", "kind": "sounds", "file": "sounds/AL_CHEWBONE01.wav", "note": {"label": "al_chewbone01", "shipped": {"riffSize": 5006, "dataSize": 4910}, "wavSha256": "be3f51f42eb9d6262aafcdf143fd497a743bdd9b16886d800f674aafca5ab498"}},
+    {"type": "WAV", "name": "AL_CHEWBONE02", "language": 1033, "codepage": 0, "rva": 28160, "size": 3242, "sha256": "cb3eca5bd879325abd0235a0b7b2c1853479b336635bab8563f92d46e96a0029", "kind": "sounds", "file": "sounds/AL_CHEWBONE02.wav", "note": {"label": "al_chewbone02", "shipped": {"riffSize": 3242, "dataSize": 3157}, "wavSha256": "2e05738298018349e723e6e6207b4af3cac3b3ce00fa190a4ce347f62dada7fd"}},
+    {"type": "WAV", "name": "AL_CHEWBONE03", "language": 1033, "codepage": 0, "rva": 31408, "size": 2082, "sha256": "dfdc15672a9d30536f60889f1bc65ea58fd59ad375acd10cb7bb1239363dcd94", "kind": "sounds", "file": "sounds/AL_CHEWBONE03.wav", "note": {"label": "al_chewbone03", "shipped": {"riffSize": 2081, "dataSize": 2007}, "wavSha256": "e927f26a03d37e4fd1aeeaef9422f44029b7ad492822b218a6cbdbac6488f30e"}},
+    {"type": "WAV", "name": "AL_CHEWBONE04", "language": 1033, "codepage": 0, "rva": 33496, "size": 2494, "sha256": "dc07f6baddd0d92ce788dff451b1b5f6d80c5714bfad80bc9e2175aca8c538d9", "kind": "sounds", "file": "sounds/AL_CHEWBONE04.wav", "note": {"label": "al_chewbone04", "shipped": {"riffSize": 2494, "dataSize": 2416}, "wavSha256": "65d2d167b908d27731136c81c29e24c36215161030d9bba106d049b1da21b5a2"}},
+    {"type": "WAV", "name": "AL_CHEWBONE05", "language": 1033, "codepage": 0, "rva": 35992, "size": 2416, "sha256": "950fe1c55a4acc3ac3b88a018090f22858a0299575dde8e297455c4e8f05da54", "kind": "sounds", "file": "sounds/AL_CHEWBONE05.wav", "note": {"label": "al_chewbone05", "shipped": {"riffSize": 2416, "dataSize": 2338}, "wavSha256": "89ea99304c8efcf4594f0fafd141b440ce1ee65565c27443fcb5cbb2aa864781"}},
+    {"type": "WAV", "name": "AL_CHEWBONE06", "language": 1033, "codepage": 0, "rva": 38408, "size": 1474, "sha256": "8e1eadde882251f047dedf204aa227c2315054cc4f00d26e1ee40a5618d38a1e", "kind": "sounds", "file": "sounds/AL_CHEWBONE06.wav", "note": {"label": "al_chewbone06", "shipped": {"riffSize": 1474, "dataSize": 1403}, "wavSha256": "b89dc91663041b58fb86afed9af66bffb4dc10d52d287191f517002adea67ebd"}},
+    {"type": "WAV", "name": "AL_CHEWBONE07", "language": 1033, "codepage": 0, "rva": 39888, "size": 1124, "sha256": "9e6bf14342c4feecab301818f0a5156a0a143daaaf422212940a2a980474795f", "kind": "sounds", "file": "sounds/AL_CHEWBONE07.wav", "note": {"label": "al_chewbone07", "shipped": {"riffSize": 1123, "dataSize": 1052}, "wavSha256": "0b7ed959d14b2dc712b0c249934858b1f40502f7347b6b2b7a2f6da45f25908e"}},
+    {"type": "WAV", "name": "AL_CHEWBONE08", "language": 1033, "codepage": 0, "rva": 41016, "size": 6144, "sha256": "3bfecf1f00e0e6f8f8e2466f6527f7ec25a9a8f999ec3db2f83d9d692133fd82", "kind": "sounds", "file": "sounds/AL_CHEWBONE08.wav", "note": {"label": "al_chewbone08", "shipped": {"riffSize": 6143, "dataSize": 6040}, "wavSha256": "9ba004be5e23adac16c0188866cee1222dc14a7aa505693a53a4fc59e501581b"}},
+    {"type": "WAV", "name": "AL_CHEWBONE09", "language": 1033, "codepage": 0, "rva": 47160, "size": 4986, "sha256": "11cc2521b2715b64bfc027d2e5d8e6254e6505a87356e35e96c508e63defaf27", "kind": "sounds", "file": "sounds/AL_CHEWBONE09.wav", "note": {"label": "al_chewbone09", "shipped": {"riffSize": 4986, "dataSize": 4891}, "wavSha256": "1d85aa584e77d551284ad4372ee99d69d2523eea2ae31a51a82775bbb0b16452"}},
+    {"type": "WAV", "name": "AL_CHEWBONE10", "language": 1033, "codepage": 0, "rva": 52152, "size": 3514, "sha256": "c4b7e4cc95575cf9aba1c0cc7089321f1080a457b235dbadb73603c2e2b44e4b", "kind": "sounds", "file": "sounds/AL_CHEWBONE10.wav", "note": {"label": "al_chewbone10", "shipped": {"riffSize": 3514, "dataSize": 3429}, "wavSha256": "6bf7c00ab8a131eaeb69b6e5fcc704745d97667cd9e6825e10b0b45e6ed1a54b"}},
+    {"type": "WAV", "name": "AL_CHEWBONE11", "language": 1033, "codepage": 0, "rva": 55672, "size": 2554, "sha256": "2111eb52e511a8cc587bb96f066e89fc8c0b9ddccaf0ade3129c871bfd20aa3e", "kind": "sounds", "file": "sounds/AL_CHEWBONE11.wav", "note": {"label": "al_chewbone11", "shipped": {"riffSize": 2553, "dataSize": 2475}, "wavSha256": "6550722237b98be7a04acb6a084dd41510657c143713d551b11007502f023e8a"}},
+    {"type": "WAV", "name": "AL_CHEWBONE12", "language": 1033, "codepage": 0, "rva": 58232, "size": 2674, "sha256": "e166c7497ca42e1e9d9f5e743307382ce04073eb66bda660a8e28342af80b1d9", "kind": "sounds", "file": "sounds/AL_CHEWBONE12.wav", "note": {"label": "al_chewbone12", "shipped": {"riffSize": 2673, "dataSize": 2591}, "wavSha256": "1164bdf558e407b24d1e0eafea8c2b938a44e814e6abecdf33542692e1d87452"}},
+    {"type": "WAV", "name": "AL_CHEWBONE13", "language": 1033, "codepage": 0, "rva": 60912, "size": 2242, "sha256": "ca284151b4c7a9dd2d89693694fe719228bfd2ee268933b9e0f848277752365b", "kind": "sounds", "file": "sounds/AL_CHEWBONE13.wav", "note": {"label": "al_chewbone13", "shipped": {"riffSize": 2241, "dataSize": 2163}, "wavSha256": "ffca7748f11d10e33bde3c42246323dbd83a99577b281fc3ed53d364064c1b11"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 63160, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 63240, "size": 62, "sha256": "17454e158c54d314c33d02171dc659914ccffef407dda0b3e0c750bc2826df5c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17984, "size": 76, "sha256": "d9dd0567fd09604af19b2cda73b187e3169281a6c323332ed459e6da5badadd9", "kind": "load info", "file": "load info.json"}
+  ]
+}

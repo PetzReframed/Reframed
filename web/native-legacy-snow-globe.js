@@ -1,6 +1,8 @@
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides} from './native-scene-area-virtuals.js';
 import {castNativeStartupArea} from './native-pet-startup-world-references.js';
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
+import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
@@ -90,7 +92,7 @@ export function createNativeLegacySnowGlobe(world,dispatch){
   const area=world.global66a810.field4.fieldc;
   // P4 Area+3c is named GetIsIndoor (Kitchen/Family imported thunks).
   // Its explicit P5 ABI counterpart is +cc, not numeric slot+3c.
-  if(low(use('invokeNativeLegacySnowGlobeAreaVirtual',(owner,table,slot)=>{if(nativeSceneAreaOverrides(table,slot))return createNativeSceneAreaVirtuals(world).invoke(owner,table,slot);if(slot===0xcc&&castNativeStartupArea(owner,world)===owner)return 1;fail('canonical Area indoor body');},area,area.field0,0xcc))){
+  if(low(use('invokeNativeLegacySnowGlobeAreaVirtual',(owner,table,slot)=>{if(nativeSceneAreaOverrides(table,slot))return createNativeSceneAreaVirtuals(world).invoke(owner,table,slot);if(slot===0xcc&&castNativeStartupArea(owner,world)===owner)return Number(!isNativeEditorAreaTable(table)&&!isNativeAdoptionAreaTable(table));/*their own +cc (1000b410, 10002700) is false; the others here keep 4cfdb0 or answer true*/fail('canonical Area indoor body');},area,area.field0,0xcc))){
    views.record(0,4).field0=call('nextUnixTime',null);const tm=call('localtime',h.bytes(raw,0,4)),memory=nativeRuntimeMemoryFor(tm),bytes=memory?.bytes(tm),data=bytes&&new DataView(bytes.buffer,bytes.byteOffset,bytes.length),copy=predicateRaw;
    for(let i=0;i<36;i+=4)copy['field'+i.toString(16)]=data?data.getInt32(i,true):tm['field'+i.toString(16)];
    if(!(copy.field10===11&&copy.fieldc>=21)&&!(copy.field10===0&&copy.fieldc===1))return;

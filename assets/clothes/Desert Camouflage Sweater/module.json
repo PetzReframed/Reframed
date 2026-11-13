@@ -1,0 +1,96 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Desert Camouflage Sweater.clo",
+  "origin": "legacy download",
+  "size": 87552,
+  "sha256": "06bfee29a9cb1ef6979358317d6e102a433bd1ffbafc0a8eb23ca31b61118844",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:desert-camouflage-sweater",
+      "numericConflicts": [],
+      "originalNumericId": 16050,
+      "runtimeSupported": true
+    },
+    "loadIdentity": {
+      "category": 2,
+      "displayName": "Desert Camouflage Sweater",
+      "internalName": "Sprite_Clot_SweaterCamoD",
+      "numericId": 16050,
+      "records": [
+        {
+          "category": 2,
+          "displayName": "Desert Camouflage Sweater",
+          "internalName": "Sprite_Clot_SweaterCamoD",
+          "numericId": 16050
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Clothes\\Desert Camo\\Desert Camouflage Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 1024,
+        "size": 3584,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 4608,
+        "size": 13824,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 18432,
+        "size": 512,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 18944,
+        "size": 67072,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 86016,
+        "size": 1536,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 28672,
+      "size": 66896,
+      "patch": [
+        [
+          66575,
+          "ea"
+        ]
+      ]
+    },
+    "sha256": {
+      "pe/headers.bin": "40f74b7725271fc35f55c3f25bbd81ff968ba0f935555169885abd33d6652824",
+      "pe/.text.bin": "acefb0ad5c318ba3c6f69f404d8df3bb8f15193a1e78c93d6a0dc4c2bf95ae96",
+      "pe/.rdata.bin": "8dbee1683bc6ef062d040d04559142b8238247bd5b471d5ad3e134a661fa5d62",
+      "pe/.data.bin": "176f0cab89b70e110dbad84476825dca999ed3e85592fbd46ca7e3b2c6470d40",
+      "pe/.reloc.bin": "9d8be4d96623fc06844b580aea69c4d2166e401322b8e95eea2bec8bace4eef6"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "CAMOD", "language": 1033, "codepage": 0, "rva": 29712, "size": 2100, "sha256": "5b92c8efa137bdbd47eb28411ac4076e6374d57e62777f8d7eb18ecdb1bbb8a6", "kind": "bitmaps", "file": "bitmaps/CAMOD.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERCAMOD", "language": 1033, "codepage": 0, "rva": 31816, "size": 1850, "sha256": "13e852cbb93a6f56b0aa9656f22a9b8d1c1a7293b0933922e40d1823569d01ed", "kind": "lnz", "file": "lnz/CLOT_SWEATERCAMOD.clz"},
+    {"type": "FLH", "name": "CLOT_SWEATERCAMOD", "language": 1033, "codepage": 0, "rva": 33672, "size": 852, "sha256": "ca396a5287f5ad491f4468cdb43c5f27dca04c5b5824bd007ed0b21c27abc645", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERCAMOD.flh", "note": {"label": "Desert Camouflage Sweater"}},
+    {"type": "FLH", "name": "CLOT_SWEATERCAMOD_AWAY", "language": 1033, "codepage": 0, "rva": 34528, "size": 212, "sha256": "65755eaf6577af7be3cd8160221447165ee2aecbcd5431c18d0931a37fb4b416", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERCAMOD_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SWEATERCAMOD", "language": 1033, "codepage": 0, "rva": 34744, "size": 53732, "sha256": "ccffb8a9e2b6f24023ebd8259a4eb6208bc428a8005915a3afda704e3da93a5c", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERCAMOD.bmp", "note": {"frames": "filmstrips/CLOT_SWEATERCAMOD.flh", "palette": "game", "label": "Desert Camouflage Sweater"}},
+    {"type": "FLM", "name": "CLOT_SWEATERCAMOD_AWAY", "language": 1033, "codepage": 0, "rva": 88480, "size": 6672, "sha256": "6f77ee9565fec725e9849b55a777ce766c41b81857c93395aa74ce26c29b6f63", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERCAMOD_AWAY.bmp", "note": {"frames": "filmstrips/CLOT_SWEATERCAMOD_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERCAMOD", "language": 1033, "codepage": 0, "rva": 95152, "size": 89, "sha256": "346721345d35e267d9c979f9aeafa2c858d3696cff22aefcb497c011da81b8a4", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERCAMOD.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERCAMOD", "language": 1033, "codepage": 0, "rva": 95248, "size": 71, "sha256": "bf11a50ed7058b62e7958e3d08c82cdfe0aa37feda2259161eca59e0e6ae0e5d", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERCAMOD.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 95320, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 95400, "size": 166, "sha256": "d76382f2b3ae06e5f4d126ebb203b50ffae24e8349147913d1f4b78c3e3a778d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 29632, "size": 76, "sha256": "bc3781859e02adb2ef94b27b49af93c3aaa576c8beeb1392fff60c3a5bad61b5", "kind": "load info", "file": "load info.json"}
+  ]
+}

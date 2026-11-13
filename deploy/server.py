@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import functools
+import gzip
 import hashlib
 import ipaddress
 import json
@@ -25,8 +27,8 @@ from petz.runtime_assets import load_runtime_assets
 from petz.server import PetzHTTPServer, STATIC, WEB_ROOT, handler_for
 
 # Only routes needed by the game, not the server-side research renderers.
-GAME_APIS = frozenset(('/favicon.ico', '/api/health', '/api/runtime-config', '/api/native-help',
-                       '/api/voice-engine', '/api/voice-vocabulary', '/api/rehoming/pets'))
+GAME_APIS = frozenset(('/api/health', '/api/runtime-config', '/api/native-help',
+                       '/api/voice-engine', '/api/voice-vocabulary', '/api/rehoming/pets', '/api/rehoming/name-rules'))
 
 
 def allowed_get(path):
@@ -35,11 +37,21 @@ def allowed_get(path):
     if path in STATIC:
         filename = str(STATIC[path][0]).replace('\\', '/')
         return not path.startswith('/tests/') and not filename.startswith('../') and (
-            path == '/' or not filename.endswith('.html'))
-    return bool(re.fullmatch(r'/api/native-application/(?:manifest|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin', path)
+            path in ('/', '/diagnostics.html') or not filename.endswith('.html'))
+    return bool(re.fullmatch(r'/api/native-application/(?:manifest|sizes|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin', path)
+                or re.fullmatch(r'/api/rehoming/pets/[0-9a-f]{24}/preview', path)  # one listed pet, beside the list (petz/rehoming.py preview)
                 or re.fullmatch(r'/content/[a-z0-9]+(?:-[a-z0-9]+)*\.md', path)
                 or re.fullmatch(r'/content/images/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:png|jpe?g|gif)', path, re.I)
                 or (path.startswith('/voice/') and '..' not in path and '\\' not in path))
+
+
+# The bundle manifest and its transfer sizes are read on every visit and change with every asset build.
+REVALIDATED = ('/api/native-application/manifest.json', '/api/native-application/sizes.json')
+
+
+@functools.lru_cache(maxsize=8)
+def small_gzip(raw):
+    return gzip.compress(raw, 9, mtime=0)
 
 
 def verify_bundle(root):
@@ -48,7 +60,7 @@ def verify_bundle(root):
     if manifest.stat().st_size > 1024 * 1024:
         raise ValueError('Application manifest is too large')
     value = json.loads(manifest.read_text(encoding='utf-8'))
-    if not isinstance(value, dict) or value.get('format') != 'petz-native-application-v1':
+    if not isinstance(value, dict) or value.get('format') not in ('petz-native-application-v1', 'petz-native-application-v2'):
         raise ValueError('Unsupported application bundle format')
     entries = value.get('entries')
     if not isinstance(entries, list) or not 1 <= len(entries) <= 256:
@@ -56,8 +68,10 @@ def verify_bundle(root):
     byte_table = value.get('bytes', {})
     if not isinstance(byte_table, dict):
         raise ValueError('Invalid application byte table')
-    parts = byte_table.get('parts', [])
-    if not isinstance(parts, list) or len(parts) > 256:
+    # v2 lists one byte file per module (`files`); v1 the parts of one table.
+    listed = 'files' if value['format'].endswith('-v2') else 'parts'
+    parts = byte_table.get(listed, [])
+    if not isinstance(parts, list) or len(parts) > 4096 or (listed == 'files' and byte_table and 'files' not in byte_table):
         raise ValueError('Invalid application byte table')
     if any(not isinstance(part, dict) or type(part.get('size')) is not int for part in parts):
         raise ValueError('Invalid application byte table parts')
@@ -164,47 +178,115 @@ def proxy_client(peer, headers, proxy_host, resolver=socket.getaddrinfo):
     return str(ipaddress.ip_address(values[0]))
 
 
-def production_handler(base, proxy_host='', compression=(), releases=None):
+def production_handler(base, proxy_host='', compression=(), releases=None, help_packet=None):
     class Handler(base):
+        # The SHA-256 of a response body that was verified when the server started (send_verified_file).
+        prepared_etag = None
+
         def is_voice_worker_response(self):
             return (super().is_voice_worker_response() or
                     bool(releases and releases.voice_worker(urlsplit(self.path).path)))
 
         def send_file(self, path, content_type):
             route = urlsplit(self.path).path
+            packet = re.fullmatch(r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', route)
             eligible = (route == '/' or (route in STATIC and route.endswith(('.js', '.css', '.wasm')))
-                        or (releases is not None and releases.resolve(route) is not None)
-                        or re.fullmatch(r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', route))
+                        or (releases is not None and releases.resolve(route) is not None) or packet)
+            if route == REVALIDATED[0]:
+                return self.send_revalidated(path.read_bytes(), content_type)
             if not eligible:
                 return super().send_file(path, content_type)
+            if packet:
+                return self.send_verified_file(path, content_type)
             raw = path.read_bytes()
             return self.send_prepared_file(path, raw, content_type)
 
-        def send_prepared_file(self, path, raw, content_type):
-            encoded = next((body for index in compression
-                            if (body := index.encoded_body(path, raw)) is not None), None)
+        def negotiate(self, path):
+            index = next((index for index in compression if index.codings(path)), None)
+            codings = index.codings(path) if index is not None else ()
             accepted = ','.join(self.headers.get_all('Accept-Encoding', []))
-            encoding = negotiate_encoding(accepted, encoded is not None)
+            return index, accepted, negotiate_encoding(accepted, 'gzip' in codings, 'br' in codings)
+
+        def send_prepared_file(self, path, raw, content_type):
+            index, accepted, encoding = self.negotiate(path)
+            body = raw
+            if encoding not in (None, 'identity'):
+                body = index.encoded_body(path, raw, encoding)
+                if body is None:
+                    # These are not the bytes the representation was prepared from: only the raw file is true.
+                    encoding, body = negotiate_encoding(accepted, False), raw
             if encoding is None:
                 self.send_data(406, b'{"error":"No acceptable content encoding"}', 'application/json', vary='Accept-Encoding')
                 return
-            self.send_data(200, encoded if encoding == 'gzip' else raw, content_type,
-                           content_encoding='gzip' if encoding == 'gzip' else None, vary='Accept-Encoding')
+            self.send_data(200, body, content_type,
+                           content_encoding=None if encoding == 'identity' else encoding, vary='Accept-Encoding')
+
+        def send_verified_file(self, path, content_type):
+            """A file whose bytes and representations were hashed when the server started (the content-addressed
+            bundle files, the help packet): served from that verification, without hashing it on every request."""
+            index, _, encoding = self.negotiate(path)
+            prepared = index.verified_body(path, encoding) if index is not None and encoding is not None else None
+            if prepared is None:
+                # Not prepared, changed since the start, or nothing acceptable: the general path decides.
+                return self.send_prepared_file(path, path.read_bytes(), content_type)
+            self.prepared_etag = '"' + prepared[1] + '"'
+            try:
+                self.send_data(200, prepared[0], content_type,
+                               content_encoding=None if encoding == 'identity' else encoding, vary='Accept-Encoding')
+            finally:
+                self.prepared_etag = None
+
+        def send_revalidated(self, raw, content_type):
+            """A small answer every visit asks for: gzip when accepted (made once per content); response_cache
+            lets the browser keep it and revalidate it by ETag, so an unchanged one costs a 304."""
+            encoding = negotiate_encoding(','.join(self.headers.get_all('Accept-Encoding', [])), True)
+            if encoding is None:
+                self.send_data(406, b'{"error":"No acceptable content encoding"}', 'application/json', vary='Accept-Encoding')
+                return
+            self.send_data(200, small_gzip(raw) if encoding == 'gzip' else raw, content_type,
+                           content_encoding=None if encoding == 'identity' else encoding, vary='Accept-Encoding')
+
+        def send_sizes(self):
+            """What each bundle file weighs on the wire for this request's Accept-Encoding. The manifest lists raw
+            sizes only: the compressed ones exist after the sidecars were made, which are bound to the manifest."""
+            index = next((index for index in compression if index.kind == 'bundle'), None)
+            if index is None:
+                self.send_json(404, {'error': 'Not found'})
+                return
+            accepted = ','.join(self.headers.get_all('Accept-Encoding', []))
+            body = json.dumps({'format': 'petz-native-application-sizes-v1', 'coding': negotiate_encoding(accepted, True, True) or 'identity',
+                               'files': index.transfer_sizes(accepted)}, separators=(',', ':'), sort_keys=True).encode('utf-8')
+            self.send_revalidated(body, 'application/json')
 
         def response_cache(self, status, body, content_type):
             parsed = urlsplit(self.path)
             release_file = releases is not None and releases.resolve(parsed.path) is not None
             if self.command != 'GET' or status != 200 or not (allowed_get(parsed.path) or release_file):
                 return 'no-store', None
+            # <file>?nostore is a bundle file for a loader that keeps its own verified copy (CacheStorage): it
+            # falls through to no-store below, so the browser's HTTP cache does not keep a second copy.
             if not parsed.query and (release_file or re.fullmatch(
                     r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', parsed.path)):
-                return 'public, max-age=31536000, immutable', '"' + hashlib.sha256(body).hexdigest() + '"'
+                return 'public, max-age=31536000, immutable', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
+            # The help packet changes only with the assets: kept by the browser, revalidated by its hash.
+            if not parsed.query and (parsed.path == '/api/native-help' or parsed.path in REVALIDATED):
+                return 'no-cache', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
             # Stable engine URLs must revalidate across deployments. Hash the
             # actual response, including the materialized language catalog.
             if parsed.path == '/' or (parsed.path in STATIC and
-                    parsed.path.endswith(('.js', '.css', '.wasm'))):
+                    parsed.path.endswith(('.js', '.css', '.wasm', '.ico', '.png'))):
                 return 'no-cache', '"' + hashlib.sha256(body).hexdigest() + '"'
             return 'no-store', None
+
+        def shared_cache(self, status):
+            # A bundle file is named by its SHA-256, so a CDN or caching proxy may keep it for good even when the
+            # browser is told no-store (<file>?nostore: the loader keeps its own verified copy). Without this
+            # every first visit would fetch the whole bundle from this server.
+            parsed = urlsplit(self.path)
+            if self.command == 'GET' and status == 200 and parsed.query == 'nostore' and re.fullmatch(
+                    r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', parsed.path):
+                return 'public, max-age=31536000, immutable'
+            return None
 
         def log_request(self, code='-', size='-'):
             # Never persist the request line, query string, headers or body.
@@ -238,12 +320,14 @@ def production_handler(base, proxy_host='', compression=(), releases=None):
                     except (OSError, ValueError):
                         self.send_json(503, {'error': 'Published engine file is unavailable'})
                     return
-            if path == '/favicon.ico':
-                # No separate browser icon is shipped; answer its automatic probe.
-                self.send_data(204, b'', 'image/x-icon')
-                return
             if not allowed_get(urlsplit(self.path).path):
                 self.send_json(404, {'error': 'Not found'})
+                return
+            if path == REVALIDATED[1] and not urlsplit(self.path).query:
+                self.send_sizes()
+                return
+            if path == '/api/native-help' and not urlsplit(self.path).query and help_packet is not None and help_packet.is_file():
+                self.send_verified_file(help_packet, 'application/json')
                 return
             super().do_GET()
 
@@ -313,7 +397,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--assets-dir', type=Path, default=Path('/app/assets'))
     parser.add_argument('--engine-compression-dir', type=Path, help='Verified offline engine gzip directory')
-    parser.add_argument('--asset-compression-dir', type=Path, help='Verified offline application packet gzip directory')
+    parser.add_argument('--asset-compression-dir', type=Path, help='Verified offline application packet gzip/brotli directory (its help/ folder: the help packet)')
     parser.add_argument('--web-release-dir', type=Path, help='Validated versioned browser build')
     parser.add_argument('--release-cache-dir', type=Path, help='Persistent directory retaining up to three browser releases')
     parser.add_argument('--bind', default='127.0.0.1')
@@ -342,13 +426,16 @@ def main():
             compression.append(CompressionIndex(args.web_release_dir or WEB_ROOT, args.engine_compression_dir, 'engine'))
         if args.asset_compression_dir is not None:
             compression.append(CompressionIndex(args.assets_dir / 'native-application', args.asset_compression_dir, 'bundle'))
+            if (args.asset_compression_dir / 'help' / 'http-compression.json').is_file():
+                compression.append(CompressionIndex(args.assets_dir / 'help', args.asset_compression_dir / 'help', 'help'))
         if prepared is not None:
             base = handler_for(None, prepared_runtime=prepared)
         else:
             base = handler_for(store, args.assets_dir / 'audio', args.assets_dir / 'textures',
                                font_packet_path=args.assets_dir / 'native-fonts.json',
                                voice_root=args.assets_dir / 'voice')
-        server = GameServer((args.bind, args.port), production_handler(base, os.environ.get('PETZ_TRUSTED_PROXY_HOST', ''), compression=compression, releases=releases))
+        server = GameServer((args.bind, args.port), production_handler(base, os.environ.get('PETZ_TRUSTED_PROXY_HOST', ''), compression=compression, releases=releases,
+                                                                    help_packet=args.assets_dir / 'help' / 'petz5-help.json'))
     except (OSError, ValueError, KeyError, TypeError) as error:
         logging.error('Cannot start game backend: %s', error)
         close_logging(log_state)

@@ -1,0 +1,4 @@
+{
+ "TSQUEEZE1": {"file": "sounds/TSQUEEZE1.wav", "label": "TSqueeze1", "format": "IMA ADPCM, 22050 Hz, mono, 0.093 s", "lists": {"Toyz/Wool Chew Doll.toy SOUNDS_CHEW_W1": [0]}},
+ "TSQUEEZE2": {"file": "sounds/TSQUEEZE2.wav", "label": "TSqueeze2", "format": "IMA ADPCM, 22050 Hz, mono, 0.115 s", "lists": {"Toyz/Wool Chew Doll.toy SOUNDS_CHEW_W1": [1]}}
+}

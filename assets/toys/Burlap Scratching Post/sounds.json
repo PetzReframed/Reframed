@@ -1,0 +1,10 @@
+{
+ "TY_SCRATCHPOST01": {"file": "sounds/TY_SCRATCHPOST01.wav", "label": "ty_scratchpost01", "format": "IMA ADPCM, 22050 Hz, mono, 0.285 s", "lists": {"Toyz/Burlap Scratching Post.toy SOUNDS_POST_B1": [0], "Toyz/Wool Scratching Post.toy SOUNDS_POST_W1": [0]}},
+ "TY_SCRATCHPOST02": {"file": "sounds/TY_SCRATCHPOST02.wav", "label": "ty_scratchpost02", "format": "IMA ADPCM, 22050 Hz, mono, 0.274 s", "lists": {"Toyz/Burlap Scratching Post.toy SOUNDS_POST_B1": [1], "Toyz/Wool Scratching Post.toy SOUNDS_POST_W1": [1]}},
+ "TY_SCRATCHPOST03": {"file": "sounds/TY_SCRATCHPOST03.wav", "label": "ty_scratchpost03", "format": "IMA ADPCM, 22050 Hz, mono, 0.354 s", "lists": {"Toyz/Burlap Scratching Post.toy SOUNDS_POST_B1": [2], "Toyz/Wool Scratching Post.toy SOUNDS_POST_W1": [2]}},
+ "TY_SCRATCHPOST04": {"file": "sounds/TY_SCRATCHPOST04.wav", "label": "ty_scratchpost04", "format": "IMA ADPCM, 22050 Hz, mono, 0.422 s", "lists": {"Toyz/Burlap Scratching Post.toy SOUNDS_POST_B1": [3], "Toyz/Wool Scratching Post.toy SOUNDS_POST_W1": [3]}},
+ "TY_SCRATCHPOST05": {"file": "sounds/TY_SCRATCHPOST05.wav", "label": "ty_scratchpost05", "format": "IMA ADPCM, 22050 Hz, mono, 0.285 s", "lists": {"Toyz/Burlap Scratching Post.toy SOUNDS_POST_B1": [4], "Toyz/Wool Scratching Post.toy SOUNDS_POST_W1": [4]}},
+ "TY_SCRATCHPOST06": {"file": "sounds/TY_SCRATCHPOST06.wav", "label": "ty_scratchpost06", "format": "IMA ADPCM, 22050 Hz, mono, 0.274 s", "lists": {"Toyz/Burlap Scratching Post.toy SOUNDS_POST_B1": [5], "Toyz/Wool Scratching Post.toy SOUNDS_POST_W1": [5]}},
+ "TY_SCRATCHPOST07": {"file": "sounds/TY_SCRATCHPOST07.wav", "label": "ty_scratchpost07", "format": "IMA ADPCM, 22050 Hz, mono, 0.354 s", "lists": {"Toyz/Burlap Scratching Post.toy SOUNDS_POST_B1": [6], "Toyz/Wool Scratching Post.toy SOUNDS_POST_W1": [6]}},
+ "TY_SCRATCHPOST08": {"file": "sounds/TY_SCRATCHPOST08.wav", "label": "ty_scratchpost08", "format": "IMA ADPCM, 22050 Hz, mono, 0.422 s", "lists": {"Toyz/Burlap Scratching Post.toy SOUNDS_POST_B1": [7], "Toyz/Wool Scratching Post.toy SOUNDS_POST_W1": [7]}}
+}

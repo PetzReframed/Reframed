@@ -15,13 +15,19 @@
 // sits at stack level 0 in the game client, under every window. The button keeps the pointer from the
 // game (browser-application-client-input.js leaves buttons alone). On a phone-sized page
 // (browser-mobile-layout.js) the button grows upward into a 44-pixel target with the tab at its foot.
+// The tab is part of the game picture: when the game darkens its picture (the brightness level 43e770
+// applies at frame publication, the room's day and night fade), the tab gets the same level with that
+// frame, as the Case search does (browser-case-search.js). The photo is the game's own surface, never
+// the page, so the tab and its shade are not in it.
 // Deployment key photo.options: hidden or disabled, there is no tab (the original behaviour).
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createUiAvailability} from './ui-availability.js';
+import {nativeSurfaceBrightnessIndex} from './native-surface-brightness.js';
+import {browserSurfaceShade} from './browser-case-search.js';
 export const BROWSER_CAMERA_OPTIONS_CONTROL='photo.options';
 export const BROWSER_CAMERA_OPTIONS_TAB=9;
-export function createNativeCameraOptions(world,{place=()=>{},hide=()=>{}}={}){
- let case_=null,at=null;
+export function createNativeCameraOptions(world,{place=()=>{},hide=()=>{},shade=()=>{}}={}){
+ let case_=null,at=null,level=8;
  const autoSave=()=>{const shell=world.getShlGlobals?.();return Boolean(shell&&nativeRuntimeMemoryFor(shell).bytes(shell,0x3e4,1)[0]);};
  function input(actor){case_=actor;}
  function endUpdate(){
@@ -32,12 +38,15 @@ export function createNativeCameraOptions(world,{place=()=>{},hide=()=>{}}={}){
  }
  // The tab's press: a photo request (DlgGlobals +29, as 402fb0 and the Space bar set it) that opens the dialog.
  function request(){const d=world.getNativeApplicationGlobals();world.browserPhotoDialogRequested=true;d.field38=0;d.flag29=1;}
- return{input,endUpdate,request};
+ // Frame publication: the brightness level (renderer +b8, raw float bits) 43e770 has just applied to the game picture.
+ function setShade(bits){const index=nativeSurfaceBrightnessIndex(bits);if(index>=0&&index!==level){level=index;shade(index);}}
+ return{input,endUpdate,request,shade:setShade,level:()=>level};
 }
 const BLUE='#0b609e',EDGE='1px solid #58c2f3',DOTS=['0px 0px #fff','4px 0px #fff','8px 0px #fff','1px 1px #0d2f3f','5px 1px #0d2f3f','9px 1px #0d2f3f'].join(',');
 export function createBrowserCameraOptions(world,{uiConfiguration={},client,overlay,i18n}){
  const policy=createUiAvailability(uiConfiguration);if(!policy.allowed(BROWSER_CAMERA_OPTIONS_CONTROL))return null;
- let root=null,tab=null,seq=0,x=0,y=0,width=-1;
+ let root=null,tab=null,seq=0,x=0,y=0,width=-1,applied='',placed=null;const filterFor=browserSurfaceShade(()=>root,'camera');
+ function shadeStyles(){const f=filterFor(options.level());if(f===applied)return[];applied=f;return[[tab,'filter',f]];}
  function build(){
   const host=client();if(!host)return false;const doc=host.ownerDocument,label=i18n.t('photo.options');
   root=doc.createElement('div');root.dataset.cameraOptions='true';Object.assign(root.style,{position:'absolute',zIndex:'0',width:'0',height:'0',pointerEvents:'none'});
@@ -50,8 +59,10 @@ export function createBrowserCameraOptions(world,{uiConfiguration={},client,over
  }
  const options=createNativeCameraOptions(world,{
   // Flush on top of the camera button, as wide as it.
-  place(rect,actor){if(!root&&!build())return;x=rect[0];y=rect[1];const w=rect[2]-rect[0];if(w!==width){width=w;tab.style.width=`${w}px`;}overlay({seq:++seq,element:root,x,y,hidden:false,actor,styles:[]});},
-  hide(){if(root)overlay({seq:++seq,element:root,x,y,hidden:true,actor:null,styles:[]});},
+  place(rect,actor){if(!root&&!build())return;x=rect[0];y=rect[1];const w=rect[2]-rect[0];if(w!==width){width=w;tab.style.width=`${w}px`;}placed=actor;overlay({seq:++seq,element:root,x,y,hidden:false,actor,styles:shadeStyles()});},
+  hide(){if(root){placed=null;overlay({seq:++seq,element:root,x,y,hidden:true,actor:null,styles:[]});}},
+  // Shown with the frame whose picture has that level, in step with the game's darkening.
+  shade(){if(!root)return;const styles=shadeStyles();if(styles.length)overlay({seq:++seq,element:root,x,y,hidden:placed===null,actor:placed,styles});},
  });
  world.nativeCameraOptions=options;return options;
 }

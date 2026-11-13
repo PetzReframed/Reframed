@@ -1,0 +1,24 @@
+{
+  "template": "DIALOGEX",
+  "caption": "",
+  "x": 158,
+  "y": 175,
+  "width": 211,
+  "height": 154,
+  "style": "0x800008C0",
+  "exStyle": "0x00000200",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 4294967295, "class": "Static", "text": "What would you like the new name of your Petz to be?\r\n\r\nYou can also change the owner name if you like.", "x": 0, "y": 35, "width": 210, "height": 29, "style": "0x50020001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Petz Name:", "x": 49, "y": 77, "width": 38, "height": 10, "style": "0x50020002", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1102, "class": "Edit", "text": "", "x": 91, "y": 74, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Your Name:", "x": 48, "y": 101, "width": 39, "height": 9, "style": "0x50020002", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1103, "class": "Edit", "text": "", "x": 91, "y": 98, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 122, "y": 126, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1, "class": "Button", "text": "OK", "x": 38, "y": 126, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1108, "class": "Static", "text": "Rename Your Pet %s %s", "x": 0, "y": 15, "width": 210, "height": 10, "style": "0x50020001", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

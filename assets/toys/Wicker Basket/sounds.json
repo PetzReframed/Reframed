@@ -1,0 +1,7 @@
+{
+ "FO_DROPWIKR01": {"file": "sounds/FO_DROPWIKR01.wav", "label": "fo_dropwikr01", "format": "IMA ADPCM, 22050 Hz, mono, 0.239 s", "lists": {"Toyz/Dogbed.toy SOUNDS_DOGBED_X1": [0], "Toyz/Nest Bed.toy SOUNDS_BASK_N1": [0], "Toyz/Wicker Basket.toy SOUNDS_BASK_X1": [0]}},
+ "FO_DROPWIKR02": {"file": "sounds/FO_DROPWIKR02.wav", "label": "fo_dropwikr02", "format": "IMA ADPCM, 22050 Hz, mono, 0.450 s", "lists": {"Toyz/Dogbed.toy SOUNDS_DOGBED_X1": [1], "Toyz/Nest Bed.toy SOUNDS_BASK_N1": [1], "Toyz/Wicker Basket.toy SOUNDS_BASK_X1": [1]}},
+ "FO_DROPWIKR03": {"file": "sounds/FO_DROPWIKR03.wav", "label": "fo_dropwikr03", "format": "IMA ADPCM, 22050 Hz, mono, 0.362 s", "lists": {"Toyz/Dogbed.toy SOUNDS_DOGBED_X1": [2], "Toyz/Nest Bed.toy SOUNDS_BASK_N1": [2], "Toyz/Wicker Basket.toy SOUNDS_BASK_X1": [2]}},
+ "FO_PICKWIKR01": {"file": "sounds/FO_PICKWIKR01.wav", "label": "fo_pickwikr01", "format": "IMA ADPCM, 22050 Hz, mono, 0.572 s", "lists": {"Toyz/Dogbed.toy SOUNDS_DOGBED_X1": [3], "Toyz/Nest Bed.toy SOUNDS_BASK_N1": [3], "Toyz/Wicker Basket.toy SOUNDS_BASK_X1": [3]}},
+ "FO_PICKWIKR02": {"file": "sounds/FO_PICKWIKR02.wav", "label": "fo_pickwikr02", "format": "IMA ADPCM, 22050 Hz, mono, 0.721 s", "lists": {"Toyz/Dogbed.toy SOUNDS_DOGBED_X1": [4], "Toyz/Nest Bed.toy SOUNDS_BASK_N1": [4], "Toyz/Wicker Basket.toy SOUNDS_BASK_X1": [4]}}
+}

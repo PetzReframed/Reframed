@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Marble Vase.toy",
+  "origin": "installation",
+  "size": 118558,
+  "sha256": "89cd5c9a53a6bfe2462c25698f14d140135340a1a3e4707eb58a1c0694024876",
+  "manifest": {
+    "source": "Resource/Toyz/Marble Vase.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 45056,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 69632,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 73728,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 42416
+    },
+    "sha256": {
+      "pe/headers.bin": "16c467c5f32d6058a6fa8050c1c517b7af4c3aaa10794ae416fc1749f62efec2",
+      "pe/.text.bin": "877e04f76a0ea7055a3f93a304271fd9e46f0127fde9c70f415fc8d37edf0392",
+      "pe/.rdata.bin": "e9a0dcddc73cf34c96eeb19532c5ddfd2604ba1b519253a103b1ce5b860dfe21",
+      "pe/.data.bin": "bafc5aae3c0b5a76512712b15d4cbff74224890a5f1335609f04e5ba7f6e4097",
+      "pe/.reloc.bin": "c1a0d946d0d03c600e19da34ab27f61739b8156b1d53388a69c9dfa441b8a1c6",
+      "pe/debug.bin": "1ae381e2c4d9c1474645c085bfe849b6ba8835b7349596ad17d33cb3085aa80a"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "VASE_M1", "language": 1033, "codepage": 0, "rva": 25232, "size": 30695, "sha256": "0db8f641cfdba00ef1a8ae3f5bea2d6433d9c05933ce2f456c270a3a64f4857f", "kind": "sprites", "file": "sprites/VASE_M1.spr", "note": {"label": "Marble Vase", "preview": "sprites/VASE_M1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "VASE_M1_AWAY", "language": 1033, "codepage": 0, "rva": 55928, "size": 10773, "sha256": "7848335ad326f93159c5922384de3be515326ef75301aa813aab4f550dd817f8", "kind": "sprites", "file": "sprites/VASE_M1_AWAY.spr", "note": {"preview": "sprites/VASE_M1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_VASE_M1", "language": 1033, "codepage": 0, "rva": 66704, "size": 42, "sha256": "ac988ae87185e3d8107962cf85f6607184505ef300830ad298bbb30b25e9f673", "kind": "text", "file": "text/BEVENT_VASE_M1.txt"},
+    {"type": "TXT", "name": "SOUNDS_VASE_M1", "language": 1033, "codepage": 0, "rva": 66752, "size": 61, "sha256": "48a12a5c9677e2a6fe58df7227622ce3dfb4ba4cccfe615ee8016252154b474a", "kind": "text", "file": "text/SOUNDS_VASE_M1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 66816, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 66896, "size": 90, "sha256": "f6e25c17a6bd860c9176dccdab1b217c4c65f59bcf62d89ba87a5b66da1592ff", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25152, "size": 76, "sha256": "ca5edf3475bf2a4d68557189f1faf0e3bfde216fc54b6206f0066f734c01b5e6", "kind": "load info", "file": "load info.json"}
+  ]
+}

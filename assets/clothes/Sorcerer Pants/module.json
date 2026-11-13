@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Sorcerer Pants.clo",
+  "origin": "installation",
+  "size": 116593,
+  "sha256": "060477a6bd77f5da9927e63bf2471efbd091851af505c69460c483f46b933282",
+  "manifest": {
+    "source": "Resource/Clothes/Sorcerer Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 57080
+    },
+    "sha256": {
+      "pe/headers.bin": "3000a3dc3cdd5e14defdf1dca87631bbc15f0ef70cb5f5379a2287b37151b14b",
+      "pe/.text.bin": "e2bb884ca9978a03b264fe3ea37d9f6676c0c6c8a4fc9fabf6bab810225bc5d8",
+      "pe/.rdata.bin": "4516e0354d8f8532f4873e0a5f75481e9c42dca65a92b25161b46a7398a07dbc",
+      "pe/.data.bin": "07b2cef1b308913c4b25d14c32e193232b53fdef0d1734a946df3122c5835214",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "4547a784c330b6a59ee102aae7d26e139bd29a7d8ca2adb1bb119b929e81046a"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Argyle Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSWIZARD", "language": 1033, "codepage": 0, "rva": 17184, "size": 1506, "sha256": "f653861695273157223216690f6cb71adcdc388f9e358484d189978eb1084cc8", "kind": "lnz", "file": "lnz/CLOT_PANTSWIZARD.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSWIZARD", "language": 1033, "codepage": 0, "rva": 18696, "size": 48740, "sha256": "85a15f01dd1070b5f84c8ddcf4cba2dd0ecf3d2fcf0e2b63d9df7f04fff18003", "kind": "sprites", "file": "sprites/CLOT_PANTSWIZARD.spr", "note": {"label": "Sorcerer Pants", "preview": "sprites/CLOT_PANTSWIZARD.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSWIZARD_AWAY", "language": 1033, "codepage": 0, "rva": 67440, "size": 5698, "sha256": "d0a05476002ffc45507dc890c7a0336e4865720c819ca7d12f90520990912b8b", "kind": "sprites", "file": "sprites/CLOT_PANTSWIZARD_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSWIZARD_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSWIZARD", "language": 1033, "codepage": 0, "rva": 73144, "size": 42, "sha256": "332c37d730cffcf140d3db46010aa26037c8a31c26ad02875ece197b5afde23e", "kind": "text", "file": "text/BEVENT_CLOT_PANTSWIZARD.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSWIZARD", "language": 1033, "codepage": 0, "rva": 73192, "size": 65, "sha256": "305bfb40ab1e3f10846f26974267fb904cab067c63c1fad1f1789e979faeed59", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSWIZARD.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 73264, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 73344, "size": 120, "sha256": "334867c516e8d49f5e84405825857aee954ff67ec9c3110d38dedfa063d5f5b2", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17104, "size": 76, "sha256": "5715b84e7c3ea9e09f77cd7feb0251431e8d380ca1e08f00a737ae2bfee85921", "kind": "load info", "file": "load info.json"}
+  ]
+}

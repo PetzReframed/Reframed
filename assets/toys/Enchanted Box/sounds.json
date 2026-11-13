@@ -1,0 +1,7 @@
+{
+ "TYENCHBX_JINGLE": {"file": "sounds/TYENCHBX_JINGLE.wav", "label": "TYenchbx_jingle", "format": "PCM 8-bit, 11025 Hz, stereo, 16.950 s", "lists": {"Toyz/Enchanted Box.toy SOUNDS_EBOX_A1": [0]}},
+ "TYENCHBX_LIDCLOSE": {"file": "sounds/TYENCHBX_LIDCLOSE.wav", "label": "TYenchbx_lidclose", "format": "PCM 16-bit, 22050 Hz, mono, 0.260 s", "lists": {"Toyz/Enchanted Box.toy SOUNDS_EBOX_A1": [1]}},
+ "TYENCHBX_PICKUP": {"file": "sounds/TYENCHBX_PICKUP.wav", "label": "TYenchbx_pickup", "format": "PCM 16-bit, 22050 Hz, mono, 0.355 s", "lists": {"Toyz/Enchanted Box.toy SOUNDS_EBOX_A1": [2]}},
+ "TYENCHBX_PUTDOWN": {"file": "sounds/TYENCHBX_PUTDOWN.wav", "label": "TYenchbx_putdown", "format": "PCM 16-bit, 22050 Hz, mono, 0.218 s", "lists": {"Toyz/Enchanted Box.toy SOUNDS_EBOX_A1": [3]}},
+ "TYENCHBX_STARTOPEN": {"file": "sounds/TYENCHBX_STARTOPEN.wav", "label": "TYenchbx_startopen", "format": "PCM 16-bit, 22050 Hz, mono, 3.090 s", "lists": {"Toyz/Enchanted Box.toy SOUNDS_EBOX_A1": [4]}}
+}

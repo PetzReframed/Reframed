@@ -1,0 +1,4 @@
+{
+ "DROPLET01": {"file": "sounds/DROPLET01.wav", "label": "droplet01", "format": "PCM 16-bit, 22050 Hz, mono, 0.207 s", "lists": {"Toyz/Medicine Bottle.toy SOUNDS_BOTL_M1": [0]}},
+ "DROPLET02": {"file": "sounds/DROPLET02.wav", "label": "droplet02", "format": "PCM 16-bit, 22050 Hz, mono, 0.232 s", "lists": {"Toyz/Medicine Bottle.toy SOUNDS_BOTL_M1": [1]}}
+}

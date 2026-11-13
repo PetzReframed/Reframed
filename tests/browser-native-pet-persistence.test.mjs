@@ -99,3 +99,12 @@ test('Import From: open-file waits for the page picker; CopyFileA and the Petz I
  assert.deepEqual([...fs.fileBytes('C:\\Petz\\Adopted Petz\\Cotton.pet')],[7,8]);assert.deepEqual([...fs.fileBytes('C:\\Petz\\Adopted Petz\\Legacy.pet')],[9]);
  await assert.rejects(p.save((function*(){yield{kind:'open-file'};})()),/picker owner/);
 });
+
+test('an asset wait suspends the native iterator until its store answers, and needs that store',async()=>{
+ const p=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[]},filesystem:{mountFile:()=>assert.fail('no pet mutation')}});
+ const intent={kind:'assets',room:'Kitchen',files:['Area/Kitchen.env']},seen=[];let release,resumed=null;
+ const saving=p.save((function*(){resumed=yield intent;return 'built';})(),{resolveAssets:value=>{seen.push(value);return new Promise(resolve=>{release=resolve;});}});
+ await Promise.resolve();await Promise.resolve();assert.deepEqual(seen,[intent]);assert.equal(resumed,null);
+ release(true);assert.equal(await saving,'built');assert.equal(resumed,true);
+ await assert.rejects(p.save((function*(){yield intent;})(),{}),/requires its asset store/);
+});

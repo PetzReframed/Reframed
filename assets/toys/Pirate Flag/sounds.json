@@ -1,0 +1,6 @@
+{
+ "FLAG_DR01": {"file": "sounds/FLAG_DR01.wav", "label": "flag_dr01", "format": "PCM 16-bit, 22050 Hz, mono, 1.160 s", "lists": {"Toyz/Pirate Flag.toy SOUNDS_FLAG_P1": [0]}},
+ "FLAG_DR02": {"file": "sounds/FLAG_DR02.wav", "label": "flag_dr02", "format": "PCM 16-bit, 22050 Hz, mono, 0.977 s", "lists": {"Toyz/Pirate Flag.toy SOUNDS_FLAG_P1": [1]}},
+ "FLAG_LOOP01": {"file": "sounds/FLAG_LOOP01.wav", "label": "flag_loop01", "format": "PCM 16-bit, 22050 Hz, mono, 3.230 s", "lists": {"Toyz/Pirate Flag.toy SOUNDS_FLAG_P1": [2]}},
+ "FLAG_LOOP02": {"file": "sounds/FLAG_LOOP02.wav", "label": "flag_loop02", "format": "PCM 16-bit, 22050 Hz, mono, 3.230 s", "lists": {"Toyz/Pirate Flag.toy SOUNDS_FLAG_P1": [3]}}
+}

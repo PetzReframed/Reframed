@@ -1,0 +1,25 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Create Adoption Kit",
+  "x": 22,
+  "y": 17,
+  "width": 243,
+  "height": 266,
+  "style": "0x90C808C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 2, "class": "Button", "text": "&Cancel", "x": 140, "y": 243, "width": 32, "height": 14, "style": "0x50030001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1175, "class": "Button", "text": "&Dogz", "x": 130, "y": 131, "width": 39, "height": 10, "style": "0x50014009", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1176, "class": "Button", "text": "&Catz", "x": 174, "y": 131, "width": 35, "height": 10, "style": "0x50014009", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1096, "class": "Button", "text": "Start", "x": 61, "y": 243, "width": 32, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1177, "class": "Static", "text": "Message 1", "x": 33, "y": 151, "width": 185, "height": 24, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1178, "class": "Static", "text": "Message 2", "x": 33, "y": 180, "width": 185, "height": 24, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1179, "class": "Static", "text": "Message 3", "x": 33, "y": 209, "width": 185, "height": 24, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1180, "class": "Static", "text": "Pic goes here", "x": 20, "y": 12, "width": 203, "height": 105, "style": "0x4000000B", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Which type of Adoption Kit?", "x": 27, "y": 131, "width": 91, "height": 8, "style": "0x50020002", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

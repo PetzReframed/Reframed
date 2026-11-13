@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Antennae.clo",
+  "origin": "installation",
+  "size": 73887,
+  "sha256": "356201daeaa47d2c043b4104db095c9ae290ddc2a119559226a68ca6f3ff02c6",
+  "manifest": {
+    "source": "Resource/Clothes/Antennae.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 32768,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 6976
+    },
+    "sha256": {
+      "pe/headers.bin": "81e0561c9c0a30f50e273ddde6d5a942432365059b52358afa277747f7f67e9b",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "206174d09a0cc86c99bede6a6fa61ecd120992f5ec913cbd47d15838dcdce74e",
+      "pe/.data.bin": "f879dd6936a2f02b95085c762f32686bbd1d9557dd90e5e560767acd10634332",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "42643e716b5d89701482258ea34363ff9d537386fca1636d266a6af64ef9b637"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATANTENNAE", "language": 1033, "codepage": 0, "rva": 21280, "size": 1894, "sha256": "4be5086a8269e2f43b4f861232abb4920b074ee1a0c8095d64798f1042a4b003", "kind": "lnz", "file": "lnz/CLOT_HATANTENNAE.clz"},
+    {"type": "SPR", "name": "CLOT_HATANTENNAE_AWAY", "language": 1033, "codepage": 0, "rva": 23176, "size": 4026, "sha256": "2295ccddce552e1274875290f526eb772d2a0348f6e4cc5aeedf8a98ee974fb5", "kind": "sprites", "file": "sprites/CLOT_HATANTENNAE_AWAY.spr", "note": {"preview": "sprites/CLOT_HATANTENNAE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATANTENNAE", "language": 1033, "codepage": 0, "rva": 21232, "size": 42, "sha256": "1b6e1aac936bdf45559e0cf115f120033e4a6cffb5438013e9ff4940865e1aa6", "kind": "text", "file": "text/BEVENT_CLOT_HATANTENNAE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATANTENNAE", "language": 1033, "codepage": 0, "rva": 27208, "size": 70, "sha256": "38d853c64cc88597f95ab7992898510031ff80bf1ede0dca6dae0d47ac2d82b4", "kind": "text", "file": "text/SOUNDS_CLOT_HATANTENNAE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 27280, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 27360, "size": 96, "sha256": "e0689f326a8a986ccc1357e9705088c18fb63c25c1bfe0e589cffe45ff784b7e", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21152, "size": 76, "sha256": "f2463b57cc338c21cc0d3e5790ef79ce8730339970e6be8cac12cb16d1105274", "kind": "load info", "file": "load info.json"}
+  ]
+}

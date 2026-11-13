@@ -1,0 +1,94 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Menorah.toy",
+  "origin": "legacy download",
+  "size": 208896,
+  "sha256": "5b4b8c2318f876a63eba741494bc984a1994e039d44943cc1077dfe7bddf1271",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:menorah",
+      "numericConflicts": [],
+      "originalNumericId": 11002,
+      "runtimeSupported": true
+    },
+    "loadIdentity": {
+      "category": 2,
+      "displayName": "Menorah",
+      "internalName": "Sprite_Hnka_M1",
+      "numericId": 11002,
+      "records": [
+        {
+          "category": 2,
+          "displayName": "Menorah",
+          "internalName": "Sprite_Hnka_M1",
+          "numericId": 11002
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Toyz\\Menorah.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 1024,
+        "size": 3584,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 4608,
+        "size": 13824,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 18432,
+        "size": 512,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 18944,
+        "size": 187904,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 206848,
+        "size": 2048,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 28672,
+      "size": 187616,
+      "patch": [
+        [
+          187455,
+          "7e"
+        ]
+      ]
+    },
+    "sha256": {
+      "pe/headers.bin": "6e38d0b0dc03f3bb9743dcf4d6fff732061e38840b72d8de982d85c9a654457b",
+      "pe/.text.bin": "c91c98b1952308cbfa386a08bbd1644db2872aadd6cd32f55c4bab4cf2b15030",
+      "pe/.rdata.bin": "732a07c4f21804ab6d8e54148ffc50dace420e681ae70c807c6638f55a42c84b",
+      "pe/.data.bin": "064d6e2b254de719554832792638a81b6eeab4ef680f702f598ec96602fac961",
+      "pe/.reloc.bin": "954e4c16ee4d75dd42c34e30bd16c99ed3d6279c9259cf5a01bed80ab320fc05"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "HNKA_M1", "language": 1033, "codepage": 0, "rva": 29456, "size": 1052, "sha256": "ba69f07a9fa5a90f34483d04ef1d84f56f9f5fe7385208d3d9f7bc8dd84c9073", "kind": "filmstrips", "file": "filmstrips/HNKA_M1.flh", "note": {"label": "Menorah"}},
+    {"type": "FLH", "name": "HNKA_M1_AWAY", "language": 1033, "codepage": 0, "rva": 30512, "size": 212, "sha256": "ec338caffefe636a0fc5f7a538e59fc99b74379cfaa448f7bd3c2a8ef680293f", "kind": "filmstrips", "file": "filmstrips/HNKA_M1_AWAY.flh"},
+    {"type": "FLM", "name": "HNKA_M1", "language": 1033, "codepage": 0, "rva": 30728, "size": 175560, "sha256": "c6754538354655b9adc3b007fed8f22bf6e686c417c186f565b1922bc6c22c72", "kind": "filmstrips", "file": "filmstrips/HNKA_M1.bmp", "note": {"frames": "filmstrips/HNKA_M1.flh", "palette": "game", "label": "Menorah"}},
+    {"type": "FLM", "name": "HNKA_M1_AWAY", "language": 1033, "codepage": 0, "rva": 206288, "size": 9680, "sha256": "3f9d0da9d586e98bbe876d4d5470e9cfac175cf65b71c2f79f0e037685965f87", "kind": "filmstrips", "file": "filmstrips/HNKA_M1_AWAY.bmp", "note": {"frames": "filmstrips/HNKA_M1_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_HNKA_M1", "language": 1033, "codepage": 0, "rva": 215968, "size": 84, "sha256": "c6fd695137e29c66ae9f1054087c61f286ae06536475c19acb9ba8975e6b37bc", "kind": "text", "file": "text/BEVENT_HNKA_M1.txt"},
+    {"type": "TXT", "name": "SOUNDS_HNKA_M1", "language": 1033, "codepage": 0, "rva": 216056, "size": 65, "sha256": "dc86826072fcb877be092f18b4979d0e600741f0c04e6993a6f9d52f634c9750", "kind": "text", "file": "text/SOUNDS_HNKA_M1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 216128, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 216208, "size": 74, "sha256": "7c2be096ab2fda670e12e7f007762347bef0d4b87fffb64a3c2d9874e0c9f9c2", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 29376, "size": 76, "sha256": "6a4684f14a6a15063cd76e4bc41f67e6d4aa06e7495dbb21645fa75fe290aa3c", "kind": "load info", "file": "load info.json"}
+  ]
+}

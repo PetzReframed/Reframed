@@ -18,7 +18,7 @@ from tests.native_application_context import native,application_worker
 from tests.check_browser_native_options import start,menu
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.check_browser_native_garden import CASE_ROW,centre
-from tests.prepare_native_picture_frame_candidate import DEFAULT_DESTINATION,module_overlays
+from tests.prepare_native_picture_frame_candidate import served
 ROOT=Path(__file__).parents[1]
 
 from tests.check_browser_native_flower_seeds import NAV,CASE_STATE
@@ -168,7 +168,7 @@ def run(browser,origin,runtime):
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');args=parser.parse_args()
- overlays=module_overlays();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=DEFAULT_DESTINATION)
+ bundle,overlays=served();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=bundle)
  class Handler(base):
   def log_message(self,*a):pass
   def do_GET(self):
@@ -177,10 +177,10 @@ def main():
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  try:
   origin=f'http://127.0.0.1:{server.server_port}'
-  with urlopen(origin+'/api/native-application/manifest.json')as r:assert json.load(r)==json.loads((DEFAULT_DESTINATION/'manifest.json').read_text())
+  with urlopen(origin+'/api/native-application/manifest.json')as r:assert json.load(r)==json.loads((bundle/'manifest.json').read_text())
   for path,data in overlays.items():
    with urlopen(origin+path)as r:assert r.read()==data,path
-  print(json.dumps({'stage':'picture-frame-candidate-provenance','manifestSha256':hashlib.sha256((DEFAULT_DESTINATION/'manifest.json').read_bytes()).hexdigest(),'overlayHashes':{p:hashlib.sha256(b).hexdigest()for p,b in overlays.items()}}),flush=True)
+  print(json.dumps({'stage':'picture-frame-candidate-provenance','manifestSha256':hashlib.sha256((bundle/'manifest.json').read_bytes()).hexdigest(),'overlayHashes':{p:hashlib.sha256(b).hexdigest()for p,b in overlays.items()}}),flush=True)
   with sync_playwright()as p:
    browser=p.chromium.launch(channel='msedge',headless=True)
    try:run(browser,origin,args.runtime)

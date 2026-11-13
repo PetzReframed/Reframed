@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Fish Food.toy",
+  "origin": "installation",
+  "size": 261632,
+  "sha256": "bd2d5166de2f48f9a14548c839ae5fcd142378f2aff70700a5de52a1c0b0c29d",
+  "manifest": {
+    "source": "Resource/Toyz/Fish Food.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 192512,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 217088,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 221184,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 190088
+    },
+    "sha256": {
+      "pe/headers.bin": "24ad816f6b08bbd67cdb40ab6e2b5313bcfb6a229a71d4e0fbb936cd3821927f",
+      "pe/.text.bin": "01879882b97e51cc9b70258a5001bfa26af32db32fef70ab66c61a84a0b2ba05",
+      "pe/.rdata.bin": "83bde77f0ee7a61077f5b1caf833fb789ab79c0b99184504f7677f3d7ada9ecf",
+      "pe/.data.bin": "a6e829bc5e16a8ec2bffd1b5abdf2a2b5d2b685b527e047b79c4a2e574ca16a3",
+      "pe/.reloc.bin": "b3f37669da0049ebe7a9c78d46c28280831c66c769232cc9bc18cf4628e579ee",
+      "pe/debug.bin": "b7e18c1b55691d222e62a91038716e2c802037a60877d428391d8ba6781b9f8d"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "FOOD_F1", "language": 1033, "codepage": 0, "rva": 25744, "size": 65912, "sha256": "455214e451a2dcc1cdbd562e2865db28f937c216d9afb59aed2fc0500af3057f", "kind": "sprites", "file": "sprites/FOOD_F1.spr", "note": {"label": "Fish Food", "preview": "sprites/FOOD_F1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "FOOD_F1_AWAY", "language": 1033, "codepage": 0, "rva": 91656, "size": 3373, "sha256": "0e74b1cceb241117fb1e00ef3e2067a2707747e180c279b0a170b18f54e6eb04", "kind": "sprites", "file": "sprites/FOOD_F1_AWAY.spr", "note": {"preview": "sprites/FOOD_F1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_FOOD_F1", "language": 1033, "codepage": 0, "rva": 95032, "size": 42, "sha256": "d0e82c5c4c364b004a63570ef2a2a70f70d7a916c4586c948c79d52b781b4393", "kind": "text", "file": "text/BEVENT_FOOD_F1.txt"},
+    {"type": "TXT", "name": "SOUNDS_FOOD_F1", "language": 1033, "codepage": 0, "rva": 95080, "size": 193, "sha256": "06da3406164a90fd24fca9cb2a31a032dd641fe7d2f7fa3a5352bb6ef65020dd", "kind": "text", "file": "text/SOUNDS_FOOD_F1.txt"},
+    {"type": "WAV", "name": "TY_GOLDFISHFOOD-DROP01", "language": 1033, "codepage": 0, "rva": 95280, "size": 12862, "sha256": "aa27987fa94f9953dc0c572a38111d41497d4ec58a3a506cf39d72281d4c696e", "kind": "sounds", "file": "sounds/TY_GOLDFISHFOOD-DROP01.wav", "note": {"label": "ty_goldfishfood-drop01"}},
+    {"type": "WAV", "name": "TY_GOLDFISHFOOD-PICK01", "language": 1033, "codepage": 0, "rva": 108144, "size": 13052, "sha256": "2776d25765870674be9a6cae8af88bc20a727d2db8e9a71e55c940bbfa045520", "kind": "sounds", "file": "sounds/TY_GOLDFISHFOOD-PICK01.wav", "note": {"label": "ty_goldfishfood-pick01"}},
+    {"type": "WAV", "name": "TY_GOLDFISHFOOD-SHAKE01", "language": 1033, "codepage": 0, "rva": 121200, "size": 32724, "sha256": "c946c9a0754663f53f89c90c28539f6713e87504927162f4c2b157db98d03383", "kind": "sounds", "file": "sounds/TY_GOLDFISHFOOD-SHAKE01.wav", "note": {"label": "ty_goldfishfood-shake01"}},
+    {"type": "WAV", "name": "TY_GOLDFISHFOOD-SHAKE02", "language": 1033, "codepage": 0, "rva": 153928, "size": 30632, "sha256": "ec30dd335e7361343846cafba27bc1524206886087085b3a12ce7394a0cdbe6e", "kind": "sounds", "file": "sounds/TY_GOLDFISHFOOD-SHAKE02.wav", "note": {"label": "ty_goldfishfood-shake02"}},
+    {"type": "WAV", "name": "TY_GOLDFISHFOOD-SHAKE03", "language": 1033, "codepage": 0, "rva": 184560, "size": 29936, "sha256": "4c2b5c43886ee22f7e38dccbe51e958420ea3d90854101350be2b9a0b5ed15e9", "kind": "sounds", "file": "sounds/TY_GOLDFISHFOOD-SHAKE03.wav", "note": {"label": "ty_goldfishfood-shake03"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 214496, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 214576, "size": 82, "sha256": "47d2fdf213316de2d149cd63aeb899148e585e53071019ac7a5c4b01cbe14cec", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25664, "size": 76, "sha256": "a922627586e8a8b59d0bae30aad3d7a4a28f839e4ea7afa35f9b84b09f929a39", "kind": "load info", "file": "load info.json"}
+  ]
+}

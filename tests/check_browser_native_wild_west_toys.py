@@ -13,7 +13,7 @@ import json,time
 from pathlib import Path
 from tests import check_browser_native_wild_west_inventory as inventory
 from tests.native_application_context import native,application_worker
-from tests.check_browser_native_options import start,menu
+from tests.check_browser_native_options import start,menu,unlock_supported_toys
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.check_browser_native_garden import CASE_ROW,centre
 from tests.check_browser_native_flower_seeds import NAV
@@ -94,7 +94,7 @@ def run(browser,origin,args):
    if current!='Family Room':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-  panel.get_by_role('button',name='Unlock supported toys',exact=True).click()
+  unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
   family_room();assert state()['roster']==0

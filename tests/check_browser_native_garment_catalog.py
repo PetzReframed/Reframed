@@ -24,7 +24,8 @@ from tests.check_browser_native_cleanup import confirm_cleanup
 from tests.native_application_context import native, application_worker
 from tests.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.check_browser_native_dressing import PAGE, CLOSET, module_of
-from tests.prepare_native_garment_candidate import DEFAULT_DESTINATION, saved_overlays, candidate_rows
+from tests.prepare_native_garment_candidate import DEFAULT_DESTINATION, saved_overlays, candidate_rows, served
+from tests.native_candidate_bundle import SHARED_BUNDLE, require_complete
 
 ROOT = Path(__file__).resolve().parents[1]
 GARMENTS = """async R=>{const g=await import('/native-garment-sprite.js'),L=await import('/native-lnz-clothing-construction.js');""" + PAGE + """
@@ -106,10 +107,14 @@ def run(browser, origin, runtime):
                 page.mouse.up(); ticks(2)
             raise AssertionError({'scroll': native(page, CLOSET)['scroll'], 'target': target})
 
-        for target in range(0, (len(listed) + 2) // 3, 5):
+        # Views five columns apart, the last at the closet's last column: the closet stops where the last garment shows
+        # (Reframed correction of 2026-11-11, bug-fixes.md "The clothes closet scrolls into empty shelves"), so that view
+        # repeats columns already seen and only its new garments are taken.
+        last = max(0, (len(listed) + 2) // 3 - 5)
+        for target in sorted({min(column, last) for column in range(0, (len(listed) + 2) // 3, 5)}):
             scroll(target)
             cells = [c for c in native(page, CLOSET)['cells'] if module_of(c['path']) not in seen]
-            assert len(cells) == min(15, len(listed) - 3 * target), (target, cells)
+            assert len(cells) == min(15, len(listed) - len(seen)), (target, cells)
             for cell, spot in zip(cells, spots):
                 module = module_of(cell['path'])
                 for attempt in range(4):
@@ -163,10 +168,13 @@ def run(browser, origin, runtime):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
-    parser.add_argument('--published', action='store_true', help='serve the published bundle (assets/native-application) with no overlays, once the candidate is published')
+    parser.add_argument('--published', action='store_true', help='serve the published bundle (build/assets/native-application) with no overlays, once the candidate is published')
     args = parser.parse_args()
+    # Without --published the shared bundle is served once its garment packet names every candidate garment (served()).
+    if not args.published: args.published = served()[0] == SHARED_BUNDLE
+    if not args.published: require_complete(DEFAULT_DESTINATION, 'python -m tests.prepare_native_garment_candidate')
     overlays = {} if args.published else saved_overlays()
-    base = handler_for(load_project_assets(), application_bundle_root=ROOT / 'assets/native-application' if args.published else DEFAULT_DESTINATION, runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
+    base = handler_for(load_project_assets(), application_bundle_root=ROOT / 'build/assets/native-application' if args.published else DEFAULT_DESTINATION, runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):
         def log_message(self, *a): pass

@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Gold Hoop.toy",
+  "origin": "installation",
+  "size": 300040,
+  "sha256": "f47698019676ca3c92ed688b5bade72fd863879c0dceeeb7b3bab586134b31a4",
+  "manifest": {
+    "source": "Resource/Toyz/Gold Hoop.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 241664,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 258048,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 262144,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 239336
+    },
+    "sha256": {
+      "pe/headers.bin": "1ce660bb6f28b6c661bd29a580074eb8dfcb9ccb31f6d330e9f3b53e86fe87b1",
+      "pe/.text.bin": "56f934ae732c3827525034e31d0d1740d49beaccc0c5f4005e557ffe09f23c1b",
+      "pe/.rdata.bin": "3535a2d2ec1f32e120218995c67ddcadc5cfaba2ba9b045c9a2227abc036f362",
+      "pe/.data.bin": "1aa8d145002a2ea6cbab09cb933bf329aae298f698d2bbd2ab9503160866c9a4",
+      "pe/.reloc.bin": "5f60a884ffc9c05f98e762cd96e49f2f71d2f986efb9e152be0d846a5d054e1a",
+      "pe/debug.bin": "4093843d542d763009934048547fa0be4ec177808a0b3641fbd7d36185ff2063"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "HOOP_G1", "language": 1033, "codepage": 0, "rva": 17088, "size": 231186, "sha256": "8499e93a0a1d3ca18d1a5579f042a59b48c4df26cc7480cdffcc6414fe686153", "kind": "sprites", "file": "sprites/HOOP_G1.spr", "note": {"label": "Gold Hoop", "preview": "sprites/HOOP_G1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "HOOP_G1_AWAY", "language": 1033, "codepage": 0, "rva": 248280, "size": 7209, "sha256": "c6c996eae236b79a693a5476b8f2bddc5c9bba1fbec1c68e18503da9d029ab7f", "kind": "sprites", "file": "sprites/HOOP_G1_AWAY.spr", "note": {"preview": "sprites/HOOP_G1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_HOOP_G1", "language": 1033, "codepage": 0, "rva": 17040, "size": 42, "sha256": "875220f827cf0913ca4b52812837919b06f1861be8e4ab76233802fa2be4e4bd", "kind": "text", "file": "text/BEVENT_HOOP_G1.txt"},
+    {"type": "TXT", "name": "SOUNDS_HOOP_G1", "language": 1033, "codepage": 0, "rva": 255496, "size": 56, "sha256": "e5899b748e5a7612ea40b400d0d44c9c32983993514b19361e3a56a22c1dd451", "kind": "text", "file": "text/SOUNDS_HOOP_G1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 255552, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 255632, "size": 82, "sha256": "0792cedbfb107dbe1c8ac77f2ba78cba74afedbd422b60ecd6e4db0fab623555", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 16960, "size": 76, "sha256": "9708a2b770a803ae6b7b063117289daa2c267df06451e897765e4ec1956a612e", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Blue Mittens.clo",
+  "origin": "installation",
+  "size": 75635,
+  "sha256": "a3c97e2d9eeb887ab903b48bdf4e7e1471515765f59c988e253036ec82526092",
+  "manifest": {
+    "source": "Resource/Clothes/Blue Mittens.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 15280
+    },
+    "sha256": {
+      "pe/headers.bin": "33ff71971648711358748306dac83be156ef23f845848cf26d35999de3905509",
+      "pe/.text.bin": "7745fbc58569a6b526d87bfebc7e006d9aa8e0d7aa7ffdffa671a9aa12de41ff",
+      "pe/.rdata.bin": "f2e8e13fc7f03e2b00ef1201a0fa25f536933d60926688ec41dc2951583fda0d",
+      "pe/.data.bin": "fa2d778e91055a27f12387d5e6593e0669af259c84cbd578360b130d8465d612",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "339aa4dd9bd49db30c86314992058fff4bfca1217835edcc44c0f88087a270b3"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_MITTENSBLUE", "language": 1033, "codepage": 0, "rva": 17184, "size": 2595, "sha256": "0b5a7a036714d25e64827ce7129b36cd2e8d1388dc50fe4e4c8f2d2cb0593d16", "kind": "lnz", "file": "lnz/CLOT_MITTENSBLUE.clz"},
+    {"type": "SPR", "name": "CLOT_MITTENSBLUE", "language": 1033, "codepage": 0, "rva": 19784, "size": 9541, "sha256": "f16f23f46f8b30829dd79e00aa1c46930cbc1206cee5f690ce0753f5c9d5943d", "kind": "sprites", "file": "sprites/CLOT_MITTENSBLUE.spr", "note": {"label": "Blue Mittens", "preview": "sprites/CLOT_MITTENSBLUE.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_MITTENSBLUE_AWAY", "language": 1033, "codepage": 0, "rva": 29328, "size": 2020, "sha256": "c4dea42a3822b342ba3911e0e27cefddcae7de5ed6dcbcf26879339c01983a11", "kind": "sprites", "file": "sprites/CLOT_MITTENSBLUE_AWAY.spr", "note": {"preview": "sprites/CLOT_MITTENSBLUE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_MITTENSBLUE", "language": 1033, "codepage": 0, "rva": 31352, "size": 42, "sha256": "c277bbd2d789a8b0bd418f3b05c0f2198863471a02be1f97266fb96d75d56999", "kind": "text", "file": "text/BEVENT_CLOT_MITTENSBLUE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_MITTENSBLUE", "language": 1033, "codepage": 0, "rva": 31400, "size": 65, "sha256": "c640c8d4e8cb62dd605c3b2f135874172816f8001fa7cb952feec57e30b8726d", "kind": "text", "file": "text/SOUNDS_CLOT_MITTENSBLUE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 31472, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 31552, "size": 112, "sha256": "fb9e68164363b2603b34ccd572244362e911828cc68dc67e3ed3a7e6fa53754a", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17104, "size": 76, "sha256": "fe123f7dbcf0e4bc7588e6938223e2f60592a8413017e1235929d3decb7bcff1", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -11,7 +11,7 @@ import {createBrowserOptionPlatform} from '../web/browser-option-platform.js';
 
 for(const mode of ['inactive',true])test(`original Alley pet completes full scalar teardown with balanced owners (${mode===true?'active':'inactive'} shell)`,async context=>{
  const root=fileURLToPath(new URL('..',import.meta.url)),python=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;
- if(!existsSync(python)||!existsSync(`${root}/assets/source/manifest.json`)){context.skip('Imported original resources and project Python required');return;}
+ if(!existsSync(python)||!existsSync(`${root}/build/assets/source/manifest.json`)){context.skip('Imported original resources and project Python required');return;}
  const run=spawnSync(python,['-c',
   "import json;from dataclasses import asdict;from petz.import_assets import load_project_assets;from petz.scp import ScriptLibrary;from petz.native_texture_resources import native_startup_resource_packet;from petz.native_state_name_resources import native_state_name_sources;s=load_project_assets();print(json.dumps(dict(startup=native_startup_resource_packet(s,'cat-767cdc04a0d124a6'),names=native_state_name_sources(s),commands=[asdict(v) for v in ScriptLibrary(s).specs()],adoption=None)))"
  ],{cwd:root,encoding:'utf8',maxBuffer:48*1024*1024});assert.equal(run.status,0,run.stderr);

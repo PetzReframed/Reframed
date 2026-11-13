@@ -67,13 +67,14 @@ async function validateOwnedPack({manifestBytes,files,expectedManifestSha256,eng
  return {key:manifest.id+'@'+manifest.version,manifest,manifestBytes:ownedManifest,manifestSha256:expectedManifestSha256,files:[...owned],storedBytes:total,tracks:metadata,engineVersion,validationOnly:true};
 }
 const emptySelection=()=>({generation:0,entries:[]});
+const selectionOf=(a,max)=>checkSelection(a,max),keysOf=(keys,max)=>selectionKeys(keys,max),retainedOf=(active,value,max)=>retainedFor(active,value,max);
 function currentEngine(value){if(typeof value!=='string'||!/^git-[a-f0-9]{40}$/.test(value))fail('current engine required');return value;}
 function summaryOf(pack){const decodedBytes=pack.tracks.reduce((n,t)=>n+t.decodedBytes,0),musicBytes=pack.tracks.reduce((n,t)=>n+t.fileBytes,0);return {key:pack.key,manifestSha256:pack.manifestSha256,storedBytes:pack.storedBytes,decodedBytes,musicBytes,tracks:pack.tracks.length};}
 function checkSummary(s,key){if(!s)fail('selection summary missing; migration required');if(s.key!==key||typeof s.manifestSha256!=='string'||!/^[a-f0-9]{64}$/.test(s.manifestSha256)||!['storedBytes','decodedBytes','musicBytes','tracks'].every(k=>Number.isSafeInteger(s[k])&&s[k]>0)||s.storedBytes>MUSIC_PACK_LIMITS.packBytes||s.decodedBytes>MUSIC_PACK_LIMITS.decodedBytes||s.musicBytes>s.storedBytes||s.tracks>MUSIC_PACK_LIMITS.tracks)fail('stored selection summary');return s;}
-function selectionKeys(keys){if(!Array.isArray(keys)||keys.length>8||keys.some(k=>typeof k!=='string'||k.length>201||!k.includes('@'))||new Set(keys).size!==keys.length)fail('selection keys');return [...keys].sort();}
-function checkSelection(a){if(!plain(a)||!Number.isSafeInteger(a.generation)||a.generation<0||!Array.isArray(a.entries))fail('active selection metadata');selectionKeys(a.entries.map(x=>x.key));for(const x of a.entries)if(typeof x.manifestSha256!=='string'||!/^[a-f0-9]{64}$/.test(x.manifestSha256)||typeof x.engineVersion!=='string'||!/^git-[a-f0-9]{40}$/.test(x.engineVersion))fail('active entry metadata');return a;}
-function checkRetained(value){if(!Array.isArray(value)||value.length>MUSIC_PACK_LIMITS.packs||value.some(x=>typeof x!=='string'||x.length>201)||new Set(value).size!==value.length)fail('retained metadata');return value;}
-function retainedFor(active,value){const retained=checkRetained(value??[]);if(active.entries.some(x=>!retained.includes(x.key)))fail('active retention inconsistent');return retained;}
+function selectionKeys(keys,max=8){if(!Array.isArray(keys)||keys.length>max||keys.some(k=>typeof k!=='string'||k.length>201||!k.includes('@'))||new Set(keys).size!==keys.length)fail('selection keys');return [...keys].sort();}
+function checkSelection(a,max=8){if(!plain(a)||!Number.isSafeInteger(a.generation)||a.generation<0||!Array.isArray(a.entries))fail('active selection metadata');selectionKeys(a.entries.map(x=>x.key),max);for(const x of a.entries)if(typeof x.manifestSha256!=='string'||!/^[a-f0-9]{64}$/.test(x.manifestSha256)||typeof x.engineVersion!=='string'||!/^git-[a-f0-9]{40}$/.test(x.engineVersion))fail('active entry metadata');return a;}
+function checkRetained(value,max=MUSIC_PACK_LIMITS.packs){if(!Array.isArray(value)||value.length>max||value.some(x=>typeof x!=='string'||x.length>201)||new Set(value).size!==value.length)fail('retained metadata');return value;}
+function retainedFor(active,value,max=MUSIC_PACK_LIMITS.packs){const retained=checkRetained(value??[],max);if(active.entries.some(x=>!retained.includes(x.key)))fail('active retention inconsistent');return retained;}
 function checkSummaryBudget(summaries){let bytes=0,decoded=0,tracks=0;for(const s of summaries){bytes+=s.storedBytes;decoded+=s.decodedBytes;tracks+=s.tracks;}if(bytes>MUSIC_PACK_LIMITS.packBytes||decoded>MUSIC_PACK_LIMITS.decodedBytes||tracks>MUSIC_PACK_LIMITS.tracks)fail('selected aggregate before records');}
 async function verifySelection(snapshot,engineVersion){
  const packs=[],ids=new Set(),targets=new Set();checkSummaryBudget(snapshot.summaries);
@@ -110,20 +111,29 @@ export function createMusicPackStore(backend,{maxBytes=MUSIC_PACK_LIMITS.install
  function activeSnapshot({currentEngineVersion}={}){return admitted(async()=>{const engine=currentEngine(currentEngineVersion),snapshot=await backend.selectionSnapshot(null),packs=await verifySelection(snapshot,engine);return {revision:snapshot.meta.revision,generation:snapshot.active.generation,validatedEngineVersion:engine,entries:snapshot.active.entries,packs,validationOnly:true};});}
  return Object.freeze({install,installArchive,read,remove,select,activeSnapshot,metadata:()=>backend.metadata(),close:()=>backend.close()});
 }
-export async function openMusicPackBackend({indexedDB=globalThis.indexedDB,name='petz-mods.music-candidate.v1'}={}){
+// The general Mods store (browser-mod-store.js) opens this backend with its own profile: quota, selection size and the
+// summary kept beside each pack. The default profile is the music subset's.
+const MUSIC_PROFILE=Object.freeze({installedBytes:MUSIC_PACK_LIMITS.installedBytes,packs:MUSIC_PACK_LIMITS.packs,selected:8,summaryOf,checkSummary,checkSummaryBudget});
+export {contract as checkModManifestSchema,path as modPortablePath,parseManifest as parseModManifest};
+export async function openMusicPackBackend({indexedDB=globalThis.indexedDB,name='petz-mods.music-candidate.v1',profile=MUSIC_PROFILE}={}){
  const db=await new Promise((resolve,reject)=>{const q=indexedDB.open(name,2);let failed=false;q.onupgradeneeded=event=>{if(failed)q.transaction.abort();else if(event.oldVersion===0)q.result.createObjectStore('records');};q.onerror=()=>reject(q.error);q.onblocked=()=>{failed=true;reject(Error('Music store blocked'));};q.onsuccess=()=>{if(failed)q.result.close();else resolve(q.result);};});
  let closed=false;const active=new Set();const close=()=>{closed=true;for(const tx of active)try{tx.abort();}catch{}db.close();};db.onversionchange=close;
  function tx(mode,work){if(closed)return Promise.reject(Error('Music store closed'));return new Promise((resolve,reject)=>{const t=db.transaction('records',mode);active.add(t);let result,fault;const abort=e=>{fault=e;try{t.abort();}catch{}};const observe=(q,f)=>{q.onsuccess=()=>{try{f(q.result);}catch(e){abort(e);}};};t.oncomplete=()=>{active.delete(t);resolve(result);};t.onabort=()=>{active.delete(t);reject(fault??t.error??new DOMException('Music store aborted','AbortError'));};t.onerror=()=>{};try{work(t.objectStore('records'),observe,x=>{result=x;});}catch(e){abort(e);}});}
  const initial=()=>({revision:0,bytes:0,count:0});
- function metaValue(m){const value=m??initial();if(!['revision','bytes','count'].every(k=>Number.isSafeInteger(value[k])&&value[k]>=0)||value.bytes>MUSIC_PACK_LIMITS.installedBytes||value.count>MUSIC_PACK_LIMITS.packs)fail('stored quota metadata');return value;}
+ function metaValue(m){const value=m??initial();if(!['revision','bytes','count'].every(k=>Number.isSafeInteger(value[k])&&value[k]>=0)||value.bytes>profile.installedBytes||value.count>profile.packs)fail('stored quota metadata');return value;}
+ const checkSelection=a=>selectionOf(a,profile.selected),selectionKeys=keys=>keysOf(keys,profile.selected),retainedFor=(active,value)=>retainedOf(active,value,profile.packs),{summaryOf,checkSummary,checkSummaryBudget}=profile;
  function revision(meta,expected){if(!Number.isSafeInteger(expected)||expected<0||meta.revision!==expected||meta.revision===Number.MAX_SAFE_INTEGER)fail('revision conflict');}
  function many(s,observe,keys,done){const result=[];let index=0;function next(){if(index===keys.length){done(result);return;}const key=keys[index++];observe(s.get(key),value=>{result.push(value);next();});}next();}
  return {close,read:key=>tx('readonly',(s,observe,done)=>observe(s.get('pack:'+key),done)),metadata:()=>tx('readonly',(s,observe,done)=>observe(s.get('meta'),m=>done(metaValue(m)))),
-  change:(key,expected,mutate)=>tx('readwrite',(s,observe,done)=>many(s,observe,['meta','active','retained','pack:'+key],([m,a,r,old])=>{
+  change:(key,expected,mutate)=>tx('readwrite',(s,observe,done)=>many(s,observe,['meta','active','retained','pack:'+key,'previous-active'],([m,a,r,old,previous])=>{
    const meta=metaValue(m);revision(meta,expected);const active=checkSelection(a??emptySelection()),retained=retainedFor(active,r),next=mutate(meta,old);
-   if(next.record===null){if(active.entries.some(x=>x.key===key)||retained.includes(key))fail('version retained by selection');s.delete('pack:'+key);s.delete('summary:'+key);}
+   if(next.record===null){if(active.entries.some(x=>x.key===key)||(retained.includes(key)&&next.release!==true))fail('version retained by selection');if(retained.includes(key)){s.put(retained.filter(k=>k!==key),'retained');if(previous?.entries?.some?.(x=>x.key===key))s.delete('previous-active');}s.delete('pack:'+key);s.delete('summary:'+key);}
    else {if(old)fail('immutable version already installed');const summary=checkSummary(summaryOf(next.record),key);s.put(next.record,'pack:'+key);s.put(summary,'summary:'+key);}
    s.put(next.meta,'meta');done(next.meta);
+  })),
+  overview:()=>tx('readonly',(s,observe,done)=>many(s,observe,['meta','active','retained','previous-active'],([m,a,r,previous])=>{
+   const meta=metaValue(m),active=checkSelection(a??emptySelection()),retained=retainedFor(active,r);
+   observe(s.getAllKeys(),all=>{const names=all.filter(k=>typeof k==='string'&&k.startsWith('summary:'));if(names.length>profile.packs)fail('stored summary count');many(s,observe,names,raw=>done({meta,active,retained,previous:previous??null,summaries:raw.map((v,i)=>checkSummary(v,names[i].slice(8)))}));});
   })),
   selectionSnapshot:requested=>tx('readonly',(s,observe,done)=>many(s,observe,['meta','active','retained'],([m,a,r])=>{
    const meta=metaValue(m),active=checkSelection(a??emptySelection());retainedFor(active,r);const keys=selectionKeys(requested===null?active.entries.map(x=>x.key):requested);
@@ -132,11 +142,11 @@ export async function openMusicPackBackend({indexedDB=globalThis.indexedDB,name=
     many(s,observe,keys.map(k=>'pack:'+k),records=>done({meta,active,summaries,records}));
    });
   })),
-  publishSelection:(entries,expected)=>tx('readwrite',(s,observe,done)=>many(s,observe,['meta','active','retained'],([m,a,r])=>{
+  publishSelection:(entries,expected,lock)=>tx('readwrite',(s,observe,done)=>many(s,observe,['meta','active','retained'],([m,a,r])=>{
    const meta=metaValue(m);revision(meta,expected);const prior=checkSelection(a??emptySelection()),oldRetained=retainedFor(prior,r),keys=selectionKeys(entries.map(x=>x.key));if(prior.generation===Number.MAX_SAFE_INTEGER)fail('selection generation limit');
-   const next=checkSelection({generation:prior.generation+1,entries:entries.map(x=>({...x}))});
+   const next=checkSelection({generation:prior.generation+1,entries:entries.map(x=>({...x})),...(lock===undefined?{}:{lock})});
    many(s,observe,keys.map(k=>'summary:'+k),raw=>{const summaries=raw.map((v,i)=>checkSummary(v,keys[i]));checkSummaryBudget(summaries);for(const summary of summaries)if(entries.find(x=>x.key===summary.key)?.manifestSha256!==summary.manifestSha256)fail('selection identity changed');
-    const retained=checkRetained([...new Set([...oldRetained,...keys])]);s.put(prior,'previous-active');s.put(next,'active');s.put(retained,'retained');s.put({...meta,revision:meta.revision+1},'meta');done({revision:meta.revision+1,...next});
+    const retained=checkRetained([...new Set([...oldRetained,...keys])],profile.packs);s.put(prior,'previous-active');s.put(next,'active');s.put(retained,'retained');s.put({...meta,revision:meta.revision+1},'meta');done({revision:meta.revision+1,...next});
    });
   }))};
 }

@@ -1,0 +1,5 @@
+{
+ "CONCHSHELL1": {"file": "sounds/CONCHSHELL1.wav", "label": "conchshell1", "format": "IMA ADPCM, 22050 Hz, mono, 2.430 s", "lists": {"Toyz/White Shell.toy SOUNDS_SHEL_W1": [0]}},
+ "CONCHSHELL2": {"file": "sounds/CONCHSHELL2.wav", "label": "conchshell2", "format": "IMA ADPCM, 22050 Hz, mono, 2.634 s", "lists": {"Toyz/White Shell.toy SOUNDS_SHEL_W1": [1]}},
+ "CONCHSHELL3": {"file": "sounds/CONCHSHELL3.wav", "label": "conchshell3", "format": "IMA ADPCM, 22050 Hz, mono, 3.034 s", "lists": {"Toyz/White Shell.toy SOUNDS_SHEL_W1": [2]}}
+}

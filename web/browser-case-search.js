@@ -34,27 +34,32 @@ const ansi=bytes=>{const end=bytes.indexOf(0);return latin.decode(end<0?bytes:by
 // count and rows replace +3dcc and the row index; row, range and knob replace +3de4, +3e40 and +3e44.
 // range lets the slider reach the last filtered column: ceil(count/+3dfc) - visible columns + 1.
 export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>{},shade=()=>{}}={}){
- let text='',pending=null,open=false,at=null,source=null,size=-1,seen=false,level=8;
+ let text='',pending=null,open=false,at=null,source=null,size=-1,seen=false,level=8,switched=0;
+ // Port addition (Local Files' check boxes, native-content-switch.js): a toy the player switched off is left out of
+ // the same view, with or without text, so the Case does not offer it; its row and the Case's saved list stay.
+ const unoffered=()=>{const owner=world.nativeContentSwitch;return owner&&owner.count('toyz')>0?owner:null;};
  const filtered={rows:[],count:0,row:0,range:1,knob:0};
  // The knob position 4e49f0 gives a row (Case +3e44 = ToyzA left + 5 + (width - 15) * row / range).
  const knobFor=(s,row)=>{const named=createNativeFilmstripFrames(world).namedRectangle(s.field3c24,{},'ToyzA');return(named.field0+5+Math.trunc(Math.imul((named.field8-named.field0-15)|0,row)/filtered.range))|0;};
  function refresh(s){
   if(s.field3dcc===size&&s.field3dc8===source)return;
-  size=s.field3dcc;source=s.field3dc8;const needle=text.toLowerCase(),rows=[];
-  if(size>0){const infos=nativeLoadInfoRows(source);for(let i=0;i<size;i++)if(ansi(infos[i].field102).toLowerCase().includes(needle))rows.push(i);}
+  size=s.field3dcc;source=s.field3dc8;const needle=text.toLowerCase(),rows=[],off=unoffered();
+  if(size>0){const infos=nativeLoadInfoRows(source);for(let i=0;i<size;i++)if(ansi(infos[i].field102).toLowerCase().includes(needle)&&!(off&&off.pathOff(infos[i].field202)))rows.push(i);}
   const columns=s.field3dfc,visible=Math.trunc(s.field3e10/columns);
   filtered.rows=rows;filtered.count=rows.length;filtered.range=Math.max(1,Math.ceil(rows.length/columns)-visible+1);
   if(filtered.row>filtered.range-1){filtered.row=filtered.range-1;filtered.knob=knobFor(s,filtered.row);}
  }
- function view(actor){if(text==='')return null;refresh(actor.execution);return filtered;}
+ function view(actor){if(text===''&&!unoffered())return null;refresh(actor.execution);return filtered;}
  function close(){if(!open)return;open=false;at=null;pending=null;text='';source=null;hide();}
  // Case input (each update, before its own input): open/close and new text.
  function input(actor,live){
   seen=true;const now=actor.execution.field3c60===1;
-  if(now!==open){if(now){open=true;at=null;show();}else close();}
+  if(now!==open){if(now){open=true;at=null;switched=-1;show();}else close();}
   if(!open){pending=null;return;}
-  if(pending===null)return;const next=pending;pending=null;if(next===text)return;
-  const s=actor.execution;text=next;source=null;filtered.row=0;if(text!==''){refresh(s);filtered.knob=knobFor(s,0);}
+  // The switched-off toys changed (or the Case just opened): the view is made again and the Case redrawn.
+  const version=world.nativeContentSwitch?.version??0,turned=version!==switched&&(switched>0||unoffered()!==null);switched=version;
+  const next=pending??text;pending=null;if(next===text&&!turned)return;
+  const s=actor.execution;if(next!==text){text=next;filtered.row=0;}source=null;if(text!==''||unoffered()){refresh(s);filtered.knob=knobFor(s,filtered.row);}
   live(0x4c,1);
  }
  // Case drawing: the open Case's grid (+3de8..+3df0) and bounds (+144 top, +14c bottom) when they changed.
@@ -130,22 +135,8 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   field.appendChild(edit);field.appendChild(icon(doc,MAGNIFIER,4,6));field.appendChild(clear);root.appendChild(field);root.appendChild(button);
   field.hidden=true;root.hidden=true;host.appendChild(root);return true;
  }
- // The shade: the game picture's brightness level (43e770) on the button and the field, as an SVG
- // table filter with the same byte transform (v>>3 + v>>2 and so on), so their pixels darken exactly
- // as the game's do; level 8 (full brightness) is no filter. A filter is made the first time it is used.
- let svg=null,applied='',placedActor=null,hiddenNow=true;const made=new Set();
- function filterFor(index){
-  if(index===8)return'';const id=`petz-case-shade-${index}`;
-  if(!made.has(index)){
-   const doc=host.ownerDocument,ns='http://www.w3.org/2000/svg',make=name=>doc.createElementNS(ns,name);
-   if(!svg){svg=make('svg');svg.setAttribute('width','0');svg.setAttribute('height','0');svg.setAttribute('aria-hidden','true');svg.style.position='absolute';root.appendChild(svg);}
-   const filter=make('filter'),transfer=make('feComponentTransfer'),table=Array.from(NATIVE_SURFACE_BRIGHTNESS_TRANSFORMS[index],v=>+(v/255).toFixed(6)).join(' ');
-   filter.setAttribute('id',id);filter.setAttribute('color-interpolation-filters','sRGB');
-   for(const channel of'RGB'){const f=make(`feFunc${channel}`);f.setAttribute('type','discrete');f.setAttribute('tableValues',table);transfer.appendChild(f);}
-   filter.appendChild(transfer);svg.appendChild(filter);made.add(index);
-  }
-  return`url(#${id})`;
- }
+ // The shade: the game picture's brightness level (43e770) on the button and the field (browserSurfaceShade below).
+ let applied='',placedActor=null,hiddenNow=true;const filterFor=browserSurfaceShade(()=>root,'case');
  function shadeStyles(){const f=filterFor(search.level());if(f===applied)return[];applied=f;return[[button,'filter',f],[field,'filter',f]];}
  const search=createNativeCaseSearch(world,{
   show(){if(!root)build();},
@@ -164,4 +155,24 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   },
  });
  world.nativeCaseSearch=search;return search;
+}
+// The shade of a port control that is part of the game picture (the search above, the camera options
+// tab of browser-camera-options.js): the picture's brightness level (43e770) as an SVG table filter
+// with the same byte transform (v>>3 + v>>2 and so on), so the control's pixels darken exactly as the
+// game's do; level 8 (full brightness) is no filter. A filter is made the first time it is used, in an
+// svg kept in the control's root(); name keeps the controls' filter ids apart.
+export function browserSurfaceShade(root,name){
+ let svg=null;const made=new Set();
+ return index=>{
+  if(index===8)return'';const id=`petz-${name}-shade-${index}`;
+  if(!made.has(index)){
+   const doc=root().ownerDocument,ns='http://www.w3.org/2000/svg',make=name=>doc.createElementNS(ns,name);
+   if(!svg){svg=make('svg');svg.setAttribute('width','0');svg.setAttribute('height','0');svg.setAttribute('aria-hidden','true');svg.style.position='absolute';root().appendChild(svg);}
+   const filter=make('filter'),transfer=make('feComponentTransfer'),table=Array.from(NATIVE_SURFACE_BRIGHTNESS_TRANSFORMS[index],v=>+(v/255).toFixed(6)).join(' ');
+   filter.setAttribute('id',id);filter.setAttribute('color-interpolation-filters','sRGB');
+   for(const channel of'RGB'){const f=make(`feFunc${channel}`);f.setAttribute('type','discrete');f.setAttribute('tableValues',table);transfer.appendChild(f);}
+   filter.appendChild(transfer);svg.appendChild(filter);made.add(index);
+  }
+  return`url(#${id})`;
+ };
 }

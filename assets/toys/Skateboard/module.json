@@ -1,0 +1,104 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Skateboard.toy",
+  "origin": "legacy download",
+  "size": 1687552,
+  "sha256": "f1948be33c213bb1f250add9936f6b4c8c0e75bdd2a9eb19b82f6386248ea176",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:skateboard",
+      "numericConflicts": [
+        {
+          "conflictsWith": "Resource/Toyz/Surprise.toy",
+          "numericId": 10178
+        }
+      ],
+      "originalNumericId": 10178,
+      "runtimeSupported": true
+    },
+    "loadIdentity": {
+      "category": 2,
+      "displayName": "Skateboard",
+      "internalName": "Sprite_Skateboard_X1",
+      "numericId": 10178,
+      "records": [
+        {
+          "category": 2,
+          "displayName": "Skateboard",
+          "internalName": "Sprite_Skateboard_X1",
+          "numericId": 10178
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Toyz\\Skateboard.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 12288,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 16384,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 24576,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 28672,
+        "size": 1650688,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 1679360,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 28672,
+      "size": 1649824
+    },
+    "sha256": {
+      "pe/headers.bin": "0d9a3943041d58ee1fc54b2859ee15340ca558da08b5e46ba2e24bb7e5d5faa5",
+      "pe/.text.bin": "94a1be12c04dc305b289d4a3b2a9af3e9723d5c947752b5d21dbcc7af535a340",
+      "pe/.rdata.bin": "7ecfbf425ff43f8696370b9b31af94755db662089f2c84f90a556ac55958b20e",
+      "pe/.data.bin": "787bfc863b41108a9f11bd230d82404ab12a60feac395222214aec4535b2a8d1",
+      "pe/.reloc.bin": "d903d0d0cab42ce1e6fda1347c17ab4757340be0e7105ef80012db5e41e197f6"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "SKATEBOARD_X1", "language": 1033, "codepage": 0, "rva": 30544, "size": 2012, "sha256": "c291ecf52a3495816ebed6ecc856e3f61cfcf4df3812d112321591909d9900a4", "kind": "filmstrips", "file": "filmstrips/SKATEBOARD_X1.flh", "note": {"label": "Skateboard"}},
+    {"type": "FLH", "name": "SKATEBOARD_X1_AWAY", "language": 1033, "codepage": 0, "rva": 32560, "size": 212, "sha256": "69ba1f90ffc37c1a11531ac7910f32a450dc77e5b5136df25d6435fe7dbbedb1", "kind": "filmstrips", "file": "filmstrips/SKATEBOARD_X1_AWAY.flh"},
+    {"type": "FLM", "name": "SKATEBOARD_X1", "language": 1033, "codepage": 0, "rva": 32776, "size": 941832, "sha256": "a8b8bee7fa9fa240652a52ec355ff701b037285d8cd4a953df6a777da9b53db5", "kind": "filmstrips", "file": "filmstrips/SKATEBOARD_X1.bmp", "note": {"frames": "filmstrips/SKATEBOARD_X1.flh", "palette": "game", "label": "Skateboard"}},
+    {"type": "FLM", "name": "SKATEBOARD_X1_AWAY", "language": 1033, "codepage": 0, "rva": 974608, "size": 6968, "sha256": "7e1c0b340cc3161b75de245361830513b0404f86dc77d53225cea67c3f437c1b", "kind": "filmstrips", "file": "filmstrips/SKATEBOARD_X1_AWAY.bmp", "note": {"frames": "filmstrips/SKATEBOARD_X1_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_SKATEBOARD_X1", "language": 1033, "codepage": 0, "rva": 981576, "size": 88, "sha256": "f74046ac4bd2e0f2ac07ed4a5fe63730f151343749705b9f5e223f8b66a67d63", "kind": "text", "file": "text/BEVENT_SKATEBOARD_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_SKATEBOARD_X1", "language": 1033, "codepage": 0, "rva": 981664, "size": 350, "sha256": "1a3d42c7ddfe72ca7e4761b0cde3b2b9f3948913d1b8cad06f2a759d81f7f298", "kind": "text", "file": "text/SOUNDS_SKATEBOARD_X1.txt"},
+    {"type": "WAV", "name": "TY_SKATEBOARD_DROP_1", "language": 1033, "codepage": 0, "rva": 982016, "size": 36932, "sha256": "e4379efe1678573bfa23ddd2ecc016359624703aba9b420543645793fb2430b1", "kind": "sounds", "file": "sounds/TY_SKATEBOARD_DROP_1.wav", "note": {"label": "ty_skateboard_drop_1"}},
+    {"type": "WAV", "name": "TY_SKATEBOARD_DROP_2", "language": 1033, "codepage": 0, "rva": 1018952, "size": 24800, "sha256": "776166f1af14cb7a00aefe6381463e0308f06e75d09a831439b0c24bdd61c2fe", "kind": "sounds", "file": "sounds/TY_SKATEBOARD_DROP_2.wav", "note": {"label": "ty_skateboard_drop_2"}},
+    {"type": "WAV", "name": "TY_SKATEBOARD_DROP_3", "language": 1033, "codepage": 0, "rva": 1043752, "size": 18312, "sha256": "837eb1ae1fe9e2e4175084b6fe53a1fb470b0a5843025f3c3e34802b783229ea", "kind": "sounds", "file": "sounds/TY_SKATEBOARD_DROP_3.wav", "note": {"label": "ty_skateboard_drop_3"}},
+    {"type": "WAV", "name": "TY_SKATEBOARD_DROP_4", "language": 1033, "codepage": 0, "rva": 1062064, "size": 25036, "sha256": "7e8363113d201017475ccb2f360a0a7646299dfa8dbb3b16a2b0d696264115c4", "kind": "sounds", "file": "sounds/TY_SKATEBOARD_DROP_4.wav", "note": {"label": "ty_skateboard_drop_4"}},
+    {"type": "WAV", "name": "TY_SKATEBOARD_DROP_5", "language": 1033, "codepage": 0, "rva": 1087104, "size": 24648, "sha256": "5b6d0aaa3097b61f17c7990694fa31e864a9bc00c08cef48567094bedea8258c", "kind": "sounds", "file": "sounds/TY_SKATEBOARD_DROP_5.wav", "note": {"label": "ty_skateboard_drop_5"}},
+    {"type": "WAV", "name": "TY_SKATEBOARD_PICKUP_1", "language": 1033, "codepage": 0, "rva": 1111752, "size": 23740, "sha256": "a1700894b8c3a171a71c78f9a115783265e4d525dfc4f9801e8cc2969da8b614", "kind": "sounds", "file": "sounds/TY_SKATEBOARD_PICKUP_1.wav", "note": {"label": "ty_skateboard_pickup_1"}},
+    {"type": "WAV", "name": "TY_SKATEBOARD_PICKUP_2", "language": 1033, "codepage": 0, "rva": 1135496, "size": 23596, "sha256": "e865be768cd9997da5ea785a7c79093700652d2fcc04595b69902e7697c242b4", "kind": "sounds", "file": "sounds/TY_SKATEBOARD_PICKUP_2.wav", "note": {"label": "ty_skateboard_pickup_2"}},
+    {"type": "WAV", "name": "TY_SKATEBOARD_PICKUP_3", "language": 1033, "codepage": 0, "rva": 1159096, "size": 29268, "sha256": "5d847aa77703d25abab8d501fde843a1ac94694d0b11f0997f78845a4df0e7a9", "kind": "sounds", "file": "sounds/TY_SKATEBOARD_PICKUP_3.wav", "note": {"label": "ty_skateboard_pickup_3"}},
+    {"type": "WAV", "name": "TY_SKATEBOARD_PICKUP_4", "language": 1033, "codepage": 0, "rva": 1188368, "size": 28688, "sha256": "b1327148513d663f4ec37425a89b70065cdd9af14405f9aaa9e7efcc4426d7f7", "kind": "sounds", "file": "sounds/TY_SKATEBOARD_PICKUP_4.wav", "note": {"label": "ty_skateboard_pickup_4"}},
+    {"type": "WAV", "name": "TY_SKATEBOARD_PICKUP_5", "language": 1033, "codepage": 0, "rva": 1217056, "size": 19800, "sha256": "012f12405bbbc1cee518b47e0df83b6eb70a400057f850c1d401cfce429f41e3", "kind": "sounds", "file": "sounds/TY_SKATEBOARD_PICKUP_5.wav", "note": {"label": "ty_skateboard_pickup_5"}},
+    {"type": "WAV", "name": "TY_SKATEBOARD_ROLL_1", "language": 1033, "codepage": 0, "rva": 1236856, "size": 441450, "sha256": "8796793532afaf40f6d1dbe2400d924714bb38fb9f9ad9fab6c4174ba7a27bc4", "kind": "sounds", "file": "sounds/TY_SKATEBOARD_ROLL_1.wav", "note": {"label": "ty_skateboard_roll_1"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 1678312, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 1678392, "size": 98, "sha256": "b987e320dca9fbc6dc9ab7483549471414ea8d9262a48c99061d820c7c52fcbc", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 30464, "size": 76, "sha256": "d2a9ef550541334326ea6eaaaf97a75776af051a75a52edb0ef02128afce9ac3", "kind": "load info", "file": "load info.json"}
+  ]
+}

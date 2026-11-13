@@ -1,0 +1,24 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Define Areas",
+  "x": 0,
+  "y": 0,
+  "width": 314,
+  "height": 154,
+  "style": "0x80C000C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": 206,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 10001, "class": "Button", "text": "Next", "x": 199, "y": 131, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 10000, "class": "Button", "text": "Prev", "x": 64, "y": 132, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4974, "class": "Static", "text": "", "x": 13, "y": 14, "width": 51, "height": 65, "style": "0x40000007", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Good Work!  Now it's time to define areas.  A example of an area is \"carpet\" or \"soft\".  The area of a background determines the kind of sound Petz make as they walk over it.", "x": 70, "y": 23, "width": 214, "height": 24, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "To define an area, click the \"New Area\" button below.  A new area will appear in the playpen.  Click and drag along the edges to resize.  Click in the center to move.  And right-click your mouse to adjust properties.", "x": 67, "y": 56, "width": 234, "height": 28, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1258, "class": "Button", "text": "New Area", "x": 25, "y": 96, "width": 77, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1236, "class": "Button", "text": "Remove All Areas", "x": 117, "y": 96, "width": 88, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1239, "class": "Button", "text": "Press To Hide", "x": 217, "y": 96, "width": 72, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

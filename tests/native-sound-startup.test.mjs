@@ -242,9 +242,9 @@ test("fgets finishes an unterminated final line without peeking outside exact al
 
 test("original Editor sound-list final bird-call line survives bounded XMemory line reading",async context=>{
  const {existsSync}=await import('node:fs'),{spawnSync}=await import('node:child_process');
- if(!existsSync('assets/source/Resource/Area/Editor.env')){context.skip('Imported original Editor required');return;}
+ if(!existsSync('build/assets/source/Resource/Area/Editor.env')){context.skip('Imported original Editor required');return;}
  const python=process.env.PETZ_TEST_PYTHON??(process.platform==='win32'?'.venv/Scripts/python.exe':'.venv/bin/python');
- const result=spawnSync(python,['-c',"from pathlib import Path; import base64; from petz.assets import PeFile; print(base64.b64encode(PeFile(Path('assets/source/Resource/Area/Editor.env')).get('TXT','SOUNDS_AREA_EDITOR')).decode())"],{encoding:'utf8'});
+ const result=spawnSync(python,['-c',"from pathlib import Path; import base64; from petz.assets import PeFile; print(base64.b64encode(PeFile(Path('build/assets/source/Resource/Area/Editor.env')).get('TXT','SOUNDS_AREA_EDITOR')).decode())"],{encoding:'utf8'});
  assert.equal(result.status,0,result.stderr);const original=Buffer.from(result.stdout.trim(),'base64');
  const {createHash}=await import('node:crypto');
  assert.equal(createHash('sha256').update(original).digest('hex'),'4929065b432de86b1435a90a84e37d2c059fcc75a984b3d1c511b6f0353bcefb');

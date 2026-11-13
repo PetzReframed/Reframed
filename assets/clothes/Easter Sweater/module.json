@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Easter Sweater.clo",
+  "origin": "installation",
+  "size": 120781,
+  "sha256": "7565e2559c78726eff4f81112530e3499c255d06a994cf5278d1167592dadf3b",
+  "manifest": {
+    "source": "Resource/Clothes/Easter Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 60544
+    },
+    "sha256": {
+      "pe/headers.bin": "7166001a3577c621a4ec62b8fd2a0f6f17a4d7e8e0245b1dfad385cd6f97f89e",
+      "pe/.text.bin": "9a35fc79d8feabf479b820aaa76543a2252afe649fce8068e64b7c0953eeed1c",
+      "pe/.rdata.bin": "3e706de4f5c5921f7f708a5575c4b983635ac89b26e4824fbeb70e7b5ebe812f",
+      "pe/.data.bin": "c565b0ebb86ca27761ae4e32d51a9df4ad893480589a8b1692504c7f23d1d958",
+      "pe/.reloc.bin": "16e20f35f3263e0855ace92b5521eabfa1fb10840ae0acd8a07d17e2ba8c9de6",
+      "pe/debug.bin": "df2f4e4f8dcc0691b87fe6d48c00d947f05b0ca10fb441b62e0be6d9640f5928"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "FLOWER3", "language": 1033, "codepage": 0, "rva": 71464, "size": 5172, "sha256": "e265006dc43862db05d8555c696408836cafab155789d9919e688d7c84f76da1", "kind": "bitmaps", "file": "bitmaps/FLOWER3.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERFLOWER3", "language": 1033, "codepage": 0, "rva": 17360, "size": 1853, "sha256": "f3936b7f7af6d5a3de52c51712245f240648b4cbeec84523a69d5185b72abb88", "kind": "lnz", "file": "lnz/CLOT_SWEATERFLOWER3.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERFLOWER3", "language": 1033, "codepage": 0, "rva": 19216, "size": 47153, "sha256": "7794bba223845877ca1998372e63350177a01de5a32d61b1624a514d8a91e95a", "kind": "sprites", "file": "sprites/CLOT_SWEATERFLOWER3.spr", "note": {"label": "Easter Sweater", "preview": "sprites/CLOT_SWEATERFLOWER3.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERFLOWER3_AWAY", "language": 1033, "codepage": 0, "rva": 66376, "size": 5086, "sha256": "4ae6a8e1315e0a67e885fb4643611c9fda8028309592d5ac6d67afa0c6acf595", "kind": "sprites", "file": "sprites/CLOT_SWEATERFLOWER3_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERFLOWER3_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERFLOWER3", "language": 1033, "codepage": 0, "rva": 17312, "size": 42, "sha256": "8138d3f7969909e6686e19a79b4dd6e2cce9614d2d975d87b793180963711043", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERFLOWER3.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERFLOWER3", "language": 1033, "codepage": 0, "rva": 76640, "size": 73, "sha256": "420091e39c3c977447d8869f7f77f9ecd43637d50a461afb9e1c36860ebf4a62", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERFLOWER3.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 76720, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 76800, "size": 126, "sha256": "0f6efa159bef8c21d649074097000b74ab31abd245b13e96f601b3faf403b508", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17232, "size": 76, "sha256": "0d3a76e7193116f67ca735d49abca6f144b36bd97d6f9b45dc02ceb11ace3746", "kind": "load info", "file": "load info.json"}
+  ]
+}

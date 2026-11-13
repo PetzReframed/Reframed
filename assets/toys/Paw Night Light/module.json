@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Paw Night Light.toy",
+  "origin": "installation",
+  "size": 109114,
+  "sha256": "49968b0786f924df2379092e829effc7ad55a16290914aa048a16997b6ed015e",
+  "manifest": {
+    "source": "Resource/Toyz/Paw Night Light.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 36864,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 61440,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 65536,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 34392
+    },
+    "sha256": {
+      "pe/headers.bin": "278c578cb54495f7915c5b00f9f7b014c15799ac706b7d1fbd9ebfc0e5c0701a",
+      "pe/.text.bin": "69a7c62c9d5980d2ec52ad9860791cd53cf3499d4b325272aa505a537dc89bfb",
+      "pe/.rdata.bin": "29f217bcc8b8fd0f7a48c1e3cff9c3b45f9de0f1c732c07e865333d39fc16a78",
+      "pe/.data.bin": "5e28a44f47d746ff0d52ab8f01fd72030b8779983a4203fc1dbb16e6b0143de1",
+      "pe/.reloc.bin": "47d8c7199f54d53c73df522b6b9e0df98540a670954bbf3231c82ed7aa0e978c",
+      "pe/debug.bin": "308f8dbe2686ae6d00e8c428e2bcdf1011f19b54b4529a0c9988ae2818713a1c"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "CLOC_P1", "language": 1033, "codepage": 0, "rva": 25232, "size": 26037, "sha256": "9cc0c1d244cd15dbeff386223e29b7ae9b5dee0a559a58fbadcd230c1fa0ec95", "kind": "sprites", "file": "sprites/CLOC_P1.spr", "note": {"label": "Paw Night Light", "preview": "sprites/CLOC_P1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOC_P1_AWAY", "language": 1033, "codepage": 0, "rva": 51272, "size": 7337, "sha256": "120f7a671f176ea6eb44904e255804809a008c9257140f141f22fc1a1d7b6bbf", "kind": "sprites", "file": "sprites/CLOC_P1_AWAY.spr", "note": {"preview": "sprites/CLOC_P1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOC_P1", "language": 1033, "codepage": 0, "rva": 58616, "size": 42, "sha256": "13f6dd2f877f168dd705831482a8badbc5d3d0d8b93763704a7b1622d17936d5", "kind": "text", "file": "text/BEVENT_CLOC_P1.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOC_P1", "language": 1033, "codepage": 0, "rva": 58664, "size": 112, "sha256": "1d0a5b8d43d5279a224728aef510d7757049f459b7b95620f627bbbe541c6a29", "kind": "text", "file": "text/SOUNDS_CLOC_P1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 58776, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 58856, "size": 106, "sha256": "eab38a0b6b13cad1a2c09c2bd592de307ef8cc0cd87dcc25ff4b440f9e27206a", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25152, "size": 76, "sha256": "99913e08da7646c95c192eef7322b5ca22ad9d6c0d2dd9682a2234f01e1cf3f2", "kind": "load info", "file": "load info.json"}
+  ]
+}

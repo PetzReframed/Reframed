@@ -104,3 +104,17 @@ test('Save Now replaces a registered custom scene, retires its deleting head and
  f.world.loadNativeEditorCustomScene1000bdc0=()=>{loaded++;assert.equal(deleted,1);assert.equal(borrowed.fieldc,null);assert.throws(()=>f.heap.bytes(previous),/freed/);};
  assert.equal(drive(f.api.saveTask(f.area),[1]).result,1);assert.equal(deleted,1);assert.equal(loaded,1);assert.equal(f.heap.bytes(f.area).length,0x102c);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });
+// The replaced room's destructor ends in ~DownloadArea 4afee0, which writes the window's place (s_AreaLoc 66a0c8) to the
+// options and empties it (4affcc..4affdb); the new room's Area::RealInitArea 4ad790 does not fill it again. The next
+// room's MoveMyWindow 4b0bb0 places the window from it, so Save Now leaves the place as it was.
+test('Save Now over a registered custom scene keeps the place of the window',()=>{
+ const f=fixture(),registration=createNativeAreaRegistration(f.world),manager=f.world.global66a810;
+ Object.assign(manager,{field34:null,field38:0,field3c:0});delete f.world.findNativeArea4ced30;
+ const name=ansi('Saved Garden');createNativeMenuStrings(f.world).assignText(f.slot(0xdbc),name);
+ const previous=createNativeEditorAreaConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x102c),module);
+ f.heap.bytes(previous,0x32a,260).set(name);previous.fielddd4=22;registration.add(manager,previous);registration.add(manager,f.area);
+ const place=f.world.global66a0c8={field0:10,field4:20,field8:650,fieldc:500,flag10:0,flag11:0},rect=()=>[place.field0,place.field4,place.field8,place.fieldc];let written=null;
+ f.world.destroyNativeEditorArea1000b610=()=>{written=rect();place.field0=place.field4=place.field8=place.fieldc=0;}; // as the destructor leaves it
+ f.world.loadNativeEditorCustomScene1000bdc0=()=>assert.deepEqual(rect(),[10,20,650,500]);
+ assert.equal(drive(f.api.saveTask(f.area),[1]).result,1);assert.deepEqual(written,[10,20,650,500]);assert.deepEqual(rect(),[10,20,650,500]);
+});

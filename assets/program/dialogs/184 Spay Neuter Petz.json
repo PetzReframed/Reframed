@@ -1,0 +1,21 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Spay/Neuter Petz",
+  "x": 0,
+  "y": 0,
+  "width": 180,
+  "height": 186,
+  "style": "0x80C808C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "Yes", "x": 40, "y": 156, "width": 40, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 2, "class": "Button", "text": "No", "x": 99, "y": 156, "width": 40, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1189, "class": "Static", "text": "", "x": 51, "y": 17, "width": 77, "height": 55, "style": "0x50000007", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1190, "class": "Static", "text": "If you %s %s, %s will no longer be able to breed.", "x": 22, "y": 86, "width": 135, "height": 22, "style": "0x50020001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1191, "class": "Static", "text": "Are you sure you want to %s %s?", "x": 22, "y": 120, "width": 135, "height": 22, "style": "0x50020001", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

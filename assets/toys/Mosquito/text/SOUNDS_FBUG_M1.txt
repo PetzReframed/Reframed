@@ -1,0 +1,7 @@
+Sounds root path=Art\Sprites\Toyz\FBug_M1\sounds
+mosquito01.WAV
+mosquito02.WAV
+mosquito03.WAV
+mosquito04.WAV
+mosquito05.WAV
+mosquito06.WAV

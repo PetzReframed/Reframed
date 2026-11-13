@@ -206,6 +206,22 @@ function cameraOptions(workspace,scale,style){
   style(button,{paddingTop:Math.max(0,size-9)+'px',paddingLeft:side+'px',paddingRight:side+'px',left:-side+'px'});
   if(w>0)style(button.firstElementChild,{transformOrigin:'50% 100%',transform:`scale(${size/w})`});}
 }
+// The clothes closet's strip (browser-clothes-closet-filter.js) in phone mode: 23 pixels of the game picture are too low
+// to touch, and a taller strip inside the cabinet would cover its top shelf. So the painted bar keeps the cabinet's width
+// and stands on the cabinet's top edge, over the cabinet's whole width (the strip's stand), 52 pixels high on the screen: inside its wood, the field
+// with 16-pixel text and, 44 pixels wide, the kind list as its arrow alone (the list it opens names the kinds), both 44
+// pixels high. The field's magnifier and clear button are left out for room; its "no clothes match" line is 16-pixel
+// text. A narrow window without touch keeps the hanging strip, scaled with the picture.
+function closetFilter(workspace,scale,style){
+ for(const bar of workspace.querySelectorAll('[data-closet-filter-bar]')){const k=52/(23*scale),control=(23*44/52)+'px',text=(16*23/52)+'px',paired=bar.querySelector('[data-closet-filter-field]')!==null;
+  const [offset,wide]=(bar.parentElement.dataset.closetFilterStand??'0,0').split(',').map(Number);
+  style(bar,{left:offset+'px',width:(wide>0?wide/k+'px':(100/k)+'%'),transformOrigin:'0 100%',transform:`translateY(-23px) scale(${k})`,alignItems:'center',padding:'0 1.5px',gap:'1.5px',borderWidth:'0.5px'});
+  for(const part of bar.querySelectorAll('[data-closet-filter-clear],[data-closet-filter-icon]'))style(part,{display:'none'});
+  for(const box of bar.querySelectorAll('[data-closet-filter-field],[data-closet-filter-kind]'))style(box,{height:control});
+  for(const edit of bar.querySelectorAll('input'))style(edit,{fontSize:text,padding:'0 3px',borderWidth:'0.5px'});
+  for(const select of bar.querySelectorAll('select')){style(select,{fontSize:text,borderWidth:'0.5px'});if(paired){style(select,{width:control,padding:'0',color:'transparent'});style(select.nextElementSibling,{right:'6.5px',top:'8px'});}}
+  for(const hint of bar.parentElement.parentElement.querySelectorAll('[data-closet-filter-empty]'))style(hint,{transform:`translate(-50%,-50%) scale(${16/(12*scale)})`});}
+}
 function photoDialog(dialog,width,height,scale,style){
  if(dialog.dataset.nativeDialogId!=='135')return false;
  const control=id=>dialog.querySelector(`[data-native-control-id="${id}"]`),picture=control(1110),client=picture?.parentElement,canvas=client?.querySelector(':scope > canvas');
@@ -264,8 +280,10 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
  function zoomAt(scale,clientX,clientY){if(!geometry)return;const c=corner(),px=(clientX-c.left)/state.scale,py=(clientY-c.top)/state.scale,k=Math.min(geometry.max,Math.max(1,scale))/zoom.scale;zoom={scale:zoom.scale*k,x:px-(px-zoom.x)*k,y:py-(py-zoom.y)*k};applyZoom();report(zoom.scale>1);}
  function panBy(dx,dy){if(!geometry)return false;const before=zoom;zoom={...zoom,x:zoom.x+dx/state.scale,y:zoom.y+dy/state.scale};applyZoom();return zoom.x!==before.x||zoom.y!==before.y;}
  function toggleZoom(){if(!geometry)return;if(zoom.scale>1){zoom={scale:1,x:0,y:0};applyZoom();report(false);return;}const c=corner();zoomAt(BROWSER_MOBILE_ZOOM_STEP,c.left+geometry.cw*state.scale/2,c.top+geometry.ch*state.scale/2);}
- // Two fingers on the picture belong to the view. The first finger's native press is cancelled (the game's
- // own cancellation path, as when the browser takes a touch), not released on whatever lies under it.
+ // Two fingers on the picture belong to the view. The first finger's native press is cancelled with a pointercancel
+ // marked viewGesture: it comes up without acting on whatever lies under it (an abandoned press,
+ // browser-application-client-input.js and browser-application-input-platform.js), and a carried pet or toy is let go
+ // where it hangs.
  const fingers=new Map();let pinch=null,taking=false,edge=0;
  const span=()=>{const [a,b]=[...fingers.values()];return{distance:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2};};
  const drift=()=>{
@@ -296,15 +314,24 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   const {width,height,pinched}=browserMobileViewport(view);
   // Browser pinch zoom magnifies the existing layout; fitting again would undo it.
   if(pinched&&state)return state;
+  // The viewport this arrangement is for (resized, below). Phone mode is known before the desktop styles come back.
+  arranged={width,height,pinched};const phone=touchBar?.capable()===true;
   const dialogScroll=new Map();for(const dialog of workspace.querySelectorAll('[data-native-dialog-id="183"],[data-native-dialog-id="160"],[data-native-dialog-id="163"],[data-native-dialog-id="164"],[data-native-dialog-id="2006"],[data-native-dialog-id="2007"],[data-native-dialog-id="2000"]')){const client=dialog.querySelector('[data-native-control-id="1184"],[data-native-control-id="1102"],[data-native-control-id="10002"],[data-native-control-id="1"]')?.parentElement;if(client)dialogScroll.set(dialog,{top:client.scrollTop,left:client.scrollLeft,focused:doc.activeElement});}
+  // A browser panel's lists keep their place too: restore() gives their rows the desktop height for a moment, and the
+  // layout read before they are restyled would clamp a scroll made at the phone height (Local Files' lists).
+  const panelScroll=[...workspace.querySelectorAll('[data-browser-options] .nd-scroll,[data-browser-options] [role=listbox]')].filter(e=>e.scrollTop>0).map(e=>[e,e.scrollTop]);
   restore();
   if(width>=1056){state={mobile:false,scale:1,width:1024,height:768};geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);return state;}
-  style(page,{padding:'8px',maxWidth:'100%',margin:'0 auto'});
-  const phone=touchBar?.capable()===true,top=Math.max(0,viewport.getBoundingClientRect().top),availableWidth=Math.max(1,viewport.clientWidth),place=browserMobilePlacement(availableWidth,height-top,{bar:phone}),{availableHeight,side}=place,fit={scale:place.scale,width:place.width,height:place.height};
+  // In phone mode the page is a flex box from one arrangement to the next: a column while it is measured (the places a
+  // block gives), then a row or a column. Made a block even for a moment, the browser would rebuild the layout of the
+  // whole page, which gives every scroll box in it a new identity in its compositor; a scroll the compositor asks the
+  // page about meanwhile is dropped (a port window's list, a scroll box drawn into the page, does not scroll).
+  style(page,{padding:'8px',maxWidth:'100%',margin:'0 auto',...(phone?{display:'flex',flexDirection:'column'}:{})});
+  const top=Math.max(0,viewport.getBoundingClientRect().top),availableWidth=Math.max(1,viewport.clientWidth),place=browserMobilePlacement(availableWidth,height-top,{bar:phone}),{availableHeight,side}=place,fit={scale:place.scale,width:place.width,height:place.height};
   // The workspace is scaled and raised by its unshown rows; the viewport clips them at its top edge and nowhere
   // else, since menus, popups and dialogs may reach past the fitted game.
   state={mobile:true,...fit,side,zoom:1};style(viewport,{height:fit.height+'px',width:fit.width+'px',flex:'none',overflow:'visible',clipPath:'inset(0 -100vmax -100vmax)'});style(workspace,{transformOrigin:'0 0',transform:`scale(${fit.scale}) translateY(${-BROWSER_GAME_TOP}px)`,marginTop:'0',overflow:'visible'});
-  if(side){style(page,{display:'flex',alignItems:'flex-end',gap:'8px'});style(viewport,{marginBottom:'0'});style(touchBar.element,{width:BROWSER_TOUCH_COLUMN+'px',flex:'none'});}
+  if(side){style(page,{display:'flex',flexDirection:'row',alignItems:'flex-end',gap:'8px'});style(viewport,{marginBottom:'0'});style(touchBar.element,{width:BROWSER_TOUCH_COLUMN+'px',flex:'none'});}
   else if(phone){style(page,{display:'flex',flexDirection:'column',boxSizing:'border-box',minHeight:Math.max(0,height-Math.max(0,page.getBoundingClientRect().top))+'px'});style(touchBar.element,{marginTop:'auto'});}
   if(phone)style(doc.documentElement,{overscrollBehavior:'none'});
   // The magnified view: what the client measures unmagnified, and the room the page has for its window.
@@ -327,6 +354,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   // Browser panels reflow at readable CSS dimensions; native dialogs keep
   // their authored controls and receive an independent, bounded visual fit.
   for(const overlay of workspace.querySelectorAll('[data-browser-options]'))browserOptions(overlay,availableWidth,availableHeight,fit.scale,style);
+  for(const [element,top]of panelScroll)if(element.isConnected&&element.scrollTop!==top)element.scrollTop=top;
   for(const dialog of workspace.querySelectorAll('[data-native-dialog-id]')){
    if(generalOptions(dialog,availableWidth,availableHeight,fit.scale,style))continue;
    if(petProfile(dialog,availableWidth,availableHeight,fit.scale,style,dialogScroll.get(dialog)))continue;
@@ -338,6 +366,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    style(dialog,{transformOrigin:'0 0',transform:`translate(${target.left/fit.scale-dialog.offsetLeft}px,${target.top/fit.scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${target.scale/fit.scale})`});
   }
   cameraOptions(workspace,fit.scale,style);
+  if(phone)closetFilter(workspace,fit.scale,style);
   for(const popup of workspace.querySelectorAll('[data-native-popup],[data-native-submenu-panel]')){
    // A popup the game opened at a point of its picture follows that point into the magnified view.
    let left=popup.offsetLeft*fit.scale,up=(popup.offsetTop-BROWSER_GAME_TOP)*fit.scale;const g=geometry;
@@ -349,8 +378,13 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   return state;
  }
  const queue=()=>{if(disposed||scheduled)return;scheduled=true;view.requestAnimationFrame(()=>{scheduled=false;refresh();});};
+ // A resize arranges the page again only when the viewport is not the one it was arranged for. Arranging puts the desktop
+ // styles back for a moment to measure them; where scroll bars take room (a desktop browser, not a phone) the page's own
+ // scroll bar comes and goes meanwhile, which the browser reports on the next frame as a resize of the visual viewport.
+ // Answered by arranging again, the page would arrange itself on every frame.
+ let arranged=null;const resized=()=>{const now=browserMobileViewport(view);if(arranged&&now.width===arranged.width&&now.height===arranged.height&&now.pinched===arranged.pinched)return;queue();};
  const mutation=new view.MutationObserver(queue);mutation.observe(workspace,{childList:true,subtree:true});
  const resize=typeof view.ResizeObserver==='function'?new view.ResizeObserver(queue):null;resize?.observe(viewport);
- view.addEventListener('resize',queue);view.visualViewport?.addEventListener('resize',queue);refresh();
- return{refresh,toggleZoom,zoomAt,panBy,snapshot:()=>state,dispose(){if(disposed)return;disposed=true;mutation.disconnect();resize?.disconnect();view.removeEventListener('resize',queue);view.visualViewport?.removeEventListener('resize',queue);doc.removeEventListener('pointerdown',down,true);doc.removeEventListener('pointermove',move,true);for(const type of ['pointerup','pointercancel'])doc.removeEventListener(type,up,true);view.removeEventListener('blur',blur);unpublish();restore();}};
+ view.addEventListener('resize',resized);view.visualViewport?.addEventListener('resize',resized);refresh();
+ return{refresh,toggleZoom,zoomAt,panBy,snapshot:()=>state,dispose(){if(disposed)return;disposed=true;mutation.disconnect();resize?.disconnect();view.removeEventListener('resize',resized);view.visualViewport?.removeEventListener('resize',resized);doc.removeEventListener('pointerdown',down,true);doc.removeEventListener('pointermove',move,true);for(const type of ['pointerup','pointercancel'])doc.removeEventListener(type,up,true);view.removeEventListener('blur',blur);unpublish();restore();}};
 }

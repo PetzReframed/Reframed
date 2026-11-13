@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Uncle Sam Sweater.clo",
+  "origin": "installation",
+  "size": 116616,
+  "sha256": "adc551c1a3f54ca464fe78565500b908ae95b5d1e74c9c76c5138ad5ab023e1d",
+  "manifest": {
+    "source": "Resource/Clothes/Uncle Sam Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 56984
+    },
+    "sha256": {
+      "pe/headers.bin": "ff10b6d513ab459de4f6661a44f1f496990ed998492690f941190985192ae0be",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "c555cc1e2adbe76128e879fcafe435940ec36e429c2f29453476d940721d5db0",
+      "pe/.data.bin": "9c5b339177a34fcd4386c7fc150771a0a8ff6a703bc4f9b94d5897f0a0764361",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "7408d314a34ca1cf8cd97b9efc7471aa7c8871bd5843f507c41af2b0938c9cde"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "STARS", "language": 1033, "codepage": 0, "rva": 71080, "size": 2068, "sha256": "e05b65a77ea290a0df4b431a1ecb8ab07475eb27c62521016d6506fc23816999", "kind": "bitmaps", "file": "bitmaps/STARS.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERSTAR", "language": 1033, "codepage": 0, "rva": 17328, "size": 1431, "sha256": "3ac3b54c4dc8fbb3339978c656ff4d119234c4f66ff75efbfe7a03d8f2ac940f", "kind": "lnz", "file": "lnz/CLOT_SWEATERSTAR.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERSTAR", "language": 1033, "codepage": 0, "rva": 18760, "size": 47153, "sha256": "949d64fad602aabe19dacfd92b8b232e061026a0a7d79d0a2e4e867352696cbb", "kind": "sprites", "file": "sprites/CLOT_SWEATERSTAR.spr", "note": {"label": "Uncle Sam Sweater", "preview": "sprites/CLOT_SWEATERSTAR.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERSTAR_AWAY", "language": 1033, "codepage": 0, "rva": 65920, "size": 5086, "sha256": "8721c23f6f3b573f9842b2168d423ed6521d9a4a52951da6fcd91a4a7b844cbb", "kind": "sprites", "file": "sprites/CLOT_SWEATERSTAR_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERSTAR_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERSTAR", "language": 1033, "codepage": 0, "rva": 17280, "size": 42, "sha256": "6300107cfa5623378da71d19890e325979014d4f86de425774e163f384f12492", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERSTAR.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERSTAR", "language": 1033, "codepage": 0, "rva": 71008, "size": 70, "sha256": "13266dcd94d0bd40d9811c1582f0e4d1e6f6a0656d8b68e54d1effcae2443536", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERSTAR.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 73152, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 73232, "size": 132, "sha256": "a12114d8ae06cc712bc8328b0ec1cbf3983bffc68ae796fa3749e0acaf9c7306", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17200, "size": 76, "sha256": "c442fa8db06f4e8ef4044ddeb376ede67a5f62e22c6b693bf42c24663f31ae76", "kind": "load info", "file": "load info.json"}
+  ]
+}

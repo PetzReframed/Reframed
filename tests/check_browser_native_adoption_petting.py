@@ -9,6 +9,7 @@ tick, as the Node petting observation does. It requires no fault, StatePetting
 leaving the petting states again after release."""
 import json, threading, time
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 

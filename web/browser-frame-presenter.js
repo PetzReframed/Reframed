@@ -29,14 +29,25 @@
 // A record {seq, element, x, y, hidden, dx, dy, styles} sets its styles once,
 // then the element's left, top and hidden; a record older (seq) than one
 // already shown for its element is skipped.
+// gpuDrawing (General Options > Use GPU drawing, a setting with enabled and subscribe; off when absent): while
+// on, the in-between phases are composed by browser-frame-gpu.js, and by the lines below whenever it reports
+// that it did not draw one. drawing() is its state, or null while the option is off.
 import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from './browser-frame-motion.js';
 import {createBrowserFrameProducer} from './browser-frame-producer.js';
+import {createBrowserFrameGpu} from './browser-frame-gpu.js';
 import {browserFramePhaseRate} from './browser-game-speed.js';
-export function createBrowserFramePresenter(view,{interpolation='pose'}={}){
+export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawing=null}={}){
  if(typeof view?.requestAnimationFrame!=='function'||typeof view.cancelAnimationFrame!=='function')throw TypeError('Frame presenter requires requestAnimationFrame.');
  const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60,frames=0,selected=60,speed=1;
  let producer=null;const snapshots=new Map(),snapshotRecords=new Map();
  const counts={published:0,presented:0,skipped:0},intervals=[],shownAt=new Map(),marked=new Set(),waiters=[],overlays=[],overlaid=new WeakMap();
+ let gpu=null;
+ function useGpu(on){
+  if(on===(gpu!==null))return;
+  if(!on){gpu.dispose();gpu=null;return;}
+  // When it stops drawing by itself, the phases showing now are composed again, by the canvas path.
+  gpu=createBrowserFrameGpu(view,{onChange(){for(const m of motions.values())m.phase=null;if(motions.size)schedule();}});
+ }
  function published(key,unshown){
   if(marked.has(key))return;
   if(!marked.size)queueMicrotask(()=>marked.clear());
@@ -63,8 +74,8 @@ export function createBrowserFramePresenter(view,{interpolation='pose'}={}){
    if(m.overlays&&phase!==m.phase)for(const o of m.overlays)place(o,phase);
    if(phase!==m.phase||m.posesShown!==m.poses){
     m.phase=phase;m.posesShown=m.poses;shownNew=true;
-    if(m.motion){const {patch,base}=m.motion;context.putImageData(new view.ImageData(composeBrowserFrameMotion(patch,base,phase),patch.width,patch.height),patch.x,patch.y);}
-    if(m.poses){const p=m.poses;context.putImageData(new view.ImageData(composeBrowserFramePoses(p,phase),p.width,p.height),p.x,p.y);}
+    if(m.motion&&!gpu?.motion(context,m.motion,phase)){const {patch,base}=m.motion;context.putImageData(new view.ImageData(composeBrowserFrameMotion(patch,base,phase),patch.width,patch.height),patch.x,patch.y);}
+    if(m.poses&&!gpu?.poses(context,m.poses,phase)){const p=m.poses;context.putImageData(new view.ImageData(composeBrowserFramePoses(p,phase),p.width,p.height),p.x,p.y);}
    }
    if(t>=1)motions.delete(visible);
   }
@@ -139,9 +150,11 @@ export function createBrowserFramePresenter(view,{interpolation='pose'}={}){
   pending:()=>pending.size+submitted.size+motions.size+snapshots.size,
   stats:()=>({...counts,intervals:intervals.slice()}),
   frames:()=>frames,
+  drawing:()=>gpu?.state()??null,
   unshown:()=>pending.size+submitted.size+snapshots.size>0,
   afterPresent(fn){waiters.push(fn);schedule();},
   overlay(backing,record){if(producer?.interpolating()){producer.overlay(backing,record);return;}queueDirectRecords(backing,[record]);schedule();},
  });
+ if(gpuDrawing){useGpu(gpuDrawing.enabled===true);gpuDrawing.subscribe(value=>useGpu(value===true));}
  return api;
 }

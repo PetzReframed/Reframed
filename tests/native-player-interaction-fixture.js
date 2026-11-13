@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {createNativeWorldUpdate} from '../web/native-world-update.js';
 import {createNativePetSocialAwareness} from '../web/native-pet-social-awareness.js';
 import {createNativeBannerSpriteConstruction} from '../web/native-banner-sprite-construction.js';

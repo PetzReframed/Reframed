@@ -1,0 +1,29 @@
+{
+  "template": "DIALOG",
+  "caption": "Postcards",
+  "x": 0,
+  "y": 0,
+  "width": 406,
+  "height": 277,
+  "style": "0x90C800C0",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1311, "class": "Static", "text": "", "x": 13, "y": 15, "width": 38, "height": 33, "style": "0x50000007", "exStyle": "0x00000000"},
+    {"id": 1303, "class": "Button", "text": "&<", "x": 60, "y": 15, "width": 14, "height": 72, "style": "0x50010F00", "exStyle": "0x00000000"},
+    {"id": 1268, "class": "Button", "text": "&>", "x": 380, "y": 15, "width": 14, "height": 72, "style": "0x50010F00", "exStyle": "0x00000000"},
+    {"id": 1308, "class": "Static", "text": "", "x": 13, "y": 95, "width": 258, "height": 165, "style": "0x50000007", "exStyle": "0x00000000"},
+    {"id": 1304, "class": "Button", "text": "&Browse For Picture", "x": 306, "y": 94, "width": 86, "height": 14, "style": "0x50010F00", "exStyle": "0x00000000"},
+    {"id": 4, "class": "Button", "text": "&Save", "x": 306, "y": 122, "width": 86, "height": 14, "style": "0x50010F01", "exStyle": "0x00000000"},
+    {"id": 3, "class": "Button", "text": "&Cancel", "x": 306, "y": 150, "width": 86, "height": 14, "style": "0x50010F00", "exStyle": "0x00000000"},
+    {"id": 1305, "class": "Button", "text": "Button1", "x": 79, "y": 15, "width": 93, "height": 72, "style": "0x5001808B", "exStyle": "0x00000000"},
+    {"id": 1306, "class": "Button", "text": "Button1", "x": 180, "y": 15, "width": 93, "height": 72, "style": "0x5001808B", "exStyle": "0x00000000"},
+    {"id": 1307, "class": "Button", "text": "2", "x": 279, "y": 15, "width": 93, "height": 72, "style": "0x5001808B", "exStyle": "0x00000000"},
+    {"id": 1314, "class": "Button", "text": "Up", "x": 334, "y": 175, "width": 26, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 1315, "class": "Button", "text": "Right", "x": 347, "y": 189, "width": 26, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 1316, "class": "Button", "text": "Left", "x": 321, "y": 189, "width": 26, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 1317, "class": "Button", "text": "Down", "x": 334, "y": 203, "width": 26, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"}
+  ]
+}

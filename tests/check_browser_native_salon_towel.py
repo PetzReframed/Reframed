@@ -228,14 +228,21 @@ def activated_start(context, origin, runtime):
     from tests.check_browser_native_options import SNAPSHOT
     page = context.new_page()
     errors = []
+    console = []
     page.on('pageerror', lambda error: errors.append(getattr(error, 'stack', None) or str(error)))
+    page.on('console', lambda message: console.append(message.text) if message.type == 'error' else None)
     page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
     page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    # app.js publishes its session only after its own awaited loads: until then it is null, and it stays null when
+    # the bootstrap failed (app.js then leaves its status line as an alert and logs the error).
+    session_or_failure = "()=>entryModule.applicationSession?.snapshot()??(document.getElementById('bootstrap-status')?.getAttribute('role')==='alert'?{bootstrap:document.getElementById('bootstrap-status').textContent}:null)"
     def poll(expression, arg=None, timeout=240):
         deadline = time.monotonic() + timeout
         attempted = False
         while time.monotonic() < deadline:
-            session = page.evaluate('entryModule.applicationSession.snapshot()')
+            session = page.evaluate(session_or_failure)
+            if session is None: page.wait_for_timeout(50); continue
+            if 'bootstrap' in session: raise RuntimeError('The page did not start: ' + session['bootstrap'] + '\n' + '\n'.join(console))
             if session.get('error') or errors: raise RuntimeError(session.get('error') or '\n'.join(errors))
             if session.get('phase') == 'awaiting-audio':
                 if not attempted: activate_if_waiting(page, session); attempted = True

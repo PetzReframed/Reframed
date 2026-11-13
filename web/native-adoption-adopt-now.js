@@ -11,6 +11,7 @@ import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from './nati
 import {createNativeOberonInitialization} from './native-oberon-initialization.js';
 import {createNativePetPicture} from './native-pet-picture.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {nativeSpecialBreedOn} from './native-pigs-bunnies.js';
 import {createNativeAdoptionDialogs,NATIVE_ADOPTION_DIALOGS} from './native-adoption-dialogs.js';
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
 import {createNativeApplicationStartupOptions} from './native-application-startup-options.js';
@@ -110,7 +111,7 @@ export function createNativeAdoptionAdoptNow(world){
     info().field5bbb4.field18=call('nextUnixTime',null);
     createNativePetIdentityInfo(world).adoptText(info().field5bbb8,shellText(0x240),-1);
     if(!world.nativeAdoptionRehome?.isVisitor(slot(i).fieldc)){const age=nativePetzInfoTraits(info().field9b0.field0)[8];createNativePetBiorhythmUpdate(world).traitVirtual(age,age.field0,0x10,12);} //Age trait; 4db210 returns 12 (port addition: a visitor keeps its age)
-    if(((descriptor.field314>>>3)&1)&&world.nativePigsBunnies!==true)info().flag5bbb1=1; //port switch: adopted pigs and bunnies can breed (native-pigs-bunnies.js)
+    if(((descriptor.field314>>>3)&1)&&!nativeSpecialBreedOn(world,descriptor.field310))info().flag5bbb1=1; //port switches: an adopted pig or bunny can breed while its animal is on (native-pigs-bunnies.js)
     {const p=slot(i).fieldc.execution;if(p.field39a8&0x200)p.field39a8^=0x200;}
     const registry=call('getNativePetRegistry'),row=registry.appendDescriptor();copyNativeLoadInfoBytes(row,nativeLoadInfoStorage(heap.bytes(slot(i).fieldc,0x3694,0x430)),0x430);
     registry.assignInfo(registry.appendInfo(),info());

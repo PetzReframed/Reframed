@@ -1,10 +1,11 @@
 // Rehoming (port addition): the browser's strict pet reader, the pet picture, and the
-// Adoption Center button's geometry and press. Pets are built here in the game's layout.
+// Adoption Center button's geometry and press and the page's chooser. Pets are built here in the game's layout.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readRehomingPet,RehomingPetFileError} from '../web/browser-rehoming-pet-file.js';
-import {browserRehomingPicture,createBrowserRehomingShareChoice,BROWSER_REHOMING_SHARE_KEY} from '../web/browser-rehoming.js';
-import {createNativeAdoptionRehome} from '../web/native-adoption-rehome.js';
+import {browserRehomingPicture,createBrowserRehoming,createBrowserRehomingShareChoice,BROWSER_REHOMING_SHARE_KEY} from '../web/browser-rehoming.js';
+import {createNativeAdoptionRehome,createNativeRehomingOperations} from '../web/native-adoption-rehome.js';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createUiAvailability} from '../web/ui-availability.js';
 
 const enc=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),STATE=enc('p.f.magicpetzIII\0'),FAMILY=enc('PfMaGiCpEtZIII\0'),PICTURE=enc('PFMAGICPETZIII\0'),LNZ_END=Uint8Array.of(0xaa,0xcc,0xbb,3);
@@ -51,33 +52,94 @@ test('the picture is the bottom-up 24-bit DIB after the marker',()=>{
 function sprite(){
  const s={field3c90:452,field3c94:286,field3c98:560,field3c9c:317,field0:{address:1}};return{execution:s};
 }
-test('the button takes the left end of the Go To row and opens the dialog on a full press',()=>{
+test('the button takes the left end of the Go To row and asks the page on a full press',()=>{
  const opened=[],shell={field514:0},world={getShlGlobals:()=>shell};
  const rehome=createNativeAdoptionRehome(world,{policy:createUiAvailability({}),shared:true,open:kind=>opened.push(kind)}),actor=sprite(),s=actor.execution,dirty=[];
  rehome.layout(s);
  assert.equal(s.field3c90,482);assert.deepEqual(rehome.bounds(s),{field0:452,field4:286,field8:482,fieldc:317});
  assert.equal(rehome.input(actor,460,300,true,false,false,r=>dirty.push(r)),false);assert.equal(rehome.pressed(s),true);assert.equal(shell.field514,10);
- assert.equal(rehome.input(actor,470,300,false,true,false,r=>dirty.push(r)),true);assert.deepEqual(opened,['rehome']);assert.equal(dirty.length,2);
- rehome.input(actor,460,300,true,false,false,()=>{});rehome.input(actor,600,300,false,true,false,()=>{});assert.deepEqual(opened,['rehome'],'released outside');
+ assert.equal(rehome.input(actor,470,300,false,true,false,r=>dirty.push(r)),true);assert.deepEqual(opened,['choose'],'the page asks what the player wants');assert.equal(dirty.length,2);
+ rehome.input(actor,460,300,true,false,false,()=>{});rehome.input(actor,600,300,false,true,false,()=>{});assert.deepEqual(opened,['choose'],'released outside');
  rehome.input(actor,460,300,true,false,false,()=>{});rehome.input(actor,0,0,false,false,true,()=>{});assert.equal(rehome.pressed(s),false,'a held toy or another sprite cancels the press');
  assert.equal(rehome.input(actor,490,300,true,false,false,()=>{}),false);assert.equal(rehome.pressed(s),false,'Go To keeps its own part');
- assert.equal(rehome.looking().state,0);rehome.choose();assert.deepEqual(opened,['rehome','adopt']);
+ assert.equal(rehome.looking,undefined,'no row in Pick A Pet\'s menu any more');assert.equal(rehome.choose,undefined);
+ // A visitor comes out into the first free adoption slot; room() says whether there is one.
+ const slots=[{fieldc:null},{fieldc:{}}];world.global66aacc={execution:{field3ce4:slots[0],field3cf4:slots[1]}};assert.equal(rehome.room(),true);slots[0].fieldc={};assert.equal(rehome.room(),false);world.global66aacc=null;assert.equal(rehome.room(),false);
 });
-test('without the button, Petz Looking for a Home still works and Go To keeps its width; a slot pet that is not a visitor is adopted as before',()=>{
- const world={getShlGlobals:()=>({field550:0})},rehome=createNativeAdoptionRehome(world,{policy:createUiAvailability({hidden:['adoption.rehome']}),shared:true}),actor=sprite();
- rehome.layout(actor.execution);assert.equal(actor.execution.field3c90,452);assert.equal(rehome.bounds(actor.execution),null);assert.equal(rehome.looking().state,0);
+test('the button is there for either use: with returning hidden it still opens the page for adopting; a slot pet that is not a visitor is adopted as before',()=>{
+ const opened=[],world={getShlGlobals:()=>({field550:0,field514:0})},rehome=createNativeAdoptionRehome(world,{policy:createUiAvailability({hidden:['adoption.rehome']}),shared:true,open:k=>opened.push(k)}),actor=sprite();
+ rehome.layout(actor.execution);assert.equal(actor.execution.field3c90,482,'Go To is narrowed for the button');assert.notEqual(rehome.bounds(actor.execution),null);
+ rehome.input(actor,460,300,true,false,false,()=>{});rehome.input(actor,460,300,false,true,false,()=>{});assert.deepEqual(opened,['choose']);
  const task=rehome.adoptTask({execution:{}}),step=task.next();assert.deepEqual(step,{value:true,done:true},'no question for an ordinary adoption pet');
  assert.equal(rehome.status(),null);assert.equal(rehome.isVisitor({}),false);
 });
-test('deployment keys hide or disable the button and the Petz Looking for a Home row',()=>{
- const world={getShlGlobals:()=>({})};
- assert.equal(createNativeAdoptionRehome(world,{policy:createUiAvailability({hidden:['adoption.rehome']})}),null);
- assert.equal(createNativeAdoptionRehome(world,{policy:createUiAvailability({hidden:['adoption']})}),null);
- const opened=[],disabled=createNativeAdoptionRehome(world,{policy:createUiAvailability({disabled:['adoption.rehome']}),shared:true,open:k=>opened.push(k)}),actor=sprite();
- disabled.layout(actor.execution);disabled.input(actor,460,300,true,false,false,()=>{});disabled.input(actor,460,300,false,true,false,()=>{});assert.deepEqual(opened,[]);
- assert.equal(createNativeAdoptionRehome(world,{policy:createUiAvailability({}),shared:false}).looking(),null,'no server sharing, no row');
- assert.equal(createNativeAdoptionRehome(world,{policy:createUiAvailability({hidden:['adoption.looking_for_home']}),shared:true}).looking(),null);
- assert.equal(createNativeAdoptionRehome(world,{policy:createUiAvailability({disabled:['adoption.looking_for_home']}),shared:true}).looking().state,3);
+test('deployment keys: no button when both uses are hidden, an inert one when neither can be used',()=>{
+ const world={getShlGlobals:()=>({field514:0})},press=(config,shared)=>{const opened=[],r=createNativeAdoptionRehome(world,{policy:createUiAvailability(config),shared,open:k=>opened.push(k)});if(!r)return null;const actor=sprite();r.layout(actor.execution);r.input(actor,460,300,true,false,false,()=>{});r.input(actor,460,300,false,true,false,()=>{});return opened;};
+ assert.equal(press({hidden:['adoption.rehome']},false),null,'returning hidden and no sharing: Go To whole');assert.equal(press({hidden:['adoption']},true),null);
+ assert.equal(press({hidden:['adoption.rehome','adoption.looking_for_home']},true),null);
+ assert.deepEqual(press({},false),['choose'],'returning alone');assert.deepEqual(press({hidden:['adoption.looking_for_home']},true),['choose']);
+ assert.deepEqual(press({disabled:['adoption.rehome']},false),[],'returning disabled and nothing else: greyed and inert, as before');
+ assert.deepEqual(press({disabled:['adoption.rehome']},true),['choose'],'adopting can still be used: the page shows returning disabled');
+ assert.deepEqual(press({disabled:['adoption.rehome','adoption.looking_for_home']},true),[],'neither can be used');
+ assert.deepEqual(press({disabled:['adoption.looking_for_home'],hidden:['adoption.rehome']},true),[]);
+});
+// The page's chooser over a stand-in document (elements keep their style, attributes, children and listeners).
+function page(uiConfiguration,{pets=[],listed=[],preview=null,timers=null}={}){
+ const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{CSSStyleSheet:class{replaceSync(){}}}};
+ doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,tabIndex:0,textContent:'',className:'',parentElement:null,classList:{add(){}},
+  setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},append(...items){for(const item of items)this.appendChild(item);},appendChild(c){c.parentElement=this;this.children.push(c);return c;},replaceChildren(...items){this.children=[];this.append(...items);},
+  remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(c=>c!==this);this.parentElement=null;},get isConnected(){return this===doc.root||Boolean(this.parentElement?.isConnected);},
+  addEventListener(type,fn){if(!this.listeners.has(type))this.listeners.set(type,[]);this.listeners.get(type).push(fn);},fire(type,event={}){event.preventDefault??=()=>{event.prevented=true;};event.stopPropagation??=()=>{};for(const fn of this.listeners.get(type)??[])fn(event);return event;},
+  focus(){doc.activeElement=this;},querySelectorAll(){return[];},querySelector(){return null;}});
+ doc.root=doc.createElement('main');const calls=[],fetched=[];
+ const runtime={snapshot:async()=>{calls.push('snapshot');return{available:true,pets,breeds:['Calico'],room:true};},describe:async pet=>{calls.push('describe');return pet.facts?{rows:[['Breed:',pet.breed]]}:null;}};
+ const api=createBrowserRehoming({container:doc.root,runtime:()=>runtime,uiConfiguration,i18n:{t:(key,values)=>values?key+JSON.stringify(values):key},fetch:async path=>{fetched.push(path);if(path.endsWith('/preview')){const answer=preview(path);return{ok:answer.status===undefined,status:answer.status??200,json:async()=>answer};}return{ok:true,json:async()=>({pets:listed})};},setInterval:()=>0,clearInterval(){},setTimeout:(run,ms)=>{if(timers)timers.push({run,ms});else run();}});
+ const all=node=>node.children.flatMap(c=>[c,...all(c)]),overlay=()=>doc.root.children.at(-1),kind=()=>overlay()?.dataset.rehoming??null,buttons=()=>all(overlay()).filter(n=>n.tag==='button'&&n.className.includes('nd-push'));
+ return{doc,api,calls,fetched,kind,buttons,overlay,all:()=>all(overlay()),choice:name=>buttons().find(b=>b.dataset.rehomingChoice===name),texts:()=>all(overlay()).filter(n=>n.tag==='p').map(n=>n.textContent),settle:()=>new Promise(r=>setImmediate(r))};
+}
+const SHARING={rehoming:{enabled:true,visitSeconds:60}};
+test('the chooser asks what the player wants: two choices and Cancel, the first one focused, each opening its own dialog',async()=>{
+ const f=page(SHARING);await f.api.open('choose');assert.equal(f.kind(),'choose');assert.equal(f.overlay().children[0].attributes['aria-label'],'rehome.chooseTitle');assert.deepEqual(f.texts(),['rehome.chooseIntro','']);
+ assert.deepEqual(f.buttons().map(b=>[b.textContent,b.dataset.rehomingChoice??null,b.disabled]),[['rehome.chooseReturn','rehome',false],['rehome.chooseAdopt','adopt',false],['rehome.cancel',null,false]]);
+ assert.equal(f.doc.activeElement,f.choice('rehome'),'focus starts on the first choice');assert.deepEqual(f.calls,[],'nothing is asked of the game or the server until a choice is made');assert.deepEqual(f.fetched,[]);
+ f.choice('rehome').fire('click');await f.settle();assert.equal(f.kind(),'rehome','the existing Rehome a Pet dialog, in place of the chooser');assert.deepEqual(f.calls,['snapshot']);assert.equal(f.doc.root.children.length,1,'one panel at a time');
+ f.api.close();assert.equal(f.kind(),null,'its Cancel goes back to the game, not to the chooser');
+ await f.api.open('choose');f.choice('adopt').fire('click');await f.settle();assert.equal(f.kind(),'looking');assert.deepEqual(f.fetched,['/api/rehoming/pets']);f.api.close();
+ await f.api.open('choose');f.buttons().at(-1).fire('click');assert.equal(f.kind(),null,'Cancel');
+ await f.api.open('choose');const escape=f.overlay().fire('keydown',{key:'Escape'});assert.equal(escape.prevented,true);assert.equal(f.kind(),null,'Escape cancels');
+});
+test('the chooser shows a choice that cannot be taken disabled, with the reason as its description, and focuses the other',async()=>{
+ const f=page({...SHARING,disabled:['adoption.rehome']});await f.api.open('choose');assert.equal(f.kind(),'choose');
+ const blocked=f.choice('rehome'),note=f.overlay().children[0].children[1].children[1].children[1];assert.equal(blocked.disabled,true);assert.equal(note.textContent,'rehome.chooseUnavailable');assert.equal(blocked.attributes['aria-describedby'],note.id);
+ assert.equal(f.doc.activeElement,f.choice('adopt'));blocked.fire('click');await f.settle();assert.equal(f.kind(),'choose','a disabled choice does nothing');f.api.close();
+ const g=page({...SHARING,disabled:['adoption.looking_for_home']});await g.api.open('choose');assert.equal(g.choice('adopt').disabled,true);assert.equal(g.doc.activeElement,g.choice('rehome'));g.api.close();
+ const h=page({...SHARING,disabled:['adoption']});await h.api.open('choose');assert.deepEqual(h.buttons().map(b=>b.disabled),[true,true,false]);assert.equal(h.doc.activeElement,h.buttons().at(-1),'only Cancel is left to focus');
+});
+test('with one use offered the button goes straight to it, as before; with none nothing opens',async()=>{
+ const off=page({});await off.api.open('choose');await off.settle();assert.equal(off.kind(),'rehome','no sharing on the server: Rehome a Pet at once');assert.deepEqual(off.fetched,[]);
+ const hidden=page({...SHARING,hidden:['adoption.looking_for_home']});await hidden.api.open('choose');await hidden.settle();assert.equal(hidden.kind(),'rehome');
+ const adopt=page({...SHARING,hidden:['adoption.rehome']});await adopt.api.open('choose');await adopt.settle();assert.equal(adopt.kind(),'looking');assert.deepEqual(adopt.fetched,['/api/rehoming/pets']);
+ const none=page({hidden:['adoption.rehome']});await none.api.open('choose');await none.settle();assert.equal(none.kind(),null);
+});
+test('a listed pet is asked for when the player rests on its row, once; a failed answer is asked for again; the picture is bounded',async()=>{
+ const A='a'.repeat(24),B='b'.repeat(24),C='c'.repeat(24),file=buildPet(),block=Buffer.from(file.subarray(file.length-(PICTURE.length+4+40+25920+5024))).toString('base64'),timers=[],failing=new Set([A]);
+ const listed=[A,B,C].map((id,i)=>({id,name:['Biscuit','Pepper','Clover'][i],breed:'Calico',species:'cat'})),facts={age:3,female:true,fixed:false,pregnant:false,born:false,date:1,purebred:true,noPregnancyLine:false};
+ const f=page(SHARING,{listed,timers,preview:path=>failing.has(path.split('/')[4])?{status:503,error:'Rehomed pet storage is unavailable'}:{id:path.split('/')[4],species:'cat',breed:'Calico',since:1650000000,facts,picture:path.includes(C)?'A'.repeat(4*Math.ceil((15+4+65536)/3)+4):block}});
+ await f.api.open('adopt');await f.settle();assert.equal(f.kind(),'looking');
+ const options=()=>f.all().filter(n=>n.attributes.role==='option'),side=()=>f.all().find(n=>n.dataset.rehomingSide),flat=n=>n.textContent+n.children.map(flat).join(''),info=()=>flat(f.all().find(n=>n.dataset.rehomingInfo)),picture=()=>f.all().find(n=>n.tag==='canvas').dataset.rehomingPicture;
+ const previews=()=>f.fetched.filter(path=>path.endsWith('/preview')).map(path=>path.split('/')[4][0]),meet=()=>f.buttons().find(b=>b.textContent==='rehome.meet'),run=async()=>{timers.shift().run();await f.settle();await f.settle();};
+ assert.equal(options().length,3);assert.equal(info(),'rehome.panelHint');assert.equal(picture(),'none');assert.equal(meet().disabled,true);assert.deepEqual(previews(),[],'nothing is asked for until a row is shown');
+ // Passing over a row asks for nothing; resting on one asks once.
+ options()[1].fire('click');assert.equal(side().dataset.rehomingLoaded,'false');assert.equal(info(),'rehome.loading');assert.deepEqual(timers.map(t=>t.ms),[150]);assert.equal(meet().disabled,false,'the pet can be met before its details arrive');
+ options()[2].fire('click');await run();assert.deepEqual(previews(),[],'the player had moved on from the first row shown');
+ await run();assert.deepEqual(previews(),['c']);assert.equal(side().dataset.rehomingLoaded,'true');assert.equal(info(),'Breed:Calicorehome.waitingSince'+new Date(1650000000000).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}));
+ assert.equal(picture(),'none','a picture block longer than any the readers allow is not decoded');
+ options()[1].fire('click');await run();assert.deepEqual(previews(),['c','b']);assert.equal(picture(),'pet');assert.equal(f.all().find(n=>n.dataset.rehomingName).textContent,'rehome.pet{"name":"Pepper","breed":"Calico"}');
+ options()[2].fire('click');options()[1].fire('click');assert.equal(timers.length,0);assert.deepEqual(previews(),['c','b'],'kept for the dialog: a pet seen is not asked for again');assert.equal(side().dataset.rehomingLoaded,'true');
+ // A failed answer shows why, leaves the pet choosable, and is asked for again when the row is shown again.
+ options()[0].fire('click');await run();assert.deepEqual(previews(),['c','b','a']);assert.equal(info(),'rehome.error.network');assert.equal(picture(),'none');assert.equal(meet().disabled,false);
+ failing.clear();options()[1].fire('click');options()[0].fire('click');await run();assert.deepEqual(previews(),['c','b','a','a']);assert.ok(info().startsWith('Breed:Calico'));assert.equal(picture(),'pet');
+ f.api.close();
 });
 test('the "Let another player adopt this pet" box remembers the last confirmed choice',()=>{
  const values=new Map(),storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,v)},choice=createBrowserRehomingShareChoice(storage);
@@ -89,4 +151,31 @@ test('the "Let another player adopt this pet" box remembers the last confirmed c
  const broken=createBrowserRehomingShareChoice({getItem(){throw Error('denied');},setItem(){throw Error('denied');}});
  assert.equal(broken.initial(true),false);assert.doesNotThrow(()=>broken.save(true));
  assert.equal(createBrowserRehomingShareChoice(null).initial(true),false);
+});
+// The game's wording of a listed pet's facts: the Petz Profile's own template (exe string 0x1bdd) and strings (0x1bdf..0x1be8),
+// as the original has them, filled by the port's code with stand-ins for the C library calls.
+const PROFILE_STRINGS={0x1bdd:'  Owner:\t\t%s\r\n  Breed:\t\t%s\r\n  Gender:\t\t%s\r\n  %s\t%s\r\n  Age:\t\t%s\r\n  %s:    \t%s\r\n  MatchStatus:\t%s\r\n  %s\t%s\r\n  Happy Pet Certificate Earned: %s\r\n\r\nMini Games Results:\r\nObstacle Course:\t\t%d / %d\r\nMr Bonez:\t\t%d / %d\r\nMr Knight:\t\t%d / %d\r\nPrairie Dogs:\t\t%d / %d\r\nScarab Crunch:\t\t%d / %d\r\n\r\n',
+ 0x1bdf:'Adopted:',0x1be0:'Born:\t',0x1be1:'Spayed',0x1be2:'Neutered',0x1be3:'unknown/mixed',0x1be4:'Female',0x1be5:'Male',0x1be6:'Yes',0x1be7:'No',0x1be8:'Pregnant:'};
+function wording(){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=n=>{const r=heap.hostServices.allocateNativePetConstruction(n);heap.bytes(r).fill(0);return r;},ansi=s=>{const r=alloc(s.length+1);heap.bytes(r).set(enc(s));return r;};
+ const cstr=v=>{const e=v.indexOf(0);return String.fromCharCode(...v.subarray(0,e<0?v.length:e));},labels=alloc(16);
+ // Shell labels 66a948: dog words at +0 (adopted) and +4 (born), cat words at +8 and +c.
+ ['Puppy Pup Dog Elder','Newborn Puppy Dog Elder','Kitten Kit Cat Elder','Newborn Kitten Cat Elder'].forEach((text,i)=>heap.writePointer(labels,i*4,ansi(text)));
+ const world={...heap.hostServices,getNativeRuntimeMemory:()=>heap,getShlGlobals:()=>({field518:{}}),global66a948:labels,
+  loadStringA:(_module,id,out,n)=>{const text=PROFILE_STRINGS[id];assert.ok(text!==undefined,'string '+id.toString(16));assert.ok(text.length<n);out.fill(0);out.set(enc(text));return text.length;},
+  sprintf:(out,format,...args)=>{let i=0;const text=cstr(format).replace(/%[sd]/g,spec=>spec==='%s'?cstr(args[i++]):String(args[i++]));assert.equal(i,args.length,'every argument is used');out.set(enc(text+'\0'));return text.length;},
+  localtime:time=>{const d=new Date(new DataView(time.buffer,time.byteOffset,4).getInt32(0,true)*1000),tm=new Uint8Array(36),v=new DataView(tm.buffer);v.setInt32(12,d.getUTCDate(),true);v.setInt32(16,d.getUTCMonth(),true);v.setInt32(20,d.getUTCFullYear()-1900,true);return tm;}};
+ return{heap,describe:createNativeRehomingOperations(world,{manager:null,filesystem:null,run:()=>{}}).describe};
+}
+test('the game words a listed pet\'s facts with the Petz Profile\'s own template and strings, and gives out only the lines about the pet',()=>{
+ const f=wording(),facts={age:3,female:true,fixed:true,pregnant:false,born:false,date:1650000000,purebred:true,noPregnancyLine:false};
+ assert.deepEqual(f.describe({species:'cat',breed:'Calico',facts}),{rows:[['Breed:','Calico'],['Gender:','Female'],['Adopted:','April 15, 2022'],['Age:','Kitten'],['Spayed:','Yes'],['Pregnant:','No']]});
+ assert.deepEqual(f.describe({species:'dog',breed:'Scottie',facts:{...facts,age:40,female:false,fixed:false,born:true,purebred:false}}).rows,[['Breed:','unknown/mixed'],['Gender:','Male'],['Born:','April 15, 2022'],['Age:','Elder'],['Neutered:','No']],'a male has no pregnancy line; a pet with a known parent was born');
+ assert.deepEqual(f.describe({species:'cat',breed:'Calico',facts:{...facts,pregnant:true,age:12}}).rows.slice(3),[['Age:','Cat'],['Spayed:','Yes'],['Pregnant:','Yes']]);
+ assert.deepEqual(f.describe({species:'cat',breed:'Calico',facts:{...facts,age:6,noPregnancyLine:true}}).rows.slice(3),[['Age:','Kit'],['Spayed:','Yes']],'no pregnancy line where the profile shows none');
+ for(const rows of [f.describe({species:'cat',breed:'Calico',facts}).rows])assert.ok(rows.every(([label])=>!/Owner|MatchStatus|Certificate|Course/.test(label)),'owner, MatchStatus, certificate and mini-games are not given out');
+ // Facts are another computer's answer: anything but the expected shapes gives nothing.
+ for(const bad of [null,{},{species:'pig',breed:'Calico',facts},{species:'cat',breed:'',facts},{species:'cat',breed:'Ca\nlico',facts},{species:'cat',breed:'x'.repeat(256),facts},{species:'cat',breed:'Calico'},{species:'cat',breed:'Calico',facts:{...facts,age:101}},
+  {species:'cat',breed:'Calico',facts:{...facts,age:1.5}},{species:'cat',breed:'Calico',facts:{...facts,female:1}},{species:'cat',breed:'Calico',facts:{...facts,date:2**31}},{species:'cat',breed:'Calico',facts:{...facts,noPregnancyLine:undefined}}])assert.equal(f.describe(bad),null,JSON.stringify(bad));
+ assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0},'the scratch storage is released');
 });

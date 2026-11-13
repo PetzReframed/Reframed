@@ -13,10 +13,24 @@ refused (the game never lets either be returned). web/browser-rehoming-pet-file.
 is the same reader for the browser; tests keep the two in step.
 
 sanitize() rewrites the text the previous owner typed: the owner name (Petz
-Profile) is emptied, so the adopting player's own name is offered when they
-name the pet; every adopter name in the family tree becomes "Adoption Center";
+Profile) is emptied (the zero-length text the game writes for no owner name; the
+adopting game offers the adopting player's own remembered name whatever a file
+holds, native-adoption-rehome.js clearNativeRehomingOwner); every adopter name in
+the family tree becomes "unknown", the game's own word for an owner who never
+entered a name (string 0x1c02, the Shell's first "Last User Name Entered"), so the
+Family Tree names no person and no place as a relative's adopter;
 the profile comment and the saved comment rows are emptied. The pet's own name
-and the names of its ancestors stay. The checksums are recomputed and the result is read again.
+and the names of its ancestors stay, except that sanitize(blocked=...) replaces a relative's name or breed
+text that fails the caller's name check (petz/name_filter.py) by "Unknown". The checksums are recomputed and
+the result is read again. The pet's own name is the caller's to refuse: read_pet() gives where its family
+record repeats it ('ownName') and where the relatives' names and breeds are ('relatives').
+
+read_pet() also returns the few facts the Petz Profile shows that a player may see before a pet
+changes hands ('facts'), each read where the game's loader reads it: the sex, spayed/neutered and
+pregnancy bytes after the appearance, the age (trait 8 of the nine saved traits), and from the pet's
+own family record its two dates, the purebred bit and whether it has a first parent (born, not
+adopted), and bit 3 of the header's flags (0x314), for which the profile shows no pregnancy line.
+'picture' is where the picture block (marker, size, DIB) starts.
 """
 from __future__ import annotations
 
@@ -28,7 +42,8 @@ STATE = b'p.f.magicpetzIII\0'
 FAMILY = b'PfMaGiCpEtZIII\0'
 PICTURE = b'PFMAGICPETZIII\0'
 LNZ_END = b'\xaa\xcc\xbb\x03'
-OWNER = b'Adoption Center'
+OWNER = b'unknown'
+UNKNOWN = b'Unknown'
 # Bounds well above anything the game writes for one pet.
 MAX_LNZ = 65536
 MAX_TEXT = 255
@@ -132,21 +147,30 @@ def _genome(reader):
             reader.take(alleles * 15, 'alleles')
 
 
-def _ancestry(reader, state, depth):
+def _ancestry(reader, state, depth, facts=None):
     # AncestryInfo 4ef490: GUID, name, breed, adopter, three DWORDs, flags, two parents.
+    # facts: the pet's own record (native-pet-identity-reading.js readAncestry: +18, +14, +2c, flag bits 30/31, parents +0/+4).
     if depth > MAX_DEPTH:
         raise PetFileError('Family tree is too deep')
     state['nodes'] += 1
     if state['nodes'] > MAX_ANCESTRY:
         raise PetFileError('Family tree is too large')
     reader.take(16, 'ancestry GUID')
-    reader.text('ancestry name')
-    reader.text('ancestry breed')
+    name = reader.text('ancestry name')
+    if facts is not None:
+        state['ownName'] = name
+    else:
+        state['relatives'].append(name)
+    state['relatives'].append(reader.text('ancestry breed'))
     state['adopters'].append(reader.text('ancestry adopter'))
-    reader.take(12, 'ancestry fields')
-    reader.byte('ancestry flags', range(4))
-    for _ in range(2):
-        if reader.byte('ancestry parent', (0, 1)):
+    first, second, _ = struct.unpack_from('<iii', reader.data, reader.take(12, 'ancestry fields'))
+    flags = reader.byte('ancestry flags', range(4))
+    for parent in range(2):
+        present = reader.byte('ancestry parent', (0, 1))
+        if facts is not None and parent == 0:
+            # The Petz Profile (4140d0): born when the first parent is known, the date +14 or else +18, the breed named when bit 0 is set.
+            facts.update(born=bool(present), date=second or first, purebred=bool(flags & 1))
+        if present:
             _ancestry(reader, state, depth + 1)
 
 
@@ -158,9 +182,13 @@ def _petz_info(reader, state):
     # PetzInfo virtual+8 (4db7d0), native-petz-info-reading.js.
     reader.marker(STATE, 'state')
     reader.take(1 + 4 * 8 + 1 + 4 * 8 + 0x960, 'saved state')
+    facts = state['facts'] = {}
     for index in range(9):
-        if not 0 <= reader.int32('brain value') <= 100:
+        value = reader.int32('brain value')
+        if not 0 <= value <= 100:
             raise PetFileError(f'Saved brain value {index} is out of range')
+        if index == 8:
+            facts['age'] = value
     reader.take(4, 'post-brain field')
     reader.take(6, 'saved-color fields')
     for size, stride in ((512, 1), (15, 4), (512, 4)):
@@ -170,11 +198,12 @@ def _petz_info(reader, state):
     reader.marker(STATE, 'appearance')
     _aggregate(reader)
     reader.marker(STATE, 'post-appearance')
-    reader.byte('sex', (0, 1))
-    reader.byte('spayed flag', (0, 1))
+    facts['female'] = bool(reader.byte('sex', (0, 1)))
+    facts['fixed'] = bool(reader.byte('spayed flag', (0, 1)))
     if reader.byte('dependent flag', (0, 1)):
         raise PetFileError('A dependent newborn is kept with its mother')
     unborn = reader.byte('pregnancy flag', (0, 1))
+    facts['pregnant'] = bool(unborn)
     for _ in range(reader.count('history', MAX_ROWS)):
         reader.take(8, 'history row')
         for _ in range(2):
@@ -203,7 +232,7 @@ def _petz_info(reader, state):
     reader.take(33 * reader.count('affinity', MAX_ROWS), 'affinities')
     reader.marker(FAMILY, 'family')
     reader.take(4, 'family field')
-    _ancestry(reader, state, 0)
+    _ancestry(reader, state, 0, facts)
     state['owner'] = reader.text('owner')
     state['comment'] = reader.text('comment', 4096)
     reader.take(4, 'comment field')
@@ -254,11 +283,13 @@ def read_pet(data, breeds=None):
     name, breed, species, payload = _header(data)
     if breeds is not None and breed.decode('latin-1') not in breeds:
         raise PetFileError('Unknown breed')
-    reader, state = _Reader(data, HEADER), {'nodes': 0, 'adopters': []}
+    reader, state = _Reader(data, HEADER), {'nodes': 0, 'adopters': [], 'relatives': []}
     _petz_info(reader, state)
+    state['facts']['noPregnancyLine'] = bool(struct.unpack_from('<I', data, 0x314)[0] & 8)
     end = reader.position
     if _sum16(data[HEADER:end]) != payload:
         raise PetFileError('Pet payload checksum mismatch')
+    block = reader.position
     reader.marker(PICTURE, 'picture')
     size = reader.count('picture', PICTURE_SIZE[1], low=PICTURE_SIZE[0])
     start = reader.take(size, 'picture')
@@ -269,11 +300,23 @@ def read_pet(data, breeds=None):
         raise PetFileError('Unexpected bytes after the pet picture')
     return {'name': name.decode('latin-1'), 'breed': breed.decode('latin-1'), 'species': 'dog' if species else 'cat',
             'payloadEnd': end, 'owner': state['owner'], 'comment': state['comment'],
-            'adopters': state['adopters'], 'commentRows': state['rows']}
+            'adopters': state['adopters'], 'commentRows': state['rows'], 'facts': state['facts'], 'picture': block,
+            'ownName': state['ownName'], 'relatives': state['relatives']}
 
 
-def sanitize(data, breeds=None):
-    """A copy without the previous owner's typed text, read again before it is returned."""
+def _span(data, span):
+    return data[span[0] + 4:span[0] + 4 + span[1]].decode('latin-1')
+
+
+def shared_texts(data, pet):
+    """The typed text a sanitized pet still carries: its name, its name in its own family record, then its
+    relatives' names and breed texts."""
+    return [pet['name'], _span(data, pet['ownName'])] + [_span(data, span) for span in pet['relatives']]
+
+
+def sanitize(data, breeds=None, blocked=None):
+    """A copy without the previous owner's typed text, read again before it is returned. blocked(text), when
+    given, names the relatives' names and breed texts to replace."""
     pet = read_pet(data, breeds)
     end = pet['payloadEnd']
     owner = struct.pack('<i', len(OWNER)) + OWNER
@@ -285,6 +328,8 @@ def sanitize(data, breeds=None):
     edits.append((start, 4 + length, struct.pack('<i', 0)))
     first, last = pet['commentRows']
     edits.append((first, last - first, struct.pack('<i', 0)))
+    if blocked is not None:
+        edits += [(start, 4 + length, struct.pack('<i', len(UNKNOWN)) + UNKNOWN) for start, length in pet['relatives'] if blocked(_span(data, (start, length)))]
     out, at = bytearray(), 0
     for start, length, value in sorted(edits):
         out += data[at:start] + value

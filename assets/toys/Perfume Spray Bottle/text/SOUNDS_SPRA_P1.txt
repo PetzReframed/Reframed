@@ -1,0 +1,3 @@
+Sounds root path=Art\Sprites\Toyz\Spra_P1\Sounds
+perfspray01.wav
+perfspray02.wav

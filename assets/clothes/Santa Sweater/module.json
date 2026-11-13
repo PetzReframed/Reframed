@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Santa Sweater.clo",
+  "origin": "installation",
+  "size": 116620,
+  "sha256": "857017cddabf6bf8086534fd971a1a6c0114e1cf9cf19f7c708bb5f2cf376fda",
+  "manifest": {
+    "source": "Resource/Clothes/Santa Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 55296
+    },
+    "sha256": {
+      "pe/headers.bin": "7cde2b043524658d997fc9fa7842fa6f507708823b8d7cd97945dad60c242c17",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "28f7b1e1af7b2ec2e2979b4ba7de525f1277c4ca64cee6636beffd03f303c8be",
+      "pe/.data.bin": "df38e1593364eede1d3bd155f8cc4de38229da122b41a74a02970bfdf5e6695f",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "c6226a807397018bcfacbd03eac8a8207a2b06cbffd4e78ee03269796b86641b"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATERSANTA", "language": 1033, "codepage": 0, "rva": 17248, "size": 1907, "sha256": "4a4c3ca06fd56cfb18f1237a0d1c36978f79552265a0557fe312a24df51b478f", "kind": "lnz", "file": "lnz/CLOT_SWEATERSANTA.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERSANTA", "language": 1033, "codepage": 0, "rva": 19160, "size": 47153, "sha256": "5534133c7167aa31f21c3cc92ea0588b14ef0304866728411eca9cf512f8d773", "kind": "sprites", "file": "sprites/CLOT_SWEATERSANTA.spr", "note": {"label": "Santa Sweater", "preview": "sprites/CLOT_SWEATERSANTA.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERSANTA_AWAY", "language": 1033, "codepage": 0, "rva": 66320, "size": 5086, "sha256": "1be5b637d176a5bf76f8ad94db84aa7ed2fa6f913b7d8a9f2eb4c2672ec016b6", "kind": "sprites", "file": "sprites/CLOT_SWEATERSANTA_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERSANTA_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERSANTA", "language": 1033, "codepage": 0, "rva": 17200, "size": 42, "sha256": "9d25d2cbdaa1702eacebb09272fbef71682e4a8190b4ba9bb178118f2627f503", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERSANTA.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERSANTA", "language": 1033, "codepage": 0, "rva": 71408, "size": 71, "sha256": "9b4e1ddbb990652147a19fb81d346dcf8387595e0e47484f8424272e4781522b", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERSANTA.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 71480, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 71560, "size": 118, "sha256": "8bdf79e3bc3f1926d55f2a47efa2415adb39de58517cea327cf33557e099a9a6", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17120, "size": 76, "sha256": "2ac8eafa96bb8d158ac9a72276971eb3b7f7a193a44c5accba20861164577d36", "kind": "load info", "file": "load info.json"}
+  ]
+}

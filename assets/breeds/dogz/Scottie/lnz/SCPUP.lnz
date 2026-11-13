@@ -1,0 +1,54 @@
+;scotty puppy
+
+[Default Linez File]
+\ptzfiles\dog\sc\sc.lnz
+
+[Default Scales];adult 135, 130
+100 	normal pet scale
+100 	normal ball scale
+		
+[Leg Extension];adult -10, -10
+-10
+-10
+
+[Body Extension];old -15
+#2.A
+-15
+#1
+-25
+##
+
+[Face Extension];old 0
+#2.B
+0
+#1
+-4
+##
+
+[Ear Extension];adult 100
+100
+
+[Head Enlargement];adult 103
+120              		
+0								
+
+[Feet Enlargement];old 130, 10
+#2.C
+140
+10
+#1
+130
+10
+##
+
+[Ball Size Override]
+8,	4
+14,	9
+32,	4
+38,	9
+57,	22
+58,	18
+59,	10
+60,	10
+61,	8
+62,	6

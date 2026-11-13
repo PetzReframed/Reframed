@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Reindeer Pants.clo",
+  "origin": "installation",
+  "size": 116645,
+  "sha256": "5539c6c4a56a9e0adbbddee1667dada8691620e717387a1e693824ba9fa250f5",
+  "manifest": {
+    "source": "Resource/Clothes/Reindeer Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 56696
+    },
+    "sha256": {
+      "pe/headers.bin": "cb377d0204cc3a666882add285f23596764a3f514fdbd69bb7f00ee5014fe46e",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "3d754a13fb9615a30222c1733d7792c177fd0ff2b23afaee2c493687bd340a1c",
+      "pe/.data.bin": "41f2c8d2aa8bda875cd85c0d6712ab697107d12de4003aa989bb919f06721e54",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "ca57b74ee55c75abd9f67ff9eaa9ef3449b094f35aed30d5df6957cd880880d5"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSREINDEER", "language": 1033, "codepage": 0, "rva": 17248, "size": 1748, "sha256": "9631ef25df155ab5a8ac84715326bd15fc120def305ec80972679b3b64796c83", "kind": "lnz", "file": "lnz/CLOT_PANTSREINDEER.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSREINDEER", "language": 1033, "codepage": 0, "rva": 19000, "size": 48108, "sha256": "45c3d4ee05c3fd3a9b09fdd0c6d21dab5b799608319cebfed015f0f65fecbb31", "kind": "sprites", "file": "sprites/CLOT_PANTSREINDEER.spr", "note": {"label": "Reindeer Pants", "preview": "sprites/CLOT_PANTSREINDEER.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSREINDEER_AWAY", "language": 1033, "codepage": 0, "rva": 67112, "size": 5682, "sha256": "bf13e85204433a08ae06d1a333ae747a0db0ff16005eb8e193fc9f6876039463", "kind": "sprites", "file": "sprites/CLOT_PANTSREINDEER_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSREINDEER_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSREINDEER", "language": 1033, "codepage": 0, "rva": 17200, "size": 42, "sha256": "70834754ed8a2bc07ffef7b4e6be88a9d524bb55fdbeab1db6ec2ffd47bb0d29", "kind": "text", "file": "text/BEVENT_CLOT_PANTSREINDEER.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSREINDEER", "language": 1033, "codepage": 0, "rva": 72800, "size": 72, "sha256": "ee82004b7c42e5ed0ccbebe9d0f5303649fd23c926dd28aa55f592a6c3c7d325", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSREINDEER.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 72872, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 72952, "size": 124, "sha256": "a79bb90a443d6bc68377231c8d1be66a2896e0948636af63a852261056202cf6", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17120, "size": 76, "sha256": "6b6458f2648aff26c1a676e0750f51de8b12fa183d7f2929ca359bad658368a2", "kind": "load info", "file": "load info.json"}
+  ]
+}

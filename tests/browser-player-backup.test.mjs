@@ -2,8 +2,9 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';import {fixturePetPath} from './native-fixture-pets.js';
 import {zipSync,unzipSync} from '../web/vendor/fflate.js';
 import {encodeBackupArchive} from '../web/browser-file-backup.js';
-import {NATIVE_RUNTIME_AREA_SIGNATURE} from '../web/native-runtime-area-file-filter.js';
-import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,createBrowserSettingsBackupStore,BROWSER_PLAYER_BACKUP_FORMAT,BROWSER_PLAYER_BACKUP_VERSION,BROWSER_SETTINGS_BACKUP_MEMBER,BROWSER_SETTINGS_BACKUP_FORMAT} from '../web/browser-player-backup.js';
+import {buildEditorPlayscene,playsceneBmp} from './playscene-fixture.mjs';
+import {createBrowserI18n} from '../web/browser-i18n.js';
+import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,browserRestoreNotice,browserRestoreQuestion,createBrowserSettingsBackupStore,BROWSER_PLAYER_BACKUP_FORMAT,BROWSER_PLAYER_BACKUP_VERSION,BROWSER_SETTINGS_BACKUP_MEMBER,BROWSER_SETTINGS_BACKUP_FORMAT} from '../web/browser-player-backup.js';
 // The archive layout (Pets/<name>.pet, Pets/<folder>/<name>.pet, Playscenes/<name>.env,
 // Photos/<name>.bmp and backup.json), its whole-archive validation and the restore order, with
 // recording stores. Real IndexedDB stores (duplicates, kept names, exact bytes
@@ -11,7 +12,7 @@ import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,createBrowserSettin
 // tests/check_browser_player_backup.py.
 const PET=fixturePetPath('Pouncer'),skip=!existsSync(PET);
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-const scene=tail=>{const sig=NATIVE_RUNTIME_AREA_SIGNATURE,b=new Uint8Array(8+sig.length+tail.length),d=new DataView(b.buffer);b.set([0,0,0,5]);d.setInt32(4,sig.length,true);for(let i=0;i<sig.length;i++)b[8+i]=sig.charCodeAt(i);b.set(tail,8+sig.length);return b;};
+const scene=tail=>buildEditorPlayscene({author:Array.from(tail,v=>v.toString(16).padStart(2,'0')).join('')});
 const file=async(directory,name,bytes,stat)=>({directory,name,id:await sha(bytes),bytes,stat});
 // WriteDIB 43cd10: "BM", the file size, then the photo's DIB.
 const bmp=tail=>{const b=new Uint8Array(14+tail.length),d=new DataView(b.buffer);b.set([0x42,0x4d]);d.setUint32(2,b.length,true);d.setUint32(10,54,true);b.set(tail,14);return b;};
@@ -99,7 +100,8 @@ test('a malformed archive is rejected whole before any store is written',{skip},
  await rejects(archive({...base,pets:[{...pet,size:pet.size+1}]},both),/Pet backup size mismatch/);
  const changed=cat.slice();changed[changed.length-1]^=1;await rejects(archive(base,{...both,'Pets/Pouncer.pet':changed}),/Pet backup has missing or malformed entries/);
  await rejects(archive({...base,pets:[{...pet,id:gardenId,size:garden.length}],playscenes:[]},{'Pets/Pouncer.pet':garden}),/not a saved pet/);
- await rejects(archive({...base,playscenes:[{...area,id:catId,size:cat.length}]},{'Pets/Pouncer.pet':cat,'Playscenes/Garden.env':cat}),/Editor playscene/);
+ // Pet bytes listed as a playscene are not a playscene: that one is left out and the rest restored.
+ {const into=stores(),result=await restoreBrowserPlayerBackup({...into,file:archive({...base,playscenes:[{...area,id:catId,size:cat.length}]},{...both,'Playscenes/Garden.env':cat})});assert.deepEqual(result.playscenes.skipped,[{name:'Garden.env',reason:'damaged'}]);assert.deepEqual(into.calls.map(c=>[c[0],c[1].length]),[['pets',1],['playscenes',0],['photos',1]]);}
  await rejects(archive({...base,pets:[{...pet,mtime:2**31}]},both),/signed32/);
  // A photo member must be a whole saved bitmap (WriteDIB: "BM" and the file size).
  await rejects(archive({...base,photos:[{...shot,size:shot.size+1}]},both),/Photo backup size mismatch/);
@@ -125,10 +127,80 @@ test('a malformed archive is rejected whole before any store is written',{skip},
  await rejects(archive(base,{'Pets/Pouncer.pet':cat,'Playscenes/Garden.env':garden,'Pets/petz0.bmp':picture}),mismatch);
  // A valid pet section does not write when the playscene section is bad, nor the pet and playscene sections when the photo section is.
  const bad=garden.slice();bad[10]^=1;const badId=await sha(bad);
- await rejects(archive({...base,playscenes:[{...area,id:badId}]},{'Pets/Pouncer.pet':cat,'Playscenes/Garden.env':bad}),/Editor playscene/);
+ // A playscene the game cannot use does not refuse the backup: it is left out, and the pet and the photo are restored
+ // (the cases without a pet are below).
+ for(const hostile of [bad,garden.subarray(0,garden.length-5),buildEditorPlayscene({},{ledges:0x7fffffff}),buildEditorPlayscene({horizon:[[0,256],[5000,256]]})]){
+  const hostileId=await sha(hostile),into=stores(),result=await restoreBrowserPlayerBackup({...into,file:archive({...base,playscenes:[{...area,id:hostileId,size:hostile.length}]},{'Pets/Pouncer.pet':cat,'Playscenes/Garden.env':hostile,'Photos/petz0.bmp':picture})});
+  assert.deepEqual(result.playscenes,{imported:0,duplicates:0,kept:0,total:0,skipped:[{name:'Garden.env',reason:'damaged'}]});assert.deepEqual([result.pets.imported,result.photos.imported],[1,1]);
+  assert.deepEqual(into.calls.map(c=>[c[0],c[1].length]),[['pets',1],['playscenes',0],['photos',1]]);
+ }
  // The same pet name may exist in different pet folders, each in its own Pets/<folder>/.
  const target=stores();await restoreBrowserPlayerBackup({...target,file:archive({...base,pets:[pet,{...pet,path:'Invalid Petz II Petz\\Pouncer.pet'},{...pet,path:'Petz Missing Breedz\\Pouncer.pet'},{...pet,path:'Returned Petz\\Pouncer.pet'}]},{...both,'Pets/Invalid Petz II Petz/Pouncer.pet':cat,'Pets/Petz Missing Breedz/Pouncer.pet':cat,'Pets/Returned Petz/Pouncer.pet':cat})});
  assert.deepEqual(target.calls[0][1].map(e=>e.key),['pouncer.pet','invalid petz ii petz/pouncer.pet','petz missing breedz/pouncer.pet','returned petz/pouncer.pet']);
+});
+
+// A playscene whose content the game cannot use is left out; the archive around it is restored.
+const plain={format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:[],playscenes:[],photos:[]},shot=bmp([40,0,0,0,7,8,9]);
+async function withScenes(scenes,extra={}){ //scenes: [[name, bytes]], listed and stored under Playscenes/<name>
+ const rows=[],members={'Photos/petz0.bmp':shot};
+ for(const [name,bytes]of scenes){rows.push({id:await sha(bytes),path:'Resource\\Area\\'+name,size:bytes.length,ctime:3,mtime:4});members['Playscenes/'+name]=bytes;}
+ return archive({...plain,playscenes:rows,photos:[{id:await sha(shot),path:'PetzPix\\petz0.bmp',size:shot.length,ctime:5,mtime:6}],...extra.manifest},{...members,...extra.members});
+}
+const good=scene([1,2,3]),cut=good.subarray(0,good.length-9),deep=buildEditorPlayscene({backdrop:playsceneBmp(8,8,4)}),mute=buildEditorPlayscene({background:[['Gone.wav'],[],[],[]]}),headless=(()=>{const b=scene([4]);b[10]^=1;return b;})();
+test('a playscene the reader refuses is left out with its reason, and everything else is restored',async()=>{
+ const target=stores(),asked=[];
+ const result=await restoreBrowserPlayerBackup({...target,file:await withScenes([['Garden.env',good],['Cut.env',cut],['Park.env',scene([5])],['Deep.env',deep],['Mute.env',mute],['Other.env',headless]]),beforeRestore:async()=>{asked.push('close');return true;}});
+ assert.deepEqual(result.playscenes,{imported:2,duplicates:0,kept:0,total:2,skipped:[{name:'Cut.env',reason:'damaged'},{name:'Deep.env',reason:'picture'},{name:'Mute.env',reason:'sound'},{name:'Other.env',reason:'damaged'}]});
+ assert.deepEqual(result.photos,{imported:1,duplicates:0,kept:0,total:1});assert.deepEqual(asked,['close']);
+ // The store is handed the two good playscenes only, with their exact bytes; nothing of a left-out one reaches it.
+ const handed=target.calls.find(c=>c[0]==='playscenes')[1];assert.deepEqual(handed.map(e=>e.name),['Garden.env','Park.env']);assert.deepEqual(handed[0].bytes,good);
+ assert.deepEqual(target.calls.find(c=>c[0]==='photos')[1].map(e=>e.name),['petz0.bmp']);
+ // A backup without a fault has no skipped list at all.
+ assert.deepEqual((await restoreBrowserPlayerBackup({...stores(),file:await withScenes([['Garden.env',good]])})).playscenes,{imported:1,duplicates:0,kept:0,total:1});
+});
+test('a backup in which every playscene fails still restores the rest',async()=>{
+ const target=stores(),result=await restoreBrowserPlayerBackup({...target,file:await withScenes([['Cut.env',cut],['Deep.env',deep],['Mute.env',mute]])});
+ assert.deepEqual(result.playscenes,{imported:0,duplicates:0,kept:0,total:0,skipped:[{name:'Cut.env',reason:'damaged'},{name:'Deep.env',reason:'picture'},{name:'Mute.env',reason:'sound'}]});
+ assert.deepEqual(result.photos.imported,1);assert.deepEqual(target.calls.map(c=>[c[0],c[1].length]),[['pets',0],['playscenes',0],['photos',1]]);
+});
+test('a playscene whose name the store cannot hold is left out; a playscenes section that does not describe the archive refuses the backup',async()=>{
+ // Outside the game's character set, or with a character Windows refuses: one file name in the right folder, so only that playscene goes.
+ for(const name of ['日本.env','a:b.env','what?.env']){
+  const target=stores(),result=await restoreBrowserPlayerBackup({...target,file:await withScenes([[name,good],['Garden.env',good]])});
+  assert.deepEqual(result.playscenes,{imported:1,duplicates:0,kept:0,total:1,skipped:[{name,reason:'name'}]},name);assert.deepEqual(target.calls.find(c=>c[0]==='playscenes')[1].map(e=>e.name),['Garden.env']);
+ }
+ const refuses=async(file,message)=>{const target=stores();await assert.rejects(restoreBrowserPlayerBackup({...target,file}),error=>{assert.match(error.message,message);return true;});assert.deepEqual(target.calls,[],'nothing written');};
+ const id=await sha(good),row={id,path:'Resource\\Area\\Garden.env',size:good.length,ctime:3,mtime:4},members={'Playscenes/Garden.env':good};
+ await refuses(archive({...plain,playscenes:'Garden.env'},members),/missing or malformed entries/);await refuses(archive({...plain,playscenes:[['Garden.env']]},members),/missing or malformed entries/);
+ await refuses(archive({...plain,playscenes:[{...row,size:good.length+1}]},members),/size mismatch/);await refuses(archive({...plain,playscenes:[{...row,ctime:2**40}]},members),/file times/);
+ await refuses(archive({...plain,playscenes:[{...row,path:'Resource\\Area\\..\\Garden.env'}]},members),/Resource\\Area/);await refuses(archive({...plain,playscenes:[{...row,path:'Resource\\Area\\Garden.pet'}]},members),/Resource\\Area/);
+ await refuses(archive({...plain,playscenes:[row,{...row,path:'Resource\\Area\\GARDEN.env'}]},{...members,'Playscenes/GARDEN.env':good}),/duplicate filenames/);
+ await refuses(archive({...plain,playscenes:[{...row,id:await sha(cut)}]},members),/missing or malformed entries/); //the listed file is not in the archive
+ // A left-out playscene's member must still be the file its entry names.
+ await refuses(archive({...plain,playscenes:[{...row,id:await sha(cut),size:cut.length}]},{'Playscenes/Other.env':cut}),/do not match its backup\.json list/);
+});
+test('the settings question says beforehand which playscenes will be left out',async()=>{
+ const values={'petz-port.frame-rate':'60'},bytes=new TextEncoder().encode(JSON.stringify({format:BROWSER_SETTINGS_BACKUP_FORMAT,version:1,entries:Object.entries(values)})),told=[];
+ const settings={manifest:{settings:{id:await sha(bytes),size:bytes.length,keys:1}},members:{[BROWSER_SETTINGS_BACKUP_MEMBER]:bytes}},store={loadEntries:()=>[],restoreEntries:entries=>({keys:entries.length})};
+ const order=[],result=await restoreBrowserPlayerBackup({...stores(),settings:store,file:await withScenes([['Garden.env',good],['Cut.env',cut]],settings),confirmSettings:async found=>{order.push('ask');told.push(found);return true;},beforeRestore:async()=>{order.push('close');return true;}});
+ assert.deepEqual(told,[{skippedPlayscenes:[{name:'Cut.env',reason:'damaged'}]}]);assert.deepEqual(order,['ask','close']);assert.deepEqual(result.settings,{keys:1});
+ told.length=0;await restoreBrowserPlayerBackup({...stores(),settings:store,file:await withScenes([['Garden.env',good]],settings),confirmSettings:async found=>{told.push(found);return false;}});assert.deepEqual(told,[{skippedPlayscenes:[]}]);
+});
+test('the notice after a restore: what was added, what was kept, and each playscene left out by name and reason',()=>{
+ const i18n=createBrowserI18n(),n=(imported,duplicates=0,kept=0)=>({imported,duplicates,kept,total:imported+duplicates+kept}),skipped=(...rows)=>rows.map(([name,reason])=>({name,reason}));
+ assert.equal(browserRestoreNotice({pets:n(2),playscenes:n(1),photos:n(0)},i18n),'Restored 2 pets, 1 playscene and 0 photos.');
+ assert.equal(browserRestoreNotice({pets:n(1,1),playscenes:n(0,0,1),photos:n(3),uploads:n(2),localFiles:n(1),settings:{keys:9}},i18n),'Restored 1 pet, 0 playscenes, 3 photos, 2 uploaded files, 1 local file and game settings, room contents and Case toys. 2 items already stored under the same name were kept.');
+ assert.equal(browserRestoreNotice({pets:n(1),playscenes:{...n(1),skipped:skipped(['Copy Scene.env','damaged'])},photos:n(0)},i18n),'Restored 1 pet, 1 playscene and 0 photos. 1 playscene was left out: Copy Scene (the file is damaged or cut short).');
+ assert.equal(browserRestoreNotice({pets:n(0),playscenes:{...n(0),skipped:skipped(['A.env','picture'],['B.env','sound'],['C.env','size'],['日本.env','name'])},photos:n(0,1)},i18n),
+  'Restored 0 pets, 0 playscenes and 0 photos. 1 item already stored under the same name was kept. 4 playscenes were left out: A (it has a picture the game cannot use), B (it has a sound the game cannot use), C (it is too large) and 日本 (its name is one the game cannot hold).');
+ // A long list names five and counts the rest; a long name is shortened; a reason the page does not know reads as damaged.
+ const many=browserRestoreNotice({pets:n(0),playscenes:{...n(0),skipped:skipped(...Array.from({length:8},(_,i)=>['Scene '+(i+1)+'.env','damaged']))},photos:n(0)},i18n);
+ assert.match(many,/8 playscenes were left out: Scene 1 \(the file is damaged or cut short\), .*Scene 5 \(the file is damaged or cut short\) and 3 more\.$/);assert.ok(!many.includes('Scene 6'));
+ const long=browserRestoreNotice({pets:n(0),playscenes:{...n(0),skipped:skipped(['x'.repeat(200)+'.env','truncated: horizon'])},photos:n(0)},i18n);
+ assert.ok(long.includes('x'.repeat(39)+'… (the file is damaged or cut short)')&&!long.includes('x'.repeat(40))&&!long.includes('horizon')&&long.length<200,long);
+ // The question before the game closes.
+ assert.equal(browserRestoreQuestion({skippedPlayscenes:[]},i18n),i18n.t('restore.settingsConfirm'));assert.equal(browserRestoreQuestion(undefined,i18n),i18n.t('restore.settingsConfirm'));
+ assert.equal(browserRestoreQuestion({skippedPlayscenes:skipped(['Cut.env','damaged'],['Deep.env','picture'])},i18n),'2 playscenes of this backup cannot be used and will be left out: Cut (the file is damaged or cut short) and Deep (it has a picture the game cannot use). Everything else is restored.\n\n'+i18n.t('restore.settingsConfirm'));
 });
 
 // Game settings, room contents and Case toys: the game's own localStorage keys, as Settings/storage.json.

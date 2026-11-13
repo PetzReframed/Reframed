@@ -12,7 +12,7 @@ import {NATIVE_TOY_RESOURCE_INVENTORY} from '../web/native-toy-resource-inventor
 // Initialization reads the original Kitchen_CabinetA filmstrip (DoorA, ToyzA,
 // OpenA, ShutA) from the imported Kitchen.env.
 const module=()=>({container:'Area/Kitchen.env',sha256:NATIVE_KITCHEN_MODULE_SHA256});
-const env=readFileSync(new URL('../assets/source/Resource/Area/Kitchen.env',import.meta.url));
+const env=readFileSync(new URL('../build/assets/source/Resource/Area/Kitchen.env',import.meta.url));
 const sprite=name=>{const r=NATIVE_KITCHEN_RESOURCE_INVENTORY[0].resources.find(x=>x.name===name);return new Uint8Array(env.buffer,env.byteOffset+r.offset,r.size);};
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],randoms=[];let draw=0;
  const world={...heap.hostServices,getNativeKitchenCabinetStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeFilmstripStackBytes:n=>new Uint8Array(n).fill(0xcc),

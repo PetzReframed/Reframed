@@ -14,11 +14,11 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.native_application_context import native, application_worker
-from tests.check_browser_native_options import start, menu
+from tests.check_browser_native_options import start, menu, unlock_supported_toys
 from tests.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.check_browser_native_garden import CASE_ROW, centre
 from tests.check_browser_native_flower_seeds import NAV
-from tests.prepare_native_wicker_basket_candidate import DEFAULT_DESTINATION, module_overlays
+from tests.prepare_native_wicker_basket_candidate import served
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = r"""R=>{const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0;
@@ -74,7 +74,7 @@ def run(browser, origin, runtime):
 
         menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
         ready="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
-        poll(ready);panel.get_by_role('button',name='Unlock supported toys',exact=True).click();poll(ready)
+        poll(ready);unlock_supported_toys(panel);poll(ready)
         assert panel.locator('[role=alert]').inner_text()==''
         panel.get_by_role('button',name='Close',exact=True).click()
         current=native(page,AREA)
@@ -128,7 +128,7 @@ def run(browser, origin, runtime):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');args=parser.parse_args()
-    overlays=module_overlays();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=DEFAULT_DESTINATION)
+    bundle,overlays=served();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=bundle)
     class Handler(base):
         def log_message(self,*args):pass
         def do_GET(self):
@@ -137,10 +137,10 @@ def main():
     server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
         origin=f'http://127.0.0.1:{server.server_port}'
-        with urlopen(origin+'/api/native-application/manifest.json') as response:assert json.load(response)==json.loads((DEFAULT_DESTINATION/'manifest.json').read_bytes())
+        with urlopen(origin+'/api/native-application/manifest.json') as response:assert json.load(response)==json.loads((bundle/'manifest.json').read_bytes())
         for path,data in overlays.items():
             with urlopen(origin+path) as response:assert response.read()==data,path
-        print(json.dumps({'stage':'basket-candidate-provenance','manifestSha256':hashlib.sha256((DEFAULT_DESTINATION/'manifest.json').read_bytes()).hexdigest(),'overlayHashes':{p:hashlib.sha256(b).hexdigest() for p,b in overlays.items()}}),flush=True)
+        print(json.dumps({'stage':'basket-candidate-provenance','manifestSha256':hashlib.sha256((bundle/'manifest.json').read_bytes()).hexdigest(),'overlayHashes':{p:hashlib.sha256(b).hexdigest() for p,b in overlays.items()}}),flush=True)
         with sync_playwright() as p:
             browser=p.chromium.launch(channel='msedge',headless=True)
             try:run(browser,origin,args.runtime)

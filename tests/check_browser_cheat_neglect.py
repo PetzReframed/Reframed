@@ -1,4 +1,4 @@
-"""Cheat Options' Neglect, Delete pet, Reset neglect and Restore on the production page.
+"""Cheat Options' Neglect, Reset neglect and Restore on the production page, and File > Local Files' Delete of a pet.
 
 Its own server on a free port with PETZ_SKIP_PREGAME (a fresh profile starts in the
 Adoption Center). Three cats are made here through the public UI (the rehoming check's
@@ -6,9 +6,10 @@ adoption helper); Adopt Now puts the earlier ones away, so the third is out.
 - The first cat is given back with the Petz Profile's Return (opened from the third cat's
   Case icon, Pick A Pet, Return, both questions Yes): its file is in Returned Petz.
 - The second cat is returned at the Adoption Center's Rehome a Pet (its file is deleted).
-- Delete pet... and Neglect... on the third cat (out) first open their confirmation, which
-  names the pet; Escape, No and the close button change nothing. Delete pet... then Yes:
-  the cat is gone from the room, the Case's slots, the roster and the browser's saved pets.
+- Neglect... on the third cat (out) first opens its confirmation, which names the pet; Escape,
+  No and the close button change nothing; Cheat Options has no Delete pet... any more. File >
+  Local Files' Petz folder deletes the cat (the removal that button had): it is gone from the
+  room, the Case's slots, the roster and the browser's saved pets.
 - Pets that left lists only the first cat, as returned: not the deleted or the rehomed one.
   Restore brings it back into the Case with its neglect reset; it then leaves the list,
   comes out through the Case's pet list and stays.
@@ -137,24 +138,34 @@ def run(browser, origin, runtime):
         open_panel()
         assert texts('Pet') == ['Choose a pet', 'Clover'], texts('Pet')
         assert texts('Pet that left') == ['Biscuit (returned)'], texts('Pet that left')
-        assert panel.get_by_role('button', name='Delete pet...').is_disabled() and panel.get_by_role('button', name='Neglect...').is_disabled()
+        assert panel.get_by_role('button', name='Delete pet...').count() == 0 and panel.get_by_role('button', name='Neglect...').is_disabled()
         choose('Pet', 'Clover')
         page.screenshot(path=str(OUT / f'desktop-{runtime}-panel.png'))
         before = {'roster': native(page, ROSTER), 'files': files(page)}
-        box = ask('Delete pet...', 'Clover'); page.screenshot(path=str(OUT / f'desktop-{runtime}-confirm.png'))
+        box = ask('Neglect...', 'Clover'); page.screenshot(path=str(OUT / f'desktop-{runtime}-confirm.png'))
         page.keyboard.press('Escape'); box.wait_for(state='detached'); assert panel.is_visible(), 'Escape answers the box, not the panel'
         box = ask('Neglect...', 'Clover'); box.get_by_role('button', name='No').click(); box.wait_for(state='detached')
-        box = ask('Delete pet...', 'Clover'); box.locator('.nd-close').click(); box.wait_for(state='detached')
+        box = ask('Neglect...', 'Clover'); box.locator('.nd-close').click(); box.wait_for(state='detached')
         settled()
         assert {'roster': native(page, ROSTER), 'files': files(page)} == before, 'cancelling changes nothing'
+        close_panel()
 
-        # Delete the cat that is out.
-        ask('Delete pet...', 'Clover').get_by_role('button', name='Yes').click(); settled()
+        # Delete the cat that is out, in File > Local Files' Petz folder (its question, then Delete).
+        local = page.locator('[data-browser-options=local-files]')
+        page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click(); page.get_by_role('menuitem', name='Local Files...', exact=True).click()
+        local.wait_for(state='visible', timeout=30000); page.wait_for_function("()=>document.querySelector('[data-browser-options=local-files] [role=dialog]')?.getAttribute('aria-busy')==='false'")
+        local.locator('[data-local-files-row="Clover.pet"]').click(); local.get_by_role('button', name='Delete', exact=True).click()
+        question = local.locator('[data-local-files-confirm]'); question.wait_for(state='visible')
+        assert 'Delete Clover for good?' in question.inner_text(), question.inner_text()
+        question.get_by_role('button', name='Delete', exact=True).click()
+        page.wait_for_function("()=>document.querySelector('[data-browser-options=local-files] [role=dialog]')?.getAttribute('aria-busy')==='false'&&!document.querySelector('[data-browser-options=local-files] [data-local-files-row=\"Clover.pet\"]')", timeout=120000)
+        deleted = local.locator('[data-local-files-status]').inner_text(); local.get_by_role('button', name='Close', exact=True).last.click(); local.wait_for(state='detached')
         where = native(page, WHERE)
         assert native(page, ROSTER) == [] and clover['id'] not in where['scene'] and clover['id'] not in where['slots'], where
         assert files(page) == ['C:\\Petz\\Returned Petz\\Biscuit.pet'], files(page)
+        open_panel()
         assert texts('Pet') == ['No pets available'] and texts('Pet that left') == ['Biscuit (returned)'], 'neither the deleted nor the rehomed cat is offered'
-        result['deleted'] = {'slots': where['slots'], 'files': files(page), 'message': panel.locator('[role=status]').first.inner_text()}
+        result['deleted'] = {'slots': where['slots'], 'files': files(page), 'message': deleted}
         page.screenshot(path=str(OUT / f'desktop-{runtime}-left-returned.png'))
 
         # Restore the returned cat: back in the Case with its neglect reset, then out of the Case.
@@ -199,11 +210,11 @@ def run(browser, origin, runtime):
 
         # Phone layout (390x844): the panel's buttons and the confirmation keep 44-pixel targets inside the screen.
         page.set_viewport_size({'width': 390, 'height': 844}); page.wait_for_timeout(500)
-        panel.get_by_role('button', name='Delete pet...').scroll_into_view_if_needed()
+        panel.get_by_role('button', name='Neglect...').scroll_into_view_if_needed()
         page.screenshot(path=str(OUT / f'phone-{runtime}-panel.png'))
-        sizes = {name: panel.get_by_role('button', name=name, exact=True).bounding_box() for name in ['Neglect...', 'Delete pet...', 'Reset neglect', 'Restore']}
+        sizes = {name: panel.get_by_role('button', name=name, exact=True).bounding_box() for name in ['Neglect...', 'Reset neglect', 'Restore']}
         assert all(b['height'] >= 43.5 and b['x'] >= 0 and b['x'] + b['width'] <= 390 for b in sizes.values()), sizes
-        box = ask('Delete pet...', 'Biscuit'); page.screenshot(path=str(OUT / f'phone-{runtime}-confirm.png'))
+        box = ask('Neglect...', 'Biscuit'); page.screenshot(path=str(OUT / f'phone-{runtime}-confirm.png'))
         frame = box.bounding_box(); buttons = {n: box.get_by_role('button', name=n).bounding_box() for n in ['Yes', 'No']}
         assert frame['x'] >= 0 and frame['x'] + frame['width'] <= 390 and frame['y'] >= 0 and frame['y'] + frame['height'] <= 844, frame
         assert all(b['height'] >= 43.5 and b['width'] >= 43.5 for b in buttons.values()), buttons
@@ -234,7 +245,8 @@ def main():
             try:
                 for runtime in (['main', 'worker'] if args.runtime == 'both' else [args.runtime]):
                     try: print(json.dumps(run(browser, origin, runtime)), flush=True)
-                    except BaseException as error:  # the traceback alone does not say which runtime failed
+                    except BaseException as error:  # the failure's own text does not say which runtime failed: a line here and a note under its traceback
+                        error.add_note(f'check_browser_cheat_neglect failed on the {runtime} runtime')
                         print(json.dumps({'runtime': runtime, 'status': 'failed', 'error': repr(error)}), flush=True); raise
             finally:
                 browser.close()

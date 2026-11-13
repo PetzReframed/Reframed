@@ -1,0 +1,8 @@
+Sounds root path=Art\Sprites\Toyz\Blln_B1\sounds
+balloon_inflate01.wav
+balloon_inflate02.wav
+balloon_inflate03.wav
+balloon_pickup01.wav
+balloon_pickup02.wav
+balloon_pickup03.wav
+balloon_pop01.wav

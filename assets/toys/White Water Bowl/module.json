@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/White Water Bowl.toy",
+  "origin": "installation",
+  "size": 194303,
+  "sha256": "bb79e59fda7743559d948fe975cfa1027d1f71f38d3c101a38548e60f6f18452",
+  "manifest": {
+    "source": "Resource/Toyz/White Water Bowl.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 135168,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 151552,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 155648,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 134136
+    },
+    "sha256": {
+      "pe/headers.bin": "2e79dedccd5cc162fdb82a89a0431e6ef3645ccff8482a46f4e109a2be84ad5b",
+      "pe/.text.bin": "d173c940257e3bd4d1080d10e579a6501eb86e211526448d86ed27ea18a5b02b",
+      "pe/.rdata.bin": "3807482439331e37d06b78b393a69913a1601fbeb30001d8e7a870b0c61388ce",
+      "pe/.data.bin": "c817c5ec4d678a334edb5900b2829f2c86141f6145321f0718e7f9d829e04857",
+      "pe/.reloc.bin": "ea57c346dbe20aa49a256a98998da3c49b62e4b74209af0016fca91b761ea43c",
+      "pe/debug.bin": "6e524d633aa2c886b61f599bca4c36f94b961150686245ea2a0a8ba623a6f0cc"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Brown Water Bowl/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "BOWL_W1", "language": 1033, "codepage": 0, "rva": 17216, "size": 117406, "sha256": "a84a91cc53b4a81b9a6c2389ccb9b32ddfec0219d3bc4980217c9aba94d7e159", "kind": "sprites", "file": "sprites/BOWL_W1.spr", "note": {"label": "White Water Bowl", "preview": "sprites/BOWL_W1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BOWL_W1_AWAY", "language": 1033, "codepage": 0, "rva": 134624, "size": 3827, "sha256": "50394fdc9b75dd24e358167c72a1f5b7071095d41b5e8eca1da100c23f4844d5", "kind": "sprites", "file": "sprites/BOWL_W1_AWAY.spr", "note": {"preview": "sprites/BOWL_W1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BOWL_W1", "language": 1033, "codepage": 0, "rva": 138456, "size": 42, "sha256": "a55f31c036dfd880c4ef414078262ea38254cc137931275cd5ff230f80d2a25e", "kind": "text", "file": "text/BEVENT_BOWL_W1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BOWL_W1", "language": 1033, "codepage": 0, "rva": 138504, "size": 82, "sha256": "4b4ecd7d53738f600c919fe81f934d92e5d76aa7b8daceefa0f60b563a87a1e4", "kind": "text", "file": "text/SOUNDS_BOWL_W1.txt"},
+    {"type": "WAV", "name": "TBOLWATER2", "language": 1033, "codepage": 0, "rva": 138592, "size": 5732, "sha256": "98fd5996a717ca601e0344d8528396af32a2ffb50be33273014ba5d77d16a00a", "kind": "sounds", "file": "sounds/TBOLWATER2.wav", "note": {"label": "TBolWater2", "shipped": {"riffSize": 5731, "dataSize": 5629}, "wavSha256": "189c1e6fbf22f2a92bccd7f14c566443292ea02e5529c4f18e1da20bb8863ba9"}},
+    {"type": "WAV", "name": "TBOLWATER3", "language": 1033, "codepage": 0, "rva": 144328, "size": 6000, "sha256": "e59d1fe9fb5fb642951de3da72f945bdf24de1d5956d94461f17adf77f3b05cc", "kind": "sounds", "file": "sounds/TBOLWATER3.wav", "note": {"label": "TBolWater3", "shipped": {"riffSize": 6000, "dataSize": 5898}, "wavSha256": "f6d9562a65d2427d6b0799769c31cfa87821046a90c5e83012d28220d068ce38"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 150328, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 150408, "size": 110, "sha256": "aee000306fd088750c3f401ca65c3e85e330c92414041e19cd00acd8bf62882d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17136, "size": 76, "sha256": "5828cbbe68e6878c967f99990de5ea0d4ec2f6ef0be25dc62da600a2f07e04d2", "kind": "load info", "file": "load info.json"}
+  ]
+}

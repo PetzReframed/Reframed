@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Mosquito.toy",
+  "origin": "installation",
+  "size": 709167,
+  "sha256": "edcdda17bd3aab585a2189ba41bcdcdf6efd3785a751a3bb6cc582656a921877",
+  "manifest": {
+    "source": "Resource/Toyz/Mosquito.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 651264,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 667648,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 671744,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 649600
+    },
+    "sha256": {
+      "pe/headers.bin": "a2c7e17ba1427c177f79fad2dc2435c82e56baf12c1c7ade0bacc5ea6d45925a",
+      "pe/.text.bin": "4d63b915f5bb2d5788c91fb46e2fded970dce12a0a484780b56e11bd47f876cd",
+      "pe/.rdata.bin": "54ace65b96c91ed7b8159427aa98e18853d434227ff5f0eb77ddea48c0511d9c",
+      "pe/.data.bin": "437995ad7cc5a31d7b68bb9cc584a6b7b53f360116d0b7b8ae36f2b54bd7f278",
+      "pe/.reloc.bin": "b5c3c40aa1ef0ccd7318a8df47aeb8ff6699e6e7a57b897800d3ac2bfe4bb508",
+      "pe/debug.bin": "9358e4632e2fdc8b702aec0fecb487281c6f4a2955f03928778f73b1550d64fb"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "FBUG_M1", "language": 1033, "codepage": 0, "rva": 17496, "size": 106503, "sha256": "3836611c9c492f4d102bf372ce363bd4de95cc3b100aae7804853bfd1656efc2", "kind": "sprites", "file": "sprites/FBUG_M1.spr", "note": {"label": "Mosquito", "preview": "sprites/FBUG_M1.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_FBUG_M1", "language": 1033, "codepage": 0, "rva": 17408, "size": 84, "sha256": "b59cc65c057df92456035a765db8466fe4afaab87967161be008ce8537185606", "kind": "text", "file": "text/BEVENT_FBUG_M1.txt"},
+    {"type": "TXT", "name": "SOUNDS_FBUG_M1", "language": 1033, "codepage": 0, "rva": 124000, "size": 146, "sha256": "ccf0d3f5a627931b07f255a773c15e008a5336e5dff3a42ff204686b11b5bbb1", "kind": "text", "file": "text/SOUNDS_FBUG_M1.txt"},
+    {"type": "WAV", "name": "MOSQUITO01", "language": 1033, "codepage": 0, "rva": 124152, "size": 46070, "sha256": "71926afc855bf9f3074bb50ca6779ad94bd3312d184f2a9d5f0c07ffae6a8d0d", "kind": "sounds", "file": "sounds/MOSQUITO01.wav", "note": {"label": "mosquito01"}},
+    {"type": "WAV", "name": "MOSQUITO02", "language": 1033, "codepage": 0, "rva": 170224, "size": 65928, "sha256": "b4024210fc5cee942379a9e26edf01e391f72966edc3563356de61018542d582", "kind": "sounds", "file": "sounds/MOSQUITO02.wav", "note": {"label": "mosquito02"}},
+    {"type": "WAV", "name": "MOSQUITO03", "language": 1033, "codepage": 0, "rva": 236152, "size": 64450, "sha256": "3fa0438dc16b794c58d68f5bd549dcc95ce275c3e2ee25d32f07b6bec7418e80", "kind": "sounds", "file": "sounds/MOSQUITO03.wav", "note": {"label": "mosquito03"}},
+    {"type": "WAV", "name": "MOSQUITO04", "language": 1033, "codepage": 0, "rva": 300608, "size": 51778, "sha256": "89588abac0d4946d781f8bd4c42f3d81f4c8031e8aa4f274e698ba11e33e0560", "kind": "sounds", "file": "sounds/MOSQUITO04.wav", "note": {"label": "mosquito04"}},
+    {"type": "WAV", "name": "MOSQUITO05", "language": 1033, "codepage": 0, "rva": 352392, "size": 111070, "sha256": "5b35febbb203b59b88b277aafa9c81f093230d4903b059810199e3722d22bda4", "kind": "sounds", "file": "sounds/MOSQUITO05.wav", "note": {"label": "mosquito05"}},
+    {"type": "WAV", "name": "MOSQUITO06", "language": 1033, "codepage": 0, "rva": 463464, "size": 202358, "sha256": "0651550f7bf9acee499c4ca12640be1ee83f218abd6c680eb028f0e164a614d5", "kind": "sounds", "file": "sounds/MOSQUITO06.wav", "note": {"label": "mosquito06"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 665824, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 665904, "size": 78, "sha256": "599275977679d5b46a3951874a70e4e26bc1acfb82e7b42a9fe5b81253333258", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17328, "size": 76, "sha256": "f4ba82e0454b662699eb9b5e9dccc982cd7c9525aeaab94dc755b775492650db", "kind": "load info", "file": "load info.json"}
+  ]
+}

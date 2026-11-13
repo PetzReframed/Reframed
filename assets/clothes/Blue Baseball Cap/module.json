@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Blue Baseball Cap.clo",
+  "origin": "installation",
+  "size": 78116,
+  "sha256": "dde84724fd076fb16f7a5b205dc581c183aa8cc54153efef190185f5c3e36ae2",
+  "manifest": {
+    "source": "Resource/Clothes/Blue Baseball Cap.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 9072
+    },
+    "sha256": {
+      "pe/headers.bin": "17de68b145210d718b06fd65571834b3a8432523ff0d5132c792a6fbd240c70d",
+      "pe/.text.bin": "2a186b6b8e070f83f2af1fb4a4d7ea114ac4a0fbfb59b5266b2f5be6ceef0a80",
+      "pe/.rdata.bin": "a2fd413d6ba6137626feb6f5e015c216633ad376f8b2ec2747cbf614ad6da66b",
+      "pe/.data.bin": "999167b079705060428772cbbea50b1874dc26e98e351ba7d23d877ee60ea2c8",
+      "pe/.reloc.bin": "3088cbf3fa0cf9df488bbbe8a26cea07aaef99699cc03e2323148431c0f8eadf",
+      "pe/debug.bin": "3543b7b240a11d4de3267d3221b1cacbf7bb1ac438ba8e3942b7c136534e0ffa"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATBASEBALLBLUERED", "language": 1033, "codepage": 0, "rva": 21296, "size": 4432, "sha256": "fd5bcd9d3692c8f43b8aefa0c3d27fb80df50418edc62b0fddcb7ceb80e65779", "kind": "lnz", "file": "lnz/CLOT_HATBASEBALLBLUERED.clz"},
+    {"type": "SPR", "name": "CLOT_HATBASEBALLBLUERED_AWAY", "language": 1033, "codepage": 0, "rva": 25728, "size": 3430, "sha256": "9d8da9320fbe8309f564c57859ef4013e45cf83227368be1e926cf5c6efdafaf", "kind": "sprites", "file": "sprites/CLOT_HATBASEBALLBLUERED_AWAY.spr", "note": {"preview": "sprites/CLOT_HATBASEBALLBLUERED_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATBASEBALLBLUERED", "language": 1033, "codepage": 0, "rva": 29160, "size": 84, "sha256": "aa53bebdb5f3d44eacb1686b12fc9aebecf40af13afdb8fd67aafb32df0ae13a", "kind": "text", "file": "text/BEVENT_CLOT_HATBASEBALLBLUERED.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATBASEBALLBLUERED", "language": 1033, "codepage": 0, "rva": 29248, "size": 72, "sha256": "04050d61e58d768d3d0447afba69087c812530fde0abf888fa330cc634d943f7", "kind": "text", "file": "text/SOUNDS_CLOT_HATBASEBALLBLUERED.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 29320, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 29400, "size": 146, "sha256": "85e0e5d83a9471d6731fc88b2270e59733d4d4a434bb65343bf0dae6ba999c44", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21216, "size": 76, "sha256": "6adf0b5957c00806eafd252c78830c03e05c48981b6d82ea0dc92273aedd5293", "kind": "load info", "file": "load info.json"}
+  ]
+}

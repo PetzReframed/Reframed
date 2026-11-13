@@ -1,0 +1,6 @@
+{
+ "FOHAIRBDROP1": {"file": "sounds/FOHAIRBDROP1.wav", "label": "fohairbdrop1", "format": "IMA ADPCM, 22050 Hz, mono, 0.262 s", "lists": {"Toyz/Hair Ball.toy SOUNDS_BALL_H1": [0]}},
+ "FOHAIRBDROP2": {"file": "sounds/FOHAIRBDROP2.wav", "label": "fohairbdrop2", "format": "IMA ADPCM, 22050 Hz, mono, 0.431 s", "lists": {"Toyz/Hair Ball.toy SOUNDS_BALL_H1": [1]}},
+ "FOHAIRBPICK1": {"file": "sounds/FOHAIRBPICK1.wav", "label": "fohairbpick1", "format": "IMA ADPCM, 22050 Hz, mono, 0.309 s", "lists": {"Toyz/Hair Ball.toy SOUNDS_BALL_H1": [2]}},
+ "FOHAIRBPICK2": {"file": "sounds/FOHAIRBPICK2.wav", "label": "fohairbpick2", "format": "IMA ADPCM, 22050 Hz, mono, 0.349 s", "lists": {"Toyz/Hair Ball.toy SOUNDS_BALL_H1": [3]}}
+}

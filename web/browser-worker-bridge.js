@@ -38,7 +38,7 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
  return {
   objects,
   container:root('container'),optionStorage:roots.optionStorage===undefined?undefined:cachedOptionStorage(root('optionStorage'),roots.view===undefined?null:root('view')),viewport:root('viewport',{f:1}),
-  audioContext:roots.audioContext===undefined?undefined:createBrowserRemoteAudioContext(root('audioContext'),root('audioSound'),{later:objects.later,state:createBrowserRemoteSharedWord(buffer)}),
+  audioContext:roots.audioContext===undefined?undefined:createBrowserRemoteAudioContext(root('audioContext'),root('audioSound'),{later:objects.later,flush:objects.flush,state:createBrowserRemoteSharedWord(buffer)}),
   presenter:options=>canvases.presenter(options),
   flush:()=>objects.flush(),
   // A page-dispatched listener or callback runs as one worker task.

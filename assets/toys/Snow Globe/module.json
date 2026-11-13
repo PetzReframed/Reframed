@@ -1,0 +1,116 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Snow Globe.toy",
+  "origin": "legacy download",
+  "size": 1118208,
+  "sha256": "a1237fc2ce9ff472d21d91585208c2011d2a4ae966a547ac5b0dc0f645de6284",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:snow-globe",
+      "numericConflicts": [
+        {
+          "conflictsWith": "Resource/Toyz/Surprise.toy",
+          "numericId": 10177
+        }
+      ],
+      "originalNumericId": 10177,
+      "runtimeSupported": true
+    },
+    "loadIdentity": {
+      "category": 2,
+      "displayName": "Snow Globe",
+      "internalName": "Sprite_Snow_Globe_X1",
+      "numericId": 10177,
+      "records": [
+        {
+          "category": 2,
+          "displayName": "Snow Globe",
+          "internalName": "Sprite_Snow_Globe_X1",
+          "numericId": 10177
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Toyz\\Snow Globe.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 12288,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 16384,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 24576,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 28672,
+        "size": 1081344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 1110016,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 28672,
+      "size": 1081120
+    },
+    "sha256": {
+      "pe/headers.bin": "1c8a993791d1af5d41452987afa0157edf69cdea931f1e50343c83315e912fc2",
+      "pe/.text.bin": "7bf05705085519797bc0c76e4aa3bca6783bc37f50f4b1f8a9ca8e137992a596",
+      "pe/.rdata.bin": "391e8a052b6d64d29aaf1df09ac141a3a62c82a980cf51beef32630e1512548b",
+      "pe/.data.bin": "f8b9ea2fd3c7853f59679df96c84a5b5a7ff3b4f51c51c8e5342764f2ee7ef80",
+      "pe/.reloc.bin": "d019683d8ff2113e1236fbe39c1e45832ba1827c23f6a19caa410407113570d3"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "SNOWFLAKE_X1", "language": 1033, "codepage": 0, "rva": 36728, "size": 2732, "sha256": "16acdf4641ef4dd911442b577e2e1f3796e98419a6f7f3e376803ac8ecae7931", "kind": "filmstrips", "file": "filmstrips/SNOWFLAKE_X1.flh"},
+    {"type": "FLH", "name": "SNOWFLAKE_X2", "language": 1033, "codepage": 0, "rva": 39464, "size": 2692, "sha256": "d6c2772daf50cbf5155f91834c40e7838246a37726ba66282450b937c7a58cce", "kind": "filmstrips", "file": "filmstrips/SNOWFLAKE_X2.flh"},
+    {"type": "FLH", "name": "SNOWFLAKE_X3", "language": 1033, "codepage": 0, "rva": 42160, "size": 2692, "sha256": "d01f54adf0e7bb1b82493fc74a563ca2de37582a32f942e6c8697f26d1071ab3", "kind": "filmstrips", "file": "filmstrips/SNOWFLAKE_X3.flh"},
+    {"type": "FLH", "name": "SNOWFLAKE_X4", "language": 1033, "codepage": 0, "rva": 44856, "size": 2692, "sha256": "e25fe5becf5cfcf82ab35d674596e6501c91922d9de033c431222c88613cfc35", "kind": "filmstrips", "file": "filmstrips/SNOWFLAKE_X4.flh"},
+    {"type": "FLH", "name": "SNOWFLAKE_X5", "language": 1033, "codepage": 0, "rva": 47552, "size": 2612, "sha256": "e38c863e746a138943cec75da7ca2e7ace791f946fec15ee02a359004a9d0588", "kind": "filmstrips", "file": "filmstrips/SNOWFLAKE_X5.flh"},
+    {"type": "FLH", "name": "SNOWFLAKE_X6", "language": 1033, "codepage": 0, "rva": 50168, "size": 2652, "sha256": "b720400ce0f7bdd5149497c377ebece756c7d8a01e41db03deb6acac6ed43b70", "kind": "filmstrips", "file": "filmstrips/SNOWFLAKE_X6.flh"},
+    {"type": "FLH", "name": "SNOW_GLOBE_X1", "language": 1033, "codepage": 0, "rva": 31136, "size": 5372, "sha256": "6c846874a3b4358ab576395a22dcf5f55c14f236b02311db62bbd1780573b7f5", "kind": "filmstrips", "file": "filmstrips/SNOW_GLOBE_X1.flh", "note": {"label": "Snow Globe"}},
+    {"type": "FLH", "name": "SNOW_GLOBE_X1_AWAY", "language": 1033, "codepage": 0, "rva": 36512, "size": 212, "sha256": "6c126ceca700d7c273eba62985fb4f2952325708d71b55d75cccdec6e6598b84", "kind": "filmstrips", "file": "filmstrips/SNOW_GLOBE_X1_AWAY.flh"},
+    {"type": "FLM", "name": "SNOWFLAKE_X1", "language": 1033, "codepage": 0, "rva": 532064, "size": 7604, "sha256": "58732cfab339ef592a62fcc12ee5df2b3c1d2596338278ddf90eada1d3fbd61e", "kind": "filmstrips", "file": "filmstrips/SNOWFLAKE_X1.bmp", "note": {"frames": "filmstrips/SNOWFLAKE_X1.flh", "palette": "game"}},
+    {"type": "FLM", "name": "SNOWFLAKE_X2", "language": 1033, "codepage": 0, "rva": 539672, "size": 4928, "sha256": "d0a203a38717dfc910b22eb07d1a568541fcedc14ebec3a57a349085ada23b0e", "kind": "filmstrips", "file": "filmstrips/SNOWFLAKE_X2.bmp", "note": {"frames": "filmstrips/SNOWFLAKE_X2.flh", "palette": "game"}},
+    {"type": "FLM", "name": "SNOWFLAKE_X3", "language": 1033, "codepage": 0, "rva": 544600, "size": 5908, "sha256": "619854a04214e5d895063a2846be1e4bd352f22c19e36750d56b54e85d5ba2c7", "kind": "filmstrips", "file": "filmstrips/SNOWFLAKE_X3.bmp", "note": {"frames": "filmstrips/SNOWFLAKE_X3.flh", "palette": "game"}},
+    {"type": "FLM", "name": "SNOWFLAKE_X4", "language": 1033, "codepage": 0, "rva": 550512, "size": 4456, "sha256": "1541ec60ab36a1829b5b8f5a3b62c1ada8915d50c60635d4d281f1ab9b68ac94", "kind": "filmstrips", "file": "filmstrips/SNOWFLAKE_X4.bmp", "note": {"frames": "filmstrips/SNOWFLAKE_X4.flh", "palette": "game"}},
+    {"type": "FLM", "name": "SNOWFLAKE_X5", "language": 1033, "codepage": 0, "rva": 554968, "size": 2508, "sha256": "43574d3bca17b45f6f66f726e400c4184cfc2a2ece7dd646308d32a62327b6d9", "kind": "filmstrips", "file": "filmstrips/SNOWFLAKE_X5.bmp", "note": {"frames": "filmstrips/SNOWFLAKE_X5.flh", "palette": "game"}},
+    {"type": "FLM", "name": "SNOWFLAKE_X6", "language": 1033, "codepage": 0, "rva": 557480, "size": 3588, "sha256": "fe1c45e0c13c59e774dc7bea427e04318cecfc2461fa25f2badad3ed1d5806c0", "kind": "filmstrips", "file": "filmstrips/SNOWFLAKE_X6.bmp", "note": {"frames": "filmstrips/SNOWFLAKE_X6.flh", "palette": "game"}},
+    {"type": "FLM", "name": "SNOW_GLOBE_X1", "language": 1033, "codepage": 0, "rva": 52824, "size": 474448, "sha256": "53afd9561fe77302c97b2fae555aadf1942709bc41151dc51c1e10b90d531401", "kind": "filmstrips", "file": "filmstrips/SNOW_GLOBE_X1.bmp", "note": {"frames": "filmstrips/SNOW_GLOBE_X1.flh", "palette": "game", "label": "Snow Globe"}},
+    {"type": "FLM", "name": "SNOW_GLOBE_X1_AWAY", "language": 1033, "codepage": 0, "rva": 527272, "size": 4788, "sha256": "b76e805b4f0b154c71c02a0e9f23372ab651b08beda98fe1531c8777e3224c13", "kind": "filmstrips", "file": "filmstrips/SNOW_GLOBE_X1_AWAY.bmp", "note": {"frames": "filmstrips/SNOW_GLOBE_X1_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_SNOW_GLOBE_X1", "language": 1033, "codepage": 0, "rva": 561072, "size": 80, "sha256": "ae146d299d8b21692964ebaf0d31a906276048439e709ee887dab2fc463e6cc7", "kind": "text", "file": "text/BEVENT_SNOW_GLOBE_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_SNOW_GLOBE_X1", "language": 1033, "codepage": 0, "rva": 561152, "size": 283, "sha256": "09d7671b5e95daafcb507dd12f88dc1486adf703d4792f4ef4ce03d123620138", "kind": "text", "file": "text/SOUNDS_SNOW_GLOBE_X1.txt"},
+    {"type": "WAV", "name": "TY_SG_SLEIGHBELLS01", "language": 1033, "codepage": 0, "rva": 561440, "size": 61204, "sha256": "0bddcaf7c776c16ed537b8c6b9e58cea043cf50224903580754d2ced0a48dc93", "kind": "sounds", "file": "sounds/TY_SG_SLEIGHBELLS01.wav", "note": {"label": "ty_sg_sleighbells01"}},
+    {"type": "WAV", "name": "TY_SG_SLEIGHBELLS02", "language": 1033, "codepage": 0, "rva": 622648, "size": 33880, "sha256": "c9cf0dc512b545a9e069fe63ab6d60100f7dc3a5978782958527cb613febaa0e", "kind": "sounds", "file": "sounds/TY_SG_SLEIGHBELLS02.wav", "note": {"label": "ty_sg_sleighbells02"}},
+    {"type": "WAV", "name": "TY_SG_SLEIGHBELLS03", "language": 1033, "codepage": 0, "rva": 656528, "size": 32440, "sha256": "b9fd0b12352c056ea18c72399eb80b70ccec8665698d95216651dffa13ea25b5", "kind": "sounds", "file": "sounds/TY_SG_SLEIGHBELLS03.wav", "note": {"label": "ty_sg_sleighbells03"}},
+    {"type": "WAV", "name": "TY_SG_WIND01", "language": 1033, "codepage": 0, "rva": 688968, "size": 55644, "sha256": "8b2af8a2c5d331c4c1d2561478ebcdea8875586146e5ffb4b55c80d43d5b4a1b", "kind": "sounds", "file": "sounds/TY_SG_WIND01.wav", "note": {"label": "ty_sg_wind01"}},
+    {"type": "WAV", "name": "TY_SG_WIND02", "language": 1033, "codepage": 0, "rva": 744616, "size": 59432, "sha256": "beffdffc707998d1062394379e32672d215520ebc899f9fc297094c20f741b0f", "kind": "sounds", "file": "sounds/TY_SG_WIND02.wav", "note": {"label": "ty_sg_wind02"}},
+    {"type": "WAV", "name": "TY_SG_WIND03", "language": 1033, "codepage": 0, "rva": 804048, "size": 163612, "sha256": "44440b26cc52e76baa3ae291a740b207ff42e5ae983f89a012b581bba6eb6cfd", "kind": "sounds", "file": "sounds/TY_SG_WIND03.wav", "note": {"label": "ty_sg_wind03"}},
+    {"type": "WAV", "name": "TY_SG_WIND04", "language": 1033, "codepage": 0, "rva": 967664, "size": 130448, "sha256": "d2ce28e5ebc95bd92bdfae28f75524684c76b8e69f9a626a35af4d16c0a2a36e", "kind": "sounds", "file": "sounds/TY_SG_WIND04.wav", "note": {"label": "ty_sg_wind04"}},
+    {"type": "WAV", "name": "TY_SNOWGLOBE01", "language": 1033, "codepage": 0, "rva": 1098112, "size": 3940, "sha256": "a8f0891c29341fea09e9db541d29c23734635443244450ca6af55f6021e3a133", "kind": "sounds", "file": "sounds/TY_SNOWGLOBE01.wav", "note": {"label": "ty_snowglobe01"}},
+    {"type": "WAV", "name": "TY_SNOWGLOBE02", "language": 1033, "codepage": 0, "rva": 1102056, "size": 3060, "sha256": "ff87ae404e947946605ef4599093d45ffe541883b37999855dd84fb3baa44cb9", "kind": "sounds", "file": "sounds/TY_SNOWGLOBE02.wav", "note": {"label": "ty_snowglobe02"}},
+    {"type": "WAV", "name": "TY_SNOWGLOBE03", "language": 1033, "codepage": 0, "rva": 1105120, "size": 2504, "sha256": "857c77804c99e28d40b3c2c5454a55d98deb7e1fe66ad0d1142a615debc4b81b", "kind": "sounds", "file": "sounds/TY_SNOWGLOBE03.wav", "note": {"label": "ty_snowglobe03"}},
+    {"type": "WAV", "name": "TY_SNOWGLOBE04", "language": 1033, "codepage": 0, "rva": 1107624, "size": 1984, "sha256": "ac8fa0827443268a8268430deca2897b4fe6a890b2f1dea8da7e6ab12e8fd63a", "kind": "sounds", "file": "sounds/TY_SNOWGLOBE04.wav", "note": {"label": "ty_snowglobe04"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 1109608, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 1109688, "size": 98, "sha256": "b50d9370aaf8afbf60afefad35a385b39413c7e18de1759ae9452b4e349b1d0b", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 31056, "size": 76, "sha256": "918f2ac670cb84b0319323c1539d2d7360178e8a77accffd751353508125209a", "kind": "load info", "file": "load info.json"}
+  ]
+}

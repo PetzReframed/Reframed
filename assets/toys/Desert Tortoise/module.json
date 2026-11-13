@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Desert Tortoise.toy",
+  "origin": "installation",
+  "size": 1366290,
+  "sha256": "f591b4f364b479cc772f50944e544df02862b57f5088dfd40c266ac27b9688de",
+  "manifest": {
+    "source": "Resource/Toyz/Desert Tortoise.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 1286144,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 1310720,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 1318912,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 1284304
+    },
+    "sha256": {
+      "pe/headers.bin": "86f9929d7825c35fc12542281e40b903ab85f41e5f98d4ade96e3c2e7ad8d693",
+      "pe/.text.bin": "5a69fa9e09a8f441116b28ac551def35512c7fd1f0c12e51900f329958d6af95",
+      "pe/.rdata.bin": "9c0e11b9fb5cc52b5c77de014d8db00f761ed1e162e83aa1a8b77c57fbbd037a",
+      "pe/.data.bin": "4073d4f6c6b16cbd727aecb443ad68a404dd175ac96d1f3702e8b5ab8e1315a1",
+      "pe/.reloc.bin": "e1e5db8091565d5db692838bcf4f4c3547893744cae6ea1f82c9db0078671fd2",
+      "pe/debug.bin": "45fb1414ced2d2ddbaca5c3207fa39fed679d1b6037f7a8734b162682c5d234b"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "TORT_X1", "language": 1033, "codepage": 0, "rva": 25336, "size": 641676, "sha256": "87279afdbb6da18fb0ba013cff7dc860b4e81d9ab2e6f07e72a8f67430df699c", "kind": "sprites", "file": "sprites/TORT_X1.spr", "note": {"label": "Desert Tortoise", "preview": "sprites/TORT_X1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "TORT_X1_RIGHT", "language": 1033, "codepage": 0, "rva": 667016, "size": 641672, "sha256": "57e2df0254ba1dfd89ad39741cf543aa4a75531903293f7b3d941818f5d2b1dc", "kind": "sprites", "file": "sprites/TORT_X1_RIGHT.spr", "note": {"preview": "sprites/TORT_X1_RIGHT.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_TORT_X1", "language": 1033, "codepage": 0, "rva": 25232, "size": 42, "sha256": "6e1d36925fe991db90fa6f466bb8fbd2a5ee4c4fa487b13fadcfa6d5a6e0470b", "kind": "text", "file": "text/BEVENT_TORT_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_TORT_X1", "language": 1033, "codepage": 0, "rva": 25280, "size": 50, "sha256": "2c2492ab110099e91fd0ab4fe1b84ab85c522ea3a1ebed0c22f967f12a47f8be", "kind": "text", "file": "text/SOUNDS_TORT_X1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 1308688, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 1308768, "size": 106, "sha256": "df1e84316c4ccb10c8352a71a3b5d695a165f4c668ed89bd48053f5ecf44222e", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25152, "size": 76, "sha256": "f2f87f3f96961b2b4f5f58cbdb30c59e62b472baa46742efbd752c269d26e2b9", "kind": "load info", "file": "load info.json"}
+  ]
+}

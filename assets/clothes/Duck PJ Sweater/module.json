@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Duck PJ Sweater.clo",
+  "origin": "installation",
+  "size": 120758,
+  "sha256": "573fbe643b56f20de10e44c834cfe4d7c8bc02a5b174ef758e44d971b26054fc",
+  "manifest": {
+    "source": "Resource/Clothes/Duck PJ Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 57576
+    },
+    "sha256": {
+      "pe/headers.bin": "8f9594b81a314f86ccbcac566c7c25eb0c25d21bff0d26a88b4f49ad336f7b2b",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "3acb25eb598826db505d0f04bca482d5c3676e355de317ae4e7efc0f06683738",
+      "pe/.data.bin": "74092578ef2ec59d22d368dcf5bf933ca19845d661b60abca5efcbd74802709b",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "993198607dc158a2bd04315622a5bcd8694ba51370292d06bc84bb6c48af30dd"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "PJDUCK", "language": 1033, "codepage": 0, "rva": 71576, "size": 2100, "sha256": "dde9340bdae8ed9c5ca9cd23fa6f419e8570598d4003cd7b48bb5fefba433e66", "kind": "bitmaps", "file": "bitmaps/PJDUCK.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERPJDUCK", "language": 1033, "codepage": 0, "rva": 17344, "size": 1843, "sha256": "41ce3a4601cfc351ab82be3ecaa036a7a33ae09a02f804429c602af6c3d55612", "kind": "lnz", "file": "lnz/CLOT_SWEATERPJDUCK.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERPJDUCK", "language": 1033, "codepage": 0, "rva": 19192, "size": 47262, "sha256": "d0c684b8fdea199bbc2937b180c5d0697b0c9609a52ab5dbf643b22b3bc6180f", "kind": "sprites", "file": "sprites/CLOT_SWEATERPJDUCK.spr", "note": {"label": "Duck PJ Sweater", "preview": "sprites/CLOT_SWEATERPJDUCK.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERPJDUCK_AWAY", "language": 1033, "codepage": 0, "rva": 66456, "size": 5117, "sha256": "a30cac8d6af85a5450290b30a5a5b765e7222ae93445449f562a1dd119a22951", "kind": "sprites", "file": "sprites/CLOT_SWEATERPJDUCK_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERPJDUCK_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERPJDUCK", "language": 1033, "codepage": 0, "rva": 17296, "size": 42, "sha256": "7a0dbd081e276426fb92ba8e44d146df6c198aad2010c51a1faee787b2e40927", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERPJDUCK.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERPJDUCK", "language": 1033, "codepage": 0, "rva": 73680, "size": 72, "sha256": "f95c3e3e80c9536afe194cc087891788d120df520a34ca097e073955d7ce99e0", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERPJDUCK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 73752, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 73832, "size": 128, "sha256": "ed74b5631aa74bc5e985a12df96c4fd0811c7df3ac3755c3359a87474e971374", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17216, "size": 76, "sha256": "a39bbdca692b9ec2a4f14c04389131bc0e86c5007ce6c62efe678b0e7bf40374", "kind": "load info", "file": "load info.json"}
+  ]
+}

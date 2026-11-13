@@ -16,6 +16,7 @@ import {createNativePetSaveCoordinator} from './native-pet-save-coordinator.js';
 import {createNativeApplicationCaseMessages} from './native-application-case-messages.js';
 import {createNativePetLifecycle} from './native-pet-lifecycle.js';
 import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
+import {nativePigsBunniesOn} from './native-pigs-bunnies.js';
 import {createBrowserCheatNeglect,BROWSER_CHEAT_NEGLECT_ACTIONS,browserCheatLeave} from './browser-cheat-neglect.js';
 
 // Biorhythms in the saved channel order (save-formats.md); age (8) is Set age.
@@ -64,7 +65,7 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
    const complete=pregnant&&!!info.flag5bbb0&&Number.isInteger(info.field5bb8c)&&info.field5bb8c>=1&&info.field5bb8c<=4&&!nil(info.field5bb94)&&Array.from({length:info.field5bb8c},(_,i)=>info['field'+(0x5bba0+i*4).toString(16)]).every(x=>!nil(x));
    const table=s.field0,dog=(Number(mating.child(actor,table,0x18))&255)!==0,cat=(Number(mating.child(actor,table,0x14))&255)!==0,special=getNativeBreedVtableEvidence(table)?.name,pigBunny=special==='Pig.dog'?'pig':special==='Bunny.cat'?'bunny':null,raw=attitudes(info),scores=games(info);
    const row={id:`${heap.token(actor)}:${heap.token(info)}:${id}`,name:text(descriptor.field2),age:values[8].field4,ageMin:0,ageMax:100,dependent,pregnant,canSetAge:!dependent&&!pregnant,canFinishPregnancy:!dependent&&complete&&s.field4bd0===0,
-    species:dog?'dog':cat?'cat':world.nativePigsBunnies===true?pigBunny:null, /*port switch: pigs and bunnies breed with their own breed*/female:!!info.flag5bbb0,spayed:!!info.flag5bbb1,adult:values[8].field4>=30,raisingLitter:((s.field4900<<16)>>16)!==-1,certificate:!!info.flag5bc80,
+    species:dog?'dog':cat?'cat':pigBunny&&nativePigsBunniesOn(world)[pigBunny]?pigBunny:null, /*port switches: a pig or a bunny breeds with its own breed while its animal is on*/female:!!info.flag5bbb0,spayed:!!info.flag5bbb1,adult:values[8].field4>=30,raisingLitter:((s.field4900<<16)>>16)!==-1,certificate:!!info.flag5bc80,
     needs:BROWSER_CHEAT_NEEDS.map((_,i)=>values[i].field4),
     personality:raw?BEHAVIOR_TRAIT_NAMES.map((name,i)=>{const v=nativeGenomeValueAt(raw,32,i);return{name,value:v.field4,categorical:v.flag12!==0};}):[],
     miniGames:BROWSER_CHEAT_MINI_GAMES.map((name,i)=>({name,wins:scores.getInt32(i*8,true),played:scores.getInt32(i*8+4,true)})),...browserCheatLeave(info)};
@@ -120,7 +121,7 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   if(!b)throw Error('Choose a partner that is currently out in the game.');
   if(a.actor===b.actor)throw Error('Choose two different pets.');
   for(const x of [a,b])if(x.row.dependent||!x.row.adult)throw Error(`${x.row.name} is not an adult (age / growth 30 or more).`);
-  if(!a.row.species||a.row.species!==b.row.species||mating.child(a.actor,a.actor.execution.field0,0x18c,1)!==mating.child(b.actor,b.actor.execution.field0,0x18c,1))throw Error(world.nativePigsBunnies===true?'Both pets must be cats, dogs, pigs or bunnies of the same kind.':'Both pets must be cats or both dogs.');
+  if(!a.row.species||a.row.species!==b.row.species||mating.child(a.actor,a.actor.execution.field0,0x18c,1)!==mating.child(b.actor,b.actor.execution.field0,0x18c,1))throw Error(nativePigsBunniesOn(world).pig||nativePigsBunniesOn(world).bunny?'Both pets must be cats, dogs, pigs or bunnies of the same kind.':'Both pets must be cats or both dogs.');
   if(a.row.female===b.row.female)throw Error(`${purpose} needs a female and a male.`);
   for(const x of [a,b])if(x.row.spayed)throw Error(`${x.row.name} is spayed or neutered.`);
   const mother=a.row.female?a:b;return{mother,father:mother===a?b:a};
@@ -316,5 +317,5 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   }
   throw Error('Unknown pet cheat action.');
  }
- return{snapshot,apply,stored:neglect.stored};
+ return{snapshot,apply,stored:neglect.stored,owned:neglect.owned,remove:neglect.remove}; //owned, remove: File > Local Files' Petz folder (browser-local-files-pets.js)
 }

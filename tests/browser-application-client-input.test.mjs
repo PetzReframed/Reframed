@@ -57,6 +57,12 @@ test('touch double taps use native double-click messages but moved or changed-bu
  mode='lift';tap(3);tap(4);f.flush();assert.deepEqual(f.received.slice(-4).map(m=>m.message),[516,517,518,517]);
  f.event('pointerdown',{pointerType:'touch',pointerId:5,isPrimary:true});f.event('pointermove',{pointerType:'touch',pointerId:5,clientX:110});f.event('pointerup',{pointerType:'touch',pointerId:5,clientX:110});tap(6);f.flush();assert.equal(f.received.at(-2).message,516);f.bridge.dispose();f.input.dispose();
 });
+// A tap on a page panel over the game (outside the game's windows) between two taps on the same spot: the second is a
+// new single tap, as a click in another window ends a double click on Windows; the next tap then doubles as before.
+test('a touch outside the game windows ends a double tap',()=>{
+ const f=setup(),panel={};const tap=(id,target=f.client)=>{f.event('pointerdown',{pointerType:'touch',pointerId:id,isPrimary:true},target);f.event('pointerup',{pointerType:'touch',pointerId:id},target);};
+ tap(1);tap(2,panel);tap(3);tap(4);f.flush();assert.deepEqual(f.received.map(m=>m.message),[513,514,513,514,515,514]);assert.equal(f.captures.size,0);f.bridge.dispose();f.input.dispose();
+});
 
 
 test('stationary long hold is not the first half of a double tap; cancel and unbind retire touch state',()=>{
@@ -120,4 +126,10 @@ test('a press the browser gives to an ancestor of the inert container during a s
  // A touch during the save starts its gesture on the client as well.
  under=f.client;f.event('pointerdown',{pointerType:'touch',pointerId:21,isPrimary:true,buttons:1},ancestor);f.event('pointerup',{pointerType:'touch',pointerId:21},ancestor);f.flush();assert.deepEqual(f.received.slice(before).map(m=>m.message),[513,514]);
  f.bridge.dispose();f.input.dispose();
+});
+test('a touch the phone page takes for its two-finger view asks for an abandoned cancellation; other cancellations do not',()=>{
+ for(const [values,abandoned]of [[{viewGesture:true},true],[{},false]]){const f=setup(),calls=[];const original=f.input.cancelApplicationPointers;f.input.cancelApplicationPointers=(...a)=>{calls.push(a[0]===true);return original(...a);};
+  f.event('pointerdown',{pointerType:'touch',pointerId:11,isPrimary:true,buttons:1});f.event('pointercancel',{pointerType:'touch',pointerId:11,...values});f.flush();
+  assert.deepEqual(calls,[abandoned]);assert.ok(f.received.some(m=>m.message===31));assert.equal(f.captures.size,0);f.bridge.dispose();f.input.dispose();}
+ const f=setup(),calls=[];f.input.cancelApplicationPointers=(...a)=>calls.push(a[0]===true);f.event('pointerdown',{pointerType:'touch',pointerId:11,isPrimary:true,buttons:1});f.doc.defaultView.dispatchEvent(new Event('blur'));assert.ok(calls.length>0&&calls.every(abandoned=>!abandoned),'blur stays a plain cancellation');f.bridge.dispose();f.input.dispose();
 });

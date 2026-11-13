@@ -28,6 +28,10 @@ import {createNativeSpriteBowl} from './native-sprite-bowl.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
 import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides} from './native-scene-area-virtuals.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
+import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
+import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeFamilyRoomToyKind,nativeFamilyRoomToyModuleSpeed} from './native-family-room-toy-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
@@ -122,8 +126,8 @@ export function createNativeSpriteFlowers(world,invokeVirtual){
   virtual(actor,0x4c,1);
  }
  // Area +cc (GetIsIndoor): the scene modules answer false; the Family Room and the
- // Area/DownloadArea bodies keep 4cfdb0 (true).
- function indoor(area){const table=area.field0;if(nativeSceneAreaOverrides(table,0xcc))return Number(createNativeSceneAreaVirtuals(world).invoke(area,table,0xcc))&255;if(isNativeFamilyRoomAreaTable(table))return 1;return Number(call('invokeNativeFlowersAreaVirtual',area,table,0xcc))&255;}
+ // Area/DownloadArea bodies keep 4cfdb0 (true). The Editor Area's own +cc is 1000b410 (xor al,al): out of doors.
+ function indoor(area){const table=area.field0;if(nativeSceneAreaOverrides(table,0xcc))return Number(createNativeSceneAreaVirtuals(world).invoke(area,table,0xcc))&255;if(isNativeFamilyRoomAreaTable(table))return 1;if(world.invokeNativeFlowersAreaVirtual===undefined){if(isNativeEditorAreaTable(table)||isNativeAdoptionAreaTable(table))return 0;if(isNativeSceneAreaTable(table)||isNativeNurseryAreaTable(table))return 1;}/*Kitchen.env keeps 4cfdb0; Adoption Center 10002700 false; Nursery 10002a40 true*/return Number(call('invokeNativeFlowersAreaVirtual',area,table,0xcc))&255;}
  // RunUpdate 10002940 (Host +8). Held by the cursor (or a script, +3320): the Grabbed
  // group of its frame. Otherwise a full-grown flower (frames 0 and 1) out of doors
  // counts 3c88 down; when it runs out it draws 420..1259 more and, with fewer than
@@ -149,7 +153,7 @@ export function createNativeSpriteFlowers(world,invokeVirtual){
  function spawn(flower){
   const heap=nativeRuntimeMemoryFor(flower),path=Uint8Array.from('\\Resource\\Toyz\\Flowers.toy\0',c=>c.charCodeAt(0));
   const loaded=use('loadNativeHostToyDownload',(type,p,selector)=>createNativeDownloadLoading(world,heap).load(type,p,selector),2,path,1);if(nil(loaded))return;
-  const bfly=call('castNativeHostToyDownload',loaded,'XDownload','ToySprite');if(nil(bfly))return;
+  const captured=loaded?.execution?.field0??loaded?.field0,bfly=world.castNativeHostToyDownload===undefined&&nativeFamilyRoomToyKind(captured)?loaded:call('castNativeHostToyDownload',loaded,'XDownload','ToySprite');if(nil(bfly))return; //a known toy class casts to itself (__RTDynamicCast XDownload -> ToySprite), as the rooms' own butterflies are admitted
   createNativeFamilyRoomToyInitialization(world).invoke(bfly,bfly.execution.field0,0x2d8,1,0);
   const s=shell();let x,y;
   if(random()%2!==0){x=random()%2!==0?(shell().field2b4+10)|0:-10;y=random()%s.field2b8;}

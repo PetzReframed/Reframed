@@ -1,0 +1,69 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Hermit Crab.toy",
+  "origin": "installation",
+  "size": 242650,
+  "sha256": "208c85066e37a744b97ef75ae6a62f3f402fe0558e0c2181ebf1e7633e4994e6",
+  "manifest": {
+    "source": "Resource/Toyz/Hermit Crab.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 184320,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 200704,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 204800,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 181888
+    },
+    "sha256": {
+      "pe/headers.bin": "bc8f3f2d48e8eaf5cfb825e82994ece14826099838c2895fef16387c9b1e2c1e",
+      "pe/.text.bin": "2051033d0efbdc87d0b1d3323a45ed83529f7167b0a5bd418e03954bdebb19bb",
+      "pe/.rdata.bin": "7416ca91aece70a79414cdc53e6f77ee602eb3ffc1c2d64116c8b4d752f1f80c",
+      "pe/.data.bin": "a72d6349e266147c9280e07d59246fd0f4a38655725d5223f46c85ad4322eec7",
+      "pe/.reloc.bin": "f748a422fb818bd8e0a28d425dd61c2d64a71c1ffffe01819706231875572afb",
+      "pe/debug.bin": "7d980e021b01ab6541371cd237cba637446dd1733ec7da662e83a6659bb1bc72"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "CRAB_H1", "language": 1033, "codepage": 0, "rva": 16960, "size": 181029, "sha256": "fb66c8de3aac86930683e2c15b2b53d5712e2995ab0db4d0a3e4b07c5c3c7d05", "kind": "sprites", "file": "sprites/CRAB_H1.spr", "note": {"label": "Hermit Crab", "preview": "sprites/CRAB_H1.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CRAB_H1", "language": 1033, "codepage": 0, "rva": 197992, "size": 42, "sha256": "c857d9c6e0b2ed2fd029be59abe4d48baa48e61b5abdaf4fd4bfa819dc255a83", "kind": "text", "file": "text/BEVENT_CRAB_H1.txt"},
+    {"type": "TXT", "name": "SOUNDS_CRAB_H1", "language": 1033, "codepage": 0, "rva": 198040, "size": 50, "sha256": "6068dfd23003d04d6bdd356d511c993a8c2dfd9e0a746892c9b26d808fc42498", "kind": "text", "file": "text/SOUNDS_CRAB_H1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 198096, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 198176, "size": 90, "sha256": "5a2e688952f33bcac39907c4c112e7c1178bbc55da8bbf47dc37ab88f21dedda", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 16880, "size": 76, "sha256": "70f013a28100855f25eac82f77d0b3967e26be9fb423c047fc4a62e119c4c0b9", "kind": "load info", "file": "load info.json"}
+  ]
+}

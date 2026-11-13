@@ -10,16 +10,16 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.native_application_context import native,application_worker
-from tests.check_browser_native_options import start,menu
+from tests.check_browser_native_options import start,menu,unlock_supported_toys
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.check_browser_native_garden import CASE_ROW,centre
-from tests.prepare_native_paint_candidate import DEFAULT_DESTINATION,module_overlays
+from tests.prepare_native_paint_candidate import served
 ROOT=Path(__file__).parents[1]
 
 from tests.check_browser_native_flower_seeds import NAV,CASE_STATE
 from tests.native_case_admission_browser import admit_native_case_pet
 from tests.fixture_pets import fixture_pet_path
-STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{createNativeOptionStorage}=await import('/native-option-storage.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0,read=(key,n=4)=>{const out=new Uint8Array(n);return createNativeOptionStorage(w).read(w.global6658d0,key,out,n,3,0)?Array.from(out):null;},text=x=>String.fromCharCode(...x).split('\0')[0],savedRows=host=>{const prefix="Host "+text(host.field9)+"'s ",count=read(prefix+'ListSize');if(!count)return[];const n=new DataView(Uint8Array.from(count).buffer).getInt32(0,true),data=read(prefix+'AlpoInfo',n*0x2b4);if(!data)return null;const a=Uint8Array.from(data),d=new DataView(a.buffer);return Array.from({length:n},(_,i)=>{const p=i*0x2b4;return{name:text(a.subarray(p+0x104,p+0x208)),selector:d.getInt32(p+0x208,true),id:d.getUint16(p+0x20c,true),rect:[0x210,0x214,0x218,0x21c].map(o=>d.getInt32(p+o,true))};});},actors=m.actors.slice(0,m.actorCount),pet=actors.find(a=>a&&(a.execution.field3694&65535)===3004&&!(a.execution.field39a8&0x200));return{tick:sh.field368,areaSaved:savedRows(w.global66a820),checkpointGate:{left:sh.flag2da,right:sh.flag2d0,modal:sh.field550,held:tok(w.global66a088?.fieldc),cursorChildren:w.global66a338?.execution.field3430.field114},transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},pet:pet?{id:3004,token:tok(pet.execution),rect:[pet.execution.field140,pet.execution.field144,pet.execution.field148,pet.execution.field14c],colors:Array.from(pet.execution.field3080.field184.fieldd7d4).slice(0,pet.execution.field3080.fieldc.field184.field8+pet.execution.field3080.fieldc.field184.fieldc),painted:Array.from(pet.execution.field3080.field78e9).slice(0,pet.execution.field3080.fieldc.field184.field8+pet.execution.field3080.fieldc.field184.fieldc)}:null,toys:actors.filter(a=>a&&['paintcan','paintbrush'].includes(nativeFamilyRoomToyKind(a.execution.field0))).map(a=>{const s=a.execution,k=nativeFamilyRoomToyKind(s.field0);return{id:s.field3694&65535,token:tok(a),kind:k,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),parent:tok(s.field3b64),host:tok(s.field3430),held:tok(s.field3c38)===tok(w.global66a338),color:k==='paintcan'?s.field3c7c:s.field3c6c,selector:s.field399c,saveable:s.flag366a,hostCount:s.field3430.field114,hostSaved:s.field3430.flag8?savedRows(s.field3430):[],hostName:text(s.field3430.field9),onceOnly:read("Host "+text(s.field3430.field9)+"'s OnceOnly"),savedCount:read("Host "+text(s.field3430.field9)+"'s ListSize"),frame:s.field3c24?.field112};})};}"""
+STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{createNativeOptionStorage}=await import('/native-option-storage.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0,read=(key,n=4)=>{const out=new Uint8Array(n);return createNativeOptionStorage(w).read(w.global6658d0,key,out,n,3,0)?Array.from(out):null;},text=x=>String.fromCharCode(...x).split('\0')[0],savedRows=host=>{const prefix="Host "+text(host.field9)+"'s ",count=read(prefix+'ListSize');if(!count)return[];const n=new DataView(Uint8Array.from(count).buffer).getInt32(0,true),data=read(prefix+'AlpoInfo',n*0x2b4);if(!data)return null;const a=Uint8Array.from(data),d=new DataView(a.buffer);return Array.from({length:n},(_,i)=>{const p=i*0x2b4;return{name:text(a.subarray(p+0x104,p+0x208)),selector:d.getInt32(p+0x208,true),id:d.getUint16(p+0x20c,true),rect:[0x210,0x214,0x218,0x21c].map(o=>d.getInt32(p+o,true))};});},actors=m.actors.slice(0,m.actorCount),pet=actors.find(a=>a&&(a.execution.field3694&65535)===3004&&!(a.execution.field39a8&0x200));return{tick:sh.field368,areaSaved:savedRows(w.global66a820),checkpointGate:{left:sh.flag2da,right:sh.flag2d0,modal:sh.field550,held:tok(w.global66a088?.fieldc),cursorChildren:w.global66a338?.execution.field3430.field114},transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},pet:pet?{id:3004,token:tok(pet.execution),host:tok(pet.execution.field3430),rect:[pet.execution.field140,pet.execution.field144,pet.execution.field148,pet.execution.field14c],colors:Array.from(pet.execution.field3080.field184.fieldd7d4).slice(0,pet.execution.field3080.fieldc.field184.field8+pet.execution.field3080.fieldc.field184.fieldc),painted:Array.from(pet.execution.field3080.field78e9).slice(0,pet.execution.field3080.fieldc.field184.field8+pet.execution.field3080.fieldc.field184.fieldc)}:null,toys:actors.filter(a=>a&&['paintcan','paintbrush'].includes(nativeFamilyRoomToyKind(a.execution.field0))).map(a=>{const s=a.execution,k=nativeFamilyRoomToyKind(s.field0);return{id:s.field3694&65535,token:tok(a),kind:k,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),parent:tok(s.field3b64),host:tok(s.field3430),held:tok(s.field3c38)===tok(w.global66a338),color:k==='paintcan'?s.field3c7c:s.field3c6c,selector:s.field399c,saveable:s.flag366a,hostCount:s.field3430.field114,hostSaved:s.field3430.flag8?savedRows(s.field3430):[],hostName:text(s.field3430.field9),onceOnly:read("Host "+text(s.field3430.field9)+"'s OnceOnly"),savedCount:read("Host "+text(s.field3430.field9)+"'s ListSize"),frame:s.field3c24?.field112};})};}"""
 
 from tests.native_manual_close import request_close
 
@@ -83,7 +83,7 @@ def run(browser,origin,runtime):
   if current!='Family Room':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-  panel.get_by_role('button',name='Unlock supported toys',exact=True).click()
+  unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
   acquire('Paint Can.toy',650,440)
@@ -101,17 +101,23 @@ def run(browser,origin,runtime):
    if after!=before:painted=True;break
   assert painted,{'paintContact':state()};drop(520,440);wait(20)
   result['paintedBalls']=[i for i,(a,b)in enumerate(zip(before,after))if a!=b];assert result['paintedBalls']
-  # Room checkpoints never write pets; the public Save pets runs the original save.
-  save_petz(page)
-  poll("()=>[...document.querySelectorAll('[role=status],[role=alert]')].some(e=>!e.hidden&&(/Saved [1-9][0-9]* pets? in this browser\\./.test(e.textContent)||e.getAttribute('role')==='alert'||e.textContent==='No pets are ready to save.'))")
-  status=page.locator('[role=status],[role=alert]').all_text_contents();assert any('Saved 1 pet in this browser.'in t for t in status),status
   # The original popup loop consumes WM_RBUTTONUP, so Application+2d stays set
   # until the next WM_RBUTTONDOWN takes 403590's "never got WM_RBUTTONUP" path.
   # The checkpoint counts it only while the right button is physically down.
+  # A page menu (File > Save Petz below) takes the focus from the game; the deactivation cancels the sampled buttons.
   gate=state()['checkpointGate'];result['staleRightNative']=gate['right'];assert gate['right']==1 and gate['left']==0,gate
   def checkpointed():
    s=state();brush,can=[r for r in s['toys']if r['kind']=='paintbrush'][0],[r for r in s['toys']if r['kind']=='paintcan'][0]
    return any(r['id']==brush['id']and r['rect']==brush['rect']for r in s['areaSaved']or[])and can['hostSaved']==[]
+  for _ in range(40):
+   if checkpointed():break
+   wait(5)
+  assert checkpointed(),{'checkpoint':state()}
+  # Room checkpoints never write pets; the public Save pets runs the original save.
+  save_petz(page)
+  poll("()=>[...document.querySelectorAll('[role=status],[role=alert]')].some(e=>!e.hidden&&(/Saved [1-9][0-9]* pets? in this browser\\./.test(e.textContent)||e.getAttribute('role')==='alert'||e.textContent==='No pets are ready to save.'))")
+  status=page.locator('[role=status],[role=alert]').all_text_contents();assert any('Saved 1 pet in this browser.'in t for t in status),status
+  # The refresh restores the last room checkpoint: wait until it holds the toys as they are now.
   for _ in range(40):
    if checkpointed():break
    wait(5)
@@ -122,8 +128,8 @@ def run(browser,origin,runtime):
    current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
   restored=state()
   for row in before_refresh['toys']:
-   # A toy the pet was carrying is saved at its room rectangle and restores loose in the room.
-   carried=row['parent']==before_refresh['pet']['token'];result.setdefault('petCarried',[]).extend([row['kind']]if carried else[])
+   # A toy the pet was carrying (its parent is the pet's Host, +3430) is saved at its room rectangle and restores loose in the room.
+   carried=row['parent']==before_refresh['pet']['host'];result.setdefault('petCarried',[]).extend([row['kind']]if carried else[])
    match=toy(row['kind'],row['id']);assert match['color']==row['color']and match['inArea']==(row['inArea']or carried)and match['selector']==row['selector']and match['rect']==row['rect']and match['hostCount']==row['hostCount']and not match['held'],{'before':row,'restored':match}
   # Selection recolours only contained brushes; this Brush stays outside the Can.
   swatch(9);assert toy('paintbrush')['color']==[r for r in before_refresh['toys']if r['kind']=='paintbrush'][0]['color'],state()
@@ -142,7 +148,7 @@ def run(browser,origin,runtime):
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');args=parser.parse_args()
- overlays=module_overlays();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=DEFAULT_DESTINATION)
+ bundle,overlays=served();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=bundle)
  class Handler(base):
   def log_message(self,*a):pass
   def do_GET(self):
@@ -151,10 +157,10 @@ def main():
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  try:
   origin=f'http://127.0.0.1:{server.server_port}'
-  with urlopen(origin+'/api/native-application/manifest.json')as r:assert json.load(r)==json.loads((DEFAULT_DESTINATION/'manifest.json').read_text())
+  with urlopen(origin+'/api/native-application/manifest.json')as r:assert json.load(r)==json.loads((bundle/'manifest.json').read_text())
   for path,data in overlays.items():
    with urlopen(origin+path)as r:assert r.read()==data,path
-  print(json.dumps({'stage':'paint-candidate-provenance','manifestSha256':hashlib.sha256((DEFAULT_DESTINATION/'manifest.json').read_bytes()).hexdigest(),'overlayHashes':{p:hashlib.sha256(b).hexdigest()for p,b in overlays.items()}}),flush=True)
+  print(json.dumps({'stage':'paint-candidate-provenance','manifestSha256':hashlib.sha256((bundle/'manifest.json').read_bytes()).hexdigest(),'overlayHashes':{p:hashlib.sha256(b).hexdigest()for p,b in overlays.items()}}),flush=True)
   with sync_playwright()as p:
    browser=p.chromium.launch(channel='msedge',headless=True)
    try:run(browser,origin,args.runtime)

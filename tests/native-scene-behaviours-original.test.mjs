@@ -9,6 +9,7 @@ import {nativePetEventRow} from '../web/native-pet-event-insertion.js';
 import {createNativePetLocomotionVirtuals} from '../web/native-pet-locomotion-virtuals.js';
 import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
 import {createNativeOberonInitialization} from '../web/native-oberon-initialization.js';
+import {createNativePetState62} from '../web/native-pet-state62.js';
 
 const label=a=>{const t=a.execution.field0;return t?.module?.container?`${t.module.container}:${(t.rva??0).toString(16)}`:`EXE:${Number(t?.address??0).toString(16)}`;};
 
@@ -156,7 +157,8 @@ test('Snow Scene: a cat rides the Sled after the player drops it near him',conte
  const drops=[];let chosen=null;
  for(let round=0;round<10&&!chosen;round++){
   for(let i=0;i<10;i++)step(`wait${round}_${i}`,{x:900,y:100},false);
-  let point=freePoint(sled,actors().filter(a=>a.execution.field0?.module?.container?.startsWith('Toyz/')).concat([kase,actor]));assert.ok(point,'part of the Sled is free to press');
+  // Every pet draws above the Sled and takes the press: the other cat comes to a dropped toy too.
+  let point=freePoint(sled,actors().filter(a=>a.execution.field0?.module?.container?.startsWith('Toyz/')||isNativeBreedVtable(a.execution.field0)).concat([kase]));assert.ok(point,'part of the Sled is free to press');
   step(`grab${round}`,point,true);assert.equal(sled.execution.field3c38,cursor,'a press picks the Sled up');
   const p=box(actor),want={x:Math.min(900,Math.max(200,p.right+100)),y:Math.min(700,Math.max(450,p.bottom))};
   for(let t=0;t<40;t++){const c=centre(sled);point={x:point.x+Math.max(-15,Math.min(15,want.x-c.x)),y:point.y+Math.max(-15,Math.min(15,want.y-c.y))};step(`carry${round}_${t}`,point,true);}
@@ -292,13 +294,21 @@ const SOUTH_SEAS_TOYS=['Purple Feather','Red Feather','Blue Feather','DoubloonA'
 // Goals of `pet` holding `sprite` in one of their references.
 const goalsOn=(pet,sprite)=>pet.execution.field3d50.field14.filter(g=>g.field4>0&&Object.values(g).some(v=>v&&typeof v==='object'&&v.fieldc===sprite)).map(g=>g.field4);
 // South Seas InitTempAlpo 10001b00 loads one of 18 themed toys per visit ((rand>>2)%18; the
-// Treasure Chest is row 10). The Chest (Sprite_Tcst_X1) has adjectives 2 = 63, 8 = 100. A toy the
-// player drops sends event 3 to every pet (ToySprite::RunClicksDropped 4ebb50); a free pet
-// investigates it (goal 47) and may choose to play with it (goal 70 PlaySprite, 546230), which
-// moves it about. Setup: Go To the South Seas and back until a visit draws the Chest; then the
-// player waits 200 updates, then presses the Chest, carries it beside the cat and releases it, up
-// to eight times (every 200 updates while the cat has no goal on it), closing the Case first if it
-// covers the Chest.
+// Treasure Chest is row 10). The Chest (Sprite_Tcst_X1) has adjectives 0 = 6, 2 = 63, 8 = 100; its
+// own code is the latch and its contents, nothing for pets. A pet lists it by itself
+// (CharacterSprite::GetAllToys 4b6530) and investigates it (goal 47). For a toy of adjective
+// 8 = 100 GoalPlayWithSprite::Execute (546230, 5463cb..546405) takes Plan 96 only, PlanSwatSprite
+// (56be60): the pet goes to the toy (reached, 5285b0, when the centres are within half its +3e04
+// plus both rectangles' half-widths) and swats it in State 62 (StateSwatting 578bb0). At cue 7
+// the swat connects when GetSwatMissDistance
+// (579d10) is 50 or less: 0 with the paw inside the toy's rectangle, 1000 with the pet drawn
+// behind the Case and its paw inside the Case's rectangle, as it is for a Chest left beside the
+// open Case. A contact gives the toy the velocity (+298 SetVelocity 4a89e0) of a point 100 -
+// adjective 8 / 2 = 50 along the pet's rotation turned up to 49 angle units to the paw's side
+// (5793d4..57946b), and the toy slides. Setup: Go To the South Seas and back until a visit draws
+// the Chest; after 30 updates the player closes the Case, presses the Chest, carries it beside
+// the cat, clear of the Case, and releases it, and does so again every 200 updates while the cat
+// has no goal on it (up to eight times).
 // Synthetic: the General Options "No Host Characters in Scene" box is ticked (the fixture installs
 // no host breed). The South Seas sound list names env_ocean08.wav, which the module does not ship
 // (see the quirk); production records the not-found sound as a diagnostic, and so does this test
@@ -313,29 +323,48 @@ test('South Seas: a cat plays with the Treasure Chest after the player drops it 
  let chest=null,visits=0;
  for(;visits<40&&!chest;visits++){if(visits)go('Family Room',()=>m.field4.fieldc!==scene.room);go('South Seas',()=>m.field4.fieldc===scene.room);assert.equal(m.field4.fieldc,scene.room,'Go To enters the South Seas');chest=contents().find(a=>container(a)==='Toyz/Treasure Chest.toy');}
  assert.ok(chest,'a visit draws the Treasure Chest');
- const kase=contents().find(a=>a.execution.field0===NATIVE_CASE_TABLES.root),cursor=world.global66a338;
- const drops=[];let investigated=null,played=null,pushed=null,last=null,still=0;
+ assert.deepEqual([0,2,8].map(i=>chest.execution[`field${(0x3ac4+i*4).toString(16)}`]),[6,63,100],'the Chest is a toy (adjective 0 = 6) of adjective 8 = 100');
+ const kase=contents().find(a=>a.execution.field0===NATIVE_CASE_TABLES.root),cursor=world.global66a338,speed=()=>f64(heap,chest,0x3bd0);
+ const drops=[];let investigated=null,played=null,swatted=null,kick=null,now=0;
+ // A swat's contact, seen around the swatting pet's own update: the Chest, at rest and not held
+ // before it, has a velocity when it returns. The heading is in the pet's angle units (256 a
+ // turn, 0 towards the viewer), as ProjectPoint lays the point out.
+ const dispatch=world.dispatchWorldSpriteUpdateTask;
+ world.dispatchWorldSpriteUpdateTask=function*(a,receiver,phase,...rest){
+  const s=a.execution,g=isNativeBreedVtable(s?.field0)&&a.stateMachine?.field4===62&&s.field4b1c===chest?s.field3d50.field14[0]:null;
+  const before=g&&g.field4===70?{plan:g.field40.field4,rest:speed()===0&&chest.execution.field3c38!==cursor,at:centre(chest)}:null;
+  const result=yield* dispatch.call(this,a,receiver,phase,...rest);
+  if(before){const pet=a===actor?'built':'other';if(!swatted)swatted={tick:now,pet,plan:before.plan};
+   if(!kick&&before.rest&&speed()>0){const angle=f64(heap,chest,0x3bd8),heading=Math.atan2(-Math.cos(angle),Math.sin(angle))*128/Math.PI,rotation=createNativePetState62(world).invoke(a,s.field0,0x374,a);
+    kick={tick:now,pet,plan:before.plan,speed:speed(),turn:((heading-rotation+128)%256+256)%256-128,from:before.at,moved:0};}}
+  return result;};
  function drop(n){
   const cover=contents().filter(a=>a!==chest&&(container(a)?.startsWith('Toyz/')||isNativeBreedVtable(a.execution.field0))).concat(kase?[kase]:[]);
-  let point=freePoint(chest,cover);if(!point&&kase?.execution.field3c60){closeCase(owners,kase);point=freePoint(chest,cover);}
-  assert.ok(point,'part of the Chest is free to press');
+  let point=freePoint(chest,cover);if(!point)return;
   step(`grab${n}`,point,true);assert.equal(chest.execution.field3c38,cursor,'a press picks the Chest up');
-  const p=box(actor),want={x:Math.min(560,Math.max(120,p.right+90)),y:Math.min(450,Math.max(330,p.bottom))};
+  const p=box(actor),want={x:Math.min(560,Math.max((kase?box(kase).right:0)+130,p.right+90)),y:Math.min(420,Math.max(330,p.bottom-30))};
   for(let t=0;t<40;t++){const c=centre(chest);point={x:point.x+Math.max(-15,Math.min(15,want.x-c.x)),y:point.y+Math.max(-15,Math.min(15,want.y-c.y))};step(`carry${n}_${t}`,point,true);}
   for(let t=0;t<5;t++)step(`hold${n}_${t}`,point,true);
-  shell.flag2db=1;step(`drop${n}`,point,false);shell.flag2db=0;drops.push(centre(chest));
+  shell.flag2db=1;step(`drop${n}`,point,false);shell.flag2db=0;drops.push({tick:now,at:centre(chest),clear:!kase||box(chest).left>=box(kase).right});
  }
- for(let tick=0;tick<2400&&!pushed;tick++){
-  const dropping=tick%200===30&&tick>200&&drops.length<8&&!goalsOn(actor,chest).length;if(dropping){drop(drops.length);last=null;}
-  step(`chest${tick}`,{x:900,y:100},false);
-  for(const p of pets(contents())){const g=goalsOn(p,chest);
-   if(!investigated&&g.includes(47))investigated={tick,drops:drops.length};
-   if(!played&&g.includes(70))played={tick,drops:drops.length,pet:p===actor?'saved':'other'};
-   if(played&&!pushed&&g.includes(70)&&last&&still>=10&&chest.execution.field3c38!==cursor&&(last.x!==centre(chest).x||last.y!==centre(chest).y))pushed={tick,from:last,to:centre(chest)};}
-  const c=centre(chest);still=last&&last.x===c.x&&last.y===c.y?still+1:0;last=c;
- }
- context.diagnostic(JSON.stringify({visits,drops,investigated,played,pushed,missing:[...missing]}));
- assert.ok(investigated,'a dropped Chest draws a pet to investigate it (goal 47)');
- assert.ok(played,'a pet chooses to play with the Chest (goal 70, PlaySprite)');
- assert.ok(pushed,'and moves it, at rest before, while playing with the cursor away');
-}));
+ try{
+  for(let tick=0;tick<2400&&!(kick&&tick>kick.tick+5);tick++){now=tick;
+   if(tick===30&&kase?.execution.field3c60)closeCase(owners,kase);
+   if(!kick&&(drops.length?tick%200===30&&drops.length<8&&!goalsOn(actor,chest).length:tick>=30))drop(drops.length);
+   step(`chest${tick}`,{x:900,y:100},false);
+   for(const p of pets(contents())){const g=goalsOn(p,chest);
+    if(!investigated&&g.includes(47))investigated={tick,drops:drops.length};
+    if(!played&&drops.length&&g.includes(70))played={tick,drops:drops.length,pet:p===actor?'built':'other'};}
+   if(kick&&chest.execution.field3c38!==cursor){const c=centre(chest);kick.moved=Math.max(kick.moved,Math.round(Math.hypot(c.x-kick.from.x,c.y-kick.from.y)));}
+  }
+ }finally{world.dispatchWorldSpriteUpdateTask=dispatch;}
+ context.diagnostic(JSON.stringify({visits,drops,investigated,played,swatted,kick,missing:[...missing]}));
+ assert.ok(investigated,'a pet investigates the Chest (goal 47)');
+ assert.ok(drops.length>0&&drops.every(d=>d.clear),'the player drops the Chest clear of the Case');
+ assert.ok(played,'after a drop a pet chooses to play with the Chest (goal 70, PlaySprite)');
+ assert.ok(swatted,'and swats at it (State 62 with the Chest as target under goal 70)');assert.equal(swatted.plan,96,'with Plan 96, the plan of a toy of adjective 8 = 100');
+ assert.ok(kick,'a swat connects: the swatting pet gives the Chest, at rest, a velocity');assert.equal(kick.plan,96);
+ assert.ok(Math.abs(kick.speed-50)<=1,'of 100 - adjective 8 / 2 = 50');
+ assert.ok(Math.abs(kick.turn)<=51,'along the rotation of the pet, turned by less than 50 angle units');
+ assert.ok(kick.moved>40,'and the Chest slides away with the cursor off it');
+},{primaryPet:{name:'Chestcat',species:'cat',breed:'B+W Shorthair',sex:'male',age:33}}));

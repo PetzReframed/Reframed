@@ -7,6 +7,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 import pefile
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 FIXTURE=Path(__file__).with_name('browser-mobile-pledge-fixture.mjs')
 
 def child(a):

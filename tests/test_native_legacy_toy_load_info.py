@@ -13,7 +13,7 @@ from petz.assets import PeFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'assets/source/Resource'
+SOURCE = ROOT / 'build/assets/source/Resource'
 
 
 @unittest.skipUnless((SOURCE / 'Toyz/Menorah.toy').exists(), 'Preserved legacy assets required')
@@ -33,9 +33,9 @@ class LegacyToyLoadInfoSourceTests(unittest.TestCase):
 
     def test_all_twelve_sources_and_every_selector_match_exact_rcdata(self):
         modules = self.mappings()
-        inventory = json.loads((ROOT / 'assets/imports/legacy-petz/inventory.json').read_text())
+        from tests.legacy_downloads import legacy_downloads
         preserved = {r['destination'].removeprefix('Resource/'): r['sha256']
-                     for r in inventory['files'] if r['destination'].endswith('.toy')}
+                     for r in legacy_downloads(ROOT) if r['destination'].endswith('.toy')}
         self.assertEqual(set(preserved), {m['container'] for m in modules})
         for module in modules:
             with self.subTest(container=module['container']):

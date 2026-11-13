@@ -1,14 +1,14 @@
 """File > Import From > Dogz 1.0... and Catz 1.0... (ImportAnyPetz 4c4ed0 types 0 and 1) through the page.
 
-An isolated browser profile with no pets opens the original File > Import From
-menu with the pointer. Catz 1.0... answers the user name dialog 189 when it comes
-first, takes Manual Search in dialog 168, picks a Catz 1.0 .cat (an INI naming
-Asiamese.lnz, with saved colours) in the page's "Open" picker, takes Female in
-dialog 171 and OK; the pet creation 4c5ea0 saves the new Siamese and "Petz
-Imported" names her. Dogz 1.0... picks Dogz.exe together with its dogz.ini and
-saved.lnz (the picker takes several files, a browser boundary) and imports a
-male Great Dane. A cancelled picker and a .cat without a pet name both return to
-the game (the latter with "Import Error"). Both pets come out of the Case, the
+An isolated browser profile with no pets adds its pet files with Upload... in File >
+Local Files (the Petz folder), where these imports are now: each file runs its
+game's import with the file already chosen (no dialog 168, no picker). A Catz 1.0
+.cat (an INI naming Asiamese.lnz, with saved colours) answers the user name dialog
+189 when it comes first, takes Female in dialog 171 and OK; the pet creation 4c5ea0
+saves the new Siamese and "Petz Imported" names her. Dogz.exe uploaded together
+with its dogz.ini and saved.lnz imports a male Great Dane. Cancel in dialog 171
+imports nothing, and a .cat without a pet name is refused by the window's reader
+with its sentence (it never reaches the game). Both pets come out of the Case, the
 game runs a few hundred updates, Save pets saves them, and after an abrupt
 reload both are in the roster again. Runs the main and the worker runtime.
 No original Dogz 1.0 or Catz 1.0 file was available: the fixtures follow the
@@ -51,15 +51,33 @@ def fixtures():
 def run(browser, origin, runtime):
     paths = fixtures()
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
-    out = {'runtime': runtime, 'pickers': []}
+    out = {'runtime': runtime}
     try:
         page, errors, poll, tick = start(context, origin, runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime
 
-        def command(label):
-            page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
-            page.get_by_role('menuitem', name='Import From', exact=True).click()
-            page.get_by_role('menuitem', name=label, exact=True).click()
+        files = page.locator('[data-browser-options=local-files]')
+
+        def idle_files():
+            page.wait_for_function("()=>{const d=document.querySelector('[data-browser-options=local-files] [role=dialog]');return !d||d.getAttribute('aria-busy')==='false';}", timeout=240000)
+
+        def open_files():
+            if not files.count():
+                page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
+                page.get_by_role('menuitem', name='Local Files...', exact=True).click(); files.wait_for(state='visible', timeout=30000)
+            idle_files()
+
+        def close_files():
+            """The window is closed once its import has ended, before the game area or the menus are used."""
+            if files.count():
+                idle_files(); files.get_by_role('button', name='Close', exact=True).last.click(); files.wait_for(state='detached', timeout=30000)
+
+        def upload(paths):
+            """Upload... in File > Local Files: each pet file goes to its game's import with the file already chosen."""
+            open_files(); files.locator('input[type=file]').set_input_files([str(p) for p in paths])
+
+        def line(name):
+            idle_files(); return files.locator(f'[data-local-files-results] [data-name="{name}"]').get_attribute('data-code')
 
         if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
 
@@ -72,37 +90,27 @@ def run(browser, origin, runtime):
         def closed(box):
             box.wait_for(state='detached', timeout=60000)
 
-        def choose(files):
-            picker = page.locator('dialog[data-native-open-file="true"]'); picker.wait_for(state='visible', timeout=60000)
-            out['pickers'].append({'label': picker.locator('label').inner_text(), 'accept': picker.locator('input[type=file]').get_attribute('accept'), 'multiple': picker.locator('input[type=file]').get_attribute('multiple')})
-            if files is None: picker.get_by_role('button', name='Cancel', exact=True).click()
-            else:
-                picker.locator('input[type=file]').set_input_files([str(f) for f in files])
-                poll("()=>!document.querySelector('dialog[data-native-open-file] button.nd-push').disabled")
-                picker.get_by_role('button', name='Open', exact=True).click()
-            picker.wait_for(state='detached', timeout=60000)
-
         def message_box():
             alert = page.locator('dialog[role=alertdialog][open]'); alert.wait_for(state='visible', timeout=120000)
             text = alert.inner_text(); alert.get_by_role('button', name='OK', exact=True).click(); alert.wait_for(state='detached', timeout=60000)
             return text
 
-        def manual(label):
-            command(label)
-            page.locator('[data-native-dialog-id="189"],[data-native-dialog-id="168"]').first.wait_for(state='visible', timeout=60000)
+        def manual(files):
+            upload(files)
+            page.locator('[data-native-dialog-id="189"],[data-native-dialog-id="171"]').first.wait_for(state='visible', timeout=60000)
             if page.locator('[data-native-dialog-id="189"]').count():
                 name = dialog(189); name.locator('[data-native-control-id="1211"]').click(); page.keyboard.press('Control+A'); page.keyboard.type('Robin'); button(name, 1); closed(name)
                 out['userNameDialog'] = True
-            choice = dialog(168); button(choice, 1137); closed(choice)
+            assert page.locator('[data-native-dialog-id="168"]').count() == 0, 'the file is chosen already: no dialog 168'
 
         # Catz 1.0...: the .cat, dialog 171 Female and OK, the creation and "Petz Imported".
-        manual('Catz 1.0...'); choose([paths['Cleo.cat']])
+        manual([paths['Cleo.cat']])
         confirm = dialog(171); out['catzConfirmText'] = confirm.locator('[data-native-control-id="1131"]').inner_text()
         button(confirm, 1207); page.screenshot(path=str(OUT / f'catz-confirm-{runtime}.png')); button(confirm, 1); closed(confirm)
         out['catzImported'] = message_box(); assert 'Cleo' in out['catzImported'] and 'imported' in out['catzImported'], out
         wait_native(page, "R=>R.owners.world.global66aa04===1", timeout=120)
         # Dogz 1.0...: Dogz.exe with its siblings, dialog 171 Male and OK.
-        manual('Dogz 1.0...'); choose([paths['Dogz.exe'], paths['dogz.ini'], paths['saved.lnz']])
+        manual([paths['Dogz.exe'], paths['dogz.ini'], paths['saved.lnz']])
         confirm = dialog(171); out['dogzConfirmText'] = confirm.locator('[data-native-control-id="1131"]').inner_text()
         button(confirm, 1206); page.screenshot(path=str(OUT / f'dogz-confirm-{runtime}.png')); button(confirm, 1); closed(confirm)
         out['dogzImported'] = message_box(); assert 'Rex' in out['dogzImported'], out
@@ -111,11 +119,14 @@ def run(browser, origin, runtime):
         assert sorted((r['name'], r['breed'], r['species']) for r in out['roster']) == [('Cleo', 'Siamese', 0), ('Rex', 'Great Dane', 1)], out
         # +9c0 is recaptured from the ballz by +910(1) before the save, so the imported colours are not in it (original behaviour).
         assert sorted((r['name'], i['female']) for r, i in zip(out['roster'], out['infos'])) == [('Cleo', 1), ('Rex', 0)], out
-        # A cancelled picker and a .cat without a pet name both return to the game.
-        manual('Catz 1.0...'); choose(None); assert native(page, "R=>R.owners.world.global66aa04") == 2
-        manual('Catz 1.0...'); choose([paths['Bad.cat']]); out['badFile'] = message_box(); assert 'not a valid Catz 1.0 file' in out['badFile'], out
+        # Cancel in dialog 171 imports nothing; a .cat without a pet name is refused by the window with its sentence.
+        manual([paths['Cleo.cat']]); confirm = dialog(171); button(confirm, 2); closed(confirm)
+        assert native(page, "R=>R.owners.world.global66aa04") == 2 and line('Cleo.cat') == 'pet-not-imported'
+        upload([paths['Bad.cat']]); idle_files(); out['badFile'] = files.locator('[data-local-files-results] [data-name="Bad.cat"]').inner_text()
+        assert line('Bad.cat') == 'pet-damaged' and 'Catz 1.0 pet file' in out['badFile'], out
         assert native(page, "R=>R.owners.world.global66aa04") == 2 and not errors, errors
         # Both pets come out of the Case and the game runs a few hundred updates with them.
+        close_files()
         for slot, pet in enumerate(out['roster']):
             where = native(page, CASE_SLOT, slot); page.mouse.move(where['x'], where['y']); page.mouse.down()
             poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 2); page.mouse.up()

@@ -1,0 +1,4 @@
+Sounds root path=Art\Sprites\Toyz\Pict_R1\Sounds
+r1hook1.wav
+r1hook2.wav
+r1hook3.wav

@@ -13,15 +13,20 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 DEFAULT_DESTINATION=ROOT/'local/scarab-crunch-candidate'
 
+def served():
+    """(bundle, overlays) for the browser checks: the shared bundle once it carries this candidate (tests/native_candidate_bundle.py)."""
+    from tests.native_candidate_bundle import served as decide
+    return decide(DEFAULT_DESTINATION,None,'python -m tests.prepare_native_scarab_crunch_candidate',(),('scarabCrunch',))
+
 def prepare(destination=DEFAULT_DESTINATION):
     from petz.import_assets import load_project_assets
     from petz.native_font_transport import load_native_font_packet
     from petz.native_application_resources import application_startup_payload
     from petz.native_application_bundle import export_application_bundle
     destination=Path(destination).resolve()
-    if destination==ROOT/'assets/native-application' or ROOT/'assets' in destination.parents:raise ValueError('Candidate output must be outside published assets')
-    protected=ROOT/'assets/native-application/manifest.json';before=sha256(protected.read_bytes()).hexdigest()
-    payload=application_startup_payload(load_project_assets(),fonts=load_native_font_packet(ROOT/'assets/native-application-fonts.json'))
+    if destination==ROOT/'build/assets/native-application' or ROOT/'assets' in destination.parents or ROOT/'build/assets' in destination.parents:raise ValueError('Candidate output must be outside published assets')
+    protected=ROOT/'build/assets/native-application/manifest.json';before=sha256(protected.read_bytes()).hexdigest()
+    payload=application_startup_payload(load_project_assets(),fonts=load_native_font_packet(ROOT/'build/assets/native-application-fonts.json'))
     names={r['name'] for r in payload['scarabCrunch']['modules'][0]['resources']}
     assert {'COBRA','SCARAB','SCARABCRUNCH_UI_BACKGROUND','SCARABCRUNCH_UI_BUTTON','VASE1','VASE2','VASE3','VASE4'}<=names,names
     manifest=export_application_bundle(payload,destination)

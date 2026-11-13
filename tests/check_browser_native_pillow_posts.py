@@ -10,11 +10,11 @@ from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.check_browser_native_cleanup import confirm_cleanup
 from tests.native_application_context import native,application_worker
-from tests.check_browser_native_options import start,menu
+from tests.check_browser_native_options import start,menu,unlock_supported_toys
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.check_browser_native_garden import CASE_ROW,centre
 ROOT=Path(__file__).parents[1]
-DEFAULT_DESTINATION=ROOT/'assets/native-application'
+DEFAULT_DESTINATION=ROOT/'build/assets/native-application'
 NAMES=['Red Pillow','Red Round Pillow','Satin Pillow','Burlap Scratching Post','Wool Scratching Post']
 
 from tests.check_browser_native_flower_seeds import NAV,CASE_STATE
@@ -60,7 +60,7 @@ def run(browser,origin,runtime):
    move(row['x'],row['y']);page.mouse.down();wait(3);assert toy(filename)['held'];drop(x,y);wait(25)
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-  panel.get_by_role('button',name='Unlock supported toys',exact=True).click()
+  unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
   current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)

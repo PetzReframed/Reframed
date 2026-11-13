@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Nest Bed.toy",
+  "origin": "installation",
+  "size": 1490831,
+  "sha256": "9379a5cd016294efdd16cf2ecf2893bb0196c3c980f500bd493c1a53a3fa4261",
+  "manifest": {
+    "source": "Resource/Toyz/Nest Bed.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 1421312,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 1441792,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 1449984,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 1421248
+    },
+    "sha256": {
+      "pe/headers.bin": "595622ed245a101af82e7ab03712ce1b297c184906b6e36144bfba37e51290c7",
+      "pe/.text.bin": "c90d14808f3fea8570233974afe03893e163f08774b6ae72de0f38746e7893b8",
+      "pe/.rdata.bin": "59577561ae3ba5a50cfe2e72904cd3bf76d7609ce8b9c08005616138c41d1322",
+      "pe/.data.bin": "f4799052ebaba1764e6fb602bf5756b3e0773f1f4a5d43e0dbfe0cf709d3ba12",
+      "pe/.reloc.bin": "ebbde9b2289ff04db5707e2458e48bc8379b196d610de527f9202c27344fdec8",
+      "pe/debug.bin": "841908e7bf62ea235e6780447bdcb85901bb554d57ce2ef2bc8d094395b164d6"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "BASK_N1", "language": 1033, "codepage": 0, "rva": 21136, "size": 1405235, "sha256": "637e045741ca6b853d22ead160578d5fde036acca3272165fbf3f39d9f46c8ea", "kind": "sprites", "file": "sprites/BASK_N1.spr", "note": {"label": "Nest Bed", "preview": "sprites/BASK_N1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "BASK_N1_AWAY", "language": 1033, "codepage": 0, "rva": 1426376, "size": 14985, "sha256": "fbf50f690b427276ffae272cb7ebca7137ae989c10e40777c400075f5149a881", "kind": "sprites", "file": "sprites/BASK_N1_AWAY.spr", "note": {"preview": "sprites/BASK_N1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BASK_N1", "language": 1033, "codepage": 0, "rva": 1441368, "size": 42, "sha256": "5755f58ffed0ed1faa3ac1970c3871609dde41f176971cea70b117710bb33b83", "kind": "text", "file": "text/BEVENT_BASK_N1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BASK_N1", "language": 1033, "codepage": 0, "rva": 1441416, "size": 145, "sha256": "d8cb280bc6b0a91ff0436f23bed412befca0c5eee9114a45be055af1778b52c4", "kind": "text", "file": "text/SOUNDS_BASK_N1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 1441568, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 1441648, "size": 78, "sha256": "978c734ee8deed6b4853d241a43186f84aa9ae9027ba22380c999f4d965ce5e3", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21056, "size": 76, "sha256": "7058ee2f0eabfc9cd1d4977786b5f4113aae65d29cf73c6533e654f2454db0ab", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -101,7 +101,7 @@ test('fetch route, cancellation and asynchronous input snapshot preserve startup
 
 test('imported cat/dog, Bunny and Poodle packets preserve original entries, absent textures and concrete dispatch',async context=>{
   const root=fileURLToPath(new URL('..',import.meta.url));
-  if (!existsSync(`${root}/.venv/Scripts/python.exe`) || !existsSync(`${root}/assets/source/manifest.json`)) {
+  if (!existsSync(`${root}/.venv/Scripts/python.exe`) || !existsSync(`${root}/build/assets/source/manifest.json`)) {
     context.skip('Imported resources or project Python unavailable');return;
   }
   const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c',
@@ -130,7 +130,7 @@ test('imported cat/dog, Bunny and Poodle packets preserve original entries, abse
       assert.ok(provider.textures.some(row=>row.name==='COTTONGREY'));
       // Petz 4's COTTONGREY (owner-approved restoration) joins the unchanged module when the
       // bundle has it (python -m petz.import_assets --petz4-breeds-only); otherwise it stays absent.
-      const restored=existsSync(`${root}/assets/source/petz4-breed-resources.json`);
+      const restored=existsSync(`${root}/build/assets/source/petz4-breed-resources.json`);
       const grey=provider.hostServices.findResource(provider.modules[0],'COTTONGREY','BMP');
       if (restored) {
         assert.equal(grey.restored,'Petz 4 Catz/Bunny.cat');assert.equal(grey.offset,null);

@@ -1,0 +1,83 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Paint Can.toy",
+  "origin": "installation",
+  "size": 230660,
+  "sha256": "d84efeeca8d2b988fcef88dc8806308d59706f073a0ad241993ecfe0db470030",
+  "manifest": {
+    "source": "Resource/Toyz/Paint Can.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 155648,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 180224,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 184320,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 154864
+    },
+    "sha256": {
+      "pe/headers.bin": "21af0bc682b9e3e4ed904fe0134c46fcc2ebf9fc3c5c7a5ac2d6cabc5941f099",
+      "pe/.text.bin": "ee0bb9557f3c7d0c354f093889719dba07025bb28b062de8da810c562dba6789",
+      "pe/.rdata.bin": "c7f8d8d69377cf37c731a100cb716e82da8310298655d9166ed53339affd4c19",
+      "pe/.data.bin": "caa65af8f018e915c5710666ec034433db14158ce01f675f7c08d1366e966805",
+      "pe/.reloc.bin": "8b982f571b935abd52c295d822538ad2fba8a73c95ade34a612fb32da62c84b5",
+      "pe/debug.bin": "b2606ae4061f0441ce9277b2cc8e890ab0533a428f66344bc3df24dc3c9b930f"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "PBRU_X1", "language": 1033, "codepage": 0, "rva": 26248, "size": 26876, "sha256": "829372eea7274748380354c7d4d7185b7db34b9bedebac8d5747f81fa5bc9865", "kind": "sprites", "file": "sprites/PBRU_X1.spr", "note": {"label": "Paint Brush", "preview": "sprites/PBRU_X1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "PBRU_X1_AWAY", "language": 1033, "codepage": 0, "rva": 53128, "size": 1875, "sha256": "ceaed887f6ac7cc3a30a1bc93ec312d7da8547fb6f82653595c1991d869c8937", "kind": "sprites", "file": "sprites/PBRU_X1_AWAY.spr", "note": {"preview": "sprites/PBRU_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "PCAN_X1", "language": 1033, "codepage": 0, "rva": 55008, "size": 68042, "sha256": "7b2efa9b9b476c73a5726a8ea5c4aff921470335455664a5fbb7c71064557193", "kind": "sprites", "file": "sprites/PCAN_X1.spr", "note": {"label": "Paint Can", "preview": "sprites/PCAN_X1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "PCAN_X1_AWAY", "language": 1033, "codepage": 0, "rva": 123056, "size": 9279, "sha256": "f736897f38fd47192e41f9399950d3bfb08e5a18b0c44b8940d54afbe0e87434", "kind": "sprites", "file": "sprites/PCAN_X1_AWAY.spr", "note": {"preview": "sprites/PCAN_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_PBRU_X1", "language": 1033, "codepage": 0, "rva": 132336, "size": 42, "sha256": "fb9b9fa2fc3932128c8bad64ea2c009f2a579a22926d0a3edfe2dadabb3a4abc", "kind": "text", "file": "text/BEVENT_PBRU_X1.txt"},
+    {"type": "TXT", "name": "BEVENT_PCAN_X1", "language": 1033, "codepage": 0, "rva": 132384, "size": 42, "sha256": "4c4ad8bfabd0bad200ff341342180b5f616b60133677ef2a16ba7cfb8e92500c", "kind": "text", "file": "text/BEVENT_PCAN_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_PCAN_X1", "language": 1033, "codepage": 0, "rva": 132432, "size": 211, "sha256": "e84ff3bc14fee6bc269516ce20809180fe69282f2c251d3b1fc037fcef751f5e", "kind": "text", "file": "text/SOUNDS_PCAN_X1.txt"},
+    {"type": "WAV", "name": "FOPBRUSHIN", "language": 1033, "codepage": 0, "rva": 132648, "size": 5218, "sha256": "8137d2b4470f407065f1d243c7e7df402a5aa8f9aa3b6a43782a2bea0d0ee0da", "kind": "sounds", "file": "sounds/FOPBRUSHIN.wav", "note": {"label": "fopbrushin", "shipped": {"riffSize": 5218, "dataSize": 5119}, "wavSha256": "90525d2e87ae58b058d71a536c93c9fb1bba789a802773bd279ab89742af265b"}},
+    {"type": "WAV", "name": "FOPBRUSHOUT", "language": 1033, "codepage": 0, "rva": 137872, "size": 5594, "sha256": "9301ff327ca48e221e1baed36d9241081cbc2dc01476d0f17145880e3bc894de", "kind": "sounds", "file": "sounds/FOPBRUSHOUT.wav", "note": {"label": "fopbrushout", "shipped": {"riffSize": 5594, "dataSize": 5495}, "wavSha256": "16c743ece9be23758a94c9c048309c1f749bac92a3d2daebaa26a1eaa00003e3"}},
+    {"type": "WAV", "name": "FOPCANDROP1", "language": 1033, "codepage": 0, "rva": 143472, "size": 4448, "sha256": "d8cfad08f0f37d3c0b97f3397c7a0770dcd48ac1f21dad182d96cb0713565845", "kind": "sounds", "file": "sounds/FOPCANDROP1.wav", "note": {"label": "fopcandrop1", "shipped": {"riffSize": 4447, "dataSize": 4355}, "wavSha256": "0f926246121f5c91d1985198d5b5b476b8b0cec69ccc6afa6087ce810b0111a4"}},
+    {"type": "WAV", "name": "FOPCANDROP2", "language": 1033, "codepage": 0, "rva": 147920, "size": 5048, "sha256": "0cd4d718a39e582eb37d99d5a92b52130b9bd7a640c16df020d96f6ed0f78676", "kind": "sounds", "file": "sounds/FOPCANDROP2.wav", "note": {"label": "fopcandrop2", "shipped": {"riffSize": 5048, "dataSize": 4952}, "wavSha256": "6d23627eca43afc76bf3f779bdf9be5d9d5d0679ba7b2de5b2aae9733e80b7eb"}},
+    {"type": "WAV", "name": "FOPCANPICK1", "language": 1033, "codepage": 0, "rva": 152968, "size": 3598, "sha256": "505ef1ed27d1f0055687f6326c1d45c455fff903010947895278dc416164d3d4", "kind": "sounds", "file": "sounds/FOPCANPICK1.wav", "note": {"label": "fopcanpick1", "shipped": {"riffSize": 3597, "dataSize": 3512}, "wavSha256": "ee48730c16e55ae7076035de8bedb7eef51755172cfe70f88d3b8ad64d3c47bf"}},
+    {"type": "WAV", "name": "FOPCANPICK2", "language": 1033, "codepage": 0, "rva": 156568, "size": 4288, "sha256": "59a28425db1d92cff6f2da169d25d15f16218bd3dbd044ee1b6c0115a2236b4e", "kind": "sounds", "file": "sounds/FOPCANPICK2.wav", "note": {"label": "fopcanpick2", "shipped": {"riffSize": 4288, "dataSize": 4196}, "wavSha256": "b676d4bc55a27f89fea9318624d9738d8d71b92d5f8be94488ad84ea5e94b910"}},
+    {"type": "WAV", "name": "FOPCANPICK3", "language": 1033, "codepage": 0, "rva": 160856, "size": 4994, "sha256": "65f9902a0172219251eeebdc662f2df35c7cfde64f06f2fb409591e83285b56f", "kind": "sounds", "file": "sounds/FOPCANPICK3.wav", "note": {"label": "fopcanpick3", "shipped": {"riffSize": 4994, "dataSize": 4899}, "wavSha256": "413fc5e2198c47acfd46b1b28f69fdc46c7dafd7569d2655f2121b644fb4d1c6"}},
+    {"type": "WAV", "name": "FOPCANPICK4", "language": 1033, "codepage": 0, "rva": 165856, "size": 4582, "sha256": "f3e544224ef5fd044e80c0a034c00d26d527fb1fea24c220859a34514088804a", "kind": "sounds", "file": "sounds/FOPCANPICK4.wav", "note": {"label": "fopcanpick4", "shipped": {"riffSize": 4582, "dataSize": 4490}, "wavSha256": "6c9f9d999f02fdf79c16b43761c17491517c0a4c1993133a789a6e332b1a8d2d"}},
+    {"type": "WAV", "name": "PBRUSH1", "language": 1033, "codepage": 0, "rva": 170440, "size": 4156, "sha256": "51da981660dc7fb37b10da3ef7c97bee9c1389dabd36db64179cc79800a770f8", "kind": "sounds", "file": "sounds/PBRUSH1.wav", "note": {"label": "pbrush1"}},
+    {"type": "WAV", "name": "PBRUSH2", "language": 1033, "codepage": 0, "rva": 174600, "size": 4668, "sha256": "0f49f9329d63dcaa58710ba0641315ac9b6caee436bb667817de343b2f9170c0", "kind": "sounds", "file": "sounds/PBRUSH2.wav", "note": {"label": "pbrush2"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 179272, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 179352, "size": 82, "sha256": "3033c50260da336f644829709055997b8b0f9cc8ad0cfb0eb2988edb42cd243b", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 26096, "size": 148, "sha256": "a892ed059f083cfb015b02247b913bf3ed99e3371ad57233fc49026b9abd9c6e", "kind": "load info", "file": "load info.json"}
+  ]
+}

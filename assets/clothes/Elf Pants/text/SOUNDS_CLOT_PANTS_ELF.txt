@@ -1,0 +1,2 @@
+Sounds root path=Art\Sprites\Toyz\Clot_Pants_Elf\Sounds
+NONE

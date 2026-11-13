@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Princess Hat.clo",
+  "origin": "installation",
+  "size": 77987,
+  "sha256": "0706544115b19d94775ab8e90e54afa39e0a8f0a734e016ec860e45b142730e4",
+  "manifest": {
+    "source": "Resource/Clothes/Princess Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 11128
+    },
+    "sha256": {
+      "pe/headers.bin": "5d964fff6667404b349adef8e2167850ed93901f9a37cfa0d2e52df2b1036537",
+      "pe/.text.bin": "2329f6ba75fbe7e7d070846df11843d52fe8cda7ac510c6b583d451f97e7ce89",
+      "pe/.rdata.bin": "a249966177473b582f82259852f7cbe2297f16f975bed082263e58f2b0a7e38b",
+      "pe/.data.bin": "ffbbad3915b9940eec08be185ec53ce16a6ccd5af72f8c7d653e58dfe6bbe460",
+      "pe/.reloc.bin": "8deb4a0292135560b3a1ed23e0281b5e3b5cf56a6aad074502d9f09c56ddb543",
+      "pe/debug.bin": "99eb937fb2532e4a607503c67ce9c302a000d5860b79d6fd9986087a07de87c0"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Elephant Ears/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATPRINCESS", "language": 1033, "codepage": 0, "rva": 21280, "size": 3657, "sha256": "eefef9c8f9f8851191f5e00d3e61f679fc7aef7c1b55c65a05be3c1a88015f6c", "kind": "lnz", "file": "lnz/CLOT_HATPRINCESS.clz"},
+    {"type": "SPR", "name": "CLOT_HATPRINCESS_AWAY", "language": 1033, "codepage": 0, "rva": 24944, "size": 6399, "sha256": "2381dbd012ef7dc7362a2ad01496909473382c26b89d00dbd66fbf05d5c1c211", "kind": "sprites", "file": "sprites/CLOT_HATPRINCESS_AWAY.spr", "note": {"preview": "sprites/CLOT_HATPRINCESS_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATPRINCESS", "language": 1033, "codepage": 0, "rva": 21232, "size": 42, "sha256": "a6fdf4e70d08fe4b7bb752fe98214073ba46a74b56be8772225451ee09c0beb9", "kind": "text", "file": "text/BEVENT_CLOT_HATPRINCESS.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATPRINCESS", "language": 1033, "codepage": 0, "rva": 31344, "size": 65, "sha256": "e5587efa99d6c6ecad4fb951c7a4a31d28d35addb9ede4b552f0ef554c5854ff", "kind": "text", "file": "text/SOUNDS_CLOT_HATPRINCESS.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 31416, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 31496, "size": 112, "sha256": "1d0ca48ddf4afaea5aa3afa5c59d40bd982c76c236cb800ae8238492c04904de", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21152, "size": 76, "sha256": "a9a3bcdb713342689b1ffef387bb5aaeccd474e8f6e7475f50fc800dbe708e00", "kind": "load info", "file": "load info.json"}
+  ]
+}

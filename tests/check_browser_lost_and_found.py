@@ -36,6 +36,8 @@ from tests.check_browser_rehoming import start, adopt, hold, to_adoption_center,
 
 OUT = Path('local/lost-and-found')
 PANEL = '[data-browser-options="cheat"]'
+# What the Cheat Options panel holds: its summary and error lines, whether it is busy, and each control's value and state.
+CONTROLS = "e=>({summary:[...e.querySelectorAll('p,[role=status]')].map(x=>x.textContent).filter(Boolean).slice(0,4),alert:e.querySelector('[role=alert]')?.textContent??null,busy:e.querySelector('[role=dialog]')?.getAttribute('aria-busy')??null,controls:[...e.querySelectorAll('select,input,button')].map(x=>({label:x.getAttribute('aria-label')??x.textContent.trim().slice(0,30),value:x.value??null,disabled:x.disabled}))})"
 PET = """async(R,C,G,name)=>{const [{nativeLoadInfoRows},{nativePetzInfoTraits}]=await Promise.all([import('/native-breed-load-info.js'),import('/native-petz-info-storage.js')]);const w=R.owners.world,h=R.owners.heap,rows=nativeLoadInfoRows(w.global66aa00);
  for(let i=0;i<w.global66aa04;i++){const b=rows[i].field2;if(String.fromCharCode(...b.subarray(0,b.indexOf(0)))!==name)continue;const info=h.readPointer(w.global66aa10,i*16+12),s=h.bytes(info,0x5bc6c,4);
   return{id:rows[i].field0&65535,neglect:nativePetzInfoTraits(info.field9b0.field0)[7].field4,limit:info.field28,history:new DataView(s.buffer,s.byteOffset,4).getInt32(0,true),stamp:[...h.bytes(info,0x5bc70,16)]};}
@@ -84,7 +86,12 @@ def run(browser, origin, runtime):
         select = panel.get_by_label('Pet', exact=True)
         select.select_option(next(o['value'] for o in select.evaluate("e=>[...e.options].map(o=>({value:o.value,text:o.textContent}))") if o['text'] == 'Biscuit'))
         panel.get_by_label('Need', exact=True).select_option('7'); panel.get_by_label('Need value (0–100)', exact=True).fill(str(biscuit['limit']))
-        panel.get_by_role('button', name='Set need', exact=True).click(); settled()
+        # The button follows the panel's last snapshot (the game ready, the chosen pet out in the room) and the typed
+        # value (enabled in browser-options-panels.js, run on a change, an input and around an action). Nothing
+        # enables it later, so a click that times out reports what the panel holds instead of waiting longer.
+        try: panel.get_by_role('button', name='Set need', exact=True).click()
+        except Exception as error: raise AssertionError({'setNeed': panel.evaluate(CONTROLS), 'pet': biscuit}) from error
+        settled()
         assert panel.locator('[role=alert]').inner_text() == ''
         panel.get_by_role('button', name='Close', exact=True).last.click(); panel.wait_for(state='detached')
         wait()

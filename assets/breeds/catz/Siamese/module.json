@@ -1,0 +1,127 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Catz/Siamese.cat",
+  "origin": "installation",
+  "size": 698942,
+  "sha256": "6e0a3b250f59450f0e93f41a88de0abde5cc6e8f5085ce21240e25e2a70c5223",
+  "manifest": {
+    "source": "Resource/Catz/Siamese.cat"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 12288,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 24576,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 28672,
+        "size": 548864,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 577536,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 585728,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 28672,
+      "size": 547920
+    },
+    "sha256": {
+      "pe/headers.bin": "f20437575fd3a470bab95639c5ee5621ba2ea3e0abc28996c95d7b8187ed46da",
+      "pe/.text.bin": "1f5e48f8d810c167f4492ddc1aee84ba89c333e22f77814f55abe6026b5066cc",
+      "pe/.rdata.bin": "3aa17b982326fe8e87f7795b30fc3d4f9e3c827457367ce5bc2503cc95df189a",
+      "pe/.data.bin": "42bb41c195448906221c2fb516475b32a3a2b84ecb003c529d3cf509c906bfe1",
+      "pe/.reloc.bin": "567935b7bfadd0b1ccb33ee4fa4738fb7bfa96a0e2a800d5c18f483c646bb4f2",
+      "pe/debug.bin": "ac01db5ad67d4b879914b9b50a594a0645f5de8bb8556c1bdc52ab5a14a28495"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "SOPHISTO", "language": 1033, "codepage": 0, "rva": 33104, "size": 10688, "sha256": "c6215b3798ba15f18375e6e5e0ac894635e231866e4921db767b6c4c4e4d3906", "kind": "bitmaps", "file": "bitmaps/SOPHISTO.bmp"},
+    {"type": "LNZ", "name": "SI", "language": 1033, "codepage": 0, "rva": 43792, "size": 15224, "sha256": "2205db70b49c4a645bbbbec59d043a123efe1355e33c804b40ba04cda722c6be", "kind": "lnz", "file": "lnz/SI.lnz"},
+    {"type": "LNZ", "name": "SIKIT", "language": 1033, "codepage": 0, "rva": 59016, "size": 983, "sha256": "394dbaae11f3dfb74c767de5091435469385387554d5bd94f78f2acd4d18a691", "kind": "lnz", "file": "lnz/SIKIT.lnz"},
+    {"type": "SCP", "name": "SI", "language": 1033, "codepage": 0, "rva": 60000, "size": 10304, "sha256": "50b27cdb5d92f4785d4eb753d3b62aa78c30a7666bc475db29296fc72f613844", "kind": "scripts", "file": "scripts/SI.scp"},
+    {"type": "TXT", "name": "BEVENT_CAT_SI", "language": 1033, "codepage": 0, "rva": 70304, "size": 43, "sha256": "e285729fd5cff1a11d51a2efb8bed4788db5b8d3eb7a781062f245290229d380", "kind": "text", "file": "text/BEVENT_CAT_SI.txt"},
+    {"type": "TXT", "name": "SISND", "language": 1033, "codepage": 0, "rva": 70352, "size": 14910, "sha256": "73497fe9997d51f01c5e5a31123e5c1f277e4b284febd7aa21af8d2f26fa7a1b", "kind": "text", "file": "text/SISND.txt"},
+    {"type": "WAV", "name": "CA_GRUNTS03", "language": 1033, "codepage": 0, "rva": 85264, "size": 7688, "sha256": "f40bdac13c28991df7635af9a3e4a12796a62c9ea737a53e196a1bd98275ce54", "kind": "sounds", "file": "sounds/CA_GRUNTS03.wav", "note": {"label": "ca_grunts03", "shipped": {"riffSize": 7687}, "wavSha256": "ab0dd7f4f4d49bf8f4705ca412363f480a015379b79692278fa82129f03a57e8"}},
+    {"type": "WAV", "name": "CA_GRUNTS04", "language": 1033, "codepage": 0, "rva": 92952, "size": 14146, "sha256": "ed5d3386bb1a3c2a403a7382a24d249a663f63bff5003c4cfa35efdce098ac95", "kind": "sounds", "file": "sounds/CA_GRUNTS04.wav", "note": {"label": "ca_grunts04", "shipped": {"riffSize": 14145}, "wavSha256": "c7993a55213f5a56c7acd0e690b18ea35f6cdfca0b5f3bcaa3bd00ac61bd1cd8"}},
+    {"type": "WAV", "name": "FANGRY1", "language": 1033, "codepage": 0, "rva": 107104, "size": 18104, "sha256": "37efdc5af9655372072f1aa6aecc88457889f119518db1160563b6efacd21bca", "kind": "sounds", "file": "sounds/FANGRY1.wav", "note": {"label": "Fangry1", "shipped": {"riffSize": 18103, "dataSize": 17916}, "wavSha256": "685b717c7e6c9942b9c26eaf24c6dbfd87c95d58ff384e1e19cfafbfba4ed652"}},
+    {"type": "WAV", "name": "FANGRY2", "language": 1033, "codepage": 0, "rva": 125208, "size": 13832, "sha256": "5fb7e921018bd90af9bcc1e72bed7e5f14e43a1559bd79065b17d503e9a6aec1", "kind": "sounds", "file": "sounds/FANGRY2.wav", "note": {"label": "Fangry2", "shipped": {"riffSize": 13832, "dataSize": 13677}, "wavSha256": "bce3012ed79070540ef4403ae63f7d32b51f2e1ab399e1e1b4321741d7183d4e"}},
+    {"type": "WAV", "name": "FANGRY3", "language": 1033, "codepage": 0, "rva": 139040, "size": 12516, "sha256": "e26d31fc12cc09907400d4ae424ef3ef4b1ce0a59be6af659a29755b2902e277", "kind": "sounds", "file": "sounds/FANGRY3.wav", "note": {"label": "Fangry3", "shipped": {"riffSize": 12515, "dataSize": 12367}, "wavSha256": "f27edc0a505fce057ad915fa1b5f25c62a3dce90ad358e2d27df4148eca923a8"}},
+    {"type": "WAV", "name": "FCUR1", "language": 1033, "codepage": 0, "rva": 151560, "size": 5630, "sha256": "250ff1f445002cde19f0fe11c0e26c6978f7cb7c3f38b0d793ddefabe7668f0f", "kind": "sounds", "file": "sounds/FCUR1.wav", "note": {"label": "Fcur1", "shipped": {"riffSize": 5630, "dataSize": 5531}, "wavSha256": "4aa1fe058335eab89879282521a3283098c211358e1148d097dacd37472cfdff"}},
+    {"type": "WAV", "name": "FCUR2", "language": 1033, "codepage": 0, "rva": 157192, "size": 8652, "sha256": "794db97f4339339819c90b82f8e61dc9cd9621c7fe7be1c37f2fa740643a5b2b", "kind": "sounds", "file": "sounds/FCUR2.wav", "note": {"label": "Fcur2", "shipped": {"riffSize": 8652, "dataSize": 8532}, "wavSha256": "23bc223e085e9e24e3d9e68d433fa79452febd031f7340d14cf8b23f29b50353"}},
+    {"type": "WAV", "name": "FCUR3", "language": 1033, "codepage": 0, "rva": 165848, "size": 4104, "sha256": "db29239a9f20b7faa2b6f7767c915d411f66c831d54f11392df5d50eb539cb2f", "kind": "sounds", "file": "sounds/FCUR3.wav", "note": {"label": "Fcur3", "shipped": {"riffSize": 4104, "dataSize": 4016}, "wavSha256": "8dbd88b101aa8fa91f096bb42b07a3afcf2301848ed5dd5f36448070f9b3c428"}},
+    {"type": "WAV", "name": "FCUR4", "language": 1033, "codepage": 0, "rva": 169952, "size": 6352, "sha256": "fdf64448cffd3b8b64d9718c89a84c54c187f67be4ce6e315c954dbd52ab1853", "kind": "sounds", "file": "sounds/FCUR4.wav", "note": {"label": "Fcur4", "shipped": {"riffSize": 6351, "dataSize": 6245}, "wavSha256": "06cbedf1020275a145eaaaef79ec537202b6fc267e87877549c6a14e6bc2257c"}},
+    {"type": "WAV", "name": "FDISG1", "language": 1033, "codepage": 0, "rva": 176304, "size": 8248, "sha256": "9c6c2ead3ad1c8d5d8d20f093b822278e61aab5e230263ea53ab9bcd106d9621", "kind": "sounds", "file": "sounds/FDISG1.wav", "note": {"label": "Fdisg1", "shipped": {"riffSize": 8248, "dataSize": 8132}, "wavSha256": "1cab1161171aaa7147465a133db81da4924e76fbafbb12fc2b43057194a7f5cf"}},
+    {"type": "WAV", "name": "FDISG2", "language": 1033, "codepage": 0, "rva": 184552, "size": 3026, "sha256": "c76049d5e0de69d66dd3c61ed7502c7576ece20e1cd36938a92a8336bacbff63", "kind": "sounds", "file": "sounds/FDISG2.wav", "note": {"label": "Fdisg2", "shipped": {"riffSize": 3026, "dataSize": 2944}, "wavSha256": "9d51b296829463188dbf0476a5359d016d669e4028472393190c7ba3cf7299f8"}},
+    {"type": "WAV", "name": "FDISG3", "language": 1033, "codepage": 0, "rva": 187584, "size": 7630, "sha256": "75eb37d072be181de2dfb09914e168236999f9d4eb378e86bb00ae3e035aac87", "kind": "sounds", "file": "sounds/FDISG3.wav", "note": {"label": "Fdisg3", "shipped": {"riffSize": 7630, "dataSize": 7517}, "wavSha256": "fbd0187648be0f3e123bb426fbb9fd5660c058ef4075b648ce5af3c79efad9fe"}},
+    {"type": "WAV", "name": "FGREET1", "language": 1033, "codepage": 0, "rva": 195216, "size": 5488, "sha256": "4f777278d44300b895ecae405d885810fa251492e787856f848942233e3d2ac9", "kind": "sounds", "file": "sounds/FGREET1.wav", "note": {"label": "Fgreet1", "shipped": {"riffSize": 5487, "dataSize": 5388}, "wavSha256": "3e9ecdbc21eef921ad7bee82196198da9325d3b8a7654ed8b670f0aa564b60e6"}},
+    {"type": "WAV", "name": "FGREET3", "language": 1033, "codepage": 0, "rva": 200704, "size": 5502, "sha256": "02bb0ed63f37f3e726ad2c5a7a8a062105a0ed6af85af4aac20f5ba4eee2eafd", "kind": "sounds", "file": "sounds/FGREET3.wav", "note": {"label": "Fgreet3", "shipped": {"riffSize": 5501, "dataSize": 5402}, "wavSha256": "debfb707abae188dccf3dd571fcc867b4d6ba2ba166e6b0e78b7d326338f0327"}},
+    {"type": "WAV", "name": "FGREET4", "language": 1033, "codepage": 0, "rva": 206208, "size": 5488, "sha256": "36d4286a05d70bf9a331f7abbb313d2e1298ebbadae277426721d3283aebd0ef", "kind": "sounds", "file": "sounds/FGREET4.wav", "note": {"label": "Fgreet4", "shipped": {"riffSize": 5487, "dataSize": 5388}, "wavSha256": "87d62b0633577053910b6da596ff0aed6142e71090e8488412b5e8268d362823"}},
+    {"type": "WAV", "name": "FHUNG1", "language": 1033, "codepage": 0, "rva": 211696, "size": 11804, "sha256": "524cedb2da5e3c01a80e40f17accba018fe368a97f3c967b3250599211fe0039", "kind": "sounds", "file": "sounds/FHUNG1.wav", "note": {"label": "Fhung1", "shipped": {"riffSize": 11803, "dataSize": 11662}, "wavSha256": "65b014abee2e628c694538c1ad58d32ceb71e58586a49eb831d9bb3d7b2387d9"}},
+    {"type": "WAV", "name": "FHUNG2", "language": 1033, "codepage": 0, "rva": 223504, "size": 10496, "sha256": "d8f4bd887dd0035bd796db2a9fc850ed8022ac0d8bd8de34f629858c04ddeff2", "kind": "sounds", "file": "sounds/FHUNG2.wav", "note": {"label": "Fhung2", "shipped": {"riffSize": 10495, "dataSize": 10361}, "wavSha256": "9d1280042c43b48810c5bf9cfeee515355ee16269e6b01958ce0a61cfd63a6ed"}},
+    {"type": "WAV", "name": "FHUNG3", "language": 1033, "codepage": 0, "rva": 234000, "size": 8660, "sha256": "5e92dc4e7ea7777425b6729d792424eb0206b061ba21be57869034c267ce5a96", "kind": "sounds", "file": "sounds/FHUNG3.wav", "note": {"label": "Fhung3", "shipped": {"riffSize": 8660, "dataSize": 8540}, "wavSha256": "ff35e43903f604a8efc64eabcc3387717880649592d968d8c48192c84de89707"}},
+    {"type": "WAV", "name": "FHUNG4", "language": 1033, "codepage": 0, "rva": 242664, "size": 11474, "sha256": "b587383a55bc8f6dbe55176213971d59e96c60f19bfd4898cc70ee26f78620fc", "kind": "sounds", "file": "sounds/FHUNG4.wav", "note": {"label": "Fhung4", "shipped": {"riffSize": 11474, "dataSize": 11333}, "wavSha256": "32023f7fa251196efdd8342b7fb37e8644af95a40a17fdcecd2a63dc3207e147"}},
+    {"type": "WAV", "name": "FIDLE1", "language": 1033, "codepage": 0, "rva": 254144, "size": 10264, "sha256": "4650c46c601e8eb0f57b5f0eec02e4e4f1f83d2005cf29a803fe48c25f54e8b0", "kind": "sounds", "file": "sounds/FIDLE1.wav", "note": {"label": "Fidle1", "shipped": {"riffSize": 10263, "dataSize": 10133}, "wavSha256": "5700224ca61e0cad537f8cd99f23ea647290e7bf73e7319275b15cb8585436be"}},
+    {"type": "WAV", "name": "FIDLE2", "language": 1033, "codepage": 0, "rva": 264408, "size": 11818, "sha256": "252791100e94b9a9f94e30abea9675cd7213a614c1ce184a98d7e799e04c3eb6", "kind": "sounds", "file": "sounds/FIDLE2.wav", "note": {"label": "Fidle2", "shipped": {"riffSize": 11817, "dataSize": 11676}, "wavSha256": "bcbd677e01107559841601d087854edac299cb6ed79228710c18a081966f1d27"}},
+    {"type": "WAV", "name": "FIDLE3", "language": 1033, "codepage": 0, "rva": 276232, "size": 10324, "sha256": "941808a6479e89a71fddef755426189b2f5df3bec998e6b19cea7508cca8def9", "kind": "sounds", "file": "sounds/FIDLE3.wav", "note": {"label": "Fidle3", "shipped": {"riffSize": 10324, "dataSize": 10190}, "wavSha256": "2fd98afb4d335f9ff19e2cb7c3304e8d0b136aa12dea67e4c9ed984689384c0b"}},
+    {"type": "WAV", "name": "FIDLE4", "language": 1033, "codepage": 0, "rva": 286560, "size": 13158, "sha256": "8b63faaa7aedb263db0a6bf10887ea51093546f22552a806b8432cef3e2a274e", "kind": "sounds", "file": "sounds/FIDLE4.wav", "note": {"label": "Fidle4", "shipped": {"riffSize": 13157, "dataSize": 13005}, "wavSha256": "566f18936b7771bce477ffb1a8662b0e491bb03f7badd7263fb5445c4ab222c4"}},
+    {"type": "WAV", "name": "FPICK2", "language": 1033, "codepage": 0, "rva": 299720, "size": 5202, "sha256": "177d6d2e4fc26fcddb1d9d78bdb052e7ba8f4395c39110a35d7b0c5b4e87852a", "kind": "sounds", "file": "sounds/FPICK2.wav", "note": {"label": "Fpick2", "shipped": {"riffSize": 5201, "dataSize": 5102}, "wavSha256": "3292e46d0516b76215184342d6adb934081f9b60efbddd4f47b476ee009b35ae"}},
+    {"type": "WAV", "name": "FPLAY1", "language": 1033, "codepage": 0, "rva": 304928, "size": 15994, "sha256": "2444904c6b28411478e821a25491369c082b924929fb34c75b814db123623f86", "kind": "sounds", "file": "sounds/FPLAY1.wav", "note": {"label": "Fplay1", "shipped": {"riffSize": 15993, "dataSize": 15821}, "wavSha256": "a59f5fe58b16ca828088591a7128da7ed7922bdd47ce4107060ff6ea6c312085"}},
+    {"type": "WAV", "name": "FPLAY2", "language": 1033, "codepage": 0, "rva": 320928, "size": 10236, "sha256": "9397003cb8847723b0fced8d6bfb980af95b74f9bb13699a12835c802f126241", "kind": "sounds", "file": "sounds/FPLAY2.wav", "note": {"label": "Fplay2", "shipped": {"riffSize": 10235, "dataSize": 10104}, "wavSha256": "9ec96721c5cde2d39e7fe378966cdef964fa07fef8de585eac9e70c1e4a2e008"}},
+    {"type": "WAV", "name": "FPLAY3", "language": 1033, "codepage": 0, "rva": 331168, "size": 6784, "sha256": "2df5f96d64f7205c853fa5fcf7126a12462e6e11eb96518250bd24c43a40b169", "kind": "sounds", "file": "sounds/FPLAY3.wav", "note": {"label": "Fplay3", "shipped": {"riffSize": 6784, "dataSize": 6674}, "wavSha256": "10cea92dae663c8759ca67eee9eaa1c77272ce558f01f5714e252870b2819e79"}},
+    {"type": "WAV", "name": "FSTRUG1", "language": 1033, "codepage": 0, "rva": 337952, "size": 8810, "sha256": "b1fddfc150f69deb8f53a967473820c8b5ea41080308e13d46ac10f7afd77301", "kind": "sounds", "file": "sounds/FSTRUG1.wav", "note": {"label": "Fstrug1", "shipped": {"riffSize": 8809, "dataSize": 8685}, "wavSha256": "19da16bb3be2591e41d59e3d4bff9af40b127c2d84e5bc1bbdb9aa503c98b3f8"}},
+    {"type": "WAV", "name": "FSTRUG2", "language": 1033, "codepage": 0, "rva": 346768, "size": 8954, "sha256": "97348ce67dcac33986cc501c1bc270ee1704b37afbb1c677b829ad2d1aed1c57", "kind": "sounds", "file": "sounds/FSTRUG2.wav", "note": {"label": "Fstrug2", "shipped": {"riffSize": 8953, "dataSize": 8829}, "wavSha256": "b5ca4b77eee2f52609137adb4a145cdf40cc29d8c98c3ebb6eb0f4b9bf514735"}},
+    {"type": "WAV", "name": "SINEWPO1", "language": 1033, "codepage": 0, "rva": 558456, "size": 4646, "sha256": "4ec2b072f8548286372816e4a1d2598a5eaaf99c671c8107bb412c6c52fbe5b4", "kind": "sounds", "file": "sounds/SINEWPO1.wav", "note": {"label": "sinewpo1", "shipped": {"riffSize": 4645, "dataSize": 4553}, "wavSha256": "37c782208f5af3f4614564f3bc3c149641eefb3ad73333b2f2e3f08104583eab"}},
+    {"type": "WAV", "name": "SINEWPO2", "language": 1033, "codepage": 0, "rva": 563104, "size": 5794, "sha256": "abb18e27e446151e58bd40f6cc15f24f150aed5804f544fce6d349469dd482a6", "kind": "sounds", "file": "sounds/SINEWPO2.wav", "note": {"label": "sinewpo2", "shipped": {"riffSize": 5793, "dataSize": 5690}, "wavSha256": "7703e144659eda094d1d29a09fbd595a4ebb02edbfcd889ab580e72b3dc3b135"}},
+    {"type": "WAV", "name": "SINEWPO3", "language": 1033, "codepage": 0, "rva": 568904, "size": 3656, "sha256": "11fe4b0232fec7af7431c939924cf9049beb9e0df6d29e315620203ef6cc0c5a", "kind": "sounds", "file": "sounds/SINEWPO3.wav", "note": {"label": "sinewpo3", "shipped": {"riffSize": 3656, "dataSize": 3568}, "wavSha256": "54b7f9ac6b9817bb336923a7e2e121ba95c9dc785ad47c740b6680ac756e4224"}},
+    {"type": "WAV", "name": "SINEWPO4", "language": 1033, "codepage": 0, "rva": 572560, "size": 3880, "sha256": "ffdf3e1f32bd03b05596db1373bb921ca9ad49ea90a7abcd773e085c0465f2b8", "kind": "sounds", "file": "sounds/SINEWPO4.wav", "note": {"label": "sinewpo4", "shipped": {"riffSize": 3880, "dataSize": 3792}, "wavSha256": "161145bce5b1d355bf9f2d6b2430c548a8d248cffebcc64187dd9f994f5fc837"}},
+    {"type": "WAV", "name": "SI_GROWL02", "language": 1033, "codepage": 0, "rva": 355728, "size": 16286, "sha256": "38c4e2071b543de5fbfa69db2651a161f141abadc67e1070a20cd9518122bb44", "kind": "sounds", "file": "sounds/SI_GROWL02.wav", "note": {"label": "si_growl02", "shipped": {"riffSize": 16286}, "wavSha256": "f4c9d053607e7edbb38c8ed07502a95bc655ee0bbc240c52d0121edff0424b85"}},
+    {"type": "WAV", "name": "SI_GROWL03", "language": 1033, "codepage": 0, "rva": 372016, "size": 9646, "sha256": "41a495f9d4e5edcd05720e95ce40601d974fe0c79231e594ee83552fe3be1866", "kind": "sounds", "file": "sounds/SI_GROWL03.wav", "note": {"label": "si_growl03", "shipped": {"riffSize": 9645}, "wavSha256": "743bce6d10ac629cfc9c3b1b2d8fe71bdd74ef5528efa410a0dd425c67257e51"}},
+    {"type": "WAV", "name": "SI_GROWL05", "language": 1033, "codepage": 0, "rva": 381664, "size": 9862, "sha256": "acfaa497bf1e99c1b4cd7f436177415b8aabae008bfbb13434cff0c917fc45cc", "kind": "sounds", "file": "sounds/SI_GROWL05.wav", "note": {"label": "si_growl05", "shipped": {"riffSize": 9861}, "wavSha256": "513b59f97bdd258412201b5ad5ef375848180f9665f927588e6831aa21f7872e"}},
+    {"type": "WAV", "name": "SI_GROWL06", "language": 1033, "codepage": 0, "rva": 391528, "size": 11886, "sha256": "311326c8f6a0261fe99d7c079cf1f2040f6a8a00490ad77ee719b818f8d1a000", "kind": "sounds", "file": "sounds/SI_GROWL06.wav", "note": {"label": "si_growl06", "shipped": {"riffSize": 11886}, "wavSha256": "36b967e0d7563775edfbfd520e135da59be64ccc8815216ca9dd1180c4ca84cc"}},
+    {"type": "WAV", "name": "SI_HELLO01", "language": 1033, "codepage": 0, "rva": 403416, "size": 6438, "sha256": "50b8fb66650ab2ed75baf96c96e17818a327f6f658553eb6240cd754c5f422f8", "kind": "sounds", "file": "sounds/SI_HELLO01.wav", "note": {"label": "si_hello01", "shipped": {"riffSize": 6437}, "wavSha256": "25e6e021489b2d822a3938523659824feb1d262990f110928a36e48f6945d986"}},
+    {"type": "WAV", "name": "SI_HELLO02", "language": 1033, "codepage": 0, "rva": 409856, "size": 8216, "sha256": "edf3a9a169ee7a635c09c41b44b7fd3ed749c16fda406497c4e5ae123689bc5b", "kind": "sounds", "file": "sounds/SI_HELLO02.wav", "note": {"label": "si_hello02", "shipped": {"riffSize": 8216}, "wavSha256": "20ad5c23ba23b4e3c2e7050f3e103a0158830822ae4617c2506cc0d14ff48aae"}},
+    {"type": "WAV", "name": "SI_HELLO03", "language": 1033, "codepage": 0, "rva": 418072, "size": 7198, "sha256": "f049ae4524ca92afcf2853b41f2b9ce0c6bb35ba7e5d05dd00d7d520a6df5075", "kind": "sounds", "file": "sounds/SI_HELLO03.wav", "note": {"label": "si_hello03", "shipped": {"riffSize": 7197}, "wavSha256": "0c8b5d510aeddf71604d2039af9fb73d270d636f2fed93c42f8046c930bb1037"}},
+    {"type": "WAV", "name": "SI_HELLO04", "language": 1033, "codepage": 0, "rva": 425272, "size": 6242, "sha256": "4794208455e7dadfa814c21b4cd68d790abad9b38a2fe0729a9363f9410bf796", "kind": "sounds", "file": "sounds/SI_HELLO04.wav", "note": {"label": "si_hello04", "shipped": {"riffSize": 6241}, "wavSha256": "059b8f03a6b3d69fa77d780cc163d60a4f4472b4c9a74e56eb6506d42a5fcc19"}},
+    {"type": "WAV", "name": "SI_OUCH01", "language": 1033, "codepage": 0, "rva": 431520, "size": 4782, "sha256": "a7253c0445fe62dedbea48b3f8afb3b9e44aedfe2ee64b49fb4278b7a7cd9f21", "kind": "sounds", "file": "sounds/SI_OUCH01.wav", "note": {"label": "si_ouch01", "shipped": {"riffSize": 4782}, "wavSha256": "5d52aeaa06c3b829f8d8d8af8b734fded1b2c2e8891ef8d399a6d90e7665e8dc"}},
+    {"type": "WAV", "name": "SI_OUCH04", "language": 1033, "codepage": 0, "rva": 436304, "size": 3572, "sha256": "2e30f484fb2c3c6c0f98b055db3d261dbd2d9932cd115b5cdbf69c5dea2d7d91", "kind": "sounds", "file": "sounds/SI_OUCH04.wav", "note": {"label": "si_ouch04", "shipped": {"riffSize": 3571}, "wavSha256": "5a84fcce900c2cbd8899027c0298d18327b1f87d175c431eceaacb94cdb38bbd"}},
+    {"type": "WAV", "name": "SI_PLAY01", "language": 1033, "codepage": 0, "rva": 439880, "size": 6472, "sha256": "4ff4efd7a7372cc40d289b43307493335fd63917887ef193e054e30515788f56", "kind": "sounds", "file": "sounds/SI_PLAY01.wav", "note": {"label": "si_play01", "shipped": {"riffSize": 6471}, "wavSha256": "3e0e34c4d1ec39d083f1a14235489e2a43a3c7ac207236503949876f6426e6a7"}},
+    {"type": "WAV", "name": "SI_PLAY02", "language": 1033, "codepage": 0, "rva": 446352, "size": 6414, "sha256": "cf6d10e6897490747a1dd3c53956fb1774f522ec9351c2c000a0ada3899a4363", "kind": "sounds", "file": "sounds/SI_PLAY02.wav", "note": {"label": "si_play02", "shipped": {"riffSize": 6414}, "wavSha256": "e4c2ee4f5c257dd59f46891866209e7d429491d7083fc07eec75e14992184a59"}},
+    {"type": "WAV", "name": "SI_PLAY03", "language": 1033, "codepage": 0, "rva": 452768, "size": 10492, "sha256": "380937ad1280f23753ff8bfca68c8d5bb6f94eecb89c2845a7d3cff756136cdf", "kind": "sounds", "file": "sounds/SI_PLAY03.wav", "note": {"label": "si_play03", "shipped": {"riffSize": 10491}, "wavSha256": "52734436ad0fbcbb63be2ec9d396ea07e7db554024ef2777c6c137942023019f"}},
+    {"type": "WAV", "name": "SI_PLAY04", "language": 1033, "codepage": 0, "rva": 463264, "size": 8188, "sha256": "ea5482ba83a100a7cdff832b0d7681ace2dedcdba2d521e20f53be0489a209cb", "kind": "sounds", "file": "sounds/SI_PLAY04.wav", "note": {"label": "si_play04", "shipped": {"riffSize": 8187}, "wavSha256": "f90e39c4d0805b1e05f3eaecfd5fbba53f4a99c6acedfc02900c03c71a26e850"}},
+    {"type": "WAV", "name": "SI_SCREAM01", "language": 1033, "codepage": 0, "rva": 471456, "size": 8188, "sha256": "785ea8280ccedd2886ae93bacc9a9d25678bebfb54f02f654a5e41f3719276e7", "kind": "sounds", "file": "sounds/SI_SCREAM01.wav", "note": {"label": "si_scream01", "shipped": {"riffSize": 8188}, "wavSha256": "b2066ebeec9250e9e2d5f9dc0bdfde38517da94a65c5598177b4426955ac86a9"}},
+    {"type": "WAV", "name": "SI_SCREAM02", "language": 1033, "codepage": 0, "rva": 479648, "size": 10358, "sha256": "6007547427f3e8f00aaa451e625dddc2e652c3460511cea2016d170b5e543910", "kind": "sounds", "file": "sounds/SI_SCREAM02.wav", "note": {"label": "si_scream02", "shipped": {"riffSize": 10358}, "wavSha256": "673dbe057bf02d7685cc6045776cbe6628dd228afe75340d7de70e9fb26f4c5f"}},
+    {"type": "WAV", "name": "SI_SCREAM03", "language": 1033, "codepage": 0, "rva": 490008, "size": 11600, "sha256": "3345810b9d0bef58efb0ab9de9a4f45150e0e0925fb46311fb041ba00ccdf6c5", "kind": "sounds", "file": "sounds/SI_SCREAM03.wav", "note": {"label": "si_scream03", "shipped": {"riffSize": 11599}, "wavSha256": "58d58715a7cbb7c3b170082ae9e790fe005abc4fd35bb84587579d2b574b595b"}},
+    {"type": "WAV", "name": "SI_YOWL01", "language": 1033, "codepage": 0, "rva": 501608, "size": 12530, "sha256": "6ec916a18d1b2df06652d336f0d0a059faa61bc98faf0ee244f52e1fc19cd6a1", "kind": "sounds", "file": "sounds/SI_YOWL01.wav", "note": {"label": "si_yowl01", "shipped": {"riffSize": 12530}, "wavSha256": "c7c9a84d0c80d845e6da4d617ffcfe5c9832ef17491070a50db4277041c177b2"}},
+    {"type": "WAV", "name": "SI_YOWL02", "language": 1033, "codepage": 0, "rva": 514144, "size": 9760, "sha256": "f9bd8612caccf5bf782b7b18c08c3ff7897410690432274602514ee52b9f4a9a", "kind": "sounds", "file": "sounds/SI_YOWL02.wav", "note": {"label": "si_yowl02", "shipped": {"riffSize": 9759}, "wavSha256": "f5f994ec7ca17c4db45623c049697a186853b6981bcf6ba24c7bd19acb89c3df"}},
+    {"type": "WAV", "name": "SI_YOWL03", "language": 1033, "codepage": 0, "rva": 523904, "size": 9588, "sha256": "51ef5b0788dba228acf8d8641e367a1f6259a6a78c17fb8f19221e23139eda1a", "kind": "sounds", "file": "sounds/SI_YOWL03.wav", "note": {"label": "si_yowl03", "shipped": {"riffSize": 9587}, "wavSha256": "acc5c745708aafd5a0d93cc3f7d54a51c1415f9403f4dc40da2831b7ff130583"}},
+    {"type": "WAV", "name": "SI_YOWL04", "language": 1033, "codepage": 0, "rva": 533496, "size": 12658, "sha256": "c2fdca578a669de0d6cff42a09e2c9d3fd591c2160f4e9409097ea7870390e20", "kind": "sounds", "file": "sounds/SI_YOWL04.wav", "note": {"label": "si_yowl04", "shipped": {"riffSize": 12657}, "wavSha256": "b12ff3e61c3da9f0fd329e1213ce1e4e2c50be7c3dd952d4f7cd9f4c9da0eff1"}},
+    {"type": "WAV", "name": "SI_YOWL05", "language": 1033, "codepage": 0, "rva": 546160, "size": 12294, "sha256": "fafcb3c5cb9851f5174d371e2c1a8ad644e12e5838e7a4c61c1ebab21720dc0c", "kind": "sounds", "file": "sounds/SI_YOWL05.wav", "note": {"label": "si_yowl05", "shipped": {"riffSize": 12294}, "wavSha256": "a38456ba6031ca8ce8eaaff3c8cf8b0c4b7f79b31436bb71ed43436a96ae3d5f"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 576440, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 576520, "size": 66, "sha256": "e59c20b0db8333ea4a665850207c63ff22ea54873b2e43aa8d188f68e8792ee7", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33024, "size": 76, "sha256": "317df7accc532c5aec734a21115804604d8ac9c70a87053777cacaedaab37ec5", "kind": "load info", "file": "load info.json"}
+  ]
+}

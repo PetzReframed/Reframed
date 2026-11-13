@@ -1,0 +1,6 @@
+{
+ "FLUTE01": {"file": "sounds/FLUTE01.wav", "label": "flute01", "format": "PCM 16-bit, 22050 Hz, mono, 1.759 s", "lists": {"Toyz/Flute.toy SOUNDS_FLTE_X1": [0]}},
+ "FLUTE02": {"file": "sounds/FLUTE02.wav", "label": "flute02", "format": "PCM 16-bit, 22050 Hz, mono, 2.969 s", "lists": {"Toyz/Flute.toy SOUNDS_FLTE_X1": [1]}},
+ "FLUTE03": {"file": "sounds/FLUTE03.wav", "label": "flute03", "format": "PCM 16-bit, 22050 Hz, mono, 2.628 s", "lists": {"Toyz/Flute.toy SOUNDS_FLTE_X1": [2]}},
+ "FLUTE04": {"file": "sounds/FLUTE04.wav", "label": "flute04", "format": "PCM 16-bit, 22050 Hz, mono, 3.016 s", "lists": {"Toyz/Flute.toy SOUNDS_FLTE_X1": [3]}}
+}

@@ -1,0 +1,5 @@
+{
+  "items": [
+    {"sprite": "BWShorthairSprite", "name": "Pouncer", "id": 1000, "flags": "0x00000001"}
+  ]
+}

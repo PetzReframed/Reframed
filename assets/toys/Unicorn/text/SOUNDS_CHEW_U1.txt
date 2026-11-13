@@ -1,0 +1,4 @@
+Sounds root path=Art\Sprites\Toyz\Chew_U1\Sounds
+TYunic_clipclopputdown.wav
+TYunic_naypickup.wav
+TYunic_snortpickup.wav

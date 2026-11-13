@@ -1,0 +1,6 @@
+Sounds root path=Art\Sprites\Toyz\Easter_Egg_X1\Sounds
+EggBreak1.wav
+EggBreak2.wav
+EggBreak3.wav
+EggBreak4.wav
+EggBreak5.wav

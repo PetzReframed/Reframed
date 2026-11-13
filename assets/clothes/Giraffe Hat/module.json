@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Giraffe Hat.clo",
+  "origin": "installation",
+  "size": 73866,
+  "sha256": "c69ae7575f4207e854f4576c58ca47e44cae02ae5bac7eda02dbc224cd936aad",
+  "manifest": {
+    "source": "Resource/Clothes/Giraffe Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 32768,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 7144
+    },
+    "sha256": {
+      "pe/headers.bin": "410e3f86d9a50a864a742bb307544d8d68259fa24e2e4ff0e7357fe87b61b04f",
+      "pe/.text.bin": "b0a687be8879de74b119e038f9c05589cdd95f7e4fe4b2a63301940f9624d463",
+      "pe/.rdata.bin": "1aa90e16e88f18be9ba78c26c2f63beaff27078aa5009cfa64c7f50241c7f859",
+      "pe/.data.bin": "7202941a5bc23a39b22db3cf954e2dee1891f1d49002a2da42e01b477d1d1204",
+      "pe/.reloc.bin": "8deb4a0292135560b3a1ed23e0281b5e3b5cf56a6aad074502d9f09c56ddb543",
+      "pe/debug.bin": "3ddd69924e11be10a6876600c84e4426e3a4ec241dba5f0ad7f76f020e3768e4"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Elephant Ears/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Bowler Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATGIRAFFE", "language": 1033, "codepage": 0, "rva": 21280, "size": 1938, "sha256": "c6fb34468f56468cc48b7b93ef4479153da7b7c1b5a5ecf005705913ec2e5eb8", "kind": "lnz", "file": "lnz/CLOT_HATGIRAFFE.clz"},
+    {"type": "SPR", "name": "CLOT_HATGIRAFFE_AWAY", "language": 1033, "codepage": 0, "rva": 23224, "size": 4138, "sha256": "d905d23591e5c7ad2d7e674781ae63bca403491937c68edbd7b3681a3dc2226e", "kind": "sprites", "file": "sprites/CLOT_HATGIRAFFE_AWAY.spr", "note": {"preview": "sprites/CLOT_HATGIRAFFE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATGIRAFFE", "language": 1033, "codepage": 0, "rva": 21232, "size": 42, "sha256": "6c3666af3018cacd1fb0a4af4a1819dce23ddfbff66e4b65de893c4648aa30b3", "kind": "text", "file": "text/BEVENT_CLOT_HATGIRAFFE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATGIRAFFE", "language": 1033, "codepage": 0, "rva": 27368, "size": 64, "sha256": "cb008a0fbc432e31d5d7926a3b41825ccf121252c9b384e9afb8b32a5825a800", "kind": "text", "file": "text/SOUNDS_CLOT_HATGIRAFFE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 27432, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 27512, "size": 106, "sha256": "f56acb7b81201d630f50afd2374063a5dbce50944914340a977d84c55f53c7c7", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21152, "size": 76, "sha256": "34cdffdc14cfa2d64f7bb57d8330721e7baea8862eccc5db8d2543fa74fd55fe", "kind": "load info", "file": "load info.json"}
+  ]
+}

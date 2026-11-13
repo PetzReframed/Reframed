@@ -18,11 +18,11 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.native_application_context import native,application_worker
-from tests.check_browser_native_options import start,menu
+from tests.check_browser_native_options import start,menu,unlock_supported_toys
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.check_browser_native_garden import CASE_ROW,centre
 from tests.check_browser_native_flower_seeds import NAV
-from tests.prepare_native_legacy_vacuum_candidate import DEFAULT_DESTINATION,module_overlays
+from tests.prepare_native_legacy_vacuum_candidate import served
 ROOT=Path(__file__).parents[1]
 
 STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0,all=m.actors.slice(0,m.actorCount).filter(Boolean),kind=a=>nativeFamilyRoomToyKind(a.execution.field0),row=a=>{const s=a.execution;return{id:s.field3694&65535,token:tok(a),module:s.field0.module?.container,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),host:tok(s.field3b64),hostTable:(t=>t?(t.module?.container??'EXE')+':'+(t.rva??t.address)?.toString(16):null)(s.field3b64?.field0),held:tok(s.field3c38)===tok(w.global66a338),adjective:s.field3acc};};return{tick:sh.field368,roster:w.global66aa04,cursor:[sh.field2f8,sh.field2fc],transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},vacuums:all.filter(a=>kind(a)==='vacuum').map(a=>{const s=a.execution;return{...row(a),frame:s.field3c24?.field112,group:String.fromCharCode(...s.field3c24.field10).split('\0')[0],head:s.field3c80.field0.rva,root:s.field0.rva,suction:[s.field3c68,s.field3c6c,s.field3c70,s.field3c74],sucking:s.flag3c78,sucked:s.flag3c79};}),treats:all.filter(a=>kind(a)==='treat').map(row),boxes:all.filter(a=>kind(a)==='tbox').map(row)};}"""
@@ -74,7 +74,7 @@ def run(browser,origin,runtime):
     current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-  panel.get_by_role('button',name='Unlock supported toys',exact=True).click()
+  unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
   family_room();assert state()['roster']==0 # Family Room Case stays at left; every drop below is clear of it.
@@ -141,9 +141,9 @@ def run(browser,origin,runtime):
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');args=parser.parse_args()
- protected=[ROOT/'assets/source/Resource/Toyz'/n for n in ['Vacuum.toy','Beef Treat Box.toy']]
+ protected=[ROOT/'build/assets/source/Resource/Toyz'/n for n in ['Vacuum.toy','Beef Treat Box.toy']]
  hashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in protected}
- overlays=module_overlays();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=DEFAULT_DESTINATION)
+ bundle,overlays=served();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=bundle)
  class Handler(base):
   def log_message(self,*a):pass
   def do_GET(self):
@@ -152,10 +152,10 @@ def main():
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  try:
   origin=f'http://127.0.0.1:{server.server_port}'
-  with urlopen(origin+'/api/native-application/manifest.json')as r:assert json.load(r)==json.loads((DEFAULT_DESTINATION/'manifest.json').read_text())
+  with urlopen(origin+'/api/native-application/manifest.json')as r:assert json.load(r)==json.loads((bundle/'manifest.json').read_text())
   for path,data in overlays.items():
    with urlopen(origin+path)as r:assert r.read()==data,path
-  print(json.dumps({'stage':'vacuum-candidate-provenance','manifestSha256':hashlib.sha256((DEFAULT_DESTINATION/'manifest.json').read_bytes()).hexdigest(),'overlayHashes':{p:hashlib.sha256(b).hexdigest()for p,b in overlays.items()}}),flush=True)
+  print(json.dumps({'stage':'vacuum-candidate-provenance','manifestSha256':hashlib.sha256((bundle/'manifest.json').read_bytes()).hexdigest(),'overlayHashes':{p:hashlib.sha256(b).hexdigest()for p,b in overlays.items()}}),flush=True)
   with sync_playwright()as p:
    browser=p.chromium.launch(channel='msedge',headless=True)
    try:run(browser,origin,args.runtime)

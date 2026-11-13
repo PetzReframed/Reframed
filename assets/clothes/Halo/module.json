@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Halo.clo",
+  "origin": "installation",
+  "size": 73787,
+  "sha256": "977eabe865963226f14fec7d694cc5bf48dc2faa5fa0ca30cdc6fafa3fc07496",
+  "manifest": {
+    "source": "Resource/Clothes/Halo.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 32768,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 8144
+    },
+    "sha256": {
+      "pe/headers.bin": "a4f22798834f8e4a20f4313d2a5ea5a4e926b4ab3674641d985f9d3138ebef45",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "903868782fc115983682de11aeb5a0d7e476c2a0ef939cd6331179cac2e56eb2",
+      "pe/.data.bin": "c3a94d2cbe8969697678cbdae7a1146cac996b34eebecb8ff57a57b49f539912",
+      "pe/.reloc.bin": "1f1a9080ac20bec79232cbd07fd8835e9515fbd28a1149f2799a77efbb78d0ab",
+      "pe/debug.bin": "ae04493f79a94b323bff23f2437f7f25e3e79216596e6fb86f9c0720aa71eb73"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Golf Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATHALO", "language": 1033, "codepage": 0, "rva": 21248, "size": 3413, "sha256": "534cce4ad18258c59799b27cfa6693180a0f7ecd7361beecbd19fdf28e1d26bc", "kind": "lnz", "file": "lnz/CLOT_HATHALO.clz"},
+    {"type": "SPR", "name": "CLOT_HATHALO_AWAY", "language": 1033, "codepage": 0, "rva": 24664, "size": 3731, "sha256": "87cc5f27954e2409ea09c9d24e6da32763ac2cdd9e7907ef90453d5dc3406e30", "kind": "sprites", "file": "sprites/CLOT_HATHALO_AWAY.spr", "note": {"preview": "sprites/CLOT_HATHALO_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATHALO", "language": 1033, "codepage": 0, "rva": 21200, "size": 42, "sha256": "653e6e6ab265e4eeb78643087e004b700154323638bb57970a38d8c4f38c7d51", "kind": "text", "file": "text/BEVENT_CLOT_HATHALO.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATHALO", "language": 1033, "codepage": 0, "rva": 28400, "size": 66, "sha256": "bb83dfc489b7733d8ca166f08711cbc7c0b8cbbedc2727aab4c0ae1b792249f2", "kind": "text", "file": "text/SOUNDS_CLOT_HATHALO.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 28472, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 28552, "size": 72, "sha256": "97187b2e2c5288f9429ede9c3cac493ae66029beceb24185a60c0f8b6b6f1434", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21120, "size": 76, "sha256": "4d779c57e3020935f44dd5a623821e42c1bc193b63f80826976aa24edde6c4c4", "kind": "load info", "file": "load info.json"}
+  ]
+}

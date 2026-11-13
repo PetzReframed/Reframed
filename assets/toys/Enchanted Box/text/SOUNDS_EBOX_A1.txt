@@ -1,0 +1,6 @@
+Sounds root path=Art\Sprites\Toyz\EBox_A1\Sounds
+TYenchbx_jingle.wav
+TYenchbx_lidclose.wav
+TYenchbx_pickup.wav
+TYenchbx_putdown.wav
+TYenchbx_startopen.wav

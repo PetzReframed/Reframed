@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Heart Pants.clo",
+  "origin": "installation",
+  "size": 120682,
+  "sha256": "dfb9cb61f198b4678da28b1075864668c276653eea9183b312ec8fc886e68ed1",
+  "manifest": {
+    "source": "Resource/Clothes/Heart Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 58616
+    },
+    "sha256": {
+      "pe/headers.bin": "43d962d01cc1d523b8d792523af2fd7955a80b59722855f14df106172d8529e0",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "c0ee4c13eb796a02d38d4d7bd5879019e0cdcae500bf2e3e61a496356dc4bd9e",
+      "pe/.data.bin": "7485e3ff9640faa8d57dc34cdea0483cd899d74707553d24584367c0e2b3e3b1",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "411ff6cf6ca72cf655f89e7882a336d19cbd68d2cbc9b7cbba0e672ae676460f"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HEARTS", "language": 1033, "codepage": 0, "rva": 72632, "size": 2100, "sha256": "36724e529708484188e51498b60a1320aa801886284bf723f2c2fdb9ba5b257e", "kind": "bitmaps", "file": "bitmaps/HEARTS.bmp"},
+    {"type": "CLZ", "name": "CLOT_PANTSHEART", "language": 1033, "codepage": 0, "rva": 17328, "size": 1504, "sha256": "809f45b0851a70c9cf1fb14fc20eb94c9fb585ebcaa789bb14e78cdaef997781", "kind": "lnz", "file": "lnz/CLOT_PANTSHEART.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSHEART", "language": 1033, "codepage": 0, "rva": 18832, "size": 48108, "sha256": "5b91c49f15d86b9cf0675b8eee28475da526e7f8a1f3faaa658063fa30170121", "kind": "sprites", "file": "sprites/CLOT_PANTSHEART.spr", "note": {"label": "Heart Pants", "preview": "sprites/CLOT_PANTSHEART.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSHEART_AWAY", "language": 1033, "codepage": 0, "rva": 66944, "size": 5682, "sha256": "ca08dff37caf948cddbd9469c029bba6dd0e27148cc9fd8eb6398c4cdb1407f7", "kind": "sprites", "file": "sprites/CLOT_PANTSHEART_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSHEART_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSHEART", "language": 1033, "codepage": 0, "rva": 17280, "size": 42, "sha256": "51b35b33534b234cb86a74f822a44fbcfe799e082aa1ada0d4b2e7e1897a9e6b", "kind": "text", "file": "text/BEVENT_CLOT_PANTSHEART.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSHEART", "language": 1033, "codepage": 0, "rva": 74736, "size": 69, "sha256": "454c608597ad7c41024333f931e403e50f1bc9b3e006a01f51d52d7b5d6639a2", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSHEART.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 74808, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 74888, "size": 106, "sha256": "ff6553325084b6174dc1cdaf1b42cbc8b38309268798b1a08fce27b21a7aa355", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17200, "size": 76, "sha256": "1997bfa4a60bf8cb953f279fc10fa2a40ca8931942cf53a365a26f891df42997", "kind": "load info", "file": "load info.json"}
+  ]
+}

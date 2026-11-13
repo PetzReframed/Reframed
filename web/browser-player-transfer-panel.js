@@ -20,10 +20,11 @@ function installTransferStyle(doc){
 }
 
 // Page-owned controls preserve a direct user gesture for phone file selection
-// and download, including when the File menu runs in the worker.
+// and download, including when the File menu runs in the worker. open('backup',made) offers a backup already made (the
+// Back up now icon's, once its press can no longer start a download: browser-back-up-now.js) by the same link.
 export function createBrowserPlayerTransferPanel({container,backup,restore,i18n}){
  const doc=container.ownerDocument,view=doc.defaultView,{t}=i18n;let active=null;
- function open(kind){
+ function open(kind,prepared=null){
   if(!['backup','restore'].includes(kind))return;if(active){active.dialog.focus();return;}
   installTransferStyle(doc);const previous=doc.activeElement,dialog=doc.createElement('dialog'),caption=doc.createElement('h2'),body=doc.createElement('div'),description=doc.createElement('p'),status=doc.createElement('p'),buttons=doc.createElement('div'),cancel=doc.createElement('button');
   dialog.className='nd-window nd-frame3';dialog.dataset.playerTransfer=kind;Object.assign(dialog.style,{width:'420px',maxWidth:'calc(100vw - 24px)',maxHeight:'calc(100dvh - 24px)',overflow:'auto',boxSizing:'border-box'});caption.className='nd-caption';caption.id='player-transfer-title';caption.textContent=t('action.'+kind);dialog.setAttribute('aria-labelledby',caption.id);body.className='nd-msg-body';body.style.display='block';description.textContent=t(kind+'.title');status.setAttribute('role','status');buttons.className='nd-msg-buttons';cancel.type='button';cancel.className='nd-push';cancel.textContent=t('transfer.close');buttons.append(cancel);body.append(description,status);dialog.append(caption,body,buttons);container.append(dialog);
@@ -32,7 +33,7 @@ export function createBrowserPlayerTransferPanel({container,backup,restore,i18n}
   cancel.addEventListener('click',finish);dialog.addEventListener('cancel',event=>{event.preventDefault();finish();});dialog.showModal();cancel.focus();
   if(kind==='backup'){
    status.textContent=t('transfer.preparing');
-   void Promise.resolve().then(backup).then(result=>{if(active!==own)return;if(!result){status.textContent=t('backup.none');return;}own.url=view.URL.createObjectURL(result.file);const link=doc.createElement('a');link.href=own.url;link.download=result.file.name;link.textContent=t('transfer.download');link.className='nd-push';Object.assign(link.style,{display:'inline-block',padding:'8px',margin:'8px 0'});body.append(link);status.textContent=t('transfer.ready');link.focus();}).catch(error=>{if(active===own)status.textContent=error.message;});
+   void Promise.resolve(prepared).then(made=>made??backup()).then(result=>{if(active!==own)return;if(!result){status.textContent=t('backup.none');return;}own.url=view.URL.createObjectURL(result.file);const link=doc.createElement('a');link.href=own.url;link.download=result.file.name;link.textContent=t('transfer.download');link.className='nd-push';Object.assign(link.style,{display:'inline-block',padding:'8px',margin:'8px 0'});body.append(link);status.textContent=t('transfer.ready');link.focus();}).catch(error=>{if(active===own)status.textContent=error.message;});
   }else{
    const label=doc.createElement('label'),input=doc.createElement('input'),use=doc.createElement('button');label.textContent=t('transfer.file');input.type='file';input.accept='.zip,application/zip';input.style.maxWidth='100%';label.append(input);body.insertBefore(label,status);use.type='button';use.className='nd-push';use.textContent=t('transfer.restoreReload');use.disabled=true;buttons.insertBefore(use,cancel);
    input.addEventListener('change',()=>{use.disabled=!input.files?.length;status.textContent='';});

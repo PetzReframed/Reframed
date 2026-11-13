@@ -1,0 +1,78 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Clear Message Bottle.toy",
+  "origin": "installation",
+  "size": 169043,
+  "sha256": "9c62659d6e0e61556b339b0f11dbe21db351ad6916b94949d4e05d54778cf905",
+  "manifest": {
+    "source": "Resource/Toyz/Clear Message Bottle.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 110592,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 126976,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 131072,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 106592
+    },
+    "sha256": {
+      "pe/headers.bin": "dc69976b874d60ce133678e70083245851f9e100d6c599e1ca0ad613be075ff7",
+      "pe/.text.bin": "0e2a5386a3daa1f1780f39ec5cb3e5e97571a598aeea2d57ad3912101e239f5e",
+      "pe/.rdata.bin": "168ea7263561bf2b882f8c3d9cc3a230f76c4aa6a993a7b9d52fa10de1e0db83",
+      "pe/.data.bin": "1ad819e844d948aa085332359b1e51ec2c375f61ab09d149dfb08ce51606b1bd",
+      "pe/.reloc.bin": "c5edc3b0e967116e092cbd3340aa7fb1af67f922b44e64c154d2c7d183864df2",
+      "pe/debug.bin": "4ab7fe4adeb4ab2575812f5174195a48077c5d4908a2d606fa01fc7bfef2b265"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Brown Message Bottle/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "BTTL_C1", "language": 1033, "codepage": 0, "rva": 17680, "size": 68228, "sha256": "8b82e875bc4fedd5ee1b1cc6a4f1d690983cdaed817d5c96b3e2214489a34ea6", "kind": "sprites", "file": "sprites/BTTL_C1.spr", "note": {"label": "Clear Message Bottle", "preview": "sprites/BTTL_C1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BTTL_C1_AWAY", "language": 1033, "codepage": 0, "rva": 85912, "size": 1322, "sha256": "db74a2b2c1bd9ffe8d39c68a30b91ab942736f62c185e7e98ba1e3164684a9c6", "kind": "sprites", "file": "sprites/BTTL_C1_AWAY.spr", "note": {"preview": "sprites/BTTL_C1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BTTL_C1", "language": 1033, "codepage": 0, "rva": 17424, "size": 250, "sha256": "bf8f6694a7e03ee9f3f5bd40c05d4189c59c8884e322f81bc8faf9fed2728991", "kind": "text", "file": "text/BEVENT_BTTL_C1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BTTL_C1", "language": 1033, "codepage": 0, "rva": 87240, "size": 130, "sha256": "60820e0fc3d49190c321994746c5b9fb5f33926f438ba9b6c516931639139fa3", "kind": "text", "file": "text/SOUNDS_BTTL_C1.txt"},
+    {"type": "WAV", "name": "BOTTLE01", "language": 1033, "codepage": 0, "rva": 87376, "size": 6928, "sha256": "fce7a88955b53e0faadfea8d3b9d905eb101319c5d809dad7df01141c5a4cc4b", "kind": "sounds", "file": "sounds/BOTTLE01.wav", "note": {"label": "bottle01"}},
+    {"type": "WAV", "name": "BOTTLE02", "language": 1033, "codepage": 0, "rva": 94304, "size": 5138, "sha256": "bba283fa99fdb690a2a634624146ee8722338efdcd5d340e9b241a1966a09498", "kind": "sounds", "file": "sounds/BOTTLE02.wav", "note": {"label": "bottle02"}},
+    {"type": "WAV", "name": "BOTTLE03", "language": 1033, "codepage": 0, "rva": 99448, "size": 9924, "sha256": "9f70c291711ce0c7e3f16b26f260ab1e7bf77689a48c6212a239f60dcfa10f44", "kind": "sounds", "file": "sounds/BOTTLE03.wav", "note": {"label": "bottle03"}},
+    {"type": "WAV", "name": "BOTTLE_CORK01", "language": 1033, "codepage": 0, "rva": 109376, "size": 6690, "sha256": "9814c03b6856a0ff908fbe036dfd91891928988a0a3f33c7580f595a2993422a", "kind": "sounds", "file": "sounds/BOTTLE_CORK01.wav", "note": {"label": "bottle_cork01"}},
+    {"type": "WAV", "name": "BOTTLE_CORK02", "language": 1033, "codepage": 0, "rva": 116072, "size": 6690, "sha256": "f3118f7d5dd944d431aaaae35a730705d820e75b00ceec6fa7fea13be3b6a36a", "kind": "sounds", "file": "sounds/BOTTLE_CORK02.wav", "note": {"label": "bottle_cork02"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 122768, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 122848, "size": 126, "sha256": "737b08cd0b39dbed149d37b65217b210b43a3e8c8bfd5fe3eef66a7b6882450b", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17344, "size": 76, "sha256": "0bbfe6092da1a5c8863c8e3487e9ac3a45437c534e3ab5f1e6df4ac3d7f7bb89", "kind": "load info", "file": "load info.json"}
+  ]
+}

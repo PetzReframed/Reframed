@@ -1,0 +1,77 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Tiger Sweater.clo",
+  "origin": "installation",
+  "size": 124848,
+  "sha256": "81d2d0b847aa4fb1f04091526510299da1bbee674c7066ffffe6bf849bb518b0",
+  "manifest": {
+    "source": "Resource/Clothes/Tiger Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 65536,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 81920,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 86016,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 64560
+    },
+    "sha256": {
+      "pe/headers.bin": "8cbaab612345c86e937b65592abefb6c253511bf55a26c1fa800860b91d3a459",
+      "pe/.text.bin": "7745fbc58569a6b526d87bfebc7e006d9aa8e0d7aa7ffdffa671a9aa12de41ff",
+      "pe/.rdata.bin": "719648c7f63b419fd3320f2a9ceec304b04c2431365caeba5d2dc6fdc4a9b978",
+      "pe/.data.bin": "fde3dd700351cd3425fc1a0e61edec6530d20b1b14887835d8123873436a500a",
+      "pe/.reloc.bin": "53a77443a8d60c6fbed7fdd184b86d915668529b980f302a0a93e9c7b1579039",
+      "pe/debug.bin": "c75f5c9560618dc7ed034e060750a5e7d9ad55f096e725c77d108d5d48d8710b"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Vest/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Mittens/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "TIGER2", "language": 1033, "codepage": 0, "rva": 76536, "size": 2100, "sha256": "5b64eb04f9772973e3f06125a48a19565b0a6b73b95d9646cd8c044582e90304", "kind": "bitmaps", "file": "bitmaps/TIGER2.bmp"},
+    {"type": "BMP", "name": "ZEBRA2", "language": 1033, "codepage": 0, "rva": 78640, "size": 2100, "sha256": "3c49278815750522e833a4e25915b5ac9e8fd64fa8ef6995b27d2420b39bef68", "kind": "bitmaps", "file": "bitmaps/ZEBRA2.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERTIGER", "language": 1033, "codepage": 0, "rva": 17408, "size": 2850, "sha256": "b45bff909607e43c7d9a4e917d9b3e106be275ba4ee2079cbd403c6c21b14cb6", "kind": "lnz", "file": "lnz/CLOT_SWEATERTIGER.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERTIGER", "language": 1033, "codepage": 0, "rva": 20264, "size": 50910, "sha256": "cc2918bc9df06c2d9c5f3c363bda6fb0ac43c5003b00661a9b96a4d74e2324a8", "kind": "sprites", "file": "sprites/CLOT_SWEATERTIGER.spr", "note": {"label": "Tiger Sweater", "preview": "sprites/CLOT_SWEATERTIGER.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERTIGER_AWAY", "language": 1033, "codepage": 0, "rva": 71176, "size": 5288, "sha256": "4f3df4294b291cd3f4a5a073f9379592dbf7422e420458320b899a05c26d6855", "kind": "sprites", "file": "sprites/CLOT_SWEATERTIGER_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERTIGER_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERTIGER", "language": 1033, "codepage": 0, "rva": 17360, "size": 42, "sha256": "34e7a011bb5567d5cd4dfcf6628afe3b916de433dd88e58605141b85b244508d", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERTIGER.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERTIGER", "language": 1033, "codepage": 0, "rva": 76464, "size": 66, "sha256": "734cb73590c5f19f962a8ea6b849887dccc3c422eabfe4398cdc429f3610b44e", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERTIGER.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 80744, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 80824, "size": 118, "sha256": "36e700dd3afb79088458cb393418e583251a80f4d9e32b8c2d5a4cfb63605ff7", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17280, "size": 76, "sha256": "6a1a46ab7978275e9b44ee150d0ccc91d0e54bb6b95f63169f385da51445277b", "kind": "load info", "file": "load info.json"}
+  ]
+}

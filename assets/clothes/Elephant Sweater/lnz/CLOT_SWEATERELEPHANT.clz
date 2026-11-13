@@ -1,0 +1,68 @@
+[Flat Clothing] ; Elephant Sweater
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+Shirt
+; textures                           isremapable    width height (optional)
+\art\textures\hair10.bmp             1
+\art\textures\elephant2.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog 
+; Dog body, neck and shoulders
+48      15     244    0     -1       1         0       1
+50      15     244    0     -1       1         0       1
+54      15     244    0     -1       1         0       1
+7       15     244    0     -1       1         0       1
+18      15     244    0     -1       1         0       1
+31      15     244    0     -1       1         0       1
+42      15     244    0     -1       1         0       1
+; Dog right front leg and foot
+47      19     244    0     -1       15         0       1
+37      19     244    0     -1       10         0       1
+33      19     244    0     -1       3         0       1
+34      19     244    0     -1       0         0       1
+35      19     244    0     -1       3         0       1
+; Dog left front leg and foot
+23      19     244    0     -1       15         0       1
+13      19     244    0     -1       10         0       1
+9      19      244    0     -1       3        0       1
+10      19     244    0     -1       0         0       1
+11      19     244    0     -1       3         0       1
+#1 ; Cat neck, torso and upper front legs
+ 2      15     244    0     -1       1         0       1
+ 6      19     244    0     -1       1         0       1
+36      19     244    0     -1       1         0       1
+38      19     244    0     -1       1         0       1
+39      19     244    0     -1       1         0       1
+; left front foot
+12      19     244    0     -1      15         0       1
+63      19     244    0     -1      15         0       1
+22      19     244    0     -1      15         0       1
+16      19     244    0     -1       3         0       1
+17      19     244    0     -1       0         0       1
+18      19     244    0     -1       3         0       1
+; right front foot
+13      19     244    0     -1       15        0       1
+64      19     244    0     -1       15        0       1
+23      19     244    0     -1       15        0       1
+19      19     244    0     -1        3        0       1
+20      19     244    0     -1       0        0       1
+21      19     244    0     -1       3        0       1
+##
+end ; ballinfo
+;ball  diam%  direction  color  outCol fuzz  outType pgroup texture scaleHak
+#2.A ; Dog
+9      60  -1, .9, -1  20    -1      0     -1       1       -1       0
+10      50    0, .9, -1  20    -1      0     -1       1       -1       0
+11      60   1, .9, -1  20    -1      0     -1       1       -1       0
+33      60   1, .9, -1  20    -1      0     -1       1       -1       0
+34      50    0, .9, -1  20    -1      0     -1       1       -1       0
+35      60  -1, .9, -1  20   -1      0     -1       1       -1       0
+#1 ; Cat
+16      50  -1, .7, -1  20    -1      0     -1       1       -1       0
+17      60    0, .7, -1  20    -1      0     -1       1       -1       0
+18      50   1, .7, -1  20    -1      0     -1       1       -1       0
+19      50   1, .7, -1  20    -1      0     -1       1       -1       0
+20      60    0, .7, -1  20    -1      0     -1       1       -1       0
+21      50  -1, .7, -1  20   -1      0     -1       1       -1       0
+##
+end ; paintballs

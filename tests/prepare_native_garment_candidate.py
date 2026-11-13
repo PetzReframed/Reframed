@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DESTINATION = ROOT / 'local/garment-candidate'
 FIXTURE = ROOT / 'tests/fixtures/garment-candidate/inventory.json'
-PROTECTED = ['assets/native-application/manifest.json', 'assets/source/manifest.json', 'web/native-garment-resource-inventory.js',
+PROTECTED = ['build/assets/native-application/manifest.json', 'build/assets/source/manifest.json', 'web/native-garment-resource-inventory.js',
              'web/native-garment-resources.js', 'petz/native_garment_inventory.py', 'petz/native_garment_resources.py']
 
 
@@ -106,7 +106,7 @@ def prepare(destination=DEFAULT_DESTINATION):
     try:
         INVENTORY[:] = rows  # also the catalog files (GARMENT_INVENTORY is this list)
         resources.native_garment_resource_packet = lambda s: native_fixed_resource_packet(s, rows + REZ_INVENTORY, 'garment-resources', 'Garments', max_resource_bytes=largest, max_total_bytes=total, max_resources=count)
-        payload = resources.application_startup_payload(assets, fonts=load_native_font_packet(ROOT / 'assets/native-application-fonts.json'))
+        payload = resources.application_startup_payload(assets, fonts=load_native_font_packet(ROOT / 'build/assets/native-application-fonts.json'))
         import base64
         payload['files'].extend({'path': 'C:/Petz/Resource/Downloaded_Textures/' + p.name, 'encoded': base64.b64encode(p.read_bytes()).decode()} for p in loose_textures(assets))
         manifest = export_application_bundle(payload, destination)
@@ -118,6 +118,12 @@ def prepare(destination=DEFAULT_DESTINATION):
     finally:
         INVENTORY[:] = old; resources.native_garment_resource_packet = packet
         assert before == {p: sha256(p.read_bytes()).hexdigest() for p in protected}, 'Published files changed'
+
+
+def served():
+    """(bundle, overlays) for the browser checks: the shared bundle once it carries this candidate (tests/native_candidate_bundle.py)."""
+    from tests.native_candidate_bundle import served as decide
+    return decide(DEFAULT_DESTINATION, saved_overlays, 'python -m tests.prepare_native_garment_candidate', [ROOT / 'tests/fixtures/garment-candidate/inventory.json'], ('garments',), 'garments')
 
 
 def saved_overlays():

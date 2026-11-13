@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Fossil.toy",
+  "origin": "installation",
+  "size": 197653,
+  "sha256": "11abec24fd48d9a566e548174ea90456af538dde9670153328dbd6791e390119",
+  "manifest": {
+    "source": "Resource/Toyz/Fossil.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 139264,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 155648,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 159744,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 138552
+    },
+    "sha256": {
+      "pe/headers.bin": "3474464842a46e5d011fd57601c0358c3cffe51ab0db2c05f436f427a5d8ca2f",
+      "pe/.text.bin": "1cb7c930b004fbcf2d8889800f9c69ced8583d575e6e3b9adcff80026196f000",
+      "pe/.rdata.bin": "f4d13fcba8c88c2a6fbb9b940050c2e659a4a78b84ac83dab944097df73b2c33",
+      "pe/.data.bin": "19fee53174839f90e57899626a8bb0082605c2c858af7fbd947993cc0316ae6d",
+      "pe/.reloc.bin": "9b0091f075e450c0f762960848a13ae02e679232ab6d860e1caf3b46212b2764",
+      "pe/debug.bin": "295658d34ec22a476a8095f548d9f6e1daf62123bd9284bca75c4be185e7bb19"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "FOSS_X1", "language": 1033, "codepage": 0, "rva": 17040, "size": 133085, "sha256": "077b248a1498def3c8af18260858a82f92305be200f392257894ead216cc5479", "kind": "sprites", "file": "sprites/FOSS_X1.spr", "note": {"label": "Fossil", "preview": "sprites/FOSS_X1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "FOSS_X1_AWAY", "language": 1033, "codepage": 0, "rva": 150128, "size": 4552, "sha256": "3a085f38107ea88417533a6f804a77e0a1a67d0f3828c63279abf8dbd193610a", "kind": "sprites", "file": "sprites/FOSS_X1_AWAY.spr", "note": {"preview": "sprites/FOSS_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_FOSS_X1", "language": 1033, "codepage": 0, "rva": 154680, "size": 42, "sha256": "ca8b6125f6bb777a8200e9ac77d194d7aab7dcf1b290143a3fa66ff0d98111a7", "kind": "text", "file": "text/BEVENT_FOSS_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_FOSS_X1", "language": 1033, "codepage": 0, "rva": 154728, "size": 56, "sha256": "70effd76a598812d10edf05b105a6d763718db030a19a291459f61060fb2b713", "kind": "text", "file": "text/SOUNDS_FOSS_X1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 154784, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 154864, "size": 70, "sha256": "c6ad11f4ede596c63a9d57f8de036e21acd9a86c55593c62c0dd379957cfc145", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 16960, "size": 76, "sha256": "fc135631b3173642bcfb1b634e01fba6486b1cbe69f7c658982bbc61925696ed", "kind": "load info", "file": "load info.json"}
+  ]
+}

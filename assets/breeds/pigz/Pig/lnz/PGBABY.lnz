@@ -1,0 +1,44 @@
+; pig puppy
+
+[Default Linez File]
+\ptzfiles\dog\pg\pg.lnz
+
+[Default Scales]
+105 	;adult 144	normal pet scale
+115 	;adult 150	normal ball scale
+
+[Leg Extension];adult -5, -10
+-5
+-10
+
+[Body Extension];adult -5
+-15
+
+[Face Extension];adult -20
+-7
+
+[Ear Extension];adult 100
+100
+
+[Head Enlargement];adult 107
+120              		
+0
+
+[Feet Enlargement];adult 90, 0		
+90								
+0
+
+[Ball Size Override]
+54,	10
+8,	-3
+32,	-3
+14,	5
+38,	5
+57,	0
+58,	-1
+59,	-2
+60,	-3
+61,	-4
+62,	-11
+84,	100
+56, -10

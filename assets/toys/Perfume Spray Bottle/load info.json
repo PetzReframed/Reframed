@@ -1,0 +1,6 @@
+{
+  "items": [
+    {"sprite": "Sprite_Spra_P1", "name": "Perfume Spray Bottle", "id": 10061, "flags": "0x00000003"},
+    {"sprite": "Sprite_Mist_P1", "name": "Perfume Mist", "id": 10062, "flags": "0x00000001"}
+  ]
+}

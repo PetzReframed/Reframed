@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Pink Bow.clo",
+  "origin": "installation",
+  "size": 73803,
+  "sha256": "50cb8349d4d6f710535b59c14a4654c132fdaeb6a9980effe2885c5b56f48613",
+  "manifest": {
+    "source": "Resource/Clothes/Pink Bow.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 32768,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 6728
+    },
+    "sha256": {
+      "pe/headers.bin": "778d95783ab1c4146669945e3b082d8f5c908cb067b522d2fa6cb1da666edaa5",
+      "pe/.text.bin": "5d23ec8a04768010ff558fcaa6fdc5fef1ff80396ee8960794f33c393efb6424",
+      "pe/.rdata.bin": "63d5ced81238cbdc4208d79412f5a6940513726e96486ba0abe4b59bac68aa91",
+      "pe/.data.bin": "ad223a0b3ee2537cc08bc8ac0ce541f9b370a5f8fdcf8e2b7d442bd553a2254d",
+      "pe/.reloc.bin": "5a2f9c4619d24b139de0a7999e03d19ac1c8acd78bf88438f852dbdc34926026",
+      "pe/debug.bin": "9da07366225e48fde55e572c321cfaa61c32be669fa323ec153cc79a1e7ae224"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Black Cap/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATBOWPINK", "language": 1033, "codepage": 0, "rva": 21232, "size": 1705, "sha256": "d3b09054aa0f7bfaea4f1b57bb1ec3ed1ba2a6bf999ed282af5cd30a34f74a2e", "kind": "lnz", "file": "lnz/CLOT_HATBOWPINK.clz"},
+    {"type": "SPR", "name": "CLOT_HATBOWPINK_AWAY", "language": 1033, "codepage": 0, "rva": 22944, "size": 3930, "sha256": "c8b928798ff8bb1bb2b1d380db5cdf748145ff04c4c3e67e5ed5fec936db2fb9", "kind": "sprites", "file": "sprites/CLOT_HATBOWPINK_AWAY.spr", "note": {"preview": "sprites/CLOT_HATBOWPINK_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATBOWPINK", "language": 1033, "codepage": 0, "rva": 26880, "size": 84, "sha256": "b111ef8c8c98f9759cf0210c3b494839b32ec2c2a2ba935fce490417cd39e058", "kind": "text", "file": "text/BEVENT_CLOT_HATBOWPINK.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATBOWPINK", "language": 1033, "codepage": 0, "rva": 26968, "size": 64, "sha256": "a7713277bbf33e581040dfcc673d18c0c9c403cc813dccf758c846de7fb59276", "kind": "text", "file": "text/SOUNDS_CLOT_HATBOWPINK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 27032, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 27112, "size": 94, "sha256": "fceafd49113e8b2038ff1e2de415eea39dac5eb8ed6a3383703c83b2557e4dd4", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21152, "size": 76, "sha256": "6e524799efa2e1e31ee7066f4151ad719150846abc98e3a9db530bafcac6f41c", "kind": "load info", "file": "load info.json"}
+  ]
+}

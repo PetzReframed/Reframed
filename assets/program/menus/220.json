@@ -1,0 +1,31 @@
+{
+  "template": "MENU",
+  "items": [
+    {"text": "Path", "items": [
+      {"id": 20106, "text": "Select This Path"},
+      {"id": 20200, "text": "Start Sprite Now"},
+      {"id": 0, "text": ""},
+      {"id": 20201, "text": "Load Bitmap..."},
+      {"id": 20202, "text": "Travel Speed"},
+      {"id": 20203, "text": "Offscreen Pause"},
+      {"text": "Travel Direction", "items": [
+        {"id": 20204, "text": "Left to Right"},
+        {"id": 20205, "text": "Right to Left"},
+        {"id": 20206, "text": "Back and Forth"},
+        {"id": 20207, "text": "Random"}
+      ]},
+      {"id": 20208, "text": "Frame Rate"},
+      {"text": "Frame Direction", "items": [
+        {"id": 20209, "text": "Forwards"},
+        {"id": 20210, "text": "Back and Forth"}
+      ]},
+      {"text": "Transparet Color", "items": [
+        {"id": 20211, "text": "None"},
+        {"id": 20212, "text": "Upper Left Corner"},
+        {"id": 20213, "text": "Specify..."}
+      ]},
+      {"id": 0, "text": ""},
+      {"id": 20214, "text": "Delete This Path"}
+    ]}
+  ]
+}

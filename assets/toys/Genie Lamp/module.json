@@ -1,0 +1,71 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Genie Lamp.toy",
+  "origin": "installation",
+  "size": 305681,
+  "sha256": "e67284544135bc3afc0a2ca3f831c1e4ec84a9f4b345661251a1bacfd8c80eb4",
+  "manifest": {
+    "source": "Resource/Toyz/Genie Lamp.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 229376,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 253952,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 258048,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 227512
+    },
+    "sha256": {
+      "pe/headers.bin": "a5b03b1e0236cb94067913d14beb62c8df344c276de10d841bd8e3f9c52d2a03",
+      "pe/.text.bin": "986294da44d3d5e6c42e977f4f060a1db289cfb0966703622b54ac284cccca40",
+      "pe/.rdata.bin": "ad9841db158dd9d2c4380de1a32dec1ee1fecb3bb0b6f39141c3fbf799790e5d",
+      "pe/.data.bin": "2075c5cf97caca9f637ddc7864b24db126ecf4e185b9121c6270409868db412f",
+      "pe/.reloc.bin": "d9e7f225d91c8520b0c07877efd56e9856ca100b52c6583db8e962ab4d2467af",
+      "pe/debug.bin": "da37171ac1601c81d91f16b6eed85e3ec5951eb3e11c276c787b70d93ea4dfc0"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "GLMP_X1", "language": 1033, "codepage": 0, "rva": 25376, "size": 157163, "sha256": "8ae6f6e7488b9e88fccc285fe6d1f5757b8d555cc0bea9e2a297f69e3d4083ef", "kind": "sprites", "file": "sprites/GLMP_X1.spr", "note": {"label": "Genie Lamp", "preview": "sprites/GLMP_X1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "GLMP_X1_AWAY", "language": 1033, "codepage": 0, "rva": 182544, "size": 3598, "sha256": "3d04dbf9fd1d8e0661ed3722eafe31cbe34df90724eb3d36e9009de904c08b39", "kind": "sprites", "file": "sprites/GLMP_X1_AWAY.spr", "note": {"preview": "sprites/GLMP_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_GLMP_X1", "language": 1033, "codepage": 0, "rva": 25328, "size": 42, "sha256": "72df1796c9ceac5d1c607e7e5e64cbdc8bb06dda005b51916e49c0c17da611a2", "kind": "text", "file": "text/BEVENT_GLMP_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_GLMP_X1", "language": 1033, "codepage": 0, "rva": 186144, "size": 63, "sha256": "29bfe90905f20fa811f6328ba2612500b011a886619834b456eafc9d472df3e6", "kind": "text", "file": "text/SOUNDS_GLMP_X1.txt"},
+    {"type": "WAV", "name": "GENIE01", "language": 1033, "codepage": 0, "rva": 186208, "size": 65708, "sha256": "1ab876be38126ffc716ff348290588412bf8466062a7416248e5ceba759e485a", "kind": "sounds", "file": "sounds/GENIE01.wav", "note": {"label": "genie01"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 251920, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 252000, "size": 86, "sha256": "aa4652a4078da5a38cf6630de027845b347d3336272b23ebd8a3c683e47cdb78", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25248, "size": 76, "sha256": "b53406a666a736cb683e2ff1fd061e4b6ffd1753a8b753e1594a77e2355ceb67", "kind": "load info", "file": "load info.json"}
+  ]
+}

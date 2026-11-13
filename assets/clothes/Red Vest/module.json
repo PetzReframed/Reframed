@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Red Vest.clo",
+  "origin": "installation",
+  "size": 116607,
+  "sha256": "de42fb626b5bcdf4192323249880430b3cccc1f4248276833dc526e31794b5be",
+  "manifest": {
+    "source": "Resource/Clothes/Red Vest.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 56904
+    },
+    "sha256": {
+      "pe/headers.bin": "2482700535d86563b12d31d628442dc76f7702f64e0b6f08ef9b14d7273327bb",
+      "pe/.text.bin": "7745fbc58569a6b526d87bfebc7e006d9aa8e0d7aa7ffdffa671a9aa12de41ff",
+      "pe/.rdata.bin": "c836765b68292592358cb43488f117404f1d39cd2d8d82d6d0299b6a6ed95594",
+      "pe/.data.bin": "6636c73fc3f0141d21d1b761f538315347396f9753efa02105abf5759a8cb641",
+      "pe/.reloc.bin": "53a77443a8d60c6fbed7fdd184b86d915668529b980f302a0a93e9c7b1579039",
+      "pe/debug.bin": "7bc13db7cf0112ae79f48fec61de456400728284fd032718c5f5d50936632e50"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Vest/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Mittens/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "PLAIDRED", "language": 1033, "codepage": 0, "rva": 70936, "size": 2102, "sha256": "64ebefb84ffc76c86d09a9e889da19e878b5f417bdb71579b14d70d20e736513", "kind": "bitmaps", "file": "bitmaps/PLAIDRED.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERREDV", "language": 1033, "codepage": 0, "rva": 17328, "size": 1585, "sha256": "2823c94b6486b89df02b74c87170a121ea561e54250bc8788c329053f0629cb4", "kind": "lnz", "file": "lnz/CLOT_SWEATERREDV.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERREDV", "language": 1033, "codepage": 0, "rva": 18920, "size": 46961, "sha256": "8b3ac4ee564208164a87d6b80e2dc7ec0bad471ddefd985f51847a5e84eb9497", "kind": "sprites", "file": "sprites/CLOT_SWEATERREDV.spr", "note": {"label": "Red Vest", "preview": "sprites/CLOT_SWEATERREDV.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERREDV_AWAY", "language": 1033, "codepage": 0, "rva": 65888, "size": 5046, "sha256": "6a766c6863fdef4848fdb416964bf249bbcb2861a73352eec596bef6be196da6", "kind": "sprites", "file": "sprites/CLOT_SWEATERREDV_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERREDV_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERREDV", "language": 1033, "codepage": 0, "rva": 17280, "size": 42, "sha256": "e7acf150a7b5c5c46ac93f4b6ee69fbeb92c288a8711955242878a9a3073ee0e", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERREDV.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERREDV", "language": 1033, "codepage": 0, "rva": 73040, "size": 65, "sha256": "30adb8cee30b07936602aa6e63342bcd542b336c766a8e36a1b6e513977103d2", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERREDV.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 73112, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 73192, "size": 96, "sha256": "6a27d05358da9ef3d61c55e235bc7dafaa43d85ac639273bca7826feac697efc", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17200, "size": 76, "sha256": "8430df39cb3a28a93bd42870dfe648fdd342799158b50e9f8e7e330f219322c9", "kind": "load info", "file": "load info.json"}
+  ]
+}

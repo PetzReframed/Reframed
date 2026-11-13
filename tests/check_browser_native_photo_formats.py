@@ -184,11 +184,11 @@ def general_close(page,id):
  general=page.locator('[data-native-dialog-id="128"]');general.locator(f'[data-native-control-id="{id}"]').click();general.wait_for(state='detached',timeout=60000)
 
 
-def postcard_leaks(c):
+def postcard_leaks(c,picture):
  """The original Postcards dialog never frees its bitmap 233 (659420) or a browsed picture (659768; a second Browse
  overwrites the first), and each browsed picture stays locked twice. This profile browses twice: exactly those
- blocks may remain at Close; everything else must be released."""
- heap,gdi=c['heap'],c['graphics'];assert heap['heapAllocations']<=1 and heap['globalAllocations']<=2 and heap['globalLocks']<=4 and heap['allocatedBytes']<300000,heap
+ blocks may remain at Close; everything else must be released. Both browsed pictures are the photo (`picture` bytes as a DIB, a size that follows the pet's pose); bitmap 233 is the rest."""
+ heap,gdi=c['heap'],c['graphics'];assert heap['heapAllocations']<=1 and heap['globalAllocations']<=2 and heap['globalLocks']<=4 and heap['allocatedBytes']<=2*picture+8192,(heap,picture)
  assert gdi['ownedBitmaps']<=1 and gdi['ownedBytes']<=8192,gdi
  return{**c,'heap':{k:0 for k in heap},'graphics':{k:0 for k in gdi}}
 def check_png(page,data,dib):
@@ -248,7 +248,7 @@ def child(a):
     # The shared Close asserts empty heaps; this profile may keep the original Postcards leaks (postcard_leaks).
     try:close_observed(page,poll,lambda c:None)
     except AssertionError:pass
-    shut=page.evaluate('entryModule.applicationSession.snapshot()');assert shut['phase']=='closed',shut;e['freshCloseRaw']=shut['application'];closed('freshClose',postcard_leaks(shut['application']));page.close();page=None;poll=None
+    shut=page.evaluate('entryModule.applicationSession.snapshot()');assert shut['phase']=='closed',shut;e['freshCloseRaw']=shut['application'];closed('freshClose',postcard_leaks(shut['application'],len(first)));page.close();page=None;poll=None
     page,errors,poll,tick=start(context);assert page.evaluate(STORED)=='gif' and native(page,FORMAT)=='gif'
     for name,data in files.items():assert bytes(native(page,photo.FILE,name))==data,name
     assert stored_photos(page,files)==files and not errors,errors;record('reloaded')

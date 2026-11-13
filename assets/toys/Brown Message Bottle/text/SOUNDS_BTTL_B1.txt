@@ -1,0 +1,6 @@
+Sounds root path=Art\Sprites\Toyz\Bttl_B1\sounds
+bottle_cork01.wav
+bottle_cork02.wav
+bottle01.WAV
+bottle02.WAV
+bottle03.WAV

@@ -1,0 +1,78 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Burlap Scratching Post.toy",
+  "origin": "installation",
+  "size": 296097,
+  "sha256": "c63bcd9108b1e6f644683d87dc4edce4a4ce7ecdd865c46ebbe3d577bb1e0a7b",
+  "manifest": {
+    "source": "Resource/Toyz/Burlap Scratching Post.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 237568,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 253952,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 258048,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 235584
+    },
+    "sha256": {
+      "pe/headers.bin": "3368ad50928135e91becb838cba7eb0dd22da90d2c8303a176a2f47ce3cf966a",
+      "pe/.text.bin": "4029704c7b62734804e49214f7179233a0fe612e2b9e0cad4aa14a29bf851b55",
+      "pe/.rdata.bin": "164a1a2d08c96a3d12e101020589770e3cd43afdf5f87d300851ddd337af13f6",
+      "pe/.data.bin": "d1ccf84dcc469856f0fad3f6e489018682de4edb313e9588d9de0009e49fc9d6",
+      "pe/.reloc.bin": "fb89b3743e6d1d25c010b2d66d99431e71dc5d88e4299b5c2324719783a9b9e0",
+      "pe/debug.bin": "c11b63df6e817a73d0e0a70679e9c262ecdfd0478a7b5dd75176823d20b7f000"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "POST_B1", "language": 1033, "codepage": 0, "rva": 17728, "size": 195348, "sha256": "d4a3e9d2b729b99254d8e8f586642c3bd3da8c15a3a71119a054a04ac685c894", "kind": "sprites", "file": "sprites/POST_B1.spr", "note": {"label": "Burlap Scratching Post", "preview": "sprites/POST_B1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "POST_B1_AWAY", "language": 1033, "codepage": 0, "rva": 213080, "size": 8229, "sha256": "63496f81535837152ea1c8c67ab99bac52ac85d55cb85efdee8ca2959ff56ba5", "kind": "sprites", "file": "sprites/POST_B1_AWAY.spr", "note": {"preview": "sprites/POST_B1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_POST_B1", "language": 1033, "codepage": 0, "rva": 221312, "size": 42, "sha256": "00ed6f89e665d30851378bb15a8768572ff04e746beff2281ba65cfb560d764a", "kind": "text", "file": "text/BEVENT_POST_B1.txt"},
+    {"type": "TXT", "name": "SOUNDS_POST_B1", "language": 1033, "codepage": 0, "rva": 221360, "size": 226, "sha256": "71c87b99d989634e58908a2dcc1bfd922cd99d7acf68ed7611ad10a1e1f3b8b1", "kind": "text", "file": "text/SOUNDS_POST_B1.txt"},
+    {"type": "WAV", "name": "TY_SCRATCHPOST01", "language": 1033, "codepage": 0, "rva": 221592, "size": 3228, "sha256": "3be49d543219f31a0245379aba8411d9239ad8249c2a03573607d5dcef0ac0ae", "kind": "sounds", "file": "sounds/TY_SCRATCHPOST01.wav", "note": {"label": "ty_scratchpost01", "shipped": {"riffSize": 3228, "dataSize": 3143}, "wavSha256": "eb7a1520d1fe57a9f1e9296f5921f8185bd4ddd1fc99e170e29a03fcfd6c415e"}},
+    {"type": "WAV", "name": "TY_SCRATCHPOST02", "language": 1033, "codepage": 0, "rva": 224824, "size": 3100, "sha256": "5072cb4746293f9bffff1e7f46fb76c2bb351459ceeb0025c891a48ac2de9b61", "kind": "sounds", "file": "sounds/TY_SCRATCHPOST02.wav", "note": {"label": "ty_scratchpost02", "shipped": {"riffSize": 3099, "dataSize": 3017}, "wavSha256": "28a28ebd546a95cc1bb2fd055219f6167dac72aa031f5b17514839480c2b9bbb"}},
+    {"type": "WAV", "name": "TY_SCRATCHPOST03", "language": 1033, "codepage": 0, "rva": 227928, "size": 3986, "sha256": "29f972c8260efb3998c4b1e339d20ac266d372bff32679e7583bfae6bf055be6", "kind": "sounds", "file": "sounds/TY_SCRATCHPOST03.wav", "note": {"label": "ty_scratchpost03", "shipped": {"riffSize": 3986, "dataSize": 3898}, "wavSha256": "5cd4e62925828613424126e5806b0eda2aa4d1a01f5b34ec532a74d34b3f724c"}},
+    {"type": "WAV", "name": "TY_SCRATCHPOST04", "language": 1033, "codepage": 0, "rva": 231920, "size": 4748, "sha256": "28053de9ba2bcfe65245050d89f8cf3dd00ec88947af6cef811a6091b52b5d60", "kind": "sounds", "file": "sounds/TY_SCRATCHPOST04.wav", "note": {"label": "ty_scratchpost04", "shipped": {"riffSize": 4747, "dataSize": 4652}, "wavSha256": "054cf649cb1010d988fffd3fee3d420e8e8222ee49041b9d14251b3a69121642"}},
+    {"type": "WAV", "name": "TY_SCRATCHPOST05", "language": 1033, "codepage": 0, "rva": 236672, "size": 3228, "sha256": "3078f2b38bec3893c8715c31c6723267a9766314d4491db662b920aa8c4da034", "kind": "sounds", "file": "sounds/TY_SCRATCHPOST05.wav", "note": {"label": "ty_scratchpost05", "shipped": {"riffSize": 3228, "dataSize": 3143}, "wavSha256": "be8c3784ab0b7b5d9804aea2e41d6bc54eeaafedf572b5cfef64bbff4c9767c8"}},
+    {"type": "WAV", "name": "TY_SCRATCHPOST06", "language": 1033, "codepage": 0, "rva": 239904, "size": 3100, "sha256": "e9b78a8fca0b8ed1034f9455fc2691a043da8273c2911d39b75abdfa51f8324e", "kind": "sounds", "file": "sounds/TY_SCRATCHPOST06.wav", "note": {"label": "ty_scratchpost06", "shipped": {"riffSize": 3099, "dataSize": 3017}, "wavSha256": "4160df701c604436a59a6711103e07cdb5062c0cf02f6d0f3d0303041030fbe6"}},
+    {"type": "WAV", "name": "TY_SCRATCHPOST07", "language": 1033, "codepage": 0, "rva": 243008, "size": 3986, "sha256": "929234bf279f64df91e31b4a70bd5601920d88afc03a2e3e258970e61326200e", "kind": "sounds", "file": "sounds/TY_SCRATCHPOST07.wav", "note": {"label": "ty_scratchpost07", "shipped": {"riffSize": 3986, "dataSize": 3898}, "wavSha256": "a21a5c611180dc2b50d5711518056d8737e7fed2a1fdbdca194c990f708980d1"}},
+    {"type": "WAV", "name": "TY_SCRATCHPOST08", "language": 1033, "codepage": 0, "rva": 247000, "size": 4748, "sha256": "f3e7efebc08d85942abeeb6f428b5a01f6f26b78d057cb9f1ab99db8cd3bd71b", "kind": "sounds", "file": "sounds/TY_SCRATCHPOST08.wav", "note": {"label": "ty_scratchpost08", "shipped": {"riffSize": 4747, "dataSize": 4652}, "wavSha256": "3a9531fb379666ff2bcaaed7ee343fbf97cda7e85511f55d77da78a030e2b225"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 251752, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 251832, "size": 134, "sha256": "7cac7b6c3f2fb1528e44a03d6a6c9bf6c6061c2d238fcf8bb78f05aeeb451af0", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17648, "size": 76, "sha256": "346364ee8035132e1c719ba66a84005dc5636a5b0b8ebfdb7cb2ca893290544b", "kind": "load info", "file": "load info.json"}
+  ]
+}

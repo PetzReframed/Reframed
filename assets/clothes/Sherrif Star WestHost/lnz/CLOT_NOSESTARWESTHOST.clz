@@ -1,0 +1,35 @@
+[Add Clothing] ; Beanie
+;kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,EarringL,EarringR,NoseThing,Glasses
+NoseThing
+; textures                           isremapable    width height (optional)
+\art\textures\hair10.bmp             1
+\art\textures\hair10.bmp             1
+end ; textures
+; petscale  ballscale  baseBallSize
+  90        104        60
+;bBall 		offset       color  outCol  fuzz  colGroup  outType  size  texture
+#2.A ; Dog
+-50    	0,	20,	-40   165     35      0     0         -1        25    1
+#1 ; Cat
+-6   	28,	40,	-40    165     35      0     0         -1      22    1
+##              	                                            
+0, 	0, 	-9, 	2, 	165     35, 	0     0, 	-1, 	28, 	1, 	
+0, 	-15, 	0, 	2, 	165     35, 	0     0, 	-1, 	28, 	1, 	
+0, 	15, 	0, 	12, 	165     35, 	0     0, 	-1, 	28, 	1, 	
+0, 	-10, 	15, 	2, 	165     35, 	0     0, 	-1, 	28, 	1, 	
+0, 	10, 	15, 	16, 	165     35, 	0     0, 	-1, 	28, 	1, 	
+;6
+0, 	0, 	-42, 	2, 	165     35, 	0     0, 	1, 	10, 	1, 	
+0, 	-46, 	-8, 	-22, 	165     35, 	0     0, 	1, 	10, 	1, 	
+0, 	46, 	-12, 	30, 	165     35, 	0     0, 	1, 	10, 	1, 	
+0, 	-30, 	46, 	-8, 	165     35, 	0     0, 	1, 	10, 	1, 	
+0, 	30, 	46, 	34, 	165     35, 	0     0, 	1, 	10, 	1, 	
+end ; add balls
+;start end  	fuzz  	col  	lfCol  	rtCol 	sThck 	eThick 	fulloutlin
+6      1    	0     	-1   	39   	39   	100    	100    	1, 1 
+7      2    	0     	-1   	39   	39   	100    	100    	1, 1 
+8      3    	0     	-1   	39   	39   	100    	100    	1, 1 
+9      4    	0     	-1   	39   	39   	100    	100    	1, 1
+10     5    	0     	-1   	39   	39   	100    	100    	1, 1 
+end ; linez
+

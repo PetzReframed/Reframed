@@ -30,7 +30,7 @@ test('unsupported variation directives fail explicitly',()=>{
 // Optional local provenance check; no original CLZ or bitmap payloads are committed.
 // PETZ_CLOTHING_PACK_DIR optionally selects a nested download; otherwise the
 // game's Resource/Clothes when it holds all nine, else the project's imported
-// assets/source/Resource (its Clothes and Downloaded_Textures).
+// build/assets/source/Resource (its Clothes and Downloaded_Textures).
 // PETZ_GAME_DIR points at an original/imported game root containing Resource.
 import { spawnSync } from 'node:child_process';
 test('nine reviewed garments decode with their actual materials for both species', {skip:!process.env.PETZ_GAME_DIR},()=>{

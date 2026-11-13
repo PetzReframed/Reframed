@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Art Deco Clock.toy",
+  "origin": "installation",
+  "size": 156941,
+  "sha256": "8a9b722c27f9083e0a0795c65034363501ee6dc2433185fcddb4a62c337a9add",
+  "manifest": {
+    "source": "Resource/Toyz/Art Deco Clock.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 98304,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 114688,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 118784,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 94696
+    },
+    "sha256": {
+      "pe/headers.bin": "724277c0c8ecac9cf952f3013bebfd0a312bf464ce0f13ce2d5182012f238a32",
+      "pe/.text.bin": "3bdaec1266f670d6fe3a93e067d4909f0e8cbede716f28404e7a9e7f31f91481",
+      "pe/.rdata.bin": "0dacfc7fbeafcd60451efc07aff856f4f22fb9ab735727a0467e7b046adf45eb",
+      "pe/.data.bin": "07a97a1b244116c162d658cb51e89857b955bb5197cde80f7a045a25a3e879e1",
+      "pe/.reloc.bin": "f00c434c67a309a301932c7c56c3447b2539b2f4e3742e29b919ae481ea44534",
+      "pe/debug.bin": "7a49d2e5eee96317577a852a0f522f2c409d79d0674e2afc45ce2bbf78a13a38"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "CLOC_M1", "language": 1033, "codepage": 0, "rva": 17360, "size": 62046, "sha256": "f736f5f8982aa19f4a2292b737a912a4b810925deca55179298acb552b2151f3", "kind": "sprites", "file": "sprites/CLOC_M1.spr", "note": {"label": "Art Deco Clock", "preview": "sprites/CLOC_M1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOC_M1_AWAY", "language": 1033, "codepage": 0, "rva": 79408, "size": 5060, "sha256": "229bf7a71c50e4eb57fc152ca3128cbf8a02113868fe5920c77c58ba9eb8a170", "kind": "sprites", "file": "sprites/CLOC_M1_AWAY.spr", "note": {"preview": "sprites/CLOC_M1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOC_M1", "language": 1033, "codepage": 0, "rva": 17312, "size": 42, "sha256": "583da1aea9c8410ae81e9f5e35183a9d51716bfc80a73c2799ddad032639c98b", "kind": "text", "file": "text/BEVENT_CLOC_M1.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOC_M1", "language": 1033, "codepage": 0, "rva": 84472, "size": 104, "sha256": "5f7848d190fec201b3accf1f55360a5c6ee917fdccb1e3c5a691f1b0fcdce522", "kind": "text", "file": "text/SOUNDS_CLOC_M1.txt"},
+    {"type": "WAV", "name": "CKHOOK1", "language": 1033, "codepage": 0, "rva": 84576, "size": 5688, "sha256": "38122db317fe361ca9e3ad6cea5cab285afd6482ed3785af532ff36d2abff721", "kind": "sounds", "file": "sounds/CKHOOK1.wav", "note": {"label": "ckhook1"}},
+    {"type": "WAV", "name": "CKHOOK2", "language": 1033, "codepage": 0, "rva": 90264, "size": 5932, "sha256": "4d6a62db108adb327e0414acbc9deea178769deca75602bc25915963f01a4df1", "kind": "sounds", "file": "sounds/CKHOOK2.wav", "note": {"label": "ckhook2"}},
+    {"type": "WAV", "name": "CKHOOK3", "language": 1033, "codepage": 0, "rva": 96200, "size": 5952, "sha256": "92d7f11ce52d261c20bd04febfcfae39fdf66557a776be3054adc027ab99b152", "kind": "sounds", "file": "sounds/CKHOOK3.wav", "note": {"label": "ckhook3"}},
+    {"type": "WAV", "name": "TICK", "language": 1033, "codepage": 0, "rva": 102152, "size": 8740, "sha256": "86a4734dc6534f1e7739a263caed79df55a26702e9da641db5f5690294295275", "kind": "sounds", "file": "sounds/TICK.wav", "note": {"label": "tick"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 110896, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 110976, "size": 102, "sha256": "df14f50687de363589a557e856b4e7804fa596e8e963574bebea239ea894333c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17232, "size": 76, "sha256": "3a9ec26de81b178d91271186eff89975fd9498bd2d12aa748bed842b52838529", "kind": "load info", "file": "load info.json"}
+  ]
+}

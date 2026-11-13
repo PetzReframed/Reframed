@@ -21,7 +21,7 @@ from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.native_application_context import native,application_worker
 from tests.check_browser_native_snow_decoration import close_observed
-from tests.check_browser_native_options import start,menu
+from tests.check_browser_native_options import start,menu,unlock_supported_toys
 from tests.check_browser_native_goto import AREA,BUTTON,SNAPSHOT,travel
 from tests.check_browser_native_cleanup import CASE
 from tests.check_browser_native_garden import CASE_ROW,centre
@@ -90,7 +90,7 @@ def run(browser,origin,runtime):
    print(json.dumps({'stage':stage,'runtime':runtime}),flush=True)
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-  panel.get_by_role('button',name='Unlock supported toys',exact=True).click()
+  unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
   family();assert xmas()['roster']==0;open_case();rows=native(page,CASE)['rows']

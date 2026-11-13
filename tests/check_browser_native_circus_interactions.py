@@ -22,7 +22,8 @@ from tests.check_browser_native_options import start
 from tests.check_browser_native_goto import SNAPSHOT
 from tests.check_browser_native_kitchen_interaction import POINT, centre, inside
 from tests.check_browser_native_circus_inventory import enter, ORIGINAL
-from tests.prepare_native_circus_candidate import DEFAULT_DESTINATION, family_inventory_overlay
+from tests.prepare_native_circus_candidate import DEFAULT_DESTINATION, family_inventory_overlay, served
+from tests.native_candidate_bundle import SHARED_BUNDLE, require_complete
 
 
 INSTALL = """async(R,C,G)=>{
@@ -191,7 +192,7 @@ def run(browser, origin, runtime, attempt, published=False):
         if published:
             root = Path(__file__).resolve().parents[1]
             provenance = {}
-            for url, path in [('/api/native-application/manifest.json', root/'assets/native-application/manifest.json'),
+            for url, path in [('/api/native-application/manifest.json', root/'build/assets/native-application/manifest.json'),
                               ('/native-family-room-toy-resource-inventory.js', root/'web/native-family-room-toy-resource-inventory.js')]:
                 response = context.request.get(origin+url)
                 assert response.ok and response.body() == path.read_bytes(), f'Published resource was overridden: {url}'
@@ -234,6 +235,9 @@ def main():
     args = parser.parse_args()
     sources = [ORIGINAL, ORIGINAL.parent/'Resource/Area/Circus.env']
     before = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
+    # Without --published or --bundle the shared bundle is served once it carries the Circus candidate (served()).
+    if not args.published and args.bundle is None: args.published = served()[0] == SHARED_BUNDLE
+    if not args.published: require_complete(args.bundle or DEFAULT_DESTINATION, 'python -m tests.prepare_native_circus_candidate')
     bundle = None if args.published else (args.bundle or DEFAULT_DESTINATION)
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True}, application_bundle_root=bundle)
     overlay = None if args.published else family_inventory_overlay()

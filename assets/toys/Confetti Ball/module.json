@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Confetti Ball.toy",
+  "origin": "installation",
+  "size": 538044,
+  "sha256": "2de063ab61b4e049eee5e5f1ee333a00cbf6b761e9d32b402163b3708171a1fe",
+  "manifest": {
+    "source": "Resource/Toyz/Confetti Ball.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 466944,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 491520,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 495616,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 466336
+    },
+    "sha256": {
+      "pe/headers.bin": "db7bd3215596f09b44d8d8062b21fe775b1f7bacf3c3eb30f0f81d8a57594d0a",
+      "pe/.text.bin": "9300268f066f731e1e3e41be6c20e397eadcae5e1087c8862878ac41d4926007",
+      "pe/.rdata.bin": "97d05845e1a6ad75ee02bec627dd5b7cab9c7f244a07166ca19ed85516a46206",
+      "pe/.data.bin": "4099ebd22d8ddff002cacbf07c045585a6d0b8fd7fd19c1701153050b71e2d95",
+      "pe/.reloc.bin": "753a2fc3adc7c8a6d71efe783f7e82ee7f1cb5dbbf0e440f9f31d88eb51d496d",
+      "pe/debug.bin": "5eb8fe911bb5faecf57f8f6818a4b707cceaf02666fb6348ce63cbf2e4b4ad8a"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "CONF_X1", "language": 1033, "codepage": 0, "rva": 25664, "size": 245944, "sha256": "a53cd02297c86ab999061697da4216416bb77274c900edc10d841ad5f106cbaf", "kind": "sprites", "file": "sprites/CONF_X1.spr", "note": {"label": "Confetti Ball", "preview": "sprites/CONF_X1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CONF_X1_AWAY", "language": 1033, "codepage": 0, "rva": 271608, "size": 5332, "sha256": "466d73850760aad82d7117e8dd09c5e3e3056ae81d11464bc02640ec9abffac0", "kind": "sprites", "file": "sprites/CONF_X1_AWAY.spr", "note": {"preview": "sprites/CONF_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CONF_X1_EXPLODE", "language": 1033, "codepage": 0, "rva": 276944, "size": 116466, "sha256": "47258e1c55cc062ad58822baa21a631b241fd75455e2afb4d145d1cef9951dca", "kind": "sprites", "file": "sprites/CONF_X1_EXPLODE.spr", "note": {"preview": "sprites/CONF_X1_EXPLODE.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CONF_X1", "language": 1033, "codepage": 0, "rva": 25616, "size": 42, "sha256": "11c4f5bcc60016e5b7343638e73df0204751744d2f5dd039197fcd1fa0124e2c", "kind": "text", "file": "text/BEVENT_CONF_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_CONF_X1", "language": 1033, "codepage": 0, "rva": 393416, "size": 112, "sha256": "fe6c2929f18849e0b064557e794acf4a231190bd481228ecb6420120422e0129", "kind": "text", "file": "text/SOUNDS_CONF_X1.txt"},
+    {"type": "WAV", "name": "LOAD_CANNON01", "language": 1033, "codepage": 0, "rva": 393528, "size": 14990, "sha256": "15c14365af1f07cf785e63bafd1299aba07600e94cf5834c1aef976f7eced2b9", "kind": "sounds", "file": "sounds/LOAD_CANNON01.wav", "note": {"label": "load_cannon01"}},
+    {"type": "WAV", "name": "LOAD_CANNON02", "language": 1033, "codepage": 0, "rva": 408520, "size": 39608, "sha256": "75f128de0950d804a99d7dd66b96f4a437a43b197a051892b3a686e9642348f9", "kind": "sounds", "file": "sounds/LOAD_CANNON02.wav", "note": {"label": "load_cannon02"}},
+    {"type": "WAV", "name": "POOF01", "language": 1033, "codepage": 0, "rva": 448128, "size": 17912, "sha256": "f03c1717a574d6bf87dc7e9f95129b99bcc859c841f66c252b3b65734c3a4b5a", "kind": "sounds", "file": "sounds/POOF01.wav", "note": {"label": "poof01"}},
+    {"type": "WAV", "name": "POOF02", "language": 1033, "codepage": 0, "rva": 466040, "size": 24684, "sha256": "477337342f5d430cb25f81aa81d3508392a452669211129ac169842ef77d7757", "kind": "sounds", "file": "sounds/POOF02.wav", "note": {"label": "poof02"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 490728, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 490808, "size": 98, "sha256": "3c5f7319b0a8e83da795f266b4bc08c899966378c8dba76f12be2e24de4ce422", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25536, "size": 76, "sha256": "d008f02114ba7b0a96e420e10d0aef70addde9e34d1c540733843c5dbf691c33", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -12,6 +12,7 @@ import {createNativeActorDeletion} from './native-actor-deletion.js';
 import {createNativePetActionMapping} from './native-pet-action-mapping.js';
 import {NATIVE_IMPORT_CONFIRM_DIALOG} from './native-petz-profile.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
+import {createNativeErrorMessage} from './native-error-message.js';
 
 const infoTable=NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE;
 // Case+2dc4e37b0..4e3d15. Admission retains the selected Case slot while
@@ -95,7 +96,14 @@ export function createNativeCasePetAdmission(world){
     if(low(startup))virtual(reference.fieldc,0x8c8,613,1,2);
     return finish(true);
    }
-   if(low(showErrors))call('reportNativeCasePetAdmissionMissing4e3c94',actor,index,span(0x53c,0x504));
+   if(low(showErrors)){
+    //4e3c8d..4e3ce4: the pet's breed file is not installed. sprintf(frame-540,"%s%s",Shl+38,row+202), then error
+    //0x2d (a listed breed, +314 bit 0) or 0x2e with that path and the pet's name through ErrorMessage 401430.
+    const missing=index<global('global66aa04')?row(index):null;
+    if(world.reportNativeCasePetAdmissionMissing4e3c94!==undefined||missing===null)call('reportNativeCasePetAdmissionMissing4e3c94',actor,index,span(0x53c,0x504));
+    else{const output=span(0x53c,0x504),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),path=text(shell().field38)+text(missing.field202);if(path.length>=output.length)fail('bounded breed path');for(let i=0;i<path.length;i++)output[i]=path.charCodeAt(i);output[path.length]=0;
+     yield* createNativeErrorMessage(world).showTwo(0x2e-(missing.field314&1),output,missing.field2,0x159a,0x159b,0x84a50000,1);}
+   }
    return finish(false);
   }catch(e){if(native(e))h.releaseStackStorage(raw);throw e;}
  }

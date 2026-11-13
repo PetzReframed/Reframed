@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Blue Carpet.toy",
+  "origin": "installation",
+  "size": 795434,
+  "sha256": "ecb07b4bbadd306e7abd3aee67d991023d43b312bd9be238d326fc3a710efd68",
+  "manifest": {
+    "source": "Resource/Toyz/Blue Carpet.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 737280,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 753664,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 757760,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 734520
+    },
+    "sha256": {
+      "pe/headers.bin": "548da9fe7edb9627e4701162c3cbe7767ae76030fa65d886ee752eae1ed55e1c",
+      "pe/.text.bin": "3e2b23a1d962fb2f30833a5e9e2dc6cb05ab9cbfb307eedb02fe86cc592bd8b0",
+      "pe/.rdata.bin": "8e4efb2fc22bded73b7a943b7102eb0ceaa9a44bc1b769723d66d853810f5978",
+      "pe/.data.bin": "dbc89f5ea1535087107976fb712c274e6af889a939db26ac30c73d8273f1fa1d",
+      "pe/.reloc.bin": "442acc2474f33241d9cc9e6a426801bb9f17c85ec4d33c46053ff482e931dc7f",
+      "pe/debug.bin": "33822de6c1eb1b0a20a7ff00cb6c127970444a41c3a2c934814a8c75100dfaa0"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "CRPT_B1", "language": 1033, "codepage": 0, "rva": 17088, "size": 730387, "sha256": "50702f86f72b5941d37b78985f6ff54ba4c8036e85059c67a4475dbf79fa9143", "kind": "sprites", "file": "sprites/CRPT_B1.spr", "note": {"label": "Blue Carpet", "preview": "sprites/CRPT_B1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "CRPT_B1_AWAY", "language": 1033, "codepage": 0, "rva": 747480, "size": 3191, "sha256": "e0fc9f5433973c3ca2b191a0a89560b4156b4fdd1bb2062bba322b3481eca758", "kind": "sprites", "file": "sprites/CRPT_B1_AWAY.spr", "note": {"preview": "sprites/CRPT_B1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CRPT_B1", "language": 1033, "codepage": 0, "rva": 17040, "size": 42, "sha256": "4e2527e5025617a872d0e4ed88cfc493dded3561808914606c29c1d6568fa30f", "kind": "text", "file": "text/BEVENT_CRPT_B1.txt"},
+    {"type": "TXT", "name": "SOUNDS_CRPT_B1", "language": 1033, "codepage": 0, "rva": 750672, "size": 50, "sha256": "eb9876d3fdd1f38e5a03bc63ef7407b6a9bc7b612e12889426117ae3177a2083", "kind": "text", "file": "text/SOUNDS_CRPT_B1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 750728, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 750808, "size": 90, "sha256": "ec0d0b2e75d0dc5ff4511cd30bf8f336e4a9b8d0b758bbba25d4c1ab755db052", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 16960, "size": 76, "sha256": "23db22aa122d58d3c87e505db7dd35b8bafd9a828803e71ce886af7553659095", "kind": "load info", "file": "load info.json"}
+  ]
+}

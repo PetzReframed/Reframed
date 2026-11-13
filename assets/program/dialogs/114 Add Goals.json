@@ -1,0 +1,26 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Add Goals",
+  "x": 0,
+  "y": 0,
+  "width": 228,
+  "height": 146,
+  "style": "0x80C800C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1301, "class": "Button", "text": "Add Goal", "x": 51, "y": 125, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1, "class": "Button", "text": "Done", "x": 127, "y": 125, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1302, "class": "ComboBox", "text": "", "x": 7, "y": 7, "width": 100, "height": 60, "style": "0x50210003", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1303, "class": "ComboBox", "text": "", "x": 7, "y": 29, "width": 100, "height": 60, "style": "0x50210003", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1305, "class": "ComboBox", "text": "", "x": 121, "y": 29, "width": 100, "height": 60, "style": "0x50210003", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1304, "class": "ComboBox", "text": "", "x": 121, "y": 51, "width": 100, "height": 88, "style": "0x50210003", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1306, "class": "ComboBox", "text": "", "x": 7, "y": 51, "width": 100, "height": 88, "style": "0x50210003", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1307, "class": "Edit", "text": "", "x": 7, "y": 73, "width": 60, "height": 15, "style": "0x50810080", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1308, "class": "Edit", "text": "", "x": 84, "y": 73, "width": 60, "height": 15, "style": "0x50810080", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1309, "class": "Edit", "text": "", "x": 161, "y": 74, "width": 60, "height": 15, "style": "0x50810080", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

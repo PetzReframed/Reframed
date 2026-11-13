@@ -22,6 +22,10 @@ import time
 from petz.runtime_config import ENV_PATH, load_environment_values
 
 ROOT = ENV_PATH.parent
+# The first line of each kind of report, by its code's prefix (web/browser-error-report.js): a crash report (RF-) or a
+# bug report the player wrote in Help > Report a Bug... (BUG-). A crash report made by a page still running the code from
+# before the display name became "Petz 5 Reframed" has the old first line and is accepted too.
+REPORT_TITLES = {'RF': ('Petz 5 Reframed error report', 'Petz5Reframed error report'), 'BUG': ('Petz 5 Reframed bug report',)}
 KEYS = ('PETZ_CRASH_REPORTS_ENABLED', 'PETZ_CRASH_REPORTS_DIR',
         'PETZ_CRASH_REPORT_MAX_BYTES', 'PETZ_CRASH_REPORT_MAX_FILES',
         'PETZ_CRASH_REPORT_MAX_TOTAL_BYTES', 'PETZ_CRASH_REPORTS_PER_IP_10_MIN',
@@ -325,7 +329,7 @@ class CrashReportStore:
                     count += 1
                     total += entry.stat(follow_symlinks=False).st_size
                 elif entry.is_dir(follow_symlinks=False) and re.fullmatch(
-                        r'(?:\.pending-)?\d{8}T\d{6}\.\d{6}Z-RF-[0-9A-F]{8}-[0-9a-f]{24}(?:-[a-z0-9_]+)?', entry.name):
+                        r'(?:\.pending-)?\d{8}T\d{6}\.\d{6}Z-(?:RF|BUG)-[0-9A-F]{8}-[0-9a-f]{24}(?:-[a-z0-9_]+)?', entry.name):
                     # Include interrupted staging leftovers, never follow links.
                     with os.scandir(entry.path) as children:
                         for child in children:
@@ -357,11 +361,12 @@ class CrashReportStore:
             raise ReportRejected(404, 'Crash reporting is disabled')
         if (not isinstance(payload, dict) or not {'code', 'report'} <= set(payload)
                 or set(payload) - {'code', 'report', 'attachments'}
-                or not isinstance(payload['code'], str) or not re.fullmatch(r'RF-[0-9A-F]{8}', payload['code'])
+                or not isinstance(payload['code'], str) or not re.fullmatch(r'(?:RF|BUG)-[0-9A-F]{8}', payload['code'])
                 or not isinstance(payload['report'], str)):
             raise ReportRejected(400, 'Expected a generated game error report')
         report = payload['report'].replace('\r\n', '\n')
-        if (not report.startswith(f"Petz5Reframed error report\nCode: {payload['code']}\n")
+        titles = REPORT_TITLES[payload['code'].split('-')[0]]
+        if (not any(report.startswith(f"{title}\nCode: {payload['code']}\n") for title in titles)
                 or any(ord(c) < 32 and c not in '\n\t' or ord(c) == 127 for c in report)):
             raise ReportRejected(400, 'Invalid game error report text')
         try:

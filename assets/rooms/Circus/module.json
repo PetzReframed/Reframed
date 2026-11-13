@@ -1,0 +1,119 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Area/Circus.env",
+  "origin": "installation",
+  "size": 9077261,
+  "sha256": "3e38b03c3bc5c99e71a8027bbc93da3d1759b0eeafd5387427b52cfdcd632768",
+  "manifest": {
+    "source": "Resource/Area/Circus.env"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 20480,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 24576,
+        "size": 12288,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 40960,
+        "size": 8933376,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 8974336,
+        "size": 28672,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 9003008,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 40960,
+      "size": 8932544
+    },
+    "sha256": {
+      "pe/headers.bin": "0dddbfdd3fc55704a7646299b009f360c729dcf058c9913ae0671ff46fedc975",
+      "pe/.text.bin": "8c121be6ba409c15c63533090ae2ebb41da1b9f2527e736f8463d03b5ac4e285",
+      "pe/.rdata.bin": "52700797a5b180ad2162b61616f91dd3e11af45d918bbd01230072dede3762f0",
+      "pe/.data.bin": "3dc3a66b90fb4e19173a930ae3f01c7696061f575ba5b919640532be64bbddc5",
+      "pe/.reloc.bin": "66dd90858c02df54eccb1b0074788e13b096a9a375423e8bae6a651e892ebf5c",
+      "pe/debug.bin": "4a6a2f47d149ba2631e8b2f8e9645352e400dbe0a28c7478cd9f10ed0c7571d1"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "CIRCUS", "language": 1033, "codepage": 0, "rva": 45232, "size": 2359352, "sha256": "3985b7bb9f1b1b8fcd38840085b2502df9124ed14eca3d653310f6488005c690", "kind": "bitmaps", "file": "bitmaps/CIRCUS.bmp"},
+    {"type": "BMP", "name": "CIRCUSN", "language": 1033, "codepage": 0, "rva": 2404584, "size": 2359352, "sha256": "e24ee4be93e46d28335a134e2fd96db1a32eea3c95b27cee8fb3cb5fe97f4681", "kind": "bitmaps", "file": "bitmaps/CIRCUSN.bmp"},
+    {"type": "BMP", "name": "ICON_CIRCUS", "language": 1033, "codepage": 0, "rva": 4763936, "size": 1778, "sha256": "00162955b370cbbe5e5f9f8bdd5fc3b007c1782b80ce2d117b30bc6feb71bd3f", "kind": "bitmaps", "file": "bitmaps/ICON_CIRCUS.bmp"},
+    {"type": "LNZ", "name": "DH-CIRCHOST", "language": 1033, "codepage": 0, "rva": 4765720, "size": 19561, "sha256": "5f16b54a06b938e8a03afef44ab4384e1af82e64b40185b5cf66a8d199016ae4", "kind": "lnz", "file": "lnz/DH-CIRCHOST.lnz"},
+    {"type": "LNZ", "name": "RB-CIRCHOST", "language": 1033, "codepage": 0, "rva": 4785288, "size": 15175, "sha256": "d5a8542114951dd07fcde97da67d22be5b6d61e0d2c41afea454677189827761", "kind": "lnz", "file": "lnz/RB-CIRCHOST.lnz"},
+    {"type": "SPR", "name": "BAND_X1", "language": 1033, "codepage": 0, "rva": 4800464, "size": 779385, "sha256": "276cb6d98e998ac2e060bb0e7016f8af8eeae6850bd0071b0ce0b680521445f1", "kind": "sprites", "file": "sprites/BAND_X1.spr", "note": {"preview": "sprites/BAND_X1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "BLLN_M1", "language": 1033, "codepage": 0, "rva": 5579856, "size": 59876, "sha256": "3789b706836854442c8996ec08d188d4df2917894f7cc18c53f13f8deb3b8997", "kind": "sprites", "file": "sprites/BLLN_M1.spr", "note": {"preview": "sprites/BLLN_M1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "DIAL01", "language": 1033, "codepage": 0, "rva": 5639736, "size": 15565, "sha256": "850951a8eba013b619743957acf5c11ee03033d745a13168fd712ee1fe344b52", "kind": "sprites", "file": "sprites/DIAL01.spr", "note": {"preview": "sprites/DIAL01.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "DIAL02", "language": 1033, "codepage": 0, "rva": 5655304, "size": 5146, "sha256": "1b72f5246c980d5ff1f29161334569f21bc4f77be11a266529a01fe8a8956a42", "kind": "sprites", "file": "sprites/DIAL02.spr", "note": {"preview": "sprites/DIAL02.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "HANDLE", "language": 1033, "codepage": 0, "rva": 5660456, "size": 15966, "sha256": "7c3ca53d64f637461f349becd1b455f82e34babe49c4339b5efeee15830d8ceb", "kind": "sprites", "file": "sprites/HANDLE.spr", "note": {"preview": "sprites/HANDLE.preview.png (all frames, game palette)"}},
+    {"type": "SRF", "name": "CIRCUS", "language": 1033, "codepage": 0, "rva": 5676424, "size": 13324, "sha256": "a1b5137643803ccb45fa968002c7a7b5da6b5ffd1298970462447977b210238c", "kind": "surface maps", "file": "surface maps/CIRCUS.json"},
+    {"type": "TXT", "name": "ABOUT_CIRCUS", "language": 1033, "codepage": 0, "rva": 5689752, "size": 30, "sha256": "12210af07a099d47961454d58e0617d5c54dbc1c2b72ad9ba8f3a40de7030839", "kind": "text", "file": "text/ABOUT_CIRCUS.txt"},
+    {"type": "TXT", "name": "BEVENT_CAT_RB_CIRCHOST", "language": 1033, "codepage": 0, "rva": 5689784, "size": 43, "sha256": "0499a009c47929ba71ba05ae7fd6a48a32e131f7b1cbfe5b02abc7318c342862", "kind": "text", "file": "text/BEVENT_CAT_RB_CIRCHOST.txt"},
+    {"type": "TXT", "name": "BEVENT_CIRCUS", "language": 1033, "codepage": 0, "rva": 5689832, "size": 86, "sha256": "08f10941109f1150d212aeadad9144626c6dd36576f8a5bf6c076cfee5b6f94b", "kind": "text", "file": "text/BEVENT_CIRCUS.txt"},
+    {"type": "TXT", "name": "BEVENT_DOG_DH_CIRCHOST", "language": 1033, "codepage": 0, "rva": 5689920, "size": 43, "sha256": "9a30bf6e78c2bc25a69d78e356862eeca1e61a1b0511ec7c0f238fa6927b4ebe", "kind": "text", "file": "text/BEVENT_DOG_DH_CIRCHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_CIRCUS", "language": 1033, "codepage": 0, "rva": 5689968, "size": 11528, "sha256": "effa9aa3596ea85afca55ea00462f7e0a84ea190037d7f92533eb9d6811fecdb", "kind": "text", "file": "text/SOUNDS_AREA_CIRCUS.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_CIRCUS_BELL", "language": 1033, "codepage": 0, "rva": 5701496, "size": 90, "sha256": "6a9c9a7fbe19fa789d470d80f4780e96768a34caac3fce3d6f72edcd083945e2", "kind": "text", "file": "text/SOUNDS_AREA_CIRCUS_BELL.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_CIRCUS_CYMBALS", "language": 1033, "codepage": 0, "rva": 5701592, "size": 105, "sha256": "0f1c397a137c8bd3cfa763c7ca1a34759eefd455f36c6126fc775ff41c031c38", "kind": "text", "file": "text/SOUNDS_AREA_CIRCUS_CYMBALS.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_CIRCUS_DRUM", "language": 1033, "codepage": 0, "rva": 5701704, "size": 94, "sha256": "7130a21f4bc99b51a267de311af50d826f39f03dea0457a43615a949319ccf41", "kind": "text", "file": "text/SOUNDS_AREA_CIRCUS_DRUM.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_CIRCUS_SDRUM", "language": 1033, "codepage": 0, "rva": 5701800, "size": 221, "sha256": "d9aa1310305f6a9602a8ae659c76dcaec4a53787700db0dec3ce1b90e945d41a", "kind": "text", "file": "text/SOUNDS_AREA_CIRCUS_SDRUM.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_CIRCUS_TRUMPET", "language": 1033, "codepage": 0, "rva": 5702024, "size": 139, "sha256": "8c95be9bb91b379050a90ae2edeca0643b75e1c8431abbcc6e67d0af17eb75a6", "kind": "text", "file": "text/SOUNDS_AREA_CIRCUS_TRUMPET.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_CIRCUS_TUBA", "language": 1033, "codepage": 0, "rva": 5702168, "size": 90, "sha256": "89979169454e65f2dfea6614d5c7bdbb77b142f78bbb0c395fb1cbfef9a520cc", "kind": "text", "file": "text/SOUNDS_AREA_CIRCUS_TUBA.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_CIRCUS_XYL", "language": 1033, "codepage": 0, "rva": 5702264, "size": 95, "sha256": "ebf7bcad324ff76b94591285340924669f82867974c6b966c0969172e6f92f18", "kind": "text", "file": "text/SOUNDS_AREA_CIRCUS_XYL.txt"},
+    {"type": "WAV", "name": "AUDIENCE_AHH01", "language": 1033, "codepage": 0, "rva": 5984920, "size": 82464, "sha256": "6520b29589f63cccc098466bfeab399d35af2431482d4bc72d44215d37b445e4", "kind": "sounds", "file": "sounds/AUDIENCE_AHH01.wav", "note": {"label": "audience_ahh01"}},
+    {"type": "WAV", "name": "AUDIENCE_AHH02", "language": 1033, "codepage": 0, "rva": 6067384, "size": 84420, "sha256": "c33fd66dcd5ba39b77cc97fdf9a9d9458d873a140d657dbf79024bf175a0e0ff", "kind": "sounds", "file": "sounds/AUDIENCE_AHH02.wav", "note": {"label": "audience_ahh02"}},
+    {"type": "WAV", "name": "AUD_CLAP01", "language": 1033, "codepage": 0, "rva": 5702360, "size": 78374, "sha256": "c088ae9108e1b95068ab4ae12e7520e09d959c858c5069825d7244e5c3957086", "kind": "sounds", "file": "sounds/AUD_CLAP01.wav", "note": {"label": "aud_clap01"}},
+    {"type": "WAV", "name": "AUD_CLAP02", "language": 1033, "codepage": 0, "rva": 5780736, "size": 91214, "sha256": "1f854ffd5bca6ccfd5e39fcf0909ce72f0066a23c5116d4136f351bf5be3ebfc", "kind": "sounds", "file": "sounds/AUD_CLAP02.wav", "note": {"label": "aud_clap02"}},
+    {"type": "WAV", "name": "AUD_CLAP03", "language": 1033, "codepage": 0, "rva": 5871952, "size": 112968, "sha256": "e9eedfd240a3a5131d706f7dadaf64e6be2594b50a612043adf51647da75ea9a", "kind": "sounds", "file": "sounds/AUD_CLAP03.wav", "note": {"label": "aud_clap03"}},
+    {"type": "WAV", "name": "BASEDRUM", "language": 1033, "codepage": 0, "rva": 6151808, "size": 38388, "sha256": "c8195b426e5448b18b0c760840c45783c6a76bee125192dce00e5f5b63d4d900", "kind": "sounds", "file": "sounds/BASEDRUM.wav", "note": {"label": "basedrum"}},
+    {"type": "WAV", "name": "BELL", "language": 1033, "codepage": 0, "rva": 6190200, "size": 41472, "sha256": "eaa3ec4e7209de096cdd4429d58c0183c5dd860d45a5da56c7e44471d0a96c52", "kind": "sounds", "file": "sounds/BELL.wav", "note": {"label": "bell"}},
+    {"type": "WAV", "name": "CYMBAL01", "language": 1033, "codepage": 0, "rva": 6231672, "size": 99682, "sha256": "303bae5ef755d3e3db2532e215a1d4f743a4db3a366863c04fa8e219a6625188", "kind": "sounds", "file": "sounds/CYMBAL01.wav", "note": {"label": "cymbal01"}},
+    {"type": "WAV", "name": "CYMBAL02", "language": 1033, "codepage": 0, "rva": 6331360, "size": 95234, "sha256": "b77737a18082e3a6dcb65f63d056c30977f4929b2a2a0563d09233ad035bbb2a", "kind": "sounds", "file": "sounds/CYMBAL02.wav", "note": {"label": "cymbal02"}},
+    {"type": "WAV", "name": "CYMBAL03", "language": 1033, "codepage": 0, "rva": 6426600, "size": 114114, "sha256": "3d5c436f97ba3a6114d64fdc1de4d915bc03259159152a85c572faff2d18a577", "kind": "sounds", "file": "sounds/CYMBAL03.wav", "note": {"label": "cymbal03"}},
+    {"type": "WAV", "name": "CYMBAL04", "language": 1033, "codepage": 0, "rva": 6540720, "size": 97856, "sha256": "9ce6a4e2a193477e31c1c2e2dd2f20fc1221fcb485b88519ad7492edd9822803", "kind": "sounds", "file": "sounds/CYMBAL04.wav", "note": {"label": "cymbal04"}},
+    {"type": "WAV", "name": "DRUM01", "language": 1033, "codepage": 0, "rva": 6638576, "size": 50580, "sha256": "f5944922adc192d49d276bee044ad701d55a3f557d5cda937664a7e20f48ba62", "kind": "sounds", "file": "sounds/DRUM01.wav", "note": {"label": "drum01"}},
+    {"type": "WAV", "name": "DRUM02", "language": 1033, "codepage": 0, "rva": 6689160, "size": 57182, "sha256": "6c41169e95189652479f8e80487d945b41eb5238938061aec194fca201b83f73", "kind": "sounds", "file": "sounds/DRUM02.wav", "note": {"label": "drum02"}},
+    {"type": "WAV", "name": "DRUM03", "language": 1033, "codepage": 0, "rva": 6746344, "size": 39326, "sha256": "6c8085b5a944b692aeb13713f7fcbfb2c2a9af82aec9695d5d6aeb7442f6e163", "kind": "sounds", "file": "sounds/DRUM03.wav", "note": {"label": "drum03"}},
+    {"type": "WAV", "name": "DRUM04", "language": 1033, "codepage": 0, "rva": 6785672, "size": 35300, "sha256": "e885d9cd70c8e65313f6642b35079fd8c720036a4dc45d884625e757da788cdf", "kind": "sounds", "file": "sounds/DRUM04.wav", "note": {"label": "drum04"}},
+    {"type": "WAV", "name": "ELEPHANT01", "language": 1033, "codepage": 0, "rva": 6820976, "size": 79170, "sha256": "c3ae925d12445e3e9d57745e72e23b0494019a01acaa35fca7a59b63ba82eab8", "kind": "sounds", "file": "sounds/ELEPHANT01.wav", "note": {"label": "elephant01"}},
+    {"type": "WAV", "name": "ELEPHANT02", "language": 1033, "codepage": 0, "rva": 6900152, "size": 94116, "sha256": "940b1a2ae32d97ae6c74db7f035f563566bc248d119ae3b62f902ae3d7432848", "kind": "sounds", "file": "sounds/ELEPHANT02.wav", "note": {"label": "elephant02"}},
+    {"type": "WAV", "name": "HORSE01", "language": 1033, "codepage": 0, "rva": 6994272, "size": 135418, "sha256": "31a4c855011d686c9867a93b3ab6c88990b8dbed38969eda0539687e16b119a9", "kind": "sounds", "file": "sounds/HORSE01.wav", "note": {"label": "horse01"}},
+    {"type": "WAV", "name": "HORSE02", "language": 1033, "codepage": 0, "rva": 7129696, "size": 168740, "sha256": "3805a4b834b1cd48b06803bfac69c4f20d7de15576076b5d72a6eda286cb6fcd", "kind": "sounds", "file": "sounds/HORSE02.wav", "note": {"label": "horse02"}},
+    {"type": "WAV", "name": "HORSE03", "language": 1033, "codepage": 0, "rva": 7298440, "size": 183318, "sha256": "f12b0d55517e5af0539f3e074a569b8774a2e1c5e1cafb355be0ac52272a8001", "kind": "sounds", "file": "sounds/HORSE03.wav", "note": {"label": "horse03"}},
+    {"type": "WAV", "name": "HORSE04", "language": 1033, "codepage": 0, "rva": 7481760, "size": 179152, "sha256": "3e3bbcad4ca8637b849f9b75bd3710dede12b3088224d5cd5101caf810095ecc", "kind": "sounds", "file": "sounds/HORSE04.wav", "note": {"label": "horse04"}},
+    {"type": "WAV", "name": "ORGAN01", "language": 1033, "codepage": 0, "rva": 7660912, "size": 211724, "sha256": "41240a8f78230b08e2b40cce79a4a6d81c2d5be45df06765e3dc8ca5556a6b20", "kind": "sounds", "file": "sounds/ORGAN01.wav", "note": {"label": "Organ01"}},
+    {"type": "WAV", "name": "ORGAN02", "language": 1033, "codepage": 0, "rva": 7872640, "size": 211724, "sha256": "afa9773f1f9f85756efedeb605d6baa37246d9e8d2b651eb07c783f64fb95305", "kind": "sounds", "file": "sounds/ORGAN02.wav", "note": {"label": "Organ02"}},
+    {"type": "WAV", "name": "ORGAN03", "language": 1033, "codepage": 0, "rva": 8084368, "size": 211724, "sha256": "7740e17cc9792899fc83991447c5a0f0c352e0dc4f2732cde957c3668f2f6cd6", "kind": "sounds", "file": "sounds/ORGAN03.wav", "note": {"label": "Organ03"}},
+    {"type": "WAV", "name": "ORGAN04", "language": 1033, "codepage": 0, "rva": 8296096, "size": 211724, "sha256": "2d3cd12b069fd91ca6fb472ad0d67527a5d6602ab1aa99eec2a6994183bdbdcf", "kind": "sounds", "file": "sounds/ORGAN04.wav", "note": {"label": "Organ04"}},
+    {"type": "WAV", "name": "ORGAN05", "language": 1033, "codepage": 0, "rva": 8507824, "size": 211724, "sha256": "3ff0274e700d2f0f1c41200c355a3ac798342ced988d691a5c08d8e7bbe72a48", "kind": "sounds", "file": "sounds/ORGAN05.wav", "note": {"label": "Organ05"}},
+    {"type": "WAV", "name": "TRUMPET1", "language": 1033, "codepage": 0, "rva": 8719552, "size": 64428, "sha256": "d7c299c2837f9c0871fcb4b21561b119b373d5aafd9be96a9507d82430daf163", "kind": "sounds", "file": "sounds/TRUMPET1.wav", "note": {"label": "trumpet1"}},
+    {"type": "WAV", "name": "TRUMPET2", "language": 1033, "codepage": 0, "rva": 8783984, "size": 94764, "sha256": "ed65ad0aa2dd777052939b37df97dbb516fd8aa84c9beb69a3130f9ba78f1d93", "kind": "sounds", "file": "sounds/TRUMPET2.wav", "note": {"label": "trumpet2"}},
+    {"type": "WAV", "name": "TUBA", "language": 1033, "codepage": 0, "rva": 8878752, "size": 50496, "sha256": "f71441ab07768cdd9a0af605c585a3c6366f6a040a4ceabc8db89944938adfa3", "kind": "sounds", "file": "sounds/TUBA.wav", "note": {"label": "tuba"}},
+    {"type": "WAV", "name": "XYLOPHONE", "language": 1033, "codepage": 0, "rva": 8929248, "size": 44098, "sha256": "01fa97b1973e6d2ce563ef2a3eb260adf1219ce3f041135c04946ebe3a488b1e", "kind": "sounds", "file": "sounds/XYLOPHONE.wav", "note": {"label": "xylophone"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 8973352, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 8973432, "size": 68, "sha256": "68a1f54f96b74ca55d1b7cf363f41fb4f976dc4e5e87a7b18fb063ff0e920fd3", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 45152, "size": 76, "sha256": "65a0783660624e50d13763449dd5b11b80e56804017345a40b854b89221d5f4e", "kind": "load info", "file": "load info.json"}
+  ]
+}

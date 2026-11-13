@@ -1,9 +1,10 @@
-import {encodeBackupArchive,decodeBackupArchive,backupArchiveFilename} from './browser-file-backup.js';
+import {encodeBackupArchive,backupArchiveFilename,createBackupArchiveWriter,openBackupArchive} from './browser-file-backup.js';
 import {browserNativePetBackupEntries} from './browser-native-pet-storage.js';
 import {browserPlaysceneBackupEntries} from './browser-native-playscene-storage.js';
 import {browserPhotoBackupEntries} from './browser-native-photo-storage.js';
 import {browserUploadBackupEntries,browserUploadBackupPath} from './browser-native-upload-storage.js';
 import {createBrowserOptionCheckpoint} from './browser-option-checkpoint.js';
+import {browserLocalFileBackupEntries,browserLocalFileBackupPath} from './browser-local-files-store.js';
 // One player backup (port addition) of every stored pet, Editor playscene and photo,
 // in the file library's bounded ZIP container (browser-file-backup.js). The page
 // loads this module only when its Back up or Restore control is used. Each pet
@@ -21,10 +22,19 @@ import {createBrowserOptionCheckpoint} from './browser-option-checkpoint.js';
 // Settings/storage.json, [key, value] pairs in key order, and backup.json names that member by SHA-256, size
 // and key count; a backup without the section (made before it existed) still restores. Files are only added
 // by Restore, but these keys are replaced as one set: a room checkpoint cannot be merged key by key.
+// With the local files store (port, File > Local Files...) and at least one file in it, each of the player's own
+// skins is Local Files/Skinz/<name> and each song Local Files/Songz/<name>, listed in backup.json's localFiles
+// section by its path below C:\Petz (Skinz\<name>, Resource\Songz\<name>). Restore checks each with the checks of
+// an upload and that all of them fit the store before anything is written. A crash report's attachment passes no
+// such store, so it never carries them.
+// Local files may come to a gigabyte, so neither direction holds them all: Back Up reads and checks one file at a time
+// and the ZIP is a File made of parts, each local file the Blob the store keeps it as (createBackupArchiveWriter);
+// Restore reads the ZIP's directory, checks one member at a time, and stores each local file as a slice of the backup
+// (openBackupArchive). A crash report's attachment, small and bounded, is still made in one piece.
 export const BROWSER_PLAYER_BACKUP_FORMAT='petz-player-backup',BROWSER_PLAYER_BACKUP_VERSION=1,BROWSER_PLAYER_BACKUP_LIST='backup.json';
 export const BROWSER_SETTINGS_BACKUP_MEMBER='Settings/storage.json',BROWSER_SETTINGS_BACKUP_FORMAT='petz-browser-settings';
-const MEMBER=/^(?:backup\.json|Pets\/(?:[^/\\\x00-\x1f]+\/)?[^/\\\x00-\x1f]+|Playscenes\/[^/\\\x00-\x1f]+|Photos\/[^/\\\x00-\x1f]+|Uploads\/[^/\\\x00-\x1f]+|Playscene Editor\/[^/\\\x00-\x1f]+|Settings\/storage\.json)$/;
-const petMember=(directory,name)=>'Pets/'+(directory==='Adopted Petz'?'':directory+'/')+name,sceneMember=name=>'Playscenes/'+name,photoMember=name=>'Photos/'+name,uploadMember=(folder,name)=>folder+'/'+name;
+const MEMBER=/^(?:backup\.json|Pets\/(?:[^/\\\x00-\x1f]+\/)?[^/\\\x00-\x1f]+|Playscenes\/[^/\\\x00-\x1f]+|Photos\/[^/\\\x00-\x1f]+|Uploads\/[^/\\\x00-\x1f]+|Playscene Editor\/[^/\\\x00-\x1f]+|Local Files\/[A-Za-z]+\/[^/\\\x00-\x1f]+|Settings\/storage\.json)$/;
+const petMember=(directory,name)=>'Pets/'+(directory==='Adopted Petz'?'':directory+'/')+name,sceneMember=name=>'Playscenes/'+name,photoMember=name=>'Photos/'+name,uploadMember=(folder,name)=>folder+'/'+name,localMember=(folder,name)=>{const path=browserLocalFileBackupPath(folder,name).split('\\');return'Local Files/'+path.at(-2)+'/'+path.at(-1);};
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
 const entry=(path,file)=>({id:file.id,path,size:file.bytes.length,ctime:file.stat.ctime,mtime:file.stat.mtime});
@@ -49,26 +59,38 @@ function settingsBackupEntries(row,bytes,id){
  try{createBrowserOptionCheckpoint({storage:{getItem:key=>values.get(key)??null,setItem(){},removeItem(){}},namespace:SETTINGS_NAMESPACE});}catch{throw Error('Settings backup holds an unreadable room checkpoint.');}
  return record.entries;
 }
-export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=null,settings=null,maxBytes=null,maxFiles=4096,signal=null}){
+export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=null,settings=null,localFiles=null,maxBytes=null,maxFiles=4096,signal=null}){
  if(maxBytes!==null&&(!Number.isSafeInteger(maxBytes)||maxBytes<=0))throw Error('Saved game attachment requires a positive byte limit.');
  if(!Number.isSafeInteger(maxFiles)||maxFiles<1||maxFiles>4096)throw Error('Saved game attachment requires a valid file count limit.');
  signal?.throwIfAborted();
  let remaining=maxBytes??Infinity,count=0;
  const budget=maxBytes===null&&maxFiles===4096?null:{count(){signal?.throwIfAborted();if(++count>maxFiles)throw Error('The saved game ZIP exceeds the file count limit.');},reserve(bytes){signal?.throwIfAborted();if(!Number.isSafeInteger(bytes)||bytes<0||bytes>remaining)throw Error('The saved game ZIP exceeds the attachment size limit.');remaining-=bytes;}};
- const [petFiles,sceneFiles,photoFiles,uploadFiles]=budget?[await pets.loadFiles({budget}),await playscenes.loadFiles({budget}),await photos.loadFiles({budget}),uploads?await uploads.loadFiles({budget}):null]:await Promise.all([pets.loadFiles(),playscenes.loadFiles(),photos.loadFiles(),uploads?uploads.loadFiles():null]),members={};
+ const [petFiles,sceneFiles,photoFiles,uploadFiles]=budget?[await pets.loadFiles({budget}),await playscenes.loadFiles({budget}),await photos.loadFiles({budget}),uploads?await uploads.loadFiles({budget}):null]:await Promise.all([pets.loadFiles(),playscenes.loadFiles(),photos.loadFiles(),uploads?uploads.loadFiles():null]),members=new Map();
  // Stored names are unique within a folder (as Windows compares them), so two
  // members cannot share a name; if they ever did, the backup stops.
- const add=(member,bytes)=>{if(Object.hasOwn(members,member))throw Error('Player backup has two files named '+member+'.');members[member]=bytes;};
- for(const f of petFiles)add(petMember(f.directory,f.name),f.bytes);
- for(const f of sceneFiles)add(sceneMember(f.name),f.bytes);
- for(const f of photoFiles)add(photoMember(f.name),f.bytes);
- for(const f of uploadFiles??[])add(uploadMember(f.folder,f.name),f.bytes);
+ const add=(member,part)=>{if(members.has(member))throw Error('Player backup has two files named '+member+'.');members.set(member,part);};
+ for(const f of petFiles)add(petMember(f.directory,f.name),{bytes:f.bytes});
+ for(const f of sceneFiles)add(sceneMember(f.name),{bytes:f.bytes});
+ for(const f of photoFiles)add(photoMember(f.name),{bytes:f.bytes});
+ for(const f of uploadFiles??[])add(uploadMember(f.folder,f.name),{bytes:f.bytes});
+ // The local files one at a time: each is read and checked a piece at a time (backupEntry; one that fails stops the
+ // backup by name: nothing is left out silently), its CRC-32 taken, and the Blob the store keeps it as becomes its
+ // member, so no file's bytes are held whole. A file deleted meanwhile is not in the backup.
+ const local=[];
+ for(const row of localFiles?await localFiles.list():[]){
+  signal?.throwIfAborted();let file;try{file=await localFiles.backupEntry(row.key);}catch{throw Error('A local file is damaged: '+row.name+'. Delete it in File > Local Files..., then back up again.');}
+  if(!file)continue;local.push({id:file.id,path:browserLocalFileBackupPath(file.folder,file.name),size:file.size,ctime:file.stat.ctime,mtime:file.stat.mtime});add(localMember(file.folder,file.name),{blob:file.blob,size:file.size,crc:file.crc});
+ }
  const settingEntries=settings?settings.loadEntries():[],settingBytes=settingEntries.length?new TextEncoder().encode(JSON.stringify({format:BROWSER_SETTINGS_BACKUP_FORMAT,version:1,entries:settingEntries})):null;
- if(settingBytes){budget?.count();budget?.reserve(settingBytes.length);add(BROWSER_SETTINGS_BACKUP_MEMBER,settingBytes);}
- const manifest={format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:petFiles.map(f=>entry(f.directory+'\\'+f.name,f)),playscenes:sceneFiles.map(f=>entry('Resource\\Area\\'+f.name,f)),photos:photoFiles.map(f=>entry('PetzPix\\'+f.name,f)),...(uploadFiles?{uploads:uploadFiles.map(f=>entry(browserUploadBackupPath(f.folder,f.name),f))}:{}),...(settingBytes?{settings:{id:await digest(settingBytes),size:settingBytes.length,keys:settingEntries.length}}:{})};
+ if(settingBytes){budget?.count();budget?.reserve(settingBytes.length);add(BROWSER_SETTINGS_BACKUP_MEMBER,{bytes:settingBytes});}
+ const manifest={format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:petFiles.map(f=>entry(f.directory+'\\'+f.name,f)),playscenes:sceneFiles.map(f=>entry('Resource\\Area\\'+f.name,f)),photos:photoFiles.map(f=>entry('PetzPix\\'+f.name,f)),...(uploadFiles?{uploads:uploadFiles.map(f=>entry(browserUploadBackupPath(f.folder,f.name),f))}:{}),...(local.length?{localFiles:local}:{}),...(settingBytes?{settings:{id:await digest(settingBytes),size:settingBytes.length,keys:settingEntries.length}}:{})};
  signal?.throwIfAborted();
- const zip=encodeBackupArchive(BROWSER_PLAYER_BACKUP_LIST,manifest,members,{maxBytes});
- return{file:new File([zip],backupArchiveFilename('petz-player-backup'),{type:'application/zip',lastModified:0}),pets:petFiles.length,playscenes:sceneFiles.length,photos:photoFiles.length,...(uploadFiles?{uploads:uploadFiles.length}:{}),...(settingBytes?{settings:settingEntries.length}:{})};
+ let parts;
+ // A crash report's bounded attachment is made in one piece, under its byte limit; a backup the player keeps is a File
+ // of parts, the manifest first, then the members in the order above.
+ if(maxBytes!==null){const flat={};for(const [member,part]of members)flat[member]=part.bytes??new Uint8Array(await part.blob.arrayBuffer());parts=[encodeBackupArchive(BROWSER_PLAYER_BACKUP_LIST,manifest,flat,{maxBytes})];}
+ else{const writer=createBackupArchiveWriter();writer.add(BROWSER_PLAYER_BACKUP_LIST,{bytes:new TextEncoder().encode(JSON.stringify(manifest))});for(const [member,part]of members)writer.add(member,part);parts=writer.finish();}
+ return{file:new File(parts,backupArchiveFilename('petz-player-backup'),{type:'application/zip',lastModified:0}),pets:petFiles.length,playscenes:sceneFiles.length,photos:photoFiles.length,...(uploadFiles?{uploads:uploadFiles.length}:{}),...(local.length?{localFiles:local.length,localFileBytes:local.reduce((n,f)=>n+f.size,0)}:{}),...(settingBytes?{settings:settingEntries.length}:{})};
 }
 // Restore checks the whole archive, every section and every file's bytes before
 // it writes; every member must be the file its backup.json entry names. Each
@@ -76,22 +98,57 @@ export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=
 // photos; a stored pet, playscene or photo with the same name is kept. A settings
 // section then replaces this browser's settings keys, if confirmSettings (asked once the
 // archive is checked, before the game closes) agrees; otherwise they are left as they are.
-export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads=null,settings=null,confirmSettings=async()=>true,file,beforeRestore=async()=>true}){
- const {manifest,members}=await decodeBackupArchive(file,BROWSER_PLAYER_BACKUP_LIST,MEMBER);
- const withUploads=Object.hasOwn(manifest??{},'uploads'),withSettings=Object.hasOwn(manifest??{},'settings');if(!exactKeys(manifest,['format','version','pets','playscenes','photos',...(withUploads?['uploads']:[]),...(withSettings?['settings']:[])])||manifest.format!==BROWSER_PLAYER_BACKUP_FORMAT||manifest.version!==BROWSER_PLAYER_BACKUP_VERSION)throw Error('This file is not a supported player backup.');
- const ids=new Map(),files=new Map();
- for(const [member,bytes] of members){const id=await digest(bytes);ids.set(member,id);files.set(id,bytes);}
- const petEntries=await browserNativePetBackupEntries(manifest.pets,files),sceneEntries=await browserPlaysceneBackupEntries(manifest.playscenes,files),photoEntries=await browserPhotoBackupEntries(manifest.photos,files),uploadEntries=withUploads?await browserUploadBackupEntries(manifest.uploads,files):[];
+// One fault does not refuse the backup: a playscene whose content the game cannot use (the
+// strict reader's refusal, browser-native-playscene-storage.js) is left out and everything else
+// is restored. The result names each one in playscenes.skipped ({name, reason}), and
+// confirmSettings is told of them ({skippedPlayscenes}) so the player can know before the game
+// closes. A playscenes section that does not describe the archive refuses the backup, as any
+// other section does.
+export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads=null,settings=null,localFiles=null,confirmSettings=async()=>true,file,beforeRestore=async()=>true}){
+ const {manifest,members}=await openBackupArchive(file,BROWSER_PLAYER_BACKUP_LIST,MEMBER);
+ const withUploads=Object.hasOwn(manifest??{},'uploads'),withSettings=Object.hasOwn(manifest??{},'settings'),withLocal=Object.hasOwn(manifest??{},'localFiles');if(!exactKeys(manifest,['format','version','pets','playscenes','photos',...(withUploads?['uploads']:[]),...(withLocal?['localFiles']:[]),...(withSettings?['settings']:[])])||manifest.format!==BROWSER_PLAYER_BACKUP_FORMAT||manifest.version!==BROWSER_PLAYER_BACKUP_VERSION)throw Error('This file is not a supported player backup.');
+ // Every member but a local file is small and is read now, by its content ID. The local files are read and checked one
+ // at a time below, and only their slices of the backup are kept.
+ const ids=new Map(),files=new Map(),bytesOf=new Map();
+ for(const [member,found] of members){if(member.startsWith('Local Files/'))continue;const bytes=await found.read(),id=await digest(bytes);ids.set(member,id);files.set(id,bytes);bytesOf.set(member,bytes);}
+ const petEntries=await browserNativePetBackupEntries(manifest.pets,files),{entries:sceneEntries,skipped:sceneSkipped}=await browserPlaysceneBackupEntries(manifest.playscenes,files),photoEntries=await browserPhotoBackupEntries(manifest.photos,files),uploadEntries=withUploads?await browserUploadBackupEntries(manifest.uploads,files):[];
  if(uploadEntries.length&&!uploads)throw Error('This backup has uploaded files, which need the uploads store.');
- const settingEntries=withSettings?settingsBackupEntries(manifest.settings,members.get(BROWSER_SETTINGS_BACKUP_MEMBER),ids.get(BROWSER_SETTINGS_BACKUP_MEMBER)):null;
+ // A stored member is handed over as its slice of the backup with its CRC-32, checked a piece at a time; a compressed
+ // one (another ZIP tool's) is inflated whole.
+ const localEntries=withLocal?await browserLocalFileBackupEntries(manifest.localFiles,async member=>{const found=members.get(member);if(!found)return null;const blob=found.blob();return blob?{blob,crc:found.crc}:{bytes:await found.read(),blob:null};},localFiles?.limits):[];
+ if(localEntries.length&&!localFiles)throw Error('This backup has local files, which need the local files store.');
+ for(const e of [...localEntries,...(localEntries.skipped??[])])ids.set(e.member,e.id); //each checked against its content ID as it was read
+ const settingEntries=withSettings?settingsBackupEntries(manifest.settings,bytesOf.get(BROWSER_SETTINGS_BACKUP_MEMBER),ids.get(BROWSER_SETTINGS_BACKUP_MEMBER)):null;
  if(withSettings&&!settings)throw Error('This backup has game settings, which need the settings store.');
- const listed=[...petEntries.map(e=>[petMember(e.directory,e.name),e.id]),...sceneEntries.map(e=>[sceneMember(e.name),e.id]),...photoEntries.map(e=>[photoMember(e.name),e.id]),...uploadEntries.map(e=>[uploadMember(e.folder,e.name),e.id]),...(withSettings?[[BROWSER_SETTINGS_BACKUP_MEMBER,manifest.settings.id]]:[])];
+ const listed=[...petEntries.map(e=>[petMember(e.directory,e.name),e.id]),...sceneEntries.map(e=>[sceneMember(e.name),e.id]),...sceneSkipped.map(e=>[sceneMember(e.name),e.id]),...photoEntries.map(e=>[photoMember(e.name),e.id]),...uploadEntries.map(e=>[uploadMember(e.folder,e.name),e.id]),...localEntries.map(e=>[e.member,e.id]),...(localEntries.skipped??[]).map(e=>[e.member,e.id]),...(withSettings?[[BROWSER_SETTINGS_BACKUP_MEMBER,manifest.settings.id]]:[])];
  if(listed.length!==members.size||listed.some(([member,id])=>ids.get(member)!==id))throw Error('Player backup files do not match its backup.json list.');
  // File > Restore closes the running Application only after all validation.
  // A cancelled native close leaves every store untouched.
- const replaceSettings=withSettings&&await confirmSettings()===true;
+ // The local files must fit this browser's store beside the ones it holds: found out now, while nothing has changed.
+ if(localEntries.length){try{await localFiles.fits(localEntries);}catch{throw Error('This browser has no room for the local files of this backup. Delete some in File > Local Files..., then restore again.');}}
+ const skippedPlayscenes=sceneSkipped.map(({name,reason})=>({name,reason}));
+ const replaceSettings=withSettings&&await confirmSettings({skippedPlayscenes})===true;
  if(!await beforeRestore())return null;
  const restoredPets=await pets.restoreFiles(petEntries),restoredScenes=await playscenes.restoreFiles(sceneEntries);
  const restoredPhotos=await photos.restoreFiles(photoEntries);
- return{pets:restoredPets,playscenes:restoredScenes,photos:restoredPhotos,...(uploads?{uploads:await uploads.restoreFiles(uploadEntries)}:{}),...(replaceSettings?{settings:settings.restoreEntries(settingEntries)}:{})};
+ return{pets:restoredPets,playscenes:skippedPlayscenes.length?{...restoredScenes,skipped:skippedPlayscenes}:restoredScenes,photos:restoredPhotos,...(uploads?{uploads:await uploads.restoreFiles(uploadEntries)}:{}),...(localEntries.length||localEntries.skipped?.length?{localFiles:{...(localEntries.length?await localFiles.restoreFiles(localEntries):{imported:0,duplicates:0,kept:0,total:0}),...(localEntries.skipped?.length?{skipped:localEntries.skipped.map(e=>e.name)}:{})}}:{}),...(replaceSettings?{settings:settings.restoreEntries(settingEntries)}:{})};
+}
+// What File > Restore... tells the player (native-application-page.js), in the page's words. t and list are the
+// page's i18n (browser-i18n.js). Names come from the backup: they are shortened and only ever shown as text.
+export const BROWSER_RESTORE_NOTICE_KEY='petz-restore.notice',BROWSER_RESTORE_NOTICE_NAMES=5;
+const sceneTitle=name=>{const title=name.replace(/\.env$/i,'');return title.length>40?title.slice(0,39)+'…':title;};
+// "Garden (the file is damaged or cut short), Park (it has a sound the game cannot use) and 3 more".
+function skippedNames(skipped,{t,list}){
+ const shown=skipped.slice(0,BROWSER_RESTORE_NOTICE_NAMES).map(s=>t('restore.skipped.item',{name:sceneTitle(s.name),reason:t('restore.skipped.reason.'+(['damaged','picture','sound','size','name'].includes(s.reason)?s.reason:'damaged'))}));
+ return list(skipped.length>shown.length?[...shown,t('restore.skipped.more',{count:skipped.length-shown.length})]:shown);
+}
+// The settings question, with the playscenes that will be left out said first.
+export function browserRestoreQuestion({skippedPlayscenes=[]}={},i18n){
+ return(skippedPlayscenes.length?i18n.t('restore.skipped.confirm',{count:skippedPlayscenes.length,names:skippedNames(skippedPlayscenes,i18n)})+'\n\n':'')+i18n.t('restore.settingsConfirm');
+}
+// The notice after a restore: what was added to each store, what was already there, and each playscene left out.
+export function browserRestoreNotice(result,i18n){
+ const {t,list}=i18n,sections=[['pets','count.pet'],['playscenes','count.playscene'],['photos','count.photo'],['uploads','count.uploaded_file'],['localFiles','count.local_file']].filter(([key],at)=>at<3||result[key]),skipped=result.playscenes?.skipped??[];
+ const items=sections.map(([key,word])=>t(word,{count:result[key].imported})),kept=sections.reduce((n,[key])=>n+result[key].duplicates+result[key].kept,0);
+ return t('restore.complete',{items:list(result.settings?[...items,t('backup.settings')]:items),keptNote:kept?t('restore.kept',{count:kept}):'',next:(skipped.length?t('restore.skipped',{count:skipped.length,names:skippedNames(skipped,i18n)}):'')+(result.localFiles?.skipped?.length?' '+t('restore.skippedBreeds',{count:result.localFiles.skipped.length,names:list(result.localFiles.skipped.slice(0,6))}):'')}).replace(/ +$/,'').replace(/ {2,}/g,' ');
 }

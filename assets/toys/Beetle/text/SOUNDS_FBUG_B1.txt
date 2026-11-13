@@ -1,0 +1,1 @@
+Sounds root path=Art\Sprites\Toyz\FBug_B1\sounds

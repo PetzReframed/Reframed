@@ -5,7 +5,7 @@ from pathlib import Path
 HERE=Path(__file__).resolve().parent;ROOT=HERE.parent;sys.path.insert(0,str(ROOT))
 import tests.check_browser_native_castle_contained_theme as base
 from tests.native_application_context import native,application_worker
-from tests.check_browser_native_options import start,menu
+from tests.check_browser_native_options import start,menu,unlock_supported_toys
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.check_browser_native_held_toy_position import STATE as VIEW
 from tests.check_browser_native_snow_decoration import close_observed
@@ -154,7 +154,7 @@ def run(browser,origin,runtime,out,species=1):
     except (AssertionError,TypeError):wait(2)
    raise AssertionError(('exact full durable graph not reached',s))
   go('Kitchen');initial=snapshot();save('initial',initial=initial);stock_graph(initial,False);[saved_projection(rows) for rows in initial['hosts'].values()]
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible');poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");panel.get_by_role('button',name='Unlock supported toys',exact=True).click();poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
+  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible');poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");unlock_supported_toys(panel);poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
   stack_can(page,wait,move,save);first,expected,colors=durable('stacked-durable');page.screenshot(path=str(out/'stacked.png'))
   def boundary(label,state,names,paintKeys):
    paintKeys=sorted(set(paintKeys)|{f"{a['name']} {a['id'] if a['id']<32768 else a['id']-65536}'s Paint Color" for a in state.get('paint',[])})

@@ -1,0 +1,5 @@
+Sounds root path=Art\Sprites\Area\Circus\Sounds
+cymbal01.wav
+cymbal02.wav
+cymbal03.wav
+cymbal04.wav

@@ -1,4 +1,5 @@
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeSpriteDirt} from './native-sprite-dirt.js';
@@ -86,8 +87,13 @@ export function createNativePetStateAction(world){
      if(slot===0x274)return createNativeToyUse(world,(a,t,s,...rest)=>s===0x220?setNativeAlpoHolder(a,world,...rest):call('invokeUnknownNativePetActionStateVirtual',a,t,s,...rest)).use(owner,...args);
      const b=nativeRuntimeMemoryFor(owner).bytes(owner);new DataView(b.buffer,b.byteOffset,b.byteLength).setFloat64(slot===0x280?0x3bd0:0x3bd8,args[0],true);return args[0];}
     if([0x280,0x288].includes(slot)&&(table===NATIVE_MOUSE_SPRITE_TABLES.root||nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))))return createNativePetPickupAttachment(world).invoke(owner,table,slot,...args); //AlpoSprite::SetSpeed 420b60 / SetAngle 420b80 (MouseSprite 5b7124 keeps both)
+    // State 1 event 6 bats a nosed toy away with these two (504549, 5045a3). The Enchanted and Haunted Box roots (65a8, 696c: thunks to
+    // exports 6259/6047), the five Sprite_Pict modules, Sprite_Dirt 5aeec0 and Sprite_Clot_More 5adcac (every More garment) keep them too,
+    // as does every breed table (all 32 shipped: thunks to 6259/6047; an admitted player file is its shipped breed's), for whatever +4b1c
+    // a pet holds when another state has left +4b8a set.
+    if([0x280,0x288].includes(slot)&&(isNativeEnchantedBoxTable(table)||isNativePictureFrameTable(table)||isNativeBreedVtable(table)||['dirt','clotmore'].includes(nativeStarterToyKind(table)))){const b=nativeRuntimeMemoryFor(owner).bytes(owner);new DataView(b.buffer,b.byteOffset,b.byteLength).setFloat64(slot===0x280?0x3bd0:0x3bd8,args[0],true);return args[0];} //fst qword [ecx+3bd0] / [ecx+3bd8]
     if([0x2a8,0x274].includes(slot)&&table===NATIVE_MOUSE_SPRITE_TABLES.root)return slot===0x2a8?undefined:createNativeToyUse(world,(a,t,s,...rest)=>s===0x220?setNativeAlpoHolder(a,world,...rest):s===0x2a8&&t===table?undefined:call('invokeUnknownNativePetActionStateVirtual',a,t,s,...rest)).use(owner,...args); //MouseSprite 5b7124: +2a8 is the pets' PlayFoleySound 519180 (RET 8), +274 AlpoSprite::SetUsed 4a88f0 (+220 SetGrabbing 4a86e0)
-    if([0x2a8,0x274].includes(slot)&&(nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))))return createNativeToyUpdateVirtuals(world)(owner,table,slot,...args); //each module's +2a8 (or PlayFoleySound 4a8ce0) and +274 (SetUsed 4a88f0, Sprite_Chew 495aa0 or the Plush body)
+    if([0x2a8,0x274].includes(slot)&&(nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll','dirt'].includes(nativeStarterToyKind(table))))return createNativeToyUpdateVirtuals(world)(owner,table,slot,...args); //each module's +2a8 (or PlayFoleySound 4a8ce0) and +274 (SetUsed 4a88f0, Sprite_Chew 495aa0 or the Plush body); Sprite_Dirt keeps PlayFoleySound 4a8ce0 and SetUsed 4a88f0
     if([0x2a8,0x274].includes(slot)&&isNativeEnchantedBoxTable(table))return createNativeToyUpdateVirtuals(world)(owner,table,slot,...args); //both boxes import PlayFoleySound 4a8ce0; their own +274 (10002300, 10002860) is RET 4
     if(slot===0x10)return createNativeGoalTargetTypes(world).invoke(owner,table,slot,...args);
     if(slot===0x6c&&nativeStarterToyKind(table)==='dirt')return createNativeActorRemoval(world).invoke(owner,table,slot,...args); //exit 5042df: the dug Sprite_Dirt (+4acc); its table 5aeec0 holds AlpoSprite::SetShouldIBeDeleted 4a85e0
@@ -121,7 +127,7 @@ export function createNativePetStateAction(world){
   const rand2=(lo,hi)=>{const span=(hi-lo)|0;return span<=0?lo:(((randomSample(()=>call('nextRandom'))>>2)%((span+1)|0))+lo)|0;}; //490bc0
   //Area +104: base Area/Crib 4a5b50 return null; DownloadArea-derived areas run GetDirtHere4b0810.
   function dirtHere(area,centre){const table=area.field0;if([0x5b590c,0x5b7c54].includes(table?.address))return null;
-   if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)))return createNativeSpriteDirt(world).getDirtHere(area,centre);
+   if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))||isNativeEditorAreaTable(table))return createNativeSpriteDirt(world).getDirtHere(area,centre); //Editor.env +104: thunk 1001a7d4 to 4b0810
    return call('invokeUnknownNativeActionDirtAreaVirtual',area,table,0x104,centre);}
   //49a0c0 (arc0) / 49a110 (arc1): dirt +98 busy check (arc0 only) or +84(2,5), +38 draw point, +1e0 angle, +ac(arc,-1,0).
   const dirtVirtual=(dirt,slot,...args)=>createNativeSpriteDirt(world).virtual(dirt,slot,...args);

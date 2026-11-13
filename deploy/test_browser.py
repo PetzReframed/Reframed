@@ -97,7 +97,7 @@ class LicenceActionTests(unittest.TestCase):
         panel.wait_for.side_effect=lambda **kwargs:events.append(kwargs['state'])
         check_browser.close_licence(page)
         page.locator.assert_called_once_with('[data-licence=true]')
-        panel.get_by_role.assert_called_once_with('button',name='Close',exact=True)
+        panel.get_by_role.assert_called_once_with('button',name='OK',exact=True)
         panel.get_by_role.return_value.click.assert_called_once_with()
         self.assertEqual(events,['click','detached'])
         page.evaluate.assert_not_called()

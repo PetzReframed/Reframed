@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Funky Glasses.clo",
+  "origin": "installation",
+  "size": 77988,
+  "sha256": "0c52c996bc23f84fa7a9282222464581e305cc94db995c5091eccb5425344f4f",
+  "manifest": {
+    "source": "Resource/Clothes/Funky Glasses.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 8352
+    },
+    "sha256": {
+      "pe/headers.bin": "5db2797c7fbc1dac2eb228e15f70fb213b0367a4baaedab9cb9f656e905f011c",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "bb2a2d5669e1f2f0e9d883f06f32cac80277d937b3d40a22599d6849d402e362",
+      "pe/.data.bin": "8bf47f65c44151d51284e510b7a38bced3f7571cfc49f732819f9b19584f924e",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "7af3b58854791b31d7193920a3eaa4e21549655a887462203dccaa7e47cf211d"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_GLASSESFUNK", "language": 1033, "codepage": 0, "rva": 21280, "size": 3148, "sha256": "b534aa33fdc242bc46e858a4dad20b312359f635ce7a15764834cf203b72f0f3", "kind": "lnz", "file": "lnz/CLOT_GLASSESFUNK.clz"},
+    {"type": "SPR", "name": "CLOT_GLASSESFUNK_AWAY", "language": 1033, "codepage": 0, "rva": 24432, "size": 4122, "sha256": "83dbbdf0f883533aad6192b9021e7ed0b008cfc780ecd650e1c578535a4bced7", "kind": "sprites", "file": "sprites/CLOT_GLASSESFUNK_AWAY.spr", "note": {"preview": "sprites/CLOT_GLASSESFUNK_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_GLASSESFUNK", "language": 1033, "codepage": 0, "rva": 21232, "size": 42, "sha256": "e5fe5183304544305773e849ec48908434f2fba351ab85f57af05b057440833b", "kind": "text", "file": "text/BEVENT_CLOT_GLASSESFUNK.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_GLASSESFUNK", "language": 1033, "codepage": 0, "rva": 28560, "size": 70, "sha256": "96a0b5610fc011ee8eef06f3acf0d87ee9b13f6236cabc1033f6b780fd9170ed", "kind": "text", "file": "text/SOUNDS_CLOT_GLASSESFUNK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 28632, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 28712, "size": 116, "sha256": "71d911017a1dadf7b6923e4a679b4f27b25aa0e66cfba07ce17ee71533482deb", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21152, "size": 76, "sha256": "61bcaa8c992a542f638e89b40f6d4116270aad7ba2b1221efa81572f9827f843", "kind": "load info", "file": "load info.json"}
+  ]
+}

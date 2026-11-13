@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Top Hat.clo",
+  "origin": "installation",
+  "size": 82030,
+  "sha256": "2bbdca6690c7358e7a55b5ab1475c6fd1ba3bb50860a508a79d5fc68adfb8175",
+  "manifest": {
+    "source": "Resource/Clothes/Top Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 14264
+    },
+    "sha256": {
+      "pe/headers.bin": "78c8a7e541b70bbe36456185c3e62dfb046ceff7c39f4b3f25d12238d0f49843",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "a3141fa81ec2c53c0a4202f8f01a46c45639fff9385eaadc08d29ecab8281cec",
+      "pe/.data.bin": "32977f71ae781d7b931bec107b2977446205f347d9a2bd617837d37043927283",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "13e9b49877c77662770178afffb230138d58d8019a8ebe1aff18c1a8a194e813"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATTOPHAT", "language": 1033, "codepage": 0, "rva": 21264, "size": 5750, "sha256": "92eede4f6131c43fb4c4b02f28ce768ae4fe823529692581f908c3ea9e3281c4", "kind": "lnz", "file": "lnz/CLOT_HATTOPHAT.clz"},
+    {"type": "SPR", "name": "CLOT_HATTOPHAT_AWAY", "language": 1033, "codepage": 0, "rva": 27016, "size": 7484, "sha256": "49d62836ec333c3276238231c8382be94753e83cff3906187cb11910158cd23b", "kind": "sprites", "file": "sprites/CLOT_HATTOPHAT_AWAY.spr", "note": {"preview": "sprites/CLOT_HATTOPHAT_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATTOPHAT", "language": 1033, "codepage": 0, "rva": 21216, "size": 42, "sha256": "8bc52a1fdc592d582fdcbad9d4b67f844bb0981da52538a36d3424755e71b9e2", "kind": "text", "file": "text/BEVENT_CLOT_HATTOPHAT.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATTOPHAT", "language": 1033, "codepage": 0, "rva": 34504, "size": 68, "sha256": "f8982498a093875cefc6bd852fe1ed83b541e329e248aaa53b1a0d4f81dd8cc2", "kind": "text", "file": "text/SOUNDS_CLOT_HATTOPHAT.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 34576, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 34656, "size": 88, "sha256": "6304f64b33d019370f2267d6fb3c0430188c0a44cb6daa3d595fac54a364356e", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "066997e1610af859cd109aca491ef9cba86e11880a4ae90de774338043a69abe", "kind": "load info", "file": "load info.json"}
+  ]
+}

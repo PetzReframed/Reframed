@@ -1,0 +1,93 @@
+; japanese bobtail kitten
+
+[Default Linez File]
+\ptzfiles\cat\jb\jb.lnz
+
+[Head Enlargement];adult 105 0;120 -12
+126
+0					
+
+[Face Extension];adult 2
+-1
+
+[Body Extension];adult 0
+-20
+
+[Leg Extension];adult 10, 13
+4								
+7								
+
+[Feet Enlargement];adult 85, -1
+95							
+-1							
+
+[Ear Extension];adult 95	
+92
+
+[Default Scales];was 110 115; before was 88 112
+84		;normal pet scale
+106		;normal ball scale
+
+
+[Project Ball]
+;tail
+43, 44, 50
+44, 45, 50
+45, 46, 50
+46, 47, 40
+47, 48, 40		
+;feet
+41, 34, 60
+42, 35, 60
+63, 22, 60
+64, 23, 60
+;legs
+38, 12, 60
+39, 13, 60
+63, 12, 75
+64, 13, 75
+0, 32, 80
+1, 33, 80
+12, 63, 70
+13, 64, 70
+
+
+[Ball Size Override]
+43,	0
+44,	-2
+45,	-2
+46,	-1
+47,	-3
+48,	-4
+14,	-1
+15,	-1
+27,	6
+28,	6
+36,	4
+12,	-5
+13,	-5
+30,	-11
+31,	-11
+3,	-16
+2,	-12
+24,	-25
+0,	0
+1,	0
+63,	-6
+64,	-6
+40,	-16
+4, -28
+5, -28
+7, -8
+34, 5
+35, 5
+
+
+[Fuzz Override]
+4, 1
+5, 1
+8, 0
+9, 0
+10, 0
+11, 0
+24, 1

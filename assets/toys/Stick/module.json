@@ -1,0 +1,82 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Stick.toy",
+  "origin": "installation",
+  "size": 110252,
+  "sha256": "d44b774b51614f1fef1ff407763bfacab946bd396078ff840de262e7dd31ab94",
+  "manifest": {
+    "source": "Resource/Toyz/Stick.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 49152,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 65536,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 69632,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 46944
+    },
+    "sha256": {
+      "pe/headers.bin": "e14b284f799dbae960b87073cc55e295a4a2349c181590243ebac465686eecee",
+      "pe/.text.bin": "edf6fdca10f68a4c65e84d36b504af945bb35880b44b84b5537694d29b78e6d2",
+      "pe/.rdata.bin": "9f872c3a731f1f6e279e258eca3d1358f17cf5ac0381d6d7f89d5086134e0cd7",
+      "pe/.data.bin": "eebd4a7102a23b3210d58ef5b7fce768337cae8dd327ac4d86487a061cf0ff66",
+      "pe/.reloc.bin": "abe559a12487ed9a859d873c75e7f400cfa5cdce29016ec447822b38d63e5f6e",
+      "pe/debug.bin": "fd32a5dbb1a8db071bdcc3b5d8abd04d42de35aae98ae7d0cc67ae1716c2ed77"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Driftwood/pe/.reloc.bin",
+    "pe/.text.bin": "toys/Driftwood/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "STIC_X1", "language": 1033, "codepage": 0, "rva": 17664, "size": 1809, "sha256": "593f327fd4c5f267ae45d5af0ccb1626735eb45da187c7074d8f965068b3ae61", "kind": "sprites", "file": "sprites/STIC_X1.spr", "note": {"label": "Stick", "preview": "sprites/STIC_X1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "STIC_X1_AWAY", "language": 1033, "codepage": 0, "rva": 19480, "size": 3162, "sha256": "f30e5e500e8d5a7031b8a20e2954abc4ac83d3a3878690c887414bf49a627453", "kind": "sprites", "file": "sprites/STIC_X1_AWAY.spr", "note": {"preview": "sprites/STIC_X1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_STIC_X1", "language": 1033, "codepage": 0, "rva": 22648, "size": 42, "sha256": "9aeb40755eca89c093c1f9390350f0fe84b7ac2cf6667a520d4f897031765e07", "kind": "text", "file": "text/BEVENT_STIC_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_STIC_X1", "language": 1033, "codepage": 0, "rva": 22696, "size": 194, "sha256": "57976e297b6abc5f4a31a596dbd0ed1ffc632ad6d9ac6d0d164fcc8b1d7614dd", "kind": "text", "file": "text/SOUNDS_STIC_X1.txt"},
+    {"type": "WAV", "name": "FOSTICKDROP1", "language": 1033, "codepage": 0, "rva": 22896, "size": 6716, "sha256": "f031730a2f68dfc3dba053bdcbd0cb0e420b3134a306f12214386a6175474977", "kind": "sounds", "file": "sounds/FOSTICKDROP1.wav", "note": {"label": "fostickdrop1"}},
+    {"type": "WAV", "name": "FOSTICKDROP2", "language": 1033, "codepage": 0, "rva": 29616, "size": 6204, "sha256": "46fc584a6aacc9a6693fc44e395dfc427da822ccb28ce3cda8fa1582d23b88b9", "kind": "sounds", "file": "sounds/FOSTICKDROP2.wav", "note": {"label": "fostickdrop2"}},
+    {"type": "WAV", "name": "FOSTICKDROP4", "language": 1033, "codepage": 0, "rva": 35824, "size": 4156, "sha256": "57f6147c216bc2017d79a28f68dcccddaf32e4bd89ab4ff7bf56029ed4d6db7c", "kind": "sounds", "file": "sounds/FOSTICKDROP4.wav", "note": {"label": "fostickdrop4"}},
+    {"type": "WAV", "name": "FOSTICKDROP6", "language": 1033, "codepage": 0, "rva": 39984, "size": 5180, "sha256": "7df071569610a97c0cd7b1dc6aab9a21e5af349098e0bba635a55e31c2463778", "kind": "sounds", "file": "sounds/FOSTICKDROP6.wav", "note": {"label": "fostickdrop6"}},
+    {"type": "WAV", "name": "FOSTICKPICK1", "language": 1033, "codepage": 0, "rva": 45168, "size": 3644, "sha256": "29560850cc361850f5ec2132f667bb7643f51a0a36d97989b32c399d587cf266", "kind": "sounds", "file": "sounds/FOSTICKPICK1.wav", "note": {"label": "fostickpick1"}},
+    {"type": "WAV", "name": "FOSTICKPICK2", "language": 1033, "codepage": 0, "rva": 48816, "size": 4668, "sha256": "5798dd595371191da0be483e8bb4f9719ea538269b5b7982b008c5e3528f7893", "kind": "sounds", "file": "sounds/FOSTICKPICK2.wav", "note": {"label": "fostickpick2"}},
+    {"type": "WAV", "name": "FOSTICKPICK3", "language": 1033, "codepage": 0, "rva": 53488, "size": 4668, "sha256": "fd35bf9be6147e9dc5f1b4eccd84364600c580a49c30585f28eb8271865ad0ff", "kind": "sounds", "file": "sounds/FOSTICKPICK3.wav", "note": {"label": "fostickpick3"}},
+    {"type": "WAV", "name": "FOSTICKPICK5", "language": 1033, "codepage": 0, "rva": 58160, "size": 5010, "sha256": "54d68d3e5d993e22a389b1231e45293af837fcc3717868751f2da9f70bcbf7c9", "kind": "sounds", "file": "sounds/FOSTICKPICK5.wav", "note": {"label": "fostickpick5", "shipped": {"riffSize": 5010, "dataSize": 4915}, "wavSha256": "56b87345a80dc61d6525246f3173c55ad6f1ad9601a60bd8127385e5e9f84bd1"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 63176, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 63256, "size": 66, "sha256": "cf71b2d7cd80ab53f10dab512bac03b44fa174655a3c9d7ae144e3801f5226df", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17584, "size": 76, "sha256": "619cb48f1c942bb4d9625b3985827d12e742bbe50048c4cdb975e84796806047", "kind": "load info", "file": "load info.json"}
+  ]
+}

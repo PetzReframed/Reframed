@@ -1,0 +1,19 @@
+{
+  "template": "DIALOG",
+  "caption": "Confirm Web Connection",
+  "x": 49,
+  "y": 62,
+  "width": 194,
+  "height": 98,
+  "style": "0x90C808C0",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "YES", "x": 25, "y": 56, "width": 66, "height": 14, "style": "0x50010001", "exStyle": "0x00000000"},
+    {"id": 2, "class": "Button", "text": "NO", "x": 105, "y": 56, "width": 63, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 65535, "class": "Static", "text": "Do you want to connect to the Ubi Soft Entertainment World Wide Web site at this time?  You will need to have a Web Browser installed and an Internet Service Provider for this to work.", "x": 24, "y": 7, "width": 148, "height": 40, "style": "0x50020000", "exStyle": "0x00000000"},
+    {"id": 1117, "class": "Button", "text": "Don't Ask for Confirmation Next Time", "x": 34, "y": 80, "width": 127, "height": 9, "style": "0x50010003", "exStyle": "0x00000000"}
+  ]
+}

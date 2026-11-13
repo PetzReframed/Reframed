@@ -16,8 +16,8 @@ export function createNativePetRegistryOffspring(world){
  function rebuildPath(info){
   const species=info.field310,breed=string(info.field102),prefix=species===1?'\\Resource\\Dogz\\':'\\Resource\\Catz\\',extension=species===1?'.dog':'.cat';
   const output=info.field202;let at=0;const write=n=>{if(at>=output.length)fail('bounded breed path');output[at++]=n;};
-  //Port switch (native-pigs-bunnies.js): a saved dependent pig or bunny follows its moved breed file.
-  const path=nativePigsBunniesFilePath(`C:\\Petz${prefix}${String.fromCharCode(...breed.subarray(0,-1))}${extension}`,world.nativePigsBunnies===true).slice(7);
+  //Port switches (native-pigs-bunnies.js): a saved dependent pig or bunny follows its moved breed file while its animal is on.
+  const path=nativePigsBunniesFilePath(`C:\\Petz${prefix}${String.fromCharCode(...breed.subarray(0,-1))}${extension}`,world.nativePigsBunnies).slice(7);
   for(const c of path)write(c.charCodeAt(0));write(0);return info;
  }
  function appendTime(vector,modified){

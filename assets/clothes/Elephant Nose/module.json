@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Elephant Nose.clo",
+  "origin": "installation",
+  "size": 78028,
+  "sha256": "8634ef0ed29266881495df6e6796c3b9f54e9367761d10a1d941817b9510c1e5",
+  "manifest": {
+    "source": "Resource/Clothes/Elephant Nose.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 8424
+    },
+    "sha256": {
+      "pe/headers.bin": "8276b43064ec6dbc9f063e3e8d47588fd0ff95142301ef59e1303b4e2afbfa41",
+      "pe/.text.bin": "19ecfbbfbed34df5f4757a66295d241809028551785b106bf090894694c88e9e",
+      "pe/.rdata.bin": "c3b95ce1a025eea7eaa4f5328104b54d202cb7ed3e7b8e540f989e955a8cd7d1",
+      "pe/.data.bin": "72ffb73a0b1db85490da2c6bbf7f445eaec616ca94712f8b24e3be226631e52e",
+      "pe/.reloc.bin": "8deb4a0292135560b3a1ed23e0281b5e3b5cf56a6aad074502d9f09c56ddb543",
+      "pe/debug.bin": "82a4dfc9c17439e7c655e974ad402d5070982ababac21f535c40f7615b3189c3"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Elephant Ears/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Elephant Ears/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "ELEPHANT2", "language": 1033, "codepage": 0, "rva": 26528, "size": 2100, "sha256": "b615e00c97b9af5c3a5fcb0fd858bb153748ad80dddd2e53e28ba5529ee4d1c6", "kind": "bitmaps", "file": "bitmaps/ELEPHANT2.bmp"},
+    {"type": "CLZ", "name": "CLOT_NOSEELEPHANT", "language": 1033, "codepage": 0, "rva": 21392, "size": 2017, "sha256": "b10847265e50571cea7d2ca694bcad1bdc12a9cdb6535759b12bdfada0662020", "kind": "lnz", "file": "lnz/CLOT_NOSEELEPHANT.clz"},
+    {"type": "SPR", "name": "CLOT_NOSEELEPHANT_AWAY", "language": 1033, "codepage": 0, "rva": 23416, "size": 3111, "sha256": "6efc878533d2cfc159a2dd5eadf96a7806e9ab4b0cc58b319a54c5cef6d7ebf4", "kind": "sprites", "file": "sprites/CLOT_NOSEELEPHANT_AWAY.spr", "note": {"preview": "sprites/CLOT_NOSEELEPHANT_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_NOSEELEPHANT", "language": 1033, "codepage": 0, "rva": 21344, "size": 42, "sha256": "329caaa1712a8a0f287bce93bc06c0fa9fdb027ff935d5e72e2bc1de4d8fc9c8", "kind": "text", "file": "text/BEVENT_CLOT_NOSEELEPHANT.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_NOSEELEPHANT", "language": 1033, "codepage": 0, "rva": 28632, "size": 66, "sha256": "72769150eb55f8b9b8355af604b4d1ae5fec6538747e2b11f50ffdfd7c92818b", "kind": "text", "file": "text/SOUNDS_CLOT_NOSEELEPHANT.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 28704, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 28784, "size": 118, "sha256": "0a4b7f8bb6c83126bfe5e3c21bd90bb6c0b25f7c2d0aa47cfb4a4c7af3af3ddb", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21264, "size": 76, "sha256": "9ad10816d40f4a6ef9013b582108bdc97572ac10df109bef74cd6d4bbe93ce2a", "kind": "load info", "file": "load info.json"}
+  ]
+}

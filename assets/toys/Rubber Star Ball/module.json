@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Rubber Star Ball.toy",
+  "origin": "installation",
+  "size": 271391,
+  "sha256": "2083c7df0fb7e22a67bb20c7d628b7ac72260262266f56d47cf4e2d1fc2bf471",
+  "manifest": {
+    "source": "Resource/Toyz/Rubber Star Ball.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 212992,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 229376,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 233472,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 210512
+    },
+    "sha256": {
+      "pe/headers.bin": "6048bc2c8760f7dd0485bca2220c42f18206b4b3d28fcbf119ff7d5b58243e21",
+      "pe/.text.bin": "c9d202ba1543682675194bb26dfb2ac74874bfdd907a94bf95a0e6ccfa7a0ba0",
+      "pe/.rdata.bin": "d5be0cc42f26067522d84d1cb967fe2236f88bd4f5c473a5b036a49ef263c065",
+      "pe/.data.bin": "0aee133698f1fab6606bd65b75f19ce23307ef8fa6709a0a9a8acb95a3770087",
+      "pe/.reloc.bin": "2d8bf99eedb035ae0f25655ffbd3f36af7fb5162f607079d198127dfc365e363",
+      "pe/debug.bin": "61f73aadb63b10d81e15df1bc59e4ee6046adae3468bc1a741fd32186fa86ff4"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Rubber Duo Ball/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "BALL_S1", "language": 1033, "codepage": 0, "rva": 17120, "size": 201566, "sha256": "f6358240c2ac4a389eaae9ac076d29d0dba0a5aca80847a9374c7a571b0fc72c", "kind": "sprites", "file": "sprites/BALL_S1.spr", "note": {"label": "Rubber Star Ball", "preview": "sprites/BALL_S1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BALL_S1_AWAY", "language": 1033, "codepage": 0, "rva": 218688, "size": 3628, "sha256": "a7ba0bbec0c22e691ca8ce8d22c5ce695fd6e1e0549ae71e4b36cb67087ef218", "kind": "sprites", "file": "sprites/BALL_S1_AWAY.spr", "note": {"preview": "sprites/BALL_S1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BALL_S1", "language": 1033, "codepage": 0, "rva": 222320, "size": 42, "sha256": "f4482aa40896a8d2b7993d6609cd683a134180619ec631f1947cbaf1d09db92e", "kind": "text", "file": "text/BEVENT_BALL_S1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BALL_S1", "language": 1033, "codepage": 0, "rva": 222368, "size": 60, "sha256": "b65a01de6ad20d96b91592f77c22976247376871aa6013e679a698caea7e3567", "kind": "text", "file": "text/SOUNDS_BALL_S1.txt"},
+    {"type": "WAV", "name": "BALL", "language": 1033, "codepage": 0, "rva": 222432, "size": 4272, "sha256": "9bd93935eceb5843106ee5d823dedd62a9815710dd45d56167337d8d30d75b7a", "kind": "sounds", "file": "sounds/BALL.wav", "note": {"label": "ball"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 226704, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 226784, "size": 110, "sha256": "1bafb6d462654d41b7211560ee85f2f525f484f596c6811e69d71d2f3411c9d0", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17040, "size": 76, "sha256": "34a354955d4085894221f9aeaa4b4e5c46ea0cf9c6875435229b0151d98f9912", "kind": "load info", "file": "load info.json"}
+  ]
+}

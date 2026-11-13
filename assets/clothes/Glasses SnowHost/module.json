@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Glasses SnowHost.clo",
+  "origin": "installation",
+  "size": 114987,
+  "sha256": "d1ef97bf715bf6724d229db575ebe11b5b04795c7f9a8427488f4b6f0a656f46",
+  "manifest": {
+    "source": "Resource/Clothes/Glasses SnowHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 49152,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 69632,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 73728,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 45712
+    },
+    "sha256": {
+      "pe/headers.bin": "9a2197934875785e786d16f70144857aeef1de4a2f3445d29e0f539dc533b0f1",
+      "pe/.text.bin": "66322ac29557c547c40b89894aa0045766292ecd55ce52c95d5253e5b1159c65",
+      "pe/.rdata.bin": "683944fac2bc5cc554fc9f842dd559c9ec3c43c561d58e3cbfa5c5d9acb6b6f9",
+      "pe/.data.bin": "0bdda537deafa1c01773f80844b8c1588fc9d01fc0b691d22c803f6b7e5d0c69",
+      "pe/.reloc.bin": "4eea33270f5072ce39eeee15c624eefe61854d1191ede09661dbf136838e6e66",
+      "pe/debug.bin": "e20a4eaa5eb36c2dda7baeb82247a1268b1b1bc0cfd9ac00043a00ae7d2140ae"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Ski Goggles/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Admiral Hat SouthHost/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21408, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "CLZ", "name": "CLOT_GLASSESSNOWHOST", "language": 1033, "codepage": 0, "rva": 30680, "size": 4113, "sha256": "c673e4debd028faa5656e96a72945f4340fa7d3293ba3fdfcfac71be8780690b", "kind": "lnz", "file": "lnz/CLOT_GLASSESSNOWHOST.clz"},
+    {"type": "SPR", "name": "CLOT_GLASSESSNOWHOST", "language": 1033, "codepage": 0, "rva": 34800, "size": 21849, "sha256": "13caa905718372c733caaf474cb1e6f0f712c521f2b08f9402421037694c94a3", "kind": "sprites", "file": "sprites/CLOT_GLASSESSNOWHOST.spr", "note": {"label": "Glasses SnowHost", "preview": "sprites/CLOT_GLASSESSNOWHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_GLASSESSNOWHOST_AWAY", "language": 1033, "codepage": 0, "rva": 56656, "size": 9217, "sha256": "4f699981ea267d032d0b6a5623729f9fe83c3a1c72f8477e8b1f06bd4ed76ea6", "kind": "sprites", "file": "sprites/CLOT_GLASSESSNOWHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_GLASSESSNOWHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_GLASSESSNOWHOST", "language": 1033, "codepage": 0, "rva": 65880, "size": 42, "sha256": "d681401e7609905ca86a27f17bed511adf89dfe3bb1e8207a0dc828374a08c61", "kind": "text", "file": "text/BEVENT_CLOT_GLASSESSNOWHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_GLASSESSNOWHOST", "language": 1033, "codepage": 0, "rva": 65928, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_GLASSESSNOWHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 65976, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 66056, "size": 136, "sha256": "0064771c0486773b9bd11599817044c48d5d093183cf3d92eade98410dca5bfc", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21328, "size": 76, "sha256": "bd2c7359844a334866f29e0d62f4a0f49fe1fa176318e7c39647bb38a6320e9b", "kind": "load info", "file": "load info.json"}
+  ]
+}

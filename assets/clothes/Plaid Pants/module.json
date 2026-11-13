@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Plaid Pants.clo",
+  "origin": "installation",
+  "size": 116570,
+  "sha256": "a3404f9c6e181bee49412c679de8d55827dd188c0d70fd80cac74917517cfbf2",
+  "manifest": {
+    "source": "Resource/Clothes/Plaid Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 57120
+    },
+    "sha256": {
+      "pe/headers.bin": "421c87378568250b16a94ea9c2baacad192fe8249fd5fc90ed45e47fdb9ced81",
+      "pe/.text.bin": "e2bb884ca9978a03b264fe3ea37d9f6676c0c6c8a4fc9fabf6bab810225bc5d8",
+      "pe/.rdata.bin": "3743449b200d55c74025536a9de6bf46363fd80f7b28fb89aaa5a1acecd2c39c",
+      "pe/.data.bin": "6f0991a5998a8b7d8e3dc40545aaa9810a0bd75cc99829cae795894b4b465502",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "c46b16520b6bce024f59345feabf151a1b84680d5726a84c3f5df02b6e6aed51"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Argyle Sweater/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSPLAID", "language": 1033, "codepage": 0, "rva": 17184, "size": 1528, "sha256": "c970ae8201a88392e4a5c17dd491c71fe97b65cfbd337fb4251969d9148e5bda", "kind": "lnz", "file": "lnz/CLOT_PANTSPLAID.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSPLAID", "language": 1033, "codepage": 0, "rva": 18712, "size": 48740, "sha256": "dd119b60e5bfada46ebb37f3e162dce62380f8bdca132db7f81f00f2fbb69bbe", "kind": "sprites", "file": "sprites/CLOT_PANTSPLAID.spr", "note": {"label": "Plaid Pants", "preview": "sprites/CLOT_PANTSPLAID.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSPLAID_AWAY", "language": 1033, "codepage": 0, "rva": 67456, "size": 5698, "sha256": "8ebe112ac1c3b23af16c3a964510042b3d52242542e5f569c0c1b2af7d9d7088", "kind": "sprites", "file": "sprites/CLOT_PANTSPLAID_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSPLAID_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSPLAID", "language": 1033, "codepage": 0, "rva": 73160, "size": 84, "sha256": "3f2d46d7b36709a0cc1bd3b94e087701e849f47a068d18d1dad1480892a50b4e", "kind": "text", "file": "text/BEVENT_CLOT_PANTSPLAID.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSPLAID", "language": 1033, "codepage": 0, "rva": 73248, "size": 64, "sha256": "fff9bc8a006065b32fb36c91dfca9511a5e73aad95683d4c6e3dc730031e9dfa", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSPLAID.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 73312, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 73392, "size": 106, "sha256": "ca2719c9943393837ea52008066a5748c9150ed70effaf33420d1f091b0b688f", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17104, "size": 76, "sha256": "7ec756f355937b9667802fbda434634657edc8c46ae9c923a21625d89684e54f", "kind": "load info", "file": "load info.json"}
+  ]
+}

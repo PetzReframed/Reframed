@@ -1,0 +1,27 @@
+[Flat Clothing] ; Explorer sweater
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+Shirt
+; textures                           isremapable    width height (optional)
+\art\textures\Hair10.bmp             0
+\art\textures\Hair4.bmp		1
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+18      49     75     1     -1       1         0       1
+42      49     75     1     -1       1         0       1
+50      49     75     1     -1       1         0       1
+48      49     75     1     -1       1         0       1
+; 7      49     75     1     -1       1         0       1
+;31      49     75     1     -1       1         0       1
+;23      49     19     1     -1       1         0       1
+;47      49     19     1     -1       1         0       1
+#1 ; Cat
+38      49     75     1     -1       1         0       1
+39      49     75     1     -1       1         0       1
+ 6      49     75     1     -1       1         0       1
+ 2      49     75     1     -1       1         0       1
+;12      49     75     1     -1       1         0       1
+;13      49     75     1     -1       1         0       1
+;36      49     19     1     -1       1         0       1
+##
+end ; ballinfo

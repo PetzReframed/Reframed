@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Sponge.toy",
+  "origin": "installation",
+  "size": 193577,
+  "sha256": "78ec561e6727413f8eb727b0459cc4799a1f77bda3e365a2dfbc2012ed1037ad",
+  "manifest": {
+    "source": "Resource/Toyz/Sponge.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 135168,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 151552,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 155648,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 134384
+    },
+    "sha256": {
+      "pe/headers.bin": "dcea842c512a744ae0547316912b501e5e74cda075225143dd373e10e561f62e",
+      "pe/.text.bin": "e91ac5d93f8796a7f631ba7cc1f8b74002fdd63c37acab4cdbf6c2d89107783f",
+      "pe/.rdata.bin": "3d8a1a7bb744392574de523a9d9c22c257befbab6b438c85570e61bb4bfd2743",
+      "pe/.data.bin": "17a20c8365eb5aa26ed2b3660d2b1c6090073c6b85a663e994b9eef3196e1d7f",
+      "pe/.reloc.bin": "509133f957a536f6106c0413b14f6a601c31d7db410fe1f43714767b5b0eeb8a",
+      "pe/debug.bin": "e0b15de9e2a3d5de9f83581e0ca10fa0b5d922a6049817fda3e9b70660180018"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "SPON_S1", "language": 1033, "codepage": 0, "rva": 17328, "size": 87941, "sha256": "b37cda801c8f0a76a425a2050bb0b88be1e13d86229012d3f961d6119f696b73", "kind": "sprites", "file": "sprites/SPON_S1.spr", "note": {"label": "Sponge", "preview": "sprites/SPON_S1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SPON_S1_AWAY", "language": 1033, "codepage": 0, "rva": 105272, "size": 22790, "sha256": "f749e437bd9c284045a2d8e8ad2f32af52dac72e25f80a9313ec5486557ff6dd", "kind": "sprites", "file": "sprites/SPON_S1_AWAY.spr", "note": {"preview": "sprites/SPON_S1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_SPON_S1", "language": 1033, "codepage": 0, "rva": 128064, "size": 42, "sha256": "bb47e875ae0591e2e56dc27edaef4c9f70ca18c6888992f696d9c85ba25d1c96", "kind": "text", "file": "text/BEVENT_SPON_S1.txt"},
+    {"type": "TXT", "name": "SOUNDS_SPON_S1", "language": 1033, "codepage": 0, "rva": 128112, "size": 107, "sha256": "7cf7364b76f8be98f1da62b57d98712b0730604ed256af47e12c31cabb4e46ff", "kind": "text", "file": "text/SOUNDS_SPON_S1.txt"},
+    {"type": "WAV", "name": "TBRUSH1", "language": 1033, "codepage": 0, "rva": 128224, "size": 5212, "sha256": "ef2ab46d056f9423cf86b85c8f7cd796309b3969c3e68d81639102dd1d9f2c85", "kind": "sounds", "file": "sounds/TBRUSH1.wav", "note": {"label": "TBrush1", "shipped": {"riffSize": 5211, "dataSize": 5112}, "wavSha256": "f9de2ee20b771af7d3f2680c19cd22b57d2f35308bac7c00c02c1cc1c0c5f9c9"}},
+    {"type": "WAV", "name": "TBRUSH2", "language": 1033, "codepage": 0, "rva": 133440, "size": 6146, "sha256": "7bb95081ac2c44f42004648f60dc1b3dcc404bbda1e770f452a497e6f58286f3", "kind": "sounds", "file": "sounds/TBRUSH2.wav", "note": {"label": "TBrush2", "shipped": {"riffSize": 6146, "dataSize": 6044}, "wavSha256": "704152f491ceb2fb33f3849d0b70a6e530efdc472ea3016697a9712e5111df56"}},
+    {"type": "WAV", "name": "TBRUSH3", "language": 1033, "codepage": 0, "rva": 139592, "size": 5482, "sha256": "bdd7e208040ec80b84a249034c4e0d6103026643cdea5eb93dada43d15dedcb5", "kind": "sounds", "file": "sounds/TBRUSH3.wav", "note": {"label": "TBrush3", "shipped": {"riffSize": 5481, "dataSize": 5382}, "wavSha256": "3bd6eaa8c44c4dd7b4bc23e3a31f637809a40203083a1159620b8a3b897f5227"}},
+    {"type": "WAV", "name": "TBRUSH4", "language": 1033, "codepage": 0, "rva": 145080, "size": 5534, "sha256": "63494bea9b8574aa6dcd5107cce7b9b56e2984318f07343012fef11ea210a482", "kind": "sounds", "file": "sounds/TBRUSH4.wav", "note": {"label": "TBrush4", "shipped": {"riffSize": 5533, "dataSize": 5434}, "wavSha256": "6cec5bc0c13db4f20a4e91baa647c83af6cf7f9eb8349d1fa78a02c47e3e2a8f"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 150616, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 150696, "size": 70, "sha256": "affb255d40d360b56694eb6baa57e51f2a36fc8c4fc9dbf3e50c193952f80879", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17248, "size": 76, "sha256": "1cc48518ac0b4937dd3d413801675a5d4942a6cade0e84e0bf279a973c10d18b", "kind": "load info", "file": "load info.json"}
+  ]
+}

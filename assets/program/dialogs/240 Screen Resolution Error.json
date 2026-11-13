@@ -1,0 +1,17 @@
+{
+  "template": "DIALOG",
+  "caption": "Screen Resolution Error",
+  "x": 0,
+  "y": 0,
+  "width": 257,
+  "height": 92,
+  "style": "0x80C800C0",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 109, "y": 54, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000"},
+    {"id": 1326, "class": "Static", "text": "Your monitor resolution must be at 1024x768 and in 8 bit color mode (or higher) to run Petz 5.", "x": 36, "y": 22, "width": 195, "height": 26, "style": "0x50020001", "exStyle": "0x00000000"}
+  ]
+}

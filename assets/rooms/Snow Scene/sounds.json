@@ -1,0 +1,22 @@
+{
+ "ENV_BIRDCALLS01": {"file": "sounds/ENV_BIRDCALLS01.wav", "label": "env_birdcalls01", "format": "PCM 16-bit, 22050 Hz, mono, 3.427 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [242], "Area/Editor.env SOUNDS_AREA_EDITOR": [240]}},
+ "ENV_BIRDCALLS02": {"file": "sounds/ENV_BIRDCALLS02.wav", "label": "env_birdcalls02", "format": "PCM 16-bit, 22050 Hz, mono, 1.583 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [243], "Area/Editor.env SOUNDS_AREA_EDITOR": [241]}},
+ "ENV_BIRDCALLS03": {"file": "sounds/ENV_BIRDCALLS03.wav", "label": "env_birdcalls03", "format": "PCM 16-bit, 22050 Hz, mono, 3.113 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [244], "Area/Editor.env SOUNDS_AREA_EDITOR": [242]}},
+ "ENV_BIRDCALLS04": {"file": "sounds/ENV_BIRDCALLS04.wav", "label": "env_birdcalls04", "format": "PCM 16-bit, 22050 Hz, mono, 5.279 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [245], "Area/Editor.env SOUNDS_AREA_EDITOR": [243]}},
+ "ENV_BIRDCALLS05": {"file": "sounds/ENV_BIRDCALLS05.wav", "label": "env_birdcalls05", "format": "PCM 16-bit, 22050 Hz, mono, 7.197 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [246], "Area/Editor.env SOUNDS_AREA_EDITOR": [244]}},
+ "ENV_BIRDCALLS06": {"file": "sounds/ENV_BIRDCALLS06.wav", "label": "env_birdcalls06", "format": "PCM 16-bit, 22050 Hz, mono, 1.700 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [247], "Area/Editor.env SOUNDS_AREA_EDITOR": [245]}},
+ "ENV_BIRDCALLS07": {"file": "sounds/ENV_BIRDCALLS07.wav", "label": "env_birdcalls07", "format": "PCM 16-bit, 22050 Hz, mono, 1.658 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [248], "Area/Editor.env SOUNDS_AREA_EDITOR": [246]}},
+ "ENV_BIRDCALLS08": {"file": "sounds/ENV_BIRDCALLS08.wav", "label": "env_birdcalls08", "format": "PCM 16-bit, 22050 Hz, mono, 4.676 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [249], "Area/Editor.env SOUNDS_AREA_EDITOR": [247]}},
+ "ENV_BIRDCALLS09": {"file": "sounds/ENV_BIRDCALLS09.wav", "label": "env_birdcalls09", "format": "PCM 16-bit, 22050 Hz, mono, 4.952 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [250], "Area/Editor.env SOUNDS_AREA_EDITOR": [248]}},
+ "ENV_CHAINSAW01": {"file": "sounds/ENV_CHAINSAW01.wav", "label": "env_chainsaw01", "format": "IMA ADPCM, 22050 Hz, mono, 10.732 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [251]}},
+ "ENV_GEESE01": {"file": "sounds/ENV_GEESE01.wav", "label": "env_geese01", "format": "PCM 16-bit, 22050 Hz, mono, 8.375 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [240]}},
+ "ENV_GEESE02": {"file": "sounds/ENV_GEESE02.wav", "label": "env_geese02", "format": "PCM 16-bit, 22050 Hz, mono, 7.905 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [241]}},
+ "ENV_SLEIGHBELLS01": {"file": "sounds/ENV_SLEIGHBELLS01.wav", "label": "env_sleighbells01", "format": "PCM 16-bit, 22050 Hz, mono, 5.508 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [252]}},
+ "ENV_WIND01": {"file": "sounds/ENV_WIND01.wav", "label": "env_wind01", "format": "PCM 8-bit, 22050 Hz, mono, 5.007 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [253]}},
+ "ENV_WIND02": {"file": "sounds/ENV_WIND02.wav", "label": "env_wind02", "format": "PCM 8-bit, 22050 Hz, mono, 5.348 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [254]}},
+ "ENV_WIND03": {"file": "sounds/ENV_WIND03.wav", "label": "env_wind03", "format": "PCM 8-bit, 22050 Hz, mono, 14.733 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [255]}},
+ "ENV_WIND04": {"file": "sounds/ENV_WIND04.wav", "label": "env_wind04", "format": "PCM 8-bit, 22050 Hz, mono, 11.746 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [256]}},
+ "ENV_WOLFDISTANT01": {"file": "sounds/ENV_WOLFDISTANT01.wav", "label": "env_wolfdistant01", "format": "PCM 16-bit, 22050 Hz, mono, 3.736 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [257]}},
+ "ENV_WOLFDISTANT02": {"file": "sounds/ENV_WOLFDISTANT02.wav", "label": "env_wolfdistant02", "format": "PCM 16-bit, 22050 Hz, mono, 2.164 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [258]}},
+ "ENV_WOLFNEARBY01": {"file": "sounds/ENV_WOLFNEARBY01.wav", "label": "env_wolfnearby01", "format": "PCM 16-bit, 22050 Hz, mono, 3.718 s", "lists": {"Area/Snow Scene.env SOUNDS_AREA_SNOWSCENE": [259]}}
+}

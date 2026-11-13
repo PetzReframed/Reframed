@@ -73,12 +73,12 @@ test('the General Options port layout drops the logo and the Sound Effects group
   [0x527,'W',171,122,93,29,0x50000007],[0x528,'D',171,156,93,67,0x50020007],[0x40b,'Enabled',179,133,78,12,0x50010003],[0x4f8,'Radio1',177,166,75,12,0x50020009],[0x4f9,'Radio1',177,179,75,12,0x50020009],[0x4fa,'Radio1',177,193,75,12,0x50020009],[0x4fb,'Radio1',177,206,75,12,0x50020009]];
  const template=Object.freeze({width:268,height:281,style:0x90c808c0,controls:Object.freeze(rows.map(([id,title,x,y,width,height,style])=>Object.freeze({id,title,x,y,width,height,style})))});
  const out=browserGeneralOptionsLayout(template),at=(id,title)=>out.controls.find(c=>c.id===id&&(title===undefined||c.title===title)),shown=c=>Boolean(c.style&0x10000000);
- assert.equal(out.width,360);assert.equal(out.height,335);assert.equal(out.style,template.style);
+ assert.equal(out.width,360);assert.equal(out.height,317);assert.equal(out.style,template.style);
  assert.deepEqual(out.controls.map(c=>[c.id,c.title]),template.controls.map(c=>[c.id,c.title]),'native IDs, labels and order retained');
  assert.deepEqual(out.controls.map(c=>c.style&~0x10000000),template.controls.map(c=>c.style&~0x10000000),'only visibility styles change');
  for(const id of [0x405,0x3f8,0x401,0x403,0x52f,0x3fc,0x3fe,0x3f9])assert.equal(shown(at(id)),false);
  assert.ok(at(0x405).y>=out.height);
- assert.deepEqual([1,2,9].map(id=>at(id).y),[312,312,312],'common footer');
+ assert.deepEqual([1,2,9].map(id=>at(id).y),[294,294,294],'common footer');
  assert.deepEqual([1,2,9].map(id=>at(id).x),[130,206,282]);
  assert.ok(out.controls.filter(shown).every(c=>c.x>=0&&c.x+c.width<=out.width&&c.y+c.height<=out.height));
  assert.equal(at(0xffff,'Help').height,56,'room for feedback');
@@ -113,14 +113,14 @@ test('Cancel/error restore live previews; OK keeps them; repeated close is inert
  const ok=fixture();ok.fps.value='40';ok.fps.fire('change');ok.node.finish(0,null,{commandId:1});assert.equal(ok.frameRate.fps,40);
  const failed=fixture();failed.fps.value='60';failed.fps.fire('change');failed.node.finish(0,Error('failure'),{commandId:1});assert.equal(failed.frameRate.fps,20);
 });
-test('Pets groups reload preference and neglect protection, with rollback and policy',()=>{
- const pigs={enabled:true,set(v){this.enabled=v;}},neglect={enabled:false,set(v){this.enabled=v;}},offline={enabled:false,set(v){this.enabled=v;}};
- const node=createBrowserGeneralOptionsExtension({pigsBunnies:pigs,neglectPutAway:neglect,neglectOffline:offline})(doc,{units:{x:n=>n*2,y:n=>n*3}});
- const box=find(node,'Prevent neglect while put away'),pig=find(node,'Adoptable pigs and bunnies (on reload)');
- box.checked=true;box.fire('change');pig.checked=false;pig.fire('change');assert.equal(neglect.enabled,true);assert.equal(pigs.enabled,false);assert.equal(offline.enabled,false,'independent offline choice');
+test('Pets groups neglect protection, with rollback and policy; adoptable pigs and bunnies is in Local Files, not here',()=>{
+ const neglect={enabled:false,set(v){this.enabled=v;}},offline={enabled:false,set(v){this.enabled=v;}};
+ const node=createBrowserGeneralOptionsExtension({neglectPutAway:neglect,neglectOffline:offline})(doc,{units:{x:n=>n*2,y:n=>n*3}});
+ const box=find(node,'Prevent neglect while put away');assert.equal(find(node,'Adoptable pigs and bunnies (on reload)'),undefined);
+ box.checked=true;box.fire('change');assert.equal(neglect.enabled,true);assert.equal(offline.enabled,false,'independent offline choice');
  const closed=find(node,'Prevent neglect while game is closed');closed.checked=true;closed.fire('change');assert.equal(offline.enabled,true);
  assert.ok(node.children.some(c=>c.dataset.optionsGroup==='pets'&&c.style.left==='364px'));
- node.finish(2);assert.equal(neglect.enabled,false);assert.equal(offline.enabled,false);assert.equal(pigs.enabled,true);
+ node.finish(2);assert.equal(neglect.enabled,false);assert.equal(offline.enabled,false);
  const hidden=createBrowserGeneralOptionsExtension({neglectPutAway:neglect,uiConfiguration:{hidden:['menu.options.general_options.neglect_put_away']}})(doc);assert.equal(hidden,null);
 });
 
@@ -148,7 +148,7 @@ test('General translated Display labels retain rate values, numeric writes, roll
 });
 
 test('General translated checkboxes retain separate settings, subscriptions and OK/Cancel semantics',()=>{
- const controls=[['rateOverlay','general.fpsOverlay'],['voiceFeedback','general.voiceFeedback'],['weatherFast','general.fastWeather'],['pigsBunnies','general.adoptablePigsBunnies'],['neglectPutAway','general.neglectPutAway'],['neglectOffline','general.neglectOffline']];
+ const controls=[['rateOverlay','general.fpsOverlay'],['voiceFeedback','general.voiceFeedback'],['weatherFast','general.fastWeather'],['neglectPutAway','general.neglectPutAway'],['neglectOffline','general.neglectOffline']];
  const calls=[],services={},messages={'general.pets.title':'Animals'};
  for(const [key,id]of controls){const listeners=new Set();messages[id]='Label '+key;services[key]={enabled:false,set(value){this.enabled=value;calls.push([key,value]);for(const f of listeners)f();},subscribe(f){listeners.add(f);return()=>listeners.delete(f);}};}
  const i18n=createBrowserI18n({messages}),node=createBrowserGeneralOptionsExtension({...services,i18n})(doc);

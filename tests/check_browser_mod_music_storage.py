@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse,hashlib,json,subprocess,sys,time,threading,traceback,uuid
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 ROOT=Path(__file__).resolve().parents[1];HERE=Path(__file__).resolve().parent
 FILES=['web/browser-mod-music-storage.js','web/browser-mod-manifest-schema.js','web/browser-mod-music-profile.js','tests/browser-mod-music-idb-fixture.mjs','tests/check_browser_mod_music_storage.py']
 def child(out):

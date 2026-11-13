@@ -1,0 +1,2 @@
+Sounds root path=Art\Sprites\Toyz\Bowl_T1\Sounds
+platedrop.wav

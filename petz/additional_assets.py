@@ -59,18 +59,29 @@ def _destination(key: str) -> str:
     return key
 
 
-def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT) -> dict:
+def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT, tree: Path | None = None) -> dict:
     """Import an explicit version-1 plan, preserving existing sources and derivatives.
 
     Each files row supplies source, destination, sha256 and provenance. Existing
     filenames and byte-identical assets are rejected. Internal identity variants
     require exact reviewed conflicts, a reason and a separate effective ID.
     The server must be stopped. Failed writes roll back only newly created files.
+
+    A generated asset directory (python -m tools.assets build made it: build.json) is
+    made from the named tree, so the files go there: into assets/ where a person looks
+    for them (toys/<toy>/, clothes/<garment>/, textures/), marked as legacy downloads
+    in its index, and the directory is built again. Any other asset directory (an
+    imported or committed source tree) takes them in its source/ as before.
     """
     root = root.resolve()
     plan = json.loads(plan_path.read_text(encoding="utf-8-sig"))
     if not isinstance(plan, dict) or plan.get("version") != 1 or not isinstance(plan.get("files"), list) or not plan["files"]:
         raise AssetError("Expected a nonempty version-1 additional asset plan")
+    if (root / "build.json").is_file():
+        from tools.assets.build import ensure_built
+        from tools.assets.tree import GAME_ROOT
+        tree = (tree or GAME_ROOT).resolve()
+        ensure_built(root, tree)  # the checks below compare with what the tree makes today
     load_project_assets(root)
     manifest_path = root / "source" / "manifest.json"
     original_manifest = manifest_path.read_bytes()
@@ -155,6 +166,8 @@ def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT) -> dict:
         hashes.add(checksum)
         source_hashes[key] = checksum
         prepared.append((key, target, payload, entry))
+    if (root / "build.json").is_file():
+        return _import_into_tree(prepared, root, tree)
     lock = root / ".importing"
     try:
         stream = lock.open("x")
@@ -183,12 +196,44 @@ def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT) -> dict:
     return manifest
 
 
+def _import_into_tree(prepared: list, root: Path, tree: Path) -> dict:
+    """Add validated rows to the named tree as legacy downloads, then build root from it; on a failure the tree is
+    put back and root built again from it."""
+    from tools.assets.add import INDEX_FILES, add, take_back
+    from tools.assets.build import build
+    lock = tree / ".importing"
+    try:
+        stream = lock.open("x")
+    except FileExistsError as exc:
+        raise AssetError("Another asset import is active") from exc
+    try:
+        with stream:
+            stream.write("Adding reviewed additional resources to the asset tree; stop the server.\n")
+        rows = [(key, payload, "legacy download",
+                 # as the source manifest keeps it (sorted keys), which is what extract copies into the tree
+                 json.loads(json.dumps({k: v for k, v in entry.items() if k not in ("size", "sha256")}, sort_keys=True)))
+                for key, _, payload, entry in prepared]
+        before = {path: path.read_bytes() for path in (tree / name for name in INDEX_FILES) if path.is_file()}
+        written = add(rows, tree)
+        try:
+            build(tree, root)
+        except BaseException:
+            take_back(tree, set(written), before)
+            build(tree, root)
+            raise
+    finally:
+        lock.unlink()
+    load_project_assets(root)
+    return json.loads((root / "source" / "manifest.json").read_text(encoding="utf-8"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plan", required=True, type=Path)
     parser.add_argument("--assets-dir", type=Path, default=ASSET_ROOT)
+    parser.add_argument("--tree", type=Path, help="the named asset tree a generated --assets-dir is made from (default: assets/)")
     args = parser.parse_args()
-    manifest = import_additional_assets(args.plan, args.assets_dir)
+    manifest = import_additional_assets(args.plan, args.assets_dir, args.tree)
     print(f"Validated bundle: {len(manifest['files'])} source files")
 
 

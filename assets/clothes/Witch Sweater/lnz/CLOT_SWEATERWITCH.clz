@@ -1,0 +1,30 @@
+[Flat Clothing] ; Witch Top
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+Shirt
+; textures                           isremapable    width height (optional)
+\art\textures\hair10.bmp        0
+\art\textures\Hair10.bmp	1
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+18      35    -1      1     -1       1         0       1       
+42      35    -1      1     -1       1         0       1       
+50      35    -1      1     -1       1         0       1       
+48      35    -1      1     -1       1         0       1       
+ 7      35    -1      1     -1       1         0       1       
+31      35    -1      1     -1       1         0       1       
+23      25    -1      0     -1       1         0       1       
+47      25    -1      0     -1       1         0       1       
+54      35    -1      1     -1       1         0       1       
+#1 ; Cat
+38      35    -1      1     -1       1         0       1       
+39      35    -1      1     -1       1         0       1       
+ 6      35    -1      1     -1       1         0       1       
+ 2      35    -1      1     -1       1         0       1       
+12      35    -1      1     -1       1         0       1       
+13      35    -1      1     -1       1         0       1
+63      25    35      1      1       1         0       1       
+64      25    35      1      1       1         0       1        
+36      35    -1      1     -1       1         0       1      
+##
+end ; 

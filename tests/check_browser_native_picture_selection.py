@@ -19,7 +19,7 @@ from tests.check_browser_native_options import start
 from tests.check_browser_native_goto import SNAPSHOT, travel
 from tests.check_browser_native_kitchen_interaction import POINT, centre
 from tests.check_browser_native_wild_west_inventory import enter, ORIGINAL
-from tests.prepare_native_wild_west_candidate import DEFAULT_DESTINATION, module_overlays
+from tests.prepare_native_wild_west_candidate import module_overlays, served
 
 PICTURE = """async(R)=>{const{world:w,heap:h}=R.owners,a=w.global66a820.fieldc94,s=a.execution,b=s.field3d7c,d=b.field11c,text=p=>String.fromCharCode(...p).split('\\0')[0],pixels=d.fieldc?new Uint8Array(d.fieldc):new Uint8Array();
  return{rect:[s.field140,s.field144,s.field148,s.field14c],file:text(h.bytes(a,0x3c78,260)),type:b.fieldc,width:d.field4,height:d.field0,depth:d.field8,pixels:pixels.length?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pixels)),x=>x.toString(16).padStart(2,'0')).join(''):null,modal:w.getShlGlobals().field550,runtime:R.snapshot()};}"""
@@ -139,11 +139,11 @@ def run(browser, origin, runtime):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', choices=['main','worker'], default='worker')
-    parser.add_argument('--bundle', type=Path, default=DEFAULT_DESTINATION)
+    parser.add_argument('--bundle', type=Path, help='a prepared bundle folder; default: the shared bundle once it carries the candidate')
     args = parser.parse_args()
     sources = [ORIGINAL, ORIGINAL.parent/'Resource/Area/Wild West.env']
     before = {str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
-    overlays = module_overlays()
+    args.bundle, overlays = (args.bundle, module_overlays()) if args.bundle else served()
     base = handler_for(load_project_assets(), runtime_config={'hidden':[],'disabled':[],'skipPregame':True}, application_bundle_root=args.bundle)
     class Handler(base):
         def log_message(self,*args):

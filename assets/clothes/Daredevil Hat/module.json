@@ -1,0 +1,71 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Daredevil Hat.clo",
+  "origin": "installation",
+  "size": 77908,
+  "sha256": "6c23b628fa46bf6dee37afab52f50951eec51e903c0ded292274892fafd1ffcf",
+  "manifest": {
+    "source": "Resource/Clothes/Daredevil Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 9968
+    },
+    "sha256": {
+      "pe/headers.bin": "83126e9539a261bc98840a64701b03a86c3dc4ca8171fe114004e19d2ff19943",
+      "pe/.text.bin": "1f7b897d5c12a439590e8684227ee978a50e3260e35be81dd69806dfbab7ddcb",
+      "pe/.rdata.bin": "f14562d03b56f053880ba45b476760b61811a05596f7fcfabf010d5fa90688d1",
+      "pe/.data.bin": "546337b204435194e45b433902f2e21a0f9e5bc57741580bf2d29d81aa26689e",
+      "pe/.reloc.bin": "95e29cbc1a8d8261443ad9d8783ff5be2f31124089ff8fc93a2378183d640303",
+      "pe/debug.bin": "e963b0e3c6e690d28d4916a74575d983aa6b90eaad986e33e1ccbc2aac9640a7"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "STARS2", "language": 1033, "codepage": 0, "rva": 28184, "size": 2068, "sha256": "0e68f5ecbd83aaf6ea3d4ca5abd9816b3f4406cf48b07a88bfdcef196d26681d", "kind": "bitmaps", "file": "bitmaps/STARS2.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATDARE", "language": 1033, "codepage": 0, "rva": 21344, "size": 3005, "sha256": "b7be7ad9375b1105ecc05147f4a8b953e759c80a88aa51b327a623a590b53dc1", "kind": "lnz", "file": "lnz/CLOT_HATDARE.clz"},
+    {"type": "SPR", "name": "CLOT_HATDARE_AWAY", "language": 1033, "codepage": 0, "rva": 24352, "size": 3761, "sha256": "4bbb0eadd909b70f0a6ea889318d24b6e949823200db121cfbccb800477d91c6", "kind": "sprites", "file": "sprites/CLOT_HATDARE_AWAY.spr", "note": {"preview": "sprites/CLOT_HATDARE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATDARE", "language": 1033, "codepage": 0, "rva": 21296, "size": 42, "sha256": "b99cfa2d2086a397abeee880c5c9240607330287f1f165be7434d1be3c473dd3", "kind": "text", "file": "text/BEVENT_CLOT_HATDARE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATDARE", "language": 1033, "codepage": 0, "rva": 28120, "size": 61, "sha256": "482eb32e39c90294464e2219c25ff0a5a0830cd91b59f1eaebd8944a79918a38", "kind": "text", "file": "text/SOUNDS_CLOT_HATDARE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 30256, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 30336, "size": 108, "sha256": "4ea9e57ee631a85d49d34c13c1029c432fd7c198f4535d49445b7180fa010278", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21216, "size": 76, "sha256": "d730e4ac17196b4c28320473ed94326b1c6ff5815bdfd82f141fb4673e870d98", "kind": "load info", "file": "load info.json"}
+  ]
+}

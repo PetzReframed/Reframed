@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Chainmail Pants.clo",
+  "origin": "installation",
+  "size": 120686,
+  "sha256": "1822e7f7715b37c150b3960a34d33c2506cc7367ef93c27d24dc8ad09bc0c6d3",
+  "manifest": {
+    "source": "Resource/Clothes/Chainmail Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 58648
+    },
+    "sha256": {
+      "pe/headers.bin": "35b2b6ff35d381112cb43fa4b10a3f1d608373a176f0d10610daf5b01bde3709",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "516d859936f5dffdfba005586663717a2587a89d8b355b34909882c4454a5b44",
+      "pe/.data.bin": "5d2884036a6052035cae9e2d66752fa12fd9e78e2e313562f8a1e1764aa80572",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "bd893fea788e20cc9eae0061589790163a1a563e31658195be0e312f1844ea5a"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "CHAINMAIL2", "language": 1033, "codepage": 0, "rva": 17328, "size": 2100, "sha256": "1654315570fcabe63f7b009dddef73326ca888010bde350581464b4e002304cf", "kind": "bitmaps", "file": "bitmaps/CHAINMAIL2.bmp"},
+    {"type": "CLZ", "name": "CLOT_PANTSCHAIN", "language": 1033, "codepage": 0, "rva": 19432, "size": 1516, "sha256": "d3d48f3a02838dd94805dad6324d97fad04ac0dccc84f1daa64451c19a6b44dd", "kind": "lnz", "file": "lnz/CLOT_PANTSCHAIN.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSCHAIN", "language": 1033, "codepage": 0, "rva": 20952, "size": 48108, "sha256": "c5f61f82a64dae641c402b66aa08474c4bc2e84834027f00c8577f81aac3ade1", "kind": "sprites", "file": "sprites/CLOT_PANTSCHAIN.spr", "note": {"label": "Chainmail Pants", "preview": "sprites/CLOT_PANTSCHAIN.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSCHAIN_AWAY", "language": 1033, "codepage": 0, "rva": 69064, "size": 5682, "sha256": "40ce1d0a0b008b5cdfb9eb91e6e61aad1f3e028fdcdc80375de1e577bf92b03d", "kind": "sprites", "file": "sprites/CLOT_PANTSCHAIN_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSCHAIN_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSCHAIN", "language": 1033, "codepage": 0, "rva": 17280, "size": 42, "sha256": "9025735496cfeb2b6f270fd0a6fb1e5313085bbe43896518f387a3dd100291a1", "kind": "text", "file": "text/BEVENT_CLOT_PANTSCHAIN.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSCHAIN", "language": 1033, "codepage": 0, "rva": 74752, "size": 69, "sha256": "47ace2ca56034fc477a15b224e241249905a78d83548718b79acfc17b3ddf905", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSCHAIN.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 74824, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 74904, "size": 122, "sha256": "ebdc1942db716535e2b6900d6e82c88890e62c7125008d93e5b9ee41d84c6b78", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17200, "size": 76, "sha256": "ee122cf99519dc999cb47bc6c14057ca4b805d1fb14814ebe5d4d86d21c63c66", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Twice the Fun!",
+  "x": 48,
+  "y": 48,
+  "width": 338,
+  "height": 253,
+  "style": "0x80C000C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 10001, "class": "Button", "text": "Next", "x": 24, "y": 230, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 10000, "class": "Button", "text": "Previous", "x": 84, "y": 230, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 10002, "class": "Button", "text": "Exit", "x": 144, "y": 230, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 9, "class": "Button", "text": "Help", "x": 204, "y": 230, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 2000, "class": "Button", "text": "How to Order", "x": 264, "y": 230, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 6000, "class": "Static", "text": "2050", "x": 7, "y": 22, "width": 324, "height": 188, "style": "0x4002000B", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

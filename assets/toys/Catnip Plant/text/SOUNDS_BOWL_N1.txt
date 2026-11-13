@@ -1,0 +1,4 @@
+Sounds root path=Art\Sprites\Toyz\Bowl_N1\Sounds
+bowldrop.wav
+tcatnip2.wav
+tcatnip3.wav

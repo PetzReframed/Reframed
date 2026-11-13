@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Knight Helmet.clo",
+  "origin": "installation",
+  "size": 82052,
+  "sha256": "880ba4537f083ae9bceda5e072c9ba3462f53206f6e637450b2335cbab15d90c",
+  "manifest": {
+    "source": "Resource/Clothes/Knight Helmet.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 15136
+    },
+    "sha256": {
+      "pe/headers.bin": "de649e5dd027fe5fcafd0e80d22d5da409fa2dfa90bae82766584e685e7e85f9",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "6a4566352080b3dbebf27cc46b7cbde6c1481c00147bec5dd51aaebee874bb25",
+      "pe/.data.bin": "f0e9b1939b99b0734cacf8de9ff6205e4df40fab87093958b26464d48786013f",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "69ff5f5ba76dd837b43eec40a284f1629290a9c95b6a09c89b82714913dc7eac"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HELMET", "language": 1033, "codepage": 0, "rva": 33248, "size": 2100, "sha256": "7507aa8752f9da29bc982dbef0d7cee2421ad0fbd21c0dae407b620cc1b03559", "kind": "bitmaps", "file": "bitmaps/HELMET.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATHELMET", "language": 1033, "codepage": 0, "rva": 21360, "size": 4312, "sha256": "033655e6003acf8ec258f35efaa3dcd289159b7840d06f168cac658145164c18", "kind": "lnz", "file": "lnz/CLOT_HATHELMET.clz"},
+    {"type": "SPR", "name": "CLOT_HATHELMET_AWAY", "language": 1033, "codepage": 0, "rva": 25672, "size": 7573, "sha256": "cc24b44ecf4e18b81c1b705a326ea8644d13ae80be65d9c9bf208fee6a2baea7", "kind": "sprites", "file": "sprites/CLOT_HATHELMET_AWAY.spr", "note": {"preview": "sprites/CLOT_HATHELMET_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATHELMET", "language": 1033, "codepage": 0, "rva": 21312, "size": 42, "sha256": "9a69166a1bb95a3120eef0958711e5ae528139504b347b671cc5b99f1074a49b", "kind": "text", "file": "text/BEVENT_CLOT_HATHELMET.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATHELMET", "language": 1033, "codepage": 0, "rva": 35352, "size": 68, "sha256": "afceb3e14df409765f014d665a186a79ce29aa9a832f3d07117ea92bd2054150", "kind": "text", "file": "text/SOUNDS_CLOT_HATHELMET.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 35424, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 35504, "size": 112, "sha256": "3627d08adc9860ad1ee0798cef5ae313e817cc7732c664441b616ef282c43df1", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21232, "size": 76, "sha256": "d3248bf7f0cec55b50070be7d19b96c2f3d684c958055ea7f3c52358f5c21a6f", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -11,7 +11,7 @@ defaults. The deployment restrictions use the same runtime-config fields as
   unsafe links are text, an http link is a JumpHtml link).
 - About... opens the original About Petz 5 dialog with the About page in a box
   above the original contents, captioned with its front-matter title (blank:
-  "About Petz5 Reframed"); an edited about.md shows on the next opening,
+  "About Petz 5 Reframed"); an edited about.md shows on the next opening,
   and a missing one shows an error in the box while the dialog still works.
 """
 import argparse
@@ -81,7 +81,7 @@ def run(browser, origin, runtime, pages):
         hidden = {'How To Order...', 'Startup Screens...'}
         shown = ['Browser guide...' if row == 'Help...' else row for row in original_help_menu() if row not in hidden]
         shown = [row for i, row in enumerate(shown) if row != '-' or shown[i - 1] != '-']  # a hidden run leaves one separator
-        assert out['menu'] == shown + ['Licence...', 'Renamed locked guide', 'Renamed command guide'], out
+        assert out['menu'] == shown[:1] + ['Report a Bug...'] + shown[1:] + ['Licence...', 'Renamed locked guide', 'Renamed command guide'], out  # the port's Report a Bug... follows Help...
         bar.get_by_role('menuitem', name='Help', exact=True).click()
         assert bar.locator('[data-ui-command="61320"]').is_disabled() and bar.locator('[data-ui-command="61321"]').is_disabled(), out
         assert bar.locator('[data-ui-command="61322"]').count() == 0 and bar.locator('[data-ui-command="20021"]').count() == 0, out
@@ -117,7 +117,7 @@ def run(browser, origin, runtime, pages):
             dialog.locator('[data-native-control-id="1"]').click(); dialog.wait_for(state='detached', timeout=60000)
 
         dialog = about(); out['about'] = about_box(dialog); close(dialog)
-        assert out['about']['caption'] == 'About Petz5 Reframed', out
+        assert out['about']['caption'] == 'About Petz 5 Reframed', out
         (pages / 'about.md').write_text(ABOUT, encoding='utf-8')
         dialog = about(); out['editedAbout'] = about_box(dialog)
         assert out['editedAbout']['caption'] == 'Edited about window' and out['editedAbout']['text'].startswith('Edited about box\nEdited about text with a link.'), out
@@ -128,7 +128,7 @@ def run(browser, origin, runtime, pages):
         close(dialog)
         (pages / 'about.md').write_text('---\ntitle:\n---\nNo title.', encoding='utf-8')
         dialog = about(); out['blankTitle'] = dialog.get_attribute('aria-label'); close(dialog)
-        assert out['blankTitle'] == 'About Petz5 Reframed', out
+        assert out['blankTitle'] == 'About Petz 5 Reframed', out
         (pages / 'about.md').unlink()
         dialog = about()
         out['missingAbout'] = dialog.locator('[data-port-about] [role=alert]').inner_text()

@@ -17,7 +17,7 @@ import time
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
-from tests.check_browser_native_options import start, menu
+from tests.check_browser_native_options import start, menu, unlock_supported_toys
 from tests.check_browser_native_cleanup import CASE
 from tests.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.fixture_pets import fixture_pet_path
@@ -74,12 +74,14 @@ def run(browser,origin,runtime):
         cheat=panel();assert cheat.get_by_label('Pet',exact=True).is_disabled()
         for label in ['Satisfy needs','Heal pet','Set age','Finish current pregnancy']:assert cheat.get_by_role('button',name=label,exact=True).is_disabled()
         assert initial['inventory']['rooms']['available']==initial['inventory']['rooms']['total']>0,initial
+        # The panel opens on its Pets tab: the travel rooms are on the Rooms tab and the toys on the Toys tab.
+        cheat.get_by_role('tab',name='Rooms',exact=True).click()
         assert cheat.get_by_role('button',name='Unlock travel rooms',exact=True).is_disabled()
         assert 'All supported travel rooms are already available.' in cheat.inner_text()
-        apply(cheat,'Unlock supported toys');unlocked=native(page,CHEATS);after_case=native(page,CASE)
+        unlock_supported_toys(cheat);settled();unlocked=native(page,CHEATS);after_case=native(page,CASE)
         assert unlocked['inventory']['toys']['available']==unlocked['inventory']['toys']['total']>initial['inventory']['toys']['available'],unlocked
         assert set(before_case['rows'])<set(after_case['rows']) and len(after_case['rows'])==len(set(after_case['rows'])),after_case
-        apply(cheat,'Unlock supported toys');assert native(page,CASE)['rows']==after_case['rows'],'Repeated unlock duplicated Case rows'
+        unlock_supported_toys(cheat);settled();assert native(page,CASE)['rows']==after_case['rows'],'Repeated unlock duplicated Case rows'
         unlocked_details=native(page,CASE_DETAILS)
         screenshot=ROOT/f'local/cheat-options-{runtime}-inventory.png';page.screenshot(path=str(screenshot))
         last=cheat.get_by_role('button',name='Close',exact=True);last.focus();last.press('Tab');assert cheat.evaluate('(e)=>e.contains(document.activeElement)')

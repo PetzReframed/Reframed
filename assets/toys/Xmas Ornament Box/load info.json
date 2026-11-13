@@ -1,0 +1,6 @@
+{
+  "items": [
+    {"sprite": "Sprite_Xmas_O1", "name": "Xmas Ornament Box", "id": 10120, "flags": "0x00000003"},
+    {"sprite": "Sprite_Xmas_B1", "name": "Xmas Ornament", "id": 10121, "flags": "0x00000000"}
+  ]
+}

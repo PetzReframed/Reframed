@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Gray Dog Food Bowl.toy",
+  "origin": "installation",
+  "size": 366317,
+  "sha256": "6d038aca79e67fbfc1b1aceeb981010a361a69b26c59d61c4d7c5368506590d0",
+  "manifest": {
+    "source": "Resource/Toyz/Gray Dog Food Bowl.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 307200,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 323584,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 327680,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 306256
+    },
+    "sha256": {
+      "pe/headers.bin": "af0403e9c75f32a30d9f051da53e4f3228f412dd681c0ea61b9726f015f854f5",
+      "pe/.text.bin": "ba1b83918d7dde32f0b1326a36111a13ef4dbb93ed35a99ccd77bbbd50c5eeb3",
+      "pe/.rdata.bin": "6930afbe3dca3fc63b80d57021edbf8b0eba8e0eef3d55b93e4c6a8d1575886d",
+      "pe/.data.bin": "7774dad687a095ed1bd872ac6ea846297cf61950cc3372ac668cd71856e506da",
+      "pe/.reloc.bin": "a8c1990885c5ea17000695d8b2f88ed34e4939b684af5657774417e9d5c90e1d",
+      "pe/debug.bin": "2cb75b4ee40850073705dda313ae90ac61692f229612d63ad65895fb7290bf89"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Blue Dog Food Bowl/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "BOWL_D1", "language": 1033, "codepage": 0, "rva": 17136, "size": 296682, "sha256": "5fdc46c9f38eec4b584f16ab5be59cd0a22e9500e564569f139c2526bd0e86d4", "kind": "sprites", "file": "sprites/BOWL_D1.spr", "note": {"label": "Gray Dog Food Bowl", "preview": "sprites/BOWL_D1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BOWL_D1_AWAY", "language": 1033, "codepage": 0, "rva": 313824, "size": 3052, "sha256": "d24c71823349abd5eddfcdb663a628f6657fd79a7ee42ce1716820c4b7692e68", "kind": "sprites", "file": "sprites/BOWL_D1_AWAY.spr", "note": {"preview": "sprites/BOWL_D1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BOWL_D1", "language": 1033, "codepage": 0, "rva": 316880, "size": 42, "sha256": "8ecd668508c69599e4743e71c4508f0fd37b206f8f1952ff66956aceeb1ad460", "kind": "text", "file": "text/BEVENT_BOWL_D1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BOWL_D1", "language": 1033, "codepage": 0, "rva": 316928, "size": 64, "sha256": "2eacb51e14b03da5da28400518861016c0be96d22f2ed2cb92f6276dcbc92585", "kind": "text", "file": "text/SOUNDS_BOWL_D1.txt"},
+    {"type": "WAV", "name": "BOWLDROP", "language": 1033, "codepage": 0, "rva": 316992, "size": 5442, "sha256": "b07f9075014734d7fe329648ba07b1b5a5a45fd44561a8958aee13eeac225567", "kind": "sounds", "file": "sounds/BOWLDROP.wav", "note": {"label": "bowldrop", "shipped": {"riffSize": 5441, "dataSize": 5342}, "wavSha256": "ec32ab7bb7db74d1a0c12f96843b4244ff03c01f2e7f4aac38206bffd9d1334d"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 322440, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 322520, "size": 118, "sha256": "c3de923e6c4490ebcb8d25b62375d459d929a27b4197a0eb7f9f8ee2a0786e24", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17056, "size": 76, "sha256": "7def2a96c6514e6bbf2912ef7fc6f18a0fb172d3d60fdb71bc4f6c41ee657003", "kind": "load info", "file": "load info.json"}
+  ]
+}

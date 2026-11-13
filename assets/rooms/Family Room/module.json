@@ -1,0 +1,108 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Area/Family Room.env",
+  "origin": "installation",
+  "size": 15849282,
+  "sha256": "aa780ca840e5b7834451639e9aad0c655eb1e113fc49b4de0933074569bd58cb",
+  "manifest": {
+    "source": "Resource/Area/Family Room.env"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 20480,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 24576,
+        "size": 12288,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 40960,
+        "size": 15699968,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 15740928,
+        "size": 32768,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 15773696,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 40960,
+      "size": 15697656
+    },
+    "sha256": {
+      "pe/headers.bin": "aafb1d3a460f92cceaf5c6910778b8709e02443b26dd324f5c66ca0eb9b840f7",
+      "pe/.text.bin": "06f57cfa8f35bd375c7e7d46907f18ac4cbbaa95d99d1cac2d45da7ab4fd5b62",
+      "pe/.rdata.bin": "2ffded0e6d3c5e93f51a599c572f2a42f772483de240506d148441ac074a594c",
+      "pe/.data.bin": "bfde2d0fb4b8ce0d8ba636fc793e24d29771fc428c703d0176b8aec61f9c0083",
+      "pe/.reloc.bin": "7a77c2e52fa01b21b58231249dc771ed5237e5d55797387832e422b6ac5d71da",
+      "pe/debug.bin": "5f37ebd2ced556630ad1b32de99406b6dc83d290fb6d8b0a7aa2ec59bb9a1c2b"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "FAMILYROOM", "language": 1033, "codepage": 0, "rva": 44976, "size": 2359352, "sha256": "572a14c59dd2c618dc91e4275c08a5a73590e36a35d535dbe1bad6792e04003c", "kind": "bitmaps", "file": "bitmaps/FAMILYROOM.bmp"},
+    {"type": "BMP", "name": "FAMILYROOMN", "language": 1033, "codepage": 0, "rva": 2404328, "size": 2359352, "sha256": "870d5f2fe93fc9e15c4bcd99755e48de88fab63ea4e6d28e7dfb699a0d0506c1", "kind": "bitmaps", "file": "bitmaps/FAMILYROOMN.bmp"},
+    {"type": "BMP", "name": "FAMILYROOMR", "language": 1033, "codepage": 0, "rva": 4763680, "size": 2359352, "sha256": "3f73e02552bfe47302bcdfacf85a51455b8f01aad662bbadb0f882d4e27e0b04", "kind": "bitmaps", "file": "bitmaps/FAMILYROOMR.bmp"},
+    {"type": "BMP", "name": "ICON_FAMILYROOM", "language": 1033, "codepage": 0, "rva": 7123032, "size": 1776, "sha256": "056983543ca702d297b97dd0d215e8f09939ed231485bc3827e186b5ed24eccb", "kind": "bitmaps", "file": "bitmaps/ICON_FAMILYROOM.bmp"},
+    {"type": "SPR", "name": "DAYTOCLOUDY", "language": 1033, "codepage": 0, "rva": 7124808, "size": 4300380, "sha256": "01e8915edf68e4075ae9f80b5d1b8228a5109d6f630775401bca7b8b1256b96e", "kind": "sprites", "file": "sprites/DAYTOCLOUDY.spr", "note": {"preview": "sprites/DAYTOCLOUDY.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "FAMILYROOM_FIRE", "language": 1033, "codepage": 0, "rva": 11425192, "size": 1901490, "sha256": "10bc87dd894e8c146831a2c98a9246e5728360e2ec18032af9505d61232041d3", "kind": "sprites", "file": "sprites/FAMILYROOM_FIRE.spr", "note": {"preview": "sprites/FAMILYROOM_FIRE.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "FAMILYROOM_LAIR_A", "language": 1033, "codepage": 0, "rva": 13326688, "size": 6588, "sha256": "03a1c7faa9b35480ca71abc3eb12c735c05f739f95e8fc1cca9a5f70497bb205", "kind": "sprites", "file": "sprites/FAMILYROOM_LAIR_A.spr", "note": {"preview": "sprites/FAMILYROOM_LAIR_A.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "FAMILYROOM_LAIR_B", "language": 1033, "codepage": 0, "rva": 13333280, "size": 6601, "sha256": "64c7dcdd0effae1251249b050236f7cf369252c5c436cd53e566d94657f45ee9", "kind": "sprites", "file": "sprites/FAMILYROOM_LAIR_B.spr", "note": {"preview": "sprites/FAMILYROOM_LAIR_B.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "FAMILYROOM_RAIN", "language": 1033, "codepage": 0, "rva": 13339888, "size": 464727, "sha256": "e98058e2ab31f1c5c50c202405d9dd7a2e333960c86e7791b7107ef40c63f047", "kind": "sprites", "file": "sprites/FAMILYROOM_RAIN.spr", "note": {"preview": "sprites/FAMILYROOM_RAIN.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "FAMILYROOM_SEAT", "language": 1033, "codepage": 0, "rva": 13804616, "size": 4048, "sha256": "ff416a20682e4f1303c97c7e5004fd6e2b368ef15957ce013bfff003375342e8", "kind": "sprites", "file": "sprites/FAMILYROOM_SEAT.spr", "note": {"preview": "sprites/FAMILYROOM_SEAT.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "FAMILYROOM_SNOW", "language": 1033, "codepage": 0, "rva": 13808664, "size": 1018160, "sha256": "5613613d868d18e3a12d2cc300387da07c920625b524a2ea34a0fdc775e78be0", "kind": "sprites", "file": "sprites/FAMILYROOM_SNOW.spr", "note": {"preview": "sprites/FAMILYROOM_SNOW.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "FAMILYROOM_WINDOWA", "language": 1033, "codepage": 0, "rva": 14826824, "size": 91981, "sha256": "d3b0a340af4deb7c67091c2d416f26d12ae895573cc14e387c051e24f2c37321", "kind": "sprites", "file": "sprites/FAMILYROOM_WINDOWA.spr", "note": {"preview": "sprites/FAMILYROOM_WINDOWA.preview.png (all frames, game palette)"}},
+    {"type": "SRF", "name": "FAMILYROOM", "language": 1033, "codepage": 0, "rva": 14918808, "size": 13324, "sha256": "51c5eda7139399a9333da7fd35071a3896e46edd17df5b61d06b3b07ea10bf3e", "kind": "surface maps", "file": "surface maps/FAMILYROOM.json"},
+    {"type": "TXT", "name": "ABOUT_FAMILYROOM", "language": 1033, "codepage": 0, "rva": 14932136, "size": 15, "sha256": "8941a60906bdadb1c07c914ea80f346bf4561e9b85a81a4bf3e2daced99999c1", "kind": "text", "file": "text/ABOUT_FAMILYROOM.txt"},
+    {"type": "TXT", "name": "BEVENT_FAMILYROOM", "language": 1033, "codepage": 0, "rva": 14932152, "size": 129, "sha256": "6d771c5a1c75ddc8f434914774eb89e9a4fe9fc3d00e29b7f2ad28eca791a665", "kind": "text", "file": "text/BEVENT_FAMILYROOM.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_FAMILYROOM", "language": 1033, "codepage": 0, "rva": 14932288, "size": 10580, "sha256": "1be43577f7f7222a38b7ed9f97b1ba14b78d570bee8a8d6c08452fb0767b6067", "kind": "text", "file": "text/SOUNDS_AREA_FAMILYROOM.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_FAMILYROOM_FIRE", "language": 1033, "codepage": 0, "rva": 14942872, "size": 556, "sha256": "0b674ba3e7b494d8ed3892a56775b2f34cc1c6221b4f853cd06f03ca0e9bfe7a", "kind": "text", "file": "text/SOUNDS_AREA_FAMILYROOM_FIRE.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_FAMILYROOM_WINDOW", "language": 1033, "codepage": 0, "rva": 14943432, "size": 917, "sha256": "6948de236bc8a4546d87d3f6c2f74f4db5224c0b34db6679d90e144ed8a6b0c7", "kind": "text", "file": "text/SOUNDS_AREA_FAMILYROOM_WINDOW.txt"},
+    {"type": "WAV", "name": "ENV_FIRECRACKLE1", "language": 1033, "codepage": 0, "rva": 14944352, "size": 84260, "sha256": "2c9da675377d7d8151dfcaae442a7a9fb29117f7c33c7ffdc0049a4f4e9e9af0", "kind": "sounds", "file": "sounds/ENV_FIRECRACKLE1.wav", "note": {"label": "env_firecrackle1"}},
+    {"type": "WAV", "name": "ENV_FIRECRACKLE2", "language": 1033, "codepage": 0, "rva": 15028616, "size": 44400, "sha256": "742b55d89dcaf19692bfb56d50d7824b6d77998f711381a3fb850b783e1c23a6", "kind": "sounds", "file": "sounds/ENV_FIRECRACKLE2.wav", "note": {"label": "env_firecrackle2"}},
+    {"type": "WAV", "name": "ENV_FIRECRACKLE3", "language": 1033, "codepage": 0, "rva": 15073016, "size": 102204, "sha256": "cae948ae40f8fa175bf0a525557d7859ff09265804fec38ed78de1cb97d0dff1", "kind": "sounds", "file": "sounds/ENV_FIRECRACKLE3.wav", "note": {"label": "env_firecrackle3"}},
+    {"type": "WAV", "name": "ENV_FIREHISSFADEOUT", "language": 1033, "codepage": 0, "rva": 15175224, "size": 7284, "sha256": "1178120f2eee6590d635314b0cab3c0e76380a2943fd1842a3924d79059ef305", "kind": "sounds", "file": "sounds/ENV_FIREHISSFADEOUT.wav", "note": {"label": "env_firehissfadeout"}},
+    {"type": "WAV", "name": "ENV_FIREHISSLOOP", "language": 1033, "codepage": 0, "rva": 15182512, "size": 136592, "sha256": "00d6b425d66ea1feec987548ba2ea2b1703664e9d6d7fbcaf3a6c5f93504b02c", "kind": "sounds", "file": "sounds/ENV_FIREHISSLOOP.wav", "note": {"label": "env_firehissloop"}},
+    {"type": "WAV", "name": "ENV_FIREPLACESWITCH02", "language": 1033, "codepage": 0, "rva": 15319104, "size": 1000, "sha256": "728dd0d71ba7d6ca69afab3da40958990f9e3e0c7e75db778845bd72d2f0bdbc", "kind": "sounds", "file": "sounds/ENV_FIREPLACESWITCH02.wav", "note": {"label": "env_fireplaceswitch02"}},
+    {"type": "WAV", "name": "ENV_FIREPLACESWITCH04", "language": 1033, "codepage": 0, "rva": 15320104, "size": 1284, "sha256": "96e99673b9c359856fb84b5bb4156c6da3badc5745043b8fdfdc5d90d9150760", "kind": "sounds", "file": "sounds/ENV_FIREPLACESWITCH04.wav", "note": {"label": "env_fireplaceswitch04"}},
+    {"type": "WAV", "name": "ENV_FIREPLACESWITCH05", "language": 1033, "codepage": 0, "rva": 15321392, "size": 1196, "sha256": "7e09bbc93e4dc7f313ed23f9183b9ce55c22721dc3b3cc9e3f55ca624eadd3eb", "kind": "sounds", "file": "sounds/ENV_FIREPLACESWITCH05.wav", "note": {"label": "env_fireplaceswitch05"}},
+    {"type": "WAV", "name": "ENV_FIREPLACETURNON01", "language": 1033, "codepage": 0, "rva": 15322592, "size": 9468, "sha256": "b0fe31536129e0cf0d58846ce9244503b8d70408bbdde3bffd7c7a929d76e0f9", "kind": "sounds", "file": "sounds/ENV_FIREPLACETURNON01.wav", "note": {"label": "env_fireplaceturnon01"}},
+    {"type": "WAV", "name": "FMRM_BIRDSCHIRP03", "language": 1033, "codepage": 0, "rva": 15332064, "size": 13996, "sha256": "56bd37d2a7f955d5e67f9ba740e280bfafea50b4506224ef4c4de43f58154c14", "kind": "sounds", "file": "sounds/FMRM_BIRDSCHIRP03.wav", "note": {"label": "fmrm_birdschirp03"}},
+    {"type": "WAV", "name": "FMRM_BIRDSCHIRP18", "language": 1033, "codepage": 0, "rva": 15346064, "size": 21804, "sha256": "ea4b26023739f20cbe75323c3f9856ee9816bbb5a3ef277f999de6534abc00e5", "kind": "sounds", "file": "sounds/FMRM_BIRDSCHIRP18.wav", "note": {"label": "fmrm_birdschirp18"}},
+    {"type": "WAV", "name": "FMRM_BIRDSCHIRP19", "language": 1033, "codepage": 0, "rva": 15367872, "size": 5420, "sha256": "72a5993fd40818846e9b4ed33d02a6b6da94cfc4d06d564ab2151217ab73272e", "kind": "sounds", "file": "sounds/FMRM_BIRDSCHIRP19.wav", "note": {"label": "fmrm_birdschirp19"}},
+    {"type": "WAV", "name": "FMRM_BIRDSCHIRPING23", "language": 1033, "codepage": 0, "rva": 15373296, "size": 14124, "sha256": "27d7638555584117ad60da1a67f00a23f2e98ab85ccf208729aa5e08c2bbe250", "kind": "sounds", "file": "sounds/FMRM_BIRDSCHIRPING23.wav", "note": {"label": "fmrm_birdschirping23"}},
+    {"type": "WAV", "name": "FMRM_BIRDSCHIRPING24", "language": 1033, "codepage": 0, "rva": 15387424, "size": 41516, "sha256": "1605e40a7512c74ffde559f1b73a22ddfe36a6d08e64d4b9fe87a23371b5bb81", "kind": "sounds", "file": "sounds/FMRM_BIRDSCHIRPING24.wav", "note": {"label": "fmrm_birdschirping24"}},
+    {"type": "WAV", "name": "FMRM_BIRDSCHIRPING25", "language": 1033, "codepage": 0, "rva": 15428944, "size": 51116, "sha256": "d9fbd94adf18681bffff6e5daab7f7f4c0cca2c60c7a21a2f17814b57cc74e48", "kind": "sounds", "file": "sounds/FMRM_BIRDSCHIRPING25.wav", "note": {"label": "fmrm_birdschirping25"}},
+    {"type": "WAV", "name": "FMRM_BIRDSCHIRPING26", "language": 1033, "codepage": 0, "rva": 15480064, "size": 35372, "sha256": "8c52ef370d52cdbf68f5c29a49de9b555ee4a4871fc7892e48982aa5c5f65cc9", "kind": "sounds", "file": "sounds/FMRM_BIRDSCHIRPING26.wav", "note": {"label": "fmrm_birdschirping26"}},
+    {"type": "WAV", "name": "FMRM_BIRDSCHIRPING27", "language": 1033, "codepage": 0, "rva": 15515440, "size": 40108, "sha256": "3038bd5e32a2dc70c204f3d6a28b82eabfad12eeabb47e5cfc5734f14c3bd11f", "kind": "sounds", "file": "sounds/FMRM_BIRDSCHIRPING27.wav", "note": {"label": "fmrm_birdschirping27"}},
+    {"type": "WAV", "name": "FMRM_BIRDSCHIRPING28", "language": 1033, "codepage": 0, "rva": 15555552, "size": 20034, "sha256": "50166bf569c13ea296194fc76e773d8bca41a796aab6671be09691ebb7a52330", "kind": "sounds", "file": "sounds/FMRM_BIRDSCHIRPING28.wav", "note": {"label": "fmrm_birdschirping28"}},
+    {"type": "WAV", "name": "FMRM_BIRDSCHIRPING29", "language": 1033, "codepage": 0, "rva": 15575592, "size": 23084, "sha256": "de4b02b0c2f66d62eae349359315e52459140a26a09c21b7f2a0a9aee120b665", "kind": "sounds", "file": "sounds/FMRM_BIRDSCHIRPING29.wav", "note": {"label": "fmrm_birdschirping29"}},
+    {"type": "WAV", "name": "FMRM_BIRDSCHIRPING30", "language": 1033, "codepage": 0, "rva": 15598680, "size": 26480, "sha256": "367c2c21dcce2aa053faa9c401ccada5ea80934d50862ce91d6b5791bfd5972f", "kind": "sounds", "file": "sounds/FMRM_BIRDSCHIRPING30.wav", "note": {"label": "fmrm_birdschirping30"}},
+    {"type": "WAV", "name": "FMRM_BIRDSCHIRPING31", "language": 1033, "codepage": 0, "rva": 15625160, "size": 28972, "sha256": "e4781a99e907bb187350825d70bd761b01d291eb59b979eb59f04b37e9746b72", "kind": "sounds", "file": "sounds/FMRM_BIRDSCHIRPING31.wav", "note": {"label": "fmrm_birdschirping31"}},
+    {"type": "WAV", "name": "FMRM_BIRDSCHIRPING32", "language": 1033, "codepage": 0, "rva": 15654136, "size": 48372, "sha256": "46f384be071eb39e0c69515d1085e81a2ac352b78cdc5145da103facd3575579", "kind": "sounds", "file": "sounds/FMRM_BIRDSCHIRPING32.wav", "note": {"label": "fmrm_birdschirping32"}},
+    {"type": "WAV", "name": "FMRM_WINDOWCLOSE", "language": 1033, "codepage": 0, "rva": 15702512, "size": 20026, "sha256": "f33fbf8c6fe6b1981e6feff1248e1ce997f39716abbaccdfdb0bf315e7ccce5f", "kind": "sounds", "file": "sounds/FMRM_WINDOWCLOSE.wav", "note": {"label": "fmrm_windowclose"}},
+    {"type": "WAV", "name": "FMRM_WINDOWOPEN", "language": 1033, "codepage": 0, "rva": 15722544, "size": 15892, "sha256": "06a91dd83a546d0efea692ebaa905579f681e6d780bbe4dc73182a072e711a93", "kind": "sounds", "file": "sounds/FMRM_WINDOWOPEN.wav", "note": {"label": "fmrm_windowopen"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 15738440, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 15738520, "size": 96, "sha256": "6cbc91a9594acbb69fe7d8a4c8e4f716d7c3b66a743ed780a0feebc79a1eee70", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 44896, "size": 76, "sha256": "c26ff1ff5ffbece2b084f5ecfafe9b7c790551419c1d043def7b477a59610cd8", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Jingle Ball.toy",
+  "origin": "installation",
+  "size": 259186,
+  "sha256": "1a09ac8376f3943ffea8efcea604f976015d2fd4bea8e948ecb57f8e20d87855",
+  "manifest": {
+    "source": "Resource/Toyz/Jingle Ball.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 200704,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 217088,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 221184,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 198640
+    },
+    "sha256": {
+      "pe/headers.bin": "8c97229a0cd929148700a02c8613fd395e29c1bcce22aac66cd6a5d51e0dc8c3",
+      "pe/.text.bin": "85800d56b0fd04ff176eb06ad0d497df98b900f9ce026bf3f209bdd27b5b2f12",
+      "pe/.rdata.bin": "68a8a6eb80e29b909c813575aa681be2f73e433b436cbe55c30e0cf17ca8aee1",
+      "pe/.data.bin": "db0a93538437448f9f30f9286da97727cbb7969ba06c44fc5b8fa1b7a6acac21",
+      "pe/.reloc.bin": "2831faf13403fb1dc4f054bf9d0c8e65406895402606ef9468fec6f216d6acb1",
+      "pe/debug.bin": "292cdb43142a8ed3f351ebd8e2f454016179e802566fa0d14867e797698a6ab9"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "BALL_J1", "language": 1033, "codepage": 0, "rva": 17456, "size": 142046, "sha256": "ea44d224426d6850a1c7f889dc73f0d698ca417b0c7d4347dda76e24671dc5e4", "kind": "sprites", "file": "sprites/BALL_J1.spr", "note": {"label": "Jingle Ball", "preview": "sprites/BALL_J1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BALL_J1_AWAY", "language": 1033, "codepage": 0, "rva": 159504, "size": 2528, "sha256": "7633c0cd409d4de22c4ad18978fb17d97fe96b2f69182a772fee4ba604682735", "kind": "sprites", "file": "sprites/BALL_J1_AWAY.spr", "note": {"preview": "sprites/BALL_J1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BALL_J1", "language": 1033, "codepage": 0, "rva": 162032, "size": 42, "sha256": "96abd27121dbf14c9034b681d18df8539ad5e7ab0b076ad26f28657378b817f8", "kind": "text", "file": "text/BEVENT_BALL_J1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BALL_J1", "language": 1033, "codepage": 0, "rva": 162080, "size": 128, "sha256": "ed77b2a941cf44e75a41f674fd6ecc8cbe12a81e1f880657fc49613f881b277b", "kind": "text", "file": "text/SOUNDS_BALL_J1.txt"},
+    {"type": "WAV", "name": "TDROPA1", "language": 1033, "codepage": 0, "rva": 162208, "size": 8710, "sha256": "5ddc927cd81227d14b4bd592b6ee0e7ca5d2744f066518125265e66500fc07ec", "kind": "sounds", "file": "sounds/TDROPA1.wav", "note": {"label": "TDropA1", "shipped": {"riffSize": 8709, "dataSize": 8589}, "wavSha256": "261290a0688a6907cdfb0a0d7639afb3f9999766cf30f512054d4cbe5eed8cdb"}},
+    {"type": "WAV", "name": "TDROPA2", "language": 1033, "codepage": 0, "rva": 170920, "size": 11748, "sha256": "50c5cf2973ca74d2638dfa5971035203dfafd9a3a837e04060b87d1e177508ba", "kind": "sounds", "file": "sounds/TDROPA2.wav", "note": {"label": "TDropA2", "shipped": {"riffSize": 11747, "dataSize": 11606}, "wavSha256": "17181fd98cef6e15beba32de7c1462913487f2da8300d8c06ac23c6a6ce77e02"}},
+    {"type": "WAV", "name": "TROLLA1", "language": 1033, "codepage": 0, "rva": 182672, "size": 11406, "sha256": "6cae9899189814a706d20f2bfe28b7c6188c6302491a18cb70e049f9b548372a", "kind": "sounds", "file": "sounds/TROLLA1.wav", "note": {"label": "TRollA1", "shipped": {"riffSize": 11405, "dataSize": 11264}, "wavSha256": "42570a7df8a32466a91f4abb50ce295291e15f28a731cbe17c7500cc23def41c"}},
+    {"type": "WAV", "name": "TROLLA2", "language": 1033, "codepage": 0, "rva": 194080, "size": 7796, "sha256": "d18aada51debbe47f2676c0f6d2b64c0c2e25b8b971260b3c85a52a24083374c", "kind": "sounds", "file": "sounds/TROLLA2.wav", "note": {"label": "TRollA2", "shipped": {"riffSize": 7796, "dataSize": 7680}, "wavSha256": "b83f3b4e60a8fb47e0985537b707f307b2a2adc45f0012b1ad2ea4c4f678383f"}},
+    {"type": "WAV", "name": "TROLLA3", "language": 1033, "codepage": 0, "rva": 201880, "size": 7796, "sha256": "5356a3a96e54bf8236ab43b92a3f0504d9a121e322605d81ca78fbca125bc1c3", "kind": "sounds", "file": "sounds/TROLLA3.wav", "note": {"label": "TRollA3", "shipped": {"riffSize": 7796, "dataSize": 7680}, "wavSha256": "14d29d246440a653d10bc65b49c49183f55754533c682101984704525e5b82ed"}},
+    {"type": "WAV", "name": "TROLLA4", "language": 1033, "codepage": 0, "rva": 209680, "size": 5164, "sha256": "adadf658128f33f5f08cef27febf9630a4ceb4aeac26f4ef6d7adeb791e23f76", "kind": "sounds", "file": "sounds/TROLLA4.wav", "note": {"label": "TRollA4", "shipped": {"riffSize": 5163, "dataSize": 5067}, "wavSha256": "23a13e07a67de49b8c841025e79f152dd2fe7e8c6a567999b6cc66bfacc5ac8e"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 214848, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 214928, "size": 90, "sha256": "0251dab59e175a8b84dbef66a3bbf567889a9eada2c6e847df75f2f344855cae", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17376, "size": 76, "sha256": "6291e24d207cab51063bdff5e4eb2207a5c36e53ebf134245e4da1b3b77a53d7", "kind": "load info", "file": "load info.json"}
+  ]
+}

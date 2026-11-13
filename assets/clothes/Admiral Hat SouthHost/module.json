@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Admiral Hat SouthHost.clo",
+  "origin": "installation",
+  "size": 201120,
+  "sha256": "66209b63f5c0da3365278661528d35934572c0b6d67117e1de33d709ad6cfe58",
+  "manifest": {
+    "source": "Resource/Clothes/Admiral Hat SouthHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 135168,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 155648,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 159744,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 134936
+    },
+    "sha256": {
+      "pe/headers.bin": "37acbd09299f44718bd723849dc2a742e72b514a0bce1ca448a53b68d7b075e1",
+      "pe/.text.bin": "66322ac29557c547c40b89894aa0045766292ecd55ce52c95d5253e5b1159c65",
+      "pe/.rdata.bin": "659c1a3f8432d1e2672ffd49457a5521c865f8175fe4631a8fa8a89a17a0e0e8",
+      "pe/.data.bin": "5520c5444b11fe7132e98b0548da820fe3ad3cc7f5fb4a5bbf78a6e1a65c5a69",
+      "pe/.reloc.bin": "5a559eb23c1c56114c7c9320cf5dc035ee17c346d989bc169b8d564053311cfc",
+      "pe/debug.bin": "d3e7472bbb3ab22f58f8178e24a41555a436e850b2bfce233264ecee8eaad648"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21536, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATADMIRALSOUTH", "language": 1033, "codepage": 0, "rva": 30808, "size": 7538, "sha256": "3bad3a4fa8a76e350b6c8be4f81fcdcd5878b15204344f2a7b70e3b4cd260717", "kind": "lnz", "file": "lnz/CLOT_HATADMIRALSOUTH.clz"},
+    {"type": "CLZ", "name": "CLOT_HATADMIRALSOUTHHOST", "language": 1033, "codepage": 0, "rva": 38352, "size": 7538, "sha256": "3bad3a4fa8a76e350b6c8be4f81fcdcd5878b15204344f2a7b70e3b4cd260717", "kind": "lnz", "file": "lnz/CLOT_HATADMIRALSOUTHHOST.clz"},
+    {"type": "SPR", "name": "CLOT_HATADMIRALSOUTHHOST", "language": 1033, "codepage": 0, "rva": 45896, "size": 94747, "sha256": "01025554a348fdfe70b1fc09229f61354603f178870846361a75b4e4f17fba90", "kind": "sprites", "file": "sprites/CLOT_HATADMIRALSOUTHHOST.spr", "note": {"label": "Admiral Hat SouthHost", "preview": "sprites/CLOT_HATADMIRALSOUTHHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_HATADMIRALSOUTHHOST_AWAY", "language": 1033, "codepage": 0, "rva": 140648, "size": 14417, "sha256": "b0dfee3f1902107b8316af7034f2734b018d6e348750a52a956152d156cfaa77", "kind": "sprites", "file": "sprites/CLOT_HATADMIRALSOUTHHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_HATADMIRALSOUTHHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATADMIRALSOUTHHOST", "language": 1033, "codepage": 0, "rva": 155072, "size": 42, "sha256": "75a25bc15a82a29e89f2ef5f091255b2473e46c7e0c844ee72db4e7a4fd1fecc", "kind": "text", "file": "text/BEVENT_CLOT_HATADMIRALSOUTHHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATADMIRALSOUTHHOST", "language": 1033, "codepage": 0, "rva": 155120, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 155168, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 155248, "size": 164, "sha256": "afabf7da193517bd65279ea22b04b2da1dc2a833c65124da127c975ce0ea2aab", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21456, "size": 76, "sha256": "2b2db3fae1523dce2c0e0e3b75443623f45d5b82e39afaa25b08427c4e36d4e4", "kind": "load info", "file": "load info.json"}
+  ]
+}

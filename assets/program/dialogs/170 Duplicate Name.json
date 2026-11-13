@@ -1,0 +1,21 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Duplicate Name",
+  "x": 0,
+  "y": 0,
+  "width": 223,
+  "height": 100,
+  "style": "0x80C808C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1128, "class": "Edit", "text": "", "x": 76, "y": 41, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1, "class": "Button", "text": "OK", "x": 23, "y": 70, "width": 42, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 90, "y": 70, "width": 42, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 9, "class": "Button", "text": "Help", "x": 157, "y": 70, "width": 42, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1127, "class": "Static", "text": "The name \"%s\" already exists.  Please choose another name.", "x": 7, "y": 15, "width": 209, "height": 23, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

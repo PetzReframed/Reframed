@@ -5,12 +5,12 @@ import {createBrowserPhotoFormatSettings} from './browser-photo-format-settings.
 // presents canvases and forwards events. See browser-native-application-host.js.
 import {connectBrowserWorkerPage} from './browser-worker-bridge.js';
 import {openBrowserNativePetStorage} from './browser-native-pet-storage.js';
-import {loadNativeApplicationPayload} from './native-application-loader.js';
+import {loadNativeApplicationAssets} from './native-asset-store.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserLanguageSettings} from './browser-language-settings.js';
 import {createBrowserPetAutosaveSettings} from './browser-pet-autosave-settings.js';
 import {createBrowserRateOverlaySetting} from './browser-rate-overlay.js';
-import {createBrowserVoiceFeedbackSetting,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting} from './browser-general-options-extension.js';
+import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting} from './browser-general-options-extension.js';
 
 let bridge=null,application=null,snapshotTimer=0,frameRate=null;
 const closeRequests=new Map();let nextCloseRequest=1;
@@ -34,27 +34,30 @@ function fatalRuntimeFailure(error){
 }
 
 
-async function create({buffer,roots,locale='en',photoFormat:photoPreference='png',petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,voiceFeedback:feedback=true,weatherFast:fast=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false}){
+async function create({buffer,roots,locale='en',photoFormat:photoPreference='png',petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,weatherFast:fast=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false}){
  bridge=connectBrowserWorkerPage({buffer,roots,post});
  const {container,optionStorage,audioContext,viewport}=bridge;
  // General Options' Presentation FPS changes the frame rate here; the page persists it and presents with it.
  frameRate=createBrowserFrameRateSetting({defaultFps:fps});frameRate.subscribe(value=>post({k:'frameRate',v:value}));
  // General Options' FPS / TPS overlay switch (port setting): the page persists it and shows the overlay.
  const rateOverlay=createBrowserRateOverlaySetting({storage:{getItem:()=>String(overlay===true),setItem(){}}});rateOverlay.subscribe(value=>post({k:'rateOverlay',v:value}));
+ // Its Use GPU drawing switch (port setting): the page detects the GPU, persists the choice (true, false or null for
+ // never chosen) and its presenter applies it.
+ const gpuDrawing=createBrowserGpuDrawingSetting({detect:()=>gpu?.available===true,storage:{getItem:()=>typeof gpu?.chosen==='boolean'?String(gpu.chosen):null,setItem:(_key,value)=>post({k:'gpuDrawing',v:value==='true'}),removeItem:()=>post({k:'gpuDrawing',v:null})}});
  // Its voice command feedback switch (port setting, on by default): the page persists it and shows the feedback.
  const voiceFeedback=createBrowserVoiceFeedbackSetting({storage:{getItem:()=>String(feedback!==false),setItem(){}}});voiceFeedback.subscribe(value=>post({k:'voiceFeedback',v:value}));
  // Its fast weather switch (port setting, on by default): the page persists it; the game here applies it.
  const weatherFast=createBrowserWeatherFastSetting({storage:{getItem:()=>String(fast!==false),setItem(){}}});weatherFast.subscribe(value=>post({k:'weatherFast',v:value}));
- const pigsBunnies=createBrowserPigsBunniesSetting({storage:{getItem:()=>String(pigs===true),setItem(){}}});pigsBunnies.subscribe(value=>post({k:'pigsBunnies',v:value}));
+ const pigsBunnies=createBrowserPigsBunniesSetting({initial:pigs});pigsBunnies.subscribe(value=>post({k:'pigsBunnies',v:value})); // {pig, bunny} (a boolean is both), as the page holds it
  const neglectOffline=createBrowserNeglectOfflineSetting({storage:{getItem:()=>String(protect===true),setItem(){}}});neglectOffline.subscribe(value=>post({k:'neglectOffline',v:value}));
  const neglectPutAway=createBrowserNeglectPutAwaySetting({storage:{getItem:()=>String(protectPutAway===true),setItem(){}}});neglectPutAway.subscribe(value=>post({k:'neglectPutAway',v:value}));
  // Cached local preference; only explicit writes cross to the page's persistent owner.
  const photoFormat=createBrowserPhotoFormatSettings({storage:{getItem:()=>photoPreference,setItem:(_key,value)=>post({k:'photoFormat',v:value})}});
  const language=createBrowserLanguageSettings({storage:{getItem:()=>locale,setItem:(_key,value)=>post({k:'language',v:value})}});
  const petAutosave=createBrowserPetAutosaveSettings();if(autosavePreferences)petAutosave.update(autosavePreferences);petAutosave.subscribe(value=>post({k:'petAutosave',v:value}));
- const [{createBrowserNativeApplication},payload,petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:progress=>post({k:'progress',v:progress})}),openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
+ const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationAssets({delivery:uiConfiguration?.assetDelivery,onProgress:progress=>post({k:'progress',v:progress})}),openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
- application=await createBrowserNativeApplication({language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,voiceFeedback,weatherFast,pigsBunnies,neglectOffline,neglectPutAway,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation}),
+ application=await createBrowserNativeApplication({language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,weatherFast,pigsBunnies,neglectOffline,neglectPutAway,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation}),
   viewport:()=>viewport(),
   onFailure:reportRuntimeFailure,
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},
@@ -69,6 +72,7 @@ async function create({buffer,roots,locale='en',photoFormat:photoPreference='png
   onHelpMenuRequest:item=>post({k:'helpMenu',v:item}),
   onJukeboxRequest:value=>post({k:'jukebox',v:value}),
   onRehomeRequest:kind=>post({k:'rehome',v:kind}),
+  onVaseSendRequest:value=>post({k:'vaseSend',v:value}),
   onRehomeConfirm:()=>new Promise((resolve,reject)=>{const id=nextPictureRequest++;pictureRequests.set(id,{resolve,reject});post({k:'rehomeConfirm',i:id});}),
   onSceneLoad:load=>post({k:'sceneLoad',v:load}),
   // WinHelpA (Help > Help...): the page owns the help viewer window.
@@ -96,14 +100,29 @@ const commands={
  hostApply:value=>application.hostOptions.apply(value),
  cheatSnapshot:()=>application.cheatOptions.snapshot(),
  cheatApply:value=>application.cheatOptions.apply(value),
+ cheatHostStatus:()=>application.cheatOptions.hostStatus(),
  // Rehoming (port addition, native-adoption-rehome.js): pet files cross as base64 text.
  rehomeSnapshot:()=>application.rehoming.snapshot(),
  rehomeFile:id=>application.rehoming.file(id),
+ rehomeDescribe:pet=>application.rehoming.describe(pet),
  rehomeSurrender:id=>application.rehoming.surrender(id),
  rehomeVisit:text=>application.rehoming.visit(text),
  rehomeVisitor:()=>application.rehoming.visitor(),
  rehomeSendHome:()=>application.rehoming.sendHome(),
  rehomeForget:()=>application.rehoming.forget(),
+ // Vase send (port addition, native-vase-send.js): the page's room list answers with the chosen room.
+ vaseSendMove:(token,name)=>application.vaseSend.move(token,name),
+ // Local Files (port addition, browser-local-files-runtime.js): the page's window asks what the game holds.
+ localFilesSnapshot:()=>application.localFiles.snapshot(),
+ localFilesSync:entry=>application.localFiles.sync(entry),
+ // Its Skinz folder's check box (the Case's skin): Select Skinz's own command, answered with the ticked skin.
+ localFilesSkin:request=>application.localFiles.skin(request),
+ localFilesSwitch:request=>application.localFiles.switch(request),
+ // Its Playscenes folder: the stored playscenes are changed by the game (native-playscene-files.js). A file to add
+ // arrives as bytes; an answer crosses as JSON, so a read playscene's bytes go back as base64 text.
+ localFilesPlayscene:async(action,request)=>{const answer=await application.localFiles.playscene(action,request);if(!(answer?.bytes instanceof Uint8Array))return answer;let text='';for(let i=0;i<answer.bytes.length;i+=0x8000)text+=String.fromCharCode.apply(null,answer.bytes.subarray(i,i+0x8000));return{...answer,bytes:btoa(text)};},
+ // Its Petz folder (browser-local-files-pets.js): files to import arrive as bytes; a read pet file goes back as base64 text.
+ localFilesPets:async(action,request)=>{const answer=await application.localFiles.pets(action,request);if(!(answer?.bytes instanceof Uint8Array))return answer;let text='';for(let i=0;i<answer.bytes.length;i+=0x8000)text+=String.fromCharCode.apply(null,answer.bytes.subarray(i,i+0x8000));return{...answer,bytes:btoa(text)};},
  // Voice commands (port addition, off by default): one word per update, see native-voice-recognition.js.
  voiceEnable:value=>application.voiceOptions.enable(value),
  voiceDisable:()=>application.voiceOptions.disable(),

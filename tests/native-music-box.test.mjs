@@ -233,11 +233,13 @@ test('Jukebox: a song started from the lid keeps the original loop and play time
 });
 test('Jukebox playlist: a track change while playing switches the song only; an ended track is followed by the next, wrapping with Repeat all',()=>{
  const f=playlistFixture(),c=f.control;f.calls.length=0;const before=f.quiet(),left=f.s.field3cac;
+ // What a track change by the player adds: event 17 of the song start only (no event 13, Foley or draws of a press).
+ const since=()=>({sounds:f.sounds.length-before.sounds,draws:f.draws-before.draws,events:f.events.slice(before.events).map(e=>e[0])});
  const picked=c.command('select',1);assert.equal(picked.driven,true);assert.equal(picked.state,'playing');assert.equal(f.s.flag3c73,1,'LovePiano is a love song');
- assert.deepEqual(f.calls.filter(x=>x[0]!==0x48&&x[0]!==0x34),[['song','LovePiano.wav',1],[0x24],[0x30,0,0,0]],'the new song, made to play once (after XSoundStopMine)');assert.deepEqual(f.quiet(),before,'no Foley, no events, no random draws');assert.equal(f.s.field3cac,left,'no new play time');
- c.command('next');assert.equal(f.s.field3ca8,2);assert.deepEqual(f.quiet(),before);f.calls.length=0;
+ assert.deepEqual(f.calls.filter(x=>x[0]!==0x48&&x[0]!==0x34),[['song','LovePiano.wav',1],[0x24],[0x30,0,0,0]],'the new song, made to play once (after XSoundStopMine)');assert.deepEqual(since(),{sounds:0,draws:0,events:[0x11]},'the song start event; no Foley, no event 13, no random draws');assert.equal(f.s.field3cac,left,'no new play time');
+ c.command('next');assert.equal(f.s.field3ca8,2);assert.deepEqual(since(),{sounds:0,draws:0,events:[0x11,0x11]});f.calls.length=0;
  f.buffer.playing=false;f.update();assert.equal(f.s.field3ca8,2,'one silent update is not yet an end');f.update();
- assert.equal(f.s.field3ca8,0,'after the last track the list starts again');assert.deepEqual(f.calls.filter(x=>x[0]==='song'),[['song','Blinky.wav',1]]);assert.deepEqual(f.quiet(),before,'the advance makes no Foley, events or draws');
+ assert.equal(f.s.field3ca8,0,'after the last track the list starts again');assert.deepEqual(f.calls.filter(x=>x[0]==='song'),[['song','Blinky.wav',1]]);assert.deepEqual(since(),{sounds:0,draws:0,events:[0x11,0x11]},'the advance makes no Foley, event 13 or draws, and between two ordinary songs no event 17');
  f.s.field3cac=10;f.update();assert.ok(f.s.field3cac>600,'the box\'s play time does not end a driven playlist');assert.equal(c.snapshot().state,'playing');
  c.command('next');c.command('previous');c.command('previous');assert.equal(f.s.field3ca8,2,'Previous wraps with Repeat all');c.command('next');assert.equal(f.s.field3ca8,0,'Next wraps with Repeat all');
 });
@@ -250,6 +252,31 @@ test('Jukebox Repeat one keeps one track past the play time; Repeat off plays to
  f.buffer.playing=false;f.update(2);const end=c.snapshot();assert.equal(end.state,'stopped');assert.equal(end.driven,false);assert.equal(f.s.flag3c71,1,'the lid stays open');assert.equal(f.buffer.position,0);
  c.command('play');assert.equal(c.snapshot().state,'playing');assert.equal(f.s.field3ca8,2);assert.equal(c.command('next').state,'stopped','Next on the last track ends the list with Repeat off');
  c.command('select',0);f.calls.length=0;assert.equal(c.command('previous').index,0,'Previous on the first track restarts it');assert.deepEqual(f.calls.filter(x=>x[0]==='song'),[['song','Blinky.wav',1]]);
+});
+test('Jukebox playlist: the list moving on by itself tells the pets (event 17) only when the love class changes; Repeat one restarting a track tells them nothing',()=>{
+ // Original: each XSoundPlay 48c680 of a song is followed by +2f0 and PushEventToAllPetz(17): 10001c33..10001c60, 10001d92..10001dbf, 10001f1b..10001f48,
+ // and a song never changes without a press. A pet handling event 17 reads the box's +268 (4ffea0); nothing else reads it. The playlist is the port's.
+ const f=playlistFixture(),c=f.control,row=f.heap.bytes(f.s.field3cb4,2<<8,256);row.fill(0);row.set(ansi('C:\\Petz\\Resource\\Songz\\LoveStrings.wav'));  // Blinky, LovePiano, LoveStrings
+ const told=()=>f.events.slice(before.events).map(e=>e[0]),ends=()=>{f.buffer.playing=false;f.update(2);};
+ c.command('select',0);const before=f.quiet();
+ ends();assert.equal(f.s.field3ca8,1,'the list reached LovePiano by itself');assert.equal(f.s.flag3c73,1,'+2f0 marked the love song before the event');
+ assert.deepEqual(told(),[0x11],'a love song begins: event 17; no event 13 of a press');assert.equal(f.events.at(-1)[1],f.box,'from the box');assert.equal(f.sounds.length,before.sounds,'no Foley');assert.equal(f.draws,before.draws,'no draws');
+ ends();assert.equal(f.s.field3ca8,2);assert.equal(f.s.flag3c73,1);assert.deepEqual(told(),[0x11],'a love song after a love song: nothing');
+ ends();assert.equal(f.s.field3ca8,0);assert.equal(f.s.flag3c73,0);assert.deepEqual(told(),[0x11,0x11],'the love songs end: event 17');
+ row.fill(0);row.set(ansi('C:\\Petz\\Resource\\Songz\\Rock.wav'));c.command('select',2);assert.deepEqual(told(),[0x11,0x11,0x11],'a pick is the player starting a song');
+ ends();assert.equal(f.s.field3ca8,0);assert.deepEqual(told(),[0x11,0x11,0x11],'an ordinary song after an ordinary song: nothing');
+ c.command('next');assert.deepEqual(told().length,4,'Next tells them');c.command('previous');assert.deepEqual(told().length,5,'Previous too');
+ // Repeat one: an ended love song starting again by itself is not announced again.
+ c.command('select',1);const count=told().length;c.command('repeat',1);f.buffer.playing=false;f.update();c.command('repeat',2);f.update(2);assert.equal(f.s.field3ca8,1);assert.equal(f.buffer.playing,true);assert.equal(told().length,count,'the same track again: nothing');
+});
+test('Jukebox with Play Sound Effects off: the box plays silently as in the original, says so, and the list waits; sound back on plays the track',()=>{
+ const f=playlistFixture(),c=f.control;c.command('select',1);assert.equal(c.snapshot().audible,true);f.shell.flag3ec=0;f.update();
+ assert.equal(f.s.flag3c74,0,'RunUpdate 10001d0e..10001d2c: the option stops the song');const silent=c.snapshot();assert.equal(silent.state,'playing');assert.equal(silent.audible,false);assert.equal(silent.driven,true);
+ f.buffer.playing=false;f.calls.length=0;f.update(5);assert.equal(f.s.field3ca8,1,'no sound, so no end of track: the list does not advance');assert.deepEqual(f.calls.filter(x=>x[0]==='song'),[]);
+ f.s.field3cac=10;f.update();assert.ok(f.s.field3cac>600,'the panel still holds the box open');
+ const events=f.events.length;f.shell.flag3ec=1;f.update();assert.equal(c.snapshot().audible,true);assert.deepEqual(f.calls.filter(x=>x[0]==='song'),[['song','LovePiano.wav',1]]);
+ assert.deepEqual(f.events.slice(events).map(e=>e[0]),[0x11],'10001d51..10001dbf');assert.equal(f.buffer.loop,false,'still a playlist: the track plays once');
+ f.buffer.playing=false;f.update(2);assert.equal(f.s.field3ca8,2,'and the list advances again');
 });
 test('Jukebox: pause ends panel driving and Play resumes it; Play from stopped is the original button press',()=>{
  const f=playlistFixture(),c=f.control;c.command('select',1);assert.equal(c.command('pause').driven,false);f.calls.length=0;
@@ -277,4 +304,79 @@ test('Jukebox pause keeps actual native song/countdown and global pause never re
  f.api.runUpdate(f.box,()=>{});assert.equal(f.s.flag3c72,0);assert.equal(buffer.playing,false);
  f.shell.flag3ec=0;control.command('play');const mutedLeft=f.s.field3cac;assert.equal(control.command('pause').state,'paused');f.api.runUpdate(f.box,()=>{});assert.equal(f.s.field3cac,mutedLeft);assert.equal(control.command('play').state,'playing');assert.equal(f.s.flag3c74,0);
  control.command('pause');f.shell.flag3ec=1;assert.equal(control.command('play').state,'playing');assert.equal(f.s.field3cac,mutedLeft);assert.equal(f.s.flag3c74,1);
+});
+
+// Two Music Boxes over the real sound cache: the named playback (48c680), the file playback (42f3e0) with its cache hit
+// (42f520) and XSoundStopMine (48c930/4315a0) run as recovered; only the WaveFile load and the cache miss (42f840) are
+// stand-ins that fill the next cache row as the original does (owner word, the creating mixer as identity).
+function cacheFixture(){
+ const f=fixture(),{heap,world}=f,pool=createNativeSoundBufferPool(heap.registerStaticStorage(new Uint8Array(80*0x15c))),g={field662058:{},field662070:{},field65b390:0,field65b4c0:pool},cache=nativeSoundCacheStorage(g),raw=heap.owner(pool[0]),buffers=[];
+ delete world.playNativeMusicBoxSong;Object.assign(f.shell,{flag2b:0,flag2e:0,flag3ee:0,flag28:0,field274:0});
+ Object.assign(world,{getNativeSoundMixerGlobals:()=>g,enterCriticalSection(){},leaveCriticalSection(){},reportSoundError(){},getNativeSoundNamedPlaybackStackBytes:(_a,n)=>new Uint8Array(n),getNativeSoundFilePlaybackStackBytes:n=>new Uint8Array(n),getNativeEnchantedBoxDestructionStackBytes:(_a,n)=>new Uint8Array(n),
+  invokeNativeSoundBuffer:(b,_table,slot,...args)=>{if(slot===0x24)args[0].value=b.playing?1|(b.loop?4:0):0;if(slot===0x48)b.playing=false;if(slot===0x30){b.playing=true;b.loop=!!(args[2]&1);}return 0;},
+  loadNativeWaveFilePath:()=>1,
+  playNativeWaveMixer42f840:(mixer,_out,_wave,fx,owner)=>{const i=g.field65b390++,row=cache.slots[i],name=heap.bytes(raw,i*0x15c+8,0x120),path=f.loading;name.fill(0);name.set(ansi(path));
+   const buffer={field0:{},playing:true,loop:!!fx.flagc,file:path.slice(path.lastIndexOf('\\')+1),slot:i};buffers.push(buffer);row.field120=buffer;row.field124=fx.field0;row.field128=fx.field4;row.field12c=fx.field8;row.field14c=0;
+   const handle=[i,1,1,owner|0,heap.token(mixer)|0];for(let k=0;k<5;k++)row.handle[k]=handle[k];return handle;}});
+ const boxes=[f.box];for(let n=1;n<3;n++){const info=nativeLoadInfoStorage(world.allocateNativePetConstruction(0x430));info.field308=0;info.field0=123+n;boxes.push(createNativeFamilyRoomToyFactory(world,heap).getSprite(module,info,null));}
+ for(const box of boxes){const s=box.execution;if(box!==f.box){const songs=world.allocateNativePetConstruction(3<<8);heap.bytes(songs).set(heap.bytes(f.s.field3cb4));world.freeNativePetConstruction(s.field3cb4);Object.assign(s,{field3cb4:songs,field3cb8:3,field3cbc:3,field3cb0:3,field3c24:{field10:ansi('RestA'),field114:{field90:0,field98:0}},field3b64:f.s.field3b64});}
+  s.field28=world.allocateNativePetConstruction(0x29c);s.flag18=1;s.field3ca8=2;}
+ // The lid toggle a click, a pet's use or the Mouse asks for; the file the next cache miss loads is the box's current song.
+ const song=box=>{const s=box.execution,b=heap.bytes(s.field3cb4,s.field3ca8<<8,256);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));};
+ const lid=box=>{f.loading=song(box);box.execution.flag3c70=1;f.api.runUpdate(box,()=>{});},update=box=>{f.loading=song(box);f.api.runUpdate(box,()=>{});};
+ return{...f,boxes,buffers,cache,g,lid,update,loads:(box,index)=>{const row=heap.bytes(box.execution.field3cb4,index<<8,256);f.loading=String.fromCharCode(...row.subarray(0,row.indexOf(0)));},sounding:()=>buffers.filter(b=>b.playing).map(b=>b.file+'#'+b.slot),mixer:box=>heap.token(box.execution.field28)|0};
+}
+test('two Music Boxes on the same song: a box that is shut or put away always stops its own song (original defect fixed)',()=>{
+ const f=cacheFixture(),[a,b]=f.boxes;
+ // A loads Rock and is shut; B then plays Rock, is shut, and its song must stop. With the original's owner word 0, B replayed A's
+ // cache row (42f520 never looks at the mixer), 4315a0 found no row of B's mixer and Rock looped on with both lids shut.
+ f.lid(a);assert.deepEqual(f.sounding(),['Rock.wav#0']);f.lid(a);assert.deepEqual(f.sounding(),[],'A shut');
+ f.lid(b);assert.equal(b.execution.flag3c72,1);assert.equal(f.sounding().length,1,'B plays Rock');f.lid(b);assert.deepEqual([b.execution.flag3c71,b.execution.flag3c72],[0,0]);
+ assert.deepEqual(f.sounding(),[],'B shut: no song left playing');
+ // Each box plays through a row of its own: the owner word of its song is its own mixer, which is also the row's identity.
+ assert.deepEqual([0,1].map(i=>[f.cache.slots[i].handle[3],f.cache.slots[i].handle[4]]),[[f.mixer(a),f.mixer(a)],[f.mixer(b),f.mixer(b)]]);assert.notEqual(f.mixer(a),f.mixer(b));
+ // The same box again replays its own row (a cache hit), and going into the Case (+1fc inside a sprite host) silences it.
+ f.lid(b);assert.deepEqual(f.sounding(),['Rock.wav#1']);assert.equal(f.g.field65b390,2,'no new row for the same box and song');
+ f.world.castNativeHost=(_a,host)=>host;b.execution.flag3666=0;f.api.invoke(b,b.execution.field0,0x1fc,b.execution.field3b64);assert.deepEqual(f.sounding(),[],'put away: silent');assert.deepEqual([b.execution.flag3c71,b.execution.flag3c72,b.execution.flag3c74],[0,0,0]);
+});
+test('two Music Boxes playing the same song at once are independent; a new box does not inherit a gone box\'s cache row',()=>{
+ const f=cacheFixture(),[a,b,c]=f.boxes;
+ f.lid(a);f.lid(b);assert.deepEqual(f.sounding(),['Rock.wav#0','Rock.wav#1'],'one sound each');
+ f.lid(a);assert.deepEqual(f.sounding(),['Rock.wav#1'],'shutting A leaves B\'s song');assert.equal(b.execution.flag3c74,1);
+ // Sound switched off and on again (RunUpdate 10001d0e/10001d51) acts on B's own song only.
+ f.shell.flag3ec=0;f.update(b);assert.deepEqual(f.sounding(),[]);f.shell.flag3ec=1;f.update(b);assert.deepEqual(f.sounding(),['Rock.wav#1']);
+ f.api.invoke(b,b.execution.field0,0x1b0);assert.deepEqual(f.sounding(),[],'+1b0 (leaving the room) stops it');
+ // A third box (as one taken from the Case after another was put away: a new sprite with a new mixer) plays the same file.
+ f.lid(c);assert.deepEqual(f.sounding(),['Rock.wav#2']);f.lid(c);assert.deepEqual(f.sounding(),[],'its own row, so its own stop reaches it');
+ // A different song on each box at once.
+ a.execution.field3ca8=0;f.lid(a);f.lid(c);assert.deepEqual(f.sounding(),['Rock.wav#2','Blinky.wav#3']);f.lid(c);assert.deepEqual(f.sounding(),['Blinky.wav#3']);f.lid(a);assert.deepEqual(f.sounding(),[]);
+});
+import {createNativeReferenceLink} from '../web/native-reference-link.js';
+// The Jukebox control of each box, by a press on its button (the user-stop link the press takes is released, as the mouse-up does).
+function driveTwo(){
+ const f=cacheFixture(),[a,b]=f.boxes;let got;f.world.openNativeMusicBoxJukebox=api=>{got=api;};
+ const press=box=>{Object.assign(box.execution,{field3c78:0,field3c7c:0,field3c80:1,field3c84:1,field3c88:10,field3c8c:10,field3c90:30,field3c94:30});Object.assign(f.shell,{flag2da:1,flag2db:0,field2f8:20,field2fc:20});got=null;f.api.runClicks(box,()=>{});createNativeReferenceLink(f.world).assign(f.world.global66a098,null);assert.ok(got,'the button opened the Jukebox');return got;};
+ f.lid(a);f.lid(b);const ca=press(a),cb=press(b),of=(box,file)=>f.buffers.find(x=>x.file===file&&f.cache.slots[x.slot].handle[4]===f.mixer(box));
+ return{...f,a,b,ca,cb,of,pick:(control,box,index)=>{f.loads(box,index);return control.command('select',index);}};
+}
+test('Jukebox Repeat is one setting for every box: a change from one box\'s panel reaches the other driven box\'s playing song',()=>{
+ const f=driveTwo(),{a,b,ca,cb}=f;ca.command('repeat',2);f.pick(ca,a,0);f.pick(cb,b,1);const songA=f.of(a,'Blinky.wav'),songB=f.of(b,'LovePiano.wav');
+ assert.deepEqual([songA.loop,songB.loop,ca.snapshot().driven,cb.snapshot().driven,cb.snapshot().repeat],[true,true,true,true,'one'],'Repeat one: both loop');
+ // Repeat all from A's panel. B's song looped on: its box never advanced and, while Repeat said all, repeated one track for good.
+ ca.command('repeat',1);assert.equal(songA.loop,false);f.update(b);assert.equal(songB.loop,false,'B\'s playing song plays once too');assert.equal(songB.playing,true);
+ songB.playing=false;f.update(b);f.update(b);assert.equal(b.execution.field3ca8,2,'and B\'s list moves on');assert.deepEqual(f.sounding().sort(),['Blinky.wav#'+songA.slot,'Rock.wav#'+f.of(b,'Rock.wav').slot].sort());
+ // Repeat one from B's panel reaches A's playing song.
+ cb.command('repeat',2);assert.equal(f.of(b,'Rock.wav').loop,true);f.update(a);assert.equal(songA.loop,true,'A\'s playing song repeats');
+ // Repeat off from A's panel: B plays its last track once and its list ends.
+ ca.command('repeat',0);f.update(b);const last=f.of(b,'Rock.wav');assert.equal(last.loop,false);last.playing=false;f.update(b);f.update(b);assert.equal(cb.snapshot().state,'stopped');assert.equal(b.execution.flag3c71,1);
+});
+test('Jukebox: a track that had ended when Repeat one arrived starts again instead of staying silent',()=>{
+ const f=driveTwo(),{a,b,ca,cb}=f;f.pick(ca,a,0);f.pick(cb,b,1);const songA=f.of(a,'Blinky.wav');assert.equal(songA.loop,false,'Repeat all: once');
+ // A's track ends and, before A's next update follows it, Repeat one is chosen on B's panel. A was then playing for the game with
+ // no song: neither repeated (the ended buffer cannot be made to loop) nor followed (Repeat one follows nothing).
+ songA.playing=false;cb.command('repeat',2);const events=f.events.length;f.update(a);f.update(a);f.update(a);
+ assert.equal(a.execution.field3ca8,0);assert.deepEqual([songA.playing,songA.loop],[true,true],'the same track again, repeating');assert.equal(ca.snapshot().state,'playing');
+ assert.deepEqual(f.events.slice(events).filter(e=>e[1]===a).map(e=>e[0]),[],'the same track again tells the pets nothing');
+ // The same on one box: Repeat one chosen on its own panel in the moment between a track's end and the list moving on.
+ ca.command('repeat',1);f.update(a);assert.equal(songA.loop,false);songA.playing=false;f.update(a);ca.command('repeat',2);f.update(a);f.update(a);assert.deepEqual([a.execution.field3ca8,songA.playing,songA.loop],[0,true,true]);
 });

@@ -1,0 +1,6 @@
+{
+  "items": [
+    {"sprite": "Sprite_TBox_L1", "name": "Healthy Treat Box", "id": 10132, "flags": "0x00000003"},
+    {"sprite": "Sprite_Trea_L1", "name": "Healthy Treat", "id": 10133, "flags": "0x00000001"}
+  ]
+}

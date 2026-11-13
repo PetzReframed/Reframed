@@ -26,7 +26,7 @@ def check(url):
         body,headers=get('/'+name)
         assert body[:8]==b'\x00asm\x01\x00\x00\x00' and headers.get_content_type()=='application/wasm'
     body,_=get('/api/native-application/manifest.json')
-    manifest=json.loads(body);assert manifest['format']=='petz-native-application-v1'
+    manifest=json.loads(body);assert manifest['format'] in ('petz-native-application-v1','petz-native-application-v2')
     row=min(manifest['entries'],key=lambda entry:entry['size'])
     body,_=get('/api/native-application/'+row['file'],row['size'])
     assert len(body)==row['size'] and hashlib.sha256(body).hexdigest()==row['sha256']

@@ -2,15 +2,16 @@
 
 PETZ_SKIP_PREGAME starts the page in the Adoption Center.
 - The Help menu shows the rows of the original MENU 120 Help popup, with its
-  labels, order and separators (web/content/help-menu.json).
+  labels, order and separators, and the port's own rows where
+  web/content/help-menu.json puts them (About Host only in a room with hosts).
 - Help > About... (WM_COMMAND 0x4e38 -> 4046b0 -> DoAboutDialog 40bef0) must show
-  dialog 129, captioned with about.md's front-matter title ("About Petz5 Reframed"): its list box holds the original strings from 1400 on (40bf70's
+  dialog 129, captioned with about.md's front-matter title ("About Petz 5 Reframed"): its list box holds the original strings from 1400 on (40bf70's
   loop, which skips a missing id unless it is a multiple of ten), the version
   label reads "Version:  5.00.00" (MakeVersionString 479250 of 0x5000000) and
   the world holds still until OK. Above the original client area the window
-  shows the port's About page (web/content/about.md) in a "Petz5 Reframed"
+  shows the port's About page (web/content/about.md) in a "Petz 5 Reframed"
   group box, as a scrolling white box like the credits list box, whose links
-  open a new tab on a click or Enter; a "Petz5 Original" group box frames the
+  open a new tab on a click or Enter; a "Petz 5 Original" group box frames the
   credits list box. The client and its controls keep the template layout. With Ctrl and
   Shift held the version label shows Shell +555 instead.
 - Help > About Area... (0x4e39 -> 40c350) must show dialog 190 with the Adoption
@@ -53,6 +54,8 @@ from tests.check_browser_native_options import start
 from tests.native_dialog_geometry import check_dialog_geometry
 
 MODAL = "R=>R.owners.world.getShlGlobals().field550"
+# Whether a room shows Help > About Host...: browser-host-about.js available() for its host key (native-room-hosts.js).
+ABOUT_HOST = "async name=>{const m=await import('/native-room-hosts.js'),key=m.nativeRoomHostKey(name),room=key?m.nativeRoomHostInfo(key):null;return Boolean(room&&(room.original.length||room.modded.length));}"
 # The Welcome page's original text as shown, and web/content/intro-page-1.md's paragraphs (null without any).
 WELCOME_SHOWN = ['DAY  NIGHT CYCLES - Spend Day and Night playing with your petz in all the scenes.',
                  'NEW LITTERZ - Dogz and Catz can now have 1-4 unique Puppyz and Kittenz.',
@@ -95,6 +98,31 @@ def original_help_menu():
         if flags & 0x10: popup = text; continue
         if popup == '&Help': rows.append(text.replace('&', '') if text else '-')
     return rows
+
+
+def port_help_menu(about_host):
+    """The Help menu as the page shows it (browser-application-menu-platform.js helpRows), and the labels of the port's
+    own rows (those with no nativeCommand): the rows of web/content/help-menu.json in their order, a separator only
+    between two shown rows, About Host only where the room has host animals, Licence... with the catalog's label."""
+    content = Path(__file__).parents[1] / 'web' / 'content'; licence = json.loads((content / 'ui-en.json').read_text(encoding='utf-8'))['menu.help.licence']
+    rows, port, pending = [], set(), False
+    for item in json.loads((content / 'help-menu.json').read_text(encoding='utf-8'))['items']:
+        if item.get('separator'): pending = bool(rows); continue
+        label = licence if item.get('action') == 'licence' else item['label']
+        if 'nativeCommand' not in item: port.add(label)
+        if item.get('action') == 'about-host' and not about_host: continue
+        if pending: rows.append('-'); pending = False
+        rows.append(label)
+    return rows, port
+
+
+def without(rows, port):
+    """Menu rows without the port's own, separators joined as the page joins them."""
+    kept = []
+    for row in rows:
+        if row in port or row == '-' and (not kept or kept[-1] == '-'): continue
+        kept.append(row)
+    return kept[:-1] if kept and kept[-1] == '-' else kept
 
 
 def menu_rows(page, top='Help'):
@@ -150,8 +178,8 @@ LOOK = """v=>{const t=v.querySelector('[data-help-topics=true]'),w=[...v.childre
 
 
 def port_topic(viewer, help, title, text=None):
-    """Open the port's Help page, the first topic of the open "Petz5 Reframed" book in Help Topics Contents."""
-    row = viewer.locator('[data-help-topics=true] [role=treeitem][data-help-row="Petz5 Reframed"] + [role=group] > [role=treeitem]').first
+    """Open the port's Help page, the first topic of the open "Petz 5 Reframed" book in Help Topics Contents."""
+    row = viewer.locator('[data-help-topics=true] [role=treeitem][data-help-row="Petz 5 Reframed"] + [role=group] > [role=treeitem]').first
     assert row.get_attribute('data-help-row') == title, row.get_attribute('data-help-row')
     row.dblclick()
     region = lambda name: viewer.locator(f'[data-help-region={name}]')
@@ -165,7 +193,7 @@ def help_viewer(page, tick, help, label=r'^Help\.\.\.$'):
     viewer = page.locator('[data-help-viewer=true]'); viewer.wait_for(state='visible', timeout=60000)
     panel = viewer.locator('[data-help-topics=true]'); panel.wait_for(state='visible', timeout=15000)
     title = port_title('help.md')
-    books = ['Petz5 Reframed', title, 'Petz5 Original'] + [row['text'] for row in help['contents'] if row['topic'] is None]
+    books = ['Petz 5 Reframed', title, 'Petz 5 Original'] + [row['text'] for row in help['contents'] if row['topic'] is None]
     # HELP_FORCEFILE on a closed help file: the Help Topics dialog alone, on its Contents tab the first time.
     out = {'books': panel.locator('[role=treeitem]:visible').evaluate_all('rows=>rows.map(r=>r.dataset.helpRow)'), 'default': viewer.get_attribute('aria-label'),
            'topicWindow': topic_window(viewer), 'tab': selected_tab(panel), 'ticksWhileOpen': running(page, tick), 'modal': native(page, MODAL)}
@@ -378,8 +406,8 @@ BOX = """d=>{const box=d.querySelector('[data-port-about]'),client=d.querySelect
 def about_box(dialog):
     out = dialog.evaluate(BOX)
     # Below the caption line (the client's old top), and the client starts where the box ends.
-    assert out['top'] == 1 and abs(out['gap']) < 1 and out['font'] and out['labels'] == ['Petz5 Reframed', 'Petz5 Original'], out
-    # A scrolling white box like the credits list box below it, lined up with it; "Petz5 Original" frames that list box only.
+    assert out['top'] == 1 and abs(out['gap']) < 1 and out['font'] and out['labels'] == ['Petz 5 Reframed', 'Petz 5 Original'], out
+    # A scrolling white box like the credits list box below it, lined up with it; "Petz 5 Original" frames that list box only.
     assert out['list']['classes'] == 'nd-list nd-sunken nd-scroll' and out['list']['height'] == 108 and out['list']['overflow'] == 'scroll', out
     assert out['list']['background'] == 'rgb(255, 255, 255)' and out['list']['font'] and out['list']['shadow'] and abs(out['list']['left']) < 1 and abs(out['list']['right']) < 1, out
     assert out['originalFrame'] == {'around': True, 'clear': True}, out
@@ -445,7 +473,11 @@ def run(browser, origin, runtime):
         assert out['startArea'] == 'Adoption Center', out
 
         out['menu'] = menu_rows(page)
-        assert out['menu'] == original_help_menu() == ['Help...', '-', 'How To Order...', 'Startup Screens...', '-', 'About Area...', 'About...'], out
+        # The original MENU 120 rows in their order with their separators, and the port's rows where
+        # web/content/help-menu.json puts them (read from it: a new port row there needs no change here).
+        expected, port = port_help_menu(page.evaluate(ABOUT_HOST, out['startArea']))
+        assert out['menu'] == expected, (out, expected)
+        assert without(out['menu'], port) == original_help_menu() == ['Help...', '-', 'How To Order...', 'Startup Screens...', '-', 'About Area...', 'About...'], out
 
         # Help > About...
         help_menu(page, r'^About\.\.\.$')
@@ -457,7 +489,7 @@ def run(browser, origin, runtime):
         out['about'] = {'title': dialog.get_attribute('aria-label'), 'rows': len(listed), 'first': listed[:2], 'last': listed[-1], 'version': version,
                         'modal': native(page, MODAL), 'ticksWhileOpen': held(page, tick), 'box': about_box(dialog)}
         out['about']['layout'] = check_dialog_geometry(page, 129, banner=out['about']['box']['height'])
-        assert listed == rows and version == 'Version:  5.00.00' and out['about']['title'] == 'About Petz5 Reframed', out
+        assert listed == rows and version == 'Version:  5.00.00' and out['about']['title'] == 'About Petz 5 Reframed', out
         assert out['about']['box']['list']['scrolls'] and 'browser port' in out['about']['box']['text'], out
         assert [name for name, *_ in out['about']['box']['links']] == ['Source code', 'Documentation and current limitations'], out
         links = dialog.locator('[data-port-about] [role=link]')

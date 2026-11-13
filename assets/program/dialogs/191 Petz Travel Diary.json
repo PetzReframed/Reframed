@@ -1,0 +1,30 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Petz Travel Diary",
+  "x": 0,
+  "y": 0,
+  "width": 380,
+  "height": 310,
+  "style": "0x80C808C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 101, "y": 287, "width": 45, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 167, "y": 287, "width": 45, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 9, "class": "Button", "text": "Help", "x": 233, "y": 287, "width": 45, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 10001, "class": "Button", "text": "Next -->", "x": 318, "y": 287, "width": 45, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 10000, "class": "Button", "text": "<-- Prev", "x": 15, "y": 287, "width": 45, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1227, "class": "Static", "text": "Page %d of %d", "x": 23, "y": 2, "width": 162, "height": 10, "style": "0x40020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1277, "class": "Static", "text": "Page %d of %d", "x": 198, "y": 2, "width": 159, "height": 10, "style": "0x40020002", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1223, "class": "Static", "text": "", "x": 23, "y": 22, "width": 150, "height": 120, "style": "0x40000007", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1224, "class": "Edit", "text": "", "x": 23, "y": 161, "width": 150, "height": 100, "style": "0x50A11044", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1225, "class": "Static", "text": "", "x": 207, "y": 22, "width": 150, "height": 120, "style": "0x40000007", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1226, "class": "Edit", "text": "", "x": 207, "y": 161, "width": 150, "height": 100, "style": "0x50A11044", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1228, "class": "Static", "text": "Your Comments:", "x": 23, "y": 151, "width": 61, "height": 8, "style": "0x40020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1229, "class": "Static", "text": "Your Comments:", "x": 207, "y": 151, "width": 61, "height": 8, "style": "0x40020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1230, "class": "Static", "text": "", "x": 0, "y": 0, "width": 380, "height": 310, "style": "0x40000007", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

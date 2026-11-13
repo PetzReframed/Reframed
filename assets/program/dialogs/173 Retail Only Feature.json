@@ -1,0 +1,18 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Retail Only Feature",
+  "x": 49,
+  "y": 62,
+  "width": 194,
+  "height": 71,
+  "style": "0x90C808C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1049, "class": "Button", "text": "How To Order...", "x": 65, "y": 45, "width": 63, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1101, "class": "Static", "text": "", "x": 29, "y": 9, "width": 135, "height": 27, "style": "0x50020001", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

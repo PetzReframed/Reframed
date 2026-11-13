@@ -1,0 +1,3 @@
+Sounds root path=Art\Sprites\Toyz\Botl_M1\Sounds
+droplet01.wav
+droplet02.wav

@@ -1,6 +1,7 @@
 """Classic settings frames and the integrated General Options layout.
 General Options groups and browser controls stay inside one window, with a
-shared horizontal footer below the content, at desktop and small viewports.
+shared horizontal footer below the content, at a desktop viewport; at a small
+one (phone mode) they are one tidy scrollable column with the footer below.
 Sound, Debug, Cheat and Voice panels retain their classic frame and controls.
 --runtime main pins the main thread; default uses the worker runtime.
 """
@@ -33,14 +34,15 @@ LOOK = """sel=>{const d=document.querySelector(sel),q=s=>d.querySelector(s),cs=e
   clipped,overflow:body&&!d.dataset.nativeDialogId?body.scrollWidth-body.clientWidth:0,page:[innerWidth,innerHeight]};}"""
 RECT = "e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.right,b.bottom];}"
 GAME = '[aria-label="Petz game"]'
-# Offset of a window's centre from the game area's centre (the 1024x768 workspace).
-CENTRE = """s=>{const d=document.querySelector(s).getBoundingClientRect(),g=document.querySelector('[aria-label="Petz game"]').getBoundingClientRect();
+# Offset of a window's centre from the game's centre: a native dialog's from the 1024x768 workspace's (DS_CENTER),
+# a browser panel's from the shown game's (the game view, from the menu bar down; the workspace's top 26 rows are cut).
+CENTRE = """([s,view])=>{const d=document.querySelector(s).getBoundingClientRect(),w=document.querySelector('[aria-label="Petz game"]'),g=(view?w.parentElement:w).getBoundingClientRect();
  return[(d.left+d.right)/2-(g.left+g.right)/2,(d.top+d.bottom)/2-(g.top+g.bottom)/2,d.top>=g.top-0.5&&d.bottom<=g.bottom+0.5&&d.left>=g.left-0.5&&d.right<=g.right+0.5];}"""
 
 
 
-def centred(page, selector, what):
-    dx, dy, inside = page.evaluate(CENTRE, selector)
+def centred(page, selector, what, view=True):
+    dx, dy, inside = page.evaluate(CENTRE, [selector, view])
     assert abs(dx) <= 2 and abs(dy) <= 2 and inside, (what, dx, dy, inside)
     return [round(dx, 1), round(dy, 1)]
 
@@ -100,6 +102,48 @@ def general_layout(page, runtime):
     return out
 
 
+def general_reflow(page):
+    """Phone mode (a page narrower than 1056 pixels; browser-mobile-layout.js): General Options is one scrollable
+    column inside the page. Its group boxes are tidy: as wide as the column, stacked with even gaps and never
+    overlapping, with every shown control (the browser ones too) inside one of them. OK, Cancel and Help are below
+    the groups, one 44-pixel row each, and scrolling the column brings them into the window."""
+    dialog = page.locator(DIALOG)
+    dialog.locator('[data-native-control-id="1"]').evaluate("e=>new Promise(done=>{const wait=()=>e.style.height==='44px'?done():requestAnimationFrame(wait);wait();})")
+    out = {'layout': dialog.evaluate("""d=>{
+      const rect=e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom];};
+      const shown=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
+      const client=d.querySelector('[data-port-general-options]').parentElement,c=client.getBoundingClientRect();
+      const content=e=>{const r=e.getBoundingClientRect();return[r.left,r.top-c.top+client.scrollTop,r.right,r.bottom-c.top+client.scrollTop];};
+      const groups=[...d.querySelectorAll('[role=group],fieldset')].filter(shown);
+      return {window:rect(d),page:[innerWidth,innerHeight],client:rect(client),scroll:[client.scrollHeight,client.clientHeight],
+       groups:groups.map(e=>({name:e.getAttribute('aria-label')??e.querySelector('legend')?.textContent,rect:content(e)})),
+       footer:[1,2,9].map(id=>content(d.querySelector(`[data-native-control-id="${id}"]`))),
+       controls:[...d.querySelectorAll('[data-native-control-id],[data-port-general-options] label')].filter(e=>shown(e)&&!groups.includes(e)&&!['1','2','9'].includes(e.dataset.nativeControlId)).map(e=>({name:e.dataset.nativeControlId??e.textContent.trim().slice(0,40),rect:content(e)}))};
+    }""")}
+    layout = out['layout']
+    w, (pw, ph), c = layout['window'], layout['page'], layout['client']
+    groups = sorted((g['rect'] for g in layout['groups']), key=lambda r: r[1])
+    footer = layout['footer']
+    inside = lambda r, o: o[0] - .5 <= r[0] and o[1] - .5 <= r[1] and r[2] <= o[2] + .5 and r[3] <= o[3] + .5
+    assert len(groups) > 1 and layout['controls'], out
+    assert w[0] >= -.5 and w[1] >= -.5 and w[2] <= pw + .5 and w[3] <= ph + .5, ('window inside the page', out)
+    assert all(c[0] - .5 <= r[0] and r[2] <= c[2] + .5 for r in groups + footer), ('inside the column', out)
+    assert max(r[0] for r in groups) - min(r[0] for r in groups) <= 1 and max(r[2] for r in groups) - min(r[2] for r in groups) <= 1, ('group edges', out)
+    gaps = [b[1] - a[3] for a, b in zip(groups, groups[1:])]
+    assert min(gaps) > 0 and max(gaps) - min(gaps) <= 1, ('even gaps, no overlap', gaps, out)
+    assert all(any(inside(x['rect'], g) for g in groups) for x in layout['controls']), ('controls inside groups', out)
+    assert groups[-1][3] <= min(r[1] for r in footer), ('footer below the groups', out)
+    assert all(a[3] <= b[1] + .5 for a, b in zip(footer, footer[1:])) and all(r[3] - r[1] >= 43.5 for r in footer), ('footer rows', out)
+    assert groups[0][1] >= -.5 and footer[-1][3] <= layout['scroll'][0] + .5, ('inside the scrolled column', out)
+    # Scrolled to its end, the column shows OK, Cancel and Help inside the window.
+    out['scrolled'] = dialog.evaluate("""d=>{const client=d.querySelector('[data-port-general-options]').parentElement;client.scrollTop=client.scrollHeight;
+      const c=client.getBoundingClientRect(),rows=[1,2,9].map(id=>d.querySelector(`[data-native-control-id="${id}"]`).getBoundingClientRect());
+      const seen=rows.every(r=>r.top>=c.top-.5&&r.bottom<=c.bottom+.5);client.scrollTop=0;return{seen,top:client.scrollHeight-client.clientHeight};}""")
+    assert out['scrolled']['seen'], out
+    out['groups'] = len(groups); out['gap'] = gaps[0]
+    return out
+
+
 def run(browser, origin, runtime):
     OUT.mkdir(parents=True, exist_ok=True)
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
@@ -115,7 +159,7 @@ def run(browser, origin, runtime):
         reference = page.evaluate(LOOK, DIALOG)
         out['reference'] = {k: reference[k] for k in ('window', 'caption', 'push', 'box', 'group')}
         # Native and browser controls share one centred window.
-        out['generalOptions']['centre'] = page.evaluate(CENTRE, DIALOG)
+        out['generalOptions']['centre'] = page.evaluate(CENTRE, [DIALOG, False])
         dx, dy, inside = out['generalOptions']['centre']
         assert abs(dx) <= 2 and abs(dy) <= 2 and inside, out['generalOptions']
         # The window's own layout box (no transform) stays where DS_CENTER put it.
@@ -127,7 +171,7 @@ def run(browser, origin, runtime):
         assert page.evaluate(GROUP, DIALOG + ' [data-port-general-options] [role=group] > .nd-frame') == reference['group'], reference['group']
         assert page.evaluate("s=>getComputedStyle(document.querySelector(s)).boxShadow", DIALOG + ' [data-port-general-options] input[type=checkbox]') == reference['box']['boxShadow']
         page.set_viewport_size({'width': 700, 'height': 600})
-        out['generalSmall'] = general_layout(page, runtime)
+        out['generalSmall'] = general_reflow(page)
         page.screenshot(path=str(OUT / f'general-options-small-{runtime}.png'), full_page=True)
         page.set_viewport_size({'width': 1200, 'height': 900})
         control(page, 2).click(); dialog.wait_for(state='detached', timeout=60000)
@@ -146,13 +190,14 @@ def run(browser, origin, runtime):
             game_shot(page, f'{kind}-options-{runtime}.png')
             node.get_by_role('button', name='Close', exact=True).click(); node.wait_for(state='detached')
         # The caption close button closes a panel as Close does; before that, a
-        # resized browser window and a scrolled game area keep the panel centred.
+        # shorter browser window with the page scrolled keeps the panel centred on the game
+        # (a desktop window: below 1056 pixels the page is in phone mode and fits the game instead).
         menu(page, '^Sound Options'); node = page.locator('[data-browser-options="sound"]'); node.wait_for(state='visible', timeout=60000)
-        page.set_viewport_size({'width': 700, 'height': 600})
-        page.locator(GAME).evaluate("g=>{g.parentElement.scrollLeft=200;window.scrollTo(0,150);}")
+        page.set_viewport_size({'width': 1200, 'height': 600})
+        page.evaluate("()=>window.scrollTo(0,150)")
         page.wait_for_timeout(300)
-        out['resized'] = {'scroll': page.locator(GAME).evaluate("g=>[g.parentElement.scrollLeft,window.scrollY]"), 'centre': centred(page, '[data-browser-options="sound"] [role=dialog]', 'sound resized')}
-        assert out['resized']['scroll'][0] > 0, out['resized']
+        out['resized'] = {'scroll': page.evaluate("()=>window.scrollY"), 'centre': centred(page, '[data-browser-options="sound"] [role=dialog]', 'sound resized')}
+        assert out['resized']['scroll'] > 0, out['resized']
         page.set_viewport_size({'width': 1200, 'height': 900})
         out['restored'] = centred(page, '[data-browser-options="sound"] [role=dialog]', 'sound restored')
         node.get_by_role('button', name='Close window', exact=True).click(); node.wait_for(state='detached')

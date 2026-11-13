@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Feather Hat.clo",
+  "origin": "installation",
+  "size": 77962,
+  "sha256": "a2415d29b763ac338ad86411a648c43ab73238ab91509e25bdbc18e15c3502e7",
+  "manifest": {
+    "source": "Resource/Clothes/Feather Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 9752
+    },
+    "sha256": {
+      "pe/headers.bin": "9df74ec615ed2ebf8d3c901946dc7746149ebf5764d4998bf765ee4231396312",
+      "pe/.text.bin": "a0d6d56d6e38b88ea27f24960dfec390bd70fdc2f7a7e3c270b3d53f50ecd38c",
+      "pe/.rdata.bin": "55a1bbc61ed523e44c665147f9941cd0ed78d91d509ad2b96441a183c1845110",
+      "pe/.data.bin": "b2dd1fbedfb07e50c60d93a54317ae242ea529c26cb1aa54ba32ae306fede541",
+      "pe/.reloc.bin": "8deb4a0292135560b3a1ed23e0281b5e3b5cf56a6aad074502d9f09c56ddb543",
+      "pe/debug.bin": "f3e99d5f45fc3a50f5cdcb315c86b8636a8cf21654f96b0f315649a8209c244d"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Elephant Ears/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Clown Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATFEATHER", "language": 1033, "codepage": 0, "rva": 21280, "size": 5214, "sha256": "3eeb8adecc05aeaf6a964c071fdddce9a68b91e129374c05f2bb465229449e8c", "kind": "lnz", "file": "lnz/CLOT_HATFEATHER.clz"},
+    {"type": "SPR", "name": "CLOT_HATFEATHER_AWAY", "language": 1033, "codepage": 0, "rva": 26496, "size": 3473, "sha256": "350c9d19ef3574f014309ad34b145b3ae385c5d1078f638d3cd0ff6582f9e089", "kind": "sprites", "file": "sprites/CLOT_HATFEATHER_AWAY.spr", "note": {"preview": "sprites/CLOT_HATFEATHER_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATFEATHER", "language": 1033, "codepage": 0, "rva": 21232, "size": 42, "sha256": "448d6046397c785fa5239f5ba70aedbe3d3134745e118435e07b1dd77cd431d6", "kind": "text", "file": "text/BEVENT_CLOT_HATFEATHER.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATFEATHER", "language": 1033, "codepage": 0, "rva": 29976, "size": 64, "sha256": "7e5dbafe5e4540b588de4027f8241facffe21fbc1e36b5ccb7da1c5f00c9ba13", "kind": "text", "file": "text/SOUNDS_CLOT_HATFEATHER.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 30040, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 30120, "size": 106, "sha256": "e8b957e5bb6a3b3d64fe25a0777ba939e3d369254b3d90365fb45139d595dd2c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21152, "size": 76, "sha256": "47d42e44a6911bafe85fa84c97992990e1e443a64fdbac96a7d10bc12d77fa90", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserErrorReport,sampleBrowserErrorContext,bindBrowserErrorReportUpload,BROWSER_ERROR_REPORT_MAX_BYTES} from '../web/browser-error-report.js';
+import {createBrowserErrorReport,sampleBrowserErrorContext,bindBrowserErrorReportUpload,cleanBrowserBugText,BROWSER_ERROR_REPORT_MAX_BYTES,BROWSER_REPORT_KINDS,BROWSER_BUG_REPORT_LIMITS} from '../web/browser-error-report.js';
 const reason=(host='127.0.0.1:8000',line=42)=>({name:'Error',message:'Case pickup failed',stack:`Error: Case pickup failed\n    at pickup (http://${host}/native-case-phases.js:${line}:5)`});
 test('reference codes identify message and failure site independently of local server port',()=>{const a=createBrowserErrorReport(reason()),b=createBrowserErrorReport(reason('127.0.0.1:49213'));assert.match(a.code,/^RF-[0-9A-F]{8}$/);assert.equal(a.code,b.code);assert.notEqual(a.code,createBrowserErrorReport(reason('127.0.0.1:8000',50)).code);assert.notEqual(a.code,createBrowserErrorReport({...reason(),message:'Different failure'}).code);});
 test('copy report retains real error, native code and selected context without serializing storage',()=>{const e={...reason(),nativeCode:-1073741819},r=createBrowserErrorReport(e,{phase:'playing',runtime:'worker',snapshot:{scene:'Kitchen',tick:123,state:'failed',pets:['PRIVATE PET DATA'],options:{private:'hidden'}},viewport:{width:2540,height:1253},now:new Date('2026-10-29T12:00:00Z')});for(const text of['Native code: 0xC0000005','Scene: Kitchen','Tick: 123','Runtime: worker','Phase: playing','Browser viewport: 2540 x 1253','at pickup (/native-case-phases.js:42:5)',r.code])assert.ok(r.text.includes(text),text);assert.ok(!r.text.includes('PRIVATE'));assert.ok(!r.text.includes('hidden'));});
@@ -41,7 +41,7 @@ test('timeout aborts without automatic retry; explicit retry can succeed',async(
  const pending=f.button.click();await Promise.resolve();[...f.timers.values()][0]();await pending;assert.equal(signal.aborted,true);assert.equal(f.status.textContent,'error.sendTimeout');assert.equal(f.button.disabled,false);assert.equal(calls,1);await f.button.click();assert.equal(calls,2);assert.equal(f.button.disabled,true);
 });
 test('invalid success, network failure and oversized payload remain copyable and unsent',async()=>{
- for(const send of [async()=>({status:201,json:async()=>({id:'<script>'})}),async()=>{throw Error('network');}]){const f=uploadFixture(send);await f.button.click();assert.equal(f.button.disabled,false);assert.ok(f.report.text.startsWith('Petz5Reframed error report'));}
+ for(const send of [async()=>({status:201,json:async()=>({id:'<script>'})}),async()=>{throw Error('network');}]){const f=uploadFixture(send);await f.button.click();assert.equal(f.button.disabled,false);assert.ok(f.report.text.startsWith('Petz 5 Reframed error report'));}
  let calls=0;const small=uploadFixture(()=>calls++,{enabled:true,maxBytes:10});await small.button.click();assert.equal(calls,0);assert.equal(small.status.textContent,'error.sendRejected');
 });
 
@@ -85,7 +85,7 @@ test('disabled, oversized and malformed selected attachments never reach the ser
 
 test('attachment preparation failure leaves the report copyable and permits explicit report-only retry',async()=>{
  let chosen=true,calls=0,body;const f=uploadFixture(async(_url,options)=>{calls++;body=JSON.parse(options.body);return{status:201,json:async()=>({id:'retry-plain'})};},{enabled:true,maxBytes:65536},{getAttachments:async()=>{if(chosen)throw Error('Saved data exceeds the attachment limit.');return{};}});
- await f.button.click();assert.equal(calls,0);assert.equal(f.status.textContent,'error.attachmentFailed');assert.ok(f.report.text.startsWith('Petz5Reframed error report'));assert.equal(f.button.disabled,false);
+ await f.button.click();assert.equal(calls,0);assert.equal(f.status.textContent,'error.attachmentFailed');assert.ok(f.report.text.startsWith('Petz 5 Reframed error report'));assert.equal(f.button.disabled,false);
  chosen=false;await f.button.click();assert.equal(calls,1);assert.ok(!Object.hasOwn(body,'attachments'));
 });
 
@@ -94,4 +94,40 @@ test('preparation timeout aborts and a late attachment result cannot upload afte
  const f=uploadFixture(async()=>{calls++;return{status:201,json:async()=>({id:'plain-after-timeout'})};},{enabled:true,maxBytes:65536,screenshotEnabled:true},{getAttachments:({signal:s})=>{signal=s;return chosen?new Promise(resolve=>release=resolve):{};},onPending:value=>states.push(value)});
  const first=f.button.click();await Promise.resolve();[...f.timers.values()][0]();await first;assert.equal(signal.aborted,true);assert.equal(calls,0);assert.equal(f.status.textContent,'error.sendTimeout');
  chosen=false;await f.button.click();assert.equal(calls,1);release({screenshot:'AQID'});await new Promise(resolve=>setImmediate(resolve));assert.equal(calls,1);assert.equal(f.status.textContent,'error.sent:plain-after-timeout');assert.deepEqual(states,[true,false,true,false]);
+});
+
+test('crash and bug reports begin with their own first line and code prefix',()=>{
+ const crash=createBrowserErrorReport(reason());assert.equal(crash.kind,'crash');assert.ok(crash.text.startsWith('Petz 5 Reframed error report\nCode: '+crash.code+'\n'));assert.match(crash.code,/^RF-[0-9A-F]{8}$/);
+ const bug=createBrowserErrorReport(null,{kind:'bug',bug:{happened:'x'},now:new Date('2026-11-12T10:00:00Z')});assert.equal(bug.kind,'bug');assert.match(bug.code,/^BUG-[0-9A-F]{8}$/);
+ assert.ok(bug.text.startsWith('Petz 5 Reframed bug report\nCode: '+bug.code+'\nTime: 2026-11-12T10:00:00.000Z\nKind: bug report written by the player; the game did not stop\n'),bug.text);
+ assert.deepEqual(JSON.parse(JSON.stringify(BROWSER_REPORT_KINDS)),{crash:{prefix:'RF',title:'Petz 5 Reframed error report'},bug:{prefix:'BUG',title:'Petz 5 Reframed bug report'}});
+ for(const kind of ['toString','unknown',''])assert.throws(()=>createBrowserErrorReport(null,{kind}),/Unknown report kind/);
+});
+test('a bug report carries the crash content, the room, the player clock and the indented answers, without an error',()=>{
+ const now=new Date('2026-11-12T21:05:00Z'),snapshot={scene:'Family Room',tick:900,state:'running',heap:{heapBytes:4}},environment={userAgent:'Mozilla/5.0 (Windows NT 10.0) Chrome/142.0.0.0',capabilities:'runtime=worker webAudio=1',deviceMemory:8,previousStart:'prepare'};
+ const r=createBrowserErrorReport(null,{kind:'bug',bug:{happened:'The cat walked into the wall.\r\nThen it stopped.',expected:'',steps:'1. Open the Case\n2. Take the ball'},phase:'playing',runtime:'worker',snapshot,environment,viewport:{width:390,height:844},now,breadcrumbs:[{action:'command',command:61312}],fps:60});
+ const pad=n=>String(n).padStart(2,'0'),offset=-now.getTimezoneOffset(),local=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())} (UTC${offset<0?'-':'+'}${pad(Math.trunc(Math.abs(offset)/60))}:${pad(Math.abs(offset)%60)})`;
+ assert.ok(r.text.includes(`\nRoom: Family Room\nLocal time: ${local}\n\nWhat happened:\n  The cat walked into the wall.\n  Then it stopped.\n\nSteps to make it happen again:\n  1. Open the Case\n  2. Take the ball\n\nPhase: playing\nRuntime: worker\n`),r.text);
+ for(const text of ['Tick: 900','Runtime state: running','heap.heapBytes: 4','Presentation FPS: 60','Browser viewport: 390 x 844','userAgent: Mozilla/5.0 (Windows NT 10.0) Chrome/142.0.0.0','capabilities: runtime=worker webAudio=1','deviceMemory: 8','previousStart: prepare','Action: command'])assert.ok(r.text.includes(text),text);
+ for(const text of ['Error:','Stack:','Scene:','What the player expected','Unknown error'])assert.ok(!r.text.includes(text),text);
+ assert.equal(r.message,'The cat walked into the wall.\nThen it stopped.');
+ assert.equal(createBrowserErrorReport(null,{kind:'bug',bug:{happened:'other words'},snapshot,environment,now}).code,r.code,'the code names the report, not its words');
+ assert.notEqual(createBrowserErrorReport(null,{kind:'bug',snapshot,environment,now:new Date(now.getTime()+1)}).code,r.code);
+ assert.ok(createBrowserErrorReport(null,{kind:'bug',snapshot:{scene:'My secret playscene'}}).text.includes('\nRoom: [custom scene]\n'));
+});
+test('the player text keeps its words but loses control characters, direction overrides and length beyond its limit',()=>{
+ assert.equal(cleanBrowserBugText('  C:\\Users\\Me\\pet.pet at https://example.test/?q=1 password: x \u0000\u001b[31m\u202eevil\u2066 \uD800 tab\tend\r\nnext\rline  ',2000),'C:\\Users\\Me\\pet.pet at https://example.test/?q=1 password: x [31mevil \uFFFD tab\tend\nnext\nline');
+ assert.equal(cleanBrowserBugText('\uD83D\uDC08'.repeat(5),3),'\uD83D\uDC08'.repeat(3));assert.equal(cleanBrowserBugText('a'.repeat(9)+'\uD83D\uDC08',10),'a'.repeat(9)+'\uD83D\uDC08');for(const value of [null,undefined,{toString:()=>'object'}])assert.equal(cleanBrowserBugText(value,10),'');
+ assert.deepEqual({...BROWSER_BUG_REPORT_LIMITS},{happened:2000,expected:1000,steps:2000});
+ const r=createBrowserErrorReport(null,{kind:'bug',bug:{happened:'a'.repeat(5000),expected:'b'.repeat(5000),steps:'c'.repeat(5000)}});
+ for(const [letter,limit]of [['a',2000],['b',1000],['c',2000]])assert.ok(r.text.includes('  '+letter.repeat(limit)+'\n')&&!r.text.includes(letter.repeat(limit+1)),letter);
+ const huge=createBrowserErrorReport(null,{kind:'bug',bug:{happened:'\uD83D\uDC08'.repeat(9000),expected:'\uD83D\uDC08'.repeat(9000),steps:'\uD83D\uDC08'.repeat(9000)},environment:{userAgent:'x'.repeat(400)},snapshot:{heap:Object.fromEntries(Array.from({length:40},(_,i)=>['k'+i,i]))}});
+ assert.ok(new TextEncoder().encode(huge.text).length<=BROWSER_ERROR_REPORT_MAX_BYTES);assert.ok(huge.text.includes('What happened:\n  \uD83D\uDC08'));assert.equal(new TextDecoder('utf-8',{fatal:true}).decode(new TextEncoder().encode(huge.text)),huge.text);
+});
+test('Send takes a bug report with its own first line and receipt message, and ready() can refuse the click first',async()=>{
+ const setup=(report,ready=()=>true)=>{let calls=0,body;const button={hidden:false,disabled:false,addEventListener(type,fn){this[type]=fn;}},status={};bindBrowserErrorReportUpload({button,status,t:(key,value)=>key+(value?.id?':'+value.id:''),configuration:{enabled:true,maxBytes:65536},getReport:()=>report,ready,sentMessage:'bugReport.sent',fetch:async(_url,options)=>{calls++;body=JSON.parse(options.body);return{status:201,json:async()=>({id:'20261112T100000.000000Z-'+report.code+'-'+'a'.repeat(24)})};},setTimeout:()=>1,clearTimeout(){}});return{button,status,calls:()=>calls,body:()=>body};};
+ const report=createBrowserErrorReport(null,{kind:'bug',bug:{happened:'It broke.'}});let ok=false;const f=setup(report,()=>ok);
+ await f.button.click();assert.equal(f.calls(),0);assert.equal(f.status.textContent,undefined);assert.equal(f.button.disabled,false);
+ ok=true;await f.button.click();assert.equal(f.calls(),1);assert.deepEqual(f.body(),{code:report.code,report:report.text});assert.equal(f.status.textContent,'bugReport.sent:20261112T100000.000000Z-'+report.code+'-'+'a'.repeat(24));assert.equal(f.button.disabled,true);
+ for(const forged of [{code:'BUG-1234ABCD',text:'Petz 5 Reframed error report\nCode: BUG-1234ABCD\n'},{code:'RF-1234ABCD',text:'Petz 5 Reframed bug report\nCode: RF-1234ABCD\n'},{code:'XX-1234ABCD',text:'Petz 5 Reframed bug report\n'},{code:'BUG-1234abcd',text:'Petz 5 Reframed bug report\n'},{code:'RF-1234ABCD',text:'Petz5Reframed error report\nCode: RF-1234ABCD\n'}]){const g=setup(forged);await g.button.click();assert.equal(g.calls(),0,forged.text);assert.equal(g.status.textContent,'error.sendRejected');}
 });

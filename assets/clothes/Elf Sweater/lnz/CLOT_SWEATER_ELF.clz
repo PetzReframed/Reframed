@@ -1,0 +1,39 @@
+[Flat Clothing] ; Elf sweater
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+Shirt
+; textures                           isremapable    width height (optional)
+\art\textures\hair10.bmp		0
+\resource\Downloaded_Textures\CottonRed.bmp		0
+\resource\Downloaded_Textures\burlapGreen.bmp		0
+\resource\Downloaded_Textures\CottonGreen.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+18      135     -1      1     -1       1         0       3       
+42      135     -1      1     -1       1         0       3       
+50      135     -1      1     -1       1         0       3       
+48      135     -1      4     -1       5         0       3       
+ 7      135     -1      1     -1       1         0       3       
+31      135     -1      1     -1       1         0       3       
+23      135     35      4     -2       17        0       2       
+47       85     35      4     -2       17        0       1       
+54      139     -1      4     -1       3         0       3       
+#1 ; Cat
+38      135     -1      1     -1       1         0       3       
+39      135     -1      1     -1       1         0       3       
+ 6      135     -1      1     -1       1         0       3       
+ 2      135     -1      4     -1       5         0       3      
+12      135     -1      1     -1       1         0       3       
+13      135     -1      1     -1       1         0       3       
+63      135    35      4      -2       17        0       2
+64      135    35      4      -2       17        0       1       
+36      21     -1      4      -1       1        0       3       
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+#2.A ; Dog
+;50     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+#1 ; Cat
+; 6     82    -.1,.9,-.7  245    -1      4     -1       1       -1       0
+##
+end ; paintballs

@@ -8,7 +8,7 @@ import {verifyNativeSaveFilesystem} from './native-pet-save-filesystem-fixture.j
 
 export async function runSavedPetWorldOriginal(writable,context,{tickCount=Number(process.env.PETZ_SAVED_PET_TICKS??55),afterLiveTicks=null,beforeCompanionAdmission=null,familyMode=1,launchDay=null,companionName=null,companionSavedBytes=null,companionSavedStat=null,createWindowHandle=null,displaySize=null,primaryName='Pouncer',primaryBreed=null,primaryDefinitionPath=null,companionBreed='Siamese',companionDefinitionPath='\\Resource\\Catz\\Siamese.cat',mice=false,missingTextures=null}={}){
  const root=fileURLToPath(new URL('..',import.meta.url)),python=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;
- if(!existsSync(python)||!existsSync(`${root}/assets/source/manifest.json`)||!existsSync(fixturePetPath(primaryName))){context.skip(`Imported originals, ${primaryName} and project Python required`);return;}
+ if(!existsSync(python)||!existsSync(`${root}/build/assets/source/manifest.json`)||!existsSync(fixturePetPath(primaryName))){context.skip(`Imported originals, ${primaryName} and project Python required`);return;}
  assert.ok(companionSavedBytes===null||(companionName!==null&&companionSavedBytes instanceof Uint8Array));
  const payloadArgs=[companionName?`companion=${JSON.stringify(companionBreed)}`:'',primaryBreed?`primary=${JSON.stringify(primaryBreed)}`:'',mice?'mouse=True':''].filter(Boolean).join(',');
  const result=spawnSync(python,['-c',"import json;from tests.native_saved_pet_world_inputs import payload;print(json.dumps(payload("+payloadArgs+")))"],{cwd:root,encoding:'utf8',maxBuffer:512*1024*1024});assert.equal(result.status,0,result.stderr);

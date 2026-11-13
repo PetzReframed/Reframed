@@ -17,6 +17,10 @@ def module_overlays():
  saved=DEFAULT_DESTINATION/'candidate-overlays.json'
  if not saved.exists():raise RuntimeError('Rebuild the Xmas candidate with immutable overlays first')
  return {path:base64.b64decode(value,validate=True)for path,value in json.loads(saved.read_text()).items()}
+def served():
+ """(bundle, overlays) for the browser check: the shared bundle once these rows are published (tests/native_candidate_bundle.py)."""
+ from tests.native_candidate_bundle import served as decide
+ return decide(DEFAULT_DESTINATION,module_overlays,'python -m tests.prepare_native_xmas_candidate',[ROOT/'tests/fixtures/xmas-family-candidate/inventory.json'])
 def prepare(destination=DEFAULT_DESTINATION):
  from petz.import_assets import load_project_assets
  from petz.native_font_transport import load_native_font_packet
@@ -27,7 +31,7 @@ def prepare(destination=DEFAULT_DESTINATION):
  from petz.native_application_bundle import export_application_bundle
  destination=Path(destination).resolve()
  if destination!=DEFAULT_DESTINATION.resolve():raise ValueError('Use the isolated xmas-family-candidate destination')
- protected=[ROOT/p for p in ['assets/native-application/manifest.json','assets/source/manifest.json','web/native-family-room-toy-resource-inventory.js','petz/native_family_room_toy_inventory.py']]
+ protected=[ROOT/p for p in ['build/assets/native-application/manifest.json','build/assets/source/manifest.json','web/native-family-room-toy-resource-inventory.js','petz/native_family_room_toy_inventory.py']]
  before={p:sha256(p.read_bytes()).hexdigest()for p in protected}
  old=list(INVENTORY);packet=family.native_fixed_resource_packet;maximum=fixed.MAX_RESOURCES
  try:
@@ -37,7 +41,7 @@ def prepare(destination=DEFAULT_DESTINATION):
    kwargs['max_total_bytes']=total
    return packet(*args,**kwargs)
   family.native_fixed_resource_packet=candidate_packet;fixed.MAX_RESOURCES=max(maximum,count)
-  payload=application_startup_payload(load_project_assets(),fonts=load_native_font_packet(ROOT/'assets/native-application-fonts.json'))
+  payload=application_startup_payload(load_project_assets(),fonts=load_native_font_packet(ROOT/'build/assets/native-application-fonts.json'))
   manifest=export_application_bundle(payload,destination)
   (destination/'candidate-overlays.json').write_text(json.dumps({path:base64.b64encode(value).decode('ascii')for path,value in overlays.items()},sort_keys=True))
   return {'bundle':str(destination),'breeds':len(payload['breeds']),'packets':len(manifest['entries']),'familyModules':len(INVENTORY),'familyResources':count,'familyBytes':total,'manifestSha256':sha256((destination/'manifest.json').read_bytes()).hexdigest()}

@@ -19,7 +19,7 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 from test_native_startup_area_host_rtti import host_classes
 
 GAME = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
-JACK = Path(__file__).resolve().parents[1] / 'assets/source/Resource/Toyz' / "Jack O'Lantern.toy"
+JACK = Path(__file__).resolve().parents[1] / 'build/assets/source/Resource/Toyz' / "Jack O'Lantern.toy"
 SHARED = {0x10: 0x4cfdb0, 0x314: 0x4b5050, 0x3a0: 0x4b6ee0, 0x410: 0x4b8b40, 0x414: 0x4b8ca0, 0x47c: 0x4cfdf0}
 IS_DOG = {'PetSprite': 0x594306, 'CatSprite': 0x4b9230, 'DogSprite': 0x4fa790}
 OWN_IS_DOG = {'Bunny.cat': 0x11f0, 'Pig.dog': 0x1f40}

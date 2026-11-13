@@ -21,7 +21,7 @@ from tests.native_prairie_dog_player import choose_move
 from tests.check_browser_native_cleanup import CASE
 from tests.check_browser_native_wild_west_optional import COMMITTED
 from tests.native_application_context import native,application_worker
-from tests.prepare_native_prairie_dog_candidate import DEFAULT_DESTINATION,module_overlays
+from tests.prepare_native_prairie_dog_candidate import module_overlays,served
 
 INSTALL="""async(R,C,G)=>{
  const{world:w,heap:h,manager:m}=R.owners,area=w.global66a820,old=w.dispatchWorldSpriteUpdateTask,oldLoad=w.loadNativeHostToyDownload;
@@ -44,14 +44,18 @@ INSTALL="""async(R,C,G)=>{
  return o.read();
 }"""
 READ='(R,C,G)=>G.prairieObservation.read()'
-# Choose a central pixel that the original picker confirms belongs to scruff
-# ball 2; the first edge pixel can move out from under queued real input.
-SCRUFF = """async R=>{const {createNativePettingContact}=await import('/native-petting-contact.js');"""+ACTOR+PAGE+"""
- if(!a)return null;const s=a.execution,contact=createNativePettingContact(a,world),ball=contact.getModelBall(2),points=[];
- for(let y=Math.max(0,s.field144);y<Math.min(client.clientHeight,s.field14c);y+=2)for(let x=Math.max(0,s.field140);x<Math.min(client.clientWidth,s.field148);x+=2)
-  if(contact.pickCartesianBall(s.field3080,{x:s.field140,y:s.field144},{x,y})===ball)points.push({x,y});
- if(!points.length)return{missing:true,ball};const mx=points.reduce((n,p)=>n+p.x,0)/points.length,my=points.reduce((n,p)=>n+p.y,0)/points.length;
- const point=points.reduce((best,p)=>(p.x-mx)**2+(p.y-my)**2<(best.x-mx)**2+(best.y-my)**2?p:best);return{...page(point.x,point.y),ball};
+# Where the original grab takes a press (pet input 4d2860, web/native-pet-update-phases.js): a fresh right press over
+# one of the pet's balls (the topmost-ball picker 457d00) inside the square around model ball 2, the scruff, whose side
+# is the pet's size x 150 / its scale. A sitting pet's scruff is often under its head, so of the square's pixels over a
+# ball and outside `exclude` (the Case's rectangle) the one nearest the scruff's own point is pressed: a central one, as
+# an edge pixel can move out from under queued real input.
+SCRUFF = """async(R,C,G,exclude)=>{const {createNativePettingContact}=await import('/native-petting-contact.js');"""+ACTOR+PAGE+"""
+ if(!a)return null;const s=a.execution,contact=createNativePettingContact(a,world),ball=contact.getModelBall(2),frame=world.getPettingCartesianPose(a,s.field3080,0x31b8),p=frame.field544.points[ball];
+ const cx=(p[0]-frame.field0+s.field140)|0,cy=(p[1]-frame.field2+s.field144)|0,side=Math.trunc(Math.imul(s.field31cc,150)/s.field4b64.field12d10),left=(cx-Math.trunc(side/2))|0,top=(cy-Math.trunc(side/2))|0;let best=null;
+ for(let y=Math.max(0,s.field144,top);y<Math.min(client.clientHeight,s.field14c,top+side);y++)for(let x=Math.max(0,s.field140,left);x<Math.min(client.clientWidth,s.field148,left+side);x++){
+  if(exclude&&x>=exclude[0]&&x<exclude[2]&&y>=exclude[1]&&y<exclude[3])continue;
+  if((!best||(x-cx)**2+(y-cy)**2<(best.x-cx)**2+(best.y-cy)**2)&&contact.pickCartesianBall(s.field3080,{x:s.field140,y:s.field144},{x,y})>=0)best={x,y};}
+ if(!best)return{missing:true,ball,scruff:[cx,cy],side};return{...page(best.x,best.y),ball,scruff:[cx,cy],side};
 }"""
 
 
@@ -145,9 +149,12 @@ def run(browser,origin,args):
    while True:
     ready=wait(lambda s:s['game'] is None or s['game']['state']==3,'native player turn or completed game')
     if ready['game'] is None:break
-    board=ready['game']['board'];index=choose_move(board) if args.win else board.index(2);target=centre(ready['game']['grid'][index]);grabbed=None
+    # The game takes the cell of the pet's draw point (+34 GetDrawPoint 48d490, its rectangle's middle) one update after
+    # the release, when the dropped pet (State 10) has already fallen about 26 pixels: the held pet's middle is aimed at
+    # the cell's upper quarter and released between 8 pixels below the cell's top and its centre.
+    board=ready['game']['board'];index=choose_move(board) if args.win else board.index(2);cell=ready['game']['grid'][index];target=((cell[0]+cell[2])//2,cell[1]+(cell[3]-cell[1])//4);grabbed=None
     for attempt in range(60):
-     point=native(page,SCRUFF)
+     point=native(page,SCRUFF,native(page,CASE_STATE)['rect'])
      if point and not point.get('missing'):
       case=native(page,CASE_STATE)['rect'];lo=native(page,POINT,case[:2]);hi=native(page,POINT,case[2:])
       if lo['x']<=point['x']<hi['x'] and lo['y']<=point['y']<hi['y']:
@@ -165,7 +172,7 @@ def run(browser,origin,args):
      pointer={'x':pointer['x']+target_page['x']-mid_page['x'],'y':pointer['y']+target_page['y']-mid_page['y']}
      page.mouse.move(pointer['x'],pointer['y'],steps=8);ticks(2)
      mid=centre(read()['pet']['rect']);r=ready['game']['grid'][index]
-     if r[0]+8<=mid[0]<r[2]-8 and r[1]+8<=mid[1]<r[3]-8:break
+     if r[0]+8<=mid[0]<r[2]-8 and r[1]+8<=mid[1]<=(r[1]+r[3])//2:break
     held=read();assert held['game']['pickup'] and held['pet']['held'],held
     page.mouse.up(button='right')
     placed=wait(lambda s:s['game'] is None or s['game']['board'][index]==1,'native released-pet board placement',max_ticks=150)
@@ -239,10 +246,9 @@ def run(browser,origin,args):
  finally:context.close()
 
 def configure(parser):
- parser.set_defaults(bundle=DEFAULT_DESTINATION)
  parser.add_argument('--win',action='store_true',help='Play legal board strategy for a bounded actual native win and prize')
  parser.add_argument('--max-rounds',type=int,default=6)
  parser.add_argument('--reload-outcome',action='store_true',help='Save and reopen the same profile; verify native counters and prize inventory')
 if __name__=='__main__':
- inventory.module_overlays=module_overlays
+ inventory.module_overlays=module_overlays;inventory.served=served
  inventory.main(run_case=run,configure=configure)

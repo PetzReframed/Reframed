@@ -9,10 +9,10 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.native_application_context import native,application_worker
-from tests.check_browser_native_options import start,menu
+from tests.check_browser_native_options import start,menu,unlock_supported_toys
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.check_browser_native_garden import CASE_ROW,centre
-from tests.prepare_native_marble_vase_candidate import DEFAULT_DESTINATION,module_overlays
+from tests.prepare_native_marble_vase_candidate import served
 from tests.check_browser_native_marble_vase import STATE as VASE_STATE
 VASE_STATE=VASE_STATE.replace('token:tok(a),','token:tok(a),hostToken:tok(s.field3430),')
 ROOT=Path(__file__).parents[1]
@@ -26,7 +26,7 @@ def run(browser,origin,runtime,resume=False):
  saved=ROOT/f'local/marble-vase-flower-{runtime}-grown-profile.json';marker=ROOT/f'local/marble-vase-flower-{runtime}-grown-ids.json'
  options={}
  if resume:
-  profile=json.loads(saved.read_text());meta=json.loads(marker.read_text());assert meta['manifestSha256']==hashlib.sha256((DEFAULT_DESTINATION/'manifest.json').read_bytes()).hexdigest()
+  profile=json.loads(saved.read_text());meta=json.loads(marker.read_text());assert meta['manifestSha256']==hashlib.sha256((served()[0]/'manifest.json').read_bytes()).hexdigest()
   for entry in profile['origins']:entry['origin']=origin
   options['storage_state']=profile
  context=browser.new_context(viewport={'width':1200,'height':900},**options);result={'runtime':runtime,'scope':'empty-roster real player input'}
@@ -60,7 +60,7 @@ def run(browser,origin,runtime,resume=False):
   # The public menu adds only entries present in this candidate's verified catalog.
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-  panel.get_by_role('button',name='Unlock supported toys',exact=True).click()
+  unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
   current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Back Yard');wait(25)
@@ -122,7 +122,7 @@ def run(browser,origin,runtime,resume=False):
     assert time.monotonic()<deadline,seed();wait(20)
    progress('vase-flower-growth-stage',seed=seed())
   wait(20);progress('vase-flower-grown',seed=seed(),vase=vase())
-  context.storage_state(path=str(saved));marker.write_text(json.dumps({'vaseId':result['vaseId'],'flowerId':seed_id,'manifestSha256':hashlib.sha256((DEFAULT_DESTINATION/'manifest.json').read_bytes()).hexdigest()}))
+  context.storage_state(path=str(saved));marker.write_text(json.dumps({'vaseId':result['vaseId'],'flowerId':seed_id,'manifestSha256':hashlib.sha256((served()[0]/'manifest.json').read_bytes()).hexdigest()}))
   pickup(seed);assert seed()['seed']==0 and not seed()['live'],seed()
   move(*centre(vase()['mouth']));wait(5);page.mouse.up();wait(20)
   assert seed()['host']==vase()['hostToken']and not seed()['held'],{'seed':seed(),'vase':vase()}
@@ -160,7 +160,7 @@ def run(browser,origin,runtime,resume=False):
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--resume-grown',action='store_true',help='Reload this test profile checkpoint from a previous naturally grown flower');args=parser.parse_args()
- overlays=module_overlays();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=DEFAULT_DESTINATION)
+ bundle,overlays=served();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=bundle)
  class Handler(base):
   def log_message(self,*a):pass
   def do_GET(self):
@@ -169,10 +169,10 @@ def main():
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  try:
   origin=f'http://127.0.0.1:{server.server_port}'
-  with urlopen(origin+'/api/native-application/manifest.json')as r:assert json.load(r)==json.loads((DEFAULT_DESTINATION/'manifest.json').read_text())
+  with urlopen(origin+'/api/native-application/manifest.json')as r:assert json.load(r)==json.loads((bundle/'manifest.json').read_text())
   for path,data in overlays.items():
    with urlopen(origin+path)as r:assert r.read()==data,path
-  print(json.dumps({'stage':'flower-candidate-provenance','manifestSha256':hashlib.sha256((DEFAULT_DESTINATION/'manifest.json').read_bytes()).hexdigest(),'overlayHashes':{p:hashlib.sha256(b).hexdigest()for p,b in overlays.items()}}),flush=True)
+  print(json.dumps({'stage':'flower-candidate-provenance','manifestSha256':hashlib.sha256((bundle/'manifest.json').read_bytes()).hexdigest(),'overlayHashes':{p:hashlib.sha256(b).hexdigest()for p,b in overlays.items()}}),flush=True)
   with sync_playwright()as p:
    browser=p.chromium.launch(channel='msedge',headless=True)
    try:run(browser,origin,args.runtime,args.resume_grown)

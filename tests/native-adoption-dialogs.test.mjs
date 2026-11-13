@@ -2,6 +2,8 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeAdoptionDialogs,initializeNativeAdoptionDialogGlobals,NATIVE_ADOPTION_DIALOGS} from '../web/native-adoption-dialogs.js';
 import {createNativeAdoptionAdoptNow} from '../web/native-adoption-adopt-now.js';
+import {createNativePetIdentityInfo} from '../web/native-pet-identity-info.js';
+import {clearNativeRehomingOwner} from '../web/native-adoption-rehome.js';
 import {initializeNativeErrorMessageGlobals} from '../web/native-error-message.js';
 const ansi=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const put=(b,s)=>{for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);b[s.length]=0;};
@@ -78,6 +80,24 @@ test('40fef0 refuses a second modal, otherwise yields the original naming dialog
  assert.deepEqual([options.field34,f.shell.field550,f.world.global658f24],[1,1,-1]);
  assert.deepEqual([ansi(f.world.global658e10),ansi(f.world.global659104),ansi(f.world.global659424)],['Scamp','Alley Cat','Tester']);
  assert.deepEqual(task.next(0),{done:true,value:false});assert.equal(f.shell.field550,0);assert.deepEqual(f.events.at(-1),['fonts','f4']);assert.equal(f.world.global659534,null);
+});
+test('port (rehoming): the naming dialog of a visiting pet offers the name this player entered last, never the owner text of the pet file',()=>{
+ const f=fixture(),adopt=createNativeAdoptionAdoptNow(f.world),identity=createNativePetIdentityInfo(f.world),options={field34:0};f.world.getPetLifecycleGlobals=()=>options;
+ const descriptor={field2:new Uint8Array(256),field330:new Uint8Array(256)};put(descriptor.field2,'Zeus');put(descriptor.field330,'Great Dane');
+ const text=value=>{const b=new Uint8Array(value.length+1);put(b,value);return b;};
+ // A PetzInfo as the pet-file loader leaves it: a TextInfo for the owner, holding the file's owner text (none: length 0).
+ const loaded=owner=>{const record=identity.constructText(f.world.allocateNativePetConstruction(12));if(owner!==null)identity.adoptText(record,text(owner),-1);return{field5bbb8:record,flag5bbb0:0,field5bbb4:{}};};
+ // "Your Name" (659424) as 40fef0 has it when dialog 163 opens; the dialog is then cancelled.
+ const offered=info=>{const task=adopt.name(descriptor,info,{value:0}),step=task.next();assert.equal(step.value.id,0xa3);const shown=ansi(f.world.global659424);assert.deepEqual(task.next(0),{done:true,value:false});return shown;};
+ f.shell.field240=new Uint8Array(256);put(f.shell.field240,'unknown'); // string 0x1c02, the Shell's name until the player enters one
+ assert.equal(offered(loaded(null)),'unknown','an adoption pet has no owner: the name kept by the Shell is offered');
+ const stored=loaded('Adoption Center');assert.equal(offered(stored),'Adoption Center','40fef0 itself offers the owner text of the PetzInfo it is given');
+ clearNativeRehomingOwner(f.world,stored);assert.deepEqual([stored.field5bbb8.field4,stored.field5bbb8.field8],[null,0],'the visitor comes out with no owner, as an adoption pet');
+ assert.equal(offered(stored),'unknown','a player who never entered a name is offered what any adoption offers');
+ put(f.shell.field240,'Tester');const other=loaded('Previous Owner');clearNativeRehomingOwner(f.world,other);
+ assert.equal(offered(other),'Tester','the name this player entered last');assert.equal(ansi(f.shell.field240),'Tester','the remembered name is not touched');
+ const empty=loaded(null);clearNativeRehomingOwner(f.world,empty);assert.equal(offered(empty),'Tester');
+ for(const none of [{field5bbb8:null},{},null])assert.doesNotThrow(()=>clearNativeRehomingOwner(f.world,none));
 });
 function alertFixture(count,{height=900,large=0,pictures}={}){
  const names=Array.from({length:count},(_,i)=>i===1?'Bartholomew Jr':`Pet${i}`),f=fixture({names}),calls=[];

@@ -1,0 +1,9 @@
+{
+ "ENV_WILDWIND01": {"file": "sounds/ENV_WILDWIND01.wav", "label": "env_wildwind01", "format": "PCM 16-bit, 22050 Hz, mono, 10.024 s", "lists": {"Area/Wild West.env SOUNDS_AREA_WILDWEST": [257], "Toyz/Tumbleweedz.toy SOUNDS_BALL_T2": [5]}},
+ "ENV_WILDWIND02": {"file": "sounds/ENV_WILDWIND02.wav", "label": "env_wildwind02", "format": "IMA ADPCM, 22050 Hz, mono, 8.868 s", "lists": {"Area/Wild West.env SOUNDS_AREA_WILDWEST": [258], "Toyz/Tumbleweedz.toy SOUNDS_BALL_T2": [6]}},
+ "TUMBLEPICKUP01": {"file": "sounds/TUMBLEPICKUP01.wav", "label": "tumblePickup01", "format": "PCM 16-bit, 22050 Hz, mono, 0.211 s", "lists": {"Toyz/Tumbleweedz.toy SOUNDS_BALL_T2": [0]}},
+ "TUMBLEPICKUP02": {"file": "sounds/TUMBLEPICKUP02.wav", "label": "tumblePickup02", "format": "PCM 16-bit, 22050 Hz, mono, 0.382 s", "lists": {"Toyz/Tumbleweedz.toy SOUNDS_BALL_T2": [1]}},
+ "TUMBLEPICKUP03": {"file": "sounds/TUMBLEPICKUP03.wav", "label": "tumblePickup03", "format": "PCM 16-bit, 22050 Hz, mono, 0.456 s", "lists": {"Toyz/Tumbleweedz.toy SOUNDS_BALL_T2": [2]}},
+ "TUMBLEWEED01": {"file": "sounds/TUMBLEWEED01.wav", "label": "tumbleweed01", "format": "PCM 16-bit, 22050 Hz, mono, 3.762 s", "lists": {"Toyz/Tumbleweedz.toy SOUNDS_BALL_T2": [3]}},
+ "TUMBLEWEED02": {"file": "sounds/TUMBLEWEED02.wav", "label": "tumbleweed02", "format": "PCM 16-bit, 22050 Hz, mono, 3.901 s", "lists": {"Toyz/Tumbleweedz.toy SOUNDS_BALL_T2": [4]}}
+}

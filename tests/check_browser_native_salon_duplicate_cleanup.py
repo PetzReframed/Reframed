@@ -79,7 +79,7 @@ def main():
     fixture=ROOT/args.legacy_checkpoint;raw=fixture.read_bytes();assert hashlib.sha256(raw).hexdigest()==LEGACY_SHA
     legacy=raw.decode('utf-8');assert sorted((r['module'],r['id']) for r in saved_rows(legacy,'Salon'))==[('Toyz/Sponge.toy',131),('Toyz/Towel.toy',132),('Toyz/Wood Cat Brush.toy',126)]
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
-    paths=sorted(set([fixture]+list((ROOT/'web').rglob('*'))+list((ROOT/'assets/native-application').rglob('*'))+list((ROOT/'tests').glob('*.py'))+list((ROOT/'petz').rglob('*.py'))))
+    paths=sorted(set([fixture]+list((ROOT/'web').rglob('*'))+list((ROOT/'build/assets/native-application').rglob('*'))+list((ROOT/'tests').glob('*.py'))+list((ROOT/'petz').rglob('*.py'))))
     paths=[p for p in paths if p.is_file()];hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     proof={'before':hashes(),'legacySha256':LEGACY_SHA};(out/'provenance.json').write_text(json.dumps(proof,indent=2))
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[]})

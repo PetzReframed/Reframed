@@ -1,0 +1,29 @@
+[Flat Clothing] ; Ski Sweater
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+Shirt
+; textures                           isremapable    width height (optional)
+\art\textures\ski2.bmp              0
+\art\textures\ski2.bmp              1
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+#2.A ; Dog
+18     115     -1      4     -1       1         0       0
+42     115     -1      4     -1       1         0       0
+50     115     -1      4     -1       1         0       0
+48     115     -1      4     -1       1         0       0
+ 7     115     -1      4     -1       1         0       0
+31     115     -1      4     -1       1         0       0
+23     115     -1      4     -1       1         0       0
+47     115     -1      4     -1       1         0       0
+#1 ; Cat
+38     115     -1      4     -1       1         0       0
+39     115     -1      4     -1       1         0       0
+ 6     115     -1      4     -1       1         0       0
+ 2     115     -1      4     -1       1         0       0
+12     115     -1      4     -1       1         0       0
+13     115     -1      4     -1       1         0       0
+36     115     -1      4     -1       1         0       0
+##
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+;end ; paintballs

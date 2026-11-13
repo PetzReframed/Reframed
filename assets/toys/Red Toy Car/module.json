@@ -1,0 +1,101 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Red Toy Car.toy",
+  "origin": "installation",
+  "size": 750510,
+  "sha256": "cdaca94d8bccde4f2055711ab482f49fef064986ba6498aec8a0c60fa7f5da5e",
+  "manifest": {
+    "source": "Resource/Toyz/Red Toy Car.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 16384,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 20480,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 663552,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 696320,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 700416,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 660696
+    },
+    "sha256": {
+      "pe/headers.bin": "c6b22bada6411372a3051a3e8c5deec51f90d833d41afb61fc5addc71d937d01",
+      "pe/.text.bin": "48c15e71d5729f04d6cecf2895bb38ee5da03791b553c357e03458520d6cd87f",
+      "pe/.rdata.bin": "b042c641acbc16ed351b29d84625e76a44233d59c3a7791319afa3f02ff57e98",
+      "pe/.data.bin": "b9950294d602120f2e2016a59c1a8afacadc7af36a045974ef26a6114227051b",
+      "pe/.reloc.bin": "642660d9366b2f1404bba8ab62f96a8bf779d3f9a2485db42e9f90079b5620ea",
+      "pe/debug.bin": "a2ea938e57e8c6cf7f9839d40a94a5b7cda3daf74e98d83418a6eda0b415bb2c"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "AUTO_R1", "language": 1033, "codepage": 0, "rva": 35680, "size": 467010, "sha256": "39cdb839b0968551d094184db32fdb7f20bb4ea5da98764bfd578206838e5cf9", "kind": "sprites", "file": "sprites/AUTO_R1.spr", "note": {"label": "Red Toy Car", "preview": "sprites/AUTO_R1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "AUTO_R1_AWAY", "language": 1033, "codepage": 0, "rva": 502696, "size": 4848, "sha256": "0a7d106d2c6267cf9bebf02d5e2810aae618035dbea3be5fe7c5d0afa6368cf2", "kind": "sprites", "file": "sprites/AUTO_R1_AWAY.spr", "note": {"preview": "sprites/AUTO_R1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_AUTO_R1", "language": 1033, "codepage": 0, "rva": 507544, "size": 42, "sha256": "0d1506a032ee48834cbd4482ac23b34d90d1ad46b46d258477169d65ce198be2", "kind": "text", "file": "text/BEVENT_AUTO_R1.txt"},
+    {"type": "TXT", "name": "SOUNDS_AUTO_R1", "language": 1033, "codepage": 0, "rva": 507592, "size": 576, "sha256": "c1097eff9a189b6cb41c7e86254c3002025911e5d79de8822c354645badfe41a", "kind": "text", "file": "text/SOUNDS_AUTO_R1.txt"},
+    {"type": "WAV", "name": "CAR_ACCEL00", "language": 1033, "codepage": 0, "rva": 508168, "size": 9788, "sha256": "42c5d491318f25f1d77bfaca3fdf9e93c5a09e5104af3f264d4c48a0dbc41627", "kind": "sounds", "file": "sounds/CAR_ACCEL00.wav", "note": {"label": "car_accel00"}},
+    {"type": "WAV", "name": "CAR_ACCEL01", "language": 1033, "codepage": 0, "rva": 517960, "size": 12860, "sha256": "a852a36817b24133de0723304a3fccef8460a7ff4775566e98dd3b1c19e14f93", "kind": "sounds", "file": "sounds/CAR_ACCEL01.wav", "note": {"label": "car_accel01"}},
+    {"type": "WAV", "name": "CAR_BEEP00", "language": 1033, "codepage": 0, "rva": 530824, "size": 4668, "sha256": "f75c9cff542f5ac2b82ea33a54209dafcdc48e5429192c70a5db1e6224fad69d", "kind": "sounds", "file": "sounds/CAR_BEEP00.wav", "note": {"label": "car_beep00"}},
+    {"type": "WAV", "name": "CAR_BEEP01", "language": 1033, "codepage": 0, "rva": 535496, "size": 4156, "sha256": "cc59da26218e9995fecd965a0956da3024a3184b59163d6fed8056abf4cbaeaf", "kind": "sounds", "file": "sounds/CAR_BEEP01.wav", "note": {"label": "car_beep01"}},
+    {"type": "WAV", "name": "CAR_BEEP03", "language": 1033, "codepage": 0, "rva": 539656, "size": 4668, "sha256": "e32a0970b81c0a949fcd9de5080a92a6e0851684e11cb06c2d2f9a2175ac8d28", "kind": "sounds", "file": "sounds/CAR_BEEP03.wav", "note": {"label": "car_beep03"}},
+    {"type": "WAV", "name": "CAR_BEEP04", "language": 1033, "codepage": 0, "rva": 544328, "size": 3654, "sha256": "6cd9653cc212f0762b5e2a1f84755120b52e039adc27db95d15795bd12267354", "kind": "sounds", "file": "sounds/CAR_BEEP04.wav", "note": {"label": "car_beep04"}},
+    {"type": "WAV", "name": "CAR_BEEP05", "language": 1033, "codepage": 0, "rva": 547984, "size": 3132, "sha256": "37c9c19a9e0d70167b237bc97c609cda1ea5108ca71790761f055fdbb0336de2", "kind": "sounds", "file": "sounds/CAR_BEEP05.wav", "note": {"label": "car_beep05"}},
+    {"type": "WAV", "name": "CAR_BEEP06", "language": 1033, "codepage": 0, "rva": 551120, "size": 9788, "sha256": "8c95309d07f12bb5d0d61f854947044c4d0941345736420282594cd0dc4e624e", "kind": "sounds", "file": "sounds/CAR_BEEP06.wav", "note": {"label": "car_beep06"}},
+    {"type": "WAV", "name": "CAR_BEEP07", "language": 1033, "codepage": 0, "rva": 560912, "size": 6716, "sha256": "4854cfaefc0124e9dc3311b38ec1f64f96e842d7efc7d6b9dc8b488c29feefe1", "kind": "sounds", "file": "sounds/CAR_BEEP07.wav", "note": {"label": "car_beep07"}},
+    {"type": "WAV", "name": "CAR_BEEP09", "language": 1033, "codepage": 0, "rva": 567632, "size": 7228, "sha256": "de343e92baeffbb559f33e6860821cd7bef9a28937dbcef27040f20c8237dcf5", "kind": "sounds", "file": "sounds/CAR_BEEP09.wav", "note": {"label": "car_beep09"}},
+    {"type": "WAV", "name": "CAR_BEEP10", "language": 1033, "codepage": 0, "rva": 574864, "size": 4156, "sha256": "5b85df12d95bbde8b7c0ff3dc80e7ed98e996bf7f6c2d6b6e1305d04adf7c878", "kind": "sounds", "file": "sounds/CAR_BEEP10.wav", "note": {"label": "car_beep10"}},
+    {"type": "WAV", "name": "CAR_BEEP11", "language": 1033, "codepage": 0, "rva": 579024, "size": 2620, "sha256": "9015811b79726882445cb628caecbe43d805bb39555977aabef0ffe321c15959", "kind": "sounds", "file": "sounds/CAR_BEEP11.wav", "note": {"label": "car_beep11"}},
+    {"type": "WAV", "name": "CAR_BEEP12", "language": 1033, "codepage": 0, "rva": 581648, "size": 3644, "sha256": "624a761f84cf260a0a431fc36ef6922b79853f95e2b6c8eadffa12bf275b6ec5", "kind": "sounds", "file": "sounds/CAR_BEEP12.wav", "note": {"label": "car_beep12"}},
+    {"type": "WAV", "name": "CAR_BEEPLOUD2", "language": 1033, "codepage": 0, "rva": 585296, "size": 6716, "sha256": "03d29b472e33080f49c3907d7c5da549313071e9ddd8d814da0be336bcf182e0", "kind": "sounds", "file": "sounds/CAR_BEEPLOUD2.wav", "note": {"label": "car_beeploud2"}},
+    {"type": "WAV", "name": "CAR_BUMPWALL01", "language": 1033, "codepage": 0, "rva": 592016, "size": 2502, "sha256": "707970de85142d63a9adf726d3149b16dbbe62547639b4c3ee44fadce1bef2b9", "kind": "sounds", "file": "sounds/CAR_BUMPWALL01.wav", "note": {"label": "car_bumpwall01", "shipped": {"riffSize": 2502, "dataSize": 2424}, "wavSha256": "febc74248d0f625378e9804966d0474d418c4c214d7105d8e296deb28d104ab1"}},
+    {"type": "WAV", "name": "CAR_BUMPWALL02", "language": 1033, "codepage": 0, "rva": 594520, "size": 3246, "sha256": "951e54c8bd91694bfc25c4d8177088b6c54640196de6f426b4f54f636e6a3572", "kind": "sounds", "file": "sounds/CAR_BUMPWALL02.wav", "note": {"label": "car_bumpwall02", "shipped": {"riffSize": 3245, "dataSize": 3160}, "wavSha256": "1e60c00e5e968e3a9382aa4b98ff5e7c6003d9e92e479f78509f9e734d8d9f79"}},
+    {"type": "WAV", "name": "CAR_BUMPWALL11", "language": 1033, "codepage": 0, "rva": 597768, "size": 3158, "sha256": "1b2cf169e5abc7e193bd0634afebc3c9bf19624a17e028f204d954780007c2f3", "kind": "sounds", "file": "sounds/CAR_BUMPWALL11.wav", "note": {"label": "car_bumpwall11", "shipped": {"riffSize": 3158, "dataSize": 3073}, "wavSha256": "ecbccf8f7616373d8039586dc76787e80639dfb2789a14733ae23b20a0d2c74e"}},
+    {"type": "WAV", "name": "CAR_DECELL00", "language": 1033, "codepage": 0, "rva": 600928, "size": 19516, "sha256": "5066ed565e6c08482f49689d1d245ba6a3ff1d81ed40c7aa7878fd4f69da6c15", "kind": "sounds", "file": "sounds/CAR_DECELL00.wav", "note": {"label": "car_decell00"}},
+    {"type": "WAV", "name": "CAR_DECELL01", "language": 1033, "codepage": 0, "rva": 620448, "size": 12348, "sha256": "ff667afd94c8b1e86bb0596c4ba812b8179dbbbe1dc0fca266f1cab0a6469b5a", "kind": "sounds", "file": "sounds/CAR_DECELL01.wav", "note": {"label": "car_decell01"}},
+    {"type": "WAV", "name": "CAR_DROP00", "language": 1033, "codepage": 0, "rva": 632800, "size": 4010, "sha256": "1469ffb9edc7eac31b0437b97f1e08d1aab435d49f77629da3c7f310ff3c7e6c", "kind": "sounds", "file": "sounds/CAR_DROP00.wav", "note": {"label": "car_drop00", "shipped": {"riffSize": 4009, "dataSize": 3920}, "wavSha256": "d41fe14d122e049d255b64f88d18fa4d71ae67399425547029a36ae5b63924b4"}},
+    {"type": "WAV", "name": "CAR_DROP01", "language": 1033, "codepage": 0, "rva": 636816, "size": 4658, "sha256": "6b5a7265f8fab2da59cd45c776d285534a99f9a2be57ec8447cc8a6d88471c8b", "kind": "sounds", "file": "sounds/CAR_DROP01.wav", "note": {"label": "car_drop01", "shipped": {"riffSize": 4658, "dataSize": 4566}, "wavSha256": "51dd5deb1067c00c2ebbf6cd7f8d45811787cb1fceba2d9c30e4a5ac13356b3e"}},
+    {"type": "WAV", "name": "CAR_DROP02", "language": 1033, "codepage": 0, "rva": 641480, "size": 4500, "sha256": "05937c2cf97b43093ef894145b37fe30592e7a31c798c7f287c1ada155a5c3c1", "kind": "sounds", "file": "sounds/CAR_DROP02.wav", "note": {"label": "car_drop02", "shipped": {"riffSize": 4500, "dataSize": 4408}, "wavSha256": "d31eb72711d011da0833433cc72f57411230e834e6c1759453eea2e4f875c897"}},
+    {"type": "WAV", "name": "CAR_DROP03", "language": 1033, "codepage": 0, "rva": 645984, "size": 4520, "sha256": "3daa215d70660761033e2cc8ae942bcb05ab2b61e653bd79f3e47025bd9bf1ea", "kind": "sounds", "file": "sounds/CAR_DROP03.wav", "note": {"label": "car_drop03", "shipped": {"riffSize": 4519, "dataSize": 4427}, "wavSha256": "d0792e2f7c3443788292b016736f5046a9db78a3b4661469a445bdf3bfc194ee"}},
+    {"type": "WAV", "name": "CAR_DROP04", "language": 1033, "codepage": 0, "rva": 650504, "size": 3320, "sha256": "471e52e416aa1ea0128457fdcb2103a3158349b88c01f5a5bb30d88910480808", "kind": "sounds", "file": "sounds/CAR_DROP04.wav", "note": {"label": "car_drop04", "shipped": {"riffSize": 3319, "dataSize": 3234}, "wavSha256": "ffc63a02d7c0352d53babdae479b121f078ce21ea8e7280634c350e0d3927bb0"}},
+    {"type": "WAV", "name": "CAR_ENGINE00", "language": 1033, "codepage": 0, "rva": 653824, "size": 13372, "sha256": "9e7321e83af9caac0f8e4ec026459a8ad00f7e8f85b1aaf1ab627b6ea9b32640", "kind": "sounds", "file": "sounds/CAR_ENGINE00.wav", "note": {"label": "car_engine00"}},
+    {"type": "WAV", "name": "CAR_ENGINE03", "language": 1033, "codepage": 0, "rva": 667200, "size": 12860, "sha256": "7da42b6176a3299de7f1a0335fc609d649eface2c732d5a719f02804a512d95a", "kind": "sounds", "file": "sounds/CAR_ENGINE03.wav", "note": {"label": "car_engine03"}},
+    {"type": "WAV", "name": "CAR_PIKUP00", "language": 1033, "codepage": 0, "rva": 680064, "size": 2676, "sha256": "a42c2356d3d9d6cf18491e6e2bd5944690efc3e091f3977af4bf9e0bef7b15ec", "kind": "sounds", "file": "sounds/CAR_PIKUP00.wav", "note": {"label": "car_pikup00", "shipped": {"riffSize": 2675, "dataSize": 2593}, "wavSha256": "a2f6f4f2e31a99c487e7a6ba4c4822d9b36019fa46b29476f2c36d9803fed7f0"}},
+    {"type": "WAV", "name": "CAR_PIKUP04", "language": 1033, "codepage": 0, "rva": 682744, "size": 2526, "sha256": "e0b9e8502a9a3bf8b49800474fe9c0f6f7bd7ec026fc8a91654c3eb31a220fa7", "kind": "sounds", "file": "sounds/CAR_PIKUP04.wav", "note": {"label": "car_pikup04", "shipped": {"riffSize": 2526, "dataSize": 2448}, "wavSha256": "c6809bcd8d33285bc036dd5270d56773f3c6a4cddbccbabb1329c73812f6317b"}},
+    {"type": "WAV", "name": "CAR_PIKUP06", "language": 1033, "codepage": 0, "rva": 685272, "size": 2224, "sha256": "57ba5d0cc6ef4598eecf12d866a32f68d4a2a6850e920e10ff3cbddd5c7985eb", "kind": "sounds", "file": "sounds/CAR_PIKUP06.wav", "note": {"label": "car_pikup06", "shipped": {"riffSize": 2223, "dataSize": 2145}, "wavSha256": "c13534cc6ad67a362891c889b086759ff738ef4326d38911e061383440f1ea08"}},
+    {"type": "WAV", "name": "CAR_PIKUP09", "language": 1033, "codepage": 0, "rva": 687496, "size": 2636, "sha256": "17cb523e28e5cd347cebad4d18b79bd42084e75b2654a6b84fe6eff61420c986", "kind": "sounds", "file": "sounds/CAR_PIKUP09.wav", "note": {"label": "car_pikup09", "shipped": {"riffSize": 2636, "dataSize": 2555}, "wavSha256": "690afbd49477a871530b7516b8adcf6779668bb3ac2da6f0d7a463cf55cb0109"}},
+    {"type": "WAV", "name": "CAR_PIKUP10", "language": 1033, "codepage": 0, "rva": 690136, "size": 3148, "sha256": "652ba1f01624bc5b54e81f24a7300ade7c8f32eec058391231f82192655038db", "kind": "sounds", "file": "sounds/CAR_PIKUP10.wav", "note": {"label": "car_pikup10", "shipped": {"riffSize": 3148, "dataSize": 3063}, "wavSha256": "6fbbc34d21280306c5c565d0d8b8ca8dd95cd3994878248b370c3bfb7eb64ff0"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 693288, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 693368, "size": 90, "sha256": "03eb2ada864d58c10f251693eab3d0d5956a74d16ba6239848121ae8ff9ae2c8", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 35600, "size": 76, "sha256": "363f0c5779bb7e9f5f8f7d1e146ab2d40c4f38a2c37776c4cf237cad3f0f6005", "kind": "load info", "file": "load info.json"}
+  ]
+}

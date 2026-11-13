@@ -1,0 +1,10 @@
+Sounds root path=.
+Art\Sprites\Area\Kitchen\Sounds\env_cabintetopen00.wav
+Art\Sprites\Area\Kitchen\Sounds\env_cabintetopen01.wav
+Art\Sprites\Area\Kitchen\Sounds\env_cabintetopen08.wav
+Art\Sprites\Area\Kitchen\Sounds\env_cabintetopen09.wav
+Art\Sprites\Area\Kitchen\Sounds\env_cabinetclose00.wav
+Art\Sprites\Area\Kitchen\Sounds\env_cabinetclose02.wav
+Art\Sprites\Area\Kitchen\Sounds\env_cabinetclose13.wav
+none.wav
+none.wav

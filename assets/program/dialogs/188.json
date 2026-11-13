@@ -1,0 +1,33 @@
+{
+  "template": "DIALOG",
+  "caption": "",
+  "x": 0,
+  "y": 0,
+  "width": 366,
+  "height": 276,
+  "style": "0x800008C0",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1197, "class": "Edit", "text": "", "x": 24, "y": 219, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000"},
+    {"id": 1198, "class": "Edit", "text": "", "x": 156, "y": 239, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000"},
+    {"id": 1, "class": "Button", "text": "OK", "x": 271, "y": 239, "width": 70, "height": 14, "style": "0x50010001", "exStyle": "0x00000000"},
+    {"id": 1199, "class": "Static", "text": "", "x": 18, "y": 155, "width": 75, "height": 53, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 1201, "class": "Static", "text": "", "x": 29, "y": 119, "width": 320, "height": 19, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 1202, "class": "Static", "text": "", "x": 28, "y": 239, "width": 120, "height": 14, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 1200, "class": "Static", "text": "", "x": 45, "y": 47, "width": 184, "height": 65, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 1210, "class": "Static", "text": "", "x": 32, "y": 138, "width": 56, "height": 18, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 1203, "class": "Static", "text": "", "x": 0, "y": 0, "width": 366, "height": 276, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 1390, "class": "Static", "text": "", "x": 102, "y": 155, "width": 75, "height": 53, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 1391, "class": "Static", "text": "", "x": 186, "y": 155, "width": 75, "height": 53, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 1392, "class": "Static", "text": "", "x": 271, "y": 155, "width": 75, "height": 53, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 1393, "class": "Edit", "text": "", "x": 106, "y": 219, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000"},
+    {"id": 1394, "class": "Edit", "text": "", "x": 188, "y": 219, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000"},
+    {"id": 1395, "class": "Edit", "text": "", "x": 270, "y": 219, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000"},
+    {"id": 1396, "class": "Static", "text": "", "x": 113, "y": 138, "width": 56, "height": 18, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 1397, "class": "Static", "text": "", "x": 197, "y": 138, "width": 56, "height": 18, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 1398, "class": "Static", "text": "", "x": 276, "y": 138, "width": 56, "height": 18, "style": "0x40000007", "exStyle": "0x00000000"}
+  ]
+}

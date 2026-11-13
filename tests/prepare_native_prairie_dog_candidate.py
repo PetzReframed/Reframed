@@ -21,6 +21,10 @@ def candidate_inventory():
 
 def module_overlays():
  with candidate_inventory():return west.module_overlays()
+def served():
+ """(bundle, overlays) for the browser checks: the shared bundle once it carries this candidate (tests/native_candidate_bundle.py)."""
+ from tests.native_candidate_bundle import served as decide
+ return decide(DEFAULT_DESTINATION,module_overlays,'python -m tests.prepare_native_prairie_dog_candidate',[*west.ROW_FILES,*REWARD_ROWS],('wildWest','miniGames'))
 def prepare(destination=DEFAULT_DESTINATION):
  from petz.native_mini_game_resources import native_mini_game_resource_packet
  destination=Path(destination).resolve()

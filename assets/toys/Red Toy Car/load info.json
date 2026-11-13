@@ -1,0 +1,5 @@
+{
+  "items": [
+    {"sprite": "Sprite_Auto_R1", "name": "Red Toy Car", "id": 10000, "flags": "0x00000003"}
+  ]
+}

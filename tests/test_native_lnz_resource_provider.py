@@ -13,7 +13,7 @@ from petz.textures import TextureLibrary
 
 class Store:
     def __init__(self):
-        self.resource_root = Path(__file__).resolve().parent.parent / "assets" / "source" / "Resource"
+        self.resource_root = Path(__file__).resolve().parent.parent / "build" / "assets" / "source" / "Resource"
         self.breed_id = "cat-" + sha256(b"test.cat").hexdigest()[:16]
         self.breed_path = self.resource_root / "Catz" / "Test.cat"
         self.breeds = {self.breed_id: ("cat", self.breed_path)}

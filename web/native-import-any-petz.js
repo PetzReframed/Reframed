@@ -74,6 +74,10 @@ import {createNativeImportLegacyPetz} from './native-import-legacy-petz.js';
 // Port addition: NATIVE_IMPORT_AUTO_SEARCH_CONTROL in PETZ_UI_HIDDEN or
 // PETZ_UI_DISABLED takes Auto Search and its network box off dialog 168, which
 // every import type shares; Manual Search and Cancel stay.
+// Port addition: File > Local Files' Petz folder sends these commands with the
+// file already chosen (world.nativeImportFileChosen() true while it does): the
+// import then runs forced, as the Petz 4 row does, straight to Manual Search,
+// whose file question the page answers with that file (browser-native-application.js).
 export const NATIVE_IMPORT_PETZ_4_COMMAND=61101,NATIVE_IMPORT_AUTO_SEARCH_CONTROL='menu.file.import_from.auto_search';
 export const NATIVE_IMPORT_PETZ_DIALOGS=Object.freeze({choice:Object.freeze({address:0x4c3590}),progress:Object.freeze({address:0x4c3770}),petz3:Object.freeze({address:0x4c5bb0}),wait:Object.freeze({address:0x4c5d80}),userName:Object.freeze({address:0x410f80})});
 export const NATIVE_IMPORT_FIND_FILES_TABLE=Object.freeze({address:0x5b6fcc});
@@ -352,10 +356,10 @@ export function createNativeImportAnyPetz(world){
  // 404b4b (Petz II) and 404c05 (Petz 3, and the port's Petz 4 row); the Dogz 1.0
  // and Catz 1.0 arms (0x4e44/0x4e45) only run ImportAnyPetz(0 or 1, false).
  function* command(id){
-  petz4=id===NATIVE_IMPORT_PETZ_4_COMMAND;
-  if(id===0x4e44||id===0x4e45){yield* importTask(id-0x4e44,0);return 1;}
+  petz4=id===NATIVE_IMPORT_PETZ_4_COMMAND;const chosen=typeof world.nativeImportFileChosen==='function'&&world.nativeImportFileChosen()===true;
+  if(id===0x4e44||id===0x4e45){yield* importTask(id-0x4e44,chosen?1:0);return 1;}
   const type=id===0x4e46?2:3,monitor=world.global6597e4;if(!nil(monitor)){monitor.flag14=1;call('resetEvent',monitor.field0);}
-  const count=yield* importTask(type,petz4?1:0);
+  const count=yield* importTask(type,petz4||chosen?1:0);
   if(count>0){
    counter(dlg(),'field34',1);const wait=call('createDialogParamA',shell().field518,0xb2,shell().field540,NATIVE_IMPORT_PETZ_DIALOGS.wait,count);call('showWindow',wait,5);call('updateWindow',wait); //DoImportPetzIIWaitDialog 4c5e40
    yield* resolveNativeTaskResultTask(world.updateNativeAdoptedPets41c510===undefined?createNativeAdoptedPetsDirectoryUpdate(world).updateTask(world.global6597e4,'\\Adopted Petz'):call('updateNativeAdoptedPets41c510',world.global6597e4,'\\Adopted Petz'));

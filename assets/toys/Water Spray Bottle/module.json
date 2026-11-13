@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Water Spray Bottle.toy",
+  "origin": "installation",
+  "size": 116325,
+  "sha256": "32d108393c59429ae7bc86d1537d2506b895b41e325bbe62854ea8dd2ad04f26",
+  "manifest": {
+    "source": "Resource/Toyz/Water Spray Bottle.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 45056,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 69632,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 73728,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 42400
+    },
+    "sha256": {
+      "pe/headers.bin": "7f048362a950188aa643e5735442208abc4fb8d37e6278681f68aaf542096207",
+      "pe/.text.bin": "587d0eeeec643201793be91d86fcc017eaff5243c85398e3bd1cec1032ddb30f",
+      "pe/.rdata.bin": "203ba39959f565f66dc181406e634dbae75aa54f125d8cfe8f37eb899a195bdd",
+      "pe/.data.bin": "10dc3bcc01400636af7875e88dfd2f9835c94d77681d5189f3e4d44fa0e56429",
+      "pe/.reloc.bin": "a700b4cbcb061bd36b9a1c1874a0e4270d9091f5525d4d565f7bc5cd7da8c018",
+      "pe/debug.bin": "a27d94fe34229888431f70d011fbfd08e4e2a4ae7dcb55e3caf7db08a7aa1541"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "MIST_W1", "language": 1033, "codepage": 0, "rva": 25464, "size": 3936, "sha256": "9c9d63321c5f4ba703117beef148f32a2b1ab0fa4c01e8ecdf966d5cc0caf259", "kind": "sprites", "file": "sprites/MIST_W1.spr", "note": {"label": "Water Mist", "preview": "sprites/MIST_W1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SPRA_W1", "language": 1033, "codepage": 0, "rva": 29400, "size": 21616, "sha256": "c3bea2280c4134318cf0c1df8e3a7c1ad1a4e249a52c0d4f24a2aeef7697bd7e", "kind": "sprites", "file": "sprites/SPRA_W1.spr", "note": {"label": "Water Spray Bottle", "preview": "sprites/SPRA_W1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SPRA_W1_AWAY", "language": 1033, "codepage": 0, "rva": 51016, "size": 12483, "sha256": "c7b9f36965a4789889df581def22a9d6fd865cc52fe762c86184889f1f1dc40f", "kind": "sprites", "file": "sprites/SPRA_W1_AWAY.spr", "note": {"preview": "sprites/SPRA_W1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_SPRA_W1", "language": 1033, "codepage": 0, "rva": 63504, "size": 42, "sha256": "590286b2761d6827555d253aa5622315e6dfa73070e25ea3e3828dd1136e7080", "kind": "text", "file": "text/BEVENT_SPRA_W1.txt"},
+    {"type": "TXT", "name": "SOUNDS_SPRA_W1", "language": 1033, "codepage": 0, "rva": 63552, "size": 62, "sha256": "b1e5bcde9d56515e96ed7f38e87db18a32495fe4d0c4e3bf9fd1383211341c7b", "kind": "text", "file": "text/SOUNDS_SPRA_W1.txt"},
+    {"type": "WAV", "name": "SPRAY2", "language": 1033, "codepage": 0, "rva": 63616, "size": 3158, "sha256": "28f69ed48135b934d3234258f26af44c063b2bed146ff5cb655b60302ae227df", "kind": "sounds", "file": "sounds/SPRAY2.wav", "note": {"label": "spray2", "shipped": {"riffSize": 3157, "dataSize": 3072}, "wavSha256": "d1b3471b8639c6e10a21147d14ac0a21579bef25e80fd7e1d7e02309b2558fec"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 66776, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 66856, "size": 118, "sha256": "491ad32ff8f90e053da6a4867cc280a01981470b724bbc8198bd2be38731d439", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25312, "size": 148, "sha256": "2268c171e39df1072457e1e3cd162ed2a083535da6d64a72e11186349bca8e4e", "kind": "load info", "file": "load info.json"}
+  ]
+}

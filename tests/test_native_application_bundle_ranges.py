@@ -16,14 +16,16 @@ def fixture():
     return {'family':{'modules':[module]},'files':[{'path':'C:/Petz/Resource/Area/Test.env','encoded':enc(data)}]}
 
 def read(root,manifest):
-    table=b''.join((root/p['file']).read_bytes() for p in manifest.get('bytes',{}).get('parts',[]))
+    table={p['name']:(root/p['file']).read_bytes() for p in manifest.get('bytes',{}).get('files',[])}
     strings=json.loads((root/manifest['strings']['file']).read_bytes())
     packets={e['key']:json.loads((root/e['file']).read_bytes()) for e in manifest['entries']}
+    # The builder's head-row copies (HEADS_ROOT: second copies for load on demand) are not part of the payload.
+    if isinstance(packets.get('files'),list):packets['files']=[row for row in packets['files'] if not (isinstance(row,dict) and str(row.get('path','')).startswith('C:/Petz/Resource/@heads/'))]
     def restore(x):
         if isinstance(x,dict):
             if '$nativeBytes' in x:
-                o,n=x['$nativeBytes'];assert 0<=o<o+n<=len(table)
-                return enc(table[o:o+n])
+                name,o,n=x['$nativeBytes'][:3];assert 0<=o<o+n<=len(table[name])
+                return enc(table[name][o:o+n])
             if '$nativeString' in x:return strings[x['$nativeString']]
             return {k:restore(v) for k,v in x.items()}
         return [restore(v) for v in x] if isinstance(x,list) else x
@@ -37,25 +39,25 @@ class NativeApplicationBundleRangeTests(unittest.TestCase):
         self.assertEqual(restored,payload)
         return root,manifest,table,packets
 
-    def test_exact_subrange_dedup_cross_part_and_determinism(self):
+    def test_exact_subrange_dedup_and_determinism(self):
         p=fixture();p['familyToys']=copy.deepcopy(p['family'])
         p['files'].append(copy.deepcopy(p['files'][0]))
-        with patch.object(C,'BYTE_PART_SIZE',200):
+        if True:
             root,m,table,packets=self.export(p)
-            self.assertEqual(len(table),1024)
-            marker={'$nativeBytes':[137,512]}
+            self.assertEqual({name:len(data) for name,data in table.items()},{'Area/Test.env':1024})
+            marker={'$nativeBytes':['Area/Test.env',137,512,1]}
             self.assertEqual(packets['family']['modules'][0]['resources'][0]['encoded'],marker)
             self.assertEqual(packets['familyToys']['modules'][0]['resources'][0]['encoded'],marker)
-            self.assertEqual([x['size'] for x in m['bytes']['parts']],[200]*5+[24])
+            self.assertEqual([x['encoded'] for x in packets['files']],[{'$nativeBytes':['Area/Test.env',0,1024]}]*2)
             self.assertEqual(C.export_application_bundle(p,root),m)
             oldfiles={e['file'] for e in m['entries']}
-            (root/m['bytes']['parts'][0]['file']).write_bytes(b'damaged')
+            (root/m['bytes']['files'][0]['file']).write_bytes(b'damaged')
             self.assertEqual(C.export_application_bundle(p,root),m)
             self.assertEqual(read(root,m)[2],p)
             C.export_application_bundle({'family':{}},root)
             self.assertTrue(all((root/f).exists() for f in oldfiles))
 
-    def test_distinct_modules_share_first_verified_resource_range(self):
+    def test_identical_resources_of_distinct_modules_stay_in_their_own_files(self):
         p=fixture();resource=base64.b64decode(p['family']['modules'][0]['resources'][0]['encoded'])
         data=b'Z'*200+resource+b'Q'*100
         other=copy.deepcopy(p['family']['modules'][0]);other.update(container='Toyz/Other.toy',size=len(data),sha256=sha256(data).hexdigest())
@@ -63,9 +65,11 @@ class NativeApplicationBundleRangeTests(unittest.TestCase):
         p['familyToys']={'modules':[other]}
         p['files'].append({'path':'C:/Petz/Resource/Toyz/Other.toy','encoded':enc(data)})
         root,m,table,packets=self.export(p)
-        self.assertEqual(len(table),1024+len(data))
-        self.assertEqual(packets['files'][1]['encoded'],{'$nativeBytes':[1024,len(data)]})
-        self.assertEqual(packets['familyToys']['modules'][0]['resources'][0]['encoded'],{'$nativeBytes':[137,512]})
+        # The small toy is in its folder's shared file; its resource is a range of the toy there, not of the room.
+        self.assertEqual({name:len(x) for name,x in table.items()},{'Area/Test.env':1024,'Toyz':len(data)})
+        self.assertEqual(packets['files'][1]['encoded'],{'$nativeBytes':['Toyz',0,len(data)]})
+        self.assertEqual(packets['family']['modules'][0]['resources'][0]['encoded'],{'$nativeBytes':['Area/Test.env',137,512,1]})
+        self.assertEqual(packets['familyToys']['modules'][0]['resources'][0]['encoded'],{'$nativeBytes':['Toyz',200,512,1]})
         self.assertEqual(C.export_application_bundle(p,root),m)
 
     def test_invalid_or_derived_metadata_falls_back_without_rejecting(self):
@@ -94,7 +98,11 @@ class NativeApplicationBundleRangeTests(unittest.TestCase):
         for name,change in cases.items():
             with self.subTest(name=name):
                 p=fixture();change(p);self.assertEqual(list(C.verified_module_ranges(p)),[])
-                self.export(p)
+                root,m,table,packets=self.export(p)
+                # A byte file named after a module holds that module's file rows only: other bytes of the module go to '@key'.
+                for name,data in table.items():
+                    if name.endswith(C.CONTAINERS):
+                        self.assertEqual(data,b''.join(dict.fromkeys(base64.b64decode(r['encoded']) for r in p['files'] if r['path']=='C:/Petz/Resource/'+name)))
 
     def test_existing_loader_copies_overlapping_ranges_privately(self):
         keys='breeds case family adoption nursery enchantedBox commands familyToys adoptionToys sounds application media files gotoIcons intro editor suitcase mouse icon ui splash palette fonts cursor clothes'.split()

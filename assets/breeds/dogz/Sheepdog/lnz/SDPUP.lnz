@@ -1,0 +1,32 @@
+; Old English Sheepdog
+
+[Default Linez File]
+\ptzfiles\dog\sd\sd.lnz
+
+[Default Scales]
+100 	normal pet scale
+120 	normal ball scale
+		
+[Leg Extension]
+-2
+2
+
+[Body Extension]
+-10
+
+[Face Extension]
+-5
+
+[Ear Extension]			
+100
+
+[Head Enlargement];102 4
+130
+4							
+
+[Feet Enlargement]		
+155
+0							
+
+[Ball Size Override]
+

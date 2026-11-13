@@ -1,0 +1,77 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Jones Shirt ArabHost.clo",
+  "origin": "installation",
+  "size": 133119,
+  "sha256": "6f038f60d5caffb97e30acd64362015401f6ff999da0bff508ed1cd6714f21e2",
+  "manifest": {
+    "source": "Resource/Clothes/Jones Shirt ArabHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 73728,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 90112,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 94208,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 73032
+    },
+    "sha256": {
+      "pe/headers.bin": "b4e4270005a9d462702906beaa34876c4b131199c6cada14030a802c64f7a44c",
+      "pe/.text.bin": "c2c66a6d66cb45d2e1612be7885a788b03f3200bd9886082e257258850cc9066",
+      "pe/.rdata.bin": "6fb0c73c3c32d6744f6e0a98d9fc1a0ac1949b1316245dc51537916143d7b9cf",
+      "pe/.data.bin": "3c6d926b8cb60c0e484c0df8a3910894cfff85030623df6ada1dc120680db87b",
+      "pe/.reloc.bin": "5965b70a240d3d9c51aaeb1d1ad352b35584de6868e3c01adc373d0cdff096f5",
+      "pe/debug.bin": "af2e0373d4c9b348233b2fb33397abe656abbb5ccbbc830254ca37c83ca291e5"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Admiral Shirt SouthHost/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Jones Pants ArabHost/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "BLURIB", "language": 1033, "codepage": 0, "rva": 17392, "size": 2100, "sha256": "02e1c8241753e2de1f0ec3b4aa527e5a3e08f7126ede3d4c036ace47b7764528", "kind": "bitmaps", "file": "bitmaps/BLURIB.bmp"},
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 19496, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "CLZ", "name": "CLOT_SHIRTINDYARABHOST", "language": 1033, "codepage": 0, "rva": 28768, "size": 2070, "sha256": "eca7e1ca448630633334c564f26059d92a551a7cad5297ac4c879ba905fdeca3", "kind": "lnz", "file": "lnz/CLOT_SHIRTINDYARABHOST.clz"},
+    {"type": "SPR", "name": "CLOT_SHIRTINDYARABHOST", "language": 1033, "codepage": 0, "rva": 30840, "size": 46009, "sha256": "2559cfac1357d64936f725c56711b9adab7b709f635f764f4b01bd3c56dc28fd", "kind": "sprites", "file": "sprites/CLOT_SHIRTINDYARABHOST.spr", "note": {"label": "Jones Shirt ArabHost", "preview": "sprites/CLOT_SHIRTINDYARABHOST.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SHIRTINDYARABHOST_AWAY", "language": 1033, "codepage": 0, "rva": 76856, "size": 12217, "sha256": "ae59f0423df74c9125b753ad970d8db5e72f9b905384a7e0997495cccef3d64b", "kind": "sprites", "file": "sprites/CLOT_SHIRTINDYARABHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_SHIRTINDYARABHOST_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SHIRTINDYARABHOST", "language": 1033, "codepage": 0, "rva": 89080, "size": 42, "sha256": "1bd5b7ad3c5eddd24cf4308c24e82e19c459afdfebac8ef7611a3935a0a73b65", "kind": "text", "file": "text/BEVENT_CLOT_SHIRTINDYARABHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SHIRTINDYARABHOST", "language": 1033, "codepage": 0, "rva": 89128, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_SHIRTINDYARABHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 89176, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 89256, "size": 156, "sha256": "d400163d64801e7d6b9523ba17d36c6c0380b689bdf70c643920fa2db55c003b", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17312, "size": 76, "sha256": "c19ce9edd8f1d885abe2d5374c6ab6e679914f8967c270ca0a96d53ba0c65025", "kind": "load info", "file": "load info.json"}
+  ]
+}

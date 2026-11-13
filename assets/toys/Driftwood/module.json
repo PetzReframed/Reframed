@@ -1,0 +1,82 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Driftwood.toy",
+  "origin": "installation",
+  "size": 114424,
+  "sha256": "5bb3c9f4ffc4621516e6bfc6d4ce291973bbf68b53af608474063ccbc460ea0a",
+  "manifest": {
+    "source": "Resource/Toyz/Driftwood.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 53248,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 69632,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 73728,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 52584
+    },
+    "sha256": {
+      "pe/headers.bin": "d709d2810039d26266d15530cbaf688b3a13eb8559862c2a0aac671a2d217fa9",
+      "pe/.text.bin": "edf6fdca10f68a4c65e84d36b504af945bb35880b44b84b5537694d29b78e6d2",
+      "pe/.rdata.bin": "b9d3e6e7b4c3898eac7e3beab9a7fbaaf5e3d7bb59f96475b0f7af83357f9e12",
+      "pe/.data.bin": "22dd416532b231538d0eff639a6214f44c27d5d0cc849bfa45af3c03c1d9803b",
+      "pe/.reloc.bin": "abe559a12487ed9a859d873c75e7f400cfa5cdce29016ec447822b38d63e5f6e",
+      "pe/debug.bin": "e70a82dc5a3c6a6f005c3c3dba5dfcce8ba4c991df9aa09e33dd6a14d45dbc08"
+    }
+  },
+  "entries": [
+    {"type": "BDT", "name": "STIC_D10", "language": 1033, "codepage": 0, "rva": 63488, "size": 170, "sha256": "0986b716f4feab9b4594c15e2691df24ed4ecf53f38a8b38710fa55c01bb7d1f", "kind": "animations", "file": "animations/STIC_D10.bdt"},
+    {"type": "BHD", "name": "STIC_D1", "language": 1033, "codepage": 0, "rva": 63664, "size": 3178, "sha256": "bde0b1ad2eb53c20e7a20891ca570b5e61fbcc68600d556bfd829a8907049279", "kind": "animations", "file": "animations/STIC_D1.bhd"},
+    {"type": "LNZ", "name": "STIC_D1", "language": 1033, "codepage": 0, "rva": 66848, "size": 1744, "sha256": "530ee3520c769eb8b9d420725ac661f63bdd22c65729b93429eb664b4c91f140", "kind": "lnz", "file": "lnz/STIC_D1.lnz"},
+    {"type": "SCP", "name": "STIC_D1", "language": 1033, "codepage": 0, "rva": 68592, "size": 204, "sha256": "805cc464274041bcdb1d7011a134a90fda088dc1edd8403dca20542494abb639", "kind": "scripts", "file": "scripts/STIC_D1.scp"},
+    {"type": "SPR", "name": "STIC_D1", "language": 1033, "codepage": 0, "rva": 17984, "size": 1809, "sha256": "593f327fd4c5f267ae45d5af0ccb1626735eb45da187c7074d8f965068b3ae61", "kind": "sprites", "file": "sprites/STIC_D1.spr", "note": {"label": "Driftwood", "preview": "sprites/STIC_D1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "STIC_D1_AWAY", "language": 1033, "codepage": 0, "rva": 19800, "size": 3162, "sha256": "f30e5e500e8d5a7031b8a20e2954abc4ac83d3a3878690c887414bf49a627453", "kind": "sprites", "file": "sprites/STIC_D1_AWAY.spr", "note": {"preview": "sprites/STIC_D1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_STIC_D1", "language": 1033, "codepage": 0, "rva": 22968, "size": 42, "sha256": "e13514246e7dfbf9e0ff197962abd9fe3f9007fca2da8d88fffd78b9d43d0725", "kind": "text", "file": "text/BEVENT_STIC_D1.txt"},
+    {"type": "TXT", "name": "SOUNDS_STIC_D1", "language": 1033, "codepage": 0, "rva": 23016, "size": 186, "sha256": "6e500ea9f99a719d251a59a14bb5c2b8f34aff6fb1a292f46be9e96949d5bb1a", "kind": "text", "file": "text/SOUNDS_STIC_D1.txt"},
+    {"type": "WAV", "name": "FOWOODDROP1", "language": 1033, "codepage": 0, "rva": 23208, "size": 6716, "sha256": "f031730a2f68dfc3dba053bdcbd0cb0e420b3134a306f12214386a6175474977", "kind": "sounds", "file": "sounds/FOWOODDROP1.wav", "note": {"label": "fowooddrop1"}},
+    {"type": "WAV", "name": "FOWOODDROP2", "language": 1033, "codepage": 0, "rva": 29928, "size": 6204, "sha256": "46fc584a6aacc9a6693fc44e395dfc427da822ccb28ce3cda8fa1582d23b88b9", "kind": "sounds", "file": "sounds/FOWOODDROP2.wav", "note": {"label": "fowooddrop2"}},
+    {"type": "WAV", "name": "FOWOODDROP4", "language": 1033, "codepage": 0, "rva": 36136, "size": 4156, "sha256": "57f6147c216bc2017d79a28f68dcccddaf32e4bd89ab4ff7bf56029ed4d6db7c", "kind": "sounds", "file": "sounds/FOWOODDROP4.wav", "note": {"label": "fowooddrop4"}},
+    {"type": "WAV", "name": "FOWOODDROP6", "language": 1033, "codepage": 0, "rva": 40296, "size": 5180, "sha256": "7df071569610a97c0cd7b1dc6aab9a21e5af349098e0bba635a55e31c2463778", "kind": "sounds", "file": "sounds/FOWOODDROP6.wav", "note": {"label": "fowooddrop6"}},
+    {"type": "WAV", "name": "FOWOODPICK1", "language": 1033, "codepage": 0, "rva": 45480, "size": 3644, "sha256": "29560850cc361850f5ec2132f667bb7643f51a0a36d97989b32c399d587cf266", "kind": "sounds", "file": "sounds/FOWOODPICK1.wav", "note": {"label": "fowoodpick1"}},
+    {"type": "WAV", "name": "FOWOODPICK2", "language": 1033, "codepage": 0, "rva": 49128, "size": 4668, "sha256": "5798dd595371191da0be483e8bb4f9719ea538269b5b7982b008c5e3528f7893", "kind": "sounds", "file": "sounds/FOWOODPICK2.wav", "note": {"label": "fowoodpick2"}},
+    {"type": "WAV", "name": "FOWOODPICK3", "language": 1033, "codepage": 0, "rva": 53800, "size": 4668, "sha256": "fd35bf9be6147e9dc5f1b4eccd84364600c580a49c30585f28eb8271865ad0ff", "kind": "sounds", "file": "sounds/FOWOODPICK3.wav", "note": {"label": "fowoodpick3"}},
+    {"type": "WAV", "name": "FOWOODPICK5", "language": 1033, "codepage": 0, "rva": 58472, "size": 5010, "sha256": "54d68d3e5d993e22a389b1231e45293af837fcc3717868751f2da9f70bcbf7c9", "kind": "sounds", "file": "sounds/FOWOODPICK5.wav", "note": {"label": "fowoodpick5", "shipped": {"riffSize": 5010, "dataSize": 4915}, "wavSha256": "56b87345a80dc61d6525246f3173c55ad6f1ad9601a60bd8127385e5e9f84bd1"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 68800, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 68880, "size": 82, "sha256": "4dd2c4fcc41431372871b0165333b905e660d3183840f9b0bbdd35cef8090296", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17904, "size": 76, "sha256": "852219ba1777d2917e776c46b74aad06f3ef21dab7076a8b0d5ae79f3c6b7c4b", "kind": "load info", "file": "load info.json"}
+  ]
+}

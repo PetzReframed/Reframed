@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Heart Sweater.clo",
+  "origin": "installation",
+  "size": 120732,
+  "sha256": "e161f974f32b62a2d3b8828033830e89a260f7f4c4034dfad4e4754bd03b4472",
+  "manifest": {
+    "source": "Resource/Clothes/Heart Sweater.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 57464
+    },
+    "sha256": {
+      "pe/headers.bin": "da8875b8106caee82076243ccbd420dc385f35f12dd5e32c5134bec10b7f81b7",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "9468c9cd751b10414142c287e421b263c3d582a6b8df19b87ab32dabcc823671",
+      "pe/.data.bin": "e723f314ed2a2203e6fc81bc34f7e68ed632a323046326e8e44db041b7966ec4",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "50a3b03f3a28305439e5b3532830b7ddd4932629924fd3e864731996def6e3c6"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HEARTS", "language": 1033, "codepage": 0, "rva": 71472, "size": 2100, "sha256": "36724e529708484188e51498b60a1320aa801886284bf723f2c2fdb9ba5b257e", "kind": "bitmaps", "file": "bitmaps/HEARTS.bmp"},
+    {"type": "CLZ", "name": "CLOT_SWEATERHEART", "language": 1033, "codepage": 0, "rva": 17344, "size": 1879, "sha256": "f1f75c58960ea589aa6e96c8b749406a1a99350f8eb35f7c1b7124cf9383e4c2", "kind": "lnz", "file": "lnz/CLOT_SWEATERHEART.clz"},
+    {"type": "SPR", "name": "CLOT_SWEATERHEART", "language": 1033, "codepage": 0, "rva": 19224, "size": 47153, "sha256": "5482d668b95d44a0d51f41e1c49cbca1d5effcaad7114ae416fcebe629890516", "kind": "sprites", "file": "sprites/CLOT_SWEATERHEART.spr", "note": {"label": "Heart Sweater", "preview": "sprites/CLOT_SWEATERHEART.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_SWEATERHEART_AWAY", "language": 1033, "codepage": 0, "rva": 66384, "size": 5086, "sha256": "bc0ac89d2948349654e2a5b53f429fbe43b303c195f8334145b228b7f4e7bc16", "kind": "sprites", "file": "sprites/CLOT_SWEATERHEART_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERHEART_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERHEART", "language": 1033, "codepage": 0, "rva": 17296, "size": 42, "sha256": "9f3e3171171040d505d4da0a12c439c2fea9caf7d174ebb251f9279cd36bc216", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERHEART.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERHEART", "language": 1033, "codepage": 0, "rva": 73576, "size": 71, "sha256": "872faac51b3793ad962cb242070d55324980edddab49efbb88d57cb4fdad0832", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERHEART.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 73648, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 73728, "size": 118, "sha256": "357e903a2945f9b8da6bb7f3b7b7f1036e8ab953c27b23064be6e8feae49cf64", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17216, "size": 76, "sha256": "fefcb78a7904f26e38e78e1a72596ffc5e3b373ac2c22053ae833c5bf5020793", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -15,15 +15,19 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.native_application_context import native,application_worker
-from tests.check_browser_native_options import start,menu
+from tests.check_browser_native_options import start,menu,unlock_supported_toys
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.check_browser_native_garden import CASE_ROW,centre
-from tests.prepare_native_flower_seed_candidate import DEFAULT_DESTINATION,module_overlays
+from tests.prepare_native_flower_seed_candidate import served
 ROOT=Path(__file__).parents[1]
 NAMES=['Carnation Seeds','Rose Seeds','Violet Seeds']
 CASE_STATE="""R=>{const{world:w,heap:h}=R.owners,a=w.global66ab54,s=a.execution,b=h.bytes(a,0x3bb0,16),d=new DataView(b.buffer,b.byteOffset,16);return{handle:[0,4,8,12].map(i=>d.getInt32(i,true)),rect:[s.field140,s.field144,s.field148,s.field14c],held:s.field3c38===w.global66a338,holder:!!s.field3c38};}"""
 STATE=r"""async R=>{const {nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const {world:w,heap:h,manager:m,windows}=R.owners,a=w.global66a820,shell=w.getShlGlobals(),client=windows.clientElement(shell.field540),b=client.getBoundingClientRect(),cursor=w.global66a338,rect=s=>[s.field140,s.field144,s.field148,s.field14c],all=m.actors.slice(0,m.actorCount).filter(Boolean),tok=x=>x?h.token(x):0;const row=x=>{const s=x.execution;return{token:tok(x),id:s.field3694&65535,module:s.field0.module?.container,rect:rect(s),inArea:tok(s.field3b64)===tok(a),held:tok(s.field3c38)===tok(cursor),frame:s.field3c24?.field112,...(nativeFamilyRoomToyKind(s.field0)==='seed'?{seed:s.flag3c68&255,live:s.flag3c70&255,stage:s.field3c78,percent:s.field3c7c,rush:s.field3c80,timer:s.field3c84,variety:s.field3c6c,group:String.fromCharCode(...s.field3c24.field10).split('\0')[0]}:{})};};const can=all.find(x=>nativeFamilyRoomToyKind(x.execution.field0)==='wcan'),k=w.global66ab54.execution;return{tick:shell.field368,roster:w.global66aa04,cursor:[shell.field2f8,shell.field2fc],case:rect(k),transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},can:can?{...row(can),pouring:can.execution.flag3c68&255}:null,boxes:all.filter(x=>nativeFamilyRoomToyKind(x.execution.field0)==='tbox').map(row),seeds:all.filter(x=>nativeFamilyRoomToyKind(x.execution.field0)==='seed').map(row)};}"""
-NAV=r"""async(R,C,G,name)=>{const {nativeLoadInfoRows}=await import('/native-breed-load-info.js'),{createNativeFilmstripFrames}=await import('/native-filmstrip-frames.js');const{world:w,heap:h}=R.owners,s=w.global66ab54.execution,rows=nativeLoadInfoRows(s.field3dc8),text=b=>String.fromCharCode(...b).split('\0')[0];let index=-1;for(let i=0;i<s.field3dcc;i++)if(text(rows[i].field202).endsWith(name)){index=i;break;}const f=createNativeFilmstripFrames(w),named={},frame={};f.namedRectangle(s.field3c24,named,'ToyzA');f.rectangle(s.field3c24,frame,s.field3c24.field112);const delta=s.field140-frame.field0,b=h.bytes(w.global66ab54,0x3ce4,16),d=new DataView(b.buffer,b.byteOffset,16);return{index,columns:s.field3dfc,row:s.field3de4,max:s.field3e40,start:delta+named.field0+8,end:delta+named.field8-12,knob:[d.getInt32(0,true),d.getInt32(4,true),d.getInt32(8,true),d.getInt32(12,true)]};}"""
+# The catalog index of the row whose module path ends with the whole file name `name` (as CASE_ROW), and the Case's scroll
+# track and knob for reaching its row.
+NAV=r"""async(R,C,G,name)=>{const {nativeLoadInfoRows}=await import('/native-breed-load-info.js'),{createNativeFilmstripFrames}=await import('/native-filmstrip-frames.js');const{world:w,heap:h}=R.owners,s=w.global66ab54.execution,rows=nativeLoadInfoRows(s.field3dc8),text=b=>String.fromCharCode(...b).split('\0')[0];let index=-1;for(let i=0;i<s.field3dcc;i++)if(('\\'+text(rows[i].field202)).endsWith(name[0]==='\\'?name:'\\'+name)){index=i;break;}const f=createNativeFilmstripFrames(w),named={},frame={};f.namedRectangle(s.field3c24,named,'ToyzA');f.rectangle(s.field3c24,frame,s.field3c24.field112);const delta=s.field140-frame.field0,b=h.bytes(w.global66ab54,0x3ce4,16),d=new DataView(b.buffer,b.byteOffset,16);return{index,columns:s.field3dfc,row:s.field3de4,max:s.field3e40,start:delta+named.field0+8,end:delta+named.field8-12,knob:[d.getInt32(0,true),d.getInt32(4,true),d.getInt32(8,true),d.getInt32(12,true)]};}"""
+# The scroll knob is Case button 7 (+3ce4): its state (+3d30), what the cursor has captured and what is under it.
+KNOB="""R=>{const{world:w,heap:h}=R.owners,a=w.global66ab54,s=a.execution,sh=w.getShlGlobals(),b=h.bytes(a,0x3ce4,16),d=new DataView(b.buffer,b.byteOffset,16),v=h.bytes(a,0x3d30,4),who=o=>{if(!o)return null;if(o===a)return'Case';try{return o.execution.field0?.module?.container??'sprite';}catch(e){return'sprite';}};return{tick:sh.field368,pointer:[sh.field2f8,sh.field2fc],buttonDown:Number(sh.flag2da)&255,row:s.field3de4,knob:[0,4,8,12].map(i=>d.getInt32(i,true)),knobState:new DataView(v.buffer,v.byteOffset,4).getInt32(0,true),knobEnabled:h.bytes(a,0x3e37,1)[0],captured:who(w.global66a094),underPointer:who(w.global66a0a4)};}"""
 
 from tests.native_manual_close import request_close
 
@@ -38,9 +42,15 @@ def run(browser,origin,runtime):
   def move(x,y,steps=8):
    t=state()['transform'];page.mouse.move(t['left']+x*t['sx'],t['top']+y*t['sy'],steps=steps);wait(2)
   def pickup(which):
-   r=which()['rect'];l,t,rr,b=r
+   # What is picked up may still be moving (a dropped box slides, and a mouse or another animal of the yard can push
+   # it), so its place is read again for every try, after it has been the same for two reads.
    for fx,fy in [(0.5,0.5),(0.4,0.7),(0.6,0.7),(0.3,0.5),(0.7,0.5),(0.5,0.8),(0.5,0.3)]:
-    move(l+(rr-l)*fx,t+(b-t)*fy);page.mouse.down();wait(3)
+    r=which()['rect']
+    for _ in range(20):
+     wait(2);again=which()['rect']
+     if again==r:break
+     r=again
+    l,t,rr,b=r;move(l+(rr-l)*fx,t+(b-t)*fy);page.mouse.down();wait(3)
     if which()['held']:return
     page.mouse.up();wait(3)
    raise AssertionError({'pickup':which(),'state':state()})
@@ -59,7 +69,7 @@ def run(browser,origin,runtime):
   # The public menu adds only entries present in this candidate's verified catalog.
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-  panel.get_by_role('button',name='Unlock supported toys',exact=True).click()
+  unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close',exact=True).click()
   current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Back Yard');wait(25)
@@ -68,24 +78,37 @@ def run(browser,origin,runtime):
   def case_row(name):
    row=native(page,CASE_ROW,name+'.toy')
    if row:return row
+   # The held knob follows the cursor only within 60 pixels of itself (Sprite_Case::RunClicks 4e17a0, before its
+   # scroll call 4e4880), so the drag goes to the row in steps of 30 pixels at most. Every attempt is kept for the
+   # failure message: the knob's state after the press and after the drag, and what was captured or under the cursor.
+   attempts=[]
    for _ in range(3):
     nav=native(page,NAV,name+'.toy');assert nav['index']>=0,nav
-    move(*centre(nav['knob']));page.mouse.down();wait(3)
+    move(*centre(nav['knob']));page.mouse.down();wait(3);attempts.append({'nav':nav,'pressed':native(page,KNOB)})
     for _ in range(5):
      nav=native(page,NAV,name+'.toy');target=min(nav['max']-0.1,nav['index']//nav['columns']+0.5)
+     goal=nav['start']+(nav['end']-nav['start'])*target/nav['max'];x,y=centre(nav['knob'])
+     while abs(goal-x)>30:
+      x+=30 if goal>x else -30;move(x,y,1)
      # Keep holding until native input has consumed the final pointer position.
-     move(nav['start']+(nav['end']-nav['start'])*target/nav['max'],centre(nav['knob'])[1],1);wait(5)
+     move(goal,y,1);wait(5)
      if native(page,CASE_ROW,name+'.toy'):break
-    page.mouse.up();wait(5);row=native(page,CASE_ROW,name+'.toy')
+    attempts[-1]['dragged']=native(page,KNOB);page.mouse.up();wait(5);row=native(page,CASE_ROW,name+'.toy')
     if row:return row
-   raise AssertionError({'name':name,'nav':native(page,NAV,name+'.toy')})
+   raise AssertionError({'name':name,'nav':native(page,NAV,name+'.toy'),'attempts':attempts})
   def can():return state()['can']
-  def water(seed):
-   pickup(can)
+  def water(seed,brief=False):
+   # brief: the can is taken away as soon as the plant is seen rushed. Every state read costs updates (many on the
+   # main thread), and a plant that matures while water still reaches it keeps its Used group (see the last phase).
+   pickup(can);samples=[]
    for _ in range(4):
     s=state();l,t,r,b=s['can']['rect'];px=l+(r-l)//8;py=t+3*(b-t)//4;tx,ty=centre(seed()['rect']);hx,hy=s['cursor'];move(hx+tx-px,hy+ty-py,4)
-   samples=[]
-   for _ in range(8):wait(5);samples.append({'can':can(),'seed':seed()})
+    if brief:
+     samples.append({'can':can(),'seed':seed()})
+     if samples[-1]['can']['pouring']and samples[-1]['seed']['rush']>0:break
+   for _ in range(0 if brief and samples and samples[-1]['can']['pouring']and samples[-1]['seed']['rush']>0 else 8):
+    wait(5);samples.append({'can':can(),'seed':seed()})
+    if brief and samples[-1]['can']['pouring']and samples[-1]['seed']['rush']>0:break
    drop(750,360)
    assert any(x['can']['pouring']for x in samples),samples
    assert any(x['seed']['rush']>0 for x in samples),samples
@@ -121,19 +144,31 @@ def run(browser,origin,runtime):
   result['fresh']=fresh;progress('flower-refresh-accepted',state=fresh)
   # Fresh readers restore plants at stage1. Water through actual input again,
   # then follow the final native transition and the packed-film group it selects.
+  # The original shows a plant's Used group whenever water reaches it, at any stage (Sprite_Seed::SetRush 4a23f0), and
+  # its Planted or Bloom group only when a stage is completed (RunAlways 4a1f90) or after something used it (SetUsed
+  # 4a2360: Used, then Planted). So a plant that matures under the can keeps its Used group: these waterings are
+  # brief, and a plant about to mature by itself (200 updates or less on its timer) is left alone.
   for old in grown:
    def restored_seed():
     found=[s for s in state()['seeds']if s['module']==old['module']and s['id']==old['id']and s['inArea']];assert len(found)==1,state();return found[0]
-   if restored_seed()['stage']>0:water(restored_seed)
+   before=restored_seed()
+   if before['stage']>0 and before['timer']>200:water(restored_seed,brief=True)
   deadline=time.monotonic()+600
   while True:
    mature=[s for s in state()['seeds']if any(s['module']==o['module']and s['id']==o['id']for o in grown)]
    if len(mature)==3 and all(s['stage']==0 and s['percent']==100 for s in mature):break
    assert time.monotonic()<deadline,mature;wait(20)
-  wait(40);mature=[s for s in state()['seeds']if any(s['module']==o['module']and s['id']==o['id']for o in grown)]
+  # A mature plant that something in the yard uses plays its Used group and then shows Planted again (4a2360), so
+  # the Planted group is waited for (two minutes at most) instead of being read at one moment.
+  shows_planted=lambda s:s['module']not in('Toyz/Carnation Seeds.toy','Toyz/Violet Seeds.toy')or s['group']=='Planted'+'ABC'[s['variety']]+'A'
+  wait(40);deadline=time.monotonic()+120;history=[]
+  while True:
+   mature=[s for s in state()['seeds']if any(s['module']==o['module']and s['id']==o['id']for o in grown)];history.append([(s['id'],s['stage'],s['group'],s['timer'])for s in mature])
+   if all(shows_planted(s)for s in mature)or time.monotonic()>deadline:break
+   wait(10)
   for s in mature:
    assert s['live']and s['stage']==0 and s['percent']==100 and s['rect'][2]>s['rect'][0]and s['rect'][3]>s['rect'][1],s
-   if s['module']in('Toyz/Carnation Seeds.toy','Toyz/Violet Seeds.toy'):assert s['group']=='Planted'+'ABC'[s['variety']]+'A',s
+   assert shows_planted(s),{'plant':s,'groups':history[-12:]}
   result['mature']=mature;progress('flower-restored-maturity-accepted',seeds=mature)
   request_close(page)
   until=time.monotonic()+180
@@ -154,7 +189,7 @@ def run(browser,origin,runtime):
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');args=parser.parse_args()
- overlays=module_overlays();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=DEFAULT_DESTINATION)
+ bundle,overlays=served();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=bundle)
  class Handler(base):
   def log_message(self,*a):pass
   def do_GET(self):
@@ -163,10 +198,10 @@ def main():
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  try:
   origin=f'http://127.0.0.1:{server.server_port}'
-  with urlopen(origin+'/api/native-application/manifest.json')as r:assert json.load(r)==json.loads((DEFAULT_DESTINATION/'manifest.json').read_text())
+  with urlopen(origin+'/api/native-application/manifest.json')as r:assert json.load(r)==json.loads((bundle/'manifest.json').read_text())
   for path,data in overlays.items():
    with urlopen(origin+path)as r:assert r.read()==data,path
-  print(json.dumps({'stage':'flower-candidate-provenance','manifestSha256':hashlib.sha256((DEFAULT_DESTINATION/'manifest.json').read_bytes()).hexdigest(),'overlayHashes':{p:hashlib.sha256(b).hexdigest()for p,b in overlays.items()}}),flush=True)
+  print(json.dumps({'stage':'flower-candidate-provenance','manifestSha256':hashlib.sha256((bundle/'manifest.json').read_bytes()).hexdigest(),'overlayHashes':{p:hashlib.sha256(b).hexdigest()for p,b in overlays.items()}}),flush=True)
   with sync_playwright()as p:
    browser=p.chromium.launch(channel='msedge',headless=True)
    try:run(browser,origin,args.runtime)

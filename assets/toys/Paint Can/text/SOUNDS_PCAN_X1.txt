@@ -1,0 +1,11 @@
+Sounds root path=Art\Sprites\Toyz\PCan_X1\Sounds
+fopbrushin.wav
+fopbrushout.wav
+fopcandrop1.wav
+fopcandrop2.wav
+fopcanpick1.wav
+fopcanpick2.wav
+fopcanpick3.wav
+fopcanpick4.wav
+pbrush1.wav
+pbrush2.wav

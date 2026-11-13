@@ -160,7 +160,7 @@ test('verified resource provider feeds actual indexed decoding, palette variant 
 test('original imported Alley Cat HAIR6 pixels decode through the shared heap without allocator layout dispatch', async context => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const python = process.env.PETZ_TEST_PYTHON ?? join(root, '.venv', 'Scripts', 'python.exe');
-  if (!existsSync(join(root, 'assets', 'source', 'manifest.json')) || !existsSync(python)) { context.skip('Imported original assets unavailable'); return; }
+  if (!existsSync(join(root, 'build', 'assets', 'source', 'manifest.json')) || !existsSync(python)) { context.skip('Imported original assets unavailable'); return; }
   const result = spawnSync(python, ['-c', 'import json; from petz.import_assets import load_project_assets; from petz.native_texture_resources import native_texture_resource_packet; s=load_project_assets(); print(json.dumps(native_texture_resource_packet(s,next(iter(s.breeds)))))'], { cwd: root, encoding: 'utf8', maxBuffer: 24 * 1024 * 1024 });
   assert.equal(result.status, 0, result.stderr);
   const payload = JSON.parse(result.stdout);

@@ -1,0 +1,87 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Winter Earmuffs.clo",
+  "origin": "legacy download",
+  "size": 32768,
+  "sha256": "671edd06039efac00c58170c91924c42d8de929828336de29089fc6e79e0d3a3",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:winter-earmuffs",
+      "numericConflicts": [],
+      "originalNumericId": 15191,
+      "runtimeSupported": true
+    },
+    "loadIdentity": {
+      "category": 3,
+      "displayName": "Winter Earmuffs",
+      "internalName": "Sprite_Clot_Earmuffs_Winter",
+      "numericId": 15191,
+      "records": [
+        {
+          "category": 3,
+          "displayName": "Winter Earmuffs",
+          "internalName": "Sprite_Clot_Earmuffs_Winter",
+          "numericId": 15191
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Clothes\\Winter Outfit\\Winter Earmuffs.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 20480,
+      "size": 5832
+    },
+    "sha256": {
+      "pe/headers.bin": "9ccf8dcb7ab1a645124aab2d19cde51cb3d1ff3d9bf7d474ebd8bbc2e12c5ace",
+      "pe/.text.bin": "ade2552836ce81fcc9835d314d2468283ca07a52d36eb809e16fb9d678002393",
+      "pe/.rdata.bin": "65fd2529d12e6bda75e47d11d7ff1293db999f0d86849ca22a35e35216ad7e2e",
+      "pe/.data.bin": "2db6bf48717885795d32067573245f0bf4cdb9db2160fa1702e0268cbff192cc",
+      "pe/.reloc.bin": "f9f29bb072b94d2a1b7d3970a7d6f502b2bfc5a22a1242e51c065d4e9e62c6e7"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_EARMUFFS_WINTER", "language": 1033, "codepage": 0, "rva": 21344, "size": 3095, "sha256": "287522e99f06256de776ae05990616579973e1d4fa46e459cc9ecea2fdd7499a", "kind": "lnz", "file": "lnz/CLOT_EARMUFFS_WINTER.clz"},
+    {"type": "FLH", "name": "CLOT_EARMUFFS_WINTER_AWAY", "language": 1033, "codepage": 0, "rva": 24440, "size": 212, "sha256": "0a620e5fea273e6088716e82a8f3f6052c5b14c18b3c0018d21744ad671bbe4e", "kind": "filmstrips", "file": "filmstrips/CLOT_EARMUFFS_WINTER_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_EARMUFFS_WINTER_AWAY", "language": 1033, "codepage": 0, "rva": 24656, "size": 1276, "sha256": "145c55d573c81d2278160c3e620f33b971605930fc9fcc36c7c5bdb7f15aa3ab", "kind": "filmstrips", "file": "filmstrips/CLOT_EARMUFFS_WINTER_AWAY.bmp", "note": {"frames": "filmstrips/CLOT_EARMUFFS_WINTER_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_EARMUFFS_WINTER", "language": 1033, "codepage": 0, "rva": 25936, "size": 86, "sha256": "c2f745345128650f58c77733f11b539f5751937e64f8049001de6ce4e41c63a4", "kind": "text", "file": "text/BEVENT_CLOT_EARMUFFS_WINTER.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_EARMUFFS_WINTER", "language": 1033, "codepage": 0, "rva": 26024, "size": 69, "sha256": "b9ee1497b7f3c25b31d464f1479fff4d95e28e43a127bef9bbca7fe2d73fae59", "kind": "text", "file": "text/SOUNDS_CLOT_EARMUFFS_WINTER.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 26096, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 26176, "size": 132, "sha256": "0250bb96c816851d2f3e9dfb11eeee70621494572182a60efec0381d79c2f25e", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21264, "size": 76, "sha256": "7e8a46d9f5139743640468d172b6f25288a5da0326e8d3531930dc25db8d2d93", "kind": "load info", "file": "load info.json"}
+  ]
+}

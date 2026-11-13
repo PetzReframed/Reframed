@@ -1,0 +1,77 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Wood Cat Brush.toy",
+  "origin": "installation",
+  "size": 103525,
+  "sha256": "679017824c0ed21965bb3ef43c29d6192209cc4c09e741f458b98e46fe1cc82a",
+  "manifest": {
+    "source": "Resource/Toyz/Wood Cat Brush.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 45056,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 61440,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 65536,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 43664
+    },
+    "sha256": {
+      "pe/headers.bin": "a882c606b4cc0c37fd34ec65e6a31ccbbc6194b725d7b2b33fed9de313ebcf07",
+      "pe/.text.bin": "1aa20bf71b7efb2b72482cd810ab9cdb2d1a98a2d41e642fb948f8ad1930c9b7",
+      "pe/.rdata.bin": "fcd8afd03f98e8cd5573789a024a2cf925eb1e880a7760c58ab9a100bf731109",
+      "pe/.data.bin": "8bc3fb3dc7630bf3b7eb7c4191c24946e341fe644e70767911ff8417d232edd3",
+      "pe/.reloc.bin": "111fbc65dc0831c42336bdf1f5d34f23d737a95c7cd77aca3f223e3053bf01f3",
+      "pe/debug.bin": "2ff464293dc2957f3d4c2a57b8fbc7ffff512d6f21730b71e9439a0bb8d2f0da"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Blue Dog Brush/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "BRUS_C1", "language": 1033, "codepage": 0, "rva": 17328, "size": 17919, "sha256": "92f729ac5630f9850a16c0932c3a8172d22957d251f26feb0649f87a28456cde", "kind": "sprites", "file": "sprites/BRUS_C1.spr", "note": {"label": "Wood Cat Brush", "preview": "sprites/BRUS_C1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BRUS_C1_AWAY", "language": 1033, "codepage": 0, "rva": 35248, "size": 2071, "sha256": "62f1b51eec31f428040ea66562545be298db959bfe64491b0008e535cf4856cc", "kind": "sprites", "file": "sprites/BRUS_C1_AWAY.spr", "note": {"preview": "sprites/BRUS_C1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BRUS_C1", "language": 1033, "codepage": 0, "rva": 37320, "size": 42, "sha256": "79533bca6afea2fdbdc66325cee01e0589596aebe283b27283759d2d70bfcadf", "kind": "text", "file": "text/BEVENT_BRUS_C1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BRUS_C1", "language": 1033, "codepage": 0, "rva": 37368, "size": 102, "sha256": "42037169802c1303f729864471139bbdd4af2ff62732d4b70f9f950699166ae8", "kind": "text", "file": "text/SOUNDS_BRUS_C1.txt"},
+    {"type": "WAV", "name": "TBRUSH1", "language": 1033, "codepage": 0, "rva": 37472, "size": 5212, "sha256": "ef2ab46d056f9423cf86b85c8f7cd796309b3969c3e68d81639102dd1d9f2c85", "kind": "sounds", "file": "sounds/TBRUSH1.wav", "note": {"label": "TBrush1", "shipped": {"riffSize": 5211, "dataSize": 5112}, "wavSha256": "f9de2ee20b771af7d3f2680c19cd22b57d2f35308bac7c00c02c1cc1c0c5f9c9"}},
+    {"type": "WAV", "name": "TBRUSH2", "language": 1033, "codepage": 0, "rva": 42688, "size": 6146, "sha256": "7bb95081ac2c44f42004648f60dc1b3dcc404bbda1e770f452a497e6f58286f3", "kind": "sounds", "file": "sounds/TBRUSH2.wav", "note": {"label": "TBrush2", "shipped": {"riffSize": 6146, "dataSize": 6044}, "wavSha256": "704152f491ceb2fb33f3849d0b70a6e530efdc472ea3016697a9712e5111df56"}},
+    {"type": "WAV", "name": "TBRUSH3", "language": 1033, "codepage": 0, "rva": 48840, "size": 5482, "sha256": "bdd7e208040ec80b84a249034c4e0d6103026643cdea5eb93dada43d15dedcb5", "kind": "sounds", "file": "sounds/TBRUSH3.wav", "note": {"label": "TBrush3", "shipped": {"riffSize": 5481, "dataSize": 5382}, "wavSha256": "3bd6eaa8c44c4dd7b4bc23e3a31f637809a40203083a1159620b8a3b897f5227"}},
+    {"type": "WAV", "name": "TBRUSH4", "language": 1033, "codepage": 0, "rva": 54328, "size": 5534, "sha256": "63494bea9b8574aa6dcd5107cce7b9b56e2984318f07343012fef11ea210a482", "kind": "sounds", "file": "sounds/TBRUSH4.wav", "note": {"label": "TBrush4", "shipped": {"riffSize": 5533, "dataSize": 5434}, "wavSha256": "6cec5bc0c13db4f20a4e91baa647c83af6cf7f9eb8349d1fa78a02c47e3e2a8f"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 59864, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 59944, "size": 102, "sha256": "808bd0172c7d91eac248e5e401a32a741a985c75c50c81741745868ee69c350a", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17248, "size": 76, "sha256": "d8d7dc7888c6975b4433606d357a7b37f9d8e916a190528ad8c7bf9cd7764e22", "kind": "load info", "file": "load info.json"}
+  ]
+}

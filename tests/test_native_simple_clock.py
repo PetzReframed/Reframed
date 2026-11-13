@@ -40,7 +40,7 @@ class SimpleClockSourceTests(unittest.TestCase):
   rows=json.loads((ROOT/'tests/fixtures/simple-clock-candidates/inventory.json').read_text())
   self.assertEqual(len(rows),2)
   for row in rows:
-   p=PeFile(ROOT/'assets/source/Resource'/row['container']);self.assertEqual(sha256(p.data).hexdigest(),row['sha256'])
+   p=PeFile(ROOT/'build/assets/source/Resource'/row['container']);self.assertEqual(sha256(p.data).hexdigest(),row['sha256'])
    self.assertEqual(len(row['resources']),11)
    for r in row['resources']:
     self.assertEqual(sha256(p.data[r['offset']:r['offset']+r['size']]).hexdigest(),r['sha256'])

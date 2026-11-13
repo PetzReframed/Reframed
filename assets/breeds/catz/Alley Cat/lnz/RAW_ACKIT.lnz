@@ -1,0 +1,51 @@
+; Alley Cat kitten (raw)
+
+[Default Linez File]
+\ptzfiles\cat\ac\ackit.lnz
+
+[Little one]
+raw_ackit.lnz
+
+[Default Scales];adult 110, 110
+90 		; normal pet scale
+100 		; normal ball scale
+
+[Head Enlargement];adult 96
+115          		
+0					
+
+[Body Extension];adult 0		
+-14
+
+[Leg Extension];adult 6, 6		
+-3				
+-3					
+
+[Feet Enlargement];adult 80		
+105					
+0
+
+[Ear Extension];adult 95		
+100
+
+
+[Project Ball]		
+43, 44, 50
+44, 45, 50
+45, 46, 50
+46, 47, 40
+47, 48, 40
+
+[Fuzz Override]
+4, 2
+5, 2
+8, 1
+9, 1
+10, 1
+11, 1
+24, 2
+30, 1
+31, 1
+2, 4
+3, 4
+6, 4

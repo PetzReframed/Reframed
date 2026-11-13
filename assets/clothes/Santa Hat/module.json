@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Santa Hat.clo",
+  "origin": "installation",
+  "size": 77912,
+  "sha256": "71f34087a4143acbea52cb3095b79ff9328ad87eafc1f82343d5eb8730c38f5e",
+  "manifest": {
+    "source": "Resource/Clothes/Santa Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 11336
+    },
+    "sha256": {
+      "pe/headers.bin": "85d4efc5e0a843e6e4593604955b4da109362a7a868e89a239a2591cd7c9fdaa",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "a9b4b093bd3e8362048d2415eb4449684f031434c5e414dfe943e4365062682d",
+      "pe/.data.bin": "0257371d45a3c691f6a45310213413189af9553ac4c61cce5f4291f468c18c35",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "bf6461954115f4086e1a024588aedbe512e56a8ad670b2beb28d02cd982ce396"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATSANTA", "language": 1033, "codepage": 0, "rva": 21264, "size": 4240, "sha256": "98eb2b170214a424212bfbd50f9e43c9da811645c1727cfb354571a4308637cd", "kind": "lnz", "file": "lnz/CLOT_HATSANTA.clz"},
+    {"type": "SPR", "name": "CLOT_HATSANTA_AWAY", "language": 1033, "codepage": 0, "rva": 25504, "size": 6062, "sha256": "a8c7c562a2520f4bbd045535d8d0622f3dd12d27033078f83b7d63d1dc357ae6", "kind": "sprites", "file": "sprites/CLOT_HATSANTA_AWAY.spr", "note": {"preview": "sprites/CLOT_HATSANTA_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATSANTA", "language": 1033, "codepage": 0, "rva": 21216, "size": 42, "sha256": "8d861e299c5a629f9e150719a6a37427a5792f2f263abf4f46d0b6aa02a2b7de", "kind": "text", "file": "text/BEVENT_CLOT_HATSANTA.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATSANTA", "language": 1033, "codepage": 0, "rva": 31568, "size": 67, "sha256": "805c05f7c89247bb58d04f63042d3b4676147d8ba4169db1a11a7be0161cc2fe", "kind": "text", "file": "text/SOUNDS_CLOT_HATSANTA.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 31640, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 31720, "size": 94, "sha256": "4bd3f234917bbaa69824a645114c33d83c42ace95b9c35e39be4282b3f909f37", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "e6ccdf72b0e5e9c7f33045c5f625b466aa76659d4c68260db4191fcf071ac048", "kind": "load info", "file": "load info.json"}
+  ]
+}

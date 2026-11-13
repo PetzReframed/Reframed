@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Striped Circus Ball.toy",
+  "origin": "installation",
+  "size": 377870,
+  "sha256": "c556144f423d0efec97fd133386e3aa017fd88d223f85e0fe3742ad742422849",
+  "manifest": {
+    "source": "Resource/Toyz/Striped Circus Ball.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 319488,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 335872,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 339968,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 319192
+    },
+    "sha256": {
+      "pe/headers.bin": "18c3ad1d1c87333bbc699537f46da8364e26addfa7e857c3ebfe8c362817ea6c",
+      "pe/.text.bin": "4f8d84638197d56c2a5bdf2e78144e7acd117805a3b42ce5a37bef1cab05fe9d",
+      "pe/.rdata.bin": "a9109c9df09785e96582473245697002d624f40b3a3d56a068d354e06fdca461",
+      "pe/.data.bin": "5a75e90e8e1f04eda297a028b973898c1ae21b81cc50d7bb7ffe2c5904735333",
+      "pe/.reloc.bin": "918f56501514318d8eb7646eae9c296bdde1ccd2f01ea5a7b6aedd190705b1a9",
+      "pe/debug.bin": "a7c06af3f4ca6f30963998be1a33794d7845c1669bbf0c44ea4fef3e40970201"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Red And Yellow Circus Ball/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "BALL_C2", "language": 1033, "codepage": 0, "rva": 17040, "size": 315072, "sha256": "f1ac0aef973afffe773da3d7ac122224628088ffa9c88f875669974e4eef809b", "kind": "sprites", "file": "sprites/BALL_C2.spr", "note": {"label": "Striped Circus Ball", "preview": "sprites/BALL_C2.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BALL_C2_AWAY", "language": 1033, "codepage": 0, "rva": 332112, "size": 3150, "sha256": "ba7a9513cca60c8586c0f62303665e52b0f065b16f3b9d92b204913824def903", "kind": "sprites", "file": "sprites/BALL_C2_AWAY.spr", "note": {"preview": "sprites/BALL_C2_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BALL_C2", "language": 1033, "codepage": 0, "rva": 335264, "size": 42, "sha256": "d1b99b7b34f73b8fcf62e54521e5761d5bcec198db2ea0b7798e4a347456299d", "kind": "text", "file": "text/BEVENT_BALL_C2.txt"},
+    {"type": "TXT", "name": "SOUNDS_BALL_C2", "language": 1033, "codepage": 0, "rva": 335312, "size": 56, "sha256": "0df3e4cc67509560a1a25562b7b24fdd4a35eb8fbc7dd38a1a6501e0e49eec41", "kind": "text", "file": "text/SOUNDS_BALL_C2.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 335368, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 335448, "size": 122, "sha256": "80dd255e696c3514cee5e31fdc972e58aefe529fd9cb6d6c8f03bbcfb8556e83", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 16960, "size": 76, "sha256": "aa1b71199822ed6da100256e465bd6848c42008dbd02b0779b0e35eb4e406ddf", "kind": "load info", "file": "load info.json"}
+  ]
+}

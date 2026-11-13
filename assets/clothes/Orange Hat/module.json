@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Orange Hat.clo",
+  "origin": "installation",
+  "size": 82069,
+  "sha256": "fddecf4e85061d71c75c2bd7d8ed650737fcd36a6df59d876ac57e77ac84d87c",
+  "manifest": {
+    "source": "Resource/Clothes/Orange Hat.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 14296
+    },
+    "sha256": {
+      "pe/headers.bin": "a1925e225363c95cbc858664518f0e15caee1a92dac552e66774a3f02d0d7a91",
+      "pe/.text.bin": "a8e1f1b725d13b501234bbce3d556b4a9bef1018bc010a5993f33885e755c32b",
+      "pe/.rdata.bin": "e7f21d90565d8aff8a3c15fed63b50821c496dc615021177ebe48aa3f79c6894",
+      "pe/.data.bin": "e3143358cba73424a319073b344b9e7544c16731905f86d0e67e67b30eec6941",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "242232c7e003f31c960fd3c6de3b409f4b3589d587acc1551241ff00171b8891"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HUNTER", "language": 1033, "codepage": 0, "rva": 30320, "size": 2100, "sha256": "eb0f1cf78289f5632a1e11a6122d00a547f4b2a929c38cb750b70e283890f3ea", "kind": "bitmaps", "file": "bitmaps/HUNTER.bmp"},
+    {"type": "BMP", "name": "HUNTER2", "language": 1033, "codepage": 0, "rva": 32424, "size": 2100, "sha256": "953b90b7f452ff5e45dac7966a03fd9d527942a9ff5d39a1672c991ea6b326dd", "kind": "bitmaps", "file": "bitmaps/HUNTER2.bmp"},
+    {"type": "CLZ", "name": "CLOT_HATORANGE", "language": 1033, "codepage": 0, "rva": 21424, "size": 4406, "sha256": "68c0e6c29863094653722bf32046bc9c27c05e7c9dbae08c4fa4fe4db6626cb5", "kind": "lnz", "file": "lnz/CLOT_HATORANGE.clz"},
+    {"type": "SPR", "name": "CLOT_HATORANGE_AWAY", "language": 1033, "codepage": 0, "rva": 25832, "size": 4482, "sha256": "7b06349f2fd36b2e08db3b0e876676cca6bccaa268ed3ff7a80b33514a490ed5", "kind": "sprites", "file": "sprites/CLOT_HATORANGE_AWAY.spr", "note": {"preview": "sprites/CLOT_HATORANGE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATORANGE", "language": 1033, "codepage": 0, "rva": 21376, "size": 42, "sha256": "0ec695ca0399a4a6737b4b5bc6dc4c95041bca82756b877f7c26cda95e330aa5", "kind": "text", "file": "text/BEVENT_CLOT_HATORANGE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATORANGE", "language": 1033, "codepage": 0, "rva": 34528, "size": 63, "sha256": "2b4fb57b23318250faa220840ec2fbacf02432ba188a32bfa179917ef5471772", "kind": "text", "file": "text/SOUNDS_CLOT_HATORANGE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 34592, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 34672, "size": 100, "sha256": "771df2260b3885cd964729247d18bea9e26c4262771f6d22229c29e11264c8c4", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21296, "size": 76, "sha256": "dca40c86714a502dbd3977f2e18b8398906b0ed90009a26708e8b6dd3215b806", "kind": "load info", "file": "load info.json"}
+  ]
+}

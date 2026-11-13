@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Sox Dark CircHost.clo",
+  "origin": "installation",
+  "size": 75668,
+  "sha256": "3946587cbf1bc1cd5351565d12fff16387a7b77c81e3fb12202f91a2cf907267",
+  "manifest": {
+    "source": "Resource/Clothes/Sox Dark CircHost.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 15976
+    },
+    "sha256": {
+      "pe/headers.bin": "2a78787fba25e09fddf1f5b2cd4d57fec45d04bc8f8511688be9f874ad1c986a",
+      "pe/.text.bin": "2238a1f8bbcb54d9ce9f5289e83eae09926d719a24d1167b6636136a9117c67a",
+      "pe/.rdata.bin": "109303a163e01650698831fbfad6caec5f752e6bff584a496292296a037a36d3",
+      "pe/.data.bin": "abae34e361a806ca2964f84895ba30ab23779ac6a3d2bdc361d1aa6b0ac50348",
+      "pe/.reloc.bin": "be75f6c579a74c6ce46b87b27d2cc00aa7fc6206dc4cb484916c026c8ecfa8ea",
+      "pe/debug.bin": "8438c6d3087694bd20a6c04c6518ab2e3841821e508d0139b496041e9b94f282"
+    }
+  },
+  "shared": {
+    "pe/.text.bin": "clothes/Clown Pants CircHost/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 17136, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "CLZ", "name": "CLOT_SOXDARKCIRCHOST", "language": 1033, "codepage": 0, "rva": 26408, "size": 5628, "sha256": "53597661757f1f5cc7a7ac3b071a0abf5bab0e95b8bcba2e6e35232dab038290", "kind": "lnz", "file": "lnz/CLOT_SOXDARKCIRCHOST.clz"},
+    {"type": "TXT", "name": "BEVENT_CLOT_SOXDARKCIRCHOST", "language": 1033, "codepage": 0, "rva": 32040, "size": 42, "sha256": "65cda4d4465445d8e48b2bc96a2776f215dc033f36851d99758dec0ac7b5c68a", "kind": "text", "file": "text/BEVENT_CLOT_SOXDARKCIRCHOST.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SOXDARKCIRCHOST", "language": 1033, "codepage": 0, "rva": 32088, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_SOXDARKCIRCHOST.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 32136, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 32216, "size": 140, "sha256": "fb25c30f1560860b2d8672f4273404dee33760c2d53d4b0ed3885904c3298093", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17056, "size": 76, "sha256": "dfaffc4bd13ce956499d67284d854049a99dec7f71703417f14d3a9d449eafa3", "kind": "load info", "file": "load info.json"}
+  ]
+}

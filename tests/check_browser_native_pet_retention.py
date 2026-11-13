@@ -5,6 +5,7 @@ ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 import argparse,hashlib,json,subprocess,threading,time,traceback
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 HERE=Path(__file__).resolve().parent
 FIXTURES={'fixture.mjs': 'native-pet-retention-fixture.mjs', 'races.mjs': 'native-pet-retention-races.mjs', 'worker.mjs': 'native-pet-retention-worker.mjs', 'old-native-pet-storage.js': 'native-pet-storage-v1-reference.js'}
 INPUTS=[Path(__file__).resolve(),*(HERE/name for name in FIXTURES.values())]

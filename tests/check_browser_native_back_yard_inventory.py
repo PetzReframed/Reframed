@@ -383,7 +383,7 @@ def main():
 
     proof=None
     if upgrade_out is not None:
-        paths=[p for base in [ROOT/'web',ROOT/'assets/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'tests').glob('*.py'))+list((ROOT/'petz').glob('*.py'))
+        paths=[p for base in [ROOT/'web',ROOT/'build/assets/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'tests').glob('*.py'))+list((ROOT/'petz').glob('*.py'))
         original=Path(os.environ.get('PETZ_GAME_DIR','D:/Others/Petz 5'))
         paths += list((ROOT/'tests').glob('*.js'))+list((ROOT/'tests').glob('*.mjs'))+[original/'Petz 5.exe',original/'Resource/Area/Back Yard.env',original/'Resource/Toyz/Watering Can.toy',original/'Resource/Toyz/Stick.toy']
         hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}

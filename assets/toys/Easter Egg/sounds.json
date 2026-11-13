@@ -1,0 +1,7 @@
+{
+ "EGGBREAK1": {"file": "sounds/EGGBREAK1.wav", "label": "EggBreak1", "format": "PCM 16-bit, 22050 Hz, mono, 0.219 s", "lists": {"Toyz/Easter Egg.toy SOUNDS_EASTER_EGG_X1": [0]}},
+ "EGGBREAK2": {"file": "sounds/EGGBREAK2.wav", "label": "EggBreak2", "format": "PCM 16-bit, 22050 Hz, mono, 0.287 s", "lists": {"Toyz/Easter Egg.toy SOUNDS_EASTER_EGG_X1": [1]}},
+ "EGGBREAK3": {"file": "sounds/EGGBREAK3.wav", "label": "EggBreak3", "format": "PCM 16-bit, 22050 Hz, mono, 0.234 s", "lists": {"Toyz/Easter Egg.toy SOUNDS_EASTER_EGG_X1": [2]}},
+ "EGGBREAK4": {"file": "sounds/EGGBREAK4.wav", "label": "EggBreak4", "format": "PCM 16-bit, 22050 Hz, mono, 0.242 s", "lists": {"Toyz/Easter Egg.toy SOUNDS_EASTER_EGG_X1": [3]}},
+ "EGGBREAK5": {"file": "sounds/EGGBREAK5.wav", "label": "EggBreak5", "format": "PCM 16-bit, 22050 Hz, mono, 0.426 s", "lists": {"Toyz/Easter Egg.toy SOUNDS_EASTER_EGG_X1": [4]}}
+}

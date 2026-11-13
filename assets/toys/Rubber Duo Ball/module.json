@@ -1,0 +1,71 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Rubber Duo Ball.toy",
+  "origin": "installation",
+  "size": 242718,
+  "sha256": "988aee7b1e79bcce243b60b991afa438d8dcdb7951678fcd7157af9de0769e22",
+  "manifest": {
+    "source": "Resource/Toyz/Rubber Duo Ball.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 184320,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 200704,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 204800,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 183504
+    },
+    "sha256": {
+      "pe/headers.bin": "2d32fabb273cf9dd678bdecef689772a815f0d67e20f1b7b8585d65744dd47d6",
+      "pe/.text.bin": "ed113e12396aa5728681327084ee5fec712a447f7fe2057b1935274c823ddc42",
+      "pe/.rdata.bin": "a32ea823555d14a7bf9ca1baab60f9bbcddee8d4c504ea05eab1d3cce9389184",
+      "pe/.data.bin": "3dd8955637ef300c13a0237bbe9897dd30097196c16ba3fffd1600a3d1778d02",
+      "pe/.reloc.bin": "2d8bf99eedb035ae0f25655ffbd3f36af7fb5162f607079d198127dfc365e363",
+      "pe/debug.bin": "f0a3430bc6467d2f36800e457644dae0d84867403b943cd0bd3b1f3c926a0fe1"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "BALL_D1", "language": 1033, "codepage": 0, "rva": 17120, "size": 174482, "sha256": "1c16cfd215e6a87ee71a4b83b207c2ff11d989468dd7557532c042619bd1d55d", "kind": "sprites", "file": "sprites/BALL_D1.spr", "note": {"label": "Rubber Duo Ball", "preview": "sprites/BALL_D1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "BALL_D1_AWAY", "language": 1033, "codepage": 0, "rva": 191608, "size": 3697, "sha256": "6487d91df1d3a4fe35032e6d33b726e420e65ae2236df84ae2d5b8b37e9df6b3", "kind": "sprites", "file": "sprites/BALL_D1_AWAY.spr", "note": {"preview": "sprites/BALL_D1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_BALL_D1", "language": 1033, "codepage": 0, "rva": 195312, "size": 42, "sha256": "7ca9139c3a8f8a8c65bc3d577657631eaa21e434ad30de32f4ace1375ae84523", "kind": "text", "file": "text/BEVENT_BALL_D1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BALL_D1", "language": 1033, "codepage": 0, "rva": 195360, "size": 60, "sha256": "5e0f8306c20e869ff014b008356fb815633c61881b641c76abd03b9008b7042c", "kind": "text", "file": "text/SOUNDS_BALL_D1.txt"},
+    {"type": "WAV", "name": "BALL", "language": 1033, "codepage": 0, "rva": 195424, "size": 4272, "sha256": "9bd93935eceb5843106ee5d823dedd62a9815710dd45d56167337d8d30d75b7a", "kind": "sounds", "file": "sounds/BALL.wav", "note": {"label": "ball"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 199696, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 199776, "size": 106, "sha256": "3494104da4c2845b9a73717dcd86e10616ad4e36dcf2d3dfe7fa45e2cd6c2caa", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17040, "size": 76, "sha256": "efc9a832dc99159143135862bef47a002a0bf43981280ae4f90780d98b67ba4c", "kind": "load info", "file": "load info.json"}
+  ]
+}

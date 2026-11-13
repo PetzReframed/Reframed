@@ -1,0 +1,10 @@
+{
+ "LEPRECHAUN1": {"file": "sounds/LEPRECHAUN1.wav", "label": "Leprechaun1", "format": "PCM 16-bit, 22050 Hz, mono, 0.428 s", "lists": {"Toyz/Leprechaun.toy SOUNDS_CHEW_L1": [0]}},
+ "LEPRECHAUN2": {"file": "sounds/LEPRECHAUN2.wav", "label": "Leprechaun2", "format": "PCM 16-bit, 22050 Hz, mono, 0.272 s", "lists": {"Toyz/Leprechaun.toy SOUNDS_CHEW_L1": [1]}},
+ "LEPRECHAUN3": {"file": "sounds/LEPRECHAUN3.wav", "label": "Leprechaun3", "format": "PCM 16-bit, 22050 Hz, mono, 0.483 s", "lists": {"Toyz/Leprechaun.toy SOUNDS_CHEW_L1": [2]}},
+ "LEPRECHAUN4": {"file": "sounds/LEPRECHAUN4.wav", "label": "Leprechaun4", "format": "PCM 16-bit, 22050 Hz, mono, 0.392 s", "lists": {"Toyz/Leprechaun.toy SOUNDS_CHEW_L1": [3]}},
+ "LEPRECHAUN5": {"file": "sounds/LEPRECHAUN5.wav", "label": "Leprechaun5", "format": "PCM 16-bit, 22050 Hz, mono, 0.649 s", "lists": {"Toyz/Leprechaun.toy SOUNDS_CHEW_L1": [4]}},
+ "LEPRECHAUN6": {"file": "sounds/LEPRECHAUN6.wav", "label": "Leprechaun6", "format": "PCM 16-bit, 22050 Hz, mono, 0.347 s", "lists": {"Toyz/Leprechaun.toy SOUNDS_CHEW_L1": [5]}},
+ "LEPRECHAUN7": {"file": "sounds/LEPRECHAUN7.wav", "label": "Leprechaun7", "format": "PCM 16-bit, 22050 Hz, mono, 0.347 s", "lists": {"Toyz/Leprechaun.toy SOUNDS_CHEW_L1": [6]}},
+ "LEPRECHAUN8": {"file": "sounds/LEPRECHAUN8.wav", "label": "Leprechaun8", "format": "PCM 16-bit, 22050 Hz, mono, 0.453 s", "lists": {"Toyz/Leprechaun.toy SOUNDS_CHEW_L1": [7]}}
+}

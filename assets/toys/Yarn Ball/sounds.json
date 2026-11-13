@@ -1,0 +1,3 @@
+{
+ "BALL": {"file": "sounds/BALL.wav", "label": "ball", "format": "PCM 16-bit, 22050 Hz, mono, 0.096 s", "lists": {"Toyz/Rubber Duo Ball.toy SOUNDS_BALL_D1": [0], "Toyz/Rubber Star Ball.toy SOUNDS_BALL_S1": [0], "Toyz/Tennis Ball.toy SOUNDS_BALL_T1": [0], "Toyz/Yarn Ball.toy SOUNDS_BALL_Y1": [0]}}
+}

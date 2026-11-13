@@ -1,0 +1,183 @@
+// Frozen copy of web/native-case-drawing.js as it was before the overnight pass of 2026-11-11 (Case row composition
+// by whole row segments); only the import paths differ. native-case-drawing-overnight-fast.test.mjs compares it with the
+// current module.
+import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
+import {createNativeCaseGeometry} from '../web/native-case-geometry.js';
+import {createNativeCaseButtonFrames} from '../web/native-case-button-frames.js';
+import {createNativeFilmstripFrames} from '../web/native-filmstrip-frames.js';
+import {createNativeTextureDrawing} from '../web/native-texture-drawing.js';
+import {createNativeSurfaceText} from '../web/native-surface-text.js';
+import {translateNativeShellLabel} from '../web/native-shell-labels.js';
+import {NATIVE_DOOR_TABLES} from '../web/native-adoption-door.js';
+import {createNativeAdoptionDoorDrawing} from '../web/native-adoption-door-drawing.js';
+import {createNativePetDrawing} from '../web/native-pet-drawing.js';
+import {createNativeFrameReference} from '../web/native-frame-reference.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeSpan} from '../web/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews,nativeHeapRecordHasDirectFields} from '../web/native-actor-storage.js';
+
+// Case4e40e0..4e4851. The unused zero-capacity vector is still an owned
+// calloc(1) allocation; thumbnail and button rectangles remain live heap views.
+// Speed (port): the two fixed labels are kept as their terminated ANSI bytes,
+// the button flag names are built once, and each overridable service is
+// tested where it is called: its arguments first, then world[name]===undefined
+// for the port body, otherwise the world service.
+const ansiLabel=text=>Uint8Array.from([...text].map(c=>c.charCodeAt(0)).concat(0));
+const PICK_A_PET=ansiLabel('Pick A Pet'),GO_TO=ansiLabel('Go To'),BUTTON_FLAGS=Object.freeze(Array.from({length:10},(_,i)=>`flag${(0x3e30+i).toString(16)}`));
+export function createNativeCaseDrawing(world){
+ const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native Case drawing requires ${n}.`);const r=world[n](...args);if(r?.then)throw Error(`Native Case drawing requires synchronous ${n}.`);return r;};
+ const nil=x=>x===null||x===0,half=n=>Math.trunc((n|0)/2)|0;
+ const frames=createNativeFilmstripFrames(world),buttons=createNativeCaseButtonFrames(world),textures=createNativeTextureDrawing(world),textApi=createNativeSurfaceText(world),grid=createNativeCaseConnectedGrid(world);
+ const owner=a=>a.execution?a:createNativeActorStorage(nativeRuntimeMemoryFor(a),nativeRuntimeMemoryFor(a).owner(a),'alpo');
+ const copy=(a,b)=>{a.field0=b.field0;a.field8=b.field8;a.field4=b.field4;a.fieldc=b.fieldc;};
+ const shift=(r,x,y)=>{r.field0=(r.field0+x)|0;r.field4=(r.field4+y)|0;r.field8=(r.field8+x)|0;r.fieldc=(r.fieldc+y)|0;};
+ function center(r,inRect){const y=half(r.fieldc+r.field4),x=half(r.field8+r.field0),top=inRect.field4,bottom=inRect.fieldc,left=inRect.field0,right=inRect.field8;shift(r,(half(right+left)-x)|0,(half(bottom+top)-y)|0);}
+ function virtual(a,t,slot,...args){if(world.invokeNativeCaseDrawingVirtual!==undefined)return call('invokeNativeCaseDrawingVirtual',a,t,slot,...args);if(t===NATIVE_CASE_TABLES.root&&(slot===0x28||slot===0x1ac))return createNativeCaseGeometry(world).invoke(a,t,slot,...args);if(t===NATIVE_DOOR_TABLES.root)return createNativeAdoptionDoorDrawing(world).invoke(a,t,slot,...args);return invoke(a,t,slot,...args);}
+ function draw(value,clip,bounds,destination,_flags){const actor=owner(value),s=actor.execution,heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(call('getNativeCaseDrawingStackBytes',actor,0x1d0)),v=createNativeHeapRecordViews(heap,raw),av=createNativeHeapRecordViews(heap,heap.owner(actor)),rect=v.record(4,16),labelRect=v.record(0x18,16),index=v.record(0,4),text=heap.bytes(raw,0xd0,256);let allocation=null,ready=false,rowClip=clip;
+  const rectAt=(p,o)=>createNativeHeapRecordViews(heap,p).record(o,16),at=o=>av.record(o,16),readInt=(p,o)=>{const b=heap.bytes(p);return new DataView(b.buffer,b.byteOffset,b.length).getInt32(o,true);};
+  const paint=(film,frame,placed,limit)=>world.drawNativeCaseFilmstrip435540===undefined?textures.draw(film,frame,destination,placed,limit,253):call('drawNativeCaseFilmstrip435540',film,frame,destination,placed,limit,253);
+  // Native SPR drawing ignores narrow clip widths. Compose these blank row
+  // backgrounds privately, then copy bounded spans; keep the shared decoder intact.
+  const paintRow=(frame,row)=>{
+   const source=frames.rectangle(s.field3c24,{},frame),width=source.field8-source.field0,height=source.fieldc-source.field4;
+   if(width<=4||height<=0)return;
+   const origin=textures.origin(destination,{}),bounds=textures.rectangle(destination,{}),stride=textures.stride(destination),depth=textures.bitDepth(destination);
+   if(depth!==24)throw Error('Case row composition requires native 24-bit surface.');
+   const pixels=textures.lock(destination),screenWidth=bounds.field8-bounds.field0,screenHeight=bounds.fieldc-bounds.field4;
+   const scratch={},pitch=(width+1)*3,data=new Uint8Array(pitch*(height+1)),area={field0:0,field4:0,field8:width,fieldc:height};
+   const services={getNativeTextureOrigin:(_s,o)=>Object.assign(o,{field0:0,field4:0}),getNativeTextureRectangle:(_s,o)=>Object.assign(o,{field0:0,field4:0,field8:width+1,fieldc:height+1}),getNativeTextureStride:()=>pitch,getNativeTextureBitDepth:()=>24,lockNativeTexturePixels:()=>data,unlockNativeTexturePixels:()=>{},castNativeTextureSpriteSurface:()=>scratch};
+   const adapter=new Proxy(world,{get(o,k){if(k in services)return services[k];const value=o[k];return typeof value==='function'?value.bind(world):value;}}),renderer=createNativeTextureDrawing(adapter);
+   const offset=(x,y)=>x>=0&&x<screenWidth&&y>=0&&y<screenHeight?(screenHeight-1-y)*stride+x*3:-1;
+   const slice=(left,right,sourceLeft)=>{
+    // Seed all decoded pixels from this span's destination. Transparent and
+    // blended custom-skin runs therefore preserve their real background.
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){const to=(height-y)*pitch+x*3,from=offset(origin.field0+left+x-sourceLeft,origin.field4+row.field4+y);if(from<0){data[to]=0;data[to+1]=0;data[to+2]=0;}else{data[to]=pixels[from];data[to+1]=pixels[from+1];data[to+2]=pixels[from+2];}}
+    renderer.draw(s.field3c24,frame,scratch,area,area,253);
+    for(let y=0;y<Math.min(height,row.fieldc-row.field4);y++){const top=row.field4+y;if(top<rowClip.field4||top>=rowClip.fieldc)continue;for(let x=Math.max(left,rowClip.field0);x<Math.min(right,rowClip.field8);x++){const to=offset(origin.field0+x,origin.field4+top);if(to<0)continue;const from=(height-y)*pitch+(sourceLeft+x-left)*3;pixels[to]=data[from];pixels[to+1]=data[from+1];pixels[to+2]=data[from+2];}}
+   };
+   try{slice(row.field0,row.field0+2,0);for(let x=row.field0+2;x<row.field8-2;){const end=Math.min(row.field8-2,x+width-4);slice(x,end,2);x=end;}slice(row.field8-2,row.field8,width-2);}finally{textures.unlock(destination);}
+  };
+  const frame=i=>world.getNativeCaseButtonFrame4e3fd0===undefined?buttons.frame(actor,i):call('getNativeCaseButtonFrame4e3fd0',actor,i);
+  const putText=source=>{const n=source.indexOf(0)+1;if(!n)throw Error('Native Case drawing requires terminated ANSI label.');const output=heap.bytes(raw,0xd0,n);for(let i=0;i<n;i++)output[i]=source[i];};
+  const translate=()=>{const shell=call('getShlGlobals');return world.translateNativeCaseLabel47b0a0===undefined?translateNativeShellLabel(shell,text,world):call('translateNativeCaseLabel47b0a0',shell,text);};
+  const measure=size=>{const output=v.record(size===1?0xb0:0x68,16),r=world.measureNativeCaseText4405d0===undefined?textApi.measure(destination,output,text,1,size):call('measureNativeCaseText4405d0',destination,output,text,1,size);copy(labelRect,r);center(labelRect,rect);if(labelRect.field0<rect.field0){const dx=(rect.field0-labelRect.field0)|0;labelRect.field0=(labelRect.field0+dx)|0;labelRect.field8=(labelRect.field8+dx)|0;}};
+  const label=size=>{const width=(rect.field8-rect.field0)|0;return world.drawNativeCaseText440040===undefined?textApi.draw(destination,text,labelRect,245,-1,1,size,width):call('drawNativeCaseText440040',destination,text,labelRect,245,-1,1,size,width);};
+  try{
+   v.pointers.add(0x4c);const unused=v.record(0x4c,12);unused.field4=0;unused.field8=0;
+   allocation=call('allocateNativePetConstruction',1);if(nil(allocation)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Case drawing allocation failed'),{nativeCode:e.code});}heap.bytes(allocation).fill(0);heap.writePointer(raw,0x40,allocation);unused.field0=allocation;ready=true;
+   const search=world.nativeCaseSearch,view=search?search.view(actor):null; //port addition: Case search's filtered rows, scroll row and knob (browser-case-search.js)
+   if(search)search.drawn(actor); //port addition: the Case search's placement follows this drawing (browser-case-search.js)
+   let film=s.field3c24;if(!nil(film)){
+    // The native SPR body repaints its whole frame despite a dirty subrect.
+    // Restore the extended rows AND paging arrows over that same extent.
+    // Custom drawing hooks and rejected/offscreen bodies retain their clip.
+    if(film.fieldc===1&&world.drawNativeCaseFilmstrip435540===undefined&&world.drawNativeBitmap===undefined&&world.drawNativeBitmapSpriteClipped===undefined&&world.blitNativeBitmapSpriteFrame===undefined){
+     const r=frames.rectangle(film,{},film.field112),w=r.field8-r.field0,h=r.fieldc-r.field4;
+     if(Math.max(bounds.field0,clip.field0)<Math.min(bounds.field8,bounds.field0+w,clip.field8)&&Math.max(bounds.field4,clip.field4)<Math.min(bounds.fieldc,bounds.field4+h,clip.fieldc)){
+      const origin=textures.origin(destination,{}),surface=textures.rectangle(destination,{}),x=origin.field0+bounds.field0,y=surface.fieldc-surface.field4-origin.field4-bounds.field4-1;
+      if(x>=0&&x+w<surface.field8-surface.field0&&y<surface.fieldc-surface.field4&&y-h>=0)rowClip=bounds;
+     }
+    }
+    paint(film,film.field112,bounds,clip);
+   }
+   for(index.field0=0;index.field0<10;index.field0=(index.field0+1)|0){let i=index.field0;if(s[BUTTON_FLAGS[i]]!==1)continue;const button=at(0x3c74+i*16);
+    if(i===0||i===1){
+     if(s.flag43a8){const t=s.field0;s.flag43a8=0;virtual(actor,t,0x1ac,1);}
+     const base=i*16,slots=world.nativeCaseSlots,k=slots?slots.visible(s,i):i,slotTarget=()=>slots?slots.target(s,k):heap.readPointer(actor,0x3da4+base); //port addition: the logical slot this button shows (native-case-slots.js)
+     let target=slotTarget();copy(rect,button);
+     s[i===0?'flag3e38':'flag3e39']=nil(target)?0:1;
+     if(!nil(target)){target=slotTarget();putText(heap.bytes(target,0x3696));}else{putText(PICK_A_PET);translate();}
+     i=index.field0;if((slots?slots.flag(s,k):s[`flag${(0x3d6e+i).toString(16)}`])&&!slotTarget()){
+      if(slots)slots.setFlag(s,k,0);else s[`flag${(0x3d6e+i).toString(16)}`]=0;const f=frame(i-2),r=frames.rectangle(s.field3c24,v.record(0x90,16),f);copy(button,r);virtual(actor,s.field0,0x1ac,1);copy(rect,button);
+     }
+     const f=frame(i);
+     if(s.field3c60===0||s.field3c60===1){const toolbar=at(0x3ca4),end=at(0x3cc4);paintRow(f,{field0:toolbar.field0,field4:button.field4,field8:end.field8,fieldc:button.fieldc});}else paint(s.field3c24,f,button,button);
+     if(s.field3c60===0||s.field3c60===1){rect.field0+=2;rect.field8-=2;}
+     measure(1);label(1);
+    }else if(i===3||i===4){
+     rect.fieldc=button.fieldc;const delta=s[`field${(0x3d3c+i*4).toString(16)}`],left=button.field0,right=button.field8,top=button.field4;rect.field0=(left+delta)|0;rect.fieldc=(rect.fieldc+delta)|0;rect.field8=(right+delta)|0;rect.field4=(top+delta)|0;
+     putText(GO_TO);translate();measure(2);const f=frame(index.field0);paint(s.field3c24,f,button,button);label(2);
+    }else if(i===7){
+     frames.namedRectangle(s.field3c24,v.record(0xc0,16),'ToyzA');film=s.field3c24;const r=frames.rectangle(film,v.record(0xa0,16),film.field112),left=r.field0,b=virtual(actor,s.field0,0x28),boundsLeft=b.field0,x=((view?view.knob:s.field3e44)+boundsLeft-left)|0,slider=at(0x3ce4),top=slider.field4,y=half(slider.fieldc+top),oldTop=slider.field4,oldBottom=slider.fieldc,oldLeft=slider.field0,oldRight=slider.field8;shift(slider,(x-half(oldRight+oldLeft))|0,(y-half(oldBottom+oldTop))|0);const f=frame(7);paint(s.field3c24,f,slider,slider);
+    }else{const own=i===8||i===9?buttons.icon(actor,i):null;if(own)paint(own.film,own.frame,button,button);else{const f=frame(i);/*Port toolbar: the 24 px pressed camera needs its 25 px normal underlay.*/if(i===2&&(s.field3c60===0||s.field3c60===1)){const normal=frames.find(s.field3c24,'ButtC');if(f!==normal)paint(s.field3c24,normal,button,button);}paint(s.field3c24,f,button,button);}} //port addition: a pig's or bunny's own CaseIcon (native-case-button-frames.js)
+   }
+   if(world.nativeCaseSlots)world.nativeCaseSlots.draw(actor,destination,rowClip); //port addition: the slot list's arrows (native-case-slots.js)
+   if((s.field3c60===0||s.field3c60===1)&&world.drawNativeCaseFilmstrip435540===undefined){
+    const cells=[3,2,6,5].map(i=>at(0x3c74+i*16)),left=cells[0].field0;
+    for(let i=0;i<2;i++){const row=at(0x3c74+i*16);
+     // Occupied rows have a separate icon cell. Preserve its shared divider
+     // instead of erasing it as an interior pixel of one full-width row.
+     if(row.field0>left)cells.push({field0:left,field4:row.field4,field8:row.field0,fieldc:row.fieldc});
+     cells.push(row);if(world.nativeCaseSlots)cells.push(world.nativeCaseSlots.arrow(s,i===0?-1:1));}
+    grid.draw(s.field3c24,destination,rowClip,cells);
+   }
+   let registerEDI=10;
+   if(s.field3c60===1){for(index.field0=0;index.field0<s.field3e10;index.field0=(index.field0+1)|0){const i=index.field0,shown=(Math.imul(view?view.row:s.field3de4,s.field3dfc)+i)|0;if(shown<0||shown>=(view?view.count:s.field3dcc))continue;const item=view?view.rows[shown]:shown;let image=heap.readPointer(s.field3dd4,item*4);if(nil(image)||!image.fieldc||readInt(s.field3e24,i*4)!==0)continue;
+     const found=frames.find(image,'AwayA');registerEDI=(((registerEDI&0xffff0000)|(found&65535))+1)|0;image=heap.readPointer(s.field3dd4,item*4);const r=frames.rectangle(image,v.record(0x68,16),registerEDI);copy(rect,r);const cell=rectAt(s.field3e0c,i*16);center(rect,cell);
+     if(rect.field0>=clip.field8||rect.field4>=clip.fieldc||rect.field8<=clip.field0||rect.fieldc<=clip.field4)continue;const grid=at(0x3de8);image=heap.readPointer(s.field3dd4,item*4);paint(image,registerEDI,rect,grid);
+   }}
+   const door=s.field3dc4;if(!nil(door)&&s.field3c60!==2)virtual(door,door.execution?.field0??heap.readPointer(door,0),0x70,destination,0);
+   const original=heap.readPointer(raw,0x40);ready=false;if(!nil(original))call('freeNativePetConstruction',original);heap.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode)){if(ready){const live=heap.readPointer(raw,0x4c);if(!nil(live)){call('freeNativePetConstruction',live);heap.writePointer(raw,0x4c,null);}}heap.releaseStackStorage(raw);}throw error;}
+ }
+ function invoke(value,table,slot,...args){if(table!==NATIVE_CASE_TABLES.root)return call('invokeUnknownNativeCaseDrawingVirtual',value,table,slot,...args);const actor=owner(value);if(slot===0x74)return draw(actor,...args);if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState(Boolean(Number(args[0])&255));return call('invokeUnknownNativeCaseDrawingVirtual',actor,table,slot,...args);}
+ return{draw,invoke};
+}
+
+// The expanded Case controls share one border. Original button interiors and
+// icons remain native artwork; their separate bevels must not leave seams.
+const gridRectFields=['field0','field4','field8','fieldc'],gridPointFields=['field0','field4'];
+// Only stable scalar inputs can bypass the original per-pixel reads. Reject
+// foreign getters, changed heap methods, dead owners and pixel-backed records.
+function gridData(value,names,pixelBuffer){
+ if(nativeHeapRecordHasDirectFields(value,names,true)){
+  const backing=Object.getOwnPropertyDescriptor(value,'backing');
+  if(!backing||!('value'in backing))return false;
+  const span=nativeRuntimeSpan(value);return !!span&&span.bytes.buffer!==pixelBuffer;
+ }
+ if(!value||![Object.prototype,null].includes(Object.getPrototypeOf(value)))return false;
+ return names.every(name=>{const d=Object.getOwnPropertyDescriptor(value,name);return !!d&&'value'in d&&Number.isFinite(d.value);});
+}
+function gridArray(value,count){
+ if(!Array.isArray(value)||Object.getPrototypeOf(value)!==Array.prototype||['map','every','slice',Symbol.iterator].some(k=>Object.hasOwn(value,k)))return false;
+ for(let i=0;i<count;i++){const d=Object.getOwnPropertyDescriptor(value,String(i));if(!d||!('value'in d))return false;}
+ return true;
+}
+export function createNativeCaseConnectedGrid(world){
+ const frames=createNativeFilmstripFrames(world),textures=createNativeTextureDrawing(world);
+ function draw(film,destination,clip,cells){
+  const frame=frames.find(film,'ButtD');if(frame<0)return;
+  const r=frames.rectangle(film,{},frame),width=r.field8-r.field0,height=r.fieldc-r.field4;
+  if(width<9||height<7)return;
+  const scratch={},pitch=(width+1)*3,data=new Uint8Array(pitch*(height+1)),area={field0:0,field4:0,field8:width,fieldc:height};
+  const services={getNativeTextureOrigin:(_s,o)=>Object.assign(o,{field0:0,field4:0}),getNativeTextureRectangle:(_s,o)=>Object.assign(o,{field0:0,field4:0,field8:width+1,fieldc:height+1}),getNativeTextureStride:()=>pitch,getNativeTextureBitDepth:()=>24,lockNativeTexturePixels:()=>data,unlockNativeTexturePixels:()=>{},castNativeTextureSpriteSurface:()=>scratch};
+  const adapter=new Proxy(world,{get(o,k){if(k in services)return services[k];const v=o[k];return typeof v==='function'?v.bind(world):v;}});
+  createNativeTextureDrawing(adapter).draw(film,frame,scratch,area,area,253);
+  const sample=(x,y)=>Array.from(data.subarray((height-y)*pitch+x*3,(height-y)*pitch+x*3+3));
+  const fill=sample(4,3),edge=sample(width>>1,0);
+  paint(destination,clip,cells,fill,edge);
+ }
+ function paint(destination,clip,cells,fill,edge){
+  if(!cells.length)return;
+  const origin=textures.origin(destination,{}),bounds=textures.rectangle(destination,{}),stride=textures.stride(destination);
+  if(textures.bitDepth(destination)!==24)throw Error('Case connected grid requires a native 24-bit surface.');
+  const width=bounds.field8-bounds.field0,height=bounds.fieldc-bounds.field4,pixels=textures.lock(destination);
+  let point=origin;
+  const put=(x,y,color)=>{if(x<clip.field0||x>=clip.field8||y<clip.field4||y>=clip.fieldc)return;const col=x+point.field0,row=height-y-point.field4-1;if(col<0||col>=width||row<0||row>=height)return;const at=row*stride+col*3;pixels[at]=color[0];pixels[at+1]=color[1];pixels[at+2]=color[2];};
+  try{
+   if(Number.isFinite(stride)&&ArrayBuffer.isView(pixels)&&Object.getPrototypeOf(pixels)===Uint8Array.prototype&&!Object.hasOwn(pixels,'buffer')&&pixels.buffer instanceof ArrayBuffer&&
+      gridArray(cells,cells.length)&&gridArray(fill,3)&&gridArray(edge,3)&&[fill[0],fill[1],fill[2],edge[0],edge[1],edge[2]].every(Number.isFinite)&&
+      gridData(clip,gridRectFields,pixels.buffer)&&gridData(origin,gridPointFields,pixels.buffer)&&cells.every(c=>gridData(c,gridRectFields,pixels.buffer))){
+    const copy=(r,names)=>Object.fromEntries(names.map(n=>[n,r[n]]));
+    clip=copy(clip,gridRectFields);point=copy(origin,gridPointFields);const snapshots=[];for(const c of cells)snapshots.push(copy(c,gridRectFields));cells=snapshots;
+   }
+   // Remove both old edge pixels, including rounded corners and the short
+   // normal frame's bottom gap. Each shared boundary is then drawn once.
+   for(const c of cells)for(let y=c.field4;y<c.fieldc;y++)for(let x=c.field0;x<c.field8;x++)if(x<c.field0+2||x>=c.field8-2||y<c.field4+2||y>=c.fieldc-2)put(x,y,fill);
+   for(const c of cells){for(let x=c.field0;x<c.field8;x++)put(x,c.field4,edge);for(let y=c.field4;y<c.fieldc;y++)put(c.field0,y,edge);}
+   const left=Math.min(...cells.map(c=>c.field0)),top=Math.min(...cells.map(c=>c.field4)),right=Math.max(...cells.map(c=>c.field8)),bottom=Math.max(...cells.map(c=>c.fieldc));
+   for(let x=left;x<right;x++)put(x,bottom-1,edge);
+   for(let y=top;y<bottom;y++)put(right-1,y,edge);
+  }finally{textures.unlock(destination);}
+ }
+ return{draw,paint};
+}

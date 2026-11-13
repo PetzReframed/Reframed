@@ -246,7 +246,7 @@ test('Cancel rollback completes before a concurrent reopen captures its baseline
 
 
 test('Hosts preview per room and restore on Cancel, Escape and panel replacement; OK persists',async()=>{
- const f=fixture();await f.api.open('hosts');assert.equal(f.all().filter(e=>e.tag==='select').length,10);assert.equal(f.input('Wild West').children.find(e=>e.value==='modded').disabled,true);
+ const f=fixture();await f.api.open('hosts');assert.equal(f.all().filter(e=>e.tag==='select'&&e.dataset.hostRoom).length,10);assert.equal(f.input('Wild West').children.find(e=>e.value==='modded').disabled,true);
  f.input('Wild West').value='all';f.input('Wild West').fire('change');await settle();assert.equal(f.hosts.get('wildWest'),'all');assert.equal(f.hosts.get('southSeas'),'original');
  f.button('Cancel').fire('click');await settle();assert.equal(f.hosts.get('wildWest'),'original');assert.equal(f.overlay(),undefined);
  await f.api.open('hosts');f.input('South Seas').value='none';f.input('South Seas').fire('change');f.button('OK').fire('click');await settle();assert.equal(f.hosts.get('southSeas'),'none');
@@ -353,4 +353,30 @@ test('Debug shows the phone controls check box only when the page offers it, and
  const f=fixture();let shown=true;f.debug.touchControls={shown:()=>shown,set:value=>{shown=value;f.calls.push(['touch',value]);}};await f.api.open('debug');const box=f.input('Show phone controls');
  assert.equal(box.type,'checkbox');assert.equal(box.checked,true);box.checked=false;box.fire('change');assert.deepEqual(f.calls,[['touch',false]]);
  f.api.close();await f.api.open('debug');assert.equal(f.input('Show phone controls').checked,false);f.api.dispose();
+});
+// Most hosts at once and Hosts visit even with many pets out (moved here from Cheat Options > Rooms > Hosts).
+const memoryStorage=()=>{const values=new Map();return{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};};
+test('Hosts: Most hosts at once and Hosts visit even with many pets out sit below Disable all hosts, preview, and Cancel or Escape restore them, not chosen included; OK keeps them',async()=>{
+ const f=fixture(),storage=memoryStorage();Object.assign(f.hosts,createBrowserHostSettings({storage,defaultVisits:{mostAtOnce:2,withManyPets:false}}));
+ await f.api.open('hosts');const most=f.input('Most hosts at once'),many=f.input('Hosts visit even with many pets out'),box=f.input('Disable all hosts'),lines=box.parentElement.parentElement.children,at=e=>lines.indexOf(e.parentElement);
+ assert.equal(most.tag,'select');assert.deepEqual(most.children.map(o=>[o.value,o.textContent]),[['1','1'],['2','2']]);assert.equal(most.value,'2','the deployment default');assert.equal(many.type,'checkbox');assert.equal(many.checked,false);assert.equal(most.disabled||many.disabled,false);
+ assert.deepEqual([at(most),at(many)],[at(box)+1,at(box)+2],'a line each, right below Disable all hosts');
+ for(const e of [most,many])assert.deepEqual([e.parentElement.tag,e.parentElement.style.display,e.parentElement.style.alignItems,e.parentElement.style.margin],['label','flex','center','6px 0'],'the label beside the control, as Disable all hosts');
+ assert.equal(most.parentElement.children[0].textContent,'Most hosts at once');assert.equal(many.parentElement.children[1].textContent,'Hosts visit even with many pets out');
+ assert.ok(!lines.some(e=>/1 is the original game|lifts the original rule/.test(e.textContent??'')),'no explanation line under the two settings');
+ most.value='1';most.fire('change');many.checked=true;many.fire('change');await settle();assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().withManyPets],[1,true],'previewed at once');
+ f.button('Cancel').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().chosen],[2,{mostAtOnce:null,withManyPets:null}],'Cancel: the default again, not chosen');
+ await f.api.open('hosts');f.input('Most hosts at once').value='1';f.input('Most hosts at once').fire('change');await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();assert.deepEqual(f.hosts.snapshot().chosen,{mostAtOnce:null,withManyPets:null},'Escape too');
+ await f.api.open('hosts');f.input('Most hosts at once').value='1';f.input('Most hosts at once').fire('change');f.input('Hosts visit even with many pets out').checked=true;f.input('Hosts visit even with many pets out').fire('change');f.button('OK').fire('click');await settle();
+ assert.deepEqual(f.hosts.snapshot().chosen,{mostAtOnce:1,withManyPets:true});const stored=JSON.parse(storage.getItem('petz-port.host-options'));assert.deepEqual([stored.mostAtOnce,stored.withManyPets],[1,true],'stored with the room choices');
+ await f.api.open('hosts');assert.deepEqual([f.input('Most hosts at once').value,f.input('Hosts visit even with many pets out').checked],['1',true],'reopened as kept');f.input('Most hosts at once').value='2';f.input('Most hosts at once').fire('change');await f.api.open('debug');assert.equal(f.hosts.snapshot().mostAtOnce,1,'another panel restores too');f.api.dispose();await settle();
+});
+test('Hosts: a deployment hides or disables Most hosts at once and Hosts visit even with many pets out by their keys',async()=>{
+ const f=fixture(),asked=[];f.hosts.control=key=>{asked.push(key);return{hidden:key==='menu.options.hosts_options.most_hosts',allowed:false};};
+ await f.api.open('hosts');assert.deepEqual(asked,['menu.options.hosts_options.most_hosts','menu.options.hosts_options.many_pets']);assert.equal(f.input('Most hosts at once'),undefined,'hidden');
+ const many=f.input('Hosts visit even with many pets out'),lines=many.parentElement.parentElement.children;assert.equal(many.disabled,true,'disabled');assert.equal(f.input('Wild West').disabled,false,'the rooms are not');
+ assert.ok(!lines.some(e=>/lifts the original rule/.test(e.textContent??'')),'no explanation line');
+ f.button('OK').fire('click');await settle();assert.deepEqual(f.hosts.snapshot().chosen,{mostAtOnce:null,withManyPets:null});f.api.dispose();await settle();
+ const g=fixture();g.hosts.control=()=>({hidden:true,allowed:true});await g.api.open('hosts');assert.equal(g.input('Most hosts at once'),undefined);assert.equal(g.input('Hosts visit even with many pets out'),undefined);
+ const body=g.input('Disable all hosts').parentElement.parentElement;assert.equal(body.children.some(e=>String(e.textContent).includes('more than two pets')),false,'no explanation without them');g.api.dispose();await settle();
 });

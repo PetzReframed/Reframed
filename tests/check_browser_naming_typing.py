@@ -14,7 +14,10 @@ once, through the original WM_CHAR filter:
 - IME composition committed with Input.insertText: no doubling, and the finished composition
   goes through the same filter ("Ta/b:c&d" composed gives "Tabcd"; "x/y" composed inside
   "Clover" gives "Cloxyver" with the caret after the y; a second composition right after a
-  filtered one is not disturbed).
+  filtered one is not disturbed);
+- a 4 s stall (longer than the typing): what the browser itself does to the field after typed letters
+  (Backspace, a paste, a caret key, Select All) follows those letters, in the order made. In the worker
+  runtime the page holds such an event until the worker has inserted the letters before it.
 Then the pet is named "Clover" by key presses under the same load, with owner "Owner Alpha",
 and adopted: the roster holds exactly "Clover".
 --runtime main|worker (default: both)."""
@@ -27,6 +30,7 @@ from tests.check_browser_rehoming import start, pick_a_pet, hold, ROSTER
 from tests.check_browser_native_goto import BUTTON
 
 BUSY_MS = 1500
+LONG_MS = 4000
 BUSY = "ms=>{setTimeout(()=>{const t=performance.now()+ms;while(performance.now()<t);},30);}"
 PHONE = """(e,text)=>{e.focus();for(const ch of text){
  e.dispatchEvent(new KeyboardEvent('keydown',{key:'Unidentified',keyCode:229,bubbles:true,cancelable:true}));
@@ -66,7 +70,7 @@ def compose(page, field, text):
 
 
 def run(browser, origin, runtime):
-    context = browser.new_context(viewport={'width': 1200, 'height': 900})
+    context = browser.new_context(viewport={'width': 1200, 'height': 900}); context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=origin)
     result = {'runtime': runtime, 'cases': []}
     try:
         page, errors, poll, tick = start(context, origin, runtime)
@@ -75,16 +79,16 @@ def run(browser, origin, runtime):
         field = page.locator('[role=dialog][data-native-dialog-id="163"] [data-native-control-id="1102"]')
         assert field.get_attribute('data-native-subclassed') == 'true', 'the name edit has the original WM_CHAR filter'
 
-        def busy():
-            if runtime == 'worker': application_worker(page).evaluate(BUSY, BUSY_MS)
-            else: page.evaluate(BUSY, BUSY_MS)
+        def busy(ms=BUSY_MS):
+            if runtime == 'worker': application_worker(page).evaluate(BUSY, ms)
+            else: page.evaluate(BUSY, ms)
             page.wait_for_timeout(60)  # the busy loop has started
 
-        def case(label, before, action, expected, caret=None):
+        def case(label, before, action, expected, caret=None, stall=BUSY_MS):
             field.click(); page.keyboard.press('Control+A'); page.keyboard.press('Delete')
             if before: before()
-            busy(); action()
-            page.wait_for_timeout(BUSY_MS + 500)
+            busy(stall); action()
+            page.wait_for_timeout(stall + 500)
             state = field.evaluate("e=>({value:e.value,start:e.selectionStart,end:e.selectionEnd})")
             result['cases'].append({'case': label, **state})
             assert state['value'] == expected, (runtime, label, state)
@@ -101,6 +105,11 @@ def run(browser, origin, runtime):
         case('filtered composition', None, lambda: compose(page, field, 'Ta/b:c&d'), 'Tabcd', 5)
         case('filtered composition inside text', lambda: (page.keyboard.type('Clover'), field.evaluate('e=>e.setSelectionRange(3,3)')), lambda: compose(page, field, 'x/y'), 'Cloxyver', 5)
         case('composition after a filtered one', None, lambda: (compose(page, field, 'a?b'), compose(page, field, 'Clover')), 'abClover', 8)
+        page.evaluate("()=>navigator.clipboard.writeText('XY')")
+        case('Backspace after a letter, long stall', lambda: page.keyboard.type('ab'), lambda: (page.keyboard.type('c'), page.keyboard.press('Backspace')), 'ab', 2, stall=LONG_MS)
+        case('paste after a letter, long stall', None, lambda: (page.keyboard.type('a'), page.keyboard.press('Control+V')), 'aXY', 3, stall=LONG_MS)
+        case('caret key between letters, long stall', None, lambda: (page.keyboard.type('ab'), page.keyboard.press('ArrowLeft'), page.keyboard.type('c')), 'acb', 2, stall=LONG_MS)
+        case('Select All between letters, long stall', lambda: page.keyboard.type('ab'), lambda: (page.keyboard.type('c'), page.keyboard.press('Control+A'), page.keyboard.type('z')), 'z', 1, stall=LONG_MS)
 
         field.click(); page.keyboard.press('Control+A'); page.keyboard.press('Delete'); busy(); page.keyboard.type('Clover')
         owner = page.locator('[role=dialog][data-native-dialog-id="163"] [data-native-control-id="1103"]')

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Green Carpet.toy",
+  "origin": "installation",
+  "size": 795435,
+  "sha256": "954d30214c63d546fca58dc3b83cf6aef1412e107a613e7254648f6fc896dbf4",
+  "manifest": {
+    "source": "Resource/Toyz/Green Carpet.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 737280,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 753664,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 757760,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 735120
+    },
+    "sha256": {
+      "pe/headers.bin": "0e9bbc2b24608f9ae7934de83cbce8ee8ede1db25346df00065a6303d4dfd130",
+      "pe/.text.bin": "3e2b23a1d962fb2f30833a5e9e2dc6cb05ab9cbfb307eedb02fe86cc592bd8b0",
+      "pe/.rdata.bin": "ee6986c2d5963b51afd2d1b4d1cdab9703c3f05562e1e40618bceaccf53fe0ba",
+      "pe/.data.bin": "f1f7a6e65c74e57107e4ad0d204df6e64194f27c5eb3d45831732e4edef1f8b3",
+      "pe/.reloc.bin": "442acc2474f33241d9cc9e6a426801bb9f17c85ec4d33c46053ff482e931dc7f",
+      "pe/debug.bin": "f1110707ce52a215dd7ed20e7034ec36159996aeef302b0f68aed3ea4c5d34ff"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Blue Carpet/pe/.reloc.bin",
+    "pe/.text.bin": "toys/Blue Carpet/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "CRPT_G1", "language": 1033, "codepage": 0, "rva": 17088, "size": 731126, "sha256": "207a43af2452930898f9ffbbe85c374b646c4c82427cb92931b2e16db896cf5a", "kind": "sprites", "file": "sprites/CRPT_G1.spr", "note": {"label": "Green Carpet", "preview": "sprites/CRPT_G1.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "CRPT_G1_AWAY", "language": 1033, "codepage": 0, "rva": 748216, "size": 3053, "sha256": "98bd16aeeee1a84d2de2c6051deaa4ca674e3464cfe7e407f92418db47df4c53", "kind": "sprites", "file": "sprites/CRPT_G1_AWAY.spr", "note": {"preview": "sprites/CRPT_G1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CRPT_G1", "language": 1033, "codepage": 0, "rva": 17040, "size": 43, "sha256": "32b5b81bab759cff0a37c6f0063a989f0bdd2bbebe1bd51abe2488ec9066f5d9", "kind": "text", "file": "text/BEVENT_CRPT_G1.txt"},
+    {"type": "TXT", "name": "SOUNDS_CRPT_B1", "language": 1033, "codepage": 0, "rva": 751272, "size": 50, "sha256": "203ac04031abb023ac93dd7ae4244b0be9d4eb85230bb0d0cca29b81e4369e8b", "kind": "text", "file": "text/SOUNDS_CRPT_B1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 751328, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 751408, "size": 94, "sha256": "3930a3978f7301424480c51317e4d4fe38b055ec41c2bb45add6b3300f76ca89", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 16960, "size": 76, "sha256": "a51d80fd5979da1c6183ebd22d6320b6adba981d6f56c16fbd9f785fa836ea30", "kind": "load info", "file": "load info.json"}
+  ]
+}

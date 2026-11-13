@@ -12,12 +12,13 @@ import json
 import re
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 ROOT=Path(__file__).parents[1];ORIGIN='http://127.0.0.1:49341'
 SCRIPT=r"""async()=>{
  const {openBrowserNativePlaysceneStorage,createBrowserNativePlayscenePersistence}=await import('/browser-native-playscene-storage.js'),{encodeFileBackup,decodeFileBackup}=await import('/browser-file-backup.js'),{createBrowserRuntimeFilesystem}=await import('/browser-runtime-filesystem.js');
  const id=crypto.randomUUID(),name='playscene-test-'+id,check=(v,n)=>{if(!v)throw Error(n);},equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
  const reject=async(f,text)=>{try{await f();}catch(e){check(e.message.includes(text),text+' / '+e.message);return e;}throw Error('Expected failure: '+text);};
- const sig='Playscene Editor (c) 2002 Ubi Soft Inc.',scene=tail=>{const b=new Uint8Array(8+sig.length+tail.length),d=new DataView(b.buffer);b.set([0,0,0,5]);d.setInt32(4,sig.length,true);for(let i=0;i<sig.length;i++)b[8+i]=sig.charCodeAt(i);b.set(tail,8+sig.length);return b;};
+ const sig='Playscene Editor (c) 2002 Ubi Soft Inc.',scene=tail=>{const out=[0,0,0,5],i32=v=>out.push(v&255,v>>8&255,v>>16&255,v>>>24),text=s=>{i32(s.length);for(const c of s)out.push(c.charCodeAt(0));};text(sig);out.push(0);text('');text(Array.from(tail,v=>v.toString(16).padStart(2,'0')).join(''));out.push(0);text('');text('Scene');i32(1);out.push(1);text('');text('');i32(0);i32(0);out.push(0,0);i32(50);i32(0);out.push(0,0);i32(0);i32(2);i32(0);i32(256);i32(1024);i32(256);out.push(0);for(let i=0;i<10;i++)i32(0);for(const v of[15,42,62,85])i32(v);out.push(0);text('done');return Uint8Array.from(out);};
  const first=scene([1,2,3]),second=scene([1,2,4]),third=scene([9]);
  let store=await openBrowserNativePlaysceneStorage({name});check((await store.loadFiles()).length===0,'initial empty');
  const old=await store.commit({name:'Browser Garden.env',bytes:first,stat:{ctime:100,mtime:101},expectedId:null});check(old.path==='C:\\Petz\\Resource\\Area\\Browser Garden.env'&&old.key==='browser garden.env','native path and key');
@@ -67,7 +68,9 @@ SCRIPT=r"""async()=>{
  await reject(()=>empty.restoreBackup(zip({format:'petz-playscenes',version:1,playscenes:[entry,{...entry,path:'Resource\\Area\\BROWSER GARDEN.env'}]},new Map([[entry.id,bytes]]))),'duplicate filenames');
  const extraId=manifest.playscenes.find(e=>e.id!==entry.id).id;await reject(()=>empty.restoreBackup(zip({format:'petz-playscenes',version:1,playscenes:[entry]},new Map([[entry.id,bytes],[extraId,files.get(extraId)]]))),'extra file');
  const mz=Uint8Array.of(77,90,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0),mzId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',mz)),x=>x.toString(16).padStart(2,'0')).join('');
- await reject(()=>empty.restoreBackup(one({...entry,id:mzId,size:mz.length},mz)),'Editor playscene');
+ // A member that is not a playscene, or one the strict reader refuses, is left out by name; the archive is not refused.
+ const title=entry.path.slice('Resource\\Area\\'.length),cut=bytes.slice(0,-3),cutId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',cut)),x=>x.toString(16).padStart(2,'0')).join('');
+ for(const [id,data]of[[mzId,mz],[cutId,cut]])check(JSON.stringify(await empty.restoreBackup(one({...entry,id,size:data.length},data)))===JSON.stringify({imported:0,duplicates:0,kept:0,total:0,skipped:[{name:title,reason:'damaged'}]}),'an unreadable playscene is left out');
  check((await empty.loadFiles()).length===0,'rejected restores change nothing');
  // Deletion is a durable CAS, not just a virtual-directory edit.
  const deletionName=name+'-delete',deletion=await openBrowserNativePlaysceneStorage({name:deletionName});

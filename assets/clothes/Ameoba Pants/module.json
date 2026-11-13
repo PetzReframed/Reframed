@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Ameoba Pants.clo",
+  "origin": "installation",
+  "size": 116611,
+  "sha256": "4611b77a7649b18177cd7776c53f37b1952e68bc7957741abc46cf73e476dd5a",
+  "manifest": {
+    "source": "Resource/Clothes/Ameoba Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 56336
+    },
+    "sha256": {
+      "pe/headers.bin": "78baa3ca9347004a1ddc80c8ed52fe0e9cf60e4ed2852321222a1749dddc6d49",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "9fb5162fef9e30747f43583bf9f74dc609cee2aefa3d7f5efe26c2300ce229fc",
+      "pe/.data.bin": "ad1570702d6237eb91ebd4d056c1a61a3cf28861c503c4bf0ef00636f91ffeaf",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "aa8aa81f13c653173fbfc90010f2931a24ddc891ae9ecc4870f0c8adfe53ec9b"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "AMEOBA", "language": 1033, "codepage": 0, "rva": 17280, "size": 2100, "sha256": "03f47d81732ba95066430841eb8dcb4b734babdde4fdcfd95c14892ab6b949fa", "kind": "bitmaps", "file": "bitmaps/AMEOBA.bmp"},
+    {"type": "CLZ", "name": "CLOT_PANTSAMEOBA", "language": 1033, "codepage": 0, "rva": 19432, "size": 1511, "sha256": "5f4431a310adc40fbfe121726ab5105fcfefa3b291b891f32037a6de46151425", "kind": "lnz", "file": "lnz/CLOT_PANTSAMEOBA.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSAMEOBA", "language": 1033, "codepage": 0, "rva": 20944, "size": 46008, "sha256": "0151d96a592e96e1e1b1c6edf0e093f6fe0eac203f733c4d22cde8be8bc51e80", "kind": "sprites", "file": "sprites/CLOT_PANTSAMEOBA.spr", "note": {"label": "Ameoba Pants", "preview": "sprites/CLOT_PANTSAMEOBA.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSAMEOBA_AWAY", "language": 1033, "codepage": 0, "rva": 66952, "size": 5503, "sha256": "416c6d0abdf45529153e4ac8ccb3999498e65cc51591e21c77be670749685986", "kind": "sprites", "file": "sprites/CLOT_PANTSAMEOBA_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSAMEOBA_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSAMEOBA", "language": 1033, "codepage": 0, "rva": 19384, "size": 42, "sha256": "efcb477a4ede4ff51a3b924333b4cf0588b8c724ed5b382943b4a30c287a5ee8", "kind": "text", "file": "text/BEVENT_CLOT_PANTSAMEOBA.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSAMEOBA", "language": 1033, "codepage": 0, "rva": 72456, "size": 70, "sha256": "ee7e7123699472281014c6d781216263621ceab7dd4390314a004a0df6043ead", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSAMEOBA.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 72528, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 72608, "size": 112, "sha256": "2b0b31976575bbe5ea9163ee6e1a103c3f7f1fe0a90bb2804c79d5eaddba89cc", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17200, "size": 76, "sha256": "c20686be91fac37feb1bcdabb8cb4785c5a1f4d1a1154c65f24c86939b9c2f0c", "kind": "load info", "file": "load info.json"}
+  ]
+}

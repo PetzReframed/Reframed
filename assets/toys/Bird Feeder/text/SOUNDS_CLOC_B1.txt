@@ -1,0 +1,6 @@
+Sounds root path=Art\Sprites\Toyz\Cloc_B1\Sounds
+TYbrdfeedr_clipon.wav
+TYbrdfeedr_clipon.wav
+TYbrdfeedr_clipon.wav
+TYbrdfeedr_clipon.wav
+TYbrdfeedr_clipon.wav

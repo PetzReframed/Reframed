@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Olive Treat Dish.toy",
+  "origin": "installation",
+  "size": 137263,
+  "sha256": "ea6b1969c81257b459abe461889b9f995be728221283a1b9452a8432f9104550",
+  "manifest": {
+    "source": "Resource/Toyz/Olive Treat Dish.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 86016,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 90112,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 58160
+    },
+    "sha256": {
+      "pe/headers.bin": "3831cfa071ca99116f2be4a5170ea11f0f71298814180e355ca3e0d0a78bc846",
+      "pe/.text.bin": "6fb5f342db26accf776b5c0927478b882742ca8aca9d8083440a4559ed8bf4e8",
+      "pe/.rdata.bin": "81e53ccc438e39c2c90ae132bcc277d17c6056cb35a07b058f51832dad6d0073",
+      "pe/.data.bin": "805bbc21f40ae2b16b6c51e106788faa812da4e120abfb20fc00c967100c4672",
+      "pe/.reloc.bin": "1dd59d15df77effa0beaf6604011319e1c86806b7a99cba40ad257330ffc7c1f",
+      "pe/debug.bin": "c51d8e702598810a6b0afb6cb2a5a8c0c1c03a570bfac7b20f43b66b5aca06e3"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "TBOX_O2", "language": 1033, "codepage": 0, "rva": 25712, "size": 48335, "sha256": "085f21dbb982c318c8dc7a2b3185473b7bb88c153948d511079e54c3dc627337", "kind": "sprites", "file": "sprites/TBOX_O2.spr", "note": {"label": "Olive Treat Dish", "preview": "sprites/TBOX_O2.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "TBOX_O2_AWAY", "language": 1033, "codepage": 0, "rva": 74048, "size": 2048, "sha256": "360bc39a2a395338ba80cbdfd5214046ae5e73826e4c18e505ba38dfb68a2d18", "kind": "sprites", "file": "sprites/TBOX_O2_AWAY.spr", "note": {"preview": "sprites/TBOX_O2_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "TREA_O2", "language": 1033, "codepage": 0, "rva": 76096, "size": 1770, "sha256": "23a0959ac8bc9d072349e157fb005787b9525561d2cbbb723eb131323f154087", "kind": "sprites", "file": "sprites/TREA_O2.spr", "note": {"label": "Olive Treat", "preview": "sprites/TREA_O2.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_TBOX_O2", "language": 1033, "codepage": 0, "rva": 25544, "size": 42, "sha256": "ca3e7ba876df866c209b37c7f7696b910806d97d709c778e828fa46facb1674d", "kind": "text", "file": "text/BEVENT_TBOX_O2.txt"},
+    {"type": "TXT", "name": "BEVENT_TREA_O2", "language": 1033, "codepage": 0, "rva": 25592, "size": 42, "sha256": "ce61e14b8d78e69abb7381d40cc7ff26c062a9266aeb60f7db50e51db513bc35", "kind": "text", "file": "text/BEVENT_TREA_O2.txt"},
+    {"type": "TXT", "name": "SOUNDS_TBOX_O2", "language": 1033, "codepage": 0, "rva": 25640, "size": 65, "sha256": "cd718ec777d0bbeb83b1a4766a4d992554eb5b8fe3dff8d0fc321d8ce9254e5b", "kind": "text", "file": "text/SOUNDS_TBOX_O2.txt"},
+    {"type": "WAV", "name": "PLATEDROP", "language": 1033, "codepage": 0, "rva": 77872, "size": 4668, "sha256": "7eff71dd9b8aa4a1ceaef899252766257c0f81506ee8a520e532543d0d2c3def", "kind": "sounds", "file": "sounds/PLATEDROP.wav", "note": {"label": "platedrop"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 82544, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 82624, "size": 110, "sha256": "d0a394f8e50ce8231c6e2f544e6f886bdcfbceeae5bc16e6e418e44bf17599c9", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25392, "size": 148, "sha256": "5bdab15ff18224825f49752d3554e6698a329ed3c055d2ad6147dca3f370c095", "kind": "load info", "file": "load info.json"}
+  ]
+}

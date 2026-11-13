@@ -1,0 +1,78 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Cotton Candy Treat Box.toy",
+  "origin": "installation",
+  "size": 202737,
+  "sha256": "69b330cf90f5a31c6dff52d85d66161308273c2a920344e8fd25365533df45c7",
+  "manifest": {
+    "source": "Resource/Toyz/Cotton Candy Treat Box.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 20480,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 24576,
+        "size": 126976,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 151552,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 155648,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 24576,
+      "size": 124472
+    },
+    "sha256": {
+      "pe/headers.bin": "f1d6ca1b63c0c023ffca0d315fcd7fd0d95adaf4842b057e7a49339716ffe97e",
+      "pe/.text.bin": "ab92578377b4eea92dcd06d51a4d0ae1bdfa581577aa8e27ab0bd94117781d66",
+      "pe/.rdata.bin": "5496cb50fd100aa863ecc3f6f298c33ec06568dbdcc4d6bb1b87c4b0fa8378a5",
+      "pe/.data.bin": "972fda0b7a4342225eb9d2a9e54f11ac3b01b2b071f4a7aa4dec01c64f78ab80",
+      "pe/.reloc.bin": "2631ea0018c137f82ab0f741689f7625c7c46fe326b425b771db3189459065cf",
+      "pe/debug.bin": "1cf011ac28d1052472052d6d09b05d375f89d9de54f1352d02a9ea24ff2da73a"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "TBOX_C2", "language": 1033, "codepage": 0, "rva": 26168, "size": 86915, "sha256": "30aafeba6f480056f52bdfbdc6758e4922442c6eaec0645a185b517394743754", "kind": "sprites", "file": "sprites/TBOX_C2.spr", "note": {"label": "Cotton Candy Treat Box", "preview": "sprites/TBOX_C2.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "TBOX_C2_AWAY", "language": 1033, "codepage": 0, "rva": 113088, "size": 3227, "sha256": "b971d189d35a0f6431dfea5944ee4ebc534ed8b507f6d504b9b3c3a8dac69fb0", "kind": "sprites", "file": "sprites/TBOX_C2_AWAY.spr", "note": {"preview": "sprites/TBOX_C2_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "TREA_C2", "language": 1033, "codepage": 0, "rva": 116320, "size": 2874, "sha256": "aba17821da4f021aaf5097b9f454e6e27b1fc21ca0064fa49d55aad843703e37", "kind": "sprites", "file": "sprites/TREA_C2.spr", "note": {"label": "Cotton Candy Treat", "preview": "sprites/TREA_C2.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_TBOX_C2", "language": 1033, "codepage": 0, "rva": 25912, "size": 42, "sha256": "f1cbbe7fd8ec85d848a70a8043d3c1c91451bd0e9cb6bbfafbf53670b7945d3e", "kind": "text", "file": "text/BEVENT_TBOX_C2.txt"},
+    {"type": "TXT", "name": "BEVENT_TREA_C2", "language": 1033, "codepage": 0, "rva": 25960, "size": 42, "sha256": "dcb320ea73e39e1919653797933311289883fb6fe3f46a7e0d2941d3b4d379af", "kind": "text", "file": "text/BEVENT_TREA_C2.txt"},
+    {"type": "TXT", "name": "SOUNDS_TBOX_C2", "language": 1033, "codepage": 0, "rva": 26008, "size": 158, "sha256": "0c5bee390d7a6957385e3177f8cacd3c1a95478d89623c61d684cd8482a04d01", "kind": "text", "file": "text/SOUNDS_TBOX_C2.txt"},
+    {"type": "WAV", "name": "TY_DROPBOX01", "language": 1033, "codepage": 0, "rva": 119200, "size": 5904, "sha256": "ab271ab6b80a91f8f1442a419ea1ba74a41ebfeb87d385566e9bd61e038dc102", "kind": "sounds", "file": "sounds/TY_DROPBOX01.wav", "note": {"label": "ty_dropbox01", "shipped": {"riffSize": 5904, "dataSize": 5802}, "wavSha256": "ddad7371d532a8a962eec2ae08701795d99cc734dabd0d88dd40107c614e67cc"}},
+    {"type": "WAV", "name": "TY_DROPBOX02", "language": 1033, "codepage": 0, "rva": 125104, "size": 4050, "sha256": "799464b778c82f7c68e16de6735ceb7132e8a8e991fb0c72bd7f5030c2c90689", "kind": "sounds", "file": "sounds/TY_DROPBOX02.wav", "note": {"label": "ty_dropbox02", "shipped": {"riffSize": 4049, "dataSize": 3961}, "wavSha256": "31da40ffcede17c9c8f85103e11f760a60ad34fe4d96ffa62d26282080cac7e2"}},
+    {"type": "WAV", "name": "TY_DROPBOX03", "language": 1033, "codepage": 0, "rva": 129160, "size": 4124, "sha256": "c4d59d1e9aed6c431c7dcaf27c436a4ac24a3594d6e6e029448224d86edaf05e", "kind": "sounds", "file": "sounds/TY_DROPBOX03.wav", "note": {"label": "ty_dropbox03", "shipped": {"riffSize": 4123, "dataSize": 4035}, "wavSha256": "f6c086f0c291a68dff742df95a099346e7f77985af7a85d511406dd32cfb6876"}},
+    {"type": "WAV", "name": "TY_DROPBOX04", "language": 1033, "codepage": 0, "rva": 133288, "size": 3676, "sha256": "3bb2c3bce7ff49f843bd6e4d43bef864da66038485ffa1443a3905479d84f3a5", "kind": "sounds", "file": "sounds/TY_DROPBOX04.wav", "note": {"label": "ty_dropbox04", "shipped": {"riffSize": 3675, "dataSize": 3587}, "wavSha256": "51c9f7ade8d3565a1d73957e3450012a9313934198145d87c02e8ded83ea034b"}},
+    {"type": "WAV", "name": "TY_PICKBOX01", "language": 1033, "codepage": 0, "rva": 136968, "size": 5300, "sha256": "ca683a8bb73e5ef9168d01b41ff1aef19498553cc6f35a59849e9a68cbc1c979", "kind": "sounds", "file": "sounds/TY_PICKBOX01.wav", "note": {"label": "ty_pickbox01", "shipped": {"riffSize": 5299, "dataSize": 5200}, "wavSha256": "d0374b42d8380cd532067168dfe304ff9588cd5db1ef6b1740007ce593eeac62"}},
+    {"type": "WAV", "name": "TY_PICKBOX02", "language": 1033, "codepage": 0, "rva": 142272, "size": 6558, "sha256": "70fd44cc6111706131a55c37ec7cfe81bcfba07c1610eb5af0c76cbc4685de42", "kind": "sounds", "file": "sounds/TY_PICKBOX02.wav", "note": {"label": "ty_pickbox02", "shipped": {"riffSize": 6558, "dataSize": 6452}, "wavSha256": "550226e43d1f2d3cd87b4be92ab9070f0a87d954ed391baca55dca7a6ed97fad"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 148832, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 148912, "size": 134, "sha256": "b60b559974e1d52013247cd22b8289948706cbfa615355dd1033f337d313708c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 25760, "size": 148, "sha256": "f36509c6ce4914beacb820c0545036acd47195af70e0a110dfd2605a4219f5ff", "kind": "load info", "file": "load info.json"}
+  ]
+}

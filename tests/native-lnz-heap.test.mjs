@@ -37,7 +37,7 @@ test('typed LnZ resource and section views preserve uninitialized bytes and sort
 
 export async function runAlley(context, fullBootstrap = false, withAdoption = false, afterStartup = null, shellMode = 0, beforeStartup = null, installAudioPlatform = null) {
   const root = fileURLToPath(new URL('..', import.meta.url));
-  if (!existsSync(`${root}/.venv/Scripts/python.exe`) || !existsSync(`${root}/assets/source/manifest.json`)) {
+  if (!existsSync(`${root}/.venv/Scripts/python.exe`) || !existsSync(`${root}/build/assets/source/manifest.json`)) {
     context.skip('Imported original resources or project Python unavailable'); return;
   }
   const packet = spawnSync(`${root}/.venv/Scripts/python.exe`, ['-c',

@@ -1,9 +1,14 @@
-"""Hosts panel classic scrollbar and keyboard access without starting the game."""
+"""Hosts panel classic scrollbar and keyboard access without starting the game, with Most hosts at once and Hosts visit
+even with many pets out on a line each below Disable all hosts (label beside the control, reached by Tab, visible)."""
 import json, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
+LINES="""()=>{const p=document.querySelector('[data-browser-options=hosts]'),box=p.querySelector('input[aria-label="Disable all hosts"]'),most=p.querySelector('select[aria-label="Most hosts at once"]'),many=p.querySelector('input[aria-label="Hosts visit even with many pets out"]');
+ const line=e=>e.closest('label'),r=e=>e.getBoundingClientRect(),text=e=>line(e).querySelector('span'),level=(a,b)=>Math.max(r(a).top,r(b).top)<Math.min(r(a).bottom,r(b).bottom);
+ return{order:[line(box).nextElementSibling===line(most),line(most).nextElementSibling===line(many)],mostBeside:level(text(most),most)&&r(text(most)).right<=r(most).left,manyBeside:level(text(many),many)&&r(many).right<=r(text(many)).left,manyVisible:r(many).top>=0&&r(many).bottom<=innerHeight};}"""
 
 def main():
     out=Path('local/host-options/layout-ten-rows');out.mkdir(parents=True,exist_ok=True)
@@ -34,6 +39,10 @@ def main():
                     assert page.locator('[data-host-room=hauntedMansion]').input_value()=='none'
                     assert page.locator('[data-host-room=hauntedMansion] option:disabled').count()==3
                     assert page.evaluate("settings.get('hauntedMansion')")=='none'
+                    for name in ['Disable all hosts','Most hosts at once','Hosts visit even with many pets out']:
+                        page.keyboard.press('Tab');assert page.get_by_label(name,exact=True).evaluate('e=>e===document.activeElement'),name
+                    lines=page.evaluate(LINES);assert lines=={'order':[True,True],'mostBeside':True,'manyBeside':True,'manyVisible':True},lines
+                    page.screenshot(path=str(out/f'hosts-visits-{width}x{height}.png'));metrics['visitLines']=lines
                     page.get_by_role('button',name='Cancel',exact=True).click()
                     page.locator('[data-browser-options=hosts]').wait_for(state='detached')
                     assert page.evaluate("settings.get('hauntedMansion')")=='none'

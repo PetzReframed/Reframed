@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Eye Patch.clo",
+  "origin": "installation",
+  "size": 73816,
+  "sha256": "3c7b3891944453d55a5d65ffd2f558d3effa04840350db07323bf6167e845327",
+  "manifest": {
+    "source": "Resource/Clothes/Eye Patch.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 32768,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 7360
+    },
+    "sha256": {
+      "pe/headers.bin": "9b4de43f44fc1912f4e01ce49123b6d33260bca1c24f83f660963b398d241741",
+      "pe/.text.bin": "5605c6ddc4118cd448b2d104352341effa81ccabf5cbab7fa6e903d0efdf9491",
+      "pe/.rdata.bin": "5c36bde3ed70bc45b953668fbafb8929aa216fa5c0b39553fa7e5a2e0a897b64",
+      "pe/.data.bin": "4ca0972f0449058f1cbdbdb85edfd793ea15d43df0a092effacbab4f8171b018",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "bea6ef1072b6ee7e09109a6168c58eb1393583a8d8deb03c53a6bf095c447ef1"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_EYEPATCH", "language": 1033, "codepage": 0, "rva": 21264, "size": 3249, "sha256": "fb735dfc4610d8b3356b1d57c78d3bfd0b26ee5572a97e50220f88c49ad2b9b1", "kind": "lnz", "file": "lnz/CLOT_EYEPATCH.clz"},
+    {"type": "SPR", "name": "CLOT_EYEPATCH_AWAY", "language": 1033, "codepage": 0, "rva": 24520, "size": 3079, "sha256": "ac7b4fa86345b10be3941fdcac1e860c50a3375476b8fd67d2b7d9f9f06db370", "kind": "sprites", "file": "sprites/CLOT_EYEPATCH_AWAY.spr", "note": {"preview": "sprites/CLOT_EYEPATCH_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_EYEPATCH", "language": 1033, "codepage": 0, "rva": 21216, "size": 42, "sha256": "8e71457a79c00ffc6153913402d996e5764dde8d7b02ecd70de8c22d9f6afee0", "kind": "text", "file": "text/BEVENT_CLOT_EYEPATCH.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_EYEPATCH", "language": 1033, "codepage": 0, "rva": 27600, "size": 62, "sha256": "9705ec7087d2753cefd2fdb234329c619a8fa4b9defaf98bdba09928313cee64", "kind": "text", "file": "text/SOUNDS_CLOT_EYEPATCH.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 27664, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 27744, "size": 94, "sha256": "75d586e4a7c07a9021db7781c829314febc7b44cf3958736ebff91cbccf2172f", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "de38ded72a837fdcd6ea1ae1a24e9affe45b989af2d95207b65038c0f46de1e7", "kind": "load info", "file": "load info.json"}
+  ]
+}

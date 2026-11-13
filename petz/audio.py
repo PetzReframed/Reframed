@@ -15,10 +15,11 @@ import threading
 from urllib.parse import quote
 import wave
 
+from petz.asset_root import ASSET_ROOT
 from petz.assets import AssetError, AssetStore
 
 MAX_SAMPLES = 1_000_000
-AUDIO_ROOT = Path(__file__).resolve().parent.parent / "assets" / "audio"
+AUDIO_ROOT = ASSET_ROOT / "audio"
 CACHE_VERSION = 1
 LOG = logging.getLogger("petz")
 IMA_STEPS = (
@@ -297,7 +298,7 @@ class SoundLibrary:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Export all local game sounds to the project's assets/audio folder.")
+    parser = argparse.ArgumentParser(description="Export all local game sounds to the asset directory's audio folder.")
     parser.add_argument("--game-dir", required=True, type=Path)
     args = parser.parse_args()
     try:

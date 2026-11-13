@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Tall Stool.toy",
+  "origin": "installation",
+  "size": 300157,
+  "sha256": "a9a427e562db3bb3f7bc0c126008fe9aac399841c7c6a3383ebf244410e969bc",
+  "manifest": {
+    "source": "Resource/Toyz/Tall Stool.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 241664,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 258048,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 262144,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 241544
+    },
+    "sha256": {
+      "pe/headers.bin": "7649da6d8f8e785b5362a3ef8358f61415879c9306a0b69ecf4ce03395c7c3e2",
+      "pe/.text.bin": "addca55e70ba1a312688524939367764baff13ec8df653efe263d1613a3eb303",
+      "pe/.rdata.bin": "6ec4ccf19581e2de930b9722a75a821ef7c1aebeccdd44fb58734eb7de2b3023",
+      "pe/.data.bin": "1798d39ab4bcf589f4fd4a4f35c62af4c25e6f5240372591f1dcf63cd607a815",
+      "pe/.reloc.bin": "4fd29a17f7d8812d86a1206d5b3ef5dd725a0c101797a93901fa5cd45405d18b",
+      "pe/debug.bin": "53f99298d3adcba98e35fd0d98ece1675006c84d8dd4f4af06ddfbc114da6f63"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Short Stool/pe/.reloc.bin",
+    "pe/.text.bin": "toys/Short Stool/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "STOL_T1", "language": 1033, "codepage": 0, "rva": 17144, "size": 234918, "sha256": "130bdf75cccaf6b3e30a01b5708d0f928696c712b3591120300d1fbf80fe53a4", "kind": "sprites", "file": "sprites/STOL_T1.spr", "note": {"label": "Tall Stool", "preview": "sprites/STOL_T1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "STOL_T1_AWAY", "language": 1033, "codepage": 0, "rva": 252064, "size": 5693, "sha256": "608c9be1ea7258e515adc8ef5236516225523fb9a817b935f69d102ddb3b6395", "kind": "sprites", "file": "sprites/STOL_T1_AWAY.spr", "note": {"preview": "sprites/STOL_T1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_STOL_T1", "language": 1033, "codepage": 0, "rva": 17040, "size": 42, "sha256": "8f3d14ec6d4f5b7d410e47419f25ca39d6eddfb6a36a0222c5a4537fba779e00", "kind": "text", "file": "text/BEVENT_STOL_T1.txt"},
+    {"type": "TXT", "name": "SOUNDS_STOL_T1", "language": 1033, "codepage": 0, "rva": 17088, "size": 56, "sha256": "0490e2e1d178904aae8df8233a3e0667e4f0ff8c5797668ec588e3a474e00ee0", "kind": "text", "file": "text/SOUNDS_STOL_T1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 257760, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 257840, "size": 86, "sha256": "418bec098255915505bc4a81332e3add04ab04c4deadb7eba42dfbcc645caa34", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 16960, "size": 76, "sha256": "1eb05ce3d07dccdf10f2ee7d7fca06c15af70216340de83c89c291ab7e4b19bc", "kind": "load info", "file": "load info.json"}
+  ]
+}

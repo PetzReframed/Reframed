@@ -1,0 +1,69 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Blue Tasselled Pillow.toy",
+  "origin": "installation",
+  "size": 163520,
+  "sha256": "3924ef822ef623498458eaaedef052b286cb47bd36d2891cf85c723cbe7dc313",
+  "manifest": {
+    "source": "Resource/Toyz/Blue Tasselled Pillow.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 98304,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 118784,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 122880,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 94648
+    },
+    "sha256": {
+      "pe/headers.bin": "75a444e2b9eb89bd6751f3975156c5d9a2760a2d9829ef2a161711bb12932a2c",
+      "pe/.text.bin": "d6309860300e73e05f7014e7857fb777a38570c747e06ff04c8cbf7125e2d549",
+      "pe/.rdata.bin": "7182895d729659dd08ab3333fc39080a1478a2be975d2f1bdebfaf619a4c9d47",
+      "pe/.data.bin": "8e59fa58233309f9478acaa012c1f3af552a52adbe8126d1dea7457eaac9331b",
+      "pe/.reloc.bin": "abc475ce3871c705ff9c7a8f6d7656b04c4e491c986f5ee6bdb7a5d1e67242a9",
+      "pe/debug.bin": "1abfb4a46229852c4525280d1ec37bdeca84a2440c2c95ae093dac812e160b7f"
+    }
+  },
+  "entries": [
+    {"type": "SPR", "name": "PILL_S1", "language": 1033, "codepage": 0, "rva": 21104, "size": 90300, "sha256": "a2f7961bf4b417f38d3dc494cfe5239064a5d75da825455f356ff5d5f105b638", "kind": "sprites", "file": "sprites/PILL_S1.spr", "note": {"label": "Blue Tasselled Pillow", "preview": "sprites/PILL_S1.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "PILL_S1_AWAY", "language": 1033, "codepage": 0, "rva": 111408, "size": 3498, "sha256": "ef088957fbc8c9408a93e091faa98172fbff94fc7e391cbcc9af4c94e44e4874", "kind": "sprites", "file": "sprites/PILL_S1_AWAY.spr", "note": {"preview": "sprites/PILL_S1_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_PILL_S1", "language": 1033, "codepage": 0, "rva": 21056, "size": 42, "sha256": "60506247751819c68540358b33324a6b51c1d9d69836b557f1f0f1a182fff2e9", "kind": "text", "file": "text/BEVENT_PILL_S1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 114912, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 114992, "size": 130, "sha256": "10734eec24ca725e9745d5c7fb455fc493724be50196a97a934b9be908219193", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 20976, "size": 76, "sha256": "dd6b0657d3034f4045c506bd3fe72da1ba4e37d1064d0837a1787e278bdc3995", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -36,7 +36,7 @@ export function createNativePictureFrameInteractions(world){
  const overlap=(a,b)=>b.field0<a.field8&&b.field4<a.fieldc&&b.field8>a.field0&&b.fieldc>a.field4;
  function covers(region,r,f){
   const manager=region.field2c;
-  if(!nil(manager))return low(call('invokeNativePictureFrameRegionVirtual',manager,manager.field0,0,region.field30,r));
+  if(!nil(manager))return low(world.invokeNativePictureFrameRegionVirtual===undefined?createNativeAreaPermissions(world).modifier(manager,manager.field0,0,region.field30,r):call('invokeNativePictureFrameRegionVirtual',manager,manager.field0,0,region.field30,r));
   if(r.field0<region.field1c||r.field0>region.field24||r.field4<region.field20||r.field4>region.field28||r.field8<region.field1c||r.field8>region.field24||r.fieldc<region.field20||r.fieldc>region.field28)return false;
   const need=Math.imul((r.fieldc-r.field4)|0,(r.field8-r.field0)|0),locals=f.v.record(0,8);locals.field0=0;locals.field4=0;let offset=0;
   // The retired predicate's bytes become the temporary intersection rectangle.

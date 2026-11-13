@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Knit Cap.clo",
+  "origin": "installation",
+  "size": 73791,
+  "sha256": "396fb477af51263fc1910132af0a85b2e901ba35a16a1eff5952f6b6cefe640f",
+  "manifest": {
+    "source": "Resource/Clothes/Knit Cap.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 32768,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 6984
+    },
+    "sha256": {
+      "pe/headers.bin": "a3cc63f8d1ae7f147a57e48ec61d45353ddbdcda51d27262b138e7525afa5118",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "4e936c854c5bb5fc7dd0be9f717204037adee5dac9df3334e4ba8afe679ca319",
+      "pe/.data.bin": "2841360e3ef5d4177de9076c606e2c8730e63a8f05601c46164299f52ab5b417",
+      "pe/.reloc.bin": "1f1a9080ac20bec79232cbd07fd8835e9515fbd28a1149f2799a77efbb78d0ab",
+      "pe/debug.bin": "d949f4850e3ffdbdd1c7926438d4966eb9504606e05e8a8c3a3d474b6c15e166"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Golf Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATKNIT", "language": 1033, "codepage": 0, "rva": 21248, "size": 2714, "sha256": "40e22983613fe16e4b3a5454fd1194132556ca3f1000abe02d5e893b7eaecd39", "kind": "lnz", "file": "lnz/CLOT_HATKNIT.clz"},
+    {"type": "SPR", "name": "CLOT_HATKNIT_AWAY", "language": 1033, "codepage": 0, "rva": 23968, "size": 3254, "sha256": "3ae845b6aa2150d838e1e1c97821154967f47a77ea4b9878b69f1acfa041e455", "kind": "sprites", "file": "sprites/CLOT_HATKNIT_AWAY.spr", "note": {"preview": "sprites/CLOT_HATKNIT_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATKNIT", "language": 1033, "codepage": 0, "rva": 21200, "size": 42, "sha256": "3835b2cd5a7e8713871efcec6515c29686858790d98913ae9905036b895843c5", "kind": "text", "file": "text/BEVENT_CLOT_HATKNIT.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATKNIT", "language": 1033, "codepage": 0, "rva": 27224, "size": 66, "sha256": "47534b90394507da0fca782434956075ab103860abafec2fd63ed8e63df29137", "kind": "text", "file": "text/SOUNDS_CLOT_HATKNIT.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 27296, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 27376, "size": 88, "sha256": "0e0879380e5d52c2c586a8f2b0c8ea7c4b1a9f2d5943e65b6d44c5e784896ae1", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21120, "size": 76, "sha256": "d1313bb12988c5c61581d559f86e4fe37a95c2d3a07721896211d9e318cf0156", "kind": "load info", "file": "load info.json"}
+  ]
+}

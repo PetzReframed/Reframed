@@ -33,7 +33,9 @@ PET = """R=>{const {world,manager}=R.owners,area=world.global66a820,name=b=>Stri
   return{flags:a.execution.field39a8,state:a.execution.field3d04,host,inCurrentArea:h===area};});}"""
 
 AREA = "R=>{const b=R.owners.world.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}"
-SNAPSHOT = "()=>{const s=entryModule.applicationSession.snapshot();return{phase:s.phase,tick:s.application?.tick??null,error:s.error?(s.error.stack??String(s.error)):null};}"
+# app.js publishes its session only after its own awaited loads: until then it is null (phase None here), and it stays
+# null when the bootstrap failed (the status line is then an alert, reported as the error).
+SNAPSHOT = "()=>{const session=entryModule.applicationSession;if(!session){const status=document.getElementById('bootstrap-status');return{phase:null,tick:null,error:status?.getAttribute('role')==='alert'?'The page did not start: '+status.textContent:null};}const s=session.snapshot();return{phase:s.phase,tick:s.application?.tick??null,error:s.error?(s.error.stack??String(s.error)):null};}"
 # Button rectangles: Sprite_Adpt 0x3c60+i*16 (Go To is button 3), Sprite_Case 0x3c74+i*16 (Go To is button 3).
 # avoid: an optional [left,top,right,bottom] client rectangle the press must stay out of;
 # the press then takes the middle of the largest part of the button outside it (null if none).
@@ -61,16 +63,9 @@ def published_scenes():
     entry = next(e for e in manifest['entries'] if e['key'] == 'files')
     files = [f for f in json.loads((root / entry['file']).read_text()) if f['path'].startswith('C:/Petz/Resource/Area/') and f['path'].lower().endswith('.env')]
     scenes = []
-    def read(offset, size):  # a range of the byte table, whose parts join in order
-        data, at = b'', 0
-        for part in manifest['bytes']['parts']:
-            if offset < at + part['size'] and at < offset + size:
-                with open(root / part['file'], 'rb') as blob:
-                    blob.seek(max(offset - at, 0)); data += blob.read(offset + size - max(offset, at))
-            at += part['size']
-        return data
+    from petz.native_application_bundle import read_reference
     for f in files:
-        pe = pefile.PE(data=read(*f['encoded']['$nativeBytes'])); found = {}
+        pe = pefile.PE(data=read_reference(root, manifest, f['encoded']['$nativeBytes'])); found = {}
         for kind in pe.DIRECTORY_ENTRY_RESOURCE.entries:
             for e in kind.directory.entries:
                 d = e.directory.entries[0].data.struct; raw = pe.get_data(d.OffsetToData, d.Size)
@@ -139,9 +134,30 @@ def arrive(page, poll, tick, destination):
     poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 20)
 
 
+# The pets of the current room whose bounds cover a client point, by name.
+PETS_AT = """async(R,C,G,[x,y])=>{const {isNativeBreedVtable}=await import('/native-breed-startup-values.js');const {world,manager}=R.owners;
+ return manager.actors.slice(0,manager.actorCount).filter(a=>{try{const e=a.execution;return isNativeBreedVtable(e.field0)&&e.field3b64===world.global66a820&&x>=e.field140&&x<e.field148&&y>=e.field144&&y<e.field14c;}catch{return false;}}).map(a=>{const t=a.execution.field3696;return String.fromCharCode(...t.slice(0,t.indexOf(0)))||'unnamed';});}"""
+
+
 def travel(page, poll, tick, global_name, offset, destination, avoid=None):
-    press(page, poll, tick, global_name, offset, avoid)
-    poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
+    """Go To through the button at `offset` of the sprite `global_name`, then the menu row `destination`. A pet standing
+    in front of the button takes the press, as it would a player's (a walk-in stray in the Adoption Center): only while
+    a pet's bounds cover the pressed point is the press repeated (eight times at most). A press that no pet could have
+    taken must open the menu."""
+    opened = "()=>document.querySelector('[data-native-track-popup=true]')!==null"
+    for attempt in range(8):
+        point = native(page, BUTTON, [global_name, offset, avoid])
+        over = native(page, PETS_AT, [(point['rect'][0] + point['rect'][2]) // 2, (point['rect'][1] + point['rect'][3]) // 2]) if point else []
+        press(page, poll, tick, global_name, offset, avoid)
+        if not over:
+            try: poll(opened)
+            except AssertionError as error:  # say what stood there when the wait ran out
+                raise AssertionError({'goTo': 'the menu did not open', 'button': hex(offset), 'pressed': point, 'petsOverTheButtonNow': native(page, PETS_AT, [(point['rect'][0] + point['rect'][2]) // 2, (point['rect'][1] + point['rect'][3]) // 2]) if point else None}) from error
+            break
+        until = time.monotonic() + 15
+        while time.monotonic() < until and not page.evaluate(opened): page.wait_for_timeout(100)
+        if page.evaluate(opened): break
+        if attempt == 7: raise AssertionError({'goTo': 'the menu did not open in eight presses', 'button': hex(offset), 'petsOverTheButton': over})
     rows = page.evaluate(ROWS); groups = page.evaluate(GROUPS)
     held = native(page, "R=>R.owners.world.getShlGlobals().flag554")
     frozen = tick(); page.wait_for_timeout(500); frozen_after = tick()
@@ -150,6 +166,31 @@ def travel(page, poll, tick, global_name, offset, destination, avoid=None):
     arrive(page, poll, tick, destination)
     return {'rows': rows, 'groups': groups, 'shell554WhileOpen': held, 'ticksWhileOpen': frozen_after - frozen,
             'area': native(page, AREA), 'shell554After': native(page, "R=>R.owners.world.getShlGlobals().flag554"), 'tick': tick()}
+
+
+def press_until(page, poll, tick, global_name, offset, done, avoid=None):
+    """Press the button at `offset` of the sprite `global_name` until done() is true, as a player does. A pet over the
+    pressed point takes the press: while the pointer is on its body its input makes it AlpoSprite::s_UserStop (66a0a4),
+    and the button sprite then lets go of the press (Sprite_Case::RunClicks 4e17a0 resets every pressed button and acts
+    on none); a pet that comes over the point while the button is down ends the press the same way. So each press
+    first waits (60 s at most) until no pet's bounds cover the point, and a press that did not take is repeated only
+    when a pet covered the point before or after it (eight presses at most). A press that no pet could have taken must
+    take."""
+    for attempt in range(8):
+        for _ in range(600):
+            point = native(page, BUTTON, [global_name, offset, avoid])
+            if point is None: raise AssertionError({'button': hex(offset), 'avoid': avoid, 'reason': 'the whole button lies inside the rectangle to avoid'})
+            centre = [(point['rect'][0] + point['rect'][2]) // 2, (point['rect'][1] + point['rect'][3]) // 2]
+            before = native(page, PETS_AT, centre)
+            if not before: break
+            page.wait_for_timeout(100)
+        press(page, poll, tick, global_name, offset, avoid)
+        after = native(page, PETS_AT, centre)
+        for _ in range(150 if before or after else 300):
+            if done(): return attempt + 1
+            page.wait_for_timeout(100)
+        if not before and not after: raise AssertionError({'button': hex(offset), 'sprite': global_name, 'pressed': point, 'reason': 'the press did not take and no pet was over the button'})
+    raise AssertionError({'button': hex(offset), 'sprite': global_name, 'reason': 'a pet was over the button at each of eight presses', 'pets': before or after})
 
 
 def run(browser, origin, runtime, with_pet=False):

@@ -69,11 +69,11 @@ def run(browser, origin, hidden_origin, runtime):
         out['gotoDefault'] = goto_rows(page, poll, tick)
         assert '11020' in out['gotoDefault'] and '11022' in out['gotoDefault'], out
 
-        # Options has its original rows, the port's panels and the port Game Speed submenu, and no Frame Rate submenu.
+        # Options has its original rows, the port's panels (Hosts Options among them) and the port Game Speed submenu, and no Frame Rate submenu.
         page.get_by_role('menubar').get_by_role('menuitem', name='Options', exact=True).click()
         page.locator('[role=menubar] [role=menu]').wait_for(state='visible')
         out['optionsRows'] = page.evaluate(OPTIONS_ROWS); page.keyboard.press('Escape')
-        assert out['optionsRows'] == ['General Options...', 'Screen Saver Options...', '-', 'Cleanup', 'Sound Options...', 'Debug Options...', 'Cheat Options...', 'Voice Commands...', '-', 'Game Speed'], out['optionsRows']
+        assert out['optionsRows'] == ['General Options...', 'Screen Saver Options...', '-', 'Cleanup', 'Sound Options...', 'Debug Options...', 'Cheat Options...', 'Voice Commands...', 'Hosts Options...', '-', 'Game Speed'], out['optionsRows']
         assert page.locator('[data-ui-control="menu.options.frame_rate"],[data-port-command="frame-rate"]').count() == 0
 
         # Debug Options no longer holds the FPS select.
@@ -84,11 +84,11 @@ def run(browser, origin, hidden_origin, runtime):
         open_general(page)
         extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)
         dialog = page.locator(DIALOG)
-        from tests.check_browser_classic_panels import general_layout
+        from tests.check_browser_classic_panels import general_layout, general_reflow
         out['generalLayout'] = general_layout(page, runtime)
         page.screenshot(path=str(OUT / f'general-options-{runtime}.png'), full_page=True)
-        page.set_viewport_size({'width': 700, 'height': 600})
-        out['generalSmallLayout'] = general_layout(page, runtime)
+        page.set_viewport_size({'width': 700, 'height': 600})  # phone mode: General Options is one scrollable column
+        out['generalSmallLayout'] = general_reflow(page)
         page.screenshot(path=str(OUT / f'general-options-small-{runtime}.png'), full_page=True)
         page.set_viewport_size({'width': 1200, 'height': 900})
         fps = extension.get_by_label('Presentation FPS', exact=True)
@@ -105,9 +105,9 @@ def run(browser, origin, hidden_origin, runtime):
         feedback.uncheck(); poll("()=>localStorage.getItem('petz-port.voice-feedback')==='false'")
         poll("s=>document.querySelector(s)!==null", OVERLAY)
         weather = extension.get_by_label('Fast weather', exact=True)
-        pigs = extension.get_by_label('Adoptable pigs and bunnies (on reload)', exact=True)
-        assert weather.is_checked() and not pigs.is_checked()
-        weather.uncheck(); pigs.check()
+        # Adoptable pigs and bunnies is the box of File > Local Files' Breeds: Pigz and Bunnyz now, not a General Options control.
+        assert weather.is_checked() and extension.get_by_label('Adoptable pigs and bunnies (on reload)', exact=True).count() == 0
+        weather.uncheck()
         assert not extension.get_by_label(PUT_AWAY, exact=True).is_checked()
         assert not extension.get_by_label(OFFLINE, exact=True).is_checked()
         neglect_state(page, [False, False])
@@ -127,7 +127,6 @@ def run(browser, origin, hidden_origin, runtime):
         assert not extension.get_by_label(OFFLINE, exact=True).is_checked()
         neglect_state(page, [False, False])
         assert extension.get_by_label('Fast weather', exact=True).is_checked()
-        assert not extension.get_by_label('Adoptable pigs and bunnies (on reload)', exact=True).is_checked()
         # Escape and titlebar X also restore a live preview.
         for dismissal, label, expected in [('escape', PUT_AWAY, [True, False]), ('caption', OFFLINE, [False, True])]:
             extension.get_by_label(label, exact=True).check()

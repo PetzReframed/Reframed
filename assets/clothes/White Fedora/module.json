@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/White Fedora.clo",
+  "origin": "installation",
+  "size": 78007,
+  "sha256": "035fe56d0ff8f10933d071c3c869f8a5cecaae263a46277402a01952a2bc40e0",
+  "manifest": {
+    "source": "Resource/Clothes/White Fedora.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 10912
+    },
+    "sha256": {
+      "pe/headers.bin": "beb24578e8fbd338c18f3a28f970b8dd8b504b19ce6ec440a7331b0e1c89e53b",
+      "pe/.text.bin": "2cd92a57d655e33262a5902e209bf09855980d8f7e8ac0257bdf1acdb289a99a",
+      "pe/.rdata.bin": "3c7b9200fa99a94d83c008725d11404580ca9f80cff45fc14c89fc0955e33924",
+      "pe/.data.bin": "39d76797c00f1a35a1cfd72fd1575bbe067cf2ea1f9e89b1c3c0ce273de4df95",
+      "pe/.reloc.bin": "ba713f75751192d6897ee233811cb570e0ed14e57b9b8c38673a25e8277c88ff",
+      "pe/debug.bin": "befd8eef91340f76c4222dee04e233703390a8919d028e1f4aec55a7ff847b77"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATFEDORAWHITE", "language": 1033, "codepage": 0, "rva": 21264, "size": 4718, "sha256": "d1f720df2e3050817106a98febaa07cc49ad8c3597038990cca688c155292e19", "kind": "lnz", "file": "lnz/CLOT_HATFEDORAWHITE.clz"},
+    {"type": "SPR", "name": "CLOT_HATFEDORAWHITE_AWAY", "language": 1033, "codepage": 0, "rva": 25984, "size": 5043, "sha256": "b4476be9c8d422955688bc229232759db596b6cf429e61ddc449883996e7ac08", "kind": "sprites", "file": "sprites/CLOT_HATFEDORAWHITE_AWAY.spr", "note": {"preview": "sprites/CLOT_HATFEDORAWHITE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATFEDORAWHITE", "language": 1033, "codepage": 0, "rva": 31032, "size": 84, "sha256": "31fdce3b6f41bbac8a2de0b503f2a2de04e75df0d7f43f5ec0c57d8e1fe8ae00", "kind": "text", "file": "text/BEVENT_CLOT_HATFEDORAWHITE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATFEDORAWHITE", "language": 1033, "codepage": 0, "rva": 31120, "size": 68, "sha256": "2f7bcc3ba551ad5a09d772244a2eac628152b9f6b62a755da4d6239e06109644", "kind": "text", "file": "text/SOUNDS_CLOT_HATFEDORAWHITE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 31192, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 31272, "size": 118, "sha256": "68b5d1bfbe0fb7478d21ab55471c822ad08b050059a2a587d17751511a763b0c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21184, "size": 76, "sha256": "f556e03f2cf5e4672155dcf964191231f7777aebb9297ba9333936ee9e16d188", "kind": "load info", "file": "load info.json"}
+  ]
+}

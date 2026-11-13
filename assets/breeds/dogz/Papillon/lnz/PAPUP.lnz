@@ -1,0 +1,60 @@
+; papillion puppy
+
+[Default Linez File]
+\ptzfiles\dog\pa\pa.lnz
+
+[Default Scales];adult 100 100
+85 		normal pet scale
+90		normal ball scale
+
+[Leg Extension];old -5, 0
+#3.B
+-5
+0
+#2
+-9
+-4
+#1
+-3
+2
+##
+
+[Body Extension];adult 5
+#3.A
+-30
+#2
+-22
+#1
+-15
+##
+
+[Face Extension];adult -15
+-15
+
+[Ear Extension];adult 100
+90
+
+[Head Enlargement];adult 124
+135              		
+0
+
+[Feet Enlargement];adult 87, 0
+109
+0
+
+[Ball Size Override]
+54,	-45
+8,	5
+14,	5
+32,	5
+38,	5
+23,	1
+47,	1
+0,	0
+24,	0
+57,	8	
+58,	8
+;59,	10
+;60,	8
+;61,	8
+;62,	6

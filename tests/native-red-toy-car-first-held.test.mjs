@@ -14,7 +14,7 @@ from pathlib import Path
 import base64, hashlib
 from petz.assets import PeFile
 
-path=Path('assets/source/Resource/Toyz/Red Toy Car.toy')
+path=Path('build/assets/source/Resource/Toyz/Red Toy Car.toy')
 assert hashlib.sha256(path.read_bytes()).hexdigest()=='cdaca94d8bccde4f2055711ab482f49fef064986ba6498aec8a0c60fa7f5da5e'
 pe=PeFile(path)
 print(base64.b64encode(pe.get('SPR','AUTO_R1')).decode())

@@ -1,0 +1,8 @@
+{
+ "TY_FRISBEELAND01": {"file": "sounds/TY_FRISBEELAND01.wav", "label": "ty_frisbeeland01", "format": "IMA ADPCM, 22050 Hz, mono, 0.388 s", "lists": {"Toyz/Green Flying Disk.toy SOUNDS_TOSS_G1": [0], "Toyz/Yellow Flying Disk.toy SOUNDS_TOSS_Y1": [0]}},
+ "TY_FRISBEELAND02": {"file": "sounds/TY_FRISBEELAND02.wav", "label": "ty_frisbeeland02", "format": "IMA ADPCM, 22050 Hz, mono, 0.315 s", "lists": {"Toyz/Green Flying Disk.toy SOUNDS_TOSS_G1": [1], "Toyz/Yellow Flying Disk.toy SOUNDS_TOSS_Y1": [1]}},
+ "TY_FRISBEELAND03": {"file": "sounds/TY_FRISBEELAND03.wav", "label": "ty_frisbeeland03", "format": "IMA ADPCM, 22050 Hz, mono, 0.367 s", "lists": {"Toyz/Green Flying Disk.toy SOUNDS_TOSS_G1": [2], "Toyz/Yellow Flying Disk.toy SOUNDS_TOSS_Y1": [2]}},
+ "TY_FRISBEEPICK": {"file": "sounds/TY_FRISBEEPICK.wav", "label": "ty_frisbeepick", "format": "IMA ADPCM, 22050 Hz, mono, 0.234 s", "lists": {"Toyz/Green Flying Disk.toy SOUNDS_TOSS_G1": [3], "Toyz/Yellow Flying Disk.toy SOUNDS_TOSS_Y1": [3]}},
+ "TY_FRISBEETHROW02": {"file": "sounds/TY_FRISBEETHROW02.wav", "label": "ty_frisbeethrow02", "format": "IMA ADPCM, 22050 Hz, mono, 0.584 s", "lists": {"Toyz/Green Flying Disk.toy SOUNDS_TOSS_G1": [4], "Toyz/Yellow Flying Disk.toy SOUNDS_TOSS_Y1": [4]}},
+ "TY_FRISBEETHROW03": {"file": "sounds/TY_FRISBEETHROW03.wav", "label": "ty_frisbeethrow03", "format": "IMA ADPCM, 22050 Hz, mono, 0.383 s", "lists": {"Toyz/Green Flying Disk.toy SOUNDS_TOSS_G1": [5], "Toyz/Yellow Flying Disk.toy SOUNDS_TOSS_Y1": [5]}}
+}

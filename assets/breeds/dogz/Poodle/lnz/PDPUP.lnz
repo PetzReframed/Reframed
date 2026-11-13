@@ -1,0 +1,86 @@
+; poodle puppy
+
+[Default Linez File]
+\ptzfiles\dog\pd\pd.lnz
+
+[Default Scales];adult full: 138, 132 toy: 112, 112
+#4.B;toy or no?
+98 	normal pet scale
+104 	normal ball scale
+#3
+98 	normal pet scale
+104 	normal ball scale
+#2
+98 	normal pet scale
+104	normal ball scale
+#1;toy
+86	normal pet scale
+94	normal ball scale
+##
+		
+[Leg Extension];
+#4.B;toy or no?
+0
+-3
+#3
+0
+-3
+#2
+0
+-3
+#1;toy
+-3
+-5
+##
+
+[Body Extension]
+#4.B;toy or no?
+-20
+#3
+-20
+#2
+-20
+#1;toy
+-30
+##
+
+[Face Extension]
+-2
+
+[Ear Extension]
+120
+
+[Head Enlargement];adult 82, -8
+92
+-8						
+
+[Feet Enlargement];adult 110, 0
+125
+0
+
+;[Move]			
+;89, 10
+;90, 10
+
+[Ball Size Override]
+#4.B
+8, 7
+32, 7
+14, 10
+38, 10
+#3
+8, 7
+32, 7
+14, 10
+38, 10
+#2
+8, 7
+32, 7
+14, 10
+38, 10
+#1;toy
+8, 7
+32, 7
+14, 10
+38, 10
+##

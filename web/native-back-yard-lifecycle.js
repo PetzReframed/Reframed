@@ -12,6 +12,7 @@ import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativeActorRemoval} from './native-actor-removal.js';
 import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
 import {createNativeHostCharacter} from './native-host-character.js';
+import {createNativeRoomHostList} from './native-room-host-list.js';
 import {createNativeOptionWriting} from './native-option-writing.js';
 import {createNativePetAreaExit} from './native-pet-area-exit.js';
 import {createNativePetMating} from './native-pet-mating.js';
@@ -114,7 +115,7 @@ export function createNativeBackYardLifecycle(world){
  function* runUpdateTask(area,updateScenePhase){nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0; //Shell +1 = 0
   if(world.runNativeBackYardBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeBackYardBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
   if((shell().field368%20)===0)ambience(area);
-  if((shell().field368%20)===0&&nil(area.fieldcb8.fieldc)&&shell().field368>50)invoke(area,area.field0,0x138);
+  if((shell().field368%20)===0&&createNativeRoomHostList(world).vacancy(area,area.fieldcb8)&&shell().field368>50)invoke(area,area.field0,0x138);
  }
  // XTSmartPtr<...>::operator= (inline): unlink, store, link to the target's head.
  function assign(link,target){if(target===link.fieldc)return;if(link.field4!==link)links.detach(link);link.fieldc=target;if(!nil(target)){const s=target.execution,head=s['field'+((s.field130.field4+0x130)|0).toString(16)];links.link(link,head);}}
@@ -166,7 +167,7 @@ export function createNativeBackYardLifecycle(world){
    if(slot===0x11c)return patch(area,...args);
    if(slot===0x134)return createNativeHostCharacter(world).create(area,...args);
    if(slot===0x138)return makeHost(area);
-   if(slot===0x13c)return killHost(area);
+   if(slot===0x13c)return createNativeRoomHostList(world).killAll(area,area.fieldcb8,()=>killHost(area));
    if(slot===0xf8)return setHostInfo(area,...args);
    if(slot===0x84)return createNativeAreaRestoredPets(world).restore(area);
    if(slot===0x54)return 2;

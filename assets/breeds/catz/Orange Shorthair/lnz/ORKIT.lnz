@@ -1,0 +1,50 @@
+; Orange Shorthair kitten
+
+[Default Linez File]
+\ptzfiles\cat\or\or.lnz
+
+
+[Head Enlargement];adult 110
+116               		
+0				
+
+[Face Extension];adult -5
+-1
+
+[Body Extension];adult 0
+-17
+
+[Leg Extension];adult 0, 0
+-12				
+-12			
+
+[Feet Enlargement];adult 80, 10
+104
+0
+
+[Ear Extension];adult 95
+104
+
+
+[Default Scales];adult 110, 110
+85 		; normal pet scale
+100 		; normal ball scale
+
+[Project Ball]		
+43, 44, 50
+44, 45, 50
+45, 46, 50
+46, 47, 50
+47, 48, 50
+
+[Ball Size Override]
+14,	12
+15,	12
+27,	13
+28,	13
+36,	3
+6,	-18
+63, -2
+64, -2
+0, 6
+1, 6

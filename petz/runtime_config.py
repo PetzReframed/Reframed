@@ -4,10 +4,27 @@ import re
 from pathlib import Path
 
 ENV_PATH = Path(__file__).resolve().parent.parent / '.env'
-KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_SKIP_PREGAME', 'PETZ_FRAME_INTERPOLATION', 'PETZ_FPS', 'PETZ_PIGS_BUNNIES', 'PETZ_PREVENT_OFFLINE_NEGLECT', 'PETZ_PREVENT_PUT_AWAY_NEGLECT', 'PETZ_MAX_PETS')
+ASSET_DELIVERY = ('all', 'shadow')
+KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_SKIP_PREGAME', 'PETZ_FRAME_INTERPOLATION', 'PETZ_FPS', 'PETZ_PIGS_BUNNIES', 'PETZ_PREVENT_OFFLINE_NEGLECT', 'PETZ_PREVENT_PUT_AWAY_NEGLECT', 'PETZ_MAX_PETS', 'PETZ_MAX_PETS_CAP', 'PETZ_MAX_HOSTS', 'PETZ_HOSTS_WITH_MANY_PETS', 'PETZ_INTRO_ALWAYS', 'PETZ_LOCAL_FILES_MAX_MB', 'PETZ_LOCAL_FILES_MAX_FILES', 'PETZ_ASSET_DELIVERY')
 FRAME_INTERPOLATION = ('pose', 'translation', 'off')
+# Most pets out (port addition): the most a deployment may allow, and the cap a deployment that sets none keeps.
+# The Case could index 1000 (pet IDs 3000..3999), but one page cannot hold that many: each pet out takes about
+# 35 MB of the game's JavaScript heap, which Edge and Chrome stop at about 4 GB, and 100 pets out stopped the game.
+MAX_PETS_LIMIT = 80
+MAX_PETS_CAP_DEFAULT = 10
+# Most hosts at once (port addition): 1 is the original; at most one dog-slot and one cat-slot host per room.
+MAX_HOSTS_LIMIT = 2
+# Local Files (port addition): the most a player's own files (File > Local Files...) may take together, in MB (MiB),
+# and the most files. They are loaded at every start and kept in the browser beside the game's own data, so phones run
+# out of memory or storage first.
+LOCAL_FILES_MAX_MB_RANGE = (16, 4096)
+LOCAL_FILES_MAX_MB_DEFAULT = 1024
+LOCAL_FILES_MAX_FILES_RANGE = (16, 10000)
+LOCAL_FILES_MAX_FILES_DEFAULT = 1000
 # Earlier UI control names still accepted in .env files.
-RENAMED_CONTROLS = {'menu.options.general_options.photo_format': 'photo.format', 'menu.options.cheat_options.restore_runaway': 'menu.options.cheat_options.restore_pet'}
+RENAMED_CONTROLS = {'menu.options.general_options.photo_format': 'photo.format', 'menu.options.cheat_options.restore_runaway': 'menu.options.cheat_options.restore_pet',
+                    # Most hosts at once and Hosts visit even with many pets out moved from Cheat Options to Hosts Options.
+                    'menu.options.cheat_options.max_hosts': 'menu.options.hosts_options.most_hosts', 'menu.options.cheat_options.hosts_many_pets': 'menu.options.hosts_options.many_pets'}
 
 def load_environment_values(keys, path=ENV_PATH, environ=None):
     values = {}
@@ -42,7 +59,7 @@ def load_runtime_config(path=ENV_PATH, environ=None):
     def controls(key):
         rows = [RENAMED_CONTROLS.get(x.strip(), x.strip()) for x in values.get(key, '').split(',') if x.strip()]
         for row in rows:
-            if not re.fullmatch(r'(?:menu(?:\.[a-z0-9_]+)*|goto(?:\.[a-z0-9_]+)*|intro(?:\.(?:how_to_order|next))?|case(?:\.search)?|photo(?:\.(?:format|options))?|adoption(?:\.(?:rehome(?:\.share)?|looking_for_home))?|command\.[0-9]+|toolbar(?:\.(?:start|save_pets|import_pet|close_game|back_up|restore|loading_indicator))?|window(?:\.(?:minimize|maximize|close|restore_minimized))?)', row):
+            if not re.fullmatch(r'(?:menu(?:\.[a-z0-9_]+)*|goto(?:\.[a-z0-9_]+)*|intro(?:\.(?:how_to_order|next))?|case(?:\.search)?|closet(?:\.(?:search|category))?|photo(?:\.(?:format|options))?|adoption(?:\.(?:rehome(?:\.share)?|looking_for_home))?|command\.[0-9]+|toolbar(?:\.(?:start|save_pets|import_pet|close_game|back_up|restore|loading_indicator))?|notice(?:\.saved_data)?|window(?:\.(?:minimize|maximize|close|restore_minimized))?)', row):
                 raise ValueError(f'{key}: invalid UI control {row!r}')
         return list(dict.fromkeys(rows))
     def boolean(key, default):
@@ -56,12 +73,38 @@ def load_runtime_config(path=ENV_PATH, environ=None):
     fps = values.get('PETZ_FPS', '20').strip()
     if fps not in ('20', '40', '60'):
         raise ValueError('PETZ_FPS must be 20, 40 or 60')
-    max_pets = values.get('PETZ_MAX_PETS', '2').strip()
-    if not re.fullmatch(r'(?:[2-9]|10)', max_pets):
-        raise ValueError('PETZ_MAX_PETS must be an integer from 2 to 10')
+    # PETZ_MAX_PETS is the default pets out, PETZ_MAX_PETS_CAP the most a player may choose in Cheat Options.
+    def pets(key, default, most):
+        value = values.get(key, default).strip()
+        if not re.fullmatch(r'[1-9][0-9]{0,3}', value) or not 2 <= int(value) <= most:
+            raise ValueError(f'{key} must be an integer from 2 to {most}' + (' (PETZ_MAX_PETS_CAP)' if key == 'PETZ_MAX_PETS' else ''))
+        return int(value)
+    cap = pets('PETZ_MAX_PETS_CAP', str(MAX_PETS_CAP_DEFAULT), MAX_PETS_LIMIT)
+    max_pets = pets('PETZ_MAX_PETS', '2', cap)
+    def local_files(key, default, bounds, unit=''):
+        value = values.get(key, str(default)).strip()
+        if not re.fullmatch(r'[1-9][0-9]{0,4}', value) or not bounds[0] <= int(value) <= bounds[1]:
+            raise ValueError(f'{key} must be an integer from {bounds[0]} to {bounds[1]}{unit}')
+        return int(value)
+    local_files_mb = local_files('PETZ_LOCAL_FILES_MAX_MB', LOCAL_FILES_MAX_MB_DEFAULT, LOCAL_FILES_MAX_MB_RANGE, ' (megabytes)')
+    local_files_count = local_files('PETZ_LOCAL_FILES_MAX_FILES', LOCAL_FILES_MAX_FILES_DEFAULT, LOCAL_FILES_MAX_FILES_RANGE)
+    # Load on demand (web/native-asset-store.js): all = every game file before the start (the default).
+    delivery = values.get('PETZ_ASSET_DELIVERY', 'all').strip().lower()
+    if delivery not in ASSET_DELIVERY:
+        raise ValueError('PETZ_ASSET_DELIVERY must be ' + ' or '.join(ASSET_DELIVERY))
+    max_hosts = values.get('PETZ_MAX_HOSTS', '1').strip()
+    if not re.fullmatch(r'[1-9]', max_hosts) or int(max_hosts) > MAX_HOSTS_LIMIT:
+        raise ValueError(f'PETZ_MAX_HOSTS must be an integer from 1 to {MAX_HOSTS_LIMIT}')
     return {'hidden': controls('PETZ_UI_HIDDEN'), 'disabled': controls('PETZ_UI_DISABLED'),
-            'skipPregame': boolean('PETZ_SKIP_PREGAME', 'false'), 'frameInterpolation': interpolation, 'fps': int(fps),
+            'skipPregame': boolean('PETZ_SKIP_PREGAME', 'false'),
+            # Testing aid (port addition): the start-up Intro pages at every start, not only the first.
+            'introAlways': boolean('PETZ_INTRO_ALWAYS', 'false'), 'frameInterpolation': interpolation, 'fps': int(fps),
             # Adoptable pigs and bunnies (owner-approved deviation), on by default.
             'pigsBunnies': boolean('PETZ_PIGS_BUNNIES', 'true'),
             'preventOfflineNeglect': boolean('PETZ_PREVENT_OFFLINE_NEGLECT', 'false'),
-            'preventPutAwayNeglect': boolean('PETZ_PREVENT_PUT_AWAY_NEGLECT', 'false'), 'maxPets': int(max_pets)}
+            'preventPutAwayNeglect': boolean('PETZ_PREVENT_PUT_AWAY_NEGLECT', 'false'), 'maxPets': max_pets, 'maxPetsCap': cap,
+            # Local Files (port addition): the most the player's own files may take together, in MiB, and the most files.
+            'localFilesMaxMb': local_files_mb, 'localFilesMaxFiles': local_files_count,
+            # Most hosts at once and whether hosts still visit with more than two pets out (port additions).
+            'maxHosts': int(max_hosts), 'hostsWithManyPets': boolean('PETZ_HOSTS_WITH_MANY_PETS', 'false'),
+            'assetDelivery': delivery}

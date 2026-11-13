@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Jungle Camouflage Pants.clo",
+  "origin": "installation",
+  "size": 120694,
+  "sha256": "fee1ea41f2e8d69a3f397ac1d99838db1f6511724658b23700410baa93ab7f18",
+  "manifest": {
+    "source": "Resource/Clothes/Jungle Camouflage Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 58872
+    },
+    "sha256": {
+      "pe/headers.bin": "b690c83a9ccf97e4cbbb111c3be138578807bf7edaea7c0247b852d9a8e30b50",
+      "pe/.text.bin": "d4a0a095e54ed89a83747d1cb07e3a50cbe01d998631ef3f481d0623f45b196d",
+      "pe/.rdata.bin": "2f3aafc74ec4b70734c438794e0ac199eb7037ac3a292ae124b2a04c79233c55",
+      "pe/.data.bin": "e394726b074b26a00670a3e7b113613bd1869461645cbcf391645e57f301c572",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "2f8205c585f0b8a23d18c5bb4245419b8868c7af0dde511796242ec4e63b01d3"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "CAMOJ", "language": 1033, "codepage": 0, "rva": 17328, "size": 2100, "sha256": "2feefeb6d1d3cdf3c07ead396d4b6b0db6322f5393404d431b9b1756cb94bcc3", "kind": "bitmaps", "file": "bitmaps/CAMOJ.bmp"},
+    {"type": "CLZ", "name": "CLOT_PANTSCAMOJ", "language": 1033, "codepage": 0, "rva": 19432, "size": 1508, "sha256": "1a673bc5227484c7e133b5f8d170a4114df25a58c055357b96b11fc3970d16b5", "kind": "lnz", "file": "lnz/CLOT_PANTSCAMOJ.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSCAMOJ", "language": 1033, "codepage": 0, "rva": 20944, "size": 48293, "sha256": "6a4a9ab1765cb048df46cd1bd83a589dbb55d62fbf3787f28f160621d8cfc6c8", "kind": "sprites", "file": "sprites/CLOT_PANTSCAMOJ.spr", "note": {"label": "Jungle Camouflage Pants", "preview": "sprites/CLOT_PANTSCAMOJ.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSCAMOJ_AWAY", "language": 1033, "codepage": 0, "rva": 69240, "size": 5698, "sha256": "835bb22cc185ad37f15bcdb28cfba01a254edb0f146e992d12462e8803e1496e", "kind": "sprites", "file": "sprites/CLOT_PANTSCAMOJ_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSCAMOJ_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSCAMOJ", "language": 1033, "codepage": 0, "rva": 17280, "size": 42, "sha256": "4902761b7735e51f120cd1e1ceb73da5c6f383a10a1602c2a3be220a1fb1dd1a", "kind": "text", "file": "text/BEVENT_CLOT_PANTSCAMOJ.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSCAMOJ", "language": 1033, "codepage": 0, "rva": 74944, "size": 69, "sha256": "634ba5380f3780e721d9ca8babbf0945b95264f5e1a8cc2067495f303911118b", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSCAMOJ.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 75016, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 75096, "size": 154, "sha256": "c89a51d38af852ec1361f2bfc305770025319c440cdeb50830a00b50e802da3f", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17200, "size": 76, "sha256": "344c171e79f3d2fc4045b00d2a7a2ae6b636675a4858ac081d4ab28aba4550ec", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Winter Pants.clo",
+  "origin": "legacy download",
+  "size": 90112,
+  "sha256": "640b035bf0a6b87a140808029de431d128d84890f4619a89afaee8db82d96206",
+  "manifest": {
+    "compatibility": {
+      "effectiveId": "legacy:winter-pants",
+      "numericConflicts": [],
+      "originalNumericId": 15192,
+      "runtimeSupported": true
+    },
+    "loadIdentity": {
+      "category": 3,
+      "displayName": "Winter Pants",
+      "internalName": "Sprite_Clot_Pants_Winter",
+      "numericId": 15192,
+      "records": [
+        {
+          "category": 3,
+          "displayName": "Winter Pants",
+          "internalName": "Sprite_Clot_Pants_Winter",
+          "numericId": 15192
+        }
+      ]
+    },
+    "provenance": "Legacy Petz download collection; original container preserved.",
+    "source": "C:\\Temp2\\Downloads\\Clothes\\Winter Outfit\\Winter Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 69632,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 86016,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "resources": {
+      "rva": 16384,
+      "size": 66704
+    },
+    "sha256": {
+      "pe/headers.bin": "509cb4293b0a27618a527f808f16fb6b54bd16cde2d15e8508468515e6a13e06",
+      "pe/.text.bin": "d787517055d11d290f7095138c26babad1cbd2bf62f8d35b42222ec11cf2c4ad",
+      "pe/.rdata.bin": "efba599d357006181ccb14b7de2d54c57e7bc2f2cf352878bc92bc954f71a1a1",
+      "pe/.data.bin": "fa4182eed525f076c663c28f23789c524228b638e03cc931ed8269710d5d7bf2",
+      "pe/.reloc.bin": "0d291153f9fc6aef4d40eb8668e771d73876cf8ed2e37fc15071514fea6d7ca7"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Elf Pants/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Elf Pants/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTS_WINTER", "language": 1033, "codepage": 0, "rva": 17328, "size": 1855, "sha256": "97a9e0f85888fe29205ad567fbc8f6e54fddfc653ccfe44ec41368d8c1200e74", "kind": "lnz", "file": "lnz/CLOT_PANTS_WINTER.clz"},
+    {"type": "FLH", "name": "CLOT_PANTS_WINTER", "language": 1033, "codepage": 0, "rva": 19184, "size": 732, "sha256": "909c97a99bec6af79a839b49086f4e8e2ee341a4a487ccfa5dd57fc34b9cf82f", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTS_WINTER.flh", "note": {"label": "Winter Pants"}},
+    {"type": "FLH", "name": "CLOT_PANTS_WINTER_AWAY", "language": 1033, "codepage": 0, "rva": 19920, "size": 212, "sha256": "0fe7f5cf1171ef5d680a94d6e6245525836a085d0847cd0479216af9f41b4dc4", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTS_WINTER_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_PANTS_WINTER", "language": 1033, "codepage": 0, "rva": 20136, "size": 55188, "sha256": "62f1b2908593a14d70865ac400ab29d2140710c8837960036e149257f775c168", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTS_WINTER.bmp", "note": {"frames": "filmstrips/CLOT_PANTS_WINTER.flh", "palette": "game", "label": "Winter Pants"}},
+    {"type": "FLM", "name": "CLOT_PANTS_WINTER_AWAY", "language": 1033, "codepage": 0, "rva": 75328, "size": 7392, "sha256": "7b375094048b174a9d66d0994e057a53fda4756623920f9de69cd6aee65d9520", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTS_WINTER_AWAY.bmp", "note": {"frames": "filmstrips/CLOT_PANTS_WINTER_AWAY.flh", "palette": "game"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTS_WINTER", "language": 1033, "codepage": 0, "rva": 82720, "size": 96, "sha256": "8a3cfc440ad3f98285f1fce30ee83f2b69e3e3039a0f7a045a425db162019b2e", "kind": "text", "file": "text/BEVENT_CLOT_PANTS_WINTER.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTS_WINTER", "language": 1033, "codepage": 0, "rva": 82816, "size": 66, "sha256": "d6bbdb3cb820b0950782b3b4b159a8daf9aabea2d261a1fbde376e3e4073a642", "kind": "text", "file": "text/SOUNDS_CLOT_PANTS_WINTER.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 82888, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 82968, "size": 114, "sha256": "60b1a0956ec56548a0e7c302792c25553eb29d497f004b40f3b0419491702b59", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17248, "size": 76, "sha256": "9f8f853f82059c223e1a7a023ee5282caa7dc6a142e09ee30c369c703146efe0", "kind": "load info", "file": "load info.json"}
+  ]
+}

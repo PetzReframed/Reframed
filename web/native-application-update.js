@@ -57,6 +57,11 @@ export function createNativeApplicationUpdate(world){
   call('getCursorPos',cursor);const hwnd=shell().field540;
   rect.left=rect.top=rect.right=rect.bottom=0;origin.x=origin.y=0;
   call('clientToScreen',hwnd,origin);call('getClientRect',hwnd,rect);call('offsetRect',rect,origin.x,origin.y);
+  // Port addition: a press the phone page took for its two-finger view (an abandoned sample,
+  // browser-application-input-platform.js) comes up without acting. A held sprite is let go where it hangs: the point
+  // stays the last one, so the release does not throw it. Otherwise the press ends off the window, as a captured press
+  // slid off it, so no button under the finger acts on the release; the next update has the finger's point again.
+  if(pointer?.abandoned){const held=world.global66a094===undefined?world.global66a088?.fieldc:world.global66a094;if(held===undefined||nil(held)){word(shell(),0x2f8,-1000);word(shell(),0x2fc,-1000);}return;}
   let target=shell(),source=shell();word(target,0x2f8,((pointer?.point?pointer.point.x:cursor.x-rect.left)-word(source,0x2bc))|0);
   target=shell();source=shell();word(target,0x2fc,((pointer?.point?pointer.point.y:cursor.y-rect.top)-word(source,0x2c0))|0);
  }

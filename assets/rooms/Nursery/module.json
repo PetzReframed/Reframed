@@ -1,0 +1,98 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Area/Nursery.env",
+  "origin": "installation",
+  "size": 9258794,
+  "sha256": "20619f5e170eed6e904ce025948c3c3c7dc4dab5e6a7f4afceb98751e90f0bcd",
+  "manifest": {
+    "source": "Resource/Area/Nursery.env"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 12288,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 16384,
+        "size": 12288,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 9134080,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 9166848,
+        "size": 24576,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 9191424,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 9131616
+    },
+    "sha256": {
+      "pe/headers.bin": "3bf51c6fe57ce2f7fe2273c9e4a1d03cd89d34d5c1332f9ddd296f3412688590",
+      "pe/.text.bin": "b3a97ccc808adff32f383ee5f42d2cff9efd4d64296f48976cfb0ffde6c6af82",
+      "pe/.rdata.bin": "89e75642820a23039f5c7f8347e0ad2d4ef6f6b25494807406432e1bae93cb2c",
+      "pe/.data.bin": "158d83ed098ae9dbcd5c76c61d881a322146a4791f40ab601831d0f6c770b5bf",
+      "pe/.reloc.bin": "db90c4ac846cd4f2c08c0f7ad997e82d259ff793cfa0f428e22b6d5025568167",
+      "pe/debug.bin": "2bb272c91394d1816d7331d268a5d8ea6df6b71f2000c0f75baf7da670411e2f"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "ICON_NURSERY", "language": 1033, "codepage": 0, "rva": 35872, "size": 1784, "sha256": "75503e0f3f3715823e7be1d2dcb59d6f48929f1ab4cb2502c72bd81537dd7da3", "kind": "bitmaps", "file": "bitmaps/ICON_NURSERY.bmp"},
+    {"type": "BMP", "name": "NURSERY", "language": 1033, "codepage": 0, "rva": 37656, "size": 2359352, "sha256": "7d4dea0ca83f2453b648212521342a982bab71d3364cfcc475038af7c77e1016", "kind": "bitmaps", "file": "bitmaps/NURSERY.bmp"},
+    {"type": "BMP", "name": "NURSERYN", "language": 1033, "codepage": 0, "rva": 2397008, "size": 2359352, "sha256": "bf18a833c6f75049ee3c17377eaf2c34e48f354447bcbc97a8410eb763a6c10c", "kind": "bitmaps", "file": "bitmaps/NURSERYN.bmp"},
+    {"type": "SPR", "name": "NURSERYMOBILE", "language": 1033, "codepage": 0, "rva": 4868672, "size": 2587326, "sha256": "36bf1c3268bf6009fbc47eca72fa3cb99db09fd26dd735be396ced933753aaec", "kind": "sprites", "file": "sprites/NURSERYMOBILE.spr", "note": {"preview": "sprites/NURSERYMOBILE.preview.png (first frame of each sequence, game palette)"}},
+    {"type": "SPR", "name": "NURSERYWINDOWS", "language": 1033, "codepage": 0, "rva": 7456000, "size": 85497, "sha256": "064692382a436108b91c2e0c33f95bc820074debfdf795014b623132183b5341", "kind": "sprites", "file": "sprites/NURSERYWINDOWS.spr", "note": {"preview": "sprites/NURSERYWINDOWS.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "NURSERY_BOWL", "language": 1033, "codepage": 0, "rva": 4756360, "size": 112306, "sha256": "e6f2e52ac01bd1aa56187bd72b9d3348bbf288b7e0c5480f94dca0d2c41dc4b8", "kind": "sprites", "file": "sprites/NURSERY_BOWL.spr", "note": {"preview": "sprites/NURSERY_BOWL.preview.png (all frames, game palette)"}},
+    {"type": "SRF", "name": "NURSERY", "language": 1033, "codepage": 0, "rva": 7541504, "size": 13324, "sha256": "b2c45734a68f5f6fee2615829ec9c07797a01969ed9c9aa57aae196a9a3f52d7", "kind": "surface maps", "file": "surface maps/NURSERY.json"},
+    {"type": "TXT", "name": "ABOUT_NURSERY", "language": 1033, "codepage": 0, "rva": 7554832, "size": 10, "sha256": "9ae497b2b76c56c8b3bdb4be8b83c15f14e26eedc3f546b01a3dda19ebd4bff7", "kind": "text", "file": "text/ABOUT_NURSERY.txt"},
+    {"type": "TXT", "name": "BEVENT_NURSERY", "language": 1033, "codepage": 0, "rva": 7554848, "size": 86, "sha256": "2c9310bb875ba9dd59c03cb20d4222ad9d56ee87c0d6c519f8fe64e8eedce315", "kind": "text", "file": "text/BEVENT_NURSERY.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_NURSERY", "language": 1033, "codepage": 0, "rva": 7554936, "size": 12080, "sha256": "96aa714033dcf623d1fd9d005fb99041b6440d9a8ae0255d910e5e4da1887589", "kind": "text", "file": "text/SOUNDS_AREA_NURSERY.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_NURSERY_MOBILE", "language": 1033, "codepage": 0, "rva": 7567016, "size": 235, "sha256": "f33418e869cdd86e61e8a463ed12f036e7260323bc6bae9e5618f59c71e17666", "kind": "text", "file": "text/SOUNDS_AREA_NURSERY_MOBILE.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_NURSERY_WINDOW", "language": 1033, "codepage": 0, "rva": 7567256, "size": 872, "sha256": "00440a93a6fe535c9d46ae65863ca939f02f7cb0d2b295d4ece5ace9e98f84b3", "kind": "text", "file": "text/SOUNDS_AREA_NURSERY_WINDOW.txt"},
+    {"type": "WAV", "name": "ENVNURSERY_CHIME", "language": 1033, "codepage": 0, "rva": 7568128, "size": 324078, "sha256": "9f9f00a3c516206bb6c4c3f909895b75c8bb16bf6726a08465a3b1d9861a50dc", "kind": "sounds", "file": "sounds/ENVNURSERY_CHIME.wav", "note": {"label": "ENVNURSERY_CHIME"}},
+    {"type": "WAV", "name": "KTCH_BIRDSCHIRP03", "language": 1033, "codepage": 0, "rva": 7892208, "size": 13996, "sha256": "56bd37d2a7f955d5e67f9ba740e280bfafea50b4506224ef4c4de43f58154c14", "kind": "sounds", "file": "sounds/KTCH_BIRDSCHIRP03.wav", "note": {"label": "ktch_birdschirp03"}},
+    {"type": "WAV", "name": "KTCH_BIRDSCHIRP18", "language": 1033, "codepage": 0, "rva": 7906208, "size": 21804, "sha256": "ea4b26023739f20cbe75323c3f9856ee9816bbb5a3ef277f999de6534abc00e5", "kind": "sounds", "file": "sounds/KTCH_BIRDSCHIRP18.wav", "note": {"label": "ktch_birdschirp18"}},
+    {"type": "WAV", "name": "KTCH_BIRDSCHIRP19", "language": 1033, "codepage": 0, "rva": 7928016, "size": 5420, "sha256": "72a5993fd40818846e9b4ed33d02a6b6da94cfc4d06d564ab2151217ab73272e", "kind": "sounds", "file": "sounds/KTCH_BIRDSCHIRP19.wav", "note": {"label": "ktch_birdschirp19"}},
+    {"type": "WAV", "name": "KTCH_BIRDSCHIRPING23", "language": 1033, "codepage": 0, "rva": 7933440, "size": 14124, "sha256": "27d7638555584117ad60da1a67f00a23f2e98ab85ccf208729aa5e08c2bbe250", "kind": "sounds", "file": "sounds/KTCH_BIRDSCHIRPING23.wav", "note": {"label": "ktch_birdschirping23"}},
+    {"type": "WAV", "name": "KTCH_BIRDSCHIRPING24", "language": 1033, "codepage": 0, "rva": 7947568, "size": 41516, "sha256": "1605e40a7512c74ffde559f1b73a22ddfe36a6d08e64d4b9fe87a23371b5bb81", "kind": "sounds", "file": "sounds/KTCH_BIRDSCHIRPING24.wav", "note": {"label": "ktch_birdschirping24"}},
+    {"type": "WAV", "name": "KTCH_BIRDSCHIRPING25", "language": 1033, "codepage": 0, "rva": 7989088, "size": 51116, "sha256": "d9fbd94adf18681bffff6e5daab7f7f4c0cca2c60c7a21a2f17814b57cc74e48", "kind": "sounds", "file": "sounds/KTCH_BIRDSCHIRPING25.wav", "note": {"label": "ktch_birdschirping25"}},
+    {"type": "WAV", "name": "KTCH_BIRDSCHIRPING26", "language": 1033, "codepage": 0, "rva": 8040208, "size": 35372, "sha256": "8c52ef370d52cdbf68f5c29a49de9b555ee4a4871fc7892e48982aa5c5f65cc9", "kind": "sounds", "file": "sounds/KTCH_BIRDSCHIRPING26.wav", "note": {"label": "ktch_birdschirping26"}},
+    {"type": "WAV", "name": "KTCH_BIRDSCHIRPING27", "language": 1033, "codepage": 0, "rva": 8075584, "size": 40108, "sha256": "3038bd5e32a2dc70c204f3d6a28b82eabfad12eeabb47e5cfc5734f14c3bd11f", "kind": "sounds", "file": "sounds/KTCH_BIRDSCHIRPING27.wav", "note": {"label": "ktch_birdschirping27"}},
+    {"type": "WAV", "name": "KTCH_BIRDSCHIRPING28", "language": 1033, "codepage": 0, "rva": 8115696, "size": 20034, "sha256": "50166bf569c13ea296194fc76e773d8bca41a796aab6671be09691ebb7a52330", "kind": "sounds", "file": "sounds/KTCH_BIRDSCHIRPING28.wav", "note": {"label": "ktch_birdschirping28"}},
+    {"type": "WAV", "name": "KTCH_BIRDSCHIRPING29", "language": 1033, "codepage": 0, "rva": 8135736, "size": 23084, "sha256": "de4b02b0c2f66d62eae349359315e52459140a26a09c21b7f2a0a9aee120b665", "kind": "sounds", "file": "sounds/KTCH_BIRDSCHIRPING29.wav", "note": {"label": "ktch_birdschirping29"}},
+    {"type": "WAV", "name": "KTCH_BIRDSCHIRPING30", "language": 1033, "codepage": 0, "rva": 8158824, "size": 26480, "sha256": "367c2c21dcce2aa053faa9c401ccada5ea80934d50862ce91d6b5791bfd5972f", "kind": "sounds", "file": "sounds/KTCH_BIRDSCHIRPING30.wav", "note": {"label": "ktch_birdschirping30"}},
+    {"type": "WAV", "name": "KTCH_BIRDSCHIRPING31", "language": 1033, "codepage": 0, "rva": 8185304, "size": 28972, "sha256": "e4781a99e907bb187350825d70bd761b01d291eb59b979eb59f04b37e9746b72", "kind": "sounds", "file": "sounds/KTCH_BIRDSCHIRPING31.wav", "note": {"label": "ktch_birdschirping31"}},
+    {"type": "WAV", "name": "KTCH_BIRDSCHIRPING32", "language": 1033, "codepage": 0, "rva": 8214280, "size": 48372, "sha256": "46f384be071eb39e0c69515d1085e81a2ac352b78cdc5145da103facd3575579", "kind": "sounds", "file": "sounds/KTCH_BIRDSCHIRPING32.wav", "note": {"label": "ktch_birdschirping32"}},
+    {"type": "WAV", "name": "KTCH_WINDOWCLOSE", "language": 1033, "codepage": 0, "rva": 8262656, "size": 20026, "sha256": "f33fbf8c6fe6b1981e6feff1248e1ce997f39716abbaccdfdb0bf315e7ccce5f", "kind": "sounds", "file": "sounds/KTCH_WINDOWCLOSE.wav", "note": {"label": "ktch_windowclose"}},
+    {"type": "WAV", "name": "KTCH_WINDOWOPEN", "language": 1033, "codepage": 0, "rva": 8282688, "size": 15892, "sha256": "06a91dd83a546d0efea692ebaa905579f681e6d780bbe4dc73182a072e711a93", "kind": "sounds", "file": "sounds/KTCH_WINDOWOPEN.wav", "note": {"label": "ktch_windowopen"}},
+    {"type": "WAV", "name": "TYMOBILE_JINGLE01", "language": 1033, "codepage": 0, "rva": 8298584, "size": 413732, "sha256": "6f7561fb5639dd14c65630df27263ab914d141c28e9615998d9ced1133903144", "kind": "sounds", "file": "sounds/TYMOBILE_JINGLE01.wav", "note": {"label": "TYmobile_jingle01"}},
+    {"type": "WAV", "name": "TYMOBILE_JINGLE02", "language": 1033, "codepage": 0, "rva": 8712320, "size": 433754, "sha256": "3acf5d2a78496c836c9de2460696142caf7939e8e5e2c1e1e883ec7242275e20", "kind": "sounds", "file": "sounds/TYMOBILE_JINGLE02.wav", "note": {"label": "TYmobile_jingle02"}},
+    {"type": "WAV", "name": "TYMOBILE_TURNOFF", "language": 1033, "codepage": 0, "rva": 9146080, "size": 11204, "sha256": "8e90effc1c5f0493df2630583ef2bb8d83c5e81962744cb1b065517ac1a83b85", "kind": "sounds", "file": "sounds/TYMOBILE_TURNOFF.wav", "note": {"label": "TYmobile_turnoff"}},
+    {"type": "WAV", "name": "TYMOBILE_TURNON", "language": 1033, "codepage": 0, "rva": 9157288, "size": 6934, "sha256": "e61668b68925547b4f1951be545e83362e20930c72cbfbef2664d0a60db806d5", "kind": "sounds", "file": "sounds/TYMOBILE_TURNON.wav", "note": {"label": "TYmobile_turnon"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 9164224, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 9164304, "size": 74, "sha256": "35ff5bb219886fc5125c0dfae19eb3e425c35ad8aedd4ae53ec4a273f3d00cd8", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 35792, "size": 76, "sha256": "b148780e8f8e1b81a3577e52e8ed3f1aa5a3a85699ee01f1c3f648380f7ddcd0", "kind": "load info", "file": "load info.json"}
+  ]
+}

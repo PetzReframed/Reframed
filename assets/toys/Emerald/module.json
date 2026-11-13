@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Emerald.toy",
+  "origin": "installation",
+  "size": 87362,
+  "sha256": "aa300326656496e2309a45ff91f9123f7b18b4ae8cacd50ded2e6ba37fd25e1c",
+  "manifest": {
+    "source": "Resource/Toyz/Emerald.toy"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 28672,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 45056,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 49152,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 28568
+    },
+    "sha256": {
+      "pe/headers.bin": "8e921d3871bdfb81aba962b1cf9e2eec06ea2daad3c982f3d2f8bfa2515430cc",
+      "pe/.text.bin": "4b4792ad11098180fca766b581f259f40083f9d5fd707ca76e0c6ade5d3a7181",
+      "pe/.rdata.bin": "5360d462131250b23d8b3de64ac6b9a2b6d5e807273653f99d03ba05b693505d",
+      "pe/.data.bin": "0cb03c4874c83fa8d6ef349a98826e02370cb30d4b3f54fa0047c190d2da8b89",
+      "pe/.reloc.bin": "9323a1b315ddc1dc5036ec91692dd5554cec692366fc554cc3c40e7455bf0b40",
+      "pe/debug.bin": "bc22b1a8b89a7ade592742a61f708bbcffa530079f1a760f182c0c6deda734f8"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Diamond/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "SPR", "name": "SHEL_J2", "language": 1033, "codepage": 0, "rva": 17368, "size": 7288, "sha256": "8e64407536ad62db1169d64257754e7e47d698c195253ff33ba78711d4ed2144", "kind": "sprites", "file": "sprites/SHEL_J2.spr", "note": {"label": "Emerald", "preview": "sprites/SHEL_J2.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "SHEL_J2_AWAY", "language": 1033, "codepage": 0, "rva": 24656, "size": 885, "sha256": "7be0edde2ad1c91d0242cd56e84e25a9c6848793037eec07c3c20cf4457c6c82", "kind": "sprites", "file": "sprites/SHEL_J2_AWAY.spr", "note": {"preview": "sprites/SHEL_J2_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_SHEL_J2", "language": 1033, "codepage": 0, "rva": 17280, "size": 84, "sha256": "38544465fdfd40d8fe5aae4536a50b144437c0bbaacac0f4a6023f0bea99052c", "kind": "text", "file": "text/BEVENT_SHEL_J2.txt"},
+    {"type": "TXT", "name": "SOUNDS_SHEL_J2", "language": 1033, "codepage": 0, "rva": 25544, "size": 98, "sha256": "03986a331dbda357a9b7fee6b71579615aca209aaa164f22b88dde8c74e69c15", "kind": "text", "file": "text/SOUNDS_SHEL_J2.txt"},
+    {"type": "WAV", "name": "GLASSDROP1", "language": 1033, "codepage": 0, "rva": 25648, "size": 9924, "sha256": "ec30bee331d8f41dae31dd0d841d3be8a21eeb61a5ea31069aac561e57231e91", "kind": "sounds", "file": "sounds/GLASSDROP1.wav", "note": {"label": "glassdrop1"}},
+    {"type": "WAV", "name": "GLASSDROP2", "language": 1033, "codepage": 0, "rva": 35576, "size": 4846, "sha256": "c8b5a33d8df5bb1a5a0c0b1e64dc02754516fee9d81a0611e22fa2a8b9db8727", "kind": "sounds", "file": "sounds/GLASSDROP2.wav", "note": {"label": "glassdrop2"}},
+    {"type": "WAV", "name": "GLASSDROP3", "language": 1033, "codepage": 0, "rva": 40424, "size": 4362, "sha256": "9b1dd3fba1c906c06cbab2f7347b9d95584dcc908ca16f194dd7b2bf26996f60", "kind": "sounds", "file": "sounds/GLASSDROP3.wav", "note": {"label": "glassdrop3"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 44792, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 44872, "size": 74, "sha256": "9104317af3d060a99af87f7715fcefbc4eb48b771e3b674f3a3978231a04f7b7", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17200, "size": 76, "sha256": "b391d1f7e5eccc6ca663467240d6096a40050991dd42622f8375e369b160b93f", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Grey Beret.clo",
+  "origin": "installation",
+  "size": 77913,
+  "sha256": "b48cb436799fa06459a1dc7e5b85b604a9046e3d58834984c69dd10875f1c2e8",
+  "manifest": {
+    "source": "Resource/Clothes/Grey Beret.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 8192,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 16384,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 20480,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 36864,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 20480,
+      "size": 8920
+    },
+    "sha256": {
+      "pe/headers.bin": "ed2f68a59ed7bcba51b4d8449887d36a378de3e363df055206cb16a0691bd08e",
+      "pe/.text.bin": "832303d6c342a4d991395e5c3b1a51ca36efb802bd73b64085fc2c56f8cbae11",
+      "pe/.rdata.bin": "062dcd6de0a4d83a4af8df481ef6a934a8f2648f11a449550e47d6c0520dccf2",
+      "pe/.data.bin": "89dde3cbd194e906bd218cc0d51ca8572f4e0bfcdf6e02d4a118c401ef165bcd",
+      "pe/.reloc.bin": "4206b8a5a785bd77b57d9b189aec157b2f9c5899c13e030aa8310c869a5516c8",
+      "pe/debug.bin": "7a687b173c0b5e1609f725fcddc02a0b60008d50b55755098c602b66172f9291"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATBERET", "language": 1033, "codepage": 0, "rva": 21264, "size": 4399, "sha256": "b46602171bc56298995fae77b70bf1ee5fdef25edc6197d87a0134c4a856ce49", "kind": "lnz", "file": "lnz/CLOT_HATBERET.clz"},
+    {"type": "SPR", "name": "CLOT_HATBERET_AWAY", "language": 1033, "codepage": 0, "rva": 25664, "size": 3480, "sha256": "5cd1815d9fdfa555b4fc40a410e70b37df3348735c6b4c791650a5c3fb5f5769", "kind": "sprites", "file": "sprites/CLOT_HATBERET_AWAY.spr", "note": {"preview": "sprites/CLOT_HATBERET_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATBERET", "language": 1033, "codepage": 0, "rva": 21216, "size": 42, "sha256": "a911f8ae01db9e9403fe81b2e7f6b5b5e2fa54c3d27aa4af493f48c14178e3b0", "kind": "text", "file": "text/BEVENT_CLOT_HATBERET.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATBERET", "language": 1033, "codepage": 0, "rva": 29144, "size": 67, "sha256": "2e8af54ac33e5031d546717182ab69f4bf024cd6cdd3846c1baa3856e03342ca", "kind": "text", "file": "text/SOUNDS_CLOT_HATBERET.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 29216, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 29296, "size": 98, "sha256": "6141bca97f1b3b439b8dc205647ea300000550579fd6f0f0c0193a1c57437b4b", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 21136, "size": 76, "sha256": "3fb9f9c52b56270b5eaa37c12a7a297915d2eddde151c2a55cb105d7b80e5b55", "kind": "load info", "file": "load info.json"}
+  ]
+}

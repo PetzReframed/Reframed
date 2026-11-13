@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Green Mittens.clo",
+  "origin": "installation",
+  "size": 79772,
+  "sha256": "ef52815455edddb92e219987a0f211855303d74cd62ef97f3a9c6fd3db4c6514",
+  "manifest": {
+    "source": "Resource/Clothes/Green Mittens.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 17624
+    },
+    "sha256": {
+      "pe/headers.bin": "3ad3f9656c27d2d8a9df69cf11b1eed6a7db40e3b20d24720eca8bf72cee4821",
+      "pe/.text.bin": "19720860860ee5d29ddcaae7d95ef657b9d6875d2e489afe949ddc2ffd9a6bdc",
+      "pe/.rdata.bin": "0e4097800ae3584b49372f4a69c917ac8ce685b2f6f2a8c3899cbf3040c450e5",
+      "pe/.data.bin": "eccfccf9d938f81de5dd42598d5c70d64e786d589595b9c0d937ac9680527567",
+      "pe/.reloc.bin": "63f6d6eaa2a032397474da9f547286874f278e2aa0afc2d4921c64eeec64436c",
+      "pe/debug.bin": "d3fcf7b8cfb15b5c886dfbf33b06824d036140aded68899acb02c471a0e8987f"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Ameoba Pants/pe/.reloc.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "GREENRIB2", "language": 1033, "codepage": 0, "rva": 17296, "size": 2100, "sha256": "86f2d1eb70e225b7d1292ef9ad13828dd0f4389f8ec2cf053e25ce8eeb1b9081", "kind": "bitmaps", "file": "bitmaps/GREENRIB2.bmp"},
+    {"type": "CLZ", "name": "CLOT_MITTENSGREEN", "language": 1033, "codepage": 0, "rva": 19400, "size": 2585, "sha256": "627d4e2ae1d724f1db37383a77874ffe3dbe6890ca3ac78a278ff7cb1b6b7609", "kind": "lnz", "file": "lnz/CLOT_MITTENSGREEN.clz"},
+    {"type": "SPR", "name": "CLOT_MITTENSGREEN", "language": 1033, "codepage": 0, "rva": 21992, "size": 9670, "sha256": "8ef29e0da8d4c6b5fc6354b43a7186a91796e9ad3f8beec2a8a02c1f4c893806", "kind": "sprites", "file": "sprites/CLOT_MITTENSGREEN.spr", "note": {"label": "Green Mittens", "preview": "sprites/CLOT_MITTENSGREEN.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_MITTENSGREEN_AWAY", "language": 1033, "codepage": 0, "rva": 31664, "size": 2020, "sha256": "2aa97e0d296c67702ba8ca4fec8cb64bd88c727f1bcecfb0fe33d68ce5e798ca", "kind": "sprites", "file": "sprites/CLOT_MITTENSGREEN_AWAY.spr", "note": {"preview": "sprites/CLOT_MITTENSGREEN_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_MITTENSGREEN", "language": 1033, "codepage": 0, "rva": 33688, "size": 42, "sha256": "a9d23b327b4b2d82297109ca01df6f39ff1596521d07f3bc89b1ec732dbe7e19", "kind": "text", "file": "text/BEVENT_CLOT_MITTENSGREEN.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_MITTENSGREEN", "language": 1033, "codepage": 0, "rva": 33736, "size": 66, "sha256": "ea89d0c5921d35f080cf922e2ea756c95c6af400307909041f69596ae617c14c", "kind": "text", "file": "text/SOUNDS_CLOT_MITTENSGREEN.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 33808, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 33888, "size": 118, "sha256": "ec5ca4e58a4b0b84e85c801838f965e40b50a347d2319884952b1c4beff349c0", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17216, "size": 76, "sha256": "ee440b031776ee78a88cde8d2357d613708b6fe24a4d33c33750179e733682ff", "kind": "load info", "file": "load info.json"}
+  ]
+}

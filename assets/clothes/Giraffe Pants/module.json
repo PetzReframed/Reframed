@@ -1,0 +1,77 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Giraffe Pants.clo",
+  "origin": "installation",
+  "size": 124848,
+  "sha256": "7386bd5313fd36835a96738c3160832c10913d859b0c9ca497ebb09f128c9f03",
+  "manifest": {
+    "source": "Resource/Clothes/Giraffe Pants.clo"
+  },
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 4096,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 12288,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 16384,
+        "size": 65536,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 81920,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 86016,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 16384,
+      "size": 61840
+    },
+    "sha256": {
+      "pe/headers.bin": "a55a152c880fde6302d093db52514b670bf0d51734670f8f5964f40f30c0337c",
+      "pe/.text.bin": "7745fbc58569a6b526d87bfebc7e006d9aa8e0d7aa7ffdffa671a9aa12de41ff",
+      "pe/.rdata.bin": "2cdebd12e1e15da5f33efe21cbdb4b3879aa2840ce507be6c00ac5fc5635295f",
+      "pe/.data.bin": "26a4789170c6b42c65471354c1682b6df521b2c416c7ef5f8dfade73f2c766cf",
+      "pe/.reloc.bin": "53a77443a8d60c6fbed7fdd184b86d915668529b980f302a0a93e9c7b1579039",
+      "pe/debug.bin": "88317a8390c37611098541436f39c0ef9a649708f57afe74d76a1a96b6e6c707"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Vest/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Mittens/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "BMP", "name": "GIRAFFE2", "language": 1033, "codepage": 0, "rva": 70672, "size": 2100, "sha256": "a28a4d288a72dcf92940922549d30247c958b8be46d9a0a6b077288418923be8", "kind": "bitmaps", "file": "bitmaps/GIRAFFE2.bmp"},
+    {"type": "BMP", "name": "GIRAFFE3", "language": 1033, "codepage": 0, "rva": 72776, "size": 5172, "sha256": "8df5fd2cf4528f3a9bc4c4521d349f1d17d0ab9657072d8ec04fcd3f2affea87", "kind": "bitmaps", "file": "bitmaps/GIRAFFE3.bmp"},
+    {"type": "CLZ", "name": "CLOT_PANTSGIRAFFE", "language": 1033, "codepage": 0, "rva": 17408, "size": 2542, "sha256": "81c06306b23c37635b3f1e027d60fd7a618a80ad10d3fa98dd2032d5d9f3ffa7", "kind": "lnz", "file": "lnz/CLOT_PANTSGIRAFFE.clz"},
+    {"type": "SPR", "name": "CLOT_PANTSGIRAFFE", "language": 1033, "codepage": 0, "rva": 19952, "size": 45293, "sha256": "a94502e7202479f826eb46f5f7fa7da73325d20d315d02dc4b7878eee0e85875", "kind": "sprites", "file": "sprites/CLOT_PANTSGIRAFFE.spr", "note": {"label": "Giraffe Pants", "preview": "sprites/CLOT_PANTSGIRAFFE.preview.png (all frames, game palette)"}},
+    {"type": "SPR", "name": "CLOT_PANTSGIRAFFE_AWAY", "language": 1033, "codepage": 0, "rva": 65248, "size": 5418, "sha256": "2c1333266a3d43b672ac29291bfa5de002c8d26267d8113b24280f254f307ae7", "kind": "sprites", "file": "sprites/CLOT_PANTSGIRAFFE_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSGIRAFFE_AWAY.preview.png (all frames, game palette)"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSGIRAFFE", "language": 1033, "codepage": 0, "rva": 17360, "size": 42, "sha256": "c44b51141227df5b5b76bfd172ff43e3a91bf338b897be854273f50f68291126", "kind": "text", "file": "text/BEVENT_CLOT_PANTSGIRAFFE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSGIRAFFE", "language": 1033, "codepage": 0, "rva": 77952, "size": 66, "sha256": "79ae3e0a4bdc230de6acba930377aeb75ca6a780dc5b3d2a16a47ab591c9df3c", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSGIRAFFE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 78024, "size": 78, "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 78104, "size": 118, "sha256": "318b401b61cac9405651555fe5d5ab9b35c4f71369e01fcccc21c8c7ac452b65", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 17280, "size": 76, "sha256": "8ccb8c04476025d7bc2867962a46ca33dd64c9cb129caf6daf4148493c50005c", "kind": "load info", "file": "load info.json"}
+  ]
+}

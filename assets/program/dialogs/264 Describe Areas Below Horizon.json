@@ -1,0 +1,24 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Describe Areas Below Horizon",
+  "x": 0,
+  "y": 0,
+  "width": 314,
+  "height": 154,
+  "style": "0x80C000C0",
+  "exStyle": "0x00000000",
+  "helpId": 0,
+  "menu": 206,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 10001, "class": "Button", "text": "Next", "x": 199, "y": 131, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 10000, "class": "Button", "text": "Prev", "x": 64, "y": 132, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4974, "class": "Static", "text": "", "x": 13, "y": 14, "width": 51, "height": 65, "style": "0x40000007", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Now that you've described the overall properties for this playscene, you can define smaller regions with different properties.", "x": 70, "y": 18, "width": 214, "height": 21, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Click on the \"New Area\" button below.  Like the horizon tool, you can grab the edges to reshape it.  You can also drag it around.  ", "x": 69, "y": 42, "width": 229, "height": 20, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "When it's properly positioned, right click to change the area's properties.", "x": 69, "y": 66, "width": 238, "height": 12, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1258, "class": "Button", "text": "New Area", "x": 90, "y": 98, "width": 61, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1236, "class": "Button", "text": "Remove All", "x": 177, "y": 98, "width": 61, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

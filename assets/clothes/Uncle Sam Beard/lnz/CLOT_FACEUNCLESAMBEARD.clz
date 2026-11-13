@@ -1,0 +1,28 @@
+[Add Clothing] ; Uncle Sam Beard
+;kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,EarringL,EarringR,NoseThing,Glasses
+NoseThing
+; textures                           isremapable    width height (optional)
+\art\textures\hair10.bmp             1
+end ; textures
+; petscale  ballscale  baseBallSize
+  110        104        25
+;bBall	offset       color  outCol  fuzz  colGroup  outType  size  texture
+#2.A ; Dog
+-51  0,	7,	-5   15     15      0     0         -1      15    -1
+#1 ; Cat
+-7   0,	10,	-5    15     15      0     0         -1      15    -1
+##  
+;
+0   	-12,	20,	 -10     19     25      3     0         0     50    0
+0   	0,	28,	 -10     19     25      3     0        -1     50    0
+0   	12,	20,	 -10     19     25      3     0         0     50    0
+0   	-15,	15,	5     19     25      3     0         0     50    0
+0   	0,	23,	5     19     25      3     0        -1     50    0
+0   	15,	15,	0     19     25      3     0         0     50    0
+0   	0,	45,	-5     19     25      3     0         0     50    0
+end ; add balls
+;start end  	fuzz  	col  	lfCol  	rtCol 	sThck 	eThick 	fulloutline
+;1    	7      0     	-1   	25   	25   	50    	50    	0, 0, 
+;3    	9      0     	-1   	25   	25   	50    	50    	0, 0, 
+end ; linez
+
