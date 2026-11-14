@@ -1,4 +1,8 @@
 {"entries":[
+ {"version":"1.1.0","date":"2026-11-15","summary":"Welcome page update and fixes.","changes":[
+  "The Welcome page has Play, Files and Discord buttons, a smaller logo, and shows what is new in every version.",
+  "The Intro pages no longer have a Help button."
+ ]},
  {"version":"1.0.0","date":"2026-11-14","summary":"Working version of the game with minimal bugs.","changes":[
   "Pictures are kept as JPEG XL, so the game downloads less and your photos take less space in the browser.",
   "Fixed a game stop when a dog swapped a toy for a Stick or a Bone.",
