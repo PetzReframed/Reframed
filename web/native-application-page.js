@@ -15,7 +15,7 @@ import {nativeUnixTime} from './browser-system-time.js';
 import {loadNativeApplicationAssets} from './native-asset-store.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserRateOverlaySetting,createBrowserRateOverlay} from './browser-rate-overlay.js';
-import {BROWSER_FPS_OVERLAY_CONTROL,BROWSER_GPU_DRAWING_CONTROL,createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,browserVoiceFeedbackHidden,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,BROWSER_PIGS_BUNNIES_CONTROL,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting} from './browser-general-options-extension.js';
+import {BROWSER_FPS_OVERLAY_CONTROL,BROWSER_GPU_DRAWING_CONTROL,createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,browserVoiceFeedbackHidden,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,BROWSER_PIGS_BUNNIES_CONTROL,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting} from './browser-general-options-extension.js';
 import {detectBrowserGpu} from './browser-gpu-detection.js';
 import {browserImportPetKeys,browserImportFromKeys,BROWSER_LOCAL_PET_DELETE_KEY,browserPlayerFileKeys,browserLocalFilesKeys,browserSelectSkinzKeys,createBrowserApplicationMenuPlatform} from './browser-application-menu-platform.js';
 import {createBrowserPlayerTransferPanel} from './browser-player-transfer-panel.js';
@@ -78,7 +78,11 @@ export function createBrowserGameStatus({status,viewport}){
  return Object.freeze({show,hide,position});
 }
 
-export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=null,language=null,locale='en',i18n=createBrowserI18n({locale})}={}){
+// introPictures (app.js): settles when the Intro pages' JPEG XL pictures, decoded after the page has started, are in
+// uiConfiguration.introPages; the game is made after it, or after INTRO_PICTURES_WAIT_MS, unless the start skips the
+// Intro pages (browser-intro-pages.js).
+const INTRO_PICTURES_WAIT_MS=2000;
+export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=null,language=null,locale='en',i18n=createBrowserI18n({locale}),introPictures=null}={}){
  const {t}=i18n,availability=createUiAvailability(uiConfiguration);
  const doc=root.ownerDocument,view=doc.defaultView;if(!doc||!view)throw Error('Game page requires a DOM owner.');
  let optionStorage=null;try{optionStorage=view.localStorage;}catch{}
@@ -90,7 +94,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  language??=createBrowserLanguageSettings({storage:optionStorage});doc.documentElement.lang=i18n.locale;
  const photoFormat=createBrowserPhotoFormatSettings({storage:optionStorage});
  const petAutosave=createBrowserPetAutosaveSettings({storage:optionStorage});
- const petLimit=createBrowserPetLimitSetting({storage:optionStorage,defaultMaxPets:uiConfiguration.maxPets,maxPetsCap:uiConfiguration.maxPetsCap}),runtimeConfiguration={...uiConfiguration,maxPets:petLimit.current};
+ const petLimit=createBrowserPetLimitSetting({storage:optionStorage,defaultMaxPets:uiConfiguration.maxPets,maxPetsCap:uiConfiguration.maxPetsCap}),runtimeConfiguration={...uiConfiguration,maxPets:petLimit.current,...(new URLSearchParams(view.location?.search??'').get('assets')==='all'?{assetDelivery:'all'}:{})};
  const page=doc.createElement('main'),start=doc.createElement('button'),fileInput=doc.createElement('input'),status=doc.createElement('p'),viewport=doc.createElement('div'),workspace=doc.createElement('div'),overlay=doc.createElement('div'),progress=doc.createElement('p');
  fileInput.type='file';fileInput.accept='.pet';fileInput.hidden=true;
  // The start button shows the game icon (web/icons, drawn by tools/make_site_icons.py) in place of the word: style.css
@@ -254,6 +258,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const pigsBunniesSetting=createBrowserPigsBunniesSetting({storage:optionStorage,fallback:uiConfiguration.pigsBunnies===true}); //Adoptable pigs and bunnies (port setting, a choice per animal: File > Local Files' Pigz and Bunnyz boxes; read at load)
  const neglectOfflineSetting=createBrowserNeglectOfflineSetting({storage:optionStorage,fallback:uiConfiguration.preventOfflineNeglect===true});
  const neglectPutAwaySetting=createBrowserNeglectPutAwaySetting({storage:optionStorage,fallback:uiConfiguration.preventPutAwayNeglect===true});
+ const catsEatMiceSetting=createBrowserCatsEatMiceSetting({storage:optionStorage,fallback:uiConfiguration.catsEatMice===true}); //Cats hunt and eat mice (port setting, General Options; off by default)
  const voiceFeedbackSetting=createBrowserVoiceFeedbackSetting({storage:optionStorage}),voiceFeedbackShown=()=>voiceFeedbackSetting.enabled&&!browserVoiceFeedbackHidden(availability);
  voiceFeedbackSetting.subscribe(on=>{if(!on)voiceFeedback?.hide();});
  async function voiceController(){
@@ -338,13 +343,21 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // The first update builds the scene the original chose; progress stays until it has run.
  // A scene queued while playing (Go To, Adopt Now, the Case; SetArea 4ceb10) is built by the next timer: progress
  // stays from the request until an update after it has run, the new scene's first frame. Nothing is watched otherwise.
- let building=0;
+ let building=0,watching=false,roomWait=false; // roomWait: a room's files are being fetched (assetStatus below)
  function awaitUpdate(scene,tick){
-  const own=++building;showProgress(scene?t('progress.buildScene',{scene}):t('progress.buildFirst'),true);
-  const watch=()=>{if(own!==building)return;const current=application.snapshot();if(phase!=='playing'||typeof tick!=='number'||current?.state==='failed'||current?.tick!==tick)hideProgress();else view.requestAnimationFrame(watch);};view.requestAnimationFrame(watch);
+  const own=++building;watching=true;showProgress(scene?t('progress.buildScene',{scene}):t('progress.buildFirst'),true);
+  const watch=()=>{if(own!==building)return;const current=application.snapshot();if(phase!=='playing'||typeof tick!=='number'||current?.state==='failed'||current?.tick!==tick){watching=false;if(!roomWait)hideProgress();}else view.requestAnimationFrame(watch);};view.requestAnimationFrame(watch);
  }
  function awaitFirstUpdate(){const first=application.snapshot();awaitUpdate(first?.scene,first?.tick);}
  function sceneLoad({scene,tick}){if(phase==='playing')awaitUpdate(scene,tick);}
+ // Load on demand (native-asset-store.js): a room's files are fetched in the update that builds it (or, for the saved room, before the start); the world is held meanwhile.
+ function assetStatus({state,room,percent}={}){
+  if((phase!=='playing'&&phase!=='initializing')||!room)return;
+  // 'ready' can arrive after the scene watch has seen the new room's first update: the line goes with whichever comes last.
+  if(state==='ready'){roomWait=false;if(phase==='playing'&&!watching)hideProgress();else showProgress(phase==='playing'?t('progress.buildScene',{scene:room}):t('progress.start'),true);return;}
+  if(state!=='loading'&&state!=='waiting'&&state!=='updated')return;
+  roomWait=true;showProgress(state==='loading'?t('progress.loadRoom',{scene:room,percent:percent??0}):state==='waiting'?t('progress.waitRoom',{scene:room}):t('progress.updatedRoom'),true);
+ }
  // The start has reached the game once an update has run: its record is cleared and the note about an earlier start goes.
  function startReached(first){const watch=()=>{if(phase!=='playing')return;if(application.snapshot()?.tick!==first){startRecord?.finish();interrupted.hidden=true;savedData.begin();}else view.setTimeout(watch,250);};watch();}
  // On the main thread, let the progress text paint before a long synchronous step.
@@ -374,11 +387,12 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
     phase='loading';runFace();spinner.style.display='';showProgress(t('progress.files'));
    }
    Object.assign(runtimeConfiguration,modBoot.begin());await moveCustomBreeds();runtimeConfiguration.customBreedsActive=customBreedsStored();runtimeConfiguration.localFilesOff=localFilesOff();runtimeConfiguration.localFilesActive=localFilesStored()||runtimeConfiguration.localFilesOff!==null;
-   const owners={container:workspace,language,photoFormat,petAutosave,onAutosaveStatus,helpMenu,onHelpMenuRequest:requestHelpContent,onJukeboxRequest:value=>jukeboxPanel.open(value),onRehomeRequest:kind=>void rehomingPanel.open(kind),onRehomeConfirm:()=>rehomingPanel.confirmVisit(),onVaseSendRequest:value=>vaseSendPanel.open(value),optionStorage:optionStorage,audioContext:backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,gpuDrawing:gpuDrawingSetting,voiceFeedback:voiceFeedbackSetting,weatherFast:weatherFastSetting,pigsBunnies:pigsBunniesSetting,neglectOffline:neglectOfflineSetting,neglectPutAway:neglectPutAwaySetting,onCloseRequest:request=>closeGame(request,{nativeExit:true}),onFailure:failed,onImportRequest:requestImport,onPlayerFilesRequest:requestPlayerFiles,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
+   const owners={container:workspace,language,photoFormat,petAutosave,onAutosaveStatus,helpMenu,onHelpMenuRequest:requestHelpContent,onJukeboxRequest:value=>jukeboxPanel.open(value),onRehomeRequest:kind=>void rehomingPanel.open(kind),onRehomeConfirm:()=>rehomingPanel.confirmVisit(),onVaseSendRequest:value=>vaseSendPanel.open(value),optionStorage:optionStorage,audioContext:backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,gpuDrawing:gpuDrawingSetting,voiceFeedback:voiceFeedbackSetting,weatherFast:weatherFastSetting,pigsBunnies:pigsBunniesSetting,neglectOffline:neglectOfflineSetting,neglectPutAway:neglectPutAwaySetting,catsEatMice:catsEatMiceSetting,onCloseRequest:request=>closeGame(request,{nativeExit:true}),onFailure:failed,onImportRequest:requestImport,onPlayerFilesRequest:requestPlayerFiles,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,onAssetStatus:assetStatus,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
-   if(host?.browserNativeApplicationWorkerAvailable(view)&&!capabilities?.missing.worker.length){await storage();application=await host.createBrowserNativeApplicationWorker({uiConfiguration:runtimeConfiguration,...owners});}
-   else{const [{createBrowserNativeApplication},{payload,assets}]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationAssets({delivery:runtimeConfiguration.assetDelivery,onProgress:loaderProgress}),storage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()).then(value=>playsceneStorage=value),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()).then(value=>photoStorage=value),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage()).then(value=>uploadStorage=value)]);
-    loaderProgress({stage:'prepare'});await painted();application=await createBrowserNativeApplication({uiConfiguration:runtimeConfiguration,payload,payloadOwned:true,assets,petStorage,playsceneStorage,photoStorage,uploadStorage,...owners});}
+   const introReady=()=>introPictures&&uiConfiguration.skipPregame!==true?Promise.race([introPictures,new Promise(resolve=>view.setTimeout(resolve,INTRO_PICTURES_WAIT_MS))]):null;
+   if(host?.browserNativeApplicationWorkerAvailable(view)&&!capabilities?.missing.worker.length){await storage();await introReady();application=await host.createBrowserNativeApplicationWorker({uiConfiguration:runtimeConfiguration,...owners});}
+   else{const [{createBrowserNativeApplication},{payload,assets}]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationAssets({delivery:runtimeConfiguration.assetDelivery,onProgress:loaderProgress,onStatus:assetStatus}),storage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()).then(value=>playsceneStorage=value),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()).then(value=>photoStorage=value),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage()).then(value=>uploadStorage=value)]);
+    loaderProgress({stage:'prepare'});await painted();await introReady();application=await createBrowserNativeApplication({uiConfiguration:runtimeConfiguration,payload,payloadOwned:true,assets,petStorage,playsceneStorage,photoStorage,uploadStorage,...owners});}
    if(phase==='failed')return;phase='initializing';noteStartStep('initialize');showProgress(t('progress.start'),true);if(application.runtime!=='worker')await painted();if(phase==='failed')return;const initialized=await application.initialize();if(phase==='failed')return;if(initialized!==true)throw Error('Application initialization did not succeed.');
    application.start();if(phase==='failed')return;phase='playing';noteStartStep('first scene');gameStatus.hide();if(restoreNotice){gameStatus.show(restoreNotice,'status',{duration:20000});restoreNotice=null;}if(localFilesReopen){const place=localFilesReopen;localFilesReopen=null;openLocalFiles(place);}sampleWhilePlaying();watchToyCar();awaitFirstUpdate();startReached(application.snapshot()?.tick);modBoot.confirm(()=>phase==='playing'?application.snapshot()?.tick??null:null);if(runtimeConfiguration.localFilesActive)void Promise.resolve(application.localFiles?.snapshot()).then(held=>{if(phase==='playing'&&held?.failed.length)gameStatus.show(t('localFiles.notice.failed',{count:held.failed.length}),'status',{duration:12000});}).catch(reason=>view.console.error(reason));void startVoice().catch(reason=>view.console.error(reason));
   }catch(reason){failed(reason);}
@@ -422,11 +436,11 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // Each transfer opens its own store connections: before Run and after Close
  // game the page holds none. importing also blocks Run, saving and closing.
  async function playerBackup(work){
-  importing=true;controls();let pets=null,playscenes=null,photos=null,uploads=null,localFiles=null;
-  try{const [backup,scenes,pictures,files]=await Promise.all([import('./browser-player-backup.js'),import('./browser-native-playscene-storage.js'),import('./browser-native-photo-storage.js'),import('./browser-native-upload-storage.js')]);pets=await openBrowserNativePetStorage();playscenes=await scenes.openBrowserNativePlaysceneStorage();photos=await pictures.openBrowserNativePhotoStorage();uploads=await files.openBrowserNativeUploadStorage();const local=await import('./browser-local-files-store.js');localFiles=await local.openBrowserLocalFilesStore({configuration:uiConfiguration});
+  importing=true;controls();let pets=null,playscenes=null,photos=null,uploads=null,localFiles=null,framePictures=null;
+  try{const [backup,scenes,pictures,files]=await Promise.all([import('./browser-player-backup.js'),import('./browser-native-playscene-storage.js'),import('./browser-native-photo-storage.js'),import('./browser-native-upload-storage.js')]);pets=await openBrowserNativePetStorage();playscenes=await scenes.openBrowserNativePlaysceneStorage();photos=await pictures.openBrowserNativePhotoStorage();uploads=await files.openBrowserNativeUploadStorage();const local=await import('./browser-local-files-store.js');localFiles=await local.openBrowserLocalFilesStore({configuration:uiConfiguration});framePictures=await(await import('./browser-picture-storage.js')).openBrowserPictureStorage(); //the pictures put into picture frames
    // The player's local files (File > Local Files...) travel in the same ZIP; afterwards the start-up key matches the store.
-   const done=await work(backup,{pets,playscenes,photos,uploads,localFiles,settings:optionStorage?backup.createBrowserSettingsBackupStore(optionStorage):null});const kept=await localFiles.list();local.setBrowserLocalFilesActive(optionStorage,kept.length);local.setBrowserLocalBreedsActive(optionStorage,kept);return done;}
-  finally{pets?.close();playscenes?.close();photos?.close();uploads?.close();localFiles?.close();importing=false;controls();}
+   const done=await work(backup,{pets,playscenes,photos,uploads,localFiles,framePictures,settings:optionStorage?backup.createBrowserSettingsBackupStore(optionStorage):null});const kept=await localFiles.list();local.setBrowserLocalFilesActive(optionStorage,kept.length);local.setBrowserLocalBreedsActive(optionStorage,kept);return done;}
+  finally{pets?.close();playscenes?.close();photos?.close();uploads?.close();localFiles?.close();framePictures?.close();importing=false;controls();}
  }
  const count=(n,word)=>t('count.'+word.replace(' ','_'),{count:n}),report=(text,role='status',options)=>gameStatus.show(text,role,options);
  const items=i18n.list; //"1 pet, 1 playscene and 1 photo"
@@ -434,8 +448,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  async function backUpPlayer(deliver=null){
   if(!browserPlayerFileKeys('backup').every(availability.allowed)||importing||saving||!BACKUP_PHASES.includes(phase))return false;
   try{return await playerBackup(async(backup,stores)=>{const result=await backup.exportBrowserPlayerBackup(stores);
-   if(!result.pets&&!result.playscenes&&!result.photos&&!result.uploads&&!result.localFiles&&!result.settings){report(t('backup.none'));return false;}
-   const said={items:items([count(result.pets,'pet'),count(result.playscenes,'playscene'),count(result.photos,'photo'),...(result.uploads?[count(result.uploads,'uploaded file')]:[]),...(result.localFiles?[t('backup.localFiles',{count:result.localFiles,size:megabytes(result.localFileBytes)})]:[]),...(result.settings?[t('backup.settings')]:[])]),savedNote:['playing','stopped'].includes(phase)?t('backup.savedNote'):''};report(deliver?.(result.file)===true?t('backup.downloaded',{...said,size:browserBackupSize(result.file.size,t)}):t('backup.complete',said),'status',{duration:6000});return result;});}
+   if(!result.pets&&!result.playscenes&&!result.photos&&!result.uploads&&!result.localFiles&&!result.framePictures&&!result.settings){report(t('backup.none'));return false;}
+   const said={items:items([count(result.pets,'pet'),count(result.playscenes,'playscene'),count(result.photos,'photo'),...(result.uploads?[count(result.uploads,'uploaded file')]:[]),...(result.localFiles?[t('backup.localFiles',{count:result.localFiles,size:megabytes(result.localFileBytes)})]:[]),...(result.framePictures?[count(result.framePictures,'frame picture')]:[]),...(result.settings?[t('backup.settings')]:[])]),savedNote:(['playing','stopped'].includes(phase)?t('backup.savedNote'):'')+(result.framePicturesLeftOut?t('backup.framePicturesLeftOut',{count:result.framePicturesLeftOut}):'')};report(deliver?.(result.file)===true?t('backup.downloaded',{...said,size:browserBackupSize(result.file.size,t)}):t('backup.complete',said),'status',{duration:6000});return result;});}
   catch(reason){report(t('backup.failed',{message:reason.message}),'alert');view.console.error(reason);throw reason;}
  }
  // The menu bar's two icons (port additions; browser-back-up-now.js), or the touch bar's in phone mode. The save icon runs

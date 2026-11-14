@@ -3,6 +3,7 @@ import {BROWSER_PET_LIMIT_CONTROL,BROWSER_PET_LIMIT_DEFAULT_CAP} from './browser
 import {browserCheatControlKey} from './browser-cheat-options.js';
 import {browserCheatConfirm} from './browser-cheat-confirm.js';
 import {buildBrowserCheatHostSection} from './browser-cheat-hosts-panel.js';
+import {buildBrowserCheatRoomItemSection} from './browser-cheat-room-items-panel.js';
 // Options > Cheat Options: the controls of the classic port panel made by
 // browser-options-panels.js (its helpers are passed in). Every action has its
 // own control key (browserCheatControlKey); a hidden action is left out and a
@@ -55,9 +56,10 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  }
  add(panels.rooms,node('p',t('cheats.room.note')));
  const hostSection=buildBrowserCheatHostSection(p,{node,button,run,enabled,isActive,visible:()=>!panels.rooms.hidden,cheats,t,control,section:label=>section(label,panels.rooms),summary,show:state=>show(state),refresh:()=>refresh()});
+ const itemSection=buildBrowserCheatRoomItemSection(p,{node,button,enabled,isActive,cheats,t,control,section:label=>section(label,panels.rooms),summary,show:state=>show(state)});
  function showRoom(){const room=p.status?.room;roomSummary.textContent=room?.name?t('cheats.room.current',{room:room.name}):t('cheats.room.unavailable');
   for(const [kind,{select,note}]of Object.entries(roomFields)){const value=room?.[kind];options(select,(value?.choices??[]).map(choice=>[choice.value,t('cheats.'+kind+'.'+choice.value)]),false);select.value=value?.mode??'';for(const option of select.children)option.disabled=value?.enabled===false&&option.value!=='natural';note.textContent=value?.reason??(kind==='weather'&&value?.active?t('cheats.weather.current',{weather:t('cheats.weather.'+value.active)}):'');}
-  hostSection.show();
+  hostSection.show();itemSection.show();
  }
  const petSection=section(t('cheats.pet'));petSection.appendChild(node('p',t('cheats.saveNote')));
  // Pets in the Case (awayPets) are listed too, for the neglect cheats only.

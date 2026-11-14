@@ -40,6 +40,7 @@ import {createNativePetTricks} from './native-pet-tricks.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 import {isNativeAlpoSpriteTable} from './native-alpo-sprite-tables.js';
+import {createNativeCatMouseFood} from './native-cat-mouse-food.js';
 //Full Pet+7944ffea0..5008f3. Reaction virtuals retain their individual boundaries.
 export function createNativePetEventDispatch(world){
  const nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0,known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native pet event dispatch requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native pet event dispatch requires synchronous ${n}.`);return r;};
@@ -181,7 +182,8 @@ export function createNativePetEventDispatch(world){
  }
  //501f50..501f6d: reaction to the eat event (10). Release the mouth script
  // (+3a0(-1, 666)), then remove the eaten sprite through its +6c(1).
- function eatenReaction(actor,event){child(actor,actor.execution.field0,0x3a0,-1,0x29a);const target=event.field8.fieldc,table=target.execution.field0;return world.invokeNativePetEventDispatchVirtual===undefined?createNativeActorRemoval(world).invoke(target,table,0x6c,1):call('invokeNativePetEventDispatchVirtual',target,table,0x6c,1);}
+ // Cats eat mice (port addition): an eaten Mouse goes home instead (native-cat-mouse-food.js).
+ function eatenReaction(actor,event){child(actor,actor.execution.field0,0x3a0,-1,0x29a);const target=event.field8.fieldc,table=target.execution.field0;if(world.takeNativeEatenMouseHome===undefined?createNativeCatMouseFood(world).eaten(target):low(call('takeNativeEatenMouseHome',target)))return;return world.invokeNativePetEventDispatchVirtual===undefined?createNativeActorRemoval(world).invoke(target,table,0x6c,1):call('invokeNativePetEventDispatchVirtual',target,table,0x6c,1);}
  //502880..502a12: self-sent events are ignored. Paint14 sets the painted
  // byte; Paint14 and Used20 both add GoalPainted67 at fixed priority99.
  // The caller's priority is unused. The GoalToken occupies frame+8.

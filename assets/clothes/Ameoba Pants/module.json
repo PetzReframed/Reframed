@@ -59,7 +59,7 @@
     }
   },
   "entries": [
-    {"type": "BMP", "name": "AMEOBA", "language": 1033, "codepage": 0, "rva": 17280, "size": 2100, "sha256": "03f47d81732ba95066430841eb8dcb4b734babdde4fdcfd95c14892ab6b949fa", "kind": "bitmaps", "file": "bitmaps/AMEOBA.bmp"},
+    {"type": "BMP", "name": "AMEOBA", "language": 1033, "codepage": 0, "rva": 17280, "size": 2100, "sha256": "03f47d81732ba95066430841eb8dcb4b734babdde4fdcfd95c14892ab6b949fa", "kind": "bitmaps", "file": "bitmaps/AMEOBA.jxl", "picture": {"sha256": "03f47d81732ba95066430841eb8dcb4b734babdde4fdcfd95c14892ab6b949fa", "size": 2100, "width": 32, "height": 32, "bits": 8, "head": "424d340800000000000032040000280000002000000020000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_PANTSAMEOBA", "language": 1033, "codepage": 0, "rva": 19432, "size": 1511, "sha256": "5f4431a310adc40fbfe121726ab5105fcfefa3b291b891f32037a6de46151425", "kind": "lnz", "file": "lnz/CLOT_PANTSAMEOBA.clz"},
     {"type": "SPR", "name": "CLOT_PANTSAMEOBA", "language": 1033, "codepage": 0, "rva": 20944, "size": 46008, "sha256": "0151d96a592e96e1e1b1c6edf0e093f6fe0eac203f733c4d22cde8be8bc51e80", "kind": "sprites", "file": "sprites/CLOT_PANTSAMEOBA.spr", "note": {"label": "Ameoba Pants", "preview": "sprites/CLOT_PANTSAMEOBA.preview.png (all frames, game palette)"}},
     {"type": "SPR", "name": "CLOT_PANTSAMEOBA_AWAY", "language": 1033, "codepage": 0, "rva": 66952, "size": 5503, "sha256": "416c6d0abdf45529153e4ac8ccb3999498e65cc51591e21c77be670749685986", "kind": "sprites", "file": "sprites/CLOT_PANTSAMEOBA_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSAMEOBA_AWAY.preview.png (all frames, game palette)"}},

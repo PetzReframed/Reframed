@@ -62,7 +62,7 @@
     "pe/.text.bin": "clothes/Blue Mittens/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "BLUESOCKS", "language": 1033, "codepage": 0, "rva": 17264, "size": 2100, "sha256": "b561ab7ca8ab9cacf06099b0421703610d272d13740950c50e657b67a80e0031", "kind": "bitmaps", "file": "bitmaps/BLUESOCKS.bmp"},
+    {"type": "BMP", "name": "BLUESOCKS", "language": 1033, "codepage": 0, "rva": 17264, "size": 2100, "sha256": "b561ab7ca8ab9cacf06099b0421703610d272d13740950c50e657b67a80e0031", "kind": "bitmaps", "file": "bitmaps/BLUESOCKS.jxl", "picture": {"sha256": "b561ab7ca8ab9cacf06099b0421703610d272d13740950c50e657b67a80e0031", "size": 2100, "width": 32, "height": 32, "bits": 8, "head": "424d340800000000000032040000280000002000000020000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_SOXBLUE", "language": 1033, "codepage": 0, "rva": 19368, "size": 5446, "sha256": "5e1118a9c607f5f17dc1ea927dc85373eb5597b01b4f4050790b3dbf89893c6f", "kind": "lnz", "file": "lnz/CLOT_SOXBLUE.clz"},
     {"type": "SPR", "name": "CLOT_SOXBLUE", "language": 1033, "codepage": 0, "rva": 24816, "size": 9144, "sha256": "229df8ed137c344c8ceda48ddd914cbc9ffb92e3f526590b608fc2f87dd86349", "kind": "sprites", "file": "sprites/CLOT_SOXBLUE.spr", "note": {"label": "Blue Socks", "preview": "sprites/CLOT_SOXBLUE.preview.png (all frames, game palette)"}},
     {"type": "SPR", "name": "CLOT_SOXBLUE_AWAY", "language": 1033, "codepage": 0, "rva": 33960, "size": 1918, "sha256": "f11613556fbec24e3afedfd3c0f4f38a813bb46d2295e3bad217f3823234abfe", "kind": "sprites", "file": "sprites/CLOT_SOXBLUE_AWAY.spr", "note": {"preview": "sprites/CLOT_SOXBLUE_AWAY.preview.png (all frames, game palette)"}},

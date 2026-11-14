@@ -1,11 +1,11 @@
 """Reject incomplete visual coverage, not merely successful drag input."""
 import subprocess,unittest
 from pathlib import Path
-from tests.native_case_motion_observer import accept,accept_native20,instrument
+from tests.native_case_motion_observer import accept,accept_native20,instrument,PANEL
 
 class CaseMotionObserver(unittest.TestCase):
     def rows(self):
-        return [{'frame':leg*10+frame,'leg':leg,'phase':0.5,'x':100,'y':80,'dx':-3,'dy':1,'left':99,'top':81,'panel':{'width':108,'height':68,'compared':7344,'mismatch':0}} for leg in (0,1) for frame in range(3)]
+        return [{'frame':leg*10+frame,'leg':leg,'phase':0.5,'x':100,'y':80,'dx':-3,'dy':1,'left':99,'top':81,'panel':{'width':PANEL[0],'height':PANEL[1],'compared':PANEL[0]*PANEL[1],'mismatch':0}} for leg in (0,1) for frame in range(3)]
 
     def test_complete_frames_and_negative_js_rounding(self):
         accept(self.rows(),40)

@@ -180,7 +180,7 @@ test('a stored file must already be exactly what the window stores, in a folder 
  code(()=>checkLocalFile('skinz','p.bmp',png(800,600)),'stored','bytes');
 });
 test('the folder table: every kind has one folder that takes it, the others say why they take nothing',()=>{
- assert.deepEqual(LOCAL_FILE_FOLDERS.map(f=>f.id),['petz','skinz','songz','catz','dogz','pigz','bunnyz','palettes','toyz','clothes','area']);
+ assert.deepEqual(LOCAL_FILE_FOLDERS.map(f=>f.id),['petz','skinz','songz','catz','dogz','pigz','bunnyz','palettes','toyz','clothes','area','hostz']);
  for(const [kind,row]of Object.entries(LOCAL_FILE_KINDS))assert.equal(LOCAL_FILE_FOLDERS.find(f=>f.id===row.folder).accepts,kind);
  // Petz, first: the player's pets, in the game's pet storage (Adopted Petz). Nothing of it is this store's or its backup's,
  // a pet is never a stored kind, and its folder has no check boxes.
@@ -359,6 +359,18 @@ test('the pig and bunny folders list what the game holds: nothing with the switc
  assert.deepEqual([folders(on).pigz,folders(on).bunnyz,folders(on).dogz,folders(on).catz],[[{name:'Pig.pig',size:2}],[{name:'Bunny.bunny',size:3}],[],[]]);
 });
 
+test('the Hosts folder lists the room hosts, which are no files: each box is kept by its host\'s LnZ name',()=>{
+ const hostz=LOCAL_FILE_FOLDERS.at(-1);assert.deepEqual([hostz.id,hostz.path,hostz.accepts,hostz.unsupported,hostz.offer,hostz.hosts,hostz.switch,hostz.backup],['hostz','C:\\Petz\\Resource\\Area',undefined,'host',true,true,undefined,undefined]);
+ // The playscene files of the folder whose path it shares are not its rows.
+ const fs=createBrowserRuntimeFilesystem({files:[{path:'C:\\Petz\\Resource\\Area\\Arabia.env',bytes:Uint8Array.of(1,2)}],directories:['C:\\Petz','C:\\Petz\\Skinz','C:\\Petz\\Resource\\Songz'],currentDirectory:'C:\\Petz'});
+ const folders=createBrowserLocalFilesRuntime({filesystem:fs,open:store([]).open}).snapshot().folders,rows=folders.find(f=>f.id==='hostz').originals;
+ assert.deepEqual(rows.map(r=>r.name),['pg-FantCasthost.lnz','bn-FantCasthost.lnz','bd-southhost.lnz','ta-southhost.lnz','mt-arabhost.lnz','si-arabhost.lnz','dh-circhost.lnz','rb-circhost.lnz','ch-westhost.lnz','ac-westhost.lnz','sd-snowhost.lnz','rd-snowhost.lnz']);
+ assert.deepEqual(rows[4],{name:'mt-arabhost.lnz',size:0,room:'arabia',breed:'Mutt',species:'dog'});assert.deepEqual(folders.find(f=>f.id==='area').originals,[{name:'Arabia.env',size:2}]);
+ assert.equal(localFilesOff(rows.map(r=>localFileOffKey('hostz',r.name))).size,12,'every host has a box the list keeps');code(()=>checkLocalFile('hostz','mt-arabhost.lnz',Uint8Array.of(1)),'folder','hostz');
+ const {t}=createBrowserI18n();assert.deepEqual(rows.slice(0,2).map(r=>t('localFiles.host.name',{room:t('hosts.room.'+r.room),breed:r.breed})),['Back Yard: Pig','Back Yard: Bunny']);
+ assert.equal(t('localFiles.folder.hostz'),'Hosts');assert.equal(t('localFiles.status.host'),'Game host');assert.ok(t('localFiles.unsupported.host').includes('cannot be added yet'));
+ assert.equal(t('localFiles.done.offNow.hostz',{name:'Arabia: Mutt'}),'Arabia: Mutt is off: this host no longer visits. Nothing is deleted.');assert.equal(t('localFiles.done.onNow.hostz',{name:'Arabia: Mutt'}),'Arabia: Mutt is on again: this host may visit again.');assert.ok(t('localFiles.readonlyHost').length>10);
+});
 test('a skin is accepted exactly where the Case\'s loader accepts a file: rows either way up, anything after the pixels',()=>{
  const top=skinBmp();new DataView(top.buffer).setInt32(22,-600,true);assert.equal(identifyLocalFile('top-down.bmp',top).kind,'skin');
  const long=new Uint8Array(skinBmp().length+200000);long.set(skinBmp());const found=identifyLocalFile('long.bmp',long);assert.deepEqual([found.kind,found.converted,found.bytes.length],['skin',false,long.length]);checkLocalFile('skinz','long.bmp',long);
@@ -371,7 +383,7 @@ test('a skin is accepted exactly where the Case\'s loader accepts a file: rows e
 test('the switched-off list: plain lower-case names of folders that can be switched, bounded; the toys\' tunes stay on',()=>{
  assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.switch===true).map(f=>f.id),['songz','palettes']);
  // The folders whose boxes switch off the game's offer and never a file (native-content-switch.js).
- assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.offer===true).map(f=>f.id),['catz','dogz','toyz','clothes','area']);assert.deepEqual([...localFilesOff(['palettes\\hexpal.bmp'])],['palettes\\hexpal.bmp']);assert.ok(LOCAL_FILE_FOLDERS.every(f=>!(f.offer&&f.switch)));
+ assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.offer===true).map(f=>f.id),['catz','dogz','toyz','clothes','area','hostz']);assert.deepEqual([...localFilesOff(['palettes\\hexpal.bmp'])],['palettes\\hexpal.bmp']);assert.ok(LOCAL_FILE_FOLDERS.every(f=>!(f.offer&&f.switch)));
  assert.deepEqual([...localFilesOff(['catz\\calico.cat','toyz\\tennis ball.toy','clothes\\top hat.clo','area\\kitchen.env','pigz\\pig.pig'])],['catz\\calico.cat','toyz\\tennis ball.toy','clothes\\top hat.clo','area\\kitchen.env']);
  assert.deepEqual(['Adoption Center.env','FAMILY ROOM.ENV','Nursery.env','Kitchen.env','My Scene.env'].map(n=>localFileKept('area',n)),['needed','needed','needed',null,null]);
  assert.equal(localFileOffKey('songz','Pop.WAV'),'songz\\pop.wav');

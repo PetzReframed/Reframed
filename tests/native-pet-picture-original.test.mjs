@@ -1,6 +1,6 @@
 import {createNativePetSaveFraming} from '../web/native-pet-save-framing.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {createNativePetPicture} from '../web/native-pet-picture.js';
 test('original live Pouncer portrait renders a new 108x80 DIB through complete native geometry and Ballz drawing',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor,info,descriptor})=>{
  const locks=heap.diagnostics().globalLocks,frames=heap.stackDiagnostics().frames,old=heap.readPointer(info,0x1404);for(const name of ['PetPicture','SurfaceDibExport'])world['getNative'+name+'StackBytes']=n=>new Uint8Array(n).fill(0xa5);world.getNativeBallzBitmapStackBytes=(_actor,n)=>new Uint8Array(n).fill(0xa5);

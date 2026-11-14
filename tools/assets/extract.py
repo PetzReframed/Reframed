@@ -8,7 +8,7 @@ from pathlib import Path
 import os
 
 from petz.asset_root import ASSET_ROOT
-from tools.assets import fonts, packets, tables
+from tools.assets import fonts, packets, pictures, tables
 from tools.assets.index import write_index
 from tools.assets.kinds import is_preview, kind_for, kinds as registered_kinds, owns
 from tools.assets.pe import read_pe, split
@@ -81,14 +81,16 @@ def program_tables(exe: bytes, manifest: dict) -> dict:
                                    {"rva": remap["rva"], "offset": offset})}
 
 
-def convert(module, registered: list) -> tuple[dict, dict, dict]:
-    """Run the kinds over a module's entries: ({path: bytes}, {entry: kind module}, {path: KIND})."""
+def convert(module, registered: list) -> tuple[dict, dict, dict, set]:
+    """Run the kinds over a module's entries: ({path: bytes}, {entry: kind module}, {path: KIND}, the paths whose
+    bytes are bitmaps the tree stores as JPEG XL: named <stem>.jxl here, packed by the caller)."""
     by_kind: dict = {}
     for entry in module.entries:
         by_kind.setdefault(kind_for(entry.type, registered), []).append(entry)
-    files, owner, lower, groups = {}, {}, {}, {}
+    files, owner, lower, groups, held = {}, {}, {}, {}, set()
     for kind, entries in by_kind.items():
         out = kind.to_files(entries)
+        held |= pictures.rename(out, entries)
         for path, payload in out.items():
             if not isinstance(path, str) or not isinstance(payload, bytes) or not owns(kind, path) or ".." in path.split("/"):
                 raise ExtractError(f"{kind.__name__}: {path!r} is not a file inside {kind.KIND}/ or {kind.KIND}.json")
@@ -101,7 +103,7 @@ def convert(module, registered: list) -> tuple[dict, dict, dict]:
             json.dumps(entry.note)
             owner[entry] = kind
         files.update(out)
-    return files, owner, groups
+    return files, owner, groups, held
 
 
 class Placer:
@@ -115,6 +117,7 @@ class Placer:
         self.stored = {} if stored is None else stored
         self.written = set() if written is None else written
         self.rows = {"modules": [], "files": [], "assets": []}
+        self.palettes: dict = {}  # colour tables of the pictures written (index.json "pictures")
 
     def store(self, path: str, payload: bytes, group: str) -> tuple[str | None, bool]:
         """(the first file of this group with the same bytes, whether this one is not written)."""
@@ -125,7 +128,13 @@ class Placer:
         return (first if first != path else None), False
 
     def plain(self, tree: str, key: str, data: bytes, origin: str, row: dict | None) -> None:
-        same, _ = self.store(tree, data, "file")
+        stored, picture = data, None
+        if tree.lower().endswith(".bmp") and pictures.packs(data):  # a bitmap is stored as JPEG XL
+            tree = pictures.stored_name(tree)
+            files = {tree: data}
+            picture = pictures.store(files, {tree}, self.palettes)[tree]
+            stored = files[tree]
+        same, _ = self.store(tree, stored, "file")
         entry = {"tree": tree, "install": key, "target": target(key), "origin": origin,
                  "size": len(data), "sha256": digest(data)}
         if key.startswith("bunny-sounds/") or key == "petz4-breed-resources.json":
@@ -134,11 +143,16 @@ class Placer:
             entry["manifest"] = row
         if same:
             entry["sameAs"] = same
+        if picture:
+            entry["picture"] = picture
         self.rows["files"].append({k: v for k, v in entry.items() if v is not None})
 
     def module(self, tree: str, key: str, data: bytes, origin: str, row: dict | None, module, manifest: dict) -> dict:
         """Convert a read module (entries with module, install, note and file set) into its folder; returns its doc."""
-        files, owner, groups = convert(module, self.registered)
+        files, owner, groups, held = convert(module, self.registered)
+        records = pictures.store(files, held, self.palettes)
+        for entry in module.entries:
+            entry.picture = records.get(entry.file)
         doc = {"format": FORMAT, "install": key, "origin": origin, "size": len(data), "sha256": digest(data)}
         if row:
             doc["manifest"] = row
@@ -184,6 +198,8 @@ def entry_row(entry, kind) -> dict:
            "rva": entry.rva, "size": entry.size, "sha256": entry.sha256, "kind": kind.KIND, "file": entry.file}
     if entry.note:
         row["note"] = entry.note
+    if entry.picture:
+        row["picture"] = entry.picture
     return row
 
 
@@ -242,6 +258,7 @@ def extract(game_dir: Path, project: Path = PROJECT, out: Path = GAME_ROOT) -> d
         else:
             placer.plain(tree, key, data, origin, row)
     written = placer.written
+    index["pictures"] = {"format": pictures.FORMAT, "palettes": dict(sorted(placer.palettes.items()))}
     for name, payload in write_index(index, registered).items():
         put(out / name, payload, written)
     recipes = derive_recipes(project, modules["program"], out)

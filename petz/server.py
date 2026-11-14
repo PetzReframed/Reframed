@@ -18,6 +18,7 @@ from petz.browser_i18n import browser_i18n_module
 from petz.crash_reports import CrashReportStore, ReportRejected, load_crash_report_config, report_build_id, validate_crash_report_json
 from petz.rehoming import RehomingRejected, RehomingStore, load_breeds, load_rehoming_config
 from petz.mods import load_mods_config
+from petz.public_url import load_public_url, with_public_url
 from petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from petz.audio import AUDIO_ROOT, SoundLibrary
 from petz.import_assets import ASSET_ROOT, load_project_assets
@@ -88,6 +89,8 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-cheat-room-weather.js": ("browser-cheat-room-weather.js", "text/javascript; charset=utf-8"),
           "/browser-cheat-hosts.js": ("browser-cheat-hosts.js", "text/javascript; charset=utf-8"),
           "/browser-cheat-hosts-panel.js": ("browser-cheat-hosts-panel.js", "text/javascript; charset=utf-8"),
+          "/browser-cheat-room-items.js": ("browser-cheat-room-items.js", "text/javascript; charset=utf-8"),
+          "/browser-cheat-room-items-panel.js": ("browser-cheat-room-items-panel.js", "text/javascript; charset=utf-8"),
           "/browser-host-about.js": ("browser-host-about.js", "text/javascript; charset=utf-8"),
           "/browser-host-options.js": ("browser-host-options.js", "text/javascript; charset=utf-8"),
           "/native-room-hosts.js": ("native-room-hosts.js", "text/javascript; charset=utf-8"),
@@ -157,6 +160,15 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/tests/browser-file-backup.test.js": (WEB_ROOT.parent / "tests" / "browser-file-backup.test.js", "text/javascript; charset=utf-8"),
           "/vendor/fflate.js": ("vendor/fflate.js", "text/javascript; charset=utf-8"),
           "/vendor/fflate.LICENSE": ("vendor/fflate.LICENSE", "text/plain; charset=utf-8"),
+          "/browser-picture-jxl.js": ("browser-picture-jxl.js", "text/javascript; charset=utf-8"),
+          "/browser-picture-keep.js": ("browser-picture-keep.js", "text/javascript; charset=utf-8"),
+          "/browser-picture-keep-worker.js": ("browser-picture-keep-worker.js", "text/javascript; charset=utf-8"),
+          "/vendor/jxl_dec.js": ("vendor/jxl_dec.js", "text/javascript; charset=utf-8"),
+          "/vendor/jxl_dec.wasm": ("vendor/jxl_dec.wasm", "application/wasm"),
+          "/vendor/jxl_enc.js": ("vendor/jxl_enc.js", "text/javascript; charset=utf-8"),
+          "/vendor/jxl_enc.wasm": ("vendor/jxl_enc.wasm", "application/wasm"),
+          "/vendor/jxl.LICENSE": ("vendor/jxl.LICENSE", "text/plain; charset=utf-8"),
+          "/vendor/jxl-third-party.LICENSE": ("vendor/jxl-third-party.LICENSE", "text/plain; charset=utf-8"),
           "/tests/browser-file-library.test.js": (WEB_ROOT.parent / "tests" / "browser-file-library.test.js", "text/javascript; charset=utf-8"),
           "/simulation-clock.js": ("simulation-clock.js", "text/javascript; charset=utf-8"),
           "/native-frame-pose.js": ("native-frame-pose.js", "text/javascript; charset=utf-8"),
@@ -756,6 +768,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-native-save-boundary.js": ("browser-native-save-boundary.js", "text/javascript; charset=utf-8"),
           "/browser-native-application.js": ("browser-native-application.js", "text/javascript; charset=utf-8"),
           "/native-application-loader.js": ("native-application-loader.js", "text/javascript; charset=utf-8"),
+          "/native-application-jxl.js": ("native-application-jxl.js", "text/javascript; charset=utf-8"),
           "/native-asset-store.js": ("native-asset-store.js", "text/javascript; charset=utf-8"),
           "/native-application-activation.js": ("native-application-activation.js", "text/javascript; charset=utf-8"),
           "/browser-application-input-platform.js": ("browser-application-input-platform.js", "text/javascript; charset=utf-8"),
@@ -989,6 +1002,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-mouse-update.js": ("native-mouse-update.js", "text/javascript; charset=utf-8"),
           "/native-mouse-input.js": ("native-mouse-input.js", "text/javascript; charset=utf-8"),
           "/native-mouse-area-exit.js": ("native-mouse-area-exit.js", "text/javascript; charset=utf-8"),
+          "/native-cat-mouse-food.js": ("native-cat-mouse-food.js", "text/javascript; charset=utf-8"),
           "/native-pet-emotion-behavior.js": ("native-pet-emotion-behavior.js", "text/javascript; charset=utf-8"),
           "/native-case-pet-admission.js": ("native-case-pet-admission.js", "text/javascript; charset=utf-8"),
           "/native-pet-state-enter-door.js": ("native-pet-state-enter-door.js", "text/javascript; charset=utf-8"),
@@ -1933,7 +1947,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 application_bundle_root: Path | None = None, runtime_config: dict | None = None,
                 voice_root: Path = VOICE_ROOT, web_root: Path = WEB_ROOT,
                 content_images: Path = WEB_ROOT / "content" / "images",
-                crash_report_config=None, prepared_runtime=None, rehoming_config=None, mods_config=None) -> type[BaseHTTPRequestHandler]:
+                crash_report_config=None, prepared_runtime=None, rehoming_config=None, mods_config=None,
+                public_url: str | None = None) -> type[BaseHTTPRequestHandler]:
     # web_root serves the STATIC game modules: web/ (checked source, the default
     # here and in tests) or the release build of tools/build_release.py.
     if (store is None) == (prepared_runtime is None):
@@ -1983,6 +1998,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     else:
         runtime_config.pop('mods', None)
     mods_connect = "connect-src 'self' " + ' '.join(mods_config.connect_sources()) + '; ' if mods_config.connect_sources() else ''
+    # The site's public address for the entry page's link-preview tags (PETZ_PUBLIC_URL, petz/public_url.py); '' is none.
+    public_url = load_public_url() if public_url is None else public_url
     scripts = ScriptLibrary(store) if store is not None else None
     sounds = SoundLibrary(store, audio_root) if store is not None else None
     textures = TextureLibrary(store, texture_root) if store is not None else None
@@ -2040,8 +2057,13 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             # from what the browser is told in Cache-Control; production opts in per route.
             return None
 
+        def entry_page(self, raw: bytes) -> bytes:
+            # index.html as it is sent: with PETZ_PUBLIC_URL its link-preview tags carry full addresses.
+            return with_public_url(raw, public_url)
+
         def send_file(self, path: Path, content_type: str) -> None:
-            self.send_data(200, path.read_bytes(), content_type)
+            body = path.read_bytes()
+            self.send_data(200, self.entry_page(body) if urlsplit(self.path).path == "/" else body, content_type)
 
         def send_data(self, status: int, body: bytes, content_type: str, *, content_encoding=None, vary=None) -> None:
             cache_control, etag = self.response_cache(status, body, content_type)
@@ -2303,13 +2325,13 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                         (key, value) for key, values in parse_qs(parsed.query).items() for value in values}:
                     # The game page has no prototype or workbench mode.
                     self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
-                elif image := re.fullmatch(r"/content/images/([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(png|jpe?g|gif))", parsed.path, re.I):
+                elif image := re.fullmatch(r"/content/images/([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(png|jpe?g|gif|jxl))", parsed.path, re.I):
                     # Port addition: pictures of the editable Intro pages (web/content/intro-page-<n>.md).
                     images = Path(content_images).resolve(); path = (images / image.group(1)).resolve()
                     if not path.is_relative_to(images) or not path.is_file():
                         self.send_json(404, {"error": "Image not found"})
                         return
-                    self.send_data(200, path.read_bytes(), {"png": "image/png", "gif": "image/gif"}.get(image.group(2).lower(), "image/jpeg"))
+                    self.send_data(200, path.read_bytes(), {"png": "image/png", "gif": "image/gif", "jxl": "image/jxl"}.get(image.group(2).lower(), "image/jpeg"))
                 elif re.fullmatch(r"/content/[a-z0-9]+(?:-[a-z0-9]+)*\.md", parsed.path):
                     content_root = (WEB_ROOT / "content").resolve()
                     path = (content_root / parsed.path.rsplit("/", 1)[-1]).resolve()

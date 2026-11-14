@@ -38,7 +38,7 @@ from test_native_startup_area_host_rtti import host_classes
 
 GAME = Path(os.environ.get('PETZ_GAME_DIR', ''))
 
-SLOTS = (0xc, 0x10, 0x28, 0x34, 0x3c, 0x40, 0x44, 0x48, 0x70, 0x74, 0x10c, 0x144, 0x1a0, 0x210, 0x220, 0x224)
+SLOTS = (0xc, 0x10, 0x28, 0x34, 0x3c, 0x40, 0x44, 0x48, 0x6c, 0x70, 0x74, 0x10c, 0x144, 0x1a0, 0x210, 0x220, 0x224)
 
 
 
@@ -285,6 +285,23 @@ class NativeHeldSpriteDrawingTests(unittest.TestCase):
 
 
 
+    def test_a_switched_toy_is_deleted_through_its_own_plus_6c(self):
+        # PlanSwitchSprite (56c210) phase 48 (0x30): the sprite the pet holds (+330c, read at 56c459) is asked +18c(4) and,
+        # unless that is 100, deleted through its own +6c(1) (56c51d..56c538) once the Stick or Bone is made. +6c is
+        # AlpoSprite 4a85e0 in every class but the pets (4d3cd0) and Sprite_Spra/Sprite_Danc (499cc0: the +3c68 child's +6c,
+        # then 4a85e0). Owner report RF-FECCA378 (tests/native-ballz-held-toy-drawing.test.mjs).
+        self.assertEqual(Counter(row[2][0x6c] for row in self.classes.values()), Counter({0x4a85e0: 570, 0x4d3cd0: 35, 0x499cc0: 7}))
+        pets = {key for key, row in self.classes.items() if 'PetSprite' in row[0]}
+        self.assertEqual({key for key, row in self.classes.items() if row[2][0x6c] == 0x4d3cd0}, pets)
+        self.assertEqual({key[1] if key[0] == 'EXE' else key[1].rsplit('_', 1)[0] for key, row in self.classes.items() if row[2][0x6c] == 0x499cc0}, {'Sprite_Spra', 'Sprite_Danc'})
+        self.assertEqual(self.code(0x56c457, 8), [('mov', 'edx, dword ptr [esi]'), ('mov', 'ebx, dword ptr [esi + 0x330c]')])
+        self.assertEqual(self.code(0x56c51d, 0x1e), [('test', 'ebx, ebx'), ('je', '0x56c53b'), ('mov', 'edx, dword ptr [ebx]'), ('push', '4'),
+            ('mov', 'ecx, ebx'), ('call', 'dword ptr [edx + 0x18c]'), ('cmp', 'eax, 0x64'), ('je', '0x56c53b'), ('mov', 'eax, dword ptr [ebx]'),
+            ('push', '1'), ('mov', 'ecx, ebx'), ('call', 'dword ptr [eax + 0x6c]')])
+        self.assertEqual(self.code(0x499cc8, 0x18), [('mov', 'ecx, dword ptr [esi + 0x3c68]'), ('test', 'ecx, ecx'), ('je', '0x499cd8'),
+            ('mov', 'eax, dword ptr [ecx]'), ('push', 'edi'), ('call', 'dword ptr [eax + 0x6c]'), ('push', 'edi'), ('mov', 'ecx, esi'), ('call', '0x4a85e0')])
+        self.assertEqual([i for i in self.code(0x4a85e0, 0x40) if i[0] in ('call', 'ret') or i[1].startswith('byte ptr [esi + 0x1c8]')],
+            [('call', '0x4ced30'), ('call', '0x4cdf00'), ('mov', 'byte ptr [esi + 0x1c8], bl'), ('ret', '4')])
     def test_the_enchanted_box_grab_and_drop_bodies(self):
 
         # +198 10002090: +2a4(local, 2, 0, 100, 0, 0), then RunClicksGrabbed("GrabbedA"); +19c 100020d0:

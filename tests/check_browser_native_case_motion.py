@@ -7,7 +7,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.server import handler_for,PetzHTTPServer
 from petz.import_assets import load_project_assets
-from tests.native_case_motion_observer import instrument,accept,accept_native20
+from tests.native_case_motion_observer import instrument,accept,accept_native20,PANEL
 from tests.check_browser_native_scene_soak import Session
 from tests.check_browser_native_case_camera_bar import STATE,centre,hashes
 from tests.check_browser_native_options import open_general
@@ -55,12 +55,14 @@ def child(a):
        for fps in (20,40,60):
         open_general(s.page);s.page.get_by_label('Presentation FPS',exact=True).select_option(str(fps))
         assert s.page.get_by_label('Presentation FPS',exact=True).input_value()==str(fps)
-        s.page.locator('[data-native-dialog-id="128"] [data-native-control-id="2"]').click();s.wait(5)
+        # OK keeps the choice; Cancel would restore the rate the dialog opened with (PETZ_FPS, 20 by default).
+        s.page.locator('[data-native-dialog-id="128"] [data-native-control-id="1"]').click();s.page.locator('[data-native-dialog-id="128"]').wait_for(state='detached');s.wait(5)
+        stored=s.page.evaluate('()=>localStorage.getItem("petz-port.frame-rate")');assert stored==str(fps) or (fps==20 and stored is None),('Presentation FPS not kept',fps,stored)
         v=state();controls=v['buttons'][3]['rect'];end=v['buttons'][5]['rect']
         pos=s.page.evaluate("()=>{const r=document.querySelector('[data-case-search=true]');return{hidden:r.hidden};}")
         assert not pos['hidden']
         s.page.evaluate('c=>{globalThis.__caseMotion=[];globalThis.__caseMotionConfig=c;}',{'fps':fps,'leg':0})
-        template=s.page.evaluate('''r=>{const c=globalThis.__caseLastCanvas;if(!c)throw Error('No presented canvas');const root=document.querySelector('[data-case-search=true]');const x=parseFloat(root.style.left),y=parseFloat(root.style.top);if(r[2]-r[0]!==108||r[3]-r[1]!==68)throw Error('Unexpected control block');const pixels=Array.from(c.getContext('2d').getImageData(r[0],r[1],108,68).data);globalThis.__casePanelTemplate={ox:r[0]-x,oy:r[1]-y,pixels};globalThis.__caseFirstMismatch=null;globalThis.__caseMotion=[];const crop=document.createElement('canvas');crop.width=108;crop.height=68;crop.getContext('2d').drawImage(c,r[0],r[1],108,68,0,0,108,68);return{rect:r,image:crop.toDataURL('image/png')};}''',[controls[0],controls[1],end[2],v['buttons'][1]['rect'][3]])
+        template=s.page.evaluate('''([r,w,h])=>{const c=globalThis.__caseLastCanvas;if(!c)throw Error('No presented canvas');const root=document.querySelector('[data-case-search=true]');const x=parseFloat(root.style.left),y=parseFloat(root.style.top);if(r[2]-r[0]!==w||r[3]-r[1]!==h)throw Error('Unexpected control block '+JSON.stringify(r));const pixels=Array.from(c.getContext('2d').getImageData(r[0],r[1],w,h).data);globalThis.__casePanelTemplate={ox:r[0]-x,oy:r[1]-y,width:w,height:h,pixels};globalThis.__caseFirstMismatch=null;globalThis.__caseMotion=[];const crop=document.createElement('canvas');crop.width=w;crop.height=h;crop.getContext('2d').drawImage(c,r[0],r[1],w,h,0,0,w,h);return{rect:r,image:crop.toDataURL('image/png')};}''',[[controls[0],controls[1],end[2],v['buttons'][1]['rect'][3]],*PANEL])
         (out/f'template-{fps}.png').write_bytes(base64.b64decode(template['image'].split(',')[1]))
         for leg,direction in enumerate((1,-1)):
          s.page.evaluate('v=>globalThis.__caseMotionConfig.leg=v',leg)

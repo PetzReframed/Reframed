@@ -95,7 +95,11 @@ def native_inventory(root):
                 raise ValueError('Invalid native byte parts')
             if any(not isinstance(p, dict) or type(p.get('size')) is not int for p in parts) or sum(p['size'] for p in parts) != table.get('size'):
                 raise ValueError('Native byte table size mismatch')
-            rows.extend(parts)
+            # A byte file that holds pictures travels only as its JPEG XL form (tools/bundle_jxl.py): its row names
+            # the form and no plain file.
+            if any('jxl' in p and 'file' in p for p in parts):
+                raise ValueError('Invalid native byte file row')
+            rows.extend(p.get('jxl', p) for p in parts)
         else:
             rows.append(table)
     for scene in scenes:
@@ -210,6 +214,9 @@ def load_runtime_assets(root):
 
 
 def export_runtime_assets(imported_root, destination):
+    """Copies exactly the files the runtime serves. The bundle's byte files that hold pictures are already JPEG XL
+    forms in a built asset directory (tools/assets/build.py, tools/bundle_jxl.py): the export copies the forms and
+    never a plain copy of those byte files."""
     from petz.import_assets import load_project_assets
     from petz.native_voice_resources import native_voice_resources
     imported_root, destination = Path(imported_root).absolute(), Path(destination).absolute()

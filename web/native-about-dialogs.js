@@ -145,12 +145,15 @@ export function createNativeAboutDialogs(world){
   });
  }
  // WM_PAINT: Oberon::LoadAreaIcon 4ce6c0 for the current Area's name, drawn by
- // 41a0a0 into static 0x4be (centred, no fill). The bitmap is never deleted.
+ // 41a0a0 into static 0x4be (centred, no fill).
  function areaPaint(h){
   return frame('getNativeAboutAreaDialogStackBytes',0x8274,(raw,m)=>{
    const paint=m.bytes(raw,0x34,64),dc=call('beginPaint',h,paint),area=world.global66a820;
    const bitmap=use('getNativeOberonMenuBitmap4ce6c0',(manager,input)=>createNativeOberonMenuBitmap(world).lookup(manager,input),world.global66a810,area.field32a);
-   if(!nil(bitmap))world.nativeAdoptionDialogGdi.drawBitmap(bitmap,h,dc,0x4be,0,0); //41a0a0 returns at once for a null bitmap
+   if(!nil(bitmap)){world.nativeAdoptionDialogGdi.drawBitmap(bitmap,h,dc,0x4be,0,0); //41a0a0 returns at once for a null bitmap
+    // Original leak repair (bug-fixes.md, "About Area leaks its icon bitmap on every paint"): 4ce6c0 returns a fresh
+    // CreateDIBitmap owner, which 40c140 never deletes; 41a0a0 only borrows it. Retire it once 41a0a0 returns.
+    call('deleteObject',bitmap);}
    call('endPaint',h,paint);return 0;
   });
  }

@@ -78,7 +78,7 @@ async function main(){
  if(!Array.isArray(names)||new Set(names).size!==names.length)throw Error('Invalid file list');
  await fs.mkdir(out,{recursive:true});
  const known=new Map([...(args.cache?await previous(path.resolve(args.cache)):[]),...await previous(out)]);
- const entries=new Array(names.length);let next=0,made=0,reused=0;
+ const entries=new Array(names.length),writes=new Map();let next=0,made=0,reused=0;
  async function one(index){
   const relative=names[index],raw=await fs.readFile(checkedPath(root,relative)),rawSha256=sha256(raw),cached=known.get(rawSha256);
   let body=null;
@@ -93,7 +93,8 @@ async function main(){
   const decoded=await decompress(body,{maxOutputLength:raw.length+1});
   if(decoded.length!==raw.length||sha256(decoded)!==rawSha256)throw Error(`Brotli representation does not decode to its raw file: ${relative}`);
   const brSha256=sha256(body),name=brSha256+'.br';
-  await atomicWrite(path.join(out,name),body);
+  // Equal raw files make one representation: it is written once (on Windows two renames onto one name can fail).
+  if(!writes.has(name))writes.set(name,atomicWrite(path.join(out,name),body));await writes.get(name);
   entries[index]={path:relative,rawSize:raw.length,rawSha256,br:name,brSize:body.length,brSha256};
  }
  // zlib runs on the libuv pool (four threads unless UV_THREADPOOL_SIZE says otherwise); more jobs only queue.

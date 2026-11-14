@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {createNativeToyResourcesFromPayload} from '../web/native-toy-resources.js';
 import {createNativeStarterToyModulePlatform,createNativeFamilyRoomToyModulePlatform} from '../web/native-starter-toy-module-platform.js';
 import {createNativeStarterToyFactory} from '../web/native-starter-toy-factory.js';

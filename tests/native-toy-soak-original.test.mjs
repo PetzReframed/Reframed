@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../web/browser-system-time.js';
 import {createNativeWorldUpdate} from '../web/native-world-update.js';

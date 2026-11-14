@@ -84,13 +84,17 @@ export function createNativeSouthSeasLifecycle(world){
  function initTemp(area){const module=area.field0.module;frame(area,0x20,(h,raw,v)=>{
   area.fieldc8c=null;area.fieldc8c=props.make(module);ship(area.fieldc8c,0x2d8,call('mapNativeLoadInfoId',1000),area.fieldaec); //GetNewSessionID(1000) 4ac930
   const box=fillBox(area,v),drawn=TOYS[(rand()>>>0)%18],forced=world.forceNativeSouthSeasThemedToy;
-  assign(area.fieldc90,loadToy(h,forced===undefined?drawn:TOYZ+forced+'.toy'));const toy=area.fieldc90.fieldc;if(nil(toy))return;
+  themedToy(area,h,v,box,forced===undefined?drawn:TOYZ+forced+'.toy');});
+  maybeMakeHole(area);}
+ // InitTempAlpo's themed-toy steps for the drawn path, or for a chosen path of the table when Cheat Options > Rooms >
+ // Room items (browser-cheat-room-items.js) asks for one now (makeThemedToy). Null when the toy cannot be loaded.
+ function themedToy(area,h,v,box,path){assign(area.fieldc90,loadToy(h,path));const toy=area.fieldc90.fieldc;if(nil(toy))return null;
   toyVirtual(toy,0x2d8,1,0);
   if((toyVirtual(toy,0x18c,2)|0)===0x42){const r=rand()%100;toyVirtual(toy,0x38,v.record(8,8),(r+box[0])|0,(box[3]-box[1]-50)|0);}
   else{const height=(box[3]-box[1])|0,x=rand(),width=(box[2]-box[0])|0,y=rand();if(height===0||width===0)throw Error('Native South Seas integer divide by zero.');
    toyVirtual(toy,0x38,v.record(8,8),((x%width)+box[0])|0,((y%height)+box[1])|0);}
-  here(toy);});
-  maybeMakeHole(area);}
+  here(toy);return toy;}
+ function makeThemedToy(area,path){return frame(area,0x20,(h,raw,v)=>themedToy(area,h,v,fillBox(area,v),path));}
  // MaybeMakeHole 10001d60: an AdjMatch of adjective 2 == 0x10 (the holes) over the sprites the
  // current Area hosts directly (Host::GetHostList 4c0c90, flags 0, through the module's
  // XTSmartPtr list builder 10002f50); then three draws: a 25% chance, x = r%1023 and y =
@@ -122,6 +126,10 @@ export function createNativeSouthSeasLifecycle(world){
  // South Seas itself hosts it (its Host casts to this Area and not to an AlpoSprite).
  function killTemp(area){
   if(!nil(area.fieldc8c)){ship(area.fieldc8c,0,1);area.fieldc8c=null;}
+  killThemedToy(area);}
+ // KillTempAlpo's themed-toy step. Cheat Options > Rooms > Room items (browser-cheat-room-items.js) asks for it too,
+ // before it makes another themed toy: the earlier one goes as it goes on leaving.
+ function killThemedToy(area){
   const link=area.fieldc90,toy=link.fieldc;if(nil(toy))return;const host=toy.execution.field3b64;
   if(nil(host)||castNativeStartupArea(host,world)!==area)return;
   if(!nil(call('castNativeHost',toy,host,'AlpoSprite')))return;
@@ -153,6 +161,7 @@ export function createNativeSouthSeasLifecycle(world){
  // and the cursor.
  function makeHost(area){if((area.flagc84&255)&&rand()%100<80)return;
   const pet=invoke(area,area.field0,0x134,...HOST);assign(area.fieldc6c,nil(pet)?null:pet);const host=area.fieldc6c.fieldc;if(nil(host))return;area.flagc84=1;
+  world.nativeHostGiftCall?.(GIFTS); //Cheat Options > Rooms > Room items (browser-cheat-room-items.js): a called host's three gift draws come next
   if(rand()%100>=50)return;let toy=null;
   if(rand()%100<10)toy=giveGift(host,GIFTS[(rand()>>>0)%7]);
   const s=host.execution,manager=s.field3d50;createNativePetAreaExit(world).invoke(host,manager,manager.field0,0x34,-1,0); //GoalManager +34 DeleteAllGoalsBeyondIndex
@@ -204,5 +213,5 @@ export function createNativeSouthSeasLifecycle(world){
   }
   return call('invokeUnknownNativeSouthSeasLifecycleVirtual',area,table,slot,...args);
  }
- return{initTemp,maybeMakeHole,killTemp,makeHost,killHost,setHostInfo,invoke,runUpdateTask,ambience,runUpdate:(...a)=>runNativeSynchronousTask(runUpdateTask(...a))};
+ return{initTemp,makeThemedToy,killThemedToy,maybeMakeHole,killTemp,makeHost,killHost,setHostInfo,invoke,runUpdateTask,ambience,runUpdate:(...a)=>runNativeSynchronousTask(runUpdateTask(...a))};
 }

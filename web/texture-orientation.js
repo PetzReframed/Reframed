@@ -155,6 +155,41 @@ export function rotateHeadPoint(point, rotation, pivot = null) {
   return [(x + (pivot?.[0] ?? 0)) | 0, (y + (pivot?.[1] ?? 0)) | 0, (z + (pivot?.[2] ?? 0)) | 0];
 }
 
+// The Ballz pen's three rotations of a point (native-ballz-draw-kernel.js) in place: xyz is an Int32Array of three
+// holding the point, rotated as rotateNativeAddedOffset, rotateHeadPoint without a pivot and rotateNativeActorPoint
+// rotate it, with the same arithmetic and the same angle checks and failures, without the arrays they take and
+// return. The pen's points are signed 32-bit words and its offset angles signed bytes (getInt32, getInt8), so the
+// checks those can never fail are not repeated.
+export function rotateNativeAddedOffsetInPlace(xyz, r0, r1, r2) {
+  let x = xyz[0], y = xyz[1], z = xyz[2], c, s, t;
+  if (r1 !== 0) { c = cosOf(r1); s = sinOf(r1); t = (c * x + s * z) >> 8; z = (c * z - s * x) >> 8; x = t; }
+  if (r2 !== 0) { c = cosOf(r2); s = sinOf(r2); t = (c * x + s * y) >> 8; y = (c * y - s * x) >> 8; x = t; }
+  if (r0 !== 0) { c = cosOf(r0); s = sinOf(r0); t = (c * y + s * z) >> 8; z = (c * z - s * y) >> 8; y = t; }
+  xyz[0] = x; xyz[1] = y; xyz[2] = z;
+}
+const headAngle = angle => Number.isInteger(angle) && angle >= -128 && angle <= 128;
+export function rotateHeadPointInPlace(xyz, a0, a1, a2) {
+  if (!headAngle(a0) || !headAngle(a1) || !headAngle(a2)) {
+    throw new Error("Head rotation requires signed 32-bit XYZ, three angles from -128 through 128 and an optional signed 16-bit pivot.");
+  }
+  let x = xyz[0], y = xyz[1], z = xyz[2], c, s, t;
+  if (a2 !== 0) { c = cosOf(a2); s = sinOf(a2); t = (Math.imul(c, x) + Math.imul(s, y)) >> 8; y = (Math.imul(c, y) - Math.imul(s, x)) >> 8; x = t; }
+  if (a1 !== 0) { c = cosOf(a1); s = sinOf(a1); t = (Math.imul(c, y) + Math.imul(s, z)) >> 8; z = (Math.imul(c, z) - Math.imul(s, y)) >> 8; y = t; }
+  if (a0 !== 0) { c = cosOf(a0); s = sinOf(a0); t = (Math.imul(c, x) + Math.imul(s, z)) >> 8; z = (Math.imul(c, z) - Math.imul(s, x)) >> 8; x = t; }
+  xyz[0] = x; xyz[1] = y; xyz[2] = z;
+}
+export function rotateNativeActorPointInPlace(xyz, yaw, pitch, roll, tilt) {
+  if (!headAngle(yaw) || !headAngle(pitch) || !headAngle(roll) || !headAngle(tilt)) {
+    throw new Error("Actor rotation requires signed 32-bit XYZ and explicit yaw, pitch, roll and resolved tilt from -128 through 128.");
+  }
+  let x = xyz[0], y = xyz[1], z = xyz[2], c, s, t;
+  if (yaw !== 0) { c = cosOf(yaw); s = sinOf(yaw); t = (c * x + s * z) >> 8; z = (c * z - s * x) >> 8; x = t; }
+  if (pitch !== 0) { c = cosOf(pitch); s = sinOf(pitch); t = (c * x + s * y) >> 8; y = (c * y - s * x) >> 8; x = t; }
+  if (roll !== 0) { c = cosOf(roll); s = sinOf(roll); t = (c * y + s * z) >> 8; z = (c * z - s * y) >> 8; y = t; }
+  if (tilt !== 0) { c = cosOf(tilt); s = sinOf(tilt); t = (c * y + s * z) >> 8; z = (c * z - s * y) >> 8; y = t; }
+  xyz[0] = x; xyz[1] = y; xyz[2] = z;
+}
+
 export function rotationBasis(rotation, headRotation = null, actorRotation = null) {
   return identity().map(point => {
     const raw = rotateRawPoint(point, rotation);

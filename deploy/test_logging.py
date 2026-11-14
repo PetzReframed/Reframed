@@ -12,6 +12,8 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 from types import SimpleNamespace
 
+import os
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (petz/runtime_config.py)
 from deploy.server import configure_logging, close_logging, production_handler, GameServer
 from petz.server import handler_for
 from petz.crash_reports import CrashReportConfig

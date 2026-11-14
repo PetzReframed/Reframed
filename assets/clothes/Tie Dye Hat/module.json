@@ -63,7 +63,7 @@
     "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "TIEDYE4", "language": 1033, "codepage": 0, "rva": 29400, "size": 2100, "sha256": "02e8102129f4d306ea16afa4ead9df074f7903b4538b28dc06b8b50fd453280c", "kind": "bitmaps", "file": "bitmaps/TIEDYE4.bmp"},
+    {"type": "BMP", "name": "TIEDYE4", "language": 1033, "codepage": 0, "rva": 29400, "size": 2100, "sha256": "02e8102129f4d306ea16afa4ead9df074f7903b4538b28dc06b8b50fd453280c", "kind": "bitmaps", "file": "bitmaps/TIEDYE4.jxl", "picture": {"sha256": "02e8102129f4d306ea16afa4ead9df074f7903b4538b28dc06b8b50fd453280c", "size": 2100, "width": 32, "height": 32, "bits": 8, "head": "424d340800000000000032040000280000002000000020000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_HATTIEDYE", "language": 1033, "codepage": 0, "rva": 21360, "size": 4395, "sha256": "05941201da8c9d3a3a19b6065cece3f254593024cc32bd172bf55833af58fd4c", "kind": "lnz", "file": "lnz/CLOT_HATTIEDYE.clz"},
     {"type": "SPR", "name": "CLOT_HATTIEDYE_AWAY", "language": 1033, "codepage": 0, "rva": 25760, "size": 3563, "sha256": "a428d5a0264d2d865209c8ffd8db6fa7911d2dbe1f07222673dccab89cd4646d", "kind": "sprites", "file": "sprites/CLOT_HATTIEDYE_AWAY.spr", "note": {"preview": "sprites/CLOT_HATTIEDYE_AWAY.preview.png (all frames, game palette)"}},
     {"type": "TXT", "name": "BEVENT_CLOT_HATTIEDYE", "language": 1033, "codepage": 0, "rva": 21312, "size": 42, "sha256": "0894878e9ed0d229b84c2079bacabf5d23573031ab7f066cd1cc43ab2fa49b8e", "kind": "text", "file": "text/BEVENT_CLOT_HATTIEDYE.txt"},

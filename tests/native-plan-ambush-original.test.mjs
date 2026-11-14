@@ -1,7 +1,7 @@
 import {createNativePlanAmbushPet} from '../web/native-plan-ambush-pet.js';
 import {createNativePetState21} from '../web/native-pet-state21.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {isNativeBreedVtable} from '../web/native-breed-startup-values.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {createNativePetGoalNotification} from '../web/native-pet-goal-notification.js';

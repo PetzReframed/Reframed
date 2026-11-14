@@ -63,7 +63,7 @@
     "pe/.text.bin": "clothes/Elephant Ears/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "ELEPHANT2", "language": 1033, "codepage": 0, "rva": 26528, "size": 2100, "sha256": "b615e00c97b9af5c3a5fcb0fd858bb153748ad80dddd2e53e28ba5529ee4d1c6", "kind": "bitmaps", "file": "bitmaps/ELEPHANT2.bmp"},
+    {"type": "BMP", "name": "ELEPHANT2", "language": 1033, "codepage": 0, "rva": 26528, "size": 2100, "sha256": "b615e00c97b9af5c3a5fcb0fd858bb153748ad80dddd2e53e28ba5529ee4d1c6", "kind": "bitmaps", "file": "bitmaps/ELEPHANT2.jxl", "picture": {"sha256": "b615e00c97b9af5c3a5fcb0fd858bb153748ad80dddd2e53e28ba5529ee4d1c6", "size": 2100, "width": 32, "height": 32, "bits": 8, "head": "424d340800000000000032040000280000002000000020000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_NOSEELEPHANT", "language": 1033, "codepage": 0, "rva": 21392, "size": 2017, "sha256": "b10847265e50571cea7d2ca694bcad1bdc12a9cdb6535759b12bdfada0662020", "kind": "lnz", "file": "lnz/CLOT_NOSEELEPHANT.clz"},
     {"type": "SPR", "name": "CLOT_NOSEELEPHANT_AWAY", "language": 1033, "codepage": 0, "rva": 23416, "size": 3111, "sha256": "6efc878533d2cfc159a2dd5eadf96a7806e9ab4b0cc58b319a54c5cef6d7ebf4", "kind": "sprites", "file": "sprites/CLOT_NOSEELEPHANT_AWAY.spr", "note": {"preview": "sprites/CLOT_NOSEELEPHANT_AWAY.preview.png (all frames, game palette)"}},
     {"type": "TXT", "name": "BEVENT_CLOT_NOSEELEPHANT", "language": 1033, "codepage": 0, "rva": 21344, "size": 42, "sha256": "329caaa1712a8a0f287bce93bc06c0fa9fdb027ff935d5e72e2bc1de4d8fc9c8", "kind": "text", "file": "text/BEVENT_CLOT_NOSEELEPHANT.txt"},

@@ -18,6 +18,7 @@ export function createBrowserHostAbout({container,info,i18n=createBrowserI18n()}
   for(const host of [...room.original,...room.modded]){
    const group=line('fieldset','');group.style.margin='8px 0';line('legend',t('hostAbout.breed',{breed:host.breed,animal:host.animal}),group);
    line('p',host.description??host.details,group);line('p',t(host.origin==='original'?'hostAbout.original':'hostAbout.modded'),group);
+   if(room.off?.includes(host.lnz))line('p',t('hostAbout.off'),group); //Local Files' Hosts folder (native-content-switch.js)
   }
   const footer=line('div','');Object.assign(footer.style,{display:'flex',justifyContent:'flex-end',marginTop:'10px'});
   const done=classicPushButton(doc,t('hostAbout.close'));done.addEventListener('click',close);footer.appendChild(done);

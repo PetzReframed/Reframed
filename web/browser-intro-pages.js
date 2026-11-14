@@ -5,9 +5,11 @@ import {createBrowserI18n} from './browser-i18n.js';
 // Screens order (Intro string 1013, "2006 2007 2000"): 1 Welcome to Petz 5,
 // 2 the gift page, 3 How To Order. A file may start with front matter ("---",
 // "title: ...", "---"); the title is the dialog caption. A line holding only a
-// Markdown image, ![text](images/<file>.png|.jpg|.jpeg|.gif), replaces the
+// Markdown image, ![text](images/<file>.png|.jpg|.jpeg|.gif|.jxl), replaces the
 // page's next picture (picture control 6000, 6001, ...); the image file is in
-// web/content/images. The other lines are paragraphs separated by blank lines:
+// web/content/images (a JPEG XL file is decoded with the project's own decoder,
+// browser-picture-jxl.js, in the picture keeper's codec worker, which load only when a page names one; the page's start
+// does not wait for it: see loadIntroPages). The other lines are paragraphs separated by blank lines:
 // the lines of one paragraph join with a space, a line ending in "\" ends with
 // a line break instead, and paragraph n goes to the page's n-th text Static.
 // A missing file, a blank title, no paragraphs or no image line keeps the
@@ -17,7 +19,12 @@ export const INTRO_PAGES=Object.freeze({1:2006,2:2007,3:2000});
 export const introPageFile=n=>`intro-page-${n}.md`;
 export const INTRO_HOW_TO_ORDER_KEYS=Object.freeze(['intro.how_to_order','command.2000']);
 const HOW_TO_ORDER=2000,WS_VISIBLE=0x10000000,WS_DISABLED=0x08000000;
-const IMAGE_LINE=/^!\[[^\]]*\]\(\s*([^)\s]*)\s*\)$/,IMAGE_PATH=/^images\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:png|jpe?g|gif)$/i;
+const IMAGE_LINE=/^!\[[^\]]*\]\(\s*([^)\s]*)\s*\)$/,IMAGE_PATH=/^images\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:png|jpe?g|gif|jxl)$/i;
+// A .jxl image (a bare codestream or the container format) is decoded by the picture module, fetched with its
+// decoder only for such a picture; the module checks the file's header and size before decoding (browserPictureJxlPixels).
+// The keeper (browser-picture-keep.js) decodes it in its codec worker, so the page's thread does not wait for it.
+const JXL_FILE=/\.jxl$/i;
+async function decodeJxl(blob){const {browserPictureKeeper}=await import('./browser-picture-keep.js');return browserPictureKeeper().pixels(new Uint8Array(await blob.arrayBuffer()));}
 export function parseIntroPage(text){
  let lines=String(text).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n'),title=null;
  const end=lines[0]?.trim()==='---'?lines.findIndex((line,i)=>i>0&&line.trim()==='---'):-1;
@@ -30,8 +37,10 @@ export function parseIntroPage(text){
  const texts=lines.join('\n').split(/\n[ \t]*\n/).map(p=>p.split('\n').filter(line=>line.trim())).filter(rows=>rows.length).map(paragraph);
  return{title,texts:texts.length?texts:null,images};
 }
-// Decodes an image file to RGBA pixels (the first frame of a GIF).
-export async function decodeIntroPicture(blob){
+// Decodes an image file to RGBA pixels (the first frame of a GIF); src is its images/ path, and a .jxl file is
+// decoded by the picture module (decodeJxl), every other one by the browser.
+export async function decodeIntroPicture(blob,src=''){
+ if(JXL_FILE.test(src))return decodeJxl(blob);
  const bitmap=await createImageBitmap(blob);
  try{const canvas=new OffscreenCanvas(bitmap.width,bitmap.height),g=canvas.getContext('2d');g.drawImage(bitmap,0,0);return{width:bitmap.width,height:bitmap.height,rgba:g.getImageData(0,0,bitmap.width,bitmap.height).data};}
  finally{bitmap.close();}
@@ -39,25 +48,33 @@ export async function decodeIntroPicture(blob){
 // Reads every page file and its images when the game page loads (no caching),
 // so an edit shows after a reload. An image that is not under images/ or that
 // cannot be fetched or decoded keeps the original picture, with a warning.
-export async function loadIntroPages(fetchImpl=globalThis.fetch,decode=decodeIntroPicture,warn=(...a)=>console.warn(...a)){
+// later (the page's start, app.js): a JPEG XL image is not waited for. Its place holds null, and later(work) is handed a
+// function that fetches and decodes it into its place, which the page runs once it has started; until then, and if
+// it fails, the original picture is shown.
+export async function loadIntroPages(fetchImpl=globalThis.fetch,decode=decodeIntroPicture,warn=(...a)=>console.warn(...a),{later=null}={}){
  const pages={};
  async function picture(name,src){
-  if(!IMAGE_PATH.test(src)){warn(`${name}: ${src} is not an images/ PNG, JPG or GIF file; the original picture stays.`);return null;}
-  try{const response=await fetchImpl('/content/'+src,{cache:'no-store'});if(!response.ok)throw Error(`HTTP ${response.status}`);return await decode(await response.blob());}
+  if(!IMAGE_PATH.test(src)){warn(`${name}: ${src} is not an images/ PNG, JPG, GIF or JXL file; the original picture stays.`);return null;}
+  try{const response=await fetchImpl('/content/'+src,{cache:'no-store'});if(!response.ok)throw Error(`HTTP ${response.status}`);return await decode(await response.blob(),src);}
   catch(error){warn(`${name}: cannot show ${src}; the original picture stays.`,error);return null;}
  }
  await Promise.all(Object.entries(INTRO_PAGES).map(async([n,dialog])=>{
   const name=introPageFile(n),response=await fetchImpl('/content/'+name,{cache:'no-store'});if(response.status===404)return;
   if(!response.ok)throw Error(`Cannot load ${name}.`);
-  const {title,texts,images}=parseIntroPage(await response.text()),pictures=await Promise.all(images.map(src=>picture(name,src)));
-  if(title!==null||texts!==null||pictures.some(Boolean))pages[dialog]={title,texts,pictures};
+  const {title,texts,images}=parseIntroPage(await response.text()),deferred=images.map(src=>later!==null&&JXL_FILE.test(src));
+  const pictures=await Promise.all(images.map((src,i)=>deferred[i]?null:picture(name,src)));
+  if(title===null&&texts===null&&!pictures.some(Boolean)&&!deferred.some(Boolean))return;
+  const page=pages[dialog]={title,texts,pictures};
+  images.forEach((src,i)=>{if(deferred[i])later(async()=>{page.pictures[i]=await picture(name,src);});});
  }));
  return pages;
 }
 // A 24-bit bottom-up DIB of a picture for a box: a larger picture shrinks to
 // fit inside it, keeping its aspect ratio (each pixel averages the pixels it
 // covers); a smaller one keeps its size. Transparency shows the face colour
-// (COLORREF 0x00bbggrr).
+// (COLORREF 0x00bbggrr). INTRO_PICTURE_FACE is the face the dialog is shown with
+// (#d4d0c8, the classic dialog style's; the world's COLOR_BTNFACE is a different grey).
+export const INTRO_PICTURE_FACE=0x00c8d0d4;
 export function introPictureDib({width:pw,height:ph,rgba},boxWidth,boxHeight,face){
  const scale=Math.min(1,boxWidth/pw,boxHeight/ph),w=Math.max(1,Math.round(pw*scale)),h=Math.max(1,Math.round(ph*scale)),stride=(w*3+3)&~3,out=new Uint8Array(40+stride*h),d=new DataView(out.buffer);
  d.setUint32(0,40,true);d.setInt32(4,w,true);d.setInt32(8,h,true);d.setUint16(12,1,true);d.setUint16(14,24,true);d.setUint32(20,stride*h,true);
@@ -76,8 +93,8 @@ export function createIntroPictureDraw(world,{draw,picture,size}){
  const cache=new WeakMap();
  return function drawIntroPicture(handle,hwnd,dc,id,fill=0,mode=0){
   const shown=picture(hwnd,id),box=shown&&size(hwnd,id);if(!box)return draw(handle,hwnd,dc,id,fill,mode);
-  const w=box.width-4,h=box.height-4,face=world.getSysColor(15);let dib=cache.get(shown);
-  if(dib?.w!==w||dib.h!==h||dib.face!==face){dib={w,h,face,bytes:introPictureDib(shown,w,h,face)};cache.set(shown,dib);}
+  const w=box.width-4,h=box.height-4;let dib=cache.get(shown);
+  if(dib?.w!==w||dib.h!==h){dib={w,h,bytes:introPictureDib(shown,w,h,INTRO_PICTURE_FACE)};cache.set(shown,dib);}
   const owned=world.globalAlloc(2,dib.bytes.length);if(owned===null||owned===0)return draw(handle,hwnd,dc,id,fill,mode);
   try{const raw=world.globalLock(owned),target=nativeRuntimeMemoryFor(raw)?.bytes(raw)??raw;if(!(target instanceof Uint8Array)||target.length<dib.bytes.length)throw Error('Intro picture requires its DIB storage.');target.set(dib.bytes);world.globalUnlock(owned);return draw(owned,hwnd,dc,id,fill,mode);}
   finally{world.globalFree(owned);}

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {readFileSync,existsSync} from 'node:fs';import {fixturePetPath} from './native-fixture-pets.js';
+import {buildNativePet,nativeBuiltPetAvailable} from './native-built-pet-fixture.js';
 import {zipSync,unzipSync} from '../web/vendor/fflate.js';
 import {encodeBackupArchive} from '../web/browser-file-backup.js';
 import {buildEditorPlayscene,playsceneBmp} from './playscene-fixture.mjs';
@@ -10,7 +10,8 @@ import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,browserRestoreNotic
 // recording stores. Real IndexedDB stores (duplicates, kept names, exact bytes
 // after reopening) and the page controls are covered by
 // tests/check_browser_player_backup.py.
-const PET=fixturePetPath('Pouncer'),skip=!existsSync(PET);
+// The saved pet in the archives is a male cat the test adopts through the port's code (native-built-pet-fixture.js).
+const skip=!nativeBuiltPetAvailable();
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 const scene=tail=>buildEditorPlayscene({author:Array.from(tail,v=>v.toString(16).padStart(2,'0')).join('')});
 const file=async(directory,name,bytes,stat)=>({directory,name,id:await sha(bytes),bytes,stat});
@@ -31,7 +32,7 @@ test('restore validates before asking to close the game, and cancellation writes
 });
 
 async function fixture(){
- const cat=new Uint8Array(readFileSync(PET)),garden=scene([1,2,3]),picture=bmp([40,0,0,0,7,8,9]),postcard=bmp([40,0,0,0,1]);
+ const cat=(await buildNativePet({name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33})).bytes.slice(),garden=scene([1,2,3]),picture=bmp([40,0,0,0,7,8,9]),postcard=bmp([40,0,0,0,1]);
  const petFiles=[await file('Adopted Petz','Pouncer.pet',cat,{ctime:-7,mtime:1700000000}),await file('RunAway Petz','Pouncer2.pet',cat,{ctime:5,mtime:6}),await file('Petz Missing Breedz',euro+' Cat.pet',cat,{ctime:8,mtime:9})];
  const sceneFiles=[await file(null,euro+' Park.env',garden,{ctime:100,mtime:202})];
  const photoFiles=[await file(null,'petz0.bmp',picture,{ctime:300,mtime:301}),await file(null,'petz1.bmp',postcard,{ctime:302,mtime:-1})];

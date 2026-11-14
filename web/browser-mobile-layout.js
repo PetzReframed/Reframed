@@ -36,8 +36,10 @@ export function browserMobileViewport(view){
 }
 // Browser-owned panels keep their original DOM and callbacks; only touch
 // presentation changes. Use the viewport width, not the height-limited game fit.
-function browserOptions(overlay,width,height,scale,style){
- style(overlay,{transformOrigin:'0 0',transform:`scale(${1/scale})`,top:BROWSER_GAME_TOP+'px',width:width+'px',height:height+'px',right:'auto',bottom:'auto',padding:'8px'});
+// width by height is the room a panel or a reflowed dialog has on the screen, and menuRow the height of the menu bar's
+// row above that room (arrange).
+function browserOptions(overlay,width,height,menuRow,scale,style){
+ style(overlay,{transformOrigin:'0 0',transform:`scale(${1/scale})`,top:BROWSER_GAME_TOP+menuRow/scale+'px',width:width+'px',height:height+'px',right:'auto',bottom:'auto',padding:'8px'});
  const dialog=overlay.querySelector('[role=dialog]');if(!dialog)return;
  const body=dialog.querySelector(':scope > .nd-scroll'),caption=dialog.querySelector('.nd-caption');
  style(dialog,{width:Math.min(480,width-16)+'px',maxHeight:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'22px'});
@@ -63,7 +65,7 @@ function browserOptions(overlay,width,height,scale,style){
 }
 // General Options has ordinary DOM controls, so it can reflow without changing
 // native control IDs, command handlers or the window geometry seen by the game.
-function generalOptions(dialog,width,height,scale,style){
+function generalOptions(dialog,width,height,menuRow,scale,style,scroll){
  const extension=dialog.querySelector('[data-port-general-options]'),nativeCheck=dialog.querySelector('[data-native-control-id="1019"]');
  const nativeGeneral=dialog.dataset.nativeDialogId==='128'&&nativeCheck&&['1139','1','2'].every(id=>dialog.querySelector(`[data-native-control-id="${id}"]`));
  if(!extension&&!nativeGeneral)return false;
@@ -73,7 +75,7 @@ function generalOptions(dialog,width,height,scale,style){
  const rows=nodes.filter(n=>!n.classList.contains('nd-group')&&!buttons.includes(n)&&(n.dataset.nativeControlId||n.tagName==='LABEL')).map(rect);
  groups.sort((a,b)=>a.x-b.x||a.y-b.y);
  const panelWidth=Math.min(480,width-16),panelHeight=Math.max(80,height-16),innerWidth=panelWidth-16;
- style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',lineHeight:'20px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
+ style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',lineHeight:'20px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'36px',bottom:'8px',overflow:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
  const caption=dialog.querySelector('.nd-caption');if(caption)style(caption,{height:'30px',lineHeight:'30px',fontSize:'16px'});
  const close=dialog.querySelector('.nd-close');if(close)style(close,{width:'30px',height:'26px',backgroundPosition:'11px 9px'});
@@ -93,12 +95,14 @@ function generalOptions(dialog,width,height,scale,style){
  for(const row of rows)if(!placed.has(row))placeRow(row);
  for(const button of buttons){style(button,{left:'12px',top:y+'px',width:Math.max(1,innerWidth-24)+'px',height:'44px',fontSize:'16px'});y+=50;}
  if(extension)style(extension,{height:y+'px',bottom:'auto'});
+ // Restoring the desktop styles for a moment leaves nothing to scroll: the list keeps its place when the page is fitted again.
+ if(scroll)client.scrollTop=scroll.top;
  return true;
 }
 // Profile text and commands are ordinary controls. Keep the original portrait
 // canvas and native coordinates, cropping only its presentation to the picture
 // control; repainting and changing pets still update the same bitmap backing.
-function petProfile(dialog,width,height,scale,style,scroll){
+function petProfile(dialog,width,height,menuRow,scale,style,scroll){
  if(dialog.dataset.nativeDialogId!=='183')return false;
  const control=id=>dialog.querySelector(`[data-native-control-id="${id}"]`),picture=control(1182),name=control(1183),comments=control(1184),info=control(1185);
  if(!picture||!name||!comments||!info||!control(1)||!control(2))return false;
@@ -106,7 +110,7 @@ function petProfile(dialog,width,height,scale,style,scroll){
  const labels=[...client.querySelectorAll('.nd-static')].filter(n=>n!==picture&&n!==name&&n.textContent.trim());
  const labelFor=edit=>{const r=rect(edit);return labels.filter(n=>{const l=rect(n);return Math.abs(l.x-r.x)<8&&l.y<r.y;}).sort((a,b)=>rect(b).y-rect(a).y)[0];};
  const infoLabel=labelFor(info),commentLabel=labelFor(comments),panelWidth=Math.min(480,width-16),panelHeight=Math.max(80,height-16),inner=panelWidth-28;
- style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
+ style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'52px',bottom:'8px',overflow:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
  const caption=dialog.querySelector('.nd-caption');if(caption)style(caption,{height:'46px',lineHeight:'46px',fontSize:'16px',paddingRight:'48px'});
  const close=dialog.querySelector('.nd-close');if(close)style(close,{width:'44px',height:'44px',backgroundPosition:'18px 18px'});
@@ -130,7 +134,7 @@ function restoreFocusedScroll(client,scroll){
 }
 // Adoption and Rename share the original pet/owner name edits. Keep their
 // subclassed input filtering and native commands, including the optional dice.
-function namingDialog(dialog,width,height,scale,style,scroll){
+function namingDialog(dialog,width,height,menuRow,scale,style,scroll){
  if(!['160','163'].includes(dialog.dataset.nativeDialogId))return false;
  const control=id=>dialog.querySelector(`[data-native-control-id="${id}"]`),pet=control(1102),owner=control(1103),title=control(1108);
  if(!pet||!owner||!title||!control(1)||!control(2))return false;
@@ -138,7 +142,7 @@ function namingDialog(dialog,width,height,scale,style,scroll){
  const labelFor=edit=>statics.filter(n=>n!==title&&n!==control(1104)).sort((a,b)=>Math.abs(top(a)-top(edit))-Math.abs(top(b)-top(edit)))[0];
  const petLabel=labelFor(pet),ownerLabel=labelFor(owner),notes=statics.filter(n=>![title,petLabel,ownerLabel].includes(n));
  const panelWidth=Math.min(480,width-16),inner=panelWidth-28,dice=dialog.querySelector('[data-adoption-name-suggestion] button');
- style(dialog,{width:panelWidth+'px',height:Math.min(540,Math.max(80,height-16))+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
+ style(dialog,{width:panelWidth+'px',height:Math.min(540,Math.max(80,height-16))+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'6px',bottom:'8px',overflow:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
  let y=8;
  const text=node=>{if(!node)return;style(node,{left:'8px',top:y+'px',width:inner+'px',height:'auto',minHeight:'24px',fontSize:'16px',lineHeight:'22px',whiteSpace:'pre-wrap',overflowWrap:'anywhere',textAlign:'left',overflow:'visible'});y+=node.offsetHeight+8;};
@@ -155,12 +159,12 @@ function namingDialog(dialog,width,height,scale,style,scroll){
 // Enlarge the existing paint surface without changing bitmap or logical rects.
 // Fixed descendants use the transformed dialog as their containing block,
 // leaving the original native buttons reachable outside the scroll viewport.
-function pledgeDialog(dialog,width,height,scale,style,scroll){
+function pledgeDialog(dialog,width,height,menuRow,scale,style,scroll){
  if(dialog.dataset.nativeDialogId!=='164')return false;
  const accept=dialog.querySelector('[data-native-control-id="1"]'),cancel=dialog.querySelector('[data-native-control-id="2"]'),client=accept?.parentElement,canvas=client?.querySelector(':scope > canvas');
  if(!accept||!cancel||!canvas)return false;
  const panelWidth=Math.min(480,width-16),panelHeight=Math.min(canvas.height*1.5+84,Math.max(120,height-16)),buttonWidth=(panelWidth-32)/2;
- style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
+ style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'6px',bottom:'64px',overflow:'auto',touchAction:'pan-x pan-y pinch-zoom',overscrollBehavior:'contain'});
  style(canvas,{left:'0',top:'0',width:canvas.width*1.5+'px',height:canvas.height*1.5+'px'});
  for(const [i,button]of [accept,cancel].entries())style(button,{position:'fixed',left:(12+i*(buttonWidth+8))+'px',top:'auto',bottom:'8px',width:buttonWidth+'px',height:'44px',fontSize:'16px',zIndex:'1'});
@@ -174,14 +178,14 @@ function pledgeDialog(dialog,width,height,scale,style,scroll){
 // (the native paint surface, shrunk as a whole so its picture box spans the panel; the rest of it is plain
 // dialog face), the texts at 16 pixels, the Welcome page's Discord link, then the page's own buttons as
 // 44-pixel targets, two to a row. Control identities, commands and the native rectangles are unchanged.
-function introPage(dialog,width,height,scale,style,scroll){
+function introPage(dialog,width,height,menuRow,scale,style,scroll){
  if(!['2006','2007','2000'].includes(dialog.dataset.nativeDialogId))return false;
  const control=id=>dialog.querySelector(`[data-native-control-id="${id}"]`),first=control(10002)??control(1),client=first?.parentElement,canvas=client?.querySelector(':scope > canvas');
  if(!first||!canvas)return false;
  const rect=node=>({x:parseFloat(node.style.left)||0,y:parseFloat(node.style.top)||0,w:parseFloat(node.style.width)||0,h:parseFloat(node.style.height)||0}),shown=node=>!node.hidden&&node.style.display!=='none'&&node.style.visibility!=='hidden';
  const picture=control(6000),buttons=[...client.querySelectorAll(':scope > button[data-native-control-id]')].filter(shown),texts=[...client.querySelectorAll(':scope > .nd-static')].filter(n=>n!==picture&&shown(n)),link=client.querySelector('[data-intro-discord] a');
  const panelWidth=Math.min(480,width-16),inner=panelWidth-28;
- style(dialog,{width:panelWidth+'px',height:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
+ style(dialog,{width:panelWidth+'px',height:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'52px',bottom:'8px',overflowX:'hidden',overflowY:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
  const caption=dialog.querySelector('.nd-caption');if(caption)style(caption,{height:'46px',lineHeight:'46px',fontSize:'16px'});
  let y=8;
@@ -222,12 +226,12 @@ function closetFilter(workspace,scale,style){
   for(const select of bar.querySelectorAll('select')){style(select,{fontSize:text,borderWidth:'0.5px'});if(paired){style(select,{width:control,padding:'0',color:'transparent'});style(select.nextElementSibling,{right:'6.5px',top:'8px'});}}
   for(const hint of bar.parentElement.parentElement.querySelectorAll('[data-closet-filter-empty]'))style(hint,{transform:`translate(-50%,-50%) scale(${16/(12*scale)})`});}
 }
-function photoDialog(dialog,width,height,scale,style){
+function photoDialog(dialog,width,height,menuRow,scale,style){
  if(dialog.dataset.nativeDialogId!=='135')return false;
  const control=id=>dialog.querySelector(`[data-native-control-id="${id}"]`),picture=control(1110),client=picture?.parentElement,canvas=client?.querySelector(':scope > canvas');
  if(!picture||!canvas||!control(1)||!control(2))return false;
  const box={x:parseFloat(picture.style.left)||0,y:parseFloat(picture.style.top)||0,w:parseFloat(picture.style.width)||0,h:parseFloat(picture.style.height)||0},panelWidth=Math.min(480,width-16),inner=panelWidth-28,half=(inner-8)/2,format=dialog.querySelector('[data-port-photo-format] label');
- style(dialog,{width:panelWidth+'px',height:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'20px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${8/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
+ style(dialog,{width:panelWidth+'px',height:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'20px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'52px',bottom:'8px',overflowX:'hidden',overflowY:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
  const caption=dialog.querySelector('.nd-caption');if(caption)style(caption,{height:'46px',lineHeight:'46px',fontSize:'16px',paddingRight:'48px'});
  const close=dialog.querySelector('.nd-close');if(close)style(close,{width:'44px',height:'44px',backgroundPosition:'18px 18px'});
@@ -316,10 +320,12 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   if(pinched&&state)return state;
   // The viewport this arrangement is for (resized, below). Phone mode is known before the desktop styles come back.
   arranged={width,height,pinched};const phone=touchBar?.capable()===true;
-  const dialogScroll=new Map();for(const dialog of workspace.querySelectorAll('[data-native-dialog-id="183"],[data-native-dialog-id="160"],[data-native-dialog-id="163"],[data-native-dialog-id="164"],[data-native-dialog-id="2006"],[data-native-dialog-id="2007"],[data-native-dialog-id="2000"]')){const client=dialog.querySelector('[data-native-control-id="1184"],[data-native-control-id="1102"],[data-native-control-id="10002"],[data-native-control-id="1"]')?.parentElement;if(client)dialogScroll.set(dialog,{top:client.scrollTop,left:client.scrollLeft,focused:doc.activeElement});}
+  const dialogScroll=new Map();for(const dialog of workspace.querySelectorAll('[data-native-dialog-id="128"],[data-native-dialog-id="183"],[data-native-dialog-id="160"],[data-native-dialog-id="163"],[data-native-dialog-id="164"],[data-native-dialog-id="2006"],[data-native-dialog-id="2007"],[data-native-dialog-id="2000"]')){const client=dialog.querySelector('[data-native-control-id="1184"],[data-native-control-id="1102"],[data-native-control-id="10002"],[data-native-control-id="1"]')?.parentElement;if(client)dialogScroll.set(dialog,{top:client.scrollTop,left:client.scrollLeft,focused:doc.activeElement});}
   // A browser panel's lists keep their place too: restore() gives their rows the desktop height for a moment, and the
   // layout read before they are restyled would clamp a scroll made at the phone height (Local Files' lists).
   const panelScroll=[...workspace.querySelectorAll('[data-browser-options] .nd-scroll,[data-browser-options] [role=listbox]')].filter(e=>e.scrollTop>0).map(e=>[e,e.scrollTop]);
+  // A scrolled popup too: restore() gives it its desktop height, where its whole list shows and its scroll is lost.
+  const popupScroll=new Map([...workspace.querySelectorAll('[data-native-popup],[data-native-submenu-panel]')].filter(e=>e.scrollTop>0).map(e=>[e,e.scrollTop]));
   restore();
   if(width>=1056){state={mobile:false,scale:1,width:1024,height:768};geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);return state;}
   // In phone mode the page is a flex box from one arrangement to the next: a column while it is measured (the places a
@@ -334,11 +340,16 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   if(side){style(page,{display:'flex',flexDirection:'row',alignItems:'flex-end',gap:'8px'});style(viewport,{marginBottom:'0'});style(touchBar.element,{width:BROWSER_TOUCH_COLUMN+'px',flex:'none'});}
   else if(phone){style(page,{display:'flex',flexDirection:'column',boxSizing:'border-box',minHeight:Math.max(0,height-Math.max(0,page.getBoundingClientRect().top))+'px'});style(touchBar.element,{marginTop:'auto'});}
   if(phone)style(doc.documentElement,{overscrollBehavior:'none'});
+  // The room the page has for the game: beside the bar's column, or above the bar, whose rows past its first take their
+  // height from it (the 64 pixels kept below the game hold one row). Menus, popups, dialogs and panels are held to this
+  // room as well, so none of them reaches over the bar. Without the stage (no game window yet, or none any more) the
+  // bar's column lies against the fitted game, so the room beside it is as wide as the fitted game.
+  const client=phone?workspace.querySelector(MAIN_CLIENT):null,staged=client?.clientWidth>0&&client.clientHeight>0;geometry=null;
+  const bar=phone&&!side?Math.max(0,(touchBar.element.offsetHeight||0)+20-64):0;
+  const roomWidth=Math.max(fit.width,side?(staged?availableWidth-BROWSER_TOUCH_COLUMN-8:0):availableWidth),roomHeight=Math.max(fit.height,availableHeight-bar);
   // The magnified view: what the client measures unmagnified, and the room the page has for its window.
-  const client=phone?workspace.querySelector(MAIN_CLIENT):null;geometry=null;
-  if(client?.clientWidth>0&&client.clientHeight>0){
-   const v=viewport.getBoundingClientRect(),c=client.getBoundingClientRect(),bar=side?0:Math.max(0,(touchBar.element.offsetHeight||0)+20-64);
-   const roomWidth=Math.max(fit.width,side?availableWidth-BROWSER_TOUCH_COLUMN-8:availableWidth),roomHeight=Math.max(fit.height,availableHeight-bar);
+  if(staged){
+   const v=viewport.getBoundingClientRect(),c=client.getBoundingClientRect();
    // The stage: the viewport is all the room the game has, dark where the fitted game does not reach, so the
    // magnified picture, a tall menu, a popup or a dialog is always inside the game's own area and never over the page.
    style(viewport,{width:roomWidth+'px',height:roomHeight+'px',background:'#16181a'});
@@ -349,21 +360,26 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   for(const bar of workspace.querySelectorAll('[role=menubar]')){
    style(bar,{transformOrigin:'0 0',transform:`scale(${1/fit.scale})`,width:Math.max(1,shownWidth-4)+'px',zIndex:'1'});
    if(bar.parentElement)style(bar.parentElement,{overflow:'visible'});
-   for(const menu of bar.querySelectorAll('[role=menu]'))if(menu.parentElement===bar)style(menu,{maxHeight:Math.max(80,availableHeight-50)+'px',maxWidth:Math.max(1,fit.width-8)+'px'});
+   for(const menu of bar.querySelectorAll('[role=menu]'))if(menu.parentElement===bar)style(menu,{maxHeight:Math.max(80,roomHeight-50)+'px',maxWidth:Math.max(1,fit.width-8)+'px'});
   }
+  // The menu bar's row at the top of the room (the game's bar, or the page's File menu before Run and after Close): the
+  // frame for dialogs, panels and popups is the room below it, so the bar is never covered.
+  let menuRow=0;const edge=viewport.getBoundingClientRect().top;
+  for(const bar of viewport.querySelectorAll('[role=menubar]')){const r=bar.getBoundingClientRect();if(r.height>0&&r.top<=edge+1)menuRow=Math.max(menuRow,r.bottom-edge);}
+  const frameHeight=Math.max(80,roomHeight-menuRow);
   // Browser panels reflow at readable CSS dimensions; native dialogs keep
   // their authored controls and receive an independent, bounded visual fit.
-  for(const overlay of workspace.querySelectorAll('[data-browser-options]'))browserOptions(overlay,availableWidth,availableHeight,fit.scale,style);
+  for(const overlay of workspace.querySelectorAll('[data-browser-options]'))browserOptions(overlay,roomWidth,frameHeight,menuRow,fit.scale,style);
   for(const [element,top]of panelScroll)if(element.isConnected&&element.scrollTop!==top)element.scrollTop=top;
   for(const dialog of workspace.querySelectorAll('[data-native-dialog-id]')){
-   if(generalOptions(dialog,availableWidth,availableHeight,fit.scale,style))continue;
-   if(petProfile(dialog,availableWidth,availableHeight,fit.scale,style,dialogScroll.get(dialog)))continue;
-   if(namingDialog(dialog,availableWidth,availableHeight,fit.scale,style,dialogScroll.get(dialog)))continue;
-   if(pledgeDialog(dialog,availableWidth,availableHeight,fit.scale,style,dialogScroll.get(dialog)))continue;
-   if(introPage(dialog,availableWidth,availableHeight,fit.scale,style,dialogScroll.get(dialog)))continue;
-   if(photoDialog(dialog,availableWidth,availableHeight,fit.scale,style))continue;
-   const target=browserMobileDialogFit(dialog.offsetWidth,dialog.offsetHeight,fit.width,availableHeight);
-   style(dialog,{transformOrigin:'0 0',transform:`translate(${target.left/fit.scale-dialog.offsetLeft}px,${target.top/fit.scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${target.scale/fit.scale})`});
+   if(generalOptions(dialog,roomWidth,frameHeight,menuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
+   if(petProfile(dialog,roomWidth,frameHeight,menuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
+   if(namingDialog(dialog,roomWidth,frameHeight,menuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
+   if(pledgeDialog(dialog,roomWidth,frameHeight,menuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
+   if(introPage(dialog,roomWidth,frameHeight,menuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
+   if(photoDialog(dialog,roomWidth,frameHeight,menuRow,fit.scale,style))continue;
+   const target=browserMobileDialogFit(dialog.offsetWidth,dialog.offsetHeight,fit.width,frameHeight);
+   style(dialog,{transformOrigin:'0 0',transform:`translate(${target.left/fit.scale-dialog.offsetLeft}px,${(target.top+menuRow)/fit.scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${target.scale/fit.scale})`});
   }
   cameraOptions(workspace,fit.scale,style);
   if(phone)closetFilter(workspace,fit.scale,style);
@@ -371,8 +387,16 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    // A popup the game opened at a point of its picture follows that point into the magnified view.
    let left=popup.offsetLeft*fit.scale,up=(popup.offsetTop-BROWSER_GAME_TOP)*fit.scale;const g=geometry;
    if(g&&zoom.scale>1&&left>=g.left&&up>=g.top&&left<=g.left+g.cw*fit.scale&&up<=g.top+g.ch*fit.scale){left=g.left+((left-g.left)*zoom.scale+zoom.x*fit.scale);up=g.top+((up-g.top)*zoom.scale+zoom.y*fit.scale);}
-   const x=Math.min(Math.max(0,left),Math.max(0,fit.width-popup.offsetWidth)),y=Math.min(Math.max(0,up),Math.max(0,availableHeight-popup.offsetHeight));
-   style(popup,{transformOrigin:'0 0',transform:`translate(${x/fit.scale-popup.offsetLeft}px,${y/fit.scale+BROWSER_GAME_TOP-popup.offsetTop}px) scale(${1/fit.scale})`,maxWidth:fit.width+'px',maxHeight:availableHeight+'px',overflow:'auto'});
+   // A Windows popup menu's plain rows are 44 pixels high on a small screen (browser-native-popup-look.js); its owner-drawn
+   // rows keep their drawing (Go To's rows with their icons, 29 pixels: gotoRowSize there). Such a menu, and a submenu of
+   // one, is drawn larger as a whole instead, by k, until its lowest row is 44 pixels high on the screen. The Pick A Pet
+   // window (data-native-popup alone: not a Windows menu) keeps its size.
+   const low=popup.dataset.nativeTrackPopup||popup.dataset.nativeSubmenuPanel?Math.min(...[...popup.children].filter(row=>row.getAttribute('role')==='menuitem').map(row=>row.offsetHeight)):0,k=low>0&&low<44?44/low:1;
+   const x=Math.min(Math.max(0,left),Math.max(0,fit.width-popup.offsetWidth*k)),y=Math.min(Math.max(menuRow,up),Math.max(menuRow,roomHeight-popup.offsetHeight*k));
+   style(popup,{transformOrigin:'0 0',transform:`translate(${x/fit.scale-popup.offsetLeft}px,${y/fit.scale+BROWSER_GAME_TOP-popup.offsetTop}px) scale(${k/fit.scale})`,maxWidth:fit.width/k+'px',maxHeight:frameHeight/k+'px',overflow:'auto'});
+   // The limit is the list's own height: the menu's frame around it (its border and padding) has to fit in the frame too.
+   const over=popup.offsetHeight-frameHeight/k;if(over>0)style(popup,{maxHeight:Math.max(0,frameHeight/k-over)+'px'});
+   if(popupScroll.has(popup))popup.scrollTop=popupScroll.get(popup);
   }
   report(geometry?zoom.scale>1:null);
   return state;

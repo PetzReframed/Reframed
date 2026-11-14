@@ -63,7 +63,7 @@
     "pe/.text.bin": "clothes/Daredevil Hat/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "TURB", "language": 1033, "codepage": 0, "rva": 32216, "size": 2100, "sha256": "3ec47b224b72df1c07be97a83994021a8e10a3521d3cdae667aa95595b61b7af", "kind": "bitmaps", "file": "bitmaps/TURB.bmp"},
+    {"type": "BMP", "name": "TURB", "language": 1033, "codepage": 0, "rva": 32216, "size": 2100, "sha256": "3ec47b224b72df1c07be97a83994021a8e10a3521d3cdae667aa95595b61b7af", "kind": "bitmaps", "file": "bitmaps/TURB.jxl", "picture": {"sha256": "3ec47b224b72df1c07be97a83994021a8e10a3521d3cdae667aa95595b61b7af", "size": 2100, "width": 32, "height": 32, "bits": 8, "head": "424d340800000000000032040000280000002000000020000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_HATTURBAN", "language": 1033, "codepage": 0, "rva": 21360, "size": 1911, "sha256": "0638c79030074367efdc1b65c3b6369b6ae074f7750248fe0c9faca8ead2a0f2", "kind": "lnz", "file": "lnz/CLOT_HATTURBAN.clz"},
     {"type": "SPR", "name": "CLOT_HATTURBAN_AWAY", "language": 1033, "codepage": 0, "rva": 23272, "size": 8873, "sha256": "7320be12eb95c99f3d5681a0452dfbd681f684abee0da13bf91da077ce687091", "kind": "sprites", "file": "sprites/CLOT_HATTURBAN_AWAY.spr", "note": {"preview": "sprites/CLOT_HATTURBAN_AWAY.preview.png (all frames, game palette)"}},
     {"type": "TXT", "name": "BEVENT_CLOT_HATTURBAN", "language": 1033, "codepage": 0, "rva": 21312, "size": 42, "sha256": "15d83ea4e780d37a580e7df5f8deec1be6ff503016b5cccc66dd05fb06be2324", "kind": "text", "file": "text/BEVENT_CLOT_HATTURBAN.txt"},

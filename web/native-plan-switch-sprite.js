@@ -11,6 +11,9 @@ import {createNativeToySpawn} from './native-toy-spawn.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativePettingContact} from './native-petting-contact.js';
 import {createNativePetPickupAttachment} from './native-pet-pickup-attachment.js';
+import {isNativeFrameActorTable} from './native-world-frame-actor-drawing.js';
+import {createNativeActorRemoval} from './native-actor-removal.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 // Plan97 switchSprite/table5bf058. Complete56c210..56c643; byte map56c674
 // routes phases36..64 into the twelve-entry table56c644. Its own descriptor
 // supplies +c (56c7a0, run point) and +10 (56c6a0, Stick/Bone toy from
@@ -62,7 +65,11 @@ export function createNativePlanSwitchSprite(world){
   pet(0x394,toy,pet(0xe8,3),0,-1,0,1,0);t(0x274,actor);
   return toy;
  }
- function owner(a,t,slot,...args){if(world.invokeNativeSwitchSpritePlanVirtual!==undefined)return call('invokeNativeSwitchSpritePlanVirtual',a,t,slot,...args);if(known(t)&&slot===0x980){const [input,out]=args;return offView(known(input.execution.field0)?input:call('castNativeGoalCandidateOwnerToPet',input,0,0x649510,0x6477a0,1),out);}if(known(t)&&slot===0x3b0)return createNativePetStateVirtuals(world).invoke(a,t,slot,...args);if(known(t)&&slot===0x6d8)return createNativePlanRunAround(world).ownerVirtual(a,t,slot,...args);return base.ownerVirtual(a,t,slot,...args);}
+ // Phase 48 deletes the toy the pet ran off with through that toy's own +6c(1) (56c51d..56c538): AlpoSprite 4a85e0 in
+ // every class but the pets (4d3cd0) and Sprite_Spra/Sprite_Danc (499cc0), which the actor removal routes
+ // (tests/test_native_held_sprite_drawing.py). Owner report RF-FECCA378: no route here stopped the game.
+ function deleteHeld(a,t,flag){const removal=createNativeActorRemoval(world),kind=nativeFamilyRoomToyKind(t);return kind==='spra'||kind==='danc'?removal.invoke(a,t,0x6c,flag):removal.removeAlpo(a,flag);}
+ function owner(a,t,slot,...args){if(world.invokeNativeSwitchSpritePlanVirtual!==undefined)return call('invokeNativeSwitchSpritePlanVirtual',a,t,slot,...args);if(known(t)&&slot===0x980){const [input,out]=args;return offView(known(input.execution.field0)?input:call('castNativeGoalCandidateOwnerToPet',input,0,0x649510,0x6477a0,1),out);}if(known(t)&&slot===0x3b0)return createNativePetStateVirtuals(world).invoke(a,t,slot,...args);if(known(t)&&slot===0x6d8)return createNativePlanRunAround(world).ownerVirtual(a,t,slot,...args);if(slot===0x6c&&!known(t)&&isNativeFrameActorTable(t))return deleteHeld(a,t,...args);return base.ownerVirtual(a,t,slot,...args);}
  function* ownerTask(a,t,slot,...args){if(world.invokeNativeSwitchSpritePlanVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeSwitchSpritePlanVirtual',a,t,slot,...args));if(known(t)&&slot===0x980)return owner(a,t,slot,...args);if(known(t)&&slot===0x3b0)return createNativePetStateVirtuals(world).invoke(a,t,slot,...args);if(known(t)&&slot===0x6d8)return yield* resolveNativeTaskResultTask(createNativePlanRunAround(world).ownerVirtualTask(a,t,slot,...args));return yield* resolveNativeTaskResultTask(base.ownerVirtualTask(a,t,slot,...args));}
  function* executeTask(input,plan,descriptor){
   const actor=known(input.execution.field0)?input:call('castNativeGoalCandidateOwnerToPet',input,0,0x649510,0x6477a0,1),s=actor.execution,saved=plan.field4,links=createNativeReferenceLink(world);

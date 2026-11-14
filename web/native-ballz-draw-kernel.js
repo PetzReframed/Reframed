@@ -13,7 +13,7 @@ import {createNativeMemoryDestruction} from './native-memory-destruction.js';
 import {nativeMemoryStorageSpan} from './native-memory-storage.js';
 import {createNativeBallzPen} from './native-ballz-pen.js';
 import {createNativeBallzPaint} from './native-ballz-paint.js';
-import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from './texture-orientation.js';
+import {rotateNativeAddedOffsetInPlace,rotateHeadPointInPlace,rotateNativeActorPointInPlace} from './texture-orientation.js';
 import {createNativeSurfaceCircle} from './native-surface-circle.js';
 import {createNativeFilledCircle} from './native-filled-circle.js';
 import {createNativeThinCircle} from './native-thin-circle.js';
@@ -847,6 +847,8 @@ const PEN=checked('Native Ballz pen');
 // Only its token is stored (by owner and offset), so a projection made once
 // serves later draws of the same allocation.
 const angleViews=new WeakMap();
+// The point the pen and paint rotations turn (texture-orientation.js, in place): nothing they call can reenter them.
+const XYZ=new Int32Array(3);
 function penPrepare(K,h,index){
  const {world,memory,ballz}=K,C=PEN,{pen,state,frame}=h,S=K.S;
  if(!intact(K))return (K.penModule??=createNativeBallzPen(world)).prepare(h.actor,ballz,pen,state,frame,index);
@@ -872,12 +874,12 @@ function penPrepare(K,h,index){
   return stateData.getInt32(stateAt+o,true);
  };
  for(let row=0;row<3;row++){
-  let vector=[sd.getInt32(0x2c+row*12,true),sd.getInt32(0x2c+row*12+4,true),sd.getInt32(0x2c+row*12+8,true)];
-  vector=rotateNativeAddedOffset(vector,[point.getInt8(pointOffset+6),point.getInt8(pointOffset+7),point.getInt8(pointOffset+8)]);
+  XYZ[0]=sd.getInt32(0x2c+row*12,true);XYZ[1]=sd.getInt32(0x2c+row*12+4,true);XYZ[2]=sd.getInt32(0x2c+row*12+8,true);
+  rotateNativeAddedOffsetInPlace(XYZ,point.getInt8(pointOffset+6),point.getInt8(pointOffset+7),point.getInt8(pointOffset+8));
   const category=I(K,C,zModel(K),0x74+index*4),head=NATIVE_HEAD_FLAGS[category];if(head===undefined)C.fail('native head category');
-  if(head&&(index<zInt(K,0x150)||zActive(K)[index-zInt(K,0x150)]>0))vector=rotateHeadPoint(vector,[stateWord(0x54),stateWord(0x58),stateWord(0x5c)]);
-  vector=rotateNativeActorPoint(vector,{yaw:stateWord(0x40),pitch:stateWord(0x48),roll:stateWord(0x44),tilt:stateWord(0x4c)});
-  for(let c=0;c<3;c++)sd.setInt32(0x2c+row*12+c*4,vector[c],true);
+  if(head&&(index<zInt(K,0x150)||zActive(K)[index-zInt(K,0x150)]>0)){const a0=stateWord(0x54),a1=stateWord(0x58),a2=stateWord(0x5c);rotateHeadPointInPlace(XYZ,a0,a1,a2);}
+  {const yaw=stateWord(0x40),pitch=stateWord(0x48),roll=stateWord(0x44),tilt=stateWord(0x4c);rotateNativeActorPointInPlace(XYZ,yaw,pitch,roll,tilt);}
+  for(let c=0;c<3;c++)sd.setInt32(0x2c+row*12+c*4,XYZ[c],true);
  }
  const old=0x10f8+index*52,d=viewOf(K,C,ballz);
  //4589d0 computes transpose(previous)*current, wrapping each product/sum.
@@ -935,11 +937,11 @@ function paint(K,h,index){
    if(!intact(K)){(K.paintModule??=createNativeBallzPaint(world)).drawRow(ballz,destination,index,parentPen,state,frame,heap,pointRecord(),row,size);continue;}
    const storage=P(K,C,zModel(K),0x8e4+index*20),bytes=paintRow(K,storage,row*0x90),R=paintPrepare(K,bytes,size,pointGet,pointSet);
    const pen=derived(R,0x4c,64),penRecord=()=>paintView(bytes,0x4c,64,[0x10,0x30,0x3c]);
-   const p=viewOf(K,C,framePoints(K,C,frame)),offset=index*10;let vector=rotateNativeAddedOffset([pointGet(0),pointGet(4),pointGet(8)],[p.getInt8(offset+6),p.getInt8(offset+7),p.getInt8(offset+8)]);
-   pointSet(0,vector[0]);pointSet(4,vector[1]);pointSet(8,vector[2]);
+   const p=viewOf(K,C,framePoints(K,C,frame)),offset=index*10;XYZ[0]=pointGet(0);XYZ[1]=pointGet(4);XYZ[2]=pointGet(8);rotateNativeAddedOffsetInPlace(XYZ,p.getInt8(offset+6),p.getInt8(offset+7),p.getInt8(offset+8));
+   pointSet(0,XYZ[0]);pointSet(4,XYZ[1]);pointSet(8,XYZ[2]);
    const category=I(K,C,zModel(K),0x74+index*4),head=NATIVE_HEAD_FLAGS[category];if(head===undefined)C.fail('native head category');
-   if(head&&(index<zInt(K,0x150)||zActive(K)[index-zInt(K,0x150)]>0)){vector=rotateHeadPoint(vector,[I(K,C,state,0x54),I(K,C,state,0x58),I(K,C,state,0x5c)]);pointSet(0,vector[0]);pointSet(4,vector[1]);pointSet(8,vector[2]);}
-   vector=rotateNativeActorPoint(vector,{yaw:I(K,C,state,0x40),pitch:I(K,C,state,0x48),roll:I(K,C,state,0x44),tilt:I(K,C,state,0x4c)});pointSet(0,vector[0]);pointSet(4,vector[1]);pointSet(8,vector[2]);
+   if(head&&(index<zInt(K,0x150)||zActive(K)[index-zInt(K,0x150)]>0)){const a0=I(K,C,state,0x54),a1=I(K,C,state,0x58),a2=I(K,C,state,0x5c);rotateHeadPointInPlace(XYZ,a0,a1,a2);pointSet(0,XYZ[0]);pointSet(4,XYZ[1]);pointSet(8,XYZ[2]);}
+   {const yaw=I(K,C,state,0x40),pitch=I(K,C,state,0x48),roll=I(K,C,state,0x44),tilt=I(K,C,state,0x4c);rotateNativeActorPointInPlace(XYZ,yaw,pitch,roll,tilt);}pointSet(0,XYZ[0]);pointSet(4,XYZ[1]);pointSet(8,XYZ[2]);
    const override=I(K,C,bytes,0x48);if(override>=0){const color=I(K,C,ballz,0x7aec+override*4);if(color>=0)spanSetInt(pen,4,color);}
    let color=spanInt(pen,4);const shade=I(K,C,ballz,0xa220+index*4);if(color>=10&&color<150){const band=Math.trunc((color-10)/10);color=Math.max(band*10+10,Math.min(band*10+19,(color+shade)|0));}spanSetInt(pen,4,color);
    const textureIndex=I(K,C,bytes,0x34);

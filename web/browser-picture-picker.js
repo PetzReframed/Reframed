@@ -7,7 +7,7 @@ import {browserPictureKind,browserPngToBmp} from './browser-picture-png.js';
 // row width is aligned by repeating the final column, without stretching it.
 // A PNG (port addition) is first converted to the BMP the game writes for a
 // photo and then normalized exactly as that BMP.
-const PNG_REFUSALS={size:'picturePicker.sizeLimit',dimensions:'picturePicker.dimensionsLimit',interlaced:'picturePicker.interlaced',animated:'picturePicker.animated'};
+const PNG_REFUSALS={size:'picturePicker.sizeLimit',dimensions:'picturePicker.dimensionsLimit',animated:'picturePicker.animated'};
 // A PNG the player chose for one of the game's picture readers (the frame here and Postcards'
 // Browse For Picture, browser-open-file-picker.js) as the BMP the game writes for a photo
 // (browser-picture-png.js); null for any other file. A .png that is not a PNG, or a PNG under
@@ -34,7 +34,9 @@ export async function normalizeBrowserPicture(file,view,i18n=createBrowserI18n()
  }finally{image.close();}
 }
 
-// The caption moves the dialog inside area, the game area (browserCaptionMove).
+// The caption moves the dialog inside area, the game area (browserCaptionMove). Use picture answers {picture, upload}:
+// the normalized BMP the game reads and, for a BMP file, the file as the player chose it ({name, bytes}; null for a
+// PNG), which the picture store keeps to give back when it is not the same bytes (browser-picture-storage.js).
 export function createBrowserPicturePicker({container,area=container,i18n=createBrowserI18n()}){
  const doc=container.ownerDocument,view=doc.defaultView,{t}=i18n;let active=null;
  function open(intent){
@@ -42,7 +44,7 @@ export function createBrowserPicturePicker({container,area=container,i18n=create
   const previous=doc.activeElement,dialog=doc.createElement('dialog'),title=doc.createElement('h2'),body=doc.createElement('div'),label=doc.createElement('label'),input=doc.createElement('input'),status=doc.createElement('p'),buttons=doc.createElement('div'),use=doc.createElement('button'),cancel=doc.createElement('button');
   installFilePickerStyle(doc);dialog.dataset.nativeFilePicker='picture';dialog.className='nd-window nd-frame3';title.className='nd-caption';title.id='native-picture-title';title.textContent=t('picturePicker.title');dialog.setAttribute('aria-labelledby',title.id);body.className='nd-msg-body';body.style.display='block';label.textContent=t('picturePicker.file');input.type='file';input.accept='.bmp,.png,image/bmp,image/png';label.append(input);status.setAttribute('role','status');status.textContent=t('picturePicker.choose');buttons.className='nd-msg-buttons';use.type=cancel.type='button';use.className=cancel.className='nd-push';use.textContent=t('picturePicker.use');use.disabled=true;cancel.textContent=t('picturePicker.cancel');buttons.append(use,cancel);body.append(label,status);dialog.append(title,body,buttons);browserCaptionMove(title,dialog,{area:()=>area});container.append(dialog);
   return new Promise((resolve,reject)=>{active=dialog;let selected=null,version=0;const finish=value=>{if(active!==dialog)return;active=null;version++;dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();resolve(value);};
-   input.addEventListener('change',async()=>{const current=++version;selected=null;use.disabled=true;const file=input.files?.[0];if(!file)return;status.textContent=t('picturePicker.reading');try{const bytes=await normalizeBrowserPicture(file,view,i18n);if(active!==dialog||current!==version)return;selected=bytes;status.textContent=file.name;use.disabled=false;}catch(error){if(active===dialog&&current===version)status.textContent=error.message;}});
+   input.addEventListener('change',async()=>{const current=++version;selected=null;use.disabled=true;const file=input.files?.[0];if(!file)return;status.textContent=t('picturePicker.reading');try{const picture=await normalizeBrowserPicture(file,view,i18n),given=new Uint8Array(await file.arrayBuffer());if(active!==dialog||current!==version)return;selected={picture,upload:browserPictureKind(given)==='bmp'?{name:file.name,bytes:given}:null};status.textContent=file.name;use.disabled=false;}catch(error){if(active===dialog&&current===version)status.textContent=error.message;}});
    use.addEventListener('click',()=>{if(selected)finish(selected);});cancel.addEventListener('click',()=>finish(null));dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});try{dialog.showModal();input.focus();}catch(error){active=null;dialog.remove();reject(error);}
   });
  }

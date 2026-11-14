@@ -10,15 +10,15 @@ globalThis.__caseMotionObserve=(canvas,m,phase)=>{
  const result={fps:cfg.fps,leg:cfg.leg,frame:m.frame,phase,x:o.x,y:o.y,dx:o.dx??0,dy:o.dy??0,left:parseFloat(root.style.left),top:parseFloat(root.style.top),};
  const template=globalThis.__casePanelTemplate;
  if(template){
-  const x=o.x+Math.round((o.dx??0)*(1-phase))+template.ox,y=o.y+Math.round((o.dy??0)*(1-phase))+template.oy;
-  const actual=canvas.getContext('2d').getImageData(x,y,108,68).data;
+  const x=o.x+Math.round((o.dx??0)*(1-phase))+template.ox,y=o.y+Math.round((o.dy??0)*(1-phase))+template.oy,w=template.width,h=template.height;
+  const actual=canvas.getContext('2d').getImageData(x,y,w,h).data;
   let mismatch=0;const first=[];
   for(let i=0;i<actual.length;i+=4){let different=false;for(let c=0;c<4;c++)if(actual[i+c]!==template.pixels[i+c])different=true;
-   if(different){mismatch++;if(first.length<12){const mx=(i/4)%108,my=Math.floor(i/4/108);first.push({x:mx,y:my,expected:template.pixels.slice(i,i+4),actual:Array.from(actual.slice(i,i+4)),});}}
+   if(different){mismatch++;if(first.length<12){const mx=(i/4)%w,my=Math.floor(i/4/w);first.push({x:mx,y:my,expected:template.pixels.slice(i,i+4),actual:Array.from(actual.slice(i,i+4)),});}}
   }
-  result.panel={x,y,width:108,height:68,compared:108*68,mismatch,first};
+  result.panel={x,y,width:w,height:h,compared:actual.length/4,mismatch,first};
   if(mismatch&&!globalThis.__caseFirstMismatch){
-   const crop=document.createElement('canvas');crop.width=108;crop.height=68;crop.getContext('2d').drawImage(canvas,x,y,108,68,0,0,108,68);
+   const crop=document.createElement('canvas');crop.width=w;crop.height=h;crop.getContext('2d').drawImage(canvas,x,y,w,h,0,0,w,h);
    globalThis.__caseFirstMismatch={frame:m.frame,phase,fps:cfg.fps,leg:cfg.leg,whole:canvas.toDataURL('image/png'),crop:crop.toDataURL('image/png')};crop.width=crop.height=0;
   }
  }

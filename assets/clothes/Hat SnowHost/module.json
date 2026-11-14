@@ -63,7 +63,7 @@
     "pe/.text.bin": "clothes/Arrow Hat/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21376, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21376, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.jxl", "picture": {"sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "size": 9270, "width": 128, "height": 64, "bits": 8, "head": "424d362400000000000036040000280000008000000040000000010008000000000000200000120b0000120b00000000000000000000", "palette": "b89fe9002791"}},
     {"type": "CLZ", "name": "CLOT_HATSNOWHOST", "language": 1033, "codepage": 0, "rva": 30648, "size": 2552, "sha256": "0d09d1a2ec2b7d40d05df8f688ba43d4807fb0036f74c262add23b15e9f9cd01", "kind": "lnz", "file": "lnz/CLOT_HATSNOWHOST.clz"},
     {"type": "SPR", "name": "CLOT_HATSNOWHOST", "language": 1033, "codepage": 0, "rva": 33200, "size": 33536, "sha256": "ba35dc839837d438e60e03db70e3cce84435d5c63e4f9ee1e7860c04b274282a", "kind": "sprites", "file": "sprites/CLOT_HATSNOWHOST.spr", "note": {"label": "Hat SnowHost", "preview": "sprites/CLOT_HATSNOWHOST.preview.png (all frames, game palette)"}},
     {"type": "SPR", "name": "CLOT_HATSNOWHOST_AWAY", "language": 1033, "codepage": 0, "rva": 66736, "size": 7527, "sha256": "60feb7370e6b74e38c6a0bb6f7936bbb81b32e0468b8682176c2c2f93e37b910", "kind": "sprites", "file": "sprites/CLOT_HATSNOWHOST_AWAY.spr", "note": {"preview": "sprites/CLOT_HATSNOWHOST_AWAY.preview.png (all frames, game palette)"}},

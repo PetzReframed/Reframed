@@ -83,7 +83,7 @@ test('instant Grow up makes a litter born in this session independent through th
    assert.equal(pets().filter(a=>a===mother||(a.execution.field4902&65535)===motherId).length,slots.length+1,'growth alone changes nobody\'s sprite');
    const writes=[],tracked=finish;finish=async task=>{const seen=[];const result=await tracked({next:v=>{const step=task.next(v);if(!step.done)seen.push(step.value.relativePath);return step;}});writes.push(...seen);return result;};
    const last=kittens.at(-1),message=await api.apply({action:'grow-up',petId:last.id,value:12});
-   assert.match(message,new RegExp(`Jeep's family went back into the Case and Jeep came out again.*${names.join('.*')}.* grew up, went into the Case and were saved.*${slots.length-1} newborns of the litter got their own GUID`,'s'));
+   assert.match(message,new RegExp(`Jeep's family went back into the Case and Jeep came out again.*${names.join('.*')}.* grew up, went into the Case and were saved.*${slots.length-1} newborn${slots.length===2?'':'s'} of the litter got ${slots.length===2?'its':'their'} own GUID`,'s'));
    // 1. Put away with her litter (4ce070, 4d0220); 2.-3. out of the Case, restored (4d1590); 4. the grown kittens put away and saved.
    assert.equal(writes[0],'\\Adopted Petz\\Jeep.pet');assert.deepEqual(writes.slice(1).sort(),['\\Adopted Petz\\Jeep.pet',...names.map(n=>'\\Adopted Petz\\'+n+'.pet')].sort());
    assert.equal(live(mother),false);assert.ok(pets().every(a=>a===owners.actor),'the family is in the Case, as after the Nursery entry');

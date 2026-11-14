@@ -1,9 +1,10 @@
-"""python -m tools.assets extract|build|previews|verify|accept|pins|fonts (see tools/assets/__init__.py)."""
+"""python -m tools.assets extract|build|previews|verify|accept|pins|fonts|pictures (see tools/assets/__init__.py)."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -46,7 +47,14 @@ def main() -> int:
     seven = commands.add_parser("fonts", help="take newly converted font packets (petz.native_font_resources) into assets/fonts/")
     seven.add_argument("--packets", type=Path, required=True, help="the folder holding the three converted packets")
     seven.add_argument("--game", type=Path, default=GAME_ROOT)
+    eight = commands.add_parser("pictures", help="store the bitmaps assets/ still holds as .bmp files as JPEG XL (jpeg-xl-pictures.md)")
+    eight.add_argument("--game", type=Path, default=GAME_ROOT)
+    for command in (one, five, eight):
+        command.add_argument("--jxl-tools", type=Path, help="the folder holding libjxl's cjxl and djxl (default: PETZ_JXL_TOOLS; "
+                             "without them the vendored encoder packs and an edited .jxl cannot be read)")
     args = parser.parse_args()
+    if getattr(args, "jxl_tools", None):
+        os.environ["PETZ_JXL_TOOLS"] = str(args.jxl_tools)
     started = time.time()
     if args.command == "extract":
         index = extract(args.game_dir, args.project, args.out)
@@ -78,6 +86,11 @@ def main() -> int:
         from tools.assets.fonts import take
         changed = take(args.packets, args.game)
         print(f"Took the font packets of {args.packets} into {args.game}: {len(changed)} files changed; "
+              "python -m tools.assets build makes the game's files from them")
+        return 0
+    if args.command == "pictures":
+        from tools.assets.pictures import convert
+        print(f"Converted {convert(args.game)} bitmaps of {args.game} ({time.time() - started:.0f} s); "
               "python -m tools.assets build makes the game's files from them")
         return 0
     if args.command == "pins":

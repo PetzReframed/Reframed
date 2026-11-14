@@ -13,6 +13,8 @@ class GameBuildArtifactTests(unittest.TestCase):
         return {name: b'fixture' for name in ['petz/server.py', 'web/native-application-page.js',
                 'web/native-wasm-kernels.wasm', 'web/native-wasm-kernels-scalar.wasm',
                 'web/content/ui-en.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
+                'web/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm', 'web/vendor/jxl_enc.wasm',
+                'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE', 'web/content/images/petz5-reframed-logo.jxl',
                 'deploy/server.py', 'deploy/healthcheck.py', 'deploy/compression.py', 'deploy/web_releases.py',
                 'tools/build_web_release.mjs', 'tools/prepare_http_compression.py', 'tools/http_brotli.mjs', 'tools/verify-native-wasm.cjs',
                 'package.json', 'package-lock.json', '.env.example', 'Dockerfile', 'compose.yaml']}
@@ -22,6 +24,9 @@ class GameBuildArtifactTests(unittest.TestCase):
         for name in ['build/assets/source/Resource/Dogz/Pig.dog', 'build/assets/native-application/data.bin',
                      'local/private.pet', '.env', '.env.production', '.env.example.local',
                      'web/.secret.json', 'web/photo.png', 'tests/private.pet',
+                     # JPEG XL ships only as an Intro page picture: web/content/images/<name>.jxl
+                     'web/photo.jxl', 'web/content/photo.jxl', 'web/content/images/sub/photo.jxl', 'web/content/images/photo.png',
+                     'web/content/images/.hidden.jxl', 'branding/petz5-reframed-logo.jxl', 'assets/rooms/Kitchen/bitmaps/KITCHEN.jxl',
                      'compose.https.yaml', 'deploy/Dockerfile.gateway', 'deploy/Caddyfile']:
             files[name] = b'MUST NOT SHIP'
             self.assertFalse(allowed(name))
@@ -50,7 +55,8 @@ class GameBuildArtifactTests(unittest.TestCase):
         for name in ['deploy/server.py', 'deploy/healthcheck.py', 'deploy/compression.py',
                      'deploy/web_releases.py', 'tools/build_web_release.mjs',
                      'tools/prepare_http_compression.py', 'tools/http_brotli.mjs', 'tools/verify-native-wasm.cjs',
-                     'package.json', 'package-lock.json']:
+                     'package.json', 'package-lock.json', 'web/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm',
+                     'web/vendor/jxl_enc.wasm', 'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE']:
             with self.subTest(missing=name), tempfile.TemporaryDirectory() as tmp:
                 files = self.files()
                 del files[name]

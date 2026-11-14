@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {createHash} from 'node:crypto';
-import {fixturePetPath,fixturePetBytes,fixturePetSavedStat} from './native-fixture-pets.js';
+import {buildNativePet,nativeBuiltPetAvailable} from './native-built-pet-fixture.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {nativePetSaveInputHostServices} from '../web/native-pet-save-input.js';
 import {nativePetSaveOutputHostServices} from '../web/native-pet-save-output.js';
@@ -41,9 +41,10 @@ async function boot(store){
  const rows=()=>registry.descriptorRows().slice(0,world.global66aa04).map((row,i)=>({name:text(row.field2),id:row.field0,guid:[...row.field320],ancestryGuid:[...heap.bytes(registry.infoRows()[i].fieldc.field5bbb4,0x1c,16)]}));
  return{heap,world,files,persistence,registry,rows};
 }
-test('two stored copies of the saved test pet: startup gives one a new ID and saves it under its own file name',async context=>{
- if(!fs.existsSync(fixturePetPath('Pouncer'))){context.skip('pinned saved test pet required');return;}
- const original=fixturePetBytes('Pouncer'),id=original[0]|original[1]<<8,stat=fixturePetSavedStat('Pouncer');
+// The stored pet is a male cat the test adopts through the port's code (native-built-pet-fixture.js); no saved pet file is read.
+test('two stored copies of one pet: startup gives one a new ID and saves it under its own file name',async context=>{
+ if(!nativeBuiltPetAvailable()){context.skip('Imported originals and project Python required');return;}
+ const built=await buildNativePet({name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33}),original=built.bytes.slice(),id=original[0]|original[1]<<8,stat=built.stat;
  const store=memoryStore(NAMES.map(name=>({key:name.toLowerCase()+'.pet',name:name+'.pet',path:directory+name+'.pet',stat,bytes:original})));
  // The synchronous entry cannot complete: its re-ID save must wait for a durable write.
  const blocked=await boot(store);assert.throws(()=>createNativePetRegistryLoading(blocked.world,blocked.registry).load(),/asynchronous platform intent/);assert.equal(store.commits.length,0);
@@ -57,5 +58,5 @@ test('two stored copies of the saved test pet: startup gives one a new ID and sa
  // A reload reads both durable heads back with the same IDs and GUIDs and saves nothing.
  const reload=await boot(store);await reload.persistence.save(createNativePetRegistryLoading(reload.world,reload.registry).loadTask());
  assert.deepEqual(reload.rows().sort((a,b)=>a.name<b.name?-1:1),rows.sort((a,b)=>a.name<b.name?-1:1));assert.equal(store.commits.length,1);assert.equal(reload.heap.stackDiagnostics().frames,0);
- assert.deepEqual(fixturePetBytes('Pouncer'),original);
+ assert.deepEqual(built.bytes,original);
 });

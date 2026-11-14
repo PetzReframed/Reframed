@@ -14,7 +14,12 @@ const byteParts=bytes=>bytes===undefined?[]:validFile(bytes,'.bin')?[bytes]:Arra
 // A v2 bundle has one byte file per module, {size,files:[{name,file,size,sha256}]}; a reference names its file:
 // {$nativeBytes:[name,offset,size]}, with a fourth element 1 when the builder checked that the SHA-256 of those
 // bytes is the `sha256` beside the reference. null if invalid.
-const byteFiles=bytes=>bytes===undefined?[]:Array.isArray(bytes?.files)&&bytes.files.length>0&&bytes.files.every(row=>validFile(row,'.bin')&&typeof row.name==='string'&&row.name.length>0)&&new Set(bytes.files.map(row=>row.name)).size===bytes.files.length&&bytes.files.reduce((sum,row)=>sum+row.size,0)===bytes.size?bytes.files:null;
+// A byte file that holds pictures of the game travels only as its JPEG XL form (native-application-jxl.js; docs
+// jpeg-xl-pictures.md, "Shipped pictures"): its row is {name,size,sha256,jxl:{file,size,sha256}}, the size and SHA-256
+// of the byte file the form rebuilds, and names no plain file (tools/bundle_jxl.py).
+const formOf=row=>row?.jxl??null;
+const validRow=row=>(row?.jxl===undefined?validFile(row,'.bin'):row.file===undefined&&validFile(row.jxl,'.bin')&&Number.isSafeInteger(row.size)&&row.size>0&&(/^[a-f0-9]{64}$/).test(row.sha256))&&typeof row.name==='string'&&row.name.length>0;
+const byteFiles=bytes=>bytes===undefined?[]:Array.isArray(bytes?.files)&&bytes.files.length>0&&bytes.files.every(validRow)&&new Set(bytes.files.map(row=>row.name)).size===bytes.files.length&&bytes.files.reduce((sum,row)=>sum+row.size,0)===bytes.size?bytes.files:null;
 // Byte files load side by side on this many connections (a browser gives one HTTP/1.1 host six; an HTTP/2 host
 // multiplexes them), with at most this many bytes in flight so a phone never holds many large files at once.
 const BYTE_FILE_CONNECTIONS=4,BYTES_IN_FLIGHT=48*1024*1024;
@@ -28,7 +33,7 @@ function browserPacketCacheStorage(){try{return globalThis.caches;}catch{return 
 // Headers have 60 seconds; packet bodies have 10 minutes for large downloads
 // on slower connections. XHR also rejects 60 seconds without body progress;
 // fetch fallback bodies use the overall deadline. At most three attempts.
-function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,clock=globalThis,cacheStorage,keepFiles,verifyStored=false}){
+function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,clock=globalThis,cacheStorage,keepFiles,verifyStored=false,pictureKeeper=null}){
  const xhr=fetchImpl===undefined&&typeof XMLHttpRequest==='function';fetchImpl??=fetch;
  const aborted=()=>signal?.reason??new DOMException('Native application resource loading was aborted.','AbortError');
  const transient=message=>Object.assign(Error(message),{retryable:true});
@@ -67,19 +72,20 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
  const report=(stage,file)=>onProgress({stage,file,files:{...progress.files},bytes:{...progress.bytes}});
  const finished=new Set(),finish=entry=>{if(!finished.has(entry)){finished.add(entry);progress.files.done++;}};
  const received=new Map(),count=(entry,name,loaded)=>{loaded=Math.max(received.get(entry)??0,Math.min(loaded,entry.size));progress.bytes.loaded+=loaded-(received.get(entry)??0);received.set(entry,loaded);report('download',name);};
- const receive=(url,entry,name)=>xhr?retry((attemptSignal,beginBody)=>new Promise((resolve,reject)=>{
+ // scale: received bytes count as this many bytes of entry (a JPEG XL form stands for its larger byte file).
+ const receive=(url,entry,name,scale=1)=>xhr?retry((attemptSignal,beginBody)=>new Promise((resolve,reject)=>{
   const transfer=new XMLHttpRequest();transfer.responseType='arraybuffer';let idleTimer;
   const finish=(error,bytes)=>{clock.clearTimeout(idleTimer);attemptSignal.removeEventListener('abort',onAbort);transfer.onload=transfer.onerror=transfer.onabort=transfer.onprogress=transfer.onreadystatechange=null;if(error)reject(error);else resolve(bytes);};
   const onAbort=()=>{transfer.abort();};
   const activity=()=>{beginBody(true);clock.clearTimeout(idleTimer);idleTimer=clock.setTimeout(()=>{finish(transient('Native application resource body stalled for 60 seconds.'));transfer.abort();},60000);};
   transfer.onreadystatechange=()=>{if(transfer.readyState===2)activity();};
-  transfer.onprogress=event=>{activity();count(entry,name,event.loaded);};
-  transfer.onload=()=>{if(transfer.status<200||transfer.status>299){finish(statusError(transfer.status));return;}const bytes=transfer.response;count(entry,name,bytes.byteLength);finish(null,bytes);};
+  transfer.onprogress=event=>{activity();count(entry,name,Math.floor(event.loaded*scale));};
+  transfer.onload=()=>{if(transfer.status<200||transfer.status>299){finish(statusError(transfer.status));return;}const bytes=transfer.response;count(entry,name,Math.floor(bytes.byteLength*scale));finish(null,bytes);};
   transfer.onerror=()=>finish(transient('Cannot load native application resources (network error).'));transfer.onabort=()=>finish(attemptSignal.reason??aborted());
   transfer.open('GET',url);attemptSignal.addEventListener('abort',onAbort,{once:true});
   if(attemptSignal.aborted){finish(attemptSignal.reason??aborted());return;}
   try{transfer.send();}catch(error){finish(error);}
- })):request(url,response=>response.arrayBuffer(),true).then(bytes=>{count(entry,name,bytes.byteLength);return bytes;});
+ })):request(url,response=>response.arrayBuffer(),true).then(bytes=>{count(entry,name,Math.floor(bytes.byteLength*scale));return bytes;});
  // Browser HTTP caches may decline large files and evict them at any time. Keep verified
  // content-addressed packets separately; failures never prevent network loading.
  // While that cache works, files are requested as <file>?nostore, which the server answers with
@@ -117,8 +123,45 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
   });
  }
  const digest=async bytes=>Array.from(new Uint8Array(await cryptoImpl.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
- async function fetchChecked(entry,name){
-  checkAbort();report('download',name);const cache=await packetCache(),url=cacheBase+entry.file;
+ // A byte file that travels only as its JPEG XL form (docs jpeg-xl-pictures.md, "Shipped pictures"): the form is taken
+ // from this cache, or fetched and checked against its size and SHA-256 and kept there as it is (marked with its own
+ // SHA-256), like any other file; the byte file is then rebuilt from it by the picture keeper (browser-picture-keep.js,
+ // the pictures in its codec worker) and admitted only when its size and SHA-256 are the manifest's. A rebuilt file is
+ // never stored: it lives in the game's memory only. A prefetch (wanted() false once the form is there) answers null;
+ // with hold, a form this cache did not keep is then held in memory until the file is asked for. A form that does not
+ // rebuild its file (the picture decoder does not load, a picture does not unpack, the rebuilt file is not the
+ // manifest's) is an error the console names with the file (Error.jxl true): there is no other copy of the file to load.
+ // warm(): the form reader and the keeper are imported while the first files download.
+ const held=new Map();let coder=null;
+ const codec=()=>coder??=Promise.all([import('./native-application-jxl.js'),pictureKeeper??import('./browser-picture-keep.js').then(m=>m.browserPictureKeeper())]).catch(error=>{coder=null;throw error;});
+ const rebuild=async(form,size)=>{const [{rebuildNativeApplicationJxl},keeper]=await codec();return rebuildNativeApplicationJxl(form,size,keeper);};
+ const unusable=(entry,name,reason,cause)=>{const error=Object.assign(Error(`Native application resource ${entry.name??name}: its JPEG XL form does not rebuild the file (${reason}).`,...(cause?[{cause}]:[])),{jxl:true});console.error(error.message,...(cause?[cause]:[]));return error;};
+ async function fromForm(entry,name,cache,wanted,hold){
+  const form=formOf(entry),url=cacheBase+form.file,scale=entry.size/form.size;let bytes=held.get(entry)??null,kept=false;held.delete(entry);
+  if(!bytes&&cache){
+   const found=await cacheCall(async guard=>{const response=await cache.match(url);guard();return response&&{marked:response.headers.get(VERIFIED)===form.sha256,bytes:await response.arrayBuffer()};});
+   if(found){checkAbort();if(found.marked&&found.bytes.byteLength===form.size&&(!verifyStored||await digest(found.bytes)===form.sha256)){bytes=found.bytes;kept=true;}else await cacheCall(()=>cache.delete(url));}
+  }
+  if(!bytes){
+   const nostore=cache&&!cacheDisabled&&!unkept;
+   bytes=await receive(base+form.file+(nostore?'?nostore':''),entry,name,scale).catch(error=>{if(!nostore||error?.status!==400)throw error;unkept=true;return receive(base+form.file,entry,name,scale);});checkAbort();
+   if(bytes.byteLength!==form.size)throw Error(`Native application resource size mismatch: ${name}.`);
+   report('verify',name);const hash=await digest(bytes);checkAbort();
+   if(hash!==form.sha256)throw Error(`Native application resource checksum mismatch: ${name}.`);
+   kept=Boolean(cache)&&await cacheCall(async()=>{await cache.put(url,new Response(bytes,{headers:{'Content-Type':'application/octet-stream',[VERIFIED]:form.sha256}}));return true;})===true;
+   if(cache&&!kept)unkept=true;checkAbort();
+  }
+  count(entry,name,entry.size);if(!wanted()){if(!kept&&hold)held.set(entry,bytes);finish(entry);return null;}
+  report('verify',name);let made;
+  try{made=await rebuild(new Uint8Array(bytes),entry.size);}
+  catch(error){checkAbort();if(error?.name==='AbortError')throw error;throw unusable(entry,name,error?.reason==='form'?'it is not a form':error?.reason?`a picture does not unpack: ${error.reason}`:'the picture decoder did not load',error);}
+  checkAbort();if(made.length!==entry.size||await digest(made)!==entry.sha256)throw unusable(entry,name,'the rebuilt file is not the one the manifest names');
+  checkAbort();finish(entry);return made.buffer;
+ }
+ async function fetchChecked(entry,name,wanted=()=>true,hold=false){
+  checkAbort();report('download',name);const cache=await packetCache();
+  if(formOf(entry))return fromForm(entry,name,cache,wanted,hold);
+  const url=cacheBase+entry.file;
   const stored=cache?await cacheCall(async guard=>{const response=await cache.match(url);guard();return response&&{marked:response.headers.get(VERIFIED)===entry.sha256,bytes:await response.arrayBuffer()};}):undefined;
   if(stored){
    checkAbort();if(stored.marked&&stored.bytes.byteLength===entry.size&&(!verifyStored||await digest(stored.bytes)===entry.sha256)){checkAbort();count(entry,name,stored.bytes.byteLength);report('verify',name);finish(entry);return stored.bytes;}
@@ -136,7 +179,7 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
  const read=async(entry,name)=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await fetchChecked(entry,name)));
  // The same counts for some of the files only (a named load): {files:{done,count},bytes:{loaded,total}}.
  const progressOf=entries=>({files:{done:entries.filter(entry=>finished.has(entry)).length,count:entries.length},bytes:{loaded:entries.reduce((sum,entry)=>sum+(received.get(entry)??0),0),total:entries.reduce((sum,entry)=>sum+entry.size,0)}});
- return{request,fetchChecked,read,progressOf};
+ return{request,fetchChecked,read,progressOf,warm:()=>{codec().catch(()=>{});}};
 }
 // Restores shared strings and transported bytes inside one packet tree.
 function createRestore(strings,table){
@@ -160,7 +203,8 @@ function createRestore(strings,table){
 export async function loadNativeApplicationPayload(options){const bundle=await openNativeApplicationBundle(options);await bundle.loadModules();return bundle.payload();}
 // The same load in steps, for loading on demand: opening reads and checks the manifest, the strings and every
 // packet; byte files are then fetched by name. The returned bundle has
-//  files     [{name,file,size,sha256}] the byte files (v2), modules {install path:[file name,offset,size,sha256]} and
+//  files     [{name,file,size,sha256}] the byte files (v2; {name,size,sha256,jxl} for one that travels only as its
+//            JPEG XL form, jxl {file,size,sha256}), modules {install path:[file name,offset,size,sha256]} and
 //            refers {packet key:[file names it refers into]}, all from the manifest;
 //  loadModules(names) fetches the named byte files (every file when names is omitted): each file once, however
 //            often it is asked for (one promise per file), verified, kept in the loader's cache; resolves when all
@@ -177,12 +221,15 @@ export async function loadNativeApplicationPayload(options){const bundle=await o
 //  prefetch(names) fetches and verifies the named byte files into the loader's cache without cutting their
 //            arrays (a background download, useful only while that cache works; bounded like loadModules, which
 //            later reads them from the cache; a file asked for by loadModules meanwhile is cut as usual);
+//            prefetch(names,{hold:true}) also holds in memory the JPEG XL form of a file that cache did not keep;
 //  sizes() what each file weighs on the wire for this browser, {coding,files:{file:bytes}} from the server's
 //            <base>sizes.json (deploy/server.py, from its compression sidecars), or null when the server has none
 //            to tell: the manifest's sizes are the raw ones. Nothing here needs it to load.
 // An open bundle holds an array only until every reference to it is restored: after that its holders own it.
 // A v1 bundle is one table: loadModules loads all of it, present answers for all of it.
-export async function openNativeApplicationBundle({manifestUrl='/api/native-application/manifest.json',fetchImpl,cryptoImpl=globalThis.crypto,signal,onProgress=()=>{},clock=globalThis,cacheStorage=browserPacketCacheStorage(),verifyStored=storedVerification()}={}){
+// pictureKeeper (tests): what rebuilds the pictures of a JPEG XL form, browser-picture-keep.js's shared keeper by default.
+// A prefetched file that travels as its JPEG XL form is kept as the form: loadModules rebuilds it when it is asked for.
+export async function openNativeApplicationBundle({manifestUrl='/api/native-application/manifest.json',fetchImpl,cryptoImpl=globalThis.crypto,signal,onProgress=()=>{},clock=globalThis,cacheStorage=browserPacketCacheStorage(),verifyStored=storedVerification(),pictureKeeper=null}={}){
  const base=manifestUrl.slice(0,manifestUrl.lastIndexOf('/')+1);
  const manifest=await createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files:[],clock}).request(manifestUrl,response=>response.json());
  const v2=manifest?.format==='petz-native-application-v2';
@@ -202,7 +249,8 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
   if(!SCENE_KEYS.includes(scene?.key)||!seen.has(scene.key)||deferred.has(scene.key)||deferred.has(scene.container)||typeof scene.container!=='string'||!/^Area\/[ -~]+\.env$/.test(scene.container)||typeof scene.name!=='string'||!validFile(scene.packet)||!validFile(scene.bytes,'.bin'))throw Error('Invalid native application scene packet.');
   deferred.add(scene.key);deferred.add(scene.container);
  }
- const watchers=new Set(),transport=createTransport({base,fetchImpl,cryptoImpl,signal,onProgress:event=>{onProgress(event);for(const tell of watchers)tell(event);},files:[manifest.strings,...parts,...manifest.entries],clock,cacheStorage,verifyStored,keepFiles:[manifest.strings,...parts,...manifest.entries,...scenes.flatMap(scene=>[scene.packet,scene.bytes])]}),payload={};let next=0;
+ const watchers=new Set(),transport=createTransport({base,fetchImpl,cryptoImpl,signal,onProgress:event=>{onProgress(event);for(const tell of watchers)tell(event);},files:[manifest.strings,...parts,...manifest.entries],clock,cacheStorage,verifyStored,pictureKeeper,keepFiles:[manifest.strings,...parts.map(part=>formOf(part)??part),...manifest.entries,...scenes.flatMap(scene=>[scene.packet,scene.bytes])]}),payload={};let next=0;
+ if(parts.some(formOf))transport.warm();
  const strings=await transport.read(manifest.strings,'strings');
  if(!strings||Array.isArray(strings)||typeof strings!=='object'||Object.entries(strings).some(([key,value])=>!(/^[a-f0-9]{64}$/).test(key)||typeof value!=='string'))throw Error('Invalid native application string table.');
  // The packets (small) load before the byte table (large), and every $nativeBytes they hold is recorded. Each
@@ -239,14 +287,15 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
  // v2: byte files are fetched by name, each once, and cut into their arrays as they arrive; the first array that
  // is a whole file is the file itself. Large and small files take turns, so connections waiting for the answers
  // of small files do not leave the line idle.
- const byName=new Map(v2?parts.map(part=>[part.name,part]):[]),loading=new Map(),resident=new Set(),uncut=new Set(),queue=[];let active=0,flying=0,turn=false,table=null,tableReady=false;
+ const byName=new Map(v2?parts.map(part=>[part.name,part]):[]),loading=new Map(),resident=new Set(),uncut=new Set(),holds=new Set(),queue=[];let active=0,flying=0,turn=false,table=null,tableReady=false;
  const pump=()=>{
   while(queue.length&&active<BYTE_FILE_CONNECTIONS){
    const large=(turn=!turn)&&(active===0||flying+queue[0].size<=BYTES_IN_FLIGHT),part=large?queue[0]:queue.at(-1);
    if(active>0&&flying+part.size>BYTES_IN_FLIGHT)break;
    if(large)queue.shift();else queue.pop();active++;flying+=part.size;const waiting=loading.get(part.name);
-   transport.fetchChecked(part,'bytes').then(buffer=>{
+   transport.fetchChecked(part,'bytes',()=>!uncut.has(part.name),holds.has(part.name)).then(async buffer=>{
     if(uncut.delete(part.name)){loading.delete(part.name);waiting.resolve();return;}
+    buffer??=await transport.fetchChecked(part,'bytes'); //kept as its JPEG XL form by a prefetch, and asked for since
     let taken=false;
     for(const {blob,offset} of named.get(part.name).cuts){
      if(blob.bytes||blob.restored===blob.count)continue;const whole=!taken&&offset===0&&blob.size===buffer.byteLength;if(whole)taken=true;
@@ -271,7 +320,7 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
   }
   tableReady=true;
  }
- function loadModules(names,cut=true,own){
+ function loadModules(names,cut=true,own,hold=false){
   if(!v2)return cut?table??=loadTable():Promise.resolve();
   const waits=[];
   for(const name of names??byName.keys()){
@@ -279,7 +328,7 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
    if(!waiting){
     const part=byName.get(name);if(!part)throw Error(`Unknown native application byte file: ${name}.`);
     waiting={};waiting.promise=new Promise((resolve,reject)=>{waiting.resolve=resolve;waiting.reject=reject;});waiting.promise.catch(()=>{});
-    loading.set(name,waiting);queue.push(part);if(!cut)uncut.add(name);
+    loading.set(name,waiting);queue.push(part);if(!cut){uncut.add(name);if(hold)holds.add(name);}
    }else if(cut)uncut.delete(name);
    waits.push(waiting.promise);
   }
@@ -308,12 +357,12 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
  async function sizes(){
   let value;try{value=await transport.request(base+'sizes.json',response=>response.json());}catch(error){if(signal?.aborted)throw error;return null;}
   if(value?.format!=='petz-native-application-sizes-v1'||!['identity','gzip','br'].includes(value.coding)||!value.files||typeof value.files!=='object')return null;
-  const files={};for(const entry of[manifest.strings,...parts,...manifest.entries]){const size=Object.hasOwn(value.files,entry.file)?value.files[entry.file]:undefined;if(Number.isSafeInteger(size)&&size>0&&size<=entry.size)files[entry.file]=size;}
+  const files={};for(const entry of[manifest.strings,...parts.map(part=>formOf(part)??part),...manifest.entries]){const size=Object.hasOwn(value.files,entry.file)?value.files[entry.file]:undefined;if(Number.isSafeInteger(size)&&size>0&&size<=entry.size)files[entry.file]=size;}
   return{coding:value.coding,files};
  }
- return{format:manifest.format,files:v2?parts.map(({name,file,size,sha256})=>({name,file,size,sha256})):[],modules:v2&&manifest.modules&&typeof manifest.modules==='object'?manifest.modules:{},
+ return{format:manifest.format,files:v2?parts.map(part=>{const {name,file,size,sha256}=part,form=formOf(part);return form?{name,size,sha256,jxl:{file:form.file,size:form.size,sha256:form.sha256}}:{name,file,size,sha256};}):[],modules:v2&&manifest.modules&&typeof manifest.modules==='object'?manifest.modules:{},
   refers:Object.fromEntries(manifest.entries.map(entry=>[entry.key,Array.isArray(entry.refers)?[...entry.refers]:[]])),
-  present:name=>v2?resident.has(name):tableReady,loadModules:(names,options)=>loadModules(names,true,options?.onProgress),prefetch:names=>loadModules(names,false),sizes,payload:restored,attach:value=>restore(value,undefined,true),discard:value=>restore(value,undefined,true,true)};
+  present:name=>v2?resident.has(name):tableReady,loadModules:(names,options)=>loadModules(names,true,options?.onProgress),prefetch:(names,options)=>loadModules(names,false,undefined,options?.hold===true),sizes,payload:restored,attach:value=>restore(value,undefined,true),discard:value=>restore(value,undefined,true,true)};
 }
 // The transported array at holder[key], handed over for keeps when the loaded payload refers to it from that one
 // place only: the place is cleared, so nothing else can reach the array and its taker need not copy it. null for

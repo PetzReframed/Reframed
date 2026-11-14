@@ -62,7 +62,7 @@
     "pe/.reloc.bin": "clothes/Antennae/pe/.reloc.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "POLKA2", "language": 1033, "codepage": 0, "rva": 28648, "size": 2100, "sha256": "06abfa1f480af4d306273790de66f7b060c5cfe20de8f8e9343e1f835a9d4eda", "kind": "bitmaps", "file": "bitmaps/POLKA2.bmp"},
+    {"type": "BMP", "name": "POLKA2", "language": 1033, "codepage": 0, "rva": 28648, "size": 2100, "sha256": "06abfa1f480af4d306273790de66f7b060c5cfe20de8f8e9343e1f835a9d4eda", "kind": "bitmaps", "file": "bitmaps/POLKA2.jxl", "picture": {"sha256": "06abfa1f480af4d306273790de66f7b060c5cfe20de8f8e9343e1f835a9d4eda", "size": 2100, "width": 32, "height": 32, "bits": 8, "head": "424d340800000000000032040000280000002000000020000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_HATCLOWN", "language": 1033, "codepage": 0, "rva": 21360, "size": 2570, "sha256": "d9e21642537c5c52daa7c926b01bae0f77ce6ca9d2fa5fafec5278a6fe99d1cf", "kind": "lnz", "file": "lnz/CLOT_HATCLOWN.clz"},
     {"type": "SPR", "name": "CLOT_HATCLOWN_AWAY", "language": 1033, "codepage": 0, "rva": 23936, "size": 4711, "sha256": "6888866785a581856640e55a9d9e01b59e3bf5b9e2b0e5191c14488a3be5bf06", "kind": "sprites", "file": "sprites/CLOT_HATCLOWN_AWAY.spr", "note": {"preview": "sprites/CLOT_HATCLOWN_AWAY.preview.png (all frames, game palette)"}},
     {"type": "TXT", "name": "BEVENT_CLOT_HATCLOWN", "language": 1033, "codepage": 0, "rva": 21312, "size": 42, "sha256": "b56b3e3e2eeb7c80c347b88914c43ac43825331f6f5cdd0d0ee0dfab9608455d", "kind": "text", "file": "text/BEVENT_CLOT_HATCLOWN.txt"},

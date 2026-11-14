@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
-import {fixturePetBytes} from './native-fixture-pets.js';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {buildNativePet} from './native-built-pet-fixture.js';
 import {saveBrowserNativePets} from '../web/browser-native-save-pets.js';
 import {createBrowserNativePetPersistence} from '../web/browser-native-pet-persistence.js';
 import {createNativePetSaveAll} from '../web/native-pet-save-all.js';
@@ -10,17 +10,19 @@ import {constructNativePetzInfo} from '../web/native-petz-info-construction.js';
 import {createNativePetzInfoDestruction} from '../web/native-petz-info-destruction.js';
 import {createBrowserCrtTime} from '../web/browser-system-time.js';
 
-// Save pets with the saved test male cat out in the world and the saved test
-// female cat still in the Case. The original's whole-roster save, SaveAdoptedPets
+// Save pets with a male cat out in the world and a female cat still in the Case;
+// the test adopts both through the port's code (native-built-pet-fixture.js). No
+// saved pet file is read. The original's whole-roster save, SaveAdoptedPets
 // 4da0f0, writes every non-dependent registry PetzInfo in registry order: the
 // Case pet's file comes from the PetzInfo LoadAdoptedPets 4d93d0 read for it.
 // The reference is 4da0f0 itself run straight afterwards, as Close game runs it.
 // save(owners) is the Save pets implementation under test; local/save-pets/
 // runs the same check against the earlier world-pets-only selection.
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
+const BUILT_CAT={name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33},BUILT_QUEEN={name:'Jeep',species:'cat',breed:'Siamese',sex:'female',age:45};
 export async function checkSavePets(context,save){
  let outcome=null;
- await runSavedPetWorldOriginal(true,context,{tickCount:10,companionName:'Jeep',
+ await runSavedPetWorldOriginal(true,context,{tickCount:10,primaryPet:BUILT_CAT,companionPet:BUILT_QUEEN,
   beforeCompanionAdmission:async({world,heap,shell,petRegistry,filesystem})=>{
    const prior=shell.flag2c,frames=heap.stackDiagnostics().frames;
    try{
@@ -54,7 +56,7 @@ export async function checkSavePets(context,save){
     assert.equal(createNativePetSaveDeserialization(reader).read(input,header,fresh,false,new Uint8Array(1),new Uint8Array(1)),true);assert.equal(input.position,bytes.length);
     assert.equal(fresh.field48,jeep.info.field48);assert.deepEqual(heap.bytes(fresh,0x5bc44,64),heap.bytes(jeep.info,0x5bc44,64));assert.deepEqual(heap.bytes(fresh.field5bbb4,0x1c,16),heap.bytes(jeep.info.field5bbb4,0x1c,16));
     createNativePetzInfoDestruction(world).invoke(fresh,fresh.field0,0,1);world.freeNativePetConstruction(header);assert.deepEqual(heap.diagnostics(),before);
-    const editor=await import('../../Petz5OnlineEditor/web/pet-save.js'),original=fixturePetBytes('Jeep');
+    const editor=await import('../../Petz5OnlineEditor/web/pet-save.js'),original=(await buildNativePet(BUILT_QUEEN,await buildNativePet(BUILT_CAT))).bytes;
     for(const key of['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(editor.inspectPetHeader(bytes)[key],editor.inspectPetHeader(original)[key]);assert.equal(editor.inspectPetAppearance(bytes).payloadChecksumVerified,true);
     // 4. Retry dialog 401380: a declined retry continues to the next pet (4da0f0 ignores 4d9d20's result).
     commits.length=0;failNext=true;const retried=await save(owners);

@@ -63,7 +63,7 @@
     "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "CAMOD", "language": 1033, "codepage": 0, "rva": 21360, "size": 2100, "sha256": "5b92c8efa137bdbd47eb28411ac4076e6374d57e62777f8d7eb18ecdb1bbb8a6", "kind": "bitmaps", "file": "bitmaps/CAMOD.bmp"},
+    {"type": "BMP", "name": "CAMOD", "language": 1033, "codepage": 0, "rva": 21360, "size": 2100, "sha256": "5b92c8efa137bdbd47eb28411ac4076e6374d57e62777f8d7eb18ecdb1bbb8a6", "kind": "bitmaps", "file": "bitmaps/CAMOD.jxl", "picture": {"sha256": "5b92c8efa137bdbd47eb28411ac4076e6374d57e62777f8d7eb18ecdb1bbb8a6", "size": 2100, "width": 32, "height": 32, "bits": 8, "head": "424d340800000000000032040000280000002000000020000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_HATCAMOD", "language": 1033, "codepage": 0, "rva": 23464, "size": 4383, "sha256": "3f41fd1dbe59d402379f1fec27812bd307885caec98b3b9a4cf9234dc88f55b6", "kind": "lnz", "file": "lnz/CLOT_HATCAMOD.clz"},
     {"type": "SPR", "name": "CLOT_HATCAMOD_AWAY", "language": 1033, "codepage": 0, "rva": 27848, "size": 4240, "sha256": "e225a66b17930d92f67759944648f771e0cce69ef9158a74f0a4afe08b0a2bdd", "kind": "sprites", "file": "sprites/CLOT_HATCAMOD_AWAY.spr", "note": {"preview": "sprites/CLOT_HATCAMOD_AWAY.preview.png (all frames, game palette)"}},
     {"type": "TXT", "name": "BEVENT_CLOT_HATCAMOD", "language": 1033, "codepage": 0, "rva": 21312, "size": 42, "sha256": "3445e461d4e36d583565d292fe2c4de9a6107653b15e46edce1fb8fa2bb34bfd", "kind": "text", "file": "text/BEVENT_CLOT_HATCAMOD.txt"},

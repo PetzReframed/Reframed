@@ -92,7 +92,8 @@ def bundle_inventory(root):
                 raise ValueError('Invalid byte table part size')
             if type(table.get('size')) is not int or sum(part['size'] for part in parts) != table['size']:
                 raise ValueError('Byte table size mismatch')
-            descriptors.extend((part, '.bin') for part in parts)
+            # A byte file that holds pictures travels only as its JPEG XL form (tools/bundle_jxl.py), named in its row.
+            descriptors.extend((part.get('jxl', part), '.bin') for part in parts)
         else:
             descriptors.append((table, '.bin'))
     scenes = value.get('scenes', [])

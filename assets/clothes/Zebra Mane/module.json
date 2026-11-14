@@ -63,7 +63,7 @@
     "pe/.text.bin": "clothes/Daredevil Hat/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "ZEBRA2", "language": 1033, "codepage": 0, "rva": 29848, "size": 2100, "sha256": "3c49278815750522e833a4e25915b5ac9e8fd64fa8ef6995b27d2420b39bef68", "kind": "bitmaps", "file": "bitmaps/ZEBRA2.bmp"},
+    {"type": "BMP", "name": "ZEBRA2", "language": 1033, "codepage": 0, "rva": 29848, "size": 2100, "sha256": "3c49278815750522e833a4e25915b5ac9e8fd64fa8ef6995b27d2420b39bef68", "kind": "bitmaps", "file": "bitmaps/ZEBRA2.jxl", "picture": {"sha256": "3c49278815750522e833a4e25915b5ac9e8fd64fa8ef6995b27d2420b39bef68", "size": 2100, "width": 32, "height": 32, "bits": 8, "head": "424d340800000000000032040000280000002000000020000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_MANEZEBRA", "language": 1033, "codepage": 0, "rva": 21360, "size": 1959, "sha256": "565f00938d3134943d1a95ccc78e3633c39a19495471004b95aa979dac83272d", "kind": "lnz", "file": "lnz/CLOT_MANEZEBRA.clz"},
     {"type": "SPR", "name": "CLOT_MANEZEBRA_AWAY", "language": 1033, "codepage": 0, "rva": 23320, "size": 6462, "sha256": "7bed3d883b224f1e56ea5818260a3f0341b2965272dddfefbbb507a34c681cf5", "kind": "sprites", "file": "sprites/CLOT_MANEZEBRA_AWAY.spr", "note": {"preview": "sprites/CLOT_MANEZEBRA_AWAY.preview.png (all frames, game palette)"}},
     {"type": "TXT", "name": "BEVENT_CLOT_MANEZEBRA", "language": 1033, "codepage": 0, "rva": 21312, "size": 42, "sha256": "c6f1f78ac00dc2c1cc55a42f6f79b81d35922f74c0b14816fcde7e2b75bb0496", "kind": "text", "file": "text/BEVENT_CLOT_MANEZEBRA.txt"},

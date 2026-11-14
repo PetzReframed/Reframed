@@ -6,6 +6,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+import os
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (petz/runtime_config.py)
 from deploy.server import GameServer, production_handler
 from deploy.test_web_releases import make_image
 from petz.crash_reports import CrashReportConfig

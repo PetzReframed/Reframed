@@ -31,6 +31,7 @@ import {createNativeOptionWriting} from './native-option-writing.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 
 const cstring=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
+export const NATIVE_SNOW_SCENE_THEMED_TOY='Carrot Seeds'; //InitTemp: InitFillToyz selector 1, +3c68 cleared, "RestingB"
 export const NATIVE_SNOW_SCENE_HOST_ARGUMENTS=Object.freeze(['\\Art\\Sprites\\Area\\SnowScene\\',0x3f9,'sd-snowhost.lnz','BEvent_Dog_Sd_snowhost.txt','Snow DogHostInfo Key',0,0x3ef,'rd-snowhost.lnz','BEvent_Cat_Rd_snowhost.txt','Snow CatHostInfo Key',1]);
 // Snow Scene.env: RunUpdate2500, InitTemp3700, KillTemp39f0, FillOnce3a50,
 // MakeHost3d80, SetHostInfo4020, KillHost40b0 and RealExit24e0.
@@ -58,13 +59,18 @@ export function createNativeSnowSceneLifecycle(world){
   use('moveNativeSnowSceneTemporaryHere',a=>createNativeSceneMembership(world).addToCurrent(world.global66a810,a,-1),area.fieldae4);
   if(rand()%2===0){area.fieldce0=make('smoke');const library=area.fieldaec;captured=area.fieldce0.execution.field0;next=id.call(world,4000);actorVirtual(area.fieldce0,captured,0x2d8,next,library);}
   area.fieldce4=make('lights');const library=area.fieldaec;captured=area.fieldce4.execution.field0;next=id.call(world,4000);actorVirtual(area.fieldce4,captured,0x2d8,next,library);
-  const bounds=box(area,v.record(8,8)),point=placement(v.record(16,8),bounds,rand),toy=invoke(area,area.field0,0x20,cstring('Carrot Seeds'),1,point);
+  carrotSeeds(area,v);
+ });}
+ // InitTemp's Carrot Seeds (in its frame): for each visit, or now for Cheat Options > Rooms > Room items
+ // (browser-cheat-room-items.js; makeCarrotSeeds).
+ function carrotSeeds(area,v){
+  const bounds=box(area,v.record(8,8)),point=placement(v.record(16,8),bounds,rand),toy=invoke(area,area.field0,0x20,cstring(NATIVE_SNOW_SCENE_THEMED_TOY),1,point);
   const seed=world.castNativeSnowSceneCarrotSeed===undefined?(isNativeCarrotSeedTable(toy?.execution?.field0)?toy:null):call('castNativeSnowSceneCarrotSeed',toy);
   if(!nil(seed))seed.execution.flag3c68=0;
   // Original39c5 guards only the flag store, then39ce dereferences even a failed cast.
   if(nil(seed))throw Object.assign(Error('Native Snow Scene39ce null Sprite_Seed cast dereference.'),{nativeCode:0xc0000005});
-  createNativeFilmstripPlayback(world).selectNamed(seed.execution.field3c24,'RestingB');
- });}
+  createNativeFilmstripPlayback(world).selectNamed(seed.execution.field3c24,'RestingB');return seed;}
+ function makeCarrotSeeds(area){return frame(area,0x28,(h,_raw,v)=>carrotSeeds(area,v));}
  function killTemp(area){for(const key of['fieldae4','fieldce0','fieldce4']){const actor=area[key];if(!nil(actor)){actorVirtual(actor,actor.execution.field0,0,1);area[key]=null;}}}
  const empty=()=>world.getEmptySprite!==undefined?call('getEmptySprite'):'global66acf8'in world?world.global66acf8:call('getNativeNullSprite');
  function event(area,key){const target=empty(),actor=area[key];return use('notifyNativeSnowSceneEvent',(n,a,b,c)=>createNativeAlpoDestruction(world).notify(n,a,b,c),13,actor,target,0);}
@@ -131,5 +137,5 @@ export function createNativeSnowSceneLifecycle(world){
    if(slot===0xbc)return createNativePetRestoredAdmission(world).floor(area,table,...args);if(slot===0x130)return createNativeDownloadAreaSound(world).invoke(area,table,slot,...args);
   }return call('invokeUnknownNativeSnowSceneLifecycleVirtual',area,table,slot,...args);
  }
- return{patch,initTemp,killTemp,fillOnce,makeHost,setHostInfo,killHost,invoke,runUpdateTask,runUpdate:(...args)=>runNativeSynchronousTask(runUpdateTask(...args))};
+ return{patch,initTemp,makeCarrotSeeds,killTemp,fillOnce,makeHost,setHostInfo,killHost,invoke,runUpdateTask,runUpdate:(...args)=>runNativeSynchronousTask(runUpdateTask(...args))};
 }

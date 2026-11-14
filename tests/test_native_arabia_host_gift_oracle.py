@@ -7,7 +7,7 @@ def data():
  for x in [row['initial'],*row['stages'],row['beforeParent'],row['afterParent'],live[0]]:x['module']='Toyz/ScarabA.toy'
  p['rows']=[row];return p,r,live[0]
 def control():
- return dict(name='ScarabA',fault=None,removed=True,owned=False,attempt=dict(completed=True,hostCreated=True,rolls=[dict(name=n,roll=50,natural=False,effective=True)for n in ['goal','gift']],choice=dict(draw=5,rolled=5,selected=4),attachment=dict(module='Toyz/ScarabA.toy',ball=3,hostBall=3,giftBall=-1,root=True,forward=True,reciprocal=True,ballReference=True,inHost=True,registered=True,saveable=True,flags=0),goalRequest=dict(id=42,priority=99,firstIsGift=True,secondIsCursor=True)),exit=dict(completed=True,sameGiftOwner=True,sameHostOwner=True,sameAreaOwner=True,hostLinked=True,hostCleared=True,detached=True,registered=True,currentArea=10,giftParent=10))
+ return dict(name='ScarabA',fault=None,removed=True,owned=False,attempt=dict(completed=True,hostCreated=True,rolls=[dict(name='goal',roll=50,natural=False,effective=True),dict(name='gift',roll=50,natural=True,effective=True)],choice=dict(draw=5,rolled=5,selected=4),attachment=dict(module='Toyz/ScarabA.toy',ball=3,hostBall=3,giftBall=-1,root=True,forward=True,reciprocal=True,ballReference=True,inHost=True,registered=True,saveable=True,flags=0),goalRequest=dict(id=42,priority=99,firstIsGift=True,secondIsCursor=True)),exit=dict(completed=True,sameGiftOwner=True,sameHostOwner=True,sameAreaOwner=True,hostLinked=True,hostCleared=True,detached=True,registered=True,currentArea=10,giftParent=10))
 class Oracle(unittest.TestCase):
  def test_each_original_gift_and_mismatched_selection(self):
   for index,name in enumerate(['Ruby','Diamond','Emerald','Sapphire','ScarabA','ScarabB']):

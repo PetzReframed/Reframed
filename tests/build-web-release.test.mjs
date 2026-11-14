@@ -11,7 +11,7 @@ async function fixture(t){
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'petz-web-build-'));
  t.after(async()=>{assert.ok(path.resolve(root).startsWith(path.resolve(os.tmpdir())+path.sep));await fs.rm(root,{recursive:true,force:true});});
  const web=path.join(root,'web');await fs.mkdir(path.join(web,'vendor'),{recursive:true});
- const files={'app.js':"import {value} from './shared.js'; export {value}; export const later=()=>import('./lazy.js');",'shared.js':'export const value=42;', 'lazy.js':'export const lazy=7;', 'browser-native-application-worker.js':"import {value} from './shared.js'; globalThis.workerValue=value;", 'browser-voice-recognizer-worker.js':'globalThis.voiceReady=true;', 'style.css':'body{color:black}', 'index.html':'<link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script>', 'vendor/fflate.js':'export const untouched=()=>42;', 'vendor/fflate.LICENSE':'fixture licence', 'native-wasm-kernels.wasm':'wasm fixture', 'native-wasm-kernels-scalar.wasm':'scalar fixture'};
+ const files={'app.js':"import {value} from './shared.js'; export {value}; export const later=()=>import('./lazy.js');",'shared.js':'export const value=42;', 'lazy.js':'export const lazy=7;', 'browser-native-application-worker.js':"import {value} from './shared.js'; globalThis.workerValue=value;", 'browser-voice-recognizer-worker.js':'globalThis.voiceReady=true;', 'style.css':'body{color:black}', 'index.html':'<link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script>', 'vendor/fflate.js':'export const untouched=()=>42;', 'vendor/fflate.LICENSE':'fixture licence', 'native-wasm-kernels.wasm':'wasm fixture', 'native-wasm-kernels-scalar.wasm':'scalar fixture', 'browser-picture-keep-worker.js':"import {value} from './shared.js'; globalThis.pictureWorker=value;", 'vendor/jxl_dec.wasm':'decoder fixture', 'vendor/jxl_enc.wasm':'encoder fixture', 'vendor/jxl.LICENSE':'codec licence', 'vendor/jxl-third-party.LICENSE':'codec notices'};
  files['browser-voice-capture-worklet.js']="registerProcessor('fixture',class {});";
  for(const [name,body]of Object.entries(files))await fs.writeFile(path.join(web,name),body);
  return{root,web};
@@ -20,7 +20,7 @@ async function fixture(t){
 test('complete versioned graph is deterministic across output directories and binds exact emitted bytes',async t=>{
  const {root,web}=await fixture(t),a=path.join(root,'a'),b=path.join(root,'deeper','b');
  const first=await buildWebRelease({webRoot:web,outRoot:a}),second=await buildWebRelease({webRoot:web,outRoot:b});
- assert.equal(first.release,second.release);assert.equal(first.inputs,6);
+ assert.equal(first.release,second.release);assert.equal(first.inputs,7);
  const directory=path.join(a,'releases',first.release),bytes=await fs.readFile(path.join(directory,'manifest.json'));
  assert.equal(hash(bytes),first.release);
  const manifest=JSON.parse(bytes);assert.equal(manifest.entries.worker,'browser-native-application-worker.js');

@@ -63,7 +63,7 @@
     "pe/.text.bin": "clothes/Antennae/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "HELMET", "language": 1033, "codepage": 0, "rva": 33248, "size": 2100, "sha256": "7507aa8752f9da29bc982dbef0d7cee2421ad0fbd21c0dae407b620cc1b03559", "kind": "bitmaps", "file": "bitmaps/HELMET.bmp"},
+    {"type": "BMP", "name": "HELMET", "language": 1033, "codepage": 0, "rva": 33248, "size": 2100, "sha256": "7507aa8752f9da29bc982dbef0d7cee2421ad0fbd21c0dae407b620cc1b03559", "kind": "bitmaps", "file": "bitmaps/HELMET.jxl", "picture": {"sha256": "7507aa8752f9da29bc982dbef0d7cee2421ad0fbd21c0dae407b620cc1b03559", "size": 2100, "width": 32, "height": 32, "bits": 8, "head": "424d340800000000000032040000280000002000000020000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_HATHELMET", "language": 1033, "codepage": 0, "rva": 21360, "size": 4312, "sha256": "033655e6003acf8ec258f35efaa3dcd289159b7840d06f168cac658145164c18", "kind": "lnz", "file": "lnz/CLOT_HATHELMET.clz"},
     {"type": "SPR", "name": "CLOT_HATHELMET_AWAY", "language": 1033, "codepage": 0, "rva": 25672, "size": 7573, "sha256": "cc24b44ecf4e18b81c1b705a326ea8644d13ae80be65d9c9bf208fee6a2baea7", "kind": "sprites", "file": "sprites/CLOT_HATHELMET_AWAY.spr", "note": {"preview": "sprites/CLOT_HATHELMET_AWAY.preview.png (all frames, game palette)"}},
     {"type": "TXT", "name": "BEVENT_CLOT_HATHELMET", "language": 1033, "codepage": 0, "rva": 21312, "size": 42, "sha256": "9a69166a1bb95a3120eef0958711e5ae528139504b347b671cc5b99f1074a49b", "kind": "text", "file": "text/BEVENT_CLOT_HATHELMET.txt"},

@@ -27,9 +27,18 @@
 //   browser-native-playscene-storage.js). snapshot() lists them as the player's, with the game's own scenes beside
 //   them; they are changed through native-playscene-files.js, never mounted or synced here.
 // - Petz holds the player's pet files, the game's pet storage's: browser-local-files-pets.js lists them; nothing here.
+// - Hosts holds no files: snapshot() lists the room hosts as the game's own (hostRows).
+// - A skin the store keeps as its JPEG XL package (packed) reaches the game as its BMP: on the page the store unpacks
+//   it as it reads it; in a worker its package is read and unpacked when the game first opens it (keeper.unpackNow).
+//   After a start, the skins still stored as BMP are packed in the background (store.convert).
 // Loaded only when the settings key says the store holds files, or when File > Local Files... is opened.
 import {LOCAL_FILE_FOLDERS,LocalFileError,checkStoredLocalFile,localFileFolder,localFilesOff,localFileOffKey,localFileKept} from './browser-local-files-types.js';
 import {localFileKey,openBrowserLocalFilesStore} from './browser-local-files-store.js';
+import {NATIVE_ROOM_HOSTS} from './native-room-hosts.js';
+import {browserPictureKeeper} from './browser-picture-keep.js';
+// The Hosts folder's rows: the hosts that visit the game's rooms, in the game's order of rooms, each under the name of
+// its LnZ resource (the name its box is kept by), with its room and breed for the window's words.
+const hostRows=()=>NATIVE_ROOM_HOSTS.flatMap(room=>room.original.map(host=>({name:host.lnz,size:0,room:room.key,breed:host.breed,species:host.species})));
 // The files of one folder of the virtual filesystem, through the game's own directory search.
 export function listLocalFilesFolder(filesystem,path){
  const host=filesystem.hostServices,out=new Uint8Array(320),data=new DataView(out.buffer),rows=[];
@@ -40,7 +49,7 @@ export function listLocalFilesFolder(filesystem,path){
 }
 // readSync(blob): a synchronous read of a stored file's Blob (a worker's FileReaderSync); null where there is none.
 const workerRead=typeof globalThis.FileReaderSync==='function'?blob=>new globalThis.FileReaderSync().readAsArrayBuffer(blob):null;
-export function createBrowserLocalFilesRuntime({filesystem,open=()=>openBrowserLocalFilesStore(),playscenes=null,off=null,breeds=()=>null,readSync=workerRead}={}){
+export function createBrowserLocalFilesRuntime({filesystem,open=()=>openBrowserLocalFilesStore(),playscenes=null,off=null,breeds=()=>null,readSync=workerRead,keeper=browserPictureKeeper()}={}){
  if(!filesystem||!['directoryExists','mountFile','removeFile'].every(k=>typeof filesystem[k]==='function')||typeof filesystem.hostServices?.findFirstFileA!=='function')throw TypeError('Local files require the game filesystem.');
  const mounted=new Map(),failed=[],hidden=[],unticked=localFilesOff(off),isOff=(folder,name)=>localFileFolder(folder)?.switch===true&&unticked.has(localFileOffKey(folder,name))&&localFileKept(folder,name)===null; /*a folder whose boxes switch off an offer keeps every file (native-content-switch.js)*/let originals=null,started=false;
  // A breed the player added is in its folder already (the breed loader put it there): it is not one of the game's own.
@@ -54,7 +63,7 @@ export function createBrowserLocalFilesRuntime({filesystem,open=()=>openBrowserL
   const folder=localFileFolder(file.folder),path=folder?.path+'\\'+file.name;
   if(!folder?.accepts||folder.external||folder.prepared||!filesystem.directoryExists(folder.path)||filesystem.directoryExists(path))throw new LocalFileError('folder',file.folder);
   if(!lazy)checkStoredLocalFile(file.folder,file.name,file.bytes);
-  if(lazy)filesystem.mountFile({path,size:file.size,load:()=>{try{const bytes=new Uint8Array(readSync(file.blob));if(bytes.length!==file.size)throw new LocalFileError('stored','size');checkStoredLocalFile(file.folder,file.name,bytes);return bytes;}catch(error){failed.push({folder:file.folder,name:file.name,code:error instanceof LocalFileError?error.code:'read'});mounted.delete(file.key);return null;}}});
+  if(lazy)filesystem.mountFile({path,size:file.size,load:()=>{try{let bytes=new Uint8Array(readSync(file.blob));if(file.packed)bytes=keeper.unpackNow(bytes);if(bytes.length!==file.size)throw new LocalFileError('stored','size');checkStoredLocalFile(file.folder,file.name,bytes);return bytes;}catch(error){failed.push({folder:file.folder,name:file.name,code:error instanceof LocalFileError?error.code:'read'});mounted.delete(file.key);return null;}}});
   else filesystem.mountFile({path,bytes:file.bytes,owned:true});
   mounted.set(file.key,{key:file.key,folder:file.folder,name:file.name,id:file.id,size:file.size});
  }
@@ -65,7 +74,7 @@ export function createBrowserLocalFilesRuntime({filesystem,open=()=>openBrowserL
  }
  function snapshot(){
   const external=scenes();
-  return{started,folders:LOCAL_FILE_FOLDERS.map(f=>({id:f.id,originals:(f.pets?[]:f.id===external.id?external.rest:f.accepts?capture().get(f.id):listLocalFilesFolder(filesystem,f.path)).map(row=>({...row}))})),mounted:[...mounted.values()].map(row=>({...row})),failed:failed.map(row=>({...row})),hidden:hidden.map(row=>({...row})),playscenes:external.rows};
+  return{started,folders:LOCAL_FILE_FOLDERS.map(f=>({id:f.id,originals:(f.pets?[]:f.hosts?hostRows():f.id===external.id?external.rest:f.accepts?capture().get(f.id):listLocalFilesFolder(filesystem,f.path)).map(row=>({...row}))})),mounted:[...mounted.values()].map(row=>({...row})),failed:failed.map(row=>({...row})),hidden:hidden.map(row=>({...row})),playscenes:external.rows};
  }
  async function start(){
   if(started)return snapshot();started=true;capture();let store=null;
@@ -73,10 +82,11 @@ export function createBrowserLocalFilesRuntime({filesystem,open=()=>openBrowserL
    // A breed or palette file was handed to the breed loader when the game started (breeds() says what became of it).
    const {rows,damaged}=await store.records();failed.push(...damaged);
    for(const row of rows){if(isOff(row.folder,row.name))hidden.push({folder:row.folder,name:row.name,size:row.size});else if(localFileFolder(row.folder)?.prepared){if(breeds()!==null)mounted.set(row.key,{key:row.key,folder:row.folder,name:row.name,id:row.id,size:row.size});}else wanted.push(row);}
-   if(readSync){const {files,damaged}=await store.handles(wanted.map(row=>row.key));failed.push(...damaged);for(const file of files)placed(file,true);}
+   if(readSync){const {files,damaged}=await store.handles(wanted.map(row=>row.key));failed.push(...damaged);if(files.some(file=>file.packed))try{await keeper.ready();}catch{} /*without the decoder a packed skin opens as a missing file and is named in failed*/for(const file of files)placed(file,true);}
    else for(const row of wanted){let file=null;try{file=await store.read(row.key);}catch(error){failed.push({folder:row.folder,name:row.name,code:error?.code??'stored'});}if(file)placed(file,false);}
   }catch(error){failed.push({folder:'',name:'',code:error instanceof LocalFileError?error.code:'store'});}
   finally{try{store?.close();}catch{}}
+  keeper.later(async()=>{let later=null;try{later=await open();await later.convert?.();}catch{}finally{try{later?.close();}catch{}}});
   // The game's own files that are off leave their folder (a stored file of the same name that is on has taken the place).
   for(const folder of LOCAL_FILE_FOLDERS)if(folder.switch===true)for(const row of capture().get(folder.id)??[]){if(!isOff(folder.id,row.name)||[...mounted.values()].some(m=>m.folder===folder.id&&m.name.toLowerCase()===row.name.toLowerCase()))continue;try{if(filesystem.removeFile(folder.path+'\\'+row.name)&&!hidden.some(h=>h.folder===folder.id&&h.name.toLowerCase()===row.name.toLowerCase()))hidden.push({folder:folder.id,name:row.name,size:row.size});}catch{}}
   return snapshot();

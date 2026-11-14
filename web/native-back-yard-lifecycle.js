@@ -95,11 +95,7 @@ export function createNativeBackYardLifecycle(world){
  // scene, a butterfly (Flowers.toy selector 1, Sprite_BFly_X1) arrives just outside one edge of
  // the screen. It is given no flower (+2ec), so it finds its own targets.
  function flowers(area,h,raw){
-  const predicates=createNativeAdjectivePredicate(world),predicate=predicates.construct(h.bytes(raw,0x20,0x34),0);let count;
-  try{predicates.append(predicate,2,0,3); //AdjMatch::Append 49dea0
-   const proxy=Object.create(world);proxy.invokeNativeSceneCandidatePredicate=(p,t,s,...a)=>createNativeAdjectivePredicate(proxy).invoke(p,t,s,...a);proxy.invokeNativeAdjectivePredicateActorVirtual=(a,t,s,...args)=>createNativePetSocialObjects(world).actorVirtual(a,t,s,...args); //AdjMatch asks every scene sprite +68 (XSprite::GetShouldIBeDeleted) and +18c
-   count=createNativeSceneCandidateQuery(proxy).count(world.global66a820,predicate,0);} //Host::GetHostSize 4c13d0
-  finally{predicates.destroy(predicate);}
+  const count=butterflies(h,raw);
   if(!(count<rand2(2,3)))return;
   // DLLNew(2, Flowers.toy, 1) (100025c8..100025dd) cast to ToySprite.
   const loaded=world.loadNativeBackYardToy===undefined?createNativeDownloadLoading(world,h).load(2,cstring('\\Resource\\Toyz\\Flowers.toy'),1):call('loadNativeBackYardToy',2,cstring('\\Resource\\Toyz\\Flowers.toy'),1);
@@ -111,7 +107,20 @@ export function createNativeBackYardLifecycle(world){
   const toyVirtual=(slot,...a)=>world.invokeNativeBackYardToyVirtual!==undefined?call('invokeNativeBackYardToyVirtual',toy,toy.execution.field0,slot,...a):slot===0x2d8?createNativeFamilyRoomToyInitialization(world).invoke(toy,toy.execution.field0,slot,...a):createNativeToyUpdateVirtuals(world)(toy,toy.execution.field0,slot,...a);
   toyVirtual(0x2d8,1,0);toyVirtual(0x38,createNativeHeapRecordViews(h,raw).record(0x54,8),x,y); //InitToy 4eb890, SetDrawPoint
   createNativeSceneMembership(world).addToCurrent(world.global66a810,toy,-1); //Oberon::MoveAlpoToHere
+  return toy;
  }
+ // The butterflies in the scene (adjective 2 == 3), counted in the frame of the every-twentieth-tick block. Cheat
+ // Options > Rooms > Room items (browser-cheat-room-items.js) runs flowers() now (makeButterfly) while fewer than two
+ // are here (butterflyCount), so that either limit its draw gives lets one come.
+ function butterflies(h,raw){
+  const predicates=createNativeAdjectivePredicate(world),predicate=predicates.construct(h.bytes(raw,0x20,0x34),0);let count;
+  try{predicates.append(predicate,2,0,3); //AdjMatch::Append 49dea0
+   const proxy=Object.create(world);proxy.invokeNativeSceneCandidatePredicate=(p,t,s,...a)=>createNativeAdjectivePredicate(proxy).invoke(p,t,s,...a);proxy.invokeNativeAdjectivePredicateActorVirtual=(a,t,s,...args)=>createNativePetSocialObjects(world).actorVirtual(a,t,s,...args); //AdjMatch asks every scene sprite +68 (XSprite::GetShouldIBeDeleted) and +18c
+   count=createNativeSceneCandidateQuery(proxy).count(world.global66a820,predicate,0);} //Host::GetHostSize 4c13d0
+  finally{predicates.destroy(predicate);}
+  return count;}
+ const butterflyCount=area=>frame(area,0x60,(h,raw)=>butterflies(h,raw));
+ const makeButterfly=area=>frame(area,0x60,(h,raw)=>flowers(area,h,raw));
  function* runUpdateTask(area,updateScenePhase){nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0; //Shell +1 = 0
   if(world.runNativeBackYardBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeBackYardBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
   if((shell().field368%20)===0)ambience(area);
@@ -178,6 +187,6 @@ export function createNativeBackYardLifecycle(world){
   }
   return call('invokeUnknownNativeBackYardLifecycleVirtual',area,table,slot,...args);
  }
- return{initTemp,killTemp,fillOnce,makeHost,killHost,setHostInfo,patch,invoke,runUpdateTask,ambience,
+ return{initTemp,killTemp,fillOnce,makeHost,killHost,setHostInfo,patch,invoke,runUpdateTask,ambience,butterflyCount,makeButterfly,
   runUpdate:(...a)=>runNativeSynchronousTask(runUpdateTask(...a))};
 }

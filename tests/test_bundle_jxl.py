@@ -1,0 +1,147 @@
+"""JPEG XL forms of the application bundle's byte files (tools/bundle_jxl.py, written by the bundle's export,
+petz/native_application_bundle.py; docs jpeg-xl-pictures.md, "Shipped pictures"). A small tree and payload of the
+test's own: the pictures are packed with the vendored encoder (tools/picture_jxl.mjs), every byte file that holds one is
+published only as its form (even where the form is not smaller), each form is rebuilt in Node through the browser's
+code before the manifest names it, and readers rebuild it in memory. Needs Node.js, no original asset."""
+import base64
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import struct
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from petz import runtime_assets as runtime
+from petz.assets import AssetError
+from petz.native_application_bundle import byte_file, export_application_bundle, manifest_files, read_reference
+
+sha = lambda data: hashlib.sha256(data).hexdigest()
+enc = lambda data: base64.b64encode(data).decode('ascii')
+
+
+def bmp24(width, height):
+    """A 24-bit BMP file of a smooth picture (a room's background in small)."""
+    stride = (width * 3 + 3) & ~3
+    head = b'BM' + struct.pack('<IHHI', 54 + stride * height, 0, 0, 54) + struct.pack('<IiiHHIIiiII', 40, width, height, 1, 24, 0, stride * height, 0, 0, 0, 0)
+    rows = b''.join(bytes(value for x in range(width) for value in ((x * 2 + y) & 255, (y * 3) & 255, (x + y * 2) & 255)).ljust(stride, b'\0') for y in range(height))
+    return head + rows
+
+
+def bmp8(width, height):
+    """An 8-bit BMP file with a 256-colour table (a small icon); its DIB is bmp8(...)[14:]."""
+    stride = (width + 3) & ~3
+    table = b''.join(bytes((k, (k * 3) & 255, 255 - k, 0)) for k in range(256))
+    head = b'BM' + struct.pack('<IHHI', 54 + 1024 + stride * height, 0, 0, 54 + 1024) + struct.pack('<IiiHHIIiiII', 40, width, height, 1, 8, 0, stride * height, 0, 0, 0, 0)
+    return head + table + b''.join(bytes((x * 7 + y) & 255 for x in range(width)).ljust(stride, b'\0') for y in range(height))
+
+
+@unittest.skipUnless(shutil.which('node'), 'needs Node.js')
+class BundleJxlTests(unittest.TestCase):
+    def fixture(self, root):
+        """A tree with a room module (a BMP resource and an RT_BITMAP icon) and a loose wallpaper, and a payload whose
+        room rows go to the byte file '@breeds' (with a text row between the pictures), the wallpaper to 'Wallpaper' and
+        a sound to 'Songz'."""
+        from tools.assets.pictures import compact, pack
+        background, icon, loose = bmp24(160, 120), bmp8(25, 25), bmp8(24, 24)
+        (back_recipe, back_jxl), (icon_recipe, icon_jxl), (loose_recipe, loose_jxl) = pack([background, icon, loose])
+        table, tree = {}, root / 'tree'
+        (tree / 'rooms/Test/bitmaps').mkdir(parents=True)
+        (tree / 'wallpaper').mkdir()
+        (tree / 'rooms/Test/bitmaps/BG.jxl').write_bytes(back_jxl)
+        (tree / 'rooms/Test/bitmaps/100.jxl').write_bytes(icon_jxl)
+        (tree / 'wallpaper/W.jxl').write_bytes(loose_jxl)
+        dib = icon[14:]
+        entries = [{'type': 'BMP', 'name': 'BG', 'size': len(background), 'sha256': sha(background), 'file': 'bitmaps/BG.jxl', 'picture': compact(back_recipe, table)},
+                   {'type': 2, 'name': 100, 'size': len(dib), 'sha256': sha(dib), 'file': 'bitmaps/100.jxl', 'picture': compact(icon_recipe, table)}]
+        (tree / 'rooms/Test/module.json').write_text(json.dumps({'entries': entries}), encoding='utf-8')
+        index = {'modules': [{'tree': 'rooms/Test'}], 'files': [{'tree': 'wallpaper/W.jxl', 'size': len(loose), 'sha256': sha(loose), 'picture': compact(loose_recipe, table)}],
+                 'pictures': {'format': 'petz-picture-jxl-v1', 'palettes': table}}
+        (tree / 'index.json').write_text(json.dumps(index), encoding='utf-8')
+        text, song = bytes(range(256)) * 2, bytes(255 - (i % 256) for i in range(700))
+        row = lambda kind, name, data: {'type': kind, 'name': name, 'sha256': sha(data), 'size': len(data), 'encoded': enc(data)}
+        payload = {'breeds': {'modules': [{'container': 'Area/Test.env', 'resources': [row('BMP', 'BG', background), row('TXT', 'X', text), row('2', '100', dib)]}]},
+                   'files': [{'path': 'C:/Petz/Resource/Wallpaper/W.bmp', 'encoded': enc(loose)}, {'path': 'C:/Petz/Resource/Songz/a.wav', 'encoded': enc(song)}]}
+        return tree, payload, background, dib, loose, text
+
+    def test_every_byte_file_with_pictures_is_published_only_as_its_form(self):
+        from tools import bundle_jxl
+        with tempfile.TemporaryDirectory() as temp:
+            tree, payload, background, dib, loose, text = self.fixture(Path(temp))
+            plain, bundle = Path(temp) / 'plain', Path(temp) / 'bundle'
+            plain.mkdir(); bundle.mkdir()
+            before = {row['name']: row for row in export_application_bundle(payload, plain)['bytes']['files']}
+            manifest = export_application_bundle(payload, bundle, pictures=bundle_jxl.tree_pictures(tree))
+            rows = {row['name']: row for row in manifest['bytes']['files']}
+            self.assertEqual(set(rows), {'@breeds', 'Wallpaper', 'Songz', '@heads'})  # '@heads': the room's text row copied
+            for name in ('Songz', '@heads'):
+                self.assertEqual(rows[name], before[name], 'a byte file without pictures is as it was')
+            for name in ('@breeds', 'Wallpaper'):
+                row = rows[name]
+                self.assertEqual(set(row), {'name', 'size', 'sha256', 'jxl'}, 'a form row names no plain file')
+                self.assertEqual((row['size'], row['sha256']), (before[name]['size'], before[name]['sha256']), 'the identity of the byte file it rebuilds')
+                self.assertFalse((bundle / before[name]['file']).exists(), 'the plain byte file is never written')
+                form = (bundle / row['jxl']['file']).read_bytes()
+                self.assertEqual((len(form), sha(form)), (row['jxl']['size'], row['jxl']['sha256']))
+                self.assertEqual(byte_file(bundle, row), (plain / before[name]['file']).read_bytes(), 'rebuilt in memory, exactly')
+            self.assertGreater(rows['Wallpaper']['jxl']['size'], 0)
+            # The layout: two places, the other bytes in order, then the packages (the icon's recipe cut to its DIB).
+            data, form = (plain / before['@breeds']['file']).read_bytes(), (bundle / rows['@breeds']['jxl']['file']).read_bytes()
+            at, icon_at = data.index(background), data.index(dib)
+            n, k = struct.unpack_from('<II', form, 8)
+            self.assertEqual((form[:8], n, k), (b'PZJF\x01\0\0\0', 2, 2))
+            self.assertEqual([struct.unpack_from('<III', form, 16 + 12 * i) for i in range(n)], [(at, len(background), 0), (icon_at, len(dib), 1)])
+            rest = 16 + 12 * n + 4 * k
+            self.assertEqual(form[rest:rest + len(data) - len(background) - len(dib)], data[:at] + data[at + len(background):icon_at] + data[icon_at + len(dib):])
+            lengths = struct.unpack_from('<' + 'I' * k, form, 16 + 12 * n)
+            start = rest + len(data) - len(background) - len(dib) + lengths[0]
+            self.assertEqual(form[start:start + 8], b'PZJX\x01\0\0\0')
+            recipe = json.loads(form[start + 12:start + 12 + struct.unpack_from('<I', form, start + 8)[0]])
+            self.assertEqual((recipe['size'], recipe['sha256']), (len(dib), sha(dib)), "the icon's package rebuilds its DIB, not the .bmp file")
+            # Readers: every listed file is on disk; a reference into a form row reads the rebuilt bytes.
+            listed = {row['file'] for row in manifest_files(manifest)}
+            self.assertEqual(listed, {path.name for path in bundle.iterdir()} - {'manifest.json'})
+            packet = json.loads((bundle / next(e for e in manifest['entries'] if e['key'] == 'breeds')['file']).read_text(encoding='utf-8'))
+            references = [r['encoded']['$nativeBytes'] for r in packet['modules'][0]['resources']]
+            self.assertEqual([read_reference(bundle, manifest, ref) for ref in references], [background, text, dib])
+            # A form that does not give its file back stops the export: here a tree whose picture no longer matches.
+            (tree / 'rooms/Test/bitmaps/BG.jxl').write_bytes((tree / 'wallpaper/W.jxl').read_bytes())
+            other = Path(temp) / 'other'; other.mkdir()
+            with self.assertRaisesRegex(AssetError, 'does not rebuild'):
+                export_application_bundle(payload, other, pictures=bundle_jxl.tree_pictures(tree))
+            self.assertFalse((other / 'manifest.json').exists(), 'no manifest names a form that failed')
+
+    def test_the_export_copies_the_forms_and_no_plain_copy(self):
+        from tools import bundle_jxl
+        with tempfile.TemporaryDirectory() as temp:
+            tree, payload, *_ = self.fixture(Path(temp))
+            source = Path(temp) / 'assets'
+            (source / 'native-application').mkdir(parents=True)
+            manifest = export_application_bundle(payload, source / 'native-application', pictures=bundle_jxl.tree_pictures(tree))
+            (source / 'help').mkdir(); (source / runtime.HELP).write_bytes(b'{"help":"fixture"}')
+            vocab = [{'module': 'Petz 5 Rez.dll', 'resource': 'VOICEREC_GLOBAL', 'bytes': base64.b64encode(b'fixture').decode()}]
+            with patch('petz.import_assets.load_project_assets', return_value=SimpleNamespace(resource_root=source / 'source/Resource')), \
+                 patch('petz.native_voice_resources.native_voice_resources', return_value=vocab):
+                exported = runtime.export_runtime_assets(source, Path(temp) / 'out')
+            listed = {item['path'] for item in exported.manifest['files']}
+            forms = [row for row in manifest['bytes']['files'] if 'jxl' in row]
+            self.assertEqual(len(forms), 2)
+            for row in forms:
+                self.assertIn('native-application/' + row['jxl']['file'], listed)
+            self.assertEqual({path.name for path in exported.application_bundle_root.iterdir()},
+                             {'manifest.json', *(row['file'] for row in manifest_files(manifest))}, 'nothing else, no plain copy')
+            # The production server's start check and the sidecars' inventory take a form row's form as its file.
+            from deploy.server import verify_bundle
+            from tools.prepare_http_compression import bundle_inventory
+            verify_bundle(exported.root)
+            self.assertEqual(set(bundle_inventory(exported.application_bundle_root.resolve())[0]), {row['file'] for row in manifest_files(manifest)})
+            form = exported.application_bundle_root / forms[0]['jxl']['file']
+            form.write_bytes(form.read_bytes()[:-1] + b'\0')
+            with self.assertRaisesRegex(ValueError, 'integrity'):
+                runtime.load_runtime_assets(exported.root)
+
+
+if __name__ == '__main__':
+    unittest.main()

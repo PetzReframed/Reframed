@@ -62,7 +62,7 @@
     "pe/.reloc.bin": "clothes/Admiral Shirt SouthHost/pe/.reloc.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "MOTTLED2", "language": 1033, "codepage": 0, "rva": 17136, "size": 17462, "sha256": "0f0acaf333f164fbcb3349f109a25ac8afa70dbafa00e8b94b96c720d533a144", "kind": "bitmaps", "file": "bitmaps/MOTTLED2.bmp"},
+    {"type": "BMP", "name": "MOTTLED2", "language": 1033, "codepage": 0, "rva": 17136, "size": 17462, "sha256": "0f0acaf333f164fbcb3349f109a25ac8afa70dbafa00e8b94b96c720d533a144", "kind": "bitmaps", "file": "bitmaps/MOTTLED2.jxl", "picture": {"sha256": "0f0acaf333f164fbcb3349f109a25ac8afa70dbafa00e8b94b96c720d533a144", "size": 17462, "width": 128, "height": 128, "bits": 8, "head": "424d364400000000000036040000280000008000000080000000010008000000000000400000120b0000120b00000000000000000000", "palette": "38d7e3f37a1d"}},
     {"type": "CLZ", "name": "CLOT_SOXBOOTSWESTHOST", "language": 1033, "codepage": 0, "rva": 34600, "size": 2878, "sha256": "5eef576c15cee783f45f25e3e8b14e64fdc601b3985d85ad749805187cf608fe", "kind": "lnz", "file": "lnz/CLOT_SOXBOOTSWESTHOST.clz"},
     {"type": "TXT", "name": "BEVENT_CLOT_SOXBOOTWESTHOST", "language": 1033, "codepage": 0, "rva": 37480, "size": 42, "sha256": "547303baf8f4bcac880d378d8530a29f9005f552d6f9f8603d363bd4fd490056", "kind": "text", "file": "text/BEVENT_CLOT_SOXBOOTWESTHOST.txt"},
     {"type": "TXT", "name": "SOUNDS_CLOT_SOXBOOTSWESTHOST", "language": 1033, "codepage": 0, "rva": 37528, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_SOXBOOTSWESTHOST.txt"},

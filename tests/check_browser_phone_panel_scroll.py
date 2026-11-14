@@ -50,7 +50,7 @@ BOX="""sel=>{const target=document.querySelector(sel);if(!target)return null;con
  let r={left:0,top:0,right:innerWidth,bottom:innerHeight};for(let e=target;e&&e!==document.body;e=e.parentElement)if(e===target||e===box||getComputedStyle(e).overflowY!=='visible'){const b=e.getBoundingClientRect();r={left:Math.max(r.left,b.left),top:Math.max(r.top,b.top),right:Math.min(r.right,b.right),bottom:Math.min(r.bottom,b.bottom)};}
  // A point whose nearest scroll box is this box (not a list nested in it): the finger starts there and moves up.
  const nearest=e=>{while(e&&e!==document.body&&!scrolls(e))e=e.parentElement;return e;};let x=null,y=null;
- for(const fy of [0.8,0.7,0.6,0.5,0.4])for(const fx of [0.5,0.3,0.7]){const px=r.left+(r.right-r.left)*fx,py=r.top+(r.bottom-r.top)*fy;if(x===null&&nearest(document.elementFromPoint(px,py))===box){x=px;y=py;}}
+ for(const fy of [0.8,0.7,0.6,0.5,0.4,0.95,0.9,0.3,0.2])for(const fx of [0.5,0.3,0.7]){const px=r.left+(r.right-r.left)*fx,py=r.top+(r.bottom-r.top)*fy;if(x===null&&nearest(document.elementFromPoint(px,py))===box){x=px;y=py;}}
  const c=document.querySelector('"""+CLIENT+"""').getBoundingClientRect();box.setAttribute('data-panel-scroll-box','');
  return{x,y,end:y===null?null:Math.max(r.top+4,y-120),top:r.top,bottom:r.bottom,box:box===target?'itself':(box.getAttribute('role')||box.className||box.tagName),scrollTop:box.scrollTop,room:box.scrollHeight-box.clientHeight,hit:x!==null,overPicture:x!==null&&x>=c.left&&x<=c.right&&y>=c.top&&y<=c.bottom};}"""
 BOX_TOP="()=>document.querySelector('[data-panel-scroll-box]').scrollTop"

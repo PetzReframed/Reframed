@@ -10,8 +10,15 @@ original PetSprite::Mate (57f1b0, with the same-breed rule); Finish current
 pregnancy and the ordinary birth deliver the litter in the Nursery. Every
 newborn is of the parents' breed (its descriptor from 4c8260), the Cheat
 Options name its stage with the Petz 4 word, and Save pets keeps the litter in
-the mother's file. --breed Pig (default) or Bunny; --pair also tries the
+the mother's file. --breed Pig (default) or Bunny; --natural also tries the
 natural Mate first (a pig with a dog never qualifies: the unit tests pin that).
+Make pregnant asks for a litter of --litter kits (the Cheat Options' Litter
+size, default 3). The last step grows the first kit up. While others of the
+litter are younger it stays in the Nursery at its young stage; when it is the
+whole litter (a litter of one, as natural mating gives one time in four), the
+family's restoration empties the Nursery as the original does (quirks.md, "When
+a litter comes of age the family leaves the Nursery"): the check then expects
+the Growing Up notice and neither the kit nor its mother left out.
 """
 from tests.native_manual_save import save_petz
 import argparse
@@ -122,7 +129,7 @@ def adopt_one(browser, origin, breed, taken):
         context.close()
 
 
-def run(browser, origin, breed, natural, reuse=False):
+def run(browser, origin, breed, natural, reuse=False, litter=3):
     OUT.mkdir(parents=True, exist_ok=True)
     pets = {}
     cache = OUT / 'pets'; cache.mkdir(parents=True, exist_ok=True)
@@ -221,7 +228,7 @@ def run(browser, origin, breed, natural, reuse=False):
         # leaves the debug pause holding the message adapter.
         if natural: cheat = panel()
         if not next(p for p in cheats()['pets'] if p['name'] == mother).get('pregnant'):
-            choose(cheat, 'Pet', ids[mother]); choose(cheat, 'Partner', ids[father]); act(cheat, 'Make pregnant')
+            choose(cheat, 'Pet', ids[mother]); choose(cheat, 'Partner', ids[father]); choose(cheat, 'Litter size', litter); act(cheat, 'Make pregnant')
             assert 'now pregnant' in cheat.locator('[role=status]').first.inner_text()
         count = next(p for p in nat('(R,C)=>C.inspectCheats(R)')['pets'] if p['name'] == mother)['offspringCount']
         choose(cheat, 'Pet', ids[mother]); act(cheat, 'Finish current pregnancy'); dismiss(cheat)
@@ -301,8 +308,9 @@ def run(browser, origin, breed, natural, reuse=False):
         debug('Resume', answer=notice); settle = time.monotonic() + 10
         while time.monotonic() < settle: notice(); page.wait_for_timeout(200)
         debug('Pause')
-        out['grown'] = next(p['stage'] for p in cheats()['pets'] if p['name'] == kit)
-        assert out['grown'] == STAGE[breed], out['grown']
+        live = cheats()['pets']; out['grown'] = next((p['stage'] for p in live if p['name'] == kit), None)
+        if count == 1: assert out['grown'] is None and not any(p['name'] == mother for p in live) and out.get('grownNotice'), {'whole litter grown': out.get('grownNotice'), 'live': [p['name'] for p in live]}
+        else: assert out['grown'] == STAGE[breed], out['grown']
         page.screenshot(path=str(OUT / f'{breed.lower()}-grown.png'))
         assert not errors and not page.evaluate("()=>entryModule.applicationSession.snapshot().error"), errors
         print(json.dumps({'stage': 'accepted', **{k: out[k] for k in ('breed', 'adoptions', 'litter', 'durable', 'grown') if k in out}, 'grownNotice': out.get('grownNotice'), 'natural': out.get('natural')}), flush=True)
@@ -324,6 +332,7 @@ def main():
     parser.add_argument('--natural', action='store_true', help='let the pair mate naturally first (up to 15 minutes)')
     parser.add_argument('--runtime', choices=['main', 'worker'], default='worker')
     parser.add_argument('--reuse', action='store_true', help='reuse pets adopted by an earlier run (local/pig-bunny/browser/pets)')
+    parser.add_argument('--litter', type=int, choices=[1, 2, 3, 4], default=3, help='litter size for Make pregnant (Cheat Options)')
     parser.add_argument('--serve-head', action='append', default=[], help='serve the committed web/NAME instead of the working copy')
     args = parser.parse_args()
     RUNTIME[0] = args.runtime
@@ -342,7 +351,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(channel='msedge', headless=True)
-            try: run(browser, f'http://127.0.0.1:{server.server_port}', args.breed, args.natural, args.reuse)
+            try: run(browser, f'http://127.0.0.1:{server.server_port}', args.breed, args.natural, args.reuse, args.litter)
             finally: browser.close()
     finally:
         server.shutdown(); server.server_close()

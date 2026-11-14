@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {runSavedDogWorldOriginal} from './native-saved-dog-world-original-fixture.js';
 import {createNativeBallzColor} from '../web/native-ballz-color.js';
 import {createNativeBallzAppearance} from '../web/native-ballz-appearance.js';

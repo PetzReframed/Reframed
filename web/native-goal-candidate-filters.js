@@ -13,6 +13,7 @@ import {createNativeSnowballGoal,isNativeSnowballGoalTable} from './native-snowb
 import {createNativeSnowSceneActCold,isNativeSnowSceneActColdTable} from './native-snow-scene-act-cold.js';
 import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
 import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {isNativeEnchantedBoxBehaviorTable} from './native-enchanted-box-behavior-registration.js';
 import {createNativeEnchantedBoxGoalFilter} from './native-enchanted-box-goal-filter.js';
 import {createNativePlushBehavior,isNativePlushBehaviorTable} from './native-plush-behavior.js';
@@ -111,6 +112,7 @@ export function createNativeGoalCandidateFilters(world){
   // Empty UtilitySprite5bbe20 inherits IsCat/IsDog4b2670 (xor al,al;ret).
   if((table?.address===0x5bbe20||isNativeUtilitySpriteSubclass(table))&&(slot===0x14||slot===0x18))return 0;
   if(table===NATIVE_CURSOR_TABLES.root&&slot===0x14)return 0; //original4b2670 IsCat
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&(slot===0x14||slot===0x18))return 0; //MouseSprite 5b7124 keeps 4b2670 at +14 and +18: a pet that knows a Mouse is asked its peer goals (5386b0) about it
   if(known(table)){
    if(slot===0x47c)return createNativePetGoalPause(world).child(actor,table,slot,...args);
    if(slot===0x480)return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);

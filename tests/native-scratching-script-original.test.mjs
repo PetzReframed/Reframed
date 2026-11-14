@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {createNativePetActionMapping} from '../web/native-pet-action-mapping.js';
 import {createNativeStackReset} from '../web/native-stack-reset.js';
 import {resolveNativeStack} from '../web/native-stack-storage.js';

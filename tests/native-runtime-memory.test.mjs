@@ -266,3 +266,40 @@ test('owned byte DataViews match checked bytes, keep freed failures and leave un
   assert.throws(() => nativeRuntimeByteDataView(interior), /not been freed/);
   assert.throws(() => memory.readPointer(raw, 0), /not been freed/);
 });
+
+test('a pointer key compares pointers as tokens do, without issuing one',async()=>{
+ const {createNativeRuntimeMemory,nativeRuntimePointerKey,nativeRuntimeHeldToken}=await import('../web/native-runtime-memory.js');
+ const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),allocate=n=>memory.hostServices.allocateNativePetConstruction(n),a=allocate(16),b=allocate(16),first=memory.token(allocate(4));
+ const inside=a.subarray(8,12),again=a.subarray(8,12),start=a.subarray(0,4);
+ assert.equal(nativeRuntimePointerKey(a),nativeRuntimePointerKey(a));assert.equal(nativeRuntimePointerKey(a),nativeRuntimePointerKey(start));
+ assert.notEqual(nativeRuntimePointerKey(a),nativeRuntimePointerKey(b));assert.notEqual(nativeRuntimePointerKey(a),nativeRuntimePointerKey(inside));
+ assert.equal(nativeRuntimePointerKey(inside),nativeRuntimePointerKey(again));
+ assert.equal(nativeRuntimeHeldToken(a),undefined);assert.equal(nativeRuntimeHeldToken(inside),undefined);
+ assert.equal(memory.token(allocate(4)),first+1,'no token was issued by the keys');
+ // the same answers as the tokens give
+ assert.equal(memory.token(a)===memory.token(start),true);assert.equal(memory.token(inside)===memory.token(again),true);assert.equal(memory.token(a)===memory.token(inside),false);
+ const plain={},number=7;assert.equal(nativeRuntimePointerKey(plain),plain);assert.equal(nativeRuntimePointerKey(number),7);assert.equal(nativeRuntimePointerKey(null),null);
+});
+test('scratchTokens hands back the numbers issued inside it when nothing they name lives on, and none otherwise',async()=>{
+ const {createNativeRuntimeMemory}=await import('../web/native-runtime-memory.js');
+ const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),heap=memory.hostServices,allocate=n=>heap.allocateNativePetConstruction(n).fill(0),keep=allocate(16),first=memory.token(allocate(4));
+ const temporary=()=>{const node={field0:{address:0x5b5000},fieldc:null};node.field4=node;node.field8=node;return node;};
+ // Scratch only: two allocations, a pointer between them, an automatic frame, a link temporary written and let go.
+ let issued;
+ assert.equal(memory.scratchTokens(()=>{
+  const a=allocate(8),b=allocate(4),frame=memory.registerStackStorage(new Uint8Array(16));memory.writePointer(a,0,b);memory.writePointer(frame,0,a);memory.writePointer(frame,4,frame.subarray(8,12));
+  memory.writePointer(a,4,temporary());memory.writePointer(a,4,null);issued=memory.token(allocate(4));
+  assert.equal(issued,first+5,'numbers are issued inside as anywhere');assert.equal(memory.readPointer(frame,0),a);
+  memory.releaseStackStorage(frame);heap.freeNativePetConstruction(a);heap.freeNativePetConstruction(b);heap.freeNativePetConstruction(memory.resolvePointer(issued));return 7;
+ }),7);
+ const next=allocate(4);assert.equal(memory.token(next),first+1,'the numbers went back to the counter');assert.equal(memory.resolvePointer(first+1),next);
+ // Something numbered inside lives on: nothing is handed back, and a released number stays released.
+ let released;
+ memory.scratchTokens(()=>{const lasting=allocate(4),scratch=allocate(4);memory.writePointer(keep,0,lasting);released=memory.token(scratch);heap.freeNativePetConstruction(scratch);});
+ assert.equal(released,first+3);assert.throws(()=>memory.resolvePointer(released),/allocation that has not been freed/);
+ assert.equal(memory.token(allocate(4)),first+4);assert.equal(memory.token(memory.readPointer(keep,0)),first+2);
+ // A failure inside leaves the same rule in force, and scopes nest.
+ assert.throws(()=>memory.scratchTokens(()=>{const scratch=allocate(4);memory.token(scratch);heap.freeNativePetConstruction(scratch);throw Error('inside');}),/inside/);
+ memory.scratchTokens(()=>{memory.scratchTokens(()=>{const scratch=allocate(4);memory.token(scratch);heap.freeNativePetConstruction(scratch);});const scratch=allocate(4);assert.equal(memory.token(scratch),first+5);heap.freeNativePetConstruction(scratch);});
+ assert.equal(memory.token(allocate(4)),first+5);
+});

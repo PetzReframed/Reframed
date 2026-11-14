@@ -114,7 +114,7 @@ def run(browser,origin,runtime):
    # PNG (port addition): unusable files are refused in the picker and the frame keeps its picture; the same
    # picture as the PNG the game saves for a photo (its photo encoder) is the same frame picture and stored file.
    png=bytes(page.evaluate(ENCODE,list(data[14:])));result['png']={'size':len(png),'refused':[]}
-   for file,bad,message in[('notes.png',b'not a picture '*8,UNREADABLE),('frame.bmp',png,UNREADABLE),('cut.png',png[:len(png)//2],UNREADABLE),('lace.png',png_file(4,4,1),'Choose a PNG picture that is not interlaced.'),('huge.png',png_file(5000,1),'Choose a picture up to 4096 pixels on each side and 4 megapixels.')]:
+   for file,bad,message in[('notes.png',b'not a picture '*8,UNREADABLE),('frame.bmp',png,UNREADABLE),('cut.png',png[:len(png)//2],UNREADABLE),('lace.png',png_file(4,4,1),UNREADABLE),('huge.png',png_file(5000,1),'Choose a picture up to 4096 pixels on each side and 4 megapixels.')]:
     dialog=open_picker();dialog.locator('input[type=file]').set_input_files({'name':file,'mimeType':'application/octet-stream','buffer':bad});dialog.get_by_role('status').get_by_text(message,exact=True).wait_for(timeout=30000)
     assert dialog.get_by_role('button',name='Use picture',exact=True).is_disabled();dialog.get_by_role('button',name='Cancel',exact=True).click();wait(3);assert native(page,PHOTO,name)==selected;result['png']['refused'].append(file)
    dialog=open_picker();dialog.locator('input[type=file]').set_input_files({'name':'frame-test.png','mimeType':'image/png','buffer':png})

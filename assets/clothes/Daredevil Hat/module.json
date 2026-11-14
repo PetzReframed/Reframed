@@ -59,7 +59,7 @@
     }
   },
   "entries": [
-    {"type": "BMP", "name": "STARS2", "language": 1033, "codepage": 0, "rva": 28184, "size": 2068, "sha256": "0e68f5ecbd83aaf6ea3d4ca5abd9816b3f4406cf48b07a88bfdcef196d26681d", "kind": "bitmaps", "file": "bitmaps/STARS2.bmp"},
+    {"type": "BMP", "name": "STARS2", "language": 1033, "codepage": 0, "rva": 28184, "size": 2068, "sha256": "0e68f5ecbd83aaf6ea3d4ca5abd9816b3f4406cf48b07a88bfdcef196d26681d", "kind": "bitmaps", "file": "bitmaps/STARS2.jxl", "picture": {"sha256": "0e68f5ecbd83aaf6ea3d4ca5abd9816b3f4406cf48b07a88bfdcef196d26681d", "size": 2068, "width": 32, "height": 31, "bits": 8, "head": "424d14080000000000003204000028000000200000001f000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_HATDARE", "language": 1033, "codepage": 0, "rva": 21344, "size": 3005, "sha256": "b7be7ad9375b1105ecc05147f4a8b953e759c80a88aa51b327a623a590b53dc1", "kind": "lnz", "file": "lnz/CLOT_HATDARE.clz"},
     {"type": "SPR", "name": "CLOT_HATDARE_AWAY", "language": 1033, "codepage": 0, "rva": 24352, "size": 3761, "sha256": "4bbb0eadd909b70f0a6ea889318d24b6e949823200db121cfbccb800477d91c6", "kind": "sprites", "file": "sprites/CLOT_HATDARE_AWAY.spr", "note": {"preview": "sprites/CLOT_HATDARE_AWAY.preview.png (all frames, game palette)"}},
     {"type": "TXT", "name": "BEVENT_CLOT_HATDARE", "language": 1033, "codepage": 0, "rva": 21296, "size": 42, "sha256": "b99cfa2d2086a397abeee880c5c9240607330287f1f165be7434d1be3c473dd3", "kind": "text", "file": "text/BEVENT_CLOT_HATDARE.txt"},

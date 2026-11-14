@@ -19,6 +19,7 @@ import {castNativeStartupArea} from './native-pet-startup-world-references.js';
 
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),nil=x=>x===null||x===0;
 export const NATIVE_WILD_WEST_FOUND_TOYS=Object.freeze(['Longhorn Skull','Arrowhead','Fossil','Rattlesnake Tail'].map(n=>'\\Resource\\Toyz\\'+n+'.toy'));
+export const NATIVE_WILD_WEST_ENTRY_TOYS=Object.freeze(['Desert Tortoise','Tumbleweedz']); //InitFillToyz names: +c98 at (600, 500), +c9c at a fill point
 // Wild West.env InitTemp58e0, KillTemp5e40 and RealFillOnce5fe0.
 // Conditional slots are not cleared when their random branch is skipped. KillTemp
 // deliberately leaves an exported found toy, the poster pointer and Tumbleweedz.
@@ -47,24 +48,35 @@ export function createNativeWildWestRoomContents(world){
  function initTemp(area){return frame(area,200,f=>{const module=area.field0.module,rect=bounds(area,f.v.record(184,16),f.v.record(152,8));
   area.fieldc88=make(f,'pump',0x3c84,140,module);initialize(area,'pump','fieldc88');
   area.fieldc8c=make(f,'door',0x3c74,132,module);const point=f.v.record(176,8);point.field0=588;point.field4=144;initialize(area,'door','fieldc8c',point);
-  if(rand()%100<5){const path=NATIVE_WILD_WEST_FOUND_TOYS[(rand()>>>0)%4];area.fieldc90=loadToy(f.h,path);if(!nil(area.fieldc90)){
+  if(rand()%100<5){const path=NATIVE_WILD_WEST_FOUND_TOYS[(rand()>>>0)%4];found(area,f,rect,path);}
+  area.fieldc94=make(f,'poster',0x402c,116,module);point.field0=878;point.field4=80;initialize(area,'poster','fieldc94',point);
+  if(rand()%100<10)tortoise(area,f);
+  if(rand()%100<10)area.fieldc9c=tumbleweedz(area,f,rect);
+ });}
+ // InitTemp's three conditional toys, each in InitTemp's frame: for its own draws, or for Cheat Options > Rooms > Room
+ // items (browser-cheat-room-items.js), which asks for one of them now (makeToy; null when it cannot be loaded).
+ function found(area,f,rect,path){area.fieldc90=loadToy(f.h,path);if(!nil(area.fieldc90)){
    const toy=area.fieldc90;actorVirtual(toy,area.fieldc90.execution.field0,0x2d8,1,0);
    const p=placement(rect,f.v.record(164,8)),y=p.field4,x=p.field0,receiver=area.fieldc90,table=area.fieldc90.execution.field0;
    actorVirtual(receiver,table,0x38,f.v.record(124,8),x,y);
    use('moveNativeWildWestFoundToyHere',a=>createNativeSceneMembership(world).addToCurrent(world.global66a810,a,-1),area.fieldc90);
-  }}
-  area.fieldc94=make(f,'poster',0x402c,116,module);point.field0=878;point.field4=80;initialize(area,'poster','fieldc94',point);
-  if(rand()%100<10){const p=f.v.record(108,8);p.field0=600;p.field4=500;area.fieldc98=areaVirtual(area,0x20,ansi('Desert Tortoise'),0,p);}
-  if(rand()%100<10)area.fieldc9c=areaVirtual(area,0x20,ansi('Tumbleweedz'),0,placement(rect,f.v.record(100,8)));
- });}
+  }return area.fieldc90;}
+ function tortoise(area,f){const p=f.v.record(108,8);p.field0=600;p.field4=500;area.fieldc98=areaVirtual(area,0x20,ansi(NATIVE_WILD_WEST_ENTRY_TOYS[0]),0,p);return area.fieldc98;}
+ const tumbleweedz=(area,f,rect)=>areaVirtual(area,0x20,ansi(NATIVE_WILD_WEST_ENTRY_TOYS[1]),0,placement(rect,f.v.record(100,8)));
+ function makeToy(area,name){return frame(area,200,f=>{const rect=bounds(area,f.v.record(184,16),f.v.record(152,8)),path=NATIVE_WILD_WEST_FOUND_TOYS.find(p=>p.endsWith('\\'+name+'.toy'));
+  return path?found(area,f,rect,path):name===NATIVE_WILD_WEST_ENTRY_TOYS[0]?tortoise(area,f):name===NATIVE_WILD_WEST_ENTRY_TOYS[1]?(area.fieldc9c=tumbleweedz(area,f,rect)):null;});}
  function killTemp(area){return frame(area,68,()=>{
   const dispose=key=>{const actor=area[key];if(!nil(actor)){actorVirtual(actor,actor.execution.field0,0,1);area[key]=null;}};
   dispose('fieldc88');dispose('fieldc8c');
-  const found=area.fieldc90;if(!nil(found)){const first=found.execution.field3b64,host=nil(first)?null:found.execution.field3b64,parent=nil(host)?null:castNativeStartupArea(host,world),heap=nativeRuntimeMemoryFor(area);
-   if(!nil(parent)&&nativeRuntimeMemoryFor(parent)===heap&&heap.token(parent)===heap.token(area)){const receiver=area.fieldc90,table=area.fieldc90.execution.field0;actorVirtual(receiver,table,0x6c,1);area.fieldc90=null;}}
+  killFound(area);
   if(!nil(area.fieldc94)){const receiver=area.fieldc94,table=area.fieldc94.execution.field0;actorVirtual(receiver,table,0x6c,1);}
   dispose('fieldc98');
  });}
+ // KillTemp's found-toy step (in its frame on leaving). Cheat Options > Rooms > Room items (browser-cheat-room-items.js)
+ // asks for it too, before it makes another found toy: the earlier one goes as it goes on leaving.
+ function killFound(area){
+  const found=area.fieldc90;if(!nil(found)){const first=found.execution.field3b64,host=nil(first)?null:found.execution.field3b64,parent=nil(host)?null:castNativeStartupArea(host,world),heap=nativeRuntimeMemoryFor(area);
+   if(!nil(parent)&&nativeRuntimeMemoryFor(parent)===heap&&heap.token(parent)===heap.token(area)){const receiver=area.fieldc90,table=area.fieldc90.execution.field0;actorVirtual(receiver,table,0x6c,1);area.fieldc90=null;}}}
  function fillOnce(area,_mode,explicit){return frame(area,92,f=>{const rect=bounds(area,f.v.record(76,16),f.v.record(56,8));if(!(Number(explicit)&255))areaVirtual(area,0x20,ansi('Bird Feeder'),0,placement(rect,f.v.record(68,8)));});}
- return{initTemp,killTemp,fillOnce};
+ return{initTemp,makeToy,killFound,killTemp,fillOnce};
 }

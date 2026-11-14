@@ -1,5 +1,8 @@
 """Guarded presentation observer and completeness checks for the Case motion test."""
 import math
+# The open Case's control panel, from the top of the 108 px top bar (its cells take in the body's blue row
+# above the native buttons, native-case-geometry.js) to the bottom of the second slot row: 108 x 70.
+PANEL=(108,70)
 
 def instrument(source):
     assert '__caseMotionObserve' not in source
@@ -24,7 +27,7 @@ def accept(rows,fps):
     assert fps in (20,40,60) and rows,'Missing presented frames'
     for r in rows:
         p=r.get('panel',{})
-        assert p.get('width')==108 and p.get('height')==68 and p.get('compared')==7344 and p.get('mismatch')==0,('Incomplete or mismatching panel',r)
+        assert p.get('width')==PANEL[0] and p.get('height')==PANEL[1] and p.get('compared')==PANEL[0]*PANEL[1] and p.get('mismatch')==0,('Incomplete or mismatching panel',r)
         assert r['left']==r['x']+math.floor(r['dx']*(1-r['phase'])+0.5) and r['top']==r['y']+math.floor(r['dy']*(1-r['phase'])+0.5),('Search drift',r)
         assert 0<r['phase']<=1,r
     for leg in (0,1):

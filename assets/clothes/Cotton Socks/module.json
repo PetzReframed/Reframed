@@ -63,7 +63,7 @@
     "pe/.text.bin": "clothes/Chaps/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "COTTON", "language": 1033, "codepage": 0, "rva": 17264, "size": 2100, "sha256": "2cc1ba8b4ecf85d0e6499d21038160bac49c10cd848d808fadc12df6eb5b8909", "kind": "bitmaps", "file": "bitmaps/COTTON.bmp"},
+    {"type": "BMP", "name": "COTTON", "language": 1033, "codepage": 0, "rva": 17264, "size": 2100, "sha256": "2cc1ba8b4ecf85d0e6499d21038160bac49c10cd848d808fadc12df6eb5b8909", "kind": "bitmaps", "file": "bitmaps/COTTON.jxl", "picture": {"sha256": "2cc1ba8b4ecf85d0e6499d21038160bac49c10cd848d808fadc12df6eb5b8909", "size": 2100, "width": 32, "height": 32, "bits": 8, "head": "424d340800000000000032040000280000002000000020000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_SOXCOTTON", "language": 1033, "codepage": 0, "rva": 19368, "size": 5443, "sha256": "e24cffc28cd062ffd0ba51e2010a60ab7c2b67ec85f2cd11cea0befa280a2f71", "kind": "lnz", "file": "lnz/CLOT_SOXCOTTON.clz"},
     {"type": "SPR", "name": "CLOT_SOXCOTTON", "language": 1033, "codepage": 0, "rva": 24816, "size": 9123, "sha256": "f3095905ae0891983731584a8987533d1c5d9609f6bb2cd27308cd57588aeafc", "kind": "sprites", "file": "sprites/CLOT_SOXCOTTON.spr", "note": {"label": "Cotton Socks", "preview": "sprites/CLOT_SOXCOTTON.preview.png (all frames, game palette)"}},
     {"type": "SPR", "name": "CLOT_SOXCOTTON_AWAY", "language": 1033, "codepage": 0, "rva": 33944, "size": 1918, "sha256": "78a6c6fff01aa884bd3974e5ff2b7cec60ac51ca4ed843845c0c763f766c6ecd", "kind": "sprites", "file": "sprites/CLOT_SOXCOTTON_AWAY.spr", "note": {"preview": "sprites/CLOT_SOXCOTTON_AWAY.preview.png (all frames, game palette)"}},

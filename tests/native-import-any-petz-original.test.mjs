@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {existsSync,readFileSync} from 'node:fs';import {fileURLToPath} from 'node:url';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {BUILT_PETS,buildNativePet,nativeBuiltPetAvailable} from './native-built-pet-fixture.js';
 import {createNativeApplicationInitialization} from '../web/native-application-initialization.js';
 import {initializeNativeDirectoryWatcherGlobals} from '../web/native-directory-watchers.js';
 import {createNativeModuleLoading} from '../web/native-module-loading.js';
@@ -54,8 +55,12 @@ function compare(world,a,b){for(const[method,offset]of[['writeGenome',0x5bb88],[
 
 test('Import From > Petz 3... imports a Petz 4 cat beside its own saved copy as Cotton1, refuses a dog whose breed is missing, and the rescan publishes and saves it',async context=>{
  if(!existsSync(PETS+'Cotton.pet')||!existsSync(PETS+'Wilbur.pet')){context.skip('copy the Petz 4 pets into local/import-from/pets');return;}
+ if(!nativeBuiltPetAvailable()){context.skip('Imported originals and project Python required');return;}
+ // Cotton keeps the ID it was saved with, 3000, the first ID, which a cat adopted into an empty home also gets. The
+ // room's cat is a home's second pet (adopted beside a first built cat), so the two IDs differ as in a player's home.
+ const cat=await buildNativePet(BUILT_PETS.Pouncer,await buildNativePet(BUILT_PETS.Jeep));
  const cotton=new Uint8Array(readFileSync(PETS+'Cotton.pet')),wilbur=new Uint8Array(readFileSync(PETS+'Wilbur.pet')),writes=[],notices=[],textures=[];let checked=false;
- try{await runSavedPetWorldOriginal(true,context,{tickCount:10,companionName:'Cotton',companionBreed:'Bunny',companionDefinitionPath:'\\Resource\\Catz\\Bunny.cat',companionSavedBytes:cotton,companionSavedStat:{mtime:1000,ctime:1000},missingTextures:textures,createWindowHandle:({world})=>{world.loadNativeShellMenuBitmap4d6bf0=()=>null;return{};} /*the fixture's menu-bitmap GDI platform serves only its startup icons; the Case icons (here the Bunny companion's) are not under test*/,beforeCompanionAdmission:async({world,heap,shell,petRegistry,filesystem})=>{
+ try{await runSavedPetWorldOriginal(true,context,{primaryPet:cat,tickCount:10,companionName:'Cotton',companionBreed:'Bunny',companionDefinitionPath:'\\Resource\\Catz\\Bunny.cat',companionSavedBytes:cotton,companionSavedStat:{mtime:1000,ctime:1000},missingTextures:textures,createWindowHandle:({world})=>{world.loadNativeShellMenuBitmap4d6bf0=()=>null;return{};} /*the fixture's menu-bitmap GDI platform serves only its startup icons; the Case icons (here the Bunny companion's) are not under test*/,beforeCompanionAdmission:async({world,heap,shell,petRegistry,filesystem})=>{
   prepare(world,heap,shell,filesystem,notices);
   const startup=createNativeApplicationInitialization(world).finishReadinessTask(world.global6587c0,world.showWindow.bind(world));let step=startup.next();while(!step.done){writes.push({name:step.value.name,bytes:step.value.bytes.slice()});step=startup.next(true);}
   filesystem.mountFile({path:ROOT+'\\Uploads\\Cotton.pet',bytes:cotton,stat:{mtime:900,ctime:900}});filesystem.mountFile({path:ROOT+'\\Uploads\\Wilbur.pet',bytes:wilbur,stat:{mtime:900,ctime:900}});

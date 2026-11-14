@@ -2,7 +2,8 @@
 
 The age stages, the launch-day age step it stands in for, the size rebuild
 that sees a new growth on the next update, and the restoration branch that
-makes a dependent child of the Juvenile age independent.
+makes a dependent child of the Juvenile age independent, putting the family
+away once the whole litter is of age.
 """
 from hashlib import sha256
 import os
@@ -61,6 +62,19 @@ class GrowUpEvidence(unittest.TestCase):
         self.assertEqual(self.read(0x4d1841, 5), bytes.fromhex("ff520c8bd8"))
         self.call(0x4d1846, 0x4db210)
         self.assertEqual(self.read(0x4d184b, 8), bytes.fromhex("3bd80f8ce2000000"))
+
+    def test_a_grown_litter_leaves_the_nursery(self):
+        # 4d1590's Juvenile-age branch (edi the mother, esi the child): the child's dependent flag +5bbb2
+        # is cleared, and the mother gets Pet +6c(1), so she leaves, for every child of age.
+        self.assertEqual(self.read(0x4d18e5, 7), bytes.fromhex("c680b2bb050000"))
+        self.assertEqual(self.read(0x4d191a, 9), bytes.fromhex("8b176a018bcfff526c"))
+        # Nursery.env restore (100023ff..1000241c): a restored pet with no first child (+5bc10) and no
+        # dependent flag (+5bbb2) gets Pet +6c(1) instead of joining the room. A litter grown up as a
+        # whole therefore leaves nobody in the Nursery (quirks.md).
+        nursery = PeFile(Path(os.environ["PETZ_GAME_DIR"]) / "Resource/Area/Nursery.env")
+        self.assertEqual(sha256(nursery.data).hexdigest(), "20619f5e170eed6e904ce025948c3c3c7dc4dab5e6a7f4afceb98751e90f0bcd")
+        o = nursery.rva_offset(0x23ff, 0x1d)
+        self.assertEqual(nursery.data[o:o + 0x1d], bytes.fromhex("8b81644b0000399810bc050075113898b2bb050075098b116a01ff526c"))
 
     def test_the_instant_round_trip_uses_the_case_steps(self):
         # 4d1270 is the only caller of 4d1590 (4d137b), so only a new mother sprite restores children.

@@ -9,9 +9,11 @@ import {runNativeOriginalPregnancyReload} from './native-pet-pregnancy-fixture.j
 // catalog/Case reload before these isolated browser inputs are published.
 test('prepare native pregnancy for public browser family acceptance',async context=>{
  let saved;
+ // check_browser_native_family.py (a Python browser check) takes this mother and the pinned files: the pinned
+ // pair makes her (savedPets).
  await runNativeOriginalPregnancyReload(context,async(_owners,pregnancy,completion)=>{
   saved={...pregnancy,bytes:pregnancy.bytes.slice()};return completion;
- });
+ },{savedPets:true});
  assert.ok(saved,'original parents generated and restored the pregnancy');
  const directory=new URL('../local/browser-family-input/',import.meta.url);
  await mkdir(directory,{recursive:true});

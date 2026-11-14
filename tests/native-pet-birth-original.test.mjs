@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {runNativeOriginalPregnancyReload} from './native-pet-pregnancy-fixture.js';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {nativePetzInfoTraits} from '../web/native-petz-info-storage.js';
 import {installOriginalNurseryFixture} from './native-nursery-fixture.js';

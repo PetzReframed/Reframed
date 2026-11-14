@@ -65,11 +65,12 @@ class Bundle:
         self.strings = json.loads((self.root / self.manifest['strings']['file']).read_bytes())
         self.v2 = self.manifest['format'] == 'petz-native-application-v2'
         rows = byte_files(self.manifest)
-        for row in [self.manifest['strings'], *self.manifest['entries'], *rows]:
+        for row in [self.manifest['strings'], *self.manifest['entries'], *(row.get('jxl', row) for row in rows)]:
             data = (self.root / row['file']).read_bytes()
             assert (len(data), sha256(data).hexdigest()) == (row['size'], row['sha256']), row['file']
         if self.v2:
-            self.files = {row['name']: memoryview((self.root / row['file']).read_bytes()) for row in rows}
+            # A byte file published only as its JPEG XL form is rebuilt in memory (checked against its row).
+            self.files = {row['name']: memoryview(native_application_bundle.byte_file(self.root, row)) for row in rows}
         else:
             self.table = memoryview(b''.join((self.root / row['file']).read_bytes() for row in rows))
 

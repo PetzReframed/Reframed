@@ -130,11 +130,18 @@ class NativeHelpMenuTests(unittest.TestCase):
             (0x40C302, ("push", "0x4bd")), (0x40C33C, ("call", "0x401ef0"))))
         self.assertEqual(self.text(0x63B2B8), b"Trn")
         self.assertEqual(self.strings[0x1EB5], " Transition")
-        # WM_PAINT: the icon bitmap from 4ce6c0 goes straight to 41a0a0 and is never deleted.
+        # WM_PAINT: the icon bitmap from 4ce6c0 goes straight to 41a0a0 and is never deleted. The browser deliberately
+        # repairs this omission once 41a0a0 returns (bug-fixes.md, "About Area leaks its icon bitmap on every paint").
         calls = [(row.address, row.op_str) for row in Cs(CS_ARCH_X86, CS_MODE_32).disasm(self.read(0x40C170, 0x40C1C8), 0x40C170)
                  if row.mnemonic == "call"]
         self.assertEqual(calls, [(0x40C17D, "dword ptr [0x5a752c]"), (0x40C1A2, "0x4ce6c0"), (0x40C1A8, "0x41a0a0"),
                                  (0x40C1B6, "dword ptr [0x5a7530]")])
+        # Neither the procedure nor its drawing helper 41a0a0 (which returns at 41a38b) refers to the DeleteObject import.
+        delete_object = next(address for address, name in self.imports.items() if name == "DeleteObject")
+        for start, end, last in ((0x40C140, 0x40C350, (0x40C34D, "ret")), (0x41A0A0, 0x41A38C, (0x41A38B, "ret"))):
+            rows = list(Cs(CS_ARCH_X86, CS_MODE_32).disasm(self.read(start, end), start))
+            self.assertEqual((rows[-1].address, rows[-1].mnemonic), last)
+            self.assertEqual([hex(row.address) for row in rows if hex(delete_object) in row.op_str], [])
 
     def test_area_about_text(self):
         self.check(0x4B09B0, 0x4B0B5B, (

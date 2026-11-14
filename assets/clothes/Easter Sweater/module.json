@@ -59,7 +59,7 @@
     }
   },
   "entries": [
-    {"type": "BMP", "name": "FLOWER3", "language": 1033, "codepage": 0, "rva": 71464, "size": 5172, "sha256": "e265006dc43862db05d8555c696408836cafab155789d9919e688d7c84f76da1", "kind": "bitmaps", "file": "bitmaps/FLOWER3.bmp"},
+    {"type": "BMP", "name": "FLOWER3", "language": 1033, "codepage": 0, "rva": 71464, "size": 5172, "sha256": "e265006dc43862db05d8555c696408836cafab155789d9919e688d7c84f76da1", "kind": "bitmaps", "file": "bitmaps/FLOWER3.jxl", "picture": {"sha256": "e265006dc43862db05d8555c696408836cafab155789d9919e688d7c84f76da1", "size": 5172, "width": 64, "height": 64, "bits": 8, "head": "424d341400000000000032040000280000004000000040000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_SWEATERFLOWER3", "language": 1033, "codepage": 0, "rva": 17360, "size": 1853, "sha256": "f3936b7f7af6d5a3de52c51712245f240648b4cbeec84523a69d5185b72abb88", "kind": "lnz", "file": "lnz/CLOT_SWEATERFLOWER3.clz"},
     {"type": "SPR", "name": "CLOT_SWEATERFLOWER3", "language": 1033, "codepage": 0, "rva": 19216, "size": 47153, "sha256": "7794bba223845877ca1998372e63350177a01de5a32d61b1624a514d8a91e95a", "kind": "sprites", "file": "sprites/CLOT_SWEATERFLOWER3.spr", "note": {"label": "Easter Sweater", "preview": "sprites/CLOT_SWEATERFLOWER3.preview.png (all frames, game palette)"}},
     {"type": "SPR", "name": "CLOT_SWEATERFLOWER3_AWAY", "language": 1033, "codepage": 0, "rva": 66376, "size": 5086, "sha256": "4ae6a8e1315e0a67e885fb4643611c9fda8028309592d5ac6d67afa0c6acf595", "kind": "sprites", "file": "sprites/CLOT_SWEATERFLOWER3_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERFLOWER3_AWAY.preview.png (all frames, game palette)"}},

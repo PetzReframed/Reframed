@@ -5,6 +5,7 @@ import binascii
 from hashlib import sha256
 import json
 from pathlib import Path
+import sys
 
 from petz.assets import AssetError
 from petz.audio import atomic_write
@@ -176,15 +177,27 @@ def byte_files(manifest):
 
 
 def manifest_files(manifest):
-    """Every content-addressed file a manifest lists, deferred scene packets included."""
+    """Every content-addressed file a manifest lists, deferred scene packets included; a byte file that travels only as
+    its JPEG XL form (`jxl`, tools/bundle_jxl.py) is that form."""
     scenes = [row for scene in manifest.get('scenes', []) for row in (scene['packet'], scene['bytes'])]
-    return [manifest['strings'], *manifest['entries'], *byte_files(manifest), *scenes]
+    return [manifest['strings'], *manifest['entries'], *(row.get('jxl', row) for row in byte_files(manifest)), *scenes]
+
+
+def byte_file(root, row):
+    """A v2 byte file's bytes: read, or, for one published only as its JPEG XL form, rebuilt in memory through Node
+    (tools/bundle_jxl.py rebuilt); nothing is written."""
+    if 'jxl' in row:
+        from tools.bundle_jxl import rebuilt
+        return rebuilt(Path(root) / row['jxl']['file'], row['size'], row['sha256'])
+    return (Path(root) / row['file']).read_bytes()
 
 
 def read_reference(root, manifest, reference):
     """The bytes a packet's $nativeBytes reference names, read from a published bundle (v2, or a v1 table)."""
     if isinstance(reference[0], str):
         row = next(row for row in manifest['bytes']['files'] if row['name'] == reference[0])
+        if 'jxl' in row:
+            return byte_file(root, row)[reference[1]:reference[1] + reference[2]]
         with open(Path(root) / row['file'], 'rb') as blob:
             blob.seek(reference[1])
             return blob.read(reference[2])
@@ -198,7 +211,7 @@ def read_reference(root, manifest, reference):
     return data
 
 
-def export_application_bundle(payload, destination, plan=None):
+def export_application_bundle(payload, destination, plan=None, pictures=None):
     """Publish immutable packets first, then atomically replace the manifest.
 
     Resource bytes travel in byte files, one per module: a shipped container (.env, .toy, .clo, .cat, .dog) is its
@@ -210,6 +223,10 @@ def export_application_bundle(payload, destination, plan=None):
 
     The manifest also lists, for load on demand: `modules` (every shipped module: its byte file, offset, size and
     SHA-256, by installation path under Resource/) and, per packet entry, `refers` (the byte files it refers into).
+
+    pictures: the asset tree's pictures (tools/bundle_jxl.py tree_pictures). Every byte file that holds one of them is
+    published only as its JPEG XL form, checked by rebuilding it in Node first: its row is {name, size, sha256, jxl:
+    {file, size, sha256}}, the size and SHA-256 of the byte file the form rebuilds, and no plain file is written.
     """
     destination = Path(destination)
     segments = (DELIVERY if plan is None else plan).get('segments', {})
@@ -218,7 +235,7 @@ def export_application_bundle(payload, destination, plan=None):
         if heads:
             payload = {**payload, 'files': [*payload['files'], *heads]}
     strings, files, order = {}, {}, []
-    whole, inside, placed, split, modules, refers = {}, {}, {}, {}, {}, {}
+    whole, inside, placed, split, modules, refers, references = {}, {}, {}, {}, {}, {}, {}
 
     def add(name, data, identity):
         if name not in files:
@@ -276,6 +293,7 @@ def export_application_bundle(payload, destination, plan=None):
                 name = '@' + packet if current is None or current in shipped else current
                 offset = add(name, data, identity)
             refers.setdefault(packet, set()).add(name)
+            references.setdefault(name, set()).add((offset, len(data)))
             proven = isinstance(parent, dict) and parent.get('sha256') == identity
             return {'$nativeBytes': [name, offset, len(data), 1] if proven else [name, offset, len(data)]}
         if isinstance(value, str) and len(value) >= 256:
@@ -306,7 +324,26 @@ def export_application_bundle(payload, destination, plan=None):
             entry['refers'] = sorted(refers[entry['key']])
     manifest = {'format': FORMAT, 'strings': publish(strings), 'entries': entries}
     if files:
-        rows = [{'name': name, **publish(bytes(files[name]), '.bin')} for name in order]
+        found = {}
+        if pictures:
+            from tools.bundle_jxl import picture_places
+            found = picture_places(files, references, modules, pictures)
+
+        def byte_row(name):
+            data = bytes(files[name])
+            if name not in found:
+                return {'name': name, **publish(data, '.bin')}
+            from tools.bundle_jxl import form
+            return {'name': name, 'size': len(data), 'sha256': sha256(data).hexdigest(), 'jxl': publish(form(data, found[name], pictures), '.bin')}
+
+        rows = [byte_row(name) for name in order]
+        if found:
+            from tools.bundle_jxl import FormError, check_forms
+            try:
+                check_forms([{'form': destination / row['jxl']['file'], 'size': row['size'], 'sha256': row['sha256'], 'name': row['name']}
+                             for row in rows if 'jxl' in row])
+            except FormError as error:
+                raise AssetError(str(error)) from error
         manifest['bytes'] = {'size': sum(row['size'] for row in rows), 'files': rows}
     if modules:
         manifest['modules'] = modules
@@ -319,12 +356,23 @@ def main():
     parser.add_argument('--assets-dir', type=Path, default=ASSET_ROOT)
     parser.add_argument('--fonts', type=Path, help='Combined preconverted gameplay and splash font packet')
     parser.add_argument('--breed', action='append', help='Installed breed ID; repeat for a bounded catalog (default: all)')
+    parser.add_argument('--tree', type=Path, help='The asset tree whose JPEG XL pictures the byte files travel as '
+                        '(default: assets/ of this checkout, when it is there)')
     args = parser.parse_args()
+    tree = args.tree or Path(__file__).resolve().parents[1] / 'assets'
+    if not (tree / 'index.json').is_file():
+        if args.tree is not None:
+            parser.exit(1, f'{tree} has no index.json\n')
+        print(f'No asset tree at {tree}: the byte files are published as they are, pictures included', file=sys.stderr)
     try:
         store = load_project_assets(args.assets_dir)
         fonts = load_native_font_packet(args.fonts or args.assets_dir / 'native-application-fonts.json')
         payload = application_startup_payload(store, fonts=fonts, breed_ids=args.breed)
-        manifest = export_application_bundle(payload, args.assets_dir / 'native-application')
+        pictures = None
+        if (tree / 'index.json').is_file():
+            from tools.bundle_jxl import tree_pictures
+            pictures = tree_pictures(tree)
+        manifest = export_application_bundle(payload, args.assets_dir / 'native-application', pictures=pictures)
     except (OSError, AssetError) as exc:
         parser.exit(1, f'Cannot prepare application resources: {exc}\n')
     size = manifest['strings']['size'] + manifest.get('bytes', {'size': 0})['size'] +         sum(entry['size'] for entry in manifest['entries'])

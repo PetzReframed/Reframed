@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {createNativeEnchantedBoxResourcesFromPayload} from '../web/native-enchanted-box-resources.js';
 import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY} from '../web/native-enchanted-box-resource-inventory.js';
 import {createNativeEnchantedBoxFactory} from '../web/native-enchanted-box-factory.js';

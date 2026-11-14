@@ -137,6 +137,10 @@ class ServerTests(unittest.TestCase):
             visited.add(route)
             self.assertTrue(route in STATIC, f"Missing startup module route: {route}")
             filename, content_type = STATIC[route]
+            if route.endswith(".wasm"):  # a codec's WebAssembly file: served as one, never read as a script
+                self.assertEqual(content_type, "application/wasm")
+                self.assertEqual((WEB_ROOT / filename).read_bytes()[:4], b"\0asm", route)
+                continue
             source = (WEB_ROOT / filename).read_text(encoding="utf-8")
             if route.endswith(".json"):
                 self.assertIn("application/json", content_type)
@@ -146,6 +150,13 @@ class ServerTests(unittest.TestCase):
             for dependency in re.findall(r'''\b(?:from\s*|import\(\s*|new URL\(\s*)["']([^"']+)["']''', source):
                 if dependency.startswith(("./", "../", "/")):
                     pending.append(urljoin(route, dependency))
+            # A vendored loader names its WebAssembly file beside itself without "./" (web/vendor/jxl_*.js).
+            for dependency in re.findall(r'''\bnew URL\(\s*["']([A-Za-z0-9_.-]+\.wasm)["']\s*,\s*import\.meta\.url\s*\)''', source):
+                pending.append(urljoin(route, dependency))
+        # The player's pictures are kept as JPEG XL (browser-picture-keep.js): its worker and the codec are startup routes.
+        for route in ("/browser-picture-keep.js", "/browser-picture-keep-worker.js", "/browser-picture-jxl.js",
+                      "/vendor/jxl_dec.js", "/vendor/jxl_dec.wasm", "/vendor/jxl_enc.js", "/vendor/jxl_enc.wasm"):
+            self.assertIn(route, visited)
 
     @classmethod
     def setUpClass(cls):

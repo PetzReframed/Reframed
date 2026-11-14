@@ -156,7 +156,8 @@ test('original writable Pouncer takes a treat offered by hand from a real treat 
  if(world.global66a348===null||world.global66a348===undefined){world.global66a348=world.allocateNativePetConstruction(1);world.global66a34c=0;world.global66a350=0;}
  for(const module of toys.modules.filter(m=>m.container==='Toyz/Beef Treat Box.toy')){const path='\\Resource\\'+module.container.replaceAll('/','\\');factory.invokeExport(module,factory.getProcAddress(module,'GetLoadInfo'),registry.toyVector,2,path,libraries.clone(createBorrowedNativeResourceLibrary([module])));}
  settle(300);
- const r0=rect(),box=createNativeHostToyInitialization(world).initialize(world.global66a820,Uint8Array.from([...'Beef Treat Box'].map(c=>c.charCodeAt(0)).concat(0)),0,{field0:Math.min(r0.right+200,600),field4:r0.bottom});
+ // The box stands right of the open Case, which would take a press on the treat, and inside the view.
+ const r0=rect(),box=createNativeHostToyInitialization(world).initialize(world.global66a820,Uint8Array.from([...'Beef Treat Box'].map(c=>c.charCodeAt(0)).concat(0)),0,{field0:Math.max(world.global66ab54.execution.field148+40,Math.min(r0.right+200,600)),field4:Math.min(r0.bottom,shell.field2ac.bottom-60)});
  assert.ok(box,'treat box constructed in the Family Room');
  const host=box.execution.field3430,inside=()=>{const out=[];for(let i=0;i<host.field114;i++){const v=heap.readPointer(host.field110,i*4);if(v!==null&&v!==0)out.push(v);}return out;};
  const treat=inside()[0],t=treat.execution;assert.equal(nativeFamilyRoomToyKind(t.field0),'treat');

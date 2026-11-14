@@ -63,7 +63,7 @@
     "pe/.text.bin": "clothes/Clown Nose/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "DOTS2", "language": 1033, "codepage": 0, "rva": 26592, "size": 2100, "sha256": "747275c1e28a9e95f0e66b59b53c071b143e723c54ac7d43635045fa3f75eb30", "kind": "bitmaps", "file": "bitmaps/DOTS2.bmp"},
+    {"type": "BMP", "name": "DOTS2", "language": 1033, "codepage": 0, "rva": 26592, "size": 2100, "sha256": "747275c1e28a9e95f0e66b59b53c071b143e723c54ac7d43635045fa3f75eb30", "kind": "bitmaps", "file": "bitmaps/DOTS2.jxl", "picture": {"sha256": "747275c1e28a9e95f0e66b59b53c071b143e723c54ac7d43635045fa3f75eb30", "size": 2100, "width": 32, "height": 32, "bits": 8, "head": "424d340800000000000032040000280000002000000020000000010008000000000000000000c30e0000c30e0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_HATKERRED", "language": 1033, "codepage": 0, "rva": 21360, "size": 3264, "sha256": "1c1587e60f4bb95e4e0d7c1b2b2e11dff8e0ca14d9eac2ac499372c7ea524d54", "kind": "lnz", "file": "lnz/CLOT_HATKERRED.clz"},
     {"type": "SPR", "name": "CLOT_HATKERRED_AWAY", "language": 1033, "codepage": 0, "rva": 24624, "size": 1962, "sha256": "93b0e5c6bcb81db568b786526ceb8a1eb1dbed433d8f0d9098ea87c22bdbf72d", "kind": "sprites", "file": "sprites/CLOT_HATKERRED_AWAY.spr", "note": {"preview": "sprites/CLOT_HATKERRED_AWAY.preview.png (all frames, game palette)"}},
     {"type": "TXT", "name": "BEVENT_CLOT_HATKERRED", "language": 1033, "codepage": 0, "rva": 21312, "size": 42, "sha256": "7f61d71913e4df9834c1764da2cc7c3c2afd4150333db0a44159cadad4db3495", "kind": "text", "file": "text/BEVENT_CLOT_HATKERRED.txt"},

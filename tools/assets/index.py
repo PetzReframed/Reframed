@@ -35,6 +35,11 @@ tables. Every asset file is in its own module's folder; one with the same bytes 
 (`storedAt`) point to the stored copy. `*.preview.png` files are pictures made for viewing (`python -m
 tools.assets previews` writes them); Git does not track them and the build never reads them.
 
+Pictures are JPEG XL files (`.jxl`), lossless, which image viewers and paint programs open. The game reads
+Windows bitmaps: the build rebuilds each one byte for byte from its picture and the recipe kept in the record that
+describes the file (`"picture"` in `module.json`, or in `index.json` for a plain file), and checks it against the
+recorded SHA-256. A picture of a 256-colour bitmap shows its palette colours and must keep to them.
+
 To change an asset, edit its file here and run `python -m tools.assets accept <file>`: it checks the file is
 something the game reads, records it (index.json and module.json keep the original values under "edited") and the
 next build makes the game's files from it; `python -m tools.assets verify --game-dir <installation>` lists the
@@ -49,7 +54,10 @@ def write_index(index: dict, registered: list) -> dict:
     """{file name: bytes} of index.json, index.md and README.md."""
     sections = []
     for key, value in index.items():
-        if isinstance(value, list):
+        if key == "pictures":  # one colour table per line
+            rows = ",\n".join(f"      {json.dumps(name)}: {json.dumps(table)}" for name, table in value["palettes"].items())
+            sections.append(f'  "pictures": {{\n    "format": {json.dumps(value["format"])},\n    "palettes": {{\n{rows}\n    }}\n  }}')
+        elif isinstance(value, list):
             rows = ",\n".join("    " + json.dumps(row, ensure_ascii=False) for row in value)
             sections.append(f"  {json.dumps(key)}: [\n{rows}\n  ]")
         else:

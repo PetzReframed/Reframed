@@ -10,6 +10,7 @@ import {createNativePetLocomotionVirtuals} from '../web/native-pet-locomotion-vi
 import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
 import {createNativeOberonInitialization} from '../web/native-oberon-initialization.js';
 import {createNativePetState62} from '../web/native-pet-state62.js';
+import {createNativePettingContact} from '../web/native-petting-contact.js';
 
 const label=a=>{const t=a.execution.field0;return t?.module?.container?`${t.module.container}:${(t.rva??0).toString(16)}`:`EXE:${Number(t?.address??0).toString(16)}`;};
 
@@ -111,6 +112,8 @@ test('Back Yard: the Watering Can poured on a dog sends Event 14 and the dog rea
  try{
   const kase=yard.contents().find(a=>a.execution.field0===NATIVE_CASE_TABLES.root),cover=()=>yard.contents().filter(a=>a.execution.field0?.module?.container?.startsWith('Toyz/')||isNativeBreedVtable(a.execution.field0)).concat([kase]);
   if(!freePoint(can,cover()))closeCase(owners,kase);
+  // A pet may stand over the can; the player waits until part of it is free to press.
+  for(let i=0;i<300&&!freePoint(can,cover());i++)step(`clear${i}`,{x:900,y:100},false);
   // Pour until a hit finds the dog free (a hit on a dog busy with a priority-100
   // goal, or already startled, changes nothing).
   const reacted=h=>h.after[0]&&(h.after[0][0]===24&&h.after[0][1]===99||h.after[0][0]===92);
@@ -156,9 +159,11 @@ test('Snow Scene: a cat rides the Sled after the player drops it near him',conte
  const riding=()=>s.field3d50.field14.find(g=>g.field4>0&&g.field44===plan);
  const drops=[];let chosen=null;
  for(let round=0;round<10&&!chosen;round++){
-  for(let i=0;i<10;i++)step(`wait${round}_${i}`,{x:900,y:100},false);
-  // Every pet draws above the Sled and takes the press: the other cat comes to a dropped toy too.
-  let point=freePoint(sled,actors().filter(a=>a.execution.field0?.module?.container?.startsWith('Toyz/')||isNativeBreedVtable(a.execution.field0)).concat([kase]));assert.ok(point,'part of the Sled is free to press');
+  // Every pet draws above the Sled and takes the press: the other cat comes to a dropped toy too. The player
+  // waits ten updates, and then until part of the Sled is free.
+  const cover=()=>actors().filter(a=>a.execution.field0?.module?.container?.startsWith('Toyz/')||isNativeBreedVtable(a.execution.field0)).concat([kase]);
+  for(let i=0;i<200&&(i<10||!freePoint(sled,cover()));i++)step(`wait${round}_${i}`,{x:900,y:100},false);
+  let point=freePoint(sled,cover());assert.ok(point,'part of the Sled is free to press');
   step(`grab${round}`,point,true);assert.equal(sled.execution.field3c38,cursor,'a press picks the Sled up');
   const p=box(actor),want={x:Math.min(900,Math.max(200,p.right+100)),y:Math.min(700,Math.max(450,p.bottom))};
   for(let t=0;t<40;t++){const c=centre(sled);point={x:point.x+Math.max(-15,Math.min(15,want.x-c.x)),y:point.y+Math.max(-15,Math.min(15,want.y-c.y))};step(`carry${round}_${t}`,point,true);}
@@ -270,14 +275,23 @@ test('Beach: a thrown Red Boomerang circles back over the throw point and lands'
  assert.equal(thrown.resting,0,'the release throws it');assert.equal(thrown.count,Math.min(m,4));assert.equal(thrown.speed,m+20);
  assert.ok(Math.abs(Math.abs(thrown.turn)-(12-m)*0.01)<1e-12,'turning (12 - m)/100 a tick');
  const screen=world.getShlGlobals().field2ac,off=r=>r.right<screen.left||r.left>screen.right||r.bottom<screen.top||r.top>screen.bottom;
- const crossings=[],jumps=[];let landed=null,stopped=null,prev={box:box(boom),centre:centre(boom),count:thrown.count},investigated=null;
+ const watching=t=>{const goal=actor.execution.field3d50.field14.find(g=>g.field4===47&&Object.values(g).some(v=>v&&typeof v==='object'&&v.fieldc===boom));return goal?{t,priority:goal.field38}:null;};
+ // A cat may pounce on the flying boomerang and catch it (State 32), as the built test cat does: the player holds
+ // the cat by the scruff (a right press on model ball 2) while it flies, so the flight is the boomerang's own.
+ let investigated=watching(-1),hold=null;const contact=createNativePettingContact(actor,world),scruff=contact.getModelBall(2);
+ for(let tick=0;tick<40&&actor.stateMachine.field4!==9;tick++){
+  const r=owners.rect();hold=null;for(let y=r.top;y<r.bottom&&!hold;y++)for(let x=r.left;x<r.right&&!hold;x++)if(contact.pickCartesianBall(actor.execution.field3080,{x:r.left,y:r.top},{x,y})===scruff)hold={x,y};
+  if(hold)step(`hold${tick}`,hold,{right:true});if(actor.stateMachine.field4!==9)step(`seek${tick}`,hold??{x:900,y:100},{});
+ }
+ assert.equal(actor.stateMachine.field4,9,'the player holds the cat');
+ const crossings=[],jumps=[];let landed=null,stopped=null,prev={box:box(boom),centre:centre(boom),count:thrown.count};
  for(let t=0;t<900&&!stopped;t++){
-  step(`fly${t}`,{x:900,y:100},false);const now=at(),c=centre(boom);
+  step(`fly${t}`,hold,{right:true});const now=at(),c=centre(boom);
   if(now.count<prev.count)crossings.push({t,at:c});
   if(!landed&&(Math.abs(c.x-prev.centre.x)>60||Math.abs(c.y-prev.centre.y)>60))jumps.push({t,before:prev.box,after:box(boom)});
   if(!landed&&now.landed)landed={t,...now,at:c};
   if(landed&&now.resting&&now.speed===0)stopped={t,at:c};
-  const goal=actor.execution.field3d50.field14.find(g=>g.field4===47&&Object.values(g).some(v=>v&&typeof v==='object'&&v.fieldc===boom));if(goal&&!investigated)investigated={t,priority:goal.field38};
+  investigated??=watching(t);
   prev={box:box(boom),centre:c,count:now.count};
  }
  context.diagnostic(JSON.stringify({m,thrown,crossings,jumps:jumps.length,landed,stopped,investigated}));

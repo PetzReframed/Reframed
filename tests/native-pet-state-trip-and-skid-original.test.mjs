@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {createNativePetState} from '../web/native-pet-state.js';
 import {createNativePetStateTripAndSkid} from '../web/native-pet-state-trip-and-skid.js';
 test('original writable Pouncer enters TripAndSkid action and retires drift through actual state body',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor})=>{

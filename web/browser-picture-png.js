@@ -1,19 +1,26 @@
-import {unzlibSync} from './vendor/fflate.js';
+import {Unzlib} from './vendor/fflate.js';
 // PNG pictures for the game's two picture readers (port addition): the Family Room picture frame's
 // Select a Picture (browser-picture-picker.js) and Postcards' Browse For Picture (OpenDIB 43c990,
 // browser-open-file-picker.js). A PNG the player chooses becomes, before the game sees it, the BMP
 // file the game itself writes for a photo: a 14-byte file header, a 40-byte BITMAPINFOHEADER, 24 bits,
 // bottom-up rows of B, G, R padded with zeros to four bytes, no palette, biSizeImage = stride * height.
-// From there each reader treats it exactly as that BMP. The decoder is the PNG standard's for one still,
-// non-interlaced image: every colour type and bit depth, PLTE and tRNS; 16-bit samples keep their high
-// byte and ancillary chunks (gamma, colour profiles, text) are ignored, as the game has no colour
+// From there each reader treats it exactly as that BMP. The decoder is the PNG standard's for one still
+// image, interlaced (Adam7) or not: every colour type and bit depth, PLTE and tRNS; 16-bit samples keep
+// their high byte and ancillary chunks (gamma, colour profiles, text) are ignored, as the game has no colour
 // management. The original has no transparency: a pixel with alpha a is composited on white,
 // round((c * a + 255 * (255 - a)) / 255), as the picture frame already fills its bitmaps white.
+// It is the port's own reader and not the browser's image decoder (which applies colour profiles and gamma,
+// and whose canvas premultiplies alpha), so a picture becomes the same bytes in every browser and in the
+// Node tests, in one synchronous call without a document; the only code it borrows is the bundled inflater.
 // Refused (Error.reason): not a PNG, a damaged or truncated file ('corrupt', every chunk CRC is checked
-// and the image data must inflate to exactly its size), more than 16 MB ('size'), a side over 4096
-// pixels or more than 4,194,304 pixels ('dimensions', the frame's BMP bounds), interlacing
-// ('interlaced') and an animated PNG (acTL, 'animated').
+// and the image data must inflate to exactly its size; it is inflated a piece at a time and stopped at the
+// first byte past that size, so data made to inflate far beyond its picture is refused at once), more than
+// 16 MB ('size'), a side over 4096
+// pixels or more than 4,194,304 pixels ('dimensions', the frame's BMP bounds) and an animated PNG
+// (acTL, 'animated').
 export const BROWSER_PICTURE_PNG_MAX_BYTES=16*1024*1024;
+// Adam7's seven passes: the first column and row of each, and its column and row steps.
+const ADAM7=[[0,0,8,8],[4,0,8,8],[0,4,4,8],[2,0,4,4],[0,2,2,4],[1,0,2,2],[0,1,1,2]];
 const SIGNATURE=[137,80,78,71,13,10,26,10],DEPTHS={0:[1,2,4,8,16],2:[8,16],3:[1,2,4,8],4:[8,16],6:[8,16]},CHANNELS={0:1,2:3,3:1,4:2,6:4};
 const crcTable=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0;});
 const refuse=reason=>{throw Object.assign(Error(`Unusable PNG picture (${reason}).`),{reason});};
@@ -22,6 +29,11 @@ export function browserPictureKind(bytes){
  if(bytes?.length>=2&&bytes[0]===0x42&&bytes[1]===0x4d)return'bmp';
  if(bytes?.length>=8&&SIGNATURE.every((x,i)=>bytes[i]===x))return'png';return null;
 }
+function inflate(packed,size){
+ const out=new Uint8Array(size);let at=0;
+ try{const stream=new Unzlib(piece=>{if(at+piece.length>size)refuse('corrupt');out.set(piece,at);at+=piece.length;});for(let i=0;i<packed.length;i+=16384)stream.push(packed.subarray(i,i+16384),i+16384>=packed.length);}catch{refuse('corrupt');}
+ if(at!==size)refuse('corrupt');return out;
+}
 export function browserPngToBmp(bytes){
  if(!(bytes instanceof Uint8Array)||browserPictureKind(bytes)!=='png')refuse('corrupt');if(bytes.length>BROWSER_PICTURE_PNG_MAX_BYTES)refuse('size');
  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),parts=[];let at=8,head=null,palette=null,trns=null,ended=false;
@@ -29,8 +41,8 @@ export function browserPngToBmp(bytes){
   if(at+12>bytes.length)refuse('corrupt');const size=v.getUint32(at),type=String.fromCharCode(...bytes.subarray(at+4,at+8));if(size>bytes.length-at-12)refuse('corrupt');
   let crc=0xffffffff;for(let i=at+4;i<at+8+size;i++)crc=crcTable[(crc^bytes[i])&255]^(crc>>>8);if(((crc^0xffffffff)>>>0)!==v.getUint32(at+8+size))refuse('corrupt');
   const data=bytes.subarray(at+8,at+8+size);
-  if(!head){if(type!=='IHDR'||size!==13)refuse('corrupt');head={width:v.getUint32(at+8),height:v.getUint32(at+12),depth:data[8],color:data[9]};
-   if(!DEPTHS[head.color]?.includes(head.depth)||data[10]||data[11]||data[12]>1||!head.width||!head.height)refuse('corrupt');if(data[12])refuse('interlaced');
+  if(!head){if(type!=='IHDR'||size!==13)refuse('corrupt');head={width:v.getUint32(at+8),height:v.getUint32(at+12),depth:data[8],color:data[9],interlace:data[12]};
+   if(!DEPTHS[head.color]?.includes(head.depth)||data[10]||data[11]||data[12]>1||!head.width||!head.height)refuse('corrupt');
    if(head.width>4096||head.height>4096||head.width*head.height>4194304)refuse('dimensions');}
   else if(type==='acTL')refuse('animated');
   else if(type==='PLTE'){if(!size||size%3||size>768)refuse('corrupt');palette=data;}
@@ -40,13 +52,30 @@ export function browserPngToBmp(bytes){
   else if(type.charCodeAt(0)<97)refuse('corrupt'); //an unknown critical chunk
   at+=size+12;
  }
- const {width,height,depth,color}=head,channels=CHANNELS[color];if(!parts.length||color===3&&!palette)refuse('corrupt');
- const row=Math.ceil(width*channels*depth/8),step=Math.max(1,channels*depth/8),expected=height*(row+1),packed=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));{let n=0;for(const p of parts){packed.set(p,n);n+=p.length;}}
- let raw;try{raw=unzlibSync(packed,{out:new Uint8Array(expected+1)});}catch{refuse('corrupt');}if(raw.length!==expected)refuse('corrupt');
- // Unfilter in place (None, Sub, Up, Average, Paeth), each row against the previous unfiltered row.
- for(let y=0;y<height;y++){const f=raw[y*(row+1)],s=y*(row+1)+1,p=s-row-1;if(f>4)refuse('corrupt');
-  for(let i=0;i<row;i++){const a=i>=step?raw[s+i-step]:0,b=y?raw[p+i]:0,c=y&&i>=step?raw[p+i-step]:0;
-   raw[s+i]=(raw[s+i]+(f===1?a:f===2?b:f===3?(a+b)>>1:f===4?(()=>{const q=a+b-c,qa=Math.abs(q-a),qb=Math.abs(q-b),qc=Math.abs(q-c);return qa<=qb&&qa<=qc?a:qb<=qc?b:c;})():0))&255;}}
+ const {width,height,depth,color,interlace}=head,channels=CHANNELS[color];if(!parts.length||color===3&&!palette)refuse('corrupt');
+ // The image data is one filtered image or, interlaced, the seven passes one after another, each a smaller image of
+ // its own: [width, height, first column, first row, column step, row step]. A pass without pixels has no data.
+ const bits=channels*depth,line=w=>Math.ceil(w*bits/8),row=line(width),step=Math.max(1,bits/8);
+ const passes=interlace?ADAM7.map(([x,y,dx,dy])=>[Math.ceil((width-x)/dx),Math.ceil((height-y)/dy),x,y,dx,dy]).filter(([w,h])=>w>0&&h>0):[[width,height,0,0,1,1]];
+ const expected=passes.reduce((n,[w,h])=>n+h*(line(w)+1),0),packed=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));{let n=0;for(const p of parts){packed.set(p,n);n+=p.length;}}
+ let raw=inflate(packed,expected);
+ // Unfilter in place (None, Sub, Up, Average, Paeth), each row against the previous unfiltered row of its pass.
+ let from=0;
+ for(const [w,h]of passes){const span=line(w);
+  for(let y=0;y<h;y++){const f=raw[from+y*(span+1)],s=from+y*(span+1)+1,p=s-span-1;if(f>4)refuse('corrupt');
+   for(let i=0;i<span;i++){const a=i>=step?raw[s+i-step]:0,b=y?raw[p+i]:0,c=y&&i>=step?raw[p+i-step]:0;
+    raw[s+i]=(raw[s+i]+(f===1?a:f===2?b:f===3?(a+b)>>1:f===4?(()=>{const q=a+b-c,qa=Math.abs(q-a),qb=Math.abs(q-b),qc=Math.abs(q-c);return qa<=qb&&qa<=qc?a:qb<=qc?b:c;})():0))&255;}}
+  from+=h*(span+1);}
+ // Interlaced: every pass's pixels go to their places in one image laid out as a non-interlaced one is (a filter
+ // byte, unused from here on, before each row), which the conversion below then reads either way.
+ if(interlace){const whole=new Uint8Array(height*(row+1));from=0;
+  for(const [w,h,x0,y0,dx,dy]of passes){const span=line(w);
+   for(let y=0;y<h;y++){const s=from+y*(span+1)+1,o=(y0+y*dy)*(row+1)+1;
+    for(let i=0;i<w;i++){const x=x0+i*dx;
+     if(bits<8)whole[o+((x*bits)>>3)]|=((raw[s+((i*bits)>>3)]>>(8-bits-((i*bits)&7)))&((1<<bits)-1))<<(8-bits-((x*bits)&7));
+     else for(let k=0;k<step;k++)whole[o+x*step+k]=raw[s+i*step+k];}}
+   from+=h*(span+1);}
+  raw=whole;}
  const sample=(s,i)=>depth===16?raw[s+i*2]<<8|raw[s+i*2+1]:depth===8?raw[s+i]:(raw[s+((i*depth)>>3)]>>(8-depth-((i*depth)&7)))&((1<<depth)-1);
  const wide=depth===16?(x=>x>>8):depth===8?(x=>x):(x=>Math.round(x*255/((1<<depth)-1))),key=k=>trns&&trns.length>=2*(k+1)?trns[k*2]<<8|trns[k*2+1]:-1;
  const stride=(width*3+3)&~3,out=new Uint8Array(54+stride*height),d=new DataView(out.buffer);

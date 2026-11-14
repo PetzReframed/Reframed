@@ -12,7 +12,7 @@ import {isNativeSouthSeasAreaTable} from './native-south-seas-construction.js';
 import {isNativeSalonAreaTable} from './native-salon-construction.js';
 import {isNativeBeachAreaTable} from './native-beach-construction.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
-import {nativeRuntimeMemoryFor,nativeRuntimePointerSlots} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeRuntimePointerSlots,nativeRuntimePointerKey} from './native-runtime-memory.js';
 import {createNativeActorStorage,nativePlainHeapRecord} from './native-actor-storage.js';
 import {nativeOberonSceneReferences} from './native-oberon-construction.js';
 import {castNativeStartupArea} from './native-pet-startup-world-references.js';
@@ -32,6 +32,10 @@ import {createNativeWorldControllerDestruction} from './native-world-controller-
 // Shell +2d is set by cleanup402b60 immediately before actor destruction; it
 // is zero during normal play. A live checkpoint saves eligible state without
 // consulting or changing that shutdown flag. Reset disables the world/caller.
+// A capture leaves pointer numbering as it found it: it runs inside the heap's
+// scratchTokens (the numbers of Host::Save's vectors and frame are handed back)
+// and compares pointers by nativeRuntimePointerKey, never by asking for a token.
+// So the tokens native code stores do not depend on when a checkpoint ran.
 //
 // Reuse (port addition, checkpoint cost), with createBrowserWorldCheckpoint(
 // world,{reuse:true}): capture({unchangedStorage:true}) says the caller's
@@ -106,7 +110,8 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   for(let i=0;i<world.global66a860;i++){const actor=heap.readPointer(world.global66a85c,i*4);if(nil(actor))continue;const s=actor.execution??createNativeActorStorage(heap,actor).execution;if(!s.field3430.flag8)names.push(text(s.field3430.field9));}
   return names;
  }
- function capture({unchangedStorage=false}={}){
+ function capture(options){const heap=nativeRuntimeMemoryFor(world.global66a810);return heap?heap.scratchTokens(()=>captureWorld(options)):captureWorld(options);}
+ function captureWorld({unchangedStorage=false}={}){
   proposed=null;reused=0;const clean=unchangedStorage===true&&writes===acceptedWrites&&!unobserved();
   const shell=world.getShlGlobals();
   if(nil(shell)||!shell.flag2c||!shell.field30||world.getNativeShellGlobalStorage().global668a84.flag10)return{captured:false,reason:'not-ready'};
@@ -151,39 +156,39 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
     const found=area.fieldc90;
     if(!nil(found)){
      const parent=found.execution.field3b64;
-     if(!nil(parent)){const owner=castNativeStartupArea(parent,world);if(!nil(owner)&&nativeRuntimeMemoryFor(owner)===heap&&heap.token(owner)===heap.token(area))temporary.add(heap.token(found));}
+     if(!nil(parent)){const owner=castNativeStartupArea(parent,world);if(!nil(owner)&&nativeRuntimeMemoryFor(owner)===heap&&nativeRuntimePointerKey(owner)===nativeRuntimePointerKey(area))temporary.add(nativeRuntimePointerKey(found));}
     }
-    const tortoise=area.fieldc98;if(!nil(tortoise))temporary.add(heap.token(tortoise));
+    const tortoise=area.fieldc98;if(!nil(tortoise))temporary.add(nativeRuntimePointerKey(tortoise));
    }
    // Castle KillTemp100026f0 retires only its linked theme while this Area
    // directly hosts it. Carried/exported toys survive; class/name is irrelevant.
    if(isNativeFantasyCastleAreaTable(table)){
     const toy=area.fieldc8c.fieldc;
-    if(!nil(toy)&&toy.execution.field3b64===area)temporary.add(heap.token(toy));
+    if(!nil(toy)&&toy.execution.field3b64===area)temporary.add(nativeRuntimePointerKey(toy));
    }
    // Arabia KillTemp10001c30 has the same direct-parent test at its own link.
    if(isNativeArabiaAreaTable(table)){
     const toy=area.fieldc98.fieldc;
-    if(!nil(toy)&&toy.execution.field3b64===area)temporary.add(heap.token(toy));
+    if(!nil(toy)&&toy.execution.field3b64===area)temporary.add(nativeRuntimePointerKey(toy));
    }
    // South Seas KillTemp100020d0 additionally checks both original Host casts.
    if(isNativeSouthSeasAreaTable(table)){
     const toy=area.fieldc90.fieldc;
     if(!nil(toy)){
      const parent=toy.execution.field3b64;
-     if(!nil(parent)&&castNativeStartupArea(parent,world)===area&&nil(world.castNativeHost(toy,parent,'AlpoSprite')))temporary.add(heap.token(toy));
+     if(!nil(parent)&&castNativeStartupArea(parent,world)===area&&nil(world.castNativeHost(toy,parent,'AlpoSprite')))temporary.add(nativeRuntimePointerKey(toy));
     }
    }
    // Salon KillTemp10004b70 destroys these exact Sponge/Towel owners even
    // when another Host carries them. Other brushes retain normal eligibility.
    if(isNativeSalonAreaTable(table)){
-    for(const toy of[area.fieldc6c,area.fieldc70])if(!nil(toy))temporary.add(heap.token(toy));
+    for(const toy of[area.fieldc6c,area.fieldc70])if(!nil(toy))temporary.add(nativeRuntimePointerKey(toy));
    }
    // Beach KillTemp100035c0: its exact crab dies even while carried; shells
    // (including a player's Diamond) match adjective 2 == 26 in the direct
    // Host list only. Match(0) skips unavailable actors through their +68.
    if(isNativeBeachAreaTable(table)){
-    if(!nil(area.fieldca4))temporary.add(heap.token(area.fieldca4));
+    if(!nil(area.fieldca4))temporary.add(nativeRuntimePointerKey(area.fieldca4));
     const base=createNativeSceneCandidateQuery(world),matching=Object.create(world);
     Object.defineProperty(matching,'invokeNativeSceneCandidatePredicate',{value:(_p,_t,slot,actor)=>{
      if(slot===0x14)return 1;
@@ -195,12 +200,12 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
      createNativeSceneCandidateQuery(matching).enumerate(area,vector,{field0:{address:0x5a79b8},fieldc:0},0);
      // Original +18c(2) is 4206c0's stored-array read at +3acc in all 612
      // audited AlpoSprite tables (test_native_alpo_sprite_tables.py).
-     for(let j=0;j<vector.field4;j++){const actor=heap.readPointer(vector.field0,j*4);if((actor.execution.field3acc|0)===26)temporary.add(heap.token(actor));}
+     for(let j=0;j<vector.field4;j++){const actor=heap.readPointer(vector.field0,j*4);if((actor.execution.field3acc|0)===26)temporary.add(nativeRuntimePointerKey(actor));}
     }finally{world.freeNativePetConstruction(vector.field0);}
     const toy=area.fieldc6c.fieldc;
     if(!nil(toy)){
      const parent=toy.execution.field3b64;
-     if(!nil(parent)&&castNativeStartupArea(parent,world)===area&&nil(world.castNativeHost(toy,parent,'AlpoSprite')))temporary.add(heap.token(toy));
+     if(!nil(parent)&&castNativeStartupArea(parent,world)===area&&nil(world.castNativeHost(toy,parent,'AlpoSprite')))temporary.add(nativeRuntimePointerKey(toy));
     }
    }
    add(area,'area');
@@ -217,7 +222,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
    const same=known!==undefined&&known.actor===actor&&known.s===s&&known.host===host&&known.table===table&&known.hostTable===hostTable;
    if(!same){
     const cast=world.castNativeHost(actor,host,'AlpoSprite');registrySlots=nativeRuntimePointerSlots(registry);
-    if(nativeRuntimeMemoryFor(cast)!==heap||heap.token(cast)!==heap.token(actor))fail('canonical registered actor Host');
+    if(nativeRuntimeMemoryFor(cast)!==heap||nativeRuntimePointerKey(cast)!==nativeRuntimePointerKey(actor))fail('canonical registered actor Host');
    }
    const place=same?known:{actor,s,host,table,hostTable,owner:undefined,offset:undefined};next.actors.set(pointer,place);
    add(host,'actor',place);
@@ -278,7 +283,7 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   }
   // Preflight every owner before the first write. Native exceptions remain
   // visible to the caller, which must abort its storage transaction.
-  const temporal=actor=>temporary.size>0&&nativeRuntimeMemoryFor(actor)===heap&&temporary.has(heap.token(actor));
+  const temporal=actor=>temporary.size>0&&nativeRuntimeMemoryFor(actor)===heap&&temporary.has(nativeRuntimePointerKey(actor));
   const scoped=temporary.size?Object.create(world):world;
   if(temporary.size)Object.defineProperty(scoped,'invokeNativeHostSaveVirtual',{value:(actor,table,slot,...args)=>{
    if(slot===0x178&&temporal(actor))return 0;

@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createBrowserSurfacePlatform} from '../web/browser-surface-platform.js';
 import {nativePlainHeapRecord} from '../web/native-actor-storage.js';
 import {NATIVE_AREA_TABLES,createNativeAreaStorage} from '../web/native-area-construction.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES} from '../web/native-download-area-construction.js';
@@ -30,7 +31,7 @@ function fixture({strings={},about='733\r\n734\r\n',keys=0,table=NATIVE_DOWNLOAD
   selectPalette:(dc,p)=>{log.push(['palette',p]);return 'old';},realizePalette:()=>1,
   translateNativeAboutAreaLabel47b0a0:(s,b)=>{log.push(['translate',ansi(b)]);return 0;},
   getNativeOberonMenuBitmap4ce6c0:(manager,input)=>{log.push(['icon',ansi(input)]);return {bitmap:'icon'};},
-  nativeAdoptionDialogGdi:{drawBitmap:(...a)=>{log.push(['draw',a[0].bitmap,a[1],a[2],a[3],a[4],a[5]]);return 1;}},
+  nativeAdoptionDialogGdi:{drawBitmap:(...a)=>{log.push(['draw',a[0].bitmap,a[1],a[2],a[3],a[4],a[5]]);return 1;}},deleteObject:b=>{log.push(['delete',b.bitmap]);return true;},
   getRawMemoryLibrary:l=>l,deleteRawMemoryLibrary:()=>{},getRawMemoryLibraryHandles:()=>[ENV,null],getNativeResourceLibraryHandlesVirtual:()=>[ENV,null],updateInitGasGuage(){},getRawMemoryErrorState:()=>({code:0,previousCode:0,parameter:''}),reportRawMemoryDiagnostic:(...a)=>log.push(['diagnostic',...a]),fopen:()=>null,
   findResource:(m,name,type)=>{log.push(['resource',m===ENV?'env':'exe',name,type]);return m===ENV&&name==='About_FamilyRoom'&&type==='txt'?{about:true}:null;},
   sizeofResource:()=>source.length,loadResource:()=>{leases++;return{lease:true};},lockResource:()=>source,freeResource:()=>{leases--;return 1;}};
@@ -104,9 +105,25 @@ test('About Area text: a missing string id returns null; Area tables return null
 
 test('About Area paints the current Area icon into static 0x4be and closes on OK',()=>{
  const f=fixture();assert.equal(f.api.areaProcedure(HWND,0xf,0,0),0);
- assert.deepEqual(f.log,[['icon','Family Room'],['draw','icon',HWND,PAINT,0x4be,0,0],['endPaint']]);
+ assert.deepEqual(f.log,[['icon','Family Room'],['draw','icon',HWND,PAINT,0x4be,0,0],['delete','icon'],['endPaint']]);
  f.log.length=0;f.api.areaProcedure(HWND,0x111,1,0);f.api.areaProcedure(HWND,0x10,0,0);f.api.areaProcedure(HWND,0x111,0x10002,0);
  assert.deepEqual(f.log,[['close',0],['close',0]]);
+});
+
+// 40c170..40c1c8 calls BeginPaint, 4ce6c0, 41a0a0 and EndPaint; neither it nor 41a0a0 calls DeleteObject, so in the
+// original every paint leaves its fresh icon to the end of the process (the Adoption Center's 25 by 25 icon at 24
+// bits: 76-byte rows, 1,900 bytes). Original-bug fix (bug-fixes.md, "About Area leaks its icon bitmap on every paint"):
+// the port deletes the icon once 41a0a0 has drawn it, whatever 41a0a0 returns.
+test('each About Area paint deletes its fresh icon bitmap once it is drawn',()=>{
+ const f=fixture(),surface=createBrowserSurfacePlatform(f.heap),icons=[],order=[];
+ Object.assign(f.world,{getNativeOberonMenuBitmap4ce6c0:()=>{const icon=surface.hostServices.createBitmap(25,25,1,24,null);icons.push(icon);return icon;},
+  deleteObject:handle=>{order.push(['delete',handle]);return surface.hostServices.deleteObject(handle);},
+  nativeAdoptionDialogGdi:{drawBitmap:bitmap=>{order.push(['draw',bitmap]);const {width,height,bitsPerPixel}=surface.describeBitmap(bitmap);assert.deepEqual([width,height,bitsPerPixel],[25,25,24]);assert.deepEqual(surface.diagnostics(),{ownedBitmaps:1,ownedBytes:1900});return 0;}}});
+ for(let n=1;n<=3;n++){assert.equal(f.api.areaProcedure(HWND,0xf,0,0),0);assert.deepEqual(surface.diagnostics(),{ownedBitmaps:0,ownedBytes:0});}
+ assert.equal(new Set(icons).size,3);assert.deepEqual(order,icons.flatMap(icon=>[['draw',icon],['delete',icon]]));assert.equal(f.heap.stackDiagnostics().frames,0);
+ // A null icon is neither drawn nor deleted (41a0a0 returns at once for it); closing the dialog has nothing to release.
+ order.length=0;f.world.getNativeOberonMenuBitmap4ce6c0=()=>null;assert.equal(f.api.areaProcedure(HWND,0xf,0,0),0);assert.deepEqual(order,[]);
+ f.api.areaProcedure(HWND,0x111,1,0);f.api.areaProcedure(HWND,0x10,0,0);assert.deepEqual(surface.diagnostics(),{ownedBitmaps:0,ownedBytes:0});
 });
 
 const editorModule={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'};

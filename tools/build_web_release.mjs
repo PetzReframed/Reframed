@@ -10,6 +10,11 @@ import {fileURLToPath} from 'node:url';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const ENTRIES={app:'app.js',worker:'browser-native-application-worker.js',voiceWorker:'browser-voice-recognizer-worker.js',voiceWorklet:'browser-voice-capture-worklet.js',style:'style.css'};
 const COPIES=['native-wasm-kernels.wasm','native-wasm-kernels-scalar.wasm','style.css'];
+// Workers a module starts by URL (new URL('./name.js',import.meta.url)): built as entries of their own, not manifest entries.
+const WORKERS=['browser-picture-keep-worker.js'];
+// The JPEG XL codec (browser-picture-jxl.js looks for it in vendor/ beside itself): a release is one flat folder, so the
+// two WebAssembly files and the notices are copied beside the chunks and the module's paths are rewritten to match.
+const JXL=['jxl_dec.wasm','jxl_enc.wasm','jxl.LICENSE','jxl-third-party.LICENSE'];
 const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 const posix=value=>value.replaceAll('\\','/');
 const json=value=>JSON.stringify(value)+'\n';
@@ -77,6 +82,7 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
     contents=once(contents,"new view.Worker('/browser-voice-recognizer-worker.js'","new view.Worker(new URL('./browser-voice-recognizer-worker.js',import.meta.url)",name);transformed.push(name);
     contents=once(contents,"context.audioWorklet.addModule('/browser-voice-capture-worklet.js')","context.audioWorklet.addModule(new URL('./browser-voice-capture-worklet.js',import.meta.url))",name);
    }
+   if(name==='browser-picture-jxl.js'){for(const file of JXL.filter(f=>f.endsWith('.wasm')))contents=once(contents,"'./vendor/"+file+"'","'./"+file+"'",name);transformed.push(name);}
    walk(parse(contents),node=>{
     if(node.type!=='ImportExpression'||node.source.type==='Literal')return;
     const expression=contents.slice(node.source.start,node.source.end);dynamicImports.push({file:name,expression});
@@ -87,7 +93,7 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
  }};
  const virtualOut=path.join(webRoot,'__release_output__');
  // Preserving inferred function names injects property writes into per-tick factories.
- const result=await esbuild.build({absWorkingDir:webRoot,entryPoints:Object.values(ENTRIES).filter(n=>n.endsWith('.js')),outdir:virtualOut,write:false,bundle:true,splitting:true,format:'esm',platform:'browser',target:'es2022',entryNames:'[name]',chunkNames:'chunk-[hash]',metafile:true,sourcemap:'linked',sourcesContent:true,minify:false,treeShaking:false,keepNames:false,external:['node:fs/promises'],plugins:[plugin],logLevel:'silent'});
+ const result=await esbuild.build({absWorkingDir:webRoot,entryPoints:[...Object.values(ENTRIES).filter(n=>n.endsWith('.js')),...WORKERS],outdir:virtualOut,write:false,bundle:true,splitting:true,format:'esm',platform:'browser',target:'es2022',entryNames:'[name]',chunkNames:'chunk-[hash]',metafile:true,sourcemap:'linked',sourcesContent:true,minify:false,treeShaking:false,keepNames:false,external:['node:fs/promises'],plugins:[plugin],logLevel:'silent'});
  const outputs=new Map();
  for(const output of result.outputFiles){
   const name=path.basename(output.path);let bytes=Buffer.from(output.contents);
@@ -100,6 +106,7 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
  for(const name of COPIES)outputs.set(name,await fs.readFile(path.join(webRoot,name)));
  outputs.set('fflate.js',await fs.readFile(path.join(webRoot,'vendor/fflate.js')));
  outputs.set('fflate.LICENSE',await fs.readFile(path.join(webRoot,'vendor/fflate.LICENSE')));
+ for(const name of JXL)outputs.set(name,await fs.readFile(path.join(webRoot,'vendor',name)));
  auditOutput(outputs);
  // Reject changed inputs instead of publishing a graph assembled across edits.
  const after=await walkFiles(webRoot);

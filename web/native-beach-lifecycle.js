@@ -30,6 +30,9 @@ const SHELLS=['Green Shell','Purple Shell','Red Shell','White Shell']; //1000915
 const CRAB='\\Resource\\Toyz\\Hermit Crab.toy'; //100098b4
 const GULL_WAIT=[180,180,260,180,260,120]; //10002b84: sounds 0xf0..0xf5
 const cstring=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
+export const NATIVE_BEACH_THEMED_TOYS=Object.freeze(TOYS);
+export const NATIVE_BEACH_SHELLS=Object.freeze(SHELLS);
+export const NATIVE_BEACH_CRAB=CRAB;
 // Test hook (documented in testing.md, "Scene module travel"): world.forceNativeBeachThemedToy (a
 // toy name) makes InitTempAlpo's always-made third toy that one; its draw is still made.
 // world.acceptNativeBeachCrabDraw (true) accepts the 30% Hermit Crab draw, which is still made.
@@ -64,11 +67,18 @@ export function createNativeBeachLifecycle(world){
   area.fieldc9c=null;area.fieldc9c=props.make(module,'bhplane');prop(area.fieldc9c,0x2d8,id(),area.fieldaec);
   area.fieldca0=props.make(module,'bhwave');const wave=area.fieldca0;nativeRuntimeMemoryFor(wave).bytes(wave,0x3696,11).set(cstring('Ocean Wave'));
   prop(wave,0x190,2,0x24);prop(wave,0x2d8,id(),area.fieldaec,cstring('\\Art\\Sprites\\Area\\Beach\\BeachWaves.spr'),1,0,0,0,0);
-  if(rand()%100<30||world.acceptNativeBeachCrabDraw===true){area.fieldca4=loadToy(h,CRAB);const crab=area.fieldca4;if(!nil(crab)){props.toyVirtual(crab,0x2d8,1,0);place(crab,box,v);}}
-  if(rand()%100<30){const name=SHELLS[rand()%4],toy=loadToy(h,'\\Resource\\Toyz\\'+name+'.toy');if(!nil(toy)){props.toyVirtual(toy,0x2d8,1,0);place(toy,box,v);}}
+  if(rand()%100<30||world.acceptNativeBeachCrabDraw===true)crabToy(area,h,v,box);
+  if(rand()%100<30)shellToy(h,v,box,SHELLS[rand()%4]);
   const again=fillBox(area,v),drawn=TOYS[(rand()>>>0)%3],forced=world.forceNativeBeachThemedToy;
-  assign(area.fieldc6c,loadToy(h,forced===undefined?drawn:'\\Resource\\Toyz\\'+forced+'.toy'));const toy=area.fieldc6c.fieldc;
-  if(!nil(toy)){props.toyVirtual(toy,0x2d8,1,0);place(toy,again,v);}});}
+  themedToy(area,h,v,again,forced===undefined?drawn:'\\Resource\\Toyz\\'+forced+'.toy');});}
+ // InitTempAlpo's three toy branches: for its own draws, or for Cheat Options > Rooms > Room items
+ // (browser-cheat-room-items.js), which asks for one of them now (makeToy; null when it cannot be loaded).
+ function crabToy(area,h,v,box){area.fieldca4=loadToy(h,CRAB);const crab=area.fieldca4;if(!nil(crab)){props.toyVirtual(crab,0x2d8,1,0);place(crab,box,v);}return crab;}
+ function shellToy(h,v,box,name){const toy=loadToy(h,'\\Resource\\Toyz\\'+name+'.toy');if(!nil(toy)){props.toyVirtual(toy,0x2d8,1,0);place(toy,box,v);}return toy;}
+ function themedToy(area,h,v,box,path){assign(area.fieldc6c,loadToy(h,path));const toy=area.fieldc6c.fieldc;
+  if(!nil(toy)){props.toyVirtual(toy,0x2d8,1,0);place(toy,box,v);}return toy;}
+ function makeToy(area,path){return frame(area,0x140,(h,raw,v)=>{const box=fillBox(area,v),shellName=SHELLS.find(name=>path.endsWith('\\'+name+'.toy'));
+  return path===CRAB?crabToy(area,h,v,box):shellName?shellToy(h,v,box,shellName):TOYS.includes(path)?themedToy(area,h,v,box,path):null;});}
  // KillTempAlpo 100035c0: the clouds, plane, wave and Hermit Crab (even while carried) through slot
  // 0; then every sprite the Area hosts directly (Host::GetHostList, Match(0), flags 0) with
  // adjective 2 == 0x1a (the shells, and a Diamond) gets +6c(1); last the toy link's toy, only
@@ -82,6 +92,10 @@ export function createNativeBeachLifecycle(world){
    try{query.enumerate(area,vector,match,0);const list=[];for(let i=0;i<(vector.field4|0);i++)list.push(h.readPointer(vector.field0,i*4));
     for(const sprite of list)if(props.adjective(sprite,2)===0x1a)props.toyVirtual(sprite,0x6c,1);}
    finally{call('freeNativePetConstruction',vector.field0);}});
+  killThemedToy(area);}
+ // KillTempAlpo's last step, the themed toy. Cheat Options > Rooms > Room items (browser-cheat-room-items.js) asks for
+ // it too, before it makes another themed toy: the earlier one goes as it goes on leaving.
+ function killThemedToy(area){
   const link=area.fieldc6c,toy=link.fieldc;if(nil(toy))return;const host=toy.execution.field3b64;
   if(nil(host)||castNativeStartupArea(host,world)!==area)return;
   if(!nil(call('castNativeHost',toy,host,'AlpoSprite')))return;
@@ -136,5 +150,5 @@ export function createNativeBeachLifecycle(world){
   }
   return call('invokeUnknownNativeBeachLifecycleVirtual',area,table,slot,...args);
  }
- return{initTemp,killTemp,fillOnce,goTo,invoke,runUpdateTask,ambience,runUpdate:(...a)=>runNativeSynchronousTask(runUpdateTask(...a))};
+ return{initTemp,makeToy,killThemedToy,killTemp,fillOnce,goTo,invoke,runUpdateTask,ambience,runUpdate:(...a)=>runNativeSynchronousTask(runUpdateTask(...a))};
 }

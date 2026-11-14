@@ -1,5 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {existsSync} from 'node:fs';
-import {fixturePetPath} from './native-fixture-pets.js';
+import test from 'node:test';import assert from 'node:assert/strict';
 import {addRoomPet,freeRoomPet,setRoom,restoreRoom,setResults,results,placePet,fixturePetMiniGameResults} from './native-mini-game-fixture-pet-results.mjs';
 import {SINGLE_PET_SESSIONS} from './native-mini-game-single-pet-traces.mjs';
 import {createOriginalScarabCrunchFixture} from './native-mini-game-scarab-crunch-original-fixture.mjs';
@@ -15,11 +14,11 @@ import {createBrowserSystemTime} from '../web/browser-system-time.js';
 // Port addition (mini-games with several pets): every pet in the room is counted a game played and,
 // on a win, a win; another pet arriving or leaving never ends, wins or loses a game; only an empty
 // room keeps the original's ending. Real game modules and original art (the original-art fixtures),
-// with room pets carrying the mini-game results the native PetzInfo reader takes from the pinned
-// saved test pets: a male cat, a female cat, a male dog, and a female cat whose saved results are
+// with room pets carrying the starting mini-game results stated in native-mini-game-fixture-pet-results.mjs:
+// a male cat, a female cat, a male dog, and a female calico cat whose starting results are
 // not zero. A pet's position, ledge, action and pickup stand for what the pet does.
 const CAT='Pouncer',QUEEN='Jeep',DOG='Chip',CALICO='Jester';
-const skip=!process.env.PETZ_GAME_DIR||![CAT,QUEEN,DOG,CALICO].every(n=>existsSync(fixturePetPath(n)));
+const skip=!process.env.PETZ_GAME_DIR;
 const saved=name=>{const r=new Int32Array(fixturePetMiniGameResults(name).buffer);return{obstacle:[r[0],r[1]],bonez:[r[2],r[3]],knight:[r[4],r[5]],prairie:[r[6],r[7]],scarab:[r[8],r[9]]};};
 // The expected results: the saved ones with `game` raised by [wins, played].
 const raised=(name,game,[w,p])=>{const r=saved(name);r[game]=[r[game][0]+w,r[game][1]+p];return r;};

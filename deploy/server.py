@@ -41,7 +41,7 @@ def allowed_get(path):
     return bool(re.fullmatch(r'/api/native-application/(?:manifest|sizes|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin', path)
                 or re.fullmatch(r'/api/rehoming/pets/[0-9a-f]{24}/preview', path)  # one listed pet, beside the list (petz/rehoming.py preview)
                 or re.fullmatch(r'/content/[a-z0-9]+(?:-[a-z0-9]+)*\.md', path)
-                or re.fullmatch(r'/content/images/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:png|jpe?g|gif)', path, re.I)
+                or re.fullmatch(r'/content/images/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:png|jpe?g|gif|jxl)', path, re.I)
                 or (path.startswith('/voice/') and '..' not in path and '\\' not in path))
 
 
@@ -77,7 +77,8 @@ def verify_bundle(root):
         raise ValueError('Invalid application byte table parts')
     if parts and sum(part['size'] for part in parts) != byte_table.get('size'):
         raise ValueError('Application byte table size mismatch')
-    for entry in [value['strings'], *entries, *parts]:
+    # A byte file that holds pictures travels only as its JPEG XL form (tools/bundle_jxl.py), named in its row.
+    for entry in [value['strings'], *entries, *(part.get('jxl', part) for part in parts)]:
         if not isinstance(entry, dict):
             raise ValueError('Invalid application resource descriptor')
         name, digest, size = entry.get('file'), entry.get('sha256'), entry.get('size')
@@ -199,6 +200,8 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             if packet:
                 return self.send_verified_file(path, content_type)
             raw = path.read_bytes()
+            if route == '/':
+                return self.send_entry_page(path, raw)
             return self.send_prepared_file(path, raw, content_type)
 
         def negotiate(self, path):
@@ -220,6 +223,15 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                 return
             self.send_data(200, body, content_type,
                            content_encoding=None if encoding == 'identity' else encoding, vary='Accept-Encoding')
+
+        def send_entry_page(self, path, raw):
+            """index.html. Without PETZ_PUBLIC_URL it is the prepared file. With it the page sent carries the public
+            address (petz/public_url.py), so it is no longer the bytes the offline representations were made from:
+            gzip is then made here, once per content, and nothing of the release or its sidecars is rewritten."""
+            page = self.entry_page(raw)
+            if page == raw:
+                return self.send_prepared_file(path, raw, 'text/html; charset=utf-8')
+            self.send_revalidated(page, 'text/html; charset=utf-8')
 
         def send_verified_file(self, path, content_type):
             """A file whose bytes and representations were hashed when the server started (the content-addressed
@@ -309,7 +321,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             path = urlsplit(self.path).path
             if releases is not None:
                 if path == '/':
-                    self.send_prepared_file(releases.index_path, releases.index, 'text/html; charset=utf-8')
+                    self.send_entry_page(releases.index_path, releases.index)
                     return
                 selected = releases.resolve(path)
                 if selected is not None:

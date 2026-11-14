@@ -70,6 +70,8 @@ def verify(out: Path | None = None, reference: Path | None = None, game_dir: Pat
         if not (out / name).is_file() or sha256((out / name).read_bytes()).hexdigest() != checksum:
             problems.append(f"{name}: changed since the build")
     counts["build record"] = len(stamp["files"])
+    from tools.assets import pictures
+    counts["pictures"] = pictures.check(game, problems)  # every .jxl of the tree rebuilds its recorded bitmap
     from tools.assets.edit import edits
     return {"problems": problems, "compared": counts, "edits": edits(game)}
 

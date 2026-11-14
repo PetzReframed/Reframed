@@ -8,7 +8,7 @@ opens the Petz Photo dialog 135.
   C:\\Petz\\PetzPix\\petz0.png: the download, the mounted file and the browser's photo store hold the
   same bytes, a PNG whose IHDR size is the photo DIB's and which the browser decodes to the DIB's exact
   pixels. Showing the default stores nothing. Postcards' Browse For Picture refuses unusable files
-  (not a picture, a PNG named .bmp, a cut-off, interlaced, animated or oversized PNG) with the picker's
+  (not a picture, a PNG named .bmp, a cut-off, damaged interlaced, animated or oversized PNG) with the picker's
   message; then petz0.png and the same photo as the BMP the game writes give byte-identical background
   and postcard blocks, and the converted BMP is kept as Uploads/petz0.bmp. Format BMP in the dialog
   stores the choice at once; the next Save writes petz0.bmp (the original header and the DIB). Format
@@ -156,7 +156,7 @@ def postcard(page,png,dib,out):
  """The photo dialog's Postcards: the saved PNG and the same photo as the BMP the game writes give the same background and postcard."""
  photo.control(page,0x4f3).click();page.locator(photo.POSTCARD).wait_for(state='visible',timeout=60000)
  header=b'BM'+struct.pack('<I',14+len(dib))+bytes(4)+struct.pack('<I',54)
- for name,data,message in[('notes.png',b'not a picture at all',UNREADABLE),('photo.bmp',png,UNREADABLE),('cut.png',png[:len(png)//2],UNREADABLE),('lace.png',png_file(4,4,8,2,1),'Choose a PNG picture that is not interlaced.'),
+ for name,data,message in[('notes.png',b'not a picture at all',UNREADABLE),('photo.bmp',png,UNREADABLE),('cut.png',png[:len(png)//2],UNREADABLE),('lace.png',png_file(4,4,8,2,1),UNREADABLE),
   ('anim.png',png_file(2,2,8,2,extra=struct.pack('>I',8)+b'acTL'+bytes([0,0,0,2,0,0,0,0])+struct.pack('>I',zlib.crc32(b'acTL'+bytes([0,0,0,2,0,0,0,0])))),'Choose a still PNG picture, not an animated one.'),
   ('huge.png',png_file(5000,1,8,2,rows=b''),'Choose a picture up to 4096 pixels on each side and 4 megapixels.')]:browse(page,name,data,message)
  from_png=browse(page,'petz0.png',png);card_png=bytes(native(page,BLOCK,'global659760')['bytes']);page.locator(photo.POSTCARD).screenshot(path=str(out/'postcard-png.png'))

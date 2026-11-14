@@ -2,7 +2,7 @@ import {createNativePetEventInsertion,nativePetEventRow} from '../web/native-pet
 import {createNativePetEventDispatch} from '../web/native-pet-event-dispatch.js';
 import {createNativePetGoalTargetInfo} from '../web/native-pet-goal-target-info.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {isNativeBreedVtable} from '../web/native-breed-startup-values.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {createNativeReferenceLink,constructNativeSpriteReference} from '../web/native-reference-link.js';

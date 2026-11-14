@@ -62,7 +62,7 @@
     "pe/.text.bin": "clothes/Clown Pants CircHost/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 17136, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 17136, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.jxl", "picture": {"sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "size": 9270, "width": 128, "height": 64, "bits": 8, "head": "424d362400000000000036040000280000008000000040000000010008000000000000200000120b0000120b00000000000000000000", "palette": "b89fe9002791"}},
     {"type": "CLZ", "name": "CLOT_SOXDARKCIRCHOST", "language": 1033, "codepage": 0, "rva": 26408, "size": 5628, "sha256": "53597661757f1f5cc7a7ac3b071a0abf5bab0e95b8bcba2e6e35232dab038290", "kind": "lnz", "file": "lnz/CLOT_SOXDARKCIRCHOST.clz"},
     {"type": "TXT", "name": "BEVENT_CLOT_SOXDARKCIRCHOST", "language": 1033, "codepage": 0, "rva": 32040, "size": 42, "sha256": "65cda4d4465445d8e48b2bc96a2776f215dc033f36851d99758dec0ac7b5c68a", "kind": "text", "file": "text/BEVENT_CLOT_SOXDARKCIRCHOST.txt"},
     {"type": "TXT", "name": "SOUNDS_CLOT_SOXDARKCIRCHOST", "language": 1033, "codepage": 0, "rva": 32088, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_SOXDARKCIRCHOST.txt"},

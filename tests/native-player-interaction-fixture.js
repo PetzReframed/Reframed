@@ -15,7 +15,7 @@ import {createBrowserSystemTime,createBrowserCrtTime} from '../web/browser-syste
 const productionStackNames=[...readFileSync(new URL('../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 export const PETTING=[0x34,0x35,0x36,0x37];
 
-// Observation setup shared by the player-interaction tests: the saved test pet
+// Observation setup shared by the player-interaction tests: the test's pet
 // enters the Family Room through the writable Case command and finishes its
 // Door entrance. Afterwards only the shell's mouse fields change (cursor x/y,
 // previous x/y and the button bytes); production world updates do the rest.

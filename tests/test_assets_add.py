@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from tools.assets import pictures
 from tools.assets.add import add, mark_same, take_back
 from tools.assets.build import module_bytes
 from tools.assets.extract import ExtractError
@@ -44,8 +45,8 @@ class AddToTreeTests(unittest.TestCase):
         self.assertEqual([(r["tree"], r["origin"]) for r in index["modules"]],
                          [("clothes/Winter Earmuffs", "legacy download")])
         self.assertEqual([(r["tree"], r["target"], r["origin"], r["manifest"]) for r in index["files"]],
-                         [("textures/plaidAl.bmp", "source/" + TEXTURE, "legacy download", LEGACY)])
-        self.assertEqual((self.tree / "textures/plaidAl.bmp").read_bytes(), self.texture)
+                         [("textures/plaidAl.jxl", "source/" + TEXTURE, "legacy download", LEGACY)])
+        self.assertEqual(pictures.plain(self.tree, index["files"][0]), self.texture)  # a picture that rebuilds the bitmap
         doc = json.loads((self.tree / "clothes/Winter Earmuffs/module.json").read_text(encoding="utf-8"))
         self.assertEqual((doc["origin"], doc["manifest"]["provenance"]), ("legacy download", LEGACY["provenance"]))
         self.assertEqual(module_bytes(self.tree, "clothes/Winter Earmuffs", doc, kinds()), self.garment)

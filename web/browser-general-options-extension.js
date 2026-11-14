@@ -97,6 +97,12 @@ function neglectSetting(key,{storage=null,fallback=false}={}){
 }
 export const createBrowserNeglectPutAwaySetting=options=>neglectSetting(BROWSER_NEGLECT_PUT_AWAY_KEY,options);
 export const createBrowserNeglectOfflineSetting=options=>neglectSetting(BROWSER_NEGLECT_OFFLINE_KEY,options);
+// Cats hunt and eat mice (port addition, deliberate deviation; off by default from PETZ_CATS_EAT_MICE): on, a
+// hungry cat whose Liveliness is 90 or more may hunt a Mouse for food (native-cat-mouse-food.js). Kept per
+// browser under its own key; a change applies at once.
+export const BROWSER_CATS_EAT_MICE_CONTROL='menu.options.general_options.cats_eat_mice';
+export const BROWSER_CATS_EAT_MICE_KEY='petz-port.cats-eat-mice';
+export const createBrowserCatsEatMiceSetting=options=>neglectSetting(BROWSER_CATS_EAT_MICE_KEY,options);
 // Use GPU drawing (port addition): the frame presenter composes in-between frames in WebGL2
 // (browser-frame-gpu.js) and falls back to its canvas path by itself. Kept per browser under its own key; a
 // change applies at once. Three stored states: no key (never chosen), 'true' and 'false'. chosen is that state
@@ -137,21 +143,22 @@ export function browserGeneralOptionsLayout(template){
   return at?{...c,x:at[0],y:at[1],width:at[2],height:at[3]}:c;
  })};
 }
-export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,weatherFast=null,neglectPutAway=null,neglectOffline=null,petAutosave=null,language=null,i18n=createBrowserI18n()}={}){
+export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,weatherFast=null,neglectPutAway=null,neglectOffline=null,catsEatMice=null,petAutosave=null,language=null,i18n=createBrowserI18n()}={}){
  const policy=createUiAvailability(uiConfiguration);
  return function extension(doc,{units={x:n=>n,y:n=>n}}={}){
   const rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
-  const fps=frameRate&&!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay=rateOverlay&&!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),gpu=gpuDrawing&&!policy.hidden(BROWSER_GPU_DRAWING_CONTROL),feedback=voiceFeedback&&!browserVoiceFeedbackHidden(policy),weather=weatherFast&&!policy.hidden(BROWSER_WEATHER_FAST_CONTROL),putAway=neglectPutAway&&!policy.hidden(BROWSER_NEGLECT_PUT_AWAY_CONTROL),offline=neglectOffline&&!policy.hidden(BROWSER_NEGLECT_OFFLINE_CONTROL);
+  const fps=frameRate&&!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay=rateOverlay&&!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),gpu=gpuDrawing&&!policy.hidden(BROWSER_GPU_DRAWING_CONTROL),feedback=voiceFeedback&&!browserVoiceFeedbackHidden(policy),weather=weatherFast&&!policy.hidden(BROWSER_WEATHER_FAST_CONTROL),putAway=neglectPutAway&&!policy.hidden(BROWSER_NEGLECT_PUT_AWAY_CONTROL),offline=neglectOffline&&!policy.hidden(BROWSER_NEGLECT_OFFLINE_CONTROL),mice=catsEatMice&&!policy.hidden(BROWSER_CATS_EAT_MICE_CONTROL);
   const autosave=petAutosave&&!policy.hidden(BROWSER_PET_AUTOSAVE_CONTROL),autosaveInterval=petAutosave&&!policy.hidden(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL);
   const showLanguage=language&&!policy.hidden(BROWSER_LANGUAGE_CONTROL);
-  if(!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!weather&&!putAway&&!offline&&!autosave&&!autosaveInterval)return null;
+  if(!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!weather&&!putAway&&!offline&&!mice&&!autosave&&!autosaveInterval)return null;
   const node=doc.createElement('div'),controls=[],snapshots=[],unsubscribers=[];
   node.dataset.portGeneralOptions='true';node.dataset.nativeDialogClient='true';
   Object.assign(node.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
   const place=(element,x,y,w,h)=>Object.assign(element.style,{position:'absolute',left:`${units.x(x)}px`,top:`${units.y(y)}px`,width:`${units.x(w)}px`,height:`${units.y(h)}px`,boxSizing:'border-box'});
   const group=(key,title,x,y,w,h)=>{const box=doc.createElement('div'),frame=doc.createElement('span'),label=doc.createElement('span');box.className='nd-group';box.dataset.optionsGroup=key;box.setAttribute('role','group');box.setAttribute('aria-label',title);frame.className='nd-frame';label.className='nd-label';label.textContent=title;box.appendChild(frame);box.appendChild(label);place(box,x,y,w,h);node.appendChild(box);};
   if(fps||overlay||gpu)group('display',i18n.t('general.display.title'),182,4,170,56);
-  if(putAway||offline)group('pets',i18n.t('general.pets.title'),182,189,170,47);
+  // With the cats-and-mice box the Pets group holds three rows 13 apart and Pet autosave sits 5 lower; without it, the two-row layout.
+  if(putAway||offline||mice)group('pets',i18n.t('general.pets.title'),182,189,170,mice?52:47);
   const row=(control,labelText,groupName,x,y,w)=>{const label=doc.createElement('label'),span=doc.createElement('span');span.textContent=labelText;label.dataset.optionsGroup=groupName;Object.assign(label.style,{display:'flex',alignItems:'center',gap:'4px',pointerEvents:'auto'});place(label,x,y,w,14);label.appendChild(control);label.appendChild(span);node.appendChild(label);controls.push(control);return span;};
   const observe=(service,read,update)=>{const chosen=service.chosen;snapshots.push(service.choose?()=>service.choose(chosen):()=>service.set(read));if(service.subscribe)unsubscribers.push(service.subscribe(update));};
   if(fps){
@@ -173,8 +180,9 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
   if(gpu)check(gpuDrawing,BROWSER_GPU_DRAWING_CONTROL,i18n.t('general.gpuDrawing'),'display',190,45,154,i18n.t('general.gpuDrawing.unavailable'),i18n.t('general.gpuDrawing.unavailableHelp'));
   if(feedback)check(voiceFeedback,BROWSER_VOICE_FEEDBACK_CONTROL,i18n.t('general.voiceFeedback'),'help',8,108,160);
   if(weather)check(weatherFast,BROWSER_WEATHER_FAST_CONTROL,i18n.t('general.fastWeather'),'weather',190,94);
-  if(putAway)check(neglectPutAway,BROWSER_NEGLECT_PUT_AWAY_CONTROL,i18n.t('general.neglectPutAway'),'pets',190,201);
-  if(offline)check(neglectOffline,BROWSER_NEGLECT_OFFLINE_CONTROL,i18n.t('general.neglectOffline'),'pets',190,219);
+  if(putAway)check(neglectPutAway,BROWSER_NEGLECT_PUT_AWAY_CONTROL,i18n.t('general.neglectPutAway'),'pets',190,mice?200:201);
+  if(offline)check(neglectOffline,BROWSER_NEGLECT_OFFLINE_CONTROL,i18n.t('general.neglectOffline'),'pets',190,mice?213:219);
+  if(mice)check(catsEatMice,BROWSER_CATS_EAT_MICE_CONTROL,i18n.t('general.catsEatMice'),'pets',190,226);
   if(showLanguage){
    group('language',i18n.t('general.language.title'),4,215,170,46);
    const select=doc.createElement('select');select.className='nd-combo';select.setAttribute('aria-label',i18n.t('general.language.label'));
@@ -184,11 +192,11 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
    observe(language,language.locale,update);row(select,i18n.t('general.language.label'),'language',12,230,154);
   }
   if(autosave||autosaveInterval){
-   group('pet autosave',i18n.t('general.autosave.title'),182,240,170,46);
+   const down=mice?5:0;group('pet autosave',i18n.t('general.autosave.title'),182,240+down,170,46);
    const opening=petAutosave.snapshot(),box=autosave?doc.createElement('input'):null,select=autosaveInterval?doc.createElement('select'):null;
    const update=()=>{const value=petAutosave.snapshot();if(box)box.checked=value.enabled;if(select){select.value=String(value.intervalSeconds);select.disabled=!value.enabled||!policy.allowed(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL);}};
-   if(box){const label=i18n.t('general.autosave.enabled');box.type='checkbox';box.setAttribute('aria-label',label);box.disabled=!policy.allowed(BROWSER_PET_AUTOSAVE_CONTROL);box.addEventListener('change',()=>{if(policy.allowed(BROWSER_PET_AUTOSAVE_CONTROL))petAutosave.update({enabled:box.checked});update();});row(box,label,'autosave',190,251,154);}
-   if(select){const label=i18n.t('general.autosave.interval');select.className='nd-combo';select.setAttribute('aria-label',label);for(const seconds of BROWSER_PET_AUTOSAVE_INTERVALS){const option=doc.createElement('option');option.value=String(seconds);option.textContent=i18n.t(seconds<60?'general.autosave.seconds':'general.autosave.minutes',{count:seconds<60?seconds:seconds/60});select.appendChild(option);}select.addEventListener('change',()=>{const intervalSeconds=Number(select.value);if(petAutosave.snapshot().enabled&&policy.allowed(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL)&&BROWSER_PET_AUTOSAVE_INTERVALS.includes(intervalSeconds))petAutosave.update({intervalSeconds});update();});row(select,label,'autosave',190,269,154);}
+   if(box){const label=i18n.t('general.autosave.enabled');box.type='checkbox';box.setAttribute('aria-label',label);box.disabled=!policy.allowed(BROWSER_PET_AUTOSAVE_CONTROL);box.addEventListener('change',()=>{if(policy.allowed(BROWSER_PET_AUTOSAVE_CONTROL))petAutosave.update({enabled:box.checked});update();});row(box,label,'autosave',190,251+down,154);}
+   if(select){const label=i18n.t('general.autosave.interval');select.className='nd-combo';select.setAttribute('aria-label',label);for(const seconds of BROWSER_PET_AUTOSAVE_INTERVALS){const option=doc.createElement('option');option.value=String(seconds);option.textContent=i18n.t(seconds<60?'general.autosave.seconds':'general.autosave.minutes',{count:seconds<60?seconds:seconds/60});select.appendChild(option);}select.addEventListener('change',()=>{const intervalSeconds=Number(select.value);if(petAutosave.snapshot().enabled&&policy.allowed(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL)&&BROWSER_PET_AUTOSAVE_INTERVALS.includes(intervalSeconds))petAutosave.update({intervalSeconds});update();});row(select,label,'autosave',190,269+down,154);}
    update();snapshots.push(()=>petAutosave.update(opening));if(petAutosave.subscribe)unsubscribers.push(petAutosave.subscribe(update));
   }
   node.focusable=()=>controls.filter(c=>!c.disabled);

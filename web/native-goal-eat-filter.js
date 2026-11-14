@@ -10,6 +10,7 @@ import {createNativePetFoodSelection} from './native-pet-food-selection.js';
 import {createNativePetFoodPreference} from './native-pet-food-preference.js';
 import {nativePetTokenArray} from './native-pet-manager-storage.js';
 import {createNativePetGoalTargetPredicate} from './native-pet-goal-target-predicate.js';
+import {createNativeCatMouseFood} from './native-cat-mouse-food.js';
 
 // Eat descriptor+c53c040..53c5eb, including its priority switch table.
 // The supplied-food branch scores affinity; automatic selection leaves that
@@ -19,6 +20,7 @@ export function createNativeGoalEatFilter(world){
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0;
  const nullSprite=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite')),cursor=()=>('global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0'));
  const inherited=createNativeGoalChaseFilter(world).child;
+ const mouseFood=(actor,target)=>world.isNativeCatMouseFood===undefined?createNativeCatMouseFood(world).isMouseFoodFor(actor,target):call('isNativeCatMouseFood',actor,target);
  function child(actor,slot,...args){const table=actor.execution.field0;
   if(world.invokeNativeGoalCandidateOwnerVirtual!==undefined)return call('invokeNativeGoalCandidateOwnerVirtual',actor,table,slot,...args);
   if(known(table)){
@@ -50,7 +52,7 @@ export function createNativeGoalEatFilter(world){
    if(!nil(supplied)&&supplied!==nullSprite()){
     if(low(child(actor,0x35c,supplied))&&!low(child(first.fieldc,0x260)))return finish(0);
     const target=first.fieldc;if(target===cursor())return finish(0);
-    if(child(target,0x18c,12)<=50)return finish(0);
+    if(child(target,0x18c,12)<=50&&!mouseFood(actor,target))return finish(0); //53c1ad; cats eat mice (port addition, off by default): a Mouse is food for a lively cat
     if(!low(child(actor,0x7f0,first.fieldc)))return finish(0);
     if(hunger>10){const holder=child(actor,0x33c,first.fieldc);if(holder!==cursor()&&low(child(actor,0x7f4,first.fieldc)))return finish(0);}
     const empty=ref(32,nullSprite()),selected=first.fieldc;

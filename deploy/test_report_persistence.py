@@ -2,6 +2,8 @@ import ast,copy,importlib.util,sys,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 spec=importlib.util.spec_from_file_location('checker',Path(__file__).with_name('check_report_persistence.py'));c=importlib.util.module_from_spec(spec);spec.loader.exec_module(c)
+import os
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (petz/runtime_config.py)
 from petz.crash_reports import CrashReportConfig,CrashReportStore,ReportRejected
 class Checks(unittest.TestCase):
  def config(self):return {'services':{'app':{'environment':dict(c.ENV),'volumes':[{'target':'/data','type':'volume','source':'reports_ci'}]}},'volumes':{'reports_ci':{'name':'petz-ci-12-3_reports_ci'}}}

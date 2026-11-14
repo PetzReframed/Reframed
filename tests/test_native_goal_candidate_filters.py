@@ -80,8 +80,8 @@ class GoalCandidateFiltersEvidence(unittest.TestCase):
         rows = json.JSONDecoder().raw_decode(registry[registry.index('{'):])[0]['goal']
         source = (root / 'web/native-goal-candidate-filters.js').read_text()
         dispatch = source[source.index(' function invoke('):]
-        direct = [int(value, 16) for value in re.findall(r'table\?\.address===(0x[0-9a-f]+)', dispatch)]
-        for group in re.findall(r'\[([^]]+)\]\.includes\(table\?\.address\)', dispatch):
+        direct = [int(value, 16) for value in re.findall(r'\baddress===(0x[0-9a-f]+)', dispatch)]
+        for group in re.findall(r'\[([^]]+)\]\.includes\((?:table\?\.)?address\)', dispatch):
             direct.extend(int(value, 16) for value in group.split(','))
         social = [int(value, 16) for group in re.findall(r'tables:\[([^]]+)\]', source) for value in group.split(',')]
         enumeration = (root / 'web/native-goal-manager-candidates.js').read_text()

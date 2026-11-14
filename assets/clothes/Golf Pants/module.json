@@ -63,7 +63,7 @@
     "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "GOLF", "language": 1033, "codepage": 0, "rva": 72568, "size": 2100, "sha256": "4137e85d610fa2705522dd1f26081940497233cd53e534d55f2f8a8b33e07594", "kind": "bitmaps", "file": "bitmaps/GOLF.bmp"},
+    {"type": "BMP", "name": "GOLF", "language": 1033, "codepage": 0, "rva": 72568, "size": 2100, "sha256": "4137e85d610fa2705522dd1f26081940497233cd53e534d55f2f8a8b33e07594", "kind": "bitmaps", "file": "bitmaps/GOLF.jxl", "picture": {"sha256": "4137e85d610fa2705522dd1f26081940497233cd53e534d55f2f8a8b33e07594", "size": 2100, "width": 32, "height": 32, "bits": 8, "head": "424d340800000000000032040000280000002000000020000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_PANTSGOLF", "language": 1033, "codepage": 0, "rva": 17312, "size": 1455, "sha256": "2cfbbef54a6d8b437ee2ab33e2b8e76bfa8153357285d69a5ef98b6651c81d34", "kind": "lnz", "file": "lnz/CLOT_PANTSGOLF.clz"},
     {"type": "SPR", "name": "CLOT_PANTSGOLF", "language": 1033, "codepage": 0, "rva": 18768, "size": 48108, "sha256": "038b2b709e9fadcee817ba4dc1a6337bb2fe716e5823b9e95701176806ceac06", "kind": "sprites", "file": "sprites/CLOT_PANTSGOLF.spr", "note": {"label": "Golf Pants", "preview": "sprites/CLOT_PANTSGOLF.preview.png (all frames, game palette)"}},
     {"type": "SPR", "name": "CLOT_PANTSGOLF_AWAY", "language": 1033, "codepage": 0, "rva": 66880, "size": 5682, "sha256": "038062fc5c60c6eff330c1c0ad13214b51ecf10d16a050ed0da89598d0f16edb", "kind": "sprites", "file": "sprites/CLOT_PANTSGOLF_AWAY.spr", "note": {"preview": "sprites/CLOT_PANTSGOLF_AWAY.preview.png (all frames, game palette)"}},

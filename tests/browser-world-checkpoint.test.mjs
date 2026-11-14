@@ -530,3 +530,14 @@ test('Window malformed key and failed publication retain complete previous gener
  const set=f.durable.setItem;f.durable.setItem=()=>{throw Error('quota');};assert.throws(f.capture,/quota/);assert.equal(f.stored.get('checkpoint:world-checkpoint.v1'),generation);assert.deepEqual(f.fresh(),Uint8Array.of(1));assert.deepEqual(f.heap.bytes(f.actor).slice(),before);f.durable.setItem=set;
  f.s.field3696.fill(65);assert.throws(f.capture,/terminated Nursery Window/);assert.equal(f.stored.get('checkpoint:world-checkpoint.v1'),generation);f.s.field3696.fill(0);f.s.field3696.set(ansi('Window'));f.capture();assert.deepEqual(f.fresh(),Uint8Array.of(0));
 });
+test('a capture leaves pointer numbering as it found it, whether or not it had anything to save',()=>{
+ const f=fixture({checkpoint:true}),numbered=()=>f.heap.token(f.world.allocateNativePetConstruction(4));
+ // The Area is numbered by the game long before any capture (the scene manager stores it).
+ const holder=f.world.allocateNativePetConstruction(8);f.heap.writePointer(holder,0,f.area);f.heap.writePointer(holder,4,f.unvisited);
+ const first=numbered();
+ assert.deepEqual(f.api.capture(),{captured:true,areas:1,actors:4});f.api.accept();
+ assert.equal(numbered(),first+1,'the numbers of the save vectors and frame went back to the counter');
+ assert.deepEqual(f.api.capture({unchangedStorage:true}),{captured:true,areas:1,actors:4});assert.equal(numbered(),first+2,'a capture that reuses the last one');
+ f.shell.flag2c=0;assert.equal(f.api.capture().captured,false);f.shell.flag2c=1;assert.equal(numbered(),first+3,'a refused capture');
+ assert.ok(f.read("Host Family Room's AlpoInfo",3*0x2b4),'and the room was saved');
+});

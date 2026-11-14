@@ -7,8 +7,8 @@ def lifecycle(text):
         assert text.count(old)==1,old
         text=text.replace(old,new)
     change(' function makeHost(area){',' function makeHost(area){return giftObserve(world,area,()=>makeHostOriginal(area));}\n function makeHostOriginal(area){')
-    change('  if(rand()%100>=1)return;let toy=null;',"  const goalRoll=rand()%100;if(!giftGate(world,'goal',goalRoll,goalRoll<1))return;let toy=null;")
-    change('  if(rand()%100<1)toy=giveGem(host,GEMS[(rand()>>>0)%6]);',"  const gemRoll=rand()%100;if(giftGate(world,'gift',gemRoll,gemRoll<1)){const draw=rand()>>>0;toy=giveGem(host,GEMS[giftChoice(world,draw,draw%6)]);}")
+    change('  if(rand()%100>=5)return;let toy=null;',"  const goalRoll=rand()%100;if(!giftGate(world,'goal',goalRoll,goalRoll<5))return;let toy=null;")
+    change('  if(rand()%100<100)toy=giveGem(host,GEMS[(rand()>>>0)%6]);',"  const gemRoll=rand()%100;if(giftGate(world,'gift',gemRoll,gemRoll<100)){const draw=rand()>>>0;toy=giveGem(host,GEMS[giftChoice(world,draw,draw%6)]);}")
     change('createNativeGoalInsertion(host,world).addGoal(manager,goal); //GoalManager +10',"giftGoal(world,goal,toy);createNativeGoalInsertion(host,world).addGoal(manager,goal); //GoalManager +10")
     change('createNativeToyUpdateVirtuals(world)(toy,toy.execution.field0,0x274,host);return toy;',"createNativeToyUpdateVirtuals(world)(toy,toy.execution.field0,0x274,host);giftAttachment(world,host,toy,ball);return toy;")
     change(' function exit(area){'," function exit(area){return giftExit(world,area,()=>exitOriginal(area));}\n function exitOriginal(area){")

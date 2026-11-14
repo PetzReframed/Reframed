@@ -11,7 +11,7 @@ Real pointer input except where noted. With --max 4 (default):
 - the arrows beside the slot buttons page through the four slots and are disabled at the ends;
 - one pet is put back (Pet +6c(1), as the Case drop does; native call) and taken out again
   through the ready slot reached with the arrows and Pick A Pet;
-- the small Case keeps the arrows beside the slot buttons;
+- the small Case keeps the arrows joined to the slot buttons (native-case-slots.js ARROW_GAP 0);
 - Go To the Kitchen and back: every slot pet keeps its slot;
 - Save pets, then a page reload: the same roster starts again.
 --max 2 checks the original: no arrows, two slots, and after round two only the two new pets
@@ -177,9 +177,9 @@ def run(browser, origin, runtime, most, shots):
             assert time.monotonic() < until, state()
             page.wait_for_timeout(100)
         wait(6); s = state(); out['takenOut'] = {'slot': empty, 'slots': s['slots'], 'length': s['length'], 'page': s['page']}; shot('taken-out')
-        # The small Case (button 5, SetSize 0) keeps both slot buttons and the arrows beside them.
+        # The small Case (button 5, SetSize 0) keeps both slot buttons and the arrows joined to their right edges.
         click(s['size5']); wait(10); s = state(); out['small'] = {k: s[k] for k in ('size', 'buttons', 'arrows', 'page')}; shot('small')
-        assert s['size'] == 0 and s['arrows'][0]['rect'][0] > s['buttons'][0][2], out['small']
+        assert s['size'] == 0 and all(a['rect'][0] == b[2] and a['rect'][1] == b[1] and a['rect'][3] == b[3] for a, b in zip(s['arrows'], s['buttons'])), out['small']
         click(s['size5']); wait(10); assert state()['size'] == 1, state()
         # Go To the Kitchen and back: every slot pet still out keeps its place.
         before = state()['slots']

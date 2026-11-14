@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {createNativePetSaveDeserialization} from '../web/native-pet-save-deserialization.js';
 import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../web/native-pet-save-input.js';
 import {constructNativePetzInfo} from '../web/native-petz-info-construction.js';

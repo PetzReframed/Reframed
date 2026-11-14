@@ -12,6 +12,8 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+import os
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (petz/runtime_config.py)
 from deploy.server import GameServer, allowed_get, production_handler, proxy_client, verify_bundle
 from petz.crash_reports import CrashReportConfig
 from petz.rehoming import RehomingConfig
@@ -23,13 +25,13 @@ class DeploymentTests(unittest.TestCase):
         for path in ('/', '/api/health', '/api/runtime-config', '/api/native-help',
                      '/browser-native-application-host.js', '/native-wasm-kernels.wasm',
                      '/browser-voice-recognizer-worker.js', '/content/help.md',
-                     '/content/images/intro.png', '/voice/vosk/model.tar.gz',
+                     '/content/images/intro.png', '/content/images/petz5-reframed-logo.jxl', '/content/images/Logo.2.JXL', '/voice/vosk/model.tar.gz',
                      '/api/native-application/manifest.json', '/api/rehoming/pets', '/api/rehoming/pets/' + 'a1' * 12 + '/preview',
                      '/api/rehoming/name-rules'):
             self.assertTrue(allowed_get(path), path)
         for path in ('/.env', '/LICENSE', '/api/pet-samples', '/api/catalog', '/api/frames/cat-test',
                      '/api/individual-preview/cat-test', '/api/scenes/test', '/tests/native-application-persistence-fixture.js',
-                     '/api/native-application/../../.env', '/voice/../.env', '/api/rehoming/pets/' + 'a1' * 12, '/api/rehoming/pets/' + 'a1' * 12 + '/claim',
+                     '/api/native-application/../../.env', '/voice/../.env', '/content/images/../x.jxl', '/content/images/sub/x.jxl', '/content/images/.jxl', '/content/x.jxl', '/api/rehoming/pets/' + 'a1' * 12, '/api/rehoming/pets/' + 'a1' * 12 + '/claim',
                      '/api/rehoming/pets/x/preview', '/api/rehoming/pets/' + 'a1' * 12 + '/preview/..'):
             self.assertFalse(allowed_get(path), path)
 

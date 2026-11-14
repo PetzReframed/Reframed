@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from tools.assets import pictures
 from tools.assets.extract import Placer, ExtractError, digest, put, read_module
 from tools.assets.index import write_index
 from tools.assets.kinds import kinds as registered_kinds
@@ -103,17 +104,20 @@ def add(rows: list, game: Path = GAME_ROOT, *, log=print) -> list:
                 kind.prepare(everything)
     before = {path: path.read_bytes() for path in (game / name for name in INDEX_FILES) if path.is_file()}
     placer = Placer(game, registered, stored=stored_copies(index))
+    placer.palettes.update(index.get("pictures", {}).get("palettes", {}))
     try:
         for tree, key, data, origin, manifest_row in items:
             if tree in modules:
                 placer.module(tree, key, data, origin, manifest_row, modules[tree], {})
             else:
                 placer.plain(tree, key, data, origin, manifest_row)
-        check_round_trip(game, sorted(modules))
         merge(index, placer.rows)
         mark_same(index)
+        if placer.palettes:
+            index["pictures"] = {"format": pictures.FORMAT, "palettes": dict(sorted(placer.palettes.items()))}
         for name, payload in write_index(index, registered).items():
             put(game / name, payload, set())
+        check_round_trip(game, sorted(modules))  # after the index: it holds the pictures' colour tables
     except BaseException:
         take_back(game, placer.written, before)
         raise

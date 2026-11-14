@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 import shutil
 
-from tools.assets import fonts, packets, tables
+from tools.assets import fonts, packets, pictures, tables
 from tools.assets.kinds import RAW, Entry, is_preview, kinds as registered_kinds
 from tools.assets.pe import join
 from tools.assets.tree import GAME_ROOT, indexed_files
@@ -65,6 +65,7 @@ def module_payloads(game: Path, folder: str, doc: dict, registered: list, only: 
             names.add(f"{kind.KIND}.json")
         names |= {path for path in shared if path.startswith(kind.KIND + "/") or path == kind.KIND + ".json"}
         files = {path: read_file(game, folder, path, shared) for path in sorted(names)}
+        files = pictures.bitmaps(game, folder, doc["entries"], files)  # a .jxl as the bitmap it rebuilds, checked
         result = kind.from_files(files, members)
         for entry in members:
             data = result.get(entry)
@@ -121,6 +122,14 @@ def build(game: Path = GAME_ROOT, out: Path = BUILD_ROOT, *, bundle: bool = True
     index = json.loads((game / "index.json").read_text(encoding="utf-8"))
     registered = registered_kinds()
     out.mkdir(parents=True, exist_ok=True)
+    try:
+        log(f"Unpacked {pictures.warm(game, index)} pictures")
+        return _build(game, out, index, registered, bundle, media, voice, log)
+    finally:
+        pictures.forget()
+
+
+def _build(game: Path, out: Path, index: dict, registered: list, bundle: bool, media: bool, voice: bool, log) -> dict:
     expected = {}  # generated path -> sha256
     manifest_files = {}
     program = None
@@ -138,7 +147,7 @@ def build(game: Path = GAME_ROOT, out: Path = BUILD_ROOT, *, bundle: bool = True
             manifest_files[doc["install"]] = {"size": len(data), "sha256": doc["sha256"], **doc["manifest"]}
     log(f"Rebuilt {len(expected)} modules")
     for row in index["files"]:
-        data = (game / row.get("storedAt", row["tree"])).read_bytes()
+        data = pictures.plain(game, row)
         if len(data) != row["size"] or digest(data) != row["sha256"]:
             raise BuildError(f"{row['tree']} differs from its index record")
         write(out / row["target"], data)
@@ -200,14 +209,17 @@ def build(game: Path = GAME_ROOT, out: Path = BUILD_ROOT, *, bundle: bool = True
         from petz.native_application_bundle import export_application_bundle, manifest_files
         from petz.native_application_resources import application_startup_payload
         from petz.native_font_transport import load_native_font_packet
+        from tools.bundle_jxl import tree_pictures
         payload = application_startup_payload(store, fonts=load_native_font_packet(out / "native-application-fonts.json"))
-        result = export_application_bundle(payload, out / "native-application")
+        # The byte files that hold the tree's pictures are written only as their JPEG XL forms (tools/bundle_jxl.py).
+        result = export_application_bundle(payload, out / "native-application", pictures=tree_pictures(game))
         files = manifest_files(result)
         for row in files:
             expected[f"native-application/{row['file']}"] = row["sha256"]
         expected["native-application/manifest.json"] = digest((out / "native-application" / "manifest.json").read_bytes())
         removed += prune(out, "native-application", expected)  # older packets no manifest of this build lists
-        log(f"Wrote the application bundle: {len(files)} files")
+        forms = sum("jxl" in row for row in result.get("bytes", {}).get("files", []))
+        log(f"Wrote the application bundle: {len(files)} files, {forms} byte files as their JPEG XL forms")
     if removed:
         log(f"Removed {len(removed)} files this build did not make: " + ", ".join(removed))
     from petz.voice_engine import VOICE_ROOT

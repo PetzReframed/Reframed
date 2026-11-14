@@ -28,6 +28,7 @@ import {createNativeSpriteHole} from './native-sprite-hole.js';
 import {createNativeSpriteTreatBox} from './native-sprite-treat-box.js';
 import {createNativeSpriteBask} from './native-sprite-bask.js';
 import {createNativeSurprise} from './native-surprise.js';
+import {createNativeSpriteShel,nativeSpriteShelRolls} from './native-sprite-shel.js';
 
 // Complete Host::Load4c15d0..4c18ce. A saved row is AlpoInfo0x2b4;
 // the automatic vector owns bytes only, never the restored child actors.
@@ -80,6 +81,7 @@ export function createNativeHostSavedObjects(world){
         };
         restore(()=>withNativeSavedToyReadIdentity(actor,savedIdentity,()=>{toy(actor,0x2d8,0,receiver);
         if(nativeFamilyRoomToyKind(actor.execution.field0)==='easterbasket')createNativeLegacyEasterBasket(world).restoreRestingFrame(actor);
+        if(nativeSpriteShelRolls(actor.execution.field0))createNativeSpriteShel(world).standRestored(actor,rect=>toy(actor,0x2c,rect)); //port: a Skull saved lying on a roll frame
         const nested=actor.execution.field3430;use('loadNativeHostNestedObjects',h=>{const table=h.field0;if(nativeFamilyRoomToyHostKind(table)==='danc')return;/*Sprite_Danc LoadToyz 4098f0 RET: InitToyHostStuff makes a fresh Pom-Pom*/if(!inheritedHost(table))return call('invokeNativeHostLoadNestedVirtual',h,table,0xc);return load(h);},nested);}));parent(receiver,actor);
        }else{
         const first=use('castNativeHostLoadArea',h=>castNativeStartupArea(h,world),views.record(12,4).field0);if(nil(first))continue;

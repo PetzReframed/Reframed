@@ -4,6 +4,7 @@ import {browserCheatHostButtons,createBrowserCheatHosts} from '../web/browser-ch
 import {createBrowserCheatRooms} from '../web/browser-cheat-rooms.js';
 import {createBrowserHostSettings} from '../web/browser-host-options.js';
 import {createNativeHostCharacter} from '../web/native-host-character.js';
+import {markNativeRoomHostKind} from '../web/native-room-host-list.js';
 import {createNativeActorStorage} from '../web/native-actor-storage.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeArabiaConstruction,NATIVE_ARABIA_MODULE_SHA256} from '../web/native-arabia-construction.js';
@@ -59,6 +60,19 @@ test('the room state: the hosts this game can make, the visitor arriving, here o
  v.host.execution.flag1c8=1;assert.equal(hosts.status(room(f)).current.state,'leaving','marked for deletion');
  const other=createBrowserCheatRooms(f.world);assert.equal(other.snapshot().hosts.current.state,'leaving');assert.deepEqual(other.hostStatus().room,{id:'arabia',name:'Arabia'});
  f.world.global66a810={field4:{fieldc:null}};assert.deepEqual(other.hostStatus(),{room:null,hosts:null,visits:{mostAtOnce:1,withManyPets:false}},'the Editor or a custom playscene');
+});
+
+test('Call lists only the hosts that are on in Local Files\' Hosts folder',()=>{
+ const f=fixture(),hosts=createBrowserCheatHosts(f.world);f.world.nativeContentSwitch={has:(folder,name)=>folder==='hostz'&&name==='mt-arabhost.lnz'};
+ assert.deepEqual(hosts.status(room(f)).choices.map(c=>c.id),['arabia-cat']);assert.equal(hosts.status(room(f)).call.allowed,true);
+ assert.equal(hosts.status(room(f)).unticked,1);
+ // Called for the host that became unticked since the list was read: the request is refused as changed.
+ assert.throws(()=>hosts.call(room(f),'arabia-dog'),/^Error: changed$/);assert.deepEqual(f.loads,[]);
+ // Nothing left to call only because of the boxes: the reason says so, also with the other host here below the most at once.
+ f.world.nativeContentSwitch={has:()=>true};let s=hosts.status(room(f));assert.deepEqual([s.call,s.choices,s.unticked],[{allowed:false,reason:'localFiles'},[],2]);
+ f.world.nativeContentSwitch={has:(folder,name)=>name==='si-arabhost.lnz'};f.world.nativeHostLimit=2;const v=visitor(f,{field140:-20,field148:100});markNativeRoomHostKind(v.host,'dog');
+ s=hosts.status(room(f));assert.deepEqual([s.call,s.choices,s.unticked],[{allowed:false,reason:'localFiles'},[],1]);
+ f.world.nativeContentSwitch={has:()=>false};assert.deepEqual(hosts.status(room(f)).choices.map(c=>c.id),['arabia-cat'],'ticked again: the other host can be called');
 });
 
 test('Call runs the room\'s MakeHostCharacter: CreateHostCharacter accepts both draws and loads the called breed',()=>{

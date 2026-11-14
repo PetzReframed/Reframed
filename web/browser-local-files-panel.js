@@ -21,6 +21,8 @@
 // offering the content where the player would choose it anew (Go To), at once, and whatever is already in the game
 // keeps working. The game refuses a box while it uses the content, with its reason (game().switch,
 // native-content-switch.js).
+// Hosts, the last folder, lists the hosts that visit the game's rooms, each by its room and breed with its LnZ resource
+// as the tooltip. Its boxes switch off the offer of a visit: an unticked host is not made by its room. No file is a host.
 // In the other folders the column is empty.
 // The window keeps one size whatever is chosen or shown: the lists, the note (as tall as the longest note of any
 // folder), the status lines and the list of what happened to added files have fixed heights and scroll inside, the
@@ -139,6 +141,9 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
     if(!here&&!there)return[];const on=pigsBunnies?.on?.(animal)===true;
     return[{id:'game:'+pig.toLowerCase(),key:null,path:base+'\\'+pig,name:pig,size:(here??there).size,status:'original',failed:null,off:Boolean(pigsBunnies)&&!on,waiting:Boolean(pigsBunnies)&&on!==Boolean(here),current:false}];
    }
+   // Hosts: the room hosts as the game lists them (its order of rooms), each by its room and breed; its LnZ resource is
+   // the name its box is kept by. A box applies at once, so nothing waits.
+   if(localFileFolder(id).hosts===true)return listed.map(o=>({id:'game:'+o.name.toLowerCase(),key:null,path:base+'\\'+o.name,name:o.name,label:t('localFiles.host.name',{room:t('hosts.room.'+o.room),breed:o.breed}),size:0,status:'host',failed:null,off:switchable(id)&&p.off.has(localFileOffKey(id,o.name)),waiting:false,current:false}));
    const away=Object.values(PIG_BUNNY_OFF).find(([folder])=>folder===id)?.[1]; //the pig or the bunny, listed in its own folder
    const originals=(p.game?.folders.find(f=>f.id===id)?.originals??[]).filter(o=>!/^mod_[0-9a-f]{64}\./i.test(o.name)&&o.name.toLowerCase()!==away),mounted=new Map(held().map(m=>[m.key,m.id])),failed=p.game?.failed??[];
    const turned=switchable(id),now=offered(id),gone=new Set((p.game?.hidden??[]).filter(h=>h.folder===id).map(h=>h.name.toLowerCase())),unticked=name=>turned&&p.off.has(localFileOffKey(id,name))&&localFileKept(id,name)===null; //a stored list may name a file the game keeps on: it is shown as it is used, ticked
@@ -194,7 +199,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    if(!entry||!['Delete','F2','Enter'].includes(e.key))return;e.preventDefault();
    if(petsFolder(p.folder)&&e.key==='F2'){message(t('localFiles.petRename'));return;} //a pet's name is in its file; the Petz Profile renames it
    if(!entry.key&&petsFolder(p.folder)){refuse(new LocalFileError('pet-waiting'));return;}
-   if(!entry.key){message(t(entry.status==='mod'?'localFiles.readonlyMod':entry.status==='worn'?'localFiles.readonlyWorn':external(p.folder)?'localFiles.readonlyScene':'localFiles.readonly'));return;}
+   if(!entry.key){message(t(entry.status==='mod'?'localFiles.readonlyMod':entry.status==='worn'?'localFiles.readonlyWorn':entry.status==='host'?'localFiles.readonlyHost':external(p.folder)?'localFiles.readonlyScene':'localFiles.readonly'));return;}
    if(e.key==='Delete')askDelete();else if(e.key==='F2')askRename();else void save();
   });
   // A question (delete, replace) and the rename box: one at a time, laid over the top of the lists.
@@ -392,7 +397,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
      const made=await owner.switch({off:[...next],untick:entry.off?null:{folder,name:entry.name}});
      if(made?.ok!==true){const code=typeof made?.code==='string'?made.code:'other';throw new LocalFileError(BROWSER_LOCAL_FILE_REFUSALS.has('off-'+code)?'off-'+code:code,entry.name);}
      try{p.off=writeBrowserLocalFilesOff(storage,next);}catch(reason){try{await owner.switch({off:[...p.off],untick:null});}catch{}try{onError(reason);}catch{}throw new LocalFileError('browser-quota');}
-     p.chosen=entry.id;return t((entry.off?'localFiles.done.onNow.':'localFiles.done.offNow.')+(['catz','dogz','pigz','bunnyz'].includes(folder)?'breed':folder),{name:entry.name});
+     p.chosen=entry.id;return t((entry.off?'localFiles.done.onNow.':'localFiles.done.offNow.')+(['catz','dogz','pigz','bunnyz'].includes(folder)?'breed':folder),{name:entry.label??entry.name});
     }).then(()=>{if(alive())focusList();});
     return;
    }
@@ -425,7 +430,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    // Whose a file is, and what the box cannot show: a change waiting for a reload, a file left out, a breed's state. On or
    // off (and, in Skinz, the skin the Case wears) is the box's to show.
    for(const entry of rows){
-    const selected=entry.id===p.chosen,pet=petsFolder(p.folder),whose=t((pet?'localFiles.status.pet.':'localFiles.status.')+entry.status),state=entry.failed?t('localFiles.status.failed',{status:whose,code:entry.failed}):entry.waiting?t('localFiles.status.waiting',{status:whose}):entry.breed?.failed?t('localFiles.status.breedFailed',{status:whose}):entry.breed?.mounted?.palette?t(entry.breed.mounted.paletteFound?'localFiles.status.palette':'localFiles.status.paletteMissing',{status:whose,palette:entry.breed.mounted.palette}):whose,texts=[pet?entry.label:entry.name,t(pet?'localFiles.type.pet.'+entry.kind:'localFiles.type.'+p.folder),entry.size?size(entry.size):'',state];
+    const selected=entry.id===p.chosen,pet=petsFolder(p.folder),whose=t((pet?'localFiles.status.pet.':'localFiles.status.')+entry.status),state=entry.failed?t('localFiles.status.failed',{status:whose,code:entry.failed}):entry.waiting?t('localFiles.status.waiting',{status:whose}):entry.breed?.failed?t('localFiles.status.breedFailed',{status:whose}):entry.breed?.mounted?.palette?t(entry.breed.mounted.paletteFound?'localFiles.status.palette':'localFiles.status.paletteMissing',{status:whose,palette:entry.breed.mounted.palette}):whose,texts=[entry.label??entry.name,t(pet?'localFiles.type.pet.'+entry.kind:'localFiles.type.'+p.folder),entry.size?size(entry.size):'',state];
     const b=option('',selected,()=>{const now=Date.now(),twice=p.clicked?.id===entry.id&&now-p.clicked.at<500;p.clicked={id:entry.id,at:now}; /*a click redraws the rows, so the browser reports no double click: two clicks on one row within half a second are one*/p.chosen=entry.id;if(p.question?.kind==='delete')p.question=null;p.renaming=null;render();const boxed=p.ticking===entry.id;p.ticking=null;if(p.busy)return;if(p.folder==='skinz'&&skinChoice&&(boxed||twice)){p.clicked=null;void tick(entry);}else if(boxed&&switchable(p.folder))toggle(entry);else explain(entry);});b.style.display='flex';b.style.gap='0 6px';b.title=pet?entry.file:entry.name;b.setAttribute('aria-label',t('localFiles.row',{name:texts[0],type:texts[1],size:texts[2],status:texts[3]}));
     b.dataset.localFilesRow=pet?entry.file:entry.name;b.dataset.status=entry.status;b.dataset.waiting=String(entry.waiting);b.dataset.current=String(entry.current===true);b.dataset.off=String(entry.off===true);if(entry.breed)b.dataset.breed=entry.breed.failed?'failed:'+entry.breed.failed.code:'mounted';if(entry.off&&!selected)b.style.color='#808080';if(entry.failed)b.dataset.failed=entry.failed;b.append(box(entry));COLUMNS.forEach(([name,basis],i)=>b.append(cell(texts[i],basis,name)));list.append(b);
    }

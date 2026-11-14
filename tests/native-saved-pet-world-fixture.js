@@ -94,7 +94,9 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   const moduleQueue={shutdownFlags:0},exitHandlers=[];world.getNativeResourceLibraryModuleQueue=()=>moduleQueue;world.registerNativeExitHandler=f=>exitHandlers.push(f);const unloading=createNativeModuleUnloading(world);unloading.initialize();
   if(world.global647d28===undefined)createNativeBannerGlobals(world,heap).initialize();
   const breedWorld=Object.assign(Object.create(world),bw.hostServices),catalog={field0:null,field4:0,field8:0};
-  createNativeBreedLoadInfo(world,heap).getLoadInfo(catalog,0,breedPath(definitionPath),createNativeResourceLibrary(breedWorld).clone(bw.library));
+  // A pet built here copies its catalog row's type into its save header (LoadInfo +310). The game's catalog scan
+  // (4bbb70) gives Dogz rows type 1 and Catz rows type 0; rows for saved pets keep this fixture's 0.
+  createNativeBreedLoadInfo(world,heap).getLoadInfo(catalog,buildPet&&/\.dog$/i.test(definitionPath)?1:0,breedPath(definitionPath),createNativeResourceLibrary(breedWorld).clone(bw.library));
   if(companion&&!sameBreed)createNativeBreedLoadInfo(world,heap).getLoadInfo(catalog,0,breedPath(companion.definitionPath),createNativeResourceLibrary(Object.assign(Object.create(world),companionProvider.hostServices)).clone(companionProvider.library));
   world.global66a598=catalog.field0;world.global66a59c=catalog.field4;world.global66a5a0=catalog.field8;
   for(const name of ['BreedInitialization','BreedFrame'])world['getNative'+name+'StackBytes']=n=>new Uint8Array(n);

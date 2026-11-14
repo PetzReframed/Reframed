@@ -21,8 +21,8 @@ from tools.assets.kinds._graphics import RT_BITMAP, SS_BITMAP, bmp_dib, dialog_l
 
 KIND = "bitmaps"
 TYPES = (RT_BITMAP, "BMP")
-README = ("bitmaps/<NAME>.bmp, <id>[ <dialog caption>].bmp: bitmaps. A BMP resource is stored as it is; an RT_BITMAP "
-          "resource is its .bmp without the 14-byte file header.")
+README = ("bitmaps/<NAME>.jxl, <id>[ <dialog caption>].jxl: bitmaps, each stored as a JPEG XL picture that rebuilds its "
+          ".bmp file. A BMP resource is that .bmp; an RT_BITMAP resource is the .bmp without the 14-byte file header.")
 
 
 def _problem(entry) -> str | None:

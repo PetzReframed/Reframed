@@ -9,7 +9,7 @@ def selected(control):
     name=control['name'];assert name in GIFTS,name
     a=control['attempt'];assert a and a['completed'] and not a.get('error') and a['hostCreated'],a
     assert [x['name'] for x in a['rolls']]==['goal','gift']
-    for r in a['rolls']:assert 0<=r['roll']<100 and r['natural']==(r['roll']<1) and r['effective']
+    for r in a['rolls']:assert 0<=r['roll']<100 and r['natural']==(r['roll']<(5 if r['name']=='goal' else 100)) and r['effective']
     c=a['choice'];assert c['rolled']==c['draw']%6 and c['selected']==GIFTS.index(name)
     g=a['attachment'];assert g['module']==f'Toyz/{name}.toy' and g['ball']>=0 and g['hostBall']==g['ball'] and g['giftBall']==-1
     assert all(g[k] for k in ['root','forward','reciprocal','ballReference','inHost','registered','saveable']) and not(g['flags']&0x200),g

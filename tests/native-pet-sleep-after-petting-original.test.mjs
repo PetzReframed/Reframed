@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {runNativeSynchronousTask} from '../web/native-runtime-continuation.js';
 import {createNativePetSleepAfterPetting} from '../web/native-pet-sleep-after-petting.js';
 import {createNativePettingStates} from '../web/native-petting-states.js';

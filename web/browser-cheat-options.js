@@ -14,7 +14,7 @@ export const BROWSER_CHEAT_CONTROLS=Object.freeze({
  'speed-up-pregnancy':'speed_up_pregnancy','love':'love','make-pregnant':'make_pregnant',
  'stop-pregnancy':'stop_pregnancy','swap-sex':'swap_sex',
  'retake-picture':'retake_picture','retake-pictures':'retake_pictures',
- 'set-room-weather':'room_weather','set-room-time':'room_time','call-host':'host_call','send-host':'host_send',
+ 'set-room-weather':'room_weather','set-room-time':'room_time','call-host':'host_call','send-host':'host_send','bring-room-item':'room_item',
  'neglect-pet':'neglect_pet','reset-neglect':'reset_neglect','restore-pet':'restore_pet',
 });
 export const browserCheatControlKey=action=>'menu.options.cheat_options.'+BROWSER_CHEAT_CONTROLS[action];
@@ -24,7 +24,7 @@ const ARGUMENTS={'set-age':['value'],'grow-up':['value'],'set-need':['need','val
 export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allowed=()=>true,actionAllowed=()=>true,run,inventory,pets,rooms=null,commit=()=>{}}={}){
  for(const [name,value]of Object.entries({runtimeSnapshot,isBusy,allowed,actionAllowed,run,commit}))if(typeof value!=='function')throw TypeError(`Cheat options requires ${name}.`);
  for(const [name,value]of Object.entries({inventory,pets}))if(typeof value?.snapshot!=='function'||typeof value?.apply!=='function')throw TypeError(`Cheat options requires ${name} controls.`);
- const inventoryActions=new Set(['unlock-toys','unlock-rooms']),roomActions=new Set(['set-room-weather','set-room-time','call-host','send-host']),allPets=new Set(['retake-pictures']),petActions=new Set(Object.keys(BROWSER_CHEAT_CONTROLS).filter(action=>!inventoryActions.has(action)&&!roomActions.has(action)));let pending=false;
+ const inventoryActions=new Set(['unlock-toys','unlock-rooms']),roomActions=new Set(['set-room-weather','set-room-time','call-host','send-host','bring-room-item']),allPets=new Set(['retake-pictures']),petActions=new Set(Object.keys(BROWSER_CHEAT_CONTROLS).filter(action=>!inventoryActions.has(action)&&!roomActions.has(action)));let pending=false;
  function ready(){const s=runtimeSnapshot();return s?.state==='initialized'&&s.phase===2;}
  function current(message){
   const active=ready(),result={ready:active,...(!active?{reason:'Start the game before using cheats.'}:{}),inventory:active?inventory.snapshot():null,pets:active?pets.snapshot():[],room:active?rooms?.snapshot()??null:null,...(active&&pets.stored?pets.stored():{})};
@@ -42,8 +42,9 @@ export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allo
   if(!request||typeof request!=='object'||Array.isArray(request))throw TypeError('Choose a cheat action.');
   const {action}=request,isInventory=inventoryActions.has(action),isPet=petActions.has(action),isRoom=roomActions.has(action);
   if(!isInventory&&!isPet&&!isRoom)throw TypeError('Unknown cheat action.');
-  // Call takes the room and a host of it (hostId), Send back the room and optionally which host, the others a room and mode.
-  if(isRoom){if(action==='send-host'&&request.hostId!==undefined&&(typeof request.hostId!=='string'||!request.hostId))throw TypeError('Choose a host of the current room.');const keys=action==='call-host'?['action','roomId','hostId']:action==='send-host'?['action','roomId',...(request.hostId!==undefined?['hostId']:[])]:['action','roomId','mode'];if(Object.keys(request).some(key=>!keys.includes(key))||keys.slice(1).some(key=>typeof request[key]!=='string'||!request[key]))throw TypeError(action==='call-host'?'Choose a host of the current room.':action==='send-host'?'Choose the current room.':'Choose a room and supported mode.');return{...request};}
+  // Call takes the room and a host of it (hostId), Send back the room and optionally which host, Bring the room and an
+  // item of it (itemId), the others a room and mode.
+  if(isRoom){if(action==='send-host'&&request.hostId!==undefined&&(typeof request.hostId!=='string'||!request.hostId))throw TypeError('Choose a host of the current room.');const keys=action==='call-host'?['action','roomId','hostId']:action==='bring-room-item'?['action','roomId','itemId']:action==='send-host'?['action','roomId',...(request.hostId!==undefined?['hostId']:[])]:['action','roomId','mode'];if(Object.keys(request).some(key=>!keys.includes(key))||keys.slice(1).some(key=>typeof request[key]!=='string'||!request[key]))throw TypeError(action==='call-host'?'Choose a host of the current room.':action==='bring-room-item'?'Choose an item of the current room.':action==='send-host'?'Choose the current room.':'Choose a room and supported mode.');return{...request};}
   const keys=isInventory||allPets.has(action)?['action']:['action','petId',...(ARGUMENTS[action]??[])];
   if(Object.keys(request).some(key=>!keys.includes(key)))throw TypeError('Unsupported cheat argument.');
   if(isPet&&!allPets.has(action)&&(typeof request.petId!=='string'||!request.petId))throw TypeError('Select a pet first.');

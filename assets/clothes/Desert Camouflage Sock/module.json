@@ -63,7 +63,7 @@
     "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "CAMOD", "language": 1033, "codepage": 0, "rva": 17312, "size": 2100, "sha256": "5b92c8efa137bdbd47eb28411ac4076e6374d57e62777f8d7eb18ecdb1bbb8a6", "kind": "bitmaps", "file": "bitmaps/CAMOD.bmp"},
+    {"type": "BMP", "name": "CAMOD", "language": 1033, "codepage": 0, "rva": 17312, "size": 2100, "sha256": "5b92c8efa137bdbd47eb28411ac4076e6374d57e62777f8d7eb18ecdb1bbb8a6", "kind": "bitmaps", "file": "bitmaps/CAMOD.jxl", "picture": {"sha256": "5b92c8efa137bdbd47eb28411ac4076e6374d57e62777f8d7eb18ecdb1bbb8a6", "size": 2100, "width": 32, "height": 32, "bits": 8, "head": "424d340800000000000032040000280000002000000020000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_SOXCAMOD", "language": 1033, "codepage": 0, "rva": 19416, "size": 4723, "sha256": "6bc5b482070c66f976f11def9dac3b252f52cc6e85fb99a2006f6b026e7f695e", "kind": "lnz", "file": "lnz/CLOT_SOXCAMOD.clz"},
     {"type": "SPR", "name": "CLOT_SOXCAMOD", "language": 1033, "codepage": 0, "rva": 24144, "size": 12571, "sha256": "f0bdc8462a79805cb5337b26eab9fdf846692a7f3d4e58ae3b4049c82abd0611", "kind": "sprites", "file": "sprites/CLOT_SOXCAMOD.spr", "note": {"label": "Desert Camouflage Sock", "preview": "sprites/CLOT_SOXCAMOD.preview.png (all frames, game palette)"}},
     {"type": "SPR", "name": "CLOT_SOXCAMOD_AWAY", "language": 1033, "codepage": 0, "rva": 36720, "size": 1811, "sha256": "eaad4d244254bbd134161d016e326d5fea6f8b64f577e3519529394578b24525", "kind": "sprites", "file": "sprites/CLOT_SOXCAMOD_AWAY.spr", "note": {"preview": "sprites/CLOT_SOXCAMOD_AWAY.preview.png (all frames, game palette)"}},

@@ -52,7 +52,7 @@ test('unsupported, hidden and disabled room controls cannot send a cheat',async(
  }
 });
 test('Cheat Options separates pet, toy and room groups; pet values fill from the selected pet',async()=>{
- const f=fixture([row('a','Pouncer',false),row('b','Jeep',true)]);await f.api.open('cheat');assert.deepEqual(f.legends(),['Pet','Cannot be undone','Pets that left','Pregnancy','Pair (Love / Pregnant)','Toy Case','Room access','Weather','Time of day','Hosts']);
+ const f=fixture([row('a','Pouncer',false),row('b','Jeep',true)]);await f.api.open('cheat');assert.deepEqual(f.legends(),['Pet','Cannot be undone','Pets that left','Pregnancy','Pair (Love / Pregnant)','Toy Case','Room access','Weather','Time of day','Hosts','Room items']);
  for(const label of ['Set need','Set trait','Spay / neuter','Award certificate','Set results','Speed up pregnancy','Love','Make pregnant'])assert.equal(f.button(label).disabled,true,label);
  f.choose('Pet','a');assert.equal(f.input('Need value (0–100)').value,'1');f.choose('Need','5');assert.equal(f.input('Need value (0–100)').value,'6');
  assert.equal(f.input('Trait value (0–100)').value,'40');f.choose('Personality trait','1');assert.equal(f.input('Trait value (0–100)').value,'');assert.equal(f.button('Set trait').disabled,true,'categorical trait');

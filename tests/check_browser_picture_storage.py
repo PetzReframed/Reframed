@@ -22,7 +22,7 @@ def main():
         path=request.request.url.removeprefix(ORIGIN).split('?',1)[0]
         if path=='/':request.fulfill(content_type='text/html',body='<body><button id="before">Before</button></body>')
         elif path=='/content/ui-en.json':request.fulfill(content_type='application/json',body=(ROOT/'web/content/ui-en.json').read_bytes())
-        elif re.fullmatch(r'/[a-z0-9-]+\.js',path) and (ROOT/'web'/path[1:]).is_file():request.fulfill(content_type='text/javascript',body=(ROOT/'web'/path[1:]).read_bytes())
+        elif re.fullmatch(r'/(?:vendor/)?[a-z0-9_-]+\.js',path) and (ROOT/'web'/path[1:]).is_file():request.fulfill(content_type='text/javascript',body=(ROOT/'web'/path[1:]).read_bytes())
         else:request.fulfill(status=404,body='No resource')
     with sync_playwright() as p:
         browser=p.chromium.launch(channel='msedge',headless=True)
@@ -55,8 +55,8 @@ def main():
             page.locator('input[type=file]').set_input_files({'name':'sample.bmp','mimeType':'image/bmp','buffer':bitmap()})
             page.wait_for_function("!document.querySelector('dialog button').disabled")
             page.get_by_role('button',name='Use picture',exact=True).click()
-            chosen=page.evaluate('async()=>Array.from(await selection)')
-            assert len(chosen)==78 and chosen[18]==4
+            chosen=page.evaluate('async()=>{const chosen=await selection;return{picture:Array.from(chosen.picture),upload:[chosen.upload.name,chosen.upload.bytes.length]};}')
+            assert len(chosen['picture'])==78 and chosen['picture'][18]==4 and chosen['upload']==['sample.bmp',len(bitmap())],chosen
             page.evaluate("window.selection=picker.open({kind:'open-picture'});void 0;")
             page.keyboard.press('Escape')
             assert page.evaluate('async()=>await selection') is None

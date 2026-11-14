@@ -10,9 +10,14 @@
 //   total: localFileLimits) inside its own transaction; a failed write changes nothing. Reads verify the bytes against
 //   their content ID.
 // - A backup names each file by its path below C:\Petz (Skinz\<name>, Resource\Songz\<name>).
+// - A Case skin is added as its BMP and kept as its JPEG XL package afterwards (browser-picture-keep.js): its record
+//   then says packed, "bytes" holds the package, and id and size stay the BMP's, so the bounds, the window, a download
+//   and a backup see the BMP; plain marks a skin that does not pack. Palette bitmaps (small) and every other kind stay
+//   as they are.
 // One settings key says whether the store holds anything: a game start reads it and loads no Local Files module
 // without it (browser-local-files-runtime.js). It is not a player setting, so its name is outside the prefixes
 // Back Up, Restore and the resets carry.
+import {browserPictureKeeper,browserPictureKeptInfo,createBrowserPictureConversion} from './browser-picture-keep.js';
 import {LOCAL_FILE_FOLDERS,LOCAL_FILE_LIMITS,LOCAL_FILE_HEAD_BYTES,localFileLimits,LocalFileError,checkLocalFile,checkLocalFileHead,checkStoredLocalFile,identifyLocalFile,localFileFolder,localFilesOff,localFileOffKey,loadLocalBreedTools,localFolderNeedsBreedTools} from './browser-local-files-types.js';
 export const BROWSER_LOCAL_FILES_DATABASE='petz-local-files.v1',BROWSER_LOCAL_FILES_ACTIVE_KEY='petz-local-files.active';
 const FILES='files',BYTES='bytes';
@@ -25,7 +30,7 @@ export const localFileKey=(folder,name)=>folder+'\\'+String(name).toLowerCase();
 const toolsFor=async folders=>{if(folders.some(localFolderNeedsBreedTools))await loadLocalBreedTools();},folderOf=key=>String(key).slice(0,Math.max(0,String(key).indexOf('\\')));
 function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))reject('stored','times');return{mtime:stat.mtime,ctime:stat.ctime};}
 const kept=folder=>{const place=localFileFolder(folder);return Boolean(place?.accepts)&&!place.external;}; //a folder whose files this store holds
-function record(row){if(!row||typeof row.name!=='string'||!kept(row.folder)||localFileKey(row.folder,row.name)!==row.key||!hash(row.id)||!Number.isSafeInteger(row.size)||row.size<1)reject('stored','record');return{key:row.key,folder:row.folder,name:row.name,id:row.id,size:row.size,stat:timestamps(row.stat)};}
+function record(row){if(!row||typeof row.name!=='string'||!kept(row.folder)||localFileKey(row.folder,row.name)!==row.key||!hash(row.id)||!Number.isSafeInteger(row.size)||row.size<1)reject('stored','record');return{key:row.key,folder:row.folder,name:row.name,id:row.id,size:row.size,stat:timestamps(row.stat),...(row.packed===true?{packed:true}:{})};}
 // Keeps the start-up key in step with the store (the window after each change and each time it opens, Restore).
 // The content switched off in the window (localFilesOff in browser-local-files-types.js), one settings key. Its name
 // has the prefix of the port's settings, so Back Up carries it and Restore brings it back with the game settings.
@@ -71,7 +76,8 @@ export async function browserLocalFileBackupEntries(list,read,limits=LOCAL_FILE_
  return Object.assign(entries,{skipped});
 }
 // configuration: the page's deployment settings, whose Local Files total and number of files set limits (localFileLimits).
-export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATABASE,indexedDB=globalThis.indexedDB,configuration=null,limits=localFileLimits(configuration)}={}){
+// keeper: the codec service that packs and unpacks skins (browser-picture-keep.js).
+export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATABASE,indexedDB=globalThis.indexedDB,configuration=null,limits=localFileLimits(configuration),keeper=browserPictureKeeper()}={}){
  if(!indexedDB||typeof name!=='string'||!name)reject('store','unavailable');
  const db=await new Promise((resolve,fail)=>{const request=indexedDB.open(name,1);let failed=false;
   const stop=e=>{failed=true;fail(e);};request.onblocked=()=>stop(new LocalFileError('store','blocked'));request.onerror=()=>stop(request.error);
@@ -93,7 +99,12 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
  // Every record, no bytes.
  const list=()=>transaction('readonly',(files,_bytes,done,observe)=>observe(files.getAll(),rows=>done(rows.map(record).sort(order))));
  // A stored value (a Blob, or bytes stored before) as checked bytes, with the Blob a backup can take as it is.
- async function verified(row,value){const entry=record(row),bytes=await asBytes(value);if(!(bytes instanceof Uint8Array)||bytes.length!==entry.size||await digest(bytes)!==entry.id)reject('stored','checksum');checkStoredLocalFile(entry.folder,entry.name,bytes);return{...entry,bytes,blob:value instanceof Blob?value:null};}
+ // A packed skin's package must name this record's file and unpack to it.
+ async function verified(row,value){const entry=record(row);let bytes=await asBytes(value);
+  if(entry.packed){try{const info=browserPictureKeptInfo(bytes);if(info.sha256!==entry.id||info.size!==entry.size)throw Error('record');bytes=await keeper.unpack(bytes);}catch{reject('stored','checksum');}}
+  if(!(bytes instanceof Uint8Array)||bytes.length!==entry.size||await digest(bytes)!==entry.id)reject('stored','checksum');checkStoredLocalFile(entry.folder,entry.name,bytes);return{...entry,bytes,blob:!entry.packed&&value instanceof Blob?value:null};}
+ // What a packed skin's package says of its BMP, read from the start of its Blob without the picture.
+ async function packedInfo(blob){const start=new Uint8Array(await blob.slice(0,12).arrayBuffer());if(start.length<12)reject('stored','checksum');const length=new DataView(start.buffer).getUint32(8,true);if(length>1048576)reject('stored','checksum');try{return browserPictureKeptInfo(new Uint8Array(await blob.slice(0,12+length).arrayBuffer()));}catch{reject('stored','checksum');}}
  // One file with its bytes; null when the name is not stored.
  async function read(key){await toolsFor([folderOf(key)]);const pair=await transaction('readonly',(files,bytes,done,observe)=>observe(files.get(key),row=>{if(row===undefined){done(null);return;}observe(bytes.get(key),data=>done([row,data]));}));return pair?verified(pair[0],pair[1]):null;}
  // Every record, no bytes, as a start takes them: one that is not a record of this store is named in damaged and left
@@ -116,7 +127,8 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
   const pairs=await stored(null,keys),files=[],damaged=[];
   for(const [row,data]of pairs){try{const entry=record(row);let blob=data;
    if(!(blob instanceof Blob)){if(!(data instanceof Uint8Array))reject('stored','bytes');blob=asBlob(data);await transaction('readwrite',(files,bytes,done,observe)=>observe(files.get(entry.key),now=>{if(now?.id!==entry.id){done(false);return;}observe(bytes.put(blob,entry.key),()=>done(true));}));}
-   if(blob.size!==entry.size)reject('stored','checksum');checkLocalFileHead(entry.folder,entry.name,new Uint8Array(await blob.slice(0,LOCAL_FILE_HEAD_BYTES).arrayBuffer()),entry.size);
+   if(entry.packed){const info=await packedInfo(blob);if(info.sha256!==entry.id||info.size!==entry.size)reject('stored','checksum');const head=new Uint8Array(LOCAL_FILE_HEAD_BYTES);head.set(info.head.subarray(0,LOCAL_FILE_HEAD_BYTES));checkLocalFileHead(entry.folder,entry.name,head,entry.size);} //the header is the recipe's; pixels may be any bytes
+   else{if(blob.size!==entry.size)reject('stored','checksum');checkLocalFileHead(entry.folder,entry.name,new Uint8Array(await blob.slice(0,LOCAL_FILE_HEAD_BYTES).arrayBuffer()),entry.size);}
    files.push({...entry,blob});}catch(error){damaged.push(damage(row,error));}}
   return{files:files.sort(order),damaged};
  }
@@ -128,7 +140,7 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
   await toolsFor([folderOf(key)]);
   const pair=await transaction('readonly',(files,bytes,done,observe)=>observe(files.get(key),row=>{if(row===undefined){done(null);return;}observe(bytes.get(key),data=>done([row,data]));}));if(!pair)return null;
   const {crc32,crc32Update,createSha256,readBlobInPieces}=await import('./browser-file-backup.js'),entry=record(pair[0]),value=pair[1];
-  if(!(value instanceof Blob)||localFolderNeedsBreedTools(entry.folder)){const file=await verified(pair[0],value);return{...entry,blob:file.blob??asBlob(file.bytes),crc:crc32(file.bytes)};}
+  if(!(value instanceof Blob)||localFolderNeedsBreedTools(entry.folder)||entry.packed){const file=await verified(pair[0],value);return{...entry,blob:file.blob??asBlob(file.bytes),crc:crc32(file.bytes)};}
   if(value.size!==entry.size)reject('stored','checksum');
   checkLocalFileHead(entry.folder,entry.name,new Uint8Array(await value.slice(0,LOCAL_FILE_HEAD_BYTES).arrayBuffer()),entry.size);
   const sha=createSha256();let crc=0;await readBlobInPieces(value,piece=>{sha.update(piece);crc=crc32Update(crc,piece);});
@@ -172,7 +184,14 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
    done({imported:adding.length,duplicates,kept,total:entries.length});
   }));
  }
- return{list,records,read,loadFiles,handles,backupEntry,put,rename,remove,fits,restoreFiles,close,limits};
+ // convert() packs every skin still kept as its BMP, convert([key, ...]) those (createBrowserPictureConversion): the
+ // record and the bytes change in one transaction, only while the record is still that file.
+ const waits=row=>localFileFolder(row?.folder)?.accepts==='skin'&&row.packed!==true&&row.plain!==true;
+ const convert=createBrowserPictureConversion({keeper,stopped:()=>closed,
+  pending:()=>transaction('readonly',(files,_bytes,done,observe)=>observe(files.getAll(),rows=>done(rows.filter(waits).map(row=>row.key)))),
+  read:async key=>{const pair=await transaction('readonly',(files,bytes,done,observe)=>observe(files.get(key),row=>{if(!waits(row)){done(null);return;}observe(bytes.get(key),data=>done([row,data]));}));if(!pair)return null;const bytes=await asBytes(pair[1]);return bytes instanceof Uint8Array?{id:pair[0].id,bytes}:null;},
+  write:(key,value,form)=>transaction('readwrite',(files,data,done,observe)=>observe(files.get(key),now=>{if(!waits(now)||now.id!==value.id)return;if(form){files.put({...now,packed:true});data.put(new Blob([form.jxl]),key);}else files.put({...now,plain:true});}))});
+ return{list,records,read,loadFiles,handles,backupEntry,put,rename,remove,fits,restoreFiles,convert,close,limits};
 }
 // The breed and palette files a starting game hands to its breed loader: [{fileName, bytes}], each verified against
 // its content ID and checked again. A palette that is switched off is left out (its breeds keep the game's colours);

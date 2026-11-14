@@ -3,7 +3,9 @@ the game's files from them.
 
 Each named file is read back by the kind converter that wrote it and checked (tools/assets/validate.py: a bitmap is
 still an uncompressed Windows bitmap with the original's colour depth and palette, a sound is a WAVE the game's
-decoder plays, JSON and every other kind make resource bytes that convert back to the same file). The module is then
+decoder plays, JSON and every other kind make resource bytes that convert back to the same file). A picture is a
+.jxl file (tools/assets/pictures.py): one that a paint program saved is decoded with libjxl's djxl (PETZ_JXL_TOOLS),
+put into the recorded bitmap's layout and palette, and stored again as the tree's own lossless stream. The module is then
 put together again: a resource that changed size gets a new place in the resource section (pe.relayout) and the parts
 of the module that move are stored beside the original ones under pe/edited/, so the original parts stay as they
 were. module.json and index.json record the new sizes and SHA-256 and, under "edited", the original ones; when every
@@ -20,7 +22,7 @@ from hashlib import sha256
 import json
 from pathlib import Path, PurePosixPath
 
-from tools.assets import fonts as font_files, tables
+from tools.assets import fonts as font_files, pictures, tables
 from tools.assets.add import load_index, mark_same, text_entries
 from tools.assets.build import read_file
 from tools.assets.extract import asset_row, entry_row, module_json, put
@@ -85,6 +87,8 @@ class Session:
         self.context = None
         self.touched: set = set()  # module folders accepted in this run (their text is read from their edits)
         self.pending: dict = {}  # path -> bytes to write, or None to remove; nothing is written before every check passed
+        self.palettes = dict(self.index.get("pictures", {}).get("palettes", {}))  # the pictures' colour tables
+        self.repack: set = set()  # (module folder, path) of pictures a paint program saved: stored again as the tree's form
 
     def write(self, path: Path, data: bytes) -> None:
         self.pending[path] = data
@@ -164,6 +168,48 @@ class Session:
             if hasattr(kind, "prepare"):
                 kind.prepare(everything)
 
+    # --- pictures -----------------------------------------------------------------------------------------------
+    def read(self, tree: str, doc: dict, kind, shared: dict, named: set) -> dict:
+        """A kind's files as its converter reads them: a picture as the bitmap it rebuilds. A named picture that no
+        longer rebuilds the recorded bitmap was changed in a paint program: djxl reads it."""
+        files = kind_files(self.game, tree, kind, shared)
+        made = pictures.bitmaps(self.game, tree, doc["entries"], files, strict=False)
+        for path, value in made.items():
+            if isinstance(value, pictures.PictureError):
+                if path not in named:
+                    raise AcceptError(f"{tree}/{path} changed too; name it to accept it")
+                row = next(row for row in doc["entries"] if row["file"] == path)
+                first = next((old.get("picture") for old in ((doc.get("edited") or {}).get("original") or {}).get("entries", ())
+                              if (old["type"], old["name"], old["language"]) == (row["type"], row["name"], row["language"])), None)
+                made[path] = self.edited(f"{tree}/{path}", files[path], row["picture"], first)
+                self.repack.add((tree, path))
+        return made
+
+    def edited(self, name: str, jxl: bytes, record: dict, first: dict | None = None) -> bytes:
+        """The bitmap of a picture a paint program saved (first: the record of the original an accepted edit replaced,
+        so that the original picture put back makes the original bitmap)."""
+        try:
+            return pictures.edited(jxl, pictures.expand(record, self.palettes), first and pictures.expand(first, self.palettes))
+        except pictures.PictureError as error:
+            raise AcceptError(f"{name}: {error}") from error
+
+    def pack(self, tree: str, doc: dict, new_files: dict, held: set) -> dict:
+        """Store the bitmaps the converters wrote under the names held as pictures: new_files gets their .jxl bytes.
+        Returns {path: the record}. A picture whose bitmap did not change keeps its file and its record."""
+        current = {row["file"]: row["picture"] for row in doc["entries"] if "picture" in row}
+        records, fresh = {}, set()
+        for path in sorted(held):
+            if path in current and current[path]["sha256"] == digest(new_files[path]) and (tree, path) not in self.repack:
+                records[path] = current[path]
+                new_files[path] = (self.game / tree / path).read_bytes()
+            else:
+                fresh.add(path)
+        try:
+            records.update(pictures.store(new_files, fresh, self.palettes))
+        except pictures.PictureError as error:
+            raise AcceptError(f"{tree}: {error}") from error
+        return records
+
     # --- a module -----------------------------------------------------------------------------------------------
     def module(self, tree: str, named: set) -> None:
         game = self.game
@@ -179,8 +225,9 @@ class Session:
         payloads, changed = {}, {}
         for kind_name, members in groups.items():
             kind = self.kinds[kind_name]
+            files = self.read(tree, doc, kind, shared, named)
             try:
-                result = kind.from_files(kind_files(game, tree, kind, shared), members)
+                result = kind.from_files(files, members)
             except Exception as error:  # a converter that cannot read an edited file says why
                 raise AcceptError(f"{tree}: the {kind_name} converter cannot read its files: {error}") from error
             for entry in members:
@@ -214,10 +261,12 @@ class Session:
         copies = dict(zip(entries, full))
         self.prepare(tree, full)
         new_files: dict = {}
+        held: set = set()  # the files that are pictures (bitmaps, packed below)
         renames: dict = {}  # entry -> its new file (a converter names it after text the edit changed)
         for kind_name in sorted(named_kinds):
             kind, members = self.kinds[kind_name], groups[kind_name]
             made = kind.to_files([copies[e] for e in members])
+            held |= pictures.rename(made, [copies[e] for e in members])
             for entry in members:
                 if copies[entry].file != entry.file:
                     if entry.file not in named:  # a name taken from text another edited file changed
@@ -234,13 +283,16 @@ class Session:
                 raise AcceptError(f"{tree}: the {kind_name} files do not convert back to the same resources")
             new_files.update(made)
         notes = {entry: copies[entry].note for entry in entries if rows[entry]["kind"] in named_kinds}
-        self.write_module(tree, doc, row, entries, rows, payloads, changed, new_files, notes, original_doc, renames)
+        records = self.pack(tree, doc, new_files, held)
+        self.write_module(tree, doc, row, entries, rows, payloads, changed, new_files, notes, original_doc, renames,
+                          records)
 
     @staticmethod
     def owns(kind: str, path: str) -> bool:
         return path.startswith(kind + "/") or path == kind + ".json"
 
-    def write_module(self, tree, doc, row, entries, rows, payloads, changed, new_files, notes, original_doc, renames):
+    def write_module(self, tree, doc, row, entries, rows, payloads, changed, new_files, notes, original_doc, renames,
+                     records):
         game = self.game
         if original_doc is None:
             original_doc = {"size": doc["size"], "sha256": doc["sha256"], "pe": doc["pe"],
@@ -291,6 +343,9 @@ class Session:
                 rows[entry]["note"] = notes[entry]
                 if not notes[entry]:
                     rows[entry].pop("note", None)
+            picture = records.get(rows[entry]["file"], rows[entry].pop("picture", None))
+            if picture:  # after the note, as extract writes the row
+                rows[entry]["picture"] = picture
         if reverted:
             doc["pe"] = original_doc["pe"]
             doc["entries"] = original_doc["entries"]
@@ -366,24 +421,40 @@ class Session:
 
     # --- plain files, fonts, tables -------------------------------------------------------------------------------
     def plain(self, row: dict) -> None:
-        data = (self.game / row["tree"]).read_bytes()
+        data, name, repack = (self.game / row["tree"]).read_bytes(), row["tree"], False
+        if "picture" in row:  # the bitmap the picture rebuilds; djxl reads one a paint program saved
+            name = name[:-len(pictures.SUFFIX)] + ".bmp"
+            stored = data
+            data = pictures.unpack([(stored, pictures.expand(row["picture"], self.palettes))], strict=False)[0]
+            if isinstance(data, pictures.PictureError):
+                data, repack = self.edited(row["tree"], stored, row["picture"], (row.get("edited") or {}).get("originalPicture")), True
+        first_picture = (row.get("edited") or {}).get("originalPicture", row.get("picture"))
         first = (row.get("edited") or {}).get("originalSha256", row["sha256"])
         first_size = (row.get("edited") or {}).get("originalSize", row["size"])
-        if digest(data) == row["sha256"]:
+        if digest(data) == row["sha256"] and not repack:
             self.log(f"{row['tree']}: unchanged")
             return
-        problems, notes = check_plain(row["tree"], data, self.previous(row.get("target"), row["sha256"]))
+        problems, notes = check_plain(name, data, self.previous(row.get("target"), row["sha256"]))
         if problems:
             raise AcceptError(f"{row['tree']}: " + "; ".join(problems))
         for note in notes:
             self.log(f"{row['tree']}: {note}")
         if digest(data) != first:
             self.pinned(row["tree"], [first])
+        if repack:
+            files = {row["tree"]: data}
+            try:
+                row["picture"] = pictures.store(files, {row["tree"]}, self.palettes)[row["tree"]]
+            except pictures.PictureError as error:
+                raise AcceptError(f"{row['tree']}: {error}") from error
+            self.write(self.game / row["tree"], files[row["tree"]])
         row.update(size=len(data), sha256=digest(data))
         if digest(data) == first:
             row.pop("edited", None)
         else:
             row["edited"] = {"originalSize": first_size, "originalSha256": first}
+            if first_picture:
+                row["edited"]["originalPicture"] = first_picture
         self.accepted.append({"file": row["tree"], "size": len(data), "originalSize": first_size})
         self.log(f"{row['tree']}: accepted")
 
@@ -472,6 +543,8 @@ def accept(paths, game: Path = GAME_ROOT, *, built: Path | None = None, force: b
     if table_files:
         session.tables(table_files)
     mark_same(session.index)
+    if session.palettes:
+        session.index["pictures"] = {"format": pictures.FORMAT, "palettes": dict(sorted(session.palettes.items()))}
     made = write_index(session.index, session.registered)
     for name, payload in made.items():
         if before.get(name) != payload:

@@ -49,6 +49,7 @@ export function createNativeCircusHost(world){
    if(area.flagc84&&(call('nextRandom')>>2)%100<80){f.release();return;}
    const host=use('createNativeCircusHostCharacter',(a,table,...values)=>createNativeHostCharacter(world).create(a,...values),area,area.field0,...NATIVE_CIRCUS_HOST_ARGUMENTS);
    assign(area.fieldc6c,host);const admitted=area.fieldc78;if(nil(admitted)){f.release();return;}
+   world.nativeHostGiftCall?.(NATIVE_CIRCUS_HOST_GIFTS); //Cheat Options > Rooms > Room items (browser-cheat-room-items.js): a called host's three gift draws come next
    const random=world.nextRandom;if(typeof random!=='function')throw Error('Native Circus host requires nextRandom.');const draw=()=>random.call(world)>>2;
    area.flagc84=1;if(draw()%100>=30){f.release();return;}
    let toy=null;if(draw()%100<20)toy=gift(admitted,NATIVE_CIRCUS_HOST_GIFTS[draw()&1]);

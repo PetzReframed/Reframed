@@ -1,6 +1,6 @@
 import {nativeFamilyRoomToyKind} from '../web/native-family-room-toy-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {createNativePetStateSnagPouncing} from '../web/native-pet-state-snag-pouncing.js';
 import {createNativePetStateSnagHanging} from '../web/native-pet-state-snag-hanging.js';
 import {createNativePetState} from '../web/native-pet-state.js';

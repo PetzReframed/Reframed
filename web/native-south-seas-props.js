@@ -11,6 +11,8 @@ import {createNativeBreedLoadInfo} from './native-breed-load-info.js';
 import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
+import {nativeStackStorage} from './native-stack-storage.js';
+import {compressNativeStack} from './native-stack-compress.js';
 import {createNativeResourceLibrary} from './native-resource-library.js';
 import {createNativePetUtilitySprites} from './native-pet-utility-sprites.js';
 import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
@@ -85,11 +87,19 @@ export function createNativeSouthSeasProps(world){
  // state 0 goes to 1 with "WaitA"; state 1 stays on "WaitA" unless a 15% draw (+2b8) moves it to
  // 2 with "OffscreenA"; in state 2 the ship goes to the Crib once its rectangle has left the
  // screen. On every even Shell tick the Host's +1f8.
+ // Port fix (Petz5Reframed-Docs bug-fixes.md, "The South Seas ship jumps back while it waits"): the
+ // original pushes "WaitA" again on a failed draw (1000142d..10001454, PushGroup 4351a0), so the
+ // group's last frame is followed by its first, and the art is one slow turn whose ends do not
+ // join. waitTurn queues as many frames of the group instead, as a turn back and out again: each
+ // frame next to the one before it and the last one the group's last, so the strip plays out on
+ // the same ticks, with the same draws, and "OffscreenA" still follows the frame it continues.
+ function waitTurn(film){const first=frames.find(film,GROUPS[1]);if(first<0)return;const n=frames.count(film,first),stack=nativeStackStorage(film.field114);compressNativeStack(stack);
+  for(let k=0;k<n;k++){stack.words[stack.field90]=(first+n-1-Math.min(k+1,n-1-k))|0;stack.field90=(stack.field90+1)|0;}}
  function shipAfterUpdate(actor){actor=view(actor);const s=actor.execution,stack=s.field3c24.field114;
   if((stack.field90|0)<=(stack.field98|0)){
    const state=s.field3c60|0;
    if(state===0){s.field3c60=1;playback.selectNamed(s.field3c24,GROUPS[1]);}
-   else if(state===1){if(Number(invoke(actor,s.field0,0x2b8,15))&255){s.field3c60=2;playback.selectNamed(s.field3c24,GROUPS[2]);}else playback.selectNamed(s.field3c24,GROUPS[1]);}
+   else if(state===1){if(Number(invoke(actor,s.field0,0x2b8,15))&255){s.field3c60=2;playback.selectNamed(s.field3c24,GROUPS[2]);}else waitTurn(s.field3c24);}
    else if(state===2&&!overlaps(actor))toCrib(actor);}
   if((call('getShlGlobals').field368%2)===0)invoke(actor,s.field0,0x1f8);}
  function invoke(actor,table,slot,...args){

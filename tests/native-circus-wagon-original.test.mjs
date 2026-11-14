@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';import {spawnSync} from 'node:child_process';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {createNativeCircusWagonShelves} from '../web/native-circus-wagon-shelves.js';
 import {createNativeToyResourcesFromPayload} from '../web/native-toy-resources.js';
 import {createNativeFamilyRoomToyResourcesFromPayload} from '../web/native-family-room-toy-resources.js';

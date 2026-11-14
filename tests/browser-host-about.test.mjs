@@ -36,3 +36,8 @@ test('About Host caption translates without altering host data or dismissal',()=
  const overlay=f.container.children.find(n=>n.dataset.hostAbout),close=overlay.querySelectorAll('button').find(e=>e.className==='nd-close');
  assert.equal(close.getAttribute('aria-label'),'Dismiss <host>');close.fire('click');assert.equal(f.doc.activeElement,f.prior);assert.equal(f.container.children.length,1);assert.deepEqual(room,before);api.dispose();
 });
+test('a host switched off in Local Files says so in its own group; the others do not',()=>{
+ const f=dom(),api=createBrowserHostAbout({container:f.container,info:()=>({...nativeRoomHostInfo('arabia','original'),off:['si-arabhost.lnz']})});api.open();
+ const groups=f.container.children.find(n=>n.dataset.hostAbout).querySelectorAll('fieldset').map(g=>g.querySelectorAll('legend,p').map(n=>n.textContent));
+ assert.equal(groups.length,2);assert.equal(groups[0].some(text=>text.includes('Switched off')),false);assert.equal(groups[1].at(-1),'Switched off in File > Local Files (the Hosts folder): it does not visit.');api.dispose();
+});

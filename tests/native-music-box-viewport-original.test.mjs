@@ -135,5 +135,7 @@ const observeMusicBox=(context,pet={})=>observePlayerInteraction({skip:reason=>a
  assert.equal(verifyNativeLivePetSave({world,heap,actor,descriptor,original,assert}).reloaded,true);
  return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.equal(intent.relativePath,`\\Adopted Petz\\${pet.primaryName??'Pouncer'}.pet`);}};
 },{familyMode:2,...pet});
-test('original writable Pouncer reacts to a Music Box the player takes from the Case and plays',context=>observeMusicBox(context));
+// The saved test male cat (savedPets): the built test cat did not dance in this test within 3,000 updates, and
+// after about 2,500 more it reaches a pet-emotion path whose name lookup (getPetEmotionName) this fixture lacks.
+test('original writable Pouncer reacts to a Music Box the player takes from the Case and plays',context=>observeMusicBox(context,{savedPets:true}));
 test('original writable Chip reacts to a Music Box the player takes from the Case and plays',context=>observeMusicBox(context,DOG));

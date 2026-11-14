@@ -63,7 +63,7 @@
     "pe/.text.bin": "clothes/Admiral Hat SouthHost/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21248, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21248, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.jxl", "picture": {"sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "size": 9270, "width": 128, "height": 64, "bits": 8, "head": "424d362400000000000036040000280000008000000040000000010008000000000000200000120b0000120b00000000000000000000", "palette": "b89fe9002791"}},
     {"type": "CLZ", "name": "CLOT_SWEATERPINKSNOWHOST", "language": 1033, "codepage": 0, "rva": 30520, "size": 1734, "sha256": "dddf504270069c6e31885da3dd5bac5c5ca6cd8f651f8fb93c974e0e22bc77c3", "kind": "lnz", "file": "lnz/CLOT_SWEATERPINKSNOWHOST.clz"},
     {"type": "TXT", "name": "BEVENT_CLOT_SWEATERPINKSNOWHOST", "language": 1033, "codepage": 0, "rva": 32256, "size": 42, "sha256": "33886571e58a4032e3dd5f46b01d7fb211ce7633ce76b1320021b39baddb83ea", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERPINKSNOWHOST.txt"},
     {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERPINKSNOWHOST", "language": 1033, "codepage": 0, "rva": 32304, "size": 42, "sha256": "8aa244b0dd3a276f921f203ce49d3ce4ed44022b723af20e54ec4aba53946979", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERPINKSNOWHOST.txt"},

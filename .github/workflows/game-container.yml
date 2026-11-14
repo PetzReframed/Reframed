@@ -87,6 +87,8 @@ jobs:
           "$READY_WORK/venv/bin/python" -m unittest tests.test_asset_checkout_bytes tests.test_runtime_assets tests.test_server_runtime_assets tests.test_private_image_destination deploy.test_container_readiness deploy.test_cache deploy.test_compression deploy.test_web_releases
       - name: Export only prepared runtime files and compress offline
         run: |
+          # The build writes the bundle's byte files that hold pictures only as their JPEG XL forms (Node checks each);
+          # the export copies them, so neither the image nor the sidecars hold a plain copy of those files.
           "$READY_WORK/venv/bin/python" -m tools.assets build --out "$READY_WORK/built-assets"
           "$READY_WORK/venv/bin/python" -m petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets"
           "$READY_WORK/venv/bin/python" -m tools.prepare_http_compression --kind bundle --root "$READY_WORK/context/assets/native-application" --out "$READY_WORK/context/http-compression" --brotli node

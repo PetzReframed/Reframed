@@ -21,6 +21,8 @@ def allowed(name):
     if any(part.startswith('.') for part in p.parts):
         return False
     return ((p.parts[0] == 'web' and p.suffix in WEB_SUFFIXES)
+            # The Intro pages' own pictures (web/content/images): JPEG XL files only, in that folder only.
+            or (len(p.parts) == 4 and p.parts[:3] == ('web', 'content', 'images') and p.suffix == '.jxl')
             or (p.parts[0] == 'petz' and p.suffix == '.py')
             or name == 'wasm/native-wasm-kernels.ts'
             or name in {'tools/build_release.py', 'tools/build_web_release.mjs', 'tools/prepare_http_compression.py', 'tools/http_brotli.mjs',
@@ -40,7 +42,10 @@ def package(files, commit, out):
                 'tools/verify-native-wasm.cjs', 'package.json', 'package-lock.json',
                 'web/native-application-page.js',
                 'web/native-wasm-kernels.wasm', 'web/native-wasm-kernels-scalar.wasm',
-                'web/content/ui-en.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE'}
+                'web/content/ui-en.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
+                # the JPEG XL codec and the picture worker the release build copies and builds (tools/build_web_release.mjs)
+                'web/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm', 'web/vendor/jxl_enc.wasm',
+                'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE'}
     if not required <= selected.keys():
         raise ValueError('Incomplete engine source tree: ' + ', '.join(sorted(required-selected.keys())))
     digest = lambda data: hashlib.sha256(data).hexdigest()

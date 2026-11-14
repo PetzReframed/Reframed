@@ -63,7 +63,7 @@
     "pe/.text.bin": "clothes/Daredevil Hat/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "FLOWER3", "language": 1033, "codepage": 0, "rva": 26760, "size": 5172, "sha256": "e265006dc43862db05d8555c696408836cafab155789d9919e688d7c84f76da1", "kind": "bitmaps", "file": "bitmaps/FLOWER3.bmp"},
+    {"type": "BMP", "name": "FLOWER3", "language": 1033, "codepage": 0, "rva": 26760, "size": 5172, "sha256": "e265006dc43862db05d8555c696408836cafab155789d9919e688d7c84f76da1", "kind": "bitmaps", "file": "bitmaps/FLOWER3.jxl", "picture": {"sha256": "e265006dc43862db05d8555c696408836cafab155789d9919e688d7c84f76da1", "size": 5172, "width": 64, "height": 64, "bits": 8, "head": "424d341400000000000032040000280000004000000040000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_HATKERFLOW", "language": 1033, "codepage": 0, "rva": 21376, "size": 3265, "sha256": "4322cfdf613f693a104746edba4f809e4f811e657f10efcce23137f91349ca78", "kind": "lnz", "file": "lnz/CLOT_HATKERFLOW.clz"},
     {"type": "SPR", "name": "CLOT_HATKERFLOW_AWAY", "language": 1033, "codepage": 0, "rva": 24648, "size": 2109, "sha256": "2dcc047471545f255006eceb2c94505246fcb3de359161125bbe1b8466c8698d", "kind": "sprites", "file": "sprites/CLOT_HATKERFLOW_AWAY.spr", "note": {"preview": "sprites/CLOT_HATKERFLOW_AWAY.preview.png (all frames, game palette)"}},
     {"type": "TXT", "name": "BEVENT_CLOT_HATKERFLOW", "language": 1033, "codepage": 0, "rva": 21328, "size": 42, "sha256": "9d9c48669410e38257aa647d261f902fb0ec6c5558a0b46e4437bf2fed2552d4", "kind": "text", "file": "text/BEVENT_CLOT_HATKERFLOW.txt"},

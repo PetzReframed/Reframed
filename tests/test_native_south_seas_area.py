@@ -224,6 +224,17 @@ class SouthSeasAreaEvidence(unittest.TestCase):
         for line in ['push 0xf', 'call dword ptr [eax + 0x2b8]', 'mov dword ptr [esi + 0x830], 1', 'call dword ptr [eax + 0x1f8]', 'and edx, 0x80000001',
                      'push 0x10006958']:
             self.assertIn(line, update)
+        # A failed draw (je 1000142d) pushes the state's own group again, "WaitA" from its first frame: the port's
+        # waitTurn replaces only that push (bug-fixes.md, "The South Seas ship jumps back while it waits").
+        at = update.index('call dword ptr [eax + 0x2b8]')
+        self.assertEqual(update[at + 1:at + 3], ['test al, al', 'je 0x1000142d'])
+        at = update.index('mov edx, dword ptr [esi + 0x830]')
+        self.assertEqual(update[at + 1:at + 6], ['mov eax, dword ptr [edx*4 + 0x10006144]', 'push eax', 'jmp 0x1000144e', 'mov dword ptr [esi + 0x830], 1',
+                                                 'mov ecx, dword ptr [0x10006148]'])
+        self.assertEqual(update.count('call dword ptr [0x10004398]'), 1)
+        self.assertEqual(self.imports[0x10004398], 0x4351a0)  # Petz5Filmstrip::PushGroup
+        self.assertEqual(self.resolve(0x4640, 0x1f8), 0x4a7f70)  # AlpoSprite::UpdateFilmstripAndRect, on even ticks
+        self.assertEqual(self.resolve(0x4640, 0x2b8), 0x420b90)  # AlpoSprite::percentChance
         start = self.asm(0x1490)
         for line in ['mov dword ptr [esi + 0x3c60], 0', 'mov byte ptr [esi + 0x3b78], 1']:
             self.assertIn(line, start)

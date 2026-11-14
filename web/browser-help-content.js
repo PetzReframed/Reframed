@@ -184,9 +184,9 @@ export function createBrowserAboutBox(doc,source,open=url=>doc.defaultView.open(
 // above OK; OK is where About has its OK (78 by 28, 25 pixels in from the right and 17 up from the bottom of the
 // client). Small screens (a page narrower than 1056 pixels, docs game-ui.md "Small-screen game layout"): the same
 // window fits the game's area with 8-pixel margins, as About's fitted window does, with 14-pixel text and OK 44
-// pixels tall.
+// pixels tall, below the menu bar's 22-pixel row (the overlay's top padding), which it leaves uncovered.
 // The page's Content-Security-Policy blocks <style> elements, so these rules are a constructed sheet.
-const LICENCE_STYLE='[data-licence] .nd-window .nd-push{width:78px;height:28px}@media(max-width:1055.98px){[data-licence] [data-port-about-list]{font-size:14px;line-height:20px}[data-licence] .nd-window .nd-push{height:44px;font-size:14px}}';
+const LICENCE_STYLE='[data-licence] .nd-window .nd-push{width:78px;height:28px}@media(max-width:1055.98px){[data-licence] [data-port-about-list]{font-size:14px;line-height:20px}[data-licence] .nd-window .nd-push{height:44px;font-size:14px}[data-licence]{padding-top:30px!important}}';
 const licenceStyled=new WeakSet();
 function installLicenceStyle(doc){if(licenceStyled.has(doc))return;const sheet=new doc.defaultView.CSSStyleSheet();sheet.replaceSync(LICENCE_STYLE);doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];licenceStyled.add(doc);}
 export function createBrowserLicenceDialog({container,i18n=createBrowserI18n(),fetch:fetchImpl=(...args)=>container.ownerDocument.defaultView.fetch(...args)}={}){

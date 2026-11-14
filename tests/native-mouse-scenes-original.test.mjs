@@ -10,6 +10,8 @@ import {createNativeActorStorage} from '../web/native-actor-storage.js';
 
 // The Family Room Mice in the saved-pet fixture (opt-in `mice`: production's
 // startup banner, then world initialization 4f21e0's five MouseSprites).
+// The test's own cat, adopted through the port's code (native-built-pet-fixture.js); no saved pet file is read.
+const BUILT_CAT={name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33};
 const box=a=>({left:a.execution.field140,top:a.execution.field144,right:a.execution.field148,bottom:a.execution.field14c});
 const centre=a=>({x:(a.execution.field140+a.execution.field148)>>1,y:(a.execution.field144+a.execution.field14c)>>1});
 const isMouse=a=>a?.execution?.field0===NATIVE_MOUSE_SPRITE_TABLES.root;
@@ -34,6 +36,9 @@ function freePoint(toy,cover){
 // Synthetic: the General Options "No Host Characters in Scene" box is ticked
 // (Shell +3f0; the fixture installs only the test cat's breed, not the Back
 // Yard host's Pig 0x3fc or Bunny 0x3fd). Otherwise only the Shell's mouse fields change.
+// Observed with the built cat (2026-11-13): the Case is closed on arrival; the first Mouse is out from update
+// 193 below the screen's bottom edge, flees from 210 without being watered (trait 1 39 > 72) and is home at 224;
+// the second is out at 303 and on screen, not fleeing, at 321. The pour reaches it 22 updates after the press.
 test('Back Yard: the Mice come along through its Lairs, and the Watering Can poured on a Mouse frightens it',context=>observePlayerInteraction(context,async owners=>{
  const {world,heap,step,area}=owners,manager=world.global66a810;
  const scene=()=>heap.pointerWords(manager.field4c).slice(0,manager.field50).filter(Boolean),mice=()=>scene().filter(isMouse);
@@ -52,16 +57,19 @@ test('Back Yard: the Mice come along through its Lairs, and the Watering Can pou
  const inYard=()=>scene().filter(a=>a.execution.field3b64===yard.room);
  const can=inYard().find(a=>nativeFamilyRoomToyKind(a.execution.field0)==='wcan'),kase=inYard().find(a=>a.execution.field0===NATIVE_CASE_TABLES.root);
  assert.ok(can&&kase,'the first visit places the Watering Can');
- // Wait for a Mouse (not a Cockroach) out of its hole and on screen.
+ // The open Case can cover the can: the player closes it (button 5) first.
+ const cover=()=>inYard().filter(a=>a.execution.field0?.module?.container?.startsWith('Toyz/')||isNativeBreedVtable(a.execution.field0)||isMouse(a)).concat([kase]);
+ if(!freePoint(can,cover())&&kase.execution.field3c60!==0){const r=new Int32Array(heap.bytes(kase,0x3c74+5*16,16).slice().buffer),b={x:(r[0]+r[2])>>1,y:(r[1]+r[3])>>1};step('close',b,true);owners.shell.flag2db=1;step('closed',b,false);owners.shell.flag2db=0;}
+ // The hand stays parked until three things hold in the same update: a Mouse (not a Cockroach) is out of its
+ // hole and on screen; that Mouse is not fleeing already (outer state 3), so that the flight asserted below is
+ // the water's doing; and part of the can is free to press (a pet can stand on the strip of the can that shows
+ // beside the closed Case).
  const screen=world.getShlGlobals().field2ac,visible=m=>{const b=box(m);return b.right>screen.left+40&&b.left<screen.right-40&&b.bottom>screen.top+40&&b.top<screen.bottom-40;};
- const out=()=>mice().find(m=>m.execution.flag3d5c===0&&m.execution.field3d00.field4!==1&&visible(m));
+ const out=()=>mice().find(m=>m.execution.flag3d5c===0&&m.execution.field3d00.field4!==1&&m.execution.field3d48.field4!==3&&visible(m));
  const states=[];let wait=0;
- for(;wait<3000&&!out();wait++){step(`wait${wait}`,{x:900,y:100},false);const now=mice().map(m=>`${state(m)}@${centre(m).x},${centre(m).y}`).join(' ');if(states.at(-1)?.[1]!==now)states.push([wait,now]);}
+ for(;wait<3000&&!(out()&&freePoint(can,cover()));wait++){step(`wait${wait}`,{x:900,y:100},false);const now=mice().filter(m=>m.execution.flag3d5c===0).map(m=>`${state(m)}@${centre(m).x},${centre(m).y}:${trait(heap,m,1)}`).join(' ');if(states.at(-1)?.[1].replace(/@-?\d+,-?\d+/g,'')!==now.replace(/@-?\d+,-?\d+/g,''))states.push([wait,now]);}
  context.diagnostic(JSON.stringify({wait,states:states.slice(-30)}));
  const mouse=out();assert.ok(mouse,'a Mouse comes out of its hole in the Back Yard');
- // The open Case can cover the can: close it (button 5) first.
- const cover=()=>inYard().filter(a=>a.execution.field0?.module?.container?.startsWith('Toyz/')||isNativeBreedVtable(a.execution.field0)||isMouse(a)).concat([kase]);
- if(!freePoint(can,cover())){const r=new Int32Array(heap.bytes(kase,0x3c74+5*16,16).slice().buffer),b={x:(r[0]+r[2])>>1,y:(r[1]+r[3])>>1};step('close',b,true);owners.shell.flag2db=1;step('closed',b,false);owners.shell.flag2db=0;}
  let point=freePoint(can,cover());assert.ok(point,'part of the Watering Can is free to press');
  step('grab',point,true);assert.equal(can.execution.field3c38,world.global66a338,'the Watering Can is picked up with a press');
  const m=mouse.execution,before={trait1:trait(heap,mouse,1),state:state(mouse)},log=[];let watered=null;
@@ -81,13 +89,13 @@ test('Back Yard: the Mice come along through its Lairs, and the Watering Can pou
  if(home)for(let i=0;i<20&&!home.lair;i++){home.lair=lairOf(mouse)?.execution.field3b64===yard.room;if(!home.lair){home.host=mouse.execution.field3b64===yard.room?'yard':String(mouse.execution.field3b64?.field0?.address?.toString(16));step(`hole${i}`,{x:900,y:100},false);}}
  context.diagnostic(JSON.stringify({home,after:after.filter((x,i)=>i===0||x!==after[i-1]).slice(0,60)}));
  assert.ok(home&&home.lair,'and runs back into a Back Yard hole');
-},{mice:true}));
+},{mice:true,primaryPet:BUILT_CAT}));
 
-// Opt-in (PETZ_MOUSE_PLAY=1; PETZ_MOUSE_PLAY_UPDATES, default 800): the saved
-// test male cat and the Family Room Mice run ordinary updates with the hand
+// Opt-in (PETZ_MOUSE_PLAY=1; PETZ_MOUSE_PLAY_UPDATES, default 800): the built
+// male cat and the Family Room Mice run ordinary updates with the hand
 // parked; the run records every cat goal whose first target (+8) is a Mouse,
 // and a Mouse held by the cat (+3c38). Synthetic: none.
-test('Family Room: the saved cat investigates a Mouse out of its hole (bounded natural run)',{skip:process.env.PETZ_MOUSE_PLAY!=='1'&&'set PETZ_MOUSE_PLAY=1'},context=>observePlayerInteraction(context,async owners=>{
+test('Family Room: the cat investigates a Mouse out of its hole (bounded natural run)',{skip:process.env.PETZ_MOUSE_PLAY!=='1'&&'set PETZ_MOUSE_PLAY=1'},context=>observePlayerInteraction(context,async owners=>{
  const {world,heap,step,actor,s,area}=owners,manager=world.global66a810;
  const mice=()=>heap.pointerWords(manager.field4c).slice(0,manager.field50).filter(isMouse);
  const limit=Number(process.env.PETZ_MOUSE_PLAY_UPDATES??800),seen=[],outs=[];let held=null,last='';
@@ -101,7 +109,8 @@ test('Family Room: the saved cat investigates a Mouse out of its hole (bounded n
  context.diagnostic(JSON.stringify({limit,outs,held,seen:seen.slice(0,80)}));
  assert.ok(mice().every(m=>m.execution.field3b64!==null),'every Mouse keeps a scene owner');
  assert.ok(outs.some(o=>!o.cockroach),'a Mouse comes out of its hole');
- // Observed (800 updates): Goal 47 investigateSprite at 99 toward a Mouse (updates
- // 363..741); its source is not traced. A 2,000-update run shows no catch.
+ // Observed with the built cat (800 updates): Goal 47 investigateSprite at 99 toward a Mouse (updates
+ // 268..620); its source is not traced. No Mouse is caught in these 800 updates (held is null); the earlier
+ // 2,000-update run with a saved cat showed no catch either.
  assert.ok(seen.some(e=>/^47\/\d+:/.test(e.goals)),'the cat takes Goal 47 (investigateSprite) toward a Mouse');
-},{mice:true}));
+},{mice:true,primaryPet:BUILT_CAT}));

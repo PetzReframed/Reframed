@@ -6,3 +6,10 @@ assets/** -text
 
 # Original resources retain their original whitespace as well.
 assets/** -whitespace
+
+# The vendored JPEG XL codec and its notices keep the exact bytes their recorded SHA-256 values describe.
+web/vendor/jxl* -text
+
+# The project's own pictures are JPEG XL files and keep their exact bytes.
+branding/** -text
+web/content/images/** -text

@@ -29,10 +29,10 @@ import {createNativePetContainerSelection} from '../web/native-pet-container-sel
 // in that time, as soon as the dog has passed phase 16 (or it would take the toy
 // out again in the same goal); the full hole buries it (+1a4 2, Host +14 49bdd0),
 // and the dog's refill then covers it.
-// The Beach sand (100,450..900,650) lies mostly below a 640x480 view, so once
-// the first hole is dug the player enlarges the window to 1024x768 (Shell
-// +2ac..+2b8, the client rectangle WM_SIZE's 479140 writes; the Node renderer
-// stays 640x480): the Banner no longer lies over the toys and the hole is in view. A second GoalDigUpSprite, given the hole as its second
+// The Beach sand (100,450..900,650) lies mostly below a 640x480 view, so the
+// player's window is 1024x768 before the dog digs (Shell +2ac..+2b8, the client
+// rectangle WM_SIZE's 479140 writes), with a renderer as large (displaySize): the
+// Banner no longer lies over the toys and the hole is in view. A second GoalDigUpSprite, given the hole as its second
 // target as its filter gives it, then digs the toy back up: Plan 21 digs
 // (action 274), picks the toy out through MyGet1AlpoByAdj(0, hole, -1) (+380
 // 4b61e0) and PickUpSprite4 (+6d0 4f4c10, action 277), and refills the hole
@@ -57,6 +57,9 @@ test('Beach: a dog given the dig goal digs a Sprite_Hole in the sand through ord
  // The open Case covers part of the dig rectangle; a hole dug there is on the shelf
  // (Pet +354 4b59e0) and BounceDock (4fbb20) then only stands (action 1).
  closeCase(owners,contents().find(a=>a.execution.field0===NATIVE_CASE_TABLES.root));
+ // The window is enlarged before the dog digs: a dig point below a 640x480 view would be clamped to its bottom
+ // edge, which a dog beside that point circles (see above).
+ Object.assign(owners.shell.field2ac,{left:0,top:0,right:1024,bottom:768});step('enlarge',{x:900,y:100},false);
  assert.ok(createNativeAreaPermissions(world).invoke(scene.room,scene.room.field0,0xb0,0).field4>0,'the Beach has dig rectangles (permission 0)');
  const registry=getNativeGoalRegistry(world),dig=Array.from({length:registry.field4},(_,i)=>i).find(i=>registry.field0[i]?.field0?.address===0x5be290);assert.ok(dig!==undefined,'GoalDigUpSprite is registered');
  // second: the goal's second target, which GoalDigUpSprite's filter (53bad0) sets to the hole GetHoleToDigUp finds.
@@ -84,8 +87,6 @@ test('Beach: a dog given the dig goal digs a Sprite_Hole in the sand through ord
  // brought there, since a hole at the view's bottom edge keeps a carried toy's centre above it.
  const box=a=>({left:a.execution.field140,top:a.execution.field144,right:a.execution.field148,bottom:a.execution.field14c}),centre=a=>{const b=box(a);return{x:(b.left+b.right)>>1,y:(b.top+b.bottom)>>1};};
  const inside=(p,b)=>p.x>=b.left&&p.x<b.right&&p.y>=b.top&&p.y<b.bottom,cursor=world.global66a338,{shell}=owners;
-  // The player enlarges the window now: at 640x480 the Banner's strip along the bottom edge lies over the sand's toys.
- Object.assign(owners.shell.field2ac,{left:0,top:0,right:1024,bottom:768});step('enlarge',{x:900,y:100},false);
  // A point of the toy that no other sprite in the scene covers (the press takes the topmost).
  const freePoint=(a,cover)=>{const b=box(a),others=cover.filter(o=>o!==a).map(box);for(let fy=.5;fy<.95;fy+=.1)for(let fx=.1;fx<.95;fx+=.05){const q={x:Math.round(b.left+(b.right-b.left)*fx),y:Math.round(b.top+(b.bottom-b.top)*fy)};if(!others.some(o=>inside(q,o)))return q;}return null;};
  const cover=contents().filter(a=>a!==hole),toy=cover.find(a=>a.execution.field0?.module?.container?.startsWith('Toyz/')&&(a.execution.flag365e&255)&&(a.execution.field3ae4|0)!==100&&a.execution.field3b64===scene.room&&freePoint(a,cover));assert.ok(toy,'a droppable toy the dog can take in its mouth lies free on the Beach'); //CharacterSprite +38c (4b6b10) refuses a sprite whose adjective 8 is 100 (the Beach Ball): the dog takes it out of the hole (+4b2c) and the goal ends without a pick-up or a refill
@@ -120,4 +121,4 @@ test('Beach: a dog given the dig goal digs a Sprite_Hole in the sand through ord
  for(let i=0;i<40;i++)step(`home${i}`,{x:100,y:100},false);
  go('Beach',()=>m.field4.fieldc===scene.room);assert.equal(m.field4.fieldc,scene.room,'and comes back');
  for(let i=0;i<40;i++)step(`back${i}`,{x:100,y:100},false);
-},DOG));
+},{...DOG,displaySize:[1024,768]}));

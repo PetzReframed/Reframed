@@ -9,7 +9,7 @@ import {createNativeWorldUpdate} from '../web/native-world-update.js';
 import {createNativePetDestruction} from '../web/native-pet-destruction.js';
 import {isNativeBreedVtable} from '../web/native-breed-startup-values.js';
 import {readFileSync} from 'node:fs';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {inspectPetAppearance,inspectPetHeader,inspectPetState} from '../../Petz5OnlineEditor/web/pet-save.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';

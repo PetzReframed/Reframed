@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';import path from 'node:path';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {createNativePetSaveAll} from '../web/native-pet-save-all.js';
 import {createNativePetSaveDeserialization} from '../web/native-pet-save-deserialization.js';
 import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../web/native-pet-save-input.js';

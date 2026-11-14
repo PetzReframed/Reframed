@@ -1,6 +1,6 @@
 import {createNativePetState13} from '../web/native-pet-state13.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {createNativePetGoalNotification} from '../web/native-pet-goal-notification.js';
 import {createNativeGoalTokens} from '../web/native-petting-cleanup.js';

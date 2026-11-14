@@ -14,6 +14,7 @@ import {isNativeBreedVtable} from '../web/native-breed-startup-values.js';
 import {createNativePetDestruction} from '../web/native-pet-destruction.js';
 import {createNativePetStateLocomotion} from '../web/native-pet-state-locomotion.js';
 import {createNativeTraitMapping} from '../web/native-trait-mapping.js';
+import {nativeGenomeValueAt} from '../web/native-genome-startup.js';
 import {createNativePetRestoredAdmission} from '../web/native-pet-restored-admission.js';
 import {createNativePlanTrickPreWait} from '../web/native-plan-trick-pre-wait.js';
 import {NATIVE_STARTUP_TRICK_TABLES} from '../web/native-pet-trick-selection.js';
@@ -60,7 +61,9 @@ function lesson({species,penalty=false,reward,boxName='Beef Treat Box'}){return 
  if(world.global66a348===null||world.global66a348===undefined){world.global66a348=world.allocateNativePetConstruction(1);world.global66a34c=0;world.global66a350=0;}
  for(const module of toys.modules.filter(m=>m.container===`Toyz/${boxName}.toy`)){const path='\\Resource\\'+module.container.replaceAll('/','\\');factory.invokeExport(module,factory.getProcAddress(module,'GetLoadInfo'),registry.toyVector,2,path,libraries.clone(createBorrowedNativeResourceLibrary([module])));}
  settle(300);
- // EventTreat's gate: GetTraitValue2(self, 16), Dogginess, must be exactly 100.
+ // EventTreat's gate: GetTraitValue2(self, 16), Dogginess, must be exactly 100. A dog's is; the cat built for the
+ // lesson gets its personality base (+5bb84, trait 16) set to 100, as the cheat's Set trait does.
+ if(species==='cat')nativeGenomeValueAt(heap.readPointer(info.field5bb84,4),32,16).field4=100;
  assert.equal(createNativeTraitMapping(actor,world).value(16,actor),100,'Dogginess is 100');
  const listening=()=>{const d=createNativePetStateLocomotion(world).invoke(actor,s.field0,0x908);return d===null||d===0||d.flag17===0;};
  const idlePoint={x:shell.field2f8,y:shell.field2fc};
@@ -150,8 +153,9 @@ function lesson({species,penalty=false,reward,boxName='Beef Treat Box'}){return 
   if(c.goal===102&&c.plan===103&&c.phase>=8&&c.phase<=10){
    const gap=mouthGap(),distance=p=>Math.hypot(gap.x-(p.x-shell.field2f8),gap.y-(p.y-shell.field2fc));
    if(distance(motion)<40){
-    const choices=[[80,0],[-80,0],[0,-80],[0,80]].map(([dx,dy])=>({x:Math.max(caseRight+40,Math.min(edge-40,point.x+dx)),y:Math.min(shell.field2ac.bottom-30,point.y+dy)}));
-    const safe=choices.filter(p=>p.y>createNativePetRestoredAdmission(world).floor(area,area.field0,{field0:p.x,field4:p.y})+15&&distance({x:p.x-30,y:p.y})>=40&&distance({x:p.x+30,y:p.y})>=40).sort((a,b)=>distance(b)-distance(a))[0];
+    // 80 pixels away first; 160 when the Case keeps every 80-pixel choice above the floor line.
+    const choices=d=>[[d,0],[-d,0],[0,-d],[0,d]].map(([dx,dy])=>({x:Math.max(caseRight+40,Math.min(edge-40,point.x+dx)),y:Math.min(shell.field2ac.bottom-30,point.y+dy)}));
+    const safe=[80,160].map(d=>choices(d).filter(p=>p.y>createNativePetRestoredAdmission(world).floor(area,area.field0,{field0:p.x,field4:p.y})+15&&distance({x:p.x-30,y:p.y})>=40&&distance({x:p.x+30,y:p.y})>=40).sort((a,b)=>distance(b)-distance(a))[0]).find(Boolean);
     assert.ok(safe,'a visible hand position clears the mouth and shake endpoints');
     motion=point=safe;spot.x=safe.x;spot.y=safe.y;label='keepClear';log.push(`keep clear at ${tick}, ${stage}, phase ${c.phase}`);
    }

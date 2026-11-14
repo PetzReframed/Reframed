@@ -10,6 +10,7 @@ import unittest
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (petz/runtime_config.py)
 from deploy.server import GameServer, production_handler
 from petz.browser_i18n import IMPORT
 from petz.crash_reports import CrashReportConfig

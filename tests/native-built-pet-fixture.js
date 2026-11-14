@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';import {fileURLToPath} from 'node:url';import {createHash} from 'node:crypto';import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';import {fileURLToPath} from 'node:url';import {createHash} from 'node:crypto';import {existsSync,readFileSync} from 'node:fs';
 import {createAdoptionAudioFixture,createAdoptionTestAudioContext} from './native-adoption-audio-fixture.js';
 import {runNativeSavedPetWorldFixture} from './native-saved-pet-world-fixture.js';
 import {createNativeAdoptionPetInsertion} from '../web/native-adoption-pet-insertion.js';
@@ -16,9 +16,13 @@ import {createNativeWorldRendererSurfaces} from '../web/native-world-renderer-su
 import {createNativeLineScanlines} from '../web/native-line-scanlines.js';
 import {createNativeBallzDrawing} from '../web/native-ballz-drawing.js';
 import {installNativeWorldFrameScratch} from './native-world-frame-fixture.js';
+import {createNativeLnzLoading} from '../web/native-lnz-loading.js';
+import {nativePigsBunniesFilePath} from '../web/native-pigs-bunnies.js';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
 export const nativeSavedPetWorldPython=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;
+// Whether a pet can be built here: the imported originals and the project Python, as the saved-pet world needs them.
+export const nativeBuiltPetAvailable=()=>existsSync(nativeSavedPetWorldPython)&&existsSync(`${root}/build/assets/source/manifest.json`);
 // The resource packet a saved-pet world starts from. primary and companion are breed file stems.
 export function nativeSavedPetWorldSource({companion=null,primary=null,mice=false}={}){
  const args=[companion?`companion=${JSON.stringify(companion)}`:'',primary?`primary=${JSON.stringify(primary)}`:'',mice?'mouse=True':''].filter(Boolean).join(',');
@@ -39,9 +43,14 @@ const text=(owner,value)=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).con
 // age and traits, written through the trait setter as the launch aging does.
 // {name, species:'cat'|'dog', breed, sex:'male'|'female', age, traits:{index:value}}
 // Trait 8 is age; left out, age stays the 12 Adopt Now gives.
-async function adopt({name,species='cat',breed,sex,age=null,traits={}}){
+// lnzSeed: the LnZ seed of the new pet's adult look (470390's argument), answered at that load; left out, the
+// adoption's own draw. pigsBunnies: the home has adoptable pigs and bunnies on (native-pigs-bunnies.js).
+// housemate: a pet built earlier that already lives in this home. Its save is in the Adopted Petz folder, so
+// startup loads it into the pet registry and the new pet gets an ID of its own, as a player's second pet does;
+// two pets adopted in empty homes would both get the first ID.
+async function adopt({name,species='cat',breed,sex,age=null,traits={},lnzSeed=null,pigsBunnies=false},housemate=null){
  assert.ok(['cat','dog'].includes(species)&&['male','female'].includes(sex)&&typeof name==='string'&&typeof breed==='string','built pet spec');
- const definitionPath=species==='dog'?`\\Resource\\Dogz\\${breed}.dog`:`\\Resource\\Catz\\${breed}.cat`,source=nativeSavedPetWorldSource({primary:breed}),now=()=>ADOPTED_SECONDS*1000;
+ const definitionPath=species==='dog'?`\\Resource\\Dogz\\${breed}.dog`:`\\Resource\\Catz\\${breed}.cat`,source=nativeSavedPetWorldSource({primary:breed,companion:housemate?.breed??null}),now=()=>ADOPTED_SECONDS*1000;
  const buildPet=async({world,heap,shell})=>{
   Object.assign(world,createBrowserSystemTime({now}).hostServices,createBrowserCrtTime(heap,{now}).hostServices);
   // Only the sex draw is answered; the trick memory before it keeps its own draws.
@@ -60,12 +69,13 @@ async function adopt({name,species='cat',breed,sex,age=null,traits={}}){
   for(const n of['global6597e4','global6597f0','global6597f4'])world[n]??=null;
   const owner=heap.registerStaticStorage(new Uint8Array(256));world.global658e10=heap.bytes(owner,0,64);world.global659104=heap.bytes(owner,64,64);world.global659424=heap.bytes(owner,128,128);
   const adoption=world.global66aacc,catalog=nativeLoadInfoRows(world.global66a598);
-  const index=catalog.findIndex(row=>String.fromCharCode(...row.field202.subarray(0,row.field202.indexOf(0)))===definitionPath);assert.ok(index>=0,definitionPath);
+  const catalogPath=nativePigsBunniesFilePath('C:\\Petz'+definitionPath,pigsBunnies).slice(7),index=catalog.findIndex(row=>String.fromCharCode(...row.field202.subarray(0,row.field202.indexOf(0)))===catalogPath);assert.ok(index>=0,catalogPath);
   // Outside screen saver mode (Shell +2b), where a pet's ID would start at 4000 (InitAlpo) and the Case's pet
   // commands take 3000..3999 only. The new pet then waits to walk in through the Door (+3e0c, pet bootstrap);
   // that entrance is not run here, so the byte Adopt Now tests is cleared as the entrance state clears it.
   shell.field274=0;shell.flag2b=0;adoption.execution.field3d04=0;
-  assert.equal(createNativeAdoptionPetInsertion(world).insert(adoption,3000+index,1,1),true);
+  if(lnzSeed!==null){let first=true;world.loadPetLnzMember=(_pet,lnz,path,reference,seed)=>{createNativeLnzLoading(world).load(lnz,path,reference,first?lnzSeed:seed);first=false;};}
+  try{assert.equal(createNativeAdoptionPetInsertion(world).insert(adoption,3000+index,1,1),true);}finally{if(lnzSeed!==null)delete world.loadPetLnzMember;}
   const pet=adoption.execution.field3ce4.fieldc;pet.execution.flag3e0c=0;
   let bytes=null;
   const task=createNativeAdoptionAdoptNow(world).adopt(adoption);
@@ -83,9 +93,14 @@ async function adopt({name,species='cat',breed,sex,age=null,traits={}}){
   return bytes;
  };
  const audio=createAdoptionAudioFixture(createAdoptionTestAudioContext(),source.sounds);
- const bytes=await runNativeSavedPetWorldFixture({source,buildPet,definitionPath,audio,assert,digest:b=>createHash('sha256').update(b).digest('hex'),familyMode:2});
- return{name,breed,definitionPath,bytes,stat:{mtime:ADOPTED_SECONDS,ctime:ADOPTED_SECONDS}};
+ const companion=housemate?{name:housemate.name,bytes:housemate.bytes.slice(),definitionPath:housemate.definitionPath,stat:housemate.stat}:null;
+ const bytes=await runNativeSavedPetWorldFixture({source,buildPet,definitionPath,companion,audio,assert,digest:b=>createHash('sha256').update(b).digest('hex'),familyMode:2,pigsBunnies});
+ return{name,breed,definitionPath,bytes,pigsBunnies,stat:{mtime:ADOPTED_SECONDS,ctime:ADOPTED_SECONDS}};
 }
+// The owner's saved test pets as built pets: each file's species, breed, sex and age in the pin
+// (local/fixture-pets/2026-11-01). Nothing else is copied: personality, look, ID and GUID are the new pet's own,
+// and it has no relationships or event history yet.
+export const BUILT_PETS=Object.freeze({Pouncer:{name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33},Jeep:{name:'Jeep',species:'cat',breed:'Siamese',sex:'female',age:45},Jester:{name:'Jester',species:'cat',breed:'Calico',sex:'female',age:51},Chip:{name:'Chip',species:'dog',breed:'Scottie',sex:'male',age:51},Lass:{name:'Lass',species:'dog',breed:'Scottie',sex:'female',age:51}});
 const built=new Map();
-// One adoption per spec in a test process; callers receive the same pet.
-export function buildNativePet(spec){const key=JSON.stringify(spec);if(!built.has(key))built.set(key,adopt(spec));return built.get(key);}
+// One adoption per spec (and housemate) in a test process; callers receive the same pet.
+export function buildNativePet(spec,housemate=null){const key=JSON.stringify([spec,housemate?.name??null]);if(!built.has(key))built.set(key,adopt(spec,housemate));return built.get(key);}

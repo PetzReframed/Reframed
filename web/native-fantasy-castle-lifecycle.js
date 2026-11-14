@@ -34,7 +34,10 @@ const CAT_NIGHT_LIGHT='\\Resource\\Toyz\\Cat Night Light.toy'; //10007154 -> 100
 const cstring=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 export const NATIVE_FANTASY_CASTLE_MINI_GAME_RECT=Object.freeze(MINI_GAME_RECT);
 // Test hook (documented in testing.md, "Scene module travel"): world.forceNativeFantasyCastleThemedToy
-// ('Unicorn' or 'Cat Night Light') makes InitTempAlpo take that branch; its draws are still made.
+// ('Unicorn' or 'Cat Night Light') makes InitTempAlpo take that branch; its draws are still made. Cheat Options >
+// Rooms > Room items (browser-cheat-room-items.js) sets it around one InitTempAlpo to make the chosen toy now.
+// InitTempAlpo's toys by Shell +278 (Catz, Dogz, both), by the names the hook takes.
+export const NATIVE_FANTASY_CASTLE_THEMED_TOYS=Object.freeze([['Cat Night Light'],['Unicorn'],['Cat Night Light','Unicorn']].map(Object.freeze));
 export function createNativeFantasyCastleLifecycle(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native Fantasy Castle lifecycle requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native Fantasy Castle lifecycle requires synchronous ${n}.`);return r;},nil=x=>x===null||x===0;
  const shell=()=>call('getShlGlobals'),rand=()=>call('nextRandom')>>2;

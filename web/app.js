@@ -11,10 +11,12 @@ document.documentElement.lang=i18n.locale;
 const bootStatus=document.getElementById('bootstrap-status');
 bootStatus.textContent=i18n.t('progress.bootstrapSettings');
 try{
- const [uiConfiguration,helpMenu,introPages]=await Promise.all([loadUiConfiguration(),loadBrowserHelpMenu(),loadIntroPages()]);
+ // An Intro page's JPEG XL picture is decoded once the page is up, not before it starts (browser-intro-pages.js), and
+ // not at all when the start skips the Intro pages.
+ const later=[],[uiConfiguration,helpMenu,introPages]=await Promise.all([loadUiConfiguration(),loadBrowserHelpMenu(),loadIntroPages(undefined,undefined,undefined,{later:work=>later.push(work)})]);
  bootStatus.textContent=i18n.t('progress.bootstrapInterface');
  const {mountNativeApplicationPage}=await import('./native-application-page.js');
- applicationSession=mountNativeApplicationPage(document.body,{i18n,language,uiConfiguration:{...uiConfiguration,introPages},helpMenu});
+ applicationSession=mountNativeApplicationPage(document.body,{i18n,language,uiConfiguration:{...uiConfiguration,introPages},helpMenu,introPictures:uiConfiguration.skipPregame===true?null:Promise.all(later.map(work=>work()))});
 }catch(error){
  bootStatus.textContent=i18n.t('error.bootstrap');bootStatus.setAttribute('role','alert');
  // A browser that lacks what the page itself needs is told what (browser-capabilities.js), with the diagnostics page.

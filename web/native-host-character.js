@@ -31,6 +31,9 @@ import {createNativeRoomHostList,markNativeRoomHostKind,nativeRoomHostKind,nativ
 // (not the hosts already here), a second host is the other kind (the species draw is still made; none comes when that
 // kind is here too or the game has no such animal), and its arrival banner waits while the mailbox still holds one.
 // world.nativeHostsWithManyPets (port option, off by default) drops the more-than-two-pets rule at any limit.
+// Local Files' Hosts boxes (port addition, native-content-switch.js): a host the player switched off is not made. Every
+// draw is still made; the room's other host comes in its place when that one is on, is not here and is an animal this
+// game has, and none comes otherwise. A called host that is off does not come.
 // The Back Yard asks for the Fantasy Castle's pig and bunny (0x3fc/0x3fd), and the original
 // skips MoveAlpoToHere for those ids, so its host is never put in a scene. A room policy
 // allowing the existing visitors admits them independently of adoptable special breeds.
@@ -63,6 +66,8 @@ export function createNativeHostCharacter(world){
    if(!accept(draw())||!accept(draw())){h.releaseStackStorage(raw);return null;}
    const mode=shell().field278,drawn=mode===1||(mode===2&&draw()<50);let dog=called===undefined?drawn:called==='dog';
    if(here.length){if(called===undefined&&here.includes(dog?'dog':'cat'))dog=!dog;if(here.includes(dog?'dog':'cat')||(dog?mode===0:mode===1)){h.releaseStackStorage(raw);return null;}}
+   const off=isDog=>world.nativeContentSwitch?.has('hostz',isDog?dogLnz:catLnz)===true;
+   if(off(dog)){if(called!==undefined||off(!dog)||here.includes(dog?'cat':'dog')||(dog?mode===1:mode===0)){h.releaseStackStorage(raw);return null;}dog=!dog;}
    const [id,file,events,mix]=dog?[dogId,dogLnz,dogBanner,dogMix]:[catId,catLnz,catBanner,catMix];
    copyNativeLoadInfoBytes(info,breedLoadInfo(id),0x430);put(lnz,text(lnz)+file);put(banner,text(banner)+events);
    info.field0=call('mapNativeLoadInfoId',3000); //GetNewSessionID(3000)

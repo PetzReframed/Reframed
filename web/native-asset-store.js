@@ -1,5 +1,8 @@
 // Load on demand (port addition, deployment setting PETZ_ASSET_DELIVERY; docs assets-and-running.md).
-// 'all' (the default) is the unchanged start: every byte file of the bundle before the game is made.
+// 'all' (the default) is the unchanged start: every byte file of the bundle before the game is made. A byte file that
+// travels only as its JPEG XL form (docs jpeg-xl-pictures.md, "Shipped pictures") and that a room owns is downloaded
+// then but rebuilt only when its room is first entered, through the same gate as 'rooms' (store mode 'all', without
+// the background queue: nothing is left to download).
 // The plan: a room's byte files (its Area/<room>.env and the Petz 5 Rez.dll segments of its host and mini-game)
 // are the only files that may arrive after the start; every other file is in the start set. A room's files are
 // needed from the moment its Area is entered (virtual +0x70), which happens in two places only: Oberon initialize
@@ -9,13 +12,24 @@
 // carries a copy of each as a `files` row under HEADS, in the small start file '@heads'.
 // 'rooms': the start loads the start set and the Family Room; the saved room is loaded before initialize and any
 // other room in the update that builds it (an 'assets' task intent: the world is held, nothing is replayed). A
-// row or file of a room that is not loaded cannot be read: the registry and the filesystem throw.
+// row or file of a room that is not loaded cannot be read: the registry and the filesystem throw. After the start
+// the other rooms' files are fetched in the background into the loader's cache (not into memory), unless the
+// player's switch, the deployment (PETZ_ASSET_BACKGROUND) or a Save-Data connection says no.
 // 'shadow' loads everything as 'all' does and only keeps the ledger a 'rooms' session would have: a native read
 // of a row or file outside it is recorded (diagnostics().violations) and the game goes on with the real bytes.
-import {loadNativeApplicationPayload,openNativeApplicationBundle} from './native-application-loader.js';
-// 'rooms' is implemented below and exercised by tests, but is not an accepted setting yet: a start reads the first
-// DWORD of every room file (UserAreaFindFiles::Accept), which needs a head copy the bundle does not carry.
-export const NATIVE_ASSET_DELIVERY=Object.freeze(['all','shadow']);
+import {openNativeApplicationBundle} from './native-application-loader.js';
+export const NATIVE_ASSET_DELIVERY=Object.freeze(['all','shadow','rooms']);
+// General Options > "Download rooms in the background" (rooms delivery): on unless the deployment turns it off
+// or the connection asks to save data; the player's own choice is kept per browser and wins over both.
+export const NATIVE_ASSET_BACKGROUND_KEY='petz-port.asset-background';
+export function createNativeAssetBackgroundSetting({storage=null,fallback=true,saveData=globalThis.navigator?.connection?.saveData===true}={}){
+ let chosen=null;try{chosen=storage?.getItem(NATIVE_ASSET_BACKGROUND_KEY)??null;}catch{}
+ let enabled=chosen==='true'||(chosen!=='false'&&fallback===true&&!saveData);const listeners=new Set();
+ return Object.freeze({get enabled(){return enabled;},set(value){value=value===true;if(value===enabled)return;enabled=value;try{storage?.setItem(NATIVE_ASSET_BACKGROUND_KEY,String(value));}catch{}for(const listener of listeners)listener(value);},subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);}});
+}
+// A manifest-listed file the server no longer has (404/410; the development server answers 422): a later release
+// replaced the bundle and the copies kept for running sessions (deploy/bundle_retention.py) are gone too.
+const gone=error=>[404,410,422].includes(error?.status);
 const HEADS='C:/Petz/Resource/@heads/',PACKET_CACHE='petz-native-application-packets-v2',VERIFIED='X-Petz-Verified-Sha256';
 // Packet key of each room and the packets whose Petz 5 Rez.dll segments its mini-game reads (Scarab Crunch also
 // reads SCARBSMOKE of the shared miniGames packet, so every mini-game room takes that segment).
@@ -97,9 +111,17 @@ const ansi=bytes=>{const end=bytes.indexOf(0);return String.fromCharCode(...byte
 const hex=buffer=>Array.from(new Uint8Array(buffer),byte=>byte.toString(16).padStart(2,'0')).join('');
 // bundle (rooms): the opened bundle {files,present,loadModules,attach}; pending: deferNativeAssetRows' result;
 // heads: the head rows (shadow: which rows are heads; without any, the rule nativeAssetHeadRow).
-export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=null,pending=new Map(),present=plan.start,base='/api/native-application/',cryptoImpl=globalThis.crypto,fetchImpl=(...args)=>fetch(...args),cacheStorage=(()=>{try{return globalThis.caches;}catch{return null;}})(),clock=globalThis,onStatus=()=>{}}){
- const rooms=mode==='rooms',ledger=new Set(present),violations=[],known=new WeakMap(),installing=new Map(),controller=new AbortController();
- let world=null,sceneName=null,register=null,registry=null,freeze=null,thaw=null,reads=0,waits=0,waited=0,gates=0,background=null,backgroundState='idle',wanted=null;
+export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=null,pending=new Map(),present=plan.start,base='/api/native-application/',cryptoImpl=globalThis.crypto,cacheStorage=(()=>{try{return globalThis.caches;}catch{return null;}})(),clock=globalThis,events=globalThis,onStatus=()=>{}}){
+ // gated: a room's files are registered when it is entered ('rooms'; 'all' for the rooms' JPEG XL forms).
+ const rooms=mode==='rooms',gated=rooms||mode==='all',ledger=new Set(present),violations=[],known=new WeakMap(),installing=new Map(),controller=new AbortController(),onDevice=new Set(),lost=new Set(),listeners=new Set(),resume=[];
+ let world=null,sceneName=null,register=null,registry=null,freeze=null,thaw=null,reads=0,waits=0,waited=0,gates=0,holding=0,queue=null,enabled=true,started=false,forced=false,backgroundState='idle',wanted=null,wire=null,seeded=null;
+ const notify=()=>{for(const listener of listeners)try{listener();}catch{}};
+ // A pause that ends early when the browser reports a connection again, and with a rejection when the store closes.
+ const pause=ms=>new Promise((resolve,reject)=>{
+  if(controller.signal.aborted){reject(controller.signal.reason);return;}
+  const end=()=>{clock.clearTimeout(timer);controller.signal.removeEventListener('abort',stop);events.removeEventListener?.('online',end);resolve();},stop=()=>{clock.clearTimeout(timer);events.removeEventListener?.('online',end);reject(controller.signal.reason);},timer=clock.setTimeout(end,ms);
+  controller.signal.addEventListener('abort',stop,{once:true});events.addEventListener?.('online',end,{once:true});
+ });
  const room=name=>plan.rooms.get(String(name).toLowerCase())??null;
  const resident=file=>ledger.has(file);
  const where=()=>{let tick=null,area=null;try{tick=world?.getShlGlobals?.()?.field368??null;const scene=world?.global66a820;area=scene&&sceneName?sceneName(scene):null;}catch{}return{tick,area};};
@@ -119,7 +141,7 @@ export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=n
  // is called from the update) and freeze()/thaw(), which stop the tick clock while a gate waits.
  function bindRuntime({registry:owner,observe,register:fill,filesystem,world:game,sceneName:name,freeze:stop=null,thaw:go=null}){
   world=game;sceneName=name;registry=owner;register=fill;freeze=stop;thaw=go;
-  if(!rooms){
+  if(!gated){
    observe(owner,read);
    // The runtime filesystem reports every accessor of a file's bytes (fopen, which CreateFile and the CRT reads go
    // through; the ifstream input past the head; fileBytes). An injected filesystem without the guard: its fopen.
@@ -143,15 +165,25 @@ export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=n
   pending.delete(file);ledger.add(file);
  }
  // rooms: resolves when every named file is loaded and registered. A transfer that fails is tried again for as
- // long as the store lives (2 s, then up to 30 s apart): the caller is a held world, which must not go on without.
+ // long as the store lives (2 s, then up to 30 s apart, at once when the browser is online again): the caller is
+ // a held world, which must not go on without. onStatus: loading (with percent), waiting (no connection),
+ // updated (the server no longer has the file: only a reload helps), ready. The background queue starts no
+ // transfer meanwhile. A JPEG XL form that does not rebuild its file (Error.jxl: the loader has named the file on the
+ // console) is no transfer failure: it is thrown, so the held world fails and the page reports the error.
  async function require(files,what){
   const missing=files.filter(file=>!ledger.has(file));if(!missing.length)return;
-  for(let delay=2000;;delay=Math.min(delay*2,30000)){
-   try{onStatus({state:'loading',room:what,files:missing.slice()});await bundle.loadModules(missing.filter(file=>!bundle.present(file)));break;}
-   catch(error){if(controller.signal.aborted||error?.name==='AbortError')throw error;onStatus({state:'waiting',room:what,error:String(error?.message??error)});await new Promise((resolve,reject)=>{const timer=clock.setTimeout(resolve,delay);controller.signal.addEventListener('abort',()=>{clock.clearTimeout(timer);reject(controller.signal.reason);},{once:true});});}
-  }
-  for(const file of missing){let job=installing.get(file);if(!job){job=install(file).finally(()=>installing.delete(file));installing.set(file,job);}await job;}
-  onStatus({state:'ready',room:what});
+  holding++;
+  try{
+   for(let delay=2000;;delay=Math.min(delay*2,30000)){
+    try{
+     const names=missing.filter(file=>!bundle.present(file));onStatus({state:'loading',room:what,files:missing.slice(),percent:0});
+     if(names.length)await bundle.loadModules(names,{onProgress:event=>{if(event?.bytes?.total>0)onStatus({state:'loading',room:what,files:missing.slice(),percent:Math.min(100,Math.floor(event.bytes.loaded*100/event.bytes.total))});}});
+     break;
+    }catch(error){if(controller.signal.aborted||error?.name==='AbortError'||error?.jxl===true)throw error;onStatus({state:gone(error)?'updated':'waiting',room:what,error:String(error?.message??error)});await pause(delay);}
+   }
+   for(const file of missing){let job=installing.get(file);if(!job){job=install(file).finally(()=>installing.delete(file));installing.set(file,job);}await job;}
+  }finally{if(!--holding)for(const go of resume.splice(0))go();}
+  onStatus({state:'ready',room:what});notify();
  }
  // Before Oberon initialize: the rooms it can enter are the Family Room (its fallback) and the saved room; a
  // name that is no room of the game is a custom playscene, an Area of the Editor's module.
@@ -162,7 +194,7 @@ export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=n
  }
  function beforeInitialize(){
   const entries=startRooms(),files=[...new Set(entries.flatMap(entry=>entry.files))];
-  if(!rooms){for(const file of files)ledger.add(file);return undefined;}
+  if(!gated){for(const file of files)ledger.add(file);return undefined;}
   return require(files,entries.at(-1)?.name??null);
  }
  // The update that follows SetArea, before the old room is left: `scene` is the pending Area, `custom` whether it
@@ -170,7 +202,7 @@ export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=n
  // are registered, else the task intent the update yields; resolve(intent) is its asynchronous answer.
  function sceneGate(scene,custom){
   const entry=custom?room('Editor'):room(sceneName(scene));if(!entry)return null;
-  if(!rooms){for(const file of entry.files)ledger.add(file);return null;}
+  if(!gated){for(const file of entry.files)ledger.add(file);return null;}
   const missing=entry.files.filter(file=>!ledger.has(file));gates++;
   return missing.length?Object.freeze({kind:'assets',room:entry.name,files:Object.freeze(missing)}):null;
  }
@@ -184,55 +216,75 @@ export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=n
   return true;
  }
  // rooms, background: the files no gate has asked for yet are fetched one at a time into the loader's own cache
- // (verified; not into memory), the room last asked for first, so that a later gate reads them from the device.
+ // (bundle.prefetch: verified, not into memory), the room last asked for first, so that a later gate reads them
+ // from the device. `kept`: loaded, or known to be in that cache (an earlier visit's copy is found by its
+ // verified mark, asked once; without a working cache nothing is fetched ahead: it would be thrown away).
  const cacheUrl=file=>new URL(base+file,globalThis.location?.href??'http://localhost/').href;
- async function prefetch(part){
-  const cache=await cacheStorage.open(PACKET_CACHE),url=cacheUrl(part.file),stored=await cache.match(url);
-  if(stored?.headers.get(VERIFIED)===part.sha256)return false;
-  let response=await fetchImpl(base+part.file+'?nostore',{signal:controller.signal});if(response.status===400)response=await fetchImpl(base+part.file,{signal:controller.signal});
-  if(!response.ok)throw Error(`Cannot load native application resources (${response.status}).`);
-  const bytes=await response.arrayBuffer();
-  if(bytes.byteLength!==part.size||hex(await cryptoImpl.subtle.digest('SHA-256',bytes))!==part.sha256)throw Error(`Native application resource checksum mismatch: ${part.name}.`);
-  await cache.put(url,new Response(bytes,{headers:{'Content-Type':'application/octet-stream',[VERIFIED]:part.sha256}}));return true;
- }
- function startBackground({delay=5000}={}){
-  if(!rooms||background||!cacheStorage)return background;
-  const parts=new Map(bundle.files.map(part=>[part.name,part])),done=new Set();
-  const next=()=>{const order=[...(wanted?wanted.files:[]),...[...plan.rooms.values()].flatMap(entry=>entry.files)];return order.find(file=>!ledger.has(file)&&!done.has(file)&&!bundle.present(file))??null;};
-  background=(async()=>{
-   backgroundState='waiting';await new Promise(resolve=>clock.setTimeout(resolve,delay));
-   for(let failures=0,file;!controller.signal.aborted&&(file=next())!==null;){
-    backgroundState='loading';
-    try{await prefetch(parts.get(file));done.add(file);failures=0;}
-    catch(error){if(controller.signal.aborted)break;backgroundState='retrying';await new Promise(resolve=>clock.setTimeout(resolve,Math.min(5000*2**failures++,300000)));}
-   }
-   backgroundState=controller.signal.aborted?'stopped':'complete';
+ const kept=file=>ledger.has(file)||onDevice.has(file);
+ // A file that travels as its JPEG XL form (part.jxl) is on the device as that form.
+ const marked=async(cache,file)=>(await cache.match(cacheUrl(file.file)))?.headers.get(VERIFIED)===file.sha256;
+ const seed=()=>seeded??=(async()=>{
+  try{Promise.resolve(bundle.sizes?.()).then(value=>{if(value?.files&&typeof value.files==='object'){wire=value.files;notify();}},()=>{});const cache=await cacheStorage.open(PACKET_CACHE);for(const part of bundle.files)if(plan.deferred.has(part.name)&&!kept(part.name)&&await marked(cache,part.jxl??part))onDevice.add(part.name);return true;}
+  catch{return false;}finally{notify();}
+ })();
+ const next=()=>[...(wanted?wanted.files:[]),...[...plan.rooms.values()].flatMap(entry=>entry.files)].find(file=>!kept(file)&&!lost.has(file))??null;
+ // The queue runs from the game's start (startBackground) while the switch is on (setBackground; on unless told
+ // otherwise), or until everything is there once "Download everything now" was pressed (downloadAll). A failure
+ // is tried again 5 s to 5 min later, at once when the browser is online again; a file the server no longer has
+ // is left out.
+ function run(){
+  if(!rooms||controller.signal.aborted||!cacheStorage||typeof bundle.prefetch!=='function')return queue??Promise.resolve();
+  return queue??=(async()=>{
+   try{
+    if(!await seed()){backgroundState='unavailable';return;}
+    for(let failures=0,file;(enabled||forced)&&(file=next())!==null;){
+     if(holding){backgroundState='paused';await new Promise(resolve=>resume.push(resolve));continue;}
+     backgroundState='loading';notify();
+     try{await bundle.prefetch([file]);onDevice.add(file);failures=0;}
+     catch(error){if(controller.signal.aborted)throw error;if(gone(error)){lost.add(file);continue;}backgroundState='retrying';notify();await pause(Math.min(5000*2**failures++,300000));}
+    }
+    backgroundState=next()!==null?'off':lost.size?'updated':'complete';
+   }catch{backgroundState='stopped';}
+   finally{forced=false;queue=null;notify();}
   })();
-  return background;
  }
- function dispose(){controller.abort(new DOMException('Native asset store was closed.','AbortError'));}
- const store=Object.freeze({mode,bindRuntime,beforeInitialize,sceneGate,sceneRequested,resolve,resident,startBackground,dispose,
-  diagnostics:()=>({mode,reads,gates,waits,waitedMs:Math.round(waited),background:backgroundState,ledger:[...ledger],pending:[...pending.keys()],violations:[...violations]})});
+ function startBackground({delay=5000}={}){started=true;return!enabled?Promise.resolve():delay>0?pause(delay).then(run,()=>{}):run();}
+ function setBackground(value){enabled=value===true;if(enabled&&started)void run();}
+ function downloadAll(){forced=true;return run();}
+ // For the options panel: bytes of the bundle's byte files on this device and in all (as they travel, when the
+ // server tells: bundle.sizes(); else raw; a file with a JPEG XL form by its form), and what the queue is doing.
+ function snapshot(){
+  let loaded=0,total=0;if(rooms&&cacheStorage)void seed();
+  for(const part of bundle?.files??[]){const shipped=part.jxl??part,size=wire?.[shipped.file]??shipped.size;total+=size;if(!plan.deferred.has(part.name)||kept(part.name))loaded+=size;}
+  return{loaded,total,complete:loaded===total,background:backgroundState,enabled,forced,downloading:queue!==null};
+ }
+ function dispose(){controller.abort(new DOMException('Native asset store was closed.','AbortError'));for(const go of resume.splice(0))go();}
+ const store=Object.freeze({mode,bindRuntime,beforeInitialize,sceneGate,sceneRequested,resolve,resident,startBackground,setBackground,downloadAll,snapshot,subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},dispose,
+  diagnostics:()=>({mode,reads,gates,waits,waitedMs:Math.round(waited),background:backgroundState,ledger:[...ledger],onDevice:[...onDevice],pending:[...pending.keys()],violations:[...violations]})});
  return store;
 }
-// The start's payload and, unless the delivery is 'all' (or the bundle cannot be loaded on demand), its asset store.
+// The start's payload and, unless the delivery is 'all' with no JPEG XL form (or the bundle cannot be loaded on
+// demand), its asset store.
 export async function loadNativeApplicationAssets({delivery='all',onStatus,...options}={}){
- if(!NATIVE_ASSET_DELIVERY.includes(delivery)&&!(delivery==='rooms'&&options.unreleased===true))throw Error('Invalid asset delivery setting.');
- if(delivery==='all'){const payload=await loadNativeApplicationPayload(options);takeNativeAssetHeads(payload);return{payload,assets:null};}
+ if(!NATIVE_ASSET_DELIVERY.includes(delivery))throw Error('Invalid asset delivery setting.');
  const base=(options.manifestUrl??'/api/native-application/manifest.json').replace(/[^/]*$/,''),sizes=new Map();let skipped=0,skippedFiles=0;
  // The transport's totals count every file of the manifest: the files this start leaves out are taken off.
  const onProgress=typeof options.onProgress==='function'?progress=>options.onProgress(progress?.bytes?{...progress,files:{done:progress.files.done,count:Math.max(progress.files.done,progress.files.count-skippedFiles)},bytes:{loaded:progress.bytes.loaded,total:Math.max(progress.bytes.loaded,progress.bytes.total-skipped)}}:progress):undefined;
  const bundle=await openNativeApplicationBundle({...options,...(onProgress?{onProgress}:{})});
- if(!bundle.files.length){await bundle.loadModules();const payload=bundle.payload();takeNativeAssetHeads(payload);return{payload,assets:null};}
+ const formed=new Set(bundle.files.filter(part=>part.jxl).map(part=>part.name));
+ if(!bundle.files.length||delivery==='all'&&!formed.size){await bundle.loadModules();const payload=bundle.payload();takeNativeAssetHeads(payload);return{payload,assets:null};}
  const payload=bundle.payload({partial:true}),heads=takeNativeAssetHeads(payload),index=indexNativeAssetReferences(payload),plan=createNativeAssetPlan(bundle);
  const everything=async()=>{skipped=0;skippedFiles=0;await bundle.loadModules();bundle.attach(payload);for(const row of heads.values())bundle.attach(row);};
  if(delivery==='shadow'||!heads.size||!plan.rooms.has('family room')){await everything();return{payload,assets:delivery==='shadow'?createNativeAssetStore({mode:'shadow',plan,index,heads}):null};}
  for(const part of bundle.files)sizes.set(part.name,part.size);
- const start=[...new Set([...plan.start,...plan.rooms.get('family room').files])];
- for(const [name,size] of sizes)if(!start.includes(name)){skipped+=size;skippedFiles++;}
- await bundle.loadModules(start);bundle.attach(payload);for(const row of heads.values())bundle.attach(row);
+ // rooms: the start set and the Family Room now, any other room's files when it is entered. all: every file now, but
+ // another room's JPEG XL forms only downloaded (kept as forms) and rebuilt when the room is entered.
+ const first=new Set([...plan.start,...plan.rooms.get('family room').files]),names=bundle.files.map(part=>part.name);
+ const start=names.filter(name=>first.has(name)||delivery==='all'&&!formed.has(name)),ahead=delivery==='all'?names.filter(name=>!start.includes(name)):[];
+ if(delivery==='rooms')for(const [name,size] of sizes)if(!start.includes(name)){skipped+=size;skippedFiles++;}
+ await Promise.all([bundle.loadModules(start),ahead.length?bundle.prefetch(ahead,{hold:true}):undefined]);bundle.attach(payload);for(const row of heads.values())bundle.attach(row);
  let pending;
  try{pending=deferNativeAssetRows(payload,heads,plan);}catch(error){console.warn(error);await everything();return{payload,assets:null};}
- const assets=createNativeAssetStore({mode:'rooms',plan,index,heads,bundle,pending,present:start,base,...(options.fetchImpl?{fetchImpl:options.fetchImpl}:{}),...(options.cryptoImpl?{cryptoImpl:options.cryptoImpl}:{}),...(options.cacheStorage!==undefined?{cacheStorage:options.cacheStorage}:{}),...(typeof onStatus==='function'?{onStatus}:{})});
+ const assets=createNativeAssetStore({mode:delivery,plan,index,heads,bundle,pending,present:start,base,...(options.cryptoImpl?{cryptoImpl:options.cryptoImpl}:{}),...(options.cacheStorage!==undefined?{cacheStorage:options.cacheStorage}:{}),...(typeof onStatus==='function'?{onStatus}:{})});
  return{payload,assets};
 }

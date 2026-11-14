@@ -48,6 +48,7 @@ const HOST=[FOLDER,0x3f5,'mt-arabhost.lnz','BEvent_Dog_Mt_arabhost.txt','Arabia 
 const MINI_GAME_RECT=[0x3c,0x12c,0xa0,0x1cc]; //RunClicks 100016f0: the vases
 const cstring=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 export const NATIVE_ARABIA_THEMED_TOYS=Object.freeze(TOYS);
+export const NATIVE_ARABIA_HOST_GIFTS=Object.freeze(GEMS);
 export const NATIVE_ARABIA_HOST_ARGUMENTS=Object.freeze(HOST);
 export function createNativeArabiaLifecycle(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native Arabia lifecycle requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native Arabia lifecycle requires synchronous ${n}.`);return r;},nil=x=>x===null||x===0;
@@ -74,7 +75,8 @@ export function createNativeArabiaLifecycle(world){
  function exit(area){for(let i=0;i<4;i++){const lid=area[lidKey(i)];if(!nil(lid)){lids.deleteActor(lid,1);area[lidKey(i)]=null;}}invoke(area,area.field0,0x13c);return createNativeFamilyRoomLifecycle(world).exit(area);}
  // InitTempAlpo 10001aa0: one of five themed toys at a random point below max(bottom-250, horizon), deflated by 50.
 // Test hook (documented in testing.md, "Scene module travel"): world.forceNativeArabiaThemedToy
-// names the toy to load; the CRT draw is still made, so the sequence is unchanged.
+// names the toy to load; the CRT draw is still made, so the sequence is unchanged. Cheat Options > Rooms > Room items
+// (browser-cheat-room-items.js) sets it around one InitTempAlpo to make a chosen toy of the table now.
  function initTemp(area){return frame(area,0x20,(h,raw,v)=>{const r=shell(),left=typeof r.field2ac==="object"?r.field2ac.field0??r.field2ac.left:r.field2ac,top=r.field2b0,right=r.field2b4,bottom=r.field2b8,point=v.record(0,8);
   point.field0=Math.trunc((right+left)/2);point.field4=Math.trunc((top+bottom)/2);const horizon=invoke(area,area.field0,0xbc,point);
   const box=[(left+50)|0,(Math.max((bottom-250)|0,horizon)+50)|0,(right-50)|0,(bottom-50)|0];
@@ -142,8 +144,15 @@ export function createNativeArabiaLifecycle(world){
  // MakeHostCharacter 10001cf0.
  function makeHost(area){if((area.flagc84&255)&&rand()%100<80)return;
   const pet=invoke(area,area.field0,0x134,...HOST);assign(area.fieldc6c,nil(pet)?null:pet);const host=area.fieldc6c.fieldc;if(nil(host))return;area.flagc84=1;
-  if(rand()%100>=1)return;let toy=null;
-  if(rand()%100<1)toy=giveGem(host,GEMS[(rand()>>>0)%6]);
+  world.nativeHostGiftCall?.(GEMS); //Cheat Options > Rooms > Room items (browser-cheat-room-items.js): a called host's three gift draws come next
+  // Port deviation (owner decisions 2026-11-13 and 2026-11-14; bug-fixes.md, "Arabia's host almost never brings a gem or a Scarab"):
+  // the original compares both draws with 1 (the gates at 10001dca and 10001de0; Petz 4 the same at 10001c0a and 10001c20), so one
+  // host in 100 walks up to the player (goal 0x2a) and one in 10,000 brings a gift. The gates here are 5 and 100: the walk-up
+  // stays rare, one host in 20, and every host that walks up brings a gift, so a gift comes with one host in 20 (as with the
+  // South Seas' gates, 50 and 10) and a Scarab with one in 60. The gift draw is still made although it always passes; the
+  // draws and their order are the original's.
+  if(rand()%100>=5)return;let toy=null;
+  if(rand()%100<100)toy=giveGem(host,GEMS[(rand()>>>0)%6]);
   const s=host.execution,manager=s.field3d50;createNativePetAreaExit(world).invoke(host,manager,manager.field0,0x34,-1,0); //GoalManager +34 DeleteAllGoalsBeyondIndex
   const empty='global66acf8' in world?world.global66acf8:call('getNativeNullSprite'),table=nativeArabiaTables(area.field0.module).hostLink;
   const temporary=target=>{const ref={field0:table,fieldc:null};ref.field4=ref;ref.field8=ref;assign2(ref,target);return ref;};

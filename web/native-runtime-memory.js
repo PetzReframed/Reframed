@@ -130,6 +130,21 @@ export function nativeRuntimeHeldToken(value) {
   const source = ArrayBuffer.isView(value) ? value : value.backing, offset = ArrayBuffer.isView(source) ? viewOffset(source) - typedOffset.call(record.raw) : 0;
   return offset === 0 ? record.token0 : record.pointerTokens?.get(offset);
 }
+// A key that is the same object for two values exactly when they are one pointer for their heap: the same offset
+// of the same live allocation, as memory.token(a) === memory.token(b) says. It is made without issuing a token:
+// asking for a token numbers a value that native code has not stored yet, and so renumbers every pointer issued
+// after it. For port code that only compares or collects pointers (the refresh checkpoint). A value without a
+// live allocation is its own key.
+const pointerKeys = new WeakMap();
+export function nativeRuntimePointerKey(value) {
+  if (!object(value)) return value;
+  const record = registered.get(value) ?? NativeRuntimeView.owner(value) ?? locateIndirect(value);
+  if (!record || record.freed) return value;
+  const source = ArrayBuffer.isView(value) ? value : value.backing, offset = ArrayBuffer.isView(source) ? viewOffset(source) - typedOffset.call(record.raw) : 0;
+  let keys = pointerKeys.get(record); if (!keys) pointerKeys.set(record, keys = new Map());
+  let key = keys.get(offset); if (!key) keys.set(offset, key = Object.freeze({ offset }));
+  return key;
+}
 // Per-value caches that live exactly as long as value: a null-prototype
 // object, the same one on every call, for a value registered with a heap (an
 // allocation, a byte view, a bound view) or a record projection; null for
@@ -272,6 +287,12 @@ function releasedTokenSet(next) {
       const i = value - 0x80000000;
       if (i >= 0 && i < bits.length * 8 && (bits[i >>> 3] & (1 << (i & 7))) !== 0) return true;
       return others.size !== 0 && others.has(value);
+    },
+    // scratchTokens hands a released number back to the counter.
+    delete(value) {
+      const i = value - 0x80000000;
+      if (i >= 0 && i < bits.length * 8) bits[i >>> 3] &= ~(1 << (i & 7));
+      if (others.size !== 0) others.delete(value);
     },
     add(value) {
       const i = value - 0x80000000;
@@ -475,6 +496,21 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
       return result;
     };
     return () => bytes(value);
+  }
+  // Port addition (the refresh checkpoint, browser-world-checkpoint.js): run() is port bookkeeping that executes
+  // native code on scratch storage (Host::Save in place, at a moment the original never saves). The tokens it
+  // issues name its own scratch allocations and automatic frame. When none of the numbers issued inside names
+  // anything that still lives when it returns (every one was released with its storage, or was a temporary let
+  // go), they go back to the counter: the pointers native code stores afterwards are numbered as if run() had
+  // not happened, so pointer numbering does not depend on when a checkpoint runs. Otherwise (run() numbered
+  // something that lives on) nothing is handed back.
+  function scratchTokens(run) {
+    const start = nextToken;
+    try { return run(); } finally {
+      let scratch = true;
+      for (let value = start; value < nextToken && scratch; value++) scratch = !references.has(tokenKey(value));
+      if (scratch) { for (let value = start; value < nextToken; value++) releasedTokens.delete(value); nextToken = start; }
+    }
   }
   function token(value) { return pointerToken(value, true); }
   function pointerToken(value, pin) {
@@ -686,7 +722,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     }
     return { heapAllocations, globalAllocations, globalLocks, allocatedBytes };
   }
-  memory = { hostServices, owner, bytes, createByteAccess, bindView, registerStaticStorage, pointerWords, pointerWordCount, readPointer, writePointer, token, resolvePointer, diagnostics,
+  memory = { hostServices, owner, bytes, createByteAccess, bindView, registerStaticStorage, pointerWords, pointerWordCount, readPointer, writePointer, token, scratchTokens, resolvePointer, diagnostics,
     registerStackStorage, releaseStackStorage,
     stackDiagnostics: () => {
       let frames = totals.frames, bytes = totals.frameBytes;

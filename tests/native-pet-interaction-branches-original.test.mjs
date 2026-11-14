@@ -104,7 +104,9 @@ test('StateDropped puts a cat released over a Family Room ledge on that ledge (S
  assert.ok(ledgeOccupants(heap,ledge).includes(actor),'the pet joins the ledge occupant list');
  // State 49 scripts ball 4 onto the ledge top and, when the script completes,
  // adds goal 5 (BeOnLedge) at priority 100, whose plan keeps the pet in State 48.
- const states=c.follow('after',point,1200,()=>![49,48].includes(actor.stateMachine.field4));
+ // The cat leaves when another goal outranks BeOnLedge; when that comes depends on the cat (the built test cat
+ // leaves after about 1,200 updates).
+ const states=c.follow('after',point,3000,()=>![49,48].includes(actor.stateMachine.field4));
  context.diagnostic(JSON.stringify({states,occupants:ledgeOccupants(heap,ledge).includes(actor),ledgeRef:s.field4968===ledge}));
  assert.deepEqual(states.slice(0,2).map(e=>e.state),[49,48],'the pet lands on the ledge and stays on it (State 48)');
  assert.ok(states[1].goals.includes('5/100'),'completing State 49 adds goal 5 at priority 100');
@@ -121,14 +123,19 @@ test('StateDropped puts a cat released over a Family Room ledge on that ledge (S
 // through +51c, the cat's 1418 or 329, +4b88 set) and clears the kept row.
 test('a cat sprayed while on a ledge keeps the spray event for State 48 instead of taking the sprayed goal',context=>observePlayerInteraction(context,async owners=>{
  const {world,heap,actor,s,info,step,rect}=owners,c=carrying(owners);
- // State 48's first completed script draws its fall (20% on this wide ledge). On the 2026-11-01 pin
- // that draw falls when the cat is grabbed at once (0 to 5 idle updates first) and stays for 6, 8 or 10,
- // so eight idle updates come first and the cat is still on the ledge with +4b88 clear when sprayed.
- for(let tick=0;tick<8;tick++)step(`idle${tick}`,{x:100,y:100},{});
- const from=c.grab('grab');const point=c.carry('carry',from,{x:500,y:20});step('drop',point,{});
- assert.equal(actor.stateMachine.field4,49,'StateDropped puts the cat on the ledge');
- const onLedge=c.follow('land',point,60,()=>actor.stateMachine.field4===48);
- assert.equal(actor.stateMachine.field4,48,'the cat stays on the ledge in State 48');
+ // State 48's first completed script draws its fall (20% on this wide ledge). The player puts the cat back on
+ // the ledge until a drop whose draw keeps it there, so it is still on the ledge with +4b88 clear when sprayed.
+ let point,onLedge;
+ for(let attempt=0;;attempt++){
+  const from=c.grab(`grab${attempt}`);point=c.carry(`carry${attempt}`,from,{x:500,y:20});step(`drop${attempt}`,point,{});
+  assert.equal(actor.stateMachine.field4,49,'StateDropped puts the cat on the ledge');
+  onLedge=c.follow(`land${attempt}`,point,60,()=>actor.stateMachine.field4===48);
+  assert.equal(actor.stateMachine.field4,48,'the cat stays on the ledge in State 48');
+  c.follow(`script${attempt}`,point,60,()=>s.flag4b88!==0||actor.stateMachine.field4!==48);
+  if(s.flag4b88===0&&actor.stateMachine.field4===48)break;
+  assert.ok(attempt<10,'a drop on the ledge whose fall draw keeps the cat there');
+  c.follow(`fall${attempt}`,point,300,()=>![48,49].includes(actor.stateMachine.field4));
+ }
  // Each update during the spray: state, +4b88, kept event id (+3ea8) and rectangle bottom.
  const trace=[],before=relationsOf(heap,info),stamp=s.field3ecc;
  const traced={...owners,step:(label,at,press)=>{const out=step(label,at,press);trace.push({label,state:actor.stateMachine.field4,f4b88:s.flag4b88,kept:s.field3ea8,bottom:rect().bottom});return out;}};

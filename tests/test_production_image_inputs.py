@@ -160,9 +160,12 @@ class ImageInputsTests(unittest.TestCase):
                      'shared.js': 'export const value=' + json.dumps('asset-free compiled data ' * 300) + ';',
                      'style.css': 'body{color:black;}\n' * 300,
                      'index.html': '<link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script>',
-                     'vendor/fflate.js': 'export const codec=1;', 'vendor/fflate.LICENSE': 'fixture license'}
+                     'vendor/fflate.js': 'export const codec=1;', 'vendor/fflate.LICENSE': 'fixture license',
+                     # The picture keeper's worker and the JPEG XL codec files the compiler also takes (build_web_release.mjs).
+                     'browser-picture-keep-worker.js': "import {value} from './shared.js';globalThis.pictureWorker=value;",
+                     'vendor/jxl.LICENSE': 'codec licence', 'vendor/jxl-third-party.LICENSE': 'codec notices'}
             for name, text in files.items(): (web / name).write_text(text)
-            for name in ('native-wasm-kernels.wasm', 'native-wasm-kernels-scalar.wasm'):
+            for name in ('native-wasm-kernels.wasm', 'native-wasm-kernels-scalar.wasm', 'vendor/jxl_dec.wasm', 'vendor/jxl_enc.wasm'):
                 (web / name).write_bytes(b'\0asm\x01\0\0\0')
             release_root, gzip_root = root / 'web-release', root / 'web-compression'
             result = subprocess.run(['node', str(ROOT / 'tools/build_web_release.mjs'), '--web-root', str(web), '--out', str(release_root)],

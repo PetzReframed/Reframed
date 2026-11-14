@@ -20,6 +20,10 @@
 //   other players share are listed only for breeds that are on. The breed catalog (66a598) is untouched, so every
 //   pet the player has is loaded, shown and bred as before: a litter takes after its parents, whose breeds exist,
 //   and is not an offer. A breed file a player adds is a catalog row like any other and is covered by its file.
+// - Hosts: a room does not make a host that is off (CreateHostCharacter, native-host-character.js, asks has('hostz',
+//   the host's LnZ name)): the room's other host comes in its place when that one is on and may come, and none
+//   otherwise; Cheat Options' Call lists only hosts that are on (browser-cheat-hosts.js). A host that is here stays
+//   until it leaves by itself, so a box is never refused. Hosts Options' room choices are untouched and apply first.
 // The choice is the list the window keeps ("folder\name" in lower case, browser-local-files-types.js localFilesOff);
 // set() replaces it and every place reads it the next time it offers, so a box applies at once.
 // refusal(): why a box cannot be unticked now, decided from what the running game knows (nothing reads saved files):
@@ -55,7 +59,7 @@ import {LOCAL_FILE_FOLDERS,localFileFolder,localFilesOff,localFileOffKey,localFi
 const nil=x=>x===null||x===0||x===undefined;
 const text=bytes=>{const end=bytes.indexOf(0);return String.fromCharCode(...(end<0?bytes:bytes.subarray(0,end)));};
 // The folder of the window a game path lies in ("...\Resource\Toyz\Ball.toy" is toyz) and its file name, or null.
-const DIRECTORIES=new Map(LOCAL_FILE_FOLDERS.filter(f=>f.offer===true).map(f=>[f.path.slice(f.path.lastIndexOf('\\')+1).toLowerCase(),f.id]));
+const DIRECTORIES=new Map(LOCAL_FILE_FOLDERS.filter(f=>f.offer===true&&f.hosts!==true /*a host is no file of its folder*/).map(f=>[f.path.slice(f.path.lastIndexOf('\\')+1).toLowerCase(),f.id]));
 export function nativeContentSwitchKey(path){
  const cut=path.lastIndexOf('\\'),folder=cut<1?undefined:DIRECTORIES.get(path.slice(path.lastIndexOf('\\',cut-1)+1,cut).toLowerCase());
  return folder===undefined?null:localFileOffKey(folder,path.slice(cut+1));

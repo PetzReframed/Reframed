@@ -10,16 +10,29 @@ from petz.server import WEB_ROOT, handler_for, PetzHTTPServer
 from tests.test_server import TestStore
 
 class RuntimeConfigTests(unittest.TestCase):
+ def test_env_file_setting_names_the_settings_file_and_empty_reads_none(self):
+  import os, subprocess, sys
+  root=Path(__file__).resolve().parents[1];probe="import json;from petz.runtime_config import ENV_PATH,load_runtime_config;print(json.dumps([str(ENV_PATH),load_runtime_config()['fps']]))"
+  def run(value):
+   env={k:v for k,v in os.environ.items() if k!='PETZ_ENV_FILE' and k!='PETZ_FPS'}
+   if value is not None:env['PETZ_ENV_FILE']=value
+   return json.loads(subprocess.run([sys.executable,'-c',probe],cwd=root,env=env,capture_output=True,text=True,check=True).stdout)
+  with tempfile.TemporaryDirectory() as directory:
+   named=Path(directory)/'settings.env';named.write_text('PETZ_FPS=60\n',encoding='utf-8')
+   self.assertEqual(run(str(named)),[str(named),60])
+   self.assertEqual(run('')[1],20,'empty: no file is read, whatever .env lies beside the code')
+  self.assertEqual(run(None)[0],str(root/'.env'),'unset: the .env beside the code, as before')
+  self.assertEqual(os.environ.get('PETZ_ENV_FILE'),'','the tests package set it for this process')
  def load(self, text='', env=None):
   with tempfile.TemporaryDirectory() as directory:
    path=Path(directory)/'.env';path.write_text(text,encoding='utf-8')
    return load_runtime_config(path,{} if env is None else env)
  def test_defaults_and_missing_file(self):
   with tempfile.TemporaryDirectory() as directory:
-   self.assertEqual(load_runtime_config(Path(directory)/'missing',{}),{'hidden':[],'disabled':[],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'maxPets':2,'maxPetsCap':10,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all'})
+   self.assertEqual(load_runtime_config(Path(directory)/'missing',{}),{'hidden':[],'disabled':[],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'maxPets':2,'maxPetsCap':10,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
  def test_quotes_comments_containers_and_command_ids(self):
   config=self.load('# note\nPETZ_UI_HIDDEN="menu.web, toolbar.import_pet,menu.web" # comment\nexport PETZ_UI_DISABLED=menu.file.import_from,command.20003 # exit\nPETZ_ALLOW_PROTOTYPE=false')
-  self.assertEqual(config,{'hidden':['menu.web','toolbar.import_pet'],'disabled':['menu.file.import_from','command.20003'],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'maxPets':2,'maxPetsCap':10,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all'})
+  self.assertEqual(config,{'hidden':['menu.web','toolbar.import_pet'],'disabled':['menu.file.import_from','command.20003'],'skipPregame':False,'introAlways':False,'frameInterpolation':'pose','fps':20,'pigsBunnies':True,'preventOfflineNeglect':False,'preventPutAwayNeglect':False,'catsEatMice':False,'maxPets':2,'maxPetsCap':10,'localFilesMaxMb':1024,'localFilesMaxFiles':1000,'maxHosts':1,'hostsWithManyPets':False,'assetDelivery':'all','assetBackground':True})
  def test_player_backup_toolbar_controls(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=toolbar.back_up\nPETZ_UI_DISABLED=toolbar.restore')['hidden'],['toolbar.back_up'])
   self.assertEqual(self.load('PETZ_UI_DISABLED=toolbar.restore')['disabled'],['toolbar.restore'])
@@ -64,7 +77,7 @@ class RuntimeConfigTests(unittest.TestCase):
   self.assertEqual(sorted(self.load('PETZ_UI_HIDDEN=window.restore_minimized,window.minimize\nPETZ_UI_DISABLED=window.maximize,window')['hidden']),['window.minimize','window.restore_minimized'])
  def test_only_public_allowlisted_settings_are_exported(self):
   config=self.load('PASSWORD=secret\nAPI_TOKEN=private',{'PASSWORD':'secret','API_TOKEN':'private'})
-  self.assertEqual(set(config),{'hidden','disabled','skipPregame','introAlways','frameInterpolation','fps','pigsBunnies','preventOfflineNeglect','preventPutAwayNeglect','maxPets','maxPetsCap','localFilesMaxMb','localFilesMaxFiles','maxHosts','hostsWithManyPets','assetDelivery'})
+  self.assertEqual(set(config),{'hidden','disabled','skipPregame','introAlways','frameInterpolation','fps','pigsBunnies','preventOfflineNeglect','preventPutAwayNeglect','catsEatMice','maxPets','maxPetsCap','localFilesMaxMb','localFilesMaxFiles','maxHosts','hostsWithManyPets','assetDelivery','assetBackground'})
   self.assertNotIn('secret',json.dumps(config))
  def test_invalid_controls_and_booleans_fail_startup(self):
   for text in ['PETZ_FPS=30','PETZ_FPS=sixty','PETZ_FRAME_INTERPOLATION=smooth','PETZ_UI_HIDDEN=toolbar.typo','PETZ_UI_DISABLED=command.NaN','PETZ_SKIP_PREGAME=yes','PETZ_SKIP_PREGAME=','PETZ_UI_HIDDEN="menu.web']:
@@ -133,8 +146,9 @@ class RuntimeConfigTests(unittest.TestCase):
   lines='\n'.join(line for line in example.splitlines() if line.startswith(('PETZ_MAX_HOSTS=','PETZ_HOSTS_WITH_MANY_PETS=')))
   self.assertEqual({k:v for k,v in self.load(lines).items() if k in ('maxHosts','hostsWithManyPets')},{'maxHosts':1,'hostsWithManyPets':False})
  def test_asset_delivery_is_all_unless_set(self):
-  self.assertEqual(self.load('')['assetDelivery'],'all');self.assertEqual(self.load('PETZ_ASSET_DELIVERY=Shadow')['assetDelivery'],'shadow')
-  for text in ['PETZ_ASSET_DELIVERY=','PETZ_ASSET_DELIVERY=none','PETZ_ASSET_DELIVERY=true','PETZ_ASSET_DELIVERY=rooms']:
+  self.assertEqual(self.load('')['assetDelivery'],'all');self.assertEqual(self.load('PETZ_ASSET_DELIVERY=Shadow')['assetDelivery'],'shadow');self.assertEqual(self.load('PETZ_ASSET_DELIVERY=rooms')['assetDelivery'],'rooms')
+  self.assertTrue(self.load('')['assetBackground']);self.assertFalse(self.load('PETZ_ASSET_BACKGROUND=false')['assetBackground'])
+  for text in ['PETZ_ASSET_DELIVERY=','PETZ_ASSET_DELIVERY=none','PETZ_ASSET_DELIVERY=true','PETZ_ASSET_BACKGROUND=yes']:
    with self.subTest(text=text),self.assertRaises(ValueError):self.load(text)
   example=(Path(__file__).resolve().parent.parent/'.env.example').read_text(encoding='utf-8')
   self.assertEqual(self.load(chr(10).join(line for line in example.splitlines() if line.startswith('PETZ_ASSET_DELIVERY=')))['assetDelivery'],'all')
@@ -191,13 +205,13 @@ class RuntimeConfigTests(unittest.TestCase):
     for name in ('intro-page-1.md','intro-page-2.md','intro-page-3.md'):
      with urlopen(base+name) as response:
       self.assertEqual(response.read(),(WEB_ROOT/'content'/name).read_bytes());self.assertEqual(response.headers['Cache-Control'],'no-store')
-    for name,kind in (('box.png','image/png'),('My_Box.2.JPG','image/jpeg'),('logo.jpeg','image/jpeg'),('a.gif','image/gif')):
+    for name,kind in (('box.png','image/png'),('My_Box.2.JPG','image/jpeg'),('logo.jpeg','image/jpeg'),('a.gif','image/gif'),('logo.jxl','image/jxl'),('Logo.2.JXL','image/jxl')):
      (Path(directory)/name).write_bytes(b'first')
      with urlopen(base+'images/'+name) as response:self.assertEqual((response.read(),response.headers['Content-Type'],response.headers['Cache-Control']),(b'first',kind,'no-store'))
      (Path(directory)/name).write_bytes(b'edited')
      with urlopen(base+'images/'+name) as response:self.assertEqual(response.read(),b'edited')
     (Path(directory)/'note.txt').write_bytes(b'x')
-    for path in ('images/missing.png','images/note.txt','images/../intro-page-1.md','images/%2e%2e/x.png','images/sub/x.png','images/.png'):
+    for path in ('images/missing.png','images/missing.jxl','images/note.txt','images/../intro-page-1.md','images/%2e%2e/x.png','images/sub/x.png','images/sub/x.jxl','images/.png','images/.jxl'):
      with self.subTest(path=path),self.assertRaises(HTTPError) as error:urlopen(base+path)
      self.assertEqual(error.exception.code,404)
    finally:server.shutdown();thread.join()
@@ -214,3 +228,13 @@ class RuntimeConfigTests(unittest.TestCase):
     with self.subTest(value=value),self.assertRaises(ValueError):self.load(env+'='+value)
   split=self.load('PETZ_PREVENT_OFFLINE_NEGLECT=true\nPETZ_PREVENT_PUT_AWAY_NEGLECT=false')
   self.assertTrue(split['preventOfflineNeglect']);self.assertFalse(split['preventPutAwayNeglect'])
+
+ # Cats hunt and eat mice (port addition): off unless PETZ_CATS_EAT_MICE=true; General Options' box has its own control key.
+ def test_cats_eat_mice_is_off_by_default_and_has_a_general_options_control(self):
+  self.assertFalse(self.load()['catsEatMice']);self.assertTrue(self.load('PETZ_CATS_EAT_MICE=true')['catsEatMice'])
+  self.assertFalse(self.load('PETZ_CATS_EAT_MICE=true',{'PETZ_CATS_EAT_MICE':'false'})['catsEatMice'])
+  key='menu.options.general_options.cats_eat_mice'
+  self.assertEqual(self.load('PETZ_UI_DISABLED='+key)['disabled'],[key]);self.assertEqual(self.load('PETZ_UI_HIDDEN='+key)['hidden'],[key])
+  for value in ['on','1','']:
+   with self.subTest(value=value),self.assertRaises(ValueError):self.load('PETZ_CATS_EAT_MICE='+value)
+  self.assertIn('PETZ_CATS_EAT_MICE=false',(Path(__file__).resolve().parent.parent/'.env.example').read_text(encoding='utf-8').splitlines())

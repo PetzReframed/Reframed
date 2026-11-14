@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../web/browser-system-time.js';
 import {createNativeWorldUpdate} from '../web/native-world-update.js';
@@ -94,7 +94,8 @@ async function observePlush(context,{name,pet:petOptions={},updates=Number(proce
   const goals=getNativeGoalRegistry(world),goalIndex=Array.from({length:goals.field4},(_,i)=>goals.field0[i]).find(d=>isNativePlushBehaviorTable(d?.field0)&&d.field0.module===module)?.field20;
   assert.ok(Number.isInteger(goalIndex),'the plush goal is in the goal registry');
   const observed={counts:new Set(),reloads:0,goal:0,plan:new Set(),loaded:0,unloaded:false,downloadedActions:new Set()};let lastWait=t[key(f.wait)];
-  watch=()=>{observed.counts.add(t[key(f.count)]);if(t[key(f.wait)]>lastWait+1)observed.reloads++;lastWait=t[key(f.wait)];
+  // A pet may destroy the plush during the observation; once its record is freed there is nothing to watch.
+  watch=()=>{try{heap.bytes(toy);}catch{return;}observed.counts.add(t[key(f.count)]);if(t[key(f.wait)]>lastWait+1)observed.reloads++;lastWait=t[key(f.wait)];
    const g=s.field3d50?.field14?.[0];if(g?.field4===goalIndex){observed.goal++;if(g.field44===t.field3c68&&g.field40)observed.plan.add(g.field40.field38);}
    if(s.field338c>0)observed.loaded=Math.max(observed.loaded,s.field338c);else if(observed.loaded>0)observed.unloaded=true;
    if(s.field3030>=100000)observed.downloadedActions.add(s.field3030);};

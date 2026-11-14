@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {NATIVE_ROOM_HOSTS} from '../web/native-room-hosts.js';
 import {createBrowserHostSettings} from '../web/browser-host-options.js';
 import {createNativeHostCharacter} from '../web/native-host-character.js';
 import {createNativeRoomHostList,markNativeRoomHostKind,nativeRoomHosts,nativeRoomHostsParked,nativeRoomHostBannersWaiting} from '../web/native-room-host-list.js';
@@ -49,6 +51,28 @@ test('above 1 a second host is the other kind: the species draw is still made; n
  const called=fixture({limit:2});called.host('cat');called.samples(0);called.world.nativeHostCharacterCall={species:'cat'};
  assert.equal(createNativeHostCharacter(called.world).create(called.area,...NATIVE_ARABIA_HOST_ARGUMENTS),null);assert.deepEqual(called.loads,[],'a called kind already here does not come');
  const one=fixture({limit:1});one.host('cat');one.samples(340);assert.equal(createNativeHostCharacter(one.world).create(one.area,...NATIVE_ARABIA_HOST_ARGUMENTS),null);assert.deepEqual(one.loads,[BREED.cat],'at 1 the hosts here are not consulted');
+});
+test('a host switched off in Local Files is not made: the other comes in its place when it is on and may come, and every draw is made',()=>{
+ const off=(...names)=>({has:(folder,name)=>folder==='hostz'&&names.includes(name.toLowerCase())}),make=f=>createNativeHostCharacter(f.world).create(f.area,...NATIVE_ARABIA_HOST_ARGUMENTS);
+ let f=fixture();f.world.nativeContentSwitch=off('si-arabhost.lnz');f.samples(340);assert.equal(make(f),null);assert.deepEqual([f.draws(),f.loads],[3,[BREED.dog]],'drawn cat, made dog');
+ f.samples(340,340,0);make(f);assert.deepEqual([f.draws(),f.loads],[3,[BREED.dog]],'drawn dog, which is on');
+ f.world.nativeContentSwitch=off('mt-arabhost.lnz');f.samples(340,340,0);make(f);assert.deepEqual([f.draws(),f.loads],[3,[BREED.cat]],'drawn dog, made cat');
+ f.world.nativeContentSwitch=off();f.samples(340,340,0);make(f);assert.deepEqual([f.draws(),f.loads],[3,[BREED.dog]],'nothing off: the drawn host');
+ f.world.nativeContentSwitch=off('mt-arabhost.lnz','si-arabhost.lnz');f.samples(340);make(f);assert.deepEqual([f.draws(),f.loads],[3,[]],'both off: none comes');assert.equal(f.heap.stackDiagnostics().frames,0);
+ f=fixture({mode:0});f.world.nativeContentSwitch=off('si-arabhost.lnz');f.samples(340);make(f);assert.deepEqual([f.draws(),f.loads],[2,[]],'a Catz game has no dog host to come instead');
+ f=fixture({limit:2});f.host('dog');f.world.nativeContentSwitch=off('si-arabhost.lnz');f.samples(340);make(f);assert.deepEqual([f.draws(),f.loads],[3,[]],'the other host is here already');
+ f=fixture();f.world.nativeContentSwitch=off('si-arabhost.lnz');f.samples(0);f.world.nativeHostCharacterCall={species:'cat'};make(f);assert.deepEqual(f.loads,[],'a called host that is off does not come');assert.equal(f.heap.stackDiagnostics().frames,0);
+ f=fixture();f.world.nativeContentSwitch=off('mt-arabhost.lnz');f.samples(0);f.world.nativeHostCharacterCall={species:'cat'};make(f);assert.deepEqual(f.loads,[BREED.cat],'a called host that is on comes whatever the other\'s box says');
+ f=fixture({mode:1});f.world.nativeContentSwitch=off('mt-arabhost.lnz');f.samples(340);make(f);assert.deepEqual([f.draws(),f.loads],[2,[]],'a Dogz game has no cat host to come instead');
+ f=fixture({limit:2});f.host('cat');f.world.nativeContentSwitch=off('mt-arabhost.lnz');f.samples(340);make(f);assert.deepEqual([f.draws(),f.loads],[3,[]],'drawn cat is here, the dog it would flip to is off');
+ f=fixture({limit:2});f.host('cat');f.world.nativeContentSwitch=off('si-arabhost.lnz');f.samples(340);make(f);assert.deepEqual([f.draws(),f.loads],[3,[BREED.dog]],'drawn cat is here: the dog, which is on');
+});
+test('every room hands CreateHostCharacter the breed and LnZ name the Hosts folder lists for it',()=>{
+ // A box is kept by its host's LnZ name: a name that differed between a room's own arguments and the list would make the box do nothing.
+ const files={arabia:'native-arabia-lifecycle.js',snowScene:'native-snow-scene-lifecycle.js',circus:'native-circus-host.js',southSeas:'native-south-seas-lifecycle.js',wildWest:'native-wild-west-host.js',backYard:'native-back-yard-lifecycle.js'},rooms=NATIVE_ROOM_HOSTS.filter(room=>room.original.length);
+ assert.deepEqual(rooms.map(room=>room.key).sort(),Object.keys(files).sort());
+ for(const room of rooms){const source=readFileSync(new URL('../web/'+files[room.key],import.meta.url),'utf8');assert.deepEqual(room.original.map(host=>host.species),['dog','cat']);
+  for(const host of room.original)assert.ok(source.includes('0x'+host.breedId.toString(16)+",'"+host.lnz+"'"),room.key+' '+host.lnz);}
 });
 test('the room test: at 1 exactly "no host in the pointer"; above 1 fewer hosts than the most, the pointer letting its host go',()=>{
  const f=fixture({limit:1}),list=createNativeRoomHostList(f.world),a=f.host('cat');

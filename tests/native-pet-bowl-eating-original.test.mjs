@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../web/browser-system-time.js';
 import {createNativeWorldUpdate} from '../web/native-world-update.js';
@@ -17,7 +17,7 @@ import {createNativeFamilyRoomToyModulePlatform} from '../web/native-starter-toy
 const productionStackNames=[...readFileSync(new URL('../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 
 // Food-bowl observation: a real Red Cat Food Bowl is placed in the Family Room
-// through Host::InitFillToyz and the saved test male cat is made hungry through
+// through Host::InitFillToyz and the built test male cat is made hungry through
 // his fullness trait (row 1) only. Ordinary updates then decide what he does.
 // Regression for the completion-plan bowl TODO: BounceDock's aligned prediction
 // (57e0f0) must suppress the automatic transition (Pet +bc = 480a60) so the
@@ -51,31 +51,44 @@ export async function observeBowlEating(context,{fullness=5,bowlName='Red Cat Fo
   const goal=()=>{const g=s.field3d50?.field14?.[0];return g?{goal:g.field4,plan:g.field44,phase:g.field40?.field38}:null;};
   const point=()=>[b.field140,b.field144];let last=point(),moves=0,eatEntries=0,movesBeforeEating=0,walkUpMoves=0,eatGoalShoves=0,orderShoves=0,drinkEntries=0,eatEnds=new Map(),mouthHolds=0,wasEating=false;
   const update=createNativeWorldUpdate(shell,world);let failure=null,ticks=0;
+  // The sprites the original's resting-toy rule would release the bowl for (AlpoSprite::DoDefaultPhysics 4aa17d..,
+  // 4ab363..): before the bowl in the Area's list, over its rectangle and more than 10 pixels below its bottom.
+  // A sprite earlier in the list has moved already when the bowl's physics runs, so its rectangle before the
+  // update or after it counts (one freed during the update has only the first).
+  const releases=[],live=a=>{try{heap.bytes(a);return true;}catch{return false;}},box=e=>[e.field140,e.field144,e.field148,e.field14c],behind=()=>{const here=world.global66a820,list=here.field110,at=[...Array(here.field114).keys()].find(i=>heap.readPointer(list,i*4)===bowl)??-1,rows=[];
+   for(let i=0;i<at;i++){const other=heap.readPointer(list,i*4);rows.push({other,was:box(other.execution)});}return{bowl:box(b),rows};};
+  const under=({bowl:[left,top,right,bottom],rows})=>[...new Set(rows.filter(({other,was})=>[was,...(live(other)?[box(other.execution)]:[])].some(r=>r[0]<right&&r[1]<bottom&&r[2]>left&&r[3]>top&&r[3]>bottom+10)).map(({other})=>other===pet?'pet':'other'))].sort().join('+')||'none';
   // Bowls keep their amount (mugs their drunk flag) at 3c6c; the Cheese has none.
   const amount=()=>consumable?null:b.field3c6c,amount0=amount();
   // A consumable target (the Cheese) is freed once eaten; the run stops there.
   const alive=()=>{try{heap.bytes(bowl);return true;}catch{return false;}};let eatenAt=null;
   try{for(;ticks<limit;ticks++){
+   const resting=alive()&&b.field3c10!==3?{sprites:behind(),order:s.field3b7c?.fieldc===bowl}:null;
    await (async()=>{const task=update.updateTask();let step=task.next();while(!step.done)step=task.next(true);})();elapsed+=stepMs;
    if(consumable&&!alive()){eatenAt=ticks;break;}
    const g=goal(),state=s.field3d04,key=`${g?.goal}/${g?.plan}/${state}`;seen.set(key,(seen.get(key)??0)+1);
+   if(resting&&g?.goal===23&&b.field3c10===3)releases.push({t:ticks,by:under(resting.sprites),order:resting.order});
    const p=point();if(p[0]!==last[0]||p[1]!==last[1]){moves++;if(eatEntries===0){movesBeforeEating++;if(g?.goal===23)walkUpMoves++;}if(g?.goal===23&&b.field3c10===3){eatGoalShoves++;if(s.field3b7c?.fieldc===bowl)orderShoves++;}if(g?.goal===23&&events.length<80)events.push({t:ticks,bottom:b.field14c,target:s.field3dd4===bowl,mode:b.field3c10,move:[last,p],pet:[s.field140,s.field144,s.field148,s.field14c,s.field3c84,s.field3c88,s.field3b8c],order:[s.field3b94,b.field3b94],goal:g,state,held:s.field330c===bowl});last=p;}
    if(s.field330c===bowl)mouthHolds++;
    {const k=`${g?.goal}/${g?.phase}/${state}`;if(k!==lastKey&&transitions.length<160){transitions.push(`${ticks}:${k}:${g?.goal===23?[s.field140,s.field14c,(g.field40?.field3c)]:''}`);lastKey=k;}}const eating=state===37;if(eating&&!wasEating){eatEntries++;if(s.field4b30===0x19d)drinkEntries++;}if(!eating&&wasEating){const k=`${g?.goal}/${g?.plan}/${g?.phase}`;eatEnds.set(k,(eatEnds.get(k)??0)+1);}wasEating=eating;
    if(ticks%250===0)trace.push(`${ticks}:${key}:${amount()}`);
   }}catch(error){failure=error;}
   const present=alive();
-  outcome={ticks,failure:failure?String(failure.message).slice(0,300):null,eatenAt,bites:present&&!consumable?amount0-amount():null,amount:present?amount():null,fullness:traits[1].field4,moves,movesBeforeEating,walkUpMoves,eatGoalShoves,orderShoves,mouthHolds,eatEntries,drinkEntries,eatEnds:[...eatEnds]};
+  outcome={ticks,failure:failure?String(failure.message).slice(0,300):null,eatenAt,bites:present&&!consumable?amount0-amount():null,amount:present?amount():null,fullness:traits[1].field4,moves,movesBeforeEating,walkUpMoves,eatGoalShoves,orderShoves,releases,mouthHolds,eatEntries,drinkEntries,eatEnds:[...eatEnds]};
   context.diagnostic(JSON.stringify(outcome));{const sh=world.getShlGlobals?.()??shell,r=sh.field2ac;context.diagnostic('screen '+JSON.stringify({rect:[r.field0??r.left,r.field4??r.top,r.field8??r.right,r.fieldc??r.bottom],bannerHelp:sh.flag3f1,bowl:present?[b.field140,b.field144,b.field148,b.field14c]:null}));}context.diagnostic('transitions '+transitions.join(' '));context.diagnostic('trace '+trace.join(' '));
   context.diagnostic('goal/plan/state '+JSON.stringify([...seen].sort((a,b)=>b[1]-a[1]).slice(0,30)));
   context.diagnostic('bowl moves '+JSON.stringify(events.slice(0,80)));
   if(failure)context.diagnostic(failure.stack.split('\n').slice(0,25).join(' | '));
-  const live=a=>{try{heap.bytes(a);return true;}catch{return false;}};
   return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.match(intent.relativePath,/^\\Adopted Petz\\Pouncer\.pet$/);},primaryRetired:!live(pet)};
  }});
  return outcome;
 }
-test('a hungry saved test male cat with a real food bowl in the Family Room',async context=>{
+// The built test male cat. During its eating goal the bowl is still released (Alpo state 3) by the original's rule
+// for a resting toy, which Plan 24's fix leaves as it is (bug-fixes.md): by the room's other cat, standing over the
+// bowl when it comes back from the eating cat's mouth (CharacterSprite::DetachSprites 4b6ee0 appends it to the Area's
+// list and orders it against the eating cat alone), and by the eating cat walking across it with no order set
+// (Host::FixZOrder 4c1ce0 keeps the order of a pair that overlaps).
+test('a hungry built test male cat with a real food bowl in the Family Room',async context=>{
  const outcome=await observeBowlEating(context);if(outcome===null)return;
  assert.equal(outcome.failure,null,'no native boundary during the bowl observation');
  if(process.env.PETZ_BOWL_X===undefined&&process.env.PETZ_BOWL_Y===undefined&&updates>=700){
@@ -88,7 +101,8 @@ test('a hungry saved test male cat with a real food bowl in the Family Room',asy
   // pet kicks every GetAllToys (4b6530) toy under it except its own target
   // (528c30, SetVelocity +298); those moves are not this bug.
   assert.equal(outcome.walkUpMoves,0,'the bowl is not shoved while the cat walks up');
-  assert.equal(outcome.eatGoalShoves,0,'no obstruction shove (Alpo state 3) during the eating goal');
+  assert.equal(outcome.orderShoves,0,'no obstruction shove (Alpo state 3) while the bowl order is set');
+  assert.deepEqual(outcome.releases.filter(r=>r.by==='none'||r.order),[],'each release during the eating goal is the resting-toy rule, with no bowl order set');
  }
 });
 // Opt-in (about 2,000 updates): with only a White Water Bowl and an empty

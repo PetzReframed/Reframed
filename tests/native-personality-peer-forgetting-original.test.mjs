@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {createNativePersonalityPeerDeparture} from '../web/native-personality-peer-departure.js';
 import {createNativePetSaveSynchronization} from '../web/native-pet-save-synchronization.js';
 import {createNativePetSaveFraming} from '../web/native-pet-save-framing.js';
@@ -12,7 +12,9 @@ import {createNativePetSaveOutput} from '../web/native-pet-save-output.js';
 
 // Select an existing original identity to exercise DeleteSpriteKey directly.
 // This is a component regression, not a naturally selected departure event.
-test('original Pouncer forgetting preserves association indexes and compatible learned values',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:({world,heap,actor,descriptor,info})=>{
+// It needs a learned association table as the original game saved it (an anonymous key and a named key
+// sharing its categories); a newly adopted pet has neither, so it reads the saved test male cat (savedPets).
+test('original Pouncer forgetting preserves association indexes and compatible learned values',context=>runSavedPetWorldOriginal(true,context,{savedPets:true,tickCount:10,afterLiveTicks:({world,heap,actor,descriptor,info})=>{
  world.getNativePersonalityPeerDepartureStackBytes=n=>new Uint8Array(n).fill(0xa5);
  const manager=info.field5bb7c,word=(p,n)=>{const b=heap.bytes(p,n,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);},list=(p,at)=>{const q=heap.readPointer(p,at+4);return Array.from({length:word(p,at+8)},(_,i)=>word(q,i*4));},identityAt=(p,at)=>Array.from(heap.bytes(p,at+16,18)),rows=()=>{const p=heap.readPointer(manager,12);return Array.from({length:word(manager,16)},(_,i)=>({identity:identityAt(p,i*36),indexes:list(p,i*36)}));},plain=offset=>{const p=heap.readPointer(manager,offset);return Array.from({length:word(manager,offset+4)},(_,i)=>word(p,i*4));};
  const before=rows(),anonymous=before.findIndex(r=>r.identity.slice(0,16).every(x=>x===0)&&r.identity[16]===255&&r.identity[17]===255);assert.ok(anonymous>=0,'original anonymous association key');

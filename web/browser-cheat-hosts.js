@@ -56,9 +56,10 @@ export function createBrowserCheatHosts(world){
  const edge=(sh,offset)=>{const h=nativeRuntimeMemoryFor(sh);if(h){const b=h.bytes(sh,offset,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);}if(typeof sh.field2ac==='object')return sh.field2ac[['left','top','right','bottom'][(offset-0x2ac)/4]];return sh['field'+offset.toString(16)];};
  // PlanGoToSprite's off-screen test (55bcc0): the draw rectangle (+28 = +140) wholly outside Shell +2ac..+2b8.
  const outside=s=>{const sh=shell();return edge(sh,0x2ac)>=s.field148||edge(sh,0x2b0)>=s.field14c||edge(sh,0x2b4)<=s.field140||edge(sh,0x2b8)<=s.field144;};
- // The hosts this game can make: the species Shell +278 allows (CreateHostCharacter) with its breed installed (4bb900).
- function choices(key){const mode=shell().field278,breeds=createNativeHostCharacter(world);
-  return(hostsOf.get(key)??[]).filter(host=>(host.species==='dog'?mode!==0:mode!==1)&&(()=>{try{breeds.breedLoadInfo(host.breedId);return true;}catch{return false;}})()).map(host=>({id:`${key}-${host.species}`,species:host.species}));}
+ // The hosts this game can make: the species Shell +278 allows (CreateHostCharacter) with its breed installed (4bb900),
+ // and not one switched off in Local Files' Hosts folder (native-content-switch.js); off: those switched off instead.
+ function choices(key,off=false){const mode=shell().field278,breeds=createNativeHostCharacter(world);
+  return(hostsOf.get(key)??[]).filter(host=>(host.species==='dog'?mode!==0:mode!==1)&&(world.nativeContentSwitch?.has('hostz',host.lnz)===true)===off&&(()=>{try{breeds.breedLoadInfo(host.breedId);return true;}catch{return false;}})()).map(host=>({id:`${key}-${host.species}`,species:host.species}));}
  // Which host it is: the kind it was made as, else its breed module (the same file whichever folder it came from).
  function identify(key,host){const kind=nativeRoomHostKind(host);if(kind)return`${key}-${kind}`;const name=getNativeBreedVtableEvidence(host.execution.field0)?.name;const row=(hostsOf.get(key)??[]).find(h=>`${h.breed}.${h.species==='dog'?'dog':'cat'}`===name);return row?`${key}-${row.species}`:null;}
  // Leaving: marked for deletion (+6c(1)), or +4b8a with goal 34 toward the utility sprite or goal 42 in its
@@ -79,10 +80,12 @@ export function createBrowserCheatHosts(world){
   const slots=ROOMS[room.key];if(!slots)return{choices:[],hosts:[],current:null,visits:most,...browserCheatHostButtons()};
   if(room.area!==world.global66a820)return{choices:[],hosts:[],current:null,visits:most,...browserCheatHostButtons({changing:true})};
   const limit=nativeRoomHostLimit(world),here=present(room).map(host=>({id:identify(room.key,host),state:state(host),held:host.execution.field3c38===world.global66a338})),ids=new Set(here.map(host=>host.id));
-  const all=choices(room.key),offered=limit>1?all.filter(choice=>!ids.has(choice.id)):all,hosts=here.map(host=>({...host,send:browserCheatHostButtons({choices:all.length,hosts:[host]}).send}));
+  const all=choices(room.key),offered=limit>1?all.filter(choice=>!ids.has(choice.id)):all,unticked=choices(room.key,true).filter(choice=>!ids.has(choice.id)),hosts=here.map(host=>({...host,send:browserCheatHostButtons({choices:all.length,hosts:[host]}).send}));
   const buttons=browserCheatHostButtons({choices:offered.length,policy:policy(room.area),hosts:here,limit,miniGame:miniGame(room.area),pets:here.length>=limit||most.withManyPets?0:pets(limit>1)});
-  if(!all.length)buttons.call={allowed:false,reason:'noHosts'};
-  return{choices:offered,hosts,current:hosts[0]??null,visits:most,...buttons};
+  if(!all.length&&!unticked.length&&!here.length)buttons.call={allowed:false,reason:'noHosts'};
+  // No host is left to call only because the others are switched off in Local Files' Hosts folder.
+  else if(unticked.length&&!offered.length&&(buttons.call.reason==='noHosts'||(buttons.call.reason==='full'&&here.length<limit)))buttons.call={allowed:false,reason:'localFiles'};
+  return{choices:offered,unticked:unticked.length,hosts,current:hosts[0]??null,visits:most,...buttons};
  }
  function callHost(room,hostId){
   const now=status(room);if(!now.call.allowed)throw Error(now.call.reason);const chosen=now.choices.find(choice=>choice.id===hostId);if(!chosen)throw Error('changed');

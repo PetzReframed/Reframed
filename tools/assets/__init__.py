@@ -7,6 +7,7 @@ python -m tools.assets previews                  write the derived previews (*.p
 python -m tools.assets accept FILE...             take edited tree files into the records (checked; see Editing an asset)
 python -m tools.assets pins [PATH...]            which code checks the original bytes of tree files
 python -m tools.assets fonts --packets DIR       take newly converted font packets (petz.native_font_resources) into fonts/
+python -m tools.assets pictures                  store bitmaps the tree still holds as .bmp files as JPEG XL (.jxl + recipe)
 python -m petz.additional_assets --plan PLAN     add reviewed legacy downloads to assets/ (tools/assets/add.py) and build
 
 Layout and formats: Petz5Reframed-Docs/asset-layout.md.

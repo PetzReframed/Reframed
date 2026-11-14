@@ -63,7 +63,7 @@
     "pe/.text.bin": "clothes/Ameoba Pants/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "SKI2", "language": 1033, "codepage": 0, "rva": 70992, "size": 2100, "sha256": "d1db06ad5327f05b332ea7e8de57d84b933c34ff624061523e253c3fcb200592", "kind": "bitmaps", "file": "bitmaps/SKI2.bmp"},
+    {"type": "BMP", "name": "SKI2", "language": 1033, "codepage": 0, "rva": 70992, "size": 2100, "sha256": "d1db06ad5327f05b332ea7e8de57d84b933c34ff624061523e253c3fcb200592", "kind": "bitmaps", "file": "bitmaps/SKI2.jxl", "picture": {"sha256": "d1db06ad5327f05b332ea7e8de57d84b933c34ff624061523e253c3fcb200592", "size": 2100, "width": 32, "height": 32, "bits": 8, "head": "424d340800000000000032040000280000002000000020000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_SWEATERSKI", "language": 1033, "codepage": 0, "rva": 17312, "size": 1429, "sha256": "661a66429dee6ecce03eebb4c7c68e99cf73670a6b29a03e045d8f3b44039bdf", "kind": "lnz", "file": "lnz/CLOT_SWEATERSKI.clz"},
     {"type": "SPR", "name": "CLOT_SWEATERSKI", "language": 1033, "codepage": 0, "rva": 18744, "size": 47153, "sha256": "d345fc3d081e110a785f8992736b6d14e7689b2e7578c199591e0e505ab729f7", "kind": "sprites", "file": "sprites/CLOT_SWEATERSKI.spr", "note": {"label": "Ski Sweater", "preview": "sprites/CLOT_SWEATERSKI.preview.png (all frames, game palette)"}},
     {"type": "SPR", "name": "CLOT_SWEATERSKI_AWAY", "language": 1033, "codepage": 0, "rva": 65904, "size": 5086, "sha256": "9e99b8ecfc8224be2277f574f678ea790305d706660de81eefd33b2aecc2f5f9", "kind": "sprites", "file": "sprites/CLOT_SWEATERSKI_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERSKI_AWAY.preview.png (all frames, game palette)"}},

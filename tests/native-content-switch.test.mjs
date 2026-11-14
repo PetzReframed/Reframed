@@ -59,8 +59,17 @@ test('a breed that is off is never drawn for the Adoption Center: the rows that 
  assert.equal(owner.count('toyz'),1);assert.equal(owner.count('catz'),0);assert.equal(owner.pathOff('\\Resource\\Toyz\\Ball.toy'),true);assert.equal(owner.pathOff(ansi('\\Resource\\Toyz\\Bone.toy')),false);
 });
 
+test('a host that is off is asked by its LnZ name; its box is never refused and no file of the game is a host',()=>{
+ const {owner}=game({off:['hostz\\mt-arabhost.lnz','area\\kitchen.env'],rooms:['Kitchen','Arabia']});
+ assert.equal(owner.has('hostz','mt-arabhost.lnz'),true);assert.equal(owner.has('hostz','MT-ArabHost.lnz'),true,'whatever its case');assert.equal(owner.has('hostz','si-arabhost.lnz'),false);assert.equal(owner.count('hostz'),1);
+ assert.equal(owner.refusal({folder:'hostz',name:'si-arabhost.lnz'}),null);
+ // Hosts shares the playscenes' folder path: a playscene's file is still a playscene's.
+ assert.equal(nativeContentSwitchKey('\\Resource\\Area\\Arabia.env'),'area\\arabia.env');assert.equal(owner.hidden('goto.kitchen'),true);assert.equal(owner.hidden('goto.arabia'),false);
+ owner.set([]);assert.equal(owner.has('hostz','mt-arabhost.lnz'),false);
+});
+
 test('whatever is unticked, a starting game finds every file of the folders whose boxes switch off an offer',async()=>{
- const folders=LOCAL_FILE_FOLDERS.filter(f=>f.offer===true),files=folders.flatMap(f=>['One','Two'].map(name=>({path:f.path+'\\'+name+'.bin',bytes:Uint8Array.of(1,2,3)})));
+ const folders=LOCAL_FILE_FOLDERS.filter(f=>f.offer===true&&!f.hosts /*Hosts has no files*/),files=folders.flatMap(f=>['One','Two'].map(name=>({path:f.path+'\\'+name+'.bin',bytes:Uint8Array.of(1,2,3)})));
  const fs=createBrowserRuntimeFilesystem({files,directories:['C:\\Petz','C:\\Petz\\Skinz'],currentDirectory:'C:\\Petz'}),off=folders.flatMap(f=>[f.id+'\\one.bin',f.id+'\\two.bin']);
  assert.equal(localFilesOff(off).size,off.length,'the list holds them all');
  const report=await createBrowserLocalFilesRuntime({filesystem:fs,open:async()=>({loadFiles:async()=>({files:[],damaged:[]}),records:async()=>({rows:[],damaged:[]}),close(){}}),off}).start();

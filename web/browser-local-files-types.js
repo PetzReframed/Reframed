@@ -26,7 +26,7 @@
 //   Their two modules are fetched only when such a file is added, stored or checked (loadLocalBreedTools).
 // - Toys, clothes, pig and bunny breeds and the game's own playscenes are listed but cannot be added: the port has
 //   no loader for a module whose bytes are not one of the game's own (see LOCAL_FILE_FOLDERS). They are refused with
-//   a reason, as is anything else.
+//   a reason, as is anything else. The room hosts are listed too, and no file is a host.
 // A new kind needs a row in KINDS (its folder, ending and check) and a folder that accepts it; the store, the
 // start-up mount, the window and the backup read this table.
 import {MOD_SKIN_BYTES} from './browser-mod-content-types.js';
@@ -53,6 +53,9 @@ const reject=(code,detail)=>{throw new LocalFileError(code,detail);};
 // game's side, native-content-switch.js): the file stays in its folder for every loader, and a box applies at once.
 // pets: Petz, the player's pets (their saved files in Adopted Petz, the game's pet storage): external, so nothing of
 // this store's; a pet file is identified and imported by browser-local-pet-files.js, never stored here.
+// hosts: Hosts, the hosts that visit the game's rooms (native-room-hosts.js). A host is no file: its look is an LnZ
+// resource of its room's playscene file, so the path is that folder's, the rows are the hosts (each under the name of
+// its LnZ resource) and nothing can be added. Its boxes switch off the offer of a visit (offer).
 export const LOCAL_FILE_FOLDERS=Object.freeze([
  {id:'petz',path:'C:\\Petz\\Adopted Petz',accepts:'pet',external:true,pets:true},
  {id:'skinz',path:'C:\\Petz\\Skinz',backup:'Skinz',accepts:'skin',live:true},
@@ -65,6 +68,7 @@ export const LOCAL_FILE_FOLDERS=Object.freeze([
  {id:'toyz',path:'C:\\Petz\\Resource\\Toyz',unsupported:'toy',offer:true},
  {id:'clothes',path:'C:\\Petz\\Resource\\Clothes',unsupported:'clothes',offer:true},
  {id:'area',path:'C:\\Petz\\Resource\\Area',accepts:'playscene',external:true,offer:true},
+ {id:'hostz',path:'C:\\Petz\\Resource\\Area',unsupported:'host',offer:true,hosts:true},
 ].map(Object.freeze));
 export const localFileFolder=id=>LOCAL_FILE_FOLDERS.find(folder=>folder.id===id)??null;
 // Content the player switched off (a folder with switch: its files, the game's own included, each have a check box in

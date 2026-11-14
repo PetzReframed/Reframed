@@ -26,16 +26,26 @@ def main():
     # response. Use the production byte table and verified resource packets.
     with tempfile.TemporaryDirectory(prefix='petz-startup-bundle-') as directory:
         bundle=Path(directory)
-        manifest=export_application_bundle(application_startup_payload(),bundle)
+        # As shipped: the byte files that hold the tree's pictures as their JPEG XL forms (tools/bundle_jxl.py).
+        tree=ROOT/'assets'
+        if (tree/'index.json').is_file():
+            from tools.bundle_jxl import tree_pictures
+            manifest=export_application_bundle(application_startup_payload(),bundle,pictures=tree_pictures(tree))
+        else:
+            manifest=export_application_bundle(application_startup_payload(),bundle)
+        print(f"JPEG XL forms: {sum('jxl' in row for row in manifest.get('bytes',{}).get('files',[]))} byte files",flush=True)
         size=sum(entry['size'] for entry in manifest['entries'])+manifest['strings']['size']+manifest.get('bytes',{'size':0})['size']
         print(f"Application bundle: {len(manifest['entries'])} packets, {size} bytes",flush=True)
         run_startup(update_count,virtual_time,worker,bundle,arguments.deferred_refresh,arguments.speed,wasm_mode=arguments.wasm_mode)
 
 
-def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,speed=1,travel=None,*,wasm_mode='on',close_after_run=False,trace=False,delivery=None):
+def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,speed=1,travel=None,*,wasm_mode='on',close_after_run=False,trace=False,delivery=None,timeout=180000,echo=True,answer_dialogs=False,seeded_uuids=False):
     """travel (main runtime): {at, scene, report}, see browser-application-startup-fixture.mjs.
     delivery (main runtime): 'all' or 'rooms' through web/native-asset-store.js, with a pet store and the network
-    left open (a room's files are fetched in the update that builds it); None is the plain loader, offline."""
+    left open (a room's files are fetched in the update that builds it); None is the plain loader, offline.
+    timeout: milliseconds the run may take; echo False keeps the result off the output (a long trace).
+    answer_dialogs (main runtime): the fixture answers the intro pages itself (answerDialogs) and returns them.
+    seeded_uuids (main runtime): UuidCreate draws from a fixed sequence (seededUuids)."""
     if wasm_mode not in ('on','off'):
         raise ValueError('wasm_mode must be on or off')
     # Default on exercises the shipped kernels; off proves the real load-failure fallback.
@@ -59,6 +69,9 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
                 content_type, body = 'text/html', b'<div id="game" style="width:1024px;height:768px;position:relative"></div>'
             elif re.fullmatch(r'/(web|tests)/(vendor/)?[a-z0-9-]+\.(js|mjs)', path) and (ROOT / path[1:]).is_file():
                 content_type, body = 'text/javascript', (ROOT / path[1:]).read_bytes()
+            elif re.fullmatch(r'/web/vendor/jxl_dec\.(js|wasm)', path):
+                # The picture decoder, for a bundle whose byte files have JPEG XL forms (native-application-jxl.js).
+                content_type, body = 'application/wasm' if path.endswith('.wasm') else 'text/javascript', (ROOT / path[1:]).read_bytes()
             elif re.fullmatch(r'/web/content/[a-z0-9-]+\.json', path) and (ROOT / path[1:]).is_file():
                 content_type, body = 'application/json', (ROOT / path[1:]).read_bytes()  # browser-i18n.js imports its catalog as a JSON module
             else:
@@ -87,7 +100,7 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
                 await wasm.nativeWasmKernelsLoaded;
                 window.startupWasm={ready:wasm.nativeWasmKernels.ready,simd:wasm.nativeWasmKernels.simd};
                 if(startupWasm.ready!==(mode==='on'))throw Error('Main WASM readiness differs from requested mode');
-                if(delivery){const loaded=await (await import('/web/native-asset-store.js')).loadNativeApplicationAssets({delivery,unreleased:true});window.startupPacket=loaded.payload;window.startupAssets=loaded.assets;}
+                if(delivery){const loaded=await (await import('/web/native-asset-store.js')).loadNativeApplicationAssets({delivery});window.startupPacket=loaded.payload;window.startupAssets=loaded.assets;}
                 else window.startupPacket=await (await import('/web/native-application-loader.js')).loadNativeApplicationPayload();
                 window.startupModule=await import('/tests/browser-application-startup-fixture.mjs');
                 await import('/web/native-renderer-margin-initialization.js');
@@ -109,7 +122,7 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
             if delivery is None:
                 page.context.route('**/*',block)
                 page.context.set_offline(True)
-            page.evaluate('''([updateCount,virtualTime,worker,deferredRefresh,speed,travel,closeAfterRun,trace])=>{
+            page.evaluate('''([updateCount,virtualTime,worker,deferredRefresh,speed,travel,closeAfterRun,trace,answerDialogs,seededUuids])=>{
                 window.startupStatus={done:false};
                 if(worker){
                     const bridge=startupBridge({view:window,worker:startupWorker,roots:{container:document.querySelector('#game'),optionStorage:sessionStorage,audioContext:new AudioContext()},
@@ -117,14 +130,14 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
                     startupWorker.postMessage({k:'run',buffer:bridge.buffer,roots:bridge.roots,payload:startupPacket,updateCount,virtualTime,deferredRefresh,speed,closeAfterRun,trace});
                     return;
                 }
-                startupModule.runApplicationStartupCase(startupPacket,document.querySelector('#game'),{updateCount,virtualTime,deferredRefresh,speed,travel,closeAfterRun,trace,...(window.startupAssets!==undefined?{assets:window.startupAssets,petStore:true}:{})}).then(
+                startupModule.runApplicationStartupCase(startupPacket,document.querySelector('#game'),{updateCount,virtualTime,deferredRefresh,speed,travel,closeAfterRun,trace,answerDialogs,seededUuids,...(window.startupAssets!==undefined?{assets:window.startupAssets,petStore:true}:{})}).then(
                     result=>{startupStatus={done:true,result};},
                     error=>{startupStatus={done:true,error:error.message+'\\n'+error.stack};});
-            }''',[update_count,virtual_time,worker,deferred_refresh,speed,travel,close_after_run,trace])
+            }''',[update_count,virtual_time,worker,deferred_refresh,speed,travel,close_after_run,trace,answer_dialogs,seeded_uuids])
             pages=[];warnings=[]
             for step in range(20):
                 # Intro pages carry a native dialog id; the splash window, visible while a worker loads, does not.
-                page.wait_for_function("startupStatus.done || document.querySelector('[role=dialog][data-native-dialog-id],dialog[role=alertdialog][open]')",timeout=180000)
+                page.wait_for_function("startupStatus.done" if answer_dialogs else "startupStatus.done || document.querySelector('[role=dialog][data-native-dialog-id],dialog[role=alertdialog][open]')",timeout=timeout)
                 status=page.evaluate('startupStatus')
                 if status['done']:
                     if status.get('error'):
@@ -147,10 +160,12 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
                         assert status['result']['finalDisplay']['hash']!=status['result']['initialDisplay']['hash'],status
                     # Edible 3D toys with their own LnZ (Milk Bottle, Bone, Stick) reset their scripts at startup.
                     resets=status['result']['scriptResets']
-                    assert {row['module'] for row in resets} == {'Toyz/Milk Bottle.toy','Toyz/Bone.toy','Toyz/Stick.toy'},resets
+                    starters={'Toyz/Milk Bottle.toy','Toyz/Bone.toy','Toyz/Stick.toy'};modules={row['module'] for row in resets}
+                    assert modules>=starters if travel else modules==starters,resets  # a room travelled to builds its own (the Beach's Fish Bone)
                     assert all(row['ownLnz'] and row['cursor']==0 and row['length']==0 and row['frame']==-2 for row in resets),resets
                     assert not requests,requests
-                    print(json.dumps({'application':status['result'],'introPages':pages,'warnings':warnings,'offline':True,'postLoadRequests':requests}),flush=True)
+                    if echo:
+                        print(json.dumps({'application':status['result'],'introPages':pages,'warnings':warnings,'offline':True,'postLoadRequests':requests}),flush=True)
                     return status['result']
                 warning=page.locator('dialog[role=alertdialog][open]')
                 if warning.count():

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {createNativeApplicationInitialization} from '../web/native-application-initialization.js';
 import {initializeNativeDirectoryWatcherGlobals} from '../web/native-directory-watchers.js';
 import {createNativeModuleLoading} from '../web/native-module-loading.js';

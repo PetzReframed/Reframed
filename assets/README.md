@@ -29,6 +29,11 @@ tables. Every asset file is in its own module's folder; one with the same bytes 
 (`storedAt`) point to the stored copy. `*.preview.png` files are pictures made for viewing (`python -m
 tools.assets previews` writes them); Git does not track them and the build never reads them.
 
+Pictures are JPEG XL files (`.jxl`), lossless, which image viewers and paint programs open. The game reads
+Windows bitmaps: the build rebuilds each one byte for byte from its picture and the recipe kept in the record that
+describes the file (`"picture"` in `module.json`, or in `index.json` for a plain file), and checks it against the
+recorded SHA-256. A picture of a 256-colour bitmap shows its palette colours and must keep to them.
+
 To change an asset, edit its file here and run `python -m tools.assets accept <file>`: it checks the file is
 something the game reads, records it (index.json and module.json keep the original values under "edited") and the
 next build makes the game's files from it; `python -m tools.assets verify --game-dir <installation>` lists the
@@ -52,9 +57,9 @@ replacing edits made here.
 - `scripts`: scripts/<NAME>.scp: compiled behaviour script libraries (SCP), binary, byte for byte (decoder: petz/scp.py).
 - `animations`: animations/<NAME>.bhd, .bdt: ballz animation headers (BHD) and frame data (BDT), binary, byte for byte.
 - `surface maps`: surface maps/<NAME>.json: room surface maps (SRF): cell size, a row-per-line grid of surface materials (one hex digit per cell), and the per-column horizon and lowest arrays.
-- `bitmaps`: bitmaps/<NAME>.bmp, <id>[ <dialog caption>].bmp: bitmaps. A BMP resource is stored as it is; an RT_BITMAP resource is its .bmp without the 14-byte file header.
+- `bitmaps`: bitmaps/<NAME>.jxl, <id>[ <dialog caption>].jxl: bitmaps, each stored as a JPEG XL picture that rebuilds its .bmp file. A BMP resource is that .bmp; an RT_BITMAP resource is the .bmp without the 14-byte file header.
 - `icons`: icons/<id>[ <dialog caption>].ico: icon groups (RT_GROUP_ICON) with their images (RT_ICON); the .ico holds the images unchanged.
 - `cursors`: cursors/<id>.cur: mouse cursors (RT_GROUP_CURSOR with their RT_CURSOR images); the .cur holds each image's hotspot and its bitmap unchanged.
 - `palettes`: palettes/<NAME>.act: Adobe colour tables (ACT), byte for byte.
 - `sprites`: sprites/<NAME>.spr: sprite animations (SPR), the source, byte for byte. <NAME>.preview.png next to it is a contact sheet of the frames (one row per sequence) for looking only; it is never read back.
-- `filmstrips`: filmstrips/<NAME>.flh + <NAME>.bmp: legacy filmstrips (FLH frame table, byte for byte; FLM frames as an 8-bit sheet, frames stacked top to bottom, cut back into FLM by the .flh).
+- `filmstrips`: filmstrips/<NAME>.flh + <NAME>.jxl: legacy filmstrips (FLH frame table, byte for byte; FLM frames as an 8-bit sheet, frames stacked top to bottom, stored as a JPEG XL picture and cut back into FLM by the .flh).

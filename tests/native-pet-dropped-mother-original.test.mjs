@@ -156,8 +156,9 @@ test('StateDropped sends a mother released outside the Nursery after her newborn
    try{await step(point,false);}finally{delete world.invokeNativeState10ManagerVirtual;}
    return{label,before,state:mother.stateMachine.field4,added,row19:shown().every((b,i)=>b===row(19)[i]),newborn:name(newborn)};
   }
-  // Ordinary updates: the mother's distinct state, first goal, carried sprite and distance to the newborn.
-  async function follow(limit,done=()=>false){const seen=[];for(let tick=0;tick<limit&&live(mother)&&!done();tick++){await step({x:20,y:20},false);const nb=dependent(),key=`${mother.stateMachine.field4}:${goalsOf(mother)[0]??'-'}:${name(m.field3ef4)}:${nb?Math.round(Math.hypot(relative(mother).x-relative(nb).x,relative(mother).y-relative(nb).y)):'x'}`;if(seen.at(-1)?.key!==key)seen.push({tick,key});}return seen;}
+  // Ordinary updates: the mother's distinct state, first goal, carried sprite and distance to the newborn. They stop when she has left
+  // through the Door during an update (her record is freed then).
+  async function follow(limit,done=()=>false){const seen=[];for(let tick=0;tick<limit&&live(mother)&&!done();tick++){await step({x:20,y:20},false);if(!live(mother))break;const nb=dependent(),key=`${mother.stateMachine.field4}:${goalsOf(mother)[0]??'-'}:${name(m.field3ef4)}:${nb?Math.round(Math.hypot(relative(mother).x-relative(nb).x,relative(mother).y-relative(nb).y)):'x'}`;if(seen.at(-1)?.key!==key)seen.push({tick,key});}return seen;}
   const apart=()=>{const nb=dependent();return nb?Math.round(Math.hypot(relative(mother).x-relative(nb).x,relative(mother).y-relative(nb).y)):0;};
   // Far: the opposite side of the room from the newborn, on the floor, away from the Door,
   // released once she is more than twice her width from it.

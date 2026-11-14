@@ -5,7 +5,7 @@ import {register} from 'node:module';
 // Candidate-only inventory: run with PYTHONPATH=tests/fixtures/legacy-skateboard-candidate.
 register('./fixtures/legacy-skateboard-candidate/loader.mjs',import.meta.url);
 register('./native-legacy-skateboard-move-observer-loader.mjs',import.meta.url);
-const {runSavedPetWorldOriginal}=await import('./native-saved-pet-world-original.test.mjs');
+const {runSavedPetWorldOriginal}=await import('./native-saved-pet-world-runner.js');
 const {createNativeFamilyRoomToyResourcesFromPayload}=await import('../web/native-family-room-toy-resources.js');
 const {createNativeFamilyRoomToyFactory}=await import('../web/native-family-room-toy-factory.js');
 const {createNativeFamilyRoomToyModulePlatform}=await import('../web/native-starter-toy-module-platform.js');
@@ -36,7 +36,9 @@ assert.equal(stacks.find(row=>row.name==='getNativeSkateboardStackBytes').callba
 for(const species of['cats','dogs'])test('selected original Skateboard behavior '+species,async context=>{
  assert.ok(process.env.PETZ_GAME_DIR,'explicit original installation required');const requiredContext={skip:reason=>assert.fail('Original resource fixture must not skip: '+reason)};
  const primary=species==='cats'?{}:{primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`};
- await runSavedPetWorldOriginal(false,requiredContext,{...primary,familyMode:2,tickCount:55,afterLiveTicks:async({world,heap,actor:pet,provider,libraries,source,area,shell})=>{
+ // The saved test pets (savedPets): with built pets the board rolls but its Move never reaches the viewport
+ // test this inventory records; the saved cat and dog reach it.
+ await runSavedPetWorldOriginal(false,requiredContext,{savedPets:true,...primary,familyMode:2,tickCount:55,afterLiveTicks:async({world,heap,actor:pet,provider,libraries,source,area,shell})=>{
   const before=heap.stackDiagnostics();for(const binding of stacks)world[binding.name]??=binding.callback;
   world.getNativeSkateboardStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);world.getNativeLegacySkateboardBehaviorStackBytes=n=>new Uint8Array(n).fill(0xa5);
   world.getNativeHostToyInitializationScratch=(_a,n)=>new Uint8Array(n);world.getNativeStarterToyAssetsScratch=(_a,n)=>new Uint8Array(n);world.getNativeHostToyLimit??=()=>-1;world.sprintf??=createNativeApplicationSplashCrt().hostServices.sprintf;

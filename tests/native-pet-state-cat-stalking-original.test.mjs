@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {createNativeReferenceLink} from '../web/native-reference-link.js';
 import {isNativeBreedVtable} from '../web/native-breed-startup-values.js';
 import {createNativePlanStalkAttackSprite} from '../web/native-plan-stalk-attack-sprite.js';

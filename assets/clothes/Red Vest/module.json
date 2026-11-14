@@ -63,7 +63,7 @@
     "pe/.text.bin": "clothes/Blue Mittens/pe/.text.bin"
   },
   "entries": [
-    {"type": "BMP", "name": "PLAIDRED", "language": 1033, "codepage": 0, "rva": 70936, "size": 2102, "sha256": "64ebefb84ffc76c86d09a9e889da19e878b5f417bdb71579b14d70d20e736513", "kind": "bitmaps", "file": "bitmaps/PLAIDRED.bmp"},
+    {"type": "BMP", "name": "PLAIDRED", "language": 1033, "codepage": 0, "rva": 70936, "size": 2102, "sha256": "64ebefb84ffc76c86d09a9e889da19e878b5f417bdb71579b14d70d20e736513", "kind": "bitmaps", "file": "bitmaps/PLAIDRED.jxl", "picture": {"sha256": "64ebefb84ffc76c86d09a9e889da19e878b5f417bdb71579b14d70d20e736513", "size": 2102, "width": 32, "height": 32, "bits": 8, "head": "424d360800000000000036040000280000002000000020000000010008000000000000040000120b0000120b00000000000000000000", "palette": "b89fe9002791"}},
     {"type": "CLZ", "name": "CLOT_SWEATERREDV", "language": 1033, "codepage": 0, "rva": 17328, "size": 1585, "sha256": "2823c94b6486b89df02b74c87170a121ea561e54250bc8788c329053f0629cb4", "kind": "lnz", "file": "lnz/CLOT_SWEATERREDV.clz"},
     {"type": "SPR", "name": "CLOT_SWEATERREDV", "language": 1033, "codepage": 0, "rva": 18920, "size": 46961, "sha256": "8b3ac4ee564208164a87d6b80e2dc7ec0bad471ddefd985f51847a5e84eb9497", "kind": "sprites", "file": "sprites/CLOT_SWEATERREDV.spr", "note": {"label": "Red Vest", "preview": "sprites/CLOT_SWEATERREDV.preview.png (all frames, game palette)"}},
     {"type": "SPR", "name": "CLOT_SWEATERREDV_AWAY", "language": 1033, "codepage": 0, "rva": 65888, "size": 5046, "sha256": "6a766c6863fdef4848fdb416964bf249bbcb2861a73352eec596bef6be196da6", "kind": "sprites", "file": "sprites/CLOT_SWEATERREDV_AWAY.spr", "note": {"preview": "sprites/CLOT_SWEATERREDV_AWAY.preview.png (all frames, game palette)"}},

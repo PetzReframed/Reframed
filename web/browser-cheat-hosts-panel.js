@@ -42,7 +42,7 @@ export function buildBrowserCheatHostSection(p,{node,button,run,enabled,isActive
  function render(){
   const h=hosts(),room=live?.room??null,list=here(),v=visits();
   set(line,!ready()?'':!room?t('cheats.hosts.reason.room'):!list.length?t('cheats.hosts.none'):list.map(host=>t('cheats.hosts.'+host.state,{host:name(host.id)})).join(' '));
-  if(select)fill(select,h?.choices?.length?h.choices.map(choice=>[choice.id,name(choice.id)]):[['',t(list.length?'cheats.hosts.allHere':'cheats.hosts.noChoice')]],'choices');
+  if(select)fill(select,h?.choices?.length?h.choices.map(choice=>[choice.id,name(choice.id)]):[['',t(h?.unticked?'cheats.hosts.offChoice':list.length?'cheats.hosts.allHere':'cheats.hosts.noChoice')]],'choices');
   if(target){fill(target,list.length?list.map(host=>[host.id??'',name(host.id)]):[['',t('cheats.hosts.noneVisiting')]],'hosts');visitor.hidden=!(v?.mostAtOnce>1||list.length>1);visitor.style.display=visitor.hidden?'none':'flex';}
   const why=(gate,part,host)=>!gate.allowed?t('cheats.hosts.reason.disabled'):!ready()?'':!room?t('cheats.hosts.reason.room'):part&&!part.allowed?t('cheats.hosts.reason.'+part.reason,{host:name(host?.id)}):'';
   const one=chosen();set(callWhy,why(callGate,h?.call,one));set(sendWhy,why(sendGate,one?.send??h?.send,one));

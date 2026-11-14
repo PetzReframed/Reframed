@@ -121,7 +121,10 @@ test('original writable Pouncer is brushed with the Family Room brush through re
  assert.equal(world.global66a088.fieldc,brush);assert.equal(b.field3c38,world.global66a338);
  const before=relationsOf(heap,info),beforeBytes=relationshipBytesOf(world,info);
  let enteredAt=-1,maxMode=0,fuzzed=false,usedA=0,position=queue().field98;const frames=new Set();
- for(let tick=0;tick<60;tick++){
+ // A cue follows the previous one's animation, and a stroke can land off the balls while the cat moves: the
+ // player brushes at least 60 updates, and on (at most 200) until two stroke cues have come.
+ const strokeCues=()=>actions.filter(action=>[268,267,207,206].includes(action)).length;
+ for(let tick=0;tick<60||tick<200&&strokeCues()<2;tick++){
   const p=strokePoint(actor,world,rect,STROKE_BALLS.cat);step(`brush${tick}`,{x:p.x+(tick%2?6:-6),y:p.y},true);
   assert.equal(world.global66a088.fieldc,brush,'the brush stays held');
   frames.add(manager.field11c);
@@ -142,7 +145,8 @@ test('original writable Pouncer is brushed with the Family Room brush through re
  assert.ok(usedA>=2,'the brush replays UsedA over the pet');
  // Reward (+8a8 -> 57b300 -> 530560): the held brush is the token's first target, so
  // brushing strengthens the brush association, and the cursor association as for petting.
- assert.ok(after[`${brushId}/20000`]>before[`${brushId}/20000`],'brushing strengthens the brush association');
+ // A pet that has never been brushed has no brush association row yet (0).
+ assert.ok(after[`${brushId}/20000`]>(before[`${brushId}/20000`]??0),'brushing strengthens the brush association');
  assert.ok(after['100/20000']>before['100/20000'],'brushing strengthens the cursor association');
  assert.equal(after['-1/20000'],before['-1/20000'],'the Empty target is not rewarded while the brush is held');
  // Releasing the button drops the brush.

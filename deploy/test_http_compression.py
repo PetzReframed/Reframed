@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import unittest
 import unittest.mock
 
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (petz/runtime_config.py)
 from petz.crash_reports import CrashReportConfig
 from tools.prepare_http_compression import prepare
 

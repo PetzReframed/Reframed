@@ -177,3 +177,18 @@ test('every holdable class the port constructs answers a pickup plan\'s GetIsChr
   try{const value=plan.ownerVirtual(a,a.execution.field0,0xc);if(value!==chrz)failures.push(`${name}: ${value}`);}catch(e){failures.push(`${name}: ${e.message}`);}}
  assert.deepEqual(failures,[]);
 });
+
+// A pet that ran off screen with a toy switches it for a Stick or a Bone (PlanSwitchSprite 56c210, phase 48): it asks
+// the toy it held +18c(4) and, unless that is 100, deletes it through the toy's own +6c(1) (56c51d..56c538). +6c is
+// AlpoSprite 4a85e0 in every class but the pets (4d3cd0) and Sprite_Spra/Sprite_Danc (499cc0)
+// (tests/test_native_held_sprite_drawing.py). Owner report RF-FECCA378: the plan's router had no +6c for a toy and
+// the game stopped with "Native ssBringProp plan requires invokeUnknownNativeSSBringPropOwnerVirtual".
+test('every holdable toy the port constructs is deleted through its own +6c when a pet switches it for a Stick or a Bone',async()=>{
+ const {w,held}=await holdable();
+ const {createNativePlanSwitchSprite}=await import('../web/native-plan-switch-sprite.js'),plan=createNativePlanSwitchSprite(w),failures=[];
+ for(const [name,a] of held.filter(([n])=>!/\.(cat|dog)$|^[0-9a-f]+$/.test(n))){const s=a.execution;s.flag1c8=0;
+  try{if(typeof plan.ownerVirtual(a,s.field0,0x18c,4)!=='number')failures.push(`${name}: +18c`);const deleted=plan.ownerVirtual(a,s.field0,0x6c,1);
+   if(deleted!==1||(s.flag1c8&255)!==1)failures.push(`${name}: ${deleted} ${s.flag1c8}`);}
+  catch(e){failures.push(`${name}: ${e.message}`);}}
+ assert.deepEqual(failures,[]);
+});

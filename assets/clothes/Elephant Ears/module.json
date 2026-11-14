@@ -59,7 +59,7 @@
     }
   },
   "entries": [
-    {"type": "BMP", "name": "ELEPHANT2", "language": 1033, "codepage": 0, "rva": 35440, "size": 2100, "sha256": "b615e00c97b9af5c3a5fcb0fd858bb153748ad80dddd2e53e28ba5529ee4d1c6", "kind": "bitmaps", "file": "bitmaps/ELEPHANT2.bmp"},
+    {"type": "BMP", "name": "ELEPHANT2", "language": 1033, "codepage": 0, "rva": 35440, "size": 2100, "sha256": "b615e00c97b9af5c3a5fcb0fd858bb153748ad80dddd2e53e28ba5529ee4d1c6", "kind": "bitmaps", "file": "bitmaps/ELEPHANT2.jxl", "picture": {"sha256": "b615e00c97b9af5c3a5fcb0fd858bb153748ad80dddd2e53e28ba5529ee4d1c6", "size": 2100, "width": 32, "height": 32, "bits": 8, "head": "424d340800000000000032040000280000002000000020000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
     {"type": "CLZ", "name": "CLOT_EARSELEPHANT", "language": 1033, "codepage": 0, "rva": 21392, "size": 5950, "sha256": "ab674e1cc711eb6bb14463ed36e018f2953edc6af839ff37c8a2b162a59ae9ea", "kind": "lnz", "file": "lnz/CLOT_EARSELEPHANT.clz"},
     {"type": "SPR", "name": "CLOT_EARSELEPHANT_AWAY", "language": 1033, "codepage": 0, "rva": 27344, "size": 8096, "sha256": "24f947089f18178c59095fc5184528d6711f04e33b7304de32802ad02912bf9d", "kind": "sprites", "file": "sprites/CLOT_EARSELEPHANT_AWAY.spr", "note": {"preview": "sprites/CLOT_EARSELEPHANT_AWAY.preview.png (all frames, game palette)"}},
     {"type": "TXT", "name": "BEVENT_CLOT_EARSELEPHANT", "language": 1033, "codepage": 0, "rva": 21344, "size": 42, "sha256": "84ebf9ed062bdcd30091d3bfaa24fa89185bc1020df143a190fd6cee8ec7123b", "kind": "text", "file": "text/BEVENT_CLOT_EARSELEPHANT.txt"},

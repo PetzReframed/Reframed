@@ -508,7 +508,7 @@ Written by `python -m tools.assets extract`. Paths are relative to `assets/`.
 | `links/pfmnews.url` | `Resource/Online/pfmnews.url` | installation | 46 |
 | `links/pfmpetz.url` | `Resource/Online/pfmpetz.url` | installation | 46 |
 | `links/pfmtoys.url` | `Resource/Online/pfmtoys.url` | installation | 51 |
-| `skins/Default.bmp` | `Skinz/Default.bmp` | installation | 1440056 |
+| `skins/Default.jxl` | `Skinz/Default.bmp` | installation | 1440056 |
 | `songs/Blinky.wav` | `Resource/Songz/Blinky.wav` | installation | 216940 |
 | `songs/Calypso.wav` (same bytes as `sounds/editor/Calypso.wav`) | `Resource/Songz/Calypso.wav` | installation | 192520 |
 | `songs/Circus.wav` | `Resource/Songz/Circus.wav` | installation | 278956 |
@@ -533,72 +533,72 @@ Written by `python -m tools.assets extract`. Paths are relative to `assets/`.
 | `text/petzsplash.txt` | `Resource/petzsplash.txt` | installation | 2789 |
 | `text/TranslationKit.txt` | `Resource/TranslationKit.txt` | installation | 12931 |
 | `text/TranslationKitUnicode.txt` | `Resource/TranslationKitUnicode.txt` | installation | 25856 |
-| `textures/burlapGreen.bmp` | `Resource/Downloaded_Textures/burlapGreen.bmp` | legacy download | 5172 |
-| `textures/CottonGreen.bmp` | `Resource/Downloaded_Textures/CottonGreen.bmp` | legacy download | 2100 |
-| `textures/CottongreyDark.bmp` | `Resource/Downloaded_Textures/CottongreyDark.bmp` | legacy download | 2100 |
-| `textures/CottonRed.bmp` | `Resource/Downloaded_Textures/CottonRed.bmp` | legacy download | 2102 |
-| `textures/plaidAl.bmp` | `Resource/Downloaded_Textures/plaidAl.bmp` | legacy download | 2100 |
-| `wallpaper/Autumn.bmp` | `Resource/Wallpaper/Autumn.bmp` | installation | 17462 |
-| `wallpaper/Beach.bmp` | `Resource/Wallpaper/Beach.bmp` | installation | 66614 |
-| `wallpaper/Blue Carpet.bmp` | `Resource/Wallpaper/Blue Carpet.bmp` | installation | 17462 |
-| `wallpaper/Blue Dogz.BMP` | `Resource/Wallpaper/Blue Dogz.BMP` | installation | 17462 |
-| `wallpaper/Blue Plaid.bmp` | `Resource/Wallpaper/Blue Plaid.bmp` | installation | 17462 |
-| `wallpaper/Blue Tile.bmp` | `Resource/Wallpaper/Blue Tile.bmp` | installation | 5174 |
-| `wallpaper/Bricks.bmp` | `Resource/Wallpaper/Bricks.bmp` | installation | 9270 |
-| `wallpaper/Bunny.BMP` | `Resource/Wallpaper/Bunny.BMP` | installation | 17462 |
-| `wallpaper/Carpet.bmp` | `Resource/Wallpaper/Carpet.bmp` | installation | 5174 |
-| `wallpaper/Clouds.BMP` | `Resource/Wallpaper/Clouds.BMP` | installation | 17462 |
-| `wallpaper/Cobblestone.BMP` | `Resource/Wallpaper/Cobblestone.BMP` | installation | 17462 |
-| `wallpaper/Cupid.bmp` | `Resource/Wallpaper/Cupid.bmp` | installation | 66614 |
-| `wallpaper/Desert.bmp` | `Resource/Wallpaper/Desert.bmp` | installation | 17462 |
-| `wallpaper/Disco.bmp` | `Resource/Wallpaper/Disco.bmp` | installation | 17462 |
-| `wallpaper/Eggs.bmp` | `Resource/Wallpaper/Eggs.bmp` | installation | 17462 |
-| `wallpaper/Field.bmp` | `Resource/Wallpaper/Field.bmp` | installation | 17462 |
-| `wallpaper/Fireworks.BMP` | `Resource/Wallpaper/Fireworks.BMP` | installation | 66614 |
-| `wallpaper/Fish.bmp` | `Resource/Wallpaper/Fish.bmp` | installation | 17462 |
-| `wallpaper/Flowers.BMP` | `Resource/Wallpaper/Flowers.BMP` | installation | 17462 |
-| `wallpaper/Granite.bmp` | `Resource/Wallpaper/Granite.bmp` | installation | 17462 |
-| `wallpaper/Grass.bmp` | `Resource/Wallpaper/Grass.bmp` | installation | 17462 |
-| `wallpaper/Green Dogz.BMP` | `Resource/Wallpaper/Green Dogz.BMP` | installation | 17462 |
-| `wallpaper/Groovy.bmp` | `Resource/Wallpaper/Groovy.bmp` | installation | 17462 |
-| `wallpaper/Hay.bmp` | `Resource/Wallpaper/Hay.bmp` | installation | 17462 |
-| `wallpaper/Hextile.bmp` | `Resource/Wallpaper/Hextile.bmp` | installation | 17462 |
-| `wallpaper/Holiday1.bmp` | `Resource/Wallpaper/Holiday1.bmp` | installation | 17462 |
-| `wallpaper/Holiday2.BMP` | `Resource/Wallpaper/Holiday2.BMP` | installation | 17462 |
-| `wallpaper/Holiday3.BMP` | `Resource/Wallpaper/Holiday3.BMP` | installation | 66614 |
-| `wallpaper/Holiday4.BMP` | `Resource/Wallpaper/Holiday4.BMP` | installation | 17462 |
-| `wallpaper/Holiday5.BMP` | `Resource/Wallpaper/Holiday5.BMP` | installation | 17462 |
-| `wallpaper/Holiday6.BMP` | `Resource/Wallpaper/Holiday6.BMP` | installation | 17462 |
-| `wallpaper/I Love You.bmp` | `Resource/Wallpaper/I Love You.bmp` | installation | 17462 |
-| `wallpaper/Jade Floor.bmp` | `Resource/Wallpaper/Jade Floor.bmp` | installation | 17462 |
-| `wallpaper/Kitchen Tile.bmp` | `Resource/Wallpaper/Kitchen Tile.bmp` | installation | 17462 |
-| `wallpaper/Leaves.bmp` | `Resource/Wallpaper/Leaves.bmp` | installation | 17462 |
-| `wallpaper/Linoleum Tile.bmp` | `Resource/Wallpaper/Linoleum Tile.bmp` | installation | 5174 |
-| `wallpaper/Logo.bmp` | `Resource/Wallpaper/Logo.bmp` | installation | 29772 |
-| `wallpaper/Musical Notes.bmp` | `Resource/Wallpaper/Musical Notes.bmp` | installation | 17462 |
-| `wallpaper/Newspaper.bmp` | `Resource/Wallpaper/Newspaper.bmp` | installation | 12382 |
-| `wallpaper/Orange Catz.BMP` | `Resource/Wallpaper/Orange Catz.BMP` | installation | 17462 |
-| `wallpaper/Paw Print.bmp` | `Resource/Wallpaper/Paw Print.bmp` | installation | 5174 |
-| `wallpaper/Pink.bmp` | `Resource/Wallpaper/Pink.bmp` | installation | 17462 |
-| `wallpaper/Plain.bmp` | `Resource/Wallpaper/Plain.bmp` | installation | 2102 |
-| `wallpaper/Purple Shag.bmp` | `Resource/Wallpaper/Purple Shag.bmp` | installation | 17462 |
-| `wallpaper/Red Tile.bmp` | `Resource/Wallpaper/Red Tile.bmp` | installation | 2102 |
-| `wallpaper/Redhot.bmp` | `Resource/Wallpaper/Redhot.bmp` | installation | 17462 |
-| `wallpaper/Redwood Floor.bmp` | `Resource/Wallpaper/Redwood Floor.bmp` | installation | 9270 |
-| `wallpaper/Rose.BMP` | `Resource/Wallpaper/Rose.BMP` | installation | 17462 |
-| `wallpaper/Sand.bmp` | `Resource/Wallpaper/Sand.bmp` | installation | 5174 |
-| `wallpaper/Shag Carpet.bmp` | `Resource/Wallpaper/Shag Carpet.bmp` | installation | 17462 |
-| `wallpaper/Shamrock.BMP` | `Resource/Wallpaper/Shamrock.BMP` | installation | 17462 |
-| `wallpaper/Stained Glass.bmp` | `Resource/Wallpaper/Stained Glass.bmp` | installation | 17462 |
-| `wallpaper/Stars.BMP` | `Resource/Wallpaper/Stars.BMP` | installation | 66614 |
-| `wallpaper/Stone.bmp` | `Resource/Wallpaper/Stone.bmp` | installation | 17462 |
-| `wallpaper/Tartan.BMP` | `Resource/Wallpaper/Tartan.BMP` | installation | 61078 |
-| `wallpaper/Tie.bmp` | `Resource/Wallpaper/Tie.bmp` | installation | 33846 |
-| `wallpaper/Tiki.bmp` | `Resource/Wallpaper/Tiki.bmp` | installation | 17462 |
-| `wallpaper/Tile.bmp` | `Resource/Wallpaper/Tile.bmp` | installation | 17462 |
-| `wallpaper/Tilewave.bmp` | `Resource/Wallpaper/Tilewave.bmp` | installation | 17462 |
-| `wallpaper/Turkey.BMP` | `Resource/Wallpaper/Turkey.BMP` | installation | 66614 |
-| `wallpaper/Wooden Floor.bmp` | `Resource/Wallpaper/Wooden Floor.bmp` | installation | 17462 |
+| `textures/burlapGreen.jxl` | `Resource/Downloaded_Textures/burlapGreen.bmp` | legacy download | 5172 |
+| `textures/CottonGreen.jxl` | `Resource/Downloaded_Textures/CottonGreen.bmp` | legacy download | 2100 |
+| `textures/CottongreyDark.jxl` | `Resource/Downloaded_Textures/CottongreyDark.bmp` | legacy download | 2100 |
+| `textures/CottonRed.jxl` | `Resource/Downloaded_Textures/CottonRed.bmp` | legacy download | 2102 |
+| `textures/plaidAl.jxl` | `Resource/Downloaded_Textures/plaidAl.bmp` | legacy download | 2100 |
+| `wallpaper/Autumn.jxl` | `Resource/Wallpaper/Autumn.bmp` | installation | 17462 |
+| `wallpaper/Beach.jxl` | `Resource/Wallpaper/Beach.bmp` | installation | 66614 |
+| `wallpaper/Blue Carpet.jxl` | `Resource/Wallpaper/Blue Carpet.bmp` | installation | 17462 |
+| `wallpaper/Blue Dogz.jxl` | `Resource/Wallpaper/Blue Dogz.BMP` | installation | 17462 |
+| `wallpaper/Blue Plaid.jxl` | `Resource/Wallpaper/Blue Plaid.bmp` | installation | 17462 |
+| `wallpaper/Blue Tile.jxl` | `Resource/Wallpaper/Blue Tile.bmp` | installation | 5174 |
+| `wallpaper/Bricks.jxl` | `Resource/Wallpaper/Bricks.bmp` | installation | 9270 |
+| `wallpaper/Bunny.jxl` | `Resource/Wallpaper/Bunny.BMP` | installation | 17462 |
+| `wallpaper/Carpet.jxl` | `Resource/Wallpaper/Carpet.bmp` | installation | 5174 |
+| `wallpaper/Clouds.jxl` | `Resource/Wallpaper/Clouds.BMP` | installation | 17462 |
+| `wallpaper/Cobblestone.jxl` | `Resource/Wallpaper/Cobblestone.BMP` | installation | 17462 |
+| `wallpaper/Cupid.jxl` | `Resource/Wallpaper/Cupid.bmp` | installation | 66614 |
+| `wallpaper/Desert.jxl` | `Resource/Wallpaper/Desert.bmp` | installation | 17462 |
+| `wallpaper/Disco.jxl` | `Resource/Wallpaper/Disco.bmp` | installation | 17462 |
+| `wallpaper/Eggs.jxl` | `Resource/Wallpaper/Eggs.bmp` | installation | 17462 |
+| `wallpaper/Field.jxl` | `Resource/Wallpaper/Field.bmp` | installation | 17462 |
+| `wallpaper/Fireworks.jxl` | `Resource/Wallpaper/Fireworks.BMP` | installation | 66614 |
+| `wallpaper/Fish.jxl` | `Resource/Wallpaper/Fish.bmp` | installation | 17462 |
+| `wallpaper/Flowers.jxl` | `Resource/Wallpaper/Flowers.BMP` | installation | 17462 |
+| `wallpaper/Granite.jxl` | `Resource/Wallpaper/Granite.bmp` | installation | 17462 |
+| `wallpaper/Grass.jxl` | `Resource/Wallpaper/Grass.bmp` | installation | 17462 |
+| `wallpaper/Green Dogz.jxl` | `Resource/Wallpaper/Green Dogz.BMP` | installation | 17462 |
+| `wallpaper/Groovy.jxl` | `Resource/Wallpaper/Groovy.bmp` | installation | 17462 |
+| `wallpaper/Hay.jxl` | `Resource/Wallpaper/Hay.bmp` | installation | 17462 |
+| `wallpaper/Hextile.jxl` | `Resource/Wallpaper/Hextile.bmp` | installation | 17462 |
+| `wallpaper/Holiday1.jxl` | `Resource/Wallpaper/Holiday1.bmp` | installation | 17462 |
+| `wallpaper/Holiday2.jxl` | `Resource/Wallpaper/Holiday2.BMP` | installation | 17462 |
+| `wallpaper/Holiday3.jxl` | `Resource/Wallpaper/Holiday3.BMP` | installation | 66614 |
+| `wallpaper/Holiday4.jxl` | `Resource/Wallpaper/Holiday4.BMP` | installation | 17462 |
+| `wallpaper/Holiday5.jxl` | `Resource/Wallpaper/Holiday5.BMP` | installation | 17462 |
+| `wallpaper/Holiday6.jxl` | `Resource/Wallpaper/Holiday6.BMP` | installation | 17462 |
+| `wallpaper/I Love You.jxl` | `Resource/Wallpaper/I Love You.bmp` | installation | 17462 |
+| `wallpaper/Jade Floor.jxl` | `Resource/Wallpaper/Jade Floor.bmp` | installation | 17462 |
+| `wallpaper/Kitchen Tile.jxl` | `Resource/Wallpaper/Kitchen Tile.bmp` | installation | 17462 |
+| `wallpaper/Leaves.jxl` | `Resource/Wallpaper/Leaves.bmp` | installation | 17462 |
+| `wallpaper/Linoleum Tile.jxl` | `Resource/Wallpaper/Linoleum Tile.bmp` | installation | 5174 |
+| `wallpaper/Logo.jxl` | `Resource/Wallpaper/Logo.bmp` | installation | 29772 |
+| `wallpaper/Musical Notes.jxl` | `Resource/Wallpaper/Musical Notes.bmp` | installation | 17462 |
+| `wallpaper/Newspaper.jxl` | `Resource/Wallpaper/Newspaper.bmp` | installation | 12382 |
+| `wallpaper/Orange Catz.jxl` | `Resource/Wallpaper/Orange Catz.BMP` | installation | 17462 |
+| `wallpaper/Paw Print.jxl` | `Resource/Wallpaper/Paw Print.bmp` | installation | 5174 |
+| `wallpaper/Pink.jxl` | `Resource/Wallpaper/Pink.bmp` | installation | 17462 |
+| `wallpaper/Plain.jxl` | `Resource/Wallpaper/Plain.bmp` | installation | 2102 |
+| `wallpaper/Purple Shag.jxl` | `Resource/Wallpaper/Purple Shag.bmp` | installation | 17462 |
+| `wallpaper/Red Tile.jxl` | `Resource/Wallpaper/Red Tile.bmp` | installation | 2102 |
+| `wallpaper/Redhot.jxl` | `Resource/Wallpaper/Redhot.bmp` | installation | 17462 |
+| `wallpaper/Redwood Floor.jxl` | `Resource/Wallpaper/Redwood Floor.bmp` | installation | 9270 |
+| `wallpaper/Rose.jxl` | `Resource/Wallpaper/Rose.BMP` | installation | 17462 |
+| `wallpaper/Sand.jxl` | `Resource/Wallpaper/Sand.bmp` | installation | 5174 |
+| `wallpaper/Shag Carpet.jxl` | `Resource/Wallpaper/Shag Carpet.bmp` | installation | 17462 |
+| `wallpaper/Shamrock.jxl` | `Resource/Wallpaper/Shamrock.BMP` | installation | 17462 |
+| `wallpaper/Stained Glass.jxl` | `Resource/Wallpaper/Stained Glass.bmp` | installation | 17462 |
+| `wallpaper/Stars.jxl` | `Resource/Wallpaper/Stars.BMP` | installation | 66614 |
+| `wallpaper/Stone.jxl` | `Resource/Wallpaper/Stone.bmp` | installation | 17462 |
+| `wallpaper/Tartan.jxl` | `Resource/Wallpaper/Tartan.BMP` | installation | 61078 |
+| `wallpaper/Tie.jxl` | `Resource/Wallpaper/Tie.bmp` | installation | 33846 |
+| `wallpaper/Tiki.jxl` | `Resource/Wallpaper/Tiki.bmp` | installation | 17462 |
+| `wallpaper/Tile.jxl` | `Resource/Wallpaper/Tile.bmp` | installation | 17462 |
+| `wallpaper/Tilewave.jxl` | `Resource/Wallpaper/Tilewave.bmp` | installation | 17462 |
+| `wallpaper/Turkey.jxl` | `Resource/Wallpaper/Turkey.BMP` | installation | 66614 |
+| `wallpaper/Wooden Floor.jxl` | `Resource/Wallpaper/Wooden Floor.bmp` | installation | 17462 |
 
 ## Fonts
 
@@ -653,33 +653,33 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | File | Kind | Resource | Label | Bytes |
 | --- | --- | --- | --- | ---: |
 | `program/accelerators/125.json` | accelerators | 9/125/1033 |  | 682 |
-| `program/bitmaps/198.bmp` | bitmaps | 2/198/1033 |  | 2902 |
-| `program/bitmaps/2010 Enter Dogz 5 Serial Number and User Name.bmp` | bitmaps | 2/2010/1033 | Enter Dogz 5 Serial Number and User Name | 182756 |
-| `program/bitmaps/2020.bmp` | bitmaps | 2/2020/1033 |  | 145076 |
-| `program/bitmaps/2040 Enter Catz 5 Serial Number and User Name.bmp` | bitmaps | 2/2040/1033 | Enter Catz 5 Serial Number and User Name | 182756 |
-| `program/bitmaps/227.bmp` | bitmaps | 2/227/1033 |  | 396632 |
-| `program/bitmaps/228.bmp` | bitmaps | 2/228/1033 |  | 396632 |
-| `program/bitmaps/229.bmp` | bitmaps | 2/229/1033 |  | 396632 |
-| `program/bitmaps/230.bmp` | bitmaps | 2/230/1033 |  | 396632 |
-| `program/bitmaps/233.bmp` | bitmaps | 2/233/1033 |  | 5432 |
-| `program/bitmaps/234.bmp` | bitmaps | 2/234/1033 |  | 5432 |
-| `program/bitmaps/237.bmp` | bitmaps | 2/237/1033 |  | 773880 |
-| `program/bitmaps/244.bmp` | bitmaps | 2/244/1033 |  | 24120 |
-| `program/bitmaps/501.bmp` | bitmaps | 2/501/1033 |  | 483176 |
-| `program/bitmaps/502.bmp` | bitmaps | 2/502/1033 |  | 483176 |
-| `program/bitmaps/503.bmp` | bitmaps | 2/503/1033 |  | 483176 |
-| `program/bitmaps/504.bmp` | bitmaps | 2/504/1033 |  | 248 |
-| `program/bitmaps/505.bmp` | bitmaps | 2/505/1033 |  | 248 |
-| `program/bitmaps/506.bmp` | bitmaps | 2/506/1033 |  | 248 |
-| `program/bitmaps/507.bmp` | bitmaps | 2/507/1033 |  | 1662 |
-| `program/bitmaps/508.bmp` | bitmaps | 2/508/1033 |  | 29772 |
-| `program/bitmaps/509.bmp` | bitmaps | 2/509/1033 |  | 9716 |
-| `program/bitmaps/510.bmp` | bitmaps | 2/510/1033 |  | 773880 |
-| `program/bitmaps/511.bmp` | bitmaps | 2/511/1033 |  | 259620 |
-| `program/bitmaps/512.bmp` | bitmaps | 2/512/1033 |  | 289364 |
-| `program/bitmaps/513.bmp` | bitmaps | 2/513/1033 |  | 9716 |
-| `program/bitmaps/514.bmp` | bitmaps | 2/514/1033 |  | 9716 |
-| `program/bitmaps/PALETTE.bmp` | bitmaps | BMP/PALETTE/1033 |  | 1630 |
+| `program/bitmaps/198.jxl` | bitmaps | 2/198/1033 |  | 491 |
+| `program/bitmaps/2010 Enter Dogz 5 Serial Number and User Name.jxl` | bitmaps | 2/2010/1033 | Enter Dogz 5 Serial Number and User Name | 16973 |
+| `program/bitmaps/2020.jxl` | bitmaps | 2/2020/1033 |  | 35437 |
+| `program/bitmaps/2040 Enter Catz 5 Serial Number and User Name.jxl` | bitmaps | 2/2040/1033 | Enter Catz 5 Serial Number and User Name | 21783 |
+| `program/bitmaps/227.jxl` | bitmaps | 2/227/1033 |  | 14529 |
+| `program/bitmaps/228.jxl` | bitmaps | 2/228/1033 |  | 28139 |
+| `program/bitmaps/229.jxl` | bitmaps | 2/229/1033 |  | 40506 |
+| `program/bitmaps/230.jxl` | bitmaps | 2/230/1033 |  | 43844 |
+| `program/bitmaps/233.jxl` | bitmaps | 2/233/1033 |  | 1069 |
+| `program/bitmaps/234.jxl` | bitmaps | 2/234/1033 |  | 748 |
+| `program/bitmaps/237.jxl` | bitmaps | 2/237/1033 |  | 159380 |
+| `program/bitmaps/244.jxl` | bitmaps | 2/244/1033 |  | 2499 |
+| `program/bitmaps/501.jxl` | bitmaps | 2/501/1033 |  | 185257 |
+| `program/bitmaps/502.jxl` | bitmaps | 2/502/1033 |  | 186986 |
+| `program/bitmaps/503.jxl` | bitmaps | 2/503/1033 |  | 201063 |
+| `program/bitmaps/504.jxl` | bitmaps | 2/504/1033 |  | 62 |
+| `program/bitmaps/505.jxl` | bitmaps | 2/505/1033 |  | 66 |
+| `program/bitmaps/506.jxl` | bitmaps | 2/506/1033 |  | 56 |
+| `program/bitmaps/507.jxl` | bitmaps | 2/507/1033 |  | 346 |
+| `program/bitmaps/508.jxl` | bitmaps | 2/508/1033 |  | 3923 |
+| `program/bitmaps/509.jxl` | bitmaps | 2/509/1033 |  | 1944 |
+| `program/bitmaps/510.jxl` | bitmaps | 2/510/1033 |  | 36234 |
+| `program/bitmaps/511.jxl` | bitmaps | 2/511/1033 |  | 4627 |
+| `program/bitmaps/512.jxl` | bitmaps | 2/512/1033 |  | 108184 |
+| `program/bitmaps/513.jxl` | bitmaps | 2/513/1033 |  | 1831 |
+| `program/bitmaps/514.jxl` | bitmaps | 2/514/1033 |  | 1584 |
+| `program/bitmaps/PALETTE.jxl` | bitmaps | BMP/PALETTE/1033 |  | 593 |
 | `program/cursors/1000.cur` | cursors | 1/1/1033, 12/1000/1033 |  | 326 |
 | `program/cursors/1001.cur` | cursors | 1/2/1033, 12/1001/1033 |  | 326 |
 | `program/cursors/1002.cur` | cursors | 1/3/1033, 12/1002/1033 |  | 326 |
@@ -918,60 +918,60 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `common/animations/STIC0.bdt` | animations | BDT/STIC0/1033 |  | 170 |
 | `common/animations/TUGS.bhd` | animations | BHD/TUGS/1033 |  | 3178 |
 | `common/animations/TUGS0.bdt` | animations | BDT/TUGS0/1033 |  | 220 |
-| `common/bitmaps/BUNNYBROWN.bmp` | bitmaps | BMP/BUNNYBROWN/1033 |  | 2100 |
-| `common/bitmaps/BUNNYBROWN2.bmp` | bitmaps | BMP/BUNNYBROWN2/1033 |  | 2100 |
-| `common/bitmaps/BUNNYGREY.bmp` | bitmaps | BMP/BUNNYGREY/1033 |  | 2100 |
-| `common/bitmaps/BUNNYTAN.bmp` | bitmaps | BMP/BUNNYTAN/1033 |  | 2100 |
-| `common/bitmaps/CALI2.bmp` | bitmaps | BMP/CALI2/1033 |  | 17462 |
-| `common/bitmaps/CALI5.bmp` | bitmaps | BMP/CALI5/1033 |  | 17462 |
-| `common/bitmaps/COTTON.bmp` | bitmaps | BMP/COTTON/1033 |  | 10690 |
-| `common/bitmaps/COTTONWHITE.bmp` | bitmaps | BMP/COTTONWHITE/1033 |  | 2100 |
-| `common/bitmaps/EGYPTM03.bmp` | bitmaps | BMP/EGYPTM03/1033 |  | 17464 |
-| `common/bitmaps/FLOWER.bmp` | bitmaps | BMP/FLOWER/1033 |  | 5172 |
-| `common/bitmaps/HAIR10.bmp` | bitmaps | BMP/HAIR10/1033 |  | 9270 |
-| `common/bitmaps/HAIR11.bmp` | bitmaps | BMP/HAIR11/1033 |  | 5174 |
-| `common/bitmaps/HAIR20.bmp` | bitmaps | BMP/HAIR20/1033 |  | 9270 |
-| `common/bitmaps/HAIR3.bmp` | bitmaps | BMP/HAIR3/1033 |  | 9270 |
-| `common/bitmaps/HAIR4.bmp` | bitmaps | BMP/HAIR4/1033 |  | 3126 |
-| `common/bitmaps/HAIR6.bmp` | bitmaps | BMP/HAIR6/1033 |  | 17462 |
-| `common/bitmaps/HONEY1.bmp` | bitmaps | BMP/HONEY1/1033 |  | 17464 |
-| `common/bitmaps/ICON_CUSTOM_SCENES.bmp` | bitmaps | BMP/ICON_CUSTOM_SCENES/1033 |  | 1776 |
-| `common/bitmaps/ICON_DESKTOP.bmp` | bitmaps | BMP/ICON_DESKTOP/1033 |  | 1778 |
-| `common/bitmaps/ICON_EXIT.bmp` | bitmaps | BMP/ICON_EXIT/1033 |  | 1776 |
-| `common/bitmaps/ICON_HOME_SCENES.bmp` | bitmaps | BMP/ICON_HOME_SCENES/1033 |  | 1776 |
-| `common/bitmaps/ICON_PETZ_PUBLISHER.bmp` | bitmaps | BMP/ICON_PETZ_PUBLISHER/1033 |  | 1776 |
-| `common/bitmaps/ICON_PLAYPEN.bmp` | bitmaps | BMP/ICON_PLAYPEN/1033 |  | 1778 |
-| `common/bitmaps/ICON_TRAVEL_SCENES.bmp` | bitmaps | BMP/ICON_TRAVEL_SCENES/1033 |  | 1776 |
-| `common/bitmaps/ICON_WWW_PETZ_COM.bmp` | bitmaps | BMP/ICON_WWW_PETZ_COM/1033 |  | 1776 |
-| `common/bitmaps/JOWL1.bmp` | bitmaps | BMP/JOWL1/1033 |  | 5174 |
-| `common/bitmaps/JOWL2.bmp` | bitmaps | BMP/JOWL2/1033 |  | 2102 |
-| `common/bitmaps/LYNX04.bmp` | bitmaps | BMP/LYNX04/1033 |  | 17464 |
-| `common/bitmaps/MAINE4.bmp` | bitmaps | BMP/MAINE4/1033 |  | 17462 |
-| `common/bitmaps/MAINE5.bmp` | bitmaps | BMP/MAINE5/1033 |  | 17462 |
-| `common/bitmaps/MAINE9.bmp` | bitmaps | BMP/MAINE9/1033 |  | 2102 |
-| `common/bitmaps/MOTTLED2.bmp` | bitmaps | BMP/MOTTLED2/1033 |  | 17462 |
-| `common/bitmaps/MOTTLED5.bmp` | bitmaps | BMP/MOTTLED5/1033 |  | 17462 |
-| `common/bitmaps/PETZCORNER.bmp` | bitmaps | BMP/PETZCORNER/1033 |  | 76348 |
-| `common/bitmaps/PICTURE.bmp` | bitmaps | BMP/PICTURE/1033 |  | 8076 |
-| `common/bitmaps/PLAID5.bmp` | bitmaps | BMP/PLAID5/1033 |  | 2102 |
-| `common/bitmaps/PLUSH.bmp` | bitmaps | BMP/PLUSH/1033 |  | 9270 |
-| `common/bitmaps/POLKA.bmp` | bitmaps | BMP/POLKA/1033 |  | 2100 |
-| `common/bitmaps/PURP.bmp` | bitmaps | BMP/PURP/1033 |  | 9270 |
-| `common/bitmaps/REDRIB.bmp` | bitmaps | BMP/REDRIB/1033 |  | 5174 |
-| `common/bitmaps/SCOTT1.bmp` | bitmaps | BMP/SCOTT1/1033 |  | 17464 |
-| `common/bitmaps/SKIN1.bmp` | bitmaps | BMP/SKIN1/1033 |  | 5174 |
-| `common/bitmaps/STRIPE11.bmp` | bitmaps | BMP/STRIPE11/1033 |  | 2102 |
-| `common/bitmaps/STRIPE13.bmp` | bitmaps | BMP/STRIPE13/1033 |  | 2102 |
-| `common/bitmaps/STRIPE14.bmp` | bitmaps | BMP/STRIPE14/1033 |  | 2102 |
-| `common/bitmaps/STRIPE16.bmp` | bitmaps | BMP/STRIPE16/1033 |  | 2102 |
-| `common/bitmaps/STRIPE17.bmp` | bitmaps | BMP/STRIPE17/1033 |  | 2102 |
-| `common/bitmaps/STRIPE3.bmp` | bitmaps | BMP/STRIPE3/1033 |  | 17462 |
-| `common/bitmaps/STRIPES.bmp` | bitmaps | BMP/STRIPES/1033 |  | 3124 |
-| `common/bitmaps/SWTR7.bmp` | bitmaps | BMP/SWTR7/1033 |  | 5174 |
-| `common/bitmaps/TERRYPINK.bmp` | bitmaps | BMP/TERRYPINK/1033 |  | 3124 |
-| `common/bitmaps/WIZARD.bmp` | bitmaps | BMP/WIZARD/1033 |  | 2104 |
-| `common/bitmaps/ZEBRA.bmp` | bitmaps | BMP/ZEBRA/1033 |  | 5172 |
-| `common/bitmaps/ZIGZAG.bmp` | bitmaps | BMP/ZIGZAG/1033 |  | 2100 |
+| `common/bitmaps/BUNNYBROWN.jxl` | bitmaps | BMP/BUNNYBROWN/1033 |  | 306 |
+| `common/bitmaps/BUNNYBROWN2.jxl` | bitmaps | BMP/BUNNYBROWN2/1033 |  | 388 |
+| `common/bitmaps/BUNNYGREY.jxl` | bitmaps | BMP/BUNNYGREY/1033 |  | 161 |
+| `common/bitmaps/BUNNYTAN.jxl` | bitmaps | BMP/BUNNYTAN/1033 |  | 368 |
+| `common/bitmaps/CALI2.jxl` | bitmaps | BMP/CALI2/1033 |  | 10268 |
+| `common/bitmaps/CALI5.jxl` | bitmaps | BMP/CALI5/1033 |  | 6627 |
+| `common/bitmaps/COTTON.jxl` | bitmaps | BMP/COTTON/1033 |  | 1558 |
+| `common/bitmaps/COTTONWHITE.jxl` | bitmaps | BMP/COTTONWHITE/1033 |  | 98 |
+| `common/bitmaps/EGYPTM03.jxl` | bitmaps | BMP/EGYPTM03/1033 |  | 3915 |
+| `common/bitmaps/FLOWER.jxl` | bitmaps | BMP/FLOWER/1033 |  | 2610 |
+| `common/bitmaps/HAIR10.jxl` | bitmaps | BMP/HAIR10/1033 |  | 4206 |
+| `common/bitmaps/HAIR11.jxl` | bitmaps | BMP/HAIR11/1033 |  | 1317 |
+| `common/bitmaps/HAIR20.jxl` | bitmaps | BMP/HAIR20/1033 |  | 2288 |
+| `common/bitmaps/HAIR3.jxl` | bitmaps | BMP/HAIR3/1033 |  | 3841 |
+| `common/bitmaps/HAIR4.jxl` | bitmaps | BMP/HAIR4/1033 |  | 657 |
+| `common/bitmaps/HAIR6.jxl` | bitmaps | BMP/HAIR6/1033 |  | 6730 |
+| `common/bitmaps/HONEY1.jxl` | bitmaps | BMP/HONEY1/1033 |  | 6697 |
+| `common/bitmaps/ICON_CUSTOM_SCENES.jxl` | bitmaps | BMP/ICON_CUSTOM_SCENES/1033 |  | 312 |
+| `common/bitmaps/ICON_DESKTOP.jxl` | bitmaps | BMP/ICON_DESKTOP/1033 |  | 288 |
+| `common/bitmaps/ICON_EXIT.jxl` | bitmaps | BMP/ICON_EXIT/1033 |  | 193 |
+| `common/bitmaps/ICON_HOME_SCENES.jxl` | bitmaps | BMP/ICON_HOME_SCENES/1033 |  | 276 |
+| `common/bitmaps/ICON_PETZ_PUBLISHER.jxl` | bitmaps | BMP/ICON_PETZ_PUBLISHER/1033 |  | 449 |
+| `common/bitmaps/ICON_PLAYPEN.jxl` | bitmaps | BMP/ICON_PLAYPEN/1033 |  | 304 |
+| `common/bitmaps/ICON_TRAVEL_SCENES.jxl` | bitmaps | BMP/ICON_TRAVEL_SCENES/1033 |  | 245 |
+| `common/bitmaps/ICON_WWW_PETZ_COM.jxl` | bitmaps | BMP/ICON_WWW_PETZ_COM/1033 |  | 344 |
+| `common/bitmaps/JOWL1.jxl` | bitmaps | BMP/JOWL1/1033 |  | 1884 |
+| `common/bitmaps/JOWL2.jxl` | bitmaps | BMP/JOWL2/1033 |  | 710 |
+| `common/bitmaps/LYNX04.jxl` | bitmaps | BMP/LYNX04/1033 |  | 9517 |
+| `common/bitmaps/MAINE4.jxl` | bitmaps | BMP/MAINE4/1033 |  | 5924 |
+| `common/bitmaps/MAINE5.jxl` | bitmaps | BMP/MAINE5/1033 |  | 6332 |
+| `common/bitmaps/MAINE9.jxl` | bitmaps | BMP/MAINE9/1033 |  | 451 |
+| `common/bitmaps/MOTTLED2.jxl` | bitmaps | BMP/MOTTLED2/1033 |  | 9885 |
+| `common/bitmaps/MOTTLED5.jxl` | bitmaps | BMP/MOTTLED5/1033 |  | 9647 |
+| `common/bitmaps/PETZCORNER.jxl` | bitmaps | BMP/PETZCORNER/1033 |  | 14724 |
+| `common/bitmaps/PICTURE.jxl` | bitmaps | BMP/PICTURE/1033 |  | 5603 |
+| `common/bitmaps/PLAID5.jxl` | bitmaps | BMP/PLAID5/1033 |  | 728 |
+| `common/bitmaps/PLUSH.jxl` | bitmaps | BMP/PLUSH/1033 |  | 3087 |
+| `common/bitmaps/POLKA.jxl` | bitmaps | BMP/POLKA/1033 |  | 309 |
+| `common/bitmaps/PURP.jxl` | bitmaps | BMP/PURP/1033 |  | 1108 |
+| `common/bitmaps/REDRIB.jxl` | bitmaps | BMP/REDRIB/1033 |  | 607 |
+| `common/bitmaps/SCOTT1.jxl` | bitmaps | BMP/SCOTT1/1033 |  | 4297 |
+| `common/bitmaps/SKIN1.jxl` | bitmaps | BMP/SKIN1/1033 |  | 855 |
+| `common/bitmaps/STRIPE11.jxl` | bitmaps | BMP/STRIPE11/1033 |  | 706 |
+| `common/bitmaps/STRIPE13.jxl` | bitmaps | BMP/STRIPE13/1033 |  | 697 |
+| `common/bitmaps/STRIPE14.jxl` | bitmaps | BMP/STRIPE14/1033 |  | 655 |
+| `common/bitmaps/STRIPE16.jxl` | bitmaps | BMP/STRIPE16/1033 |  | 745 |
+| `common/bitmaps/STRIPE17.jxl` | bitmaps | BMP/STRIPE17/1033 |  | 736 |
+| `common/bitmaps/STRIPE3.jxl` | bitmaps | BMP/STRIPE3/1033 |  | 5170 |
+| `common/bitmaps/STRIPES.jxl` | bitmaps | BMP/STRIPES/1033 |  | 43 |
+| `common/bitmaps/SWTR7.jxl` | bitmaps | BMP/SWTR7/1033 |  | 1499 |
+| `common/bitmaps/TERRYPINK.jxl` | bitmaps | BMP/TERRYPINK/1033 |  | 380 |
+| `common/bitmaps/WIZARD.jxl` | bitmaps | BMP/WIZARD/1033 |  | 116 |
+| `common/bitmaps/ZEBRA.jxl` | bitmaps | BMP/ZEBRA/1033 |  | 1254 |
+| `common/bitmaps/ZIGZAG.jxl` | bitmaps | BMP/ZIGZAG/1033 |  | 492 |
 | `common/lnz/BONE.lnz` | lnz | LNZ/BONE/1033 |  | 1197 |
 | `common/lnz/CLOTHES.lnz` | lnz | LNZ/CLOTHES/1033 |  | 160 |
 | `common/lnz/COCKROACH.lnz` | lnz | LNZ/COCKROACH/1033 |  | 3762 |
@@ -1607,12 +1607,12 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `species/catz/animations/CAT97.bdt` | animations | BDT/CAT97/1033 |  | 12432 |
 | `species/catz/animations/CAT98.bdt` | animations | BDT/CAT98/1033 |  | 24094 |
 | `species/catz/animations/CAT99.bdt` | animations | BDT/CAT99/1033 |  | 13804 |
-| `species/catz/bitmaps/CALI2.bmp` (same bytes as `common/bitmaps/CALI2.bmp`) | bitmaps | BMP/CALI2/1033 |  | 17462 |
-| `species/catz/bitmaps/CATZCORNER.bmp` | bitmaps | BMP/CATZCORNER/1033 |  | 13692 |
-| `species/catz/bitmaps/HAIR4.bmp` (same bytes as `common/bitmaps/HAIR4.bmp`) | bitmaps | BMP/HAIR4/1033 |  | 3126 |
-| `species/catz/bitmaps/LOGO.bmp` (same bytes as `program/bitmaps/508.bmp`) | bitmaps | BMP/LOGO/1033 |  | 29772 |
-| `species/catz/bitmaps/MOTTLED2.bmp` (same bytes as `common/bitmaps/MOTTLED2.bmp`) | bitmaps | BMP/MOTTLED2/1033 |  | 17462 |
-| `species/catz/bitmaps/MOTTLED5.bmp` (same bytes as `common/bitmaps/MOTTLED5.bmp`) | bitmaps | BMP/MOTTLED5/1033 |  | 17462 |
+| `species/catz/bitmaps/CALI2.jxl` (same bytes as `common/bitmaps/CALI2.jxl`) | bitmaps | BMP/CALI2/1033 |  | 10268 |
+| `species/catz/bitmaps/CATZCORNER.jxl` | bitmaps | BMP/CATZCORNER/1033 |  | 4117 |
+| `species/catz/bitmaps/HAIR4.jxl` (same bytes as `common/bitmaps/HAIR4.jxl`) | bitmaps | BMP/HAIR4/1033 |  | 657 |
+| `species/catz/bitmaps/LOGO.jxl` (same bytes as `program/bitmaps/508.jxl`) | bitmaps | BMP/LOGO/1033 |  | 3923 |
+| `species/catz/bitmaps/MOTTLED2.jxl` (same bytes as `common/bitmaps/MOTTLED2.jxl`) | bitmaps | BMP/MOTTLED2/1033 |  | 9885 |
+| `species/catz/bitmaps/MOTTLED5.jxl` (same bytes as `common/bitmaps/MOTTLED5.jxl`) | bitmaps | BMP/MOTTLED5/1033 |  | 9647 |
 | `species/catz/lnz/CATMASTER.lnz` | lnz | LNZ/CATMASTER/1033 |  | 736 |
 | `species/catz/lnz/TEST.lnz` | lnz | LNZ/TEST/1033 |  | 7890 |
 | `species/catz/pe/.data.bin` (stored once, at `common/pe/.data.bin`) | pe |  |  | 4096 |
@@ -2072,13 +2072,13 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `species/dogz/animations/DOG97.bdt` | animations | BDT/DOG97/1033 |  | 17870 |
 | `species/dogz/animations/DOG98.bdt` | animations | BDT/DOG98/1033 |  | 17104 |
 | `species/dogz/animations/DOG99.bdt` | animations | BDT/DOG99/1033 |  | 58734 |
-| `species/dogz/bitmaps/DOGZCORNER.bmp` | bitmaps | BMP/DOGZCORNER/1033 |  | 13692 |
-| `species/dogz/bitmaps/HAIR11.bmp` (same bytes as `common/bitmaps/HAIR11.bmp`) | bitmaps | BMP/HAIR11/1033 |  | 5174 |
-| `species/dogz/bitmaps/HAIR20.bmp` (same bytes as `common/bitmaps/HAIR20.bmp`) | bitmaps | BMP/HAIR20/1033 |  | 9270 |
-| `species/dogz/bitmaps/HAIR3.bmp` (same bytes as `common/bitmaps/HAIR3.bmp`) | bitmaps | BMP/HAIR3/1033 |  | 9270 |
-| `species/dogz/bitmaps/JOWL1.bmp` (same bytes as `common/bitmaps/JOWL1.bmp`) | bitmaps | BMP/JOWL1/1033 |  | 5174 |
-| `species/dogz/bitmaps/JOWL2.bmp` (same bytes as `common/bitmaps/JOWL2.bmp`) | bitmaps | BMP/JOWL2/1033 |  | 2102 |
-| `species/dogz/bitmaps/LOGO.bmp` (same bytes as `program/bitmaps/508.bmp`) | bitmaps | BMP/LOGO/1033 |  | 29772 |
+| `species/dogz/bitmaps/DOGZCORNER.jxl` | bitmaps | BMP/DOGZCORNER/1033 |  | 4346 |
+| `species/dogz/bitmaps/HAIR11.jxl` (same bytes as `common/bitmaps/HAIR11.jxl`) | bitmaps | BMP/HAIR11/1033 |  | 1317 |
+| `species/dogz/bitmaps/HAIR20.jxl` (same bytes as `common/bitmaps/HAIR20.jxl`) | bitmaps | BMP/HAIR20/1033 |  | 2288 |
+| `species/dogz/bitmaps/HAIR3.jxl` (same bytes as `common/bitmaps/HAIR3.jxl`) | bitmaps | BMP/HAIR3/1033 |  | 3841 |
+| `species/dogz/bitmaps/JOWL1.jxl` (same bytes as `common/bitmaps/JOWL1.jxl`) | bitmaps | BMP/JOWL1/1033 |  | 1884 |
+| `species/dogz/bitmaps/JOWL2.jxl` (same bytes as `common/bitmaps/JOWL2.jxl`) | bitmaps | BMP/JOWL2/1033 |  | 710 |
+| `species/dogz/bitmaps/LOGO.jxl` (same bytes as `program/bitmaps/508.jxl`) | bitmaps | BMP/LOGO/1033 |  | 3923 |
 | `species/dogz/lnz/DOGMASTER.lnz` | lnz | LNZ/DOGMASTER/1033 |  | 660 |
 | `species/dogz/pe/.data.bin` (stored once, at `common/pe/.data.bin`) | pe |  |  | 4096 |
 | `species/dogz/pe/.rdata.bin` | pe |  |  | 4096 |
@@ -3340,10 +3340,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `sounds/dogz/sounds/puppy/PS_YELP02.wav` | sounds | WAV/PS_YELP02/1033 | ps_yelp02 | 4754 |
 | `sounds/dogz/sounds/puppy/PS_YELP03.wav` | sounds | WAV/PS_YELP03/1033 | ps_yelp03 | 4850 |
 | `sounds/dogz/strings.json` (same bytes as `common/strings.json`) | strings | 6/1/1033 |  | 37 |
-| `intro/bitmaps/2030.bmp` | bitmaps | 2/2030/1033 |  | 432056 |
-| `intro/bitmaps/2050.bmp` | bitmaps | 2/2050/1033 |  | 432056 |
-| `intro/bitmaps/2060.bmp` | bitmaps | 2/2060/1033 |  | 225872 |
-| `intro/bitmaps/2070.bmp` | bitmaps | 2/2070/1033 |  | 691256 |
+| `intro/bitmaps/2030.jxl` | bitmaps | 2/2030/1033 |  | 98434 |
+| `intro/bitmaps/2050.jxl` | bitmaps | 2/2050/1033 |  | 108524 |
+| `intro/bitmaps/2060.jxl` | bitmaps | 2/2060/1033 |  | 16203 |
+| `intro/bitmaps/2070.jxl` | bitmaps | 2/2070/1033 |  | 167034 |
 | `intro/dialogs/2000 How To Order.json` | dialogs | 5/2000/1033 |  | 1773 |
 | `intro/dialogs/2001 Welcome to Dogz 5.json` | dialogs | 5/2001/1033 |  | 1822 |
 | `intro/dialogs/2002 Add More Breedz & Toyz!.json` | dialogs | 5/2002/1033 |  | 1622 |
@@ -3360,11 +3360,11 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `intro/pe/.text.bin` | pe |  |  | 4096 |
 | `intro/pe/headers.bin` | pe |  |  | 4096 |
 | `intro/strings.json` | strings | 6/63/1033, 6/64/1033, 6/66/1033 |  | 302 |
-| `rooms/Adoption Center/bitmaps/ADOPTIONCENTER.bmp` | bitmaps | BMP/ADOPTIONCENTER/1033 |  | 2359352 |
-| `rooms/Adoption Center/bitmaps/ADOPTIONCENTERN.bmp` | bitmaps | BMP/ADOPTIONCENTERN/1033 |  | 2359352 |
-| `rooms/Adoption Center/bitmaps/ADOPTIONCENTERR.bmp` | bitmaps | BMP/ADOPTIONCENTERR/1033 |  | 2359352 |
-| `rooms/Adoption Center/bitmaps/ICON_ADOPTIONCENTER.bmp` | bitmaps | BMP/ICON_ADOPTIONCENTER/1033 |  | 1776 |
-| `rooms/Adoption Center/bitmaps/OLDADOPTIONCENTER.bmp` | bitmaps | BMP/OLDADOPTIONCENTER/1033 |  | 787510 |
+| `rooms/Adoption Center/bitmaps/ADOPTIONCENTER.jxl` | bitmaps | BMP/ADOPTIONCENTER/1033 |  | 1016758 |
+| `rooms/Adoption Center/bitmaps/ADOPTIONCENTERN.jxl` | bitmaps | BMP/ADOPTIONCENTERN/1033 |  | 917454 |
+| `rooms/Adoption Center/bitmaps/ADOPTIONCENTERR.jxl` | bitmaps | BMP/ADOPTIONCENTERR/1033 |  | 947306 |
+| `rooms/Adoption Center/bitmaps/ICON_ADOPTIONCENTER.jxl` | bitmaps | BMP/ICON_ADOPTIONCENTER/1033 |  | 331 |
+| `rooms/Adoption Center/bitmaps/OLDADOPTIONCENTER.jxl` | bitmaps | BMP/OLDADOPTIONCENTER/1033 |  | 288089 |
 | `rooms/Adoption Center/load info.json` | load info | 10/1003/1033 |  | 121 |
 | `rooms/Adoption Center/pe/.data.bin` | pe |  |  | 4096 |
 | `rooms/Adoption Center/pe/.rdata.bin` | pe |  |  | 12288 |
@@ -3393,9 +3393,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Adoption Center/text/ABOUT_ADOPTIONCENTER.txt` | text | TXT/ABOUT_ADOPTIONCENTER/1033 |  | 5 |
 | `rooms/Adoption Center/text/BEVENT_ADOPTIONCENTER.txt` | text | TXT/BEVENT_ADOPTIONCENTER/1033 |  | 87 |
 | `rooms/Adoption Center/text/SOUNDS_AREA_ADOPTIONCENTER.txt` | text | TXT/SOUNDS_AREA_ADOPTIONCENTER/1033 |  | 11536 |
-| `rooms/Arabia/bitmaps/ARABIA.bmp` | bitmaps | BMP/ARABIA/1033 |  | 2359352 |
-| `rooms/Arabia/bitmaps/ARABIAN.bmp` | bitmaps | BMP/ARABIAN/1033 |  | 2359352 |
-| `rooms/Arabia/bitmaps/ICON_ARABIA.bmp` | bitmaps | BMP/ICON_ARABIA/1033 |  | 1776 |
+| `rooms/Arabia/bitmaps/ARABIA.jxl` | bitmaps | BMP/ARABIA/1033 |  | 822217 |
+| `rooms/Arabia/bitmaps/ARABIAN.jxl` | bitmaps | BMP/ARABIAN/1033 |  | 862080 |
+| `rooms/Arabia/bitmaps/ICON_ARABIA.jxl` | bitmaps | BMP/ICON_ARABIA/1033 |  | 395 |
 | `rooms/Arabia/lnz/MT-ARABHOST.lnz` | lnz | LNZ/MT-ARABHOST/1033 |  | 16629 |
 | `rooms/Arabia/lnz/SI-ARABHOST.lnz` | lnz | LNZ/SI-ARABHOST/1033 |  | 14451 |
 | `rooms/Arabia/load info.json` | load info | 10/1003/1033 |  | 104 |
@@ -3441,10 +3441,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Arabia/text/BEVENT_CAT_SI_ARABHOST.txt` | text | TXT/BEVENT_CAT_SI_ARABHOST/1033 |  | 43 |
 | `rooms/Arabia/text/BEVENT_DOG_MT_ARABHOST.txt` | text | TXT/BEVENT_DOG_MT_ARABHOST/1033 |  | 43 |
 | `rooms/Arabia/text/SOUNDS_AREA_ARABIA.txt` | text | TXT/SOUNDS_AREA_ARABIA/1033 |  | 11964 |
-| `rooms/AsianTemple/bitmaps/ASIANTEMPLE.bmp` | bitmaps | BMP/ASIANTEMPLE/1033 |  | 2359352 |
-| `rooms/AsianTemple/bitmaps/ASIANTEMPLEN.bmp` | bitmaps | BMP/ASIANTEMPLEN/1033 |  | 2359352 |
-| `rooms/AsianTemple/bitmaps/ASIANTEMPLER.bmp` | bitmaps | BMP/ASIANTEMPLER/1033 |  | 2359352 |
-| `rooms/AsianTemple/bitmaps/ICON_ASIANTEMPLE.bmp` | bitmaps | BMP/ICON_ASIANTEMPLE/1033 |  | 1784 |
+| `rooms/AsianTemple/bitmaps/ASIANTEMPLE.jxl` | bitmaps | BMP/ASIANTEMPLE/1033 |  | 872224 |
+| `rooms/AsianTemple/bitmaps/ASIANTEMPLEN.jxl` | bitmaps | BMP/ASIANTEMPLEN/1033 |  | 820997 |
+| `rooms/AsianTemple/bitmaps/ASIANTEMPLER.jxl` | bitmaps | BMP/ASIANTEMPLER/1033 |  | 870256 |
+| `rooms/AsianTemple/bitmaps/ICON_ASIANTEMPLE.jxl` | bitmaps | BMP/ICON_ASIANTEMPLE/1033 |  | 104 |
 | `rooms/AsianTemple/lnz/MT-ARABHOST.lnz` (same bytes as `rooms/Arabia/lnz/MT-ARABHOST.lnz`) | lnz | LNZ/MT-ARABHOST/1033 |  | 16629 |
 | `rooms/AsianTemple/lnz/SI-ARABHOST.lnz` (same bytes as `rooms/Arabia/lnz/SI-ARABHOST.lnz`) | lnz | LNZ/SI-ARABHOST/1033 |  | 14451 |
 | `rooms/AsianTemple/load info.json` | load info | 10/1003/1033 |  | 114 |
@@ -3468,10 +3468,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/AsianTemple/text/BEVENT_CAT_SI_ARABHOST.txt` | text | TXT/BEVENT_CAT_SI_ARABHOST/1033 |  | 43 |
 | `rooms/AsianTemple/text/BEVENT_DOG_MT_ARABHOST.txt` | text | TXT/BEVENT_DOG_MT_ARABHOST/1033 |  | 43 |
 | `rooms/AsianTemple/text/SOUNDS_AREA_ASIANTEMPLE.txt` | text | TXT/SOUNDS_AREA_ASIANTEMPLE/1033 |  | 10953 |
-| `rooms/Back Yard/bitmaps/BACKYARD.bmp` | bitmaps | BMP/BACKYARD/1033 |  | 2359352 |
-| `rooms/Back Yard/bitmaps/BACKYARDN.bmp` | bitmaps | BMP/BACKYARDN/1033 |  | 2359352 |
-| `rooms/Back Yard/bitmaps/BACKYARDR.bmp` | bitmaps | BMP/BACKYARDR/1033 |  | 2359352 |
-| `rooms/Back Yard/bitmaps/ICON_BACKYARD.bmp` | bitmaps | BMP/ICON_BACKYARD/1033 |  | 1776 |
+| `rooms/Back Yard/bitmaps/BACKYARD.jxl` | bitmaps | BMP/BACKYARD/1033 |  | 902430 |
+| `rooms/Back Yard/bitmaps/BACKYARDN.jxl` | bitmaps | BMP/BACKYARDN/1033 |  | 861638 |
+| `rooms/Back Yard/bitmaps/BACKYARDR.jxl` | bitmaps | BMP/BACKYARDR/1033 |  | 854710 |
+| `rooms/Back Yard/bitmaps/ICON_BACKYARD.jxl` | bitmaps | BMP/ICON_BACKYARD/1033 |  | 322 |
 | `rooms/Back Yard/load info.json` | load info | 10/1003/1033 |  | 109 |
 | `rooms/Back Yard/pe/.data.bin` | pe |  |  | 4096 |
 | `rooms/Back Yard/pe/.rdata.bin` | pe |  |  | 12288 |
@@ -3526,10 +3526,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Back Yard/text/ABOUT_BACKYARD.txt` | text | TXT/ABOUT_BACKYARD/1033 |  | 20 |
 | `rooms/Back Yard/text/BEVENT_BACKYARD.txt` | text | TXT/BEVENT_BACKYARD/1033 |  | 86 |
 | `rooms/Back Yard/text/SOUNDS_AREA_BACKYARD.txt` | text | TXT/SOUNDS_AREA_BACKYARD/1033 |  | 12811 |
-| `rooms/Beach/bitmaps/BEACH.bmp` | bitmaps | BMP/BEACH/1033 |  | 2359352 |
-| `rooms/Beach/bitmaps/BEACHN.bmp` | bitmaps | BMP/BEACHN/1033 |  | 2359352 |
-| `rooms/Beach/bitmaps/BEACHR.bmp` | bitmaps | BMP/BEACHR/1033 |  | 2359352 |
-| `rooms/Beach/bitmaps/ICON_BEACH.bmp` | bitmaps | BMP/ICON_BEACH/1033 |  | 1776 |
+| `rooms/Beach/bitmaps/BEACH.jxl` | bitmaps | BMP/BEACH/1033 |  | 1204881 |
+| `rooms/Beach/bitmaps/BEACHN.jxl` | bitmaps | BMP/BEACHN/1033 |  | 1106173 |
+| `rooms/Beach/bitmaps/BEACHR.jxl` | bitmaps | BMP/BEACHR/1033 |  | 1163779 |
+| `rooms/Beach/bitmaps/ICON_BEACH.jxl` | bitmaps | BMP/ICON_BEACH/1033 |  | 382 |
 | `rooms/Beach/load info.json` | load info | 10/1003/1033 |  | 102 |
 | `rooms/Beach/pe/.data.bin` | pe |  |  | 4096 |
 | `rooms/Beach/pe/.rdata.bin` | pe |  |  | 12288 |
@@ -3573,9 +3573,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Beach/text/ABOUT_BEACH.txt` | text | TXT/ABOUT_BEACH/1033 |  | 10 |
 | `rooms/Beach/text/BEVENT_BEACH.txt` | text | TXT/BEVENT_BEACH/1033 |  | 86 |
 | `rooms/Beach/text/SOUNDS_AREA_BEACH.txt` | text | TXT/SOUNDS_AREA_BEACH/1033 |  | 12080 |
-| `rooms/Circus/bitmaps/CIRCUS.bmp` | bitmaps | BMP/CIRCUS/1033 |  | 2359352 |
-| `rooms/Circus/bitmaps/CIRCUSN.bmp` | bitmaps | BMP/CIRCUSN/1033 |  | 2359352 |
-| `rooms/Circus/bitmaps/ICON_CIRCUS.bmp` | bitmaps | BMP/ICON_CIRCUS/1033 |  | 1778 |
+| `rooms/Circus/bitmaps/CIRCUS.jxl` | bitmaps | BMP/CIRCUS/1033 |  | 1008617 |
+| `rooms/Circus/bitmaps/CIRCUSN.jxl` | bitmaps | BMP/CIRCUSN/1033 |  | 1005989 |
+| `rooms/Circus/bitmaps/ICON_CIRCUS.jxl` | bitmaps | BMP/ICON_CIRCUS/1033 |  | 460 |
 | `rooms/Circus/lnz/DH-CIRCHOST.lnz` | lnz | LNZ/DH-CIRCHOST/1033 |  | 19561 |
 | `rooms/Circus/lnz/RB-CIRCHOST.lnz` | lnz | LNZ/RB-CIRCHOST/1033 |  | 15175 |
 | `rooms/Circus/load info.json` | load info | 10/1003/1033 |  | 104 |
@@ -3635,10 +3635,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Circus/text/SOUNDS_AREA_CIRCUS_TRUMPET.txt` | text | TXT/SOUNDS_AREA_CIRCUS_TRUMPET/1033 |  | 139 |
 | `rooms/Circus/text/SOUNDS_AREA_CIRCUS_TUBA.txt` | text | TXT/SOUNDS_AREA_CIRCUS_TUBA/1033 |  | 90 |
 | `rooms/Circus/text/SOUNDS_AREA_CIRCUS_XYL.txt` | text | TXT/SOUNDS_AREA_CIRCUS_XYL/1033 |  | 95 |
-| `rooms/Family Room/bitmaps/FAMILYROOM.bmp` | bitmaps | BMP/FAMILYROOM/1033 |  | 2359352 |
-| `rooms/Family Room/bitmaps/FAMILYROOMN.bmp` | bitmaps | BMP/FAMILYROOMN/1033 |  | 2359352 |
-| `rooms/Family Room/bitmaps/FAMILYROOMR.bmp` | bitmaps | BMP/FAMILYROOMR/1033 |  | 2359352 |
-| `rooms/Family Room/bitmaps/ICON_FAMILYROOM.bmp` | bitmaps | BMP/ICON_FAMILYROOM/1033 |  | 1776 |
+| `rooms/Family Room/bitmaps/FAMILYROOM.jxl` | bitmaps | BMP/FAMILYROOM/1033 |  | 861897 |
+| `rooms/Family Room/bitmaps/FAMILYROOMN.jxl` | bitmaps | BMP/FAMILYROOMN/1033 |  | 886413 |
+| `rooms/Family Room/bitmaps/FAMILYROOMR.jxl` | bitmaps | BMP/FAMILYROOMR/1033 |  | 859425 |
+| `rooms/Family Room/bitmaps/ICON_FAMILYROOM.jxl` | bitmaps | BMP/ICON_FAMILYROOM/1033 |  | 352 |
 | `rooms/Family Room/load info.json` | load info | 10/1003/1033 |  | 113 |
 | `rooms/Family Room/pe/.data.bin` | pe |  |  | 4096 |
 | `rooms/Family Room/pe/.rdata.bin` | pe |  |  | 12288 |
@@ -3686,9 +3686,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Family Room/text/SOUNDS_AREA_FAMILYROOM.txt` | text | TXT/SOUNDS_AREA_FAMILYROOM/1033 |  | 10580 |
 | `rooms/Family Room/text/SOUNDS_AREA_FAMILYROOM_FIRE.txt` | text | TXT/SOUNDS_AREA_FAMILYROOM_FIRE/1033 |  | 556 |
 | `rooms/Family Room/text/SOUNDS_AREA_FAMILYROOM_WINDOW.txt` | text | TXT/SOUNDS_AREA_FAMILYROOM_WINDOW/1033 |  | 917 |
-| `rooms/Fantasy Castle/bitmaps/FANTASYCASTLE.bmp` | bitmaps | BMP/FANTASYCASTLE/1033 |  | 2359352 |
-| `rooms/Fantasy Castle/bitmaps/FANTASYCASTLEN.bmp` | bitmaps | BMP/FANTASYCASTLEN/1033 |  | 2359352 |
-| `rooms/Fantasy Castle/bitmaps/ICON_FANTASYCASTLE.bmp` | bitmaps | BMP/ICON_FANTASYCASTLE/1033 |  | 1784 |
+| `rooms/Fantasy Castle/bitmaps/FANTASYCASTLE.jxl` | bitmaps | BMP/FANTASYCASTLE/1033 |  | 1032358 |
+| `rooms/Fantasy Castle/bitmaps/FANTASYCASTLEN.jxl` | bitmaps | BMP/FANTASYCASTLEN/1033 |  | 1049491 |
+| `rooms/Fantasy Castle/bitmaps/ICON_FANTASYCASTLE.jxl` | bitmaps | BMP/ICON_FANTASYCASTLE/1033 |  | 148 |
 | `rooms/Fantasy Castle/lnz/BN-FANTCASTHOST.lnz` | lnz | LNZ/BN-FANTCASTHOST/1033 |  | 13437 |
 | `rooms/Fantasy Castle/lnz/PG-FANTCASTHOST.lnz` | lnz | LNZ/PG-FANTCASTHOST/1033 |  | 21947 |
 | `rooms/Fantasy Castle/load info.json` | load info | 10/1003/1033 |  | 119 |
@@ -3706,8 +3706,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Fantasy Castle/text/BEVENT_DOG_PG_FANTCASTHOST.txt` | text | TXT/BEVENT_DOG_PG_FANTCASTHOST/1033 |  | 43 |
 | `rooms/Fantasy Castle/text/BEVENT_FANTASYCASTLE.txt` | text | TXT/BEVENT_FANTASYCASTLE/1033 |  | 86 |
 | `rooms/Fantasy Castle/text/SOUNDS_AREA_FANTASYCASTLE.txt` (same bytes as `rooms/Beach/text/SOUNDS_AREA_BEACH.txt`) | text | TXT/SOUNDS_AREA_FANTASYCASTLE/1033 |  | 12080 |
-| `rooms/Haunted Mansion/bitmaps/HAUNTEDMANSION.bmp` | bitmaps | BMP/HAUNTEDMANSION/1033 |  | 2359352 |
-| `rooms/Haunted Mansion/bitmaps/ICON_HAUNTEDMANSION.bmp` | bitmaps | BMP/ICON_HAUNTEDMANSION/1033 |  | 1784 |
+| `rooms/Haunted Mansion/bitmaps/HAUNTEDMANSION.jxl` | bitmaps | BMP/HAUNTEDMANSION/1033 |  | 790680 |
+| `rooms/Haunted Mansion/bitmaps/ICON_HAUNTEDMANSION.jxl` | bitmaps | BMP/ICON_HAUNTEDMANSION/1033 |  | 129 |
 | `rooms/Haunted Mansion/load info.json` | load info | 10/1003/1033 |  | 121 |
 | `rooms/Haunted Mansion/pe/.data.bin` | pe |  |  | 4096 |
 | `rooms/Haunted Mansion/pe/.rdata.bin` | pe |  |  | 16384 |
@@ -3727,9 +3727,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Haunted Mansion/text/ABOUT_HAUNTEDMANSION.txt` | text | TXT/ABOUT_HAUNTEDMANSION/1033 |  | 10 |
 | `rooms/Haunted Mansion/text/BEVENT_HAUNTEDMANSION.txt` | text | TXT/BEVENT_HAUNTEDMANSION/1033 |  | 86 |
 | `rooms/Haunted Mansion/text/SOUNDS_AREA_HAUNTEDMANSION.txt` | text | TXT/SOUNDS_AREA_HAUNTEDMANSION/1033 |  | 10815 |
-| `rooms/Kitchen/bitmaps/ICON_KITCHEN.bmp` | bitmaps | BMP/ICON_KITCHEN/1033 |  | 1776 |
-| `rooms/Kitchen/bitmaps/KITCHEN.bmp` | bitmaps | BMP/KITCHEN/1033 |  | 2359352 |
-| `rooms/Kitchen/bitmaps/KITCHENN.bmp` | bitmaps | BMP/KITCHENN/1033 |  | 2359352 |
+| `rooms/Kitchen/bitmaps/ICON_KITCHEN.jxl` | bitmaps | BMP/ICON_KITCHEN/1033 |  | 315 |
+| `rooms/Kitchen/bitmaps/KITCHEN.jxl` | bitmaps | BMP/KITCHEN/1033 |  | 692826 |
+| `rooms/Kitchen/bitmaps/KITCHENN.jxl` | bitmaps | BMP/KITCHENN/1033 |  | 697852 |
 | `rooms/Kitchen/load info.json` | load info | 10/1003/1033 |  | 106 |
 | `rooms/Kitchen/pe/.data.bin` | pe |  |  | 4096 |
 | `rooms/Kitchen/pe/.rdata.bin` | pe |  |  | 12288 |
@@ -3796,9 +3796,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Kitchen/text/SOUNDS_AREA_KITCHEN_FRIDGE.txt` | text | TXT/SOUNDS_AREA_KITCHEN_FRIDGE/1033 |  | 515 |
 | `rooms/Kitchen/text/SOUNDS_AREA_KITCHEN_SINK.txt` | text | TXT/SOUNDS_AREA_KITCHEN_SINK/1033 |  | 333 |
 | `rooms/Kitchen/text/SOUNDS_AREA_KITCHEN_WINDOW.txt` | text | TXT/SOUNDS_AREA_KITCHEN_WINDOW/1033 |  | 872 |
-| `rooms/Nursery/bitmaps/ICON_NURSERY.bmp` | bitmaps | BMP/ICON_NURSERY/1033 |  | 1784 |
-| `rooms/Nursery/bitmaps/NURSERY.bmp` | bitmaps | BMP/NURSERY/1033 |  | 2359352 |
-| `rooms/Nursery/bitmaps/NURSERYN.bmp` | bitmaps | BMP/NURSERYN/1033 |  | 2359352 |
+| `rooms/Nursery/bitmaps/ICON_NURSERY.jxl` | bitmaps | BMP/ICON_NURSERY/1033 |  | 188 |
+| `rooms/Nursery/bitmaps/NURSERY.jxl` | bitmaps | BMP/NURSERY/1033 |  | 820219 |
+| `rooms/Nursery/bitmaps/NURSERYN.jxl` | bitmaps | BMP/NURSERYN/1033 |  | 788584 |
 | `rooms/Nursery/load info.json` | load info | 10/1003/1033 |  | 106 |
 | `rooms/Nursery/pe/.data.bin` | pe |  |  | 4096 |
 | `rooms/Nursery/pe/.rdata.bin` | pe |  |  | 12288 |
@@ -3837,10 +3837,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Nursery/text/SOUNDS_AREA_NURSERY.txt` (same bytes as `rooms/Beach/text/SOUNDS_AREA_BEACH.txt`) | text | TXT/SOUNDS_AREA_NURSERY/1033 |  | 12080 |
 | `rooms/Nursery/text/SOUNDS_AREA_NURSERY_MOBILE.txt` | text | TXT/SOUNDS_AREA_NURSERY_MOBILE/1033 |  | 235 |
 | `rooms/Nursery/text/SOUNDS_AREA_NURSERY_WINDOW.txt` | text | TXT/SOUNDS_AREA_NURSERY_WINDOW/1033 |  | 872 |
-| `rooms/Salon/bitmaps/ICON_SALON.bmp` | bitmaps | BMP/ICON_SALON/1033 |  | 1784 |
-| `rooms/Salon/bitmaps/SALON.bmp` | bitmaps | BMP/SALON/1033 |  | 2359352 |
-| `rooms/Salon/bitmaps/SALONN.bmp` | bitmaps | BMP/SALONN/1033 |  | 2359352 |
-| `rooms/Salon/bitmaps/SALONR.bmp` | bitmaps | BMP/SALONR/1033 |  | 2359352 |
+| `rooms/Salon/bitmaps/ICON_SALON.jxl` | bitmaps | BMP/ICON_SALON/1033 |  | 136 |
+| `rooms/Salon/bitmaps/SALON.jxl` | bitmaps | BMP/SALON/1033 |  | 604687 |
+| `rooms/Salon/bitmaps/SALONN.jxl` | bitmaps | BMP/SALONN/1033 |  | 609057 |
+| `rooms/Salon/bitmaps/SALONR.jxl` | bitmaps | BMP/SALONR/1033 |  | 601957 |
 | `rooms/Salon/load info.json` | load info | 10/1003/1033 |  | 102 |
 | `rooms/Salon/pe/.data.bin` | pe |  |  | 4096 |
 | `rooms/Salon/pe/.rdata.bin` | pe |  |  | 16384 |
@@ -3875,9 +3875,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Salon/text/SOUNDS_AREA_SALON.txt` | text | TXT/SOUNDS_AREA_SALON/1033 |  | 10660 |
 | `rooms/Salon/text/SOUNDS_AREA_SALON_DOORS.txt` | text | TXT/SOUNDS_AREA_SALON_DOORS/1033 |  | 123 |
 | `rooms/Salon/text/SOUNDS_AREA_SALON_SHOWER.txt` | text | TXT/SOUNDS_AREA_SALON_SHOWER/1033 |  | 170 |
-| `rooms/Snow Scene/bitmaps/ICON_SNOWSCENE.bmp` | bitmaps | BMP/ICON_SNOWSCENE/1033 |  | 1778 |
-| `rooms/Snow Scene/bitmaps/SNOWSCENE.bmp` | bitmaps | BMP/SNOWSCENE/1033 |  | 2359352 |
-| `rooms/Snow Scene/bitmaps/SNOWSCENEN.bmp` | bitmaps | BMP/SNOWSCENEN/1033 |  | 2359352 |
+| `rooms/Snow Scene/bitmaps/ICON_SNOWSCENE.jxl` | bitmaps | BMP/ICON_SNOWSCENE/1033 |  | 353 |
+| `rooms/Snow Scene/bitmaps/SNOWSCENE.jxl` | bitmaps | BMP/SNOWSCENE/1033 |  | 530013 |
+| `rooms/Snow Scene/bitmaps/SNOWSCENEN.jxl` | bitmaps | BMP/SNOWSCENEN/1033 |  | 560616 |
 | `rooms/Snow Scene/lnz/RD-SNOWHOST.lnz` | lnz | LNZ/RD-SNOWHOST/1033 |  | 15148 |
 | `rooms/Snow Scene/lnz/SD-SNOWHOST.lnz` | lnz | LNZ/SD-SNOWHOST/1033 |  | 17709 |
 | `rooms/Snow Scene/load info.json` | load info | 10/1003/1033 |  | 111 |
@@ -3917,10 +3917,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Snow Scene/text/BEVENT_DOG_SD_SNOWHOST.txt` | text | TXT/BEVENT_DOG_SD_SNOWHOST/1033 |  | 43 |
 | `rooms/Snow Scene/text/BEVENT_SNOWSCENE.txt` | text | TXT/BEVENT_SNOWSCENE/1033 |  | 131 |
 | `rooms/Snow Scene/text/SOUNDS_AREA_SNOWSCENE.txt` | text | TXT/SOUNDS_AREA_SNOWSCENE/1033 |  | 11956 |
-| `rooms/South Seas/bitmaps/ICON_SOUTHSEAS.bmp` | bitmaps | BMP/ICON_SOUTHSEAS/1033 |  | 1776 |
-| `rooms/South Seas/bitmaps/SOUTHSEAS.bmp` | bitmaps | BMP/SOUTHSEAS/1033 |  | 2359352 |
-| `rooms/South Seas/bitmaps/SOUTHSEASN.bmp` | bitmaps | BMP/SOUTHSEASN/1033 |  | 2359352 |
-| `rooms/South Seas/bitmaps/SOUTHSEASR.bmp` | bitmaps | BMP/SOUTHSEASR/1033 |  | 2359352 |
+| `rooms/South Seas/bitmaps/ICON_SOUTHSEAS.jxl` | bitmaps | BMP/ICON_SOUTHSEAS/1033 |  | 317 |
+| `rooms/South Seas/bitmaps/SOUTHSEAS.jxl` | bitmaps | BMP/SOUTHSEAS/1033 |  | 1163021 |
+| `rooms/South Seas/bitmaps/SOUTHSEASN.jxl` | bitmaps | BMP/SOUTHSEASN/1033 |  | 1040867 |
+| `rooms/South Seas/bitmaps/SOUTHSEASR.jxl` | bitmaps | BMP/SOUTHSEASR/1033 |  | 1185986 |
 | `rooms/South Seas/lnz/BD-SOUTHHOST.lnz` | lnz | LNZ/BD-SOUTHHOST/1033 |  | 15275 |
 | `rooms/South Seas/lnz/TA-SOUTHHOST.lnz` | lnz | LNZ/TA-SOUTHHOST/1033 |  | 19311 |
 | `rooms/South Seas/load info.json` | load info | 10/1003/1033 |  | 111 |
@@ -3953,9 +3953,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/South Seas/text/BEVENT_DOG_BD_SOUTHHOST.txt` | text | TXT/BEVENT_DOG_BD_SOUTHHOST/1033 |  | 43 |
 | `rooms/South Seas/text/BEVENT_SOUTHSEAS.txt` | text | TXT/BEVENT_SOUTHSEAS/1033 |  | 86 |
 | `rooms/South Seas/text/SOUNDS_AREA_SOUTHSEAS.txt` | text | TXT/SOUNDS_AREA_SOUTHSEAS/1033 |  | 11494 |
-| `rooms/Wild West/bitmaps/ICON_WILDWEST.bmp` | bitmaps | BMP/ICON_WILDWEST/1033 |  | 1954 |
-| `rooms/Wild West/bitmaps/WILDWEST.bmp` | bitmaps | BMP/WILDWEST/1033 |  | 2359352 |
-| `rooms/Wild West/bitmaps/WILDWESTN.bmp` | bitmaps | BMP/WILDWESTN/1033 |  | 2359352 |
+| `rooms/Wild West/bitmaps/ICON_WILDWEST.jxl` | bitmaps | BMP/ICON_WILDWEST/1033 |  | 703 |
+| `rooms/Wild West/bitmaps/WILDWEST.jxl` | bitmaps | BMP/WILDWEST/1033 |  | 715511 |
+| `rooms/Wild West/bitmaps/WILDWESTN.jxl` | bitmaps | BMP/WILDWESTN/1033 |  | 686714 |
 | `rooms/Wild West/lnz/AC-WESTHOST.lnz` | lnz | LNZ/AC-WESTHOST/1033 |  | 17037 |
 | `rooms/Wild West/lnz/CH-WESTHOST.lnz` | lnz | LNZ/CH-WESTHOST/1033 |  | 15074 |
 | `rooms/Wild West/load info.json` | load info | 10/1003/1033 |  | 109 |
@@ -4041,9 +4041,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `rooms/Wild West/text/SOUNDS_AREA_WILDWEST_POSTER.txt` | text | TXT/SOUNDS_AREA_WILDWEST_POSTER/1033 |  | 161 |
 | `rooms/Wild West/text/SOUNDS_AREA_WILDWEST_PUMP.txt` | text | TXT/SOUNDS_AREA_WILDWEST_PUMP/1033 |  | 441 |
 | `rooms/Wild West/text/SOUNDS_AREA_WILDWEST_TROUGH.txt` | text | TXT/SOUNDS_AREA_WILDWEST_TROUGH/1033 |  | 430 |
-| `editor/bitmaps/DEF_ICON.bmp` | bitmaps | BMP/DEF_ICON/1033 |  | 1778 |
-| `editor/bitmaps/EDITOR.bmp` (same bytes as `rooms/Snow Scene/bitmaps/SNOWSCENE.bmp`) | bitmaps | BMP/EDITOR/1033 |  | 2359352 |
-| `editor/bitmaps/ICON_EDITOR.bmp` (same bytes as `common/bitmaps/ICON_CUSTOM_SCENES.bmp`) | bitmaps | BMP/ICON_EDITOR/1033 |  | 1776 |
+| `editor/bitmaps/DEF_ICON.jxl` | bitmaps | BMP/DEF_ICON/1033 |  | 301 |
+| `editor/bitmaps/EDITOR.jxl` (same bytes as `rooms/Snow Scene/bitmaps/SNOWSCENE.jxl`) | bitmaps | BMP/EDITOR/1033 |  | 530013 |
+| `editor/bitmaps/ICON_EDITOR.jxl` (same bytes as `common/bitmaps/ICON_CUSTOM_SCENES.jxl`) | bitmaps | BMP/ICON_EDITOR/1033 |  | 312 |
 | `editor/load info.json` | load info | 10/1003/1033 |  | 104 |
 | `editor/pe/.data.bin` | pe |  |  | 4096 |
 | `editor/pe/.rdata.bin` | pe |  |  | 28672 |
@@ -4099,7 +4099,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Auto-Rolling Ball/animations/BALL_A1.bhd` | animations | BHD/BALL_A1/1033 |  | 3178 |
 | `toys/Auto-Rolling Ball/animations/BALL_A10.bdt` | animations | BDT/BALL_A10/1033 |  | 110 |
 | `toys/Auto-Rolling Ball/animations/BALL_A11.bdt` | animations | BDT/BALL_A11/1033 |  | 52 |
-| `toys/Auto-Rolling Ball/bitmaps/JOWL2.bmp` (same bytes as `common/bitmaps/JOWL2.bmp`) | bitmaps | BMP/JOWL2/1033 |  | 2102 |
+| `toys/Auto-Rolling Ball/bitmaps/JOWL2.jxl` (same bytes as `common/bitmaps/JOWL2.jxl`) | bitmaps | BMP/JOWL2/1033 |  | 710 |
 | `toys/Auto-Rolling Ball/lnz/BALL_A1.lnz` | lnz | LNZ/BALL_A1/1033 |  | 1185 |
 | `toys/Auto-Rolling Ball/load info.json` | load info | 10/1003/1033 |  | 119 |
 | `toys/Auto-Rolling Ball/pe/.data.bin` | pe |  |  | 4096 |
@@ -4790,10 +4790,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Diamond/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 100 |
 | `toys/Diamond/text/BEVENT_SHEL_J1.txt` | text | TXT/BEVENT_SHEL_J1/1033 |  | 84 |
 | `toys/Diamond/text/SOUNDS_SHEL_J1.txt` | text | TXT/SOUNDS_SHEL_J1/1033 |  | 98 |
-| `toys/Dogbed/filmstrips/DOGBED_X1.bmp` | filmstrips | FLM/DOGBED_X1/1033 | Dogbed | 702406 |
 | `toys/Dogbed/filmstrips/DOGBED_X1.flh` | filmstrips | FLH/DOGBED_X1/1033 | Dogbed | 1492 |
-| `toys/Dogbed/filmstrips/DOGBED_X1_AWAY.bmp` | filmstrips | FLM/DOGBED_X1_AWAY/1033 |  | 4822 |
+| `toys/Dogbed/filmstrips/DOGBED_X1.jxl` | filmstrips | FLM/DOGBED_X1/1033 | Dogbed | 292403 |
 | `toys/Dogbed/filmstrips/DOGBED_X1_AWAY.flh` | filmstrips | FLH/DOGBED_X1_AWAY/1033 |  | 212 |
+| `toys/Dogbed/filmstrips/DOGBED_X1_AWAY.jxl` | filmstrips | FLM/DOGBED_X1_AWAY/1033 |  | 1893 |
 | `toys/Dogbed/load info.json` | load info | 10/1003/1033 |  | 110 |
 | `toys/Dogbed/pe/.data.bin` | pe |  |  | 4096 |
 | `toys/Dogbed/pe/.rdata.bin` | pe |  |  | 8192 |
@@ -4897,10 +4897,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Driftwood/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 104 |
 | `toys/Driftwood/text/BEVENT_STIC_D1.txt` | text | TXT/BEVENT_STIC_D1/1033 |  | 42 |
 | `toys/Driftwood/text/SOUNDS_STIC_D1.txt` | text | TXT/SOUNDS_STIC_D1/1033 |  | 186 |
-| `toys/Easter Basket/filmstrips/EBASKET_X1.bmp` | filmstrips | FLM/EBASKET_X1/1033 | Easter Basket | 587338 |
 | `toys/Easter Basket/filmstrips/EBASKET_X1.flh` | filmstrips | FLH/EBASKET_X1/1033 | Easter Basket | 1052 |
-| `toys/Easter Basket/filmstrips/EBASKET_X1_AWAY.bmp` | filmstrips | FLM/EBASKET_X1_AWAY/1033 |  | 11606 |
+| `toys/Easter Basket/filmstrips/EBASKET_X1.jxl` | filmstrips | FLM/EBASKET_X1/1033 | Easter Basket | 208775 |
 | `toys/Easter Basket/filmstrips/EBASKET_X1_AWAY.flh` | filmstrips | FLH/EBASKET_X1_AWAY/1033 |  | 212 |
+| `toys/Easter Basket/filmstrips/EBASKET_X1_AWAY.jxl` | filmstrips | FLM/EBASKET_X1_AWAY/1033 |  | 3787 |
 | `toys/Easter Basket/load info.json` | load info | 10/1003/1033 |  | 118 |
 | `toys/Easter Basket/pe/.data.bin` | pe |  |  | 4096 |
 | `toys/Easter Basket/pe/.rdata.bin` | pe |  |  | 4096 |
@@ -4910,26 +4910,26 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Easter Basket/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 115 |
 | `toys/Easter Basket/text/BEVENT_EBASKET_X1.txt` | text | TXT/BEVENT_EBASKET_X1/1033 |  | 100 |
 | `toys/Easter Basket/text/SOUNDS_EBASKET_X1.txt` | text | TXT/SOUNDS_EBASKET_X1/1033 |  | 59 |
-| `toys/Easter Egg/filmstrips/EEGG_X1.bmp` | filmstrips | FLM/EEGG_X1/1033 |  | 272102 |
 | `toys/Easter Egg/filmstrips/EEGG_X1.flh` | filmstrips | FLH/EEGG_X1/1033 |  | 1052 |
-| `toys/Easter Egg/filmstrips/EEGG_X10.bmp` | filmstrips | FLM/EEGG_X10/1033 |  | 271894 |
+| `toys/Easter Egg/filmstrips/EEGG_X1.jxl` | filmstrips | FLM/EEGG_X1/1033 |  | 23969 |
 | `toys/Easter Egg/filmstrips/EEGG_X10.flh` | filmstrips | FLH/EEGG_X10/1033 |  | 1052 |
-| `toys/Easter Egg/filmstrips/EEGG_X2.bmp` | filmstrips | FLM/EEGG_X2/1033 |  | 271894 |
+| `toys/Easter Egg/filmstrips/EEGG_X10.jxl` | filmstrips | FLM/EEGG_X10/1033 |  | 23106 |
 | `toys/Easter Egg/filmstrips/EEGG_X2.flh` | filmstrips | FLH/EEGG_X2/1033 |  | 1052 |
-| `toys/Easter Egg/filmstrips/EEGG_X3.bmp` | filmstrips | FLM/EEGG_X3/1033 |  | 271270 |
+| `toys/Easter Egg/filmstrips/EEGG_X2.jxl` | filmstrips | FLM/EEGG_X2/1033 |  | 23172 |
 | `toys/Easter Egg/filmstrips/EEGG_X3.flh` | filmstrips | FLH/EEGG_X3/1033 |  | 1052 |
-| `toys/Easter Egg/filmstrips/EEGG_X4.bmp` | filmstrips | FLM/EEGG_X4/1033 |  | 271894 |
+| `toys/Easter Egg/filmstrips/EEGG_X3.jxl` | filmstrips | FLM/EEGG_X3/1033 |  | 23572 |
 | `toys/Easter Egg/filmstrips/EEGG_X4.flh` | filmstrips | FLH/EEGG_X4/1033 |  | 1052 |
-| `toys/Easter Egg/filmstrips/EEGG_X5.bmp` | filmstrips | FLM/EEGG_X5/1033 |  | 271478 |
+| `toys/Easter Egg/filmstrips/EEGG_X4.jxl` | filmstrips | FLM/EEGG_X4/1033 |  | 20506 |
 | `toys/Easter Egg/filmstrips/EEGG_X5.flh` | filmstrips | FLH/EEGG_X5/1033 |  | 1052 |
-| `toys/Easter Egg/filmstrips/EEGG_X6.bmp` | filmstrips | FLM/EEGG_X6/1033 |  | 271894 |
+| `toys/Easter Egg/filmstrips/EEGG_X5.jxl` | filmstrips | FLM/EEGG_X5/1033 |  | 22648 |
 | `toys/Easter Egg/filmstrips/EEGG_X6.flh` | filmstrips | FLH/EEGG_X6/1033 |  | 1052 |
-| `toys/Easter Egg/filmstrips/EEGG_X7.bmp` | filmstrips | FLM/EEGG_X7/1033 |  | 271894 |
+| `toys/Easter Egg/filmstrips/EEGG_X6.jxl` | filmstrips | FLM/EEGG_X6/1033 |  | 21815 |
 | `toys/Easter Egg/filmstrips/EEGG_X7.flh` | filmstrips | FLH/EEGG_X7/1033 |  | 1052 |
-| `toys/Easter Egg/filmstrips/EEGG_X8.bmp` | filmstrips | FLM/EEGG_X8/1033 |  | 271478 |
+| `toys/Easter Egg/filmstrips/EEGG_X7.jxl` | filmstrips | FLM/EEGG_X7/1033 |  | 21411 |
 | `toys/Easter Egg/filmstrips/EEGG_X8.flh` | filmstrips | FLH/EEGG_X8/1033 |  | 1052 |
-| `toys/Easter Egg/filmstrips/EEGG_X9.bmp` | filmstrips | FLM/EEGG_X9/1033 |  | 271478 |
+| `toys/Easter Egg/filmstrips/EEGG_X8.jxl` | filmstrips | FLM/EEGG_X8/1033 |  | 23501 |
 | `toys/Easter Egg/filmstrips/EEGG_X9.flh` | filmstrips | FLH/EEGG_X9/1033 |  | 1052 |
+| `toys/Easter Egg/filmstrips/EEGG_X9.jxl` | filmstrips | FLM/EEGG_X9/1033 |  | 21124 |
 | `toys/Easter Egg/load info.json` | load info | 10/1003/1033 |  | 118 |
 | `toys/Easter Egg/pe/.data.bin` | pe |  |  | 4096 |
 | `toys/Easter Egg/pe/.rdata.bin` | pe |  |  | 8192 |
@@ -4979,14 +4979,14 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Enchanted Box/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 112 |
 | `toys/Enchanted Box/text/BEVENT_EBOX_A1.txt` | text | TXT/BEVENT_EBOX_A1/1033 |  | 42 |
 | `toys/Enchanted Box/text/SOUNDS_EBOX_A1.txt` | text | TXT/SOUNDS_EBOX_A1/1033 |  | 161 |
-| `toys/Exotic Seeds I/filmstrips/FLOWER_E1.bmp` | filmstrips | FLM/FLOWER_E1/1033 | Exotic Flower I | 431278 |
 | `toys/Exotic Seeds I/filmstrips/FLOWER_E1.flh` | filmstrips | FLH/FLOWER_E1/1033 | Exotic Flower I | 4492 |
-| `toys/Exotic Seeds I/filmstrips/FLOWER_E1_AWAY.bmp` | filmstrips | FLM/FLOWER_E1_AWAY/1033 |  | 4470 |
+| `toys/Exotic Seeds I/filmstrips/FLOWER_E1.jxl` | filmstrips | FLM/FLOWER_E1/1033 | Exotic Flower I | 82429 |
 | `toys/Exotic Seeds I/filmstrips/FLOWER_E1_AWAY.flh` | filmstrips | FLH/FLOWER_E1_AWAY/1033 |  | 212 |
-| `toys/Exotic Seeds I/filmstrips/FLOWERBOX_E1.bmp` | filmstrips | FLM/FLOWERBOX_E1/1033 | Exotic Seeds I | 111062 |
+| `toys/Exotic Seeds I/filmstrips/FLOWER_E1_AWAY.jxl` | filmstrips | FLM/FLOWER_E1_AWAY/1033 |  | 1490 |
 | `toys/Exotic Seeds I/filmstrips/FLOWERBOX_E1.flh` | filmstrips | FLH/FLOWERBOX_E1/1033 | Exotic Seeds I | 1092 |
-| `toys/Exotic Seeds I/filmstrips/FLOWERBOX_E1_AWAY.bmp` | filmstrips | FLM/FLOWERBOX_E1_AWAY/1033 |  | 5878 |
+| `toys/Exotic Seeds I/filmstrips/FLOWERBOX_E1.jxl` | filmstrips | FLM/FLOWERBOX_E1/1033 | Exotic Seeds I | 70304 |
 | `toys/Exotic Seeds I/filmstrips/FLOWERBOX_E1_AWAY.flh` | filmstrips | FLH/FLOWERBOX_E1_AWAY/1033 |  | 212 |
+| `toys/Exotic Seeds I/filmstrips/FLOWERBOX_E1_AWAY.jxl` | filmstrips | FLM/FLOWERBOX_E1_AWAY/1033 |  | 3441 |
 | `toys/Exotic Seeds I/load info.json` | load info | 10/1003/1033 |  | 220 |
 | `toys/Exotic Seeds I/pe/.data.bin` | pe |  |  | 4096 |
 | `toys/Exotic Seeds I/pe/.rdata.bin` | pe |  |  | 8192 |
@@ -5004,14 +5004,14 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Exotic Seeds I/text/BEVENT_FLOWER_E1.txt` | text | TXT/BEVENT_FLOWER_E1/1033 |  | 72 |
 | `toys/Exotic Seeds I/text/BEVENT_FLOWERBOX_E1.txt` | text | TXT/BEVENT_FLOWERBOX_E1/1033 |  | 96 |
 | `toys/Exotic Seeds I/text/SOUNDS_FLOWERBOX_E1.txt` | text | TXT/SOUNDS_FLOWERBOX_E1/1033 |  | 163 |
-| `toys/Exotic Seeds II/filmstrips/FLOWER_E2.bmp` | filmstrips | FLM/FLOWER_E2/1033 | Exotic Flower II | 563106 |
 | `toys/Exotic Seeds II/filmstrips/FLOWER_E2.flh` | filmstrips | FLH/FLOWER_E2/1033 | Exotic Flower II | 4452 |
-| `toys/Exotic Seeds II/filmstrips/FLOWER_E2_AWAY.bmp` | filmstrips | FLM/FLOWER_E2_AWAY/1033 |  | 7162 |
+| `toys/Exotic Seeds II/filmstrips/FLOWER_E2.jxl` | filmstrips | FLM/FLOWER_E2/1033 | Exotic Flower II | 85774 |
 | `toys/Exotic Seeds II/filmstrips/FLOWER_E2_AWAY.flh` | filmstrips | FLH/FLOWER_E2_AWAY/1033 |  | 212 |
-| `toys/Exotic Seeds II/filmstrips/FLOWERBOX_E2.bmp` | filmstrips | FLM/FLOWERBOX_E2/1033 | Exotic Seeds II | 107534 |
+| `toys/Exotic Seeds II/filmstrips/FLOWER_E2_AWAY.jxl` | filmstrips | FLM/FLOWER_E2_AWAY/1033 |  | 1568 |
 | `toys/Exotic Seeds II/filmstrips/FLOWERBOX_E2.flh` | filmstrips | FLH/FLOWERBOX_E2/1033 | Exotic Seeds II | 1092 |
-| `toys/Exotic Seeds II/filmstrips/FLOWERBOX_E2_AWAY.bmp` | filmstrips | FLM/FLOWERBOX_E2_AWAY/1033 |  | 7158 |
+| `toys/Exotic Seeds II/filmstrips/FLOWERBOX_E2.jxl` | filmstrips | FLM/FLOWERBOX_E2/1033 | Exotic Seeds II | 66059 |
 | `toys/Exotic Seeds II/filmstrips/FLOWERBOX_E2_AWAY.flh` | filmstrips | FLH/FLOWERBOX_E2_AWAY/1033 |  | 212 |
+| `toys/Exotic Seeds II/filmstrips/FLOWERBOX_E2_AWAY.jxl` | filmstrips | FLM/FLOWERBOX_E2_AWAY/1033 |  | 4413 |
 | `toys/Exotic Seeds II/load info.json` | load info | 10/1003/1033 |  | 222 |
 | `toys/Exotic Seeds II/pe/.data.bin` | pe |  |  | 4096 |
 | `toys/Exotic Seeds II/pe/.rdata.bin` | pe |  |  | 8192 |
@@ -5029,10 +5029,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Exotic Seeds II/text/BEVENT_FLOWER_E2.txt` | text | TXT/BEVENT_FLOWER_E2/1033 |  | 67 |
 | `toys/Exotic Seeds II/text/BEVENT_FLOWERBOX_E2.txt` (same bytes as `toys/Exotic Seeds I/text/BEVENT_FLOWERBOX_E1.txt`) | text | TXT/BEVENT_FLOWERBOX_E2/1033 |  | 96 |
 | `toys/Exotic Seeds II/text/SOUNDS_FLOWERBOX_E2.txt` | text | TXT/SOUNDS_FLOWERBOX_E2/1033 |  | 163 |
-| `toys/Feeder/filmstrips/FEEDER_X1.bmp` | filmstrips | FLM/FEEDER_X1/1033 | Feeder | 1594974 |
 | `toys/Feeder/filmstrips/FEEDER_X1.flh` | filmstrips | FLH/FEEDER_X1/1033 | Feeder | 3332 |
-| `toys/Feeder/filmstrips/FEEDER_X1_AWAY.bmp` | filmstrips | FLM/FEEDER_X1_AWAY/1033 |  | 9746 |
+| `toys/Feeder/filmstrips/FEEDER_X1.jxl` | filmstrips | FLM/FEEDER_X1/1033 | Feeder | 472326 |
 | `toys/Feeder/filmstrips/FEEDER_X1_AWAY.flh` | filmstrips | FLH/FEEDER_X1_AWAY/1033 |  | 212 |
+| `toys/Feeder/filmstrips/FEEDER_X1_AWAY.jxl` | filmstrips | FLM/FEEDER_X1_AWAY/1033 |  | 2986 |
 | `toys/Feeder/load info.json` | load info | 10/1003/1033 |  | 110 |
 | `toys/Feeder/pe/.data.bin` | pe |  |  | 4096 |
 | `toys/Feeder/pe/.rdata.bin` | pe |  |  | 4096 |
@@ -5559,10 +5559,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Medicine Bottle/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 116 |
 | `toys/Medicine Bottle/text/BEVENT_BOTL_M1.txt` | text | TXT/BEVENT_BOTL_M1/1033 |  | 42 |
 | `toys/Medicine Bottle/text/SOUNDS_BOTL_M1.txt` | text | TXT/SOUNDS_BOTL_M1/1033 |  | 80 |
-| `toys/Menorah/filmstrips/HNKA_M1.bmp` | filmstrips | FLM/HNKA_M1/1033 | Menorah | 176638 |
 | `toys/Menorah/filmstrips/HNKA_M1.flh` | filmstrips | FLH/HNKA_M1/1033 | Menorah | 1052 |
-| `toys/Menorah/filmstrips/HNKA_M1_AWAY.bmp` | filmstrips | FLM/HNKA_M1_AWAY/1033 |  | 10758 |
+| `toys/Menorah/filmstrips/HNKA_M1.jxl` | filmstrips | FLM/HNKA_M1/1033 | Menorah | 61789 |
 | `toys/Menorah/filmstrips/HNKA_M1_AWAY.flh` | filmstrips | FLH/HNKA_M1_AWAY/1033 |  | 212 |
+| `toys/Menorah/filmstrips/HNKA_M1_AWAY.jxl` | filmstrips | FLM/HNKA_M1_AWAY/1033 |  | 4159 |
 | `toys/Menorah/load info.json` | load info | 10/1003/1033 |  | 109 |
 | `toys/Menorah/pe/.data.bin` | pe |  |  | 512 |
 | `toys/Menorah/pe/.rdata.bin` | pe |  |  | 13824 |
@@ -6051,10 +6051,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Red Toy Car/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 108 |
 | `toys/Red Toy Car/text/BEVENT_AUTO_R1.txt` | text | TXT/BEVENT_AUTO_R1/1033 |  | 42 |
 | `toys/Red Toy Car/text/SOUNDS_AUTO_R1.txt` | text | TXT/SOUNDS_AUTO_R1/1033 |  | 576 |
-| `toys/Roach Motel/filmstrips/BUGS_X1.bmp` | filmstrips | FLM/BUGS_X1/1033 | Roach Motel | 32590 |
 | `toys/Roach Motel/filmstrips/BUGS_X1.flh` | filmstrips | FLH/BUGS_X1/1033 | Roach Motel | 892 |
-| `toys/Roach Motel/filmstrips/BUGS_X1_AWAY.bmp` | filmstrips | FLM/BUGS_X1_AWAY/1033 |  | 5118 |
+| `toys/Roach Motel/filmstrips/BUGS_X1.jxl` | filmstrips | FLM/BUGS_X1/1033 | Roach Motel | 12837 |
 | `toys/Roach Motel/filmstrips/BUGS_X1_AWAY.flh` | filmstrips | FLH/BUGS_X1_AWAY/1033 |  | 212 |
+| `toys/Roach Motel/filmstrips/BUGS_X1_AWAY.jxl` | filmstrips | FLM/BUGS_X1_AWAY/1033 |  | 2126 |
 | `toys/Roach Motel/load info.json` | load info | 10/1003/1033 |  | 113 |
 | `toys/Roach Motel/pe/.data.bin` | pe |  |  | 1536 |
 | `toys/Roach Motel/pe/.rdata.bin` | pe |  |  | 13824 |
@@ -6244,10 +6244,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Silver Hoop/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 108 |
 | `toys/Silver Hoop/text/BEVENT_HOOP_S1.txt` | text | TXT/BEVENT_HOOP_S1/1033 |  | 42 |
 | `toys/Silver Hoop/text/SOUNDS_HOOP_S1.txt` | text | TXT/SOUNDS_HOOP_S1/1033 |  | 64 |
-| `toys/Skateboard/filmstrips/SKATEBOARD_X1.bmp` | filmstrips | FLM/SKATEBOARD_X1/1033 | Skateboard | 947158 |
 | `toys/Skateboard/filmstrips/SKATEBOARD_X1.flh` | filmstrips | FLH/SKATEBOARD_X1/1033 | Skateboard | 2012 |
-| `toys/Skateboard/filmstrips/SKATEBOARD_X1_AWAY.bmp` | filmstrips | FLM/SKATEBOARD_X1_AWAY/1033 |  | 8046 |
+| `toys/Skateboard/filmstrips/SKATEBOARD_X1.jxl` | filmstrips | FLM/SKATEBOARD_X1/1033 | Skateboard | 270414 |
 | `toys/Skateboard/filmstrips/SKATEBOARD_X1_AWAY.flh` | filmstrips | FLH/SKATEBOARD_X1_AWAY/1033 |  | 212 |
+| `toys/Skateboard/filmstrips/SKATEBOARD_X1_AWAY.jxl` | filmstrips | FLM/SKATEBOARD_X1_AWAY/1033 |  | 3362 |
 | `toys/Skateboard/load info.json` | load info | 10/1003/1033 |  | 118 |
 | `toys/Skateboard/pe/.data.bin` | pe |  |  | 4096 |
 | `toys/Skateboard/pe/.rdata.bin` | pe |  |  | 8192 |
@@ -6299,22 +6299,22 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Snake Basket/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 110 |
 | `toys/Snake Basket/text/BEVENT_SNKB_X1.txt` | text | TXT/BEVENT_SNKB_X1/1033 |  | 42 |
 | `toys/Snake Basket/text/SOUNDS_SNKB_X1.txt` | text | TXT/SOUNDS_SNKB_X1/1033 |  | 50 |
-| `toys/Snow Globe/filmstrips/SNOW_GLOBE_X1.bmp` | filmstrips | FLM/SNOW_GLOBE_X1/1033 | Snow Globe | 475526 |
 | `toys/Snow Globe/filmstrips/SNOW_GLOBE_X1.flh` | filmstrips | FLH/SNOW_GLOBE_X1/1033 | Snow Globe | 5372 |
-| `toys/Snow Globe/filmstrips/SNOW_GLOBE_X1_AWAY.bmp` | filmstrips | FLM/SNOW_GLOBE_X1_AWAY/1033 |  | 5866 |
+| `toys/Snow Globe/filmstrips/SNOW_GLOBE_X1.jxl` | filmstrips | FLM/SNOW_GLOBE_X1/1033 | Snow Globe | 296346 |
 | `toys/Snow Globe/filmstrips/SNOW_GLOBE_X1_AWAY.flh` | filmstrips | FLH/SNOW_GLOBE_X1_AWAY/1033 |  | 212 |
-| `toys/Snow Globe/filmstrips/SNOWFLAKE_X1.bmp` | filmstrips | FLM/SNOWFLAKE_X1/1033 |  | 8822 |
+| `toys/Snow Globe/filmstrips/SNOW_GLOBE_X1_AWAY.jxl` | filmstrips | FLM/SNOW_GLOBE_X1_AWAY/1033 |  | 3022 |
 | `toys/Snow Globe/filmstrips/SNOWFLAKE_X1.flh` | filmstrips | FLH/SNOWFLAKE_X1/1033 |  | 2732 |
-| `toys/Snow Globe/filmstrips/SNOWFLAKE_X2.bmp` | filmstrips | FLM/SNOWFLAKE_X2/1033 |  | 6934 |
+| `toys/Snow Globe/filmstrips/SNOWFLAKE_X1.jxl` | filmstrips | FLM/SNOWFLAKE_X1/1033 |  | 2321 |
 | `toys/Snow Globe/filmstrips/SNOWFLAKE_X2.flh` | filmstrips | FLH/SNOWFLAKE_X2/1033 |  | 2692 |
-| `toys/Snow Globe/filmstrips/SNOWFLAKE_X3.bmp` | filmstrips | FLM/SNOWFLAKE_X3/1033 |  | 8966 |
+| `toys/Snow Globe/filmstrips/SNOWFLAKE_X2.jxl` | filmstrips | FLM/SNOWFLAKE_X2/1033 |  | 1598 |
 | `toys/Snow Globe/filmstrips/SNOWFLAKE_X3.flh` | filmstrips | FLH/SNOWFLAKE_X3/1033 |  | 2692 |
-| `toys/Snow Globe/filmstrips/SNOWFLAKE_X4.bmp` | filmstrips | FLM/SNOWFLAKE_X4/1033 |  | 5590 |
+| `toys/Snow Globe/filmstrips/SNOWFLAKE_X3.jxl` | filmstrips | FLM/SNOWFLAKE_X3/1033 |  | 2241 |
 | `toys/Snow Globe/filmstrips/SNOWFLAKE_X4.flh` | filmstrips | FLH/SNOWFLAKE_X4/1033 |  | 2692 |
-| `toys/Snow Globe/filmstrips/SNOWFLAKE_X5.bmp` | filmstrips | FLM/SNOWFLAKE_X5/1033 |  | 4246 |
+| `toys/Snow Globe/filmstrips/SNOWFLAKE_X4.jxl` | filmstrips | FLM/SNOWFLAKE_X4/1033 |  | 1570 |
 | `toys/Snow Globe/filmstrips/SNOWFLAKE_X5.flh` | filmstrips | FLH/SNOWFLAKE_X5/1033 |  | 2612 |
-| `toys/Snow Globe/filmstrips/SNOWFLAKE_X6.bmp` | filmstrips | FLM/SNOWFLAKE_X6/1033 |  | 4834 |
+| `toys/Snow Globe/filmstrips/SNOWFLAKE_X5.jxl` | filmstrips | FLM/SNOWFLAKE_X5/1033 |  | 964 |
 | `toys/Snow Globe/filmstrips/SNOWFLAKE_X6.flh` | filmstrips | FLH/SNOWFLAKE_X6/1033 |  | 2652 |
+| `toys/Snow Globe/filmstrips/SNOWFLAKE_X6.jxl` | filmstrips | FLM/SNOWFLAKE_X6/1033 |  | 1138 |
 | `toys/Snow Globe/load info.json` | load info | 10/1003/1033 |  | 118 |
 | `toys/Snow Globe/pe/.data.bin` | pe |  |  | 4096 |
 | `toys/Snow Globe/pe/.rdata.bin` | pe |  |  | 8192 |
@@ -6478,14 +6478,14 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Striped Mug/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 108 |
 | `toys/Striped Mug/text/BEVENT_HOTC_S2.txt` | text | TXT/BEVENT_HOTC_S2/1033 |  | 42 |
 | `toys/Striped Mug/text/SOUNDS_HOTC_S2.txt` | text | TXT/SOUNDS_HOTC_S2/1033 |  | 82 |
-| `toys/Sunflower Seeds/filmstrips/SBOX_S1.bmp` | filmstrips | FLM/SBOX_S1/1033 | Sunflower Seeds | 25882 |
 | `toys/Sunflower Seeds/filmstrips/SBOX_S1.flh` | filmstrips | FLH/SBOX_S1/1033 | Sunflower Seeds | 492 |
-| `toys/Sunflower Seeds/filmstrips/SBOX_S1_AWAY.bmp` | filmstrips | FLM/SBOX_S1_AWAY/1033 |  | 65846 |
+| `toys/Sunflower Seeds/filmstrips/SBOX_S1.jxl` | filmstrips | FLM/SBOX_S1/1033 | Sunflower Seeds | 12986 |
 | `toys/Sunflower Seeds/filmstrips/SBOX_S1_AWAY.flh` | filmstrips | FLH/SBOX_S1_AWAY/1033 |  | 212 |
-| `toys/Sunflower Seeds/filmstrips/SEED_S1.bmp` | filmstrips | FLM/SEED_S1/1033 | Sunflower | 731962 |
+| `toys/Sunflower Seeds/filmstrips/SBOX_S1_AWAY.jxl` | filmstrips | FLM/SBOX_S1_AWAY/1033 |  | 5358 |
 | `toys/Sunflower Seeds/filmstrips/SEED_S1.flh` | filmstrips | FLH/SEED_S1/1033 | Sunflower | 8812 |
-| `toys/Sunflower Seeds/filmstrips/SEED_S1_AWAY.bmp` | filmstrips | FLM/SEED_S1_AWAY/1033 |  | 5758 |
+| `toys/Sunflower Seeds/filmstrips/SEED_S1.jxl` | filmstrips | FLM/SEED_S1/1033 | Sunflower | 81554 |
 | `toys/Sunflower Seeds/filmstrips/SEED_S1_AWAY.flh` | filmstrips | FLH/SEED_S1_AWAY/1033 |  | 212 |
+| `toys/Sunflower Seeds/filmstrips/SEED_S1_AWAY.jxl` | filmstrips | FLM/SEED_S1_AWAY/1033 |  | 1519 |
 | `toys/Sunflower Seeds/load info.json` | load info | 10/1003/1033 |  | 208 |
 | `toys/Sunflower Seeds/pe/.data.bin` | pe |  |  | 1024 |
 | `toys/Sunflower Seeds/pe/.rdata.bin` | pe |  |  | 5632 |
@@ -6682,10 +6682,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Unicorn/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 100 |
 | `toys/Unicorn/text/BEVENT_CHEW_U1.txt` | text | TXT/BEVENT_CHEW_U1/1033 |  | 42 |
 | `toys/Unicorn/text/SOUNDS_CHEW_U1.txt` | text | TXT/SOUNDS_CHEW_U1/1033 |  | 122 |
-| `toys/Vacuum/filmstrips/VACUUM_X1.bmp` | filmstrips | FLM/VACUUM_X1/1033 | Vacuum | 384838 |
 | `toys/Vacuum/filmstrips/VACUUM_X1.flh` | filmstrips | FLH/VACUUM_X1/1033 | Vacuum | 1652 |
-| `toys/Vacuum/filmstrips/VACUUM_X1_AWAY.bmp` | filmstrips | FLM/VACUUM_X1_AWAY/1033 |  | 5078 |
+| `toys/Vacuum/filmstrips/VACUUM_X1.jxl` | filmstrips | FLM/VACUUM_X1/1033 | Vacuum | 110216 |
 | `toys/Vacuum/filmstrips/VACUUM_X1_AWAY.flh` | filmstrips | FLH/VACUUM_X1_AWAY/1033 |  | 212 |
+| `toys/Vacuum/filmstrips/VACUUM_X1_AWAY.jxl` | filmstrips | FLM/VACUUM_X1_AWAY/1033 |  | 1409 |
 | `toys/Vacuum/load info.json` | load info | 10/1003/1033 |  | 110 |
 | `toys/Vacuum/pe/.data.bin` | pe |  |  | 4096 |
 | `toys/Vacuum/pe/.rdata.bin` | pe |  |  | 4096 |
@@ -7004,7 +7004,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Yellow Picture Frame/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 126 |
 | `toys/Yellow Picture Frame/text/BEVENT_PICT_Y1.txt` | text | TXT/BEVENT_PICT_Y1/1033 |  | 43 |
 | `toys/Yellow Picture Frame/text/SOUNDS_PICT_Y1.txt` | text | TXT/SOUNDS_PICT_Y1/1033 |  | 89 |
-| `clothes/Admiral Hat SouthHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Admiral Hat SouthHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Admiral Hat SouthHost/lnz/CLOT_HATADMIRALSOUTH.clz` | lnz | CLZ/CLOT_HATADMIRALSOUTH/1033 |  | 7538 |
 | `clothes/Admiral Hat SouthHost/lnz/CLOT_HATADMIRALSOUTHHOST.clz` (same bytes as `clothes/Admiral Hat SouthHost/lnz/CLOT_HATADMIRALSOUTH.clz`) | lnz | CLZ/CLOT_HATADMIRALSOUTHHOST/1033 |  | 7538 |
 | `clothes/Admiral Hat SouthHost/load info.json` | load info | 10/1003/1033 |  | 140 |
@@ -7019,8 +7019,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Admiral Hat SouthHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 145 |
 | `clothes/Admiral Hat SouthHost/text/BEVENT_CLOT_HATADMIRALSOUTHHOST.txt` | text | TXT/BEVENT_CLOT_HATADMIRALSOUTHHOST/1033 |  | 42 |
 | `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt` | text | TXT/SOUNDS_CLOT_HATADMIRALSOUTHHOST/1033 |  | 42 |
-| `clothes/Admiral Shirt SouthHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
-| `clothes/Admiral Shirt SouthHost/bitmaps/JEWEL.bmp` | bitmaps | BMP/JEWEL/1033 |  | 2100 |
+| `clothes/Admiral Shirt SouthHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
+| `clothes/Admiral Shirt SouthHost/bitmaps/JEWEL.jxl` | bitmaps | BMP/JEWEL/1033 |  | 142 |
 | `clothes/Admiral Shirt SouthHost/lnz/CLOT_SHIRTADMSOUTHHOST.clz` | lnz | CLZ/CLOT_SHIRTADMSOUTHHOST/1033 |  | 2128 |
 | `clothes/Admiral Shirt SouthHost/load info.json` | load info | 10/1003/1033 |  | 140 |
 | `clothes/Admiral Shirt SouthHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -7034,7 +7034,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Admiral Shirt SouthHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 147 |
 | `clothes/Admiral Shirt SouthHost/text/BEVENT_CLOT_SHIRTADMSOUTHHOST.txt` | text | TXT/BEVENT_CLOT_SHIRTADMSOUTHHOST/1033 |  | 42 |
 | `clothes/Admiral Shirt SouthHost/text/SOUNDS_CLOT_SHIRTADMSOUTHHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_SHIRTADMSOUTHHOST/1033 |  | 42 |
-| `clothes/Ameoba Pants/bitmaps/AMEOBA.bmp` | bitmaps | BMP/AMEOBA/1033 |  | 2100 |
+| `clothes/Ameoba Pants/bitmaps/AMEOBA.jxl` | bitmaps | BMP/AMEOBA/1033 |  | 215 |
 | `clothes/Ameoba Pants/lnz/CLOT_PANTSAMEOBA.clz` | lnz | CLZ/CLOT_PANTSAMEOBA/1033 |  | 1511 |
 | `clothes/Ameoba Pants/load info.json` | load info | 10/1003/1033 |  | 123 |
 | `clothes/Ameoba Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -7072,7 +7072,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Antlers/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 108 |
 | `clothes/Antlers/text/BEVENT_CLOT_HATANTLERS.txt` | text | TXT/BEVENT_CLOT_HATANTLERS/1033 |  | 42 |
 | `clothes/Antlers/text/SOUNDS_CLOT_HATANTLERS.txt` | text | TXT/SOUNDS_CLOT_HATANTLERS/1033 |  | 69 |
-| `clothes/Argyle Sweater/bitmaps/ARGILE.bmp` | bitmaps | BMP/ARGILE/1033 |  | 1336 |
+| `clothes/Argyle Sweater/bitmaps/ARGILE.jxl` | bitmaps | BMP/ARGILE/1033 |  | 116 |
 | `clothes/Argyle Sweater/lnz/CLOT_SWEATERARGILE.clz` | lnz | CLZ/CLOT_SWEATERARGILE/1033 |  | 1701 |
 | `clothes/Argyle Sweater/load info.json` | load info | 10/1003/1033 |  | 127 |
 | `clothes/Argyle Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -7160,7 +7160,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Blue Ski Goggles/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 130 |
 | `clothes/Blue Ski Goggles/text/BEVENT_CLOT_GOGGLESSKIBLUE.txt` | text | TXT/BEVENT_CLOT_GOGGLESSKIBLUE/1033 |  | 42 |
 | `clothes/Blue Ski Goggles/text/SOUNDS_CLOT_GOGGLESSKIBLUE.txt` | text | TXT/SOUNDS_CLOT_GOGGLESSKIBLUE/1033 |  | 68 |
-| `clothes/Blue Socks/bitmaps/BLUESOCKS.bmp` | bitmaps | BMP/BLUESOCKS/1033 |  | 2100 |
+| `clothes/Blue Socks/bitmaps/BLUESOCKS.jxl` | bitmaps | BMP/BLUESOCKS/1033 |  | 217 |
 | `clothes/Blue Socks/lnz/CLOT_SOXBLUE.clz` | lnz | CLZ/CLOT_SOXBLUE/1033 |  | 5446 |
 | `clothes/Blue Socks/load info.json` | load info | 10/1003/1033 |  | 117 |
 | `clothes/Blue Socks/pe/.data.bin` | pe |  |  | 4096 |
@@ -7174,8 +7174,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Blue Socks/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 111 |
 | `clothes/Blue Socks/text/BEVENT_CLOT_SOXBLUE.txt` | text | TXT/BEVENT_CLOT_SOXBLUE/1033 |  | 42 |
 | `clothes/Blue Socks/text/SOUNDS_CLOT_SOXBLUE.txt` | text | TXT/SOUNDS_CLOT_SOXBLUE/1033 |  | 61 |
-| `clothes/Blue Vest/bitmaps/BLUERIB.bmp` (same bytes as `clothes/Admiral Shirt SouthHost/bitmaps/JEWEL.bmp`) | bitmaps | BMP/BLUERIB/1033 |  | 2100 |
-| `clothes/Blue Vest/bitmaps/PLAIDBLUE.bmp` | bitmaps | BMP/PLAIDBLUE/1033 |  | 2100 |
+| `clothes/Blue Vest/bitmaps/BLUERIB.jxl` (same bytes as `clothes/Admiral Shirt SouthHost/bitmaps/JEWEL.jxl`) | bitmaps | BMP/BLUERIB/1033 |  | 142 |
+| `clothes/Blue Vest/bitmaps/PLAIDBLUE.jxl` | bitmaps | BMP/PLAIDBLUE/1033 |  | 707 |
 | `clothes/Blue Vest/lnz/CLOT_SWEATERBLUEV.clz` | lnz | CLZ/CLOT_SWEATERBLUEV/1033 |  | 1610 |
 | `clothes/Blue Vest/load info.json` | load info | 10/1003/1033 |  | 121 |
 | `clothes/Blue Vest/pe/.data.bin` | pe |  |  | 4096 |
@@ -7239,10 +7239,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Bunny Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 116 |
 | `clothes/Bunny Pants/text/BEVENT_CLOT_PANTSBUNNY.txt` | text | TXT/BEVENT_CLOT_PANTSBUNNY/1033 |  | 42 |
 | `clothes/Bunny Pants/text/SOUNDS_CLOT_PANTSBUNNY.txt` | text | TXT/SOUNDS_CLOT_PANTSBUNNY/1033 |  | 69 |
-| `clothes/Bunny Sweater/filmstrips/CLOT_SWEATERBUNNY.bmp` | filmstrips | FLM/CLOT_SWEATERBUNNY/1033 | Bunny Sweater | 66678 |
 | `clothes/Bunny Sweater/filmstrips/CLOT_SWEATERBUNNY.flh` | filmstrips | FLH/CLOT_SWEATERBUNNY/1033 | Bunny Sweater | 852 |
-| `clothes/Bunny Sweater/filmstrips/CLOT_SWEATERBUNNY_AWAY.bmp` | filmstrips | FLM/CLOT_SWEATERBUNNY_AWAY/1033 |  | 5558 |
+| `clothes/Bunny Sweater/filmstrips/CLOT_SWEATERBUNNY.jxl` | filmstrips | FLM/CLOT_SWEATERBUNNY/1033 | Bunny Sweater | 18262 |
 | `clothes/Bunny Sweater/filmstrips/CLOT_SWEATERBUNNY_AWAY.flh` | filmstrips | FLH/CLOT_SWEATERBUNNY_AWAY/1033 |  | 212 |
+| `clothes/Bunny Sweater/filmstrips/CLOT_SWEATERBUNNY_AWAY.jxl` | filmstrips | FLM/CLOT_SWEATERBUNNY_AWAY/1033 |  | 1930 |
 | `clothes/Bunny Sweater/lnz/CLOT_SWEATERBUNNY.clz` | lnz | CLZ/CLOT_SWEATERBUNNY/1033 |  | 2836 |
 | `clothes/Bunny Sweater/load info.json` | load info | 10/1003/1033 |  | 125 |
 | `clothes/Bunny Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -7253,8 +7253,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Bunny Sweater/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 122 |
 | `clothes/Bunny Sweater/text/BEVENT_CLOT_SWEATERBUNNY.txt` | text | TXT/BEVENT_CLOT_SWEATERBUNNY/1033 |  | 95 |
 | `clothes/Bunny Sweater/text/SOUNDS_CLOT_SWEATERBUNNY.txt` | text | TXT/SOUNDS_CLOT_SWEATERBUNNY/1033 |  | 71 |
-| `clothes/Camping Socks/bitmaps/COTTON2.bmp` | bitmaps | BMP/COTTON2/1033 |  | 2100 |
-| `clothes/Camping Socks/bitmaps/GREYSOCKS.bmp` | bitmaps | BMP/GREYSOCKS/1033 |  | 2100 |
+| `clothes/Camping Socks/bitmaps/COTTON2.jxl` | bitmaps | BMP/COTTON2/1033 |  | 140 |
+| `clothes/Camping Socks/bitmaps/GREYSOCKS.jxl` | bitmaps | BMP/GREYSOCKS/1033 |  | 135 |
 | `clothes/Camping Socks/lnz/CLOT_SOXCAMP.clz` | lnz | CLZ/CLOT_SOXCAMP/1033 |  | 5219 |
 | `clothes/Camping Socks/load info.json` | load info | 10/1003/1033 |  | 120 |
 | `clothes/Camping Socks/pe/.data.bin` | pe |  |  | 4096 |
@@ -7268,7 +7268,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Camping Socks/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 117 |
 | `clothes/Camping Socks/text/BEVENT_CLOT_SOXCAMP.txt` | text | TXT/BEVENT_CLOT_SOXCAMP/1033 |  | 42 |
 | `clothes/Camping Socks/text/SOUNDS_CLOT_SOXCAMP.txt` (same bytes as `clothes/Blue Socks/text/SOUNDS_CLOT_SOXBLUE.txt`) | text | TXT/SOUNDS_CLOT_SOXCAMP/1033 |  | 61 |
-| `clothes/Chainmail Pants/bitmaps/CHAINMAIL2.bmp` | bitmaps | BMP/CHAINMAIL2/1033 |  | 2100 |
+| `clothes/Chainmail Pants/bitmaps/CHAINMAIL2.jxl` | bitmaps | BMP/CHAINMAIL2/1033 |  | 211 |
 | `clothes/Chainmail Pants/lnz/CLOT_PANTSCHAIN.clz` | lnz | CLZ/CLOT_PANTSCHAIN/1033 |  | 1516 |
 | `clothes/Chainmail Pants/load info.json` | load info | 10/1003/1033 |  | 125 |
 | `clothes/Chainmail Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -7282,7 +7282,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Chainmail Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 124 |
 | `clothes/Chainmail Pants/text/BEVENT_CLOT_PANTSCHAIN.txt` | text | TXT/BEVENT_CLOT_PANTSCHAIN/1033 |  | 42 |
 | `clothes/Chainmail Pants/text/SOUNDS_CLOT_PANTSCHAIN.txt` | text | TXT/SOUNDS_CLOT_PANTSCHAIN/1033 |  | 69 |
-| `clothes/Chainmail Sock/bitmaps/CHAINMAIL2.bmp` (same bytes as `clothes/Chainmail Pants/bitmaps/CHAINMAIL2.bmp`) | bitmaps | BMP/CHAINMAIL2/1033 |  | 2100 |
+| `clothes/Chainmail Sock/bitmaps/CHAINMAIL2.jxl` (same bytes as `clothes/Chainmail Pants/bitmaps/CHAINMAIL2.jxl`) | bitmaps | BMP/CHAINMAIL2/1033 |  | 211 |
 | `clothes/Chainmail Sock/lnz/CLOT_SOXCHAIN.clz` | lnz | CLZ/CLOT_SOXCHAIN/1033 |  | 4697 |
 | `clothes/Chainmail Sock/load info.json` | load info | 10/1003/1033 |  | 122 |
 | `clothes/Chainmail Sock/pe/.data.bin` | pe |  |  | 4096 |
@@ -7296,8 +7296,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Chainmail Sock/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 120 |
 | `clothes/Chainmail Sock/text/BEVENT_CLOT_SOXCHAIN.txt` | text | TXT/BEVENT_CLOT_SOXCHAIN/1033 |  | 42 |
 | `clothes/Chainmail Sock/text/SOUNDS_CLOT_SOXCHAIN.txt` | text | TXT/SOUNDS_CLOT_SOXCHAIN/1033 |  | 67 |
-| `clothes/Chaps/bitmaps/COW.bmp` | bitmaps | BMP/COW/1033 |  | 5172 |
-| `clothes/Chaps/bitmaps/DENIM3.bmp` | bitmaps | BMP/DENIM3/1033 |  | 5172 |
+| `clothes/Chaps/bitmaps/COW.jxl` | bitmaps | BMP/COW/1033 |  | 431 |
+| `clothes/Chaps/bitmaps/DENIM3.jxl` | bitmaps | BMP/DENIM3/1033 |  | 1836 |
 | `clothes/Chaps/lnz/CLOT_PANTSCHAPS.clz` | lnz | CLZ/CLOT_PANTSCHAPS/1033 |  | 1508 |
 | `clothes/Chaps/load info.json` | load info | 10/1003/1033 |  | 115 |
 | `clothes/Chaps/pe/.data.bin` | pe |  |  | 4096 |
@@ -7311,8 +7311,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Chaps/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 104 |
 | `clothes/Chaps/text/BEVENT_CLOT_PANTSCHAPS.txt` | text | TXT/BEVENT_CLOT_PANTSCHAPS/1033 |  | 42 |
 | `clothes/Chaps/text/SOUNDS_CLOT_PANTSCHAPS.txt` | text | TXT/SOUNDS_CLOT_PANTSCHAPS/1033 |  | 64 |
-| `clothes/Circus Pants/bitmaps/TIGHTS.bmp` | bitmaps | BMP/TIGHTS/1033 |  | 2100 |
-| `clothes/Circus Pants/bitmaps/TIGHTS2.bmp` | bitmaps | BMP/TIGHTS2/1033 |  | 1092 |
+| `clothes/Circus Pants/bitmaps/TIGHTS.jxl` | bitmaps | BMP/TIGHTS/1033 |  | 118 |
+| `clothes/Circus Pants/bitmaps/TIGHTS2.jxl` | bitmaps | BMP/TIGHTS2/1033 |  | 120 |
 | `clothes/Circus Pants/lnz/CLOT_PANTSCIRCUS.clz` | lnz | CLZ/CLOT_PANTSCIRCUS/1033 |  | 1506 |
 | `clothes/Circus Pants/load info.json` | load info | 10/1003/1033 |  | 123 |
 | `clothes/Circus Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -7326,7 +7326,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Circus Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 119 |
 | `clothes/Circus Pants/text/BEVENT_CLOT_PANTSCIRCUS.txt` | text | TXT/BEVENT_CLOT_PANTSCIRCUS/1033 |  | 42 |
 | `clothes/Circus Pants/text/SOUNDS_CLOT_PANTSCIRCUS.txt` | text | TXT/SOUNDS_CLOT_PANTSCIRCUS/1033 |  | 65 |
-| `clothes/Circus Sweater/bitmaps/TIGHTS2.bmp` (same bytes as `clothes/Circus Pants/bitmaps/TIGHTS2.bmp`) | bitmaps | BMP/TIGHTS2/1033 |  | 1092 |
+| `clothes/Circus Sweater/bitmaps/TIGHTS2.jxl` (same bytes as `clothes/Circus Pants/bitmaps/TIGHTS2.jxl`) | bitmaps | BMP/TIGHTS2/1033 |  | 120 |
 | `clothes/Circus Sweater/lnz/CLOT_SWEATERCIRCUS.clz` | lnz | CLZ/CLOT_SWEATERCIRCUS/1033 |  | 1832 |
 | `clothes/Circus Sweater/load info.json` | load info | 10/1003/1033 |  | 127 |
 | `clothes/Circus Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -7340,7 +7340,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Circus Sweater/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 125 |
 | `clothes/Circus Sweater/text/BEVENT_CLOT_SWEATERCIRCUS.txt` | text | TXT/BEVENT_CLOT_SWEATERCIRCUS/1033 |  | 42 |
 | `clothes/Circus Sweater/text/SOUNDS_CLOT_SWEATERCIRCUS.txt` | text | TXT/SOUNDS_CLOT_SWEATERCIRCUS/1033 |  | 67 |
-| `clothes/Clown Hat/bitmaps/POLKA2.bmp` | bitmaps | BMP/POLKA2/1033 |  | 2100 |
+| `clothes/Clown Hat/bitmaps/POLKA2.jxl` | bitmaps | BMP/POLKA2/1033 |  | 257 |
 | `clothes/Clown Hat/lnz/CLOT_HATCLOWN.clz` | lnz | CLZ/CLOT_HATCLOWN/1033 |  | 2570 |
 | `clothes/Clown Hat/load info.json` | load info | 10/1003/1033 |  | 117 |
 | `clothes/Clown Hat/pe/.data.bin` | pe |  |  | 4096 |
@@ -7365,7 +7365,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Clown Nose/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 113 |
 | `clothes/Clown Nose/text/BEVENT_CLOT_NOSECLOWN.txt` | text | TXT/BEVENT_CLOT_NOSECLOWN/1033 |  | 42 |
 | `clothes/Clown Nose/text/SOUNDS_CLOT_NOSECLOWN.txt` | text | TXT/SOUNDS_CLOT_NOSECLOWN/1033 |  | 63 |
-| `clothes/Clown Pants/bitmaps/BLURIB.bmp` | bitmaps | BMP/BLURIB/1033 |  | 5172 |
+| `clothes/Clown Pants/bitmaps/BLURIB.jxl` | bitmaps | BMP/BLURIB/1033 |  | 643 |
 | `clothes/Clown Pants/lnz/CLOT_PANTSPOLKA.clz` | lnz | CLZ/CLOT_PANTSPOLKA/1033 |  | 1499 |
 | `clothes/Clown Pants/load info.json` | load info | 10/1003/1033 |  | 121 |
 | `clothes/Clown Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -7379,7 +7379,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Clown Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 116 |
 | `clothes/Clown Pants/text/BEVENT_CLOT_PANTSPOLKA.txt` | text | TXT/BEVENT_CLOT_PANTSPOLKA/1033 |  | 84 |
 | `clothes/Clown Pants/text/SOUNDS_CLOT_PANTSPOLKA.txt` | text | TXT/SOUNDS_CLOT_PANTSPOLKA/1033 |  | 64 |
-| `clothes/Clown Pants CircHost/bitmaps/POLKAPLEASE4.bmp` | bitmaps | BMP/POLKAPLEASE4/1033 |  | 2100 |
+| `clothes/Clown Pants CircHost/bitmaps/POLKAPLEASE4.jxl` | bitmaps | BMP/POLKAPLEASE4/1033 |  | 95 |
 | `clothes/Clown Pants CircHost/lnz/CLOT_PANTSCLOWNCIRCHOST.clz` | lnz | CLZ/CLOT_PANTSCLOWNCIRCHOST/1033 |  | 1743 |
 | `clothes/Clown Pants CircHost/load info.json` | load info | 10/1003/1033 |  | 138 |
 | `clothes/Clown Pants CircHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -7406,7 +7406,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Clown Shirt/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 118 |
 | `clothes/Clown Shirt/text/BEVENT_CLOT_SWEATERPOLKA.txt` | text | TXT/BEVENT_CLOT_SWEATERPOLKA/1033 |  | 42 |
 | `clothes/Clown Shirt/text/SOUNDS_CLOT_SWEATERPOLKA.txt` | text | TXT/SOUNDS_CLOT_SWEATERPOLKA/1033 |  | 66 |
-| `clothes/Clown Sweater/bitmaps/POLKA2.bmp` (same bytes as `clothes/Clown Hat/bitmaps/POLKA2.bmp`) | bitmaps | BMP/POLKA2/1033 |  | 2100 |
+| `clothes/Clown Sweater/bitmaps/POLKA2.jxl` (same bytes as `clothes/Clown Hat/bitmaps/POLKA2.jxl`) | bitmaps | BMP/POLKA2/1033 |  | 257 |
 | `clothes/Clown Sweater/lnz/CLOT_SWEATERCLOWN.clz` | lnz | CLZ/CLOT_SWEATERCLOWN/1033 |  | 1584 |
 | `clothes/Clown Sweater/load info.json` | load info | 10/1003/1033 |  | 125 |
 | `clothes/Clown Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -7420,7 +7420,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Clown Sweater/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 122 |
 | `clothes/Clown Sweater/text/BEVENT_CLOT_SWEATERCLOWN.txt` | text | TXT/BEVENT_CLOT_SWEATERCLOWN/1033 |  | 42 |
 | `clothes/Clown Sweater/text/SOUNDS_CLOT_SWEATERCLOWN.txt` | text | TXT/SOUNDS_CLOT_SWEATERCLOWN/1033 |  | 66 |
-| `clothes/Clown Sweater CircHost/bitmaps/POLKAPLEASE4.bmp` (same bytes as `clothes/Clown Pants CircHost/bitmaps/POLKAPLEASE4.bmp`) | bitmaps | BMP/POLKAPLEASE4/1033 |  | 2100 |
+| `clothes/Clown Sweater CircHost/bitmaps/POLKAPLEASE4.jxl` (same bytes as `clothes/Clown Pants CircHost/bitmaps/POLKAPLEASE4.jxl`) | bitmaps | BMP/POLKAPLEASE4/1033 |  | 95 |
 | `clothes/Clown Sweater CircHost/lnz/CLOT_SWTRCLOWNCIRCHOST.clz` | lnz | CLZ/CLOT_SWTRCLOWNCIRCHOST/1033 |  | 1697 |
 | `clothes/Clown Sweater CircHost/load info.json` | load info | 10/1003/1033 |  | 139 |
 | `clothes/Clown Sweater CircHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -7434,7 +7434,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Clown Sweater CircHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 145 |
 | `clothes/Clown Sweater CircHost/text/BEVENT_CLOT_SWTRCLOWNCIRCHOST.txt` | text | TXT/BEVENT_CLOT_SWTRCLOWNCIRCHOST/1033 |  | 42 |
 | `clothes/Clown Sweater CircHost/text/SOUNDS_CLOT_SWTRCLOWNCIRCHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_SWTRCLOWNCIRCHOST/1033 |  | 42 |
-| `clothes/Cotton Socks/bitmaps/COTTON.bmp` | bitmaps | BMP/COTTON/1033 |  | 2100 |
+| `clothes/Cotton Socks/bitmaps/COTTON.jxl` | bitmaps | BMP/COTTON/1033 |  | 142 |
 | `clothes/Cotton Socks/lnz/CLOT_SOXCOTTON.clz` | lnz | CLZ/CLOT_SOXCOTTON/1033 |  | 5443 |
 | `clothes/Cotton Socks/load info.json` | load info | 10/1003/1033 |  | 121 |
 | `clothes/Cotton Socks/pe/.data.bin` | pe |  |  | 4096 |
@@ -7448,7 +7448,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Cotton Socks/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 117 |
 | `clothes/Cotton Socks/text/BEVENT_CLOT_SOXCOTTON.txt` | text | TXT/BEVENT_CLOT_SOXCOTTON/1033 |  | 42 |
 | `clothes/Cotton Socks/text/SOUNDS_CLOT_SOXCOTTON.txt` | text | TXT/SOUNDS_CLOT_SOXCOTTON/1033 |  | 63 |
-| `clothes/Cowboy Boots WestHost/bitmaps/MOTTLED2.bmp` (same bytes as `common/bitmaps/MOTTLED2.bmp`) | bitmaps | BMP/MOTTLED2/1033 |  | 17462 |
+| `clothes/Cowboy Boots WestHost/bitmaps/MOTTLED2.jxl` (same bytes as `common/bitmaps/MOTTLED2.jxl`) | bitmaps | BMP/MOTTLED2/1033 |  | 9885 |
 | `clothes/Cowboy Boots WestHost/lnz/CLOT_SOXBOOTSWESTHOST.clz` | lnz | CLZ/CLOT_SOXBOOTSWESTHOST/1033 |  | 2878 |
 | `clothes/Cowboy Boots WestHost/load info.json` | load info | 10/1003/1033 |  | 137 |
 | `clothes/Cowboy Boots WestHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -7460,8 +7460,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Cowboy Boots WestHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 142 |
 | `clothes/Cowboy Boots WestHost/text/BEVENT_CLOT_SOXBOOTWESTHOST.txt` | text | TXT/BEVENT_CLOT_SOXBOOTWESTHOST/1033 |  | 42 |
 | `clothes/Cowboy Boots WestHost/text/SOUNDS_CLOT_SOXBOOTSWESTHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_SOXBOOTSWESTHOST/1033 |  | 42 |
-| `clothes/Cowboy Hat WestHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
-| `clothes/Cowboy Hat WestHost/bitmaps/MOTTLED2.bmp` (same bytes as `common/bitmaps/MOTTLED2.bmp`) | bitmaps | BMP/MOTTLED2/1033 |  | 17462 |
+| `clothes/Cowboy Hat WestHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
+| `clothes/Cowboy Hat WestHost/bitmaps/MOTTLED2.jxl` (same bytes as `common/bitmaps/MOTTLED2.jxl`) | bitmaps | BMP/MOTTLED2/1033 |  | 9885 |
 | `clothes/Cowboy Hat WestHost/lnz/CLOT_HATCOWBWESTHOST.clz` | lnz | CLZ/CLOT_HATCOWBWESTHOST/1033 |  | 6397 |
 | `clothes/Cowboy Hat WestHost/load info.json` | load info | 10/1003/1033 |  | 134 |
 | `clothes/Cowboy Hat WestHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -7475,8 +7475,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Cowboy Hat WestHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 137 |
 | `clothes/Cowboy Hat WestHost/text/BEVENT_CLOT_HATCOWBWESTHOST.txt` | text | TXT/BEVENT_CLOT_HATCOWBWESTHOST/1033 |  | 42 |
 | `clothes/Cowboy Hat WestHost/text/SOUNDS_CLOT_HATCOWBWESTHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_HATCOWBWESTHOST/1033 |  | 42 |
-| `clothes/Cowboy Vest WestHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
-| `clothes/Cowboy Vest WestHost/bitmaps/MOTTLED2.bmp` (same bytes as `common/bitmaps/MOTTLED2.bmp`) | bitmaps | BMP/MOTTLED2/1033 |  | 17462 |
+| `clothes/Cowboy Vest WestHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
+| `clothes/Cowboy Vest WestHost/bitmaps/MOTTLED2.jxl` (same bytes as `common/bitmaps/MOTTLED2.jxl`) | bitmaps | BMP/MOTTLED2/1033 |  | 9885 |
 | `clothes/Cowboy Vest WestHost/lnz/CLOT_SHIRTVESTWESTHOST.clz` | lnz | CLZ/CLOT_SHIRTVESTWESTHOST/1033 |  | 1902 |
 | `clothes/Cowboy Vest WestHost/load info.json` | load info | 10/1003/1033 |  | 137 |
 | `clothes/Cowboy Vest WestHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -7514,7 +7514,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Crown/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 102 |
 | `clothes/Crown/text/BEVENT_CLOT_HATCROWN.txt` | text | TXT/BEVENT_CLOT_HATCROWN/1033 |  | 84 |
 | `clothes/Crown/text/SOUNDS_CLOT_HATCROWN.txt` | text | TXT/SOUNDS_CLOT_HATCROWN/1033 |  | 62 |
-| `clothes/Daredevil Hat/bitmaps/STARS2.bmp` | bitmaps | BMP/STARS2/1033 |  | 2068 |
+| `clothes/Daredevil Hat/bitmaps/STARS2.jxl` | bitmaps | BMP/STARS2/1033 |  | 277 |
 | `clothes/Daredevil Hat/lnz/CLOT_HATDARE.clz` | lnz | CLZ/CLOT_HATDARE/1033 |  | 3005 |
 | `clothes/Daredevil Hat/load info.json` | load info | 10/1003/1033 |  | 120 |
 | `clothes/Daredevil Hat/pe/.data.bin` | pe |  |  | 4096 |
@@ -7527,9 +7527,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Daredevil Hat/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 117 |
 | `clothes/Daredevil Hat/text/BEVENT_CLOT_HATDARE.txt` | text | TXT/BEVENT_CLOT_HATDARE/1033 |  | 42 |
 | `clothes/Daredevil Hat/text/SOUNDS_CLOT_HATDARE.txt` | text | TXT/SOUNDS_CLOT_HATDARE/1033 |  | 61 |
-| `clothes/Daredevil Pants/bitmaps/STARS2.bmp` (same bytes as `clothes/Daredevil Hat/bitmaps/STARS2.bmp`) | bitmaps | BMP/STARS2/1033 |  | 2068 |
-| `clothes/Daredevil Pants/bitmaps/STARS3.bmp` | bitmaps | BMP/STARS3/1033 |  | 5044 |
-| `clothes/Daredevil Pants/bitmaps/TIGHTS.bmp` (same bytes as `clothes/Circus Pants/bitmaps/TIGHTS.bmp`) | bitmaps | BMP/TIGHTS/1033 |  | 2100 |
+| `clothes/Daredevil Pants/bitmaps/STARS2.jxl` (same bytes as `clothes/Daredevil Hat/bitmaps/STARS2.jxl`) | bitmaps | BMP/STARS2/1033 |  | 277 |
+| `clothes/Daredevil Pants/bitmaps/STARS3.jxl` | bitmaps | BMP/STARS3/1033 |  | 432 |
+| `clothes/Daredevil Pants/bitmaps/TIGHTS.jxl` (same bytes as `clothes/Circus Pants/bitmaps/TIGHTS.jxl`) | bitmaps | BMP/TIGHTS/1033 |  | 118 |
 | `clothes/Daredevil Pants/lnz/CLOT_PANTSDARE.clz` | lnz | CLZ/CLOT_PANTSDARE/1033 |  | 1541 |
 | `clothes/Daredevil Pants/load info.json` | load info | 10/1003/1033 |  | 124 |
 | `clothes/Daredevil Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -7543,8 +7543,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Daredevil Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 123 |
 | `clothes/Daredevil Pants/text/BEVENT_CLOT_PANTSDARE.txt` | text | TXT/BEVENT_CLOT_PANTSDARE/1033 |  | 42 |
 | `clothes/Daredevil Pants/text/SOUNDS_CLOT_PANTSDARE.txt` | text | TXT/SOUNDS_CLOT_PANTSDARE/1033 |  | 63 |
-| `clothes/Daredevil Sweater/bitmaps/STARS2.bmp` (same bytes as `clothes/Daredevil Hat/bitmaps/STARS2.bmp`) | bitmaps | BMP/STARS2/1033 |  | 2068 |
-| `clothes/Daredevil Sweater/bitmaps/STARS3.bmp` (same bytes as `clothes/Daredevil Pants/bitmaps/STARS3.bmp`) | bitmaps | BMP/STARS3/1033 |  | 5044 |
+| `clothes/Daredevil Sweater/bitmaps/STARS2.jxl` (same bytes as `clothes/Daredevil Hat/bitmaps/STARS2.jxl`) | bitmaps | BMP/STARS2/1033 |  | 277 |
+| `clothes/Daredevil Sweater/bitmaps/STARS3.jxl` (same bytes as `clothes/Daredevil Pants/bitmaps/STARS3.jxl`) | bitmaps | BMP/STARS3/1033 |  | 432 |
 | `clothes/Daredevil Sweater/lnz/CLOT_SWEATERDARE.clz` | lnz | CLZ/CLOT_SWEATERDARE/1033 |  | 1854 |
 | `clothes/Daredevil Sweater/load info.json` | load info | 10/1003/1033 |  | 128 |
 | `clothes/Daredevil Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -7570,7 +7570,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Dark Ski Goggles/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 130 |
 | `clothes/Dark Ski Goggles/text/BEVENT_CLOT_GOGGLESSKIDARK.txt` | text | TXT/BEVENT_CLOT_GOGGLESSKIDARK/1033 |  | 42 |
 | `clothes/Dark Ski Goggles/text/SOUNDS_CLOT_GOGGLESSKIDARK.txt` | text | TXT/SOUNDS_CLOT_GOGGLESSKIDARK/1033 |  | 68 |
-| `clothes/Denim Pants/bitmaps/DENIM4.bmp` | bitmaps | BMP/DENIM4/1033 |  | 5172 |
+| `clothes/Denim Pants/bitmaps/DENIM4.jxl` | bitmaps | BMP/DENIM4/1033 |  | 1547 |
 | `clothes/Denim Pants/lnz/CLOT_PANTSDENIM.clz` | lnz | CLZ/CLOT_PANTSDENIM/1033 |  | 1505 |
 | `clothes/Denim Pants/load info.json` | load info | 10/1003/1033 |  | 121 |
 | `clothes/Denim Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -7584,7 +7584,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Denim Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 116 |
 | `clothes/Denim Pants/text/BEVENT_CLOT_PANTSDENIM.txt` | text | TXT/BEVENT_CLOT_PANTSDENIM/1033 |  | 42 |
 | `clothes/Denim Pants/text/SOUNDS_CLOT_PANTSDENIM.txt` | text | TXT/SOUNDS_CLOT_PANTSDENIM/1033 |  | 64 |
-| `clothes/Desert Camouflage Cap/bitmaps/CAMOD.bmp` | bitmaps | BMP/CAMOD/1033 |  | 2100 |
+| `clothes/Desert Camouflage Cap/bitmaps/CAMOD.jxl` | bitmaps | BMP/CAMOD/1033 |  | 211 |
 | `clothes/Desert Camouflage Cap/lnz/CLOT_HATCAMOD.clz` | lnz | CLZ/CLOT_HATCAMOD/1033 |  | 4383 |
 | `clothes/Desert Camouflage Cap/load info.json` | load info | 10/1003/1033 |  | 129 |
 | `clothes/Desert Camouflage Cap/pe/.data.bin` | pe |  |  | 4096 |
@@ -7597,7 +7597,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Desert Camouflage Cap/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 134 |
 | `clothes/Desert Camouflage Cap/text/BEVENT_CLOT_HATCAMOD.txt` | text | TXT/BEVENT_CLOT_HATCAMOD/1033 |  | 42 |
 | `clothes/Desert Camouflage Cap/text/SOUNDS_CLOT_HATCAMOD.txt` | text | TXT/SOUNDS_CLOT_HATCAMOD/1033 |  | 67 |
-| `clothes/Desert Camouflage Pants/bitmaps/CAMOD.bmp` (same bytes as `clothes/Desert Camouflage Cap/bitmaps/CAMOD.bmp`) | bitmaps | BMP/CAMOD/1033 |  | 2100 |
+| `clothes/Desert Camouflage Pants/bitmaps/CAMOD.jxl` (same bytes as `clothes/Desert Camouflage Cap/bitmaps/CAMOD.jxl`) | bitmaps | BMP/CAMOD/1033 |  | 211 |
 | `clothes/Desert Camouflage Pants/lnz/CLOT_PANTSCAMOD.clz` | lnz | CLZ/CLOT_PANTSCAMOD/1033 |  | 1508 |
 | `clothes/Desert Camouflage Pants/load info.json` | load info | 10/1003/1033 |  | 133 |
 | `clothes/Desert Camouflage Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -7611,7 +7611,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Desert Camouflage Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 140 |
 | `clothes/Desert Camouflage Pants/text/BEVENT_CLOT_PANTSCAMOD.txt` | text | TXT/BEVENT_CLOT_PANTSCAMOD/1033 |  | 42 |
 | `clothes/Desert Camouflage Pants/text/SOUNDS_CLOT_PANTSCAMOD.txt` | text | TXT/SOUNDS_CLOT_PANTSCAMOD/1033 |  | 69 |
-| `clothes/Desert Camouflage Sock/bitmaps/CAMOD.bmp` (same bytes as `clothes/Desert Camouflage Cap/bitmaps/CAMOD.bmp`) | bitmaps | BMP/CAMOD/1033 |  | 2100 |
+| `clothes/Desert Camouflage Sock/bitmaps/CAMOD.jxl` (same bytes as `clothes/Desert Camouflage Cap/bitmaps/CAMOD.jxl`) | bitmaps | BMP/CAMOD/1033 |  | 211 |
 | `clothes/Desert Camouflage Sock/lnz/CLOT_SOXCAMOD.clz` | lnz | CLZ/CLOT_SOXCAMOD/1033 |  | 4723 |
 | `clothes/Desert Camouflage Sock/load info.json` | load info | 10/1003/1033 |  | 130 |
 | `clothes/Desert Camouflage Sock/pe/.data.bin` | pe |  |  | 4096 |
@@ -7625,11 +7625,11 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Desert Camouflage Sock/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 136 |
 | `clothes/Desert Camouflage Sock/text/BEVENT_CLOT_SOXCAMOD.txt` | text | TXT/BEVENT_CLOT_SOXCAMOD/1033 |  | 42 |
 | `clothes/Desert Camouflage Sock/text/SOUNDS_CLOT_SOXCAMOD.txt` | text | TXT/SOUNDS_CLOT_SOXCAMOD/1033 |  | 67 |
-| `clothes/Desert Camouflage Sweater/bitmaps/CAMOD.bmp` (same bytes as `clothes/Desert Camouflage Cap/bitmaps/CAMOD.bmp`) | bitmaps | BMP/CAMOD/1033 |  | 2100 |
-| `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD.bmp` | filmstrips | FLM/CLOT_SWEATERCAMOD/1033 | Desert Camouflage Sweater | 56430 |
+| `clothes/Desert Camouflage Sweater/bitmaps/CAMOD.jxl` (same bytes as `clothes/Desert Camouflage Cap/bitmaps/CAMOD.jxl`) | bitmaps | BMP/CAMOD/1033 |  | 211 |
 | `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD.flh` | filmstrips | FLH/CLOT_SWEATERCAMOD/1033 | Desert Camouflage Sweater | 852 |
-| `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD_AWAY.bmp` | filmstrips | FLM/CLOT_SWEATERCAMOD_AWAY/1033 |  | 8162 |
+| `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD.jxl` | filmstrips | FLM/CLOT_SWEATERCAMOD/1033 | Desert Camouflage Sweater | 24051 |
 | `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD_AWAY.flh` | filmstrips | FLH/CLOT_SWEATERCAMOD_AWAY/1033 |  | 212 |
+| `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD_AWAY.jxl` | filmstrips | FLM/CLOT_SWEATERCAMOD_AWAY/1033 |  | 3536 |
 | `clothes/Desert Camouflage Sweater/lnz/CLOT_SWEATERCAMOD.clz` | lnz | CLZ/CLOT_SWEATERCAMOD/1033 |  | 1850 |
 | `clothes/Desert Camouflage Sweater/load info.json` | load info | 10/1003/1033 |  | 137 |
 | `clothes/Desert Camouflage Sweater/pe/.data.bin` | pe |  |  | 512 |
@@ -7652,7 +7652,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Devil Horns/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 119 |
 | `clothes/Devil Horns/text/BEVENT_CLOT_HATDEVILHORNS.txt` | text | TXT/BEVENT_CLOT_HATDEVILHORNS/1033 |  | 42 |
 | `clothes/Devil Horns/text/SOUNDS_CLOT_HATDEVILHORNS.txt` | text | TXT/SOUNDS_CLOT_HATDEVILHORNS/1033 |  | 72 |
-| `clothes/Duck PJ Pants/bitmaps/PJDUCK.bmp` | bitmaps | BMP/PJDUCK/1033 |  | 2100 |
+| `clothes/Duck PJ Pants/bitmaps/PJDUCK.jxl` | bitmaps | BMP/PJDUCK/1033 |  | 378 |
 | `clothes/Duck PJ Pants/lnz/CLOT_PANTSPJDUCK.clz` | lnz | CLZ/CLOT_PANTSPJDUCK/1033 |  | 1230 |
 | `clothes/Duck PJ Pants/load info.json` | load info | 10/1003/1033 |  | 124 |
 | `clothes/Duck PJ Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -7666,7 +7666,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Duck PJ Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 121 |
 | `clothes/Duck PJ Pants/text/BEVENT_CLOT_PANTSPJDUCK.txt` | text | TXT/BEVENT_CLOT_PANTSPJDUCK/1033 |  | 42 |
 | `clothes/Duck PJ Pants/text/SOUNDS_CLOT_PANTSPJDUCK.txt` | text | TXT/SOUNDS_CLOT_PANTSPJDUCK/1033 |  | 70 |
-| `clothes/Duck PJ Sweater/bitmaps/PJDUCK.bmp` (same bytes as `clothes/Duck PJ Pants/bitmaps/PJDUCK.bmp`) | bitmaps | BMP/PJDUCK/1033 |  | 2100 |
+| `clothes/Duck PJ Sweater/bitmaps/PJDUCK.jxl` (same bytes as `clothes/Duck PJ Pants/bitmaps/PJDUCK.jxl`) | bitmaps | BMP/PJDUCK/1033 |  | 378 |
 | `clothes/Duck PJ Sweater/lnz/CLOT_SWEATERPJDUCK.clz` | lnz | CLZ/CLOT_SWEATERPJDUCK/1033 |  | 1843 |
 | `clothes/Duck PJ Sweater/load info.json` | load info | 10/1003/1033 |  | 128 |
 | `clothes/Duck PJ Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -7680,7 +7680,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Duck PJ Sweater/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 127 |
 | `clothes/Duck PJ Sweater/text/BEVENT_CLOT_SWEATERPJDUCK.txt` | text | TXT/BEVENT_CLOT_SWEATERPJDUCK/1033 |  | 42 |
 | `clothes/Duck PJ Sweater/text/SOUNDS_CLOT_SWEATERPJDUCK.txt` | text | TXT/SOUNDS_CLOT_SWEATERPJDUCK/1033 |  | 72 |
-| `clothes/Earmuffs SnowHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Earmuffs SnowHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Earmuffs SnowHost/lnz/CLOT_EARMUFFSSNOWHOST.clz` | lnz | CLZ/CLOT_EARMUFFSSNOWHOST/1033 |  | 3869 |
 | `clothes/Earmuffs SnowHost/load info.json` | load info | 10/1003/1033 |  | 133 |
 | `clothes/Earmuffs SnowHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -7719,7 +7719,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Easter Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 117 |
 | `clothes/Easter Pants/text/BEVENT_CLOT_PANTSPINK.txt` | text | TXT/BEVENT_CLOT_PANTSPINK/1033 |  | 42 |
 | `clothes/Easter Pants/text/SOUNDS_CLOT_PANTSPINK.txt` | text | TXT/SOUNDS_CLOT_PANTSPINK/1033 |  | 68 |
-| `clothes/Easter Sweater/bitmaps/FLOWER3.bmp` | bitmaps | BMP/FLOWER3/1033 |  | 5172 |
+| `clothes/Easter Sweater/bitmaps/FLOWER3.jxl` | bitmaps | BMP/FLOWER3/1033 |  | 1381 |
 | `clothes/Easter Sweater/lnz/CLOT_SWEATERFLOWER3.clz` | lnz | CLZ/CLOT_SWEATERFLOWER3/1033 |  | 1853 |
 | `clothes/Easter Sweater/load info.json` | load info | 10/1003/1033 |  | 128 |
 | `clothes/Easter Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -7733,7 +7733,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Easter Sweater/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 126 |
 | `clothes/Easter Sweater/text/BEVENT_CLOT_SWEATERFLOWER3.txt` | text | TXT/BEVENT_CLOT_SWEATERFLOWER3/1033 |  | 42 |
 | `clothes/Easter Sweater/text/SOUNDS_CLOT_SWEATERFLOWER3.txt` | text | TXT/SOUNDS_CLOT_SWEATERFLOWER3/1033 |  | 73 |
-| `clothes/Elephant Ears/bitmaps/ELEPHANT2.bmp` | bitmaps | BMP/ELEPHANT2/1033 |  | 2100 |
+| `clothes/Elephant Ears/bitmaps/ELEPHANT2.jxl` | bitmaps | BMP/ELEPHANT2/1033 |  | 702 |
 | `clothes/Elephant Ears/lnz/CLOT_EARSELEPHANT.clz` | lnz | CLZ/CLOT_EARSELEPHANT/1033 |  | 5950 |
 | `clothes/Elephant Ears/load info.json` | load info | 10/1003/1033 |  | 125 |
 | `clothes/Elephant Ears/pe/.data.bin` | pe |  |  | 4096 |
@@ -7746,7 +7746,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Elephant Ears/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 122 |
 | `clothes/Elephant Ears/text/BEVENT_CLOT_EARSELEPHANT.txt` | text | TXT/BEVENT_CLOT_EARSELEPHANT/1033 |  | 42 |
 | `clothes/Elephant Ears/text/SOUNDS_CLOT_EARSELEPHANT.txt` | text | TXT/SOUNDS_CLOT_EARSELEPHANT/1033 |  | 66 |
-| `clothes/Elephant Nose/bitmaps/ELEPHANT2.bmp` (same bytes as `clothes/Elephant Ears/bitmaps/ELEPHANT2.bmp`) | bitmaps | BMP/ELEPHANT2/1033 |  | 2100 |
+| `clothes/Elephant Nose/bitmaps/ELEPHANT2.jxl` (same bytes as `clothes/Elephant Ears/bitmaps/ELEPHANT2.jxl`) | bitmaps | BMP/ELEPHANT2/1033 |  | 702 |
 | `clothes/Elephant Nose/lnz/CLOT_NOSEELEPHANT.clz` | lnz | CLZ/CLOT_NOSEELEPHANT/1033 |  | 2017 |
 | `clothes/Elephant Nose/load info.json` | load info | 10/1003/1033 |  | 125 |
 | `clothes/Elephant Nose/pe/.data.bin` | pe |  |  | 4096 |
@@ -7759,7 +7759,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Elephant Nose/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 122 |
 | `clothes/Elephant Nose/text/BEVENT_CLOT_NOSEELEPHANT.txt` | text | TXT/BEVENT_CLOT_NOSEELEPHANT/1033 |  | 42 |
 | `clothes/Elephant Nose/text/SOUNDS_CLOT_NOSEELEPHANT.txt` | text | TXT/SOUNDS_CLOT_NOSEELEPHANT/1033 |  | 66 |
-| `clothes/Elephant Pants/bitmaps/ELEPHANT2.bmp` (same bytes as `clothes/Elephant Ears/bitmaps/ELEPHANT2.bmp`) | bitmaps | BMP/ELEPHANT2/1033 |  | 2100 |
+| `clothes/Elephant Pants/bitmaps/ELEPHANT2.jxl` (same bytes as `clothes/Elephant Ears/bitmaps/ELEPHANT2.jxl`) | bitmaps | BMP/ELEPHANT2/1033 |  | 702 |
 | `clothes/Elephant Pants/lnz/CLOT_PANTSELEPHANT.clz` | lnz | CLZ/CLOT_PANTSELEPHANT/1033 |  | 3444 |
 | `clothes/Elephant Pants/load info.json` | load info | 10/1003/1033 |  | 127 |
 | `clothes/Elephant Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -7773,7 +7773,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Elephant Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 125 |
 | `clothes/Elephant Pants/text/BEVENT_CLOT_PANTSELEPHANT.txt` | text | TXT/BEVENT_CLOT_PANTSELEPHANT/1033 |  | 42 |
 | `clothes/Elephant Pants/text/SOUNDS_CLOT_PANTSELEPHANT.txt` | text | TXT/SOUNDS_CLOT_PANTSELEPHANT/1033 |  | 67 |
-| `clothes/Elephant Sweater/bitmaps/ELEPHANT2.bmp` (same bytes as `clothes/Elephant Ears/bitmaps/ELEPHANT2.bmp`) | bitmaps | BMP/ELEPHANT2/1033 |  | 2100 |
+| `clothes/Elephant Sweater/bitmaps/ELEPHANT2.jxl` (same bytes as `clothes/Elephant Ears/bitmaps/ELEPHANT2.jxl`) | bitmaps | BMP/ELEPHANT2/1033 |  | 702 |
 | `clothes/Elephant Sweater/lnz/CLOT_SWEATERELEPHANT.clz` | lnz | CLZ/CLOT_SWEATERELEPHANT/1033 |  | 3582 |
 | `clothes/Elephant Sweater/load info.json` | load info | 10/1003/1033 |  | 131 |
 | `clothes/Elephant Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -7787,8 +7787,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Elephant Sweater/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 131 |
 | `clothes/Elephant Sweater/text/BEVENT_CLOT_SWEATERELEPHANT.txt` | text | TXT/BEVENT_CLOT_SWEATERELEPHANT/1033 |  | 42 |
 | `clothes/Elephant Sweater/text/SOUNDS_CLOT_SWEATERELEPHANT.txt` | text | TXT/SOUNDS_CLOT_SWEATERELEPHANT/1033 |  | 69 |
-| `clothes/Elf Hat/filmstrips/CLOT_HAT_ELF_AWAY.bmp` | filmstrips | FLM/CLOT_HAT_ELF_AWAY/1033 |  | 9934 |
 | `clothes/Elf Hat/filmstrips/CLOT_HAT_ELF_AWAY.flh` | filmstrips | FLH/CLOT_HAT_ELF_AWAY/1033 |  | 212 |
+| `clothes/Elf Hat/filmstrips/CLOT_HAT_ELF_AWAY.jxl` | filmstrips | FLM/CLOT_HAT_ELF_AWAY/1033 |  | 2051 |
 | `clothes/Elf Hat/lnz/CLOT_HAT_ELF.clz` | lnz | CLZ/CLOT_HAT_ELF/1033 |  | 4409 |
 | `clothes/Elf Hat/load info.json` | load info | 10/1003/1033 |  | 114 |
 | `clothes/Elf Hat/pe/.data.bin` | pe |  |  | 4096 |
@@ -7799,10 +7799,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Elf Hat/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 105 |
 | `clothes/Elf Hat/text/BEVENT_CLOT_HAT_ELF.txt` | text | TXT/BEVENT_CLOT_HAT_ELF/1033 |  | 88 |
 | `clothes/Elf Hat/text/SOUNDS_CLOT_HAT_ELF.txt` | text | TXT/SOUNDS_CLOT_HAT_ELF/1033 |  | 61 |
-| `clothes/Elf Pants/filmstrips/CLOT_PANTS_ELF.bmp` | filmstrips | FLM/CLOT_PANTS_ELF/1033 | Elf Pants | 69118 |
 | `clothes/Elf Pants/filmstrips/CLOT_PANTS_ELF.flh` | filmstrips | FLH/CLOT_PANTS_ELF/1033 | Elf Pants | 732 |
-| `clothes/Elf Pants/filmstrips/CLOT_PANTS_ELF_AWAY.bmp` | filmstrips | FLM/CLOT_PANTS_ELF_AWAY/1033 |  | 8426 |
+| `clothes/Elf Pants/filmstrips/CLOT_PANTS_ELF.jxl` | filmstrips | FLM/CLOT_PANTS_ELF/1033 | Elf Pants | 22982 |
 | `clothes/Elf Pants/filmstrips/CLOT_PANTS_ELF_AWAY.flh` | filmstrips | FLH/CLOT_PANTS_ELF_AWAY/1033 |  | 212 |
+| `clothes/Elf Pants/filmstrips/CLOT_PANTS_ELF_AWAY.jxl` | filmstrips | FLM/CLOT_PANTS_ELF_AWAY/1033 |  | 2657 |
 | `clothes/Elf Pants/lnz/CLOT_PANTS_ELF.clz` | lnz | CLZ/CLOT_PANTS_ELF/1033 |  | 2052 |
 | `clothes/Elf Pants/load info.json` | load info | 10/1003/1033 |  | 118 |
 | `clothes/Elf Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -7813,10 +7813,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Elf Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 111 |
 | `clothes/Elf Pants/text/BEVENT_CLOT_PANTS_ELF.txt` | text | TXT/BEVENT_CLOT_PANTS_ELF/1033 |  | 105 |
 | `clothes/Elf Pants/text/SOUNDS_CLOT_PANTS_ELF.txt` | text | TXT/SOUNDS_CLOT_PANTS_ELF/1033 |  | 63 |
-| `clothes/Elf Sweater/filmstrips/CLOT_SWEATER_ELF.bmp` | filmstrips | FLM/CLOT_SWEATER_ELF/1033 | Elf Sweater | 53134 |
 | `clothes/Elf Sweater/filmstrips/CLOT_SWEATER_ELF.flh` | filmstrips | FLH/CLOT_SWEATER_ELF/1033 | Elf Sweater | 652 |
-| `clothes/Elf Sweater/filmstrips/CLOT_SWEATER_ELF_AWAY.bmp` | filmstrips | FLM/CLOT_SWEATER_ELF_AWAY/1033 |  | 8250 |
+| `clothes/Elf Sweater/filmstrips/CLOT_SWEATER_ELF.jxl` | filmstrips | FLM/CLOT_SWEATER_ELF/1033 | Elf Sweater | 12724 |
 | `clothes/Elf Sweater/filmstrips/CLOT_SWEATER_ELF_AWAY.flh` | filmstrips | FLH/CLOT_SWEATER_ELF_AWAY/1033 |  | 212 |
+| `clothes/Elf Sweater/filmstrips/CLOT_SWEATER_ELF_AWAY.jxl` | filmstrips | FLM/CLOT_SWEATER_ELF_AWAY/1033 |  | 1918 |
 | `clothes/Elf Sweater/lnz/CLOT_SWEATER_ELF.clz` | lnz | CLZ/CLOT_SWEATER_ELF/1033 |  | 2017 |
 | `clothes/Elf Sweater/load info.json` | load info | 10/1003/1033 |  | 122 |
 | `clothes/Elf Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -7827,8 +7827,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Elf Sweater/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 117 |
 | `clothes/Elf Sweater/text/BEVENT_CLOT_SWEATER_ELF.txt` | text | TXT/BEVENT_CLOT_SWEATER_ELF/1033 |  | 105 |
 | `clothes/Elf Sweater/text/SOUNDS_CLOT_SWEATER_ELF.txt` | text | TXT/SOUNDS_CLOT_SWEATER_ELF/1033 |  | 65 |
-| `clothes/Epaulets Left SouthHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
-| `clothes/Epaulets Left SouthHost/bitmaps/JOWL1.bmp` (same bytes as `common/bitmaps/JOWL1.bmp`) | bitmaps | BMP/JOWL1/1033 |  | 5174 |
+| `clothes/Epaulets Left SouthHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
+| `clothes/Epaulets Left SouthHost/bitmaps/JOWL1.jxl` (same bytes as `common/bitmaps/JOWL1.jxl`) | bitmaps | BMP/JOWL1/1033 |  | 1884 |
 | `clothes/Epaulets Left SouthHost/lnz/CLOT_EARLEPLTSSOUTHHOST.clz` | lnz | CLZ/CLOT_EARLEPLTSSOUTHHOST/1033 |  | 1381 |
 | `clothes/Epaulets Left SouthHost/load info.json` | load info | 10/1003/1033 |  | 141 |
 | `clothes/Epaulets Left SouthHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -7840,8 +7840,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Epaulets Left SouthHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 148 |
 | `clothes/Epaulets Left SouthHost/text/BEVENT_CLOT_EARLEPLTSSOUTHHOST.txt` | text | TXT/BEVENT_CLOT_EARLEPLTSSOUTHHOST/1033 |  | 42 |
 | `clothes/Epaulets Left SouthHost/text/SOUNDS_CLOT_EARLEPLTSSOUTHHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_EARLEPLTSSOUTHHOST/1033 |  | 42 |
-| `clothes/Epaulets Right SouthHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
-| `clothes/Epaulets Right SouthHost/bitmaps/JOWL1.bmp` (same bytes as `common/bitmaps/JOWL1.bmp`) | bitmaps | BMP/JOWL1/1033 |  | 5174 |
+| `clothes/Epaulets Right SouthHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
+| `clothes/Epaulets Right SouthHost/bitmaps/JOWL1.jxl` (same bytes as `common/bitmaps/JOWL1.jxl`) | bitmaps | BMP/JOWL1/1033 |  | 1884 |
 | `clothes/Epaulets Right SouthHost/lnz/CLOT_EARREPLTSSOUTH.clz` | lnz | CLZ/CLOT_EARREPLTSSOUTH/1033 |  | 1375 |
 | `clothes/Epaulets Right SouthHost/lnz/CLOT_EARREPLTSSOUTHHOST.clz` (same bytes as `clothes/Epaulets Right SouthHost/lnz/CLOT_EARREPLTSSOUTH.clz`) | lnz | CLZ/CLOT_EARREPLTSSOUTHHOST/1033 |  | 1375 |
 | `clothes/Epaulets Right SouthHost/load info.json` | load info | 10/1003/1033 |  | 142 |
@@ -7953,7 +7953,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Flower Shirt/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 121 |
 | `clothes/Flower Shirt/text/BEVENT_CLOT_SWEATERFLOWER.txt` | text | TXT/BEVENT_CLOT_SWEATERFLOWER/1033 |  | 42 |
 | `clothes/Flower Shirt/text/SOUNDS_CLOT_SWEATERFLOWER.txt` | text | TXT/SOUNDS_CLOT_SWEATERFLOWER/1033 |  | 67 |
-| `clothes/Flowered Kerchief/bitmaps/FLOWER3.bmp` (same bytes as `clothes/Easter Sweater/bitmaps/FLOWER3.bmp`) | bitmaps | BMP/FLOWER3/1033 |  | 5172 |
+| `clothes/Flowered Kerchief/bitmaps/FLOWER3.jxl` (same bytes as `clothes/Easter Sweater/bitmaps/FLOWER3.jxl`) | bitmaps | BMP/FLOWER3/1033 |  | 1381 |
 | `clothes/Flowered Kerchief/lnz/CLOT_HATKERFLOW.clz` | lnz | CLZ/CLOT_HATKERFLOW/1033 |  | 3265 |
 | `clothes/Flowered Kerchief/load info.json` | load info | 10/1003/1033 |  | 127 |
 | `clothes/Flowered Kerchief/pe/.data.bin` | pe |  |  | 4096 |
@@ -7990,8 +7990,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Giraffe Hat/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 116 |
 | `clothes/Giraffe Hat/text/BEVENT_CLOT_HATGIRAFFE.txt` | text | TXT/BEVENT_CLOT_HATGIRAFFE/1033 |  | 42 |
 | `clothes/Giraffe Hat/text/SOUNDS_CLOT_HATGIRAFFE.txt` | text | TXT/SOUNDS_CLOT_HATGIRAFFE/1033 |  | 64 |
-| `clothes/Giraffe Pants/bitmaps/GIRAFFE2.bmp` | bitmaps | BMP/GIRAFFE2/1033 |  | 2100 |
-| `clothes/Giraffe Pants/bitmaps/GIRAFFE3.bmp` | bitmaps | BMP/GIRAFFE3/1033 |  | 5172 |
+| `clothes/Giraffe Pants/bitmaps/GIRAFFE2.jxl` | bitmaps | BMP/GIRAFFE2/1033 |  | 294 |
+| `clothes/Giraffe Pants/bitmaps/GIRAFFE3.jxl` | bitmaps | BMP/GIRAFFE3/1033 |  | 594 |
 | `clothes/Giraffe Pants/lnz/CLOT_PANTSGIRAFFE.clz` | lnz | CLZ/CLOT_PANTSGIRAFFE/1033 |  | 2542 |
 | `clothes/Giraffe Pants/load info.json` | load info | 10/1003/1033 |  | 125 |
 | `clothes/Giraffe Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -8005,8 +8005,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Giraffe Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 122 |
 | `clothes/Giraffe Pants/text/BEVENT_CLOT_PANTSGIRAFFE.txt` | text | TXT/BEVENT_CLOT_PANTSGIRAFFE/1033 |  | 42 |
 | `clothes/Giraffe Pants/text/SOUNDS_CLOT_PANTSGIRAFFE.txt` | text | TXT/SOUNDS_CLOT_PANTSGIRAFFE/1033 |  | 66 |
-| `clothes/Giraffe Sweater/bitmaps/GIRAFFE2.bmp` (same bytes as `clothes/Giraffe Pants/bitmaps/GIRAFFE2.bmp`) | bitmaps | BMP/GIRAFFE2/1033 |  | 2100 |
-| `clothes/Giraffe Sweater/bitmaps/GIRAFFE3.bmp` (same bytes as `clothes/Giraffe Pants/bitmaps/GIRAFFE3.bmp`) | bitmaps | BMP/GIRAFFE3/1033 |  | 5172 |
+| `clothes/Giraffe Sweater/bitmaps/GIRAFFE2.jxl` (same bytes as `clothes/Giraffe Pants/bitmaps/GIRAFFE2.jxl`) | bitmaps | BMP/GIRAFFE2/1033 |  | 294 |
+| `clothes/Giraffe Sweater/bitmaps/GIRAFFE3.jxl` (same bytes as `clothes/Giraffe Pants/bitmaps/GIRAFFE3.jxl`) | bitmaps | BMP/GIRAFFE3/1033 |  | 594 |
 | `clothes/Giraffe Sweater/lnz/CLOT_SWEATERGIRAFFE.clz` | lnz | CLZ/CLOT_SWEATERGIRAFFE/1033 |  | 2693 |
 | `clothes/Giraffe Sweater/load info.json` | load info | 10/1003/1033 |  | 129 |
 | `clothes/Giraffe Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -8032,7 +8032,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Glasses/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 105 |
 | `clothes/Glasses/text/BEVENT_CLOT_GLASSES.txt` | text | TXT/BEVENT_CLOT_GLASSES/1033 |  | 42 |
 | `clothes/Glasses/text/SOUNDS_CLOT_GLASSES.txt` | text | TXT/SOUNDS_CLOT_GLASSES/1033 |  | 61 |
-| `clothes/Glasses SnowHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Glasses SnowHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Glasses SnowHost/lnz/CLOT_GLASSESSNOWHOST.clz` | lnz | CLZ/CLOT_GLASSESSNOWHOST/1033 |  | 4113 |
 | `clothes/Glasses SnowHost/load info.json` | load info | 10/1003/1033 |  | 131 |
 | `clothes/Glasses SnowHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -8046,7 +8046,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Glasses SnowHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 131 |
 | `clothes/Glasses SnowHost/text/BEVENT_CLOT_GLASSESSNOWHOST.txt` | text | TXT/BEVENT_CLOT_GLASSESSNOWHOST/1033 |  | 42 |
 | `clothes/Glasses SnowHost/text/SOUNDS_CLOT_GLASSESSNOWHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_GLASSESSNOWHOST/1033 |  | 42 |
-| `clothes/Golf Hat/bitmaps/GOLFHAT.bmp` | bitmaps | BMP/GOLFHAT/1033 |  | 2100 |
+| `clothes/Golf Hat/bitmaps/GOLFHAT.jxl` | bitmaps | BMP/GOLFHAT/1033 |  | 120 |
 | `clothes/Golf Hat/lnz/CLOT_HATGOLF.clz` | lnz | CLZ/CLOT_HATGOLF/1033 |  | 4244 |
 | `clothes/Golf Hat/load info.json` | load info | 10/1003/1033 |  | 115 |
 | `clothes/Golf Hat/pe/.data.bin` | pe |  |  | 4096 |
@@ -8059,7 +8059,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Golf Hat/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 107 |
 | `clothes/Golf Hat/text/BEVENT_CLOT_HATGOLF.txt` | text | TXT/BEVENT_CLOT_HATGOLF/1033 |  | 42 |
 | `clothes/Golf Hat/text/SOUNDS_CLOT_HATGOLF.txt` | text | TXT/SOUNDS_CLOT_HATGOLF/1033 |  | 66 |
-| `clothes/Golf Pants/bitmaps/GOLF.bmp` | bitmaps | BMP/GOLF/1033 |  | 2100 |
+| `clothes/Golf Pants/bitmaps/GOLF.jxl` | bitmaps | BMP/GOLF/1033 |  | 596 |
 | `clothes/Golf Pants/lnz/CLOT_PANTSGOLF.clz` | lnz | CLZ/CLOT_PANTSGOLF/1033 |  | 1455 |
 | `clothes/Golf Pants/load info.json` | load info | 10/1003/1033 |  | 119 |
 | `clothes/Golf Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -8073,7 +8073,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Golf Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 113 |
 | `clothes/Golf Pants/text/BEVENT_CLOT_PANTSGOLF.txt` | text | TXT/BEVENT_CLOT_PANTSGOLF/1033 |  | 42 |
 | `clothes/Golf Pants/text/SOUNDS_CLOT_PANTSGOLF.txt` | text | TXT/SOUNDS_CLOT_PANTSGOLF/1033 |  | 68 |
-| `clothes/Golf Sweater/bitmaps/YELLOWDIAMOND.bmp` | bitmaps | BMP/YELLOWDIAMOND/1033 |  | 2100 |
+| `clothes/Golf Sweater/bitmaps/YELLOWDIAMOND.jxl` | bitmaps | BMP/YELLOWDIAMOND/1033 |  | 225 |
 | `clothes/Golf Sweater/lnz/CLOT_SWEATERGOLF.clz` | lnz | CLZ/CLOT_SWEATERGOLF/1033 |  | 1853 |
 | `clothes/Golf Sweater/load info.json` | load info | 10/1003/1033 |  | 123 |
 | `clothes/Golf Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -8100,7 +8100,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Gray Sweater/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 119 |
 | `clothes/Gray Sweater/text/BEVENT_CLOT_SWEATERGRAY.txt` | text | TXT/BEVENT_CLOT_SWEATERGRAY/1033 |  | 42 |
 | `clothes/Gray Sweater/text/SOUNDS_CLOT_SWEATERGRAY.txt` | text | TXT/SOUNDS_CLOT_SWEATERGRAY/1033 |  | 65 |
-| `clothes/Green Mittens/bitmaps/GREENRIB2.bmp` | bitmaps | BMP/GREENRIB2/1033 |  | 2100 |
+| `clothes/Green Mittens/bitmaps/GREENRIB2.jxl` | bitmaps | BMP/GREENRIB2/1033 |  | 190 |
 | `clothes/Green Mittens/lnz/CLOT_MITTENSGREEN.clz` | lnz | CLZ/CLOT_MITTENSGREEN/1033 |  | 2585 |
 | `clothes/Green Mittens/load info.json` | load info | 10/1003/1033 |  | 125 |
 | `clothes/Green Mittens/pe/.data.bin` | pe |  |  | 4096 |
@@ -8138,7 +8138,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Halo/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 99 |
 | `clothes/Halo/text/BEVENT_CLOT_HATHALO.txt` | text | TXT/BEVENT_CLOT_HATHALO/1033 |  | 42 |
 | `clothes/Halo/text/SOUNDS_CLOT_HATHALO.txt` | text | TXT/SOUNDS_CLOT_HATHALO/1033 |  | 66 |
-| `clothes/Hat SnowHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Hat SnowHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Hat SnowHost/lnz/CLOT_HATSNOWHOST.clz` | lnz | CLZ/CLOT_HATSNOWHOST/1033 |  | 2552 |
 | `clothes/Hat SnowHost/load info.json` | load info | 10/1003/1033 |  | 123 |
 | `clothes/Hat SnowHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -8152,7 +8152,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Hat SnowHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 119 |
 | `clothes/Hat SnowHost/text/BEVENT_CLOT_HATSNOWHOST.txt` | text | TXT/BEVENT_CLOT_HATSNOWHOST/1033 |  | 42 |
 | `clothes/Hat SnowHost/text/SOUNDS_CLOT_HATSNOWHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_HATSNOWHOST/1033 |  | 42 |
-| `clothes/Hawaiian Shirt/bitmaps/HAWAIIAN.bmp` | bitmaps | BMP/HAWAIIAN/1033 |  | 2100 |
+| `clothes/Hawaiian Shirt/bitmaps/HAWAIIAN.jxl` | bitmaps | BMP/HAWAIIAN/1033 |  | 678 |
 | `clothes/Hawaiian Shirt/lnz/CLOT_SWEATERHAWAIIAN.clz` | lnz | CLZ/CLOT_SWEATERHAWAIIAN/1033 |  | 1882 |
 | `clothes/Hawaiian Shirt/load info.json` | load info | 10/1003/1033 |  | 129 |
 | `clothes/Hawaiian Shirt/pe/.data.bin` | pe |  |  | 4096 |
@@ -8166,7 +8166,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Hawaiian Shirt/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 127 |
 | `clothes/Hawaiian Shirt/text/BEVENT_CLOT_SWEATERHAWAIIAN.txt` | text | TXT/BEVENT_CLOT_SWEATERHAWAIIAN/1033 |  | 42 |
 | `clothes/Hawaiian Shirt/text/SOUNDS_CLOT_SWEATERHAWAIIAN.txt` | text | TXT/SOUNDS_CLOT_SWEATERHAWAIIAN/1033 |  | 69 |
-| `clothes/Heart Pants/bitmaps/HEARTS.bmp` | bitmaps | BMP/HEARTS/1033 |  | 2100 |
+| `clothes/Heart Pants/bitmaps/HEARTS.jxl` | bitmaps | BMP/HEARTS/1033 |  | 201 |
 | `clothes/Heart Pants/lnz/CLOT_PANTSHEART.clz` | lnz | CLZ/CLOT_PANTSHEART/1033 |  | 1504 |
 | `clothes/Heart Pants/load info.json` | load info | 10/1003/1033 |  | 121 |
 | `clothes/Heart Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -8180,7 +8180,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Heart Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 116 |
 | `clothes/Heart Pants/text/BEVENT_CLOT_PANTSHEART.txt` | text | TXT/BEVENT_CLOT_PANTSHEART/1033 |  | 42 |
 | `clothes/Heart Pants/text/SOUNDS_CLOT_PANTSHEART.txt` | text | TXT/SOUNDS_CLOT_PANTSHEART/1033 |  | 69 |
-| `clothes/Heart Sweater/bitmaps/HEARTS.bmp` (same bytes as `clothes/Heart Pants/bitmaps/HEARTS.bmp`) | bitmaps | BMP/HEARTS/1033 |  | 2100 |
+| `clothes/Heart Sweater/bitmaps/HEARTS.jxl` (same bytes as `clothes/Heart Pants/bitmaps/HEARTS.jxl`) | bitmaps | BMP/HEARTS/1033 |  | 201 |
 | `clothes/Heart Sweater/lnz/CLOT_SWEATERHEART.clz` | lnz | CLZ/CLOT_SWEATERHEART/1033 |  | 1879 |
 | `clothes/Heart Sweater/load info.json` | load info | 10/1003/1033 |  | 125 |
 | `clothes/Heart Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -8194,7 +8194,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Heart Sweater/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 122 |
 | `clothes/Heart Sweater/text/BEVENT_CLOT_SWEATERHEART.txt` | text | TXT/BEVENT_CLOT_SWEATERHEART/1033 |  | 42 |
 | `clothes/Heart Sweater/text/SOUNDS_CLOT_SWEATERHEART.txt` | text | TXT/SOUNDS_CLOT_SWEATERHEART/1033 |  | 71 |
-| `clothes/Jones Hat ArabHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Jones Hat ArabHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Jones Hat ArabHost/lnz/CLOT_HATINDYARABHOST.clz` | lnz | CLZ/CLOT_HATINDYARABHOST/1033 |  | 5586 |
 | `clothes/Jones Hat ArabHost/load info.json` | load info | 10/1003/1033 |  | 133 |
 | `clothes/Jones Hat ArabHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -8206,7 +8206,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Jones Hat ArabHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 135 |
 | `clothes/Jones Hat ArabHost/text/BEVENT_CLOT_HATINDYARABHOST.txt` | text | TXT/BEVENT_CLOT_HATINDYARABHOST/1033 |  | 42 |
 | `clothes/Jones Hat ArabHost/text/SOUNDS_CLOT_HATINDYARABHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_HATINDYARABHOST/1033 |  | 42 |
-| `clothes/Jones Knife ArabHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Jones Knife ArabHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Jones Knife ArabHost/lnz/CLOT_KNIFEINDYARABHOST.clz` | lnz | CLZ/CLOT_KNIFEINDYARABHOST/1033 |  | 1653 |
 | `clothes/Jones Knife ArabHost/load info.json` | load info | 10/1003/1033 |  | 137 |
 | `clothes/Jones Knife ArabHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -8220,7 +8220,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Jones Knife ArabHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 141 |
 | `clothes/Jones Knife ArabHost/text/BEVENT_CLOT_KNIFEINDYARABHOST.txt` | text | TXT/BEVENT_CLOT_KNIFEINDYARABHOST/1033 |  | 42 |
 | `clothes/Jones Knife ArabHost/text/SOUNDS_CLOT_KNIFEINDYARABHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_KNIFEINDYARABHOST/1033 |  | 42 |
-| `clothes/Jones Pants ArabHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Jones Pants ArabHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Jones Pants ArabHost/lnz/CLOT_PANTSINDYARABHOST.clz` | lnz | CLZ/CLOT_PANTSINDYARABHOST/1033 |  | 1525 |
 | `clothes/Jones Pants ArabHost/load info.json` | load info | 10/1003/1033 |  | 137 |
 | `clothes/Jones Pants ArabHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -8234,8 +8234,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Jones Pants ArabHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 141 |
 | `clothes/Jones Pants ArabHost/text/BEVENT_CLOT_PANTSINDYARABHOST.txt` | text | TXT/BEVENT_CLOT_PANTSINDYARABHOST/1033 |  | 42 |
 | `clothes/Jones Pants ArabHost/text/SOUNDS_CLOT_PANTSINDYARABHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_PANTSINDYARABHOST/1033 |  | 42 |
-| `clothes/Jones Shirt ArabHost/bitmaps/BLURIB.bmp` (same bytes as `clothes/Admiral Shirt SouthHost/bitmaps/JEWEL.bmp`) | bitmaps | BMP/BLURIB/1033 |  | 2100 |
-| `clothes/Jones Shirt ArabHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Jones Shirt ArabHost/bitmaps/BLURIB.jxl` (same bytes as `clothes/Admiral Shirt SouthHost/bitmaps/JEWEL.jxl`) | bitmaps | BMP/BLURIB/1033 |  | 142 |
+| `clothes/Jones Shirt ArabHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Jones Shirt ArabHost/lnz/CLOT_SHIRTINDYARABHOST.clz` | lnz | CLZ/CLOT_SHIRTINDYARABHOST/1033 |  | 2070 |
 | `clothes/Jones Shirt ArabHost/load info.json` | load info | 10/1003/1033 |  | 137 |
 | `clothes/Jones Shirt ArabHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -8249,7 +8249,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Jones Shirt ArabHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 141 |
 | `clothes/Jones Shirt ArabHost/text/BEVENT_CLOT_SHIRTINDYARABHOST.txt` | text | TXT/BEVENT_CLOT_SHIRTINDYARABHOST/1033 |  | 42 |
 | `clothes/Jones Shirt ArabHost/text/SOUNDS_CLOT_SHIRTINDYARABHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_SHIRTINDYARABHOST/1033 |  | 42 |
-| `clothes/Jughead Hat CircHost/bitmaps/POLKAPLEASE4.bmp` (same bytes as `clothes/Clown Pants CircHost/bitmaps/POLKAPLEASE4.bmp`) | bitmaps | BMP/POLKAPLEASE4/1033 |  | 2100 |
+| `clothes/Jughead Hat CircHost/bitmaps/POLKAPLEASE4.jxl` (same bytes as `clothes/Clown Pants CircHost/bitmaps/POLKAPLEASE4.jxl`) | bitmaps | BMP/POLKAPLEASE4/1033 |  | 95 |
 | `clothes/Jughead Hat CircHost/lnz/CLOT_HATJUGHEADCIRCHOST.clz` | lnz | CLZ/CLOT_HATJUGHEADCIRCHOST/1033 |  | 5025 |
 | `clothes/Jughead Hat CircHost/load info.json` | load info | 10/1003/1033 |  | 138 |
 | `clothes/Jughead Hat CircHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -8263,7 +8263,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Jughead Hat CircHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 142 |
 | `clothes/Jughead Hat CircHost/text/BEVENT_CLOT_HATJUGHEADCIRCHOST.txt` | text | TXT/BEVENT_CLOT_HATJUGHEADCIRCHOST/1033 |  | 42 |
 | `clothes/Jughead Hat CircHost/text/SOUNDS_CLOT_HATJUGHEADCIRCHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_HATJUGHEADCIRCHOST/1033 |  | 42 |
-| `clothes/Jungle Camouflage Cap/bitmaps/CAMOJ.bmp` | bitmaps | BMP/CAMOJ/1033 |  | 2100 |
+| `clothes/Jungle Camouflage Cap/bitmaps/CAMOJ.jxl` | bitmaps | BMP/CAMOJ/1033 |  | 231 |
 | `clothes/Jungle Camouflage Cap/lnz/CLOT_HATCAMOJ.clz` | lnz | CLZ/CLOT_HATCAMOJ/1033 |  | 4260 |
 | `clothes/Jungle Camouflage Cap/load info.json` | load info | 10/1003/1033 |  | 129 |
 | `clothes/Jungle Camouflage Cap/pe/.data.bin` | pe |  |  | 4096 |
@@ -8276,7 +8276,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Jungle Camouflage Cap/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 134 |
 | `clothes/Jungle Camouflage Cap/text/BEVENT_CLOT_HATCAMOJ.txt` | text | TXT/BEVENT_CLOT_HATCAMOJ/1033 |  | 42 |
 | `clothes/Jungle Camouflage Cap/text/SOUNDS_CLOT_HATCAMOJ.txt` | text | TXT/SOUNDS_CLOT_HATCAMOJ/1033 |  | 67 |
-| `clothes/Jungle Camouflage Pants/bitmaps/CAMOJ.bmp` (same bytes as `clothes/Jungle Camouflage Cap/bitmaps/CAMOJ.bmp`) | bitmaps | BMP/CAMOJ/1033 |  | 2100 |
+| `clothes/Jungle Camouflage Pants/bitmaps/CAMOJ.jxl` (same bytes as `clothes/Jungle Camouflage Cap/bitmaps/CAMOJ.jxl`) | bitmaps | BMP/CAMOJ/1033 |  | 231 |
 | `clothes/Jungle Camouflage Pants/lnz/CLOT_PANTSCAMOJ.clz` | lnz | CLZ/CLOT_PANTSCAMOJ/1033 |  | 1508 |
 | `clothes/Jungle Camouflage Pants/load info.json` | load info | 10/1003/1033 |  | 133 |
 | `clothes/Jungle Camouflage Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -8290,7 +8290,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Jungle Camouflage Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 140 |
 | `clothes/Jungle Camouflage Pants/text/BEVENT_CLOT_PANTSCAMOJ.txt` | text | TXT/BEVENT_CLOT_PANTSCAMOJ/1033 |  | 42 |
 | `clothes/Jungle Camouflage Pants/text/SOUNDS_CLOT_PANTSCAMOJ.txt` | text | TXT/SOUNDS_CLOT_PANTSCAMOJ/1033 |  | 69 |
-| `clothes/Jungle Camouflage Sock/bitmaps/CAMOJ.bmp` (same bytes as `clothes/Jungle Camouflage Cap/bitmaps/CAMOJ.bmp`) | bitmaps | BMP/CAMOJ/1033 |  | 2100 |
+| `clothes/Jungle Camouflage Sock/bitmaps/CAMOJ.jxl` (same bytes as `clothes/Jungle Camouflage Cap/bitmaps/CAMOJ.jxl`) | bitmaps | BMP/CAMOJ/1033 |  | 231 |
 | `clothes/Jungle Camouflage Sock/lnz/CLOT_SOXCAMOJ.clz` | lnz | CLZ/CLOT_SOXCAMOJ/1033 |  | 4723 |
 | `clothes/Jungle Camouflage Sock/load info.json` | load info | 10/1003/1033 |  | 130 |
 | `clothes/Jungle Camouflage Sock/pe/.data.bin` | pe |  |  | 4096 |
@@ -8304,11 +8304,11 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Jungle Camouflage Sock/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 136 |
 | `clothes/Jungle Camouflage Sock/text/BEVENT_CLOT_SOXCAMOJ.txt` | text | TXT/BEVENT_CLOT_SOXCAMOJ/1033 |  | 42 |
 | `clothes/Jungle Camouflage Sock/text/SOUNDS_CLOT_SOXCAMOJ.txt` | text | TXT/SOUNDS_CLOT_SOXCAMOJ/1033 |  | 67 |
-| `clothes/Jungle Camouflage Sweater/bitmaps/CAMOJ.bmp` (same bytes as `clothes/Jungle Camouflage Cap/bitmaps/CAMOJ.bmp`) | bitmaps | BMP/CAMOJ/1033 |  | 2100 |
-| `clothes/Jungle Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOJ.bmp` | filmstrips | FLM/CLOT_SWEATERCAMOJ/1033 | Jungle Camouflage Sweater | 56430 |
+| `clothes/Jungle Camouflage Sweater/bitmaps/CAMOJ.jxl` (same bytes as `clothes/Jungle Camouflage Cap/bitmaps/CAMOJ.jxl`) | bitmaps | BMP/CAMOJ/1033 |  | 231 |
 | `clothes/Jungle Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOJ.flh` (same bytes as `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD.flh`) | filmstrips | FLH/CLOT_SWEATERCAMOJ/1033 | Jungle Camouflage Sweater | 852 |
-| `clothes/Jungle Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOJ_AWAY.bmp` | filmstrips | FLM/CLOT_SWEATERCAMOJ_AWAY/1033 |  | 8162 |
+| `clothes/Jungle Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOJ.jxl` | filmstrips | FLM/CLOT_SWEATERCAMOJ/1033 | Jungle Camouflage Sweater | 25722 |
 | `clothes/Jungle Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOJ_AWAY.flh` (same bytes as `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD_AWAY.flh`) | filmstrips | FLH/CLOT_SWEATERCAMOJ_AWAY/1033 |  | 212 |
+| `clothes/Jungle Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOJ_AWAY.jxl` | filmstrips | FLM/CLOT_SWEATERCAMOJ_AWAY/1033 |  | 3938 |
 | `clothes/Jungle Camouflage Sweater/lnz/CLOT_SWEATERCAMOJ.clz` | lnz | CLZ/CLOT_SWEATERCAMOJ/1033 |  | 1849 |
 | `clothes/Jungle Camouflage Sweater/load info.json` | load info | 10/1003/1033 |  | 137 |
 | `clothes/Jungle Camouflage Sweater/pe/.data.bin` | pe |  |  | 512 |
@@ -8319,7 +8319,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Jungle Camouflage Sweater/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 146 |
 | `clothes/Jungle Camouflage Sweater/text/BEVENT_CLOT_SWEATERCAMOJ.txt` | text | TXT/BEVENT_CLOT_SWEATERCAMOJ/1033 |  | 83 |
 | `clothes/Jungle Camouflage Sweater/text/SOUNDS_CLOT_SWEATERCAMOJ.txt` | text | TXT/SOUNDS_CLOT_SWEATERCAMOJ/1033 |  | 71 |
-| `clothes/Knight Helmet/bitmaps/HELMET.bmp` | bitmaps | BMP/HELMET/1033 |  | 2100 |
+| `clothes/Knight Helmet/bitmaps/HELMET.jxl` | bitmaps | BMP/HELMET/1033 |  | 491 |
 | `clothes/Knight Helmet/lnz/CLOT_HATHELMET.clz` | lnz | CLZ/CLOT_HATHELMET/1033 |  | 4312 |
 | `clothes/Knight Helmet/load info.json` | load info | 10/1003/1033 |  | 122 |
 | `clothes/Knight Helmet/pe/.data.bin` | pe |  |  | 4096 |
@@ -8344,8 +8344,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Knit Cap/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 107 |
 | `clothes/Knit Cap/text/BEVENT_CLOT_HATKNIT.txt` | text | TXT/BEVENT_CLOT_HATKNIT/1033 |  | 42 |
 | `clothes/Knit Cap/text/SOUNDS_CLOT_HATKNIT.txt` | text | TXT/SOUNDS_CLOT_HATKNIT/1033 |  | 66 |
-| `clothes/Leather Pants/bitmaps/LEATHER2.bmp` | bitmaps | BMP/LEATHER2/1033 |  | 2100 |
-| `clothes/Leather Pants/bitmaps/TIGHTS.bmp` (same bytes as `clothes/Circus Pants/bitmaps/TIGHTS.bmp`) | bitmaps | BMP/TIGHTS/1033 |  | 2100 |
+| `clothes/Leather Pants/bitmaps/LEATHER2.jxl` | bitmaps | BMP/LEATHER2/1033 |  | 449 |
+| `clothes/Leather Pants/bitmaps/TIGHTS.jxl` (same bytes as `clothes/Circus Pants/bitmaps/TIGHTS.jxl`) | bitmaps | BMP/TIGHTS/1033 |  | 118 |
 | `clothes/Leather Pants/lnz/CLOT_PANTSLEATHER.clz` | lnz | CLZ/CLOT_PANTSLEATHER/1033 |  | 1510 |
 | `clothes/Leather Pants/load info.json` | load info | 10/1003/1033 |  | 125 |
 | `clothes/Leather Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -8359,7 +8359,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Leather Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 122 |
 | `clothes/Leather Pants/text/BEVENT_CLOT_PANTSLEATHER.txt` | text | TXT/BEVENT_CLOT_PANTSLEATHER/1033 |  | 42 |
 | `clothes/Leather Pants/text/SOUNDS_CLOT_PANTSLEATHER.txt` | text | TXT/SOUNDS_CLOT_PANTSLEATHER/1033 |  | 66 |
-| `clothes/Leopard Pants/bitmaps/LEOPARD.bmp` | bitmaps | BMP/LEOPARD/1033 |  | 9270 |
+| `clothes/Leopard Pants/bitmaps/LEOPARD.jxl` | bitmaps | BMP/LEOPARD/1033 |  | 3765 |
 | `clothes/Leopard Pants/lnz/CLOT_PANTSLEOPARD.clz` | lnz | CLZ/CLOT_PANTSLEOPARD/1033 |  | 1526 |
 | `clothes/Leopard Pants/load info.json` | load info | 10/1003/1033 |  | 125 |
 | `clothes/Leopard Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -8436,8 +8436,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Mate Hat/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 107 |
 | `clothes/Mate Hat/text/BEVENT_CLOT_HATMATE.txt` | text | TXT/BEVENT_CLOT_HATMATE/1033 |  | 42 |
 | `clothes/Mate Hat/text/SOUNDS_CLOT_HATMATE.txt` | text | TXT/SOUNDS_CLOT_HATMATE/1033 |  | 61 |
-| `clothes/Mexican Shirt WestHost/bitmaps/JOWL1.bmp` (same bytes as `common/bitmaps/JOWL1.bmp`) | bitmaps | BMP/JOWL1/1033 |  | 5174 |
-| `clothes/Mexican Shirt WestHost/bitmaps/MEXI03.bmp` | bitmaps | BMP/MEXI03/1033 |  | 1652 |
+| `clothes/Mexican Shirt WestHost/bitmaps/JOWL1.jxl` (same bytes as `common/bitmaps/JOWL1.jxl`) | bitmaps | BMP/JOWL1/1033 |  | 1884 |
+| `clothes/Mexican Shirt WestHost/bitmaps/MEXI03.jxl` | bitmaps | BMP/MEXI03/1033 |  | 326 |
 | `clothes/Mexican Shirt WestHost/lnz/CLOT_SHIRTMEXWESTHOST.clz` | lnz | CLZ/CLOT_SHIRTMEXWESTHOST/1033 |  | 2104 |
 | `clothes/Mexican Shirt WestHost/load info.json` | load info | 10/1003/1033 |  | 138 |
 | `clothes/Mexican Shirt WestHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -8463,7 +8463,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Mohawk/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 105 |
 | `clothes/Mohawk/text/BEVENT_CLOT_HATMOHAWK.txt` | text | TXT/BEVENT_CLOT_HATMOHAWK/1033 |  | 42 |
 | `clothes/Mohawk/text/SOUNDS_CLOT_HATMOHAWK.txt` | text | TXT/SOUNDS_CLOT_HATMOHAWK/1033 |  | 68 |
-| `clothes/Mustache WestHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Mustache WestHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Mustache WestHost/lnz/CLOT_NOSEMSTCHEWESTHOST.clz` | lnz | CLZ/CLOT_NOSEMSTCHEWESTHOST/1033 |  | 1722 |
 | `clothes/Mustache WestHost/load info.json` | load info | 10/1003/1033 |  | 135 |
 | `clothes/Mustache WestHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -8477,8 +8477,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Mustache WestHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 136 |
 | `clothes/Mustache WestHost/text/BEVENT_CLOT_NOSEMSTCHEWESTHOST.txt` | text | TXT/BEVENT_CLOT_NOSEMSTCHEWESTHOST/1033 |  | 42 |
 | `clothes/Mustache WestHost/text/SOUNDS_CLOT_NOSEMSTCHEWESTHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_NOSEMSTCHEWESTHOST/1033 |  | 42 |
-| `clothes/Orange Hat/bitmaps/HUNTER.bmp` | bitmaps | BMP/HUNTER/1033 |  | 2100 |
-| `clothes/Orange Hat/bitmaps/HUNTER2.bmp` | bitmaps | BMP/HUNTER2/1033 |  | 2100 |
+| `clothes/Orange Hat/bitmaps/HUNTER.jxl` | bitmaps | BMP/HUNTER/1033 |  | 142 |
+| `clothes/Orange Hat/bitmaps/HUNTER2.jxl` | bitmaps | BMP/HUNTER2/1033 |  | 142 |
 | `clothes/Orange Hat/lnz/CLOT_HATORANGE.clz` | lnz | CLZ/CLOT_HATORANGE/1033 |  | 4406 |
 | `clothes/Orange Hat/load info.json` | load info | 10/1003/1033 |  | 119 |
 | `clothes/Orange Hat/pe/.data.bin` | pe |  |  | 4096 |
@@ -8616,7 +8616,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Pirate Hat/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 113 |
 | `clothes/Pirate Hat/text/BEVENT_CLOT_HATPIRATE.txt` | text | TXT/BEVENT_CLOT_HATPIRATE/1033 |  | 42 |
 | `clothes/Pirate Hat/text/SOUNDS_CLOT_HATPIRATE.txt` | text | TXT/SOUNDS_CLOT_HATPIRATE/1033 |  | 63 |
-| `clothes/Pirate Hat SouthHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Pirate Hat SouthHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Pirate Hat SouthHost/lnz/CLOT_HATPIRATESOUTHHOST.clz` | lnz | CLZ/CLOT_HATPIRATESOUTHHOST/1033 |  | 7392 |
 | `clothes/Pirate Hat SouthHost/load info.json` | load info | 10/1003/1033 |  | 138 |
 | `clothes/Pirate Hat SouthHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -8630,7 +8630,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Pirate Hat SouthHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 142 |
 | `clothes/Pirate Hat SouthHost/text/BEVENT_CLOT_HATPIRATESOUTHHOST.txt` | text | TXT/BEVENT_CLOT_HATPIRATESOUTHHOST/1033 |  | 42 |
 | `clothes/Pirate Hat SouthHost/text/SOUNDS_CLOT_HATPIRATESOUTHHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_HATPIRATESOUTHHOST/1033 |  | 42 |
-| `clothes/Pirate Shirt/bitmaps/STITCH.bmp` | bitmaps | BMP/STITCH/1033 |  | 1588 |
+| `clothes/Pirate Shirt/bitmaps/STITCH.jxl` | bitmaps | BMP/STITCH/1033 |  | 104 |
 | `clothes/Pirate Shirt/lnz/CLOT_SWEATERPIRATE.clz` | lnz | CLZ/CLOT_SWEATERPIRATE/1033 |  | 1700 |
 | `clothes/Pirate Shirt/load info.json` | load info | 10/1003/1033 |  | 125 |
 | `clothes/Pirate Shirt/pe/.data.bin` | pe |  |  | 4096 |
@@ -8644,8 +8644,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Pirate Shirt/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 121 |
 | `clothes/Pirate Shirt/text/BEVENT_CLOT_SWEATERPIRATE.txt` | text | TXT/BEVENT_CLOT_SWEATERPIRATE/1033 |  | 42 |
 | `clothes/Pirate Shirt/text/SOUNDS_CLOT_SWEATERPIRATE.txt` | text | TXT/SOUNDS_CLOT_SWEATERPIRATE/1033 |  | 67 |
-| `clothes/Pirate Shirt SouthHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
-| `clothes/Pirate Shirt SouthHost/bitmaps/POLKAPLEASE4.bmp` (same bytes as `clothes/Clown Pants CircHost/bitmaps/POLKAPLEASE4.bmp`) | bitmaps | BMP/POLKAPLEASE4/1033 |  | 2100 |
+| `clothes/Pirate Shirt SouthHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
+| `clothes/Pirate Shirt SouthHost/bitmaps/POLKAPLEASE4.jxl` (same bytes as `clothes/Clown Pants CircHost/bitmaps/POLKAPLEASE4.jxl`) | bitmaps | BMP/POLKAPLEASE4/1033 |  | 95 |
 | `clothes/Pirate Shirt SouthHost/lnz/CLOT_SHIRTPRTSOUTHHOST.clz` | lnz | CLZ/CLOT_SHIRTPRTSOUTHHOST/1033 |  | 1899 |
 | `clothes/Pirate Shirt SouthHost/load info.json` | load info | 10/1003/1033 |  | 139 |
 | `clothes/Pirate Shirt SouthHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -8684,7 +8684,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Plaid Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 116 |
 | `clothes/Plaid Pants/text/BEVENT_CLOT_PANTSPLAID.txt` | text | TXT/BEVENT_CLOT_PANTSPLAID/1033 |  | 84 |
 | `clothes/Plaid Pants/text/SOUNDS_CLOT_PANTSPLAID.txt` | text | TXT/SOUNDS_CLOT_PANTSPLAID/1033 |  | 64 |
-| `clothes/Plaid Socks/bitmaps/BLUESOCKS.bmp` (same bytes as `clothes/Blue Socks/bitmaps/BLUESOCKS.bmp`) | bitmaps | BMP/BLUESOCKS/1033 |  | 2100 |
+| `clothes/Plaid Socks/bitmaps/BLUESOCKS.jxl` (same bytes as `clothes/Blue Socks/bitmaps/BLUESOCKS.jxl`) | bitmaps | BMP/BLUESOCKS/1033 |  | 217 |
 | `clothes/Plaid Socks/lnz/CLOT_SOXPLAID.clz` | lnz | CLZ/CLOT_SOXPLAID/1033 |  | 5434 |
 | `clothes/Plaid Socks/load info.json` | load info | 10/1003/1033 |  | 119 |
 | `clothes/Plaid Socks/pe/.data.bin` | pe |  |  | 4096 |
@@ -8749,7 +8749,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Princess Shirt/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 127 |
 | `clothes/Princess Shirt/text/BEVENT_CLOT_SWEATERPRINCESS.txt` | text | TXT/BEVENT_CLOT_SWEATERPRINCESS/1033 |  | 42 |
 | `clothes/Princess Shirt/text/SOUNDS_CLOT_SWEATERPRINCESS.txt` | text | TXT/SOUNDS_CLOT_SWEATERPRINCESS/1033 |  | 69 |
-| `clothes/Red Kerchief/bitmaps/DOTS2.bmp` | bitmaps | BMP/DOTS2/1033 |  | 2100 |
+| `clothes/Red Kerchief/bitmaps/DOTS2.jxl` | bitmaps | BMP/DOTS2/1033 |  | 108 |
 | `clothes/Red Kerchief/lnz/CLOT_HATKERRED.clz` | lnz | CLZ/CLOT_HATKERRED/1033 |  | 3264 |
 | `clothes/Red Kerchief/load info.json` | load info | 10/1003/1033 |  | 121 |
 | `clothes/Red Kerchief/pe/.data.bin` | pe |  |  | 4096 |
@@ -8762,7 +8762,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Red Kerchief/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 117 |
 | `clothes/Red Kerchief/text/BEVENT_CLOT_HATKERRED.txt` | text | TXT/BEVENT_CLOT_HATKERRED/1033 |  | 42 |
 | `clothes/Red Kerchief/text/SOUNDS_CLOT_HATKERRED.txt` | text | TXT/SOUNDS_CLOT_HATKERRED/1033 |  | 63 |
-| `clothes/Red Mittens/bitmaps/GREENRIB2.bmp` (same bytes as `clothes/Green Mittens/bitmaps/GREENRIB2.bmp`) | bitmaps | BMP/GREENRIB2/1033 |  | 2100 |
+| `clothes/Red Mittens/bitmaps/GREENRIB2.jxl` (same bytes as `clothes/Green Mittens/bitmaps/GREENRIB2.jxl`) | bitmaps | BMP/GREENRIB2/1033 |  | 190 |
 | `clothes/Red Mittens/lnz/CLOT_MITTENSRED.clz` | lnz | CLZ/CLOT_MITTENSRED/1033 |  | 2576 |
 | `clothes/Red Mittens/load info.json` | load info | 10/1003/1033 |  | 121 |
 | `clothes/Red Mittens/pe/.data.bin` | pe |  |  | 4096 |
@@ -8814,7 +8814,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Red Sweater/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 116 |
 | `clothes/Red Sweater/text/BEVENT_CLOT_SWEATERRED.txt` | text | TXT/BEVENT_CLOT_SWEATERRED/1033 |  | 85 |
 | `clothes/Red Sweater/text/SOUNDS_CLOT_SWEATERRED.txt` | text | TXT/SOUNDS_CLOT_SWEATERRED/1033 |  | 64 |
-| `clothes/Red Vest/bitmaps/PLAIDRED.bmp` (same bytes as `common/bitmaps/PLAID5.bmp`) | bitmaps | BMP/PLAIDRED/1033 |  | 2102 |
+| `clothes/Red Vest/bitmaps/PLAIDRED.jxl` (same bytes as `common/bitmaps/PLAID5.jxl`) | bitmaps | BMP/PLAIDRED/1033 |  | 728 |
 | `clothes/Red Vest/lnz/CLOT_SWEATERREDV.clz` | lnz | CLZ/CLOT_SWEATERREDV/1033 |  | 1585 |
 | `clothes/Red Vest/load info.json` | load info | 10/1003/1033 |  | 119 |
 | `clothes/Red Vest/pe/.data.bin` | pe |  |  | 4096 |
@@ -8828,7 +8828,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Red Vest/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 111 |
 | `clothes/Red Vest/text/BEVENT_CLOT_SWEATERREDV.txt` | text | TXT/BEVENT_CLOT_SWEATERREDV/1033 |  | 42 |
 | `clothes/Red Vest/text/SOUNDS_CLOT_SWEATERREDV.txt` | text | TXT/SOUNDS_CLOT_SWEATERREDV/1033 |  | 65 |
-| `clothes/Red Winter Socks/bitmaps/REDSOCKS.bmp` (same bytes as `common/bitmaps/REDRIB.bmp`) | bitmaps | BMP/REDSOCKS/1033 |  | 5174 |
+| `clothes/Red Winter Socks/bitmaps/REDSOCKS.jxl` (same bytes as `common/bitmaps/REDRIB.jxl`) | bitmaps | BMP/REDSOCKS/1033 |  | 607 |
 | `clothes/Red Winter Socks/lnz/CLOT_SOXREDWINTER.clz` | lnz | CLZ/CLOT_SOXREDWINTER/1033 |  | 5188 |
 | `clothes/Red Winter Socks/load info.json` | load info | 10/1003/1033 |  | 128 |
 | `clothes/Red Winter Socks/pe/.data.bin` | pe |  |  | 4096 |
@@ -8868,8 +8868,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Reindeer Sweater/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 131 |
 | `clothes/Reindeer Sweater/text/BEVENT_CLOT_SWEATERREINDEER.txt` | text | TXT/BEVENT_CLOT_SWEATERREINDEER/1033 |  | 42 |
 | `clothes/Reindeer Sweater/text/SOUNDS_CLOT_SWEATERREINDEER.txt` | text | TXT/SOUNDS_CLOT_SWEATERREINDEER/1033 |  | 74 |
-| `clothes/RingMaster Hat CircHost/bitmaps/FLEKS3.bmp` | bitmaps | BMP/FLEKS3/1033 |  | 2100 |
-| `clothes/RingMaster Hat CircHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/RingMaster Hat CircHost/bitmaps/FLEKS3.jxl` | bitmaps | BMP/FLEKS3/1033 |  | 112 |
+| `clothes/RingMaster Hat CircHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/RingMaster Hat CircHost/lnz/CLOT_HATRINGMCIRCHOST.clz` | lnz | CLZ/CLOT_HATRINGMCIRCHOST/1033 |  | 5789 |
 | `clothes/RingMaster Hat CircHost/load info.json` | load info | 10/1003/1033 |  | 139 |
 | `clothes/RingMaster Hat CircHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -8883,7 +8883,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/RingMaster Hat CircHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 146 |
 | `clothes/RingMaster Hat CircHost/text/BEVENT_CLOT_HATRINGMCIRCHOST.txt` | text | TXT/BEVENT_CLOT_HATRINGMCIRCHOST/1033 |  | 42 |
 | `clothes/RingMaster Hat CircHost/text/SOUNDS_CLOT_HATRINGMCIRCHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_HATRINGMCIRCHOST/1033 |  | 42 |
-| `clothes/RingMaster Sweater CircHost/bitmaps/FLEKS3.bmp` (same bytes as `clothes/RingMaster Hat CircHost/bitmaps/FLEKS3.bmp`) | bitmaps | BMP/FLEKS3/1033 |  | 2100 |
+| `clothes/RingMaster Sweater CircHost/bitmaps/FLEKS3.jxl` (same bytes as `clothes/RingMaster Hat CircHost/bitmaps/FLEKS3.jxl`) | bitmaps | BMP/FLEKS3/1033 |  | 112 |
 | `clothes/RingMaster Sweater CircHost/lnz/CLOT_SWTRRINGMCIRCHOST.clz` | lnz | CLZ/CLOT_SWTRRINGMCIRCHOST/1033 |  | 1868 |
 | `clothes/RingMaster Sweater CircHost/load info.json` | load info | 10/1003/1033 |  | 144 |
 | `clothes/RingMaster Sweater CircHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -9009,7 +9009,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Sheriff Vest/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 122 |
 | `clothes/Sheriff Vest/text/BEVENT_CLOT_SWEATERSHERIFF.txt` | text | TXT/BEVENT_CLOT_SWEATERSHERIFF/1033 |  | 42 |
 | `clothes/Sheriff Vest/text/SOUNDS_CLOT_SWEATERSHERIFF.txt` | text | TXT/SOUNDS_CLOT_SWEATERSHERIFF/1033 |  | 68 |
-| `clothes/Sherrif Star WestHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Sherrif Star WestHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Sherrif Star WestHost/lnz/CLOT_NOSESTARWESTHOST.clz` | lnz | CLZ/CLOT_NOSESTARWESTHOST/1033 |  | 1669 |
 | `clothes/Sherrif Star WestHost/load info.json` | load info | 10/1003/1033 |  | 137 |
 | `clothes/Sherrif Star WestHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -9034,7 +9034,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Ski Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 110 |
 | `clothes/Ski Pants/text/BEVENT_CLOT_PANTSSKI.txt` | text | TXT/BEVENT_CLOT_PANTSSKI/1033 |  | 42 |
 | `clothes/Ski Pants/text/SOUNDS_CLOT_PANTSSKI.txt` | text | TXT/SOUNDS_CLOT_PANTSSKI/1033 |  | 67 |
-| `clothes/Ski Sweater/bitmaps/SKI2.bmp` | bitmaps | BMP/SKI2/1033 |  | 2100 |
+| `clothes/Ski Sweater/bitmaps/SKI2.jxl` | bitmaps | BMP/SKI2/1033 |  | 431 |
 | `clothes/Ski Sweater/lnz/CLOT_SWEATERSKI.clz` | lnz | CLZ/CLOT_SWEATERSKI/1033 |  | 1429 |
 | `clothes/Ski Sweater/load info.json` | load info | 10/1003/1033 |  | 121 |
 | `clothes/Ski Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -9060,7 +9060,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Sombrero/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 111 |
 | `clothes/Sombrero/text/BEVENT_CLOT_HATSOMBRERO.txt` | text | TXT/BEVENT_CLOT_HATSOMBRERO/1033 |  | 42 |
 | `clothes/Sombrero/text/SOUNDS_CLOT_HATSOMBRERO.txt` | text | TXT/SOUNDS_CLOT_HATSOMBRERO/1033 |  | 65 |
-| `clothes/Sombrero WestHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Sombrero WestHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Sombrero WestHost/lnz/CLOT_HATSOMBWESTHOST.clz` | lnz | CLZ/CLOT_HATSOMBWESTHOST/1033 |  | 7842 |
 | `clothes/Sombrero WestHost/load info.json` | load info | 10/1003/1033 |  | 132 |
 | `clothes/Sombrero WestHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -9112,7 +9112,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Sorcerer Shirt/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 125 |
 | `clothes/Sorcerer Shirt/text/BEVENT_CLOT_SWEATERWIZARD.txt` | text | TXT/BEVENT_CLOT_SWEATERWIZARD/1033 |  | 42 |
 | `clothes/Sorcerer Shirt/text/SOUNDS_CLOT_SWEATERWIZARD.txt` | text | TXT/SOUNDS_CLOT_SWEATERWIZARD/1033 |  | 67 |
-| `clothes/Sox Dark CircHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Sox Dark CircHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Sox Dark CircHost/lnz/CLOT_SOXDARKCIRCHOST.clz` | lnz | CLZ/CLOT_SOXDARKCIRCHOST/1033 |  | 5628 |
 | `clothes/Sox Dark CircHost/load info.json` | load info | 10/1003/1033 |  | 132 |
 | `clothes/Sox Dark CircHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -9124,7 +9124,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Sox Dark CircHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 133 |
 | `clothes/Sox Dark CircHost/text/BEVENT_CLOT_SOXDARKCIRCHOST.txt` | text | TXT/BEVENT_CLOT_SOXDARKCIRCHOST/1033 |  | 42 |
 | `clothes/Sox Dark CircHost/text/SOUNDS_CLOT_SOXDARKCIRCHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_SOXDARKCIRCHOST/1033 |  | 42 |
-| `clothes/Sox Dark SnowHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Sox Dark SnowHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Sox Dark SnowHost/lnz/CLOT_SOXDARKSNOWHOST.clz` | lnz | CLZ/CLOT_SOXDARKSNOWHOST/1033 |  | 5082 |
 | `clothes/Sox Dark SnowHost/load info.json` | load info | 10/1003/1033 |  | 132 |
 | `clothes/Sox Dark SnowHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -9138,7 +9138,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Sox Dark SnowHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 133 |
 | `clothes/Sox Dark SnowHost/text/BEVENT_CLOT_SOXDARKSNOWHOST.txt` | text | TXT/BEVENT_CLOT_SOXDARKSNOWHOST/1033 |  | 42 |
 | `clothes/Sox Dark SnowHost/text/SOUNDS_CLOT_SOXDARKSNOWHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_SOXDARKSNOWHOST/1033 |  | 42 |
-| `clothes/Sox Preppy SnowHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Sox Preppy SnowHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Sox Preppy SnowHost/lnz/CLOT_SOXPREPPYSNOWHOST.clz` | lnz | CLZ/CLOT_SOXPREPPYSNOWHOST/1033 |  | 5099 |
 | `clothes/Sox Preppy SnowHost/load info.json` | load info | 10/1003/1033 |  | 136 |
 | `clothes/Sox Preppy SnowHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -9152,7 +9152,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Sox Preppy SnowHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 139 |
 | `clothes/Sox Preppy SnowHost/text/BEVENT_CLOT_SOXPREPPYSNOWHOST.txt` | text | TXT/BEVENT_CLOT_SOXPREPPYSNOWHOST/1033 |  | 42 |
 | `clothes/Sox Preppy SnowHost/text/SOUNDS_CLOT_SOXPREPPYSNOWHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_SOXPREPPYSNOWHOST/1033 |  | 42 |
-| `clothes/Sphinx Beard ArabHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Sphinx Beard ArabHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Sphinx Beard ArabHost/lnz/CLOT_BEARDSXARABHOST.clz` | lnz | CLZ/CLOT_BEARDSXARABHOST/1033 |  | 1509 |
 | `clothes/Sphinx Beard ArabHost/load info.json` | load info | 10/1003/1033 |  | 136 |
 | `clothes/Sphinx Beard ArabHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -9166,7 +9166,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Sphinx Beard ArabHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 141 |
 | `clothes/Sphinx Beard ArabHost/text/BEVENT_CLOT_BEARDSXARABHOST.txt` | text | TXT/BEVENT_CLOT_BEARDSXARABHOST/1033 |  | 42 |
 | `clothes/Sphinx Beard ArabHost/text/SOUNDS_CLOT_BEARDSXARABHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_BEARDSXARABHOST/1033 |  | 42 |
-| `clothes/Sphinx Hat ArabHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Sphinx Hat ArabHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Sphinx Hat ArabHost/lnz/CLOT_HATSXARABHOST.clz` | lnz | CLZ/CLOT_HATSXARABHOST/1033 |  | 8531 |
 | `clothes/Sphinx Hat ArabHost/load info.json` | load info | 10/1003/1033 |  | 132 |
 | `clothes/Sphinx Hat ArabHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -9180,8 +9180,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Sphinx Hat ArabHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 135 |
 | `clothes/Sphinx Hat ArabHost/text/BEVENT_CLOT_HATSXARABHOST.txt` | text | TXT/BEVENT_CLOT_HATSXARABHOST/1033 |  | 42 |
 | `clothes/Sphinx Hat ArabHost/text/SOUNDS_CLOT_HATSXARABHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_HATSXARABHOST/1033 |  | 42 |
-| `clothes/Sphinx Pants ArabHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
-| `clothes/Sphinx Pants ArabHost/bitmaps/JEWEL.bmp` (same bytes as `clothes/Admiral Shirt SouthHost/bitmaps/JEWEL.bmp`) | bitmaps | BMP/JEWEL/1033 |  | 2100 |
+| `clothes/Sphinx Pants ArabHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
+| `clothes/Sphinx Pants ArabHost/bitmaps/JEWEL.jxl` (same bytes as `clothes/Admiral Shirt SouthHost/bitmaps/JEWEL.jxl`) | bitmaps | BMP/JEWEL/1033 |  | 142 |
 | `clothes/Sphinx Pants ArabHost/lnz/CLOT_PANTSSXARABHOST.clz` | lnz | CLZ/CLOT_PANTSSXARABHOST/1033 |  | 1683 |
 | `clothes/Sphinx Pants ArabHost/load info.json` | load info | 10/1003/1033 |  | 136 |
 | `clothes/Sphinx Pants ArabHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -9195,7 +9195,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Sphinx Pants ArabHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 141 |
 | `clothes/Sphinx Pants ArabHost/text/BEVENT_CLOT_PANTSSXARABHOST.txt` | text | TXT/BEVENT_CLOT_PANTSSXARABHOST/1033 |  | 42 |
 | `clothes/Sphinx Pants ArabHost/text/SOUNDS_CLOT_PANTSSXARABHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_PANTSSXARABHOST/1033 |  | 42 |
-| `clothes/Spur Left WestHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Spur Left WestHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Spur Left WestHost/lnz/CLOT_ERINGLSPURWESTHOST.clz` | lnz | CLZ/CLOT_ERINGLSPURWESTHOST/1033 |  | 1745 |
 | `clothes/Spur Left WestHost/load info.json` | load info | 10/1003/1033 |  | 136 |
 | `clothes/Spur Left WestHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -9209,7 +9209,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Spur Left WestHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 138 |
 | `clothes/Spur Left WestHost/text/BEVENT_CLOT_ERINGLSPURWESTHOST.txt` | text | TXT/BEVENT_CLOT_ERINGLSPURWESTHOST/1033 |  | 42 |
 | `clothes/Spur Left WestHost/text/SOUNDS_CLOT_ERINGLSPURWESTHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_ERINGLSPURWESTHOST/1033 |  | 42 |
-| `clothes/Spur Right WestHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Spur Right WestHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Spur Right WestHost/lnz/CLOT_ERINGRSPURWESTHOST.clz` | lnz | CLZ/CLOT_ERINGRSPURWESTHOST/1033 |  | 1742 |
 | `clothes/Spur Right WestHost/load info.json` | load info | 10/1003/1033 |  | 137 |
 | `clothes/Spur Right WestHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -9235,7 +9235,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Sunglasses/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 114 |
 | `clothes/Sunglasses/text/BEVENT_CLOT_GLASSESSUN.txt` | text | TXT/BEVENT_CLOT_GLASSESSUN/1033 |  | 42 |
 | `clothes/Sunglasses/text/SOUNDS_CLOT_GLASSESSUN.txt` | text | TXT/SOUNDS_CLOT_GLASSESSUN/1033 |  | 64 |
-| `clothes/Sweater Pink SnowHost/bitmaps/HAIR10.bmp` (same bytes as `common/bitmaps/HAIR10.bmp`) | bitmaps | BMP/HAIR10/1033 |  | 9270 |
+| `clothes/Sweater Pink SnowHost/bitmaps/HAIR10.jxl` (same bytes as `common/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10/1033 |  | 4206 |
 | `clothes/Sweater Pink SnowHost/lnz/CLOT_SWEATERPINKSNOWHOST.clz` | lnz | CLZ/CLOT_SWEATERPINKSNOWHOST/1033 |  | 1734 |
 | `clothes/Sweater Pink SnowHost/load info.json` | load info | 10/1003/1033 |  | 140 |
 | `clothes/Sweater Pink SnowHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -9247,8 +9247,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Sweater Pink SnowHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 145 |
 | `clothes/Sweater Pink SnowHost/text/BEVENT_CLOT_SWEATERPINKSNOWHOST.txt` | text | TXT/BEVENT_CLOT_SWEATERPINKSNOWHOST/1033 |  | 42 |
 | `clothes/Sweater Pink SnowHost/text/SOUNDS_CLOT_SWEATERPINKSNOWHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_SWEATERPINKSNOWHOST/1033 |  | 42 |
-| `clothes/Sweater Plaid SnowHost/bitmaps/PLAIDAL.bmp` | bitmaps | BMP/PLAIDAL/1033 |  | 2100 |
-| `clothes/Sweater Plaid SnowHost/bitmaps/REDRIB.bmp` (same bytes as `common/bitmaps/REDRIB.bmp`) | bitmaps | BMP/REDRIB/1033 |  | 5174 |
+| `clothes/Sweater Plaid SnowHost/bitmaps/PLAIDAL.jxl` | bitmaps | BMP/PLAIDAL/1033 |  | 770 |
+| `clothes/Sweater Plaid SnowHost/bitmaps/REDRIB.jxl` (same bytes as `common/bitmaps/REDRIB.jxl`) | bitmaps | BMP/REDRIB/1033 |  | 607 |
 | `clothes/Sweater Plaid SnowHost/lnz/CLOT_SWEATERPLDSNOWHOST.clz` | lnz | CLZ/CLOT_SWEATERPLDSNOWHOST/1033 |  | 2096 |
 | `clothes/Sweater Plaid SnowHost/load info.json` | load info | 10/1003/1033 |  | 140 |
 | `clothes/Sweater Plaid SnowHost/pe/.data.bin` | pe |  |  | 4096 |
@@ -9262,7 +9262,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Sweater Plaid SnowHost/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 146 |
 | `clothes/Sweater Plaid SnowHost/text/BEVENT_CLOT_SWEATERPLDSNOWHOST.txt` | text | TXT/BEVENT_CLOT_SWEATERPLDSNOWHOST/1033 |  | 42 |
 | `clothes/Sweater Plaid SnowHost/text/SOUNDS_CLOT_SWEATERPLDSNOWHOST.txt` (same bytes as `clothes/Admiral Hat SouthHost/text/SOUNDS_CLOT_HATADMIRALSOUTHHOST.txt`) | text | TXT/SOUNDS_CLOT_SWEATERPLDSNOWHOST/1033 |  | 42 |
-| `clothes/Tan Rib Mittens/bitmaps/WHITERIB.bmp` | bitmaps | BMP/WHITERIB/1033 |  | 2100 |
+| `clothes/Tan Rib Mittens/bitmaps/WHITERIB.jxl` | bitmaps | BMP/WHITERIB/1033 |  | 139 |
 | `clothes/Tan Rib Mittens/lnz/CLOT_MITTENSTANRIB.clz` | lnz | CLZ/CLOT_MITTENSTANRIB/1033 |  | 2582 |
 | `clothes/Tan Rib Mittens/load info.json` | load info | 10/1003/1033 |  | 128 |
 | `clothes/Tan Rib Mittens/pe/.data.bin` | pe |  |  | 4096 |
@@ -9276,7 +9276,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Tan Rib Mittens/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 127 |
 | `clothes/Tan Rib Mittens/text/BEVENT_CLOT_MITTENSTANRIB.txt` | text | TXT/BEVENT_CLOT_MITTENSTANRIB/1033 |  | 42 |
 | `clothes/Tan Rib Mittens/text/SOUNDS_CLOT_MITTENSTANRIB.txt` | text | TXT/SOUNDS_CLOT_MITTENSTANRIB/1033 |  | 67 |
-| `clothes/Tie Dye Hat/bitmaps/TIEDYE4.bmp` | bitmaps | BMP/TIEDYE4/1033 |  | 2100 |
+| `clothes/Tie Dye Hat/bitmaps/TIEDYE4.jxl` | bitmaps | BMP/TIEDYE4/1033 |  | 777 |
 | `clothes/Tie Dye Hat/lnz/CLOT_HATTIEDYE.clz` | lnz | CLZ/CLOT_HATTIEDYE/1033 |  | 4395 |
 | `clothes/Tie Dye Hat/load info.json` | load info | 10/1003/1033 |  | 120 |
 | `clothes/Tie Dye Hat/pe/.data.bin` | pe |  |  | 4096 |
@@ -9289,7 +9289,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Tie Dye Hat/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 115 |
 | `clothes/Tie Dye Hat/text/BEVENT_CLOT_HATTIEDYE.txt` | text | TXT/BEVENT_CLOT_HATTIEDYE/1033 |  | 42 |
 | `clothes/Tie Dye Hat/text/SOUNDS_CLOT_HATTIEDYE.txt` | text | TXT/SOUNDS_CLOT_HATTIEDYE/1033 |  | 68 |
-| `clothes/TieDye Pants/bitmaps/TIEDYE2.bmp` | bitmaps | BMP/TIEDYE2/1033 |  | 5172 |
+| `clothes/TieDye Pants/bitmaps/TIEDYE2.jxl` | bitmaps | BMP/TIEDYE2/1033 |  | 2559 |
 | `clothes/TieDye Pants/lnz/CLOT_PANTSTIEDYE.clz` | lnz | CLZ/CLOT_PANTSTIEDYE/1033 |  | 1509 |
 | `clothes/TieDye Pants/load info.json` | load info | 10/1003/1033 |  | 123 |
 | `clothes/TieDye Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -9303,7 +9303,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/TieDye Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 119 |
 | `clothes/TieDye Pants/text/BEVENT_CLOT_PANTSTIEDYE.txt` | text | TXT/BEVENT_CLOT_PANTSTIEDYE/1033 |  | 42 |
 | `clothes/TieDye Pants/text/SOUNDS_CLOT_PANTSTIEDYE.txt` | text | TXT/SOUNDS_CLOT_PANTSTIEDYE/1033 |  | 70 |
-| `clothes/TieDye Sweater/bitmaps/TIEDYE2.bmp` (same bytes as `clothes/TieDye Pants/bitmaps/TIEDYE2.bmp`) | bitmaps | BMP/TIEDYE2/1033 |  | 5172 |
+| `clothes/TieDye Sweater/bitmaps/TIEDYE2.jxl` (same bytes as `clothes/TieDye Pants/bitmaps/TIEDYE2.jxl`) | bitmaps | BMP/TIEDYE2/1033 |  | 2559 |
 | `clothes/TieDye Sweater/lnz/CLOT_SWEATERTIEDYE.clz` | lnz | CLZ/CLOT_SWEATERTIEDYE/1033 |  | 1884 |
 | `clothes/TieDye Sweater/load info.json` | load info | 10/1003/1033 |  | 127 |
 | `clothes/TieDye Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -9317,8 +9317,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/TieDye Sweater/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 125 |
 | `clothes/TieDye Sweater/text/BEVENT_CLOT_SWEATERTIEDYE.txt` | text | TXT/BEVENT_CLOT_SWEATERTIEDYE/1033 |  | 42 |
 | `clothes/TieDye Sweater/text/SOUNDS_CLOT_SWEATERTIEDYE.txt` | text | TXT/SOUNDS_CLOT_SWEATERTIEDYE/1033 |  | 72 |
-| `clothes/Tiger Pants/bitmaps/TIGER2.bmp` | bitmaps | BMP/TIGER2/1033 |  | 2100 |
-| `clothes/Tiger Pants/bitmaps/ZEBRA2.bmp` | bitmaps | BMP/ZEBRA2/1033 |  | 2100 |
+| `clothes/Tiger Pants/bitmaps/TIGER2.jxl` | bitmaps | BMP/TIGER2/1033 |  | 421 |
+| `clothes/Tiger Pants/bitmaps/ZEBRA2.jxl` | bitmaps | BMP/ZEBRA2/1033 |  | 499 |
 | `clothes/Tiger Pants/lnz/CLOT_PANTSTIGER.clz` | lnz | CLZ/CLOT_PANTSTIGER/1033 |  | 3248 |
 | `clothes/Tiger Pants/load info.json` | load info | 10/1003/1033 |  | 121 |
 | `clothes/Tiger Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -9332,8 +9332,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Tiger Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 116 |
 | `clothes/Tiger Pants/text/BEVENT_CLOT_PANTSTIGER.txt` | text | TXT/BEVENT_CLOT_PANTSTIGER/1033 |  | 42 |
 | `clothes/Tiger Pants/text/SOUNDS_CLOT_PANTSTIGER.txt` | text | TXT/SOUNDS_CLOT_PANTSTIGER/1033 |  | 64 |
-| `clothes/Tiger Sweater/bitmaps/TIGER2.bmp` (same bytes as `clothes/Tiger Pants/bitmaps/TIGER2.bmp`) | bitmaps | BMP/TIGER2/1033 |  | 2100 |
-| `clothes/Tiger Sweater/bitmaps/ZEBRA2.bmp` (same bytes as `clothes/Tiger Pants/bitmaps/ZEBRA2.bmp`) | bitmaps | BMP/ZEBRA2/1033 |  | 2100 |
+| `clothes/Tiger Sweater/bitmaps/TIGER2.jxl` (same bytes as `clothes/Tiger Pants/bitmaps/TIGER2.jxl`) | bitmaps | BMP/TIGER2/1033 |  | 421 |
+| `clothes/Tiger Sweater/bitmaps/ZEBRA2.jxl` (same bytes as `clothes/Tiger Pants/bitmaps/ZEBRA2.jxl`) | bitmaps | BMP/ZEBRA2/1033 |  | 499 |
 | `clothes/Tiger Sweater/lnz/CLOT_SWEATERTIGER.clz` | lnz | CLZ/CLOT_SWEATERTIGER/1033 |  | 2850 |
 | `clothes/Tiger Sweater/load info.json` | load info | 10/1003/1033 |  | 125 |
 | `clothes/Tiger Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -9359,7 +9359,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Top Hat/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 107 |
 | `clothes/Top Hat/text/BEVENT_CLOT_HATTOPHAT.txt` | text | TXT/BEVENT_CLOT_HATTOPHAT/1033 |  | 42 |
 | `clothes/Top Hat/text/SOUNDS_CLOT_HATTOPHAT.txt` | text | TXT/SOUNDS_CLOT_HATTOPHAT/1033 |  | 68 |
-| `clothes/Turban/bitmaps/TURB.bmp` | bitmaps | BMP/TURB/1033 |  | 2100 |
+| `clothes/Turban/bitmaps/TURB.jxl` | bitmaps | BMP/TURB/1033 |  | 362 |
 | `clothes/Turban/lnz/CLOT_HATTURBAN.clz` | lnz | CLZ/CLOT_HATTURBAN/1033 |  | 1911 |
 | `clothes/Turban/load info.json` | load info | 10/1003/1033 |  | 115 |
 | `clothes/Turban/pe/.data.bin` | pe |  |  | 4096 |
@@ -9396,7 +9396,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Uncle Sam Hat/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 121 |
 | `clothes/Uncle Sam Hat/text/BEVENT_CLOT_HATUNCLESAM.txt` | text | TXT/BEVENT_CLOT_HATUNCLESAM/1033 |  | 42 |
 | `clothes/Uncle Sam Hat/text/SOUNDS_CLOT_HATUNCLESAM.txt` | text | TXT/SOUNDS_CLOT_HATUNCLESAM/1033 |  | 70 |
-| `clothes/Uncle Sam Sweater/bitmaps/STARS.bmp` | bitmaps | BMP/STARS/1033 |  | 2068 |
+| `clothes/Uncle Sam Sweater/bitmaps/STARS.jxl` | bitmaps | BMP/STARS/1033 |  | 298 |
 | `clothes/Uncle Sam Sweater/lnz/CLOT_SWEATERSTAR.clz` | lnz | CLZ/CLOT_SWEATERSTAR/1033 |  | 1431 |
 | `clothes/Uncle Sam Sweater/load info.json` | load info | 10/1003/1033 |  | 128 |
 | `clothes/Uncle Sam Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -9459,8 +9459,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/White Socks/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 114 |
 | `clothes/White Socks/text/BEVENT_CLOT_SOXWHITE.txt` | text | TXT/BEVENT_CLOT_SOXWHITE/1033 |  | 42 |
 | `clothes/White Socks/text/SOUNDS_CLOT_SOXWHITE.txt` | text | TXT/SOUNDS_CLOT_SOXWHITE/1033 |  | 62 |
-| `clothes/Winter Earmuffs/filmstrips/CLOT_EARMUFFS_WINTER_AWAY.bmp` | filmstrips | FLM/CLOT_EARMUFFS_WINTER_AWAY/1033 |  | 2354 |
 | `clothes/Winter Earmuffs/filmstrips/CLOT_EARMUFFS_WINTER_AWAY.flh` | filmstrips | FLH/CLOT_EARMUFFS_WINTER_AWAY/1033 |  | 212 |
+| `clothes/Winter Earmuffs/filmstrips/CLOT_EARMUFFS_WINTER_AWAY.jxl` | filmstrips | FLM/CLOT_EARMUFFS_WINTER_AWAY/1033 |  | 418 |
 | `clothes/Winter Earmuffs/lnz/CLOT_EARMUFFS_WINTER.clz` | lnz | CLZ/CLOT_EARMUFFS_WINTER/1033 |  | 3095 |
 | `clothes/Winter Earmuffs/load info.json` | load info | 10/1003/1033 |  | 130 |
 | `clothes/Winter Earmuffs/pe/.data.bin` | pe |  |  | 4096 |
@@ -9471,10 +9471,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Winter Earmuffs/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 129 |
 | `clothes/Winter Earmuffs/text/BEVENT_CLOT_EARMUFFS_WINTER.txt` | text | TXT/BEVENT_CLOT_EARMUFFS_WINTER/1033 |  | 86 |
 | `clothes/Winter Earmuffs/text/SOUNDS_CLOT_EARMUFFS_WINTER.txt` | text | TXT/SOUNDS_CLOT_EARMUFFS_WINTER/1033 |  | 69 |
-| `clothes/Winter Pants/filmstrips/CLOT_PANTS_WINTER.bmp` | filmstrips | FLM/CLOT_PANTS_WINTER/1033 | Winter Pants | 62822 |
 | `clothes/Winter Pants/filmstrips/CLOT_PANTS_WINTER.flh` | filmstrips | FLH/CLOT_PANTS_WINTER/1033 | Winter Pants | 732 |
-| `clothes/Winter Pants/filmstrips/CLOT_PANTS_WINTER_AWAY.bmp` | filmstrips | FLM/CLOT_PANTS_WINTER_AWAY/1033 |  | 8470 |
+| `clothes/Winter Pants/filmstrips/CLOT_PANTS_WINTER.jxl` | filmstrips | FLM/CLOT_PANTS_WINTER/1033 | Winter Pants | 18732 |
 | `clothes/Winter Pants/filmstrips/CLOT_PANTS_WINTER_AWAY.flh` | filmstrips | FLH/CLOT_PANTS_WINTER_AWAY/1033 |  | 212 |
+| `clothes/Winter Pants/filmstrips/CLOT_PANTS_WINTER_AWAY.jxl` | filmstrips | FLM/CLOT_PANTS_WINTER_AWAY/1033 |  | 2537 |
 | `clothes/Winter Pants/lnz/CLOT_PANTS_WINTER.clz` | lnz | CLZ/CLOT_PANTS_WINTER/1033 |  | 1855 |
 | `clothes/Winter Pants/load info.json` | load info | 10/1003/1033 |  | 124 |
 | `clothes/Winter Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -9485,10 +9485,10 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Winter Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 120 |
 | `clothes/Winter Pants/text/BEVENT_CLOT_PANTS_WINTER.txt` | text | TXT/BEVENT_CLOT_PANTS_WINTER/1033 |  | 96 |
 | `clothes/Winter Pants/text/SOUNDS_CLOT_PANTS_WINTER.txt` | text | TXT/SOUNDS_CLOT_PANTS_WINTER/1033 |  | 66 |
-| `clothes/Winter Sweater/filmstrips/CLOT_SWEATER_WINTER.bmp` | filmstrips | FLM/CLOT_SWEATER_WINTER/1033 | Winter Sweater | 53134 |
 | `clothes/Winter Sweater/filmstrips/CLOT_SWEATER_WINTER.flh` | filmstrips | FLH/CLOT_SWEATER_WINTER/1033 | Winter Sweater | 652 |
-| `clothes/Winter Sweater/filmstrips/CLOT_SWEATER_WINTER_AWAY.bmp` | filmstrips | FLM/CLOT_SWEATER_WINTER_AWAY/1033 |  | 8250 |
+| `clothes/Winter Sweater/filmstrips/CLOT_SWEATER_WINTER.jxl` | filmstrips | FLM/CLOT_SWEATER_WINTER/1033 | Winter Sweater | 22440 |
 | `clothes/Winter Sweater/filmstrips/CLOT_SWEATER_WINTER_AWAY.flh` | filmstrips | FLH/CLOT_SWEATER_WINTER_AWAY/1033 |  | 212 |
+| `clothes/Winter Sweater/filmstrips/CLOT_SWEATER_WINTER_AWAY.jxl` | filmstrips | FLM/CLOT_SWEATER_WINTER_AWAY/1033 |  | 3706 |
 | `clothes/Winter Sweater/lnz/CLOT_SWEATER_WINTER.clz` | lnz | CLZ/CLOT_SWEATER_WINTER/1033 |  | 1973 |
 | `clothes/Winter Sweater/load info.json` | load info | 10/1003/1033 |  | 128 |
 | `clothes/Winter Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -9562,7 +9562,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Yellow Ski Goggles/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 133 |
 | `clothes/Yellow Ski Goggles/text/BEVENT_CLOT_GOGGLESSKIYLW.txt` | text | TXT/BEVENT_CLOT_GOGGLESSKIYLW/1033 |  | 42 |
 | `clothes/Yellow Ski Goggles/text/SOUNDS_CLOT_GOGGLESSKIYLW.txt` | text | TXT/SOUNDS_CLOT_GOGGLESSKIYLW/1033 |  | 67 |
-| `clothes/Zebra Mane/bitmaps/ZEBRA2.bmp` (same bytes as `clothes/Tiger Pants/bitmaps/ZEBRA2.bmp`) | bitmaps | BMP/ZEBRA2/1033 |  | 2100 |
+| `clothes/Zebra Mane/bitmaps/ZEBRA2.jxl` (same bytes as `clothes/Tiger Pants/bitmaps/ZEBRA2.jxl`) | bitmaps | BMP/ZEBRA2/1033 |  | 499 |
 | `clothes/Zebra Mane/lnz/CLOT_MANEZEBRA.clz` | lnz | CLZ/CLOT_MANEZEBRA/1033 |  | 1959 |
 | `clothes/Zebra Mane/load info.json` | load info | 10/1003/1033 |  | 119 |
 | `clothes/Zebra Mane/pe/.data.bin` | pe |  |  | 4096 |
@@ -9575,7 +9575,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Zebra Mane/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 113 |
 | `clothes/Zebra Mane/text/BEVENT_CLOT_MANEZEBRA.txt` | text | TXT/BEVENT_CLOT_MANEZEBRA/1033 |  | 42 |
 | `clothes/Zebra Mane/text/SOUNDS_CLOT_MANEZEBRA.txt` | text | TXT/SOUNDS_CLOT_MANEZEBRA/1033 |  | 63 |
-| `clothes/Zebra Pants/bitmaps/ZEBRA2.bmp` (same bytes as `clothes/Tiger Pants/bitmaps/ZEBRA2.bmp`) | bitmaps | BMP/ZEBRA2/1033 |  | 2100 |
+| `clothes/Zebra Pants/bitmaps/ZEBRA2.jxl` (same bytes as `clothes/Tiger Pants/bitmaps/ZEBRA2.jxl`) | bitmaps | BMP/ZEBRA2/1033 |  | 499 |
 | `clothes/Zebra Pants/lnz/CLOT_PANTSZEBRA.clz` | lnz | CLZ/CLOT_PANTSZEBRA/1033 |  | 3292 |
 | `clothes/Zebra Pants/load info.json` | load info | 10/1003/1033 |  | 121 |
 | `clothes/Zebra Pants/pe/.data.bin` | pe |  |  | 4096 |
@@ -9589,7 +9589,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Zebra Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 116 |
 | `clothes/Zebra Pants/text/BEVENT_CLOT_PANTSZEBRA.txt` | text | TXT/BEVENT_CLOT_PANTSZEBRA/1033 |  | 42 |
 | `clothes/Zebra Pants/text/SOUNDS_CLOT_PANTSZEBRA.txt` | text | TXT/SOUNDS_CLOT_PANTSZEBRA/1033 |  | 64 |
-| `clothes/Zebra Sweater/bitmaps/ZEBRA2.bmp` (same bytes as `clothes/Tiger Pants/bitmaps/ZEBRA2.bmp`) | bitmaps | BMP/ZEBRA2/1033 |  | 2100 |
+| `clothes/Zebra Sweater/bitmaps/ZEBRA2.jxl` (same bytes as `clothes/Tiger Pants/bitmaps/ZEBRA2.jxl`) | bitmaps | BMP/ZEBRA2/1033 |  | 499 |
 | `clothes/Zebra Sweater/lnz/CLOT_SWEATERZEBRA.clz` | lnz | CLZ/CLOT_SWEATERZEBRA/1033 |  | 2713 |
 | `clothes/Zebra Sweater/load info.json` | load info | 10/1003/1033 |  | 125 |
 | `clothes/Zebra Sweater/pe/.data.bin` | pe |  |  | 4096 |
@@ -9626,7 +9626,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/bunnyz/Bunny/animations/BN7.bdt` (same bytes as `species/catz/animations/CAT469.bdt`) | animations | BDT/BN7/1033 |  | 4248 |
 | `breeds/bunnyz/Bunny/animations/BN8.bdt` (same bytes as `species/catz/animations/CAT68.bdt`) | animations | BDT/BN8/1033 |  | 13964 |
 | `breeds/bunnyz/Bunny/animations/BN9.bdt` | animations | BDT/BN9/1033 |  | 7630 |
-| `breeds/bunnyz/Bunny/bitmaps/COTTON.bmp` (same bytes as `common/bitmaps/COTTON.bmp`) | bitmaps | BMP/COTTON/1033 |  | 10690 |
+| `breeds/bunnyz/Bunny/bitmaps/COTTON.jxl` (same bytes as `common/bitmaps/COTTON.jxl`) | bitmaps | BMP/COTTON/1033 |  | 1558 |
 | `breeds/bunnyz/Bunny/lnz/BN.lnz` | lnz | LNZ/BN/1033 |  | 13519 |
 | `breeds/bunnyz/Bunny/lnz/BNKIT.lnz` | lnz | LNZ/BNKIT/1033 |  | 944 |
 | `breeds/bunnyz/Bunny/lnz/BUNNYALBINO.lnz` (same bytes as `rooms/Fantasy Castle/lnz/BN-FANTCASTHOST.lnz`) | lnz | LNZ/BUNNYALBINO/1033 |  | 13437 |
@@ -9658,7 +9658,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/bunnyz/Bunny/text/BNSND.txt` | text | TXT/BNSND/1033 |  | 12281 |
 | `breeds/bunnyz/Bunny/text/BUNNYALBINO.txt` | text | TXT/BUNNYALBINO/1033 |  | 81 |
 | `breeds/bunnyz/Bunny/text/BUNNYSND.txt` (same bytes as `species/catz/text/CATSND.txt`) | text | TXT/BUNNYSND/1033 |  | 8099 |
-| `breeds/catz/Alley Cat/bitmaps/SCAMP.bmp` | bitmaps | BMP/SCAMP/1033 |  | 10688 |
+| `breeds/catz/Alley Cat/bitmaps/SCAMP.jxl` | bitmaps | BMP/SCAMP/1033 |  | 3558 |
 | `breeds/catz/Alley Cat/lnz/AC.lnz` | lnz | LNZ/AC/1033 |  | 16956 |
 | `breeds/catz/Alley Cat/lnz/ACKIT.lnz` | lnz | LNZ/ACKIT/1033 |  | 388 |
 | `breeds/catz/Alley Cat/lnz/RAW_AC.lnz` | lnz | LNZ/RAW_AC/1033 |  | 253 |
@@ -9784,8 +9784,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Alley Cat/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 95 |
 | `breeds/catz/Alley Cat/text/ACSND.txt` | text | TXT/ACSND/1033 |  | 15504 |
 | `breeds/catz/Alley Cat/text/BEVENT_CAT_AC.txt` | text | TXT/BEVENT_CAT_AC/1033 |  | 43 |
-| `breeds/catz/B+W Shorthair/bitmaps/POUNCER.bmp` | bitmaps | BMP/POUNCER/1033 |  | 10688 |
-| `breeds/catz/B+W Shorthair/bitmaps/SHORTHAIRS_032B_032Y_032N.bmp` (same bytes as `breeds/catz/B+W Shorthair/bitmaps/POUNCER.bmp`) | bitmaps | BMP/SHORTHAIRS_032B_032Y_032N/1033 |  | 10688 |
+| `breeds/catz/B+W Shorthair/bitmaps/POUNCER.jxl` | bitmaps | BMP/POUNCER/1033 |  | 1908 |
+| `breeds/catz/B+W Shorthair/bitmaps/SHORTHAIRS_032B_032Y_032N.jxl` (same bytes as `breeds/catz/B+W Shorthair/bitmaps/POUNCER.jxl`) | bitmaps | BMP/SHORTHAIRS_032B_032Y_032N/1033 |  | 1908 |
 | `breeds/catz/B+W Shorthair/lnz/BW.lnz` | lnz | LNZ/BW/1033 |  | 15139 |
 | `breeds/catz/B+W Shorthair/lnz/BWKIT.lnz` | lnz | LNZ/BWKIT/1033 |  | 901 |
 | `breeds/catz/B+W Shorthair/load info.json` | load info | 10/1003/1033 |  | 111 |
@@ -9848,7 +9848,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/B+W Shorthair/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 101 |
 | `breeds/catz/B+W Shorthair/text/BEVENT_CAT_BW.txt` | text | TXT/BEVENT_CAT_BW/1033 |  | 43 |
 | `breeds/catz/B+W Shorthair/text/BWSND.txt` | text | TXT/BWSND/1033 |  | 14996 |
-| `breeds/catz/Calico/bitmaps/JESTER.bmp` | bitmaps | BMP/JESTER/1033 |  | 10688 |
+| `breeds/catz/Calico/bitmaps/JESTER.jxl` | bitmaps | BMP/JESTER/1033 |  | 2400 |
 | `breeds/catz/Calico/lnz/CA.lnz` | lnz | LNZ/CA/1033 |  | 18755 |
 | `breeds/catz/Calico/lnz/CAKIT.lnz` | lnz | LNZ/CAKIT/1033 |  | 806 |
 | `breeds/catz/Calico/load info.json` | load info | 10/1003/1033 |  | 105 |
@@ -9919,7 +9919,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Calico/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 93 |
 | `breeds/catz/Calico/text/BEVENT_CAT_CA.txt` | text | TXT/BEVENT_CAT_CA/1033 |  | 43 |
 | `breeds/catz/Calico/text/CASND.txt` | text | TXT/CASND/1033 |  | 15219 |
-| `breeds/catz/Chinchilla Persian/bitmaps/SNOWBALL.bmp` | bitmaps | BMP/SNOWBALL/1033 |  | 10688 |
+| `breeds/catz/Chinchilla Persian/bitmaps/SNOWBALL.jxl` | bitmaps | BMP/SNOWBALL/1033 |  | 2413 |
 | `breeds/catz/Chinchilla Persian/lnz/RD.lnz` | lnz | LNZ/RD/1033 |  | 14525 |
 | `breeds/catz/Chinchilla Persian/lnz/RDKIT.lnz` | lnz | LNZ/RDKIT/1033 |  | 3314 |
 | `breeds/catz/Chinchilla Persian/load info.json` | load info | 10/1003/1033 |  | 108 |
@@ -10039,7 +10039,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Chinchilla Persian/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 107 |
 | `breeds/catz/Chinchilla Persian/text/BEVENT_CAT_RD.txt` | text | TXT/BEVENT_CAT_RD/1033 |  | 43 |
 | `breeds/catz/Chinchilla Persian/text/RDSND.txt` | text | TXT/RDSND/1033 |  | 16526 |
-| `breeds/catz/Desert Lynx/bitmaps/LEO.bmp` | bitmaps | BMP/LEO/1033 |  | 10692 |
+| `breeds/catz/Desert Lynx/bitmaps/LEO.jxl` | bitmaps | BMP/LEO/1033 |  | 2751 |
 | `breeds/catz/Desert Lynx/lnz/DL.lnz` | lnz | LNZ/DL/1033 |  | 14876 |
 | `breeds/catz/Desert Lynx/lnz/DLKIT.lnz` | lnz | LNZ/DLKIT/1033 |  | 1072 |
 | `breeds/catz/Desert Lynx/load info.json` | load info | 10/1003/1033 |  | 107 |
@@ -10084,7 +10084,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Desert Lynx/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 95 |
 | `breeds/catz/Desert Lynx/text/BEVENT_CAT_DL.txt` | text | TXT/BEVENT_CAT_DL/1033 |  | 43 |
 | `breeds/catz/Desert Lynx/text/DLSND.txt` | text | TXT/DLSND/1033 |  | 14993 |
-| `breeds/catz/Egyptian Mau/bitmaps/MAU.bmp` | bitmaps | BMP/MAU/1033 |  | 10692 |
+| `breeds/catz/Egyptian Mau/bitmaps/MAU.jxl` | bitmaps | BMP/MAU/1033 |  | 2143 |
 | `breeds/catz/Egyptian Mau/lnz/EM.lnz` | lnz | LNZ/EM/1033 |  | 15848 |
 | `breeds/catz/Egyptian Mau/lnz/EMKIT.lnz` | lnz | LNZ/EMKIT/1033 |  | 950 |
 | `breeds/catz/Egyptian Mau/load info.json` | load info | 10/1003/1033 |  | 108 |
@@ -10174,7 +10174,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Egyptian Mau/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 96 |
 | `breeds/catz/Egyptian Mau/text/BEVENT_CAT_EM.txt` | text | TXT/BEVENT_CAT_EM/1033 |  | 43 |
 | `breeds/catz/Egyptian Mau/text/EMSND.txt` | text | TXT/EMSND/1033 |  | 14968 |
-| `breeds/catz/Honey Bear/bitmaps/HONEY.bmp` | bitmaps | BMP/HONEY/1033 |  | 10692 |
+| `breeds/catz/Honey Bear/bitmaps/HONEY.jxl` | bitmaps | BMP/HONEY/1033 |  | 2656 |
 | `breeds/catz/Honey Bear/lnz/HB.lnz` | lnz | LNZ/HB/1033 |  | 16085 |
 | `breeds/catz/Honey Bear/lnz/HBKIT.lnz` | lnz | LNZ/HBKIT/1033 |  | 955 |
 | `breeds/catz/Honey Bear/load info.json` | load info | 10/1003/1033 |  | 108 |
@@ -10246,7 +10246,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Honey Bear/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 96 |
 | `breeds/catz/Honey Bear/text/BEVENT_CAT_HB.txt` | text | TXT/BEVENT_CAT_HB/1033 |  | 43 |
 | `breeds/catz/Honey Bear/text/HBSND.txt` | text | TXT/HBSND/1033 |  | 15350 |
-| `breeds/catz/Japanese Bobtail/bitmaps/BOBBY.bmp` | bitmaps | BMP/BOBBY/1033 |  | 10692 |
+| `breeds/catz/Japanese Bobtail/bitmaps/BOBBY.jxl` | bitmaps | BMP/BOBBY/1033 |  | 2005 |
 | `breeds/catz/Japanese Bobtail/lnz/JB.lnz` | lnz | LNZ/JB/1033 |  | 14917 |
 | `breeds/catz/Japanese Bobtail/lnz/JBKIT.lnz` | lnz | LNZ/JBKIT/1033 |  | 991 |
 | `breeds/catz/Japanese Bobtail/load info.json` | load info | 10/1003/1033 |  | 108 |
@@ -10302,8 +10302,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Japanese Bobtail/text/BEVENT_CAT_JB.txt` | text | TXT/BEVENT_CAT_JB/1033 |  | 43 |
 | `breeds/catz/Japanese Bobtail/text/DESCRIPTION.txt` | text | TXT/DESCRIPTION/1033 |  | 24 |
 | `breeds/catz/Japanese Bobtail/text/JBSND.txt` | text | TXT/JBSND/1033 |  | 15105 |
-| `breeds/catz/Maine Coon/bitmaps/FRISKY.bmp` | bitmaps | BMP/FRISKY/1033 |  | 10688 |
-| `breeds/catz/Maine Coon/bitmaps/MAINE_032COON.bmp` (same bytes as `breeds/catz/Maine Coon/bitmaps/FRISKY.bmp`) | bitmaps | BMP/MAINE_032COON/1033 |  | 10688 |
+| `breeds/catz/Maine Coon/bitmaps/FRISKY.jxl` | bitmaps | BMP/FRISKY/1033 |  | 4836 |
+| `breeds/catz/Maine Coon/bitmaps/MAINE_032COON.jxl` (same bytes as `breeds/catz/Maine Coon/bitmaps/FRISKY.jxl`) | bitmaps | BMP/MAINE_032COON/1033 |  | 4836 |
 | `breeds/catz/Maine Coon/lnz/MC.lnz` | lnz | LNZ/MC/1033 |  | 15668 |
 | `breeds/catz/Maine Coon/lnz/MCKIT.lnz` | lnz | LNZ/MCKIT/1033 |  | 948 |
 | `breeds/catz/Maine Coon/load info.json` | load info | 10/1003/1033 |  | 108 |
@@ -10372,7 +10372,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Maine Coon/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 97 |
 | `breeds/catz/Maine Coon/text/BEVENT_CAT_MC.txt` | text | TXT/BEVENT_CAT_MC/1033 |  | 43 |
 | `breeds/catz/Maine Coon/text/MCSND.txt` | text | TXT/MCSND/1033 |  | 15184 |
-| `breeds/catz/Orange Shorthair/bitmaps/SCAREDY.bmp` | bitmaps | BMP/SCAREDY/1033 |  | 10688 |
+| `breeds/catz/Orange Shorthair/bitmaps/SCAREDY.jxl` | bitmaps | BMP/SCAREDY/1033 |  | 2629 |
 | `breeds/catz/Orange Shorthair/lnz/OR.lnz` | lnz | LNZ/OR/1033 |  | 13959 |
 | `breeds/catz/Orange Shorthair/lnz/ORKIT.lnz` | lnz | LNZ/ORKIT/1033 |  | 594 |
 | `breeds/catz/Orange Shorthair/load info.json` | load info | 10/1003/1033 |  | 111 |
@@ -10444,8 +10444,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Orange Shorthair/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 104 |
 | `breeds/catz/Orange Shorthair/text/BEVENT_CAT_OR.txt` | text | TXT/BEVENT_CAT_OR/1033 |  | 43 |
 | `breeds/catz/Orange Shorthair/text/ORSND.txt` | text | TXT/ORSND/1033 |  | 14806 |
-| `breeds/catz/Persian/bitmaps/HOMEBODY.bmp` | bitmaps | BMP/HOMEBODY/1033 |  | 10688 |
-| `breeds/catz/Persian/bitmaps/PERSA.bmp` (same bytes as `breeds/catz/Persian/bitmaps/HOMEBODY.bmp`) | bitmaps | BMP/PERSA/1033 |  | 10688 |
+| `breeds/catz/Persian/bitmaps/HOMEBODY.jxl` | bitmaps | BMP/HOMEBODY/1033 |  | 2320 |
+| `breeds/catz/Persian/bitmaps/PERSA.jxl` (same bytes as `breeds/catz/Persian/bitmaps/HOMEBODY.jxl`) | bitmaps | BMP/PERSA/1033 |  | 2320 |
 | `breeds/catz/Persian/lnz/PR.lnz` | lnz | LNZ/PR/1033 |  | 14934 |
 | `breeds/catz/Persian/lnz/PRKIT.lnz` | lnz | LNZ/PRKIT/1033 |  | 717 |
 | `breeds/catz/Persian/load info.json` | load info | 10/1003/1033 |  | 108 |
@@ -10522,7 +10522,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Persian/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 96 |
 | `breeds/catz/Persian/text/BEVENT_CAT_PR.txt` | text | TXT/BEVENT_CAT_PR/1033 |  | 43 |
 | `breeds/catz/Persian/text/PRSND.txt` | text | TXT/PRSND/1033 |  | 15129 |
-| `breeds/catz/Russian Blue/bitmaps/WHISPER.bmp` | bitmaps | BMP/WHISPER/1033 |  | 10688 |
+| `breeds/catz/Russian Blue/bitmaps/WHISPER.jxl` | bitmaps | BMP/WHISPER/1033 |  | 1913 |
 | `breeds/catz/Russian Blue/lnz/RB.lnz` | lnz | LNZ/RB/1033 |  | 14197 |
 | `breeds/catz/Russian Blue/lnz/RBKIT.lnz` | lnz | LNZ/RBKIT/1033 |  | 1075 |
 | `breeds/catz/Russian Blue/load info.json` | load info | 10/1003/1033 |  | 111 |
@@ -10612,7 +10612,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Russian Blue/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 100 |
 | `breeds/catz/Russian Blue/text/BEVENT_CAT_RB.txt` | text | TXT/BEVENT_CAT_RB/1033 |  | 43 |
 | `breeds/catz/Russian Blue/text/RBSND.txt` | text | TXT/RBSND/1033 |  | 14967 |
-| `breeds/catz/Scottish Fold/bitmaps/PIXIE.bmp` | bitmaps | BMP/PIXIE/1033 |  | 10692 |
+| `breeds/catz/Scottish Fold/bitmaps/PIXIE.jxl` | bitmaps | BMP/PIXIE/1033 |  | 2597 |
 | `breeds/catz/Scottish Fold/lnz/SF.lnz` | lnz | LNZ/SF/1033 |  | 16324 |
 | `breeds/catz/Scottish Fold/lnz/SFKIT.lnz` | lnz | LNZ/SFKIT/1033 |  | 948 |
 | `breeds/catz/Scottish Fold/load info.json` | load info | 10/1003/1033 |  | 110 |
@@ -10674,7 +10674,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Scottish Fold/text/BEVENT_CAT_SF.txt` | text | TXT/BEVENT_CAT_SF/1033 |  | 43 |
 | `breeds/catz/Scottish Fold/text/DESCRIPTION.txt` | text | TXT/DESCRIPTION/1033 |  | 20 |
 | `breeds/catz/Scottish Fold/text/SFSND.txt` | text | TXT/SFSND/1033 |  | 15166 |
-| `breeds/catz/Siamese/bitmaps/SOPHISTO.bmp` | bitmaps | BMP/SOPHISTO/1033 |  | 10688 |
+| `breeds/catz/Siamese/bitmaps/SOPHISTO.jxl` | bitmaps | BMP/SOPHISTO/1033 |  | 1826 |
 | `breeds/catz/Siamese/lnz/SI.lnz` | lnz | LNZ/SI/1033 |  | 15224 |
 | `breeds/catz/Siamese/lnz/SIKIT.lnz` | lnz | LNZ/SIKIT/1033 |  | 983 |
 | `breeds/catz/Siamese/load info.json` | load info | 10/1003/1033 |  | 108 |
@@ -10744,7 +10744,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Siamese/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 96 |
 | `breeds/catz/Siamese/text/BEVENT_CAT_SI.txt` | text | TXT/BEVENT_CAT_SI/1033 |  | 43 |
 | `breeds/catz/Siamese/text/SISND.txt` | text | TXT/SISND/1033 |  | 14910 |
-| `breeds/catz/Tabby/bitmaps/TIGER.bmp` | bitmaps | BMP/TIGER/1033 |  | 10688 |
+| `breeds/catz/Tabby/bitmaps/TIGER.jxl` | bitmaps | BMP/TIGER/1033 |  | 2518 |
 | `breeds/catz/Tabby/lnz/TA.lnz` | lnz | LNZ/TA/1033 |  | 17818 |
 | `breeds/catz/Tabby/lnz/TAKIT.lnz` | lnz | LNZ/TAKIT/1033 |  | 1160 |
 | `breeds/catz/Tabby/load info.json` | load info | 10/1003/1033 |  | 103 |
@@ -10818,7 +10818,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Tabby/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 91 |
 | `breeds/catz/Tabby/text/BEVENT_CAT_TA.txt` | text | TXT/BEVENT_CAT_TA/1033 |  | 43 |
 | `breeds/catz/Tabby/text/TASND.txt` | text | TXT/TASND/1033 |  | 15137 |
-| `breeds/dogz/Bulldog/bitmaps/JOWLZ.bmp` | bitmaps | BMP/JOWLZ/1033 |  | 10688 |
+| `breeds/dogz/Bulldog/bitmaps/JOWLZ.jxl` | bitmaps | BMP/JOWLZ/1033 |  | 2131 |
 | `breeds/dogz/Bulldog/lnz/BD.lnz` | lnz | LNZ/BD/1033 |  | 18554 |
 | `breeds/dogz/Bulldog/lnz/BDPUP.lnz` | lnz | LNZ/BDPUP/1033 |  | 609 |
 | `breeds/dogz/Bulldog/load info.json` | load info | 10/1003/1033 |  | 105 |
@@ -10902,7 +10902,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Bulldog/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 93 |
 | `breeds/dogz/Bulldog/text/BDSND.txt` | text | TXT/BDSND/1033 |  | 19518 |
 | `breeds/dogz/Bulldog/text/BEVENT_DOG_BD.txt` | text | TXT/BEVENT_DOG_BD/1033 |  | 43 |
-| `breeds/dogz/Chihuahua/bitmaps/CHICHI.bmp` | bitmaps | BMP/CHICHI/1033 |  | 10688 |
+| `breeds/dogz/Chihuahua/bitmaps/CHICHI.jxl` | bitmaps | BMP/CHICHI/1033 |  | 1422 |
 | `breeds/dogz/Chihuahua/lnz/CH.lnz` | lnz | LNZ/CH/1033 |  | 22251 |
 | `breeds/dogz/Chihuahua/lnz/CHPUP.lnz` | lnz | LNZ/CHPUP/1033 |  | 573 |
 | `breeds/dogz/Chihuahua/load info.json` | load info | 10/1003/1033 |  | 108 |
@@ -10980,7 +10980,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Chihuahua/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 96 |
 | `breeds/dogz/Chihuahua/text/BEVENT_DOG_CH.txt` | text | TXT/BEVENT_DOG_CH/1033 |  | 43 |
 | `breeds/dogz/Chihuahua/text/CHSND.txt` | text | TXT/CHSND/1033 |  | 19589 |
-| `breeds/dogz/Dachshund/bitmaps/OSCAR.bmp` | bitmaps | BMP/OSCAR/1033 |  | 10688 |
+| `breeds/dogz/Dachshund/bitmaps/OSCAR.jxl` | bitmaps | BMP/OSCAR/1033 |  | 1611 |
 | `breeds/dogz/Dachshund/lnz/DH.lnz` | lnz | LNZ/DH/1033 |  | 22320 |
 | `breeds/dogz/Dachshund/lnz/DHPUP.lnz` | lnz | LNZ/DHPUP/1033 |  | 413 |
 | `breeds/dogz/Dachshund/load info.json` | load info | 10/1003/1033 |  | 107 |
@@ -11062,7 +11062,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Dachshund/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 95 |
 | `breeds/dogz/Dachshund/text/BEVENT_DOG_DH.txt` | text | TXT/BEVENT_DOG_DH/1033 |  | 43 |
 | `breeds/dogz/Dachshund/text/DHSND.txt` | text | TXT/DHSND/1033 |  | 19358 |
-| `breeds/dogz/Dalmatian/bitmaps/SPOT.bmp` | bitmaps | BMP/SPOT/1033 |  | 10688 |
+| `breeds/dogz/Dalmatian/bitmaps/SPOT.jxl` | bitmaps | BMP/SPOT/1033 |  | 2045 |
 | `breeds/dogz/Dalmatian/lnz/DM.lnz` | lnz | LNZ/DM/1033 |  | 23534 |
 | `breeds/dogz/Dalmatian/lnz/DMPUP.lnz` | lnz | LNZ/DMPUP/1033 |  | 595 |
 | `breeds/dogz/Dalmatian/load info.json` | load info | 10/1003/1033 |  | 106 |
@@ -11140,7 +11140,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Dalmatian/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 94 |
 | `breeds/dogz/Dalmatian/text/BEVENT_DOG_DM.txt` | text | TXT/BEVENT_DOG_DM/1033 |  | 43 |
 | `breeds/dogz/Dalmatian/text/DMSND.txt` | text | TXT/DMSND/1033 |  | 19352 |
-| `breeds/dogz/German Shepherd/bitmaps/MAX.bmp` | bitmaps | BMP/MAX/1033 |  | 10692 |
+| `breeds/dogz/German Shepherd/bitmaps/MAX.jxl` | bitmaps | BMP/MAX/1033 |  | 1938 |
 | `breeds/dogz/German Shepherd/lnz/GS.lnz` | lnz | LNZ/GS/1033 |  | 18790 |
 | `breeds/dogz/German Shepherd/lnz/GSPUP.lnz` | lnz | LNZ/GSPUP/1033 |  | 603 |
 | `breeds/dogz/German Shepherd/load info.json` | load info | 10/1003/1033 |  | 107 |
@@ -11258,7 +11258,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/German Shepherd/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 99 |
 | `breeds/dogz/German Shepherd/text/BEVENT_DOG_GS.txt` | text | TXT/BEVENT_DOG_GS/1033 |  | 43 |
 | `breeds/dogz/German Shepherd/text/GSSND.txt` | text | TXT/GSSND/1033 |  | 19585 |
-| `breeds/dogz/Golden Retriever/bitmaps/GOLDIE.bmp` | bitmaps | BMP/GOLDIE/1033 |  | 10692 |
+| `breeds/dogz/Golden Retriever/bitmaps/GOLDIE.jxl` | bitmaps | BMP/GOLDIE/1033 |  | 2270 |
 | `breeds/dogz/Golden Retriever/lnz/GR.lnz` | lnz | LNZ/GR/1033 |  | 19298 |
 | `breeds/dogz/Golden Retriever/lnz/GRPUP.lnz` | lnz | LNZ/GRPUP/1033 |  | 610 |
 | `breeds/dogz/Golden Retriever/load info.json` | load info | 10/1003/1033 |  | 114 |
@@ -11324,7 +11324,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Golden Retriever/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 103 |
 | `breeds/dogz/Golden Retriever/text/BEVENT_DOG_GR.txt` | text | TXT/BEVENT_DOG_GR/1033 |  | 43 |
 | `breeds/dogz/Golden Retriever/text/GRSND.txt` | text | TXT/GRSND/1033 |  | 19590 |
-| `breeds/dogz/Great Dane/bitmaps/BOOTZ.bmp` | bitmaps | BMP/BOOTZ/1033 |  | 10688 |
+| `breeds/dogz/Great Dane/bitmaps/BOOTZ.jxl` | bitmaps | BMP/BOOTZ/1033 |  | 1777 |
 | `breeds/dogz/Great Dane/lnz/GD.lnz` | lnz | LNZ/GD/1033 |  | 20639 |
 | `breeds/dogz/Great Dane/lnz/GDPUP.lnz` | lnz | LNZ/GDPUP/1033 |  | 621 |
 | `breeds/dogz/Great Dane/load info.json` | load info | 10/1003/1033 |  | 107 |
@@ -11417,7 +11417,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Great Dane/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 96 |
 | `breeds/dogz/Great Dane/text/BEVENT_DOG_GD.txt` | text | TXT/BEVENT_DOG_GD/1033 |  | 43 |
 | `breeds/dogz/Great Dane/text/GDSND.txt` | text | TXT/GDSND/1033 |  | 19574 |
-| `breeds/dogz/Jack Russell/bitmaps/SPORT.bmp` | bitmaps | BMP/SPORT/1033 |  | 10692 |
+| `breeds/dogz/Jack Russell/bitmaps/SPORT.jxl` | bitmaps | BMP/SPORT/1033 |  | 2266 |
 | `breeds/dogz/Jack Russell/lnz/JR.lnz` | lnz | LNZ/JR/1033 |  | 18555 |
 | `breeds/dogz/Jack Russell/lnz/JRPUP.lnz` | lnz | LNZ/JRPUP/1033 |  | 604 |
 | `breeds/dogz/Jack Russell/load info.json` | load info | 10/1003/1033 |  | 108 |
@@ -11483,7 +11483,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Jack Russell/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 98 |
 | `breeds/dogz/Jack Russell/text/BEVENT_DOG_JR.txt` | text | TXT/BEVENT_DOG_JR/1033 |  | 43 |
 | `breeds/dogz/Jack Russell/text/JRSND.txt` | text | TXT/JRSND/1033 |  | 19447 |
-| `breeds/dogz/Labrador/bitmaps/LUCKY.bmp` | bitmaps | BMP/LUCKY/1033 |  | 10688 |
+| `breeds/dogz/Labrador/bitmaps/LUCKY.jxl` | bitmaps | BMP/LUCKY/1033 |  | 2632 |
 | `breeds/dogz/Labrador/lnz/LR.lnz` | lnz | LNZ/LR/1033 |  | 22525 |
 | `breeds/dogz/Labrador/lnz/LRPUP.lnz` | lnz | LNZ/LRPUP/1033 |  | 1955 |
 | `breeds/dogz/Labrador/load info.json` | load info | 10/1003/1033 |  | 106 |
@@ -11607,7 +11607,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Labrador/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 94 |
 | `breeds/dogz/Labrador/text/BEVENT_DOG_LR.txt` | text | TXT/BEVENT_DOG_LR/1033 |  | 43 |
 | `breeds/dogz/Labrador/text/LRSND.txt` | text | TXT/LRSND/1033 |  | 19536 |
-| `breeds/dogz/Mutt/bitmaps/SCRAPPY.bmp` | bitmaps | BMP/SCRAPPY/1033 |  | 10688 |
+| `breeds/dogz/Mutt/bitmaps/SCRAPPY.jxl` | bitmaps | BMP/SCRAPPY/1033 |  | 2350 |
 | `breeds/dogz/Mutt/lnz/MT.lnz` | lnz | LNZ/MT/1033 |  | 17653 |
 | `breeds/dogz/Mutt/lnz/MTPUP.lnz` | lnz | LNZ/MTPUP/1033 |  | 564 |
 | `breeds/dogz/Mutt/load info.json` | load info | 10/1003/1033 |  | 104 |
@@ -11682,7 +11682,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Mutt/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 92 |
 | `breeds/dogz/Mutt/text/BEVENT_DOG_MT.txt` | text | TXT/BEVENT_DOG_MT/1033 |  | 43 |
 | `breeds/dogz/Mutt/text/MTSND.txt` | text | TXT/MTSND/1033 |  | 19544 |
-| `breeds/dogz/Papillon/bitmaps/PAPPY.bmp` | bitmaps | BMP/PAPPY/1033 |  | 10692 |
+| `breeds/dogz/Papillon/bitmaps/PAPPY.jxl` | bitmaps | BMP/PAPPY/1033 |  | 3010 |
 | `breeds/dogz/Papillon/lnz/PA.lnz` | lnz | LNZ/PA/1033 |  | 20969 |
 | `breeds/dogz/Papillon/lnz/PAPUP.lnz` | lnz | LNZ/PAPUP/1033 |  | 577 |
 | `breeds/dogz/Papillon/load info.json` | load info | 10/1003/1033 |  | 107 |
@@ -11762,7 +11762,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Papillon/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 94 |
 | `breeds/dogz/Papillon/text/BEVENT_DOG_PA.txt` | text | TXT/BEVENT_DOG_PA/1033 |  | 43 |
 | `breeds/dogz/Papillon/text/PASND.txt` | text | TXT/PASND/1033 |  | 19617 |
-| `breeds/dogz/Poodle/bitmaps/FIFI.bmp` | bitmaps | BMP/FIFI/1033 |  | 10688 |
+| `breeds/dogz/Poodle/bitmaps/FIFI.jxl` | bitmaps | BMP/FIFI/1033 |  | 3785 |
 | `breeds/dogz/Poodle/lnz/PD.lnz` | lnz | LNZ/PD/1033 |  | 25217 |
 | `breeds/dogz/Poodle/lnz/PDPUP.lnz` | lnz | LNZ/PDPUP/1033 |  | 840 |
 | `breeds/dogz/Poodle/lnz/RAW_PD.lnz` | lnz | LNZ/RAW_PD/1033 |  | 35214 |
@@ -11860,7 +11860,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Poodle/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 91 |
 | `breeds/dogz/Poodle/text/BEVENT_DOG_PD.txt` | text | TXT/BEVENT_DOG_PD/1033 |  | 43 |
 | `breeds/dogz/Poodle/text/PDSND.txt` | text | TXT/PDSND/1033 |  | 18742 |
-| `breeds/dogz/Pug/bitmaps/PUGGY.bmp` | bitmaps | BMP/PUGGY/1033 |  | 10692 |
+| `breeds/dogz/Pug/bitmaps/PUGGY.jxl` | bitmaps | BMP/PUGGY/1033 |  | 1383 |
 | `breeds/dogz/Pug/lnz/PU.lnz` | lnz | LNZ/PU/1033 |  | 15454 |
 | `breeds/dogz/Pug/lnz/PUPUP.lnz` | lnz | LNZ/PUPUP/1033 |  | 582 |
 | `breeds/dogz/Pug/load info.json` | load info | 10/1003/1033 |  | 101 |
@@ -11943,8 +11943,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Pug/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 89 |
 | `breeds/dogz/Pug/text/BEVENT_DOG_PU.txt` | text | TXT/BEVENT_DOG_PU/1033 |  | 43 |
 | `breeds/dogz/Pug/text/PUSND.txt` | text | TXT/PUSND/1033 |  | 19519 |
-| `breeds/dogz/Scottie/bitmaps/CHIP.bmp` | bitmaps | BMP/CHIP/1033 |  | 10688 |
-| `breeds/dogz/Scottie/bitmaps/ESCOC_233S.bmp` (same bytes as `breeds/dogz/Scottie/bitmaps/CHIP.bmp`) | bitmaps | BMP/ESCOC_233S/1033 |  | 10688 |
+| `breeds/dogz/Scottie/bitmaps/CHIP.jxl` | bitmaps | BMP/CHIP/1033 |  | 1643 |
+| `breeds/dogz/Scottie/bitmaps/ESCOC_233S.jxl` (same bytes as `breeds/dogz/Scottie/bitmaps/CHIP.jxl`) | bitmaps | BMP/ESCOC_233S/1033 |  | 1643 |
 | `breeds/dogz/Scottie/lnz/SC.lnz` | lnz | LNZ/SC/1033 |  | 15094 |
 | `breeds/dogz/Scottie/lnz/SCPUP.lnz` | lnz | LNZ/SCPUP/1033 |  | 550 |
 | `breeds/dogz/Scottie/load info.json` | load info | 10/1003/1033 |  | 103 |
@@ -12015,7 +12015,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Scottie/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 92 |
 | `breeds/dogz/Scottie/text/BEVENT_DOG_SC.txt` | text | TXT/BEVENT_DOG_SC/1033 |  | 43 |
 | `breeds/dogz/Scottie/text/SCSND.txt` | text | TXT/SCSND/1033 |  | 19474 |
-| `breeds/dogz/Sheepdog/bitmaps/RUFUS.bmp` | bitmaps | BMP/RUFUS/1033 |  | 10692 |
+| `breeds/dogz/Sheepdog/bitmaps/RUFUS.jxl` | bitmaps | BMP/RUFUS/1033 |  | 2313 |
 | `breeds/dogz/Sheepdog/lnz/SD.lnz` | lnz | LNZ/SD/1033 |  | 17741 |
 | `breeds/dogz/Sheepdog/lnz/SDPUP.lnz` | lnz | LNZ/SDPUP/1033 |  | 352 |
 | `breeds/dogz/Sheepdog/load info.json` | load info | 10/1003/1033 |  | 106 |
@@ -12156,7 +12156,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Sheepdog/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 94 |
 | `breeds/dogz/Sheepdog/text/BEVENT_DOG_SD.txt` | text | TXT/BEVENT_DOG_SD/1033 |  | 43 |
 | `breeds/dogz/Sheepdog/text/SDSND.txt` | text | TXT/SDSND/1033 |  | 19442 |
-| `breeds/pigz/Pig/bitmaps/WILBUR.bmp` | bitmaps | BMP/WILBUR/1033 |  | 10692 |
+| `breeds/pigz/Pig/bitmaps/WILBUR.jxl` | bitmaps | BMP/WILBUR/1033 |  | 2059 |
 | `breeds/pigz/Pig/lnz/PG.lnz` | lnz | LNZ/PG/1033 |  | 21917 |
 | `breeds/pigz/Pig/lnz/PGBABY.lnz` | lnz | LNZ/PGBABY/1033 |  | 527 |
 | `breeds/pigz/Pig/load info.json` | load info | 10/1003/1033 |  | 102 |

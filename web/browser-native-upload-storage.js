@@ -9,6 +9,10 @@
 // started from, and a removal removes it only then, so two tabs cannot silently undo each other's copy; a failed or
 // conflicting write keeps the prior record (browser-native-photo-storage.js). A file deleted from its folder in the
 // game (DeleteFileA, or MoveFileA away) is removed from the store, so it stays gone after a reload.
+// A BMP in Uploads is committed with its bytes and kept as its JPEG XL package afterwards ({jxl, sum, size} in place
+// of bytes, browser-picture-keep.js; plain marks one that does not pack); its content ID stays the file's SHA-256, and
+// the game, the backup and loadFiles get the file's own bytes.
+import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptSize,createBrowserPictureFiles,createBrowserPictureConversion} from './browser-picture-keep.js';
 export const BROWSER_UPLOAD_DATABASE='petz-native.uploads.v1';
 export const BROWSER_UPLOAD_FOLDERS=Object.freeze({'Uploads':'C:\\Uploads','Playscene Editor':'C:\\Petz\\Resource\\Playscene Editor'});
 export const BROWSER_UPLOAD_MAX_BYTES=64*1024*1024;
@@ -25,7 +29,10 @@ function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger
 // The Add Sound Files panel keeps only files CWave::QuickCheckValid 43c180 accepts (RIFF....WAVE).
 function contents(folder,bytes){if(!(bytes instanceof Uint8Array)||bytes.length>BROWSER_UPLOAD_MAX_BYTES)throw Error('Upload storage requires a file of at most 64 MiB.');if(folder==='Playscene Editor'&&!(bytes.length>=12&&String.fromCharCode(...bytes.subarray(0,4))==='RIFF'&&String.fromCharCode(...bytes.subarray(8,12))==='WAVE'))throw Error('Upload storage keeps only RIFF/WAVE files in the Playscene Editor folder.');}
 function record(row){if(!row||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||keyOf(row.folder,row.name)!==row.key||!hash(row.id))throw Error('Invalid upload storage record.');return{ordinal:row.ordinal,key:row.key,folder:row.folder,name:row.name,id:row.id,stat:timestamps(row.stat),path:BROWSER_UPLOAD_FOLDERS[row.folder]+'\\'+nativeName(row.name)};}
-async function verified(row){const entry=record(row);contents(entry.folder,row.bytes);if(await digest(row.bytes)!==entry.id)throw Error('Stored upload checksum mismatch.');return{...entry,bytes:row.bytes.slice()};}
+const waits=row=>row?.bytes instanceof Uint8Array&&!row.plain&&row.folder==='Uploads'&&row.bytes[0]===0x42&&row.bytes[1]===0x4d;
+// A row at rest: its record, and that it holds the file of its ID (a package by its own SHA-256, not decoded).
+async function rested(row){const entry=record(row);if(row.jxl===undefined)contents(entry.folder,row.bytes);else if(entry.folder!=='Uploads'||browserPictureKeptSize(row)===null)throw Error('Invalid upload storage record.');if(!await browserPictureKeptCheck(row,entry.id))throw Error('Stored upload checksum mismatch.');return entry;}
+async function verified(row,keeper){const entry=await rested(row);if(row.bytes)return{...entry,bytes:row.bytes.slice()};let bytes;try{bytes=await keeper.unpack(row.jxl);}catch(error){throw error?.unavailable?error:Error('Stored upload checksum mismatch.');}contents(entry.folder,bytes);return{...entry,bytes};}
 const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
 // A backup names each file by its folder: Uploads\<name> (C:\Uploads) or Resource\Playscene Editor\<name> (below
 // C:\Petz); one name component only, so no entry can leave its folder.
@@ -43,7 +50,8 @@ export async function browserUploadBackupEntries(list,files){
  }
  return entries;
 }
-export async function openBrowserNativeUploadStorage({name=BROWSER_UPLOAD_DATABASE,indexedDB=globalThis.indexedDB}={}){
+// keeper: the codec service that packs and unpacks (browser-picture-keep.js).
+export async function openBrowserNativeUploadStorage({name=BROWSER_UPLOAD_DATABASE,indexedDB=globalThis.indexedDB,keeper=browserPictureKeeper()}={}){
  if(!indexedDB||typeof name!=='string'||!name)throw Error('Upload storage requires IndexedDB and a database name.');
  const db=await new Promise((resolve,reject)=>{const request=indexedDB.open(name,1);let failed=false;
   const fail=e=>{failed=true;reject(e);};request.onblocked=()=>fail(Error('Upload storage is blocked by another tab.'));request.onerror=()=>fail(request.error);
@@ -60,8 +68,24 @@ export async function openBrowserNativeUploadStorage({name=BROWSER_UPLOAD_DATABA
  });}
  function close(){if(closed)return;closed=true;for(const tx of active){try{tx.abort();}catch(e){if(e.name!=='InvalidStateError')throw e;}}db.close();}
  db.onversionchange=close;
- async function loadFiles({budget=null}={}){if(budget){const records=await transaction('readonly',(store,done,observe)=>{const out=[];observe(store.openCursor(),function next(cursor){if(!cursor){done(out);return;}budget.count();budget.reserve(cursor.value.bytes?.byteLength);out.push(cursor.value);cursor.continue();});});const files=[];for(const row of records)files.push(await verified(row));return files;}return Promise.all((await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done))).map(verified));}
- async function commit({folder,name,bytes,stat,expectedId}){
+ async function loadFiles({budget=null}={}){if(budget){const records=await transaction('readonly',(store,done,observe)=>{const out=[];observe(store.openCursor(),function next(cursor){if(!cursor){done(out);return;}budget.count();budget.reserve(browserPictureKeptSize(cursor.value)??undefined);out.push(cursor.value);cursor.continue();});});const files=[];for(const row of records)files.push(await verified(row,keeper));return files;}return Promise.all((await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done))).map(row=>verified(row,keeper)));}
+ // The stored files as a starting game mounts them: a packed bitmap is listed with its size and rebuilt when the game
+ // opens it (createBrowserPictureFiles). The bitmaps still kept as BMP are packed afterwards.
+ async function mountFiles(){
+  const rows=await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done)),lazy=createBrowserPictureFiles({keeper}),files=[];let packed=false;
+  for(const row of rows){const entry=await rested(row);if(row.bytes)files.push({...entry,bytes:row.bytes,owned:true});else{packed=true;files.push({...entry,...lazy.file({path:entry.path,size:row.size,stat:entry.stat,packed:row.jxl})});}}
+  // Without the decoder the game starts all the same: a packed bitmap stays listed and opens as a missing file,
+  // reported as a picture that does not unpack (createBrowserPictureFiles).
+  if(packed){try{await keeper.ready();}catch(error){console.warn('Stored uploads kept as JPEG XL cannot be opened: the picture decoder did not load.',error);}}
+  keeper.later(()=>convert());return files;
+ }
+ // convert() packs every bitmap of Uploads still kept as bytes, convert([ordinal, ...]) those (createBrowserPictureConversion).
+ const convert=createBrowserPictureConversion({keeper,stopped:()=>closed,
+  pending:()=>transaction('readonly',(store,done,observe)=>observe(store.getAll(),rows=>done(rows.filter(waits).map(row=>row.ordinal)))),
+  read:async ordinal=>{const row=await transaction('readonly',(store,done,observe)=>observe(store.get(ordinal),done));return waits(row)?{id:row.id,bytes:row.bytes}:null;},
+  write:(ordinal,value,form)=>transaction('readwrite',(store,done,observe)=>observe(store.get(ordinal),now=>{if(!waits(now)||now.id!==value.id)return;const {bytes,...rest}=now;store.put(form?{...rest,...form}:{...now,plain:true});}))});
+ async function commit(file){const entry=await write(file);if(entry.folder==='Uploads')keeper.later(()=>convert([entry.ordinal]));return entry;}
+ async function write({folder,name,bytes,stat,expectedId}){
   if(closed)throw Error('Upload storage is closed.');
   const key=keyOf(folder,name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Upload commit requires its expected prior content ID.');contents(folder,bytes);
   const owned=bytes.slice(),id=await digest(owned);
@@ -87,14 +111,14 @@ export async function openBrowserNativeUploadStorage({name=BROWSER_UPLOAD_DATABA
    next();
   });
  }
- return{loadFiles,commit,remove,restoreFiles,close};
+ return{loadFiles,mountFiles,convert,commit,remove,restoreFiles,close};
 }
 // Startup restore, the picker's files and their deletion. Stored files enter their folder before native startup
 // (a file already there is kept). added(path, bytes, stat) commits a file the page put into one of the two folders;
 // a file removed from its folder (the filesystem's change notification) is removed from the store. Writes run in
 // order and settled() resolves once they have completed; a failure is reported once through onFailure.
 export async function createBrowserNativeUploadPersistence({store,filesystem,onFailure=null}){
- const heads=new Map(),files=await store.loadFiles();
+ const heads=new Map(),files=await(store.mountFiles?store.mountFiles():store.loadFiles());
  for(const folder of Object.values(BROWSER_UPLOAD_FOLDERS))if(files.some(f=>BROWSER_UPLOAD_FOLDERS[f.folder]===folder)&&!filesystem.directoryExists(folder)&&!filesystem.createDirectory(folder))throw Error('Upload restore requires its folder.');
  for(const file of files){if(filesystem.fileExists(file.path))continue;filesystem.mountFile(file);heads.set(file.key,file);}
  const place=path=>{for(const [folder,directory]of Object.entries(BROWSER_UPLOAD_FOLDERS)){const prefix=directory.toLowerCase()+'\\';if(path.toLowerCase().startsWith(prefix)&&!path.slice(prefix.length).includes('\\'))return{folder,name:browserName(path.slice(prefix.length))};}return null;};

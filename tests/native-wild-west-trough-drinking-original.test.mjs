@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {createNativeWildWestPump} from '../web/native-wild-west-pump.js';
 import {createNativePetState37} from '../web/native-pet-state37.js';
 import {createNativeFilmstripPlayback} from '../web/native-filmstrip-playback.js';

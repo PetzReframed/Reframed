@@ -23,8 +23,8 @@ from tools.assets.kinds._graphics import bmp_dib, dib_size, file_header, game_pa
 
 KIND = "filmstrips"
 TYPES = ("FLH", "FLM")
-README = ("filmstrips/<NAME>.flh + <NAME>.bmp: legacy filmstrips (FLH frame table, byte for byte; FLM frames as an "
-          "8-bit sheet, frames stacked top to bottom, cut back into FLM by the .flh).")
+README = ("filmstrips/<NAME>.flh + <NAME>.jxl: legacy filmstrips (FLH frame table, byte for byte; FLM frames as an "
+          "8-bit sheet, frames stacked top to bottom, stored as a JPEG XL picture and cut back into FLM by the .flh).")
 TRANSPARENT = 0xFD
 
 

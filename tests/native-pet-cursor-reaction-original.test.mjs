@@ -1,7 +1,7 @@
 import {createNativePlanFollowSprite} from '../web/native-plan-follow-sprite.js';
 import {createNativePetGoalDispatch} from '../web/native-pet-goal-dispatch.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {createNativePetEventDispatch} from '../web/native-pet-event-dispatch.js';
 import {nativePetEventRow,createNativePetEventInsertion} from '../web/native-pet-event-insertion.js';
 import {constructNativeSpriteReference,createNativeReferenceLink} from '../web/native-reference-link.js';

@@ -59,7 +59,7 @@
     }
   },
   "entries": [
-    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21536, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.bmp"},
+    {"type": "BMP", "name": "HAIR10", "language": 1033, "codepage": 0, "rva": 21536, "size": 9270, "sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "kind": "bitmaps", "file": "bitmaps/HAIR10.jxl", "picture": {"sha256": "b2198bd6b0623e3d89be528f769c6f79ba17fb98996f300ca0c7791e8fb3f24b", "size": 9270, "width": 128, "height": 64, "bits": 8, "head": "424d362400000000000036040000280000008000000040000000010008000000000000200000120b0000120b00000000000000000000", "palette": "b89fe9002791"}},
     {"type": "CLZ", "name": "CLOT_HATADMIRALSOUTH", "language": 1033, "codepage": 0, "rva": 30808, "size": 7538, "sha256": "3bad3a4fa8a76e350b6c8be4f81fcdcd5878b15204344f2a7b70e3b4cd260717", "kind": "lnz", "file": "lnz/CLOT_HATADMIRALSOUTH.clz"},
     {"type": "CLZ", "name": "CLOT_HATADMIRALSOUTHHOST", "language": 1033, "codepage": 0, "rva": 38352, "size": 7538, "sha256": "3bad3a4fa8a76e350b6c8be4f81fcdcd5878b15204344f2a7b70e3b4cd260717", "kind": "lnz", "file": "lnz/CLOT_HATADMIRALSOUTHHOST.clz"},
     {"type": "SPR", "name": "CLOT_HATADMIRALSOUTHHOST", "language": 1033, "codepage": 0, "rva": 45896, "size": 94747, "sha256": "01025554a348fdfe70b1fc09229f61354603f178870846361a75b4e4f17fba90", "kind": "sprites", "file": "sprites/CLOT_HATADMIRALSOUTHHOST.spr", "note": {"label": "Admiral Hat SouthHost", "preview": "sprites/CLOT_HATADMIRALSOUTHHOST.preview.png (all frames, game palette)"}},

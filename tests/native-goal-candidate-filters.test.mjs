@@ -1,4 +1,5 @@
 import {NATIVE_CURSOR_TABLES} from '../web/native-cursor-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeGoalCandidateFilters} from '../web/native-goal-candidate-filters.js';
 import {createNativeGoalChaseFilter} from '../web/native-goal-chase-filter.js';
@@ -104,3 +105,4 @@ test('canonical species and live subtype slots drive the original cat/dog-only g
 });
 
 test('social cat-only peer gate rejects canonical Cursor through original IsCat and preserves unknown RTTI',()=>{const f=fixture();delete f.world.invokeNativeGoalCandidateOwnerVirtual;const cursor={execution:{field0:NATIVE_CURSOR_TABLES.root}};assert.equal(f.api.child(cursor,NATIVE_CURSOR_TABLES.root,0x14),0);assert.throws(()=>f.api.child(cursor,{...NATIVE_CURSOR_TABLES.root},0x14),/invokeUnknownNativeGoalCandidateOwnerVirtual/);});
+test('social cat-only peer gate rejects a canonical Mouse through original IsCat and IsDog and preserves unknown RTTI',()=>{const f=fixture();delete f.world.invokeNativeGoalCandidateOwnerVirtual;const mouse={execution:{field0:NATIVE_MOUSE_SPRITE_TABLES.root}};assert.equal(f.api.child(mouse,NATIVE_MOUSE_SPRITE_TABLES.root,0x14),0);assert.equal(f.api.child(mouse,NATIVE_MOUSE_SPRITE_TABLES.root,0x18),0);assert.throws(()=>f.api.child(mouse,{...NATIVE_MOUSE_SPRITE_TABLES.root},0x14),/invokeUnknownNativeGoalCandidateOwnerVirtual/);assert.throws(()=>f.api.child(mouse,NATIVE_MOUSE_SPRITE_TABLES.root,0x1c),/invokeUnknownNativeGoalCandidateOwnerVirtual/);});
