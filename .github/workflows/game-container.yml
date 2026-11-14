@@ -38,6 +38,9 @@ jobs:
             wasm
             deploy
             assets
+      - name: Release the pending changelog in this checkout
+        # The image carries the changelog as released, dated by the commit; this job never pushes it.
+        run: python3 tools/release_changelog.py --date "$(git log -1 --format=%cs)"
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
