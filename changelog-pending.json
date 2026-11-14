@@ -1,0 +1,4 @@
+{"bump":"minor","summary":"Welcome page update and fixes.","changes":[
+ "The Welcome page has Play, Files and Discord buttons, a smaller logo, and shows what is new in every version.",
+ "The Intro pages no longer have a Help button."
+]}
